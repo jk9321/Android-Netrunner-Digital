@@ -25,7 +25,7 @@ const PHASE_LABEL: Record<string, string> = {
 
 /**
  * Peekable bottom sheet wrapping the shared docked RunOverlay + run-window paid abilities.
- * Tapping Peek collapses the sheet to a slim top bar while keeping board rez targets live.
+ * Tapping Peek collapses the sheet into a slim docked bar above the thumb cockpit while keeping board rez targets live.
  */
 export const MobileRunSheet: React.FC<MobileRunSheetProps> = ({
   ctl,

@@ -21,7 +21,7 @@ import { musicEnabled, musicVolume, setMusicEnabled, setMusicVolume } from '../m
 import { animationsEnabled, setAnimationsEnabled } from '../animations';
 import { CardSize, isAutoFitOn, savedCardSize, setAutoFit, setCardSize } from '../cardSize';
 import { flipHotseatBoardsEnabled, setFlipHotseatBoardsEnabled } from '../boardFlip';
-import { MobileBottomSheet } from './MobileBottomSheet';
+import { MobileBottomSheet, MobilePeekSlotContext } from './MobileBottomSheet';
 import { MobileTopBar } from './MobileHud';
 import { MobileThumbCockpit } from './MobileThumbCockpit';
 import { MobileCorpBoard } from './MobileCorpBoard';
@@ -94,6 +94,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
   const [openSheet, setOpenSheet] = useState<'log' | 'abilities' | 'corp-install' | null>(null);
   const [corpInstallPeeking, setCorpInstallPeeking] = useState(false);
   const [seenLogCount, setSeenLogCount] = useState(gameState.log.length);
+  const [peekSlotEl, setPeekSlotEl] = useState<HTMLDivElement | null>(null);
 
   // Settings state for GameMenuDrawer
   const [sound, setSound] = useState(soundEnabled);
@@ -366,6 +367,13 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
         />
       )}
 
+      {/* In-flow slot for collapsed Peek bars (docked above thumb cockpit so board/remote names stay unobstructed) */}
+      <div
+        ref={setPeekSlotEl}
+        data-testid="mobile-peek-slot"
+        className="shrink-0 empty:hidden px-2 py-1 bg-[#06090e] border-t border-slate-800/80 flex flex-col gap-1 z-20"
+      />
+
       {/* Fixed Bottom Thumb Cockpit */}
       <MobileThumbCockpit
         state={gameState}
@@ -398,6 +406,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
         compact={landscape}
       />
 
+      <MobilePeekSlotContext.Provider value={peekSlotEl}>
       {/* Bottom Sheet: Searchable Game Log */}
       <MobileBottomSheet
         open={!handoffActive && openSheet === 'log'}
@@ -629,6 +638,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
 
       {/* Peekable Decision / Prompt Sheet (or slim waiting pill when opponent decides) */}
       <MobilePromptSheet ctl={ctl} ended={ended || handoffActive} onInspectCard={setInspectedCard} />
+      </MobilePeekSlotContext.Provider>
 
       {/* Shared Overlays (ZoneViewer, Handoff, GameOver, CardZoomModal; Run/Prompt/Accessed handled natively above) */}
       <GameOverlays
