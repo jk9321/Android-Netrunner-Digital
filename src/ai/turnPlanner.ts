@@ -369,7 +369,7 @@ export function decisionSeedFor(state: GameState, side: SideCode): number | null
  */
 export function runnerDecisionView(state: GameState, memory?: RunnerMemory): GameState {
   if (!plan().hiddenDraws) return freezeAsked(state); // read only once asked, as the view it returns (R-115)
-  const seed = decisionSeedFor(state, 'runner');
+  const seed = decisionSeedFor(freezeAsked(state), 'runner');
   // B4a 7(h): the deal reads the map for installed cards only, and the hidden zones by the marks (runnerUnknownSlots)
   const roots = new Set(Object.values(state.corp.servers).flatMap(v => v.root.map(c => c.instanceId)));
   const known = memory ? [...memory].filter(([id]) => roots.has(id)).map(([id, code]) => `${id}:${code}`).join(',') : '';
@@ -380,7 +380,7 @@ export function runnerDecisionView(state: GameState, memory?: RunnerMemory): Gam
   const kept = runnerViews.get(state);
   if (kept?.sig === sig) return kept.view;
   const view = freezeAsked(withPricing({ decisionSeed: seed }, () => guessRunnerView(state, HIDDEN_DRAW_SAMPLE, memory)));
-  runnerViews.set(freezeAsked(state), { sig, view });
+  runnerViews.set(state, { sig, view });
   return view;
 }
 const runnerViews = new WeakMap<GameState, { sig: string; view: GameState }>();
@@ -405,7 +405,7 @@ const planText = (p: Plan = plan()): string => planTexts.get(p) ?? (planTexts.se
  */
 export function corpDecisionView(state: GameState): GameState {
   if (!plan().hiddenDraws || corpViewSet.has(state)) return freezeAsked(state); // read only once asked, as the view it returns (R-115)
-  const seed = decisionSeedFor(state, 'corp');
+  const seed = decisionSeedFor(freezeAsked(state), 'corp');
   // Kept per state object (read only once asked, R-115) while the seed and the plan are the same (L-41); with frameChecks on (tests, fuzzer) the board it deals from too
   const ids = (cards: { instanceId: string }[]) => cards.map(c => c.instanceId).join(',');
   // Both memories of R&D: the deal keeps the Corp's places and re-points the Runner's (red team corp-rd-memory finding 6)
@@ -416,7 +416,7 @@ export function corpDecisionView(state: GameState): GameState {
   const dealt = withPricing({ decisionSeed: seed }, () => guessHidden(state, HIDDEN_DRAW_SAMPLE));
   const view = freezeAsked(keepNamed(state, dealt, promptNamedIds(state)));
   corpViewSet.add(view);
-  corpViews.set(freezeAsked(state), { sig, view });
+  corpViews.set(state, { sig, view });
   return view;
 }
 const corpViews = new WeakMap<GameState, { sig: string; view: GameState }>();
