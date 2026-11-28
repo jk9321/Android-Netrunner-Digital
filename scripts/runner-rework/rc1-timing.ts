@@ -9,7 +9,7 @@
  *    turns them on): runScore, runRestWorth (runs.ts), runAction (runner/run.ts), planTurn (turnPlanner.ts); and exports
  *    of four private readers of runs.ts arm B needs (fitsIce, meets, onceFree, runFactsOf). No line of logic changes.
  *  - Tree B: tree C with hold.ts's class Walk replaced by a subclass of ReadingWalk bound to CORP (one traversal, the
- *    Corp's reading: today's numbers and cuts).
+ *    Corp's reading: today's numbers and cuts). On a tree where Walk is already the traversal (R-C1 W0 on), tree B is tree C.
  *  - Per deal: play 1 (tree C) and play 2 (tree B), order alternating by deal, the top-level decisions timed by kind
  *    (step0's classes); then play 3 (tree C, hooks on) with arm A (the Corp's walk asked 'thisRun' from the run's start,
  *    R-31) and arm B (the Runner's reading, with and without the server-order bound) at each Runner run decision, and arm
@@ -109,6 +109,9 @@ function makeTrees(): { C: string; B: string } {
     patch(dir, EXPORTS);
     hook(dir);
     if (name !== 'B') continue;
+    // From R-C1 W0 on, hold.ts's Walk is already one traversal over the Corp's reading: tree B is then tree C (D1's
+    // cross-check has nothing to swap), and the script runs on later trees
+    if (!readFileSync(join(dir, 'src/ai/corp/hold.ts'), 'utf8').includes('export class Walk {')) continue;
     // The traversal, its type imports pointed at the tree's own files
     const walk = readFileSync(join(here, 'rc1-timing-walk.ts'), 'utf8').replace(`'../../src/ai/corp/hold'`, `'./hold'`).replace(`'../../src/ai/runs'`, `'../runs'`);
     writeFileSync(join(dir, 'src/ai/corp/rc1Walk.ts'), walk);
@@ -512,7 +515,9 @@ async function main() {
   };
   const C = await load('C', dirs.C);
   const B = await load('B', dirs.B);
-  if (Object.getPrototypeOf(B.hold.Walk)?.name !== 'ReadingWalk' || Object.getPrototypeOf(C.hold.Walk)?.name === 'ReadingWalk') throw new Error('tree B: Walk is not the reading walk');
+  const base = (t: Loaded) => Object.getPrototypeOf(t.hold.Walk)?.name;
+  // On W0's tree on, both trees' Walk is hold.ts's own Traversal (tree B is tree C)
+  if (base(C) === 'Traversal' ? base(B) !== 'Traversal' : base(B) !== 'ReadingWalk' || base(C) === 'ReadingWalk') throw new Error('tree B: Walk is not the reading walk');
   A.t = C;
   const recs = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Deal[];
   const pools: Record<string, string> = {
