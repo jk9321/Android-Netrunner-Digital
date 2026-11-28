@@ -17,6 +17,8 @@ import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS as DECKS } from './nsg-sample-decks';
 import { createAgent, playAIGame } from '../src/ai';
 import { applyPlanOff, tuning } from '../src/ai/synergy';
+import { askedFreeze } from '../src/ai/valueModel';
+import { freezeNamed } from './cache-keys/freeze-named';
 import { GameRecord, playLogged } from './lossLog';
 
 const [gamesArg, levelArg, synArg, ctrArg] = process.argv.slice(2).filter(a => a !== '--');
@@ -41,6 +43,9 @@ tuning.purge = process.env.PURGE !== '0';
 // PLAN_OFF=tempo,openSteal switches off planning terms (see tuning.plan; applyPlanOff for name.key and corp:name).
 // A folded name (synergy.ts FOLDED) or a typo throws, so a pre-fold PLAN_OFF string fails instead of running unchanged
 applyPlanOff(process.env.PLAN_OFF ?? '');
+// R-115: every board the AI is asked on is frozen, so a write to one throws (a crashed deal, its error named as the freeze);
+// FREEZE=0 plays unfrozen
+askedFreeze.on = process.env.FREEZE !== '0';
 
 const corpDecks = DECKS.filter(d => d.side === 'corp');
 const runnerDecks = DECKS.filter(d => d.side === 'runner');
@@ -82,7 +87,7 @@ for (const [ci, c] of corpDecks.entries()) {
           const { state } = playAIGame(start, 4000, 80, agents);
           return state.winner ?? 'draw';
         } catch (err) {
-          console.error(`deal ${seed} ${c.name} vs ${r.name}: ${err}`); // an engine bug: count it as unfinished
+          console.error(`deal ${seed} ${c.name} vs ${r.name}: ${freezeNamed(err)}`); // an engine bug: count it as unfinished
           return 'draw';
         }
       };

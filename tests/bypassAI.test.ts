@@ -58,9 +58,10 @@ describe('Runner AI bypass (plan.bypass)', () => {
   });
 
   it('S-Dobrado bypasses only the outermost ice: a second blocking ice still keeps it out below threat 4', () => {
-    const s = setup();
+    let s = setup();
     installIceForTest(s, PALISADE, 'hq');
     expect(runScore(s, 'hq', runEventOptions(S_DOBRADO, s))).toBe(-Infinity);
+    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     s.runner.score = 4; // threat 4: a click bypasses the second
     expect(runScore(s, 'hq', runEventOptions(S_DOBRADO, s))).toBeGreaterThan(0);
   });

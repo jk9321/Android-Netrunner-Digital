@@ -9,10 +9,11 @@ const CLEAVER = '30006'; // fracter
 
 describe('ice is worth what it costs the Runner to get past (value model step 5)', () => {
   it('a full stop while the Runner has no breaker for it, less once they do', () => {
-    const s = newGame();
+    let s = newGame();
     installIceForTest(s, PALISADE, 'remote-9');
     const ice = () => s.corp.servers['remote-9'].ice[0];
     expect(iceWorth(s, ice(), 'corp')).toBe(1 + iceStop(s));
+    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     installProgramForTest(s, CLEAVER);
     expect(iceWorth(s, ice(), 'corp')).toBeCloseTo(1 + iceCost(s, ice()));
     expect(iceWorth(s, ice(), 'corp')).toBeLessThan(1 + iceStop(s));
@@ -25,12 +26,15 @@ describe('ice is worth what it costs the Runner to get past (value model step 5)
     // Rez budget: with no credits it counts at the next-turn share while a turn's income covers the rez, else nothing
     s.corp.credits = 0;
     expect(iceWorth(s, ice, 'corp')).toBeCloseTo(1 + 0.3 * iceStop(s));
-    s.corp.servers['remote-9'].ice[0] = { ...ice, cardCode: '30063' }; // Pharos (7), a costlier ice: out of a turn's reach
-    expect(iceWorth(s, s.corp.servers['remote-9'].ice[0], 'corp')).toBe(1);
-    s.corp.servers['remote-9'].ice[0] = ice;
-    s.corp.credits = 10;
-    expect(iceWorth(s, ice, 'corp')).toBeCloseTo(1 + 0.6 * iceStop(s));
-    expect(iceWorth(s, ice, 'runner')).toBeCloseTo(1 + iceCost(s, ice));
+    // asked boards are frozen (askedFreeze): each edit on a copy
+    const costly = structuredClone(s);
+    costly.corp.servers['remote-9'].ice[0] = { ...ice, cardCode: '30063' }; // Pharos (7), a costlier ice: out of a turn's reach
+    expect(iceWorth(costly, costly.corp.servers['remote-9'].ice[0], 'corp')).toBe(1);
+    const rich = structuredClone(s);
+    rich.corp.credits = 10;
+    const own = rich.corp.servers['remote-9'].ice[0];
+    expect(iceWorth(rich, own, 'corp')).toBeCloseTo(1 + 0.6 * iceStop(rich));
+    expect(iceWorth(rich, own, 'runner')).toBeCloseTo(1 + iceCost(rich, own));
   });
 });
 

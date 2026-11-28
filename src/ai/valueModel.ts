@@ -147,14 +147,14 @@ const memos = new WeakMap<GameState, MemoEntry>();
  * A value worked out once per position: the AI prices the same board many
  * times over in one decision (each ice's subroutines price the rig, which
  * prices runs on each server...). Kept on the state object, and dropped if
- * the state is changed in place (tests do).
+ * the state is changed in place (tests do). Read only once asked (askedFreeze, R-115).
  */
 export function memo<T>(state: GameState, key: string, work: () => T): T {
   const print = fingerprint(state);
   let entry = memos.get(state);
   if (!entry || entry.print !== print) {
     entry = { print, values: new Map() };
-    memos.set(state, entry);
+    memos.set(freezeAsked(state), entry);
   }
   const name = key;
   key = frameKeys().pricing + ':' + key; // values depend on the pricing context: the deciding side, its plan, the guards up (pricing.ts)

@@ -5,7 +5,7 @@ import { agendaOdds, corpEffect } from '../src/ai/effectValues';
 import { tagsWorth } from '../src/ai/evaluate';
 import { assetRisk } from '../src/ai/cardProfiles';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
-import { cardRate, pointGain } from '../src/ai/valueModel';
+import { askedFreeze, cardRate, pointGain } from '../src/ai/valueModel';
 import { getCardDefinition } from '../src/data/cards';
 import { tagCost } from '../src/ai/runs';
 import { createCardInstance, GameState } from '../src/core';
@@ -45,11 +45,16 @@ describe('step 1: the tag clock kept on the original board', () => {
   });
 
   it('a board changed in place is priced again (the memo drops on a new fingerprint)', () => {
-    const s = board(true, 1);
-    tagCost(s);
-    s.runner.clicks = 1;
-    s.runner.credits = 1;
-    expect(tagCost(s)).toBe(tagCostBefore(structuredClone(s)));
+    askedFreeze.on = false; // the in-place path is this test's subject: the freeze off (tests/setup.ts), the check is frameChecks' (R-115)
+    try {
+      const s = board(true, 1);
+      tagCost(s);
+      s.runner.clicks = 1;
+      s.runner.credits = 1;
+      expect(tagCost(s)).toBe(tagCostBefore(structuredClone(s)));
+    } finally {
+      askedFreeze.on = true;
+    }
   });
 });
 

@@ -127,11 +127,12 @@ describe('M2 score in two turns (counting, rules 3.4.3a, 6.9.2b, 8.5.11a)', () =
   });
 
   it('a rezzed barrier the Runner can break with its credits does not hold', () => {
-    const s = corpMain(4, 3);
+    let s = corpMain(4, 3);
     installIceForTest(s, PALISADE, 'remote-1', true);
     installProgramForTest(s, CLEAVER);
     s.runner.credits = 4; // + 3 clicks for credits: 7 >= 3 (two boosts to strength 4, one break)
     expect(holdCost(s, s.corp.servers['remote-1'].ice, 10)).toBeNull();
+    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     s.runner.credits = 0;
     s.runner.maxClicks = 2; // 1 credit: not enough
     expect(holdCost(s, s.corp.servers['remote-1'].ice, 10)).toBe(0);

@@ -37,8 +37,9 @@ describe('HQ cards the Runner has seen (bug report #13; plan.knownHq folded in i
   });
 
   it('a known agenda in HQ makes it worth more than an unseen HQ', () => {
-    const s = hqOf(['agenda', 'other', 'other']);
+    let s = hqOf(['agenda', 'other', 'other']);
     const unseen = serverValue(s, 'hq');
+    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     revealInHand(s, 'corp', [s.corp.hq[0]]);
     expect(serverValue(s, 'hq')).toBeGreaterThan(unseen);
   });

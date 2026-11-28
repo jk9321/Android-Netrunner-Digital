@@ -133,11 +133,14 @@ describe('F1 afterLine: the money left once a two-turn line scores holds R&D, HQ
     // R&D bare: three clicks for credits now, three advances next turn, scored on 0 credits
     const bare = build().s;
     expect(inDecision(bare, 'corp', () => scoreInTwo(bare))).toMatchObject({ agenda: 'Send a Message', form: 'installed', advanceNow: 0, advanceNext: 3 });
-    const { s: on, id } = build();
+    const built = build();
+    let on = built.s;
+    const id = built.id;
     installIceForTest(on, PALISADE, 'rd', false);
     expect(afterLineFloor(on, id)).toBe(3);
     expect(inDecision(on, 'corp', () => scoreInTwo(on))).toBeNull();
     // Rezzed, it holds for nothing: the line counts again
+    on = structuredClone(on); // asked boards are frozen (askedFreeze): edit a copy
     on.corp.servers.rd.ice[0].isRezzed = true;
     expect(afterLineFloor(on, id)).toBe(0);
     expect(inDecision(on, 'corp', () => scoreInTwo(on))).toMatchObject({ agenda: 'Send a Message' });
@@ -152,11 +155,15 @@ describe('F1 afterLine: the money left once a two-turn line scores holds R&D, HQ
 
   it('HQ counts only while an agenda stays there; another agenda remote counts too', () => {
     tuning.plan.scoreInTwo = true;
-    const { s, id } = build();
+    const built = build();
+    let s = built.s;
+    const id = built.id;
     installIceForTest(s, PALISADE, 'hq', false);
     expect(afterLineFloor(s, id)).toBe(0);
+    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     giveCard(s, 'corp', OFFWORLD_OFFICE);
     expect(afterLineFloor(s, id)).toBe(3);
+    s = structuredClone(s);
     s.corp.hq.splice(0);
     installCorpForTest(s, OFFWORLD_OFFICE, 'remote-2');
     installIceForTest(s, PALISADE, 'remote-2', false);

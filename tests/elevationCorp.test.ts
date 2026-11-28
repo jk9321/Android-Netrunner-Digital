@@ -841,11 +841,12 @@ describe('Corp AI: LEO Construction weighs the bioroid against the run (Jeff, pl
     setIdentity(s, 'corp', C.leo);
     installIceForTest(s, C.bumi, 'remote-1');
     installCorpForTest(s, C.greenmail, 'remote-1');
-    const at = atServer(s, 'remote-1');
+    let at = atServer(s, 'remote-1');
     // With clicks left the Runner just runs the remote again once it is bare: not worth a bioroid (the steal odds are
     // STEAL.run's; the Corp's threat model, which read the Runner AI's own scorer and so never a second run on a server,
     // was deleted 2026-11-16)
     expect(createAgent('corp', 'normal').chooseRez!(at, [])).toBeNull();
+    at = structuredClone(at); // asked boards are frozen (askedFreeze): edit a copy
     at.runner.clicks = 0; // the Runner's last click
     expect(createAgent('corp', 'normal').chooseRez!(at, [])?.type).toBe('USE_ABILITY');
   });

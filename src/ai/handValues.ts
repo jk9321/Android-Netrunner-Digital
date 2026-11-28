@@ -6,7 +6,7 @@ import { breakerTypeWorth, iceWorth } from './iceValues';
 import { agendaWorth, isOneUse, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
-import { CLICK, DrawWhen, RATES, cardRate, handFilter, logValue, payoutSlide, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, freezeAsked, memo, positionSerial } from './valueModel';
+import { CLICK, DrawWhen, RATES, cardRate, handFilter, logValue, payoutSlide, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial } from './valueModel';
 import { Anchor, actingSide, frameKeys, leafHandByCard, plan, pricing, valueSet, withPricing } from './pricing';
 import { corpDrawPool, corpKnowsRd } from './oracle';
 import { nextTurn, runnerEarnings } from './nextTurnMoney';
@@ -209,8 +209,8 @@ function atDeckRoot(state: GameState, side: SideCode): boolean {
 function drawMoney(state: GameState, side: SideCode, when: DrawWhen): number {
   if (side === 'corp') return state.corp.credits;
   if (when === 'now') return state.runner.credits;
-  // Once per position (valueModel memo: kept on the state, dropped if it changes in place; frozen once asked, freezeAsked)
-  return memo(freezeAsked(state), 'laterMoney', () => state.runner.credits + runnerEarnings(state, nextTurn(state))[Math.max(0, state.runner.maxClicks - 2)]);
+  // Once per position (valueModel memo: kept on the state, frozen once asked)
+  return memo(state, 'laterMoney', () => state.runner.credits + runnerEarnings(state, nextTurn(state))[Math.max(0, state.runner.maxClicks - 2)]);
 }
 
 /** Average held worth of the cards left in a side's deck (what a draw is expected to bring), each card tested against the money it is played with (drawMoney). */

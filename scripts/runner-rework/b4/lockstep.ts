@@ -29,6 +29,9 @@
  *
  *  - FRUITLESS=1 (B4d step 0): base's runs on a remote whose root the Runner fully knows, each with what it gained.
  *
+ *  - FREEZE=1 (R-115 step 0): the branch tree plays with the asked-board freeze on (askedFreeze): its time against base's
+ *    is the freeze's cost, and an in-place write to an asked board is an error.
+ *
  *   SHARD=0/64 npx vite-node scripts/runner-rework/b4/lockstep.ts -- BASE=<sha> POOL=batch,nrdb [READS=a] [CLEAR=1] [PICKS=1 [FOLLOW=1 [CONT=1]]]
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -81,6 +84,8 @@ const CONT = process.env.CONT === '1';
 const CHECK = process.env.CHECK === '1';
 /** FRUITLESS=1 (B4d step 0): base's runs on a fully known remote root, and what each gained (`fruit` on the deal's line). */
 const FRUITLESS = process.env.FRUITLESS === '1';
+/** FREEZE=1 (R-115 step 0): the branch tree with the asked-board freeze on. */
+const FREEZE = process.env.FREEZE === '1';
 /** The branch tree's upkeep-skip seam (CHECK=1). */
 let upkeepCheck: { on: boolean; checked: Record<string, number>; failures: unknown[] } | null = null;
 const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
@@ -143,6 +148,14 @@ function makeTrees(): Record<Name, string> {
       const t = read(f);
       if (t.includes(at))
         write(f, t.replace(at, () => `      { const g = globalThis as any; g.__b4cMerges = (g.__b4cMerges ?? 0) + 1; if (base[i].id !== j.id && state.corp.hq.some(c => c.instanceId === base[i].id)) g.__b4cForgot = (g.__b4cForgot ?? 0) + 1; }\n${at}`));
+    }
+    // FREEZE=1 (R-115 step 0): the branch tree plays with the asked-board freeze on (valueModel askedFreeze), so the
+    // branch/base time is the freeze's cost and a write to an asked board is an error or a difference
+    if (FREEZE && name === 'branch') {
+      const vm = join(dir, 'src/ai/valueModel.ts');
+      const off = 'export const askedFreeze = { on: false, frozen: 0 };';
+      if (!read(vm).includes(off)) throw new Error('FREEZE=1: no askedFreeze switch in the branch tree');
+      write(vm, read(vm).replace(off, 'export const askedFreeze = { on: true, frozen: 0 };'));
     }
     dirs[name] = dir;
   }

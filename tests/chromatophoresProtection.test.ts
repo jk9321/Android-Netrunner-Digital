@@ -31,7 +31,7 @@ describe('Corp AI protection counts subtypes gained from Chromatophores (rules 2
     const { s, ice } = board();
     expect(iceCost(s, hqIce(s, ice))).toBe(Infinity);
     const before = stealOdds(s, 'hq');
-    const [after] = runnerInstall(s, CHROMATOPHORES, ice);
+    const [after] = runnerInstall(structuredClone(s), CHROMATOPHORES, ice); // asked boards are frozen (askedFreeze): edit a copy
     expect(iceCost(after, hqIce(after, ice))).toBeLessThan(5);
     expect(stealOdds(after, 'hq')).toBeGreaterThan(before * 5);
   });
@@ -42,7 +42,7 @@ describe('Corp AI protection counts subtypes gained from Chromatophores (rules 2
     const { s, ice } = board();
     s.runner.credits = 5;
     expect(holds(s)).toBe(true);
-    const [after] = runnerInstall(s, CHROMATOPHORES, ice);
+    const [after] = runnerInstall(structuredClone(s), CHROMATOPHORES, ice); // asked boards are frozen (askedFreeze): edit a copy
     expect(holds(after)).toBe(false);
   });
 
@@ -52,7 +52,7 @@ describe('Corp AI protection counts subtypes gained from Chromatophores (rules 2
     s.runner.credits = 5;
     s.corp.credits = 10; // the Corp can afford the rez, so the ice counts (Jeff)
     expect(holds(s)).toBe(true);
-    const [after] = runnerInstall(s, CHROMATOPHORES, ice);
+    const [after] = runnerInstall(structuredClone(s), CHROMATOPHORES, ice); // asked boards are frozen (askedFreeze): edit a copy
     expect(holds(after)).toBe(false);
   });
 });

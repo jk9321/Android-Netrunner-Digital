@@ -10,7 +10,7 @@ import { noteSwallowed } from './stepCounts';
 import { builtBoard } from './boards';
 import { REPLY, guessHidden, guessRunnerView, runnerReply, sampledReply } from './runnerReply';
 import { corpSeenGrip, plannerCandidates, replySamples } from './oracle';
-import { fingerprint } from './valueModel';
+import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
 import { withKnownCards } from './handValues';
 
@@ -368,7 +368,7 @@ export function decisionSeedFor(state: GameState, side: SideCode): number | null
  * identity). Honest only with plan.plannerSeed on (the default). Off (hiddenDraws): the state itself.
  */
 export function runnerDecisionView(state: GameState, memory?: RunnerMemory): GameState {
-  if (!plan().hiddenDraws) return state;
+  if (!plan().hiddenDraws) return freezeAsked(state); // read only once asked, as the view it returns (R-115)
   const seed = decisionSeedFor(state, 'runner');
   // Kept while nothing it deals from has changed (tests edit a state in place): the seed, the plan, the board, the cards
   const cards = (list: { instanceId: string; cardCode: string }[]) => list.map(c => `${c.instanceId}:${c.cardCode}`).join(',');
@@ -380,8 +380,8 @@ export function runnerDecisionView(state: GameState, memory?: RunnerMemory): Gam
   const sig = `${seed}|${fingerprint(state)}|${cards(state.corp.hq)}|${cards(state.corp.rd)}|${cards(state.corp.archives.faceDown)}|${installed}|${cards(state.runner.stack)}|${known}|${marks}|${JSON.stringify(plan())}`;
   const kept = runnerViews.get(state);
   if (kept?.sig === sig) return kept.view;
-  const view = withPricing({ decisionSeed: seed }, () => guessRunnerView(state, HIDDEN_DRAW_SAMPLE, memory));
-  runnerViews.set(state, { sig, view });
+  const view = freezeAsked(withPricing({ decisionSeed: seed }, () => guessRunnerView(state, HIDDEN_DRAW_SAMPLE, memory)));
+  runnerViews.set(freezeAsked(state), { sig, view });
   return view;
 }
 const runnerViews = new WeakMap<GameState, { sig: string; view: GameState }>();
@@ -403,7 +403,7 @@ const runnerViews = new WeakMap<GameState, { sig: string; view: GameState }>();
  * cards it deals from change.
  */
 export function corpDecisionView(state: GameState): GameState {
-  if (!plan().hiddenDraws || corpViewSet.has(state)) return state;
+  if (!plan().hiddenDraws || corpViewSet.has(state)) return freezeAsked(state); // read only once asked, as the view it returns (R-115)
   const seed = decisionSeedFor(state, 'corp');
   const named = promptNamedIds(state);
   // Kept while nothing it deals from has changed (tests edit a state in place): the seed, the plan, the board, the cards
@@ -414,9 +414,9 @@ export function corpDecisionView(state: GameState): GameState {
   const kept = corpViews.get(state);
   if (kept?.sig === sig) return kept.view;
   const dealt = withPricing({ decisionSeed: seed }, () => guessHidden(state, HIDDEN_DRAW_SAMPLE));
-  const view = keepNamed(state, dealt, named);
+  const view = freezeAsked(keepNamed(state, dealt, named));
   corpViewSet.add(view);
-  corpViews.set(state, { sig, view });
+  corpViews.set(freezeAsked(state), { sig, view });
   return view;
 }
 const corpViews = new WeakMap<GameState, { sig: string; view: GameState }>();

@@ -49,11 +49,12 @@ describe('Corp AI cheats out expensive ice with a free rez (plan.freeRez)', () =
   });
 
   it('values an unaffordable Pharos as ice it will have while Send a Message is installed', () => {
-    const s = board();
+    let s = board();
     s.corp.credits = 2;
     const id = installIceForTest(s, PHAROS, 'rd', false);
     const pharos = () => s.corp.servers.rd.ice.find(c => c.instanceId === id)!;
     expect(iceWorth(s, pharos(), 'corp')).toBe(RATES.ice);
+    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     withSendAMessage(s, 0);
     expect(iceWorth(s, pharos(), 'corp')).toBeGreaterThan(RATES.ice + 2);
   });
