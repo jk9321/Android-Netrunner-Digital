@@ -274,6 +274,7 @@ export function passIce(state: GameState): void {
   run.icePassed += 1;
   enterMovement(state);
   if (!ice) return;
+  if (ice.isRezzed) addLog(state, 'runner', `Runner passed ${cardDef(ice).title}.`, ice.cardCode);
   if (encounter) endEncounter(state, ice);
   if (state.activeRun !== run || state.winner) return;
   // "When the Runner passes this ice" (Vertigo), then cards that care (Sipa)

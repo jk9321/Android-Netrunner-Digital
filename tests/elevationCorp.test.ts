@@ -519,6 +519,22 @@ describe('Elevation ice', () => {
     s = scoreForTest(s, C.greenmail);
     expect(s.corp.archives.faceUp.map(c => c.instanceId)).toContain(lamp);
   });
+
+  it('Lamplighter: a Runner who pays 3 avoids the tag, the payment is logged, and the run goes on (bug report #78)', () => {
+    let s = newGame();
+    installIceForTest(s, C.lamplighter, 'remote-score');
+    s.runner.credits = 6;
+    s.runner.tags = 0;
+    s = cont(cont(run(s, 'remote-score')));
+    expect(optionIds(s)).toEqual(['pay', 'tag']);
+    s = choose(s, 'pay');
+    expect(s.runner.credits).toBe(3);
+    expect(s.runner.tags).toBe(0);
+    expect(s.log.some(l => l.message.includes('Runner paid 3 [credit] to avoid the tag (Lamplighter)'))).toBe(true);
+    expect(s.activeRun).not.toBeNull();
+    // Passing rezzed ice is logged too (Jeff 2026-11-28: the more informative the log the better)
+    expect(s.log.some(l => l.message === 'Runner passed Lamplighter.')).toBe(true);
+  });
 });
 
 describe('Elevation operations', () => {

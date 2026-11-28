@@ -154,7 +154,10 @@ const karuna: CardScript = {
 const funhouseAnswer = (onEncounter: boolean) =>
   choice(({ state }, a) => {
     if (a.optionId === 'tag') giveTags(state, 1);
-    else if (a.optionId === 'pay') spendCredits(state, 'runner', 4);
+    else if (a.optionId === 'pay') {
+      spendCredits(state, 'runner', 4);
+      addLog(state, 'runner', 'Runner paid 4 [credit] to avoid the tag (Funhouse).');
+    }
     else if (a.optionId === 'end' && onEncounter) endTheRun(state);
   });
 const funhouseFlow = prompts({ encounter: funhouseAnswer(true), sub: funhouseAnswer(false) });
