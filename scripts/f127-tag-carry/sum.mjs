@@ -4,6 +4,7 @@
  *   node scripts/f127-tag-carry/sum.mjs a1 <arm dir> [<base dir>] [--deals <arm deals.json>,<base deals.json>]
  *   node scripts/f127-tag-carry/sum.mjs a2 <dir> [--max N]     Runner turns kept tagged with a removal open
  *   node scripts/f127-tag-carry/sum.mjs a3 <dir> [--max N]     Corp turns with an unused tag (the alarm)
+ *   node scripts/f127-tag-carry/sum.mjs a2c <dir>              A2 classes with the rig terms (trace.ts f3ee1ff on)
  * A dir holds the trace's stdout files (one JSON line a record), e.g. an ai-script run's out/ folder.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -217,7 +218,64 @@ function a3() {
   }
 }
 
+/**
+ * A2 classes with the rig terms (trace.ts from f3ee1ff on): at the last decision with a removal open, read on the
+ * ranking's evaluate, in order: removal not below the chosen move; R, the tag-reading cards' terms carry the keep (with
+ * those cards' term changes held, removal beats the chosen move); C, removal wins only at the clock's own clearing price
+ * (CLICK + 2 = 3.25) against the board's price of the click and 2 credits; H1, the clock's perTurn moved by > 0.5 from
+ * this board to the next Corp-turn board by an as-it-stands input (Corp credits, HQ, rig; skip is the Corp-turn model);
+ * else the keep is right by the board.
+ */
+const READERS = ['Solidarity Badge', 'Eru Ayase-Pessoa', 'Hannah "Wheels" Pilintra', 'Amanuensis', 'Arruaceiras Crew', 'Friend of a Friend', 'Manuel Lattes de Moura', 'Valentina Ferreira Carvalho', 'Borrowed Goods', 'Esca', 'Mindscaping', 'Starlit Knight', 'B-1001'];
+function a2c() {
+  const recs = records(dirs[0]).filter(r => r.kind === 'runnerKept');
+  const cls = {};
+  const inc = k => (cls[k] = (cls[k] ?? 0) + 1);
+  const per = {};
+  const cost = [];
+  for (const r of recs) {
+    const asks = (r.asks ?? []).filter(a => a.removeScore !== null && a.removeScore !== undefined);
+    const a = asks[asks.length - 1];
+    if (!a) continue;
+    const c = a.clock ?? {};
+    const b = a.board.runner;
+    if (a.chosen === 'REMOVE_TAG') {
+      inc('chose REMOVE_TAG at the last open decision (a tag taken after it kept)');
+      continue;
+    }
+    if (!a.reproduced) {
+      inc('ask not reproduced');
+      continue;
+    }
+    const nums = [c.evalChosen, c.evalRemove, c.afterRemove, c.now];
+    if (!nums.every(Number.isFinite) || !c.termsChosen) {
+      inc('no evaluate read');
+      continue;
+    }
+    const held = (terms, skipUsed) => Object.entries(terms).filter(([k]) => READERS.includes(k) && b.includes(k) && !(skipUsed && a.chosen.includes(k))).reduce((s, [, v]) => s + v, 0);
+    for (const [k, v] of Object.entries(c.termsChosen)) if (READERS.includes(k) && b.includes(k)) ((per[k] ??= { n: 0, chosen: 0, removal: 0 }).n++, (per[k].chosen += v));
+    for (const [k, v] of Object.entries(c.termsRemove ?? {})) if (READERS.includes(k) && b.includes(k)) (per[k] ??= { n: 0, chosen: 0, removal: 0 }).removal += v;
+    const ec0 = c.evalChosen - held(c.termsChosen, true);
+    const er0 = c.evalRemove - held(c.termsRemove ?? {}, false);
+    const gain = c.now - c.afterRemove;
+    cost.push(gain - er0);
+    const s = r.split?.runner ?? {};
+    const inputs = ['credits', 'hq', 'rig'].filter(k => Math.abs(s[k] - s.runnerBoard) > 0.5);
+    if (c.evalRemove >= c.evalChosen) inc('removal not below the chosen move by evaluate (the planner or the order picked otherwise)');
+    else if (er0 > ec0) inc('R: the tag-reading cards\' terms carry the keep');
+    else if (gain - 3.25 > ec0) inc('C: removal wins only at the clock\'s clearing price 3.25');
+    else if (inputs.length) inc(`H1: the clock moved by an as-it-stands input (${inputs.join('+')})`);
+    else inc('keep right by the board');
+  }
+  console.log(`A2 classes: ${Object.values(cls).reduce((x, y) => x + y, 0)} kept turns`);
+  for (const [k, n] of Object.entries(cls).sort((x, y) => y[1] - x[1])) console.log(`  ${n}  ${k}`);
+  console.log(`  the board's price of a removal's click and 2 credits (clock gain less the removal's evaluate, reader terms held): mean ${f2(mean(cost))} (n ${cost.length})`);
+  console.log('  reader cards: boards, their terms moved by the chosen move (sum), by a removal (sum)');
+  for (const [k, v] of Object.entries(per).sort((x, y) => y[1].chosen - y[1].removal - (x[1].chosen - x[1].removal))) console.log(`    ${k}: ${v.n}, ${f1(v.chosen)}, ${f1(v.removal)}`);
+}
+
 if (mode === 'a1') a1();
 else if (mode === 'a2') a2();
 else if (mode === 'a3') a3();
+else if (mode === 'a2c') a2c();
 else console.log('usage: sum.mjs a1|a2|a3 <dir> ...');
