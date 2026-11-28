@@ -73,10 +73,11 @@ describe('agendas on the board (Jeff, 2026-10-28; plan.agendaBoard)', () => {
   });
 
   it('sooner is better: an agenda the Corp can finish this turn beats one that waits a Runner turn (plan.agendaTempo)', () => {
-    const s = remotes();
+    let s = remotes();
     s.activePlayer = 'corp';
     s.corp.clicks = 3;
     const now = agendaWorth(s, 0, 3, 2, 'remote-2');
+    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     s.corp.clicks = 2;
     const later = agendaWorth(s, 0, 3, 2, 'remote-2');
     expect(now).toBeGreaterThan(later);

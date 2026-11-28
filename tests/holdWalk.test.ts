@@ -14,6 +14,7 @@ import { oracle, oracleGetsIn } from '../scripts/stage-d/hold-oracle';
 import { reachOrder, reachQuestion, reachSets, restOfTurn, serverHold, turnEndDerezPicks, turnReach, walkStart } from '../src/ai/corp/hold';
 import { runnerEarnings } from '../src/ai/nextTurnMoney';
 import { rezMoney } from '../src/ai/corp/rezMoney';
+import { askedFreeze } from '../src/ai/valueModel';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 
@@ -829,10 +830,15 @@ describe('hold walk: stealth credits counted once (found-list row 31)', () => {
 
 describe('hold walk: break plans kept with the board they were worked out on (review R3)', () => {
   it('a breaker installed in place on the same board is read: Palisade, $5, holds; Cleaver added: gets in', () => {
-    const s = board(st => { ice(st, C.PALISADE); st.runner.credits = 5; });
-    expect(serverHold(s, 'remote1', { when: 'runnerTurn' }).holds).toBe(true);
-    installProgramForTest(s, C.CLEAVER);
-    expect(serverHold(s, 'remote1', { when: 'runnerTurn' }).holds).toBe(false);
+    askedFreeze.on = false; // the in-place path is this test's subject: the freeze off (tests/setup.ts), the check is frameChecks' (R-115)
+    try {
+      const s = board(st => { ice(st, C.PALISADE); st.runner.credits = 5; });
+      expect(serverHold(s, 'remote1', { when: 'runnerTurn' }).holds).toBe(true);
+      installProgramForTest(s, C.CLEAVER);
+      expect(serverHold(s, 'remote1', { when: 'runnerTurn' }).holds).toBe(false);
+    } finally {
+      askedFreeze.on = true;
+    }
   });
 });
 

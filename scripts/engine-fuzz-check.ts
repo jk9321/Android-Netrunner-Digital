@@ -42,6 +42,9 @@ import { IDENTITY_TEST_DECKS } from '../src/data/testDecks/identityDecks';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { frameChecks } from '../src/ai/pricing';
+import { askedFreeze } from '../src/ai/valueModel';
+import { freezeNamed, freezeWrite } from './cache-keys/freeze-named';
+import { swallowed } from '../src/ai/stepCounts';
 import { rdShuffleProbe } from '../src/core/engine/rdKnowledge';
 import { certainCounts, dealTripwire, handUpkeepCheck } from '../src/core/engine/helpers';
 import type { KnownHandCard } from '../src/core/types/state';
@@ -57,6 +60,10 @@ export const fuzzDiagnostics = { idCertainShort: 0, byCopyChecked: 0 };
 // The tests' checks are on in the fuzzer too (tests/setup.ts): frames frozen, and the Runner's deal keeps its tripwire
 // (R-109: a slot with no code throws, an ai-crash, where play falls back to an unkept guess)
 frameChecks.on = true;
+// R-115: every board the AI is asked on is frozen, so a write to one throws; a throw an AI catch swallowed is read back
+// (stepCounts swallowed) and a frozen-board write among them is an asked-board-write failure
+askedFreeze.on = true;
+swallowed.on = true;
 
 export const FUZZ_DECKS: DeckList[] = [...new Map([...ALL_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS].map(d => [d.id, d])).values()];
 export const FUZZ_CORPS = FUZZ_DECKS.filter(d => d.side === 'corp');
@@ -516,6 +523,7 @@ export function relabelledCopy(state: GameState): GameState | null {
 function fuzzOneGame(seed: number, corp: DeckList, runner: DeckList, opts: FuzzOptions): EngineFuzzResult {
   let upkeepSeen = handUpkeepCheck.failures.length;
   let dealSeen = dealTripwire.failures.length;
+  let swallowSeen = swallowed.failures.length;
   const maxSteps = opts.maxSteps ?? 1500;
   const stopAtFirst = opts.stopAtFirst ?? true;
   const rng = createRng(seed ^ 0x5eed);
@@ -554,7 +562,7 @@ function fuzzOneGame(seed: number, corp: DeckList, runner: DeckList, opts: FuzzO
       } catch (e) {
         if (game.last === lastBefore) {
           // The AI itself threw while choosing: not an engine invariant, but worth seeing
-          record(step + 1, null, [{ check: 'ai-crash', rule: '-', detail: `${e instanceof Error ? e.message : e}`.slice(0, 300) }]);
+          record(step + 1, null, [{ check: 'ai-crash', rule: '-', detail: freezeNamed(e).slice(0, 300) }]);
           break;
         }
         // The engine refused the AI's move: executeAction below runs it again and reports it
@@ -612,6 +620,12 @@ function fuzzOneGame(seed: number, corp: DeckList, runner: DeckList, opts: FuzzO
     if (dealTripwire.failures.length > dealSeen) {
       const fs = dealTripwire.failures.slice(dealSeen).map(f => ({ check: 'deal-no-code', rule: '- (R-109: the Runner\'s deal found no code for a slot)', detail: f.slice(0, 300) }));
       dealSeen = dealTripwire.failures.length;
+      record(step, action, fs);
+    }
+    if (swallowed.failures.length > swallowSeen) {
+      // read, not cleared: the tests' afterEach asserts the list (tests/setup.ts)
+      const fs = swallowed.failures.slice(swallowSeen).filter(f => f.includes('TypeError') && freezeWrite(f)).map(f => ({ check: 'asked-board-write', rule: '- (R-115: a write to a board the AI was asked on, swallowed by an AI catch)', detail: f.slice(0, 300) }));
+      swallowSeen = swallowed.failures.length;
       record(step, action, fs);
     }
     if (handUpkeepCheck.failures.length > upkeepSeen) {

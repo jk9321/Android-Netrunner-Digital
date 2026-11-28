@@ -106,12 +106,13 @@ describe('assetPartner: an asset or upgrade headed for a new bare remote goes to
   });
 
   it('not the scoring remote while an agenda waits in HQ and a counted line could use it (reservedForAgenda)', () => {
-    const s: GameState = structuredClone(g2());
+    let s: GameState = structuredClone(g2());
     s.corp.hq.push({ ...structuredClone(s.corp.hq[0]), instanceId: 'inst-agenda', cardCode: '30068' });
     expect(inCorp(s, () => scoringRemote(s)?.id)).toBe('remote-1');
     // No rez set holds remote-1 within the line's horizon: not reserved, the asset may take it (3.3.1)
     expect(inCorp(s, () => assetPartner(s, clearinghouse))).toMatchObject({ targetServerId: 'remote-1' });
     // Against a Runner with no money and no breakers a rez set holds: it stays reserved for the agenda
+    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     s.corp.credits = 100;
     s.runner.credits = 0;
     s.runner.rig.programs = [];

@@ -13,11 +13,12 @@ const position = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/ru
 
 describe("Transfer of Wealth's run is worth the credits it moves (plan.transferOfWealth)", () => {
   it('values a successful run at the credits moved less the tag', () => {
-    const s = position();
+    let s = position();
     s.corp.credits = 8;
     // The Corp's loss and the tag in successBonus, the Runner's gain in successCredits (plan.runCreditsSlide)
     const worth = (o: ReturnType<typeof runEventOptions>) => (o.successBonus ?? 0) + (o.successCredits ?? 0);
     const rich = worth(runEventOptions('35017', s));
+    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     s.corp.credits = 1;
     const poor = worth(runEventOptions('35017', s));
     expect(rich).toBeGreaterThan(0);

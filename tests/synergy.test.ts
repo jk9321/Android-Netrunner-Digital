@@ -180,7 +180,7 @@ describe('trap caution', () => {
   });
 
   it('knows when every trap is accounted for, and counts one shuffled back in again', () => {
-    const s = structuredClone(newGame());
+    let s = structuredClone(newGame());
     const traps = hiddenTraps(s);
     for (const t of traps) {
       for (const zone of [s.corp.hq, s.corp.rd, s.corp.archives.faceDown]) {
@@ -198,6 +198,7 @@ describe('trap caution', () => {
     expect(serverValue(s, 'remote-9', 0, new Map(), true)).toBeGreaterThan(0);
     // A trap shuffled back into R&D is live again: the run is worth less by the chance of a flatline (plan.runModel)
     const safe = serverValue(s, 'remote-9', 0, new Map(), true);
+    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     s.corp.rd.push(createCardInstance(s, '30045'));
     expect(trapOdds(s, new Map())).toBeGreaterThan(0);
     expect(serverValue(s, 'remote-9', 0, new Map(), true)).toBeLessThan(safe - trapOdds(s, new Map()) * 4 * RATES.point * 0.9 /* the old flat FLATLINE, deleted in V-B B6 */);
@@ -530,12 +531,15 @@ describe('rez money (Jeff, from play)', () => {
   };
 
   it('sets up upgrades in an empty remote, but does not rez them out of that money', () => {
-    const { s, grid } = position();
+    const pos = position();
+    let s = pos.s;
+    const grid = pos.grid;
     const ranked = new HeuristicCorpAI().rankMainActions(s);
     const rez = ranked.find(r => r.action.type === 'REZ_CARD' && r.action.cardInstanceId === grid.instanceId)?.score ?? -Infinity;
     const credit = ranked.find(r => r.action.type === 'GAIN_CREDIT')!.score;
     expect(rez).toBeLessThan(credit);
     // With money to spare beyond the reserve, it may
+    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     s.corp.credits = 6;
     expect(new HeuristicCorpAI().rankMainActions(s).find(r => r.action.type === 'REZ_CARD' && r.action.cardInstanceId === grid.instanceId)!.score).toBeGreaterThan(0);
   });

@@ -10,7 +10,7 @@
  * damage clocks), each behind its own tuning.plan switch.
  */
 import { CardInstance, GameState, SideCode, cardDef, rezCostOf } from '../core';
-import { actingSide, frameKeys, plan } from './pricing';
+import { actingSide, frameChecks, frameKeys, plan } from './pricing';
 import { corpPorts } from './corpPorts';
 import { Diagnostics, note } from './diagnostics';
 
@@ -139,22 +139,22 @@ function printIds(cards: CardInstance[]): string {
   return out;
 }
 
-/** A position's memo entries; `made`, the context key each entry was made in, only while memoAudit is on. */
-type MemoEntry = { print: string; values: Map<string, unknown>; made?: Map<string, string> };
+/** A position's memo entries; `print`, its board's fingerprint, only with frameChecks on; `made`, the context key each entry was made in, only while memoAudit is on. */
+type MemoEntry = { print?: string; values: Map<string, unknown>; made?: Map<string, string> };
 const memos = new WeakMap<GameState, MemoEntry>();
 
 /**
  * A value worked out once per position: the AI prices the same board many
  * times over in one decision (each ice's subroutines price the rig, which
- * prices runs on each server...). Kept on the state object, and dropped if
- * the state is changed in place (tests do).
+ * prices runs on each server...). Kept on the state object, read only once asked (askedFreeze, R-115): in play an entry
+ * hangs on the object alone (L-40); with frameChecks on (tests, fuzzer) it is dropped if the fingerprint moved (a test edits with the freeze off).
  */
 export function memo<T>(state: GameState, key: string, work: () => T): T {
-  const print = fingerprint(state);
+  const print = frameChecks.on ? fingerprint(state) : undefined;
   let entry = memos.get(state);
   if (!entry || entry.print !== print) {
     entry = { print, values: new Map() };
-    memos.set(state, entry);
+    memos.set(freezeAsked(state), entry);
   }
   const name = key;
   key = frameKeys().pricing + ':' + key; // values depend on the pricing context: the deciding side, its plan, the guards up (pricing.ts)

@@ -27,9 +27,10 @@ const archivesOverCredit = (s: GameState) => {
 
 describe('a facedown card in an Archives with no ice (bug report #5; plan.archivesChosen folded in item 6)', () => {
   it('is worth little, and twice as much behind ice (a twentieth of a random card bare, a tenth iced)', () => {
-    const s = discarded(1);
+    let s = discarded(1);
     const bare = serverValue(s, 'archives');
     expect(bare).toBeGreaterThan(0);
+    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     installIceForTest(s, '30072', 'archives');
     expect(serverValue(s, 'archives')).toBeGreaterThan(bare);
   });

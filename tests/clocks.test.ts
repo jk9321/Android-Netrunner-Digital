@@ -62,10 +62,11 @@ describe('the tag clock (Jeff, 2026-10-28; plan.tagClock)', () => {
   });
 
   it('a tag costs more with a resource worth trashing in play', () => {
-    const s = newGame();
+    let s = newGame();
     s.runner.tags = 1;
     s.corp.credits = 10;
     const bare = tagsWorth(s, 'runner');
+    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     s.runner.rig.resources = [createCardInstance(s, '35011')]; // Rent Rioters
     s.runner.rig.resources.push(createCardInstance(s, '30034')); // Verbal Plasticity
     expect(tagsWorth(s, 'runner')).toBeGreaterThanOrEqual(bare);

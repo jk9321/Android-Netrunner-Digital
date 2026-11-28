@@ -56,13 +56,14 @@ describe('AI judgement in fixed positions', () => {
   });
 
   it('keeps money to rez the ice protecting an agenda', () => {
-    const state = newGame();
+    let state = newGame();
     installForTest(state, 'agenda', 'remote1');
     installIceForTest(state, PALISADE, 'remote1', false);
     const rez = getCardDefinition(PALISADE).cost ?? 0;
     // Rewritten in Step 4 Stage C7 against the rez money owner (corp/rezMoney.ts), which replaced the ranking's rezReserve
     const keep = () => inDecision(state, 'corp', () => rezMoney(state).keep);
     expect(keep()).toBe(rez);
+    state = structuredClone(state); // asked boards are frozen (askedFreeze): edit a copy
     state.corp.servers.remote1.ice[0].isRezzed = true;
     expect(keep()).toBe(0);
   });

@@ -71,9 +71,10 @@ describe('AI with Vantage Point cards', () => {
   });
 
   it('Baker: a run on Archives is worth the best of HQ and R&D with a stealth credit', () => {
-    const s = newGame();
+    let s = newGame();
     startRunnerTurn(s);
     const plain = runScore(s, 'archives');
+    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     methuselah(s, 1);
     const baker = runScore(s, 'archives', { baker: true });
     expect(baker).toBeGreaterThan(Number.isFinite(plain) ? plain : -1e9);

@@ -14,7 +14,8 @@ import { ALL_DECKS as SHIPPED_DECKS } from './nsg-sample-decks';
 import { NRDB_TEST_DECKS } from './nrdb-test-decks';
 import { createAgent } from '../src/ai';
 import { GameRecord, playLogged } from './lossLog';
-import { valueLoops } from '../src/ai/valueModel';
+import { askedFreeze, valueLoops } from '../src/ai/valueModel';
+import { freezeNamed } from './cache-keys/freeze-named';
 import { dealFallbacks } from '../src/ai/runnerReply';
 import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { batchTokens, placeOracleIce } from './oracle-ice';
@@ -35,6 +36,9 @@ const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 // +oracle.money (the money ceiling): +1 credit at the start of every Corp turn, read here too (scripts/oracle-money.ts)
 const { ice: iceOracle, money: moneyOracle, plan: planSwitches } = batchTokens(process.env.PLAN_OFF ?? '');
 applyPlanOff(planSwitches);
+// R-115: FREEZE=1 freezes every board the AI is asked on, so a write to one throws (a crashed deal, its error named as the
+// freeze). Off by default: step 0 measured +17-21% of AI time (run 46151346616), over the brief's 15% bar
+askedFreeze.on = process.env.FREEZE === '1';
 if (process.env.BLUFF === '0') tuning.bluff = false;
 const only = (process.env.CORP_DECKS ?? '').split(',').filter(Boolean);
 // DECKS=vp-,core- plays only decks whose id starts with one of the prefixes; corp=x / runner=x narrow one side only
@@ -95,8 +99,8 @@ for (const c of corpDecks) {
         records.push({ ...(valueLoops.size ? { ...tagged, loops: Object.fromEntries(valueLoops) } : tagged), ...fallbacks() });
       } catch (err) {
         // A crashed game is listed in the summary, not dropped silently
-        records.push({ crashed: `${err}`.slice(0, 200), seed, corpDeck: c.name, runnerDeck: r.name, ...fallbacks() } as unknown as GameRecord);
-        console.error(`deal ${seed} ${c.name} vs ${r.name}: ${err}`);
+        records.push({ crashed: freezeNamed(err).slice(0, 200), seed, corpDeck: c.name, runnerDeck: r.name, ...fallbacks() } as unknown as GameRecord);
+        console.error(`deal ${seed} ${c.name} vs ${r.name}: ${freezeNamed(err)}`);
         if (process.env.STACK) console.error((err as Error).stack?.split('\n').slice(0, 60).join('\n'));
       }
       // A game far slower than the rest holds up its whole shard: name it

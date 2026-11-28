@@ -4,13 +4,13 @@ import { ScoredAction } from './agent';
 import { evaluate } from './evaluate';
 import { RunnerMemory, runClick } from './runs';
 import { turnSeed } from './threatModel';
-import { plan, pricing, withPricing } from './pricing';
+import { type Plan, frameChecks, plan, pricing, withPricing } from './pricing';
 import { note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { builtBoard } from './boards';
 import { REPLY, guessHidden, guessRunnerView, runnerReply, sampledReply } from './runnerReply';
 import { corpSeenGrip, plannerCandidates, replySamples } from './oracle';
-import { fingerprint } from './valueModel';
+import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
 import { withKnownCards } from './handValues';
 
@@ -368,23 +368,24 @@ export function decisionSeedFor(state: GameState, side: SideCode): number | null
  * identity). Honest only with plan.plannerSeed on (the default). Off (hiddenDraws): the state itself.
  */
 export function runnerDecisionView(state: GameState, memory?: RunnerMemory): GameState {
-  if (!plan().hiddenDraws) return state;
-  const seed = decisionSeedFor(state, 'runner');
-  // Kept while nothing it deals from has changed (tests edit a state in place): the seed, the plan, the board, the cards
-  const cards = (list: { instanceId: string; cardCode: string }[]) => list.map(c => `${c.instanceId}:${c.cardCode}`).join(',');
-  const installed = Object.values(state.corp.servers).map(v => `${cards(v.ice)}/${cards(v.root)}`).join(';');
+  if (!plan().hiddenDraws) return freezeAsked(state); // read only once asked, as the view it returns (R-115)
+  const seed = decisionSeedFor(freezeAsked(state), 'runner');
   // B4a 7(h): the deal reads the map for installed cards only, and the hidden zones by the marks (runnerUnknownSlots)
   const roots = new Set(Object.values(state.corp.servers).flatMap(v => v.root.map(c => c.instanceId)));
   const known = memory ? [...memory].filter(([id]) => roots.has(id)).map(([id, code]) => `${id}:${code}`).join(',') : '';
-  const marks = JSON.stringify([state.corp.knownToRunner, state.corp.rdKnownToRunner, state.corp.archKnownToRunner]);
-  const sig = `${seed}|${fingerprint(state)}|${cards(state.corp.hq)}|${cards(state.corp.rd)}|${cards(state.corp.archives.faceDown)}|${installed}|${cards(state.runner.stack)}|${known}|${marks}|${JSON.stringify(plan())}`;
+  // Kept per state object (read only once asked, R-115) while what is not in it is the same (L-41): the seed, the plan, the memory's root cards (runnerAI remember edits the memory in place); with frameChecks on (tests, fuzzer) the board it deals from too
+  const cards = (list: { instanceId: string; cardCode: string }[]) => list.map(c => `${c.instanceId}:${c.cardCode}`).join(',');
+  const board = () => `${fingerprint(state)}|${cards(state.corp.hq)}|${cards(state.corp.rd)}|${cards(state.corp.archives.faceDown)}|${Object.values(state.corp.servers).map(v => `${cards(v.ice)}/${cards(v.root)}`).join(';')}|${cards(state.runner.stack)}|${JSON.stringify([state.corp.knownToRunner, state.corp.rdKnownToRunner, state.corp.archKnownToRunner, state.corp.rootUpgradesKnownToRunner])}|${JSON.stringify(plan())}`;
+  const sig = `${seed}|${known}|${planText()}${frameChecks.on ? `|${board()}` : ''}`;
   const kept = runnerViews.get(state);
   if (kept?.sig === sig) return kept.view;
-  const view = withPricing({ decisionSeed: seed }, () => guessRunnerView(state, HIDDEN_DRAW_SAMPLE, memory));
+  const view = freezeAsked(withPricing({ decisionSeed: seed }, () => guessRunnerView(state, HIDDEN_DRAW_SAMPLE, memory)));
   runnerViews.set(state, { sig, view });
   return view;
 }
 const runnerViews = new WeakMap<GameState, { sig: string; view: GameState }>();
+const planTexts = new WeakMap<Plan, string>(); // a plan's JSON once per plan object (C2: in play a plan is replaced, never edited; tests flip switches in place, so the frameChecks part adds a fresh one)
+const planText = (p: Plan = plan()): string => planTexts.get(p) ?? (planTexts.set(p, JSON.stringify(p)).get(p) as string);
 
 /**
  * The deciding Corp's own view of `state` for this decision (plan.hiddenDraws; rule 10.2.2a; Jeff: the Normal Corp does
@@ -403,18 +404,17 @@ const runnerViews = new WeakMap<GameState, { sig: string; view: GameState }>();
  * cards it deals from change.
  */
 export function corpDecisionView(state: GameState): GameState {
-  if (!plan().hiddenDraws || corpViewSet.has(state)) return state;
-  const seed = decisionSeedFor(state, 'corp');
-  const named = promptNamedIds(state);
-  // Kept while nothing it deals from has changed (tests edit a state in place): the seed, the plan, the board, the cards
+  if (!plan().hiddenDraws || corpViewSet.has(state)) return freezeAsked(state); // read only once asked, as the view it returns (R-115)
+  const seed = decisionSeedFor(freezeAsked(state), 'corp');
+  // Kept per state object (read only once asked, R-115) while the seed and the plan are the same (L-41); with frameChecks on (tests, fuzzer) the board it deals from too
   const ids = (cards: { instanceId: string }[]) => cards.map(c => c.instanceId).join(',');
   // Both memories of R&D: the deal keeps the Corp's places and re-points the Runner's (red team corp-rd-memory finding 6)
-  const rdMemory = `${(state.corp.rdKnownToCorp ?? []).map(e => `${e.id}@${e.at}`).join(',')}/${JSON.stringify(state.corp.rdKnownToRunner ?? [])}`;
-  const sig = `${seed}|${fingerprint(state)}|${ids(state.corp.hq)}|${ids(state.corp.rd)}|${ids(state.runner.grip)}|${ids(state.runner.stack)}|${[...named].join(',')}|${(state.activeRun?.accessQueue ?? []).join(',')}|${rdMemory}|${JSON.stringify(plan())}`;
+  const board = () => `${fingerprint(state)}|${ids(state.corp.hq)}|${ids(state.corp.rd)}|${ids(state.runner.grip)}|${ids(state.runner.stack)}|${[...promptNamedIds(state)].join(',')}|${(state.activeRun?.accessQueue ?? []).join(',')}|${(state.corp.rdKnownToCorp ?? []).map(e => `${e.id}@${e.at}`).join(',')}/${JSON.stringify(state.corp.rdKnownToRunner ?? [])}|${JSON.stringify(plan())}`;
+  const sig = `${seed}|${planText()}${frameChecks.on ? `|${board()}` : ''}`;
   const kept = corpViews.get(state);
   if (kept?.sig === sig) return kept.view;
   const dealt = withPricing({ decisionSeed: seed }, () => guessHidden(state, HIDDEN_DRAW_SAMPLE));
-  const view = keepNamed(state, dealt, named);
+  const view = freezeAsked(keepNamed(state, dealt, promptNamedIds(state)));
   corpViewSet.add(view);
   corpViews.set(state, { sig, view });
   return view;
