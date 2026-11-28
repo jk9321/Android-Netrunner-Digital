@@ -33,6 +33,9 @@ const ASK = process.env.ASK === '1';
 const POOLS = (process.env.POOL ?? 'seb').split(',');
 const DEALS = (process.env.DEALS ?? '').split(',').filter(Boolean).map(Number);
 const STOP_TURN = Number(process.env.STOP_TURN ?? 0);
+const PLAIN = process.env.PLAIN === '1';
+/** ALL_OPEN=1: every Runner turn with a removal open is read, not only those that end tagged (one board's read). */
+const ALL_OPEN = process.env.ALL_OPEN === '1';
 const MAX_ASK = Number(process.env.MAX_ASK ?? 80);
 const MAX_MS = Number(process.env.MAX_MS ?? Infinity);
 const root = resolve(process.env.TROOT ?? 'node_modules/.cache/f127-tag-carry', String(shard));
@@ -65,6 +68,7 @@ const S_MODULES: [string, string][] = [
   ['basic', './src/core/engine/actions/basic'],
   ['log', './scripts/lossLog'],
   ['alarms', './scripts/alarms'],
+  ['po', './src/ai/playout'],
   ['nsg', './scripts/nsg-sample-decks'],
   ['nrdb', './scripts/nrdb-test-decks'],
 ];
@@ -375,7 +379,7 @@ function onStep(before: any, after: any, action: any) {
   if (before.activePlayer === 'runner' && after.activePlayer === 'corp' && G.runnerTurn) {
     const t = G.runnerTurn;
     const row = { kind: 'runnerTurn', seed: G.seed, pool: G.pool, T: t.turn, tagsStart: t.tagsStart, tagsEnd: after.runner.tags, open: t.open, removals: t.removals, resources: after.runner.rig.resources.length };
-    if (after.runner.tags > 0 && t.open > 0) G.pendingKept = { row, asks: t.asks, lastOpen: t.lastOpen };
+    if ((after.runner.tags > 0 || ALL_OPEN) && t.open > 0) G.pendingKept = { row, asks: t.asks, lastOpen: t.lastOpen };
     out(row);
     G.runnerTurn = null;
   }
@@ -411,6 +415,8 @@ function onCorpStart(s: any) {
       try {
         const next = clockOn(s);
         const split = inputsSplit(k.lastOpen.s, s);
+        // DUMP=1: the last open board and the next Corp-turn board as JSON in OUT_DIR (a local deep read of one board)
+        if (process.env.DUMP === '1') writeFileSync(join(process.env.OUT_DIR ?? '.', `kept-${G.seed}-T${k.row.T}.json`), JSON.stringify({ runner: k.lastOpen.s, corp: s }));
         out({ ...k.row, kind: 'runnerKept', next, split, asks: k.asks.map(a => ({ ...a, s: undefined, chosenRaw: undefined })) });
       } catch (e) {
         out({ kind: 'err', where: 'runnerKept', seed: G.seed, T: k.row.T, error: (e as Error).stack?.slice(0, 400) });
@@ -551,7 +557,17 @@ function play(pool: string, seed: number, c: any, r: any) {
   try {
     const start = S.core.createInitialGameState(S.decks.deckGameSetup(seed, c, r));
     const agents = { corp: watched('corp', S.ai.createAgent('corp', 'normal', {})), runner: watched('runner', S.ai.createAgent('runner', 'normal', {})) };
-    record = S.log.playLogged(start, agents, { corp: c.name, runner: r.name });
+    if (PLAIN) {
+      // PLAIN=1: a bare GameRunner (scripts/value-b5/moves.ts plays this way) with an AlarmTracker beside it, no other tracker
+      const g = new S.po.GameRunner(start, agents);
+      const tracker = new S.alarms.AlarmTracker();
+      for (let j = 0; j < 4000 && g.state.turnNumber <= 80; j++) {
+        const before = g.state;
+        if (!g.step()) break;
+        tracker.step(before, g.state, g.last ?? undefined);
+      }
+      record = { winner: g.state.winner, alarms: tracker.alarms, money: {} };
+    } else record = S.log.playLogged(start, agents, { corp: c.name, runner: r.name });
   } catch (e) {
     const msg = (e as Error).message;
     out({ kind: msg.startsWith('STOP_TURN') ? 'stopped' : 'err', where: 'game', seed, error: (e as Error).stack?.slice(0, 600) });
