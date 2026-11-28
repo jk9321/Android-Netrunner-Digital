@@ -84,7 +84,9 @@ const say = s => console.log(s ?? '');
 const json = { deals, shards: shards.length, started, done, errors: errors.length, sameCB, same3, differ, d1: {}, callers: {}, jeff: {} };
 
 say(`rc1-timing: ${files.length} files, ${shards.length} shards with deals (${started} started, ${done} done), ${deals} deals`);
-say(`Play identity: plays 1 and 2 the same game on ${sameCB} of ${deals}; play 3 the same as play 1 on ${same3} of ${deals}${differ.length ? `; DIFFER: ${differ.slice(0, 20).join(', ')}` : ''}`);
+const d1Run = shards.some(s => Object.keys(s.C).length);
+if (!d1Run) say('Plays 1 and 2 (D1) not run (PLAYS=3): play identity against play 1 cannot be read here; compare play 3 with the base run\'s deals.json');
+else say(`Play identity: plays 1 and 2 the same game on ${sameCB} of ${deals}; play 3 the same as play 1 on ${same3} of ${deals}${differ.length ? `; DIFFER: ${differ.slice(0, 20).join(', ')}` : ''}`);
 say(`Errors: ${errors.length}${errors.length ? `\n  ${errors.slice(0, 15).join('\n  ')}` : ''}`);
 const armErrors = shards.reduce((n, s) => n + s.armErrors, 0);
 say(`Arm errors (counted in rows): ${armErrors}`);
@@ -129,7 +131,7 @@ for (const k of allKinds) {
   say(`| ${k} | ${f1(c / 1000)} | ${f1(b / 1000)} | ${(b / c).toFixed(4)} | ${mean(ratios).toFixed(4)} | ${se(ratios).toFixed(4)} | ${pct(c / kindC)} |`);
 }
 const identity = sameCB === deals && deals > 0;
-json.d1.verdict = !identity ? 'not read (play identity failed)' : anyOver ? '(C)' : '(B)';
+json.d1.verdict = !d1Run ? 'not run (PLAYS=3)' : !identity ? 'not read (play identity failed)' : anyOver ? '(C)' : '(B)';
 say(`D1 verdict: ${json.d1.verdict}`);
 
 // ------------------------------------------------------------------------------------------------ arms

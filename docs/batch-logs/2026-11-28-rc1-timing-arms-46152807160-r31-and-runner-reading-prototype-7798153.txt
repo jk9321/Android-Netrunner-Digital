@@ -1,0 +1,54 @@
+rc1-timing: 64 files, 64 shards with deals (64 started, 64 done), 331 deals
+Plays 1 and 2 (D1) not run (PLAYS=3): play identity against play 1 cannot be read here; compare play 3 with the base run's deals.json
+Errors: 0
+Arm errors (counted in rows): 0
+
+D1 (reading rule section 3): tree B (one traversal, Corp reading) / tree C, per shard, mean and SE over shards
+| kind | shards | C s | B s | pooled B/C | mean of shard ratios | SE | mean - 2 SE | over 1.01? | CBBC deals pooled | BCCB deals pooled |
+|---|---|---|---|---|---|---|---|---|---|---|
+
+The hold count alone (serverHold, outermost, timed in plays 1 and 2; not read by the rule): where the reading object costs
+| kind | C s | B s | pooled B/C | mean of shard ratios | SE | share of the kind (C) |
+|---|---|---|---|---|---|---|
+D1 verdict: not run (PLAYS=3)
+
+Arms by caller kind (reading rule section 4): total s, and the per-shard share of the host (deciding and rollout: the Runner's top-level decisions; reply: the Corp's), mean ± SE
+
+deciding: runScore asks 166810, runAction asks 21987, runRestWorth asks 6632; arm A asks 166810 (holds 25563); arm B asks 166995 (capped 0, steps 725114), bound groups 41496 (servers 166995, walked 79045, capped 0); in-run asks 12538 (trivial 16081, capped 0)
+| arm | s | share of host, mean | SE |
+|---|---|---|---|
+| replaced (runScore + runAction + runRestWorth) | 21.3 | 0.94% | 0.03% |
+| A: the Corp walk thisRun (R-31) | 36.0 | 1.56% | 0.06% |
+| A: making the run copy (not added) | 26.8 | 1.18% | 0.04% |
+| B: run decisions, every server | 31.5 | 1.36% | 0.04% |
+| Bb: run decisions, server-order bound | 25.4 | 1.10% | 0.03% |
+| Brun: in-run decisions | 15.6 | 0.67% | 0.04% |
+| W2 added (Bb + Brun) | 40.9 | 1.76% | 0.06% |
+| W2 net (Bb + Brun - replaced) | 19.6 | 0.82% | 0.04% |
+
+rollout: runScore asks 783646, runAction asks 0, runRestWorth asks 0; arm A asks 783646 (holds 112201); arm B asks 745062 (capped 0, steps 3067593), bound groups 188162 (servers 745062, walked 351785, capped 0); in-run asks 0 (trivial 0, capped 0)
+| arm | s | share of host, mean | SE |
+|---|---|---|---|
+| replaced (runScore + runAction + runRestWorth) | 98.3 | 4.32% | 0.14% |
+| A: the Corp walk thisRun (R-31) | 160.9 | 6.95% | 0.24% |
+| A: making the run copy (not added) | 127.9 | 5.63% | 0.20% |
+| B: run decisions, every server | 146.2 | 6.29% | 0.18% |
+| Bb: run decisions, server-order bound | 117.5 | 5.04% | 0.14% |
+| Brun: in-run decisions | 0.0 | 0.00% | 0.00% |
+| W2 added (Bb + Brun) | 117.5 | 5.04% | 0.14% |
+| W2 net (Bb + Brun - replaced) | 19.3 | 0.72% | 0.08% |
+
+reply: runScore asks 2061931, runAction asks 338716, runRestWorth asks 102131; arm A asks 2061931 (holds 272229); arm B asks 2029020 (capped 0, steps 9504844), bound groups 515135 (servers 2029020, walked 973298, capped 0); in-run asks 190452 (trivial 250395, capped 0)
+| arm | s | share of host, mean | SE |
+|---|---|---|---|
+| replaced (runScore + runAction + runRestWorth) | 283.3 | 3.03% | 0.09% |
+| A: the Corp walk thisRun (R-31) | 451.6 | 4.74% | 0.18% |
+| A: making the run copy (not added) | 344.2 | 3.71% | 0.13% |
+| B: run decisions, every server | 411.7 | 4.31% | 0.11% |
+| Bb: run decisions, server-order bound | 318.3 | 3.36% | 0.09% |
+| Brun: in-run decisions | 236.0 | 2.37% | 0.11% |
+| W2 added (Bb + Brun) | 554.4 | 5.72% | 0.15% |
+| W2 net (Bb + Brun - replaced) | 271.1 | 2.69% | 0.13% |
+
+The number for Jeff (section 5): W2's prototype adds 5.89% ± 0.15% to the AI's whole think time per game (upper bound, nothing deleted credited); net of the replaced time 2.45% ± 0.12%.
+  On the Runner's own decisions (deciding + rollout): +6.80% ± 0.19%; on the Corp's (the reply Runner): +5.72% ± 0.15%. Host time in play 3: 12370.0 s.
