@@ -29,8 +29,11 @@
  *
  *  - FRUITLESS=1 (B4d step 0): base's runs on a remote whose root the Runner fully knows, each with what it gained.
  *
- *  - FREEZE=1 (R-115 step 0): the branch tree plays with the asked-board freeze on (askedFreeze): its time against base's
- *    is the freeze's cost, and an in-place write to an asked board is an error.
+ *  - FREEZE (R-115): every tree plays with the asked-board freeze on (valueModel askedFreeze) by default, so an in-place
+ *    write to a board the AI was asked on is an error or a difference (batches play unfrozen: step 0 measured the freeze
+ *    at +17-21% of AI time, run 46151346616, over the brief's 15% bar). FREEZE=0: no tree frozen (a time leg that must
+ *    match play's speed); FREEZE=branch: the branch tree only (step 0's cost leg: its time against base's is the cost).
+ *    A tree with no askedFreeze switch (older than F3) plays unfrozen.
  *
  *   SHARD=0/64 npx vite-node scripts/runner-rework/b4/lockstep.ts -- BASE=<sha> POOL=batch,nrdb [READS=a] [CLEAR=1] [PICKS=1 [FOLLOW=1 [CONT=1]]]
  */
@@ -84,8 +87,9 @@ const CONT = process.env.CONT === '1';
 const CHECK = process.env.CHECK === '1';
 /** FRUITLESS=1 (B4d step 0): base's runs on a fully known remote root, and what each gained (`fruit` on the deal's line). */
 const FRUITLESS = process.env.FRUITLESS === '1';
-/** FREEZE=1 (R-115 step 0): the branch tree with the asked-board freeze on. */
-const FREEZE = process.env.FREEZE === '1';
+/** The trees that play frozen (R-115): all by default, none with FREEZE=0, the branch only with FREEZE=branch (or 1, step 0's runs). */
+const FREEZE = process.env.FREEZE ?? 'all';
+const frozenTree = (name: string) => (FREEZE === 'all' ? true : FREEZE === 'branch' || FREEZE === '1' ? name === 'branch' : false);
 /** The branch tree's upkeep-skip seam (CHECK=1). */
 let upkeepCheck: { on: boolean; checked: Record<string, number>; failures: unknown[] } | null = null;
 const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
@@ -149,14 +153,10 @@ function makeTrees(): Record<Name, string> {
       if (t.includes(at))
         write(f, t.replace(at, () => `      { const g = globalThis as any; g.__b4cMerges = (g.__b4cMerges ?? 0) + 1; if (base[i].id !== j.id && state.corp.hq.some(c => c.instanceId === base[i].id)) g.__b4cForgot = (g.__b4cForgot ?? 0) + 1; }\n${at}`));
     }
-    // FREEZE=1 (R-115 step 0): the branch tree plays with the asked-board freeze on (valueModel askedFreeze), so the
-    // branch/base time is the freeze's cost and a write to an asked board is an error or a difference
-    if (FREEZE && name === 'branch') {
-      const vm = join(dir, 'src/ai/valueModel.ts');
-      const off = 'export const askedFreeze = { on: false, frozen: 0 };';
-      if (!read(vm).includes(off)) throw new Error('FREEZE=1: no askedFreeze switch in the branch tree');
-      write(vm, read(vm).replace(off, 'export const askedFreeze = { on: true, frozen: 0 };'));
-    }
+    // FREEZE (R-115): the tree plays with the asked-board freeze on, so a write to an asked board is an error or a difference
+    const vm = join(dir, 'src/ai/valueModel.ts');
+    const off = 'export const askedFreeze = { on: false, frozen: 0 };';
+    if (frozenTree(name) && read(vm).includes(off)) write(vm, read(vm).replace(off, 'export const askedFreeze = { on: true, frozen: 0 };'));
     dirs[name] = dir;
   }
   return dirs;

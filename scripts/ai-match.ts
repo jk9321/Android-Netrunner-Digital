@@ -43,9 +43,9 @@ tuning.purge = process.env.PURGE !== '0';
 // PLAN_OFF=tempo,openSteal switches off planning terms (see tuning.plan; applyPlanOff for name.key and corp:name).
 // A folded name (synergy.ts FOLDED) or a typo throws, so a pre-fold PLAN_OFF string fails instead of running unchanged
 applyPlanOff(process.env.PLAN_OFF ?? '');
-// R-115: every board the AI is asked on is frozen, so a write to one throws (a crashed deal, its error named as the freeze);
-// FREEZE=0 plays unfrozen
-askedFreeze.on = process.env.FREEZE !== '0';
+// R-115: FREEZE=1 freezes every board the AI is asked on, so a write to one throws (a crashed deal, its error named as the
+// freeze). Off by default: step 0 measured +17-21% of AI time (run 46151346616), over the brief's 15% bar
+askedFreeze.on = process.env.FREEZE === '1';
 
 const corpDecks = DECKS.filter(d => d.side === 'corp');
 const runnerDecks = DECKS.filter(d => d.side === 'runner');
