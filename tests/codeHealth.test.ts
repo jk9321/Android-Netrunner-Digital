@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { sideOff, tuning } from '../src/ai/synergy';
 import { ALL_CARDS, getCardScript } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
+import { hiddenFromRunner, openInstalled } from '../src/core/engine/helpers';
 import { iceScript, iceSubtypes } from '../src/core/engine/ice';
 import { subroutineFacts } from '../src/ai/runs';
 import { lends } from '../src/ai/corp/hold';
@@ -252,6 +253,47 @@ describe('AI code health (audit guards)', () => {
     );
     expect(off.filter(name => !(name in OFF_SWITCHES)), 'an off switch: delete its path, or give the reason here').toEqual([]);
     expect(Object.keys(OFF_SWITCHES).filter(name => !off.includes(name))).toEqual([]);
+  });
+
+  // R-C1 M1 (brief runner-rework/briefs/rc1-m1-hidden-predicate.md, tracker R-120 AI-HIDDEN-INSTALLED-PREDICATE-COPIES):
+  // "hidden from the Runner" is one engine test, helpers.ts openInstalled and its negation hiddenFromRunner (rules
+  // 1.12.1, 10.2.2a, 10.2.3a). Outside helpers.ts, a read of `.runnerKnows` with `isRezzed` or `faceUp` on its line or
+  // the three before is a copy of that test; only the ones left on purpose are listed, by file and count, each with its
+  // reason (readers: runner-rework/r-c1/m1/readers.md). A new copy reads the engine's predicate, or is listed here.
+  const HIDDEN_TEST_LEFT: Record<string, [number, string]> = {
+    'core/view.ts': [1, "the view's field copy of runnerKnows beside faceUp's (not a test)"],
+    'core/view/reconstruct.ts': [1, "the rebuilt board's field copy of runnerKnows beside faceUp's (not a test)"],
+    'ui/components/RunOverlay.tsx': [3, "the viewer's peek (canPeekCorp) and the 'seen' badge (known but facedown, another fact); UI outside M1's files"],
+    'ui/components/ServerColumn.tsx': [5, "the viewer's peek (canCorpPeek) and the 'seen' badges (known but facedown, another fact); UI outside M1's files"],
+    'ui/mobile/MobileCardSheet.tsx': [1, "the viewer's sight (canSee*Secrets, identities, the hidden placeholder); UI outside M1's files"],
+    'ui/mobile/MobileCorpBoard.tsx': [5, "the viewer's sight (corpVisible) and the 'seen' badges (known but facedown, another fact); UI outside M1's files"],
+    'ui/mobile/MobileServerSheet.tsx': [3, "the viewer's sight (corpVisible) and the 'seen' badge (known but facedown, another fact); UI outside M1's files"],
+  };
+  it('tests "hidden from the Runner" only through the engine predicate, outside the listed copies (R-C1 M1)', () => {
+    const src = new URL('../src/', import.meta.url);
+    const files = (readdirSync(src, { recursive: true }) as string[]).map(f => f.replace(/\\/g, '/')).filter(f => /\.tsx?$/.test(f) && f !== 'core/engine/helpers.ts');
+    const found: Record<string, number> = {};
+    for (const f of files) {
+      // Comments out (kept as blank space, so the line numbers hold); then each read (not a write, not a delete) of the flag
+      const code = readFileSync(new URL(f, src), 'utf8').replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')).split('\n').map(l => l.replace(/\/\/.*$/, ''));
+      code.forEach((line, i) => {
+        for (const m of line.matchAll(/\.runnerKnows\b(?!\s*=[^=])/g)) {
+          if (/delete\s+\S*$/.test(line.slice(0, m.index))) continue;
+          if (/isRezzed|faceUp/.test(code.slice(Math.max(0, i - 3), i + 1).join('\n'))) found[f] = (found[f] ?? 0) + 1;
+        }
+      });
+    }
+    const left = Object.fromEntries(Object.entries(HIDDEN_TEST_LEFT).map(([f, [n]]) => [f, n]));
+    expect(found, 'read helpers.ts openInstalled / hiddenFromRunner, or list the copy with its reason').toEqual(left);
+  });
+
+  it('hiddenFromRunner is the negation of openInstalled over every flag (R-C1 M1)', () => {
+    const c = createCardInstance({ nextInstanceId: 1 }, '30066');
+    for (const isRezzed of [false, true]) for (const faceUp of [undefined, false, true]) for (const runnerKnows of [undefined, true]) {
+      const x = { ...c, isRezzed, faceUp, runnerKnows };
+      expect(hiddenFromRunner(x)).toBe(!isRezzed && !faceUp && !runnerKnows);
+      expect(openInstalled(x)).toBe(!hiddenFromRunner(x));
+    }
   });
 
   // Step 4 Stage B guards (brief-stage-b.md, spec-step4-corp-core.md P10)

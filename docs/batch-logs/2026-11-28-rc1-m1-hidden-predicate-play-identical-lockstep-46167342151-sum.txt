@@ -1,0 +1,25 @@
+R-C1 M1 bar 1: ai-script run 46167342151, runner-rework/b4/lockstep BASE=b19b496dd9169816b34d67ff36414635523db86a POOL=batch,nrdb PICKS=1 FOLLOW=1 (frozen), ref ai-runner-m1-hidden 6e75438
+Summed with: node scripts/runner-rework/b4/lockstep-sum.mjs <run dir>
+
+batch: 221 deals, 0 with a first difference, 0 with a knowledge difference, 210 off their record
+  time corp: branch 0.2%, control 0.1% (base 8392 s)
+  time corp|main: branch 0.2%, control 0.1% (base 8223 s)
+  time corp|prompt: branch -1.6%, control -1.5% (base 145 s)
+  time corp|rez: branch 1.3%, control 1.6% (base 24 s)
+  time runner: branch 0.2%, control 0.0% (base 2035 s)
+  time runner|main: branch 0.2%, control 0.0% (base 1984 s)
+  time runner|prompt: branch 1.1%, control 0.9% (base 34 s)
+  time runner|run: branch 1.3%, control 1.6% (base 18 s)
+nrdb: 110 deals, 0 with a first difference, 0 with a knowledge difference, 104 off their record
+  time corp: branch -0.3%, control 0.0% (base 3049 s)
+  time corp|main: branch -0.3%, control 0.0% (base 2975 s)
+  time corp|prompt: branch 0.7%, control -0.4% (base 69 s)
+  time corp|rez: branch -1.1%, control 0.4% (base 6 s)
+  time runner: branch 0.3%, control -0.0% (base 809 s)
+  time runner|main: branch 0.3%, control -0.0% (base 783 s)
+  time runner|off: branch 3.0%, control -1.7% (base 0 s)
+  time runner|prompt: branch -0.1%, control -0.7% (base 20 s)
+  time runner|run: branch 1.3%, control 0.7% (base 5 s)
+Runner picks that differ (forced to base's in FOLLOW): 0, by kind: 
+bar 3, Corp decisions that differ: 0 (0 with a changed pick)
+errors: 0 error lines; stderr: none

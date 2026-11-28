@@ -334,6 +334,12 @@ export function forgetInHand(state: GameState, owner: SideCode, cards: CardInsta
 
 /** An installed card anyone can see: rezzed, faceup, or one the Runner knows (rules 1.12.1, 10.2.3a). */
 export const openInstalled = (c: CardInstance): boolean => !!(c.isRezzed || c.faceUp || c.runnerKnows);
+/**
+ * An installed Corp card hidden from the Runner: not rezzed, not faceup and not known to it (rules 1.12.1, 10.2.2a,
+ * 10.2.3a). The one test of it (R-C1 M1, tracker R-120 AI-HIDDEN-INSTALLED-PREDICATE-COPIES); tests/codeHealth.test.ts
+ * pins the copies left outside this file.
+ */
+export const hiddenFromRunner = (c: CardInstance): boolean => !openInstalled(c);
 
 /**
  * The open zones other than the servers, in publicCards' order: faceup Archives, both score areas, the heap, the rig
@@ -899,9 +905,8 @@ function keepHandKnowledge(prev: GameState, state: GameState, walk: RdWalk, skip
 
 export type RootKind = 'agenda' | 'asset' | 'upgrade';
 const ROOT_KINDS: RootKind[] = ['agenda', 'asset', 'upgrade'];
-const hiddenRoot = (c: CardInstance) => !c.isRezzed && !c.faceUp && !c.runnerKnows;
 /** An agenda or asset in this root the Runner knows: rezzed, faceup or accessed (rules 10.2.3a, 7.3.1a). */
-const knownAgendaOrAsset = (root: CardInstance[]) => root.some(c => !hiddenRoot(c) && ['agenda', 'asset'].includes(cardDef(c).type_code));
+const knownAgendaOrAsset = (root: CardInstance[]) => root.some(c => openInstalled(c) && ['agenda', 'asset'].includes(cardDef(c).type_code));
 
 /**
  * Keeps `corp.rootUpgradesKnownToRunner` by one diff after each action (ruling 2): a facedown card in a remote root
@@ -911,12 +916,12 @@ const knownAgendaOrAsset = (root: CardInstance[]) => root.some(c => !hiddenRoot(
  * object (1.12.3) and its mark goes.
  */
 function updateRootKinds(prev: GameState, state: GameState): void {
-  const rootIds = (s: GameState) => new Set(Object.values(s.corp.servers).flatMap(sv => sv.root.filter(hiddenRoot).map(c => c.instanceId)));
+  const rootIds = (s: GameState) => new Set(Object.values(s.corp.servers).flatMap(sv => sv.root.filter(hiddenFromRunner).map(c => c.instanceId)));
   const now = rootIds(state);
   const was = rootIds(prev);
   let marks = (state.corp.rootUpgradesKnownToRunner ?? []).filter(id => now.has(id) && was.has(id));
   const mark = (c: CardInstance) => {
-    if (hiddenRoot(c) && !marks.includes(c.instanceId)) marks = [...marks, c.instanceId];
+    if (hiddenFromRunner(c) && !marks.includes(c.instanceId)) marks = [...marks, c.instanceId];
   };
   for (const sv of Object.values(state.corp.servers)) if (sv.isRemote && knownAgendaOrAsset(sv.root)) sv.root.forEach(mark);
   // A facedown agenda or asset that left its root in the open (scored, stolen, trashed faceup: 4.5.2, 4.4.6c, 10.2.3a)
@@ -924,7 +929,7 @@ function updateRootKinds(prev: GameState, state: GameState): void {
   // gone from the roots (or no longer hidden) can have; publicCards is built only then (B4b review note N2)
   const open = [...was].some(id => !now.has(id)) ? publicCards(state) : undefined;
   if (open) for (const [id, sv] of Object.entries(prev.corp.servers)) {
-    if (!sv.isRemote || !sv.root.some(c => hiddenRoot(c) && ['agenda', 'asset'].includes(cardDef(c).type_code) && open.has(c.instanceId))) continue;
+    if (!sv.isRemote || !sv.root.some(c => hiddenFromRunner(c) && ['agenda', 'asset'].includes(cardDef(c).type_code) && open.has(c.instanceId))) continue;
     const beside = new Set(sv.root.map(c => c.instanceId));
     for (const c of state.corp.servers[id]?.root ?? []) if (beside.has(c.instanceId)) mark(c);
   }
@@ -939,16 +944,18 @@ function updateRootKinds(prev: GameState, state: GameState): void {
  * agenda or asset the Runner knows is an upgrade (3.2.1, 3.3.1); (iii) so is one that sat beside one that has left
  * (corp.rootUpgradesKnownToRunner); (iv) the facedown cards of one remote root hold at most one agenda or asset
  * (`joint`: the other cards of the same root that can be an agenda or asset, so a deal gives at most one of them one).
+ * `upgradeOnly`: the card can only be an upgrade (kinds is ['upgrade']), the one fact its readers test (R-C1 M1, tracker
+ * R-120 AI-ROOT-UPGRADE-ONLY-TWO-TESTS; kinds is either that or all three, so "no agenda" is the same fact).
  */
-export function runnerRootKinds(state: GameState, card: CardInstance): { kinds: RootKind[]; joint: CardInstance[] } | undefined {
-  if (!hiddenRoot(card)) return undefined;
+export function runnerRootKinds(state: GameState, card: CardInstance): { kinds: RootKind[]; joint: CardInstance[]; upgradeOnly: boolean } | undefined {
+  if (!hiddenFromRunner(card)) return undefined;
   const server = Object.values(state.corp.servers).find(sv => sv.root.includes(card));
   if (!server) return undefined;
-  const upgradeOnly = { kinds: ['upgrade' as RootKind], joint: [] };
+  const onlyUpgrade = { kinds: ['upgrade' as RootKind], joint: [], upgradeOnly: true };
   const marked = new Set(state.corp.rootUpgradesKnownToRunner ?? []);
-  const open = (c: CardInstance) => hiddenRoot(c) && !marked.has(c.instanceId);
-  if (!server.isRemote || knownAgendaOrAsset(server.root) || !open(card)) return upgradeOnly;
-  return { kinds: ROOT_KINDS, joint: server.root.filter(c => c !== card && open(c)) };
+  const open = (c: CardInstance) => hiddenFromRunner(c) && !marked.has(c.instanceId);
+  if (!server.isRemote || knownAgendaOrAsset(server.root) || !open(card)) return onlyUpgrade;
+  return { kinds: ROOT_KINDS, joint: server.root.filter(c => c !== card && open(c)), upgradeOnly: false };
 }
 
 /** Cards the other side knows are (or may still be) in `owner`'s hand, oldest first, by name only. */

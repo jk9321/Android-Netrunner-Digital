@@ -13,7 +13,12 @@ const AGENDA = '30070'; // Superconducting Hub (3 to advance)
 /** One Corp action through the engine, so the one diff after it runs (ruling 2). */
 const tick = (s: GameState) => executeAction(s, { type: 'GAIN_CREDIT', player: 'corp' });
 const card = (s: GameState, id: string) => Object.values(s.corp.servers).flatMap(sv => sv.root).find(c => c.instanceId === id)!;
-const kinds = (s: GameState, id: string) => runnerRootKinds(s, card(s, id))?.kinds;
+// R-C1 M1: `upgradeOnly` is the named fact for kinds ['upgrade'] (its readers test only that), checked at every read here
+const kinds = (s: GameState, id: string) => {
+  const fact = runnerRootKinds(s, card(s, id));
+  if (fact) expect(fact.upgradeOnly).toBe(fact.kinds.length === 1 && fact.kinds[0] === 'upgrade');
+  return fact?.kinds;
+};
 
 describe('B4b: what the Runner knows of a facedown root card', () => {
   it('(i) a card in a central root is an upgrade (3.6.1, 4.6.6e)', () => {
@@ -60,7 +65,7 @@ describe('B4b: what the Runner knows of a facedown root card', () => {
     const a = installCorpForTest(s, UPGRADE, 'remote-1');
     const b = installCorpForTest(s, AGENDA, 'remote-1');
     const t = tick(s);
-    expect(runnerRootKinds(t, card(t, a))).toEqual({ kinds: ['agenda', 'asset', 'upgrade'], joint: [card(t, b)] });
+    expect(runnerRootKinds(t, card(t, a))).toEqual({ kinds: ['agenda', 'asset', 'upgrade'], joint: [card(t, b)], upgradeOnly: false });
     expect(runnerRootKinds(t, card(t, b))?.joint).toEqual([card(t, a)]);
   });
 

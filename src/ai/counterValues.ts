@@ -1,5 +1,5 @@
 import { CardInstance, GameState, cardDef } from '../core';
-import { findCardAnywhere } from '../core';
+import { findCardAnywhere, openInstalled } from '../core/engine/helpers';
 import { counters } from '../core/engine/cardEffects';
 import { RATES, logValue } from './valueModel';
 import { PAYOUT_RISK } from './payoutRisk';
@@ -53,7 +53,7 @@ export function paidOneATurn(n: number): number {
  * One of a trojan's counters on the ice it is hosted on: its entry's per-counter formula for a host (`worth`), read by
  * the one owner of a host's worth (B3b, brief runner-rework/briefs/b3-prompt-view.md rev 2, S3 and S4; issue #68). The
  * host prompt, the install action and the reply all read it through the board's own term.
- * - Input 1: a facedown host the Runner doesn't know (`!isRezzed && !runnerKnows`; rule 10.2.2a) is worth the formula
+ * - Input 1: a facedown host the Runner doesn't know (the engine's hiddenFromRunner; rule 10.2.2a) is worth the formula
  *   averaged over the unseen ice pool (runs.ts unseenIcePool, the pool unrezzedDamageRisk reads), each pool card standing
  *   in for the host: one multiset, so the same on the real state and on any deal of the same knowledge. Worked out once
  *   per state and trojan code; the first such host asked stands for the place, as unrezzedDamageRisk does.
@@ -68,7 +68,7 @@ export function trojanHostWorth(state: GameState, card: CardInstance, worth: (ho
   const host = card.hostedOnId ? findCardAnywhere(state, card.hostedOnId) : undefined;
   if (host) {
     const known = (h: CardInstance) => worth(h) * hostShare(state, card, host, plannedSubroutines(state, h).length);
-    if (host.isRezzed || host.runnerKnows) return known(host);
+    if (openInstalled(host)) return known(host);
     const pool = unseenHostPool(state, card.cardCode, host, worth);
     return pool.length ? mean(pool.map(p => p.worth * hostShare(state, card, host, p.subroutines)), 0) : known(host);
   }
