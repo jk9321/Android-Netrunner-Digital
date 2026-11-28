@@ -3,7 +3,7 @@ import { corpBoardValue, evaluate, handCount, keepValue, rigCoverage } from './e
 import { CARDS } from './cards';
 import { PACE, placedCounterWorth } from './effectValues';
 import { turnsLeft } from './cardProfiles';
-import { BLOCK, MANEGARM, RunOptions, RunnerMemory, iceCost, runClick, runRestWorth, runScore, serverValue, spendCost, weakestIce } from './runs';
+import { BLOCK, RunOptions, RunnerMemory, iceCost, runClick, runRestWorth, runScore, serverValue, spendCost, weakestIce } from './runs';
 import { encounteredIce } from '../core/engine/ice';
 import { keepBonus, tuning } from './synergy';
 import { corpPorts } from './corpPorts';
@@ -358,6 +358,13 @@ export interface ChainAt {
  * (Poétrï 8, Off the Books 2), each then scored at one step. An object so a measurement script can lift it; play never
  * writes it.
  */
+/**
+ * An approach toll's prompt (the engine's Manegarm Skunkworks flow, src/core/scripts/corpCards.ts manegarmFlow): each
+ * option id that pays the toll, by the `unless` alternative it pays (HoldFacts.approach); any other id ('end') ends the
+ * run. tests/approachFacts.test.ts pins that every card with an approach toll offers exactly these ids and 'end'.
+ */
+export const APPROACH_OPTIONS: Record<string, 'clicks' | 'credits'> = { clicks: 'clicks', pay: 'credits' };
+
 export const CHAIN_BUDGET = { size: 150 };
 class ChainBudgetOut extends Error {}
 const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
@@ -566,11 +573,16 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     if (own) return { ...base, choice: own };
   }
 
-  // Manegarm Skunkworks: pay the cheaper way in if the access is worth it, on the scale runScore planned the run with
-  if (side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.cardCode === MANEGARM && state.activeRun) {
+  // An approach toll (Manegarm Skunkworks; its entry's holdFacts.approach, R-10d): pay the cheaper way in if the access
+  // is worth it, on the scale runScore planned the run with. The engine's option ids name the `unless` alternative each
+  // pays (APPROACH_OPTIONS; tests/approachFacts.test.ts pins that every approach card offers exactly these)
+  const toll = side === 'runner' && prompt.kind === 'effect_choice' && state.activeRun ? CARDS[prompt.source.cardCode]?.holdFacts?.approach : undefined;
+  if (toll?.toll && prompt.kind === 'effect_choice' && state.activeRun) {
     const value = serverValue(state, state.activeRun.server, 0, memory, synergy && tuning.wary);
-    const cost: Record<string, number> = { clicks: 2 * runClick(state), pay: spendCost(state, 5) };
-    const ways = prompt.options.filter(o => o.id in cost && cost[o.id] < value).sort((a, b) => cost[a.id] - cost[b.id]);
+    const u = toll.unless ?? {};
+    const priced = { clicks: u.clicks === undefined ? Infinity : u.clicks * runClick(state), credits: u.credits === undefined ? Infinity : spendCost(state, u.credits) };
+    const cost = (id: string): number => (Object.hasOwn(APPROACH_OPTIONS, id) ? priced[APPROACH_OPTIONS[id]] : Infinity);
+    const ways = prompt.options.filter(o => cost(o.id) < value).sort((a, b) => cost(a.id) - cost(b.id));
     return { ...base, choice: { kind: 'effect_choice', optionId: ways[0]?.id ?? 'end' } };
   }
 

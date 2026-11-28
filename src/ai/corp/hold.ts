@@ -985,6 +985,8 @@ class Traversal<V, S extends WalkState = WalkState> {
     if (u.tags) best = this.r.runner(best, then({ ...ws, tags: ws.tags + u.tags }));
     if (u.netDamage !== undefined && u.netDamage <= ws.grip) best = this.r.runner(best, then({ ...ws, grip: ws.grip - u.netDamage }));
     if (u.clicks !== undefined && u.clicks <= ws.clicks) best = this.r.runner(best, then({ ...ws, clicks: ws.clicks - u.clicks }));
+    // R-C1 W0b: an alternative paid in credits, through the traversal's source order (row 1)
+    if (u.credits !== undefined) best = this.r.runner(best, this.pay(ws, u.credits, then));
     return best;
   }
 

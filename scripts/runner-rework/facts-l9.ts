@@ -429,7 +429,8 @@ const ARMS: Record<string, Arm> = {
   tollR: {
     fact: 'toll',
     dir: 'R',
-    present: c => c.pub.corp.servers[c.id].root.some(x => x.isRezzed && x.cardCode === T.runs.MANEGARM),
+    // R-C1 W0b: runs.ts's MANEGARM went with R-10d (the code kept here, for trees on either side of it)
+    present: c => c.pub.corp.servers[c.id].root.some(x => x.isRezzed && x.cardCode === (T.runs.MANEGARM ?? '30042')),
     set: () => {
       ARM.noToll = true;
     },
