@@ -1,8 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { shouldReduceMotion } from '../animations';
+
+/**
+ * Optional in-flow DOM slot provided by MobileGameShell (docked above the thumb cockpit)
+ * so collapsed Peek bars never float over the Corp/Runner boards or server headers.
+ */
+export const MobilePeekSlotContext = createContext<HTMLElement | null>(null);
+export const useMobilePeekSlot = () => useContext(MobilePeekSlotContext);
 
 interface MobileBottomSheetProps {
   open: boolean;
@@ -59,6 +66,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   testId,
   children,
 }) => {
+  const peekSlotEl = useMobilePeekSlot();
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
   const dragRef = useRef<DragState | null>(null);
@@ -136,34 +144,54 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   };
 
   if (peeking && onTogglePeek) {
+    const dockInSlot = Boolean(peekSlotEl);
+    const peekBar = (
+      <div
+        onClick={onTogglePeek}
+        className={`${
+          dockInSlot
+            ? 'w-full sm:max-w-2xl sm:mx-auto px-2.5 py-1.5 shadow-lg'
+            : `fixed inset-x-2 sm:max-w-2xl sm:mx-auto bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] ${zIndexClass} px-3 py-2 shadow-2xl backdrop-blur-md`
+        } flex items-center justify-between gap-2 rounded-[4px] bg-[#0c121e]/95 border ${accentClass} font-mono text-xs cursor-pointer`}
+        data-testid={testId ? `${testId}-peek` : undefined}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-bold text-slate-100">{title}</div>
+          {subtitle && <div className="truncate text-[10px] text-slate-400">{subtitle}</div>}
+        </div>
+        <button
+          type="button"
+          onClick={e => {
+            e.stopPropagation();
+            onTogglePeek();
+          }}
+          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-bold text-xs min-h-[36px]"
+          data-testid={testId ? `${testId}-restore` : undefined}
+        >
+          <ChevronUp className="w-3.5 h-3.5" /> {peekLabel}
+        </button>
+      </div>
+    );
+
+    const hiddenChildren = keepMountedWhilePeeking ? (
+      <div className="hidden" aria-hidden="true">
+        {children}
+      </div>
+    ) : null;
+
+    if (peekSlotEl) {
+      return (
+        <>
+          {createPortal(peekBar, peekSlotEl)}
+          {hiddenChildren && renderInPortal(hiddenChildren)}
+        </>
+      );
+    }
+
     return renderInPortal(
       <>
-        <div
-          onClick={onTogglePeek}
-          className={`fixed inset-x-2 sm:max-w-2xl sm:mx-auto top-[calc(env(safe-area-inset-top)+3rem)] ${zIndexClass} flex items-center justify-between gap-2 px-3 py-2 rounded-[4px] bg-[#0c121e]/95 border ${accentClass} shadow-2xl font-mono text-xs backdrop-blur-md cursor-pointer`}
-          data-testid={testId ? `${testId}-peek` : undefined}
-        >
-          <div className="min-w-0 flex-1">
-            <div className="truncate font-bold text-slate-100">{title}</div>
-            {subtitle && <div className="truncate text-[10px] text-slate-400">{subtitle}</div>}
-          </div>
-          <button
-            type="button"
-            onClick={e => {
-              e.stopPropagation();
-              onTogglePeek();
-            }}
-            className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-bold text-xs min-h-[36px]"
-            data-testid={testId ? `${testId}-restore` : undefined}
-          >
-            <ChevronUp className="w-3.5 h-3.5" /> {peekLabel}
-          </button>
-        </div>
-        {keepMountedWhilePeeking && (
-          <div className="hidden" aria-hidden="true">
-            {children}
-          </div>
-        )}
+        {peekBar}
+        {hiddenChildren}
       </>,
     );
   }

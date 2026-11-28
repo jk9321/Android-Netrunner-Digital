@@ -313,6 +313,9 @@ describe('MobileThumbCockpit & MobileBottomSheet', () => {
     expect(peekHtml).toContain('data-testid="test-sheet-restore"');
     expect(peekHtml).toContain('Servers');
     expect(peekHtml).not.toContain('Server list');
+    // Fallback peek bar (without MobileGameShell slot) docks to bottom, never over top server headers
+    expect(peekHtml).toContain('bottom-[calc(env(safe-area-inset-bottom)+0.5rem)]');
+    expect(peekHtml).not.toContain('top-[calc(env(safe-area-inset-top)');
   });
 });
 
@@ -344,10 +347,13 @@ describe('MobileGameShell smoke & secret safety', () => {
     );
     expect(html).toContain('data-testid="mobile-game-shell"');
     expect(html).toContain('data-testid="mobile-top-bar"');
+    expect(html).toContain('data-testid="mobile-peek-slot"');
     expect(html).toContain('data-testid="mobile-thumb-cockpit"');
     expect(html).toContain('data-testid="hand-dock-runner"');
-    // Corp board sits on top when viewing as Runner
+    // Corp board sits on top when viewing as Runner; in-flow peek slot sits below the boards and above thumb cockpit
     expect(html.indexOf('id="corp-board"')).toBeLessThan(html.indexOf('id="runner-board"'));
+    expect(html.indexOf('id="runner-board"')).toBeLessThan(html.indexOf('data-testid="mobile-peek-slot"'));
+    expect(html.indexOf('data-testid="mobile-peek-slot"')).toBeLessThan(html.indexOf('data-testid="mobile-thumb-cockpit"'));
     for (const card of realState.corp.hq) {
       expect(html).not.toContain(cardDef(card).title);
     }

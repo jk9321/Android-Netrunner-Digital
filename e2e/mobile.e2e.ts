@@ -29,9 +29,17 @@ test('mobile portrait shell: zero overflow on 1-remote board, peeking hand, tap-
   await page.mouse.down();
   await page.mouse.move(gripBox!.x + gripBox!.width / 2, gripBox!.y + gripBox!.height / 2 + 90, { steps: 6 });
   await page.mouse.up();
-  await expect(page.getByTestId('mobile-prompt-sheet-peek')).toBeVisible();
+  const promptPeek = page.getByTestId('mobile-prompt-sheet-peek');
+  await expect(promptPeek).toBeVisible();
+  const [promptPeekBox, setupCorpBox] = await Promise.all([
+    promptPeek.boundingBox(),
+    page.getByTestId('mobile-corp-board').boundingBox(),
+  ]);
+  expect(promptPeekBox).not.toBeNull();
+  expect(setupCorpBox).not.toBeNull();
+  expect(promptPeekBox!.y).toBeGreaterThanOrEqual(setupCorpBox!.y + setupCorpBox!.height - 1);
   // Tapping the peek pill restores the sheet
-  await page.getByTestId('mobile-prompt-sheet-peek').click();
+  await promptPeek.click();
   await expect(promptSheet).toBeVisible();
   await page.getByTestId('mobile-prompt-sheet-peek-btn').click();
   await expect(page.getByTestId('mobile-prompt-sheet-peek')).toBeVisible();
@@ -99,7 +107,25 @@ test('mobile portrait shell: zero overflow on 1-remote board, peeking hand, tap-
   await page.getByTestId('mobile-run-rd').click();
   await expect(page.getByTestId('mobile-run-sheet')).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('mobile-run-sheet-peek-btn').click();
-  await expect(page.getByTestId('mobile-run-sheet-peek')).toBeVisible();
+  const runPeek = page.getByTestId('mobile-run-sheet-peek');
+  await expect(runPeek).toBeVisible();
+  // Peek bar must sit in-flow below the tabletop stage and never overlap Corp remote names or status
+  const [peekBox, corpBox, remoteHeaderBox, runnerBox, cockpitBox] = await Promise.all([
+    runPeek.boundingBox(),
+    page.getByTestId('mobile-corp-board').boundingBox(),
+    page.getByTestId('mobile-server-remote1').boundingBox(),
+    page.getByTestId('mobile-runner-board').boundingBox(),
+    page.getByTestId('mobile-thumb-cockpit').boundingBox(),
+  ]);
+  expect(peekBox).not.toBeNull();
+  expect(corpBox).not.toBeNull();
+  expect(remoteHeaderBox).not.toBeNull();
+  expect(runnerBox).not.toBeNull();
+  expect(cockpitBox).not.toBeNull();
+  expect(peekBox!.y).toBeGreaterThanOrEqual(corpBox!.y + corpBox!.height - 1);
+  expect(peekBox!.y).toBeGreaterThanOrEqual(remoteHeaderBox!.y + remoteHeaderBox!.height - 1);
+  expect(peekBox!.y).toBeGreaterThanOrEqual(runnerBox!.y + runnerBox!.height - 1);
+  expect(peekBox!.y + peekBox!.height).toBeLessThanOrEqual(cockpitBox!.y + 2);
   await page.getByTestId('mobile-run-sheet-restore').click();
   await expect(page.getByTestId('mobile-run-sheet')).toBeVisible();
 
