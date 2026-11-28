@@ -104,7 +104,7 @@ Per-card AI data (synergy tags, values, profiles, effect formulas, counter worth
 From project memory (2026-11-26). Hard difficulty is OFF. Normal AIs never see their own draws or hidden cards (the Corp's unseen cards, the stack's order, the Runner's future draws); they may know both full deck lists.
 
 ### RULE-AI-TIME: Decision time
-From project memory (2026-11-26). Small decision-time increases are OK for better play; egregious ones are not (Jeff 2026-11-08: "I don't want to make the corp too much slower if we can help it, but I also want it to be strong").
+From project memory (2026-11-26). Small decision-time increases are OK for better play; egregious ones are not (Jeff 2026-11-08: "I don't want to make the corp too much slower if we can help it, but I also want it to be strong"). Time is a price, not a hard cap (Jeff 2026-11-28: "I don't know that anything is a hard cap right now, but we have to be getting something worthwhile for speed. For example our larger samples will likely slow us down but also bring large gains"): a time bar in a brief says what the time buys (strength, an owner, a fix) and a cost is read against that; a cost that buys nothing (a play-identical structure step that is slower) still goes to the coordinator with its seconds.
 
 ### RULE-JEFF-TEST-GAMES: Jeff's test games
 From project memory (2026-11-26). Jeff 2026-11-24: he plays again only after a substantial change. Don't ask him after every merge; say clearly when a merge is worth a test game and what to look for.
