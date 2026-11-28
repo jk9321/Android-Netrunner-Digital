@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CardInstance, actingSide, activePrompt } from '../../core';
 import type { GameController } from '../useGameController';
 import { canAnswerActivePrompt, promptPanelPropsFromController } from '../components/GameOverlays';
 import { PromptPanel } from '../components/PromptPanel';
-import { MobileBottomSheet } from './MobileBottomSheet';
+import { MobileBottomSheet, useMobilePeekSlot } from './MobileBottomSheet';
 
 interface MobilePromptSheetProps {
   ctl: GameController;
@@ -14,7 +15,7 @@ interface MobilePromptSheetProps {
 /**
  * Peekable bottom sheet for pending player decisions (mulligan, discard, trash on access,
  * access order, card/server picks, arrange). When the opponent is deciding, renders a slim
- * non-blocking top pill instead so you can inspect the board freely.
+ * non-blocking waiting banner so you can inspect the board freely.
  */
 export const MobilePromptSheet: React.FC<MobilePromptSheetProps> = ({
   ctl,
@@ -22,6 +23,7 @@ export const MobilePromptSheet: React.FC<MobilePromptSheetProps> = ({
   onInspectCard,
 }) => {
   const { seat, gameState } = ctl;
+  const peekSlotEl = useMobilePeekSlot();
   const prompt = !ended ? activePrompt(gameState) : undefined;
   const waitingFor = !ended && seat.waitingOn && seat.waitingOn !== actingSide(gameState) ? seat.waitingOn : null;
   const canAnswer = !ended && !!prompt && canAnswerActivePrompt(ctl);
@@ -34,20 +36,23 @@ export const MobilePromptSheet: React.FC<MobilePromptSheetProps> = ({
 
   if (ended || (!prompt && !waitingFor)) return null;
 
-  // Opponent's decision: non-blocking top pill so the board stays unobstructed
+  // Opponent's decision: non-blocking banner (docked in-flow outside runs so the board stays unobstructed)
   if (!prompt || !canAnswer) {
     const side = waitingFor ?? prompt?.side;
-    const topOffset = gameState.activeRun
-      ? 'top-[calc(env(safe-area-inset-top)+6.75rem)]'
-      : 'top-[calc(env(safe-area-inset-top)+3.25rem)]';
-    return (
+    const dockInSlot = Boolean(peekSlotEl && !gameState.activeRun);
+    const waitingPill = (
       <div
         data-testid="mobile-prompt-waiting"
-        className={`fixed inset-x-3 ${topOffset} z-[50] bg-[#0a101b]/95 border border-slate-700 rounded-[4px] px-3 py-2 text-xs font-mono text-slate-300 shadow-xl text-center backdrop-blur-md`}
+        className={
+          dockInSlot
+            ? 'w-full sm:max-w-2xl sm:mx-auto bg-[#0a101b]/95 border border-slate-700 rounded-[4px] px-3 py-1.5 text-xs font-mono text-slate-300 shadow-lg text-center'
+            : 'fixed inset-x-3 sm:max-w-2xl sm:mx-auto top-[calc(env(safe-area-inset-top)+3.25rem)] z-[50] bg-[#0a101b]/95 border border-slate-700 rounded-[4px] px-3 py-2 text-xs font-mono text-slate-300 shadow-xl text-center backdrop-blur-md'
+        }
       >
         Waiting on the {side === 'corp' ? 'Corp' : 'Runner'} to decide…
       </div>
     );
+    return dockInSlot && peekSlotEl ? createPortal(waitingPill, peekSlotEl) : waitingPill;
   }
 
   const isCorp = prompt.side === 'corp';
