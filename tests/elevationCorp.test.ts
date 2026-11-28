@@ -532,6 +532,8 @@ describe('Elevation ice', () => {
     expect(s.runner.tags).toBe(0);
     expect(s.log.some(l => l.message.includes('Runner paid 3 [credit] to avoid the tag (Lamplighter)'))).toBe(true);
     expect(s.activeRun).not.toBeNull();
+    // Passing rezzed ice is logged too (Jeff 2026-11-28: the more informative the log the better)
+    expect(s.log.some(l => l.message === 'Runner passed Lamplighter.')).toBe(true);
   });
 });
 
