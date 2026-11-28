@@ -1,0 +1,24 @@
+R-C1 W0 bar 3, run 46178972227: scripts/runner-rework/b4/lockstep.ts BASE=cc3819b5de911aaad80b14efce419d8a2c6b904c POOL=batch,nrdb PICKS=1 FOLLOW=1 (frozen), branch ai-runner-w0 a92cbbc4f0a64ceda8162e231e5d6f6ce22483a5, control and base beta cc3819b. Summed: node scripts/runner-rework/b4/lockstep-sum.mjs <dir>. ("off their record": the records 45794820047/45800011213 are older than cc3819b, so base's games leave them; the bar compares the three trees with each other.)
+
+batch: 221 deals, 0 with a first difference, 0 with a knowledge difference, 210 off their record
+  time corp: branch -0.0%, control -0.1% (base 8712 s)
+  time corp|main: branch -0.1%, control -0.1% (base 8537 s)
+  time corp|prompt: branch 0.5%, control -0.9% (base 151 s)
+  time corp|rez: branch 1.9%, control 0.9% (base 25 s)
+  time runner: branch -0.1%, control -0.0% (base 2093 s)
+  time runner|main: branch -0.2%, control -0.1% (base 2039 s)
+  time runner|prompt: branch 1.0%, control 1.7% (base 35 s)
+  time runner|run: branch -0.9%, control 0.6% (base 18 s)
+nrdb: 110 deals, 0 with a first difference, 0 with a knowledge difference, 104 off their record
+  time corp: branch 0.0%, control -0.2% (base 3150 s)
+  time corp|main: branch 0.1%, control -0.2% (base 3079 s)
+  time corp|prompt: branch -0.7%, control -0.1% (base 66 s)
+  time corp|rez: branch -2.0%, control -1.1% (base 6 s)
+  time runner: branch 0.1%, control -0.1% (base 863 s)
+  time runner|main: branch 0.1%, control -0.1% (base 838 s)
+  time runner|off: branch -1.5%, control -1.5% (base 0 s)
+  time runner|prompt: branch 0.2%, control 0.7% (base 20 s)
+  time runner|run: branch 0.7%, control -0.1% (base 5 s)
+Runner picks that differ (forced to base's in FOLLOW): 0, by kind: 
+bar 3, Corp decisions that differ: 0 (0 with a changed pick)
+errors: 0 error lines; stderr: none

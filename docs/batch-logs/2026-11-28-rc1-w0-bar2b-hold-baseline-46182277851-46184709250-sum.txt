@@ -1,0 +1,9 @@
+R-C1 W0 bar 2b, runs 46182277851 (branch ai-runner-w0 a92cbbc4f0a64ceda8162e231e5d6f6ce22483a5) and 46184709250 (beta cc3819b5de911aaad80b14efce419d8a2c6b904c): scripts/stage-d/hold-baseline.ts (unchanged) SAMPLE=0.05 MAXQ=400, 64 shards each. Compared: every JSON line with ms dropped, file by file, in order; and the stderr calls/distinct/kept totals.
+File 3-3 (shard 15) on cc3819b was cut by the workflow's 120-minute job limit in its last source (human:report-40c.json): 607 of the branch's 611 lines, all 607 equal, and that source's stderr total line missing (so the totals differ by exactly that source: branch 23,743 calls / 13,824 distinct / 611 kept). Infrastructure, not a result; the Runner rework coordinator ruled 2b met on this (2026-11-28 22:23Z). Shard 15 re-run locally on both trees, result appended to the hand-off.
+
+files 64 / 64, same names: true
+lines compared 28323, differing 1, lines with an ms besides the last field 0
+  differs: 3-3.txt: 611 vs 607 lines
+stderr totals branch {"calls":2918375,"distinct":1184971,"kept":36559,"files":94}
+stderr totals base   {"calls":2894632,"distinct":1171147,"kept":35948,"files":93}
+same totals: false
