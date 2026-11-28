@@ -1,0 +1,15 @@
+R-C1 W0 bar 4, run 46182274283: scripts/runner-rework/core-lockstep.ts BASE=cc3819b5de911aaad80b14efce419d8a2c6b904c POOL=batch,nrdb,human CORP=1 TIMES=1 VALUES=0, branch ai-runner-w0 a92cbbc4f0a64ceda8162e231e5d6f6ce22483a5. Summed: node scripts/runner-rework/w0-time.mjs <dir>. The walk's own time (countingHold): +0.03% ± 0.23 shard mean, pooled +0.14%, +2.2 s of 1,633.
+
+deals 331, human files 38, shards with times 64
+run check: 0 differing, 0 errors
+
+| kind | control s | branch vs control (shard mean ± SE) | control vs base | pooled branch vs control | branch - control s | line |
+|---|---|---|---|---|---|---|
+| corp:main | 8900 | 0.10% ± 0.14 | 0.03% ± 0.15 | 0.11% | 9.9 | within |
+| runner:main | 2204 | -0.18% ± 0.22 | 0.02% ± 0.21 | -0.41% | -9.1 | within |
+| corp:prompt | 174 | 0.04% ± 0.69 | 0.55% ± 0.75 | -0.11% | -0.2 | within |
+| runner:prompt | 44 | 0.25% ± 0.82 | 1.13% ± 0.78 | 0.51% | 0.2 | within |
+| corp:rez | 24 | 0.18% ± 1.58 | 2.39% ± 1.40 | -0.03% | -0.0 | within |
+| runner:off | 0 | -2.69% ± 6.55 | 21.96% ± 15.97 | -2.89% | -0.0 | not barred |
+
+Bar 4: every barred kind within 1% (corp:main, corp:rez, corp:prompt, runner:main, runner:prompt)

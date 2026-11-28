@@ -1,0 +1,6 @@
+R-C1 W0 bar 2a, run 46178976177: scripts/runner-rework/w0-hold-compare.ts BASE=cc3819b5de911aaad80b14efce419d8a2c6b904c POOL=batch,nrdb, branch ai-runner-w0 a92cbbc4f0a64ceda8162e231e5d6f6ce22483a5: every distinct serverHold call the AI makes asked of cc3819b's hold.ts too, the whole Hold compared. Summed: node scripts/runner-rework/w0-hold-compare-sum.mjs <dir>.
+
+64 shard files
+batch: 221 deals, 5053634 serverHold calls, 1979192 distinct compared, 0 differences (0 deals), 0 errors
+nrdb: 110 deals, 1685339 serverHold calls, 775946 distinct compared, 0 differences (0 deals), 0 errors
+total: 2755138 distinct compared, 0 differences, 0 errors
