@@ -7,6 +7,7 @@ import {
   cardDef,
   findCardAnywhere,
 } from '../../core';
+import { openInstalled } from '../../core/engine/helpers';
 import { canSeeCorpSecrets, Viewer } from '../viewer';
 import { CreditIcon, PowerIcon, VirusIcon } from '../components/CreditIcon';
 import { IceTypeIcons, breakerTypes } from '../components/IceTypeIcons';
@@ -34,7 +35,7 @@ function shortHostTag(state: GameState, card: CardInstance, viewer: Viewer): str
     const ice = server.ice[idx];
     const srv = server.id === 'archives' ? 'Arch' : server.id === 'rd' ? 'R&D' : server.id === 'hq' ? 'HQ' : server.name.replace(/^Remote\s+(?:Server\s+)?/i, 'R');
     const name =
-      ice && (ice.isRezzed || ice.faceUp || ice.runnerKnows || canSeeCorpSecrets(viewer))
+      ice && (openInstalled(ice) || canSeeCorpSecrets(viewer))
         ? cardDef(ice).title
         : `#${idx + 1}`;
     return `on ${srv} ${name}`;

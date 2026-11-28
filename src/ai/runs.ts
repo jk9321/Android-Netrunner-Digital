@@ -14,7 +14,7 @@ import {
 } from '../core/engine/ice';
 import { availableCredits, counters, rezCost, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
 import { cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
-import { certainInArchives, certainInHand, iceAtPosition, runnerRootKinds } from '../core/engine/helpers';
+import { certainInArchives, certainInHand, hiddenFromRunner, iceAtPosition, runnerRootKinds } from '../core/engine/helpers';
 import { certainRdMarks, rdOddsMarks } from '../core/engine/rdKnowledge';
 import { corpCardValue, hiddenCardOdds, tagTaken } from './evaluate';
 import { accessDamage, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, flatlineOdds, runnerEffect, stealDamage } from './effectValues';
@@ -647,7 +647,7 @@ export function icePrice(state: GameState, ice: CardInstance): IcePrice {
  */
 export function unseenIcePool(state: GameState): CardInstance[] {
   const corp = state.corp;
-  const hidden = Object.values(corp.servers).flatMap(server => server.ice.filter(c => !c.isRezzed && !c.runnerKnows));
+  const hidden = Object.values(corp.servers).flatMap(server => server.ice.filter(hiddenFromRunner));
   return [...corp.hq, ...corp.rd, ...corp.archives.faceDown, ...hidden].filter(c => getCardDefinition(c.cardCode).type_code === 'ice');
 }
 
@@ -1015,12 +1015,12 @@ export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[]
   // B4b (b): no agenda where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); k facedown cards of one remote
   // root share its one agenda or asset (4.6.6e), so a card is an agenda at A / (U + k (A + S)) of the unseen pool
   const fact = runnerRootKinds(state, card);
-  if (fact && !fact.kinds.includes('agenda')) return 0;
+  if (fact?.upgradeOnly) return 0;
   if (card.advancementCounters > 0) return Math.max(0, 1 - trap);
   // plan.oneAgendaGuess (code audit cleanup item 9): the board's own odds for a facedown card (evaluate hiddenCardOdds,
   // the same unseen pool), so the Runner's run choice and its board score start from one guess
   if (plan().oneAgendaGuess) return iceBump(hiddenCardOdds(state).agenda, server);
-  const corp = [...state.corp.hq, ...state.corp.rd, ...state.corp.archives.faceDown, ...Object.values(state.corp.servers).flatMap(s => s.root.filter(c => !c.isRezzed && !c.faceUp && !c.runnerKnows))];
+  const corp = [...state.corp.hq, ...state.corp.rd, ...state.corp.archives.faceDown, ...Object.values(state.corp.servers).flatMap(s => s.root.filter(hiddenFromRunner))];
   const kinds = corp.map(c => cardDef(c).type_code);
   const agendas = kinds.filter(t => t === 'agenda').length;
   const k = 1 + (fact?.joint.length ?? 0);
@@ -1273,7 +1273,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       const agenda = remoteAgendaOdds(state, server, card, trap);
       // Not an agenda: a trap (Urtica: 2 net damage plus its counters) or an asset to trash; B4b (c): none where the root
       // holds only an upgrade (runnerRootKinds; a trap is an asset, isTrap)
-      const trapShare = runnerRootKinds(state, card)?.kinds.length === 1 ? 0 : Math.min(1 - agenda, trap);
+      const trapShare = runnerRootKinds(state, card)?.upgradeOnly ? 0 : Math.min(1 - agenda, trap);
       // plan.oneAgendaGuess: the points of the agendas still unseen, as the board counts them (not the whole decklist's)
       const hiddenPoints = plan().oneAgendaGuess ? hiddenCardOdds(state).agendaPoints : points;
       value += agenda * stealNet(stealWorth(state, hiddenPoints, card.advancementCounters > 0 ? DENY.remote : DENY.central), unseenTax, hit) - trapShare * trapHit(state, card.advancementCounters, grip, memory) + (1 - agenda - trapShare) * 1;

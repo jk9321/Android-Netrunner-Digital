@@ -1,5 +1,5 @@
 import { CardInstance, GameState, RdKnownCard, activePrompt, cardDef, createRng, getCardDefinition, nextFloat, shuffleInPlace } from '../core';
-import { certainInArchives, certainInHand, dealTripwire, isAdvanceable, runnerRootKinds } from '../core/engine/helpers';
+import { certainInArchives, certainInHand, dealTripwire, hiddenFromRunner, isAdvanceable, runnerRootKinds } from '../core/engine/helpers';
 import { certainRdMarks, knownToCorpInRd, runnerRdMarksForCorp } from '../core/engine/rdKnowledge';
 import type { RunnerMemory } from './runs';
 import { HeuristicCorpAI } from './corpAI';
@@ -152,9 +152,9 @@ export function guessHidden(state: GameState, k: number): GameState {
  */
 export function runnerUnknownSlots(state: GameState, memory?: RunnerMemory): { ice: CardInstance[]; root: CardInstance[]; loose: CardInstance[] } {
   const installed = Object.values(state.corp.servers);
-  const ice = installed.flatMap(sv => sv.ice).filter(c => !c.isRezzed && !c.runnerKnows);
+  const ice = installed.flatMap(sv => sv.ice).filter(hiddenFromRunner);
   // plan.keepKnownRd: faceup installed cards (BANGUN, Sacrifice Zone Expansion) are public, and so are the cards it has accessed
-  const root = installed.flatMap(sv => sv.root).filter(c => !c.isRezzed && !memory?.has(c.instanceId) && !(c.faceUp || c.runnerKnows));
+  const root = installed.flatMap(sv => sv.root).filter(c => hiddenFromRunner(c) && !memory?.has(c.instanceId));
   // B4a 7(e): HQ and facedown Archives are loose whole; the cards the Runner surely knows there are dealt back by code
   // and count (dealRunnerUnknowns), not kept by instance (brief ruling 5)
   const fixedRd = knownRdSlots(state);
@@ -263,7 +263,7 @@ function dealSlots(s: GameState, { ice, root, loose }: ReturnType<typeof runnerU
   // upgrade where only an upgrade can be, first (each such slot's own code is an upgrade, so the pool holds enough), and
   // at most one agenda or asset in a remote root (the rest of its slots then take upgrades); a slot falls back to any
   // root card only if the pool has no upgrade left
-  const upgradeOnly = new Set(root.filter(c => runnerRootKinds(s, c)?.kinds.length === 1));
+  const upgradeOnly = new Set(root.filter(c => runnerRootKinds(s, c)?.upgradeOnly));
   const serverOf = new Map(Object.values(s.corp.servers).flatMap(sv => sv.root.map(c => [c, sv.id] as const)));
   const holdsOne = new Set<string | undefined>();
   const isUpgrade = (code: string) => typeOf(code) === 'upgrade';

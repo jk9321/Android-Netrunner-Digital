@@ -40,6 +40,7 @@ import { IllegalActionError } from './engine/errors';
 import { actingSide } from './engine/priority';
 import { activeCards } from './engine/triggers';
 import { knownInRd } from './engine/rdKnowledge';
+import { openInstalled } from './engine/helpers';
 
 // --- Types ------------------------------------------------------------------------
 
@@ -525,7 +526,7 @@ export function viewShownBeforePrompts(state: GameState, side: SideCode): { face
   const r = state.runner;
   show(c.identity, true);
   show(r.identity, true);
-  for (const s of Object.values(c.servers)) for (const x of [...s.ice, ...s.root]) show(x, side === 'corp' || x.isRezzed || !!x.faceUp || !!x.runnerKnows);
+  for (const s of Object.values(c.servers)) for (const x of [...s.ice, ...s.root]) show(x, side === 'corp' || openInstalled(x));
   const open = (list: CardInstance[]) => list.forEach(x => show(x, true));
   open(c.scoreArea);
   open(c.archives.faceUp);
@@ -634,7 +635,7 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
   };
   const open = (list: CardInstance[]) => list.map(c => card(c, true));
   /** An installed Corp card: its face only once rezzed, faceup or seen by the Runner (4.6.2, 4.6.3, 1.12.5). */
-  const corpInstalled = (c: CardInstance) => card(c, side === 'corp' || c.isRezzed || !!c.faceUp || !!c.runnerKnows);
+  const corpInstalled = (c: CardInstance) => card(c, side === 'corp' || openInstalled(c));
 
   // Every card in the state by real id, to show the cards a prompt names
   const all = new Map<string, CardInstance>();

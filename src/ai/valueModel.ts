@@ -10,6 +10,7 @@
  * damage clocks), each behind its own tuning.plan switch.
  */
 import { CardInstance, GameState, SideCode, cardDef, rezCostOf } from '../core';
+import { openInstalled } from '../core/engine/helpers';
 import { actingSide, frameChecks, frameKeys, plan } from './pricing';
 import { corpPorts } from './corpPorts';
 import { Diagnostics, note } from './diagnostics';
@@ -414,7 +415,7 @@ export function boardNeed(state: GameState, side: SideCode): number {
       for (const ice of server.ice) {
         if (ice.isRezzed) continue;
         // plan.oneRezMoney: a known card's cost to rez now (Tread Lightly, Fransofia Ward), as the rule ranking's reserve counts it
-        const cost = ice.faceUp || ice.runnerKnows ? (plan().oneRezMoney ? rezCostOf(state, ice) : cardDef(ice).cost ?? 0) : corpIceMean(state);
+        const cost = openInstalled(ice) ? (plan().oneRezMoney ? rezCostOf(state, ice) : cardDef(ice).cost ?? 0) : corpIceMean(state);
         need += guard * cost;
       }
     }
@@ -437,8 +438,7 @@ function remoteAgendaChance(state: GameState, server: Server): number {
   if (!agendaOdds) throw new Error('valueModel setRunnerAgendaOdds is not registered: src/ai/evaluate.ts has not loaded');
   let miss = 1;
   for (const card of server.root) {
-    const hidden = !card.isRezzed && !card.faceUp && !card.runnerKnows;
-    if (!hidden) {
+    if (openInstalled(card)) {
       if (cardDef(card).type_code === 'agenda') return 1;
       continue;
     }

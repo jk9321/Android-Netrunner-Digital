@@ -1,7 +1,7 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import { breakerScript, iceSubtypes, isIcebreaker } from '../core/engine/ice';
 import { counters } from '../core/engine/cardEffects';
-import { runnerRootKinds } from '../core/engine/helpers';
+import { hiddenFromRunner, runnerRootKinds } from '../core/engine/helpers';
 import { cardSynergy } from './synergyTags';
 import { corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth } from './counterValues';
@@ -164,10 +164,6 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
   return corpKeepValue(card.cardCode, state, card.isRezzed) + power;
 }
 
-/** A Corp card the Runner can't see: installed, unrezzed and facedown. */
-// A card the Runner has accessed or been shown in place (runnerKnows) isn't hidden from it (Gemini audit 2.2b)
-const isHidden = (card: CardInstance) => !card.isRezzed && !card.faceUp && !(card.runnerKnows);
-
 /**
  * What the Runner can expect of a facedown installed Corp card, worked out
  * from the cards it hasn't seen: the Corp's decklist minus everything
@@ -187,7 +183,7 @@ export function hiddenCardOdds(state: GameState): { agenda: number; agendaCost: 
  */
 export function unseenCorpPool(state: GameState): CardInstance[] {
   const corp = state.corp;
-  const installed = Object.values(corp.servers).flatMap(server => server.root.filter(isHidden));
+  const installed = Object.values(corp.servers).flatMap(server => server.root.filter(hiddenFromRunner));
   return [...corp.hq, ...corp.rd, ...corp.archives.faceDown, ...installed];
 }
 
@@ -337,13 +333,13 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
   for (const server of Object.values(state.corp.servers)) {
     for (const ice of server.ice) value += iceWorth(state, ice, viewer);
     for (const card of server.root) {
-      if (viewer === 'runner' && isHidden(card)) {
+      if (viewer === 'runner' && hiddenFromRunner(card)) {
         odds ??= hiddenCardOdds(state);
         // plan.oneAgendaGuess (code audit cleanup item 9): the odds the run choice uses (runs.ts remoteAgendaOdds: more
         // likely an agenda behind ice, and an advanced card one unless it's a trap), so a run doesn't look worth making
         // while the board says the card isn't worth stealing, or the other way round
         // B4b (d), R-99: no agenda share where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1)
-        const agenda = runnerRootKinds(state, card)?.kinds.includes('agenda') === false ? 0 : plan().oneAgendaGuess && server.isRemote ? remoteAgendaOdds(state, server, card, 1 / 3) : odds.agenda;
+        const agenda = runnerRootKinds(state, card)?.upgradeOnly ? 0 : plan().oneAgendaGuess && server.isRemote ? remoteAgendaOdds(state, server, card, 1 / 3) : odds.agenda;
         value += agenda * agendaWorth(state, card.advancementCounters, odds.agendaCost, odds.agendaPoints, server.id) + (1 - agenda) * odds.other;
         continue;
       }

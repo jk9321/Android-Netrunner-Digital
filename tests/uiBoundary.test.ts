@@ -62,7 +62,7 @@ describe('UI boundary: only the table runs the engine', () => {
       'actingSide', 'activePrompt', 'availableCredits', 'boostCostOf', 'breakerScript', 'breakerStrength', 'cardDef', 'counters',
       'creditSources', 'describeFormatStatuses', 'effectTrashableFirst', 'encounteredIce', 'findCardAnywhere', 'formatStatuses',
       'getCardDefinition', 'getCardScript', 'getFormat', 'iceScript', 'iceStrength', 'iceSubroutines', 'iceSubtypes', 'influenceCost',
-      'installedIce', 'installedIcebreakers', 'isBanned', 'isHidden', 'isInCardPool', 'knownInHand', 'knownInRd', 'locateCorpCard',
+      'installedIce', 'installedIcebreakers', 'isBanned', 'isHidden', 'isInCardPool', 'knownInHand', 'knownInRd', 'locateCorpCard', 'openInstalled',
       'playCost', 'playableHostZones', 'requiredAgendaPoints', 'rezCost', 'rezCostOf', 'runnerInstallCost', 'stateFromView', 'trashableFirst',
       'validateDeck', 'virusCountersInPlay',
     ];

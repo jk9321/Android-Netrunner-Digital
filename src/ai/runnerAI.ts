@@ -1,5 +1,6 @@
 import { GameAction, GameState, activePrompt, cardDef, getCardScript, getLegalActions, isLegalAction } from '../core';
 import { runnerInstallBlocker } from '../core/engine/actions/install';
+import { openInstalled } from '../core/engine/helpers';
 import { Agent, FreeActionGuard, ScoredAction } from './agent';
 import { digValue, evaluate, rigCoverage } from './evaluate';
 import { answerPrompt, runEventOptions, simulate } from './prompts';
@@ -108,7 +109,7 @@ export class HeuristicRunnerAI implements Agent {
   private remember(state: GameState) {
     for (const server of Object.values(state.corp.servers)) {
       for (const card of server.root) {
-        if (card.isRezzed || card.faceUp || card.runnerKnows) this.memory.set(card.instanceId, card.cardCode);
+        if (openInstalled(card)) this.memory.set(card.instanceId, card.cardCode);
         else this.memory.delete(card.instanceId);
       }
     }
