@@ -62,6 +62,7 @@ or finished notes. Each tip is tagged `archive/<branch>` by the workflow before 
 deleted 7 merged branches. Kept on purpose: `main`, `beta`, `ai-batch-results`, the active
 `ai-board-freeze` and `ai-speed-pass`, and the parked `ai-hr-install-steps`, `gemini-prep`,
 `gemini-run-turn-flags-spec`.
+Ran 2026-11-28 (run 46154097864, from main 4775951, after dry run 46152166422): all 10 deleted and tagged. List removed from the workflow afterwards.
 
 | Branch | Tip SHA | Last commit | Why it could go |
 |---|---|---|---|
