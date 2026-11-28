@@ -214,7 +214,7 @@ const attiniSub: Subroutine = {
 };
 
 const attiniFlow = prompts({
-  pay: choice(({ state }, a) => answerUnlessPays(state, 2, a.optionId, () => dealNetDamage(state, 1))),
+  pay: choice(({ state, card }, a) => answerUnlessPays(state, 2, a.optionId, () => dealNetDamage(state, 1), title(card))),
 });
 
 export const attini: CardScript = {

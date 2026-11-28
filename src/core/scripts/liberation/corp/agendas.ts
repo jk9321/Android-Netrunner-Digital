@@ -247,8 +247,10 @@ const sisyphusFlow = prompts({
     const run = state.activeRun;
     const server = run && state.corp.servers[run.server];
     const ice = server?.ice.find(c => c.instanceId === data.iceId);
-    if (a.optionId === 'pay') spendCredits(state, 'corp', 1);
-    else corpTrashFromHQ(state, [a.optionId]);
+    if (a.optionId === 'pay') {
+      spendCredits(state, 'corp', 1);
+      addLog(state, 'corp', 'Corp paid 1 [credit] (Sisyphus Protocol).');
+    } else corpTrashFromHQ(state, [a.optionId]);
     if (!run || !server || !ice || !ice.isRezzed || run.phase !== 'movement') return;
     addLog(state, 'corp', `The Runner encounters ${title(ice)} again (Sisyphus Protocol).`);
     run.icePosition = server.ice.indexOf(ice);

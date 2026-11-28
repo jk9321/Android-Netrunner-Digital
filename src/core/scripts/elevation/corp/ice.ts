@@ -406,8 +406,10 @@ export const flyswatter: CardScript = {
 // Subroutine: End the run if the Runner is tagged.
 const lamplighterFlow = prompts({
   tag: choice(({ state }, a) => {
-    if (a.optionId === 'pay') spendCredits(state, 'runner', 3);
-    else giveTags(state, 1);
+    if (a.optionId === 'pay') {
+      spendCredits(state, 'runner', 3);
+      addLog(state, 'runner', 'Runner paid 3 [credit] to avoid the tag (Lamplighter).');
+    } else giveTags(state, 1);
   }),
 });
 

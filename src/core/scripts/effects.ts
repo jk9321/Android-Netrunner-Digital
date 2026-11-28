@@ -336,9 +336,11 @@ export function unlessPaysQuestion(ctx: EffectContext, amount: number, what: str
 }
 
 /** Answers an unlessPaysQuestion(): pays, or runs the consequence. */
-export function answerUnlessPays(state: GameState, amount: number, optionId: string, otherwise: () => void): void {
-  if (optionId === 'pay' && availableCredits(state, 'runner') >= amount) spendCredits(state, 'runner', amount);
-  else otherwise();
+export function answerUnlessPays(state: GameState, amount: number, optionId: string, otherwise: () => void, source?: string): void {
+  if (optionId === 'pay' && availableCredits(state, 'runner') >= amount) {
+    spendCredits(state, 'runner', amount);
+    addLog(state, 'runner', `Runner paid ${amount} [credit]${source ? ` (${source})` : ''}.`);
+  } else otherwise();
 }
 
 // --- Sabotage ---------------------------------------------------------------------
