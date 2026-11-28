@@ -21,6 +21,26 @@ export interface UpdateEntry {
  */
 export const UPDATES: UpdateEntry[] = [
   {
+    id: '2026-11-28-runner-ai-combat',
+    date: 'November 28, 2026',
+    title: 'Smarter Runner AI and clearer combat',
+    items: [
+      { text: 'The Runner AI plays smarter around hidden cards and wastes fewer runs' },
+      { text: 'Runner AI fixes from your bug reports' },
+      { text: 'Menu > Payments: choose which credits pay a cost' },
+      { text: "Clearer encounters: see why a subroutine can't be broken, and get a warning before letting subroutines fire" },
+    ],
+  },
+  {
+    id: '2026-11-28-coming-soon',
+    date: 'Coming soon',
+    title: 'Coming soon',
+    items: [
+      { text: "The Runner AI will plan each run ice by ice, so it stops starting runs it can't finish" },
+      { text: 'Fewer Runner AI runs that end on ice it could already see' },
+    ],
+  },
+  {
     id: '2026-11-21-ui-update',
     date: 'November 21, 2026',
     title: 'UI Update',
