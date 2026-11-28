@@ -18,7 +18,7 @@ async function main() {
   const parts = (s: any) =>
     A.pricing.asSide('runner', () =>
       A.hv.inDecision(s, 'runner', () => {
-        const o: any = { evaluate: r2(A.ev.evaluate(s, 'runner')), tags: r2(A.ev.tagsWorth(s, 'runner')), rig: r2(A.ev.runnerRigValue(s)), handClicks: r2(A.ev.handAndClicks(s, 'runner', 'runner')), credits: s.runner.credits, clicks: s.runner.clicks };
+        const o: any = { evaluate: r2(A.ev.evaluate(s, 'runner')), tags: r2(A.ev.tagsWorth(s, 'runner')), tagTaken: r2(A.ev.tagTaken?.(s) ?? NaN), tagRemoved: s.runner.tags > 0 ? r2(A.ev.tagRemoved?.(s) ?? NaN) : null, rig: r2(A.ev.runnerRigValue(s)), handClicks: r2(A.ev.handAndClicks(s, 'runner', 'runner')), credits: s.runner.credits, clicks: s.runner.clicks };
         const all = A.ev.runnerRigValue(s);
         for (const k of ['programs', 'hardware', 'resources'])
           for (const c of s.runner.rig[k]) {

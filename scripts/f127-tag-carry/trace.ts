@@ -217,6 +217,29 @@ function askRunner(s: any, agentS: any) {
   const clock: any = {};
   const view = A.tp.runnerDecisionView ? A.tp.runnerDecisionView(structuredClone(s), agent.memory) : structuredClone(s);
   inFrame('runner', view, () => {
+    // Each rig card's term (the rig's worth with it, less without it): which cards' terms the chosen move and a removal move
+    const terms = (st: any) => {
+      const all = A.ev.runnerRigValue(st);
+      const o: Record<string, number> = {};
+      for (const k of ['programs', 'hardware', 'resources'])
+        for (const c of st.runner.rig[k]) {
+          const less = { ...st, runner: { ...st.runner, rig: { ...st.runner.rig, [k]: st.runner.rig[k].filter((x: any) => x !== c) } } };
+          o[c.instanceId] = all - A.ev.runnerRigValue(less);
+        }
+      return o;
+    };
+    const t0 = terms(view);
+    const moved = (st: any) => {
+      const t1 = terms(st);
+      const o: Record<string, number> = {};
+      for (const id of new Set([...Object.keys(t0), ...Object.keys(t1)])) {
+        const d = (t1[id] ?? 0) - (t0[id] ?? 0);
+        if (Math.abs(d) > 0.05) o[titleOf(view, id)] = r2(d);
+      }
+      return o;
+    };
+    clock.tagTaken = A.ev.tagTaken ? r2(A.ev.tagTaken(view)) : null;
+    clock.tagRemoved = A.ev.tagRemoved ? r2(A.ev.tagRemoved(view)) : null;
     clock.now = r2(A.ev.tagsWorth(view, 'runner'));
     clock.per0 = r2(A.ev.tagLossPerTurn(view, 'runner', 0));
     const afterChosen = A.prompts.simulate(view, chosen);
@@ -224,12 +247,16 @@ function askRunner(s: any, agentS: any) {
       clock.afterChosen = r2(A.ev.tagsWorth(afterChosen, 'runner'));
       clock.stuckAfterChosen = !(afterChosen.activePlayer === 'runner' && afterChosen.runner.clicks >= 1 && afterChosen.runner.credits >= 2);
       clock.evalChosen = r2(A.ev.evaluate(afterChosen, 'runner') - A.ev.evaluate(view, 'runner'));
+      clock.termsChosen = moved(afterChosen);
+      if (afterChosen.runner.tags > 0 && A.ev.tagRemoved) clock.tagRemovedAfterChosen = r2(A.ev.tagRemoved(afterChosen));
+      if (A.ev.tagTaken) clock.tagTakenAfterChosen = r2(A.ev.tagTaken(afterChosen));
     }
     if (remove) {
       const afterRemove = A.prompts.simulate(view, remove.action);
       if (afterRemove) {
         clock.afterRemove = r2(A.ev.tagsWorth(afterRemove, 'runner'));
         clock.evalRemove = r2(A.ev.evaluate(afterRemove, 'runner') - A.ev.evaluate(view, 'runner'));
+        clock.termsRemove = moved(afterRemove);
       }
     }
   });
