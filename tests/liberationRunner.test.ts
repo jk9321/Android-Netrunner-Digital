@@ -889,6 +889,7 @@ describe('Rebellion Without Rehearsal: Criminal', () => {
     s = choose(s, 'yes');
     expect(s.runner.credits).toBe(3);
     expect(pastIce(s)).toBe(true);
+    expect(s.log.some(l => l.message.startsWith('Runner paid 2 [credit] to bypass the ice (Physarum Entangler)'))).toBe(true);
     purgeVirusCounters(s);
     expect(inHeap(s, ph)).toBe(true);
   });

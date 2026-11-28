@@ -417,6 +417,7 @@ const physarumFlow = prompts({
     const cost = Number(data.cost ?? 0);
     if (a.optionId !== 'yes' || availableCredits(state, 'runner') < cost) return;
     spendCredits(state, 'runner', cost);
+    addLog(state, 'runner', `Runner paid ${cost} [credit] to bypass the ice (Physarum Entangler).`);
     bypassIfStill(state, data.iceId);
   }),
 });
