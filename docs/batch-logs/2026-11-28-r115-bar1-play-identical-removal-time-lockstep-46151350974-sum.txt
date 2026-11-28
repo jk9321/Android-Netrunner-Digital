@@ -1,0 +1,66 @@
+== head
+batch: 221 deals, 0 with a first difference, 0 with a knowledge difference, 210 off their record
+  time corp: branch -7.6%, control 0.2% (base 8080 s)
+  time corp|main: branch -7.7%, control 0.1% (base 7912 s)
+  time corp|prompt: branch -4.6%, control 0.8% (base 144 s)
+  time corp|rez: branch -5.1%, control -0.7% (base 25 s)
+  time runner: branch -10.3%, control 0.1% (base 1978 s)
+  time runner|main: branch -10.4%, control 0.1% (base 1926 s)
+  time runner|prompt: branch -10.2%, control -1.0% (base 34 s)
+  time runner|run: branch -0.5%, control 0.8% (base 17 s)
+== head
+nrdb: 110 deals, 0 with a first difference, 0 with a knowledge difference, 104 off their record
+  time corp: branch -5.6%, control 0.2% (base 3726 s)
+  time corp|main: branch -5.6%, control 0.2% (base 3635 s)
+  time corp|prompt: branch -5.0%, control 0.3% (base 84 s)
+  time corp|rez: branch -4.0%, control 2.3% (base 7 s)
+  time runner: branch -8.5%, control 0.2% (base 1031 s)
+  time runner|main: branch -8.5%, control 0.1% (base 999 s)
+  time runner|off: branch -4.1%, control -2.2% (base 0 s)
+  time runner|prompt: branch -9.0%, control 1.6% (base 25 s)
+  time runner|run: branch -1.5%, control -2.0% (base 7 s)
+== memo
+batch: 221 deals, 0 with a first difference, 0 with a knowledge difference, 210 off their record
+  time corp: branch -7.6%, control 0.2% (base 7390 s)
+  time corp|main: branch -7.6%, control 0.2% (base 7237 s)
+  time corp|prompt: branch -5.2%, control 0.1% (base 130 s)
+  time corp|rez: branch -6.1%, control 0.4% (base 22 s)
+  time runner: branch -10.8%, control 0.3% (base 1831 s)
+  time runner|main: branch -10.9%, control 0.3% (base 1784 s)
+  time runner|prompt: branch -8.5%, control 1.3% (base 31 s)
+  time runner|run: branch 1.5%, control 2.3% (base 16 s)
+== memo
+nrdb: 110 deals, 0 with a first difference, 0 with a knowledge difference, 104 off their record
+  time corp: branch -6.0%, control 0.1% (base 2980 s)
+  time corp|main: branch -6.1%, control 0.1% (base 2903 s)
+  time corp|prompt: branch -4.2%, control -0.0% (base 71 s)
+  time corp|rez: branch -3.7%, control 1.1% (base 6 s)
+  time runner: branch -8.8%, control 0.4% (base 807 s)
+  time runner|main: branch -8.8%, control 0.4% (base 781 s)
+  time runner|off: branch -7.8%, control -1.4% (base 0 s)
+  time runner|prompt: branch -8.9%, control -0.5% (base 20 s)
+  time runner|run: branch 0.3%, control 0.7% (base 6 s)
+== views
+batch: 221 deals, 0 with a first difference, 0 with a knowledge difference, 210 off their record
+  time corp: branch -0.0%, control 0.3% (base 5293 s)
+  time corp|main: branch -0.0%, control 0.3% (base 5185 s)
+  time corp|prompt: branch 0.0%, control 1.5% (base 93 s)
+  time corp|rez: branch 1.6%, control 1.7% (base 16 s)
+  time runner: branch -0.1%, control 0.2% (base 1286 s)
+  time runner|main: branch -0.1%, control 0.2% (base 1252 s)
+  time runner|prompt: branch -0.2%, control 0.4% (base 22 s)
+  time runner|run: branch 1.0%, control 1.4% (base 12 s)
+== views
+nrdb: 110 deals, 0 with a first difference, 0 with a knowledge difference, 104 off their record
+  time corp: branch 0.3%, control 0.2% (base 2367 s)
+  time corp|main: branch 0.2%, control 0.2% (base 2307 s)
+  time corp|prompt: branch 1.9%, control 1.5% (base 56 s)
+  time corp|rez: branch 2.1%, control 4.2% (base 5 s)
+  time runner: branch 0.3%, control 0.2% (base 633 s)
+  time runner|main: branch 0.3%, control 0.2% (base 613 s)
+  time runner|off: branch -2.8%, control 6.5% (base 0 s)
+  time runner|prompt: branch -1.0%, control 0.8% (base 16 s)
+  time runner|run: branch 0.2%, control 1.4% (base 5 s)
+Runner picks that differ (forced to base's in FOLLOW): 0, by kind: 
+bar 3, Corp decisions that differ: 0 (0 with a changed pick)
+errors: 0 error lines; stderr: none
