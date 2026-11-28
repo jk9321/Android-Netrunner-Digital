@@ -31,8 +31,48 @@ jobs:
       # Scheduled runs have no input: treat them as a real run.
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
       # Long-lived branches that must never be deleted (space separated).
-      PROTECTED: 'main beta ai-batch-results ai-value-b5'
+      PROTECTED: 'main beta ai-batch-results'
+      # ONE-TIME delete list (Jeff 2026-11-28, third list): abandoned branches with unmerged
+      # commits that the merged-only rule above keeps forever. Format: name@sha.
+      # A branch is deleted only while its tip is still exactly that sha, so the
+      # list is a no-op once they are gone and never touches a branch someone
+      # pushed to since. Before each delete the tip is tagged archive/<name>,
+      # so nothing is lost. Restore steps and the reasons: docs/deleted-branches.md.
+      # Remove this list once the run has deleted them.
+      ONE_TIME_DELETE: >-
+        ai-runner-hidden-zones@04347c4dee27871504e4c535af218eaf2bb3d1d2
+        ai-runner-hidden-zones-b4b@04347c4dee27871504e4c535af218eaf2bb3d1d2
+        rules-search-set-aside@72faee9ad35175a216e9cbe15f686257081ad12e
+        ai-cache-keys-count@fed97b702669b1b02ace7200bff836cdf5005566
+        gemini-b0-count@856e067f76e44d036f65a699d9e7a8461ef88f95
+        gemini-cache-keys@4a8afad9fa7f8c9420bc64545c4e538c303a75b6
+        gemini-corp-debt-pins@1fe6368ac946e7977a982804d55f345b12092b34
+        gemini-issues-58-59@6ee0d176cb74fccbdf96eaa2399f6657b32845c5
+        gemini-runner-seen-check@885d44e84603ce5f9691d227e032a48bf1e443e7
+        ai-value-b5@3031423e51a6a8dfb52ac255033dd939e2f48a52
     steps:
+      - name: One-time delete of listed abandoned branches (archived as tags first)
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "dry_run=$DRY_RUN"
+          for entry in $ONE_TIME_DELETE; do
+            name="${entry%@*}"; want="${entry#*@}"
+            if [[ " $PROTECTED " == *" $name "* ]]; then echo "keep  $name (protected)"; continue; fi
+            # gh prints the 404 body on stdout, so a failed lookup must count as empty.
+            sha=$(gh api "repos/$REPO/git/ref/heads/$name" --jq .object.sha 2>/dev/null) || sha=""
+            if [ -z "$sha" ]; then echo "gone  $name (already deleted)"; continue; fi
+            if [ "$sha" != "$want" ]; then echo "keep  $name (tip $sha is not the listed $want: someone pushed to it)"; continue; fi
+            if [ "$DRY_RUN" = "true" ]; then echo "WOULD ARCHIVE+DELETE $name (tip $sha -> tag archive/$name)"; continue; fi
+            tag=$(gh api "repos/$REPO/git/ref/tags/archive/$name" --jq .object.sha 2>/dev/null) || tag=""
+            if [ -z "$tag" ]; then
+              gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/archive/$name" -f sha="$sha" >/dev/null
+              tag="$sha"
+            fi
+            if [ "$tag" != "$sha" ]; then echo "keep  $name (tag archive/$name exists at another sha $tag)"; continue; fi
+            gh api -X DELETE "repos/$REPO/git/refs/heads/$name" && echo "DELETED $name (tip $sha kept as tag archive/$name)"
+          done
+
       - name: Delete merged branches
         shell: bash
         run: |
