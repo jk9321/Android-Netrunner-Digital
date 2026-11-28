@@ -31,7 +31,7 @@ jobs:
       # Scheduled runs have no input: treat them as a real run.
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
       # Long-lived branches that must never be deleted (space separated).
-      PROTECTED: 'main beta ai-batch-results ai-value-b5'
+      PROTECTED: 'main beta ai-batch-results'
     steps:
       - name: Delete merged branches
         shell: bash

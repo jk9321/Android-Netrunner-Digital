@@ -52,3 +52,27 @@ Ran 2026-11-20 (run 44766071668, from main 60f32777): all 12 deleted and tagged;
 | ai-tag-loss-time | 2799b1878651149d0054de781f799b9f24c85a2b | 2026-11-16 |
 | ai-tag-rig-cache | 165eb2b8d0ea8ed0b579bd8cb1f7f149e4559951 | 2026-11-13 |
 | ai-terminal-e | bdf30b8a067866c4fb8ce1d9154b4dc5c45fd98c | 2026-11-14 |
+
+## 2026-11-28: third one-time delete list (Jeff asked, after beta went to main bb2dabc)
+
+Branches whose work is already merged in another form (rebased or re-branched copies)
+or finished notes. Each tip is tagged `archive/<branch>` by the workflow before the delete.
+`ai-value-b5` came off the workflow's protected list (B5 arm F merged through
+`ai-value-b5-retime`, beta 2bac843). The same day a manual cleanup run (46150781019)
+deleted 7 merged branches. Kept on purpose: `main`, `beta`, `ai-batch-results`, the active
+`ai-board-freeze` and `ai-speed-pass`, and the parked `ai-hr-install-steps`, `gemini-prep`,
+`gemini-run-turn-flags-spec`.
+Ran 2026-11-28 (run 46154097864, from main 4775951, after dry run 46152166422): all 10 deleted and tagged. List removed from the workflow afterwards.
+
+| Branch | Tip SHA | Last commit | Why it could go |
+|---|---|---|---|
+| ai-runner-hidden-zones | 04347c4dee27871504e4c535af218eaf2bb3d1d2 | 2026-11-27 | B4b merged through ai-b4b-on-fix (beta 7724180) |
+| ai-runner-hidden-zones-b4b | 04347c4dee27871504e4c535af218eaf2bb3d1d2 | 2026-11-27 | Same tip as ai-runner-hidden-zones |
+| rules-search-set-aside | 72faee9ad35175a216e9cbe15f686257081ad12e | 2026-11-27 | Set-aside fix on main as rebased copies (855eb5c..f6ee801, beta 609c4c3) |
+| ai-cache-keys-count | fed97b702669b1b02ace7200bff836cdf5005566 | 2026-11-26 | F3 merged (beta 9154f02c); only prep scripts left |
+| gemini-b0-count | 856e067f76e44d036f65a699d9e7a8461ef88f95 | 2026-11-23 | Gemini B0 notes, read (gemini-prep-review.md); B0 scripts on beta |
+| gemini-cache-keys | 4a8afad9fa7f8c9420bc64545c4e538c303a75b6 | 2026-11-23 | Gemini note, passed to the Corp AI Coordinator |
+| gemini-corp-debt-pins | 1fe6368ac946e7977a982804d55f345b12092b34 | 2026-11-23 | Gemini note, passed to the Corp AI Coordinator |
+| gemini-issues-58-59 | 6ee0d176cb74fccbdf96eaa2399f6657b32845c5 | 2026-11-23 | Gemini diagnosis, taken up by the A-log thread |
+| gemini-runner-seen-check | 885d44e84603ce5f9691d227e032a48bf1e443e7 | 2026-11-23 | Gemini note, taken into the seen-card brief rev 1a |
+| ai-value-b5 | 3031423e51a6a8dfb52ac255033dd939e2f48a52 | 2026-11-16 | Parked B5; arm F merged via ai-value-b5-retime |
