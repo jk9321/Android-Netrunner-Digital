@@ -76,6 +76,7 @@ export const MobileRunSheet: React.FC<MobileRunSheetProps> = ({
         <RunOverlay
           {...runOverlayPropsFromController(ctl, onInspectCard)}
           docked
+          embeddedInSheet
           className="flex-1 min-h-0 border-0 rounded-none shadow-none bg-transparent"
         />
         <div className="shrink-0 max-h-[22dvh] overflow-y-auto px-2.5 py-2 border-t border-slate-800 bg-[#070b12] flex flex-col gap-1.5 empty:hidden">

@@ -65,6 +65,8 @@ export interface PromptPanelProps {
   runContext?: { serverName: string; phase: string };
   /** Extra layout classes applied to the docked container (e.g., sidebar flex ordering). */
   className?: string;
+  /** Omit duplicate run-context and title header bars when embedded inside MobilePromptSheet. */
+  embeddedInSheet?: boolean;
 }
 
 /**
@@ -83,6 +85,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
   onToggleDock,
   runContext,
   className = '',
+  embeddedInSheet = false,
 }) => {
   const prompt = activePrompt(state);
   const seat = useSeat();
@@ -690,9 +693,9 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
     return (
       <div
         data-testid="prompt-panel"
-        className={`shrink min-h-[min(48vh,calc(100%-8rem))] flex flex-col bg-[#090d15] border-2 ${accent} rounded-[2px] shadow-2xl font-mono overflow-hidden ${className}`}
+        className={`${embeddedInSheet ? 'min-h-0' : 'shrink min-h-[min(48vh,calc(100%-8rem))]'} flex flex-col bg-[#090d15] border-2 ${accent} rounded-[2px] shadow-2xl font-mono overflow-hidden ${className}`}
       >
-        {runContext && (
+        {!embeddedInSheet && runContext && (
           <div className="px-3 py-1 bg-[#140a16] border-b border-pink-900/50 flex items-center justify-between gap-2 text-[11px] font-mono shrink-0">
             <span className="font-cyber font-bold text-cyber-neonPink tracking-wider truncate">
               RUN // {runContext.serverName.toUpperCase()}
@@ -702,24 +705,26 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
             </span>
           </div>
         )}
-        <div className="px-3 py-2 border-b border-slate-800 bg-[#0c121d] flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className={`h-2 w-2 rounded-full shrink-0 ${isCorp ? 'bg-cyan-400' : 'bg-pink-400'}`} />
-            {titleLabel}
+        {!embeddedInSheet && (
+          <div className="px-3 py-2 border-b border-slate-800 bg-[#0c121d] flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className={`h-2 w-2 rounded-full shrink-0 ${isCorp ? 'bg-cyan-400' : 'bg-pink-400'}`} />
+              {titleLabel}
+            </div>
+            {onToggleDock && (
+              <button
+                type="button"
+                onClick={onToggleDock}
+                data-testid="prompt-panel-popout"
+                title="Pop out into floating window"
+                aria-label="Pop out decision panel"
+                className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] text-[11px] font-mono text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-700"
+              >
+                <ExternalLink className="w-3 h-3" /> Pop out
+              </button>
+            )}
           </div>
-          {onToggleDock && (
-            <button
-              type="button"
-              onClick={onToggleDock}
-              data-testid="prompt-panel-popout"
-              title="Pop out into floating window"
-              aria-label="Pop out decision panel"
-              className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] text-[11px] font-mono text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-700"
-            >
-              <ExternalLink className="w-3 h-3" /> Pop out
-            </button>
-          )}
-        </div>
+        )}
 
         <div className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-3">
           {promptContent}

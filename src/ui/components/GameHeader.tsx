@@ -340,6 +340,8 @@ export function GameHeader({
           onCardSize={handleCardSize}
           autoFit={autoFit}
           onToggleAutoFit={toggleAutoFit}
+          stops={stops}
+          onStops={onStops}
           sound={sound}
           onSoundChange={handleSoundChange}
           music={music}

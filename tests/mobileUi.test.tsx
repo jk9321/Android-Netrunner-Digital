@@ -977,4 +977,127 @@ describe('Phase 3 peekable run/prompt sheets & accessed banner', () => {
       expect(mixedShellHtml, viewer).toContain('Removed Runner cards: 1');
     }
   });
+
+  it('MobileRunSheet and MobilePromptSheet omit duplicate inner headers while keeping spendable pools and prompt text', () => {
+    const state = newGame(6262);
+    startRunnerTurn(state);
+    // Give Runner bonus run credits so run-spendable-pool renders inside embedded RunOverlay
+    const running = executeAction(state, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
+    if (running.activeRun) running.activeRun.bonusCredits = 2;
+
+    const runCtl = ctlFromState(running, 'runner');
+    const runHtml = renderToStaticMarkup(
+      <GameStateContext.Provider value={runCtl.gameState}>
+        <SeatContext.Provider value={runCtl.seat}>
+          <MobileRunSheet ctl={runCtl} onInspectCard={() => {}} />
+        </SeatContext.Provider>
+      </GameStateContext.Provider>,
+    );
+    // Title RUN // HQ appears once (in the MobileBottomSheet header), not duplicated inside RunOverlay
+    expect(runHtml.match(/RUN \/\/ HQ/g)?.length).toBe(1);
+    expect(runHtml).not.toContain('PHASE:');
+    expect(runHtml).toContain('data-testid="run-spendable-pool"');
+
+    // Prompt sheet during active run omits duplicate inner RUN // and decision header bars
+    const setupState = newGameAtSetup(6263);
+    setupState.activeRun = running.activeRun;
+    const promptCtl = ctlFromState(setupState, 'corp');
+    const promptHtml = renderToStaticMarkup(
+      <GameStateContext.Provider value={promptCtl.gameState}>
+        <SeatContext.Provider value={promptCtl.seat}>
+          <MobilePromptSheet ctl={promptCtl} ended={false} onInspectCard={() => {}} />
+        </SeatContext.Provider>
+      </GameStateContext.Provider>,
+    );
+    expect(promptHtml).toContain('data-testid="prompt-panel"');
+    expect(promptHtml).not.toContain('RUN // HQ');
+    expect(promptHtml.match(/Corp Decision/gi)?.length).toBe(1);
+  });
+
+  it('MobileGameShell surfaces online disconnect and waiting-on-opponent indicators, and MobileTopBar decouples AI status from stops', () => {
+    const state = newGame(7373);
+    startRunnerTurn(state);
+    const baseCtl = ctlFromState(state, 'runner');
+    const onlineCtl: GameController = {
+      ...baseCtl,
+      online: {
+        code: 'K7QM2X',
+        token: 'tok-12345678',
+        side: 'runner',
+        status: 'open',
+        opponentConnected: false,
+        waitingForOpponent: true,
+        over: null,
+        takeOver: () => {},
+      },
+    };
+    const shellHtml = renderToStaticMarkup(
+      <GameStateContext.Provider value={onlineCtl.gameState}>
+        <SeatContext.Provider value={onlineCtl.seat}>
+          <MobileGameShell
+            ctl={onlineCtl}
+            config={null}
+            onNewGame={() => {}}
+            onConcede={() => {}}
+            onLeave={() => {}}
+            onViewMode={() => {}}
+            shiftSide={null}
+          />
+        </SeatContext.Provider>
+      </GameStateContext.Provider>,
+    );
+    expect(shellHtml).toContain('data-testid="mobile-online-status"');
+    expect(shellHtml).toContain('Opponent disconnected — waiting for reconnect…');
+    expect(shellHtml).toContain('data-testid="mobile-waiting-opponent"');
+    expect(shellHtml).toContain('Waiting on opponent…');
+
+    // MobileTopBar keeps stops-toggle clickable with AUTO/ALL even while aiThinking is true
+    const topHtml = renderToStaticMarkup(
+      <MobileTopBar
+        state={state}
+        online={null}
+        aiThinking
+        stops="auto"
+        onStops={() => {}}
+        onOpenMenu={() => {}}
+        onOpenZone={() => {}}
+      />,
+    );
+    expect(topHtml).toContain('data-testid="ai-status"');
+    expect(topHtml).toMatch(/data-testid="stops-toggle"[^>]*>.*?AUTO<\/span><\/button>/);
+  });
+
+  it('MobileCardSheet makes card art tappable, renders keyword glossary definitions, and MobileBottomSheet caps tablet width', () => {
+    const state = newGame(8484);
+    state.runner.rig.programs.push({
+      instanceId: 'test-cleaver',
+      cardCode: '30006', // Cleaver (Fracter / Icebreaker — text mentions Interface / Barrier / subroutine)
+      isRezzed: true,
+      faceUp: true,
+      advancementCounters: 0,
+      tokens: {},
+      hostedCardIds: [],
+    });
+    const runnerCtl = ctlFromState(state, 'runner');
+    const breakerId = runnerCtl.gameState.runner.rig.programs.find(p => p.cardCode === '30006')!.instanceId;
+    const sheetHtml = renderToStaticMarkup(
+      <SeatContext.Provider value={runnerCtl.seat}>
+        <MobileCardSheet
+          state={runnerCtl.gameState}
+          cardId={breakerId}
+          viewer="runner"
+          corpCanAct={false}
+          runnerCanAct
+          onAction={() => {}}
+          onClose={() => {}}
+          onSelectCardId={() => {}}
+          onOpenFullZoom={() => {}}
+        />
+      </SeatContext.Provider>,
+    );
+    expect(sheetHtml).toContain('data-testid="mobile-card-art-btn"');
+    expect(sheetHtml).toContain('data-testid="mobile-card-keywords"');
+    expect(sheetHtml).toContain('sm:max-w-2xl');
+  });
 });
+

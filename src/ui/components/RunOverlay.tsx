@@ -69,6 +69,8 @@ export interface RunOverlayProps {
   onToggleDock?: () => void;
   /** Extra layout classes applied to the docked container (e.g., sidebar flex ordering). */
   className?: string;
+  /** Omit duplicate title/phase header when embedded inside MobileRunSheet (keeping spendable credit pools visible). */
+  embeddedInSheet?: boolean;
 }
 
 /**
@@ -113,6 +115,7 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
   docked = false,
   onToggleDock,
   className = '',
+  embeddedInSheet = false,
 }) => {
   const seat = useSeat();
   useRezWindowBoardTargets(state, rezCards, onRez);
@@ -168,8 +171,9 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
           ? 'Keep Going'
           : 'Continue Run';
 
-  const statusBadges = (
-    <div className={`flex items-center gap-1.5 flex-wrap ${docked ? '' : 'sm:gap-2 justify-end'}`}>
+  const hasPoolBadges = Boolean(pools.runner || pools.corpRez);
+  const creditPoolBadges = (
+    <>
       {pools.runner && (
         <span
           data-testid="run-spendable-pool"
@@ -216,6 +220,12 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
           </span>
         </span>
       )}
+    </>
+  );
+
+  const statusBadges = (
+    <div className={`flex items-center gap-1.5 flex-wrap ${docked ? '' : 'sm:gap-2 justify-end'}`}>
+      {creditPoolBadges}
       <span
         className={`text-[11px] sm:text-xs font-mono bg-pink-950 text-pink-300 px-2 py-0.5 rounded-[2px] border border-pink-700/80 font-bold shrink-0 ${
           docked ? '' : 'sm:px-2.5 sm:py-1'
@@ -388,34 +398,42 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
     return (
       <div
         data-testid="run-overlay"
-        className={`shrink min-h-[min(48vh,calc(100%-8rem))] flex flex-col bg-[#090d15] border-2 border-cyber-neonPink rounded-[2px] shadow-2xl font-mono overflow-hidden ${className}`}
+        className={`${embeddedInSheet ? 'min-h-0' : 'shrink min-h-[min(48vh,calc(100%-8rem))]'} flex flex-col bg-[#090d15] border-2 border-cyber-neonPink rounded-[2px] shadow-2xl font-mono overflow-hidden ${className}`}
       >
-        <div className="px-3 py-2 border-b border-pink-900/50 bg-[#0c121d] shrink-0 space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="relative flex h-3 w-3 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-cyber-neonPink"></span>
-              </span>
-              <h3 className="font-cyber font-bold text-cyber-neonPink text-xs tracking-wider truncate">
-                RUN // {server?.name?.toUpperCase()}
-              </h3>
+        {embeddedInSheet ? (
+          hasPoolBadges && (
+            <div className="px-2.5 py-1.5 border-b border-pink-900/50 bg-[#0c121d] shrink-0 flex items-center gap-1.5 flex-wrap">
+              {creditPoolBadges}
             </div>
-            {onToggleDock && (
-              <button
-                type="button"
-                onClick={onToggleDock}
-                data-testid="run-overlay-popout"
-                title="Pop out into floating window"
-                aria-label="Pop out run panel"
-                className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] text-[11px] font-mono text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-700"
-              >
-                <ExternalLink className="w-3 h-3" /> Pop out
-              </button>
-            )}
+          )
+        ) : (
+          <div className="px-3 py-2 border-b border-pink-900/50 bg-[#0c121d] shrink-0 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="relative flex h-3 w-3 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-3 w-3 bg-cyber-neonPink"></span>
+                </span>
+                <h3 className="font-cyber font-bold text-cyber-neonPink text-xs tracking-wider truncate">
+                  RUN // {server?.name?.toUpperCase()}
+                </h3>
+              </div>
+              {onToggleDock && (
+                <button
+                  type="button"
+                  onClick={onToggleDock}
+                  data-testid="run-overlay-popout"
+                  title="Pop out into floating window"
+                  aria-label="Pop out run panel"
+                  className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] text-[11px] font-mono text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-700"
+                >
+                  <ExternalLink className="w-3 h-3" /> Pop out
+                </button>
+              )}
+            </div>
+            {statusBadges}
           </div>
-          {statusBadges}
-        </div>
+        )}
 
         <ScrollEdgeContainer
           axis="y"

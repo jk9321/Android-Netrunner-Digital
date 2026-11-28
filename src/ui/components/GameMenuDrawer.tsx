@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { PAYMENT_MODE_LABELS, setPaymentMode, usePaymentMode } from '../paymentMode';
+import { PersonStops, STOP_LABELS } from '../stops';
 import { motion } from 'framer-motion';
 import { Flag, LogOut, X } from 'lucide-react';
 import { GameState, SideCode } from '../../core';
@@ -21,10 +22,14 @@ interface GameMenuDrawerProps {
   humanSide: SideCode | null;
   viewMode: ViewMode;
   onViewMode: (mode: ViewMode) => void;
+  /** Hide Card Size controls on phones where the compact mobile layout ignores --card-w / autoFit. */
+  showCardSize?: boolean;
   cardSize: CardSize;
   onCardSize: (size: CardSize) => void;
   autoFit: boolean;
   onToggleAutoFit: () => void;
+  stops?: PersonStops;
+  onStops?: (level: PersonStops) => void;
   sound: boolean;
   onSoundChange: (enabled: boolean) => void;
   music: boolean;
@@ -51,10 +56,13 @@ export function GameMenuDrawer({
   humanSide,
   viewMode,
   onViewMode,
+  showCardSize = true,
   cardSize,
   onCardSize,
   autoFit,
   onToggleAutoFit,
+  stops,
+  onStops,
   sound,
   onSoundChange,
   music,
@@ -117,24 +125,62 @@ export function GameMenuDrawer({
           </div>
 
           {/* Display & View Controls */}
-          <div className="space-y-3 bg-[#05080e] border border-slate-800/90 rounded-[2px] p-3">
-            <div className="text-[11px] font-cyber font-bold text-slate-400 tracking-wider">DISPLAY & VIEW</div>
-            <CardSizeControls
-              variant="mobile"
-              cardSize={cardSize}
-              onCardSize={onCardSize}
-              autoFit={autoFit}
-              onToggleAutoFit={onToggleAutoFit}
-            />
-            <ViewModeControl
-              variant="mobile"
-              online={online}
-              hasWinner={!!state.winner}
-              humanSide={humanSide}
-              viewMode={viewMode}
-              onViewMode={onViewMode}
-            />
-          </div>
+          {(showCardSize || !online) && (
+            <div className="space-y-3 bg-[#05080e] border border-slate-800/90 rounded-[2px] p-3">
+              <div className="text-[11px] font-cyber font-bold text-slate-400 tracking-wider">
+                {showCardSize ? 'DISPLAY & VIEW' : 'VIEW'}
+              </div>
+              {showCardSize && (
+                <CardSizeControls
+                  variant="mobile"
+                  cardSize={cardSize}
+                  onCardSize={onCardSize}
+                  autoFit={autoFit}
+                  onToggleAutoFit={onToggleAutoFit}
+                />
+              )}
+              <ViewModeControl
+                variant="mobile"
+                online={online}
+                hasWinner={!!state.winner}
+                humanSide={humanSide}
+                viewMode={viewMode}
+                onViewMode={onViewMode}
+              />
+            </div>
+          )}
+
+          {/* Paid-ability window stops (touch-visible explanation for AUTO / ALL) */}
+          {stops && onStops && (
+            <div className="space-y-2 bg-[#05080e] border border-slate-800/90 rounded-[2px] p-3" data-testid="drawer-stops-control">
+              <div className="text-[11px] font-cyber font-bold text-slate-400 tracking-wider">ABILITY STOPS</div>
+              <div className="flex items-center bg-[#090d15] border border-slate-800 rounded-[2px] p-0.5">
+                {(['auto', 'full'] as const).map(level => (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => onStops(level)}
+                    aria-pressed={stops === level}
+                    data-testid={`drawer-stops-${level}`}
+                    className={`flex-1 px-3 py-1.5 text-xs font-bold rounded-[2px] ${
+                      stops === level
+                        ? level === 'full'
+                          ? 'bg-cyan-600 text-white'
+                          : 'bg-slate-700 text-white'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {STOP_LABELS[level].short}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-400 leading-snug">
+                {stops === 'auto'
+                  ? 'Pauses only when you have a rez or paid ability to use.'
+                  : 'Pauses at every paid ability window so you never give away info.'}
+              </p>
+            </div>
+          )}
 
           {/* Payments: Auto (the usual order, hosted-credit buttons) or Manual (the payment panel) */}
           <PaymentModeControl />

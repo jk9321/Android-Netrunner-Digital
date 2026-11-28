@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { WifiOff } from 'lucide-react';
 import { CardInstance, SideCode, activePrompt, cardDef, getCardScript, installedIce, trashableFirst, virusCountersInPlay } from '../../core';
 import { playableHostZones } from '../../core/engine/actions/install';
 import type { GameController } from '../useGameController';
 import type { GameConfig } from '../savedGame';
+import type { PersonStops } from '../stops';
 import { canSeeCorpSecrets, canSeeRunnerSecrets } from '../viewer';
 import { ZoomContext, createZoomStore } from '../components/ZoomPanel';
 import { AbilityBar } from '../components/AbilityBar';
@@ -94,6 +96,23 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
   const [openSheet, setOpenSheet] = useState<'log' | 'abilities' | 'corp-install' | null>(null);
   const [corpInstallPeeking, setCorpInstallPeeking] = useState(false);
   const [seenLogCount, setSeenLogCount] = useState(gameState.log.length);
+  const [stopsToast, setStopsToast] = useState<string | null>(null);
+  const stopsToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (stopsToastTimer.current) clearTimeout(stopsToastTimer.current);
+  }, []);
+
+  const handleStopsToggle = (next: PersonStops) => {
+    setStops(next);
+    setStopsToast(
+      next === 'full'
+        ? 'Stops: ALL — pauses at every paid ability window'
+        : 'Stops: AUTO — pauses only when you can act',
+    );
+    if (stopsToastTimer.current) clearTimeout(stopsToastTimer.current);
+    stopsToastTimer.current = setTimeout(() => setStopsToast(null), 2600);
+  };
 
   // Settings state for GameMenuDrawer
   const [sound, setSound] = useState(soundEnabled);
@@ -301,11 +320,38 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
         online={online}
         aiThinking={aiThinking}
         stops={stops}
-        onStops={setStops}
+        onStops={handleStopsToggle}
         onOpenMenu={() => setMenuOpen(true)}
         onOpenZone={openZone}
         compact={landscape}
       />
+
+      {/* Slim Online Reconnect / Opponent-Disconnected Banner */}
+      {online && !ended && (online.status === 'reconnecting' || !online.opponentConnected) && (
+        <div
+          data-testid="mobile-online-status"
+          role="status"
+          className="shrink-0 px-2.5 py-1 bg-amber-950/90 border-b border-amber-500/70 text-amber-200 text-[11px] font-mono flex items-center justify-center gap-1.5"
+        >
+          <WifiOff className="w-3.5 h-3.5 text-amber-400 shrink-0 animate-pulse" />
+          <span className="truncate">
+            {online.status === 'reconnecting'
+              ? 'Reconnecting to server…'
+              : 'Opponent disconnected — waiting for reconnect…'}
+          </span>
+        </div>
+      )}
+
+      {/* Brief non-blocking feedback toast when toggling AUTO / ALL stops on touch */}
+      {stopsToast && (
+        <div
+          data-testid="mobile-stops-toast"
+          role="status"
+          className="fixed top-[calc(env(safe-area-inset-top)+3rem)] left-1/2 -translate-x-1/2 z-[70] max-w-[calc(100vw-1.5rem)] px-3 py-1.5 rounded-[3px] bg-[#0a101b]/95 border border-cyan-500/70 text-[11px] font-mono text-slate-100 shadow-2xl pointer-events-none text-center"
+        >
+          {stopsToast}
+        </div>
+      )}
 
       {/* Compact Victory Banner */}
       {ended && (
@@ -395,6 +441,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
         }}
         runnerFlow={runnerFlow}
         aiThinking={aiThinking}
+        waitingForOpponent={online?.waitingForOpponent}
         compact={landscape}
       />
 
@@ -575,6 +622,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
           humanSide={humanSide}
           viewMode={viewMode}
           onViewMode={onViewMode}
+          showCardSize={false}
           cardSize={cardSize}
           onCardSize={(s: CardSize) => {
             setCardSize(s);
@@ -585,6 +633,8 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
             setAutoFit(!autoFit);
             setAutoFitState(!autoFit);
           }}
+          stops={stops}
+          onStops={setStops}
           sound={sound}
           onSoundChange={next => {
             setSoundEnabled(next);
