@@ -140,7 +140,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
       <>
         <div
           onClick={onTogglePeek}
-          className={`fixed inset-x-2 top-[calc(env(safe-area-inset-top)+3rem)] ${zIndexClass} flex items-center justify-between gap-2 px-3 py-2 rounded-[4px] bg-[#0c121e]/95 border ${accentClass} shadow-2xl font-mono text-xs backdrop-blur-md cursor-pointer`}
+          className={`fixed inset-x-2 sm:max-w-2xl sm:mx-auto top-[calc(env(safe-area-inset-top)+3rem)] ${zIndexClass} flex items-center justify-between gap-2 px-3 py-2 rounded-[4px] bg-[#0c121e]/95 border ${accentClass} shadow-2xl font-mono text-xs backdrop-blur-md cursor-pointer`}
           data-testid={testId ? `${testId}-peek` : undefined}
         >
           <div className="min-w-0 flex-1">
@@ -183,7 +183,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
         initial={prefersReduced ? false : { y: 36, opacity: 0.4 }}
         animate={{ y: dragY, opacity: 1 }}
         transition={dragging || prefersReduced ? { duration: 0 } : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-        className={`w-full max-h-[84dvh] bg-[#090e17] border-t-2 ${accentClass} rounded-t-[14px] shadow-2xl font-mono text-slate-100 flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]`}
+        className={`w-full sm:max-w-2xl sm:mx-auto sm:border-x max-h-[84dvh] bg-[#090e17] border-t-2 ${accentClass} rounded-t-[14px] shadow-2xl font-mono text-slate-100 flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]`}
       >
         {/* Touch-draggable grabber + header zone (touch-none prevents browser scroll hijack) */}
         <div

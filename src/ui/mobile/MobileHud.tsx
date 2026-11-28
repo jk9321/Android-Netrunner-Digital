@@ -86,10 +86,34 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
           {online && (
             <span
               data-testid="online-connection"
-              className={`shrink-0 p-1 ${onlineConnected ? 'text-emerald-400' : 'text-amber-400 animate-pulse'}`}
-              title={onlineConnected ? `Online · ${online.code}` : 'Reconnecting…'}
+              aria-label={
+                !onlineConnected
+                  ? 'Reconnecting to server'
+                  : !online.opponentConnected
+                    ? 'Opponent disconnected'
+                    : `Online · ${online.code}`
+              }
+              className={`shrink-0 p-1 ${
+                !onlineConnected || !online.opponentConnected ? 'text-amber-400 animate-pulse' : 'text-emerald-400'
+              }`}
+              title={
+                !onlineConnected
+                  ? 'Reconnecting…'
+                  : !online.opponentConnected
+                    ? 'Opponent disconnected'
+                    : `Online · ${online.code}`
+              }
             >
-              {onlineConnected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+              {onlineConnected && online.opponentConnected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+            </span>
+          )}
+          {aiThinking && (
+            <span
+              data-testid="ai-status"
+              role="status"
+              className="shrink-0 h-7 px-1.5 rounded-[2px] border border-amber-500 bg-amber-950/40 text-amber-300 text-[10px] font-bold inline-flex items-center whitespace-nowrap animate-pulse select-none"
+            >
+              AI…
             </span>
           )}
           {!winner && (
@@ -115,21 +139,11 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
             aria-label={`Stops: ${stops}`}
             title={STOP_LABELS[stops].title}
             className={`shrink-0 h-7 px-1.5 rounded-[2px] border text-[10px] font-bold inline-flex items-center gap-1 whitespace-nowrap ${
-              aiThinking
-                ? 'border-amber-500 text-amber-300 animate-pulse'
-                : stops === 'full'
-                  ? 'border-cyan-500 text-cyan-300'
-                  : 'border-slate-700 text-slate-300'
+              stops === 'full' ? 'border-cyan-500 text-cyan-300' : 'border-slate-700 text-slate-300'
             }`}
           >
-            {aiThinking ? (
-              <span data-testid="ai-status">AI…</span>
-            ) : (
-              <>
-                {stops === 'full' ? <Hand className="w-3 h-3" /> : <FastForward className="w-3 h-3" />}
-                <span>{STOP_LABELS[stops].short}</span>
-              </>
-            )}
+            {stops === 'full' ? <Hand className="w-3 h-3" /> : <FastForward className="w-3 h-3" />}
+            <span>{STOP_LABELS[stops].short}</span>
           </button>
         </div>
       </div>

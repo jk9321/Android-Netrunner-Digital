@@ -176,8 +176,26 @@ function OnlineGame({ session, onLeave }: { session: OnlineSession; onLeave: (fo
   }
   if (!table.started) {
     // Only a host whose game has not started gets the invite; a joiner or a reload mid-game just connects
-    if (!session.inviting) return <ConnectingScreen onLeave={() => onLeave(false)} />;
-    return <WaitingRoom code={session.code} connected={status === 'open'} onCancel={() => onLeave(true)} />;
+    if (!session.inviting) {
+      return (
+        <ConnectingScreen
+          code={session.code}
+          reconnecting={status === 'reconnecting'}
+          onLeave={() => onLeave(false)}
+          onForget={() => onLeave(true)}
+        />
+      );
+    }
+    return (
+      <WaitingRoom
+        code={session.code}
+        connected={status === 'open'}
+        side={session.seat}
+        deckName={session.deckName}
+        format={session.format}
+        onCancel={() => onLeave(true)}
+      />
+    );
   }
   return <OnlineTableScreen table={table} onLeave={() => onLeave(true)} />;
 }
@@ -683,6 +701,10 @@ function GameScreen({
               onClose={() => setTabletCardId(null)}
               onSelectCardId={setTabletCardId}
               onOpenFullZoom={setInspectedCard}
+              onMakeRoomForHosted={hostedCardId => {
+                runnerFlow.setPendingTrash(null);
+                runnerFlow.setMakingRoom(hostedCardId);
+              }}
             />
           )}
 

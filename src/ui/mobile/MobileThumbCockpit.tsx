@@ -46,6 +46,8 @@ interface MobileThumbCockpitProps {
   onOpenCorpInstall: () => void;
   runnerFlow: RunnerInstallFlow;
   aiThinking: boolean;
+  /** Online play: true while waiting on opponent priority or an in-flight move. */
+  waitingForOpponent?: boolean;
   /** Trimmer vertical chrome for short phone landscape viewports. */
   compact?: boolean;
 }
@@ -55,7 +57,7 @@ const isPlayableType = (card: CardInstance | undefined) => !!card && ['operation
 /**
  * Fixed bottom thumb cockpit for mobile phones:
  * 1. Contextual Play/Install bar when a hand card is selected
- * 2. 44px Action Pill Strip (+1¢, Draw, Purge/Untag, abilities chip, Log, End Turn)
+ * 2. 44px Action Pill Strip (+1¢, Draw, Purge/Untag, abilities chip, Log, pinned End Turn)
  * 3. Peeking Hand Tray (~56px tucked showing titles + costs, expands smoothly upward on tap)
  */
 export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
@@ -80,6 +82,7 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
   onOpenCorpInstall,
   runnerFlow,
   aiThinking,
+  waitingForOpponent = false,
   compact = false,
 }) => {
   const seat = useSeat();
@@ -309,94 +312,110 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
         </div>
       )}
 
-      {/* Action Pill Strip (44px thumb buttons in portrait, 36px in short landscape) */}
-      <div className={`px-2 ${compact ? 'py-1' : 'py-1.5'} flex items-center gap-1.5 overflow-x-auto`}>
-        {isActiveTurn && side ? (
-          <>
-            <button
-              type="button"
-              onClick={() => onAction({ type: 'GAIN_CREDIT', player: side })}
-              disabled={!seat.can({ type: 'GAIN_CREDIT', player: side })}
-              className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40 ${accentBtn}`}
-            >
-              <CreditIcon className="w-3.5 h-3.5 text-amber-400" /> +1
-            </button>
-            <button
-              type="button"
-              onClick={() => onAction({ type: 'DRAW_CARD', player: side })}
-              disabled={!seat.can({ type: 'DRAW_CARD', player: side })}
-              className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40 ${accentBtn}`}
-            >
-              <Layers className={`w-3.5 h-3.5 ${isCorp ? 'text-cyan-400' : 'text-pink-400'}`} /> Draw
-            </button>
-            {side === 'runner' && state.runner.tags > 0 && (
+      {/* Online waiting-on-opponent notice when active-turn buttons are locked waiting on priority/server */}
+      {waitingForOpponent && isActiveTurn && !state.winner && (
+        <div
+          data-testid="mobile-waiting-opponent"
+          role="status"
+          className="px-2.5 py-1 border-b border-slate-800/80 bg-[#0b111d] text-[11px] font-mono text-amber-300/90 flex items-center gap-1.5"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse shrink-0" />
+          <span>Waiting on opponent…</span>
+        </div>
+      )}
+
+      {/* Action Pill Strip (44px thumb buttons in portrait, 36px in short landscape; End/Start stays pinned on right) */}
+      <div className={`px-2 ${compact ? 'py-1' : 'py-1.5'} flex items-center gap-1.5`}>
+        <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto">
+          {isActiveTurn && side ? (
+            <>
               <button
                 type="button"
-                onClick={() => onAction({ type: 'REMOVE_TAG', player: 'runner' })}
-                disabled={!seat.can({ type: 'REMOVE_TAG', player: 'runner' })}
-                className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border border-red-600/80 bg-red-950/80 text-red-200 text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40`}
-              >
-                <TagIcon className="w-3.5 h-3.5 text-red-400" /> Untag
-              </button>
-            )}
-            {side === 'corp' && virusCountersInPlay(state) > 0 && (
-              <button
-                type="button"
-                onClick={() => onAction({ type: 'PURGE_VIRUS', player: 'corp' })}
-                disabled={!seat.can({ type: 'PURGE_VIRUS', player: 'corp' })}
+                onClick={() => onAction({ type: 'GAIN_CREDIT', player: side })}
+                disabled={!seat.can({ type: 'GAIN_CREDIT', player: side })}
                 className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40 ${accentBtn}`}
               >
-                <VirusIcon className="w-4 h-4 text-lime-400" /> Purge
+                <CreditIcon className="w-3.5 h-3.5 text-amber-400" /> +1
               </button>
-            )}
-          </>
-        ) : (
-          <div className="min-w-0 flex-1 flex items-center gap-1.5 text-xs text-slate-400 truncate">
-            <span className="truncate">
-              {aiThinking
-                ? 'AI thinking…'
-                : state.winner
-                  ? 'Game over'
-                  : `${state.activePlayer === 'corp' ? 'Corp' : 'Runner'}'s turn`}
-            </span>
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={() => onAction({ type: 'DRAW_CARD', player: side })}
+                disabled={!seat.can({ type: 'DRAW_CARD', player: side })}
+                className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40 ${accentBtn}`}
+              >
+                <Layers className={`w-3.5 h-3.5 ${isCorp ? 'text-cyan-400' : 'text-pink-400'}`} /> Draw
+              </button>
+              {side === 'runner' && state.runner.tags > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onAction({ type: 'REMOVE_TAG', player: 'runner' })}
+                  disabled={!seat.can({ type: 'REMOVE_TAG', player: 'runner' })}
+                  className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border border-red-600/80 bg-red-950/80 text-red-200 text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40`}
+                >
+                  <TagIcon className="w-3.5 h-3.5 text-red-400" /> Untag
+                </button>
+              )}
+              {side === 'corp' && virusCountersInPlay(state) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onAction({ type: 'PURGE_VIRUS', player: 'corp' })}
+                  disabled={!seat.can({ type: 'PURGE_VIRUS', player: 'corp' })}
+                  className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40 ${accentBtn}`}
+                >
+                  <VirusIcon className="w-4 h-4 text-lime-400" /> Purge
+                </button>
+              )}
+            </>
+          ) : (
+            <div className="min-w-0 flex-1 flex items-center gap-1.5 text-xs text-slate-400 truncate">
+              <span className="truncate" data-testid={waitingForOpponent && !state.winner ? 'mobile-waiting-opponent' : undefined}>
+                {aiThinking
+                  ? 'AI thinking…'
+                  : state.winner
+                    ? 'Game over'
+                    : waitingForOpponent
+                      ? 'Waiting on opponent…'
+                      : `${state.activePlayer === 'corp' ? 'Corp' : 'Runner'}'s turn`}
+              </span>
+            </div>
+          )}
 
-        {/* Fallback Abilities / Options Chip (shown when abilities, hosted actions, credit holds, or 0-virus Purge exist) */}
-        {(abilityCount > 0 || hasExtraOptions) && (
+          {/* Fallback Abilities / Options Chip (shown when abilities, hosted actions, credit holds, or 0-virus Purge exist) */}
+          {(abilityCount > 0 || hasExtraOptions) && (
+            <button
+              type="button"
+              onClick={onOpenAbilities}
+              data-testid="mobile-abilities-chip"
+              className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border border-amber-500/80 bg-amber-950/60 active:bg-amber-900/70 text-amber-200 text-xs font-bold inline-flex items-center gap-1 shrink-0`}
+              title="View usable card abilities and extra actions"
+            >
+              <Play className="w-3.5 h-3.5 text-amber-300 fill-amber-300/25" />
+              <span>{abilityCount > 0 ? abilityCount : '···'}</span>
+            </button>
+          )}
+
+          {/* Log Sheet Trigger */}
           <button
             type="button"
-            onClick={onOpenAbilities}
-            data-testid="mobile-abilities-chip"
-            className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border border-amber-500/80 bg-amber-950/60 active:bg-amber-900/70 text-amber-200 text-xs font-bold inline-flex items-center gap-1 shrink-0`}
-            title="View usable card abilities and extra actions"
+            onClick={onOpenLog}
+            data-testid="mobile-log-chip"
+            className={`relative ${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border border-slate-700 bg-slate-900 active:bg-slate-800 text-slate-200 text-xs font-bold inline-flex items-center gap-1 shrink-0`}
+            title="Open game log"
           >
-            <Play className="w-3.5 h-3.5 text-amber-300 fill-amber-300/25" />
-            <span>{abilityCount > 0 ? abilityCount : '···'}</span>
+            <ScrollText className="w-3.5 h-3.5 text-slate-400" />
+            <span>Log</span>
+            {hasUnreadLog && <span className="w-2 h-2 rounded-full bg-emerald-400 absolute top-1 right-1" />}
           </button>
-        )}
+        </div>
 
-        {/* Log Sheet Trigger */}
-        <button
-          type="button"
-          onClick={onOpenLog}
-          data-testid="mobile-log-chip"
-          className={`relative ${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border border-slate-700 bg-slate-900 active:bg-slate-800 text-slate-200 text-xs font-bold inline-flex items-center gap-1 shrink-0`}
-          title="Open game log"
-        >
-          <ScrollText className="w-3.5 h-3.5 text-slate-400" />
-          <span>Log</span>
-          {hasUnreadLog && <span className="w-2 h-2 rounded-full bg-emerald-400 absolute top-1 right-1" />}
-        </button>
-
-        {/* End / Start Turn */}
+        {/* Pinned End / Start Turn CTA (never scrolls off-screen on narrow phones) */}
         {isActiveTurn && endTurnAction && (
           <button
             type="button"
             onClick={() => onAction(endTurnAction)}
             disabled={!seat.can(endTurnAction)}
             data-testid="end-turn"
-            className={`ml-auto ${compact ? 'h-9' : 'h-11'} px-3 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 shadow disabled:opacity-40 ${endBtn} ${
+            className={`${compact ? 'h-9' : 'h-11'} px-3 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 shadow disabled:opacity-40 ${endBtn} ${
               zeroClicks ? (isCorp ? 'end-turn-pulse end-turn-corp' : 'end-turn-pulse end-turn-runner') : ''
             }`}
           >

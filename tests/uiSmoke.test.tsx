@@ -30,6 +30,9 @@ import { AbilityBar, abilityActionKey } from '../src/ui/components/AbilityBar';
 import { EncounterPanel } from '../src/ui/components/EncounterPanel';
 import { HandoffScreen } from '../src/ui/components/HandoffScreen';
 import { DeckListColumn } from '../src/ui/components/DeckListColumn';
+import { OnlineLobbyPanel, extractJoinCode } from '../src/ui/components/OnlineLobbyPanel';
+import { ConnectingScreen, WaitingRoom } from '../src/ui/components/OnlineScreens';
+import { ReloadNotice } from '../src/ui/components/ReloadNotice';
 import { summarize } from '../src/ui/deckPickerUtils';
 import { executeAction, findCardAnywhere } from '../src/core';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
@@ -907,4 +910,78 @@ describe('UI component smoke renders', () => {
     expect(corpViewHtml).toContain('/3');
     expect(runnerViewHtml).not.toContain('/3');
   });
+
+  it('extractJoinCode parses full invite URLs while preserving partial typing, and OnlineLobbyPanel shows touch-visible format hint', () => {
+    expect(extractJoinCode('https://stackheap.run/play/K7QM-2X')).toBe('K7QM-2X');
+    expect(extractJoinCode('http://localhost:5173/play/k7qm2x?foo=1#bar')).toBe('K7QM-2X');
+    expect(extractJoinCode('/play/k7qm-2x/')).toBe('K7QM-2X');
+    expect(extractJoinCode('  k7qm2x  ')).toBe('K7QM-2X');
+    expect(extractJoinCode('K7Q')).toBe('K7Q');
+
+    const lobbyHtml = renderToStaticMarkup(
+      <OnlineLobbyPanel
+        mode="online"
+        onChooseMode={() => {}}
+        opponent="ai-corp"
+        onChooseOpponent={() => {}}
+        role="host"
+        onChooseRole={() => {}}
+        hostSide="corp"
+        onHostSide={() => {}}
+        hostFormat="startup"
+        onHostFormat={() => {}}
+        codeText=""
+        onCodeTextChange={() => {}}
+        lobby={null}
+        onlineError={null}
+        busy={null}
+        onFindGame={() => {}}
+        selectedProblemsCount={0}
+        hostProblemsCount={0}
+        joinProblemsCount={0}
+        onStartLocal={() => {}}
+        onCreateGame={() => {}}
+        onJoinGame={() => {}}
+      />,
+    );
+    expect(lobbyHtml).toContain('data-testid="host-format-hint"');
+    expect(lobbyHtml).toContain('Startup:');
+  });
+
+  it('WaitingRoom, ConnectingScreen, and ReloadNotice render Track 3 enhancements cleanly', () => {
+    const waitingHtml = renderToStaticMarkup(
+      <WaitingRoom
+        code="K7QM2X"
+        connected
+        side="corp"
+        deckName="Precision Design Starter"
+        format="startup"
+        onCancel={() => {}}
+      />,
+    );
+    expect(waitingHtml).toContain('data-testid="waiting-room-summary"');
+    expect(waitingHtml).toContain('Corp');
+    expect(waitingHtml).toContain('Precision Design Starter');
+    expect(waitingHtml).toContain('Startup');
+    expect(waitingHtml).toContain('data-testid="copy-code"');
+
+    const connectingHtml = renderToStaticMarkup(
+      <ConnectingScreen
+        code="K7QM2X"
+        reconnecting
+        onLeave={() => {}}
+        onForget={() => {}}
+      />,
+    );
+    expect(connectingHtml).toContain('data-testid="connecting-room-code"');
+    expect(connectingHtml).toContain('K7QM-2X');
+    expect(connectingHtml).toContain('Reconnecting to the game…');
+    expect(connectingHtml).toContain('data-testid="connecting-forget"');
+    expect(connectingHtml).toContain('Forget this game');
+
+    const reloadHtml = renderToStaticMarkup(<ReloadNotice message="Updated build loaded." />);
+    expect(reloadHtml).toContain('top-[calc(env(safe-area-inset-top)+3.25rem)]');
+    expect(reloadHtml).toContain('sm:bottom-4');
+  });
 });
+

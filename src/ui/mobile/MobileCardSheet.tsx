@@ -16,6 +16,7 @@ import { playableHostZones } from '../../core/engine/actions/install';
 import { getCardFaceImageUrl, shownCardDef } from '../../data/cards';
 import { cardPositionLabel, typeLine } from '../cardLabels';
 import { cardTextHtml } from '../cardText';
+import { GLOSSARY, cardKeywords } from '../glossary';
 import { liveCardModifiers } from '../liveValues';
 import { hostedCardActions } from '../legal';
 import { legalFor, useSeat } from '../seat';
@@ -413,11 +414,22 @@ export const MobileCardSheet: React.FC<MobileCardSheetProps> = ({
         <div className="space-y-3 text-xs">
           {/* Top Summary: Art thumbnail + Live Stats */}
           <div className="flex items-start gap-3">
-            <img
-              src={getCardFaceImageUrl(card, state)}
-              alt={def.title}
-              className="w-20 rounded-[4px] border border-slate-700 shrink-0 bg-slate-950"
-            />
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenFullZoom(card);
+              }}
+              data-testid="mobile-card-art-btn"
+              aria-label={`View full card art for ${def.title}`}
+              className="shrink-0 rounded-[4px] overflow-hidden border border-slate-700 active:border-amber-400 bg-slate-950 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400"
+            >
+              <img
+                src={getCardFaceImageUrl(card, state)}
+                alt={def.title}
+                className="w-20 block"
+              />
+            </button>
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
                 {def.cost !== undefined && (
@@ -472,6 +484,25 @@ export const MobileCardSheet: React.FC<MobileCardSheetProps> = ({
               dangerouslySetInnerHTML={{ __html: cardTextHtml(def.text) }}
             />
           )}
+
+          {/* Inline Glossary Definitions for Keywords on the Card */}
+          {(() => {
+            const keywords = def.text ? cardKeywords(def.text) : [];
+            if (keywords.length === 0) return null;
+            return (
+              <div
+                data-testid="mobile-card-keywords"
+                className="space-y-1 text-[11px] leading-snug bg-[#06090e]/80 border border-slate-800/80 rounded-[3px] p-2.5"
+              >
+                {keywords.map(id => (
+                  <div key={id}>
+                    <span className="font-bold text-amber-300">{GLOSSARY[id].term}:</span>{' '}
+                    <span className="text-slate-400">{GLOSSARY[id].text}</span>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
 
           {/* Hosted Cards / Trojans */}
           {((card.hostedCards?.length ?? 0) > 0 || trojansOnThis.length > 0) && (

@@ -371,7 +371,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
           setOnlineError(null);
           const res = await createGame({ side: hostSide, deck, format: hostFormat, playerId: playerId() }, lobbyFetch);
           setBusy(null);
-          if (res.ok) onOnline({ ...res.session, inviting: true });
+          if (res.ok) onOnline({ ...res.session, inviting: true, deckName: deck.name, format: hostFormat });
           else setOnlineError(res);
         }}
         onJoinGame={async () => {

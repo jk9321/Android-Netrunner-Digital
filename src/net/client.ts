@@ -19,10 +19,10 @@
  * No React and no engine here (tests/uiBoundary.test.ts): legality comes from
  * the server's list and the own-side probes in src/ui/seatLegality.ts.
  */
-import type { GameAction, GameState, GameView, SideCode } from '../core';
+import type { FormatId, GameAction, GameState, GameView, SideCode } from '../core';
 import { stateFromView } from '../core';
 import { Seat, seatCan, seatReason } from '../ui/seatLegality';
-import { PING, PROTOCOL_VERSION, SOCKET_ERROR_TEXT, parseRoomCode } from './protocol';
+import { ONLINE_FORMATS, PING, PROTOCOL_VERSION, SOCKET_ERROR_TEXT, parseRoomCode } from './protocol';
 import type { ClientMessage, ServerMessage, SocketErrorCode, WaitingOn } from './protocol';
 
 /** Close codes the room uses (server/gameRoom.ts). */
@@ -65,6 +65,9 @@ export interface OnlineSession {
   token: string;
   /** The host's game has not started yet: show the invite (dropped from the saved session at the first state). */
   inviting?: boolean;
+  /** Optional host summary shown on WaitingRoom until the game starts. */
+  deckName?: string;
+  format?: FormatId;
 }
 
 /**
@@ -517,7 +520,17 @@ export function loadSession(): OnlineSession | null {
     if (typeof s.code !== 'string' || parseRoomCode(s.code) !== s.code) return null;
     if (s.seat !== 'corp' && s.seat !== 'runner') return null;
     if (typeof s.token !== 'string' || s.token.length < 8 || s.token.length > 200) return null;
-    return { code: s.code, seat: s.seat, token: s.token, ...(s.inviting === true ? { inviting: true } : {}) };
+    const inviting = s.inviting === true;
+    const deckName = inviting && typeof s.deckName === 'string' && s.deckName.trim().length > 0 ? s.deckName.slice(0, 80) : undefined;
+    const format = inviting && typeof s.format === 'string' && (ONLINE_FORMATS as string[]).includes(s.format) ? (s.format as FormatId) : undefined;
+    return {
+      code: s.code,
+      seat: s.seat,
+      token: s.token,
+      ...(inviting ? { inviting: true } : {}),
+      ...(deckName ? { deckName } : {}),
+      ...(format ? { format } : {}),
+    };
   } catch {
     return null;
   }
@@ -525,7 +538,18 @@ export function loadSession(): OnlineSession | null {
 
 export function saveSession(session: OnlineSession): void {
   try {
-    window.localStorage.setItem(SESSION_KEY, JSON.stringify({ code: session.code, seat: session.seat, token: session.token, ...(session.inviting ? { inviting: true } : {}) }));
+    const inviting = Boolean(session.inviting);
+    window.localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        code: session.code,
+        seat: session.seat,
+        token: session.token,
+        ...(inviting ? { inviting: true } : {}),
+        ...(inviting && session.deckName ? { deckName: session.deckName.slice(0, 80) } : {}),
+        ...(inviting && session.format ? { format: session.format } : {}),
+      }),
+    );
   } catch {
     // Not saved: a reload loses the seat, the game itself goes on
   }

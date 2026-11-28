@@ -9,7 +9,7 @@ export const ReloadNotice: React.FC<{ message: string | null }> = ({ message }) 
     <div
       role="status"
       data-testid="reload-notice"
-      className="fixed bottom-4 left-4 z-[10000] max-w-sm flex items-start gap-2 bg-[#090d15]/95 border border-amber-400/70 rounded-[2px] shadow-2xl px-3 py-2 font-mono text-xs text-slate-200"
+      className="fixed top-[calc(env(safe-area-inset-top)+3.25rem)] left-3 right-3 sm:top-auto sm:right-auto sm:bottom-4 sm:left-4 z-[10000] sm:max-w-sm flex items-start gap-2 bg-[#090d15]/95 border border-amber-400/70 rounded-[2px] shadow-2xl px-3 py-2 font-mono text-xs text-slate-200"
     >
       <RotateCcw className="w-4 h-4 shrink-0 text-amber-300 mt-0.5" />
       <p className="leading-relaxed">{message}</p>

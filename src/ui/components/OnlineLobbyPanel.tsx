@@ -4,7 +4,7 @@ import { FormatId, SideCode, getFormat } from '../../core';
 import { shouldReduceMotion } from '../animations';
 import { getCardImageUrl } from '../../data/cards';
 import { LobbyFailure } from '../../net/lobby';
-import { ONLINE_FORMATS } from '../../net/protocol';
+import { ONLINE_FORMATS, displayRoomCode, parseRoomCode } from '../../net/protocol';
 import type { LobbyInfo } from '../../net/protocol';
 import {
   FORMAT_HINTS,
@@ -23,6 +23,29 @@ import {
   remember,
   sideName,
 } from '../deckPickerUtils';
+
+/**
+ * Extracts a formatted room code (e.g. `K7QM-2X`) when a player pastes a full invite URL
+ * (`https://stackheap.run/play/K7QM-2X`) or whitespace-padded code into the Join Code input,
+ * while leaving partial manual typing untouched.
+ */
+export function extractJoinCode(raw: string): string {
+  const pathMatch = /\/play\/([^/?#\s]+)/i.exec(raw);
+  if (pathMatch) {
+    try {
+      const parsed = parseRoomCode(decodeURIComponent(pathMatch[1]));
+      if (parsed) return displayRoomCode(parsed);
+    } catch {
+      // Fall through to raw input if percent-decoding fails
+    }
+  }
+  const trimmed = raw.trim();
+  if (trimmed !== raw) {
+    const parsed = parseRoomCode(trimmed);
+    if (parsed) return displayRoomCode(parsed);
+  }
+  return raw;
+}
 
 interface OnlineLobbyPanelProps {
   mode: PlayMode;
@@ -153,15 +176,14 @@ export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
               >
                 <input
                   id="join-code"
-                  aria-label="Game code"
+                  aria-label="Game code or invite link"
                   value={codeText}
-                  onChange={e => onCodeTextChange(e.target.value)}
+                  onChange={e => onCodeTextChange(extractJoinCode(e.target.value))}
                   placeholder="K7QM-2X"
-                  maxLength={12}
                   autoComplete="off"
                   spellCheck={false}
                   data-testid="join-code"
-                  className="w-32 bg-[#05080e] border border-slate-700 rounded-[2px] px-3 py-1.5 text-sm font-bold tracking-[0.2em] uppercase text-amber-200 focus:outline-none focus:border-amber-400"
+                  className="w-36 bg-[#05080e] border border-slate-700 rounded-[2px] px-3 py-1.5 text-sm font-bold tracking-[0.2em] uppercase text-amber-200 focus:outline-none focus:border-amber-400"
                 />
                 <button
                   type="submit"
@@ -176,41 +198,46 @@ export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
           </div>
 
           {role === 'host' && (
-            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-              <div className="flex flex-wrap items-center justify-center gap-1.5" role="radiogroup" aria-label="Your side">
-                <span className="text-xs uppercase tracking-wider text-slate-500 font-bold mr-1">Side:</span>
-                {(['corp', 'runner'] as const).map(side => (
-                  <button
-                    key={side}
-                    role="radio"
-                    aria-checked={hostSide === side}
-                    onClick={() => onHostSide(side)}
-                    data-testid={`host-side-${side}`}
-                    className={choiceClass(hostSide === side, SIDE_ON[side], SIDE_OFF[side])}
-                  >
-                    I play {sideName(side)}
-                  </button>
-                ))}
+            <div className="flex flex-col items-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+                <div className="flex flex-wrap items-center justify-center gap-1.5" role="radiogroup" aria-label="Your side">
+                  <span className="text-xs uppercase tracking-wider text-slate-400 font-bold mr-1">Side:</span>
+                  {(['corp', 'runner'] as const).map(side => (
+                    <button
+                      key={side}
+                      role="radio"
+                      aria-checked={hostSide === side}
+                      onClick={() => onHostSide(side)}
+                      data-testid={`host-side-${side}`}
+                      className={choiceClass(hostSide === side, SIDE_ON[side], SIDE_OFF[side])}
+                    >
+                      I play {sideName(side)}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-1.5" role="radiogroup" aria-label="Format">
+                  <span className="text-xs uppercase tracking-wider text-slate-400 font-bold mr-1">Format:</span>
+                  {ONLINE_FORMATS.map(f => (
+                    <button
+                      key={f}
+                      role="radio"
+                      aria-checked={hostFormat === f}
+                      onClick={() => {
+                        onHostFormat(f);
+                        remember(HOST_FORMAT_KEY, f);
+                      }}
+                      title={FORMAT_HINTS[f]}
+                      data-testid={`host-format-${f}`}
+                      className={choiceClass(hostFormat === f, 'bg-sky-700 border-sky-400 text-white')}
+                    >
+                      {getFormat(f).name}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="flex flex-wrap items-center justify-center gap-1.5" role="radiogroup" aria-label="Format">
-                <span className="text-xs uppercase tracking-wider text-slate-500 font-bold mr-1">Format:</span>
-                {ONLINE_FORMATS.map(f => (
-                  <button
-                    key={f}
-                    role="radio"
-                    aria-checked={hostFormat === f}
-                    onClick={() => {
-                      onHostFormat(f);
-                      remember(HOST_FORMAT_KEY, f);
-                    }}
-                    title={FORMAT_HINTS[f]}
-                    data-testid={`host-format-${f}`}
-                    className={choiceClass(hostFormat === f, 'bg-sky-700 border-sky-400 text-white')}
-                  >
-                    {getFormat(f).name}
-                  </button>
-                ))}
-              </div>
+              <p className="text-xs text-slate-400 text-center max-w-md" data-testid="host-format-hint">
+                {FORMAT_HINTS[hostFormat]}
+              </p>
             </div>
           )}
         </div>

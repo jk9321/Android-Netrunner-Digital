@@ -83,6 +83,7 @@ export const MobilePromptSheet: React.FC<MobilePromptSheetProps> = ({
       <PromptPanel
         {...promptPanelPropsFromController(ctl, onInspectCard)}
         docked
+        embeddedInSheet
         runContext={runContext}
         className="flex-1 min-h-0 border-0 rounded-none shadow-none bg-transparent"
       />
