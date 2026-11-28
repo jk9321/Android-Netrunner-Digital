@@ -234,7 +234,7 @@ export const knowledgeSeeker: CardScript = {
 // Lionsmane (Sentry - AP): Subroutines: Do 2 net damage. Do 2 net damage unless the Runner pays
 // 3 credits. Do 2 net damage unless the Runner jacks out.
 const lionsmaneFlow = prompts({
-  pay: choice(({ state }, a) => answerUnlessPays(state, 3, a.optionId, () => dealNetDamage(state, 2))),
+  pay: choice(({ state, card }, a) => answerUnlessPays(state, 3, a.optionId, () => dealNetDamage(state, 2), title(card))),
   jack: choice(({ state }, a) => {
     if (a.optionId === 'jack' && state.activeRun) {
       state.activeRun.isJackedOut = true;
@@ -307,7 +307,7 @@ const grubberSub = (step: 'pay0' | 'pay1'): Subroutine => ({
   },
 });
 
-const grubberPay = choice(({ state }, a) => answerUnlessPays(state, 3, a.optionId, () => endTheRun(state)));
+const grubberPay = choice(({ state, card }, a) => answerUnlessPays(state, 3, a.optionId, () => endTheRun(state), title(card)));
 const grubberFlow = prompts({ pay0: grubberPay, pay1: grubberPay });
 
 export const grubber: CardScript = {
@@ -379,7 +379,7 @@ export const lethe: CardScript = {
 // Paywall (Barrier): When the Runner encounters this ice, they lose 1 credit. Subroutine: End
 // the run unless the Runner pays 1 credit.
 const paywallFlow = prompts({
-  pay: choice(({ state }, a) => answerUnlessPays(state, 1, a.optionId, () => endTheRun(state))),
+  pay: choice(({ state, card }, a) => answerUnlessPays(state, 1, a.optionId, () => endTheRun(state), title(card))),
 });
 
 export const paywall: CardScript = {
@@ -409,8 +409,8 @@ function programTrashQuestion(ctx: EffectContext): CardsQuestion | null {
 }
 
 const horizonFlow = prompts({
-  program: choice((ctx, a) => answerUnlessPays(ctx.state, 3, a.optionId, () => void horizonFlow.askIf(ctx, 'trash', programTrashQuestion(ctx)))),
-  etr: choice(({ state }, a) => answerUnlessPays(state, 3, a.optionId, () => endTheRun(state))),
+  program: choice((ctx, a) => answerUnlessPays(ctx.state, 3, a.optionId, () => void horizonFlow.askIf(ctx, 'trash', programTrashQuestion(ctx)), title(ctx.card))),
+  etr: choice(({ state, card }, a) => answerUnlessPays(state, 3, a.optionId, () => endTheRun(state), title(card))),
   trash: cards(({ state }, a) => {
     const program = state.runner.rig.programs.find(c => c.instanceId === a.ids[0]);
     if (!program) return;
