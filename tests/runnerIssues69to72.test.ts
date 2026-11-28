@@ -7,7 +7,7 @@ import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 
 /**
- * Issues #69 to #72 (bug reports filed 2026-11-24/25 against main 7793179, rechecked on beta 12ee4b4 after the Runner
+ * Issues #69 to #72 and #79 (bug reports filed 2026-11-24/25 against main 7793179, rechecked on beta 12ee4b4 after the Runner
  * fixes for #58, #65 and #67 landed). Fixtures tests/fixtures/runner-issues/issue-69.json to issue-72.json are the saved
  * games (moves from the first comment of each issue); all four replay move for move with the recorded log length
  * (scripts/runner-rework/issues-69-72.ts). #69 and #70 are the same game (seed 2957335227) at T4 and T10.
@@ -203,5 +203,52 @@ describe('issue #72: a run into a known Karunā, the first damage taken, then a 
       if (a.player === 'runner' && a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && a.choice.optionId === 'jack' && before.activeRun) jacked.push(before.activeRun.server);
     });
     expect(jacked).toEqual([]);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ #79
+// T8 (move 137, the start of the Runner's turn): HQ is behind a rezzed Lamplighter (rezzed T1 by Send a Message), the
+// Runner is untagged with 5 credits, Echelon in the grip. Saved game: tests/fixtures/runner-issues/issue-79.json (from
+// issue #79's first comment, seed 666556471, main a6f2585; replays move for move with 0 errors, see its endLogNote).
+// The Runner installs Echelon, runs HQ and pays 1 credit for each of Lamplighter's two subroutines. Once "Give the
+// Runner 1 tag unless they pay 3 credits" is broken, no tag can be given before "End the run if the Runner is tagged"
+// resolves (subroutines resolve 1 at a time in order, rule 9.8.7b; the Runner is untagged), so the second credit buys
+// nothing. Same shape as #71: the break plan prices a conditional subroutine on a condition that cannot hold (tracker
+// I79, R-C1: the walk carries the tags from subroutine to subroutine).
+const I79_AT = 137;
+
+/** From the board, each break this turn of Lamplighter's "end the run if tagged" while untagged, its first sub broken. */
+function wastedLamplighterBreaks(at: number): number[] {
+  const { state, runner } = boardBefore(79, at);
+  const wasted: number[] = [];
+  playTurn(state, runner, (a, before) => {
+    if (a.player !== 'runner' || a.type !== 'BREAK_SUBROUTINE' || !a.subroutineIndices.includes(1)) return;
+    const enc = before.activeRun?.encounter;
+    const ice = enc ? findCardAnywhere(before, enc.iceId) : undefined;
+    if (!enc || !ice || cardDef(ice).title !== 'Lamplighter' || enc.grantedSubs?.length) return;
+    if (before.runner.tags === 0 && (enc.broken[0] || a.subroutineIndices.includes(0))) wasted.push(before.runner.credits);
+  });
+  return wasted;
+}
+
+describe('issue #79: an untagged Runner breaks both Lamplighter subroutines', () => {
+  it('#79 setup: at T8 HQ is behind a rezzed Lamplighter, the Runner is untagged with 5 credits, and the recorded turn installs Echelon and breaks both', () => {
+    const { state, move } = boardBefore(79, I79_AT);
+    expect([state.turnNumber, state.activePlayer, state.runner.clicks, state.runner.tags]).toEqual([8, 'runner', 4, 0]);
+    expect(state.runner.credits).toBe(5);
+    expect(titles(state.corp.servers.hq.ice)).toEqual([['Lamplighter', true]]);
+    expect(state.runner.rig.programs.map(c => cardDef(c).title)).toEqual(['Mayfly', 'Buzzsaw']);
+    const r = saved(79);
+    expect(move).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { optionId: 'take' } });
+    expect(titleIn(boardBefore(79, 138).state, r.moves[138])).toBe('Echelon');
+    expect(r.moves[141]).toMatchObject({ type: 'INITIATE_RUN', targetServerId: 'hq' });
+    expect(r.moves[143]).toMatchObject({ type: 'BREAK_SUBROUTINE', subroutineIndices: [0] });
+    expect(r.moves[144]).toMatchObject({ type: 'BREAK_SUBROUTINE', subroutineIndices: [1] });
+  });
+
+  // Passes when no break this turn pays for "End the run if the Runner is tagged" on an untagged Runner after the tag
+  // subroutine is broken. Known-failing on beta 50ce265 (the turn replays the report: Echelon, run HQ, both broken).
+  it.fails('#79 T8: the Runner does not pay to break Lamplighter\'s tagged-ETR when no tag can come', { timeout: 60_000 }, () => {
+    expect(wastedLamplighterBreaks(I79_AT)).toEqual([]);
   });
 });
