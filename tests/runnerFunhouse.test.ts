@@ -74,9 +74,9 @@ function playTurn(state: GameState, server: string): Played {
     runner.observe?.(g.state);
     const before = g.state;
     if (!g.step()) break;
-    const a: GameAction | undefined = g.last;
+    const a: GameAction | null = g.last;
     const p = activePrompt(before);
-    if (a?.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && p?.side === 'runner' && p.source?.cardCode === FUNHOUSE && before.activeRun?.server === server) answers.push(a.choice.optionId);
+    if (a?.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && p?.side === 'runner' && 'source' in p && p.source?.cardCode === FUNHOUSE && before.activeRun?.server === server) answers.push(a.choice.optionId);
     if (g.state.runsThisTurn.length >= runs.length) runs = g.state.runsThisTurn;
   }
   return { answers, runs: runs.filter(r => r.server === server).map(r => !!r.successful) };
