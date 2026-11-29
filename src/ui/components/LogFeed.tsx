@@ -118,11 +118,11 @@ export const LogFeed: React.FC<LogFeedProps> = React.memo(({ logs, viewer, class
   }, [logs.length, isFiltering]);
 
   return (
-    <div className={`flex flex-col ${className} bg-[#070b12] border border-slate-800 rounded-[2px] overflow-hidden font-mono text-xs shadow-inner relative`}>
-      <div className="flex items-center gap-2 px-3 py-1.5 bg-[#0c121d] border-b border-slate-800 text-[11px] text-slate-400 z-10">
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-        <span className="font-bold tracking-wider uppercase text-slate-200">SYS.TRACE // STACKHEAP</span>
-        <span className="ml-auto text-[10px] text-slate-500 font-mono tracking-wider uppercase">
+    <div data-testid="log-feed" className={`flex flex-col ${className} bg-[#070b12] border border-slate-800 rounded-[2px] overflow-hidden font-mono text-xs shadow-inner relative`}>
+      <div className="flex items-center gap-2 px-3 py-1.5 bg-[#0c121d] border-b border-slate-800 text-[11px] text-slate-400 z-10 min-w-0">
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+        <span className="font-bold tracking-wider uppercase text-slate-200 min-w-0 truncate">SYS.TRACE // STACKHEAP</span>
+        <span className="ml-auto text-[10px] text-slate-500 font-mono tracking-wider uppercase shrink-0 whitespace-nowrap">
           {isFiltering ? `${filteredLogs.length} OF ${logs.length} EVT` : `PORT:443 // ${logs.length} EVT`}
         </span>
       </div>

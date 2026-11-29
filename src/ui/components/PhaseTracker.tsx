@@ -45,14 +45,20 @@ export const PhaseTracker: React.FC<{ state: GameState }> = ({ state }) => {
       data-testid="phase-tracker"
     >
       <span className={corp ? 'text-cyan-300' : 'text-pink-300'}>{title}</span>
-      {steps.map(step => (
-        <React.Fragment key={step}>
-          <span className="text-slate-600">›</span>
-          <span className={`px-1 rounded-[1px] ${step === current ? lit : 'text-slate-500'}`} aria-current={step === current ? 'step' : undefined}>
-            {step}
-          </span>
-        </React.Fragment>
-      ))}
+      {steps.map(step => {
+        const isCurrent = step === current;
+        return (
+          <React.Fragment key={step}>
+            <span className={isCurrent ? 'text-slate-600' : 'hidden 2xl:inline text-slate-600'}>›</span>
+            <span
+              className={`px-1 rounded-[1px] ${isCurrent ? lit : 'hidden 2xl:inline text-slate-500'}`}
+              aria-current={isCurrent ? 'step' : undefined}
+            >
+              {step}
+            </span>
+          </React.Fragment>
+        );
+      })}
     </div>
   );
 };

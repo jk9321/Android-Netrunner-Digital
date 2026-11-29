@@ -608,85 +608,131 @@ function GameScreen({
               </main>
             </ZoomContext.Provider>
 
-            {/* Slim, steady-width sidebar: desktop stacks LogFeed on top, AccessedPanel in the middle, and active controls at the bottom beside the action dock */}
+            {/* Steady-width desktop sidebar: fixed 60/40 split — LogFeed stays rock-steady on top (60%) while decisions, runs, accessed cards, and contextual controls live in the lower dock (40%). */}
             <aside className="contents lg:flex lg:w-72 xl:w-80 shrink-0 flex-col gap-2 min-h-0">
-              {promptDocked ? (
-                <PromptPanel
-                  {...promptPanelPropsFromController(ctl, setInspectedCard)}
-                  docked
-                  className="lg:order-3"
-                  onToggleDock={() => setPromptPoppedOutId(pendingPrompt!.id)}
-                  runContext={
-                    gameState.activeRun
-                      ? {
-                          serverName: gameState.corp.servers[gameState.activeRun.server]?.name ?? gameState.activeRun.server,
-                          phase: gameState.activeRun.phase,
-                        }
-                      : undefined
-                  }
-                />
-              ) : runDocked ? (
-                <>
-                  <RunOverlay
-                    {...runOverlayPropsFromController(ctl, setInspectedCard)}
-                    docked
-                    className="lg:order-3"
-                    onToggleDock={() => setRunPoppedOut(true)}
-                  />
-                  <div className="lg:order-4 shrink-0 max-h-[20vh] overflow-y-auto bg-[#080d15] border border-slate-800 rounded-[2px] p-2 shadow-inner flex flex-col gap-1.5 empty:hidden">
-                    {corpCanAct && <AbilityBar state={gameState} side="corp" onAction={handleAction} excludeKeys={corpRezAbilityKeys} />}
-                    {corpCanAct && <CreditHoldBar state={gameState} side="corp" onAction={handleAction} />}
-                    {runnerCanAct && !runnerAbilitiesInEncounter && <AbilityBar state={gameState} side="runner" onAction={handleAction} />}
-                    {runnerCanAct && <CreditHoldBar state={gameState} side="runner" onAction={handleAction} />}
-                  </div>
-                </>
-              ) : (
-                <div className="lg:order-3 sticky bottom-0 z-20 lg:static bg-[#06090d]/95 lg:bg-[#080d15] lg:border lg:border-slate-800 lg:rounded-[2px] lg:p-2 lg:shadow-inner backdrop-blur-md lg:backdrop-blur-none py-1 shrink-0 lg:max-h-[52vh] overflow-y-auto flex flex-col gap-2 empty:hidden">
-                  {activePlayer === 'corp' && corpCanAct && (
-                    <CorpActions
-                      state={gameState}
-                      selectedCard={selectedCard}
-                      onAction={handleAction}
-                      onInspect={setInspectedCard}
-                      section={corpDockActions ? 'sidebar' : 'all'}
-                    />
-                  )}
-                  {corpCanAct && <WindowBar state={gameState} side="corp" onAction={handleAction} />}
-                  {corpCanAct && <AbilityBar state={gameState} side="corp" onAction={handleAction} />}
-                  {corpCanAct && <CreditHoldBar state={gameState} side="corp" onAction={handleAction} />}
-                  {activePlayer === 'runner' && runnerCanAct && (
-                    <RunnerActions
-                      state={gameState}
-                      selectedCard={selectedCard}
-                      onAction={handleAction}
-                      onInspect={setInspectedCard}
-                      section={runnerDockActions ? 'sidebar' : 'all'}
-                      runnerFlow={runnerFlow}
-                    />
-                  )}
-                  {runnerCanAct && <WindowBar state={gameState} side="runner" onAction={handleAction} />}
-                  {runnerCanAct && <AbilityBar state={gameState} side="runner" onAction={handleAction} />}
-                  {runnerCanAct && <CreditHoldBar state={gameState} side="runner" onAction={handleAction} />}
-                </div>
-              )}
-              {accessedDocked && (
-                <AccessedPanel
-                  cards={ctl.accessed}
-                  onInspect={setInspectedCard}
-                  onClose={ctl.clearAccessed}
-                  docked
-                  className="lg:order-2"
-                />
-              )}
               <LogFeed
                 logs={gameState.log}
                 viewer={viewer}
-                className={
-                  sidebarDocked
-                    ? 'lg:order-1 flex-1 min-h-[7rem]'
-                    : 'lg:order-1 h-56 lg:h-auto lg:flex-1 lg:min-h-[6rem]'
-                }
+                className="lg:order-1 h-56 lg:h-auto lg:flex-[3] lg:basis-0 lg:min-h-0"
               />
+
+              <div
+                data-testid="decision-dock"
+                className="contents lg:flex lg:order-2 lg:flex-[2] lg:basis-0 lg:min-h-0 flex-col gap-2"
+              >
+                {promptDocked ? (
+                  <PromptPanel
+                    {...promptPanelPropsFromController(ctl, setInspectedCard)}
+                    docked
+                    className="flex-1 min-h-0"
+                    onToggleDock={() => setPromptPoppedOutId(pendingPrompt!.id)}
+                    runContext={
+                      gameState.activeRun
+                        ? {
+                            serverName: gameState.corp.servers[gameState.activeRun.server]?.name ?? gameState.activeRun.server,
+                            phase: gameState.activeRun.phase,
+                          }
+                        : undefined
+                    }
+                  />
+                ) : runDocked ? (
+                  <>
+                    <RunOverlay
+                      {...runOverlayPropsFromController(ctl, setInspectedCard)}
+                      docked
+                      className="flex-1 min-h-0"
+                      onToggleDock={() => setRunPoppedOut(true)}
+                    />
+                    <div className="shrink-0 max-h-[34%] overflow-y-auto bg-[#080d15] border border-slate-800 rounded-[2px] p-2 shadow-inner flex flex-col gap-1.5 empty:hidden">
+                      {corpCanAct && <AbilityBar state={gameState} side="corp" onAction={handleAction} excludeKeys={corpRezAbilityKeys} />}
+                      {corpCanAct && <CreditHoldBar state={gameState} side="corp" onAction={handleAction} />}
+                      {runnerCanAct && !runnerAbilitiesInEncounter && <AbilityBar state={gameState} side="runner" onAction={handleAction} />}
+                      {runnerCanAct && <CreditHoldBar state={gameState} side="runner" onAction={handleAction} />}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {accessedDocked && (
+                      <AccessedPanel
+                        cards={ctl.accessed}
+                        onInspect={setInspectedCard}
+                        onClose={ctl.clearAccessed}
+                        docked
+                      />
+                    )}
+                    <div className="sticky bottom-0 z-20 lg:static bg-[#06090d]/95 lg:bg-[#080d15] lg:border lg:border-slate-800 lg:rounded-[2px] lg:p-2 lg:shadow-inner backdrop-blur-md lg:backdrop-blur-none py-1 shrink-0 lg:shrink lg:flex-1 lg:min-h-0 overflow-y-auto flex flex-col gap-2 empty:hidden">
+                      {activePlayer === 'corp' && corpCanAct && (
+                        <CorpActions
+                          state={gameState}
+                          selectedCard={selectedCard}
+                          onAction={handleAction}
+                          onInspect={setInspectedCard}
+                          section={corpDockActions ? 'sidebar' : 'all'}
+                        />
+                      )}
+                      {corpCanAct && <WindowBar state={gameState} side="corp" onAction={handleAction} />}
+                      {corpCanAct && <AbilityBar state={gameState} side="corp" onAction={handleAction} />}
+                      {corpCanAct && <CreditHoldBar state={gameState} side="corp" onAction={handleAction} />}
+                      {activePlayer === 'runner' && runnerCanAct && (
+                        <RunnerActions
+                          state={gameState}
+                          selectedCard={selectedCard}
+                          onAction={handleAction}
+                          onInspect={setInspectedCard}
+                          section={runnerDockActions ? 'sidebar' : 'all'}
+                          runnerFlow={runnerFlow}
+                        />
+                      )}
+                      {runnerCanAct && <WindowBar state={gameState} side="runner" onAction={handleAction} />}
+                      {runnerCanAct && <AbilityBar state={gameState} side="runner" onAction={handleAction} />}
+                      {runnerCanAct && <CreditHoldBar state={gameState} side="runner" onAction={handleAction} />}
+                      {isDesktop && !accessedDocked && (
+                        <div
+                          data-testid="decision-dock-idle"
+                          className="hidden only:flex flex-1 flex-col justify-between p-1.5 font-mono text-xs text-slate-400"
+                        >
+                          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${
+                                ended
+                                  ? 'bg-amber-400'
+                                  : activePlayer === 'corp'
+                                    ? 'bg-cyan-400'
+                                    : 'bg-pink-400'
+                              }`}
+                            />
+                            <span className="truncate">
+                              {ended
+                                ? 'Game Over'
+                                : activePlayer === 'corp'
+                                  ? 'Corp Turn'
+                                  : 'Runner Turn'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] leading-relaxed text-slate-400 my-auto py-2">
+                            {ended
+                              ? 'Match complete. Review the board or start a new game from the banner.'
+                              : aiThinking
+                                ? 'AI is thinking…'
+                                : online?.waitingForOpponent
+                                  ? 'Waiting on opponent…'
+                                  : pendingPrompt && !promptDocked
+                                    ? 'Answer the open prompt to continue.'
+                                    : activePlayer === 'corp' && corpCanAct
+                                      ? 'Select a card in HQ to play or install, or click an installed card to rez or advance.'
+                                      : activePlayer === 'runner' && runnerCanAct
+                                        ? 'Select a card in Grip to play or install, or click Run on a server.'
+                                        : 'Runs, prompts, and card abilities appear here.'}
+                          </p>
+                          <div className="text-[10px] text-slate-500 uppercase tracking-wider">
+                            Runs &amp; decisions dock here
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
             </aside>
           </div>
 

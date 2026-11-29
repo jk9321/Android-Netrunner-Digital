@@ -511,6 +511,19 @@ describe('UI component smoke renders', () => {
     expect(rigHtml).toContain('min-[1400px]:flex-row');
     expect(rigHtml).toContain('min-[1400px]:contents');
 
+    // Shortened remote label keeps server number readable while keeping full name in title, and Run target renders in-flow
+    const remoteHtml = renderToStaticMarkup(
+      <ServerColumn
+        server={{ id: 'remote1', name: 'Remote Server 1', isRemote: true, ice: [], root: [] }}
+        activePlayer="runner"
+        run={{ server: 'remote1', icePosition: null, phase: 'approach_server', encounter: null } as unknown as NonNullable<typeof state.activeRun>}
+      />,
+    );
+    expect(remoteHtml).toContain('>Remote 1<');
+    expect(remoteHtml).toContain('title="Remote Server 1"');
+    expect(remoteHtml).toContain('Approaching');
+    expect(remoteHtml).not.toContain('-top-2');
+
     // When multiple buckets are populated, wide-row weights account for hosted cards alongside their host
     const prog = state.runner.grip.pop()!;
     const hosted = state.runner.grip.pop()!;

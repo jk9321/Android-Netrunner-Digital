@@ -44,22 +44,35 @@ test('the run panel docks by default, toggles log, and reopens centred when popp
   const gainCredit = page.getByRole('button', { name: '+1 Credit' });
   await expect(gainCredit).toBeEnabled({ timeout: 60_000 });
 
+  const logFeed = page.getByTestId('log-feed');
+  const decisionDock = page.getByTestId('decision-dock');
+  await expect(logFeed).toBeVisible();
+  await expect(decisionDock).toBeVisible();
+  const logHeightIdle = (await logFeed.boundingBox())!.height;
+  const dockHeightIdle = (await decisionDock.boundingBox())!.height;
+  // Fixed ~60/40 sidebar split: log stays noticeably taller than the dock, and neither is collapsed
+  expect(logHeightIdle).toBeGreaterThan(dockHeightIdle * 1.25);
+  expect(dockHeightIdle).toBeGreaterThan(200);
+
   const runArchives = page.getByTestId('server-archives').getByRole('button', { name: 'Run', exact: true });
   await runArchives.click();
   const overlay = page.getByTestId('run-overlay');
   await expect(overlay).toBeVisible();
   await expect(page.getByTestId('run-overlay-popout')).toBeVisible();
   expect(await fullyInView(page, 'run-overlay')).toBe(true);
+  // Docking a run in the decision dock must not accordion or squeeze the log
+  expect(Math.abs((await logFeed.boundingBox())!.height - logHeightIdle)).toBeLessThanOrEqual(2);
 
   const overlayBox = (await overlay.boundingBox())!;
   const archivesBox = (await page.getByTestId('server-archives').boundingBox())!;
   expect(boxesOverlap(overlayBox, archivesBox)).toBe(false);
   await expect(page.getByText('SYS.TRACE // STACKHEAP')).toBeVisible();
 
-  // Pop out into floating mode: opens centred, can be dragged off bottom
+  // Pop out into floating mode: opens centred, can be dragged off bottom; log height stays steady
   await page.getByTestId('run-overlay-popout').click();
   await expect(page.getByTestId('run-overlay-dock')).toBeVisible();
   expect(await centred(page, 'run-overlay')).toBe(true);
+  expect(Math.abs((await logFeed.boundingBox())!.height - logHeightIdle)).toBeLessThanOrEqual(2);
   await dragOffBottom(page, 'run-overlay');
   expect(await fullyInView(page, 'run-overlay')).toBe(false); // dragging off screen is still allowed
 
@@ -71,6 +84,7 @@ test('the run panel docks by default, toggles log, and reopens centred when popp
   // Can re-dock back into sidebar and pop out again cleanly
   await page.getByTestId('run-overlay-dock').click();
   await expect(page.getByTestId('run-overlay-popout')).toBeVisible();
+  expect(Math.abs((await logFeed.boundingBox())!.height - logHeightIdle)).toBeLessThanOrEqual(2);
   await page.getByTestId('run-overlay-popout').click();
   expect(await centred(page, 'run-overlay')).toBe(true);
 
