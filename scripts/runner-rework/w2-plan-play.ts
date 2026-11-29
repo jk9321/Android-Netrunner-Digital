@@ -42,6 +42,7 @@ import { clearDamageThreats } from '../../src/ai/effectValues';
 import { tuning } from '../../src/ai/synergy';
 import { inRunOptions, inRunStats, runRest } from '../../src/ai/runner/inRun';
 import { runLine } from '../../src/ai/runner/runLine';
+import { gatherRun } from '../../src/ai/runner/walkView';
 import { translate, type LineAt } from '../../src/ai/runner/walkTranslate';
 import { simulate, walkStepTerms } from '../../src/ai/prompts';
 
@@ -134,6 +135,14 @@ function detail(s: GameState, took: GameAction, planned: GameAction, plan: Plan,
     planLine: short(plan.at.line),
     at0: plan.at0,
     freshAtPlanPool: thenStep,
+    // The walk's purse and parts as asked here and with the plan's pool (a departure's price, read field by field)
+    purse: [s, asAt0].map(b => {
+      const q = gatherRun(b, plan.server, inRunOptions(b, memory, wary));
+      return typeof q === 'string' ? q : { pool: q.pool, hosted: q.first.hosted, stealth: q.first.stealth, clicks: q.first.clicks };
+    }),
+    parts: [now.parts, then.parts],
+    rig: [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources].map(c => `${c.cardCode}${Object.keys(c.tokens ?? {}).length ? JSON.stringify(c.tokens) : ''}`),
+    encounter: s.activeRun?.encounter ? { boosts: s.activeRun.encounter.boosts, broken: (s.activeRun.encounter as any).brokenSubroutines } : null,
     split: { took: worthSplit(s, took, memory, wary), planned: worthSplit(s, planned, memory, wary) },
     credits: s.runner.credits,
     clicks: s.runner.clicks,
@@ -186,7 +195,11 @@ function playDeal(pool: string, d: Deal) {
         const legal = getLegalActions(s, 'runner');
         const t = translate(s, legal, plan.at);
         expected = t ? { action: t.action, step: t.step } : undefined;
-        if (plan.counted && !t) bump('gap');
+        if (plan.counted && !t) {
+          bump('gap');
+          // A gap's board (the translator found no step of the plan's line for it), kept as a sample to be read
+          if (samples.length < SAMPLES) samples.push({ gap: true, pool, seed: d.seed, T: s.turnNumber, server: plan.server, prompt: (prompt as any)?.source ?? null, legal: [...new Set(legal.map(a => a.type))], line: JSON.stringify(plan.at.line).slice(0, 300), credits: s.runner.credits, clicks: s.runner.clicks, grip: s.runner.grip.length });
+        }
       }
     }
     const corpPrompt = !!prompt && prompt.side === 'corp' && !!run;
