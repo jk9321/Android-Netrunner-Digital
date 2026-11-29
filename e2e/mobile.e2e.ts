@@ -93,13 +93,21 @@ test('mobile portrait shell: zero overflow on 1-remote board, peeking hand, tap-
   await page.getByRole('button', { name: 'Close menu' }).click();
   await expect(page.getByTestId('mobile-menu-drawer')).toHaveCount(0);
 
-  // Peeking Hand Tray starts tucked, expands on card tap showing selected-card action bar, then tucks
+  // Peeking Hand Tray starts tucked, expands on card tap showing selected-card action bar + art window, then tucks
   await expect(page.getByTestId('mobile-hand-toggle')).toContainText('Expand');
+  await expect(page.getByTestId('mobile-hand-art')).toHaveCount(0);
   await page.locator('[data-testid="hand-runner"] [data-hand-card]').first().click();
   await expect(page.getByTestId('mobile-selected-card-bar')).toBeVisible();
   await expect(page.getByTestId('mobile-hand-toggle')).toContainText('Tuck');
   await page.getByTestId('mobile-hand-toggle').click();
   await expect(page.getByTestId('mobile-hand-toggle')).toContainText('Expand');
+
+  // Tapping a greyed-out action pill (End Turn while clicks remain) explains why it is disabled
+  const endTurnBtn = page.getByTestId('end-turn');
+  await expect(endTurnBtn).toBeDisabled();
+  await endTurnBtn.locator('..').click();
+  await expect(page.getByTestId('mobile-disabled-reason')).toBeVisible();
+  await expect(page.getByTestId('mobile-disabled-reason')).toContainText('End Turn:');
 
   // Tapping R&D server opens MobileServerSheet -> Run R&D -> MobileRunSheet with Peek <-> Run
   await page.getByTestId('mobile-server-rd').click();

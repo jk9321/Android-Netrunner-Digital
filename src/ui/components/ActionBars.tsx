@@ -76,33 +76,66 @@ function LiveCostParens({ printed, live, darkOnAmber = false }: { printed: numbe
   );
 }
 
+/**
+ * Wraps a disabled button with the global instant data-tip tooltip so hovering
+ * a greyed-out action immediately explains why it's blocked (native disabled buttons swallow mouseover).
+ */
+function DisabledTipWrap({
+  reason,
+  title,
+  className = 'inline-flex',
+  children,
+}: {
+  reason?: string | null;
+  title?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  if (!reason) return <>{children}</>;
+  return (
+    <span data-tip={reason} data-tip-title={title} className={`${className} cursor-not-allowed`}>
+      {children}
+    </span>
+  );
+}
+
+function playBlockedReason(seat: ReturnType<typeof useSeat>, side: SideCode, selectedCard: CardInstance | undefined): string | null {
+  if (!selectedCard || !isPlayable(selectedCard) || cardDef(selectedCard).side_code !== side) return null;
+  const action: GameAction = { type: 'PLAY_OPERATION_OR_EVENT', player: side, cardInstanceId: selectedCard.instanceId };
+  if (!getCardScript(selectedCard.cardCode)?.onPlay) return "This card's effect is not implemented yet";
+  if (seat.can(action)) return null;
+  return seat.reason(action);
+}
+
 /** "Play <card>" for a selected operation or event of this side. */
 function PlayButton({ side, state, selectedCard, onAction }: ActionBarProps & { side: SideCode }) {
   const seat = useSeat();
   if (!selectedCard || !isPlayable(selectedCard) || cardDef(selectedCard).side_code !== side) return null;
   const action: GameAction = { type: 'PLAY_OPERATION_OR_EVENT', player: side, cardInstanceId: selectedCard.instanceId };
   const implemented = Boolean(getCardScript(selectedCard.cardCode)?.onPlay);
-  const canPlay = seat.can(action);
-  const blockedReason = !implemented ? "This card's effect is not implemented yet" : canPlay ? undefined : (seat.reason(action) ?? undefined);
+  const canPlay = implemented && seat.can(action);
+  const blockedReason = playBlockedReason(seat, side, selectedCard) ?? undefined;
   const printed = cardDef(selectedCard).cost ?? 0;
   const live = playCost(state, selectedCard);
   return (
-    <button
-      onClick={() => onAction(action)}
-      disabled={!canPlay}
-      title={blockedReason}
-      className="px-3 py-1.5 bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-black text-xs font-bold rounded-[2px] border border-amber-300 border-b-2 border-b-amber-700 transition-all flex items-center gap-1.5 shadow-lg disabled:opacity-40 active:translate-y-[1px] active:border-b-[1px]"
-    >
-      <Zap className="w-3.5 h-3.5 shrink-0" />{' '}
-      {implemented ? (
-        <>
-          <span className="truncate max-w-[14rem]">Play {cardDef(selectedCard).title}</span>
-          <LiveCostParens printed={printed} live={live} darkOnAmber />
-        </>
-      ) : (
-        'Effect not implemented yet'
-      )}
-    </button>
+    <DisabledTipWrap reason={blockedReason} title={`Can't play ${cardDef(selectedCard).title}`}>
+      <button
+        onClick={() => onAction(action)}
+        disabled={!canPlay}
+        title={blockedReason}
+        className="px-3 py-1.5 bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-black text-xs font-bold rounded-[2px] border border-amber-300 border-b-2 border-b-amber-700 transition-all flex items-center gap-1.5 shadow-lg disabled:opacity-40 disabled:pointer-events-none active:translate-y-[1px] active:border-b-[1px]"
+      >
+        <Zap className="w-3.5 h-3.5 shrink-0" />{' '}
+        {implemented ? (
+          <>
+            <span className="truncate max-w-[14rem]">Play {cardDef(selectedCard).title}</span>
+            <LiveCostParens printed={printed} live={live} darkOnAmber />
+          </>
+        ) : (
+          'Effect not implemented yet'
+        )}
+      </button>
+    </DisabledTipWrap>
   );
 }
 
@@ -160,78 +193,92 @@ export function CorpActions(props: ActionBarProps) {
   const gainCreditAction: GameAction = { type: 'GAIN_CREDIT', player: 'corp' };
   const drawCardAction: GameAction = { type: 'DRAW_CARD', player: 'corp' };
   const purgeAction: GameAction = { type: 'PURGE_VIRUS', player: 'corp' };
+  const canGainCredit = seat.can(gainCreditAction);
+  const canDrawCard = seat.can(drawCardAction);
+  const canPurge = seat.can(purgeAction);
+  const gainCreditReason = canGainCredit ? null : seat.reason(gainCreditAction);
+  const drawCardReason = canDrawCard ? null : seat.reason(drawCardAction);
+  const purgeReason = canPurge ? null : seat.reason(purgeAction);
+  const playBlocked = playBlockedReason(seat, 'corp', selectedCard);
   const canTurn = seat.can(turnAction);
+  const turnBlocked = !startingTurn && !canTurn ? seat.reason(turnAction) : null;
   const turnTitle = startingTurn
     ? 'Rez assets or upgrades first if you want them working this turn, then take the mandatory draw'
-    : canTurn
-      ? undefined
-      : (seat.reason(turnAction) ?? undefined);
+    : (turnBlocked ?? undefined);
 
   const endTurnButton = (
-    <button
-      onClick={async () => {
-        if (
-          scorableAgenda &&
-          !(await showConfirm('You have a fully advanced agenda ready to score. End your turn anyway?', {
-            title: 'Agenda ready to score',
-            confirmLabel: 'End turn anyway',
-            danger: true,
-          }))
-        ) {
-          return;
-        }
-        onAction(turnAction);
-      }}
-      disabled={!canTurn}
-      title={turnTitle}
-      data-testid="end-turn"
-      className={`px-3 py-1.5 bg-gradient-to-b from-cyan-600 to-cyan-800 hover:from-cyan-500 hover:to-cyan-700 text-white font-mono text-xs font-bold rounded-[2px] border border-cyan-400 border-b-2 border-b-cyan-300 transition-all shadow-lg shadow-cyan-950 flex items-center gap-1.5 whitespace-nowrap disabled:opacity-40 active:translate-y-[1px] active:border-b-[1px] ${
-        !startingTurn && corp.clicks === 0 ? 'end-turn-pulse end-turn-corp' : ''
-      }`}
-    >
-      {startingTurn ? 'Draw & Start Turn' : 'End Corp Turn'} <ArrowRight className="w-3.5 h-3.5" />
-    </button>
+    <DisabledTipWrap reason={turnBlocked} title="Can't end turn">
+      <button
+        onClick={async () => {
+          if (
+            scorableAgenda &&
+            !(await showConfirm('You have a fully advanced agenda ready to score. End your turn anyway?', {
+              title: 'Agenda ready to score',
+              confirmLabel: 'End turn anyway',
+              danger: true,
+            }))
+          ) {
+            return;
+          }
+          onAction(turnAction);
+        }}
+        disabled={!canTurn}
+        title={turnTitle}
+        data-testid="end-turn"
+        className={`px-3 py-1.5 bg-gradient-to-b from-cyan-600 to-cyan-800 hover:from-cyan-500 hover:to-cyan-700 text-white font-mono text-xs font-bold rounded-[2px] border border-cyan-400 border-b-2 border-b-cyan-300 transition-all shadow-lg shadow-cyan-950 flex items-center gap-1.5 whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none active:translate-y-[1px] active:border-b-[1px] ${
+          !startingTurn && corp.clicks === 0 ? 'end-turn-pulse end-turn-corp' : ''
+        }`}
+      >
+        {startingTurn ? 'Draw & Start Turn' : 'End Corp Turn'} <ArrowRight className="w-3.5 h-3.5" />
+      </button>
+    </DisabledTipWrap>
   );
 
   const basicRow = (
     <div className="flex flex-wrap items-stretch gap-1.5 w-full">
-      <button
-        onClick={() => onAction(gainCreditAction)}
-        disabled={!seat.can(gainCreditAction)}
-        title={seat.can(gainCreditAction) ? undefined : (seat.reason(gainCreditAction) ?? undefined)}
-        className="flex-1 min-w-fit px-2 py-1.5 bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 hover:from-cyan-900/90 hover:to-cyan-900/40 border border-cyan-700/80 border-b-2 border-b-cyan-500 text-cyan-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 shadow active:translate-y-[1px] active:border-b-[1px]"
-      >
-        <CreditIcon className="w-3.5 h-3.5 text-amber-400 shrink-0" /> +1 Credit
-      </button>
-      <button
-        onClick={() => onAction(drawCardAction)}
-        disabled={!seat.can(drawCardAction)}
-        title={seat.can(drawCardAction) ? undefined : (seat.reason(drawCardAction) ?? undefined)}
-        className="flex-1 min-w-fit px-2 py-1.5 bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 hover:from-cyan-900/90 hover:to-cyan-900/40 border border-cyan-700/80 border-b-2 border-b-cyan-500 text-cyan-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 shadow active:translate-y-[1px] active:border-b-[1px]"
-      >
-        <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" /> Draw Card
-      </button>
-      <button
-        onClick={async () => {
-          // Purging with no virus counters out is legal (rule 10.1.2) but wastes the turn, so check first
-          if (
-            virusCountersInPlay(state) === 0 &&
-            !(await showConfirm('There are no virus counters to purge. Spend 3 clicks anyway?', {
-              title: 'Nothing to purge',
-              confirmLabel: 'Purge anyway',
-              danger: true,
-            }))
-          )
-            return;
-          onAction(purgeAction);
-        }}
-        disabled={!seat.can(purgeAction)}
-        className="flex-1 min-w-fit px-2 py-1.5 bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 hover:from-cyan-900/90 hover:to-cyan-900/40 border border-cyan-700/80 border-b-2 border-b-cyan-500 text-cyan-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1 disabled:opacity-40 shadow whitespace-nowrap active:translate-y-[1px] active:border-b-[1px]"
-        title={seat.can(purgeAction) ? 'Spend 3 clicks to remove every virus counter' : (seat.reason(purgeAction) ?? 'Spend 3 clicks to remove every virus counter')}
-      >
-        <VirusIcon className="w-[17px] h-[17px] text-lime-400 shrink-0" />
-        <span>Purge (3<ClickIcon className="w-3 h-3 text-red-400 inline-block align-middle mx-0.5" />)</span>
-      </button>
+      <DisabledTipWrap reason={gainCreditReason} title="+1 Credit" className="flex-1 min-w-fit flex">
+        <button
+          onClick={() => onAction(gainCreditAction)}
+          disabled={!canGainCredit}
+          title={gainCreditReason ?? undefined}
+          className="flex-1 min-w-fit px-2 py-1.5 bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 hover:from-cyan-900/90 hover:to-cyan-900/40 border border-cyan-700/80 border-b-2 border-b-cyan-500 text-cyan-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none shadow active:translate-y-[1px] active:border-b-[1px]"
+        >
+          <CreditIcon className="w-3.5 h-3.5 text-amber-400 shrink-0" /> +1 Credit
+        </button>
+      </DisabledTipWrap>
+      <DisabledTipWrap reason={drawCardReason} title="Draw Card" className="flex-1 min-w-fit flex">
+        <button
+          onClick={() => onAction(drawCardAction)}
+          disabled={!canDrawCard}
+          title={drawCardReason ?? undefined}
+          className="flex-1 min-w-fit px-2 py-1.5 bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 hover:from-cyan-900/90 hover:to-cyan-900/40 border border-cyan-700/80 border-b-2 border-b-cyan-500 text-cyan-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none shadow active:translate-y-[1px] active:border-b-[1px]"
+        >
+          <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" /> Draw Card
+        </button>
+      </DisabledTipWrap>
+      <DisabledTipWrap reason={purgeReason} title="Purge Viruses" className="flex-1 min-w-fit flex">
+        <button
+          onClick={async () => {
+            // Purging with no virus counters out is legal (rule 10.1.2) but wastes the turn, so check first
+            if (
+              virusCountersInPlay(state) === 0 &&
+              !(await showConfirm('There are no virus counters to purge. Spend 3 clicks anyway?', {
+                title: 'Nothing to purge',
+                confirmLabel: 'Purge anyway',
+                danger: true,
+              }))
+            )
+              return;
+            onAction(purgeAction);
+          }}
+          disabled={!canPurge}
+          className="flex-1 min-w-fit px-2 py-1.5 bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 hover:from-cyan-900/90 hover:to-cyan-900/40 border border-cyan-700/80 border-b-2 border-b-cyan-500 text-cyan-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1 disabled:opacity-40 disabled:pointer-events-none shadow whitespace-nowrap active:translate-y-[1px] active:border-b-[1px]"
+          title={canPurge ? 'Spend 3 clicks to remove every virus counter' : (purgeReason ?? 'Spend 3 clicks to remove every virus counter')}
+        >
+          <VirusIcon className="w-[17px] h-[17px] text-lime-400 shrink-0" />
+          <span>Purge (3<ClickIcon className="w-3 h-3 text-red-400 inline-block align-middle mx-0.5" />)</span>
+        </button>
+      </DisabledTipWrap>
     </div>
   );
 
@@ -245,6 +292,11 @@ export function CorpActions(props: ActionBarProps) {
           <InspectSelectedButton side="corp" selectedCard={selectedCard} onInspect={onInspect} />
           {endTurnButton}
         </div>
+        {playBlocked && (
+          <span className="w-full text-right text-[11px] text-amber-300 font-mono leading-snug" data-testid="play-blocked-reason">
+            Can&apos;t play: {playBlocked}
+          </span>
+        )}
       </div>
     );
   }
@@ -291,6 +343,11 @@ export function CorpActions(props: ActionBarProps) {
         {contextualItems}
         <PlayButton {...props} side="corp" />
         <InspectSelectedButton side="corp" selectedCard={selectedCard} onInspect={onInspect} />
+        {playBlocked && (
+          <span className="w-full text-xs text-amber-300 font-mono" data-testid="play-blocked-reason">
+            Can&apos;t play: {playBlocked}
+          </span>
+        )}
       </div>
 
       {/* End Turn Button - Prominently Anchored (before the turn begins it takes the mandatory draw instead) */}
@@ -435,65 +492,82 @@ export function RunnerActions(props: ActionBarProps) {
   const drawCardAction: GameAction = { type: 'DRAW_CARD', player: 'runner' };
   const removeTagAction: GameAction = { type: 'REMOVE_TAG', player: 'runner' };
   const endRunnerTurnAction: GameAction = { type: 'END_TURN', player: 'runner' };
+  const canGainCredit = seat.can(gainCreditAction);
+  const canDrawCard = seat.can(drawCardAction);
+  const canRemoveTag = seat.can(removeTagAction);
   const canEndRunnerTurn = seat.can(endRunnerTurnAction);
+  const gainCreditReason = canGainCredit ? null : seat.reason(gainCreditAction);
+  const drawCardReason = canDrawCard ? null : seat.reason(drawCardAction);
+  const removeTagReason = canRemoveTag ? null : seat.reason(removeTagAction);
+  const endTurnReason = canEndRunnerTurn ? null : seat.reason(endRunnerTurnAction);
+  const playBlocked = playBlockedReason(seat, 'runner', selectedCard);
 
   const basicRow = (
     <div className="flex flex-wrap items-stretch gap-1.5 w-full">
-      <button
-        onClick={() => onAction(gainCreditAction)}
-        disabled={!seat.can(gainCreditAction)}
-        title={seat.can(gainCreditAction) ? undefined : (seat.reason(gainCreditAction) ?? undefined)}
-        className="flex-1 min-w-fit px-2.5 py-1.5 bg-gradient-to-b from-pink-950/90 to-pink-950/40 hover:from-pink-900/90 hover:to-pink-900/40 border border-pink-700/80 border-b-2 border-b-pink-500 text-pink-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 shadow active:translate-y-[1px] active:border-b-[1px]"
-      >
-        <CreditIcon className="w-3.5 h-3.5 text-amber-400 shrink-0" /> +1 Credit
-      </button>
-      <button
-        onClick={() => onAction(drawCardAction)}
-        disabled={!seat.can(drawCardAction)}
-        title={seat.can(drawCardAction) ? undefined : (seat.reason(drawCardAction) ?? undefined)}
-        className="flex-1 min-w-fit px-2.5 py-1.5 bg-gradient-to-b from-pink-950/90 to-pink-950/40 hover:from-pink-900/90 hover:to-pink-900/40 border border-pink-700/80 border-b-2 border-b-pink-500 text-pink-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 shadow active:translate-y-[1px] active:border-b-[1px]"
-      >
-        <Layers className="w-3.5 h-3.5 text-pink-400 shrink-0" /> Draw Card
-      </button>
-      {runner.tags > 0 && (
+      <DisabledTipWrap reason={gainCreditReason} title="+1 Credit" className="flex-1 min-w-fit flex">
         <button
-          onClick={() => onAction(removeTagAction)}
-          disabled={!seat.can(removeTagAction)}
-          className="flex-1 min-w-fit px-2.5 py-1.5 bg-gradient-to-b from-pink-950/90 to-pink-950/40 hover:from-pink-900/90 hover:to-pink-900/40 border border-pink-700/80 border-b-2 border-b-pink-500 text-pink-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 shadow active:translate-y-[1px] active:border-b-[1px]"
-          title={seat.can(removeTagAction) ? 'Spend 1 click and 2 credits to remove 1 tag' : (seat.reason(removeTagAction) ?? 'Spend 1 click and 2 credits to remove 1 tag')}
+          onClick={() => onAction(gainCreditAction)}
+          disabled={!canGainCredit}
+          title={gainCreditReason ?? undefined}
+          className="flex-1 min-w-fit px-2.5 py-1.5 bg-gradient-to-b from-pink-950/90 to-pink-950/40 hover:from-pink-900/90 hover:to-pink-900/40 border border-pink-700/80 border-b-2 border-b-pink-500 text-pink-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none shadow active:translate-y-[1px] active:border-b-[1px]"
         >
-          <TagIcon className="w-[16px] h-[16px] text-red-400 shrink-0" />
-          <span>Remove Tag (1<ClickIcon className="w-3 h-3 text-red-400 inline-block align-middle mx-0.5" /> + <Credits amount={2} />)</span>
+          <CreditIcon className="w-3.5 h-3.5 text-amber-400 shrink-0" /> +1 Credit
         </button>
+      </DisabledTipWrap>
+      <DisabledTipWrap reason={drawCardReason} title="Draw Card" className="flex-1 min-w-fit flex">
+        <button
+          onClick={() => onAction(drawCardAction)}
+          disabled={!canDrawCard}
+          title={drawCardReason ?? undefined}
+          className="flex-1 min-w-fit px-2.5 py-1.5 bg-gradient-to-b from-pink-950/90 to-pink-950/40 hover:from-pink-900/90 hover:to-pink-900/40 border border-pink-700/80 border-b-2 border-b-pink-500 text-pink-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none shadow active:translate-y-[1px] active:border-b-[1px]"
+        >
+          <Layers className="w-3.5 h-3.5 text-pink-400 shrink-0" /> Draw Card
+        </button>
+      </DisabledTipWrap>
+      {runner.tags > 0 && (
+        <DisabledTipWrap reason={removeTagReason} title="Remove Tag" className="flex-1 min-w-fit flex">
+          <button
+            onClick={() => onAction(removeTagAction)}
+            disabled={!canRemoveTag}
+            className="flex-1 min-w-fit px-2.5 py-1.5 bg-gradient-to-b from-pink-950/90 to-pink-950/40 hover:from-pink-900/90 hover:to-pink-900/40 border border-pink-700/80 border-b-2 border-b-pink-500 text-pink-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none shadow active:translate-y-[1px] active:border-b-[1px]"
+            title={canRemoveTag ? 'Spend 1 click and 2 credits to remove 1 tag' : (removeTagReason ?? 'Spend 1 click and 2 credits to remove 1 tag')}
+          >
+            <TagIcon className="w-[16px] h-[16px] text-red-400 shrink-0" />
+            <span>Remove Tag (1<ClickIcon className="w-3 h-3 text-red-400 inline-block align-middle mx-0.5" /> + <Credits amount={2} />)</span>
+          </button>
+        </DisabledTipWrap>
       )}
     </div>
   );
 
   const installButton = installable && (() => {
+    const installDisabled = !canNormalInstall && !autoFreeMu;
     const mainBtn = (
-      <button
-        onClick={() => {
-          if (autoFreeMu) {
-            setMakingRoom(installable.instanceId);
-            return;
-          }
-          if (onIce) {
-            setPickingHost(installable.instanceId);
-            return;
-          }
-          onAction({ type: 'INSTALL_CARD', player: 'runner', cardInstanceId: installable.instanceId });
-        }}
-        disabled={!canNormalInstall && !autoFreeMu}
-        title={autoFreeMu ? 'Not enough memory — click to choose installed programs to trash first' : (installBlocked ?? (onIce ? 'Choose the ice to install it on' : undefined))}
-        className={`px-2 py-1.5 bg-gradient-to-b from-pink-600 to-pink-800 hover:from-pink-500 hover:to-pink-700 text-white text-xs font-bold border border-pink-400 border-b-2 border-b-pink-300 transition-all flex items-center gap-1.5 shadow-lg disabled:opacity-40 active:translate-y-[1px] active:border-b-[1px] ${
-          splitTrash ? 'rounded-l-[2px]' : 'rounded-[2px]'
-        }`}
-      >
-        <Plus className="w-3.5 h-3.5 shrink-0" />
-        <span className="truncate max-w-[12rem]">{onIce ? `Install ${cardDef(installable).title}` : 'Install Card'}</span>
-        <LiveCostParens printed={cardDef(installable).cost ?? 0} live={runnerInstallCost(state, installable)} />
-        {autoFreeMu && <span className="text-pink-200 font-normal">— free MU…</span>}
-      </button>
+      <DisabledTipWrap reason={installDisabled ? installBlocked : null} title={`Can't install ${cardDef(installable).title}`}>
+        <button
+          onClick={() => {
+            if (autoFreeMu) {
+              setMakingRoom(installable.instanceId);
+              return;
+            }
+            if (onIce) {
+              setPickingHost(installable.instanceId);
+              return;
+            }
+            onAction({ type: 'INSTALL_CARD', player: 'runner', cardInstanceId: installable.instanceId });
+          }}
+          disabled={installDisabled}
+          title={autoFreeMu ? 'Not enough memory — click to choose installed programs to trash first' : (installBlocked ?? (onIce ? 'Choose the ice to install it on' : undefined))}
+          className={`px-2 py-1.5 bg-gradient-to-b from-pink-600 to-pink-800 hover:from-pink-500 hover:to-pink-700 text-white text-xs font-bold border border-pink-400 border-b-2 border-b-pink-300 transition-all flex items-center gap-1.5 shadow-lg disabled:opacity-40 disabled:pointer-events-none active:translate-y-[1px] active:border-b-[1px] ${
+            splitTrash ? 'rounded-l-[2px]' : 'rounded-[2px]'
+          }`}
+        >
+          <Plus className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate max-w-[12rem]">{onIce ? `Install ${cardDef(installable).title}` : 'Install Card'}</span>
+          <LiveCostParens printed={cardDef(installable).cost ?? 0} live={runnerInstallCost(state, installable)} />
+          {autoFreeMu && <span className="text-pink-200 font-normal">— free MU…</span>}
+        </button>
+      </DisabledTipWrap>
     );
     if (!splitTrash) return mainBtn;
     return (
@@ -510,17 +584,19 @@ export function RunnerActions(props: ActionBarProps) {
   })();
 
   const endTurnButton = (
-    <button
-      onClick={() => onAction(endRunnerTurnAction)}
-      disabled={!canEndRunnerTurn}
-      title={canEndRunnerTurn ? undefined : (seat.reason(endRunnerTurnAction) ?? undefined)}
-      data-testid="end-turn"
-      className={`px-3 py-1.5 bg-gradient-to-b from-pink-600 to-pink-800 hover:from-pink-500 hover:to-pink-700 text-white font-mono text-xs font-bold rounded-[2px] border border-pink-400 border-b-2 border-b-pink-300 transition-all shadow-lg shadow-pink-950 flex items-center gap-1.5 whitespace-nowrap disabled:opacity-40 active:translate-y-[1px] active:border-b-[1px] ${
-        runner.clicks === 0 ? 'end-turn-pulse end-turn-runner' : ''
-      }`}
-    >
-      End Runner Turn <ArrowRight className="w-3.5 h-3.5" />
-    </button>
+    <DisabledTipWrap reason={endTurnReason} title="Can't end turn">
+      <button
+        onClick={() => onAction(endRunnerTurnAction)}
+        disabled={!canEndRunnerTurn}
+        title={endTurnReason ?? undefined}
+        data-testid="end-turn"
+        className={`px-3 py-1.5 bg-gradient-to-b from-pink-600 to-pink-800 hover:from-pink-500 hover:to-pink-700 text-white font-mono text-xs font-bold rounded-[2px] border border-pink-400 border-b-2 border-b-pink-300 transition-all shadow-lg shadow-pink-950 flex items-center gap-1.5 whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none active:translate-y-[1px] active:border-b-[1px] ${
+          runner.clicks === 0 ? 'end-turn-pulse end-turn-runner' : ''
+        }`}
+      >
+        End Runner Turn <ArrowRight className="w-3.5 h-3.5" />
+      </button>
+    </DisabledTipWrap>
   );
 
   const showBlocked = !!installable && installBlocked !== null && !autoFreeMu;
@@ -536,6 +612,11 @@ export function RunnerActions(props: ActionBarProps) {
           <InspectSelectedButton side="runner" selectedCard={selectedCard} onInspect={onInspect} />
           {endTurnButton}
         </div>
+        {playBlocked && (
+          <span className="w-full text-right text-[11px] text-amber-300 font-mono leading-snug" data-testid="play-blocked-reason">
+            Can&apos;t play: {playBlocked}
+          </span>
+        )}
         {showBlocked && (
           <span className="w-full text-right text-[11px] text-amber-300 font-mono leading-snug" data-testid="install-blocked-reason">
             Can't install: {installBlocked}
@@ -620,6 +701,11 @@ export function RunnerActions(props: ActionBarProps) {
         <PlayButton {...props} side="runner" />
         {installButton}
         <InspectSelectedButton side="runner" selectedCard={selectedCard} onInspect={onInspect} />
+        {playBlocked && (
+          <span className="w-full text-xs text-amber-300 font-mono" data-testid="play-blocked-reason">
+            Can&apos;t play: {playBlocked}
+          </span>
+        )}
         {showBlocked && (
           <span className="w-full text-xs text-amber-300 font-mono" data-testid="install-blocked-reason">
             Can't install: {installBlocked}

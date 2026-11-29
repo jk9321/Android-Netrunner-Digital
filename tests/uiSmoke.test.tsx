@@ -581,6 +581,18 @@ describe('UI component smoke renders', () => {
     );
     expect(runnerSidebarEmpty).toBe('');
 
+    // Disabled desktop buttons expose instant data-tip reasons, and blocked Play buttons show an inline reason
+    const blockedSeat = { can: () => false, reason: () => 'Not enough credits', legal: [], waitingOn: null } as unknown as React.ContextType<typeof SeatContext>;
+    const sureGamble = { ...state.runner.grip[0], cardCode: '30030' };
+    const blockedRunnerDock = renderToStaticMarkup(
+      <SeatContext.Provider value={blockedSeat}>
+        <RunnerActions state={state} selectedCard={sureGamble} onAction={() => {}} section="dock" />
+      </SeatContext.Provider>,
+    );
+    expect(blockedRunnerDock).toContain('data-tip="Not enough credits"');
+    expect(blockedRunnerDock).toContain('data-testid="play-blocked-reason"');
+    expect(blockedRunnerDock).toContain('Can&#x27;t play: Not enough credits');
+
     const dockedWithActions = renderToStaticMarkup(
       <SeatContext.Provider value={seat}>
         <DockedHandBar
