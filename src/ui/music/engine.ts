@@ -52,11 +52,16 @@ export function setMusicTrackPreference(side: SideCode, trackId: string): void {
   const value = valid ? trackId : 'auto';
   writeStorage(`${TRACK_STORAGE_PREFIX}${side}`, value);
 
+  if (side === currentSide) {
+    clearPendingTransition(false);
+  }
   const chosen = value === 'auto' ? pickRandomTrack(side, activeTracks[side].id) : (findTrackById(value) ?? getTracksForSide(side)[0]);
   activeTracks[side] = chosen;
+  hasRolledInitialTrack[side] = true;
   if (side === currentSide && isPlaying) {
     queueTrackSwitch();
   }
+  notifyMusicListeners();
 }
 
 let ctx: AudioContext | null = null;
@@ -66,9 +71,12 @@ let buses: StemBuses | null = null;
 let isPlaying = false;
 let timerId: number | null = null;
 let suspendTimerId: number | null = null;
+let transitionUnlockTimerId: number | null = null;
 let nextStepTime = 0;
 let currentStep = 0; // 0 .. (activeTrack.bars.length * 16 - 1)
 let pendingResetAtBarBoundary = false;
+let pendingNextTrack: MusicTrack | null = null;
+let transitionFromTrack: MusicTrack | null = null;
 
 let currentSide: SideCode = 'runner';
 let currentCorpScore = 0;
@@ -79,6 +87,63 @@ const activeTracks: Record<SideCode, MusicTrack> = {
   runner: getTracksForSide('runner')[0],
   corp: getTracksForSide('corp')[0],
 };
+
+const hasRolledInitialTrack: Record<SideCode, boolean> = {
+  runner: false,
+  corp: false,
+};
+
+export interface MusicTrackSnapshot {
+  track: MusicTrack;
+  isTransitioning: boolean;
+}
+
+const musicListeners = new Set<() => void>();
+let snapshot: MusicTrackSnapshot = {
+  track: activeTracks[currentSide],
+  isTransitioning: false,
+};
+
+function notifyMusicListeners(): void {
+  const track = transitionFromTrack ?? resolveTrackForSide(currentSide, false);
+  const isTransitioning = pendingNextTrack !== null || transitionUnlockTimerId !== null;
+  if (snapshot.track === track && snapshot.isTransitioning === isTransitioning) {
+    return;
+  }
+  snapshot = { track, isTransitioning };
+  for (const listener of musicListeners) {
+    listener();
+  }
+}
+
+export function subscribeMusicState(listener: () => void): () => void {
+  musicListeners.add(listener);
+  return () => {
+    musicListeners.delete(listener);
+  };
+}
+
+export function getMusicTrackSnapshot(): MusicTrackSnapshot {
+  const track = transitionFromTrack ?? resolveTrackForSide(currentSide, false);
+  const isTransitioning = pendingNextTrack !== null || transitionUnlockTimerId !== null;
+  if (snapshot.track !== track || snapshot.isTransitioning !== isTransitioning) {
+    snapshot = { track, isTransitioning };
+  }
+  return snapshot;
+}
+
+function clearPendingTransition(commitQueuedTrack: boolean): void {
+  if (commitQueuedTrack && pendingNextTrack) {
+    activeTracks[currentSide] = pendingNextTrack;
+    currentStep = 0;
+  }
+  pendingNextTrack = null;
+  transitionFromTrack = null;
+  if (transitionUnlockTimerId !== null && typeof window !== 'undefined') {
+    window.clearTimeout(transitionUnlockTimerId);
+  }
+  transitionUnlockTimerId = null;
+}
 
 function pickRandomTrack(side: SideCode, excludeId?: string): MusicTrack {
   const pool = getTracksForSide(side);
@@ -93,7 +158,9 @@ function resolveTrackForSide(side: SideCode, rerollAuto = false): MusicTrack {
     return findTrackById(pref) ?? getTracksForSide(side)[0];
   }
   if (rerollAuto) {
-    activeTracks[side] = pickRandomTrack(side, activeTracks[side].id);
+    const exclude = hasRolledInitialTrack[side] ? activeTracks[side].id : undefined;
+    activeTracks[side] = pickRandomTrack(side, exclude);
+    hasRolledInitialTrack[side] = true;
   }
   return activeTracks[side];
 }
@@ -103,16 +170,36 @@ export function currentTrack(side: SideCode = currentSide): MusicTrack {
 }
 
 export function nextMusicTrack(side: SideCode = currentSide): MusicTrack {
+  if (side === currentSide && (pendingNextTrack !== null || transitionUnlockTimerId !== null)) {
+    return pendingNextTrack ?? activeTracks[side];
+  }
+
   const pool = getTracksForSide(side);
   const idx = pool.findIndex(t => t.id === activeTracks[side].id);
   const next = pool[(idx + 1) % pool.length];
-  activeTracks[side] = next;
+  hasRolledInitialTrack[side] = true;
+
   if (musicTrackPreference(side) !== 'auto') {
     writeStorage(`${TRACK_STORAGE_PREFIX}${side}`, next.id);
   }
-  if (side === currentSide && isPlaying) {
-    queueTrackSwitch();
+
+  // When audio is actively running, let the current bar finish and start the next track on the downbeat
+  if (side === currentSide && shouldRunAudio() && ctx && ctx.state === 'running' && timerId !== null) {
+    pendingNextTrack = next;
+    notifyMusicListeners();
+    return next;
   }
+
+  activeTracks[side] = next;
+  if (side === currentSide) {
+    clearPendingTransition(false);
+    currentStep = 0;
+    pendingResetAtBarBoundary = false;
+    if (shouldRunAudio() && ctx && ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+  }
+  notifyMusicListeners();
   return next;
 }
 
@@ -188,6 +275,10 @@ function haltSchedulerAndSuspend(): void {
   if (timerId !== null) {
     window.clearInterval(timerId);
     timerId = null;
+  }
+  if (pendingNextTrack !== null || transitionUnlockTimerId !== null) {
+    clearPendingTransition(true);
+    notifyMusicListeners();
   }
   if (ctx && masterGain) {
     const now = ctx.currentTime;
@@ -327,7 +418,29 @@ function stepScheduler(): void {
   }
 
   while (nextStepTime < ac.currentTime + 0.12) {
-    if (pendingResetAtBarBoundary && currentStep % 16 === 0) {
+    if (pendingNextTrack && currentStep % 16 === 0) {
+      const previous = activeTracks[currentSide];
+      activeTracks[currentSide] = pendingNextTrack;
+      pendingNextTrack = null;
+      currentStep = 0;
+      pendingResetAtBarBoundary = false;
+
+      const delayMs = Math.max(0, Math.round((nextStepTime - ac.currentTime) * 1000));
+      if (delayMs > 10 && typeof window !== 'undefined') {
+        transitionFromTrack = previous;
+        if (transitionUnlockTimerId !== null) {
+          window.clearTimeout(transitionUnlockTimerId);
+        }
+        transitionUnlockTimerId = window.setTimeout(() => {
+          transitionUnlockTimerId = null;
+          transitionFromTrack = null;
+          notifyMusicListeners();
+        }, delayMs);
+      } else {
+        transitionFromTrack = null;
+        notifyMusicListeners();
+      }
+    } else if (pendingResetAtBarBoundary && currentStep % 16 === 0) {
       currentStep = 0;
       pendingResetAtBarBoundary = false;
     }
@@ -361,13 +474,16 @@ function stepScheduler(): void {
 
 export function startMusic(side: SideCode = 'runner'): void {
   currentSide = side;
+  isGameOver = false;
   const wasPlaying = isPlaying;
+  clearPendingTransition(false);
   resolveTrackForSide(side, !wasPlaying);
   isPlaying = true;
   if (!wasPlaying) {
     currentStep = 0;
     pendingResetAtBarBoundary = false;
   }
+  notifyMusicListeners();
   // If muted or hidden, stays logically playing with 0 CPU until unmuted/visible
   syncAudioLifecycle();
 }
@@ -375,7 +491,9 @@ export function startMusic(side: SideCode = 'runner'): void {
 export function stopMusic(): void {
   isPlaying = false;
   pendingResetAtBarBoundary = false;
+  clearPendingTransition(false);
   haltSchedulerAndSuspend();
+  notifyMusicListeners();
 }
 
 export function updateMusic(state: GameState, activeSide: SideCode | null): void {
@@ -388,8 +506,10 @@ export function updateMusic(state: GameState, activeSide: SideCode | null): void
 
   if (isPlaying) {
     if (sideChanged) {
+      clearPendingTransition(false);
       currentStep = 0;
       pendingResetAtBarBoundary = false;
+      notifyMusicListeners();
     }
     syncAudioLifecycle();
   } else if (!isGameOver) {

@@ -3,6 +3,7 @@ import {
   ALL_TRACKS,
   activeLayersForScores,
   currentTrack,
+  getMusicTrackSnapshot,
   getTracksForSide,
   musicEnabled,
   musicTrackPreference,
@@ -13,6 +14,7 @@ import {
   setMusicVolume,
   startMusic,
   stopMusic,
+  subscribeMusicState,
   updateMusic,
 } from '../src/ui/music';
 import type { StemBuses } from '../src/ui/music';
@@ -258,6 +260,84 @@ describe('music tracks and 8-bar progressions', () => {
       expect(audioCtor).not.toHaveBeenCalled();
       expect(setIntervalSpy).not.toHaveBeenCalled();
     } finally {
+      stopMusic();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('queues nextMusicTrack for the next bar boundary, locks against spamming, and unlocks when the new track starts', () => {
+    const store = new Map<string, string>([['netrunner.music', 'on']]);
+    const mock = mockAudioContext();
+    const scheduler: { tick: (() => void) | null } = { tick: null };
+    const timeouts: Array<() => void> = [];
+    const mutableAc = mock.ac as unknown as {
+      currentTime: number;
+      state: string;
+      suspend: () => Promise<void>;
+    };
+    mutableAc.currentTime = 0;
+    mutableAc.state = 'running';
+    mutableAc.suspend = () => Promise.resolve();
+
+    vi.stubGlobal('window', {
+      localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) },
+      AudioContext: function MockAudioContext() {
+        return mock.ac;
+      },
+      setInterval: (cb: () => void) => {
+        scheduler.tick = cb;
+        return 1;
+      },
+      clearInterval: () => {
+        scheduler.tick = null;
+      },
+      setTimeout: (cb: () => void) => {
+        timeouts.push(cb);
+        return timeouts.length;
+      },
+      clearTimeout: () => {},
+    });
+
+    const listener = vi.fn();
+    const unsubscribe = subscribeMusicState(listener);
+    try {
+      stopMusic();
+      setMusicEnabled(true);
+      startMusic('corp');
+      const initialTrack = getMusicTrackSnapshot().track;
+      expect(getMusicTrackSnapshot().isTransitioning).toBe(false);
+
+      // Run one scheduler tick so step 0 is scheduled (now mid-bar)
+      scheduler.tick?.();
+
+      // Request next track: stays on initial track and marks isTransitioning = true
+      const queued = nextMusicTrack('corp');
+      expect(queued.id).not.toBe(initialTrack.id);
+      expect(getMusicTrackSnapshot().track.id).toBe(initialTrack.id);
+      expect(getMusicTrackSnapshot().isTransitioning).toBe(true);
+
+      // Spamming nextMusicTrack while transitioning is ignored and keeps the same queued track
+      const spamResult = nextMusicTrack('corp');
+      expect(spamResult.id).toBe(queued.id);
+      expect(getMusicTrackSnapshot().isTransitioning).toBe(true);
+
+      // Advance audio clock smoothly across bar 0 so stepScheduler crosses the bar boundary
+      const barDuration = (60 / initialTrack.bpm) * 4;
+      for (let t = 0.05; t <= barDuration + 0.25; t += 0.05) {
+        mutableAc.currentTime = t;
+        scheduler.tick?.();
+      }
+
+      // Flush any lookahead unlock timeout so the new track is audibly started
+      while (timeouts.length > 0) {
+        timeouts.shift()?.();
+      }
+
+      expect(getMusicTrackSnapshot().track.id).toBe(queued.id);
+      expect(getMusicTrackSnapshot().isTransitioning).toBe(false);
+      expect(listener).toHaveBeenCalled();
+    } finally {
+      unsubscribe();
       stopMusic();
       vi.unstubAllGlobals();
     }
