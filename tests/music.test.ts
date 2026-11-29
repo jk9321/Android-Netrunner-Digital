@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   ALL_TRACKS,
+  activeLayersForScores,
   currentTrack,
   getTracksForSide,
   musicEnabled,
@@ -216,6 +217,18 @@ describe('music tracks and 8-bar progressions', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('unlocks opponent alarm at 5+ and climax kick only on own match point or 5-5 showdown', () => {
+    // 0-5 / 2-6 behind: opponent alarm warns you, but climax kick stays off
+    expect(activeLayersForScores(0, 5)).toMatchObject({ oppAlarm: true, climax: false });
+    expect(activeLayersForScores(2, 6)).toMatchObject({ oppAlarm: true, climax: false });
+
+    // 6-2 ahead: triumphant climax kick without opponent alarm
+    expect(activeLayersForScores(6, 2)).toMatchObject({ oppAlarm: false, climax: true });
+
+    // 5-5 tight endgame: both alarm and climax kick engage
+    expect(activeLayersForScores(5, 5)).toMatchObject({ oppAlarm: true, climax: true });
   });
 });
 

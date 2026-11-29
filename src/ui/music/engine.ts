@@ -195,6 +195,31 @@ if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', handleVisibilityChange);
 }
 
+export interface ActiveLayers {
+  pad: boolean;
+  bass: boolean;
+  lead: boolean;
+  oppTick: boolean;
+  oppInfil: boolean;
+  oppAlarm: boolean;
+  climax: boolean;
+}
+
+/** Which stems unlock for the current (myScore, oppScore) pair. */
+export function activeLayersForScores(myScore: number, oppScore: number): ActiveLayers {
+  return {
+    pad: true,
+    bass: myScore >= 3,
+    lead: myScore >= 5,
+    oppTick: oppScore >= 2,
+    oppInfil: oppScore >= 4,
+    // At 5 points any standard 2-point agenda wins, so opponent alarm starts at 5
+    oppAlarm: oppScore >= 5,
+    // Kick fires only on your own match point (6+) or a tight 5-5+ endgame showdown
+    climax: myScore >= 6 || (myScore >= 5 && oppScore >= 5),
+  };
+}
+
 function updateLayerGains(): void {
   if (!ctx || !buses) return;
   const now = ctx.currentTime;
@@ -212,35 +237,20 @@ function updateLayerGains(): void {
 
   const myScore = currentSide === 'runner' ? currentRunnerScore : currentCorpScore;
   const oppScore = currentSide === 'runner' ? currentCorpScore : currentRunnerScore;
+  const layers = activeLayersForScores(myScore, oppScore);
 
   // 1. My Home Stems
-  // Pad is always active
   buses.pad.gain.setTargetAtTime(0.26, now, 0.4);
-
-  // My Bass unlocks at myScore >= 3
-  const myBassOn = myScore >= 3;
-  buses.bass.gain.setTargetAtTime(myBassOn ? 0.40 : 0.0001, now, 0.4);
-
-  // My Lead/Ostinato unlocks at myScore >= 5
-  const myLeadOn = myScore >= 5;
-  buses.lead.gain.setTargetAtTime(myLeadOn ? 0.32 : 0.0001, now, 0.4);
+  buses.bass.gain.setTargetAtTime(layers.bass ? 0.40 : 0.0001, now, 0.4);
+  buses.lead.gain.setTargetAtTime(layers.lead ? 0.32 : 0.0001, now, 0.4);
 
   // 2. Opponent Infiltration Stems (Carefully balanced so host stays dominant)
-  // Opponent Tick/Texture unlocks at oppScore >= 2
-  const oppTickOn = oppScore >= 2;
-  buses.oppTick.gain.setTargetAtTime(oppTickOn ? 0.16 : 0.0001, now, 0.4);
+  buses.oppTick.gain.setTargetAtTime(layers.oppTick ? 0.16 : 0.0001, now, 0.4);
+  buses.oppInfil.gain.setTargetAtTime(layers.oppInfil ? 0.18 : 0.0001, now, 0.4);
+  buses.oppAlarm.gain.setTargetAtTime(layers.oppAlarm ? 0.24 : 0.0001, now, 0.3);
 
-  // Opponent Melodic Infiltration unlocks at oppScore >= 4
-  const oppInfilOn = oppScore >= 4;
-  buses.oppInfil.gain.setTargetAtTime(oppInfilOn ? 0.18 : 0.0001, now, 0.4);
-
-  // Opponent Alarm/Breach Lead unlocks at oppScore >= 6 or close match (both >= 5)
-  const oppAlarmOn = oppScore >= 6 || (oppScore >= 5 && myScore >= 5);
-  buses.oppAlarm.gain.setTargetAtTime(oppAlarmOn ? 0.24 : 0.0001, now, 0.3);
-
-  // 3. Shared Overdrive Climax Kick (Match point / tight contest)
-  const kickOn = (myScore >= 5 && oppScore >= 5) || Math.max(myScore, oppScore) >= 6;
-  buses.climax.gain.setTargetAtTime(kickOn ? 0.36 : 0.0001, now, 0.3);
+  // 3. Shared Overdrive Climax Kick
+  buses.climax.gain.setTargetAtTime(layers.climax ? 0.36 : 0.0001, now, 0.3);
 }
 
 function stepScheduler(): void {
