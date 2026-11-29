@@ -541,6 +541,22 @@ describe('AI code health (audit guards)', () => {
     expect(Object.keys(LISTED).filter(k => !found.includes(k)), 'a listed literal is gone: take it off the list').toEqual([]);
   });
 
+  // R-C1 W1 commit 0 (brief rc1-w1-runner-question.md rev 1, S1, the Corp side's condition 3): the walk's traversal moved to
+  // src/ai/walk/ so both readings sit on it; it imports no value from src/ai outside walk/ (types only: the traversal
+  // reads the board it is given, never a price), and only the readings' own modules import it (corp/hold.ts in W1 commit
+  // 0; W1 commit 2 adds the Runner's reading in runner/, with its reason here)
+  it('keeps src/ai/walk free of value imports from the rest of src/ai, and imported only by the readings (R-C1 W1)', () => {
+    const graph = importGraph();
+    const walk = Object.keys(graph).filter(f => f.startsWith('walk/'));
+    expect(walk.length).toBeGreaterThan(0);
+    expect(walk.flatMap(f => graph[f].filter(d => !d.startsWith('walk/')).map(d => `${f} -> ${d}`)), 'the traversal reads no valuation value: import types only').toEqual([]);
+    const READERS: Record<string, string> = {
+      'corp/hold.ts': "the Corp's reading (corpReading, Walk) and its gathering",
+    };
+    const found = Object.keys(graph).filter(f => !f.startsWith('walk/') && graph[f].some(d => d.startsWith('walk/')));
+    expect(found.filter(f => !(f in READERS)), 'a new reader of the traversal: list it with its reason (both coordinators review src/ai/walk)').toEqual([]);
+  });
+
   it('imports corp/ from outside it only in these files', () => {
     const ALLOWED: Record<string, string> = {
       'corpAI.ts': 'the Corp agent, and the one corpPorts registration',
@@ -964,12 +980,20 @@ describe('AI code health (audit guards)', () => {
   // Then + 69, corp/ + 69 (ai-runner-w0b commit 2, row 106 a: hold.ts's approach toll at 6.9.4g, serverTolls, the
   // targets' and questions' `approach`, atServer and meets (the encounter's toll code shared), runQuestion from past the
   // last ice and runStands' three settles reading a toll ahead, the usefulness tests): corp/ 4,252, src/ai 18,344
-  it('keeps src/ai/corp at or under 4,252 lines and src/ai at or under 18,344 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b)', () => {
+  // Then + 22, corp/ - 853 (ai-runner-w1 commit 0, brief rc1-w1-runner-question.md rev 1, S1 with the Corp side's four
+  // conditions: the traversal, the Reading interface, the walk's state and search types, the step helpers and the lender
+  // rule moved unchanged from corp/hold.ts to walk/traversal.ts; hold.ts - 858 moved, + 6 the imports and re-exports, - 1
+  // blank; walk/ 875 = the 858 + its 17-line header): corp/ 3,399, walk/ 875, src/ai 18,366
+  it('keeps src/ai/corp at or under 3,399 lines, src/ai/walk at or under 875 and src/ai at or under 18,366 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-runner-w1)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
-    const CORP_CAP = 4252;
-    const AI_CAP = 18344;
+    const CORP_CAP = 3399;
+    const WALK_CAP = 875;
+    const AI_CAP = 18366;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
+    // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review
+    const walk = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('walk/')).reduce((n, f) => n + lines(f), 0);
+    expect(walk).toBeLessThanOrEqual(WALK_CAP);
     const all = aiFiles().reduce((n, f) => n + lines(f), 0);
     expect(all).toBeLessThanOrEqual(AI_CAP);
     // The caps are the counts (audit 2026-11-20 AI-LINE-CAP-SLACK, found row 99 c: + 24 lines once went in under a cap
@@ -977,6 +1001,7 @@ describe('AI code health (audit guards)', () => {
     // add the ledger line, so the next growth is stated.
     const SLACK = 8;
     expect(CORP_CAP - corp).toBeLessThanOrEqual(SLACK);
+    expect(WALK_CAP - walk).toBeLessThanOrEqual(SLACK);
     expect(AI_CAP - all).toBeLessThanOrEqual(SLACK);
   });
 });
