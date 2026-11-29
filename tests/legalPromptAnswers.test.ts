@@ -3,7 +3,8 @@ import { GameAction, GameState, activePrompt, actingSide, createInitialGameState
 import { answerPrompt, illegalAnswerStats } from '../src/ai/prompts';
 import { deckGameSetup } from '../src/data/decks';
 import { FUZZ_CORPS, FUZZ_RUNNERS, pairing } from '../scripts/engine-fuzz-check';
-import { cont, installCorpForTest, newGame, run, startRunnerTurn } from './helpers';
+import { markSubroutinesBroken } from '../src/core/engine/ice';
+import { cont, installCorpForTest, installIceForTest, newGame, run, scoreForTest, startRunnerTurn } from './helpers';
 
 /**
  * X-04b (2026-11-29): the AI never answers a prompt with an option it cannot pay.
@@ -136,4 +137,64 @@ describe('X-04b: answerPrompt returns a legal action on every prompt of seeded g
     expect(asked).toBeGreaterThan(100);
     console.log(`X-04b seeded games: ${asked} prompts answered, ${illegalAnswerStats.replaced} illegal answers replaced by the safety net`);
   }, 120_000);
+});
+
+/**
+ * The Corp side's two X-04 cards (review R1): two copies trigger together and the first payment leaves too little for the
+ * second. Every Corp answer from there is legal (rules 1.16.1). The first answers are forced so that the board is reached.
+ */
+describe('X-04b: the Corp answers a second paid trigger legally after the first payment (rules 1.16.1)', () => {
+  /** Answers every Corp prompt in a row with answerPrompt, each checked legal; returns the end board and what was seen. */
+  const corpAnswers = (start: GameState) => {
+    let s = start;
+    const seen: { options: string[]; answer: string | undefined; credits: number }[] = [];
+    for (let i = 0; i < 10 && activePrompt(s)?.side === 'corp'; i++) {
+      const p = activePrompt(s)!;
+      const a = answerPrompt(s, 'corp');
+      expect(isLegalAction(s, a), `${p.kind} at ${s.corp.credits} credits: ${JSON.stringify(a.type === 'RESOLVE_PROMPT' ? a.choice : a)}`).toBe(true);
+      seen.push({ options: p.kind === 'effect_choice' ? p.options.map(o => o.id) : [], answer: optionOf(a), credits: s.corp.credits });
+      s = executeAction(s, a);
+    }
+    return { s, seen };
+  };
+
+  it('two Sisyphus Protocols, 1 credit, the first pays: the second still lists pay, and the Corp answers legally', () => {
+    let s = newGame();
+    s = scoreForTest(s, '34106', 'remote-score-1');
+    s = scoreForTest(s, '34106', 'remote-score-2');
+    installIceForTest(s, '30073', 'archives'); // Tithe, a sentry
+    s.corp.hq = []; // no HQ trash way: pay or no
+    s.corp.credits = 1;
+    s = cont(run(s, 'archives'));
+    markSubroutinesBroken(s, [0, 1], null);
+    s = cont(s);
+    const first = activePrompt(s);
+    expect(first?.kind === 'effect_choice' && first.source.cardCode).toBe('34106');
+    s = executeAction(s, effect(s, 'pay'));
+    expect(s.corp.credits).toBe(0);
+    const second = activePrompt(s);
+    expect(second?.kind === 'effect_choice' && second.source.cardCode).toBe('34106');
+    expect(second?.kind === 'effect_choice' && second.options.map(o => o.id)).toContain('pay'); // asked before the first was paid
+    const { seen } = corpAnswers(s);
+    expect(seen[0]).toMatchObject({ credits: 0, answer: 'no' });
+  });
+
+  it('two Anoetic Voids, 3 credits, both say yes, the first pays: the Corp answers the second HQ trash legally', () => {
+    let s = newGame();
+    installCorpForTest(s, '30050', 'remote-1', true);
+    installCorpForTest(s, '30050', 'remote-1', true);
+    s.corp.credits = 3;
+    s = cont(run(s, 'remote-1'));
+    s = executeAction(s, effect(s, 'yes'));
+    s = executeAction(s, effect(s, 'yes')); // both asked at the approach, before either is paid
+    const p = activePrompt(s)!;
+    expect(p.kind).toBe('effect_cards');
+    const ids = p.kind === 'effect_cards' ? p.candidateIds.slice(0, 2) : [];
+    s = executeAction(s, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: p.id, choice: { kind: 'effect_cards', cardInstanceIds: ids } });
+    expect(s.corp.credits).toBe(1);
+    expect(s.activeRun).toBeNull();
+    const after = corpAnswers(s); // the second copy's HQ trash at 1 credit: the answer is legal and nothing is paid
+    expect(after.seen.length).toBeGreaterThan(0);
+    expect(after.s.corp.credits).toBe(1);
+  });
 });
