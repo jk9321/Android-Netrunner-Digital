@@ -1059,9 +1059,9 @@ class Traversal<V, S extends WalkState = WalkState> {
           const base = k;
           k += c.modes.length;
           if (ws.gone.includes(c.idx)) continue;
-          // The card's use: the first mode whose condition and cost apply on the carried state; then its fit (mode first)
-          const m = c.modes.findIndex((x, i) => x.met && (!x.counter || (x.counter.kind === 'virus' ? ws.virus : ws.power)[c.idx] >= x.counter.n) && (!x.once || (x.free && !(x.once === 'turn' ? ws.used : ws.usedRun).includes(base + i))));
-          if (m >= 0 && ice.fits & (1 << (base + m))) best = this.r.runner(best, next(note(this.spendUse(ws, c, m, base + m), c.idx, m)));
+          // The card's uses: each mode whose condition and cost apply on the carried state and that fits this ice, its own option (the Runner chooses; R-C1 S fault R-24)
+          const usable = (x: BypassCard['modes'][number], i: number) => x.met && (!x.counter || (x.counter.kind === 'virus' ? ws.virus : ws.power)[c.idx] >= x.counter.n) && (!x.once || (x.free && !(x.once === 'turn' ? ws.used : ws.usedRun).includes(base + i)));
+          c.modes.forEach((x, m) => void (usable(x, m) && (ice.fits ?? 0) & (1 << (base + m)) && (best = this.r.runner(best, next(note(this.spendUse(ws, c, m, base + m), c.idx, m))))));
         }
       }
     }
