@@ -106,16 +106,14 @@ const PATCHES: Patch[] = [
   ['ai/walk/traversal.ts', `if (u.netDamage !== undefined && u.netDamage <= ws.grip)`, `if (u.netDamage !== undefined && (${SW}?.damage || u.netDamage <= ws.grip))`],
   ['ai/walk/traversal.ts', `if (f.unless?.netDamage !== undefined && f.unless.netDamage <= ws.grip)`, `if (f.unless?.netDamage !== undefined && (${SW}?.damage || f.unless.netDamage <= ws.grip))`],
   ['ai/runs.ts', `const lethal = (state: GameState, n: number) => n > state.runner.grip.length;`, `const lethal = (state: GameState, n: number) => !${SW}?.damage && n > state.runner.grip.length;`],
-  ['ai/runs.ts', `    return n > state.runner.grip.length ? BLOCK : damageWorth(state, n, ownRun(state));`, `    return lethal(state, n) ? BLOCK : damageWorth(state, n, ownRun(state));`],
+  ['ai/runs.ts', `const damageOf = (state: GameState, n: number) => (n > state.runner.grip.length ? BLOCK : damageWorth(state, n, ownRun(state)));`, `const damageOf = (state: GameState, n: number) => (lethal(state, n) ? BLOCK : damageWorth(state, n, ownRun(state)));`],
   ['ai/runs.ts', `    return n > state.runner.grip.length ? BLOCK : n * coreDamageWorth(state) + damageWorth(state, n);`, `    return lethal(state, n) ? BLOCK : n * coreDamageWorth(state) + damageWorth(state, n);`],
-  ['ai/runs.ts', `(Number(unless[1]) > state.runner.grip.length ? BLOCK : damageWorth(state, Number(unless[1]), ownRun(state)))`, `(lethal(state, Number(unless[1])) ? BLOCK : damageWorth(state, Number(unless[1]), ownRun(state)))`],
-  ['ai/runs.ts', `(2 > state.runner.grip.length ? BLOCK : damageWorth(state, 2, ownRun(state)))`, `(lethal(state, 2) ? BLOCK : damageWorth(state, 2, ownRun(state)))`],
   ['ai/runs.ts', `    return x > state.runner.grip.length ? BLOCK : damageWorth(state, x, ownRun(state)) + tagCost(state) * x;`, `    return lethal(state, x) ? BLOCK : damageWorth(state, x, ownRun(state)) + tagCost(state) * x;`],
   // tags: one owner for both sides (tagCost) priced 0
   ['ai/runs.ts', `export function tagCost(state: GameState): number {`, `export function tagCost(state: GameState): number {\n  if (${SW}?.tags) return 0;`],
   // ... and SUB_RULES' price of an untagged Runner's "end the run if the runner is tagged" (1; the walk meets it as a
   // condition on the Runner's tags, which the tags switch leaves standing)
-  ['ai/runs.ts', `  [/end the run if the runner is tagged/i, state => (state.runner.tags > 0 ? BLOCK : 1), state => state.runner.tags > 0],`, `  [/end the run if the runner is tagged/i, state => (state.runner.tags > 0 ? BLOCK : ${SW}?.tags ? 0 : 1), state => state.runner.tags > 0],`],
+  ['ai/runs.ts', `price: (state, sel) => (state.runner.tags >= condOf<'runnerTagsAtLeast'>(sel).n ? BLOCK : 1)`, `price: (state, sel) => (state.runner.tags >= condOf<'runnerTagsAtLeast'>(sel).n ? BLOCK : ${SW}?.tags ? 0 : 1)`],
   // run-begin money and the fund: the walk's fund taken off (bad publicity; the run event's bonus is off by options)
   ['ai/runner/walkView.ts', `  first.fund = planning ?`, `  first.fund = ${SW}?.runBegin ? 0 : planning ?`],
   // ... and the run-begin cards (Knickknack's trash for credits, Side Hustle's payout), which runScore does not walk
@@ -133,7 +131,7 @@ const PATCHES: Patch[] = [
   ['ai/runner/runLine.ts', `    orEndTakesEnd: false,`, `    orEndTakesEnd: !!${SW}?.corpChoice && !${SW}?.corpTakes,`],
   // runScore's floors: its value floor skipped (its budget floor stays: the walk's pool is the same bound); the walk's
   // ends that are not a breach as no way in
-  ['ai/runs.ts', `  if (value <= 0) return -Infinity;`, `  if (value <= 0 && !${SW}?.floors) return -Infinity;`],
+  ['ai/runs.ts', `  if (value <= 0) return -Infinity;`, `  if (value <= 0 && !${SW}?.floors) { if ((globalThis as any).__w1dbg) (globalThis as any).__w1dbg.why = 'value'; return -Infinity; }`],
   ['ai/runner/runLine.ts', `    end: (ws, kind) => priced(ws, kind),`, `    end: (ws, kind) => (${SW}?.floors ? fail : priced(ws, kind)),`],
   // ... and any BLOCK: a flatline is no way in, as runScore's lethal BLOCK
   ['ai/runner/runLine.ts', `    flatline: A.of(loss, null),`, `    flatline: ${SW}?.floors ? fail : A.of(loss, null),`],
@@ -163,7 +161,7 @@ const PATCHES: Patch[] = [
   // ADDED after the rule-3 count's read (deal 1321; a deviation): Diviner's chance (row 17), SUB_RULES' "odd cost"
   // price (BLOCK at a grip of 1 or less, else 4) against the walk's chance from the grip; switched, both read the run
   // going on: runScore prices the subroutine as its 1 net damage, the walk takes the "no" side
-  ['ai/runs.ts', `  [/odd cost/i, state => (state.runner.grip.length <= 1 ? BLOCK : 4), state => state.runner.grip.length <= 1],`, `  [/odd cost/i, state => (${SW}?.chance ? (1 > state.runner.grip.length ? BLOCK : damageWorth(state, 1, ownRun(state))) : state.runner.grip.length <= 1 ? BLOCK : 4), state => (${SW}?.chance ? lethal(state, 1) : state.runner.grip.length <= 1)],`],
+  ['ai/runs.ts', `price: state => (state.runner.grip.length <= 1 ? BLOCK : 4), blocks: state => state.runner.grip.length <= 1 },`, `price: state => (${SW}?.chance ? damageOf(state, 1) : state.runner.grip.length <= 1 ? BLOCK : 4), blocks: state => (${SW}?.chance ? lethal(state, 1) : state.runner.grip.length <= 1) },`],
   ['ai/runner/runLine.ts', `    chance: (p, yes, no) => {\n`, `    chance: (p, yes, no) => {\n      if (${SW}?.chance) return no();\n`],
   // DEBUG_PARTS=1: each side's terms, recorded on the unexplained samples
   // ... and where runScore returned no way in (its early returns)
@@ -184,6 +182,9 @@ const PATCHES: Patch[] = [
   // subroutine's whole text (labelPrice's sublabel path, runScore's SUB_RULES), no card leaving the rig
   ['ai/walk/traversal.ts', `    if (!f.orEndRun) return best;`, `    if (!f.orEndRun || ${SW}?.corpTakes) return best;`],
   ['ai/walk/traversal.ts', `        return this.r.leavesOut ? next(ws) : this.corpTakes(`, `        return this.r.leavesOut ? next(ws) : ${SW}?.corpTakes ? next(this.r.mark!(ws, { kind: 'label', effect: { ...e, text: '' } as any, ice: card, sub })) : this.corpTakes(`],
+  // and Mycoweb's lend (the bar names it in this class; re-count 46257758950's worst deals): switched, the borrowing
+  // subroutine is a label priced by its whole text, as SUB_RULES prices it, no lent subroutine walked
+  ['ai/walk/traversal.ts', `        return this.borrow(ws, card, e.subtype, next, at);`, `        return ${SW}?.corpTakes && !this.r.leavesOut ? next(this.r.mark!(ws, { kind: 'label', effect: { ...e, text: '' } as any, ice: card, sub })) : this.borrow(ws, card, e.subtype, next, at);`],
   // ADDED after the shard-0 start-up check (deal 1941; a deviation): a bioroid broken by clicks, the walk mixing click
   // breaks with a breaker's plan and leaving a subroutine to resolve, against runScore's "clicks only for the blocking
   // subroutines, and only with no breaker plan" (bioroidClicks, selfBreakPrice); switched, neither side breaks by clicks
@@ -200,10 +201,10 @@ const PATCHES: Patch[] = [
   ['ai/runner/walkWorth.ts', `  for (const l of e.labels) labels += labelPrice(state, l);`, `  if (${SW}?.labels) {\n    for (const where of new Set(e.labels.map(l => l.split('|')[0]))) labels += labelPrice(state, where);\n  } else for (const l of e.labels) labels += labelPrice(state, l);`],
   // ADDED after the first local sample (not in the bar's list; a deviation): the Corp's credit gains, SUB_RULES' prices
   // against the end board's Corp credits; switched, neither side prices them
-  ['ai/runs.ts', `  [/gain 1 \\[credit\\] for each tag/i, state => 0.3 * state.runner.tags, never],`, `  [/gain 1 \\[credit\\] for each tag/i, state => (${SW}?.corpGain ? 0 : 0.3 * state.runner.tags), never],`],
-  ['ai/runs.ts', `  [/gain 1 credit/i, () => 0.3, never],`, `  [/gain 1 credit/i, () => (${SW}?.corpGain ? 0 : 0.3), never],`],
-  ['ai/runs.ts', `  [/gain 1 \\[credit\\]/i, () => 0.8, never],`, `  [/gain 1 \\[credit\\]/i, () => (${SW}?.corpGain ? 0 : 0.8), never],`],
-  ['ai/runs.ts', `  [/^gain (\\d+) \\[credit\\]/i, (_state, gains) => 0.4 * Number(gains[1]), never],`, `  [/^gain (\\d+) \\[credit\\]/i, (_state, gains) => (${SW}?.corpGain ? 0 : 0.4 * Number(gains[1])), never],`],
+  ['ai/runs.ts', `price: state => 0.3 * state.runner.tags, blocks: never }`, `price: state => (${SW}?.corpGain ? 0 : 0.3 * state.runner.tags), blocks: never }`],
+  ['ai/runs.ts', `nOf(f, 'corpGainsCredits') === 1, price: () => 0.3, blocks: never }`, `nOf(f, 'corpGainsCredits') === 1, price: () => (${SW}?.corpGain ? 0 : 0.3), blocks: never }`],
+  ['ai/runs.ts', `DRAWS.has(first(f, 'corpSide').text), price: () => 0.8, blocks: never }`, `DRAWS.has(first(f, 'corpSide').text), price: () => (${SW}?.corpGain ? 0 : 0.8), blocks: never }`],
+  ['ai/runs.ts', `price: (_state, sel) => 0.4 * (nOf(sel.facts, 'corpGainsCredits') as number), blocks: never }`, `price: (_state, sel) => (${SW}?.corpGain ? 0 : 0.4 * (nOf(sel.facts, 'corpGainsCredits') as number)), blocks: never }`],
   ['ai/runner/walkWorth.ts', `      corp: { ...state.corp, credits: e.corp },`, `      corp: { ...state.corp, credits: ${SW}?.corpGain ? state.corp.credits : e.corp },`],
   // ADDED after the first local sample (not in the bar's list; a deviation): the breach priced on the end board (its pool,
   // tags, clicks, rig and the Corp's credits) against runScore's start board; switched, the walk prices the start board
@@ -345,9 +346,8 @@ function hookFn(name: string, f: (...a: any[]) => any, a: any[]): any {
  * sides read. A difference is in the first class whose switch alone closes it (|worth - runScore| <= 1e-9 with the
  * switch on), else unexplained. 'control' (no switch, a fresh copy) comes first: a difference it closes is a memo or a
  * nondeterminism, not a class (expected 0). Classes with no switch here (an inert subroutine broken: the Runner's
- * reading keeps leavesOut off, so it has none; Mycoweb's lend, a Corp choice now walked with no switch here) are not
- * listed and fall to unexplained; the log says so. The Corp choices now walked switch covers the trash or bounce
- * target and the X of "X or end the run". Classes added after the
+ * reading keeps leavesOut off, so it has none) are not listed and fall to unexplained; the log says so. The Corp
+ * choices now walked switch covers the trash or bounce target, the X of "X or end the run" and Mycoweb's lend. Classes added after the
  * first local samples are named "(added)": the breach priced on the end board and the Corp's credit gains (deal 1001),
  * a break by Botulus and the labels priced by effect (seven deals), a bioroid broken by clicks (shard 0's deal 1941).
  */
