@@ -128,6 +128,18 @@ describe('R-C1 W2 commit 1: Attini at threat 3 (R-141)', () => {
     expect(need(attini(2, 2))).toBe(2);
     expect(need(attini(3, 2))).toBe(Infinity);
   });
+
+  it("the Corp side's pin (rev 0a): grip 1, a $5 Runner gets in at threat 2 (1 damage, 2 paid twice) and not at 3; a $1 Runner at neither", () => {
+    const need = (s: GameState) => {
+      const start = walkStart(s, true, false);
+      const targets = [{ server: 'hq', ice: walkIce(s, start, s.corp.servers.hq.ice) }];
+      return asSide('corp', () => new Walk(walkBoard(s, start, targets), targets.map(searchTarget)).fromRunStart({ ...firstState(s, start, 0, s.corp.credits), fund: 0 }));
+    };
+    const two = need(attini(2, 1));
+    const three = need(attini(3, 1));
+    expect([two <= 5, two <= 1]).toEqual([true, false]);
+    expect([three <= 5, three <= 1]).toEqual([false, false]);
+  });
 });
 
 // R-139's guard (Rev 1): a fit mask is `1 << k` over the rig's bypass modes flattened, so the count stays at 30 or under
