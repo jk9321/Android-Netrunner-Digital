@@ -52,6 +52,7 @@ function mockAudioContext(): { ac: AudioContext; buses: StemBuses; scheduledOscs
     createGain: vi.fn(() => node()),
     createOscillator: vi.fn(() => node()),
     createBiquadFilter: vi.fn(() => node()),
+    createWaveShaper: vi.fn(() => node()),
     createBuffer: vi.fn((_ch: number, len: number) => ({
       getChannelData: () => new Float32Array(len),
     })),

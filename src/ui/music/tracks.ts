@@ -2,20 +2,20 @@ import type { SideCode } from '../../core/types/card';
 import type { ChordBar, MusicTrack } from './types';
 import {
   playAlarmSynth,
-  playAnarchAcidBass,
-  playAnarchRiffLead,
   playBass,
   playClockTick,
   playCorpMoogBass,
   playEvolvingChord,
-  playGrittyPad,
   playHollowGlassPad,
   playJintekiPulseBass,
   playKick,
   playKotoPluck,
   playNoiseTick,
   playPluck,
-  playPunkStab,
+  playPunkFuzzBass,
+  playPunkFuzzLead,
+  playPunkPowerChord,
+  playPunkSnare,
   playTamedAcidSaw,
   playTamedBreachLead,
   playZenBell,
@@ -281,39 +281,40 @@ const CORP_JINTEKI: MusicTrack = {
 };
 
 // ==========================================
-// RUNNER ANARCH-FLAVORED: "Redline" (E Phrygian, 8-Bar A/B @ 130 BPM)
+// RUNNER ANARCH-FLAVORED: "Redline" (E Minor/Phrygian Punk, 8-Bar A/B @ 140 BPM)
 // ==========================================
 const RUNNER_ANARCH_BARS: readonly ChordBar[] = [
-  // Section A: raw Phrygian half-step grind (Em -> Fmaj7 -> G -> F)
-  { name: 'Em', notes: [164.81, 246.94, 329.63, 392.00, 493.88], bass: 82.41 },
-  { name: 'Fmaj7', notes: [174.61, 261.63, 329.63, 440.00, 523.25], bass: 87.31 },
-  { name: 'G6', notes: [196.00, 293.66, 329.63, 392.00, 493.88], bass: 98.00 },
-  { name: 'Fadd9', notes: [174.61, 261.63, 349.23, 392.00, 440.00], bass: 87.31 },
-  // Section B: anthemic overclock surge -> gritty drop -> Phrygian bII turnaround
-  { name: 'Am7', notes: [110.00, 164.81, 196.00, 261.63, 329.63], bass: 55.00 },
-  { name: 'Cadd9', notes: [130.81, 196.00, 293.66, 329.63, 392.00], bass: 65.41 },
-  { name: 'Dm7', notes: [146.83, 220.00, 261.63, 349.23, 440.00], bass: 73.42 },
-  { name: 'Fmaj7#11', notes: [174.61, 261.63, 329.63, 493.88, 523.25], bass: 87.31 },
+  // Section A: raw power-chord grind (E5 -> F5 -> G5 -> F5)
+  { name: 'E5', notes: [164.81, 246.94, 329.63, 392.00, 493.88], bass: 82.41 },
+  { name: 'F5', notes: [174.61, 261.63, 349.23, 440.00, 523.25], bass: 87.31 },
+  { name: 'G5', notes: [196.00, 293.66, 392.00, 493.88, 587.33], bass: 98.00 },
+  { name: 'F5', notes: [174.61, 261.63, 349.23, 392.00, 523.25], bass: 87.31 },
+  // Section B: defiant punk chorus lift (A5 -> C5 -> D5 -> B5) slamming back into E5
+  { name: 'A5', notes: [110.00, 164.81, 220.00, 261.63, 329.63], bass: 55.00 },
+  { name: 'C5', notes: [130.81, 196.00, 261.63, 329.63, 392.00], bass: 65.41 },
+  { name: 'D5', notes: [146.83, 220.00, 293.66, 349.23, 440.00], bass: 73.42 },
+  { name: 'B5', notes: [123.47, 185.00, 246.94, 293.66, 369.99], bass: 61.74 },
 ];
 
 const ANARCH_RIFF_A: Readonly<Record<number, number>> = {
   0: 2,
-  2: 3,
-  5: 4,
-  6: 2,
+  3: 3,
+  4: 2,
+  6: 4,
   8: 3,
-  11: 2,
-  14: 4,
+  10: 2,
+  12: 4,
+  14: 3,
 };
 
 const ANARCH_RIFF_B: Readonly<Record<number, number>> = {
   0: 4,
-  2: 3,
-  4: 4,
-  6: 2,
-  8: 3,
-  10: 4,
-  12: 3,
+  2: 4,
+  4: 3,
+  6: 4,
+  8: 2,
+  10: 3,
+  12: 4,
   14: 4,
 };
 
@@ -322,65 +323,71 @@ const RUNNER_ANARCH: MusicTrack = {
   name: 'Redline',
   side: 'runner',
   factionFlavor: 'anarch',
-  bpm: 130,
+  bpm: 140,
   bars: RUNNER_ANARCH_BARS,
-  scheduleStep({ ac, barIndex, stepInBar, isSectionB, chord, time, barDuration, buses }) {
-    // 1. My Home Stems (Anarch)
-    // Pad: gritty dark pad + syncopated punk stabs so 0-0 immediately bites on any speakers
-    if (stepInBar === 0) {
-      playGrittyPad(ac, chord.notes, time, barDuration, buses.pad);
-      playPunkStab(ac, [chord.notes[0], chord.notes[1], chord.notes[3]], time, 0.16, buses.pad, 0.048);
-    } else if (stepInBar === 6 || stepInBar === 12) {
-      playPunkStab(ac, [chord.notes[0], chord.notes[2]], time, 0.13, buses.pad, 0.04);
-    } else if ((barIndex === 3 || barIndex === 7) && stepInBar === 14) {
-      playPunkStab(ac, [chord.notes[1], chord.notes[4]], time, 0.11, buses.pad, 0.044);
+  scheduleStep({ ac, barIndex, stepInBar, isSectionB, chord, time, buses }) {
+    // 1. My Home Stems (Anarch — overdriven basement punk)
+    // Pad (0-0): distorted rhythm guitar power-chord chugs (open on 0, 6, 12; palm-muted in between)
+    if (stepInBar % 2 === 0) {
+      const openAccent = stepInBar === 0 || stepInBar === 6 || stepInBar === 12 || (barIndex === 7 && stepInBar === 14);
+      const chordRoot = chord.notes[0];
+      playPunkPowerChord(
+        ac,
+        chordRoot,
+        time,
+        openAccent ? 0.24 : 0.105,
+        buses.pad,
+        !openAccent,
+        openAccent ? 0.088 : 0.064,
+      );
     }
 
-    // Bass (Runner >= 3): snarling syncopated 303-style acid groove + bar-8 16th fill
-    if (barIndex === 7 && stepInBar >= 12) {
-      const fillMults = [1.0, 1.5, 2.0, 2.0];
-      playAnarchAcidBass(ac, chord.bass * fillMults[stepInBar - 12], time, 0.11, buses.bass, stepInBar >= 14);
-    } else if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6 || stepInBar === 8 || stepInBar === 10 || stepInBar === 14) {
-      const freq =
-        stepInBar === 6 || stepInBar === 14
-          ? chord.bass * 2.0
-          : stepInBar === 10
-            ? chord.bass * 1.5
-            : chord.bass;
-      const accent = stepInBar === 0 || stepInBar === 6;
-      playAnarchAcidBass(ac, freq, time, 0.15, buses.bass, accent);
+    // Bass (Runner >= 3): relentless pick-driven fuzz bass locking with the guitar accents
+    if (stepInBar % 2 === 0) {
+      const accent = stepInBar === 0 || stepInBar === 6 || stepInBar === 12;
+      let freq = chord.bass;
+      if ((barIndex === 3 || barIndex === 7) && stepInBar === 12) freq = chord.bass * 1.5;
+      else if ((barIndex === 3 || barIndex === 7) && stepInBar === 14) freq = chord.bass * 2.0;
+      else if (isSectionB && stepInBar === 14) freq = chord.bass * 1.5;
+      playPunkFuzzBass(ac, freq, time, accent ? 0.19 : 0.14, buses.bass, accent);
     }
 
-    // Lead (Runner >= 5): jagged syncopated electro-punk riff with Section B overdrive fills
+    // Lead (Runner >= 5): snarling fuzz-pedal punk guitar hook, rising higher in Section B
     const riffMap = isSectionB ? ANARCH_RIFF_B : ANARCH_RIFF_A;
     const riffIdx = riffMap[stepInBar];
+    const leadMult = isSectionB ? 2.0 : 1.5;
     if (riffIdx !== undefined) {
-      playAnarchRiffLead(ac, chord.notes[riffIdx] * 2, time, 0.14, buses.lead, isSectionB ? 0.11 : 0.1);
+      const freq = isSectionB ? chord.notes[riffIdx] * 2.0 : chord.notes[riffIdx];
+      playPunkFuzzLead(ac, freq, time, 0.16, buses.lead, isSectionB ? 0.098 : 0.092);
     } else if ((barIndex === 5 || barIndex === 7) && (stepInBar === 13 || stepInBar === 15)) {
-      const fillNote = stepInBar === 13 ? chord.notes[2] * 2 : chord.notes[4] * 2;
-      playAnarchRiffLead(ac, fillNote, time, 0.095, buses.lead, 0.115);
+      // Raw double-time fret shred into the turnaround
+      const fillFreq = (stepInBar === 13 ? chord.notes[3] : chord.notes[4]) * leadMult;
+      playPunkFuzzLead(ac, fillFreq, time, 0.1, buses.lead, 0.095);
     }
 
-    // 2. Opponent Infiltration Stems (Corp invading Anarch's E Phrygian space)
+    // 2. Opponent Infiltration Stems (Cold sterile Corp invading Anarch's punk space)
     if (stepInBar % 2 === 0) {
-      playClockTick(ac, time, buses.oppTick, 1040, 0.06);
+      playClockTick(ac, time, buses.oppTick, 1080, 0.06);
     }
     if (stepInBar % 4 === 0) {
       const corpGlass =
         barIndex === 4 || barIndex === 5
-          ? [880.00, 987.77, 1046.50, 1318.51] // A5, B5, C6, E6
-          : [659.25, 783.99, 987.77, 1046.50]; // E5, G5, B5, C6
-      playPluck(ac, corpGlass[Math.floor(stepInBar / 4) % 4], time, 0.26, buses.oppInfil, 'sine', true);
+          ? [880.00, 987.77, 1174.66, 1318.51] // A5, B5, D6, E6
+          : [659.25, 783.99, 987.77, 1174.66]; // E5, G5, B5, D6
+      playPluck(ac, corpGlass[Math.floor(stepInBar / 4) % 4], time, 0.24, buses.oppInfil, 'sine', true);
     }
     if (stepInBar % 2 === 1) {
-      const highAlarm = isSectionB ? 1046.50 : 987.77; // C6 in B, B5 in A
+      const highAlarm = isSectionB ? 1174.66 : 987.77; // D6 in B, B5 in A
       const alarmFreq = stepInBar % 4 === 1 ? highAlarm : 659.25; // E5
-      playAlarmSynth(ac, alarmFreq, time, buses.oppAlarm, 2000);
+      playAlarmSynth(ac, alarmFreq, time, buses.oppAlarm, 2100);
     }
 
-    // 3. Climax Kick (hard warehouse 4-on-the-floor + turnaround double slam)
-    if (stepInBar % 4 === 0 || ((barIndex === 3 || barIndex === 7) && stepInBar === 14)) {
-      playKick(ac, time, buses.climax, 135, 36);
+    // 3. Climax Drums (driving punk kick + raw backbeat snare on 2 & 4, not EDM 4-on-the-floor)
+    if (stepInBar === 0 || stepInBar === 6 || stepInBar === 8 || stepInBar === 10) {
+      playKick(ac, time, buses.climax, 130, 40);
+    }
+    if (stepInBar === 4 || stepInBar === 12 || (barIndex === 7 && (stepInBar === 14 || stepInBar === 15))) {
+      playPunkSnare(ac, time, buses.climax, barIndex === 7 && stepInBar >= 14 ? 0.14 : 0.18);
     }
   },
 };

@@ -445,74 +445,79 @@ export function playKotoPluck(
   pick.stop(time + 0.065);
 }
 
-/** Gritty dark saw/square pad with mid-range bite for underground Runner tracks. */
-export function playGrittyPad(
+const distortionCurves = new Map<number, Float32Array<ArrayBuffer>>();
+
+function getDistortionCurve(drive: number): Float32Array<ArrayBuffer> {
+  const cached = distortionCurves.get(drive);
+  if (cached) return cached;
+  const samples = 1024;
+  const curve = new Float32Array(new ArrayBuffer(samples * 4));
+  for (let i = 0; i < samples; i++) {
+    const x = (i * 2) / samples - 1;
+    curve[i] = Math.tanh(x * drive);
+  }
+  distortionCurves.set(drive, curve);
+  return curve;
+}
+
+/**
+ * Overdriven punk power chord (root + 5th + octave summed BEFORE WaveShaper
+ * so real intermodulation crunch happens), shaped through a guitar-cab filter.
+ */
+export function playPunkPowerChord(
   ac: AudioContext,
-  freqs: readonly number[],
+  rootFreq: number,
   time: number,
   dur: number,
   destNode: AudioNode,
+  palmMuted = false,
+  vol = 0.085,
 ): void {
-  freqs.forEach((f, i) => {
+  const preMix = ac.createGain();
+  preMix.gain.value = palmMuted ? 0.55 : 0.72;
+
+  const shaper = ac.createWaveShaper();
+  shaper.curve = getDistortionCurve(palmMuted ? 7 : 12);
+  shaper.oversample = '2x';
+
+  const hp = ac.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.setValueAtTime(130, time);
+
+  const cab = ac.createBiquadFilter();
+  cab.type = 'lowpass';
+  cab.Q.value = palmMuted ? 2.2 : 1.1;
+  cab.frequency.setValueAtTime(palmMuted ? 1150 : 2550, time);
+  cab.frequency.exponentialRampToValueAtTime(palmMuted ? 380 : 1450, time + dur);
+
+  const out = ac.createGain();
+  out.gain.setValueAtTime(0.001, time);
+  out.gain.linearRampToValueAtTime(vol, time + 0.006);
+  out.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  preMix.connect(shaper).connect(hp).connect(cab).connect(out).connect(destNode);
+
+  const partials = [
+    { mult: 1.0, detune: -5, type: 'sawtooth' as OscillatorType, level: 0.55 },
+    { mult: 1.498, detune: 6, type: 'sawtooth' as OscillatorType, level: 0.45 },
+    { mult: 2.0, detune: -8, type: 'sawtooth' as OscillatorType, level: 0.35 },
+  ];
+
+  for (const p of partials) {
     const osc = ac.createOscillator();
-    const filter = ac.createBiquadFilter();
-    const gain = ac.createGain();
-
-    osc.type = i % 2 === 0 ? 'sawtooth' : 'square';
-    osc.frequency.setValueAtTime(f, time);
-    osc.detune.setValueAtTime(i % 2 === 0 ? -5.5 : 5.5, time);
-
-    filter.type = 'lowpass';
-    filter.Q.value = 1.8;
-    filter.frequency.setValueAtTime(580, time);
-    filter.frequency.linearRampToValueAtTime(1350 + i * 90, time + dur * 0.4);
-    filter.frequency.linearRampToValueAtTime(520, time + dur);
-
-    gain.gain.setValueAtTime(0.0001, time);
-    gain.gain.linearRampToValueAtTime(0.022, time + 0.22);
-    gain.gain.setValueAtTime(0.022, time + dur - 0.35);
-    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-
-    osc.connect(filter).connect(gain).connect(destNode);
+    const g = ac.createGain();
+    osc.type = p.type;
+    osc.frequency.setValueAtTime(rootFreq * p.mult, time);
+    osc.detune.setValueAtTime(p.detune, time);
+    g.gain.value = p.level;
+    osc.connect(g).connect(preMix);
     osc.start(time);
-    osc.stop(time + dur + 0.05);
-  });
+    osc.stop(time + dur + 0.025);
+  }
 }
 
-/** Tight percussive dark-synth stab that gives 0-0 beds rhythmic attitude on small speakers. */
-export function playPunkStab(
-  ac: AudioContext,
-  freqs: readonly number[],
-  time: number,
-  dur: number,
-  destNode: AudioNode,
-  vol = 0.045,
-): void {
-  freqs.forEach((f, i) => {
-    const osc = ac.createOscillator();
-    const filter = ac.createBiquadFilter();
-    const gain = ac.createGain();
-
-    osc.type = i === 0 ? 'square' : 'sawtooth';
-    osc.frequency.setValueAtTime(f, time);
-
-    filter.type = 'lowpass';
-    filter.Q.value = 2.4;
-    filter.frequency.setValueAtTime(1900, time);
-    filter.frequency.exponentialRampToValueAtTime(420, time + dur);
-
-    gain.gain.setValueAtTime(0.001, time);
-    gain.gain.linearRampToValueAtTime(vol, time + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-
-    osc.connect(filter).connect(gain).connect(destNode);
-    osc.start(time);
-    osc.stop(time + dur + 0.02);
-  });
-}
-
-/** Resonant 303-inspired square+saw acid bass with aggressive filter squelch. */
-export function playAnarchAcidBass(
+/** Pick-driven overdriven punk bass with gnarly midrange amp crunch. */
+export function playPunkFuzzBass(
   ac: AudioContext,
   freq: number,
   time: number,
@@ -520,70 +525,123 @@ export function playAnarchAcidBass(
   destNode: AudioNode,
   accent = false,
 ): void {
-  const sub = ac.createOscillator();
-  const bite = ac.createOscillator();
-  const filter = ac.createBiquadFilter();
-  const gain = ac.createGain();
+  const preMix = ac.createGain();
+  preMix.gain.value = accent ? 0.95 : 0.75;
 
-  sub.type = 'square';
+  const sub = ac.createOscillator();
+  sub.type = 'sawtooth';
   sub.frequency.setValueAtTime(freq, time);
 
-  bite.type = 'sawtooth';
-  bite.frequency.setValueAtTime(freq * 2.0, time);
+  const grit = ac.createOscillator();
+  grit.type = 'triangle';
+  grit.frequency.setValueAtTime(freq * 2.0, time);
 
-  filter.type = 'lowpass';
-  filter.Q.value = accent ? 5.2 : 3.6;
-  filter.frequency.setValueAtTime(accent ? 1650 : 1150, time);
-  filter.frequency.exponentialRampToValueAtTime(220, time + dur);
+  const shaper = ac.createWaveShaper();
+  shaper.curve = getDistortionCurve(accent ? 8 : 5);
 
-  const subGain = ac.createGain();
-  subGain.gain.value = 0.72;
-  const biteGain = ac.createGain();
-  biteGain.gain.value = 0.38;
+  const cab = ac.createBiquadFilter();
+  cab.type = 'lowpass';
+  cab.Q.value = 1.6;
+  cab.frequency.setValueAtTime(accent ? 1450 : 1050, time);
+  cab.frequency.exponentialRampToValueAtTime(280, time + dur);
 
-  gain.gain.setValueAtTime(0.001, time);
-  gain.gain.linearRampToValueAtTime(accent ? 0.19 : 0.16, time + 0.01);
-  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+  const out = ac.createGain();
+  out.gain.setValueAtTime(0.001, time);
+  out.gain.linearRampToValueAtTime(accent ? 0.165 : 0.14, time + 0.007);
+  out.gain.exponentialRampToValueAtTime(0.0001, time + dur);
 
-  sub.connect(subGain).connect(filter);
-  bite.connect(biteGain).connect(filter);
-  filter.connect(gain).connect(destNode);
+  const sGain = ac.createGain();
+  sGain.gain.value = 0.8;
+  const gGain = ac.createGain();
+  gGain.gain.value = 0.45;
+
+  sub.connect(sGain).connect(preMix);
+  grit.connect(gGain).connect(preMix);
+  preMix.connect(shaper).connect(cab).connect(out).connect(destNode);
 
   sub.start(time);
-  bite.start(time);
-  sub.stop(time + dur + 0.02);
-  bite.stop(time + dur + 0.02);
+  grit.start(time);
+  sub.stop(time + dur + 0.025);
+  grit.stop(time + dur + 0.025);
 }
 
-/** Sharp, jagged electro-punk lead synth with slight pitch bite. */
-export function playAnarchRiffLead(
+/** Raw fuzz-pedal punk guitar lead with fret-bend attack and amp cab filter. */
+export function playPunkFuzzLead(
   ac: AudioContext,
   freq: number,
   time: number,
   dur: number,
   destNode: AudioNode,
-  vol = 0.105,
+  vol = 0.095,
 ): void {
-  const osc = ac.createOscillator();
-  const filter = ac.createBiquadFilter();
-  const gain = ac.createGain();
+  const preMix = ac.createGain();
+  preMix.gain.value = 0.85;
 
-  osc.type = 'sawtooth';
-  osc.frequency.setValueAtTime(freq * 0.985, time);
-  osc.frequency.exponentialRampToValueAtTime(freq, time + 0.018);
+  const shaper = ac.createWaveShaper();
+  shaper.curve = getDistortionCurve(14);
+  shaper.oversample = '2x';
 
-  filter.type = 'lowpass';
-  filter.Q.value = 2.6;
-  filter.frequency.setValueAtTime(2900, time);
-  filter.frequency.exponentialRampToValueAtTime(900, time + dur);
+  const mid = ac.createBiquadFilter();
+  mid.type = 'bandpass';
+  mid.frequency.setValueAtTime(1550, time);
+  mid.Q.value = 0.85;
 
-  gain.gain.setValueAtTime(0.001, time);
-  gain.gain.linearRampToValueAtTime(vol, time + 0.008);
-  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+  const out = ac.createGain();
+  out.gain.setValueAtTime(0.001, time);
+  out.gain.linearRampToValueAtTime(vol, time + 0.008);
+  out.gain.exponentialRampToValueAtTime(0.0001, time + dur);
 
-  osc.connect(filter).connect(gain).connect(destNode);
-  osc.start(time);
-  osc.stop(time + dur + 0.02);
+  preMix.connect(shaper).connect(mid).connect(out).connect(destNode);
+
+  [-7, 7].forEach(detune => {
+    const osc = ac.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq * 0.972, time);
+    osc.frequency.exponentialRampToValueAtTime(freq, time + 0.022);
+    osc.detune.setValueAtTime(detune, time);
+    osc.connect(preMix);
+    osc.start(time);
+    osc.stop(time + dur + 0.025);
+  });
+}
+
+/** Snappy garage-punk snare (filtered noise crack + punchy drum shell thump). */
+export function playPunkSnare(
+  ac: AudioContext,
+  time: number,
+  destNode: AudioNode,
+  vol = 0.17,
+): void {
+  const len = Math.floor(ac.sampleRate * 0.12);
+  const buffer = ac.createBuffer(1, len, ac.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+  const noise = ac.createBufferSource();
+  noise.buffer = buffer;
+
+  const bp = ac.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(1900, time);
+  bp.Q.value = 0.9;
+
+  const nGain = ac.createGain();
+  nGain.gain.setValueAtTime(vol, time);
+  nGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.11);
+
+  noise.connect(bp).connect(nGain).connect(destNode);
+  noise.start(time);
+
+  const shell = ac.createOscillator();
+  const sGain = ac.createGain();
+  shell.type = 'triangle';
+  shell.frequency.setValueAtTime(210, time);
+  shell.frequency.exponentialRampToValueAtTime(115, time + 0.055);
+  sGain.gain.setValueAtTime(vol * 0.7, time);
+  sGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.065);
+  shell.connect(sGain).connect(destNode);
+  shell.start(time);
+  shell.stop(time + 0.075);
 }
 
 
