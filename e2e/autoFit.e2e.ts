@@ -162,9 +162,9 @@ test('cards start larger on 1080p with a single-row rig, while narrower screens 
 
   // Shrink viewport to 1366x768: cards scale down and the rig falls back to the 2-row layout
   await page.setViewportSize({ width: 1366, height: 768 });
+  // Wait for ResizeObserver -> rAF auto-fit -> CSS glide to shrink cards (don't read on frame 0 before the glide starts)
+  await expect.poll(cardWidth).toBeLessThan(wideCardW - 20);
   await waitSettled();
-  const narrowCardW = await cardWidth();
-  expect(narrowCardW).toBeLessThan(wideCardW - 20);
   const [progTopNarrow, hwTopNarrow] = await rigTops();
   expect(hwTopNarrow).toBeGreaterThan(progTopNarrow + 40);
 
