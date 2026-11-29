@@ -69,14 +69,12 @@ describe('the approach toll, the next turn (class 2: a rezzed approach toll)', (
     expect([truth(board(1, 0, 2), 'runnerTurn'), holds(board(1, 0, 2), 'runnerTurn')]).toEqual(['holds', true]);
   });
 
-  // The engine asks both copies' prompts as the Runner approaches, each with the options it could pay then
-  // (corpCards.ts manegarmFlow), so after paying $5 to one the other still offers "pay" and the Runner goes to -$5: an
-  // engine bug (a cost is paid only with the means, 1.16.11b; tracker row, src/core is outside W0b). Its truth here is
-  // the rule's, not the oracle's, so the second line pins the walk alone
-  it('two copies, each its own toll: $5 and 3 clicks get in (one paid each way), $5 and 1 click do not', { timeout: T }, () => {
+  // Both copies ask as the Runner approaches; since X-04 (beta 51173bd, rules 1.16.1, 1.16.11b) an option that can no
+  // longer be paid in full is dropped when answered, so $5 pays one toll and the other ends the run, as the walk reads
+  it('two copies, each its own toll: $5 and 3 clicks get in (one paid each way), $5 and 1 click do not, $10 and 1 click do', { timeout: T }, () => {
     expect([truth(board(2, 5, 3), 'runnerTurn'), holds(board(2, 5, 3), 'runnerTurn')]).toEqual(['getsIn', false]);
-    expect(holds(board(2, 5, 1), 'runnerTurn')).toBe(true);
-    expect(holds(board(2, 10, 1), 'runnerTurn')).toBe(false);
+    expect([truth(board(2, 5, 1), 'runnerTurn'), holds(board(2, 5, 1), 'runnerTurn')]).toEqual(['holds', true]);
+    expect([truth(board(2, 10, 1), 'runnerTurn'), holds(board(2, 10, 1), 'runnerTurn')]).toEqual(['getsIn', false]);
   });
 
   it('an unrezzed Manegarm is not read (V4 corpMay: a rez before the approach, 6.9.4e): no toll gathered', () => {

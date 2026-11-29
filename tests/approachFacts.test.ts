@@ -61,6 +61,9 @@ describe('HoldFacts.approach (R-10d)', () => {
       for (const id of ids) if (id !== 'end') expect(Object.keys(u)).toContain(APPROACH_OPTIONS[id]);
     }
     expect(all?.options.map(o => o.id).sort()).toEqual([...Object.keys(APPROACH_OPTIONS), 'end'].sort());
+    // The entry's `unless` is the engine option's cost (X-04's `needs`, rules 1.16.11): the walk reads the entry, the
+    // engine checks the option; one number in two places, pinned equal
+    for (const o of all?.options ?? []) if (o.id !== 'end') expect({ id: o.id, needs: o.needs }).toEqual({ id: o.id, needs: { [APPROACH_OPTIONS[o.id]]: u[APPROACH_OPTIONS[o.id]] } });
     // Each id pays the alternative it names: with neither, only the end is offered
     expect(approachPrompt(code, u.clicks! + 1, u.credits! - 1)?.options.map(o => o.id).sort()).toEqual(['clicks', 'end']);
     expect(approachPrompt(code, u.clicks!, u.credits! - 1)?.options.map(o => o.id)).toEqual(['end']);
