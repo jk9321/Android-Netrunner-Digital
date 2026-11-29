@@ -507,6 +507,18 @@ describe('UI component smoke renders', () => {
     const rigHtml = renderToStaticMarkup(<RigView rig={state.runner.rig} />);
     expect(rigHtml).toContain('data-auto-fit-track=""');
     expect(rigHtml).toContain('Hardware (0)');
+    // Wide screens (1400px+) promote Programs | Hardware | Resources onto a single horizontal row
+    expect(rigHtml).toContain('min-[1400px]:flex-row');
+    expect(rigHtml).toContain('min-[1400px]:contents');
+
+    // When multiple buckets are populated, wide-row weights account for hosted cards alongside their host
+    const prog = state.runner.grip.pop()!;
+    const hosted = state.runner.grip.pop()!;
+    prog.hostedCards = [hosted];
+    state.runner.rig.programs.push(prog);
+    const multiRigHtml = renderToStaticMarkup(<RigView rig={state.runner.rig} />);
+    expect(multiRigHtml).toContain('--rig-wide-grow:1.65');
+    expect(multiRigHtml).toContain('--rig-wide-grow:1');
   });
 
   it('ActionBars splits common click actions + Play/End Turn into dock and contextual pickers into sidebar', () => {

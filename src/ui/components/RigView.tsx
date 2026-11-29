@@ -73,6 +73,11 @@ const RigCard: React.FC<{
   );
 };
 
+/** Width weight of a rig bucket so wide multi-bucket rows share horizontal space proportionally (hosted cards add a fit-sm column). */
+function bucketWeight(cards: CardInstance[]): number {
+  return cards.reduce((sum, c) => sum + ((c.hostedCards?.length ?? 0) > 0 ? 1.65 : 1), 0);
+}
+
 const Row: React.FC<{
   icon: React.ReactNode;
   label: string;
@@ -83,8 +88,8 @@ const Row: React.FC<{
   breaks?: (card: CardInstance) => IceSubtype[];
   className?: string;
   style?: React.CSSProperties;
-  /** Compact inline chip used when a sibling bucket (Hardware/Resources) has cards and this one is empty. */
-  compactEmpty?: boolean;
+  /** Compact inline chip for an empty bucket: 'always' when a sibling on the same row has cards, 'wide' when only a bucket on the 1400px+ single row has cards. */
+  compactEmpty?: false | 'always' | 'wide';
   canSeeSecrets?: boolean;
 }> = ({ icon, label, color, cards, onInspect, hostLabel, breaks, className = '', style, compactEmpty = false, canSeeSecrets }) => {
   const empty = cards.length === 0;
@@ -97,7 +102,7 @@ const Row: React.FC<{
     return map;
   }, [cards]);
 
-  if (empty && compactEmpty) {
+  if (empty && compactEmpty === 'always') {
     return (
       <div className={`shrink-0 flex flex-col gap-0.5 ${className}`} style={style}>
         <div className={`flex items-center gap-1 text-[11px] font-mono font-bold uppercase tracking-wider ${color}`}>
@@ -121,7 +126,13 @@ const Row: React.FC<{
         </span>
       </div>
       {empty ? (
-        <div className="flex gap-1.5 p-1 bg-black/40 rounded-[2px] border border-slate-800/80 items-center min-h-[2rem]">
+        <div
+          className={
+            compactEmpty === 'wide'
+              ? 'flex gap-1.5 p-1 bg-black/40 rounded-[2px] border border-slate-800/80 items-center min-h-[2rem] min-[1400px]:flex-1 min-[1400px]:justify-center min-[1400px]:px-3 min-[1400px]:py-1.5 min-[1400px]:bg-black/30 min-[1400px]:border-dashed whitespace-nowrap'
+              : 'flex gap-1.5 p-1 bg-black/40 rounded-[2px] border border-slate-800/80 items-center min-h-[2rem] min-[1400px]:flex-1'
+          }
+        >
           <span className="text-[11px] text-slate-400 italic m-auto">None</span>
         </div>
       ) : (
@@ -146,14 +157,71 @@ const Row: React.FC<{
 };
 
 export const RigView: React.FC<RigViewProps> = ({ rig, onInspectCard, aside, hostLabel, breaks, canSeeSecrets, mirrored = false }) => {
+  const progCount = rig.programs.length;
   const hwCount = rig.hardware.length;
   const resCount = rig.resources.length;
-  const bothPopulated = hwCount > 0 && resCount > 0;
+  const bothHwRes = hwCount > 0 && resCount > 0;
+  const anyPopulated = progCount > 0 || hwCount > 0 || resCount > 0;
+  const populatedBuckets = (progCount > 0 ? 1 : 0) + (hwCount > 0 ? 1 : 0) + (resCount > 0 ? 1 : 0);
+
+  const wideCompactClass = 'min-[1400px]:w-auto min-[1400px]:basis-auto min-[1400px]:grow-0 min-[1400px]:shrink-0';
+  const wideShareClass =
+    populatedBuckets >= 2
+      ? 'min-[1400px]:basis-0 min-[1400px]:shrink min-[1400px]:[flex-grow:var(--rig-wide-grow)]'
+      : 'min-[1400px]:basis-0 min-[1400px]:shrink min-[1400px]:grow';
+
+  const wideGrowStyle = (cards: CardInstance[]): React.CSSProperties | undefined =>
+    cards.length > 0 && populatedBuckets >= 2 ? ({ '--rig-wide-grow': bucketWeight(cards) } as React.CSSProperties) : undefined;
+
+  const hwResStyle = (cards: CardInstance[], count: number): React.CSSProperties | undefined => {
+    const style: Record<string, number> = {};
+    if (bothHwRes) style['--rig-sm-grow'] = count;
+    if (cards.length > 0 && populatedBuckets >= 2) style['--rig-wide-grow'] = bucketWeight(cards);
+    return Object.keys(style).length > 0 ? (style as React.CSSProperties) : undefined;
+  };
+
+  const programsClass =
+    progCount === 0
+      ? anyPopulated
+        ? wideCompactClass
+        : 'min-[1400px]:basis-0 min-[1400px]:shrink min-[1400px]:grow'
+      : wideShareClass;
+
+  const hwClass = [
+    bothHwRes
+      ? 'w-full sm:basis-0 sm:shrink sm:[flex-grow:var(--rig-sm-grow)]'
+      : hwCount === 0 && resCount > 0
+        ? 'w-full sm:w-auto'
+        : 'w-full sm:basis-0 sm:shrink sm:grow',
+    hwCount === 0 ? (anyPopulated ? wideCompactClass : 'min-[1400px]:basis-0 min-[1400px]:shrink min-[1400px]:grow') : wideShareClass,
+  ].join(' ');
+
+  const resClass = [
+    bothHwRes
+      ? 'w-full sm:basis-0 sm:shrink sm:[flex-grow:var(--rig-sm-grow)]'
+      : resCount === 0 && hwCount > 0
+        ? 'w-full sm:w-auto'
+        : 'w-full sm:basis-0 sm:shrink sm:grow',
+    resCount === 0 ? (anyPopulated ? wideCompactClass : 'min-[1400px]:basis-0 min-[1400px]:shrink min-[1400px]:grow') : wideShareClass,
+  ].join(' ');
+
   const programsRow = (
-    <Row icon={<Cpu className="w-3 h-3" />} label="Programs" color="text-cyber-neonCyan" cards={rig.programs} onInspect={onInspectCard} hostLabel={hostLabel} breaks={breaks} canSeeSecrets={canSeeSecrets} />
+    <Row
+      icon={<Cpu className="w-3 h-3" />}
+      label="Programs"
+      color="text-cyber-neonCyan"
+      cards={rig.programs}
+      onInspect={onInspectCard}
+      hostLabel={hostLabel}
+      breaks={breaks}
+      canSeeSecrets={canSeeSecrets}
+      compactEmpty={progCount === 0 && anyPopulated ? 'wide' : false}
+      className={programsClass}
+      style={wideGrowStyle(rig.programs)}
+    />
   );
   const hwResRow = (
-    <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 min-w-0">
+    <div className="flex flex-col sm:flex-row min-[1400px]:contents gap-1 sm:gap-2 min-w-0">
       <Row
         icon={<HardDrive className="w-3 h-3" />}
         label="Hardware"
@@ -162,9 +230,9 @@ export const RigView: React.FC<RigViewProps> = ({ rig, onInspectCard, aside, hos
         onInspect={onInspectCard}
         hostLabel={hostLabel}
         canSeeSecrets={canSeeSecrets}
-        compactEmpty={resCount > 0}
-        className={bothPopulated ? 'w-full sm:basis-0' : hwCount === 0 && resCount > 0 ? 'w-full sm:w-auto' : 'w-full sm:flex-1'}
-        style={bothPopulated ? { flexGrow: hwCount } : undefined}
+        compactEmpty={resCount > 0 ? 'always' : progCount > 0 ? 'wide' : false}
+        className={hwClass}
+        style={hwResStyle(rig.hardware, hwCount)}
       />
       <Row
         icon={<Users className="w-3 h-3" />}
@@ -174,14 +242,15 @@ export const RigView: React.FC<RigViewProps> = ({ rig, onInspectCard, aside, hos
         onInspect={onInspectCard}
         hostLabel={hostLabel}
         canSeeSecrets={canSeeSecrets}
-        compactEmpty={hwCount > 0}
-        className={bothPopulated ? 'w-full sm:basis-0' : resCount === 0 && hwCount > 0 ? 'w-full sm:w-auto' : 'w-full sm:flex-1'}
-        style={bothPopulated ? { flexGrow: resCount } : undefined}
+        compactEmpty={hwCount > 0 ? 'always' : progCount > 0 ? 'wide' : false}
+        className={resClass}
+        style={hwResStyle(rig.resources, resCount)}
       />
     </div>
   );
   return (
-    // Desktop: single row alongside aside, programs nearest the center line facing Corp ice, then hardware and resources sized to their contents.
+    // Wide desktop (1400px+): single row (Identity + Stack/Heap beside Programs | Hardware | Resources) so Corp ice gets maximum vertical room.
+    // Standard desktop / laptop (< 1400px): 2-row rig with Programs nearest the center line facing Corp ice, Hardware and Resources below.
     // Mobile (< sm): hardware and resources stack so neither gets squeezed on narrow screens.
     <div className="flex gap-2 min-w-0">
       {aside && (
@@ -190,10 +259,10 @@ export const RigView: React.FC<RigViewProps> = ({ rig, onInspectCard, aside, hos
           <div className="text-[11px] font-mono font-bold uppercase tracking-wider invisible select-none" aria-hidden="true">
             &nbsp;
           </div>
-          <div className="flex flex-col items-center gap-3 pt-[5px]">{aside}</div>
+          <div className="flex flex-col min-[1400px]:flex-row items-center min-[1400px]:items-end gap-3 min-[1400px]:gap-2 pt-[5px]">{aside}</div>
         </div>
       )}
-      <div className="flex flex-col gap-1 flex-1 min-w-0">
+      <div className="flex flex-col min-[1400px]:flex-row gap-1 min-[1400px]:gap-2 flex-1 min-w-0">
         {mirrored ? (
           <>
             {hwResRow}
