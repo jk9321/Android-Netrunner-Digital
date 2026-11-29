@@ -1,0 +1,62 @@
+/**
+ * R-C1 S item 4 (brief runner-rework/briefs/rc1-s-subroutine-text.md rev 1): the pinned faults, one commit each, each
+ * pinned here first (red on the move commit).
+ */
+import { describe, expect, it } from 'vitest';
+import { GameState, createCardInstance } from '../src/core';
+import { BLOCK, icePrice, tankDamage } from '../src/ai/runs';
+import { asSide, plan, withPricing } from '../src/ai/pricing';
+import { inDecision } from '../src/ai/handValues';
+import { newGame } from './helpers';
+
+const LIONSMANE = '36041';
+// Lionsmane's subroutines, in printed order
+const LION = [
+  { label: 'Do 2 net damage.', i: 0 },
+  { label: 'Do 2 net damage unless the Runner pays 3 [credit].', i: 1 },
+  { label: 'Do 2 net damage unless the Runner jacks out.', i: 2 },
+];
+
+function lionBoard(credits: number, grip: number): GameState {
+  const s = newGame(3);
+  s.turnNumber = 7;
+  s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+  s.runner.credits = credits;
+  s.runner.grip = s.runner.grip.slice(0, grip);
+  const ice = createCardInstance(s, LIONSMANE);
+  ice.isRezzed = true;
+  s.corp.servers.remote1 = { id: 'remote1', name: 'Server 1', isRemote: true, ice: [ice], root: [] };
+  return s;
+}
+
+const inRunner = <T,>(s: GameState, f: () => T): T => withPricing({ plan: { ...plan() } }, () => asSide('runner', () => inDecision(s, 'runner', f)));
+
+describe('F4: damage behind "unless" (rules 1.16.11b, 10.4.4)', () => {
+  // 1.16.11b: "[instructions] unless [player] [cost]": if the cost is paid the instructions are not resolved, otherwise
+  // they are. 10.4.4: more damage than the grip flatlines the Runner. "Unless the Runner pays M" is counted only when the
+  // Runner's credits are below M (the test the subroutine's price uses), and then the damage is forced; "unless the
+  // Runner jacks out" is counted (to get in, it must be taken) but chosen: more than the grip ends the run, no flatline.
+  it('Lionsmane at 9 credits, grip 5: the paid one is not counted, the jack-out one is; it survives', () => {
+    const s = lionBoard(9, 5);
+    expect(tankDamage(s, LION)).toEqual({ damage: 4, lethal: undefined, flatline: undefined });
+    const price = inRunner(s, () => icePrice(s, s.corp.servers.remote1.ice[0]));
+    expect(price.credits + price.value).toBeLessThan(BLOCK);
+  });
+
+  it('below the payment the paid one is forced damage: 1 credit, grip 3 is a flatline at the second subroutine', () => {
+    expect(tankDamage(lionBoard(1, 3), LION)).toEqual({ damage: 6, lethal: 1, flatline: 1 });
+  });
+
+  it('the jack-out one counts toward the tank getting through, never as a flatline', () => {
+    // 9 credits, grip 3: 2 forced, then 2 the Runner may refuse by jacking out: no way through, but no flatline
+    expect(tankDamage(lionBoard(9, 3), LION)).toEqual({ damage: 4, lethal: 2, flatline: undefined });
+    // 1 credit, grip 5: 4 forced, then 2 more: the Runner jacks out instead
+    expect(tankDamage(lionBoard(1, 5), LION)).toEqual({ damage: 6, lethal: 2, flatline: undefined });
+  });
+
+  it('"Do 1 net damage unless the Runner pays 2": counted at 1 credit, not at 2', () => {
+    const sub = [{ label: 'Do 1 net damage unless the Runner pays 2 [credit].', i: 0 }];
+    expect(tankDamage(lionBoard(1, 0), sub)).toEqual({ damage: 1, lethal: 0, flatline: 0 });
+    expect(tankDamage(lionBoard(2, 0), sub)).toEqual({ damage: 0, lethal: undefined, flatline: undefined });
+  });
+});

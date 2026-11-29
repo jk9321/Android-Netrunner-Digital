@@ -760,13 +760,15 @@ export function physarumCost(state: GameState, ice: CardInstance): number | unde
  * Cards a subroutine's damage takes from the grip when it resolves (net, meat or core; Vicsek's X is the Runner's tags),
  * with `tags` the Runner's tags by then (Doomscroll: "Do 2 net damage if the Runner has at least 2 tags", after its own
  * tag; Jaguarundi's "if the Runner is tagged"). Read from the facts. "End the run unless the Runner suffers N net
- * damage": a tank takes the damage (the run going on is why it tanks). Damage behind "unless the Runner pays" or
- * "unless the Runner jacks out" reads 0 (fault F4, its own commit).
+ * damage": a tank takes the damage (the run going on is why it tanks). A nested cost (rule 1.16.11b: the instructions
+ * resolve unless the cost is paid; R-C1 S fault F4): "unless the Runner pays M" is counted only when the Runner's
+ * `credits` are below M (the test its price uses), "unless the Runner jacks out" always (to get in, it must be taken;
+ * tankDamage reads it as chosen); any other "unless" (Thunderbolt's trash) reads 0.
  */
-function subroutineDamage(f: SubFacts, tags: number): number {
+function subroutineDamage(f: SubFacts, tags: number, credits: number): number {
   if (f.when?.kind === 'runnerTagsAtLeast' && tags < f.when.n) return 0;
   if (f.unless?.netDamage !== undefined) return f.unless.netDamage;
-  if (f.unless) return 0;
+  if (f.unless?.credits !== undefined ? credits >= f.unless.credits : f.unless && !f.unless.jackOut) return 0;
   const d = f.does.find(e => e.kind === 'damage');
   return !d ? 0 : d.n === 'runnerTags' ? tags : d.n;
 }
@@ -784,8 +786,8 @@ const subroutineTags = (f: SubFacts): number => {
  *
  * `flatline` (B4d (f), red team RT13): the first subroutine at which the damage the Runner cannot refuse is more than
  * the grip, the Runner flatlined (rules 1.7.2b, 10.4.4). Not `lethal` where the damage is the Runner's choice: "end the
- * run unless the Runner suffers N net damage" (Semak-samun) more than the grip ends the run instead, and no subroutine
- * after it resolves. Not from a BLOCK either: an end-the-run subroutine is no flatline. Known gap (RT8, none in the pool
+ * run unless the Runner suffers N net damage" (Semak-samun) or "N net damage unless the Runner jacks out" (Lionsmane;
+ * F4) more than the grip ends the run instead, and no subroutine after it resolves. Not from a BLOCK either: an end-the-run subroutine is no flatline. Known gap (RT8, none in the pool
  * today): a damage subroutine printed after an end-the-run one that will fire still counts, as the walk here does not
  * stop at an end-the-run subroutine.
  */
@@ -799,12 +801,12 @@ export function tankDamage(state: GameState, subs: readonly { label: string; i: 
   let ended = false;
   for (const p of [...subs].sort((a, b) => a.i - b.i)) {
     const f = subroutineFacts(p.label);
-    const d = subroutineDamage(f, tags);
+    const d = subroutineDamage(f, tags, state.runner.credits);
     damage += d;
     tags += subroutineTags(f);
     if (lethal === undefined && damage > grip) lethal = p.i;
     if (ended || flatline !== undefined) continue;
-    if (f.unless?.netDamage !== undefined && forced + d > grip) ended = true;
+    if ((f.unless?.netDamage !== undefined || f.unless?.jackOut) && forced + d > grip) ended = true;
     else if ((forced += d) > grip) flatline = p.i;
   }
   return { damage, lethal, flatline };
