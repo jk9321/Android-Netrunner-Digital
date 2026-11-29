@@ -326,6 +326,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
         <Suspense fallback={null}>
           <BulkImportModal
             saved={customDecks}
+            picker={[...DECKS, ...customDecks]}
             onClose={() => setBulkImporting(false)}
             onSave={decks => {
               setBulkImporting(false);

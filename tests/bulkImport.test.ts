@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysBetween, extractDeckRefs, fetchDecks, fetchDecksByDate, filterCandidates, isAlreadySaved, resetNrdbIndex } from '../src/beta/bulkImport';
+import { daysBetween, extractDeckRefs, fetchDecks, fetchDecksByDate, filterCandidates, isAlreadySaved, dropPickerDuplicates, resetNrdbIndex } from '../src/beta/bulkImport';
 
 // A tiny NetrunnerDB: two of our cards, one identity, and one card we lack
 const CARDS = [
@@ -72,6 +72,22 @@ describe('bulk NetrunnerDB import (beta tool)', () => {
     expect(filterCandidates(candidates, { side: 'corp' })).toEqual([]);
     expect(filterCandidates(candidates, { text: 'deck 2' }).map(c => c.ref.id)).toEqual(['2']);
     expect(isAlreadySaved(candidates[1], [{ name: 'Deck 1', identity: 'The Catalyst: Convention Breaker' }])).toBe(true);
+  });
+
+  it('skips decks with the same identity and card counts as a picker deck or an earlier one, ignoring name and order', async () => {
+    resetNrdbIndex();
+    const f = fakeFetch({
+      'decklist/1': [deck(1, { '30010': 1, '30001': 3 })], // same as the picker deck below, other name
+      'decklist/2': [deck(2, { '30010': 1, '30001': 2 })], // different count: kept
+      'decklist/3': [deck(3, { '30010': 1, '30001': 3, '99999': 2 })], // extra card we lack: kept
+      'decklist/4': [deck(4, { '30001': 2, '30010': 1 })], // copy of deck 2 in another order: skipped
+    });
+    const { candidates } = await fetchDecks(extractDeckRefs('1 2 3 4'), undefined, f);
+    const picker = [{ identity: 'The Catalyst: Convention Breaker', cards: { 'Sure Gamble': 3 } }];
+    const { kept, skipped } = dropPickerDuplicates(candidates, picker);
+    expect(kept.map(c => c.ref.id)).toEqual(['2', '3']);
+    expect(skipped).toBe(2);
+    expect(dropPickerDuplicates(candidates, []).skipped).toBe(1);
   });
 
   it('counts days inclusively and rejects a backwards range', async () => {
