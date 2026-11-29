@@ -1,3 +1,4 @@
+import { onFencedPath } from './helpers/pricing';
 import { describe, expect, it } from 'vitest';
 import { HeuristicRunnerAI } from '../src/ai';
 import { answerPrompt } from '../src/ai/prompts';
@@ -26,11 +27,13 @@ describe('Runner AI trojans', () => {
     [s, botulus] = runnerInstall(s, BOTULUS, ansel);
     s = runIntoFirstIce(s, 'remote-9');
     expect(s.activeRun?.encounter?.iceId).toBe(ansel);
-    const action = new HeuristicRunnerAI().chooseAction(s);
+    // R-C1 W2: run.ts's trojan policy (the fenced path, R-140). The walk breaks with a click (BIOROID_BREAK) and keeps the
+    // counter: remote-9 holds nothing, and a counter is priced above a click there
+    const action = onFencedPath(() => new HeuristicRunnerAI().chooseAction(s));
     expect(action).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: botulus });
     s = executeAction(s, action);
     // Ansel's third subroutine stops the steal: that one goes first
-    s = executeAction(s, answerPrompt(s, 'runner'));
+    s = executeAction(s, onFencedPath(() => answerPrompt(s, 'runner')));
     expect(s.activeRun!.encounter!.broken).toEqual([false, false, true]);
   });
 
@@ -91,11 +94,12 @@ describe('Runner AI trojans', () => {
     installIceForTest(s, ANSEL, 'remote-9');
     installProgramForTest(s, CLEAVER); // something for "Trash 1 installed Runner card" to hit
     s = runIntoFirstIce(s, 'remote-9');
+    // R-C1 W2: run.ts's bioroid order (the fenced path, R-140); the walk's first click is another subroutine
     const ai = new HeuristicRunnerAI();
-    let action = ai.chooseAction(s);
+    let action = onFencedPath(() => ai.chooseAction(s));
     expect(action).toMatchObject({ type: 'BIOROID_BREAK', subroutineIndex: 2 }); // cannot steal or trash
     s = executeAction(s, action);
-    action = ai.chooseAction(s);
+    action = onFencedPath(() => ai.chooseAction(s));
     expect(action).toMatchObject({ type: 'BIOROID_BREAK', subroutineIndex: 0 }); // trash an installed card
     s = executeAction(s, action);
     expect(s.activeRun!.encounter!.broken).toEqual([true, false, true]);

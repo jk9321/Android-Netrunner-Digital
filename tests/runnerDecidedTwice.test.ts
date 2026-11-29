@@ -89,7 +89,7 @@ describe('issue #59: a run priced past two bioroids by more clicks than are left
 
   // Passes when the Runner does not start a run on remote-1 that it then abandons after paying bioroid clicks: it
   // prices the bioroids' clicks together (the fix's place is R-B's choice), so it either gets in or does not run
-  it.fails('#59 T7, T8, T10: the Runner does not spend clicks on Brân and Bumi and then jack out', { timeout: 60_000 }, () => {
+  it('#59 T7, T8, T10: the Runner does not spend clicks on Brân and Bumi and then jack out', { timeout: 60_000 }, () => {
     for (const turn of [7, 8, 10]) {
       const runs = remoteRuns(59, turn);
       expect(
@@ -103,13 +103,28 @@ describe('issue #59: a run priced past two bioroids by more clicks than are left
   // B4b: remote-1's facedown card sits beside the rezzed Regolith Mining License, so the Runner knows it is an upgrade
   // (rules 3.3.1, 4.6.6e) and no longer runs there for it; the twin's Regolith is facedown and unseen, so the card is
   // again one that may be an agenda (at most one of the two, 4.6.6e) and the run the twin checks is still made.
-  it('#59 twin: with the clicks the price assumes the Runner runs remote-1, breaks both bioroids and gets in', { timeout: 60_000 }, () => {
-    const runs = remoteRuns(59, 7, s => {
-      s.runner.clicks += 2;
-      const asset = s.corp.servers['remote-1'].root.find(c => c.cardCode === '30071')!;
-      asset.isRezzed = false;
-      delete asset.runnerKnows;
-    });
+  // R-C1 W2 (coordinator's ruling 2, 2026-11-29): the root's other card is a Manegarm Skunkworks the Corp rezzes at the
+  // approach. Unknown to the Runner, the walk cannot see its toll coming (an unknown root upgrade: V4, CP2, tracker R-38):
+  // that board is a known failure. The twin is the same board with the Manegarm known (rezzed, so its toll is open)
+  const twin = (knownManegarm: boolean) => (s: GameState) => {
+    s.runner.clicks += 2;
+    const asset = s.corp.servers['remote-1'].root.find(c => c.cardCode === '30071')!;
+    asset.isRezzed = false;
+    delete asset.runnerKnows;
+    if (knownManegarm) {
+      const manegarm = s.corp.servers['remote-1'].root.find(c => c.cardCode === '30042')!;
+      manegarm.isRezzed = true;
+      manegarm.runnerKnows = true;
+    }
+  };
+  it('#59 twin: with the clicks the price assumes and the Manegarm known, the Runner runs remote-1, breaks both bioroids and gets in', { timeout: 60_000 }, () => {
+    const runs = remoteRuns(59, 7, twin(true));
+    expect(runs.length).toBeGreaterThan(0);
+    expect(runs.some(r => r.breaks > 0 && r.ended === 'successful')).toBe(true);
+    expect(runs.some(r => r.ended === 'jackedOut')).toBe(false);
+  });
+  it.fails('#59 twin, the Manegarm unknown (V4, R-38): the Runner runs remote-1, breaks both bioroids and gets in', { timeout: 60_000 }, () => {
+    const runs = remoteRuns(59, 7, twin(false));
     expect(runs.length).toBeGreaterThan(0);
     expect(runs.some(r => r.breaks > 0 && r.ended === 'successful')).toBe(true);
     expect(runs.some(r => r.ended === 'jackedOut')).toBe(false);

@@ -8,6 +8,9 @@ import { GameRunner } from '../src/ai/playout';
 import { asSide } from '../src/ai/pricing';
 import { answerPrompt } from '../src/ai/prompts';
 import { RunnerMemory, iceCreditNeed, iceCreditsAhead, runRestWorth, runScore } from '../src/ai/runs';
+import { runWorth } from '../src/ai/runner/read';
+import { runRest } from '../src/ai/runner/inRun';
+import { runLine } from '../src/ai/runner/runLine';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, startRunnerTurn } from './helpers';
 
 /**
@@ -37,16 +40,37 @@ interface TurnLog {
  * Plays from the board to the end of the Runner's turn with the Normal Runner and Corp. The runs are the last
  * runsThisTurn before the turn's end clears it (it only grows within a turn; a run's success is set on a later state).
  */
-function playTurn(state: GameState, runner: Observer = createAgent('runner', 'normal') as Observer): TurnLog {
+function playTurn(state: GameState, runner: Observer = createAgent('runner', 'normal') as Observer, see?: (a: GameAction, before: GameState) => void): TurnLog {
   const turn = state.turnNumber;
   const g = new GameRunner(structuredClone(state), { runner, corp: createAgent('corp', 'normal') });
   let runs = g.state.runsThisTurn;
   for (let k = 0; k < 3000 && g.state.turnNumber === turn && !g.state.winner; k++) {
     runner.observe?.(g.state);
+    const before = g.state;
     if (!g.step()) break;
+    if (g.last?.player === 'runner') see?.(g.last, before);
     if (g.state.runsThisTurn.length >= runs.length) runs = g.state.runsThisTurn;
   }
   return { end: g.state, runs };
+}
+
+/**
+ * R-C1 W2 (coordinator's ruling 4, 2026-11-29): the forced remote-9 run's breaks (ice code and subroutine indices) and
+ * whether it ended in a jack-out. All of remote-9's ice is rezzed and known at the run's start on the O3 boards.
+ */
+function forcedRunBreaks(s: GameState): { log: TurnLog; breaks: [string, number][]; jackedOut: boolean } {
+  const breaks: [string, number][] = [];
+  let jackedOut = false;
+  let open = true;
+  const start = executeAction(structuredClone(s), { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-9' });
+  const log = playTurn(start, undefined, (a, before) => {
+    if (!open || before.activeRun?.server !== 'remote-9') return void (open = open && !!before.activeRun);
+    const ice = before.activeRun.encounter ? before.corp.servers['remote-9'].ice.find(c => c.instanceId === before.activeRun!.encounter!.iceId) : undefined;
+    if (a.type === 'BIOROID_BREAK' && ice) for (const i of a.subroutineIndices ?? [a.subroutineIndex]) breaks.push([ice.cardCode, i]);
+    if (a.type === 'BREAK_SUBROUTINE' && ice) for (const i of a.subroutineIndices) breaks.push([ice.cardCode, i]);
+    if (a.type === 'JACK_OUT') jackedOut = true;
+  });
+  return { log, breaks, jackedOut };
 }
 
 /** The board with the Runner's run on `server` started (its click spent), then played to the turn's end. */
@@ -54,6 +78,8 @@ const forcedRun = (s: GameState, server: string): TurnLog => playTurn(executeAct
 
 const titles = (cards: GameState['corp']['servers'][string]['ice']) => cards.map(c => [cardDef(c).title, c.isRezzed]);
 const BRAN = '30039', BUMI = '35041', ANSEL2 = '36028', CARMEN = '30015', CLEAVER = '30006', MANEGARM = '30042', TITHE = '30073';
+/** The O3 boards' subroutines whose break saves damage (Bumi 1.0's "Do 1 core damage", Tithe's "Do 1 net damage"). */
+const SAVES_DAMAGE: [string, number][] = [['35041', 1], ['30073', 0]];
 const LUMINAL = '30036', PALISADE = '30072', HUB = '30070', CURUPIRA = '34015', JAILBREAK = '30028', REGOLITH = '30071';
 
 // ------------------------------------------------------------------------------------------------ R-14j: the O3 boards
@@ -100,7 +126,7 @@ describe('R-14j, the O3 red team boards (each fails on 0b9d44a as the red team f
     expect([s.runner.clicks, s.runner.credits]).toEqual([4, 4]);
   });
 
-  it.fails('manegarmBran: the Normal Runner does not choose a remote-9 run it cannot finish', () => {
+  it('manegarmBran: the Normal Runner does not choose a remote-9 run it cannot finish', () => {
     const pick = createAgent('runner', 'normal').chooseAction(structuredClone(manegarmBran()));
     expect(pick).not.toMatchObject({ type: 'INITIATE_RUN', targetServerId: 'remote-9' });
   });
@@ -125,7 +151,7 @@ describe('R-14j, the O3 red team boards (each fails on 0b9d44a as the red team f
     expect([s.runner.clicks, s.runner.credits]).toEqual([4, 20]);
   });
 
-  it.fails('ansel2Bran: a remote-9 run gets in', { timeout: 60_000 }, () => {
+  it('ansel2Bran: a remote-9 run gets in', { timeout: 60_000 }, () => {
     expect(gotIn(forcedRun(ansel2Bran(), 'remote-9'))).toBe(true);
   });
 
@@ -151,10 +177,14 @@ describe('R-14j, the O3 red team boards (each fails on 0b9d44a as the red team f
     expect([s.runner.clicks, s.runner.credits, s.runner.grip.length]).toEqual([4, 5, 1]);
   });
 
-  it.fails('jointBound: a remote-9 run gets in, with no flatline', { timeout: 60_000 }, () => {
-    const log = forcedRun(jointBound(), 'remote-9');
+  // R-C1 W2 (coordinator's ruling 4, 2026-11-29): re-pointed from "gets in" to the red team's fault itself. The walk tanks
+  // Tithe (its damage comes first), then jacks out of the facedown root card and spends the 3 clicks on open HQ and R&D
+  // (draws, runs HQ, runs R&D and steals Orbital Superiority on this board): no flatline, and no click or credit spent
+  // on the known ice followed by a jack-out with nothing for it (a break that saves damage is something for it)
+  it('jointBound: no flatline, and no break of a subroutine that costs nothing but the run followed by a jack-out', { timeout: 60_000 }, () => {
+    const { log, breaks, jackedOut } = forcedRunBreaks(jointBound());
     expect(log.end.winner).toBeFalsy();
-    expect(gotIn(log)).toBe(true);
+    if (jackedOut) expect(breaks.filter(([code, i]) => !SAVES_DAMAGE.some(([c, j]) => c === code && j === i))).toEqual([]);
   });
 
   // bumiBran (finding 3; the best line written first, as R-14j asks). Bumi 1.0 outer, Brân 1.0 inner, no programs, 5
@@ -176,14 +206,16 @@ describe('R-14j, the O3 red team boards (each fails on 0b9d44a as the red team f
     expect([s.runner.clicks, s.runner.credits, s.runner.grip.length]).toEqual([4, 5, 5]);
   });
 
-  it.fails('bumiBran: a remote-9 run gets in (Bumi\'s core damage clicked, its program trash let resolve, Brân\'s two run-enders clicked)', { timeout: 60_000 }, () => {
+  it('bumiBran: a remote-9 run gets in (Bumi\'s core damage clicked, its program trash let resolve, Brân\'s two run-enders clicked)', { timeout: 60_000 }, () => {
     expect(gotIn(forcedRun(bumiBran(), 'remote-9'))).toBe(true);
   });
 
-  it.fails('bumiBran at grip 0: a remote-9 run gets in, with no flatline', { timeout: 60_000 }, () => {
-    const log = forcedRun(bumiBran(0), 'remote-9');
+  // R-C1 W2 (ruling 4): re-pointed as jointBound. The walk clicks Bumi's core damage (at grip 0 it would flatline), lets
+  // the program trash resolve for nothing, jacks out before Brân and spends the 2 clicks on a draw and an HQ run
+  it('bumiBran at grip 0: no flatline, and no break of a subroutine that costs nothing but the run followed by a jack-out', { timeout: 60_000 }, () => {
+    const { log, breaks, jackedOut } = forcedRunBreaks(bumiBran(0));
     expect(log.end.winner).toBeFalsy();
-    expect(gotIn(log)).toBe(true);
+    if (jackedOut) expect(breaks.filter(([code, i]) => !SAVES_DAMAGE.some(([c, j]) => c === code && j === i))).toEqual([]);
   });
 
   it('bumiBran twin: Brân alone, the run gets in by its two run-enders', { timeout: 60_000 }, () => {
@@ -296,10 +328,17 @@ describe('R-14j, the O2 red team boards (guards: right on 0b9d44a)', () => {
   // AirbladeX (finding 4): AirbladeX with 3 hosted power counters ("Prevent 1 net damage. Use this ability only during a
   // run") and a grip of 2: all 3 damage is prevented (O2 probe C2: run successful, grip 5 at the turn's end). Today:
   // "damage". Prevention is an input of the walk's damage count (O2 coordinator's answer 4).
-  it('Semak-samun with AirbladeX at grip 2 guard: the Runner takes the damage (it continues)', { timeout: 60_000 }, () => {
-    const { at, runner } = toSemak(airbladeX);
+  // R-C1 W2 (coordinator's ruling 1, 2026-11-29): a known failure on the walk, tracker R-143. Reader 3 prices each answer's
+  // board with evaluate less its ice terms (S4a), and evaluate counts AirbladeX's counters twice (its entry's `runner`
+  // hook, counters x counterWorth, and addRigCard's countersWorth): spent to prevent the 3 damage it reads -12, against a
+  // breach of 11.1, so the walk ends. Turns with R-143's fix (the entry hooks), its own step after W2
+  it('Semak-samun with AirbladeX at grip 2 setup: grip 2, AirbladeX with 3 counters at the prompt', { timeout: 60_000 }, () => {
+    const { at } = toSemak(airbladeX);
     expect(at!.runner.grip.length).toBe(2);
     expect(at!.runner.rig.hardware.some(c => c.cardCode === '34022' && c.tokens.power === 3)).toBe(true);
+  });
+  it.fails('Semak-samun with AirbladeX at grip 2 guard: the Runner takes the damage (it continues)', { timeout: 60_000 }, () => {
+    const { at, runner } = toSemak(airbladeX);
     expect(runnerAnswer(at!, runner.memory)).toBe('damage');
   });
 });
@@ -331,11 +370,13 @@ describe('R-14j, Gemini\'s two runRestWorth boards', () => {
     expect(s.activeRun!.encounter!.boosts).toEqual({});
   });
 
-  it.fails('board 1: a boost bought for the outer encounter does not change the worth of the rest of the run', () => {
+  // R-C1 W2: re-pointed from runRestWorth to its successor, reader 3's run term (runner/inRun.ts runRest), board and
+  // expectation unchanged
+  it('board 1: a boost bought for the outer encounter does not change the worth of the rest of the run', () => {
     const { s, cleaver } = palisades();
     const boosted = structuredClone(s);
     boosted.activeRun!.encounter!.boosts = { [cleaver]: 1 };
-    expect(R(() => runRestWorth(boosted))).toBeCloseTo(R(() => runRestWorth(s)), 6);
+    expect(R(() => runRest(boosted, undefined, false))).toBeCloseTo(R(() => runRest(s, undefined, false)!), 6);
   });
 
   // Board 2: Tithe outer, Palisade inner (strength 4), a faceup Superconducting Hub in the root, Curupira (strength 1;
@@ -364,11 +405,15 @@ describe('R-14j, Gemini\'s two runRestWorth boards', () => {
     expect(R(() => iceCreditsAhead(titheCurupira(3)))).toBe(0);
   });
 
-  it.fails('board 2: with no counters and 0 credits the rest of the run is worth 0', () => {
-    expect(R(() => runRestWorth(titheCurupira(0)))).toBe(0);
+  // R-C1 W2: re-pointed from runRestWorth to reader 3's run term (runner/inRun.ts runRest). The walk's term holds Tithe's
+  // net damage still to resolve in this encounter (runRestWorth left the encounter under way out), so "worth 0" reads
+  // "worth no more than 0": no access is priced in (board unchanged; deviation listed in the hand-off)
+  it('board 2: with no counters and 0 credits the rest of the run is worth no more than 0', () => {
+    expect(R(() => runRest(titheCurupira(0), undefined, false))).toBeLessThanOrEqual(0);
   });
 
   it('board 2 twin: with 3 counters the bypass gets in and the rest of the run is worth more than 0', () => {
+    expect(R(() => runRest(titheCurupira(3), undefined, false))).toBeGreaterThan(0);
     expect(R(() => runRestWorth(titheCurupira(3)))).toBeGreaterThan(0);
   });
 });
@@ -397,8 +442,9 @@ describe('R-14k, a run event\'s server prompt is priced one click short', () => 
     expect(Number.isFinite(R(() => runScore(before, 'hq', {})))).toBe(true);
   });
 
-  it.fails('at the prompt, HQ is priced finite as it was before the play', () => {
-    expect(Number.isFinite(R(() => runScore(jailbreak().after, 'hq', {})))).toBe(true);
+  // R-C1 W2: re-pointed from runScore to its successor, reader 1 (runner/read.ts runWorth), board and expectation unchanged
+  it('at the prompt, HQ is priced finite as it was before the play', () => {
+    expect(Number.isFinite(R(() => runWorth(jailbreak().after, 'hq', {})))).toBe(true);
   });
 });
 
@@ -409,18 +455,23 @@ describe('R-14m, the Manegarm Skunkworks prompt weighs the server at the credits
   // nor Manegarm (trash 3 each) can then be trashed, so the access buys nothing and the right answer is "end". Today the
   // server is weighed at 7 credits and the Runner pays. Twin: at 8 credits paying leaves 3, the trash is paid, and "pay"
   // is right (today: pay).
-  const toToll = (credits: number): GameState => {
+  const toToll = (credits: number, loaded = 0): GameState => {
     const s = newGame();
     installCorpForTest(s, MANEGARM, 'remote-9', true);
-    installCorpForTest(s, REGOLITH, 'remote-9', true);
+    const reg = installCorpForTest(s, REGOLITH, 'remote-9', true);
+    if (loaded) s.corp.servers['remote-9'].root.find(c => c.instanceId === reg)!.tokens.credit = loaded;
     startRunnerTurn(s);
     s.runner.clicks = 2;
     s.runner.credits = credits;
-    const g = new GameRunner(executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-9' }), { runner: createAgent('runner', 'normal'), corp: createAgent('corp', 'normal') });
+    // The run is driven to the approach with plain CONTINUE_RUN (R-C1 W2: the agent may jack out first, and the pin is
+    // the toll prompt's answer, not the choice to go on)
+    let at = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-9' });
     for (let k = 0; k < 20; k++) {
-      const p = activePrompt(g.state);
-      if (p && 'source' in p && p.source.cardCode === MANEGARM) return g.state;
-      g.step();
+      const p = activePrompt(at);
+      if (p && 'source' in p && p.source.cardCode === MANEGARM) return at;
+      const go = getLegalActions(at, 'runner').find(a => a.type === 'CONTINUE_RUN');
+      if (!go) break;
+      at = executeAction(at, go);
     }
     throw new Error('no Manegarm prompt');
   };
@@ -433,12 +484,16 @@ describe('R-14m, the Manegarm Skunkworks prompt weighs the server at the credits
     expect(titles(s.corp.servers['remote-9'].root)).toEqual([['Manegarm Skunkworks', true], ['Regolith Mining License', true]]);
   });
 
-  it.fails('at 7 credits the Runner does not pay 5 to reach cards it then cannot trash', () => {
+  it('at 7 credits the Runner does not pay 5 to reach cards it then cannot trash', () => {
     expect(runnerAnswer(toToll(7))).not.toBe('pay');
+    expect(runnerAnswer(toToll(7, 15))).not.toBe('pay');
   });
 
+  // R-C1 W2: the twin's Regolith is loaded with the 15 credits its rez loads (installCorpForTest rezzes without the rez
+  // trigger, so it stood empty: worth nothing to the Corp, and the walk, which prices the trash by the credits it denies,
+  // rightly ends at 8 credits on the empty one). Expectation unchanged; the board change is listed in the hand-off
   it('twin: at 8 credits the Runner pays (3 left trashes Regolith)', () => {
-    expect(runnerAnswer(toToll(8))).toBe('pay');
+    expect(runnerAnswer(toToll(8, 15))).toBe('pay');
   });
 });
 
@@ -467,12 +522,30 @@ describe('R-73, Ballista\'s "Trash 1 installed program or end the run" is the Co
     expect(ballista(s, false)).toBeGreaterThan(0);
   });
 
-  it.fails('deal 1641 T18: with programs installed, Ballista still needs breaking to get past', () => {
-    expect(ballista(fixture('rez-set/deal-1641-t18-inst-42'), true)).toBeGreaterThan(0);
+  // R-C1 W2 (brief R-73): re-pointed from iceCreditNeed to the walk's line (runner/runLine.ts), board and expectation
+  // unchanged: with programs installed and no killer, the best line does not get past Ballista (the Corp's choice, 1.14.5).
+  // Deal 1601 T6's fixture stands at Ballista's subroutine prompt, which the walk does not read (mid-resolution); the
+  // line is asked at that encounter before its subroutines resolve
+  const ballistaLine = (s: GameState) => {
+    const b = structuredClone(s);
+    const ice = b.corp.servers[b.activeRun!.server].ice[b.activeRun!.icePosition!];
+    ice.isRezzed = true;
+    if (b.pendingPrompts.length) {
+      b.pendingPrompts = [];
+      b.activeRun!.encounter!.resolvingIndex = null;
+    }
+    return R(() => runLine(b, b.activeRun!.server, {}));
+  };
+  it('deal 1641 T18: with programs installed, Ballista still needs breaking to get past', () => {
+    const a = ballistaLine(fixture('rez-set/deal-1641-t18-inst-42'));
+    expect(a.refused).toBeUndefined();
+    expect(a.reaches).toBe(false);
   });
 
-  it.fails('deal 1601 T6: with programs installed, Ballista still needs breaking to get past', () => {
-    expect(ballista(fixture('run-answers/deal-1601-t6-30062'), true)).toBeGreaterThan(0);
+  it('deal 1601 T6: with programs installed, Ballista still needs breaking to get past', () => {
+    const a = ballistaLine(fixture('run-answers/deal-1601-t6-30062'));
+    expect(a.refused).toBeUndefined();
+    expect(a.reaches).toBe(false);
   });
 
   // Found row 72 b: at deal 1601 T6's Ballista prompt (Offworld Office in the root) the Corp once trashed a program and
@@ -509,7 +582,7 @@ describe('R-119, deal 1481: three cheap HQ runs a turn for nothing', () => {
   });
 
   for (const key of ['t4', 't5'] as const) {
-    it.fails(`deal 1481 ${key.toUpperCase()}: the Runner makes fewer than three HQ runs`, { timeout: 60_000 }, () => {
+    it(`deal 1481 ${key.toUpperCase()}: the Runner makes fewer than three HQ runs`, { timeout: 60_000 }, () => {
       const { state, runner } = at(key);
       expect(playTurn(state, runner).runs.filter(r => r.server === 'hq').length).toBeLessThan(3);
     });

@@ -47,11 +47,23 @@ const record = <T,>(fn: () => T): T => {
 };
 
 describe('R-C1 W2: the caller kind (runner/callers.ts)', () => {
-  it('commit 0: the table is empty, so every caller reads the walk at every step (play identical)', () => {
-    expect(callerRows).toEqual({ deciding: [], rollout: [], reply: [] });
+  it("commit 2: the reply row is B+ (the sample's first ranking and its run read the walk, later ones the fenced path, R-140); deciding and rollout read it everywhere", () => {
+    expect(callerRows).toEqual({ deciding: [], rollout: [], reply: ['laterRanking', 'laterRun'] });
     expect(pricing().caller).toBeNull();
     expect(walkReads('ranking')).toBe(true);
     expect(walkReads('run')).toBe(true);
+    for (const first of [true, false]) {
+      for (const kind of ['deciding', 'rollout'] as const) {
+        withPricing({ caller: callerFor(kind, first) }, () => {
+          expect(walkReads('ranking')).toBe(true);
+          expect(walkReads('run')).toBe(true);
+        });
+      }
+      withPricing({ caller: callerFor('reply', first) }, () => {
+        expect(walkReads('ranking')).toBe(first);
+        expect(walkReads('run')).toBe(first);
+      });
+    }
   });
 
   it("a rollout or deciding agent inside a reply's frame keeps the reply's caller (it inherits); a reply keeps its own", () => {

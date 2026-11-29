@@ -1,0 +1,126 @@
+import { GameAction, GameState, activePrompt, getLegalActions } from '../../core';
+import { runEventOptions, simulate, walkBoardTerms } from '../prompts';
+import { runRestWorth, type RunOptions, type RunnerMemory } from '../runs';
+import { walkReads } from './callers';
+import { runLine } from './runLine';
+import { translate, type LineAt } from './walkTranslate';
+
+/**
+ * R-C1 W2 commit 2, readers 2 and 3 (brief rc1-w2-readers-move.md 4.3; Rev 1 S4a, M1): the Runner's decisions inside a
+ * run read the walk, for the caller kinds whose table row reads it at a run (runner/callers.ts walkReads('run')); the
+ * rest take the fenced path (runner/run.ts runAction and prompts.ts's per-card answers, today's: tracker R-140).
+ *
+ *   walkRunAction  reader 2: at a decision of the run with no prompt, the walk asked from where the run stands, and its
+ *                  line's first step through W1's translator (runner/walkTranslate.ts); undefined (the fenced path) when
+ *                  the question is refused or the step has no legal action (a fact gap, counted)
+ *   runRest        reader 3's run term (S4a): what the rest of the run is worth from the board a prompt's answer leaves.
+ *                  The walk's worth where it asks; at a position it does not ask (a prompt open, a resolution under way:
+ *                  M1), each answer of that prompt simulated, the engine resolving the rest, and the walk asked from the
+ *                  board each leaves (the Runner's best, the Corp's worst for the Runner), to DEPTH prompts deep; the
+ *                  breach begun is the breach's term (runs.ts runRestWorth with no ice ahead, at full weight, today's)
+ *
+ * The prompt's answer itself is prompts.ts's generic chain (scoredAnswer) with this term (`walkAnswers`): each answer's
+ * board priced by the walk from the board it leaves, its hand terms kept, corpBoardValue's ice terms not added (S4a).
+ */
+
+/** The prompts deep the run term follows before it keeps today's term (a bound on work: M1's subroutine count). */
+const DEPTH = 4;
+/** The answers a prompt deep in the run term may have before it keeps today's term (a bound on work). */
+const MAX_ANSWERS = 12;
+
+/** What the in-run readers did (a measurement turns it on; play never reads it). */
+export const inRunStats = { on: false, asked: 0, refused: 0, gaps: 0, deep: 0 };
+const note = (k: 'asked' | 'refused' | 'gaps' | 'deep') => {
+  if (inRunStats.on) inRunStats[k]++;
+};
+
+/** The run under way's riders for the walk: its event's options, the engine's extra accesses, the Runner's own reads. */
+export function inRunOptions(state: GameState, memory: RunnerMemory | undefined, wary: boolean): RunOptions {
+  const run = state.activeRun!;
+  return { ...runEventOptions(run.eventCode ?? '', state), extraAccesses: run.extraAccesses, memory, wary };
+}
+
+/**
+ * The line last asked in a run, per Runner agent (its RunnerContext's holder): a prompt where the walk is not asked (a
+ * subroutine's prompt, a bypass offer) is answered by that line's step for it, as W1's judge plays a line (the step
+ * then off the line). Keyed by the run (turn, run count, server), so a later run never reads it.
+ */
+export interface LineHolder {
+  last?: { key: string; at: LineAt };
+}
+const runKey = (state: GameState) => `${state.turnNumber}|${state.runsThisTurn.length}|${state.activeRun?.server}`;
+
+/** Reader 2: the walk's next action in the run under way (no prompt open), or undefined for the fenced path. */
+export function walkRunAction(state: GameState, legal: GameAction[], memory: RunnerMemory | undefined, wary: boolean, holder?: LineHolder): GameAction | undefined {
+  const run = state.activeRun;
+  if (!run || !walkReads('run') || activePrompt(state)) return undefined;
+  note('asked');
+  const a = runLine(state, run.server, inRunOptions(state, memory, wary));
+  if (a.refused) {
+    note('refused');
+    return undefined;
+  }
+  const at = { line: a.line, rig: a.rig, plans: a.plans };
+  if (holder) holder.last = { key: runKey(state), at };
+  const t = translate(state, legal, at);
+  if (!t) note('gaps');
+  return t?.action;
+}
+
+/**
+ * Reader 3, the line's step: a Runner prompt in the run under way (before its breach) answered by the walk's step for it,
+ * from the walk asked here (an approach toll at the server) or the line last asked in this run; undefined when the line
+ * has no step for it (prompts.ts then prices each answer's board, S4a) or on the fenced path.
+ */
+export function walkPromptStep(state: GameState, memory: RunnerMemory | undefined, wary: boolean, holder?: LineHolder): GameAction | undefined {
+  const run = state.activeRun;
+  const prompt = activePrompt(state);
+  if (!run || !prompt || prompt.side !== 'runner' || run.breached || run.isSuccessful || run.phase === 'access' || !walkReads('run')) return undefined;
+  const legal = getLegalActions(state, 'runner');
+  const a = runLine(state, run.server, inRunOptions(state, memory, wary));
+  const last = holder?.last?.key === runKey(state) ? holder.last : undefined;
+  const at = !a.refused ? { line: a.line, rig: a.rig, plans: a.plans } : last?.at;
+  if (!at) return undefined;
+  const t = translate(state, legal, at);
+  if (!t?.step) return undefined;
+  // The step is played: off the line (a break step stays while its subroutines are still to break, as the judge's)
+  if (last && at === last.at && t.step.kind !== 'break') last.at = { ...at, line: at.line.filter(x => x !== t.step) };
+  return t.action;
+}
+
+/** Reader 3's run term from `state` (the board an answer leaves), or undefined on the fenced path. */
+export function runRest(state: GameState, memory: RunnerMemory | undefined, wary: boolean): number | undefined {
+  if (!walkReads('run')) return undefined;
+  return rest(state, memory, wary, 0);
+}
+
+/** Today's term where the walk is not asked past the bound (0.8 of runRestWorth, prompts.ts scoreOutcome's): counted. */
+const today = (state: GameState, memory: RunnerMemory | undefined, wary: boolean) => {
+  note('deep');
+  return 0.8 * runRestWorth(state, memory, wary);
+};
+
+function rest(state: GameState, memory: RunnerMemory | undefined, wary: boolean, depth: number): number {
+  const run = state.activeRun;
+  if (state.winner || !run || run.isJackedOut) return 0;
+  // The breach begun, or no ice left before it: the breach's term (no ice ahead, so no share of it is unsure)
+  if (run.phase === 'access' || run.breached || run.isSuccessful) return runRestWorth(state, memory, wary);
+  const a = runLine(state, run.server, inRunOptions(state, memory, wary), { line: false });
+  if (!a.refused) return Number.isFinite(a.worth) ? a.worth : today(state, memory, wary);
+  if (a.refused === 'past') return runRestWorth(state, memory, wary);
+  if (a.refused === 'over' || a.refused === 'otherServer') return 0;
+  // M1: a prompt open (inside a resolution or not): each answer played by the engine, the walk asked from its board
+  const prompt = activePrompt(state);
+  if (!prompt || depth >= DEPTH) return today(state, memory, wary);
+  const answers = getLegalActions(state, prompt.side).filter(x => x.type === 'RESOLVE_PROMPT');
+  if (!answers.length || answers.length > MAX_ANSWERS) return today(state, memory, wary);
+  const base = walkBoardTerms(state);
+  let best: number | undefined;
+  for (const x of answers) {
+    const next = simulate(state, x);
+    if (!next) continue;
+    const v = walkBoardTerms(next) - base + rest(next, memory, wary, depth + 1);
+    if (best === undefined || (prompt.side === 'runner' ? v > best : v < best)) best = v;
+  }
+  return best ?? today(state, memory, wary);
+}

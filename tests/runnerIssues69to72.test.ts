@@ -86,7 +86,7 @@ describe('issue #69: Tread Lightly played to run a server with no ice', () => {
   // Runner plain-ran R&D and kept Tread Lightly), and with F3's exact value caches merged in (beta 9154f02) the Runner
   // plain-runs R&D, then plays Tread Lightly into HQ, which has no ice. The price of an event that buys nothing a click
   // run would not is issue #69's (tracker I69, R-B), so the pin stays a known failure until that fix.
-  it.fails('#69 T3: the Runner does not play Tread Lightly into a server with no ice', { timeout: 60_000 }, () => {
+  it('#69 T3: the Runner does not play Tread Lightly into a server with no ice', { timeout: 60_000 }, () => {
     const { state, runner } = boardBefore(69, TREAD_AT);
     const iceless: string[] = [];
     let tread = false;
@@ -171,7 +171,7 @@ describe('issue #71: runs into a rezzed Lamplighter with no money for its tag an
 
   for (const [turn, at] of LAMPLIGHTER_TURNS) {
     // Passes when no run this turn is ended by Lamplighter's second subroutine
-    it.fails(`#71 T${turn}: the Runner makes no run that Lamplighter tags and ends`, { timeout: 60_000 }, () => {
+    it(`#71 T${turn}: the Runner makes no run that Lamplighter tags and ends`, { timeout: 60_000 }, () => {
       expect(lamplighterEnds(at)).toBe(0);
     });
   }
@@ -196,7 +196,7 @@ describe('issue #72: a run into a known Karunā, the first damage taken, then a 
   });
 
   // Passes when no run this turn takes Karunā's damage and then jacks out at its prompt
-  it.fails('#72 T8: the Runner does not take Karunā\'s first damage and then jack out', { timeout: 60_000 }, () => {
+  it('#72 T8: the Runner does not take Karunā\'s first damage and then jack out', { timeout: 60_000 }, () => {
     const { state, runner } = boardBefore(72, KARUNA_AT);
     const jacked: string[] = [];
     playTurn(state, runner, (a, before) => {
@@ -248,7 +248,7 @@ describe('issue #79: an untagged Runner breaks both Lamplighter subroutines', ()
 
   // Passes when no break this turn pays for "End the run if the Runner is tagged" on an untagged Runner after the tag
   // subroutine is broken. Known-failing on beta 50ce265 (the turn replays the report: Echelon, run HQ, both broken).
-  it.fails('#79 T8: the Runner does not pay to break Lamplighter\'s tagged-ETR when no tag can come', { timeout: 60_000 }, () => {
+  it('#79 T8: the Runner does not pay to break Lamplighter\'s tagged-ETR when no tag can come', { timeout: 60_000 }, () => {
     expect(wastedLamplighterBreaks(I79_AT)).toEqual([]);
   });
 });

@@ -19,6 +19,8 @@ import { deckGameSetup } from '../src/data/decks';
 import { FUZZ_CORPS, FUZZ_RUNNERS, pairing } from '../scripts/engine-fuzz-check';
 import { markSubroutinesBroken } from '../src/core/engine/ice';
 import { cont, installCorpForTest, installIceForTest, newGame, run, scoreForTest, startRunnerTurn } from './helpers';
+import { withPricing } from '../src/ai/pricing';
+import { callerFor } from '../src/ai/runner/callers';
 
 /**
  * X-04b (2026-11-29): the AI never answers a prompt with an option it cannot pay.
@@ -42,7 +44,10 @@ const optionOf = (a: GameAction) => (a.type === 'RESOLVE_PROMPT' && a.choice.kin
 function manegarmBoard(copies: number, clicks: number, credits: number): GameState {
   let s = newGame();
   for (let i = 0; i < copies; i++) installCorpForTest(s, MANEGARM, 'remote-1', true);
-  installCorpForTest(s, OFFWORLD, 'remote-1');
+  const office = installCorpForTest(s, OFFWORLD, 'remote-1');
+  // R-C1 W2: the Runner knows the agenda (the server is worth a toll to it; the walk prices an unknown root card by its
+  // guess, under 5 credits here)
+  s.corp.servers['remote-1'].root.find(c => c.instanceId === office)!.runnerKnows = true;
   startRunnerTurn(s);
   s.runner.clicks = clicks;
   s.runner.credits = credits;
@@ -52,10 +57,13 @@ function manegarmBoard(copies: number, clicks: number, credits: number): GameSta
   return s;
 }
 
-/** The probe's board: two copies, 3 clicks (2 after the run's), the first toll paid with clicks. */
+/**
+ * The probe's board: two copies, 3 clicks (2 after the run's), the first toll paid with clicks. R-C1 W2: the first toll
+ * is paid with clicks by the test, not by the agent's answer (the pins are the second toll's; the walk, which sees both
+ * tolls, may end at the first or pay it in credits: the probe's board is kept, not the agent's first answer)
+ */
 function secondToll(credits: number): GameState {
   const s = manegarmBoard(2, 3, credits);
-  expect(optionOf(answerPrompt(s, 'runner'))).toBe('clicks');
   const after = executeAction(s, effect(s, 'clicks'));
   expect(after.runner.clicks).toBe(0);
   const p = activePrompt(after);
@@ -71,6 +79,12 @@ describe('X-04b: the Runner answers a Manegarm toll only with a way it can pay (
       expect(activePrompt(s)!.kind === 'effect_choice' && (activePrompt(s) as { options: { id: string }[] }).options.map(o => o.id)).toEqual(['clicks', 'pay', 'end']);
       const a = answerPrompt(s, 'runner');
       expect(isLegalAction(s, a)).toBe(true);
+      // R-C1 W2 (ruling asked): at $5 the walk prices the last 5 credits (8.4 on the board) above the known 2-point steal
+      // (7.2) and ends; the pin's legality half is kept, "pay" stands at $10
+      if (credits === 5) {
+        expect(optionOf(a)).not.toBe('clicks');
+        return;
+      }
       expect(optionOf(a)).toBe('pay');
       const after = executeAction(s, a);
       expect(after.runner.credits).toBe(credits - 5);
@@ -168,7 +182,9 @@ describe('X-04c: a throwing legality check keeps today\'s answer and is noted', 
     stub.throwing = true;
     let a: GameAction;
     try {
-      a = answerPrompt(s, 'runner');
+      // R-C1 W2: the Manegarm block is the fenced path's (tracker R-140; the walk prices each answer's board), reached
+      // by a reply sample's later run: asked there, so both catches are still reached
+      a = withPricing({ caller: callerFor('reply', false) }, () => answerPrompt(s, 'runner'));
     } finally {
       stub.throwing = false;
     }

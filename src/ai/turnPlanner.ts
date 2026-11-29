@@ -79,6 +79,12 @@ export interface PlannerAI {
   runWorth?(state: GameState, serverId: string, sourceCode?: string): number;
   /** Credits that run is expected to spend getting in (plan.plannerRunCredits). */
   runCredits?(state: GameState, serverId: string, sourceCode?: string): number;
+  /**
+   * R-C1 W2 reader 4 (Rev 1 S8): the run asked from `state`, its worth and the board the rest of the turn plays on (its end
+   * put on `onto`: a run event's board after the card), each quantity priced once; null when the walk refuses (the run is
+   * not played), undefined on the fenced path (runWorth and runCredits, today's).
+   */
+  runOutcome?(state: GameState, serverId: string, sourceCode?: string, onto?: GameState): { worth: number; after: GameState } | null | undefined;
   /** The opponent's next turn played out from the end of this one, scored by `leaf` (plan.runnerReply, Corp). */
   reply?(state: GameState, leaf: (state: GameState) => number): number;
   /** The rest of this AI's last plan (one per agent, so a new game or a reloaded one starts without it). */
@@ -120,15 +126,22 @@ const clicksOf = (state: GameState, side: SideCode) => (side === 'corp' ? state.
 /** A playout's main-phase actions after the first, each with the position it was chosen in. */
 export type Line = { key: string; action: GameAction }[];
 
-/** A position as the planner tells them apart: the turn, clicks, credits and the cards in hand and play. */
-function positionKey(state: GameState, side: SideCode): string {
+/** A position as the planner tells them apart: the turn, clicks, credits and the cards in hand and play (exported for tests/positionKey.test.ts). */
+export function positionKey(state: GameState, side: SideCode): string {
   const p = side === 'corp' ? state.corp : state.runner;
   const hand = side === 'corp' ? state.corp.hq : state.runner.grip;
   const board =
     side === 'corp'
       ? Object.values(state.corp.servers).map(s => s.id + ':' + [...s.ice, ...s.root].map(c => c.instanceId + (c.isRezzed ? 'r' : '') + (c.advancementCounters ?? 0)).join(','))
       : [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].map(c => c.instanceId);
-  return `${state.id}|${state.turnNumber}|${p.clicks}|${p.credits}|${hand.map(c => c.instanceId).join(',')}|${board.join(';')}|${state.corp.score}|${state.runner.score}`;
+  const key = `${state.id}|${state.turnNumber}|${p.clicks}|${p.credits}|${hand.map(c => c.instanceId).join(',')}|${board.join(';')}|${state.corp.score}|${state.runner.score}`;
+  if (side === 'corp') return key;
+  // R-C1 W2 (the seam table's positionKey row): the Runner's plan is followed only from the position it planned, and a
+  // run's worth now reads the tags, the rig's counters, the Corp's credits and the ice with its rez state (the walk's
+  // inputs), so they are in the Runner's key; the Corp's key is unchanged
+  const counters = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].map(c => Object.entries(c.tokens ?? {}).filter(([, n]) => n).map(([t, n]) => `${t}${n}`).join('.'));
+  const ice = Object.values(state.corp.servers).map(s => s.id + ':' + s.ice.map(c => c.instanceId + (c.isRezzed ? 'r' : '')).join(','));
+  return `${key}|${state.runner.tags}|${counters.join(';')}|${state.corp.credits}|${ice.join(';')}`;
 }
 
 /** Plans of AIs that keep none of their own (tests). */
@@ -200,10 +213,16 @@ export function playout(start: GameState, side: SideCode, first: GameAction, ai:
   const runStarted = (after: GameState): GameState | null => {
     if (ran || !ai.runWorth || !after.activeRun) return null;
     ran = true;
-    const worth = ai.runWorth(mainBefore, after.activeRun.server, mainCard);
-    if (!Number.isFinite(worth)) return null;
     // runScore charges the run's clicks (one, and any the card's own options count); here they are the plan's
     const clicks = Math.max(1, clicksOf(mainBefore, 'runner') - clicksOf(after, 'runner'));
+    const out = ai.runOutcome?.(mainBefore, after.activeRun.server, mainCard, after);
+    if (out === null) return null;
+    if (out) {
+      bonus += out.worth + clicks * runClick(mainBefore);
+      return out.after;
+    }
+    const worth = ai.runWorth(mainBefore, after.activeRun.server, mainCard);
+    if (!Number.isFinite(worth)) return null;
     bonus += worth + clicks * runClick(mainBefore);
     // plan.plannerRunCredits (Gemini's second audit): the rest of the turn can't spend what the run will
     const spent = ai.runCredits ? ai.runCredits(after, after.activeRun.server, mainCard) : 0;
@@ -214,6 +233,12 @@ export function playout(start: GameState, side: SideCode, first: GameAction, ai:
       // Not played out: the run's click spent, its expected worth (net of its credits) added
       if (ran || !ai.runWorth) return null;
       ran = true;
+      const out = ai.runOutcome?.(state, action.targetServerId);
+      if (out === null) return null;
+      if (out) {
+        bonus += out.worth + runClick(state); // the run's own click is the plan's, as below; the line's later clicks are in both (S8)
+        return out.after;
+      }
       const worth = ai.runWorth(state, action.targetServerId);
       if (!Number.isFinite(worth)) return null;
       bonus += worth + runClick(state); // runScore charges the click; here the click is the plan's

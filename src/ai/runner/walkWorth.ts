@@ -15,7 +15,8 @@
  *   rig cards        runnerEffect for a card trashed (runBypasses' price of a card used up; trashedCardCost where the
  *                    entry has none), SUB_RULES' "to the grip" price for a card bounced (Lethe: a reinstall, not a loss)
  *   labels           SUB_RULES' price of each effect the walk cannot carry (knownSubroutineCost, 2 when unknown)
- *   the breach       serverValue on the end board (its pool, tags, rig and the Corp's credits; the grip it holds), the
+ *   the breach       serverValue on the end board (its pool, tags, rig and the Corp's credits; the grip it holds; its purse
+ *                    for the access's steal and trash costs, Rev 1 S2: BreachRest.purse), the
  *                    rig's extra accesses less their cost (breachAccesses), the success credits and bonus, as runScore
  *   unknown ice      today's policy, unchanged (D4): icePrice's credits and value and unrezzedDamageRisk for each unrezzed
  *                    ice ahead (rezTax's share), runScore's wasted-credit share
@@ -86,6 +87,8 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
   const budget = (options.poolLocked ? 0 : runBudget(state)) + (options.bonusCredits ?? 0);
   const canRez = state.corp.credits >= (options.rezTax ? 4 : 1);
   const from = q.entry.kind === 'start' ? sv.ice.length - 1 : q.entry.pos;
+  // The waste term: a second named D4 approximation (Rev 1 S4b; D2's allowed list), iceCreditNeed of the rezzed ice
+  // outward of an unrezzed one the Corp can rez, per ice and not the walk's line; V8 (CP2) walks known unrezzed ice
   let paidOutside = 0;
   for (let i = from; i >= 0; i--) {
     const ice = sv.ice[i];
@@ -108,8 +111,32 @@ function labelPrice(state: GameState, label: string): number {
   return (sublabel ? knownSubroutineCost(state, sublabel) : undefined) ?? 2;
 }
 
+/**
+ * An end board's worth by its parts, each priced once by its owner (the table above). R-C1 W2 (Rev 1 S8): the planner's
+ * playout reads the parts, so a quantity the rest of the turn's board carries (credits, cards, tags, counters, rig cards)
+ * is priced by the playout's leaf and not again here (runner/read.ts runOutcome).
+ */
+export interface EndParts {
+  breach: number;
+  money: number;
+  clicks: number;
+  damage: number;
+  tags: number;
+  counters: number;
+  lostCards: number;
+  labels: number;
+  /** The unknown ice's outside price (lost and the wasted credits' spend). */
+  outside: number;
+}
+
 /** The worth of an end board: the question's constants (`state`, `q`, `options`, the outside price) and its fields only. */
 export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard): number {
+  const p = endParts(state, q, options, outside, pool0, e);
+  return p.breach - p.money - p.clicks - p.damage - p.tags - p.counters - p.lostCards - p.labels - p.outside;
+}
+
+/** endWorth's parts (EndParts). */
+export function endParts(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard): EndParts {
   const first = q.first;
   const rig = q.rig;
   let breach = 0;
@@ -124,7 +151,10 @@ export function endWorth(state: GameState, q: RunnerQuestion, options: RunOption
       corp: { ...state.corp, credits: e.corp },
     };
     const extra = breachAccesses(state, id);
-    breach = serverValue(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, undefined, e.grip) - extra.cost;
+    // Rev 1 S2: the access reads the end board's purse (the pool and run-only credits the line left, its clicks), so the
+    // line's spend is charged once, here in the worth, not again by accessCredits' per-ice subtraction
+    const purse = { pool: e.pool, runOnly: e.fund + e.hosted + e.stealth, clicks: e.clicks };
+    breach = serverValue(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }, e.grip) - extra.cost;
     const gained = options.successCredits ?? 0;
     breach += (options.successBonus ?? 0) + (gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained);
   }
@@ -147,11 +177,16 @@ export function endWorth(state: GameState, q: RunnerQuestion, options: RunOption
   let lostCards = 0;
   for (const i of e.gone) {
     if (e.bounced.includes(i)) lostCards += 0.5 * trashedCardCost(state) + 1;
-    else lostCards += runnerEffect(state, rig[i].cardCode, rig[i]) ?? trashedCardCost(state);
+    // The card as it leaves, its counters the end board's (AirbladeX "when it is empty, trash it": its spent counters
+    // are priced above, so the card's own worth, which is its counters, is not priced again; RULE-ONE-OWNER)
+    else {
+      const gone = { ...rig[i], tokens: { ...rig[i].tokens, virus: e.virus[i], power: e.power[i] } };
+      lostCards += runnerEffect(state, gone.cardCode, gone) ?? trashedCardCost(state);
+    }
   }
   let labels = 0;
   for (const l of e.labels) labels += labelPrice(state, l);
-  return breach - money - clicks - damage - tags - counters - lostCards - labels - outside.lost - (outside.waste > 0 ? spendCost(state, outside.waste) : 0);
+  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outside.lost + (outside.waste > 0 ? spendCost(state, outside.waste) : 0) };
 }
 
 /** A flatline (10.4.4): the game lost. */

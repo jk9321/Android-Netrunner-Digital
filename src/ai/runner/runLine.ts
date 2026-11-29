@@ -25,7 +25,7 @@ import { Traversal } from '../walk/traversal';
 import type { BoardMark, LineStep, Reading, WalkPlan, WalkState } from '../walk/traversal';
 import { gatherRun } from './walkView';
 import type { Refusal, RunnerQuestion } from './walkView';
-import { endWorth, flatlineLoss, outsidePrice } from './walkWorth';
+import { endParts, endWorth, flatlineLoss, outsidePrice, type EndParts } from './walkWorth';
 import type { EndBoard, Outside } from './walkWorth';
 
 /** The Runner's walk state: the traversal's, the pool and the end board's fields the walk does not carry. */
@@ -66,8 +66,9 @@ export interface Lined {
 const LINED: Algebra<Lined> = {
   of: (v, end) => ({ v, line: [], end }),
   value: x => x.v,
-  // Ties keep the way found first, so the line is the same on every run of the pass
-  runner: (a, b) => (b.v > a.v ? b : a),
+  // Ties keep the way found first, so the line is the same on every run of the pass; a tie between going on and jacking
+  // out here (the traversal folds the jack-out second) goes to the jack-out (R-C1 W2: the run ends the same, now, 6.9.4c)
+  runner: (a, b) => (b.v > a.v || (b.v === a.v && b.line[0]?.kind === 'jack' && a.line[0]?.kind !== 'jack') ? b : a),
   corp: (a, b) => (b.v < a.v ? b : a),
   // Diviner's chance (row 17): the value is the mix; the line goes on with the run going on, the end board with it
   chance: (p, yes, no) => (p <= 0 ? no : p >= 1 ? yes : { v: p * yes.v + (1 - p) * no.v, line: no.line, end: no.end }),
@@ -186,6 +187,10 @@ export interface Asked {
   rig: string[];
   plans: Record<string, WalkPlan[]>;
   refused?: Refusal;
+  /** The best line's end board by its worth's parts (the line pass, the owners' worth): the playout's reading (Rev 1 S8). */
+  parts?: EndParts;
+  /** The clicks the run had at its start (the question's, R-14k): with the end board's, what the line spent (S8). */
+  startClicks?: number;
 }
 
 export interface LineOptions {
@@ -213,6 +218,25 @@ function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number
  * options (RunOptions, as runScore takes them). The best line's worth, whether it breaches, the line and its end board.
  */
 export function runLine(state: GameState, server: string, options: RunOptions = {}, opts: LineOptions = {}): Asked {
+  // Window of Opportunity (C7, M8), planning: a rezzed ice is derezzed as the run begins, so the walk is asked once per
+  // candidate with that ice derezzed (known to the Runner, 1.12.5: priced outside as a known unrezzed ice, today's
+  // policy, V8), and with none; the best of them. In the run the derez is its prompt's (reader 3)
+  if (options.derezOne && !state.activeRun) {
+    const rest = { ...options, derezOne: false };
+    let best = askRun(state, server, rest, opts);
+    for (const c of state.corp.servers[server]?.ice ?? []) {
+      if (!c.isRezzed) continue;
+      const sv = state.corp.servers[server];
+      const derezzed: GameState = { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server]: { ...sv, ice: sv.ice.map(x => (x === c ? { ...x, isRezzed: false, runnerKnows: true } : x)) } } } };
+      const a = askRun(derezzed, server, rest, opts);
+      if (a.worth > best.worth) best = a;
+    }
+    return best;
+  }
+  return askRun(state, server, options, opts);
+}
+
+function askRun(state: GameState, server: string, options: RunOptions, opts: LineOptions): Asked {
   const q = gatherRun(state, server, options);
   if (typeof q === 'string') return { worth: -Infinity, reaches: false, first: null, line: [], end: null, rig: [], plans: {}, refused: q };
   const rig = q.rig.map(c => c.instanceId);
@@ -224,7 +248,8 @@ export function runLine(state: GameState, server: string, options: RunOptions = 
   if (opts.line === false) return { worth: value, reaches: false, first: null, line: [], end: null, rig, plans: q.board.plans };
   const lined = ask(q, LINED, worth, loss, start);
   if (lined.v !== value && !(Number.isNaN(lined.v) && Number.isNaN(value))) throw new Error(`runner walk: the line pass (${lined.v}) differs from the search (${value})`);
-  return { worth: value, reaches: lined.end?.kind === 'breach', first: lined.line.length ? JSON.stringify(lined.line[0]) : null, line: lined.line, end: lined.end, rig, plans: q.board.plans };
+  const parts = lined.end && !opts.worth ? endParts(state, q, options, outside, start.pool, lined.end) : undefined;
+  return { worth: value, reaches: lined.end?.kind === 'breach', first: lined.line.length ? JSON.stringify(lined.line[0]) : null, line: lined.line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, ...(parts ? { parts } : {}) };
 }
 
 /**

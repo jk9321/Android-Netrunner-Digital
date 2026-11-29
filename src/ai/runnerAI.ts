@@ -8,7 +8,7 @@ import type { HeuristicOptions } from './corpAI';
 import { asSide, nudge, tuning } from './synergy';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
-import { RunnerMemory, chainReactionBonus, runCreditSpend, needsBiggerHand, runScore, runShortfall, serverValue, spendCost } from './runs';
+import { RunnerMemory, chainReactionBonus, needsBiggerHand, runScore, serverValue, spendCost } from './runs';
 import { RATES } from './valueModel';
 import { inDecision } from './handValues';
 import { plan, withPricing } from './pricing';
@@ -16,7 +16,14 @@ import { CARDS } from './cards';
 import { RunnerContext, runnerDecide, runnerOffTurn } from './runner/core';
 import { RUNNER_TERMS } from './runner/terms';
 import { honestPromptAnswer } from './runner/prompt';
-import { type CallerKind, callerFor } from './runner/callers';
+import { type CallerKind, callerFor, walkReads } from './runner/callers';
+import { type RunAsk, bestServer, fencedRunCredits, rankRuns, runOutcome, runWorth, shortfall } from './runner/read';
+import type { LineHolder } from './runner/inRun';
+// The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
+import './runner/ports';
+
+/** The actions planTurn may leave out of its first k (turnPlanner.ts planTurn's `open`): the bound's k-th never reads them. */
+const BOUND_LEAVES_OUT = new Set<GameAction['type']>(['END_TURN', 'START_TURN', 'GAIN_CREDIT']);
 
 // Read when called, not built at load: a list built here once read runs.ts's constants before they were set (this module
 // loaded inside runs.ts's import cycle then; ai-trojans-load, tests/trojansLoad.test.ts). It is now in the cycle
@@ -52,6 +59,8 @@ export class HeuristicRunnerAI implements Agent {
   /** Which Runner this is (runner/callers.ts), and the rankings it has made from runner/core.ts runnerDecide (a reply's index in its sample). */
   private readonly caller: CallerKind;
   private rankings = 0;
+  /** The walk's line last asked in a run (runner/inRun.ts LineHolder): reader 3's step at a prompt. */
+  private readonly walkLine: LineHolder = {};
 
   constructor(options: RunnerOptions = {}) {
     this.synergy = options.synergy ?? true;
@@ -104,6 +113,8 @@ export class HeuristicRunnerAI implements Agent {
       view: this.planner ? 'dealt' : 'given',
       memory: this.memory,
       remember: s => this.remember(s),
+      wary: this.synergy && tuning.wary,
+      walkLine: this.walkLine,
       prompt: s => this.promptAnswer(s),
       counted: readWriteFullShuffle,
       noteCounted: true,
@@ -154,7 +165,7 @@ export class HeuristicRunnerAI implements Agent {
       state,
       'runner',
       ranked,
-      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runWorth: (s, id, code) => runScore(s, id, code ? { ...runEventOptions(code, s), ...options } : options), runCredits: (s, id, code) => runCreditSpend(s, id, code ? runEventOptions(code, s) : {}), memory: this.planMemory, known: this.memory },
+      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runWorth: (s, id, code) => runWorth(s, id, code ? { ...runEventOptions(code, s), ...options } : options), runCredits: (s, id, code) => fencedRunCredits(s, id, code ? runEventOptions(code, s) : {}), runOutcome: (s, id, code, onto) => runOutcome(s, id, code ? { ...runEventOptions(code, s), ...options } : options, onto), memory: this.planMemory, known: this.memory },
       this.synergy,
     );
   }
@@ -171,19 +182,46 @@ export class HeuristicRunnerAI implements Agent {
       // read the view too; the raw state left here and in scoreMain reads only the Runner's own cards and open counters
       const view = this.ownView(state);
       const before = evaluate(view, 'runner');
-      // Nowhere worth running and breakers missing: dig for them
-      this.digForBreakers =
-        rigCoverage(state.runner.rig.programs).covered.size < 3 &&
-        !legal.some(a => a.type === 'INITIATE_RUN' && runScore(view, a.targetServerId, { memory: this.memory, wary: this.synergy && tuning.wary }) > 0);
+      const actions = [...legal, ...makeRoomInstalls(state)];
+      // Deck-aware nudge: small, and only for moves the AI would consider anyway
+      const scored = (action: GameAction) => {
+        let score = this.scoreMain(state, action, before, view);
+        if (this.synergy && Number.isFinite(score) && action.type !== 'END_TURN') score += nudge(view, 'runner', action).bonus;
+        return { action, score };
+      };
+      const short = rigCoverage(state.runner.rig.programs).covered.size < 3;
+      if (!walkReads('ranking')) {
+        // R-140, the fenced path (the reply's later rankings): today's ranking, runScore per run, the dig check apart
+        // Nowhere worth running and breakers missing: dig for them
+        this.digForBreakers = short && !legal.some(a => a.type === 'INITIATE_RUN' && runScore(view, a.targetServerId, { memory: this.memory, wary: this.synergy && tuning.wary }) > 0);
+        this.savingFor = this.synergy ? saveUpTarget(view, this.memory) : null;
+        return actions.map(scored).sort((a, b) => b.score - a.score);
+      }
+      // Reader 1 (C6, S6, M10): the runs asked once each, through the bound, after the other actions (scored with no dig
+      // first: the dig only raises a draw, so the bound's k-th is no higher than the ranking's); the dig check reads the
+      // same asks, the worth less Chain Reaction's bonus (no more than the worth without it: a named reading, M10)
+      this.digForBreakers = false;
       this.savingFor = this.synergy ? saveUpTarget(view, this.memory) : null;
-      return [...legal, ...makeRoomInstalls(state)]
-        .map(action => {
-          let score = this.scoreMain(state, action, before, view);
-          // Deck-aware nudge: small, and only for moves the AI would consider anyway
-          if (this.synergy && Number.isFinite(score) && action.type !== 'END_TURN') score += nudge(view, 'runner', action).bonus;
-          return { action, score };
-        })
-        .sort((a, b) => b.score - a.score);
+      const isRun = (a: GameAction) => a.type === 'INITIATE_RUN';
+      const rows = actions.map(action => (isRun(action) ? { action, score: -Infinity } : scored(action)));
+      const runs = rows.filter(r => r.action.type === 'INITIATE_RUN');
+      const asks: RunAsk[] = runs.map(r => {
+        const id = (r.action as Extract<GameAction, { type: 'INITIATE_RUN' }>).targetServerId;
+        return { server: id, options: { memory: this.memory, wary: this.synergy && tuning.wary, successBonus: chainReactionBonus(view, id) }, extra: this.synergy ? nudge(view, 'runner', r.action).bonus : 0 };
+      });
+      const others = rows.filter(r => !isRun(r.action) && !BOUND_LEAVES_OUT.has(r.action.type)).map(r => r.score);
+      const rated = rankRuns(view, asks, others);
+      runs.forEach((r, i) => (r.score = rated[i].score));
+      if (short) {
+        // A run the bound left unasked is asked here only if its ceiling could be worth running
+        this.digForBreakers = !asks.some((a, i) => {
+          const bonus = a.options.successBonus ?? 0;
+          if (rated[i].exact) return rated[i].score - a.extra - bonus > 0;
+          return rated[i].score - a.extra - bonus > 0 && runWorth(view, a.server, a.options) - bonus > 0;
+        });
+        if (this.digForBreakers) for (const r of rows) if (r.action.type === 'DRAW_CARD') r.score = scored(r.action).score;
+      }
+      return rows.sort((a, b) => b.score - a.score);
     }));
   }
 
@@ -225,6 +263,7 @@ export class HeuristicRunnerAI implements Agent {
       case 'END_TURN':
         return RUNNER_TERMS.endTurn;
       case 'INITIATE_RUN':
+        // R-140, the fenced path only (the walk's ranking asks its runs through runner/read.ts rankRuns)
         // Chain Reaction: a run on a central it still needs is worth a share of the play, if it succeeds
         return runScore(view, action.targetServerId, { memory: this.memory, wary: this.synergy && tuning.wary, successBonus: chainReactionBonus(view, action.targetServerId) });
       case 'REMOVE_TAG':
@@ -241,7 +280,7 @@ export class HeuristicRunnerAI implements Agent {
     const paid = state.runner.credits - after.runner.credits;
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
       const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory, wary: this.synergy && tuning.wary };
-      const best = Math.max(...prompt.options.map(o => runScore(view, o.id, options)));
+      const best = bestServer(view, prompt.options.map(o => o.id), () => options).worth; // reader 1, the best alone (C6)
       // Jailbreak draws a card if successful (its run entry's successDraws, priced here at RATES.drawnCard)
       return best - spendCost(state, paid) + (options.successDraws ? options.successDraws * RATES.drawnCard : 0);
     }
@@ -258,13 +297,13 @@ export class HeuristicRunnerAI implements Agent {
       const ask = activePrompt(ready);
       if (ask?.kind === 'effect_choice' && ask.options.every(o => ready.corp.servers[o.id])) {
         const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory, wary: this.synergy && tuning.wary };
-        const best = Math.max(...ask.options.map(o => runScore({ ...ready, runner: { ...ready.runner, clicks: state.runner.clicks } }, o.id, options)));
+        const best = bestServer({ ...ready, runner: { ...ready.runner, clicks: state.runner.clicks } }, ask.options.map(o => o.id), () => options).worth;
         const install = evaluate(ready, 'runner') - evaluate(after, 'runner');
         return best + install - spendCost(state, paid);
       }
     }
     if (!state.activeRun && after.activeRun) {
-      return runScore(view, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state), memory: this.memory, wary: this.synergy && tuning.wary }) - spendCost(state, paid) + RUNNER_TERMS.runCard;
+      return runWorth(view, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state), memory: this.memory, wary: this.synergy && tuning.wary }) - spendCost(state, paid) + RUNNER_TERMS.runCard;
     }
 
     // Follow our own prompts (Lie Low, Scrounge, Madani) a few steps
@@ -335,9 +374,10 @@ export function makeRoomInstalls(state: GameState): GameAction[] {
 function saveUpTarget(state: GameState, memory: RunnerMemory): string | null {
   let best: string | null = null;
   let bestValue = RUNNER_TERMS.saveUpWorthFloor;
+  const cap = RUNNER_TERMS.saveUpShortfallCap;
   for (const id of Object.keys(state.corp.servers)) {
-    const short = runShortfall(state, id);
-    if (short === null || short <= 0 || short > RUNNER_TERMS.saveUpShortfallCap) continue;
+    const short = shortfall(state, id, cap); // reader 1 (M2); the fenced path: runShortfall
+    if (short === null || short <= 0 || short > cap) continue;
     const value = serverValue(state, id, 0, memory, tuning.wary);
     if (value >= bestValue) {
       best = id;

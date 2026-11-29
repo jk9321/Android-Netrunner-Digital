@@ -7,7 +7,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createCardInstance, type GameState } from '../src/core';
-import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
+import { readFileSync } from 'node:fs';
+import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
+import { serverValue } from '../src/ai/runs';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import '../src/ai';
 import { runLine } from '../src/ai/runner/runLine';
@@ -160,5 +162,48 @@ describe('R-C1 W2 commit 1: the bypass modes fit the masks (R-139 guard)', () =>
     const trimmed = (n: number) => ({ ...s, runner: { ...s.runner, rig: { ...s.runner.rig, programs: s.runner.rig.programs.slice(0, n) } } });
     expect(fits(15)).toHaveLength(1);
     expect(() => fits(16)).toThrow(/bypass modes/);
+  });
+});
+
+/**
+ * R-C1 W2 commit 2, Rev 1 S2: the walk's breach reads the end board's purse (BreachRest.purse), so the line's spend is
+ * charged once. The red team's probe board (adversarial/2026-11-29-rc1-w2/probe-access-credits.test.ts): Palisade
+ * (30072) before Regolith Mining License (30071, trash 3, 15 credits on it), the Runner with one breaker (30006).
+ */
+function regolith(credits: number): GameState {
+  const s = newGame(3);
+  startRunnerTurn(s);
+  s.turnNumber = 7;
+  s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+  installIceForTest(s, '30072', 'remote1', true);
+  installCorpForTest(s, '30071', 'remote1', true);
+  installProgramForTest(s, '30006');
+  s.corp.servers.remote1.root[0].tokens = { credit: 15 };
+  s.runner.credits = credits;
+  s.runner.clicks = 4;
+  return s;
+}
+
+describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () => {
+  // At $7 and $8 the trash is affordable on the line's purse (3 credits left after the break and more), so the line
+  // breaches; before S2 the ice was charged again and the trash read unaffordable. At $6 the line still declines, by its
+  // own prices and not the double charge: the breach, 4.57 on the purse, is worth less than spending 3 of 6 credits
+  // (spendCost 4.73) and the run's click; serverValue on the purse is pinned there instead
+  it("at 7 and 8 credits the walk's line breaches the Regolith remote; at 6 the access reads the purse, not the ice again", () => {
+    for (const credits of [7, 8]) expect(honest(() => runLine(regolith(credits), 'remote1')).reaches, `$${credits}`).toBe(true);
+    const six = regolith(6);
+    const left = { ...six, runner: { ...six.runner, credits: 3, clicks: 3 } };
+    const purse = honest(() => serverValue(left, 'remote1', 0, undefined, false, { purse: { pool: 3, runOnly: 0, clicks: 3 } }));
+    expect(purse).toBeGreaterThan(4);
+    expect(honest(() => serverValue(left, 'remote1'))).toBe(0);
+  });
+
+  it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e)", () => {
+    const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
+    expect(Object.keys(golden).length).toBeGreaterThan(20);
+    for (const [f, row] of Object.entries(golden)) {
+      const s = JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8'));
+      for (const [id, v] of Object.entries(row)) expect(asSide('runner', () => serverValue(s, id, 0, undefined, true)), `${f} ${id}`).toBe(v);
+    }
   });
 });

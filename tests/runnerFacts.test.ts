@@ -113,6 +113,11 @@ describe('the golden boards (leg 1c)', () => {
     return { ...rest, rankMainActions: [...ranked].sort((x, y) => y.score - x.score) };
   };
   const B3BLive = (live: string[]) => live.filter(k => k !== 'trojanHostValue');
+  // R-C1 W2 commit 2 (reader 1): the ranking's runs and run events read the walk (runner/read.ts), so rankMainActions moves
+  // on the boards with a run, a run event or a Trojan's install beside a run (recorded on the branch,
+  // tests/fixtures/w2/golden-rank.json); every other reader stays, and the golden file is not edited
+  const W2_RANK: Record<string, { readers?: unknown; twin?: unknown }> = JSON.parse(readFileSync(new URL('./fixtures/w2/golden-rank.json', import.meta.url), 'utf8'));
+  const w2 = (part: 'readers' | 'twin', name: string, r: Record<string, any>) => (W2_RANK[name]?.[part] ? { ...r, rankMainActions: W2_RANK[name][part] } : r);
   for (const [i, want] of (GOLDEN.boards as any[]).entries()) {
     it(`${want.case} / ${want.branch}: every reader gives the golden number`, () => {
       const got = asFile(golden[i]);
@@ -120,8 +125,8 @@ describe('the golden boards (leg 1c)', () => {
       got.twin = lessDraws(got.twin);
       expect(got.board).toEqual(want.board);
       const name = `${want.case} / ${want.branch}`;
-      const readers = w0b('readers', name, { ...B3B(want.readers), ...F108[name] });
-      const twin = w0b('twin', name, { ...B3B(want.twin), ...B4B_TWIN[name] });
+      const readers = w2('readers', name, w0b('readers', name, { ...B3B(want.readers), ...F108[name] }));
+      const twin = w2('twin', name, w0b('twin', name, { ...B3B(want.twin), ...B4B_TWIN[name] }));
       expect(got.readers).toEqual(readers);
       expect(got.twin).toEqual(twin);
       // W0b: where the moved needs make the board and its twin read alike (or apart), serverHold leaves (or joins) the
