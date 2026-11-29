@@ -309,7 +309,7 @@ describe('AI code health (audit guards)', () => {
     const READS: [file: string, line: string, why: string][] = [
       ['corp/rez.ts', 'if (!run || run.icePosition === null) return null;', `countedRez: ${REZ_WINDOW}`],
       ['corp/rez.ts', 'if (!run || !server || run.icePosition === null) return null;', `matchPointRez: ${REZ_WINDOW}`],
-      ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? null;', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}`],
+      ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? (tolls.length ? -1 : null);', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}; with no position and an approach toll ahead, past the last ice (R-C1 W0b commit 2)`],
       ['corp/hold.ts', 'sv.ice[run.icePosition ?? -1]?.instanceId && isLegalAction', `runQuestion's paidAnotherWay: ${REZ_WINDOW}, and the rez's legality is asked`],
       ['corp/hold.ts', 'from = run.icePosition === null ? -1 : Math.min(run.icePosition, sv.ice.length) - 1;', 'runStands, the Movement Phase or an empty position: icePosition - 1 is the next ice inward either way'],
       ['corp/hold.ts', 'from = run.icePosition ?? -1;', "runStands' encounter: an empty position takes the Movement branch before it"],
@@ -959,10 +959,13 @@ describe('AI code health (audit guards)', () => {
   // BypassCard, WalkBoard.bypasses and firstIce, the use and encounter state with their keys, spendUse, fitMasks, the line
   // hook, less runTarget's price, the `bypassed` flag and the skipped list; runs.ts + 23, runFirstIceUses): corp/ 4,183,
   // src/ai 18,250
-  it('keeps src/ai/corp at or under 4,183 lines and src/ai at or under 18,250 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-runner-w0b)', () => {
+  // Then + 69, corp/ + 69 (ai-runner-w0b commit 2, row 106 a: hold.ts's approach toll at 6.9.4g, serverTolls, the
+  // targets' and questions' `approach`, atServer and meets (the encounter's toll code shared), runQuestion from past the
+  // last ice and runStands' three settles reading a toll ahead, the usefulness tests): corp/ 4,252, src/ai 18,319
+  it('keeps src/ai/corp at or under 4,252 lines and src/ai at or under 18,319 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-runner-w0b)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
-    const CORP_CAP = 4183;
-    const AI_CAP = 18250;
+    const CORP_CAP = 4252;
+    const AI_CAP = 18319;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     const all = aiFiles().reduce((n, f) => n + lines(f), 0);

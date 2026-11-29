@@ -61,8 +61,15 @@ describe('the golden boards (leg 1c)', () => {
   // (Laser Pointer, Fransofia at 15, Malandragem's counter: 0, the bypass costs no credits; Curupira with 3 counters: one
   // barrier bypassed, 3; with 6: both, 0); `holds`, `budget` and `rez` stay, and so does every other reader and board.
   // The once-per-turn flag set: the next turn has the use again (0), this turn not (unchanged). The file is not edited.
-  const W0B: Record<'readers' | 'twin', Record<string, number>> = {
+  // R-C1 W0b commit 2, class 2 (row 106 a): the walk reads Manegarm's approach toll at 6.9.4g, so on its boards `need`
+  // rises by the toll the Runner pays, its cheaper way: [this turn, the next turn] (2 clicks on the next turn, 2 in
+  // earned credits; this turn 2 where the clicks cover it, else the 5 credits; a twin is the next branch's board, so two
+  // twins move too); `holds` and every other reader stay.
+  const W0B: Record<'readers' | 'twin', Record<string, number | [number, number]>> = {
     readers: {
+      'Manegarm Skunkworks / rezzed, clicks cover it': [2, 2],
+      'Manegarm Skunkworks / rezzed, 2 clicks: credits': [5, 2],
+      'Manegarm Skunkworks / rezzed, neither': [5, 2],
       'Malandragem / counter, strength 3 ice, flag unset': 0,
       'Curupira / 3 counters': 3,
       'Curupira / 6 counters': 0,
@@ -72,6 +79,8 @@ describe('the golden boards (leg 1c)', () => {
       'Fransofia Ward / Corp 15 credits': 0,
     },
     twin: {
+      'Manegarm Skunkworks / rezzed, 2 clicks: credits': [2, 2],
+      'Manegarm Skunkworks / rezzed, neither': [5, 2],
       'Malandragem / counter, its once-per-turn flag set': 0,
       'Malandragem / counter, ice of strength 4 (does not fit)': 0,
       'Curupira / 2 counters': 3,
@@ -87,8 +96,9 @@ describe('the golden boards (leg 1c)', () => {
     const next = part === 'readers' ? W0B_NEXT_ONLY[name] : undefined;
     if (need === undefined && next === undefined) return r;
     const out = { ...r };
-    if (need !== undefined) out.serverHold = { ...r.serverHold, need };
-    out.serverHoldNextTurn = { ...r.serverHoldNextTurn, need: need ?? next };
+    const [now, later] = Array.isArray(need) ? need : [need, need ?? next];
+    if (now !== undefined) out.serverHold = { ...r.serverHold, need: now };
+    out.serverHoldNextTurn = { ...r.serverHoldNextTurn, need: later };
     return out;
   };
   const r4 = (x: number) => Math.round(x * 1e4) / 1e4;

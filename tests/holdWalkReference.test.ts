@@ -24,6 +24,7 @@ import { BypassCard, Walk, WalkBoard, WalkIce, WalkPlan, WalkState, WalkTarget, 
 import { TurnFrom, nextTurn, runnerEarnings } from '../src/ai/nextTurnMoney';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { SubEffect, SubFacts, bioroidBreakClicks, subroutineFacts } from '../src/ai/runs';
+import type { TollFacts } from '../src/ai/cards/types';
 import { CARDS } from '../src/ai/cards';
 import { asSide, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
@@ -99,7 +100,7 @@ class Brute {
   }
 
   private approach(ws: S, j: number, pos: number): boolean {
-    if (pos < 0) return j + 1 >= this.targets.length || this.beforeRun({ ...ws, fund: 0, gone: sorted([...ws.gone, ...ws.mayfly]), mayfly: [] }, j + 1);
+    if (pos < 0) return this.atServer(ws, j, 0);
     const ice = this.targets[j].ice[pos];
     const next: Next = w => this.approach(w, j, pos - 1);
     const end: Next = w => this.ended(w, j);
@@ -117,6 +118,19 @@ class Brute {
       return next(ws);
     }
     return this.encounter(ws, ice, next, end);
+  }
+
+  /**
+   * 6.9.4g (R-C1 W0b commit 2): the server's approach tolls, read here from the board (its rezzed root cards with an
+   * approach toll; none once the run under way has approached it), each in turn, then the breach.
+   */
+  private atServer(ws: S, j: number, k: number): boolean {
+    const server = this.targets[j].server;
+    const run = this.state.activeRun;
+    const root = run?.server === server && run.serverApproached ? [] : (this.state.corp.servers[server]?.root ?? []);
+    const tolls = root.flatMap(c => (c.isRezzed && CARDS[c.cardCode]?.holdFacts?.approach?.toll ? [CARDS[c.cardCode].holdFacts!.approach!] : []));
+    if (k < tolls.length) return this.toll(ws, tolls[k], w => this.atServer(w, j, k + 1), w => this.ended(w, j));
+    return j + 1 >= this.targets.length || this.beforeRun({ ...ws, fund: 0, gone: sorted([...ws.gone, ...ws.mayfly]), mayfly: [] }, j + 1);
   }
 
   private rezzed(ws: S, ice: WalkIce, next: Next, end: Next): boolean {
@@ -181,7 +195,12 @@ class Brute {
 
   private tolls(ws: S, ice: WalkIce, then: Next, end: Next): boolean {
     const e = ice.encounterFacts;
-    if (!e || ice.broken || (e.threatAtLeast !== undefined && threatLevel(this.state) < e.threatAtLeast)) return then(ws);
+    if (!e || ice.broken) return then(ws);
+    return this.toll(ws, e, then, end);
+  }
+
+  private toll(ws: S, e: TollFacts, then: Next, end: Next): boolean {
+    if (e.threatAtLeast !== undefined && threatLevel(this.state) < e.threatAtLeast) return then(ws);
     const w0 = e.loses ? { ...ws, pool: Math.max(0, ws.pool - e.loses) } : ws;
     if (!e.toll) return then(w0);
     const t = e.toll;
@@ -529,6 +548,25 @@ describe('the hold walk against a brute force of the same model (brief section 6
       s.corp.score = Math.floor(r() * 5);
     };
     const { compared, reached, misses, held, holdsAsked } = check(20261129, 2000, undefined, false, dress);
+    expect(compared).toBeGreaterThan(1500);
+    expect(Math.min(reached, compared - reached)).toBeGreaterThan(compared / 10);
+    expect(Math.min(held, holdsAsked - held)).toBeGreaterThan(holdsAsked / 20);
+    expect(misses).toEqual([]);
+  }, 600_000);
+
+  // R-C1 W0b commit 2 (row 106 a): the approach toll at 6.9.4g against the reference's own (read from the board's root):
+  // Manegarm Skunkworks on the server, rezzed (one copy, two on 3 in 10) or unrezzed (not read: V4's corpMay), the
+  // Runner's credits and clicks as randomBoard deals them, so the toll is paid in clicks, in credits or not at all
+  it('agrees with turnReach and serverHold on 2,000 random servers with Manegarm Skunkworks (R-C1 W0b commit 2, seed 20261130)', () => {
+    let tolled = 0;
+    const dress = (s: GameState, r: () => number) => {
+      const rezzed = r() < 0.8;
+      for (let k = r() < 0.3 ? 2 : 1; k > 0; k--) installCorpForTest(s, '30042', 'remote1', rezzed);
+      if (rezzed) tolled++;
+      if (r() < 0.5) s.runner.credits += 5;
+    };
+    const { compared, reached, misses, held, holdsAsked } = check(20261130, 2000, undefined, false, dress);
+    expect(tolled).toBeGreaterThan(1400);
     expect(compared).toBeGreaterThan(1500);
     expect(Math.min(reached, compared - reached)).toBeGreaterThan(compared / 10);
     expect(Math.min(held, holdsAsked - held)).toBeGreaterThan(holdsAsked / 20);

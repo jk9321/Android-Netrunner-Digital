@@ -3,7 +3,7 @@ import { rezCost, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../
 import { canBreakSubroutinesWith, iceScript, iceSubroutines, iceSubtypes, isBioroid } from '../../core/engine/ice';
 import { SubEffect, SubFacts, bioroidBreakClicks, breakPlans, bypassModes, plannedSubroutines, runFirstIceUses, subroutineFacts } from '../runs';
 import { CARDS } from '../cards';
-import type { HoldFacts } from '../cards/types';
+import type { HoldFacts, TollFacts } from '../cards/types';
 import { counters } from '../../core/engine/cardEffects';
 import { plan, pricing, withPricing } from '../pricing';
 import { memo } from '../valueModel';
@@ -255,6 +255,8 @@ export interface WalkIce {
 export interface WalkTarget {
   server: string;
   ice: WalkIce[];
+  /** The server's approach tolls still ahead (serverTolls; 6.9.4g), applied in order after the last ice; none when absent. */
+  approach?: TollFacts[];
 }
 
 /** The ice as the search reads it: no card, so nothing of the board but what was gathered. */
@@ -262,8 +264,9 @@ export type SearchIce = Omit<WalkIce, 'card'>;
 export interface SearchTarget {
   server: string;
   ice: SearchIce[];
+  approach?: TollFacts[];
 }
-export const searchTarget = (t: WalkTarget): SearchTarget => ({ server: t.server, ice: t.ice.map(searchIce) });
+export const searchTarget = (t: WalkTarget): SearchTarget => ({ server: t.server, ice: t.ice.map(searchIce), ...(t.approach ? { approach: t.approach } : {}) });
 function searchIce(w: WalkIce): SearchIce {
   const out: Partial<WalkIce> = { ...w };
   delete out.card;
@@ -769,11 +772,14 @@ class Traversal<V, S extends WalkState = WalkState> {
     const flags = (i: SearchIce) => `${i.inS ? 1 : 0}${i.fits ? `<${i.fits}>` : ''}`;
     // An approach reads the flags of the ice inward of it; with retries, a run that ends there is run again from the
     // outermost ice, so it reads them all
-    this.inner = targets.map(t => t.ice.map((_, pos) => `${t.server}:${t.ice.slice(0, retries ? t.ice.length : pos + 1).map(flags).join('')}`));
-    this.later = targets.map((_, j) => targets.slice(j + 1).map(t => `${t.server}:${t.ice.map(flags).join('')}`).join('/'));
+    // A server's approach tolls are read after its last ice (atServer): their number names the server in the key (a
+    // 'thisRun' question past the approach has only the tolls whose prompt is open, serverTolls)
+    const name = (t: SearchTarget) => (t.approach?.length ? `${t.server}^${t.approach.length}` : t.server);
+    this.inner = targets.map(t => t.ice.map((_, pos) => `${name(t)}:${t.ice.slice(0, retries ? t.ice.length : pos + 1).map(flags).join('')}`));
+    this.later = targets.map((_, j) => targets.slice(j + 1).map(t => `${name(t)}:${t.ice.map(flags).join('')}`).join('/'));
     // With retries every run's clicks are read (a run that ends leaves the rest of them for the next)
     const firstClicks = !!board.firstIce?.uses.some(u => u.clicks > 0);
-    this.clicksRead = targets.map((t, j) => r.keysClicks || retries || firstClicks || j < targets.length - 1 || t.ice.some(i => i.bioroid || i.encounterFacts?.unless?.clicks !== undefined));
+    this.clicksRead = targets.map((t, j) => r.keysClicks || retries || firstClicks || j < targets.length - 1 || t.ice.some(i => i.bioroid || i.encounterFacts?.unless?.clicks !== undefined) || !!t.approach?.some(a => a.unless?.clicks !== undefined));
     // The rig bypass modes that fit some target ice: a card joins the counters keyed only with a counter mode that fits
     // one, and the once flags are keyed only with a once mode that fits one (keys only where read)
     const fit = targets.reduce((m, t) => t.ice.reduce((n, i) => n | (i.fits ?? 0), m), 0);
@@ -797,7 +803,8 @@ class Traversal<V, S extends WalkState = WalkState> {
     const lent = this.lenders.flatMap(l => l.facts);
     const all = [...facts, ...lent];
     const allEffects = all.flatMap(f => f.does);
-    const encounters = targets.flatMap(t => t.ice.flatMap(i => (i.encounterFacts ? [i.encounterFacts] : [])));
+    // The approach tolls with the encounters' (red team M10): their tags and net damage count where the encounters' do
+    const encounters = targets.flatMap(t => [...t.ice.flatMap(i => (i.encounterFacts ? [i.encounterFacts] : [])), ...(t.approach ?? [])]);
     // A draw helps only when the grip can run short (10.4.4): the most the targets can take from it on one pass (damage,
     // net damage paid instead, X counted at the most tags the walk can carry; each borrow at the most one lent subroutine
     // takes) is more than it holds, or any at all when a run may be made again; a grip condition or a plan that spends
@@ -805,13 +812,14 @@ class Traversal<V, S extends WalkState = WalkState> {
     const most = (list: number[]) => list.reduce((a, b) => Math.max(a, b), 0);
     const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
     const tagsOf = (f: SubFacts) => sum(f.does.map(e => (e.kind === 'tags' && typeof e.n === 'number' ? e.n : 0)));
-    const tagGains = targets.flatMap(t => t.ice.map(i => (i.rezFacts?.tags ?? 0) + (i.encounterFacts?.toll?.tags ?? 0) + (i.encounterFacts?.unless?.tags ?? 0)));
+    const tagGains = [...targets.flatMap(t => t.ice.map(i => (i.rezFacts?.tags ?? 0))), ...encounters.map(e => (e.toll?.tags ?? 0) + (e.unless?.tags ?? 0))];
     const tagsMost = board.tags + sum(tagGains) + sum(facts.map(tagsOf)) + borrows * most(lent.map(tagsOf));
     const gripOf = (f: SubFacts) => sum(f.does.map(e => (e.kind === 'damage' ? (e.n === 'runnerTags' ? tagsMost : e.n) : 0))) + (f.unless?.netDamage ?? 0);
     const gripMost = sum(facts.map(gripOf)) + sum(encounters.map(e => e.unless?.netDamage ?? 0)) + borrows * most(lent.map(gripOf));
     const doubling = allEffects.some(e => e.kind === 'tags' && e.n === 'runnerTags');
     // With retries a run may be made again, so any damage can add up past the grip
     this.drawUseful = doubling || allEffects.some(e => e.kind === 'endRun' && e.if?.kind === 'hqMoreThanGrip') || Object.values(board.plans).some(list => list.some(p => p.grip > 0)) || gripMost > board.grip || (retries && gripMost > 0);
+    // A toll reads no tags (TollFacts has no tag condition), so the approach facts add nothing here: they join tagGains
     this.tagUseful = all.some(f => f.when?.kind === 'runnerTagsAtLeast') || allEffects.some(e => (e.kind === 'endRun' && e.if?.kind === 'runnerTagsAtLeast') || ((e.kind === 'damage' || e.kind === 'tags') && e.n === 'runnerTags') || (e.kind === 'corpGainsCredits' && e.n === 'perRunnerTag'));
   }
 
@@ -915,6 +923,21 @@ class Traversal<V, S extends WalkState = WalkState> {
     return this.r.gain(w, gain, then);
   }
 
+  /**
+   * 6.9.4g: the Runner approaches the server of run j (also with no ice: 6.9.1, the run moves directly to the Movement
+   * Phase): each of its approach tolls still ahead (serverTolls: its rezzed root cards') applies in turn through the
+   * encounter's toll code (meets: the Runner's choice among `unless`'s alternatives), each its own triggered ability;
+   * then the breach (6.9.5). The order among the tolls does not change the least pool for any reading: each is a fold
+   * over the Runner's alternatives on the state the last left, and the tolls today are copies of one card (Manegarm
+   * Skunkworks), so any order walks the same lines. An unrezzed card the Corp could rez before the approach (6.9.1e,
+   * 6.9.2b, 6.9.4e) is not read (V4's `corpMay`, CP2: toward "the Runner gets in" for the Corp's question).
+   */
+  private atServer(ws: S, j: number, k: number): V {
+    const list = this.targets[j].approach;
+    if (!list || k >= list.length) return this.breach(ws, j);
+    return this.meets(ws, list[k], w => this.atServer(w, j, k + 1), { key: '', j });
+  }
+
   /** The breach of run j (6.9.5): the turn goes on to the next target, Mayfly trashed as the run ends. */
   private breach(ws: S, j: number): V {
     if (j + 1 >= this.targets.length) return this.r.breach(ws);
@@ -942,7 +965,7 @@ class Traversal<V, S extends WalkState = WalkState> {
   }
 
   private approach(ws: S, j: number, pos: number): V {
-    if (pos < 0) return this.breach(ws, j);
+    if (pos < 0) return this.atServer(ws, j, 0);
     const at = `${pos}|${this.inner[j][pos]}|${this.later[j]}`;
     const key = `${at}|${this.wsKey(ws, j)}`;
     const hit = this.memo.get(key);
@@ -1081,14 +1104,20 @@ class Traversal<V, S extends WalkState = WalkState> {
    */
   private tolls(ws: S, ice: SearchIce, then: (w: S) => V, at: Step): V {
     const e = ice.encounterFacts;
-    if (!e || ice.begun || (e.threatAtLeast !== undefined && this.board.threat < e.threatAtLeast)) return then(ws);
+    if (!e || ice.begun) return then(ws);
+    return this.meets(ws, e, then, at);
+  }
+
+  /** A card's toll as the Runner meets it (an encounter's, 6.9.3a; an approach's, 6.9.4g), active from its threat. */
+  private meets(ws: S, e: TollFacts, then: (w: S) => V, at: Step): V {
+    if (e.threatAtLeast !== undefined && this.board.threat < e.threatAtLeast) return then(ws);
     // Paywall: the Runner loses credits as the encounter begins (6.9.3a), from its pool (10.6.2: not the fund)
     if (e.loses) return this.r.lose(ws, e.loses, w => this.toll(w, e, then, at));
     return this.toll(ws, e, then, at);
   }
 
-  /** The encounter toll and the alternatives the Runner may pay instead, its choice. */
-  private toll(ws: S, e: NonNullable<SearchIce['encounterFacts']>, then: (w: S) => V, at: Step): V {
+  /** The toll and the alternatives the Runner may pay instead, its choice. */
+  private toll(ws: S, e: TollFacts, then: (w: S) => V, at: Step): V {
     if (!e.toll) return then(ws);
     const t = e.toll;
     let best = t.endRun ? this.ended(ws, at.j) : t.loses ? this.r.lose(ws, t.loses, then) : then({ ...ws, tags: ws.tags + (t.tags ?? 0) });
@@ -1476,7 +1505,28 @@ function fitMasks(board: GameState, serverId: string): number[] | undefined {
 export function runTarget(state: GameState, base: WalkIce[], server: string, set: Set<string>): WalkTarget {
   const fits = base.length ? fitMasks(bypassBoard(state, server, base, set), server) : undefined;
   const ice = base.map((c, i) => ({ ...c, inS: set.has(c.card.instanceId), ...(fits ? { fits: fits[i] } : {}) }));
-  return { server, ice };
+  const approach = serverTolls(state, server, false);
+  return { server, ice, ...(approach.length ? { approach } : {}) };
+}
+
+/**
+ * The approach tolls of `server` (HoldFacts.approach with a toll; 6.9.4g), plain data for the question: its rezzed root
+ * cards', in root order. An unrezzed one the Corp could rez before the approach (6.9.1e, 6.9.2b, 6.9.4e) is not read:
+ * a Corp choice at the approach, V4's `corpMay` (CP2), toward "the Runner gets in" for the Corp's question (tracker V4).
+ * `thisRun` with the run under way on it past its approach (run.serverApproached, 6.9.4g): only the tolls whose prompt
+ * is still open (the engine asks each card's as it approaches: corpCards.ts manegarmFlow). A redirect at the approach
+ * (Maintenance Access, Baker) is not read: the tolls are the first server's (tracker row).
+ */
+export function serverTolls(state: GameState, server: string, thisRun: boolean): TollFacts[] {
+  const run = state.activeRun;
+  const past = thisRun && run?.server === server && !!run.serverApproached;
+  const open = past ? new Set(state.pendingPrompts.flatMap(p => ('source' in p ? [p.source.instanceId] : []))) : null;
+  const out: TollFacts[] = [];
+  for (const card of state.corp.servers[server]?.root ?? []) {
+    const a = card.isRezzed ? CARDS[card.cardCode]?.holdFacts?.approach : undefined;
+    if (a?.toll && (!open || open.has(card.instanceId))) out.push(a);
+  }
+  return out;
 }
 
 /**
@@ -1491,6 +1541,8 @@ export interface TurnQuestion extends TurnInput {
   ice: SearchIce[];
   /** Each rez set: its mask, rez cost, whether affordable, and per ice the bypass modes that fit (runTarget). */
   sets: { mask: number; rez: number; affordable: boolean; fits?: number[] }[];
+  /** The server's approach tolls (serverTolls), the same for every set. */
+  approach?: TollFacts[];
 }
 
 /** A question's answer: the set that holds (its index in `sets`), or the one that asks the most, and its need. */
@@ -1536,19 +1588,21 @@ function turnQuestion(state: GameState, server: string, corpCredits: number, fro
   }
   // Cheapest first, ties in mask order (as before): the first that holds is the answer
   sets.sort((a, b) => a.rez - b.rez || a.mask - b.mask);
+  const approach = serverTolls(state, server, false);
   return {
     ...turnInput(state, start, [{ server, ice: base }], corpStart(state, base, corpCredits), from),
     server,
     budget: runnerBudget(state, from),
     ice: base.map(searchIce),
     sets,
+    ...(approach.length ? { approach } : {}),
   };
 }
 
 /** The run of a question's rez set: the ice as met, the set's ice rezzed as approached, the bypass modes that fit each. */
 function setTarget(q: TurnQuestion, k: number): SearchTarget {
   const { mask, fits } = q.sets[k];
-  return { server: q.server, ice: q.ice.map((c, i) => ({ ...c, inS: !!(mask & (1 << i)), ...(fits ? { fits: fits[i] } : {}) })) };
+  return { server: q.server, ice: q.ice.map((c, i) => ({ ...c, inS: !!(mask & (1 << i)), ...(fits ? { fits: fits[i] } : {}) })), ...(q.approach ? { approach: q.approach } : {}) };
 }
 
 /** The search of a question (pure: it reads `q` alone). */
@@ -1849,6 +1903,8 @@ export interface RunQuestion {
   first: WalkState | null;
   /** In mask order over the unrezzed ice further in: the set's rez cost (the approached ice's included), its ice, per ice the bypass modes that fit. */
   sets: { cost: number; up: string[]; fits?: number[] }[];
+  /** The server's approach tolls still ahead (serverTolls, `thisRun`). */
+  approach?: TollFacts[];
 }
 
 /** The question 'thisRun' asks (walkThisRun's gathering: the only part of it that reads `state`). */
@@ -1862,7 +1918,10 @@ function runQuestion(state: GameState, server: string, opts: HoldOptions): RunQu
   // (audit AI-RUN-POOL-LOCKED). The hosted credits that still pay are the first state's.
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
   const budget = run?.poolLocked ? 0 : state.runner.credits + (state.activePlayer === 'runner' ? rig.reduce((n, c) => n + counterCredits(c), 0) : 0);
-  const pos = opts.from ?? run?.icePosition ?? null;
+  // The approach tolls still ahead (6.9.4g): with one, a run with no position (no ice, 6.9.1; the server's approach not
+  // yet made, 6.9.4f, or its toll's prompt open) is asked from past the last ice, so the walk reaches the toll
+  const tolls = run && sv ? serverTolls(state, server, true) : [];
+  const pos = opts.from ?? run?.icePosition ?? (tolls.length ? -1 : null);
   const none: RunQuestion = { server, pos: pos ?? -1, budget, none: true, ice: [], board: null, first: null, sets: [] };
   if (!run || !sv || pos === null) return none;
   const credits = opts.corpCredits ?? state.corp.credits;
@@ -1872,7 +1931,7 @@ function runQuestion(state: GameState, server: string, opts: HoldOptions): RunQu
   const paidAnotherWay = base > credits && must.length > 0 && must.every(c => c.instanceId === sv.ice[run.icePosition ?? -1]?.instanceId && isLegalAction(state, { type: 'REZ_CARD', player: 'corp', cardInstanceId: c.instanceId }));
   if (base > credits && !paidAnotherWay) return none;
   const spare = paidAnotherWay ? 0 : credits - base;
-  const open = (opts.further ?? true) ? sv.ice.slice(0, pos).filter(c => !c.isRezzed).slice(0, 10) : [];
+  const open = (opts.further ?? true) && pos > 0 ? sv.ice.slice(0, pos).filter(c => !c.isRezzed).slice(0, 10) : [];
   const start = walkStart(state, false);
   const ice0 = walkIce(state, start, sv.ice);
   const board = walkBoard(state, start, [{ server, ice: ice0 }]);
@@ -1894,7 +1953,7 @@ function runQuestion(state: GameState, server: string, opts: HoldOptions): RunQu
   // The run's encounters so far (the engine's count, the encounter under way included), where a first-ice use reads them
   const enc = board.firstIce ? Math.min(run.runFlags?.encounters ?? 0, board.firstIce.cap) : 0;
   const first: WalkState = { ...firstState(state, start, state.runner.clicks, spare + base), fund: run.bonusCredits + (run.badPublicityCredits ?? 0), enc };
-  return { server, pos, budget, none: false, ice: ice0.map(searchIce), board, first, sets };
+  return { server, pos, budget, none: false, ice: ice0.map(searchIce), board, first, sets, ...(tolls.length ? { approach: tolls } : {}) };
 }
 
 /** The search of a 'thisRun' question (pure: it reads `q` alone): the cheapest set that holds, else the most asked. */
@@ -1910,7 +1969,7 @@ function solveRun(q: RunQuestion): Hold {
     if (set.cost >= best) continue;
     const up = new Set(set.up);
     const ice = q.ice.map((c, i) => ({ ...c, inS: up.has(c.id), ...(set.fits ? { fits: set.fits[i] } : {}) }));
-    const need = new Walk(q.board, [{ server: q.server, ice }], undefined, false).fromIce({ ...q.first }, q.pos);
+    const need = new Walk(q.board, [{ server: q.server, ice, ...(q.approach ? { approach: q.approach } : {}) }], undefined, false).fromIce({ ...q.first }, q.pos);
     if (need > mostNeed) mostNeed = need;
     if (need > budget) {
       best = set.cost;
@@ -1980,11 +2039,17 @@ export function runStands(state: GameState, server: string): RunStand | null {
   if (run.server !== server) return null;
   const open = activePrompt(state);
   if (open && open.side === 'corp') return null;
+  // R-C1 W0b commit 2 (red team S1, M7): the server's approach tolls still ahead (serverTolls: before the approach,
+  // 6.9.4g, every rezzed one; after it, those whose prompt is open). At the server with one ahead the walk is asked
+  // from past the last ice, so a toll the Runner cannot pay (Manegarm's prompt with only "end") reads "out"
+  const ahead = serverTolls(state, server, true).length > 0;
+  const atServer = run.phase === 'approach_server' && !run.breached && !run.isSuccessful && ahead;
   // A Runner prompt the walk cannot read (a card's trigger, an ability's choice, an ice's encounter ability: open outside
-  // the subroutines' resolution): the Runner's side, "in" (ruling 10.4; prompts.ts counts it)
-  if (open && !subroutineChoice(state)) return settled('in');
-  // The Success Phase or the server's approach: no ice is left (6.9.4e, 6.9.5)
-  if (run.breached || run.isSuccessful || run.phase === 'access' || run.phase === 'approach_server') return settled('in');
+  // the subroutines' resolution): the Runner's side, "in" (ruling 10.4; prompts.ts counts it); a toll's prompt at the
+  // server is read by the walk
+  if (open && !subroutineChoice(state) && !atServer) return settled('in');
+  // The Success Phase or the server's approach with no toll ahead: no ice is left (6.9.4e, 6.9.5)
+  if (run.breached || run.isSuccessful || run.phase === 'access' || (run.phase === 'approach_server' && !atServer)) return settled('in');
   const sv = state.corp.servers[server];
   // A run that ended short of the server (6.9.6): over, out
   if (!sv || run.phase === 'complete') return settled('out');
@@ -1994,7 +2059,10 @@ export function runStands(state: GameState, server: string): RunStand | null {
   // The Runner's position empty (its ice left during the run: 6.2.4, 8.5.10): server.ice[icePosition] is then the ice
   // just outward of it, already passed (6.2.6b), so in every phase the Runner moves on inward as from the Movement Phase
   // (audit AI-RUN-POSITION-EMPTY; the engine keeps the index, src/core/engine/helpers.ts iceLeavingPosition)
-  if (run.phase === 'movement' || run.positionEmpty) {
+  if (atServer) {
+    // At the server, its approach still to resolve (6.9.4g): past the last ice
+    from = -1;
+  } else if (run.phase === 'movement' || run.positionEmpty) {
     // The next ice inward is approached next (6.9.4d, 6.9.2): unrezzed, the Corp may rez it then
     from = run.icePosition === null ? -1 : Math.min(run.icePosition, sv.ice.length) - 1;
     const next = sv.ice[from];
@@ -2021,7 +2089,8 @@ export function runStands(state: GameState, server: string): RunStand | null {
     const ice = sv.ice[from];
     if (ice && !ice.isRezzed) approached = ice.instanceId;
   }
-  if (from < 0) return settled('in');
+  // Past the last ice: "in" unless an approach toll is still ahead, which the walk reads from there
+  if (from < 0 && !ahead) return settled('in');
   // The Corp's choices: the approached ice rezzed now or not (6.9.2b)
   const qs = [runQuestion(view, server, { when: 'thisRun', from }), ...(approached ? [runQuestion(view, server, { when: 'thisRun', from, mustRez: [approached] })] : [])];
   const key = questionKey(qs);
