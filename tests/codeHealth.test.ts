@@ -1016,11 +1016,22 @@ describe('AI code health (audit guards)', () => {
   // runLine.ts + 4; hold.ts exports fitMasks, no line): corp/ 3,406, walk/ 1,062, src/ai 19,419
   // Then + 15 (ai-x04c-net-guards from main, the X-04b red team's 2 and 3: legalOrUnknown notes a non-illegal throw and
   // keeps today's answer; the noLegal count and its comment): merged in with beta 6fb8851 after ai-runner-w1 commit 4): corp/ 3,406, walk/ 1,062, src/ai 19,434
-  it('keeps src/ai/corp at or under 3,406 lines, src/ai/walk at or under 1,062 and src/ai at or under 19,434 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-w1)', () => {
+  // Then + 69, corp/ + 3 (R-C1 S, ai-runner-s-subtext, merged in with beta fbff88e after ai-runner-w1 commit 5; its ledger on beta:
+  // Then + 55 (ai-runner-s-subtext, the move: runs.ts's price chosen from the facts, SUB_ROWS (40 rows, each with the
+  // labels it was written for and its facts key; the regex chain's 36 patterns carried their keys in the text) and the
+  // three Corp-side text sets they key on, less SUB_RULES, rulesFor, trashZone, NEXT and CHOSEN_DAMAGE; subroutineDamage
+  // and subroutineTags on the facts; onlyEndsTheRun for the two Banner literals): src/ai 18,414
+  // Then + 3 (ai-runner-s-subtext, rez.ts hasEndTheRun on the facts, labelEndsRun, with the Corp side's OK): corp/ 4,255, src/ai 18,417
+  // Then + 2 (ai-runner-s-subtext, F4: damage behind "unless pays M" below M and behind "unless jacks out", chosen; rules 1.16.11b, 10.4.4): src/ai 18,419
+  // Then + 3 (ai-runner-s-subtext, R-11: botulusBreaks asks canBreakSubroutinesWith, none on Semak-samun; rules 1.2.2, 9.8.5): src/ai 18,422
+  // Then + 4 (ai-runner-s-subtext, R-10c: the borrowing ice in the price signature, subroutineCost, knownSubroutineCost and subroutineBlocks take the host; Mycoweb leaves itself out): src/ai 18,426
+  // Then + 2 (ai-runner-s-subtext, R-24: runBypasses takes the first mode that applies and fits; the walk's loop, each such mode its own option, same lines): src/ai 18,428
+  // here the R-24 loop is walk/traversal.ts's, the same logic, + 0 there): corp/ 3,409, walk/ 1,062, src/ai 19,503
+  it('keeps src/ai/corp at or under 3,409 lines, src/ai/walk at or under 1,062 and src/ai at or under 19,503 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
-    const CORP_CAP = 3406;
+    const CORP_CAP = 3409;
     const WALK_CAP = 1062;
-    const AI_CAP = 19434;
+    const AI_CAP = 19503;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

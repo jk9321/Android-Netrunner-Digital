@@ -111,10 +111,16 @@ describe('match point: the stop count (review R1, R2)', () => {
     // Before R1 the bypassed Palisade's ETR was counted and this read true (rez)
     expect(inCorp(s, () => matchPoint(s, palisade))).toBe(false);
     expect(inCorp(s, () => countedRez(s, palisade))).not.toBe('rez');
+    // R-C1 S fault R-24 (rules 9.3.6f, 6.5.8a): the Runner is on 5 points, so Malandragem's "Threat 4 -> ... remove this
+    // program from the game to bypass it" reaches Sleipnir too, where its counter mode does not fit (strength 4): the
+    // walk offers it, and Sleipnir's window stops nothing. Without Malandragem the inner ice is the one to rez
     const inner = structuredClone(s);
     inner.activeRun!.icePosition = 0;
-    expect(inCorp(inner, () => matchPoint(inner, sleipnir))).toBe(true);
-    expect(inCorp(inner, () => countedRez(inner, sleipnir))).toBe('rez');
+    expect(inCorp(inner, () => matchPoint(inner, sleipnir))).toBe(false);
+    const bare = structuredClone(inner);
+    bare.runner.rig.programs = bare.runner.rig.programs.filter(c => c.cardCode !== '34081');
+    expect(inCorp(bare, () => matchPoint(bare, sleipnir))).toBe(true);
+    expect(inCorp(bare, () => countedRez(bare, sleipnir))).toBe('rez');
   });
 
   // R2: Sleipnir outermost (rez 4), Palisade inside (rez 3): Palisade alone stops for less, so the outer window gives

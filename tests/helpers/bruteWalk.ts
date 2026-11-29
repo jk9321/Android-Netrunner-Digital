@@ -168,7 +168,7 @@ export function bruteWith(factsOf: FactsOf) {
     /**
      * An encounter, counted as it begins (the encounter under way is counted already); as it begins, every bypass the
      * Runner may take (R-C1 W0b commit 1, 6.5.8a-b): S-Dobrado's first is the run's rule; Physarum's for its price; the
-     * run's first-ice click uses; each rig card's use, the first of its modes that applies (condition, counters, once flag),
+     * run's first-ice click uses; each rig card's uses, every mode that applies (condition, counters, once flag; R-24),
      * taken where that mode fits the ice. Taking one passes the ice.
      */
     private encounter(ws0: S, ice: WalkIce, next: Next, end: Next): boolean {
@@ -188,20 +188,21 @@ export function bruteWith(factsOf: FactsOf) {
           if (ws.gone.includes(c.idx)) continue;
           const held = (m: BypassCard['modes'][number]) => !m.counter || (m.counter.kind === 'virus' ? ws.virus : ws.power)[c.idx] >= m.counter.n;
           const free = (m: BypassCard['modes'][number], i: number) => !m.once || (m.free && !(m.once === 'turn' ? ws.used : ws.usedRun).includes(flat[i]));
-          const i = c.modes.findIndex((m, i) => m.met && held(m) && free(m, i));
-          if (i < 0 || !((ice.fits ?? 0) & (1 << flat[i]))) continue;
-          const m = c.modes[i];
-          const w: S = { ...ws };
-          if (m.counter) {
-            const list = [...(m.counter.kind === 'virus' ? w.virus : w.power)];
-            list[c.idx] -= m.counter.n;
-            if (m.counter.kind === 'virus') w.virus = list;
-            else w.power = list;
+          // R-C1 S fault R-24: every mode that applies and fits the ice is an option (the Runner chooses), not the first that applies
+          for (const [i, m] of c.modes.entries()) {
+            if (!(m.met && held(m) && free(m, i)) || !((ice.fits ?? 0) & (1 << flat[i]))) continue;
+            const w: S = { ...ws };
+            if (m.counter) {
+              const list = [...(m.counter.kind === 'virus' ? w.virus : w.power)];
+              list[c.idx] -= m.counter.n;
+              if (m.counter.kind === 'virus') w.virus = list;
+              else w.power = list;
+            }
+            if (m.spent) w.gone = sorted([...w.gone, c.idx]);
+            if (m.once === 'turn') w.used = sorted([...w.used, flat[i]]);
+            if (m.once === 'run') w.usedRun = sorted([...w.usedRun, flat[i]]);
+            if (next(w)) return true;
           }
-          if (m.spent) w.gone = sorted([...w.gone, c.idx]);
-          if (m.once === 'turn') w.used = sorted([...w.used, flat[i]]);
-          if (m.once === 'run') w.usedRun = sorted([...w.usedRun, flat[i]]);
-          if (next(w)) return true;
         }
       }
       return this.tolls(ws, ice, w => this.breaks(w, ice, types, next, end), end);

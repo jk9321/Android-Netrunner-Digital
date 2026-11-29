@@ -459,6 +459,7 @@ const OPTIONAL = new Set(['laterMoneys', 'boardFactCodes']);
 const NOT_VALUE_CACHES = new Set([
   'rootRd', // systemGateway: the decision root's R&D, carried to its look-aheads (not a cache)
   'INERT', 'typeFlags', 'factsCache', 'firstIceByOption', 'keywordRes', 'labelRules', 'placesOf', // card text / labels
+  'labelRows', 'INSTALLS', 'DRAWS', 'SELECTIONS', // R-C1 S: runs.ts's price row per label, and the facts' Corp-side texts the rows key on
   'runnerOtherKinds', 'valueLoops', // counters for reports
   'mapGames', 'stateIds', // scopeToGame's and positionSerial's bookkeeping
   'rootIds', // pricing contextKey's object ids for the decision root (not a value)

@@ -96,7 +96,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       if (side !== 'runner' || prompt.kind !== 'effect_choice') return undefined;
       const ice = encounteredIce(state);
       const subs = ice ? iceSubroutines(state, ice) : [];
-      const worst = [...prompt.options].sort((a, b) => subroutineCost(state, subs[Number(b.id)]?.label ?? '') - subroutineCost(state, subs[Number(a.id)]?.label ?? ''))[0];
+      const worst = [...prompt.options].sort((a, b) => subroutineCost(state, subs[Number(b.id)]?.label ?? '', ice) - subroutineCost(state, subs[Number(a.id)]?.label ?? '', ice))[0];
       return { kind: 'effect_choice', optionId: worst.id };
     },
     synergy: { gives: { virus: 1, breakers: 0.5 } },

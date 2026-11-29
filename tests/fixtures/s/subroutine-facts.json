@@ -1,0 +1,778 @@
+{
+ "Trash 1 installed Runner card.": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "card"
+   }
+  ]
+ },
+ "You may install 1 card from HQ or Archives.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "you may install 1 card from hq or archives"
+   }
+  ]
+ },
+ "The Runner cannot steal or trash Corp cards for the remainder of this run.": {
+  "does": [
+   {
+    "kind": "cannotStealOrTrash"
+   }
+  ]
+ },
+ "You may install 1 piece of ice from HQ or Archives directly inward from this ice, ignoring all costs.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "you may install 1 piece of ice from hq or archives directly inward from this ice, ignoring all costs"
+   }
+  ]
+ },
+ "End the run.": {
+  "does": [
+   {
+    "kind": "endRun"
+   }
+  ]
+ },
+ "Do 1 net damage. If the trashed card has an odd cost, end the run.": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "net",
+    "n": 1
+   },
+   {
+    "kind": "endRun",
+    "if": {
+     "kind": "trashedOddCost"
+    }
+   }
+  ]
+ },
+ "Do 2 net damage. The Runner may jack out.": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "net",
+    "n": 2
+   },
+   {
+    "kind": "mayJackOut"
+   }
+  ]
+ },
+ "Do 2 net damage.": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "net",
+    "n": 2
+   }
+  ]
+ },
+ "Give the Runner 1 tag unless they pay 4 credits.": {
+  "does": [
+   {
+    "kind": "tags",
+    "n": 1
+   }
+  ],
+  "unless": {
+   "credits": 4
+  }
+ },
+ "Trash 1 installed program or end the run.": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "program"
+   }
+  ],
+  "orEndRun": true
+ },
+ "Give the Runner 1 tag.": {
+  "does": [
+   {
+    "kind": "tags",
+    "n": 1
+   }
+  ]
+ },
+ "Do 1 net damage.": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "net",
+    "n": 1
+   }
+  ]
+ },
+ "Gain 1 credit.": {
+  "does": [
+   {
+    "kind": "corpGainsCredits",
+    "n": 1
+   }
+  ]
+ },
+ "The Runner loses 3 credits.": {
+  "does": [
+   {
+    "kind": "runnerLosesCredits",
+    "n": 3
+   }
+  ]
+ },
+ "If the Runner has 6 credits or less, end the run.": {
+  "does": [
+   {
+    "kind": "endRun",
+    "if": {
+     "kind": "runnerCreditsAtMost",
+     "n": 6
+    }
+   }
+  ]
+ },
+ "Trash 1 installed program.": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "program"
+   }
+  ]
+ },
+ "Do 1 core damage.": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "core",
+    "n": 1
+   }
+  ]
+ },
+ "You may install 1 card from HQ.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "you may install 1 card from hq"
+   }
+  ]
+ },
+ "Draw 1 card. You may add 1 card from HQ to the top of R&D.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "draw 1 card"
+   },
+   {
+    "kind": "corpSide",
+    "text": "you may add 1 card from hq to the top of r&d"
+   }
+  ]
+ },
+ "Do 1 net damage. Give the Runner 1 tag.": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "net",
+    "n": 1
+   },
+   {
+    "kind": "tags",
+    "n": 1
+   }
+  ]
+ },
+ "You may install 1 piece of ice from Archives, ignoring all costs.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "you may install 1 piece of ice from archives, ignoring all costs"
+   }
+  ]
+ },
+ "You may rez 1 installed piece of ice, paying 2 credits less.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "you may rez 1 installed piece of ice, paying 2 credits less"
+   }
+  ]
+ },
+ "Resolve 1 subroutine on a rezzed sentry.": {
+  "does": [
+   {
+    "kind": "borrow",
+    "subtype": "sentry"
+   }
+  ]
+ },
+ "Resolve 1 subroutine on another rezzed code gate.": {
+  "does": [
+   {
+    "kind": "borrow",
+    "subtype": "code gate"
+   }
+  ]
+ },
+ "End the run unless the Runner suffers 3 net damage.": {
+  "does": [
+   {
+    "kind": "endRun"
+   }
+  ],
+  "unless": {
+   "netDamage": 3
+  }
+ },
+ "Do 2 net damage if the Runner has at least 2 tags.": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "net",
+    "n": 2
+   }
+  ],
+  "when": {
+   "kind": "runnerTagsAtLeast",
+   "n": 2
+  }
+ },
+ "If the threat level is 2 or greater, end the run.": {
+  "does": [
+   {
+    "kind": "endRun",
+    "if": {
+     "kind": "threatAtLeast",
+     "n": 2
+    }
+   }
+  ]
+ },
+ "If the threat level is 4 or greater, end the run.": {
+  "does": [
+   {
+    "kind": "endRun",
+    "if": {
+     "kind": "threatAtLeast",
+     "n": 4
+    }
+   }
+  ]
+ },
+ "Trash 1 installed resource or end the run.": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "resource"
+   }
+  ],
+  "orEndRun": true
+ },
+ "You may place 1 advancement counter on an installed card you can advance.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "you may place 1 advancement counter on an installed card you can advance"
+   }
+  ]
+ },
+ "The Runner loses 2 credits.": {
+  "does": [
+   {
+    "kind": "runnerLosesCredits",
+    "n": 2
+   }
+  ]
+ },
+ "Give the Runner 1 tag unless they pay 3 credits.": {
+  "does": [
+   {
+    "kind": "tags",
+    "n": 1
+   }
+  ],
+  "unless": {
+   "credits": 3
+  }
+ },
+ "End the run if the Runner is tagged.": {
+  "does": [
+   {
+    "kind": "endRun",
+    "if": {
+     "kind": "runnerTagsAtLeast",
+     "n": 1
+    }
+   }
+  ]
+ },
+ "Do 1 net damage. The Runner draws 1 card.": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "net",
+    "n": 1
+   },
+   {
+    "kind": "unknown",
+    "text": "the runner draws 1 card"
+   }
+  ]
+ },
+ "Remove 1 card in the heap from the game.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "remove 1 card in the heap from the game"
+   }
+  ]
+ },
+ "You may draw 1 card.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "you may draw 1 card"
+   }
+  ]
+ },
+ "You may shuffle 1 card from HQ or Archives into R&D.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "you may shuffle 1 card from hq or archives into r&d"
+   }
+  ]
+ },
+ "The Runner loses [click].": {
+  "does": [
+   {
+    "kind": "runnerLosesClicks",
+    "n": 1
+   }
+  ]
+ },
+ "Look at the top card of R&D. You may add that card to the bottom of R&D.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "look at the top card of r&d"
+   },
+   {
+    "kind": "corpSide",
+    "text": "you may add that card to the bottom of r&d"
+   }
+  ]
+ },
+ "Each piece of ice gets +1 strength for the remainder of this run.": {
+  "does": [
+   {
+    "kind": "iceStrengthThisRun",
+    "n": 1
+   }
+  ]
+ },
+ "Place 1 virus counter on this ice.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "place 1 virus counter on this ice"
+   }
+  ]
+ },
+ "Look at the top 4 cards of R&D and arrange them in any order.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "look at the top 4 cards of r&d and arrange them in any order"
+   }
+  ]
+ },
+ "Do 2 net damage unless the Runner pays 3 [credit].": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "net",
+    "n": 2
+   }
+  ],
+  "unless": {
+   "credits": 3
+  }
+ },
+ "Do 2 net damage unless the Runner jacks out.": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "net",
+    "n": 2
+   }
+  ],
+  "unless": {
+   "jackOut": true
+  }
+ },
+ "Do X net damage and give the Runner X tags (X = the Runner's tags).": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "net",
+    "n": "runnerTags"
+   },
+   {
+    "kind": "tags",
+    "n": "runnerTags"
+   }
+  ]
+ },
+ "Give the Runner 1 tag. Trash this ice.": {
+  "does": [
+   {
+    "kind": "tags",
+    "n": 1
+   },
+   {
+    "kind": "trashThisIce"
+   }
+  ]
+ },
+ "End the run unless the Runner pays 3 [credit].": {
+  "does": [
+   {
+    "kind": "endRun"
+   }
+  ],
+  "unless": {
+   "credits": 3
+  }
+ },
+ "You may add 1 card from Archives to the top or bottom of R&D.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "you may add 1 card from archives to the top or bottom of r&d"
+   }
+  ]
+ },
+ "Add 1 installed Runner card to the grip.": {
+  "does": [
+   {
+    "kind": "toGrip"
+   }
+  ]
+ },
+ "End the run unless the Runner pays 1 [credit].": {
+  "does": [
+   {
+    "kind": "endRun"
+   }
+  ],
+  "unless": {
+   "credits": 1
+  }
+ },
+ "Trash 1 installed program unless the Runner pays 3 [credit].": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "program"
+   }
+  ],
+  "unless": {
+   "credits": 3
+  }
+ },
+ "Gain 1 [credit]. You may draw 1 card.": {
+  "does": [
+   {
+    "kind": "corpGainsCredits",
+    "n": 1
+   },
+   {
+    "kind": "corpSide",
+    "text": "you may draw 1 card"
+   }
+  ]
+ },
+ "The Runner loses 2 [credit].": {
+  "does": [
+   {
+    "kind": "runnerLosesCredits",
+    "n": 2
+   }
+  ]
+ },
+ "If the Runner is tagged, do 1 core damage.": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "core",
+    "n": 1
+   }
+  ],
+  "when": {
+   "kind": "runnerTagsAtLeast",
+   "n": 1
+  }
+ },
+ "Do 1 net damage unless the Runner pays 2 [credit].": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "net",
+    "n": 1
+   }
+  ],
+  "unless": {
+   "credits": 2
+  }
+ },
+ "The Runner loses 1 [credit].": {
+  "does": [
+   {
+    "kind": "runnerLosesCredits",
+    "n": 1
+   }
+  ]
+ },
+ "Gain 1 [credit]. End the run.": {
+  "does": [
+   {
+    "kind": "corpGainsCredits",
+    "n": 1
+   },
+   {
+    "kind": "endRun"
+   }
+  ]
+ },
+ "Gain 2 [credit].": {
+  "does": [
+   {
+    "kind": "corpGainsCredits",
+    "n": 2
+   }
+  ]
+ },
+ "End the run if you have more credits than the Runner.": {
+  "does": [
+   {
+    "kind": "endRun",
+    "if": {
+     "kind": "corpCreditsMoreThanRunner"
+    }
+   }
+  ]
+ },
+ "End the run unless the Runner trashes 1 of their installed cards.": {
+  "does": [
+   {
+    "kind": "endRun"
+   }
+  ],
+  "unless": {
+   "trashInstalled": true
+  }
+ },
+ "If this ice is a code gate, the Runner loses [click] and 1 [credit].": {
+  "does": [
+   {
+    "kind": "runnerLosesClicks",
+    "n": 1
+   },
+   {
+    "kind": "runnerLosesCredits",
+    "n": 1
+   }
+  ],
+  "when": {
+   "kind": "iceIs",
+   "subtype": "code gate"
+  }
+ },
+ "If this ice is a sentry, trash 1 installed program.": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "program"
+   }
+  ],
+  "when": {
+   "kind": "iceIs",
+   "subtype": "sentry"
+  }
+ },
+ "If this ice is a barrier, gain 1 [credit] and end the run.": {
+  "does": [
+   {
+    "kind": "corpGainsCredits",
+    "n": 1
+   },
+   {
+    "kind": "endRun"
+   }
+  ],
+  "when": {
+   "kind": "iceIs",
+   "subtype": "barrier"
+  }
+ },
+ "Trash 1 installed resource.": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "resource"
+   }
+  ]
+ },
+ "Trash 1 installed piece of hardware.": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "hardware"
+   }
+  ]
+ },
+ "You may trash 1 card from HQ to end the run.": {
+  "does": [
+   {
+    "kind": "corpMayTrashHqToEndRun"
+   }
+  ]
+ },
+ "Give the Runner 2 tags.": {
+  "does": [
+   {
+    "kind": "tags",
+    "n": 2
+   }
+  ]
+ },
+ "Do 3 net damage.": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "net",
+    "n": 3
+   }
+  ]
+ },
+ "You may draw 1 card. You may install 1 piece of ice from HQ protecting another server, ignoring all costs.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "you may draw 1 card"
+   },
+   {
+    "kind": "corpSide",
+    "text": "you may install 1 piece of ice from hq protecting another server, ignoring all costs"
+   }
+  ]
+ },
+ "Each piece of ice gets +2 strength for the remainder of this run.": {
+  "does": [
+   {
+    "kind": "iceStrengthThisRun",
+    "n": 2
+   }
+  ]
+ },
+ "Gain 1 [credit] for each tag the Runner has.": {
+  "does": [
+   {
+    "kind": "corpGainsCredits",
+    "n": "perRunnerTag"
+   }
+  ]
+ },
+ "End the run if there are more cards in HQ than in the grip.": {
+  "does": [
+   {
+    "kind": "endRun",
+    "if": {
+     "kind": "hqMoreThanGrip"
+    }
+   }
+  ]
+ },
+ "The Runner loses 3 [credit].": {
+  "does": [
+   {
+    "kind": "runnerLosesCredits",
+    "n": 3
+   }
+  ]
+ },
+ "Trash 1 installed resource or piece of hardware.": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "resourceOrHardware"
+   }
+  ]
+ },
+ "Trash 1 installed program that is not a decoder, fracter, or killer.": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "nonBreakerProgram"
+   }
+  ]
+ },
+ "Gain 2 [credit]. End the run.": {
+  "does": [
+   {
+    "kind": "corpGainsCredits",
+    "n": 2
+   },
+   {
+    "kind": "endRun"
+   }
+  ]
+ },
+ "Do 2 net damage": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "net",
+    "n": 2
+   }
+  ]
+ },
+ "End the run": {
+  "does": [
+   {
+    "kind": "endRun"
+   }
+  ]
+ },
+ "Trash 1 installed program": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "program"
+   }
+  ]
+ },
+ "Do 1 net damage": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "net",
+    "n": 1
+   }
+  ]
+ },
+ "": {
+  "does": [
+   {
+    "kind": "unknown",
+    "text": ""
+   }
+  ]
+ }
+}

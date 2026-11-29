@@ -145,7 +145,7 @@ const TANKED_PASS = 0.85;
  */
 function canTank(state: GameState, ice: CardInstance, credits: number): boolean {
   if (iceCreditNeed(state, ice) > credits) return false;
-  const priced = plannedSubroutines(state, ice).map((s, i) => ({ label: s.label, i, cost: subroutineCost(state, s.label) })).filter(s => s.cost < BLOCK);
+  const priced = plannedSubroutines(state, ice).map((s, i) => ({ label: s.label, i, cost: subroutineCost(state, s.label, ice) })).filter(s => s.cost < BLOCK);
   // The tanked subroutines' damage together, in order (tankDamage, the owner; RM-TANK-NOT-SINGLE): more than the grip is no way past
   if (tankDamage(state, priced).lethal !== undefined) return false;
   const tank = priced.reduce((n, s) => n + s.cost, 0);
