@@ -964,19 +964,21 @@ describe('AI code health (audit guards)', () => {
   // Then + 69, corp/ + 69 (ai-runner-w0b commit 2, row 106 a: hold.ts's approach toll at 6.9.4g, serverTolls, the
   // targets' and questions' `approach`, atServer and meets (the encounter's toll code shared), runQuestion from past the
   // last ice and runStands' three settles reading a toll ahead, the usefulness tests): corp/ 4,252, src/ai 18,344
+  // Then + 15 (ai-x04c-net-guards from main, the X-04b red team's 2 and 3: legalOrUnknown notes a non-illegal throw and
+  // keeps today's answer; the noLegal count and its comment): corp/ 4,252, src/ai 18,359
   // Then + 55 (ai-runner-s-subtext, the move: runs.ts's price chosen from the facts, SUB_ROWS (40 rows, each with the
   // labels it was written for and its facts key; the regex chain's 36 patterns carried their keys in the text) and the
   // three Corp-side text sets they key on, less SUB_RULES, rulesFor, trashZone, NEXT and CHOSEN_DAMAGE; subroutineDamage
-  // and subroutineTags on the facts; onlyEndsTheRun for the two Banner literals): src/ai 18,399
-  // Then + 3 (ai-runner-s-subtext, rez.ts hasEndTheRun on the facts, labelEndsRun, with the Corp side's OK): corp/ 4,255, src/ai 18,402
-  // Then + 2 (ai-runner-s-subtext, F4: damage behind "unless pays M" below M and behind "unless jacks out", chosen; rules 1.16.11b, 10.4.4): src/ai 18,404
-  // Then + 3 (ai-runner-s-subtext, R-11: botulusBreaks asks canBreakSubroutinesWith, none on Semak-samun; rules 1.2.2, 9.8.5): src/ai 18,407
-  // Then + 4 (ai-runner-s-subtext, R-10c: the borrowing ice in the price signature, subroutineCost, knownSubroutineCost and subroutineBlocks take the host; Mycoweb leaves itself out): src/ai 18,411
-  // Then + 2 (ai-runner-s-subtext, R-24: runBypasses takes the first mode that applies and fits; the walk's loop, each such mode its own option, same lines): src/ai 18,413
-  it('keeps src/ai/corp at or under 4,255 lines and src/ai at or under 18,413 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-runner-s-subtext)', () => {
+  // and subroutineTags on the facts; onlyEndsTheRun for the two Banner literals): src/ai 18,414
+  // Then + 3 (ai-runner-s-subtext, rez.ts hasEndTheRun on the facts, labelEndsRun, with the Corp side's OK): corp/ 4,255, src/ai 18,417
+  // Then + 2 (ai-runner-s-subtext, F4: damage behind "unless pays M" below M and behind "unless jacks out", chosen; rules 1.16.11b, 10.4.4): src/ai 18,419
+  // Then + 3 (ai-runner-s-subtext, R-11: botulusBreaks asks canBreakSubroutinesWith, none on Semak-samun; rules 1.2.2, 9.8.5): src/ai 18,422
+  // Then + 4 (ai-runner-s-subtext, R-10c: the borrowing ice in the price signature, subroutineCost, knownSubroutineCost and subroutineBlocks take the host; Mycoweb leaves itself out): src/ai 18,426
+  // Then + 2 (ai-runner-s-subtext, R-24: runBypasses takes the first mode that applies and fits; the walk's loop, each such mode its own option, same lines): src/ai 18,428
+  it('keeps src/ai/corp at or under 4,255 lines and src/ai at or under 18,428 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 4255;
-    const AI_CAP = 18413;
+    const AI_CAP = 18428;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     const all = aiFiles().reduce((n, f) => n + lines(f), 0);

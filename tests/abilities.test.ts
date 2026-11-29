@@ -165,6 +165,19 @@ describe('Virus programs and hosting', () => {
     expect(tokens(s, id, 'virus')).toBe(0);
   });
 
+  it('Botulus cannot break Semak-samun\'s subroutine: only a fracter can (card text; rules 1.2.2)', () => {
+    let s = newGame();
+    const ice = installIceForTest(s, '35054', 'hq'); // Semak-samun
+    startRunnerTurn(s);
+    let id: string;
+    [s, id] = runnerInstall(s, C.botulus, ice);
+    s = cont(run(s, 'hq'));
+    expect(s.activeRun?.encounter?.iceId).toBe(ice);
+    expect(getLegalActions(s, 'runner').some(a => a.type === 'USE_ABILITY' && a.cardInstanceId === id)).toBe(false);
+    expect(isLegalAction(s, { type: 'USE_ABILITY', player: 'runner', cardInstanceId: id, abilityIndex: 0 })).toBe(false);
+    expect(tokens(s, id, 'virus')).toBe(1);
+  });
+
   it('a hosted program is trashed with its host', () => {
     let s = newGame();
     const ice = installIceForTest(s, C.palisade, 'remote-1');

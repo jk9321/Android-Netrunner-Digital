@@ -303,6 +303,58 @@ describe('MobileThumbCockpit & MobileBottomSheet', () => {
     );
     expect(blockedHtml).toContain('data-testid="mobile-blocked-reason"');
     expect(blockedHtml).toContain('Not enough credits (need 5)');
+
+    // Expanded Corp hand crops ice to its lower art window (avoiding the top text box) while keeping top art for non-ice
+    const { ctl: corpCtl } = makeController('corp');
+    const iceCard = {
+      instanceId: 'test-ice-hand',
+      cardCode: '30038', // Ansel 1.0 (ice)
+      isRezzed: false,
+      faceUp: false,
+      advancementCounters: 0,
+      tokens: {},
+      hostedCardIds: [],
+    };
+    const assetCard = {
+      instanceId: 'test-asset-hand',
+      cardCode: '30037', // Nico Campaign (asset)
+      isRezzed: false,
+      faceUp: false,
+      advancementCounters: 0,
+      tokens: {},
+      hostedCardIds: [],
+    };
+    const corpExpandedHtml = renderToStaticMarkup(
+      <SeatContext.Provider value={corpCtl.seat}>
+        <MobileThumbCockpit
+          state={corpCtl.gameState}
+          side="corp"
+          canAct
+          handCards={[iceCard, assetCard]}
+          handSizeLimit={5}
+          selectedCardId={null}
+          onSelectCard={() => {}}
+          onInspect={() => {}}
+          onAction={() => {}}
+          handExpanded
+          onHandExpandedChange={() => {}}
+          abilityCount={0}
+          onOpenAbilities={() => {}}
+          onOpenLog={() => {}}
+          hasUnreadLog={false}
+          onOpenCorpInstall={() => {}}
+          runnerFlow={idleRunnerFlow}
+          aiThinking={false}
+        />
+      </SeatContext.Provider>,
+    );
+    const artImgs = [...corpExpandedHtml.matchAll(/<img[^>]*data-testid="mobile-hand-art"[^>]*>/g)].map(m => m[0]);
+    expect(artImgs).toHaveLength(2);
+    expect(artImgs[0]).toContain('object-[50%_86%]');
+    expect(artImgs[0]).toContain('scale-[1.30]');
+    expect(artImgs[0]).toContain('origin-[56%_50%]');
+    expect(artImgs[1]).toContain('object-[50%_18%]');
+    expect(artImgs[1]).toContain('scale-[1.06]');
   });
 
   it('MobileBottomSheet handles closed, open, and peek states cleanly in SSR', () => {

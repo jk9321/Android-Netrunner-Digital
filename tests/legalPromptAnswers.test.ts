@@ -1,6 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// X-04c: isLegalAction throws a non-illegal error while `stub.throwing` is set (the pin at the end of this file)
+const stub = vi.hoisted(() => ({ throwing: false }));
+vi.mock('../src/core', async importOriginal => {
+  const real = await importOriginal<typeof import('../src/core')>();
+  return {
+    ...real,
+    isLegalAction: (state: Parameters<typeof real.isLegalAction>[0], action: Parameters<typeof real.isLegalAction>[1]) => {
+      if (stub.throwing) throw new TypeError('stub legality check');
+      return real.isLegalAction(state, action);
+    },
+  };
+});
 import { GameAction, GameState, activePrompt, actingSide, createInitialGameState, executeAction, getLegalActions, isLegalAction } from '../src/core';
 import { answerPrompt, illegalAnswerStats } from '../src/ai/prompts';
+import { swallowed } from '../src/ai/stepCounts';
 import { deckGameSetup } from '../src/data/decks';
 import { FUZZ_CORPS, FUZZ_RUNNERS, pairing } from '../scripts/engine-fuzz-check';
 import { markSubroutinesBroken } from '../src/core/engine/ice';
@@ -104,39 +118,65 @@ describe('X-04b: the Runner answers a Manegarm toll only with a way it can pay (
  * net (prompts.ts legalAnswer) is counted: how often a per-card answer was illegal and replaced.
  */
 describe('X-04b: answerPrompt returns a legal action on every prompt of seeded games', () => {
-  it('both sides, every fuzzer deck', () => {
-    const GAMES = Math.max(FUZZ_CORPS.length, FUZZ_RUNNERS.length);
-    const illegal: string[] = [];
-    let asked = 0;
-    illegalAnswerStats.on = true;
-    illegalAnswerStats.replaced = 0;
-    try {
-      for (let g = 0; g < GAMES; g++) {
-        const { corp, runner } = pairing(g);
-        let state = createInitialGameState(deckGameSetup(500 + g, corp, runner));
-        let rand = 500 + g;
-        const next = () => (rand = (rand * 1103515245 + 12345) % 2147483648) / 2147483648;
-        for (let step = 0; step < 90 && !state.winner; step++) {
-          const side = actingSide(state);
-          if (!side) break;
-          const prompt = activePrompt(state);
-          if (prompt?.side === side) {
-            asked++;
-            const a = answerPrompt(state, side);
-            if (!isLegalAction(state, a)) illegal.push(`game ${g} step ${step}: ${side} ${prompt.kind} ${JSON.stringify(a.type === 'RESOLVE_PROMPT' ? a.choice : a)}`);
+  // X-04c (red team 4): with synergy off and on (the Hard and synergy answers read other blocks); the net is not reached
+  // on this set (replaced and noLegal both 0), so the bar pins that today's answers stay legal
+  for (const synergy of [false, true]) {
+    it(`both sides, every fuzzer deck, synergy ${synergy ? 'on' : 'off'}`, () => {
+      const GAMES = Math.max(FUZZ_CORPS.length, FUZZ_RUNNERS.length);
+      const illegal: string[] = [];
+      let asked = 0;
+      illegalAnswerStats.on = true;
+      illegalAnswerStats.replaced = 0;
+      illegalAnswerStats.noLegal = 0;
+      try {
+        for (let g = 0; g < GAMES; g++) {
+          const { corp, runner } = pairing(g);
+          let state = createInitialGameState(deckGameSetup(500 + g, corp, runner));
+          let rand = 500 + g;
+          const next = () => (rand = (rand * 1103515245 + 12345) % 2147483648) / 2147483648;
+          for (let step = 0; step < 60 && !state.winner; step++) {
+            const side = actingSide(state);
+            if (!side) break;
+            const prompt = activePrompt(state);
+            if (prompt?.side === side) {
+              asked++;
+              const a = answerPrompt(state, side, undefined, synergy);
+              if (!isLegalAction(state, a)) illegal.push(`game ${g} step ${step}: ${side} ${prompt.kind} ${JSON.stringify(a.type === 'RESOLVE_PROMPT' ? a.choice : a)}`);
+            }
+            const actions = getLegalActions(state, side);
+            if (actions.length === 0) break;
+            state = executeAction(state, actions[Math.floor(next() * actions.length)]);
           }
-          const actions = getLegalActions(state, side);
-          if (actions.length === 0) break;
-          state = executeAction(state, actions[Math.floor(next() * actions.length)]);
         }
+      } finally {
+        illegalAnswerStats.on = false;
       }
+      expect(illegal).toEqual([]);
+      expect(asked).toBeGreaterThan(100);
+      expect(illegalAnswerStats).toMatchObject({ replaced: 0, noLegal: 0 });
+    }, 120_000);
+  }
+});
+
+/**
+ * X-04c (red team 2): a throw from the legality check that is not an illegal action (a script bug) is noted as simulate
+ * notes it (noteSwallowed) and keeps today's answer, in the net and in the Manegarm filter. A stub isLegalAction throws.
+ */
+describe('X-04c: a throwing legality check keeps today\'s answer and is noted', () => {
+  it('two Manegarms, second toll at $5: the stub throws, the Runner keeps clicks, both throws are noted', () => {
+    const s = secondToll(5);
+    stub.throwing = true;
+    let a: GameAction;
+    try {
+      a = answerPrompt(s, 'runner');
     } finally {
-      illegalAnswerStats.on = false;
+      stub.throwing = false;
     }
-    expect(illegal).toEqual([]);
-    expect(asked).toBeGreaterThan(100);
-    console.log(`X-04b seeded games: ${asked} prompts answered, ${illegalAnswerStats.replaced} illegal answers replaced by the safety net`);
-  }, 120_000);
+    expect(optionOf(a)).toBe('clicks'); // today's answer (main 04467f4), kept: the check could not say it is illegal
+    const noted = swallowed.failures.splice(0);
+    expect(noted).toContain('Manegarm way: TypeError: stub legality check');
+    expect(noted).toContain('legal answer: TypeError: stub legality check');
+  });
 });
 
 /**

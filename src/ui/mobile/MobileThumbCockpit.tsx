@@ -630,7 +630,7 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
                   >
                     {handExpanded ? (
                       <>
-                        {/* Full top art window matching Netrunner's card illustration band (10%–53% height) */}
+                        {/* Art window: standard cards put art in the top half (10%–53%); ice puts text on top and art in the lower half inset from sidebars */}
                         <div className={`relative w-full ${compact ? 'h-[52px]' : 'h-[64px]'} shrink-0 bg-slate-950 overflow-hidden border-b border-slate-800/80`}>
                           {showArt ? (
                             <img
@@ -639,7 +639,11 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
                               loading="lazy"
                               data-testid="mobile-hand-art"
                               onError={() => setBrokenArt(prev => new Set(prev).add(card.cardCode))}
-                              className="w-full h-full object-cover object-[50%_18%] scale-[1.06]"
+                              className={`w-full h-full object-cover ${
+                                isIceCard
+                                  ? 'object-[50%_86%] scale-[1.30] origin-[56%_50%]'
+                                  : 'object-[50%_18%] scale-[1.06]'
+                              }`}
                             />
                           ) : (
                             <div className={`w-full h-full ${isCorp ? 'bg-gradient-to-br from-cyan-950/70 to-slate-950' : 'bg-gradient-to-br from-pink-950/70 to-slate-950'}`} />
