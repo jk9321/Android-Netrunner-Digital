@@ -198,4 +198,69 @@ export const READ_HOOKS: Record<string, Patch[]> = {
       `${L}        if (chainReactionBonus(view, action.targetServerId) !== chainReactionBonus(state, action.targetServerId)) ${fire('e.chainReaction')};\n        return runScore(view, action.targetServerId, { memory: this.memory, wary: this.synergy && tuning.wary, successBonus: chainReactionBonus(view, action.targetServerId) });\n`,
     ],
   ],
+
+  // R-C1 S fault F4 (6057b85 against 7f395d8's reading): tankDamage's answer by its reader, against the move's (damage
+  // behind "unless pays" and "unless jacks out" read 0, only Semak-samun's damage chosen). Branch tree: F4's commit
+  sF4: [
+    [
+      'ai/runs.ts',
+      `function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {\n`,
+      `${L}(globalThis as any).__sF4Old = (state: GameState, subs: readonly { label: string; i: number }[]) => {\n  const grip = state.runner.grip.length;\n  let tags = state.runner.tags;\n  let damage = 0;\n  let lethal: number | undefined;\n  let forced = 0;\n  let flatline: number | undefined;\n  let ended = false;\n  for (const p of [...subs].sort((a, b) => a.i - b.i)) {\n    const f = subroutineFacts(p.label);\n    const dd = f.does.find(e => e.kind === 'damage') as { n: number | 'runnerTags' } | undefined;\n    const d = f.when?.kind === 'runnerTagsAtLeast' && tags < f.when.n ? 0 : f.unless?.netDamage !== undefined ? f.unless.netDamage : f.unless ? 0 : !dd ? 0 : dd.n === 'runnerTags' ? tags : dd.n;\n    damage += d;\n    tags += subroutineTags(f);\n    if (lethal === undefined && damage > grip) lethal = p.i;\n    if (ended || flatline !== undefined) continue;\n    if (f.unless?.netDamage !== undefined && forced + d > grip) ended = true;\n    else if ((forced += d) > grip) flatline = p.i;\n  }\n  return { damage, lethal, flatline };\n};\nfunction plainIcePrice(state: GameState, ice: CardInstance): IcePrice {\n`,
+    ],
+    [
+      'ai/runs.ts',
+      `  const { damage, lethal } = tankDamage(state, kept);\n`,
+      `  const { damage, lethal } = tankDamage(state, kept);\n${L}  if (((o: any) => o.damage !== damage || o.lethal !== lethal)((globalThis as any).__sF4Old(state, kept))) ${fire('F4.plainIcePrice')};\n`,
+    ],
+    [
+      'ai/runs.ts',
+      `? 0 : tankDamage(state, subs).damage;\n`,
+      `? 0 : tankDamage(state, subs).damage;\n${L}      if (damage !== (!rezzable || (plan && plan.credits <= state.runner.credits) ? 0 : (globalThis as any).__sF4Old(state, subs).damage)) ${fire('F4.unrezzedDamageRisk')};\n`,
+    ],
+    [
+      'ai/runner/run.ts',
+      `  const { lethal, flatline } = tankDamage(state, unbroken);\n`,
+      `  const { lethal, flatline } = tankDamage(state, unbroken);\n${L}  if (((o: any) => o.lethal !== lethal || o.flatline !== flatline)((globalThis as any).__sF4Old(state, unbroken))) ${fire('F4.encounterAction')};\n`,
+    ],
+    [
+      'ai/effectValues.ts',
+      `  if (tankDamage(state, priced).lethal !== undefined) return false;\n`,
+      `${L}  if ((tankDamage(state, priced).lethal !== undefined) !== ((globalThis as any).__sF4Old(state, priced).lethal !== undefined)) ${fire('F4.canTank')};\n  if (tankDamage(state, priced).lethal !== undefined) return false;\n`,
+    ],
+  ],
+  // R-11 (9d0115e): a Botulus counter the move counted on ice only a fracter may break
+  sR11: [
+    [
+      'ai/runs.ts',
+      `    const breaks = c.hostedOnId === ice.instanceId && canBreakSubroutinesWith(ice, c) ? CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine : undefined;\n`,
+      `    const breaks = c.hostedOnId === ice.instanceId && canBreakSubroutinesWith(ice, c) ? CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine : undefined;\n    const __b = c.hostedOnId === ice.instanceId ? CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine : undefined;\n${L}    if (!breaks && __b && counters(c, __b.counter) > 0) ${fire('R11.botulusBreaks')};\n`,
+    ],
+  ],
+  // R-10c (4341f9f): the borrow row's price and BLOCK with the host left out, against every rezzed ice of the type lending
+  sR10c: [
+    [
+      'ai/runs.ts',
+      `      const costs = borrowedSubroutines(state, first(sel.facts, 'borrow').subtype, host).map(sub => subroutineCost(state, sub.label));\n`,
+      `      const costs = borrowedSubroutines(state, first(sel.facts, 'borrow').subtype, host).map(sub => subroutineCost(state, sub.label));\n      const __o = borrowedSubroutines(state, first(sel.facts, 'borrow').subtype).map(sub => subroutineCost(state, sub.label));\n${L}      if ((costs.length > 0 ? Math.max(...costs) : 0) !== (__o.length > 0 ? Math.max(...__o) : 0)) ${fire('R10c.price')};\n`,
+    ],
+    [
+      'ai/runs.ts',
+      `    blocks: (state, sel, host) => borrowedSubroutines(state, first(sel.facts, 'borrow').subtype, host).some(sub => subroutineBlocks(state, sub.label)),\n`,
+      `    blocks: (state, sel, host) => {\n      const b = borrowedSubroutines(state, first(sel.facts, 'borrow').subtype, host).some(sub => subroutineBlocks(state, sub.label));\n${L}      if (b !== borrowedSubroutines(state, first(sel.facts, 'borrow').subtype).some(sub => subroutineBlocks(state, sub.label))) ${fire('R10c.blocks')};\n      return b;\n    },\n`,
+    ],
+  ],
+  // R-24 (488eff0): runBypasses' mode against the first that applies (fit or not), and the walk taking a mode other
+  // than the first that applies (the options the move's walk did not offer)
+  sR24: [
+    [
+      'ai/runs.ts',
+      `    const mode = modes.find(m => m.id === card.instanceId && m.met && (!m.cost.counter || m.held >= m.cost.counter.n) && m.free && m.fits.length > 0);\n`,
+      `    const mode = modes.find(m => m.id === card.instanceId && m.met && (!m.cost.counter || m.held >= m.cost.counter.n) && m.free && m.fits.length > 0);\n${L}    if (mode !== modes.find(m => m.id === card.instanceId && m.met && (!m.cost.counter || m.held >= m.cost.counter.n) && m.free)) ${fire('R24.runBypasses')};\n`,
+    ],
+    [
+      'ai/corp/hold.ts',
+      `          c.modes.forEach((x, m) => void (usable(x, m) && (ice.fits ?? 0) & (1 << (base + m)) && (best = this.r.runner(best, next(note(this.spendUse(ws, c, m, base + m), c.idx, m))))));\n`,
+      `          c.modes.forEach((x, m) => void (usable(x, m) && (ice.fits ?? 0) & (1 << (base + m)) && (best = this.r.runner(best, next(note(this.spendUse(ws, c, m, base + m), c.idx, m))))));\n${L}          if (c.modes.some((x, m) => usable(x, m) && (ice.fits ?? 0) & (1 << (base + m)) && m !== c.modes.findIndex((y, i) => usable(y, i)))) ${fire('R24.walk')};\n`,
+    ],
+  ],
 };
