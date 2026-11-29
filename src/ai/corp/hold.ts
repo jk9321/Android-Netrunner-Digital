@@ -9,6 +9,7 @@ import { plan, pricing, withPricing } from '../pricing';
 import { memo } from '../valueModel';
 import { TurnFrom, counterCredits, hosted, nextTurn, runnerEarnings } from '../nextTurnMoney';
 import { FAIL, Traversal, lends, lose, searchIce, searchTarget } from '../walk/traversal';
+import { registerGathering } from '../walk/gathering';
 import type { BypassCard, Lender, LineStep, Reading, RigFacts, RunBegin, SearchIce, SearchTarget, WalkBoard, WalkIce, WalkPlan, WalkState, WalkTarget } from '../walk/traversal';
 // The walk's state and search types, its lender rule and searchTarget moved to src/ai/walk/traversal.ts (R-C1 W1 commit 0);
 // re-exported, so this module's readers (tests/holdWalkReference.test.ts, the scripts that import corp/hold by name) are unchanged
@@ -1265,3 +1266,6 @@ export function runStands(state: GameState, server: string): RunStand | null {
     },
   };
 }
+
+// R-C1 W2 commit 0(a): the shared gathering, read by the Runner's reading through walk/gathering.ts (a port, not a move)
+registerGathering({ walkStart, walkIce, walkBoard, firstState, fitMasks, serverTolls, subroutineChoice });

@@ -11,12 +11,13 @@
  *
  * Memos (S9): the gathering reads the Corp's walkBoard, whose plans cache (`walkPlans:<start kind>` on valueModel's memo)
  * is a function of the board, the start's kind, the ice and the subroutine count, so a Runner's read and a Corp's read of
- * the same board are equal by construction; nothing else here is cached on the board (tests/runnerWalkHidden.test.ts
+ * the same board are equal by construction (R-C1 W2 commit 0(a): read through the port walk/gathering.ts, which corp/hold.ts
+ * fills, so runner/ imports nothing of corp/); nothing else here is cached on the board (tests/runnerWalkHidden.test.ts
  * checks the Corp's answers on a board the Runner's question was asked on).
  */
 import { CardInstance, GameState, activePrompt, cardDef } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
-import { firstState, fitMasks, serverTolls, subroutineChoice, walkBoard, walkIce, walkStart } from '../corp/hold';
+import { gathering } from '../walk/gathering';
 import { CARDS } from '../cards';
 import type { RunOptions } from '../runs';
 import { runFirstIceUses } from '../runs';
@@ -107,8 +108,8 @@ function standing(state: GameState, server: string): Entry | Refusal {
   if (run.server !== server) return 'otherServer';
   const open = activePrompt(state);
   if (open && open.side === 'corp') return 'prompt';
-  if (open && subroutineChoice(state)) return 'midResolution';
-  const tolls = serverTolls(state, server, true).length > 0;
+  if (open && gathering.subroutineChoice(state)) return 'midResolution';
+  const tolls = gathering.serverTolls(state, server, true).length > 0;
   const atServer = run.phase === 'approach_server' && !run.breached && !run.isSuccessful && tolls;
   if (open && !atServer) return 'prompt';
   if (run.breached || run.isSuccessful || run.phase === 'access' || (run.phase === 'approach_server' && !atServer)) return 'past';
@@ -139,28 +140,28 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   if (typeof entry === 'string') return entry;
   const planning = entry.kind === 'start';
   // Planning: the rest of this turn (its runs so far count, Knickknack's first run); live: the run under way
-  const start = planning ? walkStart(state, true, false) : walkStart(state, false);
+  const start = planning ? gathering.walkStart(state, true, false) : gathering.walkStart(state, false);
   // The rezzed ice is open; every other ice is passed, its card unread
   const open = sv.ice.filter(c => c.isRezzed && !hiddenFromRunner(c));
-  const met = walkIce(state, start, open);
+  const met = gathering.walkIce(state, start, open);
   const byId = new Map(met.map(w => [w.id, w] as const));
   const ice = sv.ice.map(c => byId.get(c.instanceId) ?? null);
-  const board = walkBoard(state, start, [{ server, ice: met }]);
+  const board = gathering.walkBoard(state, start, [{ server, ice: met }]);
   if (planning) {
     const firstIce = plannedFirstIce(state, server, options);
     if (firstIce) board.firstIce = firstIce;
   }
   const odd = oddCost(state);
   if (odd !== undefined) board.oddCost = odd;
-  const approach = serverTolls(state, server, !planning);
+  const approach = gathering.serverTolls(state, server, !planning);
   // The rig's bypass modes that fit each rezzed ice (as the Corp's run target has them, runTarget: the Runner fits what it
   // sees, rezzed ice only; plan.bypass)
-  const fits = fitMasks(state, server);
+  const fits = gathering.fitMasks(state, server);
   const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? searchIce(fits ? { ...w, fits: fits[i] } : w) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}) };
   const run = state.activeRun;
   const locked = planning ? !!options.poolLocked : !!run?.poolLocked;
   const clicks = planning ? Math.max(0, state.runner.clicks - 1) : state.runner.clicks;
-  const first = firstState(state, start, clicks, state.corp.credits);
+  const first = gathering.firstState(state, start, clicks, state.corp.credits);
   // The fund (10.6.3a): bad publicity plus a run event's bonus as the run begins; on a run under way, what is left of it
   first.fund = planning ? state.corp.badPublicity + (options.bonusCredits ?? 0) : (run?.bonusCredits ?? 0) + (run?.badPublicityCredits ?? 0);
   const from = entry.kind === 'start' ? sv.ice.length - 1 : entry.pos;
