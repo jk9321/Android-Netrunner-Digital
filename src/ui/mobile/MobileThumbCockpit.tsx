@@ -19,6 +19,8 @@ import { CreditIcon, Credits, TagIcon, VirusIcon } from '../components/CreditIco
 import { IceTypeIcons, breakerTypes } from '../components/IceTypeIcons';
 import { WindowBar } from '../components/WindowBar';
 import { legalFor, useSeat } from '../seat';
+import { showConfirm } from '../components/Dialog';
+import { corpInstallBlockedReason, runnerInstallBlockedReason } from '../installReason';
 import type { RunnerInstallFlow } from '../components/ActionBars';
 
 interface MobileThumbCockpitProps {
@@ -104,6 +106,22 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
         ? { type: 'END_TURN', player: 'runner' }
         : null;
 
+  // Same check as the desktop End Corp Turn button (ActionBars): don't end the turn past a scorable agenda unasked
+  const scorableAgenda = side === 'corp' && !startingCorpTurn && legalFor(seat, 'corp').some(a => a.type === 'SCORE_AGENDA');
+  const endTurn = async (action: GameAction) => {
+    if (
+      scorableAgenda &&
+      !(await showConfirm('You have a fully advanced agenda ready to score. End your turn anyway?', {
+        title: 'Agenda ready to score',
+        confirmLabel: 'End turn anyway',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
+    onAction(action);
+  };
+
   const zeroClicks =
     (side === 'corp' && !startingCorpTurn && state.corp.clicks === 0) ||
     (side === 'runner' && state.runner.clicks === 0);
@@ -177,14 +195,7 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
           );
         });
       const disabled = !canInstallDirectly && !canInstallWithTrash;
-      const reason = disabled
-        ? seat.reason({
-            type: 'INSTALL_CARD',
-            player: 'corp',
-            cardInstanceId: selectedCard.instanceId,
-            ...(def.type_code === 'ice' || def.type_code === 'upgrade' ? { targetServerId: 'hq' } : { asNewRemote: true }),
-          })
-        : null;
+      const reason = disabled ? corpInstallBlockedReason(seat, selectedCard) : null;
       return {
         label: 'Install…',
         cost: null,
@@ -212,11 +223,7 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
       seat.can({ ...normalAction, trashFirst: allTrashable, ...(firstIce ? { hostInstanceId: firstIce } : {}) });
     const needRoom = !canNormal && canMakeRoom;
     const disabled = !canNormal && !needRoom;
-    const reason = disabled
-      ? onIce && !firstIce
-        ? `${def.title} must be installed on a piece of ice and there is none installed`
-        : seat.reason({ ...normalAction, ...(firstIce ? { hostInstanceId: firstIce } : {}) })
-      : null;
+    const reason = disabled ? runnerInstallBlockedReason(seat, state, selectedCard) : null;
 
     const openMakeRoom = () => {
       runnerFlow.setPendingTrash(null);
@@ -528,7 +535,7 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
           >
             <button
               type="button"
-              onClick={() => onAction(endTurnAction)}
+              onClick={() => void endTurn(endTurnAction)}
               disabled={!canEndTurn}
               title={endTurnReason ?? undefined}
               data-testid="end-turn"

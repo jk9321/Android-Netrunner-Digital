@@ -342,5 +342,54 @@ describe('music tracks and 8-bar progressions', () => {
       vi.unstubAllGlobals();
     }
   });
-});
 
+  it('the scheduler reads no saved settings while it plays (2026-11-29 UI audit, UI-MUSIC-STORAGE-POLL)', () => {
+    const store = new Map<string, string>([['netrunner.music', 'on']]);
+    const mock = mockAudioContext();
+    const mutableAc = mock.ac as unknown as { currentTime: number; state: string; suspend: () => Promise<void> };
+    mutableAc.state = 'running';
+    mutableAc.suspend = () => Promise.resolve();
+    const scheduler: { tick: (() => void) | null } = { tick: null };
+    let reads = 0;
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (k: string) => {
+          reads += 1;
+          return store.get(k) ?? null;
+        },
+        setItem: (k: string, v: string) => store.set(k, v),
+      },
+      AudioContext: function MockAudioContext() {
+        return mock.ac;
+      },
+      setInterval: (cb: () => void) => {
+        scheduler.tick = cb;
+        return 1;
+      },
+      clearInterval: () => {
+        scheduler.tick = null;
+      },
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+    });
+    try {
+      stopMusic();
+      setMusicEnabled(true);
+      musicTrackPreference('runner');
+      startMusic('runner');
+      expect(scheduler.tick).not.toBeNull();
+      reads = 0;
+      for (let t = 0; t < 4; t += 0.025) {
+        mutableAc.currentTime = t;
+        scheduler.tick?.();
+      }
+      expect(reads).toBe(0);
+      // A setting changed through the setter still reaches the scheduler: muting halts it
+      setMusicEnabled(false);
+      expect(scheduler.tick).toBeNull();
+    } finally {
+      stopMusic();
+      vi.unstubAllGlobals();
+    }
+  });
+});

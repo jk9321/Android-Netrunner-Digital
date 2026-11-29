@@ -13,16 +13,32 @@ const SOUND_STORAGE_KEY = 'netrunner.sound';
 let enabledCache = true;
 let volumeCache = 0.6;
 
+/**
+ * Last known saved settings for the 25 ms scheduler, which must not read localStorage on every tick.
+ * Every public getter reads storage and refreshes these; every setter writes them.
+ */
+let enabledKnown: boolean | null = null;
+const trackPrefKnown: Partial<Record<SideCode, string>> = {};
+
 export function musicEnabled(): boolean {
   const val = readStorage(ENABLED_STORAGE_KEY);
-  if (val !== null) return val !== 'off';
+  let on: boolean;
+  if (val !== null) on = val !== 'off';
   // Never chosen: players who muted sound before music existed stay muted
-  if (readStorage(SOUND_STORAGE_KEY) === 'off') return false;
-  return enabledCache;
+  else if (readStorage(SOUND_STORAGE_KEY) === 'off') on = false;
+  else on = enabledCache;
+  enabledKnown = on;
+  return on;
+}
+
+/** The enabled setting without a storage read (read once, then kept current by the getter and setter). */
+function knownMusicEnabled(): boolean {
+  return enabledKnown ?? musicEnabled();
 }
 
 export function setMusicEnabled(on: boolean): void {
   enabledCache = on;
+  enabledKnown = on;
   writeStorage(ENABLED_STORAGE_KEY, on ? 'on' : 'off');
   applyMuteState();
 }
@@ -42,15 +58,22 @@ export function setMusicVolume(vol: number): void {
 /** Saved track preference for a side: 'auto' (shuffle pool) or a specific track id. */
 export function musicTrackPreference(side: SideCode): string {
   const saved = readStorage(`${TRACK_STORAGE_PREFIX}${side}`);
-  if (!saved || saved === 'auto') return 'auto';
-  const match = findTrackById(saved);
-  return match && match.side === side ? match.id : 'auto';
+  const match = !saved || saved === 'auto' ? undefined : findTrackById(saved);
+  const pref = match && match.side === side ? match.id : 'auto';
+  trackPrefKnown[side] = pref;
+  return pref;
+}
+
+/** The track preference without a storage read (read once, then kept current by the getter and setters). */
+function knownTrackPreference(side: SideCode): string {
+  return trackPrefKnown[side] ?? musicTrackPreference(side);
 }
 
 export function setMusicTrackPreference(side: SideCode, trackId: string): void {
   const valid = trackId === 'auto' || getTracksForSide(side).some(t => t.id === trackId);
   const value = valid ? trackId : 'auto';
   writeStorage(`${TRACK_STORAGE_PREFIX}${side}`, value);
+  trackPrefKnown[side] = value;
 
   if (side === currentSide) {
     clearPendingTransition(false);
@@ -152,8 +175,8 @@ function pickRandomTrack(side: SideCode, excludeId?: string): MusicTrack {
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
-function resolveTrackForSide(side: SideCode, rerollAuto = false): MusicTrack {
-  const pref = musicTrackPreference(side);
+function resolveTrackForSide(side: SideCode, rerollAuto = false, fromKnown = false): MusicTrack {
+  const pref = fromKnown ? knownTrackPreference(side) : musicTrackPreference(side);
   if (pref !== 'auto') {
     return findTrackById(pref) ?? getTracksForSide(side)[0];
   }
@@ -181,6 +204,7 @@ export function nextMusicTrack(side: SideCode = currentSide): MusicTrack {
 
   if (musicTrackPreference(side) !== 'auto') {
     writeStorage(`${TRACK_STORAGE_PREFIX}${side}`, next.id);
+    trackPrefKnown[side] = next.id;
   }
 
   // When audio is actively running, let the current bar finish and start the next track on the downbeat
@@ -268,7 +292,7 @@ function isTabVisible(): boolean {
 
 /** True only when music should actively schedule and synthesize audio. */
 function shouldRunAudio(): boolean {
-  return isPlaying && !isGameOver && musicEnabled() && isTabVisible();
+  return isPlaying && !isGameOver && knownMusicEnabled() && isTabVisible();
 }
 
 function haltSchedulerAndSuspend(): void {
@@ -445,7 +469,7 @@ function stepScheduler(): void {
       pendingResetAtBarBoundary = false;
     }
 
-    const active = resolveTrackForSide(currentSide, false);
+    const active = resolveTrackForSide(currentSide, false, true);
     const activeTotalSteps = active.bars.length * 16;
     const stepDuration = 60 / active.bpm / 4;
     const barDuration = (60 / active.bpm) * 4;
