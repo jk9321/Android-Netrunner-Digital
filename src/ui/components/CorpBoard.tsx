@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CardInstance, GameAction, GameState, iceSubtypes, knownInRd } from '../../core';
 import type { Seat } from '../seatLegality';
 import { canSeeRunnerSecrets, Viewer } from '../viewer';
@@ -6,7 +6,7 @@ import { useAutoFit } from '../useAutoFit';
 import { CardView } from './CardView';
 import { Pile } from './Pile';
 import { ScrollEdgeContainer } from './ScrollEdgeCue';
-import { SectorRimTrace } from './SectorRimTrace';
+import { buildCorpScurvePaths, SectorRimTrace } from './SectorRimTrace';
 import { ServerColumn } from './ServerColumn';
 import { SideStrip } from './SideStrip';
 import type { ZoneId } from './ZoneViewer';
@@ -41,11 +41,37 @@ export function CorpBoard({
   isShiftActive,
   mirrored = false,
 }: CorpBoardProps) {
+  const corpWrapRef = useRef<HTMLDivElement>(null);
   const corpTabRef = useRef<HTMLDivElement>(null);
   const corpChassisRef = useRef<HTMLElement>(null);
   const serversScrollRef = useRef<HTMLDivElement>(null);
+  const svgId = useId().replace(/:/g, '');
   useAutoFit(serversScrollRef);
   const { corp, runner, activePlayer, activeRun, winner } = gameState;
+  const isCorpTurn = activePlayer === 'corp' && !winner;
+
+  const [shellPaths, setShellPaths] = useState<{ topRim: string; fullPath: string } | null>(null);
+
+  useEffect(() => {
+    const wrap = corpWrapRef.current;
+    const tab = corpTabRef.current;
+    if (!wrap || !tab) return;
+    const measure = () => {
+      const w = wrap.offsetWidth;
+      const h = wrap.offsetHeight;
+      const tw = tab.offsetWidth;
+      const th = tab.offsetHeight;
+      if (w < 40 || h < 40 || tw < 20 || th < 10) return;
+      const next = buildCorpScurvePaths(w, h, tw, th);
+      setShellPaths(prev => (prev && prev.fullPath === next.fullPath ? prev : next));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(wrap);
+    ro.observe(tab);
+    return () => ro.disconnect();
+  }, [isCorpTurn]);
 
   const sortedServers = useMemo(
     () =>
@@ -147,20 +173,62 @@ export function CorpBoard({
     [gameState, seat, viewer, corpCanAct, runnerCanAct, mirrored],
   );
 
+  const gradId = `corp-glass-${svgId}`;
+  const sheenId = `corp-sheen-${svgId}`;
+
   return (
-    <div className="flex-1 min-h-0 flex flex-col min-w-0 relative">
+    <div ref={corpWrapRef} className="flex-1 min-h-0 flex flex-col min-w-0 relative font-corp tabular-nums">
+      {/* Unified Smooth S-Curve Obsidian Glass silhouette behind both tab and board */}
+      {shellPaths && (
+        <svg className="absolute inset-0 w-full h-full pointer-events-none z-0 overflow-visible" aria-hidden="true">
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#111824" />
+              <stop offset="100%" stopColor="#0a0f17" />
+            </linearGradient>
+            <linearGradient id={sheenId} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#38bdf8" stopOpacity={isCorpTurn ? 0.68 : 0.48} />
+              <stop offset="42%" stopColor="#ffffff" stopOpacity={0.16} />
+              <stop offset="100%" stopColor="#ffffff" stopOpacity={0.04} />
+            </linearGradient>
+          </defs>
+          <path d={shellPaths.fullPath} fill={`url(#${gradId})`} />
+          <path
+            d={shellPaths.fullPath}
+            fill="none"
+            stroke={isCorpTurn ? 'rgba(56, 189, 248, 0.68)' : 'rgba(135, 192, 238, 0.27)'}
+            strokeWidth={isCorpTurn ? 1.35 : 1}
+          />
+          <path d={shellPaths.topRim} fill="none" stroke={`url(#${sheenId})`} strokeWidth={1.3} />
+        </svg>
+      )}
       <SectorRimTrace side="corp" isActive={isShiftActive} tabRef={corpTabRef} chassisRef={corpChassisRef} />
       <div
         ref={corpTabRef}
-        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] font-bold tracking-widest uppercase rounded-t-[2px] bg-cyan-950/80 border border-cyan-800/80 border-b-0 text-cyan-400 self-start -mb-[1px] z-10 font-mono"
+        className={`inline-flex items-center gap-1.5 px-3.5 h-[25px] text-[11px] font-semibold tracking-wide self-start z-10 select-none ${
+          shellPaths ? '' : 'rounded-t-[11px] bg-[#111824] border border-b-0 border-sky-300/25 -mb-[1px]'
+        }`}
       >
-        <span>// SECTOR 01: CORP SERVERS</span>
-        {activePlayer === 'corp' && !winner && <span className="text-[9px] text-cyan-300 font-semibold">[SERVERS_ONLINE]</span>}
+        <span
+          className="w-1.5 h-1.5 rounded-full shrink-0"
+          style={{
+            backgroundColor: '#38bdf8',
+            boxShadow: isCorpTurn ? '0 0 8px #38bdf8' : undefined,
+          }}
+        />
+        <span className={isCorpTurn ? 'text-slate-100' : 'text-slate-300'}>Corporate Network</span>
+        {isCorpTurn && (
+          <span className="text-[10px] font-medium px-1.5 py-[1px] rounded-full bg-sky-400/15 border border-sky-400/35 text-sky-300">
+            Online
+          </span>
+        )}
       </div>
       <section
         ref={corpChassisRef}
         id="corp-board"
-        className={`${activePlayer === 'corp' && !winner ? 'turn-active ' : ''}flex-1 min-h-0 flex flex-col gap-1.5 bg-gradient-to-b from-[#0d141e] to-[#080c13] border border-cyan-900/60 rounded-[2px] rounded-tl-none hud-frame hud-corp p-2 shadow-2xl relative w-full min-w-0`}
+        className={`flex-1 min-h-0 flex flex-col gap-1.5 p-2.5 pt-2 relative z-10 w-full min-w-0 ${
+          shellPaths ? '' : 'corp-glass-panel border rounded-[12px] rounded-tl-none shadow-2xl'
+        }`}
       >
         {!mirrored && <SideStrip side="corp" edge="top" state={gameState} viewer={viewer} onInspect={onInspectCard} onOpenZone={onOpenZone} />}
 

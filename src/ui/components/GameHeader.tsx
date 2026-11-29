@@ -37,6 +37,8 @@ interface GameHeaderProps {
   onConcede: () => void;
   onLeave: () => void;
   onOpenZone?: (zone: ZoneId) => void;
+  /** Chrome theme: sleek Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
+  themeSide?: SideCode;
 }
 
 /** The bar across the top: title, bug report, phase, stops toggle, scores, card size, view, settings, forfeit and leave. */
@@ -54,7 +56,9 @@ export function GameHeader({
   onConcede,
   onLeave,
   onOpenZone,
+  themeSide = 'runner',
 }: GameHeaderProps) {
+  const isCorpTheme = themeSide === 'corp';
   const [sound, setSound] = useState(soundEnabled);
   const [music, setMusic] = useState(musicEnabled);
   const [musicVol, setMusicVol] = useState(musicVolume);
@@ -137,8 +141,16 @@ export function GameHeader({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileMenuOpen]);
 
+  const btnRadius = isCorpTheme ? 'rounded-[8px]' : 'rounded-[2px]';
+
   return (
-    <header className="h-12 shrink-0 min-w-0 border-b border-slate-800 bg-gradient-to-b from-[#0d121c] to-[#06090e] px-2.5 sm:px-3 gap-2 sm:gap-3 flex items-center justify-between sticky top-0 z-30 shadow-xl relative">
+    <header
+      className={`h-12 shrink-0 min-w-0 border-b px-2.5 sm:px-3 gap-2 sm:gap-3 flex items-center justify-between sticky top-0 z-30 shadow-xl relative ${
+        isCorpTheme
+          ? 'bg-[#0d131d] border-sky-300/15 font-corp tabular-nums'
+          : 'border-slate-800 bg-gradient-to-b from-[#0d121c] to-[#06090e]'
+      }`}
+    >
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           onClick={onLeave}
@@ -146,7 +158,7 @@ export function GameHeader({
           title="Back to deck selection"
           className="font-cyber font-black tracking-wider text-xs 2xl:text-lg whitespace-nowrap hover:brightness-125 transition flex items-center select-none shrink-0"
         >
-          <span className="text-cyan-400">STACK</span>
+          <span className={isCorpTheme ? 'text-sky-300' : 'text-cyan-400'}>STACK</span>
           <span className="text-amber-400 mx-1 font-mono font-normal">//</span>
           <span className="text-pink-500">HEAP</span>
         </button>
@@ -163,10 +175,12 @@ export function GameHeader({
             type="button"
             data-testid="stops-toggle"
             onClick={() => onStops(nextStops(stops))}
-            className={`shrink-0 text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded-[2px] border font-bold whitespace-nowrap ${
+            className={`shrink-0 text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 ${isCorpTheme ? 'rounded-full' : 'rounded-[2px]'} border font-bold whitespace-nowrap ${
               stops === 'full'
                 ? 'border-cyan-500 text-cyan-300 hover:bg-cyan-950/40'
-                : 'border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-500'
+                : isCorpTheme
+                  ? 'border-sky-300/20 text-slate-300 hover:text-white hover:border-sky-300/40'
+                  : 'border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-500'
             }`}
             title={STOP_LABELS[stops].title}
             aria-label={`Stops: ${stops}`}
@@ -181,7 +195,7 @@ export function GameHeader({
             <span
               data-testid="ai-status"
               role="status"
-              className="shrink-0 text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded-[2px] border border-amber-500 bg-amber-950/40 text-amber-300 font-bold whitespace-nowrap animate-pulse select-none"
+              className={`shrink-0 text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 ${isCorpTheme ? 'rounded-full' : 'rounded-[2px]'} border border-amber-500 bg-amber-950/40 text-amber-300 font-bold whitespace-nowrap animate-pulse select-none`}
             >
               AI THINKING…
             </span>
@@ -194,21 +208,37 @@ export function GameHeader({
       </div>
 
       {/* Score Board */}
-      <div className="flex items-center gap-1.5 sm:gap-2 2xl:gap-3 bg-[#04070c] border border-slate-800/80 rounded-[2px] p-1 shadow-inner shrink-0">
+      <div
+        className={`flex items-center gap-1.5 sm:gap-2 2xl:gap-3 border p-1 shadow-inner shrink-0 ${
+          isCorpTheme
+            ? 'bg-white/[0.03] border-sky-300/15 rounded-full px-2'
+            : 'bg-[#04070c] border-slate-800/80 rounded-[2px]'
+        }`}
+      >
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] xl:text-[11px] font-bold text-cyan-400 font-cyber tracking-wider hidden sm:inline">CORP</span>
+          <span
+            className={`text-[10px] xl:text-[11px] hidden sm:inline ${
+              isCorpTheme ? 'font-corp font-semibold text-sky-300' : 'font-bold text-cyan-400 font-cyber tracking-wider'
+            }`}
+          >
+            {isCorpTheme ? 'Corp' : 'CORP'}
+          </span>
           <button
             type="button"
             data-testid="header-corp-score"
             onClick={() => onOpenZone?.('corp-score')}
             title="Corp agenda points — browse scored agendas"
             aria-label="Browse Corp score area"
-            className="flex items-center whitespace-nowrap h-[26px] bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 border border-cyan-700/80 hover:border-cyan-500 hover:brightness-110 active:translate-y-[1px] px-2 sm:px-2.5 rounded-[2px] text-xs font-bold text-cyan-300 shadow transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400"
+            className={`flex items-center whitespace-nowrap h-[26px] border hover:brightness-110 active:translate-y-[1px] px-2 sm:px-2.5 text-xs font-bold shadow transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
+              isCorpTheme
+                ? 'rounded-full bg-sky-400/15 border-sky-400/40 hover:border-sky-300 text-sky-100'
+                : 'rounded-[2px] bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 border-cyan-700/80 hover:border-cyan-500 text-cyan-300'
+            }`}
           >
-            <AgendaDiamondIcon className="w-3.5 h-3.5 mr-1 sm:mr-1.5 text-cyan-400" /> <StatTumbler value={corp.score} /> / 7
+            <AgendaDiamondIcon className={`w-3.5 h-3.5 mr-1 sm:mr-1.5 ${isCorpTheme ? 'text-sky-300' : 'text-cyan-400'}`} /> <StatTumbler value={corp.score} /> / 7
           </button>
         </div>
-        <div className="text-slate-400 font-bold text-[10px] uppercase font-mono px-0.5">vs</div>
+        <div className={`text-slate-400 font-bold text-[10px] px-0.5 ${isCorpTheme ? 'font-corp' : 'uppercase font-mono'}`}>vs</div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -216,12 +246,20 @@ export function GameHeader({
             onClick={() => onOpenZone?.('runner-score')}
             title="Runner agenda points — browse stolen agendas"
             aria-label="Browse Runner score area"
-            className="flex items-center whitespace-nowrap h-[26px] bg-gradient-to-b from-pink-950/90 to-pink-950/40 border border-pink-700/80 hover:border-pink-500 hover:brightness-110 active:translate-y-[1px] px-2 sm:px-2.5 rounded-[2px] text-xs font-bold text-pink-300 shadow transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-pink-400"
+            className={`flex items-center whitespace-nowrap h-[26px] border hover:brightness-110 active:translate-y-[1px] px-2 sm:px-2.5 text-xs font-bold shadow transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-pink-400 ${
+              isCorpTheme
+                ? 'rounded-full bg-rose-500/15 border-rose-400/40 hover:border-rose-300 text-rose-200'
+                : 'rounded-[2px] bg-gradient-to-b from-pink-950/90 to-pink-950/40 border-pink-700/80 hover:border-pink-500 text-pink-300'
+            }`}
           >
             <AgendaDiamondIcon className="w-3.5 h-3.5 mr-1 sm:mr-1.5 text-pink-400" /> <StatTumbler value={runner.score} /> / 7
           </button>
-          <span className="text-[10px] xl:text-[11px] font-bold text-pink-400 font-cyber tracking-wider hidden sm:inline 2xl:hidden">RUN</span>
-          <span className="text-[11px] font-bold text-pink-400 font-cyber tracking-wider hidden 2xl:inline">RUNNER</span>
+          <span className={`text-[10px] xl:text-[11px] hidden sm:inline 2xl:hidden ${isCorpTheme ? 'font-corp font-semibold text-rose-300' : 'font-bold text-pink-400 font-cyber tracking-wider'}`}>
+            {isCorpTheme ? 'Run' : 'RUN'}
+          </span>
+          <span className={`text-[11px] hidden 2xl:inline ${isCorpTheme ? 'font-corp font-semibold text-rose-300' : 'font-bold text-pink-400 font-cyber tracking-wider'}`}>
+            {isCorpTheme ? 'Runner' : 'RUNNER'}
+          </span>
         </div>
       </div>
 
@@ -231,7 +269,7 @@ export function GameHeader({
         aria-expanded={mobileMenuOpen}
         aria-label="Open game menu"
         data-testid="mobile-menu-button"
-        className={`lg:hidden p-1.5 rounded-[2px] border border-b-2 active:translate-y-[1px] active:border-b-[1px] transition-all shrink-0 ${
+        className={`lg:hidden p-1.5 ${btnRadius} border border-b-2 active:translate-y-[1px] active:border-b-[1px] transition-all shrink-0 ${
           mobileMenuOpen
             ? 'bg-slate-800 text-cyan-300 border-cyan-500/80 border-b-cyan-400'
             : 'bg-gradient-to-b from-slate-900 to-slate-950 hover:bg-slate-800 text-slate-300 hover:text-white border-slate-700/80 border-b-slate-600'
@@ -266,10 +304,14 @@ export function GameHeader({
           aria-expanded={settingsOpen}
           aria-haspopup="menu"
           aria-label="Settings"
-          className={`p-1.5 rounded-[2px] border border-b-2 active:translate-y-[1px] active:border-b-[1px] transition-all ${
+          className={`p-1.5 ${btnRadius} border active:translate-y-[1px] transition-all ${
             settingsOpen
-              ? 'bg-slate-800 text-white border-cyan-500/80 border-b-cyan-400'
-              : 'bg-gradient-to-b from-slate-900 to-slate-950 hover:bg-slate-800 text-slate-400 hover:text-white border-slate-700/80 border-b-slate-600'
+              ? isCorpTheme
+                ? 'bg-sky-400/15 text-white border-sky-400/60'
+                : 'bg-slate-800 text-white border-cyan-500/80 border-b-2 border-b-cyan-400 active:border-b-[1px]'
+              : isCorpTheme
+                ? 'bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white border-sky-300/20'
+                : 'bg-gradient-to-b from-slate-900 to-slate-950 hover:bg-slate-800 text-slate-400 hover:text-white border-slate-700/80 border-b-2 border-b-slate-600 active:border-b-[1px]'
           }`}
           title="Settings"
           data-testid="settings-button"
@@ -284,10 +326,20 @@ export function GameHeader({
               aria-label="Settings"
               data-testid="settings-menu"
               style={{ top: settingsPos.top, right: settingsPos.right }}
-              className="fixed z-[100] w-56 bg-[#090d15] border border-slate-700 rounded-[2px] p-3 shadow-2xl font-mono text-xs text-slate-200 space-y-2.5"
+              className={`fixed z-[100] w-56 border p-3 shadow-2xl text-xs text-slate-200 space-y-2.5 ${
+                isCorpTheme
+                  ? 'corp-glass-panel rounded-[12px] font-corp'
+                  : 'bg-[#090d15] border-slate-700 rounded-[2px] font-mono'
+              }`}
             >
-              <div className="font-cyber font-bold tracking-wider text-[11px] text-slate-400 border-b border-slate-800 pb-1.5">
-                SETTINGS
+              <div
+                className={`border-b pb-1.5 text-[11px] ${
+                  isCorpTheme
+                    ? 'font-corp font-semibold text-slate-300 border-sky-300/15'
+                    : 'font-cyber font-bold tracking-wider text-slate-400 border-slate-800'
+                }`}
+              >
+                {isCorpTheme ? 'Settings' : 'SETTINGS'}
               </div>
               <AudioFxControls
                 variant="desktop"
@@ -309,7 +361,11 @@ export function GameHeader({
           <button
             onClick={onConcede}
             aria-label={`Forfeit (${concedingSide === 'corp' ? 'Corp' : 'Runner'} concedes)`}
-            className="p-1.5 bg-gradient-to-b from-pink-950/90 to-pink-950/40 hover:from-pink-900/90 hover:to-pink-900/40 text-pink-300 hover:text-white rounded-[2px] border border-pink-700/80 border-b-2 border-b-pink-500 shadow shadow-pink-950 active:translate-y-[1px] active:border-b-[1px] transition-all"
+            className={`p-1.5 ${btnRadius} border active:translate-y-[1px] transition-all ${
+              isCorpTheme
+                ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 hover:text-white border-rose-400/40'
+                : 'bg-gradient-to-b from-pink-950/90 to-pink-950/40 hover:from-pink-900/90 hover:to-pink-900/40 text-pink-300 hover:text-white border-pink-700/80 border-b-2 border-b-pink-500 shadow shadow-pink-950 active:border-b-[1px]'
+            }`}
             title={`Forfeit (the ${concedingSide === 'corp' ? 'Corp' : 'Runner'} concedes)`}
             data-testid="forfeit"
           >
@@ -319,7 +375,11 @@ export function GameHeader({
         <button
           onClick={onLeave}
           aria-label="Leave game"
-          className="p-1.5 bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 hover:from-cyan-900/90 hover:to-cyan-900/40 text-cyan-300 hover:text-white rounded-[2px] border border-cyan-700/80 border-b-2 border-b-cyan-500 shadow shadow-cyan-950 active:translate-y-[1px] active:border-b-[1px] transition-all"
+          className={`p-1.5 ${btnRadius} border active:translate-y-[1px] transition-all ${
+            isCorpTheme
+              ? 'bg-sky-400/15 hover:bg-sky-400/25 text-sky-200 hover:text-white border-sky-400/40'
+              : 'bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 hover:from-cyan-900/90 hover:to-cyan-900/40 text-cyan-300 hover:text-white border-cyan-700/80 border-b-2 border-b-cyan-500 shadow shadow-cyan-950 active:border-b-[1px]'
+          }`}
           title="Leave game (back to deck select)"
         >
           <LogOut className="w-4 h-4" />

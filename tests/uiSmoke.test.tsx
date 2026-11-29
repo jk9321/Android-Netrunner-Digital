@@ -18,6 +18,7 @@ import { removedCardsForSide, zoneContents } from '../src/ui/components/ZoneView
 import { DockedHandBar } from '../src/ui/components/HandRow';
 import { CorpActions, RunnerActions } from '../src/ui/components/ActionBars';
 import { AccessedPanel } from '../src/ui/components/AccessedPanel';
+import { LogFeed } from '../src/ui/components/LogFeed';
 import { AudioFxControls } from '../src/ui/components/GameSettingsControls';
 import { flipHotseatBoardsEnabled, setFlipHotseatBoardsEnabled } from '../src/ui/boardFlip';
 import { CardView } from '../src/ui/components/CardView';
@@ -677,14 +678,21 @@ describe('UI component smoke renders', () => {
     const corpBottomStrip = renderToStaticMarkup(
       <SideStrip side="corp" edge="bottom" state={state} viewer="corp" onInspect={() => {}} onOpenZone={() => {}} />,
     );
-    expect(corpBottomStrip).toContain('border-t border-cyan-950');
-    expect(corpBottomStrip).not.toContain('border-b border-cyan-950');
+    expect(corpBottomStrip).toContain('border-t border-sky-300/15');
+    expect(corpBottomStrip).not.toContain('border-b border-sky-300/15');
+    expect(corpBottomStrip).toContain('font-corp');
 
     const runnerTopStrip = renderToStaticMarkup(
       <SideStrip side="runner" edge="top" state={state} viewer="corp" onInspect={() => {}} onOpenZone={() => {}} />,
     );
     expect(runnerTopStrip).toContain('border-b border-pink-950');
     expect(runnerTopStrip).not.toContain('border-t border-pink-950');
+
+    const corpLogHtml = renderToStaticMarkup(<LogFeed logs={state.log} viewer="corp" themeSide="corp" />);
+    expect(corpLogHtml).toContain('Activity Log');
+    expect(corpLogHtml).toContain('corp-glass-panel');
+    const runnerLogHtml = renderToStaticMarkup(<LogFeed logs={state.log} viewer="runner" themeSide="runner" />);
+    expect(runnerLogHtml).toContain('SYS.TRACE // STACKHEAP');
 
     const selectedHandHtml = renderToStaticMarkup(
       <DockedHandBar

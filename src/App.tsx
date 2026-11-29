@@ -383,6 +383,10 @@ function GameScreen({
   const bothHandsVisible = corpHandDocked && runnerHandDocked;
   // Put your own board on the bottom above your hand; hotseat follows the "Flip boards at turn end" setting.
   const corpOnBottom = viewer === 'corp' && (viewMode !== 'hotseat' || flipHotseatBoards);
+  // Chrome (header, log, decision dock) follows the side you are playing — even in Open Table —
+  // and follows the active player in Pass & Play (hotseat).
+  const chromeSide: SideCode =
+    humanSide ?? (viewMode === 'corp' || viewMode === 'runner' ? viewMode : activePlayer);
   const corpDockActions = !sidebarDocked && corpHandDocked && activePlayer === 'corp' && corpCanAct;
   const runnerDockActions = !sidebarDocked && runnerHandDocked && activePlayer === 'runner' && runnerCanAct;
   const accessedDocked = isDesktop && ctl.accessed.length > 0 && !ctl.handoffTo;
@@ -510,6 +514,7 @@ function GameScreen({
             onConcede={concede}
             onLeave={leaveGame}
             onOpenZone={(z) => setZone(curr => (curr === z ? null : z))}
+            themeSide={chromeSide}
           />
 
           {/* Main Tabletop */}
@@ -613,6 +618,7 @@ function GameScreen({
               <LogFeed
                 logs={gameState.log}
                 viewer={viewer}
+                themeSide={chromeSide}
                 className="lg:order-1 h-56 lg:h-auto lg:flex-[3] lg:basis-0 lg:min-h-0"
               />
 
@@ -643,7 +649,13 @@ function GameScreen({
                       className="flex-1 min-h-0"
                       onToggleDock={() => setRunPoppedOut(true)}
                     />
-                    <div className="shrink-0 max-h-[34%] overflow-y-auto bg-[#080d15] border border-slate-800 rounded-[2px] p-2 shadow-inner flex flex-col gap-1.5 empty:hidden">
+                    <div
+                      className={`shrink-0 max-h-[34%] overflow-y-auto border p-2 flex flex-col gap-1.5 empty:hidden ${
+                        chromeSide === 'corp'
+                          ? 'corp-glass-panel rounded-[12px] font-corp'
+                          : 'bg-[#080d15] border-slate-800 rounded-[2px] shadow-inner'
+                      }`}
+                    >
                       {corpCanAct && <AbilityBar state={gameState} side="corp" onAction={handleAction} excludeKeys={corpRezAbilityKeys} />}
                       {corpCanAct && <CreditHoldBar state={gameState} side="corp" onAction={handleAction} />}
                       {runnerCanAct && !runnerAbilitiesInEncounter && <AbilityBar state={gameState} side="runner" onAction={handleAction} />}
@@ -660,7 +672,13 @@ function GameScreen({
                         docked
                       />
                     )}
-                    <div className="sticky bottom-0 z-20 lg:static bg-[#06090d]/95 lg:bg-[#080d15] lg:border lg:border-slate-800 lg:rounded-[2px] lg:p-2 lg:shadow-inner backdrop-blur-md lg:backdrop-blur-none py-1 shrink-0 lg:shrink lg:flex-1 lg:min-h-0 overflow-y-auto flex flex-col gap-2 empty:hidden">
+                    <div
+                      className={`sticky bottom-0 z-20 lg:static bg-[#06090d]/95 lg:border lg:p-2 backdrop-blur-md lg:backdrop-blur-none py-1 shrink-0 lg:shrink lg:flex-1 lg:min-h-0 overflow-y-auto flex flex-col gap-2 empty:hidden ${
+                        chromeSide === 'corp'
+                          ? 'lg:corp-glass-panel lg:rounded-[12px] font-corp'
+                          : 'lg:bg-[#080d15] lg:border-slate-800 lg:rounded-[2px] lg:shadow-inner'
+                      }`}
+                    >
                       {activePlayer === 'corp' && corpCanAct && (
                         <CorpActions
                           state={gameState}
@@ -689,9 +707,15 @@ function GameScreen({
                       {isDesktop && !accessedDocked && (
                         <div
                           data-testid="decision-dock-idle"
-                          className="hidden only:flex flex-1 flex-col justify-between p-1.5 font-mono text-xs text-slate-400"
+                          className={`hidden only:flex flex-1 flex-col justify-between p-1.5 text-xs text-slate-400 ${
+                            chromeSide === 'corp' ? 'font-corp' : 'font-mono'
+                          }`}
                         >
-                          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                          <div
+                            className={`flex items-center gap-2 text-[11px] text-slate-300 ${
+                              chromeSide === 'corp' ? 'font-semibold' : 'font-bold uppercase tracking-wider'
+                            }`}
+                          >
                             <span
                               className={`w-2 h-2 rounded-full shrink-0 ${
                                 ended

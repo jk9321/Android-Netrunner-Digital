@@ -49,6 +49,7 @@ export default {
       fontFamily: {
         mono: ['"JetBrains Mono"', '"Share Tech Mono"', '"Courier New"', 'monospace'],
         cyber: ['Rajdhani', 'Orbitron', 'sans-serif'],
+        corp: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
       }
     },
   },

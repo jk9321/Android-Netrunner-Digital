@@ -95,7 +95,7 @@ export function RunnerBoard({
         ref={runnerTabRef}
         className="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] font-bold tracking-widest uppercase rounded-t-[2px] bg-pink-950/80 border border-pink-800/80 border-b-0 text-pink-400 self-start -mb-[1px] z-10 font-mono"
       >
-        <span>// SECTOR 02: RUNNER RIG</span>
+        <span>// RUNNER RIG</span>
         {activePlayer === 'runner' && !winner && <span className="text-[9px] text-pink-300 font-semibold">[RIG_LINKED]</span>}
       </div>
       <section

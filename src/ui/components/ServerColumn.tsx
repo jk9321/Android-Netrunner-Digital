@@ -104,7 +104,7 @@ const ICE_PHASE_LABEL: Partial<Record<RunState['phase'], string>> = {
 
 /** Rez, advance and score sit over the card, so they cost no table height; the card keeps them clear of its badges. */
 const smallButton =
-  'pointer-events-auto px-[0.15em] w-full min-w-0 overflow-hidden bg-cyan-950/95 hover:bg-cyan-800 text-cyan-200 text-[0.82em] leading-[1.55em] font-mono font-bold whitespace-nowrap rounded border border-cyan-500 shadow flex items-center justify-center gap-0.5 transition-all';
+  'pointer-events-auto px-[0.2em] w-full min-w-0 overflow-hidden bg-[#0e1b2a]/95 hover:bg-sky-900/90 text-sky-100 text-[0.82em] leading-[1.55em] font-corp font-semibold whitespace-nowrap rounded-[5px] border border-sky-400/50 shadow flex items-center justify-center gap-0.5 transition-all';
 
 export const ServerColumn: React.FC<ServerColumnProps> = ({
   server,
@@ -156,9 +156,9 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
   const orderedIce = mirrored ? [...server.ice].reverse() : server.ice;
 
   const headerEl = (
-    <div className="flex items-center justify-between gap-1 w-full min-w-0 text-[12px] font-mono">
-      <span className="font-bold text-cyber-neonCyan flex items-center gap-1 min-w-0" title={server.name}>
-        <Database className="w-3 h-3 text-cyan-400 shrink-0" />
+    <div className="flex items-center justify-between gap-1 w-full min-w-0 text-[12px] font-corp">
+      <span className="font-semibold text-slate-200 flex items-center gap-1 min-w-0" title={server.name}>
+        <Database className="w-3 h-3 text-sky-400/90 shrink-0" />
         <span className="truncate">{displayName}</span>
       </span>
       {activePlayer === 'runner' && onInitiateRun && !isRunTarget && (
@@ -167,7 +167,7 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
             e.stopPropagation();
             onInitiateRun(server.id);
           }}
-          className="px-1 py-px text-[11px] bg-pink-950/60 text-pink-400 hover:bg-cyber-neonPink hover:text-white rounded border border-pink-500 transition-colors flex items-center gap-0.5 font-bold shrink-0"
+          className="px-1.5 py-px text-[11px] font-mono uppercase tracking-wider bg-pink-950/90 text-pink-200 hover:bg-cyber-neonPink hover:text-white rounded-[2px] border border-pink-500 transition-colors flex items-center gap-0.5 font-bold shrink-0"
           title="Initiate Run on this server"
         >
           <Crosshair className="w-3 h-3" /> Run
@@ -341,14 +341,14 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
       data-server-target={serverTarget ? 'true' : undefined}
       title={serverTarget?.title}
       style={{ minWidth: server.ice.length > 0 ? 'calc(var(--card-h) + 0.75rem)' : 'calc(var(--card-w) + 0.75rem)' }}
-      className={`${mirrored ? 'mt-auto ' : ''}relative shrink-0 flex flex-col items-center gap-1 bg-[#070b12]/80 border rounded-[2px] px-1.5 pt-1 pb-1.5 transition-all duration-200 shadow-lg ${
+      className={`${mirrored ? 'mt-auto ' : ''}relative shrink-0 flex flex-col items-center gap-1.5 border rounded-[9px] px-2 pt-1.5 pb-2 transition-all duration-200 ${
         isHighlighted
-          ? 'prompt-server-target'
+          ? 'prompt-server-target bg-[#070b12]/80'
           : serverTarget
-            ? 'prompt-server-eligible cursor-pointer'
+            ? 'prompt-server-eligible cursor-pointer corp-server-card'
             : isRunTarget
-              ? 'border-cyber-neonPink ring-2 ring-cyber-neonPink/60 bg-pink-950/30 run-target'
-              : 'border-slate-800 hover:border-slate-600'
+              ? 'border-cyber-neonPink ring-2 ring-cyber-neonPink/60 bg-pink-950/30 run-target shadow-lg'
+              : 'corp-server-card'
       }`}
     >
       {mirrored ? (

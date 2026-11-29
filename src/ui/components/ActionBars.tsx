@@ -185,7 +185,7 @@ export function CorpActions(props: ActionBarProps) {
       disabled={!canTurn}
       title={turnTitle}
       data-testid="end-turn"
-      className={`px-3 py-1.5 bg-gradient-to-b from-cyan-600 to-cyan-800 hover:from-cyan-500 hover:to-cyan-700 text-white font-mono text-xs font-bold rounded-[2px] border border-cyan-400 border-b-2 border-b-cyan-300 transition-all shadow-lg shadow-cyan-950 flex items-center gap-1.5 whitespace-nowrap disabled:opacity-40 active:translate-y-[1px] active:border-b-[1px] ${
+      className={`px-3 py-1.5 bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 font-corp text-xs font-semibold rounded-[7px] border border-sky-400/55 transition-all shadow flex items-center gap-1.5 whitespace-nowrap disabled:opacity-40 active:translate-y-[1px] ${
         !startingTurn && corp.clicks === 0 ? 'end-turn-pulse end-turn-corp' : ''
       }`}
     >
@@ -194,12 +194,12 @@ export function CorpActions(props: ActionBarProps) {
   );
 
   const basicRow = (
-    <div className="flex flex-wrap items-stretch gap-1.5 w-full">
+    <div className="flex flex-wrap items-stretch gap-1.5 w-full font-corp">
       <button
         onClick={() => onAction(gainCreditAction)}
         disabled={!seat.can(gainCreditAction)}
         title={seat.can(gainCreditAction) ? undefined : (seat.reason(gainCreditAction) ?? undefined)}
-        className="flex-1 min-w-fit px-2 py-1.5 bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 hover:from-cyan-900/90 hover:to-cyan-900/40 border border-cyan-700/80 border-b-2 border-b-cyan-500 text-cyan-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 shadow active:translate-y-[1px] active:border-b-[1px]"
+        className="flex-1 min-w-fit px-2.5 py-1.5 bg-white/[0.05] hover:bg-white/[0.1] border border-sky-300/25 hover:border-sky-300/45 text-slate-100 text-xs font-semibold rounded-[7px] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 active:translate-y-[1px]"
       >
         <CreditIcon className="w-3.5 h-3.5 text-amber-400 shrink-0" /> +1 Credit
       </button>
@@ -207,9 +207,9 @@ export function CorpActions(props: ActionBarProps) {
         onClick={() => onAction(drawCardAction)}
         disabled={!seat.can(drawCardAction)}
         title={seat.can(drawCardAction) ? undefined : (seat.reason(drawCardAction) ?? undefined)}
-        className="flex-1 min-w-fit px-2 py-1.5 bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 hover:from-cyan-900/90 hover:to-cyan-900/40 border border-cyan-700/80 border-b-2 border-b-cyan-500 text-cyan-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 shadow active:translate-y-[1px] active:border-b-[1px]"
+        className="flex-1 min-w-fit px-2.5 py-1.5 bg-white/[0.05] hover:bg-white/[0.1] border border-sky-300/25 hover:border-sky-300/45 text-slate-100 text-xs font-semibold rounded-[7px] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 active:translate-y-[1px]"
       >
-        <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" /> Draw Card
+        <Layers className="w-3.5 h-3.5 text-sky-400 shrink-0" /> Draw Card
       </button>
       <button
         onClick={async () => {
@@ -226,7 +226,7 @@ export function CorpActions(props: ActionBarProps) {
           onAction(purgeAction);
         }}
         disabled={!seat.can(purgeAction)}
-        className="flex-1 min-w-fit px-2 py-1.5 bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 hover:from-cyan-900/90 hover:to-cyan-900/40 border border-cyan-700/80 border-b-2 border-b-cyan-500 text-cyan-200 text-xs font-bold rounded-[2px] transition-all flex items-center justify-center gap-1 disabled:opacity-40 shadow whitespace-nowrap active:translate-y-[1px] active:border-b-[1px]"
+        className="flex-1 min-w-fit px-2.5 py-1.5 bg-white/[0.05] hover:bg-white/[0.1] border border-sky-300/25 hover:border-sky-300/45 text-slate-100 text-xs font-semibold rounded-[7px] transition-all flex items-center justify-center gap-1 disabled:opacity-40 whitespace-nowrap active:translate-y-[1px]"
         title={seat.can(purgeAction) ? 'Spend 3 clicks to remove every virus counter' : (seat.reason(purgeAction) ?? 'Spend 3 clicks to remove every virus counter')}
       >
         <VirusIcon className="w-[17px] h-[17px] text-lime-400 shrink-0" />
@@ -237,8 +237,8 @@ export function CorpActions(props: ActionBarProps) {
 
   if (section === 'dock') {
     return (
-      <div className="flex flex-col items-end gap-1.5 min-w-0 w-full max-w-[30rem]" data-testid="corp-dock-actions">
-        <span className="text-xs font-bold text-cyan-400 font-mono uppercase leading-none text-right">Corp Actions ({corp.clicks} Clicks):</span>
+      <div className="flex flex-col items-end gap-1.5 min-w-0 w-full max-w-[30rem] font-corp tabular-nums" data-testid="corp-dock-actions">
+        <span className="text-xs font-semibold text-sky-300 leading-none text-right">Corp Actions ({corp.clicks} Clicks):</span>
         {basicRow}
         <div className="flex items-center justify-end gap-1.5 flex-wrap w-full">
           <PlayButton {...props} side="corp" />
