@@ -404,6 +404,11 @@ function deal(pool: string, d: Deal) {
       sameAt.push({ step: i, T: s.turnNumber, side: dec?.side ?? null, kind: dec?.kind ?? null, firesAt: stepFires, pick: pick('base'), ...(MEM_DUMP && { mem: memAt }), ...(KN_DUMP && { knAt: knBefore }) });
     } else if (FOLLOW && same('base', 'control') && !samePick && more.base && more.branch) {
       const at: Record<string, unknown> = { step: i, T: s.turnNumber, side: dec?.side ?? null, kind: dec?.kind ?? null, firesAt: stepFires, picks: { base: pick('base'), branch: pick('branch') }, ...(MEM_DUMP && { mem: memAt }), ...(KN_DUMP && { knAt: knBefore }) };
+      // R-C1 W2 bar 4(a) (F133's count) and bar 8: the prompt a changed pick answers (its kind, the source's step and card)
+      if (dec?.kind === 'prompt') {
+        const p = T.base.core.activePrompt(s);
+        at.prompt = p ? { kind: p.kind, step: p.source?.step ?? null, card: p.source?.cardCode ?? null, run: !!s.activeRun } : null;
+      }
       if (CONT && dec?.side === 'corp') {
         const branchPick = g.branch.last;
         at.contBase = replayWith(d, played, forced, clears, g.base.last);
