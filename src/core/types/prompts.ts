@@ -59,10 +59,21 @@ export interface EffectSource {
   data?: Record<string, string | number | boolean | string[]>;
 }
 
+/**
+ * One option of a card effect's choice. `needs` is a nested cost the option pays (rules 1.16.11): it is
+ * offered only while the player can pay all of it at once (rules 1.16.1), checked when the prompt is
+ * answered, not when it was asked (two Manegarm Skunkworks ask together; paying one can leave too little for the other).
+ */
+export interface ChoiceOption {
+  id: string;
+  label: string;
+  needs?: { clicks?: number; credits?: number };
+}
+
 /** A card effect asks a player to pick one option. */
 export interface EffectChoicePrompt extends BasePrompt {
   kind: 'effect_choice';
-  options: { id: string; label: string }[];
+  options: ChoiceOption[];
   source: EffectSource;
 }
 

@@ -377,9 +377,11 @@ const manegarmSkunkworks: CardScript = {
   triggers: {
     approach_server: (ctx, e) => {
       if (serverOf(ctx.state, ctx.card) !== e.server) return;
+      // Both tolls carry their cost, checked again when answered: a second copy on the server asks
+      // at the same time, and paying the first can leave too little for it (rules 1.16.1, 1.16.11b)
       const options = [
-        ...(ctx.state.runner.clicks >= 2 ? [{ id: 'clicks', label: 'Spend 2 clicks' }] : []),
-        ...(availableCredits(ctx.state, 'runner') >= 5 ? [{ id: 'pay', label: 'Pay 5 credits' }] : []),
+        ...(ctx.state.runner.clicks >= 2 ? [{ id: 'clicks', label: 'Spend 2 clicks', needs: { clicks: 2 } }] : []),
+        ...(availableCredits(ctx.state, 'runner') >= 5 ? [{ id: 'pay', label: 'Pay 5 credits', needs: { credits: 5 } }] : []),
         { id: 'end', label: 'End the run' },
       ];
       manegarmFlow.choice(ctx, 'approach', choiceQuestion('runner', 'Manegarm Skunkworks: spend 2 clicks or pay 5 credits, or the run ends.', options));
@@ -395,6 +397,12 @@ const anoeticFlow = prompts({
     if (a.optionId === 'yes') anoeticFlow.cards(ctx, 'trash', cardsQuestion('corp', 'Anoetic Void: choose 2 cards from HQ to trash.', ctx.state.corp.hq.map(c => c.instanceId), 2, 2));
   }),
   trash: cards(({ state }, a) => {
+    // The cost is 2 credits and 2 cards from HQ, paid in full or not at all (rules 1.16.1): a second
+    // Anoetic Void asked at the same approach can leave too little by the time this answer comes
+    if (state.corp.credits < 2 || a.ids.length < 2 || a.ids.some(id => !state.corp.hq.some(c => c.instanceId === id))) {
+      addLog(state, 'corp', 'Corp could not pay for Anoetic Void.');
+      return;
+    }
     state.corp.credits -= 2;
     trashFromHQ(state, a.ids);
     addLog(state, 'corp', 'Corp paid 2 [credit] and trashed 2 cards from HQ (Anoetic Void).');
@@ -408,7 +416,7 @@ const anoeticVoid: CardScript = {
       if (serverOf(ctx.state, ctx.card) !== e.server) return;
       if (ctx.state.corp.credits < 2 || ctx.state.corp.hq.length < 2) return;
       anoeticFlow.choice(ctx, 'approach', choiceQuestion('corp', 'Anoetic Void: pay 2 credits and trash 2 cards from HQ to end the run?', [
-        { id: 'yes', label: 'Pay and end the run' },
+        { id: 'yes', label: 'Pay and end the run', needs: { credits: 2 } },
         { id: 'no', label: 'Do nothing' },
       ]));
     },

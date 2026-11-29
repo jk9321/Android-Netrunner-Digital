@@ -7,6 +7,7 @@ import { breakerScript, encounteredIce, iceScript } from './ice';
 import { abilitySources, abilityUsableFrom } from './actions/ability';
 import { ANY_DISCOUNT, canInstallFaceUp, combinationsOf, makeRoomSets, playableHostZones } from './actions/install';
 import { findCardAnywhere, offeredCandidates } from './helpers';
+import { optionPayable } from './cardEffects';
 import { CardInstance } from '../types/card';
 import { runBlocked } from './actions/run';
 import { getCardScript } from '../scripts';
@@ -214,7 +215,8 @@ function promptAnswers(state: GameState): GameAction[] {
     case 'access_order':
       return prompt.options.map(o => ({ ...base, choice: { kind: 'access_order' as const, optionId: o.id } }));
     case 'effect_choice': {
-      const answers: GameAction[] = prompt.options.map(o => ({ ...base, choice: { kind: 'effect_choice' as const, optionId: o.id } }));
+      // An option whose nested cost can no longer be paid in full is not offered (rules 1.16.1)
+      const answers: GameAction[] = prompt.options.filter(o => optionPayable(state, prompt.side, o)).map(o => ({ ...base, choice: { kind: 'effect_choice' as const, optionId: o.id } }));
       // "Install it?": the same answer, trashing programs first to make room (rules 8.5.6c)
       const card = prompt.source.data?.install && prompt.side === 'runner' ? findCardAnywhere(state, String(prompt.source.data.cardId ?? '')) : undefined;
       if (card && prompt.options.some(o => o.id === 'install')) {
