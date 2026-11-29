@@ -1,7 +1,7 @@
 import { GameAction, GameState } from '../../core';
 import { encounteredIce, iceScript, iceSubroutines, isBioroid } from '../../core/engine/ice';
 import { availableCredits, counters } from '../../core/engine/cardEffects';
-import { MANEGARM, bestBreakPlan, botulusBreaks, creditsAhead, iceCreditNeed, iceCreditsAhead, planCost, subroutineCost, tankDamage } from '../runs';
+import { approachTolls, bestBreakPlan, botulusBreaks, creditsAhead, iceCreditNeed, iceCreditsAhead, planCost, subroutineCost, tankDamage } from '../runs';
 import { CARDS } from '../cards';
 
 /**
@@ -15,7 +15,7 @@ import { CARDS } from '../cards';
  *                         rezzed ice further in needs more than the credits; else CONTINUE_RUN, else the first action.
  *   encounterAction       what to break on the encountered ice: Banner, the lethal subroutine, Botulus, a bioroid's
  *                         clicks, the full break or only what ends the run, N-Pot's credits.
- *   approachClickReserve  the clicks kept for a rezzed Manegarm Skunkworks.
+ *   approachClickReserve  the clicks kept for a rezzed approach toll (Manegarm Skunkworks).
  *
  * The scope rule (red team 2026-11-25 finding 9): the bodies read no field of the agent, but they read the side scope and
  * plan() through runs.ts (ownRun, the damage rules' draw-back input; the bypass readers). Every caller reaches them
@@ -144,16 +144,16 @@ function encounterAction(state: GameState, legal: GameAction[]): GameAction | un
 }
 
 /**
- * Clicks to keep for a rezzed Manegarm Skunkworks on the server being run
- * (2 each), when the credits left after the rezzed ice further in can't pay
- * its 5 credits instead.
+ * Clicks to keep for the rezzed approach tolls on the server being run
+ * (Manegarm Skunkworks, approachTolls: 2 each), when the credits left after the rezzed ice further in can't pay
+ * all their credits instead (all or nothing: one of three toll formulas, R-10d).
  */
 export function approachClickReserve(state: GameState): number {
   const run = state.activeRun;
   const server = run ? state.corp.servers[run.server] : undefined;
   if (!server) return 0;
-  const count = server.root.filter(c => c.isRezzed && c.cardCode === MANEGARM).length;
-  if (count === 0) return 0;
+  const tolls = approachTolls(state, run!.server);
+  if (tolls.length === 0) return 0;
   const spare = availableCredits(state, 'runner') - iceCreditsAhead(state);
-  return spare >= 5 * count ? 0 : 2 * count;
+  return spare >= tolls.reduce((n, t) => n + t.credits, 0) ? 0 : tolls.reduce((n, t) => n + t.clicks, 0);
 }

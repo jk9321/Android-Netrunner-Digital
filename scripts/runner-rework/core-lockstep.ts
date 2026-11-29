@@ -38,6 +38,12 @@
  * oracle (ORACLE_DEALS deals of the batch pool, Normal, plan.oracle.safestRemote on in every tree).
  * A deal stops at the first step that differs (reported with the columns that differ). Time: ms of every step that asks
  * an agent, by side, per tree.
+ * FOLLOW=1 (R-C1 W0b bar 5, red team S4: the boards that change are the ones to time): a step where the branch differs
+ * from base and control does not is listed (`changed`: its columns, and the two picks where they differ) and the deal
+ * goes on; where the picks differ the branch game takes base's pick, so every tree is timed on the base game's boards.
+ * A deal stops only at a control difference. With TIMES=1 each deal's line has `cover`: per caller kind, the timed
+ * decisions whose board had a rig bypass card or a first-ice use on the run (`bypass`, runFacts) or a rezzed root card
+ * with an approach toll (`approach`, HoldFacts.approach), the coverage of W0b's two classes.
  *
  *   SHARD=0/64 npx vite-node scripts/runner-rework/core-lockstep.ts -- POOL=batch,nrdb,human
  *   ARGS="POOL=batch DEALS=1001 MAX_STEPS=300" npx vite-node scripts/runner-rework/core-lockstep.ts
@@ -82,6 +88,7 @@ const VALUES = process.env.VALUES !== '0';
 const TIMES = process.env.TIMES === '1';
 /** CORP=1: the Corp's own scores as columns crank and cprank (core-hooks.ts CORP_HOOKS; the speed pass's bar 1). */
 const CORP = process.env.CORP === '1';
+const FOLLOW = process.env.FOLLOW === '1';
 const TIME_PATCHES: Patch[] = [
   [
     'ai/corp/hold.ts',
@@ -249,6 +256,16 @@ const addTotals = (n: Name, r: Rec) => {
   for (const c of COLUMNS) totals[n][c].n += r[c].n;
 };
 
+/** W0b's two classes on a board (FOLLOW's coverage): a rig bypass card or first-ice use, a rezzed approach toll. */
+function classesOf(s: GameState): { bypass: boolean; approach: boolean } {
+  const cards = T.branch.cards as Record<string, any>;
+  const rig = [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources];
+  const run = s.activeRun as any;
+  const bypass = rig.some(c => cards[c.cardCode]?.runFacts?.bypass?.length) || !!(run && (cards[run.eventCode]?.runFacts?.firstIce || run.runEffects?.some((r: any) => rig.some(c => c.instanceId === r.instanceId && cards[c.cardCode]?.runFacts?.firstIce))));
+  const approach = Object.values(s.corp.servers).some(sv => (sv.root ?? []).some(c => c.isRezzed && cards[c.cardCode]?.holdFacts?.approach?.toll));
+  return { bypass, approach };
+}
+
 // ------------------------------------------------------------------------------------------------ deals
 type Deal = { seed: number; corpDeck: string; runnerDeck: string; winner: string | null; cr: number[]; sc: number[] };
 const DECK_POOL = [...ALL_DECKS, ...NRDB_TEST_DECKS];
@@ -280,6 +297,8 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
   const sums = { base: fresh(), branch: fresh(), control: fresh() } as Record<Name, Rec>;
   const named = { base: {}, branch: {}, control: {} } as Record<Name, Named>;
   const kinds = { base: {}, branch: {}, control: {} } as Record<Name, Named>;
+  const changed: Record<string, unknown>[] = [];
+  const cover: Record<string, { n: number; bypass: number; approach: number }> = {};
   for (let i = 0; i < MAX_STEPS; i++) {
     const s: GameState = g.base.state;
     if (s.turnNumber !== lastTurn && s.activePlayer === 'corp') {
@@ -288,6 +307,14 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
       lastTurn = s.turnNumber;
     }
     const dec = decisionOf(T.base.core, s);
+    if (dec && TIMES) {
+      const c = (cover[`${dec.side}:${dec.kind}`] ??= { n: 0, bypass: 0, approach: 0 });
+      c.n++;
+      const cls = classesOf(s);
+      if (cls.bypass) c.bypass++;
+      if (cls.approach) c.approach++;
+    }
+    const prevBranch: GameState = g.branch.state;
     const res = {} as Record<Name, Rec>;
     const more = {} as Record<Name, boolean>;
     // One step each, in a turn that rotates (no tree always first)
@@ -317,6 +344,15 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
     }
     const vb = differing(res, 'base', 'branch');
     const vc = differing(res, 'base', 'control');
+    if (FOLLOW && more.base && more.branch && more.control && !vc.length && vb.length) {
+      const samePick = key(g.base.last) === key(g.branch.last);
+      changed.push({ step: i, T: s.turnNumber, side: dec?.side, kind: dec?.kind, cols: vb, ...(samePick ? {} : { picks: { base: key(g.base.last).slice(0, 160), branch: key(g.branch.last).slice(0, 160) } }) });
+      if (!samePick) {
+        g.branch.state = T.branch.core.executeAction(prevBranch, g.base.last);
+        g.branch.last = g.base.last;
+      }
+      continue;
+    }
     if (more.base !== more.branch || more.base !== more.control || vb.length || vc.length) {
       diff = { step: i, T: s.turnNumber, side: dec?.side, kind: dec?.kind, branchCols: vb, controlCols: vc, base: show(res.base), branch: show(res.branch), control: show(res.control) };
       break;
@@ -327,7 +363,7 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
   const recordSame = checkRecord ? !diff && (B.winner ?? null) === d.winner && key(cr) === key(d.cr) && key(sc) === key(d.sc) : null;
   for (const n of NAMES) for (const side of ['corp', 'runner'] as const) ms[n][side].push(...tms[n][side]);
   const counts = Object.fromEntries(COLUMNS.map(c => [c, sums.base[c].n]));
-  out({ kind: 'deal', pool, seed: d.seed, steps, counts, recordSame, winner: B.winner ?? null, T: B.turnNumber, diff, ms: tms, ...(TIMES ? { named, kinds } : {}) });
+  out({ kind: 'deal', pool, seed: d.seed, steps, counts, recordSame, winner: B.winner ?? null, T: B.turnNumber, diff, ms: tms, ...(FOLLOW ? { changed } : {}), ...(TIMES ? { named, kinds, cover } : {}) });
 }
 
 // ------------------------------------------------------------------------------------------------ human files

@@ -861,31 +861,66 @@ export function bypassesAhead(state: GameState, inner: CardInstance[], encounter
   return runBypasses(state, run.server, options, { ice: [...inner].reverse(), encounters }).ids;
 }
 
+/**
+ * The run under way's first-ice uses, for the walk (R-C1 W0b commit 1), where bypassesAhead reads them (plan.bypass): the
+ * run's event declares bypassFirst (S-Dobrado: "The first time you encounter a piece of ice during that run, bypass it",
+ * a rule of the run, `forced`; at threat 4 the second encounter for a click, an option), or its run effects include an
+ * Alarm Clock (the first encounter for 2 clicks, an option). `at`: the run's encounter count with that encounter counted
+ * (the engine's RunFlag.encounters, bumped as each encounter begins).
+ */
+export function runFirstIceUses(state: GameState): { at: number; clicks: number; forced: boolean }[] {
+  const run = state.activeRun;
+  if (!plan().bypass || !run) return [];
+  const out: { at: number; clicks: number; forced: boolean }[] = [];
+  const first = runFactsOf(run.eventCode)?.firstIce;
+  if (first?.option === 'bypassFirst') {
+    out.push({ at: 1, clicks: first.clicks, forced: true });
+    if (first.next && meets(state, first.next.when)) out.push({ at: 2, clicks: first.next.clicks, forced: false });
+  }
+  for (const r of run.runEffects) {
+    const f = runFactsOf(findRigCard(state, r.instanceId)?.cardCode)?.firstIce;
+    if (f?.option === 'alarmClock') out.push({ at: 1, clicks: f.clicks, forced: false });
+  }
+  return out;
+}
+
 function findRigCard(state: GameState, id: string): CardInstance | undefined {
   return [...state.runner.rig.hardware, ...state.runner.rig.programs, ...state.runner.rig.resources].find(c => c.instanceId === id);
 }
 
-export const MANEGARM = '30042';
+/**
+ * The approach tolls of this server's rezzed root cards (rules 6.9.4g), one a copy in root order: each entry whose
+ * holdFacts.approach has a `toll` (R-C1 W0b, R-10d), as the clicks and credits of its `unless` (alternatives, the Runner's
+ * choice, 1.16.11b). An entry with no toll (V4's `corpMay`) is skipped. The shape these readers can express (the run ends
+ * unless the Runner spends `clicks` or pays `credits`) is pinned over CARDS by tests/approachFacts.test.ts.
+ */
+export function approachTolls(state: GameState, serverId: string): { clicks: number; credits: number }[] {
+  const out: { clicks: number; credits: number }[] = [];
+  for (const card of state.corp.servers[serverId]?.root ?? []) {
+    const a = card.isRezzed ? CARDS[card.cardCode]?.holdFacts?.approach : undefined;
+    if (a?.toll) out.push({ clicks: a.unless?.clicks ?? Infinity, credits: a.unless?.credits ?? Infinity });
+  }
+  return out;
+}
 
 /**
- * What the rezzed upgrades in this server's root charge the Runner on
- * approaching it (rules 6.9.4g). Manegarm Skunkworks: "end the run unless
+ * What the rezzed cards in this server's root charge the Runner on
+ * approaching it (rules 6.9.4g; approachTolls). Manegarm Skunkworks: "end the run unless
  * they either spend 2 clicks or pay 5 credits", a nested cost (rules
  * 1.16.11b) the Runner pays to keep the run going. `clicks` and `credits`
  * are what the Runner will have left by then. The cheaper way in, in
  * runScore's units (a click 1, a credit 0.6), and the credits it takes;
- * null when the Runner can pay neither.
+ * null when the Runner can pay neither. Greedy a copy (one of three toll formulas, R-10d: W2 deletes them).
  */
 export function approachCost(state: GameState, serverId: string, clicks: number, credits: number): { cost: number; credits: number } | null {
   let cost = 0;
   let paid = 0;
-  for (const card of state.corp.servers[serverId]?.root ?? []) {
-    if (!card.isRezzed || card.cardCode !== MANEGARM) continue;
-    const byClicks = clicks >= 2 ? 2 * runClick(state) : Infinity;
-    const byCredits = credits - paid >= 5 ? spendCost(state, paid + 5) - spendCost(state, paid) : Infinity;
+  for (const toll of approachTolls(state, serverId)) {
+    const byClicks = clicks >= toll.clicks ? toll.clicks * runClick(state) : Infinity;
+    const byCredits = credits - paid >= toll.credits ? spendCost(state, paid + toll.credits) - spendCost(state, paid) : Infinity;
     if (byClicks === Infinity && byCredits === Infinity) return null;
-    if (byClicks <= byCredits) clicks -= 2;
-    else paid += 5;
+    if (byClicks <= byCredits) clicks -= toll.clicks;
+    else paid += toll.credits;
     cost += Math.min(byClicks, byCredits);
   }
   return { cost, credits: paid };
@@ -1388,21 +1423,21 @@ export function runBypasses(state: GameState, serverId: string, options: RunOpti
     out.ids.add(rezzed[0].instanceId);
     out.price += alarm.clicks * runClick(state);
   }
-  // Rig bypasses (each card's runFacts.bypass): rig order, programs then resources; of a card's modes the first whose
-  // condition and cost apply (Malandragem's threat-4 mode only when its counter mode does not)
+  // Rig bypasses (bypassModes): rig order, programs then resources; of a card's modes the first whose condition and cost
+  // apply on this board (Malandragem's threat-4 mode only when its counter mode does not), whether it fits or not
   const uses: { fits: (ice: CardInstance) => boolean; price: number; uses: number }[] = [];
+  const modes = bypassModes(state, rezzed);
   for (const card of [...state.runner.rig.programs, ...state.runner.rig.resources]) {
-    const mode = runFactsOf(card.cardCode)?.bypass?.find(
-      m => meets(state, m.when) && (!m.cost.counter || counters(card, m.cost.counter.kind) >= m.cost.counter.n) && onceFree(state, card, m.cost.once)
-    );
+    const mode = modes.find(m => m.id === card.instanceId && m.met && (!m.cost.counter || m.held >= m.cost.counter.n) && m.free);
     if (!mode) continue;
     const counter = mode.cost.counter;
     // A counter use is priced at its counters' worth (counterWorthOf); a trashed or removed card at its rig worth (runnerEffect:
     // every such entry has a runner formula, tests/runnerFacts.test.ts; without one the use is not taken)
     const price = counter ? counter.n * counterWorthOf(state, card.cardCode, counter.kind) : (runnerEffect(state, card.cardCode, card) ?? BLOCK);
     // Once a run or turn, or used up on use: one use; else as many as the counters pay for (Curupira: 3 a use)
-    const n = counter && !mode.cost.once ? Math.floor(counters(card, counter.kind) / counter.n) : 1;
-    uses.push({ fits: ice => fitsIce(state, ice, mode.fits), price, uses: n });
+    const n = counter && !mode.cost.once ? Math.floor(mode.held / counter.n) : 1;
+    const fit = new Set(mode.fits);
+    uses.push({ fits: ice => fit.has(ice.instanceId), price, uses: n });
   }
   for (const use of uses) {
     for (let n = 0; n < use.uses; n++) {
@@ -1419,6 +1454,35 @@ export function runBypasses(state: GameState, serverId: string, options: RunOpti
     }
   }
   return out;
+}
+
+/**
+ * One mode of a rig bypass card (its entry's runFacts.bypass) as facts (R-C1 W0b, plan 8b's one mode-and-fit function):
+ * its card and place in the entry, its condition and whether the board meets it (`met`), its cost, the counters of the
+ * cost's kind the card holds (`held`), whether its once flag is free on the board, and the asked ice it fits (by id).
+ */
+export interface BypassMode { id: string; code: string; mode: number; when?: BoardWhen; met: boolean; cost: UseCost; held: number; free: boolean; fits: string[] }
+
+/**
+ * Every mode of every rig bypass card, in order (rig order, programs then resources; a card's modes in its entry's
+ * order), each with its fit over `ice`. It chooses nothing: the reader picks (runBypasses the first mode whose condition
+ * and cost apply on its board; the walk the first that applies on the state it carries). Mode first, fit after, in both
+ * (R-24's fit before mode is S's: it changes play on both sides).
+ */
+export function bypassModes(state: GameState, ice: CardInstance[]): BypassMode[] {
+  return [...state.runner.rig.programs, ...state.runner.rig.resources].flatMap(card =>
+    (runFactsOf(card.cardCode)?.bypass ?? []).map((m, mode) => ({
+      id: card.instanceId,
+      code: card.cardCode,
+      mode,
+      when: m.when,
+      met: meets(state, m.when),
+      cost: m.cost,
+      held: m.cost.counter ? counters(card, m.cost.counter.kind) : 0,
+      free: onceFree(state, card, m.cost.once),
+      fits: ice.filter(i => fitsIce(state, i, m.fits)).map(i => i.instanceId),
+    }))
+  );
 }
 
 /**
@@ -1451,8 +1515,10 @@ export function runShortfall(state: GameState, serverId: string): number | null 
     if (credits === BLOCK) return null;
     known += credits;
   }
-  // Manegarm Skunkworks: 5 credits too when a run won't leave 2 clicks for it
-  if (state.runner.clicks - 1 - bioroidClicks(state, server.ice) < 2) known += 5 * server.root.filter(c => c.isRezzed && c.cardCode === MANEGARM).length;
+  // An approach toll (Manegarm Skunkworks, approachTolls): its credits too when a run won't leave its clicks for it (a
+  // copy at a time: one of three toll formulas, R-10d)
+  const left = state.runner.clicks - 1 - bioroidClicks(state, server.ice);
+  for (const toll of approachTolls(state, serverId)) if (left < toll.clicks) known += toll.credits;
   return known - runBudget(state);
 }
 

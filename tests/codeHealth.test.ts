@@ -127,20 +127,19 @@ const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'effectValues:threatsAudit',
  * `.title` compared, keyed by its line's text, with the reason it stays (R-B's work). May only shrink: a card fact goes to
  * its entry (src/ai/cards, RunFacts), not into a new comparison.
  */
+// R-C1 W0b commit 0 (R-10d): the three Manegarm comparisons (approachCost, runShortfall's 5 a copy, approachClickReserve)
+// are gone: the toll is the card's entry's holdFacts.approach, read through runs.ts approachTolls. The row "one approach
+// toll owner" is now the field; the three formulas (greedy a copy, 5 a copy under 2 clicks, all or nothing) stay as they
+// were and go with the Runner's run readers in W2 (tracker R-10d)
 const CARD_COMPARISONS: Record<string, string> = {
   'runs.ts: return state.runner.rig.programs.filter(c => c.cardCode === code && c.hostedOnId === ice.instanceId);':
     'hostedTrojans: generic, the code its caller passes (counterValues.ts hostShare since B3b: the first copy of an idle trojan on a host)',
-  'runs.ts: if (!card.isRezzed || card.cardCode !== MANEGARM) continue;': 'Manegarm (class P): approachCost, one of three toll readers with three formulas; R-B: one approach toll owner',
-  "runs.ts: if (state.runner.clicks - 1 - bioroidClicks(state, server.ice) < 2) known += 5 * server.root.filter(c => c.isRezzed && c.cardCode === MANEGARM).length;":
-    "Manegarm (class P): runShortfall's own flat 5; R-B: one approach toll owner",
   'runs.ts: const card = state.runner.grip.find(c => c.cardCode === CHAIN_REACTION);':
     "Chain Reaction: chainReactionBonus's worth is the card's own procedure (its servers are its entry's); R-B/B5: a run's bonus worth (successBonus)",
   "runnerAI.ts: if (cardCode === WINDOW_OF_OPPORTUNITY && plan().bypass && prompt?.side === 'runner' && !state.activeRun) {":
     'Window of Opportunity (class P): its install simulated, then its run priced on the result; R-B: one door for a card that installs and runs',
   "runnerAI.ts: const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory, wary: this.synergy && tuning.wary };":
     'Window of Opportunity (class P): the same procedure reads its run entry by its code; R-B',
-  'runner/run.ts: const count = server.root.filter(c => c.isRezzed && c.cardCode === MANEGARM).length;':
-    "Manegarm (class P): approachClickReserve's 5 credits a copy or 2 clicks; R-B: one approach toll owner",
   'runnerAI.ts: const full = state.runner.rig.programs.find(p => p.cardCode === READ_WRITE_SHARE && (p.hostedCards?.length ?? 0) >= 4);':
     "Read-Write Share (class P): the full-share rule, R-B decision 1's counted-question slot",
 };
@@ -310,7 +309,7 @@ describe('AI code health (audit guards)', () => {
     const READS: [file: string, line: string, why: string][] = [
       ['corp/rez.ts', 'if (!run || run.icePosition === null) return null;', `countedRez: ${REZ_WINDOW}`],
       ['corp/rez.ts', 'if (!run || !server || run.icePosition === null) return null;', `matchPointRez: ${REZ_WINDOW}`],
-      ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? null;', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}`],
+      ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? (tolls.length ? -1 : null);', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}; with no position and an approach toll ahead, past the last ice (R-C1 W0b commit 2)`],
       ['corp/hold.ts', 'sv.ice[run.icePosition ?? -1]?.instanceId && isLegalAction', `runQuestion's paidAnotherWay: ${REZ_WINDOW}, and the rez's legality is asked`],
       ['corp/hold.ts', 'from = run.icePosition === null ? -1 : Math.min(run.icePosition, sv.ice.length) - 1;', 'runStands, the Movement Phase or an empty position: icePosition - 1 is the next ice inward either way'],
       ['corp/hold.ts', 'from = run.icePosition ?? -1;', "runStands' encounter: an empty position takes the Movement branch before it"],
@@ -572,6 +571,15 @@ describe('AI code health (audit guards)', () => {
   it("keeps the hold owner's readers to this list (corp/hold.ts serverHold)", () => {
     const readers = aiFiles().filter(f => f.replace(/\\/g, '/') !== 'corp/hold.ts' && /\bserverHold\b/.test(aiText(f))).map(f => f.replace(/\\/g, '/')).sort();
     expect(readers).toEqual(['corp/candidates.ts', 'corp/lines.ts', 'corp/placement.ts', 'corp/rez.ts', 'corp/rezMoney.ts']);
+  });
+
+  // R-C1 W0b commit 1 (brief rev 1, row 88a; Gemini check: no Runner price in the traversal): the walk reads the bypass
+  // as an option with its true spends, so hold.ts imports none of the Runner's prices or the old bypass pickers
+  it('keeps the Runner\'s prices and bypass pickers out of corp/hold.ts (R-C1 W0b)', () => {
+    const imported = [...aiText('corp/hold.ts').matchAll(/^import [^;]*?\{([^}]*)\}/gm)].flatMap(m => m[1].split(',').map(x => x.trim().replace(/^type /, '')));
+    const PRICES = ['runBypasses', 'bypassesAhead', 'iceCost', 'iceCreditNeed', 'counterWorthOf', 'runClick', 'spendCost'];
+    expect(imported.filter(x => PRICES.includes(x))).toEqual([]);
+    expect(imported).toContain('bypassModes');
   });
 
   // Valuation V-A (brief-stage-va-owners.md rev 2, ruling 8; audit VAL-DEAD): every export of the eight valuation files
@@ -946,10 +954,20 @@ describe('AI code health (audit guards)', () => {
   // Corp side grants the corp/ raise on the net count): counted on beta cc3819b's 17,953 and 3,982: corp/ 4,066, src/ai 18,037
   // Then + 25 (ai-x04b-legal-answers from main, RULE-URGENT-FIX, brief x04b-legal-toll-answers.md: answerPrompt's safety net
   // legalAnswer and its counter, the generic loop as scoredAnswer, Manegarm's legal ways): corp/ 4,066, src/ai 18,062
-  it('keeps src/ai/corp at or under 4,066 lines and src/ai at or under 18,062 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers)', () => {
+  // Then + 75, corp/ + 2 (ai-runner-w0b commit 0, R-C1 W0b brief rev 1 items 1-6: HoldFacts.approach and TollFacts with
+  // their comments, Manegarm's entry, runs.ts approachTolls and bypassModes, the four toll readers on the field, prompts.ts
+  // APPROACH_OPTIONS, less MANEGARM; corp/ + 2 is the walk's toll paying an `unless` in credits; on X-04b's 18,062): corp/ 4,068, src/ai 18,137
+  // Then + 138, corp/ + 115 (ai-runner-w0b commit 1, row 88a / cut row 13: hold.ts's bypass as an option of the walk,
+  // BypassCard, WalkBoard.bypasses and firstIce, the use and encounter state with their keys, spendUse, fitMasks, the line
+  // hook, less runTarget's price, the `bypassed` flag and the skipped list; runs.ts + 23, runFirstIceUses): corp/ 4,183,
+  // src/ai 18,275
+  // Then + 69, corp/ + 69 (ai-runner-w0b commit 2, row 106 a: hold.ts's approach toll at 6.9.4g, serverTolls, the
+  // targets' and questions' `approach`, atServer and meets (the encounter's toll code shared), runQuestion from past the
+  // last ice and runStands' three settles reading a toll ahead, the usefulness tests): corp/ 4,252, src/ai 18,344
+  it('keeps src/ai/corp at or under 4,252 lines and src/ai at or under 18,344 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
-    const CORP_CAP = 4066;
-    const AI_CAP = 18062;
+    const CORP_CAP = 4252;
+    const AI_CAP = 18344;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     const all = aiFiles().reduce((n, f) => n + lines(f), 0);

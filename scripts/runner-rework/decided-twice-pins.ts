@@ -38,7 +38,7 @@ export const PRICE_BOUND: Patch[] = [
 /** (b) in-run only: keep the clicks the prices plan for the rezzed ice further in before clicking a subroutine that does not end the run. */
 export const RUN_RESERVE: Patch[] = [
   // R-C1 Part 0, R-26: the in-run decision is runner/run.ts since B1 (ported to beta 0b9d44a)
-  ['ai/runner/run.ts', `import { MANEGARM, bestBreakPlan,`, `import { icePrice as __icePrice, MANEGARM, bestBreakPlan,`],
+  ['ai/runner/run.ts', `import { approachTolls, bestBreakPlan,`, `import { icePrice as __icePrice, approachTolls, bestBreakPlan,`],
   [
     'ai/runner/run.ts',
     `    if (click && (worst.cost === Infinity || state.runner.clicks - (own?.clicks ?? 1) >= approachClickReserve(state))) return click;`,

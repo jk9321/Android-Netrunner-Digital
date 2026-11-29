@@ -20,10 +20,11 @@ import { turnKey } from '../src/core/engine/helpers';
 import { iceSubroutines, iceSubtypes } from '../src/core/engine/ice';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
-import { Walk, WalkIce, WalkPlan, WalkState, WalkTarget, corpStart, firstState, orders, reachOrder, reachQuestion, reachSets, runTarget, holdCacheStats, questionKey, restOfTurn, runStands, searchTarget, serverHold, turnReach, walkBoard, walkIce, walkStart } from '../src/ai/corp/hold';
+import { BypassCard, Walk, WalkBoard, WalkIce, WalkPlan, WalkState, WalkTarget, corpStart, firstState, nextTurnBoard, orders, reachOrder, reachQuestion, reachSets, runTarget, holdCacheStats, questionKey, restOfTurn, runStands, searchTarget, serverHold, turnReach, walkBoard, walkIce, walkStart } from '../src/ai/corp/hold';
 import { TurnFrom, nextTurn, runnerEarnings } from '../src/ai/nextTurnMoney';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { SubEffect, SubFacts, bioroidBreakClicks, subroutineFacts } from '../src/ai/runs';
+import type { TollFacts } from '../src/ai/cards/types';
 import { CARDS } from '../src/ai/cards';
 import { asSide, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
@@ -81,7 +82,7 @@ class Brute {
   beforeRun(ws: S, j: number): boolean {
     const runs = this.targets.length - j;
     if (ws.clicks < runs) return false;
-    if (this.approach(this.begin({ ...ws, clicks: ws.clicks - 1, spike: false, fund: this.state.corp.badPublicity + ws.bp }), j, this.targets[j].ice.length - 1)) return true;
+    if (this.approach(this.begin({ ...ws, clicks: ws.clicks - 1, spike: false, usedRun: [], enc: 0, fund: this.state.corp.badPublicity + ws.bp }), j, this.targets[j].ice.length - 1)) return true;
     if (ws.clicks > runs) {
       // 5.2.7c, 5.2.7g: a draw, or a click and 2 credits for a tag, with a click kept for each run left
       // The turn's first draw may give more (Verbal Plasticity)
@@ -99,7 +100,7 @@ class Brute {
   }
 
   private approach(ws: S, j: number, pos: number): boolean {
-    if (pos < 0) return j + 1 >= this.targets.length || this.beforeRun({ ...ws, fund: 0, gone: sorted([...ws.gone, ...ws.mayfly]), mayfly: [] }, j + 1);
+    if (pos < 0) return this.atServer(ws, j, 0);
     const ice = this.targets[j].ice[pos];
     const next: Next = w => this.approach(w, j, pos - 1);
     const end: Next = w => this.ended(w, j);
@@ -116,7 +117,20 @@ class Brute {
       }
       return next(ws);
     }
-    return ice.bypassed ? next(ws) : this.encounter(ws, ice, next, end);
+    return this.encounter(ws, ice, next, end);
+  }
+
+  /**
+   * 6.9.4g (R-C1 W0b commit 2): the server's approach tolls, read here from the board (its rezzed root cards with an
+   * approach toll; none once the run under way has approached it), each in turn, then the breach.
+   */
+  private atServer(ws: S, j: number, k: number): boolean {
+    const server = this.targets[j].server;
+    const run = this.state.activeRun;
+    const root = run?.server === server && run.serverApproached ? [] : (this.state.corp.servers[server]?.root ?? []);
+    const tolls = root.flatMap(c => (c.isRezzed && CARDS[c.cardCode]?.holdFacts?.approach?.toll ? [CARDS[c.cardCode].holdFacts!.approach!] : []));
+    if (k < tolls.length) return this.toll(ws, tolls[k], w => this.atServer(w, j, k + 1), w => this.ended(w, j));
+    return j + 1 >= this.targets.length || this.beforeRun({ ...ws, fund: 0, gone: sorted([...ws.gone, ...ws.mayfly]), mayfly: [] }, j + 1);
   }
 
   private rezzed(ws: S, ice: WalkIce, next: Next, end: Next): boolean {
@@ -129,7 +143,7 @@ class Brute {
     }
     if (ice.rezFacts?.tags) w = { ...w, tags: w.tags + ice.rezFacts.tags };
     const met = ice.rezGains ? { ...ice, subs: [...ice.subs, ice.rezGains] } : ice;
-    const go = (x: S) => (ice.bypassed ? next(x) : this.encounter(x, met, next, end));
+    const go = (x: S) => this.encounter(x, met, next, end);
     // The Corp's choice: the Runner gets through only if it gets through whatever the Corp trashes
     if (ice.rezFacts?.corpMayTrashInstalled === 'trojan') {
       return go(w) && this.start.rig.every((c, i) => w.gone.includes(i) || !/\btrojan\b/i.test(cardDef(c).keywords ?? '') || go({ ...w, gone: sorted([...w.gone, i]) }));
@@ -137,15 +151,56 @@ class Brute {
     return go(w);
   }
 
-  private encounter(ws: S, ice: WalkIce, next: Next, end: Next): boolean {
+  /**
+   * An encounter, counted as it begins (the encounter under way is counted already); as it begins, every bypass the
+   * Runner may take (R-C1 W0b commit 1, 6.5.8a-b): S-Dobrado's first is the run's rule; Physarum's for its price; the
+   * run's first-ice click uses; each rig card's use, the first of its modes that applies (condition, counters, once flag),
+   * taken where that mode fits the ice. Taking one passes the ice.
+   */
+  private encounter(ws0: S, ice: WalkIce, next: Next, end: Next): boolean {
+    const board = this.walk['board'] as WalkBoard;
+    const f = board.firstIce;
+    const ws = f && !ice.broken ? { ...ws0, enc: Math.min(ws0.enc + 1, f.cap) } : ws0;
     const types = this.walk['typesOf'](ice, ws);
-    for (const b of ice.resolving ? [] : ice.bypassers) if (!ws.gone.includes(b.idx) && !types.includes(b.unless) && this.pay(ws, b.per * ice.subs.length, next)) return true;
+    if (board.bypass && !ice.begun) {
+      const uses = f ? f.uses.filter(u => u.at === ws.enc) : [];
+      if (!ice.broken && uses.some(u => u.forced)) return next(ws);
+      for (const b of ice.bypassers) if (!ws.gone.includes(b.idx) && !types.includes(b.unless) && this.pay(ws, b.per * ice.subs.length, next)) return true;
+      if (uses.some(u => u.clicks <= ws.clicks && next({ ...ws, clicks: ws.clicks - u.clicks }))) return true;
+      let k = 0;
+      for (const c of board.bypasses) {
+        const flat = c.modes.map((_, i) => k + i);
+        k += c.modes.length;
+        if (ws.gone.includes(c.idx)) continue;
+        const held = (m: BypassCard['modes'][number]) => !m.counter || (m.counter.kind === 'virus' ? ws.virus : ws.power)[c.idx] >= m.counter.n;
+        const free = (m: BypassCard['modes'][number], i: number) => !m.once || (m.free && !(m.once === 'turn' ? ws.used : ws.usedRun).includes(flat[i]));
+        const i = c.modes.findIndex((m, i) => m.met && held(m) && free(m, i));
+        if (i < 0 || !((ice.fits ?? 0) & (1 << flat[i]))) continue;
+        const m = c.modes[i];
+        const w: S = { ...ws };
+        if (m.counter) {
+          const list = [...(m.counter.kind === 'virus' ? w.virus : w.power)];
+          list[c.idx] -= m.counter.n;
+          if (m.counter.kind === 'virus') w.virus = list;
+          else w.power = list;
+        }
+        if (m.spent) w.gone = sorted([...w.gone, c.idx]);
+        if (m.once === 'turn') w.used = sorted([...w.used, flat[i]]);
+        if (m.once === 'run') w.usedRun = sorted([...w.usedRun, flat[i]]);
+        if (next(w)) return true;
+      }
+    }
     return this.tolls(ws, ice, w => this.breaks(w, ice, types, next, end), end);
   }
 
   private tolls(ws: S, ice: WalkIce, then: Next, end: Next): boolean {
     const e = ice.encounterFacts;
-    if (!e || ice.broken || (e.threatAtLeast !== undefined && threatLevel(this.state) < e.threatAtLeast)) return then(ws);
+    if (!e || ice.broken) return then(ws);
+    return this.toll(ws, e, then, end);
+  }
+
+  private toll(ws: S, e: TollFacts, then: Next, end: Next): boolean {
+    if (e.threatAtLeast !== undefined && threatLevel(this.state) < e.threatAtLeast) return then(ws);
     const w0 = e.loses ? { ...ws, pool: Math.max(0, ws.pool - e.loses) } : ws;
     if (!e.toll) return then(w0);
     const t = e.toll;
@@ -153,6 +208,7 @@ class Brute {
     if (t.endRun ? end(w0) : then({ ...w0, pool: Math.max(0, w0.pool - (t.loses ?? 0)), tags: w0.tags + (t.tags ?? 0) })) return true;
     if (u.tags && then({ ...w0, tags: w0.tags + u.tags })) return true;
     if (u.netDamage !== undefined && u.netDamage <= w0.grip && then({ ...w0, grip: w0.grip - u.netDamage })) return true;
+    if (u.credits !== undefined && this.pay(w0, u.credits, then)) return true;
     return u.clicks !== undefined && u.clicks <= w0.clicks && then({ ...w0, clicks: w0.clicks - u.clicks });
   }
 
@@ -312,13 +368,11 @@ function counterSplits(virus: number[], hosted: number[], max: number): number[]
 function bruteReach(state: GameState, servers: string[], rezSets: string[][], from: TurnFrom = nextTurn(state), picked?: string[]): boolean | null {
   const start = walkStart(state, true, !from.rest, picked);
   const bases = new Map<string, WalkIce[]>();
-  const runs = servers.map((id, i) => runTarget(state, bases.get(id) ?? bases.set(id, walkIce(state, start, state.corp.servers[id]?.ice ?? [])).get(id)!, id, new Set(rezSets[i]), from.clicks));
-  // A bypass's price is a worth, not credits (registry debt): boards with one are left out
-  if (runs.some(r => r.price > 0)) return null;
+  const runs = servers.map((id, i) => runTarget(state, bases.get(id) ?? bases.set(id, walkIce(state, start, state.corp.servers[id]?.ice ?? [])).get(id)!, id, new Set(rezSets[i])));
   const corp = corpStart(state, [...bases.values()].flat(), state.corp.credits);
   const earn = runnerEarnings(state, from);
   const c = from.clicks;
-  const brute = new Brute(state, start, runs.map(r => r.target));
+  const brute = new Brute(state, start, runs);
   for (let e = 0; e + servers.length <= c; e++) if (brute.beforeRun({ ...firstState(state, start, c - e, corp), pool: from.credits + earn[e] }, 0)) return true;
   return false;
 }
@@ -440,7 +494,9 @@ describe('the hold walk against a brute force of the same model (brief section 6
         misses.push(`#${n} runs ${runs}: walk ${got}, brute ${want}; ice ${ice}; rig ${rig}; $${s.runner.credits} clicks ${s.runner.maxClicks} tags ${s.runner.tags} grip ${s.runner.grip.length} corp $${s.corp.credits}`);
       }
       if (runs === 1 && n % 5 === 0) {
-        const holds = inCorp(s, () => bruteHolds(s, 'remote1'));
+        // serverHold's 'runnerTurn' reads the next turn's board (nextTurnBoard: once-per-turn uses unused); the same board
+        // here (a board without a used flag is itself)
+        const holds = inCorp(s, () => bruteHolds(nextTurnBoard(s), 'remote1'));
         if (holds === null) continue;
         holdsAsked++;
         if (holds) held++;
@@ -468,6 +524,52 @@ describe('the hold walk against a brute force of the same model (brief section 6
     expect(compared).toBeGreaterThan(2000);
     expect(Math.min(reached, compared - reached)).toBeGreaterThan(compared / 10);
     expect(Math.min(held, holdsAsked - held)).toBeGreaterThan(holdsAsked / 10);
+    expect(misses).toEqual([]);
+  }, 600_000);
+
+  // R-C1 W0b commit 1 (row 88a): the rig's bypass cards as options of the walk, against the reference's own options (the
+  // first applicable mode on its carried state, then its fit; counters, the card and the once flag spent). One or two of
+  // Fransofia Ward (the Corp at 15 or more on half), Laser Pointer, Malandragem (1 or 2 counters, its flag used on some)
+  // and Curupira (0 to 6 counters), threat 0 to 4
+  it('agrees with turnReach and serverHold on 2,000 random servers with rig bypass cards (R-C1 W0b, seed 20261129)', () => {
+    const dress = (s: GameState, r: () => number) => {
+      const cards = ['35021', '34016', '34081', '34015'];
+      for (let k = r() < 0.4 ? 2 : 1; k > 0; k--) {
+        const code = cards.splice(Math.floor(r() * cards.length), 1)[0];
+        const c = createCardInstance(s, code);
+        c.isRezzed = true;
+        if (code === '34081') c.tokens = { power: 1 + Math.floor(r() * 2) };
+        if (code === '34015') c.tokens = { power: Math.floor(r() * 7) };
+        if (code === '35021') s.runner.rig.resources.push(c);
+        else s.runner.rig.programs.push(c);
+        if (code === '34081' && r() < 0.3) s.turnFlags[`once:${c.instanceId}:0`] = 1;
+      }
+      if (r() < 0.5) s.corp.credits = 15 + Math.floor(r() * 6);
+      s.corp.score = Math.floor(r() * 5);
+    };
+    const { compared, reached, misses, held, holdsAsked } = check(20261129, 2000, undefined, false, dress);
+    expect(compared).toBeGreaterThan(1500);
+    expect(Math.min(reached, compared - reached)).toBeGreaterThan(compared / 10);
+    expect(Math.min(held, holdsAsked - held)).toBeGreaterThan(holdsAsked / 20);
+    expect(misses).toEqual([]);
+  }, 600_000);
+
+  // R-C1 W0b commit 2 (row 106 a): the approach toll at 6.9.4g against the reference's own (read from the board's root):
+  // Manegarm Skunkworks on the server, rezzed (one copy, two on 3 in 10) or unrezzed (not read: V4's corpMay), the
+  // Runner's credits and clicks as randomBoard deals them, so the toll is paid in clicks, in credits or not at all
+  it('agrees with turnReach and serverHold on 2,000 random servers with Manegarm Skunkworks (R-C1 W0b commit 2, seed 20261130)', () => {
+    let tolled = 0;
+    const dress = (s: GameState, r: () => number) => {
+      const rezzed = r() < 0.8;
+      for (let k = r() < 0.3 ? 2 : 1; k > 0; k--) installCorpForTest(s, '30042', 'remote1', rezzed);
+      if (rezzed) tolled++;
+      if (r() < 0.5) s.runner.credits += 5;
+    };
+    const { compared, reached, misses, held, holdsAsked } = check(20261130, 2000, undefined, false, dress);
+    expect(tolled).toBeGreaterThan(1400);
+    expect(compared).toBeGreaterThan(1500);
+    expect(Math.min(reached, compared - reached)).toBeGreaterThan(compared / 10);
+    expect(Math.min(held, holdsAsked - held)).toBeGreaterThan(holdsAsked / 20);
     expect(misses).toEqual([]);
   }, 600_000);
 
@@ -868,8 +970,7 @@ describe('the hold walk from where a run stands (the run under way)', () => {
       for (let mask = 0; mask < 1 << inner.length; mask++) {
         const set = [...(rezNow ? [approached!] : []), ...inner.filter((_, k) => mask & (1 << k))];
         if (set.reduce((n, c) => n + base[all.indexOf(c)].rezCost, 0) > credits) continue;
-        const { target, price } = runTarget(view, base, server, new Set(set.map(c => c.instanceId)), view.runner.clicks + 1);
-        if (price > 0 || target.ice.some(c => c.bypassed)) return null;
+        const target = runTarget(view, base, server, new Set(set.map(c => c.instanceId)));
         const brute = new Brute(view, start, [target], false);
         if (!brute.thisRun({ ...firstState(view, start, view.runner.clicks, credits), fund, pool: view.runner.credits }, pos)) out = true;
       }
@@ -1176,13 +1277,14 @@ describe("keepFor's run sequence, gathered once and cached per decision", () => 
     return s;
   };
 
-  it("keys a server's part with its bypasses' price: two boards a price apart in one decision (review R6)", () => {
-    // Malandragem with 3 power counters at threat 4: its counter's bypass (one counter's worth) while its once-a-turn use
-    // is open, else the removal at threat 4 (every counter's worth): runBypasses' price, from a turn flag the walk does not
-    // read. Whitespace (strength 0), no breaker, $3: the bypass or nothing
+  it("keys a server's part with its bypass uses: two boards a once flag apart in one decision (review R6; R-C1 W0b)", () => {
+    // Malandragem with 3 power counters: its counter's bypass while its once-a-turn use is open, else nothing (threat 3:
+    // no removal). Before W0b the two boards were a price apart (runBypasses' price, counter against removal at threat 4);
+    // since W0b commit 1 a bypass is an option with no price, so the boards are a use apart: the flag on the board (the
+    // gathered `free`) must reach the key. Whitespace (strength 0), no breaker, $3: the bypass or nothing
     const make = (used: boolean) => {
       const s = bare(3, 1);
-      s.corp.score = 4;
+      s.corp.score = 3;
       installIceForTest(s, '30074', 'remote1', true);
       const m = installProgramForTest(s, '34081');
       s.runner.rig.programs.find(c => c.instanceId === m)!.tokens = { power: 3 };
