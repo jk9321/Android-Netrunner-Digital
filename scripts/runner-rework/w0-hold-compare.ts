@@ -17,7 +17,7 @@
  * (bypassModes) or a first-ice use of the run under way (runFirstIceUses: S-Dobrado's run, Alarm Clock's); class 2, a
  * rezzed root card with an approach toll on a server asked (HoldFacts.approach); anything else is `other` (a bug to read).
  * Before the deals, the sibling load is checked: every value BASE's hold.ts imports from the tree's modules is there.
- * ORACLE=1: each differing answer (at most ORACLE_MAX per deal, the rest counted) is judged by the engine oracle
+ * ORACLE=1: each differing answer (at most ORACLE_MAX per deal of each class and direction, the rest counted; every changed answer is tallied by class in `classes`) is judged by the engine oracle
  * (scripts/stage-d/hold-oracle.ts, hold-baseline's judgeBoth order: the branch's set, the base's, then the other
  * affordable sets, retries on for 'runnerTurn'; a sequence asks every order of the set, nothing rezzed): each side is
  * labelled agree / false holds / false does not hold / unknown, and the change `toward`, `away` or `same`. Its
@@ -239,7 +239,7 @@ async function main() {
   if (missing.length) throw new Error(`BASE's hold.ts imports values the tree lacks: ${missing.join(', ')}`);
   const base = await import(/* @vite-ignore */ join(dir, 'src', 'ai/corp/holdBase.ts'));
   const G = globalThis as any;
-  let acc = { calls: 0, distinct: 0, diffs: 0, first: [] as unknown[], reach: { asked: 0, distinct: 0, diffs: 0 }, judged: [] as unknown[], unjudged: 0, covered: {} as Record<string, number> };
+  let acc = { calls: 0, distinct: 0, diffs: 0, first: [] as unknown[], reach: { asked: 0, distinct: 0, diffs: 0 }, judged: [] as unknown[], unjudged: 0, covered: {} as Record<string, number>, classes: {} as Record<string, { n: number; flips: number; judged: number }> };
   let seen = new Set<string>();
   let inside = false;
   const boardKey = (state: GameState) => {
@@ -247,9 +247,22 @@ async function main() {
     delete rest.log;
     return createHash('sha1').update(JSON.stringify(rest));
   };
+  // Every changed answer by its classes (every one, not only the judged sample): "kind when classes dir", the classes by
+  // card (c1:<code>, c1:run, c2:<code>, other), and how many flipped `holds` (or reached)
+  let last = '';
+  const tally = (kind: string, when: string, cls: string[], dir: string, flip: boolean) => {
+    const k = `${kind} ${when} ${[...new Set(cls.map(c => c.split(':').slice(0, 2).join(':').replace(/@.*/, '')))].sort().join('+')} ${dir}`;
+    const e = (acc.classes[k] ??= { n: 0, flips: 0, judged: 0 });
+    e.n++;
+    if (flip) e.flips++;
+    last = k;
+  };
+  // The oracle judges up to ORACLE_MAX changed answers of each tally key per deal (so every class and direction is sampled)
   const judge = (x: Record<string, unknown>, f: () => Record<string, unknown>) => {
     if (!ORACLE) return;
-    if (acc.judged.length >= ORACLE_MAX) return void acc.unjudged++;
+    const e = acc.classes[last];
+    if (e.judged >= ORACLE_MAX) return void acc.unjudged++;
+    e.judged++;
     const t0 = performance.now();
     const r = f();
     acc.judged.push({ ...x, ...r, ms: Math.round(performance.now() - t0) });
@@ -279,6 +292,7 @@ async function main() {
       if (acc.first.length < SHOW) acc.first.push({ turn: state.turnNumber, server, opts, cls, branch: JSON.parse(whole(h)), base: JSON.parse(whole(b)) });
       const dir = hb.holds !== bb.holds ? (hb.holds ? 'rise' : 'fall') : hb.need < bb.need ? 'fall' : hb.need > bb.need ? 'rise' : 'other';
       const o = opts as any;
+      tally('hold', o.when, cls, dir, hb.holds !== bb.holds);
       judge({ kind: 'hold', when: o.when, cls, dir, holds: [hb.holds, bb.holds], need: [hb.need, bb.need] }, () => {
         inside = true;
         try {
@@ -317,6 +331,7 @@ async function main() {
     if (b !== answer) {
       acc.reach.diffs++;
       const cls = classOf(t, a.state, set);
+      tally('reach', (a.from as any)?.rest ? 'restOfTurn' : 'runnerTurn', cls, answer ? 'fall' : 'rise', true);
       if (acc.first.length < SHOW) acc.first.push({ kind: 'reach', turn: a.state.turnNumber, set, from: a.from, cls, branch: answer, base: b });
       judge({ kind: 'reach', rest: !!(a.from as any)?.rest, cls, dir: answer ? 'fall' : 'rise', reached: [answer, b] }, () => {
         inside = true;
@@ -342,7 +357,7 @@ async function main() {
   }
   for (let i = shard; i < sources.length; i += shards) {
     const { pool, d } = sources[i];
-    acc = { calls: 0, distinct: 0, diffs: 0, first: [], reach: { asked: 0, distinct: 0, diffs: 0 }, judged: [], unjudged: 0, covered: {} };
+    acc = { calls: 0, distinct: 0, diffs: 0, first: [], reach: { asked: 0, distinct: 0, diffs: 0 }, judged: [], unjudged: 0, covered: {}, classes: {} };
     // Distinct within a deal (a board of one deal is never another's)
     seen = new Set();
     try {
