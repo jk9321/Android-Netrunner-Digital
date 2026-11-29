@@ -2,12 +2,14 @@ import type { SideCode } from '../../core/types/card';
 import type { ChordBar, MusicTrack } from './types';
 import {
   playAlarmSynth,
+  playAnvilPulse,
   playBass,
   playBrushedHat,
   playClockTick,
   playCorpMoogBass,
   playEvolvingChord,
   playHollowGlassPad,
+  playIndustrialSlam,
   playJintekiPulseBass,
   playKick,
   playKotoPluck,
@@ -28,6 +30,9 @@ import {
   playRimshot,
   playTamedAcidSaw,
   playTamedBreachLead,
+  playWeylandBrassPad,
+  playWeylandHornLead,
+  playWeylandSubStomp,
   playZenBell,
 } from './voices';
 
@@ -606,8 +611,100 @@ const RUNNER_CRIMINAL: MusicTrack = {
   },
 };
 
+// ==========================================
+// CORP WEYLAND-FLAVORED: "Iron Monolith" (C# Minor Industrial Brass, 8-Bar A/B @ 94 BPM)
+// ==========================================
+const CORP_WEYLAND_BARS: readonly ChordBar[] = [
+  // Section A: brutalist monolithic march (C#m -> A(add9) -> F#m7 -> G#sus(b9))
+  { name: 'C#m', notes: [138.59, 207.65, 277.18, 329.63, 415.30], bass: 69.30 },
+  { name: 'A(add9)', notes: [110.00, 164.81, 220.00, 246.94, 277.18], bass: 55.00 },
+  { name: 'F#m7', notes: [92.50, 138.59, 185.00, 220.00, 329.63], bass: 92.50 },
+  { name: 'G#sus(b9)', notes: [103.83, 155.56, 207.65, 220.00, 277.18], bass: 51.91 },
+  // Section B: orbital steel power -> menacing tritone shadow -> crushing turnaround
+  { name: 'E5', notes: [164.81, 246.94, 329.63, 415.30, 493.88], bass: 82.41 },
+  { name: 'B(add4)', notes: [123.47, 185.00, 246.94, 311.13, 329.63], bass: 61.74 },
+  { name: 'Amaj7#11', notes: [110.00, 164.81, 220.00, 311.13, 329.63], bass: 55.00 },
+  { name: 'G#5(b9)', notes: [103.83, 155.56, 207.65, 220.00, 311.13], bass: 51.91 },
+];
+
+const WEYLAND_HORN_A: Readonly<Record<number, number>> = {
+  0: 4,
+  6: 3,
+  8: 2,
+  12: 4,
+};
+
+const WEYLAND_HORN_B: Readonly<Record<number, number>> = {
+  0: 4,
+  4: 3,
+  6: 4,
+  8: 2,
+  12: 3,
+  14: 4,
+};
+
+const CORP_WEYLAND: MusicTrack = {
+  id: 'corp-weyland',
+  name: 'Iron Monolith',
+  side: 'corp',
+  factionFlavor: 'weyland-consortium',
+  bpm: 94,
+  bars: CORP_WEYLAND_BARS,
+  scheduleStep({ ac, barIndex, stepInBar, isSectionB, chord, time, barDuration, buses }) {
+    // 1. My Home Stems (Weyland — colossal brutalist steel & dark brass)
+    // Pad (0-0): Blade-Runner brass swells + metallic steel-girder anvil chimes
+    if (stepInBar === 0) {
+      playWeylandBrassPad(ac, chord.notes, time, barDuration, buses.pad);
+      playAnvilPulse(ac, chord.notes[2], time, 0.72, buses.pad, 0.056);
+    } else if (stepInBar === (barIndex % 2 === 0 ? 12 : 10)) {
+      playAnvilPulse(ac, chord.notes[4], time, 0.42, buses.pad, 0.038);
+    }
+
+    // Bass (Corp >= 3): seismic industrial sub-stomps with iron overdrive growl
+    if (barIndex === 7 && (stepInBar === 12 || stepInBar === 14)) {
+      playWeylandSubStomp(ac, stepInBar === 14 ? chord.bass * 1.5 : chord.bass, time, 0.28, buses.bass, true);
+    } else if (stepInBar === 0 || stepInBar === 6 || stepInBar === 8 || stepInBar === 12) {
+      const freq = stepInBar === 6 ? chord.bass * 2.0 : chord.bass;
+      playWeylandSubStomp(ac, freq, time, stepInBar === 0 ? 0.52 : 0.32, buses.bass, stepInBar === 0 || stepInBar === 8);
+    }
+
+    // Lead (Corp >= 5): commanding low-mid brass horn fanfare in A, soaring villainous register in B
+    const hornMap = isSectionB ? WEYLAND_HORN_B : WEYLAND_HORN_A;
+    const hornIdx = hornMap[stepInBar];
+    if (hornIdx !== undefined) {
+      const freq = isSectionB && barIndex !== 4 ? chord.notes[hornIdx] * 2 : chord.notes[hornIdx];
+      const dur = stepInBar === 0 || stepInBar === 12 ? 0.62 : 0.36;
+      playWeylandHornLead(ac, freq, time, dur, buses.lead, isSectionB ? 0.1 : 0.095);
+    }
+
+    // 2. Opponent Infiltration Stems (Runner cutting torches on Weyland's C# Minor vault)
+    if (stepInBar === 3 || stepInBar === 7 || stepInBar === 11 || stepInBar === 15) {
+      playNoiseTick(ac, time, buses.oppTick, 0.038);
+    }
+    if (stepInBar === 6 || stepInBar === 14) {
+      // Tense C#-minor / tritone acid accents (C#3, E3, G3, G#3)
+      const acidNotes = [138.59, 164.81, 196.00, 207.65];
+      const aIdx = (barIndex + (stepInBar === 14 && isSectionB ? 1 : 0)) % acidNotes.length;
+      playTamedAcidSaw(ac, acidNotes[aIdx], time, 0.18, buses.oppInfil);
+    }
+    if (stepInBar >= 8 && stepInBar <= 11) {
+      // Urgent C#-minor breach burst (C#5, E5, G#5, B5)
+      const breachNotes = [554.37, 659.25, 830.61, 987.77];
+      playTamedBreachLead(ac, breachNotes[stepInBar - 8], time, 0.105, buses.oppAlarm);
+    }
+
+    // 3. Climax Percussion (seismic war-drum kick + hydraulic industrial slam on 2 & 4)
+    if (stepInBar % 4 === 0) {
+      playKick(ac, time, buses.climax, 105, 32);
+    }
+    if (stepInBar === 4 || stepInBar === 12 || ((barIndex === 3 || barIndex === 7) && stepInBar === 14)) {
+      playIndustrialSlam(ac, time, buses.climax, stepInBar === 14 ? 0.13 : 0.165);
+    }
+  },
+};
+
 export const RUNNER_TRACKS: readonly MusicTrack[] = [RUNNER_CLASSIC, RUNNER_ANARCH, RUNNER_CRIMINAL];
-export const CORP_TRACKS: readonly MusicTrack[] = [CORP_CLASSIC, CORP_JINTEKI, CORP_NBN];
+export const CORP_TRACKS: readonly MusicTrack[] = [CORP_CLASSIC, CORP_JINTEKI, CORP_NBN, CORP_WEYLAND];
 export const ALL_TRACKS: readonly MusicTrack[] = [...RUNNER_TRACKS, ...CORP_TRACKS];
 
 export function getTracksForSide(side: SideCode): readonly MusicTrack[] {

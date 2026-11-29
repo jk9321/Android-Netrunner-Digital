@@ -1019,4 +1019,202 @@ export function playRimshot(
   noise.start(time, 0, 0.05);
 }
 
+/** Dark Blade-Runner style detuned brass pad swell for Weyland's monolithic opening. */
+export function playWeylandBrassPad(
+  ac: AudioContext,
+  freqs: readonly number[],
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+): void {
+  freqs.forEach((f, i) => {
+    const osc = ac.createOscillator();
+    const filter = ac.createBiquadFilter();
+    const gain = ac.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(f, time);
+    osc.detune.setValueAtTime(i % 2 === 0 ? -6 : 6, time);
+
+    filter.type = 'lowpass';
+    filter.Q.value = 1.4;
+    filter.frequency.setValueAtTime(300, time);
+    filter.frequency.linearRampToValueAtTime(1320 + i * 75, time + dur * 0.42);
+    filter.frequency.exponentialRampToValueAtTime(360, time + dur);
+
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(0.026, time + 0.38);
+    gain.gain.setValueAtTime(0.026, time + dur - 0.5);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+    osc.connect(filter).connect(gain).connect(destNode);
+    osc.onended = () => gain.disconnect();
+    osc.start(time);
+    osc.stop(time + dur + 0.05);
+  });
+}
+
+/** Resonant metallic steel-girder / anvil chime giving Weyland's 0-0 bed industrial bite. */
+export function playAnvilPulse(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  vol = 0.052,
+): void {
+  const ratios = [1.0, 2.41, 3.83];
+  ratios.forEach((r, idx) => {
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = idx === 0 ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(freq * r, time);
+    const lv = idx === 0 ? vol : idx === 1 ? vol * 0.34 : vol * 0.16;
+    const d = idx === 0 ? dur : dur * 0.45;
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(lv, time + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + d);
+    osc.connect(g).connect(destNode);
+    osc.onended = () => g.disconnect();
+    osc.start(time);
+    osc.stop(time + d + 0.03);
+  });
+
+  // Brief metallic clank transient
+  const noise = ac.createBufferSource();
+  noise.buffer = getNoiseBuffer(ac);
+  const bp = ac.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(3100, time);
+  bp.Q.value = 3.2;
+  const ng = ac.createGain();
+  ng.gain.setValueAtTime(vol * 0.5, time);
+  ng.gain.exponentialRampToValueAtTime(0.0001, time + 0.04);
+  noise.connect(bp).connect(ng).connect(destNode);
+  noise.onended = () => ng.disconnect();
+  noise.start(time, 0, 0.045);
+}
+
+/** Seismic industrial sub-stomp bass with warm iron overdrive growl. */
+export function playWeylandSubStomp(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  accent = false,
+): void {
+  const preMix = ac.createGain();
+  preMix.gain.value = accent ? 0.92 : 0.72;
+
+  const sub = ac.createOscillator();
+  sub.type = 'triangle';
+  sub.frequency.setValueAtTime(freq * 1.02, time);
+  sub.frequency.exponentialRampToValueAtTime(freq, time + 0.03);
+
+  const growl = ac.createOscillator();
+  growl.type = 'sawtooth';
+  growl.frequency.setValueAtTime(freq * 2.0, time);
+
+  const shaper = ac.createWaveShaper();
+  shaper.curve = getDistortionCurve(accent ? 5 : 3.5);
+  shaper.oversample = 'none';
+
+  const filter = ac.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.Q.value = 1.9;
+  filter.frequency.setValueAtTime(accent ? 680 : 480, time);
+  filter.frequency.exponentialRampToValueAtTime(165, time + dur);
+
+  const out = ac.createGain();
+  out.gain.setValueAtTime(0.001, time);
+  out.gain.linearRampToValueAtTime(accent ? 0.21 : 0.175, time + 0.015);
+  out.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  const sGain = ac.createGain();
+  sGain.gain.value = 0.85;
+  const gGain = ac.createGain();
+  gGain.gain.value = 0.36;
+
+  sub.connect(sGain).connect(preMix);
+  growl.connect(gGain).connect(preMix);
+  preMix.connect(shaper).connect(filter).connect(out).connect(destNode);
+
+  sub.onended = () => out.disconnect();
+  sub.start(time);
+  growl.start(time);
+  sub.stop(time + dur + 0.03);
+  growl.stop(time + dur + 0.03);
+}
+
+/** Imperious cinematic synth-brass fanfare horn for Weyland's late-game dominance. */
+export function playWeylandHornLead(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  vol = 0.095,
+): void {
+  const filter = ac.createBiquadFilter();
+  const gain = ac.createGain();
+
+  filter.type = 'lowpass';
+  filter.Q.value = 1.5;
+  filter.frequency.setValueAtTime(460, time);
+  filter.frequency.linearRampToValueAtTime(2150, time + Math.min(0.11, dur * 0.3));
+  filter.frequency.exponentialRampToValueAtTime(720, time + dur);
+
+  gain.gain.setValueAtTime(0.0001, time);
+  gain.gain.linearRampToValueAtTime(vol, time + 0.045);
+  gain.gain.setValueAtTime(vol * 0.82, time + dur * 0.65);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  filter.connect(gain).connect(destNode);
+
+  [-6, 6].forEach((detune, idx) => {
+    const osc = ac.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, time);
+    osc.detune.setValueAtTime(detune, time);
+    osc.connect(filter);
+    if (idx === 0) osc.onended = () => gain.disconnect();
+    osc.start(time);
+    osc.stop(time + dur + 0.03);
+  });
+}
+
+/** Heavy metallic industrial slam (hydraulic press percussion) for Weyland's climax. */
+export function playIndustrialSlam(
+  ac: AudioContext,
+  time: number,
+  destNode: AudioNode,
+  vol = 0.16,
+): void {
+  const noise = ac.createBufferSource();
+  noise.buffer = getNoiseBuffer(ac);
+  const bp = ac.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(1150, time);
+  bp.Q.value = 1.2;
+  const ng = ac.createGain();
+  ng.gain.setValueAtTime(vol, time);
+  ng.gain.exponentialRampToValueAtTime(0.0001, time + 0.16);
+  noise.connect(bp).connect(ng).connect(destNode);
+  noise.onended = () => ng.disconnect();
+  noise.start(time, 0, 0.17);
+
+  const clang = ac.createOscillator();
+  const cg = ac.createGain();
+  clang.type = 'square';
+  clang.frequency.setValueAtTime(175, time);
+  clang.frequency.exponentialRampToValueAtTime(68, time + 0.09);
+  cg.gain.setValueAtTime(vol * 0.55, time);
+  cg.gain.exponentialRampToValueAtTime(0.0001, time + 0.11);
+  clang.connect(cg).connect(destNode);
+  clang.onended = () => cg.disconnect();
+  clang.start(time);
+  clang.stop(time + 0.12);
+}
+
 
