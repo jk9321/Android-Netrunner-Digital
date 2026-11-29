@@ -10,6 +10,11 @@ import {
   playJintekiPulseBass,
   playKick,
   playKotoPluck,
+  playNbnBroadcastPad,
+  playNbnClap,
+  playNbnJingleLead,
+  playNbnSynthBass,
+  playNbnTickerBlip,
   playNoiseTick,
   playPluck,
   playPunkFuzzBass,
@@ -392,8 +397,115 @@ const RUNNER_ANARCH: MusicTrack = {
   },
 };
 
+// ==========================================
+// CORP NBN-FLAVORED: "Prime Time" (Bb Major/Lydian Broadcast Synth-Pop, 8-Bar A/B @ 118 BPM)
+// ==========================================
+const CORP_NBN_BARS: readonly ChordBar[] = [
+  // Section A: glossy prime-time broadcast sheen (Bbmaj9 -> Gm9 -> Ebmaj9 -> F9sus4)
+  { name: 'Bbmaj9', notes: [116.54, 174.61, 220.00, 261.63, 293.66], bass: 58.27 },
+  { name: 'Gm9', notes: [98.00, 146.83, 174.61, 220.00, 233.08], bass: 49.00 },
+  { name: 'Ebmaj9', notes: [155.56, 233.08, 293.66, 349.23, 392.00], bass: 77.78 },
+  { name: 'F9sus4', notes: [174.61, 233.08, 261.63, 392.00, 440.00], bass: 87.31 },
+  // Section B: breaking-news pivot -> smooth ii-V broadcast cadence back to Bbmaj9
+  { name: 'Dm9', notes: [146.83, 220.00, 261.63, 329.63, 349.23], bass: 73.42 },
+  { name: 'Gm11', notes: [98.00, 146.83, 174.61, 261.63, 293.66], bass: 49.00 },
+  { name: 'Cm9', notes: [130.81, 196.00, 233.08, 293.66, 311.13], bass: 65.41 },
+  { name: 'F13', notes: [174.61, 220.00, 311.13, 392.00, 587.33], bass: 87.31 },
+];
+
+const NBN_HOOK_A: Readonly<Record<number, number>> = {
+  0: 4,
+  2: 3,
+  4: 4,
+  7: 2,
+  10: 3,
+  12: 4,
+};
+
+const NBN_HOOK_B: Readonly<Record<number, number>> = {
+  0: 4,
+  2: 4,
+  4: 3,
+  6: 4,
+  8: 2,
+  10: 3,
+  12: 4,
+  14: 3,
+};
+
+const CORP_NBN: MusicTrack = {
+  id: 'corp-nbn',
+  name: 'Prime Time',
+  side: 'corp',
+  factionFlavor: 'nbn',
+  bpm: 118,
+  bars: CORP_NBN_BARS,
+  scheduleStep({ ac, barIndex, stepInBar, isSectionB, chord, time, barDuration, buses }) {
+    // 1. My Home Stems (NBN — glossy neon broadcast & telemetry)
+    // Pad (0-0): airy broadcast poly-synth + crisp "breaking news" telemetry ticker
+    if (stepInBar === 0) {
+      playNbnBroadcastPad(ac, chord.notes, time, barDuration, buses.pad);
+      playNbnTickerBlip(ac, chord.notes[4] * 2, time, 0.24, buses.pad, 0.044);
+    } else if (stepInBar === 3) {
+      playNbnTickerBlip(ac, chord.notes[3] * 2, time, 0.16, buses.pad, 0.032);
+    } else if (stepInBar === 6) {
+      playNbnTickerBlip(ac, chord.notes[4] * 2, time, 0.18, buses.pad, 0.036);
+    } else if (stepInBar === 12) {
+      playNbnTickerBlip(ac, chord.notes[2] * 2, time, 0.22, buses.pad, 0.038);
+    }
+
+    // Bass (Corp >= 3): infectious octave-jumping synth-pop groove + bar-8 turnaround
+    if (barIndex === 7 && (stepInBar === 12 || stepInBar === 14 || stepInBar === 15)) {
+      const mult = stepInBar === 12 ? 1.0 : stepInBar === 14 ? 1.5 : 2.0;
+      playNbnSynthBass(ac, chord.bass * mult, time, 0.15, buses.bass, stepInBar === 15);
+    } else if (stepInBar === 0 || stepInBar === 2 || stepInBar === 6 || stepInBar === 8 || stepInBar === 10 || stepInBar === 14) {
+      const freq =
+        stepInBar === 2 || stepInBar === 6 || stepInBar === 10
+          ? chord.bass * 2.0
+          : stepInBar === 14
+            ? chord.bass * 1.5
+            : chord.bass;
+      playNbnSynthBass(ac, freq, time, 0.19, buses.bass, stepInBar === 0 || stepInBar === 6);
+    }
+
+    // Lead (Corp >= 5): glossy FM-bell broadcast jingle hook with Section B fanfare
+    const hookMap = isSectionB ? NBN_HOOK_B : NBN_HOOK_A;
+    const hookIdx = hookMap[stepInBar];
+    if (hookIdx !== undefined) {
+      playNbnJingleLead(ac, chord.notes[hookIdx] * 2, time, 0.24, buses.lead, isSectionB ? 0.12 : 0.11);
+    } else if ((barIndex === 5 || barIndex === 7) && (stepInBar === 13 || stepInBar === 15)) {
+      const note = (stepInBar === 13 ? chord.notes[4] : chord.notes[3]) * 2;
+      playNbnJingleLead(ac, note, time, 0.15, buses.lead, 0.11);
+    }
+
+    // 2. Opponent Infiltration Stems (Runner pirate signal hijacking Bb Major with Bb Minor)
+    if (stepInBar === 3 || stepInBar === 11 || stepInBar === 15) {
+      playNoiseTick(ac, time, buses.oppTick, 0.038);
+    }
+    if (stepInBar === 6 || stepInBar === 14) {
+      // Pirate Bb-minor acid accents (Db3, F3, Ab3, Bb3)
+      const acidNotes = [138.59, 174.61, 207.65, 233.08];
+      const aIdx = (barIndex + (stepInBar === 14 && isSectionB ? 1 : 0)) % acidNotes.length;
+      playTamedAcidSaw(ac, acidNotes[aIdx], time, 0.16, buses.oppInfil);
+    }
+    if (stepInBar >= 8 && stepInBar <= 11) {
+      // Signal-hijack breach burst (Bb4, Db5, F5, Ab5)
+      const breachNotes = [466.16, 554.37, 698.46, 830.61];
+      playTamedBreachLead(ac, breachNotes[stepInBar - 8], time, 0.095, buses.oppAlarm);
+    }
+
+    // 3. Climax Drums (gleaming 4-on-the-floor studio kick + crisp synth-pop clap on 2 & 4)
+    if (stepInBar % 4 === 0) {
+      playKick(ac, time, buses.climax, 128, 42);
+    }
+    if (stepInBar === 4 || stepInBar === 12 || (barIndex === 7 && stepInBar === 14)) {
+      playNbnClap(ac, time, buses.climax, barIndex === 7 && stepInBar === 14 ? 0.095 : 0.125);
+    }
+  },
+};
+
 export const RUNNER_TRACKS: readonly MusicTrack[] = [RUNNER_CLASSIC, RUNNER_ANARCH];
-export const CORP_TRACKS: readonly MusicTrack[] = [CORP_CLASSIC, CORP_JINTEKI];
+export const CORP_TRACKS: readonly MusicTrack[] = [CORP_CLASSIC, CORP_JINTEKI, CORP_NBN];
 export const ALL_TRACKS: readonly MusicTrack[] = [...RUNNER_TRACKS, ...CORP_TRACKS];
 
 export function getTracksForSide(side: SideCode): readonly MusicTrack[] {

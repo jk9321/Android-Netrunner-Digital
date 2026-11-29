@@ -648,4 +648,183 @@ export function playPunkSnare(
   shell.stop(time + 0.075);
 }
 
+/** Glossy prime-time broadcast poly-synth pad with airy upper-mid sheen. */
+export function playNbnBroadcastPad(
+  ac: AudioContext,
+  freqs: readonly number[],
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+): void {
+  freqs.forEach((f, i) => {
+    const osc = ac.createOscillator();
+    const filter = ac.createBiquadFilter();
+    const gain = ac.createGain();
+
+    osc.type = i < 2 ? 'triangle' : 'sawtooth';
+    osc.frequency.setValueAtTime(f, time);
+    osc.detune.setValueAtTime(i % 2 === 0 ? -4 : 4, time);
+
+    filter.type = 'lowpass';
+    filter.Q.value = 0.9;
+    filter.frequency.setValueAtTime(950, time);
+    filter.frequency.linearRampToValueAtTime(2150 + i * 120, time + dur * 0.45);
+    filter.frequency.linearRampToValueAtTime(950, time + dur);
+
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(i < 2 ? 0.032 : 0.02, time + 0.25);
+    gain.gain.setValueAtTime(i < 2 ? 0.032 : 0.02, time + dur - 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+    osc.connect(filter).connect(gain).connect(destNode);
+    osc.onended = () => gain.disconnect();
+    osc.start(time);
+    osc.stop(time + dur + 0.04);
+  });
+}
+
+/** Crisp glass-telemetry "breaking news ticker" blip for NBN's 0-0 bed. */
+export function playNbnTickerBlip(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  vol = 0.042,
+): void {
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(freq, time);
+  gain.gain.setValueAtTime(0.0001, time);
+  gain.gain.linearRampToValueAtTime(vol, time + 0.005);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+  osc.connect(gain).connect(destNode);
+  osc.onended = () => gain.disconnect();
+  osc.start(time);
+  osc.stop(time + dur + 0.02);
+
+  const sparkle = ac.createOscillator();
+  const sGain = ac.createGain();
+  sparkle.type = 'triangle';
+  sparkle.frequency.setValueAtTime(freq * 2.0, time);
+  sGain.gain.setValueAtTime(0.0001, time);
+  sGain.gain.linearRampToValueAtTime(vol * 0.28, time + 0.004);
+  sGain.gain.exponentialRampToValueAtTime(0.0001, time + dur * 0.55);
+  sparkle.connect(sGain).connect(destNode);
+  sparkle.onended = () => sGain.disconnect();
+  sparkle.start(time);
+  sparkle.stop(time + dur * 0.6 + 0.02);
+}
+
+/** Rubbery Juno/Prophet-style octave synth-pop bass with snappy filter pluck. */
+export function playNbnSynthBass(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  accent = false,
+): void {
+  const sub = ac.createOscillator();
+  const saw = ac.createOscillator();
+  const filter = ac.createBiquadFilter();
+  const gain = ac.createGain();
+
+  sub.type = 'triangle';
+  sub.frequency.setValueAtTime(freq, time);
+
+  saw.type = 'sawtooth';
+  saw.frequency.setValueAtTime(freq * 2.0, time);
+
+  filter.type = 'lowpass';
+  filter.Q.value = accent ? 3.2 : 2.2;
+  filter.frequency.setValueAtTime(accent ? 1500 : 1050, time);
+  filter.frequency.exponentialRampToValueAtTime(240, time + dur);
+
+  const sGain = ac.createGain();
+  sGain.gain.value = 0.78;
+  const sawGain = ac.createGain();
+  sawGain.gain.value = 0.34;
+
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(accent ? 0.21 : 0.175, time + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  sub.connect(sGain).connect(filter);
+  saw.connect(sawGain).connect(filter);
+  filter.connect(gain).connect(destNode);
+
+  sub.onended = () => gain.disconnect();
+  sub.start(time);
+  saw.start(time);
+  sub.stop(time + dur + 0.025);
+  saw.stop(time + dur + 0.025);
+}
+
+/** Bright glossy FM-bell broadcast jingle lead. */
+export function playNbnJingleLead(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  vol = 0.115,
+): void {
+  const carrier = ac.createOscillator();
+  const gain = ac.createGain();
+  carrier.type = 'triangle';
+  carrier.frequency.setValueAtTime(freq, time);
+
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(vol, time + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  carrier.connect(gain).connect(destNode);
+  carrier.onended = () => gain.disconnect();
+  carrier.start(time);
+  carrier.stop(time + dur + 0.025);
+
+  const chime = ac.createOscillator();
+  const cGain = ac.createGain();
+  chime.type = 'sine';
+  chime.frequency.setValueAtTime(freq * 3.0, time);
+  cGain.gain.setValueAtTime(0.0001, time);
+  cGain.gain.linearRampToValueAtTime(vol * 0.24, time + 0.005);
+  cGain.gain.exponentialRampToValueAtTime(0.0001, time + dur * 0.45);
+  chime.connect(cGain).connect(destNode);
+  chime.onended = () => cGain.disconnect();
+  chime.start(time);
+  chime.stop(time + dur * 0.5 + 0.02);
+}
+
+/** Crisp electronic studio handclap for NBN's synth-pop climax. */
+export function playNbnClap(
+  ac: AudioContext,
+  time: number,
+  destNode: AudioNode,
+  vol = 0.12,
+): void {
+  const len = Math.floor(ac.sampleRate * 0.09);
+  const buffer = ac.createBuffer(1, len, ac.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+  const noise = ac.createBufferSource();
+  noise.buffer = buffer;
+
+  const bp = ac.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(2600, time);
+  bp.Q.value = 1.4;
+
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(vol, time);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.085);
+
+  noise.connect(bp).connect(gain).connect(destNode);
+  noise.onended = () => gain.disconnect();
+  noise.start(time);
+}
+
 
