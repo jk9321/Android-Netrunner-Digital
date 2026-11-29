@@ -71,6 +71,8 @@ const MAX_SETS = Number(process.env.MAX_SETS ?? 16);
  * (holdFacts.resolvingNoSpend) rezzed or unrezzed anywhere on the board at its threat or more (a borrow lends its
  * subroutines across servers); `r138` a Mycoweb-type borrow on the board (the lender views read from the facts). R-139 and
  * R-142 change nothing the Corp reads (the collector keeps serverTolls' rule; the Corp's chance ignores the grip).
+ * `mayfly` (bar 2's end re-run, the Corp side's ruling 22:08Z): a run under way whose run-end trash list holds a rig
+ * card (Mayfly used this run), read by the walk's first state from 41c2a25.
  */
 const CLASSES = process.env.CLASSES ?? '';
 
@@ -204,6 +206,10 @@ function classOf(t: any, state: GameState, servers: string[]): string[] {
       if (from !== undefined && threat >= from) out.push(`r141:${c.cardCode}`);
     }
     if (ice.some(c => /resolve 1 subroutine on/i.test(cardDef(c).stripped_text ?? ''))) out.push('r138');
+    // W2 bar 6 (41c2a25): a program the run under way trashes as it ends (Mayfly used this run): the walk's first state
+    // reads it, so the Corp's need can only fall or hold false more often (the Runner breaks for less)
+    const rig = new Set([...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].map(c => c.instanceId));
+    if (state.activeRun?.trashAtRunEnd?.some(id => rig.has(id))) out.push('mayfly');
   }
   return out.length ? [...new Set(out)] : ['other'];
 }

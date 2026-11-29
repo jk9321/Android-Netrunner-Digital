@@ -18,7 +18,8 @@ export interface RunnerPorts {
   bestServer(state: GameState, servers: string[], options: RunOptions): { server: string | null; worth: number };
   /** Reader 6 (Tāo Salonga's swap): what the Runner pays to get into `server`, the best line's spends without its breach. */
   entryCost(state: GameState, server: string, options: RunOptions, stop: number): number | undefined;
-  runRest(state: GameState, memory: RunnerMemory | undefined, wary: boolean): number | undefined;
+  /** `lost`: grip cards the board lost by chance before it (prompts.ts walkDamage), priced by the walk's damage mark. */
+  runRest(state: GameState, memory: RunnerMemory | undefined, wary: boolean, lost?: number): number | undefined;
 }
 const unset = (name: string) => (): never => {
   throw new Error(`runnerPorts.${name} is not registered: src/ai/runnerAI.ts (which fills it from runner/) has not loaded; import src/ai, not one module alone`);

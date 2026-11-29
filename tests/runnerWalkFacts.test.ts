@@ -14,8 +14,9 @@ import { serverValue } from '../src/ai/runs';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import '../src/ai';
 import { runLine } from '../src/ai/runner/runLine';
-import { MAX_FIT_MODES, Walk, firstState, fitMasks, searchTarget, walkBoard, walkIce, walkStart } from '../src/ai/corp/hold';
+import { MAX_FIT_MODES, Walk, firstState, fitMasks, searchTarget, serverHold, walkBoard, walkIce, walkStart } from '../src/ai/corp/hold';
 import { CARDS } from '../src/ai/cards';
+import { answerPrompt } from '../src/ai/prompts';
 import { bruteWith, type WalkFacts } from './helpers/bruteWalk';
 
 const Brute = bruteWith((s, start, targets) => new Walk(walkBoard(s, start, targets), targets.map(searchTarget)) as unknown as WalkFacts);
@@ -259,11 +260,84 @@ describe('R-C1 W2 bar 6: Mayfly used this run costs no second trash', () => {
     expect(s.runner.credits).toBe(5);
   });
 
+  // The Corp side's pin (its review of 41c2a25, 22:08Z): a 'thisRun' serverHold asked after Mayfly's first use. One run
+  // with no retries (solveRun), and the Corp's reading folds the pool the Runner needs, not what the run costs it, so the
+  // run-end trash it now reads moves no 'thisRun' answer; the mark matters to a walk that goes past the run's end
+  it("the Corp's 'thisRun' answer after Mayfly's first use is the same with the run-end mark read (one run, no retry)", () => {
+    const s = horizon();
+    const unmarked = structuredClone(s);
+    unmarked.activeRun!.trashAtRunEnd = [];
+    const ask = (b: GameState) => asSide('corp', () => serverHold(b, 'hq', { when: 'thisRun', further: false }));
+    expect(ask(s)).toEqual(ask(unmarked));
+    expect(ask(s).holds).toBe(false);
+  });
+
   it("the walk asked here breaks the second subroutine with Mayfly", () => {
     const s = horizon();
     const a = honest(() => runLine(s, 'hq', {}));
     expect(a.refused).toBeFalsy();
     const step = a.line.find(st => st.kind === 'break');
     expect(step && step.kind === 'break' ? step.broken : []).toContain(1);
+  });
+});
+
+/**
+ * R-C1 W2 bar 6, the re-ask class (batch deal 1951 T12, NRDB deal 1141 T16; boards in tests/fixtures/w2): the walk asked
+ * again mid-encounter keeps its plan's way past the ice when nothing changed but the Runner's own spends. Its end board
+ * had read two prices from the asked board as it stood: damageWorth's draw-back read the board's clicks (Bumi 1.0's
+ * click, spent in the run, drew a card back at the run's start and not after it), and a Botulus counter kept read the
+ * breaker as boosted for this encounter (3.9.5b: the boosts expire with it). runner/walkWorth.ts now reads the clicks the
+ * line leaves and the board without this encounter's boosts.
+ */
+describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-ask class)", () => {
+  const boards = (f: string): Record<string, GameState> => JSON.parse(readFileSync(new URL(`./fixtures/w2/${f}`, import.meta.url), 'utf8'));
+  const first = (s: GameState, server: string) => {
+    const st = honest(() => runLine(s, server, {})).line.find(x => x.kind === 'break');
+    return st && st.kind === 'break' ? { broken: st.broken, botulus: st.botulus, clicks: st.clicks, plan: st.plan?.key.split('|')[1] } : null;
+  };
+
+  it("Bumi 1.0 on HQ (deal 1951): at the encounter's start the line clicks sub 0 and pays Hantu for sub 1; after the click it still pays Hantu", () => {
+    const b = boards('reask-1951-bumi.json');
+    expect(b['0'].runner.clicks).toBe(1);
+    expect(b['1'].runner.clicks).toBe(0);
+    expect(first(b['0'], 'hq')).toEqual({ broken: [0, 1], botulus: 0, clicks: 1, plan: '1' });
+    expect(first(b['1'], 'hq')).toEqual({ broken: [1], botulus: 0, clicks: 0, plan: '1' });
+  });
+
+  it("Brân 1.0 on the remote (deal 1141): at the encounter's start Rising Tide breaks all three; after its three boosts it still does (no Botulus counter)", () => {
+    const b = boards('reask-1141-bran.json');
+    expect(b['3'].runner.credits).toBe(b['0'].runner.credits - 3);
+    expect(first(b['0'], 'remote-5')).toEqual({ broken: [0, 1, 2], botulus: 0, clicks: 0, plan: '3' });
+    expect(first(b['3'], 'remote-5')).toEqual({ broken: [0, 1, 2], botulus: 0, clicks: 0, plan: '3' });
+  });
+});
+
+/**
+ * R-C1 W2 bar 6, the chain class (batch deal 2181 T13, NRDB deal 2071 T7; boards in tests/fixtures/w2): a Runner prompt
+ * inside a subroutine's resolution, where the walk is not asked and the line has no step, is answered by reader 3's
+ * chain. A card the answer's board loses to damage is priced by its owner, damageWorth with the draw-back (the walk's
+ * damage mark; prompts.ts walkDamage), not by evaluate's grip terms and the half keep (RULE-ONE-OWNER; the Runner rework
+ * ruling 22:08Z; tracker F121's in-run half). Karunā (30047, "Do 2 net damage. The Runner may jack out.") with 3
+ * clicks to draw back after the run: the Runner stays in (C5, issue #72 T8's prompt). Attini's third subroutine (34042,
+ * "Do 1 net damage unless the Runner pays 2"), the Runner at 3 credits and 5 cards: it takes the damage, as the walk's
+ * line did, rather than pay 2 of its 3.
+ */
+describe('R-C1 W2 bar 6: an in-run prompt prices a card lost to damage by damageWorth (the chain class)', () => {
+  const board = (f: string, k: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/w2/${f}`, import.meta.url), 'utf8'))[k];
+  const answer = (s: GameState) => {
+    const a = asSide('runner', () => answerPrompt(s, 'runner', undefined, true));
+    return a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : '?';
+  };
+
+  it('Karunā, 2 net damage on a grip of 2, 3 clicks left: the Runner stays in the run', () => {
+    const s = board('chain-2181-karuna.json', '0');
+    expect([s.runner.grip.length, s.runner.clicks]).toEqual([2, 3]);
+    expect(answer(s)).toBe('stay');
+  });
+
+  it("Attini's third subroutine, 3 credits and 5 cards: the Runner takes the net damage", () => {
+    const s = board('chain-2071-attini.json', '2');
+    expect([s.runner.grip.length, s.runner.credits]).toEqual([5, 3]);
+    expect(answer(s)).toBe('no');
   });
 });

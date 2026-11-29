@@ -52,13 +52,17 @@ export function scoreOutcome(before: GameState, after: GameState, side: SideCode
   // rest of the run from the answer's board (runner/inRun.ts runRest), the hand terms below; undefined: the fenced path.
   // Once the breach has begun no ice is left in the run, so the board keeps its ice terms (the rest is today's full term)
   const run = before.activeRun;
-  const walk = side === 'runner' && run && run.phase !== 'access' && !run.breached && !run.isSuccessful ? runnerPorts.runRest(after, memory, synergy && tuning.wary) : undefined;
-  let score = walk === undefined ? evaluate(after, side) : walkBoardTerms(after) + walk;
-  if (arrivals) score += arrivalTerms(before, after, side, synergy, arrivals);
+  const walking = side === 'runner' && !!run && run.phase !== 'access' && !run.breached && !run.isSuccessful;
+  // W2 bar 6: the cards the answer's board lost by chance are priced by the walk's damage mark (walkDamage, runRest's `lost`)
+  const dmg = walking ? walkDamage(before, after, arrivals ? arrivals.named : NONE) : undefined;
+  const walk = walking ? runnerPorts.runRest(after, memory, synergy && tuning.wary, dmg!.lost) : undefined;
+  const terms = walk === undefined ? after : dmg!.board;
+  let score = walk === undefined ? evaluate(after, side) : walkBoardTerms(terms) + walk;
+  if (arrivals) score += arrivalTerms(before, terms, side, synergy, arrivals);
   else {
     // Cards that came from the deck are unknown until drawn: only the cards that left the hand count (plan.blindDraws)
     const drawn = (c: CardInstance) => !hand(before, side).some(b => b.instanceId === c.instanceId) && fromDeck(before, side, c);
-    score += 0.5 * (sumKeep(after, hand(after, side).filter(c => !drawn(c)), synergy) - sumKeep(before, hand(before, side), synergy));
+    score += 0.5 * (sumKeep(terms, hand(terms, side).filter(c => !drawn(c)), synergy) - sumKeep(before, hand(before, side), synergy));
   }
   if (walk === undefined && side === 'runner' && before.activeRun) {
     // R-140, the fenced path: while ice is still ahead the rest of the run may not happen (0.8); once the breach has begun (the Success Phase,
@@ -79,6 +83,29 @@ export function walkBoardTerms(state: GameState): number {
   let ice = 0;
   for (const server of Object.values(state.corp.servers)) for (const c of server.ice) ice += iceWorth(state, c, 'runner');
   return evaluate(state, 'runner') + ice;
+}
+
+/**
+ * W2 bar 6 (the Runner rework ruling, 22:08Z; RULE-ONE-OWNER, tracker F121's in-run half): a card an in-run answer's
+ * board lost by chance from the grip (byChance: damage, a trash at random) is priced by its owner, the walk's damage
+ * mark (runner/walkWorth.ts damageMark, with the clicks the walk's line from that board leaves to draw back): runRest
+ * takes the count as `lost`. Dropped for those cards: the board's count and clock (walkBoardTerms reads `board`, the
+ * answer's board with them still held) and their 0.5 x keep (the hand terms read the same board).
+ */
+export function walkDamage(before: GameState, after: GameState, named: ReadonlySet<string>): { board: GameState; lost: number } {
+  const now = new Set(after.runner.grip.map(c => c.instanceId));
+  const gone = after.winner ? [] : before.runner.grip.filter(c => !now.has(c.instanceId) && byChance(after, 'runner', named, c));
+  if (!gone.length) return { board: after, lost: 0 };
+  const ids = new Set(gone.map(c => c.instanceId));
+  const r = after.runner;
+  const board = { ...after, runner: { ...r, grip: [...r.grip, ...gone], heap: r.heap.filter(c => !ids.has(c.instanceId)), stack: r.stack.filter(c => !ids.has(c.instanceId)) } };
+  return { board, lost: gone.length };
+}
+
+/** An in-run step's board terms (reader 3's M1 step, bar 6's measure): walkBoardTerms' move, a card lost by chance held (`lost`, for the walk to price). */
+export function walkStepTerms(before: GameState, after: GameState): { terms: number; lost: number } {
+  const d = walkDamage(before, after, NONE);
+  return { terms: walkBoardTerms(d.board) - walkBoardTerms(before), lost: d.lost };
 }
 
 /**

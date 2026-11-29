@@ -197,6 +197,8 @@ export interface LineOptions {
   line?: boolean;
   /** Replaces the end-board worth and the outside price (the poison test: the walk without the owners). */
   worth?: (e: EndBoard) => number;
+  /** Grip cards the asked board lost by chance before the walk (reader 3, prompts.ts walkDamage): priced with the line's damage (damageMark). */
+  lost?: number;
 }
 
 /** The question's start state: the gathered first state, the pool (less what is kept back for unknown ice), no marks. */
@@ -241,12 +243,12 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const rig = q.rig.map(c => c.instanceId);
   const outside = opts.worth ? { credits: 0, lost: 0, waste: 0 } : outsidePrice(state, q, options);
   const start = startOf(q, outside);
-  const worth = opts.worth ?? ((e: EndBoard) => endWorth(state, q, options, outside, start.pool, e));
+  const worth = opts.worth ?? ((e: EndBoard) => endWorth(state, q, options, outside, start.pool, e, opts.lost));
   const loss = opts.worth ? -1e6 : flatlineLoss(state);
   const value = ask(q, NUMBERS, worth, loss, start);
   if (opts.line === false) return { worth: value, reaches: false, first: null, line: [], end: null, rig, plans: q.board.plans };
   const lined = ask(q, LINED, worth, loss, start);
   if (lined.v !== value && !(Number.isNaN(lined.v) && Number.isNaN(value))) throw new Error(`runner walk: the line pass (${lined.v}) differs from the search (${value})`);
-  const parts = lined.end && !opts.worth ? endParts(state, q, options, outside, start.pool, lined.end) : undefined;
+  const parts = lined.end && !opts.worth ? endParts(state, q, options, outside, start.pool, lined.end, opts.lost) : undefined;
   return { worth: value, reaches: lined.end?.kind === 'breach', first: lined.line.length ? JSON.stringify(lined.line[0]) : null, line: lined.line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, ...(parts ? { parts } : {}) };
 }

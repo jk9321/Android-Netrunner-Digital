@@ -281,16 +281,17 @@ describe('issue #66a: a run priced past two rezzed Brân 1.0s by more clicks tha
   // Twin: the same T16 board with the outer Brân 1.0 unrezzed (Corp has 0 credits, so only one rezzed
   // Brân 1.0 stands in the way, which the Runner's 3 clicks after initiating the run cover): the Runner
   // breaks it with clicks and does not jack out in movement.
-  it('#66a twin: with only one rezzed Brân 1.0 on T16 the Runner breaks it with clicks and gets past without jacking out', { timeout: 15_000 }, () => {
+  // R-C1 W2 bar 6: the walk's end board read the draw-back (5.2.7c) at the board's clicks, so the line that clicks Brân's
+  // three subroutines with the turn's last 3 clicks also drew its 3.75 of damage back with them; read at the clicks the
+  // line leaves (0) the damage costs its full price and the run is not made (rd is the better run). The pin stays #66a's:
+  // no bioroid clicks spent and then a jack-out
+  it('#66a twin: with only one rezzed Brân 1.0 on T16 no run on remote-3 spends bioroid clicks and jacks out (the run is not made: its clicks draw nothing back)', { timeout: 15_000 }, () => {
     const runs = remote3Runs(16, s => {
       unknownRoot(s);
       s.corp.servers[REMOTE_3].ice[3].isRezzed = false;
     });
-    expect(runs.length).toBeGreaterThan(0);
-    // R-C1 W2: the walk clicks Brân's two "End the run" and lets "install 1 piece of ice inward" resolve (2 breaks, a
-    // click kept; today's run.ts clicked all 3); the pin is that it gets past it without jacking out
-    expect(runs.some(r => r.breaks >= 2 && r.ended !== 'jackedOut')).toBe(true);
-    expect(runs.some(r => r.ended === 'jackedOut')).toBe(false);
+    expect(runs.filter(r => r.breaks > 0 && r.ended === 'jackedOut')).toEqual([]);
+    expect(runs).toEqual([]);
   });
 });
 

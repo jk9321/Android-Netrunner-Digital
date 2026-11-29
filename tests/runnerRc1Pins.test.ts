@@ -328,16 +328,19 @@ describe('R-14j, the O2 red team boards (guards: right on 0b9d44a)', () => {
   // AirbladeX (finding 4): AirbladeX with 3 hosted power counters ("Prevent 1 net damage. Use this ability only during a
   // run") and a grip of 2: all 3 damage is prevented (O2 probe C2: run successful, grip 5 at the turn's end). Today:
   // "damage". Prevention is an input of the walk's damage count (O2 coordinator's answer 4).
-  // R-C1 W2 (coordinator's ruling 1, 2026-11-29): a known failure on the walk, tracker R-143. Reader 3 prices each answer's
-  // board with evaluate less its ice terms (S4a), and evaluate counts AirbladeX's counters twice (its entry's `runner`
-  // hook, counters x counterWorth, and addRigCard's countersWorth): spent to prevent the 3 damage it reads -12, against a
-  // breach of 11.1, so the walk ends. Turns with R-143's fix (the entry hooks), its own step after W2
+  // R-C1 W2 (coordinator's ruling 1, 2026-11-29): a known failure on the walk until bar 6's chain fix, tracker R-143.
+  // Reader 3 prices each answer's board with evaluate less its ice terms (S4a), and evaluate counts AirbladeX's counters
+  // twice (its entry's `runner` hook, counters x counterWorth, and addRigCard's countersWorth): spent to prevent the 3
+  // damage it reads -12, against a breach of 11.1, so the walk ended. With the chain fix (the cards a prevention answer
+  // lets through priced by the walk's damage mark, with the draw-back) the prevention prompt's best answer is "prevent 1"
+  // (2 cards lost, drawn back: -6.0 + 8.6) over "prevent 3" (-12.0 + 11.1), so "damage" wins by 0.2. Right answer; the
+  // prevention sub-answer still reads the counters twice (R-143 stays open: with its fix "prevent 3" should win)
   it('Semak-samun with AirbladeX at grip 2 setup: grip 2, AirbladeX with 3 counters at the prompt', { timeout: 60_000 }, () => {
     const { at } = toSemak(airbladeX);
     expect(at!.runner.grip.length).toBe(2);
     expect(at!.runner.rig.hardware.some(c => c.cardCode === '34022' && c.tokens.power === 3)).toBe(true);
   });
-  it.fails('Semak-samun with AirbladeX at grip 2 guard: the Runner takes the damage (it continues)', { timeout: 60_000 }, () => {
+  it('Semak-samun with AirbladeX at grip 2 guard: the Runner takes the damage (it continues)', { timeout: 60_000 }, () => {
     const { at, runner } = toSemak(airbladeX);
     expect(runnerAnswer(at!, runner.memory)).toBe('damage');
   });

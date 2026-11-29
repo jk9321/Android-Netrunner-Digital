@@ -1,8 +1,9 @@
 import { GameAction, GameState, activePrompt, getLegalActions } from '../../core';
-import { runEventOptions, simulate, walkBoardTerms } from '../prompts';
+import { runEventOptions, simulate, walkStepTerms } from '../prompts';
 import { runRestWorth, type RunOptions, type RunnerMemory } from '../runs';
 import { walkReads } from './callers';
 import { runLine } from './runLine';
+import { damageMark } from './walkWorth';
 import { translate, type LineAt } from './walkTranslate';
 
 /**
@@ -89,9 +90,9 @@ export function walkPromptStep(state: GameState, memory: RunnerMemory | undefine
 }
 
 /** Reader 3's run term from `state` (the board an answer leaves), or undefined on the fenced path. */
-export function runRest(state: GameState, memory: RunnerMemory | undefined, wary: boolean): number | undefined {
+export function runRest(state: GameState, memory: RunnerMemory | undefined, wary: boolean, lost = 0): number | undefined {
   if (!walkReads('run')) return undefined;
-  return rest(state, memory, wary, 0);
+  return rest(state, memory, wary, 0, lost);
 }
 
 /** Today's term where the walk is not asked past the bound (0.8 of runRestWorth, prompts.ts scoreOutcome's): counted. */
@@ -100,27 +101,33 @@ const today = (state: GameState, memory: RunnerMemory | undefined, wary: boolean
   return 0.8 * runRestWorth(state, memory, wary);
 };
 
-function rest(state: GameState, memory: RunnerMemory | undefined, wary: boolean, depth: number): number {
+/**
+ * `lost` (W2 bar 6): the grip cards lost by chance on the way to `state` (prompts.ts walkDamage), priced once by the
+ * walk's damage mark: inside the line's end board where a line is asked (its clicks left to draw back), else on `state`.
+ */
+function rest(state: GameState, memory: RunnerMemory | undefined, wary: boolean, depth: number, lost: number): number {
   const run = state.activeRun;
-  if (state.winner || !run || run.isJackedOut) return 0;
+  if (state.winner) return 0;
+  const mark = () => damageMark(state, 0, state.runner.clicks, lost);
+  if (!run || run.isJackedOut) return -mark();
   // The breach begun, or no ice left before it: the breach's term (no ice ahead, so no share of it is unsure)
-  if (run.phase === 'access' || run.breached || run.isSuccessful) return runRestWorth(state, memory, wary);
-  const a = runLine(state, run.server, inRunOptions(state, memory, wary), { line: false });
-  if (!a.refused) return Number.isFinite(a.worth) ? a.worth : today(state, memory, wary);
-  if (a.refused === 'past') return runRestWorth(state, memory, wary);
-  if (a.refused === 'over' || a.refused === 'otherServer') return 0;
+  if (run.phase === 'access' || run.breached || run.isSuccessful) return runRestWorth(state, memory, wary) - mark();
+  const a = runLine(state, run.server, inRunOptions(state, memory, wary), { line: false, lost });
+  if (!a.refused) return Number.isFinite(a.worth) ? a.worth : today(state, memory, wary) - mark();
+  if (a.refused === 'past') return runRestWorth(state, memory, wary) - mark();
+  if (a.refused === 'over' || a.refused === 'otherServer') return -mark();
   // M1: a prompt open (inside a resolution or not): each answer played by the engine, the walk asked from its board
   const prompt = activePrompt(state);
-  if (!prompt || depth >= DEPTH) return today(state, memory, wary);
+  if (!prompt || depth >= DEPTH) return today(state, memory, wary) - mark();
   const answers = getLegalActions(state, prompt.side).filter(x => x.type === 'RESOLVE_PROMPT');
-  if (!answers.length || answers.length > MAX_ANSWERS) return today(state, memory, wary);
-  const base = walkBoardTerms(state);
+  if (!answers.length || answers.length > MAX_ANSWERS) return today(state, memory, wary) - mark();
   let best: number | undefined;
   for (const x of answers) {
     const next = simulate(state, x);
     if (!next) continue;
-    const v = walkBoardTerms(next) - base + rest(next, memory, wary, depth + 1);
+    const step = walkStepTerms(state, next);
+    const v = step.terms + rest(next, memory, wary, depth + 1, lost + step.lost);
     if (best === undefined || (prompt.side === 'runner' ? v > best : v < best)) best = v;
   }
-  return best ?? today(state, memory, wary);
+  return best ?? today(state, memory, wary) - mark();
 }

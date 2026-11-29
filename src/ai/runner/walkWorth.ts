@@ -26,7 +26,7 @@
 import { CardInstance, GameState } from '../../core';
 import { coreDamageWorth, damageWorth, runnerEffect } from '../effectValues';
 import { counterWorth } from '../counterValues';
-import { flatlineWorth, payoutSlide } from '../valueModel';
+import { flatlineWorth, memo, payoutSlide } from '../valueModel';
 import { plan } from '../pricing';
 import { breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
 import type { RunOptions } from '../runs';
@@ -101,6 +101,31 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
   return out;
 }
 
+/**
+ * W2 bar 6: the asked board as the end board's prices read it once the line is played (one copy per board, on its memo).
+ * The draw-back (5.2.7c: a click draws a card) reads the clicks the line leaves, at most one a card the stack holds;
+ * a counter kept is priced without this encounter's and run's boosts, which expire with them (3.9.5b and c, 10.3.1b:
+ * Botulus's counter had read the breaker as boosted).
+ */
+function drawBackBoard(state: GameState, clicks: number): GameState {
+  const at = Math.max(0, Math.min(clicks, state.runner.stack.length)) + (state.activeRun ? 0 : 1);
+  return at === state.runner.clicks ? state : memo(state, `walkDrawBack:${at}`, () => ({ ...state, runner: { ...state.runner, clicks: at } }));
+}
+/**
+ * The walk's damage mark (S4), the one owner of a grip card lost to damage or by chance in the run under way (W2 bar 6):
+ * `cards` lost on the line and `lost` before it (prompts.ts walkDamage; still counted in the grip the damage lands on),
+ * drawn back with the clicks the line leaves (`clicks`, drawBackBoard).
+ */
+export function damageMark(state: GameState, cards: number, clicks: number, lost = 0): number {
+  const n = cards + lost;
+  return n > 0 ? damageWorth(drawBackBoard(state, clicks), n, state.activePlayer === 'runner', state.runner.grip.length + lost) : 0;
+}
+function afterEncounter(state: GameState): GameState {
+  const run = state.activeRun;
+  if (!run || (!Object.keys(run.encounter?.boosts ?? {}).length && !Object.keys(run.runBoosts ?? {}).length)) return state;
+  return memo(state, 'walkAfterEncounter', () => ({ ...state, activeRun: { ...run, runBoosts: {}, ...(run.encounter ? { encounter: { ...run.encounter, boosts: {} } } : {}) } }));
+}
+
 /** The price of a label (an effect the walk cannot carry), by SUB_RULES: the effect's text, or its subroutine's. */
 function labelPrice(state: GameState, label: string): number {
   const [where, , text] = label.split('|');
@@ -130,13 +155,13 @@ export interface EndParts {
 }
 
 /** The worth of an end board: the question's constants (`state`, `q`, `options`, the outside price) and its fields only. */
-export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard): number {
-  const p = endParts(state, q, options, outside, pool0, e);
+export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0): number {
+  const p = endParts(state, q, options, outside, pool0, e, lost);
   return p.breach - p.money - p.clicks - p.damage - p.tags - p.counters - p.lostCards - p.labels - p.outside;
 }
 
-/** endWorth's parts (EndParts). */
-export function endParts(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard): EndParts {
+/** endWorth's parts (EndParts). `lost`: grip cards the asked board lost by chance before the walk (LineOptions.lost). */
+export function endParts(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0): EndParts {
   const first = q.first;
   const rig = q.rig;
   let breach = 0;
@@ -164,15 +189,14 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
   const money = spent >= 0 ? spendCost(state, spent) : -creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent } }, -spent);
   const clicks = runClick(state) * ((q.entry.kind === 'start' ? 1 : 0) + q.clicks - e.clicks);
   const cards = e.damage + e.discard;
-  const drawBack = state.activePlayer === 'runner';
-  const damage = (cards > 0 ? damageWorth(state, cards, drawBack) : 0) + (e.core > 0 ? e.core * coreDamageWorth(state) : 0);
+  const damage = damageMark(state, cards, e.clicks, lost) + (e.core > 0 ? e.core * coreDamageWorth(state) : 0);
   const tags = e.tags > first.tags ? (e.tags - first.tags) * tagCost(state) : 0;
   let counters = 0;
   for (let i = 0; i < rig.length; i++) {
     const v = first.virus[i] - e.virus[i];
     const p = first.power[i] - e.power[i];
-    if (v > 0) counters += v * counterWorth(state, rig[i], 'virus');
-    if (p > 0) counters += p * counterWorth(state, rig[i], 'power');
+    if (v > 0) counters += v * counterWorth(afterEncounter(state), rig[i], 'virus');
+    if (p > 0) counters += p * counterWorth(afterEncounter(state), rig[i], 'power');
   }
   let lostCards = 0;
   for (const i of e.gone) {

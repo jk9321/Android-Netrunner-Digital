@@ -43,7 +43,7 @@ import { tuning } from '../../src/ai/synergy';
 import { inRunOptions, inRunStats, runRest } from '../../src/ai/runner/inRun';
 import { runLine } from '../../src/ai/runner/runLine';
 import { translate, type LineAt } from '../../src/ai/runner/walkTranslate';
-import { simulate, walkBoardTerms } from '../../src/ai/prompts';
+import { simulate, walkStepTerms } from '../../src/ai/prompts';
 
 for (const kv of `${process.env.ARGS ?? ''} ${process.argv.slice(2).join(' ')}`.split(/\s+/).filter(x => x.includes('='))) {
   const [k, v] = kv.split('=');
@@ -95,14 +95,15 @@ function sameAction(a: GameAction | undefined, b: GameAction | null | undefined)
 
 /**
  * A step's worth as reader 3 prices an answer (prompts.ts walkAnswers, inRun.ts rest): the board terms the step itself
- * moves (walkBoardTerms: what it pays, loses, takes) plus the walk's worth from the board it leaves (the run term; the
+ * moves (walkStepTerms: what it pays, loses, takes; a card lost by chance priced in the run term, the walk's damage mark) plus the walk's worth from the board it leaves (the run term; the
  * run over: 0). The run term alone leaves out the step's own price (a click, a Botulus counter, the damage let through),
  * so it ranks a step that pays now below one that pays inside the board it leaves (bar 6's first reading, 22:10Z).
  */
 function worthSplit(s: GameState, a: GameAction, memory: any, wary: boolean): [number, number] {
   const next = simulate(s, a);
   if (!next) return [-Infinity, 0];
-  return [walkBoardTerms(next) - walkBoardTerms(s), runRest(next, memory, wary) ?? 0];
+  const step = walkStepTerms(s, next);
+  return [step.terms, runRest(next, memory, wary, step.lost) ?? 0];
 }
 function worthAfter(s: GameState, a: GameAction, memory: any, wary: boolean): number {
   const [terms, rest] = worthSplit(s, a, memory, wary);
