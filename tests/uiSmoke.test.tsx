@@ -656,6 +656,8 @@ describe('UI component smoke renders', () => {
     );
     expect(withFlipHtml).toContain('Flip boards at turn end');
     expect(withFlipHtml).toContain('data-testid="setting-flip-hotseat"');
+    expect(withFlipHtml).toContain('data-testid="setting-music-track"');
+    expect(withFlipHtml).toContain('data-testid="setting-music-next"');
 
     const withoutFlipHtml = renderToStaticMarkup(
       <AudioFxControls

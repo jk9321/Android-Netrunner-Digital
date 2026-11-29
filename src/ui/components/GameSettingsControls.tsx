@@ -1,7 +1,10 @@
-import { Wifi, WifiOff, ZoomIn } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
+import { SkipForward, Wifi, WifiOff, ZoomIn } from 'lucide-react';
 import { SideCode } from '../../core';
 import { displayRoomCode } from '../../net/protocol';
+import { FACTION_COLOR, FACTION_LABEL } from '../cardLabels';
 import { CardSize } from '../cardSize';
+import { getMusicTrackSnapshot, nextMusicTrack, subscribeMusicState } from '../music';
 import type { OnlineInfo } from '../useOnlineController';
 import { ViewMode } from '../viewer';
 
@@ -222,6 +225,11 @@ export function AudioFxControls({
   onFlipHotseatBoardsChange,
 }: AudioFxControlsProps) {
   const desktop = variant === 'desktop';
+  const musicState = useSyncExternalStore(subscribeMusicState, getMusicTrackSnapshot, getMusicTrackSnapshot);
+  const trackFactionLabel = musicState.track.factionFlavor ? FACTION_LABEL[musicState.track.factionFlavor] : 'Classic';
+  const trackFactionColor = musicState.track.factionFlavor
+    ? FACTION_COLOR[musicState.track.factionFlavor]
+    : 'text-cyan-400';
   const labelClass = desktop
     ? 'flex items-center gap-2 cursor-pointer select-none hover:text-white'
     : 'flex items-center gap-2.5 cursor-pointer select-none hover:text-white py-0.5';
@@ -249,22 +257,54 @@ export function AudioFxControls({
         />
         <span>Mute music</span>
       </label>
-      <div className={desktop ? 'pt-0.5 pb-1 space-y-1' : 'space-y-1 pt-0.5'}>
-        <div className="flex items-center justify-between text-[11px] text-slate-400">
-          <span>Music volume</span>
-          <span className="font-bold text-cyan-400">{Math.round(musicVol * 100)}%</span>
+      <div className={desktop ? 'pt-0.5 pb-1 space-y-1.5' : 'space-y-1.5 pt-0.5'}>
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <span
+            className={`truncate ${music ? 'text-slate-400' : 'text-slate-500 opacity-50'}`}
+            title={`${musicState.track.name} (${trackFactionLabel})`}
+            data-testid={desktop ? 'setting-music-track' : undefined}
+          >
+            Track:{' '}
+            <span className={`font-bold ${music ? trackFactionColor : 'text-slate-500'}`}>
+              {trackFactionLabel}
+            </span>
+          </span>
+          <button
+            type="button"
+            disabled={!music || musicState.isTransitioning}
+            onClick={() => nextMusicTrack()}
+            aria-label="Next track"
+            title={
+              !music
+                ? 'Unmute music to change track'
+                : musicState.isTransitioning
+                  ? 'Waiting for next track to start…'
+                  : 'Skip to the next track at the end of the bar'
+            }
+            data-testid={desktop ? 'setting-music-next' : undefined}
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] border border-slate-700 bg-slate-900/90 text-[11px] font-bold text-slate-200 hover:text-white hover:border-cyan-500/70 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-slate-200 disabled:hover:border-slate-700 shrink-0"
+          >
+            <span>Next</span>
+            <SkipForward className="w-3 h-3" />
+          </button>
         </div>
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          value={musicVol}
-          disabled={!music}
-          onChange={e => onMusicVolChange(parseFloat(e.target.value))}
-          className="w-full accent-cyan-400 cursor-pointer disabled:opacity-40"
-          data-testid={desktop ? 'setting-music-volume' : undefined}
-        />
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[11px] text-slate-400">
+            <span>Music volume</span>
+            <span className="font-bold text-cyan-400">{Math.round(musicVol * 100)}%</span>
+          </div>
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            value={musicVol}
+            disabled={!music}
+            onChange={e => onMusicVolChange(parseFloat(e.target.value))}
+            className="w-full accent-cyan-400 cursor-pointer disabled:opacity-40"
+            data-testid={desktop ? 'setting-music-volume' : undefined}
+          />
+        </div>
       </div>
       <label
         className={
