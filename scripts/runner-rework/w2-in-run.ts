@@ -14,6 +14,8 @@
  *   todayPolicy today's answer, then today's Runner throughout (the Runner's steps on the fenced path: a policy arm)
  *   noRun       the run-start board with that run barred (the Runner's own ranking without INITIATE_RUN on that
  *               server), then the branch; only for a run begun by INITIATE_RUN (a run event's run has no such arm)
+ * F133's Corp half (bar 4(a), Rev 1): at every bypass prompt (step `bypass`), the Corp's model of it (rezModel.ts
+ * runBypassed on the encountered ice, read at its rez) beside the walk's answer and today's; each disagreement listed.
  * The seed: the engine's RNG is in the state, so each arm's game differs from the owner's only in what the arm changes;
  * R&D and the stack are not reshuffled, so the spread is between boards and deals, not seeds (the O2 red team's 6e).
  *
@@ -33,6 +35,7 @@ import { clearDamageThreats } from '../../src/ai/effectValues';
 import { evaluate } from '../../src/ai/evaluate';
 import { asSide, withPricing } from '../../src/ai/pricing';
 import { callerFor } from '../../src/ai/runner/callers';
+import { runBypassed } from '../../src/ai/rezModel';
 
 for (const kv of `${process.env.ARGS ?? ''} ${process.argv.slice(2).join(' ')}`.split(/\s+/).filter(x => x.includes('='))) {
   const [k, v] = kv.split('=');
@@ -103,6 +106,7 @@ function playDeal(pool: string, d: Deal) {
   const g = new GameRunner(createInitialGameState(deckGameSetup(d.seed, c, r)), agents);
   const kinds: Record<string, { asked: number; differ: number }> = {};
   const rows: unknown[] = [];
+  const bypass: { kind: string; T: number; ice?: string; corpModel: boolean; owner: string; today: string }[] = [];
   let start: { s: GameState; agents: Agents; server: string } | null = null;
   for (let i = 0; i < MAX_STEPS && !g.state.winner; i++) {
     const s: GameState = g.state;
@@ -118,6 +122,12 @@ function playDeal(pool: string, d: Deal) {
       const todayCopy = copyAgents(agents).runner;
       const owner: GameAction = ownerCopy.chooseAction(structuredClone(s));
       const today: GameAction = fenced(() => todayCopy.chooseAction(structuredClone(s)));
+      if (p.source.step === 'bypass' && run.icePosition !== null) {
+        const ice = s.corp.servers[run.server]?.ice[run.icePosition];
+        const said = (a: GameAction) => (a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : '?');
+        const corp = !!ice && runBypassed(s, ice);
+        bypass.push({ kind, T: s.turnNumber, ice: ice?.cardCode, corpModel: corp, owner: said(owner), today: said(today) });
+      }
       // FORCE=1 (a local check of the arms only): every asked board is played as if the answers differed
       if (key(owner) !== key(today) || process.env.FORCE === '1') {
         if (key(owner) !== key(today)) k.differ++;
@@ -144,7 +154,7 @@ function playDeal(pool: string, d: Deal) {
     if (row) row.played = key(a) === row.owner ? 'owner' : key(a) === row.today ? 'today' : 'other';
     if (!run && g.state.activeRun) start = before && a?.type === 'INITIATE_RUN' ? { ...before, server: a.targetServerId } : null;
   }
-  out({ kind: 'deal', pool, seed: d.seed, T: g.state.turnNumber, winner: g.state.winner ?? null, kinds, rows });
+  out({ kind: 'deal', pool, seed: d.seed, T: g.state.turnNumber, winner: g.state.winner ?? null, kinds, rows, bypass });
 }
 
 function main() {

@@ -65,3 +65,10 @@ console.log(`\nowner flatlines where today's answer did not flatline (each read 
 for (const f of flats) console.log(`  ${f}`);
 console.log(`game's pick not the owner copy's (a script error): ${notPlayed.length}`);
 for (const f of notPlayed.slice(0, 10)) console.log(`  ${f}`);
+
+// F133's Corp half: the Corp's model (rezModel runBypassed) against the walk's answer at each bypass prompt
+const bp = deals.flatMap(d => (d.bypass ?? []).map(b => ({ ...b, pool: d.pool, seed: d.seed })));
+const yes = a => a === 'yes';
+const off = bp.filter(b => b.corpModel !== yes(b.owner));
+console.log(`\nbypass prompts ${bp.length} (walk yes ${bp.filter(b => yes(b.owner)).length}, today yes ${bp.filter(b => yes(b.today)).length}, Corp model yes ${bp.filter(b => b.corpModel).length}); Corp model against the walk's answer: ${off.length} boards in ${new Set(off.map(b => b.pool + b.seed)).size} deals`);
+for (const b of off.slice(0, 20)) console.log(`  ${b.pool} ${b.seed} T${b.T} ${b.kind} ice ${b.ice}: Corp model ${b.corpModel ? 'bypass' : 'encounter'}, walk ${b.owner}, today ${b.today}`);
