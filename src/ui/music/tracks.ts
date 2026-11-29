@@ -6,11 +6,15 @@ import {
   playClockTick,
   playCorpMoogBass,
   playEvolvingChord,
+  playHollowGlassPad,
+  playJintekiPulseBass,
   playKick,
+  playKotoPluck,
   playNoiseTick,
   playPluck,
   playTamedAcidSaw,
   playTamedBreachLead,
+  playZenBell,
 } from './voices';
 
 // ==========================================
@@ -167,8 +171,113 @@ const CORP_CLASSIC: MusicTrack = {
   },
 };
 
+// ==========================================
+// CORP JINTEKI-FLAVORED: "Glass Garden" (E Hirajoshi, 8-Bar A/B @ 98 BPM)
+// ==========================================
+const CORP_JINTEKI_BARS: readonly ChordBar[] = [
+  // Section A: serene Hirajoshi stillness hiding razor tension
+  { name: 'Em(add9)', notes: [164.81, 246.94, 369.99, 392.00, 493.88], bass: 82.41 },
+  { name: 'Cmaj7', notes: [130.81, 196.00, 246.94, 329.63, 392.00], bass: 65.41 },
+  { name: 'Em/G', notes: [196.00, 246.94, 329.63, 369.99, 493.88], bass: 98.00 },
+  { name: 'B(b9)sus', notes: [123.47, 185.00, 261.63, 329.63, 369.99], bass: 61.74 },
+  // Section B: deeper bio-lab expanse -> luminous shimmer -> tense turnaround to Em
+  { name: 'Am9', notes: [110.00, 164.81, 196.00, 246.94, 329.63], bass: 55.00 },
+  { name: 'Cmaj7#11', notes: [130.81, 196.00, 246.94, 369.99, 392.00], bass: 65.41 },
+  { name: 'Gmaj7', notes: [98.00, 146.83, 196.00, 246.94, 369.99], bass: 49.00 },
+  { name: 'B7b9sus', notes: [123.47, 185.00, 261.63, 369.99, 392.00], bass: 61.74 },
+];
+
+// Featured zen singing-bowl melody across all 8 bars (audible even at 0-0)
+const JINTEKI_BELL_NOTES = [
+  659.25, // Bar 1: E5
+  783.99, // Bar 2: G5
+  739.99, // Bar 3: F#5
+  523.25, // Bar 4: C5
+  880.00, // Bar 5: A5
+  739.99, // Bar 6: F#5
+  987.77, // Bar 7: B5
+  1046.50, // Bar 8: C6
+] as const;
+
+const JINTEKI_KOTO_A: Readonly<Record<number, number>> = {
+  0: 4,
+  3: 2,
+  6: 3,
+  10: 1,
+  12: 2,
+};
+
+const JINTEKI_KOTO_B: Readonly<Record<number, number>> = {
+  0: 4,
+  2: 3,
+  4: 2,
+  6: 4,
+  8: 3,
+  10: 1,
+  12: 2,
+  14: 4,
+};
+
+const CORP_JINTEKI: MusicTrack = {
+  id: 'corp-jinteki',
+  name: 'Glass Garden',
+  side: 'corp',
+  factionFlavor: 'jinteki',
+  bpm: 98,
+  bars: CORP_JINTEKI_BARS,
+  scheduleStep({ ac, barIndex, stepInBar, isSectionB, chord, time, barDuration, buses }) {
+    // 1. My Home Stems (Jinteki)
+    // Pad: hollow mid-register glass swell + zen singing bowl so 0-0 has unmistakable identity
+    if (stepInBar === 0) {
+      playHollowGlassPad(ac, chord.notes, time, barDuration, buses.pad);
+      playZenBell(ac, JINTEKI_BELL_NOTES[barIndex], time, 1.55, buses.pad, 0.068);
+    } else if (stepInBar === 10) {
+      playZenBell(ac, chord.notes[2] * 2, time, 0.85, buses.pad, 0.036);
+    }
+
+    // Bass (Corp >= 3): ceremonial hypnotic pulse (1, dotted-2, 3.5) + bar-8 turnaround
+    if (stepInBar === 0 || stepInBar === 6 || stepInBar === 10) {
+      const freq = stepInBar === 10 ? chord.bass * 1.5 : chord.bass;
+      playJintekiPulseBass(ac, freq, time, stepInBar === 0 ? 0.42 : 0.28, buses.bass);
+    } else if (barIndex === 7 && stepInBar === 14) {
+      playJintekiPulseBass(ac, chord.bass * 2.0, time, 0.22, buses.bass);
+    }
+
+    // Lead (Corp >= 5): sparse koto phrase in A, rippling answering figure in B
+    const kotoMap = isSectionB ? JINTEKI_KOTO_B : JINTEKI_KOTO_A;
+    const noteIdx = kotoMap[stepInBar];
+    if (noteIdx !== undefined) {
+      playKotoPluck(ac, chord.notes[noteIdx] * 2, time, isSectionB ? 0.34 : 0.46, buses.lead, 0.13);
+    } else if (barIndex === 3 && stepInBar === 14) {
+      // Crisp grace-note pickup into Section B
+      playKotoPluck(ac, chord.notes[4] * 2, time, 0.28, buses.lead, 0.11);
+    }
+
+    // 2. Opponent Infiltration Stems (Runner invading Jinteki's E Hirajoshi space)
+    if (stepInBar === 3 || stepInBar === 7 || stepInBar === 11 || stepInBar === 14) {
+      playNoiseTick(ac, time, buses.oppTick, 0.035);
+    }
+    if (stepInBar === 6 || stepInBar === 14) {
+      // Tense E-minor / tritone acid accents (E3, G3, Bb3, B3)
+      const acidNotes = [164.81, 196.00, 233.08, 246.94];
+      const aIdx = (barIndex + (stepInBar === 14 && isSectionB ? 1 : 0)) % acidNotes.length;
+      playTamedAcidSaw(ac, acidNotes[aIdx], time, 0.18, buses.oppInfil);
+    }
+    if (stepInBar >= 8 && stepInBar <= 11) {
+      // Urgent E-minor breach lead (E5, G5, B5, D6)
+      const breachNotes = [659.25, 783.99, 987.77, 1174.66];
+      playTamedBreachLead(ac, breachNotes[stepInBar - 8], time, 0.1, buses.oppAlarm);
+    }
+
+    // 3. Climax Kick (deep taiko-like pulse with double-hit heartbeat on turnaround bars)
+    if (stepInBar % 4 === 0 || ((barIndex === 3 || barIndex === 7) && stepInBar === 14)) {
+      playKick(ac, time, buses.climax, 118, 38);
+    }
+  },
+};
+
 export const RUNNER_TRACKS: readonly MusicTrack[] = [RUNNER_CLASSIC];
-export const CORP_TRACKS: readonly MusicTrack[] = [CORP_CLASSIC];
+export const CORP_TRACKS: readonly MusicTrack[] = [CORP_CLASSIC, CORP_JINTEKI];
 export const ALL_TRACKS: readonly MusicTrack[] = [...RUNNER_TRACKS, ...CORP_TRACKS];
 
 export function getTracksForSide(side: SideCode): readonly MusicTrack[] {

@@ -289,3 +289,159 @@ export function playNoiseTick(
   noise.connect(filter).connect(gain).connect(destNode);
   noise.start(time);
 }
+
+/** Airy, clear mid-register glass pad designed to read cleanly on laptop speakers. */
+export function playHollowGlassPad(
+  ac: AudioContext,
+  freqs: readonly number[],
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+): void {
+  freqs.forEach((f, i) => {
+    const osc = ac.createOscillator();
+    const filter = ac.createBiquadFilter();
+    const gain = ac.createGain();
+
+    osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+    osc.frequency.setValueAtTime(f, time);
+    osc.detune.setValueAtTime(i % 2 === 0 ? -2.5 : 2.5, time);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(850, time);
+    filter.frequency.linearRampToValueAtTime(1650 + i * 110, time + dur * 0.45);
+    filter.frequency.linearRampToValueAtTime(850, time + dur);
+
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(0.032, time + 0.35);
+    gain.gain.setValueAtTime(0.032, time + dur - 0.45);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+    osc.connect(filter).connect(gain).connect(destNode);
+    osc.start(time);
+    osc.stop(time + dur + 0.05);
+  });
+}
+
+/** Delicate singing-bowl / metallic zen bell chime with subtle inharmonic shimmer. */
+export function playZenBell(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  vol = 0.065,
+): void {
+  const fundamental = ac.createOscillator();
+  const fGain = ac.createGain();
+  fundamental.type = 'sine';
+  fundamental.frequency.setValueAtTime(freq, time);
+  fGain.gain.setValueAtTime(0.0001, time);
+  fGain.gain.linearRampToValueAtTime(vol, time + 0.012);
+  fGain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+  fundamental.connect(fGain).connect(destNode);
+  fundamental.start(time);
+  fundamental.stop(time + dur + 0.04);
+
+  const partial = ac.createOscillator();
+  const pGain = ac.createGain();
+  partial.type = 'sine';
+  partial.frequency.setValueAtTime(freq * 2.756, time);
+  pGain.gain.setValueAtTime(0.0001, time);
+  pGain.gain.linearRampToValueAtTime(vol * 0.18, time + 0.008);
+  pGain.gain.exponentialRampToValueAtTime(0.0001, time + dur * 0.45);
+  partial.connect(pGain).connect(destNode);
+  partial.start(time);
+  partial.stop(time + dur * 0.5 + 0.04);
+}
+
+/** Ceremonial low pulse bass with warm 2nd-harmonic body for small-speaker clarity. */
+export function playJintekiPulseBass(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+): void {
+  const sub = ac.createOscillator();
+  const body = ac.createOscillator();
+  const filter = ac.createBiquadFilter();
+  const gain = ac.createGain();
+
+  sub.type = 'sine';
+  sub.frequency.setValueAtTime(freq * 1.03, time);
+  sub.frequency.exponentialRampToValueAtTime(freq, time + 0.035);
+
+  body.type = 'triangle';
+  body.frequency.setValueAtTime(freq * 2.0, time);
+
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(520, time);
+  filter.frequency.exponentialRampToValueAtTime(190, time + dur);
+  filter.Q.value = 1.4;
+
+  const subGain = ac.createGain();
+  subGain.gain.value = 0.85;
+  const bodyGain = ac.createGain();
+  bodyGain.gain.value = 0.32;
+
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(0.22, time + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  sub.connect(subGain).connect(filter);
+  body.connect(bodyGain).connect(filter);
+  filter.connect(gain).connect(destNode);
+
+  sub.start(time);
+  body.start(time);
+  sub.stop(time + dur + 0.03);
+  body.stop(time + dur + 0.03);
+}
+
+/** Expressive koto-like plucked string with brief attack twang and bright transient. */
+export function playKotoPluck(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  vol = 0.13,
+): void {
+  const stringOsc = ac.createOscillator();
+  const filter = ac.createBiquadFilter();
+  const gain = ac.createGain();
+
+  stringOsc.type = 'triangle';
+  stringOsc.frequency.setValueAtTime(freq * 1.018, time);
+  stringOsc.frequency.exponentialRampToValueAtTime(freq, time + 0.028);
+
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(3200, time);
+  filter.frequency.exponentialRampToValueAtTime(950, time + dur);
+
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(vol, time + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  stringOsc.connect(filter).connect(gain).connect(destNode);
+  stringOsc.start(time);
+  stringOsc.stop(time + dur + 0.03);
+
+  // Brief bright plectrum transient
+  const pick = ac.createOscillator();
+  const pFilter = ac.createBiquadFilter();
+  const pGain = ac.createGain();
+  pick.type = 'sawtooth';
+  pick.frequency.setValueAtTime(freq * 2.0, time);
+  pFilter.type = 'bandpass';
+  pFilter.frequency.setValueAtTime(2400, time);
+  pFilter.Q.value = 1.6;
+  pGain.gain.setValueAtTime(0.001, time);
+  pGain.gain.linearRampToValueAtTime(vol * 0.35, time + 0.004);
+  pGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
+  pick.connect(pFilter).connect(pGain).connect(destNode);
+  pick.start(time);
+  pick.stop(time + 0.065);
+}
+
