@@ -34,6 +34,17 @@ describe('paired batch summary', () => {
     expect(p.alarms.find((a: { kind: string }) => a.kind === 'hoard')).toMatchObject({ on: 0, off: 50, diff: -50 });
   });
 
+  it('pairs payable tagged Corp turns per 100 games and gives each side its tag use rate (F127 ruling (iv))', () => {
+    const on = [game(1, 'corp', [], { tagTurns: { payable: 3, used: 2 } }), game(2, 'corp', [], { tagTurns: { payable: 1, used: 0 } })];
+    const off = [game(1, 'corp', [], { tagTurns: { payable: 1, used: 1 } }), game(2, 'corp', [], { tagTurns: { payable: 1, used: 0 } })];
+    const p = pairBatches(on, off);
+    expect(p.tagTurns).toMatchObject({ n: 2, diff: 100 });
+    expect(p.tagTurns.on).toEqual({ per100: 200, useRate: 0.5 });
+    expect(p.tagTurns.off).toEqual({ per100: 100, useRate: 0.5 });
+    // Old records without the counts: no line
+    expect(pairBatches([game(1, 'corp')], [game(1, 'corp')]).tagTurns).toBeNull();
+  });
+
   it('splits the --base files off the arguments', () => {
     expect(splitArgs(['a.json', 'b.json', '--base', 'c.json'])).toEqual({ files: ['a.json', 'b.json'], base: ['c.json'] });
     expect(splitArgs(['a.json'])).toEqual({ files: ['a.json'], base: [] });
