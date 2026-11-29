@@ -191,6 +191,12 @@ export const FACT_GAPS: { name: string; on: (s: GameState, server: string, label
   { name: 'label', on: (_s, _sv, labels) => labels.some(l => l.includes('|iceStrengthThisRun|')) },
   { name: "Ryō's credit", on: (s, _sv, _l, diffs) => s.runner.identity?.cardCode === '35001' && diffs.every(d => d.startsWith('pool:')) },
   { name: 'access', on: (_s, _sv, _l, diffs) => diffs.length === 1 && diffs[0] === 'kind: "breach" -> "flatline"' },
+  // Pantograph's credit when an agenda is stolen: a fact of the access, past the walk's end board (pool +1 only)
+  { name: "Pantograph's credit", on: (s, _sv, _l, diffs) => rigTitles(s).includes('Pantograph') && diffs.length === 1 && /^pool: (\d+) -> (\d+)$/.test(diffs[0]) && Number(diffs[0].split(' -> ')[1]) === Number(diffs[0].split(' ')[1]) + 1 },
+  // Sorocaban Blade's "cannot trash more than 1 installed Runner card with this ice during each encounter": a limit the
+  // walk's SubFacts do not carry (it takes one card per subroutine, the Runner's reading pessimistic); with Curupira's
+  // counter gain beside it
+  { name: "Sorocaban's limit", on: (s, server, _l, diffs) => iceTitles(s, server).includes('Sorocaban Blade') && diffs.every(d => d.startsWith('gone:') || (d.startsWith('power:') && rigTitles(s).includes('Curupira'))) },
 ];
 
 /**

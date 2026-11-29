@@ -114,7 +114,8 @@ const PATCHES: Patch[] = [
   // a jack-out: the walk without it
   ['ai/runner/runLine.ts', `    jackOut: true,`, `    jackOut: !${SW}?.jack,`],
   // R-73's Corp choice (rows 9, 18): the walk takes "X or end the run" as the run ended, as runScore's SUB_RULES do
-  ['ai/runner/runLine.ts', `    orEndTakesEnd: false,`, `    orEndTakesEnd: !!${SW}?.corpChoice,`],
+  // (the opposite reading of the Corp choices now walked below: when both are on in a cumulative set, the later one wins)
+  ['ai/runner/runLine.ts', `    orEndTakesEnd: false,`, `    orEndTakesEnd: !!${SW}?.corpChoice && !${SW}?.corpTakes,`],
   // runScore's floors: its value floor skipped (its budget floor stays: the walk's pool is the same bound); the walk's
   // ends that are not a breach as no way in
   ['ai/runs.ts', `  if (value <= 0) return -Infinity;`, `  if (value <= 0 && !${SW}?.floors) return -Infinity;`],
@@ -148,6 +149,12 @@ const PATCHES: Patch[] = [
   // subroutine's whole text (labelPrice's sublabel path, runScore's SUB_RULES), no card leaving the rig
   ['ai/walk/traversal.ts', `    if (!f.orEndRun) return best;`, `    if (!f.orEndRun || ${SW}?.corpTakes) return best;`],
   ['ai/walk/traversal.ts', `        return this.r.leavesOut ? next(ws) : this.corpTakes(`, `        return this.r.leavesOut ? next(ws) : ${SW}?.corpTakes ? next(this.r.mark!(ws, { kind: 'label', effect: { ...e, text: '' } as any, ice: card, sub })) : this.corpTakes(`],
+  // ADDED after the shard-0 start-up check (deal 1941; a deviation): a bioroid broken by clicks, the walk mixing click
+  // breaks with a breaker's plan and leaving a subroutine to resolve, against runScore's "clicks only for the blocking
+  // subroutines, and only with no breaker plan" (bioroidClicks, selfBreakPrice); switched, neither side breaks by clicks
+  ['ai/walk/traversal.ts', `          const clicks = ice.bioroid && y > 0 ? ice.breakClicks[y] : 0;`, `          if (y > 0 && ice.bioroid && ${SW}?.bioroid) break;\n          const clicks = ice.bioroid && y > 0 ? ice.breakClicks[y] : 0;`],
+  ['ai/runs.ts', `  if (!isBioroid(ice)) return BLOCKED;`, `  if (!isBioroid(ice) || ${SW}?.bioroid) return BLOCKED;`],
+  ['ai/runs.ts', `    if (!card.isRezzed || !isBioroid(card)) continue;`, `    if (!card.isRezzed || !isBioroid(card) || ${SW}?.bioroid) continue;`],
   // ADDED after the wider local sample (7 deals; a deviation): a break by Botulus, the walk spending its hosted counters
   // where it likes against runScore's "the worst subroutines free, the rest by one plan"; switched, neither side uses it
   ['ai/walk/traversal.ts', `      const hosted = ice.anyBreaker ? ice.botulus.filter(i => !ws.gone.includes(i)) : [];`, `      const hosted = ice.anyBreaker && !${SW}?.botulus ? ice.botulus.filter(i => !ws.gone.includes(i)) : [];`],
@@ -307,7 +314,7 @@ function hookFn(name: string, f: (...a: any[]) => any, a: any[]): any {
  * listed and fall to unexplained; the log says so. The Corp choices now walked switch covers the trash or bounce
  * target and the X of "X or end the run". Classes added after the
  * first local samples are named "(added)": the breach priced on the end board and the Corp's credit gains (deal 1001),
- * a break by Botulus and the labels priced by effect (seven deals).
+ * a break by Botulus and the labels priced by effect (seven deals), a bioroid broken by clicks (shard 0's deal 1941).
  */
 const SWITCHES: { name: string; sw?: string; opts?: (o: any) => any }[] = [
   { name: 'control' },
@@ -335,6 +342,7 @@ const SWITCHES: { name: string; sw?: string; opts?: (o: any) => any }[] = [
   { name: "the Corp's credit gains (added)", sw: 'corpGain' },
   { name: 'a break by Botulus (added)', sw: 'botulus' },
   { name: 'the labels, priced by effect (added)', sw: 'labels' },
+  { name: 'a bioroid broken by clicks (added)', sw: 'bioroid' },
 ];
 /** ATTRIB_EVERY=n: every deciding difference is attributed, and every n-th rollout or reply difference (default 1: all). */
 const ATTRIB_EVERY = Number(process.env.ATTRIB_EVERY ?? 1);
