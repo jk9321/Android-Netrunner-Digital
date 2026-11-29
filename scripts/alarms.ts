@@ -16,12 +16,21 @@ import { iceCost, isTrap } from '../src/ai/runs';
 import { GameAction, actingSide } from '../src/core';
 import { evaluate } from '../src/ai/evaluate';
 import { asSide } from '../src/ai/pricing';
+import { resourceTrashHqCost } from '../src/core/engine/actions/basic';
 
 export type AlarmKind =
   /** Corp: an agenda sat in HQ 4+ Corp turns while the Runner got into HQ on 2+ of the Runner's turns in between */
   | 'agenda stuck in HQ'
   /** Corp: the Runner was tagged all through a Corp turn with a resource the Corp could afford to trash, and it clicked for a credit or a card instead of trashing or using the tag */
   | 'tag not used'
+  /**
+   * Corp (F127 ruling (iv), f127-tag-carry/ruling-phase-a.md): 'tag not used' with the trash's FULL cost payable: the
+   * click, the 2 credits (rule 4.4.1) and the cards from HQ some Runner cards add (Sebastião Souza Pessoa, Manuel Lattes
+   * de Moura; `resourceTrashHqCost`) for at least one installed resource. Read from the board only, never from the AI's
+   * prices, so it can disagree with the AI. 'tag not used' is kept unchanged beside it, so pairs across this change still
+   * compare one definition. `AlarmTracker.tagTurns` counts the payable tagged Corp turns and those with a tag used.
+   */
+  | 'payable tag not used'
   /** Runner: 3 Runner turns running in a row on HQ or Archives that got nothing (no points, no Corp card trashed) */
   | 'fruitless runs'
   /** Runner: an advanced agenda sat in a remote the Runner could get into (no unrezzed ice, rezzed ice affordable) and it didn't run there; detail says what it really was */
@@ -109,6 +118,11 @@ export class AlarmTracker {
   private remoteRun: { server: string; turn: number; root: 'empty root' | 'known root' | null; score: number; gone: number; credits: number } | null = null;
 
   private corpTurnIdleClicks = 0;
+  /**
+   * Corp turns that began with the Runner tagged and a resource whose full trash cost (click, 2 credits, HQ cards) the
+   * Corp could pay, and how many of them used a tag ('payable tag not used'; the use rate per payable tagged turn)
+   */
+  readonly tagTurns = { payable: 0, used: 0 };
   /** Corp credits spent and gained since the last Corp turn began, by moneyKind */
   private spent = new Map<string, number>();
   private gained = new Map<string, number>();
@@ -266,6 +280,15 @@ export class AlarmTracker {
     const trashable = start.runner.rig.resources.length > 0 && start.corp.credits >= 2 && start.corp.clicks >= 1;
     if (start.runner.tags > 0 && after.runner.tags > 0 && trashable && !this.corpTurnUsedTags && this.corpTurnIdleClicks > 0) {
       this.fire('tag not used', start.turnNumber, 'corp', `${start.runner.tags} tag(s), ${start.corp.credits} credits, resources: ${start.runner.rig.resources.map(title).join(', ')}`);
+    }
+    // The same test with the full cost payable: some resource's HQ cards (resourceTrashHqCost) fit in HQ as well
+    const payable = start.runner.tags > 0 && trashable && start.runner.rig.resources.some(r => resourceTrashHqCost(start, r) <= start.corp.hq.length);
+    if (!payable) return;
+    this.tagTurns.payable++;
+    if (this.corpTurnUsedTags) this.tagTurns.used++;
+    if (after.runner.tags > 0 && !this.corpTurnUsedTags && this.corpTurnIdleClicks > 0) {
+      const costs = start.runner.rig.resources.map(r => `${title(r)}${resourceTrashHqCost(start, r) ? ` (+${resourceTrashHqCost(start, r)} HQ)` : ''}`);
+      this.fire('payable tag not used', start.turnNumber, 'corp', `${start.runner.tags} tag(s), ${start.corp.credits} credits, ${start.corp.hq.length} cards in HQ, resources: ${costs.join(', ')}`);
     }
   }
 

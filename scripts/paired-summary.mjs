@@ -88,6 +88,20 @@ export function pairBatches(games, baseGames) {
     const per100 = side => (100 * pairs.reduce((s, p) => s + countOf(p[side], kind), 0)) / Math.max(n, 1);
     return { kind, on: per100(0), off: per100(1), diff: 100 * d.mean, se: 100 * d.se };
   });
+  // Payable tagged Corp turns per 100 games, paired, and the use rate per payable tagged turn (sums over each side: a
+  // ratio, not paired), where both sides recorded them (alarms.ts tagTurns; F127 ruling (iv))
+  const tagPairs = pairs.filter(([a, b]) => a.tagTurns && b.tagTurns);
+  const tagTurns = tagPairs.length
+    ? (() => {
+        const d = meanSE(tagPairs.map(([a, b]) => a.tagTurns.payable - b.tagTurns.payable));
+        const side = k => {
+          const payable = tagPairs.reduce((s, p) => s + p[k].tagTurns.payable, 0);
+          const used = tagPairs.reduce((s, p) => s + p[k].tagTurns.used, 0);
+          return { per100: (100 * payable) / tagPairs.length, useRate: payable ? used / payable : null };
+        };
+        return { n: tagPairs.length, on: side(0), off: side(1), diff: 100 * d.mean, se: 100 * d.se };
+      })()
+    : null;
   // Steals from remotes per game, paired (where both sides recorded them)
   const stealPairs = pairs.map(([a, b]) => [remoteSteals(a), remoteSteals(b)]).filter(([a, b]) => a && b);
   const steals = [
@@ -131,6 +145,7 @@ export function pairBatches(games, baseGames) {
     toCorp,
     toRunner,
     alarms,
+    tagTurns,
   };
 }
 
@@ -151,6 +166,11 @@ export function printPaired(games, baseGames) {
   if (p.alarms.length) {
     console.log('  alarms per 100 games (this / base, paired diff ± SE):');
     for (const a of p.alarms) console.log(`    ${a.kind}: ${a.on.toFixed(1)} / ${a.off.toFixed(1)}, ${signed(a.diff)} ± ${a.se.toFixed(1)}`);
+  }
+  if (p.tagTurns) {
+    const t = p.tagTurns;
+    const rate = r => (r === null ? '-' : `${(100 * r).toFixed(1)}%`);
+    console.log(`  payable tagged Corp turns per 100 games: ${t.on.per100.toFixed(1)} / ${t.off.per100.toFixed(1)}, ${signed(t.diff)} ± ${t.se.toFixed(1)}; tag used per payable tagged turn: ${rate(t.on.useRate)} / ${rate(t.off.useRate)} (over ${t.n} games)`);
   }
   if (p.steals.length) {
     console.log('  per game (this / base, paired diff ± SE, in SE):');

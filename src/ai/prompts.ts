@@ -62,6 +62,11 @@ export function scoreOutcome(before: GameState, after: GameState, side: SideCode
   return score;
 }
 
+/** An answer's frame for its hand terms: the board after the answer itself, and the cards the side's own answers named (the first and each followed step's). */
+export interface AnswerFrame {
+  readonly first: GameState;
+  readonly named: ReadonlySet<string>;
+}
 /**
  * F117 / R-93 D2 (brief netrunner-ai/f117-deck-arrivals/design-brief.md rev 2; addendum-departures.md): the hand terms of
  * an answer's score in its answer frame (scoreAnswer). Where the hand is priced by count (every prompt score today), the
@@ -89,11 +94,6 @@ export function scoreOutcome(before: GameState, after: GameState, side: SideCode
  * is today's term to the digit. Own hand only: the null slot (the other side's hand, every card known) keeps today's
  * term (scoreAnswer). `first`: the board after the answer itself, and the cards the side's answers named.
  */
-/** An answer's frame for its hand terms: the board after the answer itself, and the cards the side's own answers named (the first and each followed step's). */
-export interface AnswerFrame {
-  readonly first: GameState;
-  readonly named: ReadonlySet<string>;
-}
 function arrivalTerms(before: GameState, after: GameState, side: SideCode, synergy: boolean, { first, named }: AnswerFrame): number {
   const had = new Set(hand(before, side).map(c => c.instanceId));
   const now = new Set(hand(after, side).map(c => c.instanceId));
@@ -232,7 +232,7 @@ export function promptInPlaceIds(state: GameState): Set<string> {
  *  (ii)  real prompts, the Corp only: it was drawn from an R&D place the Corp knew before the step (rdKnownToCorp);
  *  (iii) real prompts, the Runner only: its source's entry shows it in place (`promptShows.inPlace`, promptInPlaceIds);
  *  on a simulated step, the Corp only: it was drawn from an R&D place known at the decision's root (not the simulated
- *        state's rdKnownToCorp, which the playout itself writes).
+ *        state's, which the playout writes) and still in the simulated rdKnownToCorp by id (F130: a shuffle empties it, 4.2.2).
  * Every other arrival is seen: from its own Archives, the table, the heap, a host, or the set-aside place of its own
  * search; a side knows its own card. A look inside a playout makes nothing seen (ruling, rev 2 point 3: AU Co.'s
  * looked-at cards are a named debt, an under-read).
@@ -252,7 +252,7 @@ export function seenArrivals(before: GameState, action: GameAction | undefined, 
     }
     named ??= answerNames(activePrompt(before), action);
     if (named.has(id) && shownByPrompt(before, side).has(id)) out.push(id);
-    else if (how.real ? (side === 'corp' ? knownRdIds(before).has(id) : promptInPlaceIds(before).has(id)) : side === 'corp' && how.rootRd.has(id)) out.push(id);
+    else if (how.real ? (side === 'corp' ? knownRdIds(before).has(id) : promptInPlaceIds(before).has(id)) : side === 'corp' && how.rootRd.has(id) && knownToCorpInRd(before).some(e => e.id === id)) out.push(id);
   }
   return out;
 }
@@ -392,8 +392,7 @@ export function withChainWork<T>(state: GameState, fn: (at: ChainAt) => T): T {
  * makes ONE answer frame: the caller's known set and every seen arrival of the chain still in the hand
  * (handValues.ts withKnownCards; none where the slot is null), around everything that prices the end board: evaluate,
  * the hand terms (scoreOutcome's arrivalTerms) and the caller's own terms (`finish`: freeRezSaving, rigMove, the bypass
- * skip). A card of the side's own search still set aside at the chain's end (a cut, the depth limit, or one step) is
- * priced as held: the board with it in the hand, as a seen arrival. `finish` gets the score and the end board.
+ * skip). An own card still set aside at the chain's end (any stop) is priced as held, a seen arrival, if the side's answers or its waiting prompt's install data named it (F131: not all a search set aside). `finish` gets the score and the end board.
  */
 export function scoreAnswer(
   state: GameState,
@@ -417,7 +416,8 @@ export function scoreAnswer(
     return finish ? finish(score, board) : score;
   }
   const chain = followChain(prompt, state, action, after, side, memory, synergy, at, arrivalHow(state, side, at.depth === 0));
-  const kept = (chain.board.setAside ?? []).filter(c => !(state.setAside ?? []).some(b => b.instanceId === c.instanceId) && cardDef(c).side_code === side);
+  const waiting = activePrompt(chain.board), takes = waiting?.side === side ? new Set([...chain.named, ...answerNames(waiting, undefined)]) : chain.named;
+  const kept = (chain.board.setAside ?? []).filter(c => takes.has(c.instanceId) && !(state.setAside ?? []).some(b => b.instanceId === c.instanceId) && cardDef(c).side_code === side);
   let board = chain.board;
   if (kept.length) {
     if (chainStats.on) bump(chainStats.aside, `${'source' in prompt ? prompt.source.cardCode : prompt.kind}:${chain.stop}`);
@@ -822,7 +822,7 @@ function followChain(
   how: ArrivalHow | null
 ): { board: GameState; seen: string[]; named: Set<string>; stop: 'other' | 'none' | 'depth' | 'one' | 'end' } {
   let seen = how ? seenArrivals(before, action, after, side, how) : [];
-  // The cards the side's own answers named, the first and each followed step's (chanceBack: a departure no answer named is chance)
+  // The cards the side's own answers named, the first and each followed step's (byChance: a departure no answer named is chance; scoreAnswer's set-aside cards it can take)
   const named = answerNames(prompt, action);
   const out = (board: GameState, stop: 'other' | 'none' | 'depth' | 'one' | 'end') => ({ board, seen, named, stop });
   if (at.work.oneStep) return out(after, 'one');

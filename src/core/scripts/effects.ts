@@ -1,5 +1,5 @@
 import { CardInstance, SideCode } from '../types/card';
-import { EffectSource } from '../types/prompts';
+import { ChoiceOption, EffectSource } from '../types/prompts';
 import { GameState } from '../types/state';
 import { cardDef } from '../cards';
 import { corpLosesRd, corpSeesRd, noteRdPrivate, runnerSeesRd, shuffleRD } from '../engine/rdKnowledge';
@@ -43,7 +43,7 @@ export function askChoice(
   ctx: EffectContext,
   side: SideCode,
   message: string,
-  options: { id: string; label: string }[],
+  options: ChoiceOption[],
   step: string,
   data?: EffectSource['data']
 ): void {

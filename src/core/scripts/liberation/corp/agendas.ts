@@ -250,7 +250,7 @@ const sisyphusFlow = prompts({
     if (a.optionId === 'pay') {
       spendCredits(state, 'corp', 1);
       addLog(state, 'corp', 'Corp paid 1 [credit] (Sisyphus Protocol).');
-    } else corpTrashFromHQ(state, [a.optionId]);
+    } else if (corpTrashFromHQ(state, [a.optionId]).length === 0) return; // the card left HQ meanwhile: the cost was not paid (rules 1.16.1)
     if (!run || !server || !ice || !ice.isRezzed || run.phase !== 'movement') return;
     addLog(state, 'corp', `The Runner encounters ${title(ice)} again (Sisyphus Protocol).`);
     run.icePosition = server.ice.indexOf(ice);
@@ -270,7 +270,7 @@ export const sisyphus: CardScript = {
       const { state } = ctx;
       if (!passedRezzedGateOrSentry(state, e) || !firstThisTurn(state, ctx.card)) return;
       const options = [
-        ...(availableCredits(state, 'corp') >= 1 ? [{ id: 'pay', label: 'Pay 1 [credit]' }] : []),
+        ...(availableCredits(state, 'corp') >= 1 ? [{ id: 'pay', label: 'Pay 1 [credit]', needs: { credits: 1 } }] : []),
         ...state.corp.hq.map(c => ({ id: c.instanceId, label: `Trash ${title(c)} from HQ` })),
       ];
       if (options.length === 0) return;

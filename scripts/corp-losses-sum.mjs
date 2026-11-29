@@ -2,8 +2,8 @@
 //   node scripts/corp-losses-sum.mjs out/*.json [--base base/*.json]
 // --base: another batch on the same deals (say the switch off); prints the paired per-deal
 // difference first (paired-summary.mjs). The base can be shard files or a saved deals file.
-// DEALS_OUT=file saves this batch's per-deal results (seed, decks, winner, alarm kinds, the Corp's credits and score
-// at each of its turns) for later pairing.
+// DEALS_OUT=file saves this batch's per-deal results (seed, decks, winner, alarm kinds, payable tagged Corp turns, the
+// Corp's credits and score at each of its turns) for later pairing.
 import { writeFileSync } from 'node:fs';
 import { printLossSummary } from './loss-summary.mjs';
 import { printOpeningAudit, printValueAudit } from './opening-summary.mjs';
@@ -15,7 +15,7 @@ import { printBrokeAfterScoring } from './counted-broke-sum.mjs';
 const { files, base } = splitArgs(process.argv.slice(2));
 const games = readGames(files);
 if (process.env.DEALS_OUT) {
-  const deals = games.map(g => ({ seed: g.seed, corpDeck: g.corpDeck, runnerDeck: g.runnerDeck, winner: g.winner, ...(g.flatCause ? { flatCause: g.flatCause, flatGrip: g.flatGrip } : {}), ...(g.crashed ? { crashed: true } : {}), ...(g.oracleIceSkipped ? { oracleIceSkipped: true } : {}), ...(g.alarms?.length ? { alarms: g.alarms.map(a => ({ kind: a.kind })) } : {}), ...(g.money?.scoreAtTurnStart ? { cr: g.money.creditsAtTurnStart, sc: g.money.scoreAtTurnStart } : {}), ...(remoteSteals(g) ? { rs: remoteSteals(g), ...(agendaInstalls(g) ? { ai: agendaInstalls(g) } : {}) } : {}) }));
+  const deals = games.map(g => ({ seed: g.seed, corpDeck: g.corpDeck, runnerDeck: g.runnerDeck, winner: g.winner, ...(g.flatCause ? { flatCause: g.flatCause, flatGrip: g.flatGrip } : {}), ...(g.crashed ? { crashed: true } : {}), ...(g.oracleIceSkipped ? { oracleIceSkipped: true } : {}), ...(g.alarms?.length ? { alarms: g.alarms.map(a => ({ kind: a.kind })) } : {}), ...(g.tagTurns ? { tagTurns: g.tagTurns } : {}), ...(g.money?.scoreAtTurnStart ? { cr: g.money.creditsAtTurnStart, sc: g.money.scoreAtTurnStart } : {}), ...(remoteSteals(g) ? { rs: remoteSteals(g), ...(agendaInstalls(g) ? { ai: agendaInstalls(g) } : {}) } : {}) }));
   writeFileSync(process.env.DEALS_OUT, JSON.stringify(deals) + '\n');
 }
 if (base.length) {

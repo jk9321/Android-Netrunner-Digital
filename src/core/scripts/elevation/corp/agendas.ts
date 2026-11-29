@@ -94,7 +94,7 @@ export const aggressiveTrendsetting: CardScript = {
         ctx,
         'click',
         choiceQuestion('runner', 'Aggressive Trendsetting: spend [click], or the Corp gets +1 [click] next turn.', [
-          { id: 'spend', label: 'Spend [click]' },
+          { id: 'spend', label: 'Spend [click]', needs: { clicks: 1 } },
           { id: 'no', label: 'Let the Corp have an extra [click]' },
         ]),
       );
