@@ -314,6 +314,9 @@ describe('AI code health (audit guards)', () => {
       ['corp/hold.ts', 'from = run.icePosition === null ? -1 : Math.min(run.icePosition, sv.ice.length) - 1;', 'runStands, the Movement Phase or an empty position: icePosition - 1 is the next ice inward either way'],
       ['corp/hold.ts', 'from = run.icePosition ?? -1;', "runStands' encounter: an empty position takes the Movement branch before it"],
       ['corp/hold.ts', 'from = run.icePosition ?? sv.ice.length - 1;', "runStands' approach: an empty position takes the Movement branch before it"],
+      ['runner/walkView.ts', 'const from = run.icePosition === null ? -1 : Math.min(run.icePosition, sv.ice.length) - 1;', "the Runner's question, runStands' Movement branch (R-C1 W1): icePosition - 1 is the next ice inward either way"],
+      ['runner/walkView.ts', 'const from = run.icePosition ?? -1;', "the Runner's question, runStands' encounter: an empty position takes the Movement branch before it"],
+      ['runner/walkView.ts', 'const from = run.icePosition ?? sv.ice.length - 1;', "the Runner's question, runStands' approach: an empty position takes the Movement branch before it"],
       ['runner/run.ts', "if (run.phase === 'movement' && run.icePosition !== null && server) {", `the jack-out check: a null check; creditsAhead reads ${INWARD}`],
       ['runs.ts', 'if (!run || !server || run.icePosition === null) return 0;', 'creditsAhead and iceCreditsAhead: null checks'],
       ['runs.ts', 'bioroidClicks(state, server.ice.slice(0, run.icePosition))', `creditsAhead: ${INWARD}`],
@@ -552,9 +555,21 @@ describe('AI code health (audit guards)', () => {
     expect(walk.flatMap(f => graph[f].filter(d => !d.startsWith('walk/')).map(d => `${f} -> ${d}`)), 'the traversal reads no valuation value: import types only').toEqual([]);
     const READERS: Record<string, string> = {
       'corp/hold.ts': "the Corp's reading (corpReading, Walk) and its gathering",
+      'runner/runLine.ts': "the Runner's reading and its question (R-C1 W1 commit 2), read by nothing in play until W2",
+      'runner/walkView.ts': "the Runner-view gathering (searchIce on the open ice; R-C1 W1 commit 2)",
     };
     const found = Object.keys(graph).filter(f => !f.startsWith('walk/') && graph[f].some(d => d.startsWith('walk/')));
     expect(found.filter(f => !(f in READERS)), 'a new reader of the traversal: list it with its reason (both coordinators review src/ai/walk)').toEqual([]);
+  });
+
+  // R-C1 W1 commit 2 (brief rc1-w1-runner-question.md rev 1, seam readers: a new code-health test): the Runner's reading,
+  // its gathering and its worth are read by nothing in play in W1; W2 adds the readers (through a port, brief S1)
+  it("keeps the Runner's walk reading read by nothing in src/ai but its own files (R-C1 W1)", () => {
+    const graph = importGraph();
+    const OWN = ['runner/runLine.ts', 'runner/walkView.ts', 'runner/walkWorth.ts'];
+    for (const f of OWN) expect(graph[f], f).toBeDefined();
+    const readers = Object.keys(graph).filter(f => !OWN.includes(f) && graph[f].some(d => OWN.includes(d)));
+    expect(readers, 'W1 builds the reading read by nothing in play: a reader is W2s, through its port').toEqual([]);
   });
 
   it('imports corp/ from outside it only in these files', () => {
@@ -563,6 +578,9 @@ describe('AI code health (audit guards)', () => {
       'search.ts': 'the Hard Corp agent (corpDecide)',
       'index.ts': 'the AI entry',
       'rezModel.ts': 'the Corp agenda pool (corp/pools.ts) inside the priced rez',
+      // R-C1 W1 commit 2: the Corp's gathering of open cards (walkStart, walkIce, walkBoard, firstState, serverTolls,
+      // subroutineChoice), read by nothing in play; W2 reaches the reading from play through a port (brief S1)
+      'runner/walkView.ts': "the Runner-view gathering of the walk (R-C1 W1), the Corp's gathering of the open cards",
     };
     const graph = importGraph();
     const found = Object.keys(graph).filter(f => !f.startsWith('corp/') && graph[f].some(d => d.startsWith('corp/')));
@@ -987,11 +1005,14 @@ describe('AI code health (audit guards)', () => {
   // Then + 137, corp/ + 7, walk/ + 130 (ai-runner-w1 commit 1: the members W0 left, rows 2, 9, 14, 14b, 17, 18, 19, 21,
   // with their branches, fromRunStart (S2), the end board's marks (S4), the per-card Knickknack choice; hold.ts + 7, the
   // Corp's reading's values as before): corp/ 3,406, walk/ 1,005, src/ai 18,503
-  it('keeps src/ai/corp at or under 3,406 lines, src/ai/walk at or under 1,005 and src/ai at or under 18,503 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-runner-w1)', () => {
+  // Then + 616, walk/ + 57 (ai-runner-w1 commit 2: the line's steps, S5, at each fold the traversal makes, fromMovement),
+  // runner/ + 559 (the Runner's reading and question runLine.ts 235, its gathering walkView.ts 166, its end-board worth
+  // walkWorth.ts 158, read by nothing in play): corp/ 3,406, walk/ 1,062, src/ai 19,119
+  it('keeps src/ai/corp at or under 3,406 lines, src/ai/walk at or under 1,062 and src/ai at or under 19,119 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-runner-w1)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3406;
-    const WALK_CAP = 1005;
-    const AI_CAP = 18503;
+    const WALK_CAP = 1062;
+    const AI_CAP = 19119;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

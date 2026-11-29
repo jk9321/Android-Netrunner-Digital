@@ -250,7 +250,7 @@ export type BoardMark =
   | { kind: 'discard'; n: number }
   | { kind: 'bounced'; idx: number }
   | { kind: 'noSteal' }
-  | { kind: 'label'; effect: Extract<SubEffect, { kind: 'iceStrengthThisRun' | 'corpSide' | 'unknown' }>; ice: string };
+  | { kind: 'label'; effect: Extract<SubEffect, { kind: 'iceStrengthThisRun' | 'corpSide' | 'unknown' }>; ice: string; sub: number };
 
 /** A reading of the walk: V, the value of a way; S, the state it carries (a reading may add fields to WalkState). */
 export interface Reading<V, S extends WalkState = WalkState> {
@@ -308,14 +308,28 @@ export interface Reading<V, S extends WalkState = WalkState> {
   /** Row 16: what the reading adds to the traversal's memo keys. */
   keyTail(ws: S): string;
   /**
-   * The line (R-C1 W0b, red team Q4): each step the traversal takes that the engine asks the Runner to answer (which card
-   * and mode bypassed which ice), handed to the reading's state; the Corp's reading keeps none.
+   * The line (R-C1 W0b red team Q4; W1 S5): each way's value with the step that takes it, at every choice the traversal
+   * folds (the Runner's answers the engine asks for, and the Corp's choices), so a reading whose value carries its line
+   * (the Runner's line pass, src/ai/runner/) reads the best line out. The Corp's reading and the Runner's search keep
+   * none: without it the folds are as before.
    */
-  line?(ws: S, step: LineStep): S;
+  step?(s: LineStep, v: V): V;
 }
 
-/** A step of the line a reading may record: a bypass (rig index and mode, or the run's first-ice use, or a hosted card). */
-export type LineStep = { kind: 'bypass'; ice: string; card: number | 'run'; mode: number };
+/**
+ * A step of the line (S5): what the Runner answers (a bypass by a rig card and mode, a hosted card or the run's first-ice
+ * use; a toll's answer; the subroutines broken and how, by plan identity: its list key and index; an "unless" answer; a
+ * jack-out; Knickknack's card) or what the Corp chooses (`corp`: the choice the fold took, worst for the Runner).
+ * `ice` is the ice's id; a server's approach toll is `${server}^${k}`; a jack-out with no ice passed names the server.
+ */
+export type LineStep =
+  | { kind: 'bypass'; ice: string; card: number | 'run'; mode: number }
+  | { kind: 'toll'; ice: string; answer: 'toll' | 'tags' | 'net' | 'clicks' | 'credits' }
+  | { kind: 'break'; ice: string; broken: number[]; botulus: number; clicks: number; self: number; plan?: { key: string; i: number } }
+  | { kind: 'unless'; ice: string; sub: number; answer: 'pay' | 'net' | 'jack' | 'trash'; idx?: number }
+  | { kind: 'jack'; after: string }
+  | { kind: 'trashForCost'; card: number | null }
+  | { kind: 'corp'; what: 'liability' | 'subtypes' | 'bumi' | 'borrow' | 'takes' | 'orEnd'; ice: string; choice: string | number };
 
 /** The walk's traversal under a reading; the Corp's is Walk (below). */
 export class Traversal<V, S extends WalkState = WalkState> {
@@ -337,6 +351,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private readonly drawUseful: boolean;
   /** Removing a tag can matter (some condition or effect reads the Runner's tags). */
   private readonly tagUseful: boolean;
+  /** The reading keeps the line (Reading.step): each fold's ways are handed to it with their steps. */
+  private readonly st: boolean;
 
   constructor(
     private readonly r: Reading<V, S>,
@@ -352,6 +368,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
      */
     private readonly retries = false,
   ) {
+    this.st = !!r.step;
     if ((!r.leavesOut && !r.trashable) || ((!r.leavesOut || !r.noStealEnds) && !r.mark)) throw new Error('walk: a reading that walks row 2 or 19 keeps an end board (trashable, mark)');
     // Keys name the server and the runs still to make, not the run's index: the last run of a sequence and a single run
     // on the same server share their nodes (sequenceEntries, turnReach)
@@ -455,6 +472,15 @@ export class Traversal<V, S extends WalkState = WalkState> {
   }
 
   /**
+   * The first target's run under way in a Movement Phase after the ice `after` (R-C1 W1): the Runner may jack out there
+   * (6.9.4c) where the reading jacks out, else it moves on to the ice at `pos` (or the server, -1).
+   */
+  fromMovement(ws: S, pos: number, after: string): V {
+    const on = this.approach(ws, 0, pos);
+    return this.r.jackOut ? this.r.runner(on, this.jacked(ws, after)) : on;
+  }
+
+  /**
    * Before run j: the Runner may draw (5.2.7c) or remove a tag (5.2.7g: a click and 2 credits) with a click it keeps
    * clear of the runs still to make, then runs (5.2.7f). Earning comes first (runnerEarnings at the turn's start): a
    * credit in the pool earlier is never worse.
@@ -519,10 +545,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
           // Row 21 off: "you may trash 1 of your other installed cards. If you do, gain credits equal to its printed
           // install cost and draw 1 card": the Runner's choice of the card, or none
           const at = w;
-          let best = this.begins(at, k + 1, gain, first, then);
+          const none = this.begins(at, k + 1, gain, first, then);
+          let best = this.st ? this.r.step!({ kind: 'trashForCost', card: null }, none) : none;
           t.costs.forEach((c, i) => {
             if (i === b.idx || at.gone.includes(i)) return;
-            best = this.r.runner(best, this.begins({ ...draw({ ...at, gone: [...at.gone, i].sort((x, y) => x - y) }, t.draw), moved: true }, k + 1, gain + c, first, then));
+            const v = this.begins({ ...draw({ ...at, gone: [...at.gone, i].sort((x, y) => x - y) }, t.draw), moved: true }, k + 1, gain + c, first, then);
+            best = this.r.runner(best, this.st ? this.r.step!({ kind: 'trashForCost', card: i }, v) : v);
           });
           return best;
         }
@@ -548,7 +576,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private atServer(ws: S, j: number, k: number): V {
     const list = this.targets[j].approach;
     if (!list || k >= list.length) return this.breach(ws, j);
-    return this.meets(ws, list[k], w => this.atServer(w, j, k + 1), { key: '', j });
+    return this.meets(ws, list[k], w => this.atServer(w, j, k + 1), { key: '', j }, `${this.targets[j].server}^${k}`);
   }
 
   /** The breach of run j (6.9.5): the turn goes on to the next target, Mayfly trashed as the run ends. */
@@ -577,9 +605,10 @@ export class Traversal<V, S extends WalkState = WalkState> {
     return this.beforeRun({ ...ws, fund: 0, gone: [...ws.gone, ...ws.mayfly].sort((a, b) => a - b), mayfly: [] }, j);
   }
 
-  /** The Runner jacks out (6.1.5; row 14): the run ends (6.9.6), not made again. */
-  private jacked(ws: S): V {
-    return this.r.end(this.runEnds(ws), 'jack');
+  /** The Runner jacks out (6.1.5; row 14) after `after` (an ice passed, a subroutine, or the server with no ice): the run ends (6.9.6), not made again. */
+  private jacked(ws: S, after: string): V {
+    const v = this.r.end(this.runEnds(ws), 'jack');
+    return this.st ? this.r.step!({ kind: 'jack', after }, v) : v;
   }
 
   /** The state as the last run ends, for the reading's end board (S4): Mayfly is trashed (its text: "when the run ends"). */
@@ -590,7 +619,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private approach(ws: S, j: number, pos: number): V {
     if (pos < 0) {
       // Row 14: with no ice the run moves to the Movement Phase (6.9.1f), where the Runner may jack out (6.1.5b)
-      if (this.r.jackOut && !this.targets[j].ice.length) return this.r.runner(this.atServer(ws, j, 0), this.jacked(ws));
+      if (this.r.jackOut && !this.targets[j].ice.length) return this.r.runner(this.atServer(ws, j, 0), this.jacked(ws, this.targets[j].server));
       return this.atServer(ws, j, 0);
     }
     const at = `${pos}|${this.inner[j][pos]}|${this.later[j]}`;
@@ -600,7 +629,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const ice = this.targets[j].ice[pos];
     // Row 14: the Movement Phase after the ice, rezzed, unrezzed or bypassed (6.9.4a-c): the Runner may jack out before
     // it moves inward or approaches the server (6.1.5a; before the server's approach tolls, 6.9.4g)
-    const next = this.r.jackOut ? (w: S) => this.r.runner(this.approach(w, j, pos - 1), this.jacked(w)) : (w: S) => this.approach(w, j, pos - 1);
+    const next = this.r.jackOut ? (w: S) => this.r.runner(this.approach(w, j, pos - 1), this.jacked(w, ice.id)) : (w: S) => this.approach(w, j, pos - 1);
     let v: V;
     // An ice that trashed itself on an earlier run of the turn is not there (passed as if it were not installed, so with
     // no Movement Phase of its own)
@@ -626,7 +655,9 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private liability(ws: S, ice: SearchIce, then: (w: S) => V): V {
     if (!ice.liability) return then(ws);
     const bp = then({ ...ws, bp: ws.bp + 1 });
-    return ws.tags > 0 ? this.r.corp(bp, then({ ...ws, tags: ws.tags - 1 })) : bp;
+    if (ws.tags === 0) return bp;
+    const tag = then({ ...ws, tags: ws.tags - 1 });
+    return this.st ? this.r.corp(this.r.step!({ kind: 'corp', what: 'liability', ice: ice.id, choice: 'badPublicity' }, bp), this.r.step!({ kind: 'corp', what: 'liability', ice: ice.id, choice: 'tag' }, tag)) : this.r.corp(bp, tag);
   }
 
   /** The ice was rezzed during this run against its server: its rez-time facts (Flyswatter: purge virus counters). */
@@ -634,7 +665,10 @@ export class Traversal<V, S extends WalkState = WalkState> {
     if (ice.choices?.length && this.choiceOf(ice, ws) === '') {
       // Lycian: the Corp chooses the ice's subtypes as it rezzes it, the choice worst for the Runner (ruling 6); the fold
       // starts at the first choice, and an empty list is no choice
-      const chosen = (k: number) => this.rezzed({ ...ws, chose: [...ws.chose, `${ice.id}:${k}`].sort() }, ice, next, at);
+      const chosen = (k: number) => {
+        const v = this.rezzed({ ...ws, chose: [...ws.chose, `${ice.id}:${k}`].sort() }, ice, next, at);
+        return this.st ? this.r.step!({ kind: 'corp', what: 'subtypes', ice: ice.id, choice: k }, v) : v;
+      };
       let worst = chosen(0);
       for (let k = 1; k < ice.choices.length; k++) worst = this.r.corp(worst, chosen(k));
       return worst;
@@ -651,9 +685,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const go = (x: S) => this.encounter(x, met, next, at);
     if (ice.rezFacts?.corpMayTrashInstalled === 'trojan') {
       // Bumi 1.0: the Corp may trash 1 installed trojan, the choice worst for the Runner (ruling 6)
-      let worst = go(w);
+      const none = go(w);
+      let worst = this.st ? this.r.step!({ kind: 'corp', what: 'bumi', ice: ice.id, choice: 'none' }, none) : none;
       this.board.rig.forEach((r, i) => {
-        if (!w.gone.includes(i) && r.trojan) worst = this.r.corp(worst, go({ ...w, gone: [...w.gone, i].sort((a, b) => a - b) }));
+        if (w.gone.includes(i) || !r.trojan) return;
+        const v = go({ ...w, gone: [...w.gone, i].sort((a, b) => a - b) });
+        worst = this.r.corp(worst, this.st ? this.r.step!({ kind: 'corp', what: 'bumi', ice: ice.id, choice: i }, v) : v);
       });
       return worst;
     }
@@ -676,12 +713,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const ws = f && !ice.broken ? { ...ws0, enc: Math.min(ws0.enc + 1, f.cap) } : ws0;
     let best = this.r.fail;
     if (this.board.bypass && !ice.begun) {
-      const note = (w: S, card: number | 'run', mode: number): S => (this.r.line ? this.r.line(w, { kind: 'bypass', ice: ice.id, card, mode }) : w);
+      const note = (v: V, card: number | 'run', mode: number): V => (this.st ? this.r.step!({ kind: 'bypass', ice: ice.id, card, mode }, v) : v);
       // S-Dobrado's first encounter: "bypass it" (not under way: the engine bypasses at once, with no prompt)
       const uses = f ? f.uses.filter(u => u.at === ws.enc) : [];
-      if (!ice.broken && uses.some(u => u.forced)) return next(note(ws, 'run', 0));
-      for (const b of ice.bypassers) if (!ws.gone.includes(b.idx) && !types.includes(b.unless)) best = this.r.runner(best, this.pay(note(ws, b.idx, 0), b.per * subs.length, next));
-      for (const u of uses) if (u.clicks <= ws.clicks) best = this.r.runner(best, next(note({ ...ws, clicks: ws.clicks - u.clicks }, 'run', u.at)));
+      if (!ice.broken && uses.some(u => u.forced)) return note(next(ws), 'run', 0);
+      for (const b of ice.bypassers) if (!ws.gone.includes(b.idx) && !types.includes(b.unless)) best = this.r.runner(best, note(this.pay(ws, b.per * subs.length, next), b.idx, 0));
+      for (const u of uses) if (u.clicks <= ws.clicks) best = this.r.runner(best, note(next({ ...ws, clicks: ws.clicks - u.clicks }), 'run', u.at));
       if (ice.fits) {
         let k = 0;
         for (const c of this.board.bypasses) {
@@ -690,7 +727,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
           if (ws.gone.includes(c.idx)) continue;
           // The card's use: the first mode whose condition and cost apply on the carried state; then its fit (mode first)
           const m = c.modes.findIndex((x, i) => x.met && (!x.counter || (x.counter.kind === 'virus' ? ws.virus : ws.power)[c.idx] >= x.counter.n) && (!x.once || (x.free && !(x.once === 'turn' ? ws.used : ws.usedRun).includes(base + i))));
-          if (m >= 0 && ice.fits & (1 << (base + m))) best = this.r.runner(best, next(note(this.spendUse(ws, c, m, base + m), c.idx, m)));
+          if (m >= 0 && ice.fits & (1 << (base + m))) best = this.r.runner(best, note(next(this.spendUse(ws, c, m, base + m)), c.idx, m));
         }
       }
     }
@@ -734,28 +771,29 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private tolls(ws: S, ice: SearchIce, then: (w: S) => V, at: Step): V {
     const e = ice.encounterFacts;
     if (!e || ice.begun) return then(ws);
-    return this.meets(ws, e, then, at);
+    return this.meets(ws, e, then, at, ice.id);
   }
 
   /** A card's toll as the Runner meets it (an encounter's, 6.9.3a; an approach's, 6.9.4g), active from its threat. */
-  private meets(ws: S, e: TollFacts, then: (w: S) => V, at: Step): V {
+  private meets(ws: S, e: TollFacts, then: (w: S) => V, at: Step, src: string): V {
     if (e.threatAtLeast !== undefined && this.board.threat < e.threatAtLeast) return then(ws);
     // Paywall: the Runner loses credits as the encounter begins (6.9.3a), from its pool (10.6.2: not the fund)
-    if (e.loses) return this.r.lose(ws, e.loses, w => this.toll(w, e, then, at));
-    return this.toll(ws, e, then, at);
+    if (e.loses) return this.r.lose(ws, e.loses, w => this.toll(w, e, then, at, src));
+    return this.toll(ws, e, then, at, src);
   }
 
   /** The toll and the alternatives the Runner may pay instead, its choice. */
-  private toll(ws: S, e: TollFacts, then: (w: S) => V, at: Step): V {
+  private toll(ws: S, e: TollFacts, then: (w: S) => V, at: Step, src: string): V {
     if (!e.toll) return then(ws);
     const t = e.toll;
-    let best = t.endRun ? this.ended(ws, at.j) : t.loses ? this.r.lose(ws, t.loses, then) : then({ ...ws, tags: ws.tags + (t.tags ?? 0) });
+    const as = (v: V, answer: 'toll' | 'tags' | 'net' | 'clicks' | 'credits'): V => (this.st ? this.r.step!({ kind: 'toll', ice: src, answer }, v) : v);
+    let best = as(t.endRun ? this.ended(ws, at.j) : t.loses ? this.r.lose(ws, t.loses, then) : then({ ...ws, tags: ws.tags + (t.tags ?? 0) }), 'toll');
     const u = e.unless ?? {};
-    if (u.tags) best = this.r.runner(best, then({ ...ws, tags: ws.tags + u.tags }));
-    if (u.netDamage !== undefined && u.netDamage <= ws.grip) best = this.r.runner(best, then(this.damaged(ws, u.netDamage, 'net')));
-    if (u.clicks !== undefined && u.clicks <= ws.clicks) best = this.r.runner(best, then({ ...ws, clicks: ws.clicks - u.clicks }));
+    if (u.tags) best = this.r.runner(best, as(then({ ...ws, tags: ws.tags + u.tags }), 'tags'));
+    if (u.netDamage !== undefined && u.netDamage <= ws.grip) best = this.r.runner(best, as(then(this.damaged(ws, u.netDamage, 'net')), 'net'));
+    if (u.clicks !== undefined && u.clicks <= ws.clicks) best = this.r.runner(best, as(then({ ...ws, clicks: ws.clicks - u.clicks }), 'clicks'));
     // R-C1 W0b: an alternative paid in credits, through the traversal's source order (row 1)
-    if (u.credits !== undefined) best = this.r.runner(best, this.pay(ws, u.credits, then));
+    if (u.credits !== undefined) best = this.r.runner(best, as(this.pay(ws, u.credits, then), 'credits'));
     return best;
   }
 
@@ -775,8 +813,10 @@ export class Traversal<V, S extends WalkState = WalkState> {
       if (first !== undefined && ((this.r.cutsEnding && !this.retries) || open.some((i, k) => i > first && set & (1 << k)))) continue;
       const b = open.length - unbroken.length;
       const resolve = (w: S) => this.resolve(w, ice, types, unbroken, 0, next, at);
+      const as = (v: V, botulus: number, clicks: number, self: number, plan?: { key: string; i: number }): V =>
+        this.st ? this.r.step!({ kind: 'break', ice: ice.id, broken: open.filter((_, k) => set & (1 << k)), botulus, clicks, self, ...(plan ? { plan } : {}) }, v) : v;
       if (b === 0) {
-        best = this.r.runner(best, resolve(ws));
+        best = this.r.runner(best, as(resolve(ws), 0, 0, 0));
         continue;
       }
       const hosted = ice.anyBreaker ? ice.botulus.filter(i => !ws.gone.includes(i)) : [];
@@ -790,11 +830,17 @@ export class Traversal<V, S extends WalkState = WalkState> {
           const w2 = clicks ? { ...w1, clicks: w1.clicks - clicks } : w1;
           const self = (w: S, then: (w: S) => V) => (ice.selfCredits !== undefined && y > 0 ? this.pay(w, y * ice.selfCredits, then) : then(w));
           const z = b - x - y;
+          const byClicks = ice.bioroid && y > 0 ? y : 0;
+          const bySelf = ice.selfCredits !== undefined && y > 0 ? y : 0;
           if (z === 0) {
-            best = this.r.runner(best, self(w2, resolve));
+            best = this.r.runner(best, as(self(w2, resolve), x, byClicks, bySelf));
             continue;
           }
-          for (const p of this.planList(ice, z, w2)) if (this.usable(w2, p)) best = this.r.runner(best, self(w2, w => this.payPlan(w, p, resolve)));
+          const list = this.planList(ice, z, w2);
+          for (let i = 0; i < list.length; i++) {
+            const p = list[i];
+            if (this.usable(w2, p)) best = this.r.runner(best, as(self(w2, w => this.payPlan(w, p, resolve)), x, byClicks, bySelf, this.st ? { key: this.planKey(ice, z, w2), i } : undefined));
+          }
         }
       }
     }
@@ -813,7 +859,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
   }
 
   private planList(ice: SearchIce, z: number, ws: S): WalkPlan[] {
-    return this.board.plans[`${ice.id}|${z}|${ice.granters.filter(i => ws.gone.includes(i))}|${this.choiceOf(ice, ws)}`] ?? [];
+    return this.board.plans[this.planKey(ice, z, ws)] ?? [];
+  }
+
+  /** The plans' key in WalkBoard.plans for `z` subroutines of the ice on the carried state (the line's plan identity). */
+  private planKey(ice: SearchIce, z: number, ws: S): string {
+    return `${ice.id}|${z}|${ice.granters.filter(i => ws.gone.includes(i))}|${this.choiceOf(ice, ws)}`;
   }
 
   private usable(ws: S, p: WalkPlan): boolean {
@@ -845,13 +896,14 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * the grip +1, and is gone from the rig as for every other check), the Corp's choice of the card worst for the Runner
    * (ruling 6); nothing happens with no card it may take.
    */
-  private corpTakes(ws: S, what: TrashWhat, bounce: boolean, next: (w: S) => V): V {
+  private corpTakes(ws: S, card: string, what: TrashWhat, bounce: boolean, next: (w: S) => V): V {
     let worst: V | undefined;
     for (const i of this.r.trashable!(what)) {
       if (ws.gone.includes(i)) continue;
       let w: S = { ...ws, gone: [...ws.gone, i].sort((a, b) => a - b) };
       if (bounce) w = this.r.mark!({ ...w, grip: w.grip + 1 }, { kind: 'bounced', idx: i });
-      const v = next(w);
+      const v0 = next(w);
+      const v = this.st ? this.r.step!({ kind: 'corp', what: 'takes', ice: card, choice: i }, v0) : v0;
       worst = worst === undefined ? v : this.r.corp(worst, v);
     }
     return worst === undefined ? next(ws) : worst;
@@ -877,7 +929,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
   /** The unbroken subroutines `list` (indexes into ice.subs) resolve one at a time in printed order (9.8.7b). */
   private resolve(ws: S, ice: SearchIce, types: string[], list: number[], k: number, next: (w: S) => V, at: Step): V {
     if (k >= list.length) return next(ws);
-    const go = () => this.subroutine(ws, ice.id, types, ice.subs[list[k]], w => this.resolve(w, ice, types, list, k + 1, next, at), at);
+    const go = () => this.subroutine(ws, ice.id, types, ice.subs[list[k]], list[k], w => this.resolve(w, ice, types, list, k + 1, next, at), at);
     // A borrowing ice (Mycoweb) branches on every subroutine it may lend, each with the rest of its own to resolve: the
     // steps after the first are keyed (`at`: the approach and run; the subroutines as met, those left, the state)
     if (k === 0 || !ice.subs.some(f => f.does.some(e => e.kind === 'borrow'))) return go();
@@ -890,30 +942,33 @@ export class Traversal<V, S extends WalkState = WalkState> {
   }
 
   /** One subroutine resolves (or the Runner pays its nested cost instead, 1.16.11b). */
-  private subroutine(ws: S, card: string, types: string[], f: SubFacts, then: (w: S) => V, at: Step): V {
+  private subroutine(ws: S, card: string, types: string[], f: SubFacts, sub: number, then: (w: S) => V, at: Step): V {
     if (f.when && !(f.when.kind === 'iceIs' ? types.includes(f.when.subtype) : f.when.kind === 'runnerTagsAtLeast' && ws.tags >= f.when.n)) return then(ws);
     // "X or end the run": the Corp chooses (ruling 6); row 9, the reading's: the end taken, or the Corp's choice of the two
     if (f.orEndRun && this.r.orEndTakesEnd) return this.ended(ws, at.j);
-    let best = this.effects(ws, card, f.does, 0, then, at);
+    let best = this.effects(ws, card, f.does, sub, 0, then, at);
     // "unless the Runner pays N" (1.16.11b): paid as it resolves, run-only credits first (10.6.3a: the fund pays any cost
     // during the run)
-    if (f.unless?.credits !== undefined) best = this.r.runner(best, this.pay(ws, f.unless.credits, then));
+    const as = (v: V, answer: 'pay' | 'net' | 'jack' | 'trash', idx?: number): V => (this.st ? this.r.step!({ kind: 'unless', ice: card, sub, answer, ...(idx !== undefined ? { idx } : {}) }, v) : v);
+    if (f.unless?.credits !== undefined) best = this.r.runner(best, as(this.pay(ws, f.unless.credits, then), 'pay'));
     // "unless the Runner trashes 1 of their installed cards" (Thunderbolt Armaments): the card it can best spare
     if (f.unless?.trashInstalled) {
       this.board.rig.forEach((_, i) => {
-        if (!ws.gone.includes(i)) best = this.r.runner(best, then({ ...ws, gone: [...ws.gone, i].sort((a, b) => a - b) }));
+        if (!ws.gone.includes(i)) best = this.r.runner(best, as(then({ ...ws, gone: [...ws.gone, i].sort((a, b) => a - b) }), 'trash', i));
       });
     }
-    if (f.unless?.netDamage !== undefined && f.unless.netDamage <= ws.grip) best = this.r.runner(best, then(this.damaged(ws, f.unless.netDamage, 'net')));
+    if (f.unless?.netDamage !== undefined && f.unless.netDamage <= ws.grip) best = this.r.runner(best, as(then(this.damaged(ws, f.unless.netDamage, 'net')), 'net'));
     // Row 14b: "unless the Runner jacks out" (never a way in for the least pool: read where the reading jacks out)
-    if (f.unless?.jackOut && this.r.jackOut) best = this.r.runner(best, this.jacked(ws));
-    return f.orEndRun ? this.r.corp(this.ended(ws, at.j), best) : best;
+    if (f.unless?.jackOut && this.r.jackOut) best = this.r.runner(best, this.jacked(ws, `${card}#${sub}`));
+    if (!f.orEndRun) return best;
+    const end = this.ended(ws, at.j);
+    return this.st ? this.r.corp(this.r.step!({ kind: 'corp', what: 'orEnd', ice: card, choice: 'end' }, end), this.r.step!({ kind: 'corp', what: 'orEnd', ice: card, choice: 'x' }, best)) : this.r.corp(end, best);
   }
 
-  private effects(ws: S, card: string, does: SubEffect[], i: number, then: (w: S) => V, at: Step): V {
+  private effects(ws: S, card: string, does: SubEffect[], sub: number, i: number, then: (w: S) => V, at: Step): V {
     if (i >= does.length) return then(ws);
     const e = does[i];
-    const next = (w: S) => this.effects(w, card, does, i + 1, then, at);
+    const next = (w: S) => this.effects(w, card, does, sub, i + 1, then, at);
     const end = () => this.ended(ws, at.j);
     switch (e.kind) {
       case 'endRun': {
@@ -952,23 +1007,24 @@ export class Traversal<V, S extends WalkState = WalkState> {
       case 'corpMayTrashHqToEndRun':
         // Row 18: the end taken, as row 9, or the Corp's choice of the two
         if (this.board.hq === 0) return next(ws);
-        return this.r.orEndTakesEnd ? end() : this.r.corp(end(), next(ws));
+        if (this.r.orEndTakesEnd) return end();
+        return this.st ? this.r.corp(this.r.step!({ kind: 'corp', what: 'orEnd', ice: card, choice: 'end' }, end()), this.r.step!({ kind: 'corp', what: 'orEnd', ice: card, choice: 'x' }, next(ws))) : this.r.corp(end(), next(ws));
       case 'borrow':
         return this.borrow(ws, card, e.subtype, next, at);
       case 'mayJackOut':
         // Karuna: "The Runner may jack out" (rows 2 and 14): its option where the reading jacks out
-        return this.r.jackOut ? this.r.runner(next(ws), this.jacked(ws)) : next(ws);
+        return this.r.jackOut ? this.r.runner(next(ws), this.jacked(ws, `${card}#${sub}`)) : next(ws);
       case 'trashInstalled':
       case 'toGrip':
         // Row 2: trashing or bouncing a Runner card, not carried by the Corp's reading (registry debt: errs toward "does
         // not hold"); else the Corp's choice of the card
-        return this.r.leavesOut ? next(ws) : this.corpTakes(ws, e.kind === 'toGrip' ? 'card' : e.what, e.kind === 'toGrip', next);
+        return this.r.leavesOut ? next(ws) : this.corpTakes(ws, card, e.kind === 'toGrip' ? 'card' : e.what, e.kind === 'toGrip', next);
       case 'iceStrengthThisRun':
       case 'corpSide':
       case 'unknown':
         // Row 2: what the walk cannot carry (the ice's strength for the run, the Corp's own side, an unparsed effect):
         // nothing for the Corp's reading, a label on the end board else
-        return this.r.leavesOut ? next(ws) : next(this.r.mark!(ws, { kind: 'label', effect: e, ice: card }));
+        return this.r.leavesOut ? next(ws) : next(this.r.mark!(ws, { kind: 'label', effect: e, ice: card, sub }));
     }
   }
 
@@ -978,10 +1034,11 @@ export class Traversal<V, S extends WalkState = WalkState> {
     let worst: V | undefined;
     for (const l of this.lenders) {
       if (l.id === card || ws.trashed.includes(l.id) || !(l.rezzed || ws.up.includes(l.id)) || !lends(l.types, subtype)) continue;
-      for (const f of l.facts) {
-        const v = this.subroutine(ws, l.id, l.types, f, next, at);
+      l.facts.forEach((f, k) => {
+        const v0 = this.subroutine(ws, l.id, l.types, f, k, next, at);
+        const v = this.st ? this.r.step!({ kind: 'corp', what: 'borrow', ice: card, choice: `${l.id}#${k}` }, v0) : v0;
         worst = worst === undefined ? v : this.r.corp(worst, v);
-      }
+      });
     }
     return worst === undefined ? next(ws) : worst;
   }

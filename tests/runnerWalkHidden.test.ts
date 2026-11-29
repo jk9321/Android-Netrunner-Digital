@@ -103,11 +103,10 @@ describe("S9: the Runner's gathering leaves the Corp's answers on a shared board
       expect(shared, name).toEqual(fresh);
     }
   });
-
-  it.todo("commit 2: the same with the Runner's own gathering (its memo keys tagged by reading), on the dealt view and on the true board");
+  // Commit 2: the same with the Runner's own gathering, on the true board and on the dealt view (tests/runnerWalk.test.ts)
 });
 
-describe('W1 commit 2 and 3 tests that need the reading (todo until W0b merges)', () => {
+describe('W1 commit 3 tests that need the translator and the play path', () => {
   it.todo('swap test (M8): runLine on the dealt view of a permuted true board: 0 changed fields of the outcome, every sampled board');
   it.todo('poison test (M9): the Runner gathering and walk on a poisoned dealt view: 0 throws, the same line and end board');
   it.todo('known unrezzed ice (M10): passed in the walk, priced outside it, never rezzed by the Runner reading');
