@@ -28,6 +28,7 @@ import { playoutLine } from '../../src/ai/corp/core';
 import { plan, pricing, withPricing } from '../../src/ai/pricing';
 import { installDiagnostics } from '../../src/ai/diagnostics';
 import { builtBoard } from '../../src/ai/boards';
+import { allInstalledCards, counters } from '../../src/core/engine/cardEffects';
 import { evaluate } from '../../src/ai/evaluate';
 import { valueLoops } from '../../src/ai/valueModel';
 
@@ -41,19 +42,8 @@ const label = (a: any) => `${a.type}${a.cardInstanceId ? ':' + a.cardInstanceId 
 
 const deals = [...(pool !== 'nrdb' ? poolDeals('g1') : []), ...(pool !== 'g1' ? poolDeals('nrdb') : [])];
 
-const virusOnBoard = (s: GameState): number => {
-  let n = 0;
-  const visit = (c: any) => {
-    if (!c) return;
-    n += c.counters?.virus ?? 0;
-    for (const h of c.hosted ?? []) visit(h);
-  };
-  for (const zone of [s.runner.rig.programs, s.runner.rig.hardware, s.runner.rig.resources]) zone.forEach(visit);
-  for (const v of Object.values(s.corp.servers)) [...v.ice, ...v.root].forEach(visit);
-  visit(s.runner.identity);
-  visit(s.corp.identity);
-  return n;
-};
+// The virus counters a purge would remove (the engine's own count: purgeVirusCounters reads card.tokens on every installed card)
+const virusOnBoard = (s: GameState): number => allInstalledCards(s).reduce((n, c) => n + counters(c, 'virus'), 0);
 const leafOf = (x: GameState) => withPricing({ leaves: [...pricing().leaves, { side: 'corp', plan: plan() }] }, () => evaluate(x, 'corp'));
 
 // One row per planner decision of the game being played
@@ -120,9 +110,20 @@ d.onCandidates = (side, values, actions) => {
   return pick;
 };
 
+// What the Corp actually played after each planner decision (the pipeline after the planner: money step, two-turn line, tagFirst)
+const choose = HeuristicCorpAI.prototype.chooseAction;
+HeuristicCorpAI.prototype.chooseAction = function (this: HeuristicCorpAI, state: GameState) {
+  const before = rows.length;
+  const played = choose.call(this, state);
+  if (rows.length === before + 1 && (this as any).planner) rows[before].played = label(played);
+  return played;
+};
+
+// SEEDS=g1:1011,nrdb:2041 plays only those deals (local traces)
+const only = (process.env.SEEDS ?? '').split(',').filter(Boolean);
 let n = 0;
 for (let i = 0; i < deals.length; i++) {
-  if (i % shards !== shard) continue;
+  if (only.length ? !only.includes(`${deals[i].pool}:${deals[i].seed}`) : i % shards !== shard) continue;
   if (n++ >= max) break;
   const deal = deals[i];
   rows = [];

@@ -36,12 +36,18 @@ for (const pool of [...pools, 'all']) {
   const rows = gs.flatMap(g => g.rows.map(r => ({ ...r, g })));
   const purges = rows.filter(r => r.pick === 'PURGE_VIRUS');
   const dead = purges.filter(r => r.virus === 0);
+  const deadPlayed = dead.filter(r => r.played === 'PURGE_VIRUS');
+  const overridden = {};
+  for (const r of dead.filter(r => r.played && r.played !== 'PURGE_VIRUS')) overridden[r.played.split(':')[0]] = (overridden[r.played.split(':')[0]] ?? 0) + 1;
   const zeroLog = gs.reduce((n, g) => n + g.zeroPurges.length, 0);
   const behindAll = rows.filter(r => r.behind);
   const behindLast = behindAll.filter(r => r.cost >= 2 && r.cost === r.clicks);
   const behindOne = behindAll.filter(r => r.cost === 1 && r.clicks === 1);
   console.log(`\n== ${pool}: ${gs.length} games, ${rows.length} planner decisions (Corp main phase, planner ran)`);
-  console.log(`  planner purges ${purges.length}, with 0 virus counters on the board ${dead.length} (in ${new Set(dead.map(r => r.g.seed + r.g.pool)).size} games); "(0 removed)" purges in the logs ${zeroLog} (the rest are not planner picks: Flyswatter's forced purge and the like)`);
+  console.log(`  planner purges ${purges.length}, with 0 virus counters on the board ${dead.length} (in ${new Set(dead.map(r => r.g.seed + r.g.pool)).size} games); "(0 removed)" purges in the logs ${zeroLog}`);
+  console.log(`  dead purges the Corp then played: ${deadPlayed.length}; played something else instead (the pipeline after the planner): ${Object.entries(overridden).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}; purges played with virus counters on the board ${purges.filter(r => r.virus > 0 && r.played === 'PURGE_VIRUS').length}`);
+  const notPlayed = behindAll.filter(r => r.played && r.played !== r.pick).length;
+  console.log(`  behind picks the Corp did not play (overridden after the planner): ${notPlayed}`);
   console.log(`  behind picks ${behindAll.length} (${pct(behindAll.length, rows.length)} of decisions); spending every click left (cost >= 2): ${behindLast.length}; a 1-click behind pick on the last click: ${behindOne.length}`);
   const byType = {};
   for (const r of behindAll) byType[r.pick.split(':')[0]] = (byType[r.pick.split(':')[0]] ?? 0) + 1;
@@ -62,9 +68,9 @@ for (const g of games)
     const pv = r.cands.find(c => c.a === r.pick)?.v;
     const others = r.cands.filter(c => c.a !== r.pick);
     const gap = others.length ? r2(pv - Math.max(...others.map(c => c.v))) : null;
-    console.log(`  ${g.pool}:${g.seed} ${g.corp} vs ${g.runner} T${r.turn} ${r.clicks}k ${r.credits}c | purge ${pv} (gap ${gap}) | ${others.map(c => `${c.a}${c.drew ? '(d)' : ''} ${c.v} [${(c.s ?? []).join(',')}]`).join('  ')} | credits ${r.credits3 ?? '-'}`);
+    console.log(`  ${g.pool}:${g.seed} ${g.corp} vs ${g.runner} T${r.turn} ${r.clicks}k ${r.credits}c | played ${r.played === 'PURGE_VIRUS' ? 'purge' : r.played} | purge ${pv} (gap ${gap}) | ${others.map(c => `${c.a}${c.drew ? '(d)' : ''} ${c.v} [${(c.s ?? []).join(',')}]`).join('  ')} | credits ${r.credits3 ?? '-'}`);
   }
 console.log('\n== behind picks spending every click left (cost >= 2), other than purges');
 for (const g of games)
   for (const r of g.rows.filter(r => r.behind && r.cost >= 2 && r.cost === r.clicks && r.pick !== 'PURGE_VIRUS'))
-    console.log(`  ${g.pool}:${g.seed} ${g.corp} vs ${g.runner} T${r.turn} ${r.clicks}k ${r.credits}c | ${r.pick} ${r.cands.find(c => c.a === r.pick)?.v} | ${r.cands.filter(c => c.a !== r.pick).map(c => `${c.a} ${c.v}`).join('  ')} | credits ${r.credits3 ?? '-'}`);
+    console.log(`  ${g.pool}:${g.seed} ${g.corp} vs ${g.runner} T${r.turn} ${r.clicks}k ${r.credits}c | played ${r.played} | ${r.pick} ${r.cands.find(c => c.a === r.pick)?.v} | ${r.cands.filter(c => c.a !== r.pick).map(c => `${c.a} ${c.v}`).join('  ')} | credits ${r.credits3 ?? '-'}`);
