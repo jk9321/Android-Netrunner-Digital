@@ -43,7 +43,7 @@ const chainFlow = prompts({
   trash: cards((ctx, a) => {
     for (const id of a.ids) {
       const found = findInstalledCorpCard(ctx.state, id);
-      if (found) runnerTrashInstalledCorpCard(ctx.state, found.card);
+      if (found) runnerTrashInstalledCorpCard(ctx.state, found.card, 'Chain Reaction');
     }
     chainReactionCorpTrash(ctx);
   }),

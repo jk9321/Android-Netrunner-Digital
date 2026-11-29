@@ -33,7 +33,7 @@ const charmFlow = prompts({
   trash: cards(({ state }, a) => {
     if (a.ids.length === 0) return;
     const found = findInstalledCorpCard(state, a.ids[0]);
-    if (found) runnerTrashInstalledCorpCard(state, found.card);
+    if (found) runnerTrashInstalledCorpCard(state, found.card, 'Charm Offensive');
   }),
 });
 
