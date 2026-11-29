@@ -8,6 +8,11 @@ import {
   playClockTick,
   playCorpMoogBass,
   playEvolvingChord,
+  playHbClockPulse,
+  playHbHarpsichord,
+  playHbMechHat,
+  playHbSeqBass,
+  playHbStringPad,
   playHollowGlassPad,
   playIndustrialSlam,
   playJintekiPulseBass,
@@ -815,8 +820,85 @@ const RUNNER_SHAPER: MusicTrack = {
   },
 };
 
+// ==========================================
+// CORP HAAS-BIOROID-FLAVORED: "Clockwork Logic" (F# Minor Baroque Cybernetics, 8-Bar A/B @ 112 BPM)
+// ==========================================
+const CORP_HB_BARS: readonly ChordBar[] = [
+  // Section A: austere neoclassical symmetry (F#m -> Dmaj7 -> Bm9 -> C#7)
+  { name: 'F#m', notes: [185.00, 220.00, 277.18, 369.99, 440.00], bass: 92.50 },
+  { name: 'Dmaj7', notes: [146.83, 220.00, 277.18, 369.99, 440.00], bass: 73.42 },
+  { name: 'Bm9', notes: [123.47, 185.00, 220.00, 277.18, 293.66], bass: 61.74 },
+  { name: 'C#7', notes: [138.59, 207.65, 246.94, 349.23, 415.30], bass: 69.30 },
+  // Section B: clinical Baroque elevation -> first-inversion bass walk -> V7b9 snap back to F#m
+  { name: 'A(add9)', notes: [110.00, 164.81, 246.94, 277.18, 329.63], bass: 55.00 },
+  { name: 'E/G#', notes: [103.83, 164.81, 246.94, 329.63, 415.30], bass: 103.83 },
+  { name: 'Bm7/D', notes: [146.83, 185.00, 246.94, 293.66, 369.99], bass: 73.42 },
+  { name: 'C#7b9', notes: [138.59, 207.65, 246.94, 293.66, 349.23], bass: 69.30 },
+];
+
+// Baroque harpsichord fugue patterns (null = crisp classical rest)
+const HB_HARP_A: readonly (number | null)[] = [0, 2, 4, 2, 1, 3, 4, null, 0, 2, 3, 4, 2, 3, 1, null];
+const HB_HARP_B: readonly number[] = [4, 2, 3, 1, 4, 3, 2, 0, 1, 2, 3, 4, 3, 2, 4, 2];
+
+const CORP_HB: MusicTrack = {
+  id: 'corp-hb',
+  name: 'Clockwork Logic',
+  side: 'corp',
+  factionFlavor: 'haas-bioroid',
+  bpm: 112,
+  bars: CORP_HB_BARS,
+  scheduleStep({ ac, barIndex, stepInBar, isSectionB, chord, time, barDuration, buses }) {
+    // 1. My Home Stems (Haas-Bioroid — cold Baroque clockwork & robotic precision)
+    // Pad (0-0): austere chamber-synth strings + Swiss-watch bioroid servo pulse
+    if (stepInBar === 0) {
+      playHbStringPad(ac, chord.notes, time, barDuration, buses.pad);
+    }
+    if (stepInBar === 0 || stepInBar === 2 || stepInBar === 4 || stepInBar === 8 || stepInBar === 10 || stepInBar === 12) {
+      const tickNote = stepInBar % 4 === 0 ? chord.notes[4] * 2 : chord.notes[2] * 2;
+      playHbClockPulse(ac, tickNote, time, buses.pad, stepInBar % 4 === 0 ? 0.042 : 0.028);
+    }
+
+    // Bass (Corp >= 3): razor-tight quantized Kraftwerk-style 8th-note sequence
+    if (stepInBar % 2 === 0) {
+      const seqMults = [1.0, 1.0, 2.0, 1.0, 1.0, 1.5, 2.0, 1.5];
+      const sIdx = Math.floor(stepInBar / 2);
+      playHbSeqBass(ac, chord.bass * seqMults[sIdx], time, 0.13, buses.bass, stepInBar % 4 === 0);
+    }
+
+    // Lead (Corp >= 5): Bach-inspired cyber-harpsichord ostinato (phrased in A, relentless in B)
+    const harpIdx = isSectionB ? HB_HARP_B[stepInBar] : HB_HARP_A[stepInBar];
+    if (harpIdx !== null) {
+      playHbHarpsichord(ac, chord.notes[harpIdx] * 2, time, isSectionB ? 0.14 : 0.18, buses.lead, isSectionB ? 0.095 : 0.088);
+    }
+
+    // 2. Opponent Infiltration Stems (Chaotic Runner static & bluesy F#-minor breach)
+    if (stepInBar === 3 || stepInBar === 7 || stepInBar === 11 || stepInBar === 14) {
+      playNoiseTick(ac, time, buses.oppTick, 0.036);
+    }
+    if (stepInBar === 6 || stepInBar === 14) {
+      // Blue-note F#-minor acid accents (F#3, A3, C4, C#4)
+      const acidNotes = [185.00, 220.00, 261.63, 277.18];
+      const aIdx = (barIndex + (stepInBar === 14 && isSectionB ? 1 : 0)) % acidNotes.length;
+      playTamedAcidSaw(ac, acidNotes[aIdx], time, 0.16, buses.oppInfil);
+    }
+    if (stepInBar >= 8 && stepInBar <= 11) {
+      // Focused F#-minor breach lead (F#4, A4, C#5, E5)
+      const breachNotes = [369.99, 440.00, 554.37, 659.25];
+      playTamedBreachLead(ac, breachNotes[stepInBar - 8], time, 0.095, buses.oppAlarm);
+    }
+
+    // 3. Climax Percussion (quantized robotic 4-on-the-floor kick + crisp servo offbeat hats)
+    if (stepInBar % 4 === 0) {
+      playKick(ac, time, buses.climax, 125, 40);
+    }
+    if (stepInBar % 4 === 2 || (barIndex === 7 && stepInBar >= 12)) {
+      playHbMechHat(ac, time, buses.climax, barIndex === 7 && stepInBar >= 12 ? 0.08 : 0.1);
+    }
+  },
+};
+
 export const RUNNER_TRACKS: readonly MusicTrack[] = [RUNNER_CLASSIC, RUNNER_ANARCH, RUNNER_CRIMINAL, RUNNER_SHAPER];
-export const CORP_TRACKS: readonly MusicTrack[] = [CORP_CLASSIC, CORP_JINTEKI, CORP_NBN, CORP_WEYLAND];
+export const CORP_TRACKS: readonly MusicTrack[] = [CORP_CLASSIC, CORP_JINTEKI, CORP_NBN, CORP_WEYLAND, CORP_HB];
 export const ALL_TRACKS: readonly MusicTrack[] = [...RUNNER_TRACKS, ...CORP_TRACKS];
 
 export function getTracksForSide(side: SideCode): readonly MusicTrack[] {

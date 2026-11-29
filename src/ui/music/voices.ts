@@ -1407,4 +1407,180 @@ export function playShaperSnap(
   pop.stop(time + 0.04);
 }
 
+/** Cold, austere neoclassical chamber-synth string pad for Haas-Bioroid. */
+export function playHbStringPad(
+  ac: AudioContext,
+  freqs: readonly number[],
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+): void {
+  freqs.forEach((f, i) => {
+    const osc = ac.createOscillator();
+    const hp = ac.createBiquadFilter();
+    const lp = ac.createBiquadFilter();
+    const gain = ac.createGain();
+
+    osc.type = i % 2 === 0 ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(f, time);
+    osc.detune.setValueAtTime(i % 2 === 0 ? -3 : 3, time);
+
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(220, time);
+
+    lp.type = 'lowpass';
+    lp.Q.value = 1.2;
+    lp.frequency.setValueAtTime(920, time);
+    lp.frequency.linearRampToValueAtTime(1680 + i * 95, time + dur * 0.5);
+    lp.frequency.linearRampToValueAtTime(920, time + dur);
+
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(0.024, time + 0.3);
+    gain.gain.setValueAtTime(0.024, time + dur - 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+    osc.connect(hp).connect(lp).connect(gain).connect(destNode);
+    osc.onended = () => gain.disconnect();
+    osc.start(time);
+    osc.stop(time + dur + 0.04);
+  });
+}
+
+/** Swiss-watch / bioroid servo precision tick pitched to the chord for HB's 0-0 bed. */
+export function playHbClockPulse(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  destNode: AudioNode,
+  vol = 0.038,
+): void {
+  const osc = ac.createOscillator();
+  const bp = ac.createBiquadFilter();
+  const gain = ac.createGain();
+
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(freq, time);
+
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(Math.min(2800, freq * 2.2), time);
+  bp.Q.value = 2.4;
+
+  gain.gain.setValueAtTime(0.0001, time);
+  gain.gain.linearRampToValueAtTime(vol, time + 0.003);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
+
+  osc.connect(bp).connect(gain).connect(destNode);
+  osc.onended = () => gain.disconnect();
+  osc.start(time);
+  osc.stop(time + 0.065);
+}
+
+/** Razor-tight Kraftwerk-style quantized step-sequencer bass for Haas-Bioroid. */
+export function playHbSeqBass(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  accent = false,
+): void {
+  const sq = ac.createOscillator();
+  const tri = ac.createOscillator();
+  const filter = ac.createBiquadFilter();
+  const gain = ac.createGain();
+
+  sq.type = 'square';
+  sq.frequency.setValueAtTime(freq, time);
+
+  tri.type = 'triangle';
+  tri.frequency.setValueAtTime(freq * 2.0, time);
+
+  filter.type = 'lowpass';
+  filter.Q.value = accent ? 2.6 : 1.6;
+  filter.frequency.setValueAtTime(accent ? 1180 : 760, time);
+  filter.frequency.exponentialRampToValueAtTime(210, time + dur);
+
+  const sqGain = ac.createGain();
+  sqGain.gain.value = 0.62;
+  const triGain = ac.createGain();
+  triGain.gain.value = 0.36;
+
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(accent ? 0.2 : 0.16, time + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  sq.connect(sqGain).connect(filter);
+  tri.connect(triGain).connect(filter);
+  filter.connect(gain).connect(destNode);
+
+  sq.onended = () => gain.disconnect();
+  sq.start(time);
+  tri.start(time);
+  sq.stop(time + dur + 0.02);
+  tri.stop(time + dur + 0.02);
+}
+
+/** Crisp Baroque cyber-harpsichord pluck for Haas-Bioroid's neoclassical ostinato. */
+export function playHbHarpsichord(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  vol = 0.092,
+): void {
+  const saw = ac.createOscillator();
+  const filter = ac.createBiquadFilter();
+  const gain = ac.createGain();
+
+  saw.type = 'sawtooth';
+  saw.frequency.setValueAtTime(freq, time);
+
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(Math.min(3400, freq * 2.4), time);
+  filter.Q.value = 1.3;
+
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(vol, time + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  saw.connect(filter).connect(gain).connect(destNode);
+  saw.onended = () => gain.disconnect();
+  saw.start(time);
+  saw.stop(time + dur + 0.02);
+
+  // Subtle fundamental body so it stays rich on small speakers
+  const body = ac.createOscillator();
+  const bGain = ac.createGain();
+  body.type = 'triangle';
+  body.frequency.setValueAtTime(freq, time);
+  bGain.gain.setValueAtTime(0.001, time);
+  bGain.gain.linearRampToValueAtTime(vol * 0.52, time + 0.005);
+  bGain.gain.exponentialRampToValueAtTime(0.0001, time + dur * 0.85);
+  body.connect(bGain).connect(destNode);
+  body.onended = () => bGain.disconnect();
+  body.start(time);
+  body.stop(time + dur + 0.02);
+}
+
+/** Tight metallic servo hi-hat click for Haas-Bioroid's climax drive. */
+export function playHbMechHat(
+  ac: AudioContext,
+  time: number,
+  destNode: AudioNode,
+  vol = 0.095,
+): void {
+  const noise = ac.createBufferSource();
+  noise.buffer = getNoiseBuffer(ac);
+  const hp = ac.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.setValueAtTime(6800, time);
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(vol, time);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.042);
+  noise.connect(hp).connect(gain).connect(destNode);
+  noise.onended = () => gain.disconnect();
+  noise.start(time, 0, 0.048);
+}
+
 

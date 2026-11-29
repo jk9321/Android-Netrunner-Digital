@@ -162,8 +162,12 @@ describe('music settings and lifecycle', () => {
 
 describe('music tracks and 8-bar progressions', () => {
   it('exposes 8-bar tracks for both sides with valid chords and schedules all 128 steps cleanly', () => {
-    expect(getTracksForSide('runner').length).toBeGreaterThanOrEqual(1);
-    expect(getTracksForSide('corp').length).toBeGreaterThanOrEqual(1);
+    expect(getTracksForSide('runner')).toHaveLength(4);
+    expect(getTracksForSide('corp')).toHaveLength(5);
+    expect(ALL_TRACKS).toHaveLength(9);
+
+    const flavors = new Set(ALL_TRACKS.map(t => t.factionFlavor).filter(Boolean));
+    expect(flavors).toEqual(new Set(['anarch', 'criminal', 'shaper', 'haas-bioroid', 'jinteki', 'nbn', 'weyland-consortium']));
 
     for (const track of ALL_TRACKS) {
       expect(track.bars.length).toBe(8);
