@@ -1,0 +1,22 @@
+batch: 221 deals, 0 with a first difference, 0 with a knowledge difference, 210 off their record
+  time corp: branch -0.2%, control -0.0% (base 8611 s)
+  time corp|main: branch -0.2%, control 0.0% (base 8436 s)
+  time corp|prompt: branch 0.7%, control -0.4% (base 150 s)
+  time corp|rez: branch -0.2%, control 0.3% (base 24 s)
+  time runner: branch 0.2%, control 0.3% (base 2081 s)
+  time runner|main: branch 0.2%, control 0.3% (base 2028 s)
+  time runner|prompt: branch 0.2%, control -0.1% (base 35 s)
+  time runner|run: branch -1.4%, control 0.9% (base 18 s)
+nrdb: 110 deals, 0 with a first difference, 0 with a knowledge difference, 104 off their record
+  time corp: branch 0.0%, control -0.2% (base 3179 s)
+  time corp|main: branch 0.1%, control -0.2% (base 3108 s)
+  time corp|prompt: branch -0.6%, control -0.3% (base 66 s)
+  time corp|rez: branch -0.3%, control -1.4% (base 6 s)
+  time runner: branch -0.3%, control -0.1% (base 885 s)
+  time runner|main: branch -0.3%, control -0.1% (base 860 s)
+  time runner|off: branch 2.5%, control 10.4% (base 0 s)
+  time runner|prompt: branch -0.3%, control 1.3% (base 20 s)
+  time runner|run: branch -0.7%, control 0.1% (base 5 s)
+Runner picks that differ (forced to base's in FOLLOW): 0, by kind: 
+bar 3, Corp decisions that differ: 0 (0 with a changed pick)
+errors: 0 error lines; stderr: none
