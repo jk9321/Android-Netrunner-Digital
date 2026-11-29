@@ -259,14 +259,24 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
     ? []
     : (prompt.kind === 'effect_choice' ? prompt.options.map(o => o.id) : selected.length === 1 ? selected : []).filter(id => trashableFor(id).length > 0);
   const hand = isCorp ? state.corp.hq : state.runner.grip;
-  const accent = isCorp ? 'border-cyan-500 shadow-cyan-950/60' : 'border-pink-500 shadow-pink-950/60';
+  const accent = isCorp
+    ? docked
+      ? 'border-sky-400/45 shadow-sky-950/50'
+      : 'border-cyan-500 shadow-cyan-950/60'
+    : 'border-pink-500 shadow-pink-950/60';
   const isFull = selected.length >= maxSelected && maxSelected !== 1;
 
-  const button = `${docked ? 'px-3 py-1.5' : 'px-4 py-2'} text-xs font-bold rounded-[2px] border border-b-2 flex items-center gap-1.5 transition-all disabled:opacity-40 active:translate-y-[1px] active:border-b-[1px]`;
+  const button = isCorp
+    ? `${docked ? 'px-3 py-1.5' : 'px-4 py-2'} text-xs font-semibold font-corp rounded-[7px] border flex items-center gap-1.5 transition-all disabled:opacity-40 active:translate-y-[1px]`
+    : `${docked ? 'px-3 py-1.5' : 'px-4 py-2'} text-xs font-bold rounded-[2px] border border-b-2 flex items-center gap-1.5 transition-all disabled:opacity-40 active:translate-y-[1px] active:border-b-[1px]`;
 
   const titleLabel = (
-    <div className={`text-xs font-bold uppercase tracking-wider ${isCorp ? 'text-cyan-400' : 'text-pink-400'}`}>
-      {isCorp ? 'Corp' : 'Runner'} decision
+    <div
+      className={`text-xs ${
+        isCorp ? 'font-corp font-semibold text-sky-300' : 'font-bold uppercase tracking-wider text-pink-400'
+      }`}
+    >
+      {isCorp ? 'Corp Decision' : 'Runner decision'}
     </div>
   );
 
@@ -312,6 +322,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
         <div className="inline-flex items-stretch">
           {confirmBtn}
           <TrashSplitSegment
+            corpTheme={isCorp}
             title="Trash installed programs first, to free memory for this one"
             onClick={() => setTrashingFor({ promptId: prompt.id, optionId: selected[0] })}
             testId={`prompt-trash-first-${selected[0]}`}
@@ -504,6 +515,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
             key={trashing}
             serverId={isCorp ? trashing : undefined}
             iceSlots={isCorpIce}
+            corpTheme={isCorp}
             heading={`Install ${cardDef(card).title}${where}, trashing first:`}
             cards={cards}
             statusText={
@@ -556,7 +568,11 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
             const btn = (
               <button
                 key={option.id}
-                className={`${button} bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-100 max-w-full text-left ${canTrashSplit ? 'rounded-r-none' : ''}`}
+                className={`${button} ${
+                  isCorp
+                    ? 'bg-white/[0.06] hover:bg-white/[0.12] border-sky-300/25 hover:border-sky-300/50 text-slate-100'
+                    : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-100'
+                } max-w-full text-left ${canTrashSplit ? 'rounded-r-none' : ''}`}
                 onClick={() => {
                   hoverPromptTarget(null);
                   hoverPromptServer(null);
@@ -584,6 +600,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
               <div key={option.id} className="inline-flex items-stretch">
                 {btn}
                 <TrashSplitSegment
+                  corpTheme={isCorp}
                   title={isCorp ? "Trash cards already there as part of this install; trashed ice doesn't count toward the install cost" : 'Trash installed programs first, to free memory for this one'}
                   onClick={() => {
                     hoverPromptTarget(null);
@@ -597,7 +614,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
                     if (server) hoverPromptServer(null);
                   }}
                   testId={`prompt-trash-first-${option.id}`}
-                  className="border-slate-600"
+                  className={isCorp ? 'border-sky-300/25' : 'border-slate-600'}
                 />
               </div>
             );
@@ -697,7 +714,11 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
     return (
       <div
         data-testid="prompt-panel"
-        className={`min-h-0 flex flex-col bg-[#090d15] border-2 ${accent} rounded-[2px] shadow-2xl font-mono overflow-hidden ${className}`}
+        className={`min-h-0 flex flex-col ${
+          isCorp
+            ? `corp-glass-panel border ${accent} rounded-[12px] font-corp`
+            : `bg-[#090d15] border-2 ${accent} rounded-[2px] font-mono`
+        } shadow-2xl overflow-hidden ${className}`}
       >
         {!embeddedInSheet && runContext && (
           <div className="px-3 py-1 bg-[#140a16] border-b border-pink-900/50 flex items-center justify-between gap-2 text-[11px] font-mono shrink-0">
@@ -710,9 +731,13 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
           </div>
         )}
         {!embeddedInSheet && (
-          <div className="px-3 py-2 border-b border-slate-800 bg-[#0c121d] flex items-center justify-between gap-2 shrink-0">
+          <div
+            className={`px-3 py-2 border-b flex items-center justify-between gap-2 shrink-0 ${
+              isCorp ? 'border-sky-300/15 bg-white/[0.03]' : 'border-slate-800 bg-[#0c121d]'
+            }`}
+          >
             <div className="flex items-center gap-2 min-w-0">
-              <span className={`h-2 w-2 rounded-full shrink-0 ${isCorp ? 'bg-cyan-400' : 'bg-pink-400'}`} />
+              <span className={`h-2 w-2 rounded-full shrink-0 ${isCorp ? 'bg-sky-400' : 'bg-pink-400'}`} />
               {titleLabel}
             </div>
             {onToggleDock && (
@@ -722,7 +747,11 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
                 data-testid="prompt-panel-popout"
                 title="Pop out into floating window"
                 aria-label="Pop out decision panel"
-                className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] text-[11px] font-mono text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-700"
+                className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] text-slate-300 hover:text-white border transition-colors ${
+                  isCorp
+                    ? 'rounded-[7px] font-corp bg-white/[0.05] hover:bg-white/[0.1] border-sky-300/25'
+                    : 'rounded-[2px] font-mono bg-slate-900 hover:bg-slate-800 border-slate-700'
+                }`}
               >
                 <ExternalLink className="w-3 h-3" /> Pop out
               </button>
@@ -735,7 +764,11 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
         </div>
 
         {hasFooter && (
-          <div className="p-2 border-t border-slate-800 bg-[#070a11] flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div
+            className={`p-2 border-t flex flex-wrap items-center justify-between gap-2 shrink-0 ${
+              isCorp ? 'border-sky-300/15 bg-white/[0.02]' : 'border-slate-800 bg-[#070a11]'
+            }`}
+          >
             <div className="flex items-center gap-2 min-w-0">
               {effectCardsFooter?.status}
               {cancelButton}
@@ -770,7 +803,11 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
             data-testid="prompt-panel-dock"
             title="Dock decision panel back into sidebar"
             aria-label="Dock decision panel"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] text-[11px] font-mono text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-700/80 shrink-0"
+            className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] text-slate-300 hover:text-white border shrink-0 ${
+              isCorp
+                ? 'rounded-[7px] font-corp bg-white/[0.05] hover:bg-white/[0.1] border-sky-300/25'
+                : 'rounded-[2px] font-mono hover:bg-slate-800 border-slate-700/80'
+            }`}
           >
             <PanelRight className="w-3.5 h-3.5" /> Dock
           </button>

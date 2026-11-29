@@ -50,14 +50,14 @@ export const AbilityBar: React.FC<AbilityBarProps> = ({ state, side, onAction, e
     if (!ids.includes(card.instanceId)) ids.push(card.instanceId);
     copies.set(card.cardCode, ids);
   }
-  const accent =
-    side === 'corp'
-      ? 'bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 hover:from-cyan-900/90 hover:to-cyan-900/40 border border-cyan-700/80 border-b-2 border-b-cyan-500 text-cyan-200 active:translate-y-[1px] active:border-b-[1px]'
-      : 'bg-gradient-to-b from-pink-950/90 to-pink-950/40 hover:from-pink-900/90 hover:to-pink-900/40 border border-pink-700/80 border-b-2 border-b-pink-500 text-pink-200 active:translate-y-[1px] active:border-b-[1px]';
+  const isCorp = side === 'corp';
+  const accent = isCorp
+    ? 'bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-100 rounded-[7px] font-semibold active:translate-y-[1px]'
+    : 'bg-gradient-to-b from-pink-950/90 to-pink-950/40 hover:from-pink-900/90 hover:to-pink-900/40 border border-pink-700/80 border-b-2 border-b-pink-500 text-pink-200 rounded-[2px] font-bold active:translate-y-[1px] active:border-b-[1px]';
 
   return (
-    <div className="flex items-center gap-1.5 flex-wrap" data-testid={`ability-bar-${side}`}>
-      <span className={`text-xs font-bold font-mono uppercase mr-1 ${side === 'corp' ? 'text-cyan-400' : 'text-pink-400'}`}>
+    <div className={`flex items-center gap-1.5 flex-wrap ${isCorp ? 'font-corp' : ''}`} data-testid={`ability-bar-${side}`}>
+      <span className={`text-xs mr-1 ${isCorp ? 'font-semibold text-sky-300' : 'font-bold font-mono uppercase text-pink-400'}`}>
         Card abilities:
       </span>
       {actions.map(action => {
@@ -91,7 +91,7 @@ export const AbilityBar: React.FC<AbilityBarProps> = ({ state, side, onAction, e
             }}
             onMouseEnter={() => hoverPromptTarget({ id: card.instanceId, label: hoverLabel })}
             onMouseLeave={() => hoverPromptTarget(null)}
-            className={`px-2 py-1 text-[12px] text-left font-bold rounded-[2px] transition-all flex items-center gap-1.5 shadow ${accent}`}
+            className={`px-2 py-1 text-[12px] text-left transition-all flex items-center gap-1.5 shadow ${accent}`}
             title={[ability.label.replace(/\[click\]/g, 'click').replace(/\[credit\]/g, 'credit'), warning].filter(Boolean).join('\n')}
           >
             <Play className="w-3.5 h-3.5 text-amber-300" />

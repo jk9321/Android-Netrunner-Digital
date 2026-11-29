@@ -102,6 +102,7 @@ export function CorpInstallOptions({
         key={`${card.instanceId}-${server.id}`}
         serverId={server.id}
         iceSlots={def.type_code === 'ice'}
+        corpTheme
         heading={`Install ${def.title} in ${server.name}, trashing first:`}
         cards={orderedCards}
         statusText={
@@ -140,7 +141,7 @@ export function CorpInstallOptions({
       targetServerId: probeTarget,
     });
     return (
-      <span className="text-xs text-amber-300 font-mono" data-testid="corp-install-blocked-reason">
+      <span className="text-xs text-amber-300 font-corp" data-testid="corp-install-blocked-reason">
         {reason ? `Can't install ${def.title}: ${reason}` : `${def.title} cannot be installed right now.`}
       </span>
     );
@@ -153,11 +154,11 @@ export function CorpInstallOptions({
       : `Trash cards in the root of ${serverName} first`;
 
   return (
-    <div className="flex items-center gap-1.5 flex-wrap" data-testid="install-options">
+    <div className="flex items-center gap-1.5 flex-wrap font-corp" data-testid="install-options">
       <div className="w-full flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-        <span className="text-xs text-amber-300 font-bold">Install {def.title}:</span>
+        <span className="text-xs text-amber-300 font-semibold">Install {def.title}:</span>
         {hasBoardServers && (
-          <span className="text-[11px] text-slate-400 font-mono" data-testid="board-target-hint">
+          <span className="text-[11px] text-slate-400" data-testid="board-target-hint">
             Click a highlighted server on the board, or pick below
           </span>
         )}
@@ -203,8 +204,8 @@ export function CorpInstallOptions({
             onMouseLeave={handleMouseLeave}
             data-testid={`install-${a.targetServerId ?? 'new'}${a.faceUp ? '-faceup' : ''}`}
             title={replaced ? `Trashes ${cardDef(replaced).title} to make room` : undefined}
-            className={`px-3 py-1.5 bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-black text-xs font-bold border border-amber-300 border-b-2 border-b-amber-700 transition-all flex items-center gap-1 shadow-lg active:translate-y-[1px] active:border-b-[1px] ${
-              canTrashSplit ? 'rounded-l-[2px]' : 'rounded-[2px]'
+            className={`px-3 py-1.5 bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 text-xs font-semibold border border-amber-300/80 transition-all flex items-center gap-1 shadow active:translate-y-[1px] ${
+              canTrashSplit ? 'rounded-l-[7px]' : 'rounded-[7px]'
             }`}
           >
             <Plus className="w-3.5 h-3.5" /> {server ? server.name : 'New remote'}
@@ -220,6 +221,7 @@ export function CorpInstallOptions({
           <div key={`${a.targetServerId ?? 'new'}${a.faceUp ? '-faceup' : ''}`} className="inline-flex items-stretch">
             {mainBtn}
             <TrashSplitSegment
+              corpTheme
               title={trashTitle(server.name)}
               onClick={() => {
                 hoverPromptServer(null);
@@ -229,7 +231,7 @@ export function CorpInstallOptions({
               onMouseEnter={() => hoverPromptServer(server.id)}
               onMouseLeave={() => hoverPromptServer(null)}
               testId={`install-replace-${server.id}`}
-              className="border-amber-300 border-b-amber-700"
+              className="border-amber-300/80"
             />
           </div>
         );
@@ -241,12 +243,13 @@ export function CorpInstallOptions({
             <button
               disabled
               title={`Cannot install normally — trash ${what} first`}
-              className="px-3 py-1.5 bg-gradient-to-b from-amber-400 to-amber-600 opacity-40 cursor-not-allowed text-black text-xs font-bold rounded-l-[2px] border border-amber-300 border-b-2 border-b-amber-700 flex items-center gap-1"
+              className="px-3 py-1.5 bg-gradient-to-b from-amber-400 to-amber-500 opacity-40 cursor-not-allowed text-slate-950 text-xs font-semibold rounded-l-[7px] border border-amber-300/80 flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" /> {server.name}
               {iceCost > 0 && ` (${iceCost}c)`}
             </button>
             <TrashSplitSegment
+              corpTheme
               title={trashTitle(server.name)}
               onClick={() => {
                 hoverPromptServer(null);
@@ -255,7 +258,7 @@ export function CorpInstallOptions({
               onMouseEnter={() => hoverPromptServer(server.id)}
               onMouseLeave={() => hoverPromptServer(null)}
               testId={`install-replace-${server.id}`}
-              className="border-amber-300 border-b-amber-700"
+              className="border-amber-300/80"
             />
           </div>
         );

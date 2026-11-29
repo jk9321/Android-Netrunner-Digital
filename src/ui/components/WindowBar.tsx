@@ -35,20 +35,20 @@ export const WindowBar: React.FC<WindowBarProps> = ({ state, side, onAction }) =
   if (side === 'corp' && w.step === 'corp_draw') return null;
   // The active player getting priority back in their own action phase just acts
   if (w.holder === state.activePlayer && (w.step === 'corp_action' || w.step === 'runner_action')) return null;
-  const accent =
-    side === 'corp'
-      ? 'border-cyan-700/80 text-cyan-200 bg-cyan-950/60 hover:bg-cyan-900/70'
-      : 'border-pink-700/80 text-pink-200 bg-pink-950/60 hover:bg-pink-900/70';
+  const isCorp = side === 'corp';
+  const accent = isCorp
+    ? 'border-sky-400/50 text-sky-100 bg-sky-500/20 hover:bg-sky-500/30 rounded-[7px] font-semibold'
+    : 'border-pink-700/80 text-pink-200 bg-pink-950/60 hover:bg-pink-900/70 rounded-[2px] font-bold';
   return (
-    <div className="flex items-center gap-2 flex-wrap" data-testid={`window-bar-${side}`}>
-      <span className={`text-xs font-bold font-mono uppercase ${side === 'corp' ? 'text-cyan-400' : 'text-pink-400'}`}>
+    <div className={`flex items-center gap-2 flex-wrap ${isCorp ? 'font-corp' : ''}`} data-testid={`window-bar-${side}`}>
+      <span className={`text-xs ${isCorp ? 'font-semibold text-sky-300' : 'font-bold font-mono uppercase text-pink-400'}`}>
         {windowLabel(w.step, w.holder, state.activePlayer)}:
       </span>
-      <span className="text-xs text-slate-400">{side === 'corp' ? 'use an ability or rez, then' : 'use an ability, then'}</span>
+      <span className="text-xs text-slate-400">{isCorp ? 'use an ability or rez, then' : 'use an ability, then'}</span>
       <button
         type="button"
         data-testid={`window-pass-${side}`}
-        className={`inline-flex items-center gap-1 px-3 py-1 text-xs font-bold rounded-[2px] border ${accent}`}
+        className={`inline-flex items-center gap-1 px-3 py-1 text-xs border transition-colors ${accent}`}
         onClick={() => onAction({ type: 'PASS', player: side })}
       >
         Pass <ArrowRight className="w-3.5 h-3.5" />

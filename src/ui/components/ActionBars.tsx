@@ -118,13 +118,18 @@ function PlayButton({ side, state, selectedCard, onAction }: ActionBarProps & { 
   const blockedReason = playBlockedReason(seat, side, selectedCard) ?? undefined;
   const printed = cardDef(selectedCard).cost ?? 0;
   const live = playCost(state, selectedCard);
+  const isCorp = side === 'corp';
   return (
     <DisabledTipWrap reason={blockedReason} title={`Can't play ${cardDef(selectedCard).title}`}>
       <button
         onClick={() => onAction(action)}
         disabled={!canPlay}
         title={blockedReason}
-        className="px-3 py-1.5 bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-black text-xs font-bold rounded-[2px] border border-amber-300 border-b-2 border-b-amber-700 transition-all flex items-center gap-1.5 shadow-lg disabled:opacity-40 disabled:pointer-events-none active:translate-y-[1px] active:border-b-[1px]"
+        className={`px-3 py-1.5 text-xs transition-all flex items-center gap-1.5 shadow-lg disabled:opacity-40 disabled:pointer-events-none active:translate-y-[1px] ${
+          isCorp
+            ? 'bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-corp font-semibold rounded-[7px] border border-amber-300/80'
+            : 'bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-black font-bold rounded-[2px] border border-amber-300 border-b-2 border-b-amber-700 active:border-b-[1px]'
+        }`}
       >
         <Zap className="w-3.5 h-3.5 shrink-0" />{' '}
         {implemented ? (
@@ -143,12 +148,17 @@ function PlayButton({ side, state, selectedCard, onAction }: ActionBarProps & { 
 /** Quick-inspect button for the currently selected hand card on touch screens (mouse users hover instead). */
 function InspectSelectedButton({ side, selectedCard, onInspect }: { side: SideCode; selectedCard: CardInstance | undefined; onInspect?: (card: CardInstance) => void }) {
   if (!selectedCard || !onInspect || cardDef(selectedCard).side_code !== side) return null;
+  const isCorp = side === 'corp';
   return (
     <button
       onClick={() => onInspect(selectedCard)}
       data-testid="inspect-selected-card"
       title={`Inspect ${cardDef(selectedCard).title}`}
-      className="[@media(hover:hover)_and_(pointer:fine)]:hidden px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white text-xs font-bold rounded-[2px] border border-slate-700 border-b-2 border-b-slate-600 transition-all flex items-center gap-1.5 shadow active:translate-y-[1px] active:border-b-[1px]"
+      className={`[@media(hover:hover)_and_(pointer:fine)]:hidden px-2.5 py-1.5 text-slate-200 hover:text-white text-xs transition-all flex items-center gap-1.5 shadow active:translate-y-[1px] ${
+        isCorp
+          ? 'bg-white/[0.05] hover:bg-white/[0.1] border border-sky-300/25 rounded-[7px] font-corp font-semibold'
+          : 'bg-slate-900 hover:bg-slate-800 border border-slate-700 border-b-2 border-b-slate-600 rounded-[2px] font-bold active:border-b-[1px]'
+      }`}
     >
       <Eye className="w-3.5 h-3.5 text-amber-400" /> Inspect {cardDef(selectedCard).title}
     </button>
@@ -315,7 +325,7 @@ export function CorpActions(props: ActionBarProps) {
             }}
             onMouseEnter={() => res && hoverPromptTarget({ id: res.instanceId, label: null })}
             onMouseLeave={() => hoverPromptTarget(null)}
-            className="px-2 py-1.5 bg-gradient-to-b from-red-950/90 to-red-950/40 hover:from-red-900/90 hover:to-red-900/40 border border-red-700/80 border-b-2 border-b-red-500 text-red-200 text-xs font-bold rounded-[2px] transition-all flex items-center gap-1.5 shadow active:translate-y-[1px] active:border-b-[1px]"
+            className="px-2.5 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/45 text-rose-100 font-corp text-xs font-semibold rounded-[7px] transition-all flex items-center gap-1.5 shadow active:translate-y-[1px]"
             title="The Runner is tagged: spend a click and 2 credits to trash this resource"
           >
             <Trash2 className="w-3.5 h-3.5" /> Trash {res ? cardDef(res).title : 'resource'} (1<ClickIcon className="w-3 h-3 text-red-400 inline-block align-middle mx-0.5" /> + <Credits amount={2} />)
@@ -329,23 +339,23 @@ export function CorpActions(props: ActionBarProps) {
   if (section === 'sidebar') {
     if (trashActions.length === 0 && !showInstall) return null;
     return (
-      <div className="flex flex-col gap-1.5 p-2 bg-gradient-to-b from-[#0e141e] to-[#080c13] border border-cyan-900/60 rounded-[2px] shadow-inner">
+      <div className="flex flex-col gap-1.5 p-2 bg-white/[0.03] border border-sky-300/20 rounded-[10px] font-corp">
         <div className="flex items-center gap-1.5 flex-wrap">{contextualItems}</div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-2 p-2 bg-gradient-to-b from-[#0e141e] to-[#080c13] border border-cyan-900/60 rounded-[2px] shadow-inner">
+    <div className="flex flex-col gap-2 p-2 bg-white/[0.03] border border-sky-300/20 rounded-[10px] font-corp">
       <div className="flex items-center gap-1.5 flex-wrap">
-        <span className="text-xs font-bold text-cyan-400 font-mono uppercase w-full">Corp Actions ({corp.clicks} Clicks):</span>
+        <span className="text-xs font-semibold text-sky-300 w-full">Corp Actions ({corp.clicks} Clicks):</span>
         {/* Basic click actions sit in an equal 3-column row so they never wrap awkwardly */}
         {basicRow}
         {contextualItems}
         <PlayButton {...props} side="corp" />
         <InspectSelectedButton side="corp" selectedCard={selectedCard} onInspect={onInspect} />
         {playBlocked && (
-          <span className="w-full text-xs text-amber-300 font-mono" data-testid="play-blocked-reason">
+          <span className="w-full text-xs text-amber-300 font-corp" data-testid="play-blocked-reason">
             Can&apos;t play: {playBlocked}
           </span>
         )}
