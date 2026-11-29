@@ -61,21 +61,39 @@ const RigCard: React.FC<{
     </div>
   );
   if (hosted.length === 0) return face;
+  const grid = hosted.length >= 2;
   return (
     <div className="flex items-end gap-0.5 shrink-0" data-testid={`hosted-on-${card.instanceId}`}>
       {face}
-      <div className="flex flex-col gap-0.5" title={`Hosted (${hosted.length})`}>
+      <div
+        className={grid ? 'grid grid-rows-2 grid-flow-col gap-0.5' : 'flex flex-col gap-0.5'}
+        title={`Hosted (${hosted.length})`}
+      >
         {hosted.map(h => (
-          <CardView key={h.instanceId} card={h} size="fit-sm" notInstalled onInspect={onInspect} isFaceDown={faceDown} canPeek={canSeeSecrets} typeIcons />
+          <CardView
+            key={h.instanceId}
+            card={h}
+            size={grid ? 'fit-xs' : 'fit-sm'}
+            notInstalled
+            onInspect={onInspect}
+            isFaceDown={faceDown}
+            canPeek={canSeeSecrets}
+            typeIcons
+          />
         ))}
       </div>
     </div>
   );
 };
 
-/** Width weight of a rig bucket so wide multi-bucket rows share horizontal space proportionally (hosted cards add a fit-sm column). */
+/** Width weight of a rig bucket so wide multi-bucket rows share horizontal space proportionally (hosted cards sit in a fit-sm column or 2-row fit-xs grid). */
 function bucketWeight(cards: CardInstance[]): number {
-  return cards.reduce((sum, c) => sum + ((c.hostedCards?.length ?? 0) > 0 ? 1.65 : 1), 0);
+  return cards.reduce((sum, c) => {
+    const n = c.hostedCards?.length ?? 0;
+    if (n === 0) return sum + 1;
+    if (n === 1) return sum + 1.65;
+    return sum + 1 + Math.ceil(n / 2) * 0.52;
+  }, 0);
 }
 
 const Row: React.FC<{

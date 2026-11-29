@@ -312,6 +312,7 @@
 /* Cards follow the area's animated size directly: a width transition of their own would lag it and skew the fit measurement */
 .auto-fit-area .card-fit,
 .auto-fit-area .card-fit-sm,
+.auto-fit-area .card-fit-xs,
 .auto-fit-area .card-sideways {
   transition-property: color, background-color, border-color, box-shadow, opacity, transform, filter !important;
 }
@@ -353,6 +354,12 @@
   width: calc(var(--card-w) * 0.62);
   height: calc(var(--card-h) * 0.62);
   font-size: 10px;
+}
+/* Two hosted cards stacked in a 2-row grid beside their host match the host card's exact height */
+.card-fit-xs {
+  width: calc(var(--card-w) * 0.49);
+  height: calc(var(--card-h) * 0.49);
+  font-size: 9px;
 }
 /* A card lying sideways (ice): the box is the card turned 90 degrees */
 .card-sideways {

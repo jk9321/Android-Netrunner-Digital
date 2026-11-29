@@ -532,6 +532,16 @@ describe('UI component smoke renders', () => {
     const multiRigHtml = renderToStaticMarkup(<RigView rig={state.runner.rig} />);
     expect(multiRigHtml).toContain('--rig-wide-grow:1.65');
     expect(multiRigHtml).toContain('--rig-wide-grow:1');
+    expect(multiRigHtml).toContain('card-fit-sm');
+
+    // 2+ hosted cards (e.g. Madani with 4 hosted cards) switch to a 2-row fit-xs grid flush with host height
+    const hw = state.runner.stack.pop()!;
+    hw.hostedCards = [state.runner.stack.pop()!, state.runner.stack.pop()!, state.runner.stack.pop()!, state.runner.stack.pop()!];
+    state.runner.rig.hardware.push(hw);
+    const gridRigHtml = renderToStaticMarkup(<RigView rig={state.runner.rig} />);
+    expect(gridRigHtml).toContain('grid-rows-2 grid-flow-col');
+    expect(gridRigHtml).toContain('card-fit-xs');
+    expect(gridRigHtml).toContain('--rig-wide-grow:2.04');
   });
 
   it('ActionBars splits common click actions + Play/End Turn into dock and contextual pickers into sidebar', () => {
