@@ -167,6 +167,7 @@ export function GameHeader({
           <BugReportButton
             screen="game"
             textFrom="xl"
+            themeSide={themeSide}
             game={config ? () => ({ config, state: liveStateFor(config.seed) ?? state, table: savedTableFor(config.seed) }) : undefined}
             online={online ? { code: online.code, token: online.token } : undefined}
           />
@@ -205,7 +206,7 @@ export function GameHeader({
             </span>
           )}
           <div className="hidden md:block min-w-0 overflow-hidden">
-            <PhaseTracker state={state} />
+            <PhaseTracker state={state} themeSide={themeSide} />
           </div>
           {online && <OnlineMarks online={online} />}
         </div>
@@ -282,10 +283,14 @@ export function GameHeader({
         aria-expanded={mobileMenuOpen}
         aria-label="Open game menu"
         data-testid="mobile-menu-button"
-        className={`lg:hidden p-1.5 ${btnRadius} border border-b-2 active:translate-y-[1px] active:border-b-[1px] transition-all shrink-0 ${
+        className={`lg:hidden p-1.5 ${btnRadius} border active:translate-y-[1px] transition-all shrink-0 ${
           mobileMenuOpen
-            ? 'bg-slate-800 text-cyan-300 border-cyan-500/80 border-b-cyan-400'
-            : 'bg-gradient-to-b from-slate-900 to-slate-950 hover:bg-slate-800 text-slate-300 hover:text-white border-slate-700/80 border-b-slate-600'
+            ? isCorpTheme
+              ? 'bg-sky-400/15 text-sky-200 border-sky-400/60'
+              : 'bg-slate-800 text-cyan-300 border-cyan-500/80 border-b-2 border-b-cyan-400 active:border-b-[1px]'
+            : isCorpTheme
+              ? 'bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white border-sky-300/20'
+              : 'bg-gradient-to-b from-slate-900 to-slate-950 hover:bg-slate-800 text-slate-300 hover:text-white border-slate-700/80 border-b-2 border-b-slate-600 active:border-b-[1px]'
         }`}
         title="Menu & Settings"
       >
@@ -300,6 +305,7 @@ export function GameHeader({
           onCardSize={handleCardSize}
           autoFit={autoFit}
           onToggleAutoFit={toggleAutoFit}
+          themeSide={themeSide}
         />
 
         <ViewModeControl
@@ -309,6 +315,7 @@ export function GameHeader({
           humanSide={humanSide}
           viewMode={viewMode}
           onViewMode={onViewMode}
+          themeSide={themeSide}
         />
 
         <button
@@ -366,9 +373,10 @@ export function GameHeader({
                 onAnimationsChange={handleAnimationsChange}
                 flipHotseatBoards={showHotseatFlip ? flipHotseatBoards : undefined}
                 onFlipHotseatBoardsChange={showHotseatFlip ? handleFlipHotseatChange : undefined}
+                themeSide={themeSide}
               />
               <AutoPayCheckbox />
-              {config?.ai && <AiSpeedControl variant="desktop" />}
+              {config?.ai && <AiSpeedControl variant="desktop" themeSide={themeSide} />}
             </div>,
             document.body,
           )}

@@ -43,19 +43,30 @@ export const CreditHoldBar: React.FC<CreditHoldBarProps> = ({ state, side, onAct
   // A held (uncommitted) choice is open: a toggle would commit it and lose its Cancel
   if (cards.length === 0 || seat.cancel) return null;
   const manual = mode === 'manual';
+  const isCorp = side === 'corp';
   const example = cardDef(cards[0]).title;
   return (
-    <div className="flex flex-col gap-1.5" data-testid={`credit-hold-bar-${side}`}>
+    <div className={`flex flex-col gap-1.5 ${isCorp ? 'font-corp' : ''}`} data-testid={`credit-hold-bar-${side}`}>
     <TipBanner tipId="creditHold" testId="credit-hold-tip">
       payments spend hosted credits (like {example}) before your credit pool.
       To keep a card&apos;s credits for something else, click its button below: your pool pays first and that card only covers the rest. Or set Pay to Manual to choose where each payment comes from.
     </TipBanner>
     <div className="flex items-center gap-1.5 flex-wrap">
-      <span className={`text-xs font-bold font-mono uppercase mr-1 ${side === 'corp' ? 'text-cyan-400' : 'text-pink-400'}`}>Hosted credits:</span>
+      <span className={`text-xs mr-1 ${isCorp ? 'font-semibold text-sky-300' : 'font-bold font-mono uppercase text-pink-400'}`}>Hosted credits:</span>
       <button
         type="button"
         onClick={() => setPaymentMode(manual ? 'auto' : 'manual')}
-        className={`px-2 py-1 text-[12px] font-bold rounded-[2px] border ${manual ? 'border-amber-500/80 text-amber-200 bg-amber-950/50' : 'border-slate-600 text-slate-300 bg-slate-900/60'}`}
+        className={`px-2 py-1 text-[12px] border transition-colors ${
+          isCorp ? 'rounded-[7px] font-semibold' : 'rounded-[2px] font-bold'
+        } ${
+          manual
+            ? isCorp
+              ? 'border-amber-400/50 text-amber-200 bg-amber-500/15'
+              : 'border-amber-500/80 text-amber-200 bg-amber-950/50'
+            : isCorp
+              ? 'border-sky-300/25 text-slate-200 bg-white/[0.05] hover:bg-white/[0.1]'
+              : 'border-slate-600 text-slate-300 bg-slate-900/60'
+        }`}
         title={`${PAYMENT_MODE_LABELS[mode].title} Click to switch to ${manual ? 'Auto' : 'Manual'}.`}
         aria-pressed={manual}
         data-testid={`payment-mode-${side}`}
@@ -69,8 +80,16 @@ export const CreditHoldBar: React.FC<CreditHoldBarProps> = ({ state, side, onAct
           <button
             key={card.instanceId}
             onClick={() => onAction({ type: 'SET_CREDIT_HOLD', player: side, cardInstanceId: card.instanceId, hold: !held })}
-            className={`px-2 py-1 text-[12px] font-bold rounded-[2px] border inline-flex items-center gap-1.5 ${
-              held ? 'border-amber-500/80 text-amber-200 bg-amber-950/50' : 'border-slate-600 text-slate-200 bg-slate-900/60'
+            className={`px-2 py-1 text-[12px] border inline-flex items-center gap-1.5 transition-colors ${
+              isCorp ? 'rounded-[7px] font-semibold' : 'rounded-[2px] font-bold'
+            } ${
+              held
+                ? isCorp
+                  ? 'border-amber-400/50 text-amber-200 bg-amber-500/15'
+                  : 'border-amber-500/80 text-amber-200 bg-amber-950/50'
+                : isCorp
+                  ? 'border-sky-300/25 text-slate-200 bg-white/[0.05] hover:bg-white/[0.1]'
+                  : 'border-slate-600 text-slate-200 bg-slate-900/60'
             }`}
             title={held ? 'Payments use your credit pool first and these credits only if needed. Click to spend them first again.' : 'Payments spend these credits first. Click to save them: your pool pays first.'}
             aria-pressed={held}

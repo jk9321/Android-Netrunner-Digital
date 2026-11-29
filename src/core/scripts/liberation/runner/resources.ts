@@ -206,7 +206,7 @@ export const arruaceiras: CardScript = {
       resolve: ({ state }) => {
         const ice = encounteredIce(state);
         if (!ice || iceStrength(state, ice) > 0) return;
-        runnerTrashInstalledCorpCard(state, ice);
+        runnerTrashInstalledCorpCard(state, ice, 'Arruaceiras Crew');
         // The encounter ends with the ice gone; the run goes on from the Movement Phase
         if (state.activeRun) {
           state.activeRun.icePassed += 1;

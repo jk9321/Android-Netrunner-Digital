@@ -13,14 +13,17 @@ interface BugReportButtonProps {
   online?: { code: string; token: string };
   /** Hide the "Report a bug" text below this width; the icon always shows. */
   textFrom?: 'always' | 'xl';
+  /** Chrome theme: sleek Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
+  themeSide?: 'corp' | 'runner';
   className?: string;
 }
 
 type Status = { kind: 'editing' } | { kind: 'sending' } | { kind: 'sent' } | { kind: 'error'; message: string };
 
 /** The "Report a bug" button and its small form. Shown on every screen next to the title. */
-export function BugReportButton({ screen, game, crash, online, textFrom = 'always', className = '' }: BugReportButtonProps) {
+export function BugReportButton({ screen, game, crash, online, textFrom = 'always', themeSide = 'runner', className = '' }: BugReportButtonProps) {
   const [open, setOpen] = useState(false);
+  const isCorpTheme = themeSide === 'corp';
   return (
     <>
       <button
@@ -29,7 +32,11 @@ export function BugReportButton({ screen, game, crash, online, textFrom = 'alway
         data-testid="report-bug"
         title="Report a bug"
         aria-label="Report a bug"
-        className={`shrink-0 inline-flex items-center gap-1.5 px-2 py-1 rounded-[2px] border border-slate-700/80 border-b-2 border-b-slate-600 bg-gradient-to-b from-slate-900 to-slate-950 text-slate-400 hover:text-amber-300 hover:border-amber-500/70 text-[11px] font-bold whitespace-nowrap transition-all active:translate-y-[1px] active:border-b-[1px] ${className}`}
+        className={`shrink-0 inline-flex items-center gap-1.5 px-2 py-1 text-[11px] whitespace-nowrap transition-all active:translate-y-[1px] ${
+          isCorpTheme
+            ? 'rounded-[8px] border border-sky-300/20 bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-amber-300 hover:border-amber-400/50 font-corp font-semibold'
+            : 'rounded-[2px] border border-slate-700/80 border-b-2 border-b-slate-600 bg-gradient-to-b from-slate-900 to-slate-950 text-slate-400 hover:text-amber-300 hover:border-amber-500/70 font-bold active:border-b-[1px]'
+        } ${className}`}
       >
         <Bug className="w-3.5 h-3.5" />
         <span className={textFrom === 'xl' ? 'hidden xl:inline' : ''}>Report a bug</span>

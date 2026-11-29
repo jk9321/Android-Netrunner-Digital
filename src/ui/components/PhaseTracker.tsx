@@ -1,5 +1,6 @@
 import React from 'react';
 import { GameState, RunPhase } from '../../core/types/state';
+import type { SideCode } from '../../core';
 
 const RUN_STEPS: { label: string; phases: RunPhase[] }[] = [
   { label: 'Approach', phases: ['initiation', 'approach_ice'] },
@@ -14,10 +15,15 @@ const RUN_STEPS: { label: string; phases: RunPhase[] }[] = [
  * action, discard; Runner: action, discard), or during a run its steps,
  * with the current one lit.
  */
-export const PhaseTracker: React.FC<{ state: GameState }> = ({ state }) => {
+export const PhaseTracker: React.FC<{ state: GameState; themeSide?: SideCode }> = ({ state, themeSide = 'runner' }) => {
   const { activePlayer: side, activeRun: run, turnStep, turnNumber, winner } = state;
   const corp = side === 'corp';
-  const lit = corp ? 'bg-cyan-500 text-black' : 'bg-pink-600 text-white';
+  const isCorpTheme = themeSide === 'corp';
+  const lit = corp
+    ? isCorpTheme
+      ? 'bg-sky-400 text-slate-950'
+      : 'bg-cyan-500 text-black'
+    : 'bg-pink-600 text-white';
 
   let title: string;
   let steps: string[];
@@ -39,19 +45,21 @@ export const PhaseTracker: React.FC<{ state: GameState }> = ({ state }) => {
 
   return (
     <div
-      className={`flex items-center gap-1 text-[11px] font-mono font-bold uppercase whitespace-nowrap border rounded-[2px] px-1.5 py-0.5 bg-[#05080e] ${
-        corp ? 'border-cyan-800' : 'border-pink-800'
+      className={`flex items-center gap-1 text-[11px] whitespace-nowrap border py-0.5 ${
+        isCorpTheme
+          ? `rounded-full px-2.5 font-corp font-semibold tabular-nums bg-white/[0.03] ${corp ? 'border-sky-400/35' : 'border-rose-400/35'}`
+          : `rounded-[2px] px-1.5 font-mono font-bold uppercase bg-[#05080e] ${corp ? 'border-cyan-800' : 'border-pink-800'}`
       }`}
       data-testid="phase-tracker"
     >
-      <span className={corp ? 'text-cyan-300' : 'text-pink-300'}>{title}</span>
+      <span className={corp ? (isCorpTheme ? 'text-sky-300' : 'text-cyan-300') : isCorpTheme ? 'text-rose-300' : 'text-pink-300'}>{title}</span>
       {steps.map(step => {
         const isCurrent = step === current;
         return (
           <React.Fragment key={step}>
             <span className={isCurrent ? 'text-slate-600' : 'hidden 2xl:inline text-slate-600'}>›</span>
             <span
-              className={`px-1 rounded-[1px] ${isCurrent ? lit : 'hidden 2xl:inline text-slate-500'}`}
+              className={`${isCorpTheme ? 'px-1.5 rounded-full' : 'px-1 rounded-[1px]'} ${isCurrent ? lit : 'hidden 2xl:inline text-slate-500'}`}
               aria-current={isCurrent ? 'step' : undefined}
             >
               {step}
