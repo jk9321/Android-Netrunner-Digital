@@ -49,9 +49,17 @@ describe('HoldFacts.approach (R-10d)', () => {
     return p && p.kind === 'effect_choice' && p.source.cardCode === code ? p : undefined;
   }
 
-  it.each(TOLLS.map(([code]) => code))('%s: the engine offers exactly the ids prompts.ts maps, and end (corpCards.ts manegarmFlow)', code => {
+  // The ruling of 2026-11-29 01:45Z (X-04, rule 1.16.1: an option the player cannot pay is not offered): the flow offers
+  // `end` always and only ids prompts.ts maps, each non-end id an `unless` key; an option it cannot pay is dropped, and
+  // prompts.ts's answer chooses among those offered (tests/runnerRc1Pins.test.ts R-14m: clicks dropped, pay or end)
+  it.each(TOLLS.map(([code]) => code))('%s: the engine offers end always and only the ids prompts.ts maps, an unpayable one dropped (corpCards.ts manegarmFlow)', code => {
     const u = CARDS[code].holdFacts!.approach!.unless!;
     const all = approachPrompt(code, u.clicks! + 1, u.credits!);
+    for (const p of [all, approachPrompt(code, u.clicks! + 1, u.credits! - 1), approachPrompt(code, u.clicks!, u.credits! - 1)]) {
+      const ids = p?.options.map(o => o.id) ?? [];
+      expect(ids).toContain('end');
+      for (const id of ids) if (id !== 'end') expect(Object.keys(u)).toContain(APPROACH_OPTIONS[id]);
+    }
     expect(all?.options.map(o => o.id).sort()).toEqual([...Object.keys(APPROACH_OPTIONS), 'end'].sort());
     // Each id pays the alternative it names: with neither, only the end is offered
     expect(approachPrompt(code, u.clicks! + 1, u.credits! - 1)?.options.map(o => o.id).sort()).toEqual(['clicks', 'end']);
