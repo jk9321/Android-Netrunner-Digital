@@ -65,6 +65,7 @@ let buses: StemBuses | null = null;
 
 let isPlaying = false;
 let timerId: number | null = null;
+let suspendTimerId: number | null = null;
 let nextStepTime = 0;
 let currentStep = 0; // 0 .. (activeTrack.bars.length * 16 - 1)
 let pendingResetAtBarBoundary = false;
@@ -178,27 +179,72 @@ function isTabVisible(): boolean {
   return !document.hidden;
 }
 
+/** True only when music should actively schedule and synthesize audio. */
+function shouldRunAudio(): boolean {
+  return isPlaying && !isGameOver && musicEnabled() && isTabVisible();
+}
+
+function haltSchedulerAndSuspend(): void {
+  if (timerId !== null) {
+    window.clearInterval(timerId);
+    timerId = null;
+  }
+  if (ctx && masterGain) {
+    const now = ctx.currentTime;
+    masterGain.gain.cancelScheduledValues(now);
+    masterGain.gain.setTargetAtTime(0.0001, now, 0.05);
+    if (suspendTimerId !== null) {
+      window.clearTimeout(suspendTimerId);
+    }
+    // Let the short fade finish, then suspend the native audio render thread so idle costs 0% CPU
+    suspendTimerId = window.setTimeout(() => {
+      suspendTimerId = null;
+      if (!shouldRunAudio() && ctx && ctx.state === 'running' && typeof ctx.suspend === 'function') {
+        void ctx.suspend();
+      }
+    }, 180);
+  }
+}
+
+function syncAudioLifecycle(): void {
+  if (!shouldRunAudio()) {
+    haltSchedulerAndSuspend();
+    return;
+  }
+
+  if (suspendTimerId !== null) {
+    window.clearTimeout(suspendTimerId);
+    suspendTimerId = null;
+  }
+
+  const ac = audio();
+  if (!ac || !masterGain) return;
+
+  const now = ac.currentTime;
+  masterGain.gain.cancelScheduledValues(now);
+  masterGain.gain.setTargetAtTime(musicVolume(), now, 0.05);
+  updateLayerGains();
+
+  if (timerId === null) {
+    nextStepTime = now + 0.05;
+    timerId = window.setInterval(stepScheduler, 25);
+  }
+}
+
 function applyMuteState(): void {
-  if (!ctx || !masterGain) return;
-  const shouldPlay = musicEnabled() && isTabVisible();
-  const target = shouldPlay ? musicVolume() : 0.0001;
-  masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.05);
+  syncAudioLifecycle();
 }
 
 function applyVolume(): void {
-  if (!ctx || !masterGain || !musicEnabled() || !isTabVisible()) return;
-  masterGain.gain.setTargetAtTime(musicVolume(), ctx.currentTime, 0.05);
+  if (!ctx || !masterGain || !shouldRunAudio()) return;
+  const now = ctx.currentTime;
+  masterGain.gain.cancelScheduledValues(now);
+  masterGain.gain.setTargetAtTime(musicVolume(), now, 0.05);
 }
 
 function handleVisibilityChange(): void {
   if (typeof document === 'undefined') return;
-  if (!document.hidden && ctx) {
-    nextStepTime = ctx.currentTime + 0.05;
-    if (ctx.state === 'suspended') {
-      void ctx.resume();
-    }
-  }
-  applyMuteState();
+  syncAudioLifecycle();
 }
 
 if (typeof document !== 'undefined') {
@@ -269,6 +315,10 @@ function updateLayerGains(): void {
 }
 
 function stepScheduler(): void {
+  if (!shouldRunAudio()) {
+    haltSchedulerAndSuspend();
+    return;
+  }
   const ac = audio();
   if (!ac || !buses) return;
 
@@ -313,30 +363,19 @@ export function startMusic(side: SideCode = 'runner'): void {
   currentSide = side;
   const wasPlaying = isPlaying;
   resolveTrackForSide(side, !wasPlaying);
-  const ac = audio();
-  if (!ac) return;
-
-  if (!isPlaying) {
-    isPlaying = true;
+  isPlaying = true;
+  if (!wasPlaying) {
     currentStep = 0;
     pendingResetAtBarBoundary = false;
-    nextStepTime = ac.currentTime + 0.05;
-    timerId = window.setInterval(stepScheduler, 25);
   }
-  applyMuteState();
-  updateLayerGains();
+  // If muted or hidden, stays logically playing with 0 CPU until unmuted/visible
+  syncAudioLifecycle();
 }
 
 export function stopMusic(): void {
-  if (timerId !== null) {
-    window.clearInterval(timerId);
-    timerId = null;
-  }
   isPlaying = false;
   pendingResetAtBarBoundary = false;
-  if (ctx && masterGain) {
-    masterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.08);
-  }
+  haltSchedulerAndSuspend();
 }
 
 export function updateMusic(state: GameState, activeSide: SideCode | null): void {
@@ -352,7 +391,7 @@ export function updateMusic(state: GameState, activeSide: SideCode | null): void
       currentStep = 0;
       pendingResetAtBarBoundary = false;
     }
-    updateLayerGains();
+    syncAudioLifecycle();
   } else if (!isGameOver) {
     startMusic(currentSide);
   }

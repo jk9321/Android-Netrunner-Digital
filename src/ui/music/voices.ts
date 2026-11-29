@@ -265,18 +265,27 @@ export function playClockTick(
   osc.stop(time + 0.025);
 }
 
+const noiseBuffers = new WeakMap<AudioContext, AudioBuffer>();
+
+function getNoiseBuffer(ac: AudioContext): AudioBuffer {
+  const cached = noiseBuffers.get(ac);
+  if (cached) return cached;
+  const len = Math.max(1, Math.floor(ac.sampleRate * 0.25));
+  const buffer = ac.createBuffer(1, len, ac.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  noiseBuffers.set(ac, buffer);
+  return buffer;
+}
+
 export function playNoiseTick(
   ac: AudioContext,
   time: number,
   destNode: AudioNode,
   vol = 0.04,
 ): void {
-  const buffer = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.03), ac.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-
   const noise = ac.createBufferSource();
-  noise.buffer = buffer;
+  noise.buffer = getNoiseBuffer(ac);
 
   const filter = ac.createBiquadFilter();
   filter.type = 'highpass';
@@ -287,7 +296,8 @@ export function playNoiseTick(
   gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.028);
 
   noise.connect(filter).connect(gain).connect(destNode);
-  noise.start(time);
+  noise.onended = () => gain.disconnect();
+  noise.start(time, 0, 0.035);
 }
 
 /** Airy, clear mid-register glass pad designed to read cleanly on laptop speakers. */
@@ -616,13 +626,8 @@ export function playPunkSnare(
   destNode: AudioNode,
   vol = 0.17,
 ): void {
-  const len = Math.floor(ac.sampleRate * 0.12);
-  const buffer = ac.createBuffer(1, len, ac.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-
   const noise = ac.createBufferSource();
-  noise.buffer = buffer;
+  noise.buffer = getNoiseBuffer(ac);
 
   const bp = ac.createBiquadFilter();
   bp.type = 'bandpass';
@@ -634,7 +639,8 @@ export function playPunkSnare(
   nGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.11);
 
   noise.connect(bp).connect(nGain).connect(destNode);
-  noise.start(time);
+  noise.onended = () => nGain.disconnect();
+  noise.start(time, 0, 0.12);
 
   const shell = ac.createOscillator();
   const sGain = ac.createGain();
@@ -644,6 +650,7 @@ export function playPunkSnare(
   sGain.gain.setValueAtTime(vol * 0.7, time);
   sGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.065);
   shell.connect(sGain).connect(destNode);
+  shell.onended = () => sGain.disconnect();
   shell.start(time);
   shell.stop(time + 0.075);
 }
@@ -805,13 +812,8 @@ export function playNbnClap(
   destNode: AudioNode,
   vol = 0.12,
 ): void {
-  const len = Math.floor(ac.sampleRate * 0.09);
-  const buffer = ac.createBuffer(1, len, ac.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-
   const noise = ac.createBufferSource();
-  noise.buffer = buffer;
+  noise.buffer = getNoiseBuffer(ac);
 
   const bp = ac.createBiquadFilter();
   bp.type = 'bandpass';
@@ -824,7 +826,197 @@ export function playNbnClap(
 
   noise.connect(bp).connect(gain).connect(destNode);
   noise.onended = () => gain.disconnect();
-  noise.start(time);
+  noise.start(time, 0, 0.09);
+}
+
+/** Warm Fender Rhodes electric-piano chord with gentle bell-tine transient. */
+export function playRhodesChord(
+  ac: AudioContext,
+  freqs: readonly number[],
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  vol = 0.042,
+): void {
+  freqs.forEach((f, i) => {
+    const body = ac.createOscillator();
+    const bGain = ac.createGain();
+    body.type = 'sine';
+    body.frequency.setValueAtTime(f, time);
+    body.detune.setValueAtTime(i % 2 === 0 ? -3 : 3, time);
+
+    bGain.gain.setValueAtTime(0.0001, time);
+    bGain.gain.linearRampToValueAtTime(vol, time + 0.014);
+    bGain.gain.exponentialRampToValueAtTime(vol * 0.42, time + dur * 0.45);
+    bGain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+    body.connect(bGain).connect(destNode);
+    body.onended = () => bGain.disconnect();
+    body.start(time);
+    body.stop(time + dur + 0.04);
+
+    // Classic Rhodes metallic tine attack on upper voicings
+    if (i >= 1) {
+      const tine = ac.createOscillator();
+      const tGain = ac.createGain();
+      tine.type = 'triangle';
+      tine.frequency.setValueAtTime(f * 3.0, time);
+      tGain.gain.setValueAtTime(0.0001, time);
+      tGain.gain.linearRampToValueAtTime(vol * 0.22, time + 0.006);
+      tGain.gain.exponentialRampToValueAtTime(0.0001, time + Math.min(0.16, dur * 0.35));
+      tine.connect(tGain).connect(destNode);
+      tine.onended = () => tGain.disconnect();
+      tine.start(time);
+      tine.stop(time + 0.18);
+    }
+  });
+}
+
+/** Soft brushed jazz hi-hat whisper for noir groove texture. */
+export function playBrushedHat(
+  ac: AudioContext,
+  time: number,
+  destNode: AudioNode,
+  vol = 0.028,
+  open = false,
+): void {
+  const dur = open ? 0.13 : 0.045;
+  const noise = ac.createBufferSource();
+  noise.buffer = getNoiseBuffer(ac);
+
+  const hp = ac.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.setValueAtTime(open ? 6200 : 7600, time);
+
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(0.0001, time);
+  gain.gain.linearRampToValueAtTime(vol, time + 0.005);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  noise.connect(hp).connect(gain).connect(destNode);
+  noise.onended = () => gain.disconnect();
+  noise.start(time, 0, dur + 0.01);
+}
+
+/** Woody, slinky fretless/upright noir bass with warm midrange pluck. */
+export function playNoirBass(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  accent = false,
+): void {
+  const fund = ac.createOscillator();
+  const wood = ac.createOscillator();
+  const filter = ac.createBiquadFilter();
+  const gain = ac.createGain();
+
+  fund.type = 'triangle';
+  fund.frequency.setValueAtTime(freq, time);
+
+  wood.type = 'sine';
+  wood.frequency.setValueAtTime(freq * 2.0, time);
+
+  filter.type = 'lowpass';
+  filter.Q.value = 1.5;
+  filter.frequency.setValueAtTime(accent ? 760 : 540, time);
+  filter.frequency.exponentialRampToValueAtTime(190, time + dur);
+
+  const fGain = ac.createGain();
+  fGain.gain.value = 0.88;
+  const wGain = ac.createGain();
+  wGain.gain.value = 0.42;
+
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(accent ? 0.24 : 0.2, time + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  fund.connect(fGain).connect(filter);
+  wood.connect(wGain).connect(filter);
+  filter.connect(gain).connect(destNode);
+
+  fund.onended = () => gain.disconnect();
+  fund.start(time);
+  wood.start(time);
+  fund.stop(time + dur + 0.025);
+  wood.stop(time + dur + 0.025);
+}
+
+/** Silky muted-brass / noir spy lead with subtle expressive vibrato. */
+export function playNoirLead(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  vol = 0.115,
+): void {
+  const osc = ac.createOscillator();
+  const lfo = ac.createOscillator();
+  const lfoDepth = ac.createGain();
+  const filter = ac.createBiquadFilter();
+  const gain = ac.createGain();
+
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(freq * 0.992, time);
+  osc.frequency.exponentialRampToValueAtTime(freq, time + 0.035);
+
+  lfo.type = 'sine';
+  lfo.frequency.setValueAtTime(5.4, time);
+  lfoDepth.gain.setValueAtTime(0, time);
+  lfoDepth.gain.linearRampToValueAtTime(freq * 0.007, time + Math.min(0.16, dur * 0.5));
+  lfo.connect(lfoDepth).connect(osc.frequency);
+
+  filter.type = 'lowpass';
+  filter.Q.value = 1.6;
+  filter.frequency.setValueAtTime(1100, time);
+  filter.frequency.linearRampToValueAtTime(2100, time + Math.min(0.12, dur * 0.35));
+  filter.frequency.exponentialRampToValueAtTime(850, time + dur);
+
+  gain.gain.setValueAtTime(0.0001, time);
+  gain.gain.linearRampToValueAtTime(vol, time + 0.028);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  osc.connect(filter).connect(gain).connect(destNode);
+  osc.onended = () => gain.disconnect();
+  osc.start(time);
+  lfo.start(time);
+  osc.stop(time + dur + 0.03);
+  lfo.stop(time + dur + 0.03);
+}
+
+/** Crisp woody rimshot click for slick noir heist breakbeat climax. */
+export function playRimshot(
+  ac: AudioContext,
+  time: number,
+  destNode: AudioNode,
+  vol = 0.14,
+): void {
+  const click = ac.createOscillator();
+  const cGain = ac.createGain();
+  click.type = 'triangle';
+  click.frequency.setValueAtTime(920, time);
+  click.frequency.exponentialRampToValueAtTime(340, time + 0.025);
+  cGain.gain.setValueAtTime(vol, time);
+  cGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.035);
+  click.connect(cGain).connect(destNode);
+  click.onended = () => cGain.disconnect();
+  click.start(time);
+  click.stop(time + 0.04);
+
+  const noise = ac.createBufferSource();
+  noise.buffer = getNoiseBuffer(ac);
+  const bp = ac.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(2800, time);
+  bp.Q.value = 1.8;
+  const nGain = ac.createGain();
+  nGain.gain.setValueAtTime(vol * 0.55, time);
+  nGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
+  noise.connect(bp).connect(nGain).connect(destNode);
+  noise.onended = () => nGain.disconnect();
+  noise.start(time, 0, 0.05);
 }
 
 

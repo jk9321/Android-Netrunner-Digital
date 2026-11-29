@@ -231,5 +231,29 @@ describe('music tracks and 8-bar progressions', () => {
     // 5-5 tight endgame: both alarm and climax kick engage
     expect(activeLayersForScores(5, 5)).toMatchObject({ oppAlarm: true, climax: true });
   });
+
+  it('does not create an AudioContext or start a scheduler timer while muted', () => {
+    const store = new Map<string, string>([['netrunner.music', 'off']]);
+    const audioCtor = vi.fn();
+    const setIntervalSpy = vi.fn();
+    vi.stubGlobal('window', {
+      localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) },
+      AudioContext: audioCtor,
+      setInterval: setIntervalSpy,
+      clearInterval: vi.fn(),
+      setTimeout: vi.fn(),
+      clearTimeout: vi.fn(),
+    });
+    try {
+      stopMusic();
+      setMusicEnabled(false);
+      startMusic('runner');
+      expect(audioCtor).not.toHaveBeenCalled();
+      expect(setIntervalSpy).not.toHaveBeenCalled();
+    } finally {
+      stopMusic();
+      vi.unstubAllGlobals();
+    }
+  });
 });
 

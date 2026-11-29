@@ -3,6 +3,7 @@ import type { ChordBar, MusicTrack } from './types';
 import {
   playAlarmSynth,
   playBass,
+  playBrushedHat,
   playClockTick,
   playCorpMoogBass,
   playEvolvingChord,
@@ -15,12 +16,16 @@ import {
   playNbnJingleLead,
   playNbnSynthBass,
   playNbnTickerBlip,
+  playNoirBass,
+  playNoirLead,
   playNoiseTick,
   playPluck,
   playPunkFuzzBass,
   playPunkFuzzLead,
   playPunkPowerChord,
   playPunkSnare,
+  playRhodesChord,
+  playRimshot,
   playTamedAcidSaw,
   playTamedBreachLead,
   playZenBell,
@@ -504,7 +509,104 @@ const CORP_NBN: MusicTrack = {
   },
 };
 
-export const RUNNER_TRACKS: readonly MusicTrack[] = [RUNNER_CLASSIC, RUNNER_ANARCH];
+// ==========================================
+// RUNNER CRIMINAL-FLAVORED: "Velvet Heist" (G Dorian Neo-Noir Groove, 8-Bar A/B @ 114 BPM)
+// ==========================================
+const RUNNER_CRIMINAL_BARS: readonly ChordBar[] = [
+  // Section A: slinky Dorian lounge pocket (Gm9 -> C13 -> Gm9 -> D7#9)
+  { name: 'Gm9', notes: [98.00, 146.83, 174.61, 220.00, 233.08], bass: 49.00 },
+  { name: 'C13', notes: [130.81, 164.81, 233.08, 293.66, 440.00], bass: 65.41 },
+  { name: 'Gm9', notes: [98.00, 174.61, 220.00, 233.08, 293.66], bass: 49.00 },
+  { name: 'D7#9', notes: [146.83, 185.00, 261.63, 349.23, 440.00], bass: 73.42 },
+  // Section B: cinematic vault approach -> smoky noir dominant back into Gm9
+  { name: 'Ebmaj9', notes: [155.56, 233.08, 293.66, 349.23, 392.00], bass: 77.78 },
+  { name: 'Dm9', notes: [146.83, 220.00, 261.63, 329.63, 349.23], bass: 73.42 },
+  { name: 'Cm9', notes: [130.81, 196.00, 233.08, 293.66, 311.13], bass: 65.41 },
+  { name: 'D7alt', notes: [146.83, 185.00, 261.63, 311.13, 466.16], bass: 73.42 },
+];
+
+const CRIMINAL_HOOK_A: Readonly<Record<number, number>> = {
+  0: 4,
+  3: 3,
+  6: 2,
+  10: 3,
+  12: 4,
+};
+
+const CRIMINAL_HOOK_B: Readonly<Record<number, number>> = {
+  0: 4,
+  2: 3,
+  4: 4,
+  7: 2,
+  10: 3,
+  12: 4,
+  14: 2,
+};
+
+const RUNNER_CRIMINAL: MusicTrack = {
+  id: 'runner-criminal',
+  name: 'Velvet Heist',
+  side: 'runner',
+  factionFlavor: 'criminal',
+  bpm: 114,
+  bars: RUNNER_CRIMINAL_BARS,
+  scheduleStep({ ac, barIndex, stepInBar, isSectionB, chord, time, barDuration, buses }) {
+    // 1. My Home Stems (Criminal — sleek rain-slicked neo-noir heist)
+    // Pad (0-0): warm Fender Rhodes jazz comping + brushed jazz hi-hat whisper
+    if (stepInBar === 0) {
+      playRhodesChord(ac, chord.notes, time, barDuration * 0.88, buses.pad, 0.044);
+    } else if (stepInBar === 10) {
+      playRhodesChord(ac, chord.notes.slice(1), time, barDuration * 0.34, buses.pad, 0.028);
+    }
+    if (stepInBar === 0 || stepInBar === 6 || stepInBar === 10 || stepInBar === 14) {
+      playBrushedHat(ac, time, buses.pad, stepInBar === 6 ? 0.032 : 0.022, stepInBar === 6);
+    }
+
+    // Bass (Runner >= 3): slinky upright/fretless walking noir bassline
+    if (stepInBar === 0 || stepInBar === 6 || stepInBar === 8 || stepInBar === 11 || stepInBar === 14) {
+      let freq = chord.bass;
+      if (stepInBar === 6) freq = chord.bass * 1.5;
+      else if (stepInBar === 11) freq = chord.bass * 2.0;
+      else if (stepInBar === 14) freq = barIndex === 3 || barIndex === 7 ? chord.bass * 1.5 : chord.bass * 1.335;
+      playNoirBass(ac, freq, time, stepInBar === 0 ? 0.36 : 0.24, buses.bass, stepInBar === 0 || stepInBar === 8);
+    }
+
+    // Lead (Runner >= 5): silky vibrato spy-brass noir melody with cool lounge phrasing
+    const hookMap = isSectionB ? CRIMINAL_HOOK_B : CRIMINAL_HOOK_A;
+    const hookIdx = hookMap[stepInBar];
+    if (hookIdx !== undefined) {
+      const dur = stepInBar === 0 || stepInBar === 12 ? 0.48 : 0.3;
+      playNoirLead(ac, chord.notes[hookIdx] * 2, time, dur, buses.lead, isSectionB ? 0.12 : 0.11);
+    }
+
+    // 2. Opponent Infiltration Stems (Cold Corp vault security closing in on G Dorian)
+    if (stepInBar % 2 === 0) {
+      playClockTick(ac, time, buses.oppTick, 1020, 0.055);
+    }
+    if (stepInBar % 4 === 0) {
+      const corpGlass =
+        barIndex === 4 || barIndex === 5
+          ? [783.99, 932.33, 1046.50, 1174.66] // G5, Bb5, C6, D6
+          : [783.99, 932.33, 1174.66, 1396.91]; // G5, Bb5, D6, F6
+      playPluck(ac, corpGlass[Math.floor(stepInBar / 4) % 4], time, 0.26, buses.oppInfil, 'sine', true);
+    }
+    if (stepInBar % 2 === 1) {
+      const highAlarm = isSectionB ? 932.33 : 587.33; // Bb5 in B, D5 in A
+      const alarmFreq = stepInBar % 4 === 1 ? highAlarm : 783.99; // G5
+      playAlarmSynth(ac, alarmFreq, time, buses.oppAlarm, 1950);
+    }
+
+    // 3. Climax Drums (sleek heist breakbeat kick + crisp woody rimshot on 2 & 4)
+    if (stepInBar === 0 || stepInBar === 6 || stepInBar === 10) {
+      playKick(ac, time, buses.climax, 112, 38);
+    }
+    if (stepInBar === 4 || stepInBar === 12 || ((barIndex === 3 || barIndex === 7) && stepInBar === 15)) {
+      playRimshot(ac, time, buses.climax, stepInBar === 15 ? 0.095 : 0.145);
+    }
+  },
+};
+
+export const RUNNER_TRACKS: readonly MusicTrack[] = [RUNNER_CLASSIC, RUNNER_ANARCH, RUNNER_CRIMINAL];
 export const CORP_TRACKS: readonly MusicTrack[] = [CORP_CLASSIC, CORP_JINTEKI, CORP_NBN];
 export const ALL_TRACKS: readonly MusicTrack[] = [...RUNNER_TRACKS, ...CORP_TRACKS];
 
