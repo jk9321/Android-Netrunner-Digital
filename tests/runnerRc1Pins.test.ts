@@ -6,7 +6,7 @@ import { createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 import { asSide } from '../src/ai/pricing';
-import { answerPrompt } from '../src/ai/prompts';
+import { answerPrompt, walkStepTerms } from '../src/ai/prompts';
 import { RunnerMemory, iceCreditNeed, iceCreditsAhead, runRestWorth, runScore } from '../src/ai/runs';
 import { runWorth } from '../src/ai/runner/read';
 import { runRest } from '../src/ai/runner/inRun';
@@ -332,9 +332,9 @@ describe('R-14j, the O2 red team boards (guards: right on 0b9d44a)', () => {
   // Reader 3 prices each answer's board with evaluate less its ice terms (S4a), and evaluate counts AirbladeX's counters
   // twice (its entry's `runner` hook, counters x counterWorth, and addRigCard's countersWorth): spent to prevent the 3
   // damage it reads -12, against a breach of 11.1, so the walk ended. With the chain fix (the cards a prevention answer
-  // lets through priced by the walk's damage mark, with the draw-back) the prevention prompt's best answer is "prevent 1"
-  // (2 cards lost, drawn back: -6.0 + 8.6) over "prevent 3" (-12.0 + 11.1), so "damage" wins by 0.2. Right answer; the
-  // prevention sub-answer still reads the counters twice (R-143 stays open: with its fix "prevent 3" should win)
+  // lets through priced by the walk's damage mark, with the draw-back) the run term ranks "prevent 1" first at the
+  // prevention prompt (2 cards lost, drawn back: -6.0 + 8.6) over "prevent 3" (-12.0 + 11.1), so "damage" wins by 0.2.
+  // Right answer; the price still reads the counters twice (R-143 stays open, its red test below)
   it('Semak-samun with AirbladeX at grip 2 setup: grip 2, AirbladeX with 3 counters at the prompt', { timeout: 60_000 }, () => {
     const { at } = toSemak(airbladeX);
     expect(at!.runner.grip.length).toBe(2);
@@ -343,6 +343,23 @@ describe('R-14j, the O2 red team boards (guards: right on 0b9d44a)', () => {
   it('Semak-samun with AirbladeX at grip 2 guard: the Runner takes the damage (it continues)', { timeout: 60_000 }, () => {
     const { at, runner } = toSemak(airbladeX);
     expect(runnerAnswer(at!, runner.memory)).toBe('damage');
+  });
+  // R-143's red test (the Runner rework ruling, 2026-11-29 23:01Z): the price reader 3's run term (inRun.ts rest, M1)
+  // gives AirbladeX's prevention answers. "Prevent 3" (O2 probe C2: all 3 prevented) reads AirbladeX's counters twice
+  // (-12.0 + 11.1), so "prevent 1" (-6.0 + 8.6, 2 cards lost and drawn back) ranks first. Turns green with R-143's fix (the
+  // entry hooks). The agent's own answer at that prompt is already "3" (its per-card answer); this is the price
+  it.fails('Semak-samun with AirbladeX at grip 2, R-143: the run term ranks "prevent 3" first at the prevention prompt', { timeout: 60_000 }, () => {
+    const { at, runner } = toSemak(airbladeX);
+    const damage = getLegalActions(at!, 'runner').find(x => x.type === 'RESOLVE_PROMPT' && x.choice.kind === 'effect_choice' && x.choice.optionId === 'damage')!;
+    const next = executeAction(structuredClone(at!), damage);
+    const p = activePrompt(next);
+    expect(p && 'source' in p ? p.source?.cardCode : undefined).toBe('34022');
+    const priced = getLegalActions(next, 'runner').filter(x => x.type === 'RESOLVE_PROMPT').map(x => {
+      const m = executeAction(structuredClone(next), x);
+      const step = R(() => walkStepTerms(next, m));
+      return { id: x.type === 'RESOLVE_PROMPT' && x.choice.kind === 'effect_choice' ? x.choice.optionId : '?', v: step.terms + (R(() => runRest(m, runner.memory, false, step.lost)) ?? 0) };
+    });
+    expect(priced.sort((x, y) => y.v - x.v)[0].id).toBe('3');
   });
 });
 
