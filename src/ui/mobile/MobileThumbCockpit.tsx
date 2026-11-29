@@ -18,6 +18,7 @@ import { CreditIcon, Credits, TagIcon, VirusIcon } from '../components/CreditIco
 import { IceTypeIcons, breakerTypes } from '../components/IceTypeIcons';
 import { WindowBar } from '../components/WindowBar';
 import { legalFor, useSeat } from '../seat';
+import { showConfirm } from '../components/Dialog';
 import type { RunnerInstallFlow } from '../components/ActionBars';
 
 interface MobileThumbCockpitProps {
@@ -99,6 +100,22 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
       : side === 'runner'
         ? { type: 'END_TURN', player: 'runner' }
         : null;
+
+  // Same check as the desktop End Corp Turn button (ActionBars): don't end the turn past a scorable agenda unasked
+  const scorableAgenda = side === 'corp' && !startingCorpTurn && legalFor(seat, 'corp').some(a => a.type === 'SCORE_AGENDA');
+  const endTurn = async (action: GameAction) => {
+    if (
+      scorableAgenda &&
+      !(await showConfirm('You have a fully advanced agenda ready to score. End your turn anyway?', {
+        title: 'Agenda ready to score',
+        confirmLabel: 'End turn anyway',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
+    onAction(action);
+  };
 
   const zeroClicks =
     (side === 'corp' && !startingCorpTurn && state.corp.clicks === 0) ||
@@ -393,7 +410,7 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
         {isActiveTurn && endTurnAction && (
           <button
             type="button"
-            onClick={() => onAction(endTurnAction)}
+            onClick={() => void endTurn(endTurnAction)}
             disabled={!seat.can(endTurnAction)}
             data-testid="end-turn"
             className={`ml-auto ${compact ? 'h-9' : 'h-11'} px-3 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 shadow disabled:opacity-40 ${endBtn} ${
