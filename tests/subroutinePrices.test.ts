@@ -20,7 +20,9 @@ import { FACTS_FILE, GRID_FILE, gridHashes } from '../scripts/runner-rework/s/fi
 const labels = labelSet();
 
 /** Labels whose grid a fault commit changes on purpose (label: the fault). */
-const FAULT_LABELS: Record<string, string> = {};
+const FAULT_LABELS: Record<string, string> = {
+  'Resolve 1 subroutine on another rezzed code gate.': 'R-10c: Mycoweb no longer lends itself its install and rez subroutines (its L1 cells, one Mycoweb: 1.5 -> 0)',
+};
 
 describe('the subroutine price is a table keyed by the facts (S item 1)', () => {
   it('every label of the step 0 set fits exactly one row, the row that names it', () => {

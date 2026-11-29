@@ -92,9 +92,13 @@ export function botulusBreaks(state: GameState, ice: CardInstance): number {
   }, 0);
 }
 
-/** Credits-equivalent cost of letting one subroutine resolve (Infinity: it ends the run). */
-export function subroutineCost(state: GameState, label: string): number {
-  return knownSubroutineCost(state, label) ?? 2;
+/**
+ * Credits-equivalent cost of letting one subroutine resolve (Infinity: it ends the run). `host`: the ice the subroutine
+ * is on, so Mycoweb's "another rezzed code gate" leaves its own host out (R-C1 S fault R-10c; without it, every rezzed
+ * ice of the type lends).
+ */
+export function subroutineCost(state: GameState, label: string, host?: CardInstance): number {
+  return knownSubroutineCost(state, label, host) ?? 2;
 }
 
 /**
@@ -119,7 +123,7 @@ const always = () => true;
  * identical), wrong ones included: a "kept" row keeps a price known to be wrong, with its tracker row. Three keys read
  * the number itself, as the chain's patterns did (tagUnlessPay3/4, gain1/gainN, iceStrength1/2).
  */
-interface SubRow { for: string[]; fits: (f: SubFacts) => boolean; price: (state: GameState, sel: SubSelection) => number | undefined; blocks: (state: GameState, sel: SubSelection) => boolean }
+interface SubRow { for: string[]; fits: (f: SubFacts) => boolean; price: (state: GameState, sel: SubSelection, host?: CardInstance) => number | undefined; blocks: (state: GameState, sel: SubSelection, host?: CardInstance) => boolean }
 /** A label's row and facts; `inner`, a nested cost's ("X unless the Runner pays N"): the row of X's facts. */
 interface SubSelection { row: SubRow; facts: SubFacts; inner?: SubSelection }
 type Effect<K extends SubEffect['kind']> = Extract<SubEffect, { kind: K }>;
@@ -157,11 +161,11 @@ const SUB_ROWS: Record<string, SubRow> = {
   borrow: {
     for: ['Resolve 1 subroutine on a rezzed sentry.', 'Resolve 1 subroutine on another rezzed code gate.'],
     fits: f => plain(f, 'borrow'),
-    price: (state, sel) => {
-      const costs = borrowedSubroutines(state, first(sel.facts, 'borrow').subtype).map(sub => subroutineCost(state, sub.label));
+    price: (state, sel, host) => {
+      const costs = borrowedSubroutines(state, first(sel.facts, 'borrow').subtype, host).map(sub => subroutineCost(state, sub.label));
       return costs.length > 0 ? Math.max(...costs) : 0;
     },
-    blocks: (state, sel) => borrowedSubroutines(state, first(sel.facts, 'borrow').subtype).some(sub => subroutineBlocks(state, sub.label)),
+    blocks: (state, sel, host) => borrowedSubroutines(state, first(sel.facts, 'borrow').subtype, host).some(sub => subroutineBlocks(state, sub.label)),
   },
   // Elevation conditions. Damage that only equals the grip is survived: the Runner is flatlined by more damage than the
   // cards in its grip (rule 10.4.4), so each lethal test is `>`, as in damageWorth. The Runner chooses the damage when
@@ -273,9 +277,9 @@ export const subroutineRowsFor = (label: string): { id: string; for: string[]; f
   Object.entries(SUB_ROWS).map(([id, row]) => ({ id, for: row.for, fits: row.fits(subroutineFacts(label)), selected: subroutineRow(label)?.row === row }));
 
 /** The cost of a subroutine whose facts a row prices, or undefined for facts no row knows (counted as 2). A test checks every pool label has its row. */
-export function knownSubroutineCost(state: GameState, label: string): number | undefined {
+export function knownSubroutineCost(state: GameState, label: string, host?: CardInstance): number | undefined {
   const sel = subroutineRow(label);
-  return sel ? sel.row.price(state, sel) : undefined;
+  return sel ? sel.row.price(state, sel, host) : undefined;
 }
 
 /**
@@ -283,9 +287,9 @@ export function knownSubroutineCost(state: GameState, label: string): number | u
  * out the price (Stage D item 1, brief 4.5: the hold count priced a tag's worth only to learn this): the row's own
  * condition; a label no row knows is priced 2, so it does not block.
  */
-export function subroutineBlocks(state: GameState, label: string): boolean {
+export function subroutineBlocks(state: GameState, label: string, host?: CardInstance): boolean {
   const sel = subroutineRow(label);
-  return sel ? sel.row.blocks(state, sel) : false;
+  return sel ? sel.row.blocks(state, sel, host) : false;
 }
 
 /** The subroutine only ends the run ("End the run."): Banner's barriers (fitsIce allSubsEndTheRun; the encounter's Banner use). */
@@ -294,12 +298,12 @@ export const onlyEndsTheRun = (label: string): boolean => {
   return plain(f, 'endRun') && !first(f, 'endRun').if;
 };
 
-/** Mycoweb's borrowed subroutines: those of the rezzed ice of that type, its own borrowing ones left out. */
-function borrowedSubroutines(state: GameState, type: string): Subroutine[] {
+/** Mycoweb's borrowed subroutines: those of the other rezzed ice of that type (the host left out, as the walk does: hold.ts borrow), their borrowing ones left out. */
+function borrowedSubroutines(state: GameState, type: string, host?: CardInstance): Subroutine[] {
   const t = type.toLowerCase();
   return Object.values(state.corp.servers)
     .flatMap(server => server.ice)
-    .filter(ice => ice.isRezzed && iceSubtypes(ice, state).some(x => x === t))
+    .filter(ice => ice.isRezzed && ice.instanceId !== host?.instanceId && iceSubtypes(ice, state).some(x => x === t))
     .flatMap(ice => iceSubroutines(state, ice).filter(sub => !subroutineFacts(sub.label).does.some(e => e.kind === 'borrow')));
 }
 
@@ -817,7 +821,7 @@ export function tankDamage(state: GameState, subs: readonly { label: string; i: 
 
 function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
   // Botulus breaks the worst subroutines for free; the rest are tanked or broken
-  const priced = plannedSubroutines(state, ice).map((s, i) => ({ cost: subroutineCost(state, s.label), label: s.label, i })).sort((a, b) => b.cost - a.cost);
+  const priced = plannedSubroutines(state, ice).map((s, i) => ({ cost: subroutineCost(state, s.label, ice), label: s.label, i })).sort((a, b) => b.cost - a.cost);
   const kept = priced.slice(botulusBreaks(state, ice));
   const subs = kept.map(p => p.cost);
   // Funhouse: take a tag or the run ends. Its entry's holdFacts.encounter (the walk reads it too), in this shape only: the run ends unless N tags, no threat line
@@ -858,7 +862,7 @@ export function iceCreditNeed(state: GameState, ice: CardInstance, broken: boole
 // (tests/subroutineFacts.test.ts)
 function plainCreditNeed(state: GameState, ice: CardInstance, broken: boolean[] = []): number {
   const subs = plannedSubroutines(state, ice);
-  const blocking = Math.max(0, subs.filter((s, i) => !broken[i] && subroutineBlocks(state, s.label)).length - botulusBreaks(state, ice));
+  const blocking = Math.max(0, subs.filter((s, i) => !broken[i] && subroutineBlocks(state, s.label, ice)).length - botulusBreaks(state, ice));
   if (blocking === 0) return 0;
   const plan = bestBreakPlan(state, ice, blocking);
   const self = iceScript(ice)?.runnerBreakCost;
@@ -991,7 +995,7 @@ export function bioroidClicks(state: GameState, ice: CardInstance[]): number {
   let clicks = 0;
   for (const card of ice) {
     if (!card.isRezzed || !isBioroid(card)) continue;
-    const blocking = plannedSubroutines(state, card).filter(s => subroutineBlocks(state, s.label)).length - botulusBreaks(state, card);
+    const blocking = plannedSubroutines(state, card).filter(s => subroutineBlocks(state, s.label, card)).length - botulusBreaks(state, card);
     if (blocking > 0 && !bestBreakPlan(state, card, blocking)) clicks += bioroidBreakClicks(card, blocking);
   }
   return clicks;

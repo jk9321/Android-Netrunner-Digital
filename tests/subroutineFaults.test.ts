@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameState, createCardInstance } from '../src/core';
-import { BLOCK, botulusBreaks, icePrice, tankDamage } from '../src/ai/runs';
+import { BLOCK, botulusBreaks, icePrice, subroutineCost, tankDamage } from '../src/ai/runs';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { newGame } from './helpers';
@@ -81,5 +81,28 @@ describe('R-11: Botulus on ice only a fracter may break (rules 1.2.2, 9.8.5)', (
     expect(botulusBreaks(semak.s, semak.ice)).toBe(0);
     const karuna = hosted('30047');
     expect(botulusBreaks(karuna.s, karuna.ice)).toBe(2);
+  });
+});
+
+describe('R-10c: Mycoweb\'s "another rezzed code gate" leaves its host out', () => {
+  // The card: "Resolve 1 subroutine on another rezzed code gate." The walk already skips the borrowing ice (hold.ts borrow)
+  const ANOTHER = 'Resolve 1 subroutine on another rezzed code gate.';
+  const board = (mycowebs: number) => {
+    const s = lionBoard(5, 5);
+    const ice = Array.from({ length: mycowebs }, () => {
+      const c = createCardInstance(s, '35053');
+      c.isRezzed = true;
+      return c;
+    });
+    s.corp.servers.remote1.ice = ice;
+    return { s, ice };
+  };
+  it('one Mycoweb: nothing to borrow from its host; two: B lends its install and rez subroutines to A', () => {
+    const one = board(1);
+    expect(inRunner(one.s, () => subroutineCost(one.s, ANOTHER, one.ice[0]))).toBe(0);
+    const two = board(2);
+    expect(inRunner(two.s, () => subroutineCost(two.s, ANOTHER, two.ice[0]))).toBe(1.5);
+    // Without the host (a caller that has none), every rezzed code gate lends, as before
+    expect(inRunner(one.s, () => subroutineCost(one.s, ANOTHER))).toBe(1.5);
   });
 });

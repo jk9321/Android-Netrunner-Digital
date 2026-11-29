@@ -13,6 +13,7 @@ import { GOLDEN_FILE, goldenHashes } from '../scripts/stage-d/golden-prices';
 /** Ice whose golden row a fault commit changes on purpose (code: the fault). */
 const FAULT_CODES: Record<string, string> = {
   '34042': 'F4: Attini, "Do 1 net damage unless the Runner pays 2" counted below 2 credits',
+  '35053': 'R-10c: Mycoweb alone on the board, its "another rezzed code gate" lends nothing from its host',
   '36041': 'F4: Lionsmane, damage behind "unless pays 3" and "unless jacks out"',
 };
 
