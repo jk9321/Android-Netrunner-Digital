@@ -152,6 +152,7 @@ export function useOnlineController(table: OnlineTable): GameController {
     corpCanAct,
     runnerCanAct,
     aiThinking: false,
+    aiPlayedCard: null,
     online,
   };
 }

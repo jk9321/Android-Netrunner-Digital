@@ -25,6 +25,7 @@ import { ScrollEdgeContainer } from './ScrollEdgeCue';
 import { cardTextHtml } from '../cardText';
 import { runCreditPools } from '../liveValues';
 import { type BoardCardTarget, clearBoardTargets, setBoardTargets } from '../promptHighlight';
+import { TipBanner, dismissTip } from '../tips';
 
 const EMPTY_SCROLL_SIGNATURES: ReadonlyMap<string, string> = new Map();
 
@@ -246,7 +247,10 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
           return (
             <button
               key={card.instanceId}
-              onClick={() => onRez(card)}
+              onClick={() => {
+                dismissTip('corpRez');
+                onRez(card);
+              }}
               data-testid={`rez-${card.instanceId}`}
               className={`${btnPad} bg-cyan-700 hover:bg-cyan-600 text-white font-mono text-xs font-bold rounded-[2px] border border-cyan-400 border-b-2 border-b-cyan-500 active:translate-y-[1px] active:border-b-[1px] flex items-center justify-center gap-1.5 transition-all`}
               title="Corp rez window: rez this card before the Runner continues"
@@ -292,7 +296,10 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
       )}
       {onPassRun && (
         <button
-          onClick={onPassRun}
+          onClick={() => {
+            dismissTip('corpRez');
+            onPassRun();
+          }}
           data-testid="pass-run"
           title="Pass every remaining paid ability window in this run: you will not be asked to rez or use abilities again until it ends"
           className={`${btnPad} bg-slate-900 hover:bg-slate-800 text-slate-400 font-mono text-xs font-semibold rounded-[2px] border border-slate-700 flex items-center justify-center gap-1.5 transition-all`}
@@ -394,6 +401,28 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
     </div>
   );
 
+  const handleRunAction = (action: GameAction) => {
+    if (action.type === 'BREAK_SUBROUTINE' || action.type === 'BOOST_BREAKER') {
+      dismissTip('runnerEncounter');
+    }
+    onAction(action);
+  };
+
+  const runTips = (
+    <>
+      {onDoneRezzing && (
+        <TipBanner tipId="corpRez" testId="tip-corp-rez">
+          Click a highlighted card on the board or its <b>Rez</b> button to rez it. <b>Pass rest of run</b> skips every remaining rez/ability window until this run ends.
+        </TipBanner>
+      )}
+      {runnerControls && activeRun.phase === 'encounter_ice' && activeRun.encounter && unbrokenCount > 0 && (
+        <TipBanner tipId="runnerEncounter" testId="tip-runner-encounter">
+          Match an icebreaker&apos;s strength to the ice before breaking subroutines. Any unbroken subroutines fire when you continue.
+        </TipBanner>
+      )}
+    </>
+  );
+
   if (docked) {
     return (
       <div
@@ -444,6 +473,7 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
           scrollClassName="overflow-x-hidden overflow-y-auto overscroll-y-contain p-2.5 space-y-2"
           testId="run-overlay-scroll"
         >
+          {runTips}
           {currentIce ? (
             <div className={`bg-[#080d14] ${compactDockedEncounter ? 'px-2.5 py-1.5' : 'p-2.5'} rounded-[2px] border border-slate-800`}>
               {iceSummaryText}
@@ -452,7 +482,7 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
             iceSummaryText
           )}
 
-          <EncounterPanel state={state} onAction={onAction} readOnly={!runnerControls} compact />
+          <EncounterPanel state={state} onAction={handleRunAction} readOnly={!runnerControls} compact />
         </ScrollEdgeContainer>
 
         <div className="p-2 border-t border-pink-900/50 bg-[#070a11] flex flex-wrap items-center gap-1.5 shrink-0">
@@ -501,6 +531,7 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
         </div>
       }
     >
+      {runTips}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-5 my-2">
         {currentIce ? (
           <div className="flex items-center gap-3 sm:gap-4 bg-[#080d14] p-2.5 sm:p-3 rounded-[2px] border border-slate-800 flex-1 min-w-0">
@@ -525,7 +556,7 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
         </div>
       </div>
 
-      <EncounterPanel state={state} onAction={onAction} readOnly={!runnerControls} />
+      <EncounterPanel state={state} onAction={handleRunAction} readOnly={!runnerControls} />
     </FloatingPanel>
   );
 };

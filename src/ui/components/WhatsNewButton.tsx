@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ExternalLink, Sparkles, X } from 'lucide-react';
 import { LATEST_UPDATE_ID, UPDATES } from '../../data/updates';
+import { useFocusTrap } from '../useFocusTrap';
 
 const SEEN_KEY = 'netrunner-whats-new-seen';
 
@@ -70,6 +71,9 @@ function WhatsNewPanel({ className = '' }: { className?: string }) {
 }
 
 function WhatsNewModal({ onClose }: { onClose: () => void }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, true);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -90,6 +94,7 @@ function WhatsNewModal({ onClose }: { onClose: () => void }) {
       data-testid="whats-new-dialog"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="whats-new-title"

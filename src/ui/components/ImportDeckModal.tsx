@@ -4,6 +4,7 @@ import { DeckList } from '../../data/decks';
 import { ImportResult, fetchNetrunnerDbDeck, importDeckText, parseNetrunnerDbUrl, resolveImport } from '../../data/deckImport';
 import { groupMissingBySet } from '../../data/deckPlayability';
 import { CARD_SETS } from '../../data/cards';
+import { useFocusTrap } from '../useFocusTrap';
 import { AlertTriangle, CheckCircle2, Download, FileUp, Pencil, Save, X } from 'lucide-react';
 
 interface ImportDeckModalProps {
@@ -20,6 +21,10 @@ export const ImportDeckModal: React.FC<ImportDeckModalProps> = ({ onSave, onEdit
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [name, setName] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const lastAutoFetched = useRef<string | null>(null);
+
+  useFocusTrap(dialogRef, true);
 
   const link = parseNetrunnerDbUrl(text) && text.trim().split(/\s+/).length === 1 ? text.trim() : null;
   const result = useMemo<ImportResult | null>(() => {
@@ -39,18 +44,30 @@ export const ImportDeckModal: React.FC<ImportDeckModalProps> = ({ onSave, onEdit
     setFetchError(null);
   };
 
-  const fetchLink = async () => {
-    if (!link) return;
+  const fetchLink = async (target = link) => {
+    if (!target) return;
     setFetching(true);
     setFetchError(null);
     try {
-      setFetched({ url: link, result: resolveImport(await fetchNetrunnerDbDeck(link)) });
+      setFetched({ url: target, result: resolveImport(await fetchNetrunnerDbDeck(target)) });
     } catch (e) {
       setFetchError((e as Error).message || 'Could not reach NetrunnerDB.');
     } finally {
       setFetching(false);
     }
   };
+
+  // Auto-fetch once whenever a new NetrunnerDB decklist URL is pasted/entered
+  useEffect(() => {
+    if (!link) {
+      lastAutoFetched.current = null;
+      return;
+    }
+    if (lastAutoFetched.current === link || fetched?.url === link) return;
+    lastAutoFetched.current = link;
+    void fetchLink(link);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [link]);
 
   const loadFile = async (file: File | undefined) => {
     if (!file) return;
@@ -68,10 +85,15 @@ export const ImportDeckModal: React.FC<ImportDeckModalProps> = ({ onSave, onEdit
       data-testid="import-modal"
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="import-deck-title"
         onClick={e => e.stopPropagation()}
         className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-[#090d15] border border-indigo-500/80 rounded-[2px] p-6 shadow-2xl font-mono text-slate-100"
       >
         <button
+          type="button"
           onClick={onClose}
           className="absolute top-4 right-4 p-1.5 bg-[#0e1422] hover:bg-slate-800 rounded-[2px] text-slate-400 hover:text-white border border-slate-700 border-b-2 border-b-slate-600 active:translate-y-[1px] active:border-b-[1px]"
           title="Close (Esc)"
@@ -79,7 +101,7 @@ export const ImportDeckModal: React.FC<ImportDeckModalProps> = ({ onSave, onEdit
         >
           <X className="w-4 h-4" />
         </button>
-        <h2 className="font-cyber font-bold tracking-wider text-indigo-300 mb-1">IMPORT A DECK</h2>
+        <h2 id="import-deck-title" className="font-cyber font-bold tracking-wider text-indigo-300 mb-1">IMPORT A DECK</h2>
         <p className="text-xs text-slate-400 mb-3 pr-10">
           Paste a NetrunnerDB export (Download → Text file, or a Markdown or BBCode copy), a jinteki.net list, or a NetrunnerDB
           decklist link. You can also load a .txt or OCTGN .o8d file. Cards are matched by title against{' '}

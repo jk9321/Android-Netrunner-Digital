@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { GameAction, GameState, SideCode, StopLevel } from '../core';
+import { CardInstance, GameAction, GameState, SideCode, StopLevel, cardDef, getCardDefinition, isHidden } from '../core';
 import { PersonStops, saveStops, savedStops } from './stops';
+import { AI_SPEED_MS, savedAiSpeed } from './aiSpeed';
 import { AIClient } from '../ai/client';
 import { deckGameSetup } from '../data/decks';
 import { AccessedCard, GameConfig, SavedGame, clearSavedGame, saveGame } from './savedGame';
@@ -13,7 +14,47 @@ import { VIEW_MODE_KEY, startViewMode } from './gameStart';
 import { LocalTable, TableMove, newTableState } from './table';
 import type { OnlineInfo } from './useOnlineController';
 
-const AI_DELAY_MS = 650;
+export interface AiPlayedToast {
+  id: number;
+  side: SideCode;
+  cardCode: string;
+  title: string;
+}
+
+const AI_PLAY_TOAST_MS = 2400;
+
+/** Extracts the public Operation or Event card the AI just played (viewer-safe: reads only public zones/run state). */
+export function detectAiPlayedCard(
+  prev: GameState,
+  next: GameState,
+  aiSide: SideCode,
+  action: GameAction,
+): Omit<AiPlayedToast, 'id'> | null {
+  if (action.type !== 'PLAY_OPERATION_OR_EVENT' || action.player !== aiSide) return null;
+  if (aiSide === 'runner' && next.activeRun?.eventCode && next.activeRun.eventCode !== prev.activeRun?.eventCode) {
+    const def = getCardDefinition(next.activeRun.eventCode);
+    return { side: 'runner', cardCode: def.code, title: def.title };
+  }
+  const expectedType = aiSide === 'corp' ? 'operation' : 'event';
+  const prevPile: CardInstance[] = [
+    ...(aiSide === 'corp' ? prev.corp.archives.faceUp : prev.runner.heap),
+    ...prev.removedFromGame,
+  ];
+  const nextPile: CardInstance[] = [
+    ...(aiSide === 'corp' ? next.corp.archives.faceUp : next.runner.heap),
+    ...next.removedFromGame,
+  ];
+  const prevIds = new Set(prevPile.map(c => c.instanceId));
+  for (let i = nextPile.length - 1; i >= 0; i--) {
+    const c = nextPile[i];
+    if (prevIds.has(c.instanceId) || isHidden(c)) continue;
+    const def = cardDef(c);
+    if (def.type_code === expectedType) {
+      return { side: aiSide, cardCode: def.code, title: def.title };
+    }
+  }
+  return null;
+}
 
 /** The game's stops: the computer's side where it always stops, the person's side(s) as they chose. */
 function withStops(state: GameState, aiSide: SideCode | null | undefined, level: PersonStops): GameState {
@@ -64,10 +105,20 @@ export function useGameController(config: GameConfig, saved: SavedGame | null) {
   const [accessed, setAccessed] = useState<Accessed>(() => saved?.table.accessed ?? noAccesses());
   // Cards just stolen, scored or trashed, shown briefly in the middle of the table
   const { fates, showFates, clearFates } = useCardFates();
+  const [aiPlayedCard, setAiPlayedCard] = useState<AiPlayedToast | null>(null);
+  const aiToastSeq = useRef(0);
+  const aiToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startStops = useRef(saved ? saved.table.startStops : table.state.stops).current;
   noteMoves(config.seed, table.moves, startStops);
   // Bumped to ask the computer again after it failed to move
   const [aiRetry, setAiRetry] = useState(0);
+
+  useEffect(
+    () => () => {
+      if (aiToastTimer.current) clearTimeout(aiToastTimer.current);
+    },
+    [],
+  );
 
   // Against the computer: the AI plays one side and the person sees their own
   // side (or everything, with Open table).
@@ -161,6 +212,17 @@ export function useGameController(config: GameConfig, saved: SavedGame | null) {
         });
         showFates(move.prev[who], move.next[who]);
         setSelectedCardId(id => nextSelection(id, move.prev[who], move.next[who]));
+        if (aiSide) {
+          const played = detectAiPlayedCard(move.prev[who], move.next[who], aiSide, move.action);
+          if (played) {
+            const id = ++aiToastSeq.current;
+            setAiPlayedCard({ id, ...played });
+            if (aiToastTimer.current) clearTimeout(aiToastTimer.current);
+            aiToastTimer.current = setTimeout(() => {
+              setAiPlayedCard(cur => (cur?.id === id ? null : cur));
+            }, AI_PLAY_TOAST_MS);
+          }
+        }
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [table],
@@ -230,12 +292,13 @@ export function useGameController(config: GameConfig, saved: SavedGame | null) {
     ask.request
       .then(action => {
         if (cancelled) return;
+        const targetDelay = AI_SPEED_MS[savedAiSpeed()];
         timer = window.setTimeout(() => {
           if (cancelled) return;
           const res = ask.apply(action);
           if (res === 'illegal') void failed(`it chose an illegal ${action?.type} move`);
           else if (res === 'none') void failed('it found no move');
-        }, Math.max(0, AI_DELAY_MS - (Date.now() - started)));
+        }, Math.max(0, targetDelay - (Date.now() - started)));
       })
       .catch(err => {
         if (!cancelled) void failed(err instanceof Error ? err.message : String(err));
@@ -274,6 +337,7 @@ export function useGameController(config: GameConfig, saved: SavedGame | null) {
     corpCanAct,
     runnerCanAct,
     aiThinking,
+    aiPlayedCard: aiPlayedCard as AiPlayedToast | null | undefined,
     /** Online games only (useOnlineController). */
     online: null as OnlineInfo | null,
   };

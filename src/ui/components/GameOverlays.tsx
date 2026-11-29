@@ -1,4 +1,5 @@
 import { CardInstance, GameAction, actingSide } from '../../core';
+import { getCardImageUrl } from '../../data/cards';
 import type { GameController } from '../useGameController';
 import { canActAs, canSeeCorpSecrets, canSeeRunnerSecrets } from '../viewer';
 import { AccessedPanel } from './AccessedPanel';
@@ -24,6 +25,7 @@ interface GameOverlaysProps {
   onGameOverHiddenChange: (hidden: boolean) => void;
   onNewGame: () => void;
   onRematch?: () => void;
+  onSwapSides?: () => void;
   /** True while RunOverlay is rendered docked inside the desktop sidebar (or paused behind a docked prompt). */
   hideRunOverlay?: boolean;
   /** Re-dock a popped-out RunOverlay back into the desktop sidebar. */
@@ -107,6 +109,7 @@ export function GameOverlays({
   onGameOverHiddenChange,
   onNewGame,
   onRematch,
+  onSwapSides,
   hideRunOverlay = false,
   onToggleRunDock,
   hidePromptPanel = false,
@@ -125,9 +128,10 @@ export function GameOverlays({
     viewer,
     handoffTo,
     online,
+    aiPlayedCard,
   } = ctl;
 
-  const { corp, runner, activePlayer, winner } = gameState;
+  const { corp, runner, activePlayer, winner, turnNumber } = gameState;
 
   return (
     <>
@@ -145,6 +149,30 @@ export function GameOverlays({
       )}
 
       {!ended && <TurnBanner activePlayer={activePlayer} humanSide={humanSide} />}
+
+      {/* Brief non-blocking toast when the AI plays an Operation or Event */}
+      {!ended && !handoffTo && aiPlayedCard && (
+        <div
+          key={aiPlayedCard.id}
+          role="status"
+          data-testid="ai-play-toast"
+          className={`fixed top-[calc(env(safe-area-inset-top)+3.25rem)] left-1/2 -translate-x-1/2 z-[65] pointer-events-none flex items-center gap-2.5 px-3 py-1.5 rounded-[3px] bg-[#090e18]/95 border shadow-2xl font-mono text-xs backdrop-blur-md ${
+            aiPlayedCard.side === 'corp' ? 'border-cyan-500/80 text-cyan-100' : 'border-pink-500/80 text-pink-100'
+          }`}
+        >
+          <img
+            src={getCardImageUrl(aiPlayedCard.cardCode)}
+            alt=""
+            className="w-7 h-10 object-cover rounded-[2px] border border-slate-700 shrink-0"
+          />
+          <div className="min-w-0">
+            <div className={`text-[10px] font-cyber font-bold uppercase tracking-wider ${aiPlayedCard.side === 'corp' ? 'text-cyan-400' : 'text-pink-400'}`}>
+              {aiPlayedCard.side === 'corp' ? 'Corp played' : 'Runner played'}
+            </div>
+            <div className="font-bold text-slate-100 truncate max-w-[14rem]">{aiPlayedCard.title}</div>
+          </div>
+        </div>
+      )}
 
       {!handoffTo && <CardFates fates={fates} corpOnBottom={corpOnBottom} />}
 
@@ -190,8 +218,10 @@ export function GameOverlays({
           reason={winReason}
           corpScore={corp.score}
           runnerScore={runner.score}
+          turnNumber={turnNumber}
           humanSide={humanSide}
           onRematch={onRematch}
+          onSwapSides={onSwapSides}
           onDeckSelect={onNewGame}
           deckSelectLabel={online ? 'Back to the start screen' : undefined}
           minimized={gameOverHidden}

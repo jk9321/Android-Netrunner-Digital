@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { CardInstance } from '../../core/types/card';
 import { findCardAnywhere } from '../../core/engine/helpers';
@@ -20,6 +20,7 @@ import {
   renderSymbols,
 } from './CreditIcon';
 import { isInstalledCorpCard, liveCardModifiers, liveScriptValue, useLiveGameState } from '../liveValues';
+import { useFocusTrap } from '../useFocusTrap';
 
 interface CardZoomModalProps {
   card: CardInstance | null;
@@ -31,6 +32,8 @@ export const CardZoomModal: React.FC<CardZoomModalProps> = ({
   onClose,
 }) => {
   const gameState = useLiveGameState();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, !!card);
 
   useEffect(() => {
     if (!card) return;
@@ -61,6 +64,10 @@ export const CardZoomModal: React.FC<CardZoomModalProps> = ({
       className="fixed inset-0 z-[10000] bg-black/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 animate-in fade-in duration-200"
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={def.title}
         onClick={(e) => e.stopPropagation()}
         className={`relative max-w-2xl w-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] overflow-y-auto bg-[#090d15] border rounded-[2px] p-4 sm:p-6 shadow-2xl flex flex-col md:flex-row gap-4 sm:gap-6 font-mono text-slate-100 ${
           isCorp ? 'border-cyan-600/80 shadow-cyan-950/50' : 'border-pink-600/80 shadow-pink-950/50'

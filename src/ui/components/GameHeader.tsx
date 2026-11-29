@@ -16,9 +16,10 @@ import { BugReportButton } from './BugReportButton';
 import { savedTableFor, liveStateFor } from '../bugReport';
 import { PersonStops, STOP_LABELS, nextStops } from '../stops';
 import type { OnlineInfo } from '../useOnlineController';
-import { AudioFxControls, AutoPayCheckbox, CardSizeControls, OnlineMarks, ViewModeControl } from './GameSettingsControls';
+import { AudioFxControls, AiSpeedControl, AutoPayCheckbox, CardSizeControls, OnlineMarks, ViewModeControl } from './GameSettingsControls';
 import { GameMenuDrawer } from './GameMenuDrawer';
 import type { ZoneId } from './ZoneViewer';
+import { TipBanner, dismissTip } from '../tips';
 
 interface GameHeaderProps {
   state: GameState;
@@ -162,7 +163,10 @@ export function GameHeader({
           <button
             type="button"
             data-testid="stops-toggle"
-            onClick={() => onStops(nextStops(stops))}
+            onClick={() => {
+              dismissTip('stops');
+              onStops(nextStops(stops));
+            }}
             className={`shrink-0 text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded-[2px] border font-bold whitespace-nowrap ${
               stops === 'full'
                 ? 'border-cyan-500 text-cyan-300 hover:bg-cyan-950/40'
@@ -192,6 +196,15 @@ export function GameHeader({
           {online && <OnlineMarks online={online} />}
         </div>
       </div>
+
+      {/* First-time Ability Stops tip (triggers on the player's first paid-ability window, anchored below header) */}
+      {!ended && !aiThinking && state.priority && state.priority.holder !== config?.ai && (
+        <div className="fixed top-[3.25rem] left-3 z-[45] max-w-sm">
+          <TipBanner tipId="stops" testId="tip-stops">
+            <b>AUTO</b> pauses only when you have a rez or paid ability to use. Switch to <b>ALL</b> to pause at every window (handy online so pauses don&apos;t give away hidden cards).
+          </TipBanner>
+        </div>
+      )}
 
       {/* Score Board */}
       <div className="flex items-center gap-1.5 sm:gap-2 2xl:gap-3 bg-[#04070c] border border-slate-800/80 rounded-[2px] p-1 shadow-inner shrink-0">
@@ -303,6 +316,7 @@ export function GameHeader({
                 onFlipHotseatBoardsChange={showHotseatFlip ? handleFlipHotseatChange : undefined}
               />
               <AutoPayCheckbox />
+              {config?.ai && <AiSpeedControl variant="desktop" />}
             </div>,
             document.body,
           )}

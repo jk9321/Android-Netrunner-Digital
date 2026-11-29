@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Copy, Pencil, Share } from 'lucide-react';
 import { DEFAULT_FORMAT, getCardDefinition, getFormat, influenceCost, requiredAgendaPoints, validateDeck } from '../../core';
 import { getCardImageUrl } from '../../data/cards';
 import { DeckList, deckCodes } from '../../data/decks';
 import { FACTION_COLOR, FACTION_LABEL } from '../cardLabels';
-import { TYPE_LABEL, TYPE_ORDER, asInstance, sortCards } from '../deckBuilderUtils';
+import { TYPE_LABEL, TYPE_ORDER, asInstance, exportDeckText, sortCards } from '../deckBuilderUtils';
 import { BugReportButton } from './BugReportButton';
 import { CardPopout } from './CardPopout';
 import { CardZoomModal } from './CardZoomModal';
@@ -15,14 +15,27 @@ interface DeckViewerProps {
   onClose: () => void;
   /** Picks this deck for the game, when it isn't already picked. */
   onSelect?: () => void;
+  /** Opens this custom deck directly in the deckbuilder. */
+  onEdit?: () => void;
+  /** Copies this deck into a new custom deck in the deckbuilder. */
+  onCopy?: () => void;
 }
 
 /** Read-only look at a deck: its identity and its cards with their counts, laid out like the deckbuilder. */
-export const DeckViewer: React.FC<DeckViewerProps> = ({ deck, onClose, onSelect }) => {
+export const DeckViewer: React.FC<DeckViewerProps> = ({ deck, onClose, onSelect, onEdit, onCopy }) => {
   const side = deck.side;
   const format = getFormat(deck.format ?? DEFAULT_FORMAT);
   const [zoomCode, setZoomCode] = useState<string | null>(null);
+  const [exported, setExported] = useState(false);
+  const exportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { hover, hoverProps } = useCardHover();
+
+  useEffect(
+    () => () => {
+      if (exportTimer.current) clearTimeout(exportTimer.current);
+    },
+    [],
+  );
 
   const codes = deckCodes(deck);
   const identity = getCardDefinition(codes.identity);
@@ -44,11 +57,23 @@ export const DeckViewer: React.FC<DeckViewerProps> = ({ deck, onClose, onSelect 
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, zoomCode]);
 
+  const handleExport = async () => {
+    try {
+      await navigator.clipboard.writeText(exportDeckText(deck));
+      setExported(true);
+      if (exportTimer.current) clearTimeout(exportTimer.current);
+      exportTimer.current = setTimeout(() => setExported(false), 2000);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
   return (
     <div className="min-h-screen text-slate-100 font-mono px-4 py-6" data-testid="deck-viewer">
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-wrap items-center gap-3 mb-5">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 mb-5">
           <button
+            type="button"
             onClick={onClose}
             data-testid="close-deck-view"
             className="px-3 py-1.5 rounded-[2px] border border-slate-700/80 border-b-2 border-b-slate-600 bg-gradient-to-b from-slate-900 to-slate-950 hover:bg-slate-800 text-xs font-bold flex items-center gap-1.5 active:translate-y-[1px] active:border-b-[1px]"
@@ -60,8 +85,39 @@ export const DeckViewer: React.FC<DeckViewerProps> = ({ deck, onClose, onSelect 
           </h1>
           <BugReportButton screen="decklist" />
           <div className="flex-1 min-w-[12rem] text-sm font-bold truncate" data-testid="viewed-deck-name">{deck.name}</div>
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              data-testid="edit-viewed-deck"
+              className="px-3 py-1.5 rounded-[2px] border border-slate-700/80 border-b-2 border-b-slate-600 bg-gradient-to-b from-slate-900 to-slate-950 hover:bg-slate-800 text-xs font-bold flex items-center gap-1.5 active:translate-y-[1px] active:border-b-[1px]"
+            >
+              <Pencil className="w-3.5 h-3.5" /> Edit
+            </button>
+          )}
+          {onCopy && (
+            <button
+              type="button"
+              onClick={onCopy}
+              data-testid="copy-viewed-deck"
+              className="px-3 py-1.5 rounded-[2px] border border-slate-700/80 border-b-2 border-b-slate-600 bg-gradient-to-b from-slate-900 to-slate-950 hover:bg-slate-800 text-xs font-bold flex items-center gap-1.5 active:translate-y-[1px] active:border-b-[1px]"
+            >
+              <Copy className="w-3.5 h-3.5" /> Copy
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void handleExport()}
+            data-testid="export-viewed-deck"
+            title="Copy decklist as NetrunnerDB / jinteki.net plain text"
+            className="px-3 py-1.5 rounded-[2px] border border-slate-700/80 border-b-2 border-b-slate-600 bg-gradient-to-b from-slate-900 to-slate-950 hover:bg-slate-800 text-xs font-bold flex items-center gap-1.5 active:translate-y-[1px] active:border-b-[1px]"
+          >
+            {exported ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share className="w-3.5 h-3.5" />}
+            {exported ? 'Copied' : 'Export'}
+          </button>
           {onSelect && (
             <button
+              type="button"
               onClick={onSelect}
               data-testid="select-viewed-deck"
               className={`px-4 py-1.5 rounded-[2px] text-sm font-bold border-b-2 active:translate-y-[1px] active:border-b-[1px] flex items-center gap-1.5 text-white ${

@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { FileDown, Volume2, VolumeX } from 'lucide-react';
 import { FormatId, SideCode } from '../../core';
 import { DECKS, DeckList } from '../../data/decks';
 import { loadCustomDecks, newCustomDeckId, saveCustomDecks } from '../../data/customDecks';
@@ -9,6 +10,8 @@ import { playerId } from '../../net/client';
 import { LobbyFailure, createGame, joinGame, lookupGame, onlineDeckProblems } from '../../net/lobby';
 import { parseRoomCode } from '../../net/protocol';
 import type { LobbyInfo } from '../../net/protocol';
+import { setSoundEnabled, soundEnabled } from '../sound';
+import { musicEnabled, setMusicEnabled } from '../music';
 import { showConfirm } from './Dialog';
 import { BugReportButton } from './BugReportButton';
 import { WhatsNewButton } from './WhatsNewButton';
@@ -85,6 +88,13 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
   const [viewing, setViewing] = useState<DeckList | null>(null);
   const [importing, setImporting] = useState(false);
   const [bulkImporting, setBulkImporting] = useState(false);
+  const [audioMuted, setAudioMuted] = useState(() => !soundEnabled() && !musicEnabled());
+  const togglePreGameMute = () => {
+    const nextMuted = !audioMuted;
+    setAudioMuted(nextMuted);
+    setSoundEnabled(!nextMuted);
+    setMusicEnabled(!nextMuted);
+  };
   const summaries = useMemo(() => [...DECKS, ...customDecks].map(summarize), [customDecks]);
   const [favorites, setFavorites] = useState<string[]>(loadFavoriteDecks);
   // Premade decks the player hid; they stay listed (faded) while that side's "Show hidden" is on
@@ -229,7 +239,14 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
   if (editing) {
     return (
       <Suspense fallback={<div className="p-6 font-mono text-xs text-slate-400">Loading deckbuilder…</div>}>
-        <DeckBuilder key={editing.id} initial={editing} onSave={saveDeck} onCancel={() => setEditing(null)} onImport={() => setImporting(true)} />
+        <DeckBuilder
+          key={editing.id}
+          initial={editing}
+          onSave={saveDeck}
+          onCancel={() => setEditing(null)}
+          onImport={() => setImporting(true)}
+          onSwitchSide={(nextSide, nextFormat) => setEditing({ ...emptyDeck(nextSide), format: nextFormat })}
+        />
         {importing && (
           <ImportDeckModal
             onClose={() => setImporting(false)}
@@ -255,6 +272,20 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
           key={viewing.id}
           deck={viewing}
           onClose={() => setViewing(null)}
+          onEdit={
+            viewing.source === 'custom'
+              ? () => {
+                  const target = viewing;
+                  setViewing(null);
+                  setEditing(target);
+                }
+              : undefined
+          }
+          onCopy={() => {
+            const target = viewing;
+            setViewing(null);
+            copyDeck(target);
+          }}
           onSelect={selectedId === viewing.id ? undefined : () => {
             selectFor(viewing.side)(viewing.id);
             setViewing(null);
@@ -296,10 +327,20 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
     <div className="min-h-[100dvh] relative text-slate-100 font-mono flex flex-col items-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       {/* What's new sits on the right; it renders nothing on beta builds (main only, Jeff 2026-11-17), so beta's picker looks the same */}
       <div className="w-full flex justify-between items-center gap-2 mb-3 sm:mb-0 sm:w-auto sm:absolute sm:top-4 sm:inset-x-4 sm:pointer-events-none">
-        <div className="flex items-center gap-2 sm:pointer-events-auto">
+        <div className="flex flex-wrap items-center gap-2 sm:pointer-events-auto">
           <BugReportButton screen="deck picker" />
+          <button
+            type="button"
+            onClick={() => setImporting(true)}
+            data-testid="picker-import-deck"
+            title="Import a deck from a NetrunnerDB export, file or link"
+            className="px-2.5 py-1 rounded-[2px] border border-indigo-500/70 border-b-2 border-b-indigo-400 bg-indigo-950/50 text-indigo-200 hover:border-indigo-400 text-xs font-bold inline-flex items-center gap-1.5 active:translate-y-[1px] active:border-b-[1px]"
+          >
+            <FileDown className="w-3.5 h-3.5" /> Import deck
+          </button>
           {BulkImportModal && (
             <button
+              type="button"
               onClick={() => setBulkImporting(true)}
               data-testid="bulk-import"
               title="Beta only: fetch many NetrunnerDB decks at once"
@@ -309,7 +350,24 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
             </button>
           )}
         </div>
-        <WhatsNewButton className="sm:pointer-events-auto" />
+        <div className="flex items-center gap-2 sm:pointer-events-auto">
+          <button
+            type="button"
+            onClick={togglePreGameMute}
+            aria-pressed={audioMuted}
+            aria-label={audioMuted ? 'Unmute sound and music' : 'Mute sound and music'}
+            title={audioMuted ? 'Audio muted — click to unmute sound and music' : 'Mute sound and music before starting'}
+            data-testid="picker-mute-toggle"
+            className={`p-1.5 rounded-[2px] border border-b-2 active:translate-y-[1px] active:border-b-[1px] transition-colors ${
+              audioMuted
+                ? 'bg-amber-950/60 border-amber-500/80 border-b-amber-600 text-amber-300'
+                : 'bg-gradient-to-b from-slate-900 to-slate-950 hover:bg-slate-800 border-slate-700/80 border-b-slate-600 text-slate-400 hover:text-white'
+            }`}
+          >
+            {audioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+          <WhatsNewButton />
+        </div>
       </div>
 
       <div className="flex flex-col items-center mb-5">
@@ -322,6 +380,21 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
           <span className="text-slate-500">//</span> an unofficial netrunner client
         </p>
       </div>
+      {importing && (
+        <Suspense fallback={null}>
+          <ImportDeckModal
+            onClose={() => setImporting(false)}
+            onSave={deck => {
+              setImporting(false);
+              saveDeck(deck);
+            }}
+            onEdit={deck => {
+              setImporting(false);
+              setEditing(deck);
+            }}
+          />
+        </Suspense>
+      )}
       {BulkImportModal && bulkImporting && (
         <Suspense fallback={null}>
           <BulkImportModal

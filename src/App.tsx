@@ -61,10 +61,34 @@ function homeAddress() {
   if (window.location.pathname !== '/' || window.location.search) window.history.replaceState(null, '', '/');
 }
 
+const LAST_DECKS_KEY = 'netrunner.lastDecks';
+
+function loadLastDecks(): { corp: string; runner: string } {
+  try {
+    const raw = window.localStorage.getItem(LAST_DECKS_KEY);
+    if (!raw) return { corp: DEFAULT_CORP_DECK, runner: DEFAULT_RUNNER_DECK };
+    const parsed = JSON.parse(raw) as Partial<{ corp: string; runner: string }>;
+    return {
+      corp: typeof parsed.corp === 'string' && parsed.corp ? parsed.corp : DEFAULT_CORP_DECK,
+      runner: typeof parsed.runner === 'string' && parsed.runner ? parsed.runner : DEFAULT_RUNNER_DECK,
+    };
+  } catch {
+    return { corp: DEFAULT_CORP_DECK, runner: DEFAULT_RUNNER_DECK };
+  }
+}
+
+function saveLastDecks(decks: { corp: string; runner: string }): void {
+  try {
+    window.localStorage.setItem(LAST_DECKS_KEY, JSON.stringify(decks));
+  } catch {
+    // Storage unavailable
+  }
+}
+
 export default function App() {
   const [start] = useState(startingGame);
   const [screen, setScreen] = useState<Screen>(() => startingScreen(start));
-  const [lastDecks, setLastDecks] = useState({ corp: DEFAULT_CORP_DECK, runner: DEFAULT_RUNNER_DECK });
+  const [lastDecks, setLastDecks] = useState(loadLastDecks);
   const animationsOn = useAnimationsEnabled();
   // An online game on screen lives at /, never at its invite link (which would offer to join it again)
   useEffect(() => {
@@ -85,7 +109,9 @@ export default function App() {
           joinCode={screen.joinCode}
           onLeaveLink={homeAddress}
           onStart={(corpDeck, runnerDeck, ai, difficulty) => {
-            setLastDecks({ corp: corpDeck.id, runner: runnerDeck.id });
+            const next = { corp: corpDeck.id, runner: runnerDeck.id };
+            setLastDecks(next);
+            saveLastDecks(next);
             setScreen({ kind: 'local', config: { seed: randomSeed(), corpDeck, runnerDeck, ai, difficulty } });
           }}
           onOnline={session => {
@@ -128,6 +154,18 @@ export default function App() {
           homeAddress();
           setScreen({ kind: 'local', config: { ...config, seed: randomSeed() } });
         }}
+        onSwapSides={
+          config.ai
+            ? () => {
+                clearSavedGame();
+                homeAddress();
+                setScreen({
+                  kind: 'local',
+                  config: { ...config, ai: config.ai === 'corp' ? 'runner' : 'corp', seed: randomSeed() },
+                });
+              }
+            : undefined
+        }
       />
     </MotionConfig>
   );
@@ -138,14 +176,16 @@ function LocalGame({
   saved,
   onNewGame,
   onRematch,
+  onSwapSides,
 }: {
   config: GameConfig;
   saved: SavedGame | null;
   onNewGame: () => void;
   onRematch: () => void;
+  onSwapSides?: () => void;
 }) {
   const ctl = useGameController(config, saved);
-  return <GameScreen ctl={ctl} config={config} onNewGame={onNewGame} onRematch={onRematch} />;
+  return <GameScreen ctl={ctl} config={config} onNewGame={onNewGame} onRematch={onRematch} onSwapSides={onSwapSides} />;
 }
 
 /**
@@ -228,6 +268,7 @@ function GameScreen({
   config,
   onNewGame,
   onRematch,
+  onSwapSides,
 }: {
   ctl: GameController;
   /** The local game's settings; null online. */
@@ -235,6 +276,8 @@ function GameScreen({
   onNewGame: () => void;
   /** Local games only. */
   onRematch?: () => void;
+  /** Local vs-AI only: rematch swapping Corp and Runner. */
+  onSwapSides?: () => void;
 }) {
   // Manual payment: the person's actions wait for the payment panel when a cost could come from more than one place
   const payment = usePaymentPanel(rawCtl.seat, rawCtl.handleAction);
@@ -486,6 +529,7 @@ function GameScreen({
             config={config}
             onNewGame={onNewGame}
             onRematch={onRematch}
+            onSwapSides={onSwapSides}
             onConcede={concede}
             onLeave={leaveGame}
             onViewMode={changeViewMode}
@@ -778,6 +822,7 @@ function GameScreen({
             onGameOverHiddenChange={setGameOverHidden}
             onNewGame={onNewGame}
             onRematch={onRematch}
+            onSwapSides={onSwapSides}
             hideRunOverlay={runDocked || promptDocked || isPortraitTabletTouch}
             onToggleRunDock={isDesktop ? () => setRunPoppedOut(false) : undefined}
             hidePromptPanel={promptDocked || isPortraitTabletTouch}

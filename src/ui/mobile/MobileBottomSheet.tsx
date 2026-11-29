@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { shouldReduceMotion } from '../animations';
+import { TipBanner, dismissTip } from '../tips';
 
 /**
  * Optional in-flow DOM slot provided by MobileGameShell (docked above the thumb cockpit)
@@ -140,7 +141,10 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
       (dy >= 56 || (dy >= 24 && d.velocityY >= 0.4) || (!d.moved && d.startedOnGrip));
     setDragging(false);
     setDragY(0);
-    if (shouldTrigger) dragDownAction?.();
+    if (shouldTrigger) {
+      if (onTogglePeek) dismissTip('mobilePeek');
+      dragDownAction?.();
+    }
   };
 
   if (peeking && onTogglePeek) {
@@ -243,7 +247,10 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
               {onTogglePeek && (
                 <button
                   type="button"
-                  onClick={onTogglePeek}
+                  onClick={() => {
+                    dismissTip('mobilePeek');
+                    onTogglePeek();
+                  }}
                   data-testid={testId ? `${testId}-peek-btn` : undefined}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs min-h-[36px]"
                 >
@@ -264,6 +271,13 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
             </div>
           </div>
         </div>
+
+        {/* First-time Peek Mode tip on peekable Run/Decision sheets */}
+        {onTogglePeek && (
+          <TipBanner tipId="mobilePeek" testId="tip-mobile-peek" className="mx-2.5 mt-2 shrink-0">
+            Tap <b>Peek</b> (or drag the top handle down) to check the board mid-run or mid-decision without losing your place.
+          </TipBanner>
+        )}
 
         {/* Scrollable Content */}
         <div className={contentClassName}>{children}</div>

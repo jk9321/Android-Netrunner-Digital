@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Bug, Check, Gamepad2, Send, X } from 'lucide-react';
 import { GameForReport, MAX_DESCRIPTION, MIN_DESCRIPTION, ReportScreen, buildReport, sendOnlineReport, sendReport } from '../bugReport';
+import { useFocusTrap } from '../useFocusTrap';
 
 interface BugReportButtonProps {
   screen: ReportScreen;
@@ -50,6 +51,8 @@ function BugReportForm({
   const [website, setWebsite] = useState('');
   const [status, setStatus] = useState<Status>({ kind: 'editing' });
   const textRef = useRef<HTMLTextAreaElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, true);
   const inGame = !!game;
   // Beta builds only (like the bulk importer): file this game as a playtest game for the AI fixtures
   const canPlaytest = __BETA_TOOLS__ && inGame && !online && !crash;
@@ -92,6 +95,7 @@ function BugReportForm({
       data-testid="bug-report-dialog"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="bug-report-title"

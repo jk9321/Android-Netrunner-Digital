@@ -18,9 +18,12 @@ import { removedCardsForSide, zoneContents } from '../src/ui/components/ZoneView
 import { DockedHandBar } from '../src/ui/components/HandRow';
 import { CorpActions, RunnerActions } from '../src/ui/components/ActionBars';
 import { AccessedPanel } from '../src/ui/components/AccessedPanel';
-import { AudioFxControls, AutoPayCheckbox } from '../src/ui/components/GameSettingsControls';
+import { AudioFxControls, AutoPayCheckbox, AiSpeedControl } from '../src/ui/components/GameSettingsControls';
 import { paymentMode, setPaymentMode } from '../src/ui/paymentMode';
 import { flipHotseatBoardsEnabled, setFlipHotseatBoardsEnabled } from '../src/ui/boardFlip';
+import { AI_SPEED_MS, resetAiSpeedForTests, savedAiSpeed, setAiSpeed } from '../src/ui/aiSpeed';
+import { dismissTip, resetTipsForTests } from '../src/ui/tips';
+import { detectAiPlayedCard, type GameController } from '../src/ui/useGameController';
 import { CardView } from '../src/ui/components/CardView';
 import { RigView } from '../src/ui/components/RigView';
 import { breakerTypes } from '../src/ui/components/IceTypeIcons';
@@ -34,8 +37,14 @@ import { DeckListColumn } from '../src/ui/components/DeckListColumn';
 import { OnlineLobbyPanel, extractJoinCode } from '../src/ui/components/OnlineLobbyPanel';
 import { ConnectingScreen, WaitingRoom } from '../src/ui/components/OnlineScreens';
 import { ReloadNotice } from '../src/ui/components/ReloadNotice';
+import { GameOverModal } from '../src/ui/components/GameOverModal';
+import { GameOverlays } from '../src/ui/components/GameOverlays';
 import { summarize } from '../src/ui/deckPickerUtils';
-import { executeAction, findCardAnywhere } from '../src/core';
+import { deckComposition, exportDeckText, sortPoolCards } from '../src/ui/deckBuilderUtils';
+import { LocalTable } from '../src/ui/table';
+import { ALL_CARDS } from '../src/data/cards';
+import { deckCodes } from '../src/data/decks';
+import { executeAction, findCardAnywhere, getCardDefinition } from '../src/core';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 
 const corpStarter = STARTER_DECKS.find(d => d.side === 'corp')!;
@@ -1047,6 +1056,233 @@ describe('UI component smoke renders', () => {
     const reloadHtml = renderToStaticMarkup(<ReloadNotice message="Updated build loaded." />);
     expect(reloadHtml).toContain('top-[calc(env(safe-area-inset-top)+3.25rem)]');
     expect(reloadHtml).toContain('sm:bottom-4');
+  });
+
+  it('deckBuilderUtils exports plain text, sorts pool cards, and computes Corp/Runner composition', () => {
+    const corpCodes = deckCodes(corpStarter);
+    const corpCards = corpCodes.cards.map(getCardDefinition);
+
+    const exported = exportDeckText(corpStarter);
+    expect(exported).toContain(corpStarter.name);
+    expect(exported).toContain(corpStarter.identity);
+    expect(exported).toMatch(/\d+x /);
+
+    const corpComp = deckComposition(corpCards, 'corp');
+    expect(corpComp.costCurve.reduce((a, b) => a + b.count, 0)).toBeGreaterThan(0);
+    expect(corpComp.corpIce!.total).toBeGreaterThan(0);
+    expect(corpComp.corpIce!.barrier + corpComp.corpIce!.codeGate + corpComp.corpIce!.sentry + corpComp.corpIce!.other).toBeGreaterThan(0);
+
+    const runnerCodes = deckCodes(runnerStarter);
+    const runnerCards = runnerCodes.cards.map(getCardDefinition);
+    const runnerComp = deckComposition(runnerCards, 'runner');
+    expect(runnerComp.runnerRig!.fracter + runnerComp.runnerRig!.decoder + runnerComp.runnerRig!.killer + runnerComp.runnerRig!.ai).toBeGreaterThan(0);
+    expect(runnerComp.runnerRig!.totalMu).toBeGreaterThan(0);
+
+    const samplePool = ALL_CARDS.filter(c => c.side_code === 'runner' && c.type_code !== 'identity').slice(0, 12);
+    const byCost = sortPoolCards(samplePool, 'cost', getCardDefinition(runnerCodes.identity));
+    for (let i = 1; i < byCost.length; i++) {
+      expect(byCost[i - 1].cost ?? byCost[i - 1].advancement_cost ?? 99).toBeLessThanOrEqual(
+        byCost[i].cost ?? byCost[i].advancement_cost ?? 99,
+      );
+    }
+    const byTitleSorted = sortPoolCards(samplePool, 'title', getCardDefinition(runnerCodes.identity));
+    for (let i = 1; i < byTitleSorted.length; i++) {
+      expect(byTitleSorted[i - 1].title.localeCompare(byTitleSorted[i].title)).toBeLessThanOrEqual(0);
+    }
+  });
+
+  it('DeckBuilder, DeckViewer, DeckListColumn, and DeckPicker render Track 4 controls and valid buttons', () => {
+    const importedWithMissing = {
+      ...corpStarter,
+      id: 'custom-imported-test',
+      source: 'custom' as const,
+      missing: [{ title: 'Sure Gamble', count: 3 }],
+    };
+    const builderHtml = renderToStaticMarkup(
+      <DeckBuilder
+        initial={importedWithMissing}
+        onSave={() => {}}
+        onCancel={() => {}}
+        onSwitchSide={() => {}}
+      />,
+    );
+    expect(builderHtml).toContain('data-testid="deckbuilder-side-switch"');
+    expect(builderHtml).toContain('data-testid="deckbuilder-side-corp"');
+    expect(builderHtml).toContain('data-testid="deckbuilder-side-runner"');
+    expect(builderHtml).toContain('data-testid="legal-only-filter"');
+    expect(builderHtml).toContain('data-testid="sort-filter"');
+    expect(builderHtml).toContain('data-testid="pool-count"');
+    expect(builderHtml).toContain('data-testid="deck-composition"');
+    expect(builderHtml).toContain('data-testid="export-deck"');
+    expect(builderHtml).toContain('data-testid="deckbuilder-mobile-bar"');
+    expect(builderHtml).toContain('data-testid="dismiss-import-missing"');
+
+    const viewerHtml = renderToStaticMarkup(
+      <DeckViewer
+        deck={importedWithMissing}
+        onClose={() => {}}
+        onEdit={() => {}}
+        onCopy={() => {}}
+      />,
+    );
+    expect(viewerHtml).toContain('data-testid="edit-viewed-deck"');
+    expect(viewerHtml).toContain('data-testid="copy-viewed-deck"');
+    expect(viewerHtml).toContain('data-testid="export-viewed-deck"');
+
+    // DeckListColumn uses real sibling <button> elements (never <span role="button">) and shows inline illegal reason
+    const customDeck = { ...corpStarter, id: 'custom-corp-bad', name: 'Bad Deck', source: 'custom' as const };
+    const summaries = [summarize(corpStarter), summarize(customDeck)];
+    const listHtml = renderToStaticMarkup(
+      <DeckListColumn
+        side="corp"
+        selected={corpStarter.id}
+        summaries={summaries}
+        favorites={[]}
+        hidden={[]}
+        showHidden={false}
+        onToggleShowHidden={() => {}}
+        listedDecks={() => summaries}
+        onSelect={() => {}}
+        onToggleFavorite={() => {}}
+        onViewDeck={() => {}}
+        onEditDeck={() => {}}
+        onNewDeck={() => {}}
+        onCopyDeck={() => {}}
+        onDeleteDeck={() => {}}
+        onHideDeck={() => {}}
+        onRestoreDeck={() => {}}
+        onRememberScroll={() => {}}
+        onScrollList={() => {}}
+        opts={{ online: { format: 'startup', problems: new Map([[customDeck.id, ['Contains cards outside Startup']]]) } }}
+      />,
+    );
+    expect(listHtml).not.toContain('role="button"');
+    expect(listHtml).toContain(`data-testid="deck-reason-${customDeck.id}"`);
+    expect(listHtml).toContain('Contains cards outside Startup');
+
+    const pickerHtml = renderToStaticMarkup(
+      <DeckPicker initialCorpDeckId={corpStarter.id} initialRunnerDeckId={runnerStarter.id} onStart={() => {}} />,
+    );
+    expect(pickerHtml).toContain('data-testid="picker-import-deck"');
+    expect(pickerHtml).toContain('data-testid="picker-mute-toggle"');
+  });
+
+  it('aiSpeed defaults to fast (650ms), persists changes, and detectAiPlayedCard + GameOverlays + GameOverModal render cleanly', () => {
+    resetAiSpeedForTests();
+    resetTipsForTests();
+    expect(savedAiSpeed()).toBe('fast');
+    expect(AI_SPEED_MS[savedAiSpeed()]).toBe(650);
+    setAiSpeed('normal');
+    expect(savedAiSpeed()).toBe('normal');
+    expect(AI_SPEED_MS[savedAiSpeed()]).toBe(1100);
+    setAiSpeed('slow');
+    expect(savedAiSpeed()).toBe('slow');
+    expect(AI_SPEED_MS[savedAiSpeed()]).toBe(1600);
+    setAiSpeed('fast');
+    resetAiSpeedForTests();
+
+    const speedControlHtml = renderToStaticMarkup(<AiSpeedControl variant="desktop" />);
+    expect(speedControlHtml).toContain('data-testid="setting-ai-speed"');
+    expect(speedControlHtml).toContain('Fast');
+    expect(speedControlHtml).toContain('Normal');
+    expect(speedControlHtml).toContain('Slow');
+
+    // detectAiPlayedCard finds a Corp operation newly added to archives.faceUp
+    const prev = newGame(4444);
+    const next = newGame(4444);
+    next.corp.archives.faceUp.push({
+      instanceId: 'ai-op-1',
+      cardCode: '30075', // Hedge Fund
+      isRezzed: true,
+      advancementCounters: 0,
+      tokens: {},
+      hostedCardIds: [],
+    });
+    const detected = detectAiPlayedCard(prev, next, 'corp', {
+      type: 'PLAY_OPERATION_OR_EVENT',
+      player: 'corp',
+      cardInstanceId: 'ai-op-1',
+    });
+    expect(detected).toEqual({ side: 'corp', cardCode: '30075', title: 'Hedge Fund' });
+
+    // GameOverModal renders turn count and Swap sides CTA
+    const overHtml = renderToStaticMarkup(
+      <GameOverModal
+        winner="runner"
+        reason="Runner stole 7 agenda points"
+        corpScore={4}
+        runnerScore={7}
+        turnNumber={9}
+        humanSide="runner"
+        onRematch={() => {}}
+        onSwapSides={() => {}}
+        onDeckSelect={() => {}}
+        minimized={false}
+        onMinimizedChange={() => {}}
+      />,
+    );
+    expect(overHtml).toContain('data-testid="game-over-turns"');
+    expect(overHtml).toContain('Turn 9');
+    expect(overHtml).toContain('data-testid="swap-sides"');
+    expect(overHtml).toContain('play Corp');
+
+    // GameOverlays renders non-blocking ai-play-toast when aiPlayedCard is active
+    const table = new LocalTable(prev, null, { confirm: async () => true, alert: () => {} });
+    const seat = table.seatFor('runner');
+    const ctl: GameController = {
+      seat,
+      gameState: seat.state,
+      handleAction: async () => {},
+      cancelChoice: undefined,
+      selectedCardId: null,
+      setSelectedCardId: () => {},
+      viewMode: 'runner',
+      setViewMode: () => {},
+      hotseatSide: 'runner',
+      setHotseatSide: () => {},
+      accessed: [],
+      clearAccessed: () => {},
+      fates: [],
+      aiSide: 'corp',
+      humanSide: 'runner',
+      rezWindow: null,
+      rezWindowOpen: false,
+      passWindow: async () => {},
+      stops: 'auto',
+      setStops: () => {},
+      viewer: 'runner',
+      handoffTo: null,
+      corpCanAct: false,
+      runnerCanAct: true,
+      aiThinking: false,
+      aiPlayedCard: { id: 1, side: 'corp', cardCode: '30075', title: 'Hedge Fund' },
+      online: null,
+    };
+    const overlaysHtml = renderToStaticMarkup(
+      <SeatContext.Provider value={seat}>
+        <GameOverlays
+          ctl={ctl}
+          ended={false}
+          winReason={null}
+          inspectedCard={null}
+          onInspectCard={() => {}}
+          zone={null}
+          zoneView={null}
+          onCloseZone={() => {}}
+          gameOverHidden={false}
+          onGameOverHiddenChange={() => {}}
+          onNewGame={() => {}}
+        />
+      </SeatContext.Provider>,
+    );
+    expect(overlaysHtml).toContain('data-testid="ai-play-toast"');
+    expect(overlaysHtml).toContain('role="status"');
+    expect(overlaysHtml).toContain('Corp played');
+    expect(overlaysHtml).toContain('Hedge Fund');
+
+    // Make sure dismissTip is cleanly exercised
+    dismissTip('stops');
+    resetTipsForTests();
   });
 });
 

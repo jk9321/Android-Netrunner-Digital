@@ -3,6 +3,7 @@ import { SkipForward, Wifi, WifiOff, ZoomIn } from 'lucide-react';
 import { SideCode } from '../../core';
 import { displayRoomCode } from '../../net/protocol';
 import { FACTION_COLOR, FACTION_LABEL } from '../cardLabels';
+import { AI_SPEEDS, AI_SPEED_LABELS, setAiSpeed, useAiSpeed } from '../aiSpeed';
 import { CardSize } from '../cardSize';
 import { getMusicTrackSnapshot, nextMusicTrack, subscribeMusicState } from '../music';
 import { PAYMENT_MODE_LABELS, setPaymentMode, usePaymentMode } from '../paymentMode';
@@ -362,5 +363,37 @@ export function AutoPayCheckbox() {
       />
       <span>Auto-pay (hosted credits first)</span>
     </label>
+  );
+}
+
+/** AI pacing selector (Fast 650ms default, Normal 1100ms, Slow 1600ms) shown in local vs-AI games. */
+export function AiSpeedControl({ variant }: { variant: 'desktop' | 'mobile' }) {
+  const speed = useAiSpeed();
+  const desktop = variant === 'desktop';
+  return (
+    <div
+      className={desktop ? 'border-t border-slate-800/80 pt-2 space-y-1' : 'space-y-2 bg-[#05080e] border border-slate-800/90 rounded-[2px] p-3'}
+      data-testid={desktop ? 'setting-ai-speed' : 'drawer-ai-speed'}
+    >
+      <div className={desktop ? 'text-[11px] text-slate-400' : 'text-[11px] font-cyber font-bold text-slate-400 tracking-wider'}>
+        {desktop ? 'AI speed' : 'AI SPEED'}
+      </div>
+      <div className="flex items-center bg-[#090d15] border border-slate-800 rounded-[2px] p-0.5">
+        {AI_SPEEDS.map(s => (
+          <button
+            key={s}
+            type="button"
+            onClick={() => setAiSpeed(s)}
+            aria-pressed={speed === s}
+            data-testid={`ai-speed-${s}`}
+            className={`flex-1 ${desktop ? 'px-2 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'} font-bold rounded-[1px] transition-colors ${
+              speed === s ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {AI_SPEED_LABELS[s]}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

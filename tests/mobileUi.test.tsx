@@ -88,6 +88,7 @@ function makeController(viewer: Viewer, opts?: { runnerTurn?: boolean }): { ctl:
     corpCanAct: viewer === 'corp' || viewer === 'both',
     runnerCanAct: viewer === 'runner' || viewer === 'both',
     aiThinking: false,
+    aiPlayedCard: null,
     online: null,
   };
   return { ctl, realState };
@@ -678,6 +679,7 @@ describe('Phase 3 peekable run/prompt sheets & accessed banner', () => {
       corpCanAct: viewer === 'corp' || viewer === 'both',
       runnerCanAct: viewer === 'runner' || viewer === 'both',
       aiThinking: false,
+      aiPlayedCard: null,
       online: null,
     };
   }

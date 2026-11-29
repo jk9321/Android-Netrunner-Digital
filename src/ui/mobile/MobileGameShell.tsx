@@ -5,6 +5,7 @@ import { playableHostZones } from '../../core/engine/actions/install';
 import type { GameController } from '../useGameController';
 import type { GameConfig } from '../savedGame';
 import type { PersonStops } from '../stops';
+import { TipBanner, dismissTip } from '../tips';
 import { canSeeCorpSecrets, canSeeRunnerSecrets } from '../viewer';
 import { ZoomContext, createZoomStore } from '../components/ZoomPanel';
 import { AbilityBar } from '../components/AbilityBar';
@@ -39,6 +40,7 @@ interface MobileGameShellProps {
   config: GameConfig | null;
   onNewGame: () => void;
   onRematch?: () => void;
+  onSwapSides?: () => void;
   onConcede: () => void;
   onLeave: () => void;
   onViewMode: (mode: GameController['viewMode']) => void;
@@ -58,6 +60,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
   config,
   onNewGame,
   onRematch,
+  onSwapSides,
   onConcede,
   onLeave,
   onViewMode,
@@ -105,6 +108,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
   }, []);
 
   const handleStopsToggle = (next: PersonStops) => {
+    dismissTip('stops');
     setStops(next);
     setStopsToast(
       next === 'full'
@@ -341,6 +345,15 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
               : 'Opponent disconnected — waiting for reconnect…'}
           </span>
         </div>
+      )}
+
+      {/* First-time Ability Stops tip (triggers on player's first paid-ability window) */}
+      {!ended && !handoffActive && !aiThinking && gameState.priority && (
+        (corpCanAct && gameState.priority.holder === 'corp') || (runnerCanAct && gameState.priority.holder === 'runner')
+      ) && (
+        <TipBanner tipId="stops" testId="tip-stops" className="shrink-0 mx-2 mt-1">
+          <b>AUTO</b> pauses only when you have a rez or paid ability to use. Switch to <b>ALL</b> to pause at every window (handy online so pauses don&apos;t give away hidden cards).
+        </TipBanner>
       )}
 
       {/* Brief non-blocking feedback toast when toggling AUTO / ALL stops on touch */}
@@ -704,6 +717,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
         onGameOverHiddenChange={setGameOverHidden}
         onNewGame={onNewGame}
         onRematch={onRematch}
+        onSwapSides={onSwapSides}
         hideRunOverlay
         hidePromptPanel
         hideAccessedPanel

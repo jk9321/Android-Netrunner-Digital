@@ -6,6 +6,7 @@ import { RdKnownCard, cardDef, knownInHand, knownInRd } from '../../core';
 import { CardView } from './CardView';
 import { X } from 'lucide-react';
 import { Viewer, canSeeRunnerSecrets } from '../viewer';
+import { useFocusTrap } from '../useFocusTrap';
 
 export interface ZoneGroup {
   label: string;
@@ -140,6 +141,8 @@ interface ZoneViewerProps {
 /** A browsable pile: Archives, Heap, score areas, cards removed from the game. */
 export const ZoneViewer: React.FC<ZoneViewerProps> = ({ title, groups, canPeek, onClose, onInspect }) => {
   const titleId = React.useId();
+  const dialogRef = React.useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, true);
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -156,6 +159,7 @@ export const ZoneViewer: React.FC<ZoneViewerProps> = ({ title, groups, canPeek, 
       data-testid="zone-viewer"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

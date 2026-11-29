@@ -11,7 +11,7 @@ import { GameConfig } from '../savedGame';
 import type { OnlineInfo } from '../useOnlineController';
 import { ViewMode } from '../viewer';
 import { BugReportButton } from './BugReportButton';
-import { AudioFxControls, CardSizeControls, OnlineMarks, ViewModeControl } from './GameSettingsControls';
+import { AiSpeedControl, AudioFxControls, CardSizeControls, OnlineMarks, ViewModeControl } from './GameSettingsControls';
 import { PhaseTracker } from './PhaseTracker';
 
 interface GameMenuDrawerProps {
@@ -184,6 +184,9 @@ export function GameMenuDrawer({
 
           {/* Payments: Auto (the usual order, hosted-credit buttons) or Manual (the payment panel) */}
           <PaymentModeControl />
+
+          {/* AI move pacing (local vs-AI games only) */}
+          {config?.ai && <AiSpeedControl variant="mobile" />}
 
           {/* Audio & Animation Settings */}
           <div className="space-y-3 bg-[#05080e] border border-slate-800/90 rounded-[2px] p-3">
