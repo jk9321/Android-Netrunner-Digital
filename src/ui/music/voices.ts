@@ -1217,4 +1217,194 @@ export function playIndustrialSlam(
   clang.stop(time + 0.12);
 }
 
+/** Luminous, airy modular-synth shimmer pad for Shaper's optimistic workshop mood. */
+export function playShaperPrismPad(
+  ac: AudioContext,
+  freqs: readonly number[],
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+): void {
+  freqs.forEach((f, i) => {
+    const osc = ac.createOscillator();
+    const filter = ac.createBiquadFilter();
+    const gain = ac.createGain();
+
+    osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(f, time);
+    osc.detune.setValueAtTime(i % 2 === 0 ? -4.5 : 4.5, time);
+
+    filter.type = 'lowpass';
+    filter.Q.value = 1.0;
+    filter.frequency.setValueAtTime(1050, time);
+    filter.frequency.linearRampToValueAtTime(2450 + i * 130, time + dur * 0.45);
+    filter.frequency.linearRampToValueAtTime(1050, time + dur);
+
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(0.032, time + 0.28);
+    gain.gain.setValueAtTime(0.032, time + dur - 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+    osc.connect(filter).connect(gain).connect(destNode);
+    osc.onended = () => gain.disconnect();
+    osc.start(time);
+    osc.stop(time + dur + 0.04);
+  });
+}
+
+/** Delicate crystalline modular-marimba dot for Shaper's polyrhythmic 0-0 sequencer bed. */
+export function playModularDot(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  vol = 0.04,
+): void {
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(freq, time);
+  gain.gain.setValueAtTime(0.0001, time);
+  gain.gain.linearRampToValueAtTime(vol, time + 0.005);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+  osc.connect(gain).connect(destNode);
+  osc.onended = () => gain.disconnect();
+  osc.start(time);
+  osc.stop(time + dur + 0.02);
+
+  const ping = ac.createOscillator();
+  const pGain = ac.createGain();
+  ping.type = 'triangle';
+  ping.frequency.setValueAtTime(freq * 2.0, time);
+  pGain.gain.setValueAtTime(0.0001, time);
+  pGain.gain.linearRampToValueAtTime(vol * 0.25, time + 0.003);
+  pGain.gain.exponentialRampToValueAtTime(0.0001, time + dur * 0.38);
+  ping.connect(pGain).connect(destNode);
+  ping.onended = () => pGain.disconnect();
+  ping.start(time);
+  ping.stop(time + dur * 0.42 + 0.02);
+}
+
+/** Elastic, buoyant melodic modular bass with clean resonant bounce. */
+export function playShaperModBass(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  accent = false,
+): void {
+  const fund = ac.createOscillator();
+  const over = ac.createOscillator();
+  const filter = ac.createBiquadFilter();
+  const gain = ac.createGain();
+
+  fund.type = 'triangle';
+  fund.frequency.setValueAtTime(freq, time);
+
+  over.type = 'sine';
+  over.frequency.setValueAtTime(freq * 2.0, time);
+
+  filter.type = 'lowpass';
+  filter.Q.value = accent ? 2.8 : 1.8;
+  filter.frequency.setValueAtTime(accent ? 1250 : 860, time);
+  filter.frequency.exponentialRampToValueAtTime(220, time + dur);
+
+  const fGain = ac.createGain();
+  fGain.gain.value = 0.85;
+  const oGain = ac.createGain();
+  oGain.gain.value = 0.45;
+
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(accent ? 0.23 : 0.19, time + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  fund.connect(fGain).connect(filter);
+  over.connect(oGain).connect(filter);
+  filter.connect(gain).connect(destNode);
+
+  fund.onended = () => gain.disconnect();
+  fund.start(time);
+  over.start(time);
+  fund.stop(time + dur + 0.025);
+  over.stop(time + dur + 0.025);
+}
+
+/** Sparkling modular synth lead with bright harmonic bloom. */
+export function playShaperSparkleLead(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  vol = 0.105,
+): void {
+  const osc = ac.createOscillator();
+  const filter = ac.createBiquadFilter();
+  const gain = ac.createGain();
+
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(freq, time);
+
+  filter.type = 'lowpass';
+  filter.Q.value = 1.8;
+  filter.frequency.setValueAtTime(3400, time);
+  filter.frequency.exponentialRampToValueAtTime(1100, time + dur);
+
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(vol, time + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  osc.connect(filter).connect(gain).connect(destNode);
+  osc.onended = () => gain.disconnect();
+  osc.start(time);
+  osc.stop(time + dur + 0.025);
+
+  const shimmer = ac.createOscillator();
+  const sGain = ac.createGain();
+  shimmer.type = 'sine';
+  shimmer.frequency.setValueAtTime(freq * 2.0, time);
+  sGain.gain.setValueAtTime(0.0001, time);
+  sGain.gain.linearRampToValueAtTime(vol * 0.3, time + 0.006);
+  sGain.gain.exponentialRampToValueAtTime(0.0001, time + dur * 0.55);
+  shimmer.connect(sGain).connect(destNode);
+  shimmer.onended = () => sGain.disconnect();
+  shimmer.start(time);
+  shimmer.stop(time + dur * 0.6 + 0.02);
+}
+
+/** Crisp futuristic snap/shaker accent for Shaper's buoyant climax. */
+export function playShaperSnap(
+  ac: AudioContext,
+  time: number,
+  destNode: AudioNode,
+  vol = 0.12,
+): void {
+  const noise = ac.createBufferSource();
+  noise.buffer = getNoiseBuffer(ac);
+  const hp = ac.createBiquadFilter();
+  hp.type = 'bandpass';
+  hp.frequency.setValueAtTime(3600, time);
+  hp.Q.value = 1.5;
+  const ng = ac.createGain();
+  ng.gain.setValueAtTime(vol, time);
+  ng.gain.exponentialRampToValueAtTime(0.0001, time + 0.07);
+  noise.connect(hp).connect(ng).connect(destNode);
+  noise.onended = () => ng.disconnect();
+  noise.start(time, 0, 0.075);
+
+  const pop = ac.createOscillator();
+  const pg = ac.createGain();
+  pop.type = 'sine';
+  pop.frequency.setValueAtTime(640, time);
+  pop.frequency.exponentialRampToValueAtTime(220, time + 0.03);
+  pg.gain.setValueAtTime(vol * 0.5, time);
+  pg.gain.exponentialRampToValueAtTime(0.0001, time + 0.035);
+  pop.connect(pg).connect(destNode);
+  pop.onended = () => pg.disconnect();
+  pop.start(time);
+  pop.stop(time + 0.04);
+}
+
 

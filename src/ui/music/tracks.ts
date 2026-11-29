@@ -13,6 +13,7 @@ import {
   playJintekiPulseBass,
   playKick,
   playKotoPluck,
+  playModularDot,
   playNbnBroadcastPad,
   playNbnClap,
   playNbnJingleLead,
@@ -28,6 +29,10 @@ import {
   playPunkSnare,
   playRhodesChord,
   playRimshot,
+  playShaperModBass,
+  playShaperPrismPad,
+  playShaperSnap,
+  playShaperSparkleLead,
   playTamedAcidSaw,
   playTamedBreachLead,
   playWeylandBrassPad,
@@ -703,7 +708,114 @@ const CORP_WEYLAND: MusicTrack = {
   },
 };
 
-export const RUNNER_TRACKS: readonly MusicTrack[] = [RUNNER_CLASSIC, RUNNER_ANARCH, RUNNER_CRIMINAL];
+// ==========================================
+// RUNNER SHAPER-FLAVORED: "Prism Loom" (A Mixolydian Modular Synth, 8-Bar A/B @ 122 BPM)
+// ==========================================
+const RUNNER_SHAPER_BARS: readonly ChordBar[] = [
+  // Section A: bright modular discovery (A(add9) -> Gmaj9 -> Dmaj9 -> Esus4)
+  { name: 'A(add9)', notes: [110.00, 164.81, 246.94, 277.18, 329.63], bass: 55.00 },
+  { name: 'Gmaj9', notes: [98.00, 146.83, 220.00, 246.94, 369.99], bass: 98.00 },
+  { name: 'Dmaj9', notes: [146.83, 220.00, 277.18, 329.63, 369.99], bass: 73.42 },
+  { name: 'Esus4', notes: [164.81, 246.94, 293.66, 329.63, 440.00], bass: 82.41 },
+  // Section B: workshop flow state -> iridescent prism -> euphoric cadence back to A(add9)
+  { name: 'F#m11', notes: [92.50, 138.59, 164.81, 220.00, 246.94], bass: 92.50 },
+  { name: 'Dmaj7#11', notes: [146.83, 220.00, 277.18, 369.99, 415.30], bass: 73.42 },
+  { name: 'Bm9', notes: [123.47, 185.00, 220.00, 277.18, 293.66], bass: 61.74 },
+  { name: 'E9sus4', notes: [164.81, 246.94, 293.66, 369.99, 440.00], bass: 82.41 },
+];
+
+const SHAPER_LEAD_A: Readonly<Record<number, number>> = {
+  0: 2,
+  2: 3,
+  4: 4,
+  6: 3,
+  8: 4,
+  9: 2,
+  12: 3,
+  14: 4,
+};
+
+const SHAPER_LEAD_B: Readonly<Record<number, number>> = {
+  0: 4,
+  2: 3,
+  3: 4,
+  6: 2,
+  8: 3,
+  10: 4,
+  12: 3,
+  13: 4,
+  14: 2,
+  15: 4,
+};
+
+const RUNNER_SHAPER: MusicTrack = {
+  id: 'runner-shaper',
+  name: 'Prism Loom',
+  side: 'runner',
+  factionFlavor: 'shaper',
+  bpm: 122,
+  bars: RUNNER_SHAPER_BARS,
+  scheduleStep({ ac, barIndex, stepInBar, isSectionB, chord, time, barDuration, buses }) {
+    // 1. My Home Stems (Shaper — sunlit modular synth & holographic workshop)
+    // Pad (0-0): iridescent prism pad + 3-against-4 polyrhythmic modular sequencer dots
+    if (stepInBar === 0) {
+      playShaperPrismPad(ac, chord.notes, time, barDuration, buses.pad);
+    }
+    if (stepInBar % 3 === 0) {
+      const dotCycle = [2, 4, 3, 4, 1, 3];
+      const dIdx = dotCycle[(Math.floor(stepInBar / 3) + barIndex) % dotCycle.length];
+      playModularDot(ac, chord.notes[dIdx] * 2, time, 0.2, buses.pad, stepInBar === 0 ? 0.046 : 0.036);
+    }
+
+    // Bass (Runner >= 3): elastic, buoyant melodic modular bassline
+    if (barIndex === 7 && (stepInBar === 12 || stepInBar === 14 || stepInBar === 15)) {
+      const mult = stepInBar === 12 ? 1.0 : stepInBar === 14 ? 1.5 : 2.0;
+      playShaperModBass(ac, chord.bass * mult, time, 0.16, buses.bass, stepInBar === 15);
+    } else if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6 || stepInBar === 8 || stepInBar === 10 || stepInBar === 12 || stepInBar === 14) {
+      const freq =
+        stepInBar === 3 || stepInBar === 10 || stepInBar === 14
+          ? chord.bass * 2.0
+          : stepInBar === 6 || stepInBar === 12
+            ? chord.bass * 1.5
+            : chord.bass;
+      playShaperModBass(ac, freq, time, 0.18, buses.bass, stepInBar === 0 || stepInBar === 8);
+    }
+
+    // Lead (Runner >= 5): crystalline modular synth cascade lifting in Section B
+    const leadMap = isSectionB ? SHAPER_LEAD_B : SHAPER_LEAD_A;
+    const leadIdx = leadMap[stepInBar];
+    if (leadIdx !== undefined) {
+      playShaperSparkleLead(ac, chord.notes[leadIdx] * 2, time, isSectionB ? 0.19 : 0.24, buses.lead, isSectionB ? 0.11 : 0.1);
+    }
+
+    // 2. Opponent Infiltration Stems (Cold gray A-minor Corp wall invading Shaper's A-Mixolydian light)
+    if (stepInBar % 2 === 0) {
+      playClockTick(ac, time, buses.oppTick, 1120, 0.055);
+    }
+    if (stepInBar % 4 === 0) {
+      const corpGlass =
+        barIndex === 4 || barIndex === 5
+          ? [659.25, 783.99, 880.00, 987.77] // E5, G5, A5, B5
+          : [440.00, 523.25, 659.25, 783.99]; // A4, C5, E5, G5
+      playPluck(ac, corpGlass[Math.floor(stepInBar / 4) % 4], time, 0.25, buses.oppInfil, 'sine', true);
+    }
+    if (stepInBar % 2 === 1) {
+      const highAlarm = isSectionB ? 1046.50 : 880.00; // C6 in B, A5 in A
+      const alarmFreq = stepInBar % 4 === 1 ? highAlarm : 659.25; // E5
+      playAlarmSynth(ac, alarmFreq, time, buses.oppAlarm, 2000);
+    }
+
+    // 3. Climax Drums (bouncy future-bass/IDM kick + crisp futuristic snap on 2 & 4)
+    if (stepInBar === 0 || stepInBar === 4 || stepInBar === 8 || stepInBar === 10 || stepInBar === 14) {
+      playKick(ac, time, buses.climax, 122, 40);
+    }
+    if (stepInBar === 4 || stepInBar === 12) {
+      playShaperSnap(ac, time, buses.climax, 0.125);
+    }
+  },
+};
+
+export const RUNNER_TRACKS: readonly MusicTrack[] = [RUNNER_CLASSIC, RUNNER_ANARCH, RUNNER_CRIMINAL, RUNNER_SHAPER];
 export const CORP_TRACKS: readonly MusicTrack[] = [CORP_CLASSIC, CORP_JINTEKI, CORP_NBN, CORP_WEYLAND];
 export const ALL_TRACKS: readonly MusicTrack[] = [...RUNNER_TRACKS, ...CORP_TRACKS];
 

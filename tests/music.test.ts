@@ -20,12 +20,14 @@ import { newGame } from './helpers';
 
 function mockAudioContext(): { ac: AudioContext; buses: StemBuses; scheduledOscs: number } {
   let scheduledOscs = 0;
+  const noop = () => {};
   const param = () => ({
     value: 0,
-    setValueAtTime: vi.fn(),
-    linearRampToValueAtTime: vi.fn(),
-    exponentialRampToValueAtTime: vi.fn(),
-    setTargetAtTime: vi.fn(),
+    setValueAtTime: noop,
+    linearRampToValueAtTime: noop,
+    exponentialRampToValueAtTime: noop,
+    setTargetAtTime: noop,
+    cancelScheduledValues: noop,
   });
   const node = () => {
     const n: Record<string, unknown> = {
@@ -35,11 +37,12 @@ function mockAudioContext(): { ac: AudioContext; buses: StemBuses; scheduledOscs
       Q: param(),
       gain: param(),
       buffer: null,
-      connect: vi.fn((dest: unknown) => dest),
-      start: vi.fn(() => {
+      connect: (dest: unknown) => dest,
+      disconnect: noop,
+      start: () => {
         scheduledOscs += 1;
-      }),
-      stop: vi.fn(),
+      },
+      stop: noop,
     };
     return n;
   };
@@ -48,15 +51,15 @@ function mockAudioContext(): { ac: AudioContext; buses: StemBuses; scheduledOscs
     sampleRate: 44100,
     state: 'running',
     destination: node(),
-    resume: vi.fn(),
-    createGain: vi.fn(() => node()),
-    createOscillator: vi.fn(() => node()),
-    createBiquadFilter: vi.fn(() => node()),
-    createWaveShaper: vi.fn(() => node()),
-    createBuffer: vi.fn((_ch: number, len: number) => ({
+    resume: noop,
+    createGain: () => node(),
+    createOscillator: () => node(),
+    createBiquadFilter: () => node(),
+    createWaveShaper: () => node(),
+    createBuffer: (_ch: number, len: number) => ({
       getChannelData: () => new Float32Array(len),
-    })),
-    createBufferSource: vi.fn(() => node()),
+    }),
+    createBufferSource: () => node(),
   } as unknown as AudioContext;
 
   const buses: StemBuses = {
