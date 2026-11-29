@@ -36,6 +36,13 @@ export function printLossSummary(all, detail = !!process.env.DETAIL) {
       for (const a of list.slice(0, 3)) console.log(`    deal ${a.g.seed} ${a.g.corpDeck} vs ${a.g.runnerDeck}, turn ${a.turn} ${a.side}: ${a.note}`);
     }
   }
+  // Beside 'payable tag not used': the Corp's use rate per payable tagged turn (alarms.ts tagTurns; F127 ruling (iv))
+  const tagged = games.filter(g => g.tagTurns);
+  if (tagged.length) {
+    const payable = tagged.reduce((n, g) => n + g.tagTurns.payable, 0);
+    const used = tagged.reduce((n, g) => n + g.tagTurns.used, 0);
+    console.log(`TAGS: ${((100 * payable) / tagged.length).toFixed(1)} payable tagged Corp turns per 100 games; a tag used on ${payable ? ((100 * used) / payable).toFixed(1) : '-'}% of them (${used} of ${payable} in ${tagged.length} games)`);
+  }
   const pct = (x, n) => `${((100 * x) / Math.max(n, 1)).toFixed(1)}%`;
   const count = (list, key) => list.reduce((m, x) => m.set(key(x), (m.get(key(x)) ?? 0) + 1), new Map());
   const sum = (list, f) => list.reduce((a, x) => a + f(x), 0);
