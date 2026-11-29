@@ -1,4 +1,5 @@
-import { CardInstance, GameAction, GameState, activePrompt, cardDef, getLegalActions, isLegalAction } from '../../core';
+import { CardInstance, GameAction, GameState, activePrompt, cardDef, getCardScript, getLegalActions, isLegalAction } from '../../core';
+import { allInstalledCards, counters } from '../../core/engine/cardEffects';
 import { evaluate, handValue, hqTrashCardsLoss } from '../evaluate';
 import { resourceTrashHqCost } from '../../core/engine/actions/basic';
 import { frameKeys, plan } from '../pricing';
@@ -12,6 +13,7 @@ import { archivesWantsIce, rezAllowed } from './rez';
 import { advancesAsIce, iceAdvanceValue, isPettyCash, overAdvance, trapAdvanceCap } from './cardRules';
 import { placedCounterWorth } from '../effectValues';
 import { memo } from '../valueModel';
+import { tally } from '../diagnostics';
 export { isPettyCash } from './cardRules';
 
 
@@ -303,9 +305,10 @@ export type IntakeSlot = 'agenda' | 'build';
  * one card and at most two candidates of one line (the next candidate in the order takes each freed slot); then the two
  * candidates always in K, when they exist and are not in already, in its last places: the best agenda candidate (line 3,
  * else 9) and the best build pair (line 8). `open` is the order as the planner filtered it (no turn end, nothing
- * dominated). Each returned entry says which slot brought it in, if one did.
+ * dominated). Each returned entry says which slot brought it in, if one did. `pass` (F136, corpAI.ts plan): the
+ * pass that takes a dead purge's place, or null where the purge is live.
  */
-export function plannerIntake(open: ScoredAction[], k: number): { picked: ScoredAction[]; slots: Map<ScoredAction, IntakeSlot> } {
+export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: RankedCandidate) => RankedCandidate | null): { picked: ScoredAction[]; slots: Map<ScoredAction, IntakeSlot> } {
   const list = open.filter(isRankedCandidate);
   const perLine = new Map<number, number>();
   const perCard = new Map<string, number>();
@@ -318,6 +321,11 @@ export function plannerIntake(open: ScoredAction[], k: number): { picked: Scored
     perLine.set(c.line, (perLine.get(c.line) ?? 0) + 1);
     if (c.card) perCard.set(c.card, (perCard.get(c.card) ?? 0) + 1);
   }
+  // F136 (ruling-phase-a rev 2, 1): a purge the planner took in that would do nothing (`pass` gives null for a live one,
+  // purgeLive) gives its place to the pass, after the caps, so no other candidate moves and no playout is added
+  const at = picked.findIndex(c => c.action.type === 'PURGE_VIRUS');
+  const swap = pass && at >= 0 ? pass(picked[at] as RankedCandidate) : null;
+  if (swap) picked[at] = swap;
   const slots = new Map<ScoredAction, IntakeSlot>();
   const agenda = list.find(c => c.line === 3) ?? list.find(c => c.line === 9);
   const build = list.find(c => c.line === 8);
@@ -327,6 +335,57 @@ export function plannerIntake(open: ScoredAction[], k: number): { picked: Scored
     slots.set(c, slot);
   }
   return { picked, slots };
+}
+
+/** F136: a purge does something: an installed card holds a virus counter (rule 10.1.2, the cards cardEffects.ts
+ * purgeVirusCounters clears) or reacts to it (a `virus_purged` trigger: Physarum Entangler, Heliamphora). */
+export function purgeLive(state: GameState): boolean {
+  return allInstalledCards(state).some(c => counters(c, 'virus') > 0 || !!getCardScript(c.cardCode)?.triggers?.virus_purged);
+}
+
+/**
+ * F136 (ruling-phase-a rev 2): the pass, money clicks to the end of the turn, for one Corp decision (corpAI.ts plan).
+ * `swap` is plannerIntake's `pass`: for a dead purge, the pass in its place, its own action object (recognised by identity,
+ * never a mark on the action). `line` wraps a playout's Corp (corp/core.ts playoutLine): when the playout's first action is
+ * the pass, its order is the money click and any score, and first and step stay the line's, so Q4/Q5 act on each pass
+ * click as on any candidate's step. `picked` counts the pass picked. Each click is `moneyClick`'s.
+ */
+export function purgePass(state: GameState, ranked: ScoredAction[], dominated: Dominated) {
+  let pass: GameAction | null = null;
+  return {
+    swap: (purge: RankedCandidate): RankedCandidate | null => {
+      const money = purgeLive(state) ? null : moneyClick(state, ranked, dominated);
+      if (money) tally('planner', 'passIn');
+      return money ? { ...purge, action: (pass = { ...money }), card: undefined } : null;
+    },
+    line: <T extends { rank: (s: GameState) => ScoredAction[]; first: (s: GameState, a: GameAction) => void }>(held: T): T => {
+      let passing = false;
+      const first = (s: GameState, a: GameAction) => {
+        passing = pass !== null && a === pass;
+        held.first(s, a);
+      };
+      return { ...held, first, rank: (s: GameState) => (passing ? passRank(s, held.rank(s), dominated) : held.rank(s)) };
+    },
+    picked: (a: GameAction | null): GameAction | null => {
+      if (pass !== null && a === pass) tally('planner', 'passPicked');
+      return a;
+    },
+  };
+}
+type Dominated = (state: GameState, action: GameAction, ranked: ScoredAction[]) => boolean;
+
+/** F136: the pass's click: the click-money ability that makes the basic credit the same click for fewer credits (the
+ * planner's own test, turnPlanner.ts dominated, asked of each ability alone), else the basic credit; null without one. */
+function moneyClick(state: GameState, ranked: ScoredAction[], dominated: Dominated): GameAction | null {
+  const credit = ranked.find(r => r.score > -Infinity && r.action.type === 'GAIN_CREDIT');
+  const ability = credit && ranked.find(r => r.score > -Infinity && r.action.type === 'USE_ABILITY' && dominated(state, credit.action, [r]));
+  return (ability ?? credit)?.action ?? null;
+}
+
+/** F136: the order as the pass's playout reads it: a score (it costs no click, rule 7.1.1), then its money click. */
+function passRank(state: GameState, ranked: ScoredAction[], dominated: Dominated): ScoredAction[] {
+  const money = moneyClick(state, ranked, dominated);
+  return ranked.filter(r => r.action.type === 'SCORE_AGENDA' || r.action === money);
 }
 
 /** The full order: the nine lines, then ending the turn, then the behind group in the same order, then each line's keys. */
