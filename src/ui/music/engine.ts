@@ -134,7 +134,17 @@ function audio(): AudioContext | null {
 
       masterGain = ctx.createGain();
       masterGain.gain.setValueAtTime(musicEnabled() ? musicVolume() : 0.0001, ctx.currentTime);
-      masterGain.connect(ctx.destination);
+      if (typeof ctx.createDynamicsCompressor === 'function') {
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.setValueAtTime(-10, ctx.currentTime);
+        limiter.knee.setValueAtTime(12, ctx.currentTime);
+        limiter.ratio.setValueAtTime(6, ctx.currentTime);
+        limiter.attack.setValueAtTime(0.005, ctx.currentTime);
+        limiter.release.setValueAtTime(0.12, ctx.currentTime);
+        masterGain.connect(limiter).connect(ctx.destination);
+      } else {
+        masterGain.connect(ctx.destination);
+      }
 
       buses = {
         pad: ctx.createGain(),
@@ -220,18 +230,23 @@ export function activeLayersForScores(myScore: number, oppScore: number): Active
   };
 }
 
+function setBusGain(bus: GainNode, target: number, now: number, timeConstant: number): void {
+  bus.gain.cancelScheduledValues(now);
+  bus.gain.setTargetAtTime(target, now, timeConstant);
+}
+
 function updateLayerGains(): void {
   if (!ctx || !buses) return;
   const now = ctx.currentTime;
 
   if (isGameOver) {
-    buses.pad.gain.setTargetAtTime(0.0001, now, 0.2);
-    buses.bass.gain.setTargetAtTime(0.0001, now, 0.2);
-    buses.lead.gain.setTargetAtTime(0.0001, now, 0.2);
-    buses.oppTick.gain.setTargetAtTime(0.0001, now, 0.2);
-    buses.oppInfil.gain.setTargetAtTime(0.0001, now, 0.2);
-    buses.oppAlarm.gain.setTargetAtTime(0.0001, now, 0.2);
-    buses.climax.gain.setTargetAtTime(0.0001, now, 0.2);
+    setBusGain(buses.pad, 0.0001, now, 0.2);
+    setBusGain(buses.bass, 0.0001, now, 0.2);
+    setBusGain(buses.lead, 0.0001, now, 0.2);
+    setBusGain(buses.oppTick, 0.0001, now, 0.2);
+    setBusGain(buses.oppInfil, 0.0001, now, 0.2);
+    setBusGain(buses.oppAlarm, 0.0001, now, 0.2);
+    setBusGain(buses.climax, 0.0001, now, 0.2);
     return;
   }
 
@@ -240,17 +255,17 @@ function updateLayerGains(): void {
   const layers = activeLayersForScores(myScore, oppScore);
 
   // 1. My Home Stems
-  buses.pad.gain.setTargetAtTime(0.26, now, 0.4);
-  buses.bass.gain.setTargetAtTime(layers.bass ? 0.40 : 0.0001, now, 0.4);
-  buses.lead.gain.setTargetAtTime(layers.lead ? 0.32 : 0.0001, now, 0.4);
+  setBusGain(buses.pad, 0.26, now, 0.4);
+  setBusGain(buses.bass, layers.bass ? 0.40 : 0.0001, now, 0.4);
+  setBusGain(buses.lead, layers.lead ? 0.32 : 0.0001, now, 0.4);
 
   // 2. Opponent Infiltration Stems (Carefully balanced so host stays dominant)
-  buses.oppTick.gain.setTargetAtTime(layers.oppTick ? 0.16 : 0.0001, now, 0.4);
-  buses.oppInfil.gain.setTargetAtTime(layers.oppInfil ? 0.18 : 0.0001, now, 0.4);
-  buses.oppAlarm.gain.setTargetAtTime(layers.oppAlarm ? 0.24 : 0.0001, now, 0.3);
+  setBusGain(buses.oppTick, layers.oppTick ? 0.16 : 0.0001, now, 0.4);
+  setBusGain(buses.oppInfil, layers.oppInfil ? 0.18 : 0.0001, now, 0.4);
+  setBusGain(buses.oppAlarm, layers.oppAlarm ? 0.24 : 0.0001, now, 0.3);
 
   // 3. Shared Overdrive Climax Kick
-  buses.climax.gain.setTargetAtTime(layers.climax ? 0.36 : 0.0001, now, 0.3);
+  setBusGain(buses.climax, layers.climax ? 0.36 : 0.0001, now, 0.3);
 }
 
 function stepScheduler(): void {

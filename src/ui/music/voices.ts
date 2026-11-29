@@ -450,7 +450,7 @@ const distortionCurves = new Map<number, Float32Array<ArrayBuffer>>();
 function getDistortionCurve(drive: number): Float32Array<ArrayBuffer> {
   const cached = distortionCurves.get(drive);
   if (cached) return cached;
-  const samples = 1024;
+  const samples = 256;
   const curve = new Float32Array(new ArrayBuffer(samples * 4));
   for (let i = 0; i < samples; i++) {
     const x = (i * 2) / samples - 1;
@@ -478,7 +478,7 @@ export function playPunkPowerChord(
 
   const shaper = ac.createWaveShaper();
   shaper.curve = getDistortionCurve(palmMuted ? 7 : 12);
-  shaper.oversample = '2x';
+  shaper.oversample = 'none';
 
   const hp = ac.createBiquadFilter();
   hp.type = 'highpass';
@@ -503,7 +503,7 @@ export function playPunkPowerChord(
     { mult: 2.0, detune: -8, type: 'sawtooth' as OscillatorType, level: 0.35 },
   ];
 
-  for (const p of partials) {
+  partials.forEach((p, idx) => {
     const osc = ac.createOscillator();
     const g = ac.createGain();
     osc.type = p.type;
@@ -511,9 +511,10 @@ export function playPunkPowerChord(
     osc.detune.setValueAtTime(p.detune, time);
     g.gain.value = p.level;
     osc.connect(g).connect(preMix);
+    if (idx === 0) osc.onended = () => out.disconnect();
     osc.start(time);
     osc.stop(time + dur + 0.025);
-  }
+  });
 }
 
 /** Pick-driven overdriven punk bass with gnarly midrange amp crunch. */
@@ -538,6 +539,7 @@ export function playPunkFuzzBass(
 
   const shaper = ac.createWaveShaper();
   shaper.curve = getDistortionCurve(accent ? 8 : 5);
+  shaper.oversample = 'none';
 
   const cab = ac.createBiquadFilter();
   cab.type = 'lowpass';
@@ -559,6 +561,7 @@ export function playPunkFuzzBass(
   grit.connect(gGain).connect(preMix);
   preMix.connect(shaper).connect(cab).connect(out).connect(destNode);
 
+  sub.onended = () => out.disconnect();
   sub.start(time);
   grit.start(time);
   sub.stop(time + dur + 0.025);
@@ -579,7 +582,7 @@ export function playPunkFuzzLead(
 
   const shaper = ac.createWaveShaper();
   shaper.curve = getDistortionCurve(14);
-  shaper.oversample = '2x';
+  shaper.oversample = 'none';
 
   const mid = ac.createBiquadFilter();
   mid.type = 'bandpass';
@@ -593,13 +596,14 @@ export function playPunkFuzzLead(
 
   preMix.connect(shaper).connect(mid).connect(out).connect(destNode);
 
-  [-7, 7].forEach(detune => {
+  [-7, 7].forEach((detune, idx) => {
     const osc = ac.createOscillator();
     osc.type = 'sawtooth';
     osc.frequency.setValueAtTime(freq * 0.972, time);
     osc.frequency.exponentialRampToValueAtTime(freq, time + 0.022);
     osc.detune.setValueAtTime(detune, time);
     osc.connect(preMix);
+    if (idx === 0) osc.onended = () => out.disconnect();
     osc.start(time);
     osc.stop(time + dur + 0.025);
   });
