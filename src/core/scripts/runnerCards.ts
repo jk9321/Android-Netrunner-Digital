@@ -16,7 +16,7 @@ import {
   TurnFlag,
   useOncePerTurn,
 } from '../engine/cardEffects';
-import { encounteredIce, iceSubroutines, markSubroutinesBroken } from '../engine/ice';
+import { canBreakSubroutinesWith, encounteredIce, iceScript, iceSubroutines, markSubroutinesBroken } from '../engine/ice';
 import { CardScript, EffectContext } from './types';
 import { gainCredits, installRunnerHostChoice, installableRunnerCards } from './effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from './steps';
@@ -234,14 +234,13 @@ const botulus: CardScript = {
       canUse: ({ state, card }) => {
         if (!inBreakWindow(state)) return 'Only while encountering ice, before subroutines fire';
         if (state.activeRun!.encounter!.iceId !== card.hostedOnId) return 'Only while encountering the host ice';
-        if (state.activeRun!.encounter!.broken.every(Boolean)) return 'No unbroken subroutines';
+        if (botulusBreakable(state).length === 0) return 'No subroutine Botulus can break';
         return null;
       },
       resolve: ctx => {
-        const encounter = ctx.state.activeRun!.encounter!;
         const ice = encounteredIce(ctx.state)!;
         const subs = iceSubroutines(ctx.state, ice);
-        const options = encounter.broken.flatMap((b, i) => (b ? [] : [{ id: String(i), label: subs[i]?.label ?? `Subroutine ${i + 1}` }]));
+        const options = botulusBreakable(ctx.state).map(i => ({ id: String(i), label: subs[i]?.label ?? `Subroutine ${i + 1}` }));
         if (options.length === 1) {
           breakWithBotulus(ctx.state, Number(options[0].id));
           return;
@@ -253,9 +252,20 @@ const botulus: CardScript = {
   ...botulusFlow.script,
 };
 
+/**
+ * Unbroken subroutines Botulus may break: it is not an icebreaker, so the ice's own limits on what breaks
+ * it apply (Semak-samun: only a fracter, Hammer: only killers past the first; rules 1.2.2).
+ */
+function botulusBreakable(state: GameState): number[] {
+  const encounter = state.activeRun?.encounter;
+  const ice = encounteredIce(state);
+  if (!encounter || !ice || !canBreakSubroutinesWith(ice, null)) return [];
+  return encounter.broken.flatMap((b, i) => (b || iceScript(ice)?.breakRestriction?.(state, ice, null, [i]) ? [] : [i]));
+}
+
 function breakWithBotulus(state: GameState, index: number): void {
   const encounter = state.activeRun?.encounter;
-  if (!encounter) return;
+  if (!encounter || !botulusBreakable(state).includes(index)) return;
   addLog(state, 'runner', `Botulus broke subroutine ${index + 1}.`);
   markSubroutinesBroken(state, [index], null);
 }

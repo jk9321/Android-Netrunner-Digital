@@ -334,13 +334,28 @@ export function answerPrompt(state: GameState, side: SideCode, memory?: RunnerMe
 function legalAnswer(state: GameState, side: SideCode, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): GameAction {
   const chosen = answerAt(state, side, memory, synergy, at);
   const prompt = activePrompt(state);
-  if (!prompt || chosen?.type !== 'RESOLVE_PROMPT' || isLegalAction(state, chosen)) return chosen;
-  if (illegalAnswerStats.on) illegalAnswerStats.replaced++;
-  return scoredAnswer(state, side, prompt, memory, synergy, at) ?? chosen;
+  if (!prompt || chosen?.type !== 'RESOLVE_PROMPT' || legalOrUnknown(state, chosen, 'legal answer')) return chosen;
+  const legal = scoredAnswer(state, side, prompt, memory, synergy, at);
+  if (illegalAnswerStats.on) illegalAnswerStats[legal ? 'replaced' : 'noLegal']++;
+  // No legal answer listed at all: today's answer stands (X-04c, counted as noLegal), as before the net
+  return legal ?? chosen;
 }
 
-/** Answers the safety net replaced (legalAnswer): counted only when a test turns it on; nothing is logged in play. */
-export const illegalAnswerStats = { on: false, replaced: 0 };
+/** Answers the safety net replaced, and illegal answers it kept because no legal one was listed: counted only when a test turns it on. */
+export const illegalAnswerStats = { on: false, replaced: 0, noLegal: 0 };
+
+/**
+ * isLegalAction, except that a throw other than an illegal action (a script bug) is noted as simulate notes it
+ * (noteSwallowed) and reads as legal, so the net and the Manegarm filter keep today's answer there (X-04c).
+ */
+function legalOrUnknown(state: GameState, action: GameAction, where: string): boolean {
+  try {
+    return isLegalAction(state, action);
+  } catch (e) {
+    noteSwallowed(e, where);
+    return true;
+  }
+}
 
 function answerAt(state: GameState, side: SideCode, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): GameAction {
   // The run under way first (follow-up 3): when it separates the answers, it decides, ahead of the per-card blocks; a tie
@@ -599,7 +614,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     const u = toll.unless ?? {};
     const priced = { clicks: u.clicks === undefined ? Infinity : u.clicks * runClick(state), credits: u.credits === undefined ? Infinity : spendCost(state, u.credits) };
     const cost = (id: string): number => (Object.hasOwn(APPROACH_OPTIONS, id) ? priced[APPROACH_OPTIONS[id]] : Infinity);
-    const ways = prompt.options.filter(o => cost(o.id) < value && isLegalAction(state, { ...base, choice: { kind: 'effect_choice', optionId: o.id } })).sort((a, b) => cost(a.id) - cost(b.id));
+    const ways = prompt.options.filter(o => cost(o.id) < value && legalOrUnknown(state, { ...base, choice: { kind: 'effect_choice', optionId: o.id } }, 'Manegarm way')).sort((a, b) => cost(a.id) - cost(b.id));
     return { ...base, choice: { kind: 'effect_choice', optionId: ways[0]?.id ?? 'end' } };
   }
 
