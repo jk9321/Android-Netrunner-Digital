@@ -1,0 +1,334 @@
+import type { GameState } from '../../core/types/state';
+import type { SideCode } from '../../core/types/card';
+import { readStorage, writeStorage } from '../storage';
+import { findTrackById, getTracksForSide } from './tracks';
+import type { MusicTrack, StemBuses } from './types';
+
+const ENABLED_STORAGE_KEY = 'netrunner.music';
+const VOLUME_STORAGE_KEY = 'netrunner.music.volume';
+const TRACK_STORAGE_PREFIX = 'netrunner.music.track.';
+/** The sound effects setting (sound.ts), which also muted everything before music was added */
+const SOUND_STORAGE_KEY = 'netrunner.sound';
+
+let enabledCache = true;
+let volumeCache = 0.6;
+
+export function musicEnabled(): boolean {
+  const val = readStorage(ENABLED_STORAGE_KEY);
+  if (val !== null) return val !== 'off';
+  // Never chosen: players who muted sound before music existed stay muted
+  if (readStorage(SOUND_STORAGE_KEY) === 'off') return false;
+  return enabledCache;
+}
+
+export function setMusicEnabled(on: boolean): void {
+  enabledCache = on;
+  writeStorage(ENABLED_STORAGE_KEY, on ? 'on' : 'off');
+  applyMuteState();
+}
+
+export function musicVolume(): number {
+  const v = readStorage(VOLUME_STORAGE_KEY);
+  return v !== null ? Math.max(0, Math.min(1, parseFloat(v))) : volumeCache;
+}
+
+export function setMusicVolume(vol: number): void {
+  const clamped = Math.max(0, Math.min(1, vol));
+  volumeCache = clamped;
+  writeStorage(VOLUME_STORAGE_KEY, clamped.toString());
+  applyVolume();
+}
+
+/** Saved track preference for a side: 'auto' (shuffle pool) or a specific track id. */
+export function musicTrackPreference(side: SideCode): string {
+  const saved = readStorage(`${TRACK_STORAGE_PREFIX}${side}`);
+  if (!saved || saved === 'auto') return 'auto';
+  const match = findTrackById(saved);
+  return match && match.side === side ? match.id : 'auto';
+}
+
+export function setMusicTrackPreference(side: SideCode, trackId: string): void {
+  const valid = trackId === 'auto' || getTracksForSide(side).some(t => t.id === trackId);
+  const value = valid ? trackId : 'auto';
+  writeStorage(`${TRACK_STORAGE_PREFIX}${side}`, value);
+
+  const chosen = value === 'auto' ? pickRandomTrack(side, activeTracks[side].id) : (findTrackById(value) ?? getTracksForSide(side)[0]);
+  activeTracks[side] = chosen;
+  if (side === currentSide && isPlaying) {
+    queueTrackSwitch();
+  }
+}
+
+let ctx: AudioContext | null = null;
+let masterGain: GainNode | null = null;
+let buses: StemBuses | null = null;
+
+let isPlaying = false;
+let timerId: number | null = null;
+let nextStepTime = 0;
+let currentStep = 0; // 0 .. (activeTrack.bars.length * 16 - 1)
+let pendingResetAtBarBoundary = false;
+
+let currentSide: SideCode = 'runner';
+let currentCorpScore = 0;
+let currentRunnerScore = 0;
+let isGameOver = false;
+
+const activeTracks: Record<SideCode, MusicTrack> = {
+  runner: getTracksForSide('runner')[0],
+  corp: getTracksForSide('corp')[0],
+};
+
+function pickRandomTrack(side: SideCode, excludeId?: string): MusicTrack {
+  const pool = getTracksForSide(side);
+  if (pool.length <= 1) return pool[0];
+  const candidates = excludeId ? pool.filter(t => t.id !== excludeId) : pool;
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+function resolveTrackForSide(side: SideCode, rerollAuto = false): MusicTrack {
+  const pref = musicTrackPreference(side);
+  if (pref !== 'auto') {
+    return findTrackById(pref) ?? getTracksForSide(side)[0];
+  }
+  if (rerollAuto) {
+    activeTracks[side] = pickRandomTrack(side, activeTracks[side].id);
+  }
+  return activeTracks[side];
+}
+
+export function currentTrack(side: SideCode = currentSide): MusicTrack {
+  return resolveTrackForSide(side, false);
+}
+
+export function nextMusicTrack(side: SideCode = currentSide): MusicTrack {
+  const pool = getTracksForSide(side);
+  const idx = pool.findIndex(t => t.id === activeTracks[side].id);
+  const next = pool[(idx + 1) % pool.length];
+  activeTracks[side] = next;
+  if (musicTrackPreference(side) !== 'auto') {
+    writeStorage(`${TRACK_STORAGE_PREFIX}${side}`, next.id);
+  }
+  if (side === currentSide && isPlaying) {
+    queueTrackSwitch();
+  }
+  return next;
+}
+
+function queueTrackSwitch(): void {
+  // Align switches cleanly onto bar 0 (on the next bar boundary if mid-bar)
+  if (currentStep % 16 === 0) {
+    currentStep = 0;
+    pendingResetAtBarBoundary = false;
+  } else {
+    pendingResetAtBarBoundary = true;
+  }
+}
+
+function audio(): AudioContext | null {
+  try {
+    if (!ctx) {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      ctx = new AudioCtx();
+
+      masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(musicEnabled() ? musicVolume() : 0.0001, ctx.currentTime);
+      masterGain.connect(ctx.destination);
+
+      buses = {
+        pad: ctx.createGain(),
+        bass: ctx.createGain(),
+        lead: ctx.createGain(),
+        oppTick: ctx.createGain(),
+        oppInfil: ctx.createGain(),
+        oppAlarm: ctx.createGain(),
+        climax: ctx.createGain(),
+      };
+
+      buses.pad.connect(masterGain);
+      buses.bass.connect(masterGain);
+      buses.lead.connect(masterGain);
+      buses.oppTick.connect(masterGain);
+      buses.oppInfil.connect(masterGain);
+      buses.oppAlarm.connect(masterGain);
+      buses.climax.connect(masterGain);
+
+      updateLayerGains();
+    }
+    if (ctx.state === 'suspended') void ctx.resume();
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+
+function isTabVisible(): boolean {
+  if (typeof document === 'undefined') return true;
+  return !document.hidden;
+}
+
+function applyMuteState(): void {
+  if (!ctx || !masterGain) return;
+  const shouldPlay = musicEnabled() && isTabVisible();
+  const target = shouldPlay ? musicVolume() : 0.0001;
+  masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.05);
+}
+
+function applyVolume(): void {
+  if (!ctx || !masterGain || !musicEnabled() || !isTabVisible()) return;
+  masterGain.gain.setTargetAtTime(musicVolume(), ctx.currentTime, 0.05);
+}
+
+function handleVisibilityChange(): void {
+  if (typeof document === 'undefined') return;
+  if (!document.hidden && ctx) {
+    nextStepTime = ctx.currentTime + 0.05;
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+  }
+  applyMuteState();
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+}
+
+function updateLayerGains(): void {
+  if (!ctx || !buses) return;
+  const now = ctx.currentTime;
+
+  if (isGameOver) {
+    buses.pad.gain.setTargetAtTime(0.0001, now, 0.2);
+    buses.bass.gain.setTargetAtTime(0.0001, now, 0.2);
+    buses.lead.gain.setTargetAtTime(0.0001, now, 0.2);
+    buses.oppTick.gain.setTargetAtTime(0.0001, now, 0.2);
+    buses.oppInfil.gain.setTargetAtTime(0.0001, now, 0.2);
+    buses.oppAlarm.gain.setTargetAtTime(0.0001, now, 0.2);
+    buses.climax.gain.setTargetAtTime(0.0001, now, 0.2);
+    return;
+  }
+
+  const myScore = currentSide === 'runner' ? currentRunnerScore : currentCorpScore;
+  const oppScore = currentSide === 'runner' ? currentCorpScore : currentRunnerScore;
+
+  // 1. My Home Stems
+  // Pad is always active
+  buses.pad.gain.setTargetAtTime(0.26, now, 0.4);
+
+  // My Bass unlocks at myScore >= 3
+  const myBassOn = myScore >= 3;
+  buses.bass.gain.setTargetAtTime(myBassOn ? 0.40 : 0.0001, now, 0.4);
+
+  // My Lead/Ostinato unlocks at myScore >= 5
+  const myLeadOn = myScore >= 5;
+  buses.lead.gain.setTargetAtTime(myLeadOn ? 0.32 : 0.0001, now, 0.4);
+
+  // 2. Opponent Infiltration Stems (Carefully balanced so host stays dominant)
+  // Opponent Tick/Texture unlocks at oppScore >= 2
+  const oppTickOn = oppScore >= 2;
+  buses.oppTick.gain.setTargetAtTime(oppTickOn ? 0.16 : 0.0001, now, 0.4);
+
+  // Opponent Melodic Infiltration unlocks at oppScore >= 4
+  const oppInfilOn = oppScore >= 4;
+  buses.oppInfil.gain.setTargetAtTime(oppInfilOn ? 0.18 : 0.0001, now, 0.4);
+
+  // Opponent Alarm/Breach Lead unlocks at oppScore >= 6 or close match (both >= 5)
+  const oppAlarmOn = oppScore >= 6 || (oppScore >= 5 && myScore >= 5);
+  buses.oppAlarm.gain.setTargetAtTime(oppAlarmOn ? 0.24 : 0.0001, now, 0.3);
+
+  // 3. Shared Overdrive Climax Kick (Match point / tight contest)
+  const kickOn = (myScore >= 5 && oppScore >= 5) || Math.max(myScore, oppScore) >= 6;
+  buses.climax.gain.setTargetAtTime(kickOn ? 0.36 : 0.0001, now, 0.3);
+}
+
+function stepScheduler(): void {
+  const ac = audio();
+  if (!ac || !buses) return;
+
+  if (nextStepTime < ac.currentTime - 0.25) {
+    nextStepTime = ac.currentTime + 0.05;
+  }
+
+  while (nextStepTime < ac.currentTime + 0.12) {
+    if (pendingResetAtBarBoundary && currentStep % 16 === 0) {
+      currentStep = 0;
+      pendingResetAtBarBoundary = false;
+    }
+
+    const active = resolveTrackForSide(currentSide, false);
+    const activeTotalSteps = active.bars.length * 16;
+    const stepDuration = 60 / active.bpm / 4;
+    const barDuration = (60 / active.bpm) * 4;
+    const step = currentStep % activeTotalSteps;
+    const barIndex = Math.floor(step / 16);
+    const stepInBar = step % 16;
+
+    active.scheduleStep({
+      ac,
+      step,
+      barIndex,
+      stepInBar,
+      isSectionB: barIndex >= active.bars.length / 2,
+      chord: active.bars[barIndex],
+      time: nextStepTime,
+      bpm: active.bpm,
+      barDuration,
+      stepDuration,
+      buses,
+    });
+
+    nextStepTime += stepDuration;
+    currentStep = (step + 1) % activeTotalSteps;
+  }
+}
+
+export function startMusic(side: SideCode = 'runner'): void {
+  currentSide = side;
+  const wasPlaying = isPlaying;
+  resolveTrackForSide(side, !wasPlaying);
+  const ac = audio();
+  if (!ac) return;
+
+  if (!isPlaying) {
+    isPlaying = true;
+    currentStep = 0;
+    pendingResetAtBarBoundary = false;
+    nextStepTime = ac.currentTime + 0.05;
+    timerId = window.setInterval(stepScheduler, 25);
+  }
+  applyMuteState();
+  updateLayerGains();
+}
+
+export function stopMusic(): void {
+  if (timerId !== null) {
+    window.clearInterval(timerId);
+    timerId = null;
+  }
+  isPlaying = false;
+  pendingResetAtBarBoundary = false;
+  if (ctx && masterGain) {
+    masterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.08);
+  }
+}
+
+export function updateMusic(state: GameState, activeSide: SideCode | null): void {
+  const newSide = activeSide ?? (state.activePlayer === 'corp' ? 'corp' : 'runner');
+  const sideChanged = newSide !== currentSide;
+  currentSide = newSide;
+  currentCorpScore = state.corp.score;
+  currentRunnerScore = state.runner.score;
+  isGameOver = Boolean(state.winner);
+
+  if (isPlaying) {
+    if (sideChanged) {
+      currentStep = 0;
+      pendingResetAtBarBoundary = false;
+    }
+    updateLayerGains();
+  } else if (!isGameOver) {
+    startMusic(currentSide);
+  }
+}

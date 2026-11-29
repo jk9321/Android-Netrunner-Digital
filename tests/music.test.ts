@@ -1,6 +1,73 @@
 import { describe, expect, it, vi } from 'vitest';
-import { musicEnabled, musicVolume, setMusicEnabled, setMusicVolume, startMusic, stopMusic, updateMusic } from '../src/ui/music';
+import {
+  ALL_TRACKS,
+  currentTrack,
+  getTracksForSide,
+  musicEnabled,
+  musicTrackPreference,
+  musicVolume,
+  nextMusicTrack,
+  setMusicEnabled,
+  setMusicTrackPreference,
+  setMusicVolume,
+  startMusic,
+  stopMusic,
+  updateMusic,
+} from '../src/ui/music';
+import type { StemBuses } from '../src/ui/music';
 import { newGame } from './helpers';
+
+function mockAudioContext(): { ac: AudioContext; buses: StemBuses; scheduledOscs: number } {
+  let scheduledOscs = 0;
+  const param = () => ({
+    value: 0,
+    setValueAtTime: vi.fn(),
+    linearRampToValueAtTime: vi.fn(),
+    exponentialRampToValueAtTime: vi.fn(),
+    setTargetAtTime: vi.fn(),
+  });
+  const node = () => {
+    const n: Record<string, unknown> = {
+      type: 'sine',
+      frequency: param(),
+      detune: param(),
+      Q: param(),
+      gain: param(),
+      buffer: null,
+      connect: vi.fn((dest: unknown) => dest),
+      start: vi.fn(() => {
+        scheduledOscs += 1;
+      }),
+      stop: vi.fn(),
+    };
+    return n;
+  };
+  const ac = {
+    currentTime: 0,
+    sampleRate: 44100,
+    state: 'running',
+    destination: node(),
+    resume: vi.fn(),
+    createGain: vi.fn(() => node()),
+    createOscillator: vi.fn(() => node()),
+    createBiquadFilter: vi.fn(() => node()),
+    createBuffer: vi.fn((_ch: number, len: number) => ({
+      getChannelData: () => new Float32Array(len),
+    })),
+    createBufferSource: vi.fn(() => node()),
+  } as unknown as AudioContext;
+
+  const buses: StemBuses = {
+    pad: ac.createGain(),
+    bass: ac.createGain(),
+    lead: ac.createGain(),
+    oppTick: ac.createGain(),
+    oppInfil: ac.createGain(),
+    oppAlarm: ac.createGain(),
+    climax: ac.createGain(),
+  };
+  return { ac, buses, get scheduledOscs() { return scheduledOscs; } };
+}
 
 describe('music settings and lifecycle', () => {
   it('toggles music enabled state in localStorage', () => {
@@ -87,3 +154,68 @@ describe('music settings and lifecycle', () => {
     }
   });
 });
+
+describe('music tracks and 8-bar progressions', () => {
+  it('exposes 8-bar tracks for both sides with valid chords and schedules all 128 steps cleanly', () => {
+    expect(getTracksForSide('runner').length).toBeGreaterThanOrEqual(1);
+    expect(getTracksForSide('corp').length).toBeGreaterThanOrEqual(1);
+
+    for (const track of ALL_TRACKS) {
+      expect(track.bars.length).toBe(8);
+      expect(track.bpm).toBeGreaterThanOrEqual(80);
+      expect(track.bpm).toBeLessThanOrEqual(160);
+
+      const mock = mockAudioContext();
+      const stepDuration = 60 / track.bpm / 4;
+      const barDuration = (60 / track.bpm) * 4;
+
+      for (let step = 0; step < track.bars.length * 16; step++) {
+        const barIndex = Math.floor(step / 16);
+        const chord = track.bars[barIndex];
+        expect(chord.notes.length).toBeGreaterThanOrEqual(3);
+        expect(chord.bass).toBeGreaterThan(20);
+        expect(() =>
+          track.scheduleStep({
+            ac: mock.ac,
+            step,
+            barIndex,
+            stepInBar: step % 16,
+            isSectionB: barIndex >= track.bars.length / 2,
+            chord,
+            time: step * stepDuration,
+            bpm: track.bpm,
+            barDuration,
+            stepDuration,
+            buses: mock.buses,
+          }),
+        ).not.toThrow();
+      }
+      expect(mock.scheduledOscs).toBeGreaterThan(0);
+    }
+  });
+
+  it('persists per-side track preferences and falls back to auto for invalid ids', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('window', {
+      localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) },
+    });
+    try {
+      expect(musicTrackPreference('runner')).toBe('auto');
+      setMusicTrackPreference('runner', 'runner-classic');
+      expect(musicTrackPreference('runner')).toBe('runner-classic');
+      expect(currentTrack('runner').id).toBe('runner-classic');
+
+      // Mismatched side or unknown id falls back to auto
+      setMusicTrackPreference('runner', 'corp-classic');
+      expect(musicTrackPreference('runner')).toBe('auto');
+
+      setMusicTrackPreference('corp', 'nonexistent');
+      expect(musicTrackPreference('corp')).toBe('auto');
+
+      expect(nextMusicTrack('corp').side).toBe('corp');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
