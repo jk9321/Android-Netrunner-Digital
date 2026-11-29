@@ -175,6 +175,21 @@ describe('issue #71: runs into a rezzed Lamplighter with no money for its tag an
       expect(lamplighterEnds(at)).toBe(0);
     });
   }
+
+  // R-C1 W2 bar 5 (no pass by not running): the same boards with 3 more credits, a line through exists (pay Lamplighter's
+  // 3, so its "End the run if the Runner is tagged" finds no tag), and the Runner must take it. Green on the base too.
+  for (const [turn, at] of LAMPLIGHTER_TURNS) {
+    it(`#71 twin T${turn}: with 3 more credits the Runner runs Remote 2, pays Lamplighter's 3 and gets in`, { timeout: 60_000 }, () => {
+      const { state, runner } = boardBefore(71, at);
+      state.runner.credits += 3;
+      let paid = false;
+      const end = playTurn(state, runner, (_a, before, after) => {
+        for (const l of after.log.slice(before.log.length)) if (((l as { message?: string }).message ?? '').startsWith('Runner paid 3 [credit] to avoid the tag (Lamplighter)')) paid = true;
+      });
+      expect(paid).toBe(true);
+      expect(end.log.slice(state.log.length).some(l => ((l as { message?: string }).message ?? '').startsWith('Run successful on Remote Server 2!'))).toBe(true);
+    });
+  }
 });
 
 // ------------------------------------------------------------------------------------------------ #72
