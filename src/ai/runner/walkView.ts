@@ -1,6 +1,7 @@
 /**
  * R-C1 W1 commit 2 (brief rc1-w1-runner-question.md rev 1): the Runner-view gathering for the Runner's question to the
- * walk (runner/runLine.ts). Read by nothing in play in W1 (tests/codeHealth.test.ts); W2 adds the readers.
+ * walk (runner/runLine.ts). Read in play since W2 through the readers only, runner/read.ts and runner/inRun.ts
+ * (tests/codeHealth.test.ts).
  *
  * What the Runner knows and nothing more: the rezzed ice (every rezzed card is open, rules 1.12.1) is gathered as the
  * Corp's gathering gathers it (corp/hold.ts walkIce, walkBoard: the same facts of an open card, read on this board);

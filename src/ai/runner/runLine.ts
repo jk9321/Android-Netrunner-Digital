@@ -1,7 +1,7 @@
 /**
  * R-C1 W1 commit 2: the Runner's reading of the one traversal and its question (brief rc1-w1-runner-question.md rev 1;
- * plan r-c1/plan-draft-1.md 4.2, form (ii) with its contract). Exported, read by nothing in play in W1
- * (tests/codeHealth.test.ts): scripts/runner-rework/w1-count.ts asks it beside runScore; W2 adds the readers.
+ * plan r-c1/plan-draft-1.md 4.2, form (ii) with its contract). Read in play since W2 through the readers only,
+ * runner/read.ts and runner/inRun.ts (tests/codeHealth.test.ts); scripts/runner-rework/w1-count.ts asks it beside runScore.
  *
  * The reading: the value of a way is the worth of the end board it reaches (runner/walkWorth.ts), the Runner's choice the
  * max, the Corp's the min; the pool carried in the state, a payment it cannot cover fails that way, Aircheck's lock makes
@@ -20,7 +20,6 @@
  */
 import { GameState } from '../../core';
 import type { RunOptions } from '../runs';
-import { creditCost, serverValue } from '../runs';
 import { Traversal } from '../walk/traversal';
 import type { BoardMark, LineStep, Reading, WalkPlan, WalkState } from '../walk/traversal';
 import { gatherRun } from './walkView';
@@ -250,26 +249,4 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   if (lined.v !== value && !(Number.isNaN(lined.v) && Number.isNaN(value))) throw new Error(`runner walk: the line pass (${lined.v}) differs from the search (${value})`);
   const parts = lined.end && !opts.worth ? endParts(state, q, options, outside, start.pool, lined.end) : undefined;
   return { worth: value, reaches: lined.end?.kind === 'breach', first: lined.line.length ? JSON.stringify(lined.line[0]) : null, line: lined.line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, ...(parts ? { parts } : {}) };
-}
-
-/**
- * The server-order bound (4.3 reader 1; M11: switchable, a learned value breaks a monotone bound): the servers asked in
- * order of the breach's worth, a server not asked once its breach plus the most the run could gain on the way is below
- * the best line found. Built and timed in W1; which callers read the order is W2's.
- */
-export function bestRun(state: GameState, servers: string[], options: RunOptions = {}, bound = true): { server: string | null; worth: number; asked: number } {
-  const ranked = servers.map(id => ({ id, top: serverValue(state, options.breachAs ?? id, options.extraAccesses ?? 0, options.memory, options.wary) })).sort((a, b) => b.top - a.top);
-  // The most a run could gain on the way: the run-begin credits (Side Hustle's next payout, Knickknack's largest cost)
-  const begins = ranked.length ? gatherRun(state, ranked[0].id, options) : null;
-  const gain = begins && typeof begins !== 'string' ? begins.board.runBegins.reduce((n, b) => n + (b.credits ? b.credits.hosted + b.credits.place : 0) + (b.trashForCost && !b.trashForCost.used ? Math.max(0, ...b.trashForCost.costs) : 0), 0) : 0;
-  const most = (gain > 0 ? creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits + gain } }, gain) : 0) + (options.successBonus ?? 0) + (options.successCredits ?? 0);
-  let best: { server: string | null; worth: number } = { server: null, worth: -Infinity };
-  let asked = 0;
-  for (const s of ranked) {
-    if (bound && s.top + most < best.worth) continue;
-    const r = runLine(state, s.id, options, { line: false });
-    asked++;
-    if (r.worth > best.worth) best = { server: s.id, worth: r.worth };
-  }
-  return { ...best, asked };
 }

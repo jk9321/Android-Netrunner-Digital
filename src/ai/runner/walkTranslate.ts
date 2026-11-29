@@ -1,7 +1,7 @@
 /**
  * R-C1 W1 commit 3 (brief rc1-w1-runner-question.md rev 1, commit 3; plan r-c1/plan-draft-1.md 4.3, "One translator"):
- * a step of the walk's line to the next legal engine action. Read in W1 by the engine judge only
- * (tests/helpers/walkJudge.ts; tests/codeHealth.test.ts); W2's decision inside a run reads the same one.
+ * a step of the walk's line to the next legal engine action. Read in play by W2's decision inside a run and its
+ * prompt step (runner/inRun.ts), and by the engine judge (tests/helpers/walkJudge.ts; tests/codeHealth.test.ts).
  *
  * Written once from tryBreaking (runner/run.ts:108-125), re-pointed from bestBreakPlan to the walk's plan: the line names
  * the plan by its identity (its list key and index on the question's board, WalkBoard.plans), whose breaker (a rig index)

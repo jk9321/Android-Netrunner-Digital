@@ -1,6 +1,6 @@
 /**
  * R-C1 W1 commit 2: the price on top of the Runner's walk, the worth of an end board (brief rc1-w1-runner-question.md rev
- * 1, "The price on top"; S4, S7, M5). Read by nothing in play in W1.
+ * 1, "The price on top"; S4, S7, M5). Read in play since W2 through runner/runLine.ts and the readers.
  *
  * The contract (4.2): the worth reads only the question's constants and the end board's fields, so the walk's memo is
  * sound (every path quantity it reads is an end-board field, in the reading's key). Each quantity is priced once, on the
