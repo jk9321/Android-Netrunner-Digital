@@ -1,5 +1,5 @@
 import { SideCode } from '../types/card';
-import { EffectSource } from '../types/prompts';
+import { ChoiceOption, EffectSource } from '../types/prompts';
 import { CardScript, EffectAnswer, EffectContext } from './types';
 import {
   answerPsiGame,
@@ -107,13 +107,13 @@ export interface CardsQuestion {
 export interface ChoiceQuestion {
   side: SideCode;
   message: string;
-  options: { id: string; label: string }[];
+  options: ChoiceOption[];
 }
 
 /** A card question, positional like askCards: `flow.ask(ctx, 'pick', cardsQuestion('corp', 'Pick one.', ids, 0, 1))`. */
 export const cardsQuestion = (side: SideCode, message: string, candidateIds: string[], min: number, max: number): CardsQuestion => ({ side, message, candidateIds, min, max });
 /** A choice question, positional like askChoice. */
-export const choiceQuestion = (side: SideCode, message: string, options: { id: string; label: string }[]): ChoiceQuestion => ({ side, message, options });
+export const choiceQuestion = (side: SideCode, message: string, options: ChoiceOption[]): ChoiceQuestion => ({ side, message, options });
 
 /** The data arrangeTop keeps between the questions that arrange the top of R&D one card at a time. */
 export type ArrangeData = { ids: string[]; placed: string[]; side: SideCode };
