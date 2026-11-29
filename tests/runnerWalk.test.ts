@@ -11,8 +11,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameState, cardDef } from '../src/core';
-import { installIceForTest, installProgramForTest, newGame } from './helpers';
+import { GameState, cardDef, createCardInstance } from '../src/core';
+import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { Walk, firstState, searchTarget, serverHold, walkBoard, walkIce, walkStart, type Hold } from '../src/ai/corp/hold';
 import { Traversal, type Reading, type TrashWhat, type WalkState } from '../src/ai/walk/traversal';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
@@ -231,5 +231,45 @@ describe("S9: the Runner's own gathering leaves the Corp's answers on a shared b
     const fresh = asSide('corp', () => holds(structuredClone(v)));
     honest(() => Object.keys(v.corp.servers).forEach(server => runLine(v, server)));
     expect(asSide('corp', () => holds(v))).toEqual(fresh);
+  });
+});
+
+describe('R-72 (reading rule 6): a once-per-turn fact the walk reads, used this turn, is not offered', () => {
+  /** HQ behind a rezzed Palisade the rig cannot break; the Runner's turn, a click and 5 credits. */
+  const shut = () => {
+    const s = newGame(1);
+    startRunnerTurn(s);
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    installIceForTest(s, '30072', 'hq');
+    s.runner.credits = 5;
+    return s;
+  };
+
+  it("Malandragem's bypass (once per turn, its flag `once:<instance>:0`): offered, then not once the flag is set", () => {
+    const s = shut();
+    const m = installProgramForTest(s, '34081');
+    s.runner.rig.programs.find(c => c.instanceId === m)!.tokens.power = 2;
+    const fresh = honest(() => runLine(s, 'hq'));
+    expect(fresh.reaches, JSON.stringify({ w: fresh.worth, line: fresh.line, end: fresh.end })).toBe(true);
+    expect(fresh.line.some(st => st.kind === 'bypass' && st.card === fresh.rig.indexOf(m))).toBe(true);
+    const used = structuredClone(s);
+    used.turnFlags[`once:${m}:0`] = 1;
+    const again = honest(() => runLine(used, 'hq'));
+    expect(again.line.some(st => st.kind === 'bypass')).toBe(false);
+    expect(again.reaches).toBe(false);
+  });
+
+  it("Knickknack's first run of the turn (the turn's runs, the engine's firstEachTurn count): offered, then not after a run", () => {
+    const s = shut();
+    s.corp.servers.hq.ice = [];
+    const k = installProgramForTest(s, '34081'); // a card to trash for its cost (Malandragem, 4)
+    const kk = createCardInstance(s, '35033');
+    s.runner.rig.resources.push(kk);
+    const fresh = honest(() => runLine(s, 'hq'));
+    expect(fresh.line.some(st => st.kind === 'trashForCost' && st.card === fresh.rig.indexOf(k))).toBe(true);
+    const ran = structuredClone(s);
+    ran.runsThisTurn = [{ server: 'rd', successful: false }];
+    const again = honest(() => runLine(ran, 'hq'));
+    expect(again.line.some(st => st.kind === 'trashForCost' && st.card !== null)).toBe(false);
   });
 });

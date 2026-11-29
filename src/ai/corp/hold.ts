@@ -647,7 +647,7 @@ function bypassBoard(state: GameState, serverId: string, ice: WalkIce[], set: Se
  * Per ice of the server on `board`, the mask of the rig bypass modes (WalkBoard.bypasses, flattened) that fit it
  * (bypassModes; rezzed ice only: the Runner fits what it sees); undefined without a rig bypass card (plan.bypass).
  */
-function fitMasks(board: GameState, serverId: string): number[] | undefined {
+export function fitMasks(board: GameState, serverId: string): number[] | undefined {
   if (!plan().bypass) return undefined;
   const ice = board.corp.servers[serverId]?.ice ?? [];
   const modes = bypassModes(board, ice.filter(c => c.isRezzed));

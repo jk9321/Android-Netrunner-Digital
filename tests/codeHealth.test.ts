@@ -318,6 +318,7 @@ describe('AI code health (audit guards)', () => {
       ['runner/walkView.ts', 'const from = run.icePosition ?? -1;', "the Runner's question, runStands' encounter: an empty position takes the Movement branch before it"],
       ['runner/walkView.ts', 'const from = run.icePosition ?? sv.ice.length - 1;', "the Runner's question, runStands' approach: an empty position takes the Movement branch before it"],
       ['runner/run.ts', "if (run.phase === 'movement' && run.icePosition !== null && server) {", `the jack-out check: a null check; creditsAhead reads ${INWARD}`],
+      ['runner/walkTranslate.ts', 'const inward = new Set((sv?.ice ?? []).slice(0, run.icePosition ?? 0).map(c => c.instanceId));', `the translator's jack-out in the Movement Phase (R-C1 W1 commit 3): ${INWARD}`],
       ['runs.ts', 'if (!run || !server || run.icePosition === null) return 0;', 'creditsAhead and iceCreditsAhead: null checks'],
       ['runs.ts', 'bioroidClicks(state, server.ice.slice(0, run.icePosition))', `creditsAhead: ${INWARD}`],
       ['runs.ts', 'const inner = server.ice.slice(0, run.icePosition);', `iceCreditsAhead: ${INWARD}`],
@@ -480,6 +481,7 @@ describe('AI code health (audit guards)', () => {
   it('chooses an in-run action (jack out, break, a bioroid click, a boost, continue) only in these files', () => {
     const ALLOWED: Record<string, string> = {
       'runner/run.ts': "the Runner's decision during a run (runAction, encounterAction; R-B B2)",
+      'runner/walkTranslate.ts': "the walk's line to the next engine action (R-C1 W1 commit 3), read by the engine judge only until W2's decision inside a run",
     };
     const chosen = /'(JACK_OUT|BREAK_SUBROUTINE|BIOROID_BREAK|BOOST_BREAKER|CONTINUE_RUN)'/;
     const found = aiFiles().map(f => f.replace(/\\/g, '/')).filter(f => chosen.test(aiText(f)));
@@ -566,7 +568,8 @@ describe('AI code health (audit guards)', () => {
   // its gathering and its worth are read by nothing in play in W1; W2 adds the readers (through a port, brief S1)
   it("keeps the Runner's walk reading read by nothing in src/ai but its own files (R-C1 W1)", () => {
     const graph = importGraph();
-    const OWN = ['runner/runLine.ts', 'runner/walkView.ts', 'runner/walkWorth.ts'];
+    // and the translator (commit 3): read by the engine judge (tests/helpers/walkJudge.ts) only
+    const OWN = ['runner/runLine.ts', 'runner/walkView.ts', 'runner/walkWorth.ts', 'runner/walkTranslate.ts'];
     for (const f of OWN) expect(graph[f], f).toBeDefined();
     const readers = Object.keys(graph).filter(f => !OWN.includes(f) && graph[f].some(d => OWN.includes(d)));
     expect(readers, 'W1 builds the reading read by nothing in play: a reader is W2s, through its port').toEqual([]);
@@ -1008,11 +1011,14 @@ describe('AI code health (audit guards)', () => {
   // Then + 616, walk/ + 57 (ai-runner-w1 commit 2: the line's steps, S5, at each fold the traversal makes, fromMovement),
   // runner/ + 559 (the Runner's reading and question runLine.ts 235, its gathering walkView.ts 166, its end-board worth
   // walkWorth.ts 158, read by nothing in play): corp/ 3,406, walk/ 1,062, src/ai 19,119
-  it('keeps src/ai/corp at or under 3,406 lines, src/ai/walk at or under 1,062 and src/ai at or under 19,119 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-runner-w1)', () => {
+  // Then + 300 (ai-runner-w1 commit 3: the translator runner/walkTranslate.ts 293, read by the engine judge only; the
+  // gathering's bypass fits, walkView.ts + 3, found by R-72's test; the ask's rig and plans for the translator,
+  // runLine.ts + 4; hold.ts exports fitMasks, no line): corp/ 3,406, walk/ 1,062, src/ai 19,419
+  it('keeps src/ai/corp at or under 3,406 lines, src/ai/walk at or under 1,062 and src/ai at or under 19,419 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-runner-w1)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3406;
     const WALK_CAP = 1062;
-    const AI_CAP = 19119;
+    const AI_CAP = 19419;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

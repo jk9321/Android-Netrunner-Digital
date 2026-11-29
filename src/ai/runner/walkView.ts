@@ -16,7 +16,7 @@
  */
 import { CardInstance, GameState, activePrompt, cardDef } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
-import { firstState, serverTolls, subroutineChoice, walkBoard, walkIce, walkStart } from '../corp/hold';
+import { firstState, fitMasks, serverTolls, subroutineChoice, walkBoard, walkIce, walkStart } from '../corp/hold';
 import { CARDS } from '../cards';
 import type { RunOptions } from '../runs';
 import { runFirstIceUses } from '../runs';
@@ -153,7 +153,10 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   const odd = oddCost(state);
   if (odd !== undefined) board.oddCost = odd;
   const approach = serverTolls(state, server, !planning);
-  const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? searchIce(w) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}) };
+  // The rig's bypass modes that fit each rezzed ice (as the Corp's run target has them, runTarget: the Runner fits what it
+  // sees, rezzed ice only; plan.bypass)
+  const fits = fitMasks(state, server);
+  const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? searchIce(fits ? { ...w, fits: fits[i] } : w) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}) };
   const run = state.activeRun;
   const locked = planning ? !!options.poolLocked : !!run?.poolLocked;
   const clicks = planning ? Math.max(0, state.runner.clicks - 1) : state.runner.clicks;

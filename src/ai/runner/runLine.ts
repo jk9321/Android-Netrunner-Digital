@@ -22,7 +22,7 @@ import { GameState } from '../../core';
 import type { RunOptions } from '../runs';
 import { creditCost, serverValue } from '../runs';
 import { Traversal } from '../walk/traversal';
-import type { BoardMark, LineStep, Reading, WalkState } from '../walk/traversal';
+import type { BoardMark, LineStep, Reading, WalkPlan, WalkState } from '../walk/traversal';
 import { gatherRun } from './walkView';
 import type { Refusal, RunnerQuestion } from './walkView';
 import { endWorth, flatlineLoss, outsidePrice } from './walkWorth';
@@ -171,6 +171,9 @@ export interface Asked {
   first: string | null;
   line: LineStep[];
   end: EndBoard | null;
+  /** The rig's instance ids by the walk's rig index, and the question's break plans: what the translator reads of a line. */
+  rig: string[];
+  plans: Record<string, WalkPlan[]>;
   refused?: Refusal;
 }
 
@@ -200,16 +203,17 @@ function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number
  */
 export function runLine(state: GameState, server: string, options: RunOptions = {}, opts: LineOptions = {}): Asked {
   const q = gatherRun(state, server, options);
-  if (typeof q === 'string') return { worth: -Infinity, reaches: false, first: null, line: [], end: null, refused: q };
+  if (typeof q === 'string') return { worth: -Infinity, reaches: false, first: null, line: [], end: null, rig: [], plans: {}, refused: q };
+  const rig = q.rig.map(c => c.instanceId);
   const outside = opts.worth ? { credits: 0, lost: 0, waste: 0 } : outsidePrice(state, q, options);
   const start = startOf(q, outside);
   const worth = opts.worth ?? ((e: EndBoard) => endWorth(state, q, options, outside, start.pool, e));
   const loss = opts.worth ? -1e6 : flatlineLoss(state);
   const value = ask(q, NUMBERS, worth, loss, start);
-  if (opts.line === false) return { worth: value, reaches: false, first: null, line: [], end: null };
+  if (opts.line === false) return { worth: value, reaches: false, first: null, line: [], end: null, rig, plans: q.board.plans };
   const lined = ask(q, LINED, worth, loss, start);
   if (lined.v !== value && !(Number.isNaN(lined.v) && Number.isNaN(value))) throw new Error(`runner walk: the line pass (${lined.v}) differs from the search (${value})`);
-  return { worth: value, reaches: lined.end?.kind === 'breach', first: lined.line.length ? JSON.stringify(lined.line[0]) : null, line: lined.line, end: lined.end };
+  return { worth: value, reaches: lined.end?.kind === 'breach', first: lined.line.length ? JSON.stringify(lined.line[0]) : null, line: lined.line, end: lined.end, rig, plans: q.board.plans };
 }
 
 /**
