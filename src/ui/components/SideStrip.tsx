@@ -13,19 +13,25 @@ import { runCreditPools } from '../liveValues';
 const MELIES_U = '36036';
 const MELIES_SIDES = { hq: 'HQ', rd: 'R&D', archives: 'Archives' } as const;
 
-const pillBase =
+const pillBaseRunner =
   'h-[26px] px-2 flex items-center gap-1.5 rounded-[2px] text-[12px] font-mono leading-none shadow ![clip-path:none] shrink-0 border';
+const pillBaseCorp =
+  'h-[26px] px-2.5 flex items-center gap-1.5 rounded-full text-[12px] font-corp tabular-nums leading-none ![clip-path:none] shrink-0 border';
 
-const STYLE: Record<SideCode, { border: string; name: string; stat: string }> = {
+const STYLE: Record<SideCode, { border: string; name: string; stat: string; idle: string; pill: string }> = {
   corp: {
-    border: 'border-cyan-950',
-    name: 'text-cyan-400',
-    stat: 'bg-cyan-950/80 border-cyan-800 text-cyan-300',
+    border: 'border-sky-300/15',
+    name: 'text-sky-300',
+    stat: 'corp-pill-active text-sky-100',
+    idle: 'corp-pill text-slate-300',
+    pill: pillBaseCorp,
   },
   runner: {
     border: 'border-pink-950',
     name: 'text-pink-400',
     stat: 'bg-pink-950/80 border-pink-800 text-pink-300',
+    idle: 'bg-slate-900 border-slate-800 text-slate-400',
+    pill: pillBaseRunner,
   },
 };
 
@@ -52,21 +58,21 @@ function OpponentHandBadge({
     : overLimit
       ? 'bg-amber-950/60 border-amber-600/80 text-amber-200'
       : isCorp
-        ? 'bg-cyan-950/50 border-cyan-800/80 text-cyan-200'
+        ? 'corp-pill text-slate-200'
         : 'bg-pink-950/50 border-pink-800/80 text-pink-200';
   const miniCardClass = isCorp
-    ? 'bg-gradient-to-b from-cyan-700 to-cyan-950 border-cyan-400/80'
-    : 'bg-gradient-to-b from-pink-600 to-pink-950 border-pink-400/80';
+    ? 'bg-gradient-to-b from-slate-600 to-slate-800 border-sky-300/45 rounded-[2px]'
+    : 'bg-gradient-to-b from-pink-600 to-pink-950 border-pink-400/80 rounded-[1.5px]';
 
   return (
     <div className="inline-flex items-center gap-1 shrink-0">
       <div
         data-testid={`hand-${side}`}
         data-opponent-hand="true"
-        className={`${pillBase} ${frameClass}`}
+        className={`${STYLE[side].pill} ${frameClass}`}
         title={`${isCorp ? 'Corp HQ Hand' : 'Runner Grip'}: ${count} / ${limit} cards`}
       >
-        <Keyword id={isCorp ? 'hq' : 'grip'} className="font-bold uppercase text-[11px] opacity-90">
+        <Keyword id={isCorp ? 'hq' : 'grip'} className={`${isCorp ? 'font-semibold text-[11px] opacity-85' : 'font-bold uppercase text-[11px] opacity-90'}`}>
           {isCorp ? 'HQ' : 'Grip'}
         </Keyword>
         {count === 0 ? (
@@ -82,7 +88,7 @@ function OpponentHandBadge({
                 <span
                   key={i}
                   data-hand-card
-                  className={`inline-block w-[11px] h-[16px] rounded-[1.5px] border shadow-sm ${miniCardClass}`}
+                  className={`inline-block w-[11px] h-[16px] border shadow-sm ${miniCardClass}`}
                   style={{
                     marginLeft: i > 0 ? '-4px' : undefined,
                     transform: `rotate(${angle.toFixed(1)}deg)`,
@@ -121,21 +127,27 @@ export function SideStrip({
   onInspect: (card: CardInstance) => void;
   onOpenZone: (zone: ZoneId) => void;
 }) {
+  const isCorp = side === 'corp';
   const style = STYLE[side];
-  const stripEdge = edge === 'top' ? `pb-1 border-b ${style.border}` : `pt-1 border-t ${style.border}`;
-  const player = side === 'corp' ? state.corp : state.runner;
+  const pillBase = style.pill;
+  const stripEdge = edge === 'top' ? `pb-1.5 border-b ${style.border}` : `pt-1.5 border-t ${style.border}`;
+  const player = isCorp ? state.corp : state.runner;
   const { corp, runner } = state;
   const pools = runCreditPools(state);
   const nonBpRunnerSources = pools.runner?.sources.filter(s => s.label !== 'bad publicity') ?? [];
   const nonBpBonus = nonBpRunnerSources.reduce((n, s) => n + s.amount, 0);
-  const showOppHand = side === 'corp' ? !canSeeCorpSecrets(viewer) : !canSeeRunnerSecrets(viewer);
+  const showOppHand = isCorp ? !canSeeCorpSecrets(viewer) : !canSeeRunnerSecrets(viewer);
   const removedCount = removedCardsForSide(state, side).length;
   const zoneButton = (id: ZoneId, label: string, count: number, icon: React.ReactNode) => (
     <button
       onClick={() => onOpenZone(id)}
       style={{ clipPath: 'none' }}
       data-testid={`zone-${id}`}
-      className={`${pillBase} bg-slate-900 hover:bg-slate-800 border-slate-800 hover:border-slate-600 text-slate-300 transition-colors`}
+      className={`${pillBase} ${
+        isCorp
+          ? 'corp-pill hover:bg-white/10 hover:border-sky-300/35 text-slate-200'
+          : 'bg-slate-900 hover:bg-slate-800 border-slate-800 hover:border-slate-600 text-slate-300'
+      } transition-colors`}
       title={`Browse ${label}`}
     >
       {icon}
@@ -144,17 +156,25 @@ export function SideStrip({
       </span>
     </button>
   );
-  const plain = `${pillBase} bg-slate-900 border-slate-800 text-slate-400`;
+  const plain = `${pillBase} ${style.idle}`;
 
   return (
-    <div className={`shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 ${stripEdge}`}>
+    <div className={`shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 ${stripEdge} ${isCorp ? 'font-corp tabular-nums' : ''}`}>
       {/* Identity & Header */}
       <div className="flex items-center gap-2 min-w-0">
-        <h2 className={`font-cyber font-bold text-xs tracking-wider shrink-0 ${style.name}`}>{side === 'corp' ? 'CORP' : 'RUNNER'}</h2>
+        {isCorp ? (
+          <h2 className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-400/10 border border-sky-400/30 text-sky-300 shrink-0">
+            Corp
+          </h2>
+        ) : (
+          <h2 className={`font-cyber font-bold text-xs tracking-wider shrink-0 ${style.name}`}>RUNNER</h2>
+        )}
         <button
           type="button"
           onClick={() => onInspect(player.identity)}
-          className="text-xs text-slate-300 hover:text-white hover:underline decoration-slate-500 underline-offset-2 font-mono font-bold truncate max-w-[16rem] text-left transition-colors"
+          className={`text-xs hover:text-white hover:underline decoration-slate-500 underline-offset-2 truncate max-w-[16rem] text-left transition-colors ${
+            isCorp ? 'text-slate-100 font-semibold font-corp' : 'text-slate-300 font-mono font-bold'
+          }`}
           title={`Inspect ${cardDef(player.identity).title}`}
         >
           {cardDef(player.identity).title}
@@ -162,7 +182,7 @@ export function SideStrip({
       </div>
 
       {/* Stats */}
-      <div className="grow flex items-center justify-center gap-1.5 text-[12px] font-mono flex-wrap" data-testid={`${side}-stats`}>
+      <div className={`grow flex items-center justify-center gap-1.5 text-[12px] flex-wrap ${isCorp ? 'font-corp tabular-nums' : 'font-mono'}`} data-testid={`${side}-stats`}>
         <div className={`${pillBase} ${style.stat}`} data-testid={`${side}-credits`}>
           <CreditIcon className="w-3.5 h-3.5 text-amber-400" />
           <span>
@@ -203,21 +223,21 @@ export function SideStrip({
         </div>
         <div
           className={`${pillBase} ${
-            state.activePlayer === side && !state.winner ? style.stat : 'bg-slate-900 border-slate-800 text-slate-400 opacity-75'
+            state.activePlayer === side && !state.winner ? style.stat : `${style.idle} opacity-75`
           }`}
           data-testid={`${side}-clicks-pill`}
         >
-          <ClickIcon className={`w-3.5 h-3.5 ${state.activePlayer === side && !state.winner ? 'text-red-400' : 'text-slate-500'}`} />
+          <ClickIcon className={`w-3.5 h-3.5 ${state.activePlayer === side && !state.winner ? (isCorp ? 'text-sky-300' : 'text-red-400') : 'text-slate-500'}`} />
           <span>
             <StatTumbler value={player.clicks} className="font-bold" /> / {player.maxClicks} <Keyword id="click">Clicks</Keyword>
           </span>
         </div>
-        {side === 'corp' ? (
+        {isCorp ? (
           <>
-            {zoneButton('corp-score', 'Scored', corp.scoreArea.length, <AgendaDiamondIcon className="w-3.5 h-3.5 text-cyan-400" />)}
+            {zoneButton('corp-score', 'Scored', corp.scoreArea.length, <AgendaDiamondIcon className="w-3.5 h-3.5 text-sky-400" />)}
             <div
               className={`${pillBase} ${
-                corp.badPublicity > 0 ? 'bg-amber-950 border-amber-800 text-amber-300' : 'bg-slate-900 border-slate-800 text-slate-400'
+                corp.badPublicity > 0 ? 'bg-amber-950/80 border-amber-700 text-amber-300' : style.idle
               }`}
               data-testid="corp-bad-publicity"
             >

@@ -140,6 +140,29 @@
   .glitch-title {
     color: rgb(var(--signal-400));
   }
+
+  /* Corp Obsidian Glass (Balanced Hybrid): dark enterprise glass that sits cleanly beside the Runner terminal */
+  .corp-glass-panel {
+    background: linear-gradient(180deg, #111824 0%, #0a0f17 100%);
+    border-color: rgba(135, 192, 238, 0.27);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .corp-server-card {
+    background: linear-gradient(180deg, rgba(25, 36, 54, 0.74) 0%, rgba(14, 21, 33, 0.84) 100%);
+    border-color: rgba(135, 192, 238, 0.21);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+  .corp-server-card:hover {
+    border-color: rgba(135, 192, 238, 0.38);
+  }
+  .corp-pill {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(148, 184, 218, 0.16);
+  }
+  .corp-pill-active {
+    background: rgba(56, 189, 248, 0.12);
+    border-color: rgba(56, 189, 248, 0.34);
+  }
 }
 
 /* Blinking block cursor at the end of the terminal log */

@@ -355,8 +355,10 @@ export function DockedHandBar({
 
   const handLabel = (
     <div
-      className={`flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider font-mono leading-none ${
-        isCorp ? 'text-cyan-400' : 'text-pink-400'
+      className={`flex items-center gap-1.5 text-[12px] leading-none ${
+        isCorp
+          ? 'font-corp font-semibold tabular-nums text-sky-300'
+          : 'font-mono font-bold uppercase tracking-wider text-pink-400'
       }`}
     >
       <span>
@@ -381,19 +383,19 @@ export function DockedHandBar({
   return (
     <div
       data-testid={`hand-dock-${side}`}
-      className={`hand-dock shrink-0 w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-x-3 gap-y-1.5 px-2.5 py-1.5 rounded-[2px] border shadow-lg ${
+      className={`hand-dock shrink-0 w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 border shadow-lg ${
         lowDanger
-          ? 'bg-gradient-to-r from-[#220a0f] to-[#0e0508] border-red-700/80'
+          ? 'rounded-[2px] bg-gradient-to-r from-[#220a0f] to-[#0e0508] border-red-700/80'
           : isCorp
-            ? 'bg-gradient-to-r from-[#0a131d] to-[#070d14] border-cyan-900/70'
-            : 'bg-gradient-to-r from-[#140a10] to-[#0a0609] border-pink-900/70'
+            ? 'rounded-[12px] corp-glass-panel font-corp'
+            : 'rounded-[2px] bg-gradient-to-r from-[#140a10] to-[#0a0609] border-pink-900/70'
       }`}
     >
       <div ref={handSlotRef} className="w-full md:w-auto md:flex-1 min-w-0 flex flex-col items-start gap-0.5">
         {handLabel}
         <div className="min-w-0 max-w-full flex items-center justify-start">
           {cards.length === 0 ? (
-            <div className="text-[11px] text-slate-400 italic px-2 py-1 font-mono" data-testid={`hand-${side}`}>
+            <div className={`text-[11px] text-slate-400 italic px-2 py-1 ${isCorp ? 'font-corp' : 'font-mono'}`} data-testid={`hand-${side}`}>
               No cards in hand
             </div>
           ) : (
@@ -415,7 +417,7 @@ export function DockedHandBar({
       </div>
       <div className="shrink-0 max-w-full ml-auto flex justify-end">
         {actions ?? (
-          <span className={`hidden sm:inline text-[11px] font-mono text-right ${promptHint ? 'text-amber-300 font-semibold' : 'text-slate-400'}`}>
+          <span className={`hidden sm:inline text-[11px] text-right ${isCorp ? 'font-corp' : 'font-mono'} ${promptHint ? 'text-amber-300 font-semibold' : 'text-slate-400'}`}>
             {promptHint ?? (cards.length === 0 ? 'Hand empty' : isSelectable ? 'Click card to select' : 'Hover card to inspect')}
           </span>
         )}
