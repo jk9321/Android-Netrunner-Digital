@@ -39,8 +39,8 @@ export interface CardViewProps {
   isSelected?: boolean;
   onClick?: () => void;
   onInspect?: (card: CardInstance) => void;
-  /** fit and fit-sm follow the window height (--card-w in index.css); the rest are fixed. */
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'fit' | 'fit-sm';
+  /** fit, fit-sm, and fit-xs follow the window height (--card-w in index.css); the rest are fixed. */
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'fit' | 'fit-sm' | 'fit-xs';
   /** Only installed cards are rezzed or unrezzed; hide the badge for cards in hand or in a pile. */
   notInstalled?: boolean;
   /** A card in hand that an open prompt may register as a click target, although it is not installed. */
@@ -111,6 +111,7 @@ const CardFace: React.FC<
     xl: 'w-56 h-80 text-base',
     fit: 'card-fit',
     'fit-sm': 'card-fit-sm',
+    'fit-xs': 'card-fit-xs',
   }[size];
 
   // Hover opens the text popout beside the card on pointer devices; on the table it also fills the zoom panel

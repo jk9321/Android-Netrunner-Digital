@@ -12,7 +12,7 @@ import { NOTHING_QUALIFIES_STEP } from '../../scripts/types';
 import { activePrompt, sideName } from '../prompts';
 import { beginCorpTurn, finishDiscard, resumeTurn } from './turn';
 import { initiationWindow, chooseBreachCandidate, continueAccess, finishAccess, gripToBottomOfStack, resolveStealCost, STEAL_COST_STEP, succeedRun, trashAccessedCard } from './run';
-import { availableCredits, spendCredits } from '../cardEffects';
+import { availableCredits, optionPayable, spendCredits } from '../cardEffects';
 import { resumeEncounter, resumeOnEncounter } from '../ice';
 import { fireTrigger, resumeTriggers } from '../triggers';
 import { finishResourceTrash, RESOURCE_TRASH_STEP } from './basic';
@@ -90,7 +90,9 @@ function answerPrompt(state: GameState, action: ResolvePromptAction): void {
 
     case 'effect_choice': {
       if (choice.kind !== 'effect_choice') return;
-      if (!prompt.options.some(o => o.id === choice.optionId)) illegal('Not one of the options');
+      const option = prompt.options.find(o => o.id === choice.optionId);
+      if (!option) illegal('Not one of the options');
+      if (!optionPayable(state, prompt.side, option)) illegal('That cost cannot be paid in full now (rules 1.16.1)');
       if (choice.trashFirst?.length && !prompt.source.data?.install) illegal('This choice does not install a card');
       if (prompt.source.step === STEAL_COST_STEP) {
         const data = prompt.source.data ?? {};

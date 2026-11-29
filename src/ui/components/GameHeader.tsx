@@ -16,7 +16,7 @@ import { BugReportButton } from './BugReportButton';
 import { savedTableFor, liveStateFor } from '../bugReport';
 import { PersonStops, STOP_LABELS, nextStops } from '../stops';
 import type { OnlineInfo } from '../useOnlineController';
-import { AudioFxControls, CardSizeControls, OnlineMarks, ViewModeControl } from './GameSettingsControls';
+import { AudioFxControls, AutoPayCheckbox, CardSizeControls, OnlineMarks, ViewModeControl } from './GameSettingsControls';
 import { GameMenuDrawer } from './GameMenuDrawer';
 import type { ZoneId } from './ZoneViewer';
 
@@ -302,6 +302,7 @@ export function GameHeader({
                 flipHotseatBoards={showHotseatFlip ? flipHotseatBoards : undefined}
                 onFlipHotseatBoardsChange={showHotseatFlip ? handleFlipHotseatChange : undefined}
               />
+              <AutoPayCheckbox />
             </div>,
             document.body,
           )}

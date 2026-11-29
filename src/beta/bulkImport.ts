@@ -1,4 +1,5 @@
 import { ImportResult, ParsedDeck, findCardByTitle, parseNetrunnerDbUrl, resolveImport } from '../data/deckImport';
+import type { DeckList } from '../data/decks';
 
 /**
  * Bulk NetrunnerDB import, a beta-only testing tool (compiled out of main
@@ -244,4 +245,43 @@ export function filterCandidates(candidates: BulkCandidate[], f: BulkFilter): Bu
 export function isAlreadySaved(c: BulkCandidate, saved: { name: string; identity: string }[]): boolean {
   const d = c.result.deck;
   return !!d && saved.some(s => s.name === d.name && s.identity === d.identity);
+}
+
+type DeckContents = Pick<DeckList, 'identity' | 'cards' | 'missing'>;
+
+/** Identity plus every card and count (cards we lack included), ignoring name and order. */
+function contentsKey(d: DeckContents): string {
+  const counts = (m: Record<string, number>) =>
+    Object.entries(m)
+      .filter(([, n]) => n > 0)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([t, n]) => `${n}x${t}`)
+      .join('|');
+  const missing: Record<string, number> = {};
+  for (const m of d.missing ?? []) missing[m.title] = (missing[m.title] ?? 0) + m.count;
+  return `${d.identity}#${counts(d.cards)}#${counts(missing)}`;
+}
+
+/**
+ * Drops candidates whose identity and card list (same cards, same counts)
+ * match a deck already in the picker, or an earlier candidate in this batch.
+ * Name and card order don't count. Returns how many were dropped.
+ */
+export function dropPickerDuplicates(candidates: BulkCandidate[], picker: DeckContents[]): { kept: BulkCandidate[]; skipped: number } {
+  const seen = new Set(picker.map(contentsKey));
+  const kept: BulkCandidate[] = [];
+  let skipped = 0;
+  for (const c of candidates) {
+    const d = c.result.deck;
+    if (d) {
+      const k = contentsKey(d);
+      if (seen.has(k)) {
+        skipped++;
+        continue;
+      }
+      seen.add(k);
+    }
+    kept.push(c);
+  }
+  return { kept, skipped };
 }

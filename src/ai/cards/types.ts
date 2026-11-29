@@ -77,12 +77,15 @@ export interface HoldFacts {
    * pays any ONE of `unless`, its choice (Funhouse: the run ends unless it takes 1 tag; Seraph: it loses 3 unless it
    * suffers 2 net damage or takes 1 tag; Jaguarundi: a tag unless it spends a click), active from `threatAtLeast`.
    */
-  encounter?: {
-    loses?: number;
-    toll?: { endRun?: true; loses?: number; tags?: number };
-    unless?: { tags?: number; netDamage?: number; clicks?: number };
-    threatAtLeast?: number;
-  };
+  encounter?: TollFacts;
+  /**
+   * R-C1 W0b (R-10d): when the Runner approaches this card's server (6.9.4g; also with no ice, 6.9.1 "the run moves
+   * directly to the Movement Phase"), on a rezzed root card: the same shape as `encounter` (Manegarm Skunkworks: the run
+   * ends unless the Runner spends 2 clicks or pays 5 credits). The Runner's readers (runs.ts approachTolls) read only an
+   * entry with a `toll`, in the one shape tests/approachFacts.test.ts pins. Room is left for V4's `corpMay` (a Corp choice
+   * at the approach, Anoetic Void), not a member yet.
+   */
+  approach?: TollFacts;
   /**
    * A Runner card hosted on ice: whenever its host is encountered, if the host is not of `unlessSubtype`, the Runner may
    * pay `creditsPerSubroutine` for each subroutine the host has to bypass it (Physarum Entangler; 6.5.8a).
@@ -119,6 +122,18 @@ export interface HoldFacts {
    * not walked for it.
    */
   hostRezPays?: number;
+}
+
+/**
+ * A toll a card charges as the Runner meets it (HoldFacts.encounter, HoldFacts.approach). `unless`'s keys are
+ * ALTERNATIVES: the Runner pays any ONE of them, its choice, to avoid the toll (1.16.11b, a nested cost; "unless they
+ * either spend [click][click] or pay 5[credit]"), never all of them (tests/approachFacts.test.ts pins it).
+ */
+export interface TollFacts {
+  loses?: number;
+  toll?: { endRun?: true; loses?: number; tags?: number };
+  unless?: { tags?: number; netDamage?: number; clicks?: number; credits?: number };
+  threatAtLeast?: number;
 }
 
 /**

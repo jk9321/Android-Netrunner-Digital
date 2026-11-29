@@ -1,6 +1,7 @@
 import { CardInstance, SideCode } from '../types/card';
 import type { GameAction, PaymentPlan } from '../types/actions';
 import { GameState, SettledEvent } from '../types/state';
+import type { ChoiceOption } from '../types/prompts';
 import { cardDef } from '../cards';
 import { getCardScript } from '../scripts';
 import { CounterType, PaymentPurpose } from '../scripts/types';
@@ -240,6 +241,14 @@ function spendablePool(state: GameState, side: SideCode): number {
  * Credits a side can spend right now: its pool, run-only credits (Overclock,
  * bad publicity) and hosted credits that may pay for `purpose`.
  */
+/** Whether a choice option's nested cost can be paid in full right now (rules 1.16.1, 1.16.11). */
+export function optionPayable(state: GameState, side: SideCode, option: ChoiceOption): boolean {
+  const needs = option.needs;
+  if (!needs) return true;
+  const clicks = side === 'corp' ? state.corp.clicks : state.runner.clicks;
+  return clicks >= (needs.clicks ?? 0) && availableCredits(state, side) >= (needs.credits ?? 0);
+}
+
 export function availableCredits(state: GameState, side: SideCode, purpose: PaymentPurpose = { kind: 'other' }): number {
   const hosted = creditSources(state, side, purpose).reduce((n, c) => n + counters(c, 'credit'), 0);
   if (purpose.kind === 'stealth') return hosted;

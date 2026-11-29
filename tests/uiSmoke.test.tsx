@@ -18,7 +18,8 @@ import { removedCardsForSide, zoneContents } from '../src/ui/components/ZoneView
 import { DockedHandBar } from '../src/ui/components/HandRow';
 import { CorpActions, RunnerActions } from '../src/ui/components/ActionBars';
 import { AccessedPanel } from '../src/ui/components/AccessedPanel';
-import { AudioFxControls } from '../src/ui/components/GameSettingsControls';
+import { AudioFxControls, AutoPayCheckbox } from '../src/ui/components/GameSettingsControls';
+import { paymentMode, setPaymentMode } from '../src/ui/paymentMode';
 import { flipHotseatBoardsEnabled, setFlipHotseatBoardsEnabled } from '../src/ui/boardFlip';
 import { CardView } from '../src/ui/components/CardView';
 import { RigView } from '../src/ui/components/RigView';
@@ -102,6 +103,21 @@ describe('storage wrapper', () => {
 });
 
 describe('UI component smoke renders', () => {
+  it('the settings Auto-pay checkbox shares the saved payment mode with the hosted-credits Pay button', () => {
+    const start = paymentMode();
+    try {
+      setPaymentMode('auto');
+      expect(renderToStaticMarkup(<AutoPayCheckbox />)).toMatch(/data-testid="setting-auto-pay"[^>]*checked=""|checked=""[^>]*data-testid="setting-auto-pay"/);
+      setPaymentMode('manual');
+      const html = renderToStaticMarkup(<AutoPayCheckbox />);
+      expect(html).toContain('data-testid="setting-auto-pay"');
+      expect(html).not.toContain('checked=""');
+      expect(window.localStorage.getItem('netrunner.paymentMode')).toBe('manual');
+    } finally {
+      setPaymentMode(start);
+    }
+  });
+
   it('GameHeader renders local and online bars without duplicating desktop testids', () => {
     const state = newGame();
     const localHtml = renderToStaticMarkup(
@@ -507,6 +523,41 @@ describe('UI component smoke renders', () => {
     const rigHtml = renderToStaticMarkup(<RigView rig={state.runner.rig} />);
     expect(rigHtml).toContain('data-auto-fit-track=""');
     expect(rigHtml).toContain('Hardware (0)');
+    // Wide screens (1400px+) promote Programs | Hardware | Resources onto a single horizontal row
+    expect(rigHtml).toContain('min-[1400px]:flex-row');
+    expect(rigHtml).toContain('min-[1400px]:contents');
+
+    // Shortened remote label keeps server number readable while keeping full name in title, and Run target renders in-flow
+    const remoteHtml = renderToStaticMarkup(
+      <ServerColumn
+        server={{ id: 'remote1', name: 'Remote Server 1', isRemote: true, ice: [], root: [] }}
+        activePlayer="runner"
+        run={{ server: 'remote1', icePosition: null, phase: 'approach_server', encounter: null } as unknown as NonNullable<typeof state.activeRun>}
+      />,
+    );
+    expect(remoteHtml).toContain('>Remote 1<');
+    expect(remoteHtml).toContain('title="Remote Server 1"');
+    expect(remoteHtml).toContain('Approaching');
+    expect(remoteHtml).not.toContain('-top-2');
+
+    // When multiple buckets are populated, wide-row weights account for hosted cards alongside their host
+    const prog = state.runner.grip.pop()!;
+    const hosted = state.runner.grip.pop()!;
+    prog.hostedCards = [hosted];
+    state.runner.rig.programs.push(prog);
+    const multiRigHtml = renderToStaticMarkup(<RigView rig={state.runner.rig} />);
+    expect(multiRigHtml).toContain('--rig-wide-grow:1.65');
+    expect(multiRigHtml).toContain('--rig-wide-grow:1');
+    expect(multiRigHtml).toContain('card-fit-sm');
+
+    // 2+ hosted cards (e.g. Madani with 4 hosted cards) switch to a 2-row fit-xs grid flush with host height
+    const hw = state.runner.stack.pop()!;
+    hw.hostedCards = [state.runner.stack.pop()!, state.runner.stack.pop()!, state.runner.stack.pop()!, state.runner.stack.pop()!];
+    state.runner.rig.hardware.push(hw);
+    const gridRigHtml = renderToStaticMarkup(<RigView rig={state.runner.rig} />);
+    expect(gridRigHtml).toContain('grid-rows-2 grid-flow-col');
+    expect(gridRigHtml).toContain('card-fit-xs');
+    expect(gridRigHtml).toContain('--rig-wide-grow:2.04');
   });
 
   it('ActionBars splits common click actions + Play/End Turn into dock and contextual pickers into sidebar', () => {
@@ -545,6 +596,18 @@ describe('UI component smoke renders', () => {
       </SeatContext.Provider>,
     );
     expect(runnerSidebarEmpty).toBe('');
+
+    // Disabled desktop buttons expose instant data-tip reasons, and blocked Play buttons show an inline reason
+    const blockedSeat = { can: () => false, reason: () => 'Not enough credits', legal: [], waitingOn: null } as unknown as React.ContextType<typeof SeatContext>;
+    const sureGamble = { ...state.runner.grip[0], cardCode: '30030' };
+    const blockedRunnerDock = renderToStaticMarkup(
+      <SeatContext.Provider value={blockedSeat}>
+        <RunnerActions state={state} selectedCard={sureGamble} onAction={() => {}} section="dock" />
+      </SeatContext.Provider>,
+    );
+    expect(blockedRunnerDock).toContain('data-tip="Not enough credits"');
+    expect(blockedRunnerDock).toContain('data-testid="play-blocked-reason"');
+    expect(blockedRunnerDock).toContain('Can&#x27;t play: Not enough credits');
 
     const dockedWithActions = renderToStaticMarkup(
       <SeatContext.Provider value={seat}>
@@ -621,6 +684,8 @@ describe('UI component smoke renders', () => {
     );
     expect(withFlipHtml).toContain('Flip boards at turn end');
     expect(withFlipHtml).toContain('data-testid="setting-flip-hotseat"');
+    expect(withFlipHtml).toContain('data-testid="setting-music-track"');
+    expect(withFlipHtml).toContain('data-testid="setting-music-next"');
 
     const withoutFlipHtml = renderToStaticMarkup(
       <AudioFxControls

@@ -10,9 +10,23 @@
  * through the wrapper). A call is distinct by the board without its log, the server and the options (hold-baseline.ts's
  * key). BASE's answer is asked inside the branch's call frame, after the branch's own answer.
  *
+ * R-C1 W0b bars 1 and 2 (brief netrunner-ai/runner-rework/briefs/rc1-w0b-walk-misreads.md rev 1): keep's run sequence
+ * too. The tree's `reachQuestion` and `reachSets` are wrapped the same way: each set keep asks of a branch question is
+ * asked of BASE's `reachSets(reachQuestion(...))` on the same board, servers and start (its question gathered once per
+ * branch question). Each differing answer is named by class from its board (`classOf`): class 1, a rig bypass card
+ * (bypassModes) or a first-ice use of the run under way (runFirstIceUses: S-Dobrado's run, Alarm Clock's); class 2, a
+ * rezzed root card with an approach toll on a server asked (HoldFacts.approach); anything else is `other` (a bug to read).
+ * Before the deals, the sibling load is checked: every value BASE's hold.ts imports from the tree's modules is there.
+ * ORACLE=1: each differing answer (at most ORACLE_MAX per deal of each class and direction, the rest counted; every changed answer is tallied by class in `classes`) is judged by the engine oracle
+ * (scripts/stage-d/hold-oracle.ts, hold-baseline's judgeBoth order: the branch's set, the base's, then the other
+ * affordable sets, retries on for 'runnerTurn'; a sequence asks every order of the set, nothing rezzed): each side is
+ * labelled agree / false holds / false does not hold / unknown, and the change `toward`, `away` or `same`. Its
+ * direction: `fall` where the branch reads the Runner's way in as easier (holds to not, need lower, a set reached),
+ * `rise` the other way. 'restOfTurn' has no oracle form: unknown.
+ *
  *   SHARD=0/64 npx vite-node scripts/runner-rework/w0-hold-compare.ts -- BASE=<40-char sha> POOL=batch,nrdb
- *   ARGS="BASE=<sha> POOL=batch DEALS=1001 MAX_STEPS=300" npx vite-node scripts/runner-rework/w0-hold-compare.ts
- * One line per deal ({pool, seed, calls, distinct, diffs, first}), errors as {kind: 'error'}; summed by
+ *   ARGS="BASE=<sha> POOL=batch DEALS=1001 MAX_STEPS=300 ORACLE=1" npx vite-node scripts/runner-rework/w0-hold-compare.ts
+ * One line per deal ({pool, seed, calls, distinct, diffs, first, reach, judged, covered: distinct calls per class}), errors as {kind: 'error'}; summed by
  * scripts/runner-rework/w0-hold-compare-sum.mjs. The script goes when W1's bar carries it (W1 re-runs bars 2a and 2b).
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -20,7 +34,8 @@ import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { GameState } from '../../src/core';
+import { type GameState, rezCostOf } from '../../src/core';
+import { oracle } from '../stage-d/hold-oracle';
 import { ALL_DECKS } from '../nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { loadTree } from './facts-trees';
@@ -40,6 +55,11 @@ const RECORDS = (process.env.RECORDS ?? '45794820047,45800011213').split(',');
 /** At most this many differing calls written out per deal (all are counted). */
 const SHOW = Number(process.env.SHOW ?? 3);
 const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
+const ORACLE = process.env.ORACLE === '1';
+const ORACLE_MAX = Number(process.env.ORACLE_MAX ?? 20);
+const CAP = Number(process.env.CAP ?? 40_000);
+const QCAP = Number(process.env.QCAP ?? 200_000);
+const MAX_SETS = Number(process.env.MAX_SETS ?? 16);
 
 function baseHold(): string {
   for (let tries = 0; ; tries++) {
@@ -66,21 +86,67 @@ function makeTree(): string {
   const at0 = '    if (j + 1 >= this.targets.length) return 0;';
   writeFileSync(join(dir, 'src/ai/corp/holdBase.ts'), process.env.SELFTEST === '1' ? baseHold().replace(at0, () => at0.replace('return 0', 'return 1')) : baseHold());
   const f = join(dir, 'src/ai/corp/hold.ts');
-  const text = readFileSync(f, 'utf8');
-  const at = 'export function serverHold(state: GameState, server: string, opts: HoldOptions): Hold {';
-  if (text.split(at).length !== 2) throw new Error('hold.ts: the serverHold hook does not match once');
+  let text = readFileSync(f, 'utf8');
+  const hooks: [at: string, to: string][] = [
+    ['export function serverHold(state: GameState, server: string, opts: HoldOptions): Hold {', 'function __serverHold(state: GameState, server: string, opts: HoldOptions): Hold {'],
+    ['export function reachQuestion(state: GameState, servers: string[], from: TurnFrom = nextTurn(state)): ReachQuestion {', 'function __reachQuestion(state: GameState, servers: string[], from: TurnFrom = nextTurn(state)): ReachQuestion {'],
+    ['export function reachSets(q: ReachQuestion): (set: string[]) => boolean {', 'function __reachSets(q: ReachQuestion): (set: string[]) => boolean {'],
+  ];
+  for (const [at, to] of hooks) {
+    if (text.split(at).length !== 2) throw new Error(`hold.ts: the hook does not match once: ${at}`);
+    text = text.replace(at, () => to);
+  }
   writeFileSync(
     f,
-    `${text.replace(at, () => 'function __serverHold(state: GameState, server: string, opts: HoldOptions): Hold {')}
+    `${text}
 export function serverHold(state: GameState, server: string, opts: HoldOptions): Hold {
   const h = __serverHold(state, server, opts);
   const w = (globalThis as any).__w0Watch;
   if (w) w(state, server, opts, h);
   return h;
 }
+export function reachQuestion(state: GameState, servers: string[], from: TurnFrom = nextTurn(state)): ReachQuestion {
+  const q = __reachQuestion(state, servers, from);
+  const w = (globalThis as any).__w0bAsked;
+  if (w) w(q, state, servers, from);
+  return q;
+}
+export function reachSets(q: ReachQuestion): (set: string[]) => boolean {
+  const f = __reachSets(q);
+  const w = (globalThis as any).__w0bReach;
+  return w ? (set: string[]) => w(q, set, f(set)) : f;
+}
 `,
   );
   return dir;
+}
+
+/** Every value BASE's hold.ts imports from the tree that BASE's own module exported as a value is in the tree's module. */
+async function siblingCheck(dir: string, text: string): Promise<string[]> {
+  const missing: string[] = [];
+  for (const m of text.matchAll(/^import (type )?\{([^}]*)\} from '(\.[^']*)';/gm)) {
+    if (m[1]) continue;
+    const rel = m[3];
+    const path = join('src/ai/corp', rel).replace(/\\/g, '/');
+    const file = [`${path}.ts`, `${path}/index.ts`].find(p => {
+      try {
+        execSync(`git cat-file -e ${BASE}:${p}`, { stdio: 'ignore' });
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    if (!file) continue;
+    const baseText = execSync(`git show ${BASE}:${file}`, { encoding: 'utf8', maxBuffer: 1 << 26 });
+    const mod = await import(/* @vite-ignore */ join(dir, file));
+    for (const raw of m[2].split(',')) {
+      const name = raw.trim().replace(/^type /, '').split(/\s+as\s+/)[0];
+      if (!name || raw.trim().startsWith('type ')) continue;
+      const value = new RegExp(`export (?:async )?(?:function\\*?|const|let|class) ${name}\\b|export \\{[^}]*\\b${name}\\b`).test(baseText);
+      if (value && !(name in mod)) missing.push(`${rel}:${name}`);
+    }
+  }
+  return missing;
 }
 
 /** A Hold as text, every field, Infinity, NaN and -0 kept apart. */
@@ -89,24 +155,128 @@ const whole = (h: unknown) => JSON.stringify(h, (_k, v) => (typeof v === 'number
 type Deal = { seed: number; corpDeck: string; runnerDeck: string };
 const DECK_POOL = [...ALL_DECKS, ...NRDB_TEST_DECKS];
 
+/** The class of a changed answer, from its board (the brief's two; `other` is a bug to read). */
+function classOf(t: any, state: GameState, servers: string[]): string[] {
+  const out: string[] = [];
+  try {
+    for (const m of t.runs.bypassModes(state, [])) out.push(`c1:${m.code}:${m.mode}`);
+    for (const u of t.runs.runFirstIceUses?.(state) ?? []) out.push(`c1:run@${u.at}${u.forced ? ':forced' : ''}`);
+  } catch (e) {
+    out.push(`c?:${(e as Error).message.slice(0, 60)}`);
+  }
+  for (const id of servers)
+    for (const c of state.corp.servers[id]?.root ?? []) if (c.isRezzed && t.cards[c.cardCode]?.holdFacts?.approach?.toll) out.push(`c2:${c.cardCode}`);
+  return out.length ? [...new Set(out)] : ['other'];
+}
+
+/** The rez sets the Corp can afford for a hold question (hold-baseline.ts affordableSets, its copy). */
+function affordableSets(s: GameState, server: string, opts: any): string[][] {
+  const sv = s.corp.servers[server];
+  if (!sv) return [[]];
+  const subsets = <T>(xs: T[]): T[][] => xs.reduce<T[][]>((acc, x) => [...acc, ...acc.map(a => [...a, x])], [[]]);
+  const credits = opts.corpCredits ?? s.corp.credits;
+  if (opts.when === 'runnerTurn') {
+    const open = sv.ice.slice(0, 10).filter(c => !c.isRezzed);
+    return subsets(open).filter(set => set.reduce((n, c) => n + rezCostOf(s, c), 0) <= credits).map(set => set.map(c => c.instanceId));
+  }
+  const run = s.activeRun;
+  const pos = opts.from ?? run?.icePosition ?? null;
+  if (!run || pos === null) return [[]];
+  const must = sv.ice.filter(c => opts.mustRez?.includes(c.instanceId));
+  const base = must.reduce((n, c) => n + rezCostOf(s, c), 0);
+  const open = (opts.further ?? true) ? sv.ice.slice(0, pos).filter(c => !c.isRezzed).slice(0, 10) : [];
+  return subsets(open)
+    .filter(set => set.reduce((n, c) => n + rezCostOf(s, c), 0) <= Math.max(0, credits - base) || set.length === 0)
+    .map(set => [...must, ...set].map(c => c.instanceId));
+}
+
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));
+
+/** The oracle's truth for a hold question: does some affordable set keep the Runner out (the turn's whole truth)? */
+function holdTruth(state: GameState, server: string, opts: any, first: string[][]): { holds: boolean | null; work: number; why?: string } {
+  if (opts.when !== 'runnerTurn' && opts.when !== 'thisRun') return { holds: null, work: 0, why: opts.when };
+  const order = [...first.filter((x, i) => first.findIndex(y => sameSet(x, y)) === i)];
+  for (const set of affordableSets(state, server, opts)) if (!order.some(x => sameSet(x, set))) order.push(set);
+  let work = 0;
+  let unknown = false;
+  for (const [k, set] of order.entries()) {
+    if (k >= MAX_SETS + first.length || work >= QCAP) return { holds: null, work, why: 'capped' };
+    const a = oracle(state, { when: opts.when, targets: [server], rez: new Set(set), corpCredits: opts.corpCredits, cap: Math.min(CAP, QCAP - work), retries: opts.when === 'runnerTurn' });
+    work += a.work;
+    if (a.skipped) return { holds: null, work, why: `skipped: ${a.skipped}` };
+    if (a.reached === null) unknown = true;
+    else if (a.reached < 1) return { holds: true, work };
+  }
+  return unknown ? { holds: null, work, why: 'unknown' } : { holds: false, work };
+}
+
+/** The oracle's truth for a sequence: does some order of `set` get the Runner through each server, nothing rezzed? */
+function reachTruth(state: GameState, set: string[], from: any): { reached: boolean | null; work: number; why?: string } {
+  if (from?.rest) return { reached: null, work: 0, why: 'restOfTurn' };
+  const orders = (ids: string[]): string[][] => (ids.length <= 1 ? [ids] : ids.flatMap((id, i) => orders([...ids.slice(0, i), ...ids.slice(i + 1)]).map(o => [id, ...o])));
+  let work = 0;
+  let unknown = false;
+  for (const order of orders(set)) {
+    if (work >= QCAP) return { reached: null, work, why: 'capped' };
+    const a = oracle(state, { when: 'runnerTurn', targets: order, rez: new Set(), cap: Math.min(CAP, QCAP - work), retries: true });
+    work += a.work;
+    if (a.skipped) return { reached: null, work, why: `skipped: ${a.skipped}` };
+    if (a.reached === null) unknown = true;
+    else if (a.reached >= order.length) return { reached: true, work };
+  }
+  return unknown ? { reached: null, work, why: 'unknown' } : { reached: false, work };
+}
+
+/** A side's label against the truth, and the change's: toward (base wrong, branch right), away, same, unknown. */
+const label = (says: boolean, truth: boolean | null) => (truth === null ? 'unknown' : says === truth ? 'agree' : says ? 'false holds' : 'false does not hold');
+const change = (b: string, a: string) => (b === 'unknown' ? 'unknown' : b === a ? 'same' : b === 'agree' ? 'toward' : a === 'agree' ? 'away' : 'same');
+
 async function main() {
   const dir = makeTree();
   const t = await loadTree('tree', dir);
+  // The sibling load (brief bar 2): BASE's hold.ts beside the branch's, every value it imports there
+  const missing = await siblingCheck(dir, readFileSync(join(dir, 'src/ai/corp/holdBase.ts'), 'utf8'));
+  if (missing.length) throw new Error(`BASE's hold.ts imports values the tree lacks: ${missing.join(', ')}`);
   const base = await import(/* @vite-ignore */ join(dir, 'src', 'ai/corp/holdBase.ts'));
   const G = globalThis as any;
-  let acc = { calls: 0, distinct: 0, diffs: 0, first: [] as unknown[] };
+  let acc = { calls: 0, distinct: 0, diffs: 0, first: [] as unknown[], reach: { asked: 0, distinct: 0, diffs: 0 }, judged: [] as unknown[], unjudged: 0, covered: {} as Record<string, number>, classes: {} as Record<string, { n: number; flips: number; judged: number }> };
   let seen = new Set<string>();
   let inside = false;
+  const boardKey = (state: GameState) => {
+    const rest: Partial<GameState> = { ...state };
+    delete rest.log;
+    return createHash('sha1').update(JSON.stringify(rest));
+  };
+  // Every changed answer by its classes (every one, not only the judged sample): "kind when classes dir", the classes by
+  // card (c1:<code>, c1:run, c2:<code>, other), and how many flipped `holds` (or reached)
+  let last = '';
+  const tally = (kind: string, when: string, cls: string[], dir: string, flip: boolean) => {
+    const k = `${kind} ${when} ${[...new Set(cls.map(c => c.split(':').slice(0, 2).join(':').replace(/@.*/, '')))].sort().join('+')} ${dir}`;
+    const e = (acc.classes[k] ??= { n: 0, flips: 0, judged: 0 });
+    e.n++;
+    if (flip) e.flips++;
+    last = k;
+  };
+  // The oracle judges up to ORACLE_MAX changed answers of each tally key per deal (so every class and direction is sampled)
+  const judge = (x: Record<string, unknown>, f: () => Record<string, unknown>) => {
+    if (!ORACLE) return;
+    const e = acc.classes[last];
+    if (e.judged >= ORACLE_MAX) return void acc.unjudged++;
+    e.judged++;
+    const t0 = performance.now();
+    const r = f();
+    acc.judged.push({ ...x, ...r, ms: Math.round(performance.now() - t0) });
+  };
   G.__w0Watch = (state: GameState, server: string, opts: unknown, h: unknown) => {
     // A call made while BASE answers (by a shared module that reads the branch's serverHold) is not one the AI made
     if (inside) return;
     acc.calls++;
-    const rest: Partial<GameState> = { ...state };
-    delete rest.log;
-    const key = createHash('sha1').update(JSON.stringify(rest)).update(`|${server}|${JSON.stringify(opts)}`).digest('hex');
+    const key = boardKey(state).update(`|${server}|${JSON.stringify(opts)}`).digest('hex');
     if (seen.has(key)) return;
     seen.add(key);
     acc.distinct++;
+    // Coverage: the distinct calls on a board of each class (a class with no calls is not tested by this deal)
+    for (const c of classOf(t, state, [server])) acc.covered[c.split(':')[0]] = (acc.covered[c.split(':')[0]] ?? 0) + 1;
     inside = true;
     let b: unknown;
     try {
@@ -116,8 +286,67 @@ async function main() {
     }
     if (whole(b) !== whole(h)) {
       acc.diffs++;
-      if (acc.first.length < SHOW) acc.first.push({ turn: state.turnNumber, server, opts, branch: JSON.parse(whole(h)), base: JSON.parse(whole(b)) });
+      const cls = classOf(t, state, [server]);
+      const hb = h as any;
+      const bb = b as any;
+      if (acc.first.length < SHOW) acc.first.push({ turn: state.turnNumber, server, opts, cls, branch: JSON.parse(whole(h)), base: JSON.parse(whole(b)) });
+      const dir = hb.holds !== bb.holds ? (hb.holds ? 'rise' : 'fall') : hb.need < bb.need ? 'fall' : hb.need > bb.need ? 'rise' : 'other';
+      const o = opts as any;
+      tally('hold', o.when, cls, dir, hb.holds !== bb.holds);
+      judge({ kind: 'hold', when: o.when, cls, dir, holds: [hb.holds, bb.holds], need: [hb.need, bb.need] }, () => {
+        inside = true;
+        try {
+          const truth = holdTruth(state, server, o, [hb.holds && hb.rez ? hb.rez : null, bb.holds && bb.rez ? bb.rez : null].filter((x): x is string[] => !!x));
+          const lb = label(hb.holds, truth.holds);
+          const la = label(bb.holds, truth.holds);
+          return { truth: truth.holds, why: truth.why, work: truth.work, branchLabel: lb, baseLabel: la, change: change(lb, la) };
+        } finally {
+          inside = false;
+        }
+      });
     }
+  };
+  // keep's run sequence (rezMoney.ts keepFor): the branch's questions and the board, start and servers each was asked on
+  const asked = new WeakMap<object, { state: GameState; servers: string[]; from: unknown; baseQ?: unknown; key: string }>();
+  G.__w0bAsked = (q: object, state: GameState, servers: string[], from: unknown) => {
+    if (inside) return;
+    asked.set(q, { state, servers, from, key: boardKey(state).update(`|${servers}|${JSON.stringify(from)}`).digest('hex') });
+  };
+  G.__w0bReach = (q: object, set: string[], answer: boolean) => {
+    const a = asked.get(q);
+    if (inside || !a) return answer;
+    acc.reach.asked++;
+    const key = `${a.key}|${[...set].sort()}`;
+    if (seen.has(key)) return answer;
+    seen.add(key);
+    acc.reach.distinct++;
+    inside = true;
+    let b: boolean;
+    try {
+      a.baseQ ??= base.reachQuestion(a.state, a.servers, a.from);
+      b = base.reachSets(a.baseQ)(set);
+    } finally {
+      inside = false;
+    }
+    if (b !== answer) {
+      acc.reach.diffs++;
+      const cls = classOf(t, a.state, set);
+      tally('reach', (a.from as any)?.rest ? 'restOfTurn' : 'runnerTurn', cls, answer ? 'fall' : 'rise', true);
+      if (acc.first.length < SHOW) acc.first.push({ kind: 'reach', turn: a.state.turnNumber, set, from: a.from, cls, branch: answer, base: b });
+      judge({ kind: 'reach', rest: !!(a.from as any)?.rest, cls, dir: answer ? 'fall' : 'rise', reached: [answer, b] }, () => {
+        inside = true;
+        try {
+          const truth = reachTruth(a.state, set, a.from);
+          // Labelled as a hold: "holds" is "not reached"
+          const lb = label(!answer, truth.reached === null ? null : !truth.reached);
+          const la = label(!b, truth.reached === null ? null : !truth.reached);
+          return { truth: truth.reached, why: truth.why, work: truth.work, branchLabel: lb, baseLabel: la, change: change(lb, la) };
+        } finally {
+          inside = false;
+        }
+      });
+    }
+    return answer;
   };
   const recs = (id: string): Deal[] => JSON.parse(readFileSync(`scripts/runner-rework/b4/deals-${id}.json`, 'utf8'));
   const pools: Record<string, Deal[]> = { batch: recs(RECORDS[0]), nrdb: recs(RECORDS[1]) };
@@ -128,7 +357,7 @@ async function main() {
   }
   for (let i = shard; i < sources.length; i += shards) {
     const { pool, d } = sources[i];
-    acc = { calls: 0, distinct: 0, diffs: 0, first: [] };
+    acc = { calls: 0, distinct: 0, diffs: 0, first: [], reach: { asked: 0, distinct: 0, diffs: 0 }, judged: [], unjudged: 0, covered: {}, classes: {} };
     // Distinct within a deal (a board of one deal is never another's)
     seen = new Set();
     try {

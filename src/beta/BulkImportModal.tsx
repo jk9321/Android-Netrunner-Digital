@@ -3,11 +3,13 @@ import { createPortal } from 'react-dom';
 import { DeckList } from '../data/decks';
 import { groupMissingBySet } from '../data/deckPlayability';
 import { AlertTriangle, CheckCircle2, Download, ExternalLink, Save, X } from 'lucide-react';
-import { BulkCandidate, BulkFilter, MAX_DAYS, extractDeckRefs, fetchDecks, fetchDecksByDate, filterCandidates, isAlreadySaved } from './bulkImport';
+import { BulkCandidate, BulkFilter, MAX_DAYS, extractDeckRefs, fetchDecks, fetchDecksByDate, filterCandidates, isAlreadySaved, dropPickerDuplicates } from './bulkImport';
 
 interface BulkImportModalProps {
   /** Decks already saved, to mark lists imported before. */
   saved: DeckList[];
+  /** Every deck in the picker (built-in and saved); exact copies of these are skipped. */
+  picker: DeckList[];
   onSave: (decks: DeckList[]) => void;
   onClose: () => void;
 }
@@ -20,7 +22,7 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
  * everything published in a date range), filter them, and save the ticked
  * ones as custom decks.
  */
-export const BulkImportModal: React.FC<BulkImportModalProps> = ({ saved, onSave, onClose }) => {
+export const BulkImportModal: React.FC<BulkImportModalProps> = ({ saved, picker, onSave, onClose }) => {
   const [mode, setMode] = useState<'links' | 'dates'>('links');
   const [links, setLinks] = useState('');
   const [from, setFrom] = useState(daysAgo(14));
@@ -28,6 +30,7 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({ saved, onSave,
   const [filter, setFilter] = useState<BulkFilter>({ playableOnly: true });
   const [candidates, setCandidates] = useState<BulkCandidate[] | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  const [skippedDupes, setSkippedDupes] = useState(0);
   const [progress, setProgress] = useState<string | null>(null);
   const [unticked, setUnticked] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
@@ -47,11 +50,14 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({ saved, onSave,
     setProgress('Loading NetrunnerDB card list…');
     setErrors([]);
     setCandidates(null);
+    setSkippedDupes(0);
     setUnticked(new Set());
     try {
       const onProgress = (done: number, total: number) => setProgress(`Fetched ${done} of ${total} ${mode === 'links' ? 'decks' : 'days'}…`);
       const res = mode === 'links' ? await fetchDecks(refs, onProgress) : await fetchDecksByDate(from, to, onProgress);
-      setCandidates(res.candidates);
+      const { kept, skipped } = dropPickerDuplicates(res.candidates, picker);
+      setCandidates(kept);
+      setSkippedDupes(skipped);
       setErrors(res.errors);
     } catch (e) {
       setErrors([(e as Error).message || 'Could not reach NetrunnerDB.']);
@@ -173,6 +179,7 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({ saved, onSave,
             </div>
             <div className="text-slate-400 mb-1">
               {shown.length} of {candidates.length} decks shown · {ticked.length} ticked
+              {skippedDupes > 0 && ` · ${skippedDupes} skipped (same identity and cards as a deck already in the picker)`}
               {shown.length > 0 && (
                 <>
                   {' · '}

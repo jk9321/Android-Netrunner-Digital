@@ -372,6 +372,9 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       const central = perTurn(state, PACE.runs * PACE.rdShare * tax, 'corp') - cost;
       return { keep: remote, upgrade: [remote, central] };
     },
+    // "Whenever the Runner approaches this server, end the run unless they either spend [click][click] or pay 5[credit]."
+    // (6.9.4g): the toll the walk and the Runner's toll readers read (R-C1 W0b, R-10d)
+    holdFacts: { approach: { toll: { endRun: true }, unless: { clicks: 2, credits: 5 } } },
   },
   // Jinteki: Restoring Humanity
   '30043': { synergy: { gives: { econ: 0.5 }, wants: { discard: 1.5 } } },

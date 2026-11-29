@@ -144,6 +144,8 @@ export interface GameRecord {
   identity: Record<'corp' | 'runner', IdentityUse>;
   /** Symptom alarms (alarms.ts): patterns a human opponent would punish */
   alarms: Alarm[];
+  /** Payable tagged Corp turns and those with a tag used (alarms.ts tagTurns; F127 ruling (iv)) */
+  tagTurns?: { payable: number; used: number };
   /** Phase 2 S: every Corp credit spent, tagged with what it bought (spend-audit.ts) */
   spend?: SpendRecord;
   /** Phase 2 O: openings, agenda windows and card values (opening-audit.ts) */
@@ -658,6 +660,7 @@ export function playLogged(
     early,
     money,
     alarms: alarms.alarms,
+    tagTurns: alarms.tagTurns,
     spend: spendTracker.done(s),
     opening: openingTracker?.done(s),
     ...(search ? { search } : {}),
