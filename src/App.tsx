@@ -608,17 +608,17 @@ function GameScreen({
               </main>
             </ZoomContext.Provider>
 
-            {/* Steady-width desktop sidebar: fixed 60/40 split — LogFeed stays rock-steady on top (60%) while decisions, runs, accessed cards, and contextual controls live in the lower dock (40%). */}
+            {/* Steady-width desktop sidebar: fixed 40/60 split (Jeff 2026-11-28: the dock overflowed at 40%) — LogFeed stays steady on top (40%) while decisions, runs, accessed cards, and contextual controls live in the lower dock (60%). */}
             <aside className="contents lg:flex lg:w-72 xl:w-80 shrink-0 flex-col gap-2 min-h-0">
               <LogFeed
                 logs={gameState.log}
                 viewer={viewer}
-                className="lg:order-1 h-56 lg:h-auto lg:flex-[3] lg:basis-0 lg:min-h-0"
+                className="lg:order-1 h-56 lg:h-auto lg:flex-[2] lg:basis-0 lg:min-h-0"
               />
 
               <div
                 data-testid="decision-dock"
-                className="contents lg:flex lg:order-2 lg:flex-[2] lg:basis-0 lg:min-h-0 flex-col gap-2"
+                className="contents lg:flex lg:order-2 lg:flex-[3] lg:basis-0 lg:min-h-0 flex-col gap-2"
               >
                 {promptDocked ? (
                   <PromptPanel

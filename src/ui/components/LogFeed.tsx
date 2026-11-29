@@ -53,6 +53,7 @@ export const LogFeed: React.FC<LogFeedProps> = React.memo(({ logs, viewer, class
     : logs;
 
   const pinnedToBottomRef = useRef(true);
+  const contentRef = useRef<HTMLDivElement>(null);
   const lastHeightRef = useRef<number | null>(null);
 
   const jumpToLatest = () => {
@@ -69,11 +70,20 @@ export const LogFeed: React.FC<LogFeedProps> = React.memo(({ logs, viewer, class
     const list = listRef.current;
     if (!list) return;
     lastHeightRef.current = list.clientHeight;
+    let lastTop = list.scrollTop;
     const onScroll = () => {
+      const top = list.scrollTop;
+      const movedUp = top < lastTop;
+      lastTop = top;
       if (lastHeightRef.current !== null && list.clientHeight !== lastHeightRef.current) return;
-      const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight <= 24;
-      pinnedToBottomRef.current = atBottom;
-      if (atBottom) setUnreadCount(0);
+      const atBottom = list.scrollHeight - top - list.clientHeight <= 24;
+      if (atBottom) {
+        pinnedToBottomRef.current = true;
+        setUnreadCount(0);
+      } else if (movedUp) {
+        // Only the reader scrolling up unpins: our own smooth scroll toward the bottom (still short of it) must not
+        pinnedToBottomRef.current = false;
+      }
     };
     list.addEventListener('scroll', onScroll, { passive: true });
     return () => list.removeEventListener('scroll', onScroll);
@@ -95,7 +105,22 @@ export const LogFeed: React.FC<LogFeedProps> = React.memo(({ logs, viewer, class
       }
     });
     observer.observe(list);
-    return () => observer.disconnect();
+    // The sidebar log has a fixed height, so a newest line that keeps growing after the scroll (the typewriter
+    // reveal wrapping onto more lines) changes only the content's height: follow it to the true bottom.
+    const content = contentRef.current;
+    let lastContentHeight = content?.offsetHeight ?? 0;
+    const contentObserver = new ResizeObserver(() => {
+      if (!content) return;
+      const h = content.offsetHeight;
+      const grew = h > lastContentHeight;
+      lastContentHeight = h;
+      if (grew && pinnedToBottomRef.current) list.scrollTop = list.scrollHeight;
+    });
+    if (content) contentObserver.observe(content);
+    return () => {
+      observer.disconnect();
+      contentObserver.disconnect();
+    };
   }, [isFiltering]);
 
   // Keep the newest entry in view when new logs arrive — unless the user has scrolled up to read earlier turns.
@@ -128,18 +153,20 @@ export const LogFeed: React.FC<LogFeedProps> = React.memo(({ logs, viewer, class
       </div>
 
       <div className="relative flex-1 min-h-0 flex flex-col">
-        <div ref={listRef} className="flex-1 overflow-y-auto p-2.5 space-y-1.5 z-10">
-          {filteredLogs.length === 0 && isFiltering ? (
-            <div className="text-[11px] text-slate-500 italic py-2 text-center">
-              No matching log entries found for "{searchQuery}".
-            </div>
-          ) : (
-            filteredLogs.map((log, index) => {
-              const message = log.secret?.from === viewer ? log.secret.publicMessage : log.message;
-              const isNew = !isFiltering && index >= seenCountRef.current;
-              return message ? <LogLine key={log.id} player={log.player} message={message} animate={isNew} /> : null;
-            })
-          )}
+        <div ref={listRef} className="flex-1 overflow-y-auto p-2.5 z-10">
+          <div ref={contentRef} className="space-y-1.5">
+            {filteredLogs.length === 0 && isFiltering ? (
+              <div className="text-[11px] text-slate-500 italic py-2 text-center">
+                No matching log entries found for "{searchQuery}".
+              </div>
+            ) : (
+              filteredLogs.map((log, index) => {
+                const message = log.secret?.from === viewer ? log.secret.publicMessage : log.message;
+                const isNew = !isFiltering && index >= seenCountRef.current;
+                return message ? <LogLine key={log.id} player={log.player} message={message} animate={isNew} /> : null;
+              })
+            )}
+          </div>
         </div>
         {!isFiltering && unreadCount > 0 && (
           <button

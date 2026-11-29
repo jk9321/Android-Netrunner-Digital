@@ -50,9 +50,9 @@ test('the run panel docks by default, toggles log, and reopens centred when popp
   await expect(decisionDock).toBeVisible();
   const logHeightIdle = (await logFeed.boundingBox())!.height;
   const dockHeightIdle = (await decisionDock.boundingBox())!.height;
-  // Fixed ~60/40 sidebar split: log stays noticeably taller than the dock, and neither is collapsed
-  expect(logHeightIdle).toBeGreaterThan(dockHeightIdle * 1.25);
-  expect(dockHeightIdle).toBeGreaterThan(200);
+  // Fixed ~40/60 sidebar split: the decision dock stays noticeably taller than the log, and neither is collapsed
+  expect(dockHeightIdle).toBeGreaterThan(logHeightIdle * 1.25);
+  expect(logHeightIdle).toBeGreaterThan(200);
 
   const runArchives = page.getByTestId('server-archives').getByRole('button', { name: 'Run', exact: true });
   await runArchives.click();
@@ -60,6 +60,10 @@ test('the run panel docks by default, toggles log, and reopens centred when popp
   await expect(overlay).toBeVisible();
   await expect(page.getByTestId('run-overlay-popout')).toBeVisible();
   expect(await fullyInView(page, 'run-overlay')).toBe(true);
+  // The fixed-height log still follows new lines to the true bottom once their typewriter reveal has finished
+  await expect
+    .poll(() => logFeed.locator('.overflow-y-auto').evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight))
+    .toBeLessThanOrEqual(1);
   // Docking a run in the decision dock must not accordion or squeeze the log
   expect(Math.abs((await logFeed.boundingBox())!.height - logHeightIdle)).toBeLessThanOrEqual(2);
 
