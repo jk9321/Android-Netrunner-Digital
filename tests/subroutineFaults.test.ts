@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameState, createCardInstance } from '../src/core';
-import { BLOCK, icePrice, tankDamage } from '../src/ai/runs';
+import { BLOCK, botulusBreaks, icePrice, tankDamage } from '../src/ai/runs';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { newGame } from './helpers';
@@ -58,5 +58,28 @@ describe('F4: damage behind "unless" (rules 1.16.11b, 10.4.4)', () => {
     const sub = [{ label: 'Do 1 net damage unless the Runner pays 2 [credit].', i: 0 }];
     expect(tankDamage(lionBoard(1, 0), sub)).toEqual({ damage: 1, lethal: 0, flatline: 0 });
     expect(tankDamage(lionBoard(2, 0), sub)).toEqual({ damage: 0, lethal: undefined, flatline: undefined });
+  });
+});
+
+describe('R-11: Botulus on ice only a fracter may break (rules 1.2.2, 9.8.5)', () => {
+  // Semak-samun: "The Runner cannot break the printed subroutine on this ice except using a fracter." Botulus is a
+  // virus program, not a fracter: its counters break nothing there (the walk already reads it so: hold.ts anyBreaker)
+  const hosted = (iceCode: string) => {
+    const s = lionBoard(5, 5);
+    const ice = createCardInstance(s, iceCode);
+    ice.isRezzed = true;
+    s.corp.servers.remote1.ice = [ice];
+    const botulus = createCardInstance(s, '30004');
+    botulus.isRezzed = true;
+    botulus.hostedOnId = ice.instanceId;
+    botulus.tokens = { virus: 2 };
+    s.runner.rig.programs.push(botulus);
+    return { s, ice };
+  };
+  it('Semak-samun: none; Karunā: its 2 counters', () => {
+    const semak = hosted('35054');
+    expect(botulusBreaks(semak.s, semak.ice)).toBe(0);
+    const karuna = hosted('30047');
+    expect(botulusBreaks(karuna.s, karuna.ice)).toBe(2);
   });
 });

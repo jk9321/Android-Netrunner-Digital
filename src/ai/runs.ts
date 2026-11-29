@@ -81,10 +81,13 @@ export function hostedTrojans(state: GameState, ice: CardInstance, code: string)
   return state.runner.rig.programs.filter(c => c.cardCode === code && c.hostedOnId === ice.instanceId);
 }
 
-/** Subroutines hosted counters break on this ice for free (Botulus): the counters its entry's holdFacts.breaksHostSubroutine names (the walk reads it too). */
+/**
+ * Subroutines hosted counters break on this ice for free (Botulus): the counters its entry's holdFacts.breaksHostSubroutine
+ * names (the walk reads it too), none on ice only a fracter may break (Semak-samun; rules 1.2.2, 9.8.5; R-C1 S fault R-11).
+ */
 export function botulusBreaks(state: GameState, ice: CardInstance): number {
   return state.runner.rig.programs.reduce((n, c) => {
-    const breaks = c.hostedOnId === ice.instanceId ? CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine : undefined;
+    const breaks = c.hostedOnId === ice.instanceId && canBreakSubroutinesWith(ice, c) ? CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine : undefined;
     return breaks ? n + counters(c, breaks.counter) : n;
   }, 0);
 }
