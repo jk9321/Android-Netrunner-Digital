@@ -63,7 +63,7 @@ function fitsIce(state: GameState, ice: CardInstance, fits: IceFits | undefined,
   }
   if (fits.allSubsEndTheRun) {
     const subs = plannedSubroutines(state, ice);
-    if (!(subs.length > 0 && subs.every(sub => /^end the run\.?$/i.test(sub.label.trim())))) return false;
+    if (!(subs.length > 0 && subs.every(sub => onlyEndsTheRun(sub.label)))) return false;
   }
   return true;
 }
@@ -101,92 +101,195 @@ export function subroutineCost(state: GameState, label: string): number {
  */
 const ownRun = (state: GameState): boolean => state.activePlayer === 'runner' && actingSide() === 'runner';
 
-/** A rule's answer that passes to the next rule (the trash-a-type rule with no card of that type). */
-const NEXT = Symbol('next');
-/**
- * A pattern, its price, and the price's own condition for BLOCK (Stage D item 1, brief 4.3a): `blocks` is true exactly
- * when the price is BLOCK on the same board (NEXT where the price passes), so "does this subroutine end the run" can be
- * asked without working out a worth (tests/subroutineFacts.test.ts checks the two agree). Registry debt: two encodings
- * of "this subroutine ends the run" (this condition and subroutineFacts' literal text), closed when the Runner rework
- * makes the price read the facts.
- */
-type SubRule = [RegExp, (state: GameState, m: RegExpMatchArray) => number | undefined | typeof NEXT, (state: GameState, m: RegExpMatchArray) => boolean | typeof NEXT];
-const never = () => false;
-const always = () => true;
 /** The prices' damage test (`n > grip`, 10.4.4): below it damageWorth is finite (a flatline is flatlineWorth, not BLOCK). */
 const lethal = (state: GameState, n: number) => n > state.runner.grip.length;
+const never = () => false;
+const always = () => true;
 
 /**
- * knownSubroutineCost's patterns, in order: the first that matches the label (and doesn't pass) prices it. Which
- * patterns match depends on the label alone, so it is worked out once per label (planner speed 2026-11-12: the
- * regex chain was ~4% of the Corp's decision time); the prices still read the board each time.
+ * A subroutine's price, chosen from its facts (subroutineFacts, the one reader of a subroutine's text; R-C1 S, tracker
+ * R-10b). A row prices the facts its `fits` accepts, with the price's own condition for BLOCK (`blocks` is true exactly
+ * when the price is BLOCK on the same board, so "does it end the run" is asked without a worth; tests/subroutineFacts).
+ * The rows are keyed by the facts, not ordered: every pool label fits exactly one row, the one whose `for` names it
+ * (tests/subroutinePrices.test.ts), so a new card's label fails there instead of landing on a row written for another;
+ * a label no row fits is priced 2 and never blocks. The prices are the old first-match regex chain's, translated (play
+ * identical), wrong ones included: a "kept" row keeps a price known to be wrong, with its tracker row. Three keys read
+ * the number itself, as the chain's patterns did (tagUnlessPay3/4, gain1/gainN, iceStrength1/2).
  */
-const SUB_RULES: SubRule[] = [
-  [/cannot steal or trash/i, () => BLOCK, always],
+interface SubRow { for: string[]; fits: (f: SubFacts) => boolean; price: (state: GameState, sel: SubSelection) => number | undefined; blocks: (state: GameState, sel: SubSelection) => boolean }
+/** A label's row and facts; `inner`, a nested cost's ("X unless the Runner pays N"): the row of X's facts. */
+interface SubSelection { row: SubRow; facts: SubFacts; inner?: SubSelection }
+type Effect<K extends SubEffect['kind']> = Extract<SubEffect, { kind: K }>;
+/** No condition, nested cost or "or end the run". */
+const bare = (f: SubFacts) => !f.when && !f.unless && !f.orEndRun;
+/** The facts do exactly these effects, in order, bare. */
+const plain = (f: SubFacts, ...kinds: SubEffect['kind'][]) => bare(f) && f.does.length === kinds.length && f.does.every((e, i) => e.kind === kinds[i]);
+const first = <K extends SubEffect['kind']>(f: SubFacts, kind: K) => f.does.find(e => e.kind === kind) as Effect<K>;
+const nOf = (f: SubFacts, kind: 'damage' | 'tags' | 'corpGainsCredits' | 'iceStrengthThisRun' | 'runnerLosesCredits') => first(f, kind).n;
+const numeric = (n: number | string): n is number => typeof n === 'number';
+/** The facts are the Corp's own effects only, the first one's text in the set. */
+const corpSide = (f: SubFacts, texts: Set<string>) => bare(f) && f.does.every(e => e.kind === 'corpSide') && texts.has(first(f, 'corpSide').text);
+const endRunIf = (f: SubFacts, kind: SubCondition['kind']) => plain(f, 'endRun') && first(f, 'endRun').if?.kind === kind;
+const condOf = <K extends SubCondition['kind']>(sel: SubSelection) => first(sel.facts, 'endRun').if as Extract<SubCondition, { kind: K }>;
+const damageOf = (state: GameState, n: number) => (n > state.runner.grip.length ? BLOCK : damageWorth(state, n, ownRun(state)));
+const innerPrice = (state: GameState, sel: SubSelection) => (sel.inner ? sel.inner.row.price(state, sel.inner) : undefined);
+const innerBlocks = (state: GameState, sel: SubSelection) => !!sel.inner && sel.inner.row.blocks(state, sel.inner);
+/** "If this ice is a ..." is not read (kept: tracker R-126, Lycian Multi-Munition). */
+const iceWhen = (f: SubFacts) => (!f.when || f.when.kind === 'iceIs') && !f.unless && !f.orEndRun;
+const tagsWhen = (state: GameState, sel: SubSelection) => sel.facts.when?.kind === 'runnerTagsAtLeast' && state.runner.tags >= sel.facts.when.n;
+/** "Give the Runner 1 tag unless they pay `n` credits" (Lamplighter 3, Funhouse 4: the number picks the row). */
+const tagUnless = (f: SubFacts, n: number) => f.unless?.credits === n && !f.when && !f.orEndRun && f.does.length === 1 && f.does[0].kind === 'tags' && f.does[0].n === 1;
+/** "Trash 1 installed <what>": the rig zone the old pattern's captured word named (kept: Hammer's "resource or piece of hardware" reads resources only, R-129; its "program that is not a ..." every program, R-130). */
+const TRASH_ZONE: Partial<Record<Effect<'trashInstalled'>['what'], 'programs' | 'resources' | 'hardware'>> = { program: 'programs', resource: 'resources', hardware: 'hardware', resourceOrHardware: 'resources', nonBreakerProgram: 'programs' };
+/** An install's price, and row trashType's with no card of the type (the old chain's NEXT to its "install" pattern, which "installed" met; kept: R-125). */
+const INSTALL = 1.5;
+// The Corp's own effects the rows price, by their text (the facts' corpSide). kept (R-125): a rez and an advancement counter priced as installs
+const INSTALLS = new Set(['you may install 1 card from hq or archives', 'you may install 1 piece of ice from hq or archives directly inward from this ice, ignoring all costs', 'you may install 1 card from hq', 'you may install 1 piece of ice from archives, ignoring all costs', 'you may rez 1 installed piece of ice, paying 2 credits less', 'you may place 1 advancement counter on an installed card you can advance']);
+const DRAWS = new Set(['draw 1 card', 'you may draw 1 card']);
+const SELECTIONS = new Set(['look at the top card of r&d', 'look at the top 4 cards of r&d and arrange them in any order', 'you may add 1 card from archives to the top or bottom of r&d', 'you may shuffle 1 card from hq or archives into r&d']);
+
+const SUB_ROWS: Record<string, SubRow> = {
+  cannotStealOrTrash: { for: ['The Runner cannot steal or trash Corp cards for the remainder of this run.'], fits: f => plain(f, 'cannotStealOrTrash'), price: () => BLOCK, blocks: always },
   // Mycoweb: as bad as the worst subroutine on a rezzed ice of that type
-  [/resolve 1 subroutine on (?:a|another) rezzed (barrier|code gate|sentry)/i, (state, borrowed) => {
-    const costs = borrowedSubroutines(state, borrowed[1]).map(sub => subroutineCost(state, sub.label));
-    return costs.length > 0 ? Math.max(...costs) : 0;
-  }, (state, borrowed) => borrowedSubroutines(state, borrowed[1]).some(sub => subroutineBlocks(state, sub.label))],
+  borrow: {
+    for: ['Resolve 1 subroutine on a rezzed sentry.', 'Resolve 1 subroutine on another rezzed code gate.'],
+    fits: f => plain(f, 'borrow'),
+    price: (state, sel) => {
+      const costs = borrowedSubroutines(state, first(sel.facts, 'borrow').subtype).map(sub => subroutineCost(state, sub.label));
+      return costs.length > 0 ? Math.max(...costs) : 0;
+    },
+    blocks: (state, sel) => borrowedSubroutines(state, first(sel.facts, 'borrow').subtype).some(sub => subroutineBlocks(state, sub.label)),
+  },
   // Elevation conditions. Damage that only equals the grip is survived: the Runner is flatlined by more damage than the
-  // cards in its grip (rule 10.4.4), so each lethal test below is `>`, as in damageWorth
-  // The Runner chooses the damage when it can survive it (else the run ends): priced as that damage (RM-SUBDAMAGE-TEXT; was a flat 2 a point)
-  [/end the run unless the runner suffers (\d+) net damage/i, (state, unless) => (Number(unless[1]) > state.runner.grip.length ? BLOCK : damageWorth(state, Number(unless[1]), ownRun(state))), (state, unless) => lethal(state, Number(unless[1]))],
-  [/threat level is (\d+) or greater, end the run/i, (state, threat) => (Math.max(state.corp.score, state.runner.score) >= Number(threat[1]) ? BLOCK : 0), (state, threat) => Math.max(state.corp.score, state.runner.score) >= Number(threat[1])],
-  [/end the run if the runner is tagged/i, state => (state.runner.tags > 0 ? BLOCK : 1), state => state.runner.tags > 0],
-  [/if the runner has at least 2 tags/i, state => (state.runner.tags >= 2 ? (2 > state.runner.grip.length ? BLOCK : damageWorth(state, 2, ownRun(state))) : 0), state => state.runner.tags >= 2 && lethal(state, 2)],
-  // Vantage Point: "... unless the Runner pays N credits": the cheaper of paying and letting the rest resolve
-  [/^(.*?)\s*unless the runner pays (\d+) (?:\[credit\]|credits?)\.?$/i, (state, pays) => {
-    const n = Number(pays[2]);
-    const rest = /^end the run$/i.test(pays[1]) ? BLOCK : knownSubroutineCost(state, pays[1]) ?? 2;
-    return state.runner.credits >= n ? Math.min(creditCost(state, n), rest) : rest;
-  }, (state, pays) => state.runner.credits < Number(pays[2]) && (/^end the run$/i.test(pays[1]) || subroutineBlocks(state, pays[1]))],
-  [/^(.*?)\s*unless the runner jacks out\.?$/i, (state, jacks) => knownSubroutineCost(state, jacks[1]), (state, jacks) => subroutineBlocks(state, jacks[1])],
-  [/do x net damage and give the runner x tags/i, state => {
-    // Vicsek: X is the Runner's tags
-    const x = state.runner.tags;
-    if (x === 0) return 0;
-    return x > state.runner.grip.length ? BLOCK : damageWorth(state, x, ownRun(state)) + tagCost(state) * x;
-  }, state => state.runner.tags > 0 && lethal(state, state.runner.tags)],
-  [/loses? \[click\]/i, () => clickRate(), never],
-  [/gets \+1 strength for the remainder of this run/i, () => 1.5, never], // ezaM: every ice after it costs more to break
-  [/each piece of ice gets \+2 strength for the remainder of this run/i, () => 2.5, never], // Tributary: every ice costs more to break
-  [/installed runner card to the grip/i, state => 0.5 * trashedCardCost(state) + 1, never], // Lethe: a reinstall, not a loss
-  [/remove 1 card in the heap from the game/i, () => 0.3, never],
-  [/place 1 virus counter on this ice/i, () => 0, never], // Knowledge Seeker: counts down to its own derez
-  [/look at the top \d+ cards? of r&d|arrange|to the (?:top or )?bottom of r&d|shuffle 1 card from hq or archives into r&d/i, () => 0.4, never], // Corp card selection
-  // Each point of core damage trashes a card and takes a hand size (rule 10.4.2b): "do 2 core damage" is 2 of each
-  [/(?:(\d+) )?core damage/i, (state, core) => {
-    // "If the Runner is tagged" is priced as if tagged: an earlier subroutine may tag it first (Jaguarundi), which a
-    // price per subroutine can't see; tankDamage, which walks them in order, can
-    const n = Number(core[1] ?? 1);
-    return n > state.runner.grip.length ? BLOCK : n * coreDamageWorth(state) + damageWorth(state, n);
-  }, (state, core) => lethal(state, Number(core[1] ?? 1))],
-  [/unless they pay 3 credits/i, state => creditCost(state, 3), never],
-  [/loses? (\d+) (?:\[credit\]|credits?)/i, (state, loses) => creditCost(state, Math.min(Number(loses[1]), state.runner.credits)), never],
-  [/or end the run/i, state => (state.runner.rig.programs.length > 0 ? 5 : BLOCK), state => state.runner.rig.programs.length === 0],
-  [/odd cost/i, state => (state.runner.grip.length <= 1 ? BLOCK : 4), state => state.runner.grip.length <= 1], // Diviner: half the time it ends the run
-  [/6 credits or less/i, state => (state.runner.credits - 3 <= 6 ? BLOCK : 0), state => state.runner.credits - 3 <= 6],
+  // cards in its grip (rule 10.4.4), so each lethal test is `>`, as in damageWorth. The Runner chooses the damage when
+  // it can survive it (else the run ends): priced as that damage (RM-SUBDAMAGE-TEXT)
+  endRunUnlessDamage: { for: ['End the run unless the Runner suffers 3 net damage.'], fits: f => f.unless?.netDamage !== undefined && !f.when && plain({ does: f.does }, 'endRun'), price: (state, sel) => damageOf(state, sel.facts.unless!.netDamage!), blocks: (state, sel) => lethal(state, sel.facts.unless!.netDamage!) },
+  endRunIfThreat: { for: ['If the threat level is 2 or greater, end the run.', 'If the threat level is 4 or greater, end the run.'], fits: f => endRunIf(f, 'threatAtLeast'), price: (state, sel) => (threatOver(state, sel) ? BLOCK : 0), blocks: (state, sel) => threatOver(state, sel) },
+  endRunIfTagged: { for: ['End the run if the Runner is tagged.'], fits: f => endRunIf(f, 'runnerTagsAtLeast'), price: (state, sel) => (state.runner.tags >= condOf<'runnerTagsAtLeast'>(sel).n ? BLOCK : 1), blocks: (state, sel) => state.runner.tags >= condOf<'runnerTagsAtLeast'>(sel).n },
+  // Doomscroll: its condition read (Jaguarundi's is not: coreDamage)
+  damageIfTags: { for: ['Do 2 net damage if the Runner has at least 2 tags.'], fits: f => f.when?.kind === 'runnerTagsAtLeast' && !f.unless && f.does.length === 1 && f.does[0].kind === 'damage' && f.does[0].type === 'net' && numeric(f.does[0].n), price: (state, sel) => (tagsWhen(state, sel) ? damageOf(state, nOf(sel.facts, 'damage') as number) : 0), blocks: (state, sel) => tagsWhen(state, sel) && lethal(state, nOf(sel.facts, 'damage') as number) },
+  // Vantage Point: "... unless the Runner pays N credits": the cheaper of paying and letting the rest resolve (a nested "End the run": BLOCK, row endRun)
+  paysOr: {
+    for: ['Do 2 net damage unless the Runner pays 3 [credit].', 'End the run unless the Runner pays 3 [credit].', 'End the run unless the Runner pays 1 [credit].', 'Trash 1 installed program unless the Runner pays 3 [credit].', 'Do 1 net damage unless the Runner pays 2 [credit].'],
+    fits: f => f.unless?.credits !== undefined && !f.when && f.does.length === 1 && (plain({ does: f.does }, 'endRun') || f.does[0].kind === 'damage' || f.does[0].kind === 'trashInstalled'),
+    price: (state, sel) => {
+      const n = sel.facts.unless!.credits!;
+      const rest = innerPrice(state, sel) ?? 2;
+      return state.runner.credits >= n ? Math.min(creditCost(state, n), rest) : rest;
+    },
+    blocks: (state, sel) => state.runner.credits < sel.facts.unless!.credits! && innerBlocks(state, sel),
+  },
+  jacksOr: { for: ['Do 2 net damage unless the Runner jacks out.'], fits: f => !!f.unless?.jackOut && !f.when, price: innerPrice, blocks: innerBlocks },
+  // Vicsek: X is the Runner's tags
+  vicsek: {
+    for: ["Do X net damage and give the Runner X tags (X = the Runner's tags)."],
+    fits: f => plain(f, 'damage', 'tags') && nOf(f, 'damage') === 'runnerTags',
+    price: state => {
+      const x = state.runner.tags;
+      if (x === 0) return 0;
+      return x > state.runner.grip.length ? BLOCK : damageWorth(state, x, ownRun(state)) + tagCost(state) * x;
+    },
+    blocks: state => state.runner.tags > 0 && lethal(state, state.runner.tags),
+  },
+  losesClick: { for: ['The Runner loses [click].', 'If this ice is a code gate, the Runner loses [click] and 1 [credit].'], fits: f => iceWhen(f) && f.does[0]?.kind === 'runnerLosesClicks' && f.does.slice(1).every(e => e.kind === 'runnerLosesCredits'), price: () => clickRate(), blocks: never },
+  iceStrength1: { for: ['Each piece of ice gets +1 strength for the remainder of this run.'], fits: f => plain(f, 'iceStrengthThisRun') && nOf(f, 'iceStrengthThisRun') === 1, price: () => 1.5, blocks: never }, // ezaM: every ice after it costs more to break
+  iceStrength2: { for: ['Each piece of ice gets +2 strength for the remainder of this run.'], fits: f => plain(f, 'iceStrengthThisRun') && nOf(f, 'iceStrengthThisRun') === 2, price: () => 2.5, blocks: never }, // Tributary: every ice costs more to break
+  toGrip: { for: ['Add 1 installed Runner card to the grip.'], fits: f => plain(f, 'toGrip'), price: state => 0.5 * trashedCardCost(state) + 1, blocks: never }, // Lethe: a reinstall, not a loss
+  removeFromHeap: { for: ['Remove 1 card in the heap from the game.'], fits: f => corpSide(f, new Set(['remove 1 card in the heap from the game'])), price: () => 0.3, blocks: never },
+  virusCounter: { for: ['Place 1 virus counter on this ice.'], fits: f => corpSide(f, new Set(['place 1 virus counter on this ice'])), price: () => 0, blocks: never }, // Knowledge Seeker: counts down to its own derez
+  selection: { for: ['You may shuffle 1 card from HQ or Archives into R&D.', 'Look at the top card of R&D. You may add that card to the bottom of R&D.', 'Look at the top 4 cards of R&D and arrange them in any order.', 'You may add 1 card from Archives to the top or bottom of R&D.'], fits: f => corpSide(f, SELECTIONS), price: () => 0.4, blocks: never }, // Corp card selection
+  // Each point of core damage trashes a card and takes a hand size (rule 10.4.2b): "do 2 core damage" is 2 of each.
+  // "If the Runner is tagged" is priced as if tagged: an earlier subroutine may tag it first (Jaguarundi), which a price
+  // per subroutine can't see; tankDamage, which walks them in order, can (kept: tracker R-127)
+  coreDamage: {
+    for: ['Do 1 core damage.', 'If the Runner is tagged, do 1 core damage.'],
+    fits: f => (!f.when || f.when.kind === 'runnerTagsAtLeast') && !f.unless && !f.orEndRun && f.does.length === 1 && f.does[0].kind === 'damage' && f.does[0].type === 'core' && numeric(f.does[0].n),
+    price: (state, sel) => {
+      const n = nOf(sel.facts, 'damage') as number;
+      return n > state.runner.grip.length ? BLOCK : n * coreDamageWorth(state) + damageWorth(state, n);
+    },
+    blocks: (state, sel) => lethal(state, nOf(sel.facts, 'damage') as number),
+  },
+  tagUnlessPay3: { for: ['Give the Runner 1 tag unless they pay 3 credits.'], fits: f => tagUnless(f, 3), price: state => creditCost(state, 3), blocks: never }, // Lamplighter: the payment even below 3 credits, never the tag (kept: tracker I71)
+  losesCredits: { for: ['The Runner loses 3 credits.', 'The Runner loses 2 credits.', 'The Runner loses 2 [credit].', 'The Runner loses 1 [credit].', 'The Runner loses 3 [credit].'], fits: f => plain(f, 'runnerLosesCredits'), price: (state, sel) => creditCost(state, Math.min(nOf(sel.facts, 'runnerLosesCredits') as number, state.runner.credits)), blocks: never },
+  // Ballista, Biawak: the Corp's choice (kept: priced on the programs count whatever the card trashes, tracker R-128)
+  orEndRun: { for: ['Trash 1 installed program or end the run.', 'Trash 1 installed resource or end the run.'], fits: f => !!f.orEndRun && !f.when && !f.unless && f.does.length === 1 && f.does[0].kind === 'trashInstalled', price: state => (state.runner.rig.programs.length > 0 ? 5 : BLOCK), blocks: state => state.runner.rig.programs.length === 0 },
+  // Diviner: half the time it ends the run (kept: its damage not priced, tracker R-10g)
+  diviner: { for: ['Do 1 net damage. If the trashed card has an odd cost, end the run.'], fits: f => plain(f, 'damage', 'endRun') && first(f, 'endRun').if?.kind === 'trashedOddCost', price: state => (state.runner.grip.length <= 1 ? BLOCK : 4), blocks: state => state.runner.grip.length <= 1 },
+  // Whitespace: the price's look-ahead (the 3 credits its first subroutine takes) against the card's "n or less"
+  endRunIfPoor: { for: ['If the Runner has 6 credits or less, end the run.'], fits: f => endRunIf(f, 'runnerCreditsAtMost'), price: (state, sel) => (state.runner.credits - 3 <= condOf<'runnerCreditsAtMost'>(sel).n ? BLOCK : 0), blocks: (state, sel) => state.runner.credits - 3 <= condOf<'runnerCreditsAtMost'>(sel).n },
   // Liberation conditions
-  [/end the run if you have more credits than the runner/i, state => (state.corp.credits > state.runner.credits ? BLOCK : 1), state => state.corp.credits > state.runner.credits], // Valentão
-  [/end the run if there are more cards in hq than in the grip/i, state => (state.corp.hq.length > state.runner.grip.length ? BLOCK : 0), state => state.corp.hq.length > state.runner.grip.length], // Piranhas
-  [/trash 1 card from hq to end the run/i, state => (state.corp.hq.length > 0 ? BLOCK : 0), state => state.corp.hq.length > 0], // Boto
-  [/end the run/i, () => BLOCK, always],
-  [/(\d+) (net|meat) damage/i, (state, damage) => {
-    const n = Number(damage[1]);
-    return n > state.runner.grip.length ? BLOCK : damageWorth(state, n, ownRun(state));
-  }, (state, damage) => lethal(state, Number(damage[1]))],
-  [/gain 1 \[credit\] for each tag/i, state => 0.3 * state.runner.tags, never], // Capacitor: Corp credits
-  [/tag/i, state => tagCost(state), never],
-  [/trash 1 installed runner card/i, state => trashedCardCost(state), never],
-  [/gain 1 credit/i, () => 0.3, never],
-  [/gain 1 \[credit\]/i, () => 0.8, never], // Flywheel: a credit and maybe a card
-  [/^gain (\d+) \[credit\]/i, (_state, gains) => 0.4 * Number(gains[1]), never], // Valentão: Corp credits
-  // Sorocaban Blade, Hammer, Lycian: a rig card lost, when there is one of that type (with none, the old flat 1.5 below)
-  [/trash 1 installed (resource|piece of hardware|program)/i, (state, trashType) => (trashZone(state, trashType[1]).length > 0 ? trashedCardCost(state) : NEXT), (state, trashType) => (trashZone(state, trashType[1]).length > 0 ? false : NEXT)],
-  [/^(?:you may )?draw 1 card/i, () => 0.5, never], // Empiricist: helps the Corp a little
-  [/install/i, () => 1.5, never],
-];
+  endRunIfCorpRicher: { for: ['End the run if you have more credits than the Runner.'], fits: f => endRunIf(f, 'corpCreditsMoreThanRunner'), price: state => (state.corp.credits > state.runner.credits ? BLOCK : 1), blocks: state => state.corp.credits > state.runner.credits }, // Valentão
+  endRunIfHqBigger: { for: ['End the run if there are more cards in HQ than in the grip.'], fits: f => endRunIf(f, 'hqMoreThanGrip'), price: state => (state.corp.hq.length > state.runner.grip.length ? BLOCK : 0), blocks: state => state.corp.hq.length > state.runner.grip.length }, // Piranhas
+  boto: { for: ['You may trash 1 card from HQ to end the run.'], fits: f => plain(f, 'corpMayTrashHqToEndRun'), price: state => (state.corp.hq.length > 0 ? BLOCK : 0), blocks: state => state.corp.hq.length > 0 },
+  endRun: { for: ['End the run.', 'End the run', 'Gain 1 [credit]. End the run.', 'Gain 2 [credit]. End the run.', 'If this ice is a barrier, gain 1 [credit] and end the run.'], fits: f => iceWhen(f) && f.does.some(e => e.kind === 'endRun' && !e.if) && f.does.every(e => (e.kind === 'endRun' && !e.if) || e.kind === 'corpGainsCredits'), price: () => BLOCK, blocks: always },
+  // Thunderbolt Armaments' granted subroutine (kept: the Runner's trash not read, tracker R-132)
+  endRunUnlessTrash: { for: ['End the run unless the Runner trashes 1 of their installed cards.'], fits: f => !!f.unless?.trashInstalled && !f.when && plain({ does: f.does }, 'endRun'), price: () => BLOCK, blocks: always },
+  // Net or meat damage; Karunā's jack out, Empiricist's tag (kept: not priced, tracker R-133) and Stick and Poke's draw ride along
+  damage: {
+    for: ['Do 2 net damage. The Runner may jack out.', 'Do 2 net damage.', 'Do 1 net damage.', 'Do 1 net damage. Give the Runner 1 tag.', 'Do 1 net damage. The Runner draws 1 card.', 'Do 3 net damage.', 'Do 2 net damage', 'Do 1 net damage'],
+    fits: f => bare(f) && f.does[0]?.kind === 'damage' && f.does[0].type !== 'core' && numeric(f.does[0].n) && f.does.slice(1).every(e => e.kind === 'mayJackOut' || (e.kind === 'tags' && e.n === 1) || (e.kind === 'unknown' && e.text === 'the runner draws 1 card')),
+    price: (state, sel) => damageOf(state, nOf(sel.facts, 'damage') as number),
+    blocks: (state, sel) => lethal(state, nOf(sel.facts, 'damage') as number),
+  },
+  gainPerTag: { for: ['Gain 1 [credit] for each tag the Runner has.'], fits: f => plain(f, 'corpGainsCredits') && nOf(f, 'corpGainsCredits') === 'perRunnerTag', price: state => 0.3 * state.runner.tags, blocks: never }, // Capacitor: Corp credits
+  tags: { for: ['Give the Runner 1 tag.', 'Give the Runner 2 tags.', 'Give the Runner 1 tag. Trash this ice.'], fits: f => (plain(f, 'tags') || plain(f, 'tags', 'trashThisIce')) && numeric(nOf(f, 'tags')), price: state => tagCost(state), blocks: never },
+  tagUnlessPay4: { for: ['Give the Runner 1 tag unless they pay 4 credits.'], fits: f => tagUnless(f, 4), price: state => tagCost(state), blocks: never }, // Funhouse: the tag, the payment not read (kept: tracker R-131)
+  trashCard: { for: ['Trash 1 installed Runner card.'], fits: f => plain(f, 'trashInstalled') && first(f, 'trashInstalled').what === 'card', price: state => trashedCardCost(state), blocks: never },
+  // kept: "Gain 1 credit." 0.3 and Flywheel's "Gain 1 [credit]. You may draw 1 card." 0.8 (a credit and maybe a card) differ by wording alone (tracker R-135)
+  gain1: { for: ['Gain 1 credit.'], fits: f => plain(f, 'corpGainsCredits') && nOf(f, 'corpGainsCredits') === 1, price: () => 0.3, blocks: never },
+  gain1Draw: { for: ['Gain 1 [credit]. You may draw 1 card.'], fits: f => plain(f, 'corpGainsCredits', 'corpSide') && nOf(f, 'corpGainsCredits') === 1 && DRAWS.has(first(f, 'corpSide').text), price: () => 0.8, blocks: never },
+  gainN: { for: ['Gain 2 [credit].'], fits: f => plain(f, 'corpGainsCredits') && numeric(nOf(f, 'corpGainsCredits')) && nOf(f, 'corpGainsCredits') !== 1, price: (_state, sel) => 0.4 * (nOf(sel.facts, 'corpGainsCredits') as number), blocks: never }, // Valentão: Corp credits
+  // Sorocaban Blade, Hammer, Lycian: a rig card lost, when there is one of that type
+  trashType: {
+    for: ['Trash 1 installed program.', 'Trash 1 installed program', 'Trash 1 installed resource.', 'Trash 1 installed piece of hardware.', 'Trash 1 installed resource or piece of hardware.', 'Trash 1 installed program that is not a decoder, fracter, or killer.', 'If this ice is a sentry, trash 1 installed program.'],
+    fits: f => iceWhen(f) && f.does.length === 1 && f.does[0].kind === 'trashInstalled' && !!TRASH_ZONE[f.does[0].what],
+    price: (state, sel) => (state.runner.rig[TRASH_ZONE[first(sel.facts, 'trashInstalled').what]!].length > 0 ? trashedCardCost(state) : INSTALL),
+    blocks: never,
+  },
+  draw: { for: ['Draw 1 card. You may add 1 card from HQ to the top of R&D.', 'You may draw 1 card.', 'You may draw 1 card. You may install 1 piece of ice from HQ protecting another server, ignoring all costs.'], fits: f => corpSide(f, DRAWS), price: () => 0.5, blocks: never }, // Empiricist: helps the Corp a little
+  install: { for: ['You may install 1 card from HQ or Archives.', 'You may install 1 piece of ice from HQ or Archives directly inward from this ice, ignoring all costs.', 'You may install 1 card from HQ.', 'You may install 1 piece of ice from Archives, ignoring all costs.', 'You may rez 1 installed piece of ice, paying 2 credits less.', 'You may place 1 advancement counter on an installed card you can advance.'], fits: f => corpSide(f, INSTALLS), price: () => INSTALL, blocks: never },
+};
+const threatOver = (state: GameState, sel: SubSelection) => Math.max(state.corp.score, state.runner.score) >= condOf<'threatAtLeast'>(sel).n;
+
+/** The row of these facts (the first that fits: the test holds every pool label to exactly one), with a nested cost's own. */
+function selectRow(facts: SubFacts): SubSelection | undefined {
+  const row = Object.values(SUB_ROWS).find(r => r.fits(facts));
+  return row && { row, facts, inner: facts.unless?.credits !== undefined || facts.unless?.jackOut ? selectRow({ does: facts.does }) : undefined };
+}
+/** Each label's row, worked out once (planner speed 2026-11-12: reading the text was ~4% of the Corp's decision time); the prices read the board each time. */
+const labelRows = new Map<string, SubSelection | null>();
+/** The price row of a label (null: none fits its facts). */
+export function subroutineRow(label: string): SubSelection | null {
+  let sel = labelRows.get(label);
+  if (sel === undefined) labelRows.set(label, (sel = selectRow(subroutineFacts(label)) ?? null));
+  return sel;
+}
+/** For tests/subroutinePrices.test.ts: each row id with its `for`, whether it fits the label's facts, and whether the label selects it. */
+export const subroutineRowsFor = (label: string): { id: string; for: string[]; fits: boolean; selected: boolean }[] =>
+  Object.entries(SUB_ROWS).map(([id, row]) => ({ id, for: row.for, fits: row.fits(subroutineFacts(label)), selected: subroutineRow(label)?.row === row }));
+
+/** The cost of a subroutine whose facts a row prices, or undefined for facts no row knows (counted as 2). A test checks every pool label has its row. */
+export function knownSubroutineCost(state: GameState, label: string): number | undefined {
+  const sel = subroutineRow(label);
+  return sel ? sel.row.price(state, sel) : undefined;
+}
+
+/**
+ * Does letting this subroutine resolve end the run, as its price says (subroutineCost(...) === BLOCK), without working
+ * out the price (Stage D item 1, brief 4.5: the hold count priced a tag's worth only to learn this): the row's own
+ * condition; a label no row knows is priced 2, so it does not block.
+ */
+export function subroutineBlocks(state: GameState, label: string): boolean {
+  const sel = subroutineRow(label);
+  return sel ? sel.row.blocks(state, sel) : false;
+}
+
+/** The subroutine only ends the run ("End the run."): Banner's barriers (fitsIce allSubsEndTheRun; the encounter's Banner use). */
+export const onlyEndsTheRun = (label: string): boolean => {
+  const f = subroutineFacts(label);
+  return plain(f, 'endRun') && !first(f, 'endRun').if;
+};
 
 /** Mycoweb's borrowed subroutines: those of the rezzed ice of that type, its own borrowing ones left out. */
 function borrowedSubroutines(state: GameState, type: string): Subroutine[] {
@@ -194,54 +297,7 @@ function borrowedSubroutines(state: GameState, type: string): Subroutine[] {
   return Object.values(state.corp.servers)
     .flatMap(server => server.ice)
     .filter(ice => ice.isRezzed && iceSubtypes(ice, state).some(x => x === t))
-    .flatMap(ice => iceSubroutines(state, ice).filter(sub => !/resolve 1 subroutine on/i.test(sub.label)));
-}
-
-/** The rig zone a "trash 1 installed <type>" subroutine takes from. */
-function trashZone(state: GameState, type: string): CardInstance[] {
-  const rig = state.runner.rig;
-  return { resource: rig.resources, 'piece of hardware': rig.hardware, program: rig.programs }[type.toLowerCase() as 'resource'];
-}
-
-/** The rules whose pattern matches each label seen, in order, with their matches. */
-const labelRules = new Map<string, [SubRule[1], SubRule[2], RegExpMatchArray][]>();
-function rulesFor(label: string): [SubRule[1], SubRule[2], RegExpMatchArray][] {
-  let rules = labelRules.get(label);
-  if (!rules) {
-    rules = [];
-    for (const [re, price, blocks] of SUB_RULES) {
-      const m = label.match(re);
-      if (m) rules.push([price, blocks, m]);
-    }
-    labelRules.set(label, rules);
-  }
-  return rules;
-}
-
-/**
- * The cost of a subroutine whose wording one of the patterns above
- * recognises, or undefined for wording none of them knows (counted as 2).
- * A test checks every subroutine in the card pool is recognised.
- */
-export function knownSubroutineCost(state: GameState, label: string): number | undefined {
-  for (const [price, , m] of rulesFor(label)) {
-    const cost = price(state, m);
-    if (cost !== NEXT) return cost;
-  }
-  return undefined;
-}
-
-/**
- * Does letting this subroutine resolve end the run, as its price says (subroutineCost(...) === BLOCK), without working
- * out the price (Stage D item 1, brief 4.5: the hold count priced a tag's worth only to learn this). Same rules, same
- * order; a label no rule knows is priced 2, so it does not block.
- */
-export function subroutineBlocks(state: GameState, label: string): boolean {
-  for (const [, blocks, m] of rulesFor(label)) {
-    const b = blocks(state, m);
-    if (b !== NEXT) return b;
-  }
-  return false;
+    .flatMap(ice => iceSubroutines(state, ice).filter(sub => !subroutineFacts(sub.label).does.some(e => e.kind === 'borrow')));
 }
 
 /**
@@ -702,23 +758,23 @@ export function physarumCost(state: GameState, ice: CardInstance): number | unde
 
 /**
  * Cards a subroutine's damage takes from the grip when it resolves (net, meat or core; Vicsek's X is the Runner's tags),
- * with `tags` the Runner's tags by then (Doomscroll: "Do 2 net damage if the Runner has at least 2 tags", after its own tag).
+ * with `tags` the Runner's tags by then (Doomscroll: "Do 2 net damage if the Runner has at least 2 tags", after its own
+ * tag; Jaguarundi's "if the Runner is tagged"). Read from the facts. "End the run unless the Runner suffers N net
+ * damage": a tank takes the damage (the run going on is why it tanks). Damage behind "unless the Runner pays" or
+ * "unless the Runner jacks out" reads 0 (fault F4, its own commit).
  */
-function subroutineDamage(label: string, tags: number): number {
-  if (/do x net damage/i.test(label)) return tags;
-  // Core damage trashes a card a point, as net and meat do (rule 10.4.2b)
-  if (/if the runner is tagged/i.test(label) && tags === 0) return 0;
-  const core = label.match(/(?:(\d+) )?core damage/i);
-  if (core) return Number(core[1] ?? 1);
-  const needs = label.match(/if the runner has at least (\d+) tags/i);
-  if (needs && tags < Number(needs[1])) return 0;
-  // "End the run unless the Runner suffers N net damage": a tank takes the damage (the run going on is why it tanks)
-  const unless = label.match(/unless the runner suffers (\d+) (?:net|meat) damage/i);
-  if (unless) return Number(unless[1]);
-  const m = label.match(/(\d+) (?:net|meat) damage/i);
-  return m && !/unless/i.test(label) ? Number(m[1]) : 0;
+function subroutineDamage(f: SubFacts, tags: number): number {
+  if (f.when?.kind === 'runnerTagsAtLeast' && tags < f.when.n) return 0;
+  if (f.unless?.netDamage !== undefined) return f.unless.netDamage;
+  if (f.unless) return 0;
+  const d = f.does.find(e => e.kind === 'damage');
+  return !d ? 0 : d.n === 'runnerTags' ? tags : d.n;
 }
-const subroutineTags = (label: string): number => Number(label.match(/give the runner (\d+) tags?/i)?.[1] ?? 0);
+/** The tags a subroutine gives, printed numbers only (kept: Vicsek's X gives 0 here, tracker R-134); its "unless" not read. */
+const subroutineTags = (f: SubFacts): number => {
+  const t = f.does.find(e => e.kind === 'tags');
+  return t && t.n !== 'runnerTags' ? t.n : 0;
+};
 
 /**
  * The damage letting these subroutines resolve does, one at a time in printed order (rule 9.8.7b) with the tags given on
@@ -742,18 +798,17 @@ export function tankDamage(state: GameState, subs: readonly { label: string; i: 
   let flatline: number | undefined;
   let ended = false;
   for (const p of [...subs].sort((a, b) => a.i - b.i)) {
-    const d = subroutineDamage(p.label, tags);
+    const f = subroutineFacts(p.label);
+    const d = subroutineDamage(f, tags);
     damage += d;
-    tags += subroutineTags(p.label);
+    tags += subroutineTags(f);
     if (lethal === undefined && damage > grip) lethal = p.i;
     if (ended || flatline !== undefined) continue;
-    if (CHOSEN_DAMAGE.test(p.label) && forced + d > grip) ended = true;
+    if (f.unless?.netDamage !== undefined && forced + d > grip) ended = true;
     else if ((forced += d) > grip) flatline = p.i;
   }
   return { damage, lethal, flatline };
 }
-/** A subroutine whose damage the Runner may refuse, ending the run instead (subroutineDamage counts it as taken). */
-const CHOSEN_DAMAGE = /unless the runner suffers (\d+) (?:net|meat) damage/i;
 
 function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
   // Botulus breaks the worst subroutines for free; the rest are tanked or broken

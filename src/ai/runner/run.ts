@@ -1,7 +1,7 @@
 import { GameAction, GameState } from '../../core';
 import { encounteredIce, iceScript, iceSubroutines, isBioroid } from '../../core/engine/ice';
 import { availableCredits, counters } from '../../core/engine/cardEffects';
-import { approachTolls, bestBreakPlan, botulusBreaks, creditsAhead, iceCreditNeed, iceCreditsAhead, planCost, subroutineCost, tankDamage } from '../runs';
+import { approachTolls, bestBreakPlan, botulusBreaks, creditsAhead, iceCreditNeed, iceCreditsAhead, onlyEndsTheRun, planCost, subroutineCost, tankDamage } from '../runs';
 import { CARDS } from '../cards';
 
 /**
@@ -50,7 +50,7 @@ function encounterAction(state: GameState, legal: GameAction[]): GameAction | un
   const subs = iceSubroutines(state, ice);
   // Banner: once used, this encounter's subroutines can't end the run
   const unbroken = subs
-    .map((s, i) => ({ i, label: s.label, cost: encounter.cannotEndRun && /^end the run\.?$/i.test(s.label.trim()) ? 0 : subroutineCost(state, s.label), lethal: false }))
+    .map((s, i) => ({ i, label: s.label, cost: encounter.cannotEndRun && onlyEndsTheRun(s.label) ? 0 : subroutineCost(state, s.label), lethal: false }))
     .filter(s => !encounter.broken[s.i]);
   // Each subroutine's own price reads the grip as it stands; together they may be more damage than the grip (rules
   // 9.8.7b, 10.4.4: Empiricist's 1 net then 2 net on 2 cards). The one that would flatline must be broken, as one that ends the run

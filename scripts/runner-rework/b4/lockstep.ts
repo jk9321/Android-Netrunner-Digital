@@ -87,6 +87,20 @@ const CONT = process.env.CONT === '1';
 const CHECK = process.env.CHECK === '1';
 /** FRUITLESS=1 (B4d step 0): base's runs on a fully known remote root, and what each gained (`fruit` on the deal's line). */
 const FRUITLESS = process.env.FRUITLESS === '1';
+/**
+ * ICE=1 (R-C1 S bar 2, the Corp side's bar, red team S6): on every Corp decision board (the base game's, before its
+ * step; with FOLLOW the branch plays the same board), iceCost and iceCreditNeed of every rezzed ice, worked out by base
+ * and by branch in the Corp's pricing context on a copy of the board (so no cache of the played board is touched), and
+ * compared as strings (equal to the last digit). Each deal's line has `ice`: boards, ice read, and the first differences.
+ */
+const ICE = process.env.ICE === '1';
+function iceReads(t: Tree, s: GameState): string[] {
+  const b: GameState = structuredClone(s);
+  const rezzed = Object.values(b.corp.servers).flatMap((sv: any) => sv.ice.filter((c: any) => c.isRezzed));
+  return t.pricing.withPricing({ plan: { ...t.pricing.plan() } }, () =>
+    t.pricing.asSide('corp', () => t.handValues.inDecision(b, 'corp', () => rezzed.map((c: any) => `${c.instanceId}:${c.cardCode} ${String(t.runs.iceCost(b, c))} ${String(t.runs.iceCreditNeed(b, c))}`))),
+  );
+}
 /** The trees that play frozen (R-115): all by default, none with FREEZE=0, the branch only with FREEZE=branch (or 1, step 0's runs). */
 const FREEZE = process.env.FREEZE ?? 'all';
 const frozenTree = (name: string) => (FREEZE === 'all' ? true : FREEZE === 'branch' || FREEZE === '1' ? name === 'branch' : false);
@@ -333,6 +347,7 @@ function deal(pool: string, d: Deal) {
   const forced = new Set<number>();
   const clears = new Set<number>();
   const fruit: { T: number; server: string; gained: boolean; changed: boolean }[] = [];
+  const ice = { boards: 0, reads: 0, differ: 0, first: [] as unknown[] };
   let fruitRun: { T: number; server: string; sc: number; arch: number; changed: boolean } | null = null;
   for (let i = 0; i < MAX_STEPS; i++) {
     const s: GameState = g.base.state;
@@ -354,6 +369,15 @@ function deal(pool: string, d: Deal) {
     if (MEM_DUMP) {
       const [mb, mr] = [memFields(g.base), memFields(g.branch)];
       memAt = Object.keys(mb).filter(f => mb[f] !== mr[f]);
+    }
+    if (ICE && dec?.side === 'corp') {
+      const [rb, rr] = [iceReads(T.base, g.base.state), iceReads(T.branch, g.branch.state)];
+      ice.boards++;
+      ice.reads += rb.length;
+      if (key(rb) !== key(rr)) {
+        ice.differ++;
+        if (ice.first.length < 3) ice.first.push({ step: i, T: s.turnNumber, kind: dec.kind, base: rb.filter(x => !rr.includes(x)), branch: rr.filter(x => !rb.includes(x)) });
+      }
     }
     for (const n of order) {
       res[n] = fresh();
@@ -450,7 +474,7 @@ function deal(pool: string, d: Deal) {
   for (const n of NAMES) for (const [k, v] of Object.entries(tms[n])) addMs(ms[n], k, v);
   const r1 = (x: number) => Math.round(x);
   const step0 = STEP0 ? { certain: Object.fromEntries(Object.entries(c0).map(([z, v]) => [z, { steps: v.steps, onsets: v.onsets, more: v.more }])), merges: (g0.__b4cMerges ?? 0) - merges0[0], forgot: (g0.__b4cForgot ?? 0) - merges0[1] } : undefined;
-  out({ kind: 'deal', pool, seed: d.seed, steps, diff, kn, fires, recordSame, ...(step0 && { step0 }), ...(check && { check }), ...(PICKS ? { same: sameAt } : {}), ...(FOLLOW ? { changed: changedAt } : {}), ...(FRUITLESS && { fruit }), ms: Object.fromEntries(NAMES.map(n => [n, Object.fromEntries(Object.entries(tms[n]).map(([k, v]) => [k, r1(v)]))])) });
+  out({ kind: 'deal', pool, seed: d.seed, steps, diff, kn, fires, recordSame, ...(step0 && { step0 }), ...(check && { check }), ...(PICKS ? { same: sameAt } : {}), ...(FOLLOW ? { changed: changedAt } : {}), ...(FRUITLESS && { fruit }), ...(ICE && { ice }), ms: Object.fromEntries(NAMES.map(n => [n, Object.fromEntries(Object.entries(tms[n]).map(([k, v]) => [k, r1(v)]))])) });
 }
 
 async function main() {
