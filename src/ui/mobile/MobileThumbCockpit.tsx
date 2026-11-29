@@ -19,6 +19,7 @@ import { CreditIcon, Credits, TagIcon, VirusIcon } from '../components/CreditIco
 import { IceTypeIcons, breakerTypes } from '../components/IceTypeIcons';
 import { WindowBar } from '../components/WindowBar';
 import { legalFor, useSeat } from '../seat';
+import { corpInstallBlockedReason, runnerInstallBlockedReason } from '../installReason';
 import type { RunnerInstallFlow } from '../components/ActionBars';
 
 interface MobileThumbCockpitProps {
@@ -177,14 +178,7 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
           );
         });
       const disabled = !canInstallDirectly && !canInstallWithTrash;
-      const reason = disabled
-        ? seat.reason({
-            type: 'INSTALL_CARD',
-            player: 'corp',
-            cardInstanceId: selectedCard.instanceId,
-            ...(def.type_code === 'ice' || def.type_code === 'upgrade' ? { targetServerId: 'hq' } : { asNewRemote: true }),
-          })
-        : null;
+      const reason = disabled ? corpInstallBlockedReason(seat, selectedCard) : null;
       return {
         label: 'Install…',
         cost: null,
@@ -212,11 +206,7 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
       seat.can({ ...normalAction, trashFirst: allTrashable, ...(firstIce ? { hostInstanceId: firstIce } : {}) });
     const needRoom = !canNormal && canMakeRoom;
     const disabled = !canNormal && !needRoom;
-    const reason = disabled
-      ? onIce && !firstIce
-        ? `${def.title} must be installed on a piece of ice and there is none installed`
-        : seat.reason({ ...normalAction, ...(firstIce ? { hostInstanceId: firstIce } : {}) })
-      : null;
+    const reason = disabled ? runnerInstallBlockedReason(seat, state, selectedCard) : null;
 
     const openMakeRoom = () => {
       runnerFlow.setPendingTrash(null);

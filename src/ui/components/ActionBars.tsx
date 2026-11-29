@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, Eye, Layers, Plus, Trash2, Zap } from 'lucide-react';
 import { CardInstance, GameAction, GameState, SideCode, cardDef, findCardAnywhere, getCardScript, installedIce, trashableFirst, virusCountersInPlay } from '../../core';
 import { legalFor, useSeat } from '../seat';
+import { runnerInstallBlockedReason } from '../installReason';
 import { playableHostZones, runnerInstallCost } from '../../core/engine/actions/install';
 import { playCost } from '../../core/engine/actions/play';
 import { showConfirm } from './Dialog';
@@ -363,15 +364,9 @@ export function RunnerActions(props: ActionBarProps) {
   const { runner } = state;
   const installable = selectedCard && !isPlayable(selectedCard) ? selectedCard : undefined;
   const onIce = installable && getCardScript(installable.cardCode)?.installsOnIce;
-  // A trojan needs a host; any installed ice stands in for it when asking why the install is blocked
-  const iceHosts = onIce ? installedIce(state) : [];
   // Why the selected grip card can't be installed now (shown beside the disabled Install button), or null if it can
   const installBlocked =
-    installable && cardDef(installable).side_code === 'runner'
-      ? onIce && iceHosts.length === 0
-        ? `${cardDef(installable).title} must be installed on a piece of ice and there is none installed`
-        : seat.reason({ type: 'INSTALL_CARD', player: 'runner', cardInstanceId: installable.instanceId, hostInstanceId: iceHosts[0]?.instanceId })
-      : null;
+    installable && cardDef(installable).side_code === 'runner' ? runnerInstallBlockedReason(seat, state, installable) : null;
   // Programs: trash installed programs first (rules 8.5.6c), which the memory limit may require
   const localFlow = useRunnerInstallFlow();
   const { makingRoom, setMakingRoom, pendingTrash, setPendingTrash, pickingHost, setPickingHost } = runnerFlow ?? localFlow;
