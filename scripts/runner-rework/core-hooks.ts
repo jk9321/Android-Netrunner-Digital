@@ -67,28 +67,40 @@ export const HOOKS: Patch[] = [
   [
     'ai/runnerReply.ts',
     // lever G: the rollouts' GameRunners pass `true` (share boards)
+    // R-C1 W2 commit 0: the reply's Runner names its caller kind (runner/callers.ts)
     [
       `        runner: new HeuristicRunnerAI({ synergy, planner: false }),\n      });`,
       `        { corp: new HeuristicCorpAI({ synergy, planner: false }), runner: new HeuristicRunnerAI({ synergy, planner: false }) },\n        true,\n      );`,
+      `        { corp: new HeuristicCorpAI({ synergy, planner: false }), runner: new HeuristicRunnerAI({ synergy, planner: false, caller: 'reply' }) },\n        true,\n      );`,
     ],
     [
       `        runner: new HeuristicRunnerAI({ synergy, planner: false }),\n      });\n      (gr as any).__lkScope = 'reply';`,
       `        { corp: new HeuristicCorpAI({ synergy, planner: false }), runner: new HeuristicRunnerAI({ synergy, planner: false }) },\n        true,\n      );\n      (gr as any).__lkScope = 'reply';`,
+      `        { corp: new HeuristicCorpAI({ synergy, planner: false }), runner: new HeuristicRunnerAI({ synergy, planner: false, caller: 'reply' }) },\n        true,\n      );\n      (gr as any).__lkScope = 'reply';`,
     ],
   ],
   [
     'ai/runnerReply.ts',
-    ['', ', true'].map(t => `setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({}) }${t}));`),
-    ['', ', true'].map(
-      t => `setOraclePlayout(start => Object.assign(new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({}) }${t}), { __lkScope: 'oracle' }));`,
-    ),
+    // (R-C1 W2 commit 0: the oracle's Runner names its caller kind, `{ caller: 'reply' }`)
+    [
+      ...['', ', true'].map(t => `setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({}) }${t}));`),
+      `setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({ caller: 'reply' }) }, true));`,
+    ],
+    [
+      ...['', ', true'].map(
+        t => `setOraclePlayout(start => Object.assign(new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({}) }${t}), { __lkScope: 'oracle' }));`,
+      ),
+      `setOraclePlayout(start => Object.assign(new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({ caller: 'reply' }) }, true), { __lkScope: 'oracle' }));`,
+    ],
   ],
   [
     'ai/search.ts',
-    ['', ', true'].map(t => `  const runner = new GameRunner(state, { corp: heuristicFor('corp', synergy), runner: heuristicFor('runner', synergy, memory) }${t});`),
-    ['', ', true'].map(
-      t =>
-        `  const runner = new GameRunner(state, { corp: heuristicFor('corp', synergy), runner: heuristicFor('runner', synergy, memory) }${t});\n  (runner as any).__lkScope = side === 'runner' ? 'hardR' : 'hardC';`,
+    // (R-C1 W2 commit 0: the playout's Runner takes its caller kind by the searching side, heuristicFor's `side`)
+    ['', ', true', ', side) }, true'].map(t => (t.startsWith(', side') ? `  const runner = new GameRunner(state, { corp: heuristicFor('corp', synergy), runner: heuristicFor('runner', synergy, memory${t});` : `  const runner = new GameRunner(state, { corp: heuristicFor('corp', synergy), runner: heuristicFor('runner', synergy, memory) }${t});`)),
+    ['', ', true', ', side) }, true'].map(t =>
+      t.startsWith(', side')
+        ? `  const runner = new GameRunner(state, { corp: heuristicFor('corp', synergy), runner: heuristicFor('runner', synergy, memory${t});\n  (runner as any).__lkScope = side === 'runner' ? 'hardR' : 'hardC';`
+        : `  const runner = new GameRunner(state, { corp: heuristicFor('corp', synergy), runner: heuristicFor('runner', synergy, memory) }${t});\n  (runner as any).__lkScope = side === 'runner' ? 'hardR' : 'hardC';`,
     ),
   ],
   // R-B B2: the deciding Runner's own rank list and its off-turn score list (runner/core.ts, lines B2 does not edit)

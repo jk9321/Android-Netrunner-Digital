@@ -474,7 +474,8 @@ describe('AI code health (audit guards)', () => {
   // Red team 2026-11-24 finding 11 (a): about 18 scripts snapshot, restore and cast the agent's own fields by name
   it("keeps the Runner agent's own fields, under today's names, in today's order", async () => {
     const { HeuristicRunnerAI } = await import('../src/ai/runnerAI');
-    expect(Object.keys(new HeuristicRunnerAI())).toEqual(['side', 'freeActions', 'memory', 'digForBreakers', 'savingFor', 'synergy', 'debug', 'planner', 'planMemory']);
+    // R-C1 W2 commit 0 adds two at the end (the caller kind and the rankings made, runner/callers.ts), so no index moves
+    expect(Object.keys(new HeuristicRunnerAI())).toEqual(['side', 'freeActions', 'memory', 'digForBreakers', 'savingFor', 'synergy', 'debug', 'planner', 'planMemory', 'caller', 'rankings']);
   });
 
   // R-B B2 (brief b2-run.md rev 1, Guards): the files of src/ai that choose an in-run action. May only shrink
@@ -575,15 +576,30 @@ describe('AI code health (audit guards)', () => {
     expect(readers, 'W1 builds the reading read by nothing in play: a reader is W2s, through its port').toEqual([]);
   });
 
+  // R-C1 W2 commit 0 (brief C1, Rev 1 S5): which Runner is deciding rides in the pricing frame (`caller`); only the
+  // caller-kind table's file reads it (callerFor, walkReads), so the reply row is one dispatch point (Rev 1 M12)
+  it("reads the pricing frame's Runner caller only in runner/callers.ts (R-C1 W2)", () => {
+    const reads = /pricing\(\)\s*\.\s*caller\b|\{[^}]*\bcaller\b[^}]*\}\s*=\s*pricing\(\)/;
+    expect(aiFiles().map(f => f.replace(/\\/g, '/')).filter(f => f !== 'runner/callers.ts' && reads.test(aiText(f)))).toEqual([]);
+    expect(reads.test(aiText('runner/callers.ts'))).toBe(true);
+  });
+
+  // R-C1 W2 commit 0: every Runner agent names its caller kind where it is made, but the Normal Runner (createAgent:
+  // the default, 'deciding')
+  it('names the caller kind at every construction of HeuristicRunnerAI in src/ai but createAgent (R-C1 W2)', () => {
+    const sites = aiFiles().map(f => f.replace(/\\/g, '/')).flatMap(f => [...aiText(f).matchAll(/new HeuristicRunnerAI\(([^)]*)\)/g)].map(m => ({ f, args: m[1] })));
+    expect(sites.filter(s => s.f !== 'index.ts' && !/\bcaller\s*:/.test(s.args)).map(s => `${s.f}: ${s.args}`)).toEqual([]);
+    expect(sites.filter(s => s.f === 'index.ts').map(s => s.args)).toEqual(['options']);
+  });
+
   it('imports corp/ from outside it only in these files', () => {
     const ALLOWED: Record<string, string> = {
       'corpAI.ts': 'the Corp agent, and the one corpPorts registration',
       'search.ts': 'the Hard Corp agent (corpDecide)',
       'index.ts': 'the AI entry',
       'rezModel.ts': 'the Corp agenda pool (corp/pools.ts) inside the priced rez',
-      // R-C1 W1 commit 2: the Corp's gathering of open cards (walkStart, walkIce, walkBoard, firstState, serverTolls,
-      // subroutineChoice), read by nothing in play; W2 reaches the reading from play through a port (brief S1)
-      'runner/walkView.ts': "the Runner-view gathering of the walk (R-C1 W1), the Corp's gathering of the open cards",
+      // R-C1 W1 commit 2 listed runner/walkView.ts here (the Corp's gathering of open cards); R-C1 W2 commit 0(a) reads it
+      // through walk/gathering.ts, so runner/ imports nothing of corp/
     };
     const graph = importGraph();
     const found = Object.keys(graph).filter(f => !f.startsWith('corp/') && graph[f].some(d => d.startsWith('corp/')));
@@ -1030,11 +1046,14 @@ describe('AI code health (audit guards)', () => {
   // Then + 46 (ai-runner-w2 commit 0(a), the Corp side's M5: the shared gathering read by the Runner's reading through the
   // port walk/gathering.ts (41 lines), which corp/hold.ts fills (+ 4: its import and registration); a port, not a move, as
   // the gathering reads valuation values the walk/ rule bars): corp/ 3,413, walk/ 1,103, src/ai 19,549
-  it('keeps src/ai/corp at or under 3,413 lines, src/ai/walk at or under 1,103 and src/ai at or under 19,549 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2)', () => {
+  // Then + 101 (ai-runner-w2 commit 0, the caller-kind table, plan Part P3a: runner/callers.ts 65, and + 36 for the
+  // pricing frame's `caller` (pricing.ts), the agent's kind, rankings and caller frame (runnerAI.ts) and the construction
+  // sites' kinds (runnerReply.ts, search.ts)): corp/ 3,413, walk/ 1,103, src/ai 19,650
+  it('keeps src/ai/corp at or under 3,413 lines, src/ai/walk at or under 1,103 and src/ai at or under 19,650 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3413;
     const WALK_CAP = 1103;
-    const AI_CAP = 19549;
+    const AI_CAP = 19650;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

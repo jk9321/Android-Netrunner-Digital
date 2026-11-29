@@ -111,9 +111,11 @@ export function determinize(state: GameState, side: SideCode, random: Random, me
   return s;
 }
 
-function heuristicFor(side: SideCode, synergy: boolean, memory?: RunnerMemory): Agent {
+function heuristicFor(side: SideCode, synergy: boolean, memory?: RunnerMemory, searching: SideCode = side): Agent {
   if (side === 'corp') return new HeuristicCorpAI({ synergy, planner: false });
-  const runner = new HeuristicRunnerAI({ synergy, planner: false });
+  // The caller kind by the searching side (runner/callers.ts): the Hard Corp's model of the Runner is a reply, the Hard
+  // Runner's own playout a rollout
+  const runner = new HeuristicRunnerAI({ synergy, planner: false, caller: searching === 'corp' ? 'reply' : 'rollout' });
   memory?.forEach((code, id) => runner.knownCards().set(id, code));
   return runner;
 }
@@ -124,7 +126,7 @@ function heuristicFor(side: SideCode, synergy: boolean, memory?: RunnerMemory): 
  * for `side`.
  */
 function playout(state: GameState, side: SideCode, first: GameAction | 'pass-rez', synergy: boolean, memory?: RunnerMemory): number {
-  const runner = new GameRunner(state, { corp: heuristicFor('corp', synergy), runner: heuristicFor('runner', synergy, memory) }, true);
+  const runner = new GameRunner(state, { corp: heuristicFor('corp', synergy), runner: heuristicFor('runner', synergy, memory, side) }, true);
   if (first === 'pass-rez') runner.passRezWindow();
   else runner.apply(first);
 
@@ -152,7 +154,7 @@ export class SearchAI implements Agent {
     this.side = side;
     this.options = { ...DEFAULTS, ...options };
     const synergy = this.options.synergy ?? true;
-    this.base = side === 'corp' ? new HeuristicCorpAI({ synergy, planner: false }) : new HeuristicRunnerAI({ synergy, planner: false });
+    this.base = side === 'corp' ? new HeuristicCorpAI({ synergy, planner: false }) : new HeuristicRunnerAI({ synergy, planner: false, caller: 'deciding' });
     this.random = mulberry(this.options.seed ?? Math.floor(Math.random() * 2 ** 32));
   }
 

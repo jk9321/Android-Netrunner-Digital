@@ -11,11 +11,12 @@ import { runnerUnknownSlots } from './runnerReply';
 import { RunnerMemory, chainReactionBonus, runCreditSpend, needsBiggerHand, runScore, runShortfall, serverValue, spendCost } from './runs';
 import { RATES } from './valueModel';
 import { inDecision } from './handValues';
-import { plan } from './pricing';
+import { plan, withPricing } from './pricing';
 import { CARDS } from './cards';
 import { RunnerContext, runnerDecide, runnerOffTurn } from './runner/core';
 import { RUNNER_TERMS } from './runner/terms';
 import { honestPromptAnswer } from './runner/prompt';
+import { type CallerKind, callerFor } from './runner/callers';
 
 // Read when called, not built at load: a list built here once read runs.ts's constants before they were set (this module
 // loaded inside runs.ts's import cycle then; ai-trojans-load, tests/trojansLoad.test.ts). It is now in the cycle
@@ -31,6 +32,12 @@ const isTrojan = (code: string) => !!CARDS[code]?.runFacts?.trojan;
  */
 const WINDOW_OF_OPPORTUNITY = '34077';
 
+/** The Runner agent's options: the Corp's, and which Runner it is (runner/callers.ts; R-C1 W2 commit 0). */
+export interface RunnerOptions extends HeuristicOptions {
+  /** The caller kind (runner/callers.ts): 'deciding' by default; each construction site names its own. */
+  caller?: CallerKind;
+}
+
 export class HeuristicRunnerAI implements Agent {
   readonly side = 'runner' as const;
   private freeActions = new FreeActionGuard(['END_TURN', 'INITIATE_RUN']);
@@ -42,15 +49,28 @@ export class HeuristicRunnerAI implements Agent {
   private debug: boolean;
   private planner: boolean;
   private planMemory: PlanMemory = { line: [] };
+  /** Which Runner this is (runner/callers.ts), and the rankings it has made from runner/core.ts runnerDecide (a reply's index in its sample). */
+  private readonly caller: CallerKind;
+  private rankings = 0;
 
-  constructor(options: HeuristicOptions = {}) {
+  constructor(options: RunnerOptions = {}) {
     this.synergy = options.synergy ?? true;
     this.debug = options.debug ?? false;
     this.planner = options.planner ?? true;
+    this.caller = options.caller ?? 'deciding';
   }
 
   chooseAction(state: GameState): GameAction {
-    return asSide('runner', () => this.decide(state));
+    return asSide('runner', () => this.asCaller(() => this.decide(state)));
+  }
+
+  /**
+   * Runs `fn` in this agent's caller frame (runner/callers.ts; brief Rev 1 S5): its kind, and whether it stands at its
+   * first ranking or in the run that ranking started (rankings so far at most 1). Under a reply's frame, a rollout keeps
+   * the reply's (a rollout under a reply is a reply).
+   */
+  private asCaller<T>(fn: () => T): T {
+    return withPricing({ caller: callerFor(this.caller, this.rankings <= 1) }, fn);
   }
 
   /**
@@ -58,7 +78,7 @@ export class HeuristicRunnerAI implements Agent {
    * judged like a free action on the Runner's own turn, or null.
    */
   chooseOffTurn(state: GameState): GameAction | null {
-    return asSide('runner', () => runnerOffTurn(state, this.runnerContext()));
+    return asSide('runner', () => this.asCaller(() => runnerOffTurn(state, this.runnerContext())));
   }
 
   /** The off-turn question's scores, best first (runner/core.ts runnerOffTurn takes the first): not the ranking. */
@@ -87,7 +107,11 @@ export class HeuristicRunnerAI implements Agent {
       prompt: s => this.promptAnswer(s),
       counted: readWriteFullShuffle,
       noteCounted: true,
-      rank: (s, legal) => this.rankMainActions(s, legal),
+      // A ranking from the order: the reply's index in its sample (Rev 1 M6), counted before it is read
+      rank: (s, legal) => {
+        this.rankings++;
+        return this.rankMainActions(s, legal);
+      },
       lookahead: this.planner
         ? (s, ranked) => {
             const planned = plannerOn('runner') ? this.plan(s, ranked) : null;
@@ -123,7 +147,7 @@ export class HeuristicRunnerAI implements Agent {
 
   /** The whole-turn planner's pick (plan.turnPlanner), its playouts by a fresh copy of this AI with what it has seen. */
   private plan(state: GameState, ranked: ScoredAction[]): GameAction | null {
-    const rollout = new HeuristicRunnerAI({ synergy: this.synergy, planner: false });
+    const rollout = new HeuristicRunnerAI({ synergy: this.synergy, planner: false, caller: 'rollout' });
     rollout.memory = new Map(this.memory);
     const options = { memory: this.memory, wary: this.synergy && tuning.wary };
     return planTurn(
@@ -137,8 +161,9 @@ export class HeuristicRunnerAI implements Agent {
 
   /** Main-phase actions, best first, with this AI's score for each (the search AI starts from these). */
   rankMainActions(state: GameState, legal = getLegalActions(state, 'runner')): ScoredAction[] {
-    // Read in the decision's pricing frame (runner/core.ts runnerDecide); asked on its own, the ranking opens it (inDecision)
-    return inDecision(state, 'runner', () => {
+    // Read in the decision's pricing frame (runner/core.ts runnerDecide); asked on its own, the ranking opens it (inDecision),
+    // and its caller frame (a planner rollout's ranking is asked by turnPlanner.ts directly)
+    return this.asCaller(() => inDecision(state, 'runner', () => {
       this.freeActions.start(state, state.runner.clicks);
       // ai-honest-runner-view (red team 1; rule 10.2.2a): the baseline, the runs and the actions are all scored on the
       // Runner's own view, so the guess of the Corp's hidden cards is not a constant offset against END_TURN, REMOVE_TAG,
@@ -159,7 +184,7 @@ export class HeuristicRunnerAI implements Agent {
           return { action, score };
         })
         .sort((a, b) => b.score - a.score);
-    });
+    }));
   }
 
   /** Cards seen so far (for the search AI's guesses about hidden cards). */
