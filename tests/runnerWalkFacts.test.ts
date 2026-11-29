@@ -1,0 +1,152 @@
+/**
+ * R-C1 W2 commit 1 (brief rc1-w2-readers-move.md, commit 1 and Rev 1): the walk's facts the readers need first.
+ *
+ * W1 review R1: under Aircheck's lock the Runner's question carries the real pool (readable, not spendable, 1.2.2), so
+ * "if the Runner has n credits or less" reads it; the reading's payPool and lose refuse under the lock (Aircheck: "you
+ * cannot lose or spend credits from your credit pool"; the engine's loseCredits and spendablePool).
+ */
+import { describe, expect, it } from 'vitest';
+import { createCardInstance, type GameState } from '../src/core';
+import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
+import { asSide, plan, withPricing } from '../src/ai/pricing';
+import '../src/ai';
+import { runLine } from '../src/ai/runner/runLine';
+import { MAX_FIT_MODES, Walk, firstState, fitMasks, searchTarget, walkBoard, walkIce, walkStart } from '../src/ai/corp/hold';
+import { CARDS } from '../src/ai/cards';
+import { bruteWith, type WalkFacts } from './helpers/bruteWalk';
+
+const Brute = bruteWith((s, start, targets) => new Walk(walkBoard(s, start, targets), targets.map(searchTarget)) as unknown as WalkFacts);
+
+const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('runner', f));
+
+/** HQ behind a rezzed Whitespace (30074: lose 3; if the Runner has 6 or less, end the run), the Runner with no rig. */
+function whitespace(credits: number): GameState {
+  const s = newGame(1);
+  startRunnerTurn(s);
+  s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+  installIceForTest(s, '30074', 'hq');
+  s.runner.credits = credits;
+  return s;
+}
+
+describe('R-C1 W2 commit 1: the pool under the lock (W1 review R1)', () => {
+  it('a locked pool of 10 against Whitespace gets in; locked 5 ends the run', () => {
+    expect(honest(() => runLine(whitespace(10), 'hq', { poolLocked: true })).reaches).toBe(true);
+    expect(honest(() => runLine(whitespace(5), 'hq', { poolLocked: true })).reaches).toBe(false);
+  });
+
+  it('the lock keeps the 3 Whitespace takes: locked 8 gets in, unlocked 8 (left with 5) ends', () => {
+    expect(honest(() => runLine(whitespace(8), 'hq', { poolLocked: true })).reaches).toBe(true);
+    expect(honest(() => runLine(whitespace(8), 'hq')).reaches).toBe(false);
+    expect(honest(() => runLine(whitespace(10), 'hq')).reaches).toBe(true);
+  });
+});
+
+/**
+ * R-142 (Diviner, 30046: "Do 1 net damage. If you trash a card this way with a printed play or install cost that is an
+ * odd number, end the run"): behind Lethe (36051: "Add 1 installed Runner card to the grip"), into an empty grip the
+ * card trashed is the one bounced, so the chance is its own cost's parity (0 or 1), not the grip's share (none: it threw).
+ */
+function bounced(program: string): GameState {
+  const s = newGame(1);
+  startRunnerTurn(s);
+  s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+  s.runner.grip = [];
+  installProgramForTest(s, program);
+  installIceForTest(s, '30046', 'hq');
+  installIceForTest(s, '36051', 'hq');
+  s.runner.credits = 5;
+  return s;
+}
+
+// The chance read plainly: a breach is worth 10, any other end 0 (LineOptions.worth, the walk without the owners)
+const plain = { worth: (e: { kind: string }) => (e.kind === 'breach' ? 10 : 0) };
+
+describe('R-C1 W2 commit 1: Diviner after a bounce into an empty grip (R-142)', () => {
+  it('Leech (cost 1) bounced is the card trashed: odd, the run ends; Gourmand (cost 0): even, it gets in', () => {
+    expect(honest(() => runLine(bounced('30008'), 'hq', {}, plain)).worth).toBe(0);
+    expect(honest(() => runLine(bounced('35007'), 'hq', {}, plain)).worth).toBe(10);
+  });
+
+  it("with a grip, the bounced card is one of the grip's cards: the share mixes its parity with the grip's", () => {
+    // One even card (Gourmand) in the grip, Leech bounced: 1 of the 2 cards is odd, the run gets in half the time
+    const s = bounced('30008');
+    s.runner.grip = [createCardInstance(s, '35007')];
+    expect(honest(() => runLine(s, 'hq', {}, plain)).worth).toBeCloseTo(5, 12);
+    // One odd card (Leech) in the grip, Gourmand bounced: the same half
+    const t = bounced('35007');
+    t.runner.grip = [createCardInstance(t, '30008')];
+    expect(honest(() => runLine(t, 'hq', {}, plain)).worth).toBeCloseTo(5, 12);
+  });
+});
+
+/**
+ * R-141 (Attini, 34042: "Threat 3 -> The Runner cannot spend credits while subroutines on this ice are resolving.
+ * [subroutine] x3: Do 1 net damage unless the Runner pays 2"). Threat 3 is the ice's ability (1.17.1a, 9.3.6f: active
+ * only at threat 3 or more), so the nested cost cannot be paid (1.16.11, 1.2.2) and the damage lands. Both readings read
+ * it (HoldFacts.resolvingNoSpend): the Runner's breach worth and the Corp's need (it can only rise).
+ */
+function attini(threat: number, grip: number): GameState {
+  const s = newGame(1);
+  startRunnerTurn(s);
+  s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+  s.runner.grip = s.runner.grip.slice(0, grip);
+  installIceForTest(s, '34042', 'hq');
+  s.runner.credits = 10;
+  s.corp.score = threat;
+  return s;
+}
+
+describe('R-C1 W2 commit 1: Attini at threat 3 (R-141)', () => {
+  it('at threat 2 the Runner pays 2 three times and gets in; at threat 3 it cannot pay, so 3 net damage meets a grip of 2', () => {
+    const two = honest(() => runLine(attini(2, 2), 'hq', {}, plain));
+    expect(two.worth).toBe(10);
+    expect(two.line.some(st => st.kind === 'unless' && st.answer === 'pay')).toBe(true);
+    const three = honest(() => runLine(attini(3, 2), 'hq', {}, plain));
+    expect(three.worth).toBeLessThan(10);
+    expect(three.reaches).toBe(false);
+  });
+
+  it('at threat 3 with a grip of 5 it gets in on the damage, its pool kept', () => {
+    const three = honest(() => runLine(attini(3, 5), 'hq', {}, plain));
+    expect(three.reaches).toBe(true);
+    expect(three.end?.pool).toBe(10);
+    expect(three.end?.damage).toBe(3);
+  });
+
+  it("the Corp's need rises at threat 3 (one run from its start, no clicks after it; grip 2), and the outside model agrees", () => {
+    const need = (s: GameState) => {
+      const start = walkStart(s, true, false);
+      const targets = [{ server: 'hq', ice: walkIce(s, start, s.corp.servers.hq.ice) }];
+      const first = { ...firstState(s, start, 0, s.corp.credits), fund: 0 };
+      const n = asSide('corp', () => new Walk(walkBoard(s, start, targets), targets.map(searchTarget)).fromRunStart(first));
+      const brute = new Brute(s, start, targets, false);
+      for (let pool = 0; pool <= 8; pool++) expect(brute.beforeRun({ ...first, clicks: 1, pool }, 0), `pool ${pool}`).toBe(n <= pool);
+      return n;
+    };
+    // Threat 2: 2 net damage taken, the third paid; threat 3: nothing can be paid, the third damage flatlines
+    expect(need(attini(2, 2))).toBe(2);
+    expect(need(attini(3, 2))).toBe(Infinity);
+  });
+});
+
+// R-139's guard (Rev 1): a fit mask is `1 << k` over the rig's bypass modes flattened, so the count stays at 30 or under
+describe('R-C1 W2 commit 1: the bypass modes fit the masks (R-139 guard)', () => {
+  it("every bypass card of the pool three times over (a deck's most) makes far under 31 modes", () => {
+    const modes = Object.values(CARDS).reduce((n, e) => n + 3 * (e?.runFacts?.bypass?.length ?? 0), 0);
+    expect(modes).toBeGreaterThan(0);
+    expect(modes).toBeLessThanOrEqual(MAX_FIT_MODES);
+  });
+
+  it('over the limit, fitMasks throws rather than wrap (16 Malandragem, 2 modes each)', () => {
+    const s = newGame(1);
+    startRunnerTurn(s);
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    installIceForTest(s, '30074', 'hq');
+    for (let k = 0; k < 16; k++) installProgramForTest(s, '34081');
+    const fits = (n: number) => withPricing({ plan: { ...plan(), bypass: true } }, () => fitMasks(n === 16 ? s : trimmed(n), 'hq'));
+    const trimmed = (n: number) => ({ ...s, runner: { ...s.runner, rig: { ...s.runner.rig, programs: s.runner.rig.programs.slice(0, n) } } });
+    expect(fits(15)).toHaveLength(1);
+    expect(() => fits(16)).toThrow(/bypass modes/);
+  });
+});

@@ -25,7 +25,8 @@ import { actingSide } from './synergy';
 import { CARDS, breachAccessOf } from './cards';
 import { counterWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
-import type { BoardWhen, FirstIceBypass, IceFits, UseCost } from './cards/types';
+import type { BoardWhen, FirstIceBypass, IceFits, TollFacts, UseCost } from './cards/types';
+import { serverApproachTolls } from './walk/tolls';
 
 /**
  * What the Runner AI knows about runs. It only reads public information:
@@ -883,7 +884,7 @@ export function creditsAhead(state: GameState): number {
   if (!run || !server || run.icePosition === null) return 0;
   const ice = iceCreditsAhead(state);
   // Manegarm Skunkworks: 5 credits on approach unless the clicks cover it
-  const approach = approachCost(state, run.server, state.runner.clicks - bioroidClicks(state, server.ice.slice(0, run.icePosition)), Infinity);
+  const approach = approachCost(state, run.server, state.runner.clicks - bioroidClicks(state, server.ice.slice(0, run.icePosition)), Infinity, true);
   return ice + (approach?.credits ?? 0);
 }
 
@@ -952,19 +953,17 @@ function findRigCard(state: GameState, id: string): CardInstance | undefined {
   return [...state.runner.rig.hardware, ...state.runner.rig.programs, ...state.runner.rig.resources].find(c => c.instanceId === id);
 }
 
+/** A card's approach toll entry (HoldFacts.approach): what the one collector (walk/tolls.ts) reads, for both sides. */
+export const approachFacts = (card: CardInstance): TollFacts | undefined => CARDS[card.cardCode]?.holdFacts?.approach;
+
 /**
- * The approach tolls of this server's rezzed root cards (rules 6.9.4g), one a copy in root order: each entry whose
- * holdFacts.approach has a `toll` (R-C1 W0b, R-10d), as the clicks and credits of its `unless` (alternatives, the Runner's
- * choice, 1.16.11b). An entry with no toll (V4's `corpMay`) is skipped. The shape these readers can express (the run ends
- * unless the Runner spends `clicks` or pays `credits`) is pinned over CARDS by tests/approachFacts.test.ts.
+ * The approach tolls of this server's rezzed root cards (rules 6.9.4g), from the one collector (walk/tolls.ts
+ * serverApproachTolls, R-139: `thisRun`, the run under way, drops a toll already paid), as the clicks and credits of each
+ * `unless` (alternatives, the Runner's choice, 1.16.11b). The shape these readers can express (the run ends unless the
+ * Runner spends `clicks` or pays `credits`) is pinned over CARDS by tests/approachFacts.test.ts.
  */
-export function approachTolls(state: GameState, serverId: string): { clicks: number; credits: number }[] {
-  const out: { clicks: number; credits: number }[] = [];
-  for (const card of state.corp.servers[serverId]?.root ?? []) {
-    const a = card.isRezzed ? CARDS[card.cardCode]?.holdFacts?.approach : undefined;
-    if (a?.toll) out.push({ clicks: a.unless?.clicks ?? Infinity, credits: a.unless?.credits ?? Infinity });
-  }
-  return out;
+export function approachTolls(state: GameState, serverId: string, thisRun = false): { clicks: number; credits: number }[] {
+  return serverApproachTolls(state, serverId, thisRun, approachFacts).map(a => ({ clicks: a.unless?.clicks ?? Infinity, credits: a.unless?.credits ?? Infinity }));
 }
 
 /**
@@ -976,10 +975,10 @@ export function approachTolls(state: GameState, serverId: string): { clicks: num
  * runScore's units (a click 1, a credit 0.6), and the credits it takes;
  * null when the Runner can pay neither. Greedy a copy (one of three toll formulas, R-10d: W2 deletes them).
  */
-export function approachCost(state: GameState, serverId: string, clicks: number, credits: number): { cost: number; credits: number } | null {
+export function approachCost(state: GameState, serverId: string, clicks: number, credits: number, thisRun = false): { cost: number; credits: number } | null {
   let cost = 0;
   let paid = 0;
-  for (const toll of approachTolls(state, serverId)) {
+  for (const toll of approachTolls(state, serverId, thisRun)) {
     const byClicks = clicks >= toll.clicks ? toll.clicks * runClick(state) : Infinity;
     const byCredits = credits - paid >= toll.credits ? spendCost(state, paid + toll.credits) - spendCost(state, paid) : Infinity;
     if (byClicks === Infinity && byCredits === Infinity) return null;

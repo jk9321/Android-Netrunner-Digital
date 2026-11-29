@@ -52,6 +52,8 @@ export interface WalkIce {
   rezFacts?: HoldFacts['rezDuringRun'];
   /** What the Runner meets as the encounter begins (6.9.3a: Funhouse, Seraph, Jaguarundi; Paywall). */
   encounterFacts?: HoldFacts['encounter'];
+  /** R-141: from this threat level on, no credit is spent while its subroutines resolve (Attini; HoldFacts.resolvingNoSpend). */
+  noSpendFrom?: number;
   /** Rig indexes of the hosted cards that give it subtypes (Chromatophores): a Corp trash of one changes them. */
   granters: number[];
   /** 'thisRun': the encounter with it is under way; the subroutines already broken. */
@@ -144,6 +146,11 @@ export interface WalkBoard {
    * does not see the grip, and its reading takes the run going on (Reading.chance).
    */
   oddCost?: number;
+  /**
+   * R-142: by rig index, whether the card's printed cost is odd (the Runner's gathering only): a card bounced to the grip
+   * may be the one Diviner's damage trashes (into an empty grip, it is that card).
+   */
+  rigOdd?: boolean[];
 }
 
 /** A rig bypass card as the walk reads it: its rig index and its modes in its entry's order (BypassMode, gathered). */
@@ -299,8 +306,11 @@ export interface Reading<V, S extends WalkState = WalkState> {
   readonly noStealEnds: boolean;
   /** Row 21: Knickknack's trash as its bound (the largest cost, the card kept); else the Runner's choice of the card, or none. */
   readonly trashForCostBound: boolean;
-  /** Row 17: `yes` with chance `p` (WalkBoard.oddCost, absent on the Corp's board), else `no`. */
-  chance(p: number | undefined, yes: () => V, no: () => V): V;
+  /**
+   * Row 17: `yes` with chance `p` (WalkBoard.oddCost, absent on the Corp's board), else `no`; `ws` as the chance is
+   * read, the trashed card already gone from the grip (the subroutine's damage before it; R-142, the bounced cards).
+   */
+  chance(p: number | undefined, yes: () => V, no: () => V, ws: S): V;
   /** The end board's records (BoardMark); the Corp's reading keeps none. Needed with leavesOut or noStealEnds off. */
   mark?(ws: S, m: BoardMark): S;
   /** Row 5: the clicks always in the memo keys (else only where the run reads them). */
@@ -929,7 +939,9 @@ export class Traversal<V, S extends WalkState = WalkState> {
   /** The unbroken subroutines `list` (indexes into ice.subs) resolve one at a time in printed order (9.8.7b). */
   private resolve(ws: S, ice: SearchIce, types: string[], list: number[], k: number, next: (w: S) => V, at: Step): V {
     if (k >= list.length) return next(ws);
-    const go = () => this.subroutine(ws, ice.id, types, ice.subs[list[k]], list[k], w => this.resolve(w, ice, types, list, k + 1, next, at), at);
+    // R-141: at its threat no nested cost in credits is paid while its subroutines resolve (Attini; 1.17.1a, 9.3.6f, 1.2.2)
+    const noSpend = ice.noSpendFrom !== undefined && this.board.threat >= ice.noSpendFrom;
+    const go = () => this.subroutine(ws, ice.id, types, ice.subs[list[k]], list[k], w => this.resolve(w, ice, types, list, k + 1, next, at), at, noSpend);
     // A borrowing ice (Mycoweb) branches on every subroutine it may lend, each with the rest of its own to resolve: the
     // steps after the first are keyed (`at`: the approach and run; the subroutines as met, those left, the state)
     if (k === 0 || !ice.subs.some(f => f.does.some(e => e.kind === 'borrow'))) return go();
@@ -942,7 +954,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
   }
 
   /** One subroutine resolves (or the Runner pays its nested cost instead, 1.16.11b). */
-  private subroutine(ws: S, card: string, types: string[], f: SubFacts, sub: number, then: (w: S) => V, at: Step): V {
+  private subroutine(ws: S, card: string, types: string[], f: SubFacts, sub: number, then: (w: S) => V, at: Step, noSpend = false): V {
     if (f.when && !(f.when.kind === 'iceIs' ? types.includes(f.when.subtype) : f.when.kind === 'runnerTagsAtLeast' && ws.tags >= f.when.n)) return then(ws);
     // "X or end the run": the Corp chooses (ruling 6); row 9, the reading's: the end taken, or the Corp's choice of the two
     if (f.orEndRun && this.r.orEndTakesEnd) return this.ended(ws, at.j);
@@ -950,7 +962,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // "unless the Runner pays N" (1.16.11b): paid as it resolves, run-only credits first (10.6.3a: the fund pays any cost
     // during the run)
     const as = (v: V, answer: 'pay' | 'net' | 'jack' | 'trash', idx?: number): V => (this.st ? this.r.step!({ kind: 'unless', ice: card, sub, answer, ...(idx !== undefined ? { idx } : {}) }, v) : v);
-    if (f.unless?.credits !== undefined) best = this.r.runner(best, as(this.pay(ws, f.unless.credits, then), 'pay'));
+    if (f.unless?.credits !== undefined && !noSpend) best = this.r.runner(best, as(this.pay(ws, f.unless.credits, then), 'pay'));
     // "unless the Runner trashes 1 of their installed cards" (Thunderbolt Armaments): the card it can best spare
     if (f.unless?.trashInstalled) {
       this.board.rig.forEach((_, i) => {
@@ -982,7 +994,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
         if (c.kind === 'hqMoreThanGrip') return this.board.hq > ws.grip ? end() : next(ws);
         // Diviner's odd cost: a fact of the grip the walk can't read (row 17, the reading's: the Corp's takes the run
         // going on, the safe side, "does not hold"; the Runner's, the chance from its own grip)
-        return this.r.chance(this.board.oddCost, end, () => next(ws));
+        return this.r.chance(this.board.oddCost, end, () => next(ws), ws);
       }
       case 'runnerLosesClicks':
         return next({ ...ws, clicks: Math.max(0, ws.clicks - e.n) });

@@ -34,7 +34,7 @@ import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { type GameState, rezCostOf } from '../../src/core';
+import { type GameState, cardDef, rezCostOf } from '../../src/core';
 import { oracle } from '../stage-d/hold-oracle';
 import { ALL_DECKS } from '../nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
@@ -66,6 +66,13 @@ const ORACLE_MAX = Number(process.env.ORACLE_MAX ?? 20);
 const CAP = Number(process.env.CAP ?? 40_000);
 const QCAP = Number(process.env.QCAP ?? 200_000);
 const MAX_SETS = Number(process.env.MAX_SETS ?? 16);
+/**
+ * CLASSES=w2 (R-C1 W2 commit 1, bar 2): the commit's named classes are added to each changed answer's: `r141` Attini
+ * (holdFacts.resolvingNoSpend) rezzed or unrezzed anywhere on the board at its threat or more (a borrow lends its
+ * subroutines across servers); `r138` a Mycoweb-type borrow on the board (the lender views read from the facts). R-139 and
+ * R-142 change nothing the Corp reads (the collector keeps serverTolls' rule; the Corp's chance ignores the grip).
+ */
+const CLASSES = process.env.CLASSES ?? '';
 
 function baseHold(): string {
   for (let tries = 0; ; tries++) {
@@ -189,6 +196,15 @@ function classOf(t: any, state: GameState, servers: string[]): string[] {
   }
   for (const id of servers)
     for (const c of state.corp.servers[id]?.root ?? []) if (c.isRezzed && t.cards[c.cardCode]?.holdFacts?.approach?.toll) out.push(`c2:${c.cardCode}`);
+  if (CLASSES === 'w2') {
+    const ice = Object.values(state.corp.servers).flatMap(sv => sv.ice);
+    const threat = Math.max(state.corp.score, state.runner.score);
+    for (const c of ice) {
+      const from = t.cards[c.cardCode]?.holdFacts?.resolvingNoSpend?.threatAtLeast;
+      if (from !== undefined && threat >= from) out.push(`r141:${c.cardCode}`);
+    }
+    if (ice.some(c => /resolve 1 subroutine on/i.test(cardDef(c).stripped_text ?? ''))) out.push('r138');
+  }
   return out.length ? [...new Set(out)] : ['other'];
 }
 

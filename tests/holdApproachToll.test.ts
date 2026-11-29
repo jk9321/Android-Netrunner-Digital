@@ -14,6 +14,9 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, activePrompt, getLegalActions } from '../src/core';
 import { runStands, serverHold, serverTolls } from '../src/ai/corp/hold';
+import { approachTolls } from '../src/ai/runs';
+import { approachClickReserve } from '../src/ai/runner/run';
+import { CARDS } from '../src/ai/cards';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { oracleGetsIn } from '../scripts/stage-d/hold-oracle';
@@ -127,5 +130,31 @@ describe('the approach toll in a live run (runStands, red team S1, M7)', () => {
     const left = until(rich, x => tollOpen(x) && x.runner.clicks === 0, [/click/]);
     expect(serverTolls(left, 'remote1', true)).toHaveLength(1);
     expect(stands(left)).toBe('in');
+  });
+
+  // R-C1 W2 commit 1 (R-139, Rev 1 M4): one collector (walk/tolls.ts) for both sides. Past the approach a paid toll is
+  // dropped for the run under way only; the Corp's planning call (thisRun false: a later run pays again, X-04b's 1.16.1
+  // note) keeps it, and so does a new run's price on the Runner's side
+  it('one paid of two: the run under way reads one toll (both sides), the planning call and a new run\'s price read two', { timeout: T }, () => {
+    const one = until(until(runFrom(board(2, 5, 3), 3, 5), tollOpen), x => tollOpen(x) && x.runner.clicks === 0, [/click/]);
+    expect(serverTolls(one, 'remote1', true)).toHaveLength(1);
+    expect(serverTolls(one, 'remote1', false)).toHaveLength(2);
+    expect(approachTolls(one, 'remote1', true)).toEqual([{ clicks: 2, credits: 5 }]);
+    expect(approachTolls(one, 'remote1')).toHaveLength(2);
+    // The click reserve reads the toll left: $5 covers it, so no click is kept back
+    expect(approachClickReserve(one)).toBe(0);
+  });
+
+  it('a toll with only a credit alternative never keeps Infinity clicks back (approachClickReserve)', { timeout: T }, () => {
+    const entry = CARDS[MANEGARM]!.holdFacts!;
+    const kept = entry.approach;
+    entry.approach = { toll: { endRun: true }, unless: { credits: 5 } };
+    try {
+      const s = until(runFrom(board(1, 0, 3), 3, 0), x => x.activeRun?.phase === 'approach_server' || tollOpen(x));
+      expect(approachTolls(s, 'remote1', true)).toEqual([{ clicks: Infinity, credits: 5 }]);
+      expect(approachClickReserve(s)).toBe(0);
+    } finally {
+      entry.approach = kept;
+    }
   });
 });

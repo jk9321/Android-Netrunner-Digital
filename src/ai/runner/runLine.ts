@@ -120,7 +120,7 @@ const endKey = (e: EndBoard): string =>
  * The Runner's reading over one question: `worth` prices an end board (memoized by its key), `loss` is a flatline.
  * Exported for the tests (the comparable, rule 1; the members' Runner values).
  */
-export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked' | 'trashable'>, worth: (e: EndBoard) => number, loss: number): Reading<V, RunnerWalkState> {
+export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked' | 'trashable' | 'board'>, worth: (e: EndBoard) => number, loss: number): Reading<V, RunnerWalkState> {
   const fail = A.of(-Infinity, null);
   const ends = new Map<string, number>();
   const priced = (ws: RunnerWalkState, kind: EndBoard['kind']): V => {
@@ -152,13 +152,24 @@ export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked'
     orEndTakesEnd: false,
     noStealEnds: false,
     trashForCostBound: false,
-    chance: (p, yes, no) => {
-      if (p === undefined) throw new Error("runner walk: Diviner's chance without the Runner's grip (WalkBoard.oddCost)");
-      return A.chance(p, yes(), no());
-    },
+    chance: (p, yes, no, ws) => A.chance(trashedOdd(p, q.board.rigOdd ?? [], ws), yes(), no()),
     mark: markOf,
     ...(A.step ? { step: A.step } : {}),
   };
+}
+
+/**
+ * R-142: the chance the card Diviner's damage trashed has an odd printed cost. It came at random from the grip as it was
+ * (`ws.grip` + 1): the cards bounced to it on the way (each its own cost's parity, `rigOdd`), the rest the grip the run
+ * began with (its share `p`, WalkBoard.oddCost). Into an empty grip the bounced card is the one trashed. A bounced card is
+ * counted in the grip still (an earlier damage's pick among them is not followed).
+ */
+function trashedOdd(p: number | undefined, rigOdd: boolean[], ws: RunnerWalkState): number {
+  const grip = ws.grip + 1;
+  const bounced = Math.min(ws.bounced.length, grip);
+  const odd = ws.bounced.filter(i => rigOdd[i]).length * (bounced / Math.max(1, ws.bounced.length));
+  if (grip > bounced && p === undefined) throw new Error("runner walk: Diviner's chance without the Runner's grip (WalkBoard.oddCost)");
+  return ((grip - bounced) * (p ?? 0) + odd) / grip;
 }
 
 /** What one ask returns (scripts/runner-rework/w1-count.ts `Asked`). */

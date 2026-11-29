@@ -560,6 +560,7 @@ describe('AI code health (audit guards)', () => {
       'corp/hold.ts': "the Corp's reading (corpReading, Walk) and its gathering",
       'runner/runLine.ts': "the Runner's reading and its question (R-C1 W1 commit 2), read by nothing in play until W2",
       'runner/walkView.ts': "the Runner-view gathering (searchIce on the open ice; R-C1 W1 commit 2)",
+      'runs.ts': "the one approach-toll collector (walk/tolls.ts, R-C1 W2 R-139): the Runner's run prices read the tolls the walk reads",
     };
     const found = Object.keys(graph).filter(f => !f.startsWith('walk/') && graph[f].some(d => d.startsWith('walk/')));
     expect(found.filter(f => !(f in READERS)), 'a new reader of the traversal: list it with its reason (both coordinators review src/ai/walk)').toEqual([]);
@@ -590,6 +591,31 @@ describe('AI code health (audit guards)', () => {
     const sites = aiFiles().map(f => f.replace(/\\/g, '/')).flatMap(f => [...aiText(f).matchAll(/new HeuristicRunnerAI\(([^)]*)\)/g)].map(m => ({ f, args: m[1] })));
     expect(sites.filter(s => s.f !== 'index.ts' && !/\bcaller\s*:/.test(s.args)).map(s => `${s.f}: ${s.args}`)).toEqual([]);
     expect(sites.filter(s => s.f === 'index.ts').map(s => s.args)).toEqual(['options']);
+  });
+
+  // R-C1 W2 commit 1 (R-138, Rev 1 M9): a subroutine's meaning is read from its facts, never its text. A regex applied to a
+  // subroutine label, or one holding a subroutine sentence, lives only in runs.ts's facts table (ICE_TYPE to subroutineFacts)
+  it("reads subroutine text with a regex in src/ai only in runs.ts's subroutineFacts table (R-C1 W2, R-138)", () => {
+    const code = (t: string) => t.split('\n').map(l => l.replace(/^\s*(\/\*|\*|\/\/).*$/, '').replace(/\s\/\/\s.*$/, ''));
+    // A regex literal (after an operator, a bracket or `return`), its body, and what a `.test`/`.exec` on it reads
+    const literal = /(?:^|[=(,!:?&|]|return)\s*\/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+)\/[dgimsuy]*(\.(?:test|exec)\(([^)]*)\))?/g;
+    const sentence = /subroutine|end the run|unless the runner/i;
+    const onLabel = /label\w*(\[[^\]]*\])?(\s*\?\?\s*'')?\)?(\.trim\(\))?\.(match|matchAll|replace|search|split)\(\s*\//i;
+    const hit = (l: string) => onLabel.test(l) || [...l.matchAll(literal)].some(m => sentence.test(m[1]) || /label/i.test(m[3] ?? ''));
+    const found = aiFiles()
+      .map(f => f.replace(/\\/g, '/'))
+      .flatMap(f => {
+        let ls = code(aiText(f));
+        if (f === 'runs.ts') {
+          const from = ls.findIndex(l => l.startsWith('const ICE_TYPE'));
+          const to = ls.findIndex(l => l.startsWith('export function creditCost'));
+          ls = ls.map((l, i) => (i >= from && i < to ? '' : l));
+        }
+        return ls.flatMap((l, i) => (hit(l) ? [`${f}:${i + 1}`] : []));
+      });
+    expect(found).toEqual([]);
+    // The table is still there for the test to cut around
+    expect(aiText('runs.ts')).toMatch(/^const ICE_TYPE[\s\S]*^export function subroutineFacts[\s\S]*^export function creditCost/m);
   });
 
   it('imports corp/ from outside it only in these files', () => {
@@ -1049,11 +1075,14 @@ describe('AI code health (audit guards)', () => {
   // Then + 101 (ai-runner-w2 commit 0, the caller-kind table, plan Part P3a: runner/callers.ts 65, and + 36 for the
   // pricing frame's `caller` (pricing.ts), the agent's kind, rankings and caller frame (runnerAI.ts) and the construction
   // sites' kinds (runnerReply.ts, search.ts)): corp/ 3,413, walk/ 1,103, src/ai 19,650
-  it('keeps src/ai/corp at or under 3,413 lines, src/ai/walk at or under 1,103 and src/ai at or under 19,650 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2)', () => {
+  // Then + 57 (ai-runner-w2 commit 1: Attini's no-spend at threat 3 (R-141), Diviner's share with the bounced cards
+  // (R-142), the real pool under the lock (W1 review R1), lender views from the facts (R-138), one approach-toll collector
+  // walk/tolls.ts (R-139) and the fit-mask guard): corp/ 3,410, walk/ 1,144, src/ai 19,707
+  it('keeps src/ai/corp at or under 3,410 lines, src/ai/walk at or under 1,144 and src/ai at or under 19,707 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
-    const CORP_CAP = 3413;
-    const WALK_CAP = 1103;
-    const AI_CAP = 19650;
+    const CORP_CAP = 3410;
+    const WALK_CAP = 1144;
+    const AI_CAP = 19707;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

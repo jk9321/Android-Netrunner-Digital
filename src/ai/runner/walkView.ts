@@ -37,9 +37,9 @@ export interface RunnerQuestion {
   target: SearchTarget;
   board: WalkBoard;
   first: WalkState;
-  /** The pool at the question's start (0 under the lock: the pool is readable, not spendable, 1.2.2). */
+  /** The pool at the question's start, the real one under the lock too: readable, not spendable (1.2.2; W1 review R1). */
   pool: number;
-  /** Aircheck's lock (`poolLocked`): the run cannot spend or lose from the pool. */
+  /** Aircheck's lock (`poolLocked`): the run cannot spend or lose from the pool (runLine.ts payPool and lose refuse). */
   locked: boolean;
   /** The clicks the run has from here: the caller's (R-14k; planning: after the run's own click). */
   clicks: number;
@@ -153,6 +153,7 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   }
   const odd = oddCost(state);
   if (odd !== undefined) board.oddCost = odd;
+  board.rigOdd = start.rig.map(c => (cardDef(c).cost ?? 0) % 2 === 1);
   const approach = gathering.serverTolls(state, server, !planning);
   // The rig's bypass modes that fit each rezzed ice (as the Corp's run target has them, runTarget: the Runner fits what it
   // sees, rezzed ice only; plan.bypass)
@@ -166,5 +167,5 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   first.fund = planning ? state.corp.badPublicity + (options.bonusCredits ?? 0) : (run?.bonusCredits ?? 0) + (run?.badPublicityCredits ?? 0);
   const from = entry.kind === 'start' ? sv.ice.length - 1 : entry.pos;
   const unrezzed = sv.ice.filter((c, i) => i <= from && !c.isRezzed);
-  return { server, entry, target, board, first, pool: locked ? 0 : state.runner.credits, locked, clicks, rig: start.rig, unrezzed: unrezzed.reverse(), trashable: trashableOf(start.rig) };
+  return { server, entry, target, board, first, pool: state.runner.credits, locked, clicks, rig: start.rig, unrezzed: unrezzed.reverse(), trashable: trashableOf(start.rig) };
 }

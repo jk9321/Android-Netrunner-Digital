@@ -292,7 +292,9 @@ export function bruteWith(factsOf: FactsOf) {
       if (f.when && !(f.when.kind === 'iceIs' ? types.includes(f.when.subtype) : f.when.kind === 'runnerTagsAtLeast' && ws.tags >= f.when.n)) return then(ws);
       if (f.orEndRun) return end(ws);
       if (this.effects(ws, card, f.does, 0, then, end)) return true;
-      if (f.unless?.credits !== undefined && this.pay(ws, f.unless.credits, then)) return true;
+      // Attini at threat 3: no credit is spent while its subroutines resolve (1.17.1a, 9.3.6f, 1.2.2)
+      const noSpend = (CARDS[card.cardCode]?.holdFacts?.resolvingNoSpend?.threatAtLeast ?? Infinity) <= threatLevel(this.state);
+      if (f.unless?.credits !== undefined && !noSpend && this.pay(ws, f.unless.credits, then)) return true;
       if (f.unless?.netDamage !== undefined && f.unless.netDamage <= ws.grip && then({ ...ws, grip: ws.grip - f.unless.netDamage })) return true;
       return !!f.unless?.trashInstalled && this.start.rig.some((_, i) => !ws.gone.includes(i) && then({ ...ws, gone: sorted([...ws.gone, i]) }));
     }
@@ -345,7 +347,7 @@ export function bruteWith(factsOf: FactsOf) {
               const types = w ? w.types : iceSubtypes(c, this.state);
               if (!types.includes(e.subtype)) continue;
               for (const sub of iceSubroutines(this.state, up)) {
-                if (/resolve 1 subroutine on/i.test(sub.label)) continue;
+                if (subroutineFacts(sub.label).does.some(x => x.kind === 'borrow')) continue;
                 any = true;
                 if (!this.subroutine(ws, up, types, subroutineFacts(sub.label), next, end)) return false;
               }

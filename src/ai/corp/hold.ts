@@ -1,7 +1,7 @@
 import { CardInstance, GameState, activePrompt, cardDef, getCardScript, isLegalAction, rezCostOf, availableCredits } from '../../core';
 import { rezCost, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
 import { canBreakSubroutinesWith, iceScript, iceSubroutines, iceSubtypes, isBioroid } from '../../core/engine/ice';
-import { bioroidBreakClicks, breakPlans, bypassModes, plannedSubroutines, runFirstIceUses, subroutineFacts } from '../runs';
+import { approachFacts, bioroidBreakClicks, breakPlans, bypassModes, plannedSubroutines, runFirstIceUses, subroutineFacts } from '../runs';
 import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
 import { counters } from '../../core/engine/cardEffects';
@@ -10,6 +10,7 @@ import { memo } from '../valueModel';
 import { TurnFrom, counterCredits, hosted, nextTurn, runnerEarnings } from '../nextTurnMoney';
 import { FAIL, Traversal, lends, lose, searchIce, searchTarget } from '../walk/traversal';
 import { registerGathering } from '../walk/gathering';
+import { serverApproachTolls } from '../walk/tolls';
 import type { BypassCard, Lender, LineStep, Reading, RigFacts, RunBegin, SearchIce, SearchTarget, WalkBoard, WalkIce, WalkPlan, WalkState, WalkTarget } from '../walk/traversal';
 // The walk's state and search types, its lender rule and searchTarget moved to src/ai/walk/traversal.ts (R-C1 W1 commit 0);
 // re-exported, so this module's readers (tests/holdWalkReference.test.ts, the scripts that import corp/hold by name) are unchanged
@@ -304,6 +305,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       anyBreaker: canBreakSubroutinesWith(c, null),
       rezFacts: CARDS[c.cardCode]?.holdFacts?.rezDuringRun,
       encounterFacts: CARDS[c.cardCode]?.holdFacts?.encounter,
+      noSpendFrom: CARDS[c.cardCode]?.holdFacts?.resolvingNoSpend?.threatAtLeast,
       granters: hostedHere(r => !!getCardScript(r.cardCode)?.grantsIceSubtypes?.length),
       broken: encounter?.iceId === c.instanceId ? [...encounter.broken] : undefined,
       resolving: encounter?.iceId === c.instanceId && encounter.resolvingIndex !== null ? true : undefined,
@@ -515,7 +517,8 @@ function lenders(state: GameState, targets: WalkTarget[], derezzed: Set<string>)
  * server it derezzes still lends.
  */
 function lenderViews(state: GameState, walked: Map<string, WalkIce>, derezzed: Set<string>): { id: string; walked?: Lender; unwalked?: Lender }[] {
-  const facts = (c: CardInstance) => iceSubroutines(state, c).filter(sub => !/resolve 1 subroutine on/i.test(sub.label)).map(sub => subroutineFacts(sub.label));
+  // R-138: a borrowing subroutine (Mycoweb's own) lends nothing, read from its facts (subroutineFacts' borrow), not its text
+  const facts = (c: CardInstance) => iceSubroutines(state, c).map(sub => subroutineFacts(sub.label)).filter(f => !f.does.some(e => e.kind === 'borrow'));
   const out: { id: string; walked?: Lender; unwalked?: Lender }[] = [];
   for (const sv of Object.values(state.corp.servers)) {
     for (const c of sv.ice) {
@@ -644,6 +647,9 @@ function bypassBoard(state: GameState, serverId: string, ice: WalkIce[], set: Se
   return withServerIce(state, serverId, server.ice.map((c, i) => ({ ...c, isRezzed: ice[i].rezzed || set.has(c.instanceId) })));
 }
 
+/** The most rig bypass modes a fit mask holds (a 32-bit int's bits short of the sign). */
+export const MAX_FIT_MODES = 30;
+
 /**
  * Per ice of the server on `board`, the mask of the rig bypass modes (WalkBoard.bypasses, flattened) that fit it
  * (bypassModes; rezzed ice only: the Runner fits what it sees); undefined without a rig bypass card (plan.bypass).
@@ -653,6 +659,8 @@ export function fitMasks(board: GameState, serverId: string): number[] | undefin
   const ice = board.corp.servers[serverId]?.ice ?? [];
   const modes = bypassModes(board, ice.filter(c => c.isRezzed));
   if (!modes.length) return undefined;
+  // R-139's guard: a mask is `1 << k`, so more than 30 modes would wrap (tests/runnerWalkFacts.test.ts: the pool's most is far under)
+  if (modes.length > MAX_FIT_MODES) throw new Error(`fitMasks: ${modes.length} bypass modes, over the masks' ${MAX_FIT_MODES}`);
   return ice.map(c => modes.reduce((m, x, k) => (x.fits.includes(c.instanceId) ? m | (1 << k) : m), 0));
 }
 
@@ -665,23 +673,12 @@ export function runTarget(state: GameState, base: WalkIce[], server: string, set
 }
 
 /**
- * The approach tolls of `server` (HoldFacts.approach with a toll; 6.9.4g), plain data for the question: its rezzed root
- * cards', in root order. An unrezzed one the Corp could rez before the approach (6.9.1e, 6.9.2b, 6.9.4e) is not read:
- * a Corp choice at the approach, V4's `corpMay` (CP2), toward "the Runner gets in" for the Corp's question (tracker V4).
- * `thisRun` with the run under way on it past its approach (run.serverApproached, 6.9.4g): only the tolls whose prompt
- * is still open (the engine asks each card's as it approaches: corpCards.ts manegarmFlow). A redirect at the approach
- * (Maintenance Access, Baker) is not read: the tolls are the first server's (tracker row).
+ * The approach tolls of `server` (HoldFacts.approach with a toll; 6.9.4g), plain data for the question: the one collector's
+ * (walk/tolls.ts serverApproachTolls, R-139, read by the Runner's prices too). `thisRun` past the approach of the run
+ * under way on it: only the tolls still to pay; `false` (the Corp's planning, a later run) keeps every toll.
  */
 export function serverTolls(state: GameState, server: string, thisRun: boolean): TollFacts[] {
-  const run = state.activeRun;
-  const past = thisRun && run?.server === server && !!run.serverApproached;
-  const open = past ? new Set(state.pendingPrompts.flatMap(p => ('source' in p ? [p.source.instanceId] : []))) : null;
-  const out: TollFacts[] = [];
-  for (const card of state.corp.servers[server]?.root ?? []) {
-    const a = card.isRezzed ? CARDS[card.cardCode]?.holdFacts?.approach : undefined;
-    if (a?.toll && (!open || open.has(card.instanceId))) out.push(a);
-  }
-  return out;
+  return serverApproachTolls(state, server, thisRun, approachFacts);
 }
 
 /**

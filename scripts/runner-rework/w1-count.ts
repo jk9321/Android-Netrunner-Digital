@@ -162,7 +162,7 @@ const PATCHES: Patch[] = [
   // price (BLOCK at a grip of 1 or less, else 4) against the walk's chance from the grip; switched, both read the run
   // going on: runScore prices the subroutine as its 1 net damage, the walk takes the "no" side
   ['ai/runs.ts', `price: state => (state.runner.grip.length <= 1 ? BLOCK : 4), blocks: state => state.runner.grip.length <= 1 },`, `price: state => (${SW}?.chance ? damageOf(state, 1) : state.runner.grip.length <= 1 ? BLOCK : 4), blocks: state => (${SW}?.chance ? lethal(state, 1) : state.runner.grip.length <= 1) },`],
-  ['ai/runner/runLine.ts', `    chance: (p, yes, no) => {\n`, `    chance: (p, yes, no) => {\n      if (${SW}?.chance) return no();\n`],
+  ['ai/runner/runLine.ts', `    chance: (p, yes, no, ws) => A.chance(`, `    chance: (p, yes, no, ws) => ${SW}?.chance ? no() : A.chance(`],
   // DEBUG_PARTS=1: each side's terms, recorded on the unexplained samples
   // ... and where runScore returned no way in (its early returns)
   ['ai/runs.ts', `  if (!prices) return -Infinity;`, `  if (!prices) { if ((globalThis as any).__w1dbg) (globalThis as any).__w1dbg.why = 'prices'; return -Infinity; }`],

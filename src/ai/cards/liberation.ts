@@ -310,7 +310,7 @@ export const LIBERATION: Record<string, CardAI> = {
     },
   },
   // Attini
-  '34042': { synergy: { gives: { ice: 1, damage: 1 }, when: ['threat'] } },
+  '34042': { synergy: { gives: { ice: 1, damage: 1 }, when: ['threat'] }, holdFacts: { resolvingNoSpend: { threatAtLeast: 3 } } },
   // Phoneutria
   '34043': { synergy: { gives: { ice: 1, damage: 1, tags: 0.5 } } },
   // Tatu-Bola

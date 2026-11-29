@@ -91,6 +91,12 @@ export interface HoldFacts {
    * pay `creditsPerSubroutine` for each subroutine the host has to bypass it (Physarum Entangler; 6.5.8a).
    */
   hostBypass?: { creditsPerSubroutine: number; unlessSubtype: 'barrier' | 'code gate' | 'sentry' };
+  /**
+   * R-C1 W2 (R-141): "Threat N -> The Runner cannot spend credits while subroutines on this ice are resolving" (Attini,
+   * threat 3; 1.17.1a, 9.3.6f: active only at threat N or more). Its nested costs ("unless the Runner pays 2") then cannot
+   * be paid (1.16.11, 1.2.2: "cannot" wins), from the pool, the fund or a card's credits alike.
+   */
+  resolvingNoSpend?: { threatAtLeast: number };
   /** Trashed when the Corp purges virus counters (Physarum Entangler). */
   trashedOnPurge?: true;
   /** A program hosted on ice: a hosted counter of this kind breaks 1 subroutine on its host (Botulus). */

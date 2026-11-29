@@ -152,8 +152,10 @@ export function approachClickReserve(state: GameState): number {
   const run = state.activeRun;
   const server = run ? state.corp.servers[run.server] : undefined;
   if (!server) return 0;
-  const tolls = approachTolls(state, run!.server);
+  // The tolls still to pay on the run under way (R-139: one paid past the approach is dropped)
+  const tolls = approachTolls(state, run!.server, true);
   if (tolls.length === 0) return 0;
   const spare = availableCredits(state, 'runner') - iceCreditsAhead(state);
-  return spare >= tolls.reduce((n, t) => n + t.credits, 0) ? 0 : tolls.reduce((n, t) => n + t.clicks, 0);
+  // A toll with no click alternative (credits only) keeps no click back: reserving clicks cannot pay it (never Infinity)
+  return spare >= tolls.reduce((n, t) => n + t.credits, 0) ? 0 : tolls.reduce((n, t) => n + (Number.isFinite(t.clicks) ? t.clicks : 0), 0);
 }
