@@ -99,8 +99,23 @@ const PATCHES: Patch[] = [
   ['ai/runs.ts', `  for (let damage = damageOf(); damage > state.runner.grip.length; damage = damageOf()) {`, `  for (let damage = damageOf(); !${SW}?.damage && damage > state.runner.grip.length; damage = damageOf()) {`],
   ['ai/effectValues.ts', `export function damageWorth(state: GameState, n: number, drawBack = false, grip = state.runner.grip.length): number {`, `export function damageWorth(state: GameState, n: number, drawBack = false, grip = state.runner.grip.length): number {\n  if (${SW}?.damage) return 0;`],
   ['ai/effectValues.ts', `export function coreDamageWorth(state: GameState): number {`, `export function coreDamageWorth(state: GameState): number {\n  if (${SW}?.damage) return 0;`],
+  // ... and the lethal tests (rule-3 count's read, deal 2091; the switch was half on: the walk's flatline test and the
+  // net-damage answers, SUB_RULES' "n > grip" BLOCKs and their blocks condition, still read the grip): switched, no
+  // damage is lethal on either side
+  ['ai/walk/traversal.ts', `        return n > ws.grip ? this.r.flatline : next(this.damaged(ws, n, e.type));`, `        return n > ws.grip && !${SW}?.damage ? this.r.flatline : next(this.damaged(ws, n, e.type));`],
+  ['ai/walk/traversal.ts', `if (u.netDamage !== undefined && u.netDamage <= ws.grip)`, `if (u.netDamage !== undefined && (${SW}?.damage || u.netDamage <= ws.grip))`],
+  ['ai/walk/traversal.ts', `if (f.unless?.netDamage !== undefined && f.unless.netDamage <= ws.grip)`, `if (f.unless?.netDamage !== undefined && (${SW}?.damage || f.unless.netDamage <= ws.grip))`],
+  ['ai/runs.ts', `const lethal = (state: GameState, n: number) => n > state.runner.grip.length;`, `const lethal = (state: GameState, n: number) => !${SW}?.damage && n > state.runner.grip.length;`],
+  ['ai/runs.ts', `    return n > state.runner.grip.length ? BLOCK : damageWorth(state, n, ownRun(state));`, `    return lethal(state, n) ? BLOCK : damageWorth(state, n, ownRun(state));`],
+  ['ai/runs.ts', `    return n > state.runner.grip.length ? BLOCK : n * coreDamageWorth(state) + damageWorth(state, n);`, `    return lethal(state, n) ? BLOCK : n * coreDamageWorth(state) + damageWorth(state, n);`],
+  ['ai/runs.ts', `(Number(unless[1]) > state.runner.grip.length ? BLOCK : damageWorth(state, Number(unless[1]), ownRun(state)))`, `(lethal(state, Number(unless[1])) ? BLOCK : damageWorth(state, Number(unless[1]), ownRun(state)))`],
+  ['ai/runs.ts', `(2 > state.runner.grip.length ? BLOCK : damageWorth(state, 2, ownRun(state)))`, `(lethal(state, 2) ? BLOCK : damageWorth(state, 2, ownRun(state)))`],
+  ['ai/runs.ts', `    return x > state.runner.grip.length ? BLOCK : damageWorth(state, x, ownRun(state)) + tagCost(state) * x;`, `    return lethal(state, x) ? BLOCK : damageWorth(state, x, ownRun(state)) + tagCost(state) * x;`],
   // tags: one owner for both sides (tagCost) priced 0
   ['ai/runs.ts', `export function tagCost(state: GameState): number {`, `export function tagCost(state: GameState): number {\n  if (${SW}?.tags) return 0;`],
+  // ... and SUB_RULES' price of an untagged Runner's "end the run if the runner is tagged" (1; the walk meets it as a
+  // condition on the Runner's tags, which the tags switch leaves standing)
+  ['ai/runs.ts', `  [/end the run if the runner is tagged/i, state => (state.runner.tags > 0 ? BLOCK : 1), state => state.runner.tags > 0],`, `  [/end the run if the runner is tagged/i, state => (state.runner.tags > 0 ? BLOCK : ${SW}?.tags ? 0 : 1), state => state.runner.tags > 0],`],
   // run-begin money and the fund: the walk's fund taken off (bad publicity; the run event's bonus is off by options)
   ['ai/runner/walkView.ts', `  first.fund = planning ?`, `  first.fund = ${SW}?.runBegin ? 0 : planning ?`],
   // ... and the run-begin cards (Knickknack's trash for credits, Side Hustle's payout), which runScore does not walk
@@ -122,6 +137,8 @@ const PATCHES: Patch[] = [
   ['ai/runner/runLine.ts', `    end: (ws, kind) => priced(ws, kind),`, `    end: (ws, kind) => (${SW}?.floors ? fail : priced(ws, kind)),`],
   // ... and any BLOCK: a flatline is no way in, as runScore's lethal BLOCK
   ['ai/runner/runLine.ts', `    flatline: A.of(loss, null),`, `    flatline: ${SW}?.floors ? fail : A.of(loss, null),`],
+  // ... and runScore's "cannot steal or trash" BLOCK (SUB_RULES): a breach with nothing to steal is no way in
+  ['ai/runner/runLine.ts', `    breach: ws => priced(ws, 'breach'),`, `    breach: ws => (${SW}?.floors && ws.noSteal ? fail : priced(ws, 'breach')),`],
   // the empty-grip terms (runScore's only)
   ['ai/runs.ts', `  if (state.runner.grip.length === 0) value -= `, `  if (${SW}?.emptyGrip) value += 0;\n  else if (state.runner.grip.length === 0) value -= `],
   // the rig's extra accesses and their counters: one owner for both sides (breachAccesses) gives none
@@ -131,11 +148,29 @@ const PATCHES: Patch[] = [
   // counter and discard prices: one owner for counters (counterWorth) priced 0; the walk's discards (a plan's) unpriced
   ['ai/counterValues.ts', `export function counterWorth(state: GameState, card: CardInstance, type: CounterType): number {`, `export function counterWorth(state: GameState, card: CardInstance, type: CounterType): number {\n  if (${SW}?.counters) return 0;`],
   ['ai/runner/walkWorth.ts', `  const cards = e.damage + e.discard;`, `  const cards = e.damage + (${SW}?.counters ? 0 : e.discard);`],
+  // ... and Audrey v2's plan, its hand-set counter and grip-card prices (AUDREY_COUNTER, AUDREY_DISCARD; the rule-3
+  // count's read, deal NRDB 1251: the switch had missed them)
+  ['ai/runs.ts', `      const value = uses * AUDREY_COUNTER + boosts * AUDREY_DISCARD;`, `      const value = ${SW}?.counters ? 0 : uses * AUDREY_COUNTER + boosts * AUDREY_DISCARD;`],
   // ... and a breaker a plan uses up (Mayfly's trash): runScore's hand-set 2, the walk's runnerEffect, both 0
   ['ai/runs.ts', `    const value = facts?.trashedWhenRunEnds ? 2 : 0;`, `    const value = facts?.trashedWhenRunEnds && !${SW}?.counters ? 2 : 0;`],
   ['ai/runner/walkWorth.ts', `    if (e.bounced.includes(i)) lostCards +=`, `    if (${SW}?.counters && (CARDS[rig[i].cardCode]?.runFacts as any)?.breaker?.trashedWhenRunEnds) continue;\n    if (e.bounced.includes(i)) lostCards +=`],
   ['ai/runner/walkWorth.ts', `import { counterWorth } from '../counterValues';`, `import { counterWorth } from '../counterValues';\nimport { CARDS } from '../cards';`],
+  // ADDED after the rule-3 count's read (deals 1211, 1411; a deviation): the credit slide's curve, runScore pricing each
+  // subroutine's payment or loss on the slide alone (SUB_RULES' creditCost) beside its break credits (spendCost of the
+  // sum), against the walk's one spendCost of all it spent; switched, a credit is priced at the first credit's rate on
+  // both sides (creditCost is spendCost), so the sums compose
+  ['ai/runs.ts', `export function creditCost(state: GameState, credits: number): number {\n  if (credits <= 0) return 0;`, `export function creditCost(state: GameState, credits: number): number {\n  if (credits <= 0) return 0;\n  if (${SW}?.slide) return credits * (creditSlide(state.runner.credits, creditNeed(state, 'runner')) - creditSlide(state.runner.credits - 1, creditNeed(state, 'runner')));`],
+  // ADDED after the rule-3 count's read (deal 1321; a deviation): Diviner's chance (row 17), SUB_RULES' "odd cost"
+  // price (BLOCK at a grip of 1 or less, else 4) against the walk's chance from the grip; switched, both read the run
+  // going on: runScore prices the subroutine as its 1 net damage, the walk takes the "no" side
+  ['ai/runs.ts', `  [/odd cost/i, state => (state.runner.grip.length <= 1 ? BLOCK : 4), state => state.runner.grip.length <= 1],`, `  [/odd cost/i, state => (${SW}?.chance ? (1 > state.runner.grip.length ? BLOCK : damageWorth(state, 1, ownRun(state))) : state.runner.grip.length <= 1 ? BLOCK : 4), state => (${SW}?.chance ? lethal(state, 1) : state.runner.grip.length <= 1)],`],
+  ['ai/runner/runLine.ts', `    chance: (p, yes, no) => {\n`, `    chance: (p, yes, no) => {\n      if (${SW}?.chance) return no();\n`],
   // DEBUG_PARTS=1: each side's terms, recorded on the unexplained samples
+  // ... and where runScore returned no way in (its early returns)
+  ['ai/runs.ts', `  if (!prices) return -Infinity;`, `  if (!prices) { if ((globalThis as any).__w1dbg) (globalThis as any).__w1dbg.why = 'prices'; return -Infinity; }`],
+  ['ai/runs.ts', `    if (total(price) === BLOCK) return -Infinity;`, `    if (total(price) === BLOCK) { if ((globalThis as any).__w1dbg) (globalThis as any).__w1dbg.why = 'BLOCK ' + ice.cardCode + ' ' + JSON.stringify(price); return -Infinity; }`],
+  ['ai/runs.ts', `  if (known > budget) return -Infinity;`, `  if (known > budget) { if ((globalThis as any).__w1dbg) (globalThis as any).__w1dbg.why = 'budget ' + known + ' > ' + budget; return -Infinity; }`],
+  ['ai/runs.ts', `  if (!approach) return -Infinity;`, `  if (!approach) { if ((globalThis as any).__w1dbg) (globalThis as any).__w1dbg.why = 'approach'; return -Infinity; }`],
   ['ai/runs.ts', `  return value - spendCost(state, paid) - lost - spendCost(state, waste) - approach.cost - runClick(state) - bypassed.price;\n}`, `  if ((globalThis as any).__w1dbg) (globalThis as any).__w1dbg.rs = { breached, value, paid, spend: spendCost(state, paid), lost, waste: spendCost(state, waste), approach: approach.cost, click: runClick(state), bypass: bypassed.price, iceDamage, grip };\n  return value - spendCost(state, paid) - lost - spendCost(state, waste) - approach.cost - runClick(state) - bypassed.price;\n}`],
   ['ai/runner/walkWorth.ts', `  return breach - money - clicks - damage - tags - counters - lostCards - labels - outside.lost - (outside.waste > 0 ? spendCost(state, outside.waste) : 0);`, `  if ((globalThis as any).__w1dbg) ((globalThis as any).__w1dbg.w ??= []).push({ kind: e.kind, breach, spent, money, clicks, damage, tags, counters, lostCards, labels, outLost: outside.lost, outWaste: outside.waste > 0 ? spendCost(state, outside.waste) : 0, outCredits: outside.credits, pool0, end: e.pool, grip: e.grip });\n  return breach - money - clicks - damage - tags - counters - lostCards - labels - outside.lost - (outside.waste > 0 ? spendCost(state, outside.waste) : 0);`],
   // a credit condition read at that moment's pool: the walk reads it at the question's start pool less the ice's own
@@ -343,6 +378,8 @@ const SWITCHES: { name: string; sw?: string; opts?: (o: any) => any }[] = [
   { name: 'a break by Botulus (added)', sw: 'botulus' },
   { name: 'the labels, priced by effect (added)', sw: 'labels' },
   { name: 'a bioroid broken by clicks (added)', sw: 'bioroid' },
+  { name: "the credit slide's curve (added)", sw: 'slide' },
+  { name: "Diviner's chance (added)", sw: 'chance' },
 ];
 /** ATTRIB_EVERY=n: every deciding difference is attributed, and every n-th rollout or reply difference (default 1: all). */
 const ATTRIB_EVERY = Number(process.env.ATTRIB_EVERY ?? 1);

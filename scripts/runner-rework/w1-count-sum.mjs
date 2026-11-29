@@ -16,7 +16,7 @@ if (!args.length) {
   console.error('Usage: node scripts/runner-rework/w1-count-sum.mjs <dir or files...>');
   process.exit(1);
 }
-const files = args.flatMap(a => (statSync(a).isDirectory() ? readdirSync(a).filter(f => !f.startsWith('.') && f !== 'done').map(f => join(a, f)) : [a]));
+const files = args.flatMap(a => (statSync(a).isDirectory() ? readdirSync(a).filter(f => !f.startsWith('.') && f !== 'done').map(f => join(a, f)).filter(f => statSync(f).isFile()) : [a]));
 const byPool = {};
 const meta = { shards: 0, done: 0, sources: 0, errors: 0, readings: new Set(), engineErrors: 0, askErrorLines: [], unexplained: [], judged: [] };
 for (const f of files) {

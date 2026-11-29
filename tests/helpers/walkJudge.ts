@@ -176,6 +176,13 @@ function corpAnswer(state: GameState, legal: GameAction[], steps: LineStep[], ri
  *    differs. A fact gap (the credit, and the HQ card the Corp loses).
  *  - access: the breach's access does damage (a trap in the root): the walk's end board is the breach (the access is
  *    serverValue's, priced at the breach), the engine's game goes on into the access. Outside the walk (rules 7.x).
+ *    "access, no ice" (found by the W1 rule-3 count, a deviation): on a server with no ice the line is the breach alone,
+ *    so a grip or tag difference, or a flatline, is the access's (a trap's damage or tag in the root).
+ *  - Reality Plus's gain (found by the count): NBN: Reality Plus, "The first time each turn the Runner takes a tag, gain
+ *    2 credits or draw 2 cards": an identity's trigger the walk does not carry; the engine's Corp has 2 more credits.
+ *  - Attini's threat (found by the count; a fact the walk and runScore both miss): Attini, "Threat 3: the Runner cannot
+ *    spend credits while subroutines on this ice are resolving": the walk pays its "unless the Runner pays 2", the
+ *    engine refuses the payment and the damage lands.
  */
 const rigTitles = (s: GameState) => rigOf(s).map(c => cardDef(c).title);
 const iceTitles = (s: GameState, server: string) => (s.corp.servers[server]?.ice ?? []).map(c => cardDef(c).title);
@@ -196,6 +203,12 @@ export const FACT_GAPS: { name: string; on: (s: GameState, server: string, label
   // Sorocaban Blade's "cannot trash more than 1 installed Runner card with this ice during each encounter": a limit the
   // walk's SubFacts do not carry (it takes one card per subroutine, the Runner's reading pessimistic); with Curupira's
   // counter gain beside it
+  {
+    name: 'access, no ice',
+    on: (s, server, _l, diffs) => (s.corp.servers[server]?.ice ?? []).length === 0 && diffs.every(d => /^(grip|tags): /.test(d) || d === 'kind: "breach" -> "flatline"'),
+  },
+  { name: "Reality Plus's gain", on: (s, _sv, _l, diffs) => s.corp.identity?.cardCode === '30051' && diffs.length === 1 && /^corp: (\d+) -> (\d+)$/.test(diffs[0]) && Number(diffs[0].split(' -> ')[1]) === Number(diffs[0].split(' ')[1]) + 2 },
+  { name: "Attini's threat", on: (s, server) => iceTitles(s, server).includes('Attini') && Math.max(s.corp.score, s.runner.score) >= 3 },
   { name: "Sorocaban's limit", on: (s, server, _l, diffs) => iceTitles(s, server).includes('Sorocaban Blade') && diffs.every(d => d.startsWith('gone:') || (d.startsWith('power:') && rigTitles(s).includes('Curupira'))) },
 ];
 
