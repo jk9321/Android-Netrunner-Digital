@@ -310,6 +310,22 @@ describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-
     expect(first(b['0'], 'remote-5')).toEqual({ broken: [0, 1, 2], botulus: 0, clicks: 0, plan: '3' });
     expect(first(b['3'], 'remote-5')).toEqual({ broken: [0, 1, 2], botulus: 0, clicks: 0, plan: '3' });
   });
+
+  // R-146 (the Runner rework ruling, 2026-11-29 23:41Z; NRDB deal 1601 T18, R&D, Bumi 1.0): Methuselah holds 6 credits,
+  // the pool 1, a click left. At the encounter's start the line breaks both subroutines with Echelon (1 credit each, paid
+  // from Methuselah). After the first, asked again, it clicks the second: walkWorth's money part prices every credit
+  // the line spends, Methuselah's too, on the pool's slide (spendCost from a pool of 1), so the first credit reads as the
+  // pool's last and the second as nearly free. A known failure until R-146 (CP2's run value): a hosted credit off the
+  // pool's slide
+  it('Bumi 1.0 on R&D with Methuselah (deal 1601): at the encounter start Echelon breaks both on credits', () => {
+    const b = boards('r146-1601-methuselah.json');
+    expect(b['0'].runner.credits).toBe(1);
+    expect(b['1'].runner.clicks).toBe(1);
+    expect(first(b['0'], 'rd')).toMatchObject({ broken: [0, 1], clicks: 0 });
+  });
+  it.fails('Bumi 1.0 on R&D with Methuselah (deal 1601), R-146: after Echelon broke sub 0, it breaks sub 1 on a credit too', () => {
+    expect(first(boards('r146-1601-methuselah.json')['1'], 'rd')).toMatchObject({ clicks: 0 });
+  });
 });
 
 /**

@@ -30,7 +30,7 @@
  *   ARGS="POOL=batch DEALS=1001 MAX_STEPS=400" npx vite-node scripts/runner-rework/w2-plan-play.ts
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { ALL_DECKS } from '../nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { actingSide, activePrompt, createInitialGameState, getLegalActions, type GameAction, type GameState } from '../../src/core';
@@ -61,6 +61,8 @@ const EPS = 1e-9;
 const RUN_TERM_ONLY = process.env.RUN_TERM_ONLY === '1';
 /** `T:server`: every Runner decision of that run printed (a departure's board read). */
 const TRACE = process.env.TRACE ?? '';
+const DUMP = process.env.DUMP ?? '';
+const dumped: Record<string, GameState> = {};
 const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
 type Deal = { seed: number; corpDeck: string; runnerDeck: string };
 const DECK_POOL = [...ALL_DECKS, ...NRDB_TEST_DECKS];
@@ -206,6 +208,8 @@ function playDeal(pool: string, d: Deal) {
     const logAt = s.log.length;
     if (!g.step()) break;
     const took = g.last;
+    // DUMP=file with TRACE: each traced board kept, by its trace index (a pin's fixture)
+    if (DUMP && TRACE && inRun && TRACE === `${s.turnNumber}:${run.server}`) dumped[String(Object.keys(dumped).length)] = s;
     if (TRACE && inRun && TRACE === `${s.turnNumber}:${run.server}`)
       out({ kind: 'trace', credits: s.runner.credits, clicks: s.runner.clicks, grip: s.runner.grip.length, prompt: (prompt as any)?.source, took, expected: expected?.action, step: JSON.stringify(expected?.step ?? null).slice(0, 200), line: JSON.stringify(plan?.at.line ?? null).slice(0, 300), log: g.state.log.slice(logAt).map(l => l.message) });
     if (corpPrompt && plan) plan.corpChoice = true;
@@ -246,6 +250,7 @@ function main() {
       out({ kind: 'error', pool, seed: d.seed, error: (e as Error).stack?.slice(0, 400) });
     }
   }
+  if (DUMP) writeFileSync(DUMP, JSON.stringify(dumped));
   out({ kind: 'done', shard, rows, samples });
 }
 main();
