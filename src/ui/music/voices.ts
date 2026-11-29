@@ -445,3 +445,145 @@ export function playKotoPluck(
   pick.stop(time + 0.065);
 }
 
+/** Gritty dark saw/square pad with mid-range bite for underground Runner tracks. */
+export function playGrittyPad(
+  ac: AudioContext,
+  freqs: readonly number[],
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+): void {
+  freqs.forEach((f, i) => {
+    const osc = ac.createOscillator();
+    const filter = ac.createBiquadFilter();
+    const gain = ac.createGain();
+
+    osc.type = i % 2 === 0 ? 'sawtooth' : 'square';
+    osc.frequency.setValueAtTime(f, time);
+    osc.detune.setValueAtTime(i % 2 === 0 ? -5.5 : 5.5, time);
+
+    filter.type = 'lowpass';
+    filter.Q.value = 1.8;
+    filter.frequency.setValueAtTime(580, time);
+    filter.frequency.linearRampToValueAtTime(1350 + i * 90, time + dur * 0.4);
+    filter.frequency.linearRampToValueAtTime(520, time + dur);
+
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(0.022, time + 0.22);
+    gain.gain.setValueAtTime(0.022, time + dur - 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+    osc.connect(filter).connect(gain).connect(destNode);
+    osc.start(time);
+    osc.stop(time + dur + 0.05);
+  });
+}
+
+/** Tight percussive dark-synth stab that gives 0-0 beds rhythmic attitude on small speakers. */
+export function playPunkStab(
+  ac: AudioContext,
+  freqs: readonly number[],
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  vol = 0.045,
+): void {
+  freqs.forEach((f, i) => {
+    const osc = ac.createOscillator();
+    const filter = ac.createBiquadFilter();
+    const gain = ac.createGain();
+
+    osc.type = i === 0 ? 'square' : 'sawtooth';
+    osc.frequency.setValueAtTime(f, time);
+
+    filter.type = 'lowpass';
+    filter.Q.value = 2.4;
+    filter.frequency.setValueAtTime(1900, time);
+    filter.frequency.exponentialRampToValueAtTime(420, time + dur);
+
+    gain.gain.setValueAtTime(0.001, time);
+    gain.gain.linearRampToValueAtTime(vol, time + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+    osc.connect(filter).connect(gain).connect(destNode);
+    osc.start(time);
+    osc.stop(time + dur + 0.02);
+  });
+}
+
+/** Resonant 303-inspired square+saw acid bass with aggressive filter squelch. */
+export function playAnarchAcidBass(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  accent = false,
+): void {
+  const sub = ac.createOscillator();
+  const bite = ac.createOscillator();
+  const filter = ac.createBiquadFilter();
+  const gain = ac.createGain();
+
+  sub.type = 'square';
+  sub.frequency.setValueAtTime(freq, time);
+
+  bite.type = 'sawtooth';
+  bite.frequency.setValueAtTime(freq * 2.0, time);
+
+  filter.type = 'lowpass';
+  filter.Q.value = accent ? 5.2 : 3.6;
+  filter.frequency.setValueAtTime(accent ? 1650 : 1150, time);
+  filter.frequency.exponentialRampToValueAtTime(220, time + dur);
+
+  const subGain = ac.createGain();
+  subGain.gain.value = 0.72;
+  const biteGain = ac.createGain();
+  biteGain.gain.value = 0.38;
+
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(accent ? 0.19 : 0.16, time + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  sub.connect(subGain).connect(filter);
+  bite.connect(biteGain).connect(filter);
+  filter.connect(gain).connect(destNode);
+
+  sub.start(time);
+  bite.start(time);
+  sub.stop(time + dur + 0.02);
+  bite.stop(time + dur + 0.02);
+}
+
+/** Sharp, jagged electro-punk lead synth with slight pitch bite. */
+export function playAnarchRiffLead(
+  ac: AudioContext,
+  freq: number,
+  time: number,
+  dur: number,
+  destNode: AudioNode,
+  vol = 0.105,
+): void {
+  const osc = ac.createOscillator();
+  const filter = ac.createBiquadFilter();
+  const gain = ac.createGain();
+
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(freq * 0.985, time);
+  osc.frequency.exponentialRampToValueAtTime(freq, time + 0.018);
+
+  filter.type = 'lowpass';
+  filter.Q.value = 2.6;
+  filter.frequency.setValueAtTime(2900, time);
+  filter.frequency.exponentialRampToValueAtTime(900, time + dur);
+
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(vol, time + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+  osc.connect(filter).connect(gain).connect(destNode);
+  osc.start(time);
+  osc.stop(time + dur + 0.02);
+}
+
+
