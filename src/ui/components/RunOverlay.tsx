@@ -398,7 +398,7 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
     return (
       <div
         data-testid="run-overlay"
-        className={`${embeddedInSheet ? 'min-h-0' : 'shrink min-h-[min(48vh,calc(100%-8rem))]'} flex flex-col bg-[#090d15] border-2 border-cyber-neonPink rounded-[2px] shadow-2xl font-mono overflow-hidden ${className}`}
+        className={`min-h-0 flex flex-col bg-[#090d15] border-2 border-cyber-neonPink rounded-[2px] shadow-2xl font-mono overflow-hidden ${className}`}
       >
         {embeddedInSheet ? (
           hasPoolBadges && (

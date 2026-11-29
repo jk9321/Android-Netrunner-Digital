@@ -104,7 +104,7 @@ const ICE_PHASE_LABEL: Partial<Record<RunState['phase'], string>> = {
 
 /** Rez, advance and score sit over the card, so they cost no table height; the card keeps them clear of its badges. */
 const smallButton =
-  'pointer-events-auto px-[0.2em] w-full bg-cyan-950/95 hover:bg-cyan-800 text-cyan-200 text-[0.9em] leading-[1.6em] font-mono font-bold whitespace-nowrap rounded border border-cyan-500 shadow flex items-center justify-center gap-0.5 transition-all';
+  'pointer-events-auto px-[0.15em] w-full min-w-0 overflow-hidden bg-cyan-950/95 hover:bg-cyan-800 text-cyan-200 text-[0.82em] leading-[1.55em] font-mono font-bold whitespace-nowrap rounded border border-cyan-500 shadow flex items-center justify-center gap-0.5 transition-all';
 
 export const ServerColumn: React.FC<ServerColumnProps> = ({
   server,
@@ -143,6 +143,8 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
   const isHighlighted = usePromptServerHighlight(server.id);
   const serverTarget = useBoardServerTarget(server.id);
   const isRunTarget = run !== null;
+  // Shorten "Remote Server 1" -> "Remote 1" so un-iced columns keep the server number readable beside the Run button
+  const displayName = server.name.replace(/^Remote Server\b/, 'Remote');
   // The ice the Runner is at, and what they're doing there
   const runIceId =
     run && (run.phase === 'approach_ice' || run.phase === 'encounter_ice' || run.phase === 'movement')
@@ -154,12 +156,12 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
   const orderedIce = mirrored ? [...server.ice].reverse() : server.ice;
 
   const headerEl = (
-    <div className="flex items-center justify-between gap-1 w-full text-[12px] font-mono">
-      <span className="font-bold text-cyber-neonCyan flex items-center gap-1 truncate" title={server.name}>
+    <div className="flex items-center justify-between gap-1 w-full min-w-0 text-[12px] font-mono">
+      <span className="font-bold text-cyber-neonCyan flex items-center gap-1 min-w-0" title={server.name}>
         <Database className="w-3 h-3 text-cyan-400 shrink-0" />
-        <span className="truncate">{server.name}</span>
+        <span className="truncate">{displayName}</span>
       </span>
-      {activePlayer === 'runner' && onInitiateRun && (
+      {activePlayer === 'runner' && onInitiateRun && !isRunTarget && (
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -174,17 +176,19 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
     </div>
   );
 
+  const runBannerEl = isRunTarget && (
+    <div className="w-full px-1.5 py-0.5 rounded-[2px] bg-cyber-neonPink text-white text-[10px] font-bold font-mono uppercase tracking-wider shadow flex items-center justify-center gap-1 whitespace-nowrap">
+      <Crosshair className="w-3 h-3 shrink-0" />
+      <span>{atRoot ? (run?.phase === 'access' ? 'Breaching' : 'Approaching') : 'Run target'}</span>
+    </div>
+  );
+
   const rootEl = (
     <div
       className={`relative flex gap-1 flex-nowrap justify-center items-start w-full rounded-[2px] transition-colors ${
         atRoot ? 'bg-pink-500/10 ring-1 ring-cyber-neonPink/60' : ''
       }`}
     >
-      {atRoot && (
-        <span className="absolute -top-1 left-1/2 -translate-x-1/2 z-30 px-1.5 rounded-full bg-cyber-neonPink text-white text-[10px] font-bold uppercase tracking-wider whitespace-nowrap pointer-events-none">
-          {run?.phase === 'access' ? 'Breaching' : 'Approaching'}
-        </span>
-      )}
       {anchor &&
         (serverTarget ? (
           <div
@@ -347,19 +351,16 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
               : 'border-slate-800 hover:border-slate-600'
       }`}
     >
-      {isRunTarget && (
-        <div className="absolute -top-2 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded-full bg-cyber-neonPink text-white text-[10px] font-bold font-mono uppercase tracking-widest shadow-lg flex items-center gap-1 whitespace-nowrap pointer-events-none">
-          <Crosshair className="w-3 h-3" /> Run target
-        </div>
-      )}
       {mirrored ? (
         <>
           {iceEl}
           {rootEl}
           {headerEl}
+          {runBannerEl}
         </>
       ) : (
         <>
+          {runBannerEl}
           {headerEl}
           {rootEl}
           {iceEl}

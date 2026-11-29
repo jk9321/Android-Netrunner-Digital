@@ -952,20 +952,22 @@ describe('AI code health (audit guards)', () => {
   // Then + 84, corp/ + 84 (ai-runner-w0, R-C1 W0 brief rev 1 item 5: hold.ts's walk as one traversal over a reading, the
   // Reading interface, the Corp's reading and the Walk subclass, the old literal folds replaced in the same commit; the
   // Corp side grants the corp/ raise on the net count): counted on beta cc3819b's 17,953 and 3,982: corp/ 4,066, src/ai 18,037
+  // Then + 25 (ai-x04b-legal-answers from main, RULE-URGENT-FIX, brief x04b-legal-toll-answers.md: answerPrompt's safety net
+  // legalAnswer and its counter, the generic loop as scoredAnswer, Manegarm's legal ways): corp/ 4,066, src/ai 18,062
   // Then + 75, corp/ + 2 (ai-runner-w0b commit 0, R-C1 W0b brief rev 1 items 1-6: HoldFacts.approach and TollFacts with
   // their comments, Manegarm's entry, runs.ts approachTolls and bypassModes, the four toll readers on the field, prompts.ts
-  // APPROACH_OPTIONS, less MANEGARM; corp/ + 2 is the walk's toll paying an `unless` in credits): corp/ 4,068, src/ai 18,112
+  // APPROACH_OPTIONS, less MANEGARM; corp/ + 2 is the walk's toll paying an `unless` in credits; on X-04b's 18,062): corp/ 4,068, src/ai 18,137
   // Then + 138, corp/ + 115 (ai-runner-w0b commit 1, row 88a / cut row 13: hold.ts's bypass as an option of the walk,
   // BypassCard, WalkBoard.bypasses and firstIce, the use and encounter state with their keys, spendUse, fitMasks, the line
   // hook, less runTarget's price, the `bypassed` flag and the skipped list; runs.ts + 23, runFirstIceUses): corp/ 4,183,
-  // src/ai 18,250
+  // src/ai 18,275
   // Then + 69, corp/ + 69 (ai-runner-w0b commit 2, row 106 a: hold.ts's approach toll at 6.9.4g, serverTolls, the
   // targets' and questions' `approach`, atServer and meets (the encounter's toll code shared), runQuestion from past the
-  // last ice and runStands' three settles reading a toll ahead, the usefulness tests): corp/ 4,252, src/ai 18,319
-  it('keeps src/ai/corp at or under 4,252 lines and src/ai at or under 18,319 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-runner-w0b)', () => {
+  // last ice and runStands' three settles reading a toll ahead, the usefulness tests): corp/ 4,252, src/ai 18,344
+  it('keeps src/ai/corp at or under 4,252 lines and src/ai at or under 18,344 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 4252;
-    const AI_CAP = 18319;
+    const AI_CAP = 18344;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     const all = aiFiles().reduce((n, f) => n + lines(f), 0);

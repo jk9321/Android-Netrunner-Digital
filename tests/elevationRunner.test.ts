@@ -457,6 +457,23 @@ describe('Elevation Runner hardware', () => {
     expect(install.warning?.(ctx())).toMatch(/trash installed programs/);
   });
 
+  it('Madani does not warn about memory for a hosted trojan that fits on installed ice (bug report #80, rules 8.5.16b)', () => {
+    let [s, madani] = runnerInstall(newGame(), E.madani);
+    installIceForTest(s, SG.palisade, 'hq');
+    const chroma = giveCard(s, 'runner', E.chromatophores);
+    s.runner.clicks = 1;
+    s = useAbility(s, 'runner', madani, 0);
+    s = pick(s, [chroma]);
+    s.runner.credits = 3;
+    const install = getCardScript(E.madani)!.abilities![1];
+    const ctx = () => ({ state: s, card: card(s, madani), side: 'runner' as const });
+    // The trojan's install destination is a piece of ice (8.5.16b): with free MU it fits, so no warning
+    expect(install.warning?.(ctx())).toBeNull();
+    installProgramForTest(s, SG.leech);
+    s.runner.memoryUnitsUsed = s.runner.memoryUnitsTotal;
+    expect(install.warning?.(ctx())).toMatch(/trash installed programs/);
+  });
+
   it('Madani installs once on the Runner turn and again on the Corp turn (no click, rules 9.5.2, 5.6.2a)', () => {
     let [s, madani] = runnerInstall(newGame(), E.madani);
     const cleavers = [giveCard(s, 'runner', SG.cleaver), giveCard(s, 'runner', SG.cleaver)];

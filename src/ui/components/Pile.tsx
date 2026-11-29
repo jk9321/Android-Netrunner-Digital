@@ -54,8 +54,8 @@ export const Pile: React.FC<PileProps> = ({ label, count, side, topCard, size = 
       )}
       {count > 0 && (
         <span
-          className={`absolute -top-2 -right-2 px-1 rounded-full bg-black/90 border border-slate-500 font-bold text-slate-100 flex items-center justify-center z-20 ${
-            size === 'fit-sm' ? 'min-w-[1.25rem] h-5 text-[11px]' : 'min-w-[1.5rem] h-6 text-xs'
+          className={`absolute top-1 right-1 px-1 rounded-full bg-black/90 border border-slate-500 font-bold text-slate-100 flex items-center justify-center z-20 shadow ${
+            size === 'fit-sm' ? 'min-w-[1.2rem] h-4 text-[10px]' : 'min-w-[1.4rem] h-5 text-[11px]'
           }`}
         >
           {count}
@@ -64,7 +64,7 @@ export const Pile: React.FC<PileProps> = ({ label, count, side, topCard, size = 
       {!!seenCount && (
         <span
           data-testid={testId && `${testId}-seen`}
-          className="absolute -bottom-2 -left-2 h-6 px-1.5 gap-1 rounded-full bg-black/90 border border-cyan-500/70 text-xs font-bold text-cyan-200 flex items-center z-20"
+          className="absolute bottom-1 left-1 h-5 px-1.5 gap-1 rounded-full bg-black/90 border border-cyan-500/70 text-[11px] font-bold text-cyan-200 flex items-center z-20 shadow"
         >
           <Eye className="w-3 h-3" />
           {seenCount}

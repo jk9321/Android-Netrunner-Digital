@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronUp, Eye, Layers, Play, Plus, ScrollText, Trash2, X } from 'lucide-react';
 import {
   CardInstance,
@@ -12,6 +12,7 @@ import {
   trashableFirst,
   virusCountersInPlay,
 } from '../../core';
+import { getCardFaceImageUrl } from '../../data/cards';
 import { runnerInstallCost } from '../../core/engine/actions/install';
 import { playCost } from '../../core/engine/actions/play';
 import { CreditIcon, Credits, TagIcon, VirusIcon } from '../components/CreditIcon';
@@ -107,6 +108,25 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
     (side === 'corp' && !startingCorpTurn && state.corp.clicks === 0) ||
     (side === 'runner' && state.runner.clicks === 0);
 
+  const [disabledHint, setDisabledHint] = useState<string | null>(null);
+  const [brokenArt, setBrokenArt] = useState<ReadonlySet<string>>(() => new Set());
+
+  // Clear any tap-to-explain disabled banner once the game state advances or card selection changes
+  useEffect(() => {
+    setDisabledHint(null);
+  }, [state, selectedCardId]);
+
+  useEffect(() => {
+    if (!disabledHint) return;
+    const id = window.setTimeout(() => setDisabledHint(null), 3200);
+    return () => window.clearTimeout(id);
+  }, [disabledHint]);
+
+  const showDisabledReason = (label: string, reason: string | null | undefined) => {
+    if (!reason) return;
+    setDisabledHint(`${label}: ${reason}`);
+  };
+
   // Selected card action computation (mirrors ActionBars via seat legality)
   const selectedAction = (() => {
     if (!selectedCard || !side || !isActiveTurn) return null;
@@ -117,10 +137,17 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
       const action: GameAction = { type: 'PLAY_OPERATION_OR_EVENT', player: side, cardInstanceId: selectedCard.instanceId };
       const live = playCost(state, selectedCard);
       const implemented = Boolean(getCardScript(selectedCard.cardCode)?.onPlay);
+      const canPlay = implemented && seat.can(action);
+      const reason = !implemented
+        ? "This card's effect is not implemented yet"
+        : canPlay
+          ? null
+          : seat.reason(action);
       return {
         label: implemented ? 'Play' : 'N/A',
         cost: live,
-        disabled: !implemented || !seat.can(action),
+        disabled: !canPlay,
+        reason,
         onClick: () => {
           onAction(action);
           onSelectCard(null);
@@ -149,10 +176,20 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
             })
           );
         });
+      const disabled = !canInstallDirectly && !canInstallWithTrash;
+      const reason = disabled
+        ? seat.reason({
+            type: 'INSTALL_CARD',
+            player: 'corp',
+            cardInstanceId: selectedCard.instanceId,
+            ...(def.type_code === 'ice' || def.type_code === 'upgrade' ? { targetServerId: 'hq' } : { asNewRemote: true }),
+          })
+        : null;
       return {
         label: 'Install…',
         cost: null,
-        disabled: !canInstallDirectly && !canInstallWithTrash,
+        disabled,
+        reason,
         onClick: () => {
           onHandExpandedChange(false);
           onOpenCorpInstall();
@@ -165,14 +202,21 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
     const onIce = Boolean(getCardScript(selectedCard.cardCode)?.installsOnIce);
     const live = runnerInstallCost(state, selectedCard);
     const normalAction: GameAction = { type: 'INSTALL_CARD', player: 'runner', cardInstanceId: selectedCard.instanceId };
-    const canNormal = onIce ? installedIce(state).some(i => seat.can({ ...normalAction, hostInstanceId: i.instanceId })) : seat.can(normalAction);
+    const iceHosts = onIce ? installedIce(state) : [];
+    const canNormal = onIce ? iceHosts.some(i => seat.can({ ...normalAction, hostInstanceId: i.instanceId })) : seat.can(normalAction);
     const allTrashable = trashableFirst(state, selectedCard, null).map(c => c.instanceId);
-    const firstIce = onIce ? installedIce(state)[0]?.instanceId : undefined;
+    const firstIce = iceHosts[0]?.instanceId;
     const canMakeRoom =
       allTrashable.length > 0 &&
       (!onIce || !!firstIce) &&
       seat.can({ ...normalAction, trashFirst: allTrashable, ...(firstIce ? { hostInstanceId: firstIce } : {}) });
     const needRoom = !canNormal && canMakeRoom;
+    const disabled = !canNormal && !needRoom;
+    const reason = disabled
+      ? onIce && !firstIce
+        ? `${def.title} must be installed on a piece of ice and there is none installed`
+        : seat.reason({ ...normalAction, ...(firstIce ? { hostInstanceId: firstIce } : {}) })
+      : null;
 
     const openMakeRoom = () => {
       runnerFlow.setPendingTrash(null);
@@ -184,7 +228,8 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
     return {
       label: needRoom ? 'Free MU…' : onIce ? 'Install on Ice…' : 'Install',
       cost: live,
-      disabled: !canNormal && !needRoom,
+      disabled,
+      reason,
       onClick: () => {
         if (needRoom) {
           openMakeRoom();
@@ -222,6 +267,23 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
     ? 'bg-gradient-to-b from-cyan-600 to-cyan-700 border-cyan-400 text-white'
     : 'bg-gradient-to-b from-pink-600 to-pink-700 border-pink-400 text-white';
 
+  const gainCreditAction: GameAction | null = side ? { type: 'GAIN_CREDIT', player: side } : null;
+  const drawCardAction: GameAction | null = side ? { type: 'DRAW_CARD', player: side } : null;
+  const removeTagAction: GameAction = { type: 'REMOVE_TAG', player: 'runner' };
+  const purgeAction: GameAction = { type: 'PURGE_VIRUS', player: 'corp' };
+
+  const canGainCredit = !!gainCreditAction && seat.can(gainCreditAction);
+  const canDrawCard = !!drawCardAction && seat.can(drawCardAction);
+  const canRemoveTag = seat.can(removeTagAction);
+  const canPurge = seat.can(purgeAction);
+  const canEndTurn = !!endTurnAction && seat.can(endTurnAction);
+
+  const gainCreditReason = gainCreditAction && !canGainCredit ? seat.reason(gainCreditAction) : null;
+  const drawCardReason = drawCardAction && !canDrawCard ? seat.reason(drawCardAction) : null;
+  const removeTagReason = !canRemoveTag ? seat.reason(removeTagAction) : null;
+  const purgeReason = !canPurge ? seat.reason(purgeAction) : null;
+  const endTurnReason = endTurnAction && !canEndTurn ? seat.reason(endTurnAction) : null;
+
   return (
     <div
       data-testid="mobile-thumb-cockpit"
@@ -235,71 +297,84 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
         return (
         <div
           data-testid="mobile-selected-card-bar"
-          className="px-2 py-1.5 bg-[#0e1524] border-b border-amber-500/50 flex items-center justify-between gap-2 text-xs"
+          className="px-2 py-1.5 bg-[#0e1524] border-b border-amber-500/50 flex flex-col gap-1 text-xs"
         >
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 min-w-0">
-              {selTypes.length > 0 && (
-                <IceTypeIcons types={selTypes} side={selIsIce ? 'ice' : 'breaker'} row className="text-[7px] shrink-0" />
-              )}
-              <span className="font-bold text-amber-300 truncate">{selDef.title}</span>
-            </div>
-            <div className="text-[11px] text-slate-400 capitalize truncate">
-              {selDef.type_code}
-              {selDef.keywords ? ` · ${selDef.keywords}` : ''}
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => onInspect(selectedCard)}
-              data-testid="mobile-inspect-selected"
-              className="h-10 px-2.5 rounded-[2px] bg-slate-800 active:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs inline-flex items-center gap-1"
-            >
-              <Eye className="w-3.5 h-3.5 text-amber-400" /> Info
-            </button>
-            {selectedAction && (
-              <>
-                <button
-                  type="button"
-                  disabled={selectedAction.disabled}
-                  onClick={selectedAction.onClick}
-                  data-testid="mobile-play-selected"
-                  className="h-10 px-3 rounded-[2px] bg-gradient-to-b from-amber-400 to-amber-500 text-black font-bold text-xs border border-amber-300 inline-flex items-center gap-1 disabled:opacity-40"
-                >
-                  {selectedAction.label === 'Play' ? <Play className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                  <span>{selectedAction.label}</span>
-                  {selectedAction.cost !== null && (
-                    <span>
-                      (<Credits amount={selectedAction.cost} />)
-                    </span>
-                  )}
-                </button>
-                {selectedAction.onTrashFirst && (
-                  <button
-                    type="button"
-                    onClick={selectedAction.onTrashFirst}
-                    title="Trash installed programs first"
-                    aria-label="Install after trashing installed programs"
-                    className="h-10 px-2 rounded-[2px] bg-amber-950/90 active:bg-amber-900 border border-amber-500/80 text-amber-200 font-bold text-xs inline-flex items-center gap-1"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 min-w-0">
+                {selTypes.length > 0 && (
+                  <IceTypeIcons types={selTypes} side={selIsIce ? 'ice' : 'breaker'} row className="text-[7px] shrink-0" />
                 )}
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                onSelectCard(null);
-                onHandExpandedChange(false);
-              }}
-              aria-label="Clear selection"
-              className="h-10 w-8 flex items-center justify-center rounded-[2px] text-slate-400 active:text-white"
-            >
-              <X className="w-4 h-4" />
-            </button>
+                <span className="font-bold text-amber-300 truncate">{selDef.title}</span>
+              </div>
+              <div className="text-[11px] text-slate-400 capitalize truncate">
+                {selDef.type_code}
+                {selDef.keywords ? ` · ${selDef.keywords}` : ''}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => onInspect(selectedCard)}
+                data-testid="mobile-inspect-selected"
+                className="h-10 px-2.5 rounded-[2px] bg-slate-800 active:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs inline-flex items-center gap-1"
+              >
+                <Eye className="w-3.5 h-3.5 text-amber-400" /> Info
+              </button>
+              {selectedAction && (
+                <>
+                  <span
+                    className="inline-flex"
+                    onClick={selectedAction.disabled ? () => showDisabledReason(selectedAction.label, selectedAction.reason) : undefined}
+                  >
+                    <button
+                      type="button"
+                      disabled={selectedAction.disabled}
+                      title={selectedAction.reason ?? undefined}
+                      onClick={selectedAction.onClick}
+                      data-testid="mobile-play-selected"
+                      className="h-10 px-3 rounded-[2px] bg-gradient-to-b from-amber-400 to-amber-500 text-black font-bold text-xs border border-amber-300 inline-flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none"
+                    >
+                      {selectedAction.label === 'Play' ? <Play className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                      <span>{selectedAction.label}</span>
+                      {selectedAction.cost !== null && (
+                        <span>
+                          (<Credits amount={selectedAction.cost} />)
+                        </span>
+                      )}
+                    </button>
+                  </span>
+                  {selectedAction.onTrashFirst && (
+                    <button
+                      type="button"
+                      onClick={selectedAction.onTrashFirst}
+                      title="Trash installed programs first"
+                      aria-label="Install after trashing installed programs"
+                      className="h-10 px-2 rounded-[2px] bg-amber-950/90 active:bg-amber-900 border border-amber-500/80 text-amber-200 font-bold text-xs inline-flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectCard(null);
+                  onHandExpandedChange(false);
+                }}
+                aria-label="Clear selection"
+                className="h-10 w-8 flex items-center justify-center rounded-[2px] text-slate-400 active:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
+          {selectedAction?.disabled && selectedAction.reason && (
+            <div data-testid="mobile-blocked-reason" className="text-[11px] font-mono text-amber-300/95 leading-snug">
+              {selectedAction.reason}
+            </div>
+          )}
         </div>
         );
       })()}
@@ -309,6 +384,19 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
         <div className="px-2 py-1 border-b border-slate-800/80 bg-[#0b111d] flex flex-col gap-1 empty:hidden">
           {showCorpWindow && <WindowBar state={state} side="corp" onAction={onAction} />}
           {showRunnerWindow && <WindowBar state={state} side="runner" onAction={onAction} />}
+        </div>
+      )}
+
+      {/* Brief tap-to-explain notice when a disabled action pill is tapped */}
+      {disabledHint && (
+        <div
+          data-testid="mobile-disabled-reason"
+          role="status"
+          onClick={() => setDisabledHint(null)}
+          className="px-2.5 py-1 border-b border-amber-600/50 bg-amber-950/50 text-[11px] font-mono text-amber-200 flex items-center justify-between gap-2"
+        >
+          <span className="truncate">{disabledHint}</span>
+          <X className="w-3 h-3 shrink-0 text-amber-400" />
         </div>
       )}
 
@@ -327,43 +415,67 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
       {/* Action Pill Strip (44px thumb buttons in portrait, 36px in short landscape; End/Start stays pinned on right) */}
       <div className={`px-2 ${compact ? 'py-1' : 'py-1.5'} flex items-center gap-1.5`}>
         <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto">
-          {isActiveTurn && side ? (
+          {isActiveTurn && side && gainCreditAction && drawCardAction ? (
             <>
-              <button
-                type="button"
-                onClick={() => onAction({ type: 'GAIN_CREDIT', player: side })}
-                disabled={!seat.can({ type: 'GAIN_CREDIT', player: side })}
-                className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40 ${accentBtn}`}
+              <span
+                className="inline-flex shrink-0"
+                onClick={!canGainCredit ? () => showDisabledReason('+1 Credit', gainCreditReason) : undefined}
               >
-                <CreditIcon className="w-3.5 h-3.5 text-amber-400" /> +1
-              </button>
-              <button
-                type="button"
-                onClick={() => onAction({ type: 'DRAW_CARD', player: side })}
-                disabled={!seat.can({ type: 'DRAW_CARD', player: side })}
-                className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40 ${accentBtn}`}
-              >
-                <Layers className={`w-3.5 h-3.5 ${isCorp ? 'text-cyan-400' : 'text-pink-400'}`} /> Draw
-              </button>
-              {side === 'runner' && state.runner.tags > 0 && (
                 <button
                   type="button"
-                  onClick={() => onAction({ type: 'REMOVE_TAG', player: 'runner' })}
-                  disabled={!seat.can({ type: 'REMOVE_TAG', player: 'runner' })}
-                  className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border border-red-600/80 bg-red-950/80 text-red-200 text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40`}
+                  onClick={() => onAction(gainCreditAction)}
+                  disabled={!canGainCredit}
+                  title={gainCreditReason ?? undefined}
+                  className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40 disabled:pointer-events-none ${accentBtn}`}
                 >
-                  <TagIcon className="w-3.5 h-3.5 text-red-400" /> Untag
+                  <CreditIcon className="w-3.5 h-3.5 text-amber-400" /> +1
                 </button>
+              </span>
+              <span
+                className="inline-flex shrink-0"
+                onClick={!canDrawCard ? () => showDisabledReason('Draw Card', drawCardReason) : undefined}
+              >
+                <button
+                  type="button"
+                  onClick={() => onAction(drawCardAction)}
+                  disabled={!canDrawCard}
+                  title={drawCardReason ?? undefined}
+                  className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40 disabled:pointer-events-none ${accentBtn}`}
+                >
+                  <Layers className={`w-3.5 h-3.5 ${isCorp ? 'text-cyan-400' : 'text-pink-400'}`} /> Draw
+                </button>
+              </span>
+              {side === 'runner' && state.runner.tags > 0 && (
+                <span
+                  className="inline-flex shrink-0"
+                  onClick={!canRemoveTag ? () => showDisabledReason('Remove Tag', removeTagReason) : undefined}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onAction(removeTagAction)}
+                    disabled={!canRemoveTag}
+                    title={removeTagReason ?? undefined}
+                    className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border border-red-600/80 bg-red-950/80 text-red-200 text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40 disabled:pointer-events-none`}
+                  >
+                    <TagIcon className="w-3.5 h-3.5 text-red-400" /> Untag
+                  </button>
+                </span>
               )}
               {side === 'corp' && virusCountersInPlay(state) > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onAction({ type: 'PURGE_VIRUS', player: 'corp' })}
-                  disabled={!seat.can({ type: 'PURGE_VIRUS', player: 'corp' })}
-                  className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40 ${accentBtn}`}
+                <span
+                  className="inline-flex shrink-0"
+                  onClick={!canPurge ? () => showDisabledReason('Purge Viruses', purgeReason) : undefined}
                 >
-                  <VirusIcon className="w-4 h-4 text-lime-400" /> Purge
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => onAction(purgeAction)}
+                    disabled={!canPurge}
+                    title={purgeReason ?? undefined}
+                    className={`${compact ? 'h-9' : 'h-11'} px-2.5 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40 disabled:pointer-events-none ${accentBtn}`}
+                  >
+                    <VirusIcon className="w-4 h-4 text-lime-400" /> Purge
+                  </button>
+                </span>
               )}
             </>
           ) : (
@@ -410,22 +522,28 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
 
         {/* Pinned End / Start Turn CTA (never scrolls off-screen on narrow phones) */}
         {isActiveTurn && endTurnAction && (
-          <button
-            type="button"
-            onClick={() => onAction(endTurnAction)}
-            disabled={!seat.can(endTurnAction)}
-            data-testid="end-turn"
-            className={`${compact ? 'h-9' : 'h-11'} px-3 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 shadow disabled:opacity-40 ${endBtn} ${
-              zeroClicks ? (isCorp ? 'end-turn-pulse end-turn-corp' : 'end-turn-pulse end-turn-runner') : ''
-            }`}
+          <span
+            className="inline-flex shrink-0"
+            onClick={!canEndTurn ? () => showDisabledReason(startingCorpTurn ? 'Start Turn' : 'End Turn', endTurnReason) : undefined}
           >
-            <span>{startingCorpTurn ? 'Start' : 'End'}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+            <button
+              type="button"
+              onClick={() => onAction(endTurnAction)}
+              disabled={!canEndTurn}
+              title={endTurnReason ?? undefined}
+              data-testid="end-turn"
+              className={`${compact ? 'h-9' : 'h-11'} px-3 rounded-[3px] border text-xs font-bold inline-flex items-center gap-1 shrink-0 shadow disabled:opacity-40 disabled:pointer-events-none ${endBtn} ${
+                zeroClicks ? (isCorp ? 'end-turn-pulse end-turn-corp' : 'end-turn-pulse end-turn-runner') : ''
+              }`}
+            >
+              <span>{startingCorpTurn ? 'Start' : 'End'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </span>
         )}
       </div>
 
-      {/* Peeking Hand Tray (tucked ~56px -> expanded ~148px) */}
+      {/* Peeking Hand Tray (tucked ~56px -> expanded ~148px with full top art window) */}
       {side && (
         <div
           data-testid={`hand-dock-${side}`}
@@ -487,15 +605,22 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
                       ? 'text-emerald-300'
                       : 'text-amber-300'
                     : 'text-amber-300';
+                const showArt = handExpanded && !brokenArt.has(card.cardCode);
                 return (
                   <button
                     key={card.instanceId}
                     type="button"
                     data-hand-card
                     onClick={() => handleCardTap(card)}
-                    className={`snap-start shrink-0 w-[104px] ${
-                      handExpanded ? 'h-[98px]' : compact ? 'h-[36px]' : 'h-[44px]'
-                    } p-1.5 rounded-[3px] border text-left flex flex-col justify-between transition-all ${
+                    className={`snap-start shrink-0 ${
+                      handExpanded
+                        ? compact
+                          ? 'w-[106px] h-[112px] p-0 overflow-hidden'
+                          : 'w-[108px] h-[126px] p-0 overflow-hidden'
+                        : compact
+                          ? 'w-[104px] h-[36px] p-1.5'
+                          : 'w-[104px] h-[44px] p-1.5'
+                    } rounded-[3px] border text-left flex flex-col justify-between transition-all ${
                       selected
                         ? 'border-amber-400 ring-1 ring-amber-400 -translate-y-1 bg-[#1b1609]'
                         : isCorp
@@ -503,49 +628,73 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
                           : 'border-pink-800/80 bg-[#170b14]'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-1">
-                      <span
-                        className={`text-[11px] font-bold text-slate-100 leading-tight ${
-                          compact && !handExpanded ? 'truncate' : 'line-clamp-2'
-                        }`}
-                      >
-                        {def.title}
-                      </span>
-                      <div className="flex flex-col items-end gap-0.5 shrink-0">
-                        {liveCost !== null && (
-                          <span className={`px-1 rounded bg-slate-900 border border-slate-700 text-[10px] font-bold leading-tight ${costColor}`}>
-                            {liveCost}¢
+                    {handExpanded ? (
+                      <>
+                        {/* Full top art window matching Netrunner's card illustration band (10%–53% height) */}
+                        <div className={`relative w-full ${compact ? 'h-[52px]' : 'h-[64px]'} shrink-0 bg-slate-950 overflow-hidden border-b border-slate-800/80`}>
+                          {showArt ? (
+                            <img
+                              src={getCardFaceImageUrl(card, state)}
+                              alt=""
+                              loading="lazy"
+                              data-testid="mobile-hand-art"
+                              onError={() => setBrokenArt(prev => new Set(prev).add(card.cardCode))}
+                              className="w-full h-full object-cover object-[50%_18%] scale-[1.06]"
+                            />
+                          ) : (
+                            <div className={`w-full h-full ${isCorp ? 'bg-gradient-to-br from-cyan-950/70 to-slate-950' : 'bg-gradient-to-br from-pink-950/70 to-slate-950'}`} />
+                          )}
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-black/70 to-transparent" />
+                          {liveCost !== null && (
+                            <span className={`absolute top-1 right-1 px-1 rounded bg-slate-950/90 border border-slate-700 text-[10px] font-bold leading-tight shadow ${costColor}`}>
+                              {liveCost}¢
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex-1 min-h-0 p-1.5 flex flex-col justify-between gap-0.5">
+                          <span className="text-[11px] font-bold text-slate-100 leading-tight line-clamp-2">
+                            {def.title}
                           </span>
-                        )}
-                        {!handExpanded && cardTypeIcons.length > 0 && (
-                          <IceTypeIcons
-                            types={cardTypeIcons}
-                            side={typeIconSide}
-                            row
-                            className={compact ? 'text-[5.5px]' : 'text-[6.5px]'}
-                          />
-                        )}
-                      </div>
-                    </div>
-                    {handExpanded && (
-                      <div className="mt-auto space-y-0.5">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className={`text-[10px] font-bold capitalize truncate ${isCorp ? 'text-cyan-300' : 'text-pink-300'}`}>
-                            {def.type_code}
-                            {def.agenda_points ? ` · ${def.advancement_cost ?? 0}/${def.agenda_points}` : ''}
-                          </span>
+                          <div className="flex items-center justify-between gap-1 mt-auto">
+                            <span className={`text-[10px] font-bold capitalize truncate ${isCorp ? 'text-cyan-300' : 'text-pink-300'}`}>
+                              {def.type_code}
+                              {def.agenda_points ? ` · ${def.advancement_cost ?? 0}/${def.agenda_points}` : ''}
+                            </span>
+                            {cardTypeIcons.length > 0 && (
+                              <IceTypeIcons
+                                types={cardTypeIcons}
+                                side={typeIconSide}
+                                row
+                                className="text-[7px] shrink-0"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-start justify-between gap-1">
+                        <span
+                          className={`text-[11px] font-bold text-slate-100 leading-tight ${
+                            compact ? 'truncate' : 'line-clamp-2'
+                          }`}
+                        >
+                          {def.title}
+                        </span>
+                        <div className="flex flex-col items-end gap-0.5 shrink-0">
+                          {liveCost !== null && (
+                            <span className={`px-1 rounded bg-slate-900 border border-slate-700 text-[10px] font-bold leading-tight ${costColor}`}>
+                              {liveCost}¢
+                            </span>
+                          )}
                           {cardTypeIcons.length > 0 && (
                             <IceTypeIcons
                               types={cardTypeIcons}
                               side={typeIconSide}
                               row
-                              className="text-[7px] shrink-0"
+                              className={compact ? 'text-[5.5px]' : 'text-[6.5px]'}
                             />
                           )}
                         </div>
-                        {def.keywords && (
-                          <div className="text-[10px] text-slate-400 truncate">{def.keywords}</div>
-                        )}
                       </div>
                     )}
                   </button>
