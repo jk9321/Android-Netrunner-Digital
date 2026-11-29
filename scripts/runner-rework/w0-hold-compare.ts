@@ -6,7 +6,7 @@
  *
  * One tree: this checkout's src copied, with BASE's `src/ai/corp/hold.ts` beside it as `src/ai/corp/holdBase.ts` (its
  * imports resolve to the tree's own modules, so both answer under the same pricing frame, memo and decision anchor), and
- * the tree's `serverHold` wrapped by name (the hook method of rc1-timing.ts: every caller, hold.ts's own included, goes
+ * the tree's `serverHold` wrapped by name (the hook method of rc1-timing.ts (deleted by W1; at ai-runner-w1 9b13032): every caller, hold.ts's own included, goes
  * through the wrapper). A call is distinct by the board without its log, the server and the options (hold-baseline.ts's
  * key). BASE's answer is asked inside the branch's call frame, after the branch's own answer.
  *

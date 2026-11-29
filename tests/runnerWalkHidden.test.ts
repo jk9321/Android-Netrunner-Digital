@@ -25,7 +25,7 @@ import { POISON, codesOf, permuteUnseen, poisonHidden, seeded, unseenSlots } fro
  *  - The harnesses themselves (a permutation keeps the unseen pool and moves only unseen cards; the poison throws).
  *  - Today's Runner price under the swap test: runScore on the Runner's dealt view of a permuted true board is the same
  *    (the same claim tests/runnerHonestView.test.ts makes for four hand-picked swaps, here on seeded permutations).
- *  - The shared-memo check (S9) with a stub ask: a Runner-view gathering of the prototype's shape (rc1-timing.ts:306-313)
+ *  - The shared-memo check (S9) with a stub ask: a Runner-view gathering of the prototype's shape (rc1-timing.ts:306-313 at ai-runner-w1 9b13032, since deleted)
  *    run on a board in the Corp's frame, then the Corp's serverHold on that board: the whole Hold equal to the one on a
  *    fresh copy. W1 commit 2 swaps the stub for the reading's own gathering.
  * W1 commit 3 adds the three through the play path (view, gathering, walk, worth): the swap (M8), the poison (M9) and the
@@ -90,7 +90,7 @@ describe("today's Runner price under the swap test (rule 10.2.2a)", () => {
 });
 
 describe("S9: the Runner's gathering leaves the Corp's answers on a shared board unmoved", () => {
-  /** The prototype's Runner-view gathering (rc1-timing.ts runnerQuestion): the rezzed ice only, a 'thisRun' start. */
+  /** The prototype's Runner-view gathering (rc1-timing.ts runnerQuestion, at 9b13032): the rezzed ice only, a 'thisRun' start. */
   const stubAsk = (s: GameState, server: string) => {
     const start = walkStart(s, false);
     const rezzed = walkIce(s, start, s.corp.servers[server].ice.filter(c => c.isRezzed));

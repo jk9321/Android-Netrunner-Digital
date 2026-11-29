@@ -11,7 +11,7 @@
  *
  * At each runScore call (M12: runScore's own call, the same state object, the Runner's dealt view):
  *  - the caller kind: deciding (the Runner's own top-level decision), rollout (inside the Runner planner's playouts),
- *    reply (the reply Runner inside the Corp's look-ahead), as rc1-timing.ts classes them;
+ *    reply (the reply Runner inside the Corp's look-ahead), as rc1-timing.ts (deleted; at ai-runner-w1 9b13032) classed them;
  *  - runScore's value, and the reading's worth and outcome (reaches, the line's first step, the end board);
  *  - a difference (rule 3, S7): |worth - runScore| > 1e-9, both -Infinity counted equal; a decision difference where
  *    the ranking group's (the same board object and options within one top-level decision) argmax server, or run
