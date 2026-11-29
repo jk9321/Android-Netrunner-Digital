@@ -323,8 +323,24 @@ export function runEventOptions(cardCode: string, state?: GameState): RunOptions
  * (followChain); left out, the prompt is answered on its own, with a new budget of chained work (withChainWork).
  */
 export function answerPrompt(state: GameState, side: SideCode, memory?: RunnerMemory, synergy = false, at?: ChainAt): GameAction {
-  return at ? answerAt(state, side, memory, synergy, at) : withChainWork(state, w => answerAt(state, side, memory, synergy, w));
+  return at ? legalAnswer(state, side, memory, synergy, at) : withChainWork(state, w => legalAnswer(state, side, memory, synergy, w));
 }
+
+/**
+ * X-04b safety net (rules 1.16.1: a cost not payable in full cannot be paid): an option can stay in `prompt.options` after
+ * its `needs` can no longer be paid, and the engine refuses it ("Computer stuck"). Such an answer is replaced by the best
+ * legal answer by the generic chain (scoredAnswer), or the first legal one if none scores. Legal answers are unchanged.
+ */
+function legalAnswer(state: GameState, side: SideCode, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): GameAction {
+  const chosen = answerAt(state, side, memory, synergy, at);
+  const prompt = activePrompt(state);
+  if (!prompt || chosen?.type !== 'RESOLVE_PROMPT' || isLegalAction(state, chosen)) return chosen;
+  if (illegalAnswerStats.on) illegalAnswerStats.replaced++;
+  return scoredAnswer(state, side, prompt, memory, synergy, at) ?? chosen;
+}
+
+/** Answers the safety net replaced (legalAnswer): counted only when a test turns it on; nothing is logged in play. */
+export const illegalAnswerStats = { on: false, replaced: 0 };
 
 function answerAt(state: GameState, side: SideCode, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): GameAction {
   // The run under way first (follow-up 3): when it separates the answers, it decides, ahead of the per-card blocks; a tie
@@ -566,11 +582,12 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     if (own) return { ...base, choice: own };
   }
 
-  // Manegarm Skunkworks: pay the cheaper way in if the access is worth it, on the scale runScore planned the run with
+  // Manegarm Skunkworks: pay the cheaper way in if the access is worth it, on the scale runScore planned the run with;
+  // only a way payable in full now (X-04b, rules 1.16.1: a second copy still lists the toll the first used up)
   if (side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.cardCode === MANEGARM && state.activeRun) {
     const value = serverValue(state, state.activeRun.server, 0, memory, synergy && tuning.wary);
     const cost: Record<string, number> = { clicks: 2 * runClick(state), pay: spendCost(state, 5) };
-    const ways = prompt.options.filter(o => o.id in cost && cost[o.id] < value).sort((a, b) => cost[a.id] - cost[b.id]);
+    const ways = prompt.options.filter(o => o.id in cost && cost[o.id] < value && isLegalAction(state, { ...base, choice: { kind: 'effect_choice', optionId: o.id } })).sort((a, b) => cost[a.id] - cost[b.id]);
     return { ...base, choice: { kind: 'effect_choice', optionId: ways[0]?.id ?? 'end' } };
   }
 
@@ -660,8 +677,16 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   }
 
   // Everything else: try each answer and keep the best outcome.
+  return scoredAnswer(state, side, prompt, memory, synergy, at) ?? promptAnswers(state, side, synergy)[0];
+}
+
+/**
+ * The generic answer: try each legal answer (promptAnswers) and keep the best outcome; the first legal answer when none
+ * scores (every simulation refused); undefined when the prompt has no legal answer at all.
+ */
+function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): GameAction | undefined {
   const options = promptAnswers(state, side, synergy);
-  let best: GameAction = options[0];
+  let best: GameAction | undefined = options[0];
   let bestScore = -Infinity;
   const skip = bypassSkips(state, side, prompt, memory, synergy);
   const simulated = side === 'corp' ? runAfters.get(state) : undefined;
