@@ -552,6 +552,10 @@ function runCredits(state: GameState, start: WalkStart): { hosted: number; steal
   return { hosted: sum((c, stealth) => !stealth && !!getCardScript(c.cardCode)?.paysDuringRuns), stealth: sum((_, stealth) => stealth) };
 }
 
+/** The rig indexes the run under way trashes as it ends (trashAtRunEnd: Mayfly used, "When this run ends, trash this program"): a later use costs no second trash (W2 bar 6). */
+const runMayfly = (state: GameState, start: WalkStart): number[] =>
+  state.activeRun && !start.runnerTurn ? start.rig.flatMap((c, i) => (state.activeRun!.trashAtRunEnd.includes(c.instanceId) ? [i] : [])) : [];
+
 /**
  * The walk's first state on the Runner's turn: `clicks` for the turn, the rest from the board at its start. From the rest
  * of a turn (a start not `fresh`), the turn's first basic draw is taken if it was (5.2.7c; WalkBoard.firstDraw).
@@ -572,7 +576,7 @@ export function firstState(state: GameState, start: WalkStart, clicks: number, c
     gone: [],
     up: [],
     spike: false,
-    mayfly: [],
+    mayfly: runMayfly(state, start),
     bp: 0,
     trashed: [],
     moved: false,

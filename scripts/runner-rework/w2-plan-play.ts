@@ -15,9 +15,13 @@
  *              this board and counted from there (a re-plan)
  *   tie        a difference with no change, the step taken worth the planned one within 1e-9 (each step's board
  *              asked again: the walk's worth from it, reader 3's run term)
+ *   better     a difference with no change, the step taken worth more than the planned one by more than 1e-9 (the
+ *              plan was not the walk's best from this board)
  *   departure  a difference with no change, the step taken worth less than the planned one by more than 1e-9 (bar 6:
  *              0 unexplained)
  *   gap        the translator has no action for the plan's step
+ *   (worth: the step's board terms plus the run term from the board it leaves, as reader 3 prices an answer; RUN_TERM_ONLY=1
+ *   reads the run term alone, the first reading)
  * Unrezzed ice met, then rezzed (the second class): the run is counted from the re-plan after the rez.
  * Also: reader 3's run term past its bound (inRunStats.deep, "today's" 0.8 term) and the in-run readers' refusals and
  * gaps, per pool.
@@ -39,7 +43,7 @@ import { tuning } from '../../src/ai/synergy';
 import { inRunOptions, inRunStats, runRest } from '../../src/ai/runner/inRun';
 import { runLine } from '../../src/ai/runner/runLine';
 import { translate, type LineAt } from '../../src/ai/runner/walkTranslate';
-import { simulate } from '../../src/ai/prompts';
+import { simulate, walkBoardTerms } from '../../src/ai/prompts';
 
 for (const kv of `${process.env.ARGS ?? ''} ${process.argv.slice(2).join(' ')}`.split(/\s+/).filter(x => x.includes('='))) {
   const [k, v] = kv.split('=');
@@ -52,6 +56,10 @@ const MAX_STEPS = Number(process.env.MAX_STEPS ?? 6000);
 const RECORDS = (process.env.RECORDS ?? '45794820047,45800011213').split(',');
 const SAMPLES = Number(process.env.SAMPLES ?? 20);
 const EPS = 1e-9;
+/** The first reading's measure (the run term alone), kept to read the two side by side. */
+const RUN_TERM_ONLY = process.env.RUN_TERM_ONLY === '1';
+/** `T:server`: every Runner decision of that run printed (a departure's board read). */
+const TRACE = process.env.TRACE ?? '';
 const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
 type Deal = { seed: number; corpDeck: string; runnerDeck: string };
 const DECK_POOL = [...ALL_DECKS, ...NRDB_TEST_DECKS];
@@ -68,6 +76,8 @@ interface Plan {
   server: string;
   at: LineAt;
   sig: { rez: string; corp: number };
+  /** The Runner's pool and clicks at the plan (a departure's board read: the walk asked again with them). */
+  at0: { credits: number; clicks: number };
   corpChoice: boolean;
   /** Counted: every ice known at the plan (the run's start, or the re-plan after a rez). */
   counted: boolean;
@@ -83,11 +93,51 @@ function sameAction(a: GameAction | undefined, b: GameAction | null | undefined)
   return !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** The walk's worth from the board a step leaves (reader 3's run term; the run over: 0). */
-function worthAfter(s: GameState, a: GameAction, memory: any, wary: boolean): number {
+/**
+ * A step's worth as reader 3 prices an answer (prompts.ts walkAnswers, inRun.ts rest): the board terms the step itself
+ * moves (walkBoardTerms: what it pays, loses, takes) plus the walk's worth from the board it leaves (the run term; the
+ * run over: 0). The run term alone leaves out the step's own price (a click, a Botulus counter, the damage let through),
+ * so it ranks a step that pays now below one that pays inside the board it leaves (bar 6's first reading, 22:10Z).
+ */
+function worthSplit(s: GameState, a: GameAction, memory: any, wary: boolean): [number, number] {
   const next = simulate(s, a);
-  if (!next) return -Infinity;
-  return runRest(next, memory, wary) ?? 0;
+  if (!next) return [-Infinity, 0];
+  return [walkBoardTerms(next) - walkBoardTerms(s), runRest(next, memory, wary) ?? 0];
+}
+function worthAfter(s: GameState, a: GameAction, memory: any, wary: boolean): number {
+  const [terms, rest] = worthSplit(s, a, memory, wary);
+  return RUN_TERM_ONLY ? rest : terms + rest;
+}
+
+/** A departure's board read (each departure is read with its sample board): the walk asked again here, the cards, the prompt. */
+function detail(s: GameState, took: GameAction, planned: GameAction, plan: Plan, memory: any, wary: boolean) {
+  const code = (a: any) => {
+    const id = a?.cardInstanceId ?? a?.breakerInstanceId;
+    if (!id) return undefined;
+    const all = [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources, ...Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root])];
+    return all.find((c: any) => c.instanceId === id)?.cardCode;
+  };
+  const p: any = activePrompt(s);
+  const now = runLine(s, plan.server, inRunOptions(s, memory, wary));
+  const t = now.refused ? null : translate(s, getLegalActions(s, 'runner'), { line: [...now.line], rig: now.rig, plans: now.plans });
+  const short = (x: unknown) => JSON.stringify(x)?.slice(0, 400);
+  // The walk asked here again with the plan's pool and clicks: a step that moves back to the plan's names the price read at the ask
+  const asAt0 = { ...s, runner: { ...s.runner, credits: plan.at0.credits, clicks: plan.at0.clicks } };
+  const then = runLine(asAt0, plan.server, inRunOptions(asAt0, memory, wary));
+  const thenStep = then.refused ? then.refused : short(then.line[0]);
+  return {
+    tookCard: code(took),
+    plannedCard: code(planned),
+    prompt: p ? { source: p.source, options: (p.options ?? []).map((o: any) => o.id ?? o.optionId ?? o.label) } : null,
+    fresh: now.refused ? { refused: now.refused } : { worth: now.worth, action: t?.action, step: short(t?.step), line: short(now.line) },
+    planLine: short(plan.at.line),
+    at0: plan.at0,
+    freshAtPlanPool: thenStep,
+    split: { took: worthSplit(s, took, memory, wary), planned: worthSplit(s, planned, memory, wary) },
+    credits: s.runner.credits,
+    clicks: s.runner.clicks,
+    grip: s.runner.grip.length,
+  };
 }
 
 function playDeal(pool: string, d: Deal) {
@@ -117,7 +167,7 @@ function playDeal(pool: string, d: Deal) {
         const a = runLine(s, run.server, inRunOptions(s, memory, wary));
         if (a.refused) return null;
         if (why) bump(`replan:${why}`);
-        return { key, server: run.server, at: { line: [...a.line], rig: a.rig, plans: a.plans }, sig: signature(s, run.server), corpChoice: false, counted: allKnown(s, run.server) } as Plan;
+        return { key, server: run.server, at: { line: [...a.line], rig: a.rig, plans: a.plans }, sig: signature(s, run.server), at0: { credits: s.runner.credits, clicks: s.runner.clicks }, corpChoice: false, counted: allKnown(s, run.server) } as Plan;
       };
       if (!plan || plan.key !== key) {
         plan = replan(null);
@@ -139,8 +189,11 @@ function playDeal(pool: string, d: Deal) {
       }
     }
     const corpPrompt = !!prompt && prompt.side === 'corp' && !!run;
+    const logAt = s.log.length;
     if (!g.step()) break;
     const took = g.last;
+    if (TRACE && inRun && TRACE === `${s.turnNumber}:${run.server}`)
+      out({ kind: 'trace', credits: s.runner.credits, clicks: s.runner.clicks, grip: s.runner.grip.length, prompt: (prompt as any)?.source, took, expected: expected?.action, step: JSON.stringify(expected?.step ?? null).slice(0, 200), line: JSON.stringify(plan?.at.line ?? null).slice(0, 300), log: g.state.log.slice(logAt).map(l => l.message) });
     if (corpPrompt && plan) plan.corpChoice = true;
     if (inRun && plan && expected && took) {
       if (sameAction(took, expected.action)) {
@@ -150,10 +203,10 @@ function playDeal(pool: string, d: Deal) {
       } else if (plan.counted) {
         const wt = worthAfter(s, took, memory, wary);
         const we = worthAfter(s, expected.action, memory, wary);
-        const cls = wt < we - EPS ? 'departure' : 'tie';
+        const cls = wt < we - EPS ? 'departure' : wt > we + EPS ? 'better' : 'tie';
         bump(cls);
         if (cls === 'departure' && samples.length < SAMPLES)
-          samples.push({ pool, seed: d.seed, T: s.turnNumber, server: plan.server, took, planned: expected.action, step: expected.step, wt, we, ice: s.corp.servers[plan.server]?.ice.map(c => `${c.cardCode}${c.isRezzed ? '' : '*'}`) });
+          samples.push({ pool, seed: d.seed, T: s.turnNumber, server: plan.server, took, planned: expected.action, step: expected.step, wt, we, ice: s.corp.servers[plan.server]?.ice.map(c => `${c.cardCode}${c.isRezzed ? '' : '*'}`), ...detail(s, took, expected.action, plan, memory, wary) });
         // read again at the next decision (the agent re-asks; so does the plan)
         plan.stale = true;
       }

@@ -6,7 +6,7 @@
  * cannot lose or spend credits from your credit pool"; the engine's loseCredits and spendablePool).
  */
 import { describe, expect, it } from 'vitest';
-import { createCardInstance, type GameState } from '../src/core';
+import { createCardInstance, executeAction, getLegalActions, type GameAction, type GameState } from '../src/core';
 import { readFileSync } from 'node:fs';
 import { addCounters } from '../src/core/engine/cardEffects';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
@@ -228,5 +228,42 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
       const s = JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8'));
       for (const [id, v] of Object.entries(row)) expect(asSide('runner', () => serverValue(s, id, 0, undefined, true)), `${f} ${id}`).toBe(v);
     }
+  });
+});
+
+/**
+ * R-C1 W2 bar 6 (nrdb deals 1361 and 1621): Mayfly (30032, "Interface -> 1 credit: Break 1 subroutine. When this run
+ * ends, trash this program.") used once this run is trashed as the run ends whatever the Runner does next, so the walk
+ * asked again mid-encounter prices no second trash for its next break (corp/hold.ts runMayfly reads the engine's
+ * trashAtRunEnd). Event Horizon (36058) on HQ, its first subroutine broken with Mayfly: the second ("End the run unless
+ * the Runner pays 3") is broken for 1 credit, not paid for 3 (deal 1361's misplay: 1 + 3 credits and Mayfly lost all the same).
+ */
+describe('R-C1 W2 bar 6: Mayfly used this run costs no second trash', () => {
+  function horizon(): GameState {
+    let s = newGame(1);
+    startRunnerTurn(s);
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    installIceForTest(s, '36058', 'hq');
+    const mayfly = installProgramForTest(s, '30032');
+    s.runner.credits = 6;
+    s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' } as GameAction);
+    for (let k = 0; k < 6 && !s.activeRun?.encounter; k++) s = executeAction(s, getLegalActions(s, 'runner').find(a => a.type === 'CONTINUE_RUN')!);
+    const brk = getLegalActions(s, 'runner').find(a => a.type === 'BREAK_SUBROUTINE' && a.breakerInstanceId === mayfly && a.subroutineIndices.length === 1 && a.subroutineIndices[0] === 0)!;
+    return executeAction(s, brk);
+  }
+
+  it('the board: sub 0 broken by Mayfly, Mayfly on the run-end trash list, 5 credits left', () => {
+    const s = horizon();
+    expect(s.activeRun?.encounter?.broken).toEqual([true, false]);
+    expect(s.activeRun?.trashAtRunEnd).toHaveLength(1);
+    expect(s.runner.credits).toBe(5);
+  });
+
+  it("the walk asked here breaks the second subroutine with Mayfly", () => {
+    const s = horizon();
+    const a = honest(() => runLine(s, 'hq', {}));
+    expect(a.refused).toBeFalsy();
+    const step = a.line.find(st => st.kind === 'break');
+    expect(step && step.kind === 'break' ? step.broken : []).toContain(1);
   });
 });
