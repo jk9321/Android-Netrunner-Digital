@@ -7,9 +7,10 @@ import { findCardAnywhere, findInstalledCorpCard, removeCard, revealInHand } fro
 import { accessOutsideRun } from '../../../engine/actions/run';
 import { runnerInstallBlocker } from '../../../engine/actions/install';
 import { trashInstalledRunnerCard } from '../../../engine/damage';
-import { derez } from '../../../engine/cardEffects';
+import { derez, installedIce } from '../../../engine/cardEffects';
 import { isIcebreaker } from '../../../engine/ice';
 import { CardScript, EffectContext } from '../../types';
+import { getCardScript } from '../../index';
 import { installRunnerHostChoice, installableRunnerCards } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
 import { isSelf, keywords } from './helpers';
@@ -188,6 +189,12 @@ export const gamedragon: CardScript = {
 // Madani: click: Host any number of programs from your grip faceup on this hardware.
 // Once per turn -> 0 credits: Install 1 hosted program (paying its install cost).
 const madaniTargets = (state: GameState, card: CardInstance) => installableRunnerCards(state, card.hostedCards ?? []);
+// Installable without trashing anything first: a trojan (Chromatophores, Botulus) is checked against each installed ice
+// as its host, not with no host, which always fails and is not a memory problem (rules 1.13.6c)
+const fitsWithoutTrashing = (state: GameState, c: CardInstance) =>
+  getCardScript(c.cardCode)?.installsOnIce
+    ? installedIce(state).some(ice => !runnerInstallBlocker(state, c, ice.instanceId))
+    : !runnerInstallBlocker(state, c);
 
 const madaniFlow = prompts({
   host_programs: cards(({ state, card }, a) => {
@@ -220,7 +227,7 @@ export const madani: CardScript = {
       canUse: ({ state, card }) => (madaniTargets(state, card).length > 0 ? null : 'No hosted program can be installed'),
       // Once used, a program must be installed; if none fits, installed programs must be trashed first (rules 8.5.6c)
       warning: ({ state, card }) =>
-        madaniTargets(state, card).every(c => runnerInstallBlocker(state, c))
+        !madaniTargets(state, card).some(c => fitsWithoutTrashing(state, c))
           ? 'No hosted program fits your free memory: you will have to trash installed programs to install one'
           : null,
       resolve: ctx =>

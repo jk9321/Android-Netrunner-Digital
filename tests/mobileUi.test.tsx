@@ -236,6 +236,7 @@ describe('MobileThumbCockpit & MobileBottomSheet', () => {
     expect(tuckedHtml).toContain('data-testid="end-turn"');
     expect(tuckedHtml).not.toContain('data-testid="mobile-abilities-chip"');
     expect(tuckedHtml).not.toContain('data-testid="mobile-selected-card-bar"');
+    expect(tuckedHtml).not.toContain('data-testid="mobile-hand-art"');
 
     const expandedHtml = renderToStaticMarkup(
       <SeatContext.Provider value={ctl.seat}>
@@ -261,12 +262,47 @@ describe('MobileThumbCockpit & MobileBottomSheet', () => {
         />
       </SeatContext.Provider>,
     );
-    expect(expandedHtml).toContain('h-[98px]');
+    expect(expandedHtml).toContain('h-[126px]');
+    expect(expandedHtml).toContain('data-testid="mobile-hand-art"');
     expect(expandedHtml).toContain('Tuck');
     expect(expandedHtml).toContain('data-testid="mobile-selected-card-bar"');
     expect(expandedHtml).toContain('data-testid="mobile-play-selected"');
     expect(expandedHtml).toContain('data-testid="mobile-abilities-chip"');
     expect(expandedHtml).toContain(cardDef(firstCard).title);
+
+    // Disabled selected-card action surfaces the seat's blocked reason inline
+    const blockedSeat = {
+      ...ctl.seat,
+      legal: [],
+      can: () => false,
+      reason: () => 'Not enough credits (need 5)',
+    };
+    const blockedHtml = renderToStaticMarkup(
+      <SeatContext.Provider value={blockedSeat}>
+        <MobileThumbCockpit
+          state={ctl.gameState}
+          side="runner"
+          canAct
+          handCards={ctl.gameState.runner.grip}
+          handSizeLimit={ctl.gameState.runner.handSizeLimit}
+          selectedCardId={firstCard.instanceId}
+          onSelectCard={() => {}}
+          onInspect={() => {}}
+          onAction={() => {}}
+          handExpanded
+          onHandExpandedChange={() => {}}
+          abilityCount={0}
+          onOpenAbilities={() => {}}
+          onOpenLog={() => {}}
+          hasUnreadLog={false}
+          onOpenCorpInstall={() => {}}
+          runnerFlow={idleRunnerFlow}
+          aiThinking={false}
+        />
+      </SeatContext.Provider>,
+    );
+    expect(blockedHtml).toContain('data-testid="mobile-blocked-reason"');
+    expect(blockedHtml).toContain('Not enough credits (need 5)');
   });
 
   it('MobileBottomSheet handles closed, open, and peek states cleanly in SSR', () => {

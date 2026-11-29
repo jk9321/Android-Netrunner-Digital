@@ -103,3 +103,86 @@ test('auto fit shrinks cards to avoid scrolling and can be switched off', async 
 
   expect(errors).toEqual([]);
 });
+
+// Resolution-scaled cards start larger on 1080p than 768p, and wide desktop screens (1400px+)
+// lay out the Runner rig on one row so Corp ice stacks stay full-size without shrinking early
+test('cards start larger on 1080p with a single-row rig, while narrower screens keep the two-row rig', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', err => errors.push(err.message));
+  await page.route(/^https?:\/\/(?!localhost)/, route => route.abort());
+  await page.setViewportSize({ width: 1920, height: 1080 });
+
+  await page.goto('/');
+  await page.getByTestId('mode-computer').click();
+  await page.getByTestId('opponent-ai-corp').click();
+  await page.getByTestId('start-game').click();
+  await page.getByRole('button', { name: 'Keep hand' }).click({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: '+1 Credit' })).toBeEnabled({ timeout: 60_000 });
+
+  // Seed 2 ice on HQ, 1 card in each Runner rig bucket, and 4 hosted cards on Hardware (like Madani)
+  // so both boards are active and we verify hosted stacks don't grow vertically and crush Corp space
+  await page.evaluate(() => {
+    const key = 'netrunner.savedGame.v1';
+    const saved = JSON.parse(window.localStorage.getItem(key)!);
+    const { corp, runner } = saved.state;
+    corp.servers.hq.ice = [];
+    for (let i = 0; i < 2 && corp.rd.length > 0; i++) {
+      const ice = corp.rd.pop();
+      Object.assign(ice, { cardCode: '30072', isRezzed: true, faceUp: true });
+      corp.servers.hq.ice.push(ice);
+    }
+    for (const bucket of [runner.rig.programs, runner.rig.hardware, runner.rig.resources]) {
+      if (bucket.length === 0 && runner.stack.length > 0) bucket.push(runner.stack.pop());
+    }
+    const host = runner.rig.hardware[0];
+    if (host) {
+      host.hostedCards = [];
+      for (let i = 0; i < 4 && runner.stack.length > 0; i++) {
+        host.hostedCards.push(runner.stack.pop());
+      }
+    }
+    window.localStorage.setItem(key, JSON.stringify(saved));
+  });
+  await page.reload();
+  await expect(page.getByRole('button', { name: '+1 Credit' })).toBeEnabled({ timeout: 30_000 });
+
+  const waitSettled = async () => {
+    await expect
+      .poll(() => page.locator('[data-testid=auto-fit-area]').evaluateAll(els => els.every(el => el.getAnimations().length === 0)))
+      .toBe(true);
+  };
+  await waitSettled();
+
+  const cardWidth = () => page.locator('[data-testid=auto-fit-area] .card-fit').first().evaluate(el => el.getBoundingClientRect().width);
+  const rigTops = () =>
+    Promise.all([
+      page.getByTestId('rig-scroll-programs').evaluate(el => el.getBoundingClientRect().top),
+      page.getByTestId('rig-scroll-hardware').evaluate(el => el.getBoundingClientRect().top),
+      page.getByTestId('rig-scroll-resources').evaluate(el => el.getBoundingClientRect().top),
+    ]);
+
+  // At 1920x1080: cards stay large (~110px+ even with 2 ice + 4 hosted cards on Hardware) and all 3 rig buckets sit on one row
+  const wideCardW = await cardWidth();
+  expect(wideCardW).toBeGreaterThan(105);
+  const [progTopWide, hwTopWide, resTopWide] = await rigTops();
+  expect(Math.abs(progTopWide - hwTopWide)).toBeLessThan(4);
+  expect(Math.abs(hwTopWide - resTopWide)).toBeLessThan(4);
+
+  // The 4 hosted cards form a 2x2 grid that stays flush with the host card's height
+  const hostMetrics = await page.locator('[data-testid^="hosted-on-"]').first().evaluate(el => {
+    const hostCard = el.querySelector('.card-fit')!.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return { hostHeight: hostCard.height, groupHeight: box.height };
+  });
+  expect(hostMetrics.groupHeight).toBeLessThanOrEqual(hostMetrics.hostHeight + 4);
+
+  // Shrink viewport to 1366x768: cards scale down and the rig falls back to the 2-row layout
+  await page.setViewportSize({ width: 1366, height: 768 });
+  // Wait for ResizeObserver -> rAF auto-fit -> CSS glide to shrink cards (don't read on frame 0 before the glide starts)
+  await expect.poll(cardWidth).toBeLessThan(wideCardW - 20);
+  await waitSettled();
+  const [progTopNarrow, hwTopNarrow] = await rigTops();
+  expect(hwTopNarrow).toBeGreaterThan(progTopNarrow + 40);
+
+  expect(errors).toEqual([]);
+});

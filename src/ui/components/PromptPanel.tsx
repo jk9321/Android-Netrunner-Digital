@@ -693,7 +693,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
     return (
       <div
         data-testid="prompt-panel"
-        className={`${embeddedInSheet ? 'min-h-0' : 'shrink min-h-[min(48vh,calc(100%-8rem))]'} flex flex-col bg-[#090d15] border-2 ${accent} rounded-[2px] shadow-2xl font-mono overflow-hidden ${className}`}
+        className={`min-h-0 flex flex-col bg-[#090d15] border-2 ${accent} rounded-[2px] shadow-2xl font-mono overflow-hidden ${className}`}
       >
         {!embeddedInSheet && runContext && (
           <div className="px-3 py-1 bg-[#140a16] border-b border-pink-900/50 flex items-center justify-between gap-2 text-[11px] font-mono shrink-0">
