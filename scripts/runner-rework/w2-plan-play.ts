@@ -109,7 +109,6 @@ function playDeal(pool: string, d: Deal) {
     const side = actingSide(s);
     const inRun = !!run && !run.breached && !run.isSuccessful && run.phase !== 'access' && side === 'runner';
     let expected: { action: GameAction; step: any } | undefined;
-    let legal: GameAction[] = [];
     const memory = runner.memory;
     const wary = !!runner.synergy && tuning.wary;
     if (inRun) {
@@ -133,7 +132,7 @@ function playDeal(pool: string, d: Deal) {
         }
       }
       if (plan) {
-        legal = getLegalActions(s, 'runner');
+        const legal = getLegalActions(s, 'runner');
         const t = translate(s, legal, plan.at);
         expected = t ? { action: t.action, step: t.step } : undefined;
         if (plan.counted && !t) bump('gap');
