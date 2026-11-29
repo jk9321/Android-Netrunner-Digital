@@ -164,9 +164,10 @@ describe('fix 4: a bypass is gone once the encounter is past its beginning (Walk
     expect([s.activeRun?.icePosition, s.activeRun?.encounter?.onEncounterPending, activePrompt(s)]).toEqual([1, false, undefined]);
     expect(runTruth(s, 'remote1')).toBe('getsIn');
     expect(stands(s, 'remote1')).toBe('in');
-    // The gathered bypass list: the inner Lamplighter, not the encountered one
-    const inner = s.corp.servers.remote1.ice[0].instanceId;
-    expect(gathered(s, 'remote1')[0].sets.map(x => x.skipped)).toEqual([[inner]]);
+    // Gathered (R-C1 W0b commit 1: the bypass is an option of the walk): Laser Pointer's one mode fits both Lamplighters,
+    // and the encountered one is past its beginning, so the walk offers it there no bypass (WalkIce.begun, 6.5.8b)
+    const q = gathered(s, 'remote1')[0];
+    expect([q.sets.map(x => x.fits), q.ice.map(c => !!c.begun)]).toEqual([[[1, 1]], [false, true]]);
   });
 });
 
@@ -176,9 +177,9 @@ describe('fix 3: the encounter\'s boosts stay with the encountered ice (3.9.5b)'
   // (35021: "Whenever you encounter a piece of ice, if the Corp has 15 or more, you may trash this resource to bypass that
   // ice."), the Corp at $20, the Runner at $5: Fransofia declined on the outer Pharos, Cleaver boosted twice and both
   // "End the run" broken, $0 left. The inner Pharos is met in an encounter of its own: its plans and its price for the
-  // bypass ranking are the board's without this encounter's boosts. No verdict flips on this board (the engine gets in by
-  // trashing Fransofia on the inner one; the walk does not model that bypass because runBypasses keeps a rig bypass only
-  // where it saves more than its price: found row 88, red team M4, not bundle H), so the test states the gathering.
+  // bypass fit are the board's without this encounter's boosts. The engine gets in by trashing Fransofia on the inner one;
+  // before R-C1 W0b the walk did not model that bypass (runBypasses kept a rig bypass only where it saved more than its
+  // price: found row 88, red team M4); since W0b commit 1 the bypass is an option of the walk and the run stands "in".
   const boosted = () => {
     const s0 = board(st => {
       installIceForTest(st, C.PHAROS, 'remote1', true);
@@ -205,10 +206,17 @@ describe('fix 3: the encounter\'s boosts stay with the encountered ice (3.9.5b)'
     // What the walk gathers for the inner Pharos is the same with the boosts as with them taken off
     const unboosted = structuredClone(s);
     unboosted.activeRun!.encounter!.boosts = {};
-    const innerOf = (q: RunQuestion) => [Object.entries(q.board!.plans).filter(([k]) => k.startsWith(`${inner.instanceId}|`)), q.sets.map(x => x.skipped)];
+    const innerOf = (q: RunQuestion) => [Object.entries(q.board!.plans).filter(([k]) => k.startsWith(`${inner.instanceId}|`)), q.sets.map(x => x.fits)];
     expect(gathered(s, 'remote1').map(innerOf)).toEqual(gathered(unboosted, 'remote1').map(innerOf));
     // Cleaver's plan for the inner Pharos's two "End the run": 2 boosts (4) and a break (1)
     expect(gathered(s, 'remote1')[0].board!.plans[`${inner.instanceId}|2||`].map(p => p.credits)).toEqual([5]);
+  });
+  // R-C1 W0b commit 1, class 1 (the rig's bypass, row 88a): Fransofia's condition is the Corp's credits now ($20), its use
+  // a trash of the card; trashed on the inner Pharos, the Runner gets in with $0, as the engine does
+  it('Fransofia on the inner Pharos: the walk stands "in", as the engine gets in', { timeout: T }, () => {
+    const s = boosted();
+    expect([runTruth(s, 'remote1'), stands(s, 'remote1')]).toEqual(['getsIn', 'in']);
+    expect(gathered(s, 'remote1')[0].board!.bypasses).toEqual([{ idx: 1, modes: [{ met: true, counter: undefined, once: undefined, free: true, spent: true }] }]);
   });
 });
 

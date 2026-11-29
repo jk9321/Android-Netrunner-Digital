@@ -55,6 +55,42 @@ describe('the golden boards (leg 1c)', () => {
   // A / (A + S + U), so the run scores 17.1517 rather than 20.6809. The advanced card's odds, the board and every other
   // board and twin are unchanged; the file is not edited.
   const B4B_TWIN: Record<string, Record<string, number>> = { 'Manegarm Skunkworks / rezzed, clicks cover it': { runScore: 17.1517 } };
+  // R-C1 W0b commit 1, class 1 (brief rc1-w0b-walk-misreads.md rev 1, row 88a, cut row 13): the hold count takes a rig
+  // bypass as an option of its walk with its true spends, and adds no bypass price (a worth) to `need`. On the boards with
+  // a bypass card that fits the server's ice, serverHold's and serverHoldNextTurn's `need` moves to the walk's credits
+  // (Laser Pointer, Fransofia at 15, Malandragem's counter: 0, the bypass costs no credits; Curupira with 3 counters: one
+  // barrier bypassed, 3; with 6: both, 0); `holds`, `budget` and `rez` stay, and so does every other reader and board.
+  // The once-per-turn flag set: the next turn has the use again (0), this turn not (unchanged). The file is not edited.
+  const W0B: Record<'readers' | 'twin', Record<string, number>> = {
+    readers: {
+      'Malandragem / counter, strength 3 ice, flag unset': 0,
+      'Curupira / 3 counters': 3,
+      'Curupira / 6 counters': 0,
+      'Laser Pointer / AP ice': 0,
+      'Laser Pointer / destroyer ice': 0,
+      'Laser Pointer / observer ice': 0,
+      'Fransofia Ward / Corp 15 credits': 0,
+    },
+    twin: {
+      'Malandragem / counter, its once-per-turn flag set': 0,
+      'Malandragem / counter, ice of strength 4 (does not fit)': 0,
+      'Curupira / 2 counters': 3,
+      'Curupira / 6 counters': 3,
+      'Laser Pointer / none ice': 0,
+      'Fransofia Ward / Corp 14 credits': 0,
+    },
+  };
+  /** The flag-set board's next turn only (its own turn has the use spent). */
+  const W0B_NEXT_ONLY: Record<string, number> = { 'Malandragem / counter, its once-per-turn flag set': 0 };
+  const w0b = (part: 'readers' | 'twin', name: string, r: Record<string, any>) => {
+    const need = W0B[part][name];
+    const next = part === 'readers' ? W0B_NEXT_ONLY[name] : undefined;
+    if (need === undefined && next === undefined) return r;
+    const out = { ...r };
+    if (need !== undefined) out.serverHold = { ...r.serverHold, need };
+    out.serverHoldNextTurn = { ...r.serverHoldNextTurn, need: need ?? next };
+    return out;
+  };
   const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
   const B3B = (readers: Record<string, any>) => {
     if (!('trojanHostValue' in readers)) return readers;
@@ -73,9 +109,16 @@ describe('the golden boards (leg 1c)', () => {
       got.readers = lessDraws(got.readers);
       got.twin = lessDraws(got.twin);
       expect(got.board).toEqual(want.board);
-      expect(got.readers).toEqual({ ...B3B(want.readers), ...F108[`${want.case} / ${want.branch}`] });
-      expect(got.twin).toEqual({ ...B3B(want.twin), ...B4B_TWIN[`${want.case} / ${want.branch}`] });
-      expect(got.live).toEqual(B3BLive(want.live));
+      const name = `${want.case} / ${want.branch}`;
+      const readers = w0b('readers', name, { ...B3B(want.readers), ...F108[name] });
+      const twin = w0b('twin', name, { ...B3B(want.twin), ...B4B_TWIN[name] });
+      expect(got.readers).toEqual(readers);
+      expect(got.twin).toEqual(twin);
+      // W0b: where the moved needs make the board and its twin read alike (or apart), serverHold leaves (or joins) the
+      // live readers, by the file's own rule (a reader whose output differs from its twin's)
+      const moved = (k: string) => k === 'serverHold' || k === 'serverHoldNextTurn';
+      const w0bLive = Object.keys(readers).filter(k => (moved(k) ? JSON.stringify(readers[k]) !== JSON.stringify(twin[k]) : B3BLive(want.live).includes(k)));
+      expect(got.live).toEqual(W0B.readers[name] !== undefined || W0B.twin[name] !== undefined ? w0bLive : B3BLive(want.live));
     });
   }
 

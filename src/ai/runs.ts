@@ -861,6 +861,29 @@ export function bypassesAhead(state: GameState, inner: CardInstance[], encounter
   return runBypasses(state, run.server, options, { ice: [...inner].reverse(), encounters }).ids;
 }
 
+/**
+ * The run under way's first-ice uses, for the walk (R-C1 W0b commit 1), where bypassesAhead reads them (plan.bypass): the
+ * run's event declares bypassFirst (S-Dobrado: "The first time you encounter a piece of ice during that run, bypass it",
+ * a rule of the run, `forced`; at threat 4 the second encounter for a click, an option), or its run effects include an
+ * Alarm Clock (the first encounter for 2 clicks, an option). `at`: the run's encounter count with that encounter counted
+ * (the engine's RunFlag.encounters, bumped as each encounter begins).
+ */
+export function runFirstIceUses(state: GameState): { at: number; clicks: number; forced: boolean }[] {
+  const run = state.activeRun;
+  if (!plan().bypass || !run) return [];
+  const out: { at: number; clicks: number; forced: boolean }[] = [];
+  const first = runFactsOf(run.eventCode)?.firstIce;
+  if (first?.option === 'bypassFirst') {
+    out.push({ at: 1, clicks: first.clicks, forced: true });
+    if (first.next && meets(state, first.next.when)) out.push({ at: 2, clicks: first.next.clicks, forced: false });
+  }
+  for (const r of run.runEffects) {
+    const f = runFactsOf(findRigCard(state, r.instanceId)?.cardCode)?.firstIce;
+    if (f?.option === 'alarmClock') out.push({ at: 1, clicks: f.clicks, forced: false });
+  }
+  return out;
+}
+
 function findRigCard(state: GameState, id: string): CardInstance | undefined {
   return [...state.runner.rig.hardware, ...state.runner.rig.programs, ...state.runner.rig.resources].find(c => c.instanceId === id);
 }

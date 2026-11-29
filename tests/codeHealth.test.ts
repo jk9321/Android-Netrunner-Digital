@@ -573,6 +573,15 @@ describe('AI code health (audit guards)', () => {
     expect(readers).toEqual(['corp/candidates.ts', 'corp/lines.ts', 'corp/placement.ts', 'corp/rez.ts', 'corp/rezMoney.ts']);
   });
 
+  // R-C1 W0b commit 1 (brief rev 1, row 88a; Gemini check: no Runner price in the traversal): the walk reads the bypass
+  // as an option with its true spends, so hold.ts imports none of the Runner's prices or the old bypass pickers
+  it('keeps the Runner\'s prices and bypass pickers out of corp/hold.ts (R-C1 W0b)', () => {
+    const imported = [...aiText('corp/hold.ts').matchAll(/^import [^;]*?\{([^}]*)\}/gm)].flatMap(m => m[1].split(',').map(x => x.trim().replace(/^type /, '')));
+    const PRICES = ['runBypasses', 'bypassesAhead', 'iceCost', 'iceCreditNeed', 'counterWorthOf', 'runClick', 'spendCost'];
+    expect(imported.filter(x => PRICES.includes(x))).toEqual([]);
+    expect(imported).toContain('bypassModes');
+  });
+
   // Valuation V-A (brief-stage-va-owners.md rev 2, ruling 8; audit VAL-DEAD): every export of the eight valuation files
   // has a reader in src. A reader is a use in a src file outside the export's own statement; in another file only where
   // that file imports the name (a same-named local is not a reader); a re-export or a test is not a reader. The exports
@@ -946,10 +955,14 @@ describe('AI code health (audit guards)', () => {
   // Then + 75, corp/ + 2 (ai-runner-w0b commit 0, R-C1 W0b brief rev 1 items 1-6: HoldFacts.approach and TollFacts with
   // their comments, Manegarm's entry, runs.ts approachTolls and bypassModes, the four toll readers on the field, prompts.ts
   // APPROACH_OPTIONS, less MANEGARM; corp/ + 2 is the walk's toll paying an `unless` in credits): corp/ 4,068, src/ai 18,112
-  it('keeps src/ai/corp at or under 4,068 lines and src/ai at or under 18,112 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-runner-w0b)', () => {
+  // Then + 138, corp/ + 115 (ai-runner-w0b commit 1, row 88a / cut row 13: hold.ts's bypass as an option of the walk,
+  // BypassCard, WalkBoard.bypasses and firstIce, the use and encounter state with their keys, spendUse, fitMasks, the line
+  // hook, less runTarget's price, the `bypassed` flag and the skipped list; runs.ts + 23, runFirstIceUses): corp/ 4,183,
+  // src/ai 18,250
+  it('keeps src/ai/corp at or under 4,183 lines and src/ai at or under 18,250 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-runner-w0b)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
-    const CORP_CAP = 4068;
-    const AI_CAP = 18112;
+    const CORP_CAP = 4183;
+    const AI_CAP = 18250;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     const all = aiFiles().reduce((n, f) => n + lines(f), 0);
