@@ -70,6 +70,8 @@ const VARIANTS = process.env.VARIANTS === '1';
 const HOOKED: [string, string][] = [
   // VARIANTS=1: the reply's sample boundary (each sample's Runner turn), for the decision index within a reply sample
   ...(VARIANTS ? ([['ai/runnerReply.ts', 'guessHidden']] as [string, string][]) : []),
+  // VARIANTS=1: the Corp's candidate under way (its top-level planTurn's playouts, in the candidate order; plan Part P3's top K)
+  ...(VARIANTS ? ([['ai/turnPlanner.ts', 'playout']] as [string, string][]) : []),
   ['ai/runs.ts', 'runScore'],
   ['ai/runs.ts', 'runRestWorth'],
   ['ai/runner/run.ts', 'runAction'],
@@ -153,12 +155,19 @@ const A = {
   replacedDepth: 0,
   t: null as Loaded | null,
   rows: {} as Record<string, Record<string, number>>,
-  groups: [] as { kind: string; state: GameState; options: any; servers: string[]; samples: Record<string, any>; plan: number; rs: Record<string, number>; sample?: number; dec?: number }[],
+  groups: [] as { kind: string; state: GameState; options: any; servers: string[]; samples: Record<string, any>; plan: number; rs: Record<string, number>; sample?: number; dec?: number; cand?: number }[],
   /** VARIANTS=1: the board keys of this top-level decision's run decisions (the coordinator's ask 4, a shared cache's reach). */
   seen: new Set<string>(),
   /** VARIANTS=1: the reply sample under way (guessHidden's k), the decision index within it, the last decision's board. */
   sampleK: -1,
   dec: -1,
+  /** VARIANTS=1: the Corp's candidate under way (-1: none, e.g. the contenders' extra samples), the candidates so far. */
+  cand: -1,
+  candN: 0,
+  candActs: [] as unknown[],
+  playDepth: 0,
+  /** VARIANTS=1: board keys seen in the first K candidates of this decision (P3's top K with the repeat memo, ask (a)+(b)). */
+  seenK: { 2: new Set<string>(), 3: new Set<string>() } as Record<number, Set<string>>,
   lastState: null as object | null,
   /** Top-level decisions with groups so far (the order of the two arm B passes alternates by it). */
   decisions: 0,
@@ -168,6 +177,7 @@ const A = {
   errors: [] as string[],
   samples: [] as unknown[],
 };
+const candKey = (c: number): string => (c < 0 ? 'x' : String(Math.min(c, 9)));
 const kindOf = (): string => (A.host === 'corp' ? 'reply' : A.plan > 0 ? 'rollout' : 'deciding');
 function bump(kind: string, field: string, x: number) {
   const r = (A.rows[kind] ??= {});
@@ -194,13 +204,42 @@ function hookFn(name: string, f: (...a: any[]) => any, a: any[]): any {
     A.lastState = null;
     return f(...a);
   }
-  if (!A.on || !A.host) return f(...a);
-  if (name === 'planTurn') {
-    A.plan++;
+  if (name === 'playout') {
+    const outer = A.on && A.host === 'corp' && A.plan === 1 && A.playDepth === 0;
+    if (outer) {
+      A.cand = A.candN++;
+      A.candActs.push(a[2]);
+    }
+    A.playDepth++;
     try {
       return f(...a);
     } finally {
+      A.playDepth--;
+      if (outer) A.cand = -1;
+    }
+  }
+  if (!A.on || !A.host) return f(...a);
+  if (name === 'planTurn') {
+    const top = VARIANTS && A.plan === 0 && A.host === 'corp';
+    if (top) {
+      A.candN = 0;
+      A.candActs = [];
+      A.cand = -1;
+    }
+    A.plan++;
+    let res: unknown;
+    try {
+      res = f(...a);
+      return res;
+    } finally {
       A.plan--;
+      if (top && A.candN > 0) {
+        // The Corp's pick by its place in its own candidate order (P3 (b): how often it falls outside the top K)
+        const i = A.candActs.indexOf(res);
+        bump('reply', 'pick:decisions', 1);
+        bump('reply', `pick:at${i < 0 ? 'none' : Math.min(i, 9)}`, 1);
+        bump('reply', `pick:of${Math.min(A.candN, 12)}`, 1);
+      }
     }
   }
   const kind = kindOf();
@@ -214,6 +253,7 @@ function hookFn(name: string, f: (...a: any[]) => any, a: any[]): any {
   } finally {
     A.replacedDepth--;
     if (outer) bump(kind, `replaced:${name}`, performance.now() - t0 - (A.armMs - arm0));
+    if (outer && VARIANTS && kind === 'reply') bump(kind, `replaced:cand${candKey(A.cand)}`, performance.now() - t0 - (A.armMs - arm0));
   }
   bump(kind, `asks:${name}`, 1);
   const s0 = performance.now();
@@ -277,7 +317,7 @@ function runDecisionArms(kind: string, state: GameState, server: string, options
   const g = m.get(key);
   if (g === undefined) {
     m.set(key, A.groups.length);
-    A.groups.push({ kind, state, options, servers: [server], samples: {}, plan: A.plan, rs: {}, sample: A.sampleK, dec: A.dec });
+    A.groups.push({ kind, state, options, servers: [server], samples: {}, plan: A.plan, rs: {}, sample: A.sampleK, dec: A.dec, cand: A.cand });
   } else if (!A.groups[g].servers.includes(server)) A.groups[g].servers.push(server);
   const group = A.groups[g ?? A.groups.length - 1];
   group.rs[server] = price;
@@ -345,6 +385,7 @@ function inRunArm(kind: string, state: GameState, name: string) {
       bump(kind, `Wrun:asks:plan${Math.min(A.plan, 3)}`, 1);
       bump(kind, `Wrun:ms:dec${Math.min(Math.max(A.dec, 0), 3)}`, ms);
       bump(kind, `Wrun:ms:sample${A.sampleK === 0 ? 0 : 1}`, ms);
+      if (kind === 'reply') bump(kind, `Wrun:ms:cand${candKey(A.cand)}`, ms);
     }
   };
   if (A.inRun++ % 2) {
@@ -532,6 +573,16 @@ function armsAfter() {
       bump(g.kind, 'Wb:repeat:groups', 1);
       bump(g.kind, 'Wb:repeat:ms', ms);
     } else A.seen.add(key);
+    if (g.kind === 'reply') {
+      const c = g.cand ?? -1;
+      bump(g.kind, `Wb:ms:cand${candKey(c)}`, ms);
+      // P3 (a)+(b): only the top K candidates (and the contenders' extra samples, -1) walk; a repeat among them is memoized
+      for (const K of [2, 3])
+        if (c < K) {
+          if (A.seenK[K].has(key)) bump(g.kind, `Wb:repeatK${K}:ms`, ms);
+          else A.seenK[K].add(key);
+        }
+    }
     // warm start: runScore's pick walked first, then the bound's order; the servers walked counted (time not taken)
     const pick = [...g.servers].sort((a, b) => (g.rs[b] ?? -Infinity) - (g.rs[a] ?? -Infinity))[0];
     const ranked = g.servers.map(id => ({ id, top: t.runs.serverValue(g.state, g.options.breachAs ?? id, g.options.extraAccesses ?? 0, g.options.memory, g.options.wary) })).sort((a, b) => b.top - a.top);
@@ -605,6 +656,7 @@ function play(t: Loaded, d: Deal, arms: boolean): PlayOut {
           A.host = side;
           A.groupIndex = new WeakMap();
           A.seen = new Set();
+          A.seenK = { 2: new Set(), 3: new Set() };
         }
         const arm0 = A.armMs;
         const t0 = performance.now();
