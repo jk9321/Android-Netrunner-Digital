@@ -138,6 +138,12 @@ export interface WalkBoard {
   firstDraw: number;
   /** What the Runner's cards do as each run begins (6.9.1c): RunBegin, by rig index, in rig order. */
   runBegins: RunBegin[];
+  /**
+   * Row 17 (Diviner: "If the trashed card has an odd cost, end the run"): the chance the card its damage trashes has an
+   * odd printed cost, the Runner's gathering's (its own grip; R-C1 W1 M3). The Corp's gathering leaves it out: the Corp
+   * does not see the grip, and its reading takes the run going on (Reading.chance).
+   */
+  oddCost?: number;
 }
 
 /** A rig bypass card as the walk reads it: its rig index and its modes in its entry's order (BypassMode, gathered). */
@@ -216,16 +222,35 @@ const INERT = new Set<SubEffect['kind']>(['trashInstalled', 'toGrip', 'iceStreng
 /** A subroutine that changes nothing the walk carries: breaking it never helps, so the walk leaves it to resolve. */
 const inert = (f: SubFacts) => !f.orEndRun && f.does.every(e => INERT.has(e.kind));
 
-/** A subroutine whose resolution ends the run whatever the state ("End the run.", "X or end the run": ruling 6). */
-const alwaysEnds = (f: SubFacts) => !f.when && !f.unless && (f.orEndRun || f.does.some(e => e.kind === 'endRun' && !e.if));
+/**
+ * A subroutine whose resolution ends the run whatever the state ("End the run."; "X or end the run" where the reading
+ * takes the end, ruling 6, rows 9 and 18: under the Corp's choice of the two it may not end it).
+ */
+const alwaysEnds = (f: SubFacts, orEnd: boolean) => !f.when && !f.unless && ((orEnd && f.orEndRun) || f.does.some(e => e.kind === 'endRun' && !e.if));
 
 // One traversal over a reading (R-C1 W0, plan r-c1/plan-draft-1.md 4.1 shape (B); cut table r-c1/w0/cut-table.md). The
 // traversal owns the order of the steps and what each does to the state it carries; the reading owns the value algebra
 // (what a way is worth, how two ways fold) and the cuts safe for it only. Rows whose other branch is not built yet have
 // no member: their lines keep the Corp's code, each with a comment naming the row and the part that adds it.
 
-/** How a run ends before its breach: 'out', ended by a subroutine or a toll (6.1.4). W1 adds the jack-out. */
-export type EndKind = 'out';
+/** How a run ends before its breach: 'out', ended by a subroutine or a toll (6.1.4); 'jack', the Runner jacked out (6.1.5). */
+export type EndKind = 'out' | 'jack';
+
+/** What "trash 1 installed X" may take (SubFacts' trashInstalled). */
+export type TrashWhat = Extract<SubEffect, { kind: 'trashInstalled' }>['what'];
+
+/**
+ * What the end board records that the walk's state does not carry (R-C1 W1 S4), handed to a reading that keeps an end
+ * board (Reading.mark): damage with its type (core damage apart, 10.4.2-3), a plan's grip discards (Audrey v2: a cost,
+ * not damage), a rig card added to the grip (row 2: it is also in `gone`, the grip +1), a run on which nothing may be
+ * stolen or trashed (row 19), and a subroutine effect the walk cannot carry (row 2's labels: priced once at the end).
+ */
+export type BoardMark =
+  | { kind: 'damage'; type: 'net' | 'meat' | 'core'; n: number }
+  | { kind: 'discard'; n: number }
+  | { kind: 'bounced'; idx: number }
+  | { kind: 'noSteal' }
+  | { kind: 'label'; effect: Extract<SubEffect, { kind: 'iceStrengthThisRun' | 'corpSide' | 'unknown' }>; ice: string };
 
 /** A reading of the walk: V, the value of a way; S, the state it carries (a reading may add fields to WalkState). */
 export interface Reading<V, S extends WalkState = WalkState> {
@@ -253,6 +278,31 @@ export interface Reading<V, S extends WalkState = WalkState> {
   end(ws: S, kind: EndKind): V;
   /** Row 3 (first half): with no retries, a break set that leaves an always-ending subroutine unbroken is skipped. */
   readonly cutsEnding: boolean;
+  /**
+   * Row 2: the inert subroutines (INERT: what the walk does not carry) are left out of the break choice and of the
+   * resolution, and those effects resolve to nothing where another effect keeps the subroutine in. Off: every subroutine
+   * is open to break, "trash 1 installed X" and "add 1 installed card to the grip" are the Corp's choice over `trashable`,
+   * and the rest (iceStrengthThisRun, corpSide, unknown) are marked as labels.
+   */
+  readonly leavesOut: boolean;
+  /** Row 2 off: the rig indexes "trash 1 installed `what`" may take (a constant of the question; those gone are dropped). */
+  trashable?(what: TrashWhat): number[];
+  /**
+   * Rows 14 and 14b: the Runner may jack out (6.1.5) in the Movement Phase after each ice it passes (6.9.4c; 6.1.5a),
+   * with no ice before approaching the server (6.1.5b, 6.9.1f), and instead of a subroutine "unless the Runner jacks out";
+   * the run ends there (end 'jack'). Karuna's "The Runner may jack out" too.
+   */
+  readonly jackOut: boolean;
+  /** Rows 9 and 18: "X or end the run" and Boto's "trash 1 card from HQ to end the run" take the end; else the Corp's choice of the two. */
+  readonly orEndTakesEnd: boolean;
+  /** Row 19: "the Runner cannot steal or trash" ends the run as far as the target goes; else the run goes on, marked noSteal. */
+  readonly noStealEnds: boolean;
+  /** Row 21: Knickknack's trash as its bound (the largest cost, the card kept); else the Runner's choice of the card, or none. */
+  readonly trashForCostBound: boolean;
+  /** Row 17: `yes` with chance `p` (WalkBoard.oddCost, absent on the Corp's board), else `no`. */
+  chance(p: number | undefined, yes: () => V, no: () => V): V;
+  /** The end board's records (BoardMark); the Corp's reading keeps none. Needed with leavesOut or noStealEnds off. */
+  mark?(ws: S, m: BoardMark): S;
   /** Row 5: the clicks always in the memo keys (else only where the run reads them). */
   readonly keysClicks: boolean;
   /** Row 16: what the reading adds to the traversal's memo keys. */
@@ -302,6 +352,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
      */
     private readonly retries = false,
   ) {
+    if ((!r.leavesOut && !r.trashable) || ((!r.leavesOut || !r.noStealEnds) && !r.mark)) throw new Error('walk: a reading that walks row 2 or 19 keeps an end board (trashable, mark)');
     // Keys name the server and the runs still to make, not the run's index: the last run of a sequence and a single run
     // on the same server share their nodes (sequenceEntries, turnReach)
     const flags = (i: SearchIce) => `${i.inS ? 1 : 0}${i.fits ? `<${i.fits}>` : ''}`;
@@ -394,6 +445,16 @@ export class Traversal<V, S extends WalkState = WalkState> {
   }
 
   /**
+   * The first target's run from its start (R-C1 W1 S2; the Corp's questions never call it): the clicks and the fund as
+   * the caller gives them (the clicks left after the run's own, R-14k; the fund, bad publicity plus a run event's bonus,
+   * 10.6.3a), never overwritten here; Pressure Spike's use, the once-a-run uses and the encounters start again; the
+   * run-begin cards act (6.9.1c); then the outermost ice is approached (6.9.1d, f), with no ice the Movement Phase.
+   */
+  fromRunStart(ws: S): V {
+    return this.runBegins({ ...ws, spike: false, usedRun: [], enc: 0, moved: false }, w => this.approach(w, 0, this.targets[0].ice.length - 1));
+  }
+
+  /**
    * Before run j: the Runner may draw (5.2.7c) or remove a tag (5.2.7g: a click and 2 credits) with a click it keeps
    * clear of the runs still to make, then runs (5.2.7f). Earning comes first (runnerEarnings at the turn's start): a
    * credit in the pool earlier is never worse.
@@ -429,15 +490,20 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * and draw, are progress a later run reads in the Runner's favour (`moved`).
    */
   private runBegins(ws: S, then: (w: S) => V): V {
+    if (!this.board.runBegins.length) return then(ws);
+    return this.begins({ ...ws, runs: ws.runs + 1 }, 0, 0, ws.runs === 0, then);
+  }
+
+  /** The run-begin cards from the k-th on, `gain` gained so far (`first`: the turn's first run begins). */
+  private begins(ws: S, k: number, gain: number, first: boolean, then: (w: S) => V): V {
     const list = this.board.runBegins;
-    if (!list.length) return then(ws);
     const draw = (x: S, n: number): S => {
-      const k = Math.min(n, x.stack);
-      return { ...x, grip: x.grip + k, stack: x.stack - k };
+      const d = Math.min(n, x.stack);
+      return { ...x, grip: x.grip + d, stack: x.stack - d };
     };
-    let w: S = { ...ws, runs: ws.runs + 1 };
-    let gain = 0;
-    for (const b of list) {
+    let w = ws;
+    for (; k < list.length; k++) {
+      const b = list[k];
       if (w.gone.includes(b.idx)) continue;
       if (b.credits) {
         const held = b.credits.hosted + b.credits.place * w.runs;
@@ -447,12 +513,24 @@ export class Traversal<V, S extends WalkState = WalkState> {
           w = draw({ ...w, gone: [...w.gone, b.idx].sort((x, y) => x - y) }, b.credits.draw);
         }
       }
-      // Row 21: Knickknack's trash as its bound, the Corp's reading's (W1 adds the choice per card with its member)
-      if (b.trashForCost && ws.runs === 0 && !b.trashForCost.used) {
-        gain += b.trashForCost.costs.reduce((n, c, i) => (i === b.idx || w.gone.includes(i) ? n : Math.max(n, c)), 0);
+      if (b.trashForCost && first && !b.trashForCost.used) {
+        const t = b.trashForCost;
+        if (!this.r.trashForCostBound) {
+          // Row 21 off: "you may trash 1 of your other installed cards. If you do, gain credits equal to its printed
+          // install cost and draw 1 card": the Runner's choice of the card, or none
+          const at = w;
+          let best = this.begins(at, k + 1, gain, first, then);
+          t.costs.forEach((c, i) => {
+            if (i === b.idx || at.gone.includes(i)) return;
+            best = this.r.runner(best, this.begins({ ...draw({ ...at, gone: [...at.gone, i].sort((x, y) => x - y) }, t.draw), moved: true }, k + 1, gain + c, first, then));
+          });
+          return best;
+        }
+        // Row 21: Knickknack's trash as its bound, the largest printed install cost among the other installed cards
+        gain += t.costs.reduce((n, c, i) => (i === b.idx || w.gone.includes(i) ? n : Math.max(n, c)), 0);
         // Its gain and draw stay with the Runner after a run that fails, so a later run reads them (review
         // AI-HOLD-KNICKKNACK-MOVED; the bound's card is kept, a known widening toward "does not hold")
-        w = { ...draw(w, b.trashForCost.draw), moved: true };
+        w = { ...draw(w, t.draw), moved: true };
       }
     }
     return this.r.gain(w, gain, then);
@@ -475,7 +553,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
 
   /** The breach of run j (6.9.5): the turn goes on to the next target, Mayfly trashed as the run ends. */
   private breach(ws: S, j: number): V {
-    if (j + 1 >= this.targets.length) return this.r.breach(ws);
+    if (j + 1 >= this.targets.length) return this.r.breach(this.runEnds(ws));
     // 6.9.6b, 10.6.3b: what is left in the bad publicity fund goes back to the bank
     return this.beforeRun({ ...ws, fund: 0, gone: [...ws.gone, ...ws.mayfly].sort((a, b) => a - b), mayfly: [] }, j + 1);
   }
@@ -495,21 +573,38 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * finds nothing new. The brute-force reference (tests/holdWalkReference.test.ts) keeps no cut.
    */
   private ended(ws: S, j: number): V {
-    if (!this.retries || !ws.moved) return this.r.end(ws, 'out');
+    if (!this.retries || !ws.moved) return this.r.end(this.runEnds(ws), 'out');
     return this.beforeRun({ ...ws, fund: 0, gone: [...ws.gone, ...ws.mayfly].sort((a, b) => a - b), mayfly: [] }, j);
   }
 
+  /** The Runner jacks out (6.1.5; row 14): the run ends (6.9.6), not made again. */
+  private jacked(ws: S): V {
+    return this.r.end(this.runEnds(ws), 'jack');
+  }
+
+  /** The state as the last run ends, for the reading's end board (S4): Mayfly is trashed (its text: "when the run ends"). */
+  private runEnds(ws: S): S {
+    return ws.mayfly.length ? { ...ws, gone: [...ws.gone, ...ws.mayfly].sort((a, b) => a - b), mayfly: [] } : ws;
+  }
+
   private approach(ws: S, j: number, pos: number): V {
-    if (pos < 0) return this.atServer(ws, j, 0);
+    if (pos < 0) {
+      // Row 14: with no ice the run moves to the Movement Phase (6.9.1f), where the Runner may jack out (6.1.5b)
+      if (this.r.jackOut && !this.targets[j].ice.length) return this.r.runner(this.atServer(ws, j, 0), this.jacked(ws));
+      return this.atServer(ws, j, 0);
+    }
     const at = `${pos}|${this.inner[j][pos]}|${this.later[j]}`;
     const key = `${at}|${this.wsKey(ws, j)}`;
     const hit = this.memo.get(key);
     if (hit !== undefined) return hit;
     const ice = this.targets[j].ice[pos];
-    const next = (w: S) => this.approach(w, j, pos - 1);
+    // Row 14: the Movement Phase after the ice, rezzed, unrezzed or bypassed (6.9.4a-c): the Runner may jack out before
+    // it moves inward or approaches the server (6.1.5a; before the server's approach tolls, 6.9.4g)
+    const next = this.r.jackOut ? (w: S) => this.r.runner(this.approach(w, j, pos - 1), this.jacked(w)) : (w: S) => this.approach(w, j, pos - 1);
     let v: V;
-    // An ice that trashed itself on an earlier run of the turn is not there (passed as if it were not installed)
-    if (ws.trashed.includes(ice.id)) v = next(ws);
+    // An ice that trashed itself on an earlier run of the turn is not there (passed as if it were not installed, so with
+    // no Movement Phase of its own)
+    if (ws.trashed.includes(ice.id)) v = this.approach(ws, j, pos - 1);
     else if (!ice.rezzed && !ws.up.includes(ice.id)) {
       // 6.9.2c: unrezzed ice the Corp does not rez is passed; 6.4.3: ice of S is rezzed as it is approached
       const paid = ws.corp - ice.rezCost;
@@ -518,8 +613,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       const pays = (w: S) => ice.rezPays.reduce((n, [i, c]) => (w.gone.includes(i) ? n : n + c), 0);
       v = ice.inS && paid >= 0 ? this.liability({ ...ws, corp: paid, up: [...ws.up, ice.id].sort(), moved: true }, ice, w => this.r.gain(w, pays(w), x => this.rezzed(x, ice, next, { key: at, j }))) : next(ws);
     } else v = this.encounter(ws, ice, next, { key: at, j });
-    // Row 13 (W0b): a bypass is an option of the encounter, for every reading; row 14: no jack-out in the Movement Phase
-    // after an ice (6.9.4c; W1 adds it with its member)
+    // Row 13 (W0b): a bypass is an option of the encounter, for every reading
     this.memo.set(key, v);
     return v;
   }
@@ -658,7 +752,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     let best = t.endRun ? this.ended(ws, at.j) : t.loses ? this.r.lose(ws, t.loses, then) : then({ ...ws, tags: ws.tags + (t.tags ?? 0) });
     const u = e.unless ?? {};
     if (u.tags) best = this.r.runner(best, then({ ...ws, tags: ws.tags + u.tags }));
-    if (u.netDamage !== undefined && u.netDamage <= ws.grip) best = this.r.runner(best, then({ ...ws, grip: ws.grip - u.netDamage }));
+    if (u.netDamage !== undefined && u.netDamage <= ws.grip) best = this.r.runner(best, then(this.damaged(ws, u.netDamage, 'net')));
     if (u.clicks !== undefined && u.clicks <= ws.clicks) best = this.r.runner(best, then({ ...ws, clicks: ws.clicks - u.clicks }));
     // R-C1 W0b: an alternative paid in credits, through the traversal's source order (row 1)
     if (u.credits !== undefined) best = this.r.runner(best, this.pay(ws, u.credits, then));
@@ -670,14 +764,14 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const subs = ice.subs;
     let best = this.r.fail;
     // An inert subroutine resolves to nothing (breaking it never helps): left out of the choice and of the resolution
-    // (row 2; W1 adds its member with the branches of what it leaves out)
-    const open = subs.map((_, i) => i).filter(i => !ice.broken?.[i] && !inert(subs[i]));
+    // (row 2, the reading's cut)
+    const open = subs.map((_, i) => i).filter(i => !ice.broken?.[i] && !(this.r.leavesOut && inert(subs[i])));
     // Resolving: the break window is over (6.9.3c), every open subroutine resolves
     for (let set = 0; set < (ice.resolving ? 1 : 1 << open.length); set++) {
       const unbroken = open.filter((_, k) => !(set & (1 << k)));
       // A subroutine left unbroken that always ends the run ends it there: without retries the way fails; with them it is
       // a way to end the run (row 3, the reading's cut), and breaking a subroutine after it buys nothing (row 3b)
-      const first = unbroken.find(i => alwaysEnds(subs[i]));
+      const first = unbroken.find(i => alwaysEnds(subs[i], this.r.orEndTakesEnd));
       if (first !== undefined && ((this.r.cutsEnding && !this.retries) || open.some((i, k) => i > first && set & (1 << k)))) continue;
       const b = open.length - unbroken.length;
       const resolve = (w: S) => this.resolve(w, ice, types, unbroken, 0, next, at);
@@ -736,7 +830,31 @@ export class Traversal<V, S extends WalkState = WalkState> {
       else w.power = list;
     }
     if (p.mayfly && !w.mayfly.includes(p.breaker)) w.mayfly = [...w.mayfly, p.breaker].sort((a, b) => a - b);
-    return this.pay(w, p.credits - p.stealth, then);
+    // A plan's grip discards are a cost, not damage (S4)
+    return this.pay(p.grip && this.r.mark ? this.r.mark(w, { kind: 'discard', n: p.grip }) : w, p.credits - p.stealth, then);
+  }
+
+  /** `n` damage of `type` taken from a grip that holds it (10.4.2), marked for the end board (S4). */
+  private damaged(ws: S, n: number, type: 'net' | 'meat' | 'core'): S {
+    const w = { ...ws, grip: ws.grip - n };
+    return n > 0 && this.r.mark ? this.r.mark(w, { kind: 'damage', type, n }) : w;
+  }
+
+  /**
+   * Row 2 off: "trash 1 installed X" (`what`), or "add 1 installed card to the grip" (`bounce`: the card goes to the grip,
+   * the grip +1, and is gone from the rig as for every other check), the Corp's choice of the card worst for the Runner
+   * (ruling 6); nothing happens with no card it may take.
+   */
+  private corpTakes(ws: S, what: TrashWhat, bounce: boolean, next: (w: S) => V): V {
+    let worst: V | undefined;
+    for (const i of this.r.trashable!(what)) {
+      if (ws.gone.includes(i)) continue;
+      let w: S = { ...ws, gone: [...ws.gone, i].sort((a, b) => a - b) };
+      if (bounce) w = this.r.mark!({ ...w, grip: w.grip + 1 }, { kind: 'bounced', idx: i });
+      const v = next(w);
+      worst = worst === undefined ? v : this.r.corp(worst, v);
+    }
+    return worst === undefined ? next(ws) : worst;
   }
 
   /**
@@ -774,9 +892,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
   /** One subroutine resolves (or the Runner pays its nested cost instead, 1.16.11b). */
   private subroutine(ws: S, card: string, types: string[], f: SubFacts, then: (w: S) => V, at: Step): V {
     if (f.when && !(f.when.kind === 'iceIs' ? types.includes(f.when.subtype) : f.when.kind === 'runnerTagsAtLeast' && ws.tags >= f.when.n)) return then(ws);
-    // "X or end the run": the Corp chooses, and the walk takes the end (ruling 6; row 9: W2 adds the Corp's choice of the
-    // two, D5)
-    if (f.orEndRun) return this.ended(ws, at.j);
+    // "X or end the run": the Corp chooses (ruling 6); row 9, the reading's: the end taken, or the Corp's choice of the two
+    if (f.orEndRun && this.r.orEndTakesEnd) return this.ended(ws, at.j);
     let best = this.effects(ws, card, f.does, 0, then, at);
     // "unless the Runner pays N" (1.16.11b): paid as it resolves, run-only credits first (10.6.3a: the fund pays any cost
     // during the run)
@@ -787,9 +904,10 @@ export class Traversal<V, S extends WalkState = WalkState> {
         if (!ws.gone.includes(i)) best = this.r.runner(best, then({ ...ws, gone: [...ws.gone, i].sort((a, b) => a - b) }));
       });
     }
-    if (f.unless?.netDamage !== undefined && f.unless.netDamage <= ws.grip) best = this.r.runner(best, then({ ...ws, grip: ws.grip - f.unless.netDamage }));
-    // Row 14b: "unless the Runner jacks out" is not read (never a way in for the least pool; W1 adds it with row 14)
-    return best;
+    if (f.unless?.netDamage !== undefined && f.unless.netDamage <= ws.grip) best = this.r.runner(best, then(this.damaged(ws, f.unless.netDamage, 'net')));
+    // Row 14b: "unless the Runner jacks out" (never a way in for the least pool: read where the reading jacks out)
+    if (f.unless?.jackOut && this.r.jackOut) best = this.r.runner(best, this.jacked(ws));
+    return f.orEndRun ? this.r.corp(this.ended(ws, at.j), best) : best;
   }
 
   private effects(ws: S, card: string, does: SubEffect[], i: number, then: (w: S) => V, at: Step): V {
@@ -807,9 +925,9 @@ export class Traversal<V, S extends WalkState = WalkState> {
         if (c.kind === 'runnerTagsAtLeast') return ws.tags >= c.n ? end() : next(ws);
         if (c.kind === 'threatAtLeast') return this.board.threat >= c.n ? end() : next(ws);
         if (c.kind === 'hqMoreThanGrip') return this.board.hq > ws.grip ? end() : next(ws);
-        // Diviner's odd cost: a fact of the grip the walk can't read; left out (the safe side, "does not hold"; row 17: W1
-        // adds the worse of the two)
-        return next(ws);
+        // Diviner's odd cost: a fact of the grip the walk can't read (row 17, the reading's: the Corp's takes the run
+        // going on, the safe side, "does not hold"; the Runner's, the chance from its own grip)
+        return this.r.chance(this.board.oddCost, end, () => next(ws));
       }
       case 'runnerLosesClicks':
         return next({ ...ws, clicks: Math.max(0, ws.clicks - e.n) });
@@ -820,25 +938,37 @@ export class Traversal<V, S extends WalkState = WalkState> {
       case 'damage': {
         // 10.4.4: more damage than the cards in the grip is a flatline; each point takes a card (10.4.2)
         const n = e.n === 'runnerTags' ? ws.tags : e.n;
-        return n > ws.grip ? this.r.flatline : next({ ...ws, grip: ws.grip - n });
+        return n > ws.grip ? this.r.flatline : next(this.damaged(ws, n, e.type));
       }
       case 'tags':
         return next({ ...ws, tags: ws.tags + (e.n === 'runnerTags' ? ws.tags : e.n) });
       case 'cannotStealOrTrash':
-        // Nothing is stolen on this run: as far as the target goes, the run has ended (row 19: W1 adds the run going on)
-        return end();
+        // Nothing is stolen on this run: as far as the target goes, the run has ended (row 19, the reading's: else the run
+        // goes on, marked)
+        return this.r.noStealEnds ? end() : next(this.r.mark!(ws, { kind: 'noSteal' }));
       case 'trashThisIce':
         // "Trash this ice": gone for the rest of the turn (the run goes on inward; a later run does not meet it)
         return next({ ...ws, trashed: [...ws.trashed, card].sort(), moved: true });
       case 'corpMayTrashHqToEndRun':
-        // Row 18: the end taken, as row 9 (W2, D5)
-        return this.board.hq > 0 ? end() : next(ws);
+        // Row 18: the end taken, as row 9, or the Corp's choice of the two
+        if (this.board.hq === 0) return next(ws);
+        return this.r.orEndTakesEnd ? end() : this.r.corp(end(), next(ws));
       case 'borrow':
         return this.borrow(ws, card, e.subtype, next, at);
-      default:
-        // What the walk doesn't carry: trashing or bouncing a Runner card (registry debt: errs toward "does not hold"),
-        // the Corp's own side, a jack out the Runner may take (row 2: W1 adds their branches)
-        return next(ws);
+      case 'mayJackOut':
+        // Karuna: "The Runner may jack out" (rows 2 and 14): its option where the reading jacks out
+        return this.r.jackOut ? this.r.runner(next(ws), this.jacked(ws)) : next(ws);
+      case 'trashInstalled':
+      case 'toGrip':
+        // Row 2: trashing or bouncing a Runner card, not carried by the Corp's reading (registry debt: errs toward "does
+        // not hold"); else the Corp's choice of the card
+        return this.r.leavesOut ? next(ws) : this.corpTakes(ws, e.kind === 'toGrip' ? 'card' : e.what, e.kind === 'toGrip', next);
+      case 'iceStrengthThisRun':
+      case 'corpSide':
+      case 'unknown':
+        // Row 2: what the walk cannot carry (the ice's strength for the run, the Corp's own side, an unparsed effect):
+        // nothing for the Corp's reading, a label on the end board else
+        return this.r.leavesOut ? next(ws) : next(this.r.mark!(ws, { kind: 'label', effect: e, ice: card }));
     }
   }
 

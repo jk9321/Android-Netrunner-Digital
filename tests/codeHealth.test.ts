@@ -984,11 +984,14 @@ describe('AI code health (audit guards)', () => {
   // conditions: the traversal, the Reading interface, the walk's state and search types, the step helpers and the lender
   // rule moved unchanged from corp/hold.ts to walk/traversal.ts; hold.ts - 858 moved, + 6 the imports and re-exports, - 1
   // blank; walk/ 875 = the 858 + its 17-line header): corp/ 3,399, walk/ 875, src/ai 18,366
-  it('keeps src/ai/corp at or under 3,399 lines, src/ai/walk at or under 875 and src/ai at or under 18,366 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-runner-w1)', () => {
+  // Then + 137, corp/ + 7, walk/ + 130 (ai-runner-w1 commit 1: the members W0 left, rows 2, 9, 14, 14b, 17, 18, 19, 21,
+  // with their branches, fromRunStart (S2), the end board's marks (S4), the per-card Knickknack choice; hold.ts + 7, the
+  // Corp's reading's values as before): corp/ 3,406, walk/ 1,005, src/ai 18,503
+  it('keeps src/ai/corp at or under 3,406 lines, src/ai/walk at or under 1,005 and src/ai at or under 18,503 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-runner-w1)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
-    const CORP_CAP = 3399;
-    const WALK_CAP = 875;
-    const AI_CAP = 18366;
+    const CORP_CAP = 3406;
+    const WALK_CAP = 1005;
+    const AI_CAP = 18503;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

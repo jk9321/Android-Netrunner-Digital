@@ -484,6 +484,13 @@ const corpReading: Reading<number> = {
   cutsEnding: true,
   keysClicks: false,
   keyTail: () => '',
+  // The rows whose other branch is the Runner's (R-C1 W1 commit 1): each as before W1
+  leavesOut: true,
+  jackOut: false,
+  orEndTakesEnd: true,
+  noStealEnds: true,
+  trashForCostBound: true,
+  chance: (_p, _yes, no) => no(),
 };
 
 /** The walk (exported with its parts for tests/holdWalkReference.test.ts, the brute-force reference; brief section 6): the traversal under the Corp's reading. */
