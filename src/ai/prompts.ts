@@ -352,19 +352,19 @@ export interface ChainAt {
   readonly depth: number;
 }
 /**
- * The budget of chained work per answered prompt (F117 D3, ruling 4): a bound on work, not a value (as the settle's
- * SETTLE_DEPTH). Its size is the brief's lead, 150, kept after step 0 item 5 counted it (the scored answers per answered
- * prompt, 331 deals): every real prompt fits (max 135), and 10 nested chains in rankings and playouts go past it
- * (Poétrï 8, Off the Books 2), each then scored at one step. An object so a measurement script can lift it; play never
- * writes it.
- */
-/**
  * An approach toll's prompt (the engine's Manegarm Skunkworks flow, src/core/scripts/corpCards.ts manegarmFlow): each
  * option id that pays the toll, by the `unless` alternative it pays (HoldFacts.approach); any other id ('end') ends the
  * run. tests/approachFacts.test.ts pins that every card with an approach toll offers exactly these ids and 'end'.
  */
 export const APPROACH_OPTIONS: Record<string, 'clicks' | 'credits'> = { clicks: 'clicks', pay: 'credits' };
 
+/**
+ * The budget of chained work per answered prompt (F117 D3, ruling 4): a bound on work, not a value (as the settle's
+ * SETTLE_DEPTH). Its size is the brief's lead, 150, kept after step 0 item 5 counted it (the scored answers per answered
+ * prompt, 331 deals): every real prompt fits (max 135), and 10 nested chains in rankings and playouts go past it
+ * (Poétrï 8, Off the Books 2), each then scored at one step. An object so a measurement script can lift it; play never
+ * writes it.
+ */
 export const CHAIN_BUDGET = { size: 150 };
 class ChainBudgetOut extends Error {}
 const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
