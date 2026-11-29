@@ -5,6 +5,7 @@ import { displayRoomCode } from '../../net/protocol';
 import { FACTION_COLOR, FACTION_LABEL } from '../cardLabels';
 import { CardSize } from '../cardSize';
 import { getMusicTrackSnapshot, nextMusicTrack, subscribeMusicState } from '../music';
+import { PAYMENT_MODE_LABELS, setPaymentMode, usePaymentMode } from '../paymentMode';
 import type { OnlineInfo } from '../useOnlineController';
 import { ViewMode } from '../viewer';
 
@@ -338,5 +339,28 @@ export function AudioFxControls({
         </label>
       )}
     </>
+  );
+}
+
+/**
+ * Auto-pay as a checkbox in the desktop settings menu. It reads and writes the same saved mode
+ * (paymentMode.ts) as the "Pay: Auto/Manual" button by the hosted credits, so either one updates the other.
+ */
+export function AutoPayCheckbox() {
+  const mode = usePaymentMode();
+  return (
+    <label
+      className="flex items-center gap-2 cursor-pointer select-none hover:text-white border-t border-slate-800/80 pt-1.5"
+      title={`${PAYMENT_MODE_LABELS[mode].title} Unchecked is Manual.`}
+    >
+      <input
+        type="checkbox"
+        checked={mode === 'auto'}
+        onChange={e => setPaymentMode(e.target.checked ? 'auto' : 'manual')}
+        className="accent-cyan-400 cursor-pointer"
+        data-testid="setting-auto-pay"
+      />
+      <span>Auto-pay (hosted credits first)</span>
+    </label>
   );
 }

@@ -18,7 +18,8 @@ import { removedCardsForSide, zoneContents } from '../src/ui/components/ZoneView
 import { DockedHandBar } from '../src/ui/components/HandRow';
 import { CorpActions, RunnerActions } from '../src/ui/components/ActionBars';
 import { AccessedPanel } from '../src/ui/components/AccessedPanel';
-import { AudioFxControls } from '../src/ui/components/GameSettingsControls';
+import { AudioFxControls, AutoPayCheckbox } from '../src/ui/components/GameSettingsControls';
+import { paymentMode, setPaymentMode } from '../src/ui/paymentMode';
 import { flipHotseatBoardsEnabled, setFlipHotseatBoardsEnabled } from '../src/ui/boardFlip';
 import { CardView } from '../src/ui/components/CardView';
 import { RigView } from '../src/ui/components/RigView';
@@ -102,6 +103,21 @@ describe('storage wrapper', () => {
 });
 
 describe('UI component smoke renders', () => {
+  it('the settings Auto-pay checkbox shares the saved payment mode with the hosted-credits Pay button', () => {
+    const start = paymentMode();
+    try {
+      setPaymentMode('auto');
+      expect(renderToStaticMarkup(<AutoPayCheckbox />)).toMatch(/data-testid="setting-auto-pay"[^>]*checked=""|checked=""[^>]*data-testid="setting-auto-pay"/);
+      setPaymentMode('manual');
+      const html = renderToStaticMarkup(<AutoPayCheckbox />);
+      expect(html).toContain('data-testid="setting-auto-pay"');
+      expect(html).not.toContain('checked=""');
+      expect(window.localStorage.getItem('netrunner.paymentMode')).toBe('manual');
+    } finally {
+      setPaymentMode(start);
+    }
+  });
+
   it('GameHeader renders local and online bars without duplicating desktop testids', () => {
     const state = newGame();
     const localHtml = renderToStaticMarkup(
