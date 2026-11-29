@@ -18,7 +18,12 @@
  * leafValue's), and every RESULT_EVERY-th one also played to the game's end (the result: Corp win 1, else 0). The engine's
  * RNG is in the state, so the two games differ only in that one pick.
  *
+ * Bar 11 (the Corp-side trace) reads the same script with `BASE=<sha>`: an arm `base` (that commit's src, by git archive)
+ * beside A and Bp, `ARMS=base,A,Bp CONT_ARMS=base`. A Corp pick that differs from base's is caused by the reply Runner
+ * reading the walk when A (the reply fenced) agrees with base, else by another change (the Corp's own reading, commit 1).
+ *
  *   SHARD=0/64 npx vite-node scripts/runner-rework/w2-arms.ts -- POOL=batch,nrdb EVERY=8 RESULT_EVERY=4
+ *   SHARD=0/64 npx vite-node scripts/runner-rework/w2-arms.ts -- BASE=<sha> ARMS=base,A,Bp CONT_ARMS=base EVERY=2
  *   ARGS="POOL=batch DEALS=1001 MAX_STEPS=300 EVERY=4" npx vite-node scripts/runner-rework/w2-arms.ts
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -28,6 +33,7 @@ import type { GameAction, GameState } from '../../src/core';
 import { ALL_DECKS } from '../nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { loadTree, type Tree } from './facts-trees';
+import { armSource } from '../tag-owner/trees';
 
 for (const kv of `${process.env.ARGS ?? ''} ${process.argv.slice(2).join(' ')}`.split(/\s+/).filter(x => x.includes('='))) {
   const [k, v] = kv.split('=');
@@ -57,12 +63,20 @@ const ARMS: Record<string, [string, string, string][]> = {
     ['ai/turnPlanner.ts', '(turnSeed(state) ^ Math.imul(clicksOf(state, side) + 1, 0x85ebca6b)) >>> 0', '(turnSeed(state) ^ 0x5bd1e995 ^ Math.imul(clicksOf(state, side) + 1, 0x85ebca6b)) >>> 0'],
   ],
 };
-const NAMES = Object.keys(ARMS);
+const NAMES = (process.env.ARMS ?? Object.keys(ARMS).join(',')).split(',');
+const CONT_ARMS = (process.env.CONT_ARMS ?? 'A,B').split(',').filter(n => NAMES.includes(n));
+if (!NAMES.includes('Bp')) throw new Error('ARMS must include Bp (the game plays on it)');
+if (NAMES.includes('base') && !process.env.BASE) throw new Error('arm base needs BASE=<sha>');
 
 function makeTree(name: string): string {
   const dir = join(root, name);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
+  if (name === 'base') {
+    process.env.ARM_BASE = process.env.BASE;
+    cpSync(armSource(root, shard), join(dir, 'src'), { recursive: true });
+    return dir;
+  }
   cpSync('src', join(dir, 'src'), { recursive: true });
   for (const [f, at, to] of ARMS[name]) {
     const path = join(dir, 'src', f);
@@ -143,8 +157,10 @@ async function main() {
             acts[n] = a;
           }
           const board: Record<string, unknown> = { step: i, T: s.turnNumber, bpPick: picks.Bp, picks: Object.fromEntries(NAMES.map(n => [n, picks[n] === picks.Bp ? '=' : picks[n].slice(0, 120)])), ms };
+          // Bar 11: why the Corp's pick moved from base's (A, the reply fenced, back at base's pick: the reply reading the walk)
+          if (NAMES.includes('base') && picks.base !== picks.Bp) board.cause = NAMES.includes('A') ? (picks.A === picks.base ? 'reply' : 'other') : 'unsplit';
           if (CONT)
-            for (const n of ['A', 'B']) {
+            for (const n of CONT_ARMS) {
               if (picks[n] === picks.Bp) continue;
               const full = contN++ % RESULT_EVERY === 0;
               main.clear();
