@@ -412,6 +412,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
     return false;
   })();
 
+  const cardSize = docked ? 'sm' : 'fit';
   const promptContent = (
     <>
       <div className={docked ? 'space-y-0.5' : 'mb-4 space-y-1'}>
@@ -427,9 +428,9 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
 
       {prompt.kind === 'mulligan' && (
         <>
-          <div className="flex gap-2 overflow-x-auto py-2 mb-4">
+          <div className={`flex ${docked ? 'gap-2' : 'gap-3'} overflow-x-auto py-2 mb-4`}>
             {hand.map(card => (
-              <CardView key={card.instanceId} card={card} size="sm" notInstalled typeIcons onInspect={onInspectCard} />
+              <CardView key={card.instanceId} card={card} size={cardSize} notInstalled typeIcons onInspect={onInspectCard} />
             ))}
           </div>
           <div className="flex gap-2 justify-end">
@@ -445,12 +446,12 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
 
       {prompt.kind === 'discard' && (
         <>
-          <div className="flex gap-2 overflow-x-auto py-2 mb-4">
+          <div className={`flex ${docked ? 'gap-2' : 'gap-3'} overflow-x-auto py-2 mb-4`}>
             {hand.map(card => (
               <CardView
                 key={card.instanceId}
                 card={card}
-                size="sm"
+                size={cardSize}
                 notInstalled
                 typeIcons
                 isSelectable={!isFull || selected.includes(card.instanceId)}
@@ -606,7 +607,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
 
       {prompt.kind === 'effect_cards' && !trashing && (
         <>
-          <div className={docked ? 'flex flex-wrap justify-center gap-2.5 py-1' : 'flex gap-2 overflow-x-auto py-2 mb-4'}>
+          <div className={docked ? 'flex flex-wrap justify-center gap-2.5 py-1' : 'flex gap-3 overflow-x-auto py-2 mb-4'}>
             {prompt.candidateIds.map(id => {
               const card = findCardAnywhere(state, id);
               // The Runner never sees the face of an unrezzed Corp card it is choosing (Tāo Salonga)
@@ -621,7 +622,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
                 >
                   <CardView
                     card={card}
-                    size="sm"
+                    size={cardSize}
                     notInstalled={!isInstalledCard(state, card)}
                     isFaceDown={secret}
                     canPeek={!secret}
@@ -632,7 +633,10 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
                     onInspect={secret ? undefined : onInspectCard}
                   />
                   {position && (
-                    <span data-testid="prompt-card-position" className="w-28 text-center text-[11px] leading-tight font-mono text-slate-400">
+                    <span
+                      data-testid="prompt-card-position"
+                      className={`${docked ? 'w-28' : 'w-[var(--card-w)]'} text-center text-[11px] leading-tight font-mono text-slate-400`}
+                    >
                       {position}
                     </span>
                   )}
@@ -653,7 +657,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
         <>
           <div className={`flex ${docked ? 'items-start gap-3' : 'items-center gap-4 mb-4'}`}>
             {accessTrashData.card && (
-              <CardView card={accessTrashData.card} size={docked ? 'sm' : 'md'} typeIcons onInspect={onInspectCard} />
+              <CardView card={accessTrashData.card} size={cardSize} typeIcons onInspect={onInspectCard} />
             )}
             {accessTrashData.justLooking ? (
               accessTrashData.card && <div className="text-xs font-bold text-slate-100">{cardDef(accessTrashData.card).title}</div>
@@ -746,6 +750,8 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
     );
   }
 
+  const hasCardRow = prompt.kind === 'mulligan' || prompt.kind === 'discard' || prompt.kind === 'effect_cards';
+
   return (
     <FloatingPanel
       key={prompt.id}
@@ -754,7 +760,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
       dotClass={isCorp ? 'bg-cyan-400' : 'bg-pink-400'}
       defaultPlacement="left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
       minimizedPlacement="left-1/2 top-20 -translate-x-1/2"
-      widthClass="w-[56rem]"
+      widthClass={hasCardRow ? 'w-[clamp(44rem,calc(var(--card-w)*5.6+5rem),82rem)]' : 'w-[56rem]'}
       minimizedLabel={`Decision waiting: ${prompt.message}`}
       headerActions={
         onToggleDock ? (
@@ -772,7 +778,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
       }
       title={titleLabel}
     >
-      {promptContent}
+      <div className="prompt-card-scope">{promptContent}</div>
     </FloatingPanel>
   );
 };

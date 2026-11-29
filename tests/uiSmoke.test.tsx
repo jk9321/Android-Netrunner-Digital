@@ -375,6 +375,17 @@ describe('UI component smoke renders', () => {
     );
     expect(mulliganHtml).toContain('data-testid="prompt-panel-handle"');
     expect(mulliganHtml).not.toContain('data-testid="prompt-panel-dock"');
+    expect(mulliganHtml).toContain('prompt-card-scope');
+    expect(mulliganHtml).toContain('card-fit');
+    expect(mulliganHtml).toContain('calc(var(--card-w)*5.6+5rem)');
+
+    const dockedMulliganHtml = renderToStaticMarkup(
+      <SeatContext.Provider value={seat}>
+        <PromptPanel state={mulliganState} onAnswer={() => {}} docked />
+      </SeatContext.Provider>,
+    );
+    expect(dockedMulliganHtml).not.toContain('prompt-card-scope');
+    expect(dockedMulliganHtml).toContain('w-28 h-40');
   });
 
   it('registers two-way board card and server targets safely by owner without marking non-installed cards', () => {

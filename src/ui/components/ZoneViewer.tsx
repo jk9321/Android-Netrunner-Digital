@@ -164,7 +164,7 @@ export const ZoneViewer: React.FC<ZoneViewerProps> = ({ title, groups, canPeek, 
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-5xl max-h-full overflow-y-auto bg-[#090d15] border border-slate-700 rounded-[2px] p-5 shadow-2xl font-mono text-slate-100"
+        className="prompt-card-scope w-full max-w-7xl max-h-full overflow-y-auto bg-[#090d15] border border-slate-700 rounded-[2px] p-5 shadow-2xl font-mono text-slate-100"
       >
         <div className="flex items-center justify-between mb-4">
           <h3 id={titleId} className="font-cyber font-bold tracking-wider text-sm">{title}</h3>
@@ -191,14 +191,14 @@ export const ZoneViewer: React.FC<ZoneViewerProps> = ({ title, groups, canPeek, 
                   <div key={card.instanceId} className="flex flex-col items-center gap-1">
                     <CardView
                       card={card}
-                      size="sm"
+                      size="fit"
                       notInstalled
                       isFaceDown={group.faceDown}
                       canPeek={!group.faceDown || canPeek}
                       typeIcons
                       onInspect={!group.faceDown || canPeek ? onInspect : undefined}
                     />
-                    {group.captions?.[i] && <span className="max-w-28 text-center text-[11px] text-slate-400 leading-tight">{group.captions[i]}</span>}
+                    {group.captions?.[i] && <span className="max-w-[var(--card-w)] text-center text-[11px] text-slate-400 leading-tight">{group.captions[i]}</span>}
                   </div>
                 ))}
               </div>

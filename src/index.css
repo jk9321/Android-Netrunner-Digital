@@ -354,6 +354,14 @@
 :root[data-card-size='large'] .hand-dock {
   --card-w: clamp(62px, min(calc((100vh - 260px) * 0.155), 10vw), 190px);
 }
+/* Floating prompt & zone-viewer cards: scale with viewport height and Large like the board, with a 112px floor for small laptops */
+.prompt-card-scope {
+  --card-w: clamp(112px, min(calc((100vh - 260px) * 0.155), 11vw), 190px);
+  --card-h: calc(var(--card-w) * 1.4);
+}
+:root[data-card-size='large'] .prompt-card-scope {
+  --card-w: clamp(128px, min(calc((100vh - 260px) * 0.195), 13.5vw), 240px);
+}
 @media (max-width: 640px) {
   :root {
     --card-w: clamp(68px, 20vw, 96px);
@@ -366,6 +374,12 @@
   }
   :root[data-card-size='large'] .hand-dock {
     --card-w: clamp(78px, 24vw, 112px);
+  }
+  .prompt-card-scope {
+    --card-w: clamp(88px, 24vw, 112px);
+  }
+  :root[data-card-size='large'] .prompt-card-scope {
+    --card-w: clamp(96px, 28vw, 128px);
   }
 }
 .card-fit {
