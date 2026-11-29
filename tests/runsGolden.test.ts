@@ -3,14 +3,28 @@
  * subroutine rules' `blocks`, subroutineFacts) and must change no price. The golden table (scripts/stage-d/golden-prices.ts)
  * hashes subroutineCost, icePrice, iceCreditNeed and bestBreakPlan for every ice of the four sets against every
  * icebreaker on fixed boards; the fixture was written on beta 0920319, before the branch.
+ * R-C1 S item 4: a pinned fault commit moves the ice it fixes on purpose (FAULT_CODES, with the fault); every other
+ * ice prices as on the fixture (scripts/runner-rework/s/golden-moved.ts lists the moved codes).
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GOLDEN_FILE, goldenHashes } from '../scripts/stage-d/golden-prices';
 
+/** Ice whose golden row a fault commit changes on purpose (code: the fault). */
+const FAULT_CODES: Record<string, string> = {
+  '34042': 'F4: Attini, "Do 1 net damage unless the Runner pays 2" counted below 2 credits',
+  '35053': 'R-10c: Mycoweb alone on the board, its "another rezzed code gate" lends nothing from its host',
+  '36041': 'F4: Lionsmane, damage behind "unless pays 3" and "unless jacks out"',
+};
+
 describe('run prices: golden table', () => {
-  it('every ice prices as on beta 0920319', () => {
-    const want = JSON.parse(readFileSync(GOLDEN_FILE, 'utf8'));
-    expect(goldenHashes()).toEqual(want);
+  it('every ice prices as on beta 0920319, but for the ice a fault changes', () => {
+    const want = JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) as Record<string, string>;
+    const now = goldenHashes();
+    expect(Object.keys(now).sort()).toEqual(Object.keys(want).sort());
+    const moved = Object.keys(now).filter(k => now[k] !== want[k]);
+    expect(moved.filter(k => !FAULT_CODES[k])).toEqual([]);
+    // A fault code that no longer moves is a fault that no longer fires on the table: say so here
+    expect(Object.keys(FAULT_CODES).filter(k => !moved.includes(k))).toEqual([]);
   });
 });

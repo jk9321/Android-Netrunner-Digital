@@ -1,0 +1,81 @@
+/**
+ * R-C1 S (brief runner-rework/briefs/rc1-s-subroutine-text.md rev 1): the Runner's subroutine price reads the facts.
+ *  - Item 1: the price is a table keyed by the facts (src/ai/runs.ts SUB_ROWS). Every label of the step 0 set
+ *    (scripts/runner-rework/s/labels.ts: printed, granted and anyIce subroutines, the nested-cost substrings and '')
+ *    fits exactly one row, the row that names it; a new card's label fails here instead of landing on a row written for
+ *    another.
+ *  - Bar 3: subroutineFacts of every label of the set is the base's (fixture written on beta 324b969, W0b's merge).
+ *  - Step 0's grid: the three price readers (subroutineCost, knownSubroutineCost, subroutineBlocks) on every grid cell
+ *    hash per label to the base's, except the labels a pinned fault commit changes (listed below with its commit).
+ *    Regenerate the fixtures on the base only: npx vite-node scripts/runner-rework/s/fixtures.ts -- write
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { ALL_CARDS, getCardScript } from '../src/core';
+import { subroutineFacts, subroutineRow, subroutineRowsFor } from '../src/ai/runs';
+import { labelEndsRun } from '../src/ai/corp/rez';
+import { labelSet } from '../scripts/runner-rework/s/labels';
+import { FACTS_FILE, GRID_FILE, gridHashes } from '../scripts/runner-rework/s/fixtures';
+
+const labels = labelSet();
+
+/** Labels whose grid a fault commit changes on purpose (label: the fault). */
+const FAULT_LABELS: Record<string, string> = {
+  'Resolve 1 subroutine on another rezzed code gate.': 'R-10c: Mycoweb no longer lends itself its install and rez subroutines (its L1 cells, one Mycoweb: 1.5 -> 0)',
+};
+
+describe('the subroutine price is a table keyed by the facts (S item 1)', () => {
+  it('every label of the step 0 set fits exactly one row, the row that names it', () => {
+    const misses: string[] = [];
+    for (const { label } of labels) {
+      const rows = subroutineRowsFor(label);
+      const fitting = rows.filter(r => r.fits).map(r => r.id);
+      const named = rows.filter(r => r.for.includes(label)).map(r => r.id);
+      const selected = rows.filter(r => r.selected).map(r => r.id);
+      if (label === '') {
+        // The Botulus entry's missing index: no row, priced 2 (knownSubroutineCost undefined)
+        if (fitting.length || named.length || subroutineRow(label)) misses.push(`'' fits [${fitting}], named by [${named}]`);
+        continue;
+      }
+      if (fitting.length !== 1 || named.length !== 1 || fitting[0] !== named[0] || selected[0] !== named[0]) misses.push(`${JSON.stringify(label)}: fits [${fitting}], named by [${named}], selected [${selected}]`);
+    }
+    expect(misses).toEqual([]);
+  });
+
+  it('every label a row names is in the set (no stale names)', () => {
+    const set = new Set(labels.map(l => l.label));
+    const stale = subroutineRowsFor('').flatMap(r => r.for.filter(l => !set.has(l)).map(l => `${r.id}: ${l}`));
+    expect(stale).toEqual([]);
+  });
+
+  it("rez.ts hasEndTheRun's facts reading answers as the old /end the run/ text test on every scripted ice's labels", () => {
+    // The Corp side's condition (1): every ice script with subroutines, not only the pool labels
+    const labels = ALL_CARDS.flatMap(c => getCardScript(c.code)?.ice?.subroutines ?? []).map(s => s.label);
+    expect(labels.length).toBeGreaterThan(100);
+    expect(labels.filter(l => labelEndsRun(l) !== /end the run/i.test(l))).toEqual([]);
+  });
+
+  it('a nested cost carries the row of what it nests ("X unless the Runner pays N", "X unless the Runner jacks out")', () => {
+    expect(subroutineRowsFor('Do 2 net damage unless the Runner pays 3 [credit].').find(r => r.selected)?.id).toBe('paysOr');
+    expect(subroutineRow('Do 2 net damage unless the Runner pays 3 [credit].')?.inner?.facts).toEqual({ does: [{ kind: 'damage', type: 'net', n: 2 }] });
+    expect(subroutineRow('End the run unless the Runner pays 1 [credit].')?.inner?.row).toBe(subroutineRow('End the run.')?.row);
+    expect(subroutineRow('Do 2 net damage unless the Runner jacks out.')?.inner?.row).toBe(subroutineRow('Do 2 net damage.')?.row);
+  });
+});
+
+describe("the facts and the prices are the base's (S bar 3, step 0's grid)", () => {
+  it('subroutineFacts of every label of the set equals the base', () => {
+    const base = JSON.parse(readFileSync(FACTS_FILE, 'utf8')) as Record<string, unknown>;
+    expect(Object.keys(base).sort()).toEqual(labels.map(l => l.label).sort());
+    for (const { label } of labels) expect({ label, facts: subroutineFacts(label) }).toEqual({ label, facts: base[label] });
+  });
+
+  it("the three price readers on every grid cell hash to the base's, but for the labels a fault changes", () => {
+    const base = JSON.parse(readFileSync(GRID_FILE, 'utf8')) as Record<string, string>;
+    const now = gridHashes();
+    const moved = Object.keys(now).filter(l => now[l] !== base[l]);
+    expect(moved.filter(l => !FAULT_LABELS[l])).toEqual([]);
+    // A fault label that no longer moves is a fault that no longer fires on the grid: say so here
+    expect(Object.keys(FAULT_LABELS).filter(l => !moved.includes(l))).toEqual([]);
+  });
+});

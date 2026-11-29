@@ -112,7 +112,7 @@ for (const sf of files) {
   };
   visit(sf);
 }
-// Anonymous functions written in a module-level table (runs.ts SUB_RULES: [regex, price, lethal] rows, called as rule[1](...)):
+// Anonymous functions written in a module-level table (runs.ts SUB_ROWS since R-C1 S, SUB_RULES before: rows called as row.price(...)):
 // each is a unit, and a function that reads the table may call any of them
 const tableFns = new Map<ts.Symbol, Unit[]>();
 for (const sf of files) {

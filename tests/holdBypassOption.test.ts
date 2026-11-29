@@ -23,6 +23,7 @@ import { describe, expect, it } from 'vitest';
 import { GameState, activePrompt, createCardInstance, executeAction, getLegalActions } from '../src/core';
 import { BypassCard, SearchIce, Walk, WalkBoard, WalkState, runStands, serverHold } from '../src/ai/corp/hold';
 import { subroutineFacts } from '../src/ai/runs';
+import { CARDS } from '../src/ai/cards';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { oracleGetsIn } from '../scripts/stage-d/hold-oracle';
@@ -249,5 +250,42 @@ describe('the bypass uses on the carried state', () => {
     const fresh = [1, 0].map(f => new Walk({ ...BOARD, bypasses: b }, set(f)).turn({ ...WS }));
     expect(shared).toEqual(fresh);
     expect(fresh).toEqual([OK, Infinity]);
+  });
+});
+
+describe('R-C1 S fault R-24: each mode that applies and fits is its own option of the walk (rules 1.17.1a, 6.5.8a, 9.3.6f)', () => {
+  // The Corp side's pin: Malandragem holding a counter at threat 4, HQ's only ice a rezzed Pharos (strength 5): the
+  // counter mode applies but does not fit; the removal fits. The base walk took the first mode that applied (the
+  // counter), found no fit and read HQ as holding; the engine gets in
+  it('Malandragem with a counter at threat 4 before a strength-5 Pharos: HQ does not hold (removal); at threat 3 it holds', { timeout: T }, () => {
+    for (const [threat, want] of [[3, true], [4, false]] as const) {
+      const s = board(st => {
+        installIceForTest(st, C.PHAROS, 'hq', true);
+        card(st, C.MALANDRAGEM, 'programs', { power: 1 });
+        st.corp.score = threat;
+      });
+      expect([holds(s, 'hq'), turnTruth(s, 'hq')]).toEqual([want, want ? 'holds' : 'getsIn']);
+    }
+  });
+
+  // Two fitting modes, the second the better one: the pool has no such card (Malandragem's counter mode, first, is never
+  // worse than its removal where both fit), so its entry's modes are swapped for this pin: removal first. Two Palisades
+  // (strength 2) on HQ, one counter, threat 4: taking the first mode (removal) at the outer Palisade leaves nothing for the
+  // inner; the counter there and the removal at the inner gets in. The base walk read HQ as holding
+  it('swapped Malandragem modes, two Palisades at threat 4: the walk takes the second mode first and HQ does not hold', { timeout: T }, () => {
+    const entry = CARDS[C.MALANDRAGEM]!.runFacts!;
+    const modes = entry.bypass!;
+    entry.bypass = [modes[1], modes[0]];
+    try {
+      const s = board(st => {
+        installIceForTest(st, C.PALISADE, 'hq', true);
+        installIceForTest(st, C.PALISADE, 'hq', true);
+        card(st, C.MALANDRAGEM, 'programs', { power: 1 });
+        st.corp.score = 4;
+      });
+      expect(holds(s, 'hq')).toBe(false);
+    } finally {
+      entry.bypass = modes;
+    }
   });
 });
