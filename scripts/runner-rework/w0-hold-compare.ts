@@ -56,6 +56,12 @@ const RECORDS = (process.env.RECORDS ?? '45794820047,45800011213').split(',');
 const SHOW = Number(process.env.SHOW ?? 3);
 const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
 const ORACLE = process.env.ORACLE === '1';
+/**
+ * ASK=1 (R-C1 W1 bar 2a-ask, S9): the Runner's question (src/ai/runner/runLine.ts) asked and discarded at every Runner run
+ * decision (each outermost runScore call: the same state object and options, before the Corp's next serverHold), so a
+ * memo the Runner's gathering shares with the Corp's (walkPlans on valueModel's memo) shows as a difference here.
+ */
+const ASK = process.env.ASK === '1';
 const ORACLE_MAX = Number(process.env.ORACLE_MAX ?? 20);
 const CAP = Number(process.env.CAP ?? 40_000);
 const QCAP = Number(process.env.QCAP ?? 200_000);
@@ -95,6 +101,23 @@ function makeTree(): string {
   for (const [at, to] of hooks) {
     if (text.split(at).length !== 2) throw new Error(`hold.ts: the hook does not match once: ${at}`);
     text = text.replace(at, () => to);
+  }
+  if (ASK) {
+    const rf = join(dir, 'src/ai/runs.ts');
+    const at = 'export function runScore(state: GameState, serverId: string, options: RunOptions = {}): number {';
+    const runs = readFileSync(rf, 'utf8');
+    if (runs.split(at).length !== 2) throw new Error('runs.ts: the runScore hook does not match once');
+    writeFileSync(
+      rf,
+      `${runs.replace(at, () => 'function __runScore(state: GameState, serverId: string, options: RunOptions = {}): number {')}
+export function runScore(state: GameState, serverId: string, options: RunOptions = {}): number {
+  const v = __runScore(state, serverId, options);
+  const w = (globalThis as any).__w1Ask;
+  if (w) w(state, serverId, options);
+  return v;
+}
+`,
+    );
   }
   writeFileSync(
     f,
@@ -234,6 +257,24 @@ const change = (b: string, a: string) => (b === 'unknown' ? 'unknown' : b === a 
 async function main() {
   const dir = makeTree();
   const t = await loadTree('tree', dir);
+  if (ASK) {
+    const W = await import(/* @vite-ignore */ join(dir, 'src', 'ai/runner/runLine.ts'));
+    let depth = 0;
+    const asked = { n: 0, errors: 0 };
+    (globalThis as any).__w1AskCount = asked;
+    (globalThis as any).__w1Ask = (state: GameState, server: string, options: unknown) => {
+      if (depth) return;
+      depth++;
+      try {
+        W.runLine(state, server, options ?? {});
+        asked.n++;
+      } catch {
+        asked.errors++;
+      } finally {
+        depth--;
+      }
+    };
+  }
   // The sibling load (brief bar 2): BASE's hold.ts beside the branch's, every value it imports there
   const missing = await siblingCheck(dir, readFileSync(join(dir, 'src/ai/corp/holdBase.ts'), 'utf8'));
   if (missing.length) throw new Error(`BASE's hold.ts imports values the tree lacks: ${missing.join(', ')}`);
@@ -368,7 +409,7 @@ async function main() {
       const gr = new t.GameRunner(t.core.createInitialGameState(t.decks.deckGameSetup(d.seed, c, r)), { corp: t.createAgent('corp', 'normal'), runner: t.createAgent('runner', 'normal') });
       let steps = 0;
       while (steps < MAX_STEPS && gr.step()) steps++;
-      out({ pool, seed: d.seed, steps, winner: gr.state.winner ?? null, ...acc });
+      out({ pool, seed: d.seed, steps, winner: gr.state.winner ?? null, ...acc, ...(ASK ? { asks: { ...(globalThis as any).__w1AskCount } } : {}) });
     } catch (e) {
       out({ kind: 'error', pool, seed: d.seed, ...acc, error: (e as Error).stack?.slice(0, 400) });
     }

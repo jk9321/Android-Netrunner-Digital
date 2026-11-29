@@ -71,8 +71,9 @@ function corpAnswer(state: GameState, legal: GameAction[], steps: LineStep[], ri
   const ice = encounteredIce(state)?.instanceId;
   const source = 'source' in p ? p.source.instanceId : undefined;
   const i = steps.findIndex(s => s.kind === 'corp' && (s.ice === source || s.ice === ice));
-  const s = i >= 0 ? (steps[i] as Extract<LineStep, { kind: 'corp' }>) : undefined;
-  // Mycoweb's lend (`${ice}#${sub}`): the lender, then its subroutine, by id
+  let s = i >= 0 ? (steps[i] as Extract<LineStep, { kind: 'corp' }>) : undefined;
+  // Mycoweb's lend (`${ice}#${sub}`): the lender, then its subroutine, by id. Mycoweb's other prompts (its install from
+  // Archives, its rez) are not the lend: no step answers them (the Corp's own side, below)
   if (s?.what === 'borrow') {
     const [lender, sub] = String(s.choice).split('#');
     const pick = legal.find(a => a.type === 'RESOLVE_PROMPT' && (a.choice.kind === 'effect_cards' ? a.choice.cardInstanceIds[0] === lender : a.choice.kind === 'effect_choice' && a.choice.optionId === sub));
@@ -80,6 +81,7 @@ function corpAnswer(state: GameState, legal: GameAction[], steps: LineStep[], ri
       if (pick.type === 'RESOLVE_PROMPT' && pick.choice.kind === 'effect_choice') steps.splice(i, 1);
       return pick;
     }
+    s = undefined;
   }
   const fit = (a: GameAction): boolean => {
     const after = (() => {
@@ -147,6 +149,49 @@ function corpAnswer(state: GameState, legal: GameAction[], steps: LineStep[], ri
   };
   return legal.reduce((best, a) => (change(a) < change(best) ? a : best), legal[0]);
 }
+
+/**
+ * The differences filed (reading rule 2: equal, or each a named fact gap with its card), by what explains them. Each is
+ * checked on the board it is filed for: the explaining card is on the server, or the line carries the effect as a label.
+ *  - pass tag: Virtual Service Agent's "Whenever the Runner passes this ice after encountering it, if they did not break
+ *    its printed subroutine with a decoder during that encounter, give them 1 tag" and Phoneutria's "When the Runner
+ *    passes this ice, if there are 4 or more cards in the grip, give them 1 tag": pass triggers the walk's facts do not
+ *    have (no holdFacts or SubFacts entry); the walk's end board has one tag less. A fact gap for the Runner's tag price
+ *    (the Corp's reach does not read tags taken on a pass).
+ *  - Malandragem empty: "When it is empty, remove it from the game": the bypass that spends its last power counter
+ *    takes the card too, which the walk's bypass use does not (BypassCard `spent` is set for a mode that trashes or
+ *    removes the card itself, not for an emptied counter); the end board keeps the card. A fact gap (the card's loss).
+ *  - chance: Diviner (row 17): the walk's value is the mix of the two branches, its line the run going on; the engine's
+ *    random card decides (rules 10.4.2: net damage trashes cards at random). Not a gap.
+ *  - counter gain: Lobisomem and Curupira place a power counter on themselves whenever they fully break a code gate
+ *    (Lobisomem) or a piece of ice (Curupira), Leech a virus counter on a successful run on a central server: a counter
+ *    gained on the way, which the walk does not carry (it spends counters, it gains none); the end board has one
+ *    counter less, nothing else differs. A fact gap (the counter's worth on a later run).
+ *  - label: the line carries "+N strength for the remainder of this run" (ezaM, Tributary), an effect the walk cannot
+ *    carry (an end-board label, priced by SUB_RULES), and the engine's breaks after it cost more. Priced, not walked
+ *    (cut table row 16).
+ *  - Ryō's credit (found on the L9 deals, w1-count.ts): Ryō "Phoenix" Ōno, "The first time each turn a run becomes
+ *    successful after a subroutine resolved during that run, gain 1 credit and the Corp trashes 1 card from HQ": an
+ *    identity's success trigger the walk does not carry; the engine's pool is 1 more, nothing else the end board reads
+ *    differs. A fact gap (the credit, and the HQ card the Corp loses).
+ *  - access: the breach's access does damage (a trap in the root): the walk's end board is the breach (the access is
+ *    serverValue's, priced at the breach), the engine's game goes on into the access. Outside the walk (rules 7.x).
+ */
+const rigTitles = (s: GameState) => rigOf(s).map(c => cardDef(c).title);
+const iceTitles = (s: GameState, server: string) => (s.corp.servers[server]?.ice ?? []).map(c => cardDef(c).title);
+export const FACT_GAPS: { name: string; on: (s: GameState, server: string, labels: string[], diffs: string[]) => boolean }[] = [
+  { name: 'pass tag', on: (s, server) => iceTitles(s, server).some(t => t === 'Virtual Service Agent' || t === 'Phoneutria') },
+  { name: 'Malandragem empty', on: (s, _sv, _l, diffs) => diffs.every(d => d.startsWith('gone:')) && rigTitles(s).includes('Malandragem') },
+  { name: 'chance', on: (s, server) => iceTitles(s, server).includes('Diviner') },
+  {
+    name: 'counter gain',
+    on: (s, _sv, _l, diffs) =>
+      (diffs.every(d => d.startsWith('power:')) && rigTitles(s).some(t => t === 'Lobisomem' || t === 'Curupira')) || (diffs.every(d => d.startsWith('virus:')) && rigTitles(s).includes('Leech')),
+  },
+  { name: 'label', on: (_s, _sv, labels) => labels.some(l => l.includes('|iceStrengthThisRun|')) },
+  { name: "Ryō's credit", on: (s, _sv, _l, diffs) => s.runner.identity?.cardCode === '35001' && diffs.every(d => d.startsWith('pool:')) },
+  { name: 'access', on: (_s, _sv, _l, diffs) => diffs.length === 1 && diffs[0] === 'kind: "breach" -> "flatline"' },
+];
 
 /**
  * Plays one run on `server` from `state` (the Runner's turn, a click left) along the walk's line; compares the end boards.

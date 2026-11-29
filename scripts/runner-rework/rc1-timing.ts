@@ -10,6 +10,12 @@
  *    of four private readers of runs.ts arm B needs (fitsIce, meets, onceFree, runFactsOf). No line of logic changes.
  *  - Tree B: tree C with hold.ts's class Walk replaced by a subclass of ReadingWalk bound to CORP (one traversal, the
  *    Corp's reading: today's numbers and cuts). On a tree where Walk is already the traversal (R-C1 W0 on), tree B is tree C.
+ *  - ARM W (R-C1 W1 commit 4, bar-w1.md rule 5): W1's reading (src/ai/runner/runLine.ts, tree C's copy) beside arm B in
+ *    play 3, on the same asks: at each ranking group of run decisions, runLine per server (W) and bestRun with the
+ *    server-order bound (Wb); at each in-run decision, runLine from the live position with the line (Wrun; a refused ask
+ *    counted by reason and not timed: a mid-resolution one, S6, the sum charges at arm W's mean in-run ask time of that
+ *    kind; past the ice, another prompt open or the game over, nothing to decide, as arm B's trivial). Arm B first or arm W
+ *    first alternates by top-level decision (in-run: by ask). Absent on a tree without runLine.ts.
  *  - Per deal: play 1 (tree C) and play 2 (tree B), order alternating by deal, the top-level decisions timed by kind
  *    (step0's classes); then play 3 (tree C, hooks on) with arm A (the Corp's walk asked 'thisRun' from the run's start,
  *    R-31) and arm B (the Runner's reading, with and without the server-order bound) at each Runner run decision, and arm
@@ -123,7 +129,7 @@ function makeTrees(): { C: string; B: string } {
 // ------------------------------------------------------------------------------------------------ deals and plays
 type Deal = { seed: number; corpDeck: string; runnerDeck: string };
 const DECK_POOL = [...ALL_DECKS, ...NRDB_TEST_DECKS];
-type Loaded = Tree & { prompts: any; dir: string };
+type Loaded = Tree & { prompts: any; dir: string; runLine: any };
 function dealState(t: Loaded, d: Deal): GameState {
   const c = DECK_POOL.find(x => x.side === 'corp' && x.name === d.corpDeck);
   const r = DECK_POOL.find(x => x.side === 'runner' && x.name === d.runnerDeck);
@@ -147,6 +153,8 @@ const A = {
   groups: [] as { kind: string; state: GameState; options: any; servers: string[]; samples: Record<string, any> }[],
   /** Top-level decisions with groups so far (the order of the two arm B passes alternates by it). */
   decisions: 0,
+  /** In-run asks so far (arm B or arm W first alternates by it). */
+  inRun: 0,
   groupIndex: new WeakMap<object, Map<string, number>>(),
   errors: [] as string[],
   samples: [] as unknown[],
@@ -282,17 +290,44 @@ function standing(state: GameState): { view: GameState; from: number } | null {
 
 function inRunArm(kind: string, state: GameState, name: string) {
   const at = state?.activeRun ? standing(state) : null;
-  if (!at) {
-    bump(kind, `Brun:trivial`, 1);
-    return;
+  const armB = () => {
+    if (!at) {
+      bump(kind, `Brun:trivial`, 1);
+      return;
+    }
+    const t0 = performance.now();
+    const r = runnerQuestion(A.t!, at.view, state.activeRun!.server, { planning: false, from: at.from, options: {} });
+    bump(kind, `Brun:ms`, performance.now() - t0);
+    bump(kind, `Brun:asks`, 1);
+    bump(kind, `Brun:asks:${name}`, 1);
+    if (r.capped) bump(kind, 'Brun:capped', 1);
+    bump(kind, 'Brun:steps', r.steps);
+  };
+  // Arm W: W1's reading asked from where the live run stands (its own standing; a refusal is counted, not timed), with
+  // the line (W2's decision inside a run plays its first step through the translator)
+  const armW = () => {
+    const W = A.t!.runLine;
+    if (!W || !state?.activeRun) return;
+    const t0 = performance.now();
+    const r = W.runLine(state, state.activeRun.server, {});
+    const ms = performance.now() - t0;
+    if (r.refused) {
+      // S6's mid-resolution position is charged by the sum; the others (past the ice, another prompt open, the game
+      // over) are positions with nothing to decide, as arm B's trivial ones
+      bump(kind, r.refused === 'midResolution' ? 'Wrun:refused' : 'Wrun:trivial', 1);
+      bump(kind, `Wrun:refused:${r.refused}`, 1);
+      return;
+    }
+    bump(kind, 'Wrun:ms', ms);
+    bump(kind, 'Wrun:asks', 1);
+  };
+  if (A.inRun++ % 2) {
+    armW();
+    armB();
+  } else {
+    armB();
+    armW();
   }
-  const t0 = performance.now();
-  const r = runnerQuestion(A.t!, at.view, state.activeRun!.server, { planning: false, from: at.from, options: {} });
-  bump(kind, `Brun:ms`, performance.now() - t0);
-  bump(kind, `Brun:asks`, 1);
-  bump(kind, `Brun:asks:${name}`, 1);
-  if (r.capped) bump(kind, 'Brun:capped', 1);
-  bump(kind, 'Brun:steps', r.steps);
 }
 
 /**
@@ -429,13 +464,53 @@ function armsAfter() {
     bump(g.kind, 'Bb:servers', g.servers.length);
     bump(g.kind, 'Bb:walked', walked);
   };
+  // Arm W: W1's reading, every server (W) and with its server-order bound (Wb: runLine.ts bestRun), on the same groups
+  const W = t.runLine;
+  const wUnbounded = (g: (typeof A.groups)[number]) => {
+    const t0 = performance.now();
+    for (const server of g.servers) {
+      const r = W.runLine(g.state, server, g.options, { line: false });
+      bump(g.kind, 'W:asks', 1);
+      if (r.refused) bump(g.kind, `W:refused:${r.refused}`, 1);
+    }
+    bump(g.kind, 'W:ms', performance.now() - t0);
+  };
+  const wBounded = (g: (typeof A.groups)[number]) => {
+    const t0 = performance.now();
+    const r = W.bestRun(g.state, g.servers, g.options, true);
+    bump(g.kind, 'Wb:ms', performance.now() - t0);
+    bump(g.kind, 'Wb:groups', 1);
+    bump(g.kind, 'Wb:servers', g.servers.length);
+    bump(g.kind, 'Wb:walked', r.asked);
+  };
+  // B first or W first alternates by decision (the bound's order by every second decision, so the four orders all occur)
+  const wFirst = Math.floor(A.decisions / 2) % 2 === 1;
   for (const g of A.groups) {
-    if (boundFirst) {
-      bounded(g);
-      unbounded(g);
+    const armB = () => {
+      if (boundFirst) {
+        bounded(g);
+        unbounded(g);
+      } else {
+        unbounded(g);
+        bounded(g);
+      }
+    };
+    const armW = () => {
+      if (!W) return;
+      if (boundFirst) {
+        wBounded(g);
+        wUnbounded(g);
+      } else {
+        wUnbounded(g);
+        wBounded(g);
+      }
+    };
+    if (wFirst) {
+      armW();
+      armB();
     } else {
-      unbounded(g);
-      bounded(g);
+      armB();
+      armW();
     }
   }
   A.groups = [];
@@ -510,6 +585,8 @@ async function main() {
   const load = async (name: string, dir: string): Promise<Loaded> => {
     const t = (await loadTree(name, dir)) as Loaded;
     t.prompts = await import(/* @vite-ignore */ join(dir, 'src', 'ai/prompts.ts'));
+    // Arm W reads W1's reading where the tree has it
+    t.runLine = existsSync(join(dir, 'src', 'ai/runner/runLine.ts')) ? await import(/* @vite-ignore */ join(dir, 'src', 'ai/runner/runLine.ts')) : null;
     t.dir = dir;
     return t;
   };
@@ -578,6 +655,7 @@ async function main() {
         A.samples = [];
         A.armMs = 0;
         A.decisions = 0;
+        A.inRun = 0;
         // Play 3 on tree C for the shard's even deals, tree B for its odd ones (the next deal's first play is of the other tree);
         // the arms read tree C's modules either way
         const p3 = play(j % 2 ? B : C, src.d, true);

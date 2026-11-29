@@ -6,11 +6,11 @@
  */
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameState, cardDef, getCardDefinition } from '../src/core';
+import { GameState, getCardDefinition } from '../src/core';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { breakerCodes, iceCodes } from '../scripts/stage-d/golden-prices';
-import { judgeRun, named } from './helpers/walkJudge';
+import { FACT_GAPS, judgeRun, named } from './helpers/walkJudge';
 import { seeded } from './helpers/runnerHidden';
 
 const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('runner', f));
@@ -52,37 +52,8 @@ function judgeBoard(r: () => number): GameState {
   return s;
 }
 
-/**
- * The differences filed (reading rule 2: equal, or each a named fact gap with its card), by what explains them. Each is
- * checked on the board it is filed for: the explaining card is on the server, or the line carries the effect as a label.
- *  - pass tag: Virtual Service Agent's "Whenever the Runner passes this ice after encountering it, if they did not break
- *    its printed subroutine with a decoder during that encounter, give them 1 tag" and Phoneutria's "When the Runner
- *    passes this ice, if there are 4 or more cards in the grip, give them 1 tag": pass triggers the walk's facts do not
- *    have (no holdFacts or SubFacts entry); the walk's end board has one tag less. A fact gap for the Runner's tag price
- *    (the Corp's reach does not read tags taken on a pass).
- *  - Malandragem empty: "When it is empty, remove it from the game": the bypass that spends its last power counter
- *    takes the card too, which the walk's bypass use does not (BypassCard `spent` is set for a mode that trashes or
- *    removes the card itself, not for an emptied counter); the end board keeps the card. A fact gap (the card's loss).
- *  - chance: Diviner (row 17): the walk's value is the mix of the two branches, its line the run going on; the engine's
- *    random card decides (rules 10.4.2: net damage trashes cards at random). Not a gap.
- *  - counter gain: Lobisomem and Curupira place a power counter on themselves whenever they fully break a code gate
- *    (Lobisomem) or a piece of ice (Curupira): a counter gained on the way, which the walk does not carry (it spends
- *    counters, it gains none); the end board has one counter less, nothing else differs. A fact gap (the counter's worth
- *    on a later run).
- *  - label: the line carries "+N strength for the remainder of this run" (ezaM, Tributary), an effect the walk cannot
- *    carry (an end-board label, priced by SUB_RULES), and the engine's breaks after it cost more. Priced, not walked
- *    (cut table row 16).
- */
-const rigTitles = (s: GameState) => [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources].map(c => cardDef(c).title);
-const FILED: { name: string; on: (s: GameState, labels: string[], diffs: string[]) => boolean }[] = [
-  { name: 'pass tag', on: s => s.corp.servers.remote1.ice.some(c => cardDef(c).title === 'Virtual Service Agent' || cardDef(c).title === 'Phoneutria') },
-  { name: 'Malandragem empty', on: (s, _l, diffs) => diffs.every(d => d.startsWith('gone:')) && rigTitles(s).includes('Malandragem') },
-  { name: 'chance', on: s => s.corp.servers.remote1.ice.some(c => cardDef(c).title === 'Diviner') },
-  { name: 'counter gain', on: (s, _l, diffs) => diffs.every(d => d.startsWith('power:')) && rigTitles(s).some(t => t === 'Lobisomem' || t === 'Curupira') },
-  { name: 'label', on: (_s, labels) => labels.some(l => l.includes('|iceStrengthThisRun|')) },
-];
 
-/** Plays `n` seeded boards in `mode`, each run's difference classed: equal, filed (by FILED's name), or unfiled. */
+/** Plays `n` seeded boards in `mode`, each run's difference classed: equal, filed (by FACT_GAPS' name, tests/helpers/walkJudge.ts), or unfiled. */
 function judgeBoards(seed: number, n: number, mode: 'line' | 'reask') {
   const r = seeded(seed);
   const rows: Record<string, number> = {};
@@ -93,7 +64,7 @@ function judgeBoards(seed: number, n: number, mode: 'line' | 'reask') {
     const s = judgeBoard(r);
     const j = honest(() => judgeRun(structuredClone(s), 'remote1', mode));
     const differs = j.diffs.length > 0 || j.gaps.length > 0;
-    const filed = differs ? FILED.find(f => f.on(s, j.asked.end?.labels ?? [], [...j.diffs, ...j.gaps])) : undefined;
+    const filed = differs ? FACT_GAPS.find(f => f.on(s, 'remote1', j.asked.end?.labels ?? [], [...j.diffs, ...j.gaps])) : undefined;
     const key = !differs ? 'equal' : filed ? `filed:${filed.name}` : 'unfiled';
     rows[key] = (rows[key] ?? 0) + 1;
     rows[`kind:${j.actual.kind}`] = (rows[`kind:${j.actual.kind}`] ?? 0) + 1;

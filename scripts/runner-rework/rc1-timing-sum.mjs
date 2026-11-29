@@ -138,6 +138,18 @@ say(`D1 verdict: ${json.d1.verdict}`);
 const field = (s, kind, k) => s.rows[kind]?.[k] ?? 0;
 const replaced = (s, kind) => field(s, kind, 'replaced:runScore') + field(s, kind, 'replaced:runAction') + field(s, kind, 'replaced:runRestWorth');
 const hostOf = (s, kind) => (kind === 'reply' ? s.host.corp : s.host.runner);
+// Arm W's in-run time with the refused asks (S6) charged at arm W's mean in-run ask time of that kind, over all shards
+// (an assumption, stated beside the number)
+const wRunMean = {};
+const wRun = (s, kind) => {
+  if (wRunMean[kind] === undefined) {
+    const ms = shards.reduce((n, x) => n + field(x, kind, 'Wrun:ms'), 0);
+    const asks = shards.reduce((n, x) => n + field(x, kind, 'Wrun:asks'), 0);
+    wRunMean[kind] = asks ? ms / asks : 0;
+  }
+  return field(s, kind, 'Wrun:ms') + field(s, kind, 'Wrun:refused') * wRunMean[kind];
+};
+const wK = (s, kind) => field(s, kind, 'Wb:ms') + wRun(s, kind);
 const ARMS = [
   ['replaced (runScore + runAction + runRestWorth)', replaced],
   ['A: the Corp walk thisRun (R-31)', (s, kind) => field(s, kind, 'A:ms')],
@@ -147,12 +159,21 @@ const ARMS = [
   ['Brun: in-run decisions', (s, kind) => field(s, kind, 'Brun:ms')],
   ['W2 added (Bb + Brun)', (s, kind) => field(s, kind, 'Bb:ms') + field(s, kind, 'Brun:ms')],
   ['W2 net (Bb + Brun - replaced)', (s, kind) => field(s, kind, 'Bb:ms') + field(s, kind, 'Brun:ms') - replaced(s, kind)],
+  // Arm W (R-C1 W1 commit 4; bar-w1.md rule 5)
+  ['W: run decisions, every server', (s, kind) => field(s, kind, 'W:ms')],
+  ['Wb: run decisions, server-order bound', (s, kind) => field(s, kind, 'Wb:ms')],
+  ['Wrun: in-run decisions, refused charged', (s, kind) => wRun(s, kind)],
+  ['W_k gross (Wb + Wrun)', (s, kind) => wK(s, kind)],
+  ['W_k net (Wb + Wrun - replaced)', (s, kind) => wK(s, kind) - replaced(s, kind)],
 ];
 say('\nArms by caller kind (reading rule section 4): total s, and the per-shard share of the host (deciding and rollout: the Runner\'s top-level decisions; reply: the Corp\'s), mean ± SE');
 for (const kind of CALLERS) {
   const sh = shards.filter(s => hostOf(s, kind) > 0);
   const tot = k => shards.reduce((n, s) => n + field(s, kind, k), 0);
-  say(`\n${kind}: runScore asks ${tot('asks:runScore')}, runAction asks ${tot('asks:runAction')}, runRestWorth asks ${tot('asks:runRestWorth')}; arm A asks ${tot('A:asks')} (holds ${tot('A:holds')}); arm B asks ${tot('B:asks')} (capped ${tot('B:capped')}, steps ${tot('B:steps')}), bound groups ${tot('Bb:groups')} (servers ${tot('Bb:servers')}, walked ${tot('Bb:walked')}, capped ${tot('Bb:capped')}); in-run asks ${tot('Brun:asks')} (trivial ${tot('Brun:trivial')}, capped ${tot('Brun:capped')})`);
+  if (shards.length) wRun(shards[0], kind); // sets the kind's mean in-run ask time
+  const refusedBy = Object.keys(shards[0]?.rows[kind] ?? {}).filter(k => k.startsWith('Wrun:refused:'));
+  say(`\n${kind}: arm W asks ${tot('W:asks')}, bound groups ${tot('Wb:groups')} (servers ${tot('Wb:servers')}, walked ${tot('Wb:walked')}); in-run asks ${tot('Wrun:asks')}, refused mid-resolution ${tot('Wrun:refused')} (charged), nothing to decide ${tot('Wrun:trivial')}; by reason: ${refusedBy.map(k => `${k.slice(13)} ${tot(k)}`).join(', ') || 'none'}; a charged ask at ${(wRunMean[kind] ?? 0).toFixed(3)} ms (arm W's mean in-run ask, an assumption)`);
+  say(`${kind}: runScore asks ${tot('asks:runScore')}, runAction asks ${tot('asks:runAction')}, runRestWorth asks ${tot('asks:runRestWorth')}; arm A asks ${tot('A:asks')} (holds ${tot('A:holds')}); arm B asks ${tot('B:asks')} (capped ${tot('B:capped')}, steps ${tot('B:steps')}), bound groups ${tot('Bb:groups')} (servers ${tot('Bb:servers')}, walked ${tot('Bb:walked')}, capped ${tot('Bb:capped')}); in-run asks ${tot('Brun:asks')} (trivial ${tot('Brun:trivial')}, capped ${tot('Brun:capped')})`);
   say('| arm | s | share of host, mean | SE |');
   say('|---|---|---|---|');
   json.callers[kind] = {};
@@ -175,4 +196,35 @@ const corpAdded = shards.map(s => (field(s, 'reply', 'Bb:ms') + field(s, 'reply'
 json.jeff = { added: mean(addedShares), addedSe: se(addedShares), net: mean(netShares), netSe: se(netShares), runnerAdded: mean(runnerAdded), runnerSe: se(runnerAdded), corpAdded: mean(corpAdded), corpSe: se(corpAdded), hostS: shards.reduce((n, s) => n + all(s), 0) / 1000 };
 say(`\nThe number for Jeff (section 5): W2's prototype adds ${pct(json.jeff.added)} ± ${pct(json.jeff.addedSe)} to the AI's whole think time per game (upper bound, nothing deleted credited); net of the replaced time ${pct(json.jeff.net)} ± ${pct(json.jeff.netSe)}.`);
 say(`  On the Runner's own decisions (deciding + rollout): +${pct(json.jeff.runnerAdded)} ± ${pct(json.jeff.runnerSe)}; on the Corp's (the reply Runner): +${pct(json.jeff.corpAdded)} ± ${pct(json.jeff.corpSe)}. Host time in play 3: ${f1(json.jeff.hostS)} s.`);
+
+// ------------------------------------------------------------------------------------------------ arm W: the projection
+// bar-w1.md rule 5: G_k = W_k / host_k, N_k = (W_k - replaced_k) / host_k per kind (mean ± SE of the per-shard shares, pooled
+// seconds); per game G = sum_k W_k / sum_k host_k and N = sum_k (W_k - replaced_k) / sum_k host_k, host summed over both
+// sides' think time; arm B's same-run number beside it (B_k = Bb + Brun) and the ratio W_k / B_k.
+const bK = (s, kind) => field(s, kind, 'Bb:ms') + field(s, kind, 'Brun:ms');
+if (shards.some(s => CALLERS.some(k => field(s, k, 'Wb:groups') > 0))) {
+  json.armW = { kinds: {} };
+  say('\nArm W, the projection for W2 (bar-w1.md rule 5): per kind, gross G_k and net N_k as shares of the host, arm B beside it');
+  say('| kind | W_k s | B_k s | W_k / B_k | replaced s | G_k mean | SE | N_k mean | SE | arm B gross mean |');
+  say('|---|---|---|---|---|---|---|---|---|---|');
+  for (const kind of CALLERS) {
+    const sh = shards.filter(s => hostOf(s, kind) > 0);
+    const w = shards.reduce((n, s) => n + wK(s, kind), 0);
+    const b = shards.reduce((n, s) => n + bK(s, kind), 0);
+    const r = shards.reduce((n, s) => n + replaced(s, kind), 0);
+    const g = sh.map(s => wK(s, kind) / hostOf(s, kind));
+    const nn = sh.map(s => (wK(s, kind) - replaced(s, kind)) / hostOf(s, kind));
+    const bg = sh.map(s => bK(s, kind) / hostOf(s, kind));
+    json.armW.kinds[kind] = { wMs: w, bMs: b, ratio: b ? w / b : null, replacedMs: r, G: mean(g), Gse: se(g), N: mean(nn), Nse: se(nn), B: mean(bg) };
+    say(`| ${kind} | ${f1(w / 1000)} | ${f1(b / 1000)} | ${b ? (w / b).toFixed(3) : '-'} | ${f1(r / 1000)} | ${pct(mean(g))} | ${pct(se(g))} | ${pct(mean(nn))} | ${pct(se(nn))} | ${pct(mean(bg))} |`);
+  }
+  const wAll = s => CALLERS.reduce((n, k) => n + wK(s, k), 0);
+  const rAll = s => CALLERS.reduce((n, k) => n + replaced(s, k), 0);
+  const G = shards.map(s => wAll(s) / all(s));
+  const N = shards.map(s => (wAll(s) - rAll(s)) / all(s));
+  const B = shards.map(s => added(s) / all(s));
+  const pooledG = shards.reduce((n, s) => n + wAll(s), 0) / shards.reduce((n, s) => n + all(s), 0);
+  json.armW.game = { G: mean(G), Gse: se(G), N: mean(N), Nse: se(N), B: mean(B), Bse: se(B), pooledG };
+  say(`\nPer game: G = ${pct(mean(G))} ± ${pct(se(G))} (pooled ${pct(pooledG)}), N = ${pct(mean(N))} ± ${pct(se(N))}; arm B's same-run G ${pct(mean(B))} ± ${pct(se(B))}. Jeff's line about +6% (RULE-AI-TIME: a price, not a cap). The reply kind alone: G ${pct(json.armW.kinds.reply.G)}, N ${pct(json.armW.kinds.reply.N)}.`);
+}
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(json, null, 1));
