@@ -66,7 +66,10 @@ const collect = runInNewContext('gc') as () => void;
 // ------------------------------------------------------------------------------------------------ the trees
 type Patch = [file: string, at: string, to: string];
 /** Hooked by name: [file, name] (a function declaration, exported or not). */
+const VARIANTS = process.env.VARIANTS === '1';
 const HOOKED: [string, string][] = [
+  // VARIANTS=1: the reply's sample boundary (each sample's Runner turn), for the decision index within a reply sample
+  ...(VARIANTS ? ([['ai/runnerReply.ts', 'guessHidden']] as [string, string][]) : []),
   ['ai/runs.ts', 'runScore'],
   ['ai/runs.ts', 'runRestWorth'],
   ['ai/runner/run.ts', 'runAction'],
@@ -150,7 +153,13 @@ const A = {
   replacedDepth: 0,
   t: null as Loaded | null,
   rows: {} as Record<string, Record<string, number>>,
-  groups: [] as { kind: string; state: GameState; options: any; servers: string[]; samples: Record<string, any> }[],
+  groups: [] as { kind: string; state: GameState; options: any; servers: string[]; samples: Record<string, any>; plan: number; rs: Record<string, number>; sample?: number; dec?: number }[],
+  /** VARIANTS=1: the board keys of this top-level decision's run decisions (the coordinator's ask 4, a shared cache's reach). */
+  seen: new Set<string>(),
+  /** VARIANTS=1: the reply sample under way (guessHidden's k), the decision index within it, the last decision's board. */
+  sampleK: -1,
+  dec: -1,
+  lastState: null as object | null,
   /** Top-level decisions with groups so far (the order of the two arm B passes alternates by it). */
   decisions: 0,
   /** In-run asks so far (arm B or arm W first alternates by it). */
@@ -178,6 +187,12 @@ function hookFn(name: string, f: (...a: any[]) => any, a: any[]): any {
       P.depth--;
       P.hold[P.kind] = (P.hold[P.kind] ?? 0) + performance.now() - t0;
     }
+  }
+  if (name === 'guessHidden') {
+    A.sampleK = a[1];
+    A.dec = -1;
+    A.lastState = null;
+    return f(...a);
   }
   if (!A.on || !A.host) return f(...a);
   if (name === 'planTurn') {
@@ -252,15 +267,20 @@ function runDecisionArms(kind: string, state: GameState, server: string, options
   if (sampled) A.samples.push({ kind, server, T: state.turnNumber, ice: state.corp.servers[server].ice.map(c => `${t.core.cardDef(c).title}${c.isRezzed ? '' : '?'}`), credits: state.runner.credits, runScore: round(price), A: h.holds ? 'holds' : 'in', B: null as number | null });
   const sample = sampled ? (A.samples[A.samples.length - 1] as any) : undefined;
   // The bound's group: the asks of one ranking (the same board object and options within this top-level decision)
+  if (state !== A.lastState) {
+    A.lastState = state;
+    A.dec++;
+  }
   const key = JSON.stringify({ ...options, memory: undefined });
   let m = A.groupIndex.get(state);
   if (!m) A.groupIndex.set(state, (m = new Map()));
   const g = m.get(key);
   if (g === undefined) {
     m.set(key, A.groups.length);
-    A.groups.push({ kind, state, options, servers: [server], samples: {} });
+    A.groups.push({ kind, state, options, servers: [server], samples: {}, plan: A.plan, rs: {}, sample: A.sampleK, dec: A.dec });
   } else if (!A.groups[g].servers.includes(server)) A.groups[g].servers.push(server);
   const group = A.groups[g ?? A.groups.length - 1];
+  group.rs[server] = price;
   if (sample && !group.samples[server]) group.samples[server] = sample;
 }
 
@@ -320,6 +340,12 @@ function inRunArm(kind: string, state: GameState, name: string) {
     }
     bump(kind, 'Wrun:ms', ms);
     bump(kind, 'Wrun:asks', 1);
+    if (VARIANTS) {
+      bump(kind, `Wrun:ms:plan${Math.min(A.plan, 3)}`, ms);
+      bump(kind, `Wrun:asks:plan${Math.min(A.plan, 3)}`, 1);
+      bump(kind, `Wrun:ms:dec${Math.min(Math.max(A.dec, 0), 3)}`, ms);
+      bump(kind, `Wrun:ms:sample${A.sampleK === 0 ? 0 : 1}`, ms);
+    }
   };
   if (A.inRun++ % 2) {
     armW();
@@ -478,10 +504,50 @@ function armsAfter() {
   const wBounded = (g: (typeof A.groups)[number]) => {
     const t0 = performance.now();
     const r = W.bestRun(g.state, g.servers, g.options, true);
-    bump(g.kind, 'Wb:ms', performance.now() - t0);
+    const ms = performance.now() - t0;
+    bump(g.kind, 'Wb:ms', ms);
+    if (VARIANTS) variants(g, ms, r.asked);
     bump(g.kind, 'Wb:groups', 1);
     bump(g.kind, 'Wb:servers', g.servers.length);
     bump(g.kind, 'Wb:walked', r.asked);
+  };
+  // VARIANTS=1 (the coordinator's asks 1, 3, 4 for W2's design; read by no bar): arm W's bound time by the Corp's
+  // look-ahead depth (planTurn nesting), the repeats of a board key within one top-level decision, and the servers the
+  // bound would walk if it began from runScore's pick (a warm start)
+  const variants = (g: (typeof A.groups)[number], ms: number, asked: number) => {
+    const d = `plan${Math.min(g.plan, 3)}`;
+    bump(g.kind, `Wb:ms:${d}`, ms);
+    bump(g.kind, `Wb:groups:${d}`, 1);
+    bump(g.kind, `Wb:ms:dec${Math.min(Math.max(g.dec ?? 0, 0), 3)}`, ms);
+    bump(g.kind, `Wb:groups:dec${Math.min(Math.max(g.dec ?? 0, 0), 3)}`, 1);
+    bump(g.kind, `Wb:ms:sample${g.sample === 0 ? 0 : 1}`, ms);
+    const r = g.state.runner;
+    const key = JSON.stringify({
+      servers: [...g.servers].sort().map(id => ({ id, ice: g.state.corp.servers[id]?.ice.map(c => `${c.cardCode}${c.isRezzed ? '' : '?'}`), root: g.state.corp.servers[id]?.root?.length ?? 0 })),
+      runner: { credits: r.credits, clicks: r.clicks, grip: r.grip.length, tags: r.tags, rig: [...r.rig.programs, ...r.rig.hardware, ...r.rig.resources].map(c => c.cardCode).sort() },
+      corp: g.state.corp.credits,
+      options: { ...g.options, memory: undefined },
+    });
+    if (A.seen.has(key)) {
+      bump(g.kind, 'Wb:repeat:groups', 1);
+      bump(g.kind, 'Wb:repeat:ms', ms);
+    } else A.seen.add(key);
+    // warm start: runScore's pick walked first, then the bound's order; the servers walked counted (time not taken)
+    const pick = [...g.servers].sort((a, b) => (g.rs[b] ?? -Infinity) - (g.rs[a] ?? -Infinity))[0];
+    const ranked = g.servers.map(id => ({ id, top: t.runs.serverValue(g.state, g.options.breachAs ?? id, g.options.extraAccesses ?? 0, g.options.memory, g.options.wary) })).sort((a, b) => b.top - a.top);
+    const begins = t.hold.walkBoard(g.state, t.hold.walkStart(g.state, false), []).runBegins as any[];
+    const gain = begins.reduce((n, b) => n + (b.credits ? b.credits.hosted + b.credits.place : 0) + (b.trashForCost ? Math.max(0, ...b.trashForCost.costs) : 0), 0);
+    const most = (gain > 0 ? t.runs.spendCost(g.state, gain) : 0) + (g.options.successBonus ?? 0) + (g.options.successCredits ?? 0);
+    let best = W.runLine(g.state, pick, g.options, { line: false }).worth;
+    let walked = 1;
+    for (const s2 of ranked) {
+      if (s2.id === pick || s2.top + most < best) continue;
+      const w = W.runLine(g.state, s2.id, g.options, { line: false }).worth;
+      walked++;
+      if (w > best) best = w;
+    }
+    bump(g.kind, 'Wb:warm:walked', walked);
+    bump(g.kind, 'Wb:warm:cold', asked);
   };
   // B first or W first alternates by decision (the bound's order by every second decision, so the four orders all occur)
   const wFirst = Math.floor(A.decisions / 2) % 2 === 1;
@@ -538,6 +604,7 @@ function play(t: Loaded, d: Deal, arms: boolean): PlayOut {
           A.on = true;
           A.host = side;
           A.groupIndex = new WeakMap();
+          A.seen = new Set();
         }
         const arm0 = A.armMs;
         const t0 = performance.now();
