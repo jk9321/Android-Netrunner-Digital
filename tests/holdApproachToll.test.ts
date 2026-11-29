@@ -12,7 +12,7 @@
  * [click][click] or pay 5[credit]."
  */
 import { describe, expect, it } from 'vitest';
-import { GameState, activePrompt } from '../src/core';
+import { GameState, activePrompt, getLegalActions } from '../src/core';
 import { runStands, serverHold, serverTolls } from '../src/ai/corp/hold';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
@@ -119,6 +119,9 @@ describe('the approach toll in a live run (runStands, red team S1, M7)', () => {
     const broke = until(runFrom(board(2, 0, 3), 3, 0), tollOpen);
     const one = until(broke, x => tollOpen(x) && x.runner.clicks === 0, [/click/]);
     expect(serverTolls(one, 'remote1', true)).toHaveLength(1);
+    // the engine (X-04, rule 1.16.1) lets the second copy be answered only by `end`: nothing left to pay either alternative with
+    const answers = getLegalActions(structuredClone(one), 'runner').flatMap(a => (a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? [a.choice.optionId] : []));
+    expect(answers).toEqual(['end']);
     expect(stands(one)).toBe('out');
     const rich = until(runFrom(board(2, 5, 3), 3, 5), tollOpen);
     const left = until(rich, x => tollOpen(x) && x.runner.clicks === 0, [/click/]);
