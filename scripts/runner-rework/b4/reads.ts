@@ -263,9 +263,4 @@ export const READ_HOOKS: Record<string, Patch[]> = {
       `          c.modes.forEach((x, m) => void (usable(x, m) && (ice.fits ?? 0) & (1 << (base + m)) && (best = this.r.runner(best, next(note(this.spendUse(ws, c, m, base + m), c.idx, m))))));\n${L}          if (c.modes.some((x, m) => usable(x, m) && (ice.fits ?? 0) & (1 << (base + m)) && m !== c.modes.findIndex((y, i) => usable(y, i)))) ${fire('R24.walk')};\n`,
     ],
   ],
-  // R-C1 W2 bar 4(b) (brief C6, Rev 1 S6): the server-order bound off on the branch tree (runner/read.ts RUN_BOUND, the
-  // script switch named for removal with the ceiling, M12). Run with BASE = the same commit: base plays the bound on,
-  // branch off; the bound is exact when no pick differs (PICKS=1 FOLLOW=1: values may differ where a pruned run's mark
-  // stands for its worth)
-  w2nobound: [['ai/runner/read.ts', 'export const RUN_BOUND = true;', 'export const RUN_BOUND = false;']],
 };

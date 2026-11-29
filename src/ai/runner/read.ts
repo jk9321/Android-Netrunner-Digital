@@ -1,8 +1,7 @@
 import type { GameState } from '../../core';
-import { breachAccesses, runCreditSpend, runScore, runShortfall, serverValue, type RunOptions } from '../runs';
-import { boundK, walkReads } from './callers';
+import { runCreditSpend, runScore, runShortfall, type RunOptions } from '../runs';
+import { walkReads } from './callers';
 import { runLine } from './runLine';
-import { gatherRun } from './walkView';
 
 /**
  * R-C1 W2 commit 2 (brief rc1-w2-readers-move.md, 4.3 readers 1, 4 and 5; Rev 1 S5, S6, S8, M2, M10): the Runner's run
@@ -13,8 +12,9 @@ import { gatherRun } from './walkView';
  *
  *   runWorth     a run's worth on one server, in runScore's units (the best line's worth; minus infinity when the walk
  *                refuses the question): the server prompts, a run event's run, Alarm Clock, the dig check
- *   bestServer   the best of some servers (the bound exact: the caller reads the best alone, C6)
- *   rankRuns     the ranking's run actions, the bound kept exact for the caller's first k (S6, callers.ts boundRows)
+ *   bestServer   the best of some servers (the caller reads the best alone, C6)
+ *   rankRuns     the ranking's run actions, each asked (S6's server-order bound is gone: bar 4(b) found its hand-built
+ *                ceiling below a run's worth, and it saved about 2% of the Runner's time)
  *   shortfall    saveUpTarget's: the least pool at which the walk's best line gets in as often as it ever does, less
  *                the pool now (M2: the Runner's member values)
  *   runOutcome   the planner's playout (reader 4, S8): the run's worth with what the board carries taken off it
@@ -27,50 +27,16 @@ export function runWorth(state: GameState, server: string, options: RunOptions =
   return a.refused ? -Infinity : a.worth;
 }
 
-/**
- * The most a run on `server` can be worth (S6's ceiling): the breach on the largest purse any line can leave (the pool
- * with the run's possible gains, the run-only credits, the clicks after the run's own), the rig's extra accesses net of
- * their cost, the success bonus and credits, and what the line can gain on the way (Side Hustle, Knickknack). Every
- * other term of a line's worth is a cost (0 or more), so no line on the server is worth more.
- */
-export function runCeiling(state: GameState, server: string, options: RunOptions = {}): number {
-  const q = gatherRun(state, server, options);
-  if (typeof q === 'string') return -Infinity;
-  const gain = q.board.runBegins.reduce((n, b) => n + (b.credits ? b.credits.hosted + b.credits.place : 0) + (b.trashForCost && !b.trashForCost.used ? Math.max(0, ...b.trashForCost.costs) : 0), 0);
-  const id = options.breachAs ?? server;
-  const extra = breachAccesses(state, id);
-  const purse = { pool: state.runner.credits + gain, runOnly: q.first.fund + q.first.hosted + q.first.stealth, clicks: q.clicks };
-  const board: GameState = { ...state, runner: { ...state.runner, credits: purse.pool } };
-  const breach = options.noBreach ? 0 : serverValue(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }) - extra.cost;
-  // A gain's worth is at most the gain (a credit is worth at most 1 on the slide, and the line's money term is its spend)
-  return Math.max(0, breach) + (options.successBonus ?? 0) + Math.max(0, options.successCredits ?? 0) + gain;
-}
-
-/** The best server of `servers` for a caller that reads the best alone (C6: exact), and its worth; null with none. */
+/** The best server of `servers` for a caller that reads the best alone (C6), and its worth; null with none. */
 export function bestServer(state: GameState, servers: string[], options: (server: string) => RunOptions): { server: string | null; worth: number } {
-  if (!walkReads('ranking')) {
-    let best: { server: string | null; worth: number } = { server: null, worth: -Infinity };
-    for (const id of servers) {
-      const w = runScore(state, id, options(id));
-      if (w > best.worth) best = { server: id, worth: w };
-    }
-    return best;
-  }
-  const ranked = servers.map(id => ({ id, top: runCeiling(state, id, options(id)) })).sort((a, b) => b.top - a.top);
+  const worth = walkReads('ranking') ? runWorth : runScore; // R-140: runScore on the fenced path
   let best: { server: string | null; worth: number } = { server: null, worth: -Infinity };
-  for (const s of ranked) {
-    if (RUN_BOUND && s.top < best.worth) continue;
-    const w = runWorth(state, s.id, options(s.id));
-    if (w > best.worth) best = { server: s.id, worth: w };
+  for (const id of servers) {
+    const w = worth(state, id, options(id));
+    if (w > best.worth) best = { server: id, worth: w };
   }
   return best;
 }
-
-/**
- * The bound's switch, for scripts only (bar 4(b)'s exactness lockstep patches this line's text; no tuning.plan switch).
- * Named for removal with the hand-built ceiling (Rev 1 M12).
- */
-export const RUN_BOUND = true;
 
 /** One run action of the ranking: its server, its options, and what the ranking adds to its worth (the nudge). */
 export interface RunAsk {
@@ -79,41 +45,12 @@ export interface RunAsk {
   extra: number;
 }
 
-/** A run action's rating: its score, and whether the walk was asked (false: the score is its ceiling, a finite mark). */
-export interface RunRating {
-  score: number;
-  exact: boolean;
-}
-
-/**
- * The ranking's run actions (C6, S6): each its worth plus `extra`, asked in order of its ceiling; a run whose ceiling
- * is below the k-th best score of `others` and the runs asked (k from the caller's row) is not asked and gets its
- * ceiling as a finite mark, below the k-th, so it is never among the first k and planTurn still finds it rated.
- * `others`: the scores of the ranking's other actions that every reader of the first k keeps (the caller leaves out
- * END_TURN, START_TURN and GAIN_CREDIT, which planTurn may drop: the k-th of fewer scores is no higher, so the bound
- * stays exact for every reader).
- */
-export function rankRuns(state: GameState, asks: RunAsk[], others: number[]): RunRating[] {
-  const k = boundK();
-  const top = asks.map((a, i) => ({ i, top: runCeiling(state, a.server, a.options) + a.extra })).sort((a, b) => b.top - a.top);
-  const kept = others.filter(Number.isFinite).sort((a, b) => b - a).slice(0, k);
-  const out: RunRating[] = asks.map(() => ({ score: -Infinity, exact: true }));
-  for (const t of top) {
-    const kth = kept.length >= k ? kept[k - 1] : -Infinity;
-    if (RUN_BOUND && t.top < kth) {
-      out[t.i] = { score: Number.isFinite(t.top) ? t.top : -Infinity, exact: !Number.isFinite(t.top) };
-      continue;
-    }
-    const w = runWorth(state, asks[t.i].server, asks[t.i].options);
-    const score = Number.isFinite(w) ? w + asks[t.i].extra : w;
-    out[t.i] = { score, exact: true };
-    if (Number.isFinite(score)) {
-      kept.push(score);
-      kept.sort((a, b) => b - a);
-      kept.length = Math.min(kept.length, k);
-    }
-  }
-  return out;
+/** The ranking's run actions (C6): each its worth plus `extra` (minus infinity where the walk refuses the question). */
+export function rankRuns(state: GameState, asks: RunAsk[]): number[] {
+  return asks.map(a => {
+    const w = runWorth(state, a.server, a.options);
+    return Number.isFinite(w) ? w + a.extra : w;
+  });
 }
 
 /**

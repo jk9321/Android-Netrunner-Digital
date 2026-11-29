@@ -76,11 +76,16 @@ function trashableOf(rig: CardInstance[]): (what: TrashWhat) => number[] {
   };
 }
 
-/** The share of the Runner's grip with an odd printed cost (Diviner, row 17): the card its damage trashes is one at random. */
+/**
+ * The share of the Runner's grip with an odd printed cost (Diviner, row 17): the card its damage trashes is one at random.
+ * An empty grip gains cards on the way only by a bounce (counted apart, runLine.ts trashedOdd) or a draw from the stack
+ * (a click to draw before the run, a draw on the way), so its share is the stack's: the Runner knows its stack's cards,
+ * not their order (bar 4(b), deal 1081: an empty grip, a draw, then Diviner threw).
+ */
 function oddCost(state: GameState): number | undefined {
-  const grip = state.runner.grip;
-  if (!grip.length) return undefined;
-  return grip.filter(c => (cardDef(c).cost ?? 0) % 2 === 1).length / grip.length;
+  const cards = state.runner.grip.length ? state.runner.grip : state.runner.stack;
+  if (!cards.length) return undefined;
+  return cards.filter(c => (cardDef(c).cost ?? 0) % 2 === 1).length / cards.length;
 }
 
 /**

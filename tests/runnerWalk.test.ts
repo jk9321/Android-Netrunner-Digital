@@ -19,7 +19,7 @@ import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { breakerCodes, iceCodes } from '../scripts/stage-d/golden-prices';
 import { bruteWith, type WalkFacts } from './helpers/bruteWalk';
 import { runLine } from '../src/ai/runner/runLine';
-import { bestServer, runCeiling, runWorth } from '../src/ai/runner/read';
+import { bestServer, runWorth } from '../src/ai/runner/read';
 import * as planner from '../src/ai/turnPlanner';
 
 const Brute = bruteWith((s, start, targets) => new Walk(walkBoard(s, start, targets), targets.map(searchTarget)) as unknown as WalkFacts);
@@ -187,21 +187,17 @@ describe("the Runner's question (runLine)", () => {
     });
   });
 
-  // R-C1 W2 commit 3: W1's bestRun is gone (unread in play), replaced by reader 1's bestServer and its ceiling (S6)
-  it('gives the same best server with the server-order bound on and off (M11; S6)', () => {
+  // R-C1 W2 commit 3: W1's bestRun is gone (unread in play), replaced by reader 1's bestServer; S6's server-order bound is
+  // gone too (bar 4(b): its ceiling fell below a run's worth on 3 of 330 deals), so the best is the exhaustive one
+  it("gives the best server by the walk's worth over every server (M11)", () => {
     honest(() => {
       for (const name of ['runner-draws-1001-t6.json', 'hidden-draws-1001-t10.json', 'ice-redirect-1411-t6.json']) {
         const v = planner.runnerDecisionView(read(name));
         const servers = Object.keys(v.corp.servers);
-        const on = bestServer(v, servers, () => ({}));
-        const off = servers.reduce<{ server: string | null; worth: number }>((b, id) => {
-          const w = runWorth(v, id, {});
-          return w > b.worth ? { server: id, worth: w } : b;
-        }, { server: null, worth: -Infinity });
-        // the same worth; on a tie (the jack-out line's worth on several servers) the bound's order picks among them
-        expect(on.worth, name).toBe(off.worth);
-        expect(runWorth(v, on.server!, {}), name).toBe(off.worth);
-        for (const id of servers) expect(runCeiling(v, id, {}), `${name} ${id}`).toBeGreaterThanOrEqual(runWorth(v, id, {}) - 1e-9);
+        const best = bestServer(v, servers, () => ({}));
+        const most = Math.max(...servers.map(id => runWorth(v, id, {})));
+        expect(best.worth, name).toBe(most);
+        expect(runWorth(v, best.server!, {}), name).toBe(most);
       }
     });
   });

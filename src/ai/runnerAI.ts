@@ -22,9 +22,6 @@ import type { LineHolder } from './runner/inRun';
 // The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
 import './runner/ports';
 
-/** The actions planTurn may leave out of its first k (turnPlanner.ts planTurn's `open`): the bound's k-th never reads them. */
-const BOUND_LEAVES_OUT = new Set<GameAction['type']>(['END_TURN', 'START_TURN', 'GAIN_CREDIT']);
-
 // Read when called, not built at load: a list built here once read runs.ts's constants before they were set (this module
 // loaded inside runs.ts's import cycle then; ai-trojans-load, tests/trojansLoad.test.ts). It is now in the cycle
 // {corpAI, runnerAI, runnerReply, turnPlanner} (tests/codeHealth.test.ts), and a load-time read is still unsafe here.
@@ -197,9 +194,8 @@ export class HeuristicRunnerAI implements Agent {
         this.savingFor = this.synergy ? saveUpTarget(view, this.memory) : null;
         return actions.map(scored).sort((a, b) => b.score - a.score);
       }
-      // Reader 1 (C6, S6, M10): the runs asked once each, through the bound, after the other actions (scored with no dig
-      // first: the dig only raises a draw, so the bound's k-th is no higher than the ranking's); the dig check reads the
-      // same asks, the worth less Chain Reaction's bonus (no more than the worth without it: a named reading, M10)
+      // Reader 1 (C6, M10): the runs asked once each, after the other actions; the dig check reads the same asks, the
+      // worth less Chain Reaction's bonus (no more than the worth without it: a named reading, M10)
       this.digForBreakers = false;
       this.savingFor = this.synergy ? saveUpTarget(view, this.memory) : null;
       const isRun = (a: GameAction) => a.type === 'INITIATE_RUN';
@@ -209,16 +205,10 @@ export class HeuristicRunnerAI implements Agent {
         const id = (r.action as Extract<GameAction, { type: 'INITIATE_RUN' }>).targetServerId;
         return { server: id, options: { memory: this.memory, wary: this.synergy && tuning.wary, successBonus: chainReactionBonus(view, id) }, extra: this.synergy ? nudge(view, 'runner', r.action).bonus : 0 };
       });
-      const others = rows.filter(r => !isRun(r.action) && !BOUND_LEAVES_OUT.has(r.action.type)).map(r => r.score);
-      const rated = rankRuns(view, asks, others);
-      runs.forEach((r, i) => (r.score = rated[i].score));
+      const rated = rankRuns(view, asks);
+      runs.forEach((r, i) => (r.score = rated[i]));
       if (short) {
-        // A run the bound left unasked is asked here only if its ceiling could be worth running
-        this.digForBreakers = !asks.some((a, i) => {
-          const bonus = a.options.successBonus ?? 0;
-          if (rated[i].exact) return rated[i].score - a.extra - bonus > 0;
-          return rated[i].score - a.extra - bonus > 0 && runWorth(view, a.server, a.options) - bonus > 0;
-        });
+        this.digForBreakers = !asks.some((a, i) => rated[i] - a.extra - (a.options.successBonus ?? 0) > 0);
         if (this.digForBreakers) for (const r of rows) if (r.action.type === 'DRAW_CARD') r.score = scored(r.action).score;
       }
       return rows.sort((a, b) => b.score - a.score);

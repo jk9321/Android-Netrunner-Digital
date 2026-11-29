@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCardInstance, type GameState } from '../src/core';
 import { readFileSync } from 'node:fs';
+import { addCounters } from '../src/core/engine/cardEffects';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { serverValue } from '../src/ai/runs';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
@@ -79,6 +80,28 @@ describe('R-C1 W2 commit 1: Diviner after a bounce into an empty grip (R-142)', 
     const t = bounced('35007');
     t.runner.grip = [createCardInstance(t, '30008')];
     expect(honest(() => runLine(t, 'hq', {}, plain)).worth).toBeCloseTo(5, 12);
+  });
+});
+
+/**
+ * Bar 4(b)'s throw (batch deal 1081, T6: an empty grip, two Side Hustles, Diviner on remote-1): Side Hustle (35034: "When
+ * there are 6 or more hosted credits, take all credits from this resource, trash it, and draw 1 card") pays out as the
+ * run begins, so a card reaches the empty grip from the stack, and Diviner's chance is the stack's share (it threw).
+ */
+describe('R-C1 W2: Diviner on a grip drawn from the stack (bar 4(b), deal 1081)', () => {
+  it('an empty grip, Side Hustle at 5: no throw; the run gets in on the stack\'s even share (Leech odd, Gourmand even)', () => {
+    const s = newGame(1);
+    startRunnerTurn(s);
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    const hustle = createCardInstance(s, '35034');
+    hustle.isRezzed = true;
+    addCounters(hustle, 'credit', 5);
+    s.runner.rig.resources.push(hustle);
+    s.runner.grip = [];
+    s.runner.stack = [createCardInstance(s, '30008'), createCardInstance(s, '35007')];
+    installIceForTest(s, '30046', 'hq');
+    s.runner.credits = 5;
+    expect(honest(() => runLine(s, 'hq', {}, plain)).worth).toBeCloseTo(5, 12);
   });
 });
 

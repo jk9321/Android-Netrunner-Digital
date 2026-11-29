@@ -55,20 +55,6 @@ export function callerFor(kind: CallerKind, first: boolean): Caller {
 }
 
 /**
- * R-C1 W2 (Rev 1 S6): per caller kind, how many of the ranking's best the server-order bound keeps exact (runner/read.ts
- * rankRuns): the deciding Runner's look-ahead reads its first PLANNER.candidates (turnPlanner.ts planTurn) and the Hard
- * Runner's search its first 4 (search.ts DEFAULTS), so 4; a rollout and a reply play their ranking's first, so 1. A run
- * pruned below the k-th gets a finite mark (its ceiling), so planTurn's plan-follow check still finds it rated. Goes, or
- * is switched off, when a learned value replaces the hand-built ceiling (Rev 1 M12).
- */
-export const boundRows: Readonly<Record<CallerKind, number>> = Object.freeze({ deciding: 4, rollout: 1, reply: 1 });
-
-/** The bound's k for the decision in force (outside any Runner agent's frame: the deciding one's). */
-export function boundK(): number {
-  return boundRows[pricing().caller?.kind ?? 'deciding'];
-}
-
-/**
  * The dispatch (with callerFor, the one reader of the frame's `caller`, tests/codeHealth.test.ts): whether the decision in force reads the
  * walk at `at` (a ranking's run decisions, or a run's in-run decisions). Outside any Runner agent's frame (a test or a
  * script asking a reader directly) the Runner is the deciding one.

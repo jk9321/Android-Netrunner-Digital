@@ -98,12 +98,12 @@
     "score": 0.6644
    },
    {
-    "a": "INITIATE_RUN:archives",
-    "score": 0
-   },
-   {
     "a": "GAIN_CREDIT",
     "score": -0.8783
+   },
+   {
+    "a": "INITIATE_RUN:archives",
+    "score": -2.0003
    },
    {
     "a": "INITIATE_RUN:hq",
@@ -130,12 +130,12 @@
     "score": 0.6644
    },
    {
-    "a": "INITIATE_RUN:archives",
-    "score": 0
-   },
-   {
     "a": "GAIN_CREDIT",
     "score": -0.8783
+   },
+   {
+    "a": "INITIATE_RUN:archives",
+    "score": -2.0003
    },
    {
     "a": "INITIATE_RUN:hq",
