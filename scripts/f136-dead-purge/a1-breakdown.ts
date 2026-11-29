@@ -68,7 +68,7 @@ const board = (s: GameState) =>
     .join(' ');
 
 // The Corp agent's plan() (corpAI.ts) with the reply wrapped: each playout end and each sample end recorded
-let current: { end: GameState; leaf0: number; p0?: any; samples: { s: GameState; v: number; p?: any }[] } | null = null;
+let current: { end: GameState; leaf0: number; p0?: any; rescored?: string; samples: { s: GameState; v: number; p?: any }[] } | null = null;
 const playouts: NonNullable<typeof current>[] = [];
 (HeuristicCorpAI.prototype as any).plan = function (this: any, state: GameState, ranked: any) {
   const rollout = new HeuristicCorpAI({ synergy: this.synergy, planner: false });
@@ -82,6 +82,8 @@ const playouts: NonNullable<typeof current>[] = [];
           return v;
         });
         if (process.argv.includes('--honest') && !honestDone) honest(s, leaf, this.synergy, value);
+        // --rescore (root decision only): this playout's end with 8 samples, and over every card it could have drawn
+        if (process.argv.includes('--rescore') && rescoreOn) current!.rescored = rescore(s, leaf, this.synergy);
         return value;
       }
     : undefined;
@@ -97,6 +99,7 @@ const playouts: NonNullable<typeof current>[] = [];
 // decision's own pricing frame; the planner's pick is not changed (the wrapper returns the reply as played)
 let honestDone = true; // armed only for the root decision below
 let rootHq = new Set<string>();
+let rescoreOn = false;
 function honest(end: GameState, leaf: (s: GameState) => number, synergy: boolean, played: number) {
   const drawn = end.corp.hq.filter(x => !rootHq.has(x.instanceId));
   if (drawn.length !== 1) return;
@@ -123,6 +126,16 @@ function honest(end: GameState, leaf: (s: GameState) => number, synergy: boolean
   console.log(`  agenda draws ${agendas.length}/${rows.length}, their mean ${r2(agendas.reduce((n, x) => n + x.v, 0) / Math.max(1, agendas.length))}; non-agenda mean ${r2(rows.filter(x => !agendas.includes(x)).reduce((n, x) => n + x.v, 0) / Math.max(1, rows.length - agendas.length))}`);
   const byCode = [...seenCodes.keys()].map(code => `${name(code)}=${r2(rows[seenCodes.get(code)!].v)}x${rows.filter(x => x.code === code).length}`);
   console.log('  by card:', byCode.join('  '));
+}
+
+function rescore(end: GameState, leaf: (s: GameState) => number, synergy: boolean): string {
+  const N = 8;
+  const many = runnerReply(end, synergy, leaf, { from: 0, count: N });
+  const drawn = end.corp.hq.filter(x => !rootHq.has(x.instanceId));
+  if (drawn.length !== 1) return `${N}s ${r2(many)}${drawn.length ? ` (drew ${drawn.length}, not re-dealt)` : ''}`;
+  const d0 = drawn[0];
+  const vals = [d0, ...end.corp.rd].map(card => runnerReply(card === d0 ? end : { ...end, corp: { ...end.corp, hq: end.corp.hq.map(x => (x === d0 ? card : x)), rd: end.corp.rd.map(x => (x === card ? d0 : x)) } }, synergy, leaf, { from: 0, count: N }));
+  return `${N}s ${r2(many)}, over ${vals.length} draws ${r2(vals.reduce((n, x) => n + x, 0) / vals.length)} (drew ${name(d0.cardCode)})`;
 }
 
 // --lines: hand-built whole-turn lines from the decision's root view, in the planner's frame, each scored with 8 reply
@@ -193,8 +206,11 @@ playouts.length = 0;
 rootHq = new Set(s.corp.hq.map(x => x.instanceId));
 honestDone = false;
 linesDone = false;
+rescoreOn = true;
 const pick = ai.chooseAction(structuredClone(s));
 console.log('PICK', JSON.stringify(pick));
+if (process.argv.includes('--rescore'))
+  console.log(`RESCORE ${process.env.DEAL ?? seed} T${s.turnNumber} ${s.corp.clicks}k ${s.corp.credits}c | ${playouts.map((p, i) => `${cands[i]?.a} ${cands[i]?.v} -> ${p.rescored}`).join(' | ')}`);
 console.log('candidates', JSON.stringify(cands));
 const rootLog = s.log.length;
 playouts.forEach((p, i) => {
