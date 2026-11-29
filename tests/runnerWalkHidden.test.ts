@@ -112,3 +112,15 @@ describe('W1 commit 2 and 3 tests that need the reading (todo until W0b merges)'
   it.todo('poison test (M9): the Runner gathering and walk on a poisoned dealt view: 0 throws, the same line and end board');
   it.todo('known unrezzed ice (M10): passed in the walk, priced outside it, never rezzed by the Runner reading');
 });
+
+describe("S3: the walk's outside model stays outside the traversal", () => {
+  // The Corp side's condition (2026-11-28 23:46Z): tests/helpers/bruteWalk.ts (the brute force moved out of
+  // tests/holdWalkReference.test.ts) imports no value from src/ai/corp/hold.ts or src/ai/walk/; types only
+  it('tests/helpers/bruteWalk.ts has no value import from corp/hold or walk/', () => {
+    const text = readFileSync(new URL('./helpers/bruteWalk.ts', import.meta.url), 'utf8');
+    const imports = text.match(/^import[^;]*;/gms) ?? [];
+    const into = imports.filter(i => /from '[^']*src\/ai\/(corp\/hold|walk\/)[^']*'/.test(i));
+    expect(into.length).toBeGreaterThan(0);
+    for (const i of into) expect(i, i).toMatch(/^import type /);
+  });
+});
