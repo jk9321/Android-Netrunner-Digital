@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameState, createCardInstance } from '../src/core';
-import { BLOCK, botulusBreaks, icePrice, subroutineCost, tankDamage } from '../src/ai/runs';
+import { BLOCK, botulusBreaks, icePrice, runBypasses, subroutineCost, tankDamage } from '../src/ai/runs';
+import { iceStrength } from '../src/core/engine/ice';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { newGame } from './helpers';
@@ -104,5 +105,32 @@ describe('R-10c: Mycoweb\'s "another rezzed code gate" leaves its host out', () 
     expect(inRunner(two.s, () => subroutineCost(two.s, ANOTHER, two.ice[0]))).toBe(1.5);
     // Without the host (a caller that has none), every rezzed code gate lends, as before
     expect(inRunner(one.s, () => subroutineCost(one.s, ANOTHER))).toBe(1.5);
+  });
+});
+
+describe('R-24: a rig bypass card\'s mode is the first that applies and fits (rules 1.17.1a, 6.5.8a, 9.3.6f)', () => {
+  // Malandragem (34081): "Once per turn -> When you encounter a piece of ice, if its strength is 3 or less, you may remove
+  // 1 hosted power counter to bypass it. Threat 4 -> When you encounter a piece of ice, you may remove this program from
+  // the game to bypass it." Holding a counter at threat 4, with only a strength-5 Pharos on the server: the counter mode
+  // applies but fits nothing; the removal fits, and is the card's use
+  const board = (threat: number) => {
+    const s = lionBoard(0, 5);
+    const ice = createCardInstance(s, '30063');
+    ice.isRezzed = true;
+    s.corp.servers.remote1.ice = [ice];
+    s.runner.clicks = 3;
+    s.corp.score = threat;
+    const m = createCardInstance(s, '34081');
+    m.isRezzed = true;
+    m.tokens = { power: 1 };
+    s.runner.rig.programs.push(m);
+    return { s, ice };
+  };
+  it('threat 4: the removal bypasses Pharos; threat 3: nothing does', () => {
+    const four = board(4);
+    expect(iceStrength(four.s, four.ice)).toBeGreaterThan(3);
+    expect([...inRunner(four.s, () => runBypasses(four.s, 'remote1')).ids]).toEqual([four.ice.instanceId]);
+    const three = board(3);
+    expect([...inRunner(three.s, () => runBypasses(three.s, 'remote1')).ids]).toEqual([]);
   });
 });

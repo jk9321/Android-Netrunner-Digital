@@ -1488,11 +1488,12 @@ export function runBypasses(state: GameState, serverId: string, options: RunOpti
     out.price += alarm.clicks * runClick(state);
   }
   // Rig bypasses (bypassModes): rig order, programs then resources; of a card's modes the first whose condition and cost
-  // apply on this board (Malandragem's threat-4 mode only when its counter mode does not), whether it fits or not
+  // apply on this board and that fits an ice of the run (R-C1 S fault R-24, rules 1.17.1a, 6.5.8a: Malandragem at threat
+  // 4 holding a counter, with no ice of strength 3 or less, removes itself to bypass)
   const uses: { fits: (ice: CardInstance) => boolean; price: number; uses: number }[] = [];
   const modes = bypassModes(state, rezzed);
   for (const card of [...state.runner.rig.programs, ...state.runner.rig.resources]) {
-    const mode = modes.find(m => m.id === card.instanceId && m.met && (!m.cost.counter || m.held >= m.cost.counter.n) && m.free);
+    const mode = modes.find(m => m.id === card.instanceId && m.met && (!m.cost.counter || m.held >= m.cost.counter.n) && m.free && m.fits.length > 0);
     if (!mode) continue;
     const counter = mode.cost.counter;
     // A counter use is priced at its counters' worth (counterWorthOf); a trashed or removed card at its rig worth (runnerEffect:
@@ -1530,8 +1531,9 @@ export interface BypassMode { id: string; code: string; mode: number; when?: Boa
 /**
  * Every mode of every rig bypass card, in order (rig order, programs then resources; a card's modes in its entry's
  * order), each with its fit over `ice`. It chooses nothing: the reader picks (runBypasses the first mode whose condition
- * and cost apply on its board; the walk the first that applies on the state it carries). Mode first, fit after, in both
- * (R-24's fit before mode is S's: it changes play on both sides).
+ * and cost apply on its board and that fits an ice of the run; the walk, every mode that applies on the state it carries
+ * and fits the ice, each its own option). Fit with mode on both sides since R-C1 S fault R-24 (rules 1.17.1a, 6.5.8a,
+ * 9.3.6f).
  */
 export function bypassModes(state: GameState, ice: CardInstance[]): BypassMode[] {
   return [...state.runner.rig.programs, ...state.runner.rig.resources].flatMap(card =>
