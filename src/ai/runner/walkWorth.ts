@@ -1,0 +1,158 @@
+/**
+ * R-C1 W1 commit 2: the price on top of the Runner's walk, the worth of an end board (brief rc1-w1-runner-question.md rev
+ * 1, "The price on top"; S4, S7, M5). Read by nothing in play in W1.
+ *
+ * The contract (4.2): the worth reads only the question's constants and the end board's fields, so the walk's memo is
+ * sound (every path quantity it reads is an end-board field, in the reading's key). Each quantity is priced once, on the
+ * end board, by today's owner (`RULE-ONE-OWNER`), never per step:
+ *   credits spent    spendCost on the question's board (what they are spent from), the pool, the hosted and the stealth
+ *                    credits spent and the unknown ice's guessed credits in one call (S7); a gain at the credit slide
+ *   clicks           runClick a click (the run's own when planning, and each click the line spends)
+ *   cards lost       damageWorth for the cards damage and a plan's discards take (one call on the total), and
+ *                    coreDamageWorth for each core damage (its hand size; SUB_RULES' core rule's form)
+ *   tags             tagCost a tag taken
+ *   counters         counterWorth a counter spent, by rig card
+ *   rig cards        runnerEffect for a card trashed (runBypasses' price of a card used up; trashedCardCost where the
+ *                    entry has none), SUB_RULES' "to the grip" price for a card bounced (Lethe: a reinstall, not a loss)
+ *   labels           SUB_RULES' price of each effect the walk cannot carry (knownSubroutineCost, 2 when unknown)
+ *   the breach       serverValue on the end board (its pool, tags, rig and the Corp's credits; the grip it holds), the
+ *                    rig's extra accesses less their cost (breachAccesses), the success credits and bonus, as runScore
+ *   unknown ice      today's policy, unchanged (D4): icePrice's credits and value and unrezzedDamageRisk for each unrezzed
+ *                    ice ahead (rezTax's share), runScore's wasted-credit share
+ * A flatline is the game lost (flatlineWorth). The no-steal breach (row 19) is worth no breach: listed for the
+ * coordinator's ruling (M5), as are the discards' owner and the bounced card's.
+ */
+import { CardInstance, GameState } from '../../core';
+import { coreDamageWorth, damageWorth, runnerEffect } from '../effectValues';
+import { counterWorth } from '../counterValues';
+import { flatlineWorth, payoutSlide } from '../valueModel';
+import { plan } from '../pricing';
+import { breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
+import type { RunOptions } from '../runs';
+import { iceSubroutines } from '../../core/engine/ice';
+import type { RunnerQuestion } from './walkView';
+
+/** An end board (4.2's table), the fields the worth reads. */
+export interface EndBoard {
+  kind: 'breach' | 'out' | 'jack';
+  pool: number;
+  clicks: number;
+  /** Run-only credits left (they go back as the run ends: no worth). */
+  fund: number;
+  hosted: number;
+  stealth: number;
+  grip: number;
+  /** Cards damage took (net, meat and core), and of them the core damage. */
+  damage: number;
+  core: number;
+  /** A plan's grip discards (Audrey v2). */
+  discard: number;
+  tags: number;
+  virus: number[];
+  power: number[];
+  gone: number[];
+  bounced: number[];
+  noSteal: boolean;
+  /** The effects the walk cannot carry, `${ice}#${sub}|${kind}|${text}`, sorted. */
+  labels: string[];
+  corp: number;
+}
+
+/** The outside price of the unknown ice ahead (D4: today's policy, unchanged), and the pool kept back for it. */
+export interface Outside {
+  credits: number;
+  lost: number;
+  waste: number;
+}
+
+/**
+ * runScore's price of the unrezzed ice ahead (runs.ts runScore: `expected`, `lost`, `waste`), read here unchanged for
+ * the ice the walk passes: each unrezzed ice at rezTax's share, the wasted-credit share of the credits paid outward of
+ * an unrezzed ice the Corp can rez. S-Dobrado's run takes an unrezzed outermost ice free (runBypasses' rule).
+ */
+export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOptions): Outside {
+  const out: Outside = { credits: 0, lost: 0, waste: 0 };
+  const sv = state.corp.servers[q.server];
+  if (!sv) return out;
+  const planning = q.entry.kind === 'start';
+  const skip = planning && options.bypassFirst && q.unrezzed[0] && q.unrezzed[0] === sv.ice[sv.ice.length - 1] ? q.unrezzed[0] : undefined;
+  const share = options.rezTax ? 0.3 : 1;
+  for (const ice of q.unrezzed) {
+    if (ice === skip) continue;
+    const price = icePrice(state, ice);
+    out.credits += share * price.credits;
+    out.lost += share * (price.value + unrezzedDamageRisk(state, ice));
+  }
+  const budget = (options.poolLocked ? 0 : runBudget(state)) + (options.bonusCredits ?? 0);
+  const canRez = state.corp.credits >= (options.rezTax ? 4 : 1);
+  const from = q.entry.kind === 'start' ? sv.ice.length - 1 : q.entry.pos;
+  let paidOutside = 0;
+  for (let i = from; i >= 0; i--) {
+    const ice = sv.ice[i];
+    if (ice.isRezzed) paidOutside += Math.min(iceCreditNeed(state, ice), budget);
+    else if (canRez && paidOutside > 0) {
+      const spare = budget - paidOutside;
+      out.waste += paidOutside * (spare < 2 ? 0.5 : spare < 4 ? 0.25 : 0.1);
+    }
+  }
+  return out;
+}
+
+/** The price of a label (an effect the walk cannot carry), by SUB_RULES: the effect's text, or its subroutine's. */
+function labelPrice(state: GameState, label: string): number {
+  const [where, , text] = label.split('|');
+  if (text) return knownSubroutineCost(state, text) ?? 2;
+  const [id, sub] = where.split('#');
+  const ice = Object.values(state.corp.servers).flatMap(s => s.ice).find(c => c.instanceId === id);
+  const sublabel = ice ? iceSubroutines(state, ice)[Number(sub)]?.label : undefined;
+  return (sublabel ? knownSubroutineCost(state, sublabel) : undefined) ?? 2;
+}
+
+/** The worth of an end board: the question's constants (`state`, `q`, `options`, the outside price) and its fields only. */
+export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard): number {
+  const first = q.first;
+  const rig = q.rig;
+  let breach = 0;
+  if (e.kind === 'breach' && !e.noSteal && !options.noBreach) {
+    const id = options.breachAs ?? q.server;
+    const gone = new Set(e.gone.map(i => rig[i].instanceId));
+    const keep = (list: CardInstance[]) => (gone.size ? list.filter(c => !gone.has(c.instanceId)) : list);
+    const r = state.runner;
+    const board: GameState = {
+      ...state,
+      runner: { ...r, credits: e.pool, tags: e.tags, clicks: e.clicks, rig: { ...r.rig, programs: keep(r.rig.programs), hardware: keep(r.rig.hardware), resources: keep(r.rig.resources) } },
+      corp: { ...state.corp, credits: e.corp },
+    };
+    const extra = breachAccesses(state, id);
+    breach = serverValue(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, undefined, e.grip) - extra.cost;
+    const gained = options.successCredits ?? 0;
+    breach += (options.successBonus ?? 0) + (gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained);
+  }
+  // Credits: the pool (from the walk's start, `pool0`: the pool less what is kept back for the unknown ice), hosted and
+  // stealth credits the line spent, and the unknown ice's guessed credits, in one call
+  const spent = pool0 - e.pool + (first.hosted - e.hosted) + (first.stealth - e.stealth) + outside.credits;
+  const money = spent >= 0 ? spendCost(state, spent) : -creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent } }, -spent);
+  const clicks = runClick(state) * ((q.entry.kind === 'start' ? 1 : 0) + q.clicks - e.clicks);
+  const cards = e.damage + e.discard;
+  const drawBack = state.activePlayer === 'runner';
+  const damage = (cards > 0 ? damageWorth(state, cards, drawBack) : 0) + (e.core > 0 ? e.core * coreDamageWorth(state) : 0);
+  const tags = e.tags > first.tags ? (e.tags - first.tags) * tagCost(state) : 0;
+  let counters = 0;
+  for (let i = 0; i < rig.length; i++) {
+    const v = first.virus[i] - e.virus[i];
+    const p = first.power[i] - e.power[i];
+    if (v > 0) counters += v * counterWorth(state, rig[i], 'virus');
+    if (p > 0) counters += p * counterWorth(state, rig[i], 'power');
+  }
+  let lostCards = 0;
+  for (const i of e.gone) {
+    if (e.bounced.includes(i)) lostCards += 0.5 * trashedCardCost(state) + 1;
+    else lostCards += runnerEffect(state, rig[i].cardCode, rig[i]) ?? trashedCardCost(state);
+  }
+  let labels = 0;
+  for (const l of e.labels) labels += labelPrice(state, l);
+  return breach - money - clicks - damage - tags - counters - lostCards - labels - outside.lost - (outside.waste > 0 ? spendCost(state, outside.waste) : 0);
+}
+
+/** A flatline (10.4.4): the game lost. */
+export const flatlineLoss = (state: GameState): number => -flatlineWorth(state);
