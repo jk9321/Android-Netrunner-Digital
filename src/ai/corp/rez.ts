@@ -1,6 +1,6 @@
 import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef, findCardAnywhere, getCardScript, getLegalActions, isLegalAction } from '../../core';
 import { iceScript } from '../../core/engine/ice';
-import { BLOCK, accessTrap, iceCost, iceCreditNeed, isTrap, tagCost } from '../runs';
+import { BLOCK, accessTrap, iceCost, iceCreditNeed, isTrap, subroutineFacts, tagCost } from '../runs';
 import { rezCost } from '../../core/engine/cardEffects';
 import { deckCount, rezEffectWorth, rezzedWorth, runTimed } from '../effectValues';
 import { archivesPayoffOf, rezEffectOf } from '../cards';
@@ -15,7 +15,10 @@ import { CARD_PROFILES, ECON_SCALE } from '../cardProfiles';
 import { isEconAsset, upgradeValue } from '../cardValues';
 
 const type = (card: CardInstance) => cardDef(card).type_code;
-export const hasEndTheRun = (ice: CardInstance) => (iceScript(ice)?.subroutines ?? []).some(s => /end the run/i.test(s.label));
+// A subroutine that can end the run, read from its facts (R-C1 S, with the Corp side's OK; the old /end the run/ text
+// test, answer-identical on every scripted ice's labels: tests/subroutinePrices.test.ts)
+export const labelEndsRun = (label: string) => ((f = subroutineFacts(label)) => !!f.orEndRun || f.does.some(e => e.kind === 'endRun' || e.kind === 'corpMayTrashHqToEndRun'))();
+export const hasEndTheRun = (ice: CardInstance) => (iceScript(ice)?.subroutines ?? []).some(s => labelEndsRun(s.label));
 
 /**
  * Step 4 Stage B2 (spec-step4-corp-core.md 1.3, P8): the Corp's counted rez decision during a run, moved here from
