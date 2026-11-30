@@ -14,9 +14,8 @@ import { frameChecks, plan } from './pricing';
 import { promptInPlaceIds, promptShownIds } from './runner/prompt';
 import { corpKnowsRd, corpSeenGrip, replySamples, setOraclePlayout } from './oracle';
 
-// plan.oracle.safestRemote's play-out: the batch Runner (HeuristicRunnerAI, its planner on) against the rule-based Corp;
-// inside the Corp's look-ahead, so a reply (runner/callers.ts; its rollouts inherit it)
-setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({ caller: 'reply' }) }, true));
+// plan.oracle.safestRemote's play-out: the batch Runner (HeuristicRunnerAI, its planner on) against the rule-based Corp
+setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({}) }, true));
 
 /**
  * The Runner's reply (Jeff, 2026-10-28; plan.runnerReply): the Corp's
@@ -357,7 +356,7 @@ export function runnerReply(end: GameState, synergy: boolean, leaf: (state: Game
     for (let k = range.from; k < range.from + range.count; k++) {
       const gr = new GameRunner(
         guessHidden(end, k),
-        { corp: new HeuristicCorpAI({ synergy, planner: false }), runner: new HeuristicRunnerAI({ synergy, planner: false, caller: 'reply' }) },
+        { corp: new HeuristicCorpAI({ synergy, planner: false }), runner: new HeuristicRunnerAI({ synergy, planner: false }) },
         true,
       );
       let runnerTurn = false;

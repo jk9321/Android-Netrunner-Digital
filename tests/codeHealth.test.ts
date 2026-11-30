@@ -492,11 +492,11 @@ describe('AI code health (audit guards)', () => {
       borrowedSubroutines: { 'runs.ts#SUB_ROWS': "the borrow row's price and block with a host (subroutineCost, subroutineBlocks): icePrice's (V8)" },
     };
     for (const [name, allowed] of Object.entries(KEPT)) expect(readersOf(name), name).toEqual(Object.keys(allowed).sort());
-    // Deleted by untangle U1c commit 2 (the fenced path and the caller table): no reader left (a comment may name one as
-    // history; readersOf reads code only)
-    for (const name of ['runScore', 'runShortfall', 'runCreditSpend', 'fencedRunCredits', 'bypassSkips', 'windowDerez', 'walkReads', 'walkAnswers', 'callerRows']) expect(readersOf(name), name).toEqual([]);
+    // Deleted by untangle U1c commit 2 (the fenced path and the caller table) and commit 2b (the caller kind, rev 1 item 6:
+    // commit 3 parked, tracker L-47): no reader left (a comment may name one as history; readersOf reads code only)
+    for (const name of ['runScore', 'runShortfall', 'runCreditSpend', 'fencedRunCredits', 'bypassSkips', 'windowDerez', 'walkReads', 'walkAnswers', 'callerRows', 'callerFor', 'CallerKind', 'asCaller']) expect(readersOf(name), name).toEqual([]);
     const all = aiFiles().map(f => aiText(f)).join('\n');
-    for (const decl of ['function runScore(', 'function runShortfall(', 'function runCreditSpend(', 'fencedRunCredits =', 'function bypassSkips(', 'function windowDerez(', 'function walkReads(', 'walkAnswers =', 'callerRows:', 'runPriceAnswer']) expect(all.includes(decl), decl).toBe(false);
+    for (const decl of ['function runScore(', 'function runShortfall(', 'function runCreditSpend(', 'fencedRunCredits =', 'function bypassSkips(', 'function windowDerez(', 'function walkReads(', 'walkAnswers =', 'callerRows:', 'runPriceAnswer', 'function callerFor(', 'type CallerKind', 'readonly caller:', 'caller: ']) expect(all.includes(decl), decl).toBe(false);
     // The Manegarm toll's old block (prompts.ts) went with the fenced path: the walk pays the toll
     expect(aiText('prompts.ts')).not.toMatch(/toll\?\.toll /);
   });
@@ -554,8 +554,9 @@ describe('AI code health (audit guards)', () => {
     const { HeuristicRunnerAI } = await import('../src/ai/runnerAI');
     // R-C1 W2 commit 0 adds two at the end (the caller kind and the rankings made, runner/callers.ts), so no index moves
     // R-C1 W2 commit 2 adds the walk's last line at the end (runner/inRun.ts LineHolder). Untangle U1c commit 2 takes out
-    // `rankings` (the reply's ranking index, read only by the deleted caller table): walkLine moves up one (named, M5)
-    expect(Object.keys(new HeuristicRunnerAI())).toEqual(['side', 'freeActions', 'memory', 'digForBreakers', 'savingFor', 'synergy', 'debug', 'planner', 'planMemory', 'caller', 'walkLine']);
+    // `rankings` (the reply's ranking index, read only by the deleted caller table) and commit 2b `caller` (the kind, rev 1
+    // item 6): walkLine moves up two (named, M5)
+    expect(Object.keys(new HeuristicRunnerAI())).toEqual(['side', 'freeActions', 'memory', 'digForBreakers', 'savingFor', 'synergy', 'debug', 'planner', 'planMemory', 'walkLine']);
   });
 
   // R-B B2 (brief b2-run.md rev 1, Guards): the files of src/ai that choose an in-run action. May only shrink
@@ -665,20 +666,15 @@ describe('AI code health (audit guards)', () => {
     expect(Object.keys(READERS).filter(f => !readers.includes(f)), 'a listed reader no longer reads it: take it off').toEqual([]);
   });
 
-  // R-C1 W2 commit 0 (brief C1, Rev 1 S5): which Runner is deciding rides in the pricing frame (`caller`); only the
-  // caller-kind table's file reads it (callerFor, walkReads), so the reply row is one dispatch point (Rev 1 M12)
-  it("reads the pricing frame's Runner caller only in runner/callers.ts (R-C1 W2)", () => {
+  // R-C1 W2 commit 0 put which Runner is deciding in the pricing frame (`caller`) and named it at every construction of
+  // HeuristicRunnerAI; untangle U1c commit 2b deleted it (rev 1 item 6: one Runner in every frame, commit 3 parked as
+  // tracker L-47). No frame field, constructor option or file of it comes back (runner/callers.ts is gone)
+  it('has no Runner caller kind: no pricing-frame caller, no caller option, no runner/callers.ts (untangle U1c 2b)', () => {
+    expect(aiFiles().map(f => f.replace(/\\/g, '/'))).not.toContain('runner/callers.ts');
     const reads = /pricing\(\)\s*\.\s*caller\b|\{[^}]*\bcaller\b[^}]*\}\s*=\s*pricing\(\)/;
-    expect(aiFiles().map(f => f.replace(/\\/g, '/')).filter(f => f !== 'runner/callers.ts' && reads.test(aiText(f)))).toEqual([]);
-    expect(reads.test(aiText('runner/callers.ts'))).toBe(true);
-  });
-
-  // R-C1 W2 commit 0: every Runner agent names its caller kind where it is made, but the Normal Runner (createAgent:
-  // the default, 'deciding')
-  it('names the caller kind at every construction of HeuristicRunnerAI in src/ai but createAgent (R-C1 W2)', () => {
+    expect(aiFiles().filter(f => reads.test(aiText(f)))).toEqual([]);
     const sites = aiFiles().map(f => f.replace(/\\/g, '/')).flatMap(f => [...aiText(f).matchAll(/new HeuristicRunnerAI\(([^)]*)\)/g)].map(m => ({ f, args: m[1] })));
-    expect(sites.filter(s => s.f !== 'index.ts' && !/\bcaller\s*:/.test(s.args)).map(s => `${s.f}: ${s.args}`)).toEqual([]);
-    expect(sites.filter(s => s.f === 'index.ts').map(s => s.args)).toEqual(['options']);
+    expect(sites.filter(s => /\bcaller\s*:/.test(s.args)).map(s => `${s.f}: ${s.args}`)).toEqual([]);
   });
 
   // R-C1 W2 commit 1 (R-138, Rev 1 M9): a subroutine's meaning is read from its facts, never its text. A regex applied to a
@@ -1214,11 +1210,13 @@ describe('AI code health (audit guards)', () => {
   // Then - 348 (untangle U1c commit 2, brief u1c-reply-reads-walk.md rev 1 item 2: the fenced path deleted, runScore,
   // runShortfall, runCreditSpend, windowDerez, bypassSkips, fencedRunCredits, the Manegarm block, the five run-price hooks,
   // the planner's runWorth and runCredits ports, the caller table and its dispatch): corp/ 3,474, walk/ 1,170, src/ai 20,373
-  it('keeps src/ai/corp at or under 3,474 lines, src/ai/walk at or under 1,170 and src/ai at or under 20,373 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-untangle-u1c)', () => {
+  // Then - 69 (untangle U1c commit 2b, rev 1 item 6: the caller kind, runner/callers.ts and its frame field, option and
+  // frames; commit 3 parked, tracker L-47): corp/ 3,474, walk/ 1,170, src/ai 20,304
+  it('keeps src/ai/corp at or under 3,474 lines, src/ai/walk at or under 1,170 and src/ai at or under 20,304 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-untangle-u1c)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3474;
     const WALK_CAP = 1170;
-    const AI_CAP = 20373;
+    const AI_CAP = 20304;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

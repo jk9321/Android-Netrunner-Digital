@@ -1,6 +1,5 @@
 import type { GameState, SideCode } from '../core';
 import type { Diagnostics } from './diagnostics';
-import type { Caller } from './runner/callers';
 import { planWith, sideOff, tuning } from './synergy';
 
 /**
@@ -88,12 +87,6 @@ export interface Pricing {
    * diagnostics.ts; no decision reads it, and it is in no key.
    */
   readonly diagnostics: Diagnostics | null;
-  /**
-   * Which Runner is deciding (R-C1 W2 commit 0, brief Rev 1 S5): runner/callers.ts, set by the Runner agent as it
-   * decides (runnerAI.ts HeuristicRunnerAI), read only by runner/callers.ts callerFor (a rollout under a reply inherits
-   * it; untangle U1c commit 2 deleted the dispatch). Null outside a Runner agent's decision.
-   */
-  readonly caller: Caller | null;
   /** How many withPricing scopes this frame is inside (0: a top-level frame, installTop's): read by installTop only. */
   readonly depth: number;
 }
@@ -149,7 +142,6 @@ let current: Pricing = {
   pricingBreaker: false,
   oracleRunning: false,
   diagnostics: null,
-  caller: null,
   depth: 0,
 };
 
