@@ -4,7 +4,7 @@
  * scored at one step, then the top K and every answer waiting on its own follow-up step (Muse's trojans) in full.
  * Measurement only; nothing here is on src.
  *
- * Tasks: each deal of DEALS (pool:seed list) gives two, `time` (the game today, then the game with (i) on, in one process:
+ * Tasks: each deal of DEALS (pool:seed list) gives two, `time` (the game today, then with (i) on, twice, in one process:
  * every agent call over 2 s, both sides, the real Muse answers and whether each fetched a trojan) and `count` (the game
  * today; at every prompt (i) reaches, both pickings: whether the pick moved, the evaluate calls and ms of each, and for a
  * Muse install prompt whether each pick is a trojan). Task i runs on shard i (SHARD=k/n; tasks past n wrap).
@@ -39,7 +39,8 @@ async function main() {
   for (let i = shard; i < tasks.length; i += shards) {
     const [pool, seed] = tasks[i].pd.split(':');
     try {
-      if (tasks[i].task === 'time') for (const arm of ['base', 'play'] as const) game(t, pool, Number(seed), arm);
+      // Twice each, interleaved: the first game of a process runs cold, so the pair read is the second
+      if (tasks[i].task === 'time') for (const arm of ['base', 'play', 'base', 'play'] as const) game(t, pool, Number(seed), arm);
       else game(t, pool, Number(seed), 'count');
     } catch (e) {
       out({ kind: 'error', pool, seed: Number(seed), task: tasks[i].task, error: (e as Error).stack?.slice(0, 400) });
@@ -87,13 +88,17 @@ function game(t: any, pool: string, seed: number, arm: 'base' | 'play' | 'count'
             const src = `${side}|${'source' in p ? `${p.source.cardCode}:${p.source.step ?? ''}` : p.kind}`;
             const a = (sum[src] ??= { n: 0, moved: 0, evFull: 0, evCut: 0, msFull: 0, msCut: 0, opts: 0, waits: 0, trojanFull: 0, trojanCut: 0 });
             rows = { n: 0, waits: 0 };
+            // The cut pass starts from the budget the prompt had before today's pass (and leaves today's as today's spent
+            // it): it must not run short on what today's pass used, nor spend today's (a ChainBudgetOut replays at one step)
+            const before = { left: at.work.left, used: at.work.used };
             let e0 = ev;
             let t0 = now();
             const f = full();
             a.evFull += ev - e0;
             a.msFull += now() - t0;
-            // The cut pass must not spend today's chain budget (a ChainBudgetOut would replay the prompt at one step)
-            const work = { left: at.work.left, used: at.work.used };
+            const after = { left: at.work.left, used: at.work.used };
+            at.work.left = before.left;
+            at.work.used = before.used;
             e0 = ev;
             t0 = now();
             let k: any;
@@ -104,8 +109,8 @@ function game(t: any, pool: string, seed: number, arm: 'base' | 'play' | 'count'
               a.budget = (a.budget ?? 0) + 1;
               k = f;
             } finally {
-              at.work.left = work.left;
-              at.work.used = work.used;
+              at.work.left = after.left;
+              at.work.used = after.used;
             }
             a.evCut += ev - e0;
             a.msCut += now() - t0;

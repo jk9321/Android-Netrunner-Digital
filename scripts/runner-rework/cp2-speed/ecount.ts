@@ -72,7 +72,17 @@ function deal(t: any, decks: any[], p: string, d: any) {
   let all = { n: 0, ms: 0, keyMs: 0, serv: 0, servMs: 0, same: 0, cross: 0, offFromOn: 0, walkRep: 0, walkRepMs: 0, walkSameWorth: 0, walkSameWorthMs: 0 };
   // The walk input's key (B's: target, board, start, entry, lock, trashable) with the outside price: the walk's part of
   // the answer. A repeat of it with another whole key differs only in what the owners' worth reads of the state
-  const walks = new Map<string, { line: boolean; worth: number }>();
+  const walks = new Map<string, { line: boolean; worth: number; fields: Record<string, string> }>();
+  // FIELDS=1: per walk-input repeat with the same worth, which parts of the state differ from the first asker's (the
+  // state's top-level fields, corp.* and runner.* apart): what a key narrower than the whole state would have to leave out
+  const diffs: Record<string, number> = {};
+  const h1 = (x: unknown) => createHash('sha1').update(JSON.stringify(x) ?? 'u').digest('base64');
+  const fieldsOf = (st: any): Record<string, string> => {
+    const f: Record<string, string> = {};
+    for (const [k, v] of Object.entries(st)) if (k !== 'corp' && k !== 'runner') f[k] = h1(v);
+    for (const side of ['corp', 'runner']) for (const [k, v] of Object.entries(st[side] ?? {})) f[`${side}.${k}`] = h1(v);
+    return f;
+  };
   let walkKey: string | null = null;
   G.__e151 = {
     walk: (q: any, start: any, outside: any, trash: any) => {
@@ -102,6 +112,12 @@ function deal(t: any, decks: any[], p: string, d: any) {
             all.walkRep++;
             all.walkRepMs += ms;
             if (Object.is(w.worth, res.worth)) {
+              if (process.env.FIELDS) {
+                const now_ = fieldsOf(state);
+                const ks = new Set([...Object.keys(now_), ...Object.keys(w.fields)]);
+                const differ = [...ks].filter(k => now_[k] !== w.fields[k]).sort().join(' ');
+                diffs[differ] = (diffs[differ] ?? 0) + 1;
+              }
               all.walkSameWorth++;
               all.walkSameWorthMs += ms;
               if (dd) {
@@ -110,7 +126,7 @@ function deal(t: any, decks: any[], p: string, d: any) {
               }
             }
           }
-          if (!w || (line && !w.line)) walks.set(wk, { line, worth: res.worth });
+          if (!w || (line && !w.line)) walks.set(wk, { line, worth: res.worth, fields: process.env.FIELDS ? fieldsOf(state) : {} });
         }
         all.n++;
         all.ms += ms;
@@ -179,7 +195,7 @@ function deal(t: any, decks: any[], p: string, d: any) {
   for (const a of Object.values(byCaller)) a.ms = r0(a.ms);
   all = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, r0(v)])) as any;
   const topDecs = [...decs.values()].filter(x => x.servMs > 500 || x.walkSameMs > 500 || x.ms > 5000).sort((a, b) => b.walkSameMs + b.servMs - a.walkSameMs - a.servMs).slice(0, 12).map(x => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? r0(v) : v])));
-  out({ kind: 'deal', pool: p, seed: d.seed, steps: step, ms: r0(ms), all, byCaller, topDecs });
+  out({ kind: 'deal', pool: p, seed: d.seed, steps: step, ms: r0(ms), all, byCaller, topDecs, ...(process.env.FIELDS ? { diffs } : {}) });
 }
 
 main().catch(e => {
