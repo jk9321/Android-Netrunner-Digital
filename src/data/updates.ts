@@ -21,6 +21,28 @@ export interface UpdateEntry {
  */
 export const UPDATES: UpdateEntry[] = [
   {
+    id: '2026-11-30-runner-ai-ui',
+    date: 'November 30, 2026',
+    title: 'Runner AI fixes and a new look',
+    items: [
+      { text: 'AI: The Runner AI now plans each run ice by ice, using what it can see along the whole path, so it stops starting runs it cannot finish' },
+      { text: 'AI: The Runner AI now decides what to trash or steal using the credits it will actually have once it gets in, and no longer pays tolls its own plan says are not worth it' },
+      { text: 'AI: The Runner AI reads ice subroutines more carefully when it plans a run, with fixes from your bug reports (Botulus, Mycoweb, bypass cards, damage behind "unless" subroutines)' },
+      { text: "AI: The Runner AI now accounts for Manegarm's toll at the approach before it runs" },
+      { text: 'UI/UX: The board now looks different for each side, with a Corp theme and a Runner theme' },
+      { text: 'UI/UX: Faction-themed background music, with a track for each Corp and Runner faction' },
+    ],
+  },
+  {
+    id: '2026-11-30-coming-soon',
+    date: 'Coming soon',
+    title: 'Coming soon',
+    items: [
+      { text: 'Further AI improvements' },
+      { text: 'The next set: the Borealis cycle' },
+    ],
+  },
+  {
     id: '2026-11-28-runner-ai-combat',
     date: 'November 28, 2026',
     title: 'Smarter Runner AI and clearer combat',
@@ -29,15 +51,6 @@ export const UPDATES: UpdateEntry[] = [
       { text: 'Runner AI fixes from your bug reports' },
       { text: 'Menu > Payments: choose which credits pay a cost' },
       { text: "Clearer encounters: see why a subroutine can't be broken, and get a warning before letting subroutines fire" },
-    ],
-  },
-  {
-    id: '2026-11-28-coming-soon',
-    date: 'Coming soon',
-    title: 'Coming soon',
-    items: [
-      { text: "The Runner AI will plan each run ice by ice, so it stops starting runs it can't finish" },
-      { text: 'Fewer Runner AI runs that end on ice it could already see' },
     ],
   },
   {
