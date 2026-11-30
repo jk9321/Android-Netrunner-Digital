@@ -51,10 +51,12 @@ for (const kv of (process.env.ARGS ?? '').split(/\s+/).filter(x => x.includes('=
 const SAMPLE = Number(process.env.SAMPLE ?? 1);
 const MAXQ = Number(process.env.MAXQ ?? 400);
 const CAP = Number(process.env.CAP ?? 40_000);
-// QCAP (COMPARE): the oracle's work for one question over all its asks (ai-hold-retry, the coordinator's 17:50Z ruling:
-// every shard under 30 minutes). A question that reaches it is 'unknown' for both counts (one board set for every arm),
-// marked `capped`, and named by the summing step
-const QCAP = Number(process.env.QCAP ?? Infinity);
+// QCAP: the oracle's work for one question over all its asks (ai-hold-retry, the coordinator's 17:50Z ruling: every
+// shard under 30 minutes), in both the plain count and COMPARE. A question that reaches it is 'unknown' (one board set for
+// every arm), marked `capped`, and counted by the summing step. Default 15000 (Jeff 2026-11-29 19:56Z, W2's reading in
+// r-c1/w2/bar-w2.md: cheap rows' p99 12,585 work, the slow report-40c rows' minimum 13,538, nothing distinct lost; that
+// fixture's shard ran ~85 min uncapped). QCAP=Infinity restores the old uncapped count.
+const QCAP = Number(process.env.QCAP ?? 15_000);
 const DUMP = process.env.OUT_DIR ?? process.env.DUMP ?? '';
 const MAX_SETS = Number(process.env.MAX_SETS ?? 16);
 const COMPARE = process.env.COMPARE === '1';
@@ -203,8 +205,9 @@ function judge(q: Question) {
   let countSet: Verdict | null = null;
   let unknown = 0;
   let skipped: string | undefined;
+  let capped = false;
   if (count.holds && count.rez) {
-    const r = ask(q, count.rez);
+    const r = ask(q, count.rez, false, false, Math.min(CAP, QCAP));
     work += r.work;
     countSet = r.v;
     if (r.v === 'skipped') skipped = r.why;
@@ -221,13 +224,21 @@ function judge(q: Question) {
         unknown++;
         break;
       }
-      const r = ask(q, set.ids);
+      if (work >= QCAP) {
+        unknown++;
+        capped = true;
+        break;
+      }
+      const r = ask(q, set.ids, false, false, Math.min(CAP, QCAP - work));
       work += r.work;
       if (r.v === 'skipped') {
         skipped = r.why;
         break;
       }
-      if (r.v === 'unknown') unknown++;
+      if (r.v === 'unknown') {
+        unknown++;
+        if (work >= QCAP) capped = true;
+      }
       if (r.v === 'holds') {
         oracleHolds = true;
         holdingSet = set.ids;
@@ -243,8 +254,8 @@ function judge(q: Question) {
   else label = count.holds ? 'false holds' : 'false does not hold';
   // A one-run "holds" the Runner beats by running again (a rez-time tag spent on the first run): the turn's whole truth
   let retryGetsIn: boolean | undefined;
-  if (oracleHolds && holdingSet && q.opts.when === 'runnerTurn') {
-    const r = ask(q, holdingSet, true);
+  if (oracleHolds && holdingSet && q.opts.when === 'runnerTurn' && work < QCAP) {
+    const r = ask(q, holdingSet, true, false, Math.min(CAP, QCAP - work));
     work += r.work;
     retryGetsIn = r.v === 'getsIn' ? true : r.v === 'holds' ? false : undefined;
   }
@@ -262,6 +273,7 @@ function judge(q: Question) {
     count: { holds: count.holds, rez: count.rez, need: count.need, budget: count.budget },
     oracle: { holds: oracleHolds, set: holdingSet, countSet, retryGetsIn, unknown, skipped },
     label,
+    ...(capped ? { capped: true } : {}),
     moved: movedFlag,
     families: families(s, q.server, holdingSet ?? count.rez ?? []),
     sets: sets.length,

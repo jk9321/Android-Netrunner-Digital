@@ -47,6 +47,8 @@ for (const when of ['runnerTurn', 'thisRun']) {
   }
   const retry = qs.filter(l => l.oracle?.retryGetsIn === true);
   if (retry.length) console.log(`\noracle "holds" for one run that a second run in the turn beats: ${retry.length} (count holds in ${retry.filter(l => l.count?.holds).length})`);
+  const capped = qs.filter(l => l.capped);
+  if (capped.length) console.log(`capped at QCAP (unknown, the oracle's work for the question ran out): ${capped.length}, from ${[...new Set(capped.map(l => l.src))].join(', ')}`);
   const ms = asked.map(l => l.ms).sort((a, b) => a - b);
   if (ms.length) console.log(`oracle time per question: median ${ms[ms.length >> 1]} ms, p95 ${ms[Math.floor(ms.length * 0.95)]} ms, max ${ms.at(-1)} ms`);
   console.log('');
