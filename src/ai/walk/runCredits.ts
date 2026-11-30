@@ -11,6 +11,8 @@ import { type CardInstance, cardDef, getCardScript } from '../../core';
  * card fact read from src/core (it imports no value of the rest of src/ai).
  */
 export function runCreditKind(card: CardInstance): 'hosted' | 'stealth' | undefined {
-  if (/stealth/i.test(cardDef(card).keywords ?? '')) return 'stealth';
+  if (isStealthCard(card)) return 'stealth';
   return getCardScript(card.cardCode)?.paysDuringRuns ? 'hosted' : undefined;
 }
+/** A Stealth card by its keyword: the one test the walk's sums and runner/cardCredits.ts runPayers read (R-146 review R3). */
+export const isStealthCard = (card: CardInstance): boolean => /stealth/i.test(cardDef(card).keywords ?? '');
