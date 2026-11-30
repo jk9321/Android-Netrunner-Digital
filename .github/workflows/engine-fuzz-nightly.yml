@@ -3,7 +3,7 @@ name: Engine fuzz (nightly)
 # Engine-invariant fuzzer, tier 2 (tier 1 runs inside npm test; tier 3 is engine-fuzz-deep.yml). Random legal
 # moves on every deck with fresh seeds each night, every Comprehensive Rules invariant in
 # scripts/engine-fuzz-check.ts checked after every action. ONE job of about 15 minutes, so it never crowds the
-# AI batches out of the repo's 20-job cap. Scheduled workflows run from the default branch, so this file lives on
+# AI batches out of the repo's 40-job cap (GitHub Pro). Scheduled workflows run from the default branch, so this file lives on
 # main and fuzzes beta, which holds every engine change main has plus the new sets. On a failure the run goes red
 # and the engine-fuzz-failures artifact holds one fail-<seed>.json per failing game (seed, decks, stops, broken
 # invariant with its rule, action list): reproduce with

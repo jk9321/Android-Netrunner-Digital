@@ -8,7 +8,10 @@ name: AI script
 # shard's output into one artifact named "out" and commits it to the ai-batch-results branch as
 # scripts/<run id>.tar.gz. The script decides what a shard means (which deals,
 # which recorded states, which rule to leave out) and how the pieces are summed afterwards.
-# This counts against the same 20-job limit as AI batches; the slot job below queues it (short runs go first).
+# Input split=256 cuts the work into 256 pieces (16 a runner, 4 at a time from a queue; spread over up to 36 runners when
+# no other run waits, the same pieces either way: batch-slot.cjs, wide runs) so one slow deal does not hold a
+# whole runner's other stripes; every piece's wall seconds land in out/<job>-<i>.time (the slowest three print in the log).
+# This counts against the same 40-job limit (GitHub Pro) as AI batches; the slot job below queues it (short runs go first).
 run-name: AI script ${{ inputs.script }} · ${{ inputs.label || inputs.ref }}
 on:
   workflow_dispatch:
@@ -32,27 +35,37 @@ on:
         description: What this run measures (for the log)
         required: false
         default: ''
+      split:
+        description: 'Pieces: 64 (4 a runner, as always) or 256 (16 a runner, 4 at a time from a queue, so one slow piece does not hold a runner). Base and branch of a pair must use the same split.'
+        required: false
+        default: '64'
 
 permissions:
   contents: read
 
 jobs:
   # The slot gate (.github/scripts/batch-slot.cjs): waits, holding one job, until this run's 16 shards fit under the
-  # 20-job limit: beside the tail of the run before when nothing is building, with 3 jobs kept free when CI or Deploy runs.
+  # 40-job limit (GitHub Pro): beside the tail of the run before when nothing is building, with 3 jobs kept free when CI or Deploy runs.
   slot:
     runs-on: ubuntu-latest
     timeout-minutes: 345
     permissions:
       contents: read
       actions: read
+    # the width the gate chose: 16 runners, or up to 36 for split 256 when no other run waits (batch-slot.cjs)
+    outputs:
+      jobs: ${{ steps.gate.outputs.jobs }}
+      runners: ${{ steps.gate.outputs.runners }}
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: false
-      - uses: actions/github-script@v7
+      - id: gate
+        uses: actions/github-script@v7
         env:
           SHORT: '1'
+          WIDE_OK: ${{ inputs.split == '256' && '1' || '0' }}
         with:
           script: await require('./.github/scripts/batch-slot.cjs')({ github, context, core })
 
@@ -63,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        job: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        job: ${{ fromJSON(needs.slot.outputs.jobs || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,22 +92,37 @@ jobs:
           ARGS: ${{ inputs.args }}
           PLAN_OFF: ${{ inputs.plan_off }}
           JOB: ${{ matrix.job }}
+          SPLIT: ${{ inputs.split || '64' }}
+          RUNNERS: ${{ needs.slot.outputs.runners || '16' }}
         run: |
           case "$SCRIPT" in
             *..*|/*|*[!A-Za-z0-9_/-]*) echo "bad script name: $SCRIPT"; exit 1 ;;
           esac
           test -f "scripts/$SCRIPT.ts" || { echo "no scripts/$SCRIPT.ts on this ref"; exit 1; }
+          case "$SPLIT" in 64|256) ;; *) echo "split must be 64 or 256: $SPLIT"; exit 1 ;; esac
           mkdir -p out
-          fail=0
-          pids=""
-          for i in 0 1 2 3; do
-            k=$(( JOB * 4 + i ))
+          # One piece: SHARD=<k>/<split>, stdout to out/<job>-<i>.txt, its wall seconds to out/<job>-<i>.time.
+          # On 16 runners, runner JOB takes pieces JOB*per .. JOB*per+per-1 (as always); on a wide run (batch-slot.cjs,
+          # split 256 only) it takes JOB, JOB + RUNNERS, ..., so the set of pieces is the same whatever the width. They are
+          # handed out 4 at a time from a queue (xargs -P 4): with split 64 that is exactly the old 4 fixed processes;
+          # with 256 a runner that drew a slow piece keeps its other cores busy.
+          if [ "$RUNNERS" = 16 ]; then per=$(( SPLIT / 16 )); else per=$(( (SPLIT - JOB + RUNNERS - 1) / RUNNERS )); fi
+          piece() {
+            if [ "$RUNNERS" = 16 ]; then k=$(( JOB * per + $1 )); else k=$(( JOB + $1 * RUNNERS )); fi
+            i=$1
             mkdir -p "out/files/$k"
+            t0=$(date +%s)
             # ARGS is split on spaces on purpose (plain words only)
-            SHARD="$k/64" OUT_DIR="out/files/$k" npx vite-node "scripts/$SCRIPT.ts" -- $ARGS > "out/$JOB-$i.txt" 2> "out/$JOB-$i.err" &
-            pids="$pids $!"
-          done
-          for p in $pids; do wait "$p" || fail=1; done
+            SHARD="$k/$SPLIT" OUT_DIR="out/files/$k" npx vite-node "scripts/$SCRIPT.ts" -- $ARGS > "out/$JOB-$i.txt" 2> "out/$JOB-$i.err"
+            rc=$?
+            echo "shard $k/$SPLIT exit $rc seconds $(( $(date +%s) - t0 ))" > "out/$JOB-$i.time"
+            return $rc
+          }
+          export -f piece
+          export per SPLIT RUNNERS
+          fail=0
+          seq 0 $(( per - 1 )) | xargs -P 4 -I{} bash -c 'piece {}' || fail=1
+          cat out/*.time | sort -t' ' -k6 -n | tail -n 3
           tail -n 5 out/*.err || true
           exit $fail
       - if: always()

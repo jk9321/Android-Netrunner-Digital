@@ -1,7 +1,9 @@
-// The slot gate of the AI batch and AI script workflows (Jeff 2026-11-16: use the whole 20-job limit for batches
-// when nothing is building, leave room when something is). A run's first job waits here until its 16 shards fit:
-//   - nothing is building: other heavy runs may hold at most 4 jobs (the tail of the run before), so all 20 are used;
-//   - a CI or Deploy run is queued or running: other heavy runs may hold at most 1, so 3 jobs stay free for the build.
+// The slot gate of the AI batch and AI script workflows (Jeff 2026-11-16: use the whole job limit for batches when
+// nothing is building, leave room when something is). The limit is 40 jobs since Jeff upgraded to GitHub Pro (2026-11-30;
+// 20 before), so two 16-shard runs fit side by side. A run's first job waits here until its 16 shards fit:
+//   - nothing is building: other heavy runs may hold at most CAP - 16 jobs (one more run and a tail), so all CAP are used;
+//   - a CI or Deploy run is queued or running: 3 jobs stay free for the build.
+// A CAP change alone keeps GATE_VERSION (the order is unchanged; a run waiting on the old cap only waits longer).
 // Waiting runs go in order: a long run that has waited AGE_MS first, then short ones (a 1-game identical check, a
 // measurement script not labelled "over N minutes"), then oldest first. Without the age step a g3 batch waited behind every
 // g1 and script launched after it (2026-11-27: run 46026051159 waited 2 hours while ten newer short runs went ahead).
@@ -11,8 +13,22 @@
 // Before changing this gate, check that no run is waiting: a waiting run shows as in_progress (its `slot` job is running),
 // not queued, so "no run waiting" means no ai-batch/ai-script run with its `slot` job in progress.
 // Any API trouble lets the run through (three errors in a row), as does a wait near the 6-hour job limit.
-const CAP = 20;
+// Wide runs (Jeff 2026-11-30: "if we don't have 2 ready at once could we expand them to use all 40", keeping some
+// spare for deploys and tests): a run that may go wide (WIDE_OK=1: every AI batch; an AI script with split 256) and goes
+// takes the room left, up to WIDE runners: CAP - SPARE - the jobs other runs hold (36 when alone, 20 beside a 16-runner
+// run), shared evenly with the runs waiting behind it (18 each for two launched together), never fewer than 16. SPARE
+// is one CI run (ci.yml: 3 jobs side by side) and one Deploy (1 job), so a push never queues behind a shard; a build
+// already running holds its own jobs, so it needs no more on top. A deal's seed comes
+// from its pairing and game, never from its shard (scripts/corp-losses.ts), so the width does not change any result and
+// a wide batch pairs with a 16-runner one. The width goes out as the step outputs `jobs` (the matrix) and `shards`.
+// An AI script's pieces stay SHARD=<k>/<split> however many runners share them, so its results do not change either;
+// only split 256 goes wide (with split 64 the 16 runners already run all 64 pieces at once).
+const CAP = 40;
 const NEED = 16;
+const WIDE = 36;
+const SPARE = 4;
+// the most a run that went with another run waiting behind it can take: an even share of the room, (CAP - SPARE) / 2
+const SHARE = Math.floor((CAP - SPARE) / 2);
 const RESERVE = 3;
 const POLL_MS = 120_000;
 const MAX_WAIT_MS = 5.5 * 3600_000;
@@ -32,6 +48,12 @@ const isShort = run => isShortOld(run) && !/\bover \d+ (min|minutes|hours?)\b/i.
 // 0 goes first: a long run that has waited AGE_MS, then short runs, then the other long runs; ties go to the older run
 const rank = (short, waitedMs) => (short ? 1 : waitedMs >= AGE_MS ? 0 : 2);
 const sleep = ms => new Promise(done => setTimeout(done, ms));
+// the run's width: the matrix of runner indexes and the shard count (4 processes a runner)
+const go = (core, runners) => {
+  core.setOutput('jobs', JSON.stringify([...Array(runners).keys()]));
+  core.setOutput('shards', String(runners * 4));
+  core.setOutput('runners', String(runners));
+};
 
 module.exports = async ({ github, context, core }) => {
   const { owner, repo } = context.repo;
@@ -69,6 +91,7 @@ module.exports = async ({ github, context, core }) => {
       const building = [...runs.values()].some(run => BUILD.includes(run.path));
       let held = 0;
       let ahead = '';
+      let waiting = 0;
       for (const run of runs.values()) {
         if (!HEAVY.includes(run.path)) continue;
         const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, { owner, repo, run_id: run.id, filter: 'latest', per_page: 100 });
@@ -81,6 +104,7 @@ module.exports = async ({ github, context, core }) => {
           // a run from a branch whose workflow has no gate: it takes its jobs as GitHub hands them out
           held += active;
         } else if (slot.status !== 'completed') {
+          waiting++;
           let first;
           if (await newGate(run.head_sha)) {
             const theirs = rank(isShort(run), Date.now() - new Date(slot.started_at ?? run.created_at).getTime());
@@ -90,14 +114,20 @@ module.exports = async ({ github, context, core }) => {
           }
           if (first) ahead = `${run.id} (${run.display_title})`;
         } else {
-          const justPassed = Date.now() - new Date(slot.completed_at).getTime() < JUST_PASSED_MS;
-          held += justPassed ? Math.max(active, NEED) : active;
+          // a run that just passed may not list all its shards yet: count the most it can have taken. If this run was
+          // already waiting then, it took at most an even share (SHARE), else up to WIDE
+          const passedAt = new Date(slot.completed_at).getTime();
+          const justPassed = Date.now() - passedAt < JUST_PASSED_MS;
+          held += justPassed ? Math.max(active, mine.since < passedAt ? SHARE : WIDE) : active;
         }
       }
       const room = CAP - NEED - (building ? RESERVE : 0);
       const waited = Math.round((Date.now() - started) / 60_000);
       if (!ahead && held <= room) {
-        core.info(`Go after ${waited} min: other batch jobs ${held}, room for ${room}${building ? ' (a build is running: 3 jobs kept free)' : ''}.`);
+        // the room left, shared evenly with the runs waiting behind this one (18 + 18 for two launched together)
+        const width = process.env.WIDE_OK === '1' ? Math.max(NEED, Math.min(WIDE, Math.floor((CAP - SPARE - held) / (waiting + 1)))) : NEED;
+        go(core, width);
+        core.info(`Go after ${waited} min on ${width} runners: other batch jobs ${held}, room for ${room}${building ? ' (a build is running: 3 jobs kept free)' : ''}${waiting ? `, ${waiting} other runs waiting` : ''}.`);
         return;
       }
       core.info(`Waiting (${waited} min): other batch jobs ${held}, room for ${room}${building ? ' (a build is running)' : ''}${ahead ? `; run ${ahead} goes first` : ''}.`);
@@ -107,11 +137,13 @@ module.exports = async ({ github, context, core }) => {
       core.warning(`Slot check failed (${errors}): ${error.message}`);
       if (errors >= 3) {
         core.warning('Three failures in a row: starting without the check.');
+        go(core, NEED);
         return;
       }
     }
     if (Date.now() - started > MAX_WAIT_MS) {
       core.warning('Waited 5.5 hours: starting anyway.');
+      go(core, NEED);
       return;
     }
     await sleep(POLL_MS);
