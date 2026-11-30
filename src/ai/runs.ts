@@ -27,6 +27,7 @@ import { counterWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
 import type { BoardWhen, FirstIceBypass, IceFits, TollFacts, UseCost } from './cards/types';
 import { serverApproachTolls } from './walk/tolls';
+import { isStealthCard } from './walk/runCredits';
 
 /**
  * What the Runner AI knows about runs. It only reads public information:
@@ -549,7 +550,7 @@ export function runBudget(state: GameState): number {
 export function runStealthCredits(state: GameState): number {
   if (state.activeRun) return stealthCredits(state);
   const rig = [...state.runner.rig.hardware, ...state.runner.rig.programs, ...state.runner.rig.resources];
-  return rig.filter(c => /stealth/i.test(cardDef(c).keywords ?? '')).reduce((n, c) => n + counters(c, 'credit'), 0);
+  return rig.filter(isStealthCard).reduce((n, c) => n + counters(c, 'credit'), 0);
 }
 
 /**
