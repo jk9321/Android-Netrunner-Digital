@@ -1287,9 +1287,9 @@ export interface BreachPurse {
   clicks: number;
   /**
    * R-146 (S5): the worth of each kept credit of `runOnly` (not the fund's), in the order they pay (cardCredits.ts: the
-   * engine's), each its card's counterWorth. Absent (a purse built by hand): kept credits are priced on the pool's slide.
+   * engine's), each its card's counterWorth: one entry per kept credit (runOnly - fund).
    */
-  keptRates?: number[];
+  keptRates: number[];
 }
 
 /** accessCredits' two numbers from a purse: what can pay at the access (and a trash's own credits), and the pool's part. */
@@ -1304,18 +1304,16 @@ function purseCredits(state: GameState, purse: BreachPurse, trash?: CardInstance
  * credits that vanish as the run ends (the fund), then the hosted run payers, then the pool. `slide`: the credits priced on
  * the pool's slide (the pool's part and `only`'s), none of the fund's, which would go back to the bank unspent (rules
  * 10.6.2, 10.6.3b). R-146 (S5, ruling 15:10Z): the kept credits are priced as the walk's money part prices them
- * (walkWorth.ts endParts): each at its card's counterWorth (`cards`, from keptRates); a purse without keptRates keeps them
- * on the slide. `after`: the purse that is left.
+ * (walkWorth.ts endParts): each at its card's counterWorth (`cards`, from keptRates). `after`: the purse that is left.
  */
 function purseSpend(purse: BreachPurse, credits: number, only = 0): { slide: number; cards: number; after: BreachPurse } {
   const fromOnly = Math.min(only, credits);
   const fromFund = Math.min(purse.fund, credits - fromOnly);
   const fromKept = Math.min(purse.runOnly - purse.fund, credits - fromOnly - fromFund);
   const fromPool = credits - fromOnly - fromFund - fromKept;
-  const rates = purse.keptRates;
-  const cards = rates ? rates.slice(0, fromKept).reduce((n, r) => n + r, 0) : 0;
-  const after: BreachPurse = { pool: purse.pool - fromPool, runOnly: purse.runOnly - fromFund - fromKept, fund: purse.fund - fromFund, clicks: purse.clicks, ...(rates ? { keptRates: rates.slice(fromKept) } : {}) };
-  return { slide: rates ? fromOnly + fromPool : credits - fromFund, cards, after };
+  const cards = purse.keptRates.slice(0, fromKept).reduce((n, r) => n + r, 0);
+  const after: BreachPurse = { pool: purse.pool - fromPool, runOnly: purse.runOnly - fromFund - fromKept, fund: purse.fund - fromFund, clicks: purse.clicks, keptRates: purse.keptRates.slice(fromKept) };
+  return { slide: fromOnly + fromPool, cards, after };
 }
 
 /**

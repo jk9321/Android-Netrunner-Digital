@@ -218,7 +218,7 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
     for (const credits of [7, 8]) expect(honest(() => runLine(regolith(credits), 'remote1')).reaches, `$${credits}`).toBe(true);
     const six = regolith(6);
     const left = { ...six, runner: { ...six.runner, credits: 3, clicks: 3 } };
-    const purse = honest(() => serverValue(left, 'remote1', 0, undefined, false, { purse: { pool: 3, runOnly: 0, fund: 0, clicks: 3 } }));
+    const purse = honest(() => serverValue(left, 'remote1', 0, undefined, false, { purse: { pool: 3, runOnly: 0, fund: 0, clicks: 3, keptRates: [] } }));
     expect(purse).toBeGreaterThan(4);
     expect(honest(() => serverValue(left, 'remote1'))).toBe(0);
   });

@@ -1,8 +1,8 @@
 import type { CardInstance, GameState } from '../../core';
-import { cardDef } from '../../core';
 import { counters, creditSources } from '../../core/engine/cardEffects';
-import { counterWorth, defaultWorth } from '../counterValues';
-import { runCreditKind } from '../walk/runCredits';
+import { counterWorth } from '../counterValues';
+import { RATES } from '../valueModel';
+import { isStealthCard, runCreditKind } from '../walk/runCredits';
 
 /**
  * R-C1 CP2 R-146 (brief briefs/rc1-cp2-r146-card-credits.md rev 1 S5, ruling 15:10Z and addendum 15:15Z; trace
@@ -31,7 +31,6 @@ export interface CardPayer {
 }
 
 const rigOf = (s: GameState): CardInstance[] => [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources];
-const isStealth = (c: CardInstance) => /\bstealth\b/i.test(cardDef(c).keywords ?? '');
 
 /**
  * The cards whose credits a run's hosted and stealth sums are, in the engine's order. On a run under way: the engine's
@@ -43,7 +42,7 @@ export function runPayers(state: GameState): CardPayer[] {
   const run = state.activeRun;
   if (run && !run.accessOnly) {
     const rig = new Set(rigOf(state).map(c => c.instanceId));
-    return creditSources(state, 'runner', { kind: 'other' }).map(card => ({ card, kind: isStealth(card) ? 'stealth' : 'hosted', n: counters(card, 'credit'), kept: rig.has(card.instanceId) }));
+    return creditSources(state, 'runner', { kind: 'other' }).map(card => ({ card, kind: isStealthCard(card) ? 'stealth' : 'hosted', n: counters(card, 'credit'), kept: rig.has(card.instanceId) }));
   }
   return rigOf(state).flatMap(card => {
     const kind = runCreditKind(card);
@@ -79,10 +78,13 @@ export function cardTakes(payers: CardPayer[], hosted: number, stealth: number):
   return out;
 }
 
-/** The worth of one credit of a take: its card's counterWorth when it stays, 0 when it vanishes with the run. */
+/**
+ * The worth of one credit of a take: its card's counterWorth when it stays, 0 when it vanishes with the run. A take of no
+ * card (a sum no payer holds) is priced at a hosted credit's default rate, counterWorth's own fallback (defaultWorth).
+ */
 export function takeRate(state: GameState, take: Pick<CardTake, 'card' | 'kept'>): number {
   if (!take.kept) return 0;
-  return take.card ? counterWorth(state, take.card, 'credit') : defaultWorth({ cardCode: '', instanceId: '', tokens: {} } as unknown as CardInstance, 'credit');
+  return take.card ? counterWorth(state, take.card, 'credit') : RATES.counters.hostedCredit;
 }
 
 /** What `hosted` and `stealth` credits spent from the cards on `state` are worth (the walk's money part, endParts). */
