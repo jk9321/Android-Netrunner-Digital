@@ -59,6 +59,8 @@ const key = (a: unknown) => (a === undefined ? 'undefined' : JSON.stringify(a));
 const G = globalThis as any;
 const NAMES = ['base', 'branch', 'control'] as const;
 const RECORDS = (process.env.RECORDS ?? '45617829233,45621322301').split(',');
+/** DEALS_AT=<path prefix>: where the deal records are read (R-C1 CP2 speed: scripts/runner-rework/cp2-speed/deals-). */
+const DEALS_AT = process.env.DEALS_AT ?? 'scripts/runner-rework/last-credits-fix-deals-';
 /** The 'later' stream's hook: drawWorth's answers, both trees (the signature line is commit 2's and commit 3's). */
 const LATER: Patch[] = [
   [
@@ -252,8 +254,8 @@ async function main() {
   const dirs = makeTrees();
   T = {} as Record<Name, Tree>;
   for (const n of NAMES) T[n] = await loadTree(n, dirs[n]);
-  const batch: Deal[] = JSON.parse(readFileSync(`scripts/runner-rework/last-credits-fix-deals-${RECORDS[0]}.json`, 'utf8'));
-  const nrdb: Deal[] = JSON.parse(readFileSync(`scripts/runner-rework/last-credits-fix-deals-${RECORDS[1]}.json`, 'utf8'));
+  const batch: Deal[] = JSON.parse(readFileSync(`${DEALS_AT}${RECORDS[0]}.json`, 'utf8'));
+  const nrdb: Deal[] = JSON.parse(readFileSync(`${DEALS_AT}${RECORDS[1]}.json`, 'utf8'));
   const sources: { pool: string; d: Deal }[] = [];
   for (const pool of POOLS) (pool === 'batch' ? batch : nrdb).filter(d => !DEALS.length || DEALS.includes(String(d.seed))).slice(0, LIMIT).forEach(d => sources.push({ pool, d }));
   for (let i = sub; i < sources.length; i += subs) {

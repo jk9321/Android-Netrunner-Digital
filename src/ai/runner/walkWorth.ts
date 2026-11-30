@@ -162,7 +162,7 @@ function afterEncounter(state: GameState): GameState {
 }
 
 /** The price of a label (an effect the walk cannot carry), by SUB_RULES: the effect's text, or its subroutine's. */
-function labelPrice(state: GameState, label: string): number {
+export function labelPrice(state: GameState, label: string): number {
   const [where, , text] = label.split('|');
   if (text) return knownSubroutineCost(state, text) ?? 2;
   const [id, sub] = where.split('#');
