@@ -16,7 +16,7 @@
  *  - `rs`: the decision's reply samples: n, ms, Runner decisions, in-run Runner decisions, walkRunAction asks (the in-run
  *    walk asks, R2.2's held-line row), runLine asks; `rsMax`: the largest sample's ms.
  *  - census (`top`, `ch`, `two`, `pass`, `plan`): which source took the click (winNow, scoreNow, the held line's Q4/Q5
- *    step, the veto, moneyPick (deleted in U3-del: always null), tagFirst, F136's pass, the planner, the order), and the planner's path (ran, plan
+ *    step, the veto, moneyPick (kept: U3-del commit 1 reverted), tagFirst, F136's pass, the planner, the order), and the planner's path (ran, plan
  *    memory hit, too few candidates).
  *  - `la`: the planner's candidates (action key, value after contenders, the number of the ladder line), each line's
  *    reply sample values, the draws (root R&D cards in HQ at the line's end) and whether a sample breached HQ (and

@@ -20,12 +20,19 @@ const AFTER_TAG = `: legal.find(a => a.type === 'END_TURN') ?? legal[0]);\n    r
 export const U3_HOOKS: Patch[] = [
   [
     'ai/corp/core.ts',
-    // the third form: after commit 2 (tagFirst deleted) the pick is no longer reassigned
-    ['    let chosen = lineFirst ?? money ?? planned ??', '    let chosen = lineFirst ?? planned ??', '    const chosen = lineFirst ?? planned ??'],
+    // the third and fourth forms: after commit 2 (tagFirst deleted) the pick is no longer reassigned; the fourth is the tip,
+    // commit 1 reverted (moneyPick kept as an L-48 debt)
+    [
+      '    let chosen = lineFirst ?? money ?? planned ??',
+      '    let chosen = lineFirst ?? planned ??',
+      '    const chosen = lineFirst ?? planned ??',
+      '    const chosen = lineFirst ?? money ?? planned ??',
+    ],
     [
       `    ${F}?.(ctx.counted, 'money', money, planned ?? ranked[0]?.action);\n    let chosen = lineFirst ?? money ?? planned ??`,
       '    let chosen = lineFirst ?? planned ??',
       '    const chosen = lineFirst ?? planned ??',
+      `    ${F}?.(ctx.counted, 'money', money, planned ?? ranked[0]?.action);\n    const chosen = lineFirst ?? money ?? planned ??`,
     ],
   ],
   [

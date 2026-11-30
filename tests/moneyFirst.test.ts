@@ -2,13 +2,15 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, executeAction } from '../src/core';
 import { Agent, HeuristicCorpAI, createAgent } from '../src/ai';
+import { moneyPick } from '../src/ai/incomeLine';
+import { giveCard, installIceForTest, newGame } from './helpers';
+import { inDecision } from './helpers/pricing';
 
 /**
- * A pin of the look-ahead (bug report #15's shape: the spare click goes to the held agenda, not to Hedge Fund). Position
- * from M0: deal 1001 turn 1, The Syndicate, 5 credits, 3 clicks, Hedge Fund in HQ (play 5, gain 9). The held line installs
- * Palisade and Superconducting Hub. The money step M1 (incomeLine.ts moneyPick, the counted pick for an econ operation that
- * netted credits) was deleted in untangle U3-del (Jeff 2026-11-30: a quiet override is deleted, not parked); econ
- * operations are now ordinary candidates of the order, weighed by the look-ahead.
+ * Money step M1 (incomeLine.ts moneyPick): a playable econ operation that nets credits is the counted
+ * pick for its click (rules 1.10, 5.2.6), behind a held two-turn score line's steps. Pin from M0: deal 1001 turn 1, The
+ * Syndicate, 5 credits, 3 clicks, Hedge Fund in HQ (play 5, gain 9). The held line installs Palisade and Superconducting
+ * Hub; the spare click was a click for a credit (6 credits at the turn's end). With M1 it is Hedge Fund (9).
  */
 const position = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/money-1001-t1.json', import.meta.url), 'utf8'));
 
@@ -26,17 +28,50 @@ function turn(ai: Agent): { picks: string[]; credits: number } {
   return { picks, credits: s.corp.credits };
 }
 
-// Under the order (Step 4 Stage C7, c3-tests-both.md A) the spare click advances Superconducting Hub (line 3, an agenda
-// behind a server that holds, above line 4's operation)
-describe('the spare click goes to the held agenda, not to Hedge Fund (bug report #15)', () => {
-  it('the Normal Corp gives the spare click to the held agenda', { timeout: 120_000 }, () => {
+// Before M1 both Corps clicked for a credit on the spare click and ended on 6 (checked with the temporary switch off
+// before the fold, 7db8eb5); with M1 and the ranking they played Hedge Fund and ended on 9. Under the order (Step 4 Stage
+// C7, c3-tests-both.md A) the spare click advances Superconducting Hub (line 3, an agenda behind a server that holds, above
+// line 4's operation) and M1 keeps out of a pick that moves an agenda: a behaviour change named in the Stage C report.
+// The M1 condition itself is unchanged: it is pinned on the positions below and in tests/honestReads.test.ts
+describe('money step M1: a netting econ operation is the counted pick', () => {
+  it('the Normal Corp gives the spare click to the held agenda, which M1 does not take', { timeout: 120_000 }, () => {
     const t = turn(new HeuristicCorpAI({ synergy: true }));
     expect(t.picks.slice(0, 3)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub', 'ADVANCE_CARD:Superconducting Hub']);
     expect(t.picks).not.toContain('PLAY_OPERATION_OR_EVENT:Hedge Fund');
   });
-  // The Hard Corp (search.ts, off in play): its spare click advanced the Hub before U3-del commit 1 and clicks for a credit
-  // after it (4 and 6 credits at the turn's end); only the two installs are pinned
+  // The Hard Corp's search (off in play) picks Hedge Fund on the spare click, over the order's advance
   it('the Hard Corp installs the same two cards first', { timeout: 120_000 }, () => {
     expect(turn(createAgent('corp', 'hard')).picks.slice(0, 2)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub']);
+  });
+});
+
+/**
+ * Review R1 (review-money-m1.md): the count sees credits only, so a play that pays with something else is the Corp's own
+ * pick, not the counted one. A Corp turn, 3 clicks, 10 credits, two rezzed Palisades on HQ, the one operation in HQ.
+ * realloc() derezzes rezzed ice for credits (rule 8.1.3: turned facedown, its rez cost paid again, 8.1.2); Vulture Fund
+ * gives the Corp bad publicity (rule 10.6: credits for the Runner during its runs).
+ */
+describe('money step M1: a play that pays with something credits do not count is left to the Corp', () => {
+  const position = (op: string) => {
+    const s = structuredClone(newGame(1));
+    s.corp.rd.push(...s.corp.hq.splice(0));
+    s.corp.clicks = 3;
+    s.corp.credits = 10;
+    installIceForTest(s, '30072', 'hq'); // Palisade
+    installIceForTest(s, '30072', 'hq');
+    giveCard(s, 'corp', op);
+    return s;
+  };
+  it('realloc() (derezzes rezzed ice) is not the counted pick', () => {
+    const s = position('36033');
+    expect(inDecision(s, 'corp', () => moneyPick(s))).toBeNull();
+  });
+  it('Vulture Fund (bad publicity) is not the counted pick', () => {
+    const s = position('36063');
+    expect(inDecision(s, 'corp', () => moneyPick(s))).toBeNull();
+  });
+  it('Hedge Fund in the same position still is', () => {
+    const s = position('30075');
+    expect(inDecision(s, 'corp', () => moneyPick(s))).toMatchObject({ type: 'PLAY_OPERATION_OR_EVENT' });
   });
 });

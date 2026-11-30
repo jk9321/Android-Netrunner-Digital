@@ -20,7 +20,7 @@ const G = '(globalThis as any)';
 export const HOOKS: Patch[] = [
   // Census (count 1, 5): the decision's source of the click. Called with ctx.counted: only the deciding Corp counts.
   ['ai/corp/core.ts', '    if (win) return { action: win, note: true };', `    if (win) {\n      ${G}.__u0h?.top?.(ctx.counted, 'winNow', { action: win });\n      return { action: win, note: true };\n    }`],
-  ['ai/corp/core.ts', '    return chosen;\n  };', `    ${G}.__u0h?.choose?.(ctx.counted, { decided, turnStart, la: !!ctx.lookahead, lineFirst, money: null, planned, ranked, chosen, tf: false });\n    return chosen;\n  };`],
+  ['ai/corp/core.ts', '    return chosen;\n  };', `    ${G}.__u0h?.choose?.(ctx.counted, { decided, turnStart, la: !!ctx.lookahead, lineFirst, money, planned, ranked, chosen, tf: false });\n    return chosen;\n  };`],
   ['ai/corp/core.ts', '    if (!keepsScore(view, picked, score)) picked = score.first;', `    ${G}.__u0h?.top?.(ctx.counted, 'scoreNow', { kept: keepsScore(view, picked, score), action: keepsScore(view, picked, score) ? picked : score.first });\n    if (!keepsScore(view, picked, score)) picked = score.first;`],
   ['ai/corp/core.ts', '  const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));', `  const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));\n  ${G}.__u0h?.top?.(ctx.counted, 'two', two);`],
   // The planner: plan memory, too few candidates, the scored candidates (after contenders), the contenders' top two
@@ -44,6 +44,7 @@ export const TIMED: [string, string, 'fn' | 'const'][] = [
   ['ai/corp/placement.ts', 'twoTurn', 'fn'],
   ['ai/winNow.ts', 'winNowAction', 'fn'],
   ['ai/winNow.ts', 'scoreNowPlan', 'fn'],
+  ['ai/incomeLine.ts', 'moneyPick', 'fn'],
   ['ai/turnPlanner.ts', 'planTurn', 'fn'],
   ['ai/turnPlanner.ts', 'playout', 'fn'],
   ['ai/turnPlanner.ts', 'contenders', 'fn'],
@@ -115,9 +116,10 @@ export const ARMS: Record<string, Patch[]> = {
   Bs: SALT,
   C,
   Cs: [...C, ...SALT],
-  // The soft sources taken out of the deciding Corp's click (count 5): what the look-ahead alone would pick. noMoney,
-  // noTag and noVeto retired with the money step, tagFirst and the post-pick veto (untangle U3-del commits 1 to 3; the
-  // census hook's `money` is null and its `tf` false since)
+  // The soft sources taken out of the deciding Corp's click (count 5): what the look-ahead alone would pick. noTag and
+  // noVeto retired with tagFirst and the post-pick veto (untangle U3-del commits 2 and 3; the census hook's `tf` is false
+  // since); noMoney back with the money step (commit 1 reverted: an L-48 debt)
+  noMoney: [['ai/corp/core.ts', '    const money = !decided && ctx.counted && !turnStart ? moneyPick(view, planned ?? ranked[0]?.action) : null;', '    const money = null as GameAction | null;']],
   noPass: [['ai/corpAI.ts', 'intake: (open, k) => plannerIntake(open, k, pass.swap)', 'intake: (open, k) => plannerIntake(open, k)']],
   F138,
   // L-43's curve on arm C (count 4)

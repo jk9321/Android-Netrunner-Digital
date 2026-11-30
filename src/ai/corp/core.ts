@@ -5,6 +5,7 @@ import { answerPrompt } from '../prompts';
 import { inDecision } from '../handValues';
 import { note, tally, unsunk } from '../diagnostics';
 import { HeldLine, heldLaterStep } from './lines';
+import { moneyPick } from '../incomeLine';
 import { lineStep, scoreInTwoPick } from './placement';
 
 /**
@@ -15,7 +16,7 @@ import { lineStep, scoreInTwoPick } from './placement';
  *
  *   Q1 win now (winNow.ts) · Q3 score now (scoreNowPlan; a pick that keeps the score stands, keepsScore) · Q0 a prompt
  *   (prompts.ts) · Q7 the order (corp/candidates.ts, the caller's rank) with the look-ahead over it, skipped once a
- *   counted question has the click · Q4/Q5 the held line's step or a two-turn line
+ *   counted question has the click · Q6 money (incomeLine.ts moneyPick) · Q4/Q5 the held line's step or a two-turn line
  *   begun (scoreInTwoPick, corp/placement.ts; lineAsk, which the planner's playouts ask too: playoutLine). Placement is inside the candidates: each install is already at place's
  *   server, so nothing rewrites the pick.
  *
@@ -30,7 +31,7 @@ export interface CorpMemory {
 export interface CorpContext {
   /** Deck-aware rules (synergy.ts); off: the AI as it was before them. */
   synergy: boolean;
-  /** The counted questions (Q1, Q3 to Q5): the deciding Corp, Normal or Hard; off in the planner's rollouts. */
+  /** The counted questions (Q1, Q3 to Q6): the deciding Corp, Normal or Hard; off in the planner's rollouts. */
   counted: boolean;
   memory: CorpMemory;
   /** Q7's order: main-phase actions, first first (corp/candidates.ts asRanked). */
@@ -114,7 +115,10 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
   // look-ahead and never weighed by it.
   const choose = (decided: boolean, lineFirst: GameAction | null): GameAction => {
     const planned = ctx.lookahead && !turnStart && !decided ? ctx.lookahead(view, ranked) : null;
-    const chosen = lineFirst ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
+    // Q6. Money step M1 (incomeLine.ts): an econ operation that nets credits is the counted pick for its click, ahead of
+    // the Corp's own; a score this turn, a held two-turn line's step, or the Corp's own pick moving an agenda keeps the click
+    const money = !decided && ctx.counted && !turnStart ? moneyPick(view, planned ?? ranked[0]?.action) : null;
+    const chosen = lineFirst ?? money ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
     return chosen;
   };
   if (score) {
