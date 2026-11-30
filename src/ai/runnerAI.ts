@@ -277,8 +277,9 @@ export class HeuristicRunnerAI implements Agent {
     const paid = state.runner.credits - after.runner.credits;
     // V3 (ruling 2026-11-30 07:28Z, the run-event purse): a run event's run is asked on the board with its cost paid (the
     // pool after the play), so neither the line nor the access's purse spends the credits the play took; their price
-    // stays spendCost's below, once. The rest is the pre-play board the planning ask reads (its click is the run's own)
-    const paidView = paid > 0 ? paidBoard(view, after.runner.credits) : view;
+    // stays spendCost's below, once. The rest is the pre-play board the planning ask reads (its click is the run's own).
+    // The walk's readers only: the fenced path (runScore, tracker R-140) asks on the pre-play board, as it did
+    const paidView = paid > 0 && walkReads('ranking') ? paidBoard(view, after.runner.credits) : view;
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
       const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory, wary: this.synergy && tuning.wary };
       const best = bestServer(paidView, prompt.options.map(o => o.id), () => options).worth; // reader 1, the best alone (C6)
