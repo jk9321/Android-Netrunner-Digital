@@ -155,17 +155,29 @@ export interface EndParts {
 }
 
 /** The worth of an end board: the question's constants (`state`, `q`, `options`, the outside price) and its fields only. */
-export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0): number {
-  const p = endParts(state, q, options, outside, pool0, e, lost);
+export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): number {
+  const p = endParts(state, q, options, outside, pool0, e, lost, breaches);
   return p.breach - p.money - p.clicks - p.damage - p.tags - p.counters - p.lostCards - p.labels - p.outside;
 }
 
-/** endWorth's parts (EndParts). `lost`: grip cards the asked board lost by chance before the walk (LineOptions.lost). */
-export function endParts(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0): EndParts {
+/**
+ * One question's breach worths (runLine.ts askRun's): the breach part reads only the end board's pool, tags, clicks, rig
+ * cards gone, Corp credits, grip and run-only credits (with the question's constants), so it is kept by those fields.
+ */
+export type BreachMemo = Map<string, number>;
+
+/**
+ * endWorth's parts (EndParts). `lost`: grip cards the asked board lost by chance before the walk (LineOptions.lost).
+ * `breaches`: the question's breach memo (BreachMemo), for a caller that asks many end boards of one question.
+ */
+export function endParts(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): EndParts {
   const first = q.first;
   const rig = q.rig;
   let breach = 0;
-  if (e.kind === 'breach' && !e.noSteal && !options.noBreach) {
+  const breachKey = breaches && `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund + e.hosted + e.stealth}`;
+  const kept = breachKey !== undefined ? breaches!.get(breachKey) : undefined;
+  if (kept !== undefined && e.kind === 'breach' && !e.noSteal && !options.noBreach) breach = kept;
+  else if (e.kind === 'breach' && !e.noSteal && !options.noBreach) {
     const id = options.breachAs ?? q.server;
     const gone = new Set(e.gone.map(i => rig[i].instanceId));
     const keep = (list: CardInstance[]) => (gone.size ? list.filter(c => !gone.has(c.instanceId)) : list);
@@ -182,6 +194,7 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
     breach = serverValue(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }, e.grip) - extra.cost;
     const gained = options.successCredits ?? 0;
     breach += (options.successBonus ?? 0) + (gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained);
+    if (breachKey !== undefined) breaches!.set(breachKey, breach);
   }
   // Credits: the pool (from the walk's start, `pool0`: the pool less what is kept back for the unknown ice), hosted and
   // stealth credits the line spent, and the unknown ice's guessed credits, in one call
