@@ -19,7 +19,8 @@ import { createAgent } from '../src/ai';
 import { countersWorth } from '../src/ai/counterValues';
 import { inRunOptions, walkPromptStep } from '../src/ai/runner/inRun';
 import { translate } from '../src/ai/runner/walkTranslate';
-import { runOutcome } from '../src/ai/runner/read';
+import { runOutcome, runWorth } from '../src/ai/runner/read';
+import { paidBoard } from '../src/ai/runnerAI';
 import { endKey, runLine } from '../src/ai/runner/runLine';
 import { gatherRun } from '../src/ai/runner/walkView';
 import { breachMemoKey, endParts, outsidePrice, type BreachMemo, type EndBoard } from '../src/ai/runner/walkWorth';
@@ -310,6 +311,30 @@ describe('F5, a run event is asked with the event out of the grip (exploit hunt 
   it('control: with a second card in the grip the damage leaves one card, and Tailgate is priced as a run worth making', () => {
     const { s, id } = tithe(TAILGATE, [SURE_GAMBLE]);
     expect(eventScore(s, id)).toBeGreaterThan(10);
+  });
+
+  // Found by the bar 2 g1 pair (run 46409113164: 4 games with "runner card 35034 > runner card 35034" and 30034 value
+  // loops, none on its base): the run event's run begins as it is played, Side Hustle (35034) takes its 6th credit, is
+  // trashed and draws (its own text), and the asked board kept the pre-play stack, so the drawn card stood in the grip
+  // and the stack at once and its worth asked for itself through the deck average. Tests fail on a value loop.
+  it('a card the play draws (Side Hustle paying out as the run begins) is out of the stack on the asked board', () => {
+    const SIDE_HUSTLE = '35034';
+    const { s, id } = tithe(TRANSFER, [SURE_GAMBLE]);
+    s.runner.score = 0;
+    const hustle = createCardInstance(s, SIDE_HUSTLE);
+    hustle.isRezzed = true;
+    hustle.tokens = { ...hustle.tokens, credit: 5 };
+    s.runner.rig.resources.push(hustle);
+    s.runner.stack = [createCardInstance(s, SIDE_HUSTLE), ...s.runner.stack];
+    s.id = 'cp1-fixes-f5-side-hustle';
+    const after = executeAction(structuredClone(s), getLegalActions(structuredClone(s), 'runner').find(a => a.type === 'PLAY_OPERATION_OR_EVENT' && a.cardInstanceId === id)!);
+    const drawn = s.runner.stack[0].instanceId;
+    expect(after.runner.grip.some(c => c.instanceId === drawn)).toBe(true); // the payout drew it
+    const asked = paidBoard(s, after);
+    expect(asked.runner.stack.some(c => c.instanceId === drawn)).toBe(false);
+    expect(asked.runner.stack.map(c => c.instanceId)).toEqual(s.runner.stack.slice(1).map(c => c.instanceId)); // the view's order kept
+    expect(Number.isFinite(inDecision(s, 'runner', () => runWorth(asked, 'hq')))).toBe(true); // a value loop throws in tests
+    expect(Number.isFinite(eventScore(s, id))).toBe(true);
   });
 });
 

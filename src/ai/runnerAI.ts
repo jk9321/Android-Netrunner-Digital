@@ -34,11 +34,18 @@ const isTrojan = (code: string) => !!CARDS[code]?.runFacts?.trojan;
  * red team R2-2): the Runner's side is the engine's post-play one (`after`), not one patched field, so the played event is
  * out of the grip (rule 8.6.7a: placed in the play area before its cost is paid; there for the run, 8.6.5), and the walk's
  * grip (its flatline test, 10.4.4, and its damage mark) is the grip the run has. Kept from `state`: the clicks (the run's
- * click is the run's own, V3's convention) and the stack (the deciding view's: the Runner does not know its order).
+ * click is the run's own, V3's convention) and the stack (the deciding view's: the Runner does not know its order), less
+ * the cards the play took from it (bar 2 pair 46409113164: Side Hustle paying out as the run begins draws one, which
+ * stood in the grip and the stack at once, a value loop) and with any it put there at the end.
  * Readers of this shape (RULE-SEAM-READERS): scoreMain's server prompt and its run begun, the planner's runOutcome; Window
  * of Opportunity's, prompts.ts's server prompt and the in-run readers already ask on a board after the play.
  */
-const paidBoard = (state: GameState, after: GameState): GameState => ({ ...state, runner: { ...after.runner, clicks: state.runner.clicks, stack: state.runner.stack } });
+export const paidBoard = (state: GameState, after: GameState): GameState => {
+  const left = new Set(after.runner.stack.map(c => c.instanceId));
+  const was = new Set(state.runner.stack.map(c => c.instanceId));
+  const stack = [...state.runner.stack.filter(c => left.has(c.instanceId)), ...after.runner.stack.filter(c => !was.has(c.instanceId))];
+  return { ...state, runner: { ...after.runner, clicks: state.runner.clicks, stack } };
+};
 /** A card the play took out of the grip, `before` to `after` (the planner's run event played), if one. */
 const playedFrom = (before: GameState, after: GameState): boolean => {
   const left = new Set(after.runner.grip.map(c => c.instanceId));
