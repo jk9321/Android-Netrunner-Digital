@@ -20,7 +20,7 @@ const G = '(globalThis as any)';
 export const HOOKS: Patch[] = [
   // Census (count 1, 5): the decision's source of the click. Called with ctx.counted: only the deciding Corp counts.
   ['ai/corp/core.ts', '    if (win) return { action: win, note: true };', `    if (win) {\n      ${G}.__u0h?.top?.(ctx.counted, 'winNow', { action: win });\n      return { action: win, note: true };\n    }`],
-  ['ai/corp/core.ts', '    return chosen;\n  };', `    ${G}.__u0h?.choose?.(ctx.counted, { decided, turnStart, la: !!ctx.lookahead, lineFirst, money, planned, ranked, chosen, tf: !lineFirst && ctx.synergy && !!plan().tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && !!ranked[0].tagFirst });\n    return chosen;\n  };`],
+  ['ai/corp/core.ts', '    return chosen;\n  };', `    ${G}.__u0h?.choose?.(ctx.counted, { decided, turnStart, la: !!ctx.lookahead, lineFirst, money: null, planned, ranked, chosen, tf: !lineFirst && ctx.synergy && !!plan().tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && !!ranked[0].tagFirst });\n    return chosen;\n  };`],
   ['ai/corp/core.ts', '    if (!keepsScore(view, picked, score)) picked = score.first;', `    ${G}.__u0h?.top?.(ctx.counted, 'scoreNow', { kept: keepsScore(view, picked, score), action: keepsScore(view, picked, score) ? picked : score.first });\n    if (!keepsScore(view, picked, score)) picked = score.first;`],
   ['ai/corp/core.ts', '  const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));', `  const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));\n  ${G}.__u0h?.top?.(ctx.counted, 'two', two);`],
   // The planner: plan memory, too few candidates, the scored candidates (after contenders), the contenders' top two
@@ -44,7 +44,6 @@ export const TIMED: [string, string, 'fn' | 'const'][] = [
   ['ai/corp/placement.ts', 'twoTurn', 'fn'],
   ['ai/winNow.ts', 'winNowAction', 'fn'],
   ['ai/winNow.ts', 'scoreNowPlan', 'fn'],
-  ['ai/incomeLine.ts', 'moneyPick', 'fn'],
   ['ai/turnPlanner.ts', 'planTurn', 'fn'],
   ['ai/turnPlanner.ts', 'playout', 'fn'],
   ['ai/turnPlanner.ts', 'contenders', 'fn'],
@@ -64,9 +63,9 @@ export const WALK_COUNTERS: Patch[] = [
 ];
 
 // ------------------------------------------------------------------------------------------------ arms (u-arms.ts)
-const REPLY_ROW = "  reply: ['laterRanking', 'laterRun'],";
-/** The reply reading the walk at every run decision (W2's variant C; R2.2: the reply that will ship). */
-const C: Patch[] = [['ai/runner/callers.ts', REPLY_ROW, '  reply: [],']];
+/** The reply reading the walk at every run decision (W2's variant C; R2.2: the reply that will ship). Since untangle U1c
+ * (beta 29fbe00: runner/callers.ts and the fenced path deleted) this is the tip's own reply, so C patches nothing. */
+const C: Patch[] = [];
 /** Salted reply seeds: every reply sample dealt from another index (the reply's deals only; the Corp's own view is unchanged). */
 const SALT: Patch[] = [['ai/runnerReply.ts', '        guessHidden(end, k),', '        guessHidden(end, k + 7919),']];
 const samples = (n: number): Patch => ['ai/runnerReply.ts', '  samples: 2,', `  samples: ${n},`];
@@ -116,8 +115,8 @@ export const ARMS: Record<string, Patch[]> = {
   Bs: SALT,
   C,
   Cs: [...C, ...SALT],
-  // The soft sources taken out of the deciding Corp's click (count 5): what the look-ahead alone would pick
-  noMoney: [['ai/corp/core.ts', '    const money = !decided && ctx.counted && !turnStart ? moneyPick(view, planned ?? ranked[0]?.action) : null;', '    const money = null as GameAction | null;']],
+  // The soft sources taken out of the deciding Corp's click (count 5): what the look-ahead alone would pick. noMoney
+  // retired with the money step (untangle U3-del commit 1; the census hook's `money` is null since)
   noTag: [['ai/corp/core.ts', "    if (!lineFirst && ctx.synergy && plan().tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;\n", '']],
   noVeto: [
     [

@@ -8,7 +8,7 @@
  *  - `t`: per stage key [inclusive ms of its outermost calls, self ms, calls]. A key is `<region path>/<name>`, the region
  *    path being the regions open around the call (rank, lineAsk, planTurn, playout, runnerReply, contenders), so
  *    `rank/place` is the ladder's placement at the decision's own ranking and `planTurn>playout>rank/place` a playout's.
- *    Timed: decideIn, lineAsk, place, twoTurn, winNowAction, scoreNowPlan, moneyPick, planTurn, playout, contenders,
+ *    Timed: decideIn, lineAsk, place, twoTurn, winNowAction, scoreNowPlan, planTurn, playout, contenders,
  *    leafValue, runnerReply, evaluate, runLine, walkRunAction, serverHold, and by prototype rank (rankMainActions),
  *    corpAgent and runnerAgent (chooseAction).
  *  - `c`: counters by region: walkQ (walk questions: a Traversal built), walkN (walk node visits: approach, encounter,
@@ -16,7 +16,7 @@
  *  - `rs`: the decision's reply samples: n, ms, Runner decisions, in-run Runner decisions, walkRunAction asks (the in-run
  *    walk asks, R2.2's held-line row), runLine asks; `rsMax`: the largest sample's ms.
  *  - census (`top`, `ch`, `two`, `pass`, `plan`): which source took the click (winNow, scoreNow, the held line's Q4/Q5
- *    step, the veto, moneyPick, tagFirst, F136's pass, the planner, the order), and the planner's path (ran, plan
+ *    step, the veto, moneyPick (deleted in U3-del: always null), tagFirst, F136's pass, the planner, the order), and the planner's path (ran, plan
  *    memory hit, too few candidates).
  *  - `la`: the planner's candidates (action key, value after contenders, the number of the ladder line), each line's
  *    reply sample values, the draws (root R&D cards in HQ at the line's end) and whether a sample breached HQ (and
