@@ -8,8 +8,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { answerPrompt } from '../src/ai/prompts';
 import { evaluate, runnerRigValue } from '../src/ai/evaluate';
+import { accessWorth } from '../src/ai/effectValues';
 import { CARDS } from '../src/ai/cards';
-import { activePrompt, createCardInstance, GameState } from '../src/core';
+import { activePrompt, cardDef, createCardInstance, GameState, Prompt } from '../src/core';
 import { dealNetDamage } from '../src/core/engine/damage';
 import { answer, giveCard, installProgramForTest, keepGoing, newGame, play, startRunnerTurn } from './helpers';
 
@@ -22,6 +23,8 @@ const READ_WRITE_SHARE = '36022';
 const BLING = '35006';
 const MADANI = '35028';
 const LEECH = '30008'; // a program
+
+const MARY = '34093';
 
 const choiceOf = (a: ReturnType<typeof answerPrompt>) => (a.type === 'RESOLVE_PROMPT' ? a.choice : undefined);
 
@@ -121,5 +124,30 @@ describe('R-C1 CP2 O: hosted Runner cards count only on a host that plays them',
     const bare = runnerRigValue(s);
     b.hostedCards = [createCardInstance(s, SURE_GAMBLE)];
     expect(runnerRigValue(s)).toBeGreaterThan(bare);
+  });
+});
+
+// A12 ("Pretty" Mary da Silva: "Whenever you breach R&D, if you are allowed to access 2 or more cards in R&D during this
+// breach, you may access 1 additional card"): class D, as Rotary's, its answer reads the access worth (accessWorth), not
+// "always yes" (brief rev 1b; the chain plays the breach out on the dealt view, tracker R-173)
+describe('R-C1 CP2 O: Mary reads the worth of one more access', () => {
+  const extra = { kind: 'effect_choice', source: { cardCode: MARY, step: 'extra' } } as unknown as Prompt;
+  const answerOf = (s: GameState) => CARDS[MARY].promptAnswer!({ state: s, side: 'runner', prompt: extra } as never);
+
+  it('takes the extra card while an agenda can be in R&D', () => {
+    const s = newGame();
+    expect(accessWorth(s)).toBeGreaterThan(0);
+    expect(answerOf(s)).toEqual({ kind: 'effect_choice', optionId: 'yes' });
+  });
+
+  it('declines it once every agenda is scored', () => {
+    const s = newGame();
+    const zones = [s.corp.rd, s.corp.hq];
+    for (const z of zones) for (const c of z.filter(c => cardDef(c).type_code === 'agenda')) {
+      z.splice(z.indexOf(c), 1);
+      s.corp.scoreArea.push(c);
+    }
+    expect(accessWorth(s)).toBe(0);
+    expect(answerOf(s)).toEqual({ kind: 'effect_choice', optionId: 'no' });
   });
 });

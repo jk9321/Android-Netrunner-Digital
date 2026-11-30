@@ -685,8 +685,8 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // "Pretty" Mary da Silva
   '34093': {
-    // The extra R&D card, always taken (prompts.ts before B3 commit 1)
-    promptAnswer: ({ prompt }) => (prompt.kind === 'effect_choice' && prompt.source.step === 'extra' ? { kind: 'effect_choice', optionId: 'yes' } : undefined),
+    // The extra R&D card, taken when one more random access is worth something (R-C1 CP2 O, rev 1b: class D, as Rotary's)
+    promptAnswer: ({ state, side, prompt }) => (side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'extra' ? { kind: 'effect_choice', optionId: accessWorth(state) > 0 ? 'yes' : 'no' } : undefined),
     synergy: { gives: { rd: 1 }, wants: { rd: 1 } },
     value: { rig: 2 },
     // One more R&D card when it breaches for 2 or more
