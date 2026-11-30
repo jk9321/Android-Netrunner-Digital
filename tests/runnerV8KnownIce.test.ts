@@ -14,7 +14,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai'; // the walk's gathering is registered by src/ai/corp/hold.ts
-import { GameAction, GameState, cardDef } from '../src/core';
+import { GameAction, GameState, cardDef, executeAction, getLegalActions } from '../src/core';
+import { runOutcome } from '../src/ai/runner/read';
+import { walkRunAction, type LineHolder } from '../src/ai/runner/inRun';
 import { hiddenFromRunner } from '../src/core/engine/helpers';
 import { runLine } from '../src/ai/runner/runLine';
 import { gatherRun } from '../src/ai/runner/walkView';
@@ -29,7 +31,7 @@ import { inDecision } from './helpers/pricing';
 import { poisonHidden } from './helpers/runnerHidden';
 import type { RunnerMemory } from '../src/ai/runs';
 
-const BRAN = '30039', PALISADE = '30072', WHITESPACE = '30074', TITHE = '30073', VALENTAO = '34060', REGOLITH = '30071';
+const AGENDA = '30067', BRAN = '30039', PALISADE = '30072', WHITESPACE = '30074', TITHE = '30073', VALENTAO = '34060', REGOLITH = '30071';
 
 /** Deal 1091 (batch pool) T10: the Runner's run event on remote-2, Brân 1.0 innermost, unrezzed and known; the Corp at 10. */
 function deal1091(): { view: GameState; board: GameState; options: ReturnType<typeof runEventOptions> & { memory: RunnerMemory }; server: string; known: string } {
@@ -63,29 +65,31 @@ function board(ice: { code: string; rezzed?: boolean; known?: boolean }[], corp:
 
 const honest = <T>(s: GameState, f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('runner', () => inDecision(s, 'runner', f)));
 const ask = (s: GameState, server = 'remote-9') => honest(s, () => runLine(runnerDecisionView(s), server));
-const rezSteps = (line: { kind: string; what?: string; ice?: string }[], ice: string) => line.filter(x => x.kind === 'corp' && x.what === 'rez' && x.ice === ice);
+const rezSteps = (line: { kind: string; what?: string; ice?: string; choice?: unknown }[], ice: string) => line.filter(x => x.kind === 'corp' && x.what === 'rez' && x.ice === ice && x.choice === 'rez');
 
 describe('V8: a known unrezzed ice is walked as its card', () => {
-  it('batch 1091 T10: Brân 1.0 known on remote-2, the Corp at 10 can rez it (6): the walk does not say the run gets in', () => {
+  it('batch 1091 T10: Brân 1.0 known on remote-2, the Corp at 10 can rez it (6): Brân is walked, the line names the Corp\'s choice at it, no outside guess for it', () => {
     const d = deal1091();
     const ice = d.board.corp.servers[d.server].ice.find(c => c.instanceId === d.known)!;
     expect(ice.cardCode).toBe(BRAN);
     expect(ice.isRezzed).toBe(false);
     expect(hiddenFromRunner(ice)).toBe(false);
     const a = inDecision(d.view, 'runner', () => runLine(d.board, d.server, d.options));
-    expect(a.reaches).toBe(false);
-    // The line names the Corp's choice: Brân rezzed at its approach (6.9.2b)
-    expect(rezSteps(a.line, d.known)).toHaveLength(1);
+    // Rev 1 (S3): the Corp's 6 credits for the rez are priced (creditsLessCost), and against this breach's worth (an
+    // unknown root card) the fold's Corp keeps them: Brân is walked and the line names the Corp's choice at it (pass).
+    // Rev 0's bar ("the walk does not say the run gets in") assumed the Corp always rezzes; bar 3 (rev 1) measures the
+    // fold's rez rate against the playing Corp's
+    expect(a.line.filter(x => x.kind === 'corp' && x.what === 'rez' && x.ice === d.known)).toEqual([{ kind: 'corp', what: 'rez', ice: d.known, choice: 'pass' }]);
+    expect(a.parts!.outside).toBeLessThan(2.2);
   });
 
-  it('a known ice the Corp cannot pay for (6.4.3, 1.16.1): the run gets in, at the worth of the server with no ice', () => {
+  it('a known ice the Corp cannot pay for (6.4.3, 1.16.1): the run gets in, with no outside guess for it', () => {
     const known = board([{ code: BRAN, known: true }], 5);
-    const none = board([], 5);
     const a = ask(known);
     expect(a.reaches).toBe(true);
     expect(rezSteps(a.line, known.corp.servers['remote-9'].ice[0].instanceId)).toHaveLength(0);
     // No outside guess for it either: one price per ice (brief 3)
-    expect(a.worth).toBeCloseTo(ask(none).worth, 6);
+    expect(a.parts?.outside).toBe(0);
   });
 
   it('the Corp can pay: the worse of rez and pass for the Runner, the rez named on the line', () => {
@@ -151,8 +155,6 @@ describe('V8: hidden information (RULE-HIDDEN-INFO, 10.2.2a), both Runners', () 
       const a = runLine(state, 'remote-9', {}, { worth: stub });
       const b = runLine(view, 'remote-9', {}, { worth: stub });
       expect(JSON.stringify([a.worth, a.line])).toBe(JSON.stringify([b.worth, b.line]));
-      // and the known ice is walked: its rez on the line
-      expect(rezSteps(a.line, s.corp.servers['remote-9'].ice[0].instanceId)).toHaveLength(1);
     });
   });
 
@@ -169,7 +171,7 @@ describe('V8: hidden information (RULE-HIDDEN-INFO, 10.2.2a), both Runners', () 
 
 describe("V8: the Corp's reading meets the same known ice unchanged (rev 0a)", () => {
   it("the Corp's gathering marks no ice for the Runner's rez choice, and its Hold does not read the Runner's mark", () => {
-    const known = board([{ code: PALISADE, known: true }, { code: WHITESPACE, rezzed: true }], 5);
+    const known = board([{ code: WHITESPACE, rezzed: true }, { code: PALISADE, known: true }], 5);
     const unknown = structuredClone(known);
     delete unknown.corp.servers['remote-9'].ice[0].runnerKnows;
     unknown.id = `${known.id}-u`;
@@ -178,6 +180,105 @@ describe("V8: the Corp's reading meets the same known ice unchanged (rev 0a)", (
     for (const w of asSide('corp', () => walkIce(known, start, known.corp.servers['remote-9'].ice))) expect('corpMay' in w).toBe(false);
     expect(hold(known)).toEqual(hold(unknown));
     // and the Runner's reading of the same board walks the known ice (its rez on the line)
-    expect(rezSteps(ask(known).line, known.corp.servers['remote-9'].ice[0].instanceId)).toHaveLength(1);
+    const id = known.corp.servers['remote-9'].ice[1].instanceId;
+    expect(ask(known).line.filter(x => x.kind === 'corp' && x.what === 'rez' && x.ice === id)).toHaveLength(1);
+  });
+});
+
+describe('V8 rev 1 (red team S2-S5, m1, m4)', () => {
+  it('S2: the playout board keeps the rez: a known Brân, the Corp at 12, the line rezzes it; the board after has it rezzed and the Corp at 6, so a second run meets it rezzed', () => {
+    const s = board([{ code: BRAN, known: true }], 12, 6);
+    // One click left after the run's own: Brân's subroutines cannot all be clicked through (its rez stops the run)
+    s.runner.clicks = 2;
+    // A root card the Runner knows is an agenda (accessed before, 7.1.2): worth the Corp's 6 to keep out
+    s.corp.servers['remote-9'].root = [];
+    const agenda = installCorpForTest(s, AGENDA, 'remote-9');
+    s.corp.servers['remote-9'].root.find(c => c.instanceId === agenda)!.runnerKnows = true;
+    s.id = `${s.id}-agenda`;
+    const id = s.corp.servers['remote-9'].ice[0].instanceId;
+    honest(s, () => {
+      const view = runnerDecisionView(s);
+      const out = runOutcome(view, 'remote-9');
+      if (!out) throw new Error('no outcome');
+      const a = runLine(view, 'remote-9');
+      expect(a.end?.up).toEqual([id]);
+      const ice = out.after.corp.servers['remote-9'].ice[0];
+      expect(ice.isRezzed).toBe(true);
+      expect(out.after.corp.credits).toBe(6);
+      // the second run: Brân rezzed, an empty rig, 2 clicks (bioroid breaks need 3 for its 3 subroutines' blockers): no free way in
+      const second = runLine({ ...out.after, runner: { ...out.after.runner, clicks: 2 } }, 'remote-9');
+      expect(second.line.some(x => x.kind === 'corp' && x.what === 'rez')).toBe(false);
+      expect(second.reaches).toBe(false);
+    });
+  });
+
+  it("S3: the Corp's credits the line moves are priced on every end (a rez the fold makes costs the Corp; one owner, creditsLessCost)", () => {
+    const s = board([{ code: PALISADE, known: true }], 5);
+    const a = ask(s);
+    expect(a.end?.kind).not.toBe('breach');
+    expect(a.end?.corp).toBe(2);
+    expect(a.parts!.corpMoney).toBeLessThan(0);
+    // a Corp gain on the way is a cost (Tithe rezzed: "Gain 1 credit")
+    const t = board([{ code: TITHE, rezzed: true }], 5, 6);
+    const b = ask(t);
+    if (b.end && b.end.corp > 5) expect(b.parts!.corpMoney).toBeGreaterThan(0);
+  });
+
+  it("S4 (rule (i)): a known ice is no waste trigger and not in paidOutside; the unknown ice's guess reads the Corp's credits before the walk (named D4 approximation)", () => {
+    const outside = (s: GameState, corp?: number) =>
+      honest(s, () => {
+        const view = runnerDecisionView(s);
+        const q = gatherRun(view, 'remote-9');
+        if (typeof q === 'string') throw new Error(q);
+        return outsidePrice(corp === undefined ? view : { ...view, corp: { ...view.corp, credits: corp } }, q, {});
+      });
+    // A rezzed Whitespace outward of a known Palisade the Corp can rez: the known one is no waste trigger (the walk walks it)
+    expect(outside(board([{ code: PALISADE, known: true }, { code: WHITESPACE, rezzed: true }], 5)).waste).toBe(0);
+    // Outer known Palisade (rez 3, the Corp at 5), inner unknown Tithe: the guess for the unknown ice reads the Corp's 5
+    // before the walk (icePrice's 1.5 at 3 or more), not the 2 left after the walk's rez of the known one (0.5): the
+    // Corp's money is counted by both, the named D4 approximation
+    const mixed = board([{ code: TITHE }, { code: PALISADE, known: true }], 5);
+    expect(outside(mixed).credits).toBe(1.5);
+    expect(outside(mixed, 2).credits).toBe(0.5);
+  });
+
+  it('S5: Tread Lightly (rez costs +3, 6.9.1): a known Palisade (3) the Corp at 5 cannot rez on this run, so the run gets in; without it, not', () => {
+    const s = board([{ code: PALISADE, known: true }], 5);
+    const id = s.corp.servers['remote-9'].ice[0].instanceId;
+    const tread = honest(s, () => runLine(runnerDecisionView(s), 'remote-9', { rezTax: true }));
+    expect(tread.reaches).toBe(true);
+    expect(rezSteps(tread.line, id)).toHaveLength(0);
+    expect(ask(s).reaches).toBe(false);
+  });
+
+  it("m1: S-Dobrado's first-ice shift only for an unknown outer ice (a known one is walked, its encounter counted by the walk)", () => {
+    const uses = (outerKnown: boolean) => {
+      const s = board([{ code: WHITESPACE, rezzed: true }, { code: PALISADE, known: outerKnown }], 5);
+      return honest(s, () => {
+        const q = gatherRun(runnerDecisionView(s), 'remote-9', { bypassFirst: true });
+        if (typeof q === 'string') throw new Error(q);
+        return q.board.firstIce?.uses.map(u => u.at) ?? [];
+      });
+    };
+    // Unknown outer: D4's policy rezzes it, it takes the bypass, so the walk's first encounter (Whitespace) is the run's second
+    expect(uses(false)).toEqual([]);
+    // Known outer: the walk folds its rez and counts the encounter, so the use stays on the run's first encounter
+    expect(uses(true)).toEqual([1]);
+  });
+
+  it('m4: after the Corp passes a known ice in play, the line held for the next prompt is asked again (no step of the rez branch)', () => {
+    // Outer known Palisade (Corp can pay), inner rezzed Tithe; the Runner at the Movement Phase after Palisade was passed
+    const s = board([{ code: TITHE, rezzed: true }, { code: PALISADE, known: true }], 5);
+    const outer = s.corp.servers['remote-9'].ice[1].instanceId;
+    let at = executeAction(structuredClone(s), { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-9' });
+    for (let k = 0; k < 20 && !(at.activeRun?.phase === 'movement' && at.activeRun.icePosition === 1); k++) {
+      const go = getLegalActions(at, 'runner').find(x => x.type === 'CONTINUE_RUN') ?? getLegalActions(at, 'corp').find(x => x.type === 'PASS' || x.type === 'CONTINUE_RUN');
+      if (!go) break;
+      at = executeAction(at, go);
+    }
+    expect(at.activeRun?.phase).toBe('movement');
+    const holder: LineHolder = { last: { key: 'stale', at: { line: [{ kind: 'corp', what: 'rez', ice: outer, choice: 'rez' }], rig: [], plans: {} } } };
+    honest(at, () => walkRunAction(at, getLegalActions(at, 'runner'), undefined, false, holder));
+    expect(holder.last?.at.line.some(x => 'ice' in x && x.ice === outer)).toBe(false);
   });
 });

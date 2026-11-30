@@ -32,6 +32,13 @@ export interface WalkIce {
   /** In the rez set: the Corp rezzes it as it is approached (6.4.3). */
   inS: boolean;
   /**
+   * R-C1 CP2 V8, the Runner's reading only (the Corp's gathering never sets it; its rez is the set S, `inS`): an unrezzed
+   * ice the Runner knows (the engine's mark, 1.12.5), gathered as its card. At its approach the Corp may rez it if it can
+   * pay its rez cost (6.9.2b, 1.16.1), and the reading folds rez and pass as the Corp's choice (Reading.corp), the line
+   * naming it (a `corp` step, `what: 'rez'`).
+   */
+  corpMay?: boolean;
+  /**
    * Per rez set: the rig bypass modes that fit it (a mask over WalkBoard.bypasses' modes, flattened; bypassModes' fit, read
    * on the board with the set's ice rezzed, as runBypasses read it). Absent without a rig bypass card.
    */
@@ -339,7 +346,7 @@ export type LineStep =
   | { kind: 'unless'; ice: string; sub: number; answer: 'pay' | 'net' | 'jack' | 'trash'; idx?: number }
   | { kind: 'jack'; after: string }
   | { kind: 'trashForCost'; card: number | null }
-  | { kind: 'corp'; what: 'liability' | 'subtypes' | 'bumi' | 'borrow' | 'takes' | 'orEnd'; ice: string; choice: string | number };
+  | { kind: 'corp'; what: 'liability' | 'subtypes' | 'bumi' | 'borrow' | 'takes' | 'orEnd' | 'rez'; ice: string; choice: string | number };
 
 /** The walk's traversal under a reading; the Corp's is Walk (below). */
 export class Traversal<V, S extends WalkState = WalkState> {
@@ -382,7 +389,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     if ((!r.leavesOut && !r.trashable) || ((!r.leavesOut || !r.noStealEnds) && !r.mark)) throw new Error('walk: a reading that walks row 2 or 19 keeps an end board (trashable, mark)');
     // Keys name the server and the runs still to make, not the run's index: the last run of a sequence and a single run
     // on the same server share their nodes (sequenceEntries, turnReach)
-    const flags = (i: SearchIce) => `${i.inS ? 1 : 0}${i.fits ? `<${i.fits}>` : ''}`;
+    const flags = (i: SearchIce) => `${i.inS ? 1 : 0}${i.corpMay ? 'm' : ''}${i.fits ? `<${i.fits}>` : ''}`;
     // An approach reads the flags of the ice inward of it; with retries, a run that ends there is run again from the
     // outermost ice, so it reads them all
     // A server's approach tolls are read after its last ice (atServer): their number names the server in the key (a
@@ -654,6 +661,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // An ice that trashed itself on an earlier run of the turn is not there (passed as if it were not installed, so with
     // no Movement Phase of its own)
     if (ws.trashed.includes(ice.id)) v = this.approach(ws, j, pos - 1);
+    else if (ice.corpMay && !ice.rezzed && !ws.up.includes(ice.id)) v = this.corpMayRez(ws, ice, next, { key: at, j });
     else if (!ice.rezzed && !ws.up.includes(ice.id)) {
       // 6.9.2c: unrezzed ice the Corp does not rez is passed; 6.4.3: ice of S is rezzed as it is approached
       const paid = ws.corp - ice.rezCost;
@@ -665,6 +673,22 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // Row 13 (W0b): a bypass is an option of the encounter, for every reading
     this.memo.set(key, v);
     return v;
+  }
+
+  /**
+   * R-C1 CP2 V8 (the Runner's reading; SearchIce.corpMay): the Corp's choice at a known unrezzed ice's approach, rez it or
+   * not (6.9.2b-c), folded as the Corp's (Reading.corp: the worse for the Runner). A rez the Corp cannot pay in full is not
+   * an option (1.16.1): the ice is passed. The rez as the S path makes it (above): its cost from `ws.corp`, the liability
+   * choice, Saci's pay, the rez-time facts; the Corp's S path is left as it was (its lines unchanged).
+   */
+  private corpMayRez(ws: S, ice: SearchIce, next: (w: S) => V, at: Step): V {
+    const paid = ws.corp - ice.rezCost;
+    if (paid < 0) return next(ws);
+    const pays = (w: S) => ice.rezPays.reduce((n, [i, c]) => (w.gone.includes(i) ? n : n + c), 0);
+    const rez = this.liability({ ...ws, corp: paid, up: [...ws.up, ice.id].sort(), moved: true }, ice, w => this.r.gain(w, pays(w), x => this.rezzed(x, ice, next, at)));
+    const pass = next(ws);
+    if (!this.st) return this.r.corp(rez, pass);
+    return this.r.corp(this.r.step!({ kind: 'corp', what: 'rez', ice: ice.id, choice: 'rez' }, rez), this.r.step!({ kind: 'corp', what: 'rez', ice: ice.id, choice: 'pass' }, pass));
   }
 
   /**
