@@ -1,6 +1,7 @@
 // Untangle U1w: u1w-lockstep.ts's records read (commit 1's lockstep against the tip, and step 0b).
-//   node scripts/untangle/u1w-lockstep-sum.mjs <dir of shard .txt files> [--cap 70000] [--top 20]
-import { readFileSync, readdirSync } from 'node:fs';
+//   node scripts/untangle/u1w-lockstep-sum.mjs <dir of shard .txt files> [--cap 70000] [--top 20] [--fires <out.json>]
+// --fires: the decisions whose work reaches the cap (at 70,000 every one of them fired at a check point) (bar 4's units, u1w-pairs.ts), deal order.
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const dir = process.argv[2];
@@ -89,4 +90,38 @@ const st = LA.map(x => x.stepMax);
 const big = [...LA].sort((a, b) => b.stepMax - a.stepMax);
 console.log(`\n  Largest single reply step (unit): p99 over decisions ${Math.round(q(st, 0.99))}, max ${big[0]?.stepMax} (${dk(big[0])} s${big[0]?.step}, ${big[0]?.stepMaxMs} ms)`);
 const over = big.filter(x => x.stepMax > CAP);
+if (arg('--fires', null)) {
+  const list = hit.map(x => ({ pool: x.pool, seed: x.seed, step: x.step })).sort((a, b) => a.pool.localeCompare(b.pool) || a.seed - b.seed || a.step - b.step);
+  writeFileSync(arg('--fires', null), JSON.stringify(list, null, 1) + '\n');
+  console.log(`  bar 4 units written: ${list.length} fires -> ${arg('--fires', null)}`);
+}
 console.log(`  Steps over the cap on their own: ${over.length ? over.map(x => `${dk(x)} s${x.step} ${x.stepMax} (${x.stepMaxMs} ms)`).join('; ') : 'none'}`);
+
+// ------------------------------------------------------------------------------------------------ CONTROL=nocap: bars 2 and 3
+if (D.some(d => d.timeBase)) {
+  const bad = D.filter(d => d.first && (d.firstCapped < 0 || d.first.i < d.firstCapped));
+  const capDeals = D.filter(d => d.firstCapped >= 0);
+  console.log(`\nBAR 2 (control = the cap off): deals with a capped decision ${capDeals.length}; deals that differ ${firsts.length}; a first difference before the deal's first capped decision: ${bad.length}${bad.length ? `: ${bad.slice(0, 10).map(d => `${dk(d)} i${d.first.i} (first capped ${d.firstCapped})`).join('; ')}` : ''}`);
+  const fires = [];
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.txt')))
+    for (const line of readFileSync(join(dir, f), 'utf8').split('\n')) if (line.startsWith('{"kind":"fire"')) fires.push(JSON.parse(line));
+  const mains = D.reduce((a, d) => a + d.timeBranch.mains, 0);
+  console.log(`  cap fires ${fires.length} (${((fires.length / mains) * 100).toFixed(2)}% of the arm's Corp main decisions; step 0 named 0.31% of all, 0.98% of look-ahead); candidates left unplayed ${D.reduce((a, d) => a + d.timeBranch.skipped, 0)}`);
+  const mb = D.reduce((a, d) => a + d.timeBase.mem, 0), mr = D.reduce((a, d) => a + d.timeBranch.mem, 0);
+  console.log(`  decisions served from plan memory: control ${mb}, arm ${mr} (re-plans ${mb - mr}, games differ after their first difference)`);
+  const cb = D.reduce((a, d) => a + d.timeBase.corpMs, 0), cr = D.reduce((a, d) => a + d.timeBranch.corpMs, 0);
+  console.log(`\nBAR 3: Corp main time, whole games: control ${(cb / 1000).toFixed(0)} s, arm ${(cr / 1000).toFixed(0)} s (${((cr / cb - 1) * 100).toFixed(1)}%); slowest decision: control ${Math.max(...D.map(d => d.timeBase.maxMs))} ms, arm ${Math.max(...D.map(d => d.timeBranch.maxMs))} ms`);
+  const RUN = ['batch:1141', 'batch:1321', 'batch:3131', 'batch:3181'];
+  for (const k of RUN) {
+    const d = D.find(x => dk(x) === k);
+    if (!d) {
+      console.log(`  ${k}: not in this run`);
+      continue;
+    }
+    const over = d.timeBranch.top.filter(t => t[2] > 3 * 8960);
+    console.log(`  ${k}: Corp ${(d.timeBase.corpMs / 1000).toFixed(0)} s -> ${(d.timeBranch.corpMs / 1000).toFixed(0)} s; slowest ${d.timeBase.maxMs} -> ${d.timeBranch.maxMs} ms; fires ${d.timeBranch.capped}; over 3x the tip's look-ahead p99 ms (26.9 s): ${over.length ? over.map(t => `s${t[0]} ${t[2]} ms`).join(', ') : 'none'}`);
+  }
+  const top = side => D.flatMap(d => d[side].top.map(t => ({ k: dk(d), s: t[0], T: t[1], ms: t[2], c: t[3] }))).sort((a, b) => b.ms - a.ms).slice(0, 20);
+  for (const [side, name] of [['timeBase', 'control'], ['timeBranch', 'arm']]) console.log(`  20 slowest, ${name}: ${top(side).map(x => `${x.k} T${x.T} s${x.s} ${x.ms}${x.c ? '*' : ''}`).join(', ')}`);
+  console.log('  (* capped)');
+}

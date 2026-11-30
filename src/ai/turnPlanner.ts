@@ -39,9 +39,11 @@ export const PLANNER = {
   maxSteps: 12,
   /**
    * Untangle U1w (brief untangle/briefs/u1w-work-cap.md rev 2): the work cap on one Corp look-ahead decision, in
-   * decisionWork's unit, a structural bound on runaways (docs/ai-priced-quantities.md), the reply budget's `over`.
+   * decisionWork's unit, a structural bound on runaways (docs/ai-priced-quantities.md), the reply budget's `over`: the
+   * p99 over look-ahead decisions counted by the built meter (84,995, step 0b, run 46516715655) rounded up, touching 1.0%
+   * of them (step 0's harness read 69,051; rev 2 item 5 re-sets the cap to the built count's p99).
    */
-  workCap: Infinity,
+  workCap: 85000,
 };
 
 /**
@@ -51,7 +53,11 @@ export const PLANNER = {
  * same on every machine.
  */
 export const WORK_UNIT = { evaluate: 10, question: 1, worth: 1 / 3 };
-const workNow = (): number => WORK_UNIT.evaluate * evalCalls.n + WORK_UNIT.question * walkWork.q + WORK_UNIT.worth * walkWork.w;
+// Counted in thirds of a unit (each weight a whole number of thirds), so a difference is exact whatever the counters'
+// totals: a float sum with worth / 3 rounds by the totals, and the same work read differently after another game
+const THIRDS = 3;
+const IN_THIRDS = { evaluate: THIRDS * WORK_UNIT.evaluate, question: THIRDS * WORK_UNIT.question, worth: THIRDS * WORK_UNIT.worth };
+const workNow = (): number => IN_THIRDS.evaluate * evalCalls.n + IN_THIRDS.question * walkWork.q + IN_THIRDS.worth * walkWork.w;
 /**
  * The work meter of one Corp look-ahead decision (U1w): the work counted since it was opened, read as a difference of the
  * always-on counters (so a planner nested in the frame, plan.oracle.safestRemote's playout, adds to it and opens nothing).
@@ -59,7 +65,7 @@ const workNow = (): number => WORK_UNIT.evaluate * evalCalls.n + WORK_UNIT.quest
  */
 export function decisionWork(): () => number {
   const from = workNow();
-  return () => workNow() - from;
+  return () => (workNow() - from) / THIRDS;
 }
 
 /**

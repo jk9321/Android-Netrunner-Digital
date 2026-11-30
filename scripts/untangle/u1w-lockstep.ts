@@ -13,8 +13,15 @@
  * Step 0b (branch only, Corp look-ahead decisions, the meter decisionWork's unit): the decision's work (onWork), the ms
  * into the decision at which the meter first reached each of CAPS at a check point, and the largest single reply step.
  *
+ *
+ * CONTROL=nocap (bars 2 and 3, commit 2): `base` is this checkout's src with the cap patched to infinity (PLANNER.workCap),
+ * both trees with the hooks, so the cap is the one difference. Bar 2: each deal's first difference is at or after its
+ * first capped decision (the arm's). Bar 3: each game's Corp main time, its slowest decision, the decisions served from
+ * plan memory (re-plans: control less arm), the cap's fires and the candidates they left unplayed, on both trees.
+ *
  *   ARGS="POOL=batch DEALS=1001 MAX_STEPS=300" npx vite-node scripts/untangle/u1w-lockstep.ts
  *   SHARD=0/256 npx vite-node scripts/untangle/u1w-lockstep.ts -- POOL=batch,nrdb
+ *   SHARD=0/256 CONTROL=nocap npx vite-node scripts/untangle/u1w-lockstep.ts
  * Summed by scripts/untangle/u1w-lockstep-sum.mjs.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -34,7 +41,8 @@ const DEALS = (process.env.DEALS ?? '').split(',').filter(Boolean);
 const MAX_STEPS = Number(process.env.MAX_STEPS ?? 6000);
 const MAX_MIN = Number(process.env.MAX_MIN ?? 150);
 const BASE = process.env.BASE ?? '89c409a070438555b1a2a4df4fbbd513fedfcfbe';
-const CAPS = (process.env.CAPS ?? '35000,70000,140000').split(',').map(Number);
+const CAPS = (process.env.CAPS ?? '35000,85000,140000').split(',').map(Number);
+const CONTROL = process.env.CONTROL ?? 'git';
 const started = Date.now();
 const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
 const now = () => performance.now();
@@ -44,7 +52,11 @@ const G = '(globalThis as any)';
 const HOOKS: Patch[] = [
   ['ai/runnerReply.ts', '    over: meter => meter >= cap,', `    over: meter => (${G}.__u1wOver?.(meter), meter >= cap),`],
   ['ai/runnerReply.ts', '          const stepped = gr.step();', `          ${G}.__u1wS?.(0);\n          const stepped = gr.step();\n          ${G}.__u1wS?.(1);`],
+  // A decision served from plan memory (bar 3's re-plans: a capped decision keeps no line)
+  ['ai/turnPlanner.ts', '    memory.line.shift();', `    memory.line.shift();\n    ${G}.__u1wMem?.();`],
 ];
+/** CONTROL=nocap: the cap off, nothing else. */
+const NOCAP: Patch[] = [['ai/turnPlanner.ts', '  workCap: 85000,', '  workCap: Infinity,']];
 
 function trees(): { base: string; branch: string } {
   rmSync(root, { recursive: true, force: true });
@@ -52,7 +64,7 @@ function trees(): { base: string; branch: string } {
   const branch = join(root, 'branch');
   mkdirSync(base, { recursive: true });
   mkdirSync(branch, { recursive: true });
-  for (let tries = 0; ; tries++) {
+  for (let tries = 0; CONTROL !== 'nocap'; tries++) {
     try {
       execSync(`git cat-file -e ${BASE}^{commit}`, { stdio: 'ignore' });
       break;
@@ -64,6 +76,13 @@ function trees(): { base: string; branch: string } {
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000 + 700 * (shard % 4));
       }
     }
+  }
+  if (CONTROL === 'nocap') {
+    cpSync('src', join(base, 'src'), { recursive: true });
+    applyPatches(base, [...HOOKS, ...NOCAP], 'tree base (nocap)');
+    cpSync('src', join(branch, 'src'), { recursive: true });
+    applyPatches(branch, HOOKS, 'tree branch');
+    return { base, branch };
   }
   execSync(`git archive ${BASE} src | tar -x -C ${base}`);
   cpSync('src', join(branch, 'src'), { recursive: true });
@@ -108,7 +127,7 @@ async function main() {
   const tp = await imp(dirs.branch, 'ai/turnPlanner.ts');
   meterNow = () => tp.WORK_UNIT.evaluate * ev.evalCalls.n + tp.WORK_UNIT.question * tr.walkWork.q + tp.WORK_UNIT.worth * tr.walkWork.w;
   const mine = dealsOf(POOLS, DEALS).filter((_, k) => k % shards === shard);
-  out({ kind: 'start', shard, shards, sources: mine.length, base: BASE, caps: CAPS });
+  out({ kind: 'start', shard, shards, sources: mine.length, base: CONTROL === 'nocap' ? 'nocap' : BASE, caps: CAPS });
   for (const { pool, d } of mine) {
     if ((Date.now() - started) / 60000 > MAX_MIN) {
       out({ kind: 'cut', pool, seed: d.seed });
@@ -120,15 +139,20 @@ async function main() {
       out({ kind: 'error', pool, seed: d.seed, error: 'deck not found' });
       continue;
     }
-    type Rec = { step: number; side: string; what: string; a: string; vals?: string; ms?: number; main?: boolean; work?: number; capped?: boolean; dec?: Dec };
+    type Rec = { step: number; side: string; what: string; a: string; vals?: string; ms?: number; main?: boolean; work?: number; capped?: boolean; skipped?: number; T?: number; dec?: Dec };
     const play = (name: 'base' | 'branch', t: any, limit: number): { recs: Rec[]; end: any } => {
       t.clear();
       const recs: Rec[] = [];
       const sink = diag[name].installDiagnostics();
       let cur: Rec | null = null;
-      sink.onCandidates = (_side: string, values: number[]) => {
-        if (cur) cur.vals = values.map(v => (Object.is(v, -0) ? '-0' : String(v))).join(',');
+      sink.onCandidates = (side: string, values: number[], actions: unknown[]) => {
+        if (!cur) return;
+        cur.vals = values.map(v => (Object.is(v, -0) ? '-0' : String(v))).join(',');
+        // The candidates the cap left unplayed (M6)
+        if (side === 'corp') cur.skipped = (actions?.length ?? values.length) - values.length;
       };
+      let mem = 0;
+      (globalThis as any).__u1wMem = () => mem++;
       sink.onWork = (work: number, capped: boolean) => {
         if (cur) {
           cur.work = work;
@@ -143,7 +167,7 @@ async function main() {
         if (!f) return;
         agent[method] = (...a: any[]) => {
           const main = side === 'corp' && method === 'chooseAction' && corpMain(t.core, a[0]);
-          const rec: Rec = { step, side, what: method, a: '' };
+          const rec: Rec = { step, side, what: method, a: '', T: a[0]?.turnNumber };
           const outer = cur;
           cur = rec;
           if (main && name === 'branch') D = { t0: now(), m0: meterNow(), fire: CAPS.map(() => null), s0: 0, stepMax: 0, stepMaxMs: 0, st: 0, steps: 0 };
@@ -169,7 +193,10 @@ async function main() {
       wrap(agents.runner, 'runner', 'chooseAction');
       for (; step < Math.min(MAX_STEPS, limit) && !g.state.winner; step++) if (!g.step()) break;
       diag[name].installDiagnostics();
-      return { recs, end: { T: g.state.turnNumber, steps: step, winner: g.state.winner ?? null } };
+      (globalThis as any).__u1wMem = undefined;
+      const mains = recs.filter(x => x.main);
+      const time = { corpMs: Math.round(mains.reduce((s, x) => s + (x.ms ?? 0), 0)), maxMs: Math.round(Math.max(0, ...mains.map(x => x.ms ?? 0))), mains: mains.length, mem, capped: mains.filter(x => x.capped).length, skipped: mains.reduce((s, x) => s + (x.skipped ?? 0), 0), top: [...mains].sort((x, y) => (y.ms ?? 0) - (x.ms ?? 0)).slice(0, 3).map(x => [x.step, x.T, Math.round(x.ms ?? 0), x.capped ? 1 : 0]) };
+      return { recs, end: { T: g.state.turnNumber, steps: step, winner: g.state.winner ?? null, score: [g.state.corp.score, g.state.runner.score] }, time };
     };
     try {
       const b = play('base', base, Infinity);
@@ -192,7 +219,11 @@ async function main() {
           out({ kind: 'dec', pool, seed: d.seed, step: y.step, msBase: x.ms, msBranch: y.ms, work: y.work ?? null, capped: y.capped ?? null, fire: y.dec.fire, stepMax: Math.round(y.dec.stepMax), stepMaxMs: y.dec.stepMaxMs, steps: y.dec.steps });
       }
       if (!first && b.recs.length !== r.recs.length) first = { i: n, what: 'length', base: b.recs.length, branch: r.recs.length };
-      out({ kind: 'deal', pool, seed: d.seed, base: b.end, branch: r.end, decisions: n, first, vdiff });
+      // Bar 2: the arm's first capped decision (index in the records); a first difference before it is a fault
+      const firstCapped = r.recs.findIndex(x => x.capped);
+      // Every capped decision of the arm's game (bar 3; after the first difference the boards are the arm's own)
+      for (const y of r.recs) if (y.main && y.capped) out({ kind: 'fire', pool, seed: d.seed, step: y.step, T: y.T, ms: y.ms, work: y.work ?? null, skipped: y.skipped ?? 0 });
+      out({ kind: 'deal', pool, seed: d.seed, base: b.end, branch: r.end, decisions: n, first, vdiff, firstCapped, timeBase: b.time, timeBranch: r.time });
     } catch (e) {
       D = null;
       out({ kind: 'error', pool, seed: d.seed, error: (e as Error).stack?.slice(0, 600) });
