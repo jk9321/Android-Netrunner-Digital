@@ -4,16 +4,24 @@
  * Step 1's trace (r-c1/cp2/o-overrides/step1-trace.md) read the chain's answers on played boards; these pins hold them.
  */
 import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { answerPrompt } from '../src/ai/prompts';
+import { evaluate, runnerRigValue } from '../src/ai/evaluate';
+import { CARDS } from '../src/ai/cards';
 import { activePrompt, createCardInstance, GameState } from '../src/core';
 import { dealNetDamage } from '../src/core/engine/damage';
-import { answer, giveCard, keepGoing, newGame, play, startRunnerTurn } from './helpers';
+import { answer, giveCard, installProgramForTest, keepGoing, newGame, play, startRunnerTurn } from './helpers';
 
 const STRIKE_FUND = '34001';
 const MEETING_OF_MINDS = '34076';
 const FRIEND_OF_A_FRIEND = '34074'; // a connection
 const HANNAH = '34008'; // a connection
 const SURE_GAMBLE = '30030';
+const READ_WRITE_SHARE = '36022';
+const BLING = '35006';
+const MADANI = '35028';
+const LEECH = '30008'; // a program
 
 const choiceOf = (a: ReturnType<typeof answerPrompt>) => (a.type === 'RESOLVE_PROMPT' ? a.choice : undefined);
 
@@ -53,5 +61,60 @@ describe('R-C1 CP2 O: deleted card answers, read through the prompt chain', () =
     expect(p && 'source' in p ? p.source : undefined).toMatchObject({ cardCode: MEETING_OF_MINDS, step: 'reveal' });
     const c = choiceOf(answerPrompt(s, 'runner'));
     expect(c && c.kind === 'effect_cards' ? [...c.cardInstanceIds].sort() : c).toEqual(p && p.kind === 'effect_cards' ? [...p.candidateIds].sort() : []);
+  });
+});
+
+// The hosted-card term (evaluate.ts addRigCard; brief rev 1b, the Corp side's conditions, corp-answer-step1.md item 2): only a
+// host whose entry says its cards are played from it (playsHosted: Bling, Madani) counts them at their held worth
+describe('R-C1 CP2 O: hosted Runner cards count only on a host that plays them', () => {
+  function shareWith(codes: string[]): GameState {
+    const s = newGame();
+    startRunnerTurn(s);
+    const id = installProgramForTest(s, READ_WRITE_SHARE);
+    s.runner.rig.programs.find(p => p.instanceId === id)!.hostedCards = codes.map(c => createCardInstance(s, c));
+    return s;
+  }
+
+  it('the Runner hosts in the pool: the ones whose hosted cards are played from them carry playsHosted, no other', () => {
+    // Every Runner engine script that puts a card in hostedCards, by its card (a new host is read here first)
+    const dir = 'src/core/scripts';
+    const files = (readdirSync(dir, { recursive: true }) as string[]).filter(f => f.endsWith('.ts') && /runner/.test(f)).map(f => join(dir, f));
+    const hosting = files.filter(f => /hostedCards = \[\.\.\.\(card\.hostedCards/.test(readFileSync(f, 'utf8')));
+    expect(hosting.length).toBeGreaterThan(0);
+    const flagged = Object.entries(CARDS).filter(([, ai]) => ai.playsHosted).map(([code]) => code).sort();
+    expect(flagged).toEqual([BLING, MADANI]);
+  });
+
+  it('Read-Write Share: its facedown cards add nothing to the rig (the Runner viewer)', () => {
+    const none = runnerRigValue(shareWith([]));
+    expect(runnerRigValue(shareWith([SURE_GAMBLE, LEECH]))).toBe(none);
+  });
+
+  it('hidden info: a Corp-viewer evaluate is equal when only the facedown card on the share differs', () => {
+    const a = shareWith([SURE_GAMBLE]);
+    const b = shareWith([LEECH]);
+    expect(evaluate(a, 'corp')).toBe(evaluate(b, 'corp'));
+  });
+
+  it('Madani: a hosted program still counts at its held worth (with the click its free install saves)', () => {
+    const s = newGame();
+    startRunnerTurn(s);
+    const id = createCardInstance(s, MADANI);
+    id.isRezzed = true;
+    s.runner.rig.hardware.push(id);
+    const bare = runnerRigValue(s);
+    id.hostedCards = [createCardInstance(s, LEECH)];
+    expect(runnerRigValue(s)).toBeGreaterThan(bare);
+  });
+
+  it('Bling: a hosted card still counts at its held worth', () => {
+    const s = newGame();
+    startRunnerTurn(s);
+    const b = createCardInstance(s, BLING);
+    b.isRezzed = true;
+    s.runner.rig.hardware.push(b);
+    const bare = runnerRigValue(s);
+    b.hostedCards = [createCardInstance(s, SURE_GAMBLE)];
+    expect(runnerRigValue(s)).toBeGreaterThan(bare);
   });
 });
