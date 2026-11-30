@@ -5,9 +5,11 @@
  *
  * What the Runner knows and nothing more: the rezzed ice (every rezzed card is open, rules 1.12.1) is gathered as the
  * Corp's gathering gathers it (corp/hold.ts walkIce, walkBoard: the same facts of an open card, read on this board);
- * every unrezzed ice, known or not, is passed (M10, D4: the Runner's reading never rezzes), and an ice the Runner does not
- * know (hiddenFromRunner, the one predicate, R-C1 M1) is a placeholder whose card is never read: not its code, not its
- * fit, not its subtypes, also on a dealt view where a guessed card sits in its slot. The server's approach tolls are its
+ * R-C1 CP2 V8: an unrezzed ice the Runner knows (the engine's mark, `runnerKnows`, 1.12.5: on the board the Runner is
+ * asked on, the deciding Runner's view and the reply's alike) is gathered the same way, as its card, and marked for the
+ * Corp's rez choice at its approach (SearchIce.corpMay); an ice the Runner does not know (hiddenFromRunner, the one
+ * predicate, R-C1 M1) is passed, a placeholder whose card is never read: not its code, not its fit, not its subtypes,
+ * also on a dealt view where a guessed card sits in its slot (D4: priced outside the walk, walkWorth.ts outsidePrice). The server's approach tolls are its
  * rezzed root cards' (serverTolls). The Runner's own grip gives Diviner's chance (row 17).
  *
  * Memos (S9): the gathering reads the Corp's walkBoard, whose plans cache (`walkPlans:<start kind>` on valueModel's memo)
@@ -24,7 +26,7 @@ import type { RunOptions } from '../runs';
 import { runFirstIceUses } from '../runs';
 import { searchIce } from '../walk/traversal';
 import { corpCanRez } from './walkWorth';
-import type { SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkState } from '../walk/traversal';
+import type { SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkIce, WalkState } from '../walk/traversal';
 
 /** Where the question starts: the run's start (planning, 6.9.1), or the live run's position (S6): at an ice, in a Movement
  * Phase, or at the server with its approach under way (6.9.4e-g, past the jack-out window: no jack-out, F2). */
@@ -48,11 +50,14 @@ export interface RunnerQuestion {
   clicks: number;
   /** The rig, by the walk's rig index (programs, hardware, resources). */
   rig: CardInstance[];
-  /** The unrezzed ice the run still meets, outermost first, for the outside price (D4); never read by the walk. */
+  /** The unknown unrezzed ice the run still meets, outermost first, for the outside price (D4); never read by the walk (V8: a known one is walked). */
   unrezzed: CardInstance[];
   /** "Trash 1 installed X" targets by rig index (row 2), the Runner's own rig. */
   trashable: (what: TrashWhat) => number[];
 }
+
+/** Tread Lightly's printed increase to each ice's rez cost (30012: "increased by 3 credits"; RunOptions.rezTax). */
+const TREAD_LIGHTLY_REZ_INCREASE = 3;
 
 /** A placeholder for an unrezzed ice: passed, its card never read (only its instance id, which the Runner sees). */
 const passed = (id: string): SearchIce => ({ id, rezzed: false, rezCost: 0, inS: false, subs: [], types: [], botulus: [], bypassers: [], bioroid: false, breakClicks: [], anyBreaker: false, granters: [], liability: false, rezPays: [] });
@@ -102,14 +107,15 @@ function plannedFirstIce(state: GameState, server: string, options: RunOptions):
   const run = { server, eventCode: event ?? null, runEffects: clock ? [{ instanceId: clock.instanceId }] : [] } as unknown as NonNullable<GameState['activeRun']>;
   let uses = runFirstIceUses({ ...state, activeRun: run });
   // S-Dobrado's bypass falls on the first ice encountered, and only rezzed ice is encountered (6.9.2b-c, 6.5.8a). The
-  // walk passes an unrezzed ice unread, so with the outermost ice unrezzed and the rest rezzed (the case outsidePrice
-  // prices free) the Corp's rez decides where the bypass goes. Under D4's policy (corpCanRez, outsidePrice's own) the
-  // Corp rezzes it: it is met first and bypassed, so the walk's first encounter, the rezzed ice inside, is the run's
-  // second (its uses move down one). When the Corp cannot rez, the outer ice is passed and the bypass falls on the
-  // first rezzed ice, as the uses stand. (R-C1 W2 bar 4(c), the Runner rework ruling 2026-11-30 06:27Z.)
+  // walk passes an unknown unrezzed ice unread, so with the outermost ice unknown and the rest walked (rezzed, or known:
+  // V8) (the case outsidePrice prices free) the Corp's rez decides where the bypass goes. Under D4's policy (corpCanRez,
+  // outsidePrice's own) the Corp rezzes it: it is met first and bypassed, so the walk's first encounter inside is the
+  // run's second (its uses move down one). When the Corp cannot rez, the outer ice is passed and the bypass falls on the
+  // first ice encountered, as the uses stand. (R-C1 W2 bar 4(c), the Runner rework ruling 2026-11-30 06:27Z.) A known
+  // outermost ice is walked (V8): its rez is the Corp's choice in the walk, which counts the encounter itself.
   const sv = state.corp.servers[server];
   const outer = sv?.ice[sv.ice.length - 1];
-  if (options.bypassFirst && outer && !outer.isRezzed && sv.ice.length > 1 && sv.ice.slice(0, -1).every(c => c.isRezzed) && corpCanRez(state, options))
+  if (options.bypassFirst && outer && hiddenFromRunner(outer) && sv.ice.length > 1 && sv.ice.slice(0, -1).every(c => !hiddenFromRunner(c)) && corpCanRez(state, options))
     uses = uses.filter(u => u.at > 1).map(u => ({ ...u, at: u.at - 1 }));
   return uses.length ? { uses, cap: Math.max(...uses.map(u => u.at)) + 1 } : undefined;
 }
@@ -162,8 +168,9 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   const planning = entry.kind === 'start';
   // Planning: the rest of this turn (its runs so far count, Knickknack's first run); live: the run under way
   const start = planning ? gathering.walkStart(state, true, false) : gathering.walkStart(state, false);
-  // The rezzed ice is open; every other ice is passed, its card unread
-  const open = sv.ice.filter(c => c.isRezzed && !hiddenFromRunner(c));
+  // The rezzed ice and the known unrezzed ice are open (V8: a known one is gathered as its card, its rez the Corp's
+  // choice in the walk); every other ice is passed, its card unread
+  const open = sv.ice.filter(c => !hiddenFromRunner(c));
   const met = gathering.walkIce(state, start, open);
   const byId = new Map(met.map(w => [w.id, w] as const));
   const ice = sv.ice.map(c => byId.get(c.instanceId) ?? null);
@@ -177,9 +184,18 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   board.rigOdd = start.rig.map(c => (cardDef(c).cost ?? 0) % 2 === 1);
   const approach = gathering.serverTolls(state, server, !planning);
   // The rig's bypass modes that fit each rezzed ice (as the Corp's run target has them, runTarget: the Runner fits what it
-  // sees, rezzed ice only; plan.bypass)
-  const fits = gathering.fitMasks(state, server);
-  const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? searchIce(fits ? { ...w, fits: fits[i] } : w) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}) };
+  // sees, rezzed ice only; plan.bypass). V8: a known unrezzed ice is met only if the Corp rezzes it, so its fit is read
+  // with it rezzed, as runTarget reads a rez set's (bypassBoard)
+  const known = sv.ice.filter(c => !c.isRezzed && !hiddenFromRunner(c));
+  const fitBoard = known.length ? { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server]: { ...sv, ice: sv.ice.map(c => (known.includes(c) ? { ...c, isRezzed: true } : c)) } } } } : state;
+  const fits = gathering.fitMasks(fitBoard, server);
+  // A known ice's rez cost is the engine's (rezCostOf: the modifiers of the cards in play and the run under way). A run
+  // planned under Tread Lightly ("the rez cost of each piece of ice is increased by 3 credits", 6.9.1: its run begins
+  // after the plan) has no run yet, so its increase is added here, from the run's facts (RunOptions.rezTax) and the
+  // card's printed 3 (V8 rev 1, red team S5)
+  const tax = planning && options.rezTax ? TREAD_LIGHTLY_REZ_INCREASE : 0;
+  const asMet = (w: WalkIce, i: number): SearchIce => searchIce({ ...w, ...(fits ? { fits: fits[i] } : {}), ...(w.rezzed ? {} : { corpMay: true, rezCost: w.rezCost + tax }) });
+  const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? asMet(w, i) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}) };
   const run = state.activeRun;
   const locked = planning ? !!options.poolLocked : !!run?.poolLocked;
   const clicks = planning ? Math.max(0, state.runner.clicks - 1) : state.runner.clicks;
@@ -187,6 +203,6 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   // The fund (10.6.3a): bad publicity plus a run event's bonus as the run begins; on a run under way, what is left of it
   first.fund = planning ? state.corp.badPublicity + (options.bonusCredits ?? 0) : (run?.bonusCredits ?? 0) + (run?.badPublicityCredits ?? 0);
   const from = entry.kind === 'start' ? sv.ice.length - 1 : entry.pos;
-  const unrezzed = sv.ice.filter((c, i) => i <= from && !c.isRezzed);
+  const unrezzed = sv.ice.filter((c, i) => i <= from && hiddenFromRunner(c));
   return { server, entry, target, board, first, pool: state.runner.credits, locked, clicks, rig: start.rig, unrezzed: unrezzed.reverse(), trashable: trashableOf(start.rig) };
 }
