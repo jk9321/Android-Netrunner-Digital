@@ -12,7 +12,7 @@ import { tuning } from '../synergy';
 import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, runSuccess, VIRUS_WAIT, virusWait } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
-import { pricing } from '../pricing';
+import { plan, pricing } from '../pricing';
 import { runnerPorts } from '../runnerPorts';
 import { corpKnowsRd } from '../oracle';
 
@@ -57,7 +57,8 @@ const rdIdsAt = (root: GameState) => rootRd.get(root) ?? rootRd.set(root, new Se
  */
 export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
   const servers = Object.values(state.corp.servers).filter(s => s.ice.length > 0);
-  const weight = new Map(servers.map(s => [s.id, Math.max(0.3, serverValue(state, s.id, 0, memory, tuning.wary))]));
+  const floor = plan().runnerDebts.taoFloor ? 0.3 : -Infinity; // a learned-round debt (L-48; off: no floor)
+  const weight = new Map(servers.map(s => [s.id, Math.max(floor, serverValue(state, s.id, 0, memory, tuning.wary))]));
   const placed = servers.flatMap(s => s.ice.map(ice => ({ ice, server: s.id })));
   return taoWalkSwap(state, placed, weight, memory);
 }

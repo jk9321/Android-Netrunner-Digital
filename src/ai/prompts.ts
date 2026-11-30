@@ -9,7 +9,7 @@ import { corpPorts } from './corpPorts';
 import { iceWorth } from './iceValues';
 import { rezCost } from '../core/engine/cardEffects';
 import { isPsiStep } from '../core/scripts/effects';
-import { frameKeys, pricing } from './pricing';
+import { frameKeys, plan, pricing } from './pricing';
 import { handByCard, ownHandValue, withKnownCards } from './handValues';
 import { SHRED_STEP } from '../core/engine/runEnd';
 import { promptCardFaces, viewShownBeforePrompts } from '../core/view';
@@ -526,7 +526,8 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   const prompt = activePrompt(state)!;
   const base = { type: 'RESOLVE_PROMPT' as const, player: side, promptId: prompt.id };
 
-  if (prompt.kind === 'mulligan') {
+  // A8, a learned-round debt (plan.runnerDebts.mulliganRule; off: the Runner's mulligan goes to the chain below)
+  if (prompt.kind === 'mulligan' && (side === 'corp' || plan().runnerDebts.mulliganRule)) {
     return { ...base, choice: { kind: 'mulligan', mulligan: mulligan(state, prompt, synergy) } };
   }
   // Psi Game (Liberation): a secret bid from a mixed strategy, never from the other side's bid

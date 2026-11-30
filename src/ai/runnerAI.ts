@@ -380,6 +380,6 @@ const READ_WRITE_SHARE = '36022';
  */
 export function readWriteFullShuffle(state: GameState, legal: GameAction[]): GameAction | undefined {
   const full = state.runner.rig.programs.find(p => p.cardCode === READ_WRITE_SHARE && (p.hostedCards?.length ?? 0) >= 4);
-  if (!full) return undefined;
+  if (!full || !plan().runnerDebts.fullShareShuffle) return undefined;
   return legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === full.instanceId);
 }
