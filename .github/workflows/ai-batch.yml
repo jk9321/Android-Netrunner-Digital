@@ -67,14 +67,14 @@ permissions:
 jobs:
   # The slot gate (.github/scripts/batch-slot.cjs): waits, holding one job, until this run's 16 runners fit under the
   # 40-job limit (GitHub Pro): beside the tail of the run before when nothing is building, with 3 jobs kept free when CI or Deploy runs.
-  # With no other run waiting and room to spare it takes 32 runners instead (a wide batch: same deals, same results).
+  # With no other run waiting it takes 36 runners instead, 4 jobs left for CI and Deploy (a wide batch: same deals, same results).
   slot:
     runs-on: ubuntu-latest
     timeout-minutes: 345
     permissions:
       contents: read
       actions: read
-    # the width the gate chose: 16 runners, or 32 when no other run waits (wide batches, batch-slot.cjs)
+    # the width the gate chose: 16 runners, or 36 when no other run waits (wide batches, batch-slot.cjs)
     outputs:
       jobs: ${{ steps.gate.outputs.jobs }}
       shards: ${{ steps.gate.outputs.shards }}
@@ -111,7 +111,7 @@ jobs:
         with:
           ref: ${{ inputs.old_ref }}
           path: old
-      # 4 cores a runner: 4 shards each, 64 in all (128 on a wide batch)
+      # 4 cores a runner: 4 shards each, 64 in all (144 on a wide batch)
       - name: Play
         env:
           PLAN_OFF: ${{ inputs.plan_off }}

@@ -15,13 +15,15 @@
 // Any API trouble lets the run through (three errors in a row), as does a wait near the 6-hour job limit.
 // Wide batches (Jeff 2026-11-30: "if we don't have 2 ready at once could we expand them to use all 40", keeping some
 // spare for deploys and tests): an AI batch (WIDE_OK=1, ai-batch.yml) that goes with no other heavy run waiting and room
-// for WIDE runners plus SPARE takes WIDE runners (128 shards) instead of 16; otherwise 16, as before. A deal's seed comes
+// for WIDE runners plus SPARE takes WIDE runners (144 shards) instead of 16; otherwise 16, as before. SPARE is one CI run
+// (ci.yml: 3 jobs side by side) and one Deploy (1 job), so a push never queues behind a shard; a build already running
+// holds its own jobs, so it needs no more on top. A deal's seed comes
 // from its pairing and game, never from its shard (scripts/corp-losses.ts), so the width does not change any result and
 // a wide batch pairs with a 16-runner one. The width goes out as the step outputs `jobs` (the matrix) and `shards`.
 // ai-script.yml stays at 16 (its scripts' outputs are summed per piece; base and branch must share a split).
 const CAP = 40;
 const NEED = 16;
-const WIDE = 32;
+const WIDE = 36;
 const SPARE = 4;
 const RESERVE = 3;
 const POLL_MS = 120_000;
@@ -115,7 +117,7 @@ module.exports = async ({ github, context, core }) => {
       const room = CAP - NEED - (building ? RESERVE : 0);
       const waited = Math.round((Date.now() - started) / 60_000);
       if (!ahead && held <= room) {
-        const wide = process.env.WIDE_OK === '1' && waiting === 0 && held + WIDE + SPARE + (building ? RESERVE : 0) <= CAP;
+        const wide = process.env.WIDE_OK === '1' && waiting === 0 && held + WIDE + SPARE <= CAP;
         go(core, wide ? WIDE : NEED);
         core.info(`Go after ${waited} min on ${wide ? WIDE : NEED} runners: other batch jobs ${held}, room for ${room}${building ? ' (a build is running: 3 jobs kept free)' : ''}${waiting ? `, ${waiting} other runs waiting` : ''}.`);
         return;
