@@ -115,16 +115,9 @@ export const ARMS: Record<string, Patch[]> = {
   Bs: SALT,
   C,
   Cs: [...C, ...SALT],
-  // The soft sources taken out of the deciding Corp's click (count 5): what the look-ahead alone would pick. noMoney
-  // and noTag retired with the money step and tagFirst (untangle U3-del commits 1 and 2; the census hook's `money` is null
-  // and its `tf` false since)
-  noVeto: [
-    [
-      'ai/corp/core.ts',
-      '  const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));',
-      "  const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));\n  if (ctx.counted && !two.later && !two.lineFirst && two.chosen && two.action !== two.chosen && two.held?.line.kind !== 'asset') two.action = two.chosen;",
-    ],
-  ],
+  // The soft sources taken out of the deciding Corp's click (count 5): what the look-ahead alone would pick. noMoney,
+  // noTag and noVeto retired with the money step, tagFirst and the post-pick veto (untangle U3-del commits 1 to 3; the
+  // census hook's `money` is null and its `tf` false since)
   noPass: [['ai/corpAI.ts', 'intake: (open, k) => plannerIntake(open, k, pass.swap)', 'intake: (open, k) => plannerIntake(open, k)']],
   F138,
   // L-43's curve on arm C (count 4)
