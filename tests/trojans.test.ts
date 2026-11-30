@@ -1,10 +1,9 @@
-import { fallbackRunAction } from './helpers/pricing';
 import { describe, expect, it } from 'vitest';
 import { HeuristicRunnerAI } from '../src/ai';
 import { answerPrompt } from '../src/ai/prompts';
 import { iceCost } from '../src/ai/runs';
 import { counterWorth } from '../src/ai/counterValues';
-import { GameState, activePrompt, executeAction } from '../src/core';
+import { GameState, activePrompt, executeAction, getLegalActions } from '../src/core';
 import { addCounters } from '../src/core/engine/cardEffects';
 import { answer, giveCard, installIceForTest, installProgramForTest, keepGoing, newGame, run, runIntoFirstIce, runnerInstall, setIdentity, useAbility } from './helpers';
 
@@ -27,11 +26,12 @@ describe('Runner AI trojans', () => {
     [s, botulus] = runnerInstall(s, BOTULUS, ansel);
     s = runIntoFirstIce(s, 'remote-9');
     expect(s.activeRun?.encounter?.iceId).toBe(ansel);
-    // R-C1 W2: run.ts's trojan policy (the walk's refusal fallback since untangle U1c, F142; the fenced path's before). The
-    // walk breaks with a click (BIOROID_BREAK) and keeps the counter: remote-9 holds nothing, and a counter is priced above a click there
+    // The walk breaks with a click (BIOROID_BREAK) and keeps the counter: remote-9 holds nothing, and a counter is priced
+    // above a click there. R-C1 CP2 O (B1): run.ts's trojan policy, which spent the counter, fired 0 times in play and is
+    // deleted (its pin with it); the counter is spent here by hand, to pin the prompt's answer below
     expect(new HeuristicRunnerAI().chooseAction(s)).toMatchObject({ type: 'BIOROID_BREAK' });
-    const action = fallbackRunAction(s);
-    expect(action).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: botulus });
+    const action = getLegalActions(s, 'runner').find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === botulus)!;
+    expect(action).toBeTruthy();
     s = executeAction(s, action);
     // Untangle U1c (named, M4): Botulus's prompt is answered by the walk's generic chain (prompts.ts; the entry's run-price
     // hook, which broke the steal stopper first, was the fenced path's since W2), each answer's board priced by the walk:
@@ -93,20 +93,21 @@ describe('Runner AI trojans', () => {
     expect(counterWorth(t, find(t, onAnsel), 'virus')).toBeGreaterThan(counterWorth(t, find(t, onPalisade), 'virus'));
   });
 
-  it('spends spare clicks on bioroid ice, worst subroutine first, not only the run-ending one (Ansel 1.0: "Lose [click]: Break 1 subroutine")', () => {
+  it('spends a spare click on bioroid ice only where a subroutine costs it something (Ansel 1.0: "Lose [click]: Break 1 subroutine")', () => {
     let s = newGame();
     installIceForTest(s, ANSEL, 'remote-9');
     installProgramForTest(s, CLEAVER); // something for "Trash 1 installed Runner card" to hit
     s = runIntoFirstIce(s, 'remote-9');
-    // R-C1 W2: run.ts's bioroid order (the walk's refusal fallback since untangle U1c, F142); the walk's first click is
-    // another subroutine
-    let action = fallbackRunAction(s);
-    expect(action).toMatchObject({ type: 'BIOROID_BREAK', subroutineIndex: 2 }); // cannot steal or trash
-    s = executeAction(s, action);
-    action = fallbackRunAction(s);
+    // R-C1 CP2 O (B1): run.ts's bioroid order (worst first: 2 then 0), the walk's refusal fallback, fired 0 times in play
+    // and is deleted with its pin. The walk spends one click, on the subroutine that costs it something here (the trash
+    // of Cleaver), and lets the rest resolve: remote-9 holds nothing to steal or trash
+    const ai = new HeuristicRunnerAI();
+    let action = ai.chooseAction(s);
     expect(action).toMatchObject({ type: 'BIOROID_BREAK', subroutineIndex: 0 }); // trash an installed card
     s = executeAction(s, action);
-    expect(s.activeRun!.encounter!.broken).toEqual([true, false, true]);
+    action = ai.chooseAction(s);
+    expect(action.type).toBe('CONTINUE_RUN');
+    expect(s.activeRun!.encounter!.broken).toEqual([true, false, false]);
   });
 });
 

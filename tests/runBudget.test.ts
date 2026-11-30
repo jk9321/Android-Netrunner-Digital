@@ -5,7 +5,6 @@ import { runRank } from './helpers/pricing';
 import { PACE } from '../src/ai/effectValues';
 import { GameState, activePrompt, executeAction } from '../src/core';
 import { tuning } from '../src/ai/synergy';
-import { fallbackRunAction } from './helpers/pricing';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, startRunnerTurn } from './helpers';
 
 const PALISADE = '30072'; // barrier, end the run; strength 4 on a remote
@@ -35,11 +34,10 @@ describe('Runner AI run budget', () => {
     expect(action.type).toBe('CONTINUE_RUN');
   });
 
-  // R-C1 W2: run.ts's budget (the walk's refusal fallback since untangle U1c, F142; the fenced path's before). The walk (the
-  // agent's own path) lets the outer Palisade end the run: remote-9 holds nothing to access, so no break is worth its credits
-  it('breaks the outer ice when it can pay for the whole way in', () => {
-    const action = fallbackRunAction(twoPalisades(6));
-    expect(action.type).toBe('BOOST_BREAKER');
+  // R-C1 W2: the walk (the agent's own path) lets the outer Palisade end the run: remote-9 holds nothing to access, so no
+  // break is worth its credits. R-C1 CP2 O (B1): run.ts's budget, which broke here (BOOST_BREAKER), fired 0 times in play
+  // and is deleted with its half of this pin
+  it('lets the outer ice end a run on an empty server even when it can pay for the whole way in', () => {
     expect(new HeuristicRunnerAI().chooseAction(twoPalisades(6)).type).toBe('CONTINUE_RUN');
   });
 });
@@ -121,12 +119,15 @@ describe('Runner AI and Manegarm Skunkworks (rules 6.9.4g, 1.16.11b)', () => {
     const start = manegarmGame(4, 12);
     start.corp.score = 5;
     start.runner.score = 5;
-    // R-C1 W2: run.ts's click reserve (the walk's refusal fallback since untangle U1c, F142) plays the run to Manegarm;
-    // untangle U1c (named, M4): the Manegarm block was the fenced path's (R-140) and goes with it, so the toll is the
-    // walk's answer on that board (the walk itself breaks only Bumi's core damage and reaches Manegarm with 2 clicks)
-    let s = executeAction(start, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'rd' });
-    for (let i = 0; i < 20 && s.activeRun && !activePrompt(s); i++) s = executeAction(s, fallbackRunAction(s));
-    expect(s.runner.clicks).toBeLessThan(2);
+    // Untangle U1c (named, M4): the Manegarm block was the fenced path's (R-140) and goes with it, so the toll is the
+    // walk's answer on that board. The walk breaks only Bumi's core damage and reaches Manegarm with 2 clicks; R-C1 CP2 O
+    // (B1): run.ts's click reserve, which played this run to 1 click, is deleted (0 fires in play), so the board is set to
+    // 1 click by hand (on a copy: legality is cached per state)
+    const reached = runToManegarm(start);
+    const toll = activePrompt(reached);
+    expect(toll?.kind === 'effect_choice' && toll.source.cardCode).toBe(MANEGARM);
+    const s = structuredClone(reached);
+    s.runner.clicks = 1;
     const action = new HeuristicRunnerAI().chooseAction(s);
     expect(action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId).toBe('pay');
   });

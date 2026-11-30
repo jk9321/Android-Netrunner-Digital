@@ -15,7 +15,6 @@ import { describe, expect, it } from 'vitest';
 import { GameState, activePrompt, getLegalActions } from '../src/core';
 import { runStands, serverHold, serverTolls } from '../src/ai/corp/hold';
 import { approachTolls } from '../src/ai/runs';
-import { approachClickReserve } from '../src/ai/runner/run';
 import { CARDS } from '../src/ai/cards';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
@@ -141,18 +140,17 @@ describe('the approach toll in a live run (runStands, red team S1, M7)', () => {
     expect(serverTolls(one, 'remote1', false)).toHaveLength(2);
     expect(approachTolls(one, 'remote1', true)).toEqual([{ clicks: 2, credits: 5 }]);
     expect(approachTolls(one, 'remote1')).toHaveLength(2);
-    // The click reserve reads the toll left: $5 covers it, so no click is kept back
-    expect(approachClickReserve(one)).toBe(0);
+    // (run.ts's click reserve read the toll left here; deleted with its encounter code, R-C1 CP2 O B1: 0 fires in play)
   });
 
-  it('a toll with only a credit alternative never keeps Infinity clicks back (approachClickReserve)', { timeout: T }, () => {
+  // R-C1 CP2 O (B1): its reader, run.ts's click reserve (never Infinity clicks kept back), is deleted; the toll's read stays
+  it('a toll with only a credit alternative reads Infinity clicks, its credits the only way to pay', { timeout: T }, () => {
     const entry = CARDS[MANEGARM]!.holdFacts!;
     const kept = entry.approach;
     entry.approach = { toll: { endRun: true }, unless: { credits: 5 } };
     try {
       const s = until(runFrom(board(1, 0, 3), 3, 0), x => x.activeRun?.phase === 'approach_server' || tollOpen(x));
       expect(approachTolls(s, 'remote1', true)).toEqual([{ clicks: Infinity, credits: 5 }]);
-      expect(approachClickReserve(s)).toBe(0);
     } finally {
       entry.approach = kept;
     }
