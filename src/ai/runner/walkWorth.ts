@@ -177,8 +177,9 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
     };
     const extra = breachAccesses(state, id);
     // Rev 1 S2: the access reads the end board's purse (the pool and run-only credits the line left, its clicks), so the
-    // line's spend is charged once, here in the worth, not again by accessCredits' per-ice subtraction
-    const purse = { pool: e.pool, runOnly: e.fund + e.hosted + e.stealth, clicks: e.clicks };
+    // line's spend is charged once, here in the worth, not again by accessCredits' per-ice subtraction. V3 (Rev 1 S3): the
+    // fund apart, the run-only credits that vanish as the run ends and so cost nothing when they pay (runs.ts purseSpend)
+    const purse = { pool: e.pool, runOnly: e.fund + e.hosted + e.stealth, fund: e.fund, clicks: e.clicks };
     breach = serverValue(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }, e.grip) - extra.cost;
     const gained = options.successCredits ?? 0;
     breach += (options.successBonus ?? 0) + (gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained);

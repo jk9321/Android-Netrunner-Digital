@@ -1187,7 +1187,9 @@ export function stealTax(state: GameState, serverId: string, agenda: CardInstanc
   if (!cost.clicks && !cost.credits) return 0;
   const clicks = purse ? purse.clicks : accessClicks(state, serverId);
   if (clicks < cost.clicks || (purse ? purseCredits(state, purse) : accessCredits(state, serverId)).left < cost.credits) return null;
-  return cost.clicks * clickRate() + creditCost(state, cost.credits);
+  // R-C1 V3 (Rev 1 S3): on the walk's purse the fund pays first and costs nothing (purseSpend)
+  const slide = purse ? purseSpend(purse, cost.credits).slide : cost.credits;
+  return cost.clicks * clickRate() + creditCost(state, slide);
 }
 
 /** The Runner's clicks at the access of a run on this server: now during a run, else after the run's own click and the bioroids' clicks. */
@@ -1275,13 +1277,46 @@ export interface BreachRest {
 export interface BreachPurse {
   pool: number;
   runOnly: number;
+  /**
+   * R-C1 V3 (Rev 1 S3): the part of `runOnly` that vanishes as the run ends: the bad publicity fund (rules 10.6.2, 10.6.3b:
+   * returned to the bank at step 6.9.6b) and a run event's bonus credits (Overclock). The rest of `runOnly` (hosted credits
+   * a run payer keeps after the run, Methuselah, Touchstone; stealth credits) stays on the pool's slide.
+   */
+  fund: number;
   clicks: number;
 }
 
 /** accessCredits' two numbers from a purse: what can pay at the access (and a trash's own credits), and the pool's part. */
-function purseCredits(state: GameState, purse: BreachPurse, trash?: CardInstance): { left: number; pool: number } {
+function purseCredits(state: GameState, purse: BreachPurse, trash?: CardInstance): { left: number; pool: number; only: number } {
   const only = trash ? availableCredits(state, 'runner', { kind: 'trash', card: trash }) - availableCredits(state, 'runner') : 0;
-  return { left: purse.pool + purse.runOnly + only, pool: purse.pool };
+  return { left: purse.pool + purse.runOnly + only, pool: purse.pool, only };
+}
+
+/**
+ * R-C1 V3 (Rev 1 S3, "the payer"): `credits` paid at the access from a purse, in spendCredits' order (cardEffects.ts
+ * autoSpendCredits): the credits only this cost can use (`only`: a trash's own hosted credits) first, then the run-only
+ * credits that vanish as the run ends (the fund), then the hosted run payers, then the pool. `slide`: the credits priced on
+ * the pool's slide, all but the fund's part, which would go back to the bank unspent (rules 10.6.2, 10.6.3b). Hosted
+ * credits kept after the run stay on the pool's slide, as the walk's money part prices them (walkWorth.ts endParts' spent),
+ * one rule with the walk until R-146 prices both together in CP2. `after`: the purse that is left.
+ */
+function purseSpend(purse: BreachPurse, credits: number, only = 0): { slide: number; after: BreachPurse } {
+  const fromOnly = Math.min(only, credits);
+  const fromFund = Math.min(purse.fund, credits - fromOnly);
+  const fromKept = Math.min(purse.runOnly - purse.fund, credits - fromOnly - fromFund);
+  const fromPool = credits - fromOnly - fromFund - fromKept;
+  return { slide: credits - fromFund, after: { pool: purse.pool - fromPool, runOnly: purse.runOnly - fromFund - fromKept, fund: purse.fund - fromFund, clicks: purse.clicks } };
+}
+
+/**
+ * R-C1 V3 (Rev 1 S2): a tag the Runner takes at the access the purse is for (Public Access Plaza's trash, BANGUN), priced
+ * by tagCost with `credits` and the purse's clicks. The purse's clicks are already net of the run's own click on a planning
+ * ask (walkView: a run still to start), and tagCost takes that click off a board with no run under way, so it is put back
+ * there: the tag is priced with the clicks the Runner has at the access, as the access decision itself prices it.
+ */
+export function accessTag(state: GameState, purse: BreachPurse, credits: number): number {
+  const clicks = state.activeRun ? purse.clicks : purse.clicks + 1;
+  return memo(state, `accessTag:${purse.pool}:${purse.runOnly}:${purse.fund}:${purse.clicks}:${credits}`, () => tagCost({ ...state, runner: { ...state.runner, credits, clicks } }));
 }
 
 function breachRest(state: GameState): BreachRest | undefined {
@@ -1324,11 +1359,15 @@ const stealNet = (worth: number, tax: number | null, hit: number) => (tax === nu
  * credits that can pay it, cannotStealOrTrash, the grip cost): a trash is the Runner's choice (rules 1.19.2, 7.1.5).
  */
 function trashNet(state: GameState, card: CardInstance, serverId: string, at?: BreachPurse): number {
+  return at ? purseTrash(state, card, at)?.net ?? 0 : trashNetNoPurse(state, card, serverId);
+}
+
+/** trashNet without a purse (the fenced runScore and runRestWorth, R-140; accessCredits, U1c): as it was before V3. */
+function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string): number {
   const cost = trashCost(state, card);
   if (cost == null || cannotStealOrTrash(state, card)) return 0;
-  // B4d (d): the credits left at the access, after the run's ice (accessCredits), not the purse before the run; the walk's
-  // end board's purse when it gives one (S2)
-  const { left: purse, pool } = at ? purseCredits(state, at, card) : accessCredits(state, serverId, card);
+  // B4d (d): the credits left at the access, after the run's ice (accessCredits), not the purse before the run
+  const { left: purse, pool } = accessCredits(state, serverId, card);
   if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return 0;
   const net = corpCardValue(card, state, 'runner', true) - creditCost(state, cost);
   const hit = runFactsOf(card.cardCode)?.trashedByRunner;
@@ -1337,6 +1376,52 @@ function trashNet(state: GameState, card: CardInstance, serverId: string, at?: B
   const left = pool - Math.max(0, cost - Math.max(0, purse - pool));
   const tag = memo(state, `tagAfterTrash:${left}`, () => tagCost({ ...state, runner: { ...state.runner, credits: left } }));
   return Math.max(0, net - hit.tags * tag);
+}
+
+/**
+ * trashNet on the walk's purse (R-C1 W2 Rev 1 S2): the net, never below 0, and the purse the trash leaves; undefined where
+ * the engine offers no trash or the purse can't pay it. V3 (Rev 1 S3): only the part of the cost that is not the fund's is
+ * priced on the slide (purseSpend). V3 (Rev 1 S2): the tag after the trash is priced at the access's clicks (accessTag).
+ */
+function purseTrash(state: GameState, card: CardInstance, at: BreachPurse): { net: number; after: BreachPurse } | undefined {
+  const cost = trashCost(state, card);
+  if (cost == null || cannotStealOrTrash(state, card)) return undefined;
+  const { left: purse, only } = purseCredits(state, at, card);
+  if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return undefined;
+  const { slide, after } = purseSpend(at, cost, only);
+  const net = corpCardValue(card, state, 'runner', true) - creditCost(state, slide);
+  const hit = runFactsOf(card.cardCode)?.trashedByRunner;
+  if (!hit || (hit.rezzed && !card.isRezzed) || !meets(state, hit.when)) return { net: Math.max(0, net), after };
+  return { net: Math.max(0, net - hit.tags * accessTag(state, at, after.pool)), after };
+}
+
+/** The walk's end board after the access spent part of its purse: the pool's credits are the board's (Rev 1 S1). */
+const spentBoard = (state: GameState, purse: BreachPurse): GameState => (purse.pool === state.runner.credits ? state : { ...state, runner: { ...state.runner, credits: purse.pool } });
+
+/**
+ * R-C1 V3 (Rev 1 S4, class (g)): the trashes of one breach on one purse, spent once. The best net trash first (each priced
+ * on the board its purse leaves), then the best of the rest on what that one leaves, until none is worth a credit or none
+ * can be paid. The steal taxes were spent before (serverWorth: a steal is forced, rule 1.17.3d). The credits only a trash
+ * of one card can use are read for each card as the engine has them (purseCredits), not spent from the purse.
+ */
+function purseTrashes(state: GameState, cards: CardInstance[], purse: BreachPurse): number {
+  let value = 0;
+  let left = cards;
+  let board = spentBoard(state, purse);
+  let at = purse;
+  while (left.length) {
+    let best: { card: CardInstance; net: number; after: BreachPurse } | undefined;
+    for (const card of left) {
+      const t = purseTrash(board, card, at);
+      if (t && t.net > 0 && (!best || t.net > best.net)) best = { card, ...t };
+    }
+    if (!best) break;
+    value += best.net;
+    at = best.after;
+    board = spentBoard(state, at);
+    left = left.filter(c => c !== best.card);
+  }
+  return value;
 }
 
 function serverWorth(state: GameState, serverId: string, extraAccesses: number, memory: RunnerMemory | undefined, wary: boolean, repeat: number, rest?: BreachRest, grip = state.runner.grip.length): number {
@@ -1371,6 +1456,23 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   }
   if (repeat > 0 && server.isRemote) return 0;
   const trap = wary ? trapOdds(state, memory) : 1 / 3;
+  // R-C1 V3 (Rev 1 S4): on the walk's purse, one purse spent once over the root. A known steal's additional cost is paid
+  // first, because the steal is forced unless the Runner declines that cost (rules 1.17.3d, 1.16.10a); the trashes are
+  // priced after the loop on what the steals leave (purseTrashes). `at` and `board`: the purse left and its board
+  let at = purse;
+  let board = state;
+  const trashes: CardInstance[] = [];
+  const taxed = (card: CardInstance): number | null => {
+    if (!at) return stealTax(state, serverId, card);
+    const tax = stealTax(board, serverId, card, at);
+    if (tax !== null) {
+      const cost = stealCost(board, card);
+      const { after } = purseSpend(at, cost.credits);
+      at = { ...after, clicks: after.clicks - cost.clicks };
+      board = spentBoard(board, at);
+    }
+    return tax;
+  };
   for (const card of server.root) {
     if (under && !under.root.has(card.instanceId)) continue;
     if (card.faceUp && cardDef(card).type_code === 'agenda') {
@@ -1378,9 +1480,11 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       // installed faceup by its own text (Sacrifice Zone Expansion, rules 3.2.3a) it costs nothing extra
       const bangun = runFactsOf(state.corp.identity.cardCode)?.faceupAgendaAccess;
       if (bangun && grip < bangun.meatDamage) return 0; // the grip after the ice's damage, as below (rule 10.4.4)
-      const tax = stealTax(state, serverId, card, purse);
+      const tax = taxed(card);
       if (tax === null) continue;
-      value += stealWorth(state, cardDef(card).agenda_points ?? 1, DENY.remote) - tax - knownStealHit(state, card.cardCode, grip) - (bangun ? damageWorth(state, bangun.meatDamage, false, grip) + bangun.tags * tagCost(state) : 0);
+      // V3 (Rev 1 S2): on the purse, BANGUN's tag is priced at the access's clicks and the credits the steal left
+      const tag = bangun ? (at ? accessTag(board, at, at.pool) : tagCost(state)) : 0;
+      value += stealWorth(state, cardDef(card).agenda_points ?? 1, DENY.remote) - tax - knownStealHit(state, card.cardCode, grip) - (bangun ? damageWorth(state, bangun.meatDamage, false, grip) + bangun.tags * tag : 0);
       continue;
     }
     if (!card.isRezzed && memory?.has(card.instanceId)) {
@@ -1388,10 +1492,11 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       if (accessTrap(card.cardCode)) return 0;
       // An agenda left behind (its additional cost to steal unpaid, Méliès City Luxury Line): back for it when it can pay
       if (cardDef(card).type_code === 'agenda') {
-        value += stealNet(stealWorth(state, cardDef(card).agenda_points ?? 1, DENY.remote), stealTax(state, serverId, card, purse), knownStealHit(state, card.cardCode, grip));
+        value += stealNet(stealWorth(state, cardDef(card).agenda_points ?? 1, DENY.remote), taxed(card), knownStealHit(state, card.cardCode, grip));
         continue;
       }
-      value += trashNet(state, card, serverId, purse);
+      if (purse) trashes.push(card);
+      else value += trashNet(state, card, serverId);
     } else if (!card.isRezzed) {
       const agenda = remoteAgendaOdds(state, server, card, trap);
       // Not an agenda: a trap (Urtica: 2 net damage plus its counters) or an asset to trash; B4b (c): none where the root
@@ -1400,9 +1505,10 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       // plan.oneAgendaGuess: the points of the agendas still unseen, as the board counts them (not the whole decklist's)
       const hiddenPoints = plan().oneAgendaGuess ? hiddenCardOdds(state).agendaPoints : points;
       value += agenda * stealNet(stealWorth(state, hiddenPoints, card.advancementCounters > 0 ? DENY.remote : DENY.central), unseenTax, hit) - trapShare * trapHit(state, card.advancementCounters, grip, memory) + (1 - agenda - trapShare) * 1;
-    } else value += trashNet(state, card, serverId, purse);
+    } else if (purse) trashes.push(card);
+    else value += trashNet(state, card, serverId);
   }
-  return value;
+  return at ? value + purseTrashes(board, trashes, at) : value;
 }
 
 /** What accessing this server is worth to the Runner right now. */
