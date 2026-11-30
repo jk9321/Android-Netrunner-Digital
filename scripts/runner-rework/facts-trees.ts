@@ -147,11 +147,12 @@ export async function loadTree(name: string, dir: string): Promise<Tree> {
     'ai/synergy.ts',
     'ai/evaluate.ts',
     'ai/payoutRisk.ts',
+    'ai/runner/runLine.ts',
   ];
   const mods: any[] = [];
   // One at a time: vite-node never settles concurrent imports of one circular graph
   for (const p of files) mods.push(await m(p));
-  const [ai, po, core, decks, hv, ev, vm, iv, runs, hold, rez, ice, effects, cards, pricing, synergy, evaluate, payoutRisk] = mods;
+  const [ai, po, core, decks, hv, ev, vm, iv, runs, hold, rez, ice, effects, cards, pricing, synergy, evaluate, payoutRisk, runLine] = mods;
   return {
     name,
     createAgent: ai.createAgent,
@@ -177,6 +178,8 @@ export async function loadTree(name: string, dir: string): Promise<Tree> {
       vm.clearBuildTargets?.();
       iv.clearDeckShares?.();
       vm.valueLoops?.clear();
+      // F143 B: the breach-only answers (a tree from before it has none)
+      runLine.clearBreachAnswers?.();
     },
   };
 }

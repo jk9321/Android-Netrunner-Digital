@@ -84,7 +84,7 @@ const MAX_POOL = 30;
 export function shortfall(state: GameState, server: string, cap = MAX_POOL): number | null {
   const chance = (pool: number) => {
     const s = { ...state, runner: { ...state.runner, credits: pool } };
-    const a = runLine(s, server, {}, { line: false, worth: e => (e.kind === 'breach' ? 1 : 0) });
+    const a = runLine(s, server, {}, { line: false, breachOnly: true });
     return a.refused ? 0 : Math.max(0, a.worth);
   };
   const now = state.runner.credits;
