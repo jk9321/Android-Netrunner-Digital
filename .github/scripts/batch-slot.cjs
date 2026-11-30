@@ -13,8 +13,16 @@
 // Before changing this gate, check that no run is waiting: a waiting run shows as in_progress (its `slot` job is running),
 // not queued, so "no run waiting" means no ai-batch/ai-script run with its `slot` job in progress.
 // Any API trouble lets the run through (three errors in a row), as does a wait near the 6-hour job limit.
+// Wide batches (Jeff 2026-11-30: "if we don't have 2 ready at once could we expand them to use all 40", keeping some
+// spare for deploys and tests): an AI batch (WIDE_OK=1, ai-batch.yml) that goes with no other heavy run waiting and room
+// for WIDE runners plus SPARE takes WIDE runners (128 shards) instead of 16; otherwise 16, as before. A deal's seed comes
+// from its pairing and game, never from its shard (scripts/corp-losses.ts), so the width does not change any result and
+// a wide batch pairs with a 16-runner one. The width goes out as the step outputs `jobs` (the matrix) and `shards`.
+// ai-script.yml stays at 16 (its scripts' outputs are summed per piece; base and branch must share a split).
 const CAP = 40;
 const NEED = 16;
+const WIDE = 32;
+const SPARE = 4;
 const RESERVE = 3;
 const POLL_MS = 120_000;
 const MAX_WAIT_MS = 5.5 * 3600_000;
@@ -34,6 +42,11 @@ const isShort = run => isShortOld(run) && !/\bover \d+ (min|minutes|hours?)\b/i.
 // 0 goes first: a long run that has waited AGE_MS, then short runs, then the other long runs; ties go to the older run
 const rank = (short, waitedMs) => (short ? 1 : waitedMs >= AGE_MS ? 0 : 2);
 const sleep = ms => new Promise(done => setTimeout(done, ms));
+// the run's width: the matrix of runner indexes and the shard count (4 processes a runner)
+const go = (core, runners) => {
+  core.setOutput('jobs', JSON.stringify([...Array(runners).keys()]));
+  core.setOutput('shards', String(runners * 4));
+};
 
 module.exports = async ({ github, context, core }) => {
   const { owner, repo } = context.repo;
@@ -71,6 +84,7 @@ module.exports = async ({ github, context, core }) => {
       const building = [...runs.values()].some(run => BUILD.includes(run.path));
       let held = 0;
       let ahead = '';
+      let waiting = 0;
       for (const run of runs.values()) {
         if (!HEAVY.includes(run.path)) continue;
         const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, { owner, repo, run_id: run.id, filter: 'latest', per_page: 100 });
@@ -83,6 +97,7 @@ module.exports = async ({ github, context, core }) => {
           // a run from a branch whose workflow has no gate: it takes its jobs as GitHub hands them out
           held += active;
         } else if (slot.status !== 'completed') {
+          waiting++;
           let first;
           if (await newGate(run.head_sha)) {
             const theirs = rank(isShort(run), Date.now() - new Date(slot.started_at ?? run.created_at).getTime());
@@ -92,14 +107,17 @@ module.exports = async ({ github, context, core }) => {
           }
           if (first) ahead = `${run.id} (${run.display_title})`;
         } else {
+          // a batch that just passed may be a wide one whose shards are not all listed yet
           const justPassed = Date.now() - new Date(slot.completed_at).getTime() < JUST_PASSED_MS;
-          held += justPassed ? Math.max(active, NEED) : active;
+          held += justPassed ? Math.max(active, run.path === HEAVY[0] ? WIDE : NEED) : active;
         }
       }
       const room = CAP - NEED - (building ? RESERVE : 0);
       const waited = Math.round((Date.now() - started) / 60_000);
       if (!ahead && held <= room) {
-        core.info(`Go after ${waited} min: other batch jobs ${held}, room for ${room}${building ? ' (a build is running: 3 jobs kept free)' : ''}.`);
+        const wide = process.env.WIDE_OK === '1' && waiting === 0 && held + WIDE + SPARE + (building ? RESERVE : 0) <= CAP;
+        go(core, wide ? WIDE : NEED);
+        core.info(`Go after ${waited} min on ${wide ? WIDE : NEED} runners: other batch jobs ${held}, room for ${room}${building ? ' (a build is running: 3 jobs kept free)' : ''}${waiting ? `, ${waiting} other runs waiting` : ''}.`);
         return;
       }
       core.info(`Waiting (${waited} min): other batch jobs ${held}, room for ${room}${building ? ' (a build is running)' : ''}${ahead ? `; run ${ahead} goes first` : ''}.`);
@@ -109,11 +127,13 @@ module.exports = async ({ github, context, core }) => {
       core.warning(`Slot check failed (${errors}): ${error.message}`);
       if (errors >= 3) {
         core.warning('Three failures in a row: starting without the check.');
+        go(core, NEED);
         return;
       }
     }
     if (Date.now() - started > MAX_WAIT_MS) {
       core.warning('Waited 5.5 hours: starting anyway.');
+      go(core, NEED);
       return;
     }
     await sleep(POLL_MS);

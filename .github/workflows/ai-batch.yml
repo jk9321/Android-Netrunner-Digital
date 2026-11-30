@@ -65,22 +65,29 @@ permissions:
   contents: read
 
 jobs:
-  # The slot gate (.github/scripts/batch-slot.cjs): waits, holding one job, until this run's 16 shards fit under the
+  # The slot gate (.github/scripts/batch-slot.cjs): waits, holding one job, until this run's 16 runners fit under the
   # 40-job limit (GitHub Pro): beside the tail of the run before when nothing is building, with 3 jobs kept free when CI or Deploy runs.
+  # With no other run waiting and room to spare it takes 32 runners instead (a wide batch: same deals, same results).
   slot:
     runs-on: ubuntu-latest
     timeout-minutes: 345
     permissions:
       contents: read
       actions: read
+    # the width the gate chose: 16 runners, or 32 when no other run waits (wide batches, batch-slot.cjs)
+    outputs:
+      jobs: ${{ steps.gate.outputs.jobs }}
+      shards: ${{ steps.gate.outputs.shards }}
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: false
-      - uses: actions/github-script@v7
+      - id: gate
+        uses: actions/github-script@v7
         env:
           SHORT: ${{ inputs.games == '1' && '1' || '0' }}
+          WIDE_OK: '1'
         with:
           script: await require('./.github/scripts/batch-slot.cjs')({ github, context, core })
 
@@ -89,7 +96,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        job: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        job: ${{ fromJSON(needs.slot.outputs.jobs || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -104,7 +111,7 @@ jobs:
         with:
           ref: ${{ inputs.old_ref }}
           path: old
-      # 4 cores a runner: 4 shards each, 64 in all
+      # 4 cores a runner: 4 shards each, 64 in all (128 on a wide batch)
       - name: Play
         env:
           PLAN_OFF: ${{ inputs.plan_off }}
@@ -117,7 +124,7 @@ jobs:
         run: |
           mkdir -p out
           for i in 0 1 2 3; do
-            SHARD=$(( ${{ matrix.job }} * 4 + i ))/64 npx vite-node scripts/${{ inputs.script }}.ts -- ${{ inputs.games }} ${{ inputs.level }} > out/${{ matrix.job }}-$i.json &
+            SHARD=$(( ${{ matrix.job }} * 4 + i ))/${{ needs.slot.outputs.shards || '64' }} npx vite-node scripts/${{ inputs.script }}.ts -- ${{ inputs.games }} ${{ inputs.level }} > out/${{ matrix.job }}-$i.json &
           done
           wait
       - uses: actions/upload-artifact@v4
