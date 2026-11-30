@@ -1,0 +1,132 @@
+/** F143/F144 trace trees: passive hooks on a scratch copy of src (no line of logic changes). */
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const G = '(globalThis as any)';
+export type Patch = [string, string, string];
+export const TRACE: Patch[] = [
+  ['ai/walk/traversal.ts', '  private approach(ws: S, j: number, pos: number): V {', `  private approach(ws: S, j: number, pos: number): V {\n    ${G}.__f143?.n?.();`],
+  [
+    'ai/walk/traversal.ts',
+    '  private encounter(ws0: S, ice: SearchIce, next: (w: S) => V, at: Step): V {',
+    `  private encounter(ws0: S, ice: SearchIce, next: (w: S) => V, at: Step): V {\n    ${G}.__f143?.n?.();`,
+  ],
+  ['ai/walk/traversal.ts', '  private breach(ws: S, j: number): V {', `  private breach(ws: S, j: number): V {\n    ${G}.__f143?.n?.();`],
+  [
+    'ai/walk/traversal.ts',
+    '    const key = `${at}|${this.wsKey(ws, j)}`;\n    const hit = this.memo.get(key);\n    if (hit !== undefined) return hit;',
+    '    const key = `${at}|${this.wsKey(ws, j)}`;\n    const hit = this.memo.get(key);\n    if (hit !== undefined) {\n      ' +
+      G +
+      '.__f143?.hit?.();\n      return hit;\n    }\n    ' +
+      G +
+      '.__f143?.miss?.(key, pos, ws);',
+  ],
+  ['ai/runner/runLine.ts', '  const start = startOf(q, outside);\n', `  const start = startOf(q, outside);\n  ${G}.__f143?.q?.(q, start, state, server, options, opts);\n`],
+  [
+    'ai/runner/runLine.ts',
+    'function askRun(state: GameState, server: string, options: RunOptions, opts: LineOptions): Asked {',
+    `function askRun(state: GameState, server: string, options: RunOptions, opts: LineOptions): Asked {\n  const __h = ${G}.__f143;\n  if (__h?.wrap) return __h.wrap(() => __askRun(state, server, options, opts), state, server, options, opts);\n  return __askRun(state, server, options, opts);\n}\nfunction __askRun(state: GameState, server: string, options: RunOptions, opts: LineOptions): Asked {`,
+  ],
+];
+export function makeTree(root: string, patches: Patch[]): string {
+  const dir = join(root, 'tree');
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  cpSync('src', join(dir, 'src'), { recursive: true });
+  for (const [f, at, to] of patches) {
+    const p = join(dir, 'src', f);
+    const text = readFileSync(p, 'utf8');
+    if (text.split(at).length !== 2) throw new Error(`patch does not match once in ${f}: ${at.slice(0, 80)}`);
+    writeFileSync(
+      p,
+      text.replace(at, () => to),
+    );
+  }
+  return dir;
+}
+
+/** Prototypes, read by replay.ts (PROTO=1): the shortfall's key without the marks its worth never reads. */
+export const PROTO: Patch[] = [
+  [
+    'ai/runner/runLine.ts',
+    '    keyTail: ws => `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|${ws.labels}`,',
+    '    keyTail: ws => ((globalThis as any).__f143marks ? `|${ws.pool}|${ws.bounced}` : `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|${ws.labels}`),',
+  ],
+];
+
+/** F144 trace: answerPrompt at the top of a chain (no `at`) is wrapped; evaluate calls are counted. */
+export const MUSE: Patch[] = [
+  [
+    'ai/prompts.ts',
+    '  return at ? legalAnswer(state, side, memory, synergy, at) : withChainWork(state, w => legalAnswer(state, side, memory, synergy, w));',
+    '  const __h = (globalThis as any).__f144;\n  if (__h?.wrap && !at) return __h.wrap(() => withChainWork(state, w => legalAnswer(state, side, memory, synergy, w)), state, side);\n  return at ? legalAnswer(state, side, memory, synergy, at) : withChainWork(state, w => legalAnswer(state, side, memory, synergy, w));',
+  ],
+  [
+    'ai/evaluate.ts',
+    'export function evaluate(',
+    'export function evaluate(...__a: Parameters<typeof __evaluate>): ReturnType<typeof __evaluate> {\n  (globalThis as any).__f144?.ev?.();\n  return __evaluate(...__a);\n}\nfunction __evaluate(',
+  ],
+];
+
+/**
+ * The F143 prototype (trace.ts PROTO=1), switched by globals so one tree serves both arms: `__f143kind` (the shortfall's
+ * kind-only worth: the marks out of the key), `__f143lab` (the default worth: the labels as their price total), `__f143memo`
+ * (the kind-only question memoized on its walk input, a global map).
+ */
+export const PROTO_ALL: Patch[] = [
+  ['ai/runner/walkWorth.ts', 'function labelPrice(state: GameState, label: string): number {', 'export function labelPrice(state: GameState, label: string): number {'],
+  [
+    'ai/runner/runLine.ts',
+    '    keyTail: ws => `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|${ws.labels}`,',
+    '    keyTail: ws => { const P = globalThis as any; if (P.__f143on && P.__f143kindNow) return `|${ws.pool}|${ws.bounced}`; const lab = P.__f143on && P.__f143labNow ? P.__f143labNow(ws.labels) : ws.labels; return `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|${lab}`; },',
+  ],
+  [
+    'ai/runner/runLine.ts',
+    '  const start = startOf(q, outside);\n',
+    `  const start = startOf(q, outside);
+  const __P = globalThis as any;
+  let __mk: string | undefined;
+  if (__P.__f143on && opts.worth && opts.line === false) {
+    __mk = JSON.stringify([q.target, q.board, start, q.entry, q.locked, ['card', 'program', 'resource', 'hardware', 'resourceOrHardware', 'nonBreakerProgram'].map(w => q.trashable(w as any))]);
+    const hit = (__P.__f143memo ??= new Map()).get(__mk);
+    if (hit !== undefined) return { worth: hit, reaches: false, first: null, line: [], end: null, rig, plans: q.board.plans };
+  }
+  __P.__f143kindNow = !!opts.worth;
+  const __lp = new Map<string, number>();
+  __P.__f143labNow = opts.worth ? undefined : (ls: string[]) => { let s = 0; for (const l of ls) { let v = __lp.get(l); if (v === undefined) __lp.set(l, (v = labelPrice(state, l))); s += v; } return s; };
+  if (__mk !== undefined) {
+    const v = ask(q, NUMBERS, opts.worth!, -1e6, start, new Map());
+    __P.__f143memo.set(__mk, v);
+    return { worth: v, reaches: false, first: null, line: [], end: null, rig, plans: q.board.plans };
+  }
+`,
+  ],
+  [
+    'ai/runner/runLine.ts',
+    "import { endParts, endWorth, flatlineLoss, outsidePrice, type BreachMemo, type EndParts } from './walkWorth';",
+    "import { endParts, endWorth, flatlineLoss, outsidePrice, labelPrice, type BreachMemo, type EndParts } from './walkWorth';",
+  ],
+];
+
+/** F144 probe: each scored answer of the generic chain, with its score and depth. */
+export const MUSE_SCORES: Patch[] = [
+  [
+    'ai/prompts.ts',
+    '    if (score > bestScore || (score === bestScore && deckTie(state, action, best))) {',
+    '    (globalThis as any).__f144?.scored?.(state, prompt, action, score, at.depth);\n    if (score > bestScore || (score === bestScore && deckTie(state, action, best))) {',
+  ],
+];
+
+/** F144 probe: the chain budget's redo (ChainBudgetOut: the prompt scored again at one step), and the pass of each score. */
+export const MUSE_BUDGET: Patch[] = [
+  [
+    'ai/prompts.ts',
+    '    if (chainStats.on) bump(chainStats.capped, sourceOf(state));',
+    '    if (chainStats.on) bump(chainStats.capped, sourceOf(state));\n    (globalThis as any).__f144?.redo?.(state, work.used);',
+  ],
+  [
+    'ai/prompts.ts',
+    '    (globalThis as any).__f144?.scored?.(state, prompt, action, score, at.depth);',
+    '    (globalThis as any).__f144?.scored?.(state, prompt, action, score, at.depth, at.work.oneStep);',
+  ],
+];
