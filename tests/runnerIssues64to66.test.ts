@@ -6,6 +6,8 @@ import { createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 import { remoteAgendaOdds } from '../src/ai/runs';
+import { continuing } from './helpers/forcedRun';
+import { onFencedPath } from './helpers/pricing';
 import { runnerRootKinds } from '../src/core/engine/helpers';
 
 /**
@@ -131,7 +133,7 @@ describe('issue #64: run priced as tanking Semak-samun damage, then ended at the
 
   // Passes when the Runner makes no run on remote-2 that Semak-samun's subroutine ends
   // (it either does not run there or takes the damage / breaks and gets past).
-  it.fails('#64 T4: the Runner makes no run on remote-2 that Semak-samun ends', { timeout: 15_000 }, () => {
+  it('#64 T4: the Runner makes no run on remote-2 that Semak-samun ends', { timeout: 15_000 }, () => {
     const runs = semakRuns();
     expect(runs.filter(r => r.endedBySemak)).toEqual([]);
   });
@@ -155,11 +157,20 @@ describe('issue #64: run priced as tanking Semak-samun damage, then ended at the
 // cardRate-based rig value by -2.102 on top of the -5.127 credit spend.
 const REGOLITH = '30071';
 
-function regolithAccesses(edit?: (s: GameState) => void) {
+function regolithAccesses(edit?: (s: GameState) => void, forced = false) {
   const { state, runner } = boardAtRunnerTurnStart('issue-66', 4);
   if (edit) edit(state);
   const accesses: { credits: number; trash: boolean }[] = [];
-  play(state, runner, 4, (a, before) => {
+  // forced: the board where today's Runner (the fenced path, R-140) starts its remote-2 run this turn, the run started
+  // there and played on to the access (continuing) by the agent's own path
+  let start = state;
+  if (forced) {
+    let at: GameState | null = null;
+    onFencedPath(() => play(structuredClone(state), runner, 4, (a, before) => void (at ??= a.type === 'INITIATE_RUN' && a.targetServerId === REMOTE_2 ? before : null)));
+    if (!at) throw new Error('#65: no remote-2 run on the fenced path');
+    start = executeAction(at, { type: 'INITIATE_RUN', player: 'runner', targetServerId: REMOTE_2 });
+  }
+  play(start, forced ? continuing(runner) : runner, 4, (a, before) => {
     const p = activePrompt(before);
     if (a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'access_trash' && p?.kind === 'access_trash') {
       const card = before.corp.servers[REMOTE_2]?.root.find(c => c.instanceId === p.cardInstanceId && c.cardCode === REGOLITH);
@@ -183,8 +194,11 @@ describe('issue #65: run priced for trashing rezzed Regolith Mining License, the
   // commit 3): the cards Verbal Plasticity draws arrive on a later turn and are tested against that turn's money
   // (handValues.ts drawMoney), so trashing to 0 credits no longer prices them as unplayable. The run is made and the
   // trash paid on this board (the second line), so the pin is not met by an empty list.
-  it('#65 T4: every affordable access of rezzed Regolith Mining License ends with it trashed', { timeout: 15_000 }, () => {
-    const accesses = regolithAccesses();
+  // R-C1 W2 (coordinator's ruling 3, 2026-11-29): the walk runs R&D first on this turn and then has under 3 credits, so
+  // the turn makes no affordable Regolith access (a choice between servers, counted in bar 9: "R&D first, then too poor
+  // for the Regolith"). The pin is the access answer: the remote-2 run forced where today's Runner made it
+  it('#65 T4: every affordable access of rezzed Regolith Mining License ends with it trashed', { timeout: 30_000 }, () => {
+    const accesses = regolithAccesses(undefined, true);
     expect(accesses.filter(x => x.credits >= 3 && !x.trash)).toEqual([]);
     expect(accesses.some(x => x.credits >= 3 && x.trash)).toBe(true);
   });
@@ -259,7 +273,7 @@ describe('issue #66a: a run priced past two rezzed Brân 1.0s by more clicks tha
   // still made.
   const unknownRoot = (s: GameState) => void delete s.corp.rootUpgradesKnownToRunner;
   for (const turn of [15, 16]) {
-    it.fails(`#66a T${turn}: the Runner does not spend bioroid clicks on Brân 1.0 and then jack out`, { timeout: 15_000 }, () => {
+    it(`#66a T${turn}: the Runner does not spend bioroid clicks on Brân 1.0 and then jack out`, { timeout: 15_000 }, () => {
       expect(remote3Runs(turn, turn === 16 ? unknownRoot : undefined).filter(r => r.breaks > 0 && r.ended === 'jackedOut')).toEqual([]);
     });
   }
@@ -267,14 +281,17 @@ describe('issue #66a: a run priced past two rezzed Brân 1.0s by more clicks tha
   // Twin: the same T16 board with the outer Brân 1.0 unrezzed (Corp has 0 credits, so only one rezzed
   // Brân 1.0 stands in the way, which the Runner's 3 clicks after initiating the run cover): the Runner
   // breaks it with clicks and does not jack out in movement.
-  it('#66a twin: with only one rezzed Brân 1.0 on T16 the Runner breaks it with clicks and gets past without jacking out', { timeout: 15_000 }, () => {
+  // R-C1 W2 bar 6: the walk's end board read the draw-back (5.2.7c) at the board's clicks, so the line that clicks Brân's
+  // three subroutines with the turn's last 3 clicks also drew its 3.75 of damage back with them; read at the clicks the
+  // line leaves (0) the damage costs its full price and the run is not made (rd is the better run). The pin stays #66a's:
+  // no bioroid clicks spent and then a jack-out
+  it('#66a twin: with only one rezzed Brân 1.0 on T16 no run on remote-3 spends bioroid clicks and jacks out (the run is not made: its clicks draw nothing back)', { timeout: 15_000 }, () => {
     const runs = remote3Runs(16, s => {
       unknownRoot(s);
       s.corp.servers[REMOTE_3].ice[3].isRezzed = false;
     });
-    expect(runs.length).toBeGreaterThan(0);
-    expect(runs.some(r => r.breaks === 3 && r.ended !== 'jackedOut')).toBe(true);
-    expect(runs.some(r => r.ended === 'jackedOut')).toBe(false);
+    expect(runs.filter(r => r.breaks > 0 && r.ended === 'jackedOut')).toEqual([]);
+    expect(runs).toEqual([]);
   });
 });
 

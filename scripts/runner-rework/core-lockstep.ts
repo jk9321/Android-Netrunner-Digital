@@ -346,7 +346,7 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
     const vc = differing(res, 'base', 'control');
     if (FOLLOW && more.base && more.branch && more.control && !vc.length && vb.length) {
       const samePick = key(g.base.last) === key(g.branch.last);
-      changed.push({ step: i, T: s.turnNumber, side: dec?.side, kind: dec?.kind, cols: vb, ...(samePick ? {} : { picks: { base: key(g.base.last).slice(0, 160), branch: key(g.branch.last).slice(0, 160) } }) });
+      changed.push({ step: i, T: s.turnNumber, side: dec?.side, kind: dec?.kind, cols: vb, dob: dobAt(s), ...(samePick ? {} : { picks: { base: key(g.base.last).slice(0, 160), branch: key(g.branch.last).slice(0, 160) } }) });
       if (!samePick) {
         g.branch.state = T.branch.core.executeAction(prevBranch, g.base.last);
         g.branch.last = g.base.last;
@@ -363,8 +363,13 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
   const recordSame = checkRecord ? !diff && (B.winner ?? null) === d.winner && key(cr) === key(d.cr) && key(sc) === key(d.sc) : null;
   for (const n of NAMES) for (const side of ['corp', 'runner'] as const) ms[n][side].push(...tms[n][side]);
   const counts = Object.fromEntries(COLUMNS.map(c => [c, sums.base[c].n]));
-  out({ kind: 'deal', pool, seed: d.seed, steps, counts, recordSame, winner: B.winner ?? null, T: B.turnNumber, diff, ms: tms, ...(FOLLOW ? { changed } : {}), ...(TIMES ? { named, kinds, cover } : {}) });
+  out({ kind: 'deal', pool, seed: d.seed, dobDeck: dobDeck(dealStateOf(T.base, d)), steps, counts, recordSame, winner: B.winner ?? null, T: B.turnNumber, diff, ms: tms, ...(FOLLOW ? { changed } : {}), ...(TIMES ? { named, kinds, cover } : {}) });
 }
+
+/** R-C1 W2 review R1: S-Dobrado (34012) in the Runner's deck, and on the board (in the grip, or the run under way is its). */
+const DOB = '34012';
+const dobDeck = (s: GameState): boolean => [...s.runner.stack, ...s.runner.grip, ...s.runner.heap].some(c => c.cardCode === DOB);
+const dobAt = (s: GameState): boolean => s.runner.grip.some(c => c.cardCode === DOB) || s.activeRun?.eventCode === DOB;
 
 // ------------------------------------------------------------------------------------------------ human files
 function human(file: string) {
@@ -419,7 +424,7 @@ function human(file: string) {
       }
       const vb = differing(res, 'base', 'branch');
       const vc = differing(res, 'base', 'control');
-      if (vb.length || vc.length || err.base !== err.branch || err.base !== err.control) diffs.push({ at: j, T: s.turnNumber, side: d.side, kind: d.kind, branchCols: vb, controlCols: vc, err });
+      if (vb.length || vc.length || err.base !== err.branch || err.base !== err.control) diffs.push({ at: j, T: s.turnNumber, side: d.side, kind: d.kind, branchCols: vb, controlCols: vc, err, dob: dobAt(s) });
     }
     try {
       s = core.executeAction(s, move);
@@ -430,7 +435,8 @@ function human(file: string) {
   }
   for (const n of NAMES) for (const side of ['corp', 'runner'] as const) ms[n][side].push(...tms[n][side]);
   const counts = Object.fromEntries(COLUMNS.map(c => [c, sums.base[c].n]));
-  out({ kind: 'human', src, moves: r.moves.length, stopped, decisions, counts, diffs: diffs.length, first: diffs.slice(0, 3), errors: errors.slice(0, 3), ms: tms });
+  const startState = r.startsAt === 'state' ? r.state : core.createInitialGameState(T.base.decks.deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck));
+  out({ kind: 'human', src, dobDeck: dobDeck(startState), moves: r.moves.length, stopped, decisions, counts, diffs: diffs.length, diffsDob: diffs.filter(x => x.dob).length, diffsSide: { corp: diffs.filter(x => x.side === 'corp').length, runner: diffs.filter(x => x.side === 'runner').length }, first: diffs.slice(0, 3), errors: errors.slice(0, 3), ms: tms });
 }
 
 // ------------------------------------------------------------------------------------------------ main

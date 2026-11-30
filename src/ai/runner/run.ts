@@ -146,14 +146,17 @@ function encounterAction(state: GameState, legal: GameAction[]): GameAction | un
 /**
  * Clicks to keep for the rezzed approach tolls on the server being run
  * (Manegarm Skunkworks, approachTolls: 2 each), when the credits left after the rezzed ice further in can't pay
- * all their credits instead (all or nothing: one of three toll formulas, R-10d).
+ * all their credits instead (all or nothing: one of three toll formulas, R-10d). After R-C1 W2 read only on the fenced
+ * path (tracker R-140: a reply sample's later runs; the walk's line keeps the clicks its toll answer needs).
  */
 export function approachClickReserve(state: GameState): number {
   const run = state.activeRun;
   const server = run ? state.corp.servers[run.server] : undefined;
   if (!server) return 0;
-  const tolls = approachTolls(state, run!.server);
+  // The tolls still to pay on the run under way (R-139: one paid past the approach is dropped)
+  const tolls = approachTolls(state, run!.server, true);
   if (tolls.length === 0) return 0;
   const spare = availableCredits(state, 'runner') - iceCreditsAhead(state);
-  return spare >= tolls.reduce((n, t) => n + t.credits, 0) ? 0 : tolls.reduce((n, t) => n + t.clicks, 0);
+  // A toll with no click alternative (credits only) keeps no click back: reserving clicks cannot pay it (never Infinity)
+  return spare >= tolls.reduce((n, t) => n + t.credits, 0) ? 0 : tolls.reduce((n, t) => n + (Number.isFinite(t.clicks) ? t.clicks : 0), 0);
 }

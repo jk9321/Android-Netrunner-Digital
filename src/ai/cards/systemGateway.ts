@@ -13,6 +13,7 @@ import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWo
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { pricing } from '../pricing';
+import { runnerPorts } from '../runnerPorts';
 import { corpKnowsRd } from '../oracle';
 
 /**
@@ -59,6 +60,9 @@ export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
   const weight = new Map(servers.map(s => [s.id, Math.max(0.3, serverValue(state, s.id, 0, memory, tuning.wary))]));
   const cost = (ice: CardInstance) => Math.min(iceStop(state), iceCost(state, ice));
   const placed = servers.flatMap(s => s.ice.map(ice => ({ ice, server: s.id })));
+  const walked = taoWalkSwap(state, placed, weight, memory);
+  if (walked !== undefined) return walked;
+  // R-140, the fenced path: each ice's own price (iceCost), a swap's gain the price moved between the two servers
   let best: { ids: string[]; gain: number } | null = null;
   for (let i = 0; i < placed.length; i++) {
     for (let j = i + 1; j < placed.length; j++) {
@@ -67,6 +71,39 @@ export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
       if (a.server === b.server) continue; // reordering one server rarely matters
       const delta = cost(a.ice) - cost(b.ice); // a moves to b's server and back
       const gain = delta * (weight.get(a.server)! - weight.get(b.server)!);
+      if (!best || gain > best.gain) best = { ids: [a.ice.instanceId, b.ice.instanceId], gain };
+    }
+  }
+  return best && best.gain >= 2 ? best.ids : [];
+}
+
+/**
+ * R-C1 W2 reader 6: the swap read from reader 1's line (runnerPorts.entryCost), what the Runner pays to get into each of
+ * the two servers before and after the swap, weighted as above; asked as a run on a fresh turn (the Runner's clicks for
+ * a turn, no run under way: the swap is for later runs). Rare (Tāo's own trigger), so no bound. Undefined on the fenced path.
+ */
+function taoWalkSwap(state: GameState, placed: { ice: CardInstance; server: string }[], weight: Map<string, number>, memory?: RunnerMemory): string[] | undefined {
+  const fresh = (s: GameState): GameState => ({ ...s, activeRun: null, pendingPrompts: [], runner: { ...s.runner, clicks: Math.max(s.runner.clicks, s.runner.maxClicks) } });
+  const options = { memory, wary: tuning.wary };
+  const stop = iceStop(state);
+  const board = fresh(state);
+  const before = new Map<string, number>();
+  for (const id of weight.keys()) {
+    const c = runnerPorts.entryCost(board, id, options, stop);
+    if (c === undefined) return undefined;
+    before.set(id, c);
+  }
+  let best: { ids: string[]; gain: number } | null = null;
+  for (let i = 0; i < placed.length; i++) {
+    for (let j = i + 1; j < placed.length; j++) {
+      const a = placed[i];
+      const b = placed[j];
+      if (a.server === b.server) continue; // reordering one server rarely matters
+      const swap = (ice: CardInstance[]) => ice.map(c => (c === a.ice ? b.ice : c === b.ice ? a.ice : c));
+      const sv = board.corp.servers;
+      const swapped: GameState = { ...board, corp: { ...board.corp, servers: { ...sv, [a.server]: { ...sv[a.server], ice: swap(sv[a.server].ice) }, [b.server]: { ...sv[b.server], ice: swap(sv[b.server].ice) } } } };
+      let gain = 0;
+      for (const id of [a.server, b.server]) gain += weight.get(id)! * (before.get(id)! - (runnerPorts.entryCost(swapped, id, options, stop) ?? before.get(id)!));
       if (!best || gain > best.gain) best = { ids: [a.ice.instanceId, b.ice.instanceId], gain };
     }
   }
@@ -91,6 +128,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   },
   // Botulus
   '30004': {
+    runPriceAnswer: true,
     // Break the worst subroutine (prompts.ts before B3 commit 1)
     promptAnswer: ({ state, side, prompt }) => {
       if (side !== 'runner' || prompt.kind !== 'effect_choice') return undefined;

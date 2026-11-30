@@ -1,7 +1,7 @@
 /**
  * R-C1 W1 commit 3 (brief rc1-w1-runner-question.md rev 1, commit 3; plan r-c1/plan-draft-1.md 4.3, "One translator"):
- * a step of the walk's line to the next legal engine action. Read in W1 by the engine judge only
- * (tests/helpers/walkJudge.ts; tests/codeHealth.test.ts); W2's decision inside a run reads the same one.
+ * a step of the walk's line to the next legal engine action. Read in play by W2's decision inside a run and its
+ * prompt step (runner/inRun.ts), and by the engine judge (tests/helpers/walkJudge.ts; tests/codeHealth.test.ts).
  *
  * Written once from tryBreaking (runner/run.ts:108-125), re-pointed from bestBreakPlan to the walk's plan: the line names
  * the plan by its identity (its list key and index on the question's board, WalkBoard.plans), whose breaker (a rig index)
@@ -20,7 +20,7 @@ import { availableCredits, counters } from '../../core/engine/cardEffects';
 import { encounteredIce, iceScript, iceSubroutines } from '../../core/engine/ice';
 import { CARDS } from '../cards';
 import { simulate } from '../prompts';
-import { breakPlans, subroutineFacts } from '../runs';
+import { breakPlans, onlyEndsTheRun, subroutineFacts } from '../runs';
 import type { LineStep, WalkPlan } from '../walk/traversal';
 
 /** What the translator reads of one ask: the line from where the run stands, the rig by the walk's index, the plans. */
@@ -164,7 +164,8 @@ function promptStep(state: GameState, at: LineAt, list: { a: GameAction; d: Did 
       case 'break':
         return s.ice === ice;
       case 'trashForCost':
-        return !ice;
+        // The run-begin trash's own prompt (Knickknack O'Brian's), not another card's run-begin prompt (Methuselah's)
+        return !ice && !!prompt && 'source' in prompt && !!CARDS[prompt.source.cardCode]?.holdFacts?.firstRunTrashForCost;
       default:
         return false;
     }
@@ -196,7 +197,7 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
   const encounter = state.activeRun!.encounter!;
   // Banner's use: this encounter's subroutines cannot end the run, so an "End the run." it was used for is dealt with
   const labels = iceSubroutines(state, ice).map(x => x.label.trim());
-  const open = s.broken.filter(i => !encounter.broken[i] && !(encounter.cannotEndRun && /^end the run\.?$/i.test(labels[i] ?? '')));
+  const open = s.broken.filter(i => !encounter.broken[i] && !(encounter.cannotEndRun && onlyEndsTheRun(labels[i] ?? '')));
   const only = (action: GameAction | undefined) => action && { action };
   if (!open.length) return only(legal.find(a => a.type === 'CONTINUE_RUN'));
   if (s.botulus > 0) {

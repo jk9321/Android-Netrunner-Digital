@@ -3,7 +3,7 @@ import { corpBoardValue, evaluate, handCount, keepValue, rigCoverage } from './e
 import { CARDS } from './cards';
 import { PACE, placedCounterWorth } from './effectValues';
 import { turnsLeft } from './cardProfiles';
-import { BLOCK, RunOptions, RunnerMemory, iceCost, runClick, runRestWorth, runScore, serverValue, spendCost, weakestIce } from './runs';
+import { BLOCK, RunOptions, RunnerMemory, iceCost, runClick, runRestWorth, serverValue, spendCost, weakestIce } from './runs';
 import { encounteredIce } from '../core/engine/ice';
 import { keepBonus, tuning } from './synergy';
 import { corpPorts } from './corpPorts';
@@ -17,6 +17,8 @@ import { promptCardFaces, viewShownBeforePrompts } from '../core/view';
 import { knownToCorpInRd } from '../core/engine/rdKnowledge';
 import { memo } from './valueModel';
 import { builtBoard } from './boards';
+import { runnerPorts } from './runnerPorts';
+import { walkReads } from './runner/callers';
 import { chainStats, noteSwallowed, runTermStats, runnerOtherKinds } from './stepCounts';
 export { chainStats, runTermStats, runnerOtherKinds };
 
@@ -46,21 +48,76 @@ const sumKeep = (state: GameState, cards: CardInstance[], synergy: boolean) => c
  * its least useful cards) and, for the Runner, the run still in progress.
  */
 export function scoreOutcome(before: GameState, after: GameState, side: SideCode, memory?: RunnerMemory, synergy = false, arrivals: AnswerFrame | false = false): number {
-  let score = evaluate(after, side);
-  if (arrivals) score += arrivalTerms(before, after, side, synergy, arrivals);
+  // R-C1 W2 reader 3 (Rev 1 S4a): in a run, on the walk's readers, the board less corpBoardValue's ice terms, the walk's
+  // rest of the run from the answer's board (runner/inRun.ts runRest), the hand terms below; undefined: the fenced path.
+  // Once the breach has begun no ice is left in the run, so the board keeps its ice terms (the rest is today's full term)
+  const run = before.activeRun;
+  const walking = side === 'runner' && !!run && run.phase !== 'access' && !run.breached && !run.isSuccessful;
+  // W2 bar 6: the cards the answer's board lost by chance are priced by the walk's damage mark (walkDamage, runRest's `lost`)
+  const dmg = walking ? walkDamage(before, after, arrivals ? arrivals.named : NONE) : undefined;
+  const walk = walking ? runnerPorts.runRest(after, memory, synergy && tuning.wary, dmg!.lost) : undefined;
+  const terms = walk === undefined ? after : dmg!.board;
+  let score = walk === undefined ? evaluate(after, side) : walkBoardTerms(terms) + walk;
+  if (arrivals) score += arrivalTerms(before, terms, side, synergy, arrivals);
   else {
     // Cards that came from the deck are unknown until drawn: only the cards that left the hand count (plan.blindDraws)
     const drawn = (c: CardInstance) => !hand(before, side).some(b => b.instanceId === c.instanceId) && fromDeck(before, side, c);
-    score += 0.5 * (sumKeep(after, hand(after, side).filter(c => !drawn(c)), synergy) - sumKeep(before, hand(before, side), synergy));
+    score += 0.5 * (sumKeep(terms, hand(terms, side).filter(c => !drawn(c)), synergy) - sumKeep(before, hand(before, side), synergy));
   }
-  if (side === 'runner' && before.activeRun) {
-    // While ice is still ahead the rest of the run may not happen (0.8); once the breach has begun (the Success Phase,
+  if (walk === undefined && side === 'runner' && before.activeRun) {
+    // R-140, the fenced path: while ice is still ahead the rest of the run may not happen (0.8); once the breach has begun (the Success Phase,
     // rules 6.9.5b: the Runner breaches the server, 7.3.1) no ice is left and its accesses are counted in full
     const breaching = before.activeRun.phase === 'access';
     score += (breaching ? 1 : 0.8) * runRestWorth(after, memory, synergy && tuning.wary);
   }
   return score;
 }
+
+/**
+ * Rev 1 S4a: the Runner's board terms for an in-run answer on the walk's readers, evaluate less corpBoardValue's ice
+ * terms (evaluate.ts corpBoardValue: each ice's iceWorth for the Runner, every server's, so an answer that moves the run,
+ * Baker's, is priced on the same terms as one that does not): the walk's rest prices what the ice costs this run.
+ */
+export function walkBoardTerms(state: GameState): number {
+  if (state.winner) return evaluate(state, 'runner');
+  let ice = 0;
+  for (const server of Object.values(state.corp.servers)) for (const c of server.ice) ice += iceWorth(state, c, 'runner');
+  return evaluate(state, 'runner') + ice;
+}
+
+/**
+ * W2 bar 6 (the Runner rework ruling, 22:08Z; RULE-ONE-OWNER, tracker F121's in-run half): a card an in-run answer's
+ * board lost by chance from the grip (byChance: damage, a trash at random) is priced by its owner, the walk's damage
+ * mark (runner/walkWorth.ts damageMark, with the clicks the walk's line from that board leaves to draw back): runRest
+ * takes the count as `lost`. Dropped for those cards: the board's count and clock (walkBoardTerms reads `board`, the
+ * answer's board with them still held) and their 0.5 x keep (the hand terms read the same board).
+ */
+export function walkDamage(before: GameState, after: GameState, named: ReadonlySet<string>): { board: GameState; lost: number } {
+  const now = new Set(after.runner.grip.map(c => c.instanceId));
+  const gone = after.winner ? [] : before.runner.grip.filter(c => !now.has(c.instanceId) && byChance(after, 'runner', named, c));
+  if (!gone.length) return { board: after, lost: 0 };
+  const ids = new Set(gone.map(c => c.instanceId));
+  const r = after.runner;
+  const board = { ...after, runner: { ...r, grip: [...r.grip, ...gone], heap: r.heap.filter(c => !ids.has(c.instanceId)), stack: r.stack.filter(c => !ids.has(c.instanceId)) } };
+  return { board, lost: gone.length };
+}
+
+/** An in-run step's board terms (reader 3's M1 step, bar 6's measure): walkBoardTerms' move, a card lost by chance held (`lost`, for the walk to price). */
+export function walkStepTerms(before: GameState, after: GameState): { terms: number; lost: number } {
+  const d = walkDamage(before, after, NONE);
+  return { terms: walkBoardTerms(d.board) - walkBoardTerms(before), lost: d.lost };
+}
+
+/**
+ * R-C1 W2 reader 3: the Runner's prompt in a run under way, before its breach, on the walk's readers: the generic chain
+ * (scoredAnswer) answers the run's own choices, each answer priced by scoreOutcome's walk term (S4a), in place of the
+ * hooks that price the run (S3, the entries' runPriceAnswer), Manegarm's toll block and a bypass offer, which stay the fenced path's
+ * (R-140). An entry whose answer is not a run price (Methuselah's feed, Rotary, Read-Write Share) keeps it.
+ */
+const walkAnswers = (state: GameState, side: SideCode): boolean => {
+  const run = state.activeRun;
+  return side === 'runner' && !!run && !run.breached && !run.isSuccessful && run.phase !== 'access' && walkReads('run');
+};
 
 /** An answer's frame for its hand terms: the board after the answer itself, and the cards the side's own answers named (the first and each followed step's). */
 export interface AnswerFrame {
@@ -590,16 +647,19 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     return { ...base, choice: { kind: 'discard', cardInstanceIds: cards.slice(0, prompt.count).map(c => c.instanceId) } };
   }
 
+  // A run event's server (reader 1: the best alone, C6; runnerPorts reads the walk or the fenced path, runScore)
   const servers = side === 'runner' ? serverOptions(state, prompt) : null;
   if (servers && prompt.kind === 'effect_choice') {
-    const scored = servers.map(id => ({ id, score: runScore(state, id, { ...runEventOptions(prompt.source.cardCode, state), memory, wary: synergy && tuning.wary }) }));
-    scored.sort((a, b) => b.score - a.score);
-    return { ...base, choice: { kind: 'effect_choice', optionId: scored[0].id } };
+    const best = runnerPorts.bestServer(state, servers, { ...runEventOptions(prompt.source.cardCode, state), memory, wary: synergy && tuning.wary });
+    return { ...base, choice: { kind: 'effect_choice', optionId: best.server ?? servers[0] } };
   }
 
   // The Runner's per-card answers (B3 commit 1): each Runner card's entry (src/ai/cards, `promptAnswer`), read here in the
   // chain's order; an entry with no answer leaves the prompt to the rest of the chain
-  if ('source' in prompt) {
+  // Reader 3 (S3): on the walk's readers in a run, the hooks that price the run itself (an entry's runPriceAnswer) are left to the
+  // generic chain below, each answer priced by the walk's term (scoreOutcome); the other entries' answers stand
+  const walk = walkAnswers(state, side);
+  if ('source' in prompt && !(walk && CARDS[prompt.source.cardCode]?.runPriceAnswer)) {
     const own = CARDS[prompt.source.cardCode]?.promptAnswer?.({ state, side, prompt, memory, synergy });
     if (own) return { ...base, choice: own };
   }
@@ -609,7 +669,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // pays (APPROACH_OPTIONS; tests/approachFacts.test.ts pins that every approach card offers exactly these); only a way
   // payable in full now (X-04b, rules 1.16.1: a second copy still lists the toll the first used up)
   const toll = side === 'runner' && prompt.kind === 'effect_choice' && state.activeRun ? CARDS[prompt.source.cardCode]?.holdFacts?.approach : undefined;
-  if (toll?.toll && prompt.kind === 'effect_choice' && state.activeRun) {
+  if (!walk && toll?.toll && prompt.kind === 'effect_choice' && state.activeRun) {
     const value = serverValue(state, state.activeRun.server, 0, memory, synergy && tuning.wary);
     const u = toll.unless ?? {};
     const priced = { clicks: u.clicks === undefined ? Infinity : u.clicks * runClick(state), credits: u.credits === undefined ? Infinity : spendCost(state, u.credits) };
@@ -753,10 +813,12 @@ function deckTie(state: GameState, action: GameAction, best: GameAction): boolea
  * Physarum Entangler, Fransofia Ward; plan.bypass). The board score only sees what the bypass
  * costs (a click, a counter, the card trashed), so an answer that leaves the ice encountered
  * also pays what the encounter costs: its subroutines broken or resolved (rules 6.5.8b), or,
- * when it can't be got past, the run itself (scoreOutcome counts a run still going).
+ * when it can't be got past, the run itself (scoreOutcome counts a run still going). F133 (R-C1 W2): on the walk's
+ * readers the bypass is the walk's choice (reader 3: the line's step, or each answer's board priced by the walk); this
+ * price is the fenced path's (tracker R-140), and rezModel.ts runBypassed stays the Corp's (bar 4(a) counts the two)
  */
 function bypassSkips(state: GameState, side: SideCode, prompt: Prompt, memory?: RunnerMemory, synergy = false): { iceId: string; cost: number } | undefined {
-  if (side !== 'runner' || !plan().bypass || prompt.kind !== 'effect_choice' || prompt.source.step !== 'bypass' || !state.activeRun) return undefined;
+  if (side !== 'runner' || !plan().bypass || prompt.kind !== 'effect_choice' || prompt.source.step !== 'bypass' || !state.activeRun || walkAnswers(state, side)) return undefined;
   const ice = encounteredIce(state);
   if (!ice) return undefined;
   const cost = iceCost(state, ice);

@@ -2,6 +2,8 @@
  * Runner AI price fixes (branch ai-runner-fixes; Runner audit 2026-11-14, /mnt/project-files/audits/2026-11-14-ai-runner/,
  * findings merged with Gemini's): each pin is one of report.md's guards or one of the merged report's bugs.
  */
+import { onFencedPath } from './helpers/pricing';
+import { continuing } from './helpers/forcedRun';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, createCardInstance, createInitialGameState, executeAction, findCardAnywhere, rezCostOf } from '../src/core';
@@ -343,7 +345,10 @@ function plaza58(turn: number, edit?: (s: GameState) => void) {
  * access_trash prompt; the Runner's answer, or null if the run never reaches it. */
 function forcedAccess(state: GameState, serverId: string): boolean | null {
   const start = executeAction(structuredClone(state), { type: 'INITIATE_RUN', player: 'runner', targetServerId: serverId } as GameAction);
-  const g = new GameRunner(start, { runner: createAgent('runner', 'normal'), corp: createAgent('corp', 'normal') });
+  // R-C1 W2: the run is forced to the access (the walk may jack out of a run it prices at nothing); the pin is the access
+  // answer, asked of the Normal agent
+  const forced = continuing(createAgent('runner', 'normal'));
+  const g = new GameRunner(start, { runner: forced, corp: createAgent('corp', 'normal') });
   for (let i = 0; i < 200 && g.state.activeRun && activePrompt(g.state)?.kind !== 'access_trash'; i++) g.step();
   const p = activePrompt(g.state);
   if (p?.kind !== 'access_trash') return null;
@@ -503,9 +508,10 @@ describe('R4 breach-time extra accesses (RUNNER-BREACH-EXTRA-ACCESS; rules 7.3.5
     const s = JSON.parse(readFileSync(new URL('./fixtures/report-54-drone.json', import.meta.url), 'utf8')) as GameState;
     const prompt = activePrompt(s)!;
     const use = executeAction(structuredClone(s), { type: 'RESOLVE_PROMPT', player: 'runner', promptId: prompt.id, choice: { kind: 'effect_choice', optionId: 'use' } } as GameAction);
-    const atBreach = asSide('runner', () => scoreOutcome(s, use, 'runner'));
+    // R-C1 W2: today's 0.8 term, the fenced path's (tracker R-140); the walk's run term is reader 3's (runner/inRun.ts)
+    const atBreach = onFencedPath(() => asSide('runner', () => scoreOutcome(s, use, 'runner')));
     const earlier = { ...s, activeRun: { ...s.activeRun!, phase: 'movement' as const } };
-    const beforeIce = asSide('runner', () => scoreOutcome(earlier, use, 'runner'));
+    const beforeIce = onFencedPath(() => asSide('runner', () => scoreOutcome(earlier, use, 'runner')));
     const rest = asSide('runner', () => runRestWorth(use));
     expect(rest).toBeGreaterThan(0);
     expect(atBreach - beforeIce).toBeCloseTo(0.2 * rest, 6);

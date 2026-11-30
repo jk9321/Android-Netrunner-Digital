@@ -5,6 +5,7 @@ import { GameRunner } from '../src/ai/playout';
 import { AlarmTracker } from '../scripts/alarms';
 import { GameState, executeAction } from '../src/core';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
+import { continuing } from './helpers/forcedRun';
 
 /**
  * 'known remote run for nothing' (scripts/alarms.ts; R-C1 Part 0, tracker R-119): a successful run on a remote whose root
@@ -22,7 +23,8 @@ function runRemote(set: (s: GameState) => void): AlarmTracker {
   const tracker = new AlarmTracker(() => 0);
   const start = executeAction(structuredClone(s), { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-9' });
   tracker.step(s, start, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-9' });
-  const g = new GameRunner(start, { runner: createAgent('runner', 'normal'), corp: createAgent('corp', 'normal') });
+  // R-C1 W2: the run is played to its end (the walk jacks out of a run for nothing, which the alarm is about)
+  const g = new GameRunner(start, { runner: continuing(createAgent('runner', 'normal')), corp: createAgent('corp', 'normal') });
   for (let k = 0; k < 100 && g.state.activeRun; k++) {
     const before = g.state;
     if (!g.step()) break;

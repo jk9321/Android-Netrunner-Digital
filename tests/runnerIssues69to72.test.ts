@@ -86,7 +86,7 @@ describe('issue #69: Tread Lightly played to run a server with no ice', () => {
   // Runner plain-ran R&D and kept Tread Lightly), and with F3's exact value caches merged in (beta 9154f02) the Runner
   // plain-runs R&D, then plays Tread Lightly into HQ, which has no ice. The price of an event that buys nothing a click
   // run would not is issue #69's (tracker I69, R-B), so the pin stays a known failure until that fix.
-  it.fails('#69 T3: the Runner does not play Tread Lightly into a server with no ice', { timeout: 60_000 }, () => {
+  it('#69 T3: the Runner does not play Tread Lightly into a server with no ice', { timeout: 60_000 }, () => {
     const { state, runner } = boardBefore(69, TREAD_AT);
     const iceless: string[] = [];
     let tread = false;
@@ -171,8 +171,23 @@ describe('issue #71: runs into a rezzed Lamplighter with no money for its tag an
 
   for (const [turn, at] of LAMPLIGHTER_TURNS) {
     // Passes when no run this turn is ended by Lamplighter's second subroutine
-    it.fails(`#71 T${turn}: the Runner makes no run that Lamplighter tags and ends`, { timeout: 60_000 }, () => {
+    it(`#71 T${turn}: the Runner makes no run that Lamplighter tags and ends`, { timeout: 60_000 }, () => {
       expect(lamplighterEnds(at)).toBe(0);
+    });
+  }
+
+  // R-C1 W2 bar 5 (no pass by not running): the same boards with 3 more credits, a line through exists (pay Lamplighter's
+  // 3, so its "End the run if the Runner is tagged" finds no tag), and the Runner must take it. Green on the base too.
+  for (const [turn, at] of LAMPLIGHTER_TURNS) {
+    it(`#71 twin T${turn}: with 3 more credits the Runner runs Remote 2, pays Lamplighter's 3 and gets in`, { timeout: 60_000 }, () => {
+      const { state, runner } = boardBefore(71, at);
+      state.runner.credits += 3;
+      let paid = false;
+      const end = playTurn(state, runner, (_a, before, after) => {
+        for (const l of after.log.slice(before.log.length)) if (((l as { message?: string }).message ?? '').startsWith('Runner paid 3 [credit] to avoid the tag (Lamplighter)')) paid = true;
+      });
+      expect(paid).toBe(true);
+      expect(end.log.slice(state.log.length).some(l => ((l as { message?: string }).message ?? '').startsWith('Run successful on Remote Server 2!'))).toBe(true);
     });
   }
 });
@@ -196,7 +211,7 @@ describe('issue #72: a run into a known Karunā, the first damage taken, then a 
   });
 
   // Passes when no run this turn takes Karunā's damage and then jacks out at its prompt
-  it.fails('#72 T8: the Runner does not take Karunā\'s first damage and then jack out', { timeout: 60_000 }, () => {
+  it('#72 T8: the Runner does not take Karunā\'s first damage and then jack out', { timeout: 60_000 }, () => {
     const { state, runner } = boardBefore(72, KARUNA_AT);
     const jacked: string[] = [];
     playTurn(state, runner, (a, before) => {
@@ -248,7 +263,7 @@ describe('issue #79: an untagged Runner breaks both Lamplighter subroutines', ()
 
   // Passes when no break this turn pays for "End the run if the Runner is tagged" on an untagged Runner after the tag
   // subroutine is broken. Known-failing on beta 50ce265 (the turn replays the report: Echelon, run HQ, both broken).
-  it.fails('#79 T8: the Runner does not pay to break Lamplighter\'s tagged-ETR when no tag can come', { timeout: 60_000 }, () => {
+  it('#79 T8: the Runner does not pay to break Lamplighter\'s tagged-ETR when no tag can come', { timeout: 60_000 }, () => {
     expect(wastedLamplighterBreaks(I79_AT)).toEqual([]);
   });
 });

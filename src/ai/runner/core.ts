@@ -4,6 +4,7 @@ import type { RunnerMemory } from '../runs';
 import { inDecision } from '../handValues';
 import { logNudge } from '../synergy';
 import { runAction } from './run';
+import { type LineHolder, holdRunLine, walkPromptStep, walkRunAction } from './inRun';
 
 /**
  * R-B B1 (runner-rework briefs/b1-core.md rev 1): the Runner's order of questions, one function for every caller, as
@@ -47,6 +48,10 @@ export interface RunnerContext {
    * until then the handle of table (a) in tests/runnerCore.test.ts (R-B B2, red team finding 3).
    */
   memory: RunnerMemory;
+  /** The line the walk last gave in a run (runner/inRun.ts LineHolder), the agent's own: reader 3's step at a prompt. */
+  walkLine?: LineHolder;
+  /** The deck-aware trap weighting the run decisions read (runs.ts RunOptions.wary): reader 2's (R-C1 W2). */
+  wary: boolean;
   /** Brings `memory` up to date with what the engine marks (runnerAI.ts remember; the Hard Runner's observe). */
   remember(state: GameState): void;
   /** Hard only: the base Runner's whole decision, for a prompt, a run under way and the Corp's turn-start step. */
@@ -74,9 +79,12 @@ export function runnerDecide(state: GameState, ctx: RunnerContext): GameAction {
 function decide(state: GameState, ctx: RunnerContext): GameAction {
   if (ctx.base && (activePrompt(state) || state.activeRun || state.turnStep?.kind === 'corp_turn_start')) return ctx.base(state);
   ctx.remember(state);
-  if (activePrompt(state)) return ctx.prompt(state);
+  // R-C1 W2 reader 3: a prompt in a run, the walk's step for it (runner/inRun.ts), else the prompt's answer (prompts.ts,
+  // which prices each answer's board by the walk there, S4a, or takes the fenced path)
+  if (activePrompt(state)) return walkPromptStep(state, ctx.memory, ctx.wary, ctx.walkLine) ?? ctx.prompt(state);
   const legal = getLegalActions(state, 'runner');
-  if (state.activeRun) return runAction(state, legal) ?? legal[0];
+  // R-C1 W2 reader 2: the walk's next step (runner/inRun.ts), else the fenced path (runner/run.ts, today's: R-140)
+  if (state.activeRun) return walkRunAction(state, legal, ctx.memory, ctx.wary, ctx.walkLine) ?? runAction(state, legal) ?? legal[0];
   const full = ctx.counted(state, legal);
   if (full) {
     if (ctx.noteCounted) ctx.note(full);
@@ -90,6 +98,8 @@ function decide(state: GameState, ctx: RunnerContext): GameAction {
   };
   if (pick.note) ctx.note(pick.action);
   if (pick.log && ctx.debug) logNudge(state, 'runner', pick.action);
+  // The run picked: its line held for a prompt before its first decision (runner/inRun.ts holdRunLine)
+  if (pick.action.type === 'INITIATE_RUN') holdRunLine(state, pick.action.targetServerId, ctx.memory, ctx.wary, ctx.walkLine);
   return pick.action;
 }
 

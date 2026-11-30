@@ -1,6 +1,7 @@
 /**
  * R-C1 W1 commit 2 (brief rc1-w1-runner-question.md rev 1): the Runner-view gathering for the Runner's question to the
- * walk (runner/runLine.ts). Read by nothing in play in W1 (tests/codeHealth.test.ts); W2 adds the readers.
+ * walk (runner/runLine.ts). Read in play since W2 through the readers only, runner/read.ts and runner/inRun.ts
+ * (tests/codeHealth.test.ts).
  *
  * What the Runner knows and nothing more: the rezzed ice (every rezzed card is open, rules 1.12.1) is gathered as the
  * Corp's gathering gathers it (corp/hold.ts walkIce, walkBoard: the same facts of an open card, read on this board);
@@ -11,16 +12,18 @@
  *
  * Memos (S9): the gathering reads the Corp's walkBoard, whose plans cache (`walkPlans:<start kind>` on valueModel's memo)
  * is a function of the board, the start's kind, the ice and the subroutine count, so a Runner's read and a Corp's read of
- * the same board are equal by construction; nothing else here is cached on the board (tests/runnerWalkHidden.test.ts
+ * the same board are equal by construction (R-C1 W2 commit 0(a): read through the port walk/gathering.ts, which corp/hold.ts
+ * fills, so runner/ imports nothing of corp/); nothing else here is cached on the board (tests/runnerWalkHidden.test.ts
  * checks the Corp's answers on a board the Runner's question was asked on).
  */
 import { CardInstance, GameState, activePrompt, cardDef } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
-import { firstState, fitMasks, serverTolls, subroutineChoice, walkBoard, walkIce, walkStart } from '../corp/hold';
+import { gathering } from '../walk/gathering';
 import { CARDS } from '../cards';
 import type { RunOptions } from '../runs';
 import { runFirstIceUses } from '../runs';
 import { searchIce } from '../walk/traversal';
+import { corpCanRez } from './walkWorth';
 import type { SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkState } from '../walk/traversal';
 
 /** Where the question starts: the run's start (planning, 6.9.1), or the live run's position (S6). */
@@ -36,9 +39,9 @@ export interface RunnerQuestion {
   target: SearchTarget;
   board: WalkBoard;
   first: WalkState;
-  /** The pool at the question's start (0 under the lock: the pool is readable, not spendable, 1.2.2). */
+  /** The pool at the question's start, the real one under the lock too: readable, not spendable (1.2.2; W1 review R1). */
   pool: number;
-  /** Aircheck's lock (`poolLocked`): the run cannot spend or lose from the pool. */
+  /** Aircheck's lock (`poolLocked`): the run cannot spend or lose from the pool (runLine.ts payPool and lose refuse). */
   locked: boolean;
   /** The clicks the run has from here: the caller's (R-14k; planning: after the run's own click). */
   clicks: number;
@@ -74,11 +77,16 @@ function trashableOf(rig: CardInstance[]): (what: TrashWhat) => number[] {
   };
 }
 
-/** The share of the Runner's grip with an odd printed cost (Diviner, row 17): the card its damage trashes is one at random. */
+/**
+ * The share of the Runner's grip with an odd printed cost (Diviner, row 17): the card its damage trashes is one at random.
+ * An empty grip gains cards on the way only by a bounce (counted apart, runLine.ts trashedOdd) or a draw from the stack
+ * (a click to draw before the run, a draw on the way), so its share is the stack's: the Runner knows its stack's cards,
+ * not their order (bar 4(b), deal 1081: an empty grip, a draw, then Diviner threw).
+ */
 function oddCost(state: GameState): number | undefined {
-  const grip = state.runner.grip;
-  if (!grip.length) return undefined;
-  return grip.filter(c => (cardDef(c).cost ?? 0) % 2 === 1).length / grip.length;
+  const cards = state.runner.grip.length ? state.runner.grip : state.runner.stack;
+  if (!cards.length) return undefined;
+  return cards.filter(c => (cardDef(c).cost ?? 0) % 2 === 1).length / cards.length;
 }
 
 /**
@@ -91,7 +99,17 @@ function plannedFirstIce(state: GameState, server: string, options: RunOptions):
   const event = options.bypassFirst ? Object.entries(CARDS).find(([, e]) => e.runFacts?.firstIce?.option === 'bypassFirst')?.[0] : undefined;
   const clock = options.alarmClock ? [...state.runner.rig.hardware, ...state.runner.rig.programs, ...state.runner.rig.resources].find(c => CARDS[c.cardCode]?.runFacts?.firstIce?.option === 'alarmClock') : undefined;
   const run = { server, eventCode: event ?? null, runEffects: clock ? [{ instanceId: clock.instanceId }] : [] } as unknown as NonNullable<GameState['activeRun']>;
-  const uses = runFirstIceUses({ ...state, activeRun: run });
+  let uses = runFirstIceUses({ ...state, activeRun: run });
+  // S-Dobrado's bypass falls on the first ice encountered, and only rezzed ice is encountered (6.9.2b-c, 6.5.8a). The
+  // walk passes an unrezzed ice unread, so with the outermost ice unrezzed and the rest rezzed (the case outsidePrice
+  // prices free) the Corp's rez decides where the bypass goes. Under D4's policy (corpCanRez, outsidePrice's own) the
+  // Corp rezzes it: it is met first and bypassed, so the walk's first encounter, the rezzed ice inside, is the run's
+  // second (its uses move down one). When the Corp cannot rez, the outer ice is passed and the bypass falls on the
+  // first rezzed ice, as the uses stand. (R-C1 W2 bar 4(c), the Runner rework ruling 2026-11-30 06:27Z.)
+  const sv = state.corp.servers[server];
+  const outer = sv?.ice[sv.ice.length - 1];
+  if (options.bypassFirst && outer && !outer.isRezzed && sv.ice.length > 1 && sv.ice.slice(0, -1).every(c => c.isRezzed) && corpCanRez(state, options))
+    uses = uses.filter(u => u.at > 1).map(u => ({ ...u, at: u.at - 1 }));
   return uses.length ? { uses, cap: Math.max(...uses.map(u => u.at)) + 1 } : undefined;
 }
 
@@ -107,8 +125,8 @@ function standing(state: GameState, server: string): Entry | Refusal {
   if (run.server !== server) return 'otherServer';
   const open = activePrompt(state);
   if (open && open.side === 'corp') return 'prompt';
-  if (open && subroutineChoice(state)) return 'midResolution';
-  const tolls = serverTolls(state, server, true).length > 0;
+  if (open && gathering.subroutineChoice(state)) return 'midResolution';
+  const tolls = gathering.serverTolls(state, server, true).length > 0;
   const atServer = run.phase === 'approach_server' && !run.breached && !run.isSuccessful && tolls;
   if (open && !atServer) return 'prompt';
   if (run.breached || run.isSuccessful || run.phase === 'access' || (run.phase === 'approach_server' && !atServer)) return 'past';
@@ -139,31 +157,32 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   if (typeof entry === 'string') return entry;
   const planning = entry.kind === 'start';
   // Planning: the rest of this turn (its runs so far count, Knickknack's first run); live: the run under way
-  const start = planning ? walkStart(state, true, false) : walkStart(state, false);
+  const start = planning ? gathering.walkStart(state, true, false) : gathering.walkStart(state, false);
   // The rezzed ice is open; every other ice is passed, its card unread
   const open = sv.ice.filter(c => c.isRezzed && !hiddenFromRunner(c));
-  const met = walkIce(state, start, open);
+  const met = gathering.walkIce(state, start, open);
   const byId = new Map(met.map(w => [w.id, w] as const));
   const ice = sv.ice.map(c => byId.get(c.instanceId) ?? null);
-  const board = walkBoard(state, start, [{ server, ice: met }]);
+  const board = gathering.walkBoard(state, start, [{ server, ice: met }]);
   if (planning) {
     const firstIce = plannedFirstIce(state, server, options);
     if (firstIce) board.firstIce = firstIce;
   }
   const odd = oddCost(state);
   if (odd !== undefined) board.oddCost = odd;
-  const approach = serverTolls(state, server, !planning);
+  board.rigOdd = start.rig.map(c => (cardDef(c).cost ?? 0) % 2 === 1);
+  const approach = gathering.serverTolls(state, server, !planning);
   // The rig's bypass modes that fit each rezzed ice (as the Corp's run target has them, runTarget: the Runner fits what it
   // sees, rezzed ice only; plan.bypass)
-  const fits = fitMasks(state, server);
+  const fits = gathering.fitMasks(state, server);
   const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? searchIce(fits ? { ...w, fits: fits[i] } : w) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}) };
   const run = state.activeRun;
   const locked = planning ? !!options.poolLocked : !!run?.poolLocked;
   const clicks = planning ? Math.max(0, state.runner.clicks - 1) : state.runner.clicks;
-  const first = firstState(state, start, clicks, state.corp.credits);
+  const first = gathering.firstState(state, start, clicks, state.corp.credits);
   // The fund (10.6.3a): bad publicity plus a run event's bonus as the run begins; on a run under way, what is left of it
   first.fund = planning ? state.corp.badPublicity + (options.bonusCredits ?? 0) : (run?.bonusCredits ?? 0) + (run?.badPublicityCredits ?? 0);
   const from = entry.kind === 'start' ? sv.ice.length - 1 : entry.pos;
   const unrezzed = sv.ice.filter((c, i) => i <= from && !c.isRezzed);
-  return { server, entry, target, board, first, pool: locked ? 0 : state.runner.credits, locked, clicks, rig: start.rig, unrezzed: unrezzed.reverse(), trashable: trashableOf(start.rig) };
+  return { server, entry, target, board, first, pool: state.runner.credits, locked, clicks, rig: start.rig, unrezzed: unrezzed.reverse(), trashable: trashableOf(start.rig) };
 }

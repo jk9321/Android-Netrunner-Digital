@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
+// The walk readers' ports (runnerPorts.ts) are filled as src/ai loads (R-C1 W2)
+import '../src/ai';
 import { answerPrompt } from '../src/ai/prompts';
 import { cont, installCorpForTest, newGame, rezForTest, run, startRunnerTurn } from './helpers';
 

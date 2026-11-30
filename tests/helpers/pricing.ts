@@ -1,6 +1,7 @@
 import type { GameState, SideCode } from '../../src/core';
 import { inDecision as decisionFrame } from '../../src/ai/handValues';
 import { asSide, withPricing } from '../../src/ai/pricing';
+import { callerFor } from '../../src/ai/runner/callers';
 
 /**
  * Runs `fn` the way `side`'s AI prices a decision on `state` (review item 6):
@@ -16,4 +17,13 @@ export function inDecision<T>(state: GameState, side: SideCode, fn: () => T): T 
 /** inDecision with the hands frozen, as a planner's playout sees them (turnPlanner.ts planTurn). */
 export function inPlayout<T>(state: GameState, side: SideCode, fn: () => T): T {
   return inDecision(state, side, () => withPricing({ frozen: true }, fn));
+}
+
+/**
+ * R-C1 W2: `fn` on the Runner's fenced path (tracker R-140): today's run decisions and prompt answers (runner/run.ts,
+ * prompts.ts's per-card answers), which a reply sample's later run still takes (runner/callers.ts, the reply row). A
+ * Runner agent asked inside inherits the frame. A pin of today's policy is asked here; the walk's own pins are not.
+ */
+export function onFencedPath<T>(fn: () => T): T {
+  return withPricing({ caller: callerFor('reply', false) }, fn);
 }

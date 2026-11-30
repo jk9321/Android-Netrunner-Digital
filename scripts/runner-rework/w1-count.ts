@@ -50,6 +50,13 @@ const SAMPLE_DIFF = process.env.SAMPLE_DIFF === '1';
 const RECORDS = (process.env.RECORDS ?? '45794820047,45800011213').split(',');
 /** The reading's module in the tree (W1 commit 2) and the export the count asks. */
 const READING = process.env.READING ?? 'ai/runner/runLine.ts';
+/**
+ * AT=reader (R-C1 W2 bar 4(c), rule 3 on the branch's own readers): the count hooks reader 1 (runner/read.ts runWorth,
+ * which the ranking, the server prompts, the dig check and Alarm Clock read), and at each call that reads the walk
+ * (the tree's walkReads('ranking')) prices the same ask with the tree's runScore beside it; the reader's answer is what
+ * plays. AT=runScore (the default) is W1's count, at runScore's own calls.
+ */
+const AT = process.env.AT ?? 'runScore';
 const EPS = 1e-9;
 const started = Date.now();
 const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
@@ -57,9 +64,11 @@ const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
 // ------------------------------------------------------------------------------------------------ the tree
 /** Hooked by name: [file, name]: a wrapper of the same name that calls the original (unset, it does what it did). */
 const HOOKED: [string, string][] = [
-  ['ai/runs.ts', 'runScore'],
+  AT === 'reader' ? ['ai/runner/read.ts', 'runWorth'] : ['ai/runs.ts', 'runScore'],
   ['ai/turnPlanner.ts', 'planTurn'],
 ];
+/** AT=reader: the tree's runScore and walkReads (set in main). */
+let BESIDE: { runScore: (...a: any[]) => number; walkReads: (at: 'ranking' | 'run') => boolean } | null = null;
 function edit(dir: string, f: string, fn: (text: string) => string) {
   const path = join(dir, 'src', f);
   writeFileSync(path, fn(readFileSync(path, 'utf8')));
@@ -120,9 +129,9 @@ const PATCHES: Patch[] = [
   ['ai/runner/walkView.ts', `  const odd = oddCost(state);`, `  if (${SW}?.runBegin) board.runBegins = [];\n  const odd = oddCost(state);`],
   // the toll: the approach tolls off both sides
   ['ai/runner/walkView.ts', `...(approach.length ? { approach } : {})`, `...(approach.length && !${SW}?.toll ? { approach } : {})`],
-  ['ai/runs.ts', `export function approachCost(state: GameState, serverId: string, clicks: number, credits: number): { cost: number; credits: number } | null {`, `export function approachCost(state: GameState, serverId: string, clicks: number, credits: number): { cost: number; credits: number } | null {\n  if (${SW}?.toll) return { cost: 0, credits: 0 };`],
+  ['ai/runs.ts', `export function approachCost(state: GameState, serverId: string, clicks: number, credits: number, thisRun = false): { cost: number; credits: number } | null {`, `export function approachCost(state: GameState, serverId: string, clicks: number, credits: number, thisRun = false): { cost: number; credits: number } | null {\n  if (${SW}?.toll) return { cost: 0, credits: 0 };`],
   // a bypass chosen as an option: the rig's bypasses off both sides (the walk's fits and bypass cards; runBypasses)
-  ['ai/runner/walkView.ts', `  const fits = fitMasks(state, server);`, `  const fits = ${SW}?.bypass ? undefined : fitMasks(state, server);\n  if (${SW}?.bypass) board.bypasses = [];`],
+  ['ai/runner/walkView.ts', `  const fits = gathering.fitMasks(state, server);`, `  const fits = ${SW}?.bypass ? undefined : gathering.fitMasks(state, server);\n  if (${SW}?.bypass) board.bypasses = [];`],
   ['ai/runs.ts', `  if (!plan().bypass || !server) return out;`, `  if (!plan().bypass || !server || ${SW}?.bypass) return out;`],
   // a jack-out: the walk without it
   ['ai/runner/runLine.ts', `    jackOut: true,`, `    jackOut: !${SW}?.jack,`],
@@ -162,7 +171,7 @@ const PATCHES: Patch[] = [
   // price (BLOCK at a grip of 1 or less, else 4) against the walk's chance from the grip; switched, both read the run
   // going on: runScore prices the subroutine as its 1 net damage, the walk takes the "no" side
   ['ai/runs.ts', `price: state => (state.runner.grip.length <= 1 ? BLOCK : 4), blocks: state => state.runner.grip.length <= 1 },`, `price: state => (${SW}?.chance ? damageOf(state, 1) : state.runner.grip.length <= 1 ? BLOCK : 4), blocks: state => (${SW}?.chance ? lethal(state, 1) : state.runner.grip.length <= 1) },`],
-  ['ai/runner/runLine.ts', `    chance: (p, yes, no) => {\n`, `    chance: (p, yes, no) => {\n      if (${SW}?.chance) return no();\n`],
+  ['ai/runner/runLine.ts', `    chance: (p, yes, no, ws) => A.chance(`, `    chance: (p, yes, no, ws) => ${SW}?.chance ? no() : A.chance(`],
   // DEBUG_PARTS=1: each side's terms, recorded on the unexplained samples
   // ... and where runScore returned no way in (its early returns)
   ['ai/runs.ts', `  if (!prices) return -Infinity;`, `  if (!prices) { if ((globalThis as any).__w1dbg) (globalThis as any).__w1dbg.why = 'prices'; return -Infinity; }`],
@@ -170,7 +179,8 @@ const PATCHES: Patch[] = [
   ['ai/runs.ts', `  if (known > budget) return -Infinity;`, `  if (known > budget) { if ((globalThis as any).__w1dbg) (globalThis as any).__w1dbg.why = 'budget ' + known + ' > ' + budget; return -Infinity; }`],
   ['ai/runs.ts', `  if (!approach) return -Infinity;`, `  if (!approach) { if ((globalThis as any).__w1dbg) (globalThis as any).__w1dbg.why = 'approach'; return -Infinity; }`],
   ['ai/runs.ts', `  return value - spendCost(state, paid) - lost - spendCost(state, waste) - approach.cost - runClick(state) - bypassed.price;\n}`, `  if ((globalThis as any).__w1dbg) (globalThis as any).__w1dbg.rs = { breached, value, paid, spend: spendCost(state, paid), lost, waste: spendCost(state, waste), approach: approach.cost, click: runClick(state), bypass: bypassed.price, iceDamage, grip };\n  return value - spendCost(state, paid) - lost - spendCost(state, waste) - approach.cost - runClick(state) - bypassed.price;\n}`],
-  ['ai/runner/walkWorth.ts', `  return breach - money - clicks - damage - tags - counters - lostCards - labels - outside.lost - (outside.waste > 0 ? spendCost(state, outside.waste) : 0);`, `  if ((globalThis as any).__w1dbg) ((globalThis as any).__w1dbg.w ??= []).push({ kind: e.kind, breach, spent, money, clicks, damage, tags, counters, lostCards, labels, outLost: outside.lost, outWaste: outside.waste > 0 ? spendCost(state, outside.waste) : 0, outCredits: outside.credits, pool0, end: e.pool, grip: e.grip });\n  return breach - money - clicks - damage - tags - counters - lostCards - labels - outside.lost - (outside.waste > 0 ? spendCost(state, outside.waste) : 0);`],
+  // (W2: the end board's parts, endParts' return; on W1's tree the patch is endWorth's sum, at ai-runner-w1 e1efe7e)
+  ['ai/runner/walkWorth.ts', `  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outside.lost + (outside.waste > 0 ? spendCost(state, outside.waste) : 0) };`, `  if ((globalThis as any).__w1dbg) ((globalThis as any).__w1dbg.w ??= []).push({ kind: e.kind, breach, spent, money, clicks, damage, tags, counters, lostCards, labels, outLost: outside.lost, outWaste: outside.waste > 0 ? spendCost(state, outside.waste) : 0, outCredits: outside.credits, pool0, end: e.pool, grip: e.grip });\n  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outside.lost + (outside.waste > 0 ? spendCost(state, outside.waste) : 0) };`],
   // a credit condition read at that moment's pool: the walk reads it at the question's start pool less the ice's own
   // loss before it, as runScore's SUB_RULES look-ahead does ("credits - 3 <= 6", Whitespace's: the only such condition)
   ['ai/runner/runLine.ts', `    creditsAtMost: (ws, n, next, end) => (ws.pool <= n ? end() : next(ws)),`, `    creditsAtMost: (ws, n, next, end) => ((${SW}?.creditCond ? (globalThis as any).__w1pool0 - 3 : ws.pool) <= n ? end() : next(ws)),`],
@@ -219,11 +229,14 @@ function makeTree(): string {
   mkdirSync(join(dir, 'tests', 'helpers'), { recursive: true });
   cpSync('tests/helpers/walkJudge.ts', join(dir, 'tests', 'helpers', 'walkJudge.ts'));
   hook(dir);
+  const missed: string[] = [];
   for (const [f, at, to] of PATCHES)
     edit(dir, f, text => {
-      if (text.split(at).length !== 2) throw new Error(`switch patch does not match once in ${f}: ${at.slice(0, 80)}`);
-      return text.replace(at, () => to);
+      if (text.split(at).length === 2) return text.replace(at, () => to);
+      missed.push(`${f}: ${at.slice(0, 100)}`);
+      return text;
     });
+  if (missed.length) throw new Error(`switch patches that do not match once:\n${missed.join('\n')}`);
   return dir;
 }
 
@@ -290,6 +303,23 @@ function hookFn(name: string, f: (...a: any[]) => any, a: any[]): any {
   }
   // runScore: only the outermost call is a run decision's ask (a price that reads another run's price is not one)
   if (C.depth) return f(...a);
+  if (name === 'runWorth') {
+    // AT=reader: the reader's answer plays; runScore is asked beside it where the reader reads the walk
+    C.depth++;
+    let played: number;
+    try {
+      played = f(...a);
+    } finally {
+      C.depth--;
+    }
+    if (BESIDE?.walkReads('ranking')) count(a, BESIDE.runScore);
+    return played;
+  }
+  return count(a, f);
+}
+
+/** One ask counted (rule 3): `f` is runScore, its value against the reading's worth; returns runScore's value. */
+function count(a: any[], f: (...a: any[]) => any): number {
   C.depth++;
   let score: number;
   try {
@@ -631,6 +661,10 @@ async function main() {
   const t = await loadTree('W', dir);
   const reading = await loadAsk(dir);
   TREE = t;
+  if (AT === 'reader') {
+    const callers = await import(/* @vite-ignore */ join(dir, 'src', 'ai/runner/callers.ts'));
+    BESIDE = { runScore: (t as any).runs.runScore, walkReads: callers.walkReads };
+  }
   if (JUDGE_ON) {
     JUDGE = (s, server) => judgeMod.judgeRun(s, server, 'line');
     FILE = (s, server, diffs, labels) => judgeMod.FACT_GAPS.find((f: any) => f.on(s, server, labels, diffs))?.name ?? 'unfiled';
@@ -647,7 +681,7 @@ async function main() {
     } else throw new Error(`unknown pool ${pool}`);
   }
   const mine = sources.filter((_, k) => k % shards === shard);
-  out({ kind: 'start', shard, shards, sources: mine.length, reading, readingFile: READING });
+  out({ kind: 'start', shard, shards, sources: mine.length, reading, readingFile: READING, at: AT });
   for (const src of mine) {
     if (Date.now() - started > MAX_MS) break;
     try {

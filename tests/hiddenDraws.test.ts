@@ -75,12 +75,16 @@ describe('plan.hiddenDraws for the Runner', () => {
   // deal 1001 T5 at 2 clicks (R-14h commit 3, rulings 16 (d)): the T4 board's pick no longer turns on the stack's order
   // once a card drawn for a later turn is tested against that turn's money, so the board is the T4 fixture played on by
   // GameRunner (Normal Corp and Runner) to the first Runner board where the real stack's order changes the pick again
-  for (const [name, fixture] of [['deal 1001 T5', runnerT5], ['deal 1001 T6', runnerT6]] as const) {
-    it(`${name}: from the real stack the stack's order changes the pick; from the Runner's view it does not (10.2.2a)`, () => {
+  // R-C1 W2: with the runs priced by the walk, T5's pick no longer turns on the real stack's order (both orders draw),
+  // so T5 keeps only the view's half; T6 keeps both halves (the control that the real stack's order can change a pick)
+  for (const [name, fixture, control] of [['deal 1001 T5', runnerT5, false], ['deal 1001 T6', runnerT6, true]] as const) {
+    it(`${name}: ${control ? "from the real stack the stack's order changes the pick; " : ''}from the Runner's view it does not (10.2.2a)`, () => {
       const s = fixture as unknown as GameState;
       expect(s.activePlayer).toBe('runner');
-      sideOff.runner = [...shipped, 'hiddenDraws'];
-      expect(runnerPick(reversed(s))).not.toBe(runnerPick(s));
+      if (control) {
+        sideOff.runner = [...shipped, 'hiddenDraws'];
+        expect(runnerPick(reversed(s))).not.toBe(runnerPick(s));
+      }
       sideOff.runner = [...shipped];
       expect(runnerPick(reversed(s))).toBe(runnerPick(s));
     }, 60000);
