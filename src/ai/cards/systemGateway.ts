@@ -175,12 +175,8 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Zahya
   '30010': {
     synergy: { gives: { econ: 0.5 }, wants: { hq: 1.5, rd: 1.5 } },
-    // Jeff: a 1-credit gain waits while 2 clicks are left for another HQ or R&D run (prompts.ts before B3 commit 1)
-    promptAnswer: ({ state, side, prompt }) => {
-      if (side !== 'runner' || prompt.kind !== 'effect_choice' || prompt.source.step !== 'gain') return undefined;
-      const wait = Number(prompt.source.data?.credits ?? 0) < 2 && state.runner.clicks >= 2;
-      return { kind: 'effect_choice', optionId: wait ? 'no' : 'gain' };
-    },
+    // R-C1 CP2 O (A1): the gain is the prompt chain's (prompts.ts scoredAnswer). The old wait (a 1-credit gain held while 2
+    // clicks were left) lost the credit in 14 of 17 waiting turns traced (net -13 credits: o-overrides/step1-trace.md)
   },
   // Mutual Favor
   '30011': { synergy: { gives: { breakers: 1 }, wants: { runs: 0.5 }, when: ['successfulRun'] } },
