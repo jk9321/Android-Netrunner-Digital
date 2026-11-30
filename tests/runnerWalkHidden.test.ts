@@ -181,7 +181,10 @@ describe('W1 commit 3: the hidden-information tests through the play path (M8, M
     expect(poisonedAny).toBeGreaterThan(0);
   }, 300_000);
 
-  it('known unrezzed ice (M10): passed in the walk (a placeholder, its card unread), priced outside it, never rezzed', () => {
+  // R-C1 CP2 V8 replaces M10's policy (brief rc1-cp2-v8-known-ice.md): a known unrezzed ice is gathered as its card, its
+  // rez the Corp's choice at its approach (6.9.2b), and leaves the outside guess (one price per ice); the unknown ice
+  // stays a placeholder (tests/runnerV8KnownIce.test.ts)
+  it('known unrezzed ice (M10, V8): gathered as its card for the Corp\'s rez choice, not priced outside the walk', () => {
     const s = newGame(5);
     s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
     const known = installIceForTest(s, '30072', 'remote1', false); // Palisade, facedown, known to the Runner
@@ -195,14 +198,11 @@ describe('W1 commit 3: the hidden-information tests through the play path (M8, M
     honest(() => {
       const q = gatherRun(s, 'remote1');
       if (typeof q === 'string') throw new Error(q);
-      const placeholder = q.target.ice[0];
-      expect(placeholder).toEqual({ id: known, rezzed: false, rezCost: 0, inS: false, subs: [], types: [], botulus: [], bypassers: [], bioroid: false, breakClicks: [], anyBreaker: false, granters: [], liability: false, rezPays: [] });
-      expect(q.unrezzed.map(c => c.instanceId)).toEqual([known]);
-      // Priced outside the walk by today's policy (D4): icePrice's credits for it
-      expect(outsidePrice(s, q, {}).credits).toBeGreaterThan(0);
-      const a = runLine(s, 'remote1');
-      expect(a.line.some(st => 'ice' in st && st.ice === known)).toBe(false);
-      expect(JSON.stringify(a.line)).not.toContain('rez');
+      const met = q.target.ice[0];
+      expect(met).toMatchObject({ id: known, rezzed: false, rezCost: 3, inS: false, corpMay: true, liability: false });
+      expect(met.subs.length).toBeGreaterThan(0);
+      expect(q.unrezzed).toEqual([]);
+      expect(outsidePrice(s, q, {})).toEqual({ credits: 0, lost: 0, waste: 0 });
     });
   });
 });

@@ -76,10 +76,18 @@ const MAX_SETS = Number(process.env.MAX_SETS ?? 16);
  */
 const CLASSES = process.env.CLASSES ?? '';
 
-function baseHold(): string {
+/**
+ * WALK=1 (R-C1 CP2 V8, brief rc1-cp2-v8-known-ice.md rev 0a, "the Corp's reading play identical"): BASE's
+ * src/ai/walk/traversal.ts goes beside the tree's too (walk/traversalBase.ts), and BASE's hold.ts reads it, so a branch
+ * that changes the shared traversal is compared on the Corp's whole answer: BASE's hold.ts on BASE's traversal against
+ * the tree's hold.ts on the tree's traversal, on the tree's own games.
+ */
+const WALK = process.env.WALK === '1';
+
+function baseFile(path = 'src/ai/corp/hold.ts'): string {
   for (let tries = 0; ; tries++) {
     try {
-      return execSync(`git show ${BASE}:src/ai/corp/hold.ts`, { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
+      return execSync(`git show ${BASE}:${path}`, { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
     } catch (e) {
       // On CI the checkout is shallow and four processes share it: fetch, retried
       if (tries >= 8) throw e;
@@ -99,7 +107,18 @@ function makeTree(): string {
   cpSync('src', join(dir, 'src'), { recursive: true });
   // SELFTEST=1: BASE's last breach is worth 1, not 0, so the comparison must report differences (it sees one when there is one)
   const at0 = '    if (j + 1 >= this.targets.length) return 0;';
-  writeFileSync(join(dir, 'src/ai/corp/holdBase.ts'), process.env.SELFTEST === '1' ? baseHold().replace(at0, () => at0.replace('return 0', 'return 1')) : baseHold());
+  let held = process.env.SELFTEST === '1' ? baseFile().replace(at0, () => at0.replace('return 0', 'return 1')) : baseFile();
+  if (WALK) {
+    // SELFTEST=walk: BASE's S-path rez costs 1 more, so the comparison must report differences
+    const s0 = '      const paid = ws.corp - ice.rezCost;';
+    const walk = baseFile('src/ai/walk/traversal.ts');
+    if (process.env.SELFTEST === 'walk' && walk.split(s0).length !== 2) throw new Error('SELFTEST=walk: the S path does not match once');
+    writeFileSync(join(dir, 'src/ai/walk/traversalBase.ts'), process.env.SELFTEST === 'walk' ? walk.replace(s0, () => s0.replace('rezCost;', 'rezCost - 1;')) : walk);
+    const from = /from '\.\.\/walk\/traversal';/g;
+    if ((held.match(from) ?? []).length < 1) throw new Error("WALK=1: BASE's hold.ts does not import ../walk/traversal");
+    held = held.replace(from, "from '../walk/traversalBase';");
+  }
+  writeFileSync(join(dir, 'src/ai/corp/holdBase.ts'), held);
   const f = join(dir, 'src/ai/corp/hold.ts');
   let text = readFileSync(f, 'utf8');
   const hooks: [at: string, to: string][] = [

@@ -789,8 +789,9 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
     <FloatingPanel
       key={prompt.id}
       testId="prompt-panel"
-      accentClass={accent}
-      dotClass={isCorp ? 'bg-cyan-400' : 'bg-pink-400'}
+      corpTheme={isCorp}
+      accentClass={isCorp ? 'border-sky-400/45 shadow-sky-950/50' : accent}
+      dotClass={isCorp ? 'bg-sky-400' : 'bg-pink-400'}
       defaultPlacement="left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
       minimizedPlacement="left-1/2 top-20 -translate-x-1/2"
       widthClass={hasCardRow ? 'w-[clamp(44rem,calc(var(--card-w)*5.6+5rem),82rem)]' : 'w-[56rem]'}

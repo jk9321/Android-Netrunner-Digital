@@ -1,0 +1,34 @@
+{
+ "Window of Opportunity / in grip with a program": {
+  "readers": [
+   {
+    "a": "PLAY_OPERATION_OR_EVENT:Window of Opportunity",
+    "score": 15.6963
+   },
+   {
+    "a": "INSTALL_CARD:Mayfly",
+    "score": 13.037
+   },
+   {
+    "a": "INITIATE_RUN:rd",
+    "score": 2.135
+   },
+   {
+    "a": "DRAW_CARD",
+    "score": -0.2975
+   },
+   {
+    "a": "GAIN_CREDIT",
+    "score": -0.6882
+   },
+   {
+    "a": "INITIATE_RUN:hq",
+    "score": "-Inf"
+   },
+   {
+    "a": "INITIATE_RUN:archives",
+    "score": "-Inf"
+   }
+  ]
+ }
+}
