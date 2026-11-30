@@ -13,14 +13,16 @@
 // Before changing this gate, check that no run is waiting: a waiting run shows as in_progress (its `slot` job is running),
 // not queued, so "no run waiting" means no ai-batch/ai-script run with its `slot` job in progress.
 // Any API trouble lets the run through (three errors in a row), as does a wait near the 6-hour job limit.
-// Wide batches (Jeff 2026-11-30: "if we don't have 2 ready at once could we expand them to use all 40", keeping some
-// spare for deploys and tests): an AI batch (WIDE_OK=1, ai-batch.yml) that goes with no other heavy run waiting and room
-// for WIDE runners plus SPARE takes WIDE runners (144 shards) instead of 16; otherwise 16, as before. SPARE is one CI run
-// (ci.yml: 3 jobs side by side) and one Deploy (1 job), so a push never queues behind a shard; a build already running
-// holds its own jobs, so it needs no more on top. A deal's seed comes
+// Wide runs (Jeff 2026-11-30: "if we don't have 2 ready at once could we expand them to use all 40", keeping some
+// spare for deploys and tests): a run that may go wide (WIDE_OK=1: every AI batch; an AI script with split 256) and goes
+// with no other heavy run waiting takes the room left, up to WIDE runners: CAP - SPARE - the jobs other runs hold (36
+// when alone, 20 beside a 16-runner run), never fewer than 16. With a run waiting behind it, it takes 16, as before. SPARE
+// is one CI run (ci.yml: 3 jobs side by side) and one Deploy (1 job), so a push never queues behind a shard; a build
+// already running holds its own jobs, so it needs no more on top. A deal's seed comes
 // from its pairing and game, never from its shard (scripts/corp-losses.ts), so the width does not change any result and
 // a wide batch pairs with a 16-runner one. The width goes out as the step outputs `jobs` (the matrix) and `shards`.
-// ai-script.yml stays at 16 (its scripts' outputs are summed per piece; base and branch must share a split).
+// An AI script's pieces stay SHARD=<k>/<split> however many runners share them, so its results do not change either;
+// only split 256 goes wide (with split 64 the 16 runners already run all 64 pieces at once).
 const CAP = 40;
 const NEED = 16;
 const WIDE = 36;
@@ -48,6 +50,7 @@ const sleep = ms => new Promise(done => setTimeout(done, ms));
 const go = (core, runners) => {
   core.setOutput('jobs', JSON.stringify([...Array(runners).keys()]));
   core.setOutput('shards', String(runners * 4));
+  core.setOutput('runners', String(runners));
 };
 
 module.exports = async ({ github, context, core }) => {
@@ -111,15 +114,15 @@ module.exports = async ({ github, context, core }) => {
         } else {
           // a batch that just passed may be a wide one whose shards are not all listed yet
           const justPassed = Date.now() - new Date(slot.completed_at).getTime() < JUST_PASSED_MS;
-          held += justPassed ? Math.max(active, run.path === HEAVY[0] ? WIDE : NEED) : active;
+          held += justPassed ? Math.max(active, WIDE) : active;
         }
       }
       const room = CAP - NEED - (building ? RESERVE : 0);
       const waited = Math.round((Date.now() - started) / 60_000);
       if (!ahead && held <= room) {
-        const wide = process.env.WIDE_OK === '1' && waiting === 0 && held + WIDE + SPARE <= CAP;
-        go(core, wide ? WIDE : NEED);
-        core.info(`Go after ${waited} min on ${wide ? WIDE : NEED} runners: other batch jobs ${held}, room for ${room}${building ? ' (a build is running: 3 jobs kept free)' : ''}${waiting ? `, ${waiting} other runs waiting` : ''}.`);
+        const width = process.env.WIDE_OK === '1' && waiting === 0 ? Math.max(NEED, Math.min(WIDE, CAP - SPARE - held)) : NEED;
+        go(core, width);
+        core.info(`Go after ${waited} min on ${width} runners: other batch jobs ${held}, room for ${room}${building ? ' (a build is running: 3 jobs kept free)' : ''}${waiting ? `, ${waiting} other runs waiting` : ''}.`);
         return;
       }
       core.info(`Waiting (${waited} min): other batch jobs ${held}, room for ${room}${building ? ' (a build is running)' : ''}${ahead ? `; run ${ahead} goes first` : ''}.`);

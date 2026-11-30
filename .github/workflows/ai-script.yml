@@ -8,7 +8,8 @@ name: AI script
 # shard's output into one artifact named "out" and commits it to the ai-batch-results branch as
 # scripts/<run id>.tar.gz. The script decides what a shard means (which deals,
 # which recorded states, which rule to leave out) and how the pieces are summed afterwards.
-# Input split=256 cuts the work into 256 pieces (16 a runner, 4 at a time from a queue) so one slow deal does not hold a
+# Input split=256 cuts the work into 256 pieces (16 a runner, 4 at a time from a queue; spread over up to 36 runners when
+# no other run waits, the same pieces either way: batch-slot.cjs, wide runs) so one slow deal does not hold a
 # whole runner's other stripes; every piece's wall seconds land in out/<job>-<i>.time (the slowest three print in the log).
 # This counts against the same 40-job limit (GitHub Pro) as AI batches; the slot job below queues it (short runs go first).
 run-name: AI script ${{ inputs.script }} · ${{ inputs.label || inputs.ref }}
@@ -51,14 +52,20 @@ jobs:
     permissions:
       contents: read
       actions: read
+    # the width the gate chose: 16 runners, or up to 36 for split 256 when no other run waits (batch-slot.cjs)
+    outputs:
+      jobs: ${{ steps.gate.outputs.jobs }}
+      runners: ${{ steps.gate.outputs.runners }}
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: false
-      - uses: actions/github-script@v7
+      - id: gate
+        uses: actions/github-script@v7
         env:
           SHORT: '1'
+          WIDE_OK: ${{ inputs.split == '256' && '1' || '0' }}
         with:
           script: await require('./.github/scripts/batch-slot.cjs')({ github, context, core })
 
@@ -69,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        job: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        job: ${{ fromJSON(needs.slot.outputs.jobs || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,18 +93,23 @@ jobs:
           PLAN_OFF: ${{ inputs.plan_off }}
           JOB: ${{ matrix.job }}
           SPLIT: ${{ inputs.split || '64' }}
+          RUNNERS: ${{ needs.slot.outputs.runners || '16' }}
         run: |
           case "$SCRIPT" in
             *..*|/*|*[!A-Za-z0-9_/-]*) echo "bad script name: $SCRIPT"; exit 1 ;;
           esac
           test -f "scripts/$SCRIPT.ts" || { echo "no scripts/$SCRIPT.ts on this ref"; exit 1; }
-          case "$SPLIT" in 64) per=4 ;; 256) per=16 ;; *) echo "split must be 64 or 256: $SPLIT"; exit 1 ;; esac
+          case "$SPLIT" in 64|256) ;; *) echo "split must be 64 or 256: $SPLIT"; exit 1 ;; esac
           mkdir -p out
           # One piece: SHARD=<k>/<split>, stdout to out/<job>-<i>.txt, its wall seconds to out/<job>-<i>.time.
-          # The pieces of a runner are handed out 4 at a time from a queue (xargs -P 4): with split 64 that is
-          # exactly the old 4 fixed processes; with 256 a runner that drew a slow piece keeps its other cores busy.
+          # On 16 runners, runner JOB takes pieces JOB*per .. JOB*per+per-1 (as always); on a wide run (batch-slot.cjs,
+          # split 256 only) it takes JOB, JOB + RUNNERS, ..., so the set of pieces is the same whatever the width. They are
+          # handed out 4 at a time from a queue (xargs -P 4): with split 64 that is exactly the old 4 fixed processes;
+          # with 256 a runner that drew a slow piece keeps its other cores busy.
+          if [ "$RUNNERS" = 16 ]; then per=$(( SPLIT / 16 )); else per=$(( (SPLIT - JOB + RUNNERS - 1) / RUNNERS )); fi
           piece() {
-            i=$1; k=$(( JOB * per + i ))
+            if [ "$RUNNERS" = 16 ]; then k=$(( JOB * per + $1 )); else k=$(( JOB + $1 * RUNNERS )); fi
+            i=$1
             mkdir -p "out/files/$k"
             t0=$(date +%s)
             # ARGS is split on spaces on purpose (plain words only)
@@ -107,7 +119,7 @@ jobs:
             return $rc
           }
           export -f piece
-          export per SPLIT
+          export per SPLIT RUNNERS
           fail=0
           seq 0 $(( per - 1 )) | xargs -P 4 -I{} bash -c 'piece {}' || fail=1
           cat out/*.time | sort -t' ' -k6 -n | tail -n 3
