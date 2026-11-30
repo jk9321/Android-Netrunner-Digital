@@ -15,7 +15,8 @@
  *           game's), so the AI's own simulations never reach the hook. The forced runs below play on it.
  *
  * The run's price (asked at the run's choice, on the board the ranking asked: the board before INITIATE_RUN, or for a run
- * event or a card's run (Red Team, Conduit: a card with a `run` entry) the board before the card was played or used, in the deciding Runner's frame, handValues.ts inDecision, and its view,
+ * event or a card's run (Red Team, Conduit: a card with a `run` entry) the board before the card was played or used,
+ * in the deciding Runner's pricing (its side, pricing.ts asSide, and its frame, handValues.ts inDecision) and its view,
  * turnPlanner.ts runnerDecisionView): the walk (runner/runLine.ts runLine with the ranking's options: memory, wary, Chain
  * Reaction's success bonus; a run event's runEventOptions) and its best line's end board, rebuilt as walkWorth.ts endParts
  * builds it (the pool, tags, clicks, the rig less the cards the line used up, the Corp's credits; the purse: pool, run-only
@@ -37,7 +38,9 @@
  *   f        the card's rez state changed between the run's choice and the access (F109; Corp side, parked)
  *   noSteal  the run under way can no longer steal or trash (Ansel 1.0's flag: the walk's line had no such mark)
  *   g        one purse, several accesses (Rev 1 S4): a breach whose priced cards' costs together are more than the purse
- *            (a hit (i) there)
+ *            (a hit (i) there). On V3's code (its S4 hooks applied) the plan's price of each root card is the one purse's,
+ *            as serverWorth spent it (the trashes it took, the steal taxes in order), and no hit is classed g: one that is
+ *            left falls to the classes below
  *   a1:<short|long>:<rez|corp|root>  the purse moved with a board change the plan could not know (Rev 1 M3): trashNet or
  *            stealTax on the plan's board with B's purse agrees with the access. The shortfall and the kept-back share
  *            (outsidePrice's credits) are recorded (V8's evidence)
@@ -59,7 +62,8 @@
  * Unexplained (each read, bar 1: 0 after reading): a2, b, offer, other.
  * Denominators, set before the count (Rev 1 S5 (i)), per pool and unit: `priced`, and per class `exposed:<class>`: a the
  * purse differs; g a breach with two or more cards priced by name and > 0 (per breach: `breach:g`); c a priced trash with
- * a trashedByRunner fact; payer the plan's purse has run-only credits; d a trigger card on the board; f every priced trash.
+ * a trashedByRunner fact; payer the plan's purse has a fund (credits that vanish as the run ends); hosted (R-146's, noted)
+ * the purse has hosted or stealth credits; d a trigger card on the board; f every priced trash.
  * `misprice:<class>`: the summed misprice in credits (Rev 1 S5 (iv)): a trash's |price - realized| (realized: trashNet at
  * B when taken, else 0), a steal's worth (stealWorth on the plan's board). `costly`: a hit that costs a steal of an
  * agenda or at least the run's whole worth, each read board by board (S5 (iii)).
@@ -106,28 +110,54 @@ const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
 type Deal = { seed: number; corpDeck: string; runnerDeck: string };
 const DECK_POOL = [...ALL_DECKS, ...NRDB_TEST_DECKS];
 
-type Patch = [file: string, at: string, to: string];
+/**
+ * A patch: the file, then one or more [at, to] forms, the first that matches once applied (W2's runs.ts, then V3's: the
+ * count runs on both). `optional`: none matching is no error (V3's hooks, absent on W2's code); APPLIED names those that took.
+ */
+type Patch = { file: string; forms: [at: string, to: string][]; optional?: string };
+const APPLIED = new Set<string>();
+const tnRecord = (fields: string) => `(globalThis as any).__v3tn?.({ ${fields} });`;
 const EVAL_PATCHES: Patch[] = [
   // The access hook, after the access's log line (the card is known to the Runner); set only while a step is replayed
-  [
-    'core/engine/actions/run.ts',
-    "  addLog(state, 'runner', `Runner accessed ${def.title}.`, card.cardCode, 'access', secret);",
-    "  addLog(state, 'runner', `Runner accessed ${def.title}.`, card.cardCode, 'access', secret);\n  (globalThis as any).__v3acc?.(state, card, where);",
-  ],
+  {
+    file: 'core/engine/actions/run.ts',
+    forms: [["  addLog(state, 'runner', `Runner accessed ${def.title}.`, card.cardCode, 'access', secret);", "  addLog(state, 'runner', `Runner accessed ${def.title}.`, card.cardCode, 'access', secret);\n  (globalThis as any).__v3acc?.(state, card, where);"]],
+  },
   // Exports, and a record of trashNet's parts handed to a global (unset: nothing)
-  ['ai/runs.ts', 'function stealWorth(state: GameState, points: number, deny: number): number {', 'export function stealWorth(state: GameState, points: number, deny: number): number {'],
-  ['ai/runs.ts', 'function trashNet(state: GameState, card: CardInstance, serverId: string, at?: BreachPurse): number {', 'export function trashNet(state: GameState, card: CardInstance, serverId: string, at?: BreachPurse): number {'],
-  [
-    'ai/runs.ts',
-    '  const { left: purse, pool } = at ? purseCredits(state, at, card) : accessCredits(state, serverId, card);',
-    '  const { left: purse, pool } = at ? purseCredits(state, at, card) : accessCredits(state, serverId, card);\n  (globalThis as any).__v3tn?.({ cost, purse, pool });',
-  ],
-  [
-    'ai/runs.ts',
-    "  const net = corpCardValue(card, state, 'runner', true) - creditCost(state, cost);",
-    "  const net = corpCardValue(card, state, 'runner', true) - creditCost(state, cost);\n  (globalThis as any).__v3tn?.({ cost, purse, pool, net, worth: corpCardValue(card, state, 'runner', true), slide: creditCost(state, cost) });",
-  ],
-  ['ai/runs.ts', '  return Math.max(0, net - hit.tags * tag);\n}', '  (globalThis as any).__v3tn?.({ cost, purse, pool, net, worth: net + creditCost(state, cost), slide: creditCost(state, cost), tags: hit.tags, tag });\n  return Math.max(0, net - hit.tags * tag);\n}'],
+  { file: 'ai/runs.ts', forms: [['function stealWorth(state: GameState, points: number, deny: number): number {', 'export function stealWorth(state: GameState, points: number, deny: number): number {']] },
+  { file: 'ai/runs.ts', forms: [['function trashNet(state: GameState, card: CardInstance, serverId: string, at?: BreachPurse): number {', 'export function trashNet(state: GameState, card: CardInstance, serverId: string, at?: BreachPurse): number {']] },
+  {
+    file: 'ai/runs.ts',
+    forms: [
+      ['  const { left: purse, pool } = at ? purseCredits(state, at, card) : accessCredits(state, serverId, card);', `  const { left: purse, pool } = at ? purseCredits(state, at, card) : accessCredits(state, serverId, card);\n  ${tnRecord('cost, purse, pool')}`],
+      // V3: the purse branch is purseTrash
+      ['  const { slide, after } = purseSpend(at, cost, only);', `  const { slide, after } = purseSpend(at, cost, only);\n  ${tnRecord('cost, purse, pool: at.pool')}`],
+    ],
+  },
+  {
+    file: 'ai/runs.ts',
+    forms: [
+      ["  const net = corpCardValue(card, state, 'runner', true) - creditCost(state, cost);\n  const hit = runFactsOf(card.cardCode)?.trashedByRunner;\n  if (!hit || (hit.rezzed && !card.isRezzed) || !meets(state, hit.when)) return Math.max(0, net);\n  // The pool pays what the other credits that can pay a trash do not (spendCredits pays those first); the ice took its part first\n  const left = pool - Math.max(0, cost - Math.max(0, purse - pool));\n  const tag = memo(state, `tagAfterTrash:${left}`, () => tagCost({ ...state, runner: { ...state.runner, credits: left } }));\n  return Math.max(0, net - hit.tags * tag);\n}\n\nfunction serverWorth", "  const net = corpCardValue(card, state, 'runner', true) - creditCost(state, cost);\n  " + tnRecord("cost, purse, pool, net, worth: corpCardValue(card, state, 'runner', true), slide: creditCost(state, cost)") + "\n  const hit = runFactsOf(card.cardCode)?.trashedByRunner;\n  if (!hit || (hit.rezzed && !card.isRezzed) || !meets(state, hit.when)) return Math.max(0, net);\n  // The pool pays what the other credits that can pay a trash do not (spendCredits pays those first); the ice took its part first\n  const left = pool - Math.max(0, cost - Math.max(0, purse - pool));\n  const tag = memo(state, `tagAfterTrash:${left}`, () => tagCost({ ...state, runner: { ...state.runner, credits: left } }));\n  " + tnRecord('cost, purse, pool, net, worth: net + creditCost(state, cost), slide: creditCost(state, cost), tags: hit.tags, tag') + "\n  return Math.max(0, net - hit.tags * tag);\n}\n\nfunction serverWorth"],
+      // V3: purseTrash's net, and its tag (accessTag)
+      ["  const net = corpCardValue(card, state, 'runner', true) - creditCost(state, slide);", "  const net = corpCardValue(card, state, 'runner', true) - creditCost(state, slide);\n  " + tnRecord("cost, purse, pool: at.pool, net, worth: corpCardValue(card, state, 'runner', true), slide: creditCost(state, slide)")],
+    ],
+  },
+  {
+    file: 'ai/runs.ts',
+    optional: 'v3tag',
+    forms: [["  return { net: Math.max(0, net - hit.tags * accessTag(state, at, after.pool)), after };", "  " + tnRecord("cost, purse, pool: at.pool, net, worth: net + creditCost(state, slide), slide: creditCost(state, slide), tags: hit.tags, tag: accessTag(state, at, after.pool)") + "\n  return { net: Math.max(0, net - hit.tags * accessTag(state, at, after.pool)), after };"]],
+  },
+  // V3 (Rev 1 S4): the root's one purse, spent in order: each trash serverWorth takes and each steal tax, by card
+  {
+    file: 'ai/runs.ts',
+    optional: 's4',
+    forms: [['    value += best.net;\n    at = best.after;', '    value += best.net;\n    (globalThis as any).__v3s4?.(best.card, best.net);\n    at = best.after;']],
+  },
+  {
+    file: 'ai/runs.ts',
+    optional: 's4tax',
+    forms: [['    const tax = stealTax(board, serverId, card, at);\n', '    const tax = stealTax(board, serverId, card, at);\n    (globalThis as any).__v3s4tax?.(card, tax);\n']],
+  },
 ];
 
 function makeTree(name: string, patches: Patch[]): string {
@@ -135,11 +165,16 @@ function makeTree(name: string, patches: Patch[]): string {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   cpSync('src', join(dir, 'src'), { recursive: true });
-  for (const [f, at, to] of patches) {
-    const path = join(dir, 'src', f);
+  for (const { file, forms, optional } of patches) {
+    const path = join(dir, 'src', file);
     const text = readFileSync(path, 'utf8');
-    if (text.split(at).length !== 2) throw new Error(`${name} tree: a patch does not match once in ${f}: ${at.slice(0, 80)}`);
-    writeFileSync(path, text.replace(at, () => to));
+    const form = forms.find(([at]) => text.split(at).length === 2);
+    if (!form) {
+      if (optional) continue;
+      throw new Error(`${name} tree: no form of a patch matches once in ${file}: ${forms[0][0].slice(0, 80)}`);
+    }
+    if (optional) APPLIED.add(optional);
+    writeFileSync(path, text.replace(form[0], () => form[1]));
   }
   return dir;
 }
@@ -173,6 +208,8 @@ interface Priced {
 interface Purse {
   pool: number;
   runOnly: number;
+  /** Of runOnly, the credits that vanish as the run ends (the bad publicity fund, a run event's bonus: rules 10.6.3a). */
+  fund: number;
   clicks: number;
 }
 interface Plan {
@@ -216,19 +253,24 @@ const titleOf = (code: string): string => E.core.getCardDefinition(code)?.title 
 const typeOf = (code: string): string => E.core.getCardDefinition(code)?.type_code ?? '';
 
 /** The access board's purse: the pool, the credits that pay any cost besides it (hosted, run-only), the clicks. */
-const purseOf = (s: any): Purse => ({ pool: s.runner.credits, runOnly: Math.max(0, E.core.availableCredits(s, 'runner') - s.runner.credits), clicks: s.runner.clicks });
+const purseOf = (s: any): Purse => {
+  const run = s.activeRun && !s.activeRun.accessOnly ? s.activeRun : null;
+  return { pool: s.runner.credits, runOnly: Math.max(0, E.core.availableCredits(s, 'runner') - s.runner.credits), fund: run ? run.bonusCredits + (run.badPublicityCredits ?? 0) : 0, clicks: s.runner.clicks };
+};
 
 /** trashNet in the deciding Runner's frame, with its parts (the call's last record). */
 function trashParts(board: any, card: any, server: string, purse: Purse): { worth: number; parts: any } {
   let parts: any = null;
   (globalThis as any).__v3tn = (p: any) => (parts = p);
   try {
-    return { worth: E.hv.inDecision(board, 'runner', () => E.runs.trashNet(board, card, server, purse)), parts };
+    return { worth: asRunner(board, () => E.runs.trashNet(board, card, server, purse)), parts };
   } finally {
     (globalThis as any).__v3tn = undefined;
   }
 }
-const stealAt = (board: any, server: string, card: any, purse: Purse): number | null => E.hv.inDecision(board, 'runner', () => E.runs.stealTax(board, server, card, purse));
+/** The deciding Runner's pricing: its side (runnerAI.ts chooseAction, asSide) and the decision's frame (inDecision). */
+const asRunner = <T>(board: any, fn: () => T): T => E.pricing.asSide('runner', () => E.hv.inDecision(board, 'runner', fn));
+const stealAt = (board: any, server: string, card: any, purse: Purse): number | null => asRunner(board, () => E.runs.stealTax(board, server, card, purse));
 
 /** A trigger card on the board (R-14i): the Runner's René Arcemont, the Corp's Aggressive Trendsetting or Epiphany Analytica. */
 function trigger(s: any): string | null {
@@ -241,7 +283,7 @@ function trigger(s: any): string | null {
 
 /** The run's price: the walk asked as the ranking asked it, its end board rebuilt, each card priced by name. */
 function priceRun(board: any, server: string, options: any, memory: any): Plan {
-  return E.hv.inDecision(board, 'runner', () => {
+  return asRunner(board, () => {
     const view = E.tp.runnerDecisionView(board, memory);
     const opts = { ...options };
     if (opts.chain) opts.successBonus = E.runs.chainReactionBonus(view, server);
@@ -260,10 +302,20 @@ function priceRun(board: any, server: string, options: any, memory: any): Plan {
       runner: { ...r, credits: e.pool, tags: e.tags, clicks: e.clicks, rig: { ...r.rig, programs: keep(r.rig.programs), hardware: keep(r.rig.hardware), resources: keep(r.rig.resources) } },
       corp: { ...view.corp, credits: e.corp },
     };
-    const purse: Purse = { pool: e.pool, runOnly: e.fund + e.hosted + e.stealth, clicks: e.clicks };
+    const purse: Purse = { pool: e.pool, runOnly: e.fund + e.hosted + e.stealth, fund: e.fund, clicks: e.clicks };
     // The check: serverValue on the rebuilt board is the line's breach (walkWorth.ts endParts)
     const extra = E.runs.breachAccesses(view, id);
-    let breach = E.runs.serverValue(endBoard, id, (opts.extraAccesses ?? 0) + extra.accesses, opts.memory, opts.wary, { purse }, e.grip) - extra.cost;
+    // V3 (Rev 1 S4): the trashes and steal taxes serverWorth spent the one purse on, by card (absent on W2's code)
+    const picks = new Map<string, number>();
+    const taxes = new Map<string, number | null>();
+    (globalThis as any).__v3s4 = (c: any, net: number) => picks.set(c.instanceId, net);
+    (globalThis as any).__v3s4tax = (c: any, tax: number | null) => taxes.set(c.instanceId, tax);
+    let breach: number;
+    try {
+      breach = E.runs.serverValue(endBoard, id, (opts.extraAccesses ?? 0) + extra.accesses, opts.memory, opts.wary, { purse }, e.grip) - extra.cost;
+    } finally {
+      (globalThis as any).__v3s4 = (globalThis as any).__v3s4tax = undefined;
+    }
     const gained = opts.successCredits ?? 0;
     breach += (opts.successBonus ?? 0) + (gained > 0 && E.pricing.plan().runCreditsSlide ? gained * E.vm.payoutSlide(view, 'runner', gained) : gained);
     const check = !a.parts || Math.abs(breach - a.parts.breach) < 1e-6;
@@ -273,8 +325,10 @@ function priceRun(board: any, server: string, options: any, memory: any): Plan {
     const sv = view.corp.servers[id];
     const unseenTax = E.runs.stealTax(endBoard, id, undefined, purse);
     const many = { n: 0, credits: 0 };
+    // `many` reads each card alone (the exposure is the same on W2's code and V3's); the price is the one purse's on V3
     const add = (c: any, p: Priced) => {
-      priced.set(c.instanceId, p);
+      const spent = p.kind === 'trash' ? APPLIED.has('s4') && (picks.get(c.instanceId) ?? 0) : APPLIED.has('s4tax') && taxes.has(c.instanceId) ? taxes.get(c.instanceId)! : false;
+      priced.set(c.instanceId, spent === false ? p : { ...p, price: spent });
       if (!(p.price !== null && p.price > 0)) return;
       many.n++;
       many.credits += p.kind === 'trash' ? (E.cardEffects.trashCost(endBoard, c) ?? 0) : E.run.stealCost(endBoard, c).credits;
@@ -298,7 +352,7 @@ function priceRun(board: any, server: string, options: any, memory: any): Plan {
 /** The scores of an access prompt's answers (prompts.ts scoreOutcome on each answer's board), for class e's terms. */
 function answerScores(board: any, memory: any, synergy: boolean): Record<string, number> | null {
   if (!E.core.activePrompt(board)) return null;
-  return E.hv.inDecision(board, 'runner', () => {
+  return asRunner(board, () => {
     const outs: Record<string, number> = { before: E.evaluate.evaluate(board, 'runner') };
     for (const a of E.core.getLegalActions(board, 'runner')) {
       if (a.type !== 'RESOLVE_PROMPT') continue;
@@ -321,14 +375,14 @@ function purseCause(run: Run, B: any, act: Purse, plan: Purse): string {
 const UNEXPLAINED_CLASSES = (cls: string) => cls === 'a2' || cls === 'b' || cls === 'offer' || cls === 'other';
 
 /**
- * Rev 1 S3's reading (classification only): the trash's worth less the slide of the pool's part alone, the run-only
- * credits paying first (spendCredits' order); its sign against the access. Hosted credits kept after the run are in
- * `runOnly` here too: the class names the whole payer question.
+ * Rev 1 S3's reading (classification only): the trash's worth less the slide of the part the fund does not pay (the
+ * credits that vanish as the run ends pay first and cost nothing, spendCredits' order); its sign against the access.
+ * Hosted credits kept after the run stay on the pool's slide (R-146).
  */
 function payerAgrees(plan: Plan, parts: any, taken: boolean): boolean {
-  if (!parts || parts.net === undefined || plan.purse!.runOnly <= 0) return false;
-  const poolPart = Math.max(0, parts.cost - plan.purse!.runOnly);
-  const slide = E.hv.inDecision(plan.endBoard, 'runner', () => E.runs.creditCost(plan.endBoard, poolPart));
+  if (!parts || parts.net === undefined || plan.purse!.fund <= 0) return false;
+  const poolPart = Math.max(0, parts.cost - plan.purse!.fund);
+  const slide = asRunner(plan.endBoard, () => E.runs.creditCost(plan.endBoard, poolPart));
   const net = parts.worth - slide - (parts.tags ? parts.tags * parts.tag : 0);
   return net > 0 === taken;
 }
@@ -372,7 +426,8 @@ function judge(who: string, ctx: { seed: number | string; T: number }, run: Run,
     const actPurse = purseOf(B);
     if (actPurse.pool + actPurse.runOnly !== plan.purse!.pool + plan.purse!.runOnly || actPurse.clicks !== plan.purse!.clicks) bump(`${u}:exposed:a`);
     if (plan.many.n >= 2) bump(`${u}:exposed:g`);
-    if (plan.purse!.runOnly > 0) bump(`${u}:exposed:payer`);
+    if (plan.purse!.fund > 0) bump(`${u}:exposed:payer`);
+    if (plan.purse!.runOnly > plan.purse!.fund) bump(`${u}:exposed:hosted`);
     const planSteal = planPrice !== null;
     if (planSteal === stolen) return bump(`${u}:agree`);
     const dir = planSteal ? 'i' : 'ii';
@@ -383,11 +438,11 @@ function judge(who: string, ctx: { seed: number | string; T: number }, run: Run,
     else if ((actPrice !== null) === stolen) {
       const known = stealAt(plan.endBoard, run.server, card, plan.purse!);
       if (unseen && (known !== null) === stolen) cls = 'aHidden';
-      else if (dir === 'i' && plan.many.n >= 2 && plan.many.credits > plan.purse!.pool + plan.purse!.runOnly) cls = 'g';
+      else if (!APPLIED.has('s4') && dir === 'i' && plan.many.n >= 2 && plan.many.credits > plan.purse!.pool + plan.purse!.runOnly) cls = 'g';
       else cls = (stealAt(plan.endBoard, run.server, card, actPurse) !== null) === stolen ? purseCause(run, B, actPurse, plan.purse!) : 'other';
     } else cls = x.prompt ? 'e' : 'offer';
     const points = E.core.getCardDefinition(x.code)?.agenda_points ?? 1;
-    const worth = E.hv.inDecision(plan.endBoard, 'runner', () => E.runs.stealWorth(plan.endBoard, points, 0));
+    const worth = asRunner(plan.endBoard, () => E.runs.stealWorth(plan.endBoard, points, 0));
     rec('steal', dir, cls, worth, true, { planPrice, actPrice, unseen, cost, actPurse, planPurse: plan.purse, keptBack: plan.keptBack, stolen, answer: x.answer, scores: cls === 'e' ? answerScores(x.prompt!.board, memory, synergy) : undefined });
     return;
   }
@@ -414,7 +469,8 @@ function judge(who: string, ctx: { seed: number | string; T: number }, run: Run,
     c: fact,
     d: !!trigger(B),
     g: plan.many.n >= 2,
-    payer: plan.purse!.runOnly > 0,
+    payer: plan.purse!.fund > 0,
+    hosted: plan.purse!.runOnly > plan.purse!.fund,
     f: true,
   };
   for (const [k, v] of Object.entries(exposure)) if (v) bump(`${u}:exposed:${k}`);
@@ -428,7 +484,7 @@ function judge(who: string, ctx: { seed: number | string; T: number }, run: Run,
   const blocked = E.run.cannotStealOrTrash(B, card);
   if (card.isRezzed !== priced.rezzed) cls = 'f';
   else if (blocked) cls = 'noSteal';
-  else if (dir === 'i' && plan.many.n >= 2 && plan.many.credits > plan.purse!.pool + plan.purse!.runOnly) cls = 'g';
+  else if (!APPLIED.has('s4') && dir === 'i' && plan.many.n >= 2 && plan.many.credits > plan.purse!.pool + plan.purse!.runOnly) cls = 'g';
   else if (actTake === taken) {
     // The board moved between the run's choice and the access: which part moves the sign back
     if (trashParts(plan.endBoard, card, run.server, actPurse).worth > 0 === taken) cls = purseCause(run, B, actPurse, plan.purse!);
@@ -586,7 +642,7 @@ const hash = (a: number, b: number) => (Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ 
 /** Rev 1 M2 (ii): the runs within the contend gap of the pick, each forced on a copy and followed to its end. */
 function forceContenders(pool: string, seed: number, s: any, took: any, agents: { runner: any; corp: any }) {
   const ranker = copyFields(agents.runner, E.createAgent('runner', 'normal'));
-  const ranked: { action: any; score: number }[] = ranker.rankMainActions(s);
+  const ranked: { action: any; score: number }[] = E.pricing.asSide('runner', () => ranker.rankMainActions(s));
   const key = (a: any) => JSON.stringify(a);
   const pick = ranked.find(r => key(r.action) === key(took))?.score ?? ranked[0]?.score ?? -Infinity;
   const gap = E.reply.REPLY.contendGap;
