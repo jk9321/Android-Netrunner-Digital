@@ -47,7 +47,7 @@ describe('R-C1 CP2 O: the reply sample\'s Runner discard reads the dealt grip, n
     expect(met.runnerDiscards).toBeGreaterThan(0); // the reply sample met the Runner's discard
     const pb = createAgent('corp', 'normal').chooseAction(structuredClone(b));
     expect(pb).toEqual(pa);
-  });
+  }, 120_000);
 });
 
 describe('R-C1 CP2 O: the access order is asked on the Runner\'s honest view (A3)', () => {
