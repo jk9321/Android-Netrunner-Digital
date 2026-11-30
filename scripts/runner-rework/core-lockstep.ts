@@ -167,6 +167,9 @@ const fnv = (acc: Acc, x: string) => {
 };
 type Rec = Record<Column, Acc>;
 const fresh = (): Rec => Object.fromEntries(COLUMNS.map(c => [c, { n: 0, h: 0x811c9dc5 }])) as Rec;
+// R-C1 CP1 fix round (the coordinator's check on the planner's swaps): the deciding Runner's top-ranked action in a step,
+// listed beside a changed pick (FOLLOW=1) as `tops`, so a pick the planner moved off its own rank's top shows as such
+const topOf = new WeakMap<Rec, string>();
 const show = (r: Rec) => Object.fromEntries(COLUMNS.map(c => [c, `${r[c].n}:${r[c].h.toString(16)}`]));
 
 /** Sets the hooks' globals to write into `rec` for tree `t` (cleared again by the returned function). */
@@ -213,6 +216,7 @@ function listen(t: Tree, rec: Rec, named: Named = {}): () => void {
   const scoreList = (ranked: { action: unknown; score: number }[]) => JSON.stringify(ranked.map(r => [r.action, Object.is(r.score, -0) ? '-0' : String(r.score)]));
   G.__lkDecRank = (_s: GameState, ranked: { action: unknown; score: number }[]) => {
     if (path() === 'top') fnv(rec.drank, scoreList(ranked));
+    if (path() === 'top' && ranked.length) topOf.set(rec, JSON.stringify(ranked.reduce((x, y) => (y.score > x.score ? y : x)).action));
   };
   G.__lkOffRank = (_s: GameState, ranked: { action: unknown; score: number }[]) => {
     if (path() === 'top') fnv(rec.offrank, scoreList(ranked));
@@ -346,7 +350,7 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
     const vc = differing(res, 'base', 'control');
     if (FOLLOW && more.base && more.branch && more.control && !vc.length && vb.length) {
       const samePick = key(g.base.last) === key(g.branch.last);
-      changed.push({ step: i, T: s.turnNumber, side: dec?.side, kind: dec?.kind, cols: vb, dob: dobAt(s), ...(samePick ? {} : { picks: { base: key(g.base.last).slice(0, 160), branch: key(g.branch.last).slice(0, 160) } }) });
+      changed.push({ step: i, T: s.turnNumber, side: dec?.side, kind: dec?.kind, cols: vb, dob: dobAt(s), ...(samePick ? {} : { picks: { base: key(g.base.last).slice(0, 160), branch: key(g.branch.last).slice(0, 160) }, tops: { base: topOf.get(res.base)?.slice(0, 160), branch: topOf.get(res.branch)?.slice(0, 160) } }) });
       if (!samePick) {
         g.branch.state = T.branch.core.executeAction(prevBranch, g.base.last);
         g.branch.last = g.base.last;
