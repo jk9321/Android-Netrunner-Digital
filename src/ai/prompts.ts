@@ -626,10 +626,8 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     const worth = ice.reduce((n, c) => n + rezCost(state, c), 0);
     return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: threatened && worth >= 3 ? ice.map(c => c.instanceId) : [] } };
   }
-  // Breach order: the cards in the root first, then the central zone, without peeking at what comes up
-  if (prompt.kind === 'access_order') {
-    return { ...base, choice: { kind: 'access_order', optionId: prompt.options[0].id } };
-  }
+  // R-C1 CP2 O (A3): the breach order is the chain's (each order priced on the honest view, facedown cards read as the
+  // deal's; a tie keeps the list's first, the root's card)
   // R-C1 CP2 O (A2): the Runner's discard is the chain's (each answer priced, its hand terms); the Corp's stays here, by keep
   if (prompt.kind === 'discard' && side === 'corp') {
     const cards = [...hand(state, side)].sort((a, b) => keep(state, a, synergy) - keep(state, b, synergy));
