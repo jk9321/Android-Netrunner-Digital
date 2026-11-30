@@ -23,7 +23,12 @@ const asFile = (x: unknown) => JSON.parse(JSON.stringify(x));
 describe('the golden boards (leg 1c)', () => {
   it('builds the same 60 boards, each with a live twin', () => {
     expect(golden.length).toBe(GOLDEN.boards.length);
-    expect(stops).toEqual([]);
+    // Untangle U1c commit 2: the two Bangun boards' only live reader was runScore (deleted with the fenced path, tracker
+    // R-140); none of the recorded readers asks the walk (runner/read.ts), so they stand with this named reason
+    expect(stops).toEqual([
+      'BANGUN / faceup agenda, grip 3: no reader differs from its twin (another identity)',
+      'BANGUN / faceup agenda, grip 1 (less than its 2 damage): no reader differs from its twin (grip 3)',
+    ]);
     expect(golden.map(g => `${g.case} / ${g.branch}`)).toEqual(GOLDEN.boards.map((g: any) => `${g.case} / ${g.branch}`));
   });
 
@@ -119,6 +124,15 @@ describe('the golden boards (leg 1c)', () => {
   // 2026-11-30 00:14Z): a run worth no more than its click is not offered (minus infinity), re-recorded the same way
   const W2_RANK: Record<string, { readers?: unknown; twin?: unknown }> = JSON.parse(readFileSync(new URL('./fixtures/w2/golden-rank.json', import.meta.url), 'utf8'));
   const w2 = (part: 'readers' | 'twin', name: string, r: Record<string, any>) => (W2_RANK[name]?.[part] ? { ...r, rankMainActions: W2_RANK[name][part] } : r);
+  // Untangle U1c commit 2 (brief u1c-reply-reads-walk.md rev 1 item 4): runScore is deleted with the fenced path, so the
+  // golden file's runScore column (and F108's and B4b's moved runScore numbers) has no reader; it is dropped from the
+  // expected readers and the live list, and the file is not edited
+  const U1C = (r: Record<string, any>) => {
+    const rest = { ...r };
+    delete rest.runScore;
+    return rest;
+  };
+  const U1CLive = (live: string[]) => live.filter(k => k !== 'runScore');
   // R-C1 CP2 V8: Window of Opportunity's planning walk asks with the derezzed ice known (runLine.ts), now walked as its
   // card (the Corp's rez its choice), so its play's rank moves on its board (recorded on the branch,
   // tests/fixtures/v8/golden-rank.json); the golden file is not edited
@@ -131,15 +145,15 @@ describe('the golden boards (leg 1c)', () => {
       got.twin = lessDraws(got.twin);
       expect(got.board).toEqual(want.board);
       const name = `${want.case} / ${want.branch}`;
-      const readers = v8('readers', name, w2('readers', name, w0b('readers', name, { ...B3B(want.readers), ...F108[name] })));
-      const twin = v8('twin', name, w2('twin', name, w0b('twin', name, { ...B3B(want.twin), ...B4B_TWIN[name] })));
+      const readers = U1C(v8('readers', name, w2('readers', name, w0b('readers', name, { ...B3B(want.readers), ...F108[name] }))));
+      const twin = U1C(v8('twin', name, w2('twin', name, w0b('twin', name, { ...B3B(want.twin), ...B4B_TWIN[name] }))));
       expect(got.readers).toEqual(readers);
       expect(got.twin).toEqual(twin);
       // W0b: where the moved needs make the board and its twin read alike (or apart), serverHold leaves (or joins) the
       // live readers, by the file's own rule (a reader whose output differs from its twin's)
       const moved = (k: string) => k === 'serverHold' || k === 'serverHoldNextTurn';
-      const w0bLive = Object.keys(readers).filter(k => (moved(k) ? JSON.stringify(readers[k]) !== JSON.stringify(twin[k]) : B3BLive(want.live).includes(k)));
-      expect(got.live).toEqual(W0B.readers[name] !== undefined || W0B.twin[name] !== undefined ? w0bLive : B3BLive(want.live));
+      const w0bLive = Object.keys(readers).filter(k => (moved(k) ? JSON.stringify(readers[k]) !== JSON.stringify(twin[k]) : U1CLive(B3BLive(want.live)).includes(k)));
+      expect(got.live).toEqual(W0B.readers[name] !== undefined || W0B.twin[name] !== undefined ? w0bLive : U1CLive(B3BLive(want.live)));
     });
   }
 

@@ -6,8 +6,7 @@ import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { approachClickReserve, runAction } from '../src/ai/runner/run';
 import { RUNNER_TERMS } from '../src/ai/runner/terms';
 import { bestBreakPlan, creditsAhead, needsBiggerHand, planCost, subroutineCost, tankDamage } from '../src/ai/runs';
-import { asSide, withPricing } from '../src/ai/pricing';
-import { callerFor } from '../src/ai/runner/callers';
+import { asSide } from '../src/ai/pricing';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, runnerInstall, startRunnerTurn, step } from './helpers';
 
 /**
@@ -120,8 +119,8 @@ const RECORDED: Record<string, GameAction> = {
 
 /**
  * R-C1 W2 commit 2 (brief rc1-w2-readers-move.md, reader 2): the agent's own decision in a run now reads the walk
- * (runner/inRun.ts walkRunAction); run.ts's runAction is the fenced path (tracker R-140), which the agent still takes
- * inside a reply sample's later run (runner/callers.ts, the reply row), so RECORDED is checked there, unchanged. Each
+ * (runner/inRun.ts walkRunAction); run.ts's runAction is the walk's refusal fallback (untangle U1c: no caller takes the
+ * fenced path any more; tracker F142), so RECORDED is checked on runAction itself, unchanged. Each
  * board's remote-9 holds nothing to access, so the walk keeps what a break or a boost would spend wherever no subroutine
  * costs more than the spend: it lets an end-the-run resolve, tanks Tithe and Doomscroll's tag and damage, jacks out
  * behind Palisade, takes Karunā's first 2 damage on 3 cards and jacks out at its own "may jack out", and breaks Bumi's core damage
@@ -153,8 +152,6 @@ describe("the decision during a run (runner/run.ts), board by board, as the base
       expect(s.activeRun).toBeTruthy();
       const legal = getLegalActions(s, 'runner');
       expect(asSide('runner', () => runAction(s, legal) ?? legal[0])).toEqual(RECORDED[name]);
-      // The fenced path through the agent: a reply sample's later run (R-140)
-      expect(withPricing({ caller: callerFor('reply', false) }, () => new HeuristicRunnerAI().chooseAction(s))).toEqual(RECORDED[name]);
       // The agent's own decision: the walk (W2 reader 2)
       expect(new HeuristicRunnerAI().chooseAction(s)).toEqual(WALK[name]);
     });

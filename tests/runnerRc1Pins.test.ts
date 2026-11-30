@@ -7,7 +7,7 @@ import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 import { asSide } from '../src/ai/pricing';
 import { answerPrompt, walkStepTerms } from '../src/ai/prompts';
-import { RunnerMemory, iceCreditNeed, iceCreditsAhead, runRestWorth, runScore } from '../src/ai/runs';
+import { RunnerMemory, iceCreditNeed, iceCreditsAhead, runRestWorth } from '../src/ai/runs';
 import { runWorth } from '../src/ai/runner/read';
 import { runRest } from '../src/ai/runner/inRun';
 import { runLine } from '../src/ai/runner/runLine';
@@ -459,7 +459,8 @@ describe('R-14k, a run event\'s server prompt is priced one click short', () => 
     const p = activePrompt(after)!;
     expect(p.kind === 'effect_choice' && p.options.map(o => o.id)).toEqual(['hq', 'rd']);
     expect([after.runner.clicks, !!after.activeRun]).toEqual([3, false]);
-    expect(Number.isFinite(R(() => runScore(before, 'hq', {})))).toBe(true);
+    // Untangle U1c commit 2: re-pointed from runScore (deleted with the fenced path) to reader 1, expectation unchanged
+    expect(Number.isFinite(R(() => runWorth(before, 'hq', {})))).toBe(true);
   });
 
   // R-C1 W2: re-pointed from runScore to its successor, reader 1 (runner/read.ts runWorth), board and expectation unchanged

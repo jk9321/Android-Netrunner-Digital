@@ -80,10 +80,11 @@ function decide(state: GameState, ctx: RunnerContext): GameAction {
   if (ctx.base && (activePrompt(state) || state.activeRun || state.turnStep?.kind === 'corp_turn_start')) return ctx.base(state);
   ctx.remember(state);
   // R-C1 W2 reader 3: a prompt in a run, the walk's step for it (runner/inRun.ts), else the prompt's answer (prompts.ts,
-  // which prices each answer's board by the walk there, S4a, or takes the fenced path)
+  // which prices each answer's board by the walk there, S4a)
   if (activePrompt(state)) return walkPromptStep(state, ctx.memory, ctx.wary, ctx.walkLine) ?? ctx.prompt(state);
   const legal = getLegalActions(state, 'runner');
-  // R-C1 W2 reader 2: the walk's next step (runner/inRun.ts), else the fenced path (runner/run.ts, today's: R-140)
+  // R-C1 W2 reader 2: the walk's next step (runner/inRun.ts), else, where the walk refuses or has no step, today's
+  // in-run path (runner/run.ts runAction: both Runners' fallback since untangle U1c, tracker F142)
   if (state.activeRun) return walkRunAction(state, legal, ctx.memory, ctx.wary, ctx.walkLine) ?? runAction(state, legal) ?? legal[0];
   const full = ctx.counted(state, legal);
   if (full) {

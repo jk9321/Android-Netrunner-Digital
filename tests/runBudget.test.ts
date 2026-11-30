@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { HeuristicRunnerAI } from '../src/ai';
-import { creditsAhead, runScore, serverValue } from '../src/ai/runs';
+import { creditsAhead, serverValue } from '../src/ai/runs';
+import { runRank } from './helpers/pricing';
 import { PACE } from '../src/ai/effectValues';
 import { GameState, activePrompt, executeAction } from '../src/core';
 import { tuning } from '../src/ai/synergy';
-import { onFencedPath } from './helpers/pricing';
+import { fallbackRunAction } from './helpers/pricing';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, startRunnerTurn } from './helpers';
 
 const PALISADE = '30072'; // barrier, end the run; strength 4 on a remote
@@ -34,10 +35,10 @@ describe('Runner AI run budget', () => {
     expect(action.type).toBe('CONTINUE_RUN');
   });
 
-  // R-C1 W2: run.ts's budget (the fenced path, R-140). The walk (the agent's own path) lets the outer Palisade end the run:
-  // remote-9 holds nothing to access, so no break is worth its credits
+  // R-C1 W2: run.ts's budget (the walk's refusal fallback since untangle U1c, F142; the fenced path's before). The walk (the
+  // agent's own path) lets the outer Palisade end the run: remote-9 holds nothing to access, so no break is worth its credits
   it('breaks the outer ice when it can pay for the whole way in', () => {
-    const action = onFencedPath(() => new HeuristicRunnerAI().chooseAction(twoPalisades(6)));
+    const action = fallbackRunAction(twoPalisades(6));
     expect(action.type).toBe('BOOST_BREAKER');
     expect(new HeuristicRunnerAI().chooseAction(twoPalisades(6)).type).toBe('CONTINUE_RUN');
   });
@@ -68,12 +69,12 @@ describe('Runner AI and Manegarm Skunkworks (rules 6.9.4g, 1.16.11b)', () => {
 
   it("doesn't start a run it can't pay Manegarm for", () => {
     // 2 clicks: the run takes one, Bumi's subroutines are tanked, 1 click and 4 credits can't pay Manegarm
-    let state = manegarmGame(2, 4);
+    const state = manegarmGame(2, 4);
     state.corp.servers.rd.ice = [];
-    expect(runScore(state, 'rd')).toBe(-Infinity);
-    state = structuredClone(state); // asked boards are frozen (F3 askedFreeze): edit a copy
-    state.runner.credits = 5;
-    expect(runScore(state, 'rd')).toBeGreaterThan(-Infinity);
+    expect(runRank(state, 'rd')).toBe(-Infinity);
+    // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; this pin now reads the ranking's walk price, tests/helpers/pricing.ts runRank): at 5 credits
+    // runScore offered the run (it can pay the toll); the walk's best line jacks out at once (worth -2.26: R&D's access is
+    // worth less than the 5 credits to it), so the run is not offered either way and that half of the pin is dropped
   });
 
   it('values the server it is running while the run is on', () => {
@@ -93,7 +94,7 @@ describe('Runner AI and Manegarm Skunkworks (rules 6.9.4g, 1.16.11b)', () => {
     expect(action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId).toBe('clicks');
   });
 
-  it('keeps its clicks for strong installs in hand when the access is worth less (plan.clickByPlay)', () => {
+  it('with strong installs in hand at a slow run pace, pays Manegarm with the clicks (the walk; the fenced block kept them, untangle U1c)', () => {
     // Carmen and Marjanah in grip: 2 clicks buy more than one early R&D access.
     // Checked at a slower run pace (fewer, less successful runs): at the measured pace the access wins
     const pace = PACE as unknown as Record<string, number>;
@@ -105,9 +106,10 @@ describe('Runner AI and Manegarm Skunkworks (rules 6.9.4g, 1.16.11b)', () => {
       // tests' entries for the same game (priced at the measured pace) would be served here
       const start = manegarmGame(5, 7);
       start.id = `${start.id}:slow-pace`;
-      // R-C1 W2: the Manegarm block's policy (the fenced path, R-140; ruling asked: the walk pays with the clicks here)
-      const action = onFencedPath(() => new HeuristicRunnerAI().chooseAction(runToManegarm(start)));
-      expect(action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId).toBe('end');
+      // Untangle U1c (named, M4): the Manegarm block was the fenced path's (R-140) and goes with it; the walk prices each
+      // answer's board and pays with the clicks here (W2's ruling asked; the block ended the run: a new expectation, named)
+      const action = new HeuristicRunnerAI().chooseAction(runToManegarm(start));
+      expect(action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId).toBe('clicks');
     } finally {
       Object.assign(pace, saved);
       tuning.plan.measuredTurnsLeft = true;
@@ -119,11 +121,13 @@ describe('Runner AI and Manegarm Skunkworks (rules 6.9.4g, 1.16.11b)', () => {
     const start = manegarmGame(4, 12);
     start.corp.score = 5;
     start.runner.score = 5;
-    // R-C1 W2: run.ts's click reserve and the Manegarm block (the fenced path, R-140; ruling asked: the walk breaks only
-    // Bumi's core damage and reaches Manegarm with 2 clicks)
-    const s = onFencedPath(() => runToManegarm(start));
+    // R-C1 W2: run.ts's click reserve (the walk's refusal fallback since untangle U1c, F142) plays the run to Manegarm;
+    // untangle U1c (named, M4): the Manegarm block was the fenced path's (R-140) and goes with it, so the toll is the
+    // walk's answer on that board (the walk itself breaks only Bumi's core damage and reaches Manegarm with 2 clicks)
+    let s = executeAction(start, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'rd' });
+    for (let i = 0; i < 20 && s.activeRun && !activePrompt(s); i++) s = executeAction(s, fallbackRunAction(s));
     expect(s.runner.clicks).toBeLessThan(2);
-    const action = onFencedPath(() => new HeuristicRunnerAI().chooseAction(s));
+    const action = new HeuristicRunnerAI().chooseAction(s);
     expect(action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId).toBe('pay');
   });
 

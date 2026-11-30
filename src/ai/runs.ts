@@ -12,14 +12,14 @@ import {
   isBioroid,
   encounteredIce,
 } from '../core/engine/ice';
-import { availableCredits, counters, rezCost, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
+import { availableCredits, counters, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
 import { cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
 import { certainInArchives, certainInHand, hiddenFromRunner, iceAtPosition, runnerRootKinds } from '../core/engine/helpers';
 import { certainRdMarks, rdOddsMarks } from '../core/engine/rdKnowledge';
 import { corpCardValue, hiddenCardOdds, tagTaken } from './evaluate';
-import { accessDamage, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, flatlineOdds, runnerEffect, stealDamage } from './effectValues';
+import { accessDamage, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice } from './handValues';
-import { clickRate, creditNeed, creditSlide, flatlineWorth, memo, payoutSlide, pointValue } from './valueModel';
+import { clickRate, creditNeed, creditSlide, memo, pointValue } from './valueModel';
 import { plan } from './pricing';
 import { actingSide } from './synergy';
 import { CARDS, breachAccessOf } from './cards';
@@ -478,10 +478,10 @@ export function creditCost(state: GameState, credits: number): number {
   return creditSlide(have, need) - creditSlide(have - credits, need);
 }
 
-/** Credits spent on a run, in runScore's units (the credit slide). */
+/** Credits spent on a run, in the run prices' units (the credit slide). */
 export const spendCost = (state: GameState, credits: number): number => creditCost(state, credits);
 
-/** A click spent on a run, in runScore's units. */
+/** A click spent on a run, in the run prices' units. */
 export const runClick = (state?: GameState): number => (state ? clickPrice(state, 'runner', 'runner') : clickRate());
 
 /** A tag taken (Jeff): the cheaper of clearing it (a click and 2 credits) and what it costs to keep it. */
@@ -721,7 +721,7 @@ export function unseenIcePool(state: GameState): CardInstance[] {
  * Corp that can pay its rez cost, does the damage its subroutines let through in order (tankDamage) when the Runner
  * can't pay to break them; priced by damageWorth at the grip, averaged over the pool. Rules 9.8.7b, 10.4.4. Replaces
  * the 0 the flat guess gave (RUNNER-UNREZZED-FLAT: Karunā's 2 net on 1 card, Empiricist and Doomscroll on 2). Read by
- * the Runner's run prices (runScore, runRestWorth), not by icePrice, which the Corp's own ice valuations also read.
+ * the Runner's run prices (runRestWorth, the walk's outside price), not by icePrice, which the Corp's own ice valuations also read.
  * Priced once per state: the first unrezzed ice asked about stands for the position (strength bonuses by server aside).
  */
 export function unrezzedDamageRisk(state: GameState, ice: CardInstance): number {
@@ -972,9 +972,10 @@ export function approachTolls(state: GameState, serverId: string, thisRun = fals
  * they either spend 2 clicks or pay 5 credits", a nested cost (rules
  * 1.16.11b) the Runner pays to keep the run going. `clicks` and `credits`
  * are what the Runner will have left by then. The cheaper way in, in
- * runScore's units (a click 1, a credit 0.6), and the credits it takes;
- * null when the Runner can pay neither. Greedy a copy (one of three toll formulas, R-10d). After R-C1 W2 read only on
- * the fenced path (tracker R-140: a reply sample's later runs; the walk prices the toll elsewhere).
+ * the run prices' units (a click 1, a credit 0.6), and the credits it takes;
+ * null when the Runner can pay neither. Greedy a copy (one of three toll formulas, R-10d). Since untangle U1c read only
+ * by the access's purse when serverValue gets none (accessCredits, R-157) and runAction's creditsAhead (the walk's
+ * refusal fallback, F142); the walk prices the toll elsewhere.
  */
 export function approachCost(state: GameState, serverId: string, clicks: number, credits: number, thisRun = false): { cost: number; credits: number } | null {
   let cost = 0;
@@ -1362,7 +1363,7 @@ function trashNet(state: GameState, card: CardInstance, serverId: string, at?: B
   return at ? purseTrash(state, card, at)?.net ?? 0 : trashNetNoPurse(state, card, serverId);
 }
 
-/** trashNet without a purse (the fenced runScore and runRestWorth, R-140; accessCredits, U1c): as it was before V3. */
+/** trashNet without a purse (runRestWorth and accessCredits: no purse, R-157): as it was before V3. */
 function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string): number {
   const cost = trashCost(state, card);
   if (cost == null || cannotStealOrTrash(state, card)) return 0;
@@ -1540,7 +1541,7 @@ export interface RunOptions {
   rezTax?: boolean;
   /** Worth (in credits) the run's card adds if the run is successful, beyond the breach. */
   successBonus?: number;
-  /** Cards the run's card draws if the run is successful (Jailbreak): read only by runnerAI.ts scoreMain, priced there; runScore and the planner do not read it. */
+  /** Cards the run's card draws if the run is successful (Jailbreak): read only by runnerAI.ts scoreMain, priced there; the walk and the planner do not read it. */
   successDraws?: number;
   /**
    * Credits the Runner gains if the run is successful (Clean Getaway, Transfer of Wealth, Red Team), priced on the
@@ -1682,63 +1683,6 @@ export function bypassModes(state: GameState, ice: CardInstance[]): BypassMode[]
 }
 
 /**
- * Window of Opportunity: the rezzed ice it derezzes as the run begins (6.9.1c), the
- * one costing the Runner most. Ice the Corp can't pay to rez again is not
- * encountered (6.9.2c); ice it can rez again costs the Corp its rez cost.
- */
-export function windowDerez(state: GameState, serverId: string): { ice: CardInstance; rerez: boolean } | undefined {
-  const rezzed = (state.corp.servers[serverId]?.ice ?? []).filter(ice => ice.isRezzed);
-  const ranked = rezzed.map(ice => ({ ice, cost: iceCost(state, ice) })).sort((a, b) => b.cost - a.cost);
-  const top = ranked[0];
-  if (!top) return undefined;
-  return { ice: top.ice, rerez: state.corp.credits >= rezCost(state, top.ice) };
-}
-
-/**
- * Credits the Runner is short of getting past the rezzed ice on this
- * server (0 or less: it can afford it now). Null when some rezzed ice
- * can't be got past at any price (no breaker for an end-the-run). Its toll charge is one of R-10d's three toll formulas;
- * after R-C1 W2 read only on the fenced path (tracker R-140; the walk's is runner/read.ts shortfall).
- */
-export function runShortfall(state: GameState, serverId: string): number | null {
-  const server = state.corp.servers[serverId];
-  if (!server) return null;
-  let known = 0;
-  const bypassed = runBypasses(state, serverId);
-  for (const ice of server.ice) {
-    if (!ice.isRezzed || bypassed.ids.has(ice.instanceId)) continue;
-    // Credits only: what the ice costs in other forms is not short of any credits (RUNNER-BUDGET-UNITS)
-    const { credits } = icePrice(state, ice);
-    if (credits === BLOCK) return null;
-    known += credits;
-  }
-  // An approach toll (Manegarm Skunkworks, approachTolls): its credits too when a run won't leave its clicks for it (a
-  // copy at a time: one of three toll formulas, R-10d)
-  const left = state.runner.clicks - 1 - bioroidClicks(state, server.ice);
-  for (const toll of approachTolls(state, serverId)) if (left < toll.clicks) known += toll.credits;
-  return known - runBudget(state);
-}
-
-/**
- * Credits a run on this server is expected to spend getting in (plan.plannerRunCredits): what the rezzed ice it
- * doesn't bypass needs to be got past, less the run's own credits, and Manegarm's toll when paid in credits.
- */
-export function runCreditSpend(state: GameState, serverId: string, options: RunOptions = {}): number {
-  const server = state.corp.servers[serverId];
-  if (!server) return 0;
-  const bypassed = runBypasses(state, serverId, options);
-  let need = 0;
-  for (const ice of server.ice) {
-    if (!ice.isRezzed || bypassed.ids.has(ice.instanceId)) continue;
-    const n = iceCreditNeed(state, ice);
-    if (n !== BLOCK) need += n;
-  }
-  need = Math.max(0, need - (options.bonusCredits ?? 0));
-  const approach = approachCost(state, serverId, state.runner.clicks - 1 - bioroidClicks(state, server.ice), runBudget(state) - need);
-  return need + (approach?.credits ?? 0);
-}
-
-/**
  * The accesses the Runner's rig can add when it breaches `serverId`, and what they spend: one per card whose entry has a
  * breachAccess for that server and a counter left to spend (rules 7.3.5b: an ability that lets the Runner access
  * additional cards raises the breach's access limit; R&D is accessed from the top down, 7.4.7), the counter priced at its worth.
@@ -1755,10 +1699,6 @@ export function breachAccesses(state: GameState, serverId: string): { accesses: 
   return { accesses, cost };
 }
 
-/**
- * How good a run on this server is now, net of the click and expected costs.
- * -Infinity when the Runner can't get in.
- */
 /**
  * Each ice's way past on one run, with the tanks together survived (rules 9.8.7b, 10.4.4): icePrice, and while the
  * rezzed ice's tank damage adds up to more than the grip, the tank whose break costs least more per card saved is
@@ -1779,83 +1719,6 @@ function runPrices(state: GameState, ices: CardInstance[]): Map<string, IcePrice
     prices.set(options[0].ice.instanceId, options[0].alt);
   }
   return prices;
-}
-
-export function runScore(state: GameState, serverId: string, options: RunOptions = {}): number {
-  const server = state.corp.servers[serverId];
-  if (!server) return -Infinity;
-  const breachId = options.breachAs ?? serverId;
-  // Extra accesses the rig can add at the breach (Devadatta Drone on R&D; RUNNER-BREACH-EXTRA-ACCESS), each charged the counter it spends
-  const rigAccess = options.noBreach ? { accesses: 0, cost: 0 } : breachAccesses(state, breachId);
-  // Bypassed ice costs nothing to pass (rules 6.5.8a); Window of Opportunity's derezzed ice is
-  // passed unencountered unless the Corp rezzes it again (6.9.2b-c), which costs it the rez
-  const bypassed = runBypasses(state, serverId, options);
-  const derez = options.derezOne && plan().bypass ? windowDerez(state, serverId) : undefined;
-  if (derez && !derez.rerez) bypassed.ids.add(derez.ice.instanceId);
-  // The way past each ice, and the grip at the access: less the damage of the rezzed ice it lets resolve (a steal's own
-  // damage meets that grip). More damage over the whole way in than the grip holds is a flatline before the access
-  // (10.4.4), however each ice reads alone: the Runner breaks instead of tanking where that costs least, until the rest
-  // is survived, and only with no such choice is the run barred (review note on ai-runner-fixes)
-  const prices = runPrices(state, server.ice.filter(ice => !bypassed.ids.has(ice.instanceId)));
-  if (!prices) return -Infinity;
-  const iceDamage = [...prices.values()].reduce((n, p) => n + (p.damage ?? 0), 0);
-  const grip = state.runner.grip.length - iceDamage;
-  const breached = options.noBreach ? 0 : serverValue(state, breachId, (options.extraAccesses ?? 0) + rigAccess.accesses, options.memory, options.wary, undefined, grip) - rigAccess.cost;
-  const gained = options.successCredits ?? 0;
-  const credits = gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained;
-  let value = breached + ((options.successBonus ?? 0) + credits);
-  if (options.baker && serverId === 'archives' && runStealthCredits(state) >= 1) {
-    // Baker: after Archives' ice, a stealth credit turns the run on HQ or R&D, whose ice it skipped
-    const redirect = Math.max(...['hq', 'rd'].map(id => serverValue(state, id, 0, options.memory, options.wary, undefined, grip)));
-    value = Math.max(value, redirect - spendCost(state, 1));
-  }
-  // One net damage from flatlining. plan.emptyGripRuns (2026-11-06, thread "Find why self-play games end decked"): with an
-  // empty grip that damage is a flatline only as often as the Corp has a hit to land (flatlineOdds), not every time; priced as
-  // a sure flatline, every run scored below zero, and a Runner with no cards left in grip or Stack never ran again while the
-  // Corp decked out (rules 4.2.7b, 10.4.4)
-  if (state.runner.grip.length === 0) value -= 0.25 * flatlineWorth(state) * flatlineOdds(state, 0);
-  else if (state.runner.grip.length <= 1) value -= 0.25 * damageWorth(state, 1);
-  if (value <= 0) return -Infinity;
-  let known = 0;
-  let expected = 0;
-  let shredLeft = !!options.shred && server.root.length > 0;
-  const budget = (options.poolLocked ? runBudget(state) - availableCredits(state, 'runner') : runBudget(state)) + (options.bonusCredits ?? 0);
-  // Runner (rez allowance): credits paid on the way in are lost if unrezzed ice further in is rezzed and can't be paid for
-  let paidOutside = 0;
-  let waste = 0;
-  const canRez = state.corp.credits >= (options.rezTax ? 4 : 1);
-  if (derez?.rerez) value += 0.5 * rezCost(state, derez.ice); // the Corp pays it about half the time
-  for (const ice of [...server.ice].reverse()) {
-    if (bypassed.ids.has(ice.instanceId)) continue;
-    if (ice.isRezzed) paidOutside += Math.min(iceCreditNeed(state, ice), budget);
-    else if (canRez && paidOutside > 0) {
-      const spare = budget - paidOutside;
-      waste += paidOutside * (spare < 2 ? 0.5 : spare < 4 ? 0.25 : 0.1);
-    }
-  }
-  // RUNNER-BUDGET-UNITS: the credits the ice takes are checked against the budget and priced on the credit slide; what
-  // it costs in other forms (subroutines let through, a bioroid's clicks, counters) is priced once, beside them
-  let lost = 0;
-  for (const ice of server.ice) {
-    if (bypassed.ids.has(ice.instanceId)) continue;
-    let price = prices.get(ice.instanceId) ?? icePrice(state, ice);
-    if (total(price) === BLOCK && shredLeft) {
-      // The Corp either lets the run go on or trashes HQ cards: worth it either way
-      shredLeft = false;
-      price = { credits: 0, value: 1 };
-    }
-    if (total(price) === BLOCK) return -Infinity;
-    const share = !ice.isRezzed && options.rezTax ? 0.3 : 1;
-    if (ice.isRezzed) known += price.credits;
-    expected += share * price.credits;
-    lost += share * (price.value + (ice.isRezzed ? 0 : unrezzedDamageRisk(state, ice)));
-  }
-  if (known > budget) return -Infinity;
-  // Known costs of approaching the server, after the ice (Manegarm Skunkworks)
-  const approach = approachCost(state, serverId, state.runner.clicks - 1 - bioroidClicks(state, server.ice), budget - known);
-  if (!approach) return -Infinity;
-  const paid = Math.max(0, expected - (options.bonusCredits ?? 0));
-  return value - spendCost(state, paid) - lost - spendCost(state, waste) - approach.cost - runClick(state) - bypassed.price;
 }
 
 /**

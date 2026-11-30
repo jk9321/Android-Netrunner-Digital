@@ -8,7 +8,7 @@ import { gatherRun } from '../src/ai/runner/walkView';
 import { outsidePrice, type EndBoard } from '../src/ai/runner/walkWorth';
 import { hiddenFromRunner } from '../src/core/engine/helpers';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
-import { runScore } from '../src/ai/runs';
+import { runRank } from './helpers/pricing';
 import { clearHandCaches } from '../src/ai/handValues';
 import { clearDamageThreats } from '../src/ai/effectValues';
 import { clearDeckShares } from '../src/ai/iceValues';
@@ -81,7 +81,7 @@ describe("today's Runner price under the swap test (rule 10.2.2a)", () => {
       reset();
       return honest(() => {
         const view = planner.runnerDecisionView(s);
-        return Object.keys(view.corp.servers).map(server => runScore(view, server));
+        return Object.keys(view.corp.servers).map(server => runRank(view, server));
       });
     };
     const want = prices(base);

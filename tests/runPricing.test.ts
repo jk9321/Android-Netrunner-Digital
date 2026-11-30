@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createCardInstance, GameState } from '../src/core';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { runEventOptions } from '../src/ai/prompts';
-import { runRestWorth, runScore } from '../src/ai/runs';
+import { runRestWorth } from '../src/ai/runs';
+import { runRank } from './helpers/pricing';
 import { tuning } from '../src/ai/synergy';
 import { giveCard, installIceForTest, newGame, startRunnerTurn } from './helpers';
 
@@ -57,7 +58,7 @@ describe('run pricing', () => {
   it("Clean Getaway's 6 credits are worth more to a broke Runner than a rich one (plan.runCreditsSlide, off by default)", () => {
     const rider = (credits: number) => {
       const s = openHq(credits);
-      return withPlan('runCreditsSlide', true, () => runScore(s, 'hq', runEventOptions(CLEAN_GETAWAY, s)) - runScore(s, 'hq'));
+      return withPlan('runCreditsSlide', true, () => runRank(s, 'hq', runEventOptions(CLEAN_GETAWAY, s)) - runRank(s, 'hq'));
     };
     expect(rider(2)).toBeGreaterThan(rider(25));
     expect(rider(2)).toBeGreaterThan(6);
@@ -68,7 +69,7 @@ describe('run pricing', () => {
     const card = createCardInstance(s, RED_TEAM);
     card.tokens.credit = 12;
     s.runner.rig.resources.push(card);
-    expect(runScore(s, 'hq', runEventOptions(RED_TEAM, s))).toBeGreaterThan(runScore(s, 'hq'));
+    expect(runRank(s, 'hq', runEventOptions(RED_TEAM, s))).toBeGreaterThan(runRank(s, 'hq'));
   });
 
   it('a run in progress is worth its breach less the ice still ahead, nothing once that ice stops it (plan.runRest)', () => {

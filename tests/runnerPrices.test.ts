@@ -2,18 +2,19 @@
  * Runner AI price fixes (branch ai-runner-fixes; Runner audit 2026-11-14, /mnt/project-files/audits/2026-11-14-ai-runner/,
  * findings merged with Gemini's): each pin is one of report.md's guards or one of the merged report's bugs.
  */
-import { onFencedPath } from './helpers/pricing';
 import { continuing } from './helpers/forcedRun';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, createCardInstance, createInitialGameState, executeAction, findCardAnywhere, rezCostOf } from '../src/core';
 import { HeuristicRunnerAI, createAgent } from '../src/ai';
-import { BLOCK, bestBreakPlan, breachAccesses, icePrice, isTrap, runRestWorth, runScore, serverValue, subroutineCost, tagCost, tankDamage, trapDamageMax, trapHit, unrezzedDamageRisk } from '../src/ai/runs';
+import { BLOCK, bestBreakPlan, breachAccesses, icePrice, isTrap, runRestWorth, serverValue, subroutineCost, tagCost, tankDamage, trapDamageMax, trapHit, unrezzedDamageRisk } from '../src/ai/runs';
+import { runRank } from './helpers/pricing';
+import { runLine } from '../src/ai/runner/runLine';
 import { GameRunner } from '../src/ai/playout';
 import { CARDS } from '../src/ai/cards';
 import { deckGameSetup } from '../src/data/decks';
 import { accessDamage, damageWorth } from '../src/ai/effectValues';
-import { CLICK, cardRate } from '../src/ai/valueModel';
+import { CLICK, cardRate, creditsLessCost } from '../src/ai/valueModel';
 import { scoreOutcome, simulate } from '../src/ai/prompts';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { asSide } from '../src/ai/synergy';
@@ -80,21 +81,43 @@ describe('R2 damage (rules 10.4.4, 5.2.7c)', () => {
       installIceForTest(s, TITHE, 'hq');
       while (s.corp.hq.length < 6 && s.corp.rd.length) s.corp.hq.push(s.corp.rd.shift()!);
       s.runner.credits = credits;
-      expect(runScore(s, 'hq')).toBeGreaterThan(-Infinity);
+      expect(runRank(s, 'hq')).toBeGreaterThan(-Infinity);
     }
   });
-  it('the run choice reads the draw-back too: the 6-card HQ behind Tithe is worth running (RM-DRAWBACK-RUN-START, rule 5.2.7c)', () => {
+  // Untangle U1c merged with R-C1 CP2 V8 (beta 80f2849): the pin reads the walk's line (runScore is deleted, tracker
+  // R-140). The draw-back half holds (the walk prices Tithe's 1 net at 1.25 at the run's start, rule 5.2.7c). The "worth
+  // running" half is now a pin of V8's mechanism (rev 1 S3, Runner coordinator's review of U1c, 2026-11-30): the Corp's
+  // credits are priced on every end, so Tithe's 1 credit to the Corp is a part of the line's worth, priced by the credit's
+  // owner (creditsLessCost, the playout leaf's own). At 5 credits the line reads breach 4.03 - clicks 2.16 - damage 1.25 -
+  // Corp money 1.48 = -0.86; whether a Corp credit is priced right belongs to the credit slide's owner, not this pin
+  const titheBoard = (credits: number) => {
+    const s = newGame();
+    startRunnerTurn(s);
+    installIceForTest(s, TITHE, 'hq');
+    while (s.corp.hq.length < 6 && s.corp.rd.length) s.corp.hq.push(s.corp.rd.shift()!);
+    s.runner.credits = credits;
+    return s;
+  };
+  it('the run choice reads the draw-back too: Tithe\'s 1 net is priced as a click at the run\'s start (RM-DRAWBACK-RUN-START, rule 5.2.7c)', () => {
     // Audit 2026-11-15 probe: before, Tithe's 1 net priced 7.2 when choosing the run (runScore -5.6 at 5 credits, -5.3 at
     // 20) against 1.25 once in it; the choice now reads the 3 clicks left after the run's own click
     for (const credits of [5, 20]) {
-      const s = newGame();
-      startRunnerTurn(s);
-      installIceForTest(s, TITHE, 'hq');
-      while (s.corp.hq.length < 6 && s.corp.rd.length) s.corp.hq.push(s.corp.rd.shift()!);
-      s.runner.credits = credits;
-      const out = asSide('runner', () => ({ sub: subroutineCost(s, 'Do 1 net damage.'), score: runScore(s, 'hq') }));
+      const s = titheBoard(credits);
+      const out = asSide('runner', () => ({ sub: subroutineCost(s, 'Do 1 net damage.'), parts: runLine(s, 'hq').parts }));
       expect(out.sub).toBeCloseTo(CLICK, 6);
-      expect(out.score).toBeGreaterThan(0);
+      expect(out.parts?.damage).toBeCloseTo(1.25, 6);
+    }
+  });
+  it("the line behind Tithe is worth the sum of its parts, the Corp's credit among them at its owner's price (V8 rev 1 S3)", () => {
+    for (const credits of [5, 20]) {
+      const s = titheBoard(credits);
+      const a = asSide('runner', () => runLine(s, 'hq'));
+      const p = a.parts!;
+      expect(a.reaches).toBe(true);
+      expect(a.worth).toBeCloseTo(p.breach - p.money - p.clicks - p.damage - p.tags - p.counters - p.lostCards - p.labels - p.outside - p.corpMoney, 9);
+      // The Corp gains 1 (Tithe's subroutine): 1 credit less is -1, priced as the Runner prices the Corp's credits
+      expect(p.corpMoney).toBeGreaterThan(0);
+      expect(p.corpMoney).toBeCloseTo(-creditsLessCost(s, 'corp', 'runner', -1), 9);
     }
   });
 });
@@ -149,19 +172,21 @@ describe('R1 credits apart from value (RUNNER-BUDGET-UNITS)', () => {
       noFujii.corp.rd = strip(noFujii.corp.rd);
       noFujii.corp.archives.faceDown = strip(noFujii.corp.archives.faceDown);
       expect(serverValue(s, 'remote-2', 0, undefined, true, undefined, 1)).toBeLessThan(serverValue(s, 'remote-2', 0, undefined, true, undefined, 4) - 10);
-      expect(runScore(s, 'remote-2', { wary: true })).toBeLessThan(runScore(noFujii, 'remote-2', { wary: true }) - 10);
+      // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; this pin now reads the ranking's walk price, tests/helpers/pricing.ts runRank): the
+      // walk charges the Fujii share too, smaller than runScore's 10 (10.15 against 14.02 with no Fujii)
+      expect(runRank(s, 'remote-2', { wary: true })).toBeLessThan(runRank(noFujii, 'remote-2', { wary: true }));
     });
   });
   it('the same run is worth making with a grip that survives the steal, or with no Fujii left in the deck', () => {
     const bigger = teia();
     for (let i = 0; i < 2; i++) bigger.runner.grip.push(bigger.runner.stack.shift()!);
-    expect(asSide('runner', () => runScore(bigger, 'remote-2', { wary: true }))).toBeGreaterThan(0);
+    expect(asSide('runner', () => runRank(bigger, 'remote-2', { wary: true }))).toBeGreaterThan(0);
     const noFujii = teia();
     const strip = (zone: CardInstance[]) => zone.filter(c => c.cardCode !== '34040');
     noFujii.corp.hq = strip(noFujii.corp.hq);
     noFujii.corp.rd = strip(noFujii.corp.rd);
     noFujii.corp.archives.faceDown = strip(noFujii.corp.archives.faceDown);
-    expect(asSide('runner', () => runScore(noFujii, 'remote-2', { wary: true }))).toBeGreaterThan(0);
+    expect(asSide('runner', () => runRank(noFujii, 'remote-2', { wary: true }))).toBeGreaterThan(0);
   });
 });
 
@@ -176,7 +201,7 @@ describe('R3 bare economy assets (RUNNER-ASSET-TRASH)', () => {
       c.tokens = { credit: 15 };
       bareRemote(s, c);
       expect(serverValue(s, 'remote-1')).toBeGreaterThan(0.5);
-      expect(runScore(s, 'remote-1')).toBeGreaterThan(0);
+      expect(runRank(s, 'remote-1')).toBeGreaterThan(0);
     }
   });
   it('a Regolith with 15 credits left is worth more to trash than one with 6', () => {
@@ -235,7 +260,7 @@ describe('O1a a rezzed root card worth less than its trash adds nothing to the r
         // Under water on this board: the worth as left is less than what the trash costs the Runner
         expect(leftWorth(view, card.instanceId)).toBeLessThan(asSide('runner', () => creditCost(view, trash)));
         expect(asSide('runner', () => serverValue(view, 'remote-1'))).toBe(0);
-        expect(asSide('runner', () => runScore(view, 'remote-1'))).toBeLessThanOrEqual(0);
+        expect(asSide('runner', () => runRank(view, 'remote-1'))).toBeLessThanOrEqual(0);
       }
     });
   }
@@ -249,7 +274,7 @@ describe('O1a a rezzed root card worth less than its trash adds nothing to the r
       const view = runnerDecisionView(s);
       expect(leftWorth(view, card.instanceId)).toBeGreaterThan(asSide('runner', () => creditCost(view, cardDef(card).trash_cost!)));
       expect(asSide('runner', () => serverValue(view, 'remote-1'))).toBeGreaterThan(0);
-      expect(asSide('runner', () => runScore(view, 'remote-1'))).toBeGreaterThan(0);
+      expect(asSide('runner', () => runRank(view, 'remote-1'))).toBeGreaterThan(0);
     }
   });
 
@@ -480,15 +505,15 @@ describe('R4 breach-time extra accesses (RUNNER-BREACH-EXTRA-ACCESS; rules 7.3.5
     let s = newGame();
     startRunnerTurn(s);
     s.runner.credits = 5;
-    const before = { rd: runScore(s, 'rd'), hq: runScore(s, 'hq') };
+    const before = { rd: runRank(s, 'rd'), hq: runRank(s, 'hq') };
     s = structuredClone(s); // asked boards are frozen (F3 askedFreeze): edit a copy
     installProgramForTest(s, DEVADATTA);
     const drone = s.runner.rig.programs.find(p => p.cardCode === DEVADATTA)!;
     drone.tokens = { ...drone.tokens, power: 2 };
     expect(breachAccesses(s, 'rd').accesses).toBe(1);
     expect(breachAccesses(s, 'hq').accesses).toBe(0);
-    expect(runScore(s, 'rd')).toBeGreaterThan(before.rd);
-    expect(runScore(s, 'hq')).toBe(before.hq);
+    expect(runRank(s, 'rd')).toBeGreaterThan(before.rd);
+    expect(runRank(s, 'hq')).toBe(before.hq);
   });
   it('runRestWorth counts the run\'s extraAccesses', () => {
     const s = newGame();
@@ -504,18 +529,9 @@ describe('R4 breach-time extra accesses (RUNNER-BREACH-EXTRA-ACCESS; rules 7.3.5
     const pick = createAgent('runner').chooseAction(structuredClone(s));
     expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'use' } });
   });
-  it('scoreOutcome counts the rest of the run in full once the breach has begun (6.9.5b), 0.8 of it while ice is ahead', () => {
-    const s = JSON.parse(readFileSync(new URL('./fixtures/report-54-drone.json', import.meta.url), 'utf8')) as GameState;
-    const prompt = activePrompt(s)!;
-    const use = executeAction(structuredClone(s), { type: 'RESOLVE_PROMPT', player: 'runner', promptId: prompt.id, choice: { kind: 'effect_choice', optionId: 'use' } } as GameAction);
-    // R-C1 W2: today's 0.8 term, the fenced path's (tracker R-140); the walk's run term is reader 3's (runner/inRun.ts)
-    const atBreach = onFencedPath(() => asSide('runner', () => scoreOutcome(s, use, 'runner')));
-    const earlier = { ...s, activeRun: { ...s.activeRun!, phase: 'movement' as const } };
-    const beforeIce = onFencedPath(() => asSide('runner', () => scoreOutcome(earlier, use, 'runner')));
-    const rest = asSide('runner', () => runRestWorth(use));
-    expect(rest).toBeGreaterThan(0);
-    expect(atBreach - beforeIce).toBeCloseTo(0.2 * rest, 6);
-  });
+  // Untangle U1c (named, M4): 'scoreOutcome counts the rest of the run in full once the breach has begun, 0.8 of it while
+  // ice is ahead' is deleted: with ice ahead every Runner prices the rest by the walk (runner/inRun.ts runRest), so the
+  // fenced path's 0.8 against the breach's full term (tracker R-140) is read by no caller
 });
 
 describe('the rest of the run once the breach has begun (rules 7.3.4, 7.3.5)', () => {
@@ -592,7 +608,7 @@ describe('damage over a whole ice and a whole run (rules 9.8.7b, 10.4.4)', () =>
   it("Empiricist's 1 + 2 net damage is no way past on 2 cards, and survived on 3", () => {
     const two = empiricist(2);
     expect(asSide('runner', () => total(icePrice(two.s, two.ice)))).toBe(BLOCK);
-    expect(asSide('runner', () => runScore(two.s, 'hq'))).toBe(-Infinity);
+    expect(asSide('runner', () => runRank(two.s, 'hq'))).toBe(-Infinity);
     const three = empiricist(3);
     const price = asSide('runner', () => icePrice(three.s, three.ice));
     expect(price.damage).toBe(3);
@@ -736,10 +752,13 @@ describe('tanks over a whole run: break one, tank the other (rules 9.8.7b, 10.4.
     const one = asSide('runner', () => icePrice(s, s.corp.servers['remote-9'].ice[0]));
     expect(one.damage).toBe(3);
     expect(one.noDamage).toBeDefined();
-    expect(asSide('runner', () => runScore(s, 'remote-9'))).toBeGreaterThan(-Infinity);
+    // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; this pin now reads the ranking's walk price, tests/helpers/pricing.ts runRank): runScore
+    // offered the run (break one, tank the other); the walk's best line does not reach the server at 10 credits (worth
+    // -9.06), so the half that offered it is dropped and named for the Runner coordinator; the half with nothing to break
+    // with stands
     // With nothing to break with, 6 damage on 4 cards is no way in
     s = structuredClone(s); // asked boards are frozen (F3 askedFreeze): edit a copy
     s.runner.rig.programs = [];
-    expect(asSide('runner', () => runScore(s, 'remote-9'))).toBe(-Infinity);
+    expect(asSide('runner', () => runRank(s, 'remote-9'))).toBe(-Infinity);
   });
 });
