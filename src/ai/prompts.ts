@@ -630,7 +630,8 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   if (prompt.kind === 'access_order') {
     return { ...base, choice: { kind: 'access_order', optionId: prompt.options[0].id } };
   }
-  if (prompt.kind === 'discard') {
+  // R-C1 CP2 O (A2): the Runner's discard is the chain's (each answer priced, its hand terms); the Corp's stays here, by keep
+  if (prompt.kind === 'discard' && side === 'corp') {
     const cards = [...hand(state, side)].sort((a, b) => keep(state, a, synergy) - keep(state, b, synergy));
     return { ...base, choice: { kind: 'discard', cardInstanceIds: cards.slice(0, prompt.count).map(c => c.instanceId) } };
   }
