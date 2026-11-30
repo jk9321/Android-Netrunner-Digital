@@ -10,7 +10,7 @@ name: AI script
 # which recorded states, which rule to leave out) and how the pieces are summed afterwards.
 # Input split=256 cuts the work into 256 pieces (16 a runner, 4 at a time from a queue) so one slow deal does not hold a
 # whole runner's other stripes; every piece's wall seconds land in out/<job>-<i>.time (the slowest three print in the log).
-# This counts against the same 20-job limit as AI batches; the slot job below queues it (short runs go first).
+# This counts against the same 40-job limit (GitHub Pro) as AI batches; the slot job below queues it (short runs go first).
 run-name: AI script ${{ inputs.script }} · ${{ inputs.label || inputs.ref }}
 on:
   workflow_dispatch:
@@ -44,7 +44,7 @@ permissions:
 
 jobs:
   # The slot gate (.github/scripts/batch-slot.cjs): waits, holding one job, until this run's 16 shards fit under the
-  # 20-job limit: beside the tail of the run before when nothing is building, with 3 jobs kept free when CI or Deploy runs.
+  # 40-job limit (GitHub Pro): beside the tail of the run before when nothing is building, with 3 jobs kept free when CI or Deploy runs.
   slot:
     runs-on: ubuntu-latest
     timeout-minutes: 345

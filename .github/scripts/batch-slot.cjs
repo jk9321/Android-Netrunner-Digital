@@ -1,7 +1,9 @@
-// The slot gate of the AI batch and AI script workflows (Jeff 2026-11-16: use the whole 20-job limit for batches
-// when nothing is building, leave room when something is). A run's first job waits here until its 16 shards fit:
-//   - nothing is building: other heavy runs may hold at most 4 jobs (the tail of the run before), so all 20 are used;
-//   - a CI or Deploy run is queued or running: other heavy runs may hold at most 1, so 3 jobs stay free for the build.
+// The slot gate of the AI batch and AI script workflows (Jeff 2026-11-16: use the whole job limit for batches when
+// nothing is building, leave room when something is). The limit is 40 jobs since Jeff upgraded to GitHub Pro (2026-11-30;
+// 20 before), so two 16-shard runs fit side by side. A run's first job waits here until its 16 shards fit:
+//   - nothing is building: other heavy runs may hold at most CAP - 16 jobs (one more run and a tail), so all CAP are used;
+//   - a CI or Deploy run is queued or running: 3 jobs stay free for the build.
+// A CAP change alone keeps GATE_VERSION (the order is unchanged; a run waiting on the old cap only waits longer).
 // Waiting runs go in order: a long run that has waited AGE_MS first, then short ones (a 1-game identical check, a
 // measurement script not labelled "over N minutes"), then oldest first. Without the age step a g3 batch waited behind every
 // g1 and script launched after it (2026-11-27: run 46026051159 waited 2 hours while ten newer short runs went ahead).
@@ -11,7 +13,7 @@
 // Before changing this gate, check that no run is waiting: a waiting run shows as in_progress (its `slot` job is running),
 // not queued, so "no run waiting" means no ai-batch/ai-script run with its `slot` job in progress.
 // Any API trouble lets the run through (three errors in a row), as does a wait near the 6-hour job limit.
-const CAP = 20;
+const CAP = 40;
 const NEED = 16;
 const RESERVE = 3;
 const POLL_MS = 120_000;
