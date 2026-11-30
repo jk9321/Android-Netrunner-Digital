@@ -121,6 +121,9 @@ describe('plan.scoreInTwo: the Corp scores over two turns when the count holds (
     // A click for a credit keeps the line: the Corp's own pick stands
     const c = credit(s);
     expect(pick(s, c, first.held).action).toBe(c);
+    // Untangle U3-del: the pick handed to lineAsk ('play': the deciding Corp's and the rollouts') is no longer replaced;
+    // place()'s filter ('keep', above) is what keeps this install out of the order
+    expect(inDecision(s, 'corp', () => scoreInTwoPick(s, third, first.held, false)).action).toBe(third);
   });
 
   it('the count fails (a Runner with Cleaver and money breaks the remote): no line is begun and the pick stands', () => {

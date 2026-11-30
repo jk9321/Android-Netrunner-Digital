@@ -253,12 +253,12 @@ function startTurnStep(state: GameState, held: HeldLine): GameAction | null | 'd
  * a main-phase decision and the line it holds. A held line is re-checked every decision and continued while the count
  * still holds (dropped otherwise); with none held, scoreInTwo may begin one. On the line's first turn its steps are
  * played (ice from HQ, the agenda, the advances now), and the spare clicks follow the Corp's pick only while the line
- * still holds after it (lineHolds: the rez money the line keeps for the Runner's turn stays; a click for a credit
- * otherwise). On a later turn the agenda is advanced and scored (1.17.3a-c, 1.18.1, 5.2.6f). The hold is judged by
- * capability against the Runner's credits as they stand plus its clicks' credits (holdCost; 3.4.3a, 6.9.2b-c).
+ * still holds after it (lineHolds: the rez money the line keeps for the Runner's turn stays; else a credit; `veto` false,
+ * lineAsk's call since untangle U3-del: as picked). A later turn advances and scores the agenda (1.17.3a-c, 1.18.1,
+ * 5.2.6f); the hold is judged by capability against the Runner's credits plus its clicks' (holdCost; 3.4.3a, 6.9.2b-c).
  */
-export function scoreInTwoPick(state: GameState, pick: GameAction, held: HeldLine | null): { action: GameAction; held: HeldLine | null } {
-  const r = twoTurn(state, pick, held);
+export function scoreInTwoPick(state: GameState, pick: GameAction, held: HeldLine | null, veto = true): { action: GameAction; held: HeldLine | null } {
+  const r = twoTurn(state, pick, held, veto);
   return { action: r.action ?? pick, held: r.held };
 }
 
@@ -273,7 +273,7 @@ export function lineStep(state: GameState, held: HeldLine | null): GameAction | 
 }
 
 /** scoreInTwoPick's body; with no pick (lineStep), no asset line is begun and the spare clicks return null. */
-function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | null): { action: GameAction | null; held: HeldLine | null } {
+function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | null, veto = true): { action: GameAction | null; held: HeldLine | null } {
   const quiet = !pick;
   const say = (a: 'scoreInTwo', b: 'dropped' | 'begun' | 'steps' | 'vetoed' | 'finished') => void (quiet || tally(a, b));
   if (!plan().scoreInTwo || !isCorpMain(state) || state.corp.clicks <= 0) return { action: pick, held: held && held.game === state.id ? held : null };
@@ -324,8 +324,8 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
     return { action: step, held: h };
   }
   if (!pick) return { action: null, held: h };
-  // The spare clicks: the Corp's pick while the line still holds after it (an illegal pick is the engine's to refuse)
-  if (lineHolds(spareAfter(state, pick), h.line.agendaId)) return { action: pick, held: h };
+  // The spare clicks: the Corp's pick, with `veto` only while the line still holds after it (an illegal pick: the engine's)
+  if (!veto || lineHolds(spareAfter(state, pick), h.line.agendaId)) return { action: pick, held: h };
   const credit = legalShape(state, { type: 'GAIN_CREDIT' });
   if (!credit) return { action: pick, held: h };
   if (agendaLine) say('scoreInTwo', 'vetoed');

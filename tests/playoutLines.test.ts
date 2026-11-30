@@ -95,7 +95,7 @@ describe('A1: the planner playouts ask Q4/Q5 on their own copy of the held line'
     expect(agent.memory.heldLine).toEqual(before);
   }, 60000);
 
-  it("lineAsk is corpDecide's sequence: the line's step first, the veto on a spare click, the held line kept", () => {
+  it("lineAsk is corpDecide's sequence: the line's step first, the held line kept (no veto on a spare click since untangle U3-del)", () => {
     tuning.plan.scoreInTwo = true;
     const s = shape();
     const credit = getLegalActions(s, 'corp').find(a => a.type === 'GAIN_CREDIT')!;
