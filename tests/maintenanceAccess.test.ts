@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCardInstance, executeAction } from '../src/core';
 import { runEventOptions } from '../src/ai/prompts';
-import { runScore } from '../src/ai/runs';
+import { runRank } from './helpers/pricing';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { giveCard, installIceForTest, newGame, startRunnerTurn } from './helpers';
 
@@ -29,8 +29,8 @@ describe('Maintenance Access (Runner AI)', () => {
 
   it('prices the run as an HQ breach behind Archives\' ice', () => {
     const s = setup();
-    expect(runScore(s, 'archives')).toBe(-Infinity); // Archives is empty
-    expect(runScore(s, 'archives', runEventOptions(MAINTENANCE_ACCESS, s))).toBeGreaterThan(0);
+    expect(runRank(s, 'archives')).toBe(-Infinity); // Archives is empty
+    expect(runRank(s, 'archives', runEventOptions(MAINTENANCE_ACCESS, s))).toBeGreaterThan(0);
   });
 
   it('plays it to reach HQ when HQ\'s own ice keeps it out and any agenda wins the game', () => {

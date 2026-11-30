@@ -2,7 +2,8 @@ import { damageWorth } from '../src/ai/effectValues';
 import { RATES } from '../src/ai/valueModel';
 import { describe, expect, it } from 'vitest';
 import { cardDef, createCardInstance, executeAction, getCardDefinition, getLegalActions } from '../src/core';
-import { runScore, serverValue, subroutineCost } from '../src/ai/runs';
+import { serverValue, subroutineCost } from '../src/ai/runs';
+import { runRank } from './helpers/pricing';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { inDecision } from './helpers/pricing';
 import { makeRoomInstalls } from '../src/ai/runnerAI';
@@ -37,15 +38,15 @@ describe('AI judgement in fixed positions', () => {
     let state = newGame();
     startRunnerTurn(state);
     installIceForTest(state, PALISADE, 'hq');
-    expect(runScore(state, 'hq')).toBe(-Infinity);
+    expect(runRank(state, 'hq')).toBe(-Infinity);
 
     state = structuredClone(state); // asked boards are frozen (F3 askedFreeze): edit a copy
     installProgramForTest(state, BARRIER_BREAKER);
     state.runner.credits = 20;
-    expect(runScore(state, 'hq')).toBeGreaterThan(-Infinity);
+    expect(runRank(state, 'hq')).toBeGreaterThan(-Infinity);
     state = structuredClone(state); // asked boards are frozen (F3 askedFreeze): edit a copy
     state.runner.credits = 0;
-    expect(runScore(state, 'hq')).toBe(-Infinity);
+    expect(runRank(state, 'hq')).toBe(-Infinity);
   });
 
   it('values R&D above an empty Archives', () => {

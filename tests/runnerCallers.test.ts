@@ -3,14 +3,16 @@ import { createAgent } from '../src/ai';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { runnerReply } from '../src/ai/runnerReply';
 import { pricing, withPricing } from '../src/ai/pricing';
-import { callerFor, callerRows, walkReads } from '../src/ai/runner/callers';
+import { callerFor } from '../src/ai/runner/callers';
 import type { Caller } from '../src/ai/runner/callers';
 import { newGame, passTurn, startRunnerTurn } from './helpers';
 
 /**
  * R-C1 W2 commit 0 (brief rc1-w2-readers-move.md, C1, Rev 1 S5 and M6): the caller kind rides in the pricing frame, set
- * by the Runner agent as it decides; the reply's first ranking of each sample (and the run it starts) apart from its later
- * ones. Recorded at the ranking's own frame (each move it scores) and at each in-run decision (runner/run.ts runAction).
+ * by the Runner agent as it decides. Recorded at the ranking's own frame (each move it scores) and at each in-run decision
+ * that falls back to runner/run.ts runAction. Untangle U1c commit 2 deleted the caller table, its dispatch (walkReads) and
+ * the reply's ranking index (`first`, the agent's `rankings`): their pins went with them (the table empty, the first
+ * ranking apart from the later ones, the agent counting its rankings). The kind stays for commit 3.
  */
 const seen = vi.hoisted(() => ({ on: false, rank: [] as (Caller | null)[], run: [] as (Caller | null)[], pricing: null as null | (() => { caller: Caller | null }) }));
 // Each move the ranking scores (scoreMain, inside the ranking's own frame): one record per run of equal callers
@@ -47,33 +49,15 @@ const record = <T,>(fn: () => T): T => {
 };
 
 describe('R-C1 W2: the caller kind (runner/callers.ts)', () => {
-  it('untangle U1c commit 1: every row is empty (arm C): every caller reads the walk at every step', () => {
-    expect(callerRows).toEqual({ deciding: [], rollout: [], reply: [] });
-    expect(pricing().caller).toBeNull();
-    expect(walkReads('ranking')).toBe(true);
-    expect(walkReads('run')).toBe(true);
-    for (const first of [true, false]) {
-      for (const kind of ['deciding', 'rollout'] as const) {
-        withPricing({ caller: callerFor(kind, first) }, () => {
-          expect(walkReads('ranking')).toBe(true);
-          expect(walkReads('run')).toBe(true);
-        });
-      }
-      withPricing({ caller: callerFor('reply', first) }, () => {
-        expect(walkReads('ranking')).toBe(true);
-        expect(walkReads('run')).toBe(true);
-      });
-    }
-  });
-
   it("a rollout or deciding agent inside a reply's frame keeps the reply's caller (it inherits); a reply keeps its own", () => {
-    const later = callerFor('reply', false);
-    withPricing({ caller: later }, () => {
-      expect(callerFor('rollout', true)).toBe(later);
-      expect(callerFor('deciding', true)).toBe(later);
-      expect(callerFor('reply', true)).toEqual({ kind: 'reply', first: true });
+    expect(pricing().caller).toBeNull();
+    const reply = callerFor('reply');
+    withPricing({ caller: reply }, () => {
+      expect(callerFor('rollout')).toBe(reply);
+      expect(callerFor('deciding')).toBe(reply);
+      expect(callerFor('reply')).toBe(reply);
     });
-    withPricing({ caller: callerFor('deciding', true) }, () => expect(callerFor('rollout', true)).toEqual({ kind: 'rollout', first: true }));
+    withPricing({ caller: callerFor('deciding') }, () => expect(callerFor('rollout')).toEqual({ kind: 'rollout' }));
   });
 
   it("the deciding Runner ranks as 'deciding', its planner's rollouts as 'rollout'", () => {
@@ -85,31 +69,13 @@ describe('R-C1 W2: the caller kind (runner/callers.ts)', () => {
     expect([...kinds].every(k => k === 'deciding' || k === 'rollout')).toBe(true);
   }, 60_000);
 
-  it("a reply sample's Runner is 'reply'; its first ranking is `first`, its later ones not; in-run decisions follow the ranking that started the run", () => {
+  it("a reply sample's Runner is 'reply', at every ranking and in-run decision", () => {
     const end = newGame(5);
     record(() => runnerReply(end, true, () => 0, { from: 0, count: 1 }));
     const reply = seen.rank.filter(c => c?.kind === 'reply');
-    expect(reply.length).toBeGreaterThan(1);
+    // One frozen caller per kind (equal callers in a row are one record): every ranking's frame is the reply's
+    expect(reply).toEqual([{ kind: 'reply' }]);
     expect(seen.rank.filter(c => c?.kind !== 'reply')).toEqual([]);
-    expect(reply[0]!.first).toBe(true);
-    // The first ranking's frame, then the later rankings' (equal callers in a row are one record)
-    expect(reply.slice(1).every(c => !c!.first)).toBe(true);
     expect(seen.run.every(c => c?.kind === 'reply')).toBe(true);
-  }, 60_000);
-
-  it('the agent counts a ranking only when the order asks for one (runner/core.ts runnerDecide)', () => {
-    const ai = new HeuristicRunnerAI({ planner: false, caller: 'reply' });
-    const s = passTurn(newGame(3));
-    startRunnerTurn(s);
-    const asCaller = (ai as unknown as { asCaller<T>(fn: () => T): T }).asCaller.bind(ai);
-    expect(asCaller(() => pricing().caller)).toEqual({ kind: 'reply', first: true });
-    ai.rankMainActions(s);
-    expect((ai as unknown as { rankings: number }).rankings).toBe(0);
-    ai.chooseAction(s);
-    expect((ai as unknown as { rankings: number }).rankings).toBe(1);
-    // One ranking made: the run it started is still the first (in-run decisions read `first`)
-    expect(asCaller(() => pricing().caller)).toEqual({ kind: 'reply', first: true });
-    ai.chooseAction(s);
-    expect(asCaller(() => pricing().caller)).toEqual({ kind: 'reply', first: false });
   }, 60_000);
 });

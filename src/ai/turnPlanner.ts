@@ -27,7 +27,7 @@ import { withKnownCards } from './handValues';
  * It never peeks: a card drawn in a playout stays unseen (worth the deck
  * average), and a run is not played out (that would reveal R&D, HQ and
  * facedown cards). A run in a playout spends its click and adds the run's
- * expected worth (runScore), once a playout.
+ * expected worth (the Runner's runOutcome, its line's end board), once a playout.
  */
 
 export const PLANNER = {
@@ -75,16 +75,12 @@ export interface PlannerAI {
   rank(state: GameState): ScoredAction[];
   /** Any other decision in a playout (a prompt an operation raises). */
   answer(state: GameState): GameAction;
-  /** A run's expected worth before it starts (runScore), or undefined for the Corp. */
-  runWorth?(state: GameState, serverId: string, sourceCode?: string): number;
-  /** Credits that run is expected to spend getting in (plan.plannerRunCredits). */
-  runCredits?(state: GameState, serverId: string, sourceCode?: string): number;
   /**
    * R-C1 W2 reader 4 (Rev 1 S8): the run asked from `state`, its worth and the board the rest of the turn plays on (its end
    * put on `onto`: a run event's board after the card), each quantity priced once; null when the walk refuses (the run is
-   * not played), undefined on the fenced path (runWorth and runCredits, today's).
+   * not played). Undefined for the Corp. Untangle U1c commit 2: the fenced path's runWorth and runCredits ports are gone.
    */
-  runOutcome?(state: GameState, serverId: string, sourceCode?: string, onto?: GameState): { worth: number; after: GameState } | null | undefined;
+  runOutcome?(state: GameState, serverId: string, sourceCode?: string, onto?: GameState): { worth: number; after: GameState } | null;
   /** The opponent's next turn played out from the end of this one, scored by `leaf` (plan.runnerReply, Corp). */
   reply?(state: GameState, leaf: (state: GameState) => number): number;
   /** The rest of this AI's last plan (one per agent, so a new game or a reloaded one starts without it). */
@@ -211,41 +207,24 @@ export function playout(start: GameState, side: SideCode, first: GameAction, ai:
    * plain run over every run event for that reason: in self-play run events were held on most turns.
    */
   const runStarted = (after: GameState): GameState | null => {
-    if (ran || !ai.runWorth || !after.activeRun) return null;
+    if (ran || !ai.runOutcome || !after.activeRun) return null;
     ran = true;
-    // runScore charges the run's clicks (one, and any the card's own options count); here they are the plan's
+    // The line's worth charges the run's clicks (one, and any the card's own options count); here they are the plan's
     const clicks = Math.max(1, clicksOf(mainBefore, 'runner') - clicksOf(after, 'runner'));
-    const out = ai.runOutcome?.(mainBefore, after.activeRun.server, mainCard, after);
+    const out = ai.runOutcome(mainBefore, after.activeRun.server, mainCard, after);
     if (out === null) return null;
-    if (out) {
-      bonus += out.worth + clicks * runClick(mainBefore);
-      return out.after;
-    }
-    const worth = ai.runWorth(mainBefore, after.activeRun.server, mainCard);
-    if (!Number.isFinite(worth)) return null;
-    bonus += worth + clicks * runClick(mainBefore);
-    // plan.plannerRunCredits (Gemini's second audit): the rest of the turn can't spend what the run will
-    const spent = ai.runCredits ? ai.runCredits(after, after.activeRun.server, mainCard) : 0;
-    return { ...after, activeRun: null, pendingPrompts: [], runner: { ...after.runner, credits: Math.max(0, after.runner.credits - spent) } };
+    bonus += out.worth + clicks * runClick(mainBefore);
+    return out.after;
   };
   const step = (state: GameState, action: GameAction): GameState | null => {
     if (action.type === 'INITIATE_RUN') {
       // Not played out: the run's click spent, its expected worth (net of its credits) added
-      if (ran || !ai.runWorth) return null;
+      if (ran || !ai.runOutcome) return null;
       ran = true;
-      const out = ai.runOutcome?.(state, action.targetServerId);
+      const out = ai.runOutcome(state, action.targetServerId);
       if (out === null) return null;
-      if (out) {
-        bonus += out.worth + runClick(state); // the run's own click is the plan's, as below; the line's later clicks are in both (S8)
-        return out.after;
-      }
-      const worth = ai.runWorth(state, action.targetServerId);
-      if (!Number.isFinite(worth)) return null;
-      bonus += worth + runClick(state); // runScore charges the click; here the click is the plan's
-      // plan.plannerRunCredits (Gemini's second audit, 2026-11-05): the run's credits are gone for the rest of the turn
-      // (runScore already charged them; the playout kept them, so a run then a 5-credit install looked affordable on 6)
-      const spent = ai.runCredits ? ai.runCredits(state, action.targetServerId) : 0;
-      return { ...state, runner: { ...state.runner, clicks: state.runner.clicks - 1, credits: Math.max(0, state.runner.credits - spent) } };
+      bonus += out.worth + runClick(state); // the run's own click is the plan's; the line's later clicks are in both (S8)
+      return out.after;
     }
     if (!activePrompt(state)) {
       mainBefore = state;

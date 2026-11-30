@@ -23,7 +23,8 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
     ['later', 'Next Big Thing (#37)'],
     ['now', 'Cacophony: cards the Corp loses (#30)'],
     ['later', 'Gourmand: a card on a later access (#6)'],
-    ['now', "Knickknack's trash pick: a card back now (#22; its entry's prompt answer since B3 commit 1)"],
+    // #22, Knickknack's trash pick (its entry's prompt answer): deleted by untangle U1c commit 2 (a run-price hook the walk
+    // path skipped; no reader after commit 1, untangle/u1c/hook-probe.md)
     ['later', 'Knickknack: spent installs (#2)'],
     ['later', 'Knickknack: the Principia loop (#3)'],
     ['later', 'Side Hustle: a card once it holds 6 (#4)'],

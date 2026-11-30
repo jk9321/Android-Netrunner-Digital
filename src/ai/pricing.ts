@@ -89,9 +89,9 @@ export interface Pricing {
    */
   readonly diagnostics: Diagnostics | null;
   /**
-   * Which Runner is deciding, and the reply's ranking index (R-C1 W2 commit 0, brief Rev 1 S5): runner/callers.ts, set by
-   * the Runner agent as it decides (runnerAI.ts HeuristicRunnerAI), read only by runner/callers.ts walkReads (the
-   * caller-kind table's dispatch). Null outside a Runner agent's decision.
+   * Which Runner is deciding (R-C1 W2 commit 0, brief Rev 1 S5): runner/callers.ts, set by the Runner agent as it
+   * decides (runnerAI.ts HeuristicRunnerAI), read only by runner/callers.ts callerFor (a rollout under a reply inherits
+   * it; untangle U1c commit 2 deleted the dispatch). Null outside a Runner agent's decision.
    */
   readonly caller: Caller | null;
   /** How many withPricing scopes this frame is inside (0: a top-level frame, installTop's): read by installTop only. */

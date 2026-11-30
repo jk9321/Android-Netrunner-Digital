@@ -3,14 +3,13 @@ import { corpBoardValue, evaluate, handCount, keepValue, rigCoverage } from './e
 import { CARDS } from './cards';
 import { PACE, placedCounterWorth } from './effectValues';
 import { turnsLeft } from './cardProfiles';
-import { BLOCK, RunOptions, RunnerMemory, iceCost, runClick, runRestWorth, serverValue, spendCost, weakestIce } from './runs';
-import { encounteredIce } from '../core/engine/ice';
+import { RunOptions, RunnerMemory, runRestWorth, weakestIce } from './runs';
 import { keepBonus, tuning } from './synergy';
 import { corpPorts } from './corpPorts';
 import { iceWorth } from './iceValues';
 import { rezCost } from '../core/engine/cardEffects';
 import { isPsiStep } from '../core/scripts/effects';
-import { frameKeys, plan, pricing } from './pricing';
+import { frameKeys, pricing } from './pricing';
 import { handByCard, ownHandValue, withKnownCards } from './handValues';
 import { SHRED_STEP } from '../core/engine/runEnd';
 import { promptCardFaces, viewShownBeforePrompts } from '../core/view';
@@ -18,7 +17,6 @@ import { knownToCorpInRd } from '../core/engine/rdKnowledge';
 import { memo } from './valueModel';
 import { builtBoard } from './boards';
 import { runnerPorts } from './runnerPorts';
-import { walkReads } from './runner/callers';
 import { chainStats, noteSwallowed, runTermStats, runnerOtherKinds } from './stepCounts';
 export { chainStats, runTermStats, runnerOtherKinds };
 
@@ -49,7 +47,7 @@ const sumKeep = (state: GameState, cards: CardInstance[], synergy: boolean) => c
  */
 export function scoreOutcome(before: GameState, after: GameState, side: SideCode, memory?: RunnerMemory, synergy = false, arrivals: AnswerFrame | false = false): number {
   // R-C1 W2 reader 3 (Rev 1 S4a): in a run, on the walk's readers, the board less corpBoardValue's ice terms, the walk's
-  // rest of the run from the answer's board (runner/inRun.ts runRest), the hand terms below; undefined: the fenced path.
+  // rest of the run from the answer's board (runner/inRun.ts runRest), the hand terms below.
   // Once the breach has begun no ice is left in the run, so the board keeps its ice terms (the rest is today's full term)
   const run = before.activeRun;
   const walking = side === 'runner' && !!run && run.phase !== 'access' && !run.breached && !run.isSuccessful;
@@ -65,8 +63,9 @@ export function scoreOutcome(before: GameState, after: GameState, side: SideCode
     score += 0.5 * (sumKeep(terms, hand(terms, side).filter(c => !drawn(c)), synergy) - sumKeep(before, hand(before, side), synergy));
   }
   if (walk === undefined && side === 'runner' && before.activeRun) {
-    // R-140, the fenced path: while ice is still ahead the rest of the run may not happen (0.8); once the breach has begun (the Success Phase,
-    // rules 6.9.5b: the Runner breaches the server, 7.3.1) no ice is left and its accesses are counted in full
+    // The breach begun (no walk term above): in the access (the Success Phase, rules 6.9.5b: the Runner breaches the
+    // server, 7.3.1) no ice is left and its accesses are counted in full; a run marked breached or successful before its
+    // access keeps 0.8 (the old in-run weight, as before untangle U1c: the fenced path that also read it is gone)
     const breaching = before.activeRun.phase === 'access';
     score += (breaching ? 1 : 0.8) * runRestWorth(after, memory, synergy && tuning.wary);
   }
@@ -107,17 +106,6 @@ export function walkStepTerms(before: GameState, after: GameState): { terms: num
   const d = walkDamage(before, after, NONE);
   return { terms: walkBoardTerms(d.board) - walkBoardTerms(before), lost: d.lost };
 }
-
-/**
- * R-C1 W2 reader 3: the Runner's prompt in a run under way, before its breach, on the walk's readers: the generic chain
- * (scoredAnswer) answers the run's own choices, each answer priced by scoreOutcome's walk term (S4a), in place of the
- * hooks that price the run (S3, the entries' runPriceAnswer), Manegarm's toll block and a bypass offer, which stay the fenced path's
- * (R-140). An entry whose answer is not a run price (Methuselah's feed, Rotary, Read-Write Share) keeps it.
- */
-const walkAnswers = (state: GameState, side: SideCode): boolean => {
-  const run = state.activeRun;
-  return side === 'runner' && !!run && !run.breached && !run.isSuccessful && run.phase !== 'access' && walkReads('run');
-};
 
 /** An answer's frame for its hand terms: the board after the answer itself, and the cards the side's own answers named (the first and each followed step's). */
 export interface AnswerFrame {
@@ -647,7 +635,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     return { ...base, choice: { kind: 'discard', cardInstanceIds: cards.slice(0, prompt.count).map(c => c.instanceId) } };
   }
 
-  // A run event's server (reader 1: the best alone, C6; runnerPorts reads the walk or the fenced path, runScore)
+  // A run event's server (reader 1: the best alone, C6, through runnerPorts)
   const servers = side === 'runner' ? serverOptions(state, prompt) : null;
   if (servers && prompt.kind === 'effect_choice') {
     const best = runnerPorts.bestServer(state, servers, { ...runEventOptions(prompt.source.cardCode, state), memory, wary: synergy && tuning.wary });
@@ -655,27 +643,13 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   }
 
   // The Runner's per-card answers (B3 commit 1): each Runner card's entry (src/ai/cards, `promptAnswer`), read here in the
-  // chain's order; an entry with no answer leaves the prompt to the rest of the chain
-  // Reader 3 (S3): on the walk's readers in a run, the hooks that price the run itself (an entry's runPriceAnswer) are left to the
-  // generic chain below, each answer priced by the walk's term (scoreOutcome); the other entries' answers stand
-  const walk = walkAnswers(state, side);
-  if ('source' in prompt && !(walk && CARDS[prompt.source.cardCode]?.runPriceAnswer)) {
+  // chain's order; an entry with no answer leaves the prompt to the rest of the chain. Untangle U1c commit 2: the five
+  // hooks that priced the run itself (Baker, Knickknack O'Brian, Window of Opportunity, Lobisomem, Botulus; reader 3's
+  // S3) are gone with the fenced path: their prompts come up only in a run before its breach, where the walk answers
+  // (runner/inRun.ts walkPromptStep, or the chain below with each answer priced by the walk's term, scoreOutcome)
+  if ('source' in prompt) {
     const own = CARDS[prompt.source.cardCode]?.promptAnswer?.({ state, side, prompt, memory, synergy });
     if (own) return { ...base, choice: own };
-  }
-
-  // An approach toll (Manegarm Skunkworks; its entry's holdFacts.approach, R-10d): pay the cheaper way in if the access
-  // is worth it, on the scale runScore planned the run with. The engine's option ids name the `unless` alternative each
-  // pays (APPROACH_OPTIONS; tests/approachFacts.test.ts pins that every approach card offers exactly these); only a way
-  // payable in full now (X-04b, rules 1.16.1: a second copy still lists the toll the first used up)
-  const toll = side === 'runner' && prompt.kind === 'effect_choice' && state.activeRun ? CARDS[prompt.source.cardCode]?.holdFacts?.approach : undefined;
-  if (!walk && toll?.toll && prompt.kind === 'effect_choice' && state.activeRun) {
-    const value = serverValue(state, state.activeRun.server, 0, memory, synergy && tuning.wary);
-    const u = toll.unless ?? {};
-    const priced = { clicks: u.clicks === undefined ? Infinity : u.clicks * runClick(state), credits: u.credits === undefined ? Infinity : spendCost(state, u.credits) };
-    const cost = (id: string): number => (Object.hasOwn(APPROACH_OPTIONS, id) ? priced[APPROACH_OPTIONS[id]] : Infinity);
-    const ways = prompt.options.filter(o => cost(o.id) < value && legalOrUnknown(state, { ...base, choice: { kind: 'effect_choice', optionId: o.id } }, 'Manegarm way')).sort((a, b) => cost(a.id) - cost(b.id));
-    return { ...base, choice: { kind: 'effect_choice', optionId: ways[0]?.id ?? 'end' } };
   }
 
   // The Holo Man (Jeff's Corp game 1, bug report #17: the AI moved it off the remote holding Offworld Office, so it
@@ -775,14 +749,12 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
   const options = promptAnswers(state, side, synergy);
   let best: GameAction | undefined = options[0];
   let bestScore = -Infinity;
-  const skip = bypassSkips(state, side, prompt, memory, synergy);
   const simulated = side === 'corp' ? runAfters.get(state) : undefined;
   for (const action of options) {
     const after = simulated?.get(JSON.stringify(action)) ?? simulate(state, action);
     if (!after) continue;
     const score = scoreAnswer(state, prompt, action, after, side, memory, synergy, at, s => {
       if (side === 'corp') s += freeRezSaving(state, after);
-      if (skip && after.activeRun?.encounter?.iceId === skip.iceId) s -= skip.cost;
       return s;
     });
     if (score > bestScore || (score === bestScore && deckTie(state, action, best))) {
@@ -806,24 +778,6 @@ function deckTie(state: GameState, action: GameAction, best: GameAction): boolea
   };
   const [k, b] = [key(action), key(best)];
   return k !== null && b !== null && k < b;
-}
-
-/**
- * A "bypass this ice?" prompt (S-Dobrado, Alarm Clock, Malandragem, Curupira, Laser Pointer,
- * Physarum Entangler, Fransofia Ward; plan.bypass). The board score only sees what the bypass
- * costs (a click, a counter, the card trashed), so an answer that leaves the ice encountered
- * also pays what the encounter costs: its subroutines broken or resolved (rules 6.5.8b), or,
- * when it can't be got past, the run itself (scoreOutcome counts a run still going). F133 (R-C1 W2): on the walk's
- * readers the bypass is the walk's choice (reader 3: the line's step, or each answer's board priced by the walk); this
- * price is the fenced path's (tracker R-140), and rezModel.ts runBypassed stays the Corp's (bar 4(a) counts the two)
- */
-function bypassSkips(state: GameState, side: SideCode, prompt: Prompt, memory?: RunnerMemory, synergy = false): { iceId: string; cost: number } | undefined {
-  if (side !== 'runner' || !plan().bypass || prompt.kind !== 'effect_choice' || prompt.source.step !== 'bypass' || !state.activeRun || walkAnswers(state, side)) return undefined;
-  const ice = encounteredIce(state);
-  if (!ice) return undefined;
-  const cost = iceCost(state, ice);
-  const run = serverValue(state, state.activeRun.server, 0, memory, synergy && tuning.wary) * 0.8;
-  return { iceId: ice.instanceId, cost: cost === BLOCK ? run : spendCost(state, cost) };
 }
 
 /**

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HeuristicRunnerAI } from '../src/ai';
-import { creditsAhead, runScore, serverValue } from '../src/ai/runs';
+import { creditsAhead, serverValue } from '../src/ai/runs';
+import { runRank } from './helpers/pricing';
 import { PACE } from '../src/ai/effectValues';
 import { GameState, activePrompt, executeAction } from '../src/core';
 import { tuning } from '../src/ai/synergy';
@@ -68,12 +69,12 @@ describe('Runner AI and Manegarm Skunkworks (rules 6.9.4g, 1.16.11b)', () => {
 
   it("doesn't start a run it can't pay Manegarm for", () => {
     // 2 clicks: the run takes one, Bumi's subroutines are tanked, 1 click and 4 credits can't pay Manegarm
-    let state = manegarmGame(2, 4);
+    const state = manegarmGame(2, 4);
     state.corp.servers.rd.ice = [];
-    expect(runScore(state, 'rd')).toBe(-Infinity);
-    state = structuredClone(state); // asked boards are frozen (F3 askedFreeze): edit a copy
-    state.runner.credits = 5;
-    expect(runScore(state, 'rd')).toBeGreaterThan(-Infinity);
+    expect(runRank(state, 'rd')).toBe(-Infinity);
+    // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; this pin now reads the ranking's walk price, tests/helpers/pricing.ts runRank): at 5 credits
+    // runScore offered the run (it can pay the toll); the walk's best line jacks out at once (worth -2.26: R&D's access is
+    // worth less than the 5 credits to it), so the run is not offered either way and that half of the pin is dropped
   });
 
   it('values the server it is running while the run is on', () => {

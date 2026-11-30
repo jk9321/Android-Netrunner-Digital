@@ -1,18 +1,16 @@
 import type { CardInstance, GameState } from '../../core';
 import { counters } from '../../core/engine/cardEffects';
 import { runCreditKind } from '../walk/runCredits';
-import { runClick, runCreditSpend, runScore, runShortfall, spendCost, type RunOptions } from '../runs';
-import { walkReads } from './callers';
+import { runClick, spendCost, type RunOptions } from '../runs';
 import { runLine } from './runLine';
 
 /**
  * R-C1 W2 commit 2 (brief rc1-w2-readers-move.md, 4.3 readers 1, 4 and 5; Rev 1 S5, S6, S8, M2, M10): the Runner's run
- * decisions read the walk (runner/runLine.ts) for the caller kinds whose table row reads it (runner/callers.ts
- * walkReads); the rest take the fenced path, today's runScore and its helpers (tracker R-140: the reply's later run
- * decisions, Jeff's B, closed at the Corp untangle). Each reader is one function here, so the fence is one place a
- * code-health test reads (tests/codeHealth.test.ts).
+ * decisions read the walk (runner/runLine.ts), every Runner's at every step since untangle U1c (brief
+ * u1c-reply-reads-walk.md: the fenced path, today's runScore and its helpers behind the reply row, tracker R-140, is
+ * deleted with the row). Each reader is one function here.
  *
- *   runWorth     a run's worth on one server, in runScore's units (the best line's worth; minus infinity when the walk
+ *   runWorth     a run's worth on one server, net of its click (the best line's worth; minus infinity when the walk
  *                refuses the question): the server prompts, a run event's run, Alarm Clock, the dig check
  *   bestServer   the best of some servers (the caller reads the best alone, C6)
  *   rankRuns     the ranking's run actions, each asked (S6's server-order bound is gone: bar 4(b) found its hand-built
@@ -24,17 +22,15 @@ import { runLine } from './runLine';
 
 /** Reader 1: the worth of a run on `server` for the Runner deciding now. */
 export function runWorth(state: GameState, server: string, options: RunOptions = {}): number {
-  if (!walkReads('ranking')) return runScore(state, server, options); // R-140: the fenced path
   const a = runLine(state, server, options, { line: false });
   return a.refused ? -Infinity : a.worth;
 }
 
 /** The best server of `servers` for a caller that reads the best alone (C6), and its worth; null with none. */
 export function bestServer(state: GameState, servers: string[], options: (server: string) => RunOptions): { server: string | null; worth: number } {
-  const worth = walkReads('ranking') ? runWorth : runScore; // R-140: runScore on the fenced path
   let best: { server: string | null; worth: number } = { server: null, worth: -Infinity };
   for (const id of servers) {
-    const w = worth(state, id, options(id));
+    const w = runWorth(state, id, options(id));
     if (w > best.worth) best = { server: id, worth: w };
   }
   return best;
@@ -68,10 +64,8 @@ const NOTHING = 1e-9;
  * its spends on the end board without the breach (the money, the clicks, the damage, the tags, the counters, the cards
  * lost, the labels and the outside price: the line's worth less its breach). A best line that does not get in (a
  * jack-out, the run ended, refused) pays `stop`: today's per-ice cap (iceValues.ts iceStop) for each ice on the server.
- * The fenced path: undefined (the caller keeps today's iceCost sum).
  */
-export function entryCost(state: GameState, server: string, options: RunOptions, stop: number): number | undefined {
-  if (!walkReads('ranking')) return undefined;
+export function entryCost(state: GameState, server: string, options: RunOptions, stop: number): number {
   const a = runLine(state, server, options);
   if (a.refused || !a.reaches || !a.parts) return stop * (state.corp.servers[server]?.ice.length ?? 0);
   return Math.max(0, a.parts.breach - a.worth);
@@ -84,10 +78,9 @@ const MAX_POOL = 30;
  * saveUpTarget's shortfall (4.3 reader 1, M2): the least pool at which the walk's best line breaches `server` as often as
  * at the largest pool (the breach's chance with the Runner's member values: Diviner's chance a share), less the pool now;
  * null when no pool gets in. With `cap` the answer is exact only where the caller reads it, in (0, cap]: 0 when the pool
- * now gets in as often, cap + 1 when the pool now plus `cap` does not (fewer walks). The fenced path: runShortfall.
+ * now gets in as often, cap + 1 when the pool now plus `cap` does not (fewer walks).
  */
 export function shortfall(state: GameState, server: string, cap = MAX_POOL): number | null {
-  if (!walkReads('ranking')) return runShortfall(state, server);
   const chance = (pool: number) => {
     const s = { ...state, runner: { ...state.runner, credits: pool } };
     const a = runLine(s, server, {}, { line: false, worth: e => (e.kind === 'breach' ? 1 : 0) });
@@ -151,10 +144,9 @@ function spendFromCards(rig: CardInstance[][], hosted: number, stealth: number):
  * keeps only what the board does not (the breach, the clicks, the labels, the outside price); the clicks are also taken
  * off the board (S8: the leaf gives a click left no worth, so the rest of the turn must not spend it again). Under
  * Diviner's chance the board is the run going on (the line pass's end board). Each change is the line's, from `state`,
- * applied to `onto`. The fenced path: undefined (the caller keeps runScore and runCreditSpend, today's).
+ * applied to `onto`.
  */
-export function runOutcome(state: GameState, server: string, options: RunOptions = {}, onto: GameState = state): { worth: number; after: GameState } | null | undefined {
-  if (!walkReads('ranking')) return undefined;
+export function runOutcome(state: GameState, server: string, options: RunOptions = {}, onto: GameState = state): { worth: number; after: GameState } | null {
   const a = runLine(state, server, options);
   if (a.refused || !a.end || !a.parts || a.startClicks === undefined || !Number.isFinite(a.worth)) return null;
   const e = a.end;
@@ -208,6 +200,3 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   };
   return { worth, after };
 }
-
-/** Today's playout credits (runCreditSpend), for the fenced path's caller. */
-export const fencedRunCredits = runCreditSpend;

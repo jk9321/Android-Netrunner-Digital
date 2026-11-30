@@ -2,18 +2,18 @@ import { GameAction, GameState, activePrompt, getLegalActions } from '../../core
 import { runEventOptions, simulate, walkStepTerms } from '../prompts';
 import { runRestWorth, type RunOptions, type RunnerMemory } from '../runs';
 import { CARDS } from '../cards';
-import { walkReads } from './callers';
 import { runLine } from './runLine';
 import { damageMark } from './walkWorth';
 import { translate, type LineAt } from './walkTranslate';
 
 /**
  * R-C1 W2 commit 2, readers 2 and 3 (brief rc1-w2-readers-move.md 4.3; Rev 1 S4a, M1): the Runner's decisions inside a
- * run read the walk, for the caller kinds whose table row reads it at a run (runner/callers.ts walkReads('run')); the
- * rest take the fenced path (runner/run.ts runAction and prompts.ts's per-card answers, today's: tracker R-140).
+ * run read the walk, for every Runner (deciding, rollout and the Corp's reply since untangle U1c; the fenced path,
+ * tracker R-140, is gone). Where the walk refuses or its step has no legal action, runner/run.ts runAction answers (both
+ * Runners' fallback, counted: tracker F142).
  *
  *   walkRunAction  reader 2: at a decision of the run with no prompt, the walk asked from where the run stands, and its
- *                  line's first step through W1's translator (runner/walkTranslate.ts); undefined (the fenced path) when
+ *                  line's first step through W1's translator (runner/walkTranslate.ts); undefined (runAction answers) when
  *                  the question is refused or the step has no legal action (a fact gap, counted)
  *   runRest        reader 3's run term (S4a): what the rest of the run is worth from the board a prompt's answer leaves.
  *                  The walk's worth where it asks; at a position it does not ask (a prompt open, a resolution under way:
@@ -21,7 +21,7 @@ import { translate, type LineAt } from './walkTranslate';
  *                  board each leaves (the Runner's best, the Corp's worst for the Runner), to DEPTH prompts deep; the
  *                  breach begun is the breach's term (runs.ts runRestWorth with no ice ahead, at full weight, today's)
  *
- * The prompt's answer itself is prompts.ts's generic chain (scoredAnswer) with this term (`walkAnswers`): each answer's
+ * The prompt's answer itself is prompts.ts's generic chain (scoredAnswer) with this term (scoreOutcome): each answer's
  * board priced by the walk from the board it leaves, its hand terms kept, corpBoardValue's ice terms not added (S4a).
  */
 
@@ -72,10 +72,10 @@ export interface LineHolder {
 }
 const runKey = (state: GameState) => `${state.turnNumber}|${state.runsThisTurn.length}|${state.activeRun?.server}`;
 
-/** Reader 2: the walk's next action in the run under way (no prompt open), or undefined for the fenced path. */
+/** Reader 2: the walk's next action in the run under way (no prompt open), or undefined where the walk refuses or has no step (runAction answers: F142). */
 export function walkRunAction(state: GameState, legal: GameAction[], memory: RunnerMemory | undefined, wary: boolean, holder?: LineHolder): GameAction | undefined {
   const run = state.activeRun;
-  if (!run || !walkReads('run') || activePrompt(state)) return undefined;
+  if (!run || activePrompt(state)) return undefined;
   note('asked');
   const a = runLine(state, run.server, inRunOptions(state, memory, wary));
   if (a.refused) {
@@ -96,7 +96,7 @@ export function walkRunAction(state: GameState, legal: GameAction[], memory: Run
  * Asked as the in-run readers ask (the run under way's riders come with the run), keyed as the run will be.
  */
 export function holdRunLine(state: GameState, server: string, memory: RunnerMemory | undefined, wary: boolean, holder?: LineHolder): void {
-  if (!holder || !walkReads('run')) return;
+  if (!holder) return;
   const a = runLine(state, server, { memory, wary });
   if (a.refused) return;
   holder.last = { key: `${state.turnNumber}|${state.runsThisTurn.length + 1}|${server}`, at: { line: a.line, rig: a.rig, plans: a.plans } };
@@ -105,12 +105,12 @@ export function holdRunLine(state: GameState, server: string, memory: RunnerMemo
 /**
  * Reader 3, the line's step: a Runner prompt in the run under way (before its breach) answered by the walk's step for it,
  * from the walk asked here (an approach toll at the server) or the line last asked in this run; undefined when the line
- * has no step for it (prompts.ts then prices each answer's board, S4a) or on the fenced path.
+ * has no step for it (prompts.ts then prices each answer's board, S4a).
  */
 export function walkPromptStep(state: GameState, memory: RunnerMemory | undefined, wary: boolean, holder?: LineHolder): GameAction | undefined {
   const run = state.activeRun;
   const prompt = activePrompt(state);
-  if (!run || !prompt || prompt.side !== 'runner' || run.breached || run.isSuccessful || run.phase === 'access' || !walkReads('run')) return undefined;
+  if (!run || !prompt || prompt.side !== 'runner' || run.breached || run.isSuccessful || run.phase === 'access') return undefined;
   const legal = getLegalActions(state, 'runner');
   const a = runLine(state, run.server, inRunOptions(state, memory, wary));
   const last = holder?.last?.key === runKey(state) ? holder.last : undefined;
@@ -123,9 +123,8 @@ export function walkPromptStep(state: GameState, memory: RunnerMemory | undefine
   return t.action;
 }
 
-/** Reader 3's run term from `state` (the board an answer leaves), or undefined on the fenced path. */
-export function runRest(state: GameState, memory: RunnerMemory | undefined, wary: boolean, lost = 0): number | undefined {
-  if (!walkReads('run')) return undefined;
+/** Reader 3's run term from `state` (the board an answer leaves). */
+export function runRest(state: GameState, memory: RunnerMemory | undefined, wary: boolean, lost = 0): number {
   return rest(state, memory, wary, 0, lost);
 }
 

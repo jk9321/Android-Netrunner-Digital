@@ -8,7 +8,7 @@ import type { HeuristicOptions } from './corpAI';
 import { asSide, nudge, tuning } from './synergy';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
-import { RunnerMemory, chainReactionBonus, needsBiggerHand, runScore, serverValue, spendCost } from './runs';
+import { RunnerMemory, chainReactionBonus, needsBiggerHand, serverValue, spendCost } from './runs';
 import { RATES } from './valueModel';
 import { inDecision } from './handValues';
 import { plan, withPricing } from './pricing';
@@ -16,8 +16,8 @@ import { CARDS } from './cards';
 import { RunnerContext, runnerDecide, runnerOffTurn } from './runner/core';
 import { RUNNER_TERMS } from './runner/terms';
 import { honestPromptAnswer } from './runner/prompt';
-import { type CallerKind, callerFor, walkReads } from './runner/callers';
-import { type RunAsk, bestServer, fencedRunCredits, rankRuns, runOutcome, runWorth, shortfall } from './runner/read';
+import { type CallerKind, callerFor } from './runner/callers';
+import { type RunAsk, bestServer, rankRuns, runOutcome, runWorth, shortfall } from './runner/read';
 import type { LineHolder } from './runner/inRun';
 // The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
 import './runner/ports';
@@ -76,9 +76,8 @@ export class HeuristicRunnerAI implements Agent {
   private debug: boolean;
   private planner: boolean;
   private planMemory: PlanMemory = { line: [] };
-  /** Which Runner this is (runner/callers.ts), and the rankings it has made from runner/core.ts runnerDecide (a reply's index in its sample). */
+  /** Which Runner this is (runner/callers.ts). */
   private readonly caller: CallerKind;
-  private rankings = 0;
   /** The walk's line last asked in a run (runner/inRun.ts LineHolder): reader 3's step at a prompt. */
   private readonly walkLine: LineHolder = {};
 
@@ -94,12 +93,11 @@ export class HeuristicRunnerAI implements Agent {
   }
 
   /**
-   * Runs `fn` in this agent's caller frame (runner/callers.ts; brief Rev 1 S5): its kind, and whether it stands at its
-   * first ranking or in the run that ranking started (rankings so far at most 1). Under a reply's frame, a rollout keeps
-   * the reply's (a rollout under a reply is a reply).
+   * Runs `fn` in this agent's caller frame (runner/callers.ts; brief Rev 1 S5): its kind. Under a reply's frame, a
+   * rollout keeps the reply's (a rollout under a reply is a reply).
    */
   private asCaller<T>(fn: () => T): T {
-    return withPricing({ caller: callerFor(this.caller, this.rankings <= 1) }, fn);
+    return withPricing({ caller: callerFor(this.caller) }, fn);
   }
 
   /**
@@ -138,11 +136,7 @@ export class HeuristicRunnerAI implements Agent {
       prompt: s => this.promptAnswer(s),
       counted: readWriteFullShuffle,
       noteCounted: true,
-      // A ranking from the order: the reply's index in its sample (Rev 1 M6), counted before it is read
-      rank: (s, legal) => {
-        this.rankings++;
-        return this.rankMainActions(s, legal);
-      },
+      rank: (s, legal) => this.rankMainActions(s, legal),
       lookahead: this.planner
         ? (s, ranked) => {
             const planned = plannerOn('runner') ? this.plan(s, ranked) : null;
@@ -185,7 +179,7 @@ export class HeuristicRunnerAI implements Agent {
       state,
       'runner',
       ranked,
-      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runWorth: (s, id, code) => runWorth(s, id, code ? { ...runEventOptions(code, s), ...options } : options), runCredits: (s, id, code) => fencedRunCredits(s, id, code ? runEventOptions(code, s) : {}), runOutcome: (s, id, code, onto) => runOutcome(code && onto && (onto.runner.credits < s.runner.credits || playedFrom(s, onto)) ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s), ...options } : options, onto), memory: this.planMemory, known: this.memory },
+      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto && (onto.runner.credits < s.runner.credits || playedFrom(s, onto)) ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s), ...options } : options, onto), memory: this.planMemory, known: this.memory },
       this.synergy,
     );
   }
@@ -198,7 +192,7 @@ export class HeuristicRunnerAI implements Agent {
       this.freeActions.start(state, state.runner.clicks);
       // ai-honest-runner-view (red team 1; rule 10.2.2a): the baseline, the runs and the actions are all scored on the
       // Runner's own view, so the guess of the Corp's hidden cards is not a constant offset against END_TURN, REMOVE_TAG,
-      // runScore and the free-action cut. B4d (e), tracker R-16: the save-up target, the nudge and Chain Reaction's bonus
+      // the runs' worth and the free-action cut. B4d (e), tracker R-16: the save-up target, the nudge and Chain Reaction's bonus
       // read the view too; the raw state left here and in scoreMain reads only the Runner's own cards and open counters
       const view = this.ownView(state);
       const before = evaluate(view, 'runner');
@@ -210,13 +204,6 @@ export class HeuristicRunnerAI implements Agent {
         return { action, score };
       };
       const short = rigCoverage(state.runner.rig.programs).covered.size < 3;
-      if (!walkReads('ranking')) {
-        // R-140, the fenced path (the reply's later rankings): today's ranking, runScore per run, the dig check apart
-        // Nowhere worth running and breakers missing: dig for them
-        this.digForBreakers = short && !legal.some(a => a.type === 'INITIATE_RUN' && runScore(view, a.targetServerId, { memory: this.memory, wary: this.synergy && tuning.wary }) > 0);
-        this.savingFor = this.synergy ? saveUpTarget(view, this.memory) : null;
-        return actions.map(scored).sort((a, b) => b.score - a.score);
-      }
       // Reader 1 (C6, M10): the runs asked once each, after the other actions; the dig check reads the same asks, the
       // worth less Chain Reaction's bonus (no more than the worth without it: a named reading, M10)
       this.digForBreakers = false;
@@ -275,10 +262,6 @@ export class HeuristicRunnerAI implements Agent {
     switch (action.type) {
       case 'END_TURN':
         return RUNNER_TERMS.endTurn;
-      case 'INITIATE_RUN':
-        // R-140, the fenced path only (the walk's ranking asks its runs through runner/read.ts rankRuns)
-        // Chain Reaction: a run on a central it still needs is worth a share of the play, if it succeeds
-        return runScore(view, action.targetServerId, { memory: this.memory, wary: this.synergy && tuning.wary, successBonus: chainReactionBonus(view, action.targetServerId) });
       case 'REMOVE_TAG':
         return state.runner.rig.resources.length > 0 ? RUNNER_TERMS.tagRemovalResource : RUNNER_TERMS.tagRemovalNoResource;
     }
@@ -294,10 +277,9 @@ export class HeuristicRunnerAI implements Agent {
     // V3 (ruling 2026-11-30 07:28Z, the run-event purse): a run event's run is asked on the board with its cost paid (the
     // pool after the play), so neither the line nor the access's purse spends the credits the play took; their price
     // stays spendCost's below, once. The rest is the pre-play board the planning ask reads (its click is the run's own).
-    // The walk's readers only: the fenced path (runScore, tracker R-140) asks on the pre-play board, as it did
     // F5 (brief Rev 2b, R2-1): a run event played, free or not (Transfer of Wealth, Jailbreak), or a paid ability
     const played = action.type === 'PLAY_OPERATION_OR_EVENT';
-    const paidView = (paid > 0 || played) && walkReads('ranking') ? paidBoard(view, after) : view;
+    const paidView = paid > 0 || played ? paidBoard(view, after) : view;
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
       const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory, wary: this.synergy && tuning.wary };
       const best = bestServer(paidView, prompt.options.map(o => o.id), () => options).worth; // reader 1, the best alone (C6)
@@ -396,7 +378,7 @@ function saveUpTarget(state: GameState, memory: RunnerMemory): string | null {
   let bestValue = RUNNER_TERMS.saveUpWorthFloor;
   const cap = RUNNER_TERMS.saveUpShortfallCap;
   for (const id of Object.keys(state.corp.servers)) {
-    const short = shortfall(state, id, cap); // reader 1 (M2); the fenced path: runShortfall
+    const short = shortfall(state, id, cap); // reader 1 (M2)
     if (short === null || short <= 0 || short > cap) continue;
     const value = serverValue(state, id, 0, memory, tuning.wary);
     if (value >= bestValue) {

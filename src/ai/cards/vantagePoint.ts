@@ -4,10 +4,9 @@ import { cardRate, CLICK, RATES } from '../valueModel';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
 import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, PACE, perTurn, priceIce, pricingIce, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
-import { serverValue, spendCost, tagCost } from '../runs';
+import { tagCost } from '../runs';
 import { cardTag, keepValue, onBoard } from '../evaluate';
 import { bakerWantsFuel } from '../cardPlans';
-import { tuning } from '../synergy';
 import { badPublicityWorth } from '../prompts';
 import type { GameState } from '../../core';
 import { CardAI } from './types';
@@ -141,15 +140,6 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Baker
   '36015': {
-    runPriceAnswer: true,
-    // Turn the run on Archives to whichever of HQ and R&D is worth more, if either beats Archives by the credit (prompts.ts
-    // before B3 commit 1)
-    promptAnswer: ({ state, side, prompt, memory, synergy }) => {
-      if (side !== 'runner' || prompt.kind !== 'effect_choice' || prompt.source.step !== 'redirect') return undefined;
-      const value = (id: string) => serverValue(state, id, 0, memory, synergy && tuning.wary) - (id === 'archives' ? 0 : spendCost(state, 1));
-      const best = ['hq', 'rd'].sort((a, b) => value(b) - value(a))[0];
-      return { kind: 'effect_choice', optionId: value(best) > value('archives') ? best : 'no' };
-    },
     archivesPayoff: true, // Baker: run Archives, pay 1 to approach HQ or R&D instead
     synergy: { gives: { runs: 1.5, hq: 1, rd: 1, archives: 0.5 } },
     value: { rig: 2 },

@@ -1,12 +1,12 @@
 import { cardDef, CardInstance, GameState } from '../../core';
 import { counters, rezCost, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
-import { boostCostOf, breakerScript, encounteredIce, iceSubroutines, isIcebreaker } from '../../core/engine/ice';
+import { boostCostOf, breakerScript, isIcebreaker } from '../../core/engine/ice';
 import { assetRisk, inIcedServer, turnsLeft } from '../cardProfiles';
 import { PAYOUT_RISK } from '../payoutRisk';
 import { counterWorth, PAID_OUT, paidOneATurn, paidOut, trojanHostWorth } from '../counterValues';
 import { cardRate, CLICK, payoutClick, payoutSlide, RATES } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
-import { bestBreakPlan, iceCost, planCost, RunnerMemory, serverValue, subroutineCost } from '../runs';
+import { bestBreakPlan, planCost, RunnerMemory, serverValue } from '../runs';
 import { iceStop } from '../iceValues';
 import { tuning } from '../synergy';
 import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, runSuccess, VIRUS_WAIT, virusWait } from '../effectValues';
@@ -58,41 +58,23 @@ const rdIdsAt = (root: GameState) => rootRd.get(root) ?? rootRd.set(root, new Se
 export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
   const servers = Object.values(state.corp.servers).filter(s => s.ice.length > 0);
   const weight = new Map(servers.map(s => [s.id, Math.max(0.3, serverValue(state, s.id, 0, memory, tuning.wary))]));
-  const cost = (ice: CardInstance) => Math.min(iceStop(state), iceCost(state, ice));
   const placed = servers.flatMap(s => s.ice.map(ice => ({ ice, server: s.id })));
-  const walked = taoWalkSwap(state, placed, weight, memory);
-  if (walked !== undefined) return walked;
-  // R-140, the fenced path: each ice's own price (iceCost), a swap's gain the price moved between the two servers
-  let best: { ids: string[]; gain: number } | null = null;
-  for (let i = 0; i < placed.length; i++) {
-    for (let j = i + 1; j < placed.length; j++) {
-      const a = placed[i];
-      const b = placed[j];
-      if (a.server === b.server) continue; // reordering one server rarely matters
-      const delta = cost(a.ice) - cost(b.ice); // a moves to b's server and back
-      const gain = delta * (weight.get(a.server)! - weight.get(b.server)!);
-      if (!best || gain > best.gain) best = { ids: [a.ice.instanceId, b.ice.instanceId], gain };
-    }
-  }
-  return best && best.gain >= 2 ? best.ids : [];
+  return taoWalkSwap(state, placed, weight, memory);
 }
 
 /**
  * R-C1 W2 reader 6: the swap read from reader 1's line (runnerPorts.entryCost), what the Runner pays to get into each of
  * the two servers before and after the swap, weighted as above; asked as a run on a fresh turn (the Runner's clicks for
- * a turn, no run under way: the swap is for later runs). Rare (Tāo's own trigger), so no bound. Undefined on the fenced path.
+ * a turn, no run under way: the swap is for later runs). Rare (Tāo's own trigger), so no bound. Untangle U1c commit 2:
+ * the fenced path's fallback (each ice's own iceCost) is gone with it.
  */
-function taoWalkSwap(state: GameState, placed: { ice: CardInstance; server: string }[], weight: Map<string, number>, memory?: RunnerMemory): string[] | undefined {
+function taoWalkSwap(state: GameState, placed: { ice: CardInstance; server: string }[], weight: Map<string, number>, memory?: RunnerMemory): string[] {
   const fresh = (s: GameState): GameState => ({ ...s, activeRun: null, pendingPrompts: [], runner: { ...s.runner, clicks: Math.max(s.runner.clicks, s.runner.maxClicks) } });
   const options = { memory, wary: tuning.wary };
   const stop = iceStop(state);
   const board = fresh(state);
   const before = new Map<string, number>();
-  for (const id of weight.keys()) {
-    const c = runnerPorts.entryCost(board, id, options, stop);
-    if (c === undefined) return undefined;
-    before.set(id, c);
-  }
+  for (const id of weight.keys()) before.set(id, runnerPorts.entryCost(board, id, options, stop));
   let best: { ids: string[]; gain: number } | null = null;
   for (let i = 0; i < placed.length; i++) {
     for (let j = i + 1; j < placed.length; j++) {
@@ -103,7 +85,7 @@ function taoWalkSwap(state: GameState, placed: { ice: CardInstance; server: stri
       const sv = board.corp.servers;
       const swapped: GameState = { ...board, corp: { ...board.corp, servers: { ...sv, [a.server]: { ...sv[a.server], ice: swap(sv[a.server].ice) }, [b.server]: { ...sv[b.server], ice: swap(sv[b.server].ice) } } } };
       let gain = 0;
-      for (const id of [a.server, b.server]) gain += weight.get(id)! * (before.get(id)! - (runnerPorts.entryCost(swapped, id, options, stop) ?? before.get(id)!));
+      for (const id of [a.server, b.server]) gain += weight.get(id)! * (before.get(id)! - runnerPorts.entryCost(swapped, id, options, stop));
       if (!best || gain > best.gain) best = { ids: [a.ice.instanceId, b.ice.instanceId], gain };
     }
   }
@@ -128,15 +110,6 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   },
   // Botulus
   '30004': {
-    runPriceAnswer: true,
-    // Break the worst subroutine (prompts.ts before B3 commit 1)
-    promptAnswer: ({ state, side, prompt }) => {
-      if (side !== 'runner' || prompt.kind !== 'effect_choice') return undefined;
-      const ice = encounteredIce(state);
-      const subs = ice ? iceSubroutines(state, ice) : [];
-      const worst = [...prompt.options].sort((a, b) => subroutineCost(state, subs[Number(b.id)]?.label ?? '', ice) - subroutineCost(state, subs[Number(a.id)]?.label ?? '', ice))[0];
-      return { kind: 'effect_choice', optionId: worst.id };
-    },
     synergy: { gives: { virus: 1, breakers: 0.5 } },
     // "When your turn begins, place 1 virus counter on this program" (rule 5.7.1); "Hosted virus counter: Break 1 subroutine on host ice."
     // breaksHostSubroutine is read by both sides (R-A A-move): the walk, and the Runner's botulusBreaks and encounter (runs.ts, runnerAI.ts)
