@@ -281,9 +281,8 @@ export interface CardAI {
   promptShows?: { inPlace: string };
   /** Programs hosted on this card install without a click (Madani): runnerRigValue prices them with the click kept (V-B B6). */
   freeInstallHosted?: true;
-  /** Its hosted Runner cards are played or installed from it later, as from the grip (Bling, Madani): runnerRigValue counts
-   * each at its held worth (evaluate.ts addRigCard). A host without it gives its hosted cards no worth there; its own entry
-   * prices what it does with them (Read-Write Share's facedown cards; R-C1 CP2 O, brief rev 1b). */
+  /** Its hosted Runner cards are played or installed from it later, as from the grip (Bling, Madani): addRigCard counts each at
+   * its held worth; another host's are worth nothing there, its entry prices them (Read-Write Share; R-C1 CP2 O, rev 1b). */
   playsHosted?: true;
   /** An identity that clears tags: `tags` tags' worth with it, `turnLoss` a Corp turn's loss; tagsWorth takes the lower (V-B B6). */
   tagClear?: (state: GameState, tags: number, turnLoss: number) => number;

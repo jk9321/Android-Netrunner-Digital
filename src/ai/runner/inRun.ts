@@ -31,8 +31,8 @@ const DEPTH = 4;
 const MAX_ANSWERS = 12;
 
 /** What the in-run readers did (a measurement turns it on; play never reads it). */
-export const inRunStats = { on: false, asked: 0, refused: 0, gaps: 0, deep: 0 };
-const note = (k: 'asked' | 'refused' | 'gaps' | 'deep') => {
+export const inRunStats = { on: false, asked: 0, refused: 0, gaps: 0, deep: 0, serverContinue: 0 };
+const note = (k: 'asked' | 'refused' | 'gaps' | 'deep' | 'serverContinue') => {
   if (inRunStats.on) inRunStats[k]++;
 };
 
@@ -78,9 +78,11 @@ export function walkRunAction(state: GameState, legal: GameAction[], memory: Run
   if (!run || activePrompt(state)) return undefined;
   note('asked');
   const a = runLine(state, run.server, inRunOptions(state, memory, wary));
+  // R-C1 CP2 O (B1, S7): no toll at the server's approach, nothing left to choose: continue (6.9.4e-g, past 6.9.4c's jack-out)
+  const go = a.refused === 'past' && run.phase === 'approach_server' ? translate(state, legal, { line: [], rig: [], plans: {} })?.action : undefined;
   if (a.refused) {
-    note('refused');
-    return undefined;
+    note(go ? 'serverContinue' : 'refused');
+    return go;
   }
   const at = { line: a.line, rig: a.rig, plans: a.plans };
   if (holder) holder.last = { key: runKey(state), at };
