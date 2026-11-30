@@ -5,6 +5,9 @@
  * trees carry untangle/u3-hooks.ts, so the base's deciding Corp reports where moneyPick, tagFirst or the post-pick veto
  * changed its click (and the turn). Measurement only; nothing in src.
  *
+ * MID=<full sha> adds a third tree, `mid` (git archive), so one run also reads the last commit alone (branch - mid: the
+ * veto's commit, brief item 7's held-line gate) beside the whole branch (branch - base).
+ *
  * Per game and tree:
  *  - econ operations played (a Corp PLAY_OPERATION_OR_EVENT of a card whose AI entry gives econ), per Corp turn, and on
  *    the turns where the base's moneyPick fired (the branch read on the same turn numbers);
@@ -14,7 +17,7 @@
  *    begun, finished (the agenda in the Corp's score area when the line ends), stolen (in the Runner's), dropped (else);
  *  - winner, points, the base's fires by kind.
  *
- *   SHARD=0/256 npx vite-node scripts/untangle/u3-reads.ts -- BASE=<full sha> POOL=batch,nrdb GAMES=3
+ *   SHARD=0/256 npx vite-node scripts/untangle/u3-reads.ts -- BASE=<full sha> [MID=<full sha>] POOL=batch,nrdb GAMES=3
  *   ARGS="BASE=<sha> POOL=batch DEALS=1001" npx vite-node scripts/untangle/u3-reads.ts
  * Summed by scripts/untangle/u3-reads-sum.mjs.
  */
@@ -36,6 +39,8 @@ import { dealsOf, readArgs, type Deal } from './trees';
 readArgs();
 const BASE = process.env.BASE ?? '';
 if (!/^[0-9a-f]{40}$/.test(BASE)) throw new Error('BASE=<full sha> is required');
+const MID = process.env.MID ?? '';
+if (MID && !/^[0-9a-f]{40}$/.test(MID)) throw new Error('MID must be a full sha');
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const POOLS = (process.env.POOL ?? 'batch,nrdb').split(',');
 const ONLY = (process.env.DEALS ?? '').split(',').filter(Boolean);
@@ -43,31 +48,33 @@ const GAMES = Number(process.env.GAMES ?? 1);
 const root = resolve(process.env.TROOT ?? 'node_modules/.cache/u3-reads', String(shard));
 const G = globalThis as any;
 const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
-const NAMES = ['base', 'branch'] as const;
-type Name = (typeof NAMES)[number];
+type Name = 'base' | 'branch' | 'mid';
+const NAMES: Name[] = MID ? ['base', 'mid', 'branch'] : ['base', 'branch'];
+const SHA: Partial<Record<Name, string>> = { base: BASE, mid: MID };
 
 function makeTrees(): Record<Name, string> {
   rmSync(root, { recursive: true, force: true });
   mkdirSync(root, { recursive: true });
-  for (let tries = 0; ; tries++) {
-    try {
-      execSync(`git cat-file -e ${BASE}^{commit}`, { stdio: 'ignore' });
-      break;
-    } catch {
+  for (const sha of [BASE, MID].filter(Boolean))
+    for (let tries = 0; ; tries++) {
       try {
-        execSync(`git fetch --depth 1 origin ${BASE}`, { stdio: 'ignore' });
-      } catch (e) {
-        if (tries >= 8) throw e;
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000 + 700 * (shard % 4));
+        execSync(`git cat-file -e ${sha}^{commit}`, { stdio: 'ignore' });
+        break;
+      } catch {
+        try {
+          execSync(`git fetch --depth 1 origin ${sha}`, { stdio: 'ignore' });
+        } catch (e) {
+          if (tries >= 8) throw e;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000 + 700 * (shard % 4));
+        }
       }
     }
-  }
   const dirs = {} as Record<Name, string>;
   for (const name of NAMES) {
     const dir = join(root, name);
     mkdirSync(dir, { recursive: true });
     if (name === 'branch') cpSync('src', join(dir, 'src'), { recursive: true });
-    else execSync(`git archive ${BASE} src | tar -x -C ${dir}`);
+    else execSync(`git archive ${SHA[name]} src | tar -x -C ${dir}`);
     applyPatches(dir, U3_HOOKS, `fires ${name}`, p => readFileSync(p, 'utf8'), (p, t) => writeFileSync(p, t));
     dirs[name] = dir;
   }

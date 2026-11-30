@@ -1,4 +1,5 @@
-// Untangle U3-del bar 3: sums scripts/untangle/u3-reads.ts. Paired by deal (branch - base), the deal the unit of SE.
+// Untangle U3-del bar 3: sums scripts/untangle/u3-reads.ts. Paired by deal (branch - base), the deal the unit of SE; with
+// a `mid` tree (MID=), also branch - mid (the last commit alone).
 //   node scripts/untangle/u3-reads-sum.mjs <dir with the shard .txt files>
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,8 +23,9 @@ for (const f of files)
       } catch {
         /* a cut line */
       }
-const ok = rows.filter(r => !r.base.err && !r.branch.err);
-const errs = rows.filter(r => r.base.err || r.branch.err);
+const bad = r => r.base.err || r.branch.err || r.mid?.err;
+const ok = rows.filter(r => !bad(r));
+const errs = rows.filter(bad);
 const r2 = x => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : x);
 const mean = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
 const se = xs => {
@@ -52,29 +54,31 @@ const READS = {
   'held lines dropped': g => g.held.dropped,
   'asset lines': g => g.held.asset,
 };
-function table(name, rs) {
-  console.log(`\n## ${name}: ${rs.length} deals`);
-  console.log('| read | base | branch | branch - base (paired) | SE units |');
+function table(name, rs, from = 'base') {
+  console.log(`\n## ${name}: ${rs.length} deals, branch - ${from}`);
+  console.log(`| read | ${from} | branch | branch - ${from} (paired) | SE units |`);
   console.log('|---|--:|--:|--:|--:|');
   for (const [k, f] of Object.entries(READS)) {
-    const a = rs.map(r => f(r.base));
+    const a = rs.map(r => f(r[from]));
     const b = rs.map(r => f(r.branch));
-    const d = rs.map(r => f(r.branch) - f(r.base));
+    const d = rs.map(r => f(r.branch) - f(r[from]));
     const m = mean(d);
     const s = se(d);
     console.log(`| ${k} | ${r2(mean(a))} | ${r2(mean(b))} | ${r2(m)} ± ${r2(s)} | ${r2(m / s)} |`);
   }
   // Econ operations on the turns where the base's moneyPick fired (the branch read on the same turn numbers)
-  const fired = rs.filter(r => r.base.fireTurns?.money?.length);
-  const on = side => fired.map(r => [...new Set(r.base.fireTurns.money)].reduce((n, t) => n + (r[side].econByTurn?.[t] ?? 0), 0));
-  const ba = on('base');
+  const fired = rs.filter(r => r[from].fireTurns?.money?.length);
+  const on = side => fired.map(r => [...new Set(r[from].fireTurns.money)].reduce((n, t) => n + (r[side].econByTurn?.[t] ?? 0), 0));
+  const ba = on(from);
   const br = on('branch');
   const d = ba.map((x, i) => br[i] - x);
-  const turns = fired.reduce((n, r) => n + new Set(r.base.fireTurns.money).size, 0);
-  console.log(`- on the base's moneyPick turns (${turns} turns in ${fired.length} deals): econ ops base ${ba.reduce((a, b) => a + b, 0)}, branch ${br.reduce((a, b) => a + b, 0)}; per deal ${r2(mean(d))} ± ${r2(se(d))}`);
-  for (const k of ['money', 'tag', 'veto']) console.log(`- base fires of ${k}: ${rs.reduce((n, r) => n + (r.base.fires?.[k] ?? 0), 0)} (${r2(rs.reduce((n, r) => n + (r.base.fires?.[k] ?? 0), 0) / rs.length)} a game); branch ${rs.reduce((n, r) => n + (r.branch.fires?.[k] ?? 0), 0)}`);
+  const turns = fired.reduce((n, r) => n + new Set(r[from].fireTurns.money).size, 0);
+  console.log(`- on the ${from}'s moneyPick turns (${turns} turns in ${fired.length} deals): econ ops ${from} ${ba.reduce((a, b) => a + b, 0)}, branch ${br.reduce((a, b) => a + b, 0)}; per deal ${r2(mean(d))} ± ${r2(se(d))}`);
+  const fires = (side, k) => rs.reduce((n, r) => n + (r[side].fires?.[k] ?? 0), 0);
+  for (const k of ['money', 'tag', 'veto']) console.log(`- ${from} fires of ${k}: ${fires(from, k)} (${r2(fires(from, k) / rs.length)} a game); branch ${fires('branch', k)}`);
 }
 console.log(`# U3-del bar 3 reads: ${rows.length} deals (${errs.length} with an error), ${files.length} shard files`);
 for (const e of errs.slice(0, 5)) console.log(`  error ${e.pool}:${e.seed}: ${e.base.err ?? ''} ${e.branch.err ?? ''}`);
 for (const pool of [...new Set(ok.map(r => r.pool))]) table(pool, ok.filter(r => r.pool === pool));
 table('both pools', ok);
+if (ok.some(r => r.mid)) for (const pool of [...new Set(ok.map(r => r.pool)), 'both pools']) table(pool, ok.filter(r => pool === 'both pools' || r.pool === pool), 'mid');
