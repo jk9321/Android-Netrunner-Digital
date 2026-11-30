@@ -14,7 +14,7 @@ import {
 } from '../core/engine/ice';
 import { availableCredits, counters, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
 import { cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
-import { certainInArchives, certainInHand, hiddenFromRunner, iceAtPosition, runnerRootKinds, sureInHand } from '../core/engine/helpers';
+import { certainInArchives, hiddenFromRunner, iceAtPosition, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { certainRdMarks, rdOddsMarks } from '../core/engine/rdKnowledge';
 import { corpCardValue, hiddenCardOdds, tagTaken } from './evaluate';
 import { accessDamage, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, runnerEffect, stealDamage } from './effectValues';
@@ -1062,8 +1062,11 @@ function unseenTraps(state: GameState, memory?: RunnerMemory): { traps: string[]
     const at = codes.indexOf(code);
     if (at >= 0) codes.splice(at, 1);
   };
-  // B4a 7(d): HQ, R&D and facedown Archives by the marks still certain (code and count; 10.2.2b, 1.12.3), not the map
-  for (const [code, n] of [...certainInHand(state, 'corp'), ...certainInArchives(state)]) for (let i = 0; i < n; i++) out(code);
+  // B4a 7(d): R&D and facedown Archives by the marks still certain (code and count; 10.2.2b, 1.12.3), not the map; I83: HQ
+  // by the sure counts of seen agendas and traps (sureInHand, seen codes), the least damaging trap first (finding 7)
+  for (const [code, n] of certainInArchives(state)) for (let i = 0; i < n; i++) out(code);
+  const seen = seenInHand(state, 'corp').map(e => e.code).sort((a, b) => accessDamage(state, a, 0) - accessDamage(state, b, 0));
+  for (const kind of [isAgendaCode, isTrap]) for (const code of seen.filter(kind).slice(0, sureInHand(state, 'corp', kind))) out(code);
   for (const e of certainRdMarks(state)) out(e.code);
   // An installed card by the code it saw, not whichever code its instance holds now: a planner deal re-deals the hidden
   // cards among their instances (the threat's on-hit audit read the re-dealt code)
