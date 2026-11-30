@@ -3,6 +3,7 @@ import { counters } from '../../core/engine/cardEffects';
 import { runCreditKind } from '../walk/runCredits';
 import { runClick, spendCost, type RunOptions } from '../runs';
 import { runLine } from './runLine';
+import { rezzedOn } from './walkWorth';
 
 /**
  * R-C1 W2 commit 2 (brief rc1-w2-readers-move.md, 4.3 readers 1, 4 and 5; Rev 1 S5, S6, S8, M2, M10): the Runner's run
@@ -158,7 +159,8 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   const cards = spendFromCards([r0.rig.programs, r0.rig.hardware, r0.rig.resources], fromCards.hosted, fromCards.stealth);
   const total = fromCards.hosted + fromCards.stealth + state.runner.credits - a.end.pool;
   const unwritten = cards.left > 0 && total > 0 ? spendCost(state, total) - spendCost(state, Math.max(0, total - cards.left)) : 0;
-  const worth = a.worth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards;
+  // V8 (rev 1, red team S3): the Corp's credits are on the board too (below), priced by the leaf's sideCreditValue
+  const worth = a.worth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + p.corpMoney;
   const [programs, hardware, resources] = cards.rig;
   const r = { ...r0, rig: { ...r0.rig, programs, hardware, resources } };
   const was = state.runner;
@@ -187,7 +189,9 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
     activeRun: null,
     pendingPrompts: [],
     runsThisTurn: runs,
-    corp: { ...onto.corp, credits: onto.corp.credits + (e.corp - state.corp.credits) },
+    // V8 (rev 1, red team S2): the ice the Corp rezzed on the line stays rezzed for the rest of the turn (its cost is in the
+    // Corp's credits): a second run meets it rezzed
+    corp: { ...onto.corp, credits: onto.corp.credits + (e.corp - state.corp.credits), ...(e.up.length ? { servers: rezzedOn(onto, e.up) } : {}) },
     runner: {
       ...r,
       credits: Math.max(0, r.credits - (was.credits - e.pool)),

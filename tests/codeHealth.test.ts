@@ -514,7 +514,7 @@ describe('AI code health (audit guards)', () => {
         'runs.ts#iceCost': 'its total',
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#runPrices': "runRestWorth's (R-149)",
-        'runner/walkWorth.ts#outsidePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2)",
+        'runner/walkWorth.ts#outsidePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked)",
       },
       iceCost: {
         'corp/cardRules.ts#iceAdvanceValue': CORP,
@@ -538,7 +538,7 @@ describe('AI code health (audit guards)', () => {
         'effectValues.ts#canTank': "runSuccess's pass odds (the debt row)",
         'effectValues.ts#passOdds': "runSuccess's pass odds (the debt row)",
         'runner/run.ts#encounterAction': REFUSAL,
-        'runner/walkWorth.ts#outsidePrice': "Rev 1 S4b: the waste term, D4's second named approximation (V8, CP2)",
+        'runner/walkWorth.ts#outsidePrice': "Rev 1 S4b: the waste term, D4's second named approximation (V8, CP2: a known ice read as met where the Corp can pay its rez)",
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#iceCreditsAhead': REFUSAL,
       },
@@ -1207,16 +1207,21 @@ describe('AI code health (audit guards)', () => {
   // cards' spend off them, runner/read.ts, with the one run-credit card filter moved to walk/runCredits.ts (corp/hold.ts + 1,
   // its import); F4 the memo keys, runLine.ts and walkWorth.ts; F5 runnerAI.ts paidBoard; F6 inRun.ts inRunOptions):
   // corp/ 3,474, walk/ 1,170, src/ai 20,714; +7 for paidBoard's stack (the bar 2 pair's value loops): 20,721
+  // R-C1 CP2 V8 (a known unrezzed ice walked as its card): walk/ + 24 (SearchIce.corpMay and the Corp's rez choice at its
+  // approach, traversal.ts corpMayRez, beside the S path left as it was; the line step 'rez'), runner/ + 14 (walkView.ts's
+  // gathering of the known ice, its fit read rezzed, Tread Lightly's planned increase; walkWorth.ts's outside price for
+  // the unknown ice only; rev 1: the ice rezzed on the end board and the boards after it, read.ts and walkWorth.ts
+  // rezzedOn, and the Corp's credits priced on every end, EndParts.corpMoney): corp/ 3,474, walk/ 1,194, src/ai 20,793
   // Then - 348 (untangle U1c commit 2, brief u1c-reply-reads-walk.md rev 1 item 2: the fenced path deleted, runScore,
   // runShortfall, runCreditSpend, windowDerez, bypassSkips, fencedRunCredits, the Manegarm block, the five run-price hooks,
-  // the planner's runWorth and runCredits ports, the caller table and its dispatch): corp/ 3,474, walk/ 1,170, src/ai 20,373
-  // Then - 69 (untangle U1c commit 2b, rev 1 item 6: the caller kind, runner/callers.ts and its frame field, option and
-  // frames; commit 3 parked, tracker L-47): corp/ 3,474, walk/ 1,170, src/ai 20,304
-  it('keeps src/ai/corp at or under 3,474 lines, src/ai/walk at or under 1,170 and src/ai at or under 20,304 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-untangle-u1c)', () => {
+  // the planner's runWorth and runCredits ports, the caller table and its dispatch) and - 69 (U1c commit 2b, rev 1 item 6:
+  // the caller kind, runner/callers.ts and its frame field, option and frames; commit 3 parked, tracker L-47), merged
+  // after V8: corp/ 3,474, walk/ 1,194, src/ai 20,376
+  it('keeps src/ai/corp at or under 3,474 lines, src/ai/walk at or under 1,194 and src/ai at or under 20,376 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3474;
-    const WALK_CAP = 1170;
-    const AI_CAP = 20304;
+    const WALK_CAP = 1194;
+    const AI_CAP = 20376;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

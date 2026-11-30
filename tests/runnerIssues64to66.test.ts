@@ -285,13 +285,17 @@ describe('issue #66a: a run priced past two rezzed Brân 1.0s by more clicks tha
   // three subroutines with the turn's last 3 clicks also drew its 3.75 of damage back with them; read at the clicks the
   // line leaves (0) the damage costs its full price and the run is not made (rd is the better run). The pin stays #66a's:
   // no bioroid clicks spent and then a jack-out
-  it('#66a twin: with only one rezzed Brân 1.0 on T16 no run on remote-3 spends bioroid clicks and jacks out (the run is not made: its clicks draw nothing back)', { timeout: 15_000 }, () => {
+  // R-C1 CP2 V8: the outer Brân 1.0, unrezzed and known to the Runner (seen rezzed: the engine's mark, 1.12.5), is walked
+  // as itself; the Corp at 0 credits cannot rez it (1.16.1), so it is passed with no outside guess (W2's "not made" was
+  // that guess's price), and the run is made as the twin first meant: the inner Brân broken with the turn's 3 clicks, no
+  // jack-out
+  it('#66a twin: with only one rezzed Brân 1.0 on T16 no run on remote-3 spends bioroid clicks and jacks out (V8: the run is made, the inner Brân clicked through)', { timeout: 15_000 }, () => {
     const runs = remote3Runs(16, s => {
       unknownRoot(s);
       s.corp.servers[REMOTE_3].ice[3].isRezzed = false;
     });
     expect(runs.filter(r => r.breaks > 0 && r.ended === 'jackedOut')).toEqual([]);
-    expect(runs).toEqual([]);
+    expect(runs.map(r => r.breaks)).toEqual([3]);
   });
 });
 

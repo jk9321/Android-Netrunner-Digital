@@ -9,6 +9,7 @@ import { CardInstance, GameAction, GameState, activePrompt, cardDef, createCardI
 import { HeuristicRunnerAI, createAgent } from '../src/ai';
 import { BLOCK, bestBreakPlan, breachAccesses, icePrice, isTrap, runRestWorth, serverValue, subroutineCost, tagCost, tankDamage, trapDamageMax, trapHit, unrezzedDamageRisk } from '../src/ai/runs';
 import { runRank } from './helpers/pricing';
+import { runLine } from '../src/ai/runner/runLine';
 import { GameRunner } from '../src/ai/playout';
 import { CARDS } from '../src/ai/cards';
 import { deckGameSetup } from '../src/data/decks';
@@ -83,18 +84,34 @@ describe('R2 damage (rules 10.4.4, 5.2.7c)', () => {
       expect(runRank(s, 'hq')).toBeGreaterThan(-Infinity);
     }
   });
-  it('the run choice reads the draw-back too: the 6-card HQ behind Tithe is worth running (RM-DRAWBACK-RUN-START, rule 5.2.7c)', () => {
+  // Untangle U1c merged with R-C1 CP2 V8 (beta 80f2849): the pin reads the walk's ranking (runScore is deleted, tracker
+  // R-140). The draw-back half holds (the walk prices Tithe's 1 net at 1.25 at the run's start, rule 5.2.7c); the "worth
+  // running" half no longer does: V8 prices the Corp's credits on every end (EndParts.corpMoney), and Tithe's 1 credit to
+  // the Corp is 1.48 here, so the line reads breach 4.03 - clicks 2.16 - damage 1.25 - Corp money 1.48 = -0.86 at 5 credits
+  // (-0.74 at 20). Split in two; the second known-failing until the Runner coordinator rules on V8's Corp-credit price
+  // on this board (named in the U1c hand-off)
+  const titheBoard = (credits: number) => {
+    const s = newGame();
+    startRunnerTurn(s);
+    installIceForTest(s, TITHE, 'hq');
+    while (s.corp.hq.length < 6 && s.corp.rd.length) s.corp.hq.push(s.corp.rd.shift()!);
+    s.runner.credits = credits;
+    return s;
+  };
+  it('the run choice reads the draw-back too: Tithe\'s 1 net is priced as a click at the run\'s start (RM-DRAWBACK-RUN-START, rule 5.2.7c)', () => {
     // Audit 2026-11-15 probe: before, Tithe's 1 net priced 7.2 when choosing the run (runScore -5.6 at 5 credits, -5.3 at
     // 20) against 1.25 once in it; the choice now reads the 3 clicks left after the run's own click
     for (const credits of [5, 20]) {
-      const s = newGame();
-      startRunnerTurn(s);
-      installIceForTest(s, TITHE, 'hq');
-      while (s.corp.hq.length < 6 && s.corp.rd.length) s.corp.hq.push(s.corp.rd.shift()!);
-      s.runner.credits = credits;
-      const out = asSide('runner', () => ({ sub: subroutineCost(s, 'Do 1 net damage.'), score: runRank(s, 'hq') }));
+      const s = titheBoard(credits);
+      const out = asSide('runner', () => ({ sub: subroutineCost(s, 'Do 1 net damage.'), parts: runLine(s, 'hq').parts }));
       expect(out.sub).toBeCloseTo(CLICK, 6);
-      expect(out.score).toBeGreaterThan(0);
+      expect(out.parts?.damage).toBeCloseTo(1.25, 6);
+    }
+  });
+  it.fails('the 6-card HQ behind Tithe is worth running (RM-DRAWBACK-RUN-START; known-failing since V8\'s Corp-credit price, above)', () => {
+    for (const credits of [5, 20]) {
+      const s = titheBoard(credits);
+      expect(asSide('runner', () => runRank(s, 'hq'))).toBeGreaterThan(0);
     }
   });
 });

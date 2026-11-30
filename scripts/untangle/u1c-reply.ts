@@ -145,22 +145,29 @@ function cloneDeep<T>(v: T, seen = new Map<any, any>()): T {
   for (const k of Object.keys(v as object)) o[k] = cloneDeep((v as any)[k], seen);
   return o;
 }
-const twinStats = { on: false, asked: 0, by: {} as Record<string, number>, diffs: [] as any[] };
+// `inSample`: inside a reply sample (runnerReply.ts's hooks). U1c commit 2b deleted the caller kind, so on a tree without
+// it the reply Runner is the one deciding inside a sample, and its twin is a deep copy of it (one class, no kind field, no
+// frame field: the twin then checks that the reply Runner's pick is a function of its copied fields and the board)
+const twinStats = { on: false, inSample: false, inTwin: false, asked: 0, by: {} as Record<string, number>, diffs: [] as any[] };
 const kindOf = (core: any, s: GameState) => (core.activePrompt(s) ? 'prompt' : s.activeRun ? 'run' : 'main');
 function installTwin(t: Tree, Runner: any) {
   const proto = Runner.prototype;
   for (const method of ['chooseAction', 'chooseOffTurn'] as const) {
     const orig = proto[method];
     proto[method] = function (this: any, state: GameState) {
-      if (!twinStats.on || this.caller !== 'reply') return orig.call(this, state);
+      const reply = this.caller === 'reply' || (this.caller === undefined && twinStats.inSample);
+      if (!twinStats.on || !reply || twinStats.inTwin) return orig.call(this, state);
       const before = cloneDeep(this);
       const a = orig.call(this, state);
-      const twin = Object.assign(before, { caller: 'deciding' });
+      const twin = this.caller === undefined ? before : Object.assign(before, { caller: 'deciding' });
       let b: unknown;
+      twinStats.inTwin = true;
       try {
         b = orig.call(twin, state);
       } catch (e) {
         b = { thrown: String(e) };
+      } finally {
+        twinStats.inTwin = false;
       }
       const kind = method === 'chooseOffTurn' ? 'off' : kindOf(t.core, state);
       twinStats.asked++;
@@ -197,6 +204,7 @@ function ask(t: Tree, x: Extra, s: GameState, corp: any): AskOut {
     sample: () => {
       st.samples++;
       st.cur = 0;
+      twinStats.inSample = true;
     },
     step: () => {
       st.steps++;
@@ -204,6 +212,7 @@ function ask(t: Tree, x: Extra, s: GameState, corp: any): AskOut {
     },
     sampleEnd: () => {
       if (st.cur >= x.REPLY.maxSteps) st.capped++;
+      twinStats.inSample = false;
     },
     runAction: () => void st.runAction++,
   };
