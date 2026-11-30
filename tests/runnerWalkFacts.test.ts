@@ -218,7 +218,7 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
     for (const credits of [7, 8]) expect(honest(() => runLine(regolith(credits), 'remote1')).reaches, `$${credits}`).toBe(true);
     const six = regolith(6);
     const left = { ...six, runner: { ...six.runner, credits: 3, clicks: 3 } };
-    const purse = honest(() => serverValue(left, 'remote1', 0, undefined, false, { purse: { pool: 3, runOnly: 0, fund: 0, clicks: 3 } }));
+    const purse = honest(() => serverValue(left, 'remote1', 0, undefined, false, { purse: { pool: 3, runOnly: 0, fund: 0, clicks: 3, keptRates: [] } }));
     expect(purse).toBeGreaterThan(4);
     expect(honest(() => serverValue(left, 'remote1'))).toBe(0);
   });
@@ -316,15 +316,16 @@ describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-
   // the pool 1, a click left. At the encounter's start the line breaks both subroutines with Echelon (1 credit each, paid
   // from Methuselah). After the first, asked again, it clicks the second: walkWorth's money part prices every credit
   // the line spends, Methuselah's too, on the pool's slide (spendCost from a pool of 1), so the first credit reads as the
-  // pool's last and the second as nearly free. A known failure until R-146 (CP2's run value): a hosted credit off the
-  // pool's slide
+  // pool's last and the second as nearly free. Fixed by R-146 (CP2, ruling 2026-11-30 15:10Z): each card credit the line
+  // spends is priced at its card's counterWorth, off the pool's slide (runner/cardCredits.ts), so the second break costs
+  // what the first did
   it('Bumi 1.0 on R&D with Methuselah (deal 1601): at the encounter start Echelon breaks both on credits', () => {
     const b = boards('r146-1601-methuselah.json');
     expect(b['0'].runner.credits).toBe(1);
     expect(b['1'].runner.clicks).toBe(1);
     expect(first(b['0'], 'rd')).toMatchObject({ broken: [0, 1], clicks: 0 });
   });
-  it.fails('Bumi 1.0 on R&D with Methuselah (deal 1601), R-146: after Echelon broke sub 0, it breaks sub 1 on a credit too', () => {
+  it('Bumi 1.0 on R&D with Methuselah (deal 1601), R-146: after Echelon broke sub 0, it breaks sub 1 on a credit too', () => {
     expect(first(boards('r146-1601-methuselah.json')['1'], 'rd')).toMatchObject({ clicks: 0 });
   });
 });
