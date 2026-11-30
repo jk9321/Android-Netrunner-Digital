@@ -7,10 +7,14 @@
  *   money  moneyPick's answer against the pick it replaced (the look-ahead's, else the order's first)
  *   tag    plan.tagFirst's trash against the pick it replaced
  *   veto   the post-pick veto's credit against the pick lineAsk was handed (no held-line step, not an asset line)
+ * And the Corp planner's path at a decision (`globalThis.__lkPlan(kind, candidates)`: memHit, few, or ran with the
+ * intake it played out), so a changed step says whether the base's pick was weighed by the branch's look-ahead (rev 1
+ * item 4's causes: plan memory, too few candidates, the intake).
  */
 import type { Patch } from '../runner-rework/core-hooks';
 
 const F = '(globalThis as any).__lkFire';
+const P = '(globalThis as any).__lkPlan';
 const AFTER_TAG = `: legal.find(a => a.type === 'END_TURN') ?? legal[0]);\n    return chosen;`;
 
 export const U3_HOOKS: Patch[] = [
@@ -28,5 +32,11 @@ export const U3_HOOKS: Patch[] = [
     'ai/corp/core.ts',
     '  const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));',
     `  const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));\n  ${F}?.(ctx.counted, 'veto', !two.later && !two.lineFirst && two.held?.line.kind !== 'asset' ? two.action : null, two.chosen);`,
+  ],
+  ['ai/turnPlanner.ts', '    memory.line.shift();', `    if (side === 'corp') ${P}?.('memHit', []);\n    memory.line.shift();`],
+  [
+    'ai/turnPlanner.ts',
+    '  if (candidates.length <= 1 || clicksOf(state, side) <= 0) return null;',
+    `  if (side === 'corp') ${P}?.(candidates.length <= 1 || clicksOf(state, side) <= 0 ? 'few' : 'ran', candidates.map(c => c.action));\n  if (candidates.length <= 1 || clicksOf(state, side) <= 0) return null;`,
   ],
 ];

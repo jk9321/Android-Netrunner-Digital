@@ -39,6 +39,8 @@ for (const pool of pools) {
   let changed = 0, firstFired = 0, firstOther = 0, chFired = 0, chFollow = 0, dealsChanged = 0, firedUnchanged = 0;
   const others = [];
   const followSides = {};
+  const causes = {};
+  const instead = {};
   for (const d of ds) {
     const ch = d.changed ?? [];
     changed += ch.length;
@@ -47,7 +49,14 @@ for (const pool of pools) {
     firedUnchanged += Math.max(0, (d.fires?.[KIND] ?? 0) - firedSteps);
     ch.forEach((c, i) => {
       const f = c.fires?.base?.includes(KIND);
-      if (f) chFired++;
+      if (f) {
+        chFired++;
+        // rev 1 item 4: at the base's fire, the branch's look-ahead path and whether the base's pick was in its intake
+        const cause = !c.plan?.branch ? 'no planner (decided or turn start)' : c.plan.branch === 'memHit' ? 'plan memory' : c.plan.branch === 'few' ? 'too few candidates' : c.plan.baseInK ? 'weighed (in the intake)' : 'outside the intake';
+        causes[cause] = (causes[cause] ?? 0) + 1;
+        const t = c.picks ? JSON.parse(c.picks.branch.length < 160 ? c.picks.branch : '{"type":"?"}').type : 'same';
+        instead[t] = (instead[t] ?? 0) + 1;
+      }
       else {
         chFollow++;
         const k = `${c.side}:${c.kind}${c.picks ? ' (pick)' : ' (' + c.cols.join('+') + ')'}`;
@@ -68,6 +77,8 @@ for (const pool of pools) {
   console.log(`- FIRST difference per deal: at a fired step ${firstFired}, elsewhere ${firstOther} (each below is a fault to explain)`);
   for (const o of others.slice(0, 40)) console.log(`    ${o}`);
   console.log(`- follow-on changed steps by side and kind: ${JSON.stringify(followSides)}`);
+  console.log(`- at the fired steps, the branch's look-ahead: ${JSON.stringify(causes)}`);
+  console.log(`- at the fired steps, the branch played instead: ${JSON.stringify(instead)}`);
 }
 if (humans.length) {
   const diffs = humans.reduce((n, h) => n + h.diffs, 0);

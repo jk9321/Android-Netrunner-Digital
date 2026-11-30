@@ -176,6 +176,7 @@ const fresh = (): Rec => Object.fromEntries(COLUMNS.map(c => [c, { n: 0, h: 0x81
 const topOf = new WeakMap<Rec, string>();
 // U3-del (FIRES=1): the soft overrides that changed the deciding Corp's click in a step
 const firesOf = new WeakMap<Rec, string[]>();
+const planOf = new WeakMap<Rec, { kind: string; cands: string[] }>();
 const show = (r: Rec) => Object.fromEntries(COLUMNS.map(c => [c, `${r[c].n}:${r[c].h.toString(16)}`]));
 
 /** Sets the hooks' globals to write into `rec` for tree `t` (cleared again by the returned function). */
@@ -240,12 +241,15 @@ function listen(t: Tree, rec: Rec, named: Named = {}): () => void {
     if (!firesOf.has(rec)) firesOf.set(rec, []);
     firesOf.get(rec)!.push(kind);
   };
+  G.__lkPlan = (kind: string, cands: unknown[]) => {
+    if (path() === 'top') planOf.set(rec, { kind, cands: cands.map(key) });
+  };
   G.__lkAns = (where: string, _s: GameState, action: unknown) => {
     fnv(rec.prompt, `${path()}>${where}|runner|${key(action)}`);
     fnv(rec.legacy, String(JSON.stringify(action)));
   };
   return () => {
-    G.__lkIn = G.__lk = G.__lkRank = G.__lkAns = G.__lkDecRank = G.__lkOffRank = G.__lkCorpRank = G.__lkCorpPlanRank = G.__lkVal = G.__lkTime = G.__lkFire = undefined;
+    G.__lkIn = G.__lk = G.__lkRank = G.__lkAns = G.__lkDecRank = G.__lkOffRank = G.__lkCorpRank = G.__lkCorpPlanRank = G.__lkVal = G.__lkTime = G.__lkFire = G.__lkPlan = undefined;
   };
 }
 
@@ -364,7 +368,7 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
     if (bf) for (const k of bf) fires[k] = (fires[k] ?? 0) + 1;
     if (FOLLOW && more.base && more.branch && more.control && !vc.length && vb.length) {
       const samePick = key(g.base.last) === key(g.branch.last);
-      changed.push({ step: i, T: s.turnNumber, side: dec?.side, kind: dec?.kind, cols: vb, dob: dobAt(s), ...(FIRES ? { fires: { base: bf ?? [], branch: firesOf.get(res.branch) ?? [] } } : {}), ...(samePick ? {} : { picks: { base: key(g.base.last).slice(0, 160), branch: key(g.branch.last).slice(0, 160) }, tops: { base: topOf.get(res.base)?.slice(0, 160), branch: topOf.get(res.branch)?.slice(0, 160) } }) });
+      changed.push({ step: i, T: s.turnNumber, side: dec?.side, kind: dec?.kind, cols: vb, dob: dobAt(s), ...(FIRES ? { fires: { base: bf ?? [], branch: firesOf.get(res.branch) ?? [] }, plan: { branch: planOf.get(res.branch)?.kind ?? null, baseInK: planOf.get(res.branch)?.cands.includes(key(g.base.last)) ?? null } } : {}), ...(samePick ? {} : { picks: { base: key(g.base.last).slice(0, 160), branch: key(g.branch.last).slice(0, 160) }, tops: { base: topOf.get(res.base)?.slice(0, 160), branch: topOf.get(res.branch)?.slice(0, 160) } }) });
       if (!samePick) {
         g.branch.state = T.branch.core.executeAction(prevBranch, g.base.last);
         g.branch.last = g.base.last;
