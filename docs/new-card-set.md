@@ -34,4 +34,4 @@ When (Jeff 2026-11-22, replaces "alongside tuning"): after the Runner rework, SE
 7. Balance with AI self-play, read in the final rounds with every set in: Corp 50 ± 5%.
 
 ### RULE-SET-RUN-STOPPERS: With the next set, the Corp's run stoppers
-From project memory (2026-11-26). Jeff 2026-11-24: with the next set, move the Corp's five run-stopper one-offs in `src/ai/corp/rez.ts` (LEO Construction, Proprionegation, The Red Room, Perfect Recall, 36058) into card entries, like the Runner's A-move; expect more run stoppers in the set.
+From project memory (2026-11-26). Jeff 2026-11-24: with the next set, move the Corp's five run-stopper one-offs in `src/ai/corp/rez.ts` (LEO Construction, Proprionegation, The Red Room, Perfect Recall, 36058) into card entries, like the Runner's A-move; expect more run stoppers in the set. Jeff 2026-11-30: brought forward into the Corp untangle (Part U8, on V4's approach field), not left for the next set.
