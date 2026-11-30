@@ -210,7 +210,8 @@ describe("the Runner's question (runLine)", () => {
     const made = code.split('\n').filter(l => l.includes('new Traversal'));
     expect(made.length).toBeGreaterThan(0);
     for (const l of made) expect(l, l).toMatch(/, \[q\.target\]\);$/);
-    expect([...code.matchAll(/walk\.(\w+)\(/g)].map(m => m[1]).sort()).toEqual(['fromIce', 'fromMovement', 'fromRunStart']);
+    // R-C1 CP1 fix round F2: fromServer, the run under way at its server's approach (no jack-out, 6.9.4)
+    expect([...code.matchAll(/walk\.(\w+)\(/g)].map(m => m[1]).sort()).toEqual(['fromIce', 'fromMovement', 'fromRunStart', 'fromServer']);
   });
 });
 

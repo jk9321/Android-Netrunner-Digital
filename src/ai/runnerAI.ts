@@ -29,12 +29,21 @@ import './runner/ports';
 // counterValues.ts trojanHostWorth (B3b)
 const isTrojan = (code: string) => !!CARDS[code]?.runFacts?.trojan;
 /**
- * V3 (ruling 2026-11-30 07:28Z): the board a run event's run is asked on, the pre-play board with the pool the play left
- * (its play cost paid, rule 1.16.7, before its run begins). Readers of this
- * shape (RULE-SEAM-READERS): scoreMain's server prompt and its run begun, the planner's runOutcome; Window of
- * Opportunity's, prompts.ts's server prompt and the in-run readers already ask on a board after the play.
+ * V3 (ruling 2026-11-30 07:28Z): the board a run event's run is asked on, the pre-play board with the Runner as the play
+ * left it (its play cost paid, rule 1.16.7, before its run begins). R-C1 CP1 fix round F5 (exploit hunt 1; brief Rev 2b,
+ * red team R2-2): the Runner's side is the engine's post-play one (`after`), not one patched field, so the played event is
+ * out of the grip (rule 8.6.7a: placed in the play area before its cost is paid; there for the run, 8.6.5), and the walk's
+ * grip (its flatline test, 10.4.4, and its damage mark) is the grip the run has. Kept from `state`: the clicks (the run's
+ * click is the run's own, V3's convention) and the stack (the deciding view's: the Runner does not know its order).
+ * Readers of this shape (RULE-SEAM-READERS): scoreMain's server prompt and its run begun, the planner's runOutcome; Window
+ * of Opportunity's, prompts.ts's server prompt and the in-run readers already ask on a board after the play.
  */
-const paidBoard = (state: GameState, credits: number): GameState => ({ ...state, runner: { ...state.runner, credits: Math.max(0, credits) } });
+const paidBoard = (state: GameState, after: GameState): GameState => ({ ...state, runner: { ...after.runner, clicks: state.runner.clicks, stack: state.runner.stack } });
+/** A card the play took out of the grip, `before` to `after` (the planner's run event played), if one. */
+const playedFrom = (before: GameState, after: GameState): boolean => {
+  const left = new Set(after.runner.grip.map(c => c.instanceId));
+  return before.runner.grip.some(c => !left.has(c.instanceId));
+};
 
 /**
  * Rule-based Runner: builds economy, installs icebreakers for the ice
@@ -169,7 +178,7 @@ export class HeuristicRunnerAI implements Agent {
       state,
       'runner',
       ranked,
-      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runWorth: (s, id, code) => runWorth(s, id, code ? { ...runEventOptions(code, s), ...options } : options), runCredits: (s, id, code) => fencedRunCredits(s, id, code ? runEventOptions(code, s) : {}), runOutcome: (s, id, code, onto) => runOutcome(code && onto && onto.runner.credits < s.runner.credits ? paidBoard(s, onto.runner.credits) : s, id, code ? { ...runEventOptions(code, s), ...options } : options, onto), memory: this.planMemory, known: this.memory },
+      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runWorth: (s, id, code) => runWorth(s, id, code ? { ...runEventOptions(code, s), ...options } : options), runCredits: (s, id, code) => fencedRunCredits(s, id, code ? runEventOptions(code, s) : {}), runOutcome: (s, id, code, onto) => runOutcome(code && onto && (onto.runner.credits < s.runner.credits || playedFrom(s, onto)) ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s), ...options } : options, onto), memory: this.planMemory, known: this.memory },
       this.synergy,
     );
   }
@@ -279,7 +288,9 @@ export class HeuristicRunnerAI implements Agent {
     // pool after the play), so neither the line nor the access's purse spends the credits the play took; their price
     // stays spendCost's below, once. The rest is the pre-play board the planning ask reads (its click is the run's own).
     // The walk's readers only: the fenced path (runScore, tracker R-140) asks on the pre-play board, as it did
-    const paidView = paid > 0 && walkReads('ranking') ? paidBoard(view, after.runner.credits) : view;
+    // F5 (brief Rev 2b, R2-1): a run event played, free or not (Transfer of Wealth, Jailbreak), or a paid ability
+    const played = action.type === 'PLAY_OPERATION_OR_EVENT';
+    const paidView = (paid > 0 || played) && walkReads('ranking') ? paidBoard(view, after) : view;
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
       const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory, wary: this.synergy && tuning.wary };
       const best = bestServer(paidView, prompt.options.map(o => o.id), () => options).worth; // reader 1, the best alone (C6)

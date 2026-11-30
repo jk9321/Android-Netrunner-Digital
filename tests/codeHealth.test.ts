@@ -666,6 +666,7 @@ describe('AI code health (audit guards)', () => {
       'runner/runLine.ts': "the Runner's reading and its question (R-C1 W1 commit 2), read in play through runner/read.ts and runner/inRun.ts (W2)",
       'runner/walkView.ts': "the Runner-view gathering (searchIce on the open ice; R-C1 W1 commit 2)",
       'runs.ts': "the one approach-toll collector (walk/tolls.ts, R-C1 W2 R-139): the Runner's run prices read the tolls the walk reads",
+      'runner/read.ts': "the run-credit card filter (walk/runCredits.ts, R-C1 CP1 fix round F3): the playout takes the line's spend off the cards the gathering counted",
     };
     const found = Object.keys(graph).filter(f => !f.startsWith('walk/') && graph[f].some(d => d.startsWith('walk/')));
     expect(found.filter(f => !(f in READERS)), 'a new reader of the traversal: list it with its reason (both coordinators review src/ai/walk)').toEqual([]);
@@ -1230,11 +1231,16 @@ describe('AI code health (audit guards)', () => {
   // first), trashNetNoPurse (the fenced path as it was), serverWorth's root loop; walkWorth.ts the purse's fund): corp/ 3,473, walk/ 1,144, src/ai 20,549
   // Then + 15 (V3, the run-event purse, ruling 2026-11-30 07:28Z: runnerAI.ts paidBoard, a run event's run asked with its
   // cost paid, the walk's readers only; walkWorth.ts the success credits in the access's pool): corp/ 3,473, walk/ 1,144, src/ai 20,564
-  it('keeps src/ai/corp at or under 3,473 lines, src/ai/walk at or under 1,144 and src/ai at or under 20,564 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3)', () => {
+  // Then + 150 (R-C1 CP1 fix round, brief rc1-cp1-fix-round.md rev 2b: F1 the toll step fits what the toll does,
+  // walkTranslate.ts; F2 the walk's start at the server, traversal.ts fromServer and walkView.ts; F3 the playout takes the
+  // cards' spend off them, runner/read.ts, with the one run-credit card filter moved to walk/runCredits.ts (corp/hold.ts + 1,
+  // its import); F4 the memo keys, runLine.ts and walkWorth.ts; F5 runnerAI.ts paidBoard; F6 inRun.ts inRunOptions):
+  // corp/ 3,474, walk/ 1,170, src/ai 20,714
+  it('keeps src/ai/corp at or under 3,474 lines, src/ai/walk at or under 1,170 and src/ai at or under 20,714 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
-    const CORP_CAP = 3473;
-    const WALK_CAP = 1144;
-    const AI_CAP = 20564;
+    const CORP_CAP = 3474;
+    const WALK_CAP = 1170;
+    const AI_CAP = 20714;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

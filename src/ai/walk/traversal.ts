@@ -482,6 +482,16 @@ export class Traversal<V, S extends WalkState = WalkState> {
   }
 
   /**
+   * The first target's run under way at its server's approach (R-C1 CP1 fix round F2, audit AI-WALK-JACK-AT-SERVER): the
+   * approach has begun (6.9.4e's rez window, 6.9.4g's tolls), so the Movement Phase's jack-out window is behind it (6.9.4c;
+   * 6.1.5b's "before approaching the server" is over): the tolls still ahead, then the breach. `approach(pos < 0)` keeps
+   * 6.1.5b's jack-out for a run that has not yet approached (a run from its start, a later run).
+   */
+  fromServer(ws: S): V {
+    return this.atServer(ws, 0, 0);
+  }
+
+  /**
    * The first target's run under way in a Movement Phase after the ice `after` (R-C1 W1): the Runner may jack out there
    * (6.9.4c) where the reading jacks out, else it moves on to the ice at `pos` (or the server, -1).
    */

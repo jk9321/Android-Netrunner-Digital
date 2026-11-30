@@ -11,6 +11,7 @@ import { TurnFrom, counterCredits, hosted, nextTurn, runnerEarnings } from '../n
 import { FAIL, Traversal, lends, lose, searchIce, searchTarget } from '../walk/traversal';
 import { registerGathering } from '../walk/gathering';
 import { serverApproachTolls } from '../walk/tolls';
+import { runCreditKind } from '../walk/runCredits';
 import type { BypassCard, Lender, LineStep, Reading, RigFacts, RunBegin, SearchIce, SearchTarget, WalkBoard, WalkIce, WalkPlan, WalkState, WalkTarget } from '../walk/traversal';
 // The walk's state and search types, its lender rule and searchTarget moved to src/ai/walk/traversal.ts (R-C1 W1 commit 0);
 // re-exported, so this module's readers (tests/holdWalkReference.test.ts, the scripts that import corp/hold by name) are unchanged
@@ -548,8 +549,8 @@ function runCredits(state: GameState, start: WalkStart): { hosted: number; steal
     const pool = run.poolLocked ? 0 : state.runner.credits;
     return { hosted: availableCredits(state, 'runner') - pool - run.bonusCredits - (run.badPublicityCredits ?? 0) - stealth, stealth };
   }
-  const sum = (f: (c: CardInstance, stealth: boolean) => boolean) => start.rig.filter(c => f(c, /stealth/i.test(cardDef(c).keywords ?? ''))).reduce((n, c) => n + counters(c, 'credit'), 0);
-  return { hosted: sum((c, stealth) => !stealth && !!getCardScript(c.cardCode)?.paysDuringRuns), stealth: sum((_, stealth) => stealth) };
+  const sum = (kind: 'hosted' | 'stealth') => start.rig.filter(c => runCreditKind(c) === kind).reduce((n, c) => n + counters(c, 'credit'), 0);
+  return { hosted: sum('hosted'), stealth: sum('stealth') };
 }
 
 /** The rig indexes the run under way trashes as it ends (trashAtRunEnd: Mayfly used, "When this run ends, trash this program"): a later use costs no second trash (W2 bar 6). */

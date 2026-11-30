@@ -26,8 +26,9 @@ import { searchIce } from '../walk/traversal';
 import { corpCanRez } from './walkWorth';
 import type { SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkState } from '../walk/traversal';
 
-/** Where the question starts: the run's start (planning, 6.9.1), or the live run's position (S6). */
-export type Entry = { kind: 'start' } | { kind: 'ice'; pos: number } | { kind: 'movement'; pos: number; after: string };
+/** Where the question starts: the run's start (planning, 6.9.1), or the live run's position (S6): at an ice, in a Movement
+ * Phase, or at the server with its approach under way (6.9.4e-g, past the jack-out window: no jack-out, F2). */
+export type Entry = { kind: 'start' } | { kind: 'ice'; pos: number } | { kind: 'movement'; pos: number; after: string } | { kind: 'server'; pos: -1 };
 
 /** Why the question is not asked of a board (the count names each). */
 export type Refusal = 'midResolution' | 'prompt' | 'otherServer' | 'past' | 'over';
@@ -132,7 +133,10 @@ function standing(state: GameState, server: string): Entry | Refusal {
   if (run.breached || run.isSuccessful || run.phase === 'access' || (run.phase === 'approach_server' && !atServer)) return 'past';
   const sv = state.corp.servers[server];
   if (!sv || run.phase === 'complete') return 'past';
-  if (atServer) return { kind: 'ice', pos: -1 };
+  // The approach to the server under way (the engine's approach_server phase: 6.9.4e's rez window or 6.9.4g's tolls), past
+  // the Movement Phase's jack-out window (6.9.4c, 6.1.5b): the walk starts there (Traversal.fromServer), with no jack-out
+  // (R-C1 CP1 fix round F2; brief Rev 1 M3)
+  if (atServer) return { kind: 'server', pos: -1 };
   if (run.phase === 'movement' || run.positionEmpty) {
     // From the Movement Phase or an empty position (6.2.4, 6.2.6b): the next ice inward; the jack-out window is open in
     // the Movement Phase (6.9.4c)

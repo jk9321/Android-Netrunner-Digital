@@ -1,5 +1,7 @@
-import type { GameState } from '../../core';
-import { runClick, runCreditSpend, runScore, runShortfall, type RunOptions } from '../runs';
+import type { CardInstance, GameState } from '../../core';
+import { counters } from '../../core/engine/cardEffects';
+import { runCreditKind } from '../walk/runCredits';
+import { runClick, runCreditSpend, runScore, runShortfall, spendCost, type RunOptions } from '../runs';
 import { walkReads } from './callers';
 import { runLine } from './runLine';
 
@@ -110,6 +112,38 @@ export function shortfall(state: GameState, server: string, cap = MAX_POOL): num
 }
 
 /**
+ * CP1 fix round F3 (audit AI-W2-OUTCOME-HOSTED-FREE; ruling 2026-11-30 10:22Z): the credits the line spent from cards come
+ * off the cards that held them, as the walk's first state counts them (walk/runCredits.ts runCreditKind, the gathering's
+ * own filter): `stealth` from stealth cards, `hosted` from the other cards whose hosted credits pay during runs, each in
+ * rig order (programs,
+ * hardware, resources; which card of a kind pays first is the engine's split, not the walk's, so the order is a choice
+ * that keeps the sum). Unlike a run event's fund (it does not outlive the run, 10.6.3b), they stay on the board, so the
+ * board carries them and the playout's leaf prices them. Returns the rig and what could not be taken off (a card the walk
+ * counted that `onto` does not hold).
+ */
+function spendFromCards(rig: CardInstance[][], hosted: number, stealth: number): { rig: CardInstance[][]; left: number } {
+  let h = Math.max(0, hosted);
+  let st = Math.max(0, stealth);
+  const out = rig.map(list =>
+    list.map(c => {
+      const have = counters(c, 'credit');
+      if (have <= 0 || (h <= 0 && st <= 0)) return c;
+      const kind = runCreditKind(c);
+      let n = 0;
+      if (kind === 'stealth') {
+        n = Math.min(have, st);
+        st -= n;
+      } else if (kind === 'hosted') {
+        n = Math.min(have, h);
+        h -= n;
+      }
+      return n > 0 ? { ...c, tokens: { ...c.tokens, credit: have - n } } : c;
+    }),
+  );
+  return { rig: out, left: h + st };
+}
+
+/**
  * Reader 4 (the planner's playout, S8): a run on `server` asked from `state` (the board before its click), its end put on
  * `onto` (`state` for a plain run; for a run event, the board after the card is played and its run begun). Each quantity
  * is priced once: the board carries what the line left (the pool, the clicks, the grip and the hand size after core
@@ -125,8 +159,16 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   if (a.refused || !a.end || !a.parts || a.startClicks === undefined || !Number.isFinite(a.worth)) return null;
   const e = a.end;
   const p = a.parts;
-  const worth = a.worth + p.money + p.damage + p.tags + p.counters + p.lostCards;
-  const r = onto.runner;
+  // The money part is the pool's, the cards' and the unknown ice's credits in one spendCost (walkWorth.ts endParts); the
+  // board carries the pool's and the cards' (F3), so the worth gives it back, less what the cards could not carry
+  const fromCards = a.startCards ? { hosted: a.startCards.hosted - a.end.hosted, stealth: a.startCards.stealth - a.end.stealth } : { hosted: 0, stealth: 0 };
+  const r0 = onto.runner;
+  const cards = spendFromCards([r0.rig.programs, r0.rig.hardware, r0.rig.resources], fromCards.hosted, fromCards.stealth);
+  const total = fromCards.hosted + fromCards.stealth + state.runner.credits - a.end.pool;
+  const unwritten = cards.left > 0 && total > 0 ? spendCost(state, total) - spendCost(state, Math.max(0, total - cards.left)) : 0;
+  const worth = a.worth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards;
+  const [programs, hardware, resources] = cards.rig;
+  const r = { ...r0, rig: { ...r0.rig, programs, hardware, resources } };
   const was = state.runner;
   const gone = new Set(e.gone.filter(i => !e.bounced.includes(i)).map(i => a.rig[i]));
   const back = new Set(e.bounced.map(i => a.rig[i]));
