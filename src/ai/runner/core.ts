@@ -4,7 +4,7 @@ import type { RunnerMemory } from '../runs';
 import { inDecision } from '../handValues';
 import { logNudge } from '../synergy';
 import { runAction } from './run';
-import { type LineHolder, walkPromptStep, walkRunAction } from './inRun';
+import { type LineHolder, holdRunLine, walkPromptStep, walkRunAction } from './inRun';
 
 /**
  * R-B B1 (runner-rework briefs/b1-core.md rev 1): the Runner's order of questions, one function for every caller, as
@@ -98,6 +98,8 @@ function decide(state: GameState, ctx: RunnerContext): GameAction {
   };
   if (pick.note) ctx.note(pick.action);
   if (pick.log && ctx.debug) logNudge(state, 'runner', pick.action);
+  // The run picked: its line held for a prompt before its first decision (runner/inRun.ts holdRunLine)
+  if (pick.action.type === 'INITIATE_RUN') holdRunLine(state, pick.action.targetServerId, ctx.memory, ctx.wary, ctx.walkLine);
   return pick.action;
 }
 

@@ -164,7 +164,8 @@ function promptStep(state: GameState, at: LineAt, list: { a: GameAction; d: Did 
       case 'break':
         return s.ice === ice;
       case 'trashForCost':
-        return !ice;
+        // The run-begin trash's own prompt (Knickknack O'Brian's), not another card's run-begin prompt (Methuselah's)
+        return !ice && !!prompt && 'source' in prompt && !!CARDS[prompt.source.cardCode]?.holdFacts?.firstRunTrashForCost;
       default:
         return false;
     }

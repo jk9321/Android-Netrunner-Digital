@@ -69,6 +69,19 @@ export function walkRunAction(state: GameState, legal: GameAction[], memory: Run
 }
 
 /**
+ * The run the Runner picks has its line held (W2, the Runner rework ruling 2026-11-30 02:11Z: one owner of a run-begin
+ * choice): a Runner prompt before the run's first decision, where the walk is not asked (a prompt open: Knickknack
+ * O'Brian's run-begin trash), is answered by reader 3 from this line's step, not by a second price (the card's own answer).
+ * Asked as the in-run readers ask (the run under way's riders come with the run), keyed as the run will be.
+ */
+export function holdRunLine(state: GameState, server: string, memory: RunnerMemory | undefined, wary: boolean, holder?: LineHolder): void {
+  if (!holder || !walkReads('run')) return;
+  const a = runLine(state, server, { memory, wary });
+  if (a.refused) return;
+  holder.last = { key: `${state.turnNumber}|${state.runsThisTurn.length + 1}|${server}`, at: { line: a.line, rig: a.rig, plans: a.plans } };
+}
+
+/**
  * Reader 3, the line's step: a Runner prompt in the run under way (before its breach) answered by the walk's step for it,
  * from the walk asked here (an approach toll at the server) or the line last asked in this run; undefined when the line
  * has no step for it (prompts.ts then prices each answer's board, S4a) or on the fenced path.

@@ -224,6 +224,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Not a copy:** `AGENDA_CLICK` is V16 (a different quantity: what an advancing click could have built).
 - **Readers:** `clickPrice` (`src/ai/evaluate.ts:486`), `clickPrice` (`src/ai/runs.ts:485`).
 - **Seam, tracker R-147 (R-C1 W2 bar 9, the Runner rework ruling 2026-11-30 00:14Z; CP2):** two prices of a click in the Runner's ranking. A run is ranked at the walk's worth (`rankRuns` (`src/ai/runner/read.ts:54`): `runClick`, the reply not read) and every other action at evaluate's move with the reply read (`rankMainActions` (`src/ai/runnerAI.ts:171`)), so a run worth only its click outranked a credit at 0 credits (batch deal 2871). W2 stops offering a run worth no more than its click; the two scales stay until CP2. Count of boards where a run worth at most 0 ranks first over a non-run action: bar 9's rerun (w2-behaviour, `firstRunNoGain`).
+- **Run-begin trash (Knickknack O'Brian), one owner (R-C1 W2, the Runner rework ruling 2026-11-30 02:11Z):** which card the run's first-run trash takes, or none, is the walk's (`runBegins`'s trashForCost step in the run's line). The picked run's line is held (`holdRunLine` (`src/ai/runner/inRun.ts:77`)), so the prompt, where the walk refuses with a prompt open, is answered from that step by reader 3 (`walkPromptStep` (`src/ai/runner/inRun.ts:89`)); the card's own answer (`cards/elevation.ts` promptAnswer) is the fenced path's. Bar 6's `runBegin` class counts an answer against the line.
 - **Caches, context:** `clickCache` (`src/ai/handValues.ts:352`): by position (F3, 2026-11-26: valueModel `stateEntries`, the map on the GameState object; inner key frameKeys().pricing, side and pricing `frameKeys().context`). Before, a key of game, turn, clicks, credits, the hand's ids and the board fingerprint let 8,404 of 262k checked hits through from another board (count `netrunner-ai/cache-keys/count-note.md`, table A); byState x1.018 Corp, x1.038 Runner, 9 decisions changed in 84,723. Context: `plan.clickByPlay`, the pricing key.
 
 ### V3. A hand (a card in HQ, a card in the grip)
@@ -459,7 +460,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 27 |
 | other copy lines, by kind (not counted) | reader 8, gone 4, dead 1, recorded 1, not comparable 6, inside owner 2 |
 | valuation exports with no reader (allow-list) | 6 |
-| lines of src/ai | 20379 |
+| lines of src/ai | 20395 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 3, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0.
 <!-- valuation:end -->

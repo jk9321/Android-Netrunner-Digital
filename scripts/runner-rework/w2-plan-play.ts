@@ -23,6 +23,10 @@
  *   (worth: the step's board terms plus the run term from the board it leaves, as reader 3 prices an answer; RUN_TERM_ONLY=1
  *   reads the run term alone, the first reading)
  * Unrezzed ice met, then rezzed (the second class): the run is counted from the re-plan after the rez.
+ * runBegin (the Runner rework ruling 2026-11-30 02:11Z): the answer at a run-begin trash prompt (a firstRunTrashForCost
+ * card: Knickknack O'Brian) against the run's line at its click (the walk asked before the run, its trashForCost step):
+ * `runBegin:same`, `runBegin:differs` (sampled), `runBegin:noStep` (the line had no step for it). The plan above is asked
+ * at the run's first decision the walk answers, after this prompt, so it never saw this step (bar 6 hid 1001 and 1471).
  * Also: reader 3's run term past its bound (inRunStats.deep, "today's" 0.8 term) and the in-run readers' refusals and
  * gaps, per pool.
  *
@@ -45,6 +49,7 @@ import { runLine } from '../../src/ai/runner/runLine';
 import { gatherRun } from '../../src/ai/runner/walkView';
 import { translate, type LineAt } from '../../src/ai/runner/walkTranslate';
 import { simulate, walkStepTerms } from '../../src/ai/prompts';
+import { CARDS } from '../../src/ai/cards';
 
 for (const kv of `${process.env.ARGS ?? ''} ${process.argv.slice(2).join(' ')}`.split(/\s+/).filter(x => x.includes('='))) {
   const [k, v] = kv.split('=');
@@ -161,6 +166,8 @@ function playDeal(pool: string, d: Deal) {
   const runner: any = createAgent('runner', 'normal');
   const g = new GameRunner(createInitialGameState(deckGameSetup(d.seed, c, r)), { runner, corp: createAgent('corp', 'normal') });
   let plan: Plan | null = null;
+  // The run's line at its click: its run-begin trash step (the card's instance id, null for none; undefined: no step)
+  let begin: { key: string; card: string | null | undefined } | null = null;
   const before = { ...rows };
   inRunStats.on = true;
   const stats0 = { ...inRunStats };
@@ -205,6 +212,8 @@ function playDeal(pool: string, d: Deal) {
       }
     }
     const corpPrompt = !!prompt && prompt.side === 'corp' && !!run;
+    const src: any = prompt && 'source' in prompt ? prompt.source : null;
+    const beginPrompt = !!run && !!prompt && prompt.side === 'runner' && src?.step === 'trash' && !!CARDS[src.cardCode]?.holdFacts?.firstRunTrashForCost && begin?.key === `${s.turnNumber}|${s.runsThisTurn.length}|${run.server}`;
     const logAt = s.log.length;
     if (!g.step()) break;
     const took = g.last;
@@ -212,6 +221,19 @@ function playDeal(pool: string, d: Deal) {
     if (DUMP && TRACE && inRun && TRACE === `${s.turnNumber}:${run.server}`) dumped[String(Object.keys(dumped).length)] = s;
     if (TRACE && inRun && TRACE === `${s.turnNumber}:${run.server}`)
       out({ kind: 'trace', credits: s.runner.credits, clicks: s.runner.clicks, grip: s.runner.grip.length, prompt: (prompt as any)?.source, took, expected: expected?.action, step: JSON.stringify(expected?.step ?? null).slice(0, 200), line: JSON.stringify(plan?.at.line ?? null).slice(0, 300), log: g.state.log.slice(logAt).map(l => l.message) });
+    if (took?.type === 'INITIATE_RUN' && took.player === 'runner') {
+      const a = runLine(s, took.targetServerId, { memory: runner.memory, wary: !!runner.synergy && tuning.wary });
+      const st: any = a.refused ? undefined : a.line.find(x => x.kind === 'trashForCost');
+      begin = { key: `${s.turnNumber}|${s.runsThisTurn.length + 1}|${took.targetServerId}`, card: st ? (st.card === null ? null : a.rig[st.card]) : undefined };
+    }
+    if (beginPrompt && took?.type === 'RESOLVE_PROMPT' && begin) {
+      const ids: string[] = (took.choice as any)?.cardInstanceIds ?? [];
+      const want = begin.card;
+      const cls = want === undefined ? 'noStep' : (want === null ? ids.length === 0 : ids.length === 1 && ids[0] === want) ? 'same' : 'differs';
+      bump(`runBegin:${cls}`);
+      if (cls === 'differs' && samples.length < SAMPLES) samples.push({ runBegin: true, pool, seed: d.seed, T: s.turnNumber, server: run!.server, card: src.cardCode, took: ids, line: want, credits: s.runner.credits });
+      begin = null;
+    }
     if (corpPrompt && plan) plan.corpChoice = true;
     if (inRun && plan && expected && took) {
       if (sameAction(took, expected.action)) {

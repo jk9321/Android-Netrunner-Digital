@@ -396,3 +396,33 @@ describe('R-C1 W2 bar 9: no run that buys nothing (empty Archives, deal 2871)', 
     expect(runScore(s, 'archives')).toBeGreaterThan(-Infinity);
   });
 });
+
+// The Runner rework ruling 2026-11-30 02:11Z (the NRDB runs ending at ice, class 4): Knickknack O'Brian's run-begin trash
+// had two owners. The run's line (the ranking's walk, traversal.ts runBegins) picks the card to trash or none; at the
+// prompt itself the walk refuses (a prompt open) and no line was held, so the card's own answer (cards/elevation.ts
+// promptAnswer) decided. The picked run's line is now held (runner/inRun.ts holdRunLine) and reader 3 answers from it.
+// Boards dumped on 1d9cd72 at the run's click, with the deciding Runner's memory (NRDB deals 1001 T8, 1471 T12).
+describe('R-C1 W2: Knickknack O\'Brian\'s run-begin trash is the run\'s line (one owner)', () => {
+  const fixture = (name: string): { before: GameState; memory: [string, string][]; server: string } => JSON.parse(readFileSync(new URL(`./fixtures/w2/${name}`, import.meta.url), 'utf8'));
+  /** The deciding Runner picks the run, then answers Knickknack's prompt as the run begins. */
+  const answer = (name: string) => {
+    const f = fixture(name);
+    const agent = createAgent('runner', 'normal') as HeuristicRunnerAI;
+    for (const [k, v] of f.memory) agent.knownCards().set(k, v);
+    const run = honest(() => agent.chooseAction(structuredClone(f.before)));
+    expect(run).toEqual({ type: 'INITIATE_RUN', player: 'runner', targetServerId: f.server });
+    const at = executeAction(structuredClone(f.before), run);
+    const prompt = at.pendingPrompts[0] as { source?: { cardCode: string; step: string } } | undefined;
+    expect(prompt?.source).toMatchObject({ cardCode: '35033', step: 'trash' });
+    const got = honest(() => agent.chooseAction(at)) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>;
+    return { got, f };
+  };
+  it('1001 T8 R&D: the line breaks Flyswatter with Unity, so Unity is kept (the card\'s answer trashed it, and the run ended)', () => {
+    const { got } = answer('knick-1001-unity.json');
+    expect(got.choice).toEqual({ kind: 'effect_cards', cardInstanceIds: [] });
+  });
+  it('1471 T12 remote-2: the run was bought for the trash, so the trash is made (the card\'s answer made none, and the run bought nothing)', () => {
+    const { got } = answer('knick-1471-cataloguer.json');
+    expect(got.choice).toEqual({ kind: 'effect_cards', cardInstanceIds: ['inst-77'] });
+  });
+});
