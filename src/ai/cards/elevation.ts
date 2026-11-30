@@ -347,6 +347,7 @@ export const ELEVATION: Record<string, CardAI> = {
   '35032': { synergy: { gives: { breakers: 1 }, wants: { breakers: 1 } } },
   // “Knickknack” O’Brian
   '35033': {
+    runPriceAnswer: true,
     // Sourdough Starter: trash only a card that has stopped giving value (its loss to the rig well under the credits and
     // card it pays; prompts.ts before B3 commit 1)
     promptAnswer: ({ state, side, prompt }) => {

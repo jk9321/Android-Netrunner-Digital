@@ -71,6 +71,9 @@ export interface Outside {
  * the ice the walk passes: each unrezzed ice at rezTax's share, the wasted-credit share of the credits paid outward of
  * an unrezzed ice the Corp can rez. S-Dobrado's run takes an unrezzed outermost ice free (runBypasses' rule).
  */
+/** D4's rez policy for unknown unrezzed ice: the Corp rezzes when it can pay the least (outsidePrice; plannedFirstIce). */
+export const corpCanRez = (state: GameState, options: RunOptions): boolean => state.corp.credits >= (options.rezTax ? 4 : 1);
+
 export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOptions): Outside {
   const out: Outside = { credits: 0, lost: 0, waste: 0 };
   const sv = state.corp.servers[q.server];
@@ -85,7 +88,7 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
     out.lost += share * (price.value + unrezzedDamageRisk(state, ice));
   }
   const budget = (options.poolLocked ? 0 : runBudget(state)) + (options.bonusCredits ?? 0);
-  const canRez = state.corp.credits >= (options.rezTax ? 4 : 1);
+  const canRez = corpCanRez(state, options);
   const from = q.entry.kind === 'start' ? sv.ice.length - 1 : q.entry.pos;
   // The waste term: a second named D4 approximation (Rev 1 S4b; D2's allowed list), iceCreditNeed of the rezzed ice
   // outward of an unrezzed one the Corp can rez, per ice and not the walk's line; V8 (CP2) walks known unrezzed ice

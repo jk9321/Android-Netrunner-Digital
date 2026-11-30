@@ -23,6 +23,7 @@ import { CARDS } from '../cards';
 import type { RunOptions } from '../runs';
 import { runFirstIceUses } from '../runs';
 import { searchIce } from '../walk/traversal';
+import { corpCanRez } from './walkWorth';
 import type { SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkState } from '../walk/traversal';
 
 /** Where the question starts: the run's start (planning, 6.9.1), or the live run's position (S6). */
@@ -98,7 +99,17 @@ function plannedFirstIce(state: GameState, server: string, options: RunOptions):
   const event = options.bypassFirst ? Object.entries(CARDS).find(([, e]) => e.runFacts?.firstIce?.option === 'bypassFirst')?.[0] : undefined;
   const clock = options.alarmClock ? [...state.runner.rig.hardware, ...state.runner.rig.programs, ...state.runner.rig.resources].find(c => CARDS[c.cardCode]?.runFacts?.firstIce?.option === 'alarmClock') : undefined;
   const run = { server, eventCode: event ?? null, runEffects: clock ? [{ instanceId: clock.instanceId }] : [] } as unknown as NonNullable<GameState['activeRun']>;
-  const uses = runFirstIceUses({ ...state, activeRun: run });
+  let uses = runFirstIceUses({ ...state, activeRun: run });
+  // S-Dobrado's bypass falls on the first ice encountered, and only rezzed ice is encountered (6.9.2b-c, 6.5.8a). The
+  // walk passes an unrezzed ice unread, so with the outermost ice unrezzed and the rest rezzed (the case outsidePrice
+  // prices free) the Corp's rez decides where the bypass goes. Under D4's policy (corpCanRez, outsidePrice's own) the
+  // Corp rezzes it: it is met first and bypassed, so the walk's first encounter, the rezzed ice inside, is the run's
+  // second (its uses move down one). When the Corp cannot rez, the outer ice is passed and the bypass falls on the
+  // first rezzed ice, as the uses stand. (R-C1 W2 bar 4(c), the Runner rework ruling 2026-11-30 06:27Z.)
+  const sv = state.corp.servers[server];
+  const outer = sv?.ice[sv.ice.length - 1];
+  if (options.bypassFirst && outer && !outer.isRezzed && sv.ice.length > 1 && sv.ice.slice(0, -1).every(c => c.isRezzed) && corpCanRez(state, options))
+    uses = uses.filter(u => u.at > 1).map(u => ({ ...u, at: u.at - 1 }));
   return uses.length ? { uses, cap: Math.max(...uses.map(u => u.at)) + 1 } : undefined;
 }
 

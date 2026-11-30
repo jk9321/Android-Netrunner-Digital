@@ -128,6 +128,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   },
   // Botulus
   '30004': {
+    runPriceAnswer: true,
     // Break the worst subroutine (prompts.ts before B3 commit 1)
     promptAnswer: ({ state, side, prompt }) => {
       if (side !== 'runner' || prompt.kind !== 'effect_choice') return undefined;

@@ -426,3 +426,38 @@ describe('R-C1 W2: Knickknack O\'Brian\'s run-begin trash is the run\'s line (on
     expect(got.choice).toEqual({ kind: 'effect_cards', cardInstanceIds: ['inst-77'] });
   });
 });
+
+/**
+ * R-C1 W2 bar 4(c), NRDB 1361/1761/1861/1961: S-Dobrado (34012: "The first time you encounter a piece of ice during that
+ * run, bypass it") bypasses the first ice *encountered*, and only rezzed ice is encountered (rules 6.9.2b-c, 6.5.8a).
+ * Behind an unrezzed outermost ice, the Corp's rez decides: rezzed, it is met first and bypassed, and the rezzed ice
+ * inside is then met as it stands; left unrezzed, it is passed and the bypass falls on the ice inside. The walk reads the
+ * Corp as rezzing when it can (D4's policy, walkWorth.ts corpCanRez). Before the fix it took both ice free.
+ */
+function dobrado(corpCredits: number, ice: { code: string; rezzed: boolean }[]): GameState {
+  const s = newGame(1);
+  startRunnerTurn(s);
+  s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+  s.corp.servers.rd.ice = [];
+  for (const i of ice) installIceForTest(s, i.code, 'rd', i.rezzed);
+  s.runner.credits = 5;
+  s.corp.credits = corpCredits;
+  return s;
+}
+
+describe('R-C1 W2: S-Dobrado bypasses one ice, the first encountered (bar 4(c))', () => {
+  // Tree Line (34059), rezzed, inside; Hammer (34126), unrezzed, outermost. The Runner has no breaker.
+  const board = [{ code: '34059', rezzed: true }, { code: '34126', rezzed: false }];
+  it('the Corp can rez the outer ice: the bypass goes to it, and the rezzed Tree Line inside is met unbroken', () => {
+    const a = honest(() => runLine(dobrado(5, board), 'rd', { bypassFirst: true }));
+    expect(a.reaches).toBe(false);
+  });
+  it('the Corp cannot rez (0 credits): the outer ice is passed and the bypass falls on Tree Line, so the run gets in', () => {
+    const a = honest(() => runLine(dobrado(0, board), 'rd', { bypassFirst: true }));
+    expect(a.reaches).toBe(true);
+  });
+  it('guard: Tree Line alone is bypassed (the first ice encountered)', () => {
+    expect(honest(() => runLine(dobrado(5, [board[0]]), 'rd', { bypassFirst: true })).reaches).toBe(true);
+    expect(honest(() => runLine(dobrado(5, [board[0]]), 'rd')).reaches).toBe(false);
+  });
+});
