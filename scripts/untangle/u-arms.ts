@@ -23,7 +23,7 @@
  * Summed by scripts/untangle/u-arms-sum.mjs.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { GameAction, GameState } from '../../src/core';
 import { ALL_DECKS } from '../nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
@@ -115,9 +115,20 @@ function continuation(t: Tree, s: GameState, first: GameAction, agents: { corp: 
 }
 
 async function main() {
-  const src = await loadTree('src', makeTree(root, 'src', []));
+  // Throws the AI's catches turn into "no board" (stepCounts.ts swallowed) and the deal tripwire, per tree: part of the 0-errors bar
+  const sw: Record<string, { s: { on: boolean; failures: string[] }; d: { failures: string[] } }> = {};
+  const load = async (n: string, dir: string) => {
+    const t = await loadTree(n, dir);
+    const { swallowed } = await import(/* @vite-ignore */ join(dir, 'src/ai/stepCounts.ts'));
+    const { dealTripwire } = await import(/* @vite-ignore */ join(dir, 'src/core/engine/helpers.ts'));
+    swallowed.on = true;
+    sw[n] = { s: swallowed, d: dealTripwire };
+    return t;
+  };
+  const swN = (n: string) => sw[n].s.failures.length + sw[n].d.failures.length;
+  const src = await load('src', makeTree(root, 'src', []));
   const trees: Record<string, Tree> = {};
-  for (const n of NAMES) trees[n] = await loadTree(n, makeTree(root, n, ARMS[n]));
+  for (const n of NAMES) trees[n] = await load(n, makeTree(root, n, ARMS[n]));
   const mine = dealsOf(POOLS, DEALS).filter((_, k) => k % shards === shard);
   out({ kind: 'start', shard, shards, sources: mine.length, arms: NAMES, base: BASE, cont: CONT_ARMS, rss: Math.round(process.memoryUsage().rss / 1e6) });
   let contN = 0;
@@ -135,6 +146,9 @@ async function main() {
       const g = new src.GameRunner(src.core.createInitialGameState(src.decks.deckGameSetup(d.seed, c, r)), agents);
       const boards: any[] = [];
       let late = false;
+      const swallowedBy: Record<string, number> = {};
+      let swallowedFirst = '';
+      const srcSw0 = swN('src');
       for (let i = 0; i < MAX_STEPS && !g.state.winner; i++) {
         const s: GameState = g.state;
         let asked: any = null;
@@ -157,8 +171,13 @@ async function main() {
             t.clear();
             const corp = agentLike(t, 'corp', agents.corp);
             (globalThis as any).__u0f138n = 0;
+            const sw0 = swN(n);
             const t0 = performance.now();
             const a = corp.chooseAction(structuredClone(s));
+            if (swN(n) > sw0) {
+              swallowedBy[n] = (swallowedBy[n] ?? 0) + swN(n) - sw0;
+              swallowedFirst ||= `${n}: ${[...sw[n].s.failures, ...sw[n].d.failures].at(-1)?.slice(0, 200)}`;
+            }
             ms[n] = Math.round(performance.now() - t0);
             if (n === 'F138') fires[n] = (globalThis as any).__u0f138n;
             picks[n] = key(a);
@@ -172,11 +191,13 @@ async function main() {
               if (!picks[n] || picks[n] === base) continue;
               const full = RESULT_ALL.includes(n) || contN++ % RESULT_EVERY === 0;
               const t = trees[BASE];
+              const cs0 = swN(BASE);
               t.clear();
               const mineC = continuation(t, s, acts[BASE], agents, full);
               t.clear();
               const theirs = continuation(t, s, acts[n], agents, full);
               asked[`cont_${n}`] = { base: mineC, arm: theirs };
+              if (swN(BASE) > cs0) swallowedBy[`cont:${n}`] = (swallowedBy[`cont:${n}`] ?? 0) + swN(BASE) - cs0;
             }
           boards.push(asked);
         }
@@ -184,7 +205,7 @@ async function main() {
         // The Bp arm's pick asked on a copy equals the game's own pick (the copy of the agent's fields is faithful)
         if (asked?.bpPick) asked.played = key(g.last) === asked.bpPick ? 'same' : 'differs';
       }
-      out({ kind: 'deal', pool, seed: d.seed, T: g.state.turnNumber, winner: g.state.winner ?? null, boards, ...(late ? { late: true } : {}) });
+      out({ kind: 'deal', pool, seed: d.seed, T: g.state.turnNumber, winner: g.state.winner ?? null, boards, ...(late ? { late: true } : {}), swallowed: swallowedBy, swallowedSrc: swN('src') - srcSw0, ...(swallowedFirst ? { swallowedFirst } : {}) });
     } catch (e) {
       out({ kind: 'error', pool, seed: d.seed, error: (e as Error).stack?.slice(0, 600) });
     }
