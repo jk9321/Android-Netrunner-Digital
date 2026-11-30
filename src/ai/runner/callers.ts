@@ -16,10 +16,10 @@ import { pricing } from '../pricing';
  * decisions and prompts, a run event's server prompt), false from the second ranking on. Read only for a reply.
  *
  * The table: per caller kind, the steps at which it does NOT read the walk (it takes the fenced path, tracker R-140).
- * Empty in commit 0 (play identical). From W2 commit 2 the reply row is Jeff's B in its B+ reading (ruling 11-29 13:11Z,
- * the brief's C2): a reply sample's first ranking and the run it starts read the walk; its later rankings and runs take
- * the fenced path (tracker R-140). Bar 7's arms (A, B, C) are made by a measurement script patching the reply row's
- * text; no switch in src (the brief, bar 7).
+ * Empty in commit 0 (play identical). W2 commit 2 to untangle U1c: the reply row was Jeff's B in its B+ reading (its later
+ * rankings and runs on the fenced path, tracker R-140). Untangle U1c commit 1 (brief u1c-reply-reads-walk.md, arm C): every
+ * row is empty, so every Runner reads the walk at every step (one Runner in the reply); U1c commit 2 deletes the dispatch
+ * and the fenced path.
  */
 export type CallerKind = 'deciding' | 'rollout' | 'reply';
 
@@ -34,7 +34,7 @@ export interface Caller {
 export const callerRows: Readonly<Record<CallerKind, readonly CallerStep[]>> = Object.freeze({
   deciding: [],
   rollout: [],
-  reply: ['laterRanking', 'laterRun'],
+  reply: [],
 });
 
 /** One frozen object per (kind, first), so a decision of the same kind makes no new pricing frame (pricing.ts framed). */

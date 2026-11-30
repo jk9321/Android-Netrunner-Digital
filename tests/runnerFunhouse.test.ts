@@ -4,7 +4,6 @@ import { createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
-import { onFencedPath } from './helpers/pricing';
 
 /**
  * R-C1 W2 bar 3, added by the Runner rework coordinator (2026-11-29 18:52Z) from a player's report
@@ -130,9 +129,6 @@ describe('Funhouse: take the tag and go on, or make no run (reddit-1129 item 3, 
     expect(playTurn(board(TWIN), 'remote-9').runs).toEqual([]);
   });
 
-  // The fenced path (today's Runner, as a reply sample's later run plays it; tracker R-140), stated beside the pin
-  it("the fenced path on the untagged board: today's answer, stated (R-140)", { timeout: 60_000 }, () => {
-    const played = onFencedPath(() => playTurn(board(UNTAGGED), 'remote-9'));
-    expect(played.answers).toEqual(['end']);
-  });
+  // Untangle U1c (named, M4): "the fenced path on the untagged board: today's answer, stated (R-140)" is deleted with the
+  // fenced path (a reply sample's later run plays the walk now, as the pin above)
 });

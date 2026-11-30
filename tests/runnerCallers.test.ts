@@ -47,8 +47,8 @@ const record = <T,>(fn: () => T): T => {
 };
 
 describe('R-C1 W2: the caller kind (runner/callers.ts)', () => {
-  it("commit 2: the reply row is B+ (the sample's first ranking and its run read the walk, later ones the fenced path, R-140); deciding and rollout read it everywhere", () => {
-    expect(callerRows).toEqual({ deciding: [], rollout: [], reply: ['laterRanking', 'laterRun'] });
+  it('untangle U1c commit 1: every row is empty (arm C): every caller reads the walk at every step', () => {
+    expect(callerRows).toEqual({ deciding: [], rollout: [], reply: [] });
     expect(pricing().caller).toBeNull();
     expect(walkReads('ranking')).toBe(true);
     expect(walkReads('run')).toBe(true);
@@ -60,8 +60,8 @@ describe('R-C1 W2: the caller kind (runner/callers.ts)', () => {
         });
       }
       withPricing({ caller: callerFor('reply', first) }, () => {
-        expect(walkReads('ranking')).toBe(first);
-        expect(walkReads('run')).toBe(first);
+        expect(walkReads('ranking')).toBe(true);
+        expect(walkReads('run')).toBe(true);
       });
     }
   });

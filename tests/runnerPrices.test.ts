@@ -2,7 +2,6 @@
  * Runner AI price fixes (branch ai-runner-fixes; Runner audit 2026-11-14, /mnt/project-files/audits/2026-11-14-ai-runner/,
  * findings merged with Gemini's): each pin is one of report.md's guards or one of the merged report's bugs.
  */
-import { onFencedPath } from './helpers/pricing';
 import { continuing } from './helpers/forcedRun';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -504,18 +503,9 @@ describe('R4 breach-time extra accesses (RUNNER-BREACH-EXTRA-ACCESS; rules 7.3.5
     const pick = createAgent('runner').chooseAction(structuredClone(s));
     expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'use' } });
   });
-  it('scoreOutcome counts the rest of the run in full once the breach has begun (6.9.5b), 0.8 of it while ice is ahead', () => {
-    const s = JSON.parse(readFileSync(new URL('./fixtures/report-54-drone.json', import.meta.url), 'utf8')) as GameState;
-    const prompt = activePrompt(s)!;
-    const use = executeAction(structuredClone(s), { type: 'RESOLVE_PROMPT', player: 'runner', promptId: prompt.id, choice: { kind: 'effect_choice', optionId: 'use' } } as GameAction);
-    // R-C1 W2: today's 0.8 term, the fenced path's (tracker R-140); the walk's run term is reader 3's (runner/inRun.ts)
-    const atBreach = onFencedPath(() => asSide('runner', () => scoreOutcome(s, use, 'runner')));
-    const earlier = { ...s, activeRun: { ...s.activeRun!, phase: 'movement' as const } };
-    const beforeIce = onFencedPath(() => asSide('runner', () => scoreOutcome(earlier, use, 'runner')));
-    const rest = asSide('runner', () => runRestWorth(use));
-    expect(rest).toBeGreaterThan(0);
-    expect(atBreach - beforeIce).toBeCloseTo(0.2 * rest, 6);
-  });
+  // Untangle U1c (named, M4): 'scoreOutcome counts the rest of the run in full once the breach has begun, 0.8 of it while
+  // ice is ahead' is deleted: with ice ahead every Runner prices the rest by the walk (runner/inRun.ts runRest), so the
+  // fenced path's 0.8 against the breach's full term (tracker R-140) is read by no caller
 });
 
 describe('the rest of the run once the breach has begun (rules 7.3.4, 7.3.5)', () => {
