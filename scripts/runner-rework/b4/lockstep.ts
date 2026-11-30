@@ -400,10 +400,12 @@ function deal(pool: string, d: Deal) {
     const same = (a: Name, b: Name) => res[a].n === res[b].n && res[a].h === res[b].h && more[a] === more[b];
     const pick = (n: Name) => key(g[n].last).slice(0, 160);
     const samePick = more.base === more.branch && key(g.base.last) === key(g.branch.last);
+    // R-C1 W2 (Knickknack O'Brian's lockstep, 9e21eb0): the board's rig holds Knickknack O'Brian (35033)
+    const knick = [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources].some(c => c.cardCode === '35033');
     if (PICKS && same('base', 'control') && !same('base', 'branch') && samePick) {
-      sameAt.push({ step: i, T: s.turnNumber, side: dec?.side ?? null, kind: dec?.kind ?? null, firesAt: stepFires, pick: pick('base'), ...(MEM_DUMP && { mem: memAt }), ...(KN_DUMP && { knAt: knBefore }) });
+      sameAt.push({ step: i, T: s.turnNumber, side: dec?.side ?? null, kind: dec?.kind ?? null, firesAt: stepFires, pick: pick('base'), knick, ...(MEM_DUMP && { mem: memAt }), ...(KN_DUMP && { knAt: knBefore }) });
     } else if (FOLLOW && same('base', 'control') && !samePick && more.base && more.branch) {
-      const at: Record<string, unknown> = { step: i, T: s.turnNumber, side: dec?.side ?? null, kind: dec?.kind ?? null, firesAt: stepFires, picks: { base: pick('base'), branch: pick('branch') }, ...(MEM_DUMP && { mem: memAt }), ...(KN_DUMP && { knAt: knBefore }) };
+      const at: Record<string, unknown> = { step: i, T: s.turnNumber, side: dec?.side ?? null, kind: dec?.kind ?? null, firesAt: stepFires, picks: { base: pick('base'), branch: pick('branch') }, knick, ...(MEM_DUMP && { mem: memAt }), ...(KN_DUMP && { knAt: knBefore }) };
       // R-C1 W2 bar 4(a) (F133's count) and bar 8: the prompt a changed pick answers (its kind, the source's step and card)
       if (dec?.kind === 'prompt') {
         const p = T.base.core.activePrompt(s);
@@ -430,6 +432,7 @@ function deal(pool: string, d: Deal) {
         control: !same('base', 'control'),
         firesAt: stepFires,
         picks: { base: pick('base'), branch: pick('branch') },
+        knick,
         ...(KN_DUMP && { knAt: knDiff(g.base.state, g.branch.state) }),
       };
       break;
