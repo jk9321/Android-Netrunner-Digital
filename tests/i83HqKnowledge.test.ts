@@ -4,6 +4,8 @@ import { GameAction, GameState, KnownHandCard, actingSide, createCardInstance, c
 import { certainCounts, certainHandCards, certainInHand, revealInHand, sureCount, sureInHand, updateHandKnowledge } from '../src/core/engine/helpers';
 import { updateRdKnowledge } from '../src/core/engine/rdKnowledge';
 import { deckGameSetup } from '../src/data/decks';
+import { createAgent } from '../src/ai';
+import { hqAgendaOdds } from '../src/ai/runs';
 import { newGame } from './helpers';
 
 // I83 (issue #83; brief netrunner-ai/runner-rework/briefs/rc1-cp2-i83-hq-knowledge.md rev 1). What the Runner surely
@@ -143,5 +145,34 @@ describe('I83 the per-code readers (Corp coordinator pin 1: certainHandCards on 
       }
     }
     expect(n).toBe(Object.keys(base).length);
+  });
+});
+
+describe('I83 report-83 (issue #83): the Runner and an HQ it has seen', () => {
+  const report = JSON.parse(readFileSync('tests/fixtures/human-games/report-83.json', 'utf8'));
+  const at = (move: number): GameState => {
+    let s: GameState = createInitialGameState(deckGameSetup(report.config.seed, report.config.corpDeck, report.config.runnerDeck));
+    if (report.startStops) s = { ...s, stops: report.startStops };
+    for (const m of (report.moves as GameAction[]).slice(0, move)) s = executeAction(s, m);
+    return s;
+  };
+
+  it('T10 start: three of the five seen cards are surely there, HQ reads 0.06 not 0.15, and the Runner draws', () => {
+    const s = at(182);
+    expect(s.turnNumber).toBe(10);
+    expect(certainInHand(s, 'corp')).toEqual([]);
+    expect(sureInHand(s, 'corp', () => true)).toBe(3);
+    expect(hqAgendaOdds(s, 0.15)).toBeCloseTo(0.06, 2);
+    expect(createAgent('runner', 'normal').chooseAction(s)).toMatchObject({ type: 'DRAW_CARD' });
+  });
+
+  // Known-failing (brief rev 1 bar 1; tracker row): at T11 the HQ run is not chosen by HQ's value. The planner's line that
+  // starts with a run stops with two clicks unspent, and the leaf prices that end above the full gain-credit line (10.49
+  // against 4.79; scripts/runner-rework/i83/t11.ts). R&D's serverValue (4.57) is not what the Runner can get: its ice
+  // stops the run (runOutcome rd: no breach, -1.27). The cause is outside I83; no hand fix.
+  it.fails('T11 start: the Runner does not run the HQ it has seen (fails: the planner line end, not the HQ bound)', () => {
+    const s = at(200);
+    expect(s.turnNumber).toBe(11);
+    expect(createAgent('runner', 'normal').chooseAction(s)).not.toMatchObject({ type: 'INITIATE_RUN', targetServerId: 'hq' });
   });
 });
