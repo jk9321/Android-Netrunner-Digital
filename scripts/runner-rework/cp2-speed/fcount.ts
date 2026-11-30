@@ -86,7 +86,7 @@ function deal(t: any, decks: any[], p: string, d: any) {
   const r = decks.find(x => x.side === 'runner' && x.name === d.runnerDeck);
   const agents = { corp: t.createAgent('corp', 'normal'), runner: t.createAgent('runner', 'normal') };
   const g = new t.GameRunner(t.core.createInitialGameState(t.decks.deckGameSetup(d.seed, c, r)), agents);
-  type Opt = { strict: string; shown: string; score: number; ev: number };
+  type Opt = { strict: string; shown: string; score: number; ev: number; where?: string };
   type Open = { src: string; side: string; opts: Opt[]; ev: number; one: boolean; shownIds: Set<string> };
   const open: Open[] = [];
   const bySrc: Record<string, any> = {};
@@ -116,6 +116,22 @@ function deal(t: any, decks: any[], p: string, d: any) {
     const data = prompt?.source?.data?.cardId && token[prompt.source.data.cardId] ? token[prompt.source.data.cardId] : '';
     return JSON.stringify({ ...action, ...(ch ? { choice: ch } : {}), data });
   };
+  /** WHERE=1: each named card's zone, its position there and the zone's codes in order (why a group's copies differ). */
+  const whereOf = (s: any, action: any, prompt: any): string => {
+    const ids = new Set<string>();
+    const ch = action?.choice;
+    if (ch?.kind === 'effect_cards') ch.cardInstanceIds.forEach((id: string) => ids.add(id));
+    if (ch?.kind === 'effect_choice') for (const m of String(ch.optionId).match(/inst-\d+/g) ?? []) ids.add(m);
+    if (prompt?.source?.data?.install && typeof prompt.source.data.cardId === 'string') ids.add(prompt.source.data.cardId);
+    const zones: Record<string, any[]> = { grip: s.runner.grip, stack: s.runner.stack, heap: s.runner.heap, hq: s.corp.hq, rd: s.corp.rd };
+    return [...ids].map(id => {
+      for (const [z, list] of Object.entries(zones)) {
+        const i = list.findIndex((c: any) => c.instanceId === id);
+        if (i >= 0) return `${id} ${z}@${i} [${list.map((c: any) => c.cardCode).join(',')}]`;
+      }
+      return `${id} ?`;
+    }).join('; ');
+  };
   (globalThis as any).__f144 = {
     ev: () => {
       if (open.length) open[open.length - 1].ev++;
@@ -128,7 +144,8 @@ function deal(t: any, decks: any[], p: string, d: any) {
         return;
       }
       const ev = top.ev - top.opts.reduce((a, o) => a + o.ev, 0);
-      top.opts.push({ strict: keyOf(s, top.side, action, prompt, top.shownIds, false), shown: keyOf(s, top.side, action, prompt, top.shownIds, true), score, ev });
+      const where = process.env.WHERE ? whereOf(s, action, prompt) : undefined;
+      top.opts.push({ strict: keyOf(s, top.side, action, prompt, top.shownIds, false), shown: keyOf(s, top.side, action, prompt, top.shownIds, true), score, ev, where });
     },
     wrap: (f: () => any, state: any, side: string) => {
       const pr = t.core.activePrompt(state);
@@ -157,6 +174,7 @@ function deal(t: any, decks: any[], p: string, d: any) {
               a.saved += list.slice(1).reduce((n, x) => n + x.ev, 0);
               const diff = Math.max(...list.map(x => x.score)) - Math.min(...list.map(x => x.score));
               if (diff > 0) a.diffGroups++;
+              if (process.env.WHERE && k === 'strict' && diff > 1e-9 && a.diffGroups <= 3) out({ kind: 'where', src, side, list: list.map(x => ({ score: x.score, where: x.where })) });
               a.maxDiff = Math.max(a.maxDiff, diff);
             }
             if (groups.get(best[k])![0] !== best && groups.get(best[k])![0].score !== best.score) a.pickMoves++;
