@@ -8,7 +8,8 @@ import { type Plan, frameChecks, plan, pricing, withPricing } from './pricing';
 import { note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { builtBoard } from './boards';
-import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, guessHidden, guessRunnerView, replyBudget, runnerReply, sampledReply } from './runnerReply';
+import { certainHandCards } from '../core/engine/helpers';
+import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, guessHidden, guessRunnerView, replyBudget, runnerReply, sampledReply } from './runnerReply';
 import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
@@ -329,7 +330,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
  * tests/replyBudget.test.ts.
  */
 export function replyRounds(ai: PlannerAI, budget: ReplyBudget) {
-  const lines: { state: GameState; leaf: (state: GameState) => number }[] = [];
+  const lines: { state: GameState; leaf: (state: GameState) => number; redeal?: ReadonlySet<string> }[] = [];
   const acc: ReplyLine[] = [];
   let spent = 0;
   const drain = (open: boolean) => {
@@ -340,7 +341,7 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget) {
       for (const { line, from, count } of asks) {
         if (count <= 0) continue;
         const t = performance.now();
-        const r = ai.reply!(lines[line].state, lines[line].leaf, { range: { from, count } });
+        const r = ai.reply!(lines[line].state, lines[line].leaf, { range: { from, count }, redeal: lines[line].redeal });
         searchClock.replyMs += performance.now() - t;
         const a = acc[line];
         for (const v of r.values) a.sum += v;
@@ -355,8 +356,8 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget) {
   };
   return {
     /** Adds a played line (its index is its order of adding) and plays what the budget asks now. */
-    add(state: GameState, leaf: (state: GameState) => number): number {
-      lines.push({ state, leaf });
+    add(state: GameState, leaf: (state: GameState) => number, redeal?: ReadonlySet<string>): number {
+      lines.push({ state, leaf, redeal });
       acc.push({ sum: 0, n: 0, values: [], work: 0 });
       drain(true);
       return lines.length - 1;
@@ -590,16 +591,17 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     // Untangle U1d: the reply's samples come from the decision's budget, built here, in the decision's frame (M1)
     const budget = ai.reply ? replyBudget() : null;
     const rounds = budget && replyRounds(ai, budget);
-    const scored: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine }[] = [];
+    const scored: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine; redeal?: ReadonlySet<string> }[] = [];
     const toReply: { at: number; index: number; state: GameState; leaf: (state: GameState) => number; bonus: number }[] = [];
     for (const c of candidates) {
       const line: Line = [];
       const ends: Ends = {};
       const played = playLine(root, side, c.action, ai, line, ends, 'rule');
       // A line the reply scores is valued once the budget is done; any other now (a failed first action: -Infinity)
-      if (played && rounds && !played.state.winner) toReply.push({ at: scored.length, index: rounds.add(played.state, played.leaf), ...played });
+      const redeal = played && rounds && !played.state.winner ? redealOf(root, played.state, ends.seen) : undefined;
+      if (played && rounds && !played.state.winner) toReply.push({ at: scored.length, index: rounds.add(played.state, played.leaf, redeal), ...played });
       const value = !played ? -Infinity : rounds && !played.state.winner ? NaN : played.leaf(played.state) + played.bonus;
-      scored.push({ action: c.action, value, line, ends });
+      scored.push({ action: c.action, value, line, ends, redeal });
     }
     if (rounds) {
       const replied = rounds.close();
@@ -629,6 +631,24 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
 }
 
 /**
+ * Untangle U1d commit 3 (F138; brief rev 1 item 1): the cards a Corp line drew that the Corp can't know, which each reply
+ * sample deals again with R&D (runnerReply.ts guessHidden): the root's R&D cards now in the end's HQ, less the line's seen
+ * arrivals (fetched by name: the Corp chose them), less the root's Corp-known R&D cards (corpKnownRdSlots, read on the
+ * root's places), less the HQ cards the Runner surely knows (certainHandCards: by code and count, B4 ruling 5, so a drawn copy of a code
+ * the Runner saw in HQ stays: named limit). A drawn card the line discarded
+ * or installed keeps its identity (named limit). The Corp's own view (corpDecisionView) gets none, by construction.
+ */
+function redealOf(root: GameState, end: GameState, seen: readonly string[] | undefined): ReadonlySet<string> | undefined {
+  if (end === root || !end.corp.hq.length) return undefined;
+  const known = new Set([...corpKnownRdSlots(root)].map(i => root.corp.rd[i].instanceId));
+  const rd = new Set(root.corp.rd.map(c => c.instanceId).filter(id => !known.has(id)));
+  const out = new Set(seen ?? []);
+  for (const c of certainHandCards(end, 'corp')) out.add(c.instanceId);
+  const ids = end.corp.hq.map(c => c.instanceId).filter(id => rd.has(id) && !out.has(id));
+  return ids.length ? new Set(ids) : undefined;
+}
+
+/**
  * auditSearch's noise probe (measurement, not play; untangle U1d M2): the samples its re-sample of the rule line plays. Fixed
  * at 2, the per-line count when the probe was written (spec-search S1), so the diagnostic does not move with the budget.
  */
@@ -653,7 +673,7 @@ function auditSearch(
   state: GameState,
   side: SideCode,
   candidates: ScoredAction[],
-  scored: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine }[],
+  scored: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine; redeal?: ReadonlySet<string> }[],
   best: { action: GameAction; value: number } | null,
   ai: PlannerAI,
   synergy: boolean,
@@ -676,7 +696,7 @@ function auditSearch(
     let resample: number | null = null;
     if (ai.reply && sampledReply() && Number.isFinite(ruleValue) && ruleEnds.state && !ruleEnds.state.winner) {
       const from = scored[i]?.reply?.n ?? 0;
-      resample = num(runnerReply(ruleEnds.state, synergy, lineLeaf(side, ruleEnds.seen), { from, count: NOISE_PROBE }) + (ruleEnds.bonus ?? 0));
+      resample = num(runnerReply(ruleEnds.state, synergy, lineLeaf(side, ruleEnds.seen), { from, count: NOISE_PROBE }, scored[i]?.redeal) + (ruleEnds.bonus ?? 0));
     }
     const ruleKey = lineKey(c.action, ruleLine);
     const lines: SearchLine[] = [{ mode: 'rule', value: num(ruleValue), distinct: false }];

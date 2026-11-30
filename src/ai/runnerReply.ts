@@ -42,8 +42,11 @@ export interface ReplyRange { from: number; count: number }
 /** A reply's samples (untangle U1d): their mean, each sample's value in deal order, and the engine steps they took (`work`). */
 export interface ReplyResult { mean: number; values: number[]; work: number }
 
-/** What one reply call plays (untangle U1d, the reply hook's input): its samples; the default range when left out. */
-export interface ReplyCall { range?: ReplyRange }
+/**
+ * What one reply call plays (untangle U1d, the reply hook's input): its samples (the default range when left out), and
+ * `redeal` (commit 3, F138): the line's unseen draws, which each sample deals again with R&D (guessHidden).
+ */
+export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string> }
 
 /** One line's reply so far, its bonus left out (added once at the end): the sum and count of its samples, their values, their work. */
 export interface ReplyLine { sum: number; n: number; values: number[]; work: number }
@@ -153,7 +156,7 @@ function dealFor(state: GameState, k: number) {
  * own deal as well as its own line; now all candidates of a decision see the same guessed grip, stack and R&D order. Nothing
  * new is read: the same cards are hidden, only which guess is drawn changes.
  */
-export function guessHidden(state: GameState, k: number): GameState {
+export function guessHidden(state: GameState, k: number, redeal?: ReadonlySet<string>): GameState {
   const { rng, order, common } = dealFor(state, k);
   // plan.keepKnownHand (Gemini audit, 2026-11-01): grip cards the Corp has seen (MuslihaT, Mutual Favor) stay where they are
   const known = corpSeenGrip(state, 'reply'); // plan.oracle.grip: the whole grip
@@ -164,9 +167,17 @@ export function guessHidden(state: GameState, k: number): GameState {
   // plan.oracle.rd: the Corp knows its R&D order, so its guess keeps it; otherwise the places the Corp knows stay put
   if (corpKnowsRd()) return { ...state, rng: createRng(rng.state), runner: { ...state.runner, grip, stack }, corp: { ...state.corp, rd: [...state.corp.rd] } };
   const fixed = corpKnownRdSlots(state);
-  const rd = shuffleRdKeeping(rng, [...state.corp.rd], fixed, common);
+  // Untangle U1d commit 3 (F138; rules 10.2.2a, 4.2.3): a planner line's unseen draws (`redeal`, turnPlanner.ts redealOf)
+  // go back on top of R&D before its one shuffle and are dealt from the top again, as a draw is: each sample sees a guess
+  // of what the line drew, not the playout's one deal. No extra randomness: with plannerSeed, R&D is then the cards a
+  // line that drew nothing shuffles, so the common deal holds. Only cards still in HQ are dealt again
+  const back = redeal?.size ? state.corp.hq.filter(c => redeal.has(c.instanceId)) : [];
+  const dealt = shuffleRdKeeping(rng, [...back, ...state.corp.rd], back.length ? new Set([...fixed].map(i => i + back.length)) : fixed, common);
+  const drew = dealt.slice(0, back.length);
+  const rd = dealt.slice(back.length);
+  const hq = back.length ? state.corp.hq.map(c => (redeal!.has(c.instanceId) ? drew.shift()! : c)) : state.corp.hq;
   const rdKnownToRunner = runnerRdMemoryOnDeal(state, rd, fixed, () => nextFloat(rng));
-  return { ...state, rng: createRng(rng.state), runner: { ...state.runner, grip, stack }, corp: { ...state.corp, rd, rdKnownToRunner } };
+  return { ...state, rng: createRng(rng.state), runner: { ...state.runner, grip, stack }, corp: { ...state.corp, hq, rd, rdKnownToRunner } };
 }
 
 /**
@@ -374,8 +385,8 @@ function openAgendaLoss(state: GameState, ids: string[]): number {
 }
 
 /** Plays the Runner's next turn from the end of a Corp turn; the average of `leaf` over the samples (replySampled's mean). */
-export function runnerReply(end: GameState, synergy: boolean, leaf: (state: GameState) => number, range?: ReplyRange): number {
-  return replySampled(end, synergy, leaf, { range }).mean;
+export function runnerReply(end: GameState, synergy: boolean, leaf: (state: GameState) => number, range?: ReplyRange, redeal?: ReadonlySet<string>): number {
+  return replySampled(end, synergy, leaf, { range, redeal }).mean;
 }
 
 /**
@@ -392,7 +403,7 @@ export function replySampled(end: GameState, synergy: boolean, leaf: (state: Gam
   try {
     for (let k = range.from; k < range.from + range.count; k++) {
       const gr = new GameRunner(
-        guessHidden(end, k),
+        guessHidden(end, k, call.redeal),
         { corp: new HeuristicCorpAI({ synergy, planner: false }), runner: new HeuristicRunnerAI({ synergy, planner: false }) },
         true,
       );
