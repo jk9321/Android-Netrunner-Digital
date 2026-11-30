@@ -1,6 +1,6 @@
 // Untangle U3-del bar 1 (brief u3-quiet-overrides-deleted.md rev 1 item 5): sums a core-lockstep.ts run with
 // FOLLOW=1 CORP=1 FIRES=1 (branch = one deletion commit, BASE = its parent).
-//   node scripts/untangle/u3-lockstep-sum.mjs <dir with the shard .txt files> <kind: money|tag|veto>
+//   node scripts/untangle/u3-lockstep-sum.mjs <dir with the shard .txt files> <kind: money|tag|veto, or a list: tag,veto>
 // A changed step "fired" when the base's deciding Corp had the deleted override change its click in that step. Read:
 // the FIRST changed step of each deal must be a fired one (any other first difference is a fault to explain); later
 // changed steps are listed by cause (fired, or a follow-on: the branch's plan memory or held line after an earlier change).
@@ -8,6 +8,9 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const [dir, KIND] = process.argv.slice(2);
+const KINDS = KIND.split(',');
+const nFires = f => KINDS.reduce((n, k) => n + (f?.[k] ?? 0), 0);
+const firedHere = c => KINDS.some(k => c.fires?.base?.includes(k));
 const files = [];
 const walk = d => {
   for (const f of readdirSync(d)) {
@@ -34,7 +37,7 @@ const stops = deals.filter(d => d.diff);
 console.log(`Control or unfollowed differences (stops): ${stops.length}${stops.length ? ' -> ' + stops.slice(0, 5).map(d => `${d.pool}:${d.seed} step ${d.diff.step} ${JSON.stringify(d.diff.controlCols)}`).join('; ') : ''}`);
 for (const pool of pools) {
   const ds = deals.filter(d => d.pool === pool);
-  const fired = ds.reduce((n, d) => n + (d.fires?.[KIND] ?? 0), 0);
+  const fired = ds.reduce((n, d) => n + nFires(d.fires), 0);
   const corpMain = ds.reduce((n, d) => n + (d.ms?.base?.corp?.length ?? 0), 0);
   let changed = 0, firstFired = 0, firstOther = 0, chFired = 0, chFollow = 0, dealsChanged = 0, firedUnchanged = 0;
   const others = [];
@@ -45,10 +48,10 @@ for (const pool of pools) {
     const ch = d.changed ?? [];
     changed += ch.length;
     if (ch.length) dealsChanged++;
-    const firedSteps = ch.filter(c => c.fires?.base?.includes(KIND)).length;
-    firedUnchanged += Math.max(0, (d.fires?.[KIND] ?? 0) - firedSteps);
+    const firedSteps = ch.filter(firedHere).length;
+    firedUnchanged += Math.max(0, nFires(d.fires) - firedSteps);
     ch.forEach((c, i) => {
-      const f = c.fires?.base?.includes(KIND);
+      const f = firedHere(c);
       if (f) {
         chFired++;
         // rev 1 item 4: at the base's fire, the branch's look-ahead path and whether the base's pick was in its intake
@@ -83,7 +86,7 @@ for (const pool of pools) {
 if (humans.length) {
   const diffs = humans.reduce((n, h) => n + h.diffs, 0);
   const fired = humans.reduce((n, h) => n + (h.fired ?? 0), 0);
-  const f = humans.reduce((n, h) => n + (h.fires?.[KIND] ?? 0), 0);
+  const f = humans.reduce((n, h) => n + nFires(h.fires), 0);
   console.log(`\n## human files: ${humans.length}; boards that differ ${diffs}, of which at a board where base fired (any kind) ${fired}; base ${KIND} fires ${f}; stopped ${humans.filter(h => h.stopped).length}`);
   for (const h of humans.filter(h => h.diffs && h.diffs > (h.fired ?? 0))) console.log(`    ${h.src}: ${h.diffs} differ, ${h.fired ?? 0} fired; first ${JSON.stringify(h.first?.[0] ?? null).slice(0, 200)}`);
 }
