@@ -113,7 +113,7 @@ async function main() {
   const [runLine, tp, ehv, pricing, eev, evm, eiv] = em;
   E = { runLine, tp, hv: ehv, pricing, clear: () => (ehv.clearHandCaches(), eev.clearDamageThreats(), evm.clearBuildTargets?.(), eiv.clearDeckShares?.(), evm.valueLoops?.clear()) };
   const recs = { batch: JSON.parse(readFileSync('scripts/runner-rework/facts-deals-45444888753.json', 'utf8')), nrdb: JSON.parse(readFileSync('scripts/runner-rework/facts-deals-45458221138.json', 'utf8')) } as Record<string, any[]>;
-  const lines = readdirSync(DIR).filter(f => f.endsWith('.txt')).flatMap(f => readFileSync(join(DIR, f), 'utf8').split('\n').filter(l => l.startsWith('{"kind":"deal"') || l.startsWith('{"kind":"human"')).map(l => JSON.parse(l)));
+  const lines = readdirSync(DIR).filter(f => f.endsWith('.txt')).flatMap(f => readFileSync(join(DIR, f), 'utf8').split('\n').filter(l => /^\{("fault":"[^"]*",)?"kind":"(deal|human)"/.test(l)).map(l => JSON.parse(l)));
   const only = (process.env.ONLY ?? '').split(',').filter(Boolean);
   const work = lines.filter(x => !only.length || only.includes(String(x.seed ?? x.src))).filter(x => (x.kind === 'deal' ? x.changed?.length : x.diffs)).sort((a, b) => String(a.seed ?? a.src).localeCompare(String(b.seed ?? b.src)));
   const mine = work.filter((_, k) => k % shards === shard);
