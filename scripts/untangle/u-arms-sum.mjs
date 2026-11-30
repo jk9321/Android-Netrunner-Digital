@@ -29,6 +29,13 @@ const seen = new Set();
 const D = deals.filter(d => !seen.has(`${d.pool}:${d.seed}`) && seen.add(`${d.pool}:${d.seed}`));
 console.log(`shards done ${done}, deals ${D.length} (${deals.length - D.length} repeats), errors ${errors.length}, cut ${cuts.length} (late ${D.filter(d => d.late).length}); arms ${arms.join(' ')}; base ${base}; continuations ${cont.join(' ')}`);
 for (const e of errors.slice(0, 5)) console.log(`  error ${e.pool} ${e.seed}: ${e.error.split('\n')[0]}`);
+{
+  const by = {};
+  for (const d of D) for (const [k, v] of Object.entries(d.swallowed ?? {})) by[k] = (by[k] ?? 0) + v;
+  const counted = D.filter(d => d.swallowed !== undefined).length;
+  console.log(`swallowed throws (AI catches and the deal tripwire; counted on ${counted} of ${D.length} deals): playing tree ${D.reduce((a, d) => a + (d.swallowedSrc ?? 0), 0)}; per arm ${Object.keys(by).length ? Object.entries(by).map(([k, v]) => `${k} ${v}`).join(', ') : 'none'}`);
+  for (const d of D.filter(d => d.swallowedFirst).slice(0, 5)) console.log(`  swallowed ${d.pool} ${d.seed}: ${d.swallowedFirst}`);
+}
 
 const pick = (b, n) => (b.picks[n] === undefined ? undefined : b.picks[n] === '=' ? b.base : b.picks[n]);
 function ratio(rows) {
