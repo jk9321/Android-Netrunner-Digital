@@ -214,7 +214,7 @@ describe('F4, the end-board and breach memo keys carry the purse\'s parts apart 
   }
   const end = (s: GameState, over: Partial<EndBoard>): EndBoard => ({
     kind: 'breach', pool: s.runner.credits, clicks: 2, fund: 0, hosted: 0, stealth: 0, grip: s.runner.grip.length, damage: 0, core: 0, discard: 0,
-    tags: 0, virus: [], power: [], gone: [], bounced: [], noSteal: false, labels: [], corp: s.corp.credits, ...over,
+    tags: 0, virus: [], power: [], gone: [], bounced: [], noSteal: false, labels: [], corp: s.corp.credits, up: [], ...over,
   });
 
   it('the breach asked with 2 hosted credits then a fund of 2 on one board is computed twice and differs (the fund pays first, free)', () => {

@@ -16,18 +16,22 @@
  *   rig cards        runnerEffect for a card trashed (runBypasses' price of a card used up; trashedCardCost where the
  *                    entry has none), SUB_RULES' "to the grip" price for a card bounced (Lethe: a reinstall, not a loss)
  *   labels           SUB_RULES' price of each effect the walk cannot carry (knownSubroutineCost, 2 when unknown)
+ *   Corp credits     V8 (rev 1, red team S3): the Corp's credits the line moves (a rez paid, a gain), on every end, by the
+ *                    credit's owner as the Runner prices the Corp's (sideCreditValue's marginal, creditsLessCost; the
+ *                    playout's leaf prices the same credits through sideCreditValue: one owner)
  *   the breach       serverValue on the end board (its pool, tags, rig and the Corp's credits; the grip it holds; its purse
  *                    for the access's steal and trash costs, Rev 1 S2: BreachRest.purse), the
  *                    rig's extra accesses less their cost (breachAccesses), the success credits and bonus, as runScore
- *   unknown ice      today's policy, unchanged (D4): icePrice's credits and value and unrezzedDamageRisk for each unrezzed
- *                    ice ahead (rezTax's share), runScore's wasted-credit share
+ *   unknown ice      today's policy, unchanged (D4): icePrice's credits and value and unrezzedDamageRisk for each unknown
+ *                    unrezzed ice ahead (rezTax's share), runScore's wasted-credit share; a known one is walked (V8)
  * A flatline is the game lost (flatlineWorth). The no-steal breach (row 19) is worth no breach: listed for the
  * coordinator's ruling (M5), as are the discards' owner and the bounced card's.
  */
 import { CardInstance, GameState } from '../../core';
+import { hiddenFromRunner } from '../../core/engine/helpers';
 import { coreDamageWorth, damageWorth, runnerEffect } from '../effectValues';
 import { counterWorth } from '../counterValues';
-import { flatlineWorth, memo, payoutSlide } from '../valueModel';
+import { creditsLessCost, flatlineWorth, memo, payoutSlide } from '../valueModel';
 import { plan } from '../pricing';
 import { breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
 import type { RunOptions } from '../runs';
@@ -59,6 +63,8 @@ export interface EndBoard {
   /** The effects the walk cannot carry, `${ice}#${sub}|${kind}|${text}`, sorted. */
   labels: string[];
   corp: number;
+  /** V8 (rev 1, red team S2): the ice the Corp rezzed on the line (WalkState.up, sorted), rezzed on the boards after it. */
+  up: string[];
 }
 
 /** The outside price of the unknown ice ahead (D4: today's policy, unchanged), and the pool kept back for it. */
@@ -70,8 +76,9 @@ export interface Outside {
 
 /**
  * runScore's price of the unrezzed ice ahead (runs.ts runScore: `expected`, `lost`, `waste`), read here unchanged for
- * the ice the walk passes: each unrezzed ice at rezTax's share, the wasted-credit share of the credits paid outward of
- * an unrezzed ice the Corp can rez. S-Dobrado's run takes an unrezzed outermost ice free (runBypasses' rule).
+ * the ice the walk passes unread, the unknown ones (V8: one price per ice; a known one is walked, never guessed): each
+ * unknown unrezzed ice at rezTax's share, the wasted-credit share of the credits paid outward of an unknown unrezzed ice
+ * the Corp can rez. S-Dobrado's run takes an unknown unrezzed outermost ice free (runBypasses' rule).
  */
 /** D4's rez policy for unknown unrezzed ice: the Corp rezzes when it can pay the least (outsidePrice; plannedFirstIce). */
 export const corpCanRez = (state: GameState, options: RunOptions): boolean => state.corp.credits >= (options.rezTax ? 4 : 1);
@@ -95,12 +102,17 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
   const canRez = corpCanRez(state, options);
   const from = q.entry.kind === 'start' ? sv.ice.length - 1 : q.entry.pos;
   // The waste term: a second named D4 approximation (Rev 1 S4b; D2's allowed list), iceCreditNeed of the rezzed ice
-  // outward of an unrezzed one the Corp can rez, per ice and not the walk's line; V8 (CP2) walks known unrezzed ice
+  // outward of an unknown unrezzed one the Corp can rez, per ice and not the walk's line. V8 (rev 1, red team S4, rule
+  // (i)): a known unrezzed ice is walked, so it is never a waste trigger and never counts in `paidOutside` (whether it is
+  // rezzed is the line's, which a constant of the question cannot read). Named D4 approximation: on a server with a
+  // known and an unknown unrezzed ice, the walk spends the Corp's credits on the known one's rez while this guess for the
+  // unknown one reads the Corp's credits before the walk (corpCanRez, icePrice, unrezzedDamageRisk), so the Corp's money
+  // is counted for both (tests/runnerV8KnownIce.test.ts pins it)
   let paidOutside = 0;
   for (let i = from; i >= 0; i--) {
     const ice = sv.ice[i];
     if (ice.isRezzed) paidOutside += Math.min(iceCreditNeed(state, ice), budget);
-    else if (canRez && paidOutside > 0) {
+    else if (canRez && paidOutside > 0 && hiddenFromRunner(ice)) {
       const spare = budget - paidOutside;
       out.waste += paidOutside * (spare < 2 ? 0.5 : spare < 4 ? 0.25 : 0.1);
     }
@@ -175,12 +187,17 @@ export interface EndParts {
   labels: number;
   /** The unknown ice's outside price (lost and the wasted credits' spend). */
   outside: number;
+  /**
+   * V8 (rev 1, red team S3): the Corp's credits the line moved, as the Runner prices the Corp's credits (creditsLessCost,
+   * sideCreditValue's own marginal): a cost when the Corp gains, below 0 when it spends (a rez the fold makes costs the Corp).
+   */
+  corpMoney: number;
 }
 
 /** The worth of an end board: the question's constants (`state`, `q`, `options`, the outside price) and its fields only. */
 export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): number {
   const p = endParts(state, q, options, outside, pool0, e, lost, breaches);
-  return p.breach - p.money - p.clicks - p.damage - p.tags - p.counters - p.lostCards - p.labels - p.outside;
+  return p.breach - p.money - p.clicks - p.damage - p.tags - p.counters - p.lostCards - p.labels - p.outside - p.corpMoney;
 }
 
 /**
@@ -194,7 +211,7 @@ export type BreachMemo = Map<string, number>;
  * The breach memo's key: the end board's fields the breach part reads (CP1 fix round F4, audit AI-V3-MEMO-KEYS-MISS-FUND:
  * the purse's parts apart, since V3's purse prices the fund apart from the hosted and stealth credits, runs.ts purseSpend).
  */
-export const breachMemoKey = (e: EndBoard): string => `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund}|${e.hosted}|${e.stealth}`;
+export const breachMemoKey = (e: EndBoard): string => `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund}|${e.hosted}|${e.stealth}|${e.up}`;
 
 /**
  * endWorth's parts (EndParts). `lost`: grip cards the asked board lost by chance before the walk (LineOptions.lost).
@@ -219,7 +236,7 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
     const board: GameState = {
       ...state,
       runner: { ...r, credits: pool, tags: e.tags, clicks: e.clicks, rig: { ...r.rig, programs: keep(r.rig.programs), hardware: keep(r.rig.hardware), resources: keep(r.rig.resources) } },
-      corp: { ...state.corp, credits: e.corp },
+      corp: { ...state.corp, credits: e.corp, ...(e.up.length ? { servers: rezzedOn(state, e.up) } : {}) },
     };
     const extra = breachAccesses(state, id);
     // Rev 1 S2: the access reads the end board's purse (the pool and run-only credits the line left, its clicks), so the
@@ -260,7 +277,17 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
   }
   let labels = 0;
   for (const l of e.labels) labels += labelPrice(state, l);
-  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outside.lost + (outside.waste > 0 ? spendCost(state, outside.waste) : 0) };
+  const moved = first.corp - e.corp;
+  const corpMoney = moved !== 0 ? -creditsLessCost(state, 'corp', 'runner', moved) : 0;
+  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outside.lost + (outside.waste > 0 ? spendCost(state, outside.waste) : 0), corpMoney };
+}
+
+/** V8 (rev 1, red team S2): the Corp's servers with the ice of `up` rezzed (the line's rezzes; each one the Runner knows, 1.12.5). */
+export function rezzedOn(state: GameState, up: string[]): GameState['corp']['servers'] {
+  const ids = new Set(up);
+  const servers = { ...state.corp.servers };
+  for (const [id, sv] of Object.entries(servers)) if (sv.ice.some(c => ids.has(c.instanceId))) servers[id] = { ...sv, ice: sv.ice.map(c => (ids.has(c.instanceId) ? { ...c, isRezzed: true, runnerKnows: true } : c)) };
+  return servers;
 }
 
 /** A flatline (10.4.4): the game lost. */
