@@ -109,6 +109,7 @@ function onRefusal(state: any, legal: any[], kind: string, memory: any, wary: bo
   const real = distinct.length >= 2;
   P(real ? `real:${kind}` : `forced:${kind}`);
   if (!real) return;
+  sample(`real:${who}:${kind}`, { pool, seed, T: state.turnNumber, server: state.activeRun?.server, phase: state.activeRun?.phase, breached: !!state.activeRun?.breached, success: !!state.activeRun?.isSuccessful, actions: distinct.map(a => `${a.type}${a.cardInstanceId ? ':' + a.cardInstanceId : ''}`) });
   if (who === 'reply' && replyRefusals++ % REPLY_EVERY !== 0) return;
   P(`judged:${kind}`);
   busy = true;
