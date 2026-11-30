@@ -7,6 +7,9 @@
 import type { Patch } from './core-hooks';
 
 export const FAULTS: Record<string, Patch[]> = {
+  // R-C1 CP2 V8 bar 2 (not a fault, an ablation): S3's Corp-credit price kept only on ends where the Corp rezzed a known ice
+  // (`e.up`), so the lockstep against the base shows the picks V8's known ice moves apart from the Tithe / Logjam moves
+  v8RezOnlyMoney: [['ai/runner/walkWorth.ts', `  const corpMoney = moved !== 0 ? -creditsLessCost(state, 'corp', 'runner', moved) : 0;`, `  const corpMoney = moved !== 0 && e.up.length ? -creditsLessCost(state, 'corp', 'runner', moved) : 0;`]],
   // R-B B2 bar 2 (brief b2-run.md rev 1; each input shown on a unit state in tests/runnerRun.test.ts, "bar 2"):
   // a term of the ranking moved by 1e-9 (the big-hand draw's flat, read once in scoreMain)
   bigHand: [['ai/runner/terms.ts', `  bigHandDraw: 1.5,`, `  bigHandDraw: 1.5 + 1e-9,`]],
