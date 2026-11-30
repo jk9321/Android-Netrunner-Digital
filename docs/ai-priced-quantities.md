@@ -100,7 +100,7 @@ Full table with labels: `/mnt/project-files/netrunner-ai/audit-fixes/stage-b/b2-
 - `serverImportance` and the run-stopper thresholds (`importance < 6`, `>= 7`): moved unchanged, debt Stage D.
 - decideRez's legacy ice branch (`credits - cost < 2`, rezToll): moved unchanged, reached only with plan.modelRez off; goes when modelRez is folded.
 - modelRezParts' stop test: labelled duplicate, kept as the price's input.
-- prompts.ts `untaianPick` (`credits < 2`), the `credits < 4` choice, `freeRezSaving`'s affordability check: debt for D3 (prompts unchanged in Stage B).
+- prompts.ts `untaianPick` (`credits < 2`), the `credits < 4` choice: debt for D3 (prompts unchanged in Stage B). `freeRezSaving`'s affordability check: removed by F148 (issue #81; the free rez saves the rez cost whatever the Corp's credits).
 
 ## Runner
 Filled from the Runner audit (`/mnt/project-files/audits/2026-11-14-ai-runner/report.md`, beta 922dbca), branch `ai-runner-fixes`. Lines were at 922dbca; line numbers are dropped from the rows touched by ai-runner-unknowns (they drift; search the name). Recounted against the 2026-11-15 audit (`/mnt/project-files/audits/2026-11-15-ai-runner-merged/report.md`, RM-REGISTRY-RUNNER). No new Runner rule may add a computation of these rows.

@@ -1130,10 +1130,11 @@ const SYNAPSE = '35058';
 
 /**
  * plan.freeRez: an answer that rezzes ice ignoring all costs (Send a Message,
- * Unleash; rules 1.16.5c). Ice the Corp could pay for anyway would have cost
- * its rez: the free rez saves that much, where the board score only sees the
- * ice's worth go from "still to pay for" to rezzed. Ice it couldn't pay for
- * gains its whole worth on the board already. So the free rez goes to the ice
+ * Unleash; rules 1.16.5c). The free rez saves the ice's rez cost, which the
+ * Corp would otherwise pay to rez it at all, whatever its credits now (F148,
+ * issue #81: Pharos at 2 credits was declined, its saving counted as 0). The
+ * board score only sees the ice's worth go from unrezzed to rezzed (iceWorth),
+ * so the saving is the cost less that move, and the free rez goes to the ice
  * that saves the most.
  */
 export function freeRezSaving(before: GameState, after: GameState): number {
@@ -1145,7 +1146,6 @@ export function freeRezSaving(before: GameState, after: GameState): number {
       const now = after.corp.servers[server.id]?.ice.find(c => c.instanceId === ice.instanceId);
       if (!now?.isRezzed) continue;
       const cost = rezCost(before, ice);
-      if (before.corp.credits < cost) continue;
       saving += Math.max(0, cost - (iceWorth(after, now, 'corp') - iceWorth(before, ice, 'corp')));
     }
   }
