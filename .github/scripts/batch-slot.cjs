@@ -15,8 +15,8 @@
 // Any API trouble lets the run through (three errors in a row), as does a wait near the 6-hour job limit.
 // Wide runs (Jeff 2026-11-30: "if we don't have 2 ready at once could we expand them to use all 40", keeping some
 // spare for deploys and tests): a run that may go wide (WIDE_OK=1: every AI batch; an AI script with split 256) and goes
-// with no other heavy run waiting takes the room left, up to WIDE runners: CAP - SPARE - the jobs other runs hold (36
-// when alone, 20 beside a 16-runner run), never fewer than 16. With a run waiting behind it, it takes 16, as before. SPARE
+// takes the room left, up to WIDE runners: CAP - SPARE - the jobs other runs hold (36 when alone, 20 beside a 16-runner
+// run), shared evenly with the runs waiting behind it (18 each for two launched together), never fewer than 16. SPARE
 // is one CI run (ci.yml: 3 jobs side by side) and one Deploy (1 job), so a push never queues behind a shard; a build
 // already running holds its own jobs, so it needs no more on top. A deal's seed comes
 // from its pairing and game, never from its shard (scripts/corp-losses.ts), so the width does not change any result and
@@ -27,6 +27,8 @@ const CAP = 40;
 const NEED = 16;
 const WIDE = 36;
 const SPARE = 4;
+// the most a run that went with another run waiting behind it can take: an even share of the room, (CAP - SPARE) / 2
+const SHARE = Math.floor((CAP - SPARE) / 2);
 const RESERVE = 3;
 const POLL_MS = 120_000;
 const MAX_WAIT_MS = 5.5 * 3600_000;
@@ -112,15 +114,18 @@ module.exports = async ({ github, context, core }) => {
           }
           if (first) ahead = `${run.id} (${run.display_title})`;
         } else {
-          // a batch that just passed may be a wide one whose shards are not all listed yet
-          const justPassed = Date.now() - new Date(slot.completed_at).getTime() < JUST_PASSED_MS;
-          held += justPassed ? Math.max(active, WIDE) : active;
+          // a run that just passed may not list all its shards yet: count the most it can have taken. If this run was
+          // already waiting then, it took at most an even share (SHARE), else up to WIDE
+          const passedAt = new Date(slot.completed_at).getTime();
+          const justPassed = Date.now() - passedAt < JUST_PASSED_MS;
+          held += justPassed ? Math.max(active, mine.since < passedAt ? SHARE : WIDE) : active;
         }
       }
       const room = CAP - NEED - (building ? RESERVE : 0);
       const waited = Math.round((Date.now() - started) / 60_000);
       if (!ahead && held <= room) {
-        const width = process.env.WIDE_OK === '1' && waiting === 0 ? Math.max(NEED, Math.min(WIDE, CAP - SPARE - held)) : NEED;
+        // the room left, shared evenly with the runs waiting behind this one (18 + 18 for two launched together)
+        const width = process.env.WIDE_OK === '1' ? Math.max(NEED, Math.min(WIDE, Math.floor((CAP - SPARE - held) / (waiting + 1)))) : NEED;
         go(core, width);
         core.info(`Go after ${waited} min on ${width} runners: other batch jobs ${held}, room for ${room}${building ? ' (a build is running: 3 jobs kept free)' : ''}${waiting ? `, ${waiting} other runs waiting` : ''}.`);
         return;
