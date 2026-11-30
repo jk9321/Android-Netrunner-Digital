@@ -85,9 +85,14 @@ describe('R-C1 CP2 O: hosted Runner cards count only on a host that plays them',
     expect(flagged).toEqual([BLING, MADANI]);
   });
 
-  it('Read-Write Share: its facedown cards add nothing to the rig (the Runner viewer)', () => {
-    const none = runnerRigValue(shareWith([]));
-    expect(runnerRigValue(shareWith([SURE_GAMBLE, LEECH]))).toBe(none);
+  it('Read-Write Share: its facedown cards add nothing to the rig, only their count (hosts left of 4; the Runner viewer)', () => {
+    expect(runnerRigValue(shareWith([SURE_GAMBLE, LEECH]))).toBe(runnerRigValue(shareWith([LEECH, LEECH])));
+    expect(runnerRigValue(shareWith([SURE_GAMBLE]))).toBeLessThan(runnerRigValue(shareWith([])));
+    // full at its printed limit, it hosts nothing more: the rig is worth what it is without the share (rev 1 S2)
+    const full = shareWith([SURE_GAMBLE, SURE_GAMBLE, LEECH, LEECH]);
+    const without = structuredClone(full);
+    without.runner.rig.programs = without.runner.rig.programs.filter(p => p.cardCode !== READ_WRITE_SHARE);
+    expect(runnerRigValue(full)).toBe(runnerRigValue(without));
   });
 
   it('hidden info: a Corp-viewer evaluate is equal when only the facedown card on the share differs', () => {

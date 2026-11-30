@@ -11,7 +11,8 @@
  * - Knickknack O'Brian beside Principia: the combo is in the price (its plan), as in today's whole-rig difference.
  * - The report-21 T6 board of results.md section 7: what was left out was Read-Write Share's term moving when Knickknack
  *   leaves; since R-C1 CP2 O (the share's facedown cards are worth nothing in the rig) today's and the new number agree.
- * - R-C1 CP2 O rewrote the fixture (WRITE_RIG_VALUES=1): the 27 boards that moved (report-21, -52, -56) are the boards
+ * - R-C1 CP2 O rewrote the fixture twice (WRITE_RIG_VALUES=1; the hosted term, then the share's hosts left of 4): both
+ *   times the 27 boards that moved (report-21, -52, -56) are the boards
  *   with cards hosted on Read-Write Share; the Madani boards (report-39, -40, -51) did not move.
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').

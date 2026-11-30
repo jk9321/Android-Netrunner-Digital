@@ -376,7 +376,7 @@ const READ_WRITE_SHARE = '36022';
 
 /**
  * plan.readWriteFull (Jeff, bug report #8): a Read-Write Share holding its limit of 4 cards can host
- * no more, so it only takes up memory. Trash it to shuffle the 4 back into the stack (a free action).
+ * no more, so it only takes up memory. Trash it to shuffle the 4 back (free). R-C1 CP2 O: kept (L-48), the trash ranks at 0.
  */
 export function readWriteFullShuffle(state: GameState, legal: GameAction[]): GameAction | undefined {
   const full = state.runner.rig.programs.find(p => p.cardCode === READ_WRITE_SHARE && (p.hostedCards?.length ?? 0) >= 4);

@@ -220,7 +220,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Read-Write Share
   '36022': {
     // Sourdough Starter (Jeff, 2026-10-30, plan.sourdough). Jeff: park the weakest card in the grip, or one it can't afford
-    // soon (more than about two turns of credit clicks away), for a fresh draw (prompts.ts before B3 commit 1)
+    // soon (more than about two turns of credit clicks away), for a fresh draw (R-C1 CP2 O: kept, L-48, as readWriteFull)
     promptAnswer: ({ state, side, prompt }) => {
       if (side !== 'runner' || prompt.kind !== 'effect_cards' || prompt.source.step !== 'host') return undefined;
       const cards = promptCards(state, prompt.candidateIds);
@@ -229,8 +229,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     },
     synergy: { gives: { draw: 1 } },
     value: { rig: 1, draws: 1 },
-    // A card in the grip parked for a fresh draw each turn, 4 at most
-    runner: state => perTurn(state, 0.3 * cardRate(state, 'runner', 'later'), 'runner', 0, 4),
+    // A card parked for a fresh draw each turn, one a host left of its limit of 4 (R-C1 CP2 O, rev 1 S2; hosted: addRigCard)
+    runner: (state, _code, card) => perTurn(state, 0.3 * cardRate(state, 'runner', 'later'), 'runner', 0, 4 - (card?.hostedCards?.length ?? 0)),
   },
   // Sipa
   '36023': {
