@@ -66,7 +66,7 @@ permissions:
 
 jobs:
   # The slot gate (.github/scripts/batch-slot.cjs): waits, holding one job, until this run's 16 shards fit under the
-  # 20-job limit: beside the tail of the run before when nothing is building, with 3 jobs kept free when CI or Deploy runs.
+  # 40-job limit (GitHub Pro): beside the tail of the run before when nothing is building, with 3 jobs kept free when CI or Deploy runs.
   slot:
     runs-on: ubuntu-latest
     timeout-minutes: 345
