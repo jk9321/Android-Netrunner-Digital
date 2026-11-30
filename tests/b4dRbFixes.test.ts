@@ -156,18 +156,17 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
     expect(runs).toContain('remote-6');
     expect(spinDoctorLeft(end, 'remote-6')).toBe(false);
   });
-  // R-14l (R-C1, the walk's end board) replaces the stopgap owner: the run's price counts only the ice's run-ending
-  // breaks (icePrice prices Tithe's tank at 0 credits), while encounterAction breaks every subroutine priced 1 or more
-  // (src/ai/runner/run.ts must-break floor), so the trash stays priced at 2 credits and the run leaves 1 (red team RT4, D2)
-  it.fails('R-14l known failure (D2): Tithe in Flyswatter\'s place, Carmen installed: no run on remote-1 at 2 credits', () => {
+  // R-14l (R-C1, the walk's end board) replaced the stopgap owner: the walk plays the line it prices (tank Tithe's
+  // subroutine, then trash Spin Doctor with the 2 credits the line leaves). R-C1 V3 (brief rev 1 M1): the pin is the
+  // fruitless form the seed-110 and seed-217 pins use: if the Runner runs remote-1, Spin Doctor is trashed (was an it.fails
+  // on runScore, the fenced price, red team RT4, D2)
+  it('R-14l (D2): Tithe in Flyswatter\'s place, Carmen installed, 2 credits: no run on remote-1 that cannot trash', () => {
     const s = seed110(2);
     const tithe = createCardInstance(s, '30073');
     tithe.isRezzed = true;
     s.corp.servers['remote-1'].ice = [tithe];
     installProgramForTest(s, CARMEN);
-    const memory = new Map(s.corp.servers['remote-1'].root.map(c => [c.instanceId, c.cardCode]));
-    const score = inDecision(s, 'runner', () => runScore(s, 'remote-1', { memory, wary: true }));
-    expect(score === null || score <= 0).toBe(true);
+    expect(fruitless(s, 'remote-1')).toBe(false);
   });
 });
 

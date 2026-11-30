@@ -28,6 +28,13 @@ import './runner/ports';
 // The trojans are the entries with runFacts.trojan (Botulus, Tranquilizer; R-A A-move); their host's worth is
 // counterValues.ts trojanHostWorth (B3b)
 const isTrojan = (code: string) => !!CARDS[code]?.runFacts?.trojan;
+/**
+ * V3 (ruling 2026-11-30 07:28Z): the board a run event's run is asked on, the pre-play board with the pool the play left
+ * (its play cost paid, rule 1.16.7, before its run begins). Readers of this
+ * shape (RULE-SEAM-READERS): scoreMain's server prompt and its run begun, the planner's runOutcome; Window of
+ * Opportunity's, prompts.ts's server prompt and the in-run readers already ask on a board after the play.
+ */
+const paidBoard = (state: GameState, credits: number): GameState => ({ ...state, runner: { ...state.runner, credits: Math.max(0, credits) } });
 
 /**
  * Rule-based Runner: builds economy, installs icebreakers for the ice
@@ -162,7 +169,7 @@ export class HeuristicRunnerAI implements Agent {
       state,
       'runner',
       ranked,
-      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runWorth: (s, id, code) => runWorth(s, id, code ? { ...runEventOptions(code, s), ...options } : options), runCredits: (s, id, code) => fencedRunCredits(s, id, code ? runEventOptions(code, s) : {}), runOutcome: (s, id, code, onto) => runOutcome(s, id, code ? { ...runEventOptions(code, s), ...options } : options, onto), memory: this.planMemory, known: this.memory },
+      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runWorth: (s, id, code) => runWorth(s, id, code ? { ...runEventOptions(code, s), ...options } : options), runCredits: (s, id, code) => fencedRunCredits(s, id, code ? runEventOptions(code, s) : {}), runOutcome: (s, id, code, onto) => runOutcome(code && onto && onto.runner.credits < s.runner.credits ? paidBoard(s, onto.runner.credits) : s, id, code ? { ...runEventOptions(code, s), ...options } : options, onto), memory: this.planMemory, known: this.memory },
       this.synergy,
     );
   }
@@ -268,9 +275,14 @@ export class HeuristicRunnerAI implements Agent {
     const prompt = activePrompt(after);
     const cardCode = 'cardInstanceId' in action ? state.runner.grip.concat(state.runner.rig.resources, state.runner.rig.programs).find(c => c.instanceId === action.cardInstanceId)?.cardCode : undefined;
     const paid = state.runner.credits - after.runner.credits;
+    // V3 (ruling 2026-11-30 07:28Z, the run-event purse): a run event's run is asked on the board with its cost paid (the
+    // pool after the play), so neither the line nor the access's purse spends the credits the play took; their price
+    // stays spendCost's below, once. The rest is the pre-play board the planning ask reads (its click is the run's own).
+    // The walk's readers only: the fenced path (runScore, tracker R-140) asks on the pre-play board, as it did
+    const paidView = paid > 0 && walkReads('ranking') ? paidBoard(view, after.runner.credits) : view;
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
       const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory, wary: this.synergy && tuning.wary };
-      const best = bestServer(view, prompt.options.map(o => o.id), () => options).worth; // reader 1, the best alone (C6)
+      const best = bestServer(paidView, prompt.options.map(o => o.id), () => options).worth; // reader 1, the best alone (C6)
       // Jailbreak draws a card if successful (its run entry's successDraws, priced here at RATES.drawnCard)
       return best - spendCost(state, paid) + (options.successDraws ? options.successDraws * RATES.drawnCard : 0);
     }
@@ -293,7 +305,7 @@ export class HeuristicRunnerAI implements Agent {
       }
     }
     if (!state.activeRun && after.activeRun) {
-      return runWorth(view, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state), memory: this.memory, wary: this.synergy && tuning.wary }) - spendCost(state, paid) + RUNNER_TERMS.runCard;
+      return runWorth(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state), memory: this.memory, wary: this.synergy && tuning.wary }) - spendCost(state, paid) + RUNNER_TERMS.runCard;
     }
 
     // Follow our own prompts (Lie Low, Scrounge, Madani) a few steps
