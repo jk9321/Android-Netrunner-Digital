@@ -98,9 +98,13 @@ describe('the Corp trashes a tagged Sebastião’s connections (plan.tagTrashNow
  * on its turn, while Caveat Emptor is just as good next turn; and Sebastião's extra cost is one card from HQ, here a
  * spare Brân 1.0 (6 to rez, with a second copy in HQ and one already on remote-3), worth far less than a card in hand.
  * With hqTrashCost left out (Stage C7 leave-one-out) the Corp played Caveat Emptor and leaves the crew in place.
+ * Known-failing since untangle U3-del commit 2 (plan.tagFirst deleted; Jeff 2026-11-30: a quiet override is deleted, not
+ * parked; its count, u3del/bar-0-result.md: -0.12 ± 0.10 points a fire): tagFirst put the trash in place of the
+ * look-ahead's pick, and the look-ahead alone plays Caveat Emptor here. The trash comes back when the learned rounds price
+ * a tag's use (tracker: the tag's price); hqTrashCost's own choice of the card to pay is still pinned by the first block.
  */
 describe('the Corp pays Sebastião’s HQ cost with its least useful card (plan.hqTrashCost, report-22)', () => {
-  it('turn 10: trashes Arruaceiras Crew, paying a spare Brân 1.0', () => {
+  it.fails('turn 10: trashes Arruaceiras Crew, paying a spare Brân 1.0', () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/report-22-t10-trash.json', import.meta.url), 'utf8'));
     const corp = createAgent('corp', 'normal');
     const a = corp.chooseAction(s);
