@@ -37,7 +37,6 @@ export interface Diagnostics {
   replying: boolean;
   /** Hooks, called with what the site saw. */
   onReplySamples?: (values: number[]) => void;
-  onClose?: (top: { action: GameAction; first: number; value: number; samples: number }[], pick: GameAction) => void;
   onCandidates?: (side: SideCode, values: number[], actions: GameAction[]) => void;
   /** corp/core.ts playoutLine (A1, measurement): a playout step where the line played `played` instead of the order's `pick`. */
   onPlayoutLine?: (pick: GameAction | null, played: GameAction, why: string) => void;

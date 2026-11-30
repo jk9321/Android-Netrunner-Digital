@@ -8,8 +8,8 @@ import { type Plan, frameChecks, plan, pricing, withPricing } from './pricing';
 import { note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { builtBoard } from './boards';
-import { REPLY, type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, guessHidden, guessRunnerView, replyBudget, runnerReply, sampledReply } from './runnerReply';
-import { corpSeenGrip, plannerCandidates, replySamples } from './oracle';
+import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, guessHidden, guessRunnerView, replyBudget, runnerReply, sampledReply } from './runnerReply';
+import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
 import { withKnownCards } from './handValues';
@@ -613,7 +613,6 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     let best: { action: GameAction; value: number; line: Line } | null = null;
     const values = scored.map(x => x.value);
     for (const x of scored) if (!best || x.value > best.value) best = { action: x.action, value: x.value, line: x.line };
-    if (side === 'corp' && plan().replyContenders && ai.reply && sampledReply()) best = contenders(scored, side, synergy) ?? best;
     note(d => {
       d.onCandidates?.(side, values, candidates.map(c => c.action));
       if (d.onDraws) d.onDraws(state, scored.filter(x => drewFromDeck(side, root, x.ends.state)).length, scored.length, best?.action ?? null);
@@ -627,29 +626,6 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     memory.line = best.line;
     return best.action;
   });
-}
-
-/**
- * plan.replyContenders (install-worth side check, probe P2, AI Coordinator addendum 2026-11-08): the two-sample Runner
- * reply decided 3-4 of 10 of Jeff's positions, one losing sample (-1000) throwing a line out on its own. So the best two
- * candidates, after every candidate is scored on REPLY.samples, get REPLY.extra more samples each (the same new deals for
- * both: samples REPLY.samples .. REPLY.samples + REPLY.extra - 1) and the better mean over all of them is the pick, when the two are closer than
- * REPLY.contendGap (a wider gap is left to the first samples).
- */
-function contenders<T extends { action: GameAction; value: number; line: Line; ends: Ends }>(scored: T[], side: SideCode, synergy: boolean): T | null {
-  const live = scored.filter(r => Number.isFinite(r.value) && r.ends.state && !r.ends.state.winner).sort((a, b) => b.value - a.value);
-  if (live.length < 2 || live[0].value - live[1].value >= REPLY.contendGap) return null;
-  const top = live.slice(0, 2).map(r => {
-    const bonus = r.ends.bonus ?? 0;
-    const first = replySamples(REPLY.samples); // (plan.oracle.think plays more first samples)
-    const extra = runnerReply(r.ends.state!, synergy, lineLeaf(side, r.ends.seen), { from: first, count: REPLY.extra });
-    return { ...r, firstValue: r.value, samples: first + REPLY.extra, value: (first * (r.value - bonus) + REPLY.extra * extra) / (first + REPLY.extra) + bonus };
-  });
-  // A candidate outside the two (a won game, or one the extra samples can't change) keeps its value
-  const rest = scored.filter(r => !top.some(t => t.action === r.action && t.line === r.line));
-  const pick = [...top, ...rest].reduce((a, b) => (b.value > a.value ? b : a));
-  note(d => d.onClose?.(top.map(t => ({ action: t.action, first: t.firstValue, value: t.value, samples: t.samples })), pick.action));
-  return pick;
 }
 
 /**
