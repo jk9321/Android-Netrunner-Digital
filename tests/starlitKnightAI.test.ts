@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
-import { BLOCK, iceCost, iceCreditNeed, plannedSubroutines, runScore } from '../src/ai/runs';
+import { BLOCK, iceCost, iceCreditNeed, plannedSubroutines } from '../src/ai/runs';
+import { runRank } from './helpers/pricing';
 import { CARDS } from '../src/ai/cards';
 import { iceSubroutines } from '../src/core/engine/ice';
 import { installIceForTest, installProgramForTest, newGame, runIntoFirstIce, startRunnerTurn } from './helpers';
@@ -79,10 +80,10 @@ describe('Runner AI reads Starlit Knight as it will be met', () => {
     const { s } = knight(2, 4);
     const entry = CARDS[STARLIT];
     const hook = entry.gainsOnEncounter;
-    const withHook = runScore(s, 'hq');
+    const withHook = runRank(s, 'hq');
     try {
       delete entry.gainsOnEncounter;
-      expect(runScore(s, 'hq')).toBeGreaterThan(withHook);
+      expect(runRank(s, 'hq')).toBeGreaterThan(withHook);
     } finally {
       entry.gainsOnEncounter = hook;
     }

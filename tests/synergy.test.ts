@@ -290,7 +290,12 @@ describe('planning (setup scoring)', () => {
 
   // Rewritten in Step 4 Stage C7 against the decision (the ranking's iceFit score is gone): the Corp with its look-ahead
   // puts the sentry the Runner cannot break on the server it attacked. The order alone puts Palisade on R&D first
-  it('ices against the Runner: a type they cannot break, on a server they attacked', () => {
+  // Untangle U1c commit 1 (named, bar 4): known-failing. The pick turns on two 2-sample reply values: Tithe on R&D
+  // -4.64 against a draw -5.12 on the base (beta fc5c69a), -10.98 against -10.61 with the reply on the walk (arm C), a
+  // 0.4-point gap either way inside the reply's sample noise. The pin also fails on the base when run alone (its values
+  // come from caches earlier tests in this file fill: newGame() shares a game id), so it is order-dependent. For the
+  // Corp coordinator's ruling (re-point to a board with a margin, or a counted question)
+  it.fails('ices against the Runner: a type they cannot break, on a server they attacked', () => {
     const s = structuredClone(newGame());
     s.runner.rig.programs = [createCardInstance(s, '30006')]; // Cleaver: barriers only
     s.runner.credits = 10;

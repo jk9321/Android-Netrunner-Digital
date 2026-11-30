@@ -4,7 +4,7 @@ import { PAID_OUT, paidOneATurn } from '../counterValues';
 import { cardRate, CLICK, RATES } from '../valueModel';
 import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, optionalTerm, PACE, perTurn, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
-import { runClick, windowDerez } from '../runs';
+import { runClick } from '../runs';
 import { runnerPorts } from '../runnerPorts';
 import { tagCost } from '../runs';
 import { CardAI, TagUse } from './types';
@@ -543,14 +543,6 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Window of Opportunity
   '34077': {
-    runPriceAnswer: true,
-    // plan.bypass: derez the ice that costs the Runner most to get past (runs windowDerez); not a candidate: the rest of
-    // the chain answers (prompts.ts before B3 commit 1)
-    promptAnswer: ({ state, side, prompt }) => {
-      if (side !== 'runner' || !plan().bypass || prompt.kind !== 'effect_cards' || prompt.source.step !== 'derez' || !state.activeRun) return undefined;
-      const pick = windowDerez(state, state.activeRun.server)?.ice.instanceId;
-      return pick && prompt.candidateIds.includes(pick) ? { kind: 'effect_cards', cardInstanceIds: [pick] } : undefined;
-    },
     synergy: { gives: { runs: 1, install: 0.5 } },
     // A rezzed ice derezzed as the run begins, and a free-click install
     run: (): RunOptions => {
@@ -560,7 +552,7 @@ export const LIBERATION: Record<string, CardAI> = {
   // Alarm Clock
   '34078': {
     // plan.bypass: its HQ run when the turn begins, priced with the 2-click bypass of the first ice. The run itself costs
-    // no click: runScore charges one, so it comes back (prompts.ts before B3 commit 1)
+    // no click: the run's worth charges one, so it comes back (prompts.ts before B3 commit 1)
     promptAnswer: ({ state, side, prompt, memory, synergy }) => {
       if (side !== 'runner' || !plan().bypass || prompt.kind !== 'effect_choice' || prompt.source.step !== 'run') return undefined;
       const go = runnerPorts.runWorth(state, 'hq', { alarmClock: true, memory, wary: synergy && tuning.wary }) + runClick(state) > 0; // reader 1
@@ -675,9 +667,6 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Lobisomem (icebreaker)
   '34090': {
-    runPriceAnswer: true,
-    // Break every barrier subroutine the plan chose it for: the largest X offered (prompts.ts before B3 commit 1)
-    promptAnswer: ({ side, prompt }) => (side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'x' ? { kind: 'effect_choice', optionId: prompt.options[0].id } : undefined),
     synergy: { gives: { breakers: 1 } },
     // "X credits, hosted power counter: Break X barrier subroutines."
     runFacts: { breaker: { breakByCounter: { kind: 'power', fits: { subtype: 'barrier' }, creditsPerSubroutine: 1 } } },

@@ -1,7 +1,10 @@
 import type { GameState, SideCode } from '../../src/core';
 import { inDecision as decisionFrame } from '../../src/ai/handValues';
 import { asSide, withPricing } from '../../src/ai/pricing';
-import { callerFor } from '../../src/ai/runner/callers';
+import { getLegalActions, type GameAction } from '../../src/core';
+import { runAction } from '../../src/ai/runner/run';
+import { rankRuns } from '../../src/ai/runner/read';
+import type { RunOptions } from '../../src/ai/runs';
 
 /**
  * Runs `fn` the way `side`'s AI prices a decision on `state` (review item 6):
@@ -20,10 +23,21 @@ export function inPlayout<T>(state: GameState, side: SideCode, fn: () => T): T {
 }
 
 /**
- * R-C1 W2: `fn` on the Runner's fenced path (tracker R-140): today's run decisions and prompt answers (runner/run.ts,
- * prompts.ts's per-card answers), which a reply sample's later run still takes (runner/callers.ts, the reply row). A
- * Runner agent asked inside inherits the frame. A pin of today's policy is asked here; the walk's own pins are not.
+ * Untangle U1c (brief u1c-reply-reads-walk.md rev 1, M4): the in-run decision of runner/run.ts runAction, the walk's
+ * refusal fallback in every Runner (tracker F142; it was the fenced path's, R-140, which no caller takes since U1c). A pin
+ * of that policy asks it here, on the board as given, in the decision's frame, as runner/core.ts decide does after a refusal.
  */
-export function onFencedPath<T>(fn: () => T): T {
-  return withPricing({ caller: callerFor('reply', false) }, fn);
+export function fallbackRunAction(state: GameState): GameAction {
+  const legal = getLegalActions(state, 'runner');
+  return inDecision(state, 'runner', () => runAction(state, legal) ?? legal[0]);
+}
+
+/**
+ * Untangle U1c commit 2: the ranking's price of a run on `server` (runner/read.ts rankRuns, no nudge): the walk's best
+ * line's worth, or minus infinity where the run is not offered (the walk refuses, or the line gains no more than its
+ * click). The pins that read runScore (deleted with the fenced path, tracker R-140) read this: runScore's minus infinity
+ * ("no run") is the run the ranking does not offer.
+ */
+export function runRank(state: GameState, server: string, options: RunOptions = {}): number {
+  return rankRuns(state, [{ server, options, extra: 0 }])[0];
 }

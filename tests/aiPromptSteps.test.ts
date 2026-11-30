@@ -76,13 +76,13 @@ describe('AI prompt answers name real steps', () => {
     expect(wrong.map(p => `src/ai/${p.file === 'prompts.ts' ? '' : 'cards/'}${p.file}:${p.line} card ${p.code} step '${p.step}'`)).toEqual([]);
   });
 
-  // Audit 2026-11-15 TEST-AISTEP-GENERIC: some steps the AI reads by name alone, for any card ('prevent_damage',
-  // 'bypass'); a step no card declares any more would drop those answers to the default with no error.
+  // Audit 2026-11-15 TEST-AISTEP-GENERIC: some steps the AI reads by name alone, for any card ('prevent_damage'; 'bypass'
+  // was bypassSkips', deleted by untangle U1c commit 2 with the fenced path: the walk answers a bypass offer); a step no
+  // card declares any more would drop those answers to the default with no error.
   it('every step the AI reads by name is declared by at least one card', () => {
     const source = [AI_PROMPTS, ...CARD_FILES].map(f => fs.readFileSync(f, 'utf8')).join('\n');
     const named = new Set([...source.matchAll(/source\.step [!=]== '([^']+)'/g)].map(m => m[1]));
     expect(named).toContain('prevent_damage');
-    expect(named).toContain('bypass');
     const declared = new Set(scriptedCardCodes().flatMap(code => getCardScript(code)?.promptSteps ?? []));
     expect([...named].filter(step => !declared.has(step))).toEqual([]);
   });

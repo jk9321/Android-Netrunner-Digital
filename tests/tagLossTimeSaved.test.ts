@@ -34,6 +34,11 @@ vi.mock('../src/ai/corp/hold', async importOriginal => {
   const orig = await importOriginal<typeof import('../src/ai/corp/hold')>();
   return { ...orig, serverHold: (s: GameState, server: string, opts: HoldOptions) => (opts.when === 'runnerTurn' && inClock() && probe.hold++, orig.serverHold(s, server, opts)) };
 });
+// Untangle U1c commit 2: runs.ts no longer imports evaluate.ts (flatlineOdds, flatlineWorth went with the fenced path), so
+// loading src/ai first reached evaluate.ts inside the runs mock's importOriginal, where its `./runs` import is the
+// original module and the probe counted 0 (tagLoss ran 13,435 times, as on commit 1). evaluate.ts is loaded first, so its
+// import of runs.ts is the mock
+await import('../src/ai/evaluate');
 const { createAgent } = await import('../src/ai');
 const { pricing } = await import('../src/ai/pricing');
 const { clearHandCaches } = await import('../src/ai/handValues');

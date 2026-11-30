@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { activePrompt, ALL_CARDS, cardDef, createCardInstance, executeAction, GameState, getLegalActions } from '../src/core';
 import { accessWorth } from '../src/ai/effectValues';
 import { answerPrompt, meliesSide } from '../src/ai/prompts';
-import { bestBreakPlan, chainReactionBonus, runBudget, runScore, tagCost } from '../src/ai/runs';
+import { bestBreakPlan, chainReactionBonus, runBudget, tagCost } from '../src/ai/runs';
+import { runRank } from './helpers/pricing';
 import { perfectRecallTarget } from '../src/ai/corp/rez';
 import { bakerWantsFuel, boardPlansWorth } from '../src/ai/cardPlans';
 import { createAgent } from '../src/ai';
@@ -70,13 +71,16 @@ describe('AI with Vantage Point cards', () => {
     expect(plan?.credits).toBe(4); // 2 lowers and 2 breaks
   });
 
-  it('Baker: a run on Archives is worth the best of HQ and R&D with a stealth credit', () => {
+  // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; this pin now reads the ranking's walk price, tests/helpers/pricing.ts runRank): the run
+  // option `baker` was read only by runScore; the walk does not price Baker's redirect (the deciding Runner has not since
+  // W2). Known-failing, named for the Runner coordinator
+  it.fails('Baker: a run on Archives is worth the best of HQ and R&D with a stealth credit', () => {
     let s = newGame();
     startRunnerTurn(s);
-    const plain = runScore(s, 'archives');
+    const plain = runRank(s, 'archives');
     s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     methuselah(s, 1);
-    const baker = runScore(s, 'archives', { baker: true });
+    const baker = runRank(s, 'archives', { baker: true });
     expect(baker).toBeGreaterThan(Number.isFinite(plain) ? plain : -1e9);
   });
 

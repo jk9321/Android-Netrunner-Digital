@@ -212,7 +212,6 @@ const NOT_READ: Record<string, string> = {
   plan: "named by its side in the pricing key (sideOff: the switches are the same for every position in a run); leafHandByCard reads its identity, pinned by the leaves case",
   diagnostics: 'no decision reads it (diagnostics.ts writes only)',
   depth: 'how many scopes deep the frame is: read by installTop only',
-  caller: "which Runner is deciding (R-C1 W2, runner/callers.ts): read only by the caller-kind dispatch, never by a cached value (the hand-off's memo list)",
   // Not fields: the other side's leftover known slot and a leftover anchor (an earlier decision's) were in the
   // context key until B1b; a frame never holds them (the test above), so they are the only many-to-one change
 };

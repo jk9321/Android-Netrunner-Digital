@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState, getLegalActions } from '../src/core';
 import { HeuristicRunnerAI } from '../src/ai';
-import { runScore } from '../src/ai/runs';
+import { runRank } from './helpers/pricing';
 import { tuning } from '../src/ai/synergy';
 import { inDecision } from './helpers/pricing';
 
@@ -15,7 +15,7 @@ import { inDecision } from './helpers/pricing';
  * turn until the Corp decked out.
  */
 const position = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/empty-grip-runner.json', import.meta.url), 'utf8'));
-const bestRun = (s: GameState) => Math.max(...Object.keys(s.corp.servers).map(id => runScore(s, id, { wary: tuning.wary })));
+const bestRun = (s: GameState) => Math.max(...Object.keys(s.corp.servers).map(id => runRank(s, id, { wary: tuning.wary })));
 
 describe('a Runner with an empty grip still runs (plan.emptyGripRuns)', () => {
   it('some run is worth making, and the Runner makes one', () => {

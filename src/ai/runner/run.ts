@@ -146,8 +146,8 @@ function encounterAction(state: GameState, legal: GameAction[]): GameAction | un
 /**
  * Clicks to keep for the rezzed approach tolls on the server being run
  * (Manegarm Skunkworks, approachTolls: 2 each), when the credits left after the rezzed ice further in can't pay
- * all their credits instead (all or nothing: one of three toll formulas, R-10d). After R-C1 W2 read only on the fenced
- * path (tracker R-140: a reply sample's later runs; the walk's line keeps the clicks its toll answer needs).
+ * all their credits instead (all or nothing: one of three toll formulas, R-10d). Since untangle U1c read only where the
+ * walk refuses (runAction, both Runners' fallback: tracker F142; the walk's line keeps the clicks its toll answer needs).
  */
 export function approachClickReserve(state: GameState): number {
   const run = state.activeRun;

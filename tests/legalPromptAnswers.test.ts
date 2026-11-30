@@ -19,8 +19,6 @@ import { deckGameSetup } from '../src/data/decks';
 import { FUZZ_CORPS, FUZZ_RUNNERS, pairing } from '../scripts/engine-fuzz-check';
 import { markSubroutinesBroken } from '../src/core/engine/ice';
 import { cont, installCorpForTest, installIceForTest, newGame, run, scoreForTest, startRunnerTurn } from './helpers';
-import { withPricing } from '../src/ai/pricing';
-import { callerFor } from '../src/ai/runner/callers';
 
 /**
  * X-04b (2026-11-29): the AI never answers a prompt with an option it cannot pay.
@@ -174,23 +172,24 @@ describe('X-04b: answerPrompt returns a legal action on every prompt of seeded g
 
 /**
  * X-04c (red team 2): a throw from the legality check that is not an illegal action (a script bug) is noted as simulate
- * notes it (noteSwallowed) and keeps today's answer, in the net and in the Manegarm filter. A stub isLegalAction throws.
+ * notes it (noteSwallowed) and keeps today's answer, in the net (the Manegarm filter went with the fenced path, untangle
+ * U1c). A stub isLegalAction throws.
  */
 describe('X-04c: a throwing legality check keeps today\'s answer and is noted', () => {
-  it('two Manegarms, second toll at $5: the stub throws, the Runner keeps clicks, both throws are noted', () => {
+  it('two Manegarms, second toll at $5: the stub throws, the walk\'s answer is kept, the throw is noted', () => {
     const s = secondToll(5);
     stub.throwing = true;
     let a: GameAction;
     try {
-      // R-C1 W2: the Manegarm block is the fenced path's (tracker R-140; the walk prices each answer's board), reached
-      // by a reply sample's later run: asked there, so both catches are still reached
-      a = withPricing({ caller: callerFor('reply', false) }, () => answerPrompt(s, 'runner'));
+      // Untangle U1c (named, M4): the Manegarm block and its filter's catch ('Manegarm way') were the fenced path's (tracker
+      // R-140) and go with it; the walk prices each answer's board, so the net's catch ('legal answer') is the one reached
+      a = answerPrompt(s, 'runner');
     } finally {
       stub.throwing = false;
     }
-    expect(optionOf(a)).toBe('clicks'); // today's answer (main 04467f4), kept: the check could not say it is illegal
+    // The walk's answer at $5 (ends, as X-04b's pin above), kept: the check could not say it is illegal
+    expect(optionOf(a)).toBe('end');
     const noted = swallowed.failures.splice(0);
-    expect(noted).toContain('Manegarm way: TypeError: stub legality check');
     expect(noted).toContain('legal answer: TypeError: stub legality check');
   });
 });
