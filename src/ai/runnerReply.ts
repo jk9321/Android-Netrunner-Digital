@@ -48,6 +48,42 @@ export const REPLY = {
 /** Which samples a reply plays: guessHidden deals `from` .. `from + count - 1`. */
 export interface ReplyRange { from: number; count: number }
 
+/** A reply's samples (untangle U1d): their mean, each sample's value in deal order, and the engine steps they took (`work`). */
+export interface ReplyResult { mean: number; values: number[]; work: number }
+
+/** What one reply call plays (untangle U1d, the reply hook's input): its samples; the default range when left out. */
+export interface ReplyCall { range?: ReplyRange }
+
+/** One line's reply so far, its bonus left out (added once at the end): the sum and count of its samples, their values, their work. */
+export interface ReplyLine { sum: number; n: number; values: number[]; work: number }
+
+/** One ask of a budget's round: `count` more samples for line `line` (its index in the lines), dealt from sample `from`. */
+export interface ReplyAsk { line: number; from: number; count: number }
+
+/**
+ * The reply budget (untangle U1d; plan section 8's root allocation dial): the one owner of how many Runner-reply samples
+ * the Corp planner's lines get. A policy, asked with every line's samples so far, the samples spent in the decision, and
+ * `open` (more lines may still come: it is asked as each line is played, then until it is done once all are in): it
+ * returns the asks to play now, or null for none. A line it never gives a sample is scored by its leaf, without a reply
+ * (turnPlanner.ts replyRounds; a reply is never called with 0 samples). A later policy may wait for `open` false and give
+ * the leaders more from their `n` onward, or stop on a node total read from `work`.
+ */
+export interface ReplyBudget { next(lines: readonly ReplyLine[], spent: number, open: boolean): ReplyAsk[] | null }
+
+/**
+ * Today's budget (untangle U1d commit 1, Jeff 2026-11-30 15:35Z: 2 a line until the level-ups): one round, every line
+ * `perLine` samples from sample 0, as soon as it is played. `perLine` is read when the budget is built, inside the planner's decision frame:
+ * REPLY.samples (set at run time by head-to-head's REPLY_SAMPLES), THINK.samples under plan.oracle.think.
+ */
+export function replyBudget(perLine = replySamples(REPLY.samples)): ReplyBudget {
+  return {
+    next: lines => {
+      const asks = lines.flatMap((l, line) => (l.n < perLine ? [{ line, from: l.n, count: perLine - l.n }] : []));
+      return asks.length ? asks : null;
+    },
+  };
+}
+
 /** Whether the Corp planner's reply is this sampled Runner turn (corpAI.ts plan: plan.runnerReply). plan.replyContenders plays extra samples only then. */
 export function sampledReply(): boolean {
   return !!plan().runnerReply;
@@ -346,9 +382,19 @@ function openAgendaLoss(state: GameState, ids: string[]): number {
   return loss;
 }
 
-/** Plays the Runner's next turn from the end of a Corp turn; the average of `leaf` over the samples (`range`: plan.replyContenders' extra ones). */
-export function runnerReply(end: GameState, synergy: boolean, leaf: (state: GameState) => number, range: ReplyRange = { from: 0, count: replySamples(REPLY.samples) /* plan.oracle.think: more samples */ }): number {
+/** Plays the Runner's next turn from the end of a Corp turn; the average of `leaf` over the samples (replySampled's mean). */
+export function runnerReply(end: GameState, synergy: boolean, leaf: (state: GameState) => number, range?: ReplyRange): number {
+  return replySampled(end, synergy, leaf, { range }).mean;
+}
+
+/**
+ * The Runner's next turn played from the end of a Corp turn, `call.range`'s samples (default: from 0, REPLY.samples a
+ * line, THINK.samples under plan.oracle.think, read at call time), each scored by `leaf`: their mean and values.
+ */
+export function replySampled(end: GameState, synergy: boolean, leaf: (state: GameState) => number, call: ReplyCall = {}): ReplyResult {
+  const range = call.range ?? { from: 0, count: replySamples(REPLY.samples) /* plan.oracle.think: more samples */ };
   let total = 0;
+  let work = 0;
   const values: number[] = [];
   let rootBoard: number | undefined; // the reply root's board, read once, only when a sample ends the game
   const undoReply = inReply();
@@ -365,6 +411,7 @@ export function runnerReply(end: GameState, synergy: boolean, leaf: (state: Game
       const ran = new Set<string>();
       try {
         for (let i = 0; i < REPLY.maxSteps && !gr.state.winner; i++) {
+          work++;
           if (!gr.step()) break;
           const s = gr.state;
           if (s.activeRun) ran.add(s.activeRun.server);
@@ -395,5 +442,5 @@ export function runnerReply(end: GameState, synergy: boolean, leaf: (state: Game
     undoReply();
   }
   note(d => d.onReplySamples?.(values));
-  return total / range.count;
+  return { mean: total / range.count, values, work };
 }
