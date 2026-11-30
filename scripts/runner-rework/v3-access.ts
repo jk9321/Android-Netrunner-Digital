@@ -37,6 +37,7 @@
  * Each hit gets one class, the first that moves its sign back (B: the access board, the prompt's, else the hook's):
  *   f        the card's rez state changed between the run's choice and the access (F109; Corp side, parked)
  *   noSteal  the run under way can no longer steal or trash (Ansel 1.0's flag: the walk's line had no such mark)
+ *   aHidden  (trash) the view's guess for a facedown card in the root moved the card's worth (rule 10.2.2a; by design)
  *   g        one purse, several accesses (Rev 1 S4): a breach whose priced cards' costs together are more than the purse
  *            (a hit (i) there). On V3's code (its S4 hooks applied) the plan's price of each root card is the one purse's,
  *            as serverWorth spent it (the trashes it took, the steal taxes in order), and no hit is classed g: one that is
@@ -44,6 +45,8 @@
  *   a1:<short|long>:<rez|corp|root>  the purse moved with a board change the plan could not know (Rev 1 M3): trashNet or
  *            stealTax on the plan's board with B's purse agrees with the access. The shortfall and the kept-back share
  *            (outsidePrice's credits) are recorded (V8's evidence)
+ *   a1:board:<rez|corp|breach|root|rig>  the purse is not the cause, the board moved: an ice rezzed, the Corp's credits,
+ *            a root card this breach trashed first, a new root card, a card of the rig lost (the price at B agrees)
  *   a2       the purse moved with no board change: the Runner's own spend departs from its line (never excused; read)
  *   aHidden  a steal whose agenda's own additional cost the unseen tax could not know (Méliès City Luxury Line)
  *   b        the slide (Rev 1 S1: predicted 0 on the walk path, the board's credits are the end board's pool; a hit here is
@@ -232,6 +235,8 @@ interface Access {
   where: string;
   snap: any;
   prompt?: { board: any; kind: 'trash' | 'steal'; offered: boolean };
+  /** The access's log line (Follow's hook): the access is the replayed step's own when the step's log holds it. */
+  entry?: unknown;
   answer?: { trash?: boolean; alt?: boolean; steal?: boolean };
 }
 interface Run {
@@ -239,7 +244,7 @@ interface Run {
   server: string;
   kind: 'plain' | 'event' | 'forced';
   plan: Plan | null;
-  start: { ice: string; corp: number; root: Set<string> };
+  start: { ice: string; corp: number; root: Set<string>; log: number };
   accesses: Access[];
 }
 
@@ -366,11 +371,29 @@ function answerScores(board: any, memory: any, synergy: boolean): Record<string,
   });
 }
 
+/** The root of `server` on the plan's board holds another card than B's under one of B's instance ids (the view's guess). */
+const rootGuessed = (plan: any, B: any, server: string) => {
+  const real = new Map<string, string>((B.corp.servers[server]?.root ?? []).map((c: any) => [c.instanceId, c.cardCode]));
+  return (plan.corp.servers[server]?.root ?? []).some((c: any) => real.has(c.instanceId) && real.get(c.instanceId) !== c.cardCode);
+};
+/** The plan's end board with the purse `p`: the board's credits are the purse's pool (Rev 1 S1), for the a-classes' test. */
+const onPurse = (board: any, p: Purse) => ({ ...board, runner: { ...board.runner, credits: p.pool, clicks: p.clicks } });
 /** What moved the purse between the run's choice and the access (M3): a1 with the board change seen, else a2. */
 function purseCause(run: Run, B: any, act: Purse, plan: Purse): string {
   const dir = act.pool + act.runOnly < plan.pool + plan.runOnly || act.clicks < plan.clicks ? 'short' : 'long';
   const cause = rezSig(B, run.server) !== run.start.ice ? 'rez' : B.corp.credits !== run.start.corp ? 'corp' : (B.corp.servers[run.server]?.root ?? []).some((c: any) => !run.start.root.has(c.instanceId)) ? 'root' : null;
   return cause ? `a1:${dir}:${cause}` : 'a2';
+}
+/**
+ * The board moved between the plan's end board and B with the purse not the cause (B's price agrees with the access): an
+ * ice rezzed, the Corp's credits off the walk's (a rez or a paid ability), a root card the breach trashed before this
+ * access (the root loop prices each card on the breach's first board), a new root card, the rig changed (a card lost).
+ */
+function boardCause(run: Run, plan: any, B: any): string | null {
+  const root = (z: any) => (z.corp.servers[run.server]?.root ?? []).map((c: any) => c.instanceId as string);
+  const rig = (z: any) => [...z.runner.rig.programs, ...z.runner.rig.hardware, ...z.runner.rig.resources].map((c: any) => c.instanceId).sort().join();
+  const cause = rezSig(B, run.server) !== run.start.ice ? 'rez' : B.corp.credits !== plan.corp.credits ? 'corp' : root(plan).some((id: string) => !root(B).includes(id)) ? 'breach' : root(B).some((id: string) => !root(plan).includes(id)) ? 'root' : rig(plan) !== rig(B) ? 'rig' : null;
+  return cause ? `a1:board:${cause}` : null;
 }
 const UNEXPLAINED_CLASSES = (cls: string) => cls === 'a2' || cls === 'b' || cls === 'offer' || cls === 'other';
 
@@ -380,7 +403,8 @@ const UNEXPLAINED_CLASSES = (cls: string) => cls === 'a2' || cls === 'b' || cls 
  * Hosted credits kept after the run stay on the pool's slide (R-146).
  */
 function payerAgrees(plan: Plan, parts: any, taken: boolean): boolean {
-  if (!parts || parts.net === undefined || plan.purse!.fund <= 0) return false;
+  // On V3's code (its S4 hooks applied) the plan's price already pays in that order: no hit is the payer's
+  if (APPLIED.has('s4') || !parts || parts.net === undefined || plan.purse!.fund <= 0) return false;
   const poolPart = Math.max(0, parts.cost - plan.purse!.fund);
   const slide = asRunner(plan.endBoard, () => E.runs.creditCost(plan.endBoard, poolPart));
   const net = parts.worth - slide - (parts.tags ? parts.tags * parts.tag : 0);
@@ -394,6 +418,8 @@ function judge(who: string, ctx: { seed: number | string; T: number }, run: Run,
   const isAgenda = x.type === 'agenda';
   const inArchives = x.where === 'archives';
   const rec = (unit: string, dir: string, cls: string, misprice: number, costly: boolean, detail: Record<string, unknown>) => {
+    // What the run did up to the access, for reading a departure (a1, a2, other) board by board
+    if (/^(a1|a2|other)/.test(cls)) detail = { ...detail, runLog: B.log.slice(run.start.log).map((l: any) => l.message).slice(-24) };
     const u = `${who}:${unit}`;
     bump(`${u}:hit:${dir}:${cls}`);
     bump(`${u}:hit:${dir}`);
@@ -439,7 +465,7 @@ function judge(who: string, ctx: { seed: number | string; T: number }, run: Run,
       const known = stealAt(plan.endBoard, run.server, card, plan.purse!);
       if (unseen && (known !== null) === stolen) cls = 'aHidden';
       else if (!APPLIED.has('s4') && dir === 'i' && plan.many.n >= 2 && plan.many.credits > plan.purse!.pool + plan.purse!.runOnly) cls = 'g';
-      else cls = (stealAt(plan.endBoard, run.server, card, actPurse) !== null) === stolen ? purseCause(run, B, actPurse, plan.purse!) : 'other';
+      else cls = (stealAt(onPurse(plan.endBoard, actPurse), run.server, card, actPurse) !== null) === stolen ? purseCause(run, B, actPurse, plan.purse!) : 'other';
     } else cls = x.prompt ? 'e' : 'offer';
     const points = E.core.getCardDefinition(x.code)?.agenda_points ?? 1;
     const worth = asRunner(plan.endBoard, () => E.runs.stealWorth(plan.endBoard, points, 0));
@@ -487,14 +513,17 @@ function judge(who: string, ctx: { seed: number | string; T: number }, run: Run,
   else if (!APPLIED.has('s4') && dir === 'i' && plan.many.n >= 2 && plan.many.credits > plan.purse!.pool + plan.purse!.runOnly) cls = 'g';
   else if (actTake === taken) {
     // The board moved between the run's choice and the access: which part moves the sign back
-    if (trashParts(plan.endBoard, card, run.server, actPurse).worth > 0 === taken) cls = purseCause(run, B, actPurse, plan.purse!);
+    if (trashParts(onPurse(plan.endBoard, actPurse), card, run.server, actPurse).worth > 0 === taken) cls = purseCause(run, B, actPurse, plan.purse!);
+    // The Runner's view guessed another card for a facedown one in this root (rule 10.2.2a): its worth reads the guess
+    // (Mahkota Langit Grid's +2 to an asset's trash), and on the real root the price moves back
+    else if (rootGuessed(plan.endBoard, B, run.server) && trashParts({ ...plan.endBoard, corp: { ...plan.endBoard.corp, servers: { ...plan.endBoard.corp.servers, [run.server]: B.corp.servers[run.server] } } }, card, run.server, plan.purse!).worth > 0 === taken) cls = 'aHidden';
     else {
       const slid = { ...plan.endBoard, runner: { ...plan.endBoard.runner, credits: B.runner.credits } };
       const back = { ...plan.endBoard, runner: { ...plan.endBoard.runner, clicks: plan.endBoard.runner.clicks + 1 } };
       if (trashParts(slid, card, run.server, plan.purse!).worth > 0 === taken) cls = 'b';
       else if (fact && trashParts(back, card, run.server, plan.purse!).worth > 0 === taken) cls = 'c:click';
       else if (fact && B.runner.tags !== plan.endBoard.runner.tags) cls = 'c';
-      else cls = payerAgrees(plan, planParts, taken) ? 'payer' : 'other';
+      else cls = payerAgrees(plan, planParts, taken) ? 'payer' : boardCause(run, plan.endBoard, B) ?? 'other';
     }
   } else if (exposure.d) cls = 'd';
   else if (fact && act.parts?.tags && act.parts.net > 0 === taken) cls = 'c';
@@ -543,7 +572,9 @@ class Follow {
   private get wary() {
     return !!this.runner.synergy && E.synergy.tuning.wary;
   }
-  private hook = (st: any, card: any, where: string) => this.fresh.push({ id: card.instanceId, code: card.cardCode, type: typeOf(card.cardCode), where, snap: structuredClone(st) });
+  // `entry`: the access's log line. The engine also accesses on copies it plays ahead (a stop's look at the window, the
+  // human pool's stops): only an access whose log line is in the replayed step's own log is kept (after)
+  private hook = (st: any, card: any, where: string) => this.fresh.push({ id: card.instanceId, code: card.cardCode, type: typeOf(card.cardCode), where, snap: structuredClone(st), entry: st.log[st.log.length - 1] });
 
   before(s: any) {
     if (E.core.actingSide(s) === 'runner' && s.activePlayer === 'runner' && !s.activeRun && !E.core.activePrompt(s)) this.mainBoard = s;
@@ -561,6 +592,10 @@ class Follow {
         (globalThis as any).__v3acc = undefined;
       }
       if (again.log.length !== now.log.length || again.runner.credits !== now.runner.credits || again.corp.credits !== now.corp.credits || !!again.activeRun !== !!now.activeRun) bump(`${this.who}:replay:mismatch`);
+      const real = new Set(again.log.slice(s.log.length));
+      const kept = this.fresh.filter(x => real.has(x.entry));
+      if (kept.length !== this.fresh.length) bump(`${this.who}:accessAhead`, this.fresh.length - kept.length);
+      this.fresh = kept;
     }
     const prompt = E.core.activePrompt(s);
     if (this.run && prompt && prompt.side === 'runner' && answer?.type === 'RESOLVE_PROMPT') {
@@ -598,7 +633,7 @@ class Follow {
         if (plan?.reaches && plan.many.n >= 2) bump(`${this.who}:breach:g`);
       }
       const b = asked ?? s;
-      this.run = { key, server, kind, plan, start: { ice: rezSig(b, server), corp: b.corp.credits, root: new Set((b.corp.servers[server]?.root ?? []).map((c: any) => c.instanceId)) }, accesses: [] };
+      this.run = { key, server, kind, plan, start: { ice: rezSig(b, server), corp: b.corp.credits, root: new Set((b.corp.servers[server]?.root ?? []).map((c: any) => c.instanceId)), log: b.log.length }, accesses: [] };
     }
     if (this.fresh.length) {
       if (this.run) this.run.accesses.push(...this.fresh.splice(0));
