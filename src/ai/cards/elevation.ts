@@ -149,10 +149,7 @@ export const ELEVATION: Record<string, CardAI> = {
   // Shred
   '35005': {
     synergy: { gives: { runs: 1, denial: 0.5 } },
-    // Shred
-    run: (): RunOptions => {
-      return { shred: true };
-    },
+    // R-C1 CP2 O (R-166): its `shred` rider was read by nothing; deleted; the walk fact (ending the run, 6.1.4, prevented by an interrupt, 9.9) is a tracker row
   },
   // Bling
   '35006': {

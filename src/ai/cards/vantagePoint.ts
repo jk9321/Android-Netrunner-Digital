@@ -151,10 +151,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
       const saved = Math.max(0, Math.min(4, Math.max(ice('hq'), ice('rd'))) - ice('archives'));
       return perTurn(state, (stealth ? 0.5 : 0.1) * (saved + accessWorth(state)), 'runner');
     },
-    // Baker
-    run: (): RunOptions => {
-      return { baker: true };
-    },
+    // R-C1 CP2 O (R-166): its `baker` rider was read by nothing; deleted, the redirect's held line for an ability run is R-174's
   },
   // Underdome Irregulars
   '36016': {

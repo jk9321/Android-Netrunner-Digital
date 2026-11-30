@@ -73,7 +73,8 @@ describe('AI with Vantage Point cards', () => {
 
   // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; this pin now reads the ranking's walk price, tests/helpers/pricing.ts runRank): the run
   // option `baker` was read only by runScore; the walk does not price Baker's redirect (the deciding Runner has not since
-  // W2). Known-failing, named for the Runner coordinator
+  // W2). Known-failing, named for the Runner coordinator. R-C1 CP2 O (R-166): Baker's entry no longer sets the rider (the
+  // redirect's held line for a run begun by an ability is tracker R-174's gap)
   it.fails('Baker: a run on Archives is worth the best of HQ and R&D with a stealth credit', () => {
     let s = newGame();
     startRunnerTurn(s);
