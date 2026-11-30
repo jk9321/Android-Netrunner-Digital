@@ -91,6 +91,7 @@ function deal(t: any, decks: any[], p: string, d: any) {
         const prior = seen.get(key);
         all.keyMs += now() - k0;
         walkKey = null;
+        const dd = decs.get(dec);
         const t0 = now();
         const res = f();
         const ms = now() - t0;
@@ -113,7 +114,6 @@ function deal(t: any, decks: any[], p: string, d: any) {
         }
         all.n++;
         all.ms += ms;
-        const dd = decs.get(dec);
         if (dd) {
           dd.q++;
           dd.qms += ms;
