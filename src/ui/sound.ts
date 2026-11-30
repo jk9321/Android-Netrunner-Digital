@@ -22,13 +22,51 @@ type Sound =
   | 'run'
   | 'rez'
   | 'access'
+  | 'corp_install'
   | 'install'
+  | 'corp_advance'
   | 'credit'
   | 'draw'
+  | 'corp_click'
   | 'click';
 
 const loggedEvent = (event: LogEvent) => (prev: GameState, next: GameState) => next.log.slice(prev.log.length).some(e => e.event === event);
+const loggedEventBy = (event: LogEvent, side: SideCode) => (prev: GameState, next: GameState) =>
+  next.log.slice(prev.log.length).some(e => e.event === event && e.player === side);
 const handSize = (state: GameState) => state.corp.hq.length + state.runner.grip.length;
+
+/** Returns the new advancement counter count (> 0) if a Corp installed card gained advancement counters, else 0. */
+function advancedCounterLevel(prev: GameState, next: GameState): number {
+  const prevCounts = new Map<string, number>();
+  for (const server of Object.values(prev.corp.servers)) {
+    for (const c of server.root) prevCounts.set(c.instanceId, c.advancementCounters);
+    for (const c of server.ice) prevCounts.set(c.instanceId, c.advancementCounters);
+  }
+  let highest = 0;
+  for (const server of Object.values(next.corp.servers)) {
+    for (const c of server.root) {
+      if (c.advancementCounters > (prevCounts.get(c.instanceId) ?? 0)) {
+        highest = Math.max(highest, c.advancementCounters);
+      }
+    }
+    for (const c of server.ice) {
+      if (c.advancementCounters > (prevCounts.get(c.instanceId) ?? 0)) {
+        highest = Math.max(highest, c.advancementCounters);
+      }
+    }
+  }
+  return highest;
+}
+
+/** Which side performed the action that moved prev -> next (for actor-based Corp vs Runner SFX). */
+function actionActor(prev: GameState, next: GameState): SideCode {
+  const newLogs = next.log.slice(prev.log.length);
+  for (let i = newLogs.length - 1; i >= 0; i--) {
+    const p = newLogs[i].player;
+    if (p === 'corp' || p === 'runner') return p;
+  }
+  return prev.activePlayer;
+}
 
 // Most important first
 const RULES: [Sound, (prev: GameState, next: GameState) => boolean][] = [
@@ -40,7 +78,9 @@ const RULES: [Sound, (prev: GameState, next: GameState) => boolean][] = [
   ['run', (prev, next) => !prev.activeRun && !!next.activeRun],
   ['rez', loggedEvent('rez')],
   ['access', loggedEvent('access')],
+  ['corp_install', loggedEventBy('install', 'corp')],
   ['install', loggedEvent('install')],
+  ['corp_advance', (prev, next) => advancedCounterLevel(prev, next) > 0],
   ['credit', (prev, next) => next.corp.credits > prev.corp.credits || next.runner.credits > prev.runner.credits],
   ['draw', (prev, next) => handSize(next) > handSize(prev)],
 ];
@@ -77,7 +117,7 @@ function createNoiseBuffer(ac: AudioContext, duration: number): AudioBuffer {
   return buffer;
 }
 
-function play(sound: Sound) {
+function play(sound: Sound, advanceLevel = 1) {
   const ac = audio();
   if (!ac) return;
   const t = ac.currentTime + 0.01;
@@ -531,6 +571,70 @@ function play(sound: Sound) {
       break;
     }
 
+    case 'corp_install': {
+      // Precision Double-Tap: clean two-stage glass confirmation (E4 -> B4)
+      [329.63, 493.88].forEach((freq, i) => {
+        const start = t + i * 0.055;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(i === 0 ? 0.075 : 0.085, start + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
+        osc.connect(gain).connect(ac.destination);
+        osc.start(start);
+        osc.stop(start + 0.12);
+      });
+      break;
+    }
+
+    case 'corp_advance': {
+      // Vault Stepper: soft low sub-detent + climbing A-major pentatonic chime scaled by advancement counter
+      const sub = ac.createOscillator();
+      const sg = ac.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(160, t);
+      sub.frequency.exponentialRampToValueAtTime(85, t + 0.05);
+      sg.gain.setValueAtTime(0.075, t);
+      sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+      sub.connect(sg).connect(ac.destination);
+      sub.start(t);
+      sub.stop(t + 0.06);
+
+      const freqs = [440, 493.88, 554.37, 659.25, 880];
+      const idx = Math.max(0, Math.min(freqs.length - 1, advanceLevel - 1));
+      const osc = ac.createOscillator();
+      const lp = ac.createBiquadFilter();
+      const gain = ac.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freqs[idx], t + 0.012);
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(2000, t);
+      gain.gain.setValueAtTime(0.07, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+      osc.connect(lp).connect(gain).connect(ac.destination);
+      osc.start(t + 0.012);
+      osc.stop(t + 0.18);
+      break;
+    }
+
+    case 'corp_click': {
+      // Soft Relay Pulse: quiet 480Hz -> 560Hz upward glass micro-tick
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(480, t);
+      osc.frequency.exponentialRampToValueAtTime(560, t + 0.035);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.065, t + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+      osc.connect(gain).connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + 0.06);
+      break;
+    }
+
     case 'click': {
       // Cyberdeck mechanical switch snap
       const osc = ac.createOscillator();
@@ -578,11 +682,11 @@ export function soundFor(prev: GameState, next: GameState, listener: SideCode | 
 
     return sound;
   }
-  return 'click';
+  return actionActor(prev, next) === 'corp' ? 'corp_click' : 'click';
 }
 
 export function playForAction(prev: GameState, next: GameState, listener: SideCode | null = null): void {
   if (!soundEnabled()) return;
   const sound = soundFor(prev, next, listener);
-  if (sound) play(sound);
+  if (sound) play(sound, sound === 'corp_advance' ? advancedCounterLevel(prev, next) : 1);
 }

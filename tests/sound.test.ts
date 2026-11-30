@@ -67,3 +67,70 @@ describe('soundFor endgame outcomes', () => {
     expect(soundFor(state, next, null)).toBe('concede');
   });
 });
+
+describe('soundFor actor-based Corp vs Runner SFX', () => {
+  it('routes Corp installs to corp_install and Runner installs to install', () => {
+    const base = newGame();
+    const corpInstall = {
+      ...base,
+      log: [...base.log, { id: 'l-corp-inst', turnNumber: base.turnNumber, player: 'corp' as const, message: 'Corp installed a card.', event: 'install' as const }],
+    };
+    const runnerInstall = {
+      ...base,
+      log: [...base.log, { id: 'l-run-inst', turnNumber: base.turnNumber, player: 'runner' as const, message: 'Runner installed a program.', event: 'install' as const }],
+    };
+
+    expect(soundFor(base, corpInstall, 'runner')).toBe('corp_install');
+    expect(soundFor(base, corpInstall, 'corp')).toBe('corp_install');
+    expect(soundFor(base, runnerInstall, 'corp')).toBe('install');
+    expect(soundFor(base, runnerInstall, 'runner')).toBe('install');
+  });
+
+  it('plays corp_advance when an installed Corp card gains advancement counters', () => {
+    const base = newGame();
+    const installedCard = { ...base.corp.hq[0], isRezzed: false, advancementCounters: 0 };
+    const prev = {
+      ...base,
+      corp: {
+        ...base.corp,
+        servers: {
+          ...base.corp.servers,
+          remote1: { id: 'remote1', name: 'Remote Server 1', isRemote: true, ice: [], root: [installedCard] },
+        },
+      },
+    };
+    const next = {
+      ...prev,
+      corp: {
+        ...prev.corp,
+        servers: {
+          ...prev.corp.servers,
+          remote1: {
+            ...prev.corp.servers.remote1,
+            root: [{ ...installedCard, advancementCounters: 1 }],
+          },
+        },
+      },
+    };
+
+    expect(soundFor(prev, next, 'corp')).toBe('corp_advance');
+    expect(soundFor(prev, next, 'runner')).toBe('corp_advance');
+  });
+
+  it('routes fallback click to corp_click when Corp acts and click when Runner acts', () => {
+    const base = newGame();
+    const corpEndTurn = {
+      ...base,
+      activePlayer: 'runner' as const,
+      log: [...base.log, { id: 'l-corp-end', turnNumber: base.turnNumber, player: 'corp' as const, message: 'Corp ended turn.' }],
+    };
+    const runnerEndTurn = {
+      ...base,
+      activePlayer: 'corp' as const,
+      log: [...base.log, { id: 'l-run-end', turnNumber: base.turnNumber, player: 'runner' as const, message: 'Runner ended turn.' }],
+    };
+
+    expect(soundFor(base, corpEndTurn, 'runner')).toBe('corp_click');
+    expect(soundFor(base, runnerEndTurn, 'corp')).toBe('click');
+  });
+});

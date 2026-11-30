@@ -152,7 +152,7 @@ const sharedPlan: Record<SideCode, PlanMemory> = { corp: { line: [] }, runner: {
  * the same click for fewer credits. The planner tries each first action and plays the rest out with the
  * rule-based ranking, so it could pick the basic click just to steer the rest of the turn (Jeff, 2026-10-30).
  */
-function dominated(state: GameState, action: GameAction, ranked: ScoredAction[]): boolean {
+export function dominated(state: GameState, action: GameAction, ranked: ScoredAction[]): boolean {
   if (action.type !== 'GAIN_CREDIT') return false;
   return ranked.some(r => {
     if (r.score === -Infinity || r.action.type !== 'USE_ABILITY' || r.action.abilityIndex !== 0) return false;

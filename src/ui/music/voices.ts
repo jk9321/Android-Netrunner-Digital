@@ -1407,72 +1407,90 @@ export function playShaperSnap(
   pop.stop(time + 0.04);
 }
 
-/** Cold, austere neoclassical chamber-synth string pad for Haas-Bioroid. */
-export function playHbStringPad(
+/** Whisper-thin high-register sine glass halo for Haas-Bioroid's 0-0 bed (no dark sawtooth overlap with Weyland). */
+export function playHbIceHalo(
   ac: AudioContext,
   freqs: readonly number[],
   time: number,
   dur: number,
   destNode: AudioNode,
 ): void {
-  freqs.forEach((f, i) => {
+  freqs.slice(2).forEach((f, i) => {
     const osc = ac.createOscillator();
-    const hp = ac.createBiquadFilter();
-    const lp = ac.createBiquadFilter();
     const gain = ac.createGain();
 
-    osc.type = i % 2 === 0 ? 'sawtooth' : 'triangle';
-    osc.frequency.setValueAtTime(f, time);
-    osc.detune.setValueAtTime(i % 2 === 0 ? -3 : 3, time);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f * 2, time);
 
-    hp.type = 'highpass';
-    hp.frequency.setValueAtTime(220, time);
-
-    lp.type = 'lowpass';
-    lp.Q.value = 1.2;
-    lp.frequency.setValueAtTime(920, time);
-    lp.frequency.linearRampToValueAtTime(1680 + i * 95, time + dur * 0.5);
-    lp.frequency.linearRampToValueAtTime(920, time + dur);
-
+    const level = 0.014 - i * 0.002;
     gain.gain.setValueAtTime(0.0001, time);
-    gain.gain.linearRampToValueAtTime(0.024, time + 0.3);
-    gain.gain.setValueAtTime(0.024, time + dur - 0.35);
+    gain.gain.linearRampToValueAtTime(level, time + 0.25);
+    gain.gain.setValueAtTime(level, time + dur - 0.3);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
 
-    osc.connect(hp).connect(lp).connect(gain).connect(destNode);
+    osc.connect(gain).connect(destNode);
     osc.onended = () => gain.disconnect();
     osc.start(time);
-    osc.stop(time + dur + 0.04);
+    osc.stop(time + dur + 0.03);
   });
 }
 
-/** Swiss-watch / bioroid servo precision tick pitched to the chord for HB's 0-0 bed. */
-export function playHbClockPulse(
+/** Crystalline Baroque celesta / music-box tine for Haas-Bioroid's rhythmic 0-0 clockwork arpeggio. */
+export function playHbCelesta(
   ac: AudioContext,
   freq: number,
   time: number,
+  dur: number,
   destNode: AudioNode,
-  vol = 0.038,
+  vol = 0.055,
 ): void {
-  const osc = ac.createOscillator();
+  const fund = ac.createOscillator();
+  const fGain = ac.createGain();
+  fund.type = 'sine';
+  fund.frequency.setValueAtTime(freq, time);
+  fGain.gain.setValueAtTime(0.0001, time);
+  fGain.gain.linearRampToValueAtTime(vol, time + 0.004);
+  fGain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+  fund.connect(fGain).connect(destNode);
+  fund.onended = () => fGain.disconnect();
+  fund.start(time);
+  fund.stop(time + dur + 0.02);
+
+  const bell = ac.createOscillator();
+  const bGain = ac.createGain();
+  bell.type = 'sine';
+  bell.frequency.setValueAtTime(freq * 3.0, time);
+  bGain.gain.setValueAtTime(0.0001, time);
+  bGain.gain.linearRampToValueAtTime(vol * 0.22, time + 0.002);
+  bGain.gain.exponentialRampToValueAtTime(0.0001, time + dur * 0.35);
+  bell.connect(bGain).connect(destNode);
+  bell.onended = () => bGain.disconnect();
+  bell.start(time);
+  bell.stop(time + dur * 0.4 + 0.02);
+}
+
+/** Crisp Swiss-watch mechanical escapement tick/tock for Haas-Bioroid's 0-0 bed. */
+export function playHbEscapement(
+  ac: AudioContext,
+  time: number,
+  destNode: AudioNode,
+  accent: boolean,
+): void {
+  const noise = ac.createBufferSource();
+  noise.buffer = getNoiseBuffer(ac);
+
   const bp = ac.createBiquadFilter();
-  const gain = ac.createGain();
-
-  osc.type = 'square';
-  osc.frequency.setValueAtTime(freq, time);
-
   bp.type = 'bandpass';
-  bp.frequency.setValueAtTime(Math.min(2800, freq * 2.2), time);
-  bp.Q.value = 2.4;
+  bp.frequency.setValueAtTime(accent ? 4400 : 3100, time);
+  bp.Q.value = 5.0;
 
-  gain.gain.setValueAtTime(0.0001, time);
-  gain.gain.linearRampToValueAtTime(vol, time + 0.003);
-  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(accent ? 0.052 : 0.03, time);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.024);
 
-  osc.connect(bp).connect(gain).connect(destNode);
-  osc.onended = () => gain.disconnect();
-  osc.start(time);
-  osc.stop(time + 0.065);
+  noise.connect(bp).connect(gain).connect(destNode);
+  noise.onended = () => gain.disconnect();
+  noise.start(time, 0, 0.028);
 }
 
 /** Razor-tight Kraftwerk-style quantized step-sequencer bass for Haas-Bioroid. */

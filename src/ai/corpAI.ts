@@ -2,7 +2,7 @@ import { CardInstance, GameAction, GameState, getLegalActions, isLegalAction } f
 import { Agent, FreeActionGuard, ScoredAction } from './agent';
 import { asSide } from './synergy';
 import { inDecision } from './handValues';
-import { PlanMemory, corpDecisionView, planTurn, plannerOn, promptCardsInPlace } from './turnPlanner';
+import { PlanMemory, corpDecisionView, dominated, planTurn, plannerOn, promptCardsInPlace } from './turnPlanner';
 import { runnerReply } from './runnerReply';
 import { decideRez, perfectRecallTarget } from './corp/rez';
 import { holdingRezIds, rezMoney } from './corp/rezMoney';
@@ -11,7 +11,7 @@ import { runLoss } from './corp/pools';
 import { registerCorpPorts } from './corpPorts';
 import { plan } from './pricing';
 import { CorpMemory, corpDecide, countHonest, playoutLine } from './corp/core';
-import { asRanked, corpCandidates, freeInstallTarget, plannerIntake } from './corp/candidates';
+import { asRanked, corpCandidates, freeInstallTarget, plannerIntake, purgePass } from './corp/candidates';
 
 /**
  * The Corp agent (Step 4 Stage C, spec-step4-corp-core.md 2.1): a shell over the pipeline (corp/core.ts corpDecide), the
@@ -70,7 +70,10 @@ export class HeuristicCorpAI implements Agent {
   private plan(state: GameState, ranked: ScoredAction[]): GameAction | null {
     const rollout = new HeuristicCorpAI({ synergy: this.synergy, planner: false });
     const reply = plan().runnerReply ? (s: GameState, leaf: (s: GameState) => number) => runnerReply(s, this.synergy, leaf) : undefined;
-    return planTurn(state, 'corp', ranked, { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), reply, memory: this.planMemory, intake: plannerIntake, line: () => playoutLine(structuredClone(this.memory.heldLine), (s, held) => rollout.rankMainActions(s, undefined, held)) }, this.synergy);
+    // F136 (ruling-phase-a rev 2): a dead purge in the intake gives its place to the pass (corp/candidates.ts purgePass)
+    const pass = purgePass(state, ranked, dominated);
+    const line = () => pass.line(playoutLine(structuredClone(this.memory.heldLine), (s, held) => rollout.rankMainActions(s, undefined, held)));
+    return pass.picked(planTurn(state, 'corp', ranked, { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), reply, memory: this.planMemory, intake: (open, k) => plannerIntake(open, k, pass.swap), line }, this.synergy));
   }
 
   /** Main-phase actions in the order (corp/candidates.ts); the position in it is the only number (asRanked). `held`: the line place reads (a playout's own copy, playoutLine; this Corp's by default). */

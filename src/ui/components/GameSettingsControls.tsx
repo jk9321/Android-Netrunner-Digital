@@ -62,22 +62,32 @@ interface CardSizeControlsProps {
   onCardSize: (size: CardSize) => void;
   autoFit: boolean;
   onToggleAutoFit: () => void;
+  themeSide?: SideCode;
 }
 
 /** Board card size buttons (Normal / Large) and the Auto fit toggle, shared by desktop bar and mobile drawer. */
-export function CardSizeControls({ variant, cardSize, onCardSize, autoFit, onToggleAutoFit }: CardSizeControlsProps) {
+export function CardSizeControls({ variant, cardSize, onCardSize, autoFit, onToggleAutoFit, themeSide = 'runner' }: CardSizeControlsProps) {
   const desktop = variant === 'desktop';
+  const isCorpTheme = themeSide === 'corp';
   const buttons = (
     <div
       className={
         desktop
-          ? 'flex items-center bg-[#05080e] border border-slate-800 rounded-[2px] p-0.5 text-xs h-[26px]'
-          : 'flex items-center bg-[#090d15] border border-slate-800 rounded-[2px] p-0.5'
+          ? isCorpTheme
+            ? 'flex items-center bg-white/[0.04] border border-sky-300/20 rounded-[8px] p-0.5 text-xs h-[28px] font-corp'
+            : 'flex items-center bg-[#05080e] border border-slate-800 rounded-[2px] p-0.5 text-xs h-[26px]'
+          : isCorpTheme
+            ? 'flex items-center bg-white/[0.04] border border-sky-300/20 rounded-[8px] p-0.5 font-corp'
+            : 'flex items-center bg-[#090d15] border border-slate-800 rounded-[2px] p-0.5'
       }
       data-testid={desktop ? 'card-size' : undefined}
     >
       {desktop && (
-        <span className="px-2 text-[11px] text-slate-500 font-bold uppercase hidden 2xl:inline-flex items-center gap-1">
+        <span
+          className={`px-2 text-[11px] text-slate-400 hidden 2xl:inline-flex items-center gap-1 ${
+            isCorpTheme ? 'font-semibold' : 'text-slate-500 font-bold uppercase'
+          }`}
+        >
           <ZoomIn className="w-3 h-3" /> Size:
         </span>
       )}
@@ -87,8 +97,14 @@ export function CardSizeControls({ variant, cardSize, onCardSize, autoFit, onTog
           onClick={() => onCardSize(size)}
           aria-pressed={cardSize === size}
           title={desktop ? (size === 'large' ? 'Bigger cards on the board (the page may scroll)' : 'Cards sized to fit one screen') : undefined}
-          className={`${desktop ? 'px-2 py-0.5' : 'px-2.5 py-1'} rounded-[1px] text-xs transition-colors ${
-            cardSize === size ? `${active} text-white font-bold` : 'text-slate-400 hover:text-white'
+          className={`${desktop ? 'px-2 py-0.5' : 'px-2.5 py-1'} ${isCorpTheme ? 'rounded-[6px]' : 'rounded-[1px]'} text-xs transition-colors ${
+            cardSize === size
+              ? isCorpTheme
+                ? size === 'large'
+                  ? 'bg-sky-500/30 text-sky-100 font-semibold'
+                  : 'bg-white/[0.12] text-white font-semibold'
+                : `${active} text-white font-bold`
+              : 'text-slate-400 hover:text-white'
           }`}
         >
           {label}
@@ -105,8 +121,12 @@ export function CardSizeControls({ variant, cardSize, onCardSize, autoFit, onTog
               : 'Auto fit is off: cards stay at the chosen size'
             : undefined
         }
-        className={`ml-0.5 ${desktop ? 'px-2 py-0.5' : 'px-2.5 py-1'} rounded-[1px] text-xs transition-colors ${
-          autoFit ? 'bg-emerald-700 text-white font-bold' : 'text-slate-400 hover:text-white'
+        className={`ml-0.5 ${desktop ? 'px-2 py-0.5' : 'px-2.5 py-1'} ${isCorpTheme ? 'rounded-[6px]' : 'rounded-[1px]'} text-xs transition-colors ${
+          autoFit
+            ? isCorpTheme
+              ? 'bg-emerald-500/25 text-emerald-200 font-semibold'
+              : 'bg-emerald-700 text-white font-bold'
+            : 'text-slate-400 hover:text-white'
         }`}
       >
         Auto fit
@@ -132,12 +152,21 @@ interface ViewModeControlProps {
   humanSide: SideCode | null;
   viewMode: ViewMode;
   onViewMode: (mode: ViewMode) => void;
+  themeSide?: SideCode;
 }
 
 /** Local table view selector (or "Open table" indicator once the game ends). */
-export function ViewModeControl({ variant, online, hasWinner, humanSide, viewMode, onViewMode }: ViewModeControlProps) {
+export function ViewModeControl({ variant, online, hasWinner, humanSide, viewMode, onViewMode, themeSide = 'runner' }: ViewModeControlProps) {
   if (online) return null;
   const desktop = variant === 'desktop';
+  const isCorpTheme = themeSide === 'corp';
+  const selectClass = desktop
+    ? isCorpTheme
+      ? 'bg-[#121926] border border-sky-300/20 hover:border-sky-300/40 rounded-[8px] px-2.5 py-0.5 text-xs text-slate-200 h-[28px] font-corp'
+      : 'bg-slate-900 border border-slate-800 rounded-[2px] px-2 py-0.5 text-xs text-slate-300 h-[26px]'
+    : isCorpTheme
+      ? 'bg-[#121926] border border-sky-300/25 rounded-[8px] px-2.5 py-1 text-xs text-slate-200 font-corp'
+      : 'bg-slate-900 border border-slate-700 rounded-[2px] px-2.5 py-1 text-xs text-slate-200';
 
   const control = hasWinner ? (
     // The game is over, so both sides' cards are shown and there is no view to choose
@@ -145,8 +174,8 @@ export function ViewModeControl({ variant, online, hasWinner, humanSide, viewMod
       data-testid={desktop ? 'view-mode' : undefined}
       className={
         desktop
-          ? 'border border-amber-500/60 rounded-[2px] px-2 py-0.5 text-xs text-amber-300 h-[26px] flex items-center'
-          : 'border border-amber-500/60 rounded-[2px] px-2.5 py-1 text-xs text-amber-300'
+          ? `${isCorpTheme ? 'rounded-full px-2.5 h-[28px] font-corp font-semibold bg-amber-500/10 border-amber-400/50' : 'rounded-[2px] px-2 h-[26px] border-amber-500/60'} border py-0.5 text-xs text-amber-300 flex items-center`
+          : `${isCorpTheme ? 'rounded-full font-corp font-semibold bg-amber-500/10 border-amber-400/50' : 'rounded-[2px] border-amber-500/60'} border px-2.5 py-1 text-xs text-amber-300`
       }
       title={desktop ? 'The game is over: both hands, decks, discard piles and face-down cards are shown' : undefined}
     >
@@ -158,11 +187,7 @@ export function ViewModeControl({ variant, online, hasWinner, humanSide, viewMod
       onChange={(e) => onViewMode(e.target.value as ViewMode)}
       aria-label={desktop ? 'View' : 'Mobile View'}
       data-testid={desktop ? 'view-mode' : undefined}
-      className={
-        desktop
-          ? 'bg-slate-900 border border-slate-800 rounded-[2px] px-2 py-0.5 text-xs text-slate-300 h-[26px]'
-          : 'bg-slate-900 border border-slate-700 rounded-[2px] px-2.5 py-1 text-xs text-slate-200'
-      }
+      className={selectClass}
       title={desktop ? "Open table also shows the computer's hand" : undefined}
     >
       <option value={humanSide}>My view ({humanSide === 'corp' ? 'Corp' : 'Runner'})</option>
@@ -174,11 +199,7 @@ export function ViewModeControl({ variant, online, hasWinner, humanSide, viewMod
       onChange={(e) => onViewMode(e.target.value as ViewMode)}
       aria-label={desktop ? 'View' : 'Mobile View'}
       data-testid={desktop ? 'view-mode' : undefined}
-      className={
-        desktop
-          ? 'bg-slate-900 border border-slate-800 rounded-[2px] px-2 py-0.5 text-xs text-slate-300 h-[26px]'
-          : 'bg-slate-900 border border-slate-700 rounded-[2px] px-2.5 py-1 text-xs text-slate-200'
-      }
+      className={selectClass}
       title={desktop ? 'Who is looking at the screen' : undefined}
     >
       <option value="open">Open table</option>
@@ -210,6 +231,7 @@ interface AudioFxControlsProps {
   /** Shown in local two-player (hotseat) games: flip boards so the active player sits on the bottom. */
   flipHotseatBoards?: boolean;
   onFlipHotseatBoardsChange?: (enabled: boolean) => void;
+  themeSide?: SideCode;
 }
 
 /** Sound effects, music mute/volume, animation toggle, and hotseat board-flip toggle shared between desktop settings and mobile drawer. */
@@ -225,8 +247,10 @@ export function AudioFxControls({
   onAnimationsChange,
   flipHotseatBoards,
   onFlipHotseatBoardsChange,
+  themeSide = 'runner',
 }: AudioFxControlsProps) {
   const desktop = variant === 'desktop';
+  const isCorpTheme = themeSide === 'corp';
   const musicState = useSyncExternalStore(subscribeMusicState, getMusicTrackSnapshot, getMusicTrackSnapshot);
   const trackFactionLabel = musicState.track.factionFlavor ? FACTION_LABEL[musicState.track.factionFlavor] : 'Classic';
   const trackFactionColor = musicState.track.factionFlavor
@@ -284,7 +308,11 @@ export function AudioFxControls({
                   : 'Skip to the next track at the end of the bar'
             }
             data-testid={desktop ? 'setting-music-next' : undefined}
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] border border-slate-700 bg-slate-900/90 text-[11px] font-bold text-slate-200 hover:text-white hover:border-cyan-500/70 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-slate-200 disabled:hover:border-slate-700 shrink-0"
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 border text-[11px] text-slate-200 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-slate-200 shrink-0 ${
+              isCorpTheme
+                ? 'rounded-[6px] border-sky-300/25 bg-white/[0.05] hover:bg-white/[0.1] hover:border-sky-300/50 font-semibold disabled:hover:border-sky-300/25'
+                : 'rounded-[2px] border-slate-700 bg-slate-900/90 font-bold hover:border-cyan-500/70 disabled:hover:border-slate-700'
+            }`}
           >
             <span>Next</span>
             <SkipForward className="w-3 h-3" />
@@ -367,9 +395,10 @@ export function AutoPayCheckbox() {
 }
 
 /** AI pacing selector (Fast 650ms default, Normal 1100ms, Slow 1600ms) shown in local vs-AI games. */
-export function AiSpeedControl({ variant }: { variant: 'desktop' | 'mobile' }) {
+export function AiSpeedControl({ variant, themeSide = 'runner' }: { variant: 'desktop' | 'mobile'; themeSide?: SideCode }) {
   const speed = useAiSpeed();
   const desktop = variant === 'desktop';
+  const isCorpTheme = themeSide === 'corp';
   return (
     <div
       className={desktop ? 'border-t border-slate-800/80 pt-2 space-y-1' : 'space-y-2 bg-[#05080e] border border-slate-800/90 rounded-[2px] p-3'}
@@ -378,7 +407,11 @@ export function AiSpeedControl({ variant }: { variant: 'desktop' | 'mobile' }) {
       <div className={desktop ? 'text-[11px] text-slate-400' : 'text-[11px] font-cyber font-bold text-slate-400 tracking-wider'}>
         {desktop ? 'AI speed' : 'AI SPEED'}
       </div>
-      <div className="flex items-center bg-[#090d15] border border-slate-800 rounded-[2px] p-0.5">
+      <div
+        className={`flex items-center border p-0.5 ${
+          isCorpTheme ? 'bg-white/[0.04] border-sky-300/20 rounded-[8px]' : 'bg-[#090d15] border-slate-800 rounded-[2px]'
+        }`}
+      >
         {AI_SPEEDS.map(s => (
           <button
             key={s}
@@ -386,8 +419,14 @@ export function AiSpeedControl({ variant }: { variant: 'desktop' | 'mobile' }) {
             onClick={() => setAiSpeed(s)}
             aria-pressed={speed === s}
             data-testid={`ai-speed-${s}`}
-            className={`flex-1 ${desktop ? 'px-2 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'} font-bold rounded-[1px] transition-colors ${
-              speed === s ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-slate-200'
+            className={`flex-1 ${desktop ? 'px-2 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'} ${
+              isCorpTheme ? 'font-semibold rounded-[6px]' : 'font-bold rounded-[1px]'
+            } transition-colors ${
+              speed === s
+                ? isCorpTheme
+                  ? 'bg-sky-500/30 text-sky-100'
+                  : 'bg-cyan-600 text-white'
+                : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             {AI_SPEED_LABELS[s]}

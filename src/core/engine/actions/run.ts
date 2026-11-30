@@ -739,12 +739,12 @@ function runnerTrashCorpCard(state: GameState, card: CardInstance): void {
   state.corp.archives.faceUp.push(card);
 }
 
-/** The Runner trashes an installed Corp card with a card ability (Charm Offensive). */
-export function runnerTrashInstalledCorpCard(state: GameState, card: CardInstance): void {
+/** The Runner trashes an installed Corp card with a card ability (`source` names it in the log: Charm Offensive). */
+export function runnerTrashInstalledCorpCard(state: GameState, card: CardInstance, source?: string): void {
   const wasRezzed = card.isRezzed;
   runnerTrashCorpCard(state, card);
   bumpTurnFlag(state, TurnFlag.runnerTrashedCorpCards);
-  addLog(state, 'runner', `Runner trashed ${cardDef(card).title}.`);
+  addLog(state, 'runner', `Runner trashed ${cardDef(card).title}${source ? ` (${source})` : ''}.`);
   fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: true, wasRezzed }, [card]);
 }
 

@@ -8,11 +8,12 @@ import {
   playClockTick,
   playCorpMoogBass,
   playEvolvingChord,
-  playHbClockPulse,
+  playHbCelesta,
+  playHbEscapement,
   playHbHarpsichord,
+  playHbIceHalo,
   playHbMechHat,
   playHbSeqBass,
-  playHbStringPad,
   playHollowGlassPad,
   playIndustrialSlam,
   playJintekiPulseBass,
@@ -849,13 +850,15 @@ const CORP_HB: MusicTrack = {
   bars: CORP_HB_BARS,
   scheduleStep({ ac, barIndex, stepInBar, isSectionB, chord, time, barDuration, buses }) {
     // 1. My Home Stems (Haas-Bioroid — cold Baroque clockwork & robotic precision)
-    // Pad (0-0): austere chamber-synth strings + Swiss-watch bioroid servo pulse
+    // Pad (0-0): whisper-thin icy glass halo + steady Swiss-watch escapement + crystalline Baroque celesta clockwork
     if (stepInBar === 0) {
-      playHbStringPad(ac, chord.notes, time, barDuration, buses.pad);
+      playHbIceHalo(ac, chord.notes, time, barDuration, buses.pad);
     }
-    if (stepInBar === 0 || stepInBar === 2 || stepInBar === 4 || stepInBar === 8 || stepInBar === 10 || stepInBar === 12) {
-      const tickNote = stepInBar % 4 === 0 ? chord.notes[4] * 2 : chord.notes[2] * 2;
-      playHbClockPulse(ac, tickNote, time, buses.pad, stepInBar % 4 === 0 ? 0.042 : 0.028);
+    if (stepInBar % 2 === 0) {
+      playHbEscapement(ac, time, buses.pad, stepInBar % 4 === 0);
+      const celPat = [0, 2, 4, 2, 1, 3, 4, 3];
+      const nIdx = celPat[Math.floor(stepInBar / 2)];
+      playHbCelesta(ac, chord.notes[nIdx] * 2, time, 0.28, buses.pad, stepInBar % 4 === 0 ? 0.062 : 0.042);
     }
 
     // Bass (Corp >= 3): razor-tight quantized Kraftwerk-style 8th-note sequence
