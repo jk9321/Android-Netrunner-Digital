@@ -14,6 +14,9 @@ import { accessTag, creditCost, serverValue, tagCost, type BreachPurse } from '.
 import { corpCardValue } from '../src/ai/evaluate';
 import { damageWorth } from '../src/ai/effectValues';
 import { runLine } from '../src/ai/runner/runLine';
+import { HeuristicRunnerAI } from '../src/ai';
+import { payoutSlide } from '../src/ai/valueModel';
+import { plan } from '../src/ai/pricing';
 
 const PLAZA = '35062'; // Public Access Plaza: trash 2; trashed by the Runner at threat 2 or more: a tag (its runFacts)
 const REGOLITH = '30071'; // Regolith Mining License: trash 3
@@ -192,5 +195,44 @@ describe('V3 S4: one purse spent once over the root (the steal tax first, rule 1
     const steal = value(onlyRoot(s, 'remote1', c => c === AGENDA), 'remote1', purse(4, 2));
     expect(steal).toBeGreaterThan(0);
     expect(value(s, 'remote1', purse(4, 2))).toBeCloseTo(steal, 9);
+  });
+});
+
+describe('V3, the run-event purse (ruling 2026-11-30 07:28Z): the access holds neither the event\'s own cost nor lacks its success credits', () => {
+  const BAHIA = '34030'; // Bahia Bands: play cost 2, run any server
+  /** A bare board, Bahia Bands in the grip, a rezzed Regolith Mining License alone in a remote holding `held` credits. */
+  function bahia(credits: number, held: number): GameState {
+    const s = bare(credits);
+    s.runner.grip = [createCardInstance(s, BAHIA)];
+    installCorpForTest(s, REGOLITH, 'remote1', true);
+    const reg = s.corp.servers.remote1.root[0];
+    reg.tokens = { ...reg.tokens, credit: held };
+    return s;
+  }
+  const playScore = (s: GameState) => {
+    const id = s.runner.grip[0].instanceId;
+    const ranked = inDecision(s, 'runner', () => new HeuristicRunnerAI({ synergy: false, planner: false }).rankMainActions(s));
+    return ranked.find(r => 'cardInstanceId' in r.action && r.action.cardInstanceId === id)!.score;
+  };
+  // On 3 credits the play takes 2 (rule 1.16.7), so the run starts on 1 and its access cannot pay Regolith's 3: a Regolith
+  // worth trashing adds nothing. Before the fix the run was asked on the pre-play pool of 3 and trashed it
+  it('Bahia Bands on 3 credits: a Regolith holding 15 credits adds nothing to the play (2 of the 3 credits are spent on it)', () => {
+    expect(playScore(bahia(3, 15))).toBeCloseTo(playScore(bahia(3, 0)), 9);
+  });
+  it('the control: on 5 credits (3 left after the play) the same Regolith is worth trashing, and the play scores higher', () => {
+    expect(playScore(bahia(5, 15)) - playScore(bahia(5, 0))).toBeGreaterThan(0.25);
+  });
+  // Clean Getaway's 6 credits are gained as the run becomes successful (rules 6.7.4, 6.9.5a), before the breach (6.9.5b):
+  // on an empty pool its access can pay Regolith's 3. The breach part is the access plus the gain's worth (walkWorth.ts)
+  it('Clean Getaway on an empty pool after its play: the access spends the 6 credits gained on success (Regolith, trash 3)', () => {
+    const s = bare(0);
+    installCorpForTest(s, REGOLITH, 'remote1', true);
+    const reg = s.corp.servers.remote1.root[0];
+    reg.tokens = { ...reg.tokens, credit: 15 };
+    const a = inDecision(s, 'runner', () => runLine(s, 'remote1', { successCredits: 6 }));
+    const gain = plan().runCreditsSlide ? 6 * payoutSlide(s, 'runner', 6) : 6;
+    const access = value({ ...s, runner: { ...s.runner, credits: 6 } }, 'remote1', purse(6, a.end!.clicks));
+    expect(access).toBeGreaterThan(1);
+    expect(a.parts!.breach - gain).toBeCloseTo(access, 9);
   });
 });

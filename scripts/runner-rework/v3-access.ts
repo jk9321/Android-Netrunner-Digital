@@ -161,6 +161,10 @@ const EVAL_PATCHES: Patch[] = [
     optional: 's4tax',
     forms: [['    const tax = stealTax(board, serverId, card, at);\n', '    const tax = stealTax(board, serverId, card, at);\n    (globalThis as any).__v3s4tax?.(card, tax);\n']],
   },
+  // V3's run-event purse (ruling 2026-11-30 07:28Z), marks only (no change): a run event's run asked on the board with its
+  // cost paid (runnerAI.ts paidBoard), and the success credits in the access's pool (walkWorth.ts). Absent on W2's code
+  { file: 'ai/runnerAI.ts', optional: 'paid', forms: [['const paidBoard = ', 'const paidBoard = ']] },
+  { file: 'ai/runner/walkWorth.ts', optional: 'gained', forms: [['const pool = e.pool + Math.max(0, gained);', 'const pool = e.pool + Math.max(0, gained);']] },
 ];
 
 function makeTree(name: string, patches: Patch[]): string {
@@ -302,12 +306,14 @@ function priceRun(board: any, server: string, options: any, memory: any): Plan {
     const gone = new Set(e.gone.map((i: number) => a.rig[i]));
     const keep = (list: any[]) => (gone.size ? list.filter(c => !gone.has(c.instanceId)) : list);
     const r = view.runner;
+    const gained = opts.successCredits ?? 0;
+    const pool = APPLIED.has('gained') ? e.pool + Math.max(0, gained) : e.pool;
     const endBoard = {
       ...view,
-      runner: { ...r, credits: e.pool, tags: e.tags, clicks: e.clicks, rig: { ...r.rig, programs: keep(r.rig.programs), hardware: keep(r.rig.hardware), resources: keep(r.rig.resources) } },
+      runner: { ...r, credits: pool, tags: e.tags, clicks: e.clicks, rig: { ...r.rig, programs: keep(r.rig.programs), hardware: keep(r.rig.hardware), resources: keep(r.rig.resources) } },
       corp: { ...view.corp, credits: e.corp },
     };
-    const purse: Purse = { pool: e.pool, runOnly: e.fund + e.hosted + e.stealth, fund: e.fund, clicks: e.clicks };
+    const purse: Purse = { pool, runOnly: e.fund + e.hosted + e.stealth, fund: e.fund, clicks: e.clicks };
     // The check: serverValue on the rebuilt board is the line's breach (walkWorth.ts endParts)
     const extra = E.runs.breachAccesses(view, id);
     // V3 (Rev 1 S4): the trashes and steal taxes serverWorth spent the one purse on, by card (absent on W2's code)
@@ -321,7 +327,6 @@ function priceRun(board: any, server: string, options: any, memory: any): Plan {
     } finally {
       (globalThis as any).__v3s4 = (globalThis as any).__v3s4tax = undefined;
     }
-    const gained = opts.successCredits ?? 0;
     breach += (opts.successBonus ?? 0) + (gained > 0 && E.pricing.plan().runCreditsSlide ? gained * E.vm.payoutSlide(view, 'runner', gained) : gained);
     const check = !a.parts || Math.abs(breach - a.parts.breach) < 1e-6;
     const q = E.walkView.gatherRun(view, server, opts);
@@ -621,7 +626,10 @@ class Follow {
         // A run a card begins (a run event; Red Team, Conduit: their server prompt), priced with the card's riders
         kind = 'event';
         asked = this.mainBoard;
-        plan = priceRun(this.mainBoard, server, { ...E.prompts.runEventOptions(runCard(s, took, now)!, this.mainBoard), memory, wary: this.wary }, memory);
+        // On V3 the ranking asks on the board with the card's cost paid (runnerAI.ts paidBoard): the pool the play left
+        const paid = APPLIED.has('paid') && now.runner.credits < this.mainBoard.runner.credits;
+        const on = paid ? { ...this.mainBoard, runner: { ...this.mainBoard.runner, credits: now.runner.credits } } : this.mainBoard;
+        plan = priceRun(on, server, { ...E.prompts.runEventOptions(runCard(s, took, now)!, this.mainBoard), memory, wary: this.wary }, memory);
       } else {
         bump(`${this.who}:runs:other`);
         const src: any = prompt && 'source' in prompt ? prompt.source : null;

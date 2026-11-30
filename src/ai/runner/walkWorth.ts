@@ -185,18 +185,21 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
     const gone = new Set(e.gone.map(i => rig[i].instanceId));
     const keep = (list: CardInstance[]) => (gone.size ? list.filter(c => !gone.has(c.instanceId)) : list);
     const r = state.runner;
+    // V3 (ruling 2026-11-30 07:28Z): a run card's "if successful" credits are gained as the run becomes successful (rules
+    // 6.7.4 and 6.9.5a), before the breach (6.9.5b), so the access's pool holds them; their worth stays the gain below
+    const gained = options.successCredits ?? 0;
+    const pool = e.pool + Math.max(0, gained);
     const board: GameState = {
       ...state,
-      runner: { ...r, credits: e.pool, tags: e.tags, clicks: e.clicks, rig: { ...r.rig, programs: keep(r.rig.programs), hardware: keep(r.rig.hardware), resources: keep(r.rig.resources) } },
+      runner: { ...r, credits: pool, tags: e.tags, clicks: e.clicks, rig: { ...r.rig, programs: keep(r.rig.programs), hardware: keep(r.rig.hardware), resources: keep(r.rig.resources) } },
       corp: { ...state.corp, credits: e.corp },
     };
     const extra = breachAccesses(state, id);
     // Rev 1 S2: the access reads the end board's purse (the pool and run-only credits the line left, its clicks), so the
     // line's spend is charged once, here in the worth, not again by accessCredits' per-ice subtraction. V3 (Rev 1 S3): the
     // fund apart, the run-only credits that vanish as the run ends and so cost nothing when they pay (runs.ts purseSpend)
-    const purse = { pool: e.pool, runOnly: e.fund + e.hosted + e.stealth, fund: e.fund, clicks: e.clicks };
+    const purse = { pool, runOnly: e.fund + e.hosted + e.stealth, fund: e.fund, clicks: e.clicks };
     breach = serverValue(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }, e.grip) - extra.cost;
-    const gained = options.successCredits ?? 0;
     breach += (options.successBonus ?? 0) + (gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained);
     if (breachKey !== undefined) breaches!.set(breachKey, breach);
   }
