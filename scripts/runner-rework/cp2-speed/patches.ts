@@ -158,3 +158,74 @@ export const D_PROTO: Patch[] = [
   ['ai/walk/traversal.ts', '            if (this.usable(w2, p)) best = this.r.runner', '            if (this.__cut(best)) break;\n            if (this.usable(w2, p)) best = this.r.runner'],
   ['ai/runner/runLine.ts', '    mark: markOf,\n', '    mark: markOf,\n    ...({ bound: (globalThis as any).__dB, reverse: (globalThis as any).__dRev } as any),\n'],
 ];
+
+/**
+ * F144 (i) prototype (ruling on rev 2, 2026-11-30 17:10Z), switched by `__f144i` ({ N, K, real(prompt, side), decide(full,
+ * cut, state, prompt, side) }): a prompt at the top of its chain (depth 0, not already at one step) with N or more distinct
+ * answers, answered inside a ranking (not the real game's prompt: `real`), scores every answer at one step, then scores in
+ * full the top K of those and every answer whose board waits on its own follow-up step (a prompt of the same side from the
+ * same card: Muse's trojan host step). The best of the fully scored answers is the pick (ties as today). `decide` runs
+ * today's scoring, the cut one, or both (count mode).
+ */
+export const I_PROTO: Patch[] = [
+  [
+    'ai/prompts.ts',
+    'function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): GameAction | undefined {\n',
+    `function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): GameAction | undefined {
+  const I = (globalThis as any).__f144i;
+  if (!I || at.depth !== 0 || at.work.oneStep) return __scoredFull(state, side, prompt, memory, synergy, at);
+  const opts = promptAnswers(state, side, synergy);
+  if (new Set(opts.map(a => JSON.stringify(a))).size < I.N || I.real(prompt, side)) return __scoredFull(state, side, prompt, memory, synergy, at);
+  return I.decide(() => __scoredFull(state, side, prompt, memory, synergy, at), () => __scoredCut(state, side, prompt, memory, synergy, at, I.K), state, prompt, side, at);
+}
+function __scoredCut(state: GameState, side: SideCode, prompt: Prompt, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt, K: number): GameAction | undefined {
+  const options = promptAnswers(state, side, synergy);
+  let best: GameAction | undefined = options[0];
+  let bestScore = -Infinity;
+  const skip = bypassSkips(state, side, prompt, memory, synergy);
+  const simulated = side === 'corp' ? runAfters.get(state) : undefined;
+  const one: ChainAt = { work: { left: Infinity, used: 0, oneStep: true }, depth: 0 };
+  const rows: { action: GameAction; after: GameState; fin: (s: number) => number; waits: boolean; one: number }[] = [];
+  for (const action of options) {
+    const after = simulated?.get(JSON.stringify(action)) ?? simulate(state, action);
+    if (!after) continue;
+    const fin = (s: number) => {
+      if (side === 'corp') s += freeRezSaving(state, after);
+      if (skip && after.activeRun?.encounter?.iceId === skip.iceId) s -= skip.cost;
+      return s;
+    };
+    const w = activePrompt(after);
+    const waits = !!w && w.side === side && 'source' in w && 'source' in prompt && w.source.instanceId === prompt.source.instanceId;
+    rows.push({ action, after, fin, waits, one: waits ? NaN : scoreAnswer(state, prompt, action, after, side, memory, synergy, one, fin) });
+  }
+  const top = new Set(rows.filter(r => !r.waits).sort((a, b) => b.one - a.one).slice(0, K));
+  (globalThis as any).__f144i.rows?.(rows.length, rows.filter(r => r.waits).length);
+  for (const r of rows) {
+    if (!r.waits && !top.has(r)) continue;
+    const score = scoreAnswer(state, prompt, r.action, r.after, side, memory, synergy, at, r.fin);
+    if (score > bestScore || (score === bestScore && deckTie(state, r.action, best!))) {
+      bestScore = score;
+      best = r.action;
+    }
+  }
+  return best;
+}
+function __scoredFull(state: GameState, side: SideCode, prompt: Prompt, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): GameAction | undefined {
+`,
+  ],
+];
+
+/** E's count (2026-11-30 17:15Z): every askRun, passively wrapped by `__e151.wrap(f, state, server, options, opts)`. */
+export const E_COUNT: Patch[] = [
+  [
+    'ai/runner/runLine.ts',
+    'function askRun(state: GameState, server: string, options: RunOptions, opts: LineOptions): Asked {\n',
+    `function askRun(state: GameState, server: string, options: RunOptions, opts: LineOptions): Asked {
+  const __h = (globalThis as any).__e151;
+  return __h ? __h.wrap(() => __askRun(state, server, options, opts), state, server, options, opts) : __askRun(state, server, options, opts);
+}
+function __askRun(state: GameState, server: string, options: RunOptions, opts: LineOptions): Asked {
+`,
+  ],
+  ['ai/runner/runLine.ts', '  const start = startOf(q, outside);\n', '  const start = startOf(q, outside);\n  (globalThis as any).__e151?.walk?.(q, start, outside, TRASH_WHATS.map(w => q.trashable(w)));\n'],
+];
