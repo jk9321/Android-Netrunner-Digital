@@ -9,7 +9,7 @@ import { pointValue, pointsTerm, sampledEndWorth } from './valueModel';
 import { turnSeed } from './threatModel';
 import { inReply, note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
-import { currentDecisionSeed, searchPiece } from './turnPlanner';
+import { PLANNER, currentDecisionSeed, searchPiece } from './turnPlanner';
 import { frameChecks, plan } from './pricing';
 import { promptInPlaceIds, promptShownIds } from './runner/prompt';
 import { corpKnowsRd, corpSeenGrip, replySamples, setOraclePlayout } from './oracle';
@@ -39,14 +39,19 @@ export const REPLY = {
 /** Which samples a reply plays: guessHidden deals `from` .. `from + count - 1`. */
 export interface ReplyRange { from: number; count: number }
 
-/** A reply's samples (untangle U1d): their mean, each sample's value in deal order, and the engine steps they took (`work`). */
-export interface ReplyResult { mean: number; values: number[]; work: number }
+/**
+ * A reply's samples (untangle U1d): their mean, each finished sample's value in deal order, and the engine steps they took
+ * (`work`). Untangle U1w: `stopped` when the call's `stop` ended a sample (it has no value; no later sample was started).
+ */
+export interface ReplyResult { mean: number; values: number[]; work: number; stopped?: boolean }
 
 /**
  * What one reply call plays (untangle U1d, the reply hook's input): its samples (the default range when left out), and
  * `redeal` (commit 3, F138): the line's unseen draws, which each sample deals again with R&D (guessHidden).
+ * `stop` (untangle U1w, the work cap's inner check): asked before each sample and after every engine step; once true the
+ * sample under way ends with no value and no further sample starts (a check at the step boundary, never a throw).
  */
-export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string> }
+export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; stop?: () => boolean }
 
 /** One line's reply so far, its bonus left out (added once at the end): the sum and count of its samples, their values, their work. */
 export interface ReplyLine { sum: number; n: number; values: number[]; work: number }
@@ -56,25 +61,37 @@ export interface ReplyAsk { line: number; from: number; count: number }
 
 /**
  * The reply budget (untangle U1d; plan section 8's root allocation dial): the one owner of how many Runner-reply samples
- * the Corp planner's lines get. A policy, asked with every line's samples so far, the samples spent in the decision, and
- * `open` (more lines may still come: it is asked as each line is played, then until it is done once all are in): it
+ * the Corp planner's lines get. A policy, asked with every line's samples so far, the samples spent in the decision,
+ * `open` (more lines may still come: it is asked as each line is played, then until it is done once all are in) and the
+ * decision's work so far (untangle U1w: `meter`, turnPlanner.ts decisionWork's unit; 0 where no meter is open): it
  * returns the asks to play now, or null for none. A line it never gives a sample is scored by its leaf, without a reply
  * (turnPlanner.ts replyRounds; a reply is never called with 0 samples). A later policy may wait for `open` false and give
- * the leaders more from their `n` onward, or stop on a node total read from `work`.
+ * the leaders more from their `n` onward. `work` on a line counts engine steps, not the meter.
+ * `over` (untangle U1w): the work cap, the policy's rule: once it is true for the decision's meter no further sample is
+ * played, a sample under way stops at its next step, and the decision is capped (turnPlanner.ts planTurn). A policy
+ * without it never caps.
  */
-export interface ReplyBudget { next(lines: readonly ReplyLine[], spent: number, open: boolean): ReplyAsk[] | null }
+export interface ReplyBudget {
+  next(lines: readonly ReplyLine[], spent: number, open: boolean, meter: number): ReplyAsk[] | null;
+  over?(meter: number): boolean;
+}
 
 /**
- * Today's budget (untangle U1d commit 1, Jeff 2026-11-30 15:35Z: 2 a line until the level-ups): one round, every line
- * `perLine` samples from sample 0, as soon as it is played. `perLine` is read when the budget is built, inside the planner's decision frame:
- * REPLY.samples (set at run time by head-to-head's REPLY_SAMPLES), THINK.samples under plan.oracle.think.
+ * Today's budget (untangle U1d commit 1, Jeff 2026-11-30 15:35Z: 2 a line until the level-ups): every line `perLine`
+ * samples from sample 0. `perLine` is read when the budget is built, inside the planner's decision frame: REPLY.samples
+ * (set at run time by head-to-head's REPLY_SAMPLES), THINK.samples under plan.oracle.think.
+ * Untangle U1w: sample-major, so a cap starves no line: while lines come, each new line plays its sample 0; once all are
+ * in, every line plays sample 1, then sample 2, and so on (a sample's deal is keyed by its index alone, dealFor, so the
+ * order changes no value). The work cap `cap` (turnPlanner.ts PLANNER.workCap) is its `over`.
  */
-export function replyBudget(perLine = replySamples(REPLY.samples)): ReplyBudget {
+export function replyBudget(perLine = replySamples(REPLY.samples), cap = PLANNER.workCap): ReplyBudget {
   return {
-    next: lines => {
-      const asks = lines.flatMap((l, line) => (l.n < perLine ? [{ line, from: l.n, count: perLine - l.n }] : []));
-      return asks.length ? asks : null;
+    next: (lines, _spent, open) => {
+      const low = lines.reduce((m, l) => Math.min(m, l.n), Infinity);
+      if (low >= perLine || (open && low > 0)) return null;
+      return lines.flatMap((l, line) => (l.n === low ? [{ line, from: low, count: 1 }] : []));
     },
+    over: meter => meter >= cap,
   };
 }
 
@@ -399,9 +416,15 @@ export function replySampled(end: GameState, synergy: boolean, leaf: (state: Gam
   let work = 0;
   const values: number[] = [];
   let rootBoard: number | undefined; // the reply root's board, read once, only when a sample ends the game
+  // Untangle U1w: the work cap's inner check (call.stop), before each sample and after every engine step
+  let stopped = false;
   const undoReply = inReply();
   try {
     for (let k = range.from; k < range.from + range.count; k++) {
+      if (call.stop?.()) {
+        stopped = true;
+        break;
+      }
       const gr = new GameRunner(
         guessHidden(end, k, call.redeal),
         { corp: new HeuristicCorpAI({ synergy, planner: false }), runner: new HeuristicRunnerAI({ synergy, planner: false }) },
@@ -414,7 +437,12 @@ export function replySampled(end: GameState, synergy: boolean, leaf: (state: Gam
       try {
         for (let i = 0; i < REPLY.maxSteps && !gr.state.winner; i++) {
           work++;
-          if (!gr.step()) break;
+          const stepped = gr.step();
+          if (call.stop?.()) {
+            stopped = true;
+            break;
+          }
+          if (!stepped) break;
           const s = gr.state;
           if (s.activeRun) ran.add(s.activeRun.server);
           if (s.activePlayer === 'runner') runnerTurn = true;
@@ -424,6 +452,8 @@ export function replySampled(end: GameState, synergy: boolean, leaf: (state: Gam
         // A reply that breaks the engine is scored where it stopped
         noteSwallowed(e, 'reply sample');
       }
+      // A stopped sample has no value, and its tallies are left out (U1w, red team M2)
+      if (stopped) break;
       tally('reply', 'nakedAgendaTurns', naked.length);
       tally('reply', 'nakedAgendaRuns', naked.filter(id => ran.has(id)).length);
       // (Jeff's bug report, 2026-10-31; plan.openStealUnrun) only agendas in remotes the Runner didn't run: one it ran and
@@ -444,5 +474,6 @@ export function replySampled(end: GameState, synergy: boolean, leaf: (state: Gam
     undoReply();
   }
   note(d => d.onReplySamples?.(values));
-  return { mean: total / range.count, values, work };
+  // Divided by the finished samples (every one of range.count when nothing stopped)
+  return { mean: total / values.length, values, work, ...(stopped ? { stopped } : {}) };
 }

@@ -24,6 +24,24 @@ afterEach(() => {
 
 const line = () => ({ sum: 0, n: 0, values: [], work: 0 });
 
+/**
+ * Untangle U1w (sample-major): the samples each line got, read off one decision's reply calls (each 1 sample). Lines
+ * are told apart by the order sample 0 came in; sample k of every line comes in that same order.
+ */
+function perLine(ranges: ReplyRange[]): number[] {
+  expect(ranges.every(r => r.count === 1)).toBe(true);
+  const lines = ranges.filter(r => r.from === 0).length;
+  const got = Array(lines).fill(0);
+  const seen: number[] = [];
+  for (const r of ranges) {
+    const i = seen.filter(k => k === r.from).length;
+    seen.push(r.from);
+    expect(r.from).toBe(got[i]);
+    got[i]++;
+  }
+  return got;
+}
+
 /** A Corp turn start with clicks (newGame(1)), and the Corp's planner hooks with a stub reply that records each call's range. */
 function corpDecision() {
   const s: GameState = structuredClone(newGame(1));
@@ -50,36 +68,43 @@ function corpDecision() {
 }
 
 describe('the reply budget (untangle U1d)', () => {
-  it("today's policy: one round, every line from sample 0, then done", () => {
+  it("today's policy, sample-major (U1w): sample 0 of each line as it comes, then sample 1 of every line, then done", () => {
     const b = replyBudget(2);
     const lines = [line(), line(), line()];
-    expect(b.next(lines, 0, false)).toEqual([0, 1, 2].map(i => ({ line: i, from: 0, count: 2 })));
+    // Asked as each line is played: the new line's sample 0 only, nothing more while lines may come
+    expect(b.next(lines, 0, true, 0)).toEqual([0, 1, 2].map(i => ({ line: i, from: 0, count: 1 })));
+    for (const l of lines) l.n = 1;
+    expect(b.next(lines, 3, true, 0)).toBeNull();
+    expect(b.next([...lines, line()], 3, true, 0)).toEqual([{ line: 3, from: 0, count: 1 }]);
+    // All in: sample 1 of every line, then done
+    expect(b.next(lines, 3, false, 0)).toEqual([0, 1, 2].map(i => ({ line: i, from: 1, count: 1 })));
     for (const l of lines) l.n = 2;
-    expect(b.next(lines, 6, false)).toBeNull();
-    // Asked as each line is played: the new line's samples only
-    expect(b.next([...lines, line()], 6, true)).toEqual([{ line: 3, from: 0, count: 2 }]);
+    expect(b.next(lines, 6, false, 0)).toBeNull();
+    // The cap (PLANNER.workCap) is the policy's `over`
+    expect(replyBudget(2, 100).over!(99)).toBe(false);
+    expect(replyBudget(2, 100).over!(100)).toBe(true);
   });
 
   it('bar 3: a REPLY.samples changed after import changes the samples every planner line plays (think off)', () => {
     const { plan } = corpDecision();
-    const two = plan();
+    const two = perLine(plan());
     expect(two.length).toBeGreaterThan(1);
-    expect(two.every(r => r.from === 0 && r.count === 2)).toBe(true);
+    expect(two.every(n => n === 2)).toBe(true);
     REPLY.samples = 3;
-    const three = plan();
+    const three = perLine(plan());
     expect(three.length).toBe(two.length);
-    expect(three.every(r => r.from === 0 && r.count === 3)).toBe(true);
+    expect(three.every(n => n === 3)).toBe(true);
   }, 60000);
 
   it('bar 3: under plan.oracle.think the lines play THINK.samples, and a THINK.samples changed after import changes them', () => {
     tuning.plan.oracle = { ...tuning.plan.oracle, think: true };
     const { plan } = corpDecision();
-    const four = plan();
+    const four = perLine(plan());
     expect(four.length).toBeGreaterThan(1);
-    expect(four.every(r => r.from === 0 && r.count === THINK.samples)).toBe(true);
+    expect(four.every(n => n === THINK.samples)).toBe(true);
     THINK.samples = 5;
     REPLY.samples = 7; // not read under think
-    expect(plan().every(r => r.from === 0 && r.count === 5)).toBe(true);
+    expect(perLine(plan()).every(n => n === 5)).toBe(true);
   }, 60000);
 
   it('M6: a line the budget gives 0 samples is never replied; a round that plays nothing ends the budget', () => {

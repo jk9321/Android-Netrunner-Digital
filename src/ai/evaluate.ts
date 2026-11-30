@@ -541,8 +541,15 @@ export function sideStrength(state: GameState, side: SideCode, viewer: SideCode 
   );
 }
 
+/**
+ * Untangle U1w (brief u1w-work-cap.md rev 2, item 4): evaluate's entries, counted before any value cache (a hit and a
+ * miss cost the same), for the Corp planner's work meter (turnPlanner.ts decisionWork); never read by a value.
+ */
+export const evalCalls = { n: 0 };
+
 /** How good the position is for `side` (mine minus theirs; a win is decisive). */
 export function evaluate(state: GameState, side: SideCode): number {
+  evalCalls.n++;
   if (state.winner) return logValue('gameEnd', 'evaluate', state, state.winner === side ? 1000 : -1000, side);
   const other: SideCode = side === 'corp' ? 'runner' : 'corp';
   return sideStrength(state, side, side) - sideStrength(state, other, side);

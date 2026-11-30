@@ -18,6 +18,26 @@ import type { HoldFacts, TollFacts } from '../cards/types';
 /** No way through. */
 export const FAIL = Infinity;
 
+/**
+ * Untangle U1w (brief untangle/briefs/u1w-work-cap.md rev 2, item 4): the work meter's walk counters, plain, always on,
+ * one increment each: `q` a walk question (a Traversal built, below), `w` an end-board worth computed (the Runner
+ * reading's per-question `ends` memo missing, runner/runLine.ts). Read only as differences by the Corp planner's meter
+ * (turnPlanner.ts decisionWork), never by a value. A memo across questions charges back the work its answer cost on a hit
+ * (chargeWork), so a count is the same whatever the memo held; the memos inside one question (the traversal's `memo`,
+ * `ends`) are the counting basis and charge nothing back (step 0, run 46510108121: charging the walk memo back counts
+ * the un-memoized tree).
+ */
+export const walkWork = { q: 0, w: 0 };
+/** The walk work a cross-question memo's answer cost: the counters when it began (workMark) against now. */
+export interface WalkWork { q: number; w: number }
+export const workMark = (): WalkWork => ({ q: walkWork.q, w: walkWork.w });
+export const workSince = (from: WalkWork): WalkWork => ({ q: walkWork.q - from.q, w: walkWork.w - from.w });
+/** A cross-question memo's hit: the work its answer cost, counted again. */
+export function chargeWork(work: WalkWork): void {
+  walkWork.q += work.q;
+  walkWork.w += work.w;
+}
+
 /** The pool needed before losing n credits from it, `after` needed after (a loss takes no more than the pool holds). */
 export const lose = (after: number, n: number): number => (after > 0 ? after + n : 0);
 
@@ -385,6 +405,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
      */
     private readonly retries = false,
   ) {
+    walkWork.q++;
     this.st = !!r.step;
     if ((!r.leavesOut && !r.trashable) || ((!r.leavesOut || !r.noStealEnds) && !r.mark)) throw new Error('walk: a reading that walks row 2 or 19 keeps an end board (trashable, mark)');
     // Keys name the server and the runs still to make, not the run's index: the last run of a sequence and a single run
