@@ -9,7 +9,8 @@
  * off). Per servable repeat: its caller (three frames), its ms, whether it shares the earlier one's state object, and
  * whether it is in another top-level decision (agent call) than the first. Per deal: by caller, and the decisions with
  * the most servable ms. Also the walk-input repeats (B's walk input with the outside price and `lost`, the state's other
- * parts left out): how many, their ms, and how many gave the same worth (the bound on a key the seam table would prove).
+ * parts left out): how many, their ms, and how many gave the same worth (the bound on a key the seam table would prove);
+ * and `noLog`, the repeats under the whole-input key less the game log (the narrower key, ruling 18:25Z).
  *
  *   SHARD=0/256 npx vite-node scripts/runner-rework/cp2-speed/ecount.ts -- POOL=batch,nrdb
  *   ARGS="POOL=nrdb DEALS=1101" npx vite-node scripts/runner-rework/cp2-speed/ecount.ts
@@ -67,9 +68,11 @@ function deal(t: any, decks: any[], p: string, d: any) {
   let qdepth = 0;
   // content key -> the earliest answer's line flag, state object, decision
   const seen = new Map<string, { line: boolean; state: WeakRef<object>; dec: number }>();
+  // The narrower key (ruling 18:25Z): the whole input but the game log (the state less its `log`)
+  const seenNoLog = new Map<string, boolean>();
   const byCaller: Record<string, any> = {};
-  const decs = new Map<number, { T: number; step: number; side: string; ms: number; q: number; qms: number; serv: number; servMs: number; walkSame: number; walkSameMs: number }>();
-  let all = { n: 0, ms: 0, keyMs: 0, serv: 0, servMs: 0, same: 0, cross: 0, offFromOn: 0, walkRep: 0, walkRepMs: 0, walkSameWorth: 0, walkSameWorthMs: 0 };
+  const decs = new Map<number, { T: number; step: number; side: string; ms: number; q: number; qms: number; serv: number; servMs: number; noLog: number; noLogMs: number; walkSame: number; walkSameMs: number }>();
+  let all = { n: 0, ms: 0, keyMs: 0, serv: 0, servMs: 0, same: 0, cross: 0, offFromOn: 0, noLog: 0, noLogMs: 0, walkRep: 0, walkRepMs: 0, walkSameWorth: 0, walkSameWorthMs: 0 };
   // The walk input's key (B's: target, board, start, entry, lock, trashable) with the outside price: the walk's part of
   // the answer. A repeat of it with another whole key differs only in what the owners' worth reads of the state
   const walks = new Map<string, { line: boolean; worth: number; fields: Record<string, string> }>();
@@ -96,9 +99,12 @@ function deal(t: any, decks: any[], p: string, d: any) {
         const k0 = now();
         const known = t.pricing.pricing().known;
         const h = createHash('sha1').update(JSON.stringify(state)).digest('base64');
-        const key = `${h}|${server}|${JSON.stringify(options)}|${opts.lost ?? ''}|${setText(known.corp)}|${setText(known.runner)}`;
+        const rest = `${server}|${JSON.stringify(options)}|${opts.lost ?? ''}|${setText(known.corp)}|${setText(known.runner)}`;
+        const key = `${h}|${rest}`;
+        const keyNoLog = `${createHash('sha1').update(JSON.stringify({ ...state, log: undefined })).digest('base64')}|${rest}`;
         const line = opts.line !== false;
         const prior = seen.get(key);
+        const priorNoLog = seenNoLog.get(keyNoLog);
         all.keyMs += now() - k0;
         walkKey = null;
         const dd = decs.get(dec);
@@ -156,6 +162,15 @@ function deal(t: any, decks: any[], p: string, d: any) {
             dd.servMs += ms;
           }
         }
+        if (priorNoLog !== undefined && (priorNoLog || !line)) {
+          all.noLog++;
+          all.noLogMs += ms;
+          if (dd) {
+            dd.noLog++;
+            dd.noLogMs += ms;
+          }
+        }
+        if (priorNoLog === undefined || (line && !priorNoLog)) seenNoLog.set(keyNoLog, line);
         if (!prior || (line && !prior.line)) seen.set(key, { line, state: new WeakRef(state), dec });
         return res;
       } finally {
@@ -172,7 +187,7 @@ function deal(t: any, decks: any[], p: string, d: any) {
           if (depth > 0) return v.apply(target, args);
           const s: any = args[0];
           dec++;
-          const rec = { T: s?.turnNumber ?? -1, step, side, ms: 0, q: 0, qms: 0, serv: 0, servMs: 0, walkSame: 0, walkSameMs: 0 };
+          const rec = { T: s?.turnNumber ?? -1, step, side, ms: 0, q: 0, qms: 0, serv: 0, servMs: 0, noLog: 0, noLogMs: 0, walkSame: 0, walkSameMs: 0 };
           decs.set(dec, rec);
           depth++;
           const t0 = now();
