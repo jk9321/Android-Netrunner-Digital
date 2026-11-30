@@ -133,3 +133,28 @@ export const MUSE_BUDGET: Patch[] = [
     '    (globalThis as any).__f144?.scored?.(state, prompt, action, score, at.depth, at.work.oneStep);',
   ],
 ];
+
+/**
+ * Rev 2's D prototype (ruling on rev 1, 16:45Z; red team D-1, D-2, D-6), scratch trees only: the bound is a member of the
+ * Runner's reading (`bound`, `reverse`, read from globals as the reading is made: `__dB`, `__dRev`); the traversal
+ * counts its own nodes per ask (approach, encounter, breach) and, past the bound, stops trying more of the Runner's
+ * break sets and plans (at least one is walked; Corp and chance nodes are walked in full); `reverse` walks the break
+ * sets from everything broken down. The Corp's reading has no `bound`.
+ */
+export const D_PROTO: Patch[] = [
+  [
+    'ai/walk/traversal.ts',
+    'export class Traversal<V, S extends WalkState = WalkState> {',
+    'export class Traversal<V, S extends WalkState = WalkState> {\n  __dn = 0;\n  __cut(best: V): boolean {\n    const B = (this.r as any).bound;\n    return B !== undefined && this.__dn > B && best !== this.r.fail;\n  }',
+  ],
+  ['ai/walk/traversal.ts', '  private approach(ws: S, j: number, pos: number): V {', '  private approach(ws: S, j: number, pos: number): V {\n    this.__dn++;'],
+  ['ai/walk/traversal.ts', '  private encounter(ws0: S, ice: SearchIce, next: (w: S) => V, at: Step): V {', '  private encounter(ws0: S, ice: SearchIce, next: (w: S) => V, at: Step): V {\n    this.__dn++;'],
+  ['ai/walk/traversal.ts', '  private breach(ws: S, j: number): V {', '  private breach(ws: S, j: number): V {\n    this.__dn++;'],
+  [
+    'ai/walk/traversal.ts',
+    '    for (let set = 0; set < (ice.resolving ? 1 : 1 << open.length); set++) {\n',
+    '    for (let s0 = 0; s0 < (ice.resolving ? 1 : 1 << open.length); s0++) {\n      const set = (this.r as any).reverse && !ice.resolving ? (1 << open.length) - 1 - s0 : s0;\n      if (this.__cut(best)) break;\n',
+  ],
+  ['ai/walk/traversal.ts', '            if (this.usable(w2, p)) best = this.r.runner', '            if (this.__cut(best)) break;\n            if (this.usable(w2, p)) best = this.r.runner'],
+  ['ai/runner/runLine.ts', '    mark: markOf,\n', '    mark: markOf,\n    ...({ bound: (globalThis as any).__dB, reverse: (globalThis as any).__dRev } as any),\n'],
+];
