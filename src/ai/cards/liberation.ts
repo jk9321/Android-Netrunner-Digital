@@ -45,8 +45,7 @@ export const LIBERATION: Record<string, CardAI> = {
   // Strike Fund
   '34001': {
     synergy: { gives: { econ: 1.5, discard: 0.5 } },
-    // "May" effects the AI always takes (prompts.ts before B3 commit 1): the 2 credits as it is trashed
-    promptAnswer: ({ prompt }) => (prompt.kind === 'effect_choice' && prompt.source.step === 'trashed' ? { kind: 'effect_choice', optionId: 'yes' } : undefined),
+    // R-C1 CP2 O (A13): its "may gain 2 as it is trashed" is the prompt chain's (count 2: 2 fires, the chain agreed both)
   },
   // The Price
   '34002': { synergy: { gives: { discard: 1.5, install: 1 } } },
@@ -538,8 +537,7 @@ export const LIBERATION: Record<string, CardAI> = {
   // Meeting of Minds
   '34076': {
     synergy: { gives: { econ: 1, draw: 0.5 } },
-    // Every card revealed, a credit each (prompts.ts before B3 commit 1)
-    promptAnswer: ({ prompt }) => (prompt.kind === 'effect_cards' && prompt.source.step === 'reveal' ? { kind: 'effect_cards', cardInstanceIds: prompt.candidateIds } : undefined),
+    // R-C1 CP2 O (A14): which cards it reveals (a credit each) is the prompt chain's
   },
   // Window of Opportunity
   '34077': {
