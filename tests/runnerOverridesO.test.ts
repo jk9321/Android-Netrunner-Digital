@@ -7,10 +7,11 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { answerPrompt } from '../src/ai/prompts';
+import { createAgent } from '../src/ai';
 import { evaluate, runnerRigValue } from '../src/ai/evaluate';
 import { accessWorth } from '../src/ai/effectValues';
 import { CARDS } from '../src/ai/cards';
-import { activePrompt, cardDef, createCardInstance, GameState, Prompt } from '../src/core';
+import { activePrompt, cardDef, createCardInstance, GameState, getLegalActions, Prompt } from '../src/core';
 import { dealNetDamage } from '../src/core/engine/damage';
 import { answer, giveCard, installProgramForTest, keepGoing, newGame, play, startRunnerTurn } from './helpers';
 
@@ -149,5 +150,35 @@ describe('R-C1 CP2 O: Mary reads the worth of one more access', () => {
     }
     expect(accessWorth(s)).toBe(0);
     expect(answerOf(s)).toEqual({ kind: 'effect_choice', optionId: 'no' });
+  });
+});
+
+// A7 (brief rev 1 S3): the free-action floor is 0, not the hand-picked 0.3 (RUNNER_TERMS.freeActionCut): a free action is
+// taken when the board improves at all. Coalescence ("Hosted power counter: Gain 2 credits", 38 of the 44 vetoes counted)
+describe('R-C1 CP2 O: a free action that improves the board is taken (floor 0)', () => {
+  const COALESCENCE = '34089';
+  function withCoalescence(credits: number) {
+    const s = newGame();
+    startRunnerTurn(s);
+    s.runner.credits = credits;
+    const id = installProgramForTest(s, COALESCENCE);
+    s.runner.rig.programs.find(p => p.instanceId === id)!.tokens.power = 2;
+    const agent = createAgent('runner', 'normal') as unknown as { scoreMain: (...a: unknown[]) => number; freeActions: { start: (s: GameState, c: number) => void } };
+    const v = structuredClone(s);
+    agent.freeActions.start(v, v.runner.clicks);
+    const use = getLegalActions(structuredClone(s), 'runner').find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === id)!;
+    return { s, id, score: agent.scoreMain(v, use, evaluate(v, 'runner'), v) };
+  }
+
+  it('at 3 credits its gain improves the board by less than 0.3: taken now (the old cut vetoed it)', () => {
+    const { s, id, score } = withCoalescence(3);
+    expect(score).toBeGreaterThan(0);
+    expect(score).toBeLessThanOrEqual(0.3);
+    const pick = createAgent('runner', 'normal').chooseAction(structuredClone(s));
+    expect(pick.type === 'USE_ABILITY' && pick.cardInstanceId).toBe(id);
+  });
+
+  it('at 5 credits the board does not improve: not taken', () => {
+    expect(withCoalescence(5).score).toBe(-Infinity);
   });
 });

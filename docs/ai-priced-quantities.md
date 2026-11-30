@@ -163,6 +163,13 @@ Move scores and thresholds of the Runner's ranking (`scoreMain`, `rankMainAction
 | the tanking margin 0.5 | `tank + 0.5` (`src/ai/runner/run.ts:128`) | the full break is taken when its plan costs at most 0.5 more than letting the must-break subroutines resolve | branch S, O3, R-C1 |
 | the bioroid fallback click (a line, not a number) | `if (bioroid) return bioroid;` (`src/ai/runner/run.ts:140`) | unreachable for a bioroid (the bioroid block above it returns the same click first: B2 step 1 (f)); N-Pot's credits are its only live use | removed with O3's branch |
 
+### A card entry's hand-picked number named by R-C1 CP2 O (brief rev 1 S1)
+Tāo Salonga's swap (A4) is the walk's reader, class D, not an override; its floor is a hand-picked number, listed in tracker L-48 as a number. Tracker row: the prompt chain has no term for a run its answer begins (`!before.activeRun && after.activeRun`), so a "you may run" prompt is blind there.
+
+| Number | Where | What it decides | Replaced by |
+|---|---|---|---|
+| Tāo's server weight floor 0.3 | `Math.max(0.3, serverValue` (`src/ai/cards/systemGateway.ts:60`) | each iced server weighs its run worth (serverValue) in the swap, at least 0.3, so a server worth 0 to the Runner still counts | L-48 (a number) |
+
 <!-- valuation:start -->
 ## Valuation (Stage V-A, branch ai-value-owners)
 Source: the valuation audit (`/mnt/project-files/audits/2026-11-16-ai-valuation/report.md`, Q1 and VAL-REGISTRY-GAPS), the V-A brief rev 2 and its red-team rulings (`/mnt/project-files/netrunner-ai/valuation-cleanup/brief-stage-va-owners.md`, `/mnt/project-files/adversarial/2026-11-16-stage-va-owners/findings.md`). V-A names one owner per quantity and records every second computation; it changes no number. **V-A builds no new function** (ruling 5): each owner is an existing function with a doc comment saying "Owner of ...". The renames and wrappers the audit proposed (`creditWorth`, `clickWorthOf`, `handCardWorth`, `deckCardWorth`, `effectOverTurns`, `corpCardWorth`) wait for V-B, when the readers' files are open. From here the copy counts in this section may only go down.
