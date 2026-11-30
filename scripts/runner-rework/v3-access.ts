@@ -616,7 +616,8 @@ class Follow {
       if (took?.type === 'INITIATE_RUN' && took.player === 'runner') {
         asked = s;
         plan = priceRun(s, server, { memory, wary: this.wary, chain: true }, memory);
-      } else if (runCard(s, took, now) && this.mainBoard) {
+      } else if (runCard(s, took, now) && this.mainBoard && this.mainBoard.runsThisTurn.length === now.runsThisTurn.length - 1) {
+        // (only the turn's next run: a run a card chains on in the same step, Aircheck's second, is not the board's ask)
         // A run a card begins (a run event; Red Team, Conduit: their server prompt), priced with the card's riders
         kind = 'event';
         asked = this.mainBoard;
