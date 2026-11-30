@@ -3,7 +3,6 @@ import { ScoredAction } from '../agent';
 import { keepsScore, scoreNowPlan, winNowAction } from '../winNow';
 import { answerPrompt } from '../prompts';
 import { inDecision } from '../handValues';
-import { plan } from '../pricing';
 import { note, tally, unsunk } from '../diagnostics';
 import { HeldLine, heldLaterStep } from './lines';
 import { lineStep, scoreInTwoPick } from './placement';
@@ -115,9 +114,7 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
   // look-ahead and never weighed by it.
   const choose = (decided: boolean, lineFirst: GameAction | null): GameAction => {
     const planned = ctx.lookahead && !turnStart && !decided ? ctx.lookahead(view, ranked) : null;
-    let chosen = lineFirst ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
-    // plan.tagFirst: the planner's leaf counts a tag kept as a trash still to come, but the Runner clears it on its turn
-    if (!lineFirst && ctx.synergy && plan().tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;
+    const chosen = lineFirst ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
     return chosen;
   };
   if (score) {

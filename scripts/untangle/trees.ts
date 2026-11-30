@@ -20,7 +20,7 @@ const G = '(globalThis as any)';
 export const HOOKS: Patch[] = [
   // Census (count 1, 5): the decision's source of the click. Called with ctx.counted: only the deciding Corp counts.
   ['ai/corp/core.ts', '    if (win) return { action: win, note: true };', `    if (win) {\n      ${G}.__u0h?.top?.(ctx.counted, 'winNow', { action: win });\n      return { action: win, note: true };\n    }`],
-  ['ai/corp/core.ts', '    return chosen;\n  };', `    ${G}.__u0h?.choose?.(ctx.counted, { decided, turnStart, la: !!ctx.lookahead, lineFirst, money: null, planned, ranked, chosen, tf: !lineFirst && ctx.synergy && !!plan().tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && !!ranked[0].tagFirst });\n    return chosen;\n  };`],
+  ['ai/corp/core.ts', '    return chosen;\n  };', `    ${G}.__u0h?.choose?.(ctx.counted, { decided, turnStart, la: !!ctx.lookahead, lineFirst, money: null, planned, ranked, chosen, tf: false });\n    return chosen;\n  };`],
   ['ai/corp/core.ts', '    if (!keepsScore(view, picked, score)) picked = score.first;', `    ${G}.__u0h?.top?.(ctx.counted, 'scoreNow', { kept: keepsScore(view, picked, score), action: keepsScore(view, picked, score) ? picked : score.first });\n    if (!keepsScore(view, picked, score)) picked = score.first;`],
   ['ai/corp/core.ts', '  const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));', `  const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));\n  ${G}.__u0h?.top?.(ctx.counted, 'two', two);`],
   // The planner: plan memory, too few candidates, the scored candidates (after contenders), the contenders' top two
@@ -116,8 +116,8 @@ export const ARMS: Record<string, Patch[]> = {
   C,
   Cs: [...C, ...SALT],
   // The soft sources taken out of the deciding Corp's click (count 5): what the look-ahead alone would pick. noMoney
-  // retired with the money step (untangle U3-del commit 1; the census hook's `money` is null since)
-  noTag: [['ai/corp/core.ts', "    if (!lineFirst && ctx.synergy && plan().tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;\n", '']],
+  // and noTag retired with the money step and tagFirst (untangle U3-del commits 1 and 2; the census hook's `money` is null
+  // and its `tf` false since)
   noVeto: [
     [
       'ai/corp/core.ts',
