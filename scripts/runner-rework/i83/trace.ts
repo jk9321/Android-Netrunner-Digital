@@ -13,7 +13,7 @@
  *   if (i83 !== undefined) return i83;
  * Without it the three picks are the same pick.
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { GameAction, GameState, KnownHandCard, KnownLosses, actingSide, createInitialGameState, executeAction, getCardDefinition } from '../../../src/core';
 import { certainInHand } from '../../../src/core/engine/helpers';
 import { deckGameSetup } from '../../../src/data/decks';
@@ -249,6 +249,7 @@ function selfPlay(seed: number): void {
   let turnRow: Record<string, unknown> | undefined;
   let hqRuns = 0;
   let pending = false;
+  const moves: GameAction[] = [];
   for (let i = 0; i < 6000; i++) {
     const s = g.state;
     if (atStart(s, seen)) {
@@ -262,6 +263,7 @@ function selfPlay(seed: number): void {
       pending = true;
     }
     if (!g.step()) break;
+    if (g.last) moves.push(g.last);
     if (pending && turnRow) {
       turnRow.played = describe(g.last, s);
       pending = false;
@@ -272,6 +274,8 @@ function selfPlay(seed: number): void {
     exG.step(s, n, 'runner');
   }
   if (turnRow) emit({ ...turnRow, hqRuns });
+  // MOVES=dir: the game in report form, so a replay (MODE=files) can read it again with the engine changed
+  if (process.env.MOVES) writeFileSync(`${process.env.MOVES}/s${seed}.json`, JSON.stringify({ config: { seed, corpDeck: c, runnerDeck: r, ai: 'both' }, moves }));
   emit({ game: `s${seed}`, end: true, winner: g.state.winner, turn: g.state.turnNumber, score: `${g.state.corp.score}-${g.state.runner.score}` });
 }
 
@@ -279,5 +283,7 @@ const mode = process.env.MODE ?? 'human';
 if (mode === 'human') {
   const dir = 'tests/fixtures/human-games';
   for (const f of readdirSync(dir).filter(f => f.endsWith('.json')).sort()) replayFile(`${dir}/${f}`, false);
+} else if (mode === 'files') {
+  for (const f of (process.env.FILES ?? '').split(',').filter(Boolean)) replayFile(f, false);
 } else if (mode === 'report83') replayFile('tests/fixtures/human-games/report-83.json', true);
 else for (const seed of (process.env.SEEDS ?? '').split(',').filter(Boolean).map(Number)) selfPlay(seed);

@@ -1,0 +1,147 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { GameAction, GameState, KnownHandCard, actingSide, createCardInstance, createInitialGameState, executeAction } from '../src/core';
+import { certainCounts, certainHandCards, certainInHand, revealInHand, sureCount, sureInHand, updateHandKnowledge } from '../src/core/engine/helpers';
+import { updateRdKnowledge } from '../src/core/engine/rdKnowledge';
+import { deckGameSetup } from '../src/data/decks';
+import { newGame } from './helpers';
+
+// I83 (issue #83; brief netrunner-ai/runner-rework/briefs/rc1-cp2-i83-hq-knowledge.md rev 1). What the Runner surely
+// knows is still in HQ, over many codes at once: one maximum matching between the unseen departures and the seen cards
+// they could have been (rules 1.12.3: a card gone to a hidden place is not followed; 4.6.6d, e, 10.2.3a: where it went is
+// open; 10.2.2b: nothing else is learnt). Per code, one facedown discard took every singleton seen card out.
+
+const SG = { hedgeFund: '30075', palisade: '30072', regolith: '30071', nico: '30037', seamless: '30040' };
+
+const entry = (code: string, lost?: KnownHandCard['lost'], id = code): KnownHandCard => ({ id, code, ...(lost ? { lost } : {}) });
+
+describe('I83 sureCount: one matching over the departures', () => {
+  it('three seen singletons and one facedown discard: two are surely there, though no code is (red team finding 2)', () => {
+    const list = [entry(SG.hedgeFund, { any: 1 }), entry(SG.palisade, { any: 1 }), entry(SG.regolith, { any: 1 })];
+    expect(certainCounts(list)).toEqual([]);
+    expect(sureCount(list, () => true)).toBe(2);
+  });
+
+  it('a departure is one event: entries seen before and after it share it, the older one cannot be charged twice', () => {
+    // Seen A, a discard, seen B, a discard: two departures, both could be A, only the second could be B
+    const list = [entry(SG.hedgeFund, { any: 2 }), entry(SG.palisade, { any: 1 })];
+    expect(sureCount(list, () => true)).toBe(0);
+    const one = [entry(SG.hedgeFund, { any: 1 }), entry(SG.palisade, { any: 1 })];
+    expect(sureCount(one, () => true)).toBe(1);
+  });
+
+  it('a departure takes only a card its place allows (4.6.6d, e): an ice install is no operation, a remote install no ice', () => {
+    const ops = [entry(SG.hedgeFund, { ice: 2 }), entry(SG.seamless, { ice: 2 })];
+    expect(sureCount(ops, () => true)).toBe(2);
+    const mixed = [entry(SG.hedgeFund, { root: 1 }), entry(SG.palisade, { root: 1 }), entry(SG.nico, { root: 1 })];
+    // Only the asset could be the remote install
+    expect(sureCount(mixed, () => true)).toBe(2);
+    expect(sureCount(mixed, e => e.code === SG.nico)).toBe(0);
+  });
+
+  it('per code it is certainCounts (its fast path), on every human-game board, both hands', () => {
+    let boards = 0;
+    for (const [, s] of humanTurnStarts()) {
+      for (const list of [s.corp.knownToRunner ?? [], s.runner.knownToCorp ?? []]) {
+        const codes = new Set(list.map(e => e.code));
+        const fast = new Map(certainCounts(list));
+        for (const code of codes) expect(sureCount(list, e => e.code === code)).toBe(fast.get(code) ?? 0);
+        boards++;
+      }
+    }
+    expect(boards).toBeGreaterThan(1500);
+  });
+});
+
+/** Every turn start (the active side to act, no run, no prompt) of every human-game file that replays, keyed file@move. */
+function humanTurnStarts(): [string, GameState][] {
+  const out: [string, GameState][] = [];
+  const dir = 'tests/fixtures/human-games';
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.json')).sort()) {
+    const report = JSON.parse(readFileSync(`${dir}/${f}`, 'utf8'));
+    let s: GameState = createInitialGameState(deckGameSetup(report.config.seed, report.config.corpDeck, report.config.runnerDeck));
+    if (report.startStops) s = { ...s, stops: report.startStops };
+    const seen = new Set<string>();
+    for (const [i, move] of (report.moves as GameAction[]).entries()) {
+      const key = `${s.activePlayer}${s.turnNumber}`;
+      if (!seen.has(key) && !s.activeRun && s.pendingPrompts.length === 0 && actingSide(s) === s.activePlayer) {
+        seen.add(key);
+        out.push([`${f}@${i}`, s]);
+      }
+      try {
+        s = executeAction(s, move);
+      } catch {
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+describe('I83 the walk: departures by kind, and the list kept whole (red team finding 3)', () => {
+  function act(s: GameState, change: (next: GameState) => void): GameState {
+    const next = structuredClone(s);
+    change(next);
+    updateHandKnowledge(s, next, updateRdKnowledge(s, next));
+    return next;
+  }
+  /** HQ of three cards, all seen by the Runner (an asset, an operation, an ice). */
+  function board(): GameState {
+    const s = newGame();
+    s.corp.hq = [createCardInstance(s, SG.nico), createCardInstance(s, SG.hedgeFund), createCardInstance(s, SG.palisade)];
+    revealInHand(s, 'corp', s.corp.hq);
+    return act(s, () => {});
+  }
+  const sure = (s: GameState) => sureInHand(s, 'corp', () => true);
+
+  it('a facedown discard (5.5.2a, 4.4.6b): any seen card could be it, so two of three are sure, none by code', () => {
+    const s = act(board(), n => n.corp.archives.faceDown.push(...n.corp.hq.splice(1, 1)));
+    expect(certainInHand(s, 'corp')).toEqual([]);
+    expect(sure(s)).toBe(2);
+  });
+
+  it('a facedown install in a remote root (4.6.6e): only the asset could be it, the operation and the ice stay sure', () => {
+    const s = act(board(), n => (n.corp.servers['remote-1'] = { id: 'remote-1', name: 'Server 1', isRemote: true, ice: [], root: n.corp.hq.splice(0, 1) }));
+    expect(new Map(certainInHand(s, 'corp'))).toEqual(new Map([[SG.hedgeFund, 1], [SG.palisade, 1]]));
+    expect(sure(s)).toBe(2);
+  });
+
+  it('a seen card trashed faceup is no loss: it surfaces and is forgotten by name, the rest stay sure', () => {
+    const s = act(board(), n => n.corp.archives.faceUp.push(...n.corp.hq.splice(1, 1)));
+    expect(new Map(certainInHand(s, 'corp'))).toEqual(new Map([[SG.nico, 1], [SG.palisade, 1]]));
+    expect(sure(s)).toBe(2);
+  });
+
+  it('the hand shrinking below the list keeps the list whole: the discards are charged once, not again by a cut', () => {
+    // Two facedown discards from three seen cards: the list keeps all three (each charged two departures), one is sure
+    let s = act(board(), n => n.corp.archives.faceDown.push(...n.corp.hq.splice(0, 1)));
+    s = act(s, n => n.corp.archives.faceDown.push(...n.corp.hq.splice(0, 1)));
+    expect(s.corp.knownToRunner).toHaveLength(3);
+    expect(s.corp.hq).toHaveLength(1);
+    expect(sure(s)).toBe(1);
+  });
+});
+
+describe('I83 the per-code readers (Corp coordinator pin 1: certainHandCards on the step-1 boards)', () => {
+  it('certainHandCards is beta\'s on every human-game board, both hands, but for the nine HQ boards where the hand grew back', () => {
+    // tests/fixtures/i83/certain-hand-base.json: beta 9be4230's certainHandCards at the same boards
+    // (scripts/runner-rework/i83/hand-base.ts). With the cut gone, an entry the cut took comes back into the newest
+    // entries when HQ grows again: nine boards, all HQ, each a superset (more sure cards, still sure: Hall per code)
+    const base: Record<string, string> = JSON.parse(readFileSync('tests/fixtures/i83/certain-hand-base.json', 'utf8'));
+    const grew = new Set(['report-17.json@180:corp', 'report-17.json@202:corp', 'report-17.json@210:corp', 'report-17.json@215:corp', 'report-18.json@323:corp', 'report-48.json@58:corp', 'report-48.json@76:corp', 'report-48.json@80:corp', 'report-48.json@92:corp']);
+    let n = 0;
+    for (const [key, s] of humanTurnStarts()) {
+      for (const owner of ['corp', 'runner'] as const) {
+        const k = `${key}:${owner}`;
+        const now = certainHandCards(s, owner).map(c => c.instanceId);
+        const was = base[k].split(',').filter(Boolean);
+        if (grew.has(k)) {
+          expect(now).toEqual(expect.arrayContaining(was));
+          expect(now.length).toBeGreaterThan(was.length);
+        } else expect(now.join(','), k).toBe(base[k]);
+        n++;
+      }
+    }
+    expect(n).toBe(Object.keys(base).length);
+  });
+});

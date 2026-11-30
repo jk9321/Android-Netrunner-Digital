@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createCardInstance, GameState, KnownHandCard } from '../src/core';
-import { handUpkeepCheck, revealInHand, updateHandKnowledge } from '../src/core/engine/helpers';
+import { handUpkeepCheck, knownInHand, revealInHand, updateHandKnowledge } from '../src/core/engine/helpers';
 import { runnerSeesRd, shuffleRD, updateRdKnowledge } from '../src/core/engine/rdKnowledge';
 import { newGame } from './helpers';
 
@@ -98,12 +98,16 @@ describe('R-105: the upkeep skip leaves every list as the walk would', () => {
     expect(codes(after.corp.knownToRunner)).toEqual([SG.hedgeFund, SG.regolith]);
   });
 
-  it('a Corp list longer than HQ is still cut to HQ, oldest first', () => {
+  // I83 (red team finding 3): the walk no longer cuts the list to the hand (the departure is charged to every entry
+  // once); the per-code readers and knownInHand read the newest entries, as many as HQ holds
+  it('a Corp list longer than HQ is kept whole; knownInHand reads the newest, as many as HQ holds', () => {
     const { s, ids } = board([SG.hedgeFund, SG.regolith, SG.palisade], 3);
     s.corp.hq = s.corp.hq.filter(c => c.instanceId !== ids[2]);
     const after = act(s);
-    expect(codes(after.corp.knownToRunner)).toEqual([SG.regolith, SG.palisade]);
-    expect(taken().main).toBe(0);
+    expect(codes(after.corp.knownToRunner)).toEqual([SG.hedgeFund, SG.regolith, SG.palisade]);
+    expect(codes(knownInHand(after, 'corp'))).toEqual([SG.regolith, SG.palisade]);
+    // Nothing changed in the action (HQ was cut before it), and with no closing cut the skip may be taken: checked equal
+    expect(taken().main).toBe(1);
   });
 
   // B4c (brief b4c-knowledge-by-copy rev 1, item 4a): the R-105 form of this test listed an R&D card's id and marked it
@@ -138,14 +142,16 @@ describe('R-105: the upkeep skip leaves every list as the walk would', () => {
     expect(taken().archives).toBe(0);
   });
 
-  it('the grip list is kept on an action that changes nothing, and still cut when longer than the grip', () => {
+  it('the grip list is kept on an action that changes nothing, and kept whole when longer than the grip (I83)', () => {
     const { s } = board([SG.hedgeFund], 0);
     const grip = [SG.sureGamble, SG.cleaver, SG.sureGamble].map(code => createCardInstance(s, code));
     s.runner.grip = grip;
     revealInHand(s, 'runner', grip);
     expect(codes(act(s).runner.knownToCorp)).toEqual([SG.sureGamble, SG.cleaver, SG.sureGamble]);
     s.runner.grip = grip.slice(0, 2);
-    expect(codes(act(s).runner.knownToCorp)).toEqual([SG.cleaver, SG.sureGamble]);
+    const shrunk = act(s);
+    expect(codes(shrunk.runner.knownToCorp)).toEqual([SG.sureGamble, SG.cleaver, SG.sureGamble]);
+    expect(codes(knownInHand(shrunk, 'runner'))).toEqual([SG.cleaver, SG.sureGamble]);
   });
 
   it('a reveal made inside the action, with HQ and the board unchanged, is kept', () => {
