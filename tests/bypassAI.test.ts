@@ -4,6 +4,8 @@ import { answerPrompt, runEventOptions } from '../src/ai/prompts';
 import { creditsAhead } from '../src/ai/runs';
 import { runRank } from './helpers/pricing';
 import { shortfall } from '../src/ai/runner/read';
+import { runLine } from '../src/ai/runner/runLine';
+import { asSide } from '../src/ai/pricing';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { tuning } from '../src/ai/synergy';
@@ -84,13 +86,17 @@ describe('Runner AI bypass (plan.bypass)', () => {
     s.corp.credits = 0;
     expect(runRank(s, 'hq', runEventOptions(WINDOW, s))).toBeGreaterThan(0);
   });
-  // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; this pin now reads the ranking's walk price, tests/helpers/pricing.ts runRank): the walk
-  // prices the derezzed ice as a known unrezzed ice (runner/runLine.ts, D4's approximation, V8's row), not as ice the Corp
-  // rezzes again, so with the Corp's 10 credits it still offers the run (2.24). Known-failing until V8's Window model
-  it.fails('Window of Opportunity: ice the Corp can rez again still keeps the Runner out (6.9.2b-c)', () => {
+  // Untangle U1c (runScore deleted with the fenced path, tracker R-140): the pin reads the walk's line. Since V8 (rev 1 S3,
+  // Runner coordinator's review of U1c, 2026-11-30) the Corp's credits are priced on every end, so a run that is kept out
+  // has worth by what it costs the Corp (a tax run): the line has the Corp rezzing the Palisade again and the Runner kept
+  // out (breach 0), with the Corp's 4 credits as a part of its worth (corpMoney -3.93, worth +2.04)
+  it('Window of Opportunity: ice the Corp can rez again still keeps the Runner out, at the rez\'s cost to the Corp (6.9.2b-c)', () => {
     const s = structuredClone(setup());
     s.corp.credits = 10; // the Corp rezzes it again: the Runner still has no way past
-    expect(runRank(s, 'hq', runEventOptions(WINDOW, s))).toBe(-Infinity);
+    const a = asSide('runner', () => runLine(s, 'hq', runEventOptions(WINDOW, s)));
+    expect(a.reaches).toBe(false);
+    expect(a.line).toContainEqual(expect.objectContaining({ kind: 'corp', what: 'rez', choice: 'rez' }));
+    expect(a.parts!.corpMoney).toBeLessThan(0);
   });
 
   it('Malandragem in the rig makes small ice passable, once a turn (counter price)', () => {

@@ -14,7 +14,7 @@ import { GameRunner } from '../src/ai/playout';
 import { CARDS } from '../src/ai/cards';
 import { deckGameSetup } from '../src/data/decks';
 import { accessDamage, damageWorth } from '../src/ai/effectValues';
-import { CLICK, cardRate } from '../src/ai/valueModel';
+import { CLICK, cardRate, creditsLessCost } from '../src/ai/valueModel';
 import { scoreOutcome, simulate } from '../src/ai/prompts';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { asSide } from '../src/ai/synergy';
@@ -84,12 +84,12 @@ describe('R2 damage (rules 10.4.4, 5.2.7c)', () => {
       expect(runRank(s, 'hq')).toBeGreaterThan(-Infinity);
     }
   });
-  // Untangle U1c merged with R-C1 CP2 V8 (beta 80f2849): the pin reads the walk's ranking (runScore is deleted, tracker
-  // R-140). The draw-back half holds (the walk prices Tithe's 1 net at 1.25 at the run's start, rule 5.2.7c); the "worth
-  // running" half no longer does: V8 prices the Corp's credits on every end (EndParts.corpMoney), and Tithe's 1 credit to
-  // the Corp is 1.48 here, so the line reads breach 4.03 - clicks 2.16 - damage 1.25 - Corp money 1.48 = -0.86 at 5 credits
-  // (-0.74 at 20). Split in two; the second known-failing until the Runner coordinator rules on V8's Corp-credit price
-  // on this board (named in the U1c hand-off)
+  // Untangle U1c merged with R-C1 CP2 V8 (beta 80f2849): the pin reads the walk's line (runScore is deleted, tracker
+  // R-140). The draw-back half holds (the walk prices Tithe's 1 net at 1.25 at the run's start, rule 5.2.7c). The "worth
+  // running" half is now a pin of V8's mechanism (rev 1 S3, Runner coordinator's review of U1c, 2026-11-30): the Corp's
+  // credits are priced on every end, so Tithe's 1 credit to the Corp is a part of the line's worth, priced by the credit's
+  // owner (creditsLessCost, the playout leaf's own). At 5 credits the line reads breach 4.03 - clicks 2.16 - damage 1.25 -
+  // Corp money 1.48 = -0.86; whether a Corp credit is priced right belongs to the credit slide's owner, not this pin
   const titheBoard = (credits: number) => {
     const s = newGame();
     startRunnerTurn(s);
@@ -108,10 +108,16 @@ describe('R2 damage (rules 10.4.4, 5.2.7c)', () => {
       expect(out.parts?.damage).toBeCloseTo(1.25, 6);
     }
   });
-  it.fails('the 6-card HQ behind Tithe is worth running (RM-DRAWBACK-RUN-START; known-failing since V8\'s Corp-credit price, above)', () => {
+  it("the line behind Tithe is worth the sum of its parts, the Corp's credit among them at its owner's price (V8 rev 1 S3)", () => {
     for (const credits of [5, 20]) {
       const s = titheBoard(credits);
-      expect(asSide('runner', () => runRank(s, 'hq'))).toBeGreaterThan(0);
+      const a = asSide('runner', () => runLine(s, 'hq'));
+      const p = a.parts!;
+      expect(a.reaches).toBe(true);
+      expect(a.worth).toBeCloseTo(p.breach - p.money - p.clicks - p.damage - p.tags - p.counters - p.lostCards - p.labels - p.outside - p.corpMoney, 9);
+      // The Corp gains 1 (Tithe's subroutine): 1 credit less is -1, priced as the Runner prices the Corp's credits
+      expect(p.corpMoney).toBeGreaterThan(0);
+      expect(p.corpMoney).toBeCloseTo(-creditsLessCost(s, 'corp', 'runner', -1), 9);
     }
   });
 });
