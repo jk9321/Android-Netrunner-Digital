@@ -6,6 +6,7 @@ import { inDecision } from '../handValues';
 import { note, tally, unsunk } from '../diagnostics';
 import { HeldLine, heldLaterStep } from './lines';
 import { moneyPick } from '../incomeLine';
+import { plan } from '../pricing';
 import { lineStep, scoreInTwoPick } from './placement';
 
 /**
@@ -117,7 +118,7 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
     const planned = ctx.lookahead && !turnStart && !decided ? ctx.lookahead(view, ranked) : null;
     // Q6. Money step M1 (incomeLine.ts): an econ operation that nets credits is the counted pick for its click, ahead of
     // the Corp's own; a score this turn, a held two-turn line's step, or the Corp's own pick moving an agenda keeps the click
-    const money = !decided && ctx.counted && !turnStart ? moneyPick(view, planned ?? ranked[0]?.action) : null;
+    const money = !decided && ctx.counted && !turnStart && plan().moneyStep ? moneyPick(view, planned ?? ranked[0]?.action) : null;
     const chosen = lineFirst ?? money ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
     return chosen;
   };

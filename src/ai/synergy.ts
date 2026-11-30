@@ -281,6 +281,13 @@ export const tuning = {
      */
     scoreInTwo: true,
     /**
+     * Q6, the money step (incomeLine.ts moneyPick, corp/core.ts choose): a learned-round debt (`RULE-NUMBERS-SWITCHES`,
+     * tracker L-48), covering for the Corp's credit price (F140). Off is its deletion arm, untangle U3-del commit ad3768f:
+     * deleting it cost -2.0 ± 0.94 paired at g10 (u3del/bar-2-strength.md), so it stays on in play and is off in a learned
+     * round's training. This switch lives until the debt is deleted.
+     */
+    moneyStep: true,
+    /**
      * Bug reports #39, #41 (Jeff's Runner test games 7 and 9, 2026-11-09; Corp only): the Corp's own unrezzed ice is priced
      * as it knows it (effectValues.ts ownIce: the real ice when its rez budget covers it, passed when not; rules 3.4.3a,
      * 6.9.2b-c) in runSuccess and stealOdds. Off: the Runner-side pass rates, so an agenda behind a Pharos the Corp could
