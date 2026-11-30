@@ -7,7 +7,6 @@ import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 import { remoteAgendaOdds } from '../src/ai/runs';
 import { continuing } from './helpers/forcedRun';
-import { onFencedPath } from './helpers/pricing';
 import { runnerRootKinds } from '../src/core/engine/helpers';
 
 /**
@@ -161,13 +160,14 @@ function regolithAccesses(edit?: (s: GameState) => void, forced = false) {
   const { state, runner } = boardAtRunnerTurnStart('issue-66', 4);
   if (edit) edit(state);
   const accesses: { credits: number; trash: boolean }[] = [];
-  // forced: the board where today's Runner (the fenced path, R-140) starts its remote-2 run this turn, the run started
-  // there and played on to the access (continuing) by the agent's own path
+  // forced: the line today's Runner played this turn before W2 (a draw, two clicks for credits, to 3 credits), then the
+  // remote-2 run started there and played on to the access (continuing) by the agent's own path. Untangle U1c: the line is
+  // scripted (it was found by playing the fenced path, R-140, which no caller takes since U1c; the board is the same)
   let start = state;
   if (forced) {
-    let at: GameState | null = null;
-    onFencedPath(() => play(structuredClone(state), runner, 4, (a, before) => void (at ??= a.type === 'INITIATE_RUN' && a.targetServerId === REMOTE_2 ? before : null)));
-    if (!at) throw new Error('#65: no remote-2 run on the fenced path');
+    let at = structuredClone(state);
+    for (const type of ['DRAW_CARD', 'GAIN_CREDIT', 'GAIN_CREDIT'] as const) at = executeAction(at, { type, player: 'runner' } as GameAction);
+    if (at.runner.credits !== 3) throw new Error('#65: the scripted line should reach 3 credits');
     start = executeAction(at, { type: 'INITIATE_RUN', player: 'runner', targetServerId: REMOTE_2 });
   }
   play(start, forced ? continuing(runner) : runner, 4, (a, before) => {

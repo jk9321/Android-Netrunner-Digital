@@ -4,7 +4,7 @@
  * (its bypass readers read 0 on every board, branch pairs were equal, its trojans were hosted where no reader looks).
  *
  * For every board: one built board per branch of each case, every reader's answer today (breakPlans, runBypasses,
- * bypassesAhead, iceCost, iceCreditNeed, approachCost, runScore, serverHold, the Corp's rez decision for the ice), and for
+ * bypassesAhead, iceCost, iceCreditNeed, approachCost, runScore (until untangle U1c), serverHold, the Corp's rez decision for the ice), and for
  * the cases read in scoreMain or a decision the Runner's ranked list there. THE TWIN RULE (binding, rev 2): every board is
  * computed again on its twin (the card removed or the branch's condition flipped) and at least one recorded reader must
  * differ; the script names which, or the board carries a written reason; otherwise it stops (exit 1).
@@ -22,7 +22,7 @@
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, createCardInstance, executeAction, getLegalActions, isLegalAction, wantsStop } from '../../src/core';
 import { createAgent } from '../../src/ai';
 import { rezCandidates } from '../../src/ai/playout';
-import { approachCost, breakPlans, bypassesAhead, chainReactionBonus, iceCost, iceCreditNeed, isTrap, plannedSubroutines, runBypasses, runScore } from '../../src/ai/runs';
+import { approachCost, breakPlans, bypassesAhead, chainReactionBonus, iceCost, iceCreditNeed, isTrap, plannedSubroutines, runBypasses } from '../../src/ai/runs';
 import { serverHold, restOfTurn } from '../../src/ai/corp/hold';
 import { runnerEarnings, counterCredits } from '../../src/ai/nextTurnMoney';
 import { HeuristicRunnerAI, readWriteFullShuffle } from '../../src/ai/runnerAI';
@@ -274,7 +274,8 @@ function readers(b: Built, opts: { target?: number; run?: Record<string, unknown
   out.bypassesAhead = s.activeRun ? [...runner(s, () => bypassesAhead(s, s.corp.servers[b.server].ice, false))].map(id => pos(b, id)).sort() : null;
   const ap = runner(s, () => approachCost(s, b.server, s.runner.clicks - 1, s.runner.credits));
   out.approachCost = ap ? { cost: r4(ap.cost), credits: ap.credits } : null;
-  out.runScore = r4(runner(s, () => runScore(s, b.server, (opts.run ?? {}) as any)));
+  // Untangle U1c commit 2: runScore is deleted (the fenced path, tracker R-140); golden.json keeps its column, unread
+  // (tests/runnerFacts.test.ts drops it from the expected readers; the file is not edited, F108's rule)
   clear();
   const h = corp(s, () => serverHold(s, b.server, { when: 'restOfTurn', corpCredits: s.corp.credits }));
   out.serverHold = { holds: h.holds, need: r4(h.need), budget: r4(h.budget), rez: h.rez?.map(id => pos(b, id)) ?? null };

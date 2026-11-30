@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai'; // the walk's gathering is registered by src/ai/corp/hold.ts
 import { GameState, createCardInstance, getCardDefinition } from '../src/core';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
-import { inDecision, onFencedPath } from './helpers/pricing';
+import { inDecision } from './helpers/pricing';
 import { accessTag, creditCost, serverValue, tagCost, type BreachPurse } from '../src/ai/runs';
 import { corpCardValue } from '../src/ai/evaluate';
 import { damageWorth } from '../src/ai/effectValues';
@@ -230,11 +230,8 @@ describe('V3, the run-event purse (ruling 2026-11-30 07:28Z): the access holds n
   it('the control: on 5 credits (3 left after the play) the same Regolith is worth trashing, and the play scores higher', () => {
     expect(playScore(bahia(5, 15)) - playScore(bahia(5, 0))).toBeGreaterThan(0.25);
   });
-  // The fenced path (runScore, tracker R-140) is not V3's: it asks on the pre-play board as before (M5: the reply's later
-  // runs do not move), so there the 3 credits still pay Regolith's trash
-  it('on the fenced path the play is priced as before V3 (the pre-play pool): the Regolith still adds to it', () => {
-    expect(onFencedPath(() => playScore(bahia(3, 15)) - playScore(bahia(3, 0)))).toBeGreaterThan(0.25);
-  });
+  // Untangle U1c (named, M4): the fenced path's pin (runScore asked on the pre-play board, tracker R-140) is deleted with
+  // the fenced path: no caller takes it
   // Clean Getaway's 6 credits are gained as the run becomes successful (rules 6.7.4, 6.9.5a), before the breach (6.9.5b):
   // on an empty pool its access can pay Regolith's 3. The breach part is the access plus the gain's worth (walkWorth.ts)
   it('Clean Getaway on an empty pool after its play: the access spends the 6 credits gained on success (Regolith, trash 3)', () => {

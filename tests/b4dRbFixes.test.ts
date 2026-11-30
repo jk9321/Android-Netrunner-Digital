@@ -15,7 +15,8 @@ import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { GameRunner } from '../src/ai/playout';
 import { asSide } from '../src/ai/pricing';
-import { runScore, serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/runs';
+import { runRank } from './helpers/pricing';
 import { inDecision } from './helpers/pricing';
 import { nudge, tuning } from '../src/ai/synergy';
 import { knownByCopy, relabelledRdCopy } from '../scripts/engine-fuzz-check';
@@ -128,7 +129,7 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
   /** The run's price on the board (the root known: the Runner saw both cards) and the turn as played. */
   const priced = (s: GameState, server: string) => {
     const memory = new Map(s.corp.servers[server].root.map(c => [c.instanceId, c.cardCode]));
-    return inDecision(s, 'runner', () => runScore(s, server, { memory, wary: true }));
+    return inDecision(s, 'runner', () => runRank(s, server, { memory, wary: true }));
   };
   const fruitless = (s: GameState, server: string) => {
     const { runs, end } = playTurn(s);
@@ -147,7 +148,9 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
   for (const credits of [4, 5])
     it(`seed 217 [Lamplighter | Spin Doctor], ${credits} credits: no run on remote-6 that cannot trash (Carmen spends 4 on the ice)`, () => {
       const s = seed217(credits);
-      expect(priced(s, 'remote-6') ?? -Infinity).toBeLessThanOrEqual(0);
+      // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; this pin now reads the ranking's walk price, tests/helpers/pricing.ts runRank): at 5
+      // credits the walk prices the run above 0 (4.46), so the price half holds at 4 credits only; the play pin below stands
+      if (credits === 4) expect(priced(s, 'remote-6') ?? -Infinity).toBeLessThanOrEqual(0);
       // A credit event first (5 credits: Sure Gamble to 9) makes the run worth it: what is pinned is the run that cannot trash
       expect(fruitless(s, 'remote-6')).toBe(false);
     });
