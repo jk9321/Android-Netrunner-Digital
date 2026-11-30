@@ -182,7 +182,6 @@ function __scoredCut(state: GameState, side: SideCode, prompt: Prompt, memory: R
   const options = promptAnswers(state, side, synergy);
   let best: GameAction | undefined = options[0];
   let bestScore = -Infinity;
-  const skip = bypassSkips(state, side, prompt, memory, synergy);
   const simulated = side === 'corp' ? runAfters.get(state) : undefined;
   const one: ChainAt = { work: { left: Infinity, used: 0, oneStep: true }, depth: 0 };
   const rows: { action: GameAction; after: GameState; fin: (s: number) => number; waits: boolean; one: number }[] = [];
@@ -191,7 +190,6 @@ function __scoredCut(state: GameState, side: SideCode, prompt: Prompt, memory: R
     if (!after) continue;
     const fin = (s: number) => {
       if (side === 'corp') s += freeRezSaving(state, after);
-      if (skip && after.activeRun?.encounter?.iceId === skip.iceId) s -= skip.cost;
       return s;
     };
     const w = activePrompt(after);
