@@ -63,8 +63,19 @@ function play(t: Tree, d: Deal): Counts {
   const c = DECK_POOL.find(x => x.side === 'corp' && x.name === d.corpDeck);
   const r = DECK_POOL.find(x => x.side === 'runner' && x.name === d.runnerDeck);
   if (!c || !r) throw new Error(`deal ${d.seed}: deck not found`);
-  const g = new t.GameRunner(t.core.createInitialGameState(t.decks.deckGameSetup(d.seed, c, r)), { corp: t.createAgent('corp', 'normal'), runner: t.createAgent('runner', 'normal') });
   const n: Counts = {};
+  // Tracker R-147's count (the Runner rework ruling 2026-11-30 00:14Z): the deciding Runner's rankings whose first action
+  // is a run worth at most 0 while a non-run action is offered (its own rankings only, not its planner's rollouts)
+  const runner = t.createAgent('runner', 'normal');
+  const rank = runner.rankMainActions.bind(runner);
+  runner.rankMainActions = (s: GameState, legal?: unknown) => {
+    const rows = rank(s, legal);
+    const top = rows[0];
+    if (top?.action.type === 'INITIATE_RUN' && top.score <= 0 && rows.some((x: any) => x.action.type !== 'INITIATE_RUN' && x.action.type !== 'END_TURN' && Number.isFinite(x.score))) bump(n, 'firstRunNoGain');
+    if (top) bump(n, 'rankings');
+    return rows;
+  };
+  const g = new t.GameRunner(t.core.createInitialGameState(t.decks.deckGameSetup(d.seed, c, r)), { corp: t.createAgent('corp', 'normal'), runner });
   let run: Open | null = null;
   for (let i = 0; i < MAX_STEPS && !g.state.winner; i++) {
     const before: GameState = g.state;

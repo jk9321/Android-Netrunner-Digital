@@ -1,5 +1,5 @@
 import type { GameState } from '../../core';
-import { runCreditSpend, runScore, runShortfall, type RunOptions } from '../runs';
+import { runClick, runCreditSpend, runScore, runShortfall, type RunOptions } from '../runs';
 import { walkReads } from './callers';
 import { runLine } from './runLine';
 
@@ -45,13 +45,21 @@ export interface RunAsk {
   extra: number;
 }
 
-/** The ranking's run actions (C6): each its worth plus `extra` (minus infinity where the walk refuses the question). */
+/**
+ * The ranking's run actions (C6): each its worth plus `extra` (minus infinity where the walk refuses the question). W2
+ * bar 9 (the Runner rework ruling 00:14Z): a run worth no more than its click buys nothing (its best line jacks out at
+ * once, or walks into a server with nothing to gain) and is not offered: minus infinity. The other actions' scores and
+ * the run's worth are two prices of a click (tracker R-147, CP2), so such a run outranked a credit at 0 credits.
+ */
 export function rankRuns(state: GameState, asks: RunAsk[]): number[] {
+  const click = runClick(state);
   return asks.map(a => {
     const w = runWorth(state, a.server, a.options);
-    return Number.isFinite(w) ? w + a.extra : w;
+    return !Number.isFinite(w) || w + click <= NOTHING ? -Infinity : w + a.extra;
   });
 }
+/** A run's worth at most this over the click's price is no gain (rounding in the walk's sums). */
+const NOTHING = 1e-9;
 
 /**
  * Reader 6 (Tāo Salonga's swap, brief 4.3 reader 6): what the Runner pays to get into `server`, read from reader 1's line:

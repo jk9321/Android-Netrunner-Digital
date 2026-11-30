@@ -115,7 +115,8 @@ describe('the golden boards (leg 1c)', () => {
   const B3BLive = (live: string[]) => live.filter(k => k !== 'trojanHostValue');
   // R-C1 W2 commit 2 (reader 1): the ranking's runs and run events read the walk (runner/read.ts), so rankMainActions moves
   // on the boards with a run, a run event or a Trojan's install beside a run (recorded on the branch,
-  // tests/fixtures/w2/golden-rank.json); every other reader stays, and the golden file is not edited
+  // tests/fixtures/w2/golden-rank.json); every other reader stays, and the golden file is not edited. Bar 9 (ruling
+  // 2026-11-30 00:14Z): a run worth no more than its click is not offered (minus infinity), re-recorded the same way
   const W2_RANK: Record<string, { readers?: unknown; twin?: unknown }> = JSON.parse(readFileSync(new URL('./fixtures/w2/golden-rank.json', import.meta.url), 'utf8'));
   const w2 = (part: 'readers' | 'twin', name: string, r: Record<string, any>) => (W2_RANK[name]?.[part] ? { ...r, rankMainActions: W2_RANK[name][part] } : r);
   for (const [i, want] of (GOLDEN.boards as any[]).entries()) {

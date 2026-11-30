@@ -66,8 +66,9 @@ const LINED: Algebra<Lined> = {
   of: (v, end) => ({ v, line: [], end }),
   value: x => x.v,
   // Ties keep the way found first, so the line is the same on every run of the pass; a tie between going on and jacking
-  // out here (the traversal folds the jack-out second) goes to the jack-out (R-C1 W2: the run ends the same, now, 6.9.4c)
-  runner: (a, b) => (b.v > a.v || (b.v === a.v && b.line[0]?.kind === 'jack' && a.line[0]?.kind !== 'jack') ? b : a),
+  // out here (the traversal folds the jack-out second) goes to the jack-out (R-C1 W2: the run ends the same, now, 6.9.4c),
+  // unless the way on breaches: then the breach (W2 bar 9: a successful run, 6.9.5a, and its breach, 6.9.5b, cost nothing more)
+  runner: (a, b) => (b.v > a.v || (b.v === a.v && b.line[0]?.kind === 'jack' && a.line[0]?.kind !== 'jack' && a.end?.kind !== 'breach') ? b : a),
   corp: (a, b) => (b.v < a.v ? b : a),
   // Diviner's chance (row 17): the value is the mix; the line goes on with the run going on, the end board with it
   chance: (p, yes, no) => (p <= 0 ? no : p >= 1 ? yes : { v: p * yes.v + (1 - p) * no.v, line: no.line, end: no.end }),

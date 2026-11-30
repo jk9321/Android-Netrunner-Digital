@@ -32,6 +32,7 @@ const rows = s => {
   for (const c of ['hq', 'rd', 'archives', 'remote']) r[`runs ${c}`] = `${get(s, `runs:${c}`)} (${pct(get(s, `runs:${c}`), runs)})`;
   for (const e of ['success', 'jackOut', 'prompt', 'ice', 'corp', 'flatline', 'other']) r[`ended ${e}`] = `${get(s, `end:${e}`)} (${pct(get(s, `end:${e}`), runs)})`;
   for (const f of ['ice', 'access', 'otherRun', 'noRun']) r[`flatline own turn, ${f}`] = get(s, `flat:${f}`);
+  r['R-147: run worth <= 0 ranked first'] = `${get(s, 'firstRunNoGain')} of ${get(s, 'rankings')} rankings (${pct(get(s, 'firstRunNoGain'), get(s, 'rankings'))})`;
   r['bioroid runs / clicks / got in'] = `${get(s, 'bioroid:runs')} / ${get(s, 'bioroid:clicks')} / ${get(s, 'bioroid:in')} (${pct(get(s, 'bioroid:in'), get(s, 'bioroid:runs'))})`;
   r['returns / got in'] = `${get(s, 'returns:n')} / ${get(s, 'returns:in')} (${pct(get(s, 'returns:in'), get(s, 'returns:n'))})`;
   r['returns after a fail / got in'] = `${get(s, 'returns:afterFail')} / ${get(s, 'returns:afterFailIn')} (${pct(get(s, 'returns:afterFailIn'), get(s, 'returns:afterFail'))})`;

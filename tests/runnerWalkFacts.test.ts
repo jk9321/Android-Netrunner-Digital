@@ -12,7 +12,8 @@ import { addCounters } from '../src/core/engine/cardEffects';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { serverValue } from '../src/ai/runs';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
-import '../src/ai';
+import { createAgent } from '../src/ai';
+import type { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { runLine } from '../src/ai/runner/runLine';
 import { MAX_FIT_MODES, Walk, firstState, fitMasks, searchTarget, serverHold, walkBoard, walkIce, walkStart } from '../src/ai/corp/hold';
 import { CARDS } from '../src/ai/cards';
@@ -355,5 +356,43 @@ describe('R-C1 W2 bar 6: an in-run prompt prices a card lost to damage by damage
     const s = board('chain-2071-attini.json', '2');
     expect([s.runner.grip.length, s.runner.credits]).toEqual([5, 3]);
     expect(answer(s)).toBe('no');
+  });
+});
+
+/**
+ * R-C1 W2 bar 9 (the Runner rework ruling, 2026-11-30 00:14Z; batch deal 2871 T15, boards in tests/fixtures/w2): Archives
+ * with no ice and nothing to access, the Runner at 0 credits and 4 clicks. The walk's best line was to jack out at once
+ * (worth the run's click, -1.275; the breach 0 tied it), and the ranking put that run over a credit (two prices of a
+ * click, tracker R-147), so the Runner ran Archives three times in the turn, jacking out each time. Now a run worth no
+ * more than its click is not offered (runner/read.ts rankRuns), and a tie between jacking out and a way that breaches
+ * goes to the breach: a successful run and its breach (rules 6.9.5a, 6.9.5b) cost nothing more than the jack-out (6.9.4c).
+ */
+describe('R-C1 W2 bar 9: no run that buys nothing (empty Archives, deal 2871)', () => {
+  const boards = (): Record<string, GameState> => JSON.parse(readFileSync(new URL('./fixtures/w2/bar9-2871-archives.json', import.meta.url), 'utf8'));
+  const rank = (s: GameState) => honest(() => (createAgent('runner', 'normal') as HeuristicRunnerAI).rankMainActions(s));
+  const runScore = (s: GameState, server: string) => rank(s).find(r => r.action.type === 'INITIATE_RUN' && r.action.targetServerId === server)?.score;
+  it('T15, 0 credits and 4 clicks: the Archives run is not offered, and the ranking does not start with a run', () => {
+    const s = boards()['0'];
+    expect([s.runner.credits, s.runner.clicks, s.corp.servers.archives.ice.length]).toEqual([0, 4, 0]);
+    expect(runScore(s, 'archives')).toBe(-Infinity);
+    expect(rank(s)[0].action.type).not.toBe('INITIATE_RUN');
+  });
+  it('after a failed Archives run (3 clicks left): no run back onto Archives', () => {
+    const s = boards()['1'];
+    expect(s.runsThisTurn.map(r => [r.server, r.successful])).toEqual([['archives', false]]);
+    expect(runScore(s, 'archives')).toBe(-Infinity);
+  });
+  it('the walk\'s line on the empty Archives walks in: the breach wins its tie with the jack-out', () => {
+    const a = honest(() => runLine(boards()['0'], 'archives', {}));
+    expect(a.line.some(x => x.kind === 'jack')).toBe(false);
+    expect(a.reaches).toBe(true);
+  });
+  it('guard: with Side Hustle at 5 credits a run begins its payout, so the Archives run is still offered', () => {
+    const s = boards()['0'];
+    const hustle = createCardInstance(s, '35034');
+    hustle.isRezzed = true;
+    addCounters(hustle, 'credit', 5);
+    s.runner.rig.resources.push(hustle);
+    expect(runScore(s, 'archives')).toBeGreaterThan(-Infinity);
   });
 });
