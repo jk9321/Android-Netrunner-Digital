@@ -35,19 +35,51 @@ const now = () => performance.now();
 
 async function main() {
   mkdirSync(OUT, { recursive: true });
-  const root = resolve(`node_modules/.cache/f143/${POOL}-${DEAL}${process.env.PROTO ? '-proto' : process.env.PLAIN ? '-plain' : ''}`);
+  const root = resolve(`node_modules/.cache/f143/${POOL}-${DEAL}${process.env.PROTO ? '-proto' : process.env.PLAIN ? '-plain' : ''}${process.env.TAG ? `-${process.env.TAG}` : ''}`);
   const dir = makeTree(root, process.env.PLAIN ? [] : process.env.PROTO ? [...TRACE, ...PROTO_ALL] : TRACE);
   const t = await loadTree('trace', dir);
   const deals: any[] = JSON.parse(readFileSync(`scripts/runner-rework/cp2-speed/deals-${RECORDS[POOL]}.json`, 'utf8'));
   const d = deals.find(x => x.seed === DEAL);
   const pool = [...ALL_DECKS, ...NRDB_TEST_DECKS];
+  // PRE=batch:2511,nrdb:1041: deals played first in this process, whole, then clear() as u-time.ts does (R-164's repro)
+  for (const pre of (process.env.PRE ?? '').split(',').filter(Boolean)) {
+    const [pp, ss] = pre.split(':');
+    const pd = (JSON.parse(readFileSync(`scripts/runner-rework/cp2-speed/deals-${RECORDS[pp]}.json`, 'utf8')) as any[]).find(x => x.seed === Number(ss));
+    const pc = pool.find(x => x.side === 'corp' && x.name === pd.corpDeck);
+    const pr = pool.find(x => x.side === 'runner' && x.name === pd.runnerDeck);
+    t.clear();
+    const pg = new t.GameRunner(t.core.createInitialGameState(t.decks.deckGameSetup(pd.seed, pc, pr)), { corp: t.createAgent('corp', 'normal'), runner: t.createAgent('runner', 'normal') });
+    let n = 0;
+    for (; n < 6000 && !pg.state.winner; n++) if (!pg.step()) break;
+    out({ kind: 'pre', pool: pp, deal: pd.seed, steps: n, winner: pg.state.winner ?? null });
+  }
+  if (process.env.PRE) t.clear();
   const c = pool.find(x => x.side === 'corp' && x.name === d.corpDeck);
   const r = pool.find(x => x.side === 'runner' && x.name === d.runnerDeck);
   const agents = {
     corp: t.createAgent('corp', 'normal'),
     runner: t.createAgent('runner', 'normal'),
   };
-  const g = new t.GameRunner(t.core.createInitialGameState(t.decks.deckGameSetup(d.seed, c, r)), agents);
+  // PICKS=file: every answer either agent gives in this deal, in order (R-164: the first one that differs between a fresh
+  // process and one that played other deals first)
+  const picks: string[] = [];
+  const recorded = (agent: any) =>
+    new Proxy(agent, {
+      get(target, prop, receiver) {
+        const v = Reflect.get(target, prop, receiver);
+        if (typeof v !== 'function' || prop === 'constructor') return v;
+        return (...args: unknown[]) => {
+          const res = v.apply(target, args);
+          const s: any = args[0];
+          if (s && typeof s === 'object' && 'turnNumber' in s) picks.push(`${s.turnNumber} ${agent.side ?? ''} ${String(prop)} ${JSON.stringify(res ?? null)}`);
+          return res;
+        };
+      },
+    });
+  const g = new t.GameRunner(
+    t.core.createInitialGameState(t.decks.deckGameSetup(d.seed, c, r)),
+    process.env.PICKS ? { corp: recorded(agents.corp), runner: recorded(agents.runner) } : agents,
+  );
   if (process.env.PROTO) (globalThis as any).__f143on = true;
   out({
     kind: 'start',
@@ -283,6 +315,7 @@ async function main() {
     }
   };
   for (; step < MAX_STEPS && !g.state.winner && g.state.turnNumber <= T_TO; step++) if (!g.step()) break;
+  if (process.env.PICKS) writeFileSync(process.env.PICKS, picks.join('\n') + '\n');
   out({
     kind: 'end',
     T: g.state.turnNumber,

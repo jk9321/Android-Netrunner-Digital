@@ -22,10 +22,10 @@ import { GameState } from '../../core';
 import type { RunOptions } from '../runs';
 import { frameChecks } from '../pricing';
 import { Traversal } from '../walk/traversal';
-import type { BoardMark, LineStep, Reading, WalkPlan, WalkState } from '../walk/traversal';
+import type { BoardMark, LineStep, Reading, TrashWhat, WalkPlan, WalkState } from '../walk/traversal';
 import { gatherRun } from './walkView';
 import type { Refusal, RunnerQuestion } from './walkView';
-import { endParts, endWorth, flatlineLoss, outsidePrice, type BreachMemo, type EndParts } from './walkWorth';
+import { endParts, endWorth, flatlineLoss, labelPrice, outsidePrice, type BreachMemo, type EndParts } from './walkWorth';
 import type { EndBoard, Outside } from './walkWorth';
 
 /** The Runner's walk state: the traversal's, the pool and the end board's fields the walk does not carry. */
@@ -119,11 +119,48 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
 export const endKey = (e: EndBoard): string =>
   `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}`;
 
+/** The memo key's tail of the marks: all of them, the damage, the no-steal mark and the labels each as they are. */
+export const marksTail = (ws: RunnerWalkState): string => `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|${ws.labels}`;
+
 /**
- * The Runner's reading over one question: `worth` prices an end board (memoized by its key), `loss` is a flatline.
+ * F143 A (brief rc1-cp2-speed-f143-f144.md, ruling 2026-11-30 14:45Z): the tail for a worth that reads the end's kind
+ * alone (breachOnly): the pool and the bounced cards, which the walk reads (a payment, Diviner's chance); the rest of
+ * the marks only the end board's worth reads.
+ */
+const breachTail = (ws: RunnerWalkState): string => `|${ws.pool}|${ws.bounced}`;
+
+/** A whole number of 1/1024ths, well inside a double's integers: sums of such prices are exact in any order. */
+const dyadic = (p: number): boolean => Math.abs(p) < 2 ** 30 && Number.isInteger(p * 1024);
+class NotDyadic extends Error {}
+
+/**
+ * F143 C: the tail for the owners' worth, the labels by their price total (walkWorth.ts endParts adds labelPrice over
+ * the end board's labels, and reads them in no other way). Exact only while every price is dyadic: two lists with the
+ * same total then reach, with the same labels added later, the same total in endParts' order, bit for bit. A label
+ * priced otherwise throws NotDyadic and the question is walked again with the labels as they are.
+ */
+export function labelTotal(state: GameState): (ws: RunnerWalkState) => string {
+  const prices = new Map<string, number>();
+  return ws => {
+    let total = 0;
+    for (const l of ws.labels) {
+      let p = prices.get(l);
+      if (p === undefined) {
+        prices.set(l, (p = labelPrice(state, l)));
+        if (!dyadic(p)) throw new NotDyadic();
+      }
+      total += p;
+    }
+    return `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|$${total}`;
+  };
+}
+
+/**
+ * The Runner's reading over one question: `worth` prices an end board (memoized by its key), `loss` is a flatline,
+ * `tail` the memo key's part for the marks (marksTail unless the worth reads less of them).
  * Exported for the tests (the comparable, rule 1; the members' Runner values).
  */
-export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked' | 'trashable' | 'board'>, worth: (e: EndBoard) => number, loss: number, ends = new Map<string, number>()): Reading<V, RunnerWalkState> {
+export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked' | 'trashable' | 'board'>, worth: (e: EndBoard) => number, loss: number, ends = new Map<string, number>(), tail = marksTail): Reading<V, RunnerWalkState> {
   const fail = A.of(-Infinity, null);
   const priced = (ws: RunnerWalkState, kind: EndBoard['kind']): V => {
     const e = endBoard(ws, kind);
@@ -147,7 +184,7 @@ export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked'
     end: (ws, kind) => priced(ws, kind),
     cutsEnding: false,
     keysClicks: true,
-    keyTail: ws => `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|${ws.labels}`,
+    keyTail: tail,
     leavesOut: false,
     trashable: q.trashable,
     jackOut: true,
@@ -206,6 +243,42 @@ export interface LineOptions {
   worth?: (e: EndBoard) => number;
   /** Grip cards the asked board lost by chance before the walk (reader 3, prompts.ts walkDamage): priced with the line's damage (damageMark). */
   lost?: number;
+  /**
+   * F143 A: the worth is 1 for a breach and 0 for any other end, a flatline -1e6, nothing priced outside (the shortfall's
+   * question, read.ts); the memo key leaves out the marks that worth never reads. Asked with the line off, the answer is
+   * kept in breachAnswers (B).
+   */
+  breachOnly?: boolean;
+}
+
+const breachWorth = (e: EndBoard): number => (e.kind === 'breach' ? 1 : 0);
+
+/**
+ * F143 B: the breach-only answers by the whole walk input (the target, the board, the start, the entry, the lock and what
+ * each "trash 1 installed X" may take): the walk reads nothing else, so an answer is the same number whenever its key
+ * comes again, in this game or another (tracker R-164: no process history reaches play through it). Bounded: past
+ * BREACH_CAP keys the oldest goes.
+ */
+const breachAnswers = new Map<string, number>();
+const BREACH_CAP = 4096;
+/** Empties breachAnswers, and its size (tests and scripts: scripts/cache-clears.ts, the measurement trees' clear). */
+export const clearBreachAnswers = (): void => breachAnswers.clear();
+export const breachAnswerCount = (): number => breachAnswers.size;
+
+const TRASH_WHATS: TrashWhat[] = ['card', 'program', 'resource', 'hardware', 'resourceOrHardware', 'nonBreakerProgram'];
+/**
+ * The walk input as text, or null when some part would not be told apart in it (a function, a Map or Set, a symbol):
+ * numbers JSON writes as null or 0 (the infinities, NaN, -0) and undefined are written apart.
+ */
+function walkInputKey(q: RunnerQuestion, start: RunnerWalkState): string | null {
+  let plain = true;
+  const text = JSON.stringify([q.target, q.board, start, q.entry, q.locked, TRASH_WHATS.map(w => q.trashable(w))], (_k, v: unknown) => {
+    if (typeof v === 'number') return Number.isFinite(v) && !Object.is(v, -0) ? v : { '\u0000n': Object.is(v, -0) ? '-0' : String(v) };
+    if (v === undefined) return { '\u0000u': 1 };
+    if (typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint' || v instanceof Map || v instanceof Set) plain = false;
+    return v;
+  });
+  return plain ? text : null;
 }
 
 /** The question's start state: the gathered first state, the pool (less what is kept back for unknown ice), no marks. */
@@ -215,8 +288,8 @@ function startOf(q: RunnerQuestion, outside: Outside): RunnerWalkState {
   return { ...q.first, pool, damage: 0, core: 0, discard: 0, bounced: [], noSteal: false, labels: [] };
 }
 
-function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>): V {
-  const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss, ends), q.board, [q.target]);
+function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>, tail?: (ws: RunnerWalkState) => string): V {
+  const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss, ends, tail), q.board, [q.target]);
   const e = q.entry;
   return e.kind === 'start' ? walk.fromRunStart(start) : e.kind === 'movement' ? walk.fromMovement(start, e.pos, e.after) : e.kind === 'server' ? walk.fromServer(start) : walk.fromIce(start, e.pos);
 }
@@ -248,27 +321,53 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const q = gatherRun(state, server, options);
   if (typeof q === 'string') return { worth: -Infinity, reaches: false, first: null, line: [], end: null, rig: [], plans: {}, refused: q };
   const rig = q.rig.map(c => c.instanceId);
-  const outside = opts.worth ? { credits: 0, lost: 0, waste: 0 } : outsidePrice(state, q, options);
+  const own = opts.breachOnly ? breachWorth : opts.worth;
+  const outside = own ? { credits: 0, lost: 0, waste: 0 } : outsidePrice(state, q, options);
   const start = startOf(q, outside);
+  if (opts.breachOnly && opts.line === false) {
+    const key = walkInputKey(q, start);
+    let value = key === null ? undefined : breachAnswers.get(key);
+    if (value === undefined) {
+      value = ask(q, NUMBERS, breachWorth, -1e6, start, new Map(), breachTail);
+      if (key !== null) {
+        if (breachAnswers.size >= BREACH_CAP) breachAnswers.delete(breachAnswers.keys().next().value!);
+        breachAnswers.set(key, value);
+      }
+    }
+    return { worth: value, reaches: false, first: null, line: [], end: null, rig, plans: q.board.plans };
+  }
   // One question's memos (the 2121 T20 time outlier, W2): the end boards' worths, shared by the search and the line pass,
   // and the breach's worth by the fields it reads (walkWorth.ts endParts, BreachMemo). Each is a number of the question's
   // constants and its key's fields only, so a memo hit is the same number: play identical
   const ends = new Map<string, number>();
   const breaches: BreachMemo = new Map();
-  const worth = opts.worth ?? ((e: EndBoard) => endWorth(state, q, options, outside, start.pool, e, opts.lost, breaches));
-  const loss = opts.worth ? -1e6 : flatlineLoss(state);
+  const worth = own ?? ((e: EndBoard) => endWorth(state, q, options, outside, start.pool, e, opts.lost, breaches));
+  const loss = own ? -1e6 : flatlineLoss(state);
+  // The memo key's marks: the breach-only worth's (A), the owners' with the labels by their total (C), a caller's own
+  // worth all of them. C's tail throws at a label priced off the dyadic grid: then the question is walked with them all
+  let tail = opts.breachOnly ? breachTail : own ? marksTail : labelTotal(state);
+  const walked = <V>(A: Algebra<V>): V => {
+    if (tail === marksTail || tail === breachTail) return ask(q, A, worth, loss, start, ends, tail);
+    try {
+      return ask(q, A, worth, loss, start, ends, tail);
+    } catch (e) {
+      if (!(e instanceof NotDyadic)) throw e;
+      tail = marksTail;
+      return ask(q, A, worth, loss, start, ends, tail);
+    }
+  };
   if (opts.line === false) {
-    const value = ask(q, NUMBERS, worth, loss, start, ends);
+    const value = walked(NUMBERS);
     return { worth: value, reaches: false, first: null, line: [], end: null, rig, plans: q.board.plans };
   }
   // The line pass's value is the search's (the same folds, ties aside), so the search is not walked again beside it; with
   // the frame checks on (tests, the fuzzer) it is, and the two must agree
-  const lined = ask(q, LINED, worth, loss, start, ends);
+  const lined = walked(LINED);
   const value = lined.v;
   if (frameChecks.on) {
-    const searched = ask(q, NUMBERS, worth, loss, start, ends);
+    const searched = walked(NUMBERS);
     if (searched !== value && !(Number.isNaN(searched) && Number.isNaN(value))) throw new Error(`runner walk: the line pass (${value}) differs from the search (${searched})`);
   }
-  const parts = lined.end && !opts.worth ? endParts(state, q, options, outside, start.pool, lined.end, opts.lost) : undefined;
+  const parts = lined.end && !own ? endParts(state, q, options, outside, start.pool, lined.end, opts.lost) : undefined;
   return { worth: value, reaches: lined.end?.kind === 'breach', first: lined.line.length ? JSON.stringify(lined.line[0]) : null, line: lined.line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, startCards: { hosted: q.first.hosted, stealth: q.first.stealth }, ...(parts ? { parts } : {}) };
 }

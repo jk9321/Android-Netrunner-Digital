@@ -1,6 +1,7 @@
 /** F143/F144 trace trees: passive hooks on a scratch copy of src (no line of logic changes). */
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { execSync } from 'node:child_process';
 
 const G = '(globalThis as any)';
 export type Patch = [string, string, string];
@@ -32,7 +33,9 @@ export function makeTree(root: string, patches: Patch[]): string {
   const dir = join(root, 'tree');
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  cpSync('src', join(dir, 'src'), { recursive: true });
+  // SRC_REF=<commit>: the tree's src from that commit (the base arm of a pair), else the working tree's
+  if (process.env.SRC_REF) execSync(`git archive ${process.env.SRC_REF} src | tar -x -C ${JSON.stringify(dir)}`);
+  else cpSync('src', join(dir, 'src'), { recursive: true });
   for (const [f, at, to] of patches) {
     const p = join(dir, 'src', f);
     const text = readFileSync(p, 'utf8');
