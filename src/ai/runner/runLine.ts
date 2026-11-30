@@ -115,8 +115,9 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
   corp: ws.corp,
 });
 
-const endKey = (e: EndBoard): string =>
-  `${e.kind}|${e.pool}|${e.clicks}|${e.hosted}|${e.stealth}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}`;
+/** The end board's memo key: every field the worth reads (CP1 fix round F4: the fund too, V3's purse prices it apart). */
+export const endKey = (e: EndBoard): string =>
+  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}`;
 
 /**
  * The Runner's reading over one question: `worth` prices an end board (memoized by its key), `loss` is a flatline.
@@ -191,6 +192,11 @@ export interface Asked {
   parts?: EndParts;
   /** The clicks the run had at its start (the question's, R-14k): with the end board's, what the line spent (S8). */
   startClicks?: number;
+  /**
+   * The credits on cards the run had at its start (the question's first state: `hosted`, on the cards that pay during
+   * runs; `stealth`, on stealth cards): with the end board's, what the line spent from cards (CP1 fix round F3).
+   */
+  startCards?: { hosted: number; stealth: number };
 }
 
 export interface LineOptions {
@@ -212,7 +218,7 @@ function startOf(q: RunnerQuestion, outside: Outside): RunnerWalkState {
 function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>): V {
   const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss, ends), q.board, [q.target]);
   const e = q.entry;
-  return e.kind === 'start' ? walk.fromRunStart(start) : e.kind === 'movement' ? walk.fromMovement(start, e.pos, e.after) : walk.fromIce(start, e.pos);
+  return e.kind === 'start' ? walk.fromRunStart(start) : e.kind === 'movement' ? walk.fromMovement(start, e.pos, e.after) : e.kind === 'server' ? walk.fromServer(start) : walk.fromIce(start, e.pos);
 }
 
 /**
@@ -264,5 +270,5 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
     if (searched !== value && !(Number.isNaN(searched) && Number.isNaN(value))) throw new Error(`runner walk: the line pass (${value}) differs from the search (${searched})`);
   }
   const parts = lined.end && !opts.worth ? endParts(state, q, options, outside, start.pool, lined.end, opts.lost) : undefined;
-  return { worth: value, reaches: lined.end?.kind === 'breach', first: lined.line.length ? JSON.stringify(lined.line[0]) : null, line: lined.line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, ...(parts ? { parts } : {}) };
+  return { worth: value, reaches: lined.end?.kind === 'breach', first: lined.line.length ? JSON.stringify(lined.line[0]) : null, line: lined.line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, startCards: { hosted: q.first.hosted, stealth: q.first.stealth }, ...(parts ? { parts } : {}) };
 }

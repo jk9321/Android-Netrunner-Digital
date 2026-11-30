@@ -19,6 +19,7 @@ import { GameAction, GameState, activePrompt, cardDef } from '../../core';
 import { availableCredits, counters } from '../../core/engine/cardEffects';
 import { encounteredIce, iceScript, iceSubroutines } from '../../core/engine/ice';
 import { CARDS } from '../cards';
+import type { TollFacts } from '../cards/types';
 import { simulate } from '../prompts';
 import { breakPlans, onlyEndsTheRun, subroutineFacts } from '../runs';
 import type { LineStep, WalkPlan } from '../walk/traversal';
@@ -49,6 +50,8 @@ const hostedCredits = (s: GameState) => rigOf(s).reduce((n, c) => n + counters(c
 /** What an answer does to the board, as the steps read it. */
 interface Did {
   ended: boolean;
+  /** The run ended unsuccessfully (6.9.6c: its record not successful): ended by the answer, not played through a breach. */
+  failed: boolean;
   flatline: boolean;
   jacked: boolean;
   paid: boolean;
@@ -69,6 +72,7 @@ function did(before: GameState, after: GameState): Did {
   const broke = enc && now?.encounter?.iceId === enc.iceId ? now.encounter.broken.flatMap((b, i) => (b && !enc.broken[i] ? [i] : [])) : [];
   return {
     ended: !now,
+    failed: !now && !after.runsThisTurn[after.runsThisTurn.length - 1]?.successful,
     jacked: log.some(m => /jacked out/i.test(m)),
     // Credits paid: from the pool or a card's credits, or (the run going on) the run's own; the run's credits that go back
     // as it ends (10.6.3a) are not paid
@@ -114,8 +118,34 @@ function lets(state: GameState, d: Did): boolean {
   return !d.paid && !d.jacked && !d.gone.length && !d.clicks && !d.passed;
 }
 
+/**
+ * The toll a toll step names, as its card's entry states it (TollFacts.toll): an approach toll (`${server}^${k}`) is the
+ * open prompt's card's (6.9.4g; the engine asks each card's as it approaches), an encounter's the ice's (6.9.3a).
+ */
+function tollOf(state: GameState, s: Extract<LineStep, { kind: 'toll' }>): TollFacts['toll'] {
+  const prompt = activePrompt(state);
+  if (s.ice.includes('^')) return prompt && 'source' in prompt ? CARDS[prompt.source.cardCode]?.holdFacts?.approach?.toll : undefined;
+  const run = state.activeRun;
+  const ice = run ? state.corp.servers[run.server]?.ice.find(c => c.instanceId === s.ice) : undefined;
+  return ice ? CARDS[ice.cardCode]?.holdFacts?.encounter?.toll : undefined;
+}
+
+/**
+ * The toll taken as itself fits exactly what the card's toll does (R-C1 CP1 fix round F1, audit AI-W2-TOLL-STEP-PAYS;
+ * brief Rev 1 S1, S2), nothing broader: a toll that ends the run, an answer that ends it unsuccessfully (6.9.6c; a paid
+ * answer simulated through a quiet breach ends the run too, successfully: Manegarm Skunkworks' "pay 5", listed first); a
+ * tag, the tag and no click (Jaguarundi); a loss, the loss (Seraph's 3, from the pool: credits paid, or none from an
+ * empty pool) and nothing its alternatives take. A toll with no facts fits no answer (the translator's default then).
+ */
+function takesToll(t: TollFacts['toll'], d: Did): boolean {
+  if (t?.endRun) return d.failed;
+  if (t?.tags) return d.tags && !d.clicks && !d.paid && !d.grip && !d.ended;
+  if (t?.loses) return !d.ended && !d.clicks && !d.tags && !d.grip;
+  return false;
+}
+
 /** The answer whose board fits the step, if one does. */
-function fits(s: LineStep, d: Did, rig: string[]): boolean {
+function fits(state: GameState, s: LineStep, d: Did, rig: string[]): boolean {
   switch (s.kind) {
     case 'unless':
       // (what resolves after the answer may end the run all the same: Event Horizon's second subroutine)
@@ -130,8 +160,8 @@ function fits(s: LineStep, d: Did, rig: string[]): boolean {
       if (s.answer === 'clicks') return d.clicks;
       if (s.answer === 'tags') return d.tags;
       if (s.answer === 'net') return d.grip && !d.paid;
-      // The toll itself: its end of the run, or its loss, whichever the toll is
-      return d.ended || (!d.clicks && !d.tags);
+      // The toll itself: what the toll does, never an answer that pays an alternative (takesToll)
+      return takesToll(tollOf(state, s), d);
     case 'bypass':
       return d.passed;
     case 'break':
@@ -172,7 +202,7 @@ function promptStep(state: GameState, at: LineAt, list: { a: GameAction; d: Did 
   };
   for (const s of at.line) {
     if (!here(s)) continue;
-    const hit = list.find(x => fits(s, x.d, at.rig));
+    const hit = list.find(x => fits(state, s, x.d, at.rig));
     if (hit) return { action: hit.a, step: s };
   }
   return undefined;

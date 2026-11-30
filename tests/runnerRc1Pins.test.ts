@@ -469,51 +469,63 @@ describe('R-14k, a run event\'s server prompt is priced one click short', () => 
 });
 
 describe('R-14m, the Manegarm Skunkworks prompt weighs the server at the credits before paying', () => {
-  // O1b red team finding 9 (src/ai/prompts.ts, the Manegarm block): remote-9 has no ice; its root holds Manegarm
-  // Skunkworks and a rezzed Regolith Mining License (trash cost 3), both rezzed. The Runner starts with 2 clicks, so at
-  // the approach (1 click left) the toll can only be paid with 5 credits. At 7 credits paying leaves 2: neither Regolith
-  // nor Manegarm (trash 3 each) can then be trashed, so the access buys nothing and the right answer is "end". Today the
-  // server is weighed at 7 credits and the Runner pays. Twin: at 8 credits paying leaves 3, the trash is paid, and "pay"
-  // is right (today: pay).
+  // O1b red team finding 9 (src/ai/prompts.ts, the Manegarm block): remote-9's root holds Manegarm Skunkworks and a rezzed
+  // Regolith Mining License (trash cost 3), both rezzed. The Runner starts with 2 clicks, so at the approach (1 click left)
+  // the toll can only be paid with 5 credits. At 7 credits paying leaves 2: neither Regolith nor Manegarm (trash 3 each)
+  // can then be trashed, so the access buys nothing and the right answer is "end". Twin: at 8 credits paying leaves 3, the
+  // trash is paid, and "pay" is right.
+  // R-C1 CP1 fix round (audit AI-W2-TOLL-STEP-PAYS, AI-WALK-JACK-AT-SERVER): asked of the playing agent
+  // (createAgent('runner', 'normal').chooseAction), not answerPrompt, and on a board with ice (an unrezzed Palisade the
+  // Corp leaves unrezzed): answerPrompt said "end" while the agent paid, and the no-ice board hid it behind a jack-out the
+  // walk offered at the server (rule 6.9.4: the approach has begun). Expectations unchanged.
   const toToll = (credits: number, loaded = 0): GameState => {
     const s = newGame();
+    installIceForTest(s, PALISADE, 'remote-9', false);
     installCorpForTest(s, MANEGARM, 'remote-9', true);
     const reg = installCorpForTest(s, REGOLITH, 'remote-9', true);
     if (loaded) s.corp.servers['remote-9'].root.find(c => c.instanceId === reg)!.tokens.credit = loaded;
     startRunnerTurn(s);
     s.runner.clicks = 2;
     s.runner.credits = credits;
-    // The run is driven to the approach with plain CONTINUE_RUN (R-C1 W2: the agent may jack out first, and the pin is
-    // the toll prompt's answer, not the choice to go on)
+    // Its own game id: decklist caches are keyed by the id (valueModel.ts, iceValues.ts), and the twin's margin is thin
+    // (+0.03), so a cache left by another test's newGame() board must not reach it (the CP1 audit's unverified note)
+    s.id = `r14m-${credits}-${loaded}`;
+    // The run is driven to the approach with plain CONTINUE_RUN, the Corp passing its rez window (the pin is the toll
+    // prompt's answer, not the choice to go on)
     let at = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-9' });
     for (let k = 0; k < 20; k++) {
       const p = activePrompt(at);
       if (p && 'source' in p && p.source.cardCode === MANEGARM) return at;
-      const go = getLegalActions(at, 'runner').find(a => a.type === 'CONTINUE_RUN');
+      const go = getLegalActions(at, 'runner').find(a => a.type === 'CONTINUE_RUN') ?? getLegalActions(at, 'corp').find(a => a.type === 'PASS');
       if (!go) break;
       at = executeAction(at, go);
     }
     throw new Error('no Manegarm prompt');
   };
+  const agentAnswer = (s: GameState): string | undefined => {
+    const a = createAgent('runner', 'normal').chooseAction(structuredClone(s));
+    return a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : a.type;
+  };
 
-  it('setup: the toll prompt at 1 click and 7 credits offers pay or end, Regolith rezzed in the root', () => {
+  it('setup: the toll prompt at 1 click and 7 credits offers pay or end, Palisade unrezzed, Regolith rezzed in the root', () => {
     const s = toToll(7);
     const p = activePrompt(s)!;
     expect(p.kind === 'effect_choice' && p.options.map(o => o.id)).toEqual(['pay', 'end']);
     expect([s.runner.clicks, s.runner.credits]).toEqual([1, 7]);
+    expect(titles(s.corp.servers['remote-9'].ice)).toEqual([['Palisade', false]]);
     expect(titles(s.corp.servers['remote-9'].root)).toEqual([['Manegarm Skunkworks', true], ['Regolith Mining License', true]]);
   });
 
   it('at 7 credits the Runner does not pay 5 to reach cards it then cannot trash', () => {
-    expect(runnerAnswer(toToll(7))).not.toBe('pay');
-    expect(runnerAnswer(toToll(7, 15))).not.toBe('pay');
+    expect(agentAnswer(toToll(7))).toBe('end');
+    expect(agentAnswer(toToll(7, 15))).toBe('end');
   });
 
   // R-C1 W2: the twin's Regolith is loaded with the 15 credits its rez loads (installCorpForTest rezzes without the rez
   // trigger, so it stood empty: worth nothing to the Corp, and the walk, which prices the trash by the credits it denies,
   // rightly ends at 8 credits on the empty one). Expectation unchanged; the board change is listed in the hand-off
   it('twin: at 8 credits the Runner pays (3 left trashes Regolith)', () => {
-    expect(runnerAnswer(toToll(8, 15))).toBe('pay');
+    expect(agentAnswer(toToll(8, 15))).toBe('pay');
   });
 });
 

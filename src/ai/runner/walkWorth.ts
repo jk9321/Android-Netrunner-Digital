@@ -87,7 +87,9 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
     out.credits += share * price.credits;
     out.lost += share * (price.value + unrezzedDamageRisk(state, ice));
   }
-  const budget = (options.poolLocked ? 0 : runBudget(state)) + (options.bonusCredits ?? 0);
+  // A run event's bonus is the plan's only (R-C1 CP1 fix round, red team R2-4): mid-run runBudget (availableCredits) holds
+  // the run's credits already
+  const budget = (options.poolLocked ? 0 : runBudget(state)) + (planning ? (options.bonusCredits ?? 0) : 0);
   const canRez = corpCanRez(state, options);
   const from = q.entry.kind === 'start' ? sv.ice.length - 1 : q.entry.pos;
   // The waste term: a second named D4 approximation (Rev 1 S4b; D2's allowed list), iceCreditNeed of the rezzed ice
@@ -165,9 +167,16 @@ export function endWorth(state: GameState, q: RunnerQuestion, options: RunOption
 
 /**
  * One question's breach worths (runLine.ts askRun's): the breach part reads only the end board's pool, tags, clicks, rig
- * cards gone, Corp credits, grip and run-only credits (with the question's constants), so it is kept by those fields.
+ * cards gone, Corp credits, grip and the purse's parts (the fund, hosted and stealth credits apart: F4), with the question's
+ * constants, so it is kept by those fields (breachMemoKey).
  */
 export type BreachMemo = Map<string, number>;
+
+/**
+ * The breach memo's key: the end board's fields the breach part reads (CP1 fix round F4, audit AI-V3-MEMO-KEYS-MISS-FUND:
+ * the purse's parts apart, since V3's purse prices the fund apart from the hosted and stealth credits, runs.ts purseSpend).
+ */
+export const breachMemoKey = (e: EndBoard): string => `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund}|${e.hosted}|${e.stealth}`;
 
 /**
  * endWorth's parts (EndParts). `lost`: grip cards the asked board lost by chance before the walk (LineOptions.lost).
@@ -177,7 +186,7 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
   const first = q.first;
   const rig = q.rig;
   let breach = 0;
-  const breachKey = breaches && `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund + e.hosted + e.stealth}`;
+  const breachKey = breaches && breachMemoKey(e);
   const kept = breachKey !== undefined ? breaches!.get(breachKey) : undefined;
   if (kept !== undefined && e.kind === 'breach' && !e.noSteal && !options.noBreach) breach = kept;
   else if (e.kind === 'breach' && !e.noSteal && !options.noBreach) {

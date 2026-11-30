@@ -1,6 +1,7 @@
 import { GameAction, GameState, activePrompt, getLegalActions } from '../../core';
 import { runEventOptions, simulate, walkStepTerms } from '../prompts';
 import { runRestWorth, type RunOptions, type RunnerMemory } from '../runs';
+import { CARDS } from '../cards';
 import { walkReads } from './callers';
 import { runLine } from './runLine';
 import { damageMark } from './walkWorth';
@@ -35,10 +36,30 @@ const note = (k: 'asked' | 'refused' | 'gaps' | 'deep') => {
   if (inRunStats.on) inRunStats[k]++;
 };
 
-/** The run under way's riders for the walk: its event's options, the engine's extra accesses, the Runner's own reads. */
+/**
+ * The run under way's riders for the walk, with the Runner's own reads. R-C1 CP1 fix round F6 (exploit hunt 2; brief Rev
+ * 2b, red team R2-3): read from the run itself, so every agent (the deciding one, a reply's, the Hard search's, a game
+ * reloaded mid-run) prices one state the same. The source card is the run event (`eventCode`) or the card whose ability
+ * began the run (`runEffects`, the engine's record of it: actions/run.ts newRunState); its run entry gives the riders the
+ * ranking priced the run with (runEventOptions: the success riders, Tailgate's and Jailbreak's extra accesses, the success
+ * credits and bonus). Per field the engine's record and the entry's, the larger: the extra accesses (an event adds its own
+ * only as the run succeeds, Beatriz's at the start, so the larger counts it once), the breach's server (`breachInstead`:
+ * Beatriz's and Eru's R&D; 'none', no breach). The run's own credits (`bonusCredits`) are the engine's already (the walk's
+ * fund, walkView.ts; runBudget), never the entry's again (R2-4).
+ */
 export function inRunOptions(state: GameState, memory: RunnerMemory | undefined, wary: boolean): RunOptions {
   const run = state.activeRun!;
-  return { ...runEventOptions(run.eventCode ?? '', state), extraAccesses: run.extraAccesses, memory, wary };
+  const source = run.eventCode ?? run.runEffects.find(e => CARDS[e.cardCode]?.run)?.cardCode ?? '';
+  const entry = runEventOptions(source, state);
+  const instead = run.breachInstead;
+  return {
+    ...entry,
+    extraAccesses: Math.max(run.extraAccesses, entry.extraAccesses ?? 0),
+    ...(instead && instead !== 'none' ? { breachAs: instead } : {}),
+    ...(instead === 'none' ? { noBreach: true } : {}),
+    memory,
+    wary,
+  };
 }
 
 /**
