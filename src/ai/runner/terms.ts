@@ -4,7 +4,7 @@
  * replaces named things. Each is HAND-PICKED (no source in the game state or a recorded rate) and is REPLACED IN R-C2;
  * none is a learnable setting yet and none may be adjusted for win rate (docs/ai-process.md, numbers and switches).
  * They are move scores and thresholds of the ranking, not prices of a quantity (docs/ai-priced-quantities.md, ruling 11),
- * so they are not in RATES. One key per site: the same number stands for different terms (1.2 twice, 0.3 three times),
+ * so they are not in RATES. One key per site: the same number stands for different terms (1.2 twice, 0.3 twice),
  * and each key is read at exactly one place in src (tests/codeHealth.test.ts). Each value is the literal it replaced,
  * the same double; savingSpend is stored negative and added (x + -0.4 is x - 0.4 bit for bit, IEEE 754).
  */
@@ -26,8 +26,6 @@ const terms = {
   savingGain: 0.8,
   /** Saving up for a run: a move that spends more than savingSpendFloor (scoreMain; stored negative and added). Hand-picked; replaced in R-C2. */
   savingSpend: -0.4,
-  /** A free action (no click spent) is played only above this score (scoreMain). Hand-picked; replaced in R-C2. */
-  freeActionCut: 0.3,
   /** A trojan installed on a facedown host (scoreMain), equal across facedown hosts, so it never picks among them; the
    * host's worth itself is trojanHostWorth's (B3b, S2). Hand-picked; the registry's debt row for R-D. */
   facedownTrojanHost: -3,

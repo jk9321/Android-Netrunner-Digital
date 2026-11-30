@@ -318,7 +318,9 @@ export class HeuristicRunnerAI implements Agent {
       if (gained > 0) score += RUNNER_TERMS.savingGain;
       else if (gained < RUNNER_TERMS.savingSpendFloor) score += RUNNER_TERMS.savingSpend;
     }
-    if (!spendsClick && score <= RUNNER_TERMS.freeActionCut) return -Infinity; // free actions only when clearly good
+    // R-C1 CP2 O (A7, rev 1 S3): a free action is played only when it improves the board (the score is already the
+    // difference, evaluate(after) - before); the hand-picked 0.3 margin is gone
+    if (!spendsClick && score <= 0) return -Infinity;
     return score;
   }
 }

@@ -590,7 +590,7 @@ describe('AI code health (audit guards)', () => {
   it('reads each RUNNER_TERMS key at exactly one site in src, and keeps the table to these keys', async () => {
     const { RUNNER_TERMS } = await import('../src/ai/runner/terms');
     const KEYS = [
-      'endTurn', 'tagRemovalResource', 'tagRemovalNoResource', 'runCard', 'bigHandDraw', 'digDraw', 'savingGain', 'savingSpend', 'freeActionCut', 'facedownTrojanHost',
+      'endTurn', 'tagRemovalResource', 'tagRemovalNoResource', 'runCard', 'bigHandDraw', 'digDraw', 'savingGain', 'savingSpend', 'facedownTrojanHost',
       'bigHandClicks', 'digStackFloor', 'savingSpendFloor', 'saveUpWorthFloor', 'saveUpShortfallCap',
     ];
     expect(Object.keys(RUNNER_TERMS)).toEqual(KEYS);
