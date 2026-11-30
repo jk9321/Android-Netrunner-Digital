@@ -10,9 +10,11 @@
  *
  *   ARGS="POOL=batch DEALS=1001,1002" npx vite-node scripts/runner-rework/cp2/r146-trace.ts
  *   SHARD=0/8 npx vite-node scripts/runner-rework/cp2/r146-trace.ts -- POOL=batch,nrdb
+ * Bar 2 (ruling 15:10Z): each shard's `done` line carries `tally` (pay:<where>:same|split, host:<title>:kept|vanish);
+ * sum with scripts/runner-rework/cp2/r146-trace-sum.mjs <dir of shard .txt or .jsonl files>.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ALL_DECKS } from '../../nsg-sample-decks';
@@ -205,6 +207,11 @@ function payStep(pool: string, seed: number, s: any, after: any, p0: any, a: any
   const same = Object.keys(engNorm).every(k => Math.abs((engNorm[k] ?? 0) - (walk[k] ?? 0)) < 1e-9);
   const where = access ? 'access' : s.activeRun?.encounter ? 'encounter' : s.activeRun?.phase ?? '?';
   const label = paidLog.find(m => /^Runner paid/.test(m))?.replace(/^Runner paid \d+ \[credit\] to /, '').replace(/ on .*| with .*/, '').slice(0, 30) ?? '?';
+  // Bar 2's bucket half (ruling 15:10Z): a run credit host's credits in the price's bucket on the live run (cardCredits.ts
+  // runPayers: an event's vanish, as the fund they are in planning; an installed host's stay). Branch trees only.
+  if (E.cardCredits) {
+    for (const p of E.cardCredits.runPayers(s) as any[]) if ((s.activeRun.creditHosts ?? []).includes(p.card.instanceId)) T(`host:${S.core.cardDef(p.card).title}:${p.kept ? 'kept' : 'vanish'}`);
+  }
   T(`pay:${where}`);
   T(`pay:${where}:${same ? 'same' : 'split'}`);
   if (!same) T(`split:${where}:${label.split(' ')[0]}:${Object.keys(byCard).join('+') || 'pool'}`);
@@ -242,7 +249,8 @@ async function main() {
     cpSync(resolve('src'), join(edir, 'src'), { recursive: true });
     const files = ['core/index.ts', 'ai/runs.ts', 'ai/runner/runLine.ts', 'ai/turnPlanner.ts', 'ai/handValues.ts', 'ai/prompts.ts', 'ai/valueModel.ts', 'ai/pricing.ts', 'ai/effectValues.ts', 'ai/iceValues.ts', 'ai/synergy.ts', 'ai/runnerAI.ts', 'ai/walk/runCredits.ts', 'ai/runner/inRun.ts'];
     const [core, runs, runLine, tp, hv, prompts, vm, pricing, ev, iv, synergy, runnerAI, runCredits, inRun] = await load(edir, files);
-    E = { core, runs, runLine, tp, hv, prompts, vm, pricing, synergy, runnerAI, runCredits, inRun, clear: clearOf(hv, ev, vm, iv) };
+    const cardCredits = existsSync(join(edir, 'src/ai/runner/cardCredits.ts')) ? (await load(edir, ['ai/runner/cardCredits.ts']))[0] : null;
+    E = { core, runs, runLine, tp, hv, prompts, vm, pricing, synergy, runnerAI, runCredits, inRun, cardCredits, clear: clearOf(hv, ev, vm, iv) };
   }
   const sources: { pool: string; d: Deal }[] = [];
   for (const pool of POOLS) {

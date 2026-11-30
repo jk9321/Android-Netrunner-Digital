@@ -115,7 +115,9 @@ describe('V3 S3: the payer: credits that vanish as the run ends pay first and co
     const card = s.corp.servers.remote1.root[0];
     expect(v[2]).toBeCloseTo(inDecision(s, 'runner', () => corpCardValue(card, s, 'runner', true)), 6);
   });
-  it('P3: hosted credits kept after the run (Methuselah) stay on the pool\'s slide until R-146 (one rule with the walk\'s money part)', () => {
+  // R-146 (ruling 2026-11-30 15:10Z): the walk's purse carries each kept credit's worth (keptRates, its card's counterWorth;
+  // tests/r146CardCredits.test.ts); a purse built without them, as here, keeps them on the pool's slide
+  it('P3: hosted credits kept after the run (Methuselah), on a purse without keptRates, stay on the pool\'s slide', () => {
     const s = regolith();
     const v0 = value(s, 'remote1', purse(4, 2));
     for (const kept of [2, 3, 6]) expect(value(s, 'remote1', purse(4, 2, kept, 0))).toBeCloseTo(v0, 9);
