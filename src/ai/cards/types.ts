@@ -276,6 +276,10 @@ export interface CardAI {
    * per-card answers and the cases with no card to live in (AirbladeX's prevent_damage step, the server choice, Manegarm
    * answered by the Runner) stay in prompts.ts. */
   promptAnswer?: (ask: PromptAsk) => PromptChoice | undefined;
+  /** R-C1 W2 reader 3 (Rev 1 S3): this card's promptAnswer prices the run itself (Botulus's pick, Knickknack's run-start
+   * trash, Window of Opportunity's derez, Lobisomem's X, Baker's redirect), so on the walk's readers in a run before the
+   * breach prompts.ts's generic chain answers its prompt, each answer priced by the walk's term; the fenced path keeps it. */
+  runPriceAnswer?: true;
   /** What this card's prompt shows the Runner besides its face-up cards (B3 commit 2, runner/prompt.ts): `inPlace`, the
    * key of the prompt's data naming a card it shows by its text whose place the Runner knows (MuslihaT's top card). */
   promptShows?: { inPlace: string };

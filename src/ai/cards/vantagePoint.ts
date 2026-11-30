@@ -141,6 +141,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Baker
   '36015': {
+    runPriceAnswer: true,
     // Turn the run on Archives to whichever of HQ and R&D is worth more, if either beats Archives by the credit (prompts.ts
     // before B3 commit 1)
     promptAnswer: ({ state, side, prompt, memory, synergy }) => {

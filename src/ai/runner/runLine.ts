@@ -20,11 +20,12 @@
  */
 import { GameState } from '../../core';
 import type { RunOptions } from '../runs';
+import { frameChecks } from '../pricing';
 import { Traversal } from '../walk/traversal';
 import type { BoardMark, LineStep, Reading, WalkPlan, WalkState } from '../walk/traversal';
 import { gatherRun } from './walkView';
 import type { Refusal, RunnerQuestion } from './walkView';
-import { endParts, endWorth, flatlineLoss, outsidePrice, type EndParts } from './walkWorth';
+import { endParts, endWorth, flatlineLoss, outsidePrice, type BreachMemo, type EndParts } from './walkWorth';
 import type { EndBoard, Outside } from './walkWorth';
 
 /** The Runner's walk state: the traversal's, the pool and the end board's fields the walk does not carry. */
@@ -121,9 +122,8 @@ const endKey = (e: EndBoard): string =>
  * The Runner's reading over one question: `worth` prices an end board (memoized by its key), `loss` is a flatline.
  * Exported for the tests (the comparable, rule 1; the members' Runner values).
  */
-export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked' | 'trashable' | 'board'>, worth: (e: EndBoard) => number, loss: number): Reading<V, RunnerWalkState> {
+export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked' | 'trashable' | 'board'>, worth: (e: EndBoard) => number, loss: number, ends = new Map<string, number>()): Reading<V, RunnerWalkState> {
   const fail = A.of(-Infinity, null);
-  const ends = new Map<string, number>();
   const priced = (ws: RunnerWalkState, kind: EndBoard['kind']): V => {
     const e = endBoard(ws, kind);
     const k = endKey(e);
@@ -209,8 +209,8 @@ function startOf(q: RunnerQuestion, outside: Outside): RunnerWalkState {
   return { ...q.first, pool, damage: 0, core: 0, discard: 0, bounced: [], noSteal: false, labels: [] };
 }
 
-function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState): V {
-  const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss), q.board, [q.target]);
+function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>): V {
+  const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss, ends), q.board, [q.target]);
   const e = q.entry;
   return e.kind === 'start' ? walk.fromRunStart(start) : e.kind === 'movement' ? walk.fromMovement(start, e.pos, e.after) : walk.fromIce(start, e.pos);
 }
@@ -244,12 +244,25 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const rig = q.rig.map(c => c.instanceId);
   const outside = opts.worth ? { credits: 0, lost: 0, waste: 0 } : outsidePrice(state, q, options);
   const start = startOf(q, outside);
-  const worth = opts.worth ?? ((e: EndBoard) => endWorth(state, q, options, outside, start.pool, e, opts.lost));
+  // One question's memos (the 2121 T20 time outlier, W2): the end boards' worths, shared by the search and the line pass,
+  // and the breach's worth by the fields it reads (walkWorth.ts endParts, BreachMemo). Each is a number of the question's
+  // constants and its key's fields only, so a memo hit is the same number: play identical
+  const ends = new Map<string, number>();
+  const breaches: BreachMemo = new Map();
+  const worth = opts.worth ?? ((e: EndBoard) => endWorth(state, q, options, outside, start.pool, e, opts.lost, breaches));
   const loss = opts.worth ? -1e6 : flatlineLoss(state);
-  const value = ask(q, NUMBERS, worth, loss, start);
-  if (opts.line === false) return { worth: value, reaches: false, first: null, line: [], end: null, rig, plans: q.board.plans };
-  const lined = ask(q, LINED, worth, loss, start);
-  if (lined.v !== value && !(Number.isNaN(lined.v) && Number.isNaN(value))) throw new Error(`runner walk: the line pass (${lined.v}) differs from the search (${value})`);
+  if (opts.line === false) {
+    const value = ask(q, NUMBERS, worth, loss, start, ends);
+    return { worth: value, reaches: false, first: null, line: [], end: null, rig, plans: q.board.plans };
+  }
+  // The line pass's value is the search's (the same folds, ties aside), so the search is not walked again beside it; with
+  // the frame checks on (tests, the fuzzer) it is, and the two must agree
+  const lined = ask(q, LINED, worth, loss, start, ends);
+  const value = lined.v;
+  if (frameChecks.on) {
+    const searched = ask(q, NUMBERS, worth, loss, start, ends);
+    if (searched !== value && !(Number.isNaN(searched) && Number.isNaN(value))) throw new Error(`runner walk: the line pass (${value}) differs from the search (${searched})`);
+  }
   const parts = lined.end && !opts.worth ? endParts(state, q, options, outside, start.pool, lined.end, opts.lost) : undefined;
   return { worth: value, reaches: lined.end?.kind === 'breach', first: lined.line.length ? JSON.stringify(lined.line[0]) : null, line: lined.line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, ...(parts ? { parts } : {}) };
 }

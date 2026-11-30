@@ -111,11 +111,9 @@ export function walkStepTerms(before: GameState, after: GameState): { terms: num
 /**
  * R-C1 W2 reader 3: the Runner's prompt in a run under way, before its breach, on the walk's readers: the generic chain
  * (scoredAnswer) answers the run's own choices, each answer priced by scoreOutcome's walk term (S4a), in place of the
- * hooks that price the run (S3, WALK_HOOKS), Manegarm's toll block and a bypass offer, which stay the fenced path's
+ * hooks that price the run (S3, the entries' runPriceAnswer), Manegarm's toll block and a bypass offer, which stay the fenced path's
  * (R-140). An entry whose answer is not a run price (Methuselah's feed, Rotary, Read-Write Share) keeps it.
  */
-/** S3's hooks in a run: Botulus's pick, Knickknack's run-start trash, Window of Opportunity's derez, Lobisomem's X, Baker's redirect. */
-const WALK_HOOKS: ReadonlySet<string> = new Set(['30004', '35033', '34077', '34090', '36015']);
 const walkAnswers = (state: GameState, side: SideCode): boolean => {
   const run = state.activeRun;
   return side === 'runner' && !!run && !run.breached && !run.isSuccessful && run.phase !== 'access' && walkReads('run');
@@ -658,10 +656,10 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
 
   // The Runner's per-card answers (B3 commit 1): each Runner card's entry (src/ai/cards, `promptAnswer`), read here in the
   // chain's order; an entry with no answer leaves the prompt to the rest of the chain
-  // Reader 3 (S3): on the walk's readers in a run, the hooks that price the run itself (WALK_HOOKS) are left to the
+  // Reader 3 (S3): on the walk's readers in a run, the hooks that price the run itself (an entry's runPriceAnswer) are left to the
   // generic chain below, each answer priced by the walk's term (scoreOutcome); the other entries' answers stand
   const walk = walkAnswers(state, side);
-  if ('source' in prompt && !(walk && WALK_HOOKS.has(prompt.source.cardCode))) {
+  if ('source' in prompt && !(walk && CARDS[prompt.source.cardCode]?.runPriceAnswer)) {
     const own = CARDS[prompt.source.cardCode]?.promptAnswer?.({ state, side, prompt, memory, synergy });
     if (own) return { ...base, choice: own };
   }

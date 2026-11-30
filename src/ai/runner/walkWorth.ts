@@ -71,6 +71,9 @@ export interface Outside {
  * the ice the walk passes: each unrezzed ice at rezTax's share, the wasted-credit share of the credits paid outward of
  * an unrezzed ice the Corp can rez. S-Dobrado's run takes an unrezzed outermost ice free (runBypasses' rule).
  */
+/** D4's rez policy for unknown unrezzed ice: the Corp rezzes when it can pay the least (outsidePrice; plannedFirstIce). */
+export const corpCanRez = (state: GameState, options: RunOptions): boolean => state.corp.credits >= (options.rezTax ? 4 : 1);
+
 export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOptions): Outside {
   const out: Outside = { credits: 0, lost: 0, waste: 0 };
   const sv = state.corp.servers[q.server];
@@ -85,7 +88,7 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
     out.lost += share * (price.value + unrezzedDamageRisk(state, ice));
   }
   const budget = (options.poolLocked ? 0 : runBudget(state)) + (options.bonusCredits ?? 0);
-  const canRez = state.corp.credits >= (options.rezTax ? 4 : 1);
+  const canRez = corpCanRez(state, options);
   const from = q.entry.kind === 'start' ? sv.ice.length - 1 : q.entry.pos;
   // The waste term: a second named D4 approximation (Rev 1 S4b; D2's allowed list), iceCreditNeed of the rezzed ice
   // outward of an unrezzed one the Corp can rez, per ice and not the walk's line; V8 (CP2) walks known unrezzed ice
@@ -155,17 +158,29 @@ export interface EndParts {
 }
 
 /** The worth of an end board: the question's constants (`state`, `q`, `options`, the outside price) and its fields only. */
-export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0): number {
-  const p = endParts(state, q, options, outside, pool0, e, lost);
+export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): number {
+  const p = endParts(state, q, options, outside, pool0, e, lost, breaches);
   return p.breach - p.money - p.clicks - p.damage - p.tags - p.counters - p.lostCards - p.labels - p.outside;
 }
 
-/** endWorth's parts (EndParts). `lost`: grip cards the asked board lost by chance before the walk (LineOptions.lost). */
-export function endParts(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0): EndParts {
+/**
+ * One question's breach worths (runLine.ts askRun's): the breach part reads only the end board's pool, tags, clicks, rig
+ * cards gone, Corp credits, grip and run-only credits (with the question's constants), so it is kept by those fields.
+ */
+export type BreachMemo = Map<string, number>;
+
+/**
+ * endWorth's parts (EndParts). `lost`: grip cards the asked board lost by chance before the walk (LineOptions.lost).
+ * `breaches`: the question's breach memo (BreachMemo), for a caller that asks many end boards of one question.
+ */
+export function endParts(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): EndParts {
   const first = q.first;
   const rig = q.rig;
   let breach = 0;
-  if (e.kind === 'breach' && !e.noSteal && !options.noBreach) {
+  const breachKey = breaches && `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund + e.hosted + e.stealth}`;
+  const kept = breachKey !== undefined ? breaches!.get(breachKey) : undefined;
+  if (kept !== undefined && e.kind === 'breach' && !e.noSteal && !options.noBreach) breach = kept;
+  else if (e.kind === 'breach' && !e.noSteal && !options.noBreach) {
     const id = options.breachAs ?? q.server;
     const gone = new Set(e.gone.map(i => rig[i].instanceId));
     const keep = (list: CardInstance[]) => (gone.size ? list.filter(c => !gone.has(c.instanceId)) : list);
@@ -183,6 +198,7 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
     breach = serverValue(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }, e.grip) - extra.cost;
     const gained = options.successCredits ?? 0;
     breach += (options.successBonus ?? 0) + (gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained);
+    if (breachKey !== undefined) breaches!.set(breachKey, breach);
   }
   // Credits: the pool (from the walk's start, `pool0`: the pool less what is kept back for the unknown ice), hosted and
   // stealth credits the line spent, and the unknown ice's guessed credits, in one call

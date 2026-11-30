@@ -502,7 +502,7 @@ describe('AI code health (audit guards)', () => {
       bypassSkips: { 'prompts.ts#scoredAnswer': 'the bypass offer, priced on the fenced path only (bypassSkips is undefined on the walk path; F133)' },
       windowDerez: {
         'runs.ts#runScore': HELPER('runScore'),
-        'cards/liberation.ts#34077.promptAnswer': "Window of Opportunity's derez pick, a hook the walk path skips (prompts.ts WALK_HOOKS; C7, M8: V8's row)",
+        'cards/liberation.ts#34077.promptAnswer': "Window of Opportunity's derez pick, a hook the walk path skips (its entry's runPriceAnswer; C7, M8: V8's row)",
       },
       borrowedSubroutines: { 'runs.ts#SUB_ROWS': "the borrow row's price and block with a host (subroutineCost, subroutineBlocks): icePrice's, and the fenced in-run path's" },
     };
@@ -1216,14 +1216,23 @@ describe('AI code health (audit guards)', () => {
   // Then + 16 (the ruling of 2026-11-30 02:11Z: Knickknack O'Brian's run-begin trash has one owner, the run's line held
   // when the run is picked, runner/inRun.ts holdRunLine and runner/core.ts; the translator's trash step answers only its
   // own card's prompt, runner/walkTranslate.ts): corp/ 3,473, walk/ 1,144, src/ai 20,395
+  // Then + 26 (the ruling of 2026-11-30 03:40Z, the slow-decision blocker: one question's memos, the end boards' worths
+  // shared by the search and the line pass, the breach's worth by its fields, and no second search beside the line pass
+  // outside the frame checks, runner/runLine.ts askRun and runner/walkWorth.ts endParts; play identical):
+  // corp/ 3,473, walk/ 1,144, src/ai 20,421
+  // Then + 21 (the review of 4aa072e, R1 and S1. R1, bar 4(c): S-Dobrado's bypass falls on the first ice encountered;
+  // with the outermost ice unrezzed and the Corp able to rez it, the walk's first-ice uses move down one,
+  // runner/walkView.ts plannedFirstIce, and D4's rez policy is named once, runner/walkWorth.ts corpCanRez. S1: reader 3's
+  // run-price hooks are a flag on their card entries, cards/types.ts runPriceAnswer, in place of prompts.ts's code list):
+  // corp/ 3,473, walk/ 1,144, src/ai 20,442
   // Then + 107 (R-C1 V3, brief rev 1 S2 to S4, the walk's purse only: runs.ts purseSpend (the payer, spendCredits' order),
   // accessTag (the tag at the access's clicks), purseTrash and purseTrashes (one purse spent once over the root, steal taxes
-  // first), trashNetNoPurse (the fenced path as it was), serverWorth's root loop; walkWorth.ts the purse's fund): corp/ 3,473, walk/ 1,144, src/ai 20,502
-  it('keeps src/ai/corp at or under 3,473 lines, src/ai/walk at or under 1,144 and src/ai at or under 20,502 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3)', () => {
+  // first), trashNetNoPurse (the fenced path as it was), serverWorth's root loop; walkWorth.ts the purse's fund): corp/ 3,473, walk/ 1,144, src/ai 20,549
+  it('keeps src/ai/corp at or under 3,473 lines, src/ai/walk at or under 1,144 and src/ai at or under 20,549 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3473;
     const WALK_CAP = 1144;
-    const AI_CAP = 20502;
+    const AI_CAP = 20549;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review
