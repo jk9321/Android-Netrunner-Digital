@@ -9,7 +9,8 @@
  * chooseRez) the two must agree on the answer and on the hold cache's `holdCacheStats` asked and searched during it
  * (bar 4); at every Corp look-ahead decision on the work the meter read and whether the cap stopped it (diagnostics
  * onWork, bar 5). A deal's line: its first difference of each kind (none expected), its totals on both trees (asked,
- * searched, work, capped decisions).
+ * searched, work, capped decisions). Brief rev 1, commit 2 (BASE = commit 1, the work meter moves): `firstCapped`, the
+ * first answer whose capped flag differs, and `ok`, whether the first answer difference is at or after it (or none).
  *
  *   ARGS="POOL=batch DEALS=1001 MAX_STEPS=300" npx vite-node scripts/untangle/f146-stats.ts
  *   SHARD=0/256 npx vite-node scripts/untangle/f146-stats.ts -- POOL=batch,nrdb
@@ -131,6 +132,7 @@ async function main() {
       let first: Record<string, unknown> | null = null;
       let firstStats: Record<string, unknown> | null = null;
       let firstWork: Record<string, unknown> | null = null;
+      let firstCapped: Record<string, unknown> | null = null;
       let statsDiff = 0;
       let workDiff = 0;
       const n = Math.min(b.recs.length, r.recs.length);
@@ -145,13 +147,16 @@ async function main() {
           statsDiff++;
           firstStats ??= { i, step: x.step, side: x.side, what: x.what, base: [x.asked, x.searched], branch: [y.asked, y.searched] };
         }
+        if (!!x.capped !== !!y.capped) firstCapped ??= { i, step: x.step, base: [x.work ?? null, x.capped ?? null], branch: [y.work ?? null, y.capped ?? null] };
         if (x.work !== y.work || x.capped !== y.capped) {
           workDiff++;
           firstWork ??= { i, step: x.step, side: x.side, base: [x.work ?? null, x.capped ?? null], branch: [y.work ?? null, y.capped ?? null] };
         }
       }
       if (!first && b.recs.length !== r.recs.length) first = { i: n, what: 'length', base: b.recs.length, branch: r.recs.length };
-      out({ kind: 'deal', pool, seed: d.seed, base: b.end, branch: r.end, answers: n, first, statsDiff, firstStats, workDiff, firstWork, totBase: b.tot, totBranch: r.tot });
+      // F146 commit 2's bar: the first answer difference at or after the first decision whose capped flag differs
+      const ok = !first || (!!firstCapped && (first.i as number) >= (firstCapped.i as number));
+      out({ kind: 'deal', pool, seed: d.seed, base: b.end, branch: r.end, answers: n, first, statsDiff, firstStats, workDiff, firstWork, firstCapped, ok, totBase: b.tot, totBranch: r.tot });
     } catch (e) {
       out({ kind: 'error', pool, seed: d.seed, error: (e as Error).stack?.slice(0, 600) });
     }
