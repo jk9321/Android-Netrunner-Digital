@@ -104,13 +104,13 @@ export const ARMS: Record<string, Patch[]> = {
   // The soft sources taken out of the deciding Corp's click (count 5): what the look-ahead alone would pick. noTag and
   // noVeto retired with tagFirst and the post-pick veto (untangle U3-del commits 2 and 3; the census hook's `tf` is false
   // since); noMoney back with the money step (commit 1 reverted: an L-48 debt)
-  // (plan.moneyStep off is the same arm since the switch, tracker L-48; the patch keeps runs on older trees readable)
+  // (plan.corpDebts.moneyStep off is the same arm since the switch, tracker L-48; the patch keeps runs on older trees readable)
   noMoney: [
     [
       'ai/corp/core.ts',
       [
         '    const money = !decided && ctx.counted && !turnStart ? moneyPick(view, planned ?? ranked[0]?.action) : null;',
-        '    const money = !decided && ctx.counted && !turnStart && plan().moneyStep ? moneyPick(view, planned ?? ranked[0]?.action) : null;',
+        '    const money = !decided && ctx.counted && !turnStart && plan().corpDebts.moneyStep ? moneyPick(view, planned ?? ranked[0]?.action) : null;',
       ],
       ['    const money = null as GameAction | null;', '    const money = null as GameAction | null;'],
     ],

@@ -1243,7 +1243,7 @@ describe('AI code health (audit guards)', () => {
   // path, so only the playout tally q5Vetoes goes)
   // Then + 103, corp/ + 4 (commit 1 reverted: bar 2 failed at g10, -2.0 ± 0.94 combined; the Corp coordinator 23:07Z:
   // moneyPick stays as a debt on tracker L-48, the Corp's credit price F140): corp/ 3,470, walk/ 1,194, src/ai 20,473
-  // Then + 8, corp/ + 1 (the debt's off switch, plan.moneyStep, RULE-NUMBERS-SWITCHES: its declaration and core.ts's
+  // Then + 8, corp/ + 1 (the debt's off switch, plan.corpDebts.moneyStep, RULE-NUMBERS-SWITCHES: its declaration and core.ts's
   // plan import): corp/ 3,471, walk/ 1,194, src/ai 20,481
   // Merged over beta f52a1f4 (U1d, R-146): U3-del's net is corp/ - 3, src/ai + 6: corp/ 3,471, walk/ 1,196, src/ai 20,741
   // Merged again over beta a2f83ad (R-C1 CP2 I83): corp/ 3,471, walk/ 1,196, src/ai 20,749 (U3-del's net: corp/ - 3, src/ai + 6)

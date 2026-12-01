@@ -80,13 +80,13 @@ describe('money step M1: a play that pays with something credits do not count is
 });
 
 /**
- * plan.moneyStep, a learned-round debt (tracker L-48, `RULE-NUMBERS-SWITCHES`): off is its deletion arm, untangle U3-del
+ * plan.corpDebts.moneyStep, a learned-round debt (tracker L-48, `RULE-NUMBERS-SWITCHES`): off is its deletion arm, untangle U3-del
  * commit ad3768f, which deleted Q6 (u3del/bar-2-strength.md: -2.0 ± 0.94 at g10, so it was reverted). Self-play deal 1001
  * (The Syndicate vs The Catalyst, Normal), the Corp's turn 8 with 2 clicks and 12 credits: the money step plays
  * Government Subsidy; off, the Corp installs Brân 1.0 on remote-4, the pick ad3768f's tree makes on this board (checked in
  * a worktree of ad3768f, 2026-11-30, as on the same game's turns 10 and 13, where the money step also took the click).
  */
-describe('plan.moneyStep off plays as the money step deleted (ad3768f)', () => {
+describe('plan.corpDebts.moneyStep off plays as the money step deleted (ad3768f)', () => {
   const board = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/money-step-1001-t8.json', import.meta.url), 'utf8'));
   const pick = () => {
     const s = board();
@@ -101,7 +101,7 @@ describe('plan.moneyStep off plays as the money step deleted (ad3768f)', () => {
   it("off, the Corp installs Brân 1.0 on remote-4, as ad3768f's tree does", { timeout: 120_000 }, () => {
     const was = tuning.plan;
     try {
-      applyPlanOff('moneyStep');
+      applyPlanOff('corpDebts.moneyStep');
       expect(pick()).toBe('INSTALL_CARD:Brân 1.0:remote-4');
     } finally {
       tuning.plan = was;
