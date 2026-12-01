@@ -1,0 +1,77 @@
+shards ended 256, deals 370, errors 0, cut 0, late 0, human replays broken 1
+
+## all: 370 games
+  corp:main      n  22902 | commit 1 differs 284 (0.77 a game) | commit 2 differs 122 (0.33 a game) | ms parent 19622866 mid 19642576 tip 19623408
+  corp:other     n   3458 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 47859 mid 48434 tip 48326
+  corp:prompt    n   5850 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 263177 mid 262202 tip 261927
+  corp:rez       n   5068 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 34825 mid 33932 tip 34040
+  runner:off     n     47 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 720 mid 809 tip 751
+  runner:other   n  49902 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 6183373 mid 6212631 tip 6199186
+  runner:prompt  n   7962 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 110078 mid 110247 tip 109257
+  time: mid/parent 0.2%, tip/mid -0.1%, tip/parent 0.1% (bar: within +2% each commit)
+  commit 1: Corp main moves 0.77 ± 0.07 a game; games with a Runner difference 0 (bar 0)
+    mid's move where it differs: agenda over rezzed asset 113; agenda over unrezzed asset 41; DRAW_CARD 32; GAIN_CREDIT 30; PLAY_OPERATION_OR_EVENT 16; ice install 10; (parent) asset over agenda 10; agenda install 8; asset econ to new (bare) 6; USE_ABILITY 5; PURGE_VIRUS 5; ADVANCE_CARD 4; asset non-econ to new (bare) 4; asset non-econ to remote (iced) 4; upgrade install 3; (parent) upgrade over unrezzed asset 3; (parent) upgrade over rezzed asset 3; (parent) asset over rezzed asset 2; (parent) asset over advanced agenda 2; asset econ to remote (iced) 1; asset over rezzed asset 1; upgrade over rezzed asset 1
+  commit 2: Corp main moves 0.33 ± 0.04 a game; games with a Runner difference 0 (bar 0)
+    tip's move where it differs: asset econ to remote (iced) 26; ice install 23; GAIN_CREDIT 15; asset over rezzed asset 15; asset econ to new (bare) 10; DRAW_CARD 7; PLAY_OPERATION_OR_EVENT 5; ice over rezzed asset 5; agenda install 3; asset non-econ to new (bare) 2; upgrade install 2; asset over unrezzed asset 2; USE_ABILITY 2; agenda over unrezzed asset 1; PURGE_VIRUS 1; SCORE_AGENDA 1; ice over agenda 1; asset econ to remote (bare) 1
+  intake (M3): a credit or draw left out by the caps, per game: parent 7.37, mid 7.61, tip 7.70 (of 38.68 planner intakes a game)
+  swallowed throws: none; copy check (parent against the played move) 1
+
+## selfplay: 331 games
+  corp:main      n  20670 | commit 1 differs 239 (0.72 a game) | commit 2 differs 109 (0.33 a game) | ms parent 16423125 mid 16447914 tip 16441821
+  corp:other     n   2298 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 21413 mid 21611 tip 21657
+  corp:prompt    n   5850 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 263177 mid 262202 tip 261927
+  corp:rez       n   5068 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 34825 mid 33932 tip 34040
+  runner:off     n     47 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 720 mid 809 tip 751
+  runner:other   n  45383 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 5357649 mid 5385703 tip 5368672
+  runner:prompt  n   7962 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 110078 mid 110247 tip 109257
+  time: mid/parent 0.2%, tip/mid -0.1%, tip/parent 0.1% (bar: within +2% each commit)
+  commit 1: Corp main moves 0.72 ± 0.08 a game; games with a Runner difference 0 (bar 0)
+    mid's move where it differs: agenda over rezzed asset 98; agenda over unrezzed asset 40; DRAW_CARD 23; GAIN_CREDIT 21; PLAY_OPERATION_OR_EVENT 14; ice install 10; (parent) asset over agenda 9; USE_ABILITY 5; agenda install 5; PURGE_VIRUS 5; ADVANCE_CARD 4; asset econ to new (bare) 4; (parent) upgrade over unrezzed asset 3; asset non-econ to new (bare) 3; (parent) upgrade over rezzed asset 3; upgrade install 2; asset non-econ to remote (iced) 2; asset econ to remote (iced) 1; (parent) asset over rezzed asset 1; asset over rezzed asset 1; upgrade over rezzed asset 1; (parent) asset over advanced agenda 1
+  commit 2: Corp main moves 0.33 ± 0.04 a game; games with a Runner difference 0 (bar 0)
+    tip's move where it differs: asset econ to remote (iced) 23; ice install 19; GAIN_CREDIT 14; asset over rezzed asset 14; asset econ to new (bare) 10; DRAW_CARD 6; PLAY_OPERATION_OR_EVENT 5; agenda install 3; ice over rezzed asset 3; asset non-econ to new (bare) 2; upgrade install 2; asset over unrezzed asset 2; agenda over unrezzed asset 1; PURGE_VIRUS 1; SCORE_AGENDA 1; ice over agenda 1; asset econ to remote (bare) 1; USE_ABILITY 1
+  intake (M3): a credit or draw left out by the caps, per game: parent 6.92, mid 7.16, tip 7.26 (of 35.66 planner intakes a game)
+  swallowed throws: none; copy check (parent against the played move) 1
+
+## batch: 221 games
+  corp:main      n  14244 | commit 1 differs 176 (0.80 a game) | commit 2 differs 84 (0.38 a game) | ms parent 11541425 mid 11555389 tip 11562141
+  corp:other     n   1540 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 14837 mid 14639 tip 14821
+  corp:prompt    n   3091 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 152788 mid 152034 tip 152496
+  corp:rez       n   3352 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 26783 mid 26251 tip 26332
+  runner:off     n     20 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 525 mid 610 tip 556
+  runner:other   n  31344 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 3671461 mid 3692058 tip 3677918
+  runner:prompt  n   4893 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 72240 mid 72223 tip 71677
+  time: mid/parent 0.2%, tip/mid -0.0%, tip/parent 0.2% (bar: within +2% each commit)
+  commit 1: Corp main moves 0.80 ± 0.10 a game; games with a Runner difference 0 (bar 0)
+    mid's move where it differs: agenda over rezzed asset 77; agenda over unrezzed asset 32; GAIN_CREDIT 15; DRAW_CARD 13; (parent) asset over agenda 8; PLAY_OPERATION_OR_EVENT 7; ice install 6; USE_ABILITY 4; ADVANCE_CARD 4; agenda install 4; (parent) upgrade over unrezzed asset 3; PURGE_VIRUS 3; asset econ to new (bare) 3; (parent) upgrade over rezzed asset 3; upgrade install 2; asset non-econ to remote (iced) 2; asset non-econ to new (bare) 2; asset econ to remote (iced) 1; upgrade over rezzed asset 1; (parent) asset over advanced agenda 1
+  commit 2: Corp main moves 0.38 ± 0.05 a game; games with a Runner difference 0 (bar 0)
+    tip's move where it differs: asset econ to remote (iced) 17; ice install 14; asset over rezzed asset 12; GAIN_CREDIT 10; asset econ to new (bare) 7; PLAY_OPERATION_OR_EVENT 5; DRAW_CARD 4; ice over rezzed asset 3; asset non-econ to new (bare) 2; upgrade install 2; asset over unrezzed asset 2; agenda over unrezzed asset 1; PURGE_VIRUS 1; ice over agenda 1; agenda install 1; asset econ to remote (bare) 1; USE_ABILITY 1
+  intake (M3): a credit or draw left out by the caps, per game: parent 7.26, mid 7.54, tip 7.65 (of 37.01 planner intakes a game)
+  swallowed throws: none; copy check (parent against the played move) 0
+
+## nrdb: 110 games
+  corp:main      n   6426 | commit 1 differs 63 (0.57 a game) | commit 2 differs 25 (0.23 a game) | ms parent 4881700 mid 4892525 tip 4879680
+  corp:other     n    758 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 6576 mid 6972 tip 6836
+  corp:prompt    n   2759 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 110389 mid 110168 tip 109431
+  corp:rez       n   1716 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 8042 mid 7681 tip 7708
+  runner:off     n     27 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 195 mid 199 tip 195
+  runner:other   n  14039 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 1686188 mid 1693645 tip 1690754
+  runner:prompt  n   3069 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 37838 mid 38024 tip 37580
+  time: mid/parent 0.3%, tip/mid -0.3%, tip/parent 0.0% (bar: within +2% each commit)
+  commit 1: Corp main moves 0.57 ± 0.10 a game; games with a Runner difference 0 (bar 0)
+    mid's move where it differs: agenda over rezzed asset 21; DRAW_CARD 10; agenda over unrezzed asset 8; PLAY_OPERATION_OR_EVENT 7; GAIN_CREDIT 6; ice install 4; PURGE_VIRUS 2; USE_ABILITY 1; asset econ to new (bare) 1; (parent) asset over agenda 1; asset non-econ to new (bare) 1; (parent) asset over rezzed asset 1; asset over rezzed asset 1; agenda install 1
+  commit 2: Corp main moves 0.23 ± 0.05 a game; games with a Runner difference 0 (bar 0)
+    tip's move where it differs: asset econ to remote (iced) 6; ice install 5; GAIN_CREDIT 4; asset econ to new (bare) 3; agenda install 2; asset over rezzed asset 2; DRAW_CARD 2; SCORE_AGENDA 1
+  intake (M3): a credit or draw left out by the caps, per game: parent 6.25, mid 6.40, tip 6.47 (of 32.95 planner intakes a game)
+  swallowed throws: none; copy check (parent against the played move) 1
+
+## human: 39 games
+  corp:main      n   2232 | commit 1 differs 45 (1.15 a game) | commit 2 differs 13 (0.33 a game) | ms parent 3199741 mid 3194662 tip 3181587
+  corp:other     n   1160 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 26446 mid 26823 tip 26669
+  runner:other   n   4519 | commit 1 differs 0 (0.00 a game) | commit 2 differs 0 (0.00 a game) | ms parent 825724 mid 826928 tip 830514
+  time: mid/parent -0.1%, tip/mid -0.2%, tip/parent -0.3% (bar: within +2% each commit)
+  commit 1: Corp main moves 1.15 ± 0.27 a game; games with a Runner difference 0 (bar 0)
+    mid's move where it differs: agenda over rezzed asset 15; DRAW_CARD 9; GAIN_CREDIT 9; agenda install 3; asset non-econ to remote (iced) 2; asset econ to new (bare) 2; PLAY_OPERATION_OR_EVENT 2; (parent) asset over rezzed asset 1; (parent) asset over advanced agenda 1; upgrade install 1; (parent) asset over agenda 1; asset non-econ to new (bare) 1; agenda over unrezzed asset 1
+  commit 2: Corp main moves 0.33 ± 0.15 a game; games with a Runner difference 0 (bar 0)
+    tip's move where it differs: ice install 4; asset econ to remote (iced) 3; ice over rezzed asset 2; GAIN_CREDIT 1; asset over rezzed asset 1; USE_ABILITY 1; DRAW_CARD 1
+  intake (M3): a credit or draw left out by the caps, per game: parent 11.18, mid 11.44, tip 11.46 (of 64.28 planner intakes a game)
+  swallowed throws: none; copy check (parent against the played move) 0
