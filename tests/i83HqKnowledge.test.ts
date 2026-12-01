@@ -4,9 +4,12 @@ import { GameAction, GameState, KnownHandCard, actingSide, createCardInstance, c
 import { certainCounts, certainHandCards, certainInHand, revealInHand, sureCount, sureInHand, updateHandKnowledge } from '../src/core/engine/helpers';
 import { updateRdKnowledge } from '../src/core/engine/rdKnowledge';
 import { deckGameSetup } from '../src/data/decks';
+import { ALL_DECKS } from '../scripts/nsg-sample-decks';
+import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { createAgent } from '../src/ai';
 import { hqAgendaOdds } from '../src/ai/runs';
 import { newGame } from './helpers';
+import { sureSoundness } from '../scripts/engine-fuzz-check';
 
 // I83 (issue #83; brief netrunner-ai/runner-rework/briefs/rc1-cp2-i83-hq-knowledge.md rev 1). What the Runner surely
 // knows is still in HQ, over many codes at once: one maximum matching between the unseen departures and the seen cards
@@ -121,6 +124,61 @@ describe('I83 the walk: departures by kind, and the list kept whole (red team fi
     expect(s.corp.knownToRunner).toHaveLength(3);
     expect(s.corp.hq).toHaveLength(1);
     expect(sure(s)).toBe(1);
+  });
+
+  it('seen, shrink, grow (lockstep commit 1\'s moves): a remote install takes the asset, a draw brings the older copy back', () => {
+    // HQ: two copies of an operation and an asset, all seen. The install (4.6.6e) can only be the asset: once HQ is 2 the
+    // per-code readers take the newest two entries (one copy sure), once a draw makes it 3 the older copy is back (two sure)
+    let s = newGame();
+    s.corp.hq = [createCardInstance(s, SG.hedgeFund), createCardInstance(s, SG.hedgeFund), createCardInstance(s, SG.nico)];
+    revealInHand(s, 'corp', s.corp.hq);
+    s = act(s, () => {});
+    s = act(s, n => (n.corp.servers['remote-1'] = { id: 'remote-1', name: 'Server 1', isRemote: true, ice: [], root: n.corp.hq.splice(2, 1) }));
+    expect(sureSoundness(s)).toEqual([]);
+    const shrunk = new Map(certainInHand(s, 'corp')).get(SG.hedgeFund) ?? 0;
+    s = act(s, n => n.corp.hq.push(n.corp.rd.shift()!));
+    expect(sureSoundness(s)).toEqual([]);
+    expect(new Map(certainInHand(s, 'corp')).get(SG.hedgeFund)).toBe(2);
+    expect(shrunk).toBeLessThanOrEqual(2);
+    expect(sureInHand(s, 'corp', c => c === SG.hedgeFund)).toBe(2);
+  });
+});
+
+describe('I83 soundness gate: the sure counts never exceed the seen cards truly there (coordinator rulings 11-30)', () => {
+  it('every step of every human-game file, both hands: per code, all, agendas, non-agendas, each type', () => {
+    let steps = 0;
+    for (const f of readdirSync('tests/fixtures/human-games').filter(f => f.endsWith('.json')).sort()) {
+      const report = JSON.parse(readFileSync(`tests/fixtures/human-games/${f}`, 'utf8'));
+      let s: GameState = createInitialGameState(deckGameSetup(report.config.seed, report.config.corpDeck, report.config.runnerDeck));
+      if (report.startStops) s = { ...s, stops: report.startStops };
+      for (const [i, move] of (report.moves as GameAction[]).entries()) {
+        try {
+          s = executeAction(s, move);
+        } catch {
+          break;
+        }
+        expect(sureSoundness(s), `${f}@${i + 1}`).toEqual([]);
+        steps++;
+      }
+    }
+    expect(steps).toBeGreaterThan(9000);
+  });
+
+  it('batch deal 2931 T5 (lockstep commit 1): the entry the cut took returns, 35077 is 2 sure, both are there', () => {
+    // tests/fixtures/i83/batch-2931-t5.json: beta 9be4230's self-play game of the deal, 73 moves
+    // (scripts/runner-rework/i83/dump-deal.ts); beta's cut left one 35077 certain here, the whole list gives two
+    const d = JSON.parse(readFileSync('tests/fixtures/i83/batch-2931-t5.json', 'utf8'));
+    const decks = [...ALL_DECKS, ...NRDB_TEST_DECKS];
+    const corp = decks.find(x => x.side === 'corp' && x.name === d.corpDeck)!;
+    const runner = decks.find(x => x.side === 'runner' && x.name === d.runnerDeck)!;
+    let s: GameState = { ...createInitialGameState(deckGameSetup(d.seed, corp, runner)), stops: d.stops };
+    for (const m of d.moves as GameAction[]) {
+      s = executeAction(s, m);
+      expect(sureSoundness(s)).toEqual([]);
+    }
+    expect(s.turnNumber).toBe(5);
+    expect(new Map(certainInHand(s, 'corp')).get('35077')).toBe(2);
+    expect(s.corp.hq.filter(c => c.cardCode === '35077')).toHaveLength(2);
   });
 });
 
