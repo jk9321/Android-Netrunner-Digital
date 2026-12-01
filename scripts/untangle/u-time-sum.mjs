@@ -34,6 +34,12 @@ const okSet = new Set(okDeals.map(dealKey));
 const decSeen = new Set();
 const D = decs.filter(x => okSet.has(dealKey(x)) && !decSeen.has(`${dealKey(x)}:${x.step}`) && decSeen.add(`${dealKey(x)}:${x.step}`));
 console.log(`shards done ${done}, deals ${okDeals.length} (${deals.length - okDeals.length} repeats), errors ${errors.length}, cut ${cuts.length}, Corp main decisions ${D.length}; timer cost ${calib.length ? (calib.reduce((a, b) => a + b, 0) / calib.length).toFixed(3) : '?'} µs a call`);
+{
+  const c = okDeals.filter(d => d.swallowed !== undefined);
+  const sum = k => c.reduce((a, d) => a + (d[k] ?? 0), 0);
+  console.log(`swallowed throws (counted on ${c.length} of ${okDeals.length} deals): AI catches ${sum('swallowed')}, deal tripwire ${sum('tripwire')}, hook errors ${sum('hookErr')}`);
+  for (const d of c.filter(d => d.swallowedFirst || d.hookErrFirst).slice(0, 5)) console.log(`  ${d.pool} ${d.seed}: ${d.swallowedFirst ?? ''} ${d.hookErrFirst ?? ''}`);
+}
 for (const e of errors.slice(0, 5)) console.log(`  error ${e.pool} ${e.seed}: ${e.error.split('\n')[0]}`);
 
 // ------------------------------------------------------------------------------------------------ helpers

@@ -17,7 +17,7 @@
  *  - `rs`: the decision's reply samples: n, ms, Runner decisions, in-run Runner decisions, walkRunAction asks (the in-run
  *    walk asks, R2.2's held-line row), runLine asks; `rsMax`: the largest sample's ms.
  *  - census (`top`, `ch`, `two`, `pass`, `plan`): which source took the click (winNow, scoreNow, the held line's Q4/Q5
- *    step, the veto, moneyPick, tagFirst, F136's pass, the planner, the order), and the planner's path (ran, plan
+ *    step, the veto, moneyPick (kept: U3-del commit 1 reverted), tagFirst, F136's pass, the planner, the order), and the planner's path (ran, plan
  *    memory hit, too few candidates).
  *  - `la`: the planner's candidates (action key, value after contenders, the number of the ladder line), each line's
  *    reply sample values, the draws (root R&D cards in HQ at the line's end) and whether a sample breached HQ (and
@@ -131,15 +131,26 @@ function timer(name: string, f: (...a: any[]) => any, a: any[]) {
   }
 }
 (globalThis as any).__u0T = timer;
-(globalThis as any).__u0c = (name: string) => {
+// Hook errors (R-164's lesson): a throw in a hook is counted here and never reaches the AI (whose catches would swallow it and move a pick)
+const hookErr = { n: 0, first: '' };
+const guarded = <F extends (...a: any[]) => any>(name: string, f: F) => ((...a: any[]) => {
+  try {
+    return f(...a);
+  } catch (e) {
+    hookErr.n++;
+    hookErr.first ||= `${name}: ${String(e).slice(0, 120)}`;
+    return undefined;
+  }
+}) as F;
+(globalThis as any).__u0c = guarded('walkCounter', (name: string) => {
   if (!D) return;
   const k = rk ? `${rk}|${name}` : name;
   D.c[k] = (D.c[k] ?? 0) + 1;
-};
+});
 
 // ------------------------------------------------------------------------------------------------ hooks
 const kk = (a: any) => (a ? key(a) : null);
-(globalThis as any).__u0h = {
+const hooks: Record<string, (...a: any[]) => any> = {
   top(counted: boolean, kind: string, o: any) {
     if (!counted || !D) return;
     if (kind === 'winNow') D.rec.top = { kind, a: kk(o.action) };
@@ -239,6 +250,8 @@ const kk = (a: any) => (a ? key(a) : null);
   },
 };
 
+(globalThis as any).__u0h = Object.fromEntries(Object.entries(hooks).map(([k, f]) => [k, guarded(k, f)]));
+
 // ------------------------------------------------------------------------------------------------ the game
 async function main() {
   const dir = makeTree(root, 'time', [...HOOKS, ...WALK_COUNTERS], true);
@@ -246,6 +259,10 @@ async function main() {
   const { HeuristicCorpAI } = await import(/* @vite-ignore */ join(dir, 'src/ai/corpAI.ts'));
   const { HeuristicRunnerAI } = await import(/* @vite-ignore */ join(dir, 'src/ai/runnerAI.ts'));
   guessHidden = (await import(/* @vite-ignore */ join(dir, 'src/ai/runnerReply.ts'))).guessHidden;
+  // Throws the AI's catches turn into "no board" (stepCounts.ts swallowed; the deal tripwire): counted per deal, part of the 0-errors bar
+  const { swallowed } = await import(/* @vite-ignore */ join(dir, 'src/ai/stepCounts.ts'));
+  const { dealTripwire } = await import(/* @vite-ignore */ join(dir, 'src/core/engine/helpers.ts'));
+  swallowed.on = true;
   const wrap = (proto: any, method: string, name: string, onCall?: (a: any[]) => void) => {
     const orig = proto[method];
     proto[method] = function (this: unknown, ...a: any[]) {
@@ -284,6 +301,9 @@ async function main() {
     }
     try {
       t.clear();
+      swallowed.failures.length = 0;
+      dealTripwire.failures.length = 0;
+      const h0 = hookErr.n;
       const c = DECK_POOL.find(x => x.side === 'corp' && x.name === d.corpDeck);
       const r = DECK_POOL.find(x => x.side === 'runner' && x.name === d.runnerDeck);
       if (!c || !r) throw new Error(`deal ${d.seed}: deck not found`);
@@ -352,7 +372,7 @@ async function main() {
       };
       for (; step < MAX_STEPS && !g.state.winner; step++) if (!g.step()) break;
       for (const k of Object.keys(totals)) totals[k] = Math.round(totals[k]);
-      out({ kind: 'deal', pool, seed: d.seed, T: g.state.turnNumber, steps: step, winner: g.state.winner ?? null, totals });
+      out({ kind: 'deal', pool, seed: d.seed, T: g.state.turnNumber, steps: step, winner: g.state.winner ?? null, totals, swallowed: swallowed.failures.length, tripwire: dealTripwire.failures.length, hookErr: hookErr.n - h0, ...(swallowed.failures.length ? { swallowedFirst: swallowed.failures[0].slice(0, 200) } : {}), ...(hookErr.n > h0 ? { hookErrFirst: hookErr.first } : {}) });
     } catch (e) {
       D = null;
       out({ kind: 'error', pool, seed: d.seed, error: (e as Error).stack?.slice(0, 600) });

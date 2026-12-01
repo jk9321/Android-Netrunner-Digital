@@ -1237,6 +1237,23 @@ describe('AI code health (audit guards)', () => {
   // runnerReply.ts the sample-major budget, its `over` and replySampled's stop; diagnostics onWork and planner.capped.
   // Commit 2 + 6: the cap's figure, and the meter counted in whole thirds; the branch's ledger had put one of these on
   // F148, which adds no line): corp/ 3,501, walk/ 1,217, src/ai 20,899
+  // U3-del (ai-untangle-u3del), merged over U1d and R-146:
+  // Then - 103, corp/ - 4 (untangle U3-del commit 1, brief u3-quiet-overrides-deleted.md rev 1, Jeff 2026-11-30 16:34Z:
+  // the money step Q6 deleted, incomeLine.ts 96 with agendaStep, core.ts's call and comments, the money tally): corp/
+  // 3,470, walk/ 1,194, src/ai 20,372
+  // Then - 2, corp/ - 4 (U3-del commit 2: plan.tagFirst deleted, core.ts's trash, candidates.ts's mark, agent.ts's field,
+  // the switch; its record joins DELETED_ON): corp/ 3,466, walk/ 1,194, src/ai 20,370
+  // Then 0 (U3-del commit 3: lineAsk's post-pick veto off, scoreInTwoPick's veto flag; place()'s filter keeps the credit
+  // path, so only the playout tally q5Vetoes goes)
+  // Then + 103, corp/ + 4 (commit 1 reverted: bar 2 failed at g10, -2.0 ± 0.94 combined; the Corp coordinator 23:07Z:
+  // moneyPick stays as a debt on tracker L-48, the Corp's credit price F140): corp/ 3,470, walk/ 1,194, src/ai 20,473
+  // Then + 8, corp/ + 1 (the debt's off switch, plan.corpDebts.moneyStep, RULE-NUMBERS-SWITCHES: its declaration and core.ts's
+  // plan import): corp/ 3,471, walk/ 1,194, src/ai 20,481
+  // Merged over beta f52a1f4 (U1d, R-146): U3-del's net is corp/ - 3, src/ai + 6: corp/ 3,471, walk/ 1,196, src/ai 20,741
+  // Merged again over beta a2f83ad (R-C1 CP2 I83): corp/ 3,471, walk/ 1,196, src/ai 20,749 (U3-del's net: corp/ - 3, src/ai + 6)
+  // Then + 2, corp/ + 3 (commit 2 reverted as a debt, the Corp coordinator 2026-12-01 02:07Z: plan.corpDebts.tagFirst, core.ts's
+  // trash, candidates.ts's mark, agent.ts's field): corp/ 3,474, walk/ 1,196, src/ai 20,751
+  // Merged over beta 85a7c3a (U1w): corp/ 3,501, walk/ 1,217, src/ai 20,907 (U3-del's net with tagFirst kept as a debt: corp/ 0, src/ai + 8)
   // Then - 154 (ai-runner-cp2-overrides, R-C1 CP2 O, brief rc1-cp2-o-overrides.md rev 1b: runner/run.ts - 149, runAction's
   // encounter code deleted at 0 fires (B1); the card entries - 9 (Zahya, Sourdough, Tāo, Mary, Read-Write Share, Baker
   // overrides out), terms.ts - 2, prompts.ts - 1; cards/types.ts + 3 (playsHosted), inRun.ts + 2 (the server's continue),
@@ -1245,11 +1262,12 @@ describe('AI code health (audit guards)', () => {
   // synergy.ts + 7 in its one declaration; their reads in prompts.ts, cards/systemGateway.ts, cards/vantagePoint.ts + 3): src/ai 20,755
   // Then + 54 (O review R1: prompts.ts's greedyDiscard, the Runner's discard past the chain's 200-answer cap built one card
   // at a time, with choose() and the named ANSWER_CAP): src/ai 20,809
-  it('keeps src/ai/corp at or under 3,501 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,809 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w)', () => {
+  // Merged over beta 158a0c6 (U3-del, its net with tagFirst kept as a debt: corp/ 0, src/ai + 8): corp/ 3,501, walk/ 1,217, src/ai 20,817
+  it('keeps src/ai/corp at or under 3,501 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,817 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3501;
     const WALK_CAP = 1217;
-    const AI_CAP = 20809;
+    const AI_CAP = 20817;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

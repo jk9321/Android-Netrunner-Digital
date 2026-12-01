@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GameState, cardDef, createCardInstance, executeAction, findCardAnywhere } from '../src/core';
 import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { createAgent } from '../src/ai';
-import { tuning } from '../src/ai/synergy';
+import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { inDecision } from './helpers/pricing';
 
 /**
@@ -98,6 +98,8 @@ describe('the Corp trashes a tagged Sebastião’s connections (plan.tagTrashNow
  * on its turn, while Caveat Emptor is just as good next turn; and Sebastião's extra cost is one card from HQ, here a
  * spare Brân 1.0 (6 to rez, with a second copy in HQ and one already on remote-3), worth far less than a card in hand.
  * With hqTrashCost left out (Stage C7 leave-one-out) the Corp played Caveat Emptor and leaves the crew in place.
+ * The trash here comes from plan.corpDebts.tagFirst (an L-48 debt since untangle U3-del: the look-ahead alone plays
+ * Caveat Emptor, the second test). It goes when the learned rounds price a tag's use (tracker: the tag's price).
  */
 describe('the Corp pays Sebastião’s HQ cost with its least useful card (plan.hqTrashCost, report-22)', () => {
   it('turn 10: trashes Arruaceiras Crew, paying a spare Brân 1.0', () => {
@@ -109,5 +111,20 @@ describe('the Corp pays Sebastião’s HQ cost with its least useful card (plan.
     for (let i = 0; i < 3 && after.pendingPrompts.length; i++) after = executeAction(after, corp.chooseAction(after));
     expect(after.runner.rig.resources.map(c => cardDef(c).title)).not.toContain('Arruaceiras Crew');
     expect(after.corp.hq.map(c => cardDef(c).title).sort()).toEqual(['Brân 1.0', 'Caveat Emptor', 'Sleipnir']);
+  }, 120000);
+
+  // Off is the deletion (U3-del commit 2, a31d1c7) on this tree: fe06b59, the branch with tagFirst deleted, plays Caveat
+  // Emptor here too. a31d1c7's own tree purges instead; it has the money step deleted (ad3768f, since reverted) and
+  // predates beta's U1d, R-146 and I83.
+  it('plan.corpDebts.tagFirst off plays as tagFirst deleted (fe06b59): Caveat Emptor', () => {
+    const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/report-22-t10-trash.json', import.meta.url), 'utf8'));
+    const saved = tuning.plan;
+    try {
+      applyPlanOff('corpDebts.tagFirst');
+      const a = createAgent('corp', 'normal').chooseAction(s);
+      expect(a.type === 'PLAY_OPERATION_OR_EVENT' ? title(s, a.cardInstanceId) : a.type).toBe('Caveat Emptor');
+    } finally {
+      tuning.plan = saved;
+    }
   }, 120000);
 });

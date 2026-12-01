@@ -3,10 +3,10 @@ import { ScoredAction } from '../agent';
 import { keepsScore, scoreNowPlan, winNowAction } from '../winNow';
 import { answerPrompt } from '../prompts';
 import { inDecision } from '../handValues';
-import { plan } from '../pricing';
 import { note, tally, unsunk } from '../diagnostics';
 import { HeldLine, heldLaterStep } from './lines';
 import { moneyPick } from '../incomeLine';
+import { plan } from '../pricing';
 import { lineStep, scoreInTwoPick } from './placement';
 
 /**
@@ -118,10 +118,10 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
     const planned = ctx.lookahead && !turnStart && !decided ? ctx.lookahead(view, ranked) : null;
     // Q6. Money step M1 (incomeLine.ts): an econ operation that nets credits is the counted pick for its click, ahead of
     // the Corp's own; a score this turn, a held two-turn line's step, or the Corp's own pick moving an agenda keeps the click
-    const money = !decided && ctx.counted && !turnStart ? moneyPick(view, planned ?? ranked[0]?.action) : null;
+    const money = !decided && ctx.counted && !turnStart && plan().corpDebts.moneyStep ? moneyPick(view, planned ?? ranked[0]?.action) : null;
     let chosen = lineFirst ?? money ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
-    // plan.tagFirst: the planner's leaf counts a tag kept as a trash still to come, but the Runner clears it on its turn
-    if (!lineFirst && ctx.synergy && plan().tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;
+    // plan.corpDebts.tagFirst: the planner's leaf counts a tag kept as a trash still to come, but the Runner clears it on its turn
+    if (!lineFirst && ctx.synergy && plan().corpDebts.tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;
     return chosen;
   };
   if (score) {
@@ -129,8 +129,8 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
     if (!keepsScore(view, picked, score)) picked = score.first;
     return { action: picked, note: true };
   }
-  // Q4, Q5. plan.scoreInTwo (counted scoring C2): a held two-turn score line's step, or the pick vetoed while it would
-  // spend the line's rez money (lineAsk, shared with the planner's playouts: playoutLine)
+  // Q4, Q5. plan.scoreInTwo (counted scoring C2): a held two-turn score line's step, else the pick (lineAsk, shared with
+  // the planner's playouts: playoutLine)
   const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));
   if (!ctx.counted) {
     tally('scoreInTwo', 'rolloutDecisions');
@@ -143,13 +143,13 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
  * Q4 and Q5, the one sequence (A1, brief-playout-lines.md fix 3), for corpDecide and the planner's playouts (playoutLine):
  * a held line's later-turn step (Q4), else the step a held or new two-turn line plays now (Q5, lineStep on a copy); then
  * `choose` picks the click (null: none), and scoreInTwoPick plays the line's step, keeps the line (`held` is changed in
- * place, the line to keep is the result's) and vetoes a spare click that would spend the line's rez money.
+ * place, the line to keep is the result's); a spare click is played as picked (the post-pick veto went in untangle U3-del).
  */
 export function lineAsk(state: GameState, held: HeldLine | null, choose: (lineFirst: GameAction | null, later: boolean) => GameAction | null) {
   const later = !!heldLaterStep(state, held);
   const lineFirst = !later ? lineStep(state, held ? structuredClone(held) : null) : null;
   const chosen = choose(lineFirst, later);
-  const two = chosen ? scoreInTwoPick(state, chosen, held) : { action: null, held };
+  const two = chosen ? scoreInTwoPick(state, chosen, held, false) : { action: null, held };
   return { ...two, lineFirst, chosen, later };
 }
 
@@ -169,7 +169,7 @@ export function playoutLine(held: HeldLine | null, rank: (state: GameState, held
       if (pick?.type === 'SCORE_AGENDA') return (tally('playoutLine', 'scoreFirst'), pick);
       const two = unsunk(() => lineAsk(state, line, lineFirst => lineFirst ?? pick));
       tally('playoutLine', two.later ? 'q4Asks' : 'q5Asks');
-      const why = two.later ? 'q4Takes' : two.held?.line.kind === 'asset' ? (two.lineFirst ? 'assetSteps' : 'assetFromPick') : two.lineFirst ? 'q5Steps' : 'q5Vetoes';
+      const why = two.later ? 'q4Takes' : two.held?.line.kind === 'asset' ? (two.lineFirst ? 'assetSteps' : 'assetFromPick') : 'q5Steps';
       if (two.action && two.action !== pick) {
         tally('playoutLine', why);
         note(d => d.onPlayoutLine?.(pick, two.action!, why));

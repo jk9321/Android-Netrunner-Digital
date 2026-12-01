@@ -59,6 +59,7 @@ import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { Tree, loadTree } from './facts-trees';
 import { CORP_HOOKS, HOOKS, Patch, applyPatches } from './core-hooks';
 import { FAULTS } from './core-faults';
+import { U3_HOOKS } from '../untangle/u3-hooks';
 
 for (const kv of `${process.env.ARGS ?? ''} ${process.argv.slice(2).join(' ')}`.split(/\s+/).filter(x => x.includes('='))) {
   const [k, v] = kv.split('=');
@@ -88,6 +89,8 @@ const VALUES = process.env.VALUES !== '0';
 const TIMES = process.env.TIMES === '1';
 /** CORP=1: the Corp's own scores as columns crank and cprank (core-hooks.ts CORP_HOOKS; the speed pass's bar 1). */
 const CORP = process.env.CORP === '1';
+/** FIRES=1 (untangle U3-del bar 1): the deciding Corp's soft overrides recorded where they changed the click (untangle/u3-hooks.ts), listed per changed step and counted per deal on base. */
+const FIRES = process.env.FIRES === '1';
 const FOLLOW = process.env.FOLLOW === '1';
 const TIME_PATCHES: Patch[] = [
   [
@@ -139,6 +142,7 @@ function makeTrees(): Record<Name, string> {
     else execSync(`git archive ${BASE} src | tar -x -C ${dir}`);
     applyPatches(dir, HOOKS, `tree ${name}`, read, write);
     if (CORP) applyPatches(dir, CORP_HOOKS, `corp ${name}`, read, write);
+    if (FIRES) applyPatches(dir, U3_HOOKS, `fires ${name}`, read, write);
     if (TIMES) applyPatches(dir, TIME_PATCHES, `times ${name}`, read, write);
     if (name === 'branch' && FAULT) {
       const fault: Patch[] | undefined = FAULTS[FAULT];
@@ -170,6 +174,9 @@ const fresh = (): Rec => Object.fromEntries(COLUMNS.map(c => [c, { n: 0, h: 0x81
 // R-C1 CP1 fix round (the coordinator's check on the planner's swaps): the deciding Runner's top-ranked action in a step,
 // listed beside a changed pick (FOLLOW=1) as `tops`, so a pick the planner moved off its own rank's top shows as such
 const topOf = new WeakMap<Rec, string>();
+// U3-del (FIRES=1): the soft overrides that changed the deciding Corp's click in a step
+const firesOf = new WeakMap<Rec, string[]>();
+const planOf = new WeakMap<Rec, { kind: string; cands: string[] }>();
 const show = (r: Rec) => Object.fromEntries(COLUMNS.map(c => [c, `${r[c].n}:${r[c].h.toString(16)}`]));
 
 /** Sets the hooks' globals to write into `rec` for tree `t` (cleared again by the returned function). */
@@ -229,12 +236,20 @@ function listen(t: Tree, rec: Rec, named: Named = {}): () => void {
   G.__lkRank = (_s: GameState, ranked: { action: unknown; score: number }[]) => fnv(rec.rank, `${path()}|${JSON.stringify(ranked.map(r => [r.action, String(r.score)]))}`);
   // R-B B1b bar 1 (the value stream): every value an owner or copy hands the diagnostics sink, in order, in every scope
   G.__lkVal = (quantity: string, site: string, value: number) => fnv(rec.value, `${path()}|${quantity}|${site}|${Object.is(value, -0) ? '-0' : String(value)}`);
+  G.__lkFire = (counted: boolean, kind: string, a: unknown, b: unknown) => {
+    if (!counted || path() !== 'top' || !a || key(a) === key(b)) return;
+    if (!firesOf.has(rec)) firesOf.set(rec, []);
+    firesOf.get(rec)!.push(kind);
+  };
+  G.__lkPlan = (kind: string, cands: unknown[]) => {
+    if (path() === 'top') planOf.set(rec, { kind, cands: cands.map(key) });
+  };
   G.__lkAns = (where: string, _s: GameState, action: unknown) => {
     fnv(rec.prompt, `${path()}>${where}|runner|${key(action)}`);
     fnv(rec.legacy, String(JSON.stringify(action)));
   };
   return () => {
-    G.__lkIn = G.__lk = G.__lkRank = G.__lkAns = G.__lkDecRank = G.__lkOffRank = G.__lkCorpRank = G.__lkCorpPlanRank = G.__lkVal = G.__lkTime = undefined;
+    G.__lkIn = G.__lk = G.__lkRank = G.__lkAns = G.__lkDecRank = G.__lkOffRank = G.__lkCorpRank = G.__lkCorpPlanRank = G.__lkVal = G.__lkTime = G.__lkFire = G.__lkPlan = undefined;
   };
 }
 
@@ -303,6 +318,7 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
   const kinds = { base: {}, branch: {}, control: {} } as Record<Name, Named>;
   const changed: Record<string, unknown>[] = [];
   const cover: Record<string, { n: number; bypass: number; approach: number }> = {};
+  const fires: Record<string, number> = {};
   for (let i = 0; i < MAX_STEPS; i++) {
     const s: GameState = g.base.state;
     if (s.turnNumber !== lastTurn && s.activePlayer === 'corp') {
@@ -348,9 +364,11 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
     }
     const vb = differing(res, 'base', 'branch');
     const vc = differing(res, 'base', 'control');
+    const bf = firesOf.get(res.base);
+    if (bf) for (const k of bf) fires[k] = (fires[k] ?? 0) + 1;
     if (FOLLOW && more.base && more.branch && more.control && !vc.length && vb.length) {
       const samePick = key(g.base.last) === key(g.branch.last);
-      changed.push({ step: i, T: s.turnNumber, side: dec?.side, kind: dec?.kind, src: (T.base.core.activePrompt(s) as any)?.source?.cardCode, cols: vb, dob: dobAt(s), host: hostAt(s), ...(samePick ? {} : { picks: { base: key(g.base.last).slice(0, 160), branch: key(g.branch.last).slice(0, 160) }, tops: { base: topOf.get(res.base)?.slice(0, 160), branch: topOf.get(res.branch)?.slice(0, 160) } }) });
+      changed.push({ step: i, T: s.turnNumber, side: dec?.side, kind: dec?.kind, src: (T.base.core.activePrompt(s) as any)?.source?.cardCode, cols: vb, dob: dobAt(s), host: hostAt(s), ...(FIRES ? { fires: { base: bf ?? [], branch: firesOf.get(res.branch) ?? [] }, plan: { branch: planOf.get(res.branch)?.kind ?? null, baseInK: planOf.get(res.branch)?.cands.includes(key(g.base.last)) ?? null } } : {}), ...(samePick ? {} : { picks: { base: key(g.base.last).slice(0, 160), branch: key(g.branch.last).slice(0, 160) }, tops: { base: topOf.get(res.base)?.slice(0, 160), branch: topOf.get(res.branch)?.slice(0, 160) } }) });
       if (!samePick) {
         g.branch.state = T.branch.core.executeAction(prevBranch, g.base.last);
         g.branch.last = g.base.last;
@@ -367,7 +385,7 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
   const recordSame = checkRecord ? !diff && (B.winner ?? null) === d.winner && key(cr) === key(d.cr) && key(sc) === key(d.sc) : null;
   for (const n of NAMES) for (const side of ['corp', 'runner'] as const) ms[n][side].push(...tms[n][side]);
   const counts = Object.fromEntries(COLUMNS.map(c => [c, sums.base[c].n]));
-  out({ kind: 'deal', pool, seed: d.seed, dobDeck: dobDeck(dealStateOf(T.base, d)), steps, counts, recordSame, winner: B.winner ?? null, T: B.turnNumber, diff, ms: tms, ...(FOLLOW ? { changed } : {}), ...(TIMES ? { named, kinds, cover } : {}) });
+  out({ kind: 'deal', pool, seed: d.seed, dobDeck: dobDeck(dealStateOf(T.base, d)), steps, counts, recordSame, winner: B.winner ?? null, T: B.turnNumber, diff, ms: tms, ...(FOLLOW ? { changed } : {}), ...(FIRES ? { fires } : {}), ...(TIMES ? { named, kinds, cover } : {}) });
 }
 
 /** R-C1 W2 review R1: S-Dobrado (34012) in the Runner's deck, and on the board (in the grip, or the run under way is its). */
@@ -409,6 +427,7 @@ function human(file: string) {
   const tms = { base: { corp: [], runner: [] }, branch: { corp: [], runner: [] }, control: { corp: [], runner: [] } } as Record<Name, { corp: number[]; runner: number[] }>;
   let decisions = 0;
   const diffs: Record<string, unknown>[] = [];
+  const hFires: Record<string, number> = {};
   const errors: string[] = [];
   const sums = { base: fresh(), branch: fresh(), control: fresh() } as Record<Name, Rec>;
   let stopped: string | null = null;
@@ -442,7 +461,8 @@ function human(file: string) {
       }
       const vb = differing(res, 'base', 'branch');
       const vc = differing(res, 'base', 'control');
-      if (vb.length || vc.length || err.base !== err.branch || err.base !== err.control) diffs.push({ at: j, T: s.turnNumber, side: d.side, kind: d.kind, branchCols: vb, controlCols: vc, err, dob: dobAt(s), host: hostAt(s) });
+      if (vb.length || vc.length || err.base !== err.branch || err.base !== err.control) diffs.push({ at: j, T: s.turnNumber, side: d.side, kind: d.kind, branchCols: vb, controlCols: vc, err, dob: dobAt(s), host: hostAt(s), ...(FIRES ? { fires: firesOf.get(res.base) ?? [] } : {}) });
+      if (FIRES) for (const k of firesOf.get(res.base) ?? []) hFires[k] = (hFires[k] ?? 0) + 1;
     }
     try {
       s = core.executeAction(s, move);
@@ -454,7 +474,7 @@ function human(file: string) {
   for (const n of NAMES) for (const side of ['corp', 'runner'] as const) ms[n][side].push(...tms[n][side]);
   const counts = Object.fromEntries(COLUMNS.map(c => [c, sums.base[c].n]));
   const startState = r.startsAt === 'state' ? r.state : core.createInitialGameState(T.base.decks.deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck));
-  out({ kind: 'human', src, dobDeck: dobDeck(startState), moves: r.moves.length, stopped, decisions, counts, diffs: diffs.length, diffsDob: diffs.filter(x => x.dob).length, diffsSide: { corp: diffs.filter(x => x.side === 'corp').length, runner: diffs.filter(x => x.side === 'runner').length }, first: diffs.slice(0, 3), diffsBy: diffs.reduce<Record<string, number>>((m, x) => { const k = `${x.side}:${x.kind} [${(x.host as string[]).join('+')}] ${(x.branchCols as string[]).join(',')}`; m[k] = (m[k] ?? 0) + 1; return m; }, {}), errors: errors.slice(0, 3), ms: tms });
+  out({ kind: 'human', src, dobDeck: dobDeck(startState), moves: r.moves.length, stopped, decisions, counts, diffs: diffs.length, diffsDob: diffs.filter(x => x.dob).length, diffsSide: { corp: diffs.filter(x => x.side === 'corp').length, runner: diffs.filter(x => x.side === 'runner').length }, first: diffs.slice(0, 3), diffsBy: diffs.reduce<Record<string, number>>((m, x) => { const k = `${x.side}:${x.kind} [${(x.host as string[]).join('+')}] ${(x.branchCols as string[]).join(',')}`; m[k] = (m[k] ?? 0) + 1; return m; }, {}), ...(FIRES ? { fires: hFires, fired: diffs.filter(x => (x.fires as string[] | undefined)?.length).length } : {}), errors: errors.slice(0, 3), ms: tms });
 }
 
 // ------------------------------------------------------------------------------------------------ main
