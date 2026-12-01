@@ -19,8 +19,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { GameAction, GameState, actingSide, executeAction, getLegalActions } from '../src/core';
 import { createAgent } from '../src/ai';
-import { tuning } from '../src/ai/synergy';
-import { scoreInTwoPick } from '../src/ai/corp/placement';
+import { applyPlanOff, tuning } from '../src/ai/synergy';
+import { place, scoreInTwoPick } from '../src/ai/corp/placement';
 import { scoreInTwo } from '../src/ai/corp/lines';
 import { knownIncome } from '../src/ai/nextTurnMoney';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame } from './helpers';
@@ -122,6 +122,18 @@ describe('plan.scoreInTwo: the Corp scores over two turns when the count holds (
     expect(kept.held).toBe(first.held);
     const c = credit(s);
     expect(pick(s, c, first.held).action).toBe(c);
+    // At place (B2, plan.corpDebts.placementRules, an L-48 debt since U-M's fail split): the veto makes it a credit, so the
+    // third ice is not offered; off (U-M commit 2's deletion), the install is offered as picked
+    const card = s.corp.hq.find(x => x.instanceId === fly)!;
+    expect(inDecision(s, 'corp', () => scoreInTwoPick(s, third, first.held, true)).action.type).toBe('GAIN_CREDIT');
+    expect(inDecision(s, 'corp', () => place(s, card, { from: third as never, held: structuredClone(first.held) }))).toEqual([]);
+    const planWas = tuning.plan;
+    try {
+      applyPlanOff('corpDebts.placementRules');
+      expect(inDecision(s, 'corp', () => place(s, card, { from: third as never, held: structuredClone(first.held) })).length).toBe(1);
+    } finally {
+      tuning.plan = planWas;
+    }
   });
 
   it('the count fails (a Runner with Cleaver and money breaks the remote): no line is begun and the pick stands', () => {

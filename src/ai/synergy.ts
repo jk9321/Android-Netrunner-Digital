@@ -356,8 +356,14 @@ export const tuning = {
      *              pick before the 2 credits and the draw (untangle U-M D6, umirror/d6-trace.md); off: the chain answers
      *   untaianPick  PT Untaian's advancement by its own pick (prompts.ts untaianPick), covering for a placed trap counter's
      *              worth (placedCounterWorth), which the board value does not hold (U-M D20); off: the chain answers
+     *   placementRules  the placement rules as deciders (corp/candidates.ts placedInstalls, corp/placement.ts place):
+     *              the counted rule's destination alone (B0/B4), place's veto of a pick that breaks the held line's
+     *              hold (B2), no agenda over an agenda or asset in the root (B9); covering for where a placed card is
+     *              safe, which the look-ahead does not price (a culprit of the U-M fail split: its arm +2.0 ± 1.9 over the
+     *              tip, g3 + NRDB, undid the bioroid-remote and fruitless-HQ reads); off: untangle U-M commit 2's
+     *              deletion, every proposal offered. The re-test after a learned round may split it into B0/B4, B2, B9
      */
-    corpDebts: { moneyStep: true, tagFirst: true, cohortTrash: true, untaianPick: true },
+    corpDebts: { moneyStep: true, tagFirst: true, cohortTrash: true, untaianPick: true, placementRules: true },
   },
 };
 

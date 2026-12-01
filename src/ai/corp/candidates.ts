@@ -113,15 +113,20 @@ function placedInstalls(state: GameState, card: CardInstance, installs: Install[
     const key = JSON.stringify(placementAction(card, placement));
     if (!seen.has(key)) seen.set(key, { action, placement });
   };
+  // plan.corpDebts.placementRules (B0/B4, an L-48 debt since untangle U-M): the counted rule's destination alone, and
+  // no unmoved proposal; off: every proposal offered (U-M commit 2)
+  const rules = plan().corpDebts.placementRules;
+  let counted: { action: Install; placement: Placement } | undefined;
   for (const from of installs) {
     const p = place(state, card, { from, held: held ? structuredClone(held) : null });
     if (!p.length) continue;
     const placement = p[0];
     const clean = placedInstall(from, placement);
     offer(clean, placement);
-    if (MOVERS.includes(placement.reason)) offer(from, placementOf(from, 'pick'));
+    if (rules) counted ??= placement.reason !== 'pick' && placement.reason !== 'fallback' ? { action: clean, placement } : undefined;
+    else if (MOVERS.includes(placement.reason)) offer(from, placementOf(from, 'pick'));
   }
-  return [...seen.values()];
+  return counted ? [counted] : [...seen.values()];
 }
 
 /**
@@ -132,6 +137,8 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   const keep = rezMoney(state).keep;
   const before = evaluate(state, 'corp');
   const afterOf = (a: GameAction) => simulate(state, a);
+  /** An agenda install over an agenda or asset in the root (rule 8.5.6a trashes it), not offered under plan.corpDebts.placementRules. */
+  const overRoot = (a: GameAction) => plan().corpDebts.placementRules && a.type === 'INSTALL_CARD' && !!a.targetServerId && !!corp.servers[a.targetServerId]?.root.some(c => ['agenda', 'asset'].includes(typeOf(c) ?? ''));
   const value = (a: GameAction) => {
     const after = resolved(state, a);
     return after ? { after, v: evaluate(after, 'corp') - before, clicks: corp.clicks - after.corp.clicks } : null;
@@ -254,14 +261,15 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
     for (const { action } of placedInstalls(state, card, installs, opts.held)) {
       const t = typeOf(card);
       if (t === 'ice') iceMove(state, action, card, keep, add, afterOf);
-      // An agenda over an agenda or asset in the root trashes it (rule 8.5.6a): the look-ahead prices the loss (untangle U-M
-      // commit 2, B9: the filter went)
-      else if (t === 'agenda') agendaMove(state, action, card, keep, add, afterOf);
-      else play(action, 4, false);
+      // An agenda over an agenda or asset in the root trashes it (rule 8.5.6a): not offered while plan.corpDebts.placementRules
+      // is on (B9, an L-48 debt since untangle U-M); off: the look-ahead prices the loss
+      else if (t === 'agenda') {
+        if (!overRoot(action)) agendaMove(state, action, card, keep, add, afterOf);
+      } else play(action, 4, false);
     }
   }
 
-  for (const { a, card } of faceUp) agendaMove(state, a, card, keep, add, afterOf, 1);
+  for (const { a, card } of faceUp) if (!overRoot(a)) agendaMove(state, a, card, keep, add, afterOf, 1);
   // Line 7: draw while the Corp holds fewer cards it can use than clicks to use them, else a credit
   const draw = drawFirst(state, out);
   for (const a of legal) if (a.type === 'DRAW_CARD' || a.type === 'GAIN_CREDIT') add({ action: a, line: 7, behind: false, keys: [draw === (a.type === 'DRAW_CARD') ? 0 : 1], card: undefined });
