@@ -8,7 +8,7 @@ import { counters } from '../../core/engine/cardEffects';
 import { plan, pricing, withPricing } from '../pricing';
 import { memo } from '../valueModel';
 import { TurnFrom, counterCredits, hosted, nextTurn, runnerEarnings } from '../nextTurnMoney';
-import { FAIL, Traversal, lends, lose, searchIce, searchTarget } from '../walk/traversal';
+import { FAIL, Traversal, chargeWork, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkWork } from '../walk/traversal';
 import { registerGathering } from '../walk/gathering';
 import { serverApproachTolls } from '../walk/tolls';
 import { runCreditKind } from '../walk/runCredits';
@@ -710,6 +710,9 @@ interface TurnAnswer {
   /** The further runs (sequenceEntries), worked out when first read; the memos are kept for it until then. */
   entries?: number;
   memos?: WalkMemos;
+  /** Untangle U1w: the walk work the answer cost, and its entries' (charged back when read again: walk/traversal.ts walkWork). */
+  work: WalkWork;
+  entriesWork?: WalkWork;
 }
 
 /** Answers per decision (ruling 4.3: never across decisions): keyed by the decision's anchor, so they die with it. */
@@ -762,8 +765,14 @@ function setTarget(q: TurnQuestion, k: number): SearchTarget {
   return { server: q.server, ice: q.ice.map((c, i) => ({ ...c, inS: !!(mask & (1 << i)), ...(fits ? { fits: fits[i] } : {}) })), ...(q.approach ? { approach: q.approach } : {}) };
 }
 
-/** The search of a question (pure: it reads `q` alone). */
+/** The search of a question (pure: it reads `q` alone), with the walk work it cost (untangle U1w: charged back on a cache hit). */
 function solveTurn(q: TurnQuestion): TurnAnswer {
+  const from = workMark();
+  const a = searchTurn(q);
+  return { ...a, work: workSince(from) };
+}
+
+function searchTurn(q: TurnQuestion): Omit<TurnAnswer, 'work'> {
   holdCacheStats.searched++;
   const memos = walkMemos();
   let most = -Infinity;
@@ -824,7 +833,8 @@ function walkPick(state: GameState, server: string, corpCredits: number, from: T
   if (anchor && !cache) turnAnswers.set(anchor, (cache = new Map()));
   const key = cache ? questionKey(q) : '';
   let a = cache?.get(key);
-  if (!a) {
+  if (a) chargeWork(a.work);
+  else {
     a = solveTurn(q);
     cache?.set(key, a);
   }
@@ -844,9 +854,11 @@ function walkPick(state: GameState, server: string, corpCredits: number, from: T
     margin: need - budget,
     get entries() {
       if (answer.entries === undefined) {
+        const from = workMark();
         answer.entries = sequenceEntries(q, answer);
         answer.memos = undefined;
-      }
+        answer.entriesWork = workSince(from);
+      } else chargeWork(answer.entriesWork!);
       return answer.entries;
     },
   };
@@ -974,8 +986,9 @@ export const orders = (ids: string[]): string[][] => (ids.length <= 1 ? [ids] : 
  */
 interface ReachCache {
   ids: Map<string, number>;
-  orders: Map<string, boolean>;
-  sets: Map<string, boolean>;
+  /** Each answer with the walk work it cost (untangle U1w: charged back on a hit, walk/traversal.ts walkWork). */
+  orders: Map<string, { r: boolean; work: WalkWork }>;
+  sets: Map<string, { a: boolean; work: WalkWork }>;
   memos: Map<string, WalkMemos>;
 }
 const reachAnswers = new WeakMap<object, ReachCache>();
@@ -1026,20 +1039,30 @@ function reachSetsOf(q: ReachQuestion): (set: string[]) => boolean {
   return set => {
     if (!set.length) return true;
     const sk = `${common}|${set.map(id => part[id]).sort((a, b) => a - b)}`;
-    let a = cache.sets.get(sk);
-    if (a !== undefined) return a;
+    const kept = cache.sets.get(sk);
+    if (kept) {
+      chargeWork(kept.work);
+      return kept.a;
+    }
+    const from = workMark();
     // One board and one memo for the set's orders: the lenders and the walk's options read the set, not its order
     const input = setInput(q, set);
     const mk = `${servers}|${[...set].sort()}`;
     let memo = cache.memos.get(mk);
     if (!memo) cache.memos.set(mk, (memo = walkMemos()));
-    a = orders(set).some(order => {
+    const a = orders(set).some(order => {
       const k = `${common}|${order.map(id => part[id])}`;
-      let r = cache.orders.get(k);
-      if (r === undefined) cache.orders.set(k, (r = reaches(q, order, input, memo)));
+      const had = cache.orders.get(k);
+      if (had) {
+        chargeWork(had.work);
+        return had.r;
+      }
+      const at = workMark();
+      const r = reaches(q, order, input, memo);
+      cache.orders.set(k, { r, work: workSince(at) });
       return r;
     });
-    cache.sets.set(sk, a);
+    cache.sets.set(sk, { a, work: workSince(from) });
     return a;
   };
 }
@@ -1176,7 +1199,8 @@ export interface RunStand {
   verdict(): 'in' | 'out';
 }
 
-const runAnswers = new WeakMap<object, Map<string, 'in' | 'out'>>();
+/** Each verdict with the walk work it cost (untangle U1w: charged back on a hit, walk/traversal.ts walkWork). */
+const runAnswers = new WeakMap<object, Map<string, { v: 'in' | 'out'; work: WalkWork }>>();
 /** Run-stand questions asked and searched (the time report and its test). */
 export const runStandStats = { asked: 0, searched: 0 };
 
@@ -1258,12 +1282,15 @@ export function runStands(state: GameState, server: string): RunStand | null {
       const anchor = pricing().anchor;
       let cache = anchor ? runAnswers.get(anchor) : undefined;
       if (anchor && !cache) runAnswers.set(anchor, (cache = new Map()));
-      let v = cache?.get(key);
-      if (!v) {
-        runStandStats.searched++;
-        v = qs.some(q => solveRun(q).holds) ? 'out' : 'in';
-        cache?.set(key, v);
+      const kept = cache?.get(key);
+      if (kept) {
+        chargeWork(kept.work);
+        return kept.v;
       }
+      runStandStats.searched++;
+      const from = workMark();
+      const v = qs.some(q => solveRun(q).holds) ? 'out' : 'in';
+      cache?.set(key, { v, work: workSince(from) });
       return v;
     },
   };

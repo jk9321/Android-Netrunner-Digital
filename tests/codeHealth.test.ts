@@ -643,6 +643,7 @@ describe('AI code health (audit guards)', () => {
       'runs.ts': "the one approach-toll collector (walk/tolls.ts, R-C1 W2 R-139): the Runner's run prices read the tolls the walk reads",
       'runner/read.ts': "the run-credit card filter (walk/runCredits.ts, R-C1 CP1 fix round F3): the playout takes the line's spend off the cards the gathering counted",
       'runner/cardCredits.ts': "the run-credit card filter (walk/runCredits.ts) for the payers the walk's money part prices card by card and the playout writes (R-C1 CP2 R-146; read.ts reads it there now)",
+      'turnPlanner.ts': "the work meter's walk counters (walkWork, untangle U1w): decisionWork reads them as differences, never a value",
     };
     const found = Object.keys(graph).filter(f => !f.startsWith('walk/') && graph[f].some(d => d.startsWith('walk/')));
     expect(found.filter(f => !(f in READERS)), 'a new reader of the traversal: list it with its reason (both coordinators review src/ai/walk)').toEqual([]);
@@ -1233,11 +1234,18 @@ describe('AI code health (audit guards)', () => {
   // Then + 6 (R-C1 CP2 I83, the coordinators' ruling 11-30 condition 3: plan.runnerDebts.hqRepeat, the off switch of the
   // HQ re-run discount kept as an L-48 debt, synergy.ts; the three I83 commits before it fit under the cap): src/ai 20,741
   // Then + 2 (I83 review fix, Corp C1 / R-C1 R1: prompts.ts Peer Review reads certainHandCards, its import and comment): src/ai 20,743
-  it('keeps src/ai/corp at or under 3,474 lines, src/ai/walk at or under 1,196 and src/ai at or under 20,743 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83)', () => {
+  // Then + 156, corp/ + 27, walk/ + 21 (untangle U1w, brief u1w-work-cap.md rev 2; commit 1 + 150: the work meter's
+  // counters, evaluate.ts evalCalls and walk/traversal.ts walkWork with its charge-back helpers; the cross-question memos'
+  // charge-backs, corp/hold.ts turnAnswers and entries, reachAnswers, runAnswers, runner/runLine.ts breachAnswers and the
+  // worth count; turnPlanner.ts decisionWork, WORK_UNIT, PLANNER.workCap, replyRounds' stop and the capped scoring;
+  // runnerReply.ts the sample-major budget, its `over` and replySampled's stop; diagnostics onWork and planner.capped.
+  // Commit 2 + 6: the cap's figure, and the meter counted in whole thirds; the branch's ledger had put one of these on
+  // F148, which adds no line): corp/ 3,501, walk/ 1,217, src/ai 20,899
+  it('keeps src/ai/corp at or under 3,501 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,899 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
-    const CORP_CAP = 3474;
-    const WALK_CAP = 1196;
-    const AI_CAP = 20743;
+    const CORP_CAP = 3501;
+    const WALK_CAP = 1217;
+    const AI_CAP = 20899;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review
