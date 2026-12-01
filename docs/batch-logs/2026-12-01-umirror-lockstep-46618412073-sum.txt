@@ -1,0 +1,204 @@
+U-M lockstep: 331 deals (256 files), 0 errors, 0 cut, 0 late
+
+== batch: 221 deals
+decisions by kind (n, parent s, tip s, tip vs parent):
+  corp:main          13804    9605   10484  9.1%
+  corp:other          1491      14      14  -0.4%
+  corp:prompt         3155     140     162  15.8%
+  corp:rez            3268      22      22  -1.3%
+  runner:off            25       1       1  -3.2%
+  runner:other       30334    2813    2818  0.2%
+  runner:prompt       4692      86      87  0.8%
+corp:main time per deal: 10.08% ± 0.49 (SE, 221 deals)
+differences: 1661 of 56769 decisions (7.52 a game); copy check (parent's copy vs played): 1
+all differences by commit group of the parent's fires (a decision where several groups fired counts once, under all of them):
+     617  2.79 a game  c2 placement
+     265  1.20 a game  c2 placement & c5 prompts
+     172  0.78 a game  c2 placement & c3 asset cover
+     167  0.76 a game  c2 placement & c4 planner/per-card
+      81  0.37 a game  c5 prompts
+      76  0.34 a game  c2 placement & c4 planner/per-card & c5 prompts
+      60  0.27 a game  kept items only (B6)
+      45  0.20 a game  c2 placement & c3 asset cover & c5 prompts
+      26  0.12 a game  c2 placement & c3 asset cover & c4 planner/per-card
+      25  0.11 a game  c4 planner/per-card
+      20  0.09 a game  kept items only (B3+B6)
+      18  0.08 a game  c2 placement & c6 E1
+      14  0.06 a game  c2 placement & c3 asset cover & c4 planner/per-card & c5 prompts
+      10  0.05 a game  kept debt only (D6/D20)
+       8  0.04 a game  c2 placement & c4 planner/per-card & c6 E1
+       7  0.03 a game  kept items only (B5+B6)
+       7  0.03 a game  c3 asset cover
+       5  0.02 a game  c2 placement & c5 prompts & c6 E1
+       5  0.02 a game  c2 placement & c4 planner/per-card & c5 prompts & c6 E1
+       5  0.02 a game  c1 quiet & c2 placement
+       5  0.02 a game  kept items only (B3+B5+B6)
+       4  0.02 a game  c1 quiet & c2 placement & c4 planner/per-card
+       3  0.01 a game  c2 placement & c3 asset cover & c5 prompts & c6 E1
+       3  0.01 a game  kept items only (B5)
+       3  0.01 a game  c3 asset cover & c5 prompts
+       2  0.01 a game  c1 quiet & c2 placement & c3 asset cover
+       2  0.01 a game  c6 E1
+       2  0.01 a game  c4 planner/per-card & c5 prompts
+       1  0.00 a game  kept items only (A5+B3+B6)
+       1  0.00 a game  kept items only (B6+B8)
+       1  0.00 a game  kept items only (A5+B6)
+       1  0.00 a game  c1 quiet
+first differences: 219 deals; Runner first differences: 0 (bar 0)
+    100  c2 placement
+     42  c2 placement & c3 asset cover
+     22  c2 placement & c5 prompts
+     10  kept items only (B3+B6)
+      6  kept items only (B6)
+      6  c2 placement & c4 planner/per-card
+      5  c2 placement & c6 E1
+      5  c4 planner/per-card
+      4  c2 placement & c4 planner/per-card & c6 E1
+      3  kept debt only
+      3  c5 prompts
+      3  c3 asset cover
+      3  c2 placement & c3 asset cover & c5 prompts
+      1  c2 placement & c3 asset cover & c5 prompts & c6 E1
+      1  kept items only (B3+B5+B6)
+      1  c2 placement & c4 planner/per-card & c5 prompts
+      1  c2 placement & c5 prompts & c6 E1
+      1  c2 placement & c3 asset cover & c4 planner/per-card & c5 prompts
+      1  c2 placement & c4 planner/per-card & c5 prompts & c6 E1
+      1  c1 quiet & c2 placement
+  UNATTRIBUTED batch T1 step 2 corp:main fires=[B3,B6,D20] plan=ran src=
+    parent {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-36","asNewRemote":true}
+    tip    {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-9","asNewRemote":true}
+  UNATTRIBUTED batch T3 step 35 corp:main fires=[B6] plan=ran src=
+    parent {"type":"DRAW_CARD","player":"corp"}
+    tip    {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-45","asNewRemote":true}
+  UNATTRIBUTED batch T6 step 63 corp:main fires=[B6] plan=ran src=
+    parent {"type":"PURGE_VIRUS","player":"corp"}
+    tip    {"type":"GAIN_CREDIT","player":"corp"}
+  UNATTRIBUTED batch T5 step 63 corp:main fires=[B6] plan=ran src=
+    parent {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-44","asNewRemote":true}
+    tip    {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-44","targetServerId":"rd"}
+  UNATTRIBUTED batch T2 step 15 corp:main fires=[B6] plan=ran src=
+    parent {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-48","targetServerId":"hq"}
+    tip    {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-48","asNewRemote":true}
+  UNATTRIBUTED batch T2 step 13 corp:main fires=[B6] plan=ran src=
+    parent {"type":"DRAW_CARD","player":"corp"}
+    tip    {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-42","targetServerId":"archives"}
+  UNATTRIBUTED batch T4 step 57 corp:main fires=[B3,B6,D20] plan=ran src=
+    parent {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-38","targetServerId":"rd"}
+    tip    {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-38","asNewRemote":true}
+  UNATTRIBUTED batch T2 step 16 corp:main fires=[B3,B6] plan=ran src=
+    parent {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-34","targetServerId":"hq"}
+    tip    {"type":"DRAW_CARD","player":"corp"}
+E1: money over the look-ahead 573; narrow form (agenda installed this turn) 10 (0.045 a game); wide form (any turn's agenda) 15 (0.068 a game); {"over":558,"over:narrow:wide":10,"over:wide":5}
+  e1 batch 2781 T7 narrow=true wide=true money {"type":"PLAY_OPERATION_OR_EVENT","player":"corp","cardInstanceId":"inst-26"}
+     planned {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-47","targetServerId":"remote-5"}
+     tip {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-47","targetServerId":"remote-5"}
+  e1 batch 2611 T8 narrow=false wide=true money {"type":"PLAY_OPERATION_OR_EVENT","player":"corp","cardInstanceId":"inst-22"}
+     planned {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-40","targetServerId":"remote-1"}
+     tip {"type":"ADVANCE_CARD","player":"corp","cardInstanceId":"inst-7","serverId":"remote-1"}
+  e1 batch 3181 T12 narrow=false wide=true money {"type":"PLAY_OPERATION_OR_EVENT","player":"corp","cardInstanceId":"inst-25"}
+     planned {"type":"ADVANCE_CARD","player":"corp","cardInstanceId":"inst-46","serverId":"remote-4"}
+     tip {"type":"ADVANCE_CARD","player":"corp","cardInstanceId":"inst-46","serverId":"remote-4"}
+  e1 batch 2561 T4 narrow=true wide=true money {"type":"PLAY_OPERATION_OR_EVENT","player":"corp","cardInstanceId":"inst-25"}
+     planned {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-41","targetServerId":"remote-2"}
+     tip {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-41","targetServerId":"remote-2"}
+swallowed: {"play":0,"parent":0,"tip":0}
+
+== nrdb: 110 deals
+decisions by kind (n, parent s, tip s, tip vs parent):
+  corp:main           5969    3529    3854  9.2%
+  corp:other           733       5       5  3.5%
+  corp:prompt         2270      58      68  17.9%
+  corp:rez            1634       6       6  -0.1%
+  runner:off            38       0       0  1.9%
+  runner:other       13139    1124    1126  0.2%
+  runner:prompt       2761      28      27  -1.5%
+corp:main time per deal: 10.45% ± 0.80 (SE, 110 deals)
+differences: 714 of 26544 decisions (6.49 a game); copy check (parent's copy vs played): 0
+all differences by commit group of the parent's fires (a decision where several groups fired counts once, under all of them):
+     171  1.55 a game  c2 placement
+     108  0.98 a game  c2 placement & c4 planner/per-card
+     101  0.92 a game  c2 placement & c5 prompts
+      41  0.37 a game  c2 placement & c3 asset cover
+      38  0.35 a game  c1 quiet & c2 placement & c5 prompts
+      36  0.33 a game  c5 prompts
+      31  0.28 a game  c1 quiet & c2 placement
+      29  0.26 a game  c4 planner/per-card
+      27  0.25 a game  c2 placement & c4 planner/per-card & c5 prompts
+      16  0.15 a game  kept items only (B3+B6)
+      16  0.15 a game  c2 placement & c3 asset cover & c4 planner/per-card
+      15  0.14 a game  c2 placement & c3 asset cover & c5 prompts
+      13  0.12 a game  kept items only (B6)
+      13  0.12 a game  c1 quiet & c2 placement & c4 planner/per-card
+       8  0.07 a game  c1 quiet
+       6  0.05 a game  c3 asset cover
+       6  0.05 a game  c1 quiet & c2 placement & c4 planner/per-card & c5 prompts
+       5  0.05 a game  c1 quiet & c2 placement & c3 asset cover
+       5  0.05 a game  c2 placement & c3 asset cover & c4 planner/per-card & c5 prompts
+       4  0.04 a game  c1 quiet & c5 prompts
+       4  0.04 a game  c3 asset cover & c4 planner/per-card
+       4  0.04 a game  c4 planner/per-card & c5 prompts
+       4  0.04 a game  c2 placement & c4 planner/per-card & c6 E1
+       2  0.02 a game  c1 quiet & c4 planner/per-card
+       2  0.02 a game  c1 quiet & c4 planner/per-card & c5 prompts
+       2  0.02 a game  c1 quiet & c2 placement & c3 asset cover & c4 planner/per-card
+       1  0.01 a game  c3 asset cover & c5 prompts
+       1  0.01 a game  c3 asset cover & c4 planner/per-card & c5 prompts
+       1  0.01 a game  c2 placement & c6 E1
+       1  0.01 a game  c2 placement & c4 planner/per-card & c5 prompts & c6 E1
+       1  0.01 a game  c6 E1
+       1  0.01 a game  kept debt only (D6/D20)
+       1  0.01 a game  c1 quiet & c2 placement & c4 planner/per-card & c6 E1
+first differences: 109 deals; Runner first differences: 0 (bar 0)
+     39  c2 placement
+     13  c2 placement & c3 asset cover
+      9  c2 placement & c4 planner/per-card
+      7  c1 quiet & c2 placement
+      7  kept items only (B3+B6)
+      6  c2 placement & c5 prompts
+      5  c4 planner/per-card
+      4  c1 quiet & c2 placement & c5 prompts
+      4  c5 prompts
+      2  c1 quiet & c5 prompts
+      2  c2 placement & c3 asset cover & c4 planner/per-card
+      2  c2 placement & c4 planner/per-card & c6 E1
+      2  c1 quiet & c2 placement & c4 planner/per-card
+      1  c3 asset cover & c4 planner/per-card
+      1  c3 asset cover
+      1  c2 placement & c6 E1
+      1  c2 placement & c3 asset cover & c5 prompts
+      1  kept debt only
+      1  c2 placement & c4 planner/per-card & c5 prompts
+      1  c1 quiet & c2 placement & c3 asset cover
+  UNATTRIBUTED nrdb T3 step 34 corp:main fires=[B3,B6] plan=ran src=
+    parent {"type":"GAIN_CREDIT","player":"corp"}
+    tip    {"type":"DRAW_CARD","player":"corp"}
+  UNATTRIBUTED nrdb T3 step 51 corp:main fires=[B3,B6] plan=ran src=
+    parent {"type":"DRAW_CARD","player":"corp"}
+    tip    {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-37","targetServerId":"hq"}
+  UNATTRIBUTED nrdb T2 step 24 corp:main fires=[B3,B6] plan=ran src=
+    parent {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-43","targetServerId":"hq"}
+    tip    {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-43","targetServerId":"rd"}
+  UNATTRIBUTED nrdb T2 step 18 corp:main fires=[B3,B6] plan=ran src=
+    parent {"type":"GAIN_CREDIT","player":"corp"}
+    tip    {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-6","asNewRemote":true}
+  UNATTRIBUTED nrdb T1 step 2 corp:main fires=[B3,B6] plan=ran src=
+    parent {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-43","targetServerId":"rd"}
+    tip    {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-43","asNewRemote":true}
+  UNATTRIBUTED nrdb T1 step 2 corp:main fires=[B3,B6] plan=ran src=
+    parent {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-35","targetServerId":"rd"}
+    tip    {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-35","asNewRemote":true}
+  UNATTRIBUTED nrdb T3 step 26 corp:main fires=[B5,D20] plan=ran src=
+    parent {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-16","targetServerId":"remote-1"}
+    tip    {"type":"DRAW_CARD","player":"corp"}
+  UNATTRIBUTED nrdb T2 step 20 corp:main fires=[B3,B6] plan=ran src=
+    parent {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-44","targetServerId":"rd"}
+    tip    {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-44","asNewRemote":true}
+E1: money over the look-ahead 174; narrow form (agenda installed this turn) 1 (0.009 a game); wide form (any turn's agenda) 2 (0.018 a game); {"over":172,"over:wide":1,"over:narrow:wide":1}
+  e1 nrdb 1001 T4 narrow=false wide=true money {"type":"PLAY_OPERATION_OR_EVENT","player":"corp","cardInstanceId":"inst-33"}
+     planned {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-35","targetServerId":"remote-1"}
+     tip {"type":"PLAY_OPERATION_OR_EVENT","player":"corp","cardInstanceId":"inst-33"}
+  e1 nrdb 1901 T12 narrow=true wide=true money {"type":"PLAY_OPERATION_OR_EVENT","player":"corp","cardInstanceId":"inst-22"}
+     planned {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-31","targetServerId":"remote-5"}
+     tip {"type":"INSTALL_CARD","player":"corp","cardInstanceId":"inst-31","targetServerId":"remote-5"}
+swallowed: {"play":0,"parent":0,"tip":0}
