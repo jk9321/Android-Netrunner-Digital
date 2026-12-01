@@ -6,6 +6,7 @@ import { scoringRemote } from '../src/ai/corp/lines';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
+import { applyPlanOff, tuning } from '../src/ai/synergy';
 import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports (src/ai/corpPorts.ts) as it loads
 
 /**
@@ -125,5 +126,21 @@ describe('assetPartner: an asset or upgrade headed for a new bare remote goes to
     const s: GameState = structuredClone(read('ice-redirect-1001-t10.json'));
     s.corp.hq.find(c => c.instanceId === 'inst-23')!.cardCode = NICO;
     expect(inCorp(s, () => assetCover(s, newRemote))).toMatchObject({ kind: 'asset', server: 'remote-1', form: 'install' });
+  });
+});
+
+// plan.corpDebts.assetCover (an L-48 debt since untangle U-M; RULE-NUMBERS-SWITCHES): off is commit 3's deletion (cf5b0d1f)
+describe('plan.corpDebts.assetCover off plays as the asset line deleted', () => {
+  it('the Nico Campaign install is played as picked, with no asset line held', () => {
+    const was = tuning.plan;
+    try {
+      applyPlanOff('corpDebts.assetCover');
+      const s = position();
+      const first = inCorp(s, () => scoreInTwoPick(s, newRemote, null));
+      expect(first.action).toBe(newRemote);
+      expect(first.held).toBeNull();
+    } finally {
+      tuning.plan = was;
+    }
   });
 });

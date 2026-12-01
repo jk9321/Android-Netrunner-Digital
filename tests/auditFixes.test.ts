@@ -98,9 +98,8 @@ describe('Clearinghouse is advanced toward a flatline (plan.clearinghouseLethal;
   it('past 3 counters while they are not yet more than the grip', () => {
     expect(advanceScore(3, 5)).toBeGreaterThan(-Infinity);
   });
-  it('not past one more than the grip', () => {
-    expect(advanceScore(4, 3)).toBe(-Infinity);
-  });
+  // 'not past one more than the grip' (trapAdvanceCap): deleted with the cap in untangle U-M commit 1 (C3, quiet in the
+  // fire count); placedCounterWorth prices each further counter
 });
 
 describe('lookahead guesses keep hand cards the guessing side has seen (plan.keepKnownHand; Gemini audit, 2026-11-01)', () => {

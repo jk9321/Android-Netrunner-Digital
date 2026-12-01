@@ -30,9 +30,7 @@ describe('module load order', () => {
     const CYCLE = ['corpAI', 'runnerAI', 'runnerReply', 'turnPlanner'].map(f => `src/ai/${f}.ts`);
     const reads = (loadReads() as Read[]).filter(r => CYCLE.some(f => r.at.startsWith(`${f}:`))).map(r => `${r.at.replace(/:\d+$/, '')} ${r.name} from ${r.provider}`);
     expect(reads.sort()).toEqual([
-      'src/ai/corpAI.ts freeInstallTarget from src/ai/corp/candidates.ts',
       'src/ai/corpAI.ts holdingRezIds from src/ai/corp/rezMoney.ts',
-      'src/ai/corpAI.ts perfectRecallTarget from src/ai/corp/rez.ts',
       'src/ai/corpAI.ts registerCorpPorts from src/ai/corpPorts.ts',
       'src/ai/corpAI.ts runLoss from src/ai/corp/pools.ts',
       'src/ai/corpAI.ts runStands from src/ai/corp/hold.ts',
@@ -65,9 +63,6 @@ describe('Corp ports (src/ai/corpPorts.ts)', () => {
         expect(boardNeed(s, 'corp')).toBeGreaterThanOrEqual(0);
         expect(corpPorts.keep(s)).toBeGreaterThanOrEqual(0);
         expect(typeof corpPorts.holdingRezIds(s)).toBe('object');
-        expect(corpPorts.perfectRecallTarget(s)).toBeUndefined();
-        const card = s.corp.hq[0];
-        expect(() => corpPorts.freeInstallTarget(s, card, ['new'])).not.toThrow();
       });
     });
   }
@@ -77,6 +72,5 @@ describe('Corp ports (src/ai/corpPorts.ts)', () => {
     const { corpPorts } = await import('../src/ai/corpPorts');
     const s = await position();
     expect(() => corpPorts.keep(s)).toThrow(/corpPorts\.keep is not registered/);
-    expect(() => corpPorts.freeInstallTarget(s, s.corp.hq[0], ['new'])).toThrow(/corpPorts\.freeInstallTarget/);
   });
 });
