@@ -1,4 +1,4 @@
-import { CardInstance, GameState, cardDef, getCardDefinition } from '../core';
+import { CardInstance, GameState, SideCode, cardDef, getCardDefinition } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
 import { assetRisk, turnsLeft } from './cardProfiles';
 import { PAYOUT_RISK } from './payoutRisk';
@@ -7,7 +7,9 @@ import { CARDS, advancePayloadOf, corpFormula, runnerFormula } from './cards';
 import { actingSide } from './synergy';
 import { CLICK, cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries } from './valueModel';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
+import { BLOCK, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
+import { centralOdds, onePool } from './hiddenPool';
+import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
 import { REZ_NOW_SHARE, rezBudget } from './iceValues';
 
@@ -85,7 +87,7 @@ export const virusWait = (): number => VIRUS_WAIT;
 export function conduitCounterWorth(state: GameState): number {
   let runsLeft = 0;
   for (let t = 1; t < Math.max(2, turnsLeft(state)); t++) runsLeft += PACE.runs * PACE.conduitRdShare * runSuccess(state, 'rd') * LOCKDOWN ** (t - 1);
-  return accessWorth(state) * Math.min(4, runsLeft) * VIRUS_WAIT;
+  return accessWorth(state, 'rd') * Math.min(4, runsLeft) * VIRUS_WAIT;
 }
 
 /** A memory unit: room for one more program. */
@@ -255,11 +257,20 @@ export function anySuccess(state: GameState): number {
 export const lock = (): number => LOCKDOWN;
 
 /**
- * Chance a Corp card the Runner hasn't seen is an agenda, and the points of a typical agenda (decklist). `unseen`: the
- * count the odds divide by, which the trap share of a central access divides by too (runs.ts centralTraps, R-181).
+ * An unseen Corp card's agenda odds, as `viewer` sees it (untangle U5 V1, rev 1 S2: the viewer is passed, never read from
+ * the pricing frame), over that viewer's one hidden-card pool (hiddenPool.ts centralOdds): the Runner's is HQ, R&D,
+ * facedown Archives and the facedown root cards, less what the engine's marks hold certain (R-98, R-178; rules 10.2.2b,
+ * 1.12.3), so installed ice and open root cards are out of the count (V1-5, arm Ab: plan.unseenOdds's shape, its switch
+ * deleted); the Corp's is its R&D (V1-3). `unseen`: the count the odds divide by, which the trap share of a central access
+ * divides by too (runs.ts centralTraps, R-181). Points and steal damage are the decklist's (deckAgendas; rev 1 S3). Only
+ * the Corp's own card formulas pass 'corp' (tests/hiddenPool.test.ts pins the list); its models of the Runner pass 'runner'.
  */
-export function agendaOdds(state: GameState): { odds: number; points: number; onSteal: number[]; unseen: number } {
-  return memo(state, 'agendaOdds', () => countAgendaOdds(state));
+export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odds: number; points: number; onSteal: number[]; unseen: number } {
+  return memo(state, `agendaOdds:${viewer}`, () => {
+    // V1-3 (arm Ac, R-98's Corp side): the Corp knows its HQ, its installed cards and Archives, so an unseen card of its
+    // own is one of R&D (corpRd's odds over R&D, never its order, 10.2.2a)
+    return { ...deckAgendas(state), ...centralOdds(onePool(state, viewer)) };
+  });
 }
 
 /** Net or meat damage an agenda does to the Runner when stolen ("When this agenda is scored or stolen, do 2 net damage": Fujii Asset Retrieval). */
@@ -312,27 +323,33 @@ export function accessDamage(state: GameState, code: string, advancements: numbe
   return accessHit(state, code, advancements, zone).damage;
 }
 
-function countAgendaOdds(state: GameState): { odds: number; points: number; onSteal: number[]; unseen: number } {
-  const corp = sideCards(state, 'corp');
-  const agendas = corp.filter(c => cardDef(c).type_code === 'agenda');
-  // plan.unseenOdds (Gemini's decking analysis, 2026-11-06): installed ice (faceup or not, its position shows it is ice)
-  // and rezzed root cards are seen not to be agendas, so they leave the pool too; counted in, they cut late-game odds
-  // to about two thirds (0.16 against 0.22 with 18 cards still hidden)
-  const board = Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root.filter(c => c.isRezzed)]);
-  const seen = plan().unseenOdds ? board.length : 0;
-  const unseen = corp.length - state.corp.scoreArea.length - state.runner.scoreArea.length - state.corp.archives.faceUp.length - seen;
-  const left = agendas.length - state.corp.scoreArea.length - state.runner.scoreArea.filter(c => cardDef(c).side_code === 'corp').length;
+/** A typical agenda's points (the decklist's mean) and the steal damage of each agenda not yet scored or stolen (decklist, so no hidden card is read). */
+function deckAgendas(state: GameState): { points: number; onSteal: number[] } {
+  const agendas = sideCards(state, 'corp').filter(c => cardDef(c).type_code === 'agenda');
   const points = agendas.length ? agendas.reduce((n, c) => n + (cardDef(c).agenda_points ?? 0), 0) / agendas.length : 2;
-  // The steal damage of each agenda not yet scored or stolen (decklist, so no hidden card is read): an unseen agenda is any of them
   const done = new Set([...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
-  const onSteal = agendas.filter(c => !done.has(c.instanceId)).map(c => stealDamage(c.cardCode));
-  return { odds: unseen > 0 ? Math.max(0, left) / unseen : 0, points, onSteal, unseen: Math.max(0, unseen) };
+  return { points, onSteal: agendas.filter(c => !done.has(c.instanceId)).map(c => stealDamage(c.cardCode)) };
 }
 
-/** Worth to the Runner of one more random access to an unseen Corp card. */
-export function accessWorth(state: GameState): number {
-  const { odds, points } = agendaOdds(state);
-  return odds * pointGain(state.runner.score, points);
+/**
+ * Worth to the Runner of one more random access in `zone`, as `viewer` sees it (untangle U5 V1, rev 1 S1): the agenda odds
+ * with the cards the Runner surely knows there added back, as serverWorth prices them: HQ through hqAgendaOdds' sure cards,
+ * R&D through the marks still certain (certainRdMarks; rules 10.2.2b, 1.12.3), 'any' (a card of HQ or R&D, or a central
+ * not yet chosen) on the pool's odds alone. The Corp's view reads its own odds whatever the zone.
+ */
+export function accessWorth(state: GameState, zone: 'hq' | 'rd' | 'any', viewer: SideCode = 'runner'): number {
+  const { odds, points } = agendaOdds(state, viewer);
+  const at = viewer === 'corp' || zone === 'any' ? odds : zone === 'hq' ? hqAgendaOdds(state, odds) : rdAgendaOddsKnown(state, odds);
+  return at * pointGain(state.runner.score, points);
+}
+
+/** One random R&D access's agenda odds, the marks still certain counted as what they are and the rest at `odds`. */
+function rdAgendaOddsKnown(state: GameState, odds: number): number {
+  const size = state.corp.rd.length;
+  if (size === 0) return odds;
+  const marks = certainRdMarks(state);
+  const agendas = marks.filter(e => getCardDefinition(e.code).type_code === 'agenda').length;
+  return (agendas + Math.max(0, size - marks.length) * odds) / size;
 }
 
 /**
@@ -506,7 +523,7 @@ export function corpEffect(state: GameState, code: string, rezzed = false): Corp
   // A rezzed card's rez cost is paid already (plan.rezPaid; Gemini audit, 2026-11-01: rezzedWorth took it off twice)
   const cost = rezzed ? 0 : getCardDefinition(code).cost ?? 0;
   const risk = getCardDefinition(code).type_code === 'asset' ? assetRisk(state, false) : PAYOUT_RISK.corpBare;
-  const agenda = pointGain(state.corp.score, agendaOdds(state).points);
+  const agenda = pointGain(state.corp.score, agendaOdds(state, 'corp').points);
   const card = cardRate(state, 'corp', 'now');
   // A tag on the Runner (ai-value-time step 2): 4 of the formulas read it, so it is worked out on the first read, at the
   // formula's entry (the readers destructure it there: same order, same pricing context) and kept for a second read

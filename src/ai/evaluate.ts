@@ -10,10 +10,11 @@ import { AI_BREAKER_SHARE, breakerTypeWorth, iceTypeOdds, iceWorth } from './ice
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { HAND_FLOOR, clickPrice, handByCard, heldWorth, ownHandValue, playedWorth } from './handValues';
-import { CLICK, KNOBS, RATES, cardRate, flatlineWorth, guardLoop, handFilter, logValue, mean, memo, payoutSlide, pointValue, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
+import { CLICK, KNOBS, RATES, cardRate, flatlineWorth, guardLoop, handFilter, logValue, memo, payoutSlide, pointValue, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
 import { PACE, STEAL, coreSlotWorth, flatlineOdds, lifeGrip, runSuccess, stealOdds } from './effectValues';
 import { remoteAgendaOdds, trapOdds, trashedCardCost } from './runs';
 import { plan, pricing, withPricing } from './pricing';
+import { centralShare, onePool, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
 import { CARDS } from './cards';
 
@@ -165,45 +166,20 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
 }
 
 /**
- * What the Runner can expect of a facedown installed Corp card, worked out
- * from the cards it hasn't seen: the Corp's decklist minus everything
- * public. It never looks at the card itself. `agenda` is the chance it's an
- * agenda, `agendaCost` the typical advancement those agendas need, and
- * `other` the average worth of the assets and upgrades it could be instead.
+ * What `viewer` can expect of a facedown installed Corp card, worked out from the cards it can't place: its hidden-card
+ * pool (hiddenPool.ts, untangle U5 V1; the Runner's: the decklist less everything public and what the engine's marks hold
+ * certain; the Corp's: its R&D). It never looks at the card itself. `agenda` is the chance it's an agenda, `agendaCost`
+ * the typical advancement those agendas need, and `other` the average worth of the assets and upgrades it could be instead.
  */
-export function hiddenCardOdds(state: GameState): { agenda: number; agendaCost: number; agendaPoints: number; other: number } {
-  // Memoised per position and pricing context: plan.oneAgendaGuess reads it once per remote card inside the threat
-  // model's run scoring (review-2 R5: +18% time per decision unmemoised)
-  return memo(state, 'hiddenCardOdds', () => hiddenCardOddsOf(state));
-}
-
-/**
- * The Corp's cards the Runner can't see, unfiltered: HQ, R&D, facedown Archives and facedown installed root cards (the
- * pool hiddenCardOdds and the tag-punisher share read; ai-honest-runner-view, red team 11).
- */
-export function unseenCorpPool(state: GameState): CardInstance[] {
-  const corp = state.corp;
-  const installed = Object.values(corp.servers).flatMap(server => server.root.filter(hiddenFromRunner));
-  return [...corp.hq, ...corp.rd, ...corp.archives.faceDown, ...installed];
+export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): { agenda: number; agendaCost: number; agendaPoints: number; other: number } {
+  // Memoised per position, viewer and pricing context: plan.oneAgendaGuess reads it once per remote card inside the
+  // threat model's run scoring (review-2 R5: +18% time per decision unmemoised)
+  return memo(state, `hiddenCardOdds:${viewer}`, () => rootCardOdds(onePool(state, viewer), code => corpKeepValue(code, state)));
 }
 
 // valueModel.ts boardNeed (the Runner's estimate of the Corp's need, ai-honest-runner-view) reads the run model's agenda
 // odds for a facedown root card through this port, its trap input at the no-memory value
 setRunnerAgendaOdds((state, server, card) => remoteAgendaOdds(state, server, card, card.advancementCounters > 0 ? trapOdds(state) : 0));
-
-function hiddenCardOddsOf(state: GameState): { agenda: number; agendaCost: number; agendaPoints: number; other: number } {
-  const unseen = unseenCorpPool(state)
-    .map(card => cardDef(card))
-    .filter(def => def.type_code === 'agenda' || def.type_code === 'asset' || def.type_code === 'upgrade');
-  const agendas = unseen.filter(def => def.type_code === 'agenda');
-  const others = unseen.filter(def => def.type_code !== 'agenda');
-  return {
-    agenda: unseen.length > 0 ? agendas.length / unseen.length : 0,
-    agendaCost: Math.round(mean(agendas.map(def => def.advancement_cost ?? 3), 3)),
-    agendaPoints: mean(agendas.map(def => def.agenda_points ?? 2), 2),
-    other: mean(others.map(def => corpKeepValue(def.code, state)), 1),
-  };
-}
 
 /** Chance the Runner runs a remote holding an advanced agenda on its turn (measured, scripts/pace.ts at b72eb3d: 40% of 6,689 turns). */
 export const AGENDA_RUN = 0.4;
@@ -452,10 +428,9 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
   let held: number;
   if (viewer === 'corp') held = corp.hq.some(punishes) ? 1 : 0;
   else {
-    // ai-honest-runner-view (valuation audit VAL-RUNNER-TAG-POOL): the one unseen pool, facedown Archives included, so
-    // the share doesn't tell where an unseen punisher went
-    const unseen = unseenCorpPool(state);
-    const share = unseen.length ? unseen.filter(punishes).length / unseen.length : 0;
+    // ai-honest-runner-view (valuation audit VAL-RUNNER-TAG-POOL): the Runner's one hidden-card pool (hiddenPool.ts, untangle
+    // U5 V1), facedown Archives included, so the share doesn't tell where an unseen punisher went
+    const share = centralShare(onePool(state, 'runner'), code => punishes({ instanceId: '', cardCode: code } as CardInstance));
     held = 1 - (1 - share) ** corp.hq.length;
   }
   const punish = held * trashedCardCost(state);

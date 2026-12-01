@@ -195,7 +195,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     value: { rig: 2.5 },
     // One more HQ access the first time each turn, on a successful HQ run
     runner: state => {
-      return perTurn(state, PACE.runs * PACE.hqShare * runSuccess(state, 'hq') * accessWorth(state), 'runner', 0, Infinity, 1, lock());
+      return perTurn(state, PACE.runs * PACE.hqShare * runSuccess(state, 'hq') * accessWorth(state, 'hq'), 'runner', 0, Infinity, 1, lock());
     },
   },
   // Pennyshaver
@@ -281,7 +281,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       for (let t = 1; t < turnsLeft(state); t++) {
         let later = 0;
         for (let u = t + 1; u <= turnsLeft(state); u++) later += success(u);
-        value += success(t) * accessWorth(state) * Math.min(4, later) * VIRUS_WAIT ** t;
+        value += success(t) * accessWorth(state, 'rd') * Math.min(4, later) * VIRUS_WAIT ** t;
       }
       return value;
     },
@@ -419,7 +419,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     // Pay 2 and 2 cards from HQ to end a run; worth it on a server holding an agenda
     corp: (state, _code, { agenda, card }) => {
       const use = 2 + 2 * card;
-      return { keep: 0.5 * agenda - use, upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state) - use)] };
+      return { keep: 0.5 * agenda - use, upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state, 'any', 'corp') - use)] };
     },
   },
   // NBN: Reality Plus
@@ -446,7 +446,8 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     // knows its own Archives cards (an agenda by its points), except one drawn and discarded in a look-ahead: by the odds;
     // and, as every asset since V-B B3, the option at one turn's measured risk where it sits (assetRisk)
     spent: (state, viewer, spin) => {
-      const { agenda, agendaPoints } = hiddenCardOdds(state);
+      // untangle U5 V1 (M5): by the viewer's own pool (the Corp's: its R&D, where a look-ahead discard came from)
+      const { agenda, agendaPoints } = hiddenCardOdds(state, viewer);
       const { faceUp, faceDown } = state.corp.archives;
       const root = pricing().anchor?.root, unseen = root && !corpKnowsRd() ? rdIdsAt(root) : undefined;
       const odds = () => agenda * archivedAgendaLoss(state, agendaPoints) + (1 - agenda) * 0.3 * cardRate(state, 'corp', 'later');

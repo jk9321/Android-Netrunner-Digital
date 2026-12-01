@@ -133,8 +133,8 @@ describe('AI with Vantage Point cards', () => {
       const p = activePrompt(s);
       if (p?.kind === 'effect_choice' && p.source.cardCode === '36014') {
         const a = answerPrompt(s, 'runner');
-        expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && a.choice.optionId).toBe(accessWorth(s) > tagCost(s) ? 'tag' : 'no');
-        expect(accessWorth(s)).toBeGreaterThan(tagCost(s));
+        expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && a.choice.optionId).toBe(accessWorth(s, 'any') > tagCost(s) ? 'tag' : 'no');
+        expect(accessWorth(s, 'any')).toBeGreaterThan(tagCost(s));
         return;
       }
       s = executeAction(s, createAgent(p?.side ?? 'runner', 'normal').chooseAction(s));

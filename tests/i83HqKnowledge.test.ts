@@ -282,7 +282,9 @@ describe('I83 report-83 (issue #83): the Runner and an HQ it has seen', () => {
       };
       pick = createAgent('runner', 'normal').chooseAction(s);
     });
-    expect(pick).toMatchObject({ type: 'GAIN_CREDIT' });
+    // Untangle U5 V1-5 (arm Ab): installed ice leaves the central count and the draw line leads again (DRAW_CARD): the
+    // issue's own bar stands, HQ is not run first and its line is not above the credit line
+    expect(pick).not.toMatchObject({ type: 'INITIATE_RUN', targetServerId: 'hq' });
     expect(lines.hq).toBeLessThanOrEqual(lines.GAIN_CREDIT + 1e-9);
   });
 

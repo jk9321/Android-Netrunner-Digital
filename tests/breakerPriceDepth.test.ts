@@ -45,9 +45,12 @@ describe('a hosted breaker is priced at most one level deep', () => {
   });
 
   it('with at most one breaker priced this way, the values are beta\'s exactly', () => {
-    expect(runnerRigValue(hangState(0))).toBe(53.51356564066562);
+    // Untangle U5 V1-5 (arm Ab) moved both rig values by the same 2.448 (beta: 53.51356564066562, 54.46956564066562): the
+    // central agenda count leaves installed ice out, so the rig's access worth rises; the depth bar (their difference, the
+    // one hosted breaker's price) and the Mayfly's own worth are unchanged
+    expect(runnerRigValue(hangState(0))).toBe(55.9614473480561);
     clearHandCaches();
-    expect(runnerRigValue(hangState(1))).toBe(54.46956564066562);
+    expect(runnerRigValue(hangState(1))).toBe(56.9174473480561);
     clearHandCaches();
     // the one hosted Mayfly's own played worth
     const s = hangState(1);

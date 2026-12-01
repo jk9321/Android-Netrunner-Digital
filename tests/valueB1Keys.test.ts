@@ -29,7 +29,9 @@ describe("clickWorth's key holds the stack", () => {
   it('a Runner board with a stack card swapped for a heap card is priced on its own', () => {
     const s = midGame();
     const b = structuredClone(s);
-    const i = b.runner.stack.findIndex(c => c.cardCode !== b.runner.heap[0]?.cardCode);
+    // a stack card with no other copy in the stack (untangle U5 V1-1's game reached a stack whose first other card had a
+    // twin there, and swapping one copy of two moved no draw odds)
+    const i = b.runner.stack.findIndex(c => c.cardCode !== b.runner.heap[0]?.cardCode && b.runner.stack.filter(x => x.cardCode === c.cardCode).length === 1);
     expect(b.runner.heap.length).toBeGreaterThan(0);
     [b.runner.stack[i], b.runner.heap[0]] = [b.runner.heap[0], b.runner.stack[i]];
     clearHandCaches();

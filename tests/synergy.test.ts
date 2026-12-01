@@ -9,7 +9,7 @@ import { MAX_NUDGE, deckProfile, nudge, opponentProfile } from '../src/ai/synerg
 import { CONDITIONS, CONDITION_PATTERNS, SYNERGY, THEMES, inferSynergy } from '../src/ai/synergyTags';
 import { newGame } from './helpers';
 import { revealInHand } from '../src/core/engine/helpers';
-import { RunnerMemory, isTrap, serverValue, trapOdds } from '../src/ai/runs';
+import { isTrap, serverValue, trapOdds } from '../src/ai/runs';
 import { answerPrompt, untaianPick } from '../src/ai/prompts';
 import { taoSwap } from '../src/ai/cards/systemGateway';
 
@@ -143,21 +143,25 @@ describe('trap caution', () => {
   it('counts the traps and agendas the Corp could still have from its decklist', () => {
     const s = structuredClone(newGame());
     s.corp.rd.push(createCardInstance(s, '30045'), createCardInstance(s, '35050')); // Urtica Cipher, Byte!
-    const before = trapOdds(s, new Map());
+    const before = trapOdds(s);
     expect(before).toBeGreaterThan(0);
     // Traps the Runner has seen are accounted for: in HQ by the engine's marks while surely still there (B4a 7(d),
-    // rules 10.2.2b, 1.12.3), installed facedown by the Runner's map of what it saw
+    // rules 10.2.2b, 1.12.3), installed facedown by the engine's mark of what the Runner saw
     const inHq = structuredClone(s);
     const trap = inHq.corp.rd.splice(inHq.corp.rd.findIndex(c => c.cardCode === '30045'), 1)[0];
     inHq.corp.hq.push(trap);
-    expect(trapOdds(inHq, new Map())).toBe(before);
-    revealInHand(inHq, 'corp', [trap]);
-    expect(trapOdds(inHq, new Map())).toBeLessThan(before);
+    expect(trapOdds(inHq)).toBe(before);
+    const shown = structuredClone(inHq); // the pool is memoised per board (RULE-NO-MUTATE-AFTER-LEGALITY): mark a copy
+    revealInHand(shown, 'corp', shown.corp.hq.filter(c => c.instanceId === trap.instanceId));
+    expect(trapOdds(shown)).toBeLessThan(before);
     const installed = structuredClone(s);
     const byte = installed.corp.rd.splice(installed.corp.rd.findIndex(c => c.cardCode === '35050'), 1)[0];
     installed.corp.servers['remote-9'] = { id: 'remote-9', name: 'Server 9', isRemote: true, ice: [], root: [byte] };
-    const seen: RunnerMemory = new Map([[byte.instanceId, byte.cardCode]]);
-    expect(trapOdds(installed, seen)).toBeLessThan(trapOdds(installed, new Map()));
+    // installed facedown, by the engine's mark of a card the Runner accessed (run.ts runnerKnows; untangle U5 V1: the
+    // one hidden-card pool reads the marks, not the Runner AI's own map)
+    const accessed = structuredClone(installed);
+    accessed.corp.servers['remote-9'].root[0].runnerKnows = true;
+    expect(trapOdds(accessed)).toBeLessThan(trapOdds(installed));
   });
 
   it('knows when every trap is accounted for, and counts one shuffled back in again', () => {
@@ -170,7 +174,7 @@ describe('trap caution', () => {
       }
     }
     s.corp.archives.faceUp.push(...traps);
-    expect(trapOdds(s, new Map())).toBe(0);
+    expect(trapOdds(structuredClone(s))).toBe(0); // the pool is memoised per asked board (frozen): ask a copy, edit on
     // Nothing to fear in an unknown remote: no trap penalty even with a small hand
     const card = createCardInstance(s, '30067');
     card.advancementCounters = 2;
@@ -181,8 +185,8 @@ describe('trap caution', () => {
     const safe = serverValue(s, 'remote-9', 0, new Map(), true);
     s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     s.corp.rd.push(createCardInstance(s, '30045'));
-    expect(trapOdds(s, new Map())).toBeGreaterThan(0);
-    expect(serverValue(s, 'remote-9', 0, new Map(), true)).toBeLessThan(safe - trapOdds(s, new Map()) * 4 * RATES.point * 0.9 /* the old flat FLATLINE, deleted in V-B B6 */);
+    expect(trapOdds(s)).toBeGreaterThan(0);
+    expect(serverValue(s, 'remote-9', 0, new Map(), true)).toBeLessThan(safe - trapOdds(s) * 4 * RATES.point * 0.9 /* the old flat FLATLINE, deleted in V-B B6 */);
   });
 
   it('is warier of an undefended remote (Jeff: agenda odds rise with what the Corp has put into the server)', () => {

@@ -96,7 +96,9 @@ describe('the last hand-set cards, priced by what they do (Jeff, 2026-10-28)', (
 
   it('Anoetic Void: ending a run costs 2 credits and 2 cards, worth it where agendas sit', () => {
     const [remote, central] = corpEffect(newGame(), '30050')!.upgrade!;
-    expect(remote).toBeGreaterThan(central);
+    // Untangle U5 V1-3 (rev 1 S2): the Corp's formula reads its own pool (its R&D), 6 agendas in 24 at the start, so two
+    // central accesses' agendas (2 x 1/4) meet the remote's half an agenda: they tie here, the remote never below
+    expect(remote).toBeGreaterThanOrEqual(central);
     expect(remote).toBeGreaterThan(0);
   });
 
@@ -129,7 +131,7 @@ describe('the last hand-set cards, priced by what they do (Jeff, 2026-10-28)', (
 
   it('Docklands Pass: an extra HQ access each turn it runs HQ', () => {
     const s = newGame();
-    expect(rig('30013', s)).toBeGreaterThan(PACE.runs * PACE.hqShare * accessWorth(s));
+    expect(rig('30013', s)).toBeGreaterThan(PACE.runs * PACE.hqShare * accessWorth(s, 'hq'));
     expect(rig('30013', late())).toBeLessThan(rig('30013', s));
   });
 

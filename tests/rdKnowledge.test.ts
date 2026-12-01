@@ -5,6 +5,7 @@ import { certainInArchives, updateHandKnowledge } from '../src/core/engine/helpe
 import { answer, cont, newGame, passTurn, run, startRunnerTurn } from './helpers';
 import { getCardDefinition } from '../src/core';
 import { serverValue } from '../src/ai/runs';
+import { onePool } from '../src/ai/hiddenPool';
 
 // The Runner remembers R&D cards they saw (rules 7.4.7a: R&D is accessed top
 // down and accessed cards stay in place) until the cards are drawn (1.8.5),
@@ -189,7 +190,10 @@ describe('Runner AI: R&D runs priced from what it remembers', () => {
     const unseen = serverValue(s0, 'rd');
     const fund = act(s0, n => runnerSeesRd(n, n.corp.rd[0]));
     expect(serverValue(fund, 'rd')).toBe(0);
-    expect(serverValue(fund, 'rd', 1)).toBeCloseTo(unseen, 5); // the 2nd card is still unseen
+    // The 2nd card is still unseen, from a pool that no longer holds the known Hedge Fund (U5 V1, one pool less the
+    // marks): one non-agenda fewer, so its agenda odds rise by pool / (pool - 1).
+    const pool = onePool(s0, 'runner').codes.length;
+    expect(serverValue(fund, 'rd', 1)).toBeCloseTo((unseen * pool) / (pool - 1), 5);
     const s1 = newGame();
     s1.corp.rd.unshift(createCardInstance(s1, agenda));
     const known = act(s1, n => runnerSeesRd(n, n.corp.rd[0]));

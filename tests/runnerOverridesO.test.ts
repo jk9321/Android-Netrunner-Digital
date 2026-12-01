@@ -138,7 +138,7 @@ describe('R-C1 CP2 O: Mary reads the worth of one more access', () => {
 
   it('takes the extra card while an agenda can be in R&D', () => {
     const s = newGame();
-    expect(accessWorth(s)).toBeGreaterThan(0);
+    expect(accessWorth(s, 'rd')).toBeGreaterThan(0);
     expect(answerOf(s)).toEqual({ kind: 'effect_choice', optionId: 'yes' });
   });
 
@@ -149,7 +149,7 @@ describe('R-C1 CP2 O: Mary reads the worth of one more access', () => {
       z.splice(z.indexOf(c), 1);
       s.corp.scoreArea.push(c);
     }
-    expect(accessWorth(s)).toBe(0);
+    expect(accessWorth(s, 'rd')).toBe(0);
     expect(answerOf(s)).toEqual({ kind: 'effect_choice', optionId: 'no' });
   });
 });
