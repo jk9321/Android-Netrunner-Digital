@@ -49,10 +49,10 @@ describe('U4 pins: what the placement rules do that the look-ahead alone does no
     expect(pick('batch-2801-s521')).toBe('Next Big Thing@remote-6');
   });
 
-  // Class agendaBare: nrdb 1841 T2, no remote yet. Known failing: Above the Law in a bare new remote scores 11.85 (its line
-  // puts N-Pot in front a click later; the reply's Runner, 2 credits, does not run it). In the game the Runner takes 5
-  // points by the end of its turn. Owner: see the report (step 0b, agendaBare).
-  it.fails('nrdb 1841 T2: no agenda in a bare new remote on turn 2 (the rule plays Petty Cash)', { timeout: 120_000 }, () => {
+  // Class agendaBare: nrdb 1841 T2, no remote yet. Failed on beta 10c6643 (the step 0 tree): Above the Law in a bare new
+  // remote scored 11.85, its line putting N-Pot in front a click later. Holds since R-C2 Part 2a merged into beta (the
+  // Runner's reply changed); step 0's run 2 also finds no agendaBare loss once the turn plan is played. Kept as a guard.
+  it('nrdb 1841 T2: no agenda in a bare new remote on turn 2 (the rule plays Petty Cash)', { timeout: 120_000 }, () => {
     expect(pick('nrdb-1841-s20')).not.toBe('Above the Law@new');
   });
 
