@@ -55,7 +55,10 @@ describe('saved game', () => {
     // on each copy (35 s alone, past 60 s under load); 60 steps still cover two more turns of both sides
     const a = playAIGame(mid, 60).state;
     const b = playAIGame(loaded.state, 60).state;
-    expect(JSON.stringify(b)).toBe(JSON.stringify(a));
+    // Compared by content, not by the JSON text: a card object can carry a key set to undefined (JSON drops it), so the
+    // copy that never left memory can list a later-set key in another order (untangle U5 V1-5's game, step 56: an Archives
+    // card's faceUp before installedTurn in memory, after it on the reloaded copy); the two games are the same
+    expect(JSON.parse(JSON.stringify(b))).toEqual(JSON.parse(JSON.stringify(a)));
   }, 60_000); // the whole-turn planner plays out each turn
 
   it('drops finished games, corrupt data and cleared saves', () => {

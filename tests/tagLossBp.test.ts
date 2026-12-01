@@ -14,6 +14,12 @@
  * - R-C1 CP2 O rewrote the fixture twice (WRITE_RIG_VALUES=1; the hosted term, then the share's hosts left of 4): both
  *   times the 27 boards that moved (report-21, -52, -56) are the boards
  *   with cards hosted on Read-Write Share; the Madani boards (report-39, -40, -51) did not move.
+ *   Untangle U5 V1 rewrote it once more: the tag punisher share over the one hidden-card pool moved 3 of 1,499 boards
+ *   (report-34, -44), by at most 0.15%.
+ *   V1-2 rewrote it again: 452 of 1,499 boards moved (by at most 44%), the rig's access cards priced by accessWorth on the
+ *   agenda odds less the marks, by zone.
+ *   V1-5 (arm Ab) rewrote it again: 711 of 1,499 boards moved (by at most 24%), installed ice and open root cards out of
+ *   the central agenda count.
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */
@@ -28,7 +34,8 @@ vi.mock('../src/ai/cardPlans', async importOriginal => {
   const orig = await importOriginal<typeof import('../src/ai/cardPlans')>();
   return { ...orig, boardPlansWorth: (s: GameState, side: SideCode) => (side === 'runner' && probe.plans++, orig.boardPlansWorth(s, side)) };
 });
-const { hqTrashCardsLoss, runnerRigValue, tagLossPerTurn, unseenCorpPool } = await import('../src/ai/evaluate');
+const { hqTrashCardsLoss, runnerRigValue, tagLossPerTurn } = await import('../src/ai/evaluate');
+const { centralShare, onePool } = await import('../src/ai/hiddenPool');
 const { BAKER, KNICKKNACK, PRINCIPIA, principiaFuel } = await import('../src/ai/cardPlans');
 const { clearHandCaches } = await import('../src/ai/handValues');
 const { plan, pricing, withPricing } = await import('../src/ai/pricing');
@@ -60,8 +67,7 @@ function tagLossToday(state: GameState, viewer: SideCode, skip: number): number 
     let held: number;
     if (viewer === 'corp') held = corp.hq.some(punishes) ? 1 : 0;
     else {
-      const unseen = unseenCorpPool(state);
-      const share = unseen.length ? unseen.filter(punishes).length / unseen.length : 0;
+      const share = centralShare(onePool(state, 'runner'), code => punishes({ instanceId: '', cardCode: code } as CardInstance));
       held = 1 - (1 - share) ** corp.hq.length;
     }
     return Math.max(trash, 0) + held * trashedCardCost(state) + (punishes(corp.identity) ? 1 : 0);
@@ -177,7 +183,9 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
     expect(rig.programs.map(c => c.cardCode)).toContain('36022');
     expect(rig.programs.find(c => c.cardCode === '36022')?.hostedCards?.length).toBeGreaterThan(0);
     const r = measure(structuredClone(s), 'runner');
-    expect(r.now).toBeCloseTo(8.768984, 5); // 9.212026 before F110: the Runner view's trash cost on this board (part C)
+    // 9.212026 before F110: the Runner view's trash cost on this board (part C); 8.768984 before untangle U5 V1 (the tag
+    // punisher share over the one hidden-card pool, the cards the engine's marks hold certain taken out)
+    expect(r.now).toBeCloseTo(9.309704, 5);
     expect(r.today).toBeCloseTo(r.now, 9);
     const programs = (keepRws: boolean) => (keepRws ? rig.programs : rig.programs.filter(c => c.cardCode !== '36022'));
     const lost = (keepRws: boolean) => {

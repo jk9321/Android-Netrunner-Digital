@@ -5,6 +5,8 @@
  * icebreaker on fixed boards; the fixture was written on beta 0920319, before the branch.
  * R-C1 S item 4: a pinned fault commit moves the ice it fixes on purpose (FAULT_CODES, with the fault); every other
  * ice prices as on the fixture (scripts/runner-rework/s/golden-moved.ts lists the moved codes).
+ * Untangle U5 V1-5 (arm Ab): installed ice leaves the Runner's central agenda count, so the access an ice guards is worth
+ * more and 14 of 58 rows move; re-recorded on the branch (the fault rows kept as they were).
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

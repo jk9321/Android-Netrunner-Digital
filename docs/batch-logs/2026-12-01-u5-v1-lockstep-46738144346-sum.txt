@@ -1,0 +1,75 @@
+# U5 V1 lockstep: 369 deals (batch 221, human 38, nrdb 110), 1 errors, 0 cut, 0 late
+Worst kind: cMain 0.53 per 100 (bar: under 0.7 on every kind). Time tip/parent 0.91% ± 0.10 (bar: no more than +1%).
+Copy check (parent's pick against the played answer, self-play): 0. Swallowed: play 0, parent 0, tip 0.
+M6: Corp boards where the parent's R&D agenda count differs from the tip's: 125 of 36980 (0.34%).
+
+## batch: 221 deals; time tip/parent 0.94% ± 0.12 (SE, the deal the unit)
+| kind | decisions | moved | per 100 | parent ms/dec | tip ms/dec | time |
+|---|--:|--:|--:|--:|--:|--:|
+| cMain | 14091 | 63 | 0.45 | 717.05 | 722.86 | 0.81% |
+| cPrompt | 3177 | 3 | 0.09 | 52.16 | 51.89 | -0.52% |
+| cRez | 3352 | 2 | 0.06 | 8.31 | 8.33 | 0.27% |
+| cOther | 1561 | 0 | 0.00 | 8.69 | 8.54 | -1.69% |
+| rMain | 15340 | 63 | 0.41 | 182.02 | 184.75 | 1.50% |
+| rRun | 18415 | 10 | 0.05 | 4.23 | 4.29 | 1.58% |
+| rPrompt | 2264 | 0 | 0.00 | 28.38 | 28.82 | 1.56% |
+| rOff | 22 | 0 | 0.00 | 22.73 | 24.45 | 7.60% |
+
+## human: 38 deals; time tip/parent 1.24% ± 0.35 (SE, the deal the unit)
+| kind | decisions | moved | per 100 | parent ms/dec | tip ms/dec | time |
+|---|--:|--:|--:|--:|--:|--:|
+| cMain | 2166 | 30 | 1.39 | 1027.37 | 1036.60 | 0.90% |
+| cPrompt | 767 | 3 | 0.39 | 48.43 | 49.14 | 1.46% |
+| cOther | 1129 | 0 | 0.00 | 19.04 | 19.14 | 0.53% |
+| rMain | 2333 | 20 | 0.86 | 232.65 | 238.54 | 2.53% |
+| rRun | 2576 | 4 | 0.16 | 4.40 | 4.77 | 8.30% |
+| rPrompt | 401 | 0 | 0.00 | 13.63 | 13.75 | 0.90% |
+
+## nrdb: 110 deals; time tip/parent 0.64% ± 0.17 (SE, the deal the unit)
+| kind | decisions | moved | per 100 | parent ms/dec | tip ms/dec | time |
+|---|--:|--:|--:|--:|--:|--:|
+| cMain | 5987 | 25 | 0.42 | 583.61 | 584.34 | 0.13% |
+| cPrompt | 2488 | 1 | 0.04 | 31.49 | 31.24 | -0.81% |
+| cRez | 1551 | 0 | 0.00 | 4.03 | 3.92 | -2.75% |
+| cOther | 711 | 0 | 0.00 | 7.78 | 7.90 | 1.57% |
+| rMain | 6469 | 37 | 0.57 | 181.53 | 185.60 | 2.24% |
+| rRun | 8153 | 12 | 0.15 | 3.19 | 3.27 | 2.33% |
+| rPrompt | 1201 | 2 | 0.17 | 15.41 | 15.64 | 1.51% |
+| rOff | 34 | 0 | 0.00 | 5.76 | 5.09 | -11.73% |
+
+## all: 369 deals; time tip/parent 0.91% ± 0.10 (SE, the deal the unit)
+| kind | decisions | moved | per 100 | parent ms/dec | tip ms/dec | time |
+|---|--:|--:|--:|--:|--:|--:|
+| cMain | 22244 | 118 | 0.53 | 711.35 | 716.13 | 0.67% |
+| cPrompt | 6432 | 7 | 0.11 | 43.72 | 43.57 | -0.34% |
+| cRez | 4903 | 2 | 0.04 | 6.96 | 6.94 | -0.28% |
+| cOther | 3401 | 0 | 0.00 | 11.94 | 11.93 | -0.07% |
+| rMain | 24142 | 120 | 0.50 | 186.78 | 190.18 | 1.82% |
+| rRun | 29144 | 26 | 0.09 | 3.95 | 4.05 | 2.41% |
+| rPrompt | 3866 | 2 | 0.05 | 22.82 | 23.16 | 1.51% |
+| rOff | 56 | 0 | 0.00 | 12.43 | 12.70 | 2.16% |
+
+## M6 examples
+- {"pool":"nrdb","seed":1611,"T":13,"step":251,"parent":5,"tip":4,"parentNotInRd":[{"id":"inst-11","where":"s.runner.rig.hardware.0.hostedCards.0"}],"rdNotInParent":[]}
+- {"pool":"nrdb","seed":1611,"T":14,"step":255,"parent":5,"tip":4,"parentNotInRd":[{"id":"inst-11","where":"s.runner.rig.hardware.0.hostedCards.0"}],"rdNotInParent":[]}
+- {"pool":"batch","seed":1831,"T":15,"step":266,"parent":6,"tip":5,"parentNotInRd":[{"id":"inst-5","where":"s.runner.rig.hardware.0.hostedCards.0"}],"rdNotInParent":[]}
+- {"pool":"batch","seed":1831,"T":15,"step":267,"parent":6,"tip":5,"parentNotInRd":[{"id":"inst-5","where":"s.runner.rig.hardware.0.hostedCards.0"}],"rdNotInParent":[]}
+- {"pool":"batch","seed":3001,"T":10,"step":124,"parent":8,"tip":7,"parentNotInRd":[{"id":"inst-6","where":"s.runner.rig.hardware.0.hostedCards.0"}],"rdNotInParent":[]}
+- {"pool":"batch","seed":3001,"T":10,"step":125,"parent":8,"tip":7,"parentNotInRd":[{"id":"inst-6","where":"s.runner.rig.hardware.0.hostedCards.0"}],"rdNotInParent":[]}
+
+## First moved picks (up to 12)
+- batch 1001: {"step":34,"T":3,"k":"cMain","parent":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-3\",\"targetServerId\":\"remote-1\"}","tip":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-12\",\"asNewRemote\":true}"}
+- batch 1621: {"step":194,"T":12,"k":"rMain","parent":"{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"runner\",\"cardInstanceId\":\"inst-52\"}","tip":"{\"type\":\"DRAW_CARD\",\"player\":\"runner\"}"}
+- batch 1771: {"step":123,"T":7,"k":"rMain","parent":"{\"type\":\"DRAW_CARD\",\"player\":\"runner\"}","tip":"{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"rd\"}"}
+- human report-34.json: {"step":71,"T":6,"k":"cMain","parent":"{\"type\":\"ADVANCE_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-7\",\"serverId\":\"remote-1\"}","tip":"{\"type\":\"DRAW_CARD\",\"player\":\"corp\"}"}
+- batch 2211: {"step":45,"T":4,"k":"cMain","parent":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-23\",\"targetServerId\":\"remote-1\"}","tip":"{\"type\":\"DRAW_CARD\",\"player\":\"corp\"}"}
+- batch 2631: {"step":109,"T":8,"k":"cMain","parent":"{\"type\":\"DRAW_CARD\",\"player\":\"corp\"}","tip":"{\"type\":\"GAIN_CREDIT\",\"player\":\"corp\"}"}
+- nrdb 1511: {"step":110,"T":6,"k":"cMain","parent":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-37\",\"asNewRemote\":true}","tip":"{\"type\":\"GAIN_CREDIT\",\"player\":\"corp\"}"}
+- batch 2441: {"step":116,"T":7,"k":"rMain","parent":"{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"remote-2\"}","tip":"{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"rd\"}"}
+- human report-35.json: {"step":164,"T":10,"k":"rMain","parent":"{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"remote-5\"}","tip":"{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"runner\",\"cardInstanceId\":\"inst-85\"}"}
+- batch 2221: {"step":131,"T":8,"k":"cMain","parent":"{\"type\":\"USE_ABILITY\",\"player\":\"corp\",\"cardInstanceId\":\"inst-17\",\"abilityIndex\":0}","tip":"{\"type\":\"DRAW_CARD\",\"player\":\"corp\"}"}
+- batch 1201: {"step":67,"T":4,"k":"cMain","parent":"{\"type\":\"DRAW_CARD\",\"player\":\"corp\"}","tip":"{\"type\":\"GAIN_CREDIT\",\"player\":\"corp\"}"}
+- batch 1351: {"step":267,"T":19,"k":"rMain","parent":"{\"type\":\"DRAW_CARD\",\"player\":\"runner\"}","tip":"{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-67\"}"}
+
+## Errors
+- human report-24.json: IllegalActionError: Waiting on a decision: Runner: discard 2 card(s) down to your maximum hand size of 5.

@@ -102,7 +102,7 @@ function proprionegationAgenda(state: GameState): number {
  */
 const devadattaPower = (state: GameState): number => {
   const p = PACE.runs * PACE.rdShare * PACE.success;
-  return perTurn(state, p * accessWorth(state), 'runner', 0, Infinity, 1, 1 - p);
+  return perTurn(state, p * accessWorth(state, 'rd'), 'runner', 0, Infinity, 1, 1 - p);
 };
 
 /** Cacophony: 2 counters sabotage 3, the Corp picking its worst cards. */
@@ -237,7 +237,7 @@ export const ELEVATION: Record<string, CardAI> = {
     synergy: { wants: { hq: 1.5 }, when: ['successfulRun'] },
     value: { rig: 3.5 },
     // +1 MU; parks an HQ card each HQ run, and can trade 2 back for a random access
-    runner: state => muWorth(state) + perTurn(state, PACE.runs * PACE.hqShare * 0.5 * accessWorth(state), 'runner'),
+    runner: state => muWorth(state) + perTurn(state, PACE.runs * PACE.hqShare * 0.5 * accessWorth(state, 'hq'), 'runner'),
   },
   // Maglectric Rapid (748 Mod)
   '35019': {
