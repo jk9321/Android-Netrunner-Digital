@@ -4,7 +4,7 @@ import type { Viewer } from './viewer';
 import type { OnlineStatus, OnlineTable } from '../net/client';
 import { PersonStops, saveStops, savedStops } from './stops';
 import type { AccessedCard } from './savedGame';
-import { autoContinueRun, autoStartTurn, nextAccessed, nextSelection, useCardFates } from './controllerShared';
+import { autoContinueRun, autoPassAfterOption, autoStartTurn, nextAccessed, nextSelection, useCardFates } from './controllerShared';
 import { corpRezWindow } from './viewer';
 import type { GameController } from './useGameController';
 import { playForAction } from './sound';
@@ -105,10 +105,13 @@ export function useOnlineController(table: OnlineTable): GameController {
   };
 
   // The automatic answers, as in the local game: the Corp's turn start when it is the only move,
-  // and the Runner's Continue where it is the only move (unless the person stops at ALL)
+  // the Runner's Continue where it is the only move (unless the person stops at ALL), and on auto
+  // the Pass after a rez or ability once nothing is left in that window
   useEffect(() => {
     if (over || acting !== side || table.waiting || table.status !== 'open') return;
-    const auto = side === 'corp' ? autoStartTurn(seat) : stops !== 'full' ? autoContinueRun(seat) : null;
+    const auto =
+      (side === 'corp' ? autoStartTurn(seat) : stops !== 'full' ? autoContinueRun(seat) : null) ??
+      (stops === 'auto' ? autoPassAfterOption(seat, side) : null);
     if (auto) void seat.act(auto);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version]);
