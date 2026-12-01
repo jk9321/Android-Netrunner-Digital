@@ -23,7 +23,7 @@ import { clickRate, creditNeed, creditSlide, memo, pointValue } from './valueMod
 import { plan } from './pricing';
 import { actingSide } from './synergy';
 import { CARDS, breachAccessOf } from './cards';
-import { counterWorth } from './counterValues';
+import { counterWorth, countersWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
 import type { BoardWhen, FirstIceBypass, IceFits, TollFacts, UseCost } from './cards/types';
 import { serverApproachTolls } from './walk/tolls';
@@ -1740,8 +1740,10 @@ export function runBypasses(state: GameState, serverId: string, options: RunOpti
     if (!mode) continue;
     const counter = mode.cost.counter;
     // A counter use is priced at its counters' worth (counterWorthOf); a trashed or removed card at its rig worth (runnerEffect:
-    // every such entry has a runner formula, tests/runnerFacts.test.ts; without one the use is not taken)
-    const price = counter ? counter.n * counterWorthOf(state, card.cardCode, counter.kind) : (runnerEffect(state, card.cardCode, card) ?? BLOCK);
+    // every such entry has a runner formula, tests/runnerFacts.test.ts; without one the use is not taken), with the counters it
+    // holds (countersWorth, as addRigCard sums: R-C2 Part 1d, R-143, the hook no longer prices them)
+    const fx = counter ? undefined : runnerEffect(state, card.cardCode, card);
+    const price = counter ? counter.n * counterWorthOf(state, card.cardCode, counter.kind) : fx === undefined ? BLOCK : fx + countersWorth(state, card, 'credit') + countersWorth(state, card, 'virus') + countersWorth(state, card, 'power');
     // Once a run or turn, or used up on use: one use; else as many as the counters pay for (Curupira: 3 a use)
     const n = counter && !mode.cost.once ? Math.floor(mode.held / counter.n) : 1;
     const fit = new Set(mode.fits);

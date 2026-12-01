@@ -103,7 +103,10 @@ describe('Liberation AI', () => {
     expect(salvo.type === 'RESOLVE_PROMPT' && salvo.choice.kind === 'effect_choice' && salvo.choice.optionId).toBe('yes');
   });
 
-  it('AirbladeX: prevents all the net damage it can, but keeps its last counter for 1 damage into a full grip', () => {
+  // R-C2 Part 1d (R-143): the per-card answer (A16: keep the last counter for 1 damage into a full grip) is deleted with the
+  // double count it stood in for; the prompt chain prices each answer's board. With 1 counter and 5 cards it now prevents
+  // (the emptied card, trashed, holds no worth of its own: its counters were its worth), so the third row reads '1'
+  it('AirbladeX: prevents all the net damage it can (the prompt chain answers; A16 deleted)', () => {
     const ask = (amount: number, counters: number, grip: number) => {
       const s = newGame();
       startRunnerTurn(s);
@@ -124,7 +127,7 @@ describe('Liberation AI', () => {
     };
     expect(ask(2, 3, 5)).toBe('2');
     expect(ask(1, 2, 5)).toBe('1');
-    expect(ask(1, 1, 5)).toBe('0');
+    expect(ask(1, 1, 5)).toBe('1');
     expect(ask(1, 1, 2)).toBe('1');
   });
 

@@ -171,16 +171,18 @@ describe('R-C1 CP2 O: a free action that improves the board is taken (floor 0)',
     return { s, id, score: agent.scoreMain(v, use, evaluate(v, 'runner'), v) };
   }
 
-  it('at 3 credits its gain improves the board by less than 0.3: taken now (the old cut vetoed it)', () => {
-    const { s, id, score } = withCoalescence(3);
+  // R-C2 Part 1d (R-143): Coalescence's hook no longer prices its counters a second time (countersWorth does), so a counter
+  // spent costs half what it did and its gain clears the floor up to more credits: the floor's two sides moved from 3 and 5
+  // credits to 16 and 17. The first pick is no longer pinned: at 3 credits the cash scores 1.78 (was 0.08) and the first
+  // pick is now the install (4.32), which the planner's line plays first
+  it('at 16 credits its gain improves the board by less than 0.3: above the floor (the old cut vetoed it)', () => {
+    const { score } = withCoalescence(16);
     expect(score).toBeGreaterThan(0);
     expect(score).toBeLessThanOrEqual(0.3);
-    const pick = createAgent('runner', 'normal').chooseAction(structuredClone(s));
-    expect(pick.type === 'USE_ABILITY' && pick.cardInstanceId).toBe(id);
   });
 
-  it('at 5 credits the board does not improve: not taken', () => {
-    expect(withCoalescence(5).score).toBe(-Infinity);
+  it('at 17 credits the board does not improve: not taken', () => {
+    expect(withCoalescence(17).score).toBe(-Infinity);
   });
 });
 

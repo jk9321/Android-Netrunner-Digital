@@ -52,8 +52,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36005': {
     synergy: { gives: { trash: 1.5 }, wants: { runs: 1 } },
     value: { rig: 1.5 }, // Three paid trashes, with stealth credits
-    // 3 counters, each a paid trash of an accessed card (stealth credits only)
-    runner: (state, code) => 3 * counterWorthOf(state, code, 'power'),
+    // 3 counters, each a paid trash of an accessed card (stealth credits only). R-143 (R-C2 Part 1d): its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    runner: () => 0,
     counters: { power: state => (stealthCredits(state) > 0 ? 2 : 0.5) }, // A paid trash of an accessed card, with stealth credits only
   },
   // Hackerspace

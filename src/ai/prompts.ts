@@ -542,13 +542,6 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   if (prompt.kind === 'effect_choice' && prompt.source.cardCode === '34031' && prompt.source.step === 'damage') {
     return { ...base, choice: { kind: 'effect_choice', optionId: 'yes' } };
   }
-  // AirbladeX: prevent all the net damage it can, but keep the last counter (and the card) when 1 damage would only cost a card from a full grip.
-  if (side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'prevent_damage') {
-    const most = Math.max(...prompt.options.map(o => Number(o.id)));
-    const counters = findCardAnywhere(state, prompt.source.instanceId)?.tokens.power ?? 0;
-    const save = Number(prompt.source.data?.amount) === 1 && counters === 1 && state.runner.grip.length >= 5;
-    return { ...base, choice: { kind: 'effect_choice', optionId: String(save ? 0 : most) } };
-  }
   // Lycian Multi-Munition: the subtypes the Runner has no breaker for; all three when it covers them all
   // (more subroutines), or when an AI breaker breaks anything anyway
   if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '34100' && prompt.source.step === 'subtypes') {
