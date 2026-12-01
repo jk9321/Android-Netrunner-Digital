@@ -6,7 +6,7 @@ import { AIClient } from '../ai/client';
 import { deckGameSetup } from '../data/decks';
 import { AccessedCard, GameConfig, SavedGame, clearSavedGame, saveGame } from './savedGame';
 import { noteMoves, noteState, noteView } from './bugReport';
-import { autoContinueRun, autoStartTurn, nextAccessed, nextSelection, useCardFates } from './controllerShared';
+import { autoContinueRun, autoPassAfterOption, autoStartTurn, nextAccessed, nextSelection, useCardFates } from './controllerShared';
 import { showAlert, showConfirm } from './components/Dialog';
 import { ViewMode, Viewer, canActAs, corpRezWindow } from './viewer';
 import { playForAction } from './sound';
@@ -244,6 +244,17 @@ export function useGameController(config: GameConfig, saved: SavedGame | null) {
     const runner = table.seatFor('runner');
     const go = autoContinueRun(runner);
     if (go) void runner.act(go);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
+
+  // With auto stops, after the person rezzed or used something in the opponent's window, the Pass is
+  // sent for them once nothing they stopped for is left there (controllerShared autoPassAfterOption)
+  useEffect(() => {
+    const side = table.acting;
+    if (stops !== 'auto' || !side || side === aiSide || table.winner) return;
+    const own = table.seatFor(side);
+    const pass = autoPassAfterOption(own, side);
+    if (pass) void own.act(pass);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version]);
 
