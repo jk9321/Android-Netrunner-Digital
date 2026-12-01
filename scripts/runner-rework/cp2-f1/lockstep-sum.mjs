@@ -24,6 +24,7 @@ const changedAll = {};
 const human = {};
 const errors = [];
 const controls = [];
+const stopped = [];
 const examples = {};
 let deals = 0;
 let humans = 0;
@@ -57,7 +58,8 @@ for (const f of readdirSync(dir).filter(f => f.endsWith('.txt'))) {
     }
     if (o.kind === 'human') {
       humans++;
-      if (o.stopped) controls.push(`human ${o.src} stopped: ${o.stopped}`);
+      // the recorded game's own replay stopping (the base core replays the moves for all three trees): not a tree difference
+      if (o.stopped) stopped.push(`human ${o.src} replay stopped: ${o.stopped}`);
       for (const x of o.all ?? []) {
         if ((x.controlCols ?? []).length) controls.push(`human ${o.src} at ${x.at}: control ${x.controlCols.join(',')}`);
         if ((x.branchCols ?? []).includes('pick')) add(human, classOf(x));
@@ -67,8 +69,8 @@ for (const f of readdirSync(dir).filter(f => f.endsWith('.txt'))) {
   }
 }
 const table = m => Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, n]) => `  ${k.padEnd(28)} ${n}`).join('\n') || '  (none)';
-console.log(`deals ${deals}, human games ${humans}, errors ${errors.length}, control differences ${controls.length}`);
-for (const e of [...errors, ...controls].slice(0, 20)) console.log(`  ${e}`);
+console.log(`deals ${deals}, human games ${humans}, errors ${errors.length}, control differences ${controls.length}, human replays stopped ${stopped.length}`);
+for (const e of [...errors, ...controls, ...stopped].slice(0, 20)) console.log(`  ${e}`);
 console.log(`\nchanged steps ${changedSteps} (any column, value included), by reader:\n${table(changedAll)}`);
 console.log(`\nmoved steps (the pick differs), by reader:\n${table(moved)}`);
 console.log(`\nfirst moved step of each deal, by reader:\n${table(first)}`);
