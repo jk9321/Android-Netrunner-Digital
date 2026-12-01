@@ -1,7 +1,8 @@
 import { GameAction, GameState, SideCode, activePrompt, cardDef, findCardAnywhere, maxHandSize } from '../core';
 import { profileOf } from './cardProfiles';
 import { ScoredAction } from './agent';
-import { evaluate } from './evaluate';
+import { evalCalls, evaluate } from './evaluate';
+import { walkWork } from './walk/traversal';
 import { RunnerMemory, runClick } from './runs';
 import { turnSeed } from './threatModel';
 import { type Plan, frameChecks, plan, pricing, withPricing } from './pricing';
@@ -36,7 +37,36 @@ export const PLANNER = {
   candidates: 4,
   /** Steps in one playout (a safety net: a turn has at most 4 clicks and a few free actions). */
   maxSteps: 12,
+  /**
+   * Untangle U1w (brief untangle/briefs/u1w-work-cap.md rev 2): the work cap on one Corp look-ahead decision, in
+   * decisionWork's unit, a structural bound on runaways (docs/ai-priced-quantities.md), the reply budget's `over`: the
+   * p99 over look-ahead decisions counted by the built meter (84,995, step 0b, run 46516715655) rounded up, touching 1.0%
+   * of them (step 0's harness read 69,051; rev 2 item 5 re-sets the cap to the built count's p99).
+   */
+  workCap: 85000,
 };
+
+/**
+ * Untangle U1w (brief rev 2 item 1): the work meter's unit, 10 x evaluate entries + walk questions + end-board worth
+ * computes / 3 (evaluate.ts evalCalls, walk/traversal.ts walkWork). Round weights from step 0's grid (run 46510108121: rank
+ * correlation 0.82 with a decision's ms), a guard's unit, not a fitted value. Counts, never ms, so a decision plays the
+ * same on every machine.
+ */
+export const WORK_UNIT = { evaluate: 10, question: 1, worth: 1 / 3 };
+// Counted in thirds of a unit (each weight a whole number of thirds), so a difference is exact whatever the counters'
+// totals: a float sum with worth / 3 rounds by the totals, and the same work read differently after another game
+const THIRDS = 3;
+const IN_THIRDS = { evaluate: THIRDS * WORK_UNIT.evaluate, question: THIRDS * WORK_UNIT.question, worth: THIRDS * WORK_UNIT.worth };
+const workNow = (): number => IN_THIRDS.evaluate * evalCalls.n + IN_THIRDS.question * walkWork.q + IN_THIRDS.worth * walkWork.w;
+/**
+ * The work meter of one Corp look-ahead decision (U1w): the work counted since it was opened, read as a difference of the
+ * always-on counters (so a planner nested in the frame, plan.oracle.safestRemote's playout, adds to it and opens nothing).
+ * The one reader of the counters; the reply budget reads it through replyRounds.
+ */
+export function decisionWork(): () => number {
+  const from = workNow();
+  return () => (workNow() - from) / THIRDS;
+}
 
 /**
  * How a playout continues after its first action. 'rule': the rule-based ranking's best each step. 'hold'
@@ -329,26 +359,33 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
  * (M6), and a call that plays nothing ends that drain. A line the budget gave none keeps n 0. Exported for
  * tests/replyBudget.test.ts.
  */
-export function replyRounds(ai: PlannerAI, budget: ReplyBudget) {
+export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => number = () => 0) {
   const lines: { state: GameState; leaf: (state: GameState) => number; redeal?: ReadonlySet<string> }[] = [];
   const acc: ReplyLine[] = [];
   let spent = 0;
+  // Untangle U1w: the budget's cap, asked before each ask and (as the reply's stop) after every step of a sample; once
+  // over, it stays over
+  let capped = false;
+  const stop = () => capped || (capped = !!budget.over?.(meter()));
   const drain = (open: boolean) => {
     for (;;) {
-      const asks = budget.next(acc, spent, open);
+      if (stop()) return;
+      const asks = budget.next(acc, spent, open, meter());
       if (!asks) return;
       let played = 0;
       for (const { line, from, count } of asks) {
         if (count <= 0) continue;
+        if (stop()) break;
         const t = performance.now();
-        const r = ai.reply!(lines[line].state, lines[line].leaf, { range: { from, count }, redeal: lines[line].redeal });
+        const r = ai.reply!(lines[line].state, lines[line].leaf, { range: { from, count }, redeal: lines[line].redeal, stop });
         searchClock.replyMs += performance.now() - t;
         const a = acc[line];
         for (const v of r.values) a.sum += v;
         a.values.push(...r.values);
-        a.n += count;
+        // The finished samples only (a stopped one has no value: U1w)
+        a.n += r.values.length;
         a.work += r.work;
-        played += count;
+        played += r.values.length;
       }
       if (!played) return;
       spent += played;
@@ -366,6 +403,10 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget) {
     close(): ReplyLine[] {
       drain(false);
       return acc;
+    },
+    /** U1w: the budget's cap stopped the decision (no further line is played; planTurn scores the lines it has as capped). */
+    get capped(): boolean {
+      return capped;
     },
   };
 }
@@ -571,6 +612,8 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     return next.action;
   }
   memory.line = [];
+  // Untangle U1w: the Corp's look-ahead opens the work meter here (after the plan-memory step; the Runner's planner reads none)
+  const meter = side === 'corp' && ai.reply ? decisionWork() : null;
   const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && !dominated(state, r.action, ranked));
   // The Corp (Step 4 Stage C3, spec 1.3): the first K of the order under the two caps, with the two candidates always in
   // K (best agenda, best build pair) in its last places (corp/candidates.ts plannerIntake); the Runner: its first K
@@ -590,10 +633,12 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     const root = side === 'corp' ? corpDecisionView(state) : runnerDecisionView(state, ai.known);
     // Untangle U1d: the reply's samples come from the decision's budget, built here, in the decision's frame (M1)
     const budget = ai.reply ? replyBudget() : null;
-    const rounds = budget && replyRounds(ai, budget);
+    const rounds = budget && replyRounds(ai, budget, meter ?? undefined);
     const scored: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine; redeal?: ReadonlySet<string> }[] = [];
     const toReply: { at: number; index: number; state: GameState; leaf: (state: GameState) => number; bonus: number }[] = [];
     for (const c of candidates) {
+      // U1w (red team M6): once the cap has stopped the decision, the candidates left are not played out
+      if (rounds?.capped) break;
       const line: Line = [];
       const ends: Ends = {};
       const played = playLine(root, side, c.action, ai, line, ends, 'rule');
@@ -603,14 +648,17 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       const value = !played ? -Infinity : rounds && !played.state.winner ? NaN : played.leaf(played.state) + played.bonus;
       scored.push({ action: c.action, value, line, ends, redeal });
     }
-    if (rounds) {
-      const replied = rounds.close();
-      for (const r of toReply) {
-        const got = replied[r.index];
-        // A line the budget gave no sample is scored by its leaf, as a line with no reply (ReplyBudget)
-        scored[r.at].value = (got.n ? got.sum / got.n : r.leaf(r.state)) + r.bonus;
-        scored[r.at].reply = got;
-      }
+    const replied = rounds ? rounds.close() : [];
+    const capped = !!rounds?.capped;
+    // U1w (red team S4, S5): on a capped decision the lines that needed a reply are compared on the samples every one of
+    // them finished (their common deals), and one with none is not eligible; a line that needed no reply keeps its leaf
+    const common = capped ? toReply.reduce((m, r) => (replied[r.index].n ? Math.min(m, replied[r.index].n) : m), Infinity) : Infinity;
+    for (const r of toReply) {
+      const got = replied[r.index];
+      if (capped) scored[r.at].value = got.n ? got.values.slice(0, common).reduce((a, v) => a + v, 0) / Math.min(got.n, common) + r.bonus : -Infinity;
+      // A line the budget gave no sample by design is scored by its leaf, as a line with no reply (ReplyBudget)
+      else scored[r.at].value = (got.n ? got.sum / got.n : r.leaf(r.state)) + r.bonus;
+      scored[r.at].reply = got;
     }
     let best: { action: GameAction; value: number; line: Line } | null = null;
     const values = scored.map(x => x.value);
@@ -619,13 +667,20 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       d.onCandidates?.(side, values, candidates.map(c => c.action));
       if (d.onDraws) d.onDraws(state, scored.filter(x => drewFromDeck(side, root, x.ends.state)).length, scored.length, best?.action ?? null);
     });
+    // U1w: the decision's work, read before the audit (measurement, uncapped: its replies get no stop) so its work is left out
+    const work = meter ? meter() : 0;
+    if (capped) tally('planner', 'capped');
+    note(d => {
+      if (meter) d.onWork?.(work, capped);
+    });
     note(d => {
       if (side === 'corp' && d.onSearch) auditSearch(d.onSearch, state, side, candidates, scored, best, ai, synergy, performance.now() - started, searchClock.replyMs - replyBefore);
     });
     if (!best || best.value === -Infinity) return null;
     const slot = intake ? [...intake.slots].find(([c]) => c.action === best!.action)?.[1] : undefined;
     if (slot) tally('planner', slot === 'agenda' ? 'agendaSlotWins' : 'buildSlotWins');
-    memory.line = best.line;
+    // U1w (M5): a capped decision's pick is played, but its line is not kept, so a pick on fewer samples never drives the turn
+    if (!capped) memory.line = best.line;
     return best.action;
   });
 }
