@@ -57,8 +57,19 @@ const HOOKS: Patch[] = [
     to: `        const __b = bestServer({ ...ready, runner: { ...ready.runner, clicks: state.runner.clicks } }, ask.options.map(o => o.id), () => options); ${g}.__s0?.(action, __b.server); const best = __b.worth;`,
     optional: true,
   },
-  // R-C2 Part 2a's rows (runnerAI.ts serverRow): the same report from the lined ask
-  { file: 'ai/runnerAI.ts', at: '    const best = bestLine(board, servers, () => options);\n', to: `    const best = bestLine(board, servers, () => options);\n    ${g}.__s0?.(action, best.server);\n`, optional: true },
+  // R-C2 Part 2a's two rows (runnerAI.ts scoreMain): the same report from the lined ask (bestLine)
+  {
+    file: 'ai/runnerAI.ts',
+    at: '      const best = bestLine(paidView, prompt.options.map(o => o.id), () => options); // reader 1, the best alone (C6)',
+    to: `      const best = bestLine(paidView, prompt.options.map(o => o.id), () => options); ${g}.__s0?.(action, best.server);`,
+    optional: true,
+  },
+  {
+    file: 'ai/runnerAI.ts',
+    at: '        return this.onBoard(bestLine(board, ask.options.map(o => o.id), () => options), board, before);',
+    to: `        const __b = bestLine(board, ask.options.map(o => o.id), () => options); ${g}.__s0?.(action, __b.server); return this.onBoard(__b, board, before);`,
+    optional: true,
+  },
 ];
 
 const actionKey = (a: any) => `${a?.type}:${a?.cardInstanceId ?? ''}:${a?.abilityIndex ?? ''}`;

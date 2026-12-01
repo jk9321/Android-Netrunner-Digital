@@ -33,6 +33,9 @@ const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const POOLS = (process.env.POOL ?? 'human').split(',');
 const DEALS = (process.env.DEALS ?? '').split(',').filter(Boolean);
 const MAX_STEPS = Number(process.env.MAX_STEPS ?? 6000);
+/** BOARDS=src:j,... (people only): those boards alone, each with its rows today and under 2a and the run rows' parts (kind 'detail'). */
+const BOARDS = new Set((process.env.BOARDS ?? '').split(',').filter(Boolean));
+const parts: Map<number, Record<string, number>> = new Map();
 const RECORDS: Record<string, string> = { batch: 'scripts/runner-rework/cp2-speed/deals-46375938025.json', nrdb: 'scripts/runner-rework/cp2-speed/deals-46377390531.json' };
 const root = process.env.TROOT ?? join(tmpdir(), `rc2p2a-${shard}-${process.pid}`);
 const DECK_POOL = [...ALL_DECKS, ...NRDB_TEST_DECKS];
@@ -115,6 +118,7 @@ function reprice(agent: any, state: any, view: any, before: number, rows: any[],
       if (n > 1) meta.n1++;
       let e1 = memo.get(n);
       if (e1 === undefined) memo.set(n, (e1 = evalR(less(view, n))));
+      if (BOARDS.size) parts.set(rows.indexOf(row), { w1: row.score, clicks: a.parts.clicks, n, board: e1 - before, breach: a.parts.breach, money: a.parts.money });
       return row.score + a.parts.clicks + e1 - before;
     }
     if (action.type !== 'PLAY_OPERATION_OR_EVENT' && action.type !== 'USE_ABILITY') return row.score;
@@ -165,12 +169,12 @@ function eAgent(memory: Map<string, string>): any {
 }
 
 /** One board: the ranking (today) and rev 1's re-pricing; returns the two orders and the counts. */
-function board(state: any, memory: Map<string, string>): { rows: any[]; o1: number[]; oa: number[]; meta: any } | null {
-  let res: { rows: any[]; o1: number[]; oa: number[]; meta: any } | null = null;
+function board(state: any, memory: Map<string, string>): { rows: any[]; o1: number[]; oa: number[]; sa: number[]; meta: any } | null {
+  let res: { rows: any[]; o1: number[]; oa: number[]; sa: number[]; meta: any } | null = null;
   // A copy: the ranking sorts its rows in place after the hook
   want = (rows0, scores, meta) => {
     const rows = rows0.slice();
-    res = { rows, o1: order(rows, rows.map((r: any) => r.score)), oa: order(rows, scores), meta };
+    res = { rows, o1: order(rows, rows.map((r: any) => r.score)), oa: order(rows, scores), sa: scores, meta };
   };
   try {
     eAgent(memory).rankMainActions(state);
@@ -195,7 +199,14 @@ function playHuman(file: string) {
     obs.observe?.(s);
     if (isMainBoard(s) && move.player === 'runner') {
       try {
-        const b = board(s, new Map(obs.knownCards()));
+        const key = `${name}:${j}`;
+        parts.clear();
+        const b = BOARDS.size && !BOARDS.has(key) ? null : board(s, new Map(obs.knownCards()));
+        if (b && BOARDS.size) {
+          const label = (a: any) => `${a.type}${a.targetServerId ? ':' + a.targetServerId : ''}${a.cardInstanceId ? ':' + (S.core.findCardAnywhere(s, a.cardInstanceId)?.cardCode ?? a.cardInstanceId) : ''}`;
+          const top = (o: number[], sc: (i: number) => number) => o.slice(0, 6).map(i => `${label(b.rows[i].action)}=${r3(sc(i))}`);
+          out({ kind: 'detail', src: name, T: s.turnNumber, j, clicks: s.runner.clicks, credits: s.runner.credits, move: label(move), today: top(b.o1, i => b.rows[i].score), twoA: top(b.oa, i => b.sa[i]), runs: [...parts.entries()].map(([i, p]) => ({ row: label(b.rows[i].action), ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, r3(v)])) })) });
+        }
         if (b) {
           const rank = (o: number[]) => o.findIndex(i => sameAction(b.rows[i].action, move));
           const first = (o: number[]) => kindOf(s, b.rows[o[0]]?.action);
@@ -243,8 +254,10 @@ function playDeal(pool: string, d: Deal) {
 async function main() {
   const t0 = Date.now();
   rmSync(root, { recursive: true, force: true });
-  S = await loadTree('play', makeTree(root, 'play', []));
-  E = await loadTree('eval', makeTree(root, 'eval', HOOKS));
+  // FROM: a src directory to build the trees from (the pre-2a src after 2a is in the checkout)
+  const from = process.env.FROM ?? 'src';
+  S = await loadTree('play', makeTree(root, 'play', [], from));
+  E = await loadTree('eval', makeTree(root, 'eval', HOOKS, from));
   const sources: { pool: string; id: Deal | string }[] = [];
   for (const pool of POOLS) {
     if (pool === 'human') {
