@@ -129,8 +129,9 @@ describe('R-C1 CP2 O: hosted Runner cards count only on a host that plays them',
 });
 
 // A12 ("Pretty" Mary da Silva: "Whenever you breach R&D, if you are allowed to access 2 or more cards in R&D during this
-// breach, you may access 1 additional card"): class D, as Rotary's, its answer reads the access worth (accessWorth), not
-// "always yes" (brief rev 1b; the chain plays the breach out on the dealt view, tracker R-173)
+// breach, you may access 1 additional card"): class D, as Rotary's, its answer reads the access worth, not "always yes"
+// (brief rev 1b; the chain plays the breach out on the dealt view, tracker R-173). Since R-181 (CP2 F1) that worth is
+// extraAccessWorth (runs.ts: the access price at the limit + 1 less at the limit, traps in); tests/centralTraps.test.ts
 describe('R-C1 CP2 O: Mary reads the worth of one more access', () => {
   const extra = { kind: 'effect_choice', source: { cardCode: MARY, step: 'extra' } } as unknown as Prompt;
   const answerOf = (s: GameState) => CARDS[MARY].promptAnswer!({ state: s, side: 'runner', prompt: extra } as never);
