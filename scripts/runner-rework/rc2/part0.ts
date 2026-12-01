@@ -28,6 +28,7 @@
  *  each term fires; C4: the pick under 8 planner seeds (FLIP share of boards), lines ended by the run-event break after a
  *  run (S2), `dominated`'s fires on the Runner's boards and the domOff arm's pick (R-184).
  *
+ * ROLE=branch (R-C2 Part 3, S5): on a tip whose families are deleted, the absent term hooks are skipped.
  * C1=0 (R-C2 Part 2a): RUN=log without C1's row log (the people's readings, C3, and C5 only).
  * R-C2 Part 3 step 0 (brief runner-rework/briefs/rc2-part3-terms.md rev 1; RUN=arms ARMS=bigHand,nudge,sourdough,saving,tag,
  *  dig,chain): (b) C2 recounted by family, and per arm the board's draw row leaving or entering the planner's intake of four
@@ -879,8 +880,10 @@ async function main() {
   const t0 = Date.now();
   rmSync(root, { recursive: true, force: true });
   S = await loadTree('play', makeTree(root, 'play', []));
-  E = await loadTree('eval', makeTree(root, 'eval', HOOKS));
-  if (RUN === 'arms') for (const name of ARM_NAMES) A[name] = await loadTree(name, makeTree(root, name, [...HOOKS, ...ARMS[name]]));
+  // R-C2 Part 3 (S5): ROLE=branch on a tree whose families are deleted, so their term hooks are skipped, not required
+  const role = process.env.ROLE === 'branch' ? 'branch' : 'base';
+  E = await loadTree('eval', makeTree(root, 'eval', HOOKS, 'src', role));
+  if (RUN === 'arms') for (const name of ARM_NAMES) A[name] = await loadTree(name, makeTree(root, name, [...HOOKS, ...ARMS[name]], 'src', role));
   const sources: { pool: string; id: Deal | string }[] = [];
   for (const pool of POOLS) {
     if (pool === 'batch' || pool === 'nrdb') {
