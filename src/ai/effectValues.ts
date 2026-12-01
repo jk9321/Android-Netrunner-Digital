@@ -8,7 +8,7 @@ import { actingSide } from './synergy';
 import { CLICK, cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries } from './valueModel';
 import { agendaWorth, tagsWorth } from './evaluate';
 import { BLOCK, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
-import { onePool } from './hiddenPool';
+import { centralOdds, onePool } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
 import { REZ_NOW_SHARE, rezBudget } from './iceValues';
@@ -264,12 +264,19 @@ export const lock = (): number => LOCKDOWN;
  * An unseen Corp card's agenda odds, as `viewer` sees it (untangle U5 V1, rev 1 S2: the viewer is passed, never read from
  * the pricing frame). The Runner's: the decklist count (countAgendaOdds) less the cards the engine's marks hold certain in
  * a hidden zone (the one hidden-card pool's `removed`, hiddenPool.ts: tracker R-98, R-178; rules 10.2.2b, 1.12.3), so a
- * known agenda in HQ or a marked R&D card is not counted again among the unseen. The Corp's: today's count until V1-3.
+ * known agenda in HQ or a marked R&D card is not counted again among the unseen. The Corp's: its R&D (V1-3). Only the
+ * Corp's own card formulas pass 'corp' (tests/hiddenPool.test.ts pins the list); its models of the Runner pass 'runner'.
  */
 export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odds: number; points: number; onSteal: number[]; unseen: number } {
   return memo(state, `agendaOdds:${viewer}`, () => {
     const own = countAgendaOdds(state);
-    if (viewer === 'corp') return own;
+    // V1-3 (arm Ac, R-98's Corp side): the Corp knows its HQ, its installed cards and Archives, so an unseen card of its
+    // own is one of R&D (the Corp's pool: corpRd's odds over R&D, never its order, 10.2.2a); the points stay the
+    // decklist's (rev 1 S3)
+    if (viewer === 'corp') {
+      const { odds, unseen } = centralOdds(onePool(state, 'corp'));
+      return { ...own, odds, unseen };
+    }
     const { removed } = onePool(state, 'runner');
     const unseen = Math.max(0, own.unseen - removed.length);
     const left = Math.max(0, own.odds * own.unseen - removed.filter(c => getCardDefinition(c).type_code === 'agenda').length);
@@ -536,7 +543,7 @@ export function corpEffect(state: GameState, code: string, rezzed = false): Corp
   // A rezzed card's rez cost is paid already (plan.rezPaid; Gemini audit, 2026-11-01: rezzedWorth took it off twice)
   const cost = rezzed ? 0 : getCardDefinition(code).cost ?? 0;
   const risk = getCardDefinition(code).type_code === 'asset' ? assetRisk(state, false) : PAYOUT_RISK.corpBare;
-  const agenda = pointGain(state.corp.score, agendaOdds(state).points);
+  const agenda = pointGain(state.corp.score, agendaOdds(state, 'corp').points);
   const card = cardRate(state, 'corp', 'now');
   // A tag on the Runner (ai-value-time step 2): 4 of the formulas read it, so it is worked out on the first read, at the
   // formula's entry (the readers destructure it there: same order, same pricing context) and kept for a second read

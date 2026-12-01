@@ -419,7 +419,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     // Pay 2 and 2 cards from HQ to end a run; worth it on a server holding an agenda
     corp: (state, _code, { agenda, card }) => {
       const use = 2 + 2 * card;
-      return { keep: 0.5 * agenda - use, upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state, 'any') - use)] };
+      return { keep: 0.5 * agenda - use, upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state, 'any', 'corp') - use)] };
     },
   },
   // NBN: Reality Plus

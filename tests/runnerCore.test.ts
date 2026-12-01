@@ -538,8 +538,8 @@ const RECORDED: Record<string, unknown> = {
   // R-C2 Part 2a (run rows on the board's scale): the reply Runners' run rows move, so the Normal Corp's answer on this board
   // moves from an R&D ice install to a new remote (inst-27); frozen 230 to 226, remember 124 to 120
   // Untangle U5 V1-1 (merged over 2a): the reply Runners read the one hidden-card pool, and the answer goes back to the R&D
-  // ice install (inst-13); frozen 226 to 229, remember 120 to 123
-  reply: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}", "live": 2, "frozen": 229, "byRole": {"reply.plannerOff": {"instances": 10, "remember": 123, "rank": 50, "start": 50, "played": 50}}},
+  // ice install (inst-13); frozen 226 to 229, remember 120 to 123; V1-3 (the Corp's card formulas read its own pool): 231, 125
+  reply: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}", "live": 2, "frozen": 231, "byRole": {"reply.plannerOff": {"instances": 10, "remember": 125, "rank": 50, "start": 50, "played": 50}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
@@ -547,8 +547,9 @@ const RECORDED: Record<string, unknown> = {
   // on (an L-48 debt since U-M's fail split), centralIce's destination alone again: R&D
   // R-C2 Part 1e (R-179): a planner line whose row begins a second run drops that row and goes on, so its planner-off ranker ranks 6 more boards
   // (rank and start 92 to 98, remember 125 to 131, frozen 247 to 259); the answer is the same
-  // Untangle U5 V1-1: the oracle's playout Runner ranks twice more (98 -> 100) over the one hidden-card pool; the answer is the same
-  oracle: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}", "live": 58, "frozen": 261, "byRole": {"nested.plannerOff": {"instances": 17, "remember": 131, "rank": 100, "start": 100, "played": 49}, "nested.plannerOn": {"instances": 3, "remember": 34, "rank": 15, "start": 15, "played": 15}}},
+  // Untangle U5 V1-1: the oracle's playout Runner ranks twice more (98 -> 100) over the one hidden-card pool; the answer is the same.
+  // V1-3 (the Corp's card formulas read its own pool): rank 96, played 47, frozen 255; the answer is the same
+  oracle: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}", "live": 58, "frozen": 255, "byRole": {"nested.plannerOff": {"instances": 17, "remember": 129, "rank": 96, "start": 96, "played": 47}, "nested.plannerOn": {"instances": 3, "remember": 34, "rank": 15, "start": 15, "played": 15}}},
   // R-C1 W2: the rollout's Archives run reads the walk's worth (-Inf before, runScore's); every other score is the same
   // W2 bar 9 (the ruling of 2026-11-30 00:14Z): the empty Archives run buys nothing over its click and is not offered (-Inf again)
   bar2RolloutGuard: [["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-46\"}",3.247935],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"hq\"}",2.36461],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"rd\"}",2.36461],["{\"type\":\"GAIN_CREDIT\",\"player\":\"runner\"}",-0.524186],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-48\"}",-1.396076],["{\"type\":\"DRAW_CARD\",\"player\":\"runner\"}",-1.571263],["{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":0}",-1.79539],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-43\"}",-2.174497],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-45\"}",-3.142751],["{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"runner\",\"cardInstanceId\":\"inst-50\"}",-4.689202],["{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":1}","-Inf"],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"archives\"}","-Inf"]],

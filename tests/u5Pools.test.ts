@@ -4,7 +4,6 @@ import { revealInHand } from '../src/core/engine/helpers';
 import { serverValue } from '../src/ai/runs';
 import { accessWorth, agendaOdds } from '../src/ai/effectValues';
 import { rdAgendaOdds } from '../src/ai/corp/pools';
-import { asSide } from '../src/ai/pricing';
 import { newGame } from './helpers';
 import '../src/ai';
 
@@ -68,9 +67,10 @@ describe('U5 V1-2 (rev 1 S1): accessWorth adds the known cards back by zone', ()
 describe('U5 pin: the Corp\'s own twin', () => {
   // R-98's Corp side: priced while the Corp decides, the odds that an unseen card is an agenda are the Corp's own R&D
   // odds (it knows its HQ: corp/pools.ts rdAgendaOdds), not the deck-wide pool with its HQ in it.
-  it.fails('the Corp reads its HQ as known, not as unseen', () => {
+  // V1-3 (rev 1 S2): the Corp's view is passed as the viewer, not read from the deciding frame
+  it('the Corp reads its HQ as known, not as unseen', () => {
     const { s } = withHqAgendas(7, 2);
-    const corp = asSide('corp', () => agendaOdds(structuredClone(s)).odds);
+    const corp = agendaOdds(structuredClone(s), 'corp').odds;
     expect(corp).toBeCloseTo(rdAgendaOdds(s).odds, 9);
   });
 });

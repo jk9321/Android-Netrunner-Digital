@@ -330,7 +330,7 @@ export const LIBERATION: Record<string, CardAI> = {
     // A psi game on each successful run here: half the time the Runner only gets this card
     corp: (state, _code, { cost, agenda }) => {
       const remote = Math.max(0.3, 0.5 * 0.5 * agenda - cost);
-      const central = Math.max(0.3, perTurn(state, PACE.runs * 0.25 * 0.5 * accessWorth(state, 'any'), 'corp') - cost);
+      const central = Math.max(0.3, perTurn(state, PACE.runs * 0.25 * 0.5 * accessWorth(state, 'any', 'corp'), 'corp') - cost);
       return { keep: Math.max(remote, central), upgrade: [remote, central] };
     },
   },

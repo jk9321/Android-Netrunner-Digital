@@ -424,7 +424,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     value: { keep: 2, upgrade: [0, 2] }, // HQ or R&D only, 1 access and no successful runs there
     // On HQ or R&D, one access a run and no successful-run payoffs
     corp: (state, _code, { cost }) => {
-      const central = perTurn(state, PACE.runs * (PACE.hqShare + PACE.rdShare) * 0.5 * (accessWorth(state, 'any') + 0.5), 'corp') - cost;
+      const central = perTurn(state, PACE.runs * (PACE.hqShare + PACE.rdShare) * 0.5 * (accessWorth(state, 'any', 'corp') + 0.5), 'corp') - cost;
       return { keep: Math.max(0.3, central), upgrade: [0, Math.max(0.3, central)] };
     },
   },
