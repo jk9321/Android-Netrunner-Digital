@@ -16,6 +16,8 @@
  *   with cards hosted on Read-Write Share; the Madani boards (report-39, -40, -51) did not move.
  *   Untangle U5 V1 rewrote it once more: the tag punisher share over the one hidden-card pool moved 3 of 1,499 boards
  *   (report-34, -44), by at most 0.15%.
+ *   V1-2 rewrote it again: 452 of 1,499 boards moved (by at most 44%), the rig's access cards priced by accessWorth on the
+ *   agenda odds less the marks, by zone.
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */

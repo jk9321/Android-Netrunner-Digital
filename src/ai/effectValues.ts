@@ -1,4 +1,4 @@
-import { CardInstance, GameState, cardDef, getCardDefinition } from '../core';
+import { CardInstance, GameState, SideCode, cardDef, getCardDefinition } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
 import { assetRisk, turnsLeft } from './cardProfiles';
 import { PAYOUT_RISK } from './payoutRisk';
@@ -7,7 +7,9 @@ import { CARDS, advancePayloadOf, corpFormula, runnerFormula } from './cards';
 import { actingSide } from './synergy';
 import { CLICK, cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries } from './valueModel';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
+import { BLOCK, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
+import { onePool } from './hiddenPool';
+import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
 import { REZ_NOW_SHARE, rezBudget } from './iceValues';
 
@@ -85,7 +87,7 @@ export const virusWait = (): number => VIRUS_WAIT;
 export function conduitCounterWorth(state: GameState): number {
   let runsLeft = 0;
   for (let t = 1; t < Math.max(2, turnsLeft(state)); t++) runsLeft += PACE.runs * PACE.conduitRdShare * runSuccess(state, 'rd') * LOCKDOWN ** (t - 1);
-  return accessWorth(state) * Math.min(4, runsLeft) * VIRUS_WAIT;
+  return accessWorth(state, 'rd') * Math.min(4, runsLeft) * VIRUS_WAIT;
 }
 
 /** A memory unit: room for one more program. */
@@ -258,8 +260,21 @@ export const lock = (): number => LOCKDOWN;
  * Chance a Corp card the Runner hasn't seen is an agenda, and the points of a typical agenda (decklist). `unseen`: the
  * count the odds divide by, which the trap share of a central access divides by too (runs.ts centralTraps, R-181).
  */
-export function agendaOdds(state: GameState): { odds: number; points: number; onSteal: number[]; unseen: number } {
-  return memo(state, 'agendaOdds', () => countAgendaOdds(state));
+/**
+ * An unseen Corp card's agenda odds, as `viewer` sees it (untangle U5 V1, rev 1 S2: the viewer is passed, never read from
+ * the pricing frame). The Runner's: the decklist count (countAgendaOdds) less the cards the engine's marks hold certain in
+ * a hidden zone (the one hidden-card pool's `removed`, hiddenPool.ts: tracker R-98, R-178; rules 10.2.2b, 1.12.3), so a
+ * known agenda in HQ or a marked R&D card is not counted again among the unseen. The Corp's: today's count until V1-3.
+ */
+export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odds: number; points: number; onSteal: number[]; unseen: number } {
+  return memo(state, `agendaOdds:${viewer}`, () => {
+    const own = countAgendaOdds(state);
+    if (viewer === 'corp') return own;
+    const { removed } = onePool(state, 'runner');
+    const unseen = Math.max(0, own.unseen - removed.length);
+    const left = Math.max(0, own.odds * own.unseen - removed.filter(c => getCardDefinition(c).type_code === 'agenda').length);
+    return { ...own, odds: unseen > 0 ? left / unseen : 0, unseen };
+  });
 }
 
 /** Net or meat damage an agenda does to the Runner when stolen ("When this agenda is scored or stolen, do 2 net damage": Fujii Asset Retrieval). */
@@ -329,10 +344,25 @@ function countAgendaOdds(state: GameState): { odds: number; points: number; onSt
   return { odds: unseen > 0 ? Math.max(0, left) / unseen : 0, points, onSteal, unseen: Math.max(0, unseen) };
 }
 
-/** Worth to the Runner of one more random access to an unseen Corp card. */
-export function accessWorth(state: GameState): number {
-  const { odds, points } = agendaOdds(state);
-  return odds * pointGain(state.runner.score, points);
+/**
+ * Worth to the Runner of one more random access in `zone`, as `viewer` sees it (untangle U5 V1, rev 1 S1): the agenda odds
+ * with the cards the Runner surely knows there added back, as serverWorth prices them: HQ through hqAgendaOdds' sure cards,
+ * R&D through the marks still certain (certainRdMarks; rules 10.2.2b, 1.12.3), 'any' (a card of HQ or R&D, or a central
+ * not yet chosen) on the pool's odds alone. The Corp's view reads its own odds whatever the zone.
+ */
+export function accessWorth(state: GameState, zone: 'hq' | 'rd' | 'any', viewer: SideCode = 'runner'): number {
+  const { odds, points } = agendaOdds(state, viewer);
+  const at = viewer === 'corp' || zone === 'any' ? odds : zone === 'hq' ? hqAgendaOdds(state, odds) : rdAgendaOddsKnown(state, odds);
+  return at * pointGain(state.runner.score, points);
+}
+
+/** One random R&D access's agenda odds, the marks still certain counted as what they are and the rest at `odds`. */
+function rdAgendaOddsKnown(state: GameState, odds: number): number {
+  const size = state.corp.rd.length;
+  if (size === 0) return odds;
+  const marks = certainRdMarks(state);
+  const agendas = marks.filter(e => getCardDefinition(e.code).type_code === 'agenda').length;
+  return (agendas + Math.max(0, size - marks.length) * odds) / size;
 }
 
 /**

@@ -195,7 +195,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     value: { rig: 2.5 },
     // One more HQ access the first time each turn, on a successful HQ run
     runner: state => {
-      return perTurn(state, PACE.runs * PACE.hqShare * runSuccess(state, 'hq') * accessWorth(state), 'runner', 0, Infinity, 1, lock());
+      return perTurn(state, PACE.runs * PACE.hqShare * runSuccess(state, 'hq') * accessWorth(state, 'hq'), 'runner', 0, Infinity, 1, lock());
     },
   },
   // Pennyshaver
@@ -281,7 +281,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       for (let t = 1; t < turnsLeft(state); t++) {
         let later = 0;
         for (let u = t + 1; u <= turnsLeft(state); u++) later += success(u);
-        value += success(t) * accessWorth(state) * Math.min(4, later) * VIRUS_WAIT ** t;
+        value += success(t) * accessWorth(state, 'rd') * Math.min(4, later) * VIRUS_WAIT ** t;
       }
       return value;
     },
@@ -419,7 +419,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     // Pay 2 and 2 cards from HQ to end a run; worth it on a server holding an agenda
     corp: (state, _code, { agenda, card }) => {
       const use = 2 + 2 * card;
-      return { keep: 0.5 * agenda - use, upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state) - use)] };
+      return { keep: 0.5 * agenda - use, upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state, 'any') - use)] };
     },
   },
   // NBN: Reality Plus

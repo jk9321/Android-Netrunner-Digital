@@ -30,6 +30,8 @@ export interface HiddenPool {
   codes: string[];
   /** Facedown installed ice in `codes`: ice by its position, so out of an unseen central card's odds. */
   hiddenIce: number;
+  /** The codes the engine's marks took out (Runner: surely in facedown Archives, HQ or R&D; none for the Corp). */
+  removed: string[];
   viewer: SideCode;
 }
 
@@ -63,18 +65,19 @@ export function sureHqCodes(state: GameState): string[] {
 
 function build(state: GameState, viewer: SideCode): HiddenPool {
   const corp = state.corp;
-  if (viewer === 'corp') return { codes: corp.rd.map(c => c.cardCode), hiddenIce: 0, viewer };
+  if (viewer === 'corp') return { codes: corp.rd.map(c => c.cardCode), hiddenIce: 0, removed: [], viewer };
   const servers = Object.values(corp.servers);
   const ice = servers.flatMap(s => s.ice.filter(hiddenFromRunner));
   const codes = [...corp.hq, ...corp.rd, ...corp.archives.faceDown, ...servers.flatMap(s => s.root.filter(hiddenFromRunner)), ...ice].map(c => c.cardCode);
+  const removed: string[] = [];
   const out = (code: string) => {
     const at = codes.indexOf(code);
-    if (at >= 0) codes.splice(at, 1);
+    if (at >= 0) removed.push(...codes.splice(at, 1));
   };
   for (const [code, n] of certainInArchives(state)) for (let i = 0; i < n; i++) out(code);
   for (const code of sureHqCodes(state)) out(code);
   for (const e of certainRdMarks(state)) out(e.code);
-  return { codes, hiddenIce: ice.length, viewer };
+  return { codes, hiddenIce: ice.length, removed, viewer };
 }
 
 // ------------------------------------------------------------------------------------------------ readings

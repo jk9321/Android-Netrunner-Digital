@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { cardDef, GameState } from '../src/core';
 import { revealInHand } from '../src/core/engine/helpers';
 import { serverValue } from '../src/ai/runs';
-import { agendaOdds } from '../src/ai/effectValues';
+import { accessWorth, agendaOdds } from '../src/ai/effectValues';
 import { rdAgendaOdds } from '../src/ai/corp/pools';
 import { asSide } from '../src/ai/pricing';
 import { newGame } from './helpers';
 import '../src/ai';
 
-// Untangle U5 step 0 pins (brief netrunner-ai/untangle/briefs/u5-shared-pools-count.md rev 0; RULE-PIN-HOLES). Each is
-// it.fails on beta: the pooled hidden-card odds keep cards the viewer surely knows the place of in "unseen" (tracker R-98,
+// Untangle U5 step 0 pins (brief netrunner-ai/untangle/briefs/u5-shared-pools-count.md rev 0; RULE-PIN-HOLES). Since V1-2
+// the first two pass (the marks out of agendaOdds); the Corp twin passes from V1-3. Each was it.fails on beta: the pooled hidden-card odds keep cards the viewer surely knows the place of in "unseen" (tracker R-98,
 // R-178). V1 (one pool of unseen cards: the decklist less what is open and what the engine's marks hold certain) turns
 // them into plain its. Rules 10.2.2a (hidden cards), 10.2.2b (a card seen in a hidden zone is known while surely there).
 
@@ -29,7 +29,7 @@ describe('U5 pins: cards surely in HQ leave the unseen pool', () => {
   // The audit's probe (tracker R-98, finding 3): a Runner that knows two agendas are in HQ priced an R&D access about 40%
   // too high, as if those two could still be in R&D. Its price must be no higher than the same board with the two agendas
   // gone from the game (the pool without them).
-  it.fails('a Runner that knows two agendas are in HQ prices an R&D access no higher than the pool without them', () => {
+  it('a Runner that knows two agendas are in HQ prices an R&D access no higher than the pool without them', () => {
     const { s: known, moved } = withHqAgendas(3, 2);
     expect(moved.length).toBe(2);
     revealInHand(known, 'corp', moved);
@@ -43,12 +43,25 @@ describe('U5 pins: cards surely in HQ leave the unseen pool', () => {
   });
 
   // R-178 (I83 red team F9): a card the Runner saw in HQ and that has not moved since is not unseen.
-  it.fails('a card surely in HQ is not in agendaOdds\' unseen pool', () => {
+  it('a card surely in HQ is not in agendaOdds\' unseen pool', () => {
     const seen = newGame(5);
     const card = seen.corp.hq.find(c => type(c) !== 'agenda')!;
     const before = agendaOdds(structuredClone(seen)).unseen;
     revealInHand(seen, 'corp', [card]);
     expect(agendaOdds(seen).unseen).toBe(before - 1);
+  });
+});
+
+describe('U5 V1-2 (rev 1 S1): accessWorth adds the known cards back by zone', () => {
+  // The red team's probe (adversarial/2026-12-01-u5v1/probes/p1-accessworth.ts): with the marks out of the pool, an HQ
+  // extra access read on the pool's odds alone would be worth less the more agendas the Runner knows are in HQ. By zone,
+  // HQ's sure agendas count as agendas (hqAgendaOdds, as serverWorth prices an HQ access).
+  it('an HQ extra access is worth no less when the Runner learns two agendas are in HQ', () => {
+    const { s, moved } = withHqAgendas(3, 2);
+    const blind = accessWorth(structuredClone(s), 'hq');
+    revealInHand(s, 'corp', moved);
+    expect(accessWorth(s, 'hq')).toBeGreaterThanOrEqual(blind);
+    expect(accessWorth(s, 'any')).toBeLessThan(accessWorth(s, 'hq'));
   });
 });
 

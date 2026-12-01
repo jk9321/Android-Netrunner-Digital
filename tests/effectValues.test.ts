@@ -129,7 +129,7 @@ describe('the last hand-set cards, priced by what they do (Jeff, 2026-10-28)', (
 
   it('Docklands Pass: an extra HQ access each turn it runs HQ', () => {
     const s = newGame();
-    expect(rig('30013', s)).toBeGreaterThan(PACE.runs * PACE.hqShare * accessWorth(s));
+    expect(rig('30013', s)).toBeGreaterThan(PACE.runs * PACE.hqShare * accessWorth(s, 'hq'));
     expect(rig('30013', late())).toBeLessThan(rig('30013', s));
   });
 

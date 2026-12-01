@@ -82,8 +82,8 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { rig: 2 },
     // Once a turn, a tag for an R&D breach past Archives' ice (and 1 more card at threat 3)
     runner: (state, code, card) => {
-      const extra = threat(state) >= 3 ? accessWorth(state) : 0;
-      return perTurn(state, optionalTerm(0.4 * runSuccess(state, 'archives') * (accessWorth(state) + extra - 0.5 * cardTag(state, code, false, card))), 'runner');
+      const extra = threat(state) >= 3 ? accessWorth(state, 'rd') : 0;
+      return perTurn(state, optionalTerm(0.4 * runSuccess(state, 'archives') * (accessWorth(state, 'rd') + extra - 0.5 * cardTag(state, code, false, card))), 'runner');
     },
     // A tag, then Archives breaches R&D instead (1 more card at threat 3)
     run: (state?: GameState): RunOptions => {
@@ -219,7 +219,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { runs: 1, rd: 1.5 } },
     value: { rig: 1.5 },
     // A click more for an R&D breach of 2 cards past HQ's ice, now and then
-    runner: state => perTurn(state, 0.3 * runSuccess(state, 'hq') * (2 * accessWorth(state) - CLICK), 'runner'),
+    runner: state => perTurn(state, 0.3 * runSuccess(state, 'hq') * (2 * accessWorth(state, 'rd') - CLICK), 'runner'),
     // An extra click, then HQ breaches R&D with 1 more card
     run: (state?: GameState): RunOptions => {
       return { breachAs: 'rd', extraAccesses: 1, successBonus: -(state ? runClick(state) : 1) };
@@ -330,7 +330,7 @@ export const LIBERATION: Record<string, CardAI> = {
     // A psi game on each successful run here: half the time the Runner only gets this card
     corp: (state, _code, { cost, agenda }) => {
       const remote = Math.max(0.3, 0.5 * 0.5 * agenda - cost);
-      const central = Math.max(0.3, perTurn(state, PACE.runs * 0.25 * 0.5 * accessWorth(state), 'corp') - cost);
+      const central = Math.max(0.3, perTurn(state, PACE.runs * 0.25 * 0.5 * accessWorth(state, 'any'), 'corp') - cost);
       return { keep: Math.max(remote, central), upgrade: [remote, central] };
     },
   },
@@ -532,7 +532,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { hq: 1, rd: 1 }, wants: { tags: 1.5 }, when: ['threat'] },
     value: { rig: 2 },
     // One more card on each HQ or R&D breach while tagged
-    runner: state => perTurn(state, PACE.runs * centralSuccess(state) * tagged(state) * accessWorth(state), 'runner', 0, Infinity, 1, lock()),
+    runner: state => perTurn(state, PACE.runs * centralSuccess(state) * tagged(state) * accessWorth(state, 'any'), 'runner', 0, Infinity, 1, lock()),
   },
   // Meeting of Minds
   '34076': {
@@ -559,7 +559,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { runs: 1, hq: 1 } },
     value: { rig: 1.5 },
     // A free HQ run each turn, with a bypass for 2 clicks
-    runner: state => perTurn(state, 0.5 * runSuccess(state, 'hq') * accessWorth(state), 'runner', 0, Infinity, 1, lock()),
+    runner: state => perTurn(state, 0.5 * runSuccess(state, 'hq') * accessWorth(state, 'hq'), 'runner', 0, Infinity, 1, lock()),
     // "The first time you encounter a piece of ice during that run, you may spend [click][click] to bypass it."
     runFacts: { firstIce: { option: 'alarmClock', clicks: 2 } },
   },
@@ -692,7 +692,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { rd: 1 }, wants: { rd: 1 } },
     value: { rig: 2 },
     // One more R&D card when it breaches for 2 or more
-    runner: state => perTurn(state, PACE.runs * PACE.rdShare * runSuccess(state, 'rd') * 0.4 * accessWorth(state), 'runner', 0, Infinity, 1, lock()),
+    runner: state => perTurn(state, PACE.runs * PACE.rdShare * runSuccess(state, 'rd') * 0.4 * accessWorth(state, 'rd'), 'runner', 0, Infinity, 1, lock()),
   },
   // Ashen Epilogue
   '34094': { synergy: { gives: { draw: 1.5 } } },
