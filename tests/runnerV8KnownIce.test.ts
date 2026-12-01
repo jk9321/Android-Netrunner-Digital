@@ -245,7 +245,7 @@ describe('V8 rev 1 (red team S2-S5, m1, m4)', () => {
   it('S5: Tread Lightly (rez costs +3, 6.9.1): a known Palisade (3) the Corp at 5 cannot rez on this run, so the run gets in; without it, not', () => {
     const s = board([{ code: PALISADE, known: true }], 5);
     const id = s.corp.servers['remote-9'].ice[0].instanceId;
-    const tread = honest(s, () => runLine(runnerDecisionView(s), 'remote-9', { rezTax: true }));
+    const tread = honest(s, () => runLine(runnerDecisionView(s), 'remote-9', { rezTax: 3 }));
     expect(tread.reaches).toBe(true);
     expect(rezSteps(tread.line, id)).toHaveLength(0);
     expect(ask(s).reaches).toBe(false);

@@ -1,4 +1,5 @@
-import { type CardInstance, cardDef, getCardScript } from '../../core';
+import { type CardInstance, getCardScript } from '../../core';
+import { isStealth } from '../../core/engine/cardEffects';
 
 /**
  * R-C1 CP1 fix round F3 (brief rc1-cp1-fix-round.md Rev 1 M6; red team finding 6): the one filter of which rig card's
@@ -14,5 +15,4 @@ export function runCreditKind(card: CardInstance): 'hosted' | 'stealth' | undefi
   if (isStealthCard(card)) return 'stealth';
   return getCardScript(card.cardCode)?.paysDuringRuns ? 'hosted' : undefined;
 }
-/** A Stealth card by its keyword: the one test the walk's sums and runner/cardCredits.ts runPayers read (R-146 review R3). */
-export const isStealthCard = (card: CardInstance): boolean => /stealth/i.test(cardDef(card).keywords ?? '');
+export const isStealthCard = isStealth; // the engine's own Stealth test, read by the walk's sums and runner/cardCredits.ts runPayers (R-146 R3; CP2 audit: one copy)
