@@ -95,7 +95,10 @@ if ([...deals, ...human].some(r => r.cnt)) {
   }
   // R143: the deals where a seam reader added a lost card's counters, and whether the deal changed
   for (const site of ['lost', 'removal']) {
-    const at = deals.filter(d => Object.keys(d.cnt?.branch ?? {}).some(k => k.startsWith(`${site}:`)));
+    const at = deals.filter(d => Object.keys(d.cnt?.branch ?? {}).some(k => k.startsWith(`${site}:`) || k.startsWith(`${site}.`)));
+    const codes = {};
+    for (const [k, n] of Object.entries(cnt.branch)) if (k.startsWith(`${site}.`)) codes[k.split(':')[0].slice(site.length + 1)] = (codes[k.split(':')[0].slice(site.length + 1)] ?? 0) + n;
+    if (Object.keys(codes).length) P(`  ${site} by card: ${Object.entries(codes).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ${n}`).join(', ')}`);
     if (at.length) P(`  ${site}: ${at.length} deals (${at.filter(d => d.changed?.length || d.diff).length} changed; ${at.filter(d => d.holds && !d.holds.length).length} not holding a listed card): ${at.slice(0, 10).map(d => `${d.pool} ${d.seed}`).join(', ')}`);
   }
 }

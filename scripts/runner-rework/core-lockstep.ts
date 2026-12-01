@@ -54,7 +54,7 @@
  *               successful before its access); each deal's line carries `cnt` (base and branch)
  *   R143=1      (branch tree only, Part 1d's form) fire counts where a seam reader the fix moved adds a lost card's counters:
  *               `lost` (runner/walkWorth.ts endParts, a card the line loses with counters left) and `removal` (runs.ts, a
- *               bypass use that removes or trashes a card holding counters)
+ *               bypass use that removes or trashes a card holding counters); each key names the card's code (`lost.<code>:<scope>`)
  *   HOLDS=a,b   each deal's line carries `holds`: the listed card codes in the Runner's deck (1d's six)
  *   R179=1      (every tree) a planner line's second run begun (turnPlanner.ts runStarted with `ran` set), by class: `direct` (the
  *               row's own built board) or `prompt` (a server prompt's answer), with the clicks of the board the line stood on
@@ -116,12 +116,12 @@ const R143_PATCHES: Patch[] = [
   [
     'ai/runner/walkWorth.ts',
     "      lostCards += fx === undefined ? trashedCardCost(state) : fx + countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power');",
-    "      if (fx !== undefined && countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power') > 0) (globalThis as any).__lkCnt?.('lost');\n      lostCards += fx === undefined ? trashedCardCost(state) : fx + countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power');",
+    "      if (fx !== undefined && countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power') > 0) (globalThis as any).__lkCnt?.(`lost.${gone.cardCode}`);\n      lostCards += fx === undefined ? trashedCardCost(state) : fx + countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power');",
   ],
   [
     'ai/runs.ts',
     '    // Once a run or turn, or used up on use: one use; else as many as the counters pay for (Curupira: 3 a use)',
-    "    if (!counter && fx !== undefined && price !== fx) (globalThis as any).__lkCnt?.('removal');\n    // Once a run or turn, or used up on use: one use; else as many as the counters pay for (Curupira: 3 a use)",
+    "    if (!counter && fx !== undefined && price !== fx) (globalThis as any).__lkCnt?.(`removal.${card.cardCode}`);\n    // Once a run or turn, or used up on use: one use; else as many as the counters pay for (Curupira: 3 a use)",
   ],
 ];
 const R179 = process.env.R179 === '1';
