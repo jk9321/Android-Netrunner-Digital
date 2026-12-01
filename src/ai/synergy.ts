@@ -356,8 +356,11 @@ export const tuning = {
      *              pick before the 2 credits and the draw (untangle U-M D6, umirror/d6-trace.md); off: the chain answers
      *   untaianPick  PT Untaian's advancement by its own pick (prompts.ts untaianPick), covering for a placed trap counter's
      *              worth (placedCounterWorth), which the board value does not hold (U-M D20); off: the chain answers
+     *   assetCover   an econ asset the Corp's pick puts bare in a new or empty remote begins an asset line, the cheapest
+     *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it (Jeff's
+     *              report-39: bare econ assets trashed); off: untangle U-M commit 3's deletion (cf5b0d1f)
      */
-    corpDebts: { moneyStep: true, tagFirst: true, cohortTrash: true, untaianPick: true },
+    corpDebts: { moneyStep: true, tagFirst: true, cohortTrash: true, untaianPick: true, assetCover: true },
   },
 };
 

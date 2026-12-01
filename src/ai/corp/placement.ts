@@ -1,11 +1,12 @@
 import { CardInstance, GameAction, GameState, cardDef, rezCostOf } from '../../core';
 import { builtBoard } from '../boards';
-import { HeldLine, finishTurnStep, installedAgendas, isCorpMain, legalShape, lineHolds, sameAction, scoreInTwo, scoringRemote, uniqueByCode } from './lines';
-import { nextTurnCredits } from '../nextTurnMoney';
+import { HeldLine, TwoTurnLine, finishTurnStep, installedAgendas, isCorpMain, legalShape, lineHolds, sameAction, scoreInTwo, scoringRemote, uniqueByCode } from './lines';
+import { knownIncome, nextTurnCredits } from '../nextTurnMoney';
 import { ScoreLine, keepsScore } from '../winNow';
 import { plan } from '../pricing';
 import { note, tally } from '../diagnostics';
 import { withIceInstalled } from '../board';
+import { profileOf } from '../cardProfiles';
 import { serverHold } from './hold';
 import { lineKeep, rezMoney } from './rezMoney';
 import { centralStake, stake } from './pools';
@@ -16,17 +17,19 @@ import { freeRezTargets } from '../freeRez';
  * Owner: where a card goes (Step 4 Stage A, spec-step4-corp-core.md 1.8; registry row "placement").
  *
  * Stage B4 moved the rule bodies here (countedScore.ts is gone): the counted two-turn line (scoreInTwoPick, Q5 in
- * corp/core.ts) and the placement rules (the asset line, assetCover, went in untangle U-M commit 3). Since Stage C every install candidate of the order
+ * corp/core.ts), the asset line (assetCover) and the placement rules. Since Stage C every install candidate of the order
  * (corp/candidates.ts) is already at place's server, so nothing rewrites a pick afterwards; Stage D3 routes the install
  * prompts here. `place(state, card, ctx)[0]` is where the Corp's install of `card` goes when `ctx.from` is proposed:
  *   0. a counted score this turn (scoreNowPlan): the pick stands while it keeps the score (keepsScore), else the score's
  *      line takes the click;
-  *   1. a counted line (scoreInTwoPick): a score line's step that installs this card places it where the line goes; a held agenda line, or a line step with another card, leaves the click
+ *   1. a counted line (scoreInTwoPick): an asset line (assetCover: the cheapest ice from HQ in front
+ *      of the asset, or the asset into an iced remote that waits) places the asset; a score line's step that installs
+ *      this card places it where the line goes; a held agenda line, or a line step with another card, leaves the click
  *      to the line (no rewrite: today's rewriters are skipped while a line holds);
  *   2. central ice (centralIce): ice for a remote goes to a central with no ice first;
  *   3. ice redirect (iceRedirect): remote ice goes to the scoring remote while it does not hold;
  *   4. asset partner (assetPartner): an asset or upgrade for a new remote goes to an iced remote with an open root,
- *      never the scoring remote reserved for an agenda (reservedForAgenda);
+ *      never the scoring remote reserved for an agenda (reservedForAgenda, inside assetCover and assetPartner);
  *   5. ice no rule placed and that changes no count where it stands: the fallback (spec 1.8 ice rule 3, Stage C1);
  *   6. otherwise the proposal stands ('pick').
  * Rules 2 to 5 are proposers since untangle U-M commit 2 (R2.10): the candidates (placedInstalls) offer the unmoved
@@ -44,13 +47,15 @@ const serverOf = (s: GameState, id: string): string | undefined =>
 type ServerLike = GameState['corp']['servers'][string];
 
 
-export type PlacementReason = 'pick' | 'fallback' | 'scoreLine' | 'centralIce' | 'iceRedirect' | 'assetPartner';
+export type PlacementReason = 'pick' | 'fallback' | 'scoreLine' | 'assetCover' | 'centralIce' | 'iceRedirect' | 'assetPartner';
 
 export interface Placement {
   /** A server id, or 'new' for a new remote. */
   server: string;
   /** Cards trashed first from the server (rule 8.5.6a; the ranking's withDeadIceTrashed). */
   trash?: string[];
+  /** A card installed first, in front of this one (assetCover: the ice from HQ). */
+  pairWith?: string;
   reason: PlacementReason;
 }
 
@@ -85,8 +90,14 @@ export function place(state: GameState, card: CardInstance, ctx: PlaceContext): 
   const two = scoreInTwoPick(state, from, held);
   const line = two.held && two.held.game === state.id ? two.held : null;
   if (two.action !== from) {
-    // A counted line whose step installs this card: a two-turn score line (its ice in front of the agenda, or the agenda)
-    if (isInstall(two.action) && two.action.cardInstanceId === card.instanceId) return [placementOf(two.action, 'scoreLine')];
+    // A counted line whose step installs this card: a two-turn score line (its ice in front of the agenda, or the
+    // agenda itself), or a held asset line's next step (the asset where its iced remote waits)
+    if (isInstall(two.action) && two.action.cardInstanceId === card.instanceId) return [placementOf(two.action, line?.line.kind === 'asset' ? 'assetCover' : 'scoreLine')];
+    // An asset line begun on this pick: its first step installs the ice in front, or the asset where an iced remote waits
+    if (line?.line.kind === 'asset' && line.line.agendaId === card.instanceId && !held) {
+      const server = line.line.server === 'new remote' ? 'new' : line.line.server;
+      return [{ server, ...(line.line.iceId ? { pairWith: line.line.iceId } : {}), reason: 'assetCover' }];
+    }
     return [];
   }
   if (line) return [placementOf(from, 'pick')];
@@ -181,9 +192,9 @@ export function placedInstall<A extends GameAction & { type: 'INSTALL_CARD' }>(f
   return { ...rest, ...at, ...(p.trash ? { trashFirst: p.trash } : {}) } as A;
 }
 
-/** The install action a placement stands for, for comparing with a played move. */
+/** The install action a placement stands for (its first step when it pairs an ice in front), for comparing with a played move. */
 export function placementAction(card: CardInstance, p: Placement): { cardInstanceId: string; server: string } {
-  return { cardInstanceId: card.instanceId, server: p.server };
+  return p.pairWith ? { cardInstanceId: p.pairWith, server: p.server } : { cardInstanceId: card.instanceId, server: p.server };
 }
 
 // ------------------------------------------------------------------------------------------- plan.scoreInTwo (C2)
@@ -221,21 +232,21 @@ export function scoreInTwoPick(state: GameState, pick: GameAction, held: HeldLin
 
 /**
  * Q5 before the look-ahead (Stage C, spec 1.3 authority point 2): the step a held or newly found two-turn score line
- * plays now, or null when the line (if any) has only spare clicks left or no line exists. Called on a copy of the held
- * line: corp/core.ts then
+ * plays now, or null when the line (if any) has only spare clicks left or no line exists. Asset lines are begun from
+ * the Corp's pick (assetCover reads it) and are not found here. Called on a copy of the held line: corp/core.ts then
  * plays the step through scoreInTwoPick, which keeps the line.
  */
 export function lineStep(state: GameState, held: HeldLine | null): GameAction | null {
   return twoTurn(state, null, held).action;
 }
 
-/** scoreInTwoPick's body; with no pick (lineStep), the spare clicks return null. */
+/** scoreInTwoPick's body; with no pick (lineStep), no asset line is begun and the spare clicks return null. */
 function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | null): { action: GameAction | null; held: HeldLine | null } {
   const quiet = !pick;
   const say = (a: 'scoreInTwo', b: 'dropped' | 'begun' | 'steps' | 'finished') => void (quiet || tally(a, b));
   if (!plan().scoreInTwo || !isCorpMain(state) || state.corp.clicks <= 0) return { action: pick, held: held && held.game === state.id ? held : null };
   let h = held && held.game === state.id && held.turn <= state.turnNumber ? held : null;
-  if (h && h.turn < state.turnNumber) {
+  if (h && h.turn < state.turnNumber && h.line.kind !== 'asset') {
     const step = finishTurnStep(state, h);
     if (step === 'done') {
       say('scoreInTwo', 'finished');
@@ -253,28 +264,32 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
       return { action: step, held: h };
     }
   }
+  // An asset line (plan.assetCover) is done once the asset is installed
+  if (h && h.line.kind === 'asset' && (h.turn < state.turnNumber || !state.corp.hq.some(c => c.instanceId === h!.line.agendaId))) h = null;
   if (h && h.turn === state.turnNumber && !state.corp.hq.some(c => c.instanceId === h!.line.agendaId) && !lineHolds(state, h.line.agendaId)) {
     say('scoreInTwo', 'dropped');
     h = null;
   }
   if (!h) {
-    // The asset line begun from the pick (assetCover, B7) went in untangle U-M commit 3: it rewrote the look-ahead's pick
-    const line = scoreInTwo(state);
+    // plan.corpDebts.assetCover: an L-48 debt since untangle U-M (off: as commit 3's deletion)
+    const line = scoreInTwo(state) ?? (pick && plan().corpDebts.assetCover ? assetCover(state, pick) : null);
     if (!line) return { action: pick, held: null };
     const card = installedAgendas(state).find(a => a.card.instanceId === line.agendaId)?.card;
     h = { game: state.id, turn: state.turnNumber, line, server: line.server === 'new remote' ? null : line.server, counters: card?.advancementCounters ?? 0 };
-    if (!quiet) {
+    if (!line.kind && !quiet) {
       say('scoreInTwo', 'begun');
       note(d => d.scoreInTwoLines.push({ turn: state.turnNumber, agendaId: line.agendaId, form: line.form }));
     }
   }
+  // scoreInTwo diagnostics count agenda lines only: an asset line's agendaId names an asset (assetCover counts those)
+  const agendaLine = !h.line.kind;
   const step = startTurnStep(state, h);
   if (step === 'drop') {
-    say('scoreInTwo', 'dropped');
+    if (agendaLine) say('scoreInTwo', 'dropped');
     return { action: pick, held: null };
   }
   if (step) {
-    if (pick && !sameAction(pick, step as unknown as Record<string, unknown>)) say('scoreInTwo', 'steps');
+    if (agendaLine && pick && !sameAction(pick, step as unknown as Record<string, unknown>)) say('scoreInTwo', 'steps');
     return { action: step, held: h };
   }
   // The spare clicks: the Corp's pick, as picked (the veto, a credit when the pick broke the line's hold, went in untangle
@@ -288,7 +303,7 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
  * holding rez is the question asked here, so it is not also kept; bundle P fix 1, AI-SCORING-SHORT-DOUBLE-COUNT); null
  * when it holds or there is none. The double count is removed, the count is not exact: the Runner's clicks and credits
  * shared between this remote and the other staked servers are not one joint question here (red team M1). Readers:
- * iceRedirect and iceCount (the scoring remote's `scoring` flag, read by the order's ice lines).
+ * iceRedirect, assetCover's gate, and iceCount (the scoring remote's `scoring` flag, read by the order's ice lines).
  */
 export function scoringShort(state: GameState): ServerLike | null {
   const scoring = scoringRemote(state);
@@ -359,13 +374,59 @@ export function reservedForAgenda(state: GameState): ServerLike | null {
 }
 
 /**
+ * plan.assetCover (asset cover step 2, redesign/spec-asset-cover.md, form A): the Corp's own pick installs an econ asset
+ * (its card entry's profile pays credits, when the turn begins or for a click, and loads more than its rez cost) on a
+ * remote with no ice. This is Jeff's rule with a counted affordability check, not a hold count: a deterministic hold
+ * count cannot express what his games show (an unknown ice is a risk to the Runner, not a known price). As Runner
+ * against the AI Corp he trashed 9 of its 17 bare econ assets and 0 of its 2 iced ones, paying 1-3 credits each (2.6.1)
+ * against up to 15 left on them; Jeff 2026-11-12: "I trash unused regoliths regularly against the AI. Usually because
+ * they are easy to get to", and as Corp he puts them behind ice, "not my best ICE". So the line is
+ * the cheapest ice from HQ (rez cost, then install cost, 8.5.11a) in front first, then the asset ('install+ice'),
+ * counted for affordability only: 2 clicks, the ice's install cost, and after it the asset's rez on the next turn
+ * (5.6.1b, 5.6.2a) out of what the Corp ends on plus its known income. Not the ice's rez too (3.4.3a): with it the line
+ * began on 1 of 22 econ installs in 12 deals, without it on 3 (asset-cover-fires.ts); an ice the Corp cannot rez
+ * deters a human Runner, not ours. Not a hold count: one ice that a rigged Runner breaks for 1-3 credits never holds by holdCost, and that arm
+ * fired 0 times in 12 deals. On the pick's own place (a new remote, or its remote; one asset per root, 3.3.1), never
+ * the scoring remote. While an agenda waits in HQ and the scoring remote does not hold (iceRedirect's count), the ice
+ * goes there and no line begins. No line: the pick stands. Null: no change.
+ */
+export function assetCover(state: GameState, pick: GameAction): TwoTurnLine | null {
+  if (pick.type !== 'INSTALL_CARD') return null;
+  const a = pick as GameAction & { cardInstanceId?: string; targetServerId?: string; asNewRemote?: boolean };
+  const asset = state.corp.hq.find(c => c.instanceId === a.cardInstanceId);
+  const p = asset && typeOf(asset) === 'asset' ? profileOf(asset.cardCode) : undefined;
+  const rezCost = asset ? (cardDef(asset).cost ?? 0) : 0;
+  if (!asset || !p || p.pay <= 0 || p.load <= rezCost) return null;
+  tally('assetCover', 'asked');
+  const target = a.asNewRemote ? null : a.targetServerId ? state.corp.servers[a.targetServerId] : null;
+  const scoring = scoringRemote(state);
+  if (target && (!target.isRemote || target.ice.length > 0 || target.id === scoring?.id)) return (tally('assetCover', 'iced'), null);
+  const income = knownIncome(state);
+  const line = (server: string, form: TwoTurnLine['form'], ice?: { id: string; rez: number }): TwoTurnLine => ({ kind: 'asset', agenda: cardDef(asset).title, agendaId: asset.instanceId, server, form, ...(ice ? { iceId: ice.id } : {}), advanceNow: 0, advanceNext: 0, rez: ice?.rez ?? 0 });
+  // assetPartner's econ case: an iced remote waiting with an open root (3.3.1) takes the asset, one click; not the
+  // scoring remote while an agenda waits in HQ
+  const reserved = reservedForAgenda(state);
+  const waiting = remotes(state).find(v => v.ice.length > 0 && !v.root.some(c => isAgenda(c) || typeOf(c) === 'asset') && v.id !== reserved?.id);
+  if (waiting && state.corp.credits + (state.corp.clicks - 1) + income >= rezCost) return line(waiting.id, 'install');
+  if (reserved && scoringShort(state)) return (tally('assetCover', 'scoringShort'), null);
+  if (state.corp.clicks < 2) return (tally('assetCover', 'clicks'), null);
+  const end = state.corp.credits + (state.corp.clicks - 2);
+  const all = uniqueByCode(state.corp.hq.filter(c => typeOf(c) === 'ice')).map(c => ({ c, rez: rezCostOf(state, c) }));
+  if (!all.length) return (tally('assetCover', 'noIce'), null);
+  if (end + income < rezCost) return (tally('assetCover', 'rezMoney'), null);
+  const ice = all.sort((x, y) => x.rez - y.rez)[0];
+  tally('assetCover', 'begun');
+  return line(target ? target.id : 'new remote', 'install+ice', { id: ice.c.instanceId, rez: ice.rez });
+}
+
+/**
  * plan.assetPartner (asset cover alternative; Claude's play test round 2, 2026-11-12: six times in two games the Corp had
  * a remote with 2-3 ice and an empty root and put Humanoid Resources, Clearinghouse and Spin Doctor into new bare
  * remotes, and the Runner trashed them): the Corp's own pick installs an asset or an upgrade on a new remote, and a
  * remote with ice and no agenda or asset in its root waits (one agenda or asset per root, 3.3.1; any number of upgrades,
  * 3.6.2); then the card goes there instead, the one with the most ice. Never the scoring remote
  * while an agenda waits in HQ. A pure redirect: no click or credit more (installing in a remote costs nothing for a
- * root card, 8.5.11a counts ice only). Null: no change.
+ * root card, 8.5.11a counts ice only). Econ assets take the same move in assetCover, ahead of a cover pair. Null: no change.
  */
 export function assetPartner(state: GameState, pick: GameAction): GameAction | null {
   if (!isCorpMain(state) || pick.type !== 'INSTALL_CARD' || !(pick as { asNewRemote?: boolean }).asNewRemote) return null;
