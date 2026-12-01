@@ -511,11 +511,11 @@ describe('AI code health (audit guards)', () => {
       },
       // R-10d's toll formula, for the two readers above
       approachCost: { 'runs.ts#accessCredits': HELPER('accessCredits'), 'runs.ts#creditsAhead': HELPER('creditsAhead') },
-      // R-149: the rest of a run once the breach has begun, and past the run term's bound
+      // R-149: the rest of a run once the breach has begun (R-C2 Part 1a: the 0.8 past the run term's bound is gone; the
+      // walk's own `past` value there, counted as inRunStats.deep; prompts.ts's sibling 0.8 stays, its own tracker line)
       runRestWorth: {
         'prompts.ts#scoreOutcome': 'the breach begun (no ice ahead; R-149)',
-        'runner/inRun.ts#rest': 'the breach begun, or past the last ice (no ice ahead; R-149)',
-        'runner/inRun.ts#today': "past the run term's bound (DEPTH, MAX_ANSWERS): counted (inRunStats.deep, bar 6; R-149)",
+        'runner/inRun.ts#rest': "the breach begun, or past the last ice (no ice ahead), or past the run term's bound (DEPTH, MAX_ANSWERS: counted, inRunStats.deep; R-149)",
       },
       runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth') },
       // U7: the Corp's rez model reads the Runner's bypasses through bypassesAhead
