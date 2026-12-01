@@ -132,27 +132,8 @@ describe('synergy nudges', () => {
   });
 });
 
-describe('dividends', () => {
-  it('the Corp advances a Dividends agenda past its cost before scoring it', () => {
-    const state = newGame();
-    const s = structuredClone(state);
-    const agenda = createCardInstance(s, '35059'); // Embedded Reporting: 3 to score, Dividends 2
-    agenda.advancementCounters = 3;
-    const ice = createCardInstance(s, '30072');
-    ice.isRezzed = true;
-    s.corp.servers['remote-9'] = { id: 'remote-9', name: 'Server 9', isRemote: true, ice: [ice], root: [agenda] };
-    s.corp.credits = 10;
-    s.corp.clicks = 2;
-    // Centrals already iced, so their first ice doesn't come first (centralsFirst)
-    for (const id of ['rd', 'hq']) s.corp.servers[id].ice.push(createCardInstance(s, '30072'));
-    // The one-step rule (the turn planner instead weighs the counters by what they do: Embedded Reporting's by the operations in R&D)
-    const ai = new HeuristicCorpAI({ planner: false });
-    const first = ai.chooseAction(s);
-    expect(first).toMatchObject({ type: 'ADVANCE_CARD', cardInstanceId: agenda.instanceId });
-    // The synergy: false half ("without the deck-aware AI it scores straight away") compared the ranking with its own
-    // flag off; the order does not read the flag (Step 4 Stage C7)
-  });
-});
+// 'dividends' (the Corp advances a Dividends agenda past its cost before scoring it, the one-step order's overAdvance wait):
+// deleted with the rule in untangle U-M commit 1 (C2, quiet in the fire count); the look-ahead prices the counters
 
 describe('trap caution', () => {
   // Every trap the Corp still has hidden (HQ, R&D, facedown in Archives, installed facedown)

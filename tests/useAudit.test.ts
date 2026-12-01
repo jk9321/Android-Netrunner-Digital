@@ -28,6 +28,10 @@ export const PRICED_ELSEWHERE: Record<string, string> = {
   '35025': 'Illumination: its installs after the run are priced by its card plan (cardPlans.ts)',
   '30050': 'Anoetic Void: the Corp rezzes upgrades in runs by what they do there (corpAI decideRez, upgradeValue); its code only appeared in the old rez table, deleted 2026-11-06',
   '35056': 'Mitra Aman: rezzed by its worth once rezzed (corpAI rezScore, rezzedWorth); its code only appeared in the old rez table, deleted 2026-11-06',
+  // Untangle U-M commit 1: their prompt blocks in prompts.ts were deleted (quiet in the fire count); the chain's scoredAnswer
+  // tries each answer and prices the result
+  '34097': "Lightning Laboratory: its run-begins rez prompt is answered by scoredAnswer (each answer simulated and priced)",
+  '34098': "Warm Reception: its derez is its own turn-start prompt, answered by scoredAnswer (each answer simulated and priced)",
 };
 
 /** Cards that still need run logic (the backlog, 2026-11-05). Remove a card once it has it; never add one. */

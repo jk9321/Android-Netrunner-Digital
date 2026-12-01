@@ -30,6 +30,7 @@ import { corpCandidates } from '../src/ai/corp/candidates';
 import { place, reservedForAgenda, scoringShort } from '../src/ai/corp/placement';
 import { iceCreditNeed } from '../src/ai/runs';
 import { asSide } from '../src/ai/pricing';
+import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { inDecision } from '../src/ai/handValues';
 import { oracleGetsIn } from '../scripts/stage-d/hold-oracle';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, setIdentity, startRunnerTurn } from './helpers';
@@ -488,6 +489,16 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     getLegalActions(s, 'corp').filter(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === id) as (GameAction & { type: 'INSTALL_CARD'; targetServerId?: string; asNewRemote?: boolean })[];
   const dest = (a: GameAction) => ((a as { asNewRemote?: boolean }).asNewRemote ? 'new' : (a as { targetServerId?: string }).targetServerId);
   const ofCard = (s: GameState, id: string) => candidates(s).filter(c => (c.action as { cardInstanceId?: string }).cardInstanceId === id);
+  /** With plan.corpDebts.placementRules off (untangle U-M commit 2's deletion). */
+  const rulesOff = (f: () => void) => {
+    const was = tuning.plan;
+    try {
+      applyPlanOff('corpDebts.placementRules');
+      f();
+    } finally {
+      tuning.plan = was;
+    }
+  };
 
   // AI-SCORING-SHORT-DOUBLE-COUNT. scoringShort (corp/placement.ts) takes lineKeep (rezMoney's keep, which already holds
   // the scoring remote's own rez when an agenda sits in its root) off the money the Corp asks serverHold with, so the
@@ -530,6 +541,8 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
   // puts the asset on the iced remote and the candidate (and so the look-ahead's play of it) is a new remote. Regolith
   // Mining License in HQ; remote-1 a rezzed Palisade, empty root; no agenda in HQ; Corp 5 and 3 clicks.
   // Fixed by bundle P fix 2 (the waiting form's candidate is the install place gives; tests/placementWiring.test.ts)
+  // Untangle U-M: assetCover kept as the L-48 debt plan.corpDebts.assetCover (Jeff's report-39); the waiting remote is its
+  // placement, the destination alone under plan.corpDebts.placementRules
   it('asset cover, the waiting remote: the candidate installs Regolith where place says (remote-1)', { timeout: T }, () => {
     const s = board(st => {
       installIceForTest(st, C.PALISADE, 'remote-1', true);
@@ -551,11 +564,11 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     expect(ofCard(s, reg.instanceId).map(c => dest(c.action))).toEqual(['new']);
   });
 
-  // AI-PLACED-INSTALLS-DROPS-SERVERS: NO failing pin. Today's behaviour is the approved order of authority (spec 1.3,
-  // point 3, Jeff 2026-11-10: "when a counted placement rule applies, place returns one destination and the planner is
-  // not shown the same card at another"). This states it on the report's two boards; a change is Jeff's decision after a
-  // count (coordinator-check.md, claim 1).
-  it("placed installs today: one destination where a counted rule applies (the report's two boards)", { timeout: T }, () => {
+  // AI-PLACED-INSTALLS-DROPS-SERVERS: spec 1.3 point 3 (Jeff 2026-11-10: "when a counted placement rule applies, place
+  // returns one destination"). Jeff's R2.10 (2026-11-30: a rule that picks over the look-ahead is deleted or listed):
+  // untangle U-M commit 2 deleted it ("proposals kept"), its fail split kept it as the L-48 debt
+  // plan.corpDebts.placementRules (on: one destination; off: the rule's destination and each install it moved).
+  it("placed installs: one destination where a counted rule applies; placementRules off, the installs it moved too (the report's two boards)", { timeout: T }, () => {
     // (1) Palisades on HQ, R&D and remote-1 (rezzed); Offworld Office and Whitespace in HQ; the Runner with Cleaver and 6:
     // remote-1 is the scoring remote and short, so the ice redirect sends Whitespace there and HQ/R&D ice is not offered
     const a = board(st => {
@@ -569,6 +582,10 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     expect(installs(a, ws.instanceId).map(dest)).toEqual(['new', 'hq', 'rd', 'archives', 'remote-1']);
     expect(inCorp(a, () => scoringShort(a)?.id)).toBe('remote-1');
     expect(ofCard(a, ws.instanceId).map(c => [dest(c.action), c.line])).toEqual([['remote-1', 2]]);
+    rulesOff(() => {
+      expect(ofCard(a, ws.instanceId).map(c => [dest(c.action), c.line])).toContainEqual(['remote-1', 2]);
+      expect(ofCard(a, ws.instanceId).map(c => dest(c.action)).sort()).toEqual(['archives', 'hq', 'new', 'rd', 'remote-1']);
+    });
     // (2) Send a Message behind two rezzed Palisades on remote-1, a rezzed Palisade on an empty remote-2, Manegarm
     // Skunkworks in HQ, Corp 0 credits (with money the Corp's counted line advances Send a Message and place offers no
     // install of the upgrade at all): the asset partner sends it to remote-2 and no other server is offered
@@ -582,5 +599,21 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     const mg = toHq(b, C.MANEGARM);
     expect(installs(b, mg.instanceId).map(dest)).toEqual(['new', 'hq', 'rd', 'archives', 'remote-1', 'remote-2']);
     expect(ofCard(b, mg.instanceId).map(c => dest(c.action))).toEqual(['remote-2']);
+    rulesOff(() => expect(ofCard(b, mg.instanceId).map(c => dest(c.action)).sort()).toEqual(['archives', 'hq', 'new', 'rd', 'remote-1', 'remote-2']));
+  });
+
+  // B9 (plan.corpDebts.placementRules, an L-48 debt since untangle U-M's fail split): an agenda is not offered over an asset
+  // in a root (rule 8.5.6a: the install would trash it); off (U-M commit 2's deletion), it is offered and the look-ahead
+  // prices the loss. Regolith Mining License on remote-1 behind a rezzed Palisade; Offworld Office in HQ
+  it('B9: no agenda install over an asset in a root; placementRules off, it is offered', { timeout: T }, () => {
+    const s = board(st => {
+      installIceForTest(st, C.PALISADE, 'remote-1', true);
+      installCorpForTest(st, C.REGOLITH, 'remote-1');
+      st.corp.credits = 5;
+    });
+    const off = toHq(s, C.OFFWORLD);
+    expect(installs(s, off.instanceId).map(dest)).toContain('remote-1');
+    expect(ofCard(s, off.instanceId).map(c => dest(c.action))).not.toContain('remote-1');
+    rulesOff(() => expect(ofCard(s, off.instanceId).map(c => dest(c.action))).toContain('remote-1'));
   });
 });

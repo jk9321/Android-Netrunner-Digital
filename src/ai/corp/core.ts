@@ -46,7 +46,6 @@ export interface CorpContext {
   debug?: boolean;
 }
 
-export { isPettyCash } from './candidates';
 
 /**
  * ai-honest-corp-decision: the deciding Corp's decisions taken again on the real state (an answer not legal there, a
@@ -149,7 +148,7 @@ export function lineAsk(state: GameState, held: HeldLine | null, choose: (lineFi
   const later = !!heldLaterStep(state, held);
   const lineFirst = !later ? lineStep(state, held ? structuredClone(held) : null) : null;
   const chosen = choose(lineFirst, later);
-  const two = chosen ? scoreInTwoPick(state, chosen, held, false) : { action: null, held };
+  const two = chosen ? scoreInTwoPick(state, chosen, held) : { action: null, held };
   return { ...two, lineFirst, chosen, later };
 }
 
@@ -164,9 +163,8 @@ export function playoutLine(held: HeldLine | null, rank: (state: GameState, held
   let line = held;
   return {
     rank: (state: GameState) => rank(state, line),
-    // veto off (F146 commit 2, audit AI-U3DEL-FIRST-VETO-WORK): only the held line is kept, which the veto never changes;
-    // with it on, the spare-click check built the board and asked a hold walk on every playout, charged to U1w's cap
-    first: (state: GameState, action: GameAction) => void (line = unsunk(() => scoreInTwoPick(state, action, line, false)).held),
+    // Only the held line is kept (F146 commit 2 passed the veto off here; the veto itself went in untangle U-M commit 2)
+    first: (state: GameState, action: GameAction) => void (line = unsunk(() => scoreInTwoPick(state, action, line)).held),
     step(state: GameState, pick: GameAction | null): GameAction | null {
       if (pick?.type === 'SCORE_AGENDA') return (tally('playoutLine', 'scoreFirst'), pick);
       const two = unsunk(() => lineAsk(state, line, lineFirst => lineFirst ?? pick));

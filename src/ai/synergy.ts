@@ -40,8 +40,6 @@ export const tuning = {
   counter: { corp: 0, runner: 1 } as Record<SideCode, number>,
   /** Synergy when choosing which cards to keep in hand, per side. */
   keep: { corp: 0, runner: 1 } as Record<SideCode, number>,
-  /** Over-advance Dividends agendas. */
-  dividends: true,
   /** Runner: trap caution from the traps the Corp has shown. */
   wary: true,
   /** Corp: sell traps as agendas, and the naked-agenda reverse bluff. */
@@ -268,7 +266,8 @@ export const tuning = {
      * Counted scoring C2 (spec-counted-scoring.md; stage 0b's two-turn half measured +3.0 ± 1.8): a two-turn score the
      * counting check finds (countedScore.ts scoreInTwo: the server holds through the Runner's turn against its credits
      * and click credits, rules 3.4.3a, 6.9.2b-c) is held in the Corp agent's memory and played: its steps first, the
-     * spare clicks the Corp's own only while the line's rez money stays, the agenda finished next turn (1.17.3a, 5.2.6f).
+     * spare clicks the Corp's own (played as picked: the post-pick veto went in untangle U3-del and U-M commit 2), the
+     * agenda finished next turn (1.17.3a, 5.2.6f).
      * ON: +5.1 ± 1.9 paired (run 42786343982 vs 42784619451, games=3); both ON +7.2 ± 2.1 (run 42791327244); the
      * shipping pair at 10 games +2.8 ± 1.1 (run 42800495659 vs 42797275838; games 3-10 alone +1.4 ± 1.3).
      */
@@ -353,8 +352,21 @@ export const tuning = {
      *   tagFirst   with the Runner tagged, a resource trash first in the order is played over the look-ahead's pick,
      *              covering for the tag's price (a tag the Runner clears on its turn); off is its deletion arm, U3-del
      *              commit a31d1c7 (Jeff's report-22 trash lost; tagged trashes -6.6 SE, u3del/bar-1-3-lockstep-reads.md)
+     *   cohortTrash  Cohort Guidance's 'trash' with 2+ cards in HQ (prompts.ts), covering for the chain stopping at the HQ
+     *              pick before the 2 credits and the draw (untangle U-M D6, umirror/d6-trace.md); off: the chain answers
+     *   untaianPick  PT Untaian's advancement by its own pick (prompts.ts untaianPick), covering for a placed trap counter's
+     *              worth (placedCounterWorth), which the board value does not hold (U-M D20); off: the chain answers
+     *   placementRules  the placement rules as deciders (corp/candidates.ts placedInstalls, corp/placement.ts place):
+     *              the counted rule's destination alone (B0/B4), place's veto of a pick that breaks the held line's
+     *              hold (B2), no agenda over an agenda or asset in the root (B9); covering for where a placed card is
+     *              safe, which the look-ahead does not price (a culprit of the U-M fail split: its arm +2.0 ± 1.9 over the
+     *              tip, g3 + NRDB, undid the bioroid-remote and fruitless-HQ reads); off: untangle U-M commit 2's
+     *              deletion, every proposal offered. The re-test after a learned round may split it into B0/B4, B2, B9
+     *   assetCover   an econ asset the Corp's pick puts bare in a new or empty remote begins an asset line, the cheapest
+     *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it (Jeff's
+     *              report-39; Jeff kept it 2026-12-01 12:37Z, U-M split arm 3 +1.11 ± 1.14); off: U-M commit 3 (cf5b0d1f)
      */
-    corpDebts: { moneyStep: true, tagFirst: true },
+    corpDebts: { moneyStep: true, tagFirst: true, cohortTrash: true, untaianPick: true, placementRules: true, assetCover: true },
   },
 };
 

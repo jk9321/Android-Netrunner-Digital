@@ -50,9 +50,11 @@ describe('saved game', () => {
     expect(loaded.table).toEqual(table);
     expect(loaded.state).toEqual(JSON.parse(JSON.stringify(mid)));
 
-    // The reloaded game plays on identically to the one that never left memory
-    const a = playAIGame(mid, 150).state;
-    const b = playAIGame(loaded.state, 150).state;
+    // The reloaded game plays on identically to the one that never left memory. 60 steps on (150 before untangle U-M):
+    // under U-M's Corp this seed no longer ends on turn 6 (beta 502c98d: the Runner won 7-1), so 150 steps ran to turn 14
+    // on each copy (35 s alone, past 60 s under load); 60 steps still cover two more turns of both sides
+    const a = playAIGame(mid, 60).state;
+    const b = playAIGame(loaded.state, 60).state;
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
   }, 60_000); // the whole-turn planner plays out each turn
 

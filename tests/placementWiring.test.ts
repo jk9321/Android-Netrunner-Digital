@@ -21,13 +21,12 @@ import { GameRunner } from '../src/ai/playout';
 import { serverHold } from '../src/ai/corp/hold';
 import { lineKeep, rezMoney } from '../src/ai/corp/rezMoney';
 import { place, placedInstall, reservedForAgenda, scoreInTwoPick, scoringShort } from '../src/ai/corp/placement';
-import { corpCandidates, freeInstallTarget } from '../src/ai/corp/candidates';
-import { memo } from '../src/ai/valueModel';
+import { corpCandidates } from '../src/ai/corp/candidates';
 import { isEconAsset } from '../src/ai/cardValues';
 import { PW, pairBoards, pwBoard } from './fixtures/placement-wiring/boards';
 import { scoringRemote } from '../src/ai/corp/lines';
 import { nextTurnCredits } from '../src/ai/nextTurnMoney';
-import { asSide, frameKeys, withPricing } from '../src/ai/pricing';
+import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { installCorpForTest, installIceForTest } from './helpers';
 
@@ -202,7 +201,9 @@ describe('fix 2: the asset cover\'s waiting form, the candidate is the install t
     expect(old.held?.line.kind).toBe('asset');
   });
 
-  it('a board with an ice-pair placement has the same candidates, values and order as on the merge base', { timeout: T }, () => {
+  // Untangle U-M commit 2 ("proposals kept"): the merge base's candidates are all still offered with the same values, and the
+  // unmoved proposals of the rules that moved one are offered beside them (each a 'pick'), so the list is a superset
+  it('a board with an ice-pair placement keeps every candidate, value and key of the merge base', { timeout: T }, () => {
     const base = JSON.parse(readFileSync(new URL('./fixtures/placement-wiring/pair-candidates.json', import.meta.url), 'utf8'));
     for (const [name, make] of Object.entries(pairBoards)) {
       const s = make();
@@ -212,7 +213,9 @@ describe('fix 2: the asset cover\'s waiting form, the candidate is the install t
       expect(inCorp(s, () => place(s, reg, { from: fromNew, held: null }))[0].pairWith, name).toBeDefined();
       const now = candidatesOf(s).map(c => ({ action: c.action, line: c.line, behind: c.behind, keys: c.keys, card: c.card ?? null }));
       // compared as written (JSON: an infinite key is written null)
-      expect(JSON.parse(JSON.stringify(now)), name).toEqual(base[name]);
+      const written = JSON.parse(JSON.stringify(now));
+      for (const c of base[name]) expect(written, name).toContainEqual(c);
+      expect(written.length, name).toBeGreaterThanOrEqual(base[name].length);
     }
   });
 
@@ -244,21 +247,5 @@ describe('fix 2: the asset cover\'s waiting form, the candidate is the install t
   });
 });
 
-describe('fix 3: the free install order, once per position and pricing context (valueModel memo)', () => {
-  // Bug report #13's board (tests/synapseFreeInstall.test.ts): Synapse Global's free install prompt open, Doomscroll and
-  // Offworld Office in HQ
-  it('two pricing contexts asked of one state get two entries', { timeout: T }, () => {
-    const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/bug-report-13-synapse.json', import.meta.url), 'utf8'));
-    const doom = s.corp.hq.find(c => cardDef(c).title === 'Doomscroll')!;
-    const options = ['new', ...Object.keys(s.corp.servers)];
-    // F129: the key holds the frame's whole context, read where the order is asked
-    const cached = () => memo(s, `freeOrder:${options.join()}:${frameKeys().context}`, () => 'not cached' as unknown);
-    const a = inCorp(s, () => [freeInstallTarget(s, doom, options), cached()] as const);
-    const b = inCorp(s, () => withPricing({ planning: true }, () => [freeInstallTarget(s, doom, options), cached()] as const));
-    expect(Array.isArray(a[1]) && Array.isArray(b[1])).toBe(true);
-    expect(b[1]).not.toBe(a[1]);
-    expect(a[0]?.server).toBe('rd');
-    // Both entries stay: asked again in the first context, its own order
-    expect(inCorp(s, () => cached())).toBe(a[1]);
-  });
-});
+// fix 3 (the free install order's memo): deleted with the free install's port chain (untangle U-M commit 5, D7: the
+// chain answers Synapse Global's prompts, tests/synapseFreeInstall.test.ts)

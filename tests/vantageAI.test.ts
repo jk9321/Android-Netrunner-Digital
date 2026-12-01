@@ -7,23 +7,13 @@ import { runRank } from './helpers/pricing';
 import { perfectRecallTarget } from '../src/ai/corp/rez';
 import { bakerWantsFuel, boardPlansWorth } from '../src/ai/cardPlans';
 import { createAgent } from '../src/ai';
-import { giveCard, installIceForTest, installProgramForTest, newGame, play, run, runIntoFirstIce, runnerInstall, setIdentity, startRunnerTurn } from './helpers';
+import { giveCard, installIceForTest, installProgramForTest, newGame, run, runIntoFirstIce, runnerInstall, setIdentity, startRunnerTurn } from './helpers';
 
 const V = { caveat: '36032', corsair: '36004', methuselah: '36020', baker: '36015', ansel2: '36028', paywall: '36052', grubber: '36050' };
 const agendaWorth = (points: number) => ALL_CARDS.find(d => d.type_code === 'agenda' && d.agenda_points === points && d.pack_code === 'sg')!.code;
 const AGENDA_2 = agendaWorth(2);
 const AGENDA_3 = agendaWorth(3);
 const CHAIN_REACTION = '36001';
-
-function corpPlays(s: GameState, code: string, credits: number): GameState {
-  s.activePlayer = 'corp';
-  s.phase = 'corp_turn';
-  s.turnStep = null;
-  s.corp.clicks = 3;
-  const id = giveCard(s, 'corp', code);
-  s.corp.credits = credits;
-  return play(s, 'corp', id);
-}
 
 /** A stealth console holding `credits` hosted credits. */
 function methuselah(s: GameState, credits: number): void {
@@ -48,14 +38,8 @@ describe('AI with Vantage Point cards', () => {
     expect(meliesSide(s)).toBe(meliesSide(s));
   });
 
-  it('Caveat Emptor: takes 6 and a Runner click unless the Corp is nearly broke', () => {
-    let s = corpPlays(newGame(), V.caveat, 15);
-    let a = answerPrompt(s, 'corp');
-    expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && a.choice.optionId).toBe('six');
-    s = corpPlays(newGame(), V.caveat, 5);
-    a = answerPrompt(s, 'corp');
-    expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && a.choice.optionId).toBe('ten');
-  });
+  // Caveat Emptor's mode by the Corp's credits: deleted with its prompt block in untangle U-M commit 1 (D15, quiet in the
+  // fire count); scoredAnswer answers, its legal answer pinned in tests/umirrorQuiet.test.ts
 
   it('Corsair: plans on its -3 strength ability only with stealth credits to pay for it', () => {
     const s = newGame();
