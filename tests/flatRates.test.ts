@@ -21,12 +21,12 @@ describe('the last flat rates from the model (Jeff, 2026-10-28; plan.flatRates)'
 
   it('accesses are priced on the point clock: a point near the win is worth more', () => {
     let s = newGame();
-    const early = accessWorth(s);
+    const early = accessWorth(s, 'any');
     s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     s.runner.score = 5;
-    expect(accessWorth(s)).toBeGreaterThan(early);
+    expect(accessWorth(s, 'any')).toBeGreaterThan(early);
     const { odds, points } = agendaOdds(s);
-    expect(accessWorth(s)).toBeCloseTo(odds * pointGain(5, points));
+    expect(accessWorth(s, 'any')).toBeCloseTo(odds * pointGain(5, points));
     expect(pointGain(5, 1.5)).toBeCloseTo(15 + 0.5 * 15);
     expect(pointGain(0, 2)).toBe(pointValue(2));
   });

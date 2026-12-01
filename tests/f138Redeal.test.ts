@@ -82,8 +82,12 @@ describe('F138: a line\'s unseen draws are dealt with R&D in each reply sample',
     });
     // On beta 29fbe00 (U1c, before this commit) the draw line read -9.73 and the Kessleroid on HQ (which also draws) -6.78;
     // with the draws dealt again, 3.00 and 4.97 (the pick stays the Kessleroid on HQ, f136DeadPurge.test.ts)
+    // Untangle U5 V1-4 (rev 1 S3): the reply's Runner knows an agenda in HQ (35044) and now prices it at its own points, so
+    // every line reads about 4 lower (draw -1.07, the first click for a credit -1.07, the Kessleroid 2.51, still the pick).
+    // The bar is the draw line against the same click spent on a credit: the drawn card no longer decides it
     const drawLine = values.find(x => x.a.type === 'DRAW_CARD');
+    const creditLine = values.find(x => x.a.type === 'GAIN_CREDIT');
     expect(drawLine).toBeDefined();
-    expect(drawLine!.v).toBeGreaterThan(0);
+    expect(drawLine!.v).toBeGreaterThan(creditLine!.v - 1);
   }, 120000);
 });

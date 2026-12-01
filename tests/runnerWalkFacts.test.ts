@@ -225,6 +225,11 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   });
 
   // R-181 (CP2 F1) re-recorded honest-corp-planogram-3001's hq and rd: two Byte! hidden there, now priced in the centrals
+  // Untangle U5 V1-1 re-recorded 20 of 127: the trap and agenda odds over the one hidden-card pool, and a root card the
+  // Runner accessed (runnerKnows) read as known with no memory map passed (a known trap: 0; a known asset: its trash)
+  // V1-2 re-recorded 39: the agenda odds with the cards the engine's marks hold certain taken out (R-98, R-178)
+  // V1-4 re-recorded 3 HQ values by a float rounding only (hqAgendaWorth sums before it divides; 1e-16 apart)
+  // V1-5 (arm Ab) re-recorded 48: installed ice and open root cards out of the central agenda count
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);
@@ -440,6 +445,8 @@ describe('R-C1 W2: Knickknack O\'Brian\'s run-begin trash is the run\'s line (on
   // trashEcon (remote-2 and remote-6 at 0.060 over the credit click's 0.026); with it deleted both runs read -0.940 on the
   // board and the credit click is picked. The pin is the answer read from the held line, unchanged
   it('1471 T12 remote-2: the run was bought for the trash, so the trash is made (the card\'s answer made none, and the run bought nothing)', () => {
+    // Untangle U5 V1-5 (arm Ab): the central agenda count leaves installed ice out, so the pick is now an HQ run; the pin is
+    // the trash answer on the remote-2 run, read on the run's line as the board's pick would (holdRunLine)
     const { got } = answer('knick-1471-cataloguer.json', false);
     expect(got.choice).toEqual({ kind: 'effect_cards', cardInstanceIds: ['inst-77'] });
   });

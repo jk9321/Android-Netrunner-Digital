@@ -1,0 +1,105 @@
+deals 366 (dupes 0) errors 3 cuts 1 late 10 | ctl diff 0 / 4567 audits | copy diff 0 | gate 0 | swallowed 0 | maxRss 2972
+
+== all: 366 deals; decisions cMain 21963, cPrompt 6283, cRez 4882, cOther 3259, rMain 23844, rRun 28653, rPrompt 3826, rOff 56
+A    calls/game 339246 top 0.095 diff 0.399 |d| mean 0.0031 p90 0.01 | ms own 0.0084 pool 0.004 | moved/100: cMain 0.72 (136t/22l) cPrompt 0.06 (4t/0l) cRez 0 cOther 0.06 (2t/0l) rMain 0.88 (211t/0l) rRun 0.06 (17t/0l) rPrompt 0.16 (6t/0l) rOff 0 | max 0.88 -> own commit + strength arm
+     cont 380 picks, 197 deals: 18.97 ± 15.62 (ends 42; ends at 100: 1.84 ± 1.59)  | gate 0 | asked 42179 arm/Bp ms 0.767
+Ac   calls/game 339246 top 0.095 diff 0.481 |d| mean 0.0092 p90 0.03 | ms own 0.0084 pool 0.0019 | moved/100: cMain 1.33 (290t/2l) cPrompt 0.83 (52t/0l) cRez 0.02 (1t/0l) cOther 1.41 (46t/0l) rMain 0.88 (211t/0l) rRun 0.06 (17t/0l) rPrompt 0.16 (6t/0l) rOff 0 | max 1.41 -> own commit + strength arm
+     cont 483 picks, 216 deals: 19.41 ± 12.27 (ends 55; ends at 100: 1.65 ± 1.27)  | gate 0 | asked 53919 arm/Bp ms 0.774
+Ab   calls/game 339246 top 0.095 diff 0.993 |d| mean 0.0463 p90 0.1 | ms own 0.0084 pool 0.0049 | moved/100: cMain 3.87 (820t/29l) cPrompt 0.25 (16t/0l) cRez 0 cOther 0.09 (3t/0l) rMain 7.53 (1796t/0l) rRun 0.28 (80t/0l) rPrompt 2.01 (77t/0l) rOff 0 | max 7.53 -> own commit + strength arm
+     cont 1257 picks, 352 deals: 16.7 ± 6.89 (ends 96; ends at 100: 1.21 ± 0.65)  | gate 0 | asked 79658 arm/Bp ms 0.789
+Apts calls/game 339246 top 0.095 diff 0.657 |d| mean 0.0777 p90 0.21 | ms own 0.0084 pool 0.0086 | moved/100: cMain 0.44 (95t/2l) cPrompt 0.11 (7t/0l) cRez 0.02 (1t/0l) cOther 0 rMain 1.16 (277t/0l) rRun 0.09 (25t/0l) rPrompt 0.31 (12t/0l) rOff 0 | max 1.16 -> own commit + strength arm
+     cont 271 picks, 134 deals: -0.35 ± 18.13 (ends 33; ends at 100: 0.74 ± 1.88)  | gate 0 | asked 55636 arm/Bp ms 0.812
+H    calls/game 8115 top 0.061 diff 0.104 |d| mean 0.0034 p90 0.02 | ms own 0.4039 pool 0.2429 | moved/100: cMain 0.12 (8t/18l) cPrompt 0 cRez 0 cOther 0 rMain 0.1 (23t/0l) rRun 0.06 (18t/0l) rPrompt 0 rOff 0 | max 0.12 -> correctness move (lockstep only)
+     cont 67 picks, 49 deals: -6.49 ± 36.16 (ends 8; ends at 100: 2.64 ± 3.68)  | gate 0 | asked 6693 arm/Bp ms 0.728
+G    calls/game 13866 top 0.147 diff 0.47 |d| mean 0.0204 p90 0.06 | ms own 0.006 pool 0.0211 | moved/100: cMain 0.19 (39t/2l) cPrompt 0.06 (4t/0l) cRez 0.02 (1t/0l) cOther 0 rMain 0.16 (39t/0l) rRun 0.02 (7t/0l) rPrompt 0 rOff 0 | max 0.19 -> correctness move (lockstep only)
+     cont 85 picks, 50 deals: -24.86 ± 47.42 (ends 22; ends at 100: -3.86 ± 5.56)  | gate 0 | asked 20044 arm/Bp ms 0.762
+R    calls/game 14343 top 0.052 diff 0.084 |d| mean 0.0024 p90 0 | ms own 0.0004 pool 0.0106 | moved/100: cMain 0.08 (0t/17l) cPrompt 0 cRez 0 cOther 0 rMain 0.04 (10t/0l) rRun 0 rPrompt 0 rOff 0 | max 0.08 -> correctness move (lockstep only)
+     cont 27 picks, 21 deals: -1.05 ± 2.03 (ends 0; ends at 100: -1.05 ± 2.03)  | gate 0 | asked 4750 arm/Bp ms 0.72
+T    calls/game 35355 top 0.063 diff 0.015 |d| mean 0.0018 p90 0 | ms own 0.0004 pool 0.0085 | moved/100: cMain 0.02 (0t/4l) cPrompt 0 cRez 0 cOther 0 rMain 0.02 (5t/0l) rRun 0 rPrompt 0 rOff 0 | max 0.02 -> correctness move (lockstep only)
+     cont 9 picks, 5 deals: -203.93 ± 208.18 (ends 1; ends at 100: -23.93 ± 28.32)  | gate 0 | asked 2679 arm/Bp ms 0.765
+F    calls/game 0 top 0 diff 0 |d| mean 0 p90 null | ms own 0 pool 0 | moved/100: cMain 0 cPrompt 0 cRez 0 cOther 0 rMain 0 rRun 0 rPrompt 0 rOff 0 | max 0 -> correctness move (lockstep only)
+     cont 0 picks, 0 deals: null ± null (ends 0; ends at 100: null ± null)  | gate 0 | asked 1576 arm/Bp ms 0.748
+I    calls/game 5860 top 0.073 diff 0.168 |d| mean 0.0157 p90 0.08 | ms own 0.01 pool 0.0259 | moved/100: cMain 0.11 (2t/23l) cPrompt 0.03 (2t/0l) cRez 0.02 (1t/0l) cOther 0 rMain 0.2 (47t/0l) rRun 0 (1t/0l) rPrompt 0.05 (2t/0l) rOff 0 | max 0.2 -> correctness move (lockstep only)
+     cont 77 picks, 55 deals: 29.23 ± 37.73 (ends 9; ends at 100: 4.69 ± 4.22)  | gate 0 | asked 10616 arm/Bp ms 0.747
+P    calls/game 986 top 0.218 diff 0.004 |d| mean 0.0005 p90 0 | ms own 0.0014 pool 0.0133 | moved/100: cMain 0 cPrompt 0 cRez 0 cOther 0 rMain 0 rRun 0 rPrompt 0 rOff 0 | max 0 -> correctness move (lockstep only)
+     cont 0 picks, 0 deals: null ± null (ends 0; ends at 100: null ± null)  | gate 0 | asked 1519 arm/Bp ms 0.761
+V2   calls/game 7360 top 0.05 diff 0.622 |d| mean 0.1191 p90 0.34 | ms own 0.0038 pool 0.0118 | moved/100: cMain 0.28 (0t/62l) cPrompt 0 cRez 0 cOther 0 rMain 0.66 (157t/0l) rRun 0.07 (21t/0l) rPrompt 0 rOff 0 | max 0.66 -> own commit + strength arm
+     cont 218 picks, 117 deals: -35.55 ± 25.72 (ends 33; ends at 100: -2.22 ± 2.7)  | gate 0 | asked 16247 arm/Bp ms 0.75
+
+== batch: 221 deals; decisions cMain 14022, cPrompt 3162, cRez 3331, cOther 1552, rMain 15264, rRun 18240, rPrompt 2255, rOff 22
+A    calls/game 288164 top 0.097 diff 0.377 |d| mean 0.0029 p90 0.01 | ms own 0.0099 pool 0.0047 | moved/100: cMain 0.55 (66t/11l) cPrompt 0 cRez 0 cOther 0 rMain 0.75 (115t/0l) rRun 0.02 (3t/0l) rPrompt 0.09 (2t/0l) rOff 0 | max 0.75 -> own commit + strength arm
+     cont 189 picks, 100 deals: 2.25 ± 19.63 (ends 21; ends at 100: 0 ± 2.08)  | gate 0 | asked 24453 arm/Bp ms 0.781
+Ac   calls/game 288164 top 0.097 diff 0.472 |d| mean 0.0097 p90 0.03 | ms own 0.0099 pool 0.0019 | moved/100: cMain 0.91 (126t/1l) cPrompt 0.47 (15t/0l) cRez 0 cOther 0 rMain 0.75 (115t/0l) rRun 0.02 (3t/0l) rPrompt 0.09 (2t/0l) rOff 0 | max 0.91 -> own commit + strength arm
+     cont 232 picks, 109 deals: -7.1 ± 16.06 (ends 24; ends at 100: -1.02 ± 1.67)  | gate 0 | asked 32240 arm/Bp ms 0.786
+Ab   calls/game 288164 top 0.097 diff 0.994 |d| mean 0.0542 p90 0.12 | ms own 0.0099 pool 0.0049 | moved/100: cMain 3.86 (523t/18l) cPrompt 0.06 (2t/0l) cRez 0 cOther 0 rMain 8.01 (1222t/0l) rRun 0.19 (34t/0l) rPrompt 2.35 (53t/0l) rOff 0 | max 8.01 -> own commit + strength arm
+     cont 774 picks, 213 deals: 5.7 ± 8.18 (ends 56; ends at 100: 0.1 ± 0.83)  | gate 0 | asked 49996 arm/Bp ms 0.8
+Apts calls/game 288164 top 0.097 diff 0.665 |d| mean 0.0799 p90 0.23 | ms own 0.0099 pool 0.0087 | moved/100: cMain 0.38 (52t/1l) cPrompt 0.13 (4t/0l) cRez 0.03 (1t/0l) cOther 0 rMain 0.85 (129t/0l) rRun 0.09 (16t/0l) rPrompt 0.22 (5t/0l) rOff 0 | max 0.85 -> own commit + strength arm
+     cont 135 picks, 66 deals: 9.44 ± 22.79 (ends 12; ends at 100: 1.37 ± 2.44)  | gate 0 | asked 34637 arm/Bp ms 0.818
+H    calls/game 7397 top 0.065 diff 0.082 |d| mean 0.0033 p90 0 | ms own 0.4164 pool 0.2143 | moved/100: cMain 0.06 (4t/5l) cPrompt 0 cRez 0 cOther 0 rMain 0.06 (9t/0l) rRun 0.03 (6t/0l) rPrompt 0 rOff 0 | max 0.06 -> correctness move (lockstep only)
+     cont 24 picks, 20 deals: -40.97 ± 47.39 (ends 1; ends at 100: 4.03 ± 4.78)  | gate 0 | asked 3437 arm/Bp ms 0.741
+G    calls/game 12945 top 0.147 diff 0.495 |d| mean 0.0246 p90 0.08 | ms own 0.0057 pool 0.0205 | moved/100: cMain 0.19 (24t/2l) cPrompt 0.06 (2t/0l) cRez 0.03 (1t/0l) cOther 0 rMain 0.14 (22t/0l) rRun 0.02 (3t/0l) rPrompt 0 rOff 0 | max 0.19 -> correctness move (lockstep only)
+     cont 51 picks, 31 deals: 5.25 ± 50.56 (ends 13; ends at 100: 0.41 ± 5.57)  | gate 0 | asked 13103 arm/Bp ms 0.78
+R    calls/game 12909 top 0.05 diff 0.058 |d| mean 0.0026 p90 0 | ms own 0.0005 pool 0.0114 | moved/100: cMain 0.04 (0t/6l) cPrompt 0 cRez 0 cOther 0 rMain 0.02 (3t/0l) rRun 0 rPrompt 0 rOff 0 | max 0.04 -> correctness move (lockstep only)
+     cont 9 picks, 9 deals: -5.33 ± 3.9 (ends 0; ends at 100: -5.33 ± 3.9)  | gate 0 | asked 2499 arm/Bp ms 0.736
+T    calls/game 38678 top 0.065 diff 0.016 |d| mean 0.002 p90 0 | ms own 0.0004 pool 0.0081 | moved/100: cMain 0.03 (0t/4l) cPrompt 0 cRez 0 cOther 0 rMain 0.02 (3t/0l) rRun 0 rPrompt 0 rOff 0 | max 0.03 -> correctness move (lockstep only)
+     cont 7 picks, 3 deals: -346.1 ± 345.24 (ends 1; ends at 100: -46.1 ± 45.36)  | gate 0 | asked 1701 arm/Bp ms 0.801
+F    calls/game 0 top 0 diff 0 |d| mean 0 p90 null | ms own 0 pool 0 | moved/100: cMain 0 cPrompt 0 cRez 0 cOther 0 rMain 0 rRun 0 rPrompt 0 rOff 0 | max 0 -> correctness move (lockstep only)
+     cont 0 picks, 0 deals: null ± null (ends 0; ends at 100: null ± null)  | gate 0 | asked 985 arm/Bp ms 0.753
+I    calls/game 5580 top 0.071 diff 0.193 |d| mean 0.0157 p90 0.07 | ms own 0.0107 pool 0.0279 | moved/100: cMain 0.1 (1t/13l) cPrompt 0.03 (1t/0l) cRez 0.03 (1t/0l) cOther 0 rMain 0.18 (28t/0l) rRun 0.01 (1t/0l) rPrompt 0 rOff 0 | max 0.18 -> correctness move (lockstep only)
+     cont 44 picks, 34 deals: 46.54 ± 61.17 (ends 7; ends at 100: 6.83 ± 6.65)  | gate 0 | asked 6581 arm/Bp ms 0.757
+P    calls/game 1021 top 0.221 diff 0.005 |d| mean 0.0003 p90 0 | ms own 0.0014 pool 0.0138 | moved/100: cMain 0 cPrompt 0 cRez 0 cOther 0 rMain 0 rRun 0 rPrompt 0 rOff 0 | max 0 -> correctness move (lockstep only)
+     cont 0 picks, 0 deals: null ± null (ends 0; ends at 100: null ± null)  | gate 0 | asked 961 arm/Bp ms 0.765
+V2   calls/game 5764 top 0.055 diff 0.657 |d| mean 0.1258 p90 0.31 | ms own 0.0044 pool 0.013 | moved/100: cMain 0.26 (0t/36l) cPrompt 0 cRez 0 cOther 0 rMain 0.72 (110t/0l) rRun 0.03 (5t/0l) rPrompt 0 rOff 0 | max 0.72 -> own commit + strength arm
+     cont 139 picks, 75 deals: -73.45 ± 35.8 (ends 24; ends at 100: -6.45 ± 3.51) TRACE: arm reads worse by 2 SE | gate 0 | asked 9695 arm/Bp ms 0.765
+
+== human: 35 deals; decisions cMain 1962, cPrompt 640, cOther 996, rMain 2115, rRun 2260, rPrompt 372
+A    calls/game 765036 top 0.079 diff 0.445 |d| mean 0.0033 p90 0.01 | ms own 0.0061 pool 0.0029 | moved/100: cMain 0.82 (15t/1l) cPrompt 0 cOther 0.2 (2t/0l) rMain 1.13 (24t/0l) rRun 0.22 (5t/0l) rPrompt 0.27 (1t/0l) | max 1.13 -> own commit + strength arm
+     cont 48 picks, 23 deals: -54.73 ± 52.79 (ends 7; ends at 100: -5.82 ± 4.72)  | gate 0 | asked 5292 arm/Bp ms 0.733
+Ac   calls/game 765036 top 0.079 diff 0.522 |d| mean 0.0091 p90 0.03 | ms own 0.0061 pool 0.0018 | moved/100: cMain 2.96 (58t/0l) cPrompt 0.47 (3t/0l) cOther 3.71 (37t/0l) rMain 1.13 (24t/0l) rRun 0.22 (5t/0l) rPrompt 0.27 (1t/0l) | max 3.71 -> own commit + strength arm
+     cont 66 picks, 25 deals: 23.73 ± 30.92 (ends 14; ends at 100: -0.27 ± 2.45)  | gate 0 | asked 6019 arm/Bp ms 0.733
+Ab   calls/game 765036 top 0.079 diff 0.993 |d| mean 0.0325 p90 0.06 | ms own 0.0061 pool 0.0051 | moved/100: cMain 4.99 (97t/1l) cPrompt 0 cOther 0.2 (2t/0l) rMain 5.82 (123t/0l) rRun 1.11 (25t/0l) rPrompt 2.15 (8t/0l) | max 5.82 -> own commit + strength arm
+     cont 130 picks, 35 deals: -0.05 ± 10.09 (ends 2; ends at 100: 0.42 ± 1.56)  | gate 0 | asked 7598 arm/Bp ms 0.75
+Apts calls/game 765036 top 0.079 diff 0.636 |d| mean 0.0797 p90 0.23 | ms own 0.0061 pool 0.0091 | moved/100: cMain 0.92 (18t/0l) cPrompt 0 cOther 0 rMain 2.65 (56t/0l) rRun 0.27 (6t/0l) rPrompt 0.27 (1t/0l) | max 2.65 -> own commit + strength arm
+     cont 38 picks, 18 deals: 3.72 ± 40.77 (ends 4; ends at 100: 3.72 ± 6.22)  | gate 0 | asked 5292 arm/Bp ms 0.794
+H    calls/game 15119 top 0.057 diff 0.123 |d| mean 0.003 p90 0.02 | ms own 0.3677 pool 0.3013 | moved/100: cMain 0.41 (2t/6l) cPrompt 0 cOther 0 rMain 0.24 (5t/0l) rRun 0.13 (3t/0l) rPrompt 0 | max 0.41 -> correctness move (lockstep only)
+     cont 16 picks, 9 deals: 3.24 ± 3.86 (ends 3; ends at 100: 2.92 ± 3.55)  | gate 0 | asked 1096 arm/Bp ms 0.707
+G    calls/game 19139 top 0.122 diff 0.692 |d| mean 0.0214 p90 0.06 | ms own 0.0066 pool 0.0207 | moved/100: cMain 0.51 (10t/0l) cPrompt 0.31 (2t/0l) cOther 0 rMain 0.33 (7t/0l) rRun 0 rPrompt 0 | max 0.51 -> own commit + strength arm
+     cont 19 picks, 10 deals: -10.67 ± 151.6 (ends 4; ends at 100: -10.67 ± 20.06)  | gate 0 | asked 2967 arm/Bp ms 0.723
+R    calls/game 28178 top 0.049 diff 0.064 |d| mean 0.0015 p90 0 | ms own 0.0004 pool 0.0085 | moved/100: cMain 0.41 (0t/8l) cPrompt 0 cOther 0 rMain 0.19 (4t/0l) rRun 0 rPrompt 0 | max 0.41 -> correctness move (lockstep only)
+     cont 12 picks, 7 deals: 1.73 ± 2.44 (ends 0; ends at 100: 1.73 ± 2.44)  | gate 0 | asked 692 arm/Bp ms 0.697
+T    calls/game 49988 top 0.051 diff 0.022 |d| mean 0.0028 p90 0 | ms own 0.0004 pool 0.0097 | moved/100: cMain 0 cPrompt 0 cOther 0 rMain 0.05 (1t/0l) rRun 0 rPrompt 0 | max 0.05 -> correctness move (lockstep only)
+     cont 1 picks, 1 deals: 11.59 ± 0 (ends 0; ends at 100: 11.59 ± 0)  | gate 0 | asked 299 arm/Bp ms 0.689
+F    calls/game 0 top 0 diff 0 |d| mean 0 p90 null | ms own 0 pool 0 | moved/100: cMain 0 cPrompt 0 cOther 0 rMain 0 rRun 0 rPrompt 0 | max 0 -> correctness move (lockstep only)
+     cont 0 picks, 0 deals: null ± null (ends 0; ends at 100: null ± null)  | gate 0 | asked 160 arm/Bp ms 0.73
+I    calls/game 2280 top 0.043 diff 0.219 |d| mean 0.0206 p90 0.09 | ms own 0.0165 pool 0.0264 | moved/100: cMain 0.25 (0t/5l) cPrompt 0 cOther 0 rMain 0.19 (4t/0l) rRun 0 rPrompt 0 | max 0.25 -> correctness move (lockstep only)
+     cont 9 picks, 5 deals: 3.77 ± 1.83 (ends 0; ends at 100: 3.77 ± 1.83)  | gate 0 | asked 1002 arm/Bp ms 0.727
+P    calls/game 1105 top 0.194 diff 0 |d| mean 0 p90 0 | ms own 0.0011 pool 0.0124 | moved/100: cMain 0 cPrompt 0 cOther 0 rMain 0 rRun 0 rPrompt 0 | max 0 -> correctness move (lockstep only)
+     cont 0 picks, 0 deals: null ± null (ends 0; ends at 100: null ± null)  | gate 0 | asked 133 arm/Bp ms 0.696
+V2   calls/game 14555 top 0.04 diff 0.594 |d| mean 0.11 p90 0.32 | ms own 0.0031 pool 0.011 | moved/100: cMain 0.51 (0t/10l) cPrompt 0 cOther 0 rMain 1.04 (22t/0l) rRun 0.27 (6t/0l) rPrompt 0 | max 1.04 -> own commit + strength arm
+     cont 32 picks, 15 deals: 57.17 ± 36.41 (ends 4; ends at 100: 12.11 ± 4.86)  | gate 0 | asked 2133 arm/Bp ms 0.701
+
+== nrdb: 110 deals; decisions cMain 5979, cPrompt 2481, cRez 1551, cOther 711, rMain 6465, rRun 8153, rPrompt 1199, rOff 34
+A    calls/game 306394 top 0.103 diff 0.402 |d| mean 0.0033 p90 0.01 | ms own 0.0074 pool 0.0035 | moved/100: cMain 1.09 (55t/10l) cPrompt 0.16 (4t/0l) cRez 0 cOther 0 rMain 1.11 (72t/0l) rRun 0.11 (9t/0l) rPrompt 0.25 (3t/0l) rOff 0 | max 1.11 -> own commit + strength arm
+     cont 143 picks, 74 deals: 64.48 ± 26.82 (ends 14; ends at 100: 6.71 ± 2.74)  | gate 0 | asked 12434 arm/Bp ms 0.756
+Ac   calls/game 306394 top 0.103 diff 0.467 |d| mean 0.0083 p90 0.02 | ms own 0.0074 pool 0.0018 | moved/100: cMain 1.79 (106t/1l) cPrompt 1.37 (34t/0l) cRez 0.06 (1t/0l) cOther 1.27 (9t/0l) rMain 1.11 (72t/0l) rRun 0.11 (9t/0l) rPrompt 0.25 (3t/0l) rOff 0 | max 1.79 -> own commit + strength arm
+     cont 185 picks, 82 deals: 53.33 ± 21.97 (ends 17; ends at 100: 5.79 ± 2.34)  | gate 0 | asked 15660 arm/Bp ms 0.766
+Ab   calls/game 306394 top 0.103 diff 0.99 |d| mean 0.0425 p90 0.09 | ms own 0.0074 pool 0.0046 | moved/100: cMain 3.51 (200t/10l) cPrompt 0.56 (14t/0l) cRez 0 cOther 0.14 (1t/0l) rMain 6.98 (451t/0l) rRun 0.26 (21t/0l) rPrompt 1.33 (16t/0l) rOff 0 | max 6.98 -> own commit + strength arm
+     cont 353 picks, 104 deals: 44.85 ± 15.57 (ends 38; ends at 100: 3.74 ± 1.27)  | gate 0 | asked 22064 arm/Bp ms 0.781
+Apts calls/game 306394 top 0.103 diff 0.658 |d| mean 0.0719 p90 0.17 | ms own 0.0074 pool 0.0083 | moved/100: cMain 0.43 (25t/1l) cPrompt 0.12 (3t/0l) cRez 0 cOther 0 rMain 1.42 (92t/0l) rRun 0.04 (3t/0l) rPrompt 0.5 (6t/0l) rOff 0 | max 1.42 -> own commit + strength arm
+     cont 98 picks, 50 deals: -14.74 ± 35.61 (ends 17; ends at 100: -1.16 ± 3.23)  | gate 0 | asked 15707 arm/Bp ms 0.809
+H    calls/game 7327 top 0.055 diff 0.135 |d| mean 0.0039 p90 0.02 | ms own 0.4023 pool 0.2625 | moved/100: cMain 0.15 (2t/7l) cPrompt 0 cRez 0 cOther 0 rMain 0.14 (9t/0l) rRun 0.11 (9t/0l) rPrompt 0 rOff 0 | max 0.15 -> correctness move (lockstep only)
+     cont 27 picks, 20 deals: 23.62 ± 75.72 (ends 4; ends at 100: 1.12 ± 7.63)  | gate 0 | asked 2160 arm/Bp ms 0.718
+G    calls/game 14038 top 0.157 diff 0.327 |d| mean 0.0122 p90 0.05 | ms own 0.0064 pool 0.0223 | moved/100: cMain 0.08 (5t/0l) cPrompt 0 cRez 0 cOther 0 rMain 0.15 (10t/0l) rRun 0.05 (4t/0l) rPrompt 0 rOff 0 | max 0.15 -> correctness move (lockstep only)
+     cont 15 picks, 9 deals: -144.33 ± 112.15 (ends 5; ends at 100: -11 ± 11.18)  | gate 0 | asked 3974 arm/Bp ms 0.72
+R    calls/game 12821 top 0.058 diff 0.149 |d| mean 0.0028 p90 0.01 | ms own 0.0004 pool 0.0105 | moved/100: cMain 0.05 (0t/3l) cPrompt 0 cRez 0 cOther 0 rMain 0.05 (3t/0l) rRun 0 rPrompt 0 rOff 0 | max 0.05 -> correctness move (lockstep only)
+     cont 6 picks, 5 deals: 2.76 ± 2.1 (ends 0; ends at 100: 2.76 ± 2.1)  | gate 0 | asked 1559 arm/Bp ms 0.708
+T    calls/game 24023 top 0.065 diff 0.007 |d| mean 0.0005 p90 0 | ms own 0.0004 pool 0.0088 | moved/100: cMain 0 cPrompt 0 cRez 0 cOther 0 rMain 0.02 (1t/0l) rRun 0 rPrompt 0 rOff 0 | max 0.02 -> correctness move (lockstep only)
+     cont 1 picks, 1 deals: 7.04 ± 0 (ends 0; ends at 100: 7.04 ± 0)  | gate 0 | asked 679 arm/Bp ms 0.717
+F    calls/game 0 top 0 diff 0 |d| mean 0 p90 null | ms own 0 pool 0 | moved/100: cMain 0 cPrompt 0 cRez 0 cOther 0 rMain 0 rRun 0 rPrompt 0 rOff 0 | max 0 -> correctness move (lockstep only)
+     cont 0 picks, 0 deals: null ± null (ends 0; ends at 100: null ± null)  | gate 0 | asked 431 arm/Bp ms 0.746
+I    calls/game 7562 top 0.078 diff 0.125 |d| mean 0.0152 p90 0.07 | ms own 0.0082 pool 0.0227 | moved/100: cMain 0.1 (1t/5l) cPrompt 0.04 (1t/0l) cRez 0 cOther 0 rMain 0.23 (15t/0l) rRun 0 rPrompt 0.17 (2t/0l) rOff 0 | max 0.23 -> correctness move (lockstep only)
+     cont 24 picks, 16 deals: 0.42 ± 3.32 (ends 2; ends at 100: 0.42 ± 3.32)  | gate 0 | asked 3033 arm/Bp ms 0.732
+P    calls/game 879 top 0.222 diff 0.004 |d| mean 0.001 p90 0 | ms own 0.0013 pool 0.0124 | moved/100: cMain 0 cPrompt 0 cRez 0 cOther 0 rMain 0 rRun 0 rPrompt 0 rOff 0 | max 0 -> correctness move (lockstep only)
+     cont 0 picks, 0 deals: null ± null (ends 0; ends at 100: null ± null)  | gate 0 | asked 425 arm/Bp ms 0.78
+V2   calls/game 8278 top 0.049 diff 0.59 |d| mean 0.115 p90 0.34 | ms own 0.0034 pool 0.0106 | moved/100: cMain 0.27 (0t/16l) cPrompt 0 cRez 0 cOther 0 rMain 0.39 (25t/0l) rRun 0.12 (10t/0l) rPrompt 0 rOff 0 | max 0.39 -> correctness move (lockstep only)
+     cont 47 picks, 27 deals: 18.21 ± 42.59 (ends 5; ends at 100: 1.54 ± 5.4)  | gate 0 | asked 4419 arm/Bp ms 0.744

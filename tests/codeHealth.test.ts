@@ -36,7 +36,6 @@ const OFF_SWITCHES: Record<string, string> = {
   rdTurnsLeft: 'missed its paired batch (2026-11-07: decked 186 vs 173); the honest clock, kept for when urgency is priced by points',
   // Tuning pass 1 (2026-11-08, review-1 R4): measured reasons, paired vs base run 42403086049
   oneAgendaGuess: 'Runner-view consistency (runs.ts remoteAgendaOdds in corpBoardValue); -0.6 ± 0.7 alone (run 42403914400); carried broke +1.3 ± 1.0 alone and the set\'s +4.0 ± 2.0 (run 42463624862); +7% time; on when a human hole needs it',
-  unseenOdds: 'tuning pass 1: carried the decking bundle\'s broke +5.7 ± 2.4 (run 42403919890, with hqHeld, deleted in Step 4 Stage C7); not re-tried apart',
   // Tuning pass round 2 (spec-round2.md): oracles measure headroom; they can never ship on
   'oracle.grip': 'measurement oracle, never a default',
   'oracle.safestRemote': 'measurement oracle, never a default',
@@ -103,6 +102,7 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'effectValues:threats': 'stateEntries',
   'handValues:deckAverage': 'stateEntries',
   'handValues:clickCache': 'stateEntries',
+  'hiddenPool:pools': 'stateEntries',
   'turnPlanner:runnerViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'turnPlanner:corpViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'synergy:ownCache': "not tripwired: a side's own card profile per board (outside F3)",
@@ -1333,13 +1333,19 @@ describe('AI code health (audit guards)', () => {
   // Then + 4 (ai-runner-rc2-part2a step 0, prompts.ts: the server prompt answered with the play's click given back): 20,822
   // Then + 55 (ai-runner-rc2-part2a, runnerAI.ts onBoard and read.ts runRow/bestLine/rankRunRows: a run row on the board's
   // scale, with spendCost and runCard gone from the three event rows): 20,877
+  // Then + 90 (ai-untangle-u5-v1 commit 1: src/ai/hiddenPool.ts, the one hidden-card pool, + 140 with its rules comment;
+  // unseenCorpPool, hiddenCardOddsOf, unseenTraps' own list, remoteAgendaOdds' and unseenIcePool's lists deleted): src/ai 20,967
+  // Then + 33 (ai-untangle-u5-v1 commit 2: agendaOdds less the marks with its viewer, accessWorth by zone and viewer): src/ai 21,000
+  // Then + 7 (ai-untangle-u5-v1 commit 3: agendaOdds' Corp branch reads the Corp's own pool): src/ai 21,007
+  // Then + 29 (ai-untangle-u5-v1 commit 4: unseenAgendas and hqAgendaWorth, the Runner view's central reads from the pool): src/ai 21,036
+  // Then - 26 (ai-untangle-u5-v1 commit 5: arm Ab, agendaOdds over the pool alone, countAgendaOdds and plan.unseenOdds deleted): src/ai 21,010
   // Then - 47 (ai-runner-rc2-part3, F1-F3: needsBiggerHand, trapDamageMax and the big-hand draw; the nudge's Runner econ,
-  // operations and damage answers; Jeff's Sourdough rules A5 and A15 with their switches): 20,830
-  it('keeps src/ai/corp at or under 3,399 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,830 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-runner-cp2-f1-traps, ai-f146-hold-speed, ai-untangle-umirror, ai-runner-rc2-part1, ai-runner-rc2-part2a, ai-runner-rc2-part3)', () => {
+  // operations and damage answers; Jeff's Sourdough rules A5 and A15 with their switches): 20,963
+  it('keeps src/ai/corp at or under 3,399 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,963 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-runner-cp2-f1-traps, ai-f146-hold-speed, ai-untangle-umirror, ai-runner-rc2-part1, ai-runner-rc2-part2a, ai-untangle-u5-v1, ai-runner-rc2-part3)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3399;
     const WALK_CAP = 1217;
-    const AI_CAP = 20830;
+    const AI_CAP = 20963;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

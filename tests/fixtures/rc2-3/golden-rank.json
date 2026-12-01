@@ -7,7 +7,7 @@
       },
       {
         "a": "INITIATE_RUN:rd",
-        "score": 2.0081
+        "score": 2.1423
       },
       {
         "a": "DRAW_CARD",
@@ -35,7 +35,7 @@
       },
       {
         "a": "INITIATE_RUN:rd",
-        "score": 2.0081
+        "score": 2.1423
       },
       {
         "a": "DRAW_CARD",
@@ -65,7 +65,7 @@
       },
       {
         "a": "INITIATE_RUN:rd",
-        "score": 1.8099
+        "score": 2.0699
       },
       {
         "a": "DRAW_CARD",
@@ -97,7 +97,7 @@
       },
       {
         "a": "INITIATE_RUN:rd",
-        "score": 1.8099
+        "score": 2.0699
       },
       {
         "a": "DRAW_CARD",
@@ -123,7 +123,7 @@
       },
       {
         "a": "INITIATE_RUN:rd",
-        "score": 2.0081
+        "score": 2.1423
       },
       {
         "a": "DRAW_CARD",
@@ -147,7 +147,7 @@
     "twin": [
       {
         "a": "INITIATE_RUN:rd",
-        "score": 2.0081
+        "score": 2.1423
       },
       {
         "a": "DRAW_CARD",
@@ -175,7 +175,7 @@
     "readers": [
       {
         "a": "INITIATE_RUN:rd",
-        "score": 2.0081
+        "score": 2.1423
       },
       {
         "a": "DRAW_CARD",
@@ -201,7 +201,7 @@
     "twin": [
       {
         "a": "INITIATE_RUN:rd",
-        "score": 1.8099
+        "score": 2.0699
       },
       {
         "a": "DRAW_CARD",
@@ -233,7 +233,7 @@
     "readers": [
       {
         "a": "INITIATE_RUN:rd",
-        "score": 1.8099
+        "score": 2.0699
       },
       {
         "a": "DRAW_CARD",
@@ -263,7 +263,7 @@
     "twin": [
       {
         "a": "INITIATE_RUN:rd",
-        "score": 2.0081
+        "score": 2.1423
       },
       {
         "a": "DRAW_CARD",
@@ -291,11 +291,11 @@
     "readers": [
       {
         "a": "PLAY_OPERATION_OR_EVENT:Jailbreak",
-        "score": 5.7181
+        "score": 5.9865
       },
       {
         "a": "INITIATE_RUN:rd",
-        "score": 1.9873
+        "score": 2.1215
       },
       {
         "a": "DRAW_CARD",
@@ -317,7 +317,7 @@
     "twin": [
       {
         "a": "INITIATE_RUN:rd",
-        "score": 1.8332
+        "score": 1.9673
       },
       {
         "a": "DRAW_CARD",

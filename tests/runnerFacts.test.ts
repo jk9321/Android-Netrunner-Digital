@@ -222,22 +222,19 @@ describe("the golden boards (leg 1c)", () => {
     P2A_RANK[name]?.[part]
       ? { ...r, rankMainActions: P2A_RANK[name][part] }
       : r;
+  // Untangle U5 V1 (brief u5-v1-one-pool.md rev 1): V1-4 (S3) prices an unseen agenda by the hidden-card pool's own agendas
+  // and a sure HQ agenda at its points, so HQ and R&D swap ranks on the two Read-Write Share boards; V1-5 (arm Ab) leaves
+  // installed ice and open root cards out of the central count, so the agenda odds rise on every board with ice and the
+  // ranked list moves on eight more boards (Botulus, Tranquilizer, Window of Opportunity, Jailbreak); only rankMainActions
+  // moves. Recorded on the branch, reader by reader (tests/fixtures/u5/golden-readers.json); the golden file is not edited
+  const U5_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = JSON.parse(readFileSync(new URL("./fixtures/u5/golden-readers.json", import.meta.url), "utf8"));
+  const u5 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...U5_READERS[name]?.[part] });
   // R-C2 Part 3 (brief rc2-part3-terms.md rev 1, F1): the nudge's bigHand answer (a draw with 2 or fewer cards against a
-  // damage Corp, +0.41 on these boards) is deleted, so DRAW_CARD's row moves on the six trojan boards and Jailbreak's, and
-  // only it (recorded on the branch, tests/fixtures/rc2-3/golden-rank.json); the golden file is not edited
-  const P3_RANK: Record<string, { readers?: unknown; twin?: unknown }> =
-    JSON.parse(
-      readFileSync(
-        new URL("./fixtures/rc2-3/golden-rank.json", import.meta.url),
-        "utf8",
-      ),
-    );
-  const p3 = (
-    part: "readers" | "twin",
-    name: string,
-    r: Record<string, any>,
-  ) =>
-    P3_RANK[name]?.[part] ? { ...r, rankMainActions: P3_RANK[name][part] } : r;
+  // damage Corp, about +0.41 on these boards) is deleted, so DRAW_CARD's row moves on the Botulus and Tranquilizer boards and
+  // Jailbreak's, and only it (recorded on the branch over U5 V1, tests/fixtures/rc2-3/golden-rank.json); the golden file is
+  // not edited
+  const P3_RANK: Record<string, { readers?: unknown; twin?: unknown }> = JSON.parse(readFileSync(new URL("./fixtures/rc2-3/golden-rank.json", import.meta.url), "utf8"));
+  const p3 = (part: "readers" | "twin", name: string, r: Record<string, any>) => (P3_RANK[name]?.[part] ? { ...r, rankMainActions: P3_RANK[name][part] } : r);
   for (const [i, want] of (GOLDEN.boards as any[]).entries()) {
     it(`${want.case} / ${want.branch}: every reader gives the golden number`, () => {
       const got = asFile(golden[i]);
@@ -245,52 +242,44 @@ describe("the golden boards (leg 1c)", () => {
       got.twin = lessDraws(got.twin);
       expect(got.board).toEqual(want.board);
       const name = `${want.case} / ${want.branch}`;
-      const readers = p3(
+      const readers = p3("readers", name, u5("readers", name, p2a(
         "readers",
         name,
-        p2a(
-          "readers",
-          name,
-          U1C(
-            o(
+        U1C(
+          o(
+            "readers",
+            name,
+            v8(
               "readers",
               name,
-              v8(
+              w2(
                 "readers",
                 name,
-                w2(
-                  "readers",
-                  name,
-                  w0b("readers", name, { ...B3B(want.readers), ...F108[name] }),
-                ),
+                w0b("readers", name, { ...B3B(want.readers), ...F108[name] }),
               ),
             ),
           ),
         ),
-      );
-      const twin = p3(
+      )));
+      const twin = p3("twin", name, u5("twin", name, p2a(
         "twin",
         name,
-        p2a(
-          "twin",
-          name,
-          U1C(
-            o(
+        U1C(
+          o(
+            "twin",
+            name,
+            v8(
               "twin",
               name,
-              v8(
+              w2(
                 "twin",
                 name,
-                w2(
-                  "twin",
-                  name,
-                  w0b("twin", name, { ...B3B(want.twin), ...B4B_TWIN[name] }),
-                ),
+                w0b("twin", name, { ...B3B(want.twin), ...B4B_TWIN[name] }),
               ),
             ),
           ),
         ),
-      );
+      )));
       expect(got.readers).toEqual(readers);
       expect(got.twin).toEqual(twin);
       // W0b: where the moved needs make the board and its twin read alike (or apart), serverHold leaves (or joins) the

@@ -78,7 +78,9 @@ describe("R-C2 Part 2a: a run row on the board's scale", () => {
       expect(r.clicks).toBeCloseTo(3 * runClick(s), 9);
       const want = r.worth + r.clicks + evaluate(less(s, 3), "runner") - before;
       expect(ai.onBoard(r, s, before)).toBe(want);
-      expect(want).toBeCloseTo(-2.41, 2);
+      // Untangle U5 V1-5 (arm Ab): installed ice out of the central agenda count raises the HQ breach's worth, -2.41 -> -1.12
+      // (the sum is unchanged; tracker R-197: W2's filter now keeps the row and the Normal Runner runs, rc2Pins.test.ts)
+      expect(want).toBeCloseTo(-1.12, 2);
       // Not one click on the board (the rev 0 reading, +1.141 on the red team's tree)
       expect(want).toBeLessThan(
         r.worth + r.clicks + evaluate(less(s, 1), "runner") - before - 1,

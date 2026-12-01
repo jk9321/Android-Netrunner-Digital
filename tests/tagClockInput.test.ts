@@ -17,7 +17,8 @@ import { CardInstance, GameAction, GameState, cardDef, createCardInstance, creat
 import { deckGameSetup } from '../src/data/decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { createAgent } from '../src/ai';
-import { tagLossPerTurn, tagsWorth, unseenCorpPool } from '../src/ai/evaluate';
+import { tagLossPerTurn, tagsWorth } from '../src/ai/evaluate';
+import { centralShare, onePool } from '../src/ai/hiddenPool';
 import { CLICK, creditsLessCost, sideCreditValue } from '../src/ai/valueModel';
 import { clearHandCaches, clickPrice } from '../src/ai/handValues';
 import { withPricing } from '../src/ai/pricing';
@@ -151,8 +152,7 @@ describe('part P: in the Corp’s view a punisher is a flagged operation', () =>
     // The board's condition: Orbital Superiority (flagged, an agenda) in HQ, a resource that pays, the Runner seeing
     // flagged cards in the Corp's unseen pool
     expect(flagged(s.corp.hq[0])).toBe(true);
-    const unseen = unseenCorpPool(s);
-    const share = unseen.filter(flagged).length / unseen.length;
+    const share = centralShare(onePool(s, 'runner'), code => flagged({ instanceId: '', cardCode: code } as CardInstance));
     expect(share).toBeGreaterThan(0);
     const net = flatNet(ARRUACEIRAS);
     // The Corp's view: the trash part alone, at the Corp's owners' cost
