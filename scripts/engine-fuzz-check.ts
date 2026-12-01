@@ -46,7 +46,7 @@ import { askedFreeze } from '../src/ai/valueModel';
 import { freezeNamed, freezeWrite } from './cache-keys/freeze-named';
 import { swallowed } from '../src/ai/stepCounts';
 import { rdShuffleProbe } from '../src/core/engine/rdKnowledge';
-import { certainCounts, dealTripwire, handUpkeepCheck } from '../src/core/engine/helpers';
+import { certainCounts, certainInHand, dealTripwire, handUpkeepCheck, seenInHand, sureInHand } from '../src/core/engine/helpers';
 import type { KnownHandCard } from '../src/core/types/state';
 
 /**
@@ -312,6 +312,7 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
     const ids = (list ?? []).map(e => e.id);
     check(new Set(ids).size === ids.length, 'known-ids-once', '1.12.1', () => `${zone}: an entry id is listed twice (${ids.join(', ')})`);
   }
+  for (const f of sureSoundness(state)) check(false, 'known-hand-sure', '10.2.2b, 4.6.6d, 4.6.6e, 10.2.3a', () => f);
   // The Runner's R&D marks: a placed mark that cannot have left is its card, in R&D within its places (4.2.3, 10.2.2b)
   const rdMarks = state.corp.rdKnownToRunner ?? [];
   for (const e of rdMarks) {
@@ -437,6 +438,39 @@ export interface FuzzOptions {
   stops?: Record<SideCode, StopLevel>;
   /** Return the last state too (scripts/trace-hash.ts compares it before and after a refactor). */
   keepState?: boolean;
+}
+
+/**
+ * I83 soundness gate (Runner rework and Corp coordinator rulings 11-30): what the readers call surely in a hand is there.
+ * Per code, the per-code readers' counts (certainInHand, newest entries) are at most that code's cards in the hand; over
+ * any set of codes, the one-matching sure count (sureInHand: all, agendas, non-agendas, each card type, each code) is at
+ * most the seen cards truly there, by code and count (a copy is not the viewer's to tell apart: 10.2.2b), that is the sum
+ * over the set's codes of min(listed, in the hand). One line per broken bound; empty when sound.
+ */
+export function sureSoundness(state: GameState): string[] {
+  const out: string[] = [];
+  const typeOf = (code: string) => getCardDefinition(code).type_code;
+  for (const [owner, zone, cards] of [['corp', 'HQ', state.corp.hq], ['runner', 'the grip', state.runner.grip]] as const) {
+    const there = new Map<string, number>();
+    for (const c of cards) there.set(c.cardCode, (there.get(c.cardCode) ?? 0) + 1);
+    const listed = new Map<string, number>();
+    for (const e of seenInHand(state, owner)) listed.set(e.code, (listed.get(e.code) ?? 0) + 1);
+    for (const [code, n] of certainInHand(state, owner)) if (n > (there.get(code) ?? 0)) out.push(`${zone}: the per-code readers call ${n} of ${code} certain, ${there.get(code) ?? 0} are there`);
+    const sets: [string, (code: string) => boolean][] = [
+      ['all', () => true],
+      ['agendas', c => typeOf(c) === 'agenda'],
+      ['non-agendas', c => typeOf(c) !== 'agenda'],
+      ...[...new Set([...listed.keys()].map(typeOf))].map(t => [`type ${t}`, (c: string) => typeOf(c) === t] as [string, (code: string) => boolean]),
+      ...[...listed.keys()].map(k => [`code ${k}`, (c: string) => c === k] as [string, (code: string) => boolean]),
+    ];
+    for (const [name, which] of sets) {
+      const sure = sureInHand(state, owner, which);
+      let truth = 0;
+      for (const [code, n] of listed) if (which(code)) truth += Math.min(n, there.get(code) ?? 0);
+      if (sure > truth) out.push(`${zone}: ${sure} of the seen ${name} counted sure, ${truth} of them are there`);
+    }
+  }
+  return out;
 }
 
 /**
