@@ -27,7 +27,7 @@ export const HOOKS: Patch[] = [
     to: `      ${G}.__rc2?.('rank', this, state, view, before, rows, asks);\n      return rows.sort((a, b) => b.score - a.score);\n    });\n  }\n\n  /** Cards seen so far`,
   },
   // C2: each hand-set term where it is added (fires), by family
-  { file: 'ai/runnerAI.ts', at: '        return RUNNER_TERMS.endTurn;', to: `        ${G}.__rc2t?.(action, 'endTurn', RUNNER_TERMS.endTurn);\n        return RUNNER_TERMS.endTurn;` },
+  // (R-C2 Part 1c: RUNNER_TERMS.endTurn deleted, END_TURN's row is 0: no hook)
   {
     file: 'ai/runnerAI.ts',
     at: '        return state.runner.rig.resources.length > 0 ? RUNNER_TERMS.tagRemovalResource : RUNNER_TERMS.tagRemovalNoResource;',

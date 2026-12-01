@@ -137,8 +137,10 @@ function spendFromCards(rig: CardInstance[][], takes: CardTake[]): { rig: CardIn
  * off the board (S8: the leaf gives a click left no worth, so the rest of the turn must not spend it again). Under
  * Diviner's chance the board is the run going on (the line pass's end board). Each change is the line's, from `state`,
  * applied to `onto`.
+ * `clicks` (R-C2 Part 1c, rulings rev 1 S3): the worth's click part, `p.clicks` (the run's own click when planning and each
+ * click the line spends), already inside the worth; no reader yet (Part 2a's rows). The planner's type is structural.
  */
-export function runOutcome(state: GameState, server: string, options: RunOptions = {}, onto: GameState = state): { worth: number; after: GameState } | null {
+export function runOutcome(state: GameState, server: string, options: RunOptions = {}, onto: GameState = state): { worth: number; after: GameState; clicks: number } | null {
   const a = runLine(state, server, options);
   if (a.refused || !a.end || !a.parts || a.startClicks === undefined || !Number.isFinite(a.worth)) return null;
   const e = a.end;
@@ -193,5 +195,5 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
       rig: { ...r.rig, programs: counted(r.rig.programs), hardware: keep(r.rig.hardware), resources: counted(r.rig.resources) },
     },
   };
-  return { worth, after };
+  return { worth, after, clicks: p.clicks };
 }

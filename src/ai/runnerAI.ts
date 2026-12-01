@@ -241,8 +241,9 @@ export class HeuristicRunnerAI implements Agent {
 
   private scoreMain(state: GameState, action: GameAction, before: number, view: GameState = state): number {
     switch (action.type) {
+      // R-C2 Part 1c: ending the turn changes nothing on the board (legal at 0 clicks only, every other row above 0 or -Infinity)
       case 'END_TURN':
-        return RUNNER_TERMS.endTurn;
+        return 0;
       case 'REMOVE_TAG':
         return state.runner.rig.resources.length > 0 ? RUNNER_TERMS.tagRemovalResource : RUNNER_TERMS.tagRemovalNoResource;
     }
