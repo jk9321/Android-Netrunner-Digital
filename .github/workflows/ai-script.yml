@@ -113,16 +113,36 @@ jobs:
             mkdir -p "out/files/$k"
             t0=$(date +%s)
             # ARGS is split on spaces on purpose (plain words only)
-            SHARD="$k/$SPLIT" OUT_DIR="out/files/$k" npx vite-node "scripts/$SCRIPT.ts" -- $ARGS > "out/$JOB-$i.txt" 2> "out/$JOB-$i.err"
+            # The job deadline (2026-12-01, thread "Fix batches timing out and failing"): a piece still running at
+            # DEADLINE is stopped (exit 124), and a piece not started by then is skipped, so the job ends before its
+            # 120-minute limit with every finished piece's output uploaded, instead of GitHub cancelling the whole job
+            # and losing the shard. A stopped piece keeps what it printed; its .time line says "stopped at the deadline".
+            left=$(( DEADLINE - $(date +%s) ))
+            if [ "$left" -le 60 ]; then
+              echo "shard $k/$SPLIT exit 124 seconds 0 skipped: not started before the deadline" > "out/$JOB-$i.time"
+              cat "out/$JOB-$i.time"
+              return 1
+            fi
+            SHARD="$k/$SPLIT" OUT_DIR="out/files/$k" timeout -k 30 "$left" npx vite-node "scripts/$SCRIPT.ts" -- $ARGS > "out/$JOB-$i.txt" 2> "out/$JOB-$i.err"
             rc=$?
-            echo "shard $k/$SPLIT exit $rc seconds $(( $(date +%s) - t0 ))" > "out/$JOB-$i.time"
+            note=""
+            [ "$rc" = 124 ] && note=" stopped at the deadline (timed out)"
+            echo "shard $k/$SPLIT exit $rc seconds $(( $(date +%s) - t0 ))$note" > "out/$JOB-$i.time"
+            # each piece's time as it ends, so a straggler shows in the live log
+            cat "out/$JOB-$i.time"
             return $rc
           }
           export -f piece
-          export per SPLIT RUNNERS
+          # 108 minutes from now: leaves time for the summary lines and the artifact upload under the 120-minute limit
+          DEADLINE=$(( $(date +%s) + 108 * 60 ))
+          export per SPLIT RUNNERS DEADLINE
           fail=0
           seq 0 $(( per - 1 )) | xargs -P 4 -I{} bash -c 'piece {}' || fail=1
+          echo "slowest pieces:"
           cat out/*.time | sort -t' ' -k6 -n | tail -n 3
+          if grep -q "exit 124" out/*.time; then
+            echo "::warning::$(grep -h 'exit 124' out/*.time | wc -l) piece(s) hit the job deadline; their output is partial. Use split 256 or fewer games per piece."
+          fi
           tail -n 5 out/*.err || true
           exit $fail
       - if: always()
