@@ -269,7 +269,9 @@ describe('the run term ahead of the per-card blocks (ruling 8.1)', () => {
     expect(pick(corpMove(s))).toHaveLength(1);
   });
 
-  it('mirror: the same board with the Corp at $5 (it can rez Kessleroid itself): the block answers as today (both)', () => {
+  // Untangle U-M commit 1 (D11): Lightning Laboratory's block (its counter only on a threatening run and ice worth 3 or more)
+  // is deleted; the two mirrors below pinned its answer, and now read the chain's scoredAnswer (the free rez is priced)
+  it('mirror: the same board with the Corp at $5 (it can rez Kessleroid itself): the chain prices the free rez and takes it', () => {
     let s = scoreForTest(newGame(3), '34097');
     for (const sv of Object.values(s.corp.servers)) sv.ice = [];
     s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
@@ -280,12 +282,12 @@ describe('the run term ahead of the per-card blocks (ruling 8.1)', () => {
     s.corp.credits = 5;
     s.runner.credits = 5;
     s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
-    expect(pick(corpMove(s))).toEqual([]);
+    expect(pick(corpMove(s))).toHaveLength(1);
   });
 
-  it("mirror: the Corp at $0 with no agenda in HQ (runLoss 0): the term is not asked and the block's answer stands, though its priced pick would rez (both; fails with the runLoss 0 gate removed; review R2)", () => {
+  it("mirror: the Corp at $0 with no agenda in HQ (runLoss 0): the term is not asked, and today's answer (the chain's priced pick) rezzes (review R2)", () => {
     // HQ holds one Retribution (30065), so the run stakes nothing. Kessleroid's free rez keeps the Runner out and is the
-    // better one-step board (freeRezSaving), so a term asked here would rez it: the gate is what keeps today's answer
+    // better one-step board (freeRezSaving): the run term's gate leaves the answer to the chain, which rezzes it
     let s = scoreForTest(newGame(3), '34097');
     for (const sv of Object.values(s.corp.servers)) sv.ice = [];
     s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
@@ -299,13 +301,15 @@ describe('the run term ahead of the per-card blocks (ruling 8.1)', () => {
     const p = activePrompt(s)!;
     expect('source' in p && p.source.cardCode).toBe('34097');
     const asked = runTermStats.asked;
-    expect(pick(corpMove(s))).toEqual([]);
+    expect(pick(corpMove(s))).toHaveLength(1);
     expect(runTermStats.asked).toBe(asked);
   });
 
-  it("a tie goes to today's answer: Lycian alone, a Runner with only a decoder (Buzzsaw): barrier and barrier + sentry keep it out at the same price, and the block's barrier + sentry is the pick (review R4)", () => {
-    // Lycian's block names the subtypes the Runner has no breaker for (barrier + sentry). The run term's best answers are
-    // barrier and barrier + sentry (out, equal one-step boards: the subtypes change no score); options list barrier first
+  // Untangle U-M commit 1 (D4): Lycian's block (the subtypes the Runner has no breaker for, barrier + sentry here) is deleted,
+  // so today's answer is the chain's scoredAnswer; the pin keeps the run term's two best answers and that it decides
+  it("a tie goes to today's answer: Lycian alone, a Runner with only a decoder (Buzzsaw): barrier and barrier + sentry keep it out at the same price, and the pick is one of them (review R4)", () => {
+    // The run term's best answers are barrier and barrier + sentry (out, equal one-step boards: the subtypes change no
+    // score); options list barrier first
     let s = board(st => {
       installIceForTest(st, '34100', 'remote1', false);
       installProgramForTest(st, '30005');
@@ -330,7 +334,7 @@ describe('the run term ahead of the per-card blocks (ruling 8.1)', () => {
     clearCaches();
     expect(scoreOutcome(s, after('barrier'), 'corp', undefined, true)).toBe(scoreOutcome(s, after('barrier+sentry'), 'corp', undefined, true));
     const decided = runTermStats.decided;
-    expect(pick(corpMove(s))).toBe('barrier+sentry');
+    expect(['barrier', 'barrier+sentry']).toContain(pick(corpMove(s)));
     expect(runTermStats.decided).toBe(decided + 1);
   });
 });

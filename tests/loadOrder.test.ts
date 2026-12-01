@@ -32,7 +32,6 @@ describe('module load order', () => {
     expect(reads.sort()).toEqual([
       'src/ai/corpAI.ts freeInstallTarget from src/ai/corp/candidates.ts',
       'src/ai/corpAI.ts holdingRezIds from src/ai/corp/rezMoney.ts',
-      'src/ai/corpAI.ts perfectRecallTarget from src/ai/corp/rez.ts',
       'src/ai/corpAI.ts registerCorpPorts from src/ai/corpPorts.ts',
       'src/ai/corpAI.ts runLoss from src/ai/corp/pools.ts',
       'src/ai/corpAI.ts runStands from src/ai/corp/hold.ts',
@@ -65,7 +64,6 @@ describe('Corp ports (src/ai/corpPorts.ts)', () => {
         expect(boardNeed(s, 'corp')).toBeGreaterThanOrEqual(0);
         expect(corpPorts.keep(s)).toBeGreaterThanOrEqual(0);
         expect(typeof corpPorts.holdingRezIds(s)).toBe('object');
-        expect(corpPorts.perfectRecallTarget(s)).toBeUndefined();
         const card = s.corp.hq[0];
         expect(() => corpPorts.freeInstallTarget(s, card, ['new'])).not.toThrow();
       });

@@ -4,7 +4,7 @@ import { asSide } from './synergy';
 import { inDecision } from './handValues';
 import { PlanMemory, corpDecisionView, dominated, planTurn, plannerOn, promptCardsInPlace } from './turnPlanner';
 import { type ReplyCall, replySampled } from './runnerReply';
-import { decideRez, perfectRecallTarget } from './corp/rez';
+import { decideRez } from './corp/rez';
 import { holdingRezIds, rezMoney } from './corp/rezMoney';
 import { runStands } from './corp/hold';
 import { runLoss } from './corp/pools';
@@ -105,7 +105,6 @@ registerCorpPorts({
   holdingRezIds,
   // Stage C1b: the free install reads the order (corp/candidates.ts)
   freeInstallTarget,
-  perfectRecallTarget,
   // Stage D item 1 follow-up 3: the run term in prompts.ts (the hold owner's run stand with its key; the let-in loss)
   runStands,
   runLoss,

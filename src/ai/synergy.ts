@@ -40,8 +40,6 @@ export const tuning = {
   counter: { corp: 0, runner: 1 } as Record<SideCode, number>,
   /** Synergy when choosing which cards to keep in hand, per side. */
   keep: { corp: 0, runner: 1 } as Record<SideCode, number>,
-  /** Over-advance Dividends agendas. */
-  dividends: true,
   /** Runner: trap caution from the traps the Corp has shown. */
   wary: true,
   /** Corp: sell traps as agendas, and the naked-agenda reverse bluff. */

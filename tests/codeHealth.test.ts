@@ -715,9 +715,10 @@ describe('AI code health (audit guards)', () => {
 
   // Four to six with ai-run-answers (Stage D item 1 follow-up 3, ruling 9.1): prompts.ts's run term reads the hold
   // owner's run stand (its walk key with it, not a third port) and the let-in loss, runLoss, and may not import corp/
-  it('keeps the Corp ports to exactly these six (corpPorts.ts; freeInstallTarget goes with Stage D3)', async () => {
+  // Untangle U-M commit 1: perfectRecallTarget went with Perfect Recall's prompt block (its only port reader)
+  it('keeps the Corp ports to exactly these five (corpPorts.ts; freeInstallTarget goes with Stage D3)', async () => {
     const { corpPorts } = await import('../src/ai/corpPorts');
-    expect(Object.keys(corpPorts).sort()).toEqual(['freeInstallTarget', 'holdingRezIds', 'keep', 'perfectRecallTarget', 'runLoss', 'runStands']);
+    expect(Object.keys(corpPorts).sort()).toEqual(['freeInstallTarget', 'holdingRezIds', 'keep', 'runLoss', 'runStands']);
     expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpAI.ts']);
   });
 
@@ -725,7 +726,8 @@ describe('AI code health (audit guards)', () => {
   it('keeps the card rules of corp/cardRules.ts to this list (shrink only)', () => {
     const names = [...aiText('corp/cardRules.ts').matchAll(/^export (?:function|const) (\w+)/gm)].map(m => m[1]).sort();
     // Stage C7: bangunBait, myoshuSaving and untaianAdvance had only the ranking as their reader and went with it
-    expect(names).toEqual(['advancesAsIce', 'iceAdvanceValue', 'isPettyCash', 'overAdvance', 'trapAdvanceCap']);
+    // Untangle U-M commit 1: overAdvance (C2) and trapAdvanceCap (C3) deleted, quiet in the fire count
+    expect(names).toEqual(['advancesAsIce', 'iceAdvanceValue', 'isPettyCash']);
   });
 
   it("keeps the hold owner's readers to this list (corp/hold.ts serverHold)", () => {
@@ -1263,11 +1265,13 @@ describe('AI code health (audit guards)', () => {
   // Then + 54 (O review R1: prompts.ts's greedyDiscard, the Runner's discard past the chain's 200-answer cap built one card
   // at a time, with choose() and the named ANSWER_CAP): src/ai 20,809
   // Merged over beta 158a0c6 (U3-del, its net with tagFirst kept as a debt: corp/ 0, src/ai + 8): corp/ 3,501, walk/ 1,217, src/ai 20,817
-  it('keeps src/ai/corp at or under 3,501 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,817 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w)', () => {
+  // Untangle U-M commit 1 (ai-untangle-umirror, the 10 quiet mirror rules deleted: prompts.ts's 7 blocks and LIB_INSTALLERS,
+  // cardRules.ts's overAdvance and trapAdvanceCap, the perfectRecallTarget port, synergy.ts's dividends switch): corp/ 3,480 (- 21), src/ai 20,737 (- 80)
+  it('keeps src/ai/corp at or under 3,480 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,737 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-untangle-umirror)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
-    const CORP_CAP = 3501;
+    const CORP_CAP = 3480;
     const WALK_CAP = 1217;
-    const AI_CAP = 20817;
+    const AI_CAP = 20737;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

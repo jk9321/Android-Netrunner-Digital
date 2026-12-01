@@ -10,7 +10,7 @@ import { rezMoney } from './rezMoney';
 import { HeldLine } from './lines';
 import { FreeInstall, Placement, iceCount, icePaidAt, place, placedInstall, placementAction } from './placement';
 import { archivesWantsIce, rezAllowed } from './rez';
-import { advancesAsIce, iceAdvanceValue, isPettyCash, overAdvance, trapAdvanceCap } from './cardRules';
+import { advancesAsIce, iceAdvanceValue, isPettyCash } from './cardRules';
 import { placedCounterWorth } from '../effectValues';
 import { memo } from '../valueModel';
 import { tally } from '../diagnostics';
@@ -165,10 +165,13 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   for (const a of legal) {
     if (!isInstall(a)) continue;
     // BANGUN's faceup agenda installs (C4): an agenda candidate like the facedown one at the same server, ordered just
-    // after it (the bait's hand-set worth, bangunBait, went with the ranking in C7: the look-ahead prices the tag and damage)
+    // after it (the bait's hand-set worth, bangunBait, went with the ranking in C7: the look-ahead prices the tag and damage).
+    // Any other faceup install (Sacrifice Zone Expansion's only form, rule 3.2.3a) is a play the look-ahead prices
+    // (untangle U-M commit 1, C8: the agendas-only filter went)
     if (a.faceUp) {
       const card = corp.hq.find(c => c.instanceId === a.cardInstanceId);
       if (card && typeOf(card) === 'agenda') faceUp.push({ a, card });
+      else if (card) play(a, 4, false);
       continue;
     }
     (installsByCard.get(a.cardInstanceId) ?? installsByCard.set(a.cardInstanceId, []).get(a.cardInstanceId)!).push(a);
@@ -223,19 +226,18 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
         else {
           // An advance on an asset or on ice (C4, registry row "an advance on an unknown asset"): the board's value of the
           // click and credit, plus what the counter is worth by its owner, which the board does not price
-          // (placedCounterWorth; Pharos and Syailendra: iceAdvanceValue); a trap stops at its cap (cardRules)
+          // (placedCounterWorth; Pharos and Syailendra: iceAdvanceValue). The trap cap went in untangle U-M commit 1 (C3):
+          // placedCounterWorth prices the next counter
           const server = Object.values(corp.servers).find(v => v.root.some(c => c.instanceId === card.instanceId));
-          if (typeOf(card) === 'asset' && server && card.advancementCounters < trapAdvanceCap(state, card)) play(a, 4, true, placedCounterWorth(state, card));
+          if (typeOf(card) === 'asset' && server) play(a, 4, true, placedCounterWorth(state, card));
           else if (typeOf(card) === 'ice' && advancesAsIce(card)) play(a, 4, true, iceAdvanceValue(state, card));
         }
         break;
       }
       case 'SCORE_AGENDA': {
-        const card = findInstalled(state, a.cardInstanceId);
-        // Scored first in line 3, unless an advance first turns into Dividends counters (cardRules.ts overAdvance, moved from
-        // the ranking). The tag-first wait (tagFirst, tagsBeforeScore) never reached a recorded decision: deleted in C7
-        const wait = card && overAdvance(state, card.instanceId, keep);
-        add({ action: a, line: 3, behind: false, keys: [wait ? 1 : -2, idNum(a.cardInstanceId)], card: a.cardInstanceId });
+        // Scored first in line 3. The tag-first wait (tagFirst, tagsBeforeScore) never reached a recorded decision: deleted
+        // in C7. The Dividends wait (overAdvance) went in untangle U-M commit 1 (C2): the look-ahead prices the counters
+        add({ action: a, line: 3, behind: false, keys: [-2, idNum(a.cardInstanceId)], card: a.cardInstanceId });
         break;
       }
       case 'DRAW_CARD':

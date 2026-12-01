@@ -1,6 +1,6 @@
 import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getLegalActions, isLegalAction } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
-import { corpBoardValue, evaluate, handCount, keepValue, rigCoverage } from './evaluate';
+import { corpBoardValue, evaluate, handCount, keepValue } from './evaluate';
 import { CARDS } from './cards';
 import { PACE, placedCounterWorth } from './effectValues';
 import { turnsLeft } from './cardProfiles';
@@ -538,24 +538,12 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   if (prompt.kind === 'effect_choice' && isPsiStep(prompt.source.step)) {
     return { ...base, choice: { kind: 'effect_choice', optionId: psiBid(state, side, prompt.options.map(o => o.id)) } };
   }
-  // Salvo Testing's core damage, a "may" the Corp always takes (the Runner's Strike Fund and "Pretty" Mary: their entries)
-  if (prompt.kind === 'effect_choice' && prompt.source.cardCode === '34031' && prompt.source.step === 'damage') {
-    return { ...base, choice: { kind: 'effect_choice', optionId: 'yes' } };
-  }
   // AirbladeX: prevent all the net damage it can, but keep the last counter (and the card) when 1 damage would only cost a card from a full grip.
   if (side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'prevent_damage') {
     const most = Math.max(...prompt.options.map(o => Number(o.id)));
     const counters = findCardAnywhere(state, prompt.source.instanceId)?.tokens.power ?? 0;
     const save = Number(prompt.source.data?.amount) === 1 && counters === 1 && state.runner.grip.length >= 5;
     return { ...base, choice: { kind: 'effect_choice', optionId: String(save ? 0 : most) } };
-  }
-  // Lycian Multi-Munition: the subtypes the Runner has no breaker for; all three when it covers them all
-  // (more subroutines), or when an AI breaker breaks anything anyway
-  if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '34100' && prompt.source.step === 'subtypes') {
-    const { covered, anyBreakers } = rigCoverage(state.runner.rig.programs);
-    const open = anyBreakers > 0 ? [] : ['barrier', 'code gate', 'sentry'].filter(t => !covered.has(t));
-    const id = open.length === 0 ? 'all' : open.join('+');
-    return { ...base, choice: { kind: 'effect_choice', optionId: prompt.options.some(o => o.id === id) ? id : 'all' } };
   }
   // Balanced Coverage: name the commonest non-agenda type left in R&D (the Corp knows its deck, not the order);
   // reveal it for the 2 credits (an agenda would never be named, so revealing tells the Runner little)
@@ -593,22 +581,6 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     const target = card && prompt.kind === 'effect_choice' ? corpPorts.freeInstallTarget(state, card, prompt.options.map(o => o.id)) : undefined;
     if (target) return { ...base, choice: { kind: 'effect_choice', optionId: target.server } };
   }
-  // Warm Reception, Janaína: a free install from HQ; ice the Corp can afford first, then an asset or upgrade, never an agenda
-  if (side === 'corp' && prompt.kind === 'effect_cards' && ['34098', '34115'].includes(prompt.source.cardCode) && prompt.source.step === 'pick') {
-    const cards = prompt.candidateIds.map(id => findCardAnywhere(state, id)).filter((c): c is CardInstance => !!c);
-    const ice = cards.filter(c => cardDef(c).type_code === 'ice' && (cardDef(c).cost ?? 0) <= state.corp.credits).sort((a, b) => (cardDef(b).cost ?? 0) - (cardDef(a).cost ?? 0));
-    const root = cards.filter(c => ['asset', 'upgrade'].includes(cardDef(c).type_code) && (cardDef(c).cost ?? 0) <= state.corp.credits);
-    const pick = ice[0] ?? root[0];
-    return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: pick ? [pick.instanceId] : [] } };
-  }
-  // Liberation install effects placing an agenda: into the best-iced empty remote, not a bare new one
-  if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.data?.install && LIB_INSTALLERS.includes(prompt.source.cardCode)) {
-    const card = findCardAnywhere(state, String(prompt.source.data.cardId));
-    if (card && cardDef(card).type_code === 'agenda') {
-      const remote = safeAgendaRemote(state, prompt.options.map(o => o.id));
-      if (remote) return { ...base, choice: { kind: 'effect_choice', optionId: remote } };
-    }
-  }
   // Epiphany Analytica: of the top 3 of R&D, ice or an asset or upgrade; an agenda only with an iced empty remote to put it in
   if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === '34048' && prompt.source.step === 'pick') {
     const cards = prompt.candidateIds.map(id => findCardAnywhere(state, id)).filter((c): c is CardInstance => !!c);
@@ -617,19 +589,6 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     const root = cards.find(c => ['asset', 'upgrade'].includes(cardDef(c).type_code));
     const pick = agenda ?? ice ?? root;
     return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: pick ? [pick.instanceId] : [] } };
-  }
-  // Lightning Laboratory: its one counter rezzes ice free for a turn; spend it on a run that threatens
-  // something (HQ, R&D, a remote with cards in it) and on ice that costs at least 3 to rez
-  if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === '34097' && prompt.source.step === 'rez') {
-    const server = state.activeRun ? state.corp.servers[state.activeRun.server] : undefined;
-    const threatened = !!server && (server.id === 'hq' || server.id === 'rd' || (server.isRemote && server.root.length > 0));
-    const ice = prompt.candidateIds
-      .map(id => findCardAnywhere(state, id))
-      .filter((c): c is CardInstance => !!c)
-      .sort((a, b) => rezCost(state, b) - rezCost(state, a))
-      .slice(0, 2);
-    const worth = ice.reduce((n, c) => n + rezCost(state, c), 0);
-    return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: threatened && worth >= 3 ? ice.map(c => c.instanceId) : [] } };
   }
   // R-C1 CP2 O (A3): the breach order is the chain's (each order priced on the honest view, facedown cards read as the
   // deal's; a tie keeps the list's first, the root's card)
@@ -681,18 +640,6 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // Méliès U: the secret side is the central the Runner is likeliest to run first (its share of runs), varied by turn so it can't be read
   if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '36036' && prompt.source.step === 'set') {
     return { ...base, choice: { kind: 'effect_choice', optionId: meliesSide(state) } };
-  }
-
-  // Caveat Emptor: the board score doesn't see next turn's clicks, so weigh them here: the 4 extra
-  // credits are worth a 2-click swing to the Runner only when the Corp is nearly broke
-  if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '36032' && prompt.source.step === 'mode') {
-    return { ...base, choice: { kind: 'effect_choice', optionId: state.corp.credits < 4 ? 'ten' : 'six' } };
-  }
-
-  // Perfect Recall: reveal the agenda the Runner is after
-  if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === '36035' && prompt.source.step === 'reveal') {
-    const pick = corpPorts.perfectRecallTarget(state) ?? prompt.candidateIds[0];
-    return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: [pick] } };
   }
 
   // Peer Review: keep the best agenda hidden (the Runner already knows the other cards it might
@@ -803,9 +750,6 @@ function deckTie(state: GameState, action: GameAction, best: GameAction): boolea
  * more often (0: 45%, 1: 35%, 2: 20%), spread by the game, turn and side so
  * a human can't read it, and never more than the side can pay.
  */
-/** Liberation cards whose effects install a card from HQ or R&D (their install-where prompts). */
-const LIB_INSTALLERS = ['34037', '34039', '34048', '34062', '34098', '34102', '34115', '34122', '34130'];
-
 /** The remote among these options with the most ice and nothing in its root, for an agenda (undefined: none has ice). */
 function safeAgendaRemote(state: GameState, options: string[]): string | undefined {
   return options
