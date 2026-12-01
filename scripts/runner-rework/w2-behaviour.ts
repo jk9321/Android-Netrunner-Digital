@@ -17,7 +17,9 @@
  *   nothing     runs with no point and no paid trash, by class, split got in / not
  * Rules: 6.9.5 (bioroid: spend a click to break), 7.2 (access), 10.4.4 (flatline).
  *
- * R-C2 Part 2a: firstRunNoGain reads reader 1's worth (see play); REFORMED=branch names the 2a tree.
+ * R-C2 Part 2a: firstRunNoGain reads reader 1's worth (see play); REFORMED=branch names the 2a tree. V7 (v7:*): each run
+ * event the deciding Runner played, and those where the plain run on its server is worth more on the 2a yardstick (the
+ * branch's modules), and again with the Corp's side of evaluate held fixed (cIce fixed; v7 above).
  *   SHARD=0/64 npx vite-node scripts/runner-rework/w2-behaviour.ts -- BASE=<sha> POOL=batch,nrdb
  *   ARGS="BASE=e1efe7e POOL=batch DEALS=1001" npx vite-node scripts/runner-rework/w2-behaviour.ts
  */
@@ -67,6 +69,44 @@ async function loadExtra(name: string, dir: string) {
   const m = (p: string) => import(/* @vite-ignore */ join(dir, 'src', p));
   extra[name] = { read: await m('ai/runner/read.ts'), tp: await m('ai/turnPlanner.ts'), runs: await m('ai/runs.ts'), syn: await m('ai/synergy.ts'), hv: await m('ai/handValues.ts') };
 }
+/** The yardstick's modules: the 2a tree's (YARD, default the branch), for V7's reading on every tree alike. */
+let yard: any = null;
+async function loadYard(dir: string) {
+  const m = (p: string) => import(/* @vite-ignore */ join(dir, 'src', p));
+  yard = { read: await m('ai/runner/read.ts'), ev: await m('ai/evaluate.ts'), pr: await m('ai/prompts.ts'), rai: await m('ai/runnerAI.ts'), core: await m('core/index.ts'), syn: await m('ai/synergy.ts'), tp: await m('ai/turnPlanner.ts'), hv: await m('ai/handValues.ts') };
+}
+/**
+ * R-C2 Part 2a bar 3 (V7, I77 b; minor 3): a run event the deciding Runner played, against the plain run on the same
+ * server, both priced on one yardstick (the 2a row: W1 + p.clicks + the board less n clicks, the event's on its paid board)
+ * and again with the Corp's side held at the board before (cIce fixed: only the Runner's side of evaluate moves). Returns
+ * null when the action does not begin a run or answer a server prompt, else whether the plain run is worth more each way.
+ */
+function v7(agent: any, s: GameState, action: any): { more: boolean; moreFixed: boolean; noPlain: boolean } | null {
+  const { read, ev, pr, rai, core, syn, tp, hv } = yard;
+  return hv.inDecision(s, 'runner', () => {
+    const memory = agent.knownCards();
+    const view = agent.planner ? tp.runnerDecisionView(s, memory) : s;
+    const after = pr.simulate(view, action);
+    if (!after || view.activeRun) return null;
+    const prompt = core.activePrompt(after);
+    const asked = !after.activeRun && prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.length > 0 && prompt.options.every((o: any) => after.corp.servers[o.id]);
+    if (!after.activeRun && !asked) return null;
+    const code = core.findCardAnywhere(view, action.cardInstanceId)?.cardCode ?? '';
+    const wary = agent.synergy && syn.tuning.wary;
+    const paidView = rai.paidBoard(view, after);
+    const opts = { ...pr.runEventOptions(code, view), memory, wary };
+    const server = after.activeRun ? after.activeRun.server : read.bestLine(paidView, prompt.options.map((o: any) => o.id), () => opts).server;
+    if (!server) return null;
+    const less = (b: GameState, n: number) => ({ ...b, runner: { ...b.runner, clicks: Math.max(0, b.runner.clicks - n) } });
+    const e0 = ev.evaluate(view, 'runner');
+    const r0 = ev.sideStrength(view, 'runner', 'runner');
+    const row = (b: GameState, r: any, fixed: boolean) => (!Number.isFinite(r.worth) || r.n === 0 ? r.worth : r.worth + r.clicks + (fixed ? ev.sideStrength(less(b, r.n), 'runner', 'runner') - r0 : ev.evaluate(less(b, r.n), 'runner') - e0));
+    const plain = read.runRow(view, server, { memory, wary });
+    const event = read.runRow(paidView, server, opts);
+    if (!Number.isFinite(plain.worth)) return { more: false, moreFixed: false, noPlain: true };
+    return { more: row(view, plain, false) > row(paidView, event, false), moreFixed: row(view, plain, true) > row(paidView, event, true), noPlain: false };
+  });
+}
 /** Reader 1's worth of the ranking's run action (runnerAI.ts rankMainActions' ask, as it builds it): W1 + the nudge, minus infinity where refused or filtered. */
 function reader1(t: Tree, agent: any, s: GameState, action: any): number {
   const { read, tp, runs, syn, hv } = extra[t.name];
@@ -110,6 +150,16 @@ function play(t: Tree, d: Deal): Counts {
     const a: any = g.last;
     const actor = a?.player;
     if (before.activePlayer === 'runner' && after.activePlayer === 'corp') bump(n, 'turns');
+    // V7's reading on the board the pick was made on (states are never mutated, so `before` is that board)
+    if (yard && actor === 'runner' && (a.type === 'PLAY_OPERATION_OR_EVENT' || a.type === 'USE_ABILITY') && before.activePlayer === 'runner' && !before.activeRun && !before.pendingPrompts.length) {
+      const v = v7(runner, before, a);
+      if (v) {
+        bump(n, 'v7:events');
+        if (v.noPlain) bump(n, 'v7:noPlain');
+        if (v.more) bump(n, 'v7:plainMore');
+        if (v.moreFixed) bump(n, 'v7:plainMoreFixed');
+      }
+    }
     if (!before.activeRun && after.activeRun) {
       const prior = after.runsThisTurn.slice(0, -1).filter(x => x.server === after.activeRun!.server);
       run = { server: after.activeRun.server, idx: after.runsThisTurn.length - 1, score: after.runner.score, trashes: 0, bio: 0, ranBefore: prior.length > 0, failedBefore: prior.some(x => !x.successful) };
@@ -165,6 +215,8 @@ async function main() {
   };
   await loadExtra('base', dirs.base);
   await loadExtra('branch', dirs.branch);
+  // V7's yardstick: the 2a tree's modules (YARD=0 to skip: a tree before 2a has no runRow)
+  if (process.env.YARD !== '0') await loadYard(dirs.branch);
   const sources: { pool: string; d: Deal }[] = [];
   for (const pool of POOLS) {
     const recs: Deal[] = JSON.parse(readFileSync(`scripts/runner-rework/b4/deals-${RECORDS[pool === 'batch' ? 0 : 1]}.json`, 'utf8'));

@@ -150,6 +150,19 @@ function reprice(agent: any, state: any, view: any, before: number, rows: any[],
     if (n > 1) meta.n1++;
     const spend = runs.spendCost(state, paid);
     const card = begun ? M['ai/runner/terms.ts'].RUNNER_TERMS.runCard : 0;
+    if (BOARDS.size) {
+      // Bar 4 (minor 3): the event row's board difference by term, B1 (paid board less n) against B0 (the view)
+      const b1 = less(paidView, n);
+      const t = (b: any) => {
+        const hc = ev.handAndClicks(b, 'runner', 'runner');
+        const rig = ev.runnerRigValue(b);
+        const mine = ev.sideStrength(b, 'runner', 'runner');
+        return { handClicks: hc, rig, rest: mine - hc - rig, corp: -ev.sideStrength(b, 'corp', 'runner') };
+      };
+      const t0 = t(view);
+      const t1 = t(b1);
+      parts.set(rows.indexOf(row), { w1: row.score + spend - card, todayRow: row.score, spend, runCard: card, clicks: a.parts.clicks, n, board: evalR(b1) - before, ...Object.fromEntries(Object.keys(t0).map(k => [`d_${k}`, (t1 as any)[k] - (t0 as any)[k]])) });
+    }
     return row.score + spend - card + a.parts.clicks + evalR(less(paidView, n)) - before;
   });
 }
