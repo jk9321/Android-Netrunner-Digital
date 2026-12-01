@@ -18,9 +18,11 @@ export interface Diagnostics {
    * corp/core.ts playoutLine (A1): Q4/Q5 asked at the planner's playout steps (the deciding Corp's scoreInTwo counters
    * leave these out), the steps a held line played instead of the order's pick, the asset lines begun from the pick, the scores first.
    */
-  playoutLine: { q4Asks: number; q4Takes: number; q5Asks: number; q5Steps: number; scoreFirst: number };
+  playoutLine: { q4Asks: number; q4Takes: number; q5Asks: number; q5Steps: number; assetSteps: number; assetFromPick: number; scoreFirst: number };
   /** The two-turn agenda lines begun, in order. */
   scoreInTwoLines: { turn: number; agendaId: string; form: TwoTurnLine['form'] }[];
+  /** corp/placement.ts assetCover: asked, and why it gave no line. */
+  assetCover: { asked: number; scoringShort: number; iced: number; clicks: number; noIce: number; rezMoney: number; begun: number };
   /** incomeLine.ts: money operations priced. */
   money: { ops: number };
   /** winNow.ts scoreNow searches. */
@@ -61,8 +63,9 @@ type CounterGroups = { [K in keyof Diagnostics as Diagnostics[K] extends Record<
 
 export const newDiagnostics = (): Diagnostics => ({
   scoreInTwo: { begun: 0, steps: 0, dropped: 0, finished: 0, floorRefused: 0, unholdable: 0, rolloutDecisions: 0, rolloutTaken: 0 },
-  playoutLine: { q4Asks: 0, q4Takes: 0, q5Asks: 0, q5Steps: 0, scoreFirst: 0 },
+  playoutLine: { q4Asks: 0, q4Takes: 0, q5Asks: 0, q5Steps: 0, assetSteps: 0, assetFromPick: 0, scoreFirst: 0 },
   scoreInTwoLines: [],
+  assetCover: { asked: 0, scoringShort: 0, iced: 0, clicks: 0, noIce: 0, rezMoney: 0, begun: 0 },
   money: { ops: 0 },
   scoreNow: { searches: 0, found: 0, choices: 0, nodes: 0 },
   reply: { nakedAgendaTurns: 0, nakedAgendaRuns: 0 },

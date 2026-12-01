@@ -362,8 +362,11 @@ export const tuning = {
      *              safe, which the look-ahead does not price (a culprit of the U-M fail split: its arm +2.0 ± 1.9 over the
      *              tip, g3 + NRDB, undid the bioroid-remote and fruitless-HQ reads); off: untangle U-M commit 2's
      *              deletion, every proposal offered. The re-test after a learned round may split it into B0/B4, B2, B9
+     *   assetCover   an econ asset the Corp's pick puts bare in a new or empty remote begins an asset line, the cheapest
+     *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it (Jeff's
+     *              report-39: bare econ assets trashed); off: untangle U-M commit 3's deletion (cf5b0d1f)
      */
-    corpDebts: { moneyStep: true, tagFirst: true, cohortTrash: true, untaianPick: true, placementRules: true },
+    corpDebts: { moneyStep: true, tagFirst: true, cohortTrash: true, untaianPick: true, placementRules: true, assetCover: true },
   },
 };
 

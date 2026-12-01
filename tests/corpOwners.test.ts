@@ -8,6 +8,7 @@ import { runnerBudget, serverHold } from '../src/ai/corp/hold';
 import { lineFloor, rezMoney, stakedServers } from '../src/ai/corp/rezMoney';
 import { corpPools, rdAgendaOdds, stake } from '../src/ai/corp/pools';
 import { place } from '../src/ai/corp/placement';
+import { HeldLine } from '../src/ai/corp/lines';
 
 /**
  * Step 4 Stage A (spec-step4-corp-core.md 1.4 to 1.8): the four owners in src/ai/corp/ against the rules they read. The
@@ -139,8 +140,21 @@ describe('place: where a card goes, today rules in today order (corp/placement.t
     expect(inCorp(s, () => place(s, card, { from, held: null }))[0]).toMatchObject({ server: 'remote-1' });
   });
 
-  // 'a held asset line's next step installs this card' (deal 1921 #18): deleted with the asset line (assetCover, B7) in
-  // untangle U-M commit 3
+  it("a held asset line's next step installs this card: the asset goes where its iced remote waits (deal 1921 #18; 3.3.1)", () => {
+    // Recorded (scripts/stage-a/fixtures.ts): the Corp holds an asset line for Otto Campaign whose ice went into a new
+    // remote (remote-4) last click; the ranking proposes Otto into a new remote, and scoreInTwoPick plays the line's step
+    // instead, Otto into remote-4's empty root (one asset or agenda per remote root: 3.3.1). place once returned none here.
+    const r = read('stage-a-held-asset-1921-18.json') as unknown as { state: GameState; held: HeldLine; played: GameAction };
+    const s = r.state;
+    const card = s.corp.hq.find(c => c.instanceId === 'inst-24')!;
+    expect(cardDef(card).title).toBe('Otto Campaign');
+    expect(r.held.line.kind).toBe('asset');
+    const from = installs(s, card.instanceId).find(a => a.asNewRemote)!;
+    expect(from).toBeDefined();
+    const p = inCorp(s, () => place(s, card, { from, held: r.held }));
+    expect(p[0]).toMatchObject({ server: 'remote-4', reason: 'assetCover' });
+    expect(r.played).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: 'inst-24', targetServerId: 'remote-4' });
+  });
 
   it('is empty for an action that is not an install of the card from HQ', () => {
     const s = read('ice-redirect-1001-t10.json');

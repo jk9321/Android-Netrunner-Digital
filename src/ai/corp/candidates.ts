@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, activePrompt, cardDef, getCardScript, getLegalActions } from '../../core';
+import { CardInstance, GameAction, GameState, activePrompt, cardDef, getCardScript, getLegalActions, isLegalAction } from '../../core';
 import { allInstalledCards, counters } from '../../core/engine/cardEffects';
 import { evaluate, handValue, hqTrashCardsLoss } from '../evaluate';
 import { resourceTrashHqCost } from '../../core/engine/actions/basic';
@@ -98,6 +98,8 @@ function turnsToScore(state: GameState, agenda: CardInstance, clicksUsed: number
   return Math.ceil((short - now) / Math.max(1, state.corp.maxClicks));
 }
 
+const legalOr = (state: GameState, a: Install, otherwise: Install): Install => (isLegalAction(state, a) ? a : otherwise);
+
 /** The rules of place that move a proposal elsewhere; each is a proposer (untangle U-M commit 2): the proposal stays offered. */
 const MOVERS: readonly PlacementReason[] = ['centralIce', 'iceRedirect', 'assetPartner', 'fallback'];
 
@@ -121,7 +123,12 @@ function placedInstalls(state: GameState, card: CardInstance, installs: Install[
     const p = place(state, card, { from, held: held ? structuredClone(held) : null });
     if (!p.length) continue;
     const placement = p[0];
-    const clean = placedInstall(from, placement);
+    // An asset line (assetCover) is begun from the asset's own install. The ice pair: Q5 (scoreInTwoPick) plays its ice
+    // first, so the candidate stays the asset's own install. The waiting form (no pairWith: the asset at the iced remote
+    // that waits, or a held asset line's next step, the same move) is one install, so the candidate is that install, the
+    // move the Corp makes; Q5 begins no line from it (its target is iced). A placed install the engine refuses keeps the
+    // asset's own install (bundle P fix 2, AI-ASSET-COVER-PLANNER-MISMATCH)
+    const clean = placement.reason !== 'assetCover' ? placedInstall(from, placement) : placement.pairWith ? from : legalOr(state, placedInstall(from, placement), from);
     offer(clean, placement);
     if (rules) counted ??= placement.reason !== 'pick' && placement.reason !== 'fallback' ? { action: clean, placement } : undefined;
     else if (MOVERS.includes(placement.reason)) offer(from, placementOf(from, 'pick'));
