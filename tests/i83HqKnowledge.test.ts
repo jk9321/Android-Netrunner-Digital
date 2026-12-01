@@ -263,13 +263,27 @@ describe('I83 report-83 (issue #83): the Runner and an HQ it has seen', () => {
     return s;
   };
 
-  it('T10 start: three of the five seen cards are surely there, HQ reads 0.06 not 0.15, and the Runner draws', () => {
+  // R-C2 Part 2a moved this pin (it read "and the Runner draws"). The draw led on its line: draw, install, then run HQ at
+  // two clicks. That HQ row spends both clicks (n = 2), and on the board's scale it now charges both (0.919 -> -0.594 on
+  // that board), so the draw line ends with credits and falls below the credit and HQ lines, which tie (24.429, as before
+  // 2a). The tie decides the pick (the credit, first in the intake), as at T11 below: the pin is the issue's own, HQ is
+  // not run first, and the HQ line is not above the credit-first line
+  it('T10 start: three of the five seen cards are surely there, HQ reads 0.06 not 0.15, and the Runner does not run HQ', () => {
     const s = at(182);
     expect(s.turnNumber).toBe(10);
     expect(certainInHand(s, 'corp')).toEqual([]);
     expect(sureInHand(s, 'corp', () => true)).toBe(3);
     expect(hqAgendaOdds(s, 0.15)).toBeCloseTo(0.06, 2);
-    expect(createAgent('runner', 'normal').chooseAction(s)).toMatchObject({ type: 'DRAW_CARD' });
+    const lines: Record<string, number> = {};
+    let pick: GameAction | undefined;
+    withDiagnostics(d => {
+      d.onCandidates = (side, values, actions) => {
+        if (side === 'runner') actions.forEach((a, i) => (lines[a.type === 'INITIATE_RUN' ? a.targetServerId : a.type] ??= values[i]));
+      };
+      pick = createAgent('runner', 'normal').chooseAction(s);
+    });
+    expect(pick).toMatchObject({ type: 'GAIN_CREDIT' });
+    expect(lines.hq).toBeLessThanOrEqual(lines.GAIN_CREDIT + 1e-9);
   });
 
   it('0.5 ** repeat is an L-48 debt (plan.runnerDebts.hqRepeat): on is today\'s price, off removes the discount', () => {

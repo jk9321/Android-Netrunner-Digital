@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { CardInstance, SideCode, activePrompt } from './core';
+import { CardInstance, SideCode, activePrompt, isHidden } from './core';
 import { SeatContext } from './ui/seat';
 import { DEFAULT_CORP_DECK, DEFAULT_RUNNER_DECK } from './data/decks';
 import { GameConfig, SavedGame, clearSavedGame } from './ui/savedGame';
@@ -15,8 +15,13 @@ import { WindowBar } from './ui/components/WindowBar';
 import { AbilityBar, abilityActionKey } from './ui/components/AbilityBar';
 import { CreditHoldBar } from './ui/components/CreditHoldBar';
 import { ZoneId, zoneContents } from './ui/components/ZoneViewer';
-import { ZoomContext, createZoomStore } from './ui/components/ZoomPanel';
+import { TabletopHoverContext } from './ui/tabletopHover';
+import { preloadCardImages } from './ui/components/CardArtImage';
+import { runDestinationLabel } from './ui/cardLabels';
+import { getCardBackUrl, getCardFaceImageUrl } from './data/cards';
 import { GameHeader } from './ui/components/GameHeader';
+import { PhaseTracker } from './ui/components/PhaseTracker';
+import { ScoreBoard } from './ui/components/ScoreBoard';
 import { CorpActions, RunnerActions, useRunnerInstallFlow } from './ui/components/ActionBars';
 import { CorpBoard } from './ui/components/CorpBoard';
 import { RunnerBoard } from './ui/components/RunnerBoard';
@@ -310,18 +315,56 @@ function GameScreen({
   const [gameOverHidden, setGameOverHidden] = useState(false);
   const [runPoppedOut, setRunPoppedOut] = useState(false);
   const [promptPoppedOutId, setPromptPoppedOutId] = useState<string | null>(null);
-  const [zoomStore] = useState(createZoomStore);
   const [inspectedCard, setInspectedCard] = useState<CardInstance | null>(null);
   const [tabletCardId, setTabletCardId] = useState<string | null>(null);
   const [zone, setZone] = useState<ZoneId | null>(null);
   const zoneView = zone ? zoneContents(zone, gameState, viewer) : null;
   // A new viewer at the screen (pass and play hands over): nothing the last one was looking at stays up
   useEffect(() => {
-    zoomStore.clear();
     setInspectedCard(null);
     setTabletCardId(null);
     setZone(null);
-  }, [viewer, zoomStore]);
+  }, [viewer]);
+
+  // Clicking the already-selected card in hand deselects it (disarming Corp click-to-install server targets)
+  const toggleSelectedCard = (id: string) => setSelectedCardId(cur => (cur === id ? null : id));
+
+  // Pressing Escape clears the selected hand card when no modal/overlay or text input is capturing it
+  useEffect(() => {
+    if (!selectedCardId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (inspectedCard || zone || tabletCardId) return;
+      const el = document.activeElement;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')) return;
+      setSelectedCardId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedCardId, inspectedCard, zone, tabletCardId, setSelectedCardId]);
+
+  // Warm the image cache for card backs and cards visible to this viewer (never hidden cards)
+  useEffect(() => {
+    const urls = new Set<string>([getCardBackUrl('corp'), getCardBackUrl('runner')]);
+    const collect = (cards: CardInstance[]) => {
+      for (const c of cards) {
+        if (!isHidden(c)) urls.add(getCardFaceImageUrl(c, gameState));
+      }
+    };
+    collect([gameState.corp.identity, gameState.runner.identity]);
+    collect(gameState.corp.hq);
+    collect(gameState.runner.grip);
+    for (const s of Object.values(gameState.corp.servers)) {
+      collect(s.ice);
+      collect(s.root);
+    }
+    collect(gameState.runner.rig.programs);
+    collect(gameState.runner.rig.hardware);
+    collect(gameState.runner.rig.resources);
+    collect(gameState.corp.archives.faceUp);
+    collect(gameState.runner.heap);
+    preloadCardImages(urls);
+  }, [gameState]);
 
   // Adaptive background music driven by the active side and match tension
   useEffect(() => {
@@ -474,7 +517,7 @@ function GameScreen({
       handSizeLimit={corp.handSizeLimit}
       isSelectable={activePlayer === 'corp' && corpCanAct}
       selectedCardId={selectedCardId}
-      onSelect={setSelectedCardId}
+      onSelect={toggleSelectedCard}
       onInspect={setInspectedCard}
       discardedIds={discardedIds}
       promptHint={corpPromptTargetsHand ? 'Click highlighted card to choose' : undefined}
@@ -485,6 +528,7 @@ function GameScreen({
             selectedCard={selectedCard}
             onAction={handleAction}
             onInspect={setInspectedCard}
+            onClearSelection={() => setSelectedCardId(null)}
             section="dock"
           />
         ) : undefined
@@ -496,6 +540,25 @@ function GameScreen({
     if (isTabletTouch) setTabletCardId(card.instanceId);
     else setInspectedCard(card);
   };
+
+  const toggleZone = (z: ZoneId) => setZone(curr => (curr === z ? null : z));
+
+  const centerHud = (
+    <>
+      <div className="flex-1 flex justify-center min-w-0">
+        <ScoreBoard
+          corpScore={corp.score}
+          runnerScore={runner.score}
+          onOpenZone={toggleZone}
+          themeSide={chromeSide}
+          compact
+        />
+      </div>
+      <div className="shrink-0 min-w-0 overflow-hidden">
+        <PhaseTracker state={gameState} themeSide={chromeSide} expanded />
+      </div>
+    </>
+  );
 
   const corpBoardEl = (
     <CorpBoard
@@ -509,6 +572,7 @@ function GameScreen({
       onAction={handleAction}
       isShiftActive={shiftSide === 'corp'}
       mirrored={corpOnBottom}
+      centerHud={corpOnBottom ? centerHud : undefined}
     />
   );
 
@@ -520,6 +584,7 @@ function GameScreen({
       onOpenZone={setZone}
       isShiftActive={shiftSide === 'runner'}
       mirrored={corpOnBottom}
+      centerHud={!corpOnBottom ? centerHud : undefined}
     />
   );
 
@@ -557,15 +622,23 @@ function GameScreen({
             concedingSide={concedingSide}
             onConcede={concede}
             onLeave={leaveGame}
-            onOpenZone={(z) => setZone(curr => (curr === z ? null : z))}
+            onOpenZone={toggleZone}
             themeSide={chromeSide}
+            hideCenterHud
           />
 
           {/* Main Tabletop */}
           <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row gap-2 p-2">
-            {/* ZoomContext marks cards inside <main> as tabletop cards (board-click targeting + hover dwell) */}
-            <ZoomContext.Provider value={zoomStore}>
-              <main className="flex-1 min-w-0 min-h-0 flex flex-col gap-2">
+            {/* TabletopHoverContext marks cards inside <main> as tabletop cards (board-click targeting + hover dwell) */}
+            <TabletopHoverContext.Provider value={true}>
+              <main
+                onClick={e => {
+                  if (!selectedCardId) return;
+                  if ((e.target as HTMLElement).closest('button, [data-hand-card], [data-board-target], [data-server-target]')) return;
+                  setSelectedCardId(null);
+                }}
+                className="flex-1 min-w-0 min-h-0 flex flex-col gap-2"
+              >
                 {/* Victory Banner */}
                 {ended && (
                   <div className="shrink-0 p-3 bg-gradient-to-r from-amber-950/80 to-pink-950/80 border-2 border-amber-500 rounded-[4px] flex flex-wrap items-center justify-between gap-2 shadow-2xl">
@@ -636,7 +709,7 @@ function GameScreen({
                     handSizeLimit={runner.handSizeLimit}
                     isSelectable={activePlayer === 'runner' && runnerCanAct}
                     selectedCardId={selectedCardId}
-                    onSelect={setSelectedCardId}
+                    onSelect={toggleSelectedCard}
                     onInspect={setInspectedCard}
                     discardedIds={discardedIds}
                     promptHint={runnerPromptTargetsHand ? 'Click highlighted card to choose' : undefined}
@@ -655,7 +728,7 @@ function GameScreen({
                   />
                 )}
               </main>
-            </ZoomContext.Provider>
+            </TabletopHoverContext.Provider>
 
             {/* Steady-width desktop sidebar: fixed 40/60 split (Jeff 2026-11-28: the dock overflowed at 40%) — LogFeed stays steady on top (40%) while decisions, runs, accessed cards, and contextual controls live in the lower dock (60%). */}
             <aside className="contents lg:flex lg:w-72 xl:w-80 shrink-0 flex-col gap-2 min-h-0">
@@ -679,7 +752,7 @@ function GameScreen({
                     runContext={
                       gameState.activeRun
                         ? {
-                            serverName: gameState.corp.servers[gameState.activeRun.server]?.name ?? gameState.activeRun.server,
+                            serverName: runDestinationLabel(gameState),
                             phase: gameState.activeRun.phase,
                           }
                         : undefined
@@ -690,6 +763,7 @@ function GameScreen({
                     <RunOverlay
                       {...runOverlayPropsFromController(ctl, setInspectedCard)}
                       docked
+                      themeSide={chromeSide}
                       className="flex-1 min-h-0"
                       onToggleDock={() => setRunPoppedOut(true)}
                     />
@@ -729,6 +803,7 @@ function GameScreen({
                           selectedCard={selectedCard}
                           onAction={handleAction}
                           onInspect={setInspectedCard}
+                          onClearSelection={() => setSelectedCardId(null)}
                           section={corpDockActions ? 'sidebar' : 'all'}
                         />
                       )}
@@ -853,6 +928,7 @@ function GameScreen({
             onTogglePromptDock={promptDockable ? () => setPromptPoppedOutId(null) : undefined}
             hideAccessedPanel={accessedDocked}
             corpOnBottom={corpOnBottom}
+            themeSide={chromeSide}
           />
         </div>
         )}

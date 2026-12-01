@@ -4,7 +4,7 @@
  * replaces named things. Each is HAND-PICKED (no source in the game state or a recorded rate) and is REPLACED IN R-C2;
  * none is a learnable setting yet and none may be adjusted for win rate (docs/ai-process.md, numbers and switches).
  * They are move scores and thresholds of the ranking, not prices of a quantity (docs/ai-priced-quantities.md, ruling 11),
- * so they are not in RATES. One key per site: the same number stands for different terms (1.2 twice, 0.3 twice),
+ * so they are not in RATES. One key per site: the same number stands for different terms (1.2 twice),
  * and each key is read at exactly one place in src (tests/codeHealth.test.ts). Each value is the literal it replaced,
  * the same double; savingSpend is stored negative and added (x + -0.4 is x - 0.4 bit for bit, IEEE 754).
  */
@@ -14,8 +14,6 @@ const terms = {
   tagRemovalResource: 1.2,
   /** REMOVE_TAG's score with no resource installed (scoreMain). Hand-picked; replaced in R-C2. */
   tagRemovalNoResource: 0.3,
-  /** A run card's bonus on top of the run's score and the card's spend (scoreMain, a run started from the main phase). Hand-picked; replaced in R-C2. */
-  runCard: 0.3,
   /** A draw when needsBiggerHand says the grip is too small for a trap run (scoreMain). Hand-picked; replaced in R-C2. */
   bigHandDraw: 1.5,
   /** A draw while digging for breakers (scoreMain, digForBreakers). Hand-picked; replaced in R-C2. */

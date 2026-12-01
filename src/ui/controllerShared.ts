@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { GameAction, GameState, LogEntry, isHidden } from '../core';
+import { GameAction, GameState, LogEntry, SideCode, isHidden } from '../core';
 import type { AccessedCard } from './savedGame';
 import type { Seat } from './seatLegality';
 import { ShownFate } from './components/CardFates';
@@ -100,4 +100,37 @@ export function autoContinueRun(runner: Seat): GameAction | null {
   if (!run || s.pendingPrompts.length > 0) return null;
   if (run.phase === 'encounter_ice' || (run.phase === 'movement' && !s.priority)) return null;
   return runner.legal.length === 1 && runner.legal[0].type === 'CONTINUE_RUN' ? runner.legal[0] : null;
+}
+
+/**
+ * On auto stops, after the person used something in a window that is not
+ * their own move (rezzed the approached ice, rezzed a card in the attacked
+ * server, used an ability), they keep priority (rules 9.2.4c, 9.2.7f) and
+ * would have to click Pass. When nothing that window stopped them for is
+ * left, the Pass is sent for them, judged as the engine's auto stop judges
+ * the window (priority.ts autoStop): at the approached ice or the attacked
+ * server, a paid ability or a card there still to rez; elsewhere, anything
+ * left to rez, score or use (Jeff 2026-12-01). The caller checks the stops
+ * (auto only, never ALL) and that the side is the person's to play.
+ */
+export function autoPassAfterOption(seat: Seat, side: SideCode): GameAction | null {
+  const s = seat.state;
+  const pw = s.priority;
+  if (!pw || !pw.acted || pw.holder !== side || side === s.activePlayer || s.pendingPrompts.length > 0 || s.winner) return null;
+  const legal = seat.legal.filter(a => a.player === side);
+  const pass = legal.find(a => a.type === 'PASS' && !a.restOfRun);
+  if (!pass) return null;
+  const options = legal.filter(a => a.type === 'REZ_CARD' || a.type === 'SCORE_AGENDA' || a.type === 'USE_ABILITY');
+  const run = s.activeRun;
+  let left = options;
+  if (run && (pw.step === 'approach_ice' || pw.step === 'approach_server')) {
+    const server = s.corp.servers[run.server];
+    const here = new Set(
+      pw.step === 'approach_ice'
+        ? [run.icePosition !== null && !run.positionEmpty ? server?.ice[run.icePosition]?.instanceId : undefined]
+        : (server?.root ?? []).map(c => c.instanceId),
+    );
+    left = options.filter(a => a.type === 'USE_ABILITY' || (a.type === 'REZ_CARD' && here.has(a.cardInstanceId)));
+  }
+  return left.length === 0 ? pass : null;
 }

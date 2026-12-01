@@ -28,7 +28,7 @@ import { detectAiPlayedCard, type GameController } from '../src/ui/useGameContro
 import { CardView } from '../src/ui/components/CardView';
 import { RigView } from '../src/ui/components/RigView';
 import { breakerTypes } from '../src/ui/components/IceTypeIcons';
-import { ZoomContext, createZoomStore } from '../src/ui/components/ZoomPanel';
+import { TabletopHoverContext } from '../src/ui/tabletopHover';
 import { clearBoardTargets, setBoardTargets } from '../src/ui/promptHighlight';
 import { SeatContext } from '../src/ui/seat';
 import { AbilityBar, abilityActionKey } from '../src/ui/components/AbilityBar';
@@ -403,13 +403,12 @@ describe('UI component smoke renders', () => {
     // Clearing with an old owner must not wipe active targets
     clearBoardTargets(ownerB);
 
-    const zoomStore = createZoomStore();
     const targetedHtml = renderToStaticMarkup(
-      <ZoomContext.Provider value={zoomStore}>
+      <TabletopHoverContext.Provider value={true}>
         <ServerColumn server={state.corp.servers.archives} activePlayer="runner" />
         <CardView card={installedCard} />
         <CardView card={handCard} notInstalled />
-      </ZoomContext.Provider>,
+      </TabletopHoverContext.Provider>,
     );
     expect(targetedHtml).toContain('data-server-target="true"');
     expect(targetedHtml).toContain('data-board-target="true"');
@@ -417,18 +416,18 @@ describe('UI component smoke renders', () => {
     expect(targetedHtml.match(/data-board-target="true"/g)?.length).toBe(1);
     // A hand card the hand row lets a prompt target (the deciding side's own, faceup hand) takes the click too
     const handHtml = renderToStaticMarkup(
-      <ZoomContext.Provider value={zoomStore}>
+      <TabletopHoverContext.Provider value={true}>
         <CardView card={handCard} notInstalled handTarget />
-      </ZoomContext.Provider>,
+      </TabletopHoverContext.Provider>,
     );
     expect(handHtml).toContain('data-board-target="true"');
 
     clearBoardTargets(ownerA);
     const clearedHtml = renderToStaticMarkup(
-      <ZoomContext.Provider value={zoomStore}>
+      <TabletopHoverContext.Provider value={true}>
         <ServerColumn server={state.corp.servers.archives} activePlayer="runner" />
         <CardView card={installedCard} />
-      </ZoomContext.Provider>,
+      </TabletopHoverContext.Provider>,
     );
     expect(clearedHtml).not.toContain('data-server-target="true"');
     expect(clearedHtml).not.toContain('data-board-target="true"');

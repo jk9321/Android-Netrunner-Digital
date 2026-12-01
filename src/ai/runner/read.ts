@@ -15,7 +15,8 @@ import { rezzedOn } from './walkWorth';
  *                refuses the question): the server prompts, a run event's run, Alarm Clock, the dig check
  *   bestServer   the best of some servers (the caller reads the best alone, C6)
  *   rankRuns     the ranking's run actions, each asked (S6's server-order bound is gone: bar 4(b) found its hand-built
- *                ceiling below a run's worth, and it saved about 2% of the Runner's time)
+ *                ceiling below a run's worth, and it saved about 2% of the Runner's time); rankRunRows the same with each
+ *                row's click part and count, runRow and bestLine one run's and the best server's (R-C2 Part 2a's rows)
  *   shortfall    saveUpTarget's: the least pool at which the walk's best line gets in as often as it ever does, less
  *                the pool now (M2: the Runner's member values)
  *   runOutcome   the planner's playout (reader 4, S8): the run's worth with what the board carries taken off it
@@ -37,6 +38,35 @@ export function bestServer(state: GameState, servers: string[], options: (server
   return best;
 }
 
+/**
+ * R-C2 Part 2a (brief rc2-part2a-one-scale.md rev 1, S1-S3): a run row's walk side, from ONE lined ask (the line pass's
+ * value is the search's, the frame checks enforce it): `worth` is reader 1's (as runWorth), `clicks` its click part
+ * (`p.clicks`, a cost already inside the worth) and `n` the line's click count (the run's own and each the line spends,
+ * runOutcome's arithmetic; never clicks / runClick). A ranking's row asks plan, so the run's own click is always taken.
+ * Refused: worth minus infinity. No parts (every way fails, or a flatline's end): n 0, the row is the worth alone.
+ */
+export interface RunRow {
+  worth: number;
+  clicks: number;
+  n: number;
+}
+export function runRow(state: GameState, server: string, options: RunOptions = {}): RunRow {
+  const a = runLine(state, server, options);
+  if (a.refused) return { worth: -Infinity, clicks: 0, n: 0 };
+  if (!a.parts || !a.end || a.startClicks === undefined) return { worth: a.worth, clicks: 0, n: 0 };
+  return { worth: a.worth, clicks: a.parts.clicks, n: 1 + a.startClicks - a.end.clicks };
+}
+
+/** bestServer from lined asks (Part 2a's rows): the best server's RunRow; the same server and worth bestServer gives. */
+export function bestLine(state: GameState, servers: string[], options: (server: string) => RunOptions): RunRow & { server: string | null } {
+  let best: RunRow & { server: string | null } = { server: null, worth: -Infinity, clicks: 0, n: 0 };
+  for (const id of servers) {
+    const r = runRow(state, id, options(id));
+    if (r.worth > best.worth) best = { ...r, server: id };
+  }
+  return best;
+}
+
 /** One run action of the ranking: its server, its options, and what the ranking adds to its worth (the nudge). */
 export interface RunAsk {
   server: string;
@@ -51,10 +81,14 @@ export interface RunAsk {
  * the run's worth are two prices of a click (tracker R-147, CP2), so such a run outranked a credit at 0 credits.
  */
 export function rankRuns(state: GameState, asks: RunAsk[]): number[] {
+  return rankRunRows(state, asks).map(r => r.worth);
+}
+/** rankRuns' rows with their click part and count (Part 2a: runnerAI.ts adds the board's part; `worth` is rankRuns' number). */
+export function rankRunRows(state: GameState, asks: RunAsk[]): RunRow[] {
   const click = runClick(state);
   return asks.map(a => {
-    const w = runWorth(state, a.server, a.options);
-    return !Number.isFinite(w) || w + click <= NOTHING ? -Infinity : w + a.extra;
+    const r = runRow(state, a.server, a.options);
+    return !Number.isFinite(r.worth) || r.worth + click <= NOTHING ? { worth: -Infinity, clicks: 0, n: 0 } : { ...r, worth: r.worth + a.extra };
   });
 }
 /** A run's worth at most this over the click's price is no gain (rounding in the walk's sums). */
@@ -138,7 +172,7 @@ function spendFromCards(rig: CardInstance[][], takes: CardTake[]): { rig: CardIn
  * Diviner's chance the board is the run going on (the line pass's end board). Each change is the line's, from `state`,
  * applied to `onto`.
  * `clicks` (R-C2 Part 1c, rulings rev 1 S3): the worth's click part, `p.clicks` (the run's own click when planning and each
- * click the line spends), already inside the worth; no reader yet (Part 2a's rows). The planner's type is structural.
+ * click the line spends), already inside the worth; no reader yet (Part 2a's rows read runRow's). The planner's type is structural.
  */
 export function runOutcome(state: GameState, server: string, options: RunOptions = {}, onto: GameState = state): { worth: number; after: GameState; clicks: number } | null {
   const a = runLine(state, server, options);
