@@ -602,10 +602,11 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     rulesOff(() => expect(ofCard(b, mg.instanceId).map(c => dest(c.action)).sort()).toEqual(['archives', 'hq', 'new', 'rd', 'remote-1', 'remote-2']));
   });
 
-  // B9 (plan.corpDebts.placementRules, an L-48 debt since untangle U-M's fail split): an agenda is not offered over an asset
-  // in a root (rule 8.5.6a: the install would trash it); off (U-M commit 2's deletion), it is offered and the look-ahead
-  // prices the loss. Regolith Mining License on remote-1 behind a rezzed Palisade; Offworld Office in HQ
-  it('B9: no agenda install over an asset in a root; placementRules off, it is offered', { timeout: T }, () => {
+  // B9 deleted (untangle U4a commit 1, brief u4a-placement-debt-split.md rev 1; U4 step 0: an agenda over a root asset
+  // +15.9 ± 6.6 pp a move): an agenda over an asset in a root (rule 8.5.6a trashes the asset) is offered with
+  // plan.corpDebts.placementRules on or off; the look-ahead prices the loss. Regolith Mining License on remote-1 behind a
+  // rezzed Palisade; Offworld Office in HQ
+  it('B9 deleted: an agenda install over an asset in a root is offered, placementRules on or off', { timeout: T }, () => {
     const s = board(st => {
       installIceForTest(st, C.PALISADE, 'remote-1', true);
       installCorpForTest(st, C.REGOLITH, 'remote-1');
@@ -613,7 +614,27 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     });
     const off = toHq(s, C.OFFWORLD);
     expect(installs(s, off.instanceId).map(dest)).toContain('remote-1');
-    expect(ofCard(s, off.instanceId).map(c => dest(c.action))).not.toContain('remote-1');
+    expect(ofCard(s, off.instanceId).map(c => dest(c.action))).toContain('remote-1');
     rulesOff(() => expect(ofCard(s, off.instanceId).map(c => dest(c.action))).toContain('remote-1'));
+  });
+
+  // B9a (plan.corpDebts.placementRules, kept by untangle U4a rev 1; red team adversarial/2026-12-01-u4a S1/S2, board
+  // batch 1691 T11's shape): no agenda or asset install over an agenda in a root (rule 8.5.6a would trash it facedown to
+  // Archives, 8.5.7, which a person runs next turn, 7.3.2). Send a Message +1 on remote-1 behind a rezzed Palisade,
+  // the Corp at $1 (no score line takes the click); Offworld Office and Regolith Mining License in HQ. Off, both are offered and the look-ahead prices the loss.
+  it('B9a: no agenda or asset install over an agenda in a root; placementRules off, both are offered', { timeout: T }, () => {
+    const s = board(st => {
+      installIceForTest(st, C.PALISADE, 'remote-1', true);
+      const sam = installCorpForTest(st, C.SAM, 'remote-1');
+      st.corp.servers['remote-1'].root.find(c => c.instanceId === sam)!.advancementCounters = 1;
+      st.corp.credits = 1;
+    });
+    const off = toHq(s, C.OFFWORLD);
+    const reg = toHq(s, C.REGOLITH);
+    for (const id of [off.instanceId, reg.instanceId]) {
+      expect(installs(s, id).map(dest)).toContain('remote-1');
+      expect(ofCard(s, id).map(c => dest(c.action))).not.toContain('remote-1');
+      rulesOff(() => expect(ofCard(s, id).map(c => dest(c.action))).toContain('remote-1'));
+    }
   });
 });

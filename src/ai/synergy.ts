@@ -358,10 +358,10 @@ export const tuning = {
      *              worth (placedCounterWorth), which the board value does not hold (U-M D20); off: the chain answers
      *   placementRules  the placement rules as deciders (corp/candidates.ts placedInstalls, corp/placement.ts place):
      *              the counted rule's destination alone (B0/B4), place's veto of a pick that breaks the held line's
-     *              hold (B2), no agenda over an agenda or asset in the root (B9); covering for where a placed card is
+     *              hold (B2), no agenda or asset install over an agenda in the root (B9a; over an asset, B9, went in U4a); covering for where a placed card is
      *              safe, which the look-ahead does not price (a culprit of the U-M fail split: its arm +2.0 ± 1.9 over the
      *              tip, g3 + NRDB, undid the bioroid-remote and fruitless-HQ reads); off: untangle U-M commit 2's
-     *              deletion, every proposal offered. The re-test after a learned round may split it into B0/B4, B2, B9
+     *              deletion, every proposal offered. The re-test after a learned round may split it into B0/B4, B2, B9a
      *   assetCover   an econ asset the Corp's pick puts bare in a new or empty remote begins an asset line, the cheapest
      *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it (Jeff's
      *              report-39; Jeff kept it 2026-12-01 12:37Z, U-M split arm 3 +1.11 ± 1.14); off: U-M commit 3 (cf5b0d1f)

@@ -144,8 +144,8 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   const keep = rezMoney(state).keep;
   const before = evaluate(state, 'corp');
   const afterOf = (a: GameAction) => simulate(state, a);
-  /** An agenda install over an agenda or asset in the root (rule 8.5.6a trashes it), not offered under plan.corpDebts.placementRules. */
-  const overRoot = (a: GameAction) => plan().corpDebts.placementRules && a.type === 'INSTALL_CARD' && !!a.targetServerId && !!corp.servers[a.targetServerId]?.root.some(c => ['agenda', 'asset'].includes(typeOf(c) ?? ''));
+  /** B9a: an install into a root holding an agenda trashes it (8.5.6a, 8.5.7), not offered under plan.corpDebts.placementRules (B9's asset half went in U4a). */
+  const overRootAgenda = (a: GameAction) => plan().corpDebts.placementRules && a.type === 'INSTALL_CARD' && !!a.targetServerId && !!corp.servers[a.targetServerId]?.root.some(c => typeOf(c) === 'agenda');
   const value = (a: GameAction) => {
     const after = resolved(state, a);
     return after ? { after, v: evaluate(after, 'corp') - before, clicks: corp.clicks - after.corp.clicks } : null;
@@ -268,15 +268,15 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
     for (const { action } of placedInstalls(state, card, installs, opts.held)) {
       const t = typeOf(card);
       if (t === 'ice') iceMove(state, action, card, keep, add, afterOf);
-      // An agenda over an agenda or asset in the root trashes it (rule 8.5.6a): not offered while plan.corpDebts.placementRules
-      // is on (B9, an L-48 debt since untangle U-M); off: the look-ahead prices the loss
-      else if (t === 'agenda') {
-        if (!overRoot(action)) agendaMove(state, action, card, keep, add, afterOf);
-      } else play(action, 4, false);
+      // An agenda or asset over an agenda in the root trashes it (rule 8.5.6a): not offered while plan.corpDebts.placementRules
+      // is on (B9a, an L-48 debt since untangle U-M, narrowed in U4a); off: the look-ahead prices the loss
+      else if (overRootAgenda(action) && (t === 'agenda' || t === 'asset')) continue;
+      else if (t === 'agenda') agendaMove(state, action, card, keep, add, afterOf);
+      else play(action, 4, false);
     }
   }
 
-  for (const { a, card } of faceUp) if (!overRoot(a)) agendaMove(state, a, card, keep, add, afterOf, 1);
+  for (const { a, card } of faceUp) if (!overRootAgenda(a)) agendaMove(state, a, card, keep, add, afterOf, 1);
   // Line 7: draw while the Corp holds fewer cards it can use than clicks to use them, else a credit
   const draw = drawFirst(state, out);
   for (const a of legal) if (a.type === 'DRAW_CARD' || a.type === 'GAIN_CREDIT') add({ action: a, line: 7, behind: false, keys: [draw === (a.type === 'DRAW_CARD') ? 0 : 1], card: undefined });
