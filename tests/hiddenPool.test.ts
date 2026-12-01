@@ -95,7 +95,7 @@ describe('U5 V1 (rev 1 S2): who reads the Corp pool', () => {
       "cards/vantagePoint.ts: accessWorth(state, 'any', 'corp')", // Flagship's corp entry
       'effectValues.ts: agendaOdds(state, viewer)', // accessWorth passes its own viewer on
       "effectValues.ts: agendaOdds(state, 'corp')", // corpEffect: the Corp's card formulas' agenda term
-      "effectValues.ts: onePool(state, 'corp')", // agendaOdds' Corp branch
+      'effectValues.ts: onePool(state, viewer)', // agendaOdds by its viewer (the Corp branch: corpEffect's agenda term)
       'evaluate.ts: onePool(state, viewer)', // hiddenCardOdds by its viewer
       "hiddenPool.ts: onePool(state, 'corp')", // corpRd: the Corp's own R&D (corp/pools.ts)
     ].sort());

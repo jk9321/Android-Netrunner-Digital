@@ -1,0 +1,630 @@
+{
+  "Read-Write Share / full (4 hosted)": {
+    "readers": {
+      "rankMainActions": [
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": 2.4364
+        },
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.4364
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": -0.1327
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.5443
+        },
+        {
+          "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+          "score": -1.0609
+        },
+        {
+          "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+          "score": -1.0609
+        },
+        {
+          "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+          "score": -1.0609
+        },
+        {
+          "a": "USE_ABILITY:Read-Write Share#0",
+          "score": "-Inf"
+        }
+      ]
+    },
+    "twin": {
+      "rankMainActions": [
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": 2.4345
+        },
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.4345
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": -0.1384
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.5498
+        },
+        {
+          "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+          "score": -1.117
+        },
+        {
+          "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+          "score": -1.117
+        },
+        {
+          "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+          "score": -1.117
+        },
+        {
+          "a": "USE_ABILITY:Read-Write Share#0",
+          "score": "-Inf"
+        }
+      ]
+    }
+  },
+  "Read-Write Share / partial (3 hosted)": {
+    "readers": {
+      "rankMainActions": [
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": 2.4345
+        },
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.4345
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": -0.1384
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.5498
+        },
+        {
+          "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+          "score": -1.117
+        },
+        {
+          "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+          "score": -1.117
+        },
+        {
+          "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+          "score": -1.117
+        },
+        {
+          "a": "USE_ABILITY:Read-Write Share#0",
+          "score": "-Inf"
+        }
+      ]
+    },
+    "twin": {
+      "rankMainActions": [
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": 2.4364
+        },
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.4364
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": -0.1327
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.5443
+        },
+        {
+          "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+          "score": -1.0609
+        },
+        {
+          "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+          "score": -1.0609
+        },
+        {
+          "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+          "score": -1.0609
+        },
+        {
+          "a": "USE_ABILITY:Read-Write Share#0",
+          "score": "-Inf"
+        }
+      ]
+    }
+  },
+  "Botulus / in grip, 0 rezzed targets": {
+    "readers": {
+      "rankMainActions": [
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.3118
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": -0.1289
+        },
+        {
+          "a": "INSTALL_CARD:Botulus@inst-63",
+          "score": -0.2444
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.6557
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    },
+    "twin": {
+      "rankMainActions": [
+        {
+          "a": "INSTALL_CARD:Botulus@inst-63",
+          "score": 2.3224
+        },
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.1423
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": 0.372
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.8008
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    }
+  },
+  "Botulus / in grip, 1 rezzed targets": {
+    "readers": {
+      "rankMainActions": [
+        {
+          "a": "INSTALL_CARD:Botulus@inst-63",
+          "score": 2.3224
+        },
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.1423
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": 0.372
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.8008
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    },
+    "twin": {
+      "rankMainActions": [
+        {
+          "a": "INSTALL_CARD:Botulus@inst-64",
+          "score": 19.4455
+        },
+        {
+          "a": "INSTALL_CARD:Botulus@inst-63",
+          "score": 2.3455
+        },
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.0699
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": 0.6644
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.8783
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    }
+  },
+  "Botulus / in grip, 2 rezzed targets": {
+    "readers": {
+      "rankMainActions": [
+        {
+          "a": "INSTALL_CARD:Botulus@inst-64",
+          "score": 19.4455
+        },
+        {
+          "a": "INSTALL_CARD:Botulus@inst-63",
+          "score": 2.3455
+        },
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.0699
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": 0.6644
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.8783
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    },
+    "twin": {
+      "rankMainActions": [
+        {
+          "a": "INSTALL_CARD:Botulus@inst-63",
+          "score": 2.3224
+        },
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.1423
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": 0.372
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.8008
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    }
+  },
+  "Tranquilizer / in grip, 0 rezzed targets": {
+    "readers": {
+      "rankMainActions": [
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.3118
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": -0.1289
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.6557
+        },
+        {
+          "a": "INSTALL_CARD:Tranquilizer@inst-63",
+          "score": -8.4658
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    },
+    "twin": {
+      "rankMainActions": [
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.1423
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": 0.3719
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.8253
+        },
+        {
+          "a": "INSTALL_CARD:Tranquilizer@inst-63",
+          "score": -2.4889
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    }
+  },
+  "Tranquilizer / in grip, 1 rezzed targets": {
+    "readers": {
+      "rankMainActions": [
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.1423
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": 0.3719
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.8253
+        },
+        {
+          "a": "INSTALL_CARD:Tranquilizer@inst-63",
+          "score": -2.4889
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    },
+    "twin": {
+      "rankMainActions": [
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.0699
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": 0.6688
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.9028
+        },
+        {
+          "a": "INSTALL_CARD:Tranquilizer@inst-63",
+          "score": -2.5425
+        },
+        {
+          "a": "INSTALL_CARD:Tranquilizer@inst-64",
+          "score": -2.5425
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    }
+  },
+  "Tranquilizer / in grip, 2 rezzed targets": {
+    "readers": {
+      "rankMainActions": [
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.0699
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": 0.6688
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.9028
+        },
+        {
+          "a": "INSTALL_CARD:Tranquilizer@inst-63",
+          "score": -2.5425
+        },
+        {
+          "a": "INSTALL_CARD:Tranquilizer@inst-64",
+          "score": -2.5425
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    },
+    "twin": {
+      "rankMainActions": [
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.1423
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": 0.3719
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.8253
+        },
+        {
+          "a": "INSTALL_CARD:Tranquilizer@inst-63",
+          "score": -2.4889
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    }
+  },
+  "Window of Opportunity / in grip with a program": {
+    "readers": {
+      "rankMainActions": [
+        {
+          "a": "PLAY_OPERATION_OR_EVENT:Window of Opportunity",
+          "score": 13.9989
+        },
+        {
+          "a": "INSTALL_CARD:Mayfly",
+          "score": 13.037
+        },
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.2692
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": -0.2975
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.6882
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    },
+    "twin": {
+      "rankMainActions": [
+        {
+          "a": "INSTALL_CARD:Mayfly",
+          "score": 12.742
+        },
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.1283
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": -0.2975
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.8291
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    }
+  },
+  "Jailbreak / in grip": {
+    "readers": {
+      "rankMainActions": [
+        {
+          "a": "PLAY_OPERATION_OR_EVENT:Jailbreak",
+          "score": 5.9865
+        },
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 2.1215
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": 0.1137
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -0.8461
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    },
+    "twin": {
+      "rankMainActions": [
+        {
+          "a": "INITIATE_RUN:rd",
+          "score": 1.9673
+        },
+        {
+          "a": "DRAW_CARD",
+          "score": 0.1137
+        },
+        {
+          "a": "GAIN_CREDIT",
+          "score": -1.0002
+        },
+        {
+          "a": "INITIATE_RUN:hq",
+          "score": "-Inf"
+        },
+        {
+          "a": "INITIATE_RUN:archives",
+          "score": "-Inf"
+        }
+      ]
+    }
+  }
+}

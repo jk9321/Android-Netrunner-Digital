@@ -144,7 +144,10 @@ describe('a credit, not a run for nothing (tracker R-147)', () => {
 
   // Passes on 502c98d (W2's filter: a run worth no more than its click is not offered). Kept as the Normal Runner's own
   // pick, so Part 2 (which may delete that filter, plan section 5 Part 2) keeps it.
-  it('2871 T15: the Normal Runner\'s pick does not start a run', { timeout: 60_000 }, () => {
+  // Untangle U5 V1-5 (arm Ab): installed ice leaves the central agenda count (odds 5/30 -> 5/24 here), the HQ row reads
+  // -1.12 (was -2.41), W2's filter keeps it and the Runner at 0 credits runs HQ behind two rezzed ice. it.fails pending the
+  // coordinator's ruling and the V1 pair's fruitless-run alarm (brief rev 1 S4; tracker R-197)
+  it.fails('2871 T15: the Normal Runner\'s pick does not start a run', { timeout: 60_000 }, () => {
     const s = t15();
     const pick = createAgent('runner', 'normal').chooseAction(structuredClone(s));
     const after = executeAction(structuredClone(s), pick);

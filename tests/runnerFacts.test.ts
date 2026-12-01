@@ -222,11 +222,13 @@ describe("the golden boards (leg 1c)", () => {
     P2A_RANK[name]?.[part]
       ? { ...r, rankMainActions: P2A_RANK[name][part] }
       : r;
-  // Untangle U5 V1-4 (brief u5-v1-one-pool.md rev 1 S3): the Runner view's central reads price an unseen agenda by the
-  // hidden-card pool's own agendas and a sure HQ agenda at its points, so HQ and R&D swap ranks on the two Read-Write
-  // Share boards (recorded on the branch, tests/fixtures/u5/golden-rank.json); the golden file is not edited
-  const U5_RANK: Record<string, { readers?: unknown; twin?: unknown }> = JSON.parse(readFileSync(new URL("./fixtures/u5/golden-rank.json", import.meta.url), "utf8"));
-  const u5 = (part: "readers" | "twin", name: string, r: Record<string, any>) => (U5_RANK[name]?.[part] ? { ...r, rankMainActions: U5_RANK[name][part] } : r);
+  // Untangle U5 V1 (brief u5-v1-one-pool.md rev 1): V1-4 (S3) prices an unseen agenda by the hidden-card pool's own agendas
+  // and a sure HQ agenda at its points, so HQ and R&D swap ranks on the two Read-Write Share boards; V1-5 (arm Ab) leaves
+  // installed ice and open root cards out of the central count, so the agenda odds rise on every board with ice and the
+  // ranked list moves on eight more boards (Botulus, Tranquilizer, Window of Opportunity, Jailbreak); only rankMainActions
+  // moves. Recorded on the branch, reader by reader (tests/fixtures/u5/golden-readers.json); the golden file is not edited
+  const U5_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = JSON.parse(readFileSync(new URL("./fixtures/u5/golden-readers.json", import.meta.url), "utf8"));
+  const u5 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...U5_READERS[name]?.[part] });
   for (const [i, want] of (GOLDEN.boards as any[]).entries()) {
     it(`${want.case} / ${want.branch}: every reader gives the golden number`, () => {
       const got = asFile(golden[i]);

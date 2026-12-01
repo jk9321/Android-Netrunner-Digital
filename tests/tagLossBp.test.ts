@@ -18,6 +18,8 @@
  *   (report-34, -44), by at most 0.15%.
  *   V1-2 rewrote it again: 452 of 1,499 boards moved (by at most 44%), the rig's access cards priced by accessWorth on the
  *   agenda odds less the marks, by zone.
+ *   V1-5 (arm Ab) rewrote it again: 711 of 1,499 boards moved (by at most 24%), installed ice and open root cards out of
+ *   the central agenda count.
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */
