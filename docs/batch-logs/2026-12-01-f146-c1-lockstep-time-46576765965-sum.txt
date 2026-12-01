@@ -1,0 +1,22 @@
+deals 331, human files 39, shards with times 256
+run check: 0 differing, 0 errors
+
+| kind | timed decisions | with a bypass card or first-ice use | with a rezzed approach toll |
+|---|---|---|---|
+| corp:main | 21969 | 665 | 1045 |
+| corp:prompt | 5547 | 183 | 200 |
+| corp:rez | 4864 | 234 | 259 |
+| runner:main | 43476 | 1586 | 2318 |
+| runner:off | 65 | 0 | 0 |
+| runner:prompt | 7407 | 406 | 538 |
+
+| kind | control s | branch vs control (shard mean ± SE) | control vs base | pooled branch vs control | branch - control s | line |
+|---|---|---|---|---|---|---|
+| corp:main | 14221 | -1.43% ± 0.14 | 0.50% ± 0.16 | -1.49% | -212.2 | within |
+| runner:main | 4114 | 0.23% ± 0.28 | 0.23% ± 0.22 | -0.20% | -8.2 | within |
+| corp:prompt | 244 | -2.39% ± 0.65 | 1.48% ± 0.75 | -1.70% | -4.1 | within |
+| runner:prompt | 75 | 0.32% ± 0.75 | 1.73% ± 0.80 | 0.42% | 0.3 | within |
+| corp:rez | 34 | 0.87% ± 1.54 | 4.95% ± 1.34 | -2.26% | -0.8 | within |
+| runner:off | 1 | 8.11% ± 7.81 | -4.48% ± 4.23 | 0.01% | 0.0 | not barred |
+
+Bar 4: every barred kind within 1% (corp:main, corp:rez, corp:prompt, runner:main, runner:prompt)

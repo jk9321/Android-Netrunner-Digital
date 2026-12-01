@@ -254,8 +254,11 @@ export function anySuccess(state: GameState): number {
 /** The lock-down per turn while plan.runOpenness is on. */
 export const lock = (): number => LOCKDOWN;
 
-/** Chance a Corp card the Runner hasn't seen is an agenda, and the points of a typical agenda (decklist). */
-export function agendaOdds(state: GameState): { odds: number; points: number; onSteal: number[] } {
+/**
+ * Chance a Corp card the Runner hasn't seen is an agenda, and the points of a typical agenda (decklist). `unseen`: the
+ * count the odds divide by, which the trap share of a central access divides by too (runs.ts centralTraps, R-181).
+ */
+export function agendaOdds(state: GameState): { odds: number; points: number; onSteal: number[]; unseen: number } {
   return memo(state, 'agendaOdds', () => countAgendaOdds(state));
 }
 
@@ -265,23 +268,51 @@ export function stealDamage(code: string): number {
   return m ? Number(m[1]) : 0;
 }
 
+/** Where a card is accessed (rules 7.3.4, 7.4): `remote` an unrezzed root card, `rezzed` a rezzed one, or the zone. */
+export type AccessZone = 'remote' | 'rezzed' | 'hq' | 'rd' | 'archives';
+
+/** What a card's access ability does to the Runner (accessHit): net or meat damage, tags given, credits lost. */
+export type AccessHit = { damage: number; tags: number; credits: number };
+
+const NO_HIT: AccessHit = { damage: 0, tags: 0, credits: 0 };
+
 /**
- * Net or meat damage a trap does when the Runner accesses it with `advancements` counters on it, read from its text
- * (Byte!: 3 net if the Corp pays 4; Urtica Cipher: 2 net plus 1 per advancement counter; Esca: 1 net if the Runner is
- * tagged). 0 for traps that don't damage on access (Clearinghouse fires on the Corp's turn, Behold! gives tags).
+ * What a card does to the Runner when accessed with `advancements` counters on it in `zone` (R-181), read from its access
+ * sentence ("When the Runner accesses this ...", with the sentences after it that start "If"), not from the first "do N
+ * damage" in the text (Angelique's Threat ability does 1 meat; her access does 2). Where it springs is the sentence's own
+ * (Urtica "while it is installed", Angelique "while it is rezzed", Byte! and Behold! "anywhere except in Archives"). Byte!: a tag and 3 net if the Corp pays
+ * 4; Behold!: 2 tags if the Corp pays 4; Urtica Cipher: 2 net plus 1 per advancement counter while installed; Esca: 1
+ * credit lost, and 1 net if the Runner is tagged; Angelique: 2 meat while rezzed if the Corp pays 2. Nothing where the
+ * card's text keeps it from springing in `zone`, or when the Corp can't pay. Credits lost come from the credit pool (the
+ * engine's loseCredits). Read on the board the access happens on (the Corp's credits, the Runner's tags).
  */
-export function accessDamage(state: GameState, code: string, advancements: number): number {
+export function accessHit(state: GameState, code: string, advancements: number, zone: AccessZone = 'remote'): AccessHit {
   const text = getCardDefinition(code).stripped_text ?? '';
-  if (!/when the runner accesses this/i.test(text)) return 0;
-  const m = text.match(/do (\d+) (?:net|meat) damage/i);
-  if (!m) return 0;
-  const pay = text.match(/you may pay (\d+) credits?/i);
-  if (pay && state.corp.credits < Number(pay[1])) return 0;
-  if (/if they are tagged, do/i.test(text) && state.runner.tags === 0) return 0;
-  return Number(m[1]) + (/plus 1 net damage for each hosted advancement counter/i.test(text) ? advancements : 0);
+  const at = text.search(/when the runner accesses this/i);
+  if (at < 0) return NO_HIT;
+  const sentences = text.slice(at).split(/(?<=\.)\s+/);
+  let clause = sentences[0];
+  for (let i = 1; i < sentences.length && /^if\b/i.test(sentences[i]); i++) clause += ' ' + sentences[i];
+  const where = clause.slice(0, clause.indexOf(',') < 0 ? clause.length : clause.indexOf(','));
+  if (/except in archives/i.test(where) && zone === 'archives') return NO_HIT;
+  if (/while it is installed/i.test(where) && zone !== 'remote' && zone !== 'rezzed') return NO_HIT;
+  if (/while it is rezzed/i.test(where) && zone !== 'rezzed') return NO_HIT;
+  const pay = clause.match(/you may pay (\d+) credits?/i);
+  if (pay && state.corp.credits < Number(pay[1])) return NO_HIT;
+  const m = clause.match(/do (\d+) (?:net|meat) damage/i);
+  const untagged = /if they are tagged, do/i.test(clause) && state.runner.tags === 0;
+  const damage = m && !untagged ? Number(m[1]) + (/plus 1 net damage for each hosted advancement counter/i.test(clause) ? advancements : 0) : 0;
+  const tags = Number(clause.match(/give (?:the runner|them) (\d+) tags?/i)?.[1] ?? 0);
+  const credits = Number(clause.match(/(?:they|the runner) loses? (\d+) credits?/i)?.[1] ?? 0);
+  return { damage, tags, credits };
 }
 
-function countAgendaOdds(state: GameState): { odds: number; points: number; onSteal: number[] } {
+/** Net or meat damage a card does when accessed in `zone` (accessHit's damage; 0 for Clearinghouse, Behold!). */
+export function accessDamage(state: GameState, code: string, advancements: number, zone: AccessZone = 'remote'): number {
+  return accessHit(state, code, advancements, zone).damage;
+}
+
+function countAgendaOdds(state: GameState): { odds: number; points: number; onSteal: number[]; unseen: number } {
   const corp = sideCards(state, 'corp');
   const agendas = corp.filter(c => cardDef(c).type_code === 'agenda');
   // plan.unseenOdds (Gemini's decking analysis, 2026-11-06): installed ice (faceup or not, its position shows it is ice)
@@ -295,7 +326,7 @@ function countAgendaOdds(state: GameState): { odds: number; points: number; onSt
   // The steal damage of each agenda not yet scored or stolen (decklist, so no hidden card is read): an unseen agenda is any of them
   const done = new Set([...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
   const onSteal = agendas.filter(c => !done.has(c.instanceId)).map(c => stealDamage(c.cardCode));
-  return { odds: unseen > 0 ? Math.max(0, left) / unseen : 0, points, onSteal };
+  return { odds: unseen > 0 ? Math.max(0, left) / unseen : 0, points, onSteal, unseen: Math.max(0, unseen) };
 }
 
 /** Worth to the Runner of one more random access to an unseen Corp card. */

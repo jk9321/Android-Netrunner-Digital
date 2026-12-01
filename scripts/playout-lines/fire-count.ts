@@ -11,6 +11,11 @@
  *    the old inline sequence and lineAsk return the same action and the same held line.
  * One JSON line per decision. Sum with fire-count-sum.mjs.
  *   SHARD=0/64 npx vite-node scripts/playout-lines/fire-count.ts > fc-0.txt
+ *
+ * DEAD (F146 commit 3, 2026-12-01; audit 2026-12-01 TEST-SCRIPT-DECIDE-COPIES-STALE): A1 (ai-playout-lines) is closed and nothing runs
+ * this script. Its copies of the Corp's decision were brought to beta 158a0c6's switches so a re-run reads no missing one
+ * (tagFirst is plan.corpDebts.tagFirst since untangle U3-del; the post-pick veto is off, as in lineAsk since U3-del),
+ * but they are not kept in step with corpDecide: re-point them at corp/core.ts before any count is taken from this file.
  */
 import { GameAction, GameState, activePrompt, cardDef, getLegalActions } from '../../src/core';
 import { HeuristicCorpAI } from '../../src/ai/corpAI';
@@ -55,11 +60,11 @@ function OLD_CORP_DECIDE_BODY(state: GameState, ctx: CorpContext): GameAction {
   const planned = ctx.lookahead && !turnStart && !decided ? ctx.lookahead(state, ranked) : null;
   const money = !decided && ctx.counted && !turnStart ? moneyPick(state, planned ?? ranked[0]?.action) : null;
   let chosen = lineFirst ?? money ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
-  if (!lineFirst && ctx.synergy && plan().tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;
+  if (!lineFirst && ctx.synergy && plan().corpDebts.tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;
   let picked = chosen;
   if (score && !keepsScore(state, picked, score)) picked = score.first;
   if (!score) {
-    const two = scoreInTwoPick(state, picked, ctx.memory.heldLine);
+    const two = scoreInTwoPick(state, picked, ctx.memory.heldLine, false);
     ctx.memory.heldLine = two.held;
     if (!ctx.counted) {
       tally('scoreInTwo', 'rolloutDecisions');
@@ -76,7 +81,7 @@ function oldInline(state: GameState, held: HeldLine | null, pick: GameAction) {
   const later = !!heldLaterStep(state, held);
   const lineFirst = !later ? lineStep(state, held ? structuredClone(held) : null) : null;
   const chosen = lineFirst ?? pick;
-  const two = scoreInTwoPick(state, chosen, held);
+  const two = scoreInTwoPick(state, chosen, held, false);
   return { action: two.action, held: two.held };
 }
 

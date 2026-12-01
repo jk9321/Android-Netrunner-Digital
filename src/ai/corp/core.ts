@@ -163,6 +163,7 @@ export function playoutLine(held: HeldLine | null, rank: (state: GameState, held
   let line = held;
   return {
     rank: (state: GameState) => rank(state, line),
+    // Only the held line is kept (F146 commit 2 passed the veto off here; the veto itself went in untangle U-M commit 2)
     first: (state: GameState, action: GameAction) => void (line = unsunk(() => scoreInTwoPick(state, action, line)).held),
     step(state: GameState, pick: GameAction | null): GameAction | null {
       if (pick?.type === 'SCORE_AGENDA') return (tally('playoutLine', 'scoreFirst'), pick);

@@ -4,7 +4,8 @@ import { cardRate, CLICK, RATES } from '../valueModel';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
 import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, PACE, perTurn, priceIce, pricingIce, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
-import { tagCost } from '../runs';
+import { extraAccessWorth, tagCost } from '../runs';
+import { tuning } from '../synergy';
 import { cardTag, keepValue, onBoard } from '../evaluate';
 import { bakerWantsFuel } from '../cardPlans';
 import { badPublicityWorth } from '../prompts';
@@ -128,9 +129,16 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Rotary
   '36014': {
-    // The board score doesn't see the extra access the tag buys, so weigh it here: take the tag when one more random
-    // access is worth more than what the tag costs (cheap for Vic; prompts.ts before B3 commit 1)
-    promptAnswer: ({ state, side, prompt }) => (side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'breach' ? { kind: 'effect_choice', optionId: accessWorth(state) > tagCost(state) ? 'tag' : 'no' } : undefined),
+    // The board score doesn't see the extra access the tag buys, so weigh it here: take the tag when one more access is
+    // worth more than what the tag costs (cheap for Vic; prompts.ts before B3 commit 1). R-181: the access priced as the
+    // access price prices it (extraAccessWorth, traps in), on the board after the tag (Esca's "if tagged"); a run is under
+    // way, so tagCost takes no click off
+    promptAnswer: ({ state, side, prompt, memory, synergy }) => {
+      if (side !== 'runner' || prompt.kind !== 'effect_choice' || prompt.source.step !== 'breach') return undefined;
+      const server = state.activeRun?.server ?? 'hq';
+      const tagged = { ...state, runner: { ...state.runner, tags: state.runner.tags + 1 } };
+      return { kind: 'effect_choice', optionId: extraAccessWorth(tagged, server, memory, synergy && tuning.wary) > tagCost(state) ? 'tag' : 'no' };
+    },
     synergy: { gives: { hq: 1, rd: 1 }, wants: { runs: 1 }, when: ['ifTagged'] },
     value: { rig: 2.5 },
     // +1 MU; a tag for one more access on HQ and R&D breaches, now and then (most breaches for Vic, who clears a tag a turn cheaply)

@@ -1,0 +1,22 @@
+deals 331, human files 39, shards with times 256
+run check: 0 differing, 0 errors
+
+| kind | timed decisions | with a bypass card or first-ice use | with a rezzed approach toll |
+|---|---|---|---|
+| corp:main | 21969 | 665 | 1045 |
+| corp:prompt | 5547 | 183 | 200 |
+| corp:rez | 4864 | 234 | 259 |
+| runner:main | 43476 | 1586 | 2318 |
+| runner:off | 65 | 0 | 0 |
+| runner:prompt | 7407 | 406 | 538 |
+
+| kind | control s | branch vs control (shard mean ± SE) | control vs base | pooled branch vs control | branch - control s | line |
+|---|---|---|---|---|---|---|
+| corp:main | 13212 | -0.06% ± 0.15 | 0.22% ± 0.15 | -0.28% | -37.5 | within |
+| runner:main | 3845 | -0.17% ± 0.25 | 0.11% ± 0.22 | -0.30% | -11.7 | within |
+| corp:prompt | 217 | -1.19% ± 0.78 | 2.01% ± 0.78 | -1.12% | -2.4 | within |
+| runner:prompt | 69 | 3.40% ± 0.88 | 0.35% ± 0.89 | 0.69% | 0.5 | **over** |
+| corp:rez | 32 | 1.85% ± 1.45 | 5.12% ± 1.43 | 0.89% | 0.3 | within |
+| runner:off | 1 | -2.33% ± 5.47 | 3.36% ± 4.74 | 0.67% | 0.0 | not barred |
+
+Bar 4: OVER: runner:prompt (to the Corp side and the Runner rework coordinator with the seconds, before anything else is tried)
