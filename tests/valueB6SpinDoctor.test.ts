@@ -81,8 +81,9 @@ describe('V-B B6: a spent Spin Doctor prices Archives as the viewer knows it', (
 // everything else in Archives (already there, or discarded from a hand) it prices by what it is.
 describe('V-B B6 M1b: a spent Spin Doctor inside a decision', () => {
   const known = (s: GameState, c: CardInstance) => (cardDef(c).type_code === 'agenda' ? archivedAgendaLoss(s, cardDef(c).agenda_points ?? 1) : 0.3 * cardRate(s, 'corp', 'later'));
+  // Untangle U5 V1-1 (red team M5): the Corp's odds are its own pool's (its R&D, where a look-ahead discard came from)
   const odds = (s: GameState) => {
-    const { agenda, agendaPoints } = hiddenCardOdds(s);
+    const { agenda, agendaPoints } = hiddenCardOdds(s, 'corp');
     return agenda * archivedAgendaLoss(s, agendaPoints) + (1 - agenda) * 0.3 * cardRate(s, 'corp', 'later');
   };
   const top2 = (xs: number[]) => xs.sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0);

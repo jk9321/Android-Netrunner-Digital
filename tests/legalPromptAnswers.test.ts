@@ -78,7 +78,8 @@ describe('X-04b: the Runner answers a Manegarm toll only with a way it can pay (
       const a = answerPrompt(s, 'runner');
       expect(isLegalAction(s, a)).toBe(true);
       // R-C1 W2 (ruling asked): at $5 the walk prices the last 5 credits (8.4 on the board) above the known 2-point steal
-      // (7.2) and ends; the pin's legality half is kept, "pay" stands at $10
+      // (7.2) and ends; the pin's legality half is kept, "pay" stands at $10 (untangle U5 V1-1: the agenda now read as known
+      // with no memory map, the walk pays at $5 too)
       if (credits === 5) {
         expect(optionOf(a)).not.toBe('clicks');
         return;
@@ -178,6 +179,10 @@ describe('X-04b: answerPrompt returns a legal action on every prompt of seeded g
 describe('X-04c: a throwing legality check keeps today\'s answer and is noted', () => {
   it('two Manegarms, second toll at $5: the stub throws, the walk\'s answer is kept, the throw is noted', () => {
     const s = secondToll(5);
+    // Untangle U5 V1-1: the walk's own answer, read first (the known agenda is now read as known with no memory map passed,
+    // so at $5 the walk pays the second toll; it ended while the agenda was priced as an unknown card)
+    const walk = optionOf(answerPrompt(s, 'runner'));
+    expect(walk).toBe('pay');
     stub.throwing = true;
     let a: GameAction;
     try {
@@ -187,8 +192,8 @@ describe('X-04c: a throwing legality check keeps today\'s answer and is noted', 
     } finally {
       stub.throwing = false;
     }
-    // The walk's answer at $5 (ends, as X-04b's pin above), kept: the check could not say it is illegal
-    expect(optionOf(a)).toBe('end');
+    // The walk's answer at $5, kept: the check could not say it is illegal
+    expect(optionOf(a)).toBe(walk);
     const noted = swallowed.failures.splice(0);
     expect(noted).toContain('legal answer: TypeError: stub legality check');
   });

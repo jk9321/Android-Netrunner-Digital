@@ -1,5 +1,6 @@
-import { CardInstance, GameState, cardDef } from '../../core';
-import { pointGain, sideCards } from '../valueModel';
+import { CardInstance, GameState, cardDef, getCardDefinition } from '../../core';
+import { pointGain } from '../valueModel';
+import { corpRd } from '../hiddenPool';
 
 /**
  * Owner: the Corp's view of the agenda pools, and what one access to a server stakes (Step 4 Stage A,
@@ -73,10 +74,10 @@ export function reachablePoints(state: GameState): number {
 function points(state: GameState, id: string, accesses: number): number {
   const server = state.corp.servers[id];
   if (!server) return 0;
-  const best = (cards: CardInstance[], n: number) => cards.map(pts).sort((a, b) => b - a).slice(0, n).reduce((a, b) => a + b, 0);
+  const best = (each: number[], n: number) => each.sort((a, b) => b - a).slice(0, n).reduce((a, b) => a + b, 0);
   let points = server.root.filter(isAgenda).reduce((n, c) => n + pts(c), 0);
-  if (server.id === 'hq') points += best(state.corp.hq.filter(isAgenda), accesses);
-  else if (server.id === 'rd') points += best(rdAgendas(state), Math.min(accesses, state.corp.rd.length));
+  if (server.id === 'hq') points += best(state.corp.hq.filter(isAgenda).map(pts), accesses);
+  else if (server.id === 'rd') points += best(rdAgendas(state).map(c => getCardDefinition(c).agenda_points ?? 0), Math.min(accesses, state.corp.rd.length));
   else if (server.id === 'archives') points += [...state.corp.archives.faceUp, ...state.corp.archives.faceDown].filter(isAgenda).reduce((n, c) => n + pts(c), 0);
   return points;
 }
@@ -125,13 +126,11 @@ export function centralStake(state: GameState, leaving: string): { hq: number; r
   };
 }
 
-/** The agendas the Corp's deck list still has in R&D: the list's agendas less the ones it knows are elsewhere (as agendasUnseen). */
-function rdAgendas(state: GameState): CardInstance[] {
-  const known = new Set(knownElsewhere(state).filter(isAgenda).map(c => c.instanceId));
-  return sideCards(state, 'corp').filter(c => isAgenda(c) && !known.has(c.instanceId));
-}
-
-const knownElsewhere = (state: GameState): CardInstance[] => [...state.corp.hq, ...Object.values(state.corp.servers).flatMap(v => v.root), ...state.corp.scoreArea, ...state.runner.scoreArea, ...state.corp.archives.faceUp, ...state.corp.archives.faceDown];
+/**
+ * The agendas the Corp's deck list still has in R&D, by code: the Corp's hidden-card pool (hiddenPool.ts corpRd, untangle
+ * U5 V1: R&D as a multiset, the decklist less every card the Corp knows is elsewhere; never R&D's order, 10.2.2a).
+ */
+const rdAgendas = (state: GameState): string[] => corpRd(state).agendas;
 
 /**
  * The chance a card of R&D is an agenda, and those agendas' mean points, by the Corp's own list (spec E2): the agendas
@@ -139,10 +138,8 @@ const knownElsewhere = (state: GameState): CardInstance[] => [...state.corp.hq, 
  * view stays the deck-wide pool (effectValues.ts agendaOdds).
  */
 export function rdAgendaOdds(state: GameState): { odds: number; points: number } {
-  const left = rdAgendas(state);
-  const n = state.corp.rd.length;
-  const points = left.length ? left.reduce((a, c) => a + (cardDef(c).agenda_points ?? 0), 0) / left.length : 0;
-  return { odds: n > 0 ? Math.min(1, left.length / n) : 0, points };
+  const { odds, points } = corpRd(state);
+  return { odds, points };
 }
 
 /** Agendas the Corp's deck list still has in R&D: the list's agendas less the ones it knows are elsewhere (HQ, installed, either score area, Archives). */

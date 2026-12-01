@@ -446,7 +446,8 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     // knows its own Archives cards (an agenda by its points), except one drawn and discarded in a look-ahead: by the odds;
     // and, as every asset since V-B B3, the option at one turn's measured risk where it sits (assetRisk)
     spent: (state, viewer, spin) => {
-      const { agenda, agendaPoints } = hiddenCardOdds(state);
+      // untangle U5 V1 (M5): by the viewer's own pool (the Corp's: its R&D, where a look-ahead discard came from)
+      const { agenda, agendaPoints } = hiddenCardOdds(state, viewer);
       const { faceUp, faceDown } = state.corp.archives;
       const root = pricing().anchor?.root, unseen = root && !corpKnowsRd() ? rdIdsAt(root) : undefined;
       const odds = () => agenda * archivedAgendaLoss(state, agendaPoints) + (1 - agenda) * 0.3 * cardRate(state, 'corp', 'later');

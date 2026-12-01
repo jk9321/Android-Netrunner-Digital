@@ -19,7 +19,8 @@ vi.mock('../src/ai/cardPlans', async importOriginal => {
   const orig = await importOriginal<typeof import('../src/ai/cardPlans')>();
   return { ...orig, boardPlansWorth: (s: GameState, side: SideCode) => (side === 'runner' && probe.rig++, orig.boardPlansWorth(s, side)) };
 });
-const { hqTrashCardsLoss, runnerRigValue, tagLossPerTurn, tagsWorth, unseenCorpPool } = await import('../src/ai/evaluate');
+const { hqTrashCardsLoss, runnerRigValue, tagLossPerTurn, tagsWorth } = await import('../src/ai/evaluate');
+const { centralShare, onePool } = await import('../src/ai/hiddenPool');
 const { plan, pricing, withPricing } = await import('../src/ai/pricing');
 const { CLICK, creditsLessCost } = await import('../src/ai/valueModel');
 const { clickPrice } = await import('../src/ai/handValues');
@@ -45,8 +46,7 @@ function tagLossBefore(state: GameState, viewer: SideCode, skip: number): number
     let held: number;
     if (viewer === 'corp') held = corp.hq.some(punishes) ? 1 : 0;
     else {
-      const unseen = unseenCorpPool(state);
-      const share = unseen.length ? unseen.filter(punishes).length / unseen.length : 0;
+      const share = centralShare(onePool(state, 'runner'), code => punishes({ instanceId: '', cardCode: code } as CardInstance));
       held = 1 - (1 - share) ** corp.hq.length;
     }
     return Math.max(trash, 0) + held * trashedCardCost(state) + (punishes(corp.identity) ? 1 : 0);

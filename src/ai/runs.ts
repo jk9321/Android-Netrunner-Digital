@@ -15,7 +15,8 @@ import {
 import { availableCredits, counters, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
 import { cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
 import { certainInArchives, hiddenFromRunner, iceAtPosition, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
-import { certainRdMarks, rdOddsMarks } from '../core/engine/rdKnowledge';
+import { rdOddsMarks } from '../core/engine/rdKnowledge';
+import { onePool, poolIce, poolTraps, rootAgendaOdds } from './hiddenPool';
 import { corpCardValue, hiddenCardOdds, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice } from './handValues';
@@ -711,9 +712,7 @@ export function icePrice(state: GameState, ice: CardInstance): IcePrice {
  * unrezzedDamageRisk and by a trojan's facedown host (counterValues.ts trojanHostWorth; B3b, extracted play identical).
  */
 export function unseenIcePool(state: GameState): CardInstance[] {
-  const corp = state.corp;
-  const hidden = Object.values(corp.servers).flatMap(server => server.ice.filter(hiddenFromRunner));
-  return [...corp.hq, ...corp.rd, ...corp.archives.faceDown, ...hidden].filter(c => getCardDefinition(c.cardCode).type_code === 'ice');
+  return poolIce(onePool(state, 'runner'));
 }
 
 /**
@@ -1048,36 +1047,17 @@ export const accessTrap = (code: string): boolean => isTrap(code) && /when the r
  * known to the Runner: a card seen in a hidden zone counts by the marks while
  * it is surely still there, an installed one by what the Runner saw of it.
  */
-export function trapOdds(state: GameState, memory?: RunnerMemory): number {
-  const { traps, agendas } = unseenTraps(state, memory);
+export function trapOdds(state: GameState): number {
+  const { traps, agendas } = unseenTraps(state);
   return traps.length + agendas > 0 ? traps.length / (traps.length + agendas) : 0;
 }
 
-/** The traps (codes) and agendas (count) still unaccounted for, as trapOdds counts them: the decklist less what is public or seen. */
-function unseenTraps(state: GameState, memory?: RunnerMemory): { traps: string[]; agendas: number } {
-  const corp = state.corp;
-  const installed = Object.values(corp.servers).flatMap(server => server.root.filter(c => !c.isRezzed && !c.faceUp));
-  const codes = [...corp.hq, ...corp.rd, ...corp.archives.faceDown, ...installed].map(c => c.cardCode);
-  const out = (code: string) => {
-    const at = codes.indexOf(code);
-    if (at >= 0) codes.splice(at, 1);
-  };
-  // B4a 7(d): R&D and facedown Archives by the marks still certain (code and count; 10.2.2b, 1.12.3), not the map; I83: HQ
-  // by the sure counts of seen agendas and traps (sureInHand, seen codes), the least damaging trap first (finding 7)
-  for (const [code, n] of certainInArchives(state)) for (let i = 0; i < n; i++) out(code);
-  // R-181 (red team Q1): the seen traps sorted by what they do in HQ, where they are (sureHqTraps)
-  for (const code of [...sureHqAgendas(state), ...sureHqTraps(state)]) out(code);
-  for (const e of certainRdMarks(state)) out(e.code);
-  // An installed card by the code it saw, not whichever code its instance holds now: a planner deal re-deals the hidden
-  // cards among their instances (the threat's on-hit audit read the re-dealt code)
-  for (const card of installed) {
-    const seen = memory?.get(card.instanceId);
-    if (seen !== undefined) out(seen);
-  }
-  const traps = codes.filter(isTrap);
-  const agendas = codes.filter(c => getCardDefinition(c).type_code === 'agenda').length;
-  return { traps, agendas };
-}
+/**
+ * The traps (codes) and agendas (count) still unaccounted for, as trapOdds counts them: the Runner's hidden-card pool
+ * (hiddenPool.ts, untangle U5 V1: the decklist less what is public or surely known by the engine's marks; an installed card
+ * the Runner accessed is known by its runnerKnows mark, run.ts, so the Runner AI's own map adds nothing).
+ */
+const unseenTraps = (state: GameState): { traps: string[]; agendas: number } => poolTraps(onePool(state, 'runner'), isTrap);
 
 /**
  * What accessing an unknown installed card costs the Runner if it is a trap: the cost of each trap still unseen in the
@@ -1085,8 +1065,8 @@ function unseenTraps(state: GameState, memory?: RunnerMemory): { traps: string[]
  * that can be advanced fit. Rules 10.4.4 (more damage than the grip flatlines). Replaces the flat 2 + advancements guess
  * (Byte! does 3, ai-runner-fixes round 2).
  */
-export function trapHit(state: GameState, advancements: number, grip: number, memory?: RunnerMemory, purse?: BreachPurse): number {
-  const pool = fittingTraps(state, advancements, memory);
+export function trapHit(state: GameState, advancements: number, grip: number, purse?: BreachPurse): number {
+  const pool = fittingTraps(state, advancements);
   if (pool.length === 0) return 0;
   return pool.reduce((n, c) => n + trapCost(state, c, advancements, 'remote', grip, purse), 0) / pool.length;
 }
@@ -1128,7 +1108,7 @@ interface CentralTraps {
   hq: () => number;
 }
 
-function centralTraps(state: GameState, zone: 'hq' | 'rd', grip: number, memory: RunnerMemory | undefined, wary: boolean, purse?: BreachPurse): CentralTraps {
+function centralTraps(state: GameState, zone: 'hq' | 'rd', grip: number, wary: boolean, purse?: BreachPurse): CentralTraps {
   const costs = new Map<string, number>();
   const known = (code: string): number => {
     let c = costs.get(code);
@@ -1136,7 +1116,7 @@ function centralTraps(state: GameState, zone: 'hq' | 'rd', grip: number, memory:
     return c;
   };
   const { unseen: count } = agendaOdds(state);
-  const unseen = wary && count > 0 ? unseenTraps(state, memory).traps.reduce((n, c) => n + known(c), 0) / count : 0;
+  const unseen = wary && count > 0 ? unseenTraps(state).traps.reduce((n, c) => n + known(c), 0) / count : 0;
   const hq = (): number => {
     const size = state.corp.hq.length;
     if (size === 0) return 0;
@@ -1146,14 +1126,11 @@ function centralTraps(state: GameState, zone: 'hq' | 'rd', grip: number, memory:
   return { unseen, known, hq };
 }
 
-/** The agendas the Runner surely knows are in HQ, by code (sureInHand's count of the seen ones; I83, 10.2.2b, 1.12.3). */
-const sureHqAgendas = (state: GameState): string[] =>
-  seenInHand(state, 'corp').map(e => e.code).filter(isAgendaCode).slice(0, sureInHand(state, 'corp', isAgendaCode));
-
 /**
  * The traps the Runner surely knows are in HQ, by code: sureInHand's count of the seen ones, the least damaging in HQ first
- * (finding 7: the sure part prices the mildest copy, a worse one stays in the shared pool). Read by unseenTraps (taken out
- * of the pool) and the HQ access price (centralTraps), so the two never count one trap twice.
+ * (finding 7: the sure part prices the mildest copy, a worse one stays in the shared pool). Read by the HQ access price
+ * (centralTraps). The pool (hiddenPool.ts sureHqCodes) takes the sure HQ cards out by class, in seen order; where the two
+ * pick different seen traps of one class, a trap can be in both (named approximation, untangle U5 step 0 note 2).
  */
 const sureHqTraps = (state: GameState): string[] =>
   seenInHand(state, 'corp')
@@ -1162,12 +1139,12 @@ const sureHqTraps = (state: GameState): string[] =>
     .sort((a, b) => accessDamage(state, a, 0, 'hq') - accessDamage(state, b, 0, 'hq'))
     .slice(0, sureInHand(state, 'corp', isTrap));
 
-const fittingTraps = (state: GameState, advancements: number, memory?: RunnerMemory): string[] =>
-  unseenTraps(state, memory).traps.filter(c => advancements === 0 || /you can advance this/i.test(getCardDefinition(c).stripped_text ?? ''));
+const fittingTraps = (state: GameState, advancements: number): string[] =>
+  unseenTraps(state).traps.filter(c => advancements === 0 || /you can advance this/i.test(getCardDefinition(c).stripped_text ?? ''));
 
 /** The most an unknown installed card with `advancements` counters could do on access, from the same unseen traps. */
-export function trapDamageMax(state: GameState, advancements: number, memory?: RunnerMemory): number {
-  return fittingTraps(state, advancements, memory).reduce((n, c) => Math.max(n, accessDamage(state, c, advancements)), 0);
+export function trapDamageMax(state: GameState, advancements: number): number {
+  return fittingTraps(state, advancements).reduce((n, c) => Math.max(n, accessDamage(state, c, advancements)), 0);
 }
 
 /**
@@ -1189,18 +1166,13 @@ function stealWorth(state: GameState, points: number, deny: number): number {
 export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance, trap: number): number {
   // B4b (b): no agenda where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); k facedown cards of one remote
   // root share its one agenda or asset (4.6.6e), so a card is an agenda at A / (U + k (A + S)) of the unseen pool
-  const fact = runnerRootKinds(state, card);
-  if (fact?.upgradeOnly) return 0;
+  if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
   if (card.advancementCounters > 0) return Math.max(0, 1 - trap);
   // plan.oneAgendaGuess (code audit cleanup item 9): the board's own odds for a facedown card (evaluate hiddenCardOdds,
   // the same unseen pool), so the Runner's run choice and its board score start from one guess
   if (plan().oneAgendaGuess) return iceBump(hiddenCardOdds(state).agenda, server);
-  const corp = [...state.corp.hq, ...state.corp.rd, ...state.corp.archives.faceDown, ...Object.values(state.corp.servers).flatMap(s => s.root.filter(hiddenFromRunner))];
-  const kinds = corp.map(c => cardDef(c).type_code);
-  const agendas = kinds.filter(t => t === 'agenda').length;
-  const k = 1 + (fact?.joint.length ?? 0);
-  const share = kinds.filter(t => t === 'upgrade').length + k * kinds.filter(t => t === 'agenda' || t === 'asset').length;
-  return iceBump(share > 0 ? agendas / share : 0, server);
+  // untangle U5 V1: over the Runner's one hidden-card pool (hiddenPool.ts rootAgendaOdds), the joint shape kept
+  return iceBump(rootAgendaOdds(state, onePool(state, 'runner'), card), server);
 }
 
 /** Ice in front of it: the Corp guards agendas more than assets. */
@@ -1524,14 +1496,14 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   let value = 0;
   if (serverId === 'rd') {
     // In a breach: the cards left to the random access limit, from below the ones already chosen (a count only)
-    const traps = centralTraps(state, 'rd', grip, memory, wary, purse);
+    const traps = centralTraps(state, 'rd', grip, wary, purse);
     value = under ? rdWorth(state, under.zoneLeft, odds, central, state.corp.rd.filter(c => under.chosen.has(c.instanceId)).length, grip, traps) : rdWorth(state, 1 + extraAccesses, odds, central, 0, grip, traps);
   }
   else if (serverId === 'hq') {
     const unchosen = under ? state.corp.hq.filter(c => !under.chosen.has(c.instanceId)).length : state.corp.hq.length;
     const accesses = under ? under.zoneLeft : 1 + extraAccesses;
     // R-181: each access less what a trap there would do (centralTraps), outside the hqRepeat debt's factor (red team M6)
-    const traps = unchosen === 0 ? 0 : centralTraps(state, 'hq', grip, memory, wary, purse).hq();
+    const traps = unchosen === 0 ? 0 : centralTraps(state, 'hq', grip, wary, purse).hq();
     value = unchosen === 0 ? 0 : Math.min(accesses, unchosen) * (hqAgendaOdds(state, odds) * central * (plan().runnerDebts.hqRepeat ? 0.5 ** repeat : 1) - traps);
   }
   else if (serverId === 'archives') {
@@ -1547,7 +1519,9 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
     value = faceUp.reduce((n, c) => n + stealNet(stealWorth(state, cardDef(c).agenda_points ?? 1, 0), stealTax(state, serverId, c, purse), knownStealHit(state, c.cardCode, grip)), 0) + sure + Math.min(3, unseen) * odds * chosen * stealNet(stealWorth(state, points, 0), unseenTax, hit);
   }
   if (repeat > 0 && server.isRemote) return 0;
-  const trap = wary ? trapOdds(state, memory) : 1 / 3;
+  // untangle U5 V1 (M1): the not-wary flat 1/3 read the pool's trap odds too (no call in play reached it); `wary` goes
+  // with the next Runner file change (tracker)
+  const trap = trapOdds(state);
   // R-C1 V3 (Rev 1 S4): on the walk's purse, one purse spent once over the root. A known steal's additional cost is paid
   // first, because the steal is forced unless the Runner declines that cost (rules 1.17.3d, 1.16.10a); the trashes are
   // priced after the loop on what the steals leave (purseTrashes). `at` and `board`: the purse left and its board
@@ -1579,7 +1553,10 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       value += stealWorth(state, cardDef(card).agenda_points ?? 1, DENY.remote) - tax - knownStealHit(state, card.cardCode, grip) - (bangun ? damageWorth(state, bangun.meatDamage, false, grip) + bangun.tags * tag : 0);
       continue;
     }
-    if (!card.isRezzed && memory?.has(card.instanceId)) {
+    // untangle U5 V1: seen by the engine's mark too (hiddenFromRunner: runnerKnows, set on access), as the one hidden-card
+    // pool counts it, so a reader without the Runner AI's map (a Corp model of the Runner, a test) never prices a known
+    // card as unknown while the pool has taken it out
+    if (!card.isRezzed && (memory?.has(card.instanceId) || !hiddenFromRunner(card))) {
       // Seen it: only worth coming back to trash it, and never into a known trap
       if (accessTrap(card.cardCode)) return 0;
       // An agenda left behind (its additional cost to steal unpaid, Méliès City Luxury Line): back for it when it can pay
@@ -1596,7 +1573,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       const trapShare = runnerRootKinds(state, card)?.upgradeOnly ? 0 : Math.min(1 - agenda, trap);
       // plan.oneAgendaGuess: the points of the agendas still unseen, as the board counts them (not the whole decklist's)
       const hiddenPoints = plan().oneAgendaGuess ? hiddenCardOdds(state).agendaPoints : points;
-      value += agenda * stealNet(stealWorth(state, hiddenPoints, card.advancementCounters > 0 ? DENY.remote : DENY.central), unseenTax, hit) - trapShare * trapHit(state, card.advancementCounters, grip, memory, purse) + (1 - agenda - trapShare) * 1;
+      value += agenda * stealNet(stealWorth(state, hiddenPoints, card.advancementCounters > 0 ? DENY.remote : DENY.central), unseenTax, hit) - trapShare * trapHit(state, card.advancementCounters, grip, purse) + (1 - agenda - trapShare) * 1;
     } else {
       // R-181 (red team S2): a rezzed card that hurts on access (Angelique Garza Correa: 2 meat if the Corp pays 2) costs
       // what it does (trapCost; it is public). Its trash is offered only after its damage (7.3.4), so none after a flatline
@@ -1641,7 +1618,7 @@ export function extraAccessWorth(state: GameState, serverId: string, memory?: Ru
 export function needsBiggerHand(state: GameState, memory?: RunnerMemory): boolean {
   return Object.values(state.corp.servers).some(server =>
     server.root.some(
-      c => !c.isRezzed && !memory?.has(c.instanceId) && c.advancementCounters > 0 && trapDamageMax(state, c.advancementCounters, memory) > state.runner.grip.length
+      c => hiddenFromRunner(c) && !memory?.has(c.instanceId) && c.advancementCounters > 0 && trapDamageMax(state, c.advancementCounters) > state.runner.grip.length
     )
   );
 }
