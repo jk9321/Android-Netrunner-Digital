@@ -8,7 +8,7 @@ import { rezzedOn } from './walkWorth';
 /**
  * R-C1 W2 commit 2 (brief rc1-w2-readers-move.md, 4.3 readers 1, 4 and 5; Rev 1 S5, S6, S8, M2, M10): the Runner's run
  * decisions read the walk (runner/runLine.ts), every Runner's at every step since untangle U1c (brief
- * u1c-reply-reads-walk.md: the fenced path, today's runScore and its helpers behind the reply row, tracker R-140, is
+ * u1c-reply-reads-walk.md: the fenced path, the old runScore and its helpers behind the reply row, tracker R-140, was
  * deleted with the row). Each reader is one function here.
  *
  *   runWorth     a run's worth on one server, net of its click (the best line's worth; minus infinity when the walk

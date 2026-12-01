@@ -218,7 +218,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Read-Write Share
   '36022': {
     // Sourdough Starter (Jeff, 2026-10-30, plan.sourdough). Jeff: park the weakest card in the grip, or one it can't afford
-    // soon (more than about two turns of credit clicks away), for a fresh draw (R-C1 CP2 O: kept, L-48, as readWriteFull)
+    // soon (more than about two turns of credit clicks away), for a fresh draw (R-C1 CP2 O: kept, L-48, plan.runnerDebts.shareHostPick)
     promptAnswer: ({ state, side, prompt }) => {
       if (side !== 'runner' || prompt.kind !== 'effect_cards' || prompt.source.step !== 'host' || !plan().runnerDebts.shareHostPick) return undefined;
       const cards = promptCards(state, prompt.candidateIds);

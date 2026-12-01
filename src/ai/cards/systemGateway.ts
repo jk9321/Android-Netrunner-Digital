@@ -113,7 +113,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30004': {
     synergy: { gives: { virus: 1, breakers: 0.5 } },
     // "When your turn begins, place 1 virus counter on this program" (rule 5.7.1); "Hosted virus counter: Break 1 subroutine on host ice."
-    // breaksHostSubroutine is read by both sides (R-A A-move): the walk, and the Runner's botulusBreaks and encounter (runs.ts, runnerAI.ts)
+    // breaksHostSubroutine is read by both sides (R-A A-move): the walk, and the Runner's botulusBreaks (runs.ts, its ice prices)
     holdFacts: { runnerTurnStart: { counters: { kind: 'virus', n: 1 } }, breaksHostSubroutine: { counter: 'virus' } },
     // A second Botulus on the same host adds its own counters (counterValues.ts trojanHostWorth: worth while the host's subroutines take them)
     runFacts: { trojan: { second: 'adds' } },
@@ -184,9 +184,9 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Tread Lightly
   '30012': {
     synergy: { gives: { runs: 1 } },
-    // Tread Lightly
+    // Tread Lightly: "the rez cost of each piece of ice is increased by 3 credits" (the amount the walk's readers add: runner/walkView.ts, walkWorth.ts corpCanRez)
     run: (): RunOptions => {
-      return { rezTax: true };
+      return { rezTax: 3 };
     },
   },
   // Docklands Pass

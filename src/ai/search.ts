@@ -202,7 +202,7 @@ export class SearchAI implements Agent {
    * Runner's context with the Hard Runner's differences named. A prompt, a run under way and the Corp's turn-start step
    * follow the rule-based AI's judgement: the base answers those states whole (`base`), so the base context's `prompt`
    * and `run` are never reached here. `observe` is the extra memory call on the main path. A full Read-Write Share (a
-   * rule, not a judgement: plan.readWriteFull) is returned without a note. The base's own look-ahead (none: its planner
+   * rule, not a judgement: plan.runnerDebts.fullShareShuffle) is returned without a note. The base's own look-ahead (none: its planner
    * is off) is replaced by the search, not merged with it.
    */
   private decide(state: GameState): GameAction {
