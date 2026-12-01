@@ -46,6 +46,7 @@ export interface CorpContext {
   debug?: boolean;
 }
 
+export { isPettyCash } from './candidates';
 
 /**
  * ai-honest-corp-decision: the deciding Corp's decisions taken again on the real state (an answer not legal there, a
