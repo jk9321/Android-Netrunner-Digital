@@ -475,9 +475,81 @@ export function certainCounts(list: KnownHandCard[]): [string, number][] {
   return out.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 }
 
+/** Whether a departure of kind `k` can have been a card of type `type` (as lossesFor reads them; rules 4.6.6d, e). */
+function lossFits(k: keyof KnownLosses, type: string): boolean {
+  if (k === 'any') return true;
+  if (k === 'ice') return type === 'ice';
+  if (k === 'root') return type === 'agenda' || type === 'asset' || type === 'upgrade';
+  return type === 'upgrade';
+}
+
+/**
+ * How many of the list's entries that `which` keeps are surely still in their zone (I83, issue #83; brief
+ * rc1-cp2-i83 rev 1, red team finding 2): the entries less the most of them the unseen departures can account for. A
+ * departure is one event, of one kind (where it went: rules 4.6.6d, e, f, 10.2.3a), and can be at most one card, seen
+ * before it left (1.12.3). Each entry counts the departures of each kind since it was seen; a kind's departures are
+ * ordered in time, so the i-th newest of kind k came after an entry was seen iff i <= its lost[k]. The most entries the
+ * departures can account for is a maximum matching between the two (each departure to one entry it fits), so
+ * `entries - matching` are surely still there (Hall's theorem): never false certainty, and over many codes at once
+ * stronger than a count per code summed, which charges an "any" departure once per code. certainCounts is this with
+ * `which` one code (its own fast path, the same number). Reads only what the viewer saw and where cards went
+ * (10.2.2b, 10.2.3a).
+ */
+export function sureCount(list: KnownHandCard[], which: (e: KnownHandCard) => boolean): number {
+  const kept = list.filter(which);
+  if (kept.length === 0) return 0;
+  const types = kept.map(e => getCardDefinition(e.code)?.type_code ?? '');
+  const deps: [keyof KnownLosses, number][] = [];
+  for (const k of LOSS_KINDS) {
+    let most = 0;
+    for (const e of kept) most = Math.max(most, e.lost?.[k] ?? 0);
+    for (let i = 1; i <= most; i++) deps.push([k, i]);
+  }
+  if (deps.length === 0) return kept.length;
+  // Kuhn's augmenting paths; the lists are short (at most a hand's worth of entries, a few departures each)
+  const holder = new Array<number>(kept.length).fill(-1);
+  const fits = (d: number, e: number) => deps[d][1] <= (kept[e].lost?.[deps[d][0]] ?? 0) && lossFits(deps[d][0], types[e]);
+  const place = (d: number, tried: boolean[]): boolean => {
+    for (let e = 0; e < kept.length; e++) {
+      if (tried[e] || !fits(d, e)) continue;
+      tried[e] = true;
+      if (holder[e] < 0 || place(holder[e], tried)) {
+        holder[e] = d;
+        return true;
+      }
+    }
+    return false;
+  };
+  let matched = 0;
+  for (let d = 0; d < deps.length && matched < kept.length; d++) if (place(d, new Array<boolean>(kept.length).fill(false))) matched++;
+  return kept.length - matched;
+}
+
+/**
+ * The newest entries of the list, as many as the hand holds (a hand card set aside by a search, Let Them Dream searching
+ * HQ, still counts), read by the per-code counts; sureCount reads the whole list (red team finding 3). While the hand
+ * only shrinks this is what the walk's old cut kept. When the hand grows back, an entry the cut would have dropped returns
+ * here, so the per-code readers can know more than before I83 (a superset); the fuzzer's known-hand-sure gate
+ * (scripts/engine-fuzz-check.ts sureSoundness) checks that every such count is still there (10.2.2b).
+ */
+function perCodeList(state: GameState, owner: SideCode): KnownHandCard[] {
+  const list = knownList(state, owner);
+  const room = (owner === 'corp' ? state.corp.hq : state.runner.grip).length + setAsideFrom(state, owner === 'corp' ? 'hq' : 'grip').length;
+  return list.length > room ? list.slice(list.length - room) : list;
+}
+
 /** By code and count, the cards of `owner`'s hand the other side knows are still there. */
 export function certainInHand(state: GameState, owner: SideCode): [string, number][] {
-  return certainCounts(knownList(state, owner));
+  return certainCounts(perCodeList(state, owner));
+}
+
+/**
+ * How many of `owner`'s hand cards the other side surely knows are there, of the cards `which` keeps, whichever copies
+ * they are (sureCount; I83). At most the hand's size (10.2.3a: the size is open).
+ */
+export function sureInHand(state: GameState, owner: SideCode, which: (code: string) => boolean): number {
+  const hand = owner === 'corp' ? state.corp.hq : state.runner.grip;
+  return Math.min(hand.length, sureCount(seenInHand(state, owner), e => which(e.code)));
 }
 
 /**
@@ -514,8 +586,8 @@ export function certainInArchives(state: GameState): [string, number][] {
  *  - The main walk (handWalkIdle): both hands the same, so no card left either one (no departure for 1.12.3, and
  *    addLosses with no kinds returns its list); no card newly open (sameOpen, else noneSurfaced), so none surfaced
  *    and nothing is forgotten by name; no card left HQ, so none was followed into R&D (10.2.2a, b); every entry a full
- *    entry (no bare id for knownList to drop) and each list no longer than its hand, so the closing cut keeps it whole.
- *    Since B4c the walk places sightings and joined marks by copy from the lists in `prev` (placeSightings), so the main
+ *    entry (no bare id for knownList to drop); since I83 the walk makes no closing cut to the hand's size, so a list
+ *    longer than its hand is kept whole as well (the per-code readers take its newest entries: perCodeList). Since B4c the walk places sightings and joined marks by copy from the lists in `prev` (placeSightings), so the main
  *    walk is skipped only when no mark joined, nothing was seen in a hand and both lists are as they were in `prev`.
  */
 type UpkeepSkip = 'archives' | 'arrivals' | 'main';
@@ -601,10 +673,9 @@ function archivesIdle(prev: GameState, state: GameState): boolean {
   return sameIds(prev.corp.archives.faceDown, now) && (state.corp.archKnownToRunner?.length ?? 0) <= now.length;
 }
 
-/** Every entry a full entry, and the list no longer than the hand. */
-function listFits(list: KnownHandCard[] | undefined, hand: CardInstance[]): boolean {
+/** Every entry a full entry (since I83 the walk no longer cuts the list to the hand, so its length is no condition). */
+function listFits(list: KnownHandCard[] | undefined): boolean {
   if (!list) return true;
-  if (list.length > hand.length) return false;
   for (let i = 0; i < list.length; i++) if (typeof list[i] !== 'object') return false;
   return true;
 }
@@ -622,7 +693,7 @@ function handWalkIdle(prev: GameState, state: GameState, walk: RdWalk): boolean 
   if (walk.joined.length > 0 || walk.seen.length > 0 || passedThrough(prev, state, walk).length > 0) return false;
   if (!sameIds(prev.corp.hq, hq) || !sameIds(prev.runner.grip, grip)) return false;
   const corp = state.corp.knownToRunner;
-  if (!listFits(corp, hq) || !listFits(state.runner.knownToCorp, grip)) return false;
+  if (!listFits(corp) || !listFits(state.runner.knownToCorp)) return false;
   if (!listUnchanged(prev.corp.knownToRunner, corp) || !listUnchanged(prev.runner.knownToCorp, state.runner.knownToCorp)) return false;
   return sameOpen(prev, state) || noneSurfaced(prev, state);
 }
@@ -896,8 +967,11 @@ function keepHandKnowledge(prev: GameState, state: GameState, walk: RdWalk, skip
     }
     // A card that turns up in the open may be any seen card of its title: the surest goes (B4c part 1)
     for (const [id, code] of [...surfaced, ...throughHand(owner)]) known = forgetSurest(known, code, id);
-    // A hand card set aside by a search (Let Them Dream searching HQ) is still the viewer's to remember
-    setKnownList(state, owner, known.slice(Math.max(0, known.length - hand.length - setAsideFrom(state, owner === 'corp' ? 'hq' : 'grip').length)));
+    // I83 (red team finding 3): no cut to the hand's size. The departures that shrank the hand are already charged to
+    // every entry (addLosses), so cutting the oldest entries too charged them twice for any count over many codes
+    // (sureCount). The per-code readers read the newest entries up to the hand's room (perCodeList): the cut's entries,
+    // and more once the hand grows back, still sound (known-hand-sure gate)
+    setKnownList(state, owner, known);
   }
 }
 
@@ -958,8 +1032,16 @@ export function runnerRootKinds(state: GameState, card: CardInstance): { kinds: 
   return { kinds: ROOT_KINDS, joint: server.root.filter(c => c !== card && open(c)), upgradeOnly: false };
 }
 
-/** Cards the other side knows are (or may still be) in `owner`'s hand, oldest first, by name only. */
+/**
+ * Cards the other side knows are (or may still be) in `owner`'s hand, oldest first, by name only: no more than the hand
+ * holds, the newest (perCodeList; the UI and the prompts read it).
+ */
 export function knownInHand(state: GameState, owner: SideCode): KnownHandCard[] {
+  return perCodeList(state, owner);
+}
+
+/** Every entry of the list, the cut-off ones too: the cards sureCount reads (I83). */
+export function seenInHand(state: GameState, owner: SideCode): KnownHandCard[] {
   return knownList(state, owner);
 }
 
