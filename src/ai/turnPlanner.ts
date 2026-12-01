@@ -246,6 +246,12 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
   const corpLine = side === 'corp' && mode === 'rule' ? ai.line?.() : undefined;
   let bonus = 0;
   let ran = false;
+  // R-C2 Part 1e (R-179): a second run begun on the line (`again`: a run event's play, or its server prompt's answer) is not
+  // played; the line goes back to the board before the row that led to it (`pick`: board, ranking, seen arrivals), drops
+  // that row (`skip`) and takes the next row of the board's ranking (`back`), where it used to end
+  let again = false;
+  let pick: { board: GameState; ranked: ScoredAction[]; action: GameAction; seen: string[] } | undefined;
+  let skip: { board: GameState; ranked: ScoredAction[]; dropped: Set<GameAction> } | undefined;
   /** The position before the last main-phase action, and the card it used: where a run event's run is priced from. */
   let mainBefore = start;
   let mainCard: string | undefined;
@@ -257,6 +263,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
    * plain run over every run event for that reason: in self-play run events were held on most turns.
    */
   const runStarted = (after: GameState): GameState | null => {
+    if (ran && ai.runOutcome && after.activeRun) again = true;
     if (ran || !ai.runOutcome || !after.activeRun) return null;
     ran = true;
     // The line's worth charges the run's clicks (one, and any the card's own options count); here they are the plan's
@@ -300,9 +307,18 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     if (next) seen = inHand(next, side, [...new Set([...seen, ...seenArrivals(state, action, next, side, how)])]) as string[];
     return next;
   };
+  const back = (): GameState | null => {
+    if (!again || !pick) return null;
+    again = false;
+    if (skip?.board !== pick.board) skip = { board: pick.board, ranked: pick.ranked, dropped: new Set() };
+    skip.dropped.add(pick.action);
+    seen = pick.seen;
+    return pick.board;
+  };
   corpLine?.first(start, first);
-  let state = advance(start, first);
-  if (!state) return null;
+  const opened = advance(start, first);
+  if (!opened) return null;
+  let state: GameState = opened;
   for (let i = 0; i < PLANNER.maxSteps && !state.winner; i++) {
     if (state.activePlayer !== side || state.activeRun) break;
     if (activePrompt(state)) {
@@ -315,7 +331,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
         break;
       }
       if (!answer) break;
-      const next = advance(state, answer);
+      const next = advance(state, answer) || back();
       if (!next) break;
       state = next;
       continue;
@@ -325,9 +341,10 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     const outOfClicks = clicksOf(state, side) <= 0;
     if (outOfClicks && !(side === 'corp')) break;
     const now = state;
-    const ranked = corpLine ? corpLine.rank(now) : ai.rank(now);
+    const dropped = skip?.board === now ? skip : undefined;
+    const ranked = dropped ? dropped.ranked : corpLine ? corpLine.rank(now) : ai.rank(now);
     // A3 (the dominated credit click) is the Runner's only since untangle U-M commit 4: the Corp's order plays its own pick
-    const ruled = ranked.find(r => r.score > -Infinity && r.action.type !== 'END_TURN' && (!outOfClicks || r.action.type === 'SCORE_AGENDA') && !(ran && r.action.type === 'INITIATE_RUN') && !(side === 'runner' && dominated(now, r.action, ranked)) && !(hold && agendaInstall(now, r.action)));
+    const ruled = ranked.find(r => r.score > -Infinity && r.action.type !== 'END_TURN' && (!outOfClicks || r.action.type === 'SCORE_AGENDA') && !(ran && r.action.type === 'INITIATE_RUN') && !dropped?.dropped.has(r.action) && !(side === 'runner' && dominated(now, r.action, ranked)) && !(hold && agendaInstall(now, r.action)));
     const finish = mode === 'finish' && side === 'corp' ? finishStep(now, ranked) : undefined;
     const best = finish && (!outOfClicks || finish.action.type === 'SCORE_AGENDA') ? finish : ruled;
     // A1: with clicks left, Q4/Q5 on the order's pick (a score first; the line's step, or the pick as picked)
@@ -335,7 +352,8 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     if (!played) break;
     if (ends && agendaInstall(now, played)) ends.installedAgenda = true;
     if (!ran) line.push({ key: positionKey(state, side), action: played }); // after a run the position can't be foreseen
-    const next = advance(state, played);
+    pick = { board: now, ranked, action: played, seen };
+    const next = advance(state, played) || back();
     if (!next) break;
     state = next;
   }

@@ -85,7 +85,10 @@ describe('AI prompt answers name real steps', () => {
   it('every step the AI reads by name is declared by at least one card', () => {
     const source = [AI_PROMPTS, ...CARD_FILES].map(f => fs.readFileSync(f, 'utf8')).join('\n');
     const named = new Set([...source.matchAll(/source\.step [!=]== '([^']+)'/g)].map(m => m[1]));
-    expect(named).toContain('prevent_damage');
+    // R-C2 Part 1d (R-143): the A16 AirbladeX answer, the last generic 'prevent_damage' reader, is deleted (the prompt chain
+    // answers); the parse is checked on a step still read by name ('mode')
+    expect(named).not.toContain('prevent_damage');
+    expect(named).toContain('mode');
     const declared = new Set(scriptedCardCodes().flatMap(code => getCardScript(code)?.promptSteps ?? []));
     expect([...named].filter(step => !declared.has(step))).toEqual([]);
   });

@@ -28,6 +28,8 @@
  *  each term fires; C4: the pick under 8 planner seeds (FLIP share of boards), lines ended by the run-event break after a
  *  run (S2), `dominated`'s fires on the Runner's boards and the domOff arm's pick (R-184).
  *
+ * RUN=turns (R-C2 Part 1e's read): self-play only, the playing Runner's per-turn tallies of C3 (runs a turn, HQ runs per held
+ *  agenda-turn, money before a remote run) with nothing else asked; part0-sum.mjs prints them as for RUN=log.
  *   SHARD=0/256 npx vite-node scripts/runner-rework/rc2/part0.ts -- RUN=log POOL=batch,nrdb,human
  *   ARGS="RUN=arms POOL=batch DEALS=1001" npx vite-node scripts/runner-rework/rc2/part0.ts
  */
@@ -691,7 +693,7 @@ function playDeal(pool: string, d: Deal) {
     const c: Ctx = { pool, src, who: 'play', T: s.turnNumber, c1: false };
     if (isMainBoard(s)) {
       if (RUN === 'log') logBoard(c, s, runnerMem(agents.runner), null);
-      else armsBoard(c, s, runnerMem(agents.runner));
+      else if (RUN === 'arms') armsBoard(c, s, runnerMem(agents.runner));
     } else if (RUN === 'log' && s.activePlayer === 'corp' && !s.activeRun && !s.pendingPrompts.length && S.core.actingSide(s) === 'runner') {
       if (S.core.getLegalActions(s, 'runner').some((a: any) => a.type === 'USE_ABILITY')) offTurn(c, s, agents.runner);
     }
@@ -703,7 +705,7 @@ function playDeal(pool: string, d: Deal) {
       if (RUN === 'log') {
         const rr = replyFrom({ pool, src, who: 'reply', T: s.turnNumber, c1: false }, s, 0, true);
         out({ kind: 'replyTurn', pool, src, T: s.turnNumber, runs: rr.runs, breached: rr.breached, stolen: rr.stolen, hqAgenda: s.corp.hq.some((x: any) => S.core.cardDef(x).type_code === 'agenda') });
-      } else armsReply({ pool, src, who: 'reply', T: s.turnNumber, c1: false }, s);
+      } else if (RUN === 'arms') armsReply({ pool, src, who: 'reply', T: s.turnNumber, c1: false }, s);
     }
   }
   turnEnd(turn, prevRunnerState ?? g.state);

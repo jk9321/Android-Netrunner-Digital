@@ -538,13 +538,6 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   if (prompt.kind === 'effect_choice' && isPsiStep(prompt.source.step)) {
     return { ...base, choice: { kind: 'effect_choice', optionId: psiBid(state, side, prompt.options.map(o => o.id)) } };
   }
-  // AirbladeX: prevent all the net damage it can, but keep the last counter (and the card) when 1 damage would only cost a card from a full grip.
-  if (side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'prevent_damage') {
-    const most = Math.max(...prompt.options.map(o => Number(o.id)));
-    const counters = findCardAnywhere(state, prompt.source.instanceId)?.tokens.power ?? 0;
-    const save = Number(prompt.source.data?.amount) === 1 && counters === 1 && state.runner.grip.length >= 5;
-    return { ...base, choice: { kind: 'effect_choice', optionId: String(save ? 0 : most) } };
-  }
   // Balanced Coverage: name the commonest non-agenda type left in R&D (the Corp knows its deck, not the order);
   // reveal it for the 2 credits (an agenda would never be named, so revealing tells the Runner little)
   if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '34050') {

@@ -503,18 +503,20 @@ describe('AI code health (audit guards)', () => {
       // R-C1 CP2 O (B1): runAction's encounter code (encounterAction, approachClickReserve, the jack-out) is deleted: 0 fires
       creditsAhead: { 'runs.ts#accessCredits': HELPER('accessCredits') },
       iceCreditsAhead: { 'runs.ts#creditsAhead': HELPER('creditsAhead') },
-      // R-157: the access's purse when serverValue gets none (the save-up target, Tāo's server weights, Vantage Point's pick)
+      // R-157: the access's purse when serverValue gets none. R-C2 Part 0 (331 self-play games) reached it from two callers:
+      // trashNetNoPurse < trashNet < serverWorth (3,109 times) and stealTax < serverWorth < serverValue (7 times). Tāo's
+      // server weights and Vantage Point's pick were not reached in those pools (not shown dead: their decks did not get there)
       accessCredits: {
         'runs.ts#stealTax': "the access's purse when serverValue gets none (R-157; the walk passes its end board's purse, Rev 1 S2)",
         'runs.ts#trashNetNoPurse': 'the same, for a trash (R-157; V3: trashNet with no purse; the walk reads purseTrash)',
       },
       // R-10d's toll formula, for the two readers above
       approachCost: { 'runs.ts#accessCredits': HELPER('accessCredits'), 'runs.ts#creditsAhead': HELPER('creditsAhead') },
-      // R-149: the rest of a run once the breach has begun, and past the run term's bound
+      // R-149: the rest of a run once the breach has begun (R-C2 Part 1a: the 0.8 past the run term's bound is gone; the
+      // walk's own `past` value there, counted as inRunStats.deep; prompts.ts's sibling 0.8 stays, its own tracker line)
       runRestWorth: {
         'prompts.ts#scoreOutcome': 'the breach begun (no ice ahead; R-149)',
-        'runner/inRun.ts#rest': 'the breach begun, or past the last ice (no ice ahead; R-149)',
-        'runner/inRun.ts#today': "past the run term's bound (DEPTH, MAX_ANSWERS): counted (inRunStats.deep, bar 6; R-149)",
+        'runner/inRun.ts#rest': "the breach begun, or past the last ice (no ice ahead), or past the run term's bound (DEPTH, MAX_ANSWERS: counted, inRunStats.deep; R-149)",
       },
       runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth') },
       // U7: the Corp's rez model reads the Runner's bypasses through bypassesAhead
@@ -619,7 +621,7 @@ describe('AI code health (audit guards)', () => {
   it('reads each RUNNER_TERMS key at exactly one site in src, and keeps the table to these keys', async () => {
     const { RUNNER_TERMS } = await import('../src/ai/runner/terms');
     const KEYS = [
-      'endTurn', 'tagRemovalResource', 'tagRemovalNoResource', 'runCard', 'bigHandDraw', 'digDraw', 'savingGain', 'savingSpend', 'facedownTrojanHost',
+      'tagRemovalResource', 'tagRemovalNoResource', 'runCard', 'bigHandDraw', 'digDraw', 'savingGain', 'savingSpend', 'facedownTrojanHost',
       'bigHandClicks', 'digStackFloor', 'savingSpendFloor', 'saveUpWorthFloor', 'saveUpShortfallCap',
     ];
     expect(Object.keys(RUNNER_TERMS)).toEqual(KEYS);
@@ -1324,11 +1326,14 @@ describe('AI code health (audit guards)', () => {
   // B7 back as the L-48 debt plan.corpDebts.assetCover (U-M commit 3 reverted, gated on the switch; synergy.ts + 4):
   // corp/ 3,389 (+ 70), src/ai 20,786 (+ 76)
   // Merged into the build branch over the fail split's placementRules (b0942a13), both debts on: corp/ 3,399, src/ai 20,802
-  it('keeps src/ai/corp at or under 3,399 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,802 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-runner-cp2-f1-traps, ai-f146-hold-speed, ai-untangle-umirror)', () => {
+  // Then + 16 (ai-runner-rc2-part1, R-C2 Part 1 brief rev 1: 1a and 1c net 0 after trims; 1d - 3, the A16 AirbladeX answer
+  // deleted, the hooks' counters left to countersWorth and two seam readers adding them; 1e + 18, turnPlanner.ts playLine's
+  // backtrack at a second run, R-179; 1 more measured after the merge), merged over beta 4bde581 (U-M): src/ai 20,818
+  it('keeps src/ai/corp at or under 3,399 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,818 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-runner-cp2-f1-traps, ai-f146-hold-speed, ai-untangle-umirror, ai-runner-rc2-part1)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3399;
     const WALK_CAP = 1217;
-    const AI_CAP = 20802;
+    const AI_CAP = 20818;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

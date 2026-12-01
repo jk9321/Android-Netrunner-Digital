@@ -30,7 +30,7 @@
 import { CardInstance, GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { coreDamageWorth, damageWorth, runnerEffect } from '../effectValues';
-import { counterWorth } from '../counterValues';
+import { counterWorth, countersWorth } from '../counterValues';
 import { creditsLessCost, flatlineWorth, memo, payoutSlide } from '../valueModel';
 import { plan } from '../pricing';
 import { breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
@@ -269,10 +269,12 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
   for (const i of e.gone) {
     if (e.bounced.includes(i)) lostCards += 0.5 * trashedCardCost(state) + 1;
     // The card as it leaves, its counters the end board's (AirbladeX "when it is empty, trash it": its spent counters
-    // are priced above, so the card's own worth, which is its counters, is not priced again; RULE-ONE-OWNER)
+    // are priced above, so the card's own worth, which is its counters, is not priced again; RULE-ONE-OWNER). R-C2 Part 1d
+    // (R-143): its rig worth as the board loses it, the hook plus the counters it holds (countersWorth, as addRigCard sums)
     else {
       const gone = { ...rig[i], tokens: { ...rig[i].tokens, virus: e.virus[i], power: e.power[i] } };
-      lostCards += runnerEffect(state, gone.cardCode, gone) ?? trashedCardCost(state);
+      const fx = runnerEffect(state, gone.cardCode, gone);
+      lostCards += fx === undefined ? trashedCardCost(state) : fx + countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power');
     }
   }
   let labels = 0;

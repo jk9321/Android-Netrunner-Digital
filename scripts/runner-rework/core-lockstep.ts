@@ -45,6 +45,21 @@
  * decisions whose board had a rig bypass card or a first-ice use on the run (`bypass`, runFacts) or a rezzed root card
  * with an approach toll (`approach`, HoldFacts.approach), the coverage of W0b's two classes.
  *
+ * R-C2 Part 1 (brief runner-rework/briefs/rc2-part1-first-steps.md rev 1, bars 1a-1c):
+ *   MASK_END=1  the drank and rank columns hash END_TURN's row with its score masked (its action kept), so 1c's END_TURN
+ *               0 (was RUNNER_TERMS.endTurn -0.5) is read as "picks identical, score lists differ only in END_TURN's row"
+ *   R149=1      fire counts, per tree and scope (top or nested), of reader 3's four past-the-bound sites (runner/inRun.ts
+ *               rest: nonFinite, noPrompt (no prompt or past DEPTH), answers (none or past MAX_ANSWERS), noSim) in either
+ *               form (beta's `today`, Part 1a's `deep`), and prompts.ts scoreOutcome's sibling 0.8 (p71: a run breached or
+ *               successful before its access); each deal's line carries `cnt` (base and branch)
+ *   R143=1      (branch tree only, Part 1d's form) fire counts where a seam reader the fix moved adds a lost card's counters:
+ *               `lost` (runner/walkWorth.ts endParts, a card the line loses with counters left) and `removal` (runs.ts, a
+ *               bypass use that removes or trashes a card holding counters); each key names the card's code (`lost.<code>:<scope>`)
+ *   HOLDS=a,b   each deal's line carries `holds`: the listed card codes in the Runner's deck (1d's six)
+ *   R179=1      (every tree) a planner line's second run begun (turnPlanner.ts runStarted with `ran` set), by class: `direct` (the
+ *               row's own built board) or `prompt` (a server prompt's answer), with the clicks of the board the line stood on
+ *               (`brk:<class>:c<clicks>`); on Part 1e's tree also `back` (the line went on from the board before the row)
+ *
  *   SHARD=0/64 npx vite-node scripts/runner-rework/core-lockstep.ts -- POOL=batch,nrdb,human
  *   ARGS="POOL=batch DEALS=1001 MAX_STEPS=300" npx vite-node scripts/runner-rework/core-lockstep.ts
  *   ARGS="POOL=human DEALS=report-21 FAULT=offTurnHolder" npx vite-node scripts/runner-rework/core-lockstep.ts (DEALS names human files too)
@@ -92,6 +107,63 @@ const CORP = process.env.CORP === '1';
 /** FIRES=1 (untangle U3-del bar 1): the deciding Corp's soft overrides recorded where they changed the click (untangle/u3-hooks.ts), listed per changed step and counted per deal on base. */
 const FIRES = process.env.FIRES === '1';
 const FOLLOW = process.env.FOLLOW === '1';
+const MASK_END = process.env.MASK_END === '1';
+const R149 = process.env.R149 === '1';
+const R143 = process.env.R143 === '1';
+const HOLDS = (process.env.HOLDS ?? '').split(',').filter(Boolean);
+/** R143=1 (branch tree only): Part 1d's two seam readers, where they add a card's counters. */
+const R143_PATCHES: Patch[] = [
+  [
+    'ai/runner/walkWorth.ts',
+    "      lostCards += fx === undefined ? trashedCardCost(state) : fx + countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power');",
+    "      if (fx !== undefined && countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power') > 0) (globalThis as any).__lkCnt?.(`lost.${gone.cardCode}`);\n      lostCards += fx === undefined ? trashedCardCost(state) : fx + countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power');",
+  ],
+  [
+    'ai/runs.ts',
+    '    // Once a run or turn, or used up on use: one use; else as many as the counters pay for (Curupira: 3 a use)',
+    "    if (!counter && fx !== undefined && price !== fx) (globalThis as any).__lkCnt?.(`removal.${card.cardCode}`);\n    // Once a run or turn, or used up on use: one use; else as many as the counters pay for (Curupira: 3 a use)",
+  ],
+];
+const R179 = process.env.R179 === '1';
+/** R179=1: the second run on a planner line (R-C2 Part 1e's count), in every tree; `back` only where Part 1e's text is. */
+const R179_PATCHES: Patch[] = [
+  ['ai/turnPlanner.ts', '      const after = builtBoard(state, action);', '      const after = builtBoard(state, action);\n      (globalThis as any).__lkStepAt = state;'],
+  [
+    'ai/turnPlanner.ts',
+    '    if (ran || !ai.runOutcome || !after.activeRun) return null;',
+    "    if (ran && ai.runOutcome && after.activeRun) { const __at = (globalThis as any).__lkStepAt; (globalThis as any).__lkCnt?.(`brk:${activePrompt(__at) ? 'prompt' : 'direct'}:c${clicksOf(__at, side)}`); }\n    if (ran || !ai.runOutcome || !after.activeRun) return null;",
+  ],
+];
+const R179_BACK: Patch[] = [['ai/turnPlanner.ts', '    seen = pick.seen;\n    return pick.board;', "    seen = pick.seen;\n    (globalThis as any).__lkCnt?.('back');\n    return pick.board;"]];
+/** R149=1: the count hooks (R-C2 Part 1a), each site in beta's form or Part 1a's (exactly one matches in a tree). */
+const CNT = (k: string) => `(globalThis as any).__lkCnt?.('${k}')`;
+const R149_PATCHES: Patch[] = [
+  [
+    'ai/runner/inRun.ts',
+    ['if (!a.refused) return Number.isFinite(a.worth) ? a.worth : today(state, memory, wary) - mark();', 'if (!a.refused) return Number.isFinite(a.worth) ? a.worth : deep(over());'],
+    [`if (!a.refused) return Number.isFinite(a.worth) ? a.worth : (${CNT('nonFinite')}, today(state, memory, wary)) - mark();`, `if (!a.refused) return Number.isFinite(a.worth) ? a.worth : (${CNT('nonFinite')}, deep(over()));`],
+  ],
+  [
+    'ai/runner/inRun.ts',
+    ['if (!prompt || depth >= DEPTH) return today(state, memory, wary) - mark();', 'if (!prompt || depth >= DEPTH) return deep(past());'],
+    [`if (!prompt || depth >= DEPTH) return (${CNT('noPrompt')}, today(state, memory, wary)) - mark();`, `if (!prompt || depth >= DEPTH) return (${CNT('noPrompt')}, deep(past()));`],
+  ],
+  [
+    'ai/runner/inRun.ts',
+    ['if (!answers.length || answers.length > MAX_ANSWERS) return today(state, memory, wary) - mark();', 'if (!answers.length || answers.length > MAX_ANSWERS) return deep(past());'],
+    [`if (!answers.length || answers.length > MAX_ANSWERS) return (${CNT('answers')}, today(state, memory, wary)) - mark();`, `if (!answers.length || answers.length > MAX_ANSWERS) return (${CNT('answers')}, deep(past()));`],
+  ],
+  [
+    'ai/runner/inRun.ts',
+    ['  return best ?? today(state, memory, wary) - mark();', '  return best ?? deep(past());'],
+    [`  if (best === undefined) ${CNT('noSim')};\n  return best ?? today(state, memory, wary) - mark();`, `  if (best === undefined) ${CNT('noSim')};\n  return best ?? deep(past());`],
+  ],
+  [
+    'ai/prompts.ts',
+    '    score += (breaching ? 1 : 0.8) * runRestWorth(after, memory, synergy && tuning.wary);',
+    `    if (!breaching) ${CNT('p71')};\n    score += (breaching ? 1 : 0.8) * runRestWorth(after, memory, synergy && tuning.wary);`,
+  ],
+];
 const TIME_PATCHES: Patch[] = [
   [
     'ai/corp/hold.ts',
@@ -144,6 +216,10 @@ function makeTrees(): Record<Name, string> {
     if (CORP) applyPatches(dir, CORP_HOOKS, `corp ${name}`, read, write);
     if (FIRES) applyPatches(dir, U3_HOOKS, `fires ${name}`, read, write);
     if (TIMES) applyPatches(dir, TIME_PATCHES, `times ${name}`, read, write);
+    if (R149) applyPatches(dir, R149_PATCHES, `r149 ${name}`, read, write);
+    if (R143 && name === 'branch') applyPatches(dir, R143_PATCHES, `r143 ${name}`, read, write);
+    if (R179) applyPatches(dir, R179_PATCHES, `r179 ${name}`, read, write);
+    if (R179 && read(join(dir, 'src/ai/turnPlanner.ts')).includes('    seen = pick.seen;\n    return pick.board;')) applyPatches(dir, R179_BACK, `r179 back ${name}`, read, write);
     if (name === 'branch' && FAULT) {
       const fault: Patch[] | undefined = FAULTS[FAULT];
       if (!fault) throw new Error(`no fault ${FAULT} (core-faults.ts: ${Object.keys(FAULTS).join(', ')})`);
@@ -180,7 +256,7 @@ const planOf = new WeakMap<Rec, { kind: string; cands: string[] }>();
 const show = (r: Rec) => Object.fromEntries(COLUMNS.map(c => [c, `${r[c].n}:${r[c].h.toString(16)}`]));
 
 /** Sets the hooks' globals to write into `rec` for tree `t` (cleared again by the returned function). */
-function listen(t: Tree, rec: Rec, named: Named = {}): () => void {
+function listen(t: Tree, rec: Rec, named: Named = {}, cnt: Record<string, number> = {}): () => void {
   const scopes: string[] = [];
   const timing = new Set<string>();
   G.__lkTime = <T,>(name: string, fn: () => T): T => {
@@ -219,8 +295,14 @@ function listen(t: Tree, rec: Rec, named: Named = {}): () => void {
     else if (state.activeRun && side === 'runner') fnv(rec.run, `${at}|${a}`);
     if (side === 'runner') fnv(rec.legacy, String(JSON.stringify(action)));
   };
-  // R-B B2: scores bit for bit (String keeps every double; -0 apart from 0)
-  const scoreList = (ranked: { action: unknown; score: number }[]) => JSON.stringify(ranked.map(r => [r.action, Object.is(r.score, -0) ? '-0' : String(r.score)]));
+  // R-B B2: scores bit for bit (String keeps every double; -0 apart from 0); MASK_END: END_TURN's score masked
+  const masked = (r: { action: unknown; score: number }) => MASK_END && (r.action as { type?: string })?.type === 'END_TURN';
+  const scoreList = (ranked: { action: unknown; score: number }[]) => JSON.stringify(ranked.map(r => [r.action, masked(r) ? 'M' : Object.is(r.score, -0) ? '-0' : String(r.score)]));
+  // R149: a fire, by site and scope
+  G.__lkCnt = (k: string) => {
+    const at = `${k}:${path() === 'top' ? 'top' : 'nested'}`;
+    cnt[at] = (cnt[at] ?? 0) + 1;
+  };
   G.__lkDecRank = (_s: GameState, ranked: { action: unknown; score: number }[]) => {
     if (path() === 'top') fnv(rec.drank, scoreList(ranked));
     if (path() === 'top' && ranked.length) topOf.set(rec, JSON.stringify(ranked.reduce((x, y) => (y.score > x.score ? y : x)).action));
@@ -233,7 +315,7 @@ function listen(t: Tree, rec: Rec, named: Named = {}): () => void {
     if (path() === 'top') fnv(rec.crank, scoreList(ranked));
   };
   G.__lkCorpPlanRank = (_s: GameState, ranked: { action: unknown; score: number }[]) => fnv(rec.cprank, `${path()}|${scoreList(ranked)}`);
-  G.__lkRank = (_s: GameState, ranked: { action: unknown; score: number }[]) => fnv(rec.rank, `${path()}|${JSON.stringify(ranked.map(r => [r.action, String(r.score)]))}`);
+  G.__lkRank = (_s: GameState, ranked: { action: unknown; score: number }[]) => fnv(rec.rank, `${path()}|${JSON.stringify(ranked.map(r => [r.action, masked(r) ? 'M' : String(r.score)]))}`);
   // R-B B1b bar 1 (the value stream): every value an owner or copy hands the diagnostics sink, in order, in every scope
   G.__lkVal = (quantity: string, site: string, value: number) => fnv(rec.value, `${path()}|${quantity}|${site}|${Object.is(value, -0) ? '-0' : String(value)}`);
   G.__lkFire = (counted: boolean, kind: string, a: unknown, b: unknown) => {
@@ -249,7 +331,7 @@ function listen(t: Tree, rec: Rec, named: Named = {}): () => void {
     fnv(rec.legacy, String(JSON.stringify(action)));
   };
   return () => {
-    G.__lkIn = G.__lk = G.__lkRank = G.__lkAns = G.__lkDecRank = G.__lkOffRank = G.__lkCorpRank = G.__lkCorpPlanRank = G.__lkVal = G.__lkTime = G.__lkFire = G.__lkPlan = undefined;
+    G.__lkIn = G.__lk = G.__lkRank = G.__lkAns = G.__lkDecRank = G.__lkOffRank = G.__lkCorpRank = G.__lkCorpPlanRank = G.__lkVal = G.__lkTime = G.__lkFire = G.__lkPlan = G.__lkCnt = undefined;
   };
 }
 
@@ -319,6 +401,7 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
   const changed: Record<string, unknown>[] = [];
   const cover: Record<string, { n: number; bypass: number; approach: number }> = {};
   const fires: Record<string, number> = {};
+  const cnts = { base: {}, branch: {}, control: {} } as Record<Name, Record<string, number>>;
   for (let i = 0; i < MAX_STEPS; i++) {
     const s: GameState = g.base.state;
     if (s.turnNumber !== lastTurn && s.activePlayer === 'corp') {
@@ -341,7 +424,7 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
     const order = NAMES.map((_, k) => NAMES[(k + i) % NAMES.length]);
     for (const n of order) {
       res[n] = fresh();
-      const stop = listen(T[n], res[n], named[n]);
+      const stop = listen(T[n], res[n], named[n], cnts[n]);
       const t0 = performance.now();
       try {
         more[n] = g[n].step();
@@ -385,8 +468,11 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
   const recordSame = checkRecord ? !diff && (B.winner ?? null) === d.winner && key(cr) === key(d.cr) && key(sc) === key(d.sc) : null;
   for (const n of NAMES) for (const side of ['corp', 'runner'] as const) ms[n][side].push(...tms[n][side]);
   const counts = Object.fromEntries(COLUMNS.map(c => [c, sums.base[c].n]));
-  out({ kind: 'deal', pool, seed: d.seed, dobDeck: dobDeck(dealStateOf(T.base, d)), steps, counts, recordSame, winner: B.winner ?? null, T: B.turnNumber, diff, ms: tms, ...(FOLLOW ? { changed } : {}), ...(FIRES ? { fires } : {}), ...(TIMES ? { named, kinds, cover } : {}) });
+  out({ kind: 'deal', pool, seed: d.seed, dobDeck: dobDeck(dealStateOf(T.base, d)), steps, counts, recordSame, winner: B.winner ?? null, T: B.turnNumber, diff, ms: tms, ...(FOLLOW ? { changed } : {}), ...(FIRES ? { fires } : {}), ...(TIMES ? { named, kinds, cover } : {}), ...(R149 || R143 || R179 ? { cnt: { base: cnts.base, branch: cnts.branch } } : {}), ...(HOLDS.length ? { holds: holdsOf(dealStateOf(T.base, d)) } : {}) });
 }
+
+/** HOLDS: the listed codes in the Runner's deck at the deal. */
+const holdsOf = (s: GameState): string[] => HOLDS.filter(code => [...s.runner.stack, ...s.runner.grip, ...s.runner.heap].some(c => c.cardCode === code));
 
 /** R-C1 W2 review R1: S-Dobrado (34012) in the Runner's deck, and on the board (in the grip, or the run under way is its). */
 const DOB = '34012';
@@ -428,6 +514,7 @@ function human(file: string) {
   let decisions = 0;
   const diffs: Record<string, unknown>[] = [];
   const hFires: Record<string, number> = {};
+  const cnts = { base: {}, branch: {}, control: {} } as Record<Name, Record<string, number>>;
   const errors: string[] = [];
   const sums = { base: fresh(), branch: fresh(), control: fresh() } as Record<Name, Rec>;
   let stopped: string | null = null;
@@ -441,7 +528,7 @@ function human(file: string) {
       const order = NAMES.map((_, k) => NAMES[(k + j) % NAMES.length]);
       for (const n of order) {
         res[n] = fresh();
-        const stop = listen(T[n], res[n]);
+        const stop = listen(T[n], res[n], {}, cnts[n]);
         const g = new T[n].GameRunner(structuredClone(ai), agents[n]);
         const t0 = performance.now();
         try {
@@ -474,7 +561,7 @@ function human(file: string) {
   for (const n of NAMES) for (const side of ['corp', 'runner'] as const) ms[n][side].push(...tms[n][side]);
   const counts = Object.fromEntries(COLUMNS.map(c => [c, sums.base[c].n]));
   const startState = r.startsAt === 'state' ? r.state : core.createInitialGameState(T.base.decks.deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck));
-  out({ kind: 'human', src, dobDeck: dobDeck(startState), moves: r.moves.length, stopped, decisions, counts, diffs: diffs.length, diffsDob: diffs.filter(x => x.dob).length, diffsSide: { corp: diffs.filter(x => x.side === 'corp').length, runner: diffs.filter(x => x.side === 'runner').length }, first: diffs.slice(0, 3), diffsBy: diffs.reduce<Record<string, number>>((m, x) => { const k = `${x.side}:${x.kind} [${(x.host as string[]).join('+')}] ${(x.branchCols as string[]).join(',')}`; m[k] = (m[k] ?? 0) + 1; return m; }, {}), ...(FIRES ? { fires: hFires, fired: diffs.filter(x => (x.fires as string[] | undefined)?.length).length } : {}), errors: errors.slice(0, 3), ms: tms });
+  out({ kind: 'human', src, dobDeck: dobDeck(startState), moves: r.moves.length, stopped, decisions, counts, diffs: diffs.length, diffsDob: diffs.filter(x => x.dob).length, diffsSide: { corp: diffs.filter(x => x.side === 'corp').length, runner: diffs.filter(x => x.side === 'runner').length }, first: diffs.slice(0, 3), diffsBy: diffs.reduce<Record<string, number>>((m, x) => { const k = `${x.side}:${x.kind} [${(x.host as string[]).join('+')}] ${(x.branchCols as string[]).join(',')}`; m[k] = (m[k] ?? 0) + 1; return m; }, {}), ...(FIRES ? { fires: hFires, fired: diffs.filter(x => (x.fires as string[] | undefined)?.length).length } : {}), errors: errors.slice(0, 3), ms: tms, ...(R149 || R143 || R179 ? { cnt: { base: cnts.base, branch: cnts.branch } } : {}), ...(HOLDS.length ? { holds: holdsOf(startState) } : {}) });
 }
 
 // ------------------------------------------------------------------------------------------------ main

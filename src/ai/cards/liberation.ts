@@ -189,8 +189,8 @@ export const LIBERATION: Record<string, CardAI> = {
   '34022': {
     synergy: {},
     value: { rig: 1 },
-    // Its counters prevent net damage or an end-the-run during runs
-    runner: (state, code, card) => (card ? counters(card, 'power') : 3) * counterWorthOf(state, code, 'power'),
+    // Its counters prevent net damage or an end-the-run during runs. R-143 (R-C2 Part 1d): its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    runner: () => 0,
     counters: { power: state => Math.max(0.5, Math.min(2, damageWorth(state, 1))) }, // A net damage prevented (or a run kept going)
   },
   // LilyPAD
@@ -582,8 +582,8 @@ export const LIBERATION: Record<string, CardAI> = {
   '34081': {
     synergy: { gives: { runs: 1 }, when: ['threat'] },
     value: { rig: 2 },
-    // Two bypasses of small ice (or one removal at threat 4)
-    runner: (state, code, card) => (card ? counters(card, 'power') : 2) * counterWorthOf(state, code, 'power'),
+    // Two bypasses of small ice (or one removal at threat 4). R-143 (R-C2 Part 1d): its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    runner: () => 0,
     counters: { power: () => 2 }, // A bypass of an ice of strength 3 or less
     // "Once per turn -> ... if its strength is 3 or less, you may remove 1 hosted power counter to bypass it. Threat 4 -> ...
     // you may remove this program from the game to bypass it." The second only when the first does not apply (runBypasses)
@@ -617,8 +617,8 @@ export const LIBERATION: Record<string, CardAI> = {
   '34084': {
     synergy: { gives: { econ: 0.5 } },
     value: { rig: 1.5 },
-    // A click back on 4 turns it uses a resource
-    runner: (state, code, card) => perTurn(state, 0.5 * counterWorthOf(state, code, 'power'), 'runner', 0, card ? counters(card, 'power') : 4),
+    // A click back on 4 turns it uses a resource. R-143 (R-C2 Part 1d): its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    runner: () => 0,
     counters: { power: () => CLICK }, // A click back
   },
   // Burner
@@ -649,16 +649,16 @@ export const LIBERATION: Record<string, CardAI> = {
   '34088': {
     synergy: { gives: { rd: 1 }, wants: { runs: 1 }, when: ['successfulRun'] },
     value: { rig: 1 },
-    // Twice, an R&D run arranges the top 4 instead of breaching
-    runner: (state, code, card) => (card ? counters(card, 'power') : 2) * counterWorthOf(state, code, 'power'),
+    // Twice, an R&D run arranges the top 4 instead of breaching. R-143 (R-C2 Part 1d): its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    runner: () => 0,
     counters: { power: () => 1.2 }, // The top 4 of R&D arranged
   },
   // Coalescence
   '34089': {
     synergy: { gives: { econ: 1 } },
     value: { rig: 1.5 },
-    // 2 counters of 2 credits each, for a memory unit
-    runner: (state, code, card) => (card ? counters(card, 'power') : 2) * counterWorthOf(state, code, 'power') - 0.3 * muWorth(state),
+    // 2 counters of 2 credits each, for a memory unit. R-143 (R-C2 Part 1d): its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here: the memory unit is left
+    runner: state => -0.3 * muWorth(state),
     counters: { power: () => 2 * PAID_OUT }, // 2 credits, no click
     // "Hosted power counter: Gain 2 credits. Use this ability only during your turn."
     holdFacts: { counterCredits: { counter: 'power', credits: 2 } },

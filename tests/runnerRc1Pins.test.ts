@@ -346,9 +346,9 @@ describe('R-14j, the O2 red team boards (guards: right on 0b9d44a)', () => {
   });
   // R-143's red test (the Runner rework ruling, 2026-11-29 23:01Z): the price reader 3's run term (inRun.ts rest, M1)
   // gives AirbladeX's prevention answers. "Prevent 3" (O2 probe C2: all 3 prevented) reads AirbladeX's counters twice
-  // (-12.0 + 11.1), so "prevent 1" (-6.0 + 8.6, 2 cards lost and drawn back) ranks first. Turns green with R-143's fix (the
-  // entry hooks). The agent's own answer at that prompt is already "3" (its per-card answer); this is the price
-  it.fails('Semak-samun with AirbladeX at grip 2, R-143: the run term ranks "prevent 3" first at the prevention prompt', { timeout: 60_000 }, () => {
+  // (-12.0 + 11.1), so "prevent 1" (-6.0 + 8.6, 2 cards lost and drawn back) ranks first. Green since R-143's fix (R-C2 Part
+  // 1d: the entry hooks return 0 for the counters countersWorth prices; the per-card answer A16 is deleted, the chain answers)
+  it('Semak-samun with AirbladeX at grip 2, R-143: the run term ranks "prevent 3" first at the prevention prompt', { timeout: 60_000 }, () => {
     const { at, runner } = toSemak(airbladeX);
     const damage = getLegalActions(at!, 'runner').find(x => x.type === 'RESOLVE_PROMPT' && x.choice.kind === 'effect_choice' && x.choice.optionId === 'damage')!;
     const next = executeAction(structuredClone(at!), damage);

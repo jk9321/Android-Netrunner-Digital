@@ -10,8 +10,6 @@
  */
 const terms = {
   // Scores (added to a move's score, or the score itself)
-  /** END_TURN's score (scoreMain): a flat for ending the turn. Hand-picked; replaced in R-C2. */
-  endTurn: -0.5,
   /** REMOVE_TAG's score with a resource installed (scoreMain). Hand-picked; replaced in R-C2. */
   tagRemovalResource: 1.2,
   /** REMOVE_TAG's score with no resource installed (scoreMain). Hand-picked; replaced in R-C2. */

@@ -25,9 +25,9 @@ import { translate, type LineAt } from './walkTranslate';
  * board priced by the walk from the board it leaves, its hand terms kept, corpBoardValue's ice terms not added (S4a).
  */
 
-/** The prompts deep the run term follows before it keeps today's term (a bound on work: M1's subroutine count). */
+/** The prompts deep the run term follows before it takes the breach's term (a bound on work: M1's subroutine count). */
 const DEPTH = 4;
-/** The answers a prompt deep in the run term may have before it keeps today's term (a bound on work). */
+/** The answers a prompt deep in the run term may have before it takes the breach's term (a bound on work). */
 const MAX_ANSWERS = 12;
 
 /** What the in-run readers did (a measurement turns it on; play never reads it). */
@@ -35,6 +35,7 @@ export const inRunStats = { on: false, asked: 0, refused: 0, gaps: 0, deep: 0, s
 const note = (k: 'asked' | 'refused' | 'gaps' | 'deep' | 'serverContinue') => {
   if (inRunStats.on) inRunStats[k]++;
 };
+const deep = (v: number) => (note('deep'), v); // a value the run term takes past its bound, counted (R-149)
 
 /**
  * The run under way's riders for the walk, with the Runner's own reads. R-C1 CP1 fix round F6 (exploit hunt 2; brief Rev
@@ -130,12 +131,6 @@ export function runRest(state: GameState, memory: RunnerMemory | undefined, wary
   return rest(state, memory, wary, 0, lost);
 }
 
-/** Today's term where the walk is not asked past the bound (0.8 of runRestWorth, prompts.ts scoreOutcome's): counted. */
-const today = (state: GameState, memory: RunnerMemory | undefined, wary: boolean) => {
-  note('deep');
-  return 0.8 * runRestWorth(state, memory, wary);
-};
-
 /**
  * `lost` (W2 bar 6): the grip cards lost by chance on the way to `state` (prompts.ts walkDamage), priced once by the
  * walk's damage mark: inside the line's end board where a line is asked (its clicks left to draw back), else on `state`.
@@ -147,15 +142,20 @@ function rest(state: GameState, memory: RunnerMemory | undefined, wary: boolean,
   if (!run || run.isJackedOut) return -mark();
   // The breach begun, or no ice left before it: the breach's term (no ice ahead, so no share of it is unsure)
   if (run.phase === 'access' || run.breached || run.isSuccessful) return runRestWorth(state, memory, wary) - mark();
+  // R-149 (R-C2 Part 1a, the old 0.8 gone): the walk's own refusal values, `past` (the breach's term) and `over` (nothing)
+  const past = () => runRestWorth(state, memory, wary) - mark();
+  const over = () => -mark();
   const a = runLine(state, run.server, inRunOptions(state, memory, wary), { line: false, lost });
-  if (!a.refused) return Number.isFinite(a.worth) ? a.worth : today(state, memory, wary) - mark();
-  if (a.refused === 'past') return runRestWorth(state, memory, wary) - mark();
-  if (a.refused === 'over' || a.refused === 'otherServer') return -mark();
-  // M1: a prompt open (inside a resolution or not): each answer played by the engine, the walk asked from its board
+  // Every way fails (runLine's -Infinity): the run gains nothing (`over`), never -Infinity here
+  if (!a.refused) return Number.isFinite(a.worth) ? a.worth : deep(over());
+  if (a.refused === 'past') return past();
+  if (a.refused === 'over' || a.refused === 'otherServer') return over();
+  // M1: a prompt open (inside a resolution or not): each answer played by the engine, the walk asked from its board. Past the
+  // bound (DEPTH, MAX_ANSWERS), with no prompt to follow or no answer simulated, the run goes on unasked: `past`, counted
   const prompt = activePrompt(state);
-  if (!prompt || depth >= DEPTH) return today(state, memory, wary) - mark();
+  if (!prompt || depth >= DEPTH) return deep(past());
   const answers = getLegalActions(state, prompt.side).filter(x => x.type === 'RESOLVE_PROMPT');
-  if (!answers.length || answers.length > MAX_ANSWERS) return today(state, memory, wary) - mark();
+  if (!answers.length || answers.length > MAX_ANSWERS) return deep(past());
   let best: number | undefined;
   for (const x of answers) {
     const next = simulate(state, x);
@@ -164,5 +164,5 @@ function rest(state: GameState, memory: RunnerMemory | undefined, wary: boolean,
     const v = step.terms + rest(next, memory, wary, depth + 1, lost + step.lost);
     if (best === undefined || (prompt.side === 'runner' ? v > best : v < best)) best = v;
   }
-  return best ?? today(state, memory, wary) - mark();
+  return best ?? deep(past());
 }
