@@ -341,6 +341,17 @@ function c1Board(c: Ctx, agent: any, state: any, view: any, before: number, rows
       log.push({ row: action.type, err: (e as Error).message.slice(0, 120) });
     }
   }
+  // ONEROWS=1 (the coordinator's 2a follow-up): the one-click non-run rows' boards (GAIN_CREDIT, DRAW_CARD), their term moves
+  function oneRows() {
+    const res: Record<string, Record<string, number> | null> = {};
+    for (const type of ['GAIN_CREDIT', 'DRAW_CARD']) {
+      const row = rows.find((r: any) => r.action.type === type);
+      const s = row ? prompts.simulate(view, row.action) : null;
+      res[type] = s ? termDiff(s) : null;
+    }
+    res.click = termDiff({ ...view, runner: { ...view.runner, clicks: view.runner.clicks - 1 } });
+    return res;
+  }
   // The first row and the top four under each scale (finite, END_TURN out: the planner's intake less `dominated`)
   const order = (by: 'r1' | 'a' | 'b') =>
     rows
@@ -368,6 +379,7 @@ function c1Board(c: Ctx, agent: any, state: any, view: any, before: number, rows
     top4A: top4(o1) !== top4(oa),
     top4B: top4(o1) !== top4(ob),
     rows: log,
+    one: process.env.ONEROWS ? oneRows() : undefined,
   });
 }
 
