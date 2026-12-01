@@ -6,12 +6,12 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { answerPrompt } from '../src/ai/prompts';
+import { answerPrompt, promptAnswers, scoreAnswer, simulate, withChainWork } from '../src/ai/prompts';
 import { createAgent } from '../src/ai';
 import { evaluate, runnerRigValue } from '../src/ai/evaluate';
 import { accessWorth } from '../src/ai/effectValues';
 import { CARDS } from '../src/ai/cards';
-import { activePrompt, cardDef, createCardInstance, GameState, getLegalActions, Prompt } from '../src/core';
+import { activePrompt, cardDef, createCardInstance, executeAction, GameAction, GameState, getLegalActions, Prompt } from '../src/core';
 import { dealNetDamage } from '../src/core/engine/damage';
 import { answer, giveCard, installProgramForTest, keepGoing, newGame, play, startRunnerTurn } from './helpers';
 
@@ -180,5 +180,45 @@ describe('R-C1 CP2 O: a free action that improves the board is taken (floor 0)',
 
   it('at 5 credits the board does not improve: not taken', () => {
     expect(withCoalescence(5).score).toBe(-Infinity);
+  });
+});
+
+// Review R1 (686b61f): the Runner's discard is the chain's (A2), but the chain prices only the first 200 answers of the
+// engine's list (itself cut at 256). Past that cap (C(grip, count) > 200) the discard is built one card at a time.
+describe('R-C1 CP2 O review R1: a discard past the answer cap is built one card at a time', () => {
+  /** The Runner's end of turn with `size` cards in the grip (seed 1's stack in order), at the discard prompt. */
+  function discardAt(size: number): GameState {
+    let s = newGame(1);
+    startRunnerTurn(s);
+    s.runner.grip = [...s.runner.grip, ...s.runner.stack].slice(0, size);
+    s.runner.stack = s.runner.stack.filter(c => !s.runner.grip.includes(c));
+    s.runner.clicks = 0;
+    s = executeAction(s, { type: 'END_TURN', player: 'runner' });
+    expect(activePrompt(s)).toMatchObject({ kind: 'discard', side: 'runner', count: size - 5 });
+    return s;
+  }
+  const discarded = (a: GameAction) => (a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'discard' ? a.choice.cardInstanceIds : []);
+  const price = (s: GameState, a: GameAction) => withChainWork(s, at => scoreAnswer(s, activePrompt(s)!, a, simulate(s, a)!, 'runner', undefined, false, at));
+
+  it('18 cards down to 5 (8,568 answers): it keeps the chain\'s best 5, not the list order\'s', () => {
+    const s = discardAt(18);
+    const a = answerPrompt(s, 'runner');
+    const gone = discarded(a);
+    expect(new Set(gone).size).toBe(13);
+    const listed = promptAnswers(s, 'runner');
+    expect(listed).toHaveLength(200);
+    // Every priced answer of the old path discards the grip's first three cards (the list is in combination order)
+    const front = s.runner.grip.slice(0, 3).map(c => c.instanceId);
+    for (const l of listed) expect(front.every(id => discarded(l).includes(id))).toBe(true);
+    // The chain keeps one of them, and its 5 are priced above every answer the old path could reach
+    expect(front.some(id => !gone.includes(id))).toBe(true);
+    expect(price(s, a)).toBeGreaterThan(Math.max(...listed.map(l => price(s, l))));
+  });
+
+  it('under the cap (7 cards down to 5: 21 answers) every answer is still priced, the best kept', () => {
+    const s = discardAt(7);
+    const listed = promptAnswers(s, 'runner');
+    expect(listed).toHaveLength(21);
+    expect(price(s, answerPrompt(s, 'runner'))).toBe(Math.max(...listed.map(l => price(s, l))));
   });
 });

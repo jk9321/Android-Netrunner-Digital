@@ -303,13 +303,16 @@ export function seenArrivals(before: GameState, action: GameAction | undefined, 
   return out;
 }
 
+/** The most answers the chain prices from the engine's list (which itself stops at 256). */
+const ANSWER_CAP = 200;
+
 /**
  * The answers to price: the engine's legal list, which also holds the Runner's make-room answers (trash programs first
  * so an installed program fits, rules 8.5.6c; makeRoomSets in src/core/engine/legalActions.ts owns them), plus the
  * Corp's trash-first ice answers (rules 8.5.6b), which the engine does not list.
  */
 export function promptAnswers(state: GameState, side: SideCode, synergy = false): GameAction[] {
-  const legal = getLegalActions(state, side).filter(a => a.type === 'RESOLVE_PROMPT').slice(0, 200);
+  const legal = getLegalActions(state, side).filter(a => a.type === 'RESOLVE_PROMPT').slice(0, ANSWER_CAP);
   const iceTrash = synergy;
   return [...legal, ...(iceTrash ? iceTrashAnswers(state) : [])];
 }
@@ -739,6 +742,12 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     return greedyCards(state, side, prompt, base, memory, synergy, at);
   }
 
+  // The Runner's discard with more answers than the chain prices (R-C1 CP2 O review R1: 10 cards down to 5 has 252, so the
+  // list's tail was never priced): build it one card at a time. Under the cap every answer is priced, below.
+  if (prompt.kind === 'discard' && side === 'runner' && choose(hand(state, side).length, prompt.count) > ANSWER_CAP) {
+    return greedyDiscard(state, side, prompt, base, memory, synergy, at);
+  }
+
   // Everything else: try each answer and keep the best outcome.
   return scoredAnswer(state, side, prompt, memory, synergy, at) ?? promptAnswers(state, side, synergy)[0];
 }
@@ -1123,6 +1132,51 @@ function greedyCards(
     if (!bestId || (chosen.length >= prompt.min && bestScore <= current)) break;
     chosen = [...chosen, bestId];
     current = bestScore;
+  }
+  return answer(chosen);
+}
+
+/** n choose k, stopping once it passes the answer cap (the only question asked of it). */
+function choose(n: number, k: number): number {
+  let c = 1;
+  for (let i = 1; i <= Math.min(k, n - k) && c <= ANSWER_CAP; i++) c = (c * (n - i + 1)) / i;
+  return k < 0 || k > n ? 0 : c;
+}
+
+/**
+ * A discard with more answers than the chain prices, built one card at a time (greedyCards' way): each step prices
+ * discarding the cards chosen so far plus one more, on a copy of the board whose discard asks for that many, and keeps
+ * the best (a tie keeps the grip's order). The copy is a fresh state, edited before any legality call on it.
+ */
+function greedyDiscard(
+  state: GameState,
+  side: SideCode,
+  prompt: Extract<Prompt, { kind: 'discard' }>,
+  base: { type: 'RESOLVE_PROMPT'; player: SideCode; promptId: string },
+  memory: RunnerMemory | undefined,
+  synergy: boolean,
+  at: ChainAt
+): GameAction {
+  const answer = (ids: string[]): GameAction => ({ ...base, choice: { kind: 'discard', cardInstanceIds: ids } });
+  const ids = hand(state, side).map(c => c.instanceId);
+  let chosen: string[] = [];
+  while (chosen.length < prompt.count) {
+    const board = structuredClone(state);
+    const step = board.pendingPrompts.find(p => p.id === prompt.id) as Extract<Prompt, { kind: 'discard' }>;
+    step.count = chosen.length + 1;
+    let bestId = ids.find(id => !chosen.includes(id))!;
+    let bestScore = -Infinity;
+    for (const id of ids) {
+      if (chosen.includes(id)) continue;
+      const a = answer([...chosen, id]);
+      const after = simulate(board, a);
+      const score = after ? scoreAnswer(board, step, a, after, side, memory, synergy, at) : -Infinity;
+      if (score > bestScore) {
+        bestScore = score;
+        bestId = id;
+      }
+    }
+    chosen = [...chosen, bestId];
   }
   return answer(chosen);
 }
