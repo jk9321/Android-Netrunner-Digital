@@ -17,12 +17,13 @@
  *   nothing     runs with no point and no paid trash, by class, split got in / not
  * Rules: 6.9.5 (bioroid: spend a click to break), 7.2 (access), 10.4.4 (flatline).
  *
+ * R-C2 Part 2a: firstRunNoGain reads reader 1's worth (see play); REFORMED=branch names the 2a tree.
  *   SHARD=0/64 npx vite-node scripts/runner-rework/w2-behaviour.ts -- BASE=<sha> POOL=batch,nrdb
  *   ARGS="BASE=e1efe7e POOL=batch DEALS=1001" npx vite-node scripts/runner-rework/w2-behaviour.ts
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import type { GameState } from '../../src/core';
 import { ALL_DECKS } from '../nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
@@ -58,6 +59,24 @@ interface Open {
   failedBefore: boolean;
 }
 
+/** The trees whose run rows are on the 2a scale (REFORMED=branch: the branch tree is 2a's); on the others reader 1 is the row. */
+const REFORMED = new Set((process.env.REFORMED ?? '').split(',').filter(Boolean));
+/** Each tree's modules the reader-1 port reads (its own graph: imported from the tree's dir, as loadTree's are). */
+const extra: Record<string, any> = {};
+async function loadExtra(name: string, dir: string) {
+  const m = (p: string) => import(/* @vite-ignore */ join(dir, 'src', p));
+  extra[name] = { read: await m('ai/runner/read.ts'), tp: await m('ai/turnPlanner.ts'), runs: await m('ai/runs.ts'), syn: await m('ai/synergy.ts'), hv: await m('ai/handValues.ts') };
+}
+/** Reader 1's worth of the ranking's run action (runnerAI.ts rankMainActions' ask, as it builds it): W1 + the nudge, minus infinity where refused or filtered. */
+function reader1(t: Tree, agent: any, s: GameState, action: any): number {
+  const { read, tp, runs, syn, hv } = extra[t.name];
+  const memory = agent.knownCards();
+  const view = agent.planner ? tp.runnerDecisionView(s, memory) : s;
+  const id = action.targetServerId;
+  const ask = { server: id, options: { memory, wary: agent.synergy && syn.tuning.wary, successBonus: runs.chainReactionBonus(view, id) }, extra: agent.synergy ? syn.nudge(view, 'runner', action).bonus : 0 };
+  return hv.inDecision(s, 'runner', () => read.rankRuns(view, [ask])[0]);
+}
+
 function play(t: Tree, d: Deal): Counts {
   t.clear();
   const c = DECK_POOL.find(x => x.side === 'corp' && x.name === d.corpDeck);
@@ -65,13 +84,20 @@ function play(t: Tree, d: Deal): Counts {
   if (!c || !r) throw new Error(`deal ${d.seed}: deck not found`);
   const n: Counts = {};
   // Tracker R-147's count (the Runner rework ruling 2026-11-30 00:14Z): the deciding Runner's rankings whose first action
-  // is a run worth at most 0 while a non-run action is offered (its own rankings only, not its planner's rollouts)
+  // is a run worth at most 0 while a non-run action is offered (its own rankings only, not its planner's rollouts).
+  // R-C2 Part 2a (brief rc2-part2a-one-scale.md rev 1, M8 / S6): "worth" is reader 1's, the run's own worth as the ranking's
+  // rankRuns gives it (W1 + the nudge), not the row: on the 2a tree a run's row carries the board's charge for its clicks.
+  // Read on both trees alike; on a tree before 2a it is the row itself (`r1Off` counts where it is not: 0 expected)
   const runner = t.createAgent('runner', 'normal');
   const rank = runner.rankMainActions.bind(runner);
   runner.rankMainActions = (s: GameState, legal?: unknown) => {
     const rows = rank(s, legal);
     const top = rows[0];
-    if (top?.action.type === 'INITIATE_RUN' && top.score <= 0 && rows.some((x: any) => x.action.type !== 'INITIATE_RUN' && x.action.type !== 'END_TURN' && Number.isFinite(x.score))) bump(n, 'firstRunNoGain');
+    if (top?.action.type === 'INITIATE_RUN' && Number.isFinite(top.score) && rows.some((x: any) => x.action.type !== 'INITIATE_RUN' && x.action.type !== 'END_TURN' && Number.isFinite(x.score))) {
+      const w = reader1(t, runner, s, top.action);
+      if (w <= 0) bump(n, 'firstRunNoGain');
+      if (!REFORMED.has(t.name) && w !== top.score) bump(n, 'r1Off');
+    }
     if (top) bump(n, 'rankings');
     return rows;
   };
@@ -132,10 +158,13 @@ async function main() {
   const base = process.env.BASE;
   if (!base) throw new Error('BASE=<sha> is needed');
   process.env.ARM_BASE = base;
+  const dirs = { base: dirname(armSource(root, shard)), branch: resolve('.') };
   const trees: Record<string, Tree> = {
-    base: await loadTree('base', dirname(armSource(root, shard))),
-    branch: await loadTree('branch', resolve('.')),
+    base: await loadTree('base', dirs.base),
+    branch: await loadTree('branch', dirs.branch),
   };
+  await loadExtra('base', dirs.base);
+  await loadExtra('branch', dirs.branch);
   const sources: { pool: string; d: Deal }[] = [];
   for (const pool of POOLS) {
     const recs: Deal[] = JSON.parse(readFileSync(`scripts/runner-rework/b4/deals-${RECORDS[pool === 'batch' ? 0 : 1]}.json`, 'utf8'));

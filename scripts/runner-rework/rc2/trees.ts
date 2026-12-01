@@ -15,7 +15,8 @@
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export type Patch = { file: string; at: string; to: string };
+/** `optional`: a patch whose text a later tree may no longer hold (R-C2 Part 2a deletes runCard): skipped there, never applied twice. */
+export type Patch = { file: string; at: string; to: string; optional?: boolean };
 const G = '(globalThis as any)';
 
 /** The eval hooks: play identical. */
@@ -59,7 +60,8 @@ export const HOOKS: Patch[] = [
     at: '        if (this.synergy && Number.isFinite(score) && action.type !== \'END_TURN\') score += nudge(view, \'runner\', action).bonus;',
     to: `        if (this.synergy && Number.isFinite(score) && action.type !== 'END_TURN') { const __n = nudge(view, 'runner', action).bonus; score += __n; if (__n) ${G}.__rc2t?.(action, 'nudge', __n, view); }`,
   },
-  { file: 'ai/runnerAI.ts', at: '- spendCost(state, paid) + RUNNER_TERMS.runCard;', to: `- spendCost(state, paid) + (${G}.__rc2t?.(action, 'runCard', RUNNER_TERMS.runCard), RUNNER_TERMS.runCard);` },
+  // R-C2 Part 2a (brief rc2-part2a-one-scale.md rev 1, S6) deletes runCard: on its tree this hook has nothing to log
+  { file: 'ai/runnerAI.ts', at: '- spendCost(state, paid) + RUNNER_TERMS.runCard;', to: `- spendCost(state, paid) + (${G}.__rc2t?.(action, 'runCard', RUNNER_TERMS.runCard), RUNNER_TERMS.runCard);`, optional: true },
   // C5 (R-77): the off-turn ranking with the fields its last main ranking left
   {
     file: 'ai/runnerAI.ts',
@@ -150,15 +152,18 @@ export const ARMS: Record<string, Patch[]> = {
   domOff: [{ file: 'ai/turnPlanner.ts', at: "  if (action.type !== 'GAIN_CREDIT') return false;\n  const __dom", to: "  if (action.type !== 'GAIN_CREDIT' || state.activePlayer === 'runner') return false;\n  const __dom" }],
 };
 
-export function makeTree(root: string, name: string, patches: Patch[]): string {
+/** A tree of `from` (this checkout's src unless given: R-C2 Part 2a's step 0 count builds its base from git, armSource). */
+export function makeTree(root: string, name: string, patches: Patch[], from = 'src'): string {
   const dir = join(root, name);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  cpSync('src', join(dir, 'src'), { recursive: true });
-  for (const { file, at, to } of patches) {
+  cpSync(from, join(dir, 'src'), { recursive: true });
+  for (const { file, at, to, optional } of patches) {
     const path = join(dir, 'src', file);
     const text = readFileSync(path, 'utf8');
-    if (text.split(at).length !== 2) throw new Error(`${name} tree: the patch does not match once in ${file}: ${at.slice(0, 90)}`);
+    const n = text.split(at).length - 1;
+    if (optional && n === 0) continue;
+    if (n !== 1) throw new Error(`${name} tree: the patch does not match once in ${file}: ${at.slice(0, 90)}`);
     writeFileSync(path, text.replace(at, () => to));
   }
   return dir;
