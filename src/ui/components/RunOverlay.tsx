@@ -24,6 +24,7 @@ import { Keyword } from './Keyword';
 import { ScrollEdgeContainer } from './ScrollEdgeCue';
 import { cardTextHtml } from '../cardText';
 import { runCreditPools } from '../liveValues';
+import { runDestinationLabel } from '../cardLabels';
 import { type BoardCardTarget, clearBoardTargets, setBoardTargets } from '../promptHighlight';
 import { TipBanner, dismissTip } from '../tips';
 
@@ -466,7 +467,9 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
                       : 'font-cyber font-bold text-cyber-neonPink tracking-wider'
                   }`}
                 >
-                  {isCorpTheme ? `Run · ${server?.name}` : `RUN // ${server?.name?.toUpperCase()}`}
+                  {isCorpTheme
+                    ? `Run · ${runDestinationLabel(state)}`
+                    : `RUN // ${runDestinationLabel(state).toUpperCase()}`}
                 </h3>
               </div>
               {onToggleDock && (
@@ -536,7 +539,7 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
       defaultPlacement="left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
       minimizedPlacement="left-1/2 top-32 -translate-x-1/2"
       widthClass="w-[50rem]"
-      minimizedLabel={`Run on ${server?.name ?? 'server'}: ${phaseLabel}`}
+      minimizedLabel={`Run on ${runDestinationLabel(state) || 'server'}: ${phaseLabel}`}
       headerActions={
         onToggleDock ? (
           <button
@@ -563,7 +566,7 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
               <span className="relative inline-flex rounded-full h-3 w-3 sm:h-3.5 sm:w-3.5 bg-cyber-neonPink"></span>
             </span>
             <h3 className="font-cyber font-bold text-cyber-neonPink text-xs sm:text-sm tracking-wider truncate">
-              RUN IN PROGRESS // {server?.name?.toUpperCase()}
+              RUN IN PROGRESS // {runDestinationLabel(state).toUpperCase()}
             </h3>
           </div>
           {statusBadges}

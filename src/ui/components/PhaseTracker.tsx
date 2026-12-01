@@ -1,6 +1,7 @@
 import React from 'react';
 import { GameState, RunPhase } from '../../core/types/state';
 import type { SideCode } from '../../core';
+import { runDestinationLabel } from '../cardLabels';
 
 const RUN_STEPS: { label: string; phases: RunPhase[] }[] = [
   { label: 'Approach', phases: ['initiation', 'approach_ice'] },
@@ -34,7 +35,7 @@ export const PhaseTracker: React.FC<{ state: GameState; themeSide?: SideCode }> 
     current = '';
   } else if (run) {
     // "Remote 2" rather than "Remote Server 2", so the header fits at 1280px
-    title = `Run · ${(state.corp.servers[run.server]?.name ?? run.server).replace('Remote Server', 'Remote')}`;
+    title = `Run · ${runDestinationLabel(state, { compact: true })}`;
     steps = RUN_STEPS.map(s => s.label);
     current = RUN_STEPS.find(s => s.phases.includes(run.phase))?.label ?? '';
   } else {

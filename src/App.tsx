@@ -17,6 +17,7 @@ import { CreditHoldBar } from './ui/components/CreditHoldBar';
 import { ZoneId, zoneContents } from './ui/components/ZoneViewer';
 import { TabletopHoverContext } from './ui/tabletopHover';
 import { preloadCardImages } from './ui/components/CardArtImage';
+import { runDestinationLabel } from './ui/cardLabels';
 import { getCardBackUrl, getCardFaceImageUrl } from './data/cards';
 import { GameHeader } from './ui/components/GameHeader';
 import { CorpActions, RunnerActions, useRunnerInstallFlow } from './ui/components/ActionBars';
@@ -727,7 +728,7 @@ function GameScreen({
                     runContext={
                       gameState.activeRun
                         ? {
-                            serverName: gameState.corp.servers[gameState.activeRun.server]?.name ?? gameState.activeRun.server,
+                            serverName: runDestinationLabel(gameState),
                             phase: gameState.activeRun.phase,
                           }
                         : undefined

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CardInstance } from '../../core';
+import { runDestinationLabel } from '../cardLabels';
 import type { GameController } from '../useGameController';
 import { runOverlayPropsFromController } from '../components/GameOverlays';
 import { RunOverlay } from '../components/RunOverlay';
@@ -44,7 +45,7 @@ export const MobileRunSheet: React.FC<MobileRunSheetProps> = ({
 
   if (hidden || !run) return null;
 
-  const serverName = gameState.corp.servers[run.server]?.name ?? run.server;
+  const serverName = runDestinationLabel(gameState);
   const phaseLabel = PHASE_LABEL[run.phase] ?? run.phase.replace(/_/g, ' ');
   const corpRezAbilityKeys =
     rezWindowOpen && rezWindow && rezWindow.abilities.length > 0

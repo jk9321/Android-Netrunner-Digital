@@ -13,6 +13,8 @@ import { GameOverModal } from '../src/ui/components/GameOverModal';
 import { HandoffScreen } from '../src/ui/components/HandoffScreen';
 import { MobileGameShell } from '../src/ui/mobile/MobileGameShell';
 import { GameStateContext } from '../src/ui/liveValues';
+import { PhaseTracker } from '../src/ui/components/PhaseTracker';
+import { runDestinationLabel } from '../src/ui/cardLabels';
 import type { GameController } from '../src/ui/useGameController';
 
 function startedGame(seed = 42): GameState {
@@ -253,5 +255,52 @@ describe('Phase 1 tabletop UX polish', () => {
     );
     expect(html).toContain('data-testid="mobile-victory-again"');
     expect(html).toContain('>Again<');
+  });
+
+  it('shows redirected run destinations (Archives → HQ and Baker redirect) in PhaseTracker and RunOverlay', () => {
+    let state = startedGame(31);
+    for (let i = 0; i < 3; i++) state = executeAction(state, { type: 'GAIN_CREDIT', player: 'corp' });
+    state = executeAction(state, { type: 'END_TURN', player: 'corp' });
+    while (state.pendingPrompts.length > 0) {
+      const p = state.pendingPrompts[0];
+      if (p.kind === 'discard') {
+        state = executeAction(state, {
+          type: 'RESOLVE_PROMPT',
+          player: 'corp',
+          promptId: p.id,
+          choice: { kind: 'discard', cardInstanceIds: state.corp.hq.slice(0, p.count).map(c => c.instanceId) },
+        });
+      } else break;
+    }
+    state = executeAction(state, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'archives' });
+
+    const maintenanceState = structuredClone(state);
+    maintenanceState.activeRun!.redirectToHq = true;
+    expect(runDestinationLabel(maintenanceState)).toBe('Archives → HQ');
+    const phaseHtml = renderToStaticMarkup(<PhaseTracker state={maintenanceState} themeSide="runner" />);
+    expect(phaseHtml).toContain('Run · Archives → HQ');
+
+    const table = new LocalTable(maintenanceState, null, { confirm: async () => true, alert: () => {} });
+    const seat = table.seatFor('runner');
+    const runHtml = renderToStaticMarkup(
+      <SeatContext.Provider value={seat}>
+        <RunOverlay
+          state={seat.state}
+          onContinueRun={() => {}}
+          onJackOut={() => {}}
+          runnerControls
+          canPeekCorp={false}
+          onAction={() => {}}
+          docked
+          themeSide="runner"
+        />
+      </SeatContext.Provider>,
+    );
+    expect(runHtml).toContain('RUN // ARCHIVES → HQ');
+
+    const bakerState = structuredClone(state);
+    bakerState.activeRun!.bakerRedirect = true;
+    expect(runDestinationLabel(bakerState)).toBe('Archives → HQ / R&D?');
+    expect(runDestinationLabel(bakerState, { compact: true })).toBe('Archives → HQ/R&D?');
   });
 });
