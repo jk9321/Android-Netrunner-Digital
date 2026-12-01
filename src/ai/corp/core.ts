@@ -149,7 +149,7 @@ export function lineAsk(state: GameState, held: HeldLine | null, choose: (lineFi
   const later = !!heldLaterStep(state, held);
   const lineFirst = !later ? lineStep(state, held ? structuredClone(held) : null) : null;
   const chosen = choose(lineFirst, later);
-  const two = chosen ? scoreInTwoPick(state, chosen, held, false) : { action: null, held };
+  const two = chosen ? scoreInTwoPick(state, chosen, held) : { action: null, held };
   return { ...two, lineFirst, chosen, later };
 }
 

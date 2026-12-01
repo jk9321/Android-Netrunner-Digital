@@ -98,11 +98,14 @@ describe('plan.corpDebts.moneyStep off plays as the money step deleted (ad3768f)
   it('on, the money step plays Government Subsidy', { timeout: 120_000 }, () => {
     expect(pick()).toBe('PLAY_OPERATION_OR_EVENT:Government Subsidy:');
   });
-  it("off, the Corp installs Brân 1.0 on remote-4, as ad3768f's tree does", { timeout: 120_000 }, () => {
+  // Untangle U-M commit 2 (placement proposals kept): off, the look-ahead now sees Brân's unmoved proposals beside the
+  // rules' destinations and plays Government Subsidy too (ad3768f's tree, before, installed Brân 1.0 on remote-4). The
+  // money step's own pick is pinned above (moneyPick)
+  it('off, the look-ahead answers: Government Subsidy on this board since U-M commit 2', { timeout: 120_000 }, () => {
     const was = tuning.plan;
     try {
       applyPlanOff('corpDebts.moneyStep');
-      expect(pick()).toBe('INSTALL_CARD:Brân 1.0:remote-4');
+      expect(pick()).toBe('PLAY_OPERATION_OR_EVENT:Government Subsidy:');
     } finally {
       tuning.plan = was;
     }

@@ -24,10 +24,14 @@ const key = (a: GameAction) => JSON.stringify(Object.fromEntries(Object.entries(
 const cardOf = (a: GameAction) => ('cardInstanceId' in a ? (a.cardInstanceId as string) : undefined);
 
 describe('the Corp candidate order (Stage C)', () => {
-  it('gives Whitespace one destination where a counted rule places it (deal 1001 T10: the scoring remote)', () => {
+  // Untangle U-M commit 2 (R2.10, "proposals kept"; this pinned spec 1.3's one destination, Jeff 2026-11-10, which R2.10
+  // replaced): the ice redirect's destination is offered first, and each install it moved is offered beside it
+  it('gives Whitespace the counted rule\'s destination and the proposals it moved (deal 1001 T10: the scoring remote first)', () => {
     const list = candidates(read('ice-redirect-1001-t10.json'));
     const whitespace = list.filter(c => c.action.type === 'INSTALL_CARD' && cardOf(c.action) === 'inst-29');
-    expect(whitespace.map(c => (c.action as { targetServerId?: string }).targetServerId)).toEqual(['remote-1']);
+    const dests = whitespace.map(c => (c.action as { targetServerId?: string }).targetServerId ?? 'new');
+    expect(dests[0]).toBe('remote-1');
+    expect([...dests].sort()).toEqual(['archives', 'hq', 'new', 'rd', 'remote-1', 'remote-4']);
   });
 
   it("keeps the planner's K under its two caps: at most two moves of one line and two of one card", () => {

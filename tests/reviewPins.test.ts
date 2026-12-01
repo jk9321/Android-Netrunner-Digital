@@ -551,11 +551,11 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     expect(ofCard(s, reg.instanceId).map(c => dest(c.action))).toEqual(['new']);
   });
 
-  // AI-PLACED-INSTALLS-DROPS-SERVERS: NO failing pin. Today's behaviour is the approved order of authority (spec 1.3,
-  // point 3, Jeff 2026-11-10: "when a counted placement rule applies, place returns one destination and the planner is
-  // not shown the same card at another"). This states it on the report's two boards; a change is Jeff's decision after a
-  // count (coordinator-check.md, claim 1).
-  it("placed installs today: one destination where a counted rule applies (the report's two boards)", { timeout: T }, () => {
+  // AI-PLACED-INSTALLS-DROPS-SERVERS: spec 1.3 point 3 (Jeff 2026-11-10: "when a counted placement rule applies, place
+  // returns one destination") was this pin until Jeff's R2.10 (2026-11-30: a rule that picks over the look-ahead is deleted
+  // or listed). Untangle U-M commit 2 ("proposals kept", brief u-mirror-count.md rev 2): the rule's destination and each
+  // install it moved are offered, and the look-ahead judges.
+  it("placed installs: the counted rule's destination and the installs it moved (the report's two boards)", { timeout: T }, () => {
     // (1) Palisades on HQ, R&D and remote-1 (rezzed); Offworld Office and Whitespace in HQ; the Runner with Cleaver and 6:
     // remote-1 is the scoring remote and short, so the ice redirect sends Whitespace there and HQ/R&D ice is not offered
     const a = board(st => {
@@ -568,7 +568,8 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     const ws = toHq(a, C.WHITESPACE);
     expect(installs(a, ws.instanceId).map(dest)).toEqual(['new', 'hq', 'rd', 'archives', 'remote-1']);
     expect(inCorp(a, () => scoringShort(a)?.id)).toBe('remote-1');
-    expect(ofCard(a, ws.instanceId).map(c => [dest(c.action), c.line])).toEqual([['remote-1', 2]]);
+    expect(ofCard(a, ws.instanceId).map(c => [dest(c.action), c.line])).toContainEqual(['remote-1', 2]);
+    expect(ofCard(a, ws.instanceId).map(c => dest(c.action)).sort()).toEqual(['archives', 'hq', 'new', 'rd', 'remote-1']);
     // (2) Send a Message behind two rezzed Palisades on remote-1, a rezzed Palisade on an empty remote-2, Manegarm
     // Skunkworks in HQ, Corp 0 credits (with money the Corp's counted line advances Send a Message and place offers no
     // install of the upgrade at all): the asset partner sends it to remote-2 and no other server is offered
@@ -581,6 +582,7 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     });
     const mg = toHq(b, C.MANEGARM);
     expect(installs(b, mg.instanceId).map(dest)).toEqual(['new', 'hq', 'rd', 'archives', 'remote-1', 'remote-2']);
-    expect(ofCard(b, mg.instanceId).map(c => dest(c.action))).toEqual(['remote-2']);
+    expect(ofCard(b, mg.instanceId).map(c => dest(c.action))).toContain('remote-2');
+    expect(ofCard(b, mg.instanceId).map(c => dest(c.action)).sort()).toEqual(['archives', 'hq', 'new', 'rd', 'remote-1', 'remote-2']);
   });
 });

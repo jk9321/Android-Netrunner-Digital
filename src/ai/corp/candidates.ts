@@ -8,7 +8,7 @@ import { answerPrompt, simulate } from '../prompts';
 import { serverHold } from './hold';
 import { rezMoney } from './rezMoney';
 import { HeldLine } from './lines';
-import { FreeInstall, Placement, iceCount, icePaidAt, place, placedInstall, placementAction } from './placement';
+import { FreeInstall, Placement, PlacementReason, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf } from './placement';
 import { archivesWantsIce, rezAllowed } from './rez';
 import { advancesAsIce, iceAdvanceValue, isPettyCash } from './cardRules';
 import { placedCounterWorth } from '../effectValues';
@@ -104,10 +104,24 @@ function turnsToScore(state: GameState, agenda: CardInstance, clicksUsed: number
 
 const legalOr = (state: GameState, a: Install, otherwise: Install): Install => (isLegalAction(state, a) ? a : otherwise);
 
-/** The destinations `place` gives a card's installs: the counted rule's alone where one applies (spec 1.3, authority 3). */
+/** The rules of place that move a proposal elsewhere; each is a proposer (untangle U-M commit 2): the proposal stays offered. */
+const MOVERS: readonly PlacementReason[] = ['centralIce', 'iceRedirect', 'assetPartner', 'fallback'];
+
+/**
+ * The destinations `place` gives a card's installs, each offered (untangle U-M commit 2, brief u-mirror-count.md rev 2,
+ * R2.10: a rule that picks over the look-ahead is deleted or listed). A rule that moved the proposal (MOVERS) offers its
+ * destination beside the unmoved proposal; the look-ahead judges between them, within the intake's 2-a-card cap
+ * (plannerIntake, by the order's play value; U6 owns the cap). The counted-only return (spec 1.3, authority 3) is gone.
+ */
 function placedInstalls(state: GameState, card: CardInstance, installs: Install[], held: HeldLine | null, free?: FreeInstall): { action: Install; placement: Placement }[] {
   const seen = new Map<string, { action: Install; placement: Placement }>();
-  const counted: { action: Install; placement: Placement }[] = [];
+  // A free install (Synapse Global's) keeps today's form, the rule's destination alone: its order is D7's port chain,
+  // deleted in commit 5 (red team finding 5)
+  let ruled: { action: Install; placement: Placement } | undefined;
+  const offer = (action: Install, placement: Placement) => {
+    const key = JSON.stringify(placementAction(card, placement));
+    if (!seen.has(key)) seen.set(key, { action, placement });
+  };
   for (const from of installs) {
     const p = place(state, card, { from, held: held ? structuredClone(held) : null, ...(free ? { free } : {}) });
     if (!p.length) continue;
@@ -118,13 +132,11 @@ function placedInstalls(state: GameState, card: CardInstance, installs: Install[
     // move the Corp makes; Q5 begins no line from it (its target is iced). A placed install the engine refuses keeps the
     // asset's own install (bundle P fix 2, AI-ASSET-COVER-PLANNER-MISMATCH)
     const clean = placement.reason !== 'assetCover' ? placedInstall(from, placement) : placement.pairWith ? from : legalOr(state, placedInstall(from, placement), from);
-    const key = JSON.stringify(placementAction(card, { ...placement, server: placement.server }));
-    const entry = { action: clean, placement };
-    if (!['pick', 'fallback', 'fallback:unpaid', 'assetLine:econIced', 'assetLine:trapOffScoring'].includes(placement.reason)) counted.push(entry);
-    if (!seen.has(key)) seen.set(key, entry);
+    offer(clean, placement);
+    if (free) ruled ??= placement.reason !== 'pick' && placement.reason !== 'fallback' ? { action: clean, placement } : undefined;
+    else if (MOVERS.includes(placement.reason)) offer(from, placementOf(from, 'pick'));
   }
-  if (counted.length) return [counted[0]];
-  return [...seen.values()];
+  return ruled ? [ruled] : [...seen.values()];
 }
 
 /**
@@ -255,19 +267,14 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
     for (const { action } of placedInstalls(state, card, installs, opts.held, opts.free)) {
       const t = typeOf(card);
       if (t === 'ice') iceMove(state, action, card, keep, add, afterOf, opts.free);
-      else if (t === 'agenda') {
-        const target = action.targetServerId ? corp.servers[action.targetServerId] : null;
-        // Not over an agenda or asset already in the root (rule 8.5.6a would trash it): placement's question, not a move
-        if (target?.root.some(c => ['agenda', 'asset'].includes(typeOf(c) ?? ''))) continue;
-        agendaMove(state, action, card, keep, add, afterOf);
-      } else play(action, 4, false);
+      // An agenda over an agenda or asset in the root trashes it (rule 8.5.6a): the look-ahead prices the loss (untangle U-M
+      // commit 2, B9: the filter went)
+      else if (t === 'agenda') agendaMove(state, action, card, keep, add, afterOf);
+      else play(action, 4, false);
     }
   }
 
-  for (const { a, card } of faceUp) {
-    const target = a.targetServerId ? corp.servers[a.targetServerId] : null;
-    if (!target?.root.some(c => ['agenda', 'asset'].includes(typeOf(c) ?? ''))) agendaMove(state, a, card, keep, add, afterOf, 1);
-  }
+  for (const { a, card } of faceUp) agendaMove(state, a, card, keep, add, afterOf, 1);
   // Line 7: draw while the Corp holds fewer cards it can use than clicks to use them, else a credit
   const draw = drawFirst(state, out);
   for (const a of legal) if (a.type === 'DRAW_CARD' || a.type === 'GAIN_CREDIT') add({ action: a, line: 7, behind: false, keys: [draw === (a.type === 'DRAW_CARD') ? 0 : 1], card: undefined });

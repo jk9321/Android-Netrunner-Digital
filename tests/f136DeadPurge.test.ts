@@ -67,13 +67,15 @@ describe('F136: no dead purge', () => {
     expect(purgeLive(board('g1-2021-t15'))).toBe(false);
   });
 
-  it('seed 7 T6: not a purge; the pass or the Kessleroid on HQ (both above the purge at 8 samples)', () => {
+  // Untangle U-M commit 2 (placement proposals kept): Kessleroid's unmoved proposals are offered beside the fallback's HQ,
+  // and the look-ahead may put it on another central
+  it('seed 7 T6: not a purge; the pass or a Kessleroid install on a central (both above the purge at 8 samples)', () => {
     const s = board('seed7-t6');
     const { pick, cands, passIn } = decide(s);
     expect(cands.some(a => a.type === 'PURGE_VIRUS')).toBe(false);
     expect(passIn).toBeGreaterThan(0);
     expect(pick.type).not.toBe('PURGE_VIRUS');
-    const ok = pick.type === 'GAIN_CREDIT' || (pick.type === 'INSTALL_CARD' && pick.targetServerId === 'hq');
+    const ok = pick.type === 'GAIN_CREDIT' || (pick.type === 'INSTALL_CARD' && ['hq', 'rd', 'archives'].includes(pick.targetServerId ?? ''));
     expect(ok, JSON.stringify(pick)).toBe(true);
   }, 120000);
 

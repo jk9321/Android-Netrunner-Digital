@@ -1,13 +1,11 @@
-import { CardInstance, GameAction, GameState, cardDef, isLegalAction, rezCostOf } from '../../core';
+import { CardInstance, GameAction, GameState, cardDef, rezCostOf } from '../../core';
 import { builtBoard } from '../boards';
 import { HeldLine, TwoTurnLine, finishTurnStep, installedAgendas, isCorpMain, legalShape, lineHolds, sameAction, scoreInTwo, scoringRemote, uniqueByCode } from './lines';
 import { knownIncome, nextTurnCredits } from '../nextTurnMoney';
 import { ScoreLine, keepsScore } from '../winNow';
-import { isEconAsset } from '../cardValues';
-import { isTrap } from '../runs';
 import { plan } from '../pricing';
 import { note, tally } from '../diagnostics';
-import { mainRemote, withIceInstalled } from '../board';
+import { withIceInstalled } from '../board';
 import { profileOf } from '../cardProfiles';
 import { serverHold } from './hold';
 import { lineKeep, rezMoney } from './rezMoney';
@@ -33,8 +31,9 @@ import { freeRezTargets } from '../freeRez';
  *   4. asset partner (assetPartner): an asset or upgrade for a new remote goes to an iced remote with an open root,
  *      never the scoring remote reserved for an agenda (reservedForAgenda, inside assetCover and assetPartner);
  *   5. ice no rule placed and that changes no count where it stands: the fallback (spec 1.8 ice rule 3, Stage C1);
- *   6. otherwise the proposal stands, labelled by the old installScore asset line that matches it where one does (an
- *      econ asset in an empty iced remote that is not the scoring remote; a trap kept off the scoring remote), else 'pick'.
+ *   6. otherwise the proposal stands ('pick').
+ * Rules 2 to 5 are proposers since untangle U-M commit 2 (R2.10): the candidates (placedInstalls) offer the unmoved
+ * proposal beside the rule's destination, and the look-ahead judges between them.
  * Rules: one agenda or asset in a remote's root (3.3.1), any number of upgrades (3.6.2); a root card may replace one
  * already there by trashing it (8.5.6a); ice costs 1 credit per ice already protecting the server (8.5.11a). The rules
  * see the Corp's own HQ and the public board only (10.2.2a).
@@ -48,7 +47,7 @@ const serverOf = (s: GameState, id: string): string | undefined =>
 type ServerLike = GameState['corp']['servers'][string];
 
 
-export type PlacementReason = 'pick' | 'fallback' | 'fallback:unpaid' | 'scoreLine' | 'assetCover' | 'centralIce' | 'iceRedirect' | 'assetPartner' | 'assetLine:econIced' | 'assetLine:trapOffScoring';
+export type PlacementReason = 'pick' | 'fallback' | 'scoreLine' | 'assetCover' | 'centralIce' | 'iceRedirect' | 'assetPartner';
 
 export interface Placement {
   /** A server id, or 'new' for a new remote. */
@@ -87,7 +86,8 @@ const mainOr = (state: GameState, free?: FreeInstall) => !!free || isCorpMain(st
 type Install = GameAction & { type: 'INSTALL_CARD'; cardInstanceId: string; targetServerId?: string; asNewRemote?: boolean; trashFirst?: string[] };
 const isInstall = (a: GameAction): a is Install => a.type === 'INSTALL_CARD';
 
-const at = (a: Install, reason: PlacementReason): Placement => {
+/** An install's own placement (its server and trash-first list), labelled by the rule that gave it. */
+export const placementOf = (a: Install, reason: PlacementReason): Placement => {
   const server = a.asNewRemote ? 'new' : a.targetServerId ?? 'new';
   return { server, ...(a.trashFirst?.length ? { trash: [...a.trashFirst] } : {}), reason };
 };
@@ -101,9 +101,9 @@ export function place(state: GameState, card: CardInstance, ctx: PlaceContext): 
   if (!isInstall(from) || from.cardInstanceId !== card.instanceId || !state.corp.hq.some(c => c.instanceId === card.instanceId)) return [];
   if (ctx.free) {
     const r = placeRules(state, card, from, ctx.free);
-    return [at(r.action, r.reason)];
+    return [placementOf(r.action, r.reason)];
   }
-  if (ctx.scoreNow) return keepsScore(state, from, ctx.scoreNow) ? [at(from, 'pick')] : [];
+  if (ctx.scoreNow) return keepsScore(state, from, ctx.scoreNow) ? [placementOf(from, 'pick')] : [];
   // 1. The counted line (scoreInTwoPick changes the held line it is given: a copy)
   const held = ctx.held ? structuredClone(ctx.held) : null;
   const two = scoreInTwoPick(state, from, held);
@@ -111,7 +111,7 @@ export function place(state: GameState, card: CardInstance, ctx: PlaceContext): 
   if (two.action !== from) {
     // A counted line whose step installs this card: a two-turn score line (its ice in front of the agenda, or the
     // agenda itself), or a held asset line's next step (the asset where its iced remote waits)
-    if (isInstall(two.action) && two.action.cardInstanceId === card.instanceId) return [at(two.action, line?.line.kind === 'asset' ? 'assetCover' : 'scoreLine')];
+    if (isInstall(two.action) && two.action.cardInstanceId === card.instanceId) return [placementOf(two.action, line?.line.kind === 'asset' ? 'assetCover' : 'scoreLine')];
     // An asset line begun on this pick: its first step installs the ice in front, or the asset where an iced remote waits
     if (line?.line.kind === 'asset' && line.line.agendaId === card.instanceId && !held) {
       const server = line.line.server === 'new remote' ? 'new' : line.line.server;
@@ -119,9 +119,9 @@ export function place(state: GameState, card: CardInstance, ctx: PlaceContext): 
     }
     return [];
   }
-  if (line) return [at(from, 'pick')];
+  if (line) return [placementOf(from, 'pick')];
   const r = placeRules(state, card, from);
-  return [at(r.action, r.reason)];
+  return [placementOf(r.action, r.reason)];
 }
 
 /** Rules 2 to 5 of place, for an install no counted line takes: the install that results, and the rule that chose it. */
@@ -136,10 +136,10 @@ function placeRules(state: GameState, card: CardInstance, from: Install, free?: 
   // 5. Ice no rule placed and that changes no count where it stands: spec 1.8 ice rule 3 (C1), the fallback
   if (typeOf(card) === 'ice') {
     const fallback = iceFallback(state, card, from, free);
-    if (fallback) return { action: fallback.action, reason: fallback.unpaid ? 'fallback:unpaid' : 'fallback' };
+    if (fallback) return { action: fallback, reason: 'fallback' };
   }
-  // 6. The pick, with the installScore asset line that put it there
-  return { action: from, reason: assetLine(state, card, from) };
+  // 6. The pick
+  return { action: from, reason: 'pick' };
 }
 
 /**
@@ -179,7 +179,7 @@ export function icePaidAt(state: GameState, card: CardInstance, install: number,
  * central stake (centralStake), then HQ before R&D (a fixed order; servers carry no instance id). Ice that changes a count on a staked server stays (line 2), and ice into a new remote stays while HQ holds an
  * agenda or asset to go behind it this turn (rule 4: a build pair, two clicks, or one when the ice's install is free). Null: the proposal stands.
  */
-function iceFallback(state: GameState, card: CardInstance, from: Install, free?: FreeInstall): { action: Install; unpaid: boolean } | null {
+function iceFallback(state: GameState, card: CardInstance, from: Install, free?: FreeInstall): Install | null {
   if (!mainOr(state, free)) return null;
   if (from.asNewRemote || !from.targetServerId) {
     const root = state.corp.hq.some(c => c.instanceId !== card.instanceId && (typeOf(c) === 'agenda' || typeOf(c) === 'asset'));
@@ -198,19 +198,7 @@ function iceFallback(state: GameState, card: CardInstance, from: Install, free?:
   const to = near ?? thinnest(['hq', 'rd']);
   if (!to || to === from.targetServerId) return null;
   const action = shaped(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: to }, free) as Install | undefined;
-  return action ? { action, unpaid: !near } : null;
-}
-
-/** Which of installScore's two asset lines chose this destination (corpAI.ts installScore, 'asset' case), else 'pick'. */
-function assetLine(state: GameState, card: CardInstance, from: Install): PlacementReason {
-  if (typeOf(card) !== 'asset' || from.asNewRemote || !from.targetServerId) return 'pick';
-  const server = state.corp.servers[from.targetServerId];
-  if (!server?.isRemote) return 'pick';
-  const econ = isEconAsset(card.cardCode);
-  const main = mainRemote(state);
-  if (econ && server.ice.length > 0 && server.root.length === 0 && server.id !== main?.id) return 'assetLine:econIced';
-  if (!econ && isTrap(card.cardCode) && server.id !== main?.id) return 'assetLine:trapOffScoring';
-  return 'pick';
+  return action ?? null;
 }
 
 /**
@@ -252,13 +240,12 @@ function startTurnStep(state: GameState, held: HeldLine): GameAction | null | 'd
  * plan.scoreInTwo (counted scoring C2; stage 0b's two-turn half measured +3.0 ± 1.8): called with the Corp's own pick at
  * a main-phase decision and the line it holds. A held line is re-checked every decision and continued while the count
  * still holds (dropped otherwise); with none held, scoreInTwo may begin one. On the line's first turn its steps are
- * played (ice from HQ, the agenda, the advances now), and the spare clicks follow the Corp's pick only while the line
- * still holds after it (lineHolds: the rez money the line keeps for the Runner's turn stays; else a credit; `veto` false,
- * lineAsk's call since untangle U3-del: as picked). A later turn advances and scores the agenda (1.17.3a-c, 1.18.1,
+ * played (ice from HQ, the agenda, the advances now), and the spare clicks follow the Corp's pick as picked (the veto, a
+ * credit when the pick broke the line's hold, went in untangle U3-del and U-M commit 2). A later turn advances and scores the agenda (1.17.3a-c, 1.18.1,
  * 5.2.6f); the hold is judged by capability against the Runner's credits plus its clicks' (holdCost; 3.4.3a, 6.9.2b-c).
  */
-export function scoreInTwoPick(state: GameState, pick: GameAction, held: HeldLine | null, veto = true): { action: GameAction; held: HeldLine | null } {
-  const r = twoTurn(state, pick, held, veto);
+export function scoreInTwoPick(state: GameState, pick: GameAction, held: HeldLine | null): { action: GameAction; held: HeldLine | null } {
+  const r = twoTurn(state, pick, held);
   return { action: r.action ?? pick, held: r.held };
 }
 
@@ -273,9 +260,9 @@ export function lineStep(state: GameState, held: HeldLine | null): GameAction | 
 }
 
 /** scoreInTwoPick's body; with no pick (lineStep), no asset line is begun and the spare clicks return null. */
-function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | null, veto = true): { action: GameAction | null; held: HeldLine | null } {
+function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | null): { action: GameAction | null; held: HeldLine | null } {
   const quiet = !pick;
-  const say = (a: 'scoreInTwo', b: 'dropped' | 'begun' | 'steps' | 'vetoed' | 'finished') => void (quiet || tally(a, b));
+  const say = (a: 'scoreInTwo', b: 'dropped' | 'begun' | 'steps' | 'finished') => void (quiet || tally(a, b));
   if (!plan().scoreInTwo || !isCorpMain(state) || state.corp.clicks <= 0) return { action: pick, held: held && held.game === state.id ? held : null };
   let h = held && held.game === state.id && held.turn <= state.turnNumber ? held : null;
   if (h && h.turn < state.turnNumber && h.line.kind !== 'asset') {
@@ -323,19 +310,9 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
     if (agendaLine && pick && !sameAction(pick, step as unknown as Record<string, unknown>)) say('scoreInTwo', 'steps');
     return { action: step, held: h };
   }
-  if (!pick) return { action: null, held: h };
-  // The spare clicks: the Corp's pick, with `veto` only while the line still holds after it (an illegal pick: the engine's)
-  if (!veto || lineHolds(spareAfter(state, pick), h.line.agendaId)) return { action: pick, held: h };
-  const credit = legalShape(state, { type: 'GAIN_CREDIT' });
-  if (!credit) return { action: pick, held: h };
-  if (agendaLine) say('scoreInTwo', 'vetoed');
-  return { action: credit, held: h };
-}
-
-/** The state after the Corp's pick, for the hold check; a pick the engine refuses leaves the state as it is. */
-function spareAfter(state: GameState, pick: GameAction): GameState {
-  if (!isLegalAction(state, pick)) return state;
-  return builtBoard(state, pick);
+  // The spare clicks: the Corp's pick, as picked (the veto, a credit when the pick broke the line's hold, went in untangle
+  // U3-del at lineAsk and in U-M commit 2 at place, B2: the look-ahead prices the hold)
+  return { action: pick, held: h };
 }
 
 /**

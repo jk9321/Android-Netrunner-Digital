@@ -202,7 +202,9 @@ describe('fix 2: the asset cover\'s waiting form, the candidate is the install t
     expect(old.held?.line.kind).toBe('asset');
   });
 
-  it('a board with an ice-pair placement has the same candidates, values and order as on the merge base', { timeout: T }, () => {
+  // Untangle U-M commit 2 ("proposals kept"): the merge base's candidates are all still offered with the same values, and the
+  // unmoved proposals of the rules that moved one are offered beside them (each a 'pick'), so the list is a superset
+  it('a board with an ice-pair placement keeps every candidate, value and key of the merge base', { timeout: T }, () => {
     const base = JSON.parse(readFileSync(new URL('./fixtures/placement-wiring/pair-candidates.json', import.meta.url), 'utf8'));
     for (const [name, make] of Object.entries(pairBoards)) {
       const s = make();
@@ -212,7 +214,9 @@ describe('fix 2: the asset cover\'s waiting form, the candidate is the install t
       expect(inCorp(s, () => place(s, reg, { from: fromNew, held: null }))[0].pairWith, name).toBeDefined();
       const now = candidatesOf(s).map(c => ({ action: c.action, line: c.line, behind: c.behind, keys: c.keys, card: c.card ?? null }));
       // compared as written (JSON: an infinite key is written null)
-      expect(JSON.parse(JSON.stringify(now)), name).toEqual(base[name]);
+      const written = JSON.parse(JSON.stringify(now));
+      for (const c of base[name]) expect(written, name).toContainEqual(c);
+      expect(written.length, name).toBeGreaterThanOrEqual(base[name].length);
     }
   });
 

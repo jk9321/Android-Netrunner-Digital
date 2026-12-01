@@ -8,11 +8,17 @@ import { determinize } from '../src/ai/search';
 const corpDeck = DECKS.find(d => d.side === 'corp')!;
 const runnerDeck = DECKS.find(d => d.side === 'runner')!;
 
-/** A position some turns into an AI-vs-AI game, with installed cards on both sides. */
+/**
+ * A position some turns into an AI-vs-AI game, with installed cards on both sides: the first deal from seed 4 whose game is
+ * still on after turn 2 (untangle U-M commit 2: seed 4's Corp now flatlines the Runner on turn 2 with Urtica Cipher behind
+ * Tithe; any AI change can end a short game, and these tests need one under way).
+ */
 function midGame(): GameState {
-  const { state } = playAIGame(createInitialGameState(deckGameSetup(4, corpDeck, runnerDeck)), 3000, 2);
-  expect(state.winner).toBeNull();
-  return state;
+  for (let seed = 4; seed < 24; seed++) {
+    const { state } = playAIGame(createInitialGameState(deckGameSetup(seed, corpDeck, runnerDeck)), 3000, 2);
+    if (state.winner === null) return state;
+  }
+  throw new Error('no deal from seed 4 to 23 is still on after turn 2');
 }
 
 const codes = (cards: { cardCode: string }[]) => cards.map(c => c.cardCode).sort();

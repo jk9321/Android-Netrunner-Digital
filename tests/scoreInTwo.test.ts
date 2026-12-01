@@ -98,7 +98,7 @@ describe('plan.scoreInTwo: the Corp scores over two turns when the count holds (
     expect(on.state.corp.score).toBe(5);
   }, 60000);
 
-  it('deal 1681 turn 6 shape: the finishing money is not spent on a third ice (8.5.11a)', () => {
+  it('deal 1681 turn 6 shape: the line keeps its steps, and a third ice (8.5.11a) is the pick as picked', () => {
     // 4 credits; Send a Message +1 in remote-1 behind Bumi 1.0 and Kessleroid (rezzed); Flyswatter in HQ
     tuning.plan.scoreInTwo = true;
     let s = corpMain(4);
@@ -115,15 +115,13 @@ describe('plan.scoreInTwo: the Corp scores over two turns when the count holds (
     // A third ice on remote-1 costs 2: the turn would end on 2 credits, one short of the three advances
     const third = getLegalActions(s, 'corp').find(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === fly && (a as { targetServerId?: string }).targetServerId === 'remote-1')!;
     expect(third).toBeDefined();
-    const vetoed = pick(s, third, first.held);
-    expect(vetoed.action.type).toBe('GAIN_CREDIT');
-    expect(vetoed.held).toBe(first.held);
-    // A click for a credit keeps the line: the Corp's own pick stands
+    // Untangle U3-del (lineAsk) and U-M commit 2 (place, B2): the veto is gone, so the pick stands with the line kept; the
+    // look-ahead prices the third ice against the finishing money (it was a credit here before)
+    const kept = pick(s, third, first.held);
+    expect(kept.action).toBe(third);
+    expect(kept.held).toBe(first.held);
     const c = credit(s);
     expect(pick(s, c, first.held).action).toBe(c);
-    // Untangle U3-del: the pick handed to lineAsk ('play': the deciding Corp's and the rollouts') is no longer replaced;
-    // place()'s filter ('keep', above) is what keeps this install out of the order
-    expect(inDecision(s, 'corp', () => scoreInTwoPick(s, third, first.held, false)).action).toBe(third);
   });
 
   it('the count fails (a Runner with Cleaver and money breaks the remote): no line is begun and the pick stands', () => {
