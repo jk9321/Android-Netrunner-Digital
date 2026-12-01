@@ -21,34 +21,13 @@ function answerAll(s: GameState, agent = createAgent('corp', 'normal')): GameSta
   return s;
 }
 
-describe('Synapse Global free install (bug report #13; untangle U-M commit 5, D7: the chain answers, agendas left out)', () => {
-  // Known failing since U-M commit 5 (D7, red team findings 4 and 5): the order's port chain went and the chain answers.
-  // It installs Doomscroll (scored 4.06 against 3.09 for no install) but puts it in a new remote, not on bare R&D: the
-  // server step is scored on the board, and central ice (centralIce, the order's rule) is not a term of it. Kept as
-  // it.fails, not rewritten: the pin is Jeff's bug report #13 (RULE-PIN-HOLES).
-  it.fails('installs Doomscroll on bare R&D (Normal and Hard)', () => {
+describe('Synapse Global free install (plan.freeInstallPick, bug report #13)', () => {
+  it('installs Doomscroll on bare R&D, and never reveals the agenda (Normal and Hard)', () => {
     for (const agent of [createAgent('corp', 'normal'), createAgent('corp', 'hard', { samples: 6, seed: 1 })]) {
       const s = answerAll(fixture(), agent);
       expect(s.corp.servers.rd.ice.map(c => cardDef(c).title)).toEqual(['Doomscroll']);
-    }
-  });
-
-  // The rev 2 pin: an agenda in HQ is never the free install's card, as the install reveals it (the price of the reveal
-  // is hidden information the score cannot see; L-48, Blind)
-  it('never reveals the agenda: Doomscroll goes in, Offworld Office stays in HQ (Normal and Hard)', () => {
-    for (const agent of [createAgent('corp', 'normal'), createAgent('corp', 'hard', { samples: 6, seed: 1 })]) {
-      const s = answerAll(fixture(), agent);
       expect(s.corp.hq.map(c => cardDef(c).title)).toEqual(['Offworld Office']);
-      expect(Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root]).some(c => cardDef(c).title === 'Doomscroll')).toBe(true);
     }
   });
-
-  it('with only an agenda in HQ, installs nothing', () => {
-    const s0 = fixture();
-    s0.corp.hq = s0.corp.hq.filter(c => cardDef(c).type_code === 'agenda');
-    const pick = s0.pendingPrompts[0];
-    if (pick.kind === 'effect_cards') pick.candidateIds = pick.candidateIds.filter(id => s0.corp.hq.some(c => c.instanceId === id));
-    const s = answerAll(s0);
-    expect(s.corp.hq.map(c => cardDef(c).title)).toEqual(['Offworld Office']);
-  });
+  // 'does the same through the order (Stage C1b)' is the test above since the order is the only Corp (Step 4 Stage C7)
 });

@@ -21,10 +21,12 @@ import { GameRunner } from '../src/ai/playout';
 import { serverHold } from '../src/ai/corp/hold';
 import { lineKeep, rezMoney } from '../src/ai/corp/rezMoney';
 import { reservedForAgenda, scoringShort } from '../src/ai/corp/placement';
+import { freeInstallTarget } from '../src/ai/corp/candidates';
+import { memo } from '../src/ai/valueModel';
 import { pwBoard } from './fixtures/placement-wiring/boards';
 import { scoringRemote } from '../src/ai/corp/lines';
 import { nextTurnCredits } from '../src/ai/nextTurnMoney';
-import { asSide } from '../src/ai/pricing';
+import { asSide, frameKeys, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { installCorpForTest, installIceForTest } from './helpers';
 
@@ -174,5 +176,21 @@ describe('fix 1: the scoring remote\'s own holding rez counted once (rezMoney `e
 // fix 2 (the asset cover's waiting form, its candidate the install the Corp makes): deleted with the asset line
 // (assetCover, B7) in untangle U-M commit 3
 
-// fix 3 (the free install order's memo): deleted with the free install's port chain (untangle U-M commit 5, D7: the
-// chain answers Synapse Global's prompts, tests/synapseFreeInstall.test.ts)
+describe('fix 3: the free install order, once per position and pricing context (valueModel memo)', () => {
+  // Bug report #13's board (tests/synapseFreeInstall.test.ts): Synapse Global's free install prompt open, Doomscroll and
+  // Offworld Office in HQ
+  it('two pricing contexts asked of one state get two entries', { timeout: T }, () => {
+    const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/bug-report-13-synapse.json', import.meta.url), 'utf8'));
+    const doom = s.corp.hq.find(c => cardDef(c).title === 'Doomscroll')!;
+    const options = ['new', ...Object.keys(s.corp.servers)];
+    // F129: the key holds the frame's whole context, read where the order is asked
+    const cached = () => memo(s, `freeOrder:${options.join()}:${frameKeys().context}`, () => 'not cached' as unknown);
+    const a = inCorp(s, () => [freeInstallTarget(s, doom, options), cached()] as const);
+    const b = inCorp(s, () => withPricing({ planning: true }, () => [freeInstallTarget(s, doom, options), cached()] as const));
+    expect(Array.isArray(a[1]) && Array.isArray(b[1])).toBe(true);
+    expect(b[1]).not.toBe(a[1]);
+    expect(a[0]?.server).toBe('rd');
+    // Both entries stay: asked again in the first context, its own order
+    expect(inCorp(s, () => cached())).toBe(a[1]);
+  });
+});

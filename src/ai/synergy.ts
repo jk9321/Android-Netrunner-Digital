@@ -352,12 +352,8 @@ export const tuning = {
      *   tagFirst   with the Runner tagged, a resource trash first in the order is played over the look-ahead's pick,
      *              covering for the tag's price (a tag the Runner clears on its turn); off is its deletion arm, U3-del
      *              commit a31d1c7 (Jeff's report-22 trash lost; tagged trashes -6.6 SE, u3del/bar-1-3-lockstep-reads.md)
-     *   cohortTrash  Cohort Guidance's 'trash' with 2+ cards in HQ (prompts.ts), covering for the chain stopping at the HQ
-     *              pick before the 2 credits and the draw (untangle U-M D6, umirror/d6-trace.md); off: the chain answers
-     *   untaianPick  PT Untaian's advancement by its own pick (prompts.ts untaianPick), covering for a placed trap counter's
-     *              worth (placedCounterWorth), which the board value does not hold (U-M D20); off: the chain answers
      */
-    corpDebts: { moneyStep: true, tagFirst: true, cohortTrash: true, untaianPick: true },
+    corpDebts: { moneyStep: true, tagFirst: true },
   },
 };
 

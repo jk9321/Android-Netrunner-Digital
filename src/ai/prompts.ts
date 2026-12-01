@@ -559,23 +559,44 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
       return { ...base, choice: { kind: 'effect_choice', optionId: best && prompt.options.some(o => o.id === best) ? best : 'no' } };
     }
   }
-  // Cohort Guidance Program: with 2 or more cards in HQ, swap the least useful for 2 credits and a draw. An L-48 debt
-  // (plan.corpDebts.cohortTrash, untangle U-M): the chain stops at the HQ pick, before the credits and the draw
-  // (followChain's 'end'), so the scored 'trash' misses its payoff (umirror/d6-trace.md: NRDB 1681 T8, 1601 T17)
-  if (plan().corpDebts.cohortTrash && side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '34108' && prompt.source.step === 'mode') {
+  // Cohort Guidance Program: with 2 or more cards in HQ, swap the least useful for 2 credits and a draw
+  if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '34108' && prompt.source.step === 'mode') {
     const trash = state.corp.hq.length >= 2 && prompt.options.some(o => o.id === 'trash');
     return { ...base, choice: { kind: 'effect_choice', optionId: trash ? 'trash' : 'no' } };
   }
-  // Synapse Global's pick (untangle U-M D7): the chain's, with the agendas left out before scoring. The reveal's price is
-  // hidden information the score cannot see (L-48, Blind: the Runner knowing an installed agenda's identity and server;
-  // bug report #13). The server step that follows is the chain's too.
-  if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === SYNAPSE && prompt.source.step === 'pick') {
-    const agenda = (a: GameAction) => [...answerNames(prompt, a)].some(id => { const c = findCardAnywhere(state, id); return !!c && cardDef(c).type_code === 'agenda'; });
-    return scoredAnswer(state, side, prompt, memory, synergy, at, a => !agenda(a)) ?? { ...base, choice: { kind: 'effect_cards', cardInstanceIds: [] } };
+  // Synapse Global: a free install from HQ, judged like the Corp's own install choice; never an agenda,
+  // which it would reveal (plan.freeInstallPick, bug report #13)
+  if (side === 'corp' && (prompt.kind === 'effect_cards' || prompt.kind === 'effect_choice') && prompt.source.cardCode === SYNAPSE) {
+    const servers = [...Object.keys(state.corp.servers), 'new'];
+    if (prompt.kind === 'effect_cards' && prompt.source.step === 'pick') {
+      const picks = prompt.candidateIds
+        .map(id => findCardAnywhere(state, id))
+        .filter((c): c is CardInstance => !!c && cardDef(c).type_code !== 'agenda')
+        .map(c => ({ c, score: corpPorts.freeInstallTarget(state, c, servers)?.score ?? -Infinity }))
+        .filter(p => p.score > 0)
+        .sort((a, b) => b.score - a.score);
+      return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: picks.length > 0 ? [picks[0].c.instanceId] : [] } };
+    }
+    const card = prompt.kind === 'effect_choice' && prompt.source.data?.install ? findCardAnywhere(state, String(prompt.source.data.cardId)) : undefined;
+    const target = card && prompt.kind === 'effect_choice' ? corpPorts.freeInstallTarget(state, card, prompt.options.map(o => o.id)) : undefined;
+    if (target) return { ...base, choice: { kind: 'effect_choice', optionId: target.server } };
+  }
+  // Epiphany Analytica: of the top 3 of R&D, ice or an asset or upgrade; an agenda only with an iced empty remote to put it in
+  if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === '34048' && prompt.source.step === 'pick') {
+    const cards = prompt.candidateIds.map(id => findCardAnywhere(state, id)).filter((c): c is CardInstance => !!c);
+    const agenda = safeAgendaRemote(state, Object.keys(state.corp.servers)) ? cards.find(c => cardDef(c).type_code === 'agenda') : undefined;
+    const ice = cards.find(c => cardDef(c).type_code === 'ice' && (cardDef(c).cost ?? 0) <= state.corp.credits);
+    const root = cards.find(c => ['asset', 'upgrade'].includes(cardDef(c).type_code));
+    const pick = agenda ?? ice ?? root;
+    return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: pick ? [pick.instanceId] : [] } };
   }
   // R-C1 CP2 O (A3): the breach order is the chain's (each order priced on the honest view, facedown cards read as the
   // deal's; a tie keeps the list's first, the root's card)
-  // R-C1 CP2 O (A2): the Runner's discard is the chain's (each answer priced, its hand terms); the Corp's too since untangle U-M D12
+  // R-C1 CP2 O (A2): the Runner's discard is the chain's (each answer priced, its hand terms); the Corp's stays here, by keep
+  if (prompt.kind === 'discard' && side === 'corp') {
+    const cards = [...hand(state, side)].sort((a, b) => keep(state, a, synergy) - keep(state, b, synergy));
+    return { ...base, choice: { kind: 'discard', cardInstanceIds: cards.slice(0, prompt.count).map(c => c.instanceId) } };
+  }
 
   // A run event's server (reader 1: the best alone, C6, through runnerPorts)
   const servers = side === 'runner' ? serverOptions(state, prompt) : null;
@@ -651,9 +672,8 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     return { ...base, choice: { kind: 'effect_choice', optionId: 'use' } };
   }
 
-  // Deck-aware AI: PT Untaian's paid advancement goes where it does the most. An L-48 debt (plan.corpDebts.untaianPick,
-  // untangle U-M D20): a placed trap counter's worth (placedCounterWorth), which the board value does not hold
-  if (plan().corpDebts.untaianPick && synergy && side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === '35047') {
+  // Deck-aware AI: PT Untaian's paid advancement goes where it does the most
+  if (synergy && side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === '35047') {
     return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: untaianPick(state, prompt.candidateIds) } };
   }
 
@@ -669,9 +689,9 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     return greedyCards(state, side, prompt, base, memory, synergy, at);
   }
 
-  // A discard with more answers than the chain prices (R-C1 CP2 O review R1: 10 cards down to 5 has 252, so the list's
-  // tail was never priced): build it one card at a time, either side's (untangle U-M D12). Under the cap every answer is priced, below.
-  if (prompt.kind === 'discard' && choose(hand(state, side).length, prompt.count) > ANSWER_CAP) {
+  // The Runner's discard with more answers than the chain prices (R-C1 CP2 O review R1: 10 cards down to 5 has 252, so the
+  // list's tail was never priced): build it one card at a time. Under the cap every answer is priced, below.
+  if (prompt.kind === 'discard' && side === 'runner' && choose(hand(state, side).length, prompt.count) > ANSWER_CAP) {
     return greedyDiscard(state, side, prompt, base, memory, synergy, at);
   }
 
@@ -683,8 +703,8 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
  * The generic answer: try each legal answer (promptAnswers) and keep the best outcome; the first legal answer when none
  * scores (every simulation refused); undefined when the prompt has no legal answer at all.
  */
-function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt, allowed?: (a: GameAction) => boolean): GameAction | undefined {
-  const options = allowed ? promptAnswers(state, side, synergy).filter(allowed) : promptAnswers(state, side, synergy);
+function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): GameAction | undefined {
+  const options = promptAnswers(state, side, synergy);
   let best: GameAction | undefined = options[0];
   let bestScore = -Infinity;
   const simulated = side === 'corp' ? runAfters.get(state) : undefined;
@@ -730,6 +750,13 @@ function deckTie(state: GameState, action: GameAction, best: GameAction): boolea
  * more often (0: 45%, 1: 35%, 2: 20%), spread by the game, turn and side so
  * a human can't read it, and never more than the side can pay.
  */
+/** The remote among these options with the most ice and nothing in its root, for an agenda (undefined: none has ice). */
+function safeAgendaRemote(state: GameState, options: string[]): string | undefined {
+  return options
+    .map(id => state.corp.servers[id])
+    .filter(s => !!s && s.isRemote && s.root.length === 0 && s.ice.length > 0)
+    .sort((a, b) => b.ice.length - a.ice.length)[0]?.id;
+}
 
 export function psiBid(state: GameState, side: SideCode, options: string[]): string {
   const weights: [string, number][] = (
