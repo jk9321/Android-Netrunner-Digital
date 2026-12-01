@@ -14,7 +14,7 @@ import {
 } from '../core/engine/ice';
 import { availableCredits, counters, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
 import { cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
-import { certainInArchives, certainInHand, hiddenFromRunner, iceAtPosition, runnerRootKinds } from '../core/engine/helpers';
+import { certainInArchives, hiddenFromRunner, iceAtPosition, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { certainRdMarks, rdOddsMarks } from '../core/engine/rdKnowledge';
 import { corpCardValue, hiddenCardOdds, tagTaken } from './evaluate';
 import { accessDamage, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, runnerEffect, stealDamage } from './effectValues';
@@ -1062,8 +1062,11 @@ function unseenTraps(state: GameState, memory?: RunnerMemory): { traps: string[]
     const at = codes.indexOf(code);
     if (at >= 0) codes.splice(at, 1);
   };
-  // B4a 7(d): HQ, R&D and facedown Archives by the marks still certain (code and count; 10.2.2b, 1.12.3), not the map
-  for (const [code, n] of [...certainInHand(state, 'corp'), ...certainInArchives(state)]) for (let i = 0; i < n; i++) out(code);
+  // B4a 7(d): R&D and facedown Archives by the marks still certain (code and count; 10.2.2b, 1.12.3), not the map; I83: HQ
+  // by the sure counts of seen agendas and traps (sureInHand, seen codes), the least damaging trap first (finding 7)
+  for (const [code, n] of certainInArchives(state)) for (let i = 0; i < n; i++) out(code);
+  const seen = seenInHand(state, 'corp').map(e => e.code).sort((a, b) => accessDamage(state, a, 0) - accessDamage(state, b, 0));
+  for (const kind of [isAgendaCode, isTrap]) for (const code of seen.filter(kind).slice(0, sureInHand(state, 'corp', kind))) out(code);
   for (const e of certainRdMarks(state)) out(e.code);
   // An installed card by the code it saw, not whichever code its instance holds now: a planner deal re-deals the hidden
   // cards among their instances (the threat's on-hit audit read the re-dealt code)
@@ -1242,17 +1245,13 @@ function accessCredits(state: GameState, serverId: string, trash?: CardInstance)
 export function hqAgendaOdds(state: GameState, odds: number): number {
   const size = state.corp.hq.length;
   if (size === 0) return odds;
-  // B4a 7(a): only the seen cards surely still there, by code and count (certainInHand: a card that left unseen and
-  // could be one of them takes it out; red team b4 finding 2, R-100); the list itself only says "could be"
-  let known = 0;
-  let agendas = 0;
-  for (const [code, n] of certainInHand(state, 'corp')) {
-    known += n;
-    if (getCardDefinition(code).type_code === 'agenda') agendas += n;
-  }
-  known = Math.min(known, size);
+  // I83 (issue #83): the seen cards surely still there, agendas and the rest (sureInHand, one matching; 10.2.2b, 1.12.3).
+  // Per code (B4a 7(a)) one facedown discard took every singleton seen card out, so each Corp turn wiped HQ's knowledge
+  const agendas = sureInHand(state, 'corp', isAgendaCode);
+  const known = Math.min(size, agendas + sureInHand(state, 'corp', c => !isAgendaCode(c)));
   return (Math.min(agendas, known) + (size - known) * odds) / size;
 }
+const isAgendaCode = (code: string) => getCardDefinition(code).type_code === 'agenda';
 
 /** A steal's worth less its additional costs (0 when they can't be paid). */
 const taxedSteal = (worth: number, tax: number | null) => (tax === null ? 0 : Math.max(0, worth - tax));
@@ -1450,7 +1449,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   else if (serverId === 'hq') {
     const unchosen = under ? state.corp.hq.filter(c => !under.chosen.has(c.instanceId)).length : state.corp.hq.length;
     const accesses = under ? under.zoneLeft : 1 + extraAccesses;
-    value = unchosen === 0 ? 0 : Math.min(accesses, unchosen) * hqAgendaOdds(state, odds) * central * 0.5 ** repeat;
+    value = unchosen === 0 ? 0 : Math.min(accesses, unchosen) * hqAgendaOdds(state, odds) * central * (plan().runnerDebts.hqRepeat ? 0.5 ** repeat : 1);
   }
   else if (serverId === 'archives') {
     if (repeat > 0) return 0;

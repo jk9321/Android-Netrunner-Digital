@@ -333,6 +333,13 @@ export const tuning = {
      * full hand on 55% of turns. Off on both sides, kept for re-testing.
      */
     handByCard: { corp: false, runner: false } as Record<SideCode, boolean>,
+    /**
+     * The Runner's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch:
+     * on in play, off in a learned round's training batches (plan_off=runnerDebts.<name>), removed with its override.
+     *   hqRepeat  I83 rev 1 F8: a same-turn HQ re-run is worth half per earlier run (runs.ts serverWorth), covering for a
+     *             re-run of a seen HQ with nothing new (sureCount does not price it); off: no discount
+     */
+    runnerDebts: { hqRepeat: true },
   },
 };
 
