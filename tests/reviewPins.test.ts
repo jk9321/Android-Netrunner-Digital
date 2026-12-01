@@ -55,7 +55,7 @@ const C = {
   PALISADE: '30072', CLEAVER: '30006', LAMP: '35080', KNICKKNACK: '35033', LOBISOMEM: '34090', AUDREY: '34004',
   MALANDRAGEM: '34081', TREAD: '30012', SACI: '34017', AIRCHECK: '36018', PHAROS: '30063', MYCOWEB: '35053', LYCIAN: '34100',
   BALLISTA: '30062', WHITESPACE: '30074', SLEIPNIR: '36030', UNITY: '30026', LEO: '35035', RED_ROOM: '36045', BRAN: '30039',
-  OFFWORLD: '30067', SAM: '30069', REGOLITH: '30071', MANEGARM: '30042',
+  OFFWORLD: '30067', SAM: '30069', REGOLITH: '30071', MANEGARM: '30042', SPIN_DOCTOR: '30053',
 };
 const T = 120_000;
 
@@ -636,5 +636,31 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
       expect(ofCard(s, id).map(c => dest(c.action))).not.toContain('remote-1');
       rulesOff(() => expect(ofCard(s, id).map(c => dest(c.action))).toContain('remote-1'));
     }
+  });
+
+  // Untangle U4a commit 2 (brief rev 1; red team adversarial/2026-12-01-u4a S3 (a)): an econ asset (assetCover's test: a
+  // card profile that pays and loads more than its rez cost) is out of plan.corpDebts.placementRules, so its candidates
+  // are the same with the debt on or off; every other asset keeps the debt's form, assetPartner's redirect alone (Claude's
+  // play test round 2, 2026-11-12). remote-1: a rezzed Palisade and an empty root; the Corp at $0 and 1 click, so
+  // assetCover begins no line (no rez money for the waiting remote, under 2 clicks) and assetPartner moves both assets
+  it('U4a: an econ asset is out of the placement debt; Spin Doctor keeps assetPartner\'s redirect', { timeout: T }, () => {
+    const s = board(st => {
+      installIceForTest(st, C.PALISADE, 'remote-1', true);
+      st.corp.credits = 0;
+      st.corp.clicks = 1;
+    });
+    const reg = toHq(s, C.REGOLITH);
+    const spin = toHq(s, C.SPIN_DOCTOR);
+    const dests = (id: string) => ofCard(s, id).map(c => dest(c.action)).sort();
+    let regOff: (string | undefined)[] = [];
+    let spinOff: (string | undefined)[] = [];
+    rulesOff(() => {
+      regOff = dests(reg.instanceId);
+      spinOff = dests(spin.instanceId);
+    });
+    expect(regOff).toEqual(['new', 'remote-1']);
+    expect(dests(reg.instanceId)).toEqual(regOff);
+    expect(dests(spin.instanceId)).toEqual(['remote-1']);
+    expect(spinOff).toEqual(['new', 'remote-1']);
   });
 });
