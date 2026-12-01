@@ -9,8 +9,11 @@
  *   calls the moved body with its running total). The fixture was written on beta fddc803 with WRITE_RIG_VALUES=1.
  * - With no board plan in play no plan copy is made; with one in play the plans are priced once and once per resource.
  * - Knickknack O'Brian beside Principia: the combo is in the price (its plan), as in today's whole-rig difference.
- * - The report-21 T6 board of results.md section 7: what is left out is Read-Write Share's term moving when Knickknack
- *   leaves; today's and the new number asserted.
+ * - The report-21 T6 board of results.md section 7: what was left out was Read-Write Share's term moving when Knickknack
+ *   leaves; since R-C1 CP2 O (the share's facedown cards are worth nothing in the rig) today's and the new number agree.
+ * - R-C1 CP2 O rewrote the fixture twice (WRITE_RIG_VALUES=1; the hosted term, then the share's hosts left of 4): both
+ *   times the 27 boards that moved (report-21, -52, -56) are the boards
+ *   with cards hosted on Read-Write Share; the Madani boards (report-39, -40, -51) did not move.
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */
@@ -161,29 +164,27 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
 
   }
 
-  it('the report-21 T6 board (results.md section 7): left out is Read-Write Share\'s term moving when Knickknack leaves', () => {
+  it('the report-21 T6 board (results.md section 7): Read-Write Share\'s term no longer moves when Knickknack leaves', () => {
     // A board from a playout of Jeff's report-21 game, T6 (the values pass's largest per-turn difference, dumped by
     // scripts/tag-loss-bp/measure.ts with TL_DUMP), as the clock saw it: Knickknack O'Brian is the one resource, Read-Write
-    // Share (a program whose worth reads the Runner's card rate) beside it. Today's number is the whole-rig difference;
-    // the clock now reads Knickknack's own term, which is the whole-rig difference on the board without Read-Write Share
+    // Share beside it. Today's number is the whole-rig difference; the clock reads Knickknack's own term. The gap between
+    // them (today 1.111340) was the share's facedown cards counted at their held worth, which moves with Knickknack's draw.
+    // R-C1 CP2 O (brief rev 1b, evaluate.ts addRigCard playsHosted): a share's hosted cards are worth nothing in the rig, so
+    // the two numbers agree and the share's presence does not move Knickknack's loss
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/tag-loss-bp/report21-t6.json', import.meta.url), 'utf8'));
     const rig = s.runner.rig;
     expect(rig.resources.map(c => c.cardCode)).toEqual([KNICKKNACK]);
     expect(rig.programs.map(c => c.cardCode)).toContain('36022');
+    expect(rig.programs.find(c => c.cardCode === '36022')?.hostedCards?.length).toBeGreaterThan(0);
     const r = measure(structuredClone(s), 'runner');
-    expect(r.today).toBeCloseTo(1.111340, 5);
     expect(r.now).toBeCloseTo(8.768984, 5); // 9.212026 before F110: the Runner view's trash cost on this board (part C)
+    expect(r.today).toBeCloseTo(r.now, 9);
     const programs = (keepRws: boolean) => (keepRws ? rig.programs : rig.programs.filter(c => c.cardCode !== '36022'));
     const lost = (keepRws: boolean) => {
       clearHandCaches();
       const board = (resources: CardInstance[]) => ({ ...s, runner: { ...s.runner, rig: { ...rig, programs: programs(keepRws), resources } } });
       return withPricing({ pricingTagLoss: true }, () => runnerRigValue(board(rig.resources)) - runnerRigValue(board([])));
     };
-    const withRws = lost(true);
-    const withoutRws = lost(false);
-    // Read-Write Share's term is what moves: past one tag clear, and the per-turn gap is at most it (today's trash is 0 here)
-    expect(withoutRws - withRws).toBeGreaterThan(CLICK + 2);
-    expect(r.now - r.today).toBeLessThanOrEqual(withoutRws - withRws + 1e-9);
-    expect(r.now - r.today).toBeGreaterThan(CLICK + 2);
+    expect(lost(true)).toBeCloseTo(lost(false), 9);
   });
 });

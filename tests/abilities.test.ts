@@ -372,17 +372,21 @@ describe('Access abilities and access triggers', () => {
     expect(s.pendingPrompts).toHaveLength(0); // used this turn
   });
 
-  it('the AI saves a 1-credit Zahya gain while it has clicks for another run', async () => {
+  // R-C1 CP2 O (A1, turned round): the old rule saved a 1-credit gain while 2 clicks were left (Jeff's, prompts.ts before
+  // B3); deleted, the prompt chain takes the credit at 2 clicks as at 1 (the trace: waiting lost it in 14 of 17 turns)
+  it('the AI takes a 1-credit Zahya gain, with clicks left for another run or not', async () => {
     const { answerPrompt } = await import('../src/ai/prompts');
     let s = newGame();
     setIdentity(s, 'runner', C.zahya);
     s = cont(run(s, 'hq'));
     while (s.pendingPrompts[0]?.kind === 'access_trash') s = declineAccess(s);
-    s.runner.clicks = 2;
-    const a = answerPrompt(s, 'runner');
-    expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && a.choice.optionId).toBe('no');
-    s.runner.clicks = 1;
-    const b = answerPrompt(s, 'runner');
+    const two = structuredClone(s);
+    two.runner.clicks = 2;
+    const a = answerPrompt(two, 'runner');
+    expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && a.choice.optionId).toBe('gain');
+    const one = structuredClone(s); // RULE-NO-MUTATE-AFTER-LEGALITY
+    one.runner.clicks = 1;
+    const b = answerPrompt(one, 'runner');
     expect(b.type === 'RESOLVE_PROMPT' && b.choice.kind === 'effect_choice' && b.choice.optionId).toBe('gain');
   });
 });

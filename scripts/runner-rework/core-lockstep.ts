@@ -368,7 +368,7 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
     if (bf) for (const k of bf) fires[k] = (fires[k] ?? 0) + 1;
     if (FOLLOW && more.base && more.branch && more.control && !vc.length && vb.length) {
       const samePick = key(g.base.last) === key(g.branch.last);
-      changed.push({ step: i, T: s.turnNumber, side: dec?.side, kind: dec?.kind, src: (T.base.core.activePrompt(s) as any)?.source?.cardCode, cols: vb, dob: dobAt(s), ...(FIRES ? { fires: { base: bf ?? [], branch: firesOf.get(res.branch) ?? [] }, plan: { branch: planOf.get(res.branch)?.kind ?? null, baseInK: planOf.get(res.branch)?.cands.includes(key(g.base.last)) ?? null } } : {}), ...(samePick ? {} : { picks: { base: key(g.base.last).slice(0, 160), branch: key(g.branch.last).slice(0, 160) }, tops: { base: topOf.get(res.base)?.slice(0, 160), branch: topOf.get(res.branch)?.slice(0, 160) } }) });
+      changed.push({ step: i, T: s.turnNumber, side: dec?.side, kind: dec?.kind, src: (T.base.core.activePrompt(s) as any)?.source?.cardCode, cols: vb, dob: dobAt(s), host: hostAt(s), ...(FIRES ? { fires: { base: bf ?? [], branch: firesOf.get(res.branch) ?? [] }, plan: { branch: planOf.get(res.branch)?.kind ?? null, baseInK: planOf.get(res.branch)?.cands.includes(key(g.base.last)) ?? null } } : {}), ...(samePick ? {} : { picks: { base: key(g.base.last).slice(0, 160), branch: key(g.branch.last).slice(0, 160) }, tops: { base: topOf.get(res.base)?.slice(0, 160), branch: topOf.get(res.branch)?.slice(0, 160) } }) });
       if (!samePick) {
         g.branch.state = T.branch.core.executeAction(prevBranch, g.base.last);
         g.branch.last = g.base.last;
@@ -392,6 +392,20 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
 const DOB = '34012';
 const dobDeck = (s: GameState): boolean => [...s.runner.stack, ...s.runner.grip, ...s.runner.heap].some(c => c.cardCode === DOB);
 const dobAt = (s: GameState): boolean => s.runner.grip.some(c => c.cardCode === DOB) || s.activeRun?.eventCode === DOB;
+/** R-C1 CP2 O (the hosted-card term's Corp condition, brief rev 1b): where Read-Write Share (36022) or another host the
+ * term no longer counts is on this board. `on`: such a host installed with Runner cards on it; `bare`: installed with
+ * none; `held`: Read-Write Share in the grip or the stack (a look-ahead may install it). Empty where none of them. */
+const RWS = '36022';
+const PLAYS_HOSTED = ['35006', '35028']; // Bling, Madani
+const hostAt = (s: GameState): string[] => {
+  const side = (h: any): string => (T.base.core as any).cardDef(h).side_code;
+  const others = [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources].filter(c => !PLAYS_HOSTED.includes(c.cardCode));
+  const out: string[] = [];
+  if (others.some(c => (c.hostedCards ?? []).some(h => side(h) === 'runner'))) out.push('on');
+  if (others.some(c => c.cardCode === RWS && !(c.hostedCards ?? []).length)) out.push('bare');
+  if ([...s.runner.grip, ...s.runner.stack].some(c => c.cardCode === RWS)) out.push('held');
+  return out;
+};
 
 // ------------------------------------------------------------------------------------------------ human files
 function human(file: string) {
@@ -447,7 +461,7 @@ function human(file: string) {
       }
       const vb = differing(res, 'base', 'branch');
       const vc = differing(res, 'base', 'control');
-      if (vb.length || vc.length || err.base !== err.branch || err.base !== err.control) diffs.push({ at: j, T: s.turnNumber, side: d.side, kind: d.kind, branchCols: vb, controlCols: vc, err, dob: dobAt(s), ...(FIRES ? { fires: firesOf.get(res.base) ?? [] } : {}) });
+      if (vb.length || vc.length || err.base !== err.branch || err.base !== err.control) diffs.push({ at: j, T: s.turnNumber, side: d.side, kind: d.kind, branchCols: vb, controlCols: vc, err, dob: dobAt(s), host: hostAt(s), ...(FIRES ? { fires: firesOf.get(res.base) ?? [] } : {}) });
       if (FIRES) for (const k of firesOf.get(res.base) ?? []) hFires[k] = (hFires[k] ?? 0) + 1;
     }
     try {
@@ -460,7 +474,7 @@ function human(file: string) {
   for (const n of NAMES) for (const side of ['corp', 'runner'] as const) ms[n][side].push(...tms[n][side]);
   const counts = Object.fromEntries(COLUMNS.map(c => [c, sums.base[c].n]));
   const startState = r.startsAt === 'state' ? r.state : core.createInitialGameState(T.base.decks.deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck));
-  out({ kind: 'human', src, dobDeck: dobDeck(startState), moves: r.moves.length, stopped, decisions, counts, diffs: diffs.length, diffsDob: diffs.filter(x => x.dob).length, diffsSide: { corp: diffs.filter(x => x.side === 'corp').length, runner: diffs.filter(x => x.side === 'runner').length }, first: diffs.slice(0, 3), ...(FIRES ? { fires: hFires, fired: diffs.filter(x => (x.fires as string[] | undefined)?.length).length } : {}), errors: errors.slice(0, 3), ms: tms });
+  out({ kind: 'human', src, dobDeck: dobDeck(startState), moves: r.moves.length, stopped, decisions, counts, diffs: diffs.length, diffsDob: diffs.filter(x => x.dob).length, diffsSide: { corp: diffs.filter(x => x.side === 'corp').length, runner: diffs.filter(x => x.side === 'runner').length }, first: diffs.slice(0, 3), diffsBy: diffs.reduce<Record<string, number>>((m, x) => { const k = `${x.side}:${x.kind} [${(x.host as string[]).join('+')}] ${(x.branchCols as string[]).join(',')}`; m[k] = (m[k] ?? 0) + 1; return m; }, {}), ...(FIRES ? { fires: hFires, fired: diffs.filter(x => (x.fires as string[] | undefined)?.length).length } : {}), errors: errors.slice(0, 3), ms: tms });
 }
 
 // ------------------------------------------------------------------------------------------------ main

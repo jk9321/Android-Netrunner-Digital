@@ -138,6 +138,11 @@ describe('the golden boards (leg 1c)', () => {
   // tests/fixtures/v8/golden-rank.json); the golden file is not edited
   const V8_RANK: Record<string, { readers?: unknown; twin?: unknown }> = JSON.parse(readFileSync(new URL('./fixtures/v8/golden-rank.json', import.meta.url), 'utf8'));
   const v8 = (part: 'readers' | 'twin', name: string, r: Record<string, any>) => (V8_RANK[name]?.[part] ? { ...r, rankMainActions: V8_RANK[name][part] } : r);
+  // R-C1 CP2 O (the evaluate.ts hosted term, Read-Write Share's hosts left): the share's facedown cards are no longer rig
+  // worth (only Bling's and Madani's, playsHosted), so the plays' ranks move on the two share boards (recorded on the
+  // branch, tests/fixtures/o/golden-rank.json); the golden file is not edited
+  const O_RANK: Record<string, { readers?: unknown; twin?: unknown }> = JSON.parse(readFileSync(new URL('./fixtures/o/golden-rank.json', import.meta.url), 'utf8'));
+  const o = (part: 'readers' | 'twin', name: string, r: Record<string, any>) => (O_RANK[name]?.[part] ? { ...r, rankMainActions: O_RANK[name][part] } : r);
   for (const [i, want] of (GOLDEN.boards as any[]).entries()) {
     it(`${want.case} / ${want.branch}: every reader gives the golden number`, () => {
       const got = asFile(golden[i]);
@@ -145,8 +150,8 @@ describe('the golden boards (leg 1c)', () => {
       got.twin = lessDraws(got.twin);
       expect(got.board).toEqual(want.board);
       const name = `${want.case} / ${want.branch}`;
-      const readers = U1C(v8('readers', name, w2('readers', name, w0b('readers', name, { ...B3B(want.readers), ...F108[name] }))));
-      const twin = U1C(v8('twin', name, w2('twin', name, w0b('twin', name, { ...B3B(want.twin), ...B4B_TWIN[name] }))));
+      const readers = U1C(o('readers', name, v8('readers', name, w2('readers', name, w0b('readers', name, { ...B3B(want.readers), ...F108[name] })))));
+      const twin = U1C(o('twin', name, v8('twin', name, w2('twin', name, w0b('twin', name, { ...B3B(want.twin), ...B4B_TWIN[name] })))));
       expect(got.readers).toEqual(readers);
       expect(got.twin).toEqual(twin);
       // W0b: where the moved needs make the board and its twin read alike (or apart), serverHold leaves (or joins) the

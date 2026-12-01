@@ -12,7 +12,7 @@ import { tuning } from '../synergy';
 import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, runSuccess, VIRUS_WAIT, virusWait } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
-import { pricing } from '../pricing';
+import { plan, pricing } from '../pricing';
 import { runnerPorts } from '../runnerPorts';
 import { corpKnowsRd } from '../oracle';
 
@@ -57,7 +57,8 @@ const rdIdsAt = (root: GameState) => rootRd.get(root) ?? rootRd.set(root, new Se
  */
 export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
   const servers = Object.values(state.corp.servers).filter(s => s.ice.length > 0);
-  const weight = new Map(servers.map(s => [s.id, Math.max(0.3, serverValue(state, s.id, 0, memory, tuning.wary))]));
+  const floor = plan().runnerDebts.taoFloor ? 0.3 : -Infinity; // a learned-round debt (L-48; off: no floor)
+  const weight = new Map(servers.map(s => [s.id, Math.max(floor, serverValue(state, s.id, 0, memory, tuning.wary))]));
   const placed = servers.flatMap(s => s.ice.map(ice => ({ ice, server: s.id })));
   return taoWalkSwap(state, placed, weight, memory);
 }
@@ -175,12 +176,8 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Zahya
   '30010': {
     synergy: { gives: { econ: 0.5 }, wants: { hq: 1.5, rd: 1.5 } },
-    // Jeff: a 1-credit gain waits while 2 clicks are left for another HQ or R&D run (prompts.ts before B3 commit 1)
-    promptAnswer: ({ state, side, prompt }) => {
-      if (side !== 'runner' || prompt.kind !== 'effect_choice' || prompt.source.step !== 'gain') return undefined;
-      const wait = Number(prompt.source.data?.credits ?? 0) < 2 && state.runner.clicks >= 2;
-      return { kind: 'effect_choice', optionId: wait ? 'no' : 'gain' };
-    },
+    // R-C1 CP2 O (A1): the gain is the prompt chain's (prompts.ts scoredAnswer). The old wait (a 1-credit gain held while 2
+    // clicks were left) lost the credit in 14 of 17 waiting turns traced (net -13 credits: o-overrides/step1-trace.md)
   },
   // Mutual Favor
   '30011': { synergy: { gives: { breakers: 1 }, wants: { runs: 0.5 }, when: ['successfulRun'] } },

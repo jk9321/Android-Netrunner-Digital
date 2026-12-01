@@ -1,11 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GameAction, GameState, getLegalActions } from '../src/core';
-import { availableCredits } from '../src/core/engine/cardEffects';
-import { encounteredIce, iceSubroutines } from '../src/core/engine/ice';
+import { GameAction, GameState } from '../src/core';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
-import { approachClickReserve, runAction } from '../src/ai/runner/run';
 import { RUNNER_TERMS } from '../src/ai/runner/terms';
-import { bestBreakPlan, creditsAhead, needsBiggerHand, planCost, subroutineCost, tankDamage } from '../src/ai/runs';
+import { needsBiggerHand } from '../src/ai/runs';
 import { asSide } from '../src/ai/pricing';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, runnerInstall, startRunnerTurn, step } from './helpers';
 
@@ -14,9 +11,8 @@ import { installCorpForTest, installIceForTest, installProgramForTest, newGame, 
  * decision during a run, moved into src/ai/runner/run.ts, on one board per branch, the branches the pools reach rarely
  * or never among them (Banner, Ansel 2.0's pair click, N-Pot's credits, the 0.5 margin deciding, the run-ending bioroid click that stands in
  * for the unreachable fallback click). Each answer was
- * RECORDED ON THE BASE (beta 57b02d6, before run.ts existed) through the agent (`new HeuristicRunnerAI().chooseAction`),
- * and here must be the same from run.ts's runAction, called inside asSide('runner') on the Runner's turn (the scope every
- * caller gives it), and from the agent. The branch each board takes was read on the base with
+ * recorded on the base (beta 57b02d6, before run.ts existed) through the agent and pinned on run.ts's runAction until
+ * R-C1 CP2 O deleted its encounter code (0 fires in play, B1); the agent's own answer (the walk) is pinned below. The branch each board takes was read on the base with
  * scripts/runner-rework/core-reach.ts's counters (the comment on each row).
  *
  * Bar 2: each planted fault of the lockstep (scripts/runner-rework/core-faults.ts) shown to change its input on a unit
@@ -98,29 +94,10 @@ function manegarm(clicks: number): GameState {
   );
 }
 
-/** Recorded on beta 57b02d6 through the agent (see the file comment); the branch the base took, as core-reach.ts names it. */
-const RECORDED: Record<string, GameAction> = {
-  'jackOut(2)': { type: 'JACK_OUT', player: 'runner' }, // move.asked, jackout
-  'jackOut(3)': { type: 'CONTINUE_RUN', player: 'runner' }, // move.asked, jackout.equal, continue
-  fullBreak: { type: 'BOOST_BREAKER', player: 'runner', breakerInstanceId: 'inst-64' }, // full
-  'etrOnly(1)': { type: 'BREAK_SUBROUTINE', player: 'runner', breakerInstanceId: 'inst-64', subroutineIndices: [1] }, // etrOnly
-  tank: { type: 'CONTINUE_RUN', player: 'runner' }, // end, enc.continue (nothing to break with: the subroutines resolve)
-  'bioroid(3)': { type: 'BIOROID_BREAK', player: 'runner', subroutineIndex: 1 }, // bioroid.spare (no Manegarm)
-  bioroidEtr: { type: 'BIOROID_BREAK', player: 'runner', subroutineIndex: 1 }, // bioroid.etr (the fallback's input)
-  'manegarm(3)': { type: 'BIOROID_BREAK', player: 'runner', subroutineIndex: 1 }, // reserve.read, bioroid.spare
-  'manegarm(2)': { type: 'CONTINUE_RUN', player: 'runner' }, // reserve.read, reserve.held, end
-  botulus: { type: 'USE_ABILITY', player: 'runner', cardInstanceId: 'inst-64', abilityIndex: 0 }, // botulus
-  'lethal(3)': { type: 'BOOST_BREAKER', player: 'runner', breakerInstanceId: 'inst-64' }, // lethal, full
-  banner: { type: 'CONTINUE_RUN', player: 'runner' }, // banner, none
-  ansel: { type: 'BIOROID_BREAK', player: 'runner', subroutineIndex: 2, subroutineIndices: [2, 3] }, // bioroid.pair
-  npot: { type: 'BIOROID_BREAK', player: 'runner', subroutineIndex: 0 }, // selfBreak.npot
-  margin: { type: 'BOOST_BREAKER', player: 'runner', breakerInstanceId: 'inst-64' }, // margin.window, full.margin
-};
-
 /**
  * R-C1 W2 commit 2 (brief rc1-w2-readers-move.md, reader 2): the agent's own decision in a run now reads the walk
- * (runner/inRun.ts walkRunAction); run.ts's runAction is the walk's refusal fallback (untangle U1c: no caller takes the
- * fenced path any more; tracker F142), so RECORDED is checked on runAction itself, unchanged. Each
+ * (runner/inRun.ts walkRunAction). R-C1 CP2 O (B1): run.ts's runAction, the walk's refusal fallback (tracker F142), answered
+ * 0 run decisions in play and its encounter code is deleted, so the base's RECORDED answers (its pins) went with it. Each
  * board's remote-9 holds nothing to access, so the walk keeps what a break or a boost would spend wherever no subroutine
  * costs more than the spend: it lets an end-the-run resolve, tanks Tithe and Doomscroll's tag and damage, jacks out
  * behind Palisade, takes Karunā's first 2 damage on 3 cards and jacks out at its own "may jack out", and breaks Bumi's core damage
@@ -144,49 +121,20 @@ const WALK: Record<string, GameAction> = {
   margin: { type: 'CONTINUE_RUN', player: 'runner' },
 };
 
-describe("the decision during a run (runner/run.ts), board by board, as the base's agent answered", () => {
-  for (const name of Object.keys(RECORDED)) {
+describe('the decision during a run (the walk), board by board', () => {
+  for (const name of Object.keys(WALK)) {
     it(name, () => {
       const s = BOARDS[name]();
       expect(s.activePlayer).toBe('runner');
       expect(s.activeRun).toBeTruthy();
-      const legal = getLegalActions(s, 'runner');
-      expect(asSide('runner', () => runAction(s, legal) ?? legal[0])).toEqual(RECORDED[name]);
       // The agent's own decision: the walk (W2 reader 2)
       expect(new HeuristicRunnerAI().chooseAction(s)).toEqual(WALK[name]);
     });
   }
 });
 
+// R-C1 CP2 O (B1): the faults planted in run.ts's runAction (jackOutEqual, marginZero, reserveZero) left with its encounter code
 describe('bar 2: each planted fault changes its input on a unit state', () => {
-  it("the jack-out test made '>=' (jackOutEqual): with exactly the credits the ice ahead needs, the test is asked and the two forms differ", () => {
-    const s = jackOut(3);
-    asSide('runner', () => {
-      expect(creditsAhead(s)).toBe(availableCredits(s, 'runner'));
-      expect(getLegalActions(s, 'runner').some(a => a.type === 'JACK_OUT')).toBe(true);
-    });
-  });
-  it('the tanking margin 0.5 made 0 (marginZero): the full break costs more than the tank and at most 0.5 more', () => {
-    const s = BOARDS.margin();
-    asSide('runner', () => {
-      const ice = encounteredIce(s)!;
-      const subs = iceSubroutines(s, ice).map((x, i) => ({ i, label: x.label, cost: subroutineCost(s, x.label) }));
-      const lethal = tankDamage(s, subs).lethal;
-      for (const x of subs) if (x.i === lethal) x.cost = Infinity;
-      const must = subs.filter(x => x.cost >= 1);
-      const tank = must.reduce((n, x) => n + x.cost, 0);
-      const plan = planCost(bestBreakPlan(s, ice, must.length)!);
-      expect(plan).toBeGreaterThan(tank);
-      expect(plan).toBeLessThanOrEqual(tank + 0.5);
-    });
-  });
-  it('the click reserve returning 0 (reserveZero): the Manegarm reserve is 2 and holds the spare click', () => {
-    const s = manegarm(2);
-    asSide('runner', () => {
-      expect(approachClickReserve(s)).toBe(2);
-      expect(s.runner.clicks - 1).toBeLessThan(approachClickReserve(s));
-    });
-  });
   it("a term moved by 1e-9 (bigHand): the big-hand draw's score moves by the same", () => {
     const s = newGame();
     startRunnerTurn(s);

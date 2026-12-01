@@ -11,6 +11,7 @@ import { badPublicityWorth } from '../prompts';
 import type { GameState } from '../../core';
 import { CardAI } from './types';
 import { cardsPick, promptCards } from './answers';
+import { plan } from '../pricing';
 
 /** Virtual Intelligence, P.I.: "Once per turn → [click], 1[credit]: Draw 1 card and remove 1 tag." */
 const VIC = '36009';
@@ -151,10 +152,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
       const saved = Math.max(0, Math.min(4, Math.max(ice('hq'), ice('rd'))) - ice('archives'));
       return perTurn(state, (stealth ? 0.5 : 0.1) * (saved + accessWorth(state)), 'runner');
     },
-    // Baker
-    run: (): RunOptions => {
-      return { baker: true };
-    },
+    // R-C1 CP2 O (R-166): its `baker` rider was read by nothing; deleted, the redirect's held line for an ability run is R-174's
   },
   // Underdome Irregulars
   '36016': {
@@ -183,7 +181,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     // Sourdough Starter: feed it only dead hardware: a copy of one installed (or a second console), or one it can't afford
     // (prompts.ts before B3 commit 1)
     promptAnswer: ({ state, side, prompt }) => {
-      if (side !== 'runner' || prompt.kind !== 'effect_cards' || prompt.source.step !== 'trash') return undefined;
+      if (side !== 'runner' || prompt.kind !== 'effect_cards' || prompt.source.step !== 'trash' || !plan().runnerDebts.methuselahFeed) return undefined;
       const cards = promptCards(state, prompt.candidateIds);
       const weakest = (list: CardInstance[]) => [...list].sort((a, b) => keepValue(state, a) - keepValue(state, b))[0];
       const rig = state.runner.rig.hardware;
@@ -220,17 +218,17 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Read-Write Share
   '36022': {
     // Sourdough Starter (Jeff, 2026-10-30, plan.sourdough). Jeff: park the weakest card in the grip, or one it can't afford
-    // soon (more than about two turns of credit clicks away), for a fresh draw (prompts.ts before B3 commit 1)
+    // soon (more than about two turns of credit clicks away), for a fresh draw (R-C1 CP2 O: kept, L-48, as readWriteFull)
     promptAnswer: ({ state, side, prompt }) => {
-      if (side !== 'runner' || prompt.kind !== 'effect_cards' || prompt.source.step !== 'host') return undefined;
+      if (side !== 'runner' || prompt.kind !== 'effect_cards' || prompt.source.step !== 'host' || !plan().runnerDebts.shareHostPick) return undefined;
       const cards = promptCards(state, prompt.candidateIds);
       const farOff = (c: CardInstance) => (cardDef(c).cost ?? 0) > state.runner.credits + 4;
       return cardsPick([...cards].sort((a, b) => keepValue(state, a) * (farOff(a) ? 0.5 : 1) - keepValue(state, b) * (farOff(b) ? 0.5 : 1))[0]);
     },
     synergy: { gives: { draw: 1 } },
     value: { rig: 1, draws: 1 },
-    // A card in the grip parked for a fresh draw each turn, 4 at most
-    runner: state => perTurn(state, 0.3 * cardRate(state, 'runner', 'later'), 'runner', 0, 4),
+    // A card parked for a fresh draw each turn, one a host left of its limit of 4 (R-C1 CP2 O, rev 1 S2; hosted: addRigCard)
+    runner: (state, _code, card) => perTurn(state, 0.3 * cardRate(state, 'runner', 'later'), 'runner', 0, 4 - (card?.hostedCards?.length ?? 0)),
   },
   // Sipa
   '36023': {

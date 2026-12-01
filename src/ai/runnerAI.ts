@@ -318,7 +318,9 @@ export class HeuristicRunnerAI implements Agent {
       if (gained > 0) score += RUNNER_TERMS.savingGain;
       else if (gained < RUNNER_TERMS.savingSpendFloor) score += RUNNER_TERMS.savingSpend;
     }
-    if (!spendsClick && score <= RUNNER_TERMS.freeActionCut) return -Infinity; // free actions only when clearly good
+    // R-C1 CP2 O (A7, rev 1 S3): a free action is played only when it improves the board (the score is already the
+    // difference, evaluate(after) - before); the hand-picked 0.3 margin is gone
+    if (!spendsClick && score <= 0) return -Infinity;
     return score;
   }
 }
@@ -374,10 +376,10 @@ const READ_WRITE_SHARE = '36022';
 
 /**
  * plan.readWriteFull (Jeff, bug report #8): a Read-Write Share holding its limit of 4 cards can host
- * no more, so it only takes up memory. Trash it to shuffle the 4 back into the stack (a free action).
+ * no more, so it only takes up memory. Trash it to shuffle the 4 back (free). R-C1 CP2 O: kept (L-48), the trash ranks at 0.
  */
 export function readWriteFullShuffle(state: GameState, legal: GameAction[]): GameAction | undefined {
   const full = state.runner.rig.programs.find(p => p.cardCode === READ_WRITE_SHARE && (p.hostedCards?.length ?? 0) >= 4);
-  if (!full) return undefined;
+  if (!full || !plan().runnerDebts.fullShareShuffle) return undefined;
   return legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === full.instanceId);
 }
