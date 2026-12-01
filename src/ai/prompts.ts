@@ -1,4 +1,5 @@
-import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getLegalActions, isLegalAction, knownInHand } from '../core';
+import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getLegalActions, isLegalAction } from '../core';
+import { certainHandCards } from '../core/engine/helpers';
 import { corpBoardValue, evaluate, handCount, keepValue, rigCoverage } from './evaluate';
 import { CARDS } from './cards';
 import { PACE, placedCounterWorth } from './effectValues';
@@ -693,9 +694,10 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
 
   // Peer Review: keep the best agenda hidden (the Runner already knows the other cards it might
   // hide); with no unknown agenda, the card the Corp most wants to keep. The board score can't
-  // see hidden information, so trying each answer would not tell them apart.
+  // see hidden information, so trying each answer would not tell them apart. Known = surely still there (certainHandCards,
+  // departures counted; I83 Corp review C1): a card seen before an unseen departure that could have been it is not known.
   if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === PEER_REVIEW && prompt.source.step === 'hide') {
-    const known = new Set(knownInHand(state, 'corp').map(e => e.id));
+    const known = new Set(certainHandCards(state, 'corp').map(c => c.instanceId));
     const cards = prompt.candidateIds.map(id => state.corp.hq.find(c => c.instanceId === id)!).filter(Boolean);
     const unknown = cards.filter(c => !known.has(c.instanceId));
     const pool = unknown.length > 0 ? unknown : cards;

@@ -1226,17 +1226,20 @@ describe('AI code health (audit guards)', () => {
   // REPLY.contendGap, plan.replyContenders and its sideOff entry, diagnostics' onClose): src/ai 20,704
   // Then + 31 (U1d commit 3, rev 1 item 1, F138: turnPlanner.ts redealOf, the line's unseen draws, carried by the reply
   // call; runnerReply.ts guessHidden deals them from the top of R&D after its one shuffle): src/ai 20,735
+  // Then + 6 (R-C1 CP2 I83, the coordinators' ruling 11-30 condition 3: plan.runnerDebts.hqRepeat, the off switch of the
+  // HQ re-run discount kept as an L-48 debt, synergy.ts; the three I83 commits before it fit under the cap): src/ai 20,741
+  // Then + 2 (I83 review fix, Corp C1 / R-C1 R1: prompts.ts Peer Review reads certainHandCards, its import and comment): src/ai 20,743
   // Then - 154 (ai-runner-cp2-overrides, R-C1 CP2 O, brief rc1-cp2-o-overrides.md rev 1b: runner/run.ts - 149, runAction's
   // encounter code deleted at 0 fires (B1); the card entries - 9 (Zahya, Sourdough, Tāo, Mary, Read-Write Share, Baker
   // overrides out), terms.ts - 2, prompts.ts - 1; cards/types.ts + 3 (playsHosted), inRun.ts + 2 (the server's continue),
-  // runnerAI.ts + 2 (the floor's and the shuffle's notes)): src/ai 20,581
-  // Then + 15 (O rev 1c, RULE-NUMBERS-SWITCHES: plan.runnerDebts, the kept debts' off switches, synergy.ts + 12 with
-  // their declaration; their reads in prompts.ts, cards/systemGateway.ts and cards/vantagePoint.ts + 3): src/ai 20,596
-  it('keeps src/ai/corp at or under 3,474 lines, src/ai/walk at or under 1,196 and src/ai at or under 20,596 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-overrides)', () => {
+  // runnerAI.ts + 2 (the floor's and the shuffle's notes)), merged after I83: src/ai 20,589
+  // Then + 10 (O rev 1c, RULE-NUMBERS-SWITCHES: five more keys in I83's plan.runnerDebts, the kept debts' off switches,
+  // synergy.ts + 7 in its one declaration; their reads in prompts.ts, cards/systemGateway.ts, cards/vantagePoint.ts + 3): src/ai 20,599
+  it('keeps src/ai/corp at or under 3,474 lines, src/ai/walk at or under 1,196 and src/ai at or under 20,599 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-overrides)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3474;
     const WALK_CAP = 1196;
-    const AI_CAP = 20596;
+    const AI_CAP = 20599;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

@@ -14,14 +14,16 @@ import { answer, installProgramForTest, newGame, newGameAtSetup, startRunnerTurn
  * training batches. Each pin here shows the switch exists, is on by default, and that off takes the override out.
  */
 const NAMES = ['mulliganRule', 'taoFloor', 'shareHostPick', 'fullShareShuffle', 'methuselahFeed'] as const;
+/** I83's own key in the same object (rev 1 F8, its pins in I83's tests). */
+const ALL = ['hqRepeat', ...NAMES] as const;
 const off = <T>(name: (typeof NAMES)[number], fn: () => T): T => withPricing({ plan: planWith(plan(), [`runnerDebts.${name}`]) }, fn);
 const RWS = '36022';
 const METHUSELAH = '36020';
 
 describe('R-C1 CP2 O rev 1c: the Runner debt switches', () => {
   it('are on by default, and PLAN_OFF turns each off alone', () => {
-    expect(tuning.plan.runnerDebts).toEqual(Object.fromEntries(NAMES.map(n => [n, true])));
-    for (const n of NAMES) expect(off(n, () => plan().runnerDebts)).toEqual(Object.fromEntries(NAMES.map(m => [m, m !== n])));
+    expect(tuning.plan.runnerDebts).toEqual(Object.fromEntries(ALL.map(n => [n, true])));
+    for (const n of NAMES) expect(off(n, () => plan().runnerDebts)).toEqual(Object.fromEntries(ALL.map(m => [m, m !== n])));
   });
 
   it('fullShareShuffle off: a full Read-Write Share is no longer trashed by rule (A9: the ranking prices the trash at 0)', () => {

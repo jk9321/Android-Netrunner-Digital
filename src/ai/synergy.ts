@@ -334,17 +334,19 @@ export const tuning = {
      */
     handByCard: { corp: false, runner: false } as Record<SideCode, boolean>,
     /**
-     * The Runner's overrides kept by R-C1 CP2 O as learned-round debts (RULE-NUMBERS-SWITCHES, brief rev 1c; tracker
-     * L-48), each with its off switch, its deletion arm: on in play (on is today's play), off in a learned round's
-     * training batches (plan_off=runnerDebts.<name>). Each is removed with its override: after every learned round it is
-     * re-tested on over the new numbers and deleted once it no longer adds strength at 2 SE.
-     *   mulliganRule    A8: the Runner's mulligan by its own rule (prompts.ts mulligan); off: the answer chain decides
-     *   taoFloor        Tāo Salonga's swap weighs each server at least 0.3 (cards/systemGateway.ts taoSwap); off: no floor
-     *   shareHostPick   A5: Read-Write Share parks its weakest or far-off card (its entry); off: the answer chain decides
-     *   fullShareShuffle A9: a full Read-Write Share is trashed to shuffle its 4 back (runnerAI.ts readWriteFullShuffle); off: ranked
-     *   methuselahFeed  A15: Methuselah is fed dead hardware first (its entry); off: the answer chain decides
+     * The Runner's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch,
+     * its deletion arm: on in play (on is today's play), off in a learned round's training batches
+     * (plan_off=runnerDebts.<name>). Each is removed with its override: after every learned round it is re-tested on over
+     * the new numbers and deleted once it no longer adds strength at 2 SE.
+     *   hqRepeat         I83 rev 1 F8: a same-turn HQ re-run is worth half per earlier run (runs.ts serverWorth), covering for a
+     *                    re-run of a seen HQ with nothing new (sureCount does not price it); off: no discount
+     *   mulliganRule     R-C1 CP2 O, A8: the Runner's mulligan by its own rule (prompts.ts mulligan); off: the answer chain decides
+     *   taoFloor         O: Tāo Salonga's swap weighs each server at least 0.3 (cards/systemGateway.ts taoSwap); off: no floor
+     *   shareHostPick    O, A5: Read-Write Share parks its weakest or far-off card (its entry); off: the answer chain decides
+     *   fullShareShuffle O, A9: a full Read-Write Share is trashed to shuffle its 4 back (runnerAI.ts readWriteFullShuffle); off: ranked
+     *   methuselahFeed   O, A15: Methuselah is fed dead hardware first (its entry); off: the answer chain decides
      */
-    runnerDebts: { mulliganRule: true, taoFloor: true, shareHostPick: true, fullShareShuffle: true, methuselahFeed: true },
+    runnerDebts: { hqRepeat: true, mulliganRule: true, taoFloor: true, shareHostPick: true, fullShareShuffle: true, methuselahFeed: true },
   },
 };
 
