@@ -10,8 +10,6 @@ import { describe, expect, it } from 'vitest';
 const ACCESSORS = /\b(knownInHand|knownInRd|rdSharesKnownToRunner|archivesKnownToRunner|runnerRdMarksForCorp)\(|\b(knownToRunner|knownToCorp|rdKnownToRunner|archKnownToRunner|rootUpgradesKnownToRunner)\b/;
 /** Lines allowed, with why: a file B4 may not change, or a cache key that holds the lists whole and reads nothing of them. */
 const ALLOWED: Record<string, string> = {
-  'src/ai/prompts.ts: const known = new Set(knownInHand(state, \'corp\').map(e => e.id));':
-    "Peer Review's Corp prompt (prompts.ts is outside B4's files): an id reader left as a named debt (step 0, id readers)",
   'src/ai/turnPlanner.ts: const board = () => `${fingerprint(state)}|${ids(state.corp.hq)}|${ids(state.corp.rd)}|${ids(state.runner.grip)}|${ids(state.runner.stack)}|${[...promptNamedIds(state)].join(\',\')}|${(state.activeRun?.accessQueue ?? []).join(\',\')}|${(state.corp.rdKnownToCorp ?? []).map(e => `${e.id}@${e.at}`).join(\',\')}/${JSON.stringify(state.corp.rdKnownToRunner ?? [])}|${JSON.stringify(plan())}`;':
     "the Corp view's test-only key part (frameChecks on, R-115; ruling 13, F3): the ids are the Corp's own R&D memory; the Runner's marks are keyed whole",
 };

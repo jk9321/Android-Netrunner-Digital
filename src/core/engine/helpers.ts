@@ -527,8 +527,10 @@ export function sureCount(list: KnownHandCard[], which: (e: KnownHandCard) => bo
 
 /**
  * The newest entries of the list, as many as the hand holds (a hand card set aside by a search, Let Them Dream searching
- * HQ, still counts): what the walk kept before I83, read by the per-code counts so they stay as they were (brief rev 1:
- * no per-code reader moves). sureCount reads the whole list (red team finding 3).
+ * HQ, still counts), read by the per-code counts; sureCount reads the whole list (red team finding 3). While the hand
+ * only shrinks this is what the walk's old cut kept. When the hand grows back, an entry the cut would have dropped returns
+ * here, so the per-code readers can know more than before I83 (a superset); the fuzzer's known-hand-sure gate
+ * (scripts/engine-fuzz-check.ts sureSoundness) checks that every such count is still there (10.2.2b).
  */
 function perCodeList(state: GameState, owner: SideCode): KnownHandCard[] {
   const list = knownList(state, owner);
@@ -967,7 +969,8 @@ function keepHandKnowledge(prev: GameState, state: GameState, walk: RdWalk, skip
     for (const [id, code] of [...surfaced, ...throughHand(owner)]) known = forgetSurest(known, code, id);
     // I83 (red team finding 3): no cut to the hand's size. The departures that shrank the hand are already charged to
     // every entry (addLosses), so cutting the oldest entries too charged them twice for any count over many codes
-    // (sureCount). The per-code readers read the newest entries as the cut kept them (perCodeList), so they don't move
+    // (sureCount). The per-code readers read the newest entries up to the hand's room (perCodeList): the cut's entries,
+    // and more once the hand grows back, still sound (known-hand-sure gate)
     setKnownList(state, owner, known);
   }
 }

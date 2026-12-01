@@ -9,7 +9,7 @@ import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { createAgent } from '../src/ai';
 import { hqAgendaOdds, serverValue } from '../src/ai/runs';
 import { planWith, tuning } from '../src/ai/synergy';
-import { newGame } from './helpers';
+import { giveCard, newGame, play } from './helpers';
 import { sureSoundness } from '../scripts/engine-fuzz-check';
 
 // I83 (issue #83; brief netrunner-ai/runner-rework/briefs/rc1-cp2-i83-hq-knowledge.md rev 1). What the Runner surely
@@ -204,6 +204,52 @@ describe('I83 the per-code readers (Corp coordinator pin 1: certainHandCards on 
       }
     }
     expect(n).toBe(Object.keys(base).length);
+  });
+});
+
+describe('I83 Peer Review hides what the Runner is not sure of (Corp review C1, R-C1 review R1)', () => {
+  const peerReview = '35055';
+  const offworld = '30067';
+  const hidePick = (s: GameState) => (createAgent('corp', 'normal').chooseAction(s) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>).choice;
+
+  it('batch 2661 T12: Offworld Office seen before two remote installs is not known, so it stays hidden', () => {
+    // tests/fixtures/i83/batch-2661-t12-peer-review.json: beta 9be4230's game to the Peer Review prompt (178 moves,
+    // scripts/runner-rework/i83/dump-deal.ts). The whole list holds Offworld, but two root installs since could each
+    // have been it (4.6.6e), so the Runner can't be sure it is in HQ: read by knownInHand's ids it was revealed
+    const d = JSON.parse(readFileSync('tests/fixtures/i83/batch-2661-t12-peer-review.json', 'utf8'));
+    const decks = [...ALL_DECKS, ...NRDB_TEST_DECKS];
+    const corp = decks.find(x => x.side === 'corp' && x.name === d.corpDeck)!;
+    const runner = decks.find(x => x.side === 'runner' && x.name === d.runnerDeck)!;
+    let s: GameState = { ...createInitialGameState(deckGameSetup(d.seed, corp, runner)), stops: d.stops };
+    for (const m of d.moves as GameAction[]) s = executeAction(s, m);
+    expect(s.pendingPrompts[0]).toMatchObject({ id: 'prompt-26', source: { cardCode: peerReview, step: 'hide' } });
+    expect(s.corp.knownToRunner?.some(e => e.code === offworld)).toBe(true);
+    expect(certainHandCards(s, 'corp')).toEqual([]);
+    const off = s.corp.hq.find(c => c.cardCode === offworld)!;
+    expect(hidePick(s)).toEqual({ kind: 'effect_cards', cardInstanceIds: [off.instanceId] });
+  });
+
+  it('a board where the Runner truly knows the agenda: it is revealed, an unknown card is hidden', () => {
+    const fresh = () => {
+      const s = newGame();
+      s.activePlayer = 'corp';
+      s.phase = 'corp_turn';
+      s.corp.clicks = 1;
+      s.corp.credits += 10;
+      s.corp.hq = [createCardInstance(s, offworld), createCardInstance(s, SG.hedgeFund), createCardInstance(s, SG.palisade)];
+      return s;
+    };
+    const seen = fresh();
+    revealInHand(seen, 'corp', [seen.corp.hq[0]]);
+    const known = play(seen, 'corp', giveCard(seen, 'corp', peerReview));
+    expect(certainHandCards(known, 'corp').map(c => c.cardCode)).toEqual([offworld]);
+    const hidden = hidePick(known);
+    expect(hidden).toMatchObject({ kind: 'effect_cards' });
+    expect((hidden as { cardInstanceIds: string[] }).cardInstanceIds).not.toContain(known.corp.hq.find(c => c.cardCode === offworld)!.instanceId);
+    // Unseen, the same agenda is the card kept hidden
+    const unseen = fresh();
+    const blind = play(unseen, 'corp', giveCard(unseen, 'corp', peerReview));
+    expect((hidePick(blind) as { cardInstanceIds: string[] }).cardInstanceIds).toEqual([blind.corp.hq.find(c => c.cardCode === offworld)!.instanceId]);
   });
 });
 
