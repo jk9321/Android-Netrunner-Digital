@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import ts from 'typescript';
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { sideOff, tuning } from '../src/ai/synergy';
@@ -244,6 +245,40 @@ describe('AI code health (audit guards)', () => {
   it('keeps every measurement oracle off and off for the Runner (spec-round2.md: an oracle never ships on)', () => {
     expect(Object.values(tuning.plan.oracle).every(v => v === false)).toBe(true);
     expect(sideOff.runner).toContain('oracle');
+  });
+
+  // Audit 2026-12-01 TEST-SCRIPT-DECIDE-COPIES-STALE (F146 brief rev 1, commit 3): scripts are not typechecked
+  // (tsconfig.json includes src, tests, worker, server), so a script that reads a plan switch moved or deleted from
+  // tuning.plan (tagFirst, now plan.corpDebts.tagFirst; pettyCashFirst, deleted at Stage C7) reads undefined with no
+  // error and measures a Corp beta no longer plays. Code only: a tree patch's text (a string or template) names an older
+  // src's switches on purpose. One level down too, for a switch that is an object (plan().corpDebts.<name>).
+  it('reads in scripts/ only plan switches that tuning.plan has (audit 2026-12-01)', () => {
+    const plan = tuning.plan as unknown as Record<string, unknown>;
+    const reads = (file: string, text: string): string[] => {
+      const out: string[] = [];
+      const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, /\.[mc]?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS);
+      const at = (n: ts.Node) => `${file}:${src.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
+      const visit = (n: ts.Node) => {
+        const call = ts.isPropertyAccessExpression(n) ? n.expression : undefined;
+        if (call && ts.isPropertyAccessExpression(n) && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && call.expression.text === 'plan' && !call.arguments.length) {
+          const name = n.name.text;
+          if (!(name in plan)) out.push(`${at(n)} plan().${name}`);
+          else {
+            const sub = plan[name];
+            const parent = n.parent;
+            if (sub && typeof sub === 'object' && ts.isPropertyAccessExpression(parent) && parent.expression === n && !(parent.name.text in sub)) out.push(`${at(n)} plan().${name}.${parent.name.text}`);
+          }
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(src);
+      return out;
+    };
+    // The guard bites: a code read of a missing switch, and of a missing debt, but not a patch's text
+    expect(reads('x.ts', 'plan().tagFirst; plan().corpDebts.tagFrist; plan().corpDebts.tagFirst; const t = `plan().pettyCashFirst`;')).toEqual(['x.ts:1 plan().tagFirst', 'x.ts:1 plan().corpDebts.tagFrist']);
+    const dir = new URL('../scripts/', import.meta.url);
+    const files = (readdirSync(dir, { recursive: true }) as string[]).map(f => f.replace(/\\/g, '/')).filter(f => /\.(ts|mts|js|mjs|cjs)$/.test(f));
+    expect(files.flatMap(f => reads(f, readFileSync(new URL(f, dir), 'utf8')))).toEqual([]);
   });
 
   it('has no off switch without a reason', () => {
