@@ -21,7 +21,7 @@
 import { GameState } from '../../core';
 import type { RunOptions } from '../runs';
 import { frameChecks } from '../pricing';
-import { Traversal } from '../walk/traversal';
+import { Traversal, chargeWork, walkWork, workMark, workSince, type WalkWork } from '../walk/traversal';
 import type { BoardMark, LineStep, Reading, TrashWhat, WalkPlan, WalkState } from '../walk/traversal';
 import { gatherRun } from './walkView';
 import type { Refusal, RunnerQuestion } from './walkView';
@@ -167,7 +167,11 @@ export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked'
     const e = endBoard(ws, kind);
     const k = endKey(e);
     let v = ends.get(k);
-    if (v === undefined) ends.set(k, (v = worth(e)));
+    if (v === undefined) {
+      // Untangle U1w: an end board worked out is the meter's worth count (walkWork.w); this memo is its basis, never charged back
+      walkWork.w++;
+      ends.set(k, (v = worth(e)));
+    }
     return A.of(v, e);
   };
   return {
@@ -258,9 +262,10 @@ const breachWorth = (e: EndBoard): number => (e.kind === 'breach' ? 1 : 0);
  * F143 B: the breach-only answers by the whole walk input (the target, the board, the start, the entry, the lock and what
  * each "trash 1 installed X" may take): the walk reads nothing else, so an answer is the same number whenever its key
  * comes again, in this game or another (tracker R-164: no process history reaches play through it). Bounded: past
- * BREACH_CAP keys the oldest goes.
+ * BREACH_CAP keys the oldest goes. Each answer keeps the walk work it cost, charged back on a hit (untangle U1w: the work
+ * meter counts the same whatever this cross-game memo holds, so no process history reaches the Corp's cap through it).
  */
-const breachAnswers = new Map<string, number>();
+const breachAnswers = new Map<string, { value: number; work: WalkWork }>();
 const BREACH_CAP = 4096;
 /** Empties breachAnswers, and its size (tests and scripts: scripts/cache-clears.ts, the measurement trees' clear). */
 export const clearBreachAnswers = (): void => breachAnswers.clear();
@@ -327,12 +332,17 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const start = startOf(q, outside);
   if (opts.breachOnly && opts.line === false) {
     const key = walkInputKey(q, start);
-    let value = key === null ? undefined : breachAnswers.get(key);
-    if (value === undefined) {
+    const kept = key === null ? undefined : breachAnswers.get(key);
+    let value: number;
+    if (kept) {
+      chargeWork(kept.work);
+      value = kept.value;
+    } else {
+      const from = workMark();
       value = ask(q, NUMBERS, breachWorth, -1e6, start, new Map(), breachTail);
       if (key !== null) {
         if (breachAnswers.size >= BREACH_CAP) breachAnswers.delete(breachAnswers.keys().next().value!);
-        breachAnswers.set(key, value);
+        breachAnswers.set(key, { value, work: workSince(from) });
       }
     }
     return { worth: value, reaches: false, first: null, line: [], end: null, rig, plans: q.board.plans };
