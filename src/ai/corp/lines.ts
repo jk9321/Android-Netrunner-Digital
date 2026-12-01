@@ -30,8 +30,6 @@ export const isCorpMain = (s: GameState) =>
   s.activePlayer === 'corp' && !s.activeRun && s.pendingPrompts.length === 0 && !s.turnStep && !(s.priority && s.priority.holder !== 'corp') && !s.winner;
 
 export interface TwoTurnLine {
-  /** plan.assetCover: 'asset', a drip asset with an ice in front (assetCover; agenda and agendaId then name the asset). */
-  kind?: 'asset';
   agenda: string;
   agendaId: string;
   /** The server's id, or 'new remote' */

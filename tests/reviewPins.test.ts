@@ -530,24 +530,28 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
   // puts the asset on the iced remote and the candidate (and so the look-ahead's play of it) is a new remote. Regolith
   // Mining License in HQ; remote-1 a rezzed Palisade, empty root; no agenda in HQ; Corp 5 and 3 clicks.
   // Fixed by bundle P fix 2 (the waiting form's candidate is the install place gives; tests/placementWiring.test.ts)
-  it('asset cover, the waiting remote: the candidate installs Regolith where place says (remote-1)', { timeout: T }, () => {
+  // Untangle U-M commit 3 (assetCover, B7, deleted): the waiting remote is assetPartner's (a proposer since commit 2), and
+  // the bare new remote is offered beside it
+  it('asset cover, the waiting remote: assetPartner places Regolith at remote-1, and the new remote is offered too', { timeout: T }, () => {
     const s = board(st => {
       installIceForTest(st, C.PALISADE, 'remote-1', true);
       st.corp.credits = 5;
     });
     const reg = toHq(s, C.REGOLITH);
     const fromNew = installs(s, reg.instanceId).find(a => a.asNewRemote)!;
-    expect(inCorp(s, () => place(s, reg, { from: fromNew, held: null }))).toEqual([{ server: 'remote-1', reason: 'assetCover' }]);
-    expect(ofCard(s, reg.instanceId).map(c => dest(c.action))).toEqual(['remote-1']);
+    expect(inCorp(s, () => place(s, reg, { from: fromNew, held: null }))).toEqual([{ server: 'remote-1', reason: 'assetPartner' }]);
+    expect(ofCard(s, reg.instanceId).map(c => dest(c.action)).sort()).toEqual(['new', 'remote-1']);
   });
-  it('asset cover mirror, the ice pair (Regolith and a Palisade in HQ, no remote): place pairs them on a new remote; the candidate is the asset\'s own install, as today', { timeout: T }, () => {
+  // Untangle U-M commit 3 (assetCover, B7, deleted): no pair; the asset's own install stands
+  it('asset cover mirror, the ice pair (Regolith and a Palisade in HQ, no remote): the asset\'s own install on a new remote stands', { timeout: T }, () => {
     const s = board(st => {
       st.corp.credits = 5;
     });
     const reg = toHq(s, C.REGOLITH);
     const ice = toHq(s, C.PALISADE);
     const fromNew = installs(s, reg.instanceId).find(a => a.asNewRemote)!;
-    expect(inCorp(s, () => place(s, reg, { from: fromNew, held: null }))).toEqual([{ server: 'new', pairWith: ice.instanceId, reason: 'assetCover' }]);
+    expect(ice.instanceId).toBeDefined();
+    expect(inCorp(s, () => place(s, reg, { from: fromNew, held: null }))).toEqual([{ server: 'new', reason: 'pick' }]);
     expect(ofCard(s, reg.instanceId).map(c => dest(c.action))).toEqual(['new']);
   });
 

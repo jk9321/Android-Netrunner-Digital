@@ -13,18 +13,17 @@
  * the Runner's turn, from what the Corp ends its turn on); 8.5.11a an install costs 1 credit per ice already protecting
  * the server; 3.3.1 one agenda or asset in a remote's root.
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameAction, GameState, cardDef, createCardInstance, getLegalActions, isLegalAction } from '../src/core';
+import { GameAction, GameState, cardDef } from '../src/core';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { serverHold } from '../src/ai/corp/hold';
 import { lineKeep, rezMoney } from '../src/ai/corp/rezMoney';
-import { place, placedInstall, reservedForAgenda, scoreInTwoPick, scoringShort } from '../src/ai/corp/placement';
-import { corpCandidates, freeInstallTarget } from '../src/ai/corp/candidates';
+import { reservedForAgenda, scoringShort } from '../src/ai/corp/placement';
+import { freeInstallTarget } from '../src/ai/corp/candidates';
 import { memo } from '../src/ai/valueModel';
-import { isEconAsset } from '../src/ai/cardValues';
-import { PW, pairBoards, pwBoard } from './fixtures/placement-wiring/boards';
+import { pwBoard } from './fixtures/placement-wiring/boards';
 import { scoringRemote } from '../src/ai/corp/lines';
 import { nextTurnCredits } from '../src/ai/nextTurnMoney';
 import { asSide, frameKeys, withPricing } from '../src/ai/pricing';
@@ -174,79 +173,8 @@ describe('fix 1: the scoring remote\'s own holding rez counted once (rezMoney `e
   });
 });
 
-type Install = GameAction & { type: 'INSTALL_CARD'; cardInstanceId: string; targetServerId?: string; asNewRemote?: boolean };
-const candidatesOf = (s: GameState) => inCorp(s, () => corpCandidates(s, getLegalActions(s, 'corp'), { held: null, freeExhausted: false }));
-const installsOf = (s: GameState, id: string) => getLegalActions(s, 'corp').filter((a): a is Install => a.type === 'INSTALL_CARD' && a.cardInstanceId === id && !(a as { faceUp?: boolean }).faceUp);
-
-describe('fix 2: the asset cover\'s waiting form, the candidate is the install the Corp makes', () => {
-  // The review pin's board (tests/reviewPins.test.ts, "asset cover, the waiting remote"): Regolith in HQ, remote-1 a
-  // rezzed Palisade with an empty root, no agenda in HQ, Corp 5 and 3 clicks
-  const waitingBoard = () =>
-    pwBoard(st => {
-      installIceForTest(st, PW.PALISADE, 'remote-1', true);
-      st.corp.credits = 5;
-      st.corp.hq.push(createCardInstance(st, PW.REGOLITH));
-    });
-  it('Q5 (scoreInTwoPick) given the waiting-form candidate returns it unchanged and begins no line', { timeout: T }, () => {
-    const s = waitingBoard();
-    const reg = s.corp.hq[0];
-    const mine = candidatesOf(s).filter(c => (c.action as Install).cardInstanceId === reg.instanceId);
-    expect(mine.map(c => (c.action as Install).targetServerId)).toEqual(['remote-1']);
-    const r = inCorp(s, () => scoreInTwoPick(s, mine[0].action, null));
-    expect(r.action).toBe(mine[0].action);
-    expect(r.held).toBe(null);
-    // Beta's candidate (the asset's own install on a new remote) began the asset line whose step is this same install
-    const bare = installsOf(s, reg.instanceId).find(a => a.asNewRemote)!;
-    const old = inCorp(s, () => scoreInTwoPick(s, bare, null));
-    expect(old.action).toEqual(mine[0].action);
-    expect(old.held?.line.kind).toBe('asset');
-  });
-
-  // Untangle U-M commit 2 ("proposals kept"): the merge base's candidates are all still offered with the same values, and the
-  // unmoved proposals of the rules that moved one are offered beside them (each a 'pick'), so the list is a superset
-  it('a board with an ice-pair placement keeps every candidate, value and key of the merge base', { timeout: T }, () => {
-    const base = JSON.parse(readFileSync(new URL('./fixtures/placement-wiring/pair-candidates.json', import.meta.url), 'utf8'));
-    for (const [name, make] of Object.entries(pairBoards)) {
-      const s = make();
-      const reg = s.corp.hq.find(c => c.cardCode === PW.REGOLITH)!;
-      const fromNew = installsOf(s, reg.instanceId).find(a => a.asNewRemote)!;
-      expect(inCorp(s, () => place(s, reg, { from: fromNew, held: null }))[0], name).toMatchObject({ reason: 'assetCover', server: 'new' });
-      expect(inCorp(s, () => place(s, reg, { from: fromNew, held: null }))[0].pairWith, name).toBeDefined();
-      const now = candidatesOf(s).map(c => ({ action: c.action, line: c.line, behind: c.behind, keys: c.keys, card: c.card ?? null }));
-      // compared as written (JSON: an infinite key is written null)
-      const written = JSON.parse(JSON.stringify(now));
-      for (const c of base[name]) expect(written, name).toContainEqual(c);
-      expect(written.length, name).toBeGreaterThanOrEqual(base[name].length);
-    }
-  });
-
-  // Red team M4: a placed install the engine would refuse keeps today's candidate. No real board was found where it is
-  // refused: this asserts that every waiting-form placement on the suite's saved boards is a legal install (and that the
-  // saved boards have some).
-  it('every waiting-form placement on the saved boards is a legal install (no refusal found)', { timeout: T }, () => {
-    const dir = new URL('./fixtures/', import.meta.url);
-    const boards: [string, GameState][] = [['waiting', waitingBoard()]];
-    for (const f of readdirSync(dir).filter(f => f.endsWith('.json'))) {
-      const s = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
-      if (s?.corp?.hq && s?.corp?.servers) boards.push([f, s]);
-    }
-    for (const f of readdirSync(new URL('./placement-wiring/', dir)).filter(f => f.startsWith('report-'))) boards.push([f, JSON.parse(readFileSync(new URL(`./placement-wiring/${f}`, dir), 'utf8'))]);
-    let waiting = 0;
-    for (const [name, s0] of boards) {
-      const s: GameState = { ...structuredClone(s0), activePlayer: 'corp', activeRun: null, pendingPrompts: [], winner: null } as GameState;
-      if (s.corp.clicks <= 0) s.corp.clicks = 3;
-      for (const card of s.corp.hq.filter(c => cardDef(c).type_code === 'asset' && isEconAsset(c.cardCode))) {
-        for (const from of installsOf(s, card.instanceId)) {
-          const p = inCorp(s, () => place(s, card, { from, held: null }))[0];
-          if (p?.reason !== 'assetCover' || p.pairWith) continue;
-          waiting++;
-          expect(isLegalAction(s, placedInstall(from, p)), `${name} ${card.cardCode} ${JSON.stringify(p)}`).toBe(true);
-        }
-      }
-    }
-    expect(waiting).toBeGreaterThan(0);
-  });
-});
+// fix 2 (the asset cover's waiting form, its candidate the install the Corp makes): deleted with the asset line
+// (assetCover, B7) in untangle U-M commit 3
 
 describe('fix 3: the free install order, once per position and pricing context (valueModel memo)', () => {
   // Bug report #13's board (tests/synapseFreeInstall.test.ts): Synapse Global's free install prompt open, Doomscroll and

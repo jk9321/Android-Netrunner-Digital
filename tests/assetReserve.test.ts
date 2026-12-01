@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState } from '../src/core';
-import { assetCover, assetPartner } from '../src/ai/corp/placement';
+import { assetPartner } from '../src/ai/corp/placement';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports (src/ai/corpPorts.ts) as it loads
@@ -27,7 +27,7 @@ describe('asset cover reservation: an unusable scoring remote takes the asset', 
     it(`${file}: the Regolith goes to ${server}`, () => {
       const s = read(file);
       const pick = { type: 'INSTALL_CARD', player: 'corp', cardInstanceId: id, asNewRemote: true } as GameAction;
-      expect(inCorp(s, () => assetCover(s, pick))).toMatchObject({ kind: 'asset', server, form: 'install' });
+      // assetCover's econ case (the same move) went with B7 in untangle U-M commit 3; assetPartner, a proposer since commit 2, keeps it
       expect(inCorp(s, () => assetPartner(s, pick))).toMatchObject({ targetServerId: server });
     });
   }
