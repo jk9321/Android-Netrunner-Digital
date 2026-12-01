@@ -16,7 +16,7 @@ import { availableCredits, counters, stealthCredits, threatLevel, trashCost, tur
 import { cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
 import { certainInArchives, hiddenFromRunner, iceAtPosition, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
-import { onePool, poolIce, poolTraps, rootAgendaOdds } from './hiddenPool';
+import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes } from './hiddenPool';
 import { corpCardValue, hiddenCardOdds, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice } from './handValues';
@@ -1398,11 +1398,11 @@ function breachRest(state: GameState): BreachRest | undefined {
 /**
  * What an agenda's own damage on being stolen costs the Runner (Fujii Asset Retrieval: "When this agenda is scored or
  * stolen, do 2 net damage"), at the grip it holds then: an accessed agenda must be stolen (rule 1.17.3d), and damage more
- * than the grip flatlines (10.4.4). An unseen agenda is any one still to find (agendaOdds `onSteal`, from the decklist).
+ * than the grip flatlines (10.4.4). An unseen agenda is any one still in the Runner's hidden-card pool (unseenAgendas).
  * Priced by damageWorth, with no draw-back: no click comes between the ice and the access.
  */
 function stealHit(state: GameState, grip: number): number {
-  const { onSteal } = agendaOdds(state);
+  const { onSteal } = unseenAgendas(state);
   if (onSteal.length === 0) return 0;
   return onSteal.reduce((n, d) => n + (d > 0 ? damageWorth(state, d, false, grip) : 0), 0) / onSteal.length;
 }
@@ -1410,6 +1410,34 @@ function knownStealHit(state: GameState, code: string, grip: number): number {
   const d = stealDamage(code);
   return d > 0 ? damageWorth(state, d, false, grip) : 0;
 }
+/**
+ * Untangle U5 V1-4 (arm Apts, rev 1 S3): the agendas still in the Runner's hidden-card pool (hiddenPool.ts; the decklist less
+ * what is public and what the engine's marks hold certain): their mean points (the decklist's mean, agendaOdds' `points`,
+ * with none left) and the damage each does when stolen. The Runner view's central reads (serverWorth's unseen central and
+ * Archives card, stealHit) price an unseen agenda by these, so a scored or known agenda is not in its average.
+ */
+function unseenAgendas(state: GameState): { points: number; onSteal: number[] } {
+  return memo(state, 'unseenAgendas', () => {
+    const codes = poolAgendas(onePool(state, 'runner'));
+    const points = codes.length ? codes.reduce((n, c) => n + (getCardDefinition(c).agenda_points ?? 0), 0) / codes.length : agendaOdds(state).points;
+    return { points, onSteal: codes.map(stealDamage) };
+  });
+}
+
+/**
+ * One random HQ access to an agenda, in the steal's worth: the agendas the Runner surely knows are there each at its own
+ * points and steal damage (as rdWorth prices a marked R&D agenda; V1-4, rev 1 S3), the cards it doesn't know at the
+ * unseen odds times `central` (hqKnown's counts, 10.2.2b, 1.12.3).
+ */
+function hqAgendaWorth(state: GameState, odds: number, central: number, grip: number): number {
+  const size = state.corp.hq.length;
+  if (size === 0) return 0;
+  const { agendas, known } = hqKnown(state);
+  const sure = sureHqCodes(state).filter(isAgendaCode).slice(0, agendas);
+  const worth = sure.reduce((n, c) => n + stealWorth(state, getCardDefinition(c).agenda_points ?? 1, DENY.central) - knownStealHit(state, c, grip), 0);
+  return (worth + (size - known) * odds * central) / size;
+}
+
 /** A steal less its own damage: none when it can't be stolen (an additional cost it can't pay, `tax` null). */
 const stealNet = (worth: number, tax: number | null, hit: number) => (tax === null ? 0 : taxedSteal(worth, tax) - hit);
 
@@ -1487,7 +1515,8 @@ function purseTrashes(state: GameState, cards: CardInstance[], purse: BreachPurs
 
 function serverWorth(state: GameState, serverId: string, extraAccesses: number, memory: RunnerMemory | undefined, wary: boolean, repeat: number, rest?: BreachRest, grip = state.runner.grip.length): number {
   const server = state.corp.servers[serverId];
-  const { odds, points } = agendaOdds(state);
+  const { odds } = agendaOdds(state);
+  const { points } = unseenAgendas(state);
   const under = rest?.under;
   const purse = rest?.purse;
   const unseenTax = stealTax(state, serverId, UNSEEN_AGENDA, purse);
@@ -1504,7 +1533,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
     const accesses = under ? under.zoneLeft : 1 + extraAccesses;
     // R-181: each access less what a trap there would do (centralTraps), outside the hqRepeat debt's factor (red team M6)
     const traps = unchosen === 0 ? 0 : centralTraps(state, 'hq', grip, wary, purse).hq();
-    value = unchosen === 0 ? 0 : Math.min(accesses, unchosen) * (hqAgendaOdds(state, odds) * central * (plan().runnerDebts.hqRepeat ? 0.5 ** repeat : 1) - traps);
+    value = unchosen === 0 ? 0 : Math.min(accesses, unchosen) * (hqAgendaWorth(state, odds, central, grip) * (plan().runnerDebts.hqRepeat ? 0.5 ** repeat : 1) - traps);
   }
   else if (serverId === 'archives') {
     if (repeat > 0) return 0;

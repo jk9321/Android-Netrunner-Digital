@@ -80,8 +80,10 @@ describe('V8: a known unrezzed ice is walked as its card', () => {
     // Rev 0's bar ("the walk does not say the run gets in") assumed the Corp always rezzes; bar 3 (rev 1) measures the
     // fold's rez rate against the playing Corp's. Untangle U5 V1-1 (M1): this deal's options leave `wary` off, and the
     // not-wary flat 1/3 trap share now reads the pool's trap odds (1/7 here: play is wary, step 0 counted no not-wary call),
-    // so the breach is worth more to the Runner and the fold's Corp rezzes Brân: the line still names its choice there
-    expect(a.line.filter(x => x.kind === 'corp' && x.what === 'rez' && x.ice === d.known)).toEqual([{ kind: 'corp', what: 'rez', ice: d.known, choice: 'rez' }]);
+    // so the breach is worth more to the Runner and the fold's Corp rezzes Brân. V1-4 (Apts): the unseen card's agenda is
+    // priced at the pool's own agendas' points, the breach reads less again and the Corp keeps its 6 (pass). Either way the
+    // line names the Corp's choice there, which is this pin's bar
+    expect(a.line.filter(x => x.kind === 'corp' && x.what === 'rez' && x.ice === d.known)).toEqual([{ kind: 'corp', what: 'rez', ice: d.known, choice: 'pass' }]);
     expect(a.parts!.outside).toBeLessThan(2.2);
   });
 
