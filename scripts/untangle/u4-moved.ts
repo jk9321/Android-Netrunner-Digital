@@ -20,7 +20,7 @@
  * POOL=human: the human-game files (tests/fixtures/human-games/*.json, top level) replayed move by move; the same asks at
  * each Corp install decision, of FRESH agents (no playing agent to copy), continuations by fresh agents; no copy bar.
  *
- *   SHARD=0/256 npx vite-node scripts/untangle/u4-moved.ts -- POOL=batch,nrdb,human RESULT_EVERY=1
+ *   SHARD=0/256 npx vite-node scripts/untangle/u4-moved.ts -- POOL=batch,nrdb,human RESULT_EVERY=1 [CONT_TURN=1]
  *   ARGS="POOL=batch DEALS=1001 MAX_STEPS=400" npx vite-node scripts/untangle/u4-moved.ts
  * Summed by scripts/untangle/u4-moved-sum.mjs.
  */
@@ -41,6 +41,7 @@ const DEALS = (process.env.DEALS ?? '').split(',').filter(Boolean);
 const MAX_STEPS = Number(process.env.MAX_STEPS ?? 6000);
 const RESULT_EVERY = Number(process.env.RESULT_EVERY ?? 1);
 const CTL = Number(process.env.CTL ?? 10);
+const CONT_TURN = process.env.CONT_TURN === '1';
 const HEAVY_MS = Number(process.env.HEAVY_MS ?? 30000);
 const MAX_MIN = Number(process.env.MAX_MIN ?? 100);
 const HUMAN_DIR = process.env.HUMAN_DIR ?? 'tests/fixtures/human-games';
@@ -71,11 +72,22 @@ const agentLike = (t: Tree, side: 'corp' | 'runner', from: any) => (from ? copyF
 const leaf = (t: Tree, s: GameState) => t.pricing.asSide('corp', () => t.evaluate.evaluate(s, 'corp'));
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-/** From `s`, `first` played, then the agents to the end of the Runner's next turn, and to the game's end with `full`. */
-function continuation(t: Tree, s: GameState, first: GameAction, agents: { corp: any; runner: any }, full: boolean) {
+/**
+ * From `s`, `first` played, then the agents to the end of the Runner's next turn, and to the game's end with `full`.
+ * With `turn` (CONT_TURN=1): the rest of the Corp's current turn is played by `turn.corp` (the asked tree's own agent, the
+ * one that picked `first`, its plan memory included) on `turn.t`, and only then do copies of the playing agents on `t`
+ * take over, so a pick that is the first step of a turn plan is followed through that turn.
+ */
+function continuation(t: Tree, s: GameState, first: GameAction, agents: { corp: any; runner: any }, full: boolean, turn?: { t: Tree; corp: any }) {
   const T0 = s.turnNumber;
-  const g = new t.GameRunner(t.core.executeAction(structuredClone(s), first), { corp: agentLike(t, 'corp', agents.corp), runner: agentLike(t, 'runner', agents.runner) });
+  let start = t.core.executeAction(structuredClone(s), first);
   let steps = 0;
+  if (turn) {
+    const g0 = new turn.t.GameRunner(start, { corp: turn.corp, runner: agentLike(turn.t, 'runner', agents.runner) });
+    while (steps < 1000 && !g0.state.winner && g0.state.turnNumber === T0 && g0.state.activePlayer === 'corp' && g0.step()) steps++;
+    start = g0.state;
+  }
+  const g = new t.GameRunner(start, { corp: agentLike(t, 'corp', agents.corp), runner: agentLike(t, 'runner', agents.runner) });
   while (steps < 3000 && !g.state.winner && g.state.turnNumber === T0 && g.step()) steps++;
   const v = g.state.winner ? (g.state.winner === 'corp' ? 1e3 : -1e3) : leaf(t, g.state);
   const pts = g.state.corp.score - g.state.runner.score;
@@ -160,6 +172,7 @@ async function main() {
   /** Ask on and off (and ctl on a sample) at board `s`; `agents` the playing agents (null on a human file: fresh). */
   const ask = (s: GameState, seedNum: number, i: number, agents: { corp: any; runner: any } | null, swallowedBy: Record<string, number>) => {
     const picks: Record<string, any> = {};
+    const asked: Record<string, any> = {};
     const ms: Record<string, number> = {};
     const scored: Record<string, { k: string; v: number }[]> = {};
     for (const [n, t] of [['on', on], ['off', off]] as const) {
@@ -170,18 +183,19 @@ async function main() {
       const sw0 = swN(n);
       const t0 = performance.now();
       picks[n] = corp.chooseAction(structuredClone(s));
+      asked[n] = corp;
       ms[n] = Math.round(performance.now() - t0);
       G.__u4scored = undefined;
       if (swN(n) > sw0) swallowedBy[n] = (swallowedBy[n] ?? 0) + swN(n) - sw0;
       scored[n] = (last ?? []).map((x: any) => ({ k: key(x.action), v: r2(x.value) }));
-      if (n === 'on' && ms[n] > HEAVY_MS) return { heavy: true, picks, ms };
+      if (n === 'on' && ms[n] > HEAVY_MS) return { heavy: true, picks, ms, asked };
     }
     let ctlPick: string | undefined;
     if ((seedNum * 31 + i) % CTL === 0) {
       ctl.clear();
       ctlPick = key(agentLike(ctl, 'corp', agents?.corp ?? null).chooseAction(structuredClone(s)));
     }
-    return { heavy: false, picks, ms, scored, ctlPick };
+    return { heavy: false, picks, ms, scored, ctlPick, asked };
   };
   const valueOf = (sc: { k: string; v: number }[] | undefined, k: string) => sc?.find(x => x.k === k)?.v ?? null;
 
@@ -213,9 +227,9 @@ async function main() {
     const full = moveN++ % RESULT_EVERY === 0;
     const cs0 = swN('on');
     on.clear();
-    const a = continuation(on, s, r.picks.on, cont, full);
+    const a = continuation(on, s, r.picks.on, cont, full, CONT_TURN ? { t: on, corp: r.asked.on } : undefined);
     on.clear();
-    const z = continuation(on, s, r.picks.off, cont, full);
+    const z = continuation(on, s, r.picks.off, cont, full, CONT_TURN ? { t: off, corp: r.asked.off } : undefined);
     if (swN('on') > cs0) swallowedBy.cont = (swallowedBy.cont ?? 0) + swN('on') - cs0;
     b.moved.cont = { on: a, off: z };
     return b;
