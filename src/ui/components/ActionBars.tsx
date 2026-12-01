@@ -49,6 +49,8 @@ interface ActionBarProps {
   section?: ActionBarSection;
   /** Shared Runner install picker state when splitting RunnerActions across dock and sidebar. */
   runnerFlow?: RunnerInstallFlow;
+  /** Clears the currently selected hand card (e.g., Cancel in CorpInstallOptions). */
+  onClearSelection?: () => void;
 }
 
 const isPlayable = (card: CardInstance | undefined) => !!card && ['operation', 'event'].includes(cardDef(card).type_code);
@@ -332,7 +334,9 @@ export function CorpActions(props: ActionBarProps) {
           </button>
         );
       })}
-      {showInstall && <CorpInstallOptions state={state} card={selectedCard} onAction={onAction} />}
+      {showInstall && (
+        <CorpInstallOptions state={state} card={selectedCard} onAction={onAction} onCancel={props.onClearSelection} />
+      )}
     </>
   );
 
@@ -568,7 +572,7 @@ export function RunnerActions(props: ActionBarProps) {
           }`}
         >
           <Plus className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate max-w-[12rem]">{onIce ? `Install ${cardDef(installable).title}` : 'Install Card'}</span>
+          <span className="truncate max-w-[12rem]">Install {cardDef(installable).title}</span>
           <LiveCostParens printed={cardDef(installable).cost ?? 0} live={runnerInstallCost(state, installable)} />
           {autoFreeMu && <span className="text-pink-200 font-normal">— free MU…</span>}
         </button>

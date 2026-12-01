@@ -7,7 +7,7 @@ import type { GameConfig } from '../savedGame';
 import type { PersonStops } from '../stops';
 import { TipBanner, dismissTip } from '../tips';
 import { canSeeCorpSecrets, canSeeRunnerSecrets } from '../viewer';
-import { ZoomContext, createZoomStore } from '../components/ZoomPanel';
+import { TabletopHoverContext } from '../tabletopHover';
 import { AbilityBar } from '../components/AbilityBar';
 import { CreditHoldBar, payingCards } from '../components/CreditHoldBar';
 import { CorpActions, RunnerActions, useRunnerInstallFlow } from '../components/ActionBars';
@@ -88,7 +88,6 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
   const ended = !!winner || !!online?.over;
   const winReason = online?.over?.reason ?? gameState.winReason;
 
-  const [zoomStore] = useState(createZoomStore);
   const [inspectedCard, setInspectedCard] = useState<CardInstance | null>(null);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [activeServerId, setActiveServerId] = useState<string | null>(null);
@@ -134,7 +133,6 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
 
   // Reset transient sheets on pass-and-play viewer handover
   useEffect(() => {
-    zoomStore.clear();
     setInspectedCard(null);
     setActiveCardId(null);
     setActiveServerId(null);
@@ -142,7 +140,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
     setHandExpanded(false);
     setOpenSheet(null);
     setCorpInstallPeeking(false);
-  }, [viewer, zoomStore]);
+  }, [viewer]);
 
   // Close corp-install sheet once selection clears
   useEffect(() => {
@@ -386,7 +384,8 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
             </button>
             <button
               type="button"
-              onClick={onNewGame}
+              onClick={online ? onNewGame : (onRematch ?? onNewGame)}
+              data-testid="mobile-victory-again"
               className="px-2.5 py-1.5 rounded-[2px] bg-amber-400 text-black font-bold"
             >
               {online ? 'Start' : 'Again'}
@@ -396,7 +395,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
       )}
 
       {/* Dual-Half Tabletop Stage (stacked in portrait, side-by-side in short phone landscape) */}
-      <ZoomContext.Provider value={zoomStore}>
+      <TabletopHoverContext.Provider value={true}>
         <main
           onClick={() => {
             if (handExpanded) setHandExpanded(false);
@@ -415,7 +414,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
             </>
           )}
         </main>
-      </ZoomContext.Provider>
+      </TabletopHoverContext.Provider>
 
       {/* Inline Accessed-Cards Banner (never overlaps the thumb cockpit) */}
       {ctl.accessed.length > 0 && !ctl.handoffTo && (
@@ -637,6 +636,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
       {menuOpen && !handoffActive && (
         <GameMenuDrawer
           side="left"
+          themeSide={humanSide ?? (viewMode === 'corp' || viewMode === 'runner' ? viewMode : activePlayer)}
           state={gameState}
           config={config}
           online={online}
@@ -722,6 +722,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
         hidePromptPanel
         hideAccessedPanel
         corpOnBottom={corpOnBottom && !landscape}
+        themeSide={humanSide ?? (viewMode === 'corp' || viewMode === 'runner' ? viewMode : activePlayer)}
       />
     </div>
   );

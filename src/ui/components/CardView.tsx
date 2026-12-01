@@ -8,7 +8,8 @@ import { motion } from 'framer-motion';
 import { AdvancementIcon, AgendaIcon, Credits, PowerIcon, VirusIcon } from './CreditIcon';
 import { Keyword } from './Keyword';
 import { StatTumbler } from './StatTumbler';
-import { useZoom } from './ZoomPanel';
+import { CardArtImage } from './CardArtImage';
+import { useIsTabletop } from '../tabletopHover';
 import { hoverHoldRemaining } from '../hoverHold';
 import { createPortal } from 'react-dom';
 import { useBoardCardTarget, usePromptHighlight } from '../promptHighlight';
@@ -114,14 +115,12 @@ const CardFace: React.FC<
     'fit-xs': 'card-fit-xs',
   }[size];
 
-  // Hover opens the text popout beside the card on pointer devices; on the table it also fills the zoom panel
-  const zoom = useZoom();
-  const hidden = isFaceDown && !canPeek;
+  // Hover opens the text popout beside the card on pointer devices; tabletop cards wait a brief dwell
+  const onTable = useIsTabletop();
   const handleTouchStart = () => {
     lastTouchTime.current = Date.now();
   };
   const showHover = () => {
-    zoom?.show({ card, hidden, seen: seen && !hidden });
     // Suppress sticky hover popouts from synthesized mouseenter events on touch screens
     if (Date.now() - lastTouchTime.current < 1000 || isTouchViewport()) return;
     setShowTooltip(true);
@@ -135,7 +134,7 @@ const CardFace: React.FC<
     // A spreading hand slides cards under the pointer, and tabletop cards wait a brief dwell
     // so brushing the mouse across a busy board doesn't flash floating popouts.
     const held = hoverHoldRemaining();
-    const delay = Math.max(held > 0 ? held + 20 : 0, zoom ? BOARD_HOVER_DWELL_MS : 0);
+    const delay = Math.max(held > 0 ? held + 20 : 0, onTable ? BOARD_HOVER_DWELL_MS : 0);
     if (delay > 0) {
       holdTimer.current = window.setTimeout(() => {
         if (cardRef.current?.matches(':hover')) showHover();
@@ -220,6 +219,12 @@ const CardFace: React.FC<
         if ((e.target as HTMLElement).closest('button') || e.timeStamp - lastButtonClick.current < 800) return;
         onInspect?.(card);
       }}
+      onContextMenu={(e) => {
+        if (!onInspect) return;
+        e.preventDefault();
+        setShowTooltip(false);
+        onInspect(card);
+      }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       className={`relative ${sizeClasses} [container-type:inline-size] rounded-[3px] border-2 transition-all duration-200 select-none overflow-hidden group shadow-md ${
@@ -232,25 +237,15 @@ const CardFace: React.FC<
           : 'border-pink-800 hover:border-pink-400 bg-slate-950 hover:shadow-pink-500/20'
       } ${isSelectable ? 'cursor-pointer hover:scale-105' : ''}`}
     >
-      {/* High-Resolution Card Image */}
-      {!imageError ? (
-        <img
-          src={imageUrl}
-          alt={def.title}
-          className={`w-full h-full object-cover object-center rounded-[2px] transition-opacity duration-200 ${
-            seen ? 'opacity-60 grayscale-[50%]' : isUnrezzed ? 'opacity-85 brightness-95' : 'opacity-100'
-          }`}
-          loading="lazy"
-          onError={() => setImageError(true)}
-        />
-      ) : (
-        /* Fallback graphic placeholder if image completely fails */
-        <div className="w-full h-full flex flex-col justify-between p-2 bg-slate-900 font-mono text-center">
-          <div className="text-[11px] font-bold text-cyan-400 line-clamp-2">{def.title}</div>
-          <div className="text-[10px] text-slate-500">{def.type_code}</div>
-          <div className="text-[10px] text-amber-400">{def.cost != null && <Credits amount={def.cost} />}</div>
-        </div>
-      )}
+      {/* High-Resolution Card Image with calm placeholder and styled fallback */}
+      <CardArtImage
+        src={imageUrl}
+        alt={def.title}
+        def={def}
+        className={`w-full h-full object-cover object-center rounded-[2px] ${
+          seen ? 'opacity-60 grayscale-[50%]' : isUnrezzed ? 'opacity-85 brightness-95' : ''
+        }`}
+      />
 
       {/* Remembered, not visible: a card-back tint over the faded art */}
       {seen && <div data-testid="seen-veil" className="seen-veil absolute inset-0 rounded-[2px] pointer-events-none" />}
@@ -448,8 +443,8 @@ const FlippingCard: React.FC<CardViewProps> = props => {
   const shown = showsBack ? 'back' : props.card.isRezzed ? 'rezzed' : props.seen ? 'seen' : 'face';
   // A double-sided identity turning over plays the same flip as a rez
   const face = !showsBack && props.card.flipped && FLIP_CARDS[props.card.cardCode] ? `${shown}-flipped` : shown;
-  // Only table cards (inside the zoom provider) answer to the prompt's hover/clicks; the prompt's own copies don't
-  const onTable = useZoom() !== null;
+  // Only table cards (inside TabletopHoverContext) answer to the prompt's hover/clicks; the prompt's own copies don't
+  const onTable = useIsTabletop();
   const mark = usePromptHighlight(props.card.instanceId);
   const registeredTarget = useBoardCardTarget(props.card.instanceId);
   const tableTarget = onTable && (!props.notInstalled || props.handTarget) ? registeredTarget : undefined;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { CardInstance, GameAction, GameState, cardDef, trashableFirst } from '../../core';
 import { legalFor, useSeat } from '../seat';
 import { TrashFirstPicker, TrashSplitSegment } from './TrashFirstPicker';
@@ -13,10 +13,13 @@ export function CorpInstallOptions({
   state,
   card,
   onAction,
+  onCancel,
 }: {
   state: GameState;
   card: CardInstance;
   onAction: (action: GameAction) => void;
+  /** Clears card selection and disarms board server install targets. */
+  onCancel?: () => void;
 }) {
   const def = cardDef(card);
   const seat = useSeat();
@@ -155,10 +158,25 @@ export function CorpInstallOptions({
 
   return (
     <div className="flex items-center gap-1.5 flex-wrap font-corp" data-testid="install-options">
-      <div className="w-full flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+      <div className="w-full flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
         <span className="text-xs text-amber-300 font-semibold">Install {def.title}:</span>
+        {onCancel && (
+          <button
+            type="button"
+            onClick={() => {
+              hoverPromptServer(null);
+              hoverPromptTarget(null);
+              onCancel();
+            }}
+            data-testid="cancel-install-selection"
+            title="Deselect card (Esc)"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] border border-sky-300/20 bg-white/[0.04] hover:bg-white/[0.1] text-[11px] font-medium text-slate-300 hover:text-white transition-colors"
+          >
+            <X className="w-3 h-3" /> Cancel
+          </button>
+        )}
         {hasBoardServers && (
-          <span className="text-[11px] text-slate-400" data-testid="board-target-hint">
+          <span className="w-full text-[11px] text-slate-400" data-testid="board-target-hint">
             Click a highlighted server on the board, or pick below
           </span>
         )}

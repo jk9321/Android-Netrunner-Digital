@@ -32,7 +32,7 @@ test('manual payment panel: pre-filled, +/- moves credits, Pay sends the split',
   await expect(page.getByTestId('payment-mode-runner').first()).toContainText('Manual');
 
   await page.getByTestId('hand-runner').locator('[data-hand-card]').first().click();
-  await page.getByRole('button', { name: /Install Card/ }).click();
+  await page.getByRole('button', { name: /Install Cleaver/ }).click();
   const panel = page.getByTestId('payment-panel');
   await expect(panel).toBeVisible();
   await page.screenshot({ path: 'test-results/manual-payment-panel.png' });
@@ -57,7 +57,7 @@ test('manual payment panel: pre-filled, +/- moves credits, Pay sends the split',
 
   // Cancel sends nothing
   await page.getByTestId('hand-runner').locator('[data-hand-card]').first().click();
-  await page.getByRole('button', { name: /Install Card/ }).click();
+  await page.getByRole('button', { name: /Install Cleaver/ }).click();
   await expect(panel).toBeVisible();
   await page.getByTestId('payment-cancel').click();
   await expect(panel).toHaveCount(0);

@@ -68,3 +68,17 @@ export function cardPositionLabel(state: GameState, card: CardInstance): string 
   if (has(runner.scoreArea)) return 'Runner score area';
   return null;
 }
+
+/**
+ * The run's destination in words, showing pending server redirects clearly
+ * (e.g. "Archives → HQ" for Maintenance Access, or "Archives → HQ/R&D?" for Baker).
+ */
+export function runDestinationLabel(state: GameState, opts?: { compact?: boolean }): string {
+  const run = state.activeRun;
+  if (!run) return '';
+  const raw = state.corp.servers[run.server]?.name ?? run.server;
+  const name = opts?.compact ? raw.replace('Remote Server', 'Remote') : raw;
+  if (run.redirectToHq && run.server === 'archives') return `${name} → HQ`;
+  if (run.bakerRedirect && run.server === 'archives') return opts?.compact ? `${name} → HQ/R&D?` : `${name} → HQ / R&D?`;
+  return name;
+}

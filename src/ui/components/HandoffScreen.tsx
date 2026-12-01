@@ -50,16 +50,20 @@ export const HandoffScreen: React.FC<HandoffScreenProps> = ({ to, reason, onRead
         initial={{ opacity: 0, scale: 0.94 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.25 }}
-        className={`max-w-md w-full text-center border rounded-[2px] p-8 font-mono bg-[#090d15] shadow-2xl ${
-          isCorp ? 'border-cyan-600/80 shadow-cyan-950/60' : 'border-pink-600/80 shadow-pink-950/60'
+        className={`max-w-md w-full text-center border p-8 shadow-2xl ${
+          isCorp
+            ? 'corp-glass-panel rounded-[12px] font-corp border-sky-400/50 shadow-cyan-950/60'
+            : 'rounded-[2px] font-mono bg-[#090d15] border-pink-600/80 shadow-pink-950/60'
         }`}
       >
-        <ArrowRightLeft className={`w-10 h-10 mx-auto mb-4 ${isCorp ? 'text-cyan-400' : 'text-pink-400'}`} />
+        <ArrowRightLeft className={`w-10 h-10 mx-auto mb-4 ${isCorp ? 'text-sky-300' : 'text-pink-400'}`} />
         <h2
           id={headingId}
-          className={`font-cyber font-black tracking-widest text-xl mb-2 ${isCorp ? 'text-cyan-400' : 'text-pink-400'}`}
+          className={`text-xl mb-2 ${
+            isCorp ? 'font-corp font-bold tracking-wide text-sky-300' : 'font-cyber font-black tracking-widest text-pink-400'
+          }`}
         >
-          PASS TO THE {isCorp ? 'CORP' : 'RUNNER'}
+          {isCorp ? 'Pass to the Corp' : 'PASS TO THE RUNNER'}
         </h2>
         <p className="text-sm text-slate-300 mb-6">{REASON[reason]}</p>
         <button
@@ -67,8 +71,10 @@ export const HandoffScreen: React.FC<HandoffScreenProps> = ({ to, reason, onRead
           onClick={onReady}
           disabled={!armed}
           data-testid="handoff-ready"
-          className={`px-6 py-3 rounded-[2px] font-bold text-white border-b-2 active:translate-y-[1px] active:border-b-[1px] disabled:opacity-60 transition-opacity ${
-            isCorp ? 'bg-cyan-700 hover:bg-cyan-600 border-cyan-500' : 'bg-pink-700 hover:bg-pink-600 border-pink-500'
+          className={`px-6 py-3 font-bold text-white active:translate-y-[1px] disabled:opacity-60 transition-opacity ${
+            isCorp
+              ? 'rounded-[8px] bg-sky-600 hover:bg-sky-500 border border-sky-400/60'
+              : 'rounded-[2px] bg-pink-700 hover:bg-pink-600 border-b-2 border-pink-500 active:border-b-[1px]'
           }`}
         >
           I'm the {isCorp ? 'Corp' : 'Runner'}: show my screen

@@ -195,13 +195,43 @@ export const LogFeed: React.FC<LogFeedProps> = React.memo(({ logs, viewer, class
                 No matching log entries found for "{searchQuery}".
               </div>
             ) : (
-              filteredLogs.map((log, index) => {
-                const message = log.secret?.from === viewer ? log.secret.publicMessage : log.message;
-                const isNew = !isFiltering && index >= seenCountRef.current;
-                return message ? (
-                  <LogLine key={log.id} player={log.player} message={message} animate={isNew} isCorpTheme={isCorpTheme} />
-                ) : null;
-              })
+              (() => {
+                let lastTurn: number | null = null;
+                return filteredLogs.map((log, index) => {
+                  const message = log.secret?.from === viewer ? log.secret.publicMessage : log.message;
+                  if (!message) return null;
+                  const showTurnDivider = log.turnNumber !== lastTurn;
+                  lastTurn = log.turnNumber;
+                  const isNew = !isFiltering && index >= seenCountRef.current;
+                  const turnLabel = log.turnNumber <= 0 ? 'Setup' : `Turn ${log.turnNumber}`;
+                  return (
+                    <React.Fragment key={log.id}>
+                      {showTurnDivider && (
+                        <div
+                          data-testid="log-turn-divider"
+                          data-turn={log.turnNumber}
+                          className={`flex items-center gap-2 pt-1.5 pb-0.5 first:pt-0 select-none ${
+                            isCorpTheme ? 'font-corp' : 'font-mono'
+                          }`}
+                        >
+                          <span className={`h-px flex-1 ${isCorpTheme ? 'bg-sky-300/15' : 'bg-slate-800'}`} />
+                          <span
+                            className={`text-[10px] tracking-wider ${
+                              isCorpTheme
+                                ? 'font-semibold text-sky-300/80'
+                                : 'font-bold uppercase text-slate-400'
+                            }`}
+                          >
+                            {isCorpTheme ? turnLabel : `// ${turnLabel}`}
+                          </span>
+                          <span className={`h-px flex-1 ${isCorpTheme ? 'bg-sky-300/15' : 'bg-slate-800'}`} />
+                        </div>
+                      )}
+                      <LogLine player={log.player} message={message} animate={isNew} isCorpTheme={isCorpTheme} />
+                    </React.Fragment>
+                  );
+                });
+              })()
             )}
           </div>
         </div>
