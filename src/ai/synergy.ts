@@ -303,6 +303,12 @@ export const tuning = {
     hiddenDraws: true,
     /** Code audit cleanup item 9: the Runner's board score and run choice guess a facedown card the same way (runs.ts remoteAgendaOdds, evaluate corpBoardValue). */
     oneAgendaGuess: false,
+    /**
+     * Thread "Find why self-play games end decked" (2026-11-06, branch ai-decking-fixes): unseenOdds leaves installed ice
+     * and rezzed root cards out of the agenda odds (effectValues.ts countAgendaOdds). Its partners tankNoEtr and hqHeld
+     * were read only by the ranking (deleted in Step 4 Stage C7).
+     */
+    unseenOdds: false,
     /** Jeff, 2026-11-06 (his Teia game, ai-ice-grip): ice on the board is priced against a grip no bigger than the hand size, not the cards the Runner holds only until its turn ends (iceValues iceWorthOf). */
     iceGripCap: true,
     /**
