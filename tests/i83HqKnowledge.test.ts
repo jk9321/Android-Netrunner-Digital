@@ -9,6 +9,7 @@ import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { createAgent } from '../src/ai';
 import { hqAgendaOdds, serverValue } from '../src/ai/runs';
 import { planWith, tuning } from '../src/ai/synergy';
+import { withDiagnostics } from '../src/ai/diagnostics';
 import { giveCard, newGame, play } from './helpers';
 import { sureSoundness } from '../scripts/engine-fuzz-check';
 
@@ -289,13 +290,25 @@ describe('I83 report-83 (issue #83): the Runner and an HQ it has seen', () => {
     }
   });
 
-  // Known-failing (brief rev 1 bar 1; tracker row): at T11 the HQ run is not chosen by HQ's value. The planner's line that
-  // starts with a run stops with two clicks unspent, and the leaf prices that end above the full gain-credit line (10.49
-  // against 4.79; scripts/runner-rework/i83/t11.ts). R&D's serverValue (4.57) is not what the Runner can get: its ice
-  // stops the run (runOutcome rd: no breach, -1.27). The cause is outside I83; no hand fix.
-  it.fails('T11 start: the Runner does not run the HQ it has seen (fails: the planner line end, not the HQ bound)', () => {
+  // Was known-failing (brief rev 1 bar 1; tracker R-179): at T11 the planner's line that starts with a run stopped with two
+  // clicks unspent (a second run event after the run ended the line), and the leaf priced that end above the full
+  // gain-credit line (12.37 against 6.67 on beta 54738d0; scripts/runner-rework/i83/t11.ts). R-C2 Part 1e: the line drops a
+  // row that begins a second run (direct, or at its server prompt's answer) and takes the next row of that board's ranking,
+  // so the HQ line spends its clicks and ends on the credit-first line's own end board: the two lines tie (6.668). A tie
+  // decides the pick (the credit, first in the intake), so the pin is restated to the trace (R-C2 Part 1 brief rev 1, 1e):
+  // the HQ line is no longer above the credit-first line
+  it('T11 start: the planner\'s HQ line is not above the credit-first line (R-179: it no longer ends with clicks unspent)', () => {
     const s = at(200);
     expect(s.turnNumber).toBe(11);
-    expect(createAgent('runner', 'normal').chooseAction(s)).not.toMatchObject({ type: 'INITIATE_RUN', targetServerId: 'hq' });
+    const lines: Record<string, number> = {};
+    withDiagnostics(d => {
+      d.onCandidates = (side, values, actions) => {
+        if (side === 'runner') actions.forEach((a, i) => (lines[a.type === 'INITIATE_RUN' ? a.targetServerId : a.type] ??= values[i]));
+      };
+      createAgent('runner', 'normal').chooseAction(s);
+    });
+    expect(lines.hq).toBeDefined();
+    expect(lines.GAIN_CREDIT).toBeDefined();
+    expect(lines.hq).toBeLessThanOrEqual(lines.GAIN_CREDIT + 1e-9);
   });
 });
