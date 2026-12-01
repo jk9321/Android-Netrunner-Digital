@@ -20,6 +20,8 @@ import { preloadCardImages } from './ui/components/CardArtImage';
 import { runDestinationLabel } from './ui/cardLabels';
 import { getCardBackUrl, getCardFaceImageUrl } from './data/cards';
 import { GameHeader } from './ui/components/GameHeader';
+import { PhaseTracker } from './ui/components/PhaseTracker';
+import { ScoreBoard } from './ui/components/ScoreBoard';
 import { CorpActions, RunnerActions, useRunnerInstallFlow } from './ui/components/ActionBars';
 import { CorpBoard } from './ui/components/CorpBoard';
 import { RunnerBoard } from './ui/components/RunnerBoard';
@@ -539,6 +541,25 @@ function GameScreen({
     else setInspectedCard(card);
   };
 
+  const toggleZone = (z: ZoneId) => setZone(curr => (curr === z ? null : z));
+
+  const centerHud = (
+    <>
+      <div className="flex-1 flex justify-center min-w-0">
+        <ScoreBoard
+          corpScore={corp.score}
+          runnerScore={runner.score}
+          onOpenZone={toggleZone}
+          themeSide={chromeSide}
+          compact
+        />
+      </div>
+      <div className="shrink-0 min-w-0 overflow-hidden">
+        <PhaseTracker state={gameState} themeSide={chromeSide} expanded />
+      </div>
+    </>
+  );
+
   const corpBoardEl = (
     <CorpBoard
       gameState={gameState}
@@ -551,6 +572,7 @@ function GameScreen({
       onAction={handleAction}
       isShiftActive={shiftSide === 'corp'}
       mirrored={corpOnBottom}
+      centerHud={corpOnBottom ? centerHud : undefined}
     />
   );
 
@@ -562,6 +584,7 @@ function GameScreen({
       onOpenZone={setZone}
       isShiftActive={shiftSide === 'runner'}
       mirrored={corpOnBottom}
+      centerHud={!corpOnBottom ? centerHud : undefined}
     />
   );
 
@@ -599,8 +622,9 @@ function GameScreen({
             concedingSide={concedingSide}
             onConcede={concede}
             onLeave={leaveGame}
-            onOpenZone={(z) => setZone(curr => (curr === z ? null : z))}
+            onOpenZone={toggleZone}
             themeSide={chromeSide}
+            hideCenterHud
           />
 
           {/* Main Tabletop */}

@@ -14,6 +14,10 @@ import { HandoffScreen } from '../src/ui/components/HandoffScreen';
 import { MobileGameShell } from '../src/ui/mobile/MobileGameShell';
 import { GameStateContext } from '../src/ui/liveValues';
 import { PhaseTracker } from '../src/ui/components/PhaseTracker';
+import { ScoreBoard } from '../src/ui/components/ScoreBoard';
+import { CorpBoard } from '../src/ui/components/CorpBoard';
+import { RunnerBoard } from '../src/ui/components/RunnerBoard';
+import { GameHeader } from '../src/ui/components/GameHeader';
 import { runDestinationLabel } from '../src/ui/cardLabels';
 import type { GameController } from '../src/ui/useGameController';
 
@@ -302,5 +306,75 @@ describe('Phase 1 tabletop UX polish', () => {
     bakerState.activeRun!.bakerRedirect = true;
     expect(runDestinationLabel(bakerState)).toBe('Archives → HQ / R&D?');
     expect(runDestinationLabel(bakerState, { compact: true })).toBe('Archives → HQ/R&D?');
+  });
+
+  it('places ScoreBoard and PhaseTracker in the lower board centerline strip without duplicating in GameHeader', () => {
+    vi.stubGlobal('document', { documentElement: { dataset: {} } });
+    const state = startedGame(44);
+    const table = new LocalTable(state, null, { confirm: async () => true, alert: () => {} });
+    const seat = table.seatFor('runner');
+    const centerHud = (
+      <>
+        <ScoreBoard corpScore={state.corp.score} runnerScore={state.runner.score} themeSide="runner" compact />
+        <PhaseTracker state={state} themeSide="runner" expanded />
+      </>
+    );
+
+    const runnerHtml = renderToStaticMarkup(
+      <SeatContext.Provider value={seat}>
+        <RunnerBoard
+          gameState={seat.state}
+          viewer="runner"
+          onInspectCard={() => {}}
+          onOpenZone={() => {}}
+          isShiftActive={false}
+          centerHud={centerHud}
+        />
+      </SeatContext.Provider>,
+    );
+    expect(runnerHtml).toContain('data-testid="centerline-hud"');
+    expect(runnerHtml).toContain('data-testid="header-corp-score"');
+    expect(runnerHtml).toContain('data-testid="header-runner-score"');
+    expect(runnerHtml).toContain('data-testid="phase-tracker"');
+
+    const corpSeat = table.seatFor('corp');
+    const corpHtml = renderToStaticMarkup(
+      <SeatContext.Provider value={corpSeat}>
+        <CorpBoard
+          gameState={corpSeat.state}
+          seat={corpSeat}
+          viewer="corp"
+          corpCanAct
+          runnerCanAct={false}
+          onInspectCard={() => {}}
+          onOpenZone={() => {}}
+          onAction={() => {}}
+          isShiftActive={false}
+          mirrored
+          centerHud={centerHud}
+        />
+      </SeatContext.Provider>,
+    );
+    expect(corpHtml).toContain('data-testid="centerline-hud"');
+    expect(corpHtml).toContain('data-testid="header-corp-score"');
+
+    const headerHiddenHtml = renderToStaticMarkup(
+      <GameHeader
+        state={seat.state}
+        config={null}
+        aiThinking={false}
+        stops="auto"
+        onStops={() => {}}
+        humanSide="runner"
+        viewMode="runner"
+        onViewMode={() => {}}
+        concedingSide="runner"
+        onConcede={() => {}}
+        onLeave={() => {}}
+        hideCenterHud
+      />,
+    );
+    expect(headerHiddenHtml).not.toContain('data-testid="header-corp-score"');
+    expect(headerHiddenHtml).not.toContain('data-testid="phase-tracker"');
   });
 });

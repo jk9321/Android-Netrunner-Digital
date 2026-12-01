@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FastForward, Flag, Hand, LogOut, Menu, Settings, X } from 'lucide-react';
-import { AgendaDiamondIcon } from './CreditIcon';
-import { StatTumbler } from './StatTumbler';
 import { GameState, SideCode } from '../../core';
 import { GameConfig } from '../savedGame';
 import { ViewMode } from '../viewer';
@@ -12,6 +10,7 @@ import { animationsEnabled, setAnimationsEnabled } from '../animations';
 import { flipHotseatBoardsEnabled, setFlipHotseatBoardsEnabled } from '../boardFlip';
 import { CardSize, isAutoFitOn, savedCardSize, setAutoFit, setCardSize } from '../cardSize';
 import { PhaseTracker } from './PhaseTracker';
+import { ScoreBoard } from './ScoreBoard';
 import { BugReportButton } from './BugReportButton';
 import { savedTableFor, liveStateFor } from '../bugReport';
 import { PersonStops, STOP_LABELS, nextStops } from '../stops';
@@ -40,6 +39,8 @@ interface GameHeaderProps {
   onOpenZone?: (zone: ZoneId) => void;
   /** Chrome theme: sleek Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
   themeSide?: SideCode;
+  /** Hide PhaseTracker and ScoreBoard in the header when rendered in the tabletop centerline strip. */
+  hideCenterHud?: boolean;
 }
 
 /** The bar across the top: title, bug report, phase, stops toggle, scores, card size, view, settings, forfeit and leave. */
@@ -58,6 +59,7 @@ export function GameHeader({
   onLeave,
   onOpenZone,
   themeSide = 'runner',
+  hideCenterHud = false,
 }: GameHeaderProps) {
   const isCorpTheme = themeSide === 'corp';
   const [sound, setSound] = useState(soundEnabled);
@@ -205,9 +207,11 @@ export function GameHeader({
               AI THINKING…
             </span>
           )}
-          <div className="hidden md:block min-w-0 overflow-hidden">
-            <PhaseTracker state={state} themeSide={themeSide} />
-          </div>
+          {!hideCenterHud && (
+            <div className="hidden md:block min-w-0 overflow-hidden">
+              <PhaseTracker state={state} themeSide={themeSide} />
+            </div>
+          )}
           {online && <OnlineMarks online={online} />}
         </div>
       </div>
@@ -221,61 +225,15 @@ export function GameHeader({
         </div>
       )}
 
-      {/* Score Board */}
-      <div
-        className={`flex items-center gap-1.5 sm:gap-2 2xl:gap-3 border p-1 shadow-inner shrink-0 ${
-          isCorpTheme
-            ? 'bg-white/[0.03] border-sky-300/15 rounded-full px-2'
-            : 'bg-[#04070c] border-slate-800/80 rounded-[2px]'
-        }`}
-      >
-        <div className="flex items-center gap-1.5">
-          <span
-            className={`text-[10px] xl:text-[11px] hidden sm:inline ${
-              isCorpTheme ? 'font-corp font-semibold text-sky-300' : 'font-bold text-cyan-400 font-cyber tracking-wider'
-            }`}
-          >
-            {isCorpTheme ? 'Corp' : 'CORP'}
-          </span>
-          <button
-            type="button"
-            data-testid="header-corp-score"
-            onClick={() => onOpenZone?.('corp-score')}
-            title="Corp agenda points — browse scored agendas"
-            aria-label="Browse Corp score area"
-            className={`flex items-center whitespace-nowrap h-[26px] border hover:brightness-110 active:translate-y-[1px] px-2 sm:px-2.5 text-xs font-bold shadow transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
-              isCorpTheme
-                ? 'rounded-full bg-sky-400/15 border-sky-400/40 hover:border-sky-300 text-sky-100'
-                : 'rounded-[2px] bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 border-cyan-700/80 hover:border-cyan-500 text-cyan-300'
-            }`}
-          >
-            <AgendaDiamondIcon className={`w-3.5 h-3.5 mr-1 sm:mr-1.5 ${isCorpTheme ? 'text-sky-300' : 'text-cyan-400'}`} /> <StatTumbler value={corp.score} /> / 7
-          </button>
-        </div>
-        <div className={`text-slate-400 font-bold text-[10px] px-0.5 ${isCorpTheme ? 'font-corp' : 'uppercase font-mono'}`}>vs</div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            data-testid="header-runner-score"
-            onClick={() => onOpenZone?.('runner-score')}
-            title="Runner agenda points — browse stolen agendas"
-            aria-label="Browse Runner score area"
-            className={`flex items-center whitespace-nowrap h-[26px] border hover:brightness-110 active:translate-y-[1px] px-2 sm:px-2.5 text-xs font-bold shadow transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-pink-400 ${
-              isCorpTheme
-                ? 'rounded-full bg-rose-500/15 border-rose-400/40 hover:border-rose-300 text-rose-200'
-                : 'rounded-[2px] bg-gradient-to-b from-pink-950/90 to-pink-950/40 border-pink-700/80 hover:border-pink-500 text-pink-300'
-            }`}
-          >
-            <AgendaDiamondIcon className="w-3.5 h-3.5 mr-1 sm:mr-1.5 text-pink-400" /> <StatTumbler value={runner.score} /> / 7
-          </button>
-          <span className={`text-[10px] xl:text-[11px] hidden sm:inline 2xl:hidden ${isCorpTheme ? 'font-corp font-semibold text-rose-300' : 'font-bold text-pink-400 font-cyber tracking-wider'}`}>
-            {isCorpTheme ? 'Run' : 'RUN'}
-          </span>
-          <span className={`text-[11px] hidden 2xl:inline ${isCorpTheme ? 'font-corp font-semibold text-rose-300' : 'font-bold text-pink-400 font-cyber tracking-wider'}`}>
-            {isCorpTheme ? 'Runner' : 'RUNNER'}
-          </span>
-        </div>
-      </div>
+      {/* Score Board (hidden when moved into the tabletop centerline strip) */}
+      {!hideCenterHud && (
+        <ScoreBoard
+          corpScore={corp.score}
+          runnerScore={runner.score}
+          onOpenZone={onOpenZone}
+          themeSide={themeSide}
+        />
+      )}
 
       {/* Mobile Slide-Out Menu Trigger (< lg) */}
       <button

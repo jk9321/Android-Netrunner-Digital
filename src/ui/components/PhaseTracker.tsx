@@ -16,7 +16,11 @@ const RUN_STEPS: { label: string; phases: RunPhase[] }[] = [
  * action, discard; Runner: action, discard), or during a run its steps,
  * with the current one lit.
  */
-export const PhaseTracker: React.FC<{ state: GameState; themeSide?: SideCode }> = ({ state, themeSide = 'runner' }) => {
+export const PhaseTracker: React.FC<{ state: GameState; themeSide?: SideCode; expanded?: boolean }> = ({
+  state,
+  themeSide = 'runner',
+  expanded = false,
+}) => {
   const { activePlayer: side, activeRun: run, turnStep, turnNumber, winner } = state;
   const corp = side === 'corp';
   const isCorpTheme = themeSide === 'corp';
@@ -25,6 +29,7 @@ export const PhaseTracker: React.FC<{ state: GameState; themeSide?: SideCode }> 
       ? 'bg-sky-400 text-slate-950'
       : 'bg-cyan-500 text-black'
     : 'bg-pink-600 text-white';
+  const stepHideClass = expanded ? 'hidden xl:inline' : 'hidden 2xl:inline';
 
   let title: string;
   let steps: string[];
@@ -34,7 +39,7 @@ export const PhaseTracker: React.FC<{ state: GameState; themeSide?: SideCode }> 
     steps = [];
     current = '';
   } else if (run) {
-    // "Remote 2" rather than "Remote Server 2", so the header fits at 1280px
+    // "Remote 2" rather than "Remote Server 2", so the bar stays compact on laptops
     title = `Run · ${runDestinationLabel(state, { compact: true })}`;
     steps = RUN_STEPS.map(s => s.label);
     current = RUN_STEPS.find(s => s.phases.includes(run.phase))?.label ?? '';
@@ -58,9 +63,9 @@ export const PhaseTracker: React.FC<{ state: GameState; themeSide?: SideCode }> 
         const isCurrent = step === current;
         return (
           <React.Fragment key={step}>
-            <span className={isCurrent ? 'text-slate-600' : 'hidden 2xl:inline text-slate-600'}>›</span>
+            <span className={isCurrent ? 'text-slate-600' : `${stepHideClass} text-slate-600`}>›</span>
             <span
-              className={`${isCorpTheme ? 'px-1.5 rounded-full' : 'px-1 rounded-[1px]'} ${isCurrent ? lit : 'hidden 2xl:inline text-slate-500'}`}
+              className={`${isCorpTheme ? 'px-1.5 rounded-full' : 'px-1 rounded-[1px]'} ${isCurrent ? lit : `${stepHideClass} text-slate-500`}`}
               aria-current={isCurrent ? 'step' : undefined}
             >
               {step}
