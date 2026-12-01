@@ -72,7 +72,7 @@
  * agenda or at least the run's whole worth, each read board by board (S5 (iii)).
  *
  * Forced runs (Rev 1 M2 (ii), no selection): at a seeded sample of the deciding Runner's main decisions (FORCE_EVERY), its
- * ranking is asked on the eval tree (a copy of the playing Runner); each run within REPLY.contendGap of the pick's score
+ * ranking is asked on the eval tree (a copy of the playing Runner); each run within CONTEND_GAP of the pick's score
  * (the pick's own server left out) is played on a copy, from the run's click to its end, by copies of the playing agents,
  * and its accesses are judged the same way (unit `<pool>:forced:*`).
  * Pools: batch g1, NRDB g1 (b4/deals-*.json) and human (tests/fixtures/human-games: the recorded moves replayed; the AI
@@ -683,13 +683,19 @@ function copyFields(from: any, to: any) {
 const isMain = (s: any) => !s.winner && S.core.actingSide(s) === 'runner' && s.activePlayer === 'runner' && !s.activeRun && !S.core.activePrompt(s) && (!s.priority || s.priority.holder === s.activePlayer);
 const hash = (a: number, b: number) => (Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 1, 0xc2b2ae35)) >>> 0;
 
+/**
+ * The forced runs' gap: REPLY.contendGap's value (4) at V3 (582afc2), so V3's measure reruns the same. REPLY.contendGap was
+ * deleted with the reply's contenders round (untangle U1d commit 2; Runner coordinator 2026-11-30 15:51Z).
+ */
+const CONTEND_GAP = 4;
+
 /** Rev 1 M2 (ii): the runs within the contend gap of the pick, each forced on a copy and followed to its end. */
 function forceContenders(pool: string, seed: number, s: any, took: any, agents: { runner: any; corp: any }) {
   const ranker = copyFields(agents.runner, E.createAgent('runner', 'normal'));
   const ranked: { action: any; score: number }[] = E.pricing.asSide('runner', () => ranker.rankMainActions(s));
   const key = (a: any) => JSON.stringify(a);
   const pick = ranked.find(r => key(r.action) === key(took))?.score ?? ranked[0]?.score ?? -Infinity;
-  const gap = E.reply.REPLY.contendGap;
+  const gap = CONTEND_GAP;
   const own = took?.type === 'INITIATE_RUN' ? took.targetServerId : null;
   const runs = ranked.filter(r => r.action.type === 'INITIATE_RUN' && Number.isFinite(r.score) && r.score >= pick - gap && r.action.targetServerId !== own);
   bump(`${pool}:forced:decisions`);

@@ -5,8 +5,9 @@
  * The contract (4.2): the worth reads only the question's constants and the end board's fields, so the walk's memo is
  * sound (every path quantity it reads is an end-board field, in the reading's key). Each quantity is priced once, on the
  * end board, by today's owner (`RULE-ONE-OWNER`), never per step:
- *   credits spent    spendCost on the question's board (what they are spent from), the pool, the hosted and the stealth
- *                    credits spent and the unknown ice's guessed credits in one call (S7); a gain at the credit slide
+ *   credits spent    spendCost on the question's board (what they are spent from), the pool spent and the unknown ice's
+ *                    guessed credits in one call (S7); a gain at the credit slide. R-146: the hosted and stealth credits
+ *                    spent, each card's at its own counterWorth (cardCredits.ts), with the counters
  *   clicks           runClick a click (the run's own when planning, and each click the line spends)
  *   cards lost       damageWorth for the cards damage and a plan's discards take (one call on the total), and
  *                    coreDamageWorth for each core damage (its hand size; SUB_RULES' core rule's form)
@@ -36,6 +37,7 @@ import { breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCos
 import type { RunOptions } from '../runs';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
+import { type CardPayer, cardSpendWorth, leftAfter, runPayers, takeRate } from './cardCredits';
 
 /** An end board (4.2's table), the fields the worth reads. */
 export interface EndBoard {
@@ -137,6 +139,22 @@ export function damageMark(state: GameState, cards: number, clicks: number, lost
   const n = cards + lost;
   return n > 0 ? damageWorth(drawBackBoard(state, clicks), n, state.activePlayer === 'runner', state.runner.grip.length + lost) : 0;
 }
+/** The question's card-credit payers (cardCredits.ts runPayers), once per board. */
+const payersOf = (state: GameState): CardPayer[] => memo(state, 'walkRunPayers', () => runPayers(state));
+
+/**
+ * R-146: the purse's parts for the card credits an end board left (`e.hosted`, `e.stealth`): the fund with the credits
+ * that vanish as the run ends, and each kept credit's worth in the engine's order (runs.ts BreachPurse.keptRates). A part
+ * of the end board's sums no payer holds is kept at the default rate (cardCredits.ts cardTakes).
+ */
+function leftPurse(state: GameState, first: { hosted: number; stealth: number }, e: EndBoard): { fund: number; keptRates: number[] } {
+  const left = leftAfter(afterEncounter(state), payersOf(state), first.hosted - e.hosted, first.stealth - e.stealth);
+  const kept = e.hosted + e.stealth - Math.min(left.vanishing, e.hosted + e.stealth);
+  const rates = left.rates.slice(0, kept);
+  while (rates.length < kept) rates.push(takeRate(state, { card: null, kept: true }));
+  return { fund: e.fund + (e.hosted + e.stealth - kept), keptRates: rates };
+}
+
 function afterEncounter(state: GameState): GameState {
   const run = state.activeRun;
   if (!run || (!Object.keys(run.encounter?.boosts ?? {}).length && !Object.keys(run.runBoosts ?? {}).length)) return state;
@@ -224,20 +242,23 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
     // Rev 1 S2: the access reads the end board's purse (the pool and run-only credits the line left, its clicks), so the
     // line's spend is charged once, here in the worth, not again by accessCredits' per-ice subtraction. V3 (Rev 1 S3): the
     // fund apart, the run-only credits that vanish as the run ends and so cost nothing when they pay (runs.ts purseSpend)
-    const purse = { pool, runOnly: e.fund + e.hosted + e.stealth, fund: e.fund, clicks: e.clicks };
+    // R-146 (S5): the card credits the line left, in the engine's order: those that vanish with the run join the fund
+    // (free, as V3's purse prices the fund), the rest each at its card's counterWorth (cardCredits.ts)
+    const purse = { pool, runOnly: e.fund + e.hosted + e.stealth, clicks: e.clicks, ...leftPurse(state, first, e) };
     breach = serverValue(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }, e.grip) - extra.cost;
     breach += (options.successBonus ?? 0) + (gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained);
     if (breachKey !== undefined) breaches!.set(breachKey, breach);
   }
-  // Credits: the pool (from the walk's start, `pool0`: the pool less what is kept back for the unknown ice), hosted and
-  // stealth credits the line spent, and the unknown ice's guessed credits, in one call
-  const spent = pool0 - e.pool + (first.hosted - e.hosted) + (first.stealth - e.stealth) + outside.credits;
+  // Credits: the pool (from the walk's start, `pool0`: the pool less what is kept back for the unknown ice) and the unknown
+  // ice's guessed credits, in one call. R-146 (S5, ruling 15:10Z): the hosted and stealth credits the line spent are not on
+  // the pool's slide: each card's at its own counterWorth, priced with the counters below (cardCredits.ts)
+  const spent = pool0 - e.pool + outside.credits;
   const money = spent >= 0 ? spendCost(state, spent) : -creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent } }, -spent);
   const clicks = runClick(state) * ((q.entry.kind === 'start' ? 1 : 0) + q.clicks - e.clicks);
   const cards = e.damage + e.discard;
   const damage = damageMark(state, cards, e.clicks, lost) + (e.core > 0 ? e.core * coreDamageWorth(state) : 0);
   const tags = e.tags > first.tags ? (e.tags - first.tags) * tagCost(state) : 0;
-  let counters = 0;
+  let counters = cardSpendWorth(afterEncounter(state), payersOf(state), first.hosted - e.hosted, first.stealth - e.stealth);
   for (let i = 0; i < rig.length; i++) {
     const v = first.virus[i] - e.virus[i];
     const p = first.power[i] - e.power[i];

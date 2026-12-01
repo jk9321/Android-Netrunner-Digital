@@ -1,7 +1,7 @@
 import type { CardInstance, GameState } from '../../core';
 import { counters } from '../../core/engine/cardEffects';
-import { runCreditKind } from '../walk/runCredits';
-import { runClick, spendCost, type RunOptions } from '../runs';
+import { runClick, type RunOptions } from '../runs';
+import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
 import { rezzedOn } from './walkWorth';
 
@@ -107,34 +107,25 @@ export function shortfall(state: GameState, server: string, cap = MAX_POOL): num
 
 /**
  * CP1 fix round F3 (audit AI-W2-OUTCOME-HOSTED-FREE; ruling 2026-11-30 10:22Z): the credits the line spent from cards come
- * off the cards that held them, as the walk's first state counts them (walk/runCredits.ts runCreditKind, the gathering's
- * own filter): `stealth` from stealth cards, `hosted` from the other cards whose hosted credits pay during runs, each in
- * rig order (programs,
- * hardware, resources; which card of a kind pays first is the engine's split, not the walk's, so the order is a choice
- * that keeps the sum). Unlike a run event's fund (it does not outlive the run, 10.6.3b), they stay on the board, so the
- * board carries them and the playout's leaf prices them. Returns the rig and what could not be taken off (a card the walk
+ * off the cards that held them. R-146 (ruling 15:10Z): which cards, and in which order, is cardCredits.ts cardTakes' (the
+ * engine's order, the one the walk's money part prices), so the board the leaf prices and the worth's card part agree card
+ * by card. Unlike a run event's fund (it does not outlive the run, 10.6.3b), they stay on the board, so the board carries
+ * them and the playout's leaf prices them. Returns the rig and the takes that could not be written (a kept card the walk
  * counted that `onto` does not hold).
  */
-function spendFromCards(rig: CardInstance[][], hosted: number, stealth: number): { rig: CardInstance[][]; left: number } {
-  let h = Math.max(0, hosted);
-  let st = Math.max(0, stealth);
+function spendFromCards(rig: CardInstance[][], takes: CardTake[]): { rig: CardInstance[][]; unwritten: CardTake[] } {
+  const want = new Map<string, number>();
+  for (const t of takes) if (t.card && t.kept) want.set(t.card.instanceId, (want.get(t.card.instanceId) ?? 0) + t.n);
+  const done = new Set<string>();
   const out = rig.map(list =>
     list.map(c => {
-      const have = counters(c, 'credit');
-      if (have <= 0 || (h <= 0 && st <= 0)) return c;
-      const kind = runCreditKind(c);
-      let n = 0;
-      if (kind === 'stealth') {
-        n = Math.min(have, st);
-        st -= n;
-      } else if (kind === 'hosted') {
-        n = Math.min(have, h);
-        h -= n;
-      }
-      return n > 0 ? { ...c, tokens: { ...c.tokens, credit: have - n } } : c;
+      const n = Math.min(want.get(c.instanceId) ?? 0, counters(c, 'credit'));
+      if (!want.has(c.instanceId)) return c;
+      done.add(c.instanceId);
+      return n > 0 ? { ...c, tokens: { ...c.tokens, credit: counters(c, 'credit') - n } } : c;
     }),
   );
-  return { rig: out, left: h + st };
+  return { rig: out, unwritten: takes.filter(t => t.kept && (!t.card || !done.has(t.card.instanceId))) };
 }
 
 /**
@@ -152,13 +143,13 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   if (a.refused || !a.end || !a.parts || a.startClicks === undefined || !Number.isFinite(a.worth)) return null;
   const e = a.end;
   const p = a.parts;
-  // The money part is the pool's, the cards' and the unknown ice's credits in one spendCost (walkWorth.ts endParts); the
-  // board carries the pool's and the cards' (F3), so the worth gives it back, less what the cards could not carry
+  // The money part is the pool's and the unknown ice's credits (walkWorth.ts endParts), the cards' credits are priced with
+  // the counters, each at its card's counterWorth (R-146); the board carries the pool's and the cards' (F3), so the worth
+  // gives both back, less the cards' part the board could not carry
   const fromCards = a.startCards ? { hosted: a.startCards.hosted - a.end.hosted, stealth: a.startCards.stealth - a.end.stealth } : { hosted: 0, stealth: 0 };
   const r0 = onto.runner;
-  const cards = spendFromCards([r0.rig.programs, r0.rig.hardware, r0.rig.resources], fromCards.hosted, fromCards.stealth);
-  const total = fromCards.hosted + fromCards.stealth + state.runner.credits - a.end.pool;
-  const unwritten = cards.left > 0 && total > 0 ? spendCost(state, total) - spendCost(state, Math.max(0, total - cards.left)) : 0;
+  const cards = spendFromCards([r0.rig.programs, r0.rig.hardware, r0.rig.resources], cardTakes(runPayers(state), fromCards.hosted, fromCards.stealth));
+  const unwritten = cards.unwritten.reduce((n, t) => n + t.n * takeRate(state, t), 0);
   // V8 (rev 1, red team S3): the Corp's credits are on the board too (below), priced by the leaf's sideCreditValue
   const worth = a.worth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + p.corpMoney;
   const [programs, hardware, resources] = cards.rig;

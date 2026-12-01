@@ -23,11 +23,10 @@ export const HOOKS: Patch[] = [
   ['ai/corp/core.ts', '    return chosen;\n  };', `    ${G}.__u0h?.choose?.(ctx.counted, { decided, turnStart, la: !!ctx.lookahead, lineFirst, money, planned, ranked, chosen, tf: false });\n    return chosen;\n  };`],
   ['ai/corp/core.ts', '    if (!keepsScore(view, picked, score)) picked = score.first;', `    ${G}.__u0h?.top?.(ctx.counted, 'scoreNow', { kept: keepsScore(view, picked, score), action: keepsScore(view, picked, score) ? picked : score.first });\n    if (!keepsScore(view, picked, score)) picked = score.first;`],
   ['ai/corp/core.ts', '  const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));', `  const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));\n  ${G}.__u0h?.top?.(ctx.counted, 'two', two);`],
-  // The planner: plan memory, too few candidates, the scored candidates (after contenders), the contenders' top two
+  // The planner: plan memory, too few candidates, the scored candidates (untangle U1d: valued from the reply budget's samples)
   ['ai/turnPlanner.ts', '    memory.line.shift();', `    memory.line.shift();\n    ${G}.__u0h?.plan?.(side, 'memHit');`],
   ['ai/turnPlanner.ts', '  if (candidates.length <= 1 || clicksOf(state, side) <= 0) return null;', `  if (candidates.length <= 1 || clicksOf(state, side) <= 0) {\n    ${G}.__u0h?.plan?.(side, 'few');\n    return null;\n  }\n  ${G}.__u0h?.plan?.(side, 'ran');`],
-  ['ai/turnPlanner.ts', '    if (side === \'corp\' && plan().replyContenders && ai.reply && sampledReply()) best = contenders(scored, side, synergy) ?? best;', `    if (side === 'corp' && plan().replyContenders && ai.reply && sampledReply()) best = contenders(scored, side, synergy) ?? best;\n    ${G}.__u0h?.scored?.(side, state, root, scored, best);`],
-  ['ai/turnPlanner.ts', '  note(d => d.onClose?.(', `  ${G}.__u0h?.close?.(top, pick);\n  note(d => d.onClose?.(`],
+  ['ai/turnPlanner.ts', '    for (const x of scored) if (!best || x.value > best.value) best = { action: x.action, value: x.value, line: x.line };', `    for (const x of scored) if (!best || x.value > best.value) best = { action: x.action, value: x.value, line: x.line };\n    ${G}.__u0h?.scored?.(side, state, root, scored, best);`],
   // The reply's samples: start, each step (runs on HQ), and the value
   ['ai/runnerReply.ts', '      let runnerTurn = false;', `      let runnerTurn = false;\n      ${G}.__u0h?.sampleStart?.(end, k);`],
   ['ai/runnerReply.ts', '          if (s.activeRun) ran.add(s.activeRun.server);', `          if (s.activeRun) ran.add(s.activeRun.server);\n          if (s.activeRun) ${G}.__u0h?.replyRun?.(s);`],
@@ -47,9 +46,12 @@ export const TIMED: [string, string, 'fn' | 'const'][] = [
   ['ai/incomeLine.ts', 'moneyPick', 'fn'],
   ['ai/turnPlanner.ts', 'planTurn', 'fn'],
   ['ai/turnPlanner.ts', 'playout', 'fn'],
-  ['ai/turnPlanner.ts', 'contenders', 'fn'],
+  // Untangle U1d: the planner's own lines play to the reply's edge (playLine) and replyRounds' closures ask the reply
+  // hook, which calls replySampled (runnerReply is its mean, for the callers with no budget)
+  ['ai/turnPlanner.ts', 'playLine', 'fn'],
   ['ai/turnPlanner.ts', 'leafValue', 'fn'],
   ['ai/runnerReply.ts', 'runnerReply', 'fn'],
+  ['ai/runnerReply.ts', 'replySampled', 'fn'],
   ['ai/evaluate.ts', 'evaluate', 'fn'],
   ['ai/runner/runLine.ts', 'runLine', 'fn'],
   ['ai/runner/inRun.ts', 'walkRunAction', 'fn'],
@@ -64,51 +66,34 @@ export const WALK_COUNTERS: Patch[] = [
 ];
 
 // ------------------------------------------------------------------------------------------------ arms (u-arms.ts)
-/** The reply reading the walk at every run decision (W2's variant C; R2.2: the reply that will ship). Since untangle U1c
- * (beta 29fbe00: runner/callers.ts and the fenced path deleted) this is the tip's own reply, so C patches nothing. */
+/** The reply reading the walk at every run decision (W2's variant C): beta since untangle U1c (the caller table deleted), so no patch. */
 const C: Patch[] = [];
 /** Salted reply seeds: every reply sample dealt from another index (the reply's deals only; the Corp's own view is unchanged). */
-const SALT: Patch[] = [['ai/runnerReply.ts', '        guessHidden(end, k),', '        guessHidden(end, k + 7919),']];
+const SALT: Patch[] = [['ai/runnerReply.ts', '        guessHidden(end, k, call.redeal),', '        guessHidden(end, k + 7919, call.redeal),']];
+/** The reply budget's per-line count (untangle U1d: REPLY.samples, read by replyBudget when the decision builds it). */
 const samples = (n: number): Patch => ['ai/runnerReply.ts', '  samples: 2,', `  samples: ${n},`];
-const NO_GAP: Patch = ['ai/runnerReply.ts', '  contendGap: 4,', '  contendGap: Infinity,'];
-/** plan.replyContenders is OFF on the tip (synergy.ts, since 2026-11-08): today's reply is REPLY.samples a line, no extra samples. */
-const CONTENDERS_ON: Patch = ['ai/synergy.ts', '    replyContenders: false,', '    replyContenders: true,'];
-/** Round-based allocation: contenders (switched on) replaced by the script's allocator (globalThis.__u0alloc_<arm>), round 1 one sample each. */
-const rounds = (arm: string): Patch[] => [
-  samples(1),
-  CONTENDERS_ON,
-  [
-    'ai/turnPlanner.ts',
-    'function contenders<T extends { action: GameAction; value: number; line: Line; ends: Ends }>(scored: T[], side: SideCode, synergy: boolean): T | null {',
-    `function contenders<T extends { action: GameAction; value: number; line: Line; ends: Ends }>(scored: T[], side: SideCode, synergy: boolean): T | null {\n  const __alloc = ${G}.__u0alloc_${arm};\n  if (__alloc) return __alloc(scored, synergy, (s: GameState, leaf: (s: GameState) => number, from: number, count: number) => runnerReply(s, synergy, leaf, { from, count }), (r: T) => lineLeaf(side, r.ends.seen));`,
-  ],
-];
-/** F138: the cards a planner line drew (root R&D now in HQ) dealt with R&D in each reply sample (guessHidden). */
-const F138: Patch[] = [
-  ['ai/turnPlanner.ts', "    const root = side === 'corp' ? corpDecisionView(state) : runnerDecisionView(state, ai.known);", `    const root = side === 'corp' ? corpDecisionView(state) : runnerDecisionView(state, ai.known);\n    if (side === 'corp') ${G}.__u0f138root = { seed: decisionSeed, ids: new Set(root.corp.rd.map(c => c.instanceId)) };`],
+/**
+ * Untangle U1d commit 3 (F138 built; U0's F138 arm retired): the class marks and the arm without it (u1d-class.ts).
+ * CLASS: `__u1dSet` when a reply call carries a non-empty set of re-dealable draws, `__u1dClass` when a reply sample
+ * accesses one of them in HQ (with NO_F138 the card is the playout's own draw: the old leak). The access is read from the
+ * sample's own new log entries, which the tree's accessCard tags with the card's id: a run that ends inside one step
+ * leaves no activeRun to read, and a board built during the agent's think (builtBoard) shares those entries.
+ */
+const CLASS: Patch[] = [
+  ['ai/runnerReply.ts', '  const range = call.range ??', `  if (call.redeal?.size) ${G}.__u1dSet = true;\n  const range = call.range ??`],
+  ['ai/runnerReply.ts', '      let runnerTurn = false;', '      let runnerTurn = false;\n      const u1dLog0 = gr.state.log.length;'],
   [
     'ai/runnerReply.ts',
-    '  const rd = shuffleRdKeeping(rng, [...state.corp.rd], fixed, common);\n',
-    `  let rd = shuffleRdKeeping(rng, [...state.corp.rd], fixed, common);
-  const __r = ${G}.__u0f138root;
-  const __root: Set<string> | undefined = k < HIDDEN_DRAWN_K && __r && __r.seed === currentDecisionSeed() ? __r.ids : undefined;
-  const __drawn = __root ? state.corp.hq.filter(c => __root.has(c.instanceId)) : [];
-  let __hq = state.corp.hq;
-  if (__drawn.length) {
-    // the drawn cards and R&D's loose places are one pool; the drawn slots of HQ take the pool's first cards
-    const loose = rd.filter((_, i) => !fixed.has(i));
-    const pool = shuffleInPlace(rng, order([...__drawn, ...loose]));
-    const into = new Map(__drawn.map((c, i) => [c.instanceId, pool[i]]));
-    __hq = state.corp.hq.map(c => into.get(c.instanceId) ?? c);
-    const rest = pool.slice(__drawn.length);
-    rd = rd.map((c, i) => (fixed.has(i) ? c : rest.shift()!));
-    ${G}.__u0f138n = (${G}.__u0f138n ?? 0) + 1;
-  }
-`,
+    '          if (s.activeRun) ran.add(s.activeRun.server);',
+    `          if (s.activeRun) ran.add(s.activeRun.server);\n          if (call.redeal) for (let j = u1dLog0; j < s.log.length; j++) if (call.redeal.has(${G}.__u1dAcc?.get(s.log[j]))) ${G}.__u1dClass = true;`,
   ],
-  ['ai/runnerReply.ts', '  return { ...state, rng: createRng(rng.state), runner: { ...state.runner, grip, stack }, corp: { ...state.corp, rd, rdKnownToRunner } };', '  return { ...state, rng: createRng(rng.state), runner: { ...state.runner, grip, stack }, corp: { ...state.corp, hq: __hq, rd, rdKnownToRunner } };'],
-  ['ai/runnerReply.ts', 'export const REPLY = {', 'const HIDDEN_DRAWN_K = 4096; // turnPlanner.ts HIDDEN_DRAW_SAMPLE: the Corp\'s own view is not a reply sample\nexport const REPLY = {'],
+  [
+    'core/engine/actions/run.ts',
+    "  addLog(state, 'runner', `Runner accessed ${def.title}.`, card.cardCode, 'access', secret);",
+    "  addLog(state, 'runner', `Runner accessed ${def.title}.`, card.cardCode, 'access', secret);\n  if (where === 'hq') ((globalThis as any).__u1dAcc ??= new WeakMap()).set(state.log[state.log.length - 1], card.instanceId);",
+  ],
 ];
+const NO_F138: Patch[] = [['ai/runnerReply.ts', '  const back = redeal?.size ? state.corp.hq.filter(c => redeal.has(c.instanceId)) : [];', '  const back: CardInstance[] = [];']];
 
 export const ARMS: Record<string, Patch[]> = {
   Bp: [],
@@ -131,19 +116,17 @@ export const ARMS: Record<string, Patch[]> = {
     ],
   ],
   noPass: [['ai/corpAI.ts', 'intake: (open, k) => plannerIntake(open, k, pass.swap)', 'intake: (open, k) => plannerIntake(open, k)']],
-  F138,
+  // U1d commit 3's class run (u1d-class.ts): Bp is the tip with F138; noF138 is commit 2's play, with the class marks
+  F138on: CLASS,
+  noF138: [...CLASS, ...NO_F138],
+  noF138s: [...CLASS, ...NO_F138, ...SALT],
   // L-43's curve on arm C (count 4)
   C4: [...C, samples(4)],
   C4s: [...C, samples(4), ...SALT],
   C8: [...C, samples(8)],
   C8s: [...C, samples(8), ...SALT],
-  // contenders on with no gap: the best two always get REPLY.extra (2) more samples (today's 2L plus 4)
-  NG: [...C, CONTENDERS_ON, NO_GAP],
-  NGs: [...C, CONTENDERS_ON, NO_GAP, ...SALT],
-  R1: [...C, ...rounds('R1')],
-  R1s: [...C, ...rounds('R1s'), ...SALT],
-  R2: [...C, ...rounds('R2')],
-  R2s: [...C, ...rounds('R2s'), ...SALT],
+  // NG, R1, R2 (count 4: contenders with no gap, round-based allocations) went with contenders (untangle U1d commit 2); a
+  // later allocation is a ReplyBudget policy (runnerReply.ts)
 };
 
 // ------------------------------------------------------------------------------------------------ building a tree

@@ -34,21 +34,51 @@ export const REPLY = {
   samples: 2,
   /** Steps in one Runner turn (a safety net). */
   maxSteps: 300,
-  /** plan.replyContenders: the samples the planner's two best candidates get on top of the first `samples`. */
-  extra: 2,
-  /**
-   * plan.replyContenders: the extra samples are played only when the best two candidates are closer than this. At Jeff's
-   * positions (human-agreement --noise, 2026-11-08) one candidate's two reply samples differ by a median 7.06 and the
-   * best two candidates by a median 2.45: a gap under 4 is well inside one sample's noise, a wider one is left to the
-   * first samples, which keeps the time per decision nearer the base.
-   */
-  contendGap: 4,
 };
 
 /** Which samples a reply plays: guessHidden deals `from` .. `from + count - 1`. */
 export interface ReplyRange { from: number; count: number }
 
-/** Whether the Corp planner's reply is this sampled Runner turn (corpAI.ts plan: plan.runnerReply). plan.replyContenders plays extra samples only then. */
+/** A reply's samples (untangle U1d): their mean, each sample's value in deal order, and the engine steps they took (`work`). */
+export interface ReplyResult { mean: number; values: number[]; work: number }
+
+/**
+ * What one reply call plays (untangle U1d, the reply hook's input): its samples (the default range when left out), and
+ * `redeal` (commit 3, F138): the line's unseen draws, which each sample deals again with R&D (guessHidden).
+ */
+export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string> }
+
+/** One line's reply so far, its bonus left out (added once at the end): the sum and count of its samples, their values, their work. */
+export interface ReplyLine { sum: number; n: number; values: number[]; work: number }
+
+/** One ask of a budget's round: `count` more samples for line `line` (its index in the lines), dealt from sample `from`. */
+export interface ReplyAsk { line: number; from: number; count: number }
+
+/**
+ * The reply budget (untangle U1d; plan section 8's root allocation dial): the one owner of how many Runner-reply samples
+ * the Corp planner's lines get. A policy, asked with every line's samples so far, the samples spent in the decision, and
+ * `open` (more lines may still come: it is asked as each line is played, then until it is done once all are in): it
+ * returns the asks to play now, or null for none. A line it never gives a sample is scored by its leaf, without a reply
+ * (turnPlanner.ts replyRounds; a reply is never called with 0 samples). A later policy may wait for `open` false and give
+ * the leaders more from their `n` onward, or stop on a node total read from `work`.
+ */
+export interface ReplyBudget { next(lines: readonly ReplyLine[], spent: number, open: boolean): ReplyAsk[] | null }
+
+/**
+ * Today's budget (untangle U1d commit 1, Jeff 2026-11-30 15:35Z: 2 a line until the level-ups): one round, every line
+ * `perLine` samples from sample 0, as soon as it is played. `perLine` is read when the budget is built, inside the planner's decision frame:
+ * REPLY.samples (set at run time by head-to-head's REPLY_SAMPLES), THINK.samples under plan.oracle.think.
+ */
+export function replyBudget(perLine = replySamples(REPLY.samples)): ReplyBudget {
+  return {
+    next: lines => {
+      const asks = lines.flatMap((l, line) => (l.n < perLine ? [{ line, from: l.n, count: perLine - l.n }] : []));
+      return asks.length ? asks : null;
+    },
+  };
+}
+
+/** Whether the Corp planner's reply is this sampled Runner turn (corpAI.ts plan: plan.runnerReply). auditSearch's noise probe re-samples only then. */
 export function sampledReply(): boolean {
   return !!plan().runnerReply;
 }
@@ -126,7 +156,7 @@ function dealFor(state: GameState, k: number) {
  * own deal as well as its own line; now all candidates of a decision see the same guessed grip, stack and R&D order. Nothing
  * new is read: the same cards are hidden, only which guess is drawn changes.
  */
-export function guessHidden(state: GameState, k: number): GameState {
+export function guessHidden(state: GameState, k: number, redeal?: ReadonlySet<string>): GameState {
   const { rng, order, common } = dealFor(state, k);
   // plan.keepKnownHand (Gemini audit, 2026-11-01): grip cards the Corp has seen (MuslihaT, Mutual Favor) stay where they are
   const known = corpSeenGrip(state, 'reply'); // plan.oracle.grip: the whole grip
@@ -137,9 +167,17 @@ export function guessHidden(state: GameState, k: number): GameState {
   // plan.oracle.rd: the Corp knows its R&D order, so its guess keeps it; otherwise the places the Corp knows stay put
   if (corpKnowsRd()) return { ...state, rng: createRng(rng.state), runner: { ...state.runner, grip, stack }, corp: { ...state.corp, rd: [...state.corp.rd] } };
   const fixed = corpKnownRdSlots(state);
-  const rd = shuffleRdKeeping(rng, [...state.corp.rd], fixed, common);
+  // Untangle U1d commit 3 (F138; rules 10.2.2a, 4.2.3): a planner line's unseen draws (`redeal`, turnPlanner.ts redealOf)
+  // go back on top of R&D before its one shuffle and are dealt from the top again, as a draw is: each sample sees a guess
+  // of what the line drew, not the playout's one deal. No extra randomness: with plannerSeed, R&D is then the cards a
+  // line that drew nothing shuffles, so the common deal holds. Only cards still in HQ are dealt again
+  const back = redeal?.size ? state.corp.hq.filter(c => redeal.has(c.instanceId)) : [];
+  const dealt = shuffleRdKeeping(rng, [...back, ...state.corp.rd], back.length ? new Set([...fixed].map(i => i + back.length)) : fixed, common);
+  const drew = dealt.slice(0, back.length);
+  const rd = dealt.slice(back.length);
+  const hq = back.length ? state.corp.hq.map(c => (redeal!.has(c.instanceId) ? drew.shift()! : c)) : state.corp.hq;
   const rdKnownToRunner = runnerRdMemoryOnDeal(state, rd, fixed, () => nextFloat(rng));
-  return { ...state, rng: createRng(rng.state), runner: { ...state.runner, grip, stack }, corp: { ...state.corp, rd, rdKnownToRunner } };
+  return { ...state, rng: createRng(rng.state), runner: { ...state.runner, grip, stack }, corp: { ...state.corp, hq, rd, rdKnownToRunner } };
 }
 
 /**
@@ -346,16 +384,26 @@ function openAgendaLoss(state: GameState, ids: string[]): number {
   return loss;
 }
 
-/** Plays the Runner's next turn from the end of a Corp turn; the average of `leaf` over the samples (`range`: plan.replyContenders' extra ones). */
-export function runnerReply(end: GameState, synergy: boolean, leaf: (state: GameState) => number, range: ReplyRange = { from: 0, count: replySamples(REPLY.samples) /* plan.oracle.think: more samples */ }): number {
+/** Plays the Runner's next turn from the end of a Corp turn; the average of `leaf` over the samples (replySampled's mean). */
+export function runnerReply(end: GameState, synergy: boolean, leaf: (state: GameState) => number, range?: ReplyRange, redeal?: ReadonlySet<string>): number {
+  return replySampled(end, synergy, leaf, { range, redeal }).mean;
+}
+
+/**
+ * The Runner's next turn played from the end of a Corp turn, `call.range`'s samples (default: from 0, REPLY.samples a
+ * line, THINK.samples under plan.oracle.think, read at call time), each scored by `leaf`: their mean and values.
+ */
+export function replySampled(end: GameState, synergy: boolean, leaf: (state: GameState) => number, call: ReplyCall = {}): ReplyResult {
+  const range = call.range ?? { from: 0, count: replySamples(REPLY.samples) /* plan.oracle.think: more samples */ };
   let total = 0;
+  let work = 0;
   const values: number[] = [];
   let rootBoard: number | undefined; // the reply root's board, read once, only when a sample ends the game
   const undoReply = inReply();
   try {
     for (let k = range.from; k < range.from + range.count; k++) {
       const gr = new GameRunner(
-        guessHidden(end, k),
+        guessHidden(end, k, call.redeal),
         { corp: new HeuristicCorpAI({ synergy, planner: false }), runner: new HeuristicRunnerAI({ synergy, planner: false }) },
         true,
       );
@@ -365,6 +413,7 @@ export function runnerReply(end: GameState, synergy: boolean, leaf: (state: Game
       const ran = new Set<string>();
       try {
         for (let i = 0; i < REPLY.maxSteps && !gr.state.winner; i++) {
+          work++;
           if (!gr.step()) break;
           const s = gr.state;
           if (s.activeRun) ran.add(s.activeRun.server);
@@ -395,5 +444,5 @@ export function runnerReply(end: GameState, synergy: boolean, leaf: (state: Game
     undoReply();
   }
   note(d => d.onReplySamples?.(values));
-  return total / range.count;
+  return { mean: total / range.count, values, work };
 }

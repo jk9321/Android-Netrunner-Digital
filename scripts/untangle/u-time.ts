@@ -6,10 +6,11 @@
  * of logic changes) plays each deal by GameRunner (RULE-SCRIPT-RULES). Every main-phase decision of the playing Corp is
  * a record (`kind: 'dec'`):
  *  - `t`: per stage key [inclusive ms of its outermost calls, self ms, calls]. A key is `<region path>/<name>`, the region
- *    path being the regions open around the call (rank, lineAsk, planTurn, playout, runnerReply, contenders), so
+ *    path being the regions open around the call (rank, lineAsk, planTurn, playout, playLine, runnerReply, replySampled;
+ *    contenders before untangle U1d), so
  *    `rank/place` is the ladder's placement at the decision's own ranking and `planTurn>playout>rank/place` a playout's.
- *    Timed: decideIn, lineAsk, place, twoTurn, winNowAction, scoreNowPlan, planTurn, playout, contenders,
- *    leafValue, runnerReply, evaluate, runLine, walkRunAction, serverHold, and by prototype rank (rankMainActions),
+ *    Timed: decideIn, lineAsk, place, twoTurn, winNowAction, scoreNowPlan, moneyPick, planTurn, playout, playLine,
+ *    leafValue, runnerReply, replySampled, evaluate, runLine, walkRunAction, serverHold, and by prototype rank (rankMainActions),
  *    corpAgent and runnerAgent (chooseAction).
  *  - `c`: counters by region: walkQ (walk questions: a Traversal built), walkN (walk node visits: approach, encounter,
  *    breach). evaluate's calls are its `t` rows.
@@ -49,7 +50,8 @@ const started = Date.now();
 const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
 const now = () => performance.now();
 const DECK_POOL = [...ALL_DECKS, ...NRDB_TEST_DECKS];
-const REGIONS = new Set(['rank', 'lineAsk', 'planTurn', 'playout', 'runnerReply', 'contenders']);
+// Untangle U1d: the planner's own lines are playLine then replyRounds' replySampled (playout and runnerReply stay for the callers with no budget)
+const REGIONS = new Set(['rank', 'lineAsk', 'planTurn', 'playout', 'playLine', 'runnerReply', 'replySampled']);
 
 type Sample = { ms: number; dec: number; inRun: number; walkRun: number; runLine: number; hq: boolean; hqDrawn: boolean; v?: number; rep: boolean };
 type LineRec = { drawn: string[]; samples: Sample[] };
@@ -83,9 +85,9 @@ const keyOf = (name: string) => {
   if (k === undefined) m.set(name, (k = rk ? `${rk}/${name}` : name));
   return k;
 };
-const inReply = () => regions.includes('runnerReply');
+const inReply = () => regions.includes('runnerReply') || regions.includes('replySampled');
 /** Inside the deciding Corp's own planner (its planTurn, not a playout's or a reply's; planTurn runs inside lineAsk's choose). */
-const ownPlan = () => regions.includes('planTurn') && !regions.includes('playout') && !inReply();
+const ownPlan = () => regions.includes('planTurn') && !regions.includes('playout') && !regions.includes('playLine') && !inReply();
 
 function timer(name: string, f: (...a: any[]) => any, a: any[]) {
   const d = D;
@@ -93,7 +95,7 @@ function timer(name: string, f: (...a: any[]) => any, a: any[]) {
   const k = keyOf(name);
   const outer = !depth[k];
   depth[k] = (depth[k] ?? 0) + 1;
-  if (name === 'playout' && !d.rootRd && a[0]?.corp) d.rootRd = new Set(a[0].corp.rd.map((c: any) => c.instanceId));
+  if ((name === 'playout' || name === 'playLine') && !d.rootRd && a[0]?.corp) d.rootRd = new Set(a[0].corp.rd.map((c: any) => c.instanceId));
   if (d.cur && inReply()) {
     if (name === 'walkRunAction') d.cur.walkRun++;
     else if (name === 'runLine') d.cur.runLine++;
@@ -105,13 +107,15 @@ function timer(name: string, f: (...a: any[]) => any, a: any[]) {
   }
   const frame = { child: 0, o0: ovh };
   stack.push(frame);
-  if (name === 'playout') d.ends.push(a[5]);
+  if (name === 'playout' || name === 'playLine') d.ends.push(a[5]);
   const t0 = now();
   try {
     return f(...a);
   } finally {
     const ms = now() - t0 - (ovh - frame.o0);
-    if (name === 'playout') d.ends.pop();
+    if (name === 'playout' || name === 'playLine') d.ends.pop();
+    // U1d: a planner line's reply comes after its playLine closed: its end board's seen is kept here for the sample keys
+    if (name === 'playLine' && a[5]?.state && !d.seenOf.has(a[5].state)) d.seenOf.set(a[5].state, [...(a[5].seen ?? [])]);
     stack.pop();
     if (region) {
       regions.pop();

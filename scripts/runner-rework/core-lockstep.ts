@@ -368,7 +368,7 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
     if (bf) for (const k of bf) fires[k] = (fires[k] ?? 0) + 1;
     if (FOLLOW && more.base && more.branch && more.control && !vc.length && vb.length) {
       const samePick = key(g.base.last) === key(g.branch.last);
-      changed.push({ step: i, T: s.turnNumber, side: dec?.side, kind: dec?.kind, cols: vb, dob: dobAt(s), ...(FIRES ? { fires: { base: bf ?? [], branch: firesOf.get(res.branch) ?? [] }, plan: { branch: planOf.get(res.branch)?.kind ?? null, baseInK: planOf.get(res.branch)?.cands.includes(key(g.base.last)) ?? null } } : {}), ...(samePick ? {} : { picks: { base: key(g.base.last).slice(0, 160), branch: key(g.branch.last).slice(0, 160) }, tops: { base: topOf.get(res.base)?.slice(0, 160), branch: topOf.get(res.branch)?.slice(0, 160) } }) });
+      changed.push({ step: i, T: s.turnNumber, side: dec?.side, kind: dec?.kind, src: (T.base.core.activePrompt(s) as any)?.source?.cardCode, cols: vb, dob: dobAt(s), ...(FIRES ? { fires: { base: bf ?? [], branch: firesOf.get(res.branch) ?? [] }, plan: { branch: planOf.get(res.branch)?.kind ?? null, baseInK: planOf.get(res.branch)?.cands.includes(key(g.base.last)) ?? null } } : {}), ...(samePick ? {} : { picks: { base: key(g.base.last).slice(0, 160), branch: key(g.branch.last).slice(0, 160) }, tops: { base: topOf.get(res.base)?.slice(0, 160), branch: topOf.get(res.branch)?.slice(0, 160) } }) });
       if (!samePick) {
         g.branch.state = T.branch.core.executeAction(prevBranch, g.base.last);
         g.branch.last = g.base.last;

@@ -3,7 +3,7 @@ import { Agent, FreeActionGuard, ScoredAction } from './agent';
 import { asSide } from './synergy';
 import { inDecision } from './handValues';
 import { PlanMemory, corpDecisionView, dominated, planTurn, plannerOn, promptCardsInPlace } from './turnPlanner';
-import { runnerReply } from './runnerReply';
+import { type ReplyCall, replySampled } from './runnerReply';
 import { decideRez, perfectRecallTarget } from './corp/rez';
 import { holdingRezIds, rezMoney } from './corp/rezMoney';
 import { runStands } from './corp/hold';
@@ -69,7 +69,7 @@ export class HeuristicCorpAI implements Agent {
   /** The whole-turn planner's pick (plan.turnPlanner), its playouts by a fresh copy of this AI, each on its own copy of this Corp's held line (A1, playoutLine). */
   private plan(state: GameState, ranked: ScoredAction[]): GameAction | null {
     const rollout = new HeuristicCorpAI({ synergy: this.synergy, planner: false });
-    const reply = plan().runnerReply ? (s: GameState, leaf: (s: GameState) => number) => runnerReply(s, this.synergy, leaf) : undefined;
+    const reply = plan().runnerReply ? (s: GameState, leaf: (s: GameState) => number, call?: ReplyCall) => replySampled(s, this.synergy, leaf, call) : undefined;
     // F136 (ruling-phase-a rev 2): a dead purge in the intake gives its place to the pass (corp/candidates.ts purgePass)
     const pass = purgePass(state, ranked, dominated);
     const line = () => pass.line(playoutLine(structuredClone(this.memory.heldLine), (s, held) => rollout.rankMainActions(s, undefined, held)));

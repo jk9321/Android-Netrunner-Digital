@@ -8,8 +8,9 @@ import { type Plan, frameChecks, plan, pricing, withPricing } from './pricing';
 import { note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { builtBoard } from './boards';
-import { REPLY, guessHidden, guessRunnerView, runnerReply, sampledReply } from './runnerReply';
-import { corpSeenGrip, plannerCandidates, replySamples } from './oracle';
+import { certainHandCards } from '../core/engine/helpers';
+import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, guessHidden, guessRunnerView, replyBudget, runnerReply, sampledReply } from './runnerReply';
+import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
 import { withKnownCards } from './handValues';
@@ -81,8 +82,8 @@ export interface PlannerAI {
    * not played). Undefined for the Corp. Untangle U1c commit 2: the fenced path's runWorth and runCredits ports are gone.
    */
   runOutcome?(state: GameState, serverId: string, sourceCode?: string, onto?: GameState): { worth: number; after: GameState } | null;
-  /** The opponent's next turn played out from the end of this one, scored by `leaf` (plan.runnerReply, Corp). */
-  reply?(state: GameState, leaf: (state: GameState) => number): number;
+  /** The opponent's next turn played out from the end of this one, scored by `leaf` (plan.runnerReply, Corp): `call`'s samples (untangle U1d: the budget's asks). */
+  reply?(state: GameState, leaf: (state: GameState) => number, call?: ReplyCall): ReplyResult;
   /** The rest of this AI's last plan (one per agent, so a new game or a reloaded one starts without it). */
   memory?: PlanMemory;
   /** The cards the deciding Runner has accessed (runnerDecisionView keeps them as seen; ai-honest-runner-view). */
@@ -188,9 +189,27 @@ function finishStep(state: GameState, ranked: ScoredAction[]): ScoredAction | un
 
 /**
  * Plays `side`'s turn on from `state` after `first`, and returns how good the end of the turn is. `mode` (LineMode):
- * how the continuation picks its actions ('hold': it installs no agenda from HQ this turn).
+ * how the continuation picks its actions ('hold': it installs no agenda from HQ this turn). The reply, if any, is one
+ * call with its default samples (planTurn's own lines take theirs from the decision's budget instead, replyRounds).
  */
 export function playout(start: GameState, side: SideCode, first: GameAction, ai: PlannerAI, line: Line = [], ends?: Ends, mode: LineMode = 'rule'): number {
+  const played = playLine(start, side, first, ai, line, ends, mode);
+  if (!played) return -Infinity;
+  const { state, bonus, leaf } = played;
+  if (ai.reply && !state.winner) {
+    const t = performance.now();
+    const replied = ai.reply(state, leaf).mean;
+    searchClock.replyMs += performance.now() - t;
+    return replied + bonus;
+  }
+  return leaf(state) + bonus;
+}
+
+/** A line played to the end of the turn, before its reply: its end, what it added on the way and its leaf; null when its first action failed. */
+type Played = { state: GameState; bonus: number; leaf: (state: GameState) => number } | null;
+
+/** playout's line: `side`'s turn played on from `start` after `first`, up to (not including) the reply. */
+function playLine(start: GameState, side: SideCode, first: GameAction, ai: PlannerAI, line: Line, ends: Ends | undefined, mode: LineMode): Played {
   const hold = mode === 'hold';
   // A1: the Corp's own held line for this playout, on the rule line only ('hold' and 'finish' are S1's measurement as it was)
   const corpLine = side === 'corp' && mode === 'rule' ? ai.line?.() : undefined;
@@ -252,7 +271,7 @@ export function playout(start: GameState, side: SideCode, first: GameAction, ai:
   };
   corpLine?.first(start, first);
   let state = advance(start, first);
-  if (!state) return -Infinity;
+  if (!state) return null;
   for (let i = 0; i < PLANNER.maxSteps && !state.winner; i++) {
     if (state.activePlayer !== side || state.activeRun) break;
     if (activePrompt(state)) {
@@ -299,13 +318,56 @@ export function playout(start: GameState, side: SideCode, first: GameAction, ai:
     ends.bonus = bonus;
     ends.seen = seen;
   }
-  if (ai.reply && !state.winner) {
-    const t = performance.now();
-    const replied = ai.reply(state, leaf);
-    searchClock.replyMs += performance.now() - t;
-    return replied + bonus;
-  }
-  return leaf(state) + bonus;
+  return { state, bonus, leaf };
+}
+
+/**
+ * Untangle U1d: the Runner reply of the decision's lines, as its budget allots it. A line is added as soon as it is
+ * played, and the budget is asked straight away (`open`: more lines may come), so today's one round plays each line's
+ * samples right after its playout, in the order it always had; once every line is in, the budget is asked again until
+ * it is done. Each ask sees every added line's samples so far (the bonus left out); an ask of 0 samples is not played
+ * (M6), and a call that plays nothing ends that drain. A line the budget gave none keeps n 0. Exported for
+ * tests/replyBudget.test.ts.
+ */
+export function replyRounds(ai: PlannerAI, budget: ReplyBudget) {
+  const lines: { state: GameState; leaf: (state: GameState) => number; redeal?: ReadonlySet<string> }[] = [];
+  const acc: ReplyLine[] = [];
+  let spent = 0;
+  const drain = (open: boolean) => {
+    for (;;) {
+      const asks = budget.next(acc, spent, open);
+      if (!asks) return;
+      let played = 0;
+      for (const { line, from, count } of asks) {
+        if (count <= 0) continue;
+        const t = performance.now();
+        const r = ai.reply!(lines[line].state, lines[line].leaf, { range: { from, count }, redeal: lines[line].redeal });
+        searchClock.replyMs += performance.now() - t;
+        const a = acc[line];
+        for (const v of r.values) a.sum += v;
+        a.values.push(...r.values);
+        a.n += count;
+        a.work += r.work;
+        played += count;
+      }
+      if (!played) return;
+      spent += played;
+    }
+  };
+  return {
+    /** Adds a played line (its index is its order of adding) and plays what the budget asks now. */
+    add(state: GameState, leaf: (state: GameState) => number, redeal?: ReadonlySet<string>): number {
+      lines.push({ state, leaf, redeal });
+      acc.push({ sum: 0, n: 0, values: [], work: 0 });
+      drain(true);
+      return lines.length - 1;
+    },
+    /** Every line is in: plays the budget's remaining rounds, and returns each line's samples. */
+    close(): ReplyLine[] {
+      drain(false);
+      return acc;
+    },
+  };
 }
 
 /**
@@ -526,18 +588,33 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     // guess of what it can't see, dealt once for the decision, so a line that draws draws a guess, not the real top of
     // R&D or the stack (rule 10.2.2a)
     const root = side === 'corp' ? corpDecisionView(state) : runnerDecisionView(state, ai.known);
-    let best: { action: GameAction; value: number; line: Line } | null = null;
-    const values: number[] = [];
-    const scored: { action: GameAction; value: number; line: Line; ends: Ends }[] = [];
+    // Untangle U1d: the reply's samples come from the decision's budget, built here, in the decision's frame (M1)
+    const budget = ai.reply ? replyBudget() : null;
+    const rounds = budget && replyRounds(ai, budget);
+    const scored: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine; redeal?: ReadonlySet<string> }[] = [];
+    const toReply: { at: number; index: number; state: GameState; leaf: (state: GameState) => number; bonus: number }[] = [];
     for (const c of candidates) {
       const line: Line = [];
       const ends: Ends = {};
-      const value = playout(root, side, c.action, ai, line, ends);
-      values.push(value);
-      scored.push({ action: c.action, value, line, ends });
-      if (!best || value > best.value) best = { action: c.action, value, line };
+      const played = playLine(root, side, c.action, ai, line, ends, 'rule');
+      // A line the reply scores is valued once the budget is done; any other now (a failed first action: -Infinity)
+      const redeal = played && rounds && !played.state.winner ? redealOf(root, played.state, ends.seen) : undefined;
+      if (played && rounds && !played.state.winner) toReply.push({ at: scored.length, index: rounds.add(played.state, played.leaf, redeal), ...played });
+      const value = !played ? -Infinity : rounds && !played.state.winner ? NaN : played.leaf(played.state) + played.bonus;
+      scored.push({ action: c.action, value, line, ends, redeal });
     }
-    if (side === 'corp' && plan().replyContenders && ai.reply && sampledReply()) best = contenders(scored, side, synergy) ?? best;
+    if (rounds) {
+      const replied = rounds.close();
+      for (const r of toReply) {
+        const got = replied[r.index];
+        // A line the budget gave no sample is scored by its leaf, as a line with no reply (ReplyBudget)
+        scored[r.at].value = (got.n ? got.sum / got.n : r.leaf(r.state)) + r.bonus;
+        scored[r.at].reply = got;
+      }
+    }
+    let best: { action: GameAction; value: number; line: Line } | null = null;
+    const values = scored.map(x => x.value);
+    for (const x of scored) if (!best || x.value > best.value) best = { action: x.action, value: x.value, line: x.line };
     note(d => {
       d.onCandidates?.(side, values, candidates.map(c => c.action));
       if (d.onDraws) d.onDraws(state, scored.filter(x => drewFromDeck(side, root, x.ends.state)).length, scored.length, best?.action ?? null);
@@ -554,27 +631,28 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
 }
 
 /**
- * plan.replyContenders (install-worth side check, probe P2, AI Coordinator addendum 2026-11-08): the two-sample Runner
- * reply decided 3-4 of 10 of Jeff's positions, one losing sample (-1000) throwing a line out on its own. So the best two
- * candidates, after every candidate is scored on REPLY.samples, get REPLY.extra more samples each (the same new deals for
- * both: samples REPLY.samples .. REPLY.samples + REPLY.extra - 1) and the better mean over all of them is the pick, when the two are closer than
- * REPLY.contendGap (a wider gap is left to the first samples).
+ * Untangle U1d commit 3 (F138; brief rev 1 item 1): the cards a Corp line drew that the Corp can't know, which each reply
+ * sample deals again with R&D (runnerReply.ts guessHidden): the root's R&D cards now in the end's HQ, less the line's seen
+ * arrivals (fetched by name: the Corp chose them), less the root's Corp-known R&D cards (corpKnownRdSlots, read on the
+ * root's places), less the HQ cards the Runner surely knows (certainHandCards: by code and count, B4 ruling 5, so a drawn copy of a code
+ * the Runner saw in HQ stays: named limit). A drawn card the line discarded
+ * or installed keeps its identity (named limit). The Corp's own view (corpDecisionView) gets none, by construction.
  */
-function contenders<T extends { action: GameAction; value: number; line: Line; ends: Ends }>(scored: T[], side: SideCode, synergy: boolean): T | null {
-  const live = scored.filter(r => Number.isFinite(r.value) && r.ends.state && !r.ends.state.winner).sort((a, b) => b.value - a.value);
-  if (live.length < 2 || live[0].value - live[1].value >= REPLY.contendGap) return null;
-  const top = live.slice(0, 2).map(r => {
-    const bonus = r.ends.bonus ?? 0;
-    const first = replySamples(REPLY.samples); // (plan.oracle.think plays more first samples)
-    const extra = runnerReply(r.ends.state!, synergy, lineLeaf(side, r.ends.seen), { from: first, count: REPLY.extra });
-    return { ...r, firstValue: r.value, samples: first + REPLY.extra, value: (first * (r.value - bonus) + REPLY.extra * extra) / (first + REPLY.extra) + bonus };
-  });
-  // A candidate outside the two (a won game, or one the extra samples can't change) keeps its value
-  const rest = scored.filter(r => !top.some(t => t.action === r.action && t.line === r.line));
-  const pick = [...top, ...rest].reduce((a, b) => (b.value > a.value ? b : a));
-  note(d => d.onClose?.(top.map(t => ({ action: t.action, first: t.firstValue, value: t.value, samples: t.samples })), pick.action));
-  return pick;
+function redealOf(root: GameState, end: GameState, seen: readonly string[] | undefined): ReadonlySet<string> | undefined {
+  if (end === root || !end.corp.hq.length) return undefined;
+  const known = new Set([...corpKnownRdSlots(root)].map(i => root.corp.rd[i].instanceId));
+  const rd = new Set(root.corp.rd.map(c => c.instanceId).filter(id => !known.has(id)));
+  const out = new Set(seen ?? []);
+  for (const c of certainHandCards(end, 'corp')) out.add(c.instanceId);
+  const ids = end.corp.hq.map(c => c.instanceId).filter(id => rd.has(id) && !out.has(id));
+  return ids.length ? new Set(ids) : undefined;
 }
+
+/**
+ * auditSearch's noise probe (measurement, not play; untangle U1d M2): the samples its re-sample of the rule line plays. Fixed
+ * at 2, the per-line count when the probe was written (spec-search S1), so the diagnostic does not move with the budget.
+ */
+const NOISE_PROBE = 2;
 
 /** The Corp's agenda situation at a decision (spec-search S1 kinds). */
 function agendaKind(state: GameState): SearchRow['kind'] {
@@ -595,7 +673,7 @@ function auditSearch(
   state: GameState,
   side: SideCode,
   candidates: ScoredAction[],
-  scored: { action: GameAction; value: number; line: Line; ends: Ends }[],
+  scored: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine; redeal?: ReadonlySet<string> }[],
   best: { action: GameAction; value: number } | null,
   ai: PlannerAI,
   synergy: boolean,
@@ -613,11 +691,12 @@ function auditSearch(
     const ruleValue = scored[i]?.value ?? -Infinity;
     const ruleLine = scored[i]?.line ?? [];
     const ruleEnds: Ends = scored[i]?.ends ?? {};
-    // The noise floor: the same rule line scored on two fresh reply deals (samples 2-3, as plan.replyContenders plays them).
-    // An alternative line that "beats" the pick no more often than this re-sample does is the max of noise, not a better line.
+    // The noise floor: the same rule line scored on NOISE_PROBE fresh reply deals, the ones after the samples the budget
+    // gave it. An alternative line that "beats" the pick no more often than this re-sample does is the max of noise, not a better line.
     let resample: number | null = null;
     if (ai.reply && sampledReply() && Number.isFinite(ruleValue) && ruleEnds.state && !ruleEnds.state.winner) {
-      resample = num(runnerReply(ruleEnds.state, synergy, lineLeaf(side, ruleEnds.seen), { from: replySamples(REPLY.samples), count: REPLY.samples }) + (ruleEnds.bonus ?? 0));
+      const from = scored[i]?.reply?.n ?? 0;
+      resample = num(runnerReply(ruleEnds.state, synergy, lineLeaf(side, ruleEnds.seen), { from, count: NOISE_PROBE }, scored[i]?.redeal) + (ruleEnds.bonus ?? 0));
     }
     const ruleKey = lineKey(c.action, ruleLine);
     const lines: SearchLine[] = [{ mode: 'rule', value: num(ruleValue), distinct: false }];

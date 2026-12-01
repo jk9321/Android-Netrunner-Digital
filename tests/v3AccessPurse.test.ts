@@ -42,7 +42,8 @@ const onlyRoot = (s: GameState, server: string, keep: (code: string) => boolean)
   ...s,
   corp: { ...s.corp, servers: { ...s.corp.servers, [server]: { ...s.corp.servers[server], root: s.corp.servers[server].root.filter(c => keep(c.cardCode)) } } },
 });
-const purse = (pool: number, clicks: number, runOnly = 0, fund = 0): BreachPurse => ({ pool, runOnly, fund, clicks });
+/** A purse with its kept credits (runOnly less the fund) each worth `rate` (BreachPurse.keptRates, R-146). */
+const purse = (pool: number, clicks: number, runOnly = 0, fund = 0, rate = 0.9): BreachPurse => ({ pool, runOnly, fund, clicks, keptRates: Array<number>(Math.max(0, runOnly - fund)).fill(rate) });
 
 describe('V3 S2: the tag after a trash and BANGUN\'s tag priced with the clicks left at the access (the run\'s click taken once)', () => {
   /** Public Access Plaza rezzed in a bare remote at threat 2, two resources (the tag can cost them), the end board's clicks. */
@@ -115,10 +116,17 @@ describe('V3 S3: the payer: credits that vanish as the run ends pay first and co
     const card = s.corp.servers.remote1.root[0];
     expect(v[2]).toBeCloseTo(inDecision(s, 'runner', () => corpCardValue(card, s, 'runner', true)), 6);
   });
-  it('P3: hosted credits kept after the run (Methuselah) stay on the pool\'s slide until R-146 (one rule with the walk\'s money part)', () => {
+  // R-146 (ruling 2026-11-30 15:10Z, review R2): a kept credit (Methuselah, Touchstone) is priced at its card's rate
+  // (keptRates, its counterWorth), never on the pool's slide; the pool pays only what the kept credits do not
+  it('P3: hosted credits kept after the run (Methuselah), each at its rate: the trash costs the kept credits\' worth and the pool\'s slide on the rest', () => {
     const s = regolith();
-    const v0 = value(s, 'remote1', purse(4, 2));
-    for (const kept of [2, 3, 6]) expect(value(s, 'remote1', purse(4, 2, kept, 0))).toBeCloseTo(v0, 9);
+    const card = s.corp.servers.remote1.root[0];
+    const worth = inDecision(s, 'runner', () => corpCardValue(card, s, 'runner', true));
+    // Regolith's trash cost 3: 2 kept at 0.9 and 1 from the pool; then 3 kept and none from the pool
+    expect(value(s, 'remote1', purse(4, 2, 2, 0, 0.9))).toBeCloseTo(worth - 1.8 - inDecision(s, 'runner', () => creditCost(s, 1)), 6);
+    for (const kept of [3, 6]) expect(value(s, 'remote1', purse(4, 2, kept, 0, 0.9))).toBeCloseTo(worth - 2.7, 6);
+    // A kept credit at a lower rate makes the trash cheaper (the card's own rate, not the slide)
+    expect(value(s, 'remote1', purse(4, 2, 3, 0, 0.5))).toBeCloseTo(worth - 1.5, 6);
   });
   it('P3: a pool of 1 with a fund of 2 is priced as the 1 credit the pool pays', () => {
     const s = regolith(1);

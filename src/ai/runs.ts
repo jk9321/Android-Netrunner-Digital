@@ -27,6 +27,7 @@ import { counterWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
 import type { BoardWhen, FirstIceBypass, IceFits, TollFacts, UseCost } from './cards/types';
 import { serverApproachTolls } from './walk/tolls';
+import { isStealthCard } from './walk/runCredits';
 
 /**
  * What the Runner AI knows about runs. It only reads public information:
@@ -549,7 +550,7 @@ export function runBudget(state: GameState): number {
 export function runStealthCredits(state: GameState): number {
   if (state.activeRun) return stealthCredits(state);
   const rig = [...state.runner.rig.hardware, ...state.runner.rig.programs, ...state.runner.rig.resources];
-  return rig.filter(c => /stealth/i.test(cardDef(c).keywords ?? '')).reduce((n, c) => n + counters(c, 'credit'), 0);
+  return rig.filter(isStealthCard).reduce((n, c) => n + counters(c, 'credit'), 0);
 }
 
 /**
@@ -1189,8 +1190,8 @@ export function stealTax(state: GameState, serverId: string, agenda: CardInstanc
   const clicks = purse ? purse.clicks : accessClicks(state, serverId);
   if (clicks < cost.clicks || (purse ? purseCredits(state, purse) : accessCredits(state, serverId)).left < cost.credits) return null;
   // R-C1 V3 (Rev 1 S3): on the walk's purse the fund pays first and costs nothing (purseSpend)
-  const slide = purse ? purseSpend(purse, cost.credits).slide : cost.credits;
-  return cost.clicks * clickRate() + creditCost(state, slide);
+  const paid = purse ? purseSpend(purse, cost.credits) : { slide: cost.credits, cards: 0 };
+  return cost.clicks * clickRate() + creditCost(state, paid.slide) + paid.cards;
 }
 
 /** The Runner's clicks at the access of a run on this server: now during a run, else after the run's own click and the bioroids' clicks. */
@@ -1280,11 +1281,17 @@ export interface BreachPurse {
   runOnly: number;
   /**
    * R-C1 V3 (Rev 1 S3): the part of `runOnly` that vanishes as the run ends: the bad publicity fund (rules 10.6.2, 10.6.3b:
-   * returned to the bank at step 6.9.6b) and a run event's bonus credits (Overclock). The rest of `runOnly` (hosted credits
-   * a run payer keeps after the run, Methuselah, Touchstone; stealth credits) stays on the pool's slide.
+   * returned to the bank at step 6.9.6b) and a run event's bonus credits (Overclock); R-146: also an event's hosted credits
+   * that go back as the run ends (Aircheck, Trick Shot). The rest of `runOnly` (credits a run payer keeps after the run,
+   * Methuselah, Touchstone) is priced by keptRates.
    */
   fund: number;
   clicks: number;
+  /**
+   * R-146 (S5): the worth of each kept credit of `runOnly` (not the fund's), in the order they pay (cardCredits.ts: the
+   * engine's), each its card's counterWorth: one entry per kept credit (runOnly - fund).
+   */
+  keptRates: number[];
 }
 
 /** accessCredits' two numbers from a purse: what can pay at the access (and a trash's own credits), and the pool's part. */
@@ -1297,16 +1304,18 @@ function purseCredits(state: GameState, purse: BreachPurse, trash?: CardInstance
  * R-C1 V3 (Rev 1 S3, "the payer"): `credits` paid at the access from a purse, in spendCredits' order (cardEffects.ts
  * autoSpendCredits): the credits only this cost can use (`only`: a trash's own hosted credits) first, then the run-only
  * credits that vanish as the run ends (the fund), then the hosted run payers, then the pool. `slide`: the credits priced on
- * the pool's slide, all but the fund's part, which would go back to the bank unspent (rules 10.6.2, 10.6.3b). Hosted
- * credits kept after the run stay on the pool's slide, as the walk's money part prices them (walkWorth.ts endParts' spent),
- * one rule with the walk until R-146 prices both together in CP2. `after`: the purse that is left.
+ * the pool's slide (the pool's part and `only`'s), none of the fund's, which would go back to the bank unspent (rules
+ * 10.6.2, 10.6.3b). R-146 (S5, ruling 15:10Z): the kept credits are priced as the walk's money part prices them
+ * (walkWorth.ts endParts): each at its card's counterWorth (`cards`, from keptRates). `after`: the purse that is left.
  */
-function purseSpend(purse: BreachPurse, credits: number, only = 0): { slide: number; after: BreachPurse } {
+function purseSpend(purse: BreachPurse, credits: number, only = 0): { slide: number; cards: number; after: BreachPurse } {
   const fromOnly = Math.min(only, credits);
   const fromFund = Math.min(purse.fund, credits - fromOnly);
   const fromKept = Math.min(purse.runOnly - purse.fund, credits - fromOnly - fromFund);
   const fromPool = credits - fromOnly - fromFund - fromKept;
-  return { slide: credits - fromFund, after: { pool: purse.pool - fromPool, runOnly: purse.runOnly - fromFund - fromKept, fund: purse.fund - fromFund, clicks: purse.clicks } };
+  const cards = purse.keptRates.slice(0, fromKept).reduce((n, r) => n + r, 0);
+  const after: BreachPurse = { pool: purse.pool - fromPool, runOnly: purse.runOnly - fromFund - fromKept, fund: purse.fund - fromFund, clicks: purse.clicks, keptRates: purse.keptRates.slice(fromKept) };
+  return { slide: fromOnly + fromPool, cards, after };
 }
 
 /**
@@ -1389,8 +1398,8 @@ function purseTrash(state: GameState, card: CardInstance, at: BreachPurse): { ne
   if (cost == null || cannotStealOrTrash(state, card)) return undefined;
   const { left: purse, only } = purseCredits(state, at, card);
   if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return undefined;
-  const { slide, after } = purseSpend(at, cost, only);
-  const net = corpCardValue(card, state, 'runner', true) - creditCost(state, slide);
+  const { slide, cards, after } = purseSpend(at, cost, only);
+  const net = corpCardValue(card, state, 'runner', true) - creditCost(state, slide) - cards;
   const hit = runFactsOf(card.cardCode)?.trashedByRunner;
   if (!hit || (hit.rezzed && !card.isRezzed) || !meets(state, hit.when)) return { net: Math.max(0, net), after };
   return { net: Math.max(0, net - hit.tags * accessTag(state, at, after.pool)), after };

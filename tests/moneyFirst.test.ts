@@ -33,12 +33,14 @@ function turn(ai: Agent): { picks: string[]; credits: number } {
 // before the fold, 7db8eb5); with M1 and the ranking they played Hedge Fund and ended on 9. Under the order (Step 4 Stage
 // C7, c3-tests-both.md A) the spare click advances Superconducting Hub (line 3, an agenda behind a server that holds, above
 // line 4's operation) and M1 keeps out of a pick that moves an agenda: a behaviour change named in the Stage C report.
-// The M1 condition itself is unchanged: it is pinned on the positions below and in tests/honestReads.test.ts
+// The M1 condition itself is unchanged: it is pinned on the positions below and in tests/honestReads.test.ts.
+// Untangle U1d commit 3 (F138): on the spare click the planner's draw line drew Tithe in its one deal and every reply
+// sample kept it in HQ (-12.56, under the advance's -9.68); dealt again with R&D in each sample it reads -3.77, the
+// planner picks the draw, and M1 then takes the click for Hedge Fund (gain 9). A behaviour change named in the U1d hand-off.
 describe('money step M1: a netting econ operation is the counted pick', () => {
-  it('the Normal Corp gives the spare click to the held agenda, which M1 does not take', { timeout: 120_000 }, () => {
+  it('the Normal Corp installs the held line, then M1 takes the spare click for Hedge Fund', { timeout: 120_000 }, () => {
     const t = turn(new HeuristicCorpAI({ synergy: true }));
-    expect(t.picks.slice(0, 3)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub', 'ADVANCE_CARD:Superconducting Hub']);
-    expect(t.picks).not.toContain('PLAY_OPERATION_OR_EVENT:Hedge Fund');
+    expect(t.picks.slice(0, 3)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub', 'PLAY_OPERATION_OR_EVENT:Hedge Fund']);
   });
   // The Hard Corp's search (off in play) picks Hedge Fund on the spare click, over the order's advance
   it('the Hard Corp installs the same two cards first', { timeout: 120_000 }, () => {

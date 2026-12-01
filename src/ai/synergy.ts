@@ -242,13 +242,6 @@ export const tuning = {
      */
     iceProtects: true,
     /**
-     * Probe P2: the planner's two best Corp candidates re-scored on REPLY.extra more Runner-reply samples when within
-     * REPLY.contendGap (turnPlanner.ts contenders). OFF (2026-11-08): -0.6 ± 2.2 paired (run 42498949422, games 0-3) for
-     * +19% time per decision; human agreement up (29.0 -> 31.0%) but no win-rate gain, so the reply's sampling noise is
-     * not what loses the Corp games. Code kept for the oracle thread's think-harder bundle (4 reply samples).
-     */
-    replyContenders: false,
-    /**
      * Phase 2 O4c (opening-audit/report.md): Clearinghouse is rezzed before the Corp's turn begins, so its trash can fire
      * (corpAI.ts springsOnAccess; rules 8.5.2, 5.6.1b-d). Off: every Hostile asset was treated as an access trap and never
      * rezzed on the Corp's turn (0 of 119 Clearinghouse installs fired in run 42558416772).
@@ -371,7 +364,7 @@ export const tuning = {
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
-  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'replyContenders', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
+  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
 };
 
 /**
@@ -447,6 +440,9 @@ export const DELETED: readonly string[] = [
   // Step 4 Stage C7 leave-one-out: on, but the rule it switched applied in no recorded decision and no pin needs it
   // (c7-leave-one-out.md); the path without it is left
   'pettyCashFirst',
+  // Untangle U1d commit 2 (2026-11-30): the reply's contenders round (off since 2026-11-08, -0.6 ± 2.2 for +19% time);
+  // the reply budget (runnerReply.ts ReplyBudget) is the one owner of the samples
+  'replyContenders',
 ];
 
 /**

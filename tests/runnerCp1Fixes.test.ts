@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai'; // the walk's gathering is registered by src/ai/corp/hold.ts
 import { GameAction, GameState, activePrompt, createCardInstance, executeAction, getLegalActions } from '../src/core';
 import { createAgent } from '../src/ai';
-import { countersWorth } from '../src/ai/counterValues';
+import { counterWorth, countersWorth } from '../src/ai/counterValues';
 import { inRunOptions, walkPromptStep } from '../src/ai/runner/inRun';
 import { translate } from '../src/ai/runner/walkTranslate';
 import { runOutcome, runWorth } from '../src/ai/runner/read';
@@ -190,8 +190,11 @@ describe('F3, the playout takes the credits a run spends from cards off those ca
     const out = inDecision(s, 'runner', () => runOutcome(s, 'remote-9'))!;
     expect(meth(out.after).tokens.credit).toBe(0);
     expect(out.after.runner.credits).toBe(3);
-    // Every part the board carries is given back, nothing kept for credits it could not write (one price, the leaf's)
-    expect(out.worth).toBeCloseTo(a.worth + a.parts!.money, 9);
+    // Every part the board carries is given back, nothing kept for credits it could not write (one price, the leaf's).
+    // R-146 (ruling 15:10Z): the money part is the pool's alone; Methuselah's 5 are priced with the counters, at its
+    // counterWorth, and given back with them (the leaf prices the card)
+    expect(out.worth).toBeCloseTo(a.worth + a.parts!.money + a.parts!.counters, 9);
+    expect(a.parts!.counters).toBeCloseTo(5 * inDecision(s, 'runner', () => counterWorth(s, meth(s), 'credit')), 9);
     // The leaf's price of the 5 credits the run spent: a loss the board now shows (it read as free before the fix)
     expect(inDecision(s, 'runner', () => countersWorth(s, meth(s), 'credit'))).toBeGreaterThan(0);
   });

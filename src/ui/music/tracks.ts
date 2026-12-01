@@ -794,21 +794,21 @@ const RUNNER_SHAPER: MusicTrack = {
       playShaperSparkleLead(ac, chord.notes[leadIdx] * 2, time, isSectionB ? 0.19 : 0.24, buses.lead, isSectionB ? 0.11 : 0.1);
     }
 
-    // 2. Opponent Infiltration Stems (Cold gray A-minor Corp wall invading Shaper's A-Mixolydian light)
+    // 2. Opponent Infiltration Stems (Cold sterile Corp fourths/fifths invading Shaper's A-Mixolydian light without semitone clashes)
     if (stepInBar % 2 === 0) {
-      playClockTick(ac, time, buses.oppTick, 1120, 0.055);
+      playClockTick(ac, time, buses.oppTick, 1060, 0.055);
     }
     if (stepInBar % 4 === 0) {
       const corpGlass =
         barIndex === 4 || barIndex === 5
-          ? [659.25, 783.99, 880.00, 987.77] // E5, G5, A5, B5
-          : [440.00, 523.25, 659.25, 783.99]; // A4, C5, E5, G5
+          ? [554.37, 659.25, 880.00, 987.77] // C#5, E5, A5, B5 (clean over F#m11 / Dmaj7#11)
+          : [440.00, 493.88, 659.25, 880.00]; // A4, B4, E5, A5 (sterile Corp fourths/fifths, no C/C# clash)
       playPluck(ac, corpGlass[Math.floor(stepInBar / 4) % 4], time, 0.25, buses.oppInfil, 'sine', true);
     }
     if (stepInBar % 2 === 1) {
-      const highAlarm = isSectionB ? 1046.50 : 880.00; // C6 in B, A5 in A
+      const highAlarm = isSectionB ? 987.77 : 880.00; // B5 in B, A5 in A (no C6/C# clash)
       const alarmFreq = stepInBar % 4 === 1 ? highAlarm : 659.25; // E5
-      playAlarmSynth(ac, alarmFreq, time, buses.oppAlarm, 2000);
+      playAlarmSynth(ac, alarmFreq, time, buses.oppAlarm, 1750);
     }
 
     // 3. Climax Drums (bouncy future-bass/IDM kick + crisp futuristic snap on 2 & 4)

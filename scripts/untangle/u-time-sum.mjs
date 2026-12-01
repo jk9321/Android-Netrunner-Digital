@@ -97,8 +97,10 @@ const walkQ = x => Object.entries(x.C_).reduce((a, [k, v]) => a + (k.endsWith('w
 /** The stages of one decision (count 1), each inclusive ms of its outermost calls; `other` is the decision less the named stages. */
 function stages(x) {
   const planner = inc(x, 'planTurn');
-  const playout = inc(x, 'planTurn/playout');
-  const replyFirst = inc(x, 'planTurn>playout/runnerReply');
+  // Untangle U1d: a planner line is playLine, its reply replySampled (asked by replyRounds' closures, inside planTurn) (before U1d: playout holding runnerReply,
+  // then contenders); both trees' keys are read, so a run on either side of U1d sums the same stages
+  const playout = inc(x, 'planTurn/playout') + inc(x, 'planTurn/playLine');
+  const replyFirst = inc(x, 'planTurn>playout/runnerReply') + inc(x, 'planTurn/replySampled');
   const contend = inc(x, 'planTurn/contenders');
   const leaf = sumKeys(x, k => k.startsWith('planTurn') && k.endsWith('/leafValue'));
   const s = {
@@ -107,11 +109,11 @@ function stages(x) {
     'ladder (rank)': inc(x, 'rank'),
     'lineAsk (own)': inc(x, 'lineAsk') - inc(x, 'lineAsk/moneyPick') - (x.t['lineAsk/planTurn']?.[0] ?? 0),
     'moneyPick': inc(x, 'lineAsk/moneyPick') + inc(x, 'moneyPick'),
-    "playouts' Corp steps": playout - replyFirst - (inc(x, 'planTurn>playout/leafValue')),
-    'reply, first samples (less leaf)': replyFirst - sumKeys(x, k => k.startsWith('planTurn>playout>runnerReply') && k.endsWith('/leafValue')),
+    "playouts' Corp steps": playout - inc(x, 'planTurn>playout/runnerReply') - inc(x, 'planTurn>playout/leafValue') - inc(x, 'planTurn>playLine/leafValue'),
+    'reply, first samples (less leaf)': replyFirst - sumKeys(x, k => (k.startsWith('planTurn>playout>runnerReply') || k.startsWith('planTurn>replySampled')) && k.endsWith('/leafValue')),
     'contenders (extra samples, less leaf)': contend - sumKeys(x, k => k.startsWith('planTurn>contenders') && k.endsWith('/leafValue')),
     'leaf (all planner leaves)': leaf,
-    'planner other': planner - playout - contend,
+    'planner other': planner - playout - inc(x, 'planTurn/replySampled') - contend,
   };
   s.other = x.ms - Object.values(s).reduce((a, b) => a + b, 0);
   return s;
