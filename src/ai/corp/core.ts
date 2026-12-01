@@ -119,7 +119,9 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
     // Q6. Money step M1 (incomeLine.ts): an econ operation that nets credits is the counted pick for its click, ahead of
     // the Corp's own; a score this turn, a held two-turn line's step, or the Corp's own pick moving an agenda keeps the click
     const money = !decided && ctx.counted && !turnStart && plan().corpDebts.moneyStep ? moneyPick(view, planned ?? ranked[0]?.action) : null;
-    const chosen = lineFirst ?? money ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
+    let chosen = lineFirst ?? money ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
+    // plan.corpDebts.tagFirst: the planner's leaf counts a tag kept as a trash still to come, but the Runner clears it on its turn
+    if (!lineFirst && ctx.synergy && plan().corpDebts.tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;
     return chosen;
   };
   if (score) {

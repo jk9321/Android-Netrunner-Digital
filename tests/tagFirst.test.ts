@@ -8,10 +8,10 @@ import { createAgent } from '../src/ai';
  * Jeff (2026-11-05): the Corp leaves tags unused. Once the Runner AI played its money resources, the "tag not used"
  * alarm rose from 52 to 79 per 663 games. A tag usually lasts only until the Runner's next turn (rule 5.2.7g: click,
  * 2 credits: remove 1 tag), but the Corp installed first and was then too poor to trash (5.2.6: trash 1 resource only
- * while the Runner is tagged). plan.tagFirst fixed it; untangle U3-del deleted it (Jeff 2026-11-30: a quiet override is
- * deleted, not parked; its count on beta 29fbe00, untangle/u3del/bar-0-result.md: -0.12 ± 0.10 points a fire, 411 pairs).
- * Without it the look-ahead plays draw, trash Side Hustle, trash Open Market, end turn: both pins hold (the red team
- * expected the second trash to go with tagFirst; it did not).
+ * while the Runner is tagged). plan.tagFirst fixed it; since untangle U3-del it is an L-48 debt, plan.corpDebts.tagFirst
+ * (its count on beta 29fbe00, untangle/u3del/bar-0-result.md: -0.12 ± 0.10 points a fire, 411 pairs; kept for report-22's
+ * trash, tests/tagTrash.test.ts). Here the look-ahead alone plays draw, trash Side Hustle, trash Open Market, end turn:
+ * both pins hold with the switch on or off (the red team expected the second trash to go with tagFirst; it did not).
  *
  * Position: self-play deal 1213 (Discretion Advised vs Shootin' 'n' Lootin'), the Corp's turn 3: 6 credits, 3 clicks;
  * the Runner tagged with 1 credit, Side Hustle (5 credits hosted, 1 short of paying out 6) and Open Market installed.

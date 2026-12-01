@@ -222,7 +222,7 @@ export const tuning = {
      * +1.6 ± 1.0 (stuck in HQ -3.5 ± 1.0), discard -0.3 ± 0.8, the three together +0.6 ± 1.3 (stuck in HQ -2.0). With
      * patches off as well (plannerPatchesOff, 1ddd282; deleted in audit Step 3) +0.3 ± 1.3, broke -4.2, stuck in HQ
      * -2.1, but "tag not used" +2.3 ± 1.1: dropping tagFirst costs the trash-the-tagged-resource play it was written for,
-     * so the patches stay on (item 6). (tagFirst itself was deleted in untangle U3-del: bar 0 found no gain.)
+     * so the patches stay on (item 6). (tagFirst is an L-48 debt since untangle U3-del: plan.corpDebts.tagFirst.)
      */
     plannerSearch: true,
     plannerSeed: true,
@@ -343,8 +343,11 @@ export const tuning = {
      * on in play, off in a learned round's training batches (plan_off=corpDebts.<name>), removed with its override.
      *   moneyStep  Q6 (incomeLine.ts moneyPick, corp/core.ts choose), covering for the Corp's credit price (F140); off is its
      *              deletion arm, untangle U3-del commit ad3768f, which cost -2.0 ± 0.94 paired at g10 (u3del/bar-2-strength.md)
+     *   tagFirst   with the Runner tagged, a resource trash first in the order is played over the look-ahead's pick,
+     *              covering for the tag's price (a tag the Runner clears on its turn); off is its deletion arm, U3-del
+     *              commit a31d1c7 (Jeff's report-22 trash lost; tagged trashes -6.6 SE, u3del/bar-1-3-lockstep-reads.md)
      */
-    corpDebts: { moneyStep: true },
+    corpDebts: { moneyStep: true, tagFirst: true },
   },
 };
 
@@ -454,21 +457,15 @@ export const DELETED: readonly string[] = [
 
 /**
  * On switches deleted with the code they switched on (ai-threat-delete, 2026-11-16: Step S measured the Corp's threat
- * prediction off as no loss, g10 +0.8 ± 0.8, 0.65x time; untangle U3-del, 2026-11-30). Unlike DELETED, the path left is
- * the one they turned off.
+ * prediction off as no loss, g10 +0.8 ± 0.8, 0.65x time). Unlike DELETED, the path left is the one they turned off.
  */
-export const DELETED_ON: readonly string[] = [
-  'threatModel', 'threatValues', 'alarmClockThreat', 'threatKey', 'threatKeyPricing', 'runRecord',
-  // Untangle U3-del (Jeff 2026-11-30: a quiet override is deleted, not parked; its count, u3del/bar-0-result.md: -0.12 ±
-  // 0.10 points a fire): the tagged resource trash put in place of the look-ahead's pick
-  'tagFirst',
-];
+export const DELETED_ON: readonly string[] = ['threatModel', 'threatValues', 'alarmClockThreat', 'threatKey', 'threatKeyPricing', 'runRecord'];
 
 /** Throws on a name that isn't a plan switch (a typo, a switch folded into the code, or one deleted). */
 function checkSwitch(name: string) {
   if (name in tuning.plan) return;
   if (FOLDED.includes(name)) throw new Error(`plan.${name} was folded into the code (review item 6): it is always on`);
-  if (DELETED_ON.includes(name)) throw new Error(`plan.${name} was deleted with the code it switched on (ai-threat-delete 2026-11-16, untangle U3-del 2026-11-30): its off path is what is left`);
+  if (DELETED_ON.includes(name)) throw new Error(`plan.${name} was deleted 2026-11-16 (ai-threat-delete): its off path is what is left`);
   if (DELETED.includes(name)) throw new Error(`plan.${name} was deleted (audit Step 3, Step 4 Stage C7): only the path it shipped with is left`);
   throw new Error(`no plan switch named ${name}`);
 }

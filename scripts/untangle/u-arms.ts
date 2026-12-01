@@ -18,7 +18,7 @@
  * Bars on every board: `Bp`'s pick on the copy equals the game's own (copy faithful), and `ctl` equals `Bp`.
  * A board whose Bp ask takes over HEAVY_MS is asked of Bp only (`heavy`), so one 4-minute decision cannot hold a shard.
  *
- *   SHARD=0/256 npx vite-node scripts/untangle/u-arms.ts -- ARMS=Bp,ctl,Bs,C,Cs,noMoney,noPass,F138 CONT_ARMS=C,noMoney,noPass,F138 (noTag, noVeto retired, U3-del)
+ *   SHARD=0/256 npx vite-node scripts/untangle/u-arms.ts -- ARMS=Bp,ctl,Bs,C,Cs,noMoney,noTag,noPass,F138 CONT_ARMS=C,noMoney,noTag,noPass,F138 (noVeto retired, U3-del)
  *   SHARD=0/256 npx vite-node scripts/untangle/u-arms.ts -- ARMS=Bp,C,Cs,C4,C4s,C8,C8s,R1,R1s,R2,R2s,NG,NGs CONT_BASE=C CONT_ARMS=C4,C8,R1,R2,NG
  * Summed by scripts/untangle/u-arms-sum.mjs.
  */

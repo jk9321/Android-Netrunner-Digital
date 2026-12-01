@@ -20,7 +20,7 @@ const G = '(globalThis as any)';
 export const HOOKS: Patch[] = [
   // Census (count 1, 5): the decision's source of the click. Called with ctx.counted: only the deciding Corp counts.
   ['ai/corp/core.ts', '    if (win) return { action: win, note: true };', `    if (win) {\n      ${G}.__u0h?.top?.(ctx.counted, 'winNow', { action: win });\n      return { action: win, note: true };\n    }`],
-  ['ai/corp/core.ts', '    return chosen;\n  };', `    ${G}.__u0h?.choose?.(ctx.counted, { decided, turnStart, la: !!ctx.lookahead, lineFirst, money, planned, ranked, chosen, tf: false });\n    return chosen;\n  };`],
+  ['ai/corp/core.ts', '    return chosen;\n  };', `    ${G}.__u0h?.choose?.(ctx.counted, { decided, turnStart, la: !!ctx.lookahead, lineFirst, money, planned, ranked, chosen, tf: !lineFirst && ctx.synergy && !!(plan().corpDebts?.tagFirst ?? plan().tagFirst) && ranked[0]?.action.type === 'TRASH_RESOURCE' && !!ranked[0].tagFirst });\n    return chosen;\n  };`],
   ['ai/corp/core.ts', '    if (!keepsScore(view, picked, score)) picked = score.first;', `    ${G}.__u0h?.top?.(ctx.counted, 'scoreNow', { kept: keepsScore(view, picked, score), action: keepsScore(view, picked, score) ? picked : score.first });\n    if (!keepsScore(view, picked, score)) picked = score.first;`],
   ['ai/corp/core.ts', '  const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));', `  const two = lineAsk(view, ctx.memory.heldLine, (lineFirst, later) => choose(later || !!lineFirst, lineFirst));\n  ${G}.__u0h?.top?.(ctx.counted, 'two', two);`],
   // The planner: plan memory, too few candidates, the scored candidates (untangle U1d: valued from the reply budget's samples)
@@ -101,10 +101,10 @@ export const ARMS: Record<string, Patch[]> = {
   Bs: SALT,
   C,
   Cs: [...C, ...SALT],
-  // The soft sources taken out of the deciding Corp's click (count 5): what the look-ahead alone would pick. noTag and
-  // noVeto retired with tagFirst and the post-pick veto (untangle U3-del commits 2 and 3; the census hook's `tf` is false
-  // since); noMoney back with the money step (commit 1 reverted: an L-48 debt)
-  // (plan.corpDebts.moneyStep off is the same arm since the switch, tracker L-48; the patch keeps runs on older trees readable)
+  // The soft sources taken out of the deciding Corp's click (count 5): what the look-ahead alone would pick. noVeto
+  // retired with the post-pick veto (untangle U3-del commit 3); noMoney and noTag back with the money step and tagFirst
+  // (commits 1 and 2 reverted: L-48 debts; plan.corpDebts.moneyStep / tagFirst off are the same arms since the switches,
+  // the patches keep runs on older trees readable)
   noMoney: [
     [
       'ai/corp/core.ts',
@@ -113,6 +113,16 @@ export const ARMS: Record<string, Patch[]> = {
         '    const money = !decided && ctx.counted && !turnStart && plan().corpDebts.moneyStep ? moneyPick(view, planned ?? ranked[0]?.action) : null;',
       ],
       ['    const money = null as GameAction | null;', '    const money = null as GameAction | null;'],
+    ],
+  ],
+  noTag: [
+    [
+      'ai/corp/core.ts',
+      [
+        "    if (!lineFirst && ctx.synergy && plan().tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;\n",
+        "    if (!lineFirst && ctx.synergy && plan().corpDebts.tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;\n",
+      ],
+      ['', ''],
     ],
   ],
   noPass: [['ai/corpAI.ts', 'intake: (open, k) => plannerIntake(open, k, pass.swap)', 'intake: (open, k) => plannerIntake(open, k)']],

@@ -274,16 +274,17 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
 
 /**
  * The order as the look-ahead's interface takes it: each candidate's score is its position (count down from the
- * length), which nothing reads as a value. The board argument is unread since the tagFirst mark went with plan.tagFirst
- * (untangle U3-del); it stays for the callers (corpAI.ts, scripts).
+ * length), which nothing reads as a value. A first candidate that is a resource trash while tagged keeps the planner's
+ * tagFirst mark (plan.corpDebts.tagFirst, corp/core.ts; an L-48 debt since untangle U3-del).
  */
-export function asRanked(_state: GameState, list: Candidate[]): RankedCandidate[] {
+export function asRanked(state: GameState, list: Candidate[]): RankedCandidate[] {
   return list.map((c, i) => ({
     action: c.action,
     score: list.length - i,
     line: c.line,
     behind: c.behind,
     card: c.card,
+    ...(i === 0 && c.line === 1 && !c.behind && c.action.type === 'TRASH_RESOURCE' && state.runner.tags > 0 ? { tagFirst: true } : {}),
   }));
 }
 
