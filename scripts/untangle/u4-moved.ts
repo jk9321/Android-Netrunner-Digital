@@ -96,12 +96,12 @@ function describeServer(t: Tree, s: GameState, id: string | undefined) {
   return {
     id,
     central: ['hq', 'rd', 'archives'].includes(id),
-    root: v.root.map(c => `${type(c)}${c.advancementCounters ? `+${c.advancementCounters}` : ''}${c.rezzed ? '*' : ''}`),
+    root: v.root.map(c => `${type(c)}${c.advancementCounters ? `+${c.advancementCounters}` : ''}${c.isRezzed ? '*' : ''}`),
     agendas: v.root.filter(c => type(c) === 'agenda').length,
     assets: v.root.filter(c => type(c) === 'asset').length,
     ice: v.ice.length,
-    rezzed: v.ice.filter(c => c.rezzed).length,
-    bioroid: v.ice.some(c => c.rezzed && t.ice.isBioroid(c)),
+    rezzed: v.ice.filter(c => c.isRezzed).length,
+    bioroid: v.ice.some(c => c.isRezzed && t.ice.isBioroid(c)),
     bioroidAny: v.ice.some(c => t.ice.isBioroid(c)),
   };
 }
