@@ -95,9 +95,13 @@ describe('plan.corpDebts.moneyStep off plays as the money step deleted (ad3768f)
     const c = id ? s.corp.hq.find(x => x.instanceId === id) : undefined;
     return `${a.type}:${c ? cardDef(c).title : ''}:${(a as { targetServerId?: string }).targetServerId ?? ''}`;
   };
-  it('on, the money step plays Government Subsidy', { timeout: 120_000 }, () => {
-    expect(pick()).toBe('PLAY_OPERATION_OR_EVENT:Government Subsidy:');
+  // Untangle U-M: with plan.corpDebts.placementRules on, the look-ahead's pick is Brân 1.0 on remote-4, in front of the
+  // bare Offworld Office there, and the money step yields to it (E1, incomeLine.ts protectsAgenda)
+  it('on, the money step yields to Brân 1.0 on remote-4, which protects the Offworld Office there (E1)', { timeout: 120_000 }, () => {
+    expect(pick()).toBe('INSTALL_CARD:Brân 1.0:remote-4');
   });
+  // Untangle U-M commit 2 (placement proposals kept) made this Government Subsidy too; with plan.corpDebts.placementRules on
+  // (an L-48 debt since U-M's fail split) it is ad3768f's answer again
   it("off, the Corp installs Brân 1.0 on remote-4, as ad3768f's tree does", { timeout: 120_000 }, () => {
     const was = tuning.plan;
     try {

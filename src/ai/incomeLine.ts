@@ -68,6 +68,18 @@ export function agendaStep(state: GameState, a: GameAction): boolean {
 }
 
 /**
+ * Untangle U-M E1 (tracker F156; red team findings 8, 9; rule 8.5.6a): the action protects an installed agenda: it
+ * installs a card on, rezzes a card in, or advances ice of a remote whose root holds an agenda (any turn's).
+ */
+export function protectsAgenda(state: GameState, a: GameAction): boolean {
+  const server = (id: string | undefined) => Object.values(state.corp.servers).find(v => v.isRemote && (v.id === id || [...v.ice, ...v.root].some(c => c.instanceId === id)));
+  const target =
+    a.type === 'INSTALL_CARD' ? (a.asNewRemote ? undefined : server(a.targetServerId)) : a.type === 'REZ_CARD' ? server(a.cardInstanceId) : a.type === 'ADVANCE_CARD' ? server(a.cardInstanceId) : undefined;
+  if (!target?.root.some(c => cardDef(c).type_code === 'agenda')) return false;
+  return a.type !== 'ADVANCE_CARD' || target.ice.some(c => c.instanceId === a.cardInstanceId);
+}
+
+/**
  * M1: the econ operation to play now, or null. Several: the one whose gain makes another of them, or a
  * score this turn (winNow scoreNowPlan), affordable first; otherwise the largest net gain.
  */
@@ -76,6 +88,8 @@ export function moneyPick(state: GameState, own?: GameAction | null): GameAction
   // The Corp's own pick moves an agenda toward a score (installs or advances one): that click belongs to the agenda's
   // line, not to money (bug report #15: Hedge Fund and Greasing the Palm took the clicks that move Offworld Office out of HQ)
   if (own && agendaStep(state, own)) return null;
+  // Untangle U-M E1: nor the click that protects an installed agenda (ice or a card on its server, a rez there, an ice advance)
+  if (own && protectsAgenda(state, own)) return null;
   const ops = options(state, getLegalActions(state, 'corp'));
   if (!ops.length) return null;
   const enables = (o: Option): boolean => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { GameState, createInitialGameState, getCardDefinition, isLegalAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS as DECKS } from '../scripts/nsg-sample-decks';
@@ -8,12 +8,24 @@ import { determinize } from '../src/ai/search';
 const corpDeck = DECKS.find(d => d.side === 'corp')!;
 const runnerDeck = DECKS.find(d => d.side === 'runner')!;
 
-/** A position some turns into an AI-vs-AI game, with installed cards on both sides. */
-function midGame(): GameState {
-  const { state } = playAIGame(createInitialGameState(deckGameSetup(4, corpDeck, runnerDeck)), 3000, 2);
-  expect(state.winner).toBeNull();
-  return state;
+/**
+ * A position some turns into an AI-vs-AI game, with installed cards on both sides: the first deal from seed 4 whose game is
+ * still on after turn 2 (untangle U-M commit 2: seed 4's Corp now flatlines the Runner on turn 2 with Urtica Cipher behind
+ * Tithe; any AI change can end a short game, and these tests need one under way).
+ */
+function playMidGame(): GameState {
+  for (let seed = 4; seed < 24; seed++) {
+    const { state } = playAIGame(createInitialGameState(deckGameSetup(seed, corpDeck, runnerDeck)), 3000, 2);
+    if (state.winner === null) return state;
+  }
+  throw new Error('no deal from seed 4 to 23 is still on after turn 2');
 }
+/** Played once for the file (two short AI games when seed 4 ends early), a fresh copy for each test. */
+let mid: GameState | undefined;
+beforeAll(() => {
+  mid = playMidGame();
+}, 60_000);
+const midGame = (): GameState => structuredClone(mid!);
 
 const codes = (cards: { cardCode: string }[]) => cards.map(c => c.cardCode).sort();
 const corpHidden = (s: GameState) => [

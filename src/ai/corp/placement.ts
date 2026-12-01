@@ -3,11 +3,9 @@ import { builtBoard } from '../boards';
 import { HeldLine, TwoTurnLine, finishTurnStep, installedAgendas, isCorpMain, legalShape, lineHolds, sameAction, scoreInTwo, scoringRemote, uniqueByCode } from './lines';
 import { knownIncome, nextTurnCredits } from '../nextTurnMoney';
 import { ScoreLine, keepsScore } from '../winNow';
-import { isEconAsset } from '../cardValues';
-import { isTrap } from '../runs';
 import { plan } from '../pricing';
 import { note, tally } from '../diagnostics';
-import { mainRemote, withIceInstalled } from '../board';
+import { withIceInstalled } from '../board';
 import { profileOf } from '../cardProfiles';
 import { serverHold } from './hold';
 import { lineKeep, rezMoney } from './rezMoney';
@@ -33,8 +31,9 @@ import { freeRezTargets } from '../freeRez';
  *   4. asset partner (assetPartner): an asset or upgrade for a new remote goes to an iced remote with an open root,
  *      never the scoring remote reserved for an agenda (reservedForAgenda, inside assetCover and assetPartner);
  *   5. ice no rule placed and that changes no count where it stands: the fallback (spec 1.8 ice rule 3, Stage C1);
- *   6. otherwise the proposal stands, labelled by the old installScore asset line that matches it where one does (an
- *      econ asset in an empty iced remote that is not the scoring remote; a trap kept off the scoring remote), else 'pick'.
+ *   6. otherwise the proposal stands ('pick').
+ * Rules 2 to 5 are proposers since untangle U-M commit 2 (R2.10): the candidates (placedInstalls) offer the unmoved
+ * proposal beside the rule's destination, and the look-ahead judges between them.
  * Rules: one agenda or asset in a remote's root (3.3.1), any number of upgrades (3.6.2); a root card may replace one
  * already there by trashing it (8.5.6a); ice costs 1 credit per ice already protecting the server (8.5.11a). The rules
  * see the Corp's own HQ and the public board only (10.2.2a).
@@ -48,7 +47,7 @@ const serverOf = (s: GameState, id: string): string | undefined =>
 type ServerLike = GameState['corp']['servers'][string];
 
 
-export type PlacementReason = 'pick' | 'fallback' | 'fallback:unpaid' | 'scoreLine' | 'assetCover' | 'centralIce' | 'iceRedirect' | 'assetPartner' | 'assetLine:econIced' | 'assetLine:trapOffScoring';
+export type PlacementReason = 'pick' | 'fallback' | 'scoreLine' | 'assetCover' | 'centralIce' | 'iceRedirect' | 'assetPartner';
 
 export interface Placement {
   /** A server id, or 'new' for a new remote. */
@@ -67,27 +66,13 @@ export interface PlaceContext {
   held: HeldLine | null;
   /** A counted score this turn (scoreNowPlan): no line and no rewriter runs; the pick stands only while it keeps the score. */
   scoreNow?: ScoreLine | null;
-  /** A free install outside the Corp's main phase (see FreeInstall). */
-  free?: FreeInstall;
 }
-
-/**
- * A free install from HQ outside the Corp's main phase, ignoring all costs (Synapse Global; Stage C1b, c0-rulings
- * addendum 08:10Z): the board after the install of `a`, as the engine's own prompt makes it, or null. Under it the rules
- * of place are asked without their phase test, their click tests and the install cost (8.5.11a costs are ignored); the
- * rez stays within keep. Step 1 (the counted line, a plan of this turn's and next turn's clicks) is not asked: a free
- * install is no step of a line. The moves are shaped without the engine's legal list, which has no install outside the
- * main phase; the caller checks the server against the prompt's options.
- */
-export type FreeInstall = (a: GameAction) => GameState | null;
-const shaped = (state: GameState, want: Record<string, unknown>, free?: FreeInstall): GameAction | undefined =>
-  free ? ({ player: 'corp', ...want } as GameAction) : legalShape(state, want);
-const mainOr = (state: GameState, free?: FreeInstall) => !!free || isCorpMain(state);
 
 type Install = GameAction & { type: 'INSTALL_CARD'; cardInstanceId: string; targetServerId?: string; asNewRemote?: boolean; trashFirst?: string[] };
 const isInstall = (a: GameAction): a is Install => a.type === 'INSTALL_CARD';
 
-const at = (a: Install, reason: PlacementReason): Placement => {
+/** An install's own placement (its server and trash-first list), labelled by the rule that gave it. */
+export const placementOf = (a: Install, reason: PlacementReason): Placement => {
   const server = a.asNewRemote ? 'new' : a.targetServerId ?? 'new';
   return { server, ...(a.trashFirst?.length ? { trash: [...a.trashFirst] } : {}), reason };
 };
@@ -99,19 +84,16 @@ const at = (a: Install, reason: PlacementReason): Placement => {
 export function place(state: GameState, card: CardInstance, ctx: PlaceContext): Placement[] {
   const from = ctx.from;
   if (!isInstall(from) || from.cardInstanceId !== card.instanceId || !state.corp.hq.some(c => c.instanceId === card.instanceId)) return [];
-  if (ctx.free) {
-    const r = placeRules(state, card, from, ctx.free);
-    return [at(r.action, r.reason)];
-  }
-  if (ctx.scoreNow) return keepsScore(state, from, ctx.scoreNow) ? [at(from, 'pick')] : [];
+  if (ctx.scoreNow) return keepsScore(state, from, ctx.scoreNow) ? [placementOf(from, 'pick')] : [];
   // 1. The counted line (scoreInTwoPick changes the held line it is given: a copy)
   const held = ctx.held ? structuredClone(ctx.held) : null;
-  const two = scoreInTwoPick(state, from, held);
+  // plan.corpDebts.placementRules (B2, an L-48 debt since untangle U-M): place vetoes a pick that breaks the line's hold
+  const two = scoreInTwoPick(state, from, held, plan().corpDebts.placementRules);
   const line = two.held && two.held.game === state.id ? two.held : null;
   if (two.action !== from) {
     // A counted line whose step installs this card: a two-turn score line (its ice in front of the agenda, or the
     // agenda itself), or a held asset line's next step (the asset where its iced remote waits)
-    if (isInstall(two.action) && two.action.cardInstanceId === card.instanceId) return [at(two.action, line?.line.kind === 'asset' ? 'assetCover' : 'scoreLine')];
+    if (isInstall(two.action) && two.action.cardInstanceId === card.instanceId) return [placementOf(two.action, line?.line.kind === 'asset' ? 'assetCover' : 'scoreLine')];
     // An asset line begun on this pick: its first step installs the ice in front, or the asset where an iced remote waits
     if (line?.line.kind === 'asset' && line.line.agendaId === card.instanceId && !held) {
       const server = line.line.server === 'new remote' ? 'new' : line.line.server;
@@ -119,27 +101,27 @@ export function place(state: GameState, card: CardInstance, ctx: PlaceContext): 
     }
     return [];
   }
-  if (line) return [at(from, 'pick')];
+  if (line) return [placementOf(from, 'pick')];
   const r = placeRules(state, card, from);
-  return [at(r.action, r.reason)];
+  return [placementOf(r.action, r.reason)];
 }
 
 /** Rules 2 to 5 of place, for an install no counted line takes: the install that results, and the rule that chose it. */
-function placeRules(state: GameState, card: CardInstance, from: Install, free?: FreeInstall): { action: Install; reason: PlacementReason } {
+function placeRules(state: GameState, card: CardInstance, from: Install): { action: Install; reason: PlacementReason } {
   // 2-4. Central ice, the ice redirect, the asset partner, in that order
-  const central = centralIce(state, from, free);
+  const central = centralIce(state, from);
   if (central && isInstall(central)) return { action: central, reason: 'centralIce' };
-  const redirect = iceRedirect(state, from, free);
+  const redirect = iceRedirect(state, from);
   if (redirect && isInstall(redirect)) return { action: redirect, reason: 'iceRedirect' };
-  const partner = assetPartner(state, from, free);
+  const partner = assetPartner(state, from);
   if (partner && isInstall(partner)) return { action: partner, reason: 'assetPartner' };
   // 5. Ice no rule placed and that changes no count where it stands: spec 1.8 ice rule 3 (C1), the fallback
   if (typeOf(card) === 'ice') {
-    const fallback = iceFallback(state, card, from, free);
-    if (fallback) return { action: fallback.action, reason: fallback.unpaid ? 'fallback:unpaid' : 'fallback' };
+    const fallback = iceFallback(state, card, from);
+    if (fallback) return { action: fallback, reason: 'fallback' };
   }
-  // 6. The pick, with the installScore asset line that put it there
-  return { action: from, reason: assetLine(state, card, from) };
+  // 6. The pick
+  return { action: from, reason: 'pick' };
 }
 
 /**
@@ -177,40 +159,28 @@ export function icePaidAt(state: GameState, card: CardInstance, install: number,
  * remote; with neither paid and no scoring remote, to the thinnest central still (c0-rulings 08:15Z: the paid test
  * chooses between a central and the scoring remote; unrezzed ice deters a breakerless Runner). Equally thin: the larger
  * central stake (centralStake), then HQ before R&D (a fixed order; servers carry no instance id). Ice that changes a count on a staked server stays (line 2), and ice into a new remote stays while HQ holds an
- * agenda or asset to go behind it this turn (rule 4: a build pair, two clicks, or one when the ice's install is free). Null: the proposal stands.
+ * agenda or asset to go behind it this turn (rule 4: a build pair, two clicks). Null: the proposal stands.
  */
-function iceFallback(state: GameState, card: CardInstance, from: Install, free?: FreeInstall): { action: Install; unpaid: boolean } | null {
-  if (!mainOr(state, free)) return null;
+function iceFallback(state: GameState, card: CardInstance, from: Install): Install | null {
+  if (!isCorpMain(state)) return null;
   if (from.asNewRemote || !from.targetServerId) {
     const root = state.corp.hq.some(c => c.instanceId !== card.instanceId && (typeOf(c) === 'agenda' || typeOf(c) === 'asset'));
-    if (root && (free || state.corp.clicks >= 2)) return null;
+    if (root && state.corp.clicks >= 2) return null;
   } else {
-    const after = free ? free(from) : builtBoard(state, from);
+    const after = builtBoard(state, from);
     const count = after ? iceCount(state, from, card, after) : null;
     if (count?.staked) return null;
   }
   const keep = rezMoney(state).keep;
   const centralStakes = centralStake(state, card.instanceId);
-  const paid = (id: string) => icePaidAt(state, card, free ? 0 : state.corp.servers[id].ice.length, keep);
+  const paid = (id: string) => icePaidAt(state, card, state.corp.servers[id].ice.length, keep);
   const thinnest = (ids: readonly ('hq' | 'rd')[]) =>
     [...ids].sort((x, y) => state.corp.servers[x].ice.length - state.corp.servers[y].ice.length || centralStakes[y] - centralStakes[x])[0];
   const near = thinnest((['hq', 'rd'] as const).filter(paid)) ?? scoringRemote(state)?.id;
   const to = near ?? thinnest(['hq', 'rd']);
   if (!to || to === from.targetServerId) return null;
-  const action = shaped(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: to }, free) as Install | undefined;
-  return action ? { action, unpaid: !near } : null;
-}
-
-/** Which of installScore's two asset lines chose this destination (corpAI.ts installScore, 'asset' case), else 'pick'. */
-function assetLine(state: GameState, card: CardInstance, from: Install): PlacementReason {
-  if (typeOf(card) !== 'asset' || from.asNewRemote || !from.targetServerId) return 'pick';
-  const server = state.corp.servers[from.targetServerId];
-  if (!server?.isRemote) return 'pick';
-  const econ = isEconAsset(card.cardCode);
-  const main = mainRemote(state);
-  if (econ && server.ice.length > 0 && server.root.length === 0 && server.id !== main?.id) return 'assetLine:econIced';
-  if (!econ && isTrap(card.cardCode) && server.id !== main?.id) return 'assetLine:trapOffScoring';
-  return 'pick';
+  const action = legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: to }) as Install | undefined;
+  return action ?? null;
 }
 
 /**
@@ -252,12 +222,11 @@ function startTurnStep(state: GameState, held: HeldLine): GameAction | null | 'd
  * plan.scoreInTwo (counted scoring C2; stage 0b's two-turn half measured +3.0 ± 1.8): called with the Corp's own pick at
  * a main-phase decision and the line it holds. A held line is re-checked every decision and continued while the count
  * still holds (dropped otherwise); with none held, scoreInTwo may begin one. On the line's first turn its steps are
- * played (ice from HQ, the agenda, the advances now), and the spare clicks follow the Corp's pick only while the line
- * still holds after it (lineHolds: the rez money the line keeps for the Runner's turn stays; else a credit; `veto` false,
- * lineAsk's call since untangle U3-del: as picked). A later turn advances and scores the agenda (1.17.3a-c, 1.18.1,
+ * played (ice from HQ, the agenda, the advances now), and the spare clicks follow the Corp's pick as picked (the veto, a
+ * credit when the pick broke the line's hold, went in untangle U3-del and U-M commit 2). A later turn advances and scores the agenda (1.17.3a-c, 1.18.1,
  * 5.2.6f); the hold is judged by capability against the Runner's credits plus its clicks' (holdCost; 3.4.3a, 6.9.2b-c).
  */
-export function scoreInTwoPick(state: GameState, pick: GameAction, held: HeldLine | null, veto = true): { action: GameAction; held: HeldLine | null } {
+export function scoreInTwoPick(state: GameState, pick: GameAction, held: HeldLine | null, veto = false): { action: GameAction; held: HeldLine | null } {
   const r = twoTurn(state, pick, held, veto);
   return { action: r.action ?? pick, held: r.held };
 }
@@ -273,9 +242,9 @@ export function lineStep(state: GameState, held: HeldLine | null): GameAction | 
 }
 
 /** scoreInTwoPick's body; with no pick (lineStep), no asset line is begun and the spare clicks return null. */
-function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | null, veto = true): { action: GameAction | null; held: HeldLine | null } {
+function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | null, veto = false): { action: GameAction | null; held: HeldLine | null } {
   const quiet = !pick;
-  const say = (a: 'scoreInTwo', b: 'dropped' | 'begun' | 'steps' | 'vetoed' | 'finished') => void (quiet || tally(a, b));
+  const say = (a: 'scoreInTwo', b: 'dropped' | 'begun' | 'steps' | 'finished') => void (quiet || tally(a, b));
   if (!plan().scoreInTwo || !isCorpMain(state) || state.corp.clicks <= 0) return { action: pick, held: held && held.game === state.id ? held : null };
   let h = held && held.game === state.id && held.turn <= state.turnNumber ? held : null;
   if (h && h.turn < state.turnNumber && h.line.kind !== 'asset') {
@@ -303,7 +272,8 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
     h = null;
   }
   if (!h) {
-    const line = scoreInTwo(state) ?? (pick ? assetCover(state, pick) : null);
+    // plan.corpDebts.assetCover: an L-48 debt since untangle U-M (off: as commit 3's deletion)
+    const line = scoreInTwo(state) ?? (pick && plan().corpDebts.assetCover ? assetCover(state, pick) : null);
     if (!line) return { action: pick, held: null };
     const card = installedAgendas(state).find(a => a.card.instanceId === line.agendaId)?.card;
     h = { game: state.id, turn: state.turnNumber, line, server: line.server === 'new remote' ? null : line.server, counters: card?.advancementCounters ?? 0 };
@@ -323,19 +293,10 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
     if (agendaLine && pick && !sameAction(pick, step as unknown as Record<string, unknown>)) say('scoreInTwo', 'steps');
     return { action: step, held: h };
   }
-  if (!pick) return { action: null, held: h };
-  // The spare clicks: the Corp's pick, with `veto` only while the line still holds after it (an illegal pick: the engine's)
-  if (!veto || lineHolds(spareAfter(state, pick), h.line.agendaId)) return { action: pick, held: h };
-  const credit = legalShape(state, { type: 'GAIN_CREDIT' });
-  if (!credit) return { action: pick, held: h };
-  if (agendaLine) say('scoreInTwo', 'vetoed');
-  return { action: credit, held: h };
-}
-
-/** The state after the Corp's pick, for the hold check; a pick the engine refuses leaves the state as it is. */
-function spareAfter(state: GameState, pick: GameAction): GameState {
-  if (!isLegalAction(state, pick)) return state;
-  return builtBoard(state, pick);
+  // The spare clicks: the Corp's pick, as picked (the veto went in untangle U3-del at lineAsk). At place (`veto`,
+  // plan.corpDebts.placementRules, B2, an L-48 debt since untangle U-M): a credit when the pick breaks the line's hold
+  if (!pick || !veto || lineHolds(isLegalAction(state, pick) ? builtBoard(state, pick) : state, h.line.agendaId)) return { action: pick, held: h };
+  return { action: legalShape(state, { type: 'GAIN_CREDIT' }) ?? pick, held: h };
 }
 
 /**
@@ -369,8 +330,8 @@ export function scoringShort(state: GameState): ServerLike | null {
  * is 1.76 decisions a game; offering the centrals beside the redirect (`redirectRemoteOnly`) was not kept (+0.03 ± 0.11
  * points stolen on 518 pairs, run 44585255841). Null: no change.
  */
-export function iceRedirect(state: GameState, pick: GameAction, free?: FreeInstall): GameAction | null {
-  if (pick.type !== 'INSTALL_CARD' || !mainOr(state, free)) return null;
+export function iceRedirect(state: GameState, pick: GameAction): GameAction | null {
+  if (pick.type !== 'INSTALL_CARD' || !isCorpMain(state)) return null;
   const a = pick as GameAction & { cardInstanceId?: string; targetServerId?: string; asNewRemote?: boolean };
   const card = state.corp.hq.find(c => c.instanceId === a.cardInstanceId);
   if (!card || typeOf(card) !== 'ice') return null;
@@ -381,7 +342,7 @@ export function iceRedirect(state: GameState, pick: GameAction, free?: FreeInsta
   // Not while a central's loss is the game (plan.lethalHq, bug report #4; c0-rulings 15:50Z (1)): one run there can take
   // the points that win the Runner the game (rule 1.7.2a; the stake owner's points on the point clock)
   if (['hq', 'rd'].some(id => pointValue(state.runner.score + stake(state, id, { leaving: card.instanceId }).points) >= pointValue(7))) return null;
-  return shaped(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: scoring.id }, free) ?? null;
+  return legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: scoring.id }) ?? null;
 }
 
 /**
@@ -469,15 +430,15 @@ export function assetCover(state: GameState, pick: GameAction): TwoTurnLine | nu
  * while an agenda waits in HQ. A pure redirect: no click or credit more (installing in a remote costs nothing for a
  * root card, 8.5.11a counts ice only). Econ assets take the same move in assetCover, ahead of a cover pair. Null: no change.
  */
-export function assetPartner(state: GameState, pick: GameAction, free?: FreeInstall): GameAction | null {
-  if (!mainOr(state, free) || pick.type !== 'INSTALL_CARD' || !(pick as { asNewRemote?: boolean }).asNewRemote) return null;
+export function assetPartner(state: GameState, pick: GameAction): GameAction | null {
+  if (!isCorpMain(state) || pick.type !== 'INSTALL_CARD' || !(pick as { asNewRemote?: boolean }).asNewRemote) return null;
   const card = state.corp.hq.find(c => c.instanceId === pick.cardInstanceId);
   if (!card || (typeOf(card) !== 'asset' && typeOf(card) !== 'upgrade')) return null;
   const reserved = reservedForAgenda(state);
   const waiting = remotes(state)
     .filter(v => v.ice.length > 0 && !v.root.some(c => isAgenda(c) || typeOf(c) === 'asset') && v.id !== reserved?.id)
     .sort((x, y) => y.ice.length - x.ice.length)[0];
-  const move = waiting ? shaped(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: waiting.id }, free) : undefined;
+  const move = waiting ? legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: waiting.id }) : undefined;
   return move ?? null;
 }
 
@@ -492,8 +453,8 @@ export function assetPartner(state: GameState, pick: GameAction, free?: FreeInst
  * R&D's order). At most once per central, as the central then has ice. A pure redirect (5.2.6: the same install action, one
  * click): no veto, no extra install. Null: no change.
  */
-export function centralIce(state: GameState, pick: GameAction, free?: FreeInstall): GameAction | null {
-  if (pick.type !== 'INSTALL_CARD' || !mainOr(state, free)) return null;
+export function centralIce(state: GameState, pick: GameAction): GameAction | null {
+  if (pick.type !== 'INSTALL_CARD' || !isCorpMain(state)) return null;
   const a = pick as GameAction & { cardInstanceId?: string; targetServerId?: string; asNewRemote?: boolean };
   const card = state.corp.hq.find(c => c.instanceId === a.cardInstanceId);
   if (!card || typeOf(card) !== 'ice') return null;
@@ -504,5 +465,5 @@ export function centralIce(state: GameState, pick: GameAction, free?: FreeInstal
   if (!bare.length) return null;
   const stake = centralStake(state, card.instanceId);
   const to = bare.sort((x, y) => stake[y] - stake[x])[0];
-  return shaped(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: to }, free) ?? null;
+  return legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: to }) ?? null;
 }

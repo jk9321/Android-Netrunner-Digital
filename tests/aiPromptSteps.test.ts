@@ -61,8 +61,10 @@ describe('AI prompt answers name real steps', () => {
   const pairs = [...aiStepPairs(fs.readFileSync(AI_PROMPTS, 'utf8')).map(p => ({ ...p, file: 'prompts.ts' })), ...CARD_FILES.flatMap(entryStepPairs)];
 
   it('finds the card and step pairs the AI answers (so the parse has not silently broken)', () => {
-    // 20, not 25, since R-C1 CP2 O deleted the Runner's quiet card answers (Strike Fund, Meeting of Minds and others): 22 pairs left
-    expect(pairs.length).toBeGreaterThanOrEqual(20);
+    // 20, not 25, since R-C1 CP2 O deleted the Runner's quiet card answers (Strike Fund, Meeting of Minds and others): 22 pairs left.
+    // 13, untangle U-M commit 1 (the Corp's quiet blocks: Salvo, Lycian, Warm Reception, Janaína, Lightning Laboratory,
+    // Caveat Emptor, Perfect Recall): 15 pairs left
+    expect(pairs.length).toBeGreaterThanOrEqual(13);
     expect(pairs).toContainEqual(expect.objectContaining({ code: '34050', step: 'type' }));
     expect(pairs).toContainEqual(expect.objectContaining({ code: '35055', step: 'hide' }));
     // an entry's answer (B3 commit 1)
@@ -84,9 +86,9 @@ describe('AI prompt answers name real steps', () => {
     const source = [AI_PROMPTS, ...CARD_FILES].map(f => fs.readFileSync(f, 'utf8')).join('\n');
     const named = new Set([...source.matchAll(/source\.step [!=]== '([^']+)'/g)].map(m => m[1]));
     // R-C2 Part 1d (R-143): the A16 AirbladeX answer, the last generic 'prevent_damage' reader, is deleted (the prompt chain
-    // answers); Lycian Multi-Munition's 'subtypes' keeps the parse checked
+    // answers); the parse is checked on a step still read by name ('mode')
     expect(named).not.toContain('prevent_damage');
-    expect(named).toContain('subtypes');
+    expect(named).toContain('mode');
     const declared = new Set(scriptedCardCodes().flatMap(code => getCardScript(code)?.promptSteps ?? []));
     expect([...named].filter(step => !declared.has(step))).toEqual([]);
   });
