@@ -11,8 +11,9 @@ export const FAULTS: Record<string, Patch[]> = {
   // (`e.up`), so the lockstep against the base shows the picks V8's known ice moves apart from the Tithe / Logjam moves
   v8RezOnlyMoney: [['ai/runner/walkWorth.ts', `  const corpMoney = moved !== 0 ? -creditsLessCost(state, 'corp', 'runner', moved) : 0;`, `  const corpMoney = moved !== 0 && e.up.length ? -creditsLessCost(state, 'corp', 'runner', moved) : 0;`]],
   // R-B B2 bar 2 (brief b2-run.md rev 1; each input shown on a unit state in tests/runnerRun.test.ts, "bar 2"):
-  // a term of the ranking moved by 1e-9 (the big-hand draw's flat, read once in scoreMain)
-  bigHand: [['ai/runner/terms.ts', `  bigHandDraw: 1.5,`, `  bigHandDraw: 1.5 + 1e-9,`]],
+  // a term of the ranking moved by 1e-9 (the facedown trojan host's flat, read once in scoreMain; R-C2 Part 3 deleted the
+  // big-hand draw this fault first moved, run 45533552154's `bigHand`)
+  facedownTrojan: [['ai/runner/terms.ts', `  facedownTrojanHost: -3,`, `  facedownTrojanHost: -3 - 1e-9,`]],
   // the jack-out test made '>=': with exactly the credits the rezzed ice further in needs, the Runner jacks out
   jackOutEqual: [['ai/runner/run.ts', `    if (creditsAhead(state) > credits && find('JACK_OUT')) return find('JACK_OUT');`, `    if (creditsAhead(state) >= credits && find('JACK_OUT')) return find('JACK_OUT');`]],
   // the tanking margin 0.5 made 0: a full break costing more than the tank is never taken first
