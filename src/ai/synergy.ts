@@ -364,7 +364,7 @@ export const tuning = {
      *              deletion, every proposal offered. The re-test after a learned round may split it into B0/B4, B2, B9
      *   assetCover   an econ asset the Corp's pick puts bare in a new or empty remote begins an asset line, the cheapest
      *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it (Jeff's
-     *              report-39: bare econ assets trashed); off: untangle U-M commit 3's deletion (cf5b0d1f)
+     *              report-39; Jeff kept it 2026-12-01 12:37Z, U-M split arm 3 +1.11 ± 1.14); off: U-M commit 3 (cf5b0d1f)
      */
     corpDebts: { moneyStep: true, tagFirst: true, cohortTrash: true, untaianPick: true, placementRules: true, assetCover: true },
   },
