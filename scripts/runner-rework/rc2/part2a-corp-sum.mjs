@@ -38,6 +38,10 @@ const READS = [
   ['reply samples per Corp look-ahead decision', 'samples', 'work'],
   ['Corp look-ahead decisions per game', 'work', null],
   ['Runner decisions per game', 'runner', null],
+  ['tag clears per tagged main board', 'tagClear', 'tagged'],
+  ['runs per tagged main board', 'tagRun', 'tagged'],
+  ['tag clears per tagged one-click board', 'tagClear1', 'tagged1'],
+  ['runs per tagged one-click board', 'tagRun1', 'tagged1'],
 ];
 for (const pool of ['batch', 'nrdb', 'all']) {
   const keys = [...base.keys()].filter(k => pool === 'all' || k.startsWith(pool + '|'));

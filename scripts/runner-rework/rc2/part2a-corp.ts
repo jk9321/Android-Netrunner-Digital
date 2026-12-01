@@ -11,6 +11,8 @@
  *   corp     top-level Corp decisions and their ms
  *   work     Corp look-ahead decisions (diagnostics onWork, turnPlanner.ts decisionWork), the work summed, the capped ones
  *   samples  reply samples played inside Corp decisions (onReplySamples calls; runnerReply.ts) and the values they carried
+ *   tagged   bar 4 (red team minor 2): the Runner's tagged main boards and its picks there (REMOVE_TAG, a run), all and
+ *            with one click left (tagged1, tagClear1, tagRun1)
  *   winner, steps, and (control only) whether its game equals base's (the winners and the step count)
  *
  *   SHARD=0/256 npx vite-node scripts/runner-rework/rc2/part2a-corp.ts -- BASE=<full sha> POOL=batch,nrdb
@@ -51,7 +53,7 @@ function playDeal(name: string, pool: string, d: Deal) {
   if (!cd || !rd) throw new Error(`deal ${d.seed}: deck not found`);
   const agents = { runner: t.createAgent('runner', 'normal'), corp: t.createAgent('corp', 'normal') };
   const g = new t.GameRunner(t.core.createInitialGameState(t.m['data/decks.ts'].deckGameSetup(d.seed, cd, rd)), agents);
-  const n = { runner: 0, runnerMs: 0, corp: 0, corpMs: 0, work: 0, workSum: 0, capped: 0, samples: 0, sampleValues: 0, steps: 0 };
+  const n = { runner: 0, runnerMs: 0, corp: 0, corpMs: 0, work: 0, workSum: 0, capped: 0, samples: 0, sampleValues: 0, steps: 0, tagged1: 0, tagClear1: 0, tagRun1: 0, tagged: 0, tagClear: 0, tagRun: 0 };
   let side: string | null = null;
   const run = () =>
     diag[name].withDiagnostics((dg: any) => {
@@ -66,11 +68,28 @@ function playDeal(name: string, pool: string, d: Deal) {
         n.sampleValues += values.length;
       };
       for (let i = 0; i < MAX_STEPS && !g.state.winner; i++) {
-        side = t.core.actingSide(g.state);
+        const s0 = g.state;
+        side = t.core.actingSide(s0);
+        // Bar 4 (red team minor 2): the Runner's picks on its tagged main boards, and on those with one click left
+        const tagged = side === 'runner' && s0.activePlayer === 'runner' && !s0.activeRun && !s0.pendingPrompts.length && s0.runner.tags > 0 && s0.runner.clicks > 0;
         const t0 = performance.now();
         const ok = g.step();
         const ms = performance.now() - t0;
         if (!ok) break;
+        if (tagged) {
+          const type = g.last?.type;
+          const one = s0.runner.clicks === 1;
+          n.tagged++;
+          if (one) n.tagged1++;
+          if (type === 'REMOVE_TAG') {
+            n.tagClear++;
+            if (one) n.tagClear1++;
+          }
+          if (type === 'INITIATE_RUN') {
+            n.tagRun++;
+            if (one) n.tagRun1++;
+          }
+        }
         n.steps++;
         if (side === 'runner') {
           n.runner++;
