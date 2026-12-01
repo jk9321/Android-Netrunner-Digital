@@ -95,10 +95,9 @@ describe('credits a broke Corp needs (Jeff, plan.moneyReach, agendaBudget, plann
     expect(s.corp.credits + s.corp.hq.filter(c => cardDef(c).title === 'Petty Cash').length * 2).toBeGreaterThanOrEqual(6);
   }, 60_000); // a whole planned turn: about 4 s here, over vitest's 5 s default on CI since the Corp's effect values came back on
 
-  // Known failing since untangle U-M commit 4 (C1 deleted: Petty Cash lost its own order key and is ordered by play value
-  // at line 4, sixth here, so the look-ahead does not try it on this board). Kept as it.fails, not rewritten: the pin is
-  // from Jeff's bug report #2 follow-up (RULE-PIN-HOLES). The report's outcome, the Corp not left broke, is the test above.
-  it.fails('two agendas share one turn’s clicks: only one of them looks scored this turn', { timeout: 30_000 }, () => {
+  // From Jeff's bug report #2 follow-up (RULE-PIN-HOLES). Known failing after untangle U-M commit 4 (C1 deleted: Petty Cash
+  // ordered by play value at line 4, sixth here); passes again with plan.corpDebts.placementRules on (U-M's fail split).
+  it('two agendas share one turn’s clicks: only one of them looks scored this turn', { timeout: 30_000 }, () => {
     const s = threeCredits();
     // Send a Message (2 to go) and Project Ingatan (3 to go) with 3 clicks: Petty Cash is still a candidate
     const ranked = new HeuristicCorpAI({ planner: false }).rankMainActions(s);
