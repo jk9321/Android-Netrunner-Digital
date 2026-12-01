@@ -8,7 +8,7 @@ import type { HeuristicOptions } from './corpAI';
 import { asSide, nudge, tuning } from './synergy';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
-import { RunnerMemory, chainReactionBonus, needsBiggerHand, serverValue } from './runs';
+import { RunnerMemory, chainReactionBonus, serverValue } from './runs';
 import { RATES } from './valueModel';
 import { inDecision } from './handValues';
 import { plan } from './pricing';
@@ -326,9 +326,9 @@ export class HeuristicRunnerAI implements Agent {
     }
     let score = evaluate(resolved, 'runner') - before;
     // plan.drawCap (code audit, 2026-11-05): a card drawn past the hand size is discarded at the end of the turn
-    // (rules 5.7.4), so these bonuses stop at the limit; a bigger hand for a trap run still counts while a click is left to run
+    // (rules 5.7.4), so these bonuses stop at the limit. R-C2 Part 3 F1: the big-hand draw for a trap run is deleted (a
+    // drawn card's worth against damage is the board's: evaluate's flatline clock reads the grip)
     const room = state.runner.grip.length < state.runner.handSizeLimit;
-    if (action.type === 'DRAW_CARD' && needsBiggerHand(state, this.memory) && (room || state.runner.clicks >= RUNNER_TERMS.bigHandClicks)) score += RUNNER_TERMS.bigHandDraw;
     if (action.type === 'DRAW_CARD' && this.digForBreakers && state.runner.stack.length > RUNNER_TERMS.digStackFloor && room) score += RUNNER_TERMS.digDraw;
     if (action.type === 'DRAW_CARD' && this.synergy && state.runner.grip.length < state.runner.handSizeLimit) score += digValue(state, 'runner');
     if (action.type === 'INSTALL_CARD' && action.hostInstanceId && cardCode && isTrojan(cardCode)) {

@@ -32,6 +32,8 @@ export const PRICED_ELSEWHERE: Record<string, string> = {
   // tries each answer and prices the result
   '34097': "Lightning Laboratory: its run-begins rez prompt is answered by scoredAnswer (each answer simulated and priced)",
   '34098': "Warm Reception: its derez is its own turn-start prompt, answered by scoredAnswer (each answer simulated and priced)",
+  // R-C2 Part 3 F3 (Jeff 2026-12-01 12:38Z): Methuselah's feed rule (A15) deleted; the chain prices each answer
+  '36020': "Methuselah: its run-begins trash prompt is answered by the chain (each answer simulated and priced; tests/vantageAI.test.ts pins Jeff's Sourdough feed)",
 };
 
 /** Cards that still need run logic (the backlog, 2026-11-05). Remove a card once it has it; never add one. */

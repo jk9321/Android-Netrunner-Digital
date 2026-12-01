@@ -222,6 +222,22 @@ describe("the golden boards (leg 1c)", () => {
     P2A_RANK[name]?.[part]
       ? { ...r, rankMainActions: P2A_RANK[name][part] }
       : r;
+  // R-C2 Part 3 (brief rc2-part3-terms.md rev 1, F1): the nudge's bigHand answer (a draw with 2 or fewer cards against a
+  // damage Corp, +0.41 on these boards) is deleted, so DRAW_CARD's row moves on the six trojan boards and Jailbreak's, and
+  // only it (recorded on the branch, tests/fixtures/rc2-3/golden-rank.json); the golden file is not edited
+  const P3_RANK: Record<string, { readers?: unknown; twin?: unknown }> =
+    JSON.parse(
+      readFileSync(
+        new URL("./fixtures/rc2-3/golden-rank.json", import.meta.url),
+        "utf8",
+      ),
+    );
+  const p3 = (
+    part: "readers" | "twin",
+    name: string,
+    r: Record<string, any>,
+  ) =>
+    P3_RANK[name]?.[part] ? { ...r, rankMainActions: P3_RANK[name][part] } : r;
   for (const [i, want] of (GOLDEN.boards as any[]).entries()) {
     it(`${want.case} / ${want.branch}: every reader gives the golden number`, () => {
       const got = asFile(golden[i]);
@@ -229,39 +245,47 @@ describe("the golden boards (leg 1c)", () => {
       got.twin = lessDraws(got.twin);
       expect(got.board).toEqual(want.board);
       const name = `${want.case} / ${want.branch}`;
-      const readers = p2a(
+      const readers = p3(
         "readers",
         name,
-        U1C(
-          o(
-            "readers",
-            name,
-            v8(
+        p2a(
+          "readers",
+          name,
+          U1C(
+            o(
               "readers",
               name,
-              w2(
+              v8(
                 "readers",
                 name,
-                w0b("readers", name, { ...B3B(want.readers), ...F108[name] }),
+                w2(
+                  "readers",
+                  name,
+                  w0b("readers", name, { ...B3B(want.readers), ...F108[name] }),
+                ),
               ),
             ),
           ),
         ),
       );
-      const twin = p2a(
+      const twin = p3(
         "twin",
         name,
-        U1C(
-          o(
-            "twin",
-            name,
-            v8(
+        p2a(
+          "twin",
+          name,
+          U1C(
+            o(
               "twin",
               name,
-              w2(
+              v8(
                 "twin",
                 name,
-                w0b("twin", name, { ...B3B(want.twin), ...B4B_TWIN[name] }),
+                w2(
+                  "twin",
+                  name,
+                  w0b("twin", name, { ...B3B(want.twin), ...B4B_TWIN[name] }),
+                ),
               ),
             ),
           ),

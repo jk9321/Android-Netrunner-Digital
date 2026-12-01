@@ -339,11 +339,11 @@ export const tuning = {
      *                    re-run of a seen HQ with nothing new (sureCount does not price it); off: no discount
      *   mulliganRule     R-C1 CP2 O, A8: the Runner's mulligan by its own rule (prompts.ts mulligan); off: the answer chain decides
      *   taoFloor         O: Tāo Salonga's swap weighs each server at least 0.3 (cards/systemGateway.ts taoSwap); off: no floor
-     *   shareHostPick    O, A5: Read-Write Share parks its weakest or far-off card (its entry); off: the answer chain decides
      *   fullShareShuffle O, A9: a full Read-Write Share is trashed to shuffle its 4 back (runnerAI.ts readWriteFullShuffle); off: ranked
-     *   methuselahFeed   O, A15: Methuselah is fed dead hardware first (its entry); off: the answer chain decides
+     * R-C2 Part 3 (F3, Jeff's Sourdough rules) deleted shareHostPick (A5) and methuselahFeed (A15) with their rules: the
+     * answer chain picks the share's host card and Methuselah's feed. A9 stays (red team S1: Jeff's bug #8).
      */
-    runnerDebts: { hqRepeat: true, mulliganRule: true, taoFloor: true, shareHostPick: true, fullShareShuffle: true, methuselahFeed: true },
+    runnerDebts: { hqRepeat: true, mulliganRule: true, taoFloor: true, fullShareShuffle: true },
     /**
      * The Corp's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch:
      * on in play, off in a learned round's training batches (plan_off=corpDebts.<name>), removed with its override.
@@ -536,7 +536,7 @@ const BASIC = 0.4;
 const sat = (x: number) => (x <= 0 ? 0 : x / (x + 4));
 
 // Move features beyond the card themes, used by the counters below.
-type Feature = Theme | 'purge' | 'cleanTags' | 'trashEcon' | 'bigHand' | 'iceHq' | 'iceRd';
+type Feature = Theme | 'purge' | 'cleanTags' | 'trashEcon' | 'iceHq' | 'iceRd';
 type Features = Partial<Record<Feature, number>>;
 
 /** What to favour against an opponent leaning on a theme: their theme -> my move features. */
@@ -547,11 +547,10 @@ const COUNTERS: Record<SideCode, Partial<Record<Theme, Features>>> = {
     hq: { iceHq: 1 },
     rd: { iceRd: 1 },
   },
+  // R-C2 Part 3 deleted the Runner's econ (trashEcon, denial; tracker R-15), operations (hq) and damage (bigHand) answers:
+  // a run's worth, a trash and a draw are the board's own; cleanTags goes with F5 (the tag family)
   runner: {
-    econ: { trashEcon: 1.5, denial: 1 }, // trash their money assets, make them lose credits
     tags: { cleanTags: 1.5 },
-    damage: { bigHand: 1.5 },
-    operations: { hq: 0.5 },
   },
 };
 
@@ -662,7 +661,6 @@ function moveFeatures(state: GameState, side: SideCode, action: GameAction): { f
     case 'DRAW_CARD': {
       const [size, limit] = side === 'corp' ? [state.corp.hq.length, state.corp.handSizeLimit] : [state.runner.grip.length, state.runner.handSizeLimit];
       if (size < limit) bump('draw', BASIC);
-      if (side === 'runner' && size <= 2) bump('bigHand');
       break;
     }
     case 'ADVANCE_CARD':
@@ -684,7 +682,6 @@ function moveFeatures(state: GameState, side: SideCode, action: GameAction): { f
       bump('runs', BASIC);
       if (id === 'hq' || id === 'rd' || id === 'archives') bump(id, BASIC);
       const root = state.corp.servers[id]?.root ?? [];
-      if (root.some(c => c.isRezzed && cardDef(c).type_code === 'asset' && ECON_RESOURCE(c))) bump('trashEcon');
       // B4d (e): a root card's type is read only when it is open or known to the Runner (the engine's openInstalled; rule
       // 10.2.2a); an unknown one may be trashable
       if (root.some(c => (c.isRezzed || c.advancementCounters === 0) && (!openInstalled(c) || cardDef(c).type_code !== 'agenda'))) bump('trash', 0.5);

@@ -14,8 +14,6 @@ const terms = {
   tagRemovalResource: 1.2,
   /** REMOVE_TAG's score with no resource installed (scoreMain). Hand-picked; replaced in R-C2. */
   tagRemovalNoResource: 0.3,
-  /** A draw when needsBiggerHand says the grip is too small for a trap run (scoreMain). Hand-picked; replaced in R-C2. */
-  bigHandDraw: 1.5,
   /** A draw while digging for breakers (scoreMain, digForBreakers). Hand-picked; replaced in R-C2. */
   digDraw: 1.2,
   /** Saving up for a run (savingFor): a move that gains credits (scoreMain). Hand-picked; replaced in R-C2. */
@@ -26,8 +24,6 @@ const terms = {
    * host's worth itself is trojanHostWorth's (B3b, S2). Hand-picked; the registry's debt row for R-D. */
   facedownTrojanHost: -3,
   // Thresholds (compared with a count of the board)
-  /** Clicks left at which a big-hand draw counts with the grip at its limit (scoreMain: a trap run still to make). Hand-picked; replaced in R-C2. */
-  bigHandClicks: 2,
   /** Cards the stack must hold for the dig-for-breakers draw (scoreMain). Hand-picked; replaced in R-C2. */
   digStackFloor: 5,
   /** The credit change below which a move counts as spending while saving up (scoreMain: more than 1 spent). Hand-picked; replaced in R-C2. */

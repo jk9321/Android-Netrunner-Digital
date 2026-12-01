@@ -1165,10 +1165,6 @@ const sureHqTraps = (state: GameState): string[] =>
 const fittingTraps = (state: GameState, advancements: number, memory?: RunnerMemory): string[] =>
   unseenTraps(state, memory).traps.filter(c => advancements === 0 || /you can advance this/i.test(getCardDefinition(c).stripped_text ?? ''));
 
-/** The most an unknown installed card with `advancements` counters could do on access, from the same unseen traps. */
-export function trapDamageMax(state: GameState, advancements: number, memory?: RunnerMemory): number {
-  return fittingTraps(state, advancements, memory).reduce((n, c) => Math.max(n, accessDamage(state, c, advancements)), 0);
-}
 
 /**
  * Run scoring in the model's units (Jeff, 2026-10-28): stealing p points is
@@ -1635,15 +1631,6 @@ export function extraAccessWorth(state: GameState, serverId: string, memory?: Ru
   const rest = breachRest(state);
   if (rest?.under) return serverValue(state, serverId, extra, memory, wary, { ...rest, under: { ...rest.under, zoneLeft: rest.under.zoneLeft + 1 } }) - serverValue(state, serverId, extra, memory, wary, rest);
   return serverValue(state, serverId, extra + 1, memory, wary) - serverValue(state, serverId, extra, memory, wary);
-}
-
-/** A remote worth running that the Runner's hand is too small to risk (draw first). */
-export function needsBiggerHand(state: GameState, memory?: RunnerMemory): boolean {
-  return Object.values(state.corp.servers).some(server =>
-    server.root.some(
-      c => !c.isRezzed && !memory?.has(c.instanceId) && c.advancementCounters > 0 && trapDamageMax(state, c.advancementCounters, memory) > state.runner.grip.length
-    )
-  );
 }
 
 export interface RunOptions {
