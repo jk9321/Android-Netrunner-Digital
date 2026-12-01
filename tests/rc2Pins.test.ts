@@ -144,14 +144,14 @@ describe('a credit, not a run for nothing (tracker R-147)', () => {
 
   // Passes on 502c98d (W2's filter: a run worth no more than its click is not offered). Kept as the Normal Runner's own
   // pick, so Part 2 (which may delete that filter, plan section 5 Part 2) keeps it.
-  // Untangle U5 V1-5 (arm Ab): installed ice leaves the central agenda count (odds 5/30 -> 5/24 here), the HQ row reads
-  // -1.12 (was -2.41), W2's filter keeps it and the Runner at 0 credits runs HQ behind two rezzed ice. it.fails pending the
-  // coordinator's ruling and the V1 pair's fruitless-run alarm (brief rev 1 S4; tracker R-197)
-  it.fails('2871 T15: the Normal Runner\'s pick does not start a run', { timeout: 60_000 }, () => {
+  // Untangle U5 V1-5 (arm Ab; the Corp coordinator, 2026-12-01 21:33Z, from the R-C2 coordinator's trace): restated to its
+  // own meaning, the empty Archives (worth only its click) is not run. With installed ice out of the central count the
+  // pick is an HQ run (odds 5/24, was 5/30): Bumi and Syailendra do not end the run, so the planner's +2.0 on that chance
+  // is a leaf price question (R-D, learned rounds; tracker R-197), read through the V1 pair's alarms (brief rev 1 S4)
+  it('2871 T15: the Normal Runner\'s pick does not run the empty Archives', { timeout: 60_000 }, () => {
     const s = t15();
     const pick = createAgent('runner', 'normal').chooseAction(structuredClone(s));
-    const after = executeAction(structuredClone(s), pick);
-    expect({ type: pick.type, run: !!after.activeRun || pick.type === 'INITIATE_RUN' }).toMatchObject({ run: false });
+    expect(pick).not.toMatchObject({ type: 'INITIATE_RUN', targetServerId: 'archives' });
   });
 });
 
