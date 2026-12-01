@@ -36,6 +36,9 @@ const MAX_STEPS = Number(process.env.MAX_STEPS ?? 6000);
 /** BOARDS=src:j,... (people only): those boards alone, each with its rows today and under 2a and the run rows' parts (kind 'detail'). */
 const BOARDS = new Set((process.env.BOARDS ?? '').split(',').filter(Boolean));
 const parts: Map<number, Record<string, number>> = new Map();
+/** N1=1 (bar 4, R-162): each plain run row with n > 1 on people's boards, its row today and under 2a and the board difference with the Corp's side of it (cIce) apart (kind 'n1'). */
+const N1 = process.env.N1 === '1';
+let cur = '';
 const RECORDS: Record<string, string> = { batch: 'scripts/runner-rework/cp2-speed/deals-46375938025.json', nrdb: 'scripts/runner-rework/cp2-speed/deals-46377390531.json' };
 const root = process.env.TROOT ?? join(tmpdir(), `rc2p2a-${shard}-${process.pid}`);
 const DECK_POOL = [...ALL_DECKS, ...NRDB_TEST_DECKS];
@@ -119,6 +122,11 @@ function reprice(agent: any, state: any, view: any, before: number, rows: any[],
       let e1 = memo.get(n);
       if (e1 === undefined) memo.set(n, (e1 = evalR(less(view, n))));
       if (BOARDS.size) parts.set(rows.indexOf(row), { w1: row.score, clicks: a.parts.clicks, n, board: e1 - before, breach: a.parts.breach, money: a.parts.money });
+      if (N1 && n > 1) {
+        const corp = (b: any) => -ev.sideStrength(b, 'corp', 'runner');
+        const b1 = Math.max(0, view.runner.clicks - n);
+        out({ kind: 'n1', src: cur, server: action.targetServerId, clicks: view.runner.clicks, n, clamped: n > view.runner.clicks, w1: r3(row.score), pClicks: r3(a.parts.clicks), board: r3(e1 - before), corp: r3(corp({ ...view, runner: { ...view.runner, clicks: b1 } }) - corp(view)), row2a: r3(row.score + a.parts.clicks + e1 - before) });
+      }
       return row.score + a.parts.clicks + e1 - before;
     }
     if (action.type !== 'PLAY_OPERATION_OR_EVENT' && action.type !== 'USE_ABILITY') return row.score;
@@ -218,6 +226,7 @@ function playHuman(file: string) {
     if (isMainBoard(s) && move.player === 'runner') {
       try {
         const key = `${name}:${j}`;
+        cur = key;
         parts.clear();
         const b = BOARDS.size && !BOARDS.has(key) ? null : board(s, new Map(obs.knownCards()));
         if (b && BOARDS.size) {
