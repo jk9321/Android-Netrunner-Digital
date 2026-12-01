@@ -223,6 +223,7 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
     expect(honest(() => serverValue(left, 'remote1'))).toBe(0);
   });
 
+  // R-181 (CP2 F1) re-recorded honest-corp-planogram-3001's hq and rd: two Byte! hidden there, now priced in the centrals
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);
