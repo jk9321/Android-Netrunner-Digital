@@ -52,6 +52,10 @@
  *               rest: nonFinite, noPrompt (no prompt or past DEPTH), answers (none or past MAX_ANSWERS), noSim) in either
  *               form (beta's `today`, Part 1a's `deep`), and prompts.ts scoreOutcome's sibling 0.8 (p71: a run breached or
  *               successful before its access); each deal's line carries `cnt` (base and branch)
+ *   R143=1      (branch tree only, Part 1d's form) fire counts where a seam reader the fix moved adds a lost card's counters:
+ *               `lost` (runner/walkWorth.ts endParts, a card the line loses with counters left) and `removal` (runs.ts, a
+ *               bypass use that removes or trashes a card holding counters)
+ *   HOLDS=a,b   each deal's line carries `holds`: the listed card codes in the Runner's deck (1d's six)
  *
  *   SHARD=0/64 npx vite-node scripts/runner-rework/core-lockstep.ts -- POOL=batch,nrdb,human
  *   ARGS="POOL=batch DEALS=1001 MAX_STEPS=300" npx vite-node scripts/runner-rework/core-lockstep.ts
@@ -102,6 +106,21 @@ const FIRES = process.env.FIRES === '1';
 const FOLLOW = process.env.FOLLOW === '1';
 const MASK_END = process.env.MASK_END === '1';
 const R149 = process.env.R149 === '1';
+const R143 = process.env.R143 === '1';
+const HOLDS = (process.env.HOLDS ?? '').split(',').filter(Boolean);
+/** R143=1 (branch tree only): Part 1d's two seam readers, where they add a card's counters. */
+const R143_PATCHES: Patch[] = [
+  [
+    'ai/runner/walkWorth.ts',
+    "      lostCards += fx === undefined ? trashedCardCost(state) : fx + countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power');",
+    "      if (fx !== undefined && countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power') > 0) (globalThis as any).__lkCnt?.('lost');\n      lostCards += fx === undefined ? trashedCardCost(state) : fx + countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power');",
+  ],
+  [
+    'ai/runs.ts',
+    '    // Once a run or turn, or used up on use: one use; else as many as the counters pay for (Curupira: 3 a use)',
+    "    if (!counter && fx !== undefined && price !== fx) (globalThis as any).__lkCnt?.('removal');\n    // Once a run or turn, or used up on use: one use; else as many as the counters pay for (Curupira: 3 a use)",
+  ],
+];
 /** R149=1: the count hooks (R-C2 Part 1a), each site in beta's form or Part 1a's (exactly one matches in a tree). */
 const CNT = (k: string) => `(globalThis as any).__lkCnt?.('${k}')`;
 const R149_PATCHES: Patch[] = [
@@ -184,6 +203,7 @@ function makeTrees(): Record<Name, string> {
     if (FIRES) applyPatches(dir, U3_HOOKS, `fires ${name}`, read, write);
     if (TIMES) applyPatches(dir, TIME_PATCHES, `times ${name}`, read, write);
     if (R149) applyPatches(dir, R149_PATCHES, `r149 ${name}`, read, write);
+    if (R143 && name === 'branch') applyPatches(dir, R143_PATCHES, `r143 ${name}`, read, write);
     if (name === 'branch' && FAULT) {
       const fault: Patch[] | undefined = FAULTS[FAULT];
       if (!fault) throw new Error(`no fault ${FAULT} (core-faults.ts: ${Object.keys(FAULTS).join(', ')})`);
@@ -432,8 +452,11 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
   const recordSame = checkRecord ? !diff && (B.winner ?? null) === d.winner && key(cr) === key(d.cr) && key(sc) === key(d.sc) : null;
   for (const n of NAMES) for (const side of ['corp', 'runner'] as const) ms[n][side].push(...tms[n][side]);
   const counts = Object.fromEntries(COLUMNS.map(c => [c, sums.base[c].n]));
-  out({ kind: 'deal', pool, seed: d.seed, dobDeck: dobDeck(dealStateOf(T.base, d)), steps, counts, recordSame, winner: B.winner ?? null, T: B.turnNumber, diff, ms: tms, ...(FOLLOW ? { changed } : {}), ...(FIRES ? { fires } : {}), ...(TIMES ? { named, kinds, cover } : {}), ...(R149 ? { cnt: { base: cnts.base, branch: cnts.branch } } : {}) });
+  out({ kind: 'deal', pool, seed: d.seed, dobDeck: dobDeck(dealStateOf(T.base, d)), steps, counts, recordSame, winner: B.winner ?? null, T: B.turnNumber, diff, ms: tms, ...(FOLLOW ? { changed } : {}), ...(FIRES ? { fires } : {}), ...(TIMES ? { named, kinds, cover } : {}), ...(R149 || R143 ? { cnt: { base: cnts.base, branch: cnts.branch } } : {}), ...(HOLDS.length ? { holds: holdsOf(dealStateOf(T.base, d)) } : {}) });
 }
+
+/** HOLDS: the listed codes in the Runner's deck at the deal. */
+const holdsOf = (s: GameState): string[] => HOLDS.filter(code => [...s.runner.stack, ...s.runner.grip, ...s.runner.heap].some(c => c.cardCode === code));
 
 /** R-C1 W2 review R1: S-Dobrado (34012) in the Runner's deck, and on the board (in the grip, or the run under way is its). */
 const DOB = '34012';
@@ -522,7 +545,7 @@ function human(file: string) {
   for (const n of NAMES) for (const side of ['corp', 'runner'] as const) ms[n][side].push(...tms[n][side]);
   const counts = Object.fromEntries(COLUMNS.map(c => [c, sums.base[c].n]));
   const startState = r.startsAt === 'state' ? r.state : core.createInitialGameState(T.base.decks.deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck));
-  out({ kind: 'human', src, dobDeck: dobDeck(startState), moves: r.moves.length, stopped, decisions, counts, diffs: diffs.length, diffsDob: diffs.filter(x => x.dob).length, diffsSide: { corp: diffs.filter(x => x.side === 'corp').length, runner: diffs.filter(x => x.side === 'runner').length }, first: diffs.slice(0, 3), diffsBy: diffs.reduce<Record<string, number>>((m, x) => { const k = `${x.side}:${x.kind} [${(x.host as string[]).join('+')}] ${(x.branchCols as string[]).join(',')}`; m[k] = (m[k] ?? 0) + 1; return m; }, {}), ...(FIRES ? { fires: hFires, fired: diffs.filter(x => (x.fires as string[] | undefined)?.length).length } : {}), errors: errors.slice(0, 3), ms: tms, ...(R149 ? { cnt: { base: cnts.base, branch: cnts.branch } } : {}) });
+  out({ kind: 'human', src, dobDeck: dobDeck(startState), moves: r.moves.length, stopped, decisions, counts, diffs: diffs.length, diffsDob: diffs.filter(x => x.dob).length, diffsSide: { corp: diffs.filter(x => x.side === 'corp').length, runner: diffs.filter(x => x.side === 'runner').length }, first: diffs.slice(0, 3), diffsBy: diffs.reduce<Record<string, number>>((m, x) => { const k = `${x.side}:${x.kind} [${(x.host as string[]).join('+')}] ${(x.branchCols as string[]).join(',')}`; m[k] = (m[k] ?? 0) + 1; return m; }, {}), ...(FIRES ? { fires: hFires, fired: diffs.filter(x => (x.fires as string[] | undefined)?.length).length } : {}), errors: errors.slice(0, 3), ms: tms, ...(R149 || R143 ? { cnt: { base: cnts.base, branch: cnts.branch } } : {}), ...(HOLDS.length ? { holds: holdsOf(startState) } : {}) });
 }
 
 // ------------------------------------------------------------------------------------------------ main

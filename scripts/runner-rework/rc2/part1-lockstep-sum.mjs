@@ -60,12 +60,33 @@ if (deals.some(d => d.changed)) {
   for (const c of own.slice(0, 5)) P('   ', c.pool, c.seed, `T${c.T}`, c.kind, c.cols.join(','), c.picks ? JSON.stringify(c.picks).slice(0, 200) : '');
 }
 
+// HOLDS (1d): changed deals and moved picks by whether the Runner's deck holds one of the listed cards
+if (deals.some(d => d.holds)) {
+  const moved = d => (d.changed ?? []).filter(c => c.picks);
+  const held = deals.filter(d => d.holds?.length);
+  P(`HOLDS: ${held.length} deals hold a listed card (${[...new Set(held.flatMap(d => d.holds))].join(', ')})`);
+  for (const [name, set] of [['holding', held], ['not holding', deals.filter(d => !d.holds?.length)]]) {
+    const ch = set.filter(d => d.changed?.length || d.diff);
+    const mv = set.flatMap(moved);
+    P(`  ${name.padEnd(12)} deals ${set.length}: changed ${ch.length}, picks moved ${mv.length} (runner ${mv.filter(c => c.side === 'runner').length}, corp ${mv.filter(c => c.side === 'corp').length}), games ${set.reduce((n, d) => n + 1, 0)}`);
+    if (name === 'not holding') for (const d of ch.slice(0, 8)) P(`     ${d.pool} ${d.seed}: ${(d.changed ?? []).length} changed, e.g. ${JSON.stringify((d.changed ?? [])[0] ?? d.diff).slice(0, 220)}`);
+  }
+  const g = held.length || 1;
+  P(`  picks moved per holding game: runner ${(held.flatMap(moved).filter(c => c.side === 'runner').length / g).toFixed(2)}, corp ${(held.flatMap(moved).filter(c => c.side === 'corp').length / g).toFixed(2)}; per game over the pools: ${(deals.flatMap(moved).length / (deals.length || 1)).toFixed(2)}`);
+  for (const d of held.filter(x => moved(x).length).slice(0, 12)) P(`     ${d.pool} ${d.seed} [${d.holds.join(',')}]: ${moved(d).map(c => `T${c.T} ${c.side}:${c.kind}`).join('; ').slice(0, 200)}`);
+}
+
 // R149 fire counts
 const cnt = { base: {}, branch: {} };
 for (const r of [...deals, ...human]) for (const t of ['base', 'branch']) for (const [k, n] of Object.entries(r.cnt?.[t] ?? {})) cnt[t][k] = (cnt[t][k] ?? 0) + n;
 if ([...deals, ...human].some(r => r.cnt)) {
-  P('R149 fire counts (site:scope):');
+  P('fire counts (R149 sites, R143 seam readers; site:scope):');
   for (const t of ['base', 'branch']) P(`  ${t.padEnd(7)}`, Object.keys(cnt[t]).length ? JSON.stringify(cnt[t]) : 'none');
+  // R143: the deals where a seam reader added a lost card's counters, and whether the deal changed
+  for (const site of ['lost', 'removal']) {
+    const at = deals.filter(d => Object.keys(d.cnt?.branch ?? {}).some(k => k.startsWith(`${site}:`)));
+    if (at.length) P(`  ${site}: ${at.length} deals (${at.filter(d => d.changed?.length || d.diff).length} changed; ${at.filter(d => d.holds && !d.holds.length).length} not holding a listed card): ${at.slice(0, 10).map(d => `${d.pool} ${d.seed}`).join(', ')}`);
+  }
 }
 
 // Time
