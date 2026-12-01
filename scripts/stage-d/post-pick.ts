@@ -52,7 +52,11 @@ const PARTS = new Set((process.env.PARTS ?? 'fire,asks,cont,a3').split(','));
 const CAP = Number(process.env.CAP ?? 12);
 const ASKED: Arm[] = ['beta', 'control', 'moneyBefore', 'vetoList', 'saveUpMoney', 'saveUpList', 'holdCand'];
 const B_ARMS: Arm[] = ['moneyBefore', 'vetoList', 'saveUpMoney', 'saveUpList', 'holdCand'];
-const A3_ARMS: Arm[] = ['noM', 'noT', 'noV'];
+// U3-del (2026-11-30): FIRES picks the corrections whose pairs are played, A3 the whole-game arms, GAMES the games per
+// pairing (1 = the g1 deal list; 10 = a g10 batch's deals, seed + g), and only the trees the parts need are built.
+const FIRES = new Set((process.env.FIRES ?? 'M,T,V').split(','));
+const A3_ARMS = (process.env.A3 ?? 'noM,noT,noV').split(',').filter(Boolean) as Arm[];
+const GAMES = Number(process.env.GAMES ?? 1);
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const key = (a: unknown) => (a ? JSON.stringify(Object.fromEntries(Object.entries(a as object).sort())) : 'null');
 const same = (a: unknown, b: unknown) => key(a) === key(b);
@@ -240,9 +244,9 @@ function decision(d: Dec, perSrc: Record<string, number>) {
 
   // The fired corrections' continuations (self-play: the source's own decision; human: beta's fresh one)
   const fires: [string, GameAction, GameAction][] = [];
-  if (f.M) fires.push(['M', rec.money, f.base]);
-  if (f.T) fires.push(['T', rec.r0, rec.beforeT]);
-  if (f.V) fires.push(['V', d.action!, rec.chosen]);
+  if (f.M && FIRES.has('M')) fires.push(['M', rec.money, f.base]);
+  if (f.T && FIRES.has('T')) fires.push(['T', rec.r0, rec.beforeT]);
+  if (f.V && FIRES.has('V')) fires.push(['V', d.action!, rec.chosen]);
 
   let asks: Record<string, Ask> = {};
   if (PARTS.has('asks')) {
@@ -342,12 +346,15 @@ function playWhole(t: Tree, seed: number, watch?: (s: GameState, a: GameAction |
 }
 
 async function main() {
-  const dirs = makeTrees(root, ARMS);
+  const need = PARTS.has('asks') ? [...ARMS] : ARMS.filter(a => a === 'beta' || a === 'source' || (PARTS.has('a3') && A3_ARMS.includes(a)));
+  const dirs = makeTrees(root, need);
   trees = {};
-  for (const arm of ARMS) trees[arm] = await loadTree(arm, dirs[arm]);
+  for (const arm of need) trees[arm] = await loadTree(arm, dirs[arm]);
   const record: { seed: number; corpDeck: string; runnerDeck: string; winner: string | null; cr: number[]; sc: number[] }[] = JSON.parse(readFileSync('scripts/stage-d/post-pick-deals.json', 'utf8'));
   const want = (process.env.DEALS ?? '').split(',').filter(Boolean);
-  const dealList = want.includes('none') ? [] : record.filter(r => !want.length || want.includes(String(r.seed)));
+  // Games 1.. of a pairing have no batch record here (their match check reads false; only game 0 is checked)
+  const expanded = record.flatMap(r => Array.from({ length: GAMES }, (_, g) => (g ? { ...r, seed: r.seed + g, winner: null, cr: [], sc: [] } : r)));
+  const dealList = want.includes('none') ? [] : expanded.filter(r => !want.length || want.includes(String(r.seed)));
   const hdir = 'tests/fixtures/human-games';
   const hwant = (process.env.HUMAN ?? '').split(',').filter(Boolean);
   const humans = hwant.includes('none')
@@ -462,7 +469,7 @@ async function main() {
       let n = 0;
       for (const [j, move] of (r.moves as GameAction[]).entries()) {
         // C3: the order pin D3 #50 #252 (the Top-Down Solutions install prompt): every tree's answer
-        if (src.id === 'report-50.json' && j === 252) {
+        if (PARTS.has('asks') && src.id === 'report-50.json' && j === 252) {
           const ans = Object.fromEntries(ASKED.map(arm => [arm, ask(trees[arm], s, null).k.slice(0, 200)]));
           out({ kind: 'pin', src: name, move: j, prompt: core.activePrompt(s)?.kind ?? null, recorded: key(move).slice(0, 200), answers: ans });
         }

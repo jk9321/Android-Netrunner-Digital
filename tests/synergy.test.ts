@@ -308,8 +308,8 @@ describe('planning (setup scoring)', () => {
   // 'judges Scatter Field where it would go' compared the ranking's install scores with plan.icePosition on and off; the
   // switch's reader was the ranking (Step 4 Stage C7: deleted with it, the switch removed)
 
-  // Rewritten in Step 4 Stage C7 against the decision, and known-failing: the order holds the score back (tagFirst) and
-  // puts Public Trail on line 3 (tagsBeforeScore), but the over-advance of Orbital Superiority is line 3's first by its keys,
+  // Rewritten in Step 4 Stage C7 against the decision, and known-failing: the order once held the score back (tagFirst,
+  // an L-48 debt since untangle U3-del) and put Public Trail on line 3 (tagsBeforeScore, deleted in C7), but the over-advance of Orbital Superiority is line 3's first by its keys,
   // with or without the look-ahead. A carried rule whose own pin fails: reported with leave-one-out (c7-leave-one-out.md)
   it.fails('tags the Runner before scoring Orbital Superiority', () => {
     const s = structuredClone(newGame());

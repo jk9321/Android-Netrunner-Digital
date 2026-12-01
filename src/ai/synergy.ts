@@ -134,8 +134,6 @@ export const tuning = {
      * noise and plays more like a person).
      */
     /* Rez money (2026-10-26, 2,210 self-play games): both on 46.7%, neither 47.2% (noise). Halving upgrade worth in empty remotes instead cost about 2 points. */
-    /** Corp: with the Runner tagged, a resource trash among the actions it has clicks for goes first (corpAI tagFirst). */
-    tagFirst: true,
     /**
      * Corp (structural review item 2, Jeff 2026-11-06): in a run, ice is rezzed by the value model (rezModel.ts): the
      * board change (rez cost on the credit slide, ice worth) plus what the run would take when the ice stops it, or the
@@ -224,7 +222,7 @@ export const tuning = {
      * +1.6 ± 1.0 (stuck in HQ -3.5 ± 1.0), discard -0.3 ± 0.8, the three together +0.6 ± 1.3 (stuck in HQ -2.0). With
      * patches off as well (plannerPatchesOff, 1ddd282; deleted in audit Step 3) +0.3 ± 1.3, broke -4.2, stuck in HQ
      * -2.1, but "tag not used" +2.3 ± 1.1: dropping tagFirst costs the trash-the-tagged-resource play it was written for,
-     * so the patches stay on (item 6).
+     * so the patches stay on (item 6). (tagFirst is an L-48 debt since untangle U3-del: plan.corpDebts.tagFirst.)
      */
     plannerSearch: true,
     plannerSeed: true,
@@ -340,6 +338,16 @@ export const tuning = {
      *             re-run of a seen HQ with nothing new (sureCount does not price it); off: no discount
      */
     runnerDebts: { hqRepeat: true },
+    /**
+     * The Corp's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch:
+     * on in play, off in a learned round's training batches (plan_off=corpDebts.<name>), removed with its override.
+     *   moneyStep  Q6 (incomeLine.ts moneyPick, corp/core.ts choose), covering for the Corp's credit price (F140); off is its
+     *              deletion arm, untangle U3-del commit ad3768f, which cost -2.0 ± 0.94 paired at g10 (u3del/bar-2-strength.md)
+     *   tagFirst   with the Runner tagged, a resource trash first in the order is played over the look-ahead's pick,
+     *              covering for the tag's price (a tag the Runner clears on its turn); off is its deletion arm, U3-del
+     *              commit a31d1c7 (Jeff's report-22 trash lost; tagged trashes -6.6 SE, u3del/bar-1-3-lockstep-reads.md)
+     */
+    corpDebts: { moneyStep: true, tagFirst: true },
   },
 };
 

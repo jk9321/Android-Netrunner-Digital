@@ -275,7 +275,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
 /**
  * The order as the look-ahead's interface takes it: each candidate's score is its position (count down from the
  * length), which nothing reads as a value. A first candidate that is a resource trash while tagged keeps the planner's
- * tagFirst mark (plan.tagFirst, corp/core.ts; C4 and leave-one-out decide it).
+ * tagFirst mark (plan.corpDebts.tagFirst, corp/core.ts; an L-48 debt since untangle U3-del).
  */
 export function asRanked(state: GameState, list: Candidate[]): RankedCandidate[] {
   return list.map((c, i) => ({

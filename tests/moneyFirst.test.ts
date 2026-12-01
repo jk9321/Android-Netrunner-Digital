@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, executeAction } from '../src/core';
 import { Agent, HeuristicCorpAI, createAgent } from '../src/ai';
 import { moneyPick } from '../src/ai/incomeLine';
+import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { giveCard, installIceForTest, newGame } from './helpers';
 import { inDecision } from './helpers/pricing';
 
@@ -75,5 +76,35 @@ describe('money step M1: a play that pays with something credits do not count is
   it('Hedge Fund in the same position still is', () => {
     const s = position('30075');
     expect(inDecision(s, 'corp', () => moneyPick(s))).toMatchObject({ type: 'PLAY_OPERATION_OR_EVENT' });
+  });
+});
+
+/**
+ * plan.corpDebts.moneyStep, a learned-round debt (tracker L-48, `RULE-NUMBERS-SWITCHES`): off is its deletion arm, untangle U3-del
+ * commit ad3768f, which deleted Q6 (u3del/bar-2-strength.md: -2.0 ± 0.94 at g10, so it was reverted). Self-play deal 1001
+ * (The Syndicate vs The Catalyst, Normal), the Corp's turn 8 with 2 clicks and 12 credits: the money step plays
+ * Government Subsidy; off, the Corp installs Brân 1.0 on remote-4, the pick ad3768f's tree makes on this board (checked in
+ * a worktree of ad3768f, 2026-11-30, as on the same game's turns 10 and 13, where the money step also took the click).
+ */
+describe('plan.corpDebts.moneyStep off plays as the money step deleted (ad3768f)', () => {
+  const board = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/money-step-1001-t8.json', import.meta.url), 'utf8'));
+  const pick = () => {
+    const s = board();
+    const a = createAgent('corp', 'normal').chooseAction(s);
+    const id = (a as { cardInstanceId?: string }).cardInstanceId;
+    const c = id ? s.corp.hq.find(x => x.instanceId === id) : undefined;
+    return `${a.type}:${c ? cardDef(c).title : ''}:${(a as { targetServerId?: string }).targetServerId ?? ''}`;
+  };
+  it('on, the money step plays Government Subsidy', { timeout: 120_000 }, () => {
+    expect(pick()).toBe('PLAY_OPERATION_OR_EVENT:Government Subsidy:');
+  });
+  it("off, the Corp installs Brân 1.0 on remote-4, as ad3768f's tree does", { timeout: 120_000 }, () => {
+    const was = tuning.plan;
+    try {
+      applyPlanOff('corpDebts.moneyStep');
+      expect(pick()).toBe('INSTALL_CARD:Brân 1.0:remote-4');
+    } finally {
+      tuning.plan = was;
+    }
   });
 });
