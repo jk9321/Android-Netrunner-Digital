@@ -152,7 +152,7 @@ Move scores and thresholds of the Runner's ranking (`scoreMain`, `rankMainAction
 | savingSpendFloor | `savingSpendFloor` (`src/ai/runner/terms.ts:40`) | `RUNNER_TERMS.savingSpendFloor` (`src/ai/runnerAI.ts:319`) | the credits lost below which a move counts as spending while saving | hand-picked; replaced in R-C2 |
 | saveUpWorthFloor | `saveUpWorthFloor` (`src/ai/runner/terms.ts:42`) | `RUNNER_TERMS.saveUpWorthFloor` (`src/ai/runnerAI.ts:359`) | the worth a save-up target must reach (saveUpTarget's first bestValue) | hand-picked; replaced in R-C2 |
 | saveUpShortfallCap | `saveUpShortfallCap` (`src/ai/runner/terms.ts:44`) | `RUNNER_TERMS.saveUpShortfallCap` (`src/ai/runnerAI.ts:360`) | the largest shortfall saveUpTarget saves up for | hand-picked; replaced in R-C2 |
-| the deck-aware nudge | its owner `nudge` (`src/ai/synergy.ts:673`) | `nudge` (`src/ai/runnerAI.ts:181`) | a term of the ranking added to every move but END_TURN when the agent's `synergy` is on; a function with an owner, not a literal, so not in the table | owned by synergy.ts; R-C2 |
+| the deck-aware nudge | its owner `nudge` (`src/ai/synergy.ts:680`) | `nudge` (`src/ai/runnerAI.ts:181`) | a term of the ranking added to every move but END_TURN when the agent's `synergy` is on; a function with an owner, not a literal, so not in the table | owned by synergy.ts; R-C2 |
 | the dig draw | valuation row V17, `digValue` (`src/ai/evaluate.ts:55`) | `digValue` (`src/ai/runnerAI.ts:308`) | a draw's chance to answer what the hand can't. Points to V17 and claims nothing new: Jeff's ruling of 2026-11-16 (the Runner's half deleted on the parked branch `ai-value-dig`) stands | V17 |
 
 ### The decision during a run: numbers left unnamed by the move (R-B B2 debt, `src/ai/runner/run.ts`)
@@ -461,7 +461,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 27 |
 | other copy lines, by kind (not counted) | reader 8, gone 4, dead 1, recorded 1, not comparable 6, inside owner 2 |
 | valuation exports with no reader (allow-list) | 6 |
-| lines of src/ai | 20734 |
+| lines of src/ai | 20741 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 3, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0.
 <!-- valuation:end -->

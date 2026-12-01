@@ -1449,7 +1449,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   else if (serverId === 'hq') {
     const unchosen = under ? state.corp.hq.filter(c => !under.chosen.has(c.instanceId)).length : state.corp.hq.length;
     const accesses = under ? under.zoneLeft : 1 + extraAccesses;
-    value = unchosen === 0 ? 0 : Math.min(accesses, unchosen) * hqAgendaOdds(state, odds) * central * 0.5 ** repeat;
+    value = unchosen === 0 ? 0 : Math.min(accesses, unchosen) * hqAgendaOdds(state, odds) * central * (plan().runnerDebts.hqRepeat ? 0.5 ** repeat : 1);
   }
   else if (serverId === 'archives') {
     if (repeat > 0) return 0;

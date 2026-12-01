@@ -7,7 +7,8 @@ import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { createAgent } from '../src/ai';
-import { hqAgendaOdds } from '../src/ai/runs';
+import { hqAgendaOdds, serverValue } from '../src/ai/runs';
+import { planWith, tuning } from '../src/ai/synergy';
 import { newGame } from './helpers';
 import { sureSoundness } from '../scripts/engine-fuzz-check';
 
@@ -222,6 +223,24 @@ describe('I83 report-83 (issue #83): the Runner and an HQ it has seen', () => {
     expect(sureInHand(s, 'corp', () => true)).toBe(3);
     expect(hqAgendaOdds(s, 0.15)).toBeCloseTo(0.06, 2);
     expect(createAgent('runner', 'normal').chooseAction(s)).toMatchObject({ type: 'DRAW_CARD' });
+  });
+
+  it('0.5 ** repeat is an L-48 debt (plan.runnerDebts.hqRepeat): on is today\'s price, off removes the discount', () => {
+    // Rev 1 F8: deleting it made report-83 run HQ 3 times at T10 and 4 at T11; kept, with its off switch (Jeff 11-30 23:30Z)
+    const s = at(182);
+    const again: GameState = { ...s, runsThisTurn: [{ server: 'hq', successful: true }] };
+    const was = tuning.plan;
+    const on = [serverValue(s, 'hq'), serverValue(again, 'hq')];
+    try {
+      tuning.plan = planWith(was, ['runnerDebts.hqRepeat']);
+      const off = [serverValue(s, 'hq'), serverValue(again, 'hq')];
+      expect(on[0]).toBeGreaterThan(0);
+      expect(off[0]).toBe(on[0]); // a first run is not discounted either way
+      expect(on[1]).toBeCloseTo(on[0] / 2, 9);
+      expect(off[1]).toBeCloseTo(off[0], 9);
+    } finally {
+      tuning.plan = was;
+    }
   });
 
   // Known-failing (brief rev 1 bar 1; tracker row): at T11 the HQ run is not chosen by HQ's value. The planner's line that
