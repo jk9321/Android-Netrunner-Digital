@@ -107,6 +107,7 @@ export interface Tree {
   walkWork: { q: number; w: number };
   evalCalls: { n: number };
   corpDecisionView: Fn;
+  runnerView: Fn;
   decisionContext: Fn;
   clear: () => void;
 }
@@ -144,6 +145,7 @@ export async function loadTree(dir: string): Promise<Tree> {
     walkWork: trav.walkWork,
     evalCalls: evalM.evalCalls,
     corpDecisionView: tp.corpDecisionView,
+    runnerView: tp.runnerDecisionView,
     decisionContext: hv.decisionContext,
     clear: () => {
       hv.clearHandCaches();
