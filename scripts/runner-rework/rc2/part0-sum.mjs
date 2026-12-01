@@ -266,6 +266,7 @@ if (arms.length || armsReply.length) {
     saving: ['savingGain', 'savingSpend'],
     tag: ['tagRemovalResource', 'tagRemovalNoResource', 'nudge.cleanTags'],
     nudge: ['nudge.trashEcon', 'nudge.denial', 'nudge.hq'],
+    sourdough: ['shareHostPick', 'methuselahFeed'], // R-C2 Part 3 F3 (fires at prompts: part3-step0-sum.mjs reads them)
     chain: [],
   };
   const games = new Set([...arms, ...armsReply].map(a => a.src));

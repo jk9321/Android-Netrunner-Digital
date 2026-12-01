@@ -29,6 +29,14 @@
  *  run (S2), `dominated`'s fires on the Runner's boards and the domOff arm's pick (R-184).
  *
  * C1=0 (R-C2 Part 2a): RUN=log without C1's row log (the people's readings, C3, and C5 only).
+ * R-C2 Part 3 step 0 (brief runner-rework/briefs/rc2-part3-terms.md rev 1; RUN=arms ARMS=bigHand,nudge,sourdough,saving,tag,
+ *  dig,chain): (b) C2 recounted by family, and per arm the board's draw row leaving or entering the planner's intake of four
+ *  (M8: the first four open rows, END_TURN and the Runner's `dominated` out, as planTurn takes them); (c) F3: at each board
+ *  where Read-Write Share's host step or Methuselah's trash step asks the Runner, the base's answer, whether A5 / A15's
+ *  entry gave it, and the sourdough arm's (the chain's) answer, by card; on people's files the recorded move beside it;
+ *  (d) F5: at each tagged Runner main board, the tag clock's per-turn loss (tagLossPerTurn), its regime against the clear
+ *  (CLICK + 2 = 3.25: A 1.5 perTurn <= clear, B up to perTurn = 2 clear, C above), and REMOVE_TAG's row, rank and the pick
+ *  on the base and the tag arm; the person's move on people's boards. Summed by part3-step0-sum.mjs.
  * RUN=turns (R-C2 Part 1e's read): self-play only, the playing Runner's per-turn tallies of C3 (runs a turn, HQ runs per held
  *  agenda-turn, money before a remote run) with nothing else asked; part0-sum.mjs prints them as for RUN=log.
  *   SHARD=0/256 npx vite-node scripts/runner-rework/rc2/part0.ts -- RUN=log POOL=batch,nrdb,human
@@ -162,7 +170,7 @@ G.__rc2t = (action: any, term: string, value: number, view?: any) => {
   for (const n of name) {
     const x = (t[n] ??= { n: 0, rows: new Set(), sum: 0 });
     x.n++;
-    x.rows.add(action.type);
+    x.rows.add(action?.type ?? 'prompt');
     x.sum += value;
   }
 };
@@ -552,7 +560,7 @@ function replyFrom(c: Ctx, board: any, k: number, readC1: boolean): { first: any
 }
 
 // ---------------------------------------------------------------------------------------------------------------- arms
-function armsBoard(c: Ctx, state: any, memory: Map<string, string>) {
+function armsBoard(c: Ctx, state: any, memory: Map<string, string>, move: any = null) {
   c.terms = {};
   c.breaks = [];
   c.dom = 0;
@@ -574,12 +582,44 @@ function armsBoard(c: Ctx, state: any, memory: Map<string, string>) {
     c.dom = undefined;
     const tp = E.m['ai/turnPlanner.ts'];
     const domIn = open.slice(0, 5).some((r: any) => tp.dominated(state, r.action, baseRank));
+    // Part 3 (M8): the planner's intake of four on each tree, and its draw row
+    const intake = (rk: any[]) => rk.filter((r: any) => r.score > -Infinity && r.action.type !== 'END_TURN' && !tp.dominated(state, r.action, rk)).slice(0, 4);
+    const drawIn = (rk: any[]) => intake(rk).some((r: any) => r.action.type === 'DRAW_CARD');
+    const baseDraw = drawIn(baseRank);
+    const intakeOut: Record<string, string> = {};
+    const tagRow = (rk: any[]) => {
+      const i = rk.findIndex((r: any) => r.action.type === 'REMOVE_TAG');
+      return i < 0 ? null : { at: i, score: r3(rk[i].score) };
+    };
+    const tags: Record<string, unknown> | null = state.runner.tags > 0 ? { base: tagRow(baseRank) } : null;
     for (const name of ARM_NAMES) {
       const t = A[name];
       t.clear();
       const rk = eAgent(t, memory).rankMainActions(state);
       const p = eAgent(t, memory).chooseAction(structuredClone(state));
       res[name] = { top: keyOf(state, rk[0]?.action), pick: keyOf(state, p) };
+      if (name === 'domOff') continue;
+      const armDraw = drawIn(rk);
+      if (baseDraw !== armDraw) intakeOut[name] = baseDraw ? 'out' : 'in';
+      if (tags && name === 'tag') tags.arm = tagRow(rk);
+    }
+    if (tags) {
+      // (d) the clock on this board, as the Runner prices it (its own view's pool; the clock's clear is the flat CLICK + 2)
+      const ev = E.m['ai/evaluate.ts'];
+      const perTurn = ev.tagLossPerTurn(state, 'runner', 0);
+      const clear = 3.25;
+      Object.assign(tags, {
+        n: state.runner.tags,
+        clicks: state.runner.clicks,
+        credits: state.runner.credits,
+        resources: state.runner.rig.resources.length,
+        perTurn: r3(perTurn),
+        regime: 1.5 * perTurn <= clear ? 'A' : perTurn <= 2 * clear ? 'B' : 'C',
+        clearing: !!E.m['ai/cards/index.ts']?.CARDS?.[state.runner.identity.cardCode]?.tagClear,
+        id: state.runner.identity.cardCode,
+        worth: r3(ev.tagsWorth(state, 'runner')),
+        person: move ? kindOf(state, move) : undefined,
+      });
     }
     // C4: the pick under 8 planner seeds (a FLIP share of boards, by hash)
     let seeds: string[] | null = null;
@@ -596,7 +636,7 @@ function armsBoard(c: Ctx, state: any, memory: Map<string, string>) {
       }
     }
     const termsOut = Object.fromEntries(Object.entries(terms ?? {}).map(([k, v]) => [k, { n: v.n, rows: [...v.rows], sum: r3(v.sum) }]));
-    out({ kind: 'arms', pool: c.pool, src: c.src, who: c.who, T: c.T, planned, res, terms: termsOut, breaks: breaks.length, breaksLeft: breaks.filter(x => x > 0).length, dom, domIn, seeds });
+    out({ kind: 'arms', pool: c.pool, src: c.src, who: c.who, T: c.T, planned, res, terms: termsOut, breaks: breaks.length, breaksLeft: breaks.filter(x => x > 0).length, dom, domIn, seeds, draw4: baseDraw, intake: intakeOut, tags });
   } catch (e) {
     out({ kind: 'err', where: 'arms', src: c.src, T: c.T, error: (e as Error).stack?.slice(0, 400) });
   } finally {
@@ -645,6 +685,35 @@ function hash(x: string): number {
   let h = 2166136261;
   for (let i = 0; i < x.length; i++) h = Math.imul(h ^ x.charCodeAt(i), 16777619);
   return (h >>> 0) / 2 ** 32;
+}
+
+// ---------------------------------------------------------------------------------------------------------------- F3 (Part 3 step 0 c)
+const SOURDOUGH: Record<string, string> = { '36022': 'host', '36020': 'trash' };
+/** A board where A5's (Read-Write Share host) or A15's (Methuselah trash) entry is asked. */
+const sourdoughAsk = (s: any): boolean => {
+  const p = S.core.activePrompt(s);
+  return !!p && p.side === 'runner' && p.kind === 'effect_cards' && SOURDOUGH[p.source?.cardCode] === p.source?.step;
+};
+function sourdoughBoard(c: Ctx, s: any, memory: Map<string, string>, move: any = null) {
+  if (!A.sourdough) return;
+  const p = S.core.activePrompt(s);
+  const codes = (a: any) => (a?.choice?.cardInstanceIds ?? []).map((id: string) => S.core.findCardAnywhere(s, id)?.cardCode ?? '?').join(',') || 'none';
+  c.terms = {};
+  CTX = c;
+  try {
+    const base = eAgent(E, memory).chooseAction(structuredClone(s));
+    const fired = Object.keys(c.terms ?? {});
+    c.terms = undefined;
+    CTX = null;
+    A.sourdough.clear();
+    const arm = eAgent(A.sourdough, memory).chooseAction(structuredClone(s));
+    const grip = s.runner.grip.length;
+    out({ kind: 'sourdough', pool: c.pool, src: c.src, who: c.who, T: c.T, card: p.source.cardCode, cands: p.candidateIds.length, grip, fired, base: codes(base), arm: codes(arm), person: move ? codes(move) : undefined });
+  } catch (e) {
+    out({ kind: 'err', where: 'sourdough', src: c.src, error: (e as Error).message.slice(0, 200) });
+  } finally {
+    CTX = null;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------- R-77
@@ -697,6 +766,8 @@ function playDeal(pool: string, d: Deal) {
     if (isMainBoard(s)) {
       if (RUN === 'log') logBoard(c, s, runnerMem(agents.runner), null);
       else if (RUN === 'arms') armsBoard(c, s, runnerMem(agents.runner));
+    } else if (RUN === 'arms' && sourdoughAsk(s)) {
+      sourdoughBoard(c, s, runnerMem(agents.runner));
     } else if (RUN === 'log' && s.activePlayer === 'corp' && !s.activeRun && !s.pendingPrompts.length && S.core.actingSide(s) === 'runner') {
       if (S.core.getLegalActions(s, 'runner').some((a: any) => a.type === 'USE_ABILITY')) offTurn(c, s, agents.runner);
     }
@@ -747,11 +818,12 @@ function playHuman(file: string) {
     if (isMainBoard(s) && move.player === 'runner') {
       try {
         if (RUN === 'log') logBoard(c, s, runnerMem(obs), move);
-        else armsBoard(c, s, runnerMem(obs));
+        else armsBoard(c, s, runnerMem(obs), move);
       } catch (e) {
         out({ kind: 'err', where: 'board', src, error: (e as Error).message.slice(0, 200) });
       }
     }
+    if (RUN === 'arms' && sourdoughAsk(s) && move.player === 'runner') sourdoughBoard(c, s, runnerMem(obs), move);
     // Count 4 (A1, A3) at a person-Runner file's Corp END_TURN board: the reply's Runner on the real grip and deal 0
     if (RUN === 'log' && person === 'runner' && move.type === 'END_TURN' && move.player === 'corp') {
       const real = personTurn(s, moves, j);
