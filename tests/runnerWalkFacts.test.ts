@@ -15,6 +15,7 @@ import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { createAgent } from '../src/ai';
 import type { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { runLine } from '../src/ai/runner/runLine';
+import { holdRunLine } from '../src/ai/runner/inRun';
 import { MAX_FIT_MODES, Walk, firstState, fitMasks, searchTarget, serverHold, walkBoard, walkIce, walkStart } from '../src/ai/corp/hold';
 import { CARDS } from '../src/ai/cards';
 import { answerPrompt } from '../src/ai/prompts';
@@ -408,13 +409,25 @@ describe('R-C1 W2 bar 9: no run that buys nothing (empty Archives, deal 2871)', 
 // Boards dumped on 1d9cd72 at the run's click, with the deciding Runner's memory (NRDB deals 1001 T8, 1471 T12).
 describe('R-C1 W2: Knickknack O\'Brian\'s run-begin trash is the run\'s line (one owner)', () => {
   const fixture = (name: string): { before: GameState; memory: [string, string][]; server: string } => JSON.parse(readFileSync(new URL(`./fixtures/w2/${name}`, import.meta.url), 'utf8'));
-  /** The deciding Runner picks the run, then answers Knickknack's prompt as the run begins. */
-  const answer = (name: string) => {
+  /**
+   * The deciding Runner picks the run, then answers Knickknack's prompt as the run begins. R-C2 Part 2a moved 1001 T8's
+   * precondition: on the board's scale the R&D run no longer tops that board (the run 0.516 below Sure Gamble 1.262 and
+   * a draw 2.25; its row now charges its clicks on the board and Sure Gamble's no longer carries a separate spend), so
+   * the pick is not the run there; the run's line is held as runner/core.ts holds a picked run's (holdRunLine), and the
+   * pin is the answer read from it, unchanged.
+   */
+  const answer = (name: string, picked = true) => {
     const f = fixture(name);
     const agent = createAgent('runner', 'normal') as HeuristicRunnerAI;
     for (const [k, v] of f.memory) agent.knownCards().set(k, v);
-    const run = honest(() => agent.chooseAction(structuredClone(f.before)));
-    expect(run).toEqual({ type: 'INITIATE_RUN', player: 'runner', targetServerId: f.server });
+    const pick = honest(() => agent.chooseAction(structuredClone(f.before)));
+    const run: GameAction = { type: 'INITIATE_RUN', player: 'runner', targetServerId: f.server };
+    if (picked) expect(pick).toEqual(run);
+    else {
+      expect(pick).not.toEqual(run);
+      const ctx = agent.runnerContext();
+      holdRunLine(f.before, f.server, ctx.memory, ctx.wary, ctx.walkLine);
+    }
     const at = executeAction(structuredClone(f.before), run);
     const prompt = at.pendingPrompts[0] as { source?: { cardCode: string; step: string } } | undefined;
     expect(prompt?.source).toMatchObject({ cardCode: '35033', step: 'trash' });
@@ -422,7 +435,7 @@ describe('R-C1 W2: Knickknack O\'Brian\'s run-begin trash is the run\'s line (on
     return { got, f };
   };
   it('1001 T8 R&D: the line breaks Flyswatter with Unity, so Unity is kept (the card\'s answer trashed it, and the run ended)', () => {
-    const { got } = answer('knick-1001-unity.json');
+    const { got } = answer('knick-1001-unity.json', false);
     expect(got.choice).toEqual({ kind: 'effect_cards', cardInstanceIds: [] });
   });
   it('1471 T12 remote-2: the run was bought for the trash, so the trash is made (the card\'s answer made none, and the run bought nothing)', () => {

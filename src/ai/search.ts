@@ -47,8 +47,6 @@ const DEFAULTS: SearchOptions = { timeMs: 1000, candidates: 4 };
 const MIN_GAIN = 1;
 /** ...and by how many standard errors. */
 const MIN_Z = 1.5;
-/** The rule-based favourite is played without searching when it leads the next move by this much. */
-const CLEAR_LEAD = 3;
 /** Deals to play before the search may stop early because the outcome is clear. */
 const MIN_SAMPLES = 6;
 /** Upper bound on decisions in one playout (a safety net; turns end well before). */
@@ -222,8 +220,9 @@ export class SearchAI implements Agent {
     const ranked = all.filter(c => c.score > -Infinity);
     if (ranked.length === 0) return { action: base.chooseAction(state), note: false, log: false };
     if (ranked[0].action.type === 'SCORE_AGENDA') return { action: ranked[0].action, note: false, log: false };
-    // Only one sensible move, or the favourite is far ahead: no need to think it over
-    if (ranked.length === 1 || ranked[0].score - ranked[1].score >= CLEAR_LEAD) return { action: ranked[0].action, note: true, log: false };
+    // Only one sensible move: no need to think it over. No lead test (R-C2 Part 2a, as the Corp's look-ahead: the run rows
+    // moved onto the board's scale, so a lead in the old units means nothing; Hard is off)
+    if (ranked.length === 1) return { action: ranked[0].action, note: true, log: false };
     const best = this.search(state, ranked.slice(0, this.options.candidates).map(c => ({ ...c, first: c.action })), this.options.timeMs).action;
     // noted: keeps the rule-based AI's loop guard in step
     return { action: best, note: true, log: true };
