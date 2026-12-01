@@ -25,5 +25,5 @@ const rig = (s: GameState) => s.runner.rig.resources.map(c => cardDef(c).title);
 describe('a tag is used while the Runner still has it (plan.tagFirst)', () => {
   it('trashes Side Hustle this turn', () => {
     expect(rig(play())).not.toContain('Side Hustle');
-  });
+  }, 30_000); // a whole played turn: 3.8 s on beta 85a7c3a alone, at vitest's 5 s default on a loaded machine (review R2)
 });
