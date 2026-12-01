@@ -157,11 +157,16 @@ function reprice(agent: any, state: any, view: any, before: number, rows: any[],
         const hc = ev.handAndClicks(b, 'runner', 'runner');
         const rig = ev.runnerRigValue(b);
         const mine = ev.sideStrength(b, 'runner', 'runner');
-        return { handClicks: hc, rig, rest: mine - hc - rig, corp: -ev.sideStrength(b, 'corp', 'runner') };
+        const vm = M['ai/valueModel.ts'];
+        const fx = M['ai/effectValues.ts'];
+        const credits = vm.sideCreditValue(b, 'runner', 'runner');
+        const clock = vm.flatlineWorth(b) * fx.flatlineOdds(b, fx.lifeGrip(b), true);
+        return { handClicks: hc, rig, credits, clock: -clock, rest: mine - hc - rig - credits + clock, corp: -ev.sideStrength(b, 'corp', 'runner') };
       };
       const t0 = t(view);
       const t1 = t(b1);
-      parts.set(rows.indexOf(row), { w1: row.score + spend - card, todayRow: row.score, spend, runCard: card, clicks: a.parts.clicks, n, board: evalR(b1) - before, ...Object.fromEntries(Object.keys(t0).map(k => [`d_${k}`, (t1 as any)[k] - (t0 as any)[k]])) });
+      const bare = runLine(paidView, server, { ...opts, successBonus: 0, successCredits: 0, breachAs: undefined, extraAccesses: 0 });
+      parts.set(rows.indexOf(row), { w1: row.score + spend - card, w1Line: a.worth, w1Bare: bare.refused ? -Infinity : bare.worth, payoff: a.worth - (bare.refused ? -Infinity : bare.worth), successBonus: opts.successBonus ?? 0, successCredits: opts.successCredits ?? 0, todayRow: row.score, spend, runCard: card, clicks: a.parts.clicks, n, board: evalR(b1) - before, ...Object.fromEntries(Object.keys(t0).map(k => [`d_${k}`, (t1 as any)[k] - (t0 as any)[k]])) });
     }
     return row.score + spend - card + a.parts.clicks + evalR(less(paidView, n)) - before;
   });
