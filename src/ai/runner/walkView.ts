@@ -56,9 +56,6 @@ export interface RunnerQuestion {
   trashable: (what: TrashWhat) => number[];
 }
 
-/** Tread Lightly's printed increase to each ice's rez cost (30012: "increased by 3 credits"; RunOptions.rezTax). */
-const TREAD_LIGHTLY_REZ_INCREASE = 3;
-
 /** A placeholder for an unrezzed ice: passed, its card never read (only its instance id, which the Runner sees). */
 const passed = (id: string): SearchIce => ({ id, rezzed: false, rezCost: 0, inS: false, subs: [], types: [], botulus: [], bypassers: [], bioroid: false, breakClicks: [], anyBreaker: false, granters: [], liability: false, rezPays: [] });
 
@@ -191,9 +188,9 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   const fits = gathering.fitMasks(fitBoard, server);
   // A known ice's rez cost is the engine's (rezCostOf: the modifiers of the cards in play and the run under way). A run
   // planned under Tread Lightly ("the rez cost of each piece of ice is increased by 3 credits", 6.9.1: its run begins
-  // after the plan) has no run yet, so its increase is added here, from the run's facts (RunOptions.rezTax) and the
-  // card's printed 3 (V8 rev 1, red team S5)
-  const tax = planning && options.rezTax ? TREAD_LIGHTLY_REZ_INCREASE : 0;
+  // after the plan) has no run yet, so its increase is added here, from the run's facts (RunOptions.rezTax: the amount
+  // the card's entry gives, cards/systemGateway.ts 30012) (V8 rev 1, red team S5)
+  const tax = planning ? (options.rezTax ?? 0) : 0;
   const asMet = (w: WalkIce, i: number): SearchIce => searchIce({ ...w, ...(fits ? { fits: fits[i] } : {}), ...(w.rezzed ? {} : { corpMay: true, rezCost: w.rezCost + tax }) });
   const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? asMet(w, i) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}) };
   const run = state.activeRun;

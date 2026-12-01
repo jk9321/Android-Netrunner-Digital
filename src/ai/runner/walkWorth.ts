@@ -21,9 +21,9 @@
  *                    playout's leaf prices the same credits through sideCreditValue: one owner)
  *   the breach       serverValue on the end board (its pool, tags, rig and the Corp's credits; the grip it holds; its purse
  *                    for the access's steal and trash costs, Rev 1 S2: BreachRest.purse), the
- *                    rig's extra accesses less their cost (breachAccesses), the success credits and bonus, as runScore
+ *                    rig's extra accesses less their cost (breachAccesses), the success credits and bonus (RunOptions)
  *   unknown ice      today's policy, unchanged (D4): icePrice's credits and value and unrezzedDamageRisk for each unknown
- *                    unrezzed ice ahead (rezTax's share), runScore's wasted-credit share; a known one is walked (V8)
+ *                    unrezzed ice ahead (rezTax's share), the wasted-credit share (outsidePrice); a known one is walked (V8)
  * A flatline is the game lost (flatlineWorth). The no-steal breach (row 19) is worth no breach: listed for the
  * coordinator's ruling (M5), as are the discards' owner and the bounced card's.
  */
@@ -75,13 +75,13 @@ export interface Outside {
 }
 
 /**
- * runScore's price of the unrezzed ice ahead (runs.ts runScore: `expected`, `lost`, `waste`), read here unchanged for
+ * The price of the unrezzed ice ahead (`credits`, `lost`, `waste`; moved here from the deleted runScore, untangle U1c) for
  * the ice the walk passes unread, the unknown ones (V8: one price per ice; a known one is walked, never guessed): each
  * unknown unrezzed ice at rezTax's share, the wasted-credit share of the credits paid outward of an unknown unrezzed ice
  * the Corp can rez. S-Dobrado's run takes an unknown unrezzed outermost ice free (runBypasses' rule).
  */
 /** D4's rez policy for unknown unrezzed ice: the Corp rezzes when it can pay the least (outsidePrice; plannedFirstIce). */
-export const corpCanRez = (state: GameState, options: RunOptions): boolean => state.corp.credits >= (options.rezTax ? 4 : 1);
+export const corpCanRez = (state: GameState, options: RunOptions): boolean => state.corp.credits >= 1 + (options.rezTax ?? 0);
 
 export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOptions): Outside {
   const out: Outside = { credits: 0, lost: 0, waste: 0 };

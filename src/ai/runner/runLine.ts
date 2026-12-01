@@ -1,7 +1,7 @@
 /**
  * R-C1 W1 commit 2: the Runner's reading of the one traversal and its question (brief rc1-w1-runner-question.md rev 1;
  * plan r-c1/plan-draft-1.md 4.2, form (ii) with its contract). Read in play since W2 through the readers only,
- * runner/read.ts and runner/inRun.ts (tests/codeHealth.test.ts); scripts/runner-rework/w1-count.ts asks it beside runScore.
+ * runner/read.ts and runner/inRun.ts (tests/codeHealth.test.ts).
  *
  * The reading: the value of a way is the worth of the end board it reaches (runner/walkWorth.ts), the Runner's choice the
  * max, the Corp's the min; the pool carried in the state, a payment it cannot cover fails that way, Aircheck's lock makes
@@ -302,7 +302,7 @@ function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number
 
 /**
  * The Runner's question to the walk: one run on `server` from the Runner's view `state` (its dealt view), with the run's
- * options (RunOptions, as runScore takes them). The best line's worth, whether it breaches, the line and its end board.
+ * options (RunOptions, the run card's facts). The best line's worth, whether it breaches, the line and its end board.
  */
 export function runLine(state: GameState, server: string, options: RunOptions = {}, opts: LineOptions = {}): Asked {
   // Window of Opportunity (C7, M8), planning: a rezzed ice is derezzed as the run begins, so the walk is asked once per
@@ -372,11 +372,14 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
     return { worth: value, reaches: false, first: null, line: [], end: null, rig, plans: q.board.plans };
   }
   // The line pass's value is the search's (the same folds, ties aside), so the search is not walked again beside it; with
-  // the frame checks on (tests, the fuzzer) it is, and the two must agree
+  // the frame checks on (tests, the fuzzer) it is, and the two must agree. The check walk is not play's work: it is taken
+  // off the work meter (marked before, set back after, F153), so a question counts the same with the checks on or off
   const lined = walked(LINED);
   const value = lined.v;
   if (frameChecks.on) {
+    const from = workMark();
     const searched = walked(NUMBERS);
+    Object.assign(walkWork, from);
     if (searched !== value && !(Number.isNaN(searched) && Number.isNaN(value))) throw new Error(`runner walk: the line pass (${value}) differs from the search (${searched})`);
   }
   const parts = lined.end && !own ? endParts(state, q, options, outside, start.pool, lined.end, opts.lost) : undefined;

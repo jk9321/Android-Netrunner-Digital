@@ -975,8 +975,8 @@ export function approachTolls(state: GameState, serverId: string, thisRun = fals
  * are what the Runner will have left by then. The cheaper way in, in
  * the run prices' units (a click 1, a credit 0.6), and the credits it takes;
  * null when the Runner can pay neither. Greedy a copy (one of three toll formulas, R-10d). Since untangle U1c read only
- * by the access's purse when serverValue gets none (accessCredits, R-157) and runAction's creditsAhead (the walk's
- * refusal fallback, F142); the walk prices the toll elsewhere.
+ * by the access's purse when serverValue gets none (accessCredits, R-157), directly and, during a run on the server,
+ * through creditsAhead; the walk prices the toll elsewhere.
  */
 export function approachCost(state: GameState, serverId: string, clicks: number, credits: number, thisRun = false): { cost: number; credits: number } | null {
   let cost = 0;
@@ -1649,8 +1649,8 @@ export function needsBiggerHand(state: GameState, memory?: RunnerMemory): boolea
 export interface RunOptions {
   bonusCredits?: number;
   extraAccesses?: number;
-  /** Tread Lightly: unrezzed ice costs 3 more to rez, so it's less likely to be rezzed. */
-  rezTax?: boolean;
+  /** Tread Lightly: what each unrezzed ice's rez cost is increased by (the card's entry holds the amount, 30012), so it's less likely to be rezzed. */
+  rezTax?: number;
   /** Worth (in credits) the run's card adds if the run is successful, beyond the breach. */
   successBonus?: number;
   /** Cards the run's card draws if the run is successful (Jailbreak): read only by runnerAI.ts scoreMain, priced there; the walk and the planner do not read it. */
