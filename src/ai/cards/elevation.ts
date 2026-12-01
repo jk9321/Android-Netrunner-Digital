@@ -149,15 +149,14 @@ export const ELEVATION: Record<string, CardAI> = {
   // Shred
   '35005': {
     synergy: { gives: { runs: 1, denial: 0.5 } },
-    // Shred
-    run: (): RunOptions => {
-      return { shred: true };
-    },
+    // R-C1 CP2 O (R-166): its `shred` rider was read by nothing; a plain run now; the walk fact (ending the run, 6.1.4, prevented by an interrupt, 9.9) is a tracker row
+    run: (): RunOptions => ({}),
   },
   // Bling
   '35006': {
     synergy: { gives: { draw: 0.5 }, wants: { install: 2 } },
     value: { rig: 3.5 },
+    playsHosted: true, // its hosted cards are played or installed from it
     // +1 MU; a free install now and then lets it host the top card to play
     runner: state => muWorth(state) + perTurn(state, 0.3, 'runner'),
   },
@@ -291,6 +290,7 @@ export const ELEVATION: Record<string, CardAI> = {
     synergy: { gives: { install: 1 }, wants: { breakers: 0.5 } },
     value: { rig: 2.5 }, // Free program installs (hosted cards count too)
     freeInstallHosted: true,
+    playsHosted: true, // its hosted programs are installed from it
     // A hosted program installed each turn without a click
     runner: (state, _code, card) => {
       // Like DZMZ Optimizer: a click for each program still to install (hosted ones too, so hosting doesn't use up

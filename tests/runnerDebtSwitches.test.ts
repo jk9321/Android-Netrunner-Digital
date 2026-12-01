@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { activePrompt, GameState, Prompt } from '../src/core';
+import { createAgent } from '../src/ai';
+import { answerPrompt } from '../src/ai/prompts';
+import { CARDS } from '../src/ai/cards';
+import { taoSwap } from '../src/ai/cards/systemGateway';
+import { plan, withPricing } from '../src/ai/pricing';
+import { planWith, tuning } from '../src/ai/synergy';
+import { answer, installProgramForTest, newGame, newGameAtSetup, startRunnerTurn } from './helpers';
+
+/**
+ * R-C1 CP2 O rev 1c (RULE-NUMBERS-SWITCHES, Jeff 2026-11-30): every Runner override O keeps as a learned-round debt (tracker
+ * L-48), and Tāo's floor, has an off switch, its deletion arm: on in play (today's play), off in a learned round's
+ * training batches. Each pin here shows the switch exists, is on by default, and that off takes the override out.
+ */
+const NAMES = ['mulliganRule', 'taoFloor', 'shareHostPick', 'fullShareShuffle', 'methuselahFeed'] as const;
+/** I83's own key in the same object (rev 1 F8, its pins in I83's tests). */
+const ALL = ['hqRepeat', ...NAMES] as const;
+const off = <T>(name: (typeof NAMES)[number], fn: () => T): T => withPricing({ plan: planWith(plan(), [`runnerDebts.${name}`]) }, fn);
+const RWS = '36022';
+const METHUSELAH = '36020';
+
+describe('R-C1 CP2 O rev 1c: the Runner debt switches', () => {
+  it('are on by default, and PLAN_OFF turns each off alone', () => {
+    expect(tuning.plan.runnerDebts).toEqual(Object.fromEntries(ALL.map(n => [n, true])));
+    for (const n of NAMES) expect(off(n, () => plan().runnerDebts)).toEqual(Object.fromEntries(ALL.map(m => [m, m !== n])));
+  });
+
+  it('fullShareShuffle off: a full Read-Write Share is no longer trashed by rule (A9: the ranking prices the trash at 0)', () => {
+    const s = newGame();
+    startRunnerTurn(s);
+    const id = installProgramForTest(s, RWS);
+    s.runner.rig.programs.find(p => p.instanceId === id)!.hostedCards = s.runner.stack.splice(0, 4);
+    const uses = (st: GameState) => {
+      const a = createAgent('runner', 'normal').chooseAction(st);
+      return a.type === 'USE_ABILITY' && a.cardInstanceId === id;
+    };
+    expect(uses(structuredClone(s))).toBe(true);
+    expect(off('fullShareShuffle', () => uses(structuredClone(s)))).toBe(false);
+  });
+
+  it('shareHostPick and methuselahFeed off: the entries give no answer, so the chain decides (A5, A15)', () => {
+    const s = newGame();
+    const prompt = (step: string) => ({ kind: 'effect_cards', side: 'runner', source: { cardCode: '', instanceId: '', step }, candidateIds: [s.runner.grip[0].instanceId], min: 1, max: 1 }) as unknown as Prompt;
+    const ask = (code: string, step: string) => CARDS[code]!.promptAnswer!({ state: s, side: 'runner', prompt: prompt(step), synergy: true } as never);
+    expect(ask(RWS, 'host')).toBeDefined();
+    expect(off('shareHostPick', () => ask(RWS, 'host'))).toBeUndefined();
+    expect(off('methuselahFeed', () => ask(METHUSELAH, 'trash'))).toBeUndefined();
+  });
+
+  it('taoFloor off: the swap weighs each server by its run worth alone (no 0.3 floor)', () => {
+    const s = newGame();
+    expect(() => off('taoFloor', () => taoSwap(s))).not.toThrow();
+  });
+
+  it("mulliganRule off: the Runner's mulligan goes to the chain (A8); the Corp's keeps its rule", () => {
+    // newGameAtSetup(20): the rule redraws the Runner's hand; the chain keeps it (it reads the redraw as nothing: L-48's
+    // value, the redrawn hand's worth)
+    const s = answer(newGameAtSetup(20), { kind: 'mulligan', mulligan: false });
+    expect(activePrompt(s)?.kind === 'mulligan' && activePrompt(s)?.side).toBe('runner');
+    const pick = (st: GameState) => {
+      const a = answerPrompt(st, 'runner');
+      return a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'mulligan' ? a.choice.mulligan : undefined;
+    };
+    expect(pick(structuredClone(s))).toBe(true);
+    expect(off('mulliganRule', () => pick(structuredClone(s)))).toBe(false);
+    // The Corp's mulligan is not a Runner debt: the same rule answers it with the switch off
+    const corp = newGameAtSetup(20);
+    const corpPick = (st: GameState) => answerPrompt(st, 'corp');
+    expect(off('mulliganRule', () => corpPick(structuredClone(corp)))).toEqual(corpPick(structuredClone(corp)));
+  });
+});

@@ -131,10 +131,10 @@ function addRigCard(state: GameState, card: CardInstance, value: number): number
   value += isIcebreaker(card) ? 0 : RATES.rigCardScale * runnerCardValue(card.cardCode, state, card);
   // Counters by what they do on this card (step 3), or the step-1 rates
   value += countersWorth(state, card, 'credit') + countersWorth(state, card, 'virus') + countersWorth(state, card, 'power');
-  // Bling, Madani: cards to play later, worth what they would be in the grip (plan.flatRates.hosted);
-  // Madani's install takes no click, so its programs keep the click they will save (plan.madaniClick).
-  // Corp cards hosted on Detente are not the Runner's to play: Detente's own value covers them
-  const hosted = (card.hostedCards ?? []).filter(h => cardDef(h).side_code === 'runner');
+  // Bling, Madani (playsHosted): cards to play later, worth what they would be in the grip (plan.flatRates.hosted); Madani's
+  // install takes no click, so its programs keep the click they will save (plan.madaniClick). Another host's (Read-Write Share's
+  // facedown cards, R-C1 CP2 O) are worth nothing here, nor Corp cards hosted on Detente (Detente's own value covers them)
+  const hosted = CARDS[card.cardCode]?.playsHosted ? (card.hostedCards ?? []).filter(h => cardDef(h).side_code === 'runner') : [];
   const freeInstall = !!CARDS[card.cardCode]?.freeInstallHosted;
   value += hosted.reduce((n, h) => n + heldWorth(state, h, 'runner', freeInstall), 0);
   return value;

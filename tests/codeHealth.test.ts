@@ -352,7 +352,6 @@ describe('AI code health (audit guards)', () => {
       ['runner/walkView.ts', 'const from = run.icePosition === null ? -1 : Math.min(run.icePosition, sv.ice.length) - 1;', "the Runner's question, runStands' Movement branch (R-C1 W1): icePosition - 1 is the next ice inward either way"],
       ['runner/walkView.ts', 'const from = run.icePosition ?? -1;', "the Runner's question, runStands' encounter: an empty position takes the Movement branch before it"],
       ['runner/walkView.ts', 'const from = run.icePosition ?? sv.ice.length - 1;', "the Runner's question, runStands' approach: an empty position takes the Movement branch before it"],
-      ['runner/run.ts', "if (run.phase === 'movement' && run.icePosition !== null && server) {", `the jack-out check: a null check; creditsAhead reads ${INWARD}`],
       ['runner/walkTranslate.ts', 'const inward = new Set((sv?.ice ?? []).slice(0, run.icePosition ?? 0).map(c => c.instanceId));', `the translator's jack-out in the Movement Phase (R-C1 W1 commit 3): ${INWARD}`],
       ['runs.ts', 'if (!run || !server || run.icePosition === null) return 0;', 'creditsAhead and iceCreditsAhead: null checks'],
       ['runs.ts', 'bioroidClicks(state, server.ice.slice(0, run.icePosition))', `creditsAhead: ${INWARD}`],
@@ -502,10 +501,9 @@ describe('AI code health (audit guards)', () => {
     const HELPER = (owner: string) => `${owner}'s helper`;
     const KEPT: Record<string, Record<string, string>> = {
       runAction: { 'runner/core.ts#decide': REFUSAL },
-      encounterAction: { 'runner/run.ts#runAction': HELPER('runAction') },
-      approachClickReserve: { 'runner/run.ts#encounterAction': HELPER('encounterAction') },
-      creditsAhead: { 'runner/run.ts#encounterAction': HELPER('encounterAction'), 'runner/run.ts#runAction': HELPER('runAction'), 'runs.ts#accessCredits': HELPER('accessCredits') },
-      iceCreditsAhead: { 'runner/run.ts#approachClickReserve': HELPER('approachClickReserve'), 'runs.ts#creditsAhead': HELPER('creditsAhead') },
+      // R-C1 CP2 O (B1): runAction's encounter code (encounterAction, approachClickReserve, the jack-out) is deleted: 0 fires
+      creditsAhead: { 'runs.ts#accessCredits': HELPER('accessCredits') },
+      iceCreditsAhead: { 'runs.ts#creditsAhead': HELPER('creditsAhead') },
       // R-157: the access's purse when serverValue gets none (the save-up target, Tāo's server weights, Vantage Point's pick)
       accessCredits: {
         'runs.ts#stealTax': "the access's purse when serverValue gets none (R-157; the walk passes its end board's purse, Rev 1 S2)",
@@ -521,14 +519,14 @@ describe('AI code health (audit guards)', () => {
       },
       runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth') },
       // U7: the Corp's rez model reads the Runner's bypasses through bypassesAhead
-      runBypasses: { 'runs.ts#bypassesAhead': "the run under way's bypasses: rezModel.ts runBypassed (the Corp's, U7) and iceCreditsAhead (the refusal fallback)" },
+      runBypasses: { 'runs.ts#bypassesAhead': "the run under way's bypasses: rezModel.ts runBypassed (the Corp's, U7) and iceCreditsAhead (accessCredits' purse)" },
       // V8: the borrow row's price through icePrice to the walk's outside price
       borrowedSubroutines: { 'runs.ts#SUB_ROWS': "the borrow row's price and block with a host (subroutineCost, subroutineBlocks): icePrice's (V8)" },
     };
     for (const [name, allowed] of Object.entries(KEPT)) expect(readersOf(name), name).toEqual(Object.keys(allowed).sort());
     // Deleted by untangle U1c commit 2 (the fenced path and the caller table) and commit 2b (the caller kind, rev 1 item 6:
     // commit 3 parked, tracker L-47): no reader left (a comment may name one as history; readersOf reads code only)
-    for (const name of ['runScore', 'runShortfall', 'runCreditSpend', 'fencedRunCredits', 'bypassSkips', 'windowDerez', 'walkReads', 'walkAnswers', 'callerRows', 'callerFor', 'CallerKind', 'asCaller']) expect(readersOf(name), name).toEqual([]);
+    for (const name of ['encounterAction', 'approachClickReserve', 'runScore', 'runShortfall', 'runCreditSpend', 'fencedRunCredits', 'bypassSkips', 'windowDerez', 'walkReads', 'walkAnswers', 'callerRows', 'callerFor', 'CallerKind', 'asCaller']) expect(readersOf(name), name).toEqual([]);
     const all = aiFiles().map(f => aiText(f)).join('\n');
     for (const decl of ['function runScore(', 'function runShortfall(', 'function runCreditSpend(', 'fencedRunCredits =', 'function bypassSkips(', 'function windowDerez(', 'function walkReads(', 'walkAnswers =', 'callerRows:', 'runPriceAnswer', 'function callerFor(', 'type CallerKind', 'readonly caller:', 'caller: ']) expect(all.includes(decl), decl).toBe(false);
     // The Manegarm toll's old block (prompts.ts) went with the fenced path: the walk pays the toll
@@ -541,7 +539,6 @@ describe('AI code health (audit guards)', () => {
   // walk's outside price (D4's two named approximations, V8 in CP2), and the fenced path. A new reader fails.
   it('reads icePrice, iceCost and iceCreditNeed only at these readers (D2, R-C1 W2)', () => {
     // Untangle U1c commit 2: the fenced path (R-140) is deleted; its rows here left with it or name the live reader kept
-    const REFUSAL = "the walk's refusal fallback (runAction, F142)";
     const CORP = "the Corp's valuation or rez (D2: leave)";
     const D2: Record<string, Record<string, string>> = {
       icePrice: {
@@ -571,10 +568,9 @@ describe('AI code health (audit guards)', () => {
         'rezModel.ts#throughIce': "the Corp's rez model",
         'effectValues.ts#canTank': "runSuccess's pass odds (the debt row)",
         'effectValues.ts#passOdds': "runSuccess's pass odds (the debt row)",
-        'runner/run.ts#encounterAction': REFUSAL,
         'runner/walkWorth.ts#outsidePrice': "Rev 1 S4b: the waste term, D4's second named approximation (V8, CP2: a known ice read as met where the Corp can pay its rez)",
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
-        'runs.ts#iceCreditsAhead': REFUSAL,
+        'runs.ts#iceCreditsAhead': "creditsAhead's, for accessCredits' purse (R-157; its refusal-fallback reader went with R-C1 CP2 O's B1)",
       },
     };
     for (const [name, allowed] of Object.entries(D2)) expect(readersOf(name), name).toEqual(Object.keys(allowed).sort());
@@ -596,7 +592,7 @@ describe('AI code health (audit guards)', () => {
   // R-B B2 (brief b2-run.md rev 1, Guards): the files of src/ai that choose an in-run action. May only shrink
   it('chooses an in-run action (jack out, break, a bioroid click, a boost, continue) only in these files', () => {
     const ALLOWED: Record<string, string> = {
-      'runner/run.ts': "the Runner's decision during a run (runAction, encounterAction; R-B B2)",
+      'runner/run.ts': "the walk's refusal fallback (runAction: the run goes on, else the first legal action; R-C1 CP2 O deleted its encounter code)",
       'runner/walkTranslate.ts': "the walk's line to the next engine action (R-C1 W1 commit 3), read by W2's decision inside a run (runner/inRun.ts) and the engine judge",
     };
     const chosen = /'(JACK_OUT|BREAK_SUBROUTINE|BIOROID_BREAK|BOOST_BREAKER|CONTINUE_RUN)'/;
@@ -624,7 +620,7 @@ describe('AI code health (audit guards)', () => {
   it('reads each RUNNER_TERMS key at exactly one site in src, and keeps the table to these keys', async () => {
     const { RUNNER_TERMS } = await import('../src/ai/runner/terms');
     const KEYS = [
-      'endTurn', 'tagRemovalResource', 'tagRemovalNoResource', 'runCard', 'bigHandDraw', 'digDraw', 'savingGain', 'savingSpend', 'freeActionCut', 'facedownTrojanHost',
+      'endTurn', 'tagRemovalResource', 'tagRemovalNoResource', 'runCard', 'bigHandDraw', 'digDraw', 'savingGain', 'savingSpend', 'facedownTrojanHost',
       'bigHandClicks', 'digStackFloor', 'savingSpendFloor', 'saveUpWorthFloor', 'saveUpShortfallCap',
     ];
     expect(Object.keys(RUNNER_TERMS)).toEqual(KEYS);
@@ -1293,15 +1289,24 @@ describe('AI code health (audit guards)', () => {
   // Then + 2, corp/ + 3 (commit 2 reverted as a debt, the Corp coordinator 2026-12-01 02:07Z: plan.corpDebts.tagFirst, core.ts's
   // trash, candidates.ts's mark, agent.ts's field): corp/ 3,474, walk/ 1,196, src/ai 20,751
   // Merged over beta 85a7c3a (U1w): corp/ 3,501, walk/ 1,217, src/ai 20,907 (U3-del's net with tagFirst kept as a debt: corp/ 0, src/ai + 8)
+  // Then - 154 (ai-runner-cp2-overrides, R-C1 CP2 O, brief rc1-cp2-o-overrides.md rev 1b: runner/run.ts - 149, runAction's
+  // encounter code deleted at 0 fires (B1); the card entries - 9 (Zahya, Sourdough, Tāo, Mary, Read-Write Share, Baker
+  // overrides out), terms.ts - 2, prompts.ts - 1; cards/types.ts + 3 (playsHosted), inRun.ts + 2 (the server's continue),
+  // runnerAI.ts + 2 (the floor's and the shuffle's notes)), merged after I83 and U1w: src/ai 20,745
+  // Then + 10 (O rev 1c, RULE-NUMBERS-SWITCHES: five more keys in I83's plan.runnerDebts, the kept debts' off switches,
+  // synergy.ts + 7 in its one declaration; their reads in prompts.ts, cards/systemGateway.ts, cards/vantagePoint.ts + 3): src/ai 20,755
+  // Then + 54 (O review R1: prompts.ts's greedyDiscard, the Runner's discard past the chain's 200-answer cap built one card
+  // at a time, with choose() and the named ANSWER_CAP): src/ai 20,809
+  // Merged over beta 158a0c6 (U3-del, its net with tagFirst kept as a debt: corp/ 0, src/ai + 8): corp/ 3,501, walk/ 1,217, src/ai 20,817
   // Then + 5, corp/ + 5 (F146 form A, brief f146-hold-question-speed.md: hold.ts turnQuestion asks the rig's bypass modes
-  // once and builds no per-set board without one; turnQuestion exported for its test): corp/ 3,506, walk/ 1,217, src/ai 20,912
-  // Then + 2, corp/ + 2 (F146 commit 2, audit AI-U3DEL-FIRST-VETO-WORK: core.ts playoutLine.first passes veto false, its
-  // comment): corp/ 3,508, walk/ 1,217, src/ai 20,914
-  it('keeps src/ai/corp at or under 3,508 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,914 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-untangle-u3del, ai-f146-hold-speed)', () => {
+  // once and builds no per-set board without one; turnQuestion exported for its test), + 2, corp/ + 2 (F146 commit 2, audit
+  // AI-U3DEL-FIRST-VETO-WORK: core.ts playoutLine.first passes veto false, its comment), merged over beta's R-C1 CP2:
+  // corp/ 3,508, walk/ 1,217, src/ai 20,824
+  it('keeps src/ai/corp at or under 3,508 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,824 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-f146-hold-speed)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3508;
     const WALK_CAP = 1217;
-    const AI_CAP = 20914;
+    const AI_CAP = 20824;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

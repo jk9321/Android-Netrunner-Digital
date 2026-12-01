@@ -1,0 +1,142 @@
+{
+ "Read-Write Share / full (4 hosted)": {
+  "readers": [
+   {
+    "a": "INITIATE_RUN:hq",
+    "score": 1.947
+   },
+   {
+    "a": "INITIATE_RUN:rd",
+    "score": 1.947
+   },
+   {
+    "a": "DRAW_CARD",
+    "score": -0.1327
+   },
+   {
+    "a": "GAIN_CREDIT",
+    "score": -0.5443
+   },
+   {
+    "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+    "score": -1.0609
+   },
+   {
+    "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+    "score": -1.0609
+   },
+   {
+    "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+    "score": -1.0609
+   },
+   {
+    "a": "USE_ABILITY:Read-Write Share#0",
+    "score": "-Inf"
+   }
+  ],
+  "twin": [
+   {
+    "a": "INITIATE_RUN:rd",
+    "score": 2.0564
+   },
+   {
+    "a": "INITIATE_RUN:hq",
+    "score": 2.0564
+   },
+   {
+    "a": "DRAW_CARD",
+    "score": -0.1384
+   },
+   {
+    "a": "GAIN_CREDIT",
+    "score": -0.5498
+   },
+   {
+    "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+    "score": -1.117
+   },
+   {
+    "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+    "score": -1.117
+   },
+   {
+    "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+    "score": -1.117
+   },
+   {
+    "a": "USE_ABILITY:Read-Write Share#0",
+    "score": "-Inf"
+   }
+  ]
+ },
+ "Read-Write Share / partial (3 hosted)": {
+  "readers": [
+   {
+    "a": "INITIATE_RUN:rd",
+    "score": 2.0564
+   },
+   {
+    "a": "INITIATE_RUN:hq",
+    "score": 2.0564
+   },
+   {
+    "a": "DRAW_CARD",
+    "score": -0.1384
+   },
+   {
+    "a": "GAIN_CREDIT",
+    "score": -0.5498
+   },
+   {
+    "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+    "score": -1.117
+   },
+   {
+    "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+    "score": -1.117
+   },
+   {
+    "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+    "score": -1.117
+   },
+   {
+    "a": "USE_ABILITY:Read-Write Share#0",
+    "score": "-Inf"
+   }
+  ],
+  "twin": [
+   {
+    "a": "INITIATE_RUN:hq",
+    "score": 1.947
+   },
+   {
+    "a": "INITIATE_RUN:rd",
+    "score": 1.947
+   },
+   {
+    "a": "DRAW_CARD",
+    "score": -0.1327
+   },
+   {
+    "a": "GAIN_CREDIT",
+    "score": -0.5443
+   },
+   {
+    "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+    "score": -1.0609
+   },
+   {
+    "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+    "score": -1.0609
+   },
+   {
+    "a": "PLAY_OPERATION_OR_EVENT:VRcation",
+    "score": -1.0609
+   },
+   {
+    "a": "USE_ABILITY:Read-Write Share#0",
+    "score": "-Inf"
+   }
+  ]
+ }
+}
