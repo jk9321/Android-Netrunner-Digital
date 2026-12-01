@@ -187,6 +187,7 @@ const FILES = [
   'ai/synergy.ts',
   'ai/prompts.ts',
   'ai/runner/read.ts',
+  'ai/runner/terms.ts',
   'ai/runner/runLine.ts',
   'ai/runner/inRun.ts',
   'ai/walk/traversal.ts',

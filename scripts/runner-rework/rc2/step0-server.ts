@@ -153,7 +153,8 @@ function playDeal(name: string, pool: string, d: Deal) {
 async function main() {
   const t0 = Date.now();
   const base = process.env.BASE;
-  if (!base) throw new Error('BASE=<sha> is needed');
+  // A full SHA: a runner's shallow clone fetches the base by id, and GitHub refuses an abbreviated one (run 46684633461)
+  if (!base || !/^[0-9a-f]{40}$/.test(base)) throw new Error('BASE=<full 40-character sha> is needed');
   rmSync(root, { recursive: true, force: true });
   process.env.ARM_BASE = base;
   const baseSrc = armSource(join(root, 'git'), shard);
