@@ -56,6 +56,9 @@
  *               `lost` (runner/walkWorth.ts endParts, a card the line loses with counters left) and `removal` (runs.ts, a
  *               bypass use that removes or trashes a card holding counters)
  *   HOLDS=a,b   each deal's line carries `holds`: the listed card codes in the Runner's deck (1d's six)
+ *   R179=1      (every tree) a planner line's second run begun (turnPlanner.ts runStarted with `ran` set), by class: `direct` (the
+ *               row's own built board) or `prompt` (a server prompt's answer), with the clicks of the board the line stood on
+ *               (`brk:<class>:c<clicks>`); on Part 1e's tree also `back` (the line went on from the board before the row)
  *
  *   SHARD=0/64 npx vite-node scripts/runner-rework/core-lockstep.ts -- POOL=batch,nrdb,human
  *   ARGS="POOL=batch DEALS=1001 MAX_STEPS=300" npx vite-node scripts/runner-rework/core-lockstep.ts
@@ -121,6 +124,17 @@ const R143_PATCHES: Patch[] = [
     "    if (!counter && fx !== undefined && price !== fx) (globalThis as any).__lkCnt?.('removal');\n    // Once a run or turn, or used up on use: one use; else as many as the counters pay for (Curupira: 3 a use)",
   ],
 ];
+const R179 = process.env.R179 === '1';
+/** R179=1: the second run on a planner line (R-C2 Part 1e's count), in every tree; `back` only where Part 1e's text is. */
+const R179_PATCHES: Patch[] = [
+  ['ai/turnPlanner.ts', '      const after = builtBoard(state, action);', '      const after = builtBoard(state, action);\n      (globalThis as any).__lkStepAt = state;'],
+  [
+    'ai/turnPlanner.ts',
+    '    if (ran || !ai.runOutcome || !after.activeRun) return null;',
+    "    if (ran && ai.runOutcome && after.activeRun) { const __at = (globalThis as any).__lkStepAt; (globalThis as any).__lkCnt?.(`brk:${activePrompt(__at) ? 'prompt' : 'direct'}:c${clicksOf(__at, side)}`); }\n    if (ran || !ai.runOutcome || !after.activeRun) return null;",
+  ],
+];
+const R179_BACK: Patch[] = [['ai/turnPlanner.ts', '    seen = pick.seen;\n    return pick.board;', "    seen = pick.seen;\n    (globalThis as any).__lkCnt?.('back');\n    return pick.board;"]];
 /** R149=1: the count hooks (R-C2 Part 1a), each site in beta's form or Part 1a's (exactly one matches in a tree). */
 const CNT = (k: string) => `(globalThis as any).__lkCnt?.('${k}')`;
 const R149_PATCHES: Patch[] = [
@@ -204,6 +218,8 @@ function makeTrees(): Record<Name, string> {
     if (TIMES) applyPatches(dir, TIME_PATCHES, `times ${name}`, read, write);
     if (R149) applyPatches(dir, R149_PATCHES, `r149 ${name}`, read, write);
     if (R143 && name === 'branch') applyPatches(dir, R143_PATCHES, `r143 ${name}`, read, write);
+    if (R179) applyPatches(dir, R179_PATCHES, `r179 ${name}`, read, write);
+    if (R179 && read(join(dir, 'src/ai/turnPlanner.ts')).includes('    seen = pick.seen;\n    return pick.board;')) applyPatches(dir, R179_BACK, `r179 back ${name}`, read, write);
     if (name === 'branch' && FAULT) {
       const fault: Patch[] | undefined = FAULTS[FAULT];
       if (!fault) throw new Error(`no fault ${FAULT} (core-faults.ts: ${Object.keys(FAULTS).join(', ')})`);
@@ -452,7 +468,7 @@ function deal(pool: string, d: Deal, level: 'normal' | 'hard', checkRecord: bool
   const recordSame = checkRecord ? !diff && (B.winner ?? null) === d.winner && key(cr) === key(d.cr) && key(sc) === key(d.sc) : null;
   for (const n of NAMES) for (const side of ['corp', 'runner'] as const) ms[n][side].push(...tms[n][side]);
   const counts = Object.fromEntries(COLUMNS.map(c => [c, sums.base[c].n]));
-  out({ kind: 'deal', pool, seed: d.seed, dobDeck: dobDeck(dealStateOf(T.base, d)), steps, counts, recordSame, winner: B.winner ?? null, T: B.turnNumber, diff, ms: tms, ...(FOLLOW ? { changed } : {}), ...(FIRES ? { fires } : {}), ...(TIMES ? { named, kinds, cover } : {}), ...(R149 || R143 ? { cnt: { base: cnts.base, branch: cnts.branch } } : {}), ...(HOLDS.length ? { holds: holdsOf(dealStateOf(T.base, d)) } : {}) });
+  out({ kind: 'deal', pool, seed: d.seed, dobDeck: dobDeck(dealStateOf(T.base, d)), steps, counts, recordSame, winner: B.winner ?? null, T: B.turnNumber, diff, ms: tms, ...(FOLLOW ? { changed } : {}), ...(FIRES ? { fires } : {}), ...(TIMES ? { named, kinds, cover } : {}), ...(R149 || R143 || R179 ? { cnt: { base: cnts.base, branch: cnts.branch } } : {}), ...(HOLDS.length ? { holds: holdsOf(dealStateOf(T.base, d)) } : {}) });
 }
 
 /** HOLDS: the listed codes in the Runner's deck at the deal. */
@@ -545,7 +561,7 @@ function human(file: string) {
   for (const n of NAMES) for (const side of ['corp', 'runner'] as const) ms[n][side].push(...tms[n][side]);
   const counts = Object.fromEntries(COLUMNS.map(c => [c, sums.base[c].n]));
   const startState = r.startsAt === 'state' ? r.state : core.createInitialGameState(T.base.decks.deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck));
-  out({ kind: 'human', src, dobDeck: dobDeck(startState), moves: r.moves.length, stopped, decisions, counts, diffs: diffs.length, diffsDob: diffs.filter(x => x.dob).length, diffsSide: { corp: diffs.filter(x => x.side === 'corp').length, runner: diffs.filter(x => x.side === 'runner').length }, first: diffs.slice(0, 3), diffsBy: diffs.reduce<Record<string, number>>((m, x) => { const k = `${x.side}:${x.kind} [${(x.host as string[]).join('+')}] ${(x.branchCols as string[]).join(',')}`; m[k] = (m[k] ?? 0) + 1; return m; }, {}), ...(FIRES ? { fires: hFires, fired: diffs.filter(x => (x.fires as string[] | undefined)?.length).length } : {}), errors: errors.slice(0, 3), ms: tms, ...(R149 || R143 ? { cnt: { base: cnts.base, branch: cnts.branch } } : {}), ...(HOLDS.length ? { holds: holdsOf(startState) } : {}) });
+  out({ kind: 'human', src, dobDeck: dobDeck(startState), moves: r.moves.length, stopped, decisions, counts, diffs: diffs.length, diffsDob: diffs.filter(x => x.dob).length, diffsSide: { corp: diffs.filter(x => x.side === 'corp').length, runner: diffs.filter(x => x.side === 'runner').length }, first: diffs.slice(0, 3), diffsBy: diffs.reduce<Record<string, number>>((m, x) => { const k = `${x.side}:${x.kind} [${(x.host as string[]).join('+')}] ${(x.branchCols as string[]).join(',')}`; m[k] = (m[k] ?? 0) + 1; return m; }, {}), ...(FIRES ? { fires: hFires, fired: diffs.filter(x => (x.fires as string[] | undefined)?.length).length } : {}), errors: errors.slice(0, 3), ms: tms, ...(R149 || R143 || R179 ? { cnt: { base: cnts.base, branch: cnts.branch } } : {}), ...(HOLDS.length ? { holds: holdsOf(startState) } : {}) });
 }
 
 // ------------------------------------------------------------------------------------------------ main

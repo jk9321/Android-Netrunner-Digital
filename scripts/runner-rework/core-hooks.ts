@@ -49,8 +49,12 @@ export const HOOKS: Patch[] = [
   // The Runner planner's playouts
   [
     'ai/turnPlanner.ts',
-    `    const ranked = corpLine ? corpLine.rank(now) : ai.rank(now);`,
-    `    const ranked = corpLine ? corpLine.rank(now) : ai.rank(now);\n    if (side === 'runner') (globalThis as any).__lkRank?.(now, ranked);`,
+    // R-C2 Part 1e: a board the line backtracks to keeps its ranking (`dropped`), hashed again where it is read again
+    [`    const ranked = corpLine ? corpLine.rank(now) : ai.rank(now);`, `    const ranked = dropped ? dropped.ranked : corpLine ? corpLine.rank(now) : ai.rank(now);`],
+    [
+      `    const ranked = corpLine ? corpLine.rank(now) : ai.rank(now);\n    if (side === 'runner') (globalThis as any).__lkRank?.(now, ranked);`,
+      `    const ranked = dropped ? dropped.ranked : corpLine ? corpLine.rank(now) : ai.rank(now);\n    if (side === 'runner') (globalThis as any).__lkRank?.(now, ranked);`,
+    ],
   ],
   // anchored after the answer's guard, a line both before and after F117 (which wraps the call in withKnownCards): an
   // undefined answer is no longer counted, the same in every tree

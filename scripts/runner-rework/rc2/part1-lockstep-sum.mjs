@@ -82,6 +82,17 @@ for (const r of [...deals, ...human]) for (const t of ['base', 'branch']) for (c
 if ([...deals, ...human].some(r => r.cnt)) {
   P('fire counts (R149 sites, R143 seam readers; site:scope):');
   for (const t of ['base', 'branch']) P(`  ${t.padEnd(7)}`, Object.keys(cnt[t]).length ? JSON.stringify(cnt[t]) : 'none');
+  // R179: second runs on a planner line by class and the clicks of the board the line stood on; `back`: the line went on
+  for (const t of ['base', 'branch']) {
+    const c = cnt[t];
+    const sum = f => Object.entries(c).filter(([k]) => f(k)).reduce((n, [, v]) => n + v, 0);
+    const brk = cls => sum(k => k.startsWith(`brk:${cls}:`));
+    const left = cls => sum(k => k.startsWith(`brk:${cls}:`) && !/:c0:/.test(k));
+    if (!sum(k => k.startsWith('brk:'))) continue;
+    const back = sum(k => k.startsWith('back:'));
+    const games = deals.length + human.length || 1;
+    P(`  R179 ${t.padEnd(6)} second runs: direct ${brk('direct')} (${left('direct')} with clicks left), prompt ${brk('prompt')} (${left('prompt')} with clicks left); went on (back) ${back}; lines ended by the break ${brk('direct') + brk('prompt') - back} (${((brk('direct') + brk('prompt') - back) / games).toFixed(1)} a game)`);
+  }
   // R143: the deals where a seam reader added a lost card's counters, and whether the deal changed
   for (const site of ['lost', 'removal']) {
     const at = deals.filter(d => Object.keys(d.cnt?.branch ?? {}).some(k => k.startsWith(`${site}:`)));
