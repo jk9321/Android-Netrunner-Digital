@@ -10,11 +10,10 @@ import { rezMoney } from './rezMoney';
 import { HeldLine } from './lines';
 import { FreeInstall, Placement, PlacementReason, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf } from './placement';
 import { archivesWantsIce, rezAllowed } from './rez';
-import { advancesAsIce, iceAdvanceValue, isPettyCash } from './cardRules';
+import { iceAdvanceValue } from './cardRules';
 import { placedCounterWorth } from '../effectValues';
 import { memo } from '../valueModel';
 import { tally } from '../diagnostics';
-export { isPettyCash } from './cardRules';
 
 
 /**
@@ -204,7 +203,8 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
         break;
       }
       case 'PLAY_OPERATION_OR_EVENT':
-        play(a, isPettyCash(state, a) ? 1 : 4);
+        // Petty Cash first (line 1, C1) went in untangle U-M commit 4: its first-click-only rule is the engine's, its worth the order's
+        play(a, 4);
         break;
       case 'USE_ABILITY':
         play(a, 4);
@@ -231,11 +231,12 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
         else {
           // An advance on an asset or on ice (C4, registry row "an advance on an unknown asset"): the board's value of the
           // click and credit, plus what the counter is worth by its owner, which the board does not price
-          // (placedCounterWorth; Pharos and Syailendra: iceAdvanceValue). The trap cap went in untangle U-M commit 1 (C3):
+          // (placedCounterWorth; ice: iceAdvanceValue). The trap cap went in untangle U-M commit 1 (C3):
           // placedCounterWorth prices the next counter
           const server = Object.values(corp.servers).find(v => v.root.some(c => c.instanceId === card.instanceId));
           if (typeOf(card) === 'asset' && server) play(a, 4, true, placedCounterWorth(state, card));
-          else if (typeOf(card) === 'ice' && advancesAsIce(card)) play(a, 4, true, iceAdvanceValue(state, card));
+          // Any advanceable ice (the Pharos and Syailendra filter, C4, went in untangle U-M commit 4)
+          else if (typeOf(card) === 'ice') play(a, 4, true, iceAdvanceValue(state, card));
         }
         break;
       }

@@ -9,18 +9,10 @@ import { iceAdvanceWorth } from '../effectValues';
  * public board only (10.2.2a). The list of exports may only shrink (tests/codeHealth.test.ts).
  */
 
-const PETTY_CASH = '35081';
-const PHAROS = '35076';
-const SYAILENDRA = '30063';
+// Untangle U-M deleted the card rules that picked over the look-ahead: overAdvance and trapAdvanceCap (commit 1, C2, C3),
+// isPettyCash and advancesAsIce (commit 4, C1, C4). What is left is a price, not a rule.
 
-/** Petty Cash from HQ: playable only as the turn's first action. */
-export const isPettyCash = (state: GameState, a: { type: string; cardInstanceId?: string }): boolean =>
-  a.type === 'PLAY_OPERATION_OR_EVENT' && state.corp.hq.find(c => c.instanceId === a.cardInstanceId)?.cardCode === PETTY_CASH;
-
-/** Pharos (+5 strength at 3 counters) and Syailendra (places counters when encountered at 3): ice worth advancing. */
-export const advancesAsIce = (card: CardInstance): boolean => card.cardCode === PHAROS || card.cardCode === SYAILENDRA;
-
-/** What an advance on Pharos or Syailendra is worth (iceAdvanceWorth on the Runner's cost to get past it). */
+/** What an advance on ice is worth (iceAdvanceWorth on the Runner's cost to get past it; Pharos, Syailendra and the like). */
 export function iceAdvanceValue(state: GameState, card: CardInstance): number {
   const at = (n: number) => Math.min(iceStop(state), iceCost(state, { ...card, isRezzed: true, advancementCounters: n }));
   return iceAdvanceWorth(state, card, at);

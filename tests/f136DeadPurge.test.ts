@@ -30,7 +30,6 @@ import { purgeLive } from '../src/ai/corp/candidates';
 
 const board = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/f136/${name}.json`, import.meta.url), 'utf8'));
 const botulus = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/purge-botulus-1041-t21.json', import.meta.url), 'utf8'));
-const code = (s: GameState, id: string | undefined) => (id ? allInstalledCards(s).find(c => c.instanceId === id)?.cardCode : undefined);
 
 /** The Corp's first decision on `s`, with the planner's candidates and the pass tallies. */
 function decide(s: GameState) {
@@ -79,15 +78,13 @@ describe('F136: no dead purge', () => {
     expect(ok, JSON.stringify(pick)).toBe(true);
   }, 120000);
 
-  it('g1:1001 T12 (two Regoliths rezzed): the pass in the purge\'s place starts with the Regolith ability', () => {
-    const s = board('g1-1001-t12');
-    const { cands, passIn } = decide(s);
-    expect(passIn).toBeGreaterThan(0);
-    expect(cands.some(a => a.type === 'PURGE_VIRUS')).toBe(false);
-    const pass = cands.find(a => a.type === 'USE_ABILITY');
-    expect(pass, JSON.stringify(cands)).toBeDefined();
-    expect(code(s, (pass as { cardInstanceId?: string }).cardInstanceId)).toBe('30071'); // Regolith Mining License
-    expect(cands.some(a => a.type === 'GAIN_CREDIT')).toBe(false); // the basic credit is dominated here
+  // Untangle U-M commit 4 (A3 on the Runner's side only): the Corp's intake now holds the basic credit click too, and the
+  // dead purge falls out of the first K, so no pass is needed on this board; where one is, its money click is still
+  // purgePass's (moneyClick reads dominated: the Regolith ability over the basic credit)
+  it('g1:1001 T12 (two Regoliths rezzed): no dead purge among the candidates', () => {
+    const { cands, pick } = decide(board('g1-1001-t12'));
+    expect(cands.some(a => a.type === 'PURGE_VIRUS'), JSON.stringify(cands)).toBe(false);
+    expect(pick.type).not.toBe('PURGE_VIRUS');
   }, 120000);
 
   it('nrdb:1961 T8 (Physarum Entangler on the Corp\'s ice): the purge is live and stays a candidate', () => {
