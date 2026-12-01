@@ -174,7 +174,7 @@ export function finishTurnStep(state: GameState, held: HeldLine): GameAction | '
 /**
  * The held line's step on a later turn (score or advance), or null when there is none (no line, the line's own turn,
  * done or dropped). It does not depend on the Corp's pick, so the planner's search can be skipped (planner speed P1,
- * corpAI.ts); scoreInTwoPick then plays it and counts it. Reads and changes nothing else.
+ * corp/core.ts decideIn); scoreInTwoPick then plays it and counts it. Reads and changes nothing else.
  */
 export function heldLaterStep(state: GameState, held: HeldLine | null): GameAction | null {
   if (!plan().scoreInTwo || !isCorpMain(state) || state.corp.clicks <= 0) return null;

@@ -330,7 +330,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     const ruled = ranked.find(r => r.score > -Infinity && r.action.type !== 'END_TURN' && (!outOfClicks || r.action.type === 'SCORE_AGENDA') && !(ran && r.action.type === 'INITIATE_RUN') && !(side === 'runner' && dominated(now, r.action, ranked)) && !(hold && agendaInstall(now, r.action)));
     const finish = mode === 'finish' && side === 'corp' ? finishStep(now, ranked) : undefined;
     const best = finish && (!outOfClicks || finish.action.type === 'SCORE_AGENDA') ? finish : ruled;
-    // A1: with clicks left, Q4/Q5 on the order's pick (a score first; the line's step, or the pick vetoed)
+    // A1: with clicks left, Q4/Q5 on the order's pick (a score first; the line's step, or the pick as picked)
     const played = corpLine && !outOfClicks ? corpLine.step(now, best?.action ?? null) : best?.action;
     if (!played) break;
     if (ends && agendaInstall(now, played)) ends.installedAgenda = true;
