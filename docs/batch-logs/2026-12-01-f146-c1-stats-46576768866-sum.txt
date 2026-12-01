@@ -1,0 +1,28 @@
+all: first answer difference before any capped-flag difference (commit 2's bar): 0 deals; capped-flag differences in 0 deals
+all: 331 deals, 83263 agent answers compared; answer differences 0 deals, hold cache stats differences 0 deals (0 answers), work differences 0 deals (0 answers)
+  asked: base 6060892, branch 6060892
+  searched: base 792794, branch 792794
+  work: base 67625591.33333343, branch 67625591.33333343
+  worked: base 6178, branch 6178
+  capped: base 107, branch 107
+  mains: base 19737, branch 19737
+  on the 331 deals with no answer difference: work per metered decision base 10946, branch 10946; capped share base 1.73%, branch 1.73%
+batch: first answer difference before any capped-flag difference (commit 2's bar): 0 deals; capped-flag differences in 0 deals
+batch: 221 deals, 56439 agent answers compared; answer differences 0 deals, hold cache stats differences 0 deals (0 answers), work differences 0 deals (0 answers)
+  asked: base 4373658, branch 4373658
+  searched: base 559641, branch 559641
+  work: base 49637750.66666667, branch 49637750.66666667
+  worked: base 4328, branch 4328
+  capped: base 101, branch 101
+  mains: base 13740, branch 13740
+  on the 221 deals with no answer difference: work per metered decision base 11469, branch 11469; capped share base 2.33%, branch 2.33%
+nrdb: first answer difference before any capped-flag difference (commit 2's bar): 0 deals; capped-flag differences in 0 deals
+nrdb: 110 deals, 26824 agent answers compared; answer differences 0 deals, hold cache stats differences 0 deals (0 answers), work differences 0 deals (0 answers)
+  asked: base 1687234, branch 1687234
+  searched: base 233153, branch 233153
+  work: base 17987840.666666675, branch 17987840.666666675
+  worked: base 1850, branch 1850
+  capped: base 6, branch 6
+  mains: base 5997, branch 5997
+  on the 110 deals with no answer difference: work per metered decision base 9723, branch 9723; capped share base 0.32%, branch 0.32%
+errors 0, cut 0

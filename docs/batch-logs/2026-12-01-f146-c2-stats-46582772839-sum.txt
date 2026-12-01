@@ -1,0 +1,18 @@
+all: first answer difference before any capped-flag difference (commit 2's bar): 0 deals; capped-flag differences in 0 deals
+all: 331 deals, 83263 agent answers compared; answer differences 0 deals, hold cache stats differences 211 deals (354 answers), work differences 211 deals (354 answers)
+  asked: base 6060892, branch 6057397
+  searched: base 792794, branch 792663
+  work: base 67625591.33333343, branch 67617775.33333343
+  worked: base 6178, branch 6178
+  capped: base 107, branch 107
+  mains: base 19737, branch 19737
+  on the 331 deals with no answer difference: work per metered decision base 10946, branch 10945; capped share base 1.73%, branch 1.73%
+  DIFF batch 1001 {"i":4,"step":4,"side":"corp","what":"main","base":[136,37],"branch":[126,35]}
+  DIFF nrdb 1671 {"i":6,"step":6,"side":"corp","what":"main","base":[198,60],"branch":[190,60]}
+  DIFF batch 2441 {"i":4,"step":4,"side":"corp","what":"main","base":[136,54],"branch":[124,53]}
+  DIFF nrdb 1681 {"i":26,"step":27,"side":"corp","what":"main","base":[395,57],"branch":[389,57]}
+  DIFF batch 1051 {"i":106,"step":107,"side":"corp","what":"main","base":[137,51],"branch":[127,51]}
+  DIFF batch 2491 {"i":4,"step":4,"side":"corp","what":"main","base":[231,64],"branch":[216,63]}
+  DIFF nrdb 1781 {"i":114,"step":116,"side":"corp","what":"main","base":[93,31],"branch":[85,31]}
+  DIFF batch 1061 {"i":103,"step":104,"side":"corp","what":"main","base":[101,23],"branch":[93,23]}
+  DIFF nrdb 1791 {"i":4,"step":4,"side":"corp","what":"main","base":[158,42],"branch":[148,42]}

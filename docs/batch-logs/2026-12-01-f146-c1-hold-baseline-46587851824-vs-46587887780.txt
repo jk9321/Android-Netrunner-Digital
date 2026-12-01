@@ -1,0 +1,3 @@
+F146 commit 1 bar 2: scripts/stage-d/hold-baseline.ts SAMPLE=0.05 MAXQ=400, split 256
+branch b14e9f1 run 46587851824, parent beta 158a0c6 run 46587887780 (both success)
+256 shard files each; 29,381 lines compared with the top-level "ms" field dropped: 0 differing; 256 of 256 files equal; equal line counts in every file (no shard cut); 0 errors in either run's .err files.
