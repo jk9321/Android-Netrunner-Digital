@@ -729,12 +729,16 @@ export function questionKey(q: unknown): string {
   });
 }
 
-function turnQuestion(state: GameState, server: string, corpCredits: number, from: TurnFrom, picked?: string[]): TurnQuestion {
+/** walkPick's question (exported for tests/f146HoldQuestion.test.ts: byte-equal to the parent's, F146). */
+export function turnQuestion(state: GameState, server: string, corpCredits: number, from: TurnFrom, picked?: string[]): TurnQuestion {
   const all = state.corp.servers[server]?.ice ?? [];
   const start = walkStart(state, true, !from.rest, picked);
   const base = turnIce(state, start, server);
   const n = Math.min(all.length, 10);
   const sets: TurnQuestion['sets'] = [];
+  // F146: runTarget's fits without a board per set where none can fit (bypassModes' count reads the rig alone; a set's
+  // bypassBoard changes the server's ice); its approach tolls are every set's, asked once below
+  const fitting = base.length > 0 && !!plan().bypass && bypassModes(state, []).length > 0;
   for (let mask = 0; mask < 1 << n; mask++) {
     let rez = 0;
     for (let i = 0; i < n; i++) if (mask & (1 << i)) rez = base[i].rezzed ? Infinity : rez + base[i].rezCost;
@@ -742,8 +746,8 @@ function turnQuestion(state: GameState, server: string, corpCredits: number, fro
     // as unlimited, by holdingRez, it was walked again for nothing)
     const affordable = rez < Infinity && rez <= corpCredits;
     if (!affordable && mask) continue;
-    const target = runTarget(state, base, server, new Set(all.slice(0, n).filter((_, i) => mask & (1 << i)).map(c => c.instanceId)));
-    const fits = target.ice.some(c => c.fits !== undefined) ? target.ice.map(c => c.fits ?? 0) : undefined;
+    const fit = fitting ? fitMasks(bypassBoard(state, server, base, new Set(all.slice(0, n).filter((_, i) => mask & (1 << i)).map(c => c.instanceId))), server) : undefined;
+    const fits = fit && base.map((_, i) => fit[i] ?? 0);
     sets.push({ mask, rez, affordable, ...(fits ? { fits } : {}) });
   }
   // Cheapest first, ties in mask order (as before): the first that holds is the answer

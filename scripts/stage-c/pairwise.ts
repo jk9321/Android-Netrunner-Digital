@@ -25,6 +25,11 @@
  *
  *   SHARD=0/4 npx vite-node scripts/stage-c/pairwise.ts > pairs-0.json
  *   node scripts/stage-c/pairwise-sum.mjs pairs-*.json > 7-pairwise-c.md
+ *
+ * DEAD (F146 commit 3, 2026-12-01; audit 2026-12-01 TEST-SCRIPT-DECIDE-COPIES-STALE): Stage C (piece C0) is closed and nothing runs
+ * this script. Its copies of the Corp's decision were brought to beta 158a0c6's switches so a re-run reads no missing one
+ * (tagFirst is plan.corpDebts.tagFirst since untangle U3-del; pettyCashFirst, deleted at Stage C7, is gone with its path; the post-pick veto is off, as in lineAsk since U3-del),
+ * but they are not kept in step with corpDecide: re-point them at corp/core.ts before any count is taken from this file.
  */
 import { CardInstance, GameAction, GameState, cardDef, executeAction, rezCostOf } from '../../src/core';
 import { ScoredAction } from '../../src/ai/agent';
@@ -241,11 +246,10 @@ function table(d: Decision) {
   const money = !score && !later ? asSide('corp', () => moneyPick(s, planned ?? ranked[0]?.action)) : null;
   if (score || later || money) return;
   let chosen: GameAction | undefined = planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : undefined);
-  if (chosen?.type === 'GAIN_CREDIT' && plan().pettyCashFirst) chosen = ranked.find(r => isPettyCash(s, r.action) && r.score > -Infinity)?.action ?? chosen;
-  if (plan().tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;
+  if (plan().corpDebts.tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;
   if (!chosen) return;
-  // Q5: a two-turn line begun or the pick vetoed (the counted line takes the click)
-  const two = asSide('corp', () => scoreInTwoPick(s, chosen!, held0 ? structuredClone(held0) : null));
+  // Q5: a two-turn line begun (the counted line takes the click; the post-pick veto is off since untangle U3-del)
+  const two = asSide('corp', () => scoreInTwoPick(s, chosen!, held0 ? structuredClone(held0) : null, false));
   if (two.action !== chosen) {
     out.q5++;
     return;
