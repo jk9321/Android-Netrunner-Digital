@@ -2,17 +2,16 @@ import { CardInstance, GameAction, GameState, activePrompt, cardDef, getCardScri
 import { allInstalledCards, counters } from '../../core/engine/cardEffects';
 import { evaluate, handValue, hqTrashCardsLoss } from '../evaluate';
 import { resourceTrashHqCost } from '../../core/engine/actions/basic';
-import { frameKeys, plan } from '../pricing';
+import { plan } from '../pricing';
 import { ScoredAction } from '../agent';
 import { answerPrompt, simulate } from '../prompts';
 import { serverHold } from './hold';
 import { rezMoney } from './rezMoney';
 import { HeldLine } from './lines';
-import { FreeInstall, Placement, PlacementReason, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf } from './placement';
+import { Placement, PlacementReason, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf } from './placement';
 import { archivesWantsIce, rezAllowed } from './rez';
 import { iceAdvanceValue } from './cardRules';
 import { placedCounterWorth } from '../effectValues';
-import { memo } from '../valueModel';
 import { tally } from '../diagnostics';
 
 
@@ -62,8 +61,6 @@ export interface CandidateOptions {
   held: HeldLine | null;
   /** The free-action guard has run out (loop safety): moves that spend no click are left out. */
   freeExhausted: boolean;
-  /** A free install outside the main phase (placement.ts FreeInstall): `legal` holds the installs it offers, and the board after one is its own. */
-  free?: FreeInstall;
 }
 
 const typeOf = (c: CardInstance | undefined) => (c ? cardDef(c).type_code : undefined);
@@ -85,8 +82,8 @@ function resolved(state: GameState, action: GameAction): GameState | null {
 }
 
 /** Ice the Corp can install and still rez within keep (rule 8.5.11a: 1 credit per ice already protecting the server). */
-function icePaid(state: GameState, card: CardInstance, a: Install, keep: number, free?: FreeInstall): boolean {
-  const server = a.asNewRemote || !a.targetServerId || free ? null : state.corp.servers[a.targetServerId];
+function icePaid(state: GameState, card: CardInstance, a: Install, keep: number): boolean {
+  const server = a.asNewRemote || !a.targetServerId ? null : state.corp.servers[a.targetServerId];
   return icePaidAt(state, card, server ? server.ice.length : 0, keep);
 }
 
@@ -110,25 +107,21 @@ const MOVERS: readonly PlacementReason[] = ['centralIce', 'iceRedirect', 'assetP
  * destination beside the unmoved proposal; the look-ahead judges between them, within the intake's 2-a-card cap
  * (plannerIntake, by the order's play value; U6 owns the cap). The counted-only return (spec 1.3, authority 3) is gone.
  */
-function placedInstalls(state: GameState, card: CardInstance, installs: Install[], held: HeldLine | null, free?: FreeInstall): { action: Install; placement: Placement }[] {
+function placedInstalls(state: GameState, card: CardInstance, installs: Install[], held: HeldLine | null): { action: Install; placement: Placement }[] {
   const seen = new Map<string, { action: Install; placement: Placement }>();
-  // A free install (Synapse Global's) keeps today's form, the rule's destination alone: its order is D7's port chain,
-  // deleted in commit 5 (red team finding 5)
-  let ruled: { action: Install; placement: Placement } | undefined;
   const offer = (action: Install, placement: Placement) => {
     const key = JSON.stringify(placementAction(card, placement));
     if (!seen.has(key)) seen.set(key, { action, placement });
   };
   for (const from of installs) {
-    const p = place(state, card, { from, held: held ? structuredClone(held) : null, ...(free ? { free } : {}) });
+    const p = place(state, card, { from, held: held ? structuredClone(held) : null });
     if (!p.length) continue;
     const placement = p[0];
     const clean = placedInstall(from, placement);
     offer(clean, placement);
-    if (free) ruled ??= placement.reason !== 'pick' && placement.reason !== 'fallback' ? { action: clean, placement } : undefined;
-    else if (MOVERS.includes(placement.reason)) offer(from, placementOf(from, 'pick'));
+    if (MOVERS.includes(placement.reason)) offer(from, placementOf(from, 'pick'));
   }
-  return ruled ? [ruled] : [...seen.values()];
+  return [...seen.values()];
 }
 
 /**
@@ -138,9 +131,9 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   const corp = state.corp;
   const keep = rezMoney(state).keep;
   const before = evaluate(state, 'corp');
-  const afterOf = (a: GameAction) => (opts.free && isInstall(a) ? opts.free(a) : simulate(state, a));
+  const afterOf = (a: GameAction) => simulate(state, a);
   const value = (a: GameAction) => {
-    const after = opts.free && isInstall(a) ? opts.free(a) : resolved(state, a);
+    const after = resolved(state, a);
     return after ? { after, v: evaluate(after, 'corp') - before, clicks: corp.clicks - after.corp.clicks } : null;
   };
   const credit = legal.find(a => a.type === 'GAIN_CREDIT');
@@ -258,9 +251,9 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   for (const [id, installs] of installsByCard) {
     const card = corp.hq.find(c => c.instanceId === id);
     if (!card) continue;
-    for (const { action } of placedInstalls(state, card, installs, opts.held, opts.free)) {
+    for (const { action } of placedInstalls(state, card, installs, opts.held)) {
       const t = typeOf(card);
-      if (t === 'ice') iceMove(state, action, card, keep, add, afterOf, opts.free);
+      if (t === 'ice') iceMove(state, action, card, keep, add, afterOf);
       // An agenda over an agenda or asset in the root trashes it (rule 8.5.6a): the look-ahead prices the loss (untangle U-M
       // commit 2, B9: the filter went)
       else if (t === 'agenda') agendaMove(state, action, card, keep, add, afterOf);
@@ -409,9 +402,9 @@ export function sortCandidates(list: Candidate[]): Candidate[] {
 const findInstalled = (state: GameState, id: string) => Object.values(state.corp.servers).flatMap(v => [...v.root, ...v.ice]).find(c => c.instanceId === id);
 
 /** Lines 2, 6, 8: an ice install at its placement (see the file comment and the tie-break contract, spec 1.3). */
-function iceMove(state: GameState, a: Install, card: CardInstance, keep: number, add: (c: Candidate) => void, afterOf: (a: GameAction) => GameState | null, free?: FreeInstall) {
-  const paid = icePaid(state, card, a, keep, free);
-  const cost = (a.asNewRemote || !a.targetServerId || free ? 0 : state.corp.servers[a.targetServerId]?.ice.length ?? 0) + (cardDef(card).cost ?? 0);
+function iceMove(state: GameState, a: Install, card: CardInstance, keep: number, add: (c: Candidate) => void, afterOf: (a: GameAction) => GameState | null) {
+  const paid = icePaid(state, card, a, keep);
+  const cost = (a.asNewRemote || !a.targetServerId ? 0 : state.corp.servers[a.targetServerId]?.ice.length ?? 0) + (cardDef(card).cost ?? 0);
   const after = afterOf(a);
   if (!after) return;
   const id = idNum(card.instanceId);
@@ -456,51 +449,4 @@ function drawFirst(state: GameState, out: Candidate[]): boolean {
   const hq = new Set(state.corp.hq.map(c => c.instanceId));
   const usable = new Set(out.filter(c => c.line <= 6 && !c.behind && c.card && hq.has(c.card)).map(c => c.card)).size;
   return state.corp.hq.length < state.corp.handSizeLimit && usable < state.corp.clicks - 1;
-}
-
-/**
- * A free install from HQ ignoring all costs (Synapse Global; Stage C1b, c0-rulings addendum 08:10Z; registry row
- * "placement"): the order's own moves for the HQ cards that are not agendas (an agenda would be revealed), each
- * at place's destination with the free option, and the board after each from the engine's own prompt. The card goes
- * to its first move in the order; the score is that move's position counted down from the list's length, read as
- * "which first", never as a value. Nothing is installed only when the order offers no install at all. The model's play
- * value is not read as a gate: it prices a card leaving HQ above unrezzed ice (Doomscroll on bare R&D, bug report #13).
- */
-export function freeInstallTarget(state: GameState, card: CardInstance, options: string[]): { server: string; score: number } | undefined {
-  if (typeOf(card) === 'agenda') return undefined;
-  // Once per position, pricing context and frame (bundle P fix 3; F129: the order reads the frame, frozen and the seed)
-  const order = memo(state, `freeOrder:${options.join()}:${frameKeys().context}`, () => freeInstallOrder(state, options));
-  const i = order.findIndex(c => c.card === card.instanceId);
-  if (i < 0) return undefined;
-  const a = order[i].action as Install;
-  return { server: a.asNewRemote || !a.targetServerId ? 'new' : a.targetServerId, score: order.length - i };
-}
-
-export function freeInstallOrder(state: GameState, options: string[]): Candidate[] {
-  const free: FreeInstall = a => freeAfter(state, a as Install);
-  const legal: GameAction[] = [];
-  for (const c of state.corp.hq) {
-    if (!['ice', 'asset', 'upgrade'].includes(typeOf(c) ?? '')) continue;
-    for (const o of options) legal.push(o === 'new' ? { type: 'INSTALL_CARD', player: 'corp', cardInstanceId: c.instanceId, asNewRemote: true } : { type: 'INSTALL_CARD', player: 'corp', cardInstanceId: c.instanceId, targetServerId: o });
-  }
-  const where = (a: Install) => (a.asNewRemote || !a.targetServerId ? 'new' : a.targetServerId);
-  return corpCandidates(state, legal, { held: null, freeExhausted: false, free }).filter(c => isInstall(c.action) && options.includes(where(c.action)));
-}
-
-/** The board after the free install of `a`, answered through the open prompt (the card pick, then its server), or null. */
-function freeAfter(state: GameState, a: Install): GameState | null {
-  const answer = (s: GameState, choice: object) => {
-    const p = activePrompt(s);
-    return p ? simulate(s, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: p.id, choice } as GameAction) : null;
-  };
-  let s: GameState | null = state;
-  const pick = activePrompt(state);
-  if (pick?.kind === 'effect_cards') {
-    if (!pick.candidateIds.includes(a.cardInstanceId)) return null;
-    s = answer(state, { kind: 'effect_cards', cardInstanceIds: [a.cardInstanceId] });
-  }
-  const at = s && activePrompt(s);
-  const server = a.asNewRemote || !a.targetServerId ? 'new' : a.targetServerId;
-  if (!s || at?.kind !== 'effect_choice' || String(at.source.data?.cardId) !== a.cardInstanceId || !at.options.some(o => o.id === server)) return null;
-  return answer(s, { kind: 'effect_choice', optionId: server });
 }

@@ -11,7 +11,7 @@ import { runLoss } from './corp/pools';
 import { registerCorpPorts } from './corpPorts';
 import { plan } from './pricing';
 import { CorpMemory, corpDecide, countHonest, playoutLine } from './corp/core';
-import { asRanked, corpCandidates, freeInstallTarget, plannerIntake, purgePass } from './corp/candidates';
+import { asRanked, corpCandidates, plannerIntake, purgePass } from './corp/candidates';
 
 /**
  * The Corp agent (Step 4 Stage C, spec-step4-corp-core.md 2.1): a shell over the pipeline (corp/core.ts corpDecide), the
@@ -103,8 +103,6 @@ export class HeuristicCorpAI implements Agent {
 registerCorpPorts({
   keep: state => rezMoney(state).keep,
   holdingRezIds,
-  // Stage C1b: the free install reads the order (corp/candidates.ts)
-  freeInstallTarget,
   // Stage D item 1 follow-up 3: the run term in prompts.ts (the hold owner's run stand with its key; the let-in loss)
   runStands,
   runLoss,
