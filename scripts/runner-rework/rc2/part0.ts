@@ -465,7 +465,9 @@ function hqDensity(c: Ctx, state: any) {
       return true;
     });
     const isAg = (card: any) => S.core.cardDef(card).type_code === 'agenda';
-    const pool = ev.unseenCorpPool(state);
+    // U5 V1 deleted unseenCorpPool: the Runner's one pool (hiddenPool.ts onePool) on trees that have it
+    const hp = E.m['ai/hiddenPool.ts'];
+    const pool = hp?.onePool ? hp.onePool(state, 'runner').codes.map((cardCode: string) => ({ cardCode })) : ev.unseenCorpPool(state);
     const ao = eff.agendaOdds(state);
     out({ kind: 'hq', pool: c.pool, src: c.src, who: c.who, T: c.T, hq: hq.length, un: unseen.length, unAg: unseen.filter(isAg).length, pool: pool.length, poolAg: pool.filter(isAg).length, odds: r3(ao.odds), hqOdds: r3(runs.hqAgendaOdds(state, ao.odds)) });
   } catch (e) {
