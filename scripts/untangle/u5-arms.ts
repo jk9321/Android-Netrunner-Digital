@@ -6,7 +6,8 @@
  * (u5-onepool.ts), which returns today's value unless the tree's ARM is one of the site's arms. So:
  *  - `Bp`: today's values everywhere, and every site reports each arm's reading beside them while the script listens;
  *  - `ctl`: an unpatched copy (the time reference and the control bar: ctl's pick = Bp's);
- *  - an arm: the one pool's reading at its own site(s), today's elsewhere.
+ *  - an arm: the one pool's reading at its own site(s), today's elsewhere; `X`: one tree for every arm, the arm set by
+ *    the script in `globalThis.__u5arm` before each ask (u5-count.ts: a tree each cost about 250 MB a process).
  *
  * The arms (the reader table in untangle/u5/step0-report.md):
  *   A    effectValues agendaOdds: today's count with the engine's marks taken out (R-178, R-98), its shape kept
@@ -113,7 +114,7 @@ export function makeU5Tree(root: string, name: string): string {
   mkdirSync(dir, { recursive: true });
   cpSync('src', join(dir, 'src'), { recursive: true });
   if (name === 'ctl' || name === 'src') return dir;
-  if (name !== 'Bp' && !ARM_NAMES.includes(name)) throw new Error(`no arm ${name}`);
+  if (name !== 'Bp' && name !== 'X' && !ARM_NAMES.includes(name)) throw new Error(`no arm ${name}`);
   const pool = readFileSync('scripts/untangle/u5-onepool.ts', 'utf8')
     .replaceAll("'../../src/ai/", "'./")
     .replaceAll("'../../src/", "'../")

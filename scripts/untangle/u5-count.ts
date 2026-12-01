@@ -108,8 +108,13 @@ async function main() {
   const src = await load('src', makeU5Tree(root, 'src'));
   const trees: Record<string, Tree> = { ctl: await load('ctl', makeU5Tree(root, 'ctl')) };
   trees.Bp = await load('Bp', makeU5Tree(root, 'Bp'));
-  for (const n of NAMES) makeU5Tree(root, n);
-  const tree = async (n: string) => (trees[n] ??= await load(n, join(root, n)));
+  // Every arm is asked on one shared tree `X` (its arm set before each ask, its caches cleared): four trees a process
+  trees.X = await load('X', makeU5Tree(root, 'X'));
+  const tree = async (n: string) => {
+    if (n === 'Bp' || n === 'ctl') return trees[n];
+    G.__u5arm = n;
+    return trees.X;
+  };
 
   const sources: { pool: string; seed: number; corpDeck?: string; runnerDeck?: string; file?: string }[] = [];
   const selfPools = POOLS.filter(p => p !== 'human');
@@ -147,7 +152,8 @@ async function main() {
         if (!agent) t.clear();
         const a0 = agent ?? copyFields(fields, t.createAgent(side, 'normal'));
         const s2 = structuredClone(s);
-        const sw0 = swN(n);
+        const sn = n === 'Bp' || n === 'ctl' ? n : 'X';
+        const sw0 = swN(sn);
         const t0 = performance.now();
         let a: GameAction | null;
         if (how === 'rez') {
@@ -156,9 +162,10 @@ async function main() {
         } else if (how === 'off') a = a0.chooseOffTurn ? a0.chooseOffTurn(s2) : null;
         else a = a0.chooseAction(s2);
         const ms = performance.now() - t0;
-        if (swN(n) > sw0) {
-          swallowedBy[n] = (swallowedBy[n] ?? 0) + swN(n) - sw0;
-          swallowedFirst ||= `${n}: ${[...sw[n].s.failures, ...sw[n].d.failures].at(-1)?.slice(0, 200)}`;
+        G.__u5arm = undefined;
+        if (swN(sn) > sw0) {
+          swallowedBy[n] = (swallowedBy[n] ?? 0) + swN(sn) - sw0;
+          swallowedFirst ||= `${n}: ${[...sw[sn].s.failures, ...sw[sn].d.failures].at(-1)?.slice(0, 200)}`;
         }
         return { pick: key(a), act: a, ms };
       };

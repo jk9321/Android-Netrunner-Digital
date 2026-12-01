@@ -23,9 +23,13 @@ import { certainInArchives, hiddenFromRunner, runnerRootKinds, seenInHand, sureI
 import { certainRdMarks } from '../../src/core/engine/rdKnowledge';
 import { pricing } from '../../src/ai/pricing';
 
-/** The tree's arm (u5-arms.ts writes it): 'Bp' records every site, 'ctl' and '' do nothing, an arm name reads the pool at its sites. */
+/**
+ * The tree's arm (u5-arms.ts writes it): 'Bp' records every site, an arm name reads the pool at its sites, and 'X' (the
+ * shared arms tree) reads the arm the script sets in `globalThis.__u5arm` before each ask (one tree for every arm: memory).
+ */
 export const ARM: string = 'U5_ARM';
 const G = globalThis as any;
+const armNow = (): string => (ARM === 'X' ? (G.__u5arm ?? '') : ARM);
 const typeOf = (code: string): string => getCardDefinition(code).type_code;
 const isAgenda = (code: string): boolean => typeOf(code) === 'agenda';
 
@@ -186,7 +190,7 @@ export function dCodes(a: CardInstance[], b: CardInstance[]): number {
  * other side's turn modelled, the Corp's Runner reply). Everywhere else today's value.
  */
 export function u5<T>(site: string, own: () => T, arms: Record<string, () => T>, diff: (a: T, b: T) => number): T {
-  const mine = arms[ARM];
+  const mine = arms[armNow()];
   if (mine) return mine();
   const rec = G.__u5;
   if (ARM !== 'Bp' || !rec) return own();
