@@ -504,7 +504,9 @@ describe('AI code health (audit guards)', () => {
       // R-C1 CP2 O (B1): runAction's encounter code (encounterAction, approachClickReserve, the jack-out) is deleted: 0 fires
       creditsAhead: { 'runs.ts#accessCredits': HELPER('accessCredits') },
       iceCreditsAhead: { 'runs.ts#creditsAhead': HELPER('creditsAhead') },
-      // R-157: the access's purse when serverValue gets none (the save-up target, Tāo's server weights, Vantage Point's pick)
+      // R-157: the access's purse when serverValue gets none. R-C2 Part 0 (331 self-play games) reached it from two callers:
+      // trashNetNoPurse < trashNet < serverWorth (3,109 times) and stealTax < serverWorth < serverValue (7 times). Tāo's
+      // server weights and Vantage Point's pick were not reached in those pools (not shown dead: their decks did not get there)
       accessCredits: {
         'runs.ts#stealTax': "the access's purse when serverValue gets none (R-157; the walk passes its end board's purse, Rev 1 S2)",
         'runs.ts#trashNetNoPurse': 'the same, for a trash (R-157; V3: trashNet with no purse; the walk reads purseTrash)',
