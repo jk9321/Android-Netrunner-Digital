@@ -18,6 +18,8 @@ interface RunnerBoardProps {
   isShiftActive: boolean;
   /** True when Runner sits on the top half of the tabletop (SideStrip along the top edge, Programs facing Corp ice below). */
   mirrored?: boolean;
+  /** Optional centerline HUD (ScoreBoard + PhaseTracker) rendered in the open strip beside the tab when Runner is on the bottom. */
+  centerHud?: React.ReactNode;
 }
 
 /** Runner sector: full-width RigView with Stack/Heap piles and SideStrip. */
@@ -28,6 +30,7 @@ export function RunnerBoard({
   onOpenZone,
   isShiftActive,
   mirrored = false,
+  centerHud,
 }: RunnerBoardProps) {
   const runnerTabRef = useRef<HTMLDivElement>(null);
   const runnerChassisRef = useRef<HTMLElement>(null);
@@ -91,12 +94,22 @@ export function RunnerBoard({
   return (
     <div className="flex-none lg:max-h-[55%] min-h-0 flex flex-col min-w-0 relative">
       <SectorRimTrace side="runner" isActive={isShiftActive} tabRef={runnerTabRef} chassisRef={runnerChassisRef} />
-      <div
-        ref={runnerTabRef}
-        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] font-bold tracking-widest uppercase rounded-t-[2px] bg-pink-950/80 border border-pink-800/80 border-b-0 text-pink-400 self-start -mb-[1px] z-10 font-mono"
-      >
-        <span>// RUNNER RIG</span>
-        {activePlayer === 'runner' && !winner && <span className="text-[9px] text-pink-300 font-semibold">[RIG_LINKED]</span>}
+      <div className="flex items-end justify-between gap-2 min-w-0 z-10">
+        <div
+          ref={runnerTabRef}
+          className={`inline-flex items-center gap-1.5 px-2.5 ${centerHud ? 'h-[28px]' : 'py-0.5'} text-[10px] font-bold tracking-widest uppercase rounded-t-[2px] bg-pink-950/80 border border-pink-800/80 border-b-0 text-pink-400 shrink-0 -mb-[1px] font-mono`}
+        >
+          <span>// RUNNER RIG</span>
+          {activePlayer === 'runner' && !winner && <span className="text-[9px] text-pink-300 font-semibold">[RIG_LINKED]</span>}
+        </div>
+        {centerHud && (
+          <div
+            data-testid="centerline-hud"
+            className="flex-1 min-w-0 flex items-center justify-between gap-2 pl-2 pb-[2px] overflow-hidden"
+          >
+            {centerHud}
+          </div>
+        )}
       </div>
       <section
         ref={runnerChassisRef}

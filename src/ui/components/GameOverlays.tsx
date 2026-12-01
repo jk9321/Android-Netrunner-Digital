@@ -1,8 +1,9 @@
-import { CardInstance, GameAction, actingSide } from '../../core';
+import { CardInstance, GameAction, SideCode, actingSide, getCardDefinition } from '../../core';
 import { getCardImageUrl } from '../../data/cards';
 import type { GameController } from '../useGameController';
 import { canActAs, canSeeCorpSecrets, canSeeRunnerSecrets } from '../viewer';
 import { AccessedPanel } from './AccessedPanel';
+import { CardArtImage } from './CardArtImage';
 import { CardFates } from './CardFates';
 import { CardZoomModal } from './CardZoomModal';
 import { GameOverModal } from './GameOverModal';
@@ -38,6 +39,8 @@ interface GameOverlaysProps {
   hideAccessedPanel?: boolean;
   /** True when the tabletop is mirrored with the Corp on the bottom half. */
   corpOnBottom?: boolean;
+  /** Chrome theme: sleek Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
+  themeSide?: SideCode;
 }
 
 /** Whether the viewer at this screen can answer the active prompt right now. */
@@ -116,6 +119,7 @@ export function GameOverlays({
   onTogglePromptDock,
   hideAccessedPanel = false,
   corpOnBottom = false,
+  themeSide = 'runner',
 }: GameOverlaysProps) {
   const {
     gameState,
@@ -137,7 +141,7 @@ export function GameOverlays({
     <>
       {/* Active Run Overlay; the run and any open decision end with the game (rule 1.7.1) */}
       {!ended && !hideRunOverlay && (
-        <RunOverlay {...runOverlayPropsFromController(ctl, onInspectCard)} onToggleDock={onToggleRunDock} />
+        <RunOverlay {...runOverlayPropsFromController(ctl, onInspectCard)} onToggleDock={onToggleRunDock} themeSide={themeSide} />
       )}
 
       {/* Pending player decision (mulligan, discard, board/pile effects, access) */}
@@ -160,9 +164,12 @@ export function GameOverlays({
             aiPlayedCard.side === 'corp' ? 'border-cyan-500/80 text-cyan-100' : 'border-pink-500/80 text-pink-100'
           }`}
         >
-          <img
+          <CardArtImage
             src={getCardImageUrl(aiPlayedCard.cardCode)}
-            alt=""
+            alt={aiPlayedCard.title}
+            def={getCardDefinition(aiPlayedCard.cardCode)}
+            compact
+            loading="eager"
             className="w-7 h-10 object-cover rounded-[2px] border border-slate-700 shrink-0"
           />
           <div className="min-w-0">
@@ -226,6 +233,7 @@ export function GameOverlays({
           deckSelectLabel={online ? 'Back to the start screen' : undefined}
           minimized={gameOverHidden}
           onMinimizedChange={onGameOverHiddenChange}
+          themeSide={themeSide}
         />
       )}
 
@@ -233,6 +241,7 @@ export function GameOverlays({
       <CardZoomModal
         card={inspectedCard}
         onClose={() => onInspectCard(null)}
+        themeSide={themeSide}
       />
     </>
   );

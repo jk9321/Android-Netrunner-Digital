@@ -155,7 +155,7 @@ export const ZoneViewer: React.FC<ZoneViewerProps> = ({ title, groups, canPeek, 
   return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-x-0 bottom-0 top-12 z-[55] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className="fixed inset-x-0 bottom-0 top-[calc(env(safe-area-inset-top)+3rem)] z-[55] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       data-testid="zone-viewer"
     >
       <div

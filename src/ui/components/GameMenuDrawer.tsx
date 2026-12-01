@@ -42,6 +42,8 @@ interface GameMenuDrawerProps {
   onFlipHotseatBoardsChange?: (enabled: boolean) => void;
   /** Which viewport edge the drawer slides out from (matches the menu button edge). */
   side?: 'left' | 'right';
+  /** Chrome theme: sleek Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
+  themeSide?: SideCode;
   onConcede: () => void;
   onLeave: () => void;
   onClose: () => void;
@@ -74,12 +76,14 @@ export function GameMenuDrawer({
   flipHotseatBoards,
   onFlipHotseatBoardsChange,
   side = 'right',
+  themeSide = 'runner',
   onConcede,
   onLeave,
   onClose,
 }: GameMenuDrawerProps) {
   const prefersReduced = shouldReduceMotion();
   const isLeft = side === 'left';
+  const isCorpTheme = themeSide === 'corp';
 
   return createPortal(
     <motion.div
@@ -96,29 +100,45 @@ export function GameMenuDrawer({
         transition={prefersReduced ? { duration: 0 } : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         onClick={e => e.stopPropagation()}
         data-testid="mobile-menu-drawer"
-        className={`w-80 max-w-[86vw] h-[100dvh] bg-[#090d15] ${isLeft ? 'border-r' : 'border-l'} border-cyan-800/60 shadow-2xl flex flex-col justify-between overflow-y-auto p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] font-mono text-xs text-slate-200`}
+        className={`w-80 max-w-[86vw] h-[100dvh] ${isLeft ? 'border-r' : 'border-l'} shadow-2xl flex flex-col justify-between overflow-y-auto p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-xs text-slate-200 ${
+          isCorpTheme
+            ? 'corp-glass-panel border-sky-300/25 font-corp tabular-nums'
+            : 'bg-[#090d15] border-cyan-800/60 font-mono'
+        }`}
       >
         <div className="space-y-4">
           {/* Drawer Header */}
-          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-            <div className="font-cyber font-bold tracking-wider text-sm flex items-center gap-1.5">
-              <span className="text-cyan-400">SYSTEM</span>
-              <span className="text-amber-400 font-mono">//</span>
-              <span className="text-pink-400">MENU</span>
+          <div className={`flex items-center justify-between border-b pb-3 ${isCorpTheme ? 'border-sky-300/15' : 'border-slate-800'}`}>
+            <div className={`${isCorpTheme ? 'font-corp font-semibold text-sm text-sky-300' : 'font-cyber font-bold tracking-wider text-sm'} flex items-center gap-1.5`}>
+              {isCorpTheme ? (
+                <span>Game Menu</span>
+              ) : (
+                <>
+                  <span className="text-cyan-400">SYSTEM</span>
+                  <span className="text-amber-400 font-mono">//</span>
+                  <span className="text-pink-400">MENU</span>
+                </>
+              )}
             </div>
             <button
               onClick={onClose}
               aria-label="Close menu"
-              className="p-1.5 rounded-[2px] bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-white"
+              className={`p-1.5 border text-slate-400 hover:text-white ${
+                isCorpTheme
+                  ? 'rounded-[8px] bg-white/[0.05] hover:bg-white/[0.1] border-sky-300/20'
+                  : 'rounded-[2px] bg-slate-900 hover:bg-slate-800 border-slate-700'
+              }`}
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
           {/* Turn & Phase Status */}
-          <div className="space-y-2 bg-[#05080e] border border-slate-800/90 rounded-[2px] p-3">
-            <div className="text-[11px] font-cyber font-bold text-slate-400 tracking-wider">GAME STATUS</div>
-            <PhaseTracker state={state} />
+          <div className={`space-y-2 border p-3 ${isCorpTheme ? 'bg-white/[0.03] border-sky-300/15 rounded-[10px]' : 'bg-[#05080e] border-slate-800/90 rounded-[2px]'}`}>
+            <div className={`text-[11px] text-slate-400 ${isCorpTheme ? 'font-corp font-semibold' : 'font-cyber font-bold tracking-wider'}`}>
+              {isCorpTheme ? 'Game status' : 'GAME STATUS'}
+            </div>
+            <PhaseTracker state={state} themeSide={themeSide} />
             {online && (
               <div className="pt-1"><OnlineMarks online={online} compact={false} /></div>
             )}

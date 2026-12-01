@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { CardInstance } from '../../core/types/card';
+import { CardInstance, SideCode } from '../../core/types/card';
 import { findCardAnywhere } from '../../core/engine/helpers';
 import { getCardFaceImageUrl, shownCardDef } from '../../data/cards';
 import { FACTION_COLOR, FACTION_LABEL, typeLine } from '../cardLabels';
@@ -8,6 +8,7 @@ import { X, Shield, Trash2, AlertCircle } from 'lucide-react';
 import { cardTextHtml, flavorTextHtml } from '../cardText';
 import { GLOSSARY, cardKeywords } from '../glossary';
 import { Keyword } from './Keyword';
+import { CardArtImage } from './CardArtImage';
 import {
   AdvancementIcon,
   AgendaDiamondIcon,
@@ -25,12 +26,16 @@ import { useFocusTrap } from '../useFocusTrap';
 interface CardZoomModalProps {
   card: CardInstance | null;
   onClose: () => void;
+  /** Chrome theme: sleek Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
+  themeSide?: SideCode;
 }
 
 export const CardZoomModal: React.FC<CardZoomModalProps> = ({
   card,
   onClose,
+  themeSide = 'runner',
 }) => {
+  const isCorpTheme = themeSide === 'corp';
   const gameState = useLiveGameState();
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, !!card);
@@ -61,7 +66,7 @@ export const CardZoomModal: React.FC<CardZoomModalProps> = ({
     <div
       onClick={onClose}
       data-testid="card-zoom-modal"
-      className="fixed inset-0 z-[10000] bg-black/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 z-[10000] bg-black/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 modal-enter"
     >
       <div
         ref={dialogRef}
@@ -69,8 +74,10 @@ export const CardZoomModal: React.FC<CardZoomModalProps> = ({
         aria-modal="true"
         aria-label={def.title}
         onClick={(e) => e.stopPropagation()}
-        className={`relative max-w-2xl w-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] overflow-y-auto bg-[#090d15] border rounded-[2px] p-4 sm:p-6 shadow-2xl flex flex-col md:flex-row gap-4 sm:gap-6 font-mono text-slate-100 ${
-          isCorp ? 'border-cyan-600/80 shadow-cyan-950/50' : 'border-pink-600/80 shadow-pink-950/50'
+        className={`relative max-w-2xl w-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] overflow-y-auto border p-4 sm:p-6 shadow-2xl flex flex-col md:flex-row gap-4 sm:gap-6 text-slate-100 ${
+          isCorpTheme
+            ? `corp-glass-panel rounded-[12px] font-corp ${isCorp ? 'border-sky-400/50 shadow-cyan-950/50' : 'border-rose-400/50 shadow-pink-950/50'}`
+            : `bg-[#090d15] rounded-[2px] font-mono ${isCorp ? 'border-cyan-600/80 shadow-cyan-950/50' : 'border-pink-600/80 shadow-pink-950/50'}`
         }`}
       >
         {/* Close Button */}
@@ -78,7 +85,11 @@ export const CardZoomModal: React.FC<CardZoomModalProps> = ({
           onClick={onClose}
           aria-label="Close card inspect"
           data-testid="close-card-zoom"
-          className="sticky md:absolute top-0 md:top-4 right-0 md:right-4 self-end -mb-8 md:mb-0 p-2 sm:p-1.5 bg-[#0e1422]/95 hover:bg-slate-800 rounded-[2px] text-slate-300 hover:text-white border border-slate-700 border-b-2 border-b-slate-600 active:translate-y-[1px] active:border-b-[1px] transition-colors z-20"
+          className={`sticky md:absolute top-0 md:top-4 right-0 md:right-4 self-end -mb-8 md:mb-0 p-2 sm:p-1.5 text-slate-300 hover:text-white border active:translate-y-[1px] transition-colors z-20 ${
+            isCorpTheme
+              ? 'bg-white/[0.06] hover:bg-white/[0.12] rounded-[8px] border-sky-300/25'
+              : 'bg-[#0e1422]/95 hover:bg-slate-800 rounded-[2px] border-slate-700 border-b-2 border-b-slate-600 active:border-b-[1px]'
+          }`}
           title="Close (Esc)"
         >
           <X className="w-5 h-5" />
@@ -86,10 +97,12 @@ export const CardZoomModal: React.FC<CardZoomModalProps> = ({
 
         {/* Large Crisp Card Image */}
         <div className="w-full md:w-72 shrink-0 flex items-center justify-center">
-          <img
+          <CardArtImage
             src={getCardFaceImageUrl(liveCard, gameState)}
             alt={def.title}
-            className="w-auto max-w-full h-auto max-h-[36dvh] sm:max-h-[42dvh] md:max-h-[460px] object-contain rounded-[2px] shadow-2xl border border-slate-800"
+            def={def}
+            loading="eager"
+            className="w-auto max-w-full h-auto max-h-[36dvh] sm:max-h-[42dvh] md:max-h-[460px] aspect-[63/88] object-contain rounded-[2px] shadow-2xl border border-slate-800"
           />
         </div>
 

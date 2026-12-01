@@ -26,6 +26,8 @@ interface CorpBoardProps {
   isShiftActive: boolean;
   /** True when Corp sits on the bottom half of the tabletop (ice grows upward toward Runner, SideStrip sits along the bottom edge). */
   mirrored?: boolean;
+  /** Optional centerline HUD (ScoreBoard + PhaseTracker) rendered in the open strip beside the tab when Corp is on the bottom. */
+  centerHud?: React.ReactNode;
 }
 
 /** Corp sector: SideStrip and central & remote servers at full width. */
@@ -40,6 +42,7 @@ export function CorpBoard({
   onAction,
   isShiftActive,
   mirrored = false,
+  centerHud,
 }: CorpBoardProps) {
   const corpWrapRef = useRef<HTMLDivElement>(null);
   const corpTabRef = useRef<HTMLDivElement>(null);
@@ -203,24 +206,34 @@ export function CorpBoard({
         </svg>
       )}
       <SectorRimTrace side="corp" isActive={isShiftActive} tabRef={corpTabRef} chassisRef={corpChassisRef} />
-      <div
-        ref={corpTabRef}
-        className={`inline-flex items-center gap-1.5 px-3.5 h-[25px] text-[11px] font-semibold tracking-wide self-start z-10 select-none ${
-          shellPaths ? '' : 'rounded-t-[11px] bg-[#111824] border border-b-0 border-sky-300/25 -mb-[1px]'
-        }`}
-      >
-        <span
-          className="w-1.5 h-1.5 rounded-full shrink-0"
-          style={{
-            backgroundColor: '#38bdf8',
-            boxShadow: isCorpTurn ? '0 0 8px #38bdf8' : undefined,
-          }}
-        />
-        <span className={isCorpTurn ? 'text-slate-100' : 'text-slate-300'}>Corporate Network</span>
-        {isCorpTurn && (
-          <span className="text-[10px] font-medium px-1.5 py-[1px] rounded-full bg-sky-400/15 border border-sky-400/35 text-sky-300">
-            Online
-          </span>
+      <div className="flex items-end justify-between gap-2 min-w-0 z-10">
+        <div
+          ref={corpTabRef}
+          className={`inline-flex items-center gap-1.5 px-3.5 ${centerHud ? 'h-[28px]' : 'h-[25px]'} text-[11px] font-semibold tracking-wide shrink-0 select-none ${
+            shellPaths ? '' : 'rounded-t-[11px] bg-[#111824] border border-b-0 border-sky-300/25 -mb-[1px]'
+          }`}
+        >
+          <span
+            className="w-1.5 h-1.5 rounded-full shrink-0"
+            style={{
+              backgroundColor: '#38bdf8',
+              boxShadow: isCorpTurn ? '0 0 8px #38bdf8' : undefined,
+            }}
+          />
+          <span className={isCorpTurn ? 'text-slate-100' : 'text-slate-300'}>Corporate Network</span>
+          {isCorpTurn && (
+            <span className="text-[10px] font-medium px-1.5 py-[1px] rounded-full bg-sky-400/15 border border-sky-400/35 text-sky-300">
+              Online
+            </span>
+          )}
+        </div>
+        {centerHud && (
+          <div
+            data-testid="centerline-hud"
+            className="flex-1 min-w-0 flex items-center justify-between gap-2 pl-8 pb-[2px] overflow-hidden"
+          >
+            {centerHud}
+          </div>
         )}
       </div>
       <section

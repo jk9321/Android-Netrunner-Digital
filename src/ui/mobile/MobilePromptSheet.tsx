@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CardInstance, actingSide, activePrompt } from '../../core';
+import { runDestinationLabel } from '../cardLabels';
 import type { GameController } from '../useGameController';
 import { canAnswerActivePrompt, promptPanelPropsFromController } from '../components/GameOverlays';
 import { PromptPanel } from '../components/PromptPanel';
@@ -58,7 +59,7 @@ export const MobilePromptSheet: React.FC<MobilePromptSheetProps> = ({
   const isCorp = prompt.side === 'corp';
   const runContext = gameState.activeRun
     ? {
-        serverName: gameState.corp.servers[gameState.activeRun.server]?.name ?? gameState.activeRun.server,
+        serverName: runDestinationLabel(gameState),
         phase: gameState.activeRun.phase,
       }
     : undefined;
