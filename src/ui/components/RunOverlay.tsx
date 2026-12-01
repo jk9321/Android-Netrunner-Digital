@@ -72,6 +72,8 @@ export interface RunOverlayProps {
   className?: string;
   /** Omit duplicate title/phase header when embedded inside MobileRunSheet (keeping spendable credit pools visible). */
   embeddedInSheet?: boolean;
+  /** Chrome theme: sleek Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
+  themeSide?: 'corp' | 'runner';
 }
 
 /**
@@ -117,7 +119,9 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
   onToggleDock,
   className = '',
   embeddedInSheet = false,
+  themeSide = 'runner',
 }) => {
+  const isCorpTheme = themeSide === 'corp';
   const seat = useSeat();
   useRezWindowBoardTargets(state, rezCards, onRez);
   const { activeRun } = state;
@@ -427,24 +431,42 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
     return (
       <div
         data-testid="run-overlay"
-        className={`min-h-0 flex flex-col bg-[#090d15] border-2 border-cyber-neonPink rounded-[2px] shadow-2xl font-mono overflow-hidden ${className}`}
+        className={`min-h-0 flex flex-col border-2 shadow-2xl overflow-hidden ${
+          isCorpTheme
+            ? 'corp-glass-panel border-rose-400/70 rounded-[12px] font-corp tabular-nums'
+            : 'bg-[#090d15] border-cyber-neonPink rounded-[2px] font-mono'
+        } ${className}`}
       >
         {embeddedInSheet ? (
           hasPoolBadges && (
-            <div className="px-2.5 py-1.5 border-b border-pink-900/50 bg-[#0c121d] shrink-0 flex items-center gap-1.5 flex-wrap">
+            <div
+              className={`px-2.5 py-1.5 border-b shrink-0 flex items-center gap-1.5 flex-wrap ${
+                isCorpTheme ? 'border-sky-300/15 bg-white/[0.025]' : 'border-pink-900/50 bg-[#0c121d]'
+              }`}
+            >
               {creditPoolBadges}
             </div>
           )
         ) : (
-          <div className="px-3 py-2 border-b border-pink-900/50 bg-[#0c121d] shrink-0 space-y-1.5">
+          <div
+            className={`px-3 py-2 border-b shrink-0 space-y-1.5 ${
+              isCorpTheme ? 'border-sky-300/15 bg-white/[0.025]' : 'border-pink-900/50 bg-[#0c121d]'
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="relative flex h-3 w-3 shrink-0">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-3 w-3 bg-cyber-neonPink"></span>
                 </span>
-                <h3 className="font-cyber font-bold text-cyber-neonPink text-xs tracking-wider truncate">
-                  RUN // {server?.name?.toUpperCase()}
+                <h3
+                  className={`text-xs truncate ${
+                    isCorpTheme
+                      ? 'font-corp font-semibold text-rose-300'
+                      : 'font-cyber font-bold text-cyber-neonPink tracking-wider'
+                  }`}
+                >
+                  {isCorpTheme ? `Run · ${server?.name}` : `RUN // ${server?.name?.toUpperCase()}`}
                 </h3>
               </div>
               {onToggleDock && (
@@ -454,7 +476,11 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
                   data-testid="run-overlay-popout"
                   title="Pop out into floating window"
                   aria-label="Pop out run panel"
-                  className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] text-[11px] font-mono text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-700"
+                  className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] text-slate-300 hover:text-white border ${
+                    isCorpTheme
+                      ? 'rounded-[6px] font-corp font-medium bg-white/[0.05] hover:bg-white/[0.1] border-sky-300/20'
+                      : 'rounded-[2px] font-mono bg-slate-900 hover:bg-slate-800 border-slate-700'
+                  }`}
                 >
                   <ExternalLink className="w-3 h-3" /> Pop out
                 </button>
@@ -475,7 +501,11 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
         >
           {runTips}
           {currentIce ? (
-            <div className={`bg-[#080d14] ${compactDockedEncounter ? 'px-2.5 py-1.5' : 'p-2.5'} rounded-[2px] border border-slate-800`}>
+            <div
+              className={`${compactDockedEncounter ? 'px-2.5 py-1.5' : 'p-2.5'} border ${
+                isCorpTheme ? 'bg-white/[0.03] rounded-[8px] border-sky-300/15' : 'bg-[#080d14] rounded-[2px] border-slate-800'
+              }`}
+            >
               {iceSummaryText}
             </div>
           ) : (
@@ -485,7 +515,11 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
           <EncounterPanel state={state} onAction={handleRunAction} readOnly={!runnerControls} compact />
         </ScrollEdgeContainer>
 
-        <div className="p-2 border-t border-pink-900/50 bg-[#070a11] flex flex-wrap items-center gap-1.5 shrink-0">
+        <div
+          className={`p-2 border-t flex flex-wrap items-center gap-1.5 shrink-0 ${
+            isCorpTheme ? 'border-sky-300/15 bg-black/25' : 'border-pink-900/50 bg-[#070a11]'
+          }`}
+        >
           {actionButtons}
         </div>
       </div>
@@ -496,7 +530,8 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
     <FloatingPanel
       testId="run-overlay"
       zIndexClass="z-40"
-      accentClass="border-cyber-neonPink"
+      corpTheme={isCorpTheme}
+      accentClass={isCorpTheme ? 'border-rose-400/70' : 'border-cyber-neonPink'}
       dotClass="bg-pink-400"
       defaultPlacement="left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
       minimizedPlacement="left-1/2 top-32 -translate-x-1/2"
@@ -510,7 +545,11 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
             data-testid="run-overlay-dock"
             title="Dock run panel back into sidebar"
             aria-label="Dock run panel"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] text-[11px] font-mono text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-700/80 shrink-0"
+            className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] text-slate-300 hover:text-white border shrink-0 ${
+              isCorpTheme
+                ? 'rounded-[6px] font-corp font-medium hover:bg-white/[0.1] border-sky-300/20'
+                : 'rounded-[2px] font-mono hover:bg-slate-800 border-slate-700/80'
+            }`}
           >
             <PanelRight className="w-3.5 h-3.5" /> Dock
           </button>

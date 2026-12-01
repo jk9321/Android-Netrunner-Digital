@@ -10,6 +10,7 @@
  * text of a blocked action, both on the viewer's reconstruction only.
  */
 import { GameAction, GameState, GameView, PaymentQuote, SideCode, executeAction, isLegalAction, paymentQuote } from '../core';
+import { installedCardsGained, installedCardsLost, isInstallAction, replacementMessage } from './installReplacements';
 import type { Viewer } from './viewer';
 
 /** One viewer's place at the table. */
@@ -134,4 +135,28 @@ export function seatPaymentChoice(seat: Pick<Seat, 'state'>, action: GameAction)
   const sources = quote.sources.filter(s => s.max > 0);
   const total = sources.reduce((n, s) => n + s.max, 0);
   return sources.length >= 2 && quote.amount < total ? { ...quote, sources } : null;
+}
+
+/**
+ * Online install confirmation: checks on the viewer's own reconstruction whether an install
+ * action will trash any of their already-installed cards (matching the local table confirm).
+ * Returns the confirmation dialog copy when confirmation is needed, else null.
+ */
+export function seatInstallReplacement(
+  seat: Pick<Seat, 'state'>,
+  action: GameAction,
+): { title: string; message: string } | null {
+  if (!isInstallAction(seat.state, action)) return null;
+  let next: GameState;
+  try {
+    next = executeAction(seat.state, action);
+  } catch {
+    return null;
+  }
+  const lost = installedCardsLost(seat.state, next, action.player);
+  if (lost.length === 0) return null;
+  return {
+    title: lost.length === 1 ? 'Replace installed card?' : 'Trash installed cards?',
+    message: replacementMessage(installedCardsGained(seat.state, next, action.player), lost),
+  };
 }

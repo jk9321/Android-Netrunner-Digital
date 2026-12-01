@@ -23,6 +23,8 @@ interface GameOverModalProps {
   /** Collapsed to a bar so the final board shows ("Look at the final board" or the minimize button). */
   minimized: boolean;
   onMinimizedChange: (minimized: boolean) => void;
+  /** Chrome theme: sleek Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
+  themeSide?: SideCode;
 }
 
 /** Shown over the board when the game ends. */
@@ -39,8 +41,10 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   deckSelectLabel = 'Back to deck selection',
   minimized,
   onMinimizedChange,
+  themeSide = 'runner',
 }) => {
   const isCorp = winner === 'corp';
+  const isCorpTheme = themeSide === 'corp';
   const title = !winner ? 'NO WINNER' : humanSide ? (humanSide === winner ? 'YOU WIN' : 'YOU LOSE') : `${isCorp ? 'CORP' : 'RUNNER'} WINS`;
   const panel = (
     <FloatingPanel
@@ -48,6 +52,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
       zIndexClass="z-[70]"
       role="dialog"
       ariaLabelledBy="game-over-title"
+      corpTheme={isCorpTheme}
       accentClass={isCorp ? 'border-cyan-400 shadow-cyan-900/60' : 'border-pink-400 shadow-pink-900/60'}
       dotClass="bg-amber-400"
       defaultPlacement="left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
@@ -56,7 +61,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
       minimized={minimized}
       onMinimizedChange={onMinimizedChange}
       minimizedLabel={`Game over: ${title.toLowerCase()}`}
-      title={<div className="text-[12px] tracking-[0.3em] text-slate-400 font-bold text-center">GAME OVER</div>}
+      title={<div className={`text-[12px] text-slate-400 text-center ${isCorpTheme ? 'font-corp font-semibold tracking-wider' : 'tracking-[0.3em] font-bold'}`}>GAME OVER</div>}
     >
       <div className="text-center px-3 pb-3">
         <div

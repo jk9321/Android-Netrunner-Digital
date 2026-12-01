@@ -7,6 +7,7 @@ import { Shield, Trash2, AlertCircle, Lock, X } from 'lucide-react';
 import { GLOSSARY, cardKeywords } from '../glossary';
 import { cardTextHtml, flavorTextHtml } from '../cardText';
 import { AdvancementIcon, AgendaDiamondIcon, CreditIcon, Credits, MuIcon, renderSymbols } from './CreditIcon';
+import { CardArtImage } from './CardArtImage';
 import { liveCardModifiers, liveScriptValue, useLiveGameState } from '../liveValues';
 
 interface CardPopoutProps {
@@ -159,7 +160,7 @@ export const CardPopout: React.FC<CardPopoutProps> = ({
         width: `${popoutWidth}px`,
         maxHeight: isCompactViewport ? `${Math.min(Math.round(vh * 0.78), 520)}px` : '90vh',
       }}
-      className={`${onClose ? 'pointer-events-auto' : 'pointer-events-none'} rounded-[2px] p-3 sm:p-4 font-mono shadow-2xl backdrop-blur-xl border transition-opacity duration-150 animate-in fade-in zoom-in-95 overflow-y-auto ${
+      className={`${onClose ? 'pointer-events-auto' : 'pointer-events-none'} rounded-[2px] p-3 sm:p-4 font-mono shadow-2xl backdrop-blur-xl border transition-opacity duration-150 popout-enter overflow-y-auto ${
         isHiddenSecured
           ? 'bg-[#090d15]/95 border-slate-700 shadow-slate-900/80 text-slate-300'
           : isCorp
@@ -193,10 +194,12 @@ export const CardPopout: React.FC<CardPopoutProps> = ({
           <div className="flex gap-3 sm:gap-4 items-start">
             {/* The whole card, uncropped (compact thumbnail on phones, full side column on sm+) */}
             <div className="relative w-24 sm:w-[44%] sm:max-w-[260px] shrink-0">
-              <img
+              <CardArtImage
                 src={getCardFaceImageUrl(card, gameState)}
                 alt={def.title}
-                className="w-full h-auto aspect-[63/88] rounded-[2px] border border-slate-800 shadow-inner bg-black/60"
+                def={def}
+                loading="eager"
+                className="w-full h-auto aspect-[63/88] rounded-[2px] border border-slate-800 shadow-inner bg-black/60 object-cover"
               />
               {card.advancementCounters > 0 && (
                 <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 bg-amber-400 text-black font-black text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-[2px] shadow-lg border border-amber-200 flex items-center gap-1">

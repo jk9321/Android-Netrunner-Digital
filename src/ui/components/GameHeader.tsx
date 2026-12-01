@@ -435,6 +435,7 @@ export function GameHeader({
           onAnimationsChange={handleAnimationsChange}
           flipHotseatBoards={showHotseatFlip ? flipHotseatBoards : undefined}
           onFlipHotseatBoardsChange={showHotseatFlip ? handleFlipHotseatChange : undefined}
+          themeSide={themeSide}
           onConcede={onConcede}
           onLeave={onLeave}
           onClose={() => setMobileMenuOpen(false)}

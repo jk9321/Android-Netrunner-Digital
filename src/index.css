@@ -285,12 +285,42 @@
 }
 .end-turn-corp { --pulse-glow: var(--corp-300); }
 .end-turn-runner { --pulse-glow: var(--runner-400); }
+@keyframes popout-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes modal-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.popout-enter {
+  animation: popout-enter 130ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.modal-enter {
+  animation: modal-enter 150ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .run-target,
   .run-ice,
   .terminal-cursor,
   .tumbler-up,
-  .tumbler-down {
+  .tumbler-down,
+  .popout-enter,
+  .modal-enter,
+  .animate-pulse,
+  .animate-ping,
+  .animate-spin {
     animation: none !important;
     transform: none !important;
   }
@@ -301,10 +331,11 @@
 :root[data-animations='off'] .terminal-cursor,
 :root[data-animations='off'] .tumbler-up,
 :root[data-animations='off'] .tumbler-down,
+:root[data-animations='off'] .popout-enter,
+:root[data-animations='off'] .modal-enter,
 :root[data-animations='off'] .animate-pulse,
 :root[data-animations='off'] .animate-ping,
-:root[data-animations='off'] .animate-spin,
-:root[data-animations='off'] .animate-in {
+:root[data-animations='off'] .animate-spin {
   animation: none !important;
   transform: none !important;
 }
