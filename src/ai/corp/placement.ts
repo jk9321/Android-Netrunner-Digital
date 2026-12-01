@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, cardDef, rezCostOf } from '../../core';
+import { CardInstance, GameAction, GameState, cardDef, isLegalAction, rezCostOf } from '../../core';
 import { builtBoard } from '../boards';
 import { HeldLine, finishTurnStep, installedAgendas, isCorpMain, legalShape, lineHolds, sameAction, scoreInTwo, scoringRemote, uniqueByCode } from './lines';
 import { nextTurnCredits } from '../nextTurnMoney';
@@ -82,7 +82,7 @@ export function place(state: GameState, card: CardInstance, ctx: PlaceContext): 
   if (ctx.scoreNow) return keepsScore(state, from, ctx.scoreNow) ? [placementOf(from, 'pick')] : [];
   // 1. The counted line (scoreInTwoPick changes the held line it is given: a copy)
   const held = ctx.held ? structuredClone(ctx.held) : null;
-  const two = scoreInTwoPick(state, from, held);
+  const two = scoreInTwoPick(state, from, held, true);
   const line = two.held && two.held.game === state.id ? two.held : null;
   if (two.action !== from) {
     // A counted line whose step installs this card: a two-turn score line (its ice in front of the agenda, or the agenda)
@@ -214,8 +214,8 @@ function startTurnStep(state: GameState, held: HeldLine): GameAction | null | 'd
  * credit when the pick broke the line's hold, went in untangle U3-del and U-M commit 2). A later turn advances and scores the agenda (1.17.3a-c, 1.18.1,
  * 5.2.6f); the hold is judged by capability against the Runner's credits plus its clicks' (holdCost; 3.4.3a, 6.9.2b-c).
  */
-export function scoreInTwoPick(state: GameState, pick: GameAction, held: HeldLine | null): { action: GameAction; held: HeldLine | null } {
-  const r = twoTurn(state, pick, held);
+export function scoreInTwoPick(state: GameState, pick: GameAction, held: HeldLine | null, veto = false): { action: GameAction; held: HeldLine | null } {
+  const r = twoTurn(state, pick, held, veto);
   return { action: r.action ?? pick, held: r.held };
 }
 
@@ -230,7 +230,7 @@ export function lineStep(state: GameState, held: HeldLine | null): GameAction | 
 }
 
 /** scoreInTwoPick's body; with no pick (lineStep), the spare clicks return null. */
-function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | null): { action: GameAction | null; held: HeldLine | null } {
+function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | null, veto = false): { action: GameAction | null; held: HeldLine | null } {
   const quiet = !pick;
   const say = (a: 'scoreInTwo', b: 'dropped' | 'begun' | 'steps' | 'finished') => void (quiet || tally(a, b));
   if (!plan().scoreInTwo || !isCorpMain(state) || state.corp.clicks <= 0) return { action: pick, held: held && held.game === state.id ? held : null };
@@ -277,9 +277,10 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
     if (pick && !sameAction(pick, step as unknown as Record<string, unknown>)) say('scoreInTwo', 'steps');
     return { action: step, held: h };
   }
-  // The spare clicks: the Corp's pick, as picked (the veto, a credit when the pick broke the line's hold, went in untangle
-  // U3-del at lineAsk and in U-M commit 2 at place, B2: the look-ahead prices the hold)
-  return { action: pick, held: h };
+  // SPLIT ARM 2 (measurement only): place's veto restored, a credit when the pick breaks the line's hold (parent 502c98d)
+  if (!pick || !veto || lineHolds(!isLegalAction(state, pick) ? state : builtBoard(state, pick), h.line.agendaId)) return { action: pick, held: h };
+  const credit = legalShape(state, { type: 'GAIN_CREDIT' });
+  return { action: credit ?? pick, held: h };
 }
 
 /**

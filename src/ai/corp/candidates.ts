@@ -8,7 +8,7 @@ import { answerPrompt, simulate } from '../prompts';
 import { serverHold } from './hold';
 import { rezMoney } from './rezMoney';
 import { HeldLine } from './lines';
-import { Placement, PlacementReason, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf } from './placement';
+import { Placement, PlacementReason, iceCount, icePaidAt, place, placedInstall, placementAction } from './placement';
 import { archivesWantsIce, rezAllowed } from './rez';
 import { iceAdvanceValue } from './cardRules';
 import { placedCounterWorth } from '../effectValues';
@@ -109,6 +109,7 @@ const MOVERS: readonly PlacementReason[] = ['centralIce', 'iceRedirect', 'assetP
  */
 function placedInstalls(state: GameState, card: CardInstance, installs: Install[], held: HeldLine | null): { action: Install; placement: Placement }[] {
   const seen = new Map<string, { action: Install; placement: Placement }>();
+  const counted: { action: Install; placement: Placement }[] = [];
   const offer = (action: Install, placement: Placement) => {
     const key = JSON.stringify(placementAction(card, placement));
     if (!seen.has(key)) seen.set(key, { action, placement });
@@ -118,9 +119,12 @@ function placedInstalls(state: GameState, card: CardInstance, installs: Install[
     if (!p.length) continue;
     const placement = p[0];
     const clean = placedInstall(from, placement);
+    // SPLIT ARM 2 (measurement only): the counted rule's destination alone where one applies (parent 502c98d)
+    if (!['pick', 'fallback'].includes(placement.reason)) counted.push({ action: clean, placement });
     offer(clean, placement);
-    if (MOVERS.includes(placement.reason)) offer(from, placementOf(from, 'pick'));
+    void MOVERS; // the unmoved proposal is not offered
   }
+  if (counted.length) return [counted[0]];
   return [...seen.values()];
 }
 
@@ -256,12 +260,19 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
       if (t === 'ice') iceMove(state, action, card, keep, add, afterOf);
       // An agenda over an agenda or asset in the root trashes it (rule 8.5.6a): the look-ahead prices the loss (untangle U-M
       // commit 2, B9: the filter went)
-      else if (t === 'agenda') agendaMove(state, action, card, keep, add, afterOf);
-      else play(action, 4, false);
+      else if (t === 'agenda') {
+        // SPLIT ARM 2 (measurement only): B9's filter restored (parent 502c98d)
+        const target = action.targetServerId ? corp.servers[action.targetServerId] : null;
+        if (target?.root.some(c => ['agenda', 'asset'].includes(typeOf(c) ?? ''))) continue;
+        agendaMove(state, action, card, keep, add, afterOf);
+      } else play(action, 4, false);
     }
   }
 
-  for (const { a, card } of faceUp) agendaMove(state, a, card, keep, add, afterOf, 1);
+  for (const { a, card } of faceUp) {
+    const target = a.targetServerId ? corp.servers[a.targetServerId] : null;
+    if (!target?.root.some(c => ['agenda', 'asset'].includes(typeOf(c) ?? ''))) agendaMove(state, a, card, keep, add, afterOf, 1);
+  }
   // Line 7: draw while the Corp holds fewer cards it can use than clicks to use them, else a credit
   const draw = drawFirst(state, out);
   for (const a of legal) if (a.type === 'DRAW_CARD' || a.type === 'GAIN_CREDIT') add({ action: a, line: 7, behind: false, keys: [draw === (a.type === 'DRAW_CARD') ? 0 : 1], card: undefined });
