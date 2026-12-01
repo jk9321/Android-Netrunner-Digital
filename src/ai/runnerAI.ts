@@ -8,7 +8,7 @@ import type { HeuristicOptions } from './corpAI';
 import { asSide, nudge, tuning } from './synergy';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
-import { RunnerMemory, chainReactionBonus, needsBiggerHand, serverValue, spendCost } from './runs';
+import { RunnerMemory, chainReactionBonus, needsBiggerHand, serverValue } from './runs';
 import { RATES } from './valueModel';
 import { inDecision } from './handValues';
 import { plan } from './pricing';
@@ -16,7 +16,7 @@ import { CARDS } from './cards';
 import { RunnerContext, runnerDecide, runnerOffTurn } from './runner/core';
 import { RUNNER_TERMS } from './runner/terms';
 import { honestPromptAnswer } from './runner/prompt';
-import { type RunAsk, bestServer, rankRuns, runOutcome, runWorth, shortfall } from './runner/read';
+import { type RunAsk, type RunRow, bestLine, rankRunRows, runOutcome, runRow, shortfall } from './runner/read';
 import type { LineHolder } from './runner/inRun';
 // The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
 import './runner/ports';
@@ -71,6 +71,8 @@ export class HeuristicRunnerAI implements Agent {
   private planMemory: PlanMemory = { line: [] };
   /** The walk's line last asked in a run (runner/inRun.ts LineHolder): reader 3's step at a prompt. */
   private readonly walkLine: LineHolder = {};
+  /** R-C2 Part 2a: evaluate of a run row's B1 by (board, n), one ranking's (rankMainActions starts it afresh). */
+  private b1 = new WeakMap<GameState, Map<number, number>>();
 
   constructor(options: HeuristicOptions = {}) {
     this.synergy = options.synergy ?? true;
@@ -171,6 +173,7 @@ export class HeuristicRunnerAI implements Agent {
     // Read in the decision's pricing frame (runner/core.ts runnerDecide); asked on its own, the ranking opens it (inDecision)
     return inDecision(state, 'runner', () => {
       this.freeActions.start(state, state.runner.clicks);
+      this.b1 = new WeakMap();
       // ai-honest-runner-view (red team 1; rule 10.2.2a): the baseline, the runs and the actions are all scored on the
       // Runner's own view, so the guess of the Corp's hidden cards is not a constant offset against END_TURN, REMOVE_TAG,
       // the runs' worth and the free-action cut. B4d (e), tracker R-16: the save-up target, the nudge and Chain Reaction's bonus
@@ -196,10 +199,12 @@ export class HeuristicRunnerAI implements Agent {
         const id = (r.action as Extract<GameAction, { type: 'INITIATE_RUN' }>).targetServerId;
         return { server: id, options: { memory: this.memory, wary: this.synergy && tuning.wary, successBonus: chainReactionBonus(view, id) }, extra: this.synergy ? nudge(view, 'runner', r.action).bonus : 0 };
       });
-      const rated = rankRuns(view, asks);
-      runs.forEach((r, i) => (r.score = rated[i]));
+      // R-C2 Part 2a: each row on the board's scale (onBoard); rankRunRows' own number (W1 + the nudge, W2's filter) stays
+      // what the dig check reads (S5: W1 net of its click, less Chain Reaction's bonus, as before)
+      const rated = rankRunRows(view, asks);
+      runs.forEach((r, i) => (r.score = this.onBoard(rated[i], view, before)));
       if (short) {
-        this.digForBreakers = !asks.some((a, i) => rated[i] - a.extra - (a.options.successBonus ?? 0) > 0);
+        this.digForBreakers = !asks.some((a, i) => rated[i].worth - a.extra - (a.options.successBonus ?? 0) > 0);
         if (this.digForBreakers) for (const r of rows) if (r.action.type === 'DRAW_CARD') r.score = scored(r.action).score;
       }
       return rows.sort((a, b) => b.score - a.score);
@@ -239,6 +244,24 @@ export class HeuristicRunnerAI implements Agent {
     return honestPromptAnswer(state, ports).action;
   }
 
+  /**
+   * R-C2 Part 2a (brief rc2-part2a-one-scale.md rev 1, S1-S3; tracker R-147, V7): a run row on the board's scale, the
+   * row = W1 + p.clicks + evaluate(B1) - evaluate(B0). The walk's worth W1 keeps the breach and the run's costs on its
+   * line; its click part (a cost inside W1) is given back once, and the board charges the clicks and the card instead:
+   * B0 the board before (`before`), B1 the board the walk was asked on (`board`: never the post-play state, which carries
+   * the run under way) with the line's n clicks spent, clamped at 0 (tracker R-190). A refused row stays minus infinity;
+   * a row with no parts stays W1. The walk-scale exceptions (Maintenance Access, Beatriz, Eru, Hannah: an extra click or
+   * tag in their run facts, on success only) are R-189's.
+   */
+  private onBoard(row: RunRow, board: GameState, before: number): number {
+    if (!Number.isFinite(row.worth) || row.n === 0) return row.worth;
+    let byN = this.b1.get(board);
+    if (!byN) this.b1.set(board, (byN = new Map()));
+    let b1 = byN.get(row.n);
+    if (b1 === undefined) byN.set(row.n, (b1 = evaluate({ ...board, runner: { ...board.runner, clicks: Math.max(0, board.runner.clicks - row.n) } }, 'runner')));
+    return row.worth + row.clicks + b1 - before;
+  }
+
   private scoreMain(state: GameState, action: GameAction, before: number, view: GameState = state): number {
     switch (action.type) {
       // R-C2 Part 1c: ending the turn changes nothing on the board (legal at 0 clicks only, every other row above 0 or -Infinity)
@@ -257,16 +280,17 @@ export class HeuristicRunnerAI implements Agent {
     const cardCode = 'cardInstanceId' in action ? state.runner.grip.concat(state.runner.rig.resources, state.runner.rig.programs).find(c => c.instanceId === action.cardInstanceId)?.cardCode : undefined;
     const paid = state.runner.credits - after.runner.credits;
     // V3 (ruling 2026-11-30 07:28Z, the run-event purse): a run event's run is asked on the board with its cost paid (the
-    // pool after the play), so neither the line nor the access's purse spends the credits the play took; their price
-    // stays spendCost's below, once. The rest is the pre-play board the planning ask reads (its click is the run's own).
+    // pool after the play), so neither the line nor the access's purse spends the credits the play took. The rest is the
+    // pre-play board the planning ask reads (its click is the run's own). R-C2 Part 2a: the credits and the card are the
+    // board's (onBoard's B1 is this board), spendCost and the hand-set runCard are gone
     // F5 (brief Rev 2b, R2-1): a run event played, free or not (Transfer of Wealth, Jailbreak), or a paid ability
     const played = action.type === 'PLAY_OPERATION_OR_EVENT';
     const paidView = paid > 0 || played ? paidBoard(view, after) : view;
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
       const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory, wary: this.synergy && tuning.wary };
-      const best = bestServer(paidView, prompt.options.map(o => o.id), () => options).worth; // reader 1, the best alone (C6)
-      // Jailbreak draws a card if successful (its run entry's successDraws, priced here at RATES.drawnCard)
-      return best - spendCost(state, paid) + (options.successDraws ? options.successDraws * RATES.drawnCard : 0);
+      const best = bestLine(paidView, prompt.options.map(o => o.id), () => options); // reader 1, the best alone (C6)
+      // Jailbreak draws a card if successful (its run entry's successDraws, priced here at RATES.drawnCard; Part 3 item 7)
+      return this.onBoard(best, paidView, before) + (options.successDraws ? options.successDraws * RATES.drawnCard : 0);
     }
     // Window of Opportunity (plan.bypass): its install first (worth what the board gains, with no click), then its run
     if (cardCode === WINDOW_OF_OPPORTUNITY && plan().bypass && prompt?.side === 'runner' && !state.activeRun) {
@@ -281,13 +305,13 @@ export class HeuristicRunnerAI implements Agent {
       const ask = activePrompt(ready);
       if (ask?.kind === 'effect_choice' && ask.options.every(o => ready.corp.servers[o.id])) {
         const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory, wary: this.synergy && tuning.wary };
-        const best = bestServer({ ...ready, runner: { ...ready.runner, clicks: state.runner.clicks } }, ask.options.map(o => o.id), () => options).worth;
-        const install = evaluate(ready, 'runner') - evaluate(after, 'runner');
-        return best + install - spendCost(state, paid);
+        // Part 2a: the install is on the board (B1 is the ready board, its clicks the pre-play ones less the line's)
+        const board = { ...ready, runner: { ...ready.runner, clicks: state.runner.clicks } };
+        return this.onBoard(bestLine(board, ask.options.map(o => o.id), () => options), board, before);
       }
     }
     if (!state.activeRun && after.activeRun) {
-      return runWorth(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state), memory: this.memory, wary: this.synergy && tuning.wary }) - spendCost(state, paid) + RUNNER_TERMS.runCard;
+      return this.onBoard(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state), memory: this.memory, wary: this.synergy && tuning.wary }), paidView, before);
     }
 
     // Follow our own prompts (Lie Low, Scrounge, Madani) a few steps

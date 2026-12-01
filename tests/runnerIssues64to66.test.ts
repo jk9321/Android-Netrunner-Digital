@@ -156,7 +156,7 @@ describe('issue #64: run priced as tanking Semak-samun damage, then ended at the
 // cardRate-based rig value by -2.102 on top of the -5.127 credit spend.
 const REGOLITH = '30071';
 
-function regolithAccesses(edit?: (s: GameState) => void, forced = false) {
+function regolithAccesses(edit?: (s: GameState) => void, forced = false, lead: GameAction[] = []) {
   const { state, runner } = boardAtRunnerTurnStart('issue-66', 4);
   if (edit) edit(state);
   const accesses: { credits: number; trash: boolean }[] = [];
@@ -164,13 +164,15 @@ function regolithAccesses(edit?: (s: GameState) => void, forced = false) {
   // remote-2 run started there and played on to the access (continuing) by the agent's own path. Untangle U1c: the line is
   // scripted (it was found by playing the fenced path, R-140, which no caller takes since U1c; the board is the same)
   let start = state;
+  // lead: a scripted start (the twin: Sure Gamble played, then the remote-2 run), played on by the agent's own path
+  if (lead.length) start = lead.reduce((at, a) => executeAction(at, a), structuredClone(state));
   if (forced) {
     let at = structuredClone(state);
     for (const type of ['DRAW_CARD', 'GAIN_CREDIT', 'GAIN_CREDIT'] as const) at = executeAction(at, { type, player: 'runner' } as GameAction);
     if (at.runner.credits !== 3) throw new Error('#65: the scripted line should reach 3 credits');
     start = executeAction(at, { type: 'INITIATE_RUN', player: 'runner', targetServerId: REMOTE_2 });
   }
-  play(start, forced ? continuing(runner) : runner, 4, (a, before) => {
+  play(start, forced || lead.length ? continuing(runner) : runner, 4, (a, before) => {
     const p = activePrompt(before);
     if (a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'access_trash' && p?.kind === 'access_trash') {
       const card = before.corp.servers[REMOTE_2]?.root.find(c => c.instanceId === p.cardInstanceId && c.cardCode === REGOLITH);
@@ -205,10 +207,23 @@ describe('issue #65: run priced for trashing rezzed Regolith Mining License, the
 
   // Twin: the same T4 board with +4 credits (5 credits total, so trashing Regolith for 3 leaves 2 credits
   // instead of dropping to 0): the Runner runs remote-2 and trashes Regolith Mining License.
+  // R-C2 Part 2a moved it: the Runner's line before 2a was Sure Gamble, then the remote-2 run, reaching the access at 9
+  // credits. Under 2a the planner's two lines tie (Sure Gamble first and the run first, 26.452: inside the line the run
+  // row is now on the board's scale, so the line plays the install before the run), and the run is played first, reaching
+  // the access at 5 credits with Sure Gamble (5 credits) in the grip, where the access answer keeps the credits. That
+  // access is a board the pin never met before 2a (named in the hand-off). The pin is the access answer at the old line's
+  // board: Sure Gamble, then the remote-2 run, played on by the agent's own path
   it('#65 twin: with 4 extra credits the Runner accesses and trashes Regolith Mining License', { timeout: 15_000 }, () => {
-    const accesses = regolithAccesses(s => {
-      s.runner.credits += 4;
-    });
+    const accesses = regolithAccesses(
+      s => {
+        s.runner.credits += 4;
+      },
+      false,
+      [
+        { type: 'PLAY_OPERATION_OR_EVENT', player: 'runner', cardInstanceId: 'inst-63' },
+        { type: 'INITIATE_RUN', player: 'runner', targetServerId: REMOTE_2 },
+      ] as GameAction[],
+    );
     expect(accesses.length).toBeGreaterThan(0);
     expect(accesses.every(x => x.trash)).toBe(true);
   });

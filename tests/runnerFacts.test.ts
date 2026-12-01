@@ -5,31 +5,41 @@
  * twin; the L11 checks (entry against engine) must read as they did. Then every moved fact is read back from its entry.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { L11, golden, stops } from '../scripts/runner-rework/facts-golden-lib';
-import { CARDS } from '../src/ai/cards';
-import { runEventOptions } from '../src/ai/prompts';
-import { counterWorthOf } from '../src/ai/effectValues';
-import { runBypasses } from '../src/ai/runs';
-import { createCardInstance } from '../src/core/engine/gameState';
-import { onceKey, spikeKey } from '../src/core/scripts/liberation/runner/helpers';
-import { newGame, startRunnerTurn } from './helpers';
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { L11, golden, stops } from "../scripts/runner-rework/facts-golden-lib";
+import { CARDS } from "../src/ai/cards";
+import { runEventOptions } from "../src/ai/prompts";
+import { counterWorthOf } from "../src/ai/effectValues";
+import { runBypasses } from "../src/ai/runs";
+import { createCardInstance } from "../src/core/engine/gameState";
+import {
+  onceKey,
+  spikeKey,
+} from "../src/core/scripts/liberation/runner/helpers";
+import { newGame, startRunnerTurn } from "./helpers";
 
-const GOLDEN = JSON.parse(readFileSync(new URL('./fixtures/runner-facts/golden.json', import.meta.url), 'utf8'));
+const GOLDEN = JSON.parse(
+  readFileSync(
+    new URL("./fixtures/runner-facts/golden.json", import.meta.url),
+    "utf8",
+  ),
+);
 // The rounding and Infinity encoding of the file: compare as the file was written
 const asFile = (x: unknown) => JSON.parse(JSON.stringify(x));
 
-describe('the golden boards (leg 1c)', () => {
-  it('builds the same 60 boards, each with a live twin', () => {
+describe("the golden boards (leg 1c)", () => {
+  it("builds the same 60 boards, each with a live twin", () => {
     expect(golden.length).toBe(GOLDEN.boards.length);
     // Untangle U1c commit 2: the two Bangun boards' only live reader was runScore (deleted with the fenced path, tracker
     // R-140); none of the recorded readers asks the walk (runner/read.ts), so they stand with this named reason
     expect(stops).toEqual([
-      'BANGUN / faceup agenda, grip 3: no reader differs from its twin (another identity)',
-      'BANGUN / faceup agenda, grip 1 (less than its 2 damage): no reader differs from its twin (grip 3)',
+      "BANGUN / faceup agenda, grip 3: no reader differs from its twin (another identity)",
+      "BANGUN / faceup agenda, grip 1 (less than its 2 damage): no reader differs from its twin (grip 3)",
     ]);
-    expect(golden.map(g => `${g.case} / ${g.branch}`)).toEqual(GOLDEN.boards.map((g: any) => `${g.case} / ${g.branch}`));
+    expect(golden.map((g) => `${g.case} / ${g.branch}`)).toEqual(
+      GOLDEN.boards.map((g: any) => `${g.case} / ${g.branch}`),
+    );
   });
 
   // The one recorded reader whose output is the moved fact itself: Jailbreak's run options now carry its draw
@@ -46,7 +56,9 @@ describe('the golden boards (leg 1c)', () => {
   // cardRate: VRcation's playedWorth and the deck's average card 1.2499 tagged against 1.9694 untagged). F108 waits every
   // Runner card at the untagged rate, tagged or not, so the click costs 1.9694 on this board and runScore goes 1.6284 to
   // 0.9018. Breach, the ice's price, credits, approach and tagsWorth (3.25) are unchanged; so are the twin and every other board.
-  const F108: Record<string, Record<string, number>> = { 'Funhouse / rezzed, tagged': { runScore: 0.9018 } };
+  const F108: Record<string, Record<string, number>> = {
+    "Funhouse / rezzed, tagged": { runScore: 0.9018 },
+  };
   // B3b (2026-11-26, brief b3-prompt-view rev 2 S2; the Runner rework coordinator's ruling in runner-rework/b3/
   // b3b-cap-question.md): trojanHostValue left the install action (the host's worth is counterValues.ts trojanHostWorth's,
   // which the outcome already reads). On the six in-grip trojan boards (and their twins) each install on a rezzed host scores
@@ -59,7 +71,9 @@ describe('the golden boards (leg 1c)', () => {
   // or asset (rules 3.2.1, 3.3.1, 4.6.6e): the unadvanced card is an agenda at A / (U + 2 (A + S)) of the unseen pool, not
   // A / (A + S + U), so the run scores 17.1517 rather than 20.6809. The advanced card's odds, the board and every other
   // board and twin are unchanged; the file is not edited.
-  const B4B_TWIN: Record<string, Record<string, number>> = { 'Manegarm Skunkworks / rezzed, clicks cover it': { runScore: 17.1517 } };
+  const B4B_TWIN: Record<string, Record<string, number>> = {
+    "Manegarm Skunkworks / rezzed, clicks cover it": { runScore: 17.1517 },
+  };
   // R-C1 W0b commit 1, class 1 (brief rc1-w0b-walk-misreads.md rev 1, row 88a, cut row 13): the hold count takes a rig
   // bypass as an option of its walk with its true spends, and adds no bypass price (a worth) to `need`. On the boards with
   // a bypass card that fits the server's ice, serverHold's and serverHoldNextTurn's `need` moves to the walk's credits
@@ -70,35 +84,44 @@ describe('the golden boards (leg 1c)', () => {
   // rises by the toll the Runner pays, its cheaper way: [this turn, the next turn] (2 clicks on the next turn, 2 in
   // earned credits; this turn 2 where the clicks cover it, else the 5 credits; a twin is the next branch's board, so two
   // twins move too); `holds` and every other reader stay.
-  const W0B: Record<'readers' | 'twin', Record<string, number | [number, number]>> = {
+  const W0B: Record<
+    "readers" | "twin",
+    Record<string, number | [number, number]>
+  > = {
     readers: {
-      'Manegarm Skunkworks / rezzed, clicks cover it': [2, 2],
-      'Manegarm Skunkworks / rezzed, 2 clicks: credits': [5, 2],
-      'Manegarm Skunkworks / rezzed, neither': [5, 2],
-      'Malandragem / counter, strength 3 ice, flag unset': 0,
-      'Curupira / 3 counters': 3,
-      'Curupira / 6 counters': 0,
-      'Laser Pointer / AP ice': 0,
-      'Laser Pointer / destroyer ice': 0,
-      'Laser Pointer / observer ice': 0,
-      'Fransofia Ward / Corp 15 credits': 0,
+      "Manegarm Skunkworks / rezzed, clicks cover it": [2, 2],
+      "Manegarm Skunkworks / rezzed, 2 clicks: credits": [5, 2],
+      "Manegarm Skunkworks / rezzed, neither": [5, 2],
+      "Malandragem / counter, strength 3 ice, flag unset": 0,
+      "Curupira / 3 counters": 3,
+      "Curupira / 6 counters": 0,
+      "Laser Pointer / AP ice": 0,
+      "Laser Pointer / destroyer ice": 0,
+      "Laser Pointer / observer ice": 0,
+      "Fransofia Ward / Corp 15 credits": 0,
     },
     twin: {
-      'Manegarm Skunkworks / rezzed, 2 clicks: credits': [2, 2],
-      'Manegarm Skunkworks / rezzed, neither': [5, 2],
-      'Malandragem / counter, its once-per-turn flag set': 0,
-      'Malandragem / counter, ice of strength 4 (does not fit)': 0,
-      'Curupira / 2 counters': 3,
-      'Curupira / 6 counters': 3,
-      'Laser Pointer / none ice': 0,
-      'Fransofia Ward / Corp 14 credits': 0,
+      "Manegarm Skunkworks / rezzed, 2 clicks: credits": [2, 2],
+      "Manegarm Skunkworks / rezzed, neither": [5, 2],
+      "Malandragem / counter, its once-per-turn flag set": 0,
+      "Malandragem / counter, ice of strength 4 (does not fit)": 0,
+      "Curupira / 2 counters": 3,
+      "Curupira / 6 counters": 3,
+      "Laser Pointer / none ice": 0,
+      "Fransofia Ward / Corp 14 credits": 0,
     },
   };
   /** The flag-set board's next turn only (its own turn has the use spent). */
-  const W0B_NEXT_ONLY: Record<string, number> = { 'Malandragem / counter, its once-per-turn flag set': 0 };
-  const w0b = (part: 'readers' | 'twin', name: string, r: Record<string, any>) => {
+  const W0B_NEXT_ONLY: Record<string, number> = {
+    "Malandragem / counter, its once-per-turn flag set": 0,
+  };
+  const w0b = (
+    part: "readers" | "twin",
+    name: string,
+    r: Record<string, any>,
+  ) => {
     const need = W0B[part][name];
-    const next = part === 'readers' ? W0B_NEXT_ONLY[name] : undefined;
+    const next = part === "readers" ? W0B_NEXT_ONLY[name] : undefined;
     if (need === undefined && next === undefined) return r;
     const out = { ...r };
     const [now, later] = Array.isArray(need) ? need : [need, need ?? next];
@@ -108,22 +131,42 @@ describe('the golden boards (leg 1c)', () => {
   };
   const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
   const B3B = (readers: Record<string, any>) => {
-    if (!('trojanHostValue' in readers)) return readers;
+    if (!("trojanHostValue" in readers)) return readers;
     const { trojanHostValue, ...rest } = readers;
     const term = [...new Set(trojanHostValue as number[])];
-    if (term.length > 1) throw new Error('a board whose hosts differ in trojanHostValue: name each host');
+    if (term.length > 1)
+      throw new Error(
+        "a board whose hosts differ in trojanHostValue: name each host",
+      );
     if (!term.length) return rest;
     const trojan = /^INSTALL_CARD:(Botulus|Tranquilizer)@/;
-    const ranked = (rest.rankMainActions as { a: string; score: number }[]).map(r => (trojan.test(r.a) ? { ...r, score: r4(r.score - term[0]) } : r));
-    return { ...rest, rankMainActions: [...ranked].sort((x, y) => y.score - x.score) };
+    const ranked = (rest.rankMainActions as { a: string; score: number }[]).map(
+      (r) => (trojan.test(r.a) ? { ...r, score: r4(r.score - term[0]) } : r),
+    );
+    return {
+      ...rest,
+      rankMainActions: [...ranked].sort((x, y) => y.score - x.score),
+    };
   };
-  const B3BLive = (live: string[]) => live.filter(k => k !== 'trojanHostValue');
+  const B3BLive = (live: string[]) =>
+    live.filter((k) => k !== "trojanHostValue");
   // R-C1 W2 commit 2 (reader 1): the ranking's runs and run events read the walk (runner/read.ts), so rankMainActions moves
   // on the boards with a run, a run event or a Trojan's install beside a run (recorded on the branch,
   // tests/fixtures/w2/golden-rank.json); every other reader stays, and the golden file is not edited. Bar 9 (ruling
   // 2026-11-30 00:14Z): a run worth no more than its click is not offered (minus infinity), re-recorded the same way
-  const W2_RANK: Record<string, { readers?: unknown; twin?: unknown }> = JSON.parse(readFileSync(new URL('./fixtures/w2/golden-rank.json', import.meta.url), 'utf8'));
-  const w2 = (part: 'readers' | 'twin', name: string, r: Record<string, any>) => (W2_RANK[name]?.[part] ? { ...r, rankMainActions: W2_RANK[name][part] } : r);
+  const W2_RANK: Record<string, { readers?: unknown; twin?: unknown }> =
+    JSON.parse(
+      readFileSync(
+        new URL("./fixtures/w2/golden-rank.json", import.meta.url),
+        "utf8",
+      ),
+    );
+  const w2 = (
+    part: "readers" | "twin",
+    name: string,
+    r: Record<string, any>,
+  ) =>
+    W2_RANK[name]?.[part] ? { ...r, rankMainActions: W2_RANK[name][part] } : r;
   // Untangle U1c commit 2 (brief u1c-reply-reads-walk.md rev 1 item 4): runScore is deleted with the fenced path, so the
   // golden file's runScore column (and F108's and B4b's moved runScore numbers) has no reader; it is dropped from the
   // expected readers and the live list, and the file is not edited
@@ -132,17 +175,53 @@ describe('the golden boards (leg 1c)', () => {
     delete rest.runScore;
     return rest;
   };
-  const U1CLive = (live: string[]) => live.filter(k => k !== 'runScore');
+  const U1CLive = (live: string[]) => live.filter((k) => k !== "runScore");
   // R-C1 CP2 V8: Window of Opportunity's planning walk asks with the derezzed ice known (runLine.ts), now walked as its
   // card (the Corp's rez its choice), so its play's rank moves on its board (recorded on the branch,
   // tests/fixtures/v8/golden-rank.json); the golden file is not edited
-  const V8_RANK: Record<string, { readers?: unknown; twin?: unknown }> = JSON.parse(readFileSync(new URL('./fixtures/v8/golden-rank.json', import.meta.url), 'utf8'));
-  const v8 = (part: 'readers' | 'twin', name: string, r: Record<string, any>) => (V8_RANK[name]?.[part] ? { ...r, rankMainActions: V8_RANK[name][part] } : r);
+  const V8_RANK: Record<string, { readers?: unknown; twin?: unknown }> =
+    JSON.parse(
+      readFileSync(
+        new URL("./fixtures/v8/golden-rank.json", import.meta.url),
+        "utf8",
+      ),
+    );
+  const v8 = (
+    part: "readers" | "twin",
+    name: string,
+    r: Record<string, any>,
+  ) =>
+    V8_RANK[name]?.[part] ? { ...r, rankMainActions: V8_RANK[name][part] } : r;
   // R-C1 CP2 O (the evaluate.ts hosted term, Read-Write Share's hosts left): the share's facedown cards are no longer rig
   // worth (only Bling's and Madani's, playsHosted), so the plays' ranks move on the two share boards (recorded on the
   // branch, tests/fixtures/o/golden-rank.json); the golden file is not edited
-  const O_RANK: Record<string, { readers?: unknown; twin?: unknown }> = JSON.parse(readFileSync(new URL('./fixtures/o/golden-rank.json', import.meta.url), 'utf8'));
-  const o = (part: 'readers' | 'twin', name: string, r: Record<string, any>) => (O_RANK[name]?.[part] ? { ...r, rankMainActions: O_RANK[name][part] } : r);
+  const O_RANK: Record<string, { readers?: unknown; twin?: unknown }> =
+    JSON.parse(
+      readFileSync(
+        new URL("./fixtures/o/golden-rank.json", import.meta.url),
+        "utf8",
+      ),
+    );
+  const o = (part: "readers" | "twin", name: string, r: Record<string, any>) =>
+    O_RANK[name]?.[part] ? { ...r, rankMainActions: O_RANK[name][part] } : r;
+  // R-C2 Part 2a (brief rc2-part2a-one-scale.md rev 1): the run and run-event rows are on the board's scale (W1 + p.clicks +
+  // the B1 difference; spendCost and runCard gone), so the ranked lists move on the nine boards with a ranked run or run
+  // event (recorded on the branch, tests/fixtures/rc2-2a/golden-rank.json); the golden file is not edited
+  const P2A_RANK: Record<string, { readers?: unknown; twin?: unknown }> =
+    JSON.parse(
+      readFileSync(
+        new URL("./fixtures/rc2-2a/golden-rank.json", import.meta.url),
+        "utf8",
+      ),
+    );
+  const p2a = (
+    part: "readers" | "twin",
+    name: string,
+    r: Record<string, any>,
+  ) =>
+    P2A_RANK[name]?.[part]
+      ? { ...r, rankMainActions: P2A_RANK[name][part] }
+      : r;
   for (const [i, want] of (GOLDEN.boards as any[]).entries()) {
     it(`${want.case} / ${want.branch}: every reader gives the golden number`, () => {
       const got = asFile(golden[i]);
@@ -150,19 +229,64 @@ describe('the golden boards (leg 1c)', () => {
       got.twin = lessDraws(got.twin);
       expect(got.board).toEqual(want.board);
       const name = `${want.case} / ${want.branch}`;
-      const readers = U1C(o('readers', name, v8('readers', name, w2('readers', name, w0b('readers', name, { ...B3B(want.readers), ...F108[name] })))));
-      const twin = U1C(o('twin', name, v8('twin', name, w2('twin', name, w0b('twin', name, { ...B3B(want.twin), ...B4B_TWIN[name] })))));
+      const readers = p2a(
+        "readers",
+        name,
+        U1C(
+          o(
+            "readers",
+            name,
+            v8(
+              "readers",
+              name,
+              w2(
+                "readers",
+                name,
+                w0b("readers", name, { ...B3B(want.readers), ...F108[name] }),
+              ),
+            ),
+          ),
+        ),
+      );
+      const twin = p2a(
+        "twin",
+        name,
+        U1C(
+          o(
+            "twin",
+            name,
+            v8(
+              "twin",
+              name,
+              w2(
+                "twin",
+                name,
+                w0b("twin", name, { ...B3B(want.twin), ...B4B_TWIN[name] }),
+              ),
+            ),
+          ),
+        ),
+      );
       expect(got.readers).toEqual(readers);
       expect(got.twin).toEqual(twin);
       // W0b: where the moved needs make the board and its twin read alike (or apart), serverHold leaves (or joins) the
       // live readers, by the file's own rule (a reader whose output differs from its twin's)
-      const moved = (k: string) => k === 'serverHold' || k === 'serverHoldNextTurn';
-      const w0bLive = Object.keys(readers).filter(k => (moved(k) ? JSON.stringify(readers[k]) !== JSON.stringify(twin[k]) : U1CLive(B3BLive(want.live)).includes(k)));
-      expect(got.live).toEqual(W0B.readers[name] !== undefined || W0B.twin[name] !== undefined ? w0bLive : U1CLive(B3BLive(want.live)));
+      const moved = (k: string) =>
+        k === "serverHold" || k === "serverHoldNextTurn";
+      const w0bLive = Object.keys(readers).filter((k) =>
+        moved(k)
+          ? JSON.stringify(readers[k]) !== JSON.stringify(twin[k])
+          : U1CLive(B3BLive(want.live)).includes(k),
+      );
+      expect(got.live).toEqual(
+        W0B.readers[name] !== undefined || W0B.twin[name] !== undefined
+          ? w0bLive
+          : U1CLive(B3BLive(want.live)),
+      );
     });
   }
 
-  it('reads every L11 entry against the engine as before', () => {
+  it("reads every L11 entry against the engine as before", () => {
     expect(asFile(L11)).toEqual(GOLDEN.l11);
   });
 });
@@ -172,87 +296,174 @@ describe('the golden boards (leg 1c)', () => {
 /** The codes whose entry has the field, sorted: a new card with it fails here until someone looks (ruling A). */
 const carrying = (has: (e: (typeof CARDS)[string]) => unknown) =>
   Object.keys(CARDS)
-    .filter(code => has(CARDS[code]))
+    .filter((code) => has(CARDS[code]))
     .sort();
 
-describe('the facts read from the card entries (R-A A-move)', () => {
-  it('names the cards each generic reader reads today', () => {
+describe("the facts read from the card entries (R-A A-move)", () => {
+  it("names the cards each generic reader reads today", () => {
     // holdFacts, now read by both sides
-    expect(carrying(e => e.holdFacts?.breaksHostSubroutine)).toEqual(['30004']); // Botulus: botulusBreaks, the encounter's use
-    expect(carrying(e => e.holdFacts?.hostBypass)).toEqual(['34082']); // Physarum Entangler: physarumCost
+    expect(carrying((e) => e.holdFacts?.breaksHostSubroutine)).toEqual([
+      "30004",
+    ]); // Botulus: botulusBreaks, the encounter's use
+    expect(carrying((e) => e.holdFacts?.hostBypass)).toEqual(["34082"]); // Physarum Entangler: physarumCost
     // plainIcePrice reads one encounter shape: the run ends unless N tags, no threat line (Funhouse)
-    expect(carrying(e => e.holdFacts?.encounter?.toll?.endRun && e.holdFacts.encounter.unless?.tags && e.holdFacts.encounter.threatAtLeast === undefined)).toEqual(['30054']);
+    expect(
+      carrying(
+        (e) =>
+          e.holdFacts?.encounter?.toll?.endRun &&
+          e.holdFacts.encounter.unless?.tags &&
+          e.holdFacts.encounter.threatAtLeast === undefined,
+      ),
+    ).toEqual(["30054"]);
     // runFacts, by field
-    const breaker = (k: string) => carrying(e => (e.runFacts?.breaker as Record<string, unknown> | undefined)?.[k]);
-    expect(breaker('trashedWhenRunEnds')).toEqual(['30032']); // Mayfly
-    expect(breaker('breaksPerEncounter')).toEqual(['34026']); // Slap Vandal
-    expect(breaker('boostPerCounter')).toEqual(['35008']); // Hantu
-    expect(breaker('boostPerGripCard')).toEqual(['34004']); // Audrey v2
-    expect(breaker('breakByCounter')).toEqual(['34004', '34090']); // Audrey v2, Lobisomem
-    expect(breaker('boostOnce')).toEqual(['34092']); // Pressure Spike
-    expect(breaker('lowerPerStealthCredit')).toEqual(['36004']); // Corsair
-    expect(breaker('noEndRun')).toEqual(['34005']); // Banner
-    expect(carrying(e => e.runFacts?.bypass)).toEqual(['34015', '34016', '34081', '35021']); // Curupira, Laser Pointer, Malandragem, Fransofia Ward
-    expect(carrying(e => e.runFacts?.firstIce)).toEqual(['34012', '34078']); // S-Dobrado, Alarm Clock
-    expect(carrying(e => e.runFacts?.trojan)).toEqual(['30004', '30017']); // Botulus, Tranquilizer
-    expect(carrying(e => e.runFacts?.faceupAgendaAccess)).toEqual(['35068']); // BANGUN
-    expect(carrying(e => e.runFacts?.hostileNotTrap)).toEqual(['35061']); // Idiosyncresis
-    expect(carrying(e => e.runFacts?.playsAfterSuccessfulRuns)).toEqual(['36001']); // Chain Reaction
-    expect(carrying(e => e.run?.().successDraws)).toEqual(['30028']); // Jailbreak
+    const breaker = (k: string) =>
+      carrying(
+        (e) =>
+          (e.runFacts?.breaker as Record<string, unknown> | undefined)?.[k],
+      );
+    expect(breaker("trashedWhenRunEnds")).toEqual(["30032"]); // Mayfly
+    expect(breaker("breaksPerEncounter")).toEqual(["34026"]); // Slap Vandal
+    expect(breaker("boostPerCounter")).toEqual(["35008"]); // Hantu
+    expect(breaker("boostPerGripCard")).toEqual(["34004"]); // Audrey v2
+    expect(breaker("breakByCounter")).toEqual(["34004", "34090"]); // Audrey v2, Lobisomem
+    expect(breaker("boostOnce")).toEqual(["34092"]); // Pressure Spike
+    expect(breaker("lowerPerStealthCredit")).toEqual(["36004"]); // Corsair
+    expect(breaker("noEndRun")).toEqual(["34005"]); // Banner
+    expect(carrying((e) => e.runFacts?.bypass)).toEqual([
+      "34015",
+      "34016",
+      "34081",
+      "35021",
+    ]); // Curupira, Laser Pointer, Malandragem, Fransofia Ward
+    expect(carrying((e) => e.runFacts?.firstIce)).toEqual(["34012", "34078"]); // S-Dobrado, Alarm Clock
+    expect(carrying((e) => e.runFacts?.trojan)).toEqual(["30004", "30017"]); // Botulus, Tranquilizer
+    expect(carrying((e) => e.runFacts?.faceupAgendaAccess)).toEqual(["35068"]); // BANGUN
+    expect(carrying((e) => e.runFacts?.hostileNotTrap)).toEqual(["35061"]); // Idiosyncresis
+    expect(carrying((e) => e.runFacts?.playsAfterSuccessfulRuns)).toEqual([
+      "36001",
+    ]); // Chain Reaction
+    expect(carrying((e) => e.run?.().successDraws)).toEqual(["30028"]); // Jailbreak
   });
 
-  it('reads back every moved fact from its entry', () => {
+  it("reads back every moved fact from its entry", () => {
     const f = (code: string) => CARDS[code].runFacts;
-    expect(f('30032')?.breaker?.trashedWhenRunEnds).toBe(true);
-    expect(f('35068')?.faceupAgendaAccess).toEqual({ meatDamage: 2, tags: 1 });
-    expect(f('35008')?.breaker?.boostPerCounter).toEqual({ kind: 'virus', strength: 2 });
-    expect(CARDS['30004'].holdFacts?.breaksHostSubroutine).toEqual({ counter: 'virus' });
-    expect(f('30004')?.trojan).toEqual({ second: 'adds' });
-    expect(f('30017')?.trojan).toEqual({ second: 'idle' });
-    expect(f('34004')?.breaker).toEqual({ breakByCounter: { kind: 'virus' }, boostPerGripCard: { strength: 3 } });
-    expect(f('34005')?.breaker?.noEndRun).toEqual({ credits: 2, fits: { subtype: 'barrier', allSubsEndTheRun: true } });
-    expect(f('34090')?.breaker?.breakByCounter).toEqual({ kind: 'power', fits: { subtype: 'barrier' }, creditsPerSubroutine: 1 });
-    expect(f('34092')?.breaker?.boostOnce).toEqual({ strength: 9, credits: 2, when: { threatAtLeast: 4 }, once: { per: 'run', flag: 'pressure-spike:<instance>' } });
-    expect(f('36004')?.breaker?.lowerPerStealthCredit).toEqual({ strength: 3 });
-    expect(f('34026')?.breaker?.breaksPerEncounter).toBe(1);
-    expect(CARDS['34082'].holdFacts?.hostBypass).toEqual({ creditsPerSubroutine: 1, unlessSubtype: 'barrier' });
-    expect(CARDS['30054'].holdFacts?.encounter).toEqual({ toll: { endRun: true }, unless: { tags: 1 } });
+    expect(f("30032")?.breaker?.trashedWhenRunEnds).toBe(true);
+    expect(f("35068")?.faceupAgendaAccess).toEqual({ meatDamage: 2, tags: 1 });
+    expect(f("35008")?.breaker?.boostPerCounter).toEqual({
+      kind: "virus",
+      strength: 2,
+    });
+    expect(CARDS["30004"].holdFacts?.breaksHostSubroutine).toEqual({
+      counter: "virus",
+    });
+    expect(f("30004")?.trojan).toEqual({ second: "adds" });
+    expect(f("30017")?.trojan).toEqual({ second: "idle" });
+    expect(f("34004")?.breaker).toEqual({
+      breakByCounter: { kind: "virus" },
+      boostPerGripCard: { strength: 3 },
+    });
+    expect(f("34005")?.breaker?.noEndRun).toEqual({
+      credits: 2,
+      fits: { subtype: "barrier", allSubsEndTheRun: true },
+    });
+    expect(f("34090")?.breaker?.breakByCounter).toEqual({
+      kind: "power",
+      fits: { subtype: "barrier" },
+      creditsPerSubroutine: 1,
+    });
+    expect(f("34092")?.breaker?.boostOnce).toEqual({
+      strength: 9,
+      credits: 2,
+      when: { threatAtLeast: 4 },
+      once: { per: "run", flag: "pressure-spike:<instance>" },
+    });
+    expect(f("36004")?.breaker?.lowerPerStealthCredit).toEqual({ strength: 3 });
+    expect(f("34026")?.breaker?.breaksPerEncounter).toBe(1);
+    expect(CARDS["34082"].holdFacts?.hostBypass).toEqual({
+      creditsPerSubroutine: 1,
+      unlessSubtype: "barrier",
+    });
+    expect(CARDS["30054"].holdFacts?.encounter).toEqual({
+      toll: { endRun: true },
+      unless: { tags: 1 },
+    });
     // S-Dobrado's first ice is free: its branch charges nothing (its policy), so its entry must say 0 clicks
-    expect(f('34012')?.firstIce).toEqual({ option: 'bypassFirst', clicks: 0, next: { when: { threatAtLeast: 4 }, clicks: 1 } });
-    expect(f('34078')?.firstIce).toEqual({ option: 'alarmClock', clicks: 2 });
-    expect(f('35061')?.hostileNotTrap).toBe(true);
-    expect(f('34081')?.bypass).toEqual([
-      { fits: { strengthAtMost: 3 }, cost: { counter: { kind: 'power', n: 1 }, once: { per: 'turn', flag: 'once:<instance>:0' } } },
+    expect(f("34012")?.firstIce).toEqual({
+      option: "bypassFirst",
+      clicks: 0,
+      next: { when: { threatAtLeast: 4 }, clicks: 1 },
+    });
+    expect(f("34078")?.firstIce).toEqual({ option: "alarmClock", clicks: 2 });
+    expect(f("35061")?.hostileNotTrap).toBe(true);
+    expect(f("34081")?.bypass).toEqual([
+      {
+        fits: { strengthAtMost: 3 },
+        cost: {
+          counter: { kind: "power", n: 1 },
+          once: { per: "turn", flag: "once:<instance>:0" },
+        },
+      },
       { when: { threatAtLeast: 4 }, cost: { removed: true } },
     ]);
-    expect(f('34016')?.bypass).toEqual([{ fits: { keywordAny: ['ap', 'destroyer', 'observer'] }, cost: { trashed: true } }]);
-    expect(f('34015')?.bypass).toEqual([{ fits: { subtype: 'barrier' }, cost: { counter: { kind: 'power', n: 3 } } }]);
-    expect(f('35021')?.bypass).toEqual([{ when: { corpCreditsAtLeast: 15 }, cost: { trashed: true } }]);
-    expect(f('36001')?.playsAfterSuccessfulRuns).toEqual(['hq', 'rd', 'archives']);
-    expect(runEventOptions('30028')).toEqual({ extraAccesses: 1, successDraws: 1 });
+    expect(f("34016")?.bypass).toEqual([
+      {
+        fits: { keywordAny: ["ap", "destroyer", "observer"] },
+        cost: { trashed: true },
+      },
+    ]);
+    expect(f("34015")?.bypass).toEqual([
+      {
+        fits: { subtype: "barrier" },
+        cost: { counter: { kind: "power", n: 3 } },
+      },
+    ]);
+    expect(f("35021")?.bypass).toEqual([
+      { when: { corpCreditsAtLeast: 15 }, cost: { trashed: true } },
+    ]);
+    expect(f("36001")?.playsAfterSuccessfulRuns).toEqual([
+      "hq",
+      "rd",
+      "archives",
+    ]);
+    expect(runEventOptions("30028")).toEqual({
+      extraAccesses: 1,
+      successDraws: 1,
+    });
   });
 
-  it('has one entry for each first-ice option, a runner formula for every bypass used up on use, and a grip boost for every counter break without credits', () => {
-    const options = Object.values(CARDS).flatMap(e => (e.runFacts?.firstIce ? [e.runFacts.firstIce.option] : []));
-    expect(options.sort()).toEqual(['alarmClock', 'bypassFirst']);
+  it("has one entry for each first-ice option, a runner formula for every bypass used up on use, and a grip boost for every counter break without credits", () => {
+    const options = Object.values(CARDS).flatMap((e) =>
+      e.runFacts?.firstIce ? [e.runFacts.firstIce.option] : [],
+    );
+    expect(options.sort()).toEqual(["alarmClock", "bypassFirst"]);
     for (const [code, e] of Object.entries(CARDS))
-      for (const mode of e.runFacts?.bypass ?? []) if (mode.cost.trashed || mode.cost.removed) expect(e.runner, `${code}: priced by runnerEffect`).toBeTypeOf('function');
+      for (const mode of e.runFacts?.bypass ?? [])
+        if (mode.cost.trashed || mode.cost.removed)
+          expect(e.runner, `${code}: priced by runnerEffect`).toBeTypeOf(
+            "function",
+          );
     for (const [code, e] of Object.entries(CARDS)) {
       const b = e.runFacts?.breaker;
-      if (b?.breakByCounter && b.breakByCounter.creditsPerSubroutine === undefined) expect(b.boostPerGripCard, `${code}: Audrey's plan`).toBeDefined();
+      if (
+        b?.breakByCounter &&
+        b.breakByCounter.creditsPerSubroutine === undefined
+      )
+        expect(b.boostPerGripCard, `${code}: Audrey's plan`).toBeDefined();
     }
   });
 
   it("states the engine's own flag names (A-log L10)", () => {
     const s = newGame(1);
-    const spike = createCardInstance(s, '34092');
-    const mal = createCardInstance(s, '34081');
+    const spike = createCardInstance(s, "34092");
+    const mal = createCardInstance(s, "34081");
     const flag = (code: string, card: typeof spike, i: number) => {
       const breakerOnce = CARDS[code].runFacts?.breaker?.boostOnce?.once.flag;
-      return (breakerOnce ?? CARDS[code].runFacts!.bypass![i].cost.once!.flag).replace('<instance>', card.instanceId);
+      return (
+        breakerOnce ?? CARDS[code].runFacts!.bypass![i].cost.once!.flag
+      ).replace("<instance>", card.instanceId);
     };
-    expect(flag('34092', spike, 0)).toBe(spikeKey(spike));
-    expect(flag('34081', mal, 0)).toBe(onceKey(mal));
+    expect(flag("34092", spike, 0)).toBe(spikeKey(spike));
+    expect(flag("34081", mal, 0)).toBe(onceKey(mal));
   });
 
   it("gives Malandragem's counter mode one use a turn with two counters and two fitting ice (ruling B)", () => {
@@ -260,18 +471,18 @@ describe('the facts read from the card entries (R-A A-move)', () => {
     startRunnerTurn(s);
     s.runner.credits = 10;
     s.corp.credits = 10;
-    for (const code of ['30047', '30047']) {
+    for (const code of ["30047", "30047"]) {
       const ice = createCardInstance(s, code); // Karuna: strength 3, fits
       ice.isRezzed = true;
       ice.runnerKnows = true;
       s.corp.servers.hq.ice.push(ice);
     }
-    const mal = createCardInstance(s, '34081');
+    const mal = createCardInstance(s, "34081");
     mal.isRezzed = true;
     mal.tokens = { ...mal.tokens, power: 2 };
     s.runner.rig.programs.push(mal);
-    const b = runBypasses(s, 'hq');
+    const b = runBypasses(s, "hq");
     expect(b.ids.size).toBe(1);
-    expect(b.price).toBe(counterWorthOf(s, '34081', 'power'));
+    expect(b.price).toBe(counterWorthOf(s, "34081", "power"));
   });
 });

@@ -570,10 +570,14 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // deal's; a tie keeps the list's first, the root's card)
   // R-C1 CP2 O (A2): the Runner's discard is the chain's (each answer priced, its hand terms); the Corp's too since untangle U-M D12
 
-  // A run event's server (reader 1: the best alone, C6, through runnerPorts)
+  // A run event's server (reader 1: the best alone, C6, through runnerPorts). R-C2 Part 2a step 0 (red team S4): the run is
+  // not begun yet, so the walk plans it and takes the run's own click (walkView.ts gatherRun), but the click of this run
+  // was the play's or the ability's, already spent (rule 1.16.7; only the basic action's run costs a click, 5.2.7f): asked with that click
+  // given back, as the ranking asks the row (runnerAI.ts paidBoard), so the server answered is the server ranked
   const servers = side === 'runner' ? serverOptions(state, prompt) : null;
   if (servers && prompt.kind === 'effect_choice') {
-    const best = runnerPorts.bestServer(state, servers, { ...runEventOptions(prompt.source.cardCode, state), memory, wary: synergy && tuning.wary });
+    const board = state.activeRun ? state : { ...state, runner: { ...state.runner, clicks: state.runner.clicks + 1 } };
+    const best = runnerPorts.bestServer(board, servers, { ...runEventOptions(prompt.source.cardCode, state), memory, wary: synergy && tuning.wary });
     return { ...base, choice: { kind: 'effect_choice', optionId: best.server ?? servers[0] } };
   }
 
