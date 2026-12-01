@@ -557,7 +557,7 @@ describe('AI code health (audit guards)', () => {
         'rezModel.ts#throughIce': "the Corp's rez model",
         'effectValues.ts#passOdds': "runSuccess's pass odds (the debt row, the Corp side's 11.2 answer 4)",
         'effectValues.ts#priceIce': "Vantage Point's sum, behind the re-entry guard (the same debt row)",
-        'runs.ts#runBypasses': "rezModel.ts runBypassed through bypassesAhead (the Corp's, U7), and the refusal fallback's iceCreditsAhead (F142)",
+        'runs.ts#runBypasses': "bypassesAhead's, read by rezModel.ts runBypassed (the Corp's, U7) and by iceCreditsAhead (accessCredits' purse, R-157)",
         'runs.ts#weakestIce': "the Corp's install prompt that trashes ice first (Mercia B4LL4RD, Ansel 1.0): not a run decision",
       },
       iceCreditNeed: {
@@ -568,7 +568,7 @@ describe('AI code health (audit guards)', () => {
         'rezModel.ts#throughIce': "the Corp's rez model",
         'effectValues.ts#canTank': "runSuccess's pass odds (the debt row)",
         'effectValues.ts#passOdds': "runSuccess's pass odds (the debt row)",
-        'runner/walkWorth.ts#outsidePrice': "Rev 1 S4b: the waste term, D4's second named approximation (V8, CP2: a known ice read as met where the Corp can pay its rez)",
+        'runner/walkWorth.ts#outsidePrice': "Rev 1 S4b: the waste term, D4's second named approximation (V8, CP2: the rezzed ice outward of an unknown unrezzed one; a known one is walked, never a waste trigger)",
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#iceCreditsAhead': "creditsAhead's, for accessCredits' purse (R-157; its refusal-fallback reader went with R-C1 CP2 O's B1)",
       },

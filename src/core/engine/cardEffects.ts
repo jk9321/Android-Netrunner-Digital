@@ -190,7 +190,8 @@ export function purgeVirusCounters(state: GameState): number {
 
 // --- Credits ----------------------------------------------------------------
 
-const isStealth = (card: CardInstance) => /\bstealth\b/i.test(cardDef(card).keywords ?? '');
+/** A Stealth card by its keyword: the engine's test of what pays a stealth cost, read by the AI too (walk/runCredits.ts). */
+export const isStealth = (card: CardInstance): boolean => /\bstealth\b/i.test(cardDef(card).keywords ?? '');
 
 /** The run in progress, for the Runner's run-only credits (not Detente's access outside a run). */
 const runnerRun = (state: GameState, side: SideCode) => (side === 'runner' && state.activeRun && !state.activeRun.accessOnly ? state.activeRun : null);

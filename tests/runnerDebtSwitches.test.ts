@@ -6,7 +6,7 @@ import { CARDS } from '../src/ai/cards';
 import { taoSwap } from '../src/ai/cards/systemGateway';
 import { plan, withPricing } from '../src/ai/pricing';
 import { planWith, tuning } from '../src/ai/synergy';
-import { answer, installProgramForTest, newGame, newGameAtSetup, startRunnerTurn } from './helpers';
+import { answer, installCorpForTest, installIceForTest, installProgramForTest, newGame, newGameAtSetup, startRunnerTurn } from './helpers';
 
 /**
  * R-C1 CP2 O rev 1c (RULE-NUMBERS-SWITCHES, Jeff 2026-11-30): every Runner override O keeps as a learned-round debt (tracker
@@ -19,6 +19,7 @@ const ALL = ['hqRepeat', ...NAMES] as const;
 const off = <T>(name: (typeof NAMES)[number], fn: () => T): T => withPricing({ plan: planWith(plan(), [`runnerDebts.${name}`]) }, fn);
 const RWS = '36022';
 const METHUSELAH = '36020';
+const BUZZSAW = '30005', CLEAVER = '30006', ANSEL = '30038', OFFWORLD = '30067', PALISADE = '30072', TITHE = '30073';
 
 describe('R-C1 CP2 O rev 1c: the Runner debt switches', () => {
   it('are on by default, and PLAN_OFF turns each off alone', () => {
@@ -48,9 +49,22 @@ describe('R-C1 CP2 O rev 1c: the Runner debt switches', () => {
     expect(off('methuselahFeed', () => ask(METHUSELAH, 'trash'))).toBeUndefined();
   });
 
-  it('taoFloor off: the swap weighs each server by its run worth alone (no 0.3 floor)', () => {
+  it('taoFloor off: the swap weighs each server by its run worth alone (no 0.3 floor), so it picks another pair', () => {
+    // Three iced servers (CP2 audit TEST-DEBT-PIN-TAOFLOOR): an agenda remote behind Ansel 1.0, Archives (empty, worth 0)
+    // behind Palisade, HQ behind Tithe; the Runner with Buzzsaw and Cleaver, 9 credits. The floor weighs Archives at 0.3,
+    // so moving Ansel there gains; off it weighs 0 and the swap moves Tithe to the remote instead
     const s = newGame();
-    expect(() => off('taoFloor', () => taoSwap(s))).not.toThrow();
+    s.id = 'tao-floor-pin'; // its own game id: the per-game value caches (iceValues.ts, valueModel.ts) start from this board in any test order
+    startRunnerTurn(s);
+    s.runner.credits = 9;
+    installProgramForTest(s, BUZZSAW);
+    installProgramForTest(s, CLEAVER);
+    installCorpForTest(s, OFFWORLD, 'remote-1');
+    const remote = installIceForTest(s, ANSEL, 'remote-1', true);
+    const archives = installIceForTest(s, PALISADE, 'archives', true);
+    const hq = installIceForTest(s, TITHE, 'hq', true);
+    expect(taoSwap(structuredClone(s))).toEqual([archives, remote]);
+    expect(off('taoFloor', () => taoSwap(structuredClone(s)))).toEqual([hq, remote]);
   });
 
   it("mulliganRule off: the Runner's mulligan goes to the chain (A8); the Corp's keeps its rule", () => {
