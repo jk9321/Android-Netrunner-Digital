@@ -150,6 +150,8 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   const afterOf = (a: GameAction) => simulate(state, a);
   /** B9a: an install into a root holding an agenda trashes it (8.5.6a, 8.5.7), not offered under plan.corpDebts.placementRules (B9's asset half went in U4a). */
   const overRootAgenda = (a: GameAction) => plan().corpDebts.placementRules && a.type === 'INSTALL_CARD' && !!a.targetServerId && !!corp.servers[a.targetServerId]?.root.some(c => typeOf(c) === 'agenda');
+  /** B9b (U4a commit 3): an econ asset over the Corp's own rezzed asset that still holds credits (8.5.6a trashes them; the leaf prices hosted credits at 0.6), not offered under the debt. */
+  const overPayingAsset = (a: GameAction) => plan().corpDebts.placementRules && a.type === 'INSTALL_CARD' && !!a.targetServerId && !!corp.servers[a.targetServerId]?.root.some(c => typeOf(c) === 'asset' && c.isRezzed && counters(c, 'credit') > 0);
   const value = (a: GameAction) => {
     const after = resolved(state, a);
     return after ? { after, v: evaluate(after, 'corp') - before, clicks: corp.clicks - after.corp.clicks } : null;
@@ -275,6 +277,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
       // An agenda or asset over an agenda in the root trashes it (rule 8.5.6a): not offered while plan.corpDebts.placementRules
       // is on (B9a, an L-48 debt since untangle U-M, narrowed in U4a); off: the look-ahead prices the loss
       else if (overRootAgenda(action) && (t === 'agenda' || t === 'asset')) continue;
+      else if (t === 'asset' && isEconAsset(card) && overPayingAsset(action)) continue;
       else if (t === 'agenda') agendaMove(state, action, card, keep, add, afterOf);
       else play(action, 4, false);
     }

@@ -663,4 +663,21 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     expect(dests(spin.instanceId)).toEqual(['remote-1']);
     expect(spinOff).toEqual(['new', 'remote-1']);
   });
+
+  // Untangle U4a commit 3 (B9b; coordinator 2026-12-01 23:11Z after the named reads, traces batch 1251 T12 and 1321 T12):
+  // an econ asset is not offered over the Corp's own rezzed asset that still holds credits while
+  // plan.corpDebts.placementRules is on (rule 8.5.6a trashes it and its credits; the leaf prices a hosted credit at 0.6).
+  // Off, it is offered. A rezzed Regolith Mining License with 9 credits on remote-1 behind a rezzed Palisade
+  it('B9b: no econ asset install over an own rezzed asset holding credits; placementRules off, it is offered', { timeout: T }, () => {
+    const s = board(st => {
+      installIceForTest(st, C.PALISADE, 'remote-1', true);
+      const id = installCorpForTest(st, C.REGOLITH, 'remote-1', true);
+      st.corp.servers['remote-1'].root.find(c => c.instanceId === id)!.tokens = { credit: 9 };
+      st.corp.credits = 5;
+    });
+    const reg = toHq(s, C.REGOLITH);
+    expect(installs(s, reg.instanceId).map(dest)).toContain('remote-1');
+    expect(ofCard(s, reg.instanceId).map(c => dest(c.action))).not.toContain('remote-1');
+    rulesOff(() => expect(ofCard(s, reg.instanceId).map(c => dest(c.action))).toContain('remote-1'));
+  });
 });

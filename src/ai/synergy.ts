@@ -359,7 +359,7 @@ export const tuning = {
      *   placementRules  the placement rules as deciders for ice, upgrades, agendas and non-econ assets (econ assets left in
      *              untangle U4a; corp/candidates.ts placedInstalls, corp/placement.ts place):
      *              the counted rule's destination alone (B0/B4), place's veto of a pick that breaks the held line's
-     *              hold (B2), no agenda or asset install over an agenda in the root (B9a; over an asset, B9, went in U4a); covering for where a placed card is
+     *              hold (B2), no agenda or asset install over an agenda in the root (B9a; over an asset, B9, went in U4a), no econ asset over its own rezzed asset holding credits (B9b); covering for where a placed card is
      *              safe, which the look-ahead does not price (a culprit of the U-M fail split: its arm +2.0 ± 1.9 over the
      *              tip, g3 + NRDB, undid the bioroid-remote and fruitless-HQ reads); off: untangle U-M commit 2's
      *              deletion, every proposal offered. The re-test after a learned round may split it into B0/B4, B2, B9a
