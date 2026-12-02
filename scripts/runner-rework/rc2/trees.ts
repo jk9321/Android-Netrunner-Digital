@@ -289,6 +289,12 @@ export async function loadTree(name: string, dir: string): Promise<Tree> {
   const m: Record<string, any> = {};
   // One at a time: vite-node never settles concurrent imports of one circular graph
   for (const p of FILES) m[p] = await import(/* @vite-ignore */ join(dir, 'src', p));
+  // U5 V1 (beta 7589311): the one hidden-card pool's owner, on trees that have it (part0.ts C5 reads it)
+  try {
+    m['ai/hiddenPool.ts'] = await import(/* @vite-ignore */ join(dir, 'src', 'ai/hiddenPool.ts'));
+  } catch {
+    /* an older tree: no such file */
+  }
   const hv = m['ai/handValues.ts'];
   const ev = m['ai/effectValues.ts'];
   const vm = m['ai/valueModel.ts'];
