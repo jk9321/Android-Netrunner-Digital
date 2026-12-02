@@ -212,4 +212,22 @@ export const IDENTITY_TEST_DECKS: DeckList[] = [
     format: 'standard',
     cards: { "Botulus": 3, "Fermenter": 2, "Cookbook": 2, "Sure Gamble": 3, "Strike Fund": 3, "Solidarity Badge": 3, "Audrey v2": 2, "Eru Ayase-Pessoa": 1, "Lago Paranoá Shelter": 3, "S-Dobrado": 1, "Eye for an Eye": 2, "Privileged Access": 3, "Amanuensis": 3, "Arruaceiras Crew": 3, "Friend of a Friend": 3, "Manuel Lattes de Moura": 2, "Valentina Ferreira Carvalho": 1, "Scrounge": 3, "Gourmand": 3, "Transfer of Wealth": 3 },
   },
+  {
+    id: "nrdb-hb-sg-ph",
+    name: "HB SG+PH",
+    side: "corp",
+    identity: "Thule Subsea: Safety Below",
+    source: 'netrunnerdb',
+    credit: "By m31345 on NetrunnerDB: HB SG+PH (netrunnerdb.com/en/decklist/73930)",
+    cards: { "Luminal Transubstantiation": 1, "Nico Campaign": 3, "Ansel 1.0": 1, "Brân 1.0": 1, "Seamless Launch": 2, "Manegarm Skunkworks": 1, "Hansei Review": 2, "Spin Doctor": 3, "Funhouse": 2, "Ping": 1, "Government Subsidy": 2, "Offworld Office": 3, "Orbital Superiority": 3, "Regolith Mining License": 3, "Palisade": 1, "Tithe": 1, "Hedge Fund": 3, "Ontological Dependence": 3, "Nightmare Archive": 3, "Bloop": 1, "Pulse": 2, "Distributed Tracing": 2, "Hypoxia": 2, "Mr. Hendrik": 3 },
+  },
+  {
+    id: "nrdb-initialize-deck",
+    name: "Initialize Deck",
+    side: "corp",
+    identity: "Issuaq Adaptics: Sustaining Diversity",
+    source: 'netrunnerdb',
+    credit: "By Sim_ashpool_net on NetrunnerDB: Initialize Deck (netrunnerdb.com/en/decklist/92403)",
+    cards: { "Seamless Launch": 3, "Longevity Serum": 1, "Urtica Cipher": 1, "Diviner": 3, "Karunā": 3, "Hansei Review": 3, "Anoetic Void": 3, "Spin Doctor": 3, "Malapert Data Vault": 2, "Offworld Office": 3, "Orbital Superiority": 1, "Send a Message": 3, "Superconducting Hub": 1, "Regolith Mining License": 3, "Palisade": 3, "Tithe": 3, "Whitespace": 3, "Hedge Fund": 3 },
+  },
 ];

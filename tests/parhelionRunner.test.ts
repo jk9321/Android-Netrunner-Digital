@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createCardInstance, executeAction, findCardAnywhere, GameState, isLegalAction } from '../src/core';
+import { createCardInstance, executeAction, findCardAnywhere, GameState, isLegalAction, newViewIds, stateFromView, viewFor } from '../src/core';
 import { breakerStrength, encounteredIce, markSubroutinesBroken } from '../src/core/engine/ice';
 import { currentMark, maxHandSize } from '../src/core/engine/cardEffects';
 import { iceHushed } from '../src/core/engine/lostAbilities';
@@ -465,5 +465,30 @@ describe('Parhelion: Runner resources and identity', () => {
 
   it('33093 Nova Initiumia allows 1 copy of each card', () => {
     expect(validateDeck({ identity: P.nova, cards: [SG.sureGamble, SG.sureGamble] }).join(' ')).toMatch(/Sure Gamble/);
+  });
+});
+
+describe('Parhelion: what each seat sees', () => {
+  // Rules 9.1.9: Klevetnik's choice is open and resources are faceup, so both seats see that the resource lost its abilities
+  it('33116 Klevetnik\'s blank on a resource reaches both views and the rebuilt state, where its ability is not legal', () => {
+    const s = newGame();
+    startRunnerTurn(s);
+    const nuka = rig(s, P.nuka, 'resources');
+    card(s, nuka).tokens.power = 2;
+    card(s, nuka).losesAbilitiesThroughCorpTurn = s.turnNumber + 1;
+    for (const side of ['corp', 'runner'] as const) {
+      const view = viewFor(s, side, newViewIds(), 'g').view;
+      const shown = view.runner.rig.resources.find(c => c.cardCode === P.nuka)!;
+      expect(shown.losesAbilitiesThroughCorpTurn).toBe(s.turnNumber + 1);
+      const rebuilt = stateFromView(view);
+      const r = rebuilt.runner.rig.resources.find(c => c.cardCode === P.nuka)!;
+      expect(r.losesAbilitiesThroughCorpTurn).toBe(s.turnNumber + 1);
+      if (side === 'runner') {
+        expect(isLegalAction(rebuilt, { type: 'USE_ABILITY', player: 'runner', cardInstanceId: r.instanceId, abilityIndex: 0 })).toBe(false);
+        const unblanked = structuredClone(rebuilt);
+        delete unblanked.runner.rig.resources.find(c => c.cardCode === P.nuka)!.losesAbilitiesThroughCorpTurn;
+        expect(isLegalAction(unblanked, { type: 'USE_ABILITY', player: 'runner', cardInstanceId: r.instanceId, abilityIndex: 0 })).toBe(true);
+      }
+    }
   });
 });
