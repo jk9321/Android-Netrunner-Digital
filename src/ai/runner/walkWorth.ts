@@ -25,7 +25,8 @@
  *   unknown ice      today's policy, unchanged (D4): icePrice's credits and value and unrezzedDamageRisk for each unknown
  *                    unrezzed ice ahead (rezTax's share), the wasted-credit share (outsidePrice); a known one is walked (V8)
  * A flatline is the game lost (flatlineWorth). The no-steal breach (row 19) is worth no breach: listed for the
- * coordinator's ruling (M5), as are the discards' owner and the bounced card's.
+ * coordinator's ruling (M5), as are the discards' owner and the bounced card's. R-204: a noBreach or no-steal end prices
+ * the success riders (6.9.5a); a no-steal end still prices no trap's downside (row 19 / M5, left for R-D).
  */
 import { CardInstance, GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
@@ -246,8 +247,12 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
     // (free, as V3's purse prices the fund), the rest each at its card's counterWorth (cardCredits.ts)
     const purse = { pool, runOnly: e.fund + e.hosted + e.stealth, clicks: e.clicks, ...leftPurse(state, first, e) };
     breach = serverValue(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }, e.grip) - extra.cost;
-    breach += (options.successBonus ?? 0) + (gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained);
+    breach += successRiders(state, options);
     if (breachKey !== undefined) breaches!.set(breachKey, breach);
+  } else if (e.kind === 'breach') {
+    // R-204: a run with no breach (noBreach) or no steal is still successful (6.9.5a, 6.9.5b): the riders alone. Not
+    // memoised (red team F2: breachMemoKey has no noSteal field, so a plain end on the same key would read riders only)
+    breach = successRiders(state, options);
   }
   // Credits: the pool (from the walk's start, `pool0`: the pool less what is kept back for the unknown ice) and the unknown
   // ice's guessed credits, in one call. R-146 (S5, ruling 15:10Z): the hosted and stealth credits the line spent are not on
@@ -282,6 +287,12 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
   const moved = first.corp - e.corp;
   const corpMoney = moved !== 0 ? -creditsLessCost(state, 'corp', 'runner', moved) : 0;
   return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outside.lost + (outside.waste > 0 ? spendCost(state, outside.waste) : 0), corpMoney };
+}
+
+/** A run card's success riders (successBonus, the successCredits at the credit slide), on every successful end (R-204). */
+function successRiders(state: GameState, options: RunOptions): number {
+  const gained = options.successCredits ?? 0;
+  return (options.successBonus ?? 0) + (gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained);
 }
 
 /** V8 (rev 1, red team S2): the Corp's servers with the ice of `up` rezzed (the line's rezzes; each one the Runner knows, 1.12.5). */

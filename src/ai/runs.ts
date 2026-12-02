@@ -1837,6 +1837,7 @@ function runPrices(state: GameState, ices: CardInstance[]): Map<string, IcePrice
 export function runRestWorth(state: GameState, memory?: RunnerMemory, wary?: boolean): number {
   const run = state.activeRun;
   if (!run || run.isJackedOut) return 0;
+  if (run.breachInstead === 'none') return 0; // R-204 (R-207's 'none' case): no breach follows, so no server worth
   const server = state.corp.servers[run.server];
   if (!server) return 0;
   const pos = run.icePosition;
