@@ -176,9 +176,9 @@ const sharedPlan: Record<SideCode, PlanMemory> = { corp: { line: [] }, runner: {
 
 /**
  * A click for 1 credit while a click takes more from a money card (Regolith Mining License, Telework Contract):
- * the same click for fewer credits. The planner tries each first action and plays the rest out with the
- * rule-based ranking, so it could pick the basic click just to steer the rest of the turn (Jeff, 2026-10-30).
- * Read by the Runner's planner only since untangle U-M commit 4 (A3), and by the Corp's purgePass to name its money click (F136).
+ * the same click for fewer credits. One reader: the Corp's purgePass, to name its money click (F136). The planners'
+ * reads (Jeff 2026-10-30: the basic click picked to steer the turn) are deleted: the Corp's in untangle U-M commit 4,
+ * the Runner's in R-C2 Part 4b (R-184: Telework is once a turn, and the credit click's line takes Telework too).
  */
 export function dominated(state: GameState, action: GameAction, ranked: ScoredAction[]): boolean {
   if (action.type !== 'GAIN_CREDIT') return false;
@@ -343,8 +343,8 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     const now = state;
     const dropped = skip?.board === now ? skip : undefined;
     const ranked = dropped ? dropped.ranked : corpLine ? corpLine.rank(now) : ai.rank(now);
-    // A3 (the dominated credit click) is the Runner's only since untangle U-M commit 4: the Corp's order plays its own pick
-    const ruled = ranked.find(r => r.score > -Infinity && r.action.type !== 'END_TURN' && (!outOfClicks || r.action.type === 'SCORE_AGENDA') && !(ran && r.action.type === 'INITIATE_RUN') && !dropped?.dropped.has(r.action) && !(side === 'runner' && dominated(now, r.action, ranked)) && !(hold && agendaInstall(now, r.action)));
+    // A3 (the dominated credit click) is read by neither side's order (untangle U-M commit 4, R-C2 Part 4b R-184)
+    const ruled = ranked.find(r => r.score > -Infinity && r.action.type !== 'END_TURN' && (!outOfClicks || r.action.type === 'SCORE_AGENDA') && !(ran && r.action.type === 'INITIATE_RUN') && !dropped?.dropped.has(r.action) && !(hold && agendaInstall(now, r.action)));
     const finish = mode === 'finish' && side === 'corp' ? finishStep(now, ranked) : undefined;
     const best = finish && (!outOfClicks || finish.action.type === 'SCORE_AGENDA') ? finish : ruled;
     // A1: with clicks left, Q4/Q5 on the order's pick (a score first; the line's step, or the pick as picked)
@@ -634,9 +634,9 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   memory.line = [];
   // Untangle U1w: the Corp's look-ahead opens the work meter here (after the plan-memory step; the Runner's planner reads none)
   const meter = side === 'corp' && ai.reply ? decisionWork() : null;
-  // A3 on the Runner's side only (untangle U-M commit 4, red team finding 3: the Runner's list is the Runner coordinator's);
-  // the Corp's look-ahead tries its basic credit click too
-  const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && !(side === 'runner' && dominated(state, r.action, ranked)));
+  // A3 (the dominated credit click) is out of both sides' intake (untangle U-M commit 4; R-C2 Part 4b, R-184): each
+  // side's look-ahead tries its basic credit click too
+  const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN');
   // The Corp (Step 4 Stage C3, spec 1.3): the first K of the order under the two caps, with the two candidates always in
   // K (best agenda, best build pair) in its last places (corp/candidates.ts plannerIntake); the Runner: its first K
   const intake = side === 'corp' && ai.intake ? ai.intake(open, plannerCandidates(side, PLANNER.candidates)) : null;
