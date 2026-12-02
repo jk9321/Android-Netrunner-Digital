@@ -60,17 +60,17 @@ export const PATCHES: Patch[] = [
   ],
 ];
 
-/** One copy of src/ under `dir`, patched. */
-export function makeTree(dir: string): string {
+/** One copy of src/ (or of `from`, another checkout's src, e.g. a git archive of BASE) under `dir`, patched. */
+export function makeTree(dir: string, from = 'src'): string {
   const root = resolve(dir);
   rmSync(root, { recursive: true, force: true });
   mkdirSync(root, { recursive: true });
-  cpSync('src', join(root, 'src'), { recursive: true });
-  for (const [f, from, to] of PATCHES) {
+  cpSync(from, join(root, 'src'), { recursive: true });
+  for (const [f, was, to] of PATCHES) {
     const path = join(root, f);
     const text = readFileSync(path, 'utf8');
-    if (text.split(from).length !== 2) throw new Error(`a patch does not match once in ${f}: ${from.slice(0, 70)}`);
-    writeFileSync(path, text.replace(from, to));
+    if (text.split(was).length !== 2) throw new Error(`a patch does not match once in ${f}: ${was.slice(0, 70)}`);
+    writeFileSync(path, text.replace(was, to));
   }
   return root;
 }

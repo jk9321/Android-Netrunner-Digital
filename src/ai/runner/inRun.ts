@@ -3,7 +3,10 @@ import { runEventOptions, simulate, walkStepTerms } from '../prompts';
 import { runRestWorth, type RunOptions, type RunnerMemory } from '../runs';
 import { CARDS } from '../cards';
 import { runLine } from './runLine';
-import { damageMark } from './walkWorth';
+import { gatherRun } from './walkView';
+import { asSide } from '../pricing';
+import type { RezLine } from '../runnerPorts';
+import { damageMark, outsidePrice } from './walkWorth';
 import { translate, type LineAt } from './walkTranslate';
 
 /**
@@ -165,4 +168,25 @@ function rest(state: GameState, memory: RunnerMemory | undefined, wary: boolean,
     if (best === undefined || (prompt.side === 'runner' ? v > best : v < best)) best = v;
   }
   return best ?? deep(past());
+}
+
+/**
+ * Untangle U7b (brief untangle/briefs/u7b-rez-reads-walk.md rev 1, R6; the R-C2 coordinator agreed 2026-12-02 04:26Z):
+ * the Runner's line through the run under way on `state`, read by the Corp's rez model only (rezModel.ts, through
+ * runnerPorts.rezLine). The board is the Corp's decision view, so the grip is the Corp's guess and its hidden ice is passed
+ * (walkView.ts); asked as the in-run readers ask (the run's riders, no memory) under the Runner's own pricing. `kept`: the
+ * credits the walk keeps back for unknown unrezzed ice ahead (outsidePrice, D4), the Runner's still where that ice stays
+ * unrezzed. Never read by a Runner's own decision.
+ */
+export function rezLine(state: GameState, wary: boolean): RezLine {
+  const run = state.activeRun;
+  if (!run) return { refused: 'over' };
+  return asSide('runner', (): RezLine => {
+    const options = inRunOptions(state, undefined, wary);
+    const a = runLine(state, run.server, options);
+    if (a.refused || !a.end) return { refused: a.refused ?? 'noEnd' };
+    const q = gatherRun(state, run.server, options);
+    const kept = typeof q === 'string' ? 0 : outsidePrice(state, q, options).credits;
+    return { line: a.line, end: a.end, rig: a.rig, kept, ...(options.breachAs ? { breachAs: options.breachAs } : {}), noBreach: !!options.noBreach };
+  });
 }
