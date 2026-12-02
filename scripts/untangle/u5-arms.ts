@@ -107,6 +107,30 @@ export const SITES: Patch[] = [
   ],
 ];
 
+/**
+ * The V2 re-run (U5 V1 rev 1 ruling M8; after V1 merged, beta 880f3d7): with `U5_SITESET=v2` the trees carry only V2's site,
+ * patched on V1's text (the sites above match the pre-V1 src and are not applied). The arm reads V1's own remote-root
+ * owner (runs.ts remoteAgendaOdds over the Runner's one pool, its joint shape and iceBump, the pool's trap odds for an
+ * advanced card), as step 0's `remoteOwner` did over the count's pool. Run with ARMS=V2.
+ */
+const V2_SITES: Patch[] = [
+  [
+    'ai/evaluate.ts',
+    '        const agenda = runnerRootKinds(state, card)?.upgradeOnly ? 0 : plan().oneAgendaGuess && server.isRemote ? remoteAgendaOdds(state, server, card, 1 / 3) : odds.agenda;',
+    [
+      '        const u5odds = odds;',
+      '        const agenda = U5.u5(',
+      "          'V2',",
+      '          () => (runnerRootKinds(state, card)?.upgradeOnly ? 0 : plan().oneAgendaGuess && server.isRemote ? remoteAgendaOdds(state, server, card, 1 / 3) : u5odds.agenda),',
+      '          { V2: () => (runnerRootKinds(state, card)?.upgradeOnly ? 0 : server.isRemote ? remoteAgendaOdds(state, server, card, trapOdds(state)) : u5odds.agenda) },',
+      '          U5.num',
+      '        );',
+    ].join('\n'),
+  ],
+];
+/** Read when a tree is made: u5-count.ts sets the env from its ARGS (readArgs) after this module loads. */
+const v2Set = () => process.env.U5_SITESET === 'v2';
+
 /** A tree: this checkout's src copied, the one pool written in with its ARM, the sites patched (none for `ctl` and `src`). */
 export function makeU5Tree(root: string, name: string): string {
   const dir = join(root, name);
@@ -122,9 +146,10 @@ export function makeU5Tree(root: string, name: string): string {
   if (!pool.includes(`export const ARM: string = '${name}';`)) throw new Error('u5onepool: ARM line not found');
   writeFileSync(join(dir, 'src/ai/u5onepool.ts'), pool);
   for (const [f, imp] of Object.entries(IMPORTS)) {
+    if (v2Set() && f !== 'ai/evaluate.ts') continue;
     const path = join(dir, 'src', f);
     writeFileSync(path, imp + readFileSync(path, 'utf8'));
   }
-  applyPatches(dir, SITES, `tree ${name}`);
+  applyPatches(dir, v2Set() ? V2_SITES : SITES, `tree ${name}`);
   return dir;
 }
