@@ -49,8 +49,12 @@ describe('untangle U7b: the rez model reads the walk', () => {
   });
 
   // Pin 5 (g1 1141 T19, HQ, Tithe, outermost of 3 with 2 unrezzed further in). Out of the walk's scope (R1): today's
-  // reading stays, and today was right here (judge -913)
-  it('pin 5: unrezzed ice further in keeps today\'s reading, which passes', () => {
+  // reading stays, and today was right here (judge -913). R-D 2c c1 (Corp coordinator's ruling, r-d/2c/corp-ruling-c1-tests.md):
+  // it.fails, owner tracker F168. On 2b pass -87.73 against rez -88.47 (pass, by 0.75); with c1 pass -90.77 against rez
+  // -89.37 (rez, by 1.4). Neither margin is near the judge's game-scale answer, so the pin held by luck; the likely cause
+  // (not verified) is the inner ice's later rez that today's reading does not price (after Tithe the Corp holds 5, under
+  // Brân's 6). Do not re-pin to rez: the judge says pass
+  it.fails('pin 5: unrezzed ice further in keeps today\'s reading, which passes (owner F168)', () => {
     const { state, ice } = pin('pin5-tithe-1141-t19');
     const r = read(state, ice);
     expect(r.reading).toBeUndefined();
