@@ -16,6 +16,31 @@ interface LogFeedProps {
   themeSide?: SideCode;
 }
 
+export type LogCategory = 'all' | 'run' | 'access' | 'damage';
+
+const LOG_CATEGORIES: { id: LogCategory; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'run', label: 'Runs' },
+  { id: 'access', label: 'Access' },
+  { id: 'damage', label: 'Damage' },
+];
+
+/** Viewer-safe log category check: uses typed LogEntry.event first and only reads the viewer's visible wording. */
+export function matchesLogCategory(log: LogEntry, visibleMessage: string, category: LogCategory): boolean {
+  if (category === 'all') return true;
+  if (category === 'damage') {
+    return log.event === 'damage' || /\bflatlined\b/i.test(visibleMessage);
+  }
+  if (category === 'access') {
+    return log.event === 'access' || /\b(accessed|stole|steal|breach|breaching)\b/i.test(visibleMessage);
+  }
+  // 'run'
+  if (log.event === 'access' || log.event === 'rez') return true;
+  return /\b(run|encounter|encounters|subroutine|subroutines|bypassed|passed|jacked out|breaching|attacked server|broke)\b/i.test(
+    visibleMessage,
+  );
+}
+
 /** Matches search query tokens against log text, aliasing "rd" to "R&D" without matching "card". */
 function matchesSearch(message: string, player: string, query: string): boolean {
   const fullText = `${player} ${message}`.toLowerCase();
@@ -41,20 +66,43 @@ export const LogFeed: React.FC<LogFeedProps> = React.memo(({ logs, viewer, class
   const seenCountRef = useRef(logs.length);
   const prevLenRef = useRef(logs.length);
   const [searchQuery, setSearchQuery] = useState('');
+  const [category, setCategory] = useState<LogCategory>('all');
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     seenCountRef.current = logs.length;
   }, [logs.length]);
 
-  const isFiltering = searchQuery.trim().length > 0;
+  const visibleEntries = logs
+    .map((log, index) => ({
+      log,
+      index,
+      message: log.secret?.from === viewer ? log.secret.publicMessage : log.message,
+    }))
+    .filter(entry => Boolean(entry.message));
 
-  const filteredLogs = isFiltering
-    ? logs.filter(log => {
-        const message = log.secret?.from === viewer ? log.secret.publicMessage : log.message;
-        return matchesSearch(message, log.player, searchQuery);
-      })
-    : logs;
+  const categoryCounts: Record<LogCategory, number> = {
+    all: visibleEntries.length,
+    run: 0,
+    access: 0,
+    damage: 0,
+  };
+  for (const entry of visibleEntries) {
+    if (matchesLogCategory(entry.log, entry.message, 'run')) categoryCounts.run += 1;
+    if (matchesLogCategory(entry.log, entry.message, 'access')) categoryCounts.access += 1;
+    if (matchesLogCategory(entry.log, entry.message, 'damage')) categoryCounts.damage += 1;
+  }
+
+  const hasSearch = searchQuery.trim().length > 0;
+  const isFiltering = hasSearch || category !== 'all';
+
+  const filteredEntries = isFiltering
+    ? visibleEntries.filter(
+        entry =>
+          matchesLogCategory(entry.log, entry.message, category) &&
+          (!hasSearch || matchesSearch(entry.message, entry.log.player, searchQuery)),
+      )
+    : visibleEntries;
 
   const pinnedToBottomRef = useRef(true);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -179,27 +227,67 @@ export const LogFeed: React.FC<LogFeedProps> = React.memo(({ logs, viewer, class
         >
           {isCorpTheme
             ? isFiltering
-              ? `${filteredLogs.length} of ${logs.length}`
-              : `${logs.length} events`
+              ? `${filteredEntries.length} of ${visibleEntries.length}`
+              : `${visibleEntries.length} events`
             : isFiltering
-              ? `${filteredLogs.length} OF ${logs.length} EVT`
-              : `PORT:443 // ${logs.length} EVT`}
+              ? `${filteredEntries.length} OF ${visibleEntries.length} EVT`
+              : `PORT:443 // ${visibleEntries.length} EVT`}
         </span>
+      </div>
+
+      {/* Category Filter Chips */}
+      <div
+        data-testid="log-filter-bar"
+        className={`flex items-center gap-1 px-2.5 py-1 border-b shrink-0 overflow-x-auto z-10 ${
+          isCorpTheme ? 'bg-white/[0.015] border-sky-300/15' : 'bg-[#0a101a] border-slate-800/90'
+        }`}
+      >
+        {LOG_CATEGORIES.map(chip => {
+          const active = category === chip.id;
+          const count = categoryCounts[chip.id];
+          return (
+            <button
+              key={chip.id}
+              type="button"
+              data-testid={`log-filter-${chip.id}`}
+              aria-pressed={active}
+              onClick={() => setCategory(chip.id)}
+              className={`px-2 py-0.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                isCorpTheme
+                  ? `text-[10.5px] font-semibold rounded-full ${
+                      active
+                        ? 'bg-sky-500/20 border-sky-400/60 text-sky-100'
+                        : 'bg-white/[0.03] border-sky-300/15 text-slate-400 hover:text-slate-200 hover:border-sky-300/35'
+                    }`
+                  : `text-[10px] font-bold uppercase tracking-wider rounded-[2px] ${
+                      active
+                        ? chip.id === 'damage'
+                          ? 'bg-rose-950/70 border-rose-500/80 text-rose-200'
+                          : 'bg-cyan-950/70 border-cyan-500/80 text-cyan-200'
+                        : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-600'
+                    }`
+              }`}
+            >
+              {chip.label}
+              {chip.id !== 'all' && count > 0 ? ` ${count}` : ''}
+            </button>
+          );
+        })}
       </div>
 
       <div className="relative flex-1 min-h-0 flex flex-col">
         <div ref={listRef} className="flex-1 overflow-y-auto p-2.5 z-10">
           <div ref={contentRef} className="space-y-1.5">
-            {filteredLogs.length === 0 && isFiltering ? (
+            {filteredEntries.length === 0 && isFiltering ? (
               <div className="text-[11px] text-slate-500 italic py-2 text-center">
-                No matching log entries found for "{searchQuery}".
+                {hasSearch
+                  ? `No matching log entries found for "${searchQuery}".`
+                  : `No ${LOG_CATEGORIES.find(c => c.id === category)?.label.toLowerCase()} entries yet.`}
               </div>
             ) : (
               (() => {
                 let lastTurn: number | null = null;
-                return filteredLogs.map((log, index) => {
-                  const message = log.secret?.from === viewer ? log.secret.publicMessage : log.message;
-                  if (!message) return null;
+                return filteredEntries.map(({ log, index, message }) => {
                   const showTurnDivider = log.turnNumber !== lastTurn;
                   lastTurn = log.turnNumber;
                   const isNew = !isFiltering && index >= seenCountRef.current;
@@ -275,10 +363,10 @@ export const LogFeed: React.FC<LogFeedProps> = React.memo(({ logs, viewer, class
             isCorpTheme ? 'font-corp' : 'font-mono'
           }`}
         />
-        {isFiltering && (
+        {hasSearch && (
           <div className="flex items-center gap-2">
             <span className={`text-[10px] font-semibold ${isCorpTheme ? 'text-sky-300 font-corp' : 'text-cyan-400 font-mono'}`}>
-              {filteredLogs.length} {filteredLogs.length === 1 ? (isCorpTheme ? 'match' : 'MATCH') : isCorpTheme ? 'matches' : 'MATCHES'}
+              {filteredEntries.length} {filteredEntries.length === 1 ? (isCorpTheme ? 'match' : 'MATCH') : isCorpTheme ? 'matches' : 'MATCHES'}
             </span>
             <button
               onClick={() => setSearchQuery('')}
@@ -305,25 +393,33 @@ interface LogLineProps {
 
 const LogLine = React.memo(({ player, message, animate = false, isCorpTheme = false }: LogLineProps) => {
   const shouldAnimate = animate && !shouldReduceMotion();
-  const [displayedLength, setDisplayedLength] = useState(() => (shouldAnimate ? 0 : message.length));
+  // Hybrid faction animation: Runner terminal keeps the typewriter + cursor; Corp glass uses crisp CSS slide-fade
+  const useTypewriter = shouldAnimate && !isCorpTheme;
+  const [displayedLength, setDisplayedLength] = useState(() => (useTypewriter ? 0 : message.length));
+  const finishedRef = useRef(!useTypewriter);
 
   useEffect(() => {
-    if (!shouldAnimate || displayedLength >= message.length) return;
+    if (!useTypewriter || finishedRef.current) return;
     const totalLen = message.length;
+    if (totalLen === 0) {
+      finishedRef.current = true;
+      return;
+    }
     const stepMs = Math.max(4, Math.floor(120 / totalLen));
     const timer = setInterval(() => {
       setDisplayedLength(prev => {
         if (prev + 1 >= totalLen) {
           clearInterval(timer);
+          finishedRef.current = true;
           return totalLen;
         }
         return prev + 1;
       });
     }, stepMs);
     return () => clearInterval(timer);
-  }, [shouldAnimate, message.length]);
+  }, [useTypewriter, message.length]);
 
-  const isTyping = shouldAnimate && displayedLength < message.length;
+  const isTyping = useTypewriter && displayedLength < message.length;
   const currentText = isTyping ? message.slice(0, displayedLength) : message;
 
   const colorClass = isCorpTheme
@@ -339,7 +435,11 @@ const LogLine = React.memo(({ player, message, animate = false, isCorpTheme = fa
         : 'text-amber-400 border-amber-800/60 bg-amber-950/40';
 
   return (
-    <div className="leading-snug flex items-start gap-1.5 text-[11.5px] text-slate-300">
+    <div
+      className={`leading-snug flex items-start gap-1.5 text-[11.5px] text-slate-300 ${
+        isCorpTheme && shouldAnimate ? 'corp-log-enter rounded-[5px] px-1 -mx-1 py-0.5' : ''
+      }`}
+    >
       <span
         className={`text-[10px] border shrink-0 ${
           isCorpTheme
@@ -351,7 +451,7 @@ const LogLine = React.memo(({ player, message, animate = false, isCorpTheme = fa
       </span>
       <span className="flex-1">
         <CardNameText text={currentText} nameClassName="text-slate-100 font-medium underline decoration-slate-600/50 underline-offset-2" />
-        {isTyping && !isCorpTheme && (
+        {isTyping && (
           <span className="inline-block w-[6px] h-[11px] bg-cyan-400 ml-0.5 align-middle animate-pulse" aria-hidden="true" />
         )}
       </span>

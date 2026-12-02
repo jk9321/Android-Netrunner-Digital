@@ -260,6 +260,7 @@ const CardFace: React.FC<
         typeSide={def.type_code === 'ice' ? 'ice' : 'breaker'}
         onInspect={onInspect}
         coveredBottom={coveredBottom}
+        notInstalled={notInstalled}
       />
 
       {/* Hover Card Detail Popout (Rendered via Portal to Document Body) */}
@@ -297,9 +298,20 @@ const CardOverlays: React.FC<{
   typeSide?: 'ice' | 'breaker';
   onInspect?: (card: CardInstance) => void;
   coveredBottom?: number;
-}> = ({ card, sideways, tag, actions, status, hidden = false, types = [], typeSide = 'ice', onInspect, coveredBottom = 0 }) => {
+  notInstalled?: boolean;
+}> = ({ card, sideways, tag, actions, status, hidden = false, types = [], typeSide = 'ice', onInspect, coveredBottom = 0, notInstalled = false }) => {
   const gameState = useLiveGameState();
   const mods = gameState && !hidden && status !== 'seen' ? liveCardModifiers(gameState, card) : undefined;
+  const def = !hidden ? cardDef(card) : null;
+  const baseStrength =
+    !mods?.strength &&
+    !notInstalled &&
+    !hidden &&
+    status !== 'seen' &&
+    def?.strength != null &&
+    ((def.type_code === 'ice' && card.isRezzed) || def.type_code === 'program')
+      ? def.strength
+      : null;
   const t = card.tokens;
   const tokens = (t.credit ?? 0) > 0 || (t.virus ?? 0) > 0 || (t.power ?? 0) > 0 || (t.agenda ?? 0) > 0;
   const top = status || card.flipped || tag || card.advancementCounters > 0 || Boolean(mods?.cost);
@@ -369,7 +381,7 @@ const CardOverlays: React.FC<{
       <div className="flex items-end justify-between gap-[0.2em]">
         <div className={`flex gap-[0.2em] ${sideways ? 'flex-row items-end' : 'flex-col items-start'}`}>
           <IceTypeIcons types={types} side={typeSide} row={sideways} />
-          {mods?.strength && (
+          {mods?.strength ? (
             <span
               data-testid="live-strength-badge"
               title={`${mods.strength.onceInstalled ? 'Strength once installed' : 'Strength'}: ${mods.strength.current} (printed ${mods.strength.printed})`}
@@ -382,7 +394,15 @@ const CardOverlays: React.FC<{
               <span>STR {mods.strength.printed}</span><ArrowRight className="w-[0.75em] h-[0.75em] shrink-0 stroke-[2.75] opacity-80" aria-hidden="true" />
               <StatTumbler value={mods.strength.current} />
             </span>
-          )}
+          ) : baseStrength !== null ? (
+            <span
+              data-testid="card-strength-badge"
+              title={`Strength: ${baseStrength}`}
+              className={`${badge} inline-flex items-center bg-slate-950/90 text-slate-200 border-slate-500/80`}
+            >
+              STR {baseStrength}
+            </span>
+          ) : null}
           {/* Quick inspect: always visible on touch screens, shown on hover with a mouse (at any window width) */}
           {onInspect && (
             <button

@@ -310,6 +310,27 @@
   animation: modal-enter 150ms ease-out both;
 }
 
+@keyframes corp-log-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+    background-color: rgba(56, 189, 248, 0.14);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: rgba(56, 189, 248, 0.12);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: transparent;
+  }
+}
+.corp-log-enter {
+  animation: corp-log-enter 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .run-target,
   .run-ice,
@@ -318,6 +339,7 @@
   .tumbler-down,
   .popout-enter,
   .modal-enter,
+  .corp-log-enter,
   .animate-pulse,
   .animate-ping,
   .animate-spin {
@@ -333,6 +355,7 @@
 :root[data-animations='off'] .tumbler-down,
 :root[data-animations='off'] .popout-enter,
 :root[data-animations='off'] .modal-enter,
+:root[data-animations='off'] .corp-log-enter,
 :root[data-animations='off'] .animate-pulse,
 :root[data-animations='off'] .animate-ping,
 :root[data-animations='off'] .animate-spin {

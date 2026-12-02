@@ -11,6 +11,7 @@ import type { IceSubtype } from '../../core/scripts/types';
 import { rezCostOf } from '../../core';
 import { useLiveGameState } from '../liveValues';
 import { AgendaDiamondIcon, Credits } from './CreditIcon';
+import { serverRunPreview } from '../encounterPlan';
 
 /** Card-flip icon representing rezzing (flipping a Corp card faceup). */
 export function RezIcon({ className = 'w-[1.1em] h-[1.1em] shrink-0' }: { className?: string }) {
@@ -155,6 +156,11 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
   // Visual top-to-bottom ice order: outermost always faces the Runner across the center line
   const orderedIce = mirrored ? [...server.ice].reverse() : server.ice;
 
+  const runPreview =
+    activePlayer === 'runner' && onInitiateRun && !isRunTarget && gameState
+      ? serverRunPreview(gameState, server, canCorpPeek)
+      : undefined;
+
   const headerEl = (
     <div className="flex items-center justify-between gap-1 w-full min-w-0 text-[12px] font-corp">
       <span className="font-semibold text-slate-200 flex items-center gap-1 min-w-0" title={server.name}>
@@ -168,7 +174,9 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
             onInitiateRun(server.id);
           }}
           className="px-1.5 py-px text-[11px] font-mono uppercase tracking-wider bg-pink-950/90 text-pink-200 hover:bg-cyber-neonPink hover:text-white rounded-[2px] border border-pink-500 transition-colors flex items-center gap-0.5 font-bold shrink-0"
-          title="Initiate Run on this server"
+          data-tip={runPreview}
+          data-tip-title={runPreview ? `Run ${displayName}` : undefined}
+          title={runPreview ? undefined : 'Initiate Run on this server'}
         >
           <Crosshair className="w-3 h-3" /> Run
         </button>
