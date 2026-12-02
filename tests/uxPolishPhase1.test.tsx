@@ -20,6 +20,7 @@ import { RunnerBoard } from '../src/ui/components/RunnerBoard';
 import { GameHeader } from '../src/ui/components/GameHeader';
 import { runDestinationLabel } from '../src/ui/cardLabels';
 import type { GameController } from '../src/ui/useGameController';
+import { RunFlag, setRunFlag } from '../src/core/engine/flags';
 
 function startedGame(seed = 42): GameState {
   let state = createInitialGameState(deckGameSetup(seed, DEFAULT_CORP_DECK, DEFAULT_RUNNER_DECK));
@@ -279,7 +280,7 @@ describe('Phase 1 tabletop UX polish', () => {
     state = executeAction(state, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'archives' });
 
     const maintenanceState = structuredClone(state);
-    maintenanceState.activeRun!.redirectToHq = true;
+    setRunFlag(maintenanceState.activeRun!, RunFlag.redirectToHq);
     expect(runDestinationLabel(maintenanceState)).toBe('Archives → HQ');
     const phaseHtml = renderToStaticMarkup(<PhaseTracker state={maintenanceState} themeSide="runner" />);
     expect(phaseHtml).toContain('Run · Archives → HQ');
@@ -303,7 +304,7 @@ describe('Phase 1 tabletop UX polish', () => {
     expect(runHtml).toContain('RUN // ARCHIVES → HQ');
 
     const bakerState = structuredClone(state);
-    bakerState.activeRun!.bakerRedirect = true;
+    setRunFlag(bakerState.activeRun!, RunFlag.bakerRedirect);
     expect(runDestinationLabel(bakerState)).toBe('Archives → HQ / R&D?');
     expect(runDestinationLabel(bakerState, { compact: true })).toBe('Archives → HQ/R&D?');
   });

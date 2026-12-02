@@ -3,6 +3,7 @@ import { cardDef, createCardInstance, executeAction, findCardAnywhere, GameState
 import { availableCredits, rezCost } from '../src/core/engine/cardEffects';
 import { markSubroutinesBroken } from '../src/core/engine/ice';
 import { answer, cont, giveCard, installCorpForTest, installIceForTest, installProgramForTest, keepGoing, newGame, passTurn, play, rezForTest, run, scoreForTest, setIdentity, startRunnerTurn, useAbility, toCorp } from './helpers';
+import { RunFlag, runFlag } from '../src/core/engine/flags';
 
 const V = {
   meliesCity: '36026', synchro: '36027', ansel2: '36028', reverb: '36029', sleipnir: '36030', vertigo: '36031',
@@ -58,7 +59,7 @@ describe('Vantage Point Corp identities', () => {
     s = executeAction(s, { type: 'END_TURN', player: 'corp' });
     expect(source(s)).toMatchObject({ cardCode: V.melies, step: 'set' });
     s = choose(s, 'rd');
-    expect(s.corp.meliesServer).toBe('rd');
+    expect(s.corp.secrets?.meliesServer).toBe('rd');
     // The Runner's turn: a successful run on R&D flips it to the matching side
     emptyHQ(s);
     const top = s.corp.rd[0];
@@ -74,7 +75,7 @@ describe('Vantage Point Corp identities', () => {
   it('Méliès U gains 1 when the Runner\'s action phase ends unflipped, and flips back after their discard phase', () => {
     let s = newGame();
     setIdentity(s, 'corp', V.melies);
-    s.corp.meliesServer = 'hq';
+    s.corp.secrets = { meliesServer: 'hq' };
     startRunnerTurn(s);
     s = declineAll(cont(run(s, 'archives'))); // flips (Archives isn't its side: no look)
     expect(s.corp.identity.flipped).toBe(true);
@@ -382,7 +383,7 @@ describe('Vantage Point ice', () => {
     s.runner.clicks = 1;
     s = cont(cont(s)); // encounter, lose the last click, pass
     expect(s.runner.clicks).toBe(0);
-    expect(s.activeRun?.cannotStealOrTrash).toBe(true);
+    expect(runFlag(s, RunFlag.cannotStealOrTrash)).toBe(1);
     s = cont(s);
     expect(s.runner.score).toBe(0);
   });
@@ -762,7 +763,7 @@ describe('Vantage Point upgrades', () => {
     s.runner.rig.hardware.push(Object.assign(createCardInstance(s, '30013'), { isRezzed: true })); // Docklands Pass: +1 HQ access
     s = cont(run(s, 'hq'));
     expect(s.runsThisTurn[0].successful).toBe(false);
-    expect(s.activeRun?.notDeclaredSuccessful).toBe(true);
+    expect(runFlag(s, RunFlag.notDeclaredSuccessful)).toBe(1);
     // Flagship is accessed first (the test helper takes root cards first), then 1 card from HQ;
     // Docklands Pass's second HQ access never happens (rules 7.4.2b)
     expect(prompt(s)).toMatchObject({ kind: 'access_trash', cardInstanceId: flag });

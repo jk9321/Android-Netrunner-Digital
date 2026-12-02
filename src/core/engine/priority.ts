@@ -8,6 +8,7 @@ import { sideName } from './prompts';
 import { abilitySources, abilityUsableFrom, abilityUsedKey } from './actions/ability';
 import { availableCredits, counters, turnFlag } from './cardEffects';
 import { getLegalActions } from './legalActions';
+import { RunFlag, runFlagOf } from './flags';
 
 /**
  * Paid ability windows and priority (rules 9.2.4, 9.2.7).
@@ -157,7 +158,7 @@ export function wantsStop(state: GameState, side: SideCode, pw: PriorityWindow):
  * computer's stop (wantsStop) and the Corp AI's rez window (ai/playout.ts rezCandidates, ai/corp/rez.ts decideRez).
  */
 export function runDestination(run: RunState): string {
-  return run.redirectToHq && run.server === 'archives' ? 'hq' : run.server;
+  return runFlagOf(run, RunFlag.redirectToHq) > 0 && run.server === 'archives' ? 'hq' : run.server;
 }
 
 /**

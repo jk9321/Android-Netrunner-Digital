@@ -17,6 +17,7 @@ import { executeAction } from './engine/gameEngine';
 import { uncommittedChoice } from './engine/uncommitted';
 import { viewFor, newViewIds } from './view';
 import type { GameView, ViewIds } from './view';
+import { migrateState } from './migrateState';
 
 export const TABLE_SIDES: SideCode[] = ['corp', 'runner'];
 
@@ -68,6 +69,8 @@ export class TableCore {
     readonly gameId: string,
     saved?: { moves?: GameAction[]; ids?: Record<SideCode, ViewIds> },
   ) {
+    // A stored room or a saved game may come from an older build: today's shape first (pure, idempotent)
+    start = migrateState(start);
     this.state = start;
     this.moves = saved?.moves ?? [];
     this.committed = viewsOf(start, saved?.ids ?? { corp: newViewIds(), runner: newViewIds() }, gameId);

@@ -57,6 +57,17 @@ export interface EffectSource {
   instanceId: string;
   step: string;
   data?: Record<string, string | number | boolean | string[]>;
+  /** The chosen cards are shuffled into a deck (set-prep run/turn flags): where to and where they may come from. */
+  shuffle?: ShuffleIntent;
+}
+
+/**
+ * A "shuffle cards into R&D or the stack" question, stated by the card (Longevity Serum, Spin Doctor: Archives;
+ * Descent, Sleipnir: HQ or Archives; Sprint, KPI, Next Big Thing: HQ; Touch-ups: Runner cards into the stack).
+ */
+export interface ShuffleIntent {
+  to: 'rd' | 'stack';
+  from: 'archives' | 'hq' | 'hq_or_archives' | 'runner';
 }
 
 /**

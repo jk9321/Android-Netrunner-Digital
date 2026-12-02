@@ -151,7 +151,7 @@ const luminalTransubstantiation: CardScript = {
 const askLongevityShuffle = (ctx: EffectContext) => {
   const cards = archivesCards(ctx.state);
   if (cards.length === 0) return;
-  longevityFlow.cards(ctx, 'shuffle', cardsQuestion('corp', 'Longevity Serum: shuffle up to 3 cards from Archives into R&D.', cards.map(c => c.instanceId), 0, Math.min(3, cards.length)));
+  longevityFlow.cards(ctx, 'shuffle', cardsQuestion('corp', 'Longevity Serum: shuffle up to 3 cards from Archives into R&D.', cards.map(c => c.instanceId), 0, Math.min(3, cards.length), { to: 'rd', from: 'archives' }));
 };
 const longevityFlow = prompts({
   trash: cards((ctx, a) => {
@@ -301,7 +301,7 @@ const spinDoctor: CardScript = {
       resolve: ctx => {
         const cards = archivesCards(ctx.state);
         if (cards.length === 0) return;
-        spinDoctorFlow.cards(ctx, 'shuffle', cardsQuestion('corp', 'Spin Doctor: shuffle up to 2 cards from Archives into R&D.', cards.map(c => c.instanceId), 0, Math.min(2, cards.length)));
+        spinDoctorFlow.cards(ctx, 'shuffle', cardsQuestion('corp', 'Spin Doctor: shuffle up to 2 cards from Archives into R&D.', cards.map(c => c.instanceId), 0, Math.min(2, cards.length), { to: 'rd', from: 'archives' }));
       },
     },
   ],

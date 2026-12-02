@@ -21,17 +21,17 @@ interface FlipCard {
 export const FLIP_CARDS: Readonly<Record<string, FlipCard>> = {
   '35023': { backs: ['Dewi Subrotoputri: Shadow Guide'], frontFlavor: true },
   '35057': { backs: ['Nebula Talent Management: Gemilang Arena'], frontFlavor: true },
-  // Side 1 = HQ, side 2 = R&D, side 3 = Archives (state.corp.meliesServer)
+  // Side 1 = HQ, side 2 = R&D, side 3 = Archives (state.corp.secrets.meliesServer)
   '36036': { backs: ['Méliès U: Tenure Floors', 'Méliès U: Subsurface Labs', 'Méliès U: Disposal Grounds'], backKeywords: 'Department', frontFlavor: false },
 };
 
 const MELIES_BACK = { hq: 0, rd: 1, archives: 2 } as const;
 
-type FaceState = { corp: Pick<GameState['corp'], 'meliesServer'> };
+type FaceState = { corp: Pick<GameState['corp'], 'secrets'> };
 
 /** Which back a flipped card shows (Méliès U: the copy the Corp set; 1.5.2b). */
 function backIndex(card: Pick<CardInstance, 'cardCode'>, state?: FaceState | null): number {
-  if (card.cardCode === '36036') return MELIES_BACK[state?.corp.meliesServer ?? 'hq'];
+  if (card.cardCode === '36036') return MELIES_BACK[state?.corp.secrets?.meliesServer ?? 'hq'];
   return 0;
 }
 

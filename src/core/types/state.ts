@@ -109,6 +109,12 @@ export interface ServerState {
 /** The zone a set-aside card came from (rules 4.8.3). */
 export type SetAsideOrigin = 'hq' | 'rd' | 'archives' | 'stack' | 'heap' | 'grip';
 
+/** Corp choices hidden from the Runner (CorpState.secrets). Each key's visibility rule: CORP_SECRETS (core/view.ts). */
+export interface CorpSecrets {
+  /** Méliès U: the central server named on the side of the identity the Corp secretly set (rules 1.5.2b). */
+  meliesServer?: 'hq' | 'rd' | 'archives';
+}
+
 export interface CorpState {
   credits: number;
   clicks: number;
@@ -129,10 +135,10 @@ export interface CorpState {
   /** Extra clicks for the Corp's next turn (Aggressive Trendsetting). */
   bonusClicksNextTurn?: number;
   /**
-   * Méliès U: the central server named on the copy of the identity the Corp
-   * secretly set (rules 1.5.2b). Hidden from the Runner until the identity flips.
+   * Choices the Corp made in secret (set-prep run/turn flags): one typed key per card, each with its own rule for
+   * when the Runner may see it (CORP_SECRETS in core/view.ts). A new secret choice adds a key here and a rule there.
    */
-  meliesServer?: 'hq' | 'rd' | 'archives';
+  secrets?: CorpSecrets;
   /**
    * Cards the Runner has seen in HQ: revealed (Peer Review, Malapert Data
    * Vault, rules 1.21.3), accessed and left in HQ, or added from a faceup
@@ -229,9 +235,7 @@ export interface EncounterState {
   fullyBroken?: boolean;
   /** Who broke each subroutine, by index: the icebreaker's instance id, or 'other' for a card ability (Hammer, Virtual Service Agent). */
   brokenBy?: Record<number, string>;
-  /** Subroutines on this ice cannot end the run for the rest of this encounter (Banner). */
-  cannotEndRun?: boolean;
-  /** Per-encounter counters and flags for card abilities ("once per encounter": Slap Vandal; Sorocaban Blade). */
+  /** Per-encounter counters and switches for card abilities ("once per encounter": Slap Vandal; Sorocaban Blade; Banner: EncounterFlag in engine/flags.ts). */
   flags?: Record<string, number>;
 }
 
@@ -252,15 +256,12 @@ export interface RunState {
   positionEmpty?: boolean;
   isSuccessful: boolean;
   isJackedOut: boolean;
-  cannotJackOut: boolean;
   /** Instance ids still to be accessed during the breach, in order. */
   accessQueue: string[];
   /** The encounter in progress, if the Runner is encountering ice. */
   encounter: EncounterState | null;
   /** Number of pieces of ice the Runner has passed (jacking out needs at least 1). */
   icePassed: number;
-  /** Set by Ansel 1.0: the Runner cannot steal or trash Corp cards this run. */
-  cannotStealOrTrash: boolean;
   /** Programs to trash when the run ends (e.g. Mayfly after using its ability). */
   trashAtRunEnd: string[];
   /** Cards whose run-scoped effects apply (see CardScript.onRunSuccessful). */
@@ -271,18 +272,12 @@ export interface RunState {
   extraAccesses: number;
   /** Cards accessed so far this run (Zahya). */
   accessedCount: number;
-  /** Did the Runner steal an agenda this run (AMAZE Amusements)? */
-  stoleAgenda: boolean;
-  /** Added to the rez cost of each piece of ice during this run (Tread Lightly). */
-  iceRezCostIncrease: number;
   /** Credits the Runner can spend only during this run, spent before their pool (Overclock). */
   bonusCredits: number;
   /** Persistent cards trashed during this run whose abilities still apply until it ends (AMAZE). */
   persistentIds: string[];
   /** The server each persistent card was in when it was trashed. */
   persistentServers: Record<string, string>;
-  /** Has a subroutine resolved during this run (Ryō "Phoenix" Ōno)? */
-  subroutineResolved: boolean;
   /** Instance ids of the cards accessed this run, and where (Charm Offensive). */
   accessed: { id: string; inArchives: boolean }[];
   /** Has the breach begun? (Breach abilities like Devadatta Drone resolve first.) */
@@ -299,10 +294,6 @@ export interface RunState {
     /** Cards already chosen from the zone (R&D: the next candidate is the topmost card not chosen). */
     chosen: string[];
   };
-  /** The first time the Corp would end this run, it must trash cards from HQ or the run goes on (Shred). */
-  shredArmed: boolean;
-  /** At Archives, the Runner approaches HQ instead (Maintenance Access). */
-  redirectToHq: boolean;
   /** The run event that started this run, if any (Sang Kancil). */
   eventCode: string | null;
   /** Strength added to icebreakers for the rest of the run, by instance id (GAMEDRAGON™ Pro). */
@@ -315,17 +306,9 @@ export interface RunState {
   badPublicityCredits?: number;
   /** Inactive cards whose hosted credits the Runner can spend during this run (Aircheck). */
   creditHosts?: string[];
-  /** The Runner cannot lose or spend credits from their credit pool during this run (Aircheck). */
-  poolLocked?: boolean;
   /** Titles the Runner cannot steal or trash for the rest of this run (Perfect Recall). */
   protectedTitles?: string[];
-  /** Strength added to every piece of ice for the rest of this run (ezaM). */
-  iceStrengthBonus?: number;
-  /** The run reached the Success Phase but could not be declared successful (Flagship, rules 6.8.4a). */
-  notDeclaredSuccessful?: boolean;
-  /** At Archives, the Runner may pay 1 stealth credit to approach HQ or R&D instead (Baker). */
-  bakerRedirect?: boolean;
-  /** Counters and flags for this run (encounters so far, subroutines broken, ice derezzed, card abilities). See runFlag(). */
+  /** Counters and switches for this run (encounters so far, Shred, Maintenance Access, Aircheck, ...): keys in RunFlag (engine/flags.ts), read with runFlag()/runFlagOf(). A new card adds a key there, not a field here. */
   runFlags?: Record<string, number>;
   /**
    * Subroutines pieces of ice gained for the rest of this run, after their

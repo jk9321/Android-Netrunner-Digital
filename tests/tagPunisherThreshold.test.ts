@@ -6,7 +6,7 @@
  * tag), and the tag debt's flat (plan.runnerDebts.tag, 0.3 with no resource installed) is one number for any tag count,
  * so the Runner runs R&D instead (1.57 against 0.30). Main 69f64aa8 made the same pick (1.41 against 1.09): not a
  * regression of R-C2. Owned by F166 (the clock's shape) and the tag debt's re-arm (tag count against a punisher's own
- * threshold: IP Enforcement's X, BOOM!'s 2, Doomscroll's 2). Rule: 1.6.2 (removing a tag is a basic action: click, 2
+ * threshold: IP Enforcement's X, BOOM!'s 2, Doomscroll's 2). Rule: 5.2.7g (removing a tag is a basic action: click, 2
  * credits).
  */
 import { readFileSync } from 'node:fs';

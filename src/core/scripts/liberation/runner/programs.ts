@@ -35,6 +35,7 @@ import { effectTrashableFirst, gainCredits, installableRunnerCards, installRunne
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
 import { returnInstalledToHQ } from '../corp/helpers';
 import { bypassIfStill, hasKeyword, ids, isInstalled, isSelf, onceKey, place, runnerTurn, spendLoad, spikeKey, title, type, yesNo } from './helpers';
+import { EncounterFlag, encounterFlag, setEncounterFlag } from '../../../engine/flags';
 
 /** True while the Runner is encountering ice and can still break (before subroutines fire). */
 function inBreakWindow(state: GameState): boolean {
@@ -75,13 +76,13 @@ export const banner: CardScript = {
         const ice = encounteredIce(state);
         if (!ice || !inBreakWindow(state)) return 'Only while encountering ice, before subroutines fire';
         if (!iceSubtypes(ice, state).includes('barrier')) return 'Banner can only interface with barriers';
-        if (state.activeRun?.encounter?.cannotEndRun) return 'Already used this encounter';
+        if (encounterFlag(state.activeRun?.encounter, EncounterFlag.cannotEndRun) > 0) return 'Already used this encounter';
         return breakerStrength(state, card) >= iceStrength(state, ice) ? null : `Banner needs strength ${iceStrength(state, ice)}`;
       },
       resolve: ({ state }) => {
         const encounter = state.activeRun?.encounter;
         if (!encounter) return;
-        encounter.cannotEndRun = true;
+        setEncounterFlag(encounter, EncounterFlag.cannotEndRun);
         addLog(state, 'runner', 'Subroutines on this barrier cannot end the run this encounter (Banner).');
       },
     },

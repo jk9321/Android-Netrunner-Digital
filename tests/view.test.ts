@@ -153,14 +153,14 @@ describe('Per-player views', () => {
   it('Méliès U: the side set in secret reaches the Runner only once the identity flips (1.5.2b)', () => {
     const s = newGame();
     setIdentity(s, 'corp', MELIES);
-    s.corp.meliesServer = 'rd';
+    s.corp.secrets = { meliesServer: 'rd' };
     s.corp.identity.flipped = false;
     let v = views(s);
-    expect(v.corp.corp.meliesServer).toBe('rd');
-    expect(v.runner.corp.meliesServer).toBeUndefined();
+    expect(v.corp.corp.secrets?.meliesServer).toBe('rd');
+    expect(v.runner.corp.secrets).toBeUndefined();
     s.corp.identity.flipped = true;
     v = views(s);
-    expect(v.runner.corp.meliesServer).toBe('rd');
+    expect(v.runner.corp.secrets?.meliesServer).toBe('rd');
   });
 
   it('a Psi Game: the Runner never sees the Corp\'s bid, the Corp gets no prompt entry, only who the game waits on (10.14.2)', () => {

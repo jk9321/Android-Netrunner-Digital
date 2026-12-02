@@ -4,6 +4,7 @@ import { availableCredits } from '../src/core/engine/cardEffects';
 import { getCardScript } from '../src/core/scripts';
 import { seatCan } from '../src/ui/seatLegality';
 import { answer, cont, giveCard, installCorpForTest, keepGoing, installIceForTest, installProgramForTest, newGame, passTurn, play, rezForTest, run, runnerInstall, setIdentity, startRunnerTurn, useAbility, toCorp } from './helpers';
+import { RunFlag, runFlag } from '../src/core/engine/flags';
 
 const E = {
   ryo: '35001', topan: '35002', charm: '35003', scrounge: '35004', shred: '35005', bling: '35006', gourmand: '35007',
@@ -54,7 +55,7 @@ describe('Elevation Runner identities', () => {
     installIceForTest(s, SG.tithe, 'hq'); // do 1 net damage / gain 1
     s.runner.grip.push(...s.runner.stack.splice(0, 5));
     s = cont(cont(run(s, 'hq'))); // approach, encounter, let both subs fire
-    expect(s.activeRun?.subroutineResolved).toBe(true);
+    expect(runFlag(s, RunFlag.subroutineResolved)).toBe(1);
     const credits = s.runner.credits;
     const hqBefore = s.corp.hq.length;
     s = cont(s); // approach server -> successful

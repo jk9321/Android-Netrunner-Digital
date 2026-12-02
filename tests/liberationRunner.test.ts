@@ -4,6 +4,7 @@ import { breakerStrength, markSubroutinesBroken } from '../src/core/engine/ice';
 import { purgeVirusCounters, removeFromGame } from '../src/core/engine/cardEffects';
 import { dealNetDamage, giveTags, trashInstalledRunnerCard } from '../src/core/engine/damage';
 import { answer, cont, runIntoFirstIce, giveCard, installCorpForTest, installIceForTest, installProgramForTest, keepGoing, newGame, passTurn, play, run, runnerInstall, scoreForTest, setIdentity, startRunnerTurn, useAbility, toCorp } from './helpers';
+import { RunFlag, runFlag } from '../src/core/engine/flags';
 
 const L = {
   strikeFund: '34001', price: '34002', badge: '34003', audrey: '34004', banner: '34005', monkeywrench: '34006', eru: '34007',
@@ -188,13 +189,13 @@ describe('The Automata Initiative: Anarch', () => {
     s.runner.credits = 10;
     s = play(s, 'runner', shred);
     s = choose(s, 'hq');
-    expect(s.activeRun?.shredArmed).toBe(true);
+    expect(runFlag(s, RunFlag.shredArmed)).toBe(1);
     s = cont(s);
     s = useAbility(s, 'runner', banner);
     s = cont(s);
     expect(s.pendingPrompts.some(p => p.side === 'corp')).toBe(false);
     expect(s.activeRun).not.toBeNull();
-    expect(s.activeRun?.shredArmed).toBe(true);
+    expect(runFlag(s, RunFlag.shredArmed)).toBe(1);
   });
 
   it('Monkeywrench gives its host -2 strength and other ice on that server -1', () => {
