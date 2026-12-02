@@ -81,8 +81,10 @@ describe('A: LEO falls through to the other run stoppers when its trash is not w
     return out;
   };
   /**
-   * leoGain (corp/rez.ts, STOPPER_POLICY's trashBioroid step, HQ with no agenda in its root): the board after LEO less the
-   * board let in (the in-run board less runLoss). The tests' precondition: at most -1 (LEO not worth it, by a margin).
+   * A COPY of leoGain (the original: src/ai/corp/rez.ts leoGain, STOPPER_POLICY's trashBioroid step), its no-agenda branch
+   * (HQ holds no agenda in its root here): the board after LEO less the board let in (the in-run board less runLoss). R-D
+   * 2c may not touch src/ai/corp (no test export there); a change to leoGain must be mirrored here. The tests'
+   * precondition: at most -1 (LEO not worth it, by a margin).
    */
   const leoMargin = (s: GameState) =>
     inCorp(s, () => {
