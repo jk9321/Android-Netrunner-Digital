@@ -83,4 +83,13 @@ for (const set of ['people-r0', 'people-new', 'pooled']) {
     ['every kind', () => true],
   ])
     console.log(`coverage miss, ${name}: ${show(diff(L, out, den))}`);
+  // R-C2 Part 3 F6 reading 8: breaker-short boards (the tip's rows carry `short`; the board is the same on both sides)
+  const S = L.filter(p => p.t.short === true);
+  if (S.length) {
+    const drew = S.filter(p => p.pk === 'draw').length;
+    console.log(`breaker-short boards: ${S.length}; the person drew on ${drew} (${((100 * drew) / S.length).toFixed(1)}%)`);
+    console.log(`  our first row a draw: ${show(diff(S, x => x.topKind === 'draw', () => true))}`);
+    console.log(`  our pick a draw: ${show(diff(S, x => x.pickKind === 'draw', () => true))}`);
+    console.log(`  coverage miss, draws: ${show(diff(S, out, p => p.pk === 'draw'))}`);
+  }
 }

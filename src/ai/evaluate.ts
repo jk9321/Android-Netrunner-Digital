@@ -52,6 +52,9 @@ const isEcon = (card: CardInstance) => (cardSynergy(cardDef(card)).gives?.econ ?
  * breaker for an ice type the Runner faces), the chance the next card is an
  * answer, more while the opponent is close to winning or about to score.
  * Each side only looks at its own deck's contents, never its order. Owner of digging for an answer (registry V17).
+ * The Corp's half is read by the Spin Doctor rez-timing rule (corp/rez.ts). The Runner's half is an L-48 debt (R-C2
+ * Part 3 F6, plan.runnerDebts.dig, read in runnerAI.ts scoreMain's draw): it covers for the grip's draw value below the
+ * hand size, which nothing else prices; its deletion lost people's draws.
  */
 export function digValue(state: GameState, side: SideCode): number {
   const odds = (deck: CardInstance[], answers: (c: CardInstance) => boolean) => (deck.length > 0 ? deck.filter(answers).length / deck.length : 0);
