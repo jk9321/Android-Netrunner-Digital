@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   availableCredits,
   boostCostOf,
@@ -106,7 +106,10 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
     lastState: state,
     actions: [],
   });
-  const legal = readOnly || !encounter || !ice ? [] : legalFor(seat, 'runner');
+  const legal = useMemo(
+    () => (readOnly || !encounter || !ice ? [] : legalFor(seat, 'runner')),
+    [readOnly, encounter, ice, seat],
+  );
 
   useEffect(() => {
     const q = batchRef.current;

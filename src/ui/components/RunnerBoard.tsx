@@ -105,7 +105,7 @@ export function RunnerBoard({
         {centerHud && (
           <div
             data-testid="centerline-hud"
-            className="flex-1 min-w-0 flex items-center justify-between gap-2 pl-2 pb-[2px] overflow-hidden"
+            className="flex-1 min-w-0 flex items-center justify-between gap-2 pl-2 -mt-[6px] pb-[2px] h-[34px] overflow-hidden"
           >
             {centerHud}
           </div>
