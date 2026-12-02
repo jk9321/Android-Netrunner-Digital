@@ -246,7 +246,7 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
   const breachKey = breaches && breachMemoKey(e);
   const kept = breachKey !== undefined ? breaches!.get(breachKey) : undefined;
   if (kept !== undefined && e.kind === 'breach' && !e.noSteal && !options.noBreach) breach = kept;
-  else if (e.kind === 'breach' && !e.noSteal && !options.noBreach) {
+  else if (e.kind === 'breach' && !options.noBreach) {
     const id = options.breachAs ?? q.server;
     const gone = new Set(e.gone.map(i => rig[i].instanceId));
     const keep = (list: CardInstance[]) => (gone.size ? list.filter(c => !gone.has(c.instanceId)) : list);
@@ -260,19 +260,22 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
       runner: { ...r, credits: pool, tags: e.tags, clicks: e.clicks, rig: { ...r.rig, programs: keep(r.rig.programs), hardware: keep(r.rig.hardware), resources: keep(r.rig.resources) } },
       corp: { ...state.corp, credits: e.corp, ...(e.up.length ? { servers: rezzedOn(state, e.up) } : {}) },
     };
-    const extra = breachAccesses(state, id);
+    const extra = e.noSteal ? { accesses: 0, cost: 0 } : breachAccesses(state, id);
     // Rev 1 S2: the access reads the end board's purse (the pool and run-only credits the line left, its clicks), so the
     // line's spend is charged once, here in the worth, not again by accessCredits' per-ice subtraction. V3 (Rev 1 S3): the
     // fund apart, the run-only credits that vanish as the run ends and so cost nothing when they pay (runs.ts purseSpend)
     // R-146 (S5): the card credits the line left, in the engine's order: those that vanish with the run join the fund
     // (free, as V3's purse prices the fund), the rest each at its card's counterWorth (cardCredits.ts)
     const purse = { pool, runOnly: e.fund + e.hosted + e.stealth, clicks: e.clicks, ...leftPurse(state, first, e) };
-    breach = serverValue(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }, e.grip) - extra.cost;
+    // R-D 2a commit 3 (R-204 F4, red team S4): an end that cannot steal or trash still breaches (the run is successful,
+    // 6.9.5a-b): what the access does to the Runner (a known trap, a rezzed card's hit, BANGUN), never a gain (min 0), the
+    // breach-access cards' counters not spent on it. Not memoised (breachMemoKey has no noSteal field, red team F2)
+    if (e.noSteal) breach = Math.min(0, serverValue(board, id, options.extraAccesses ?? 0, options.memory, options.wary, { purse, noSteal: true }, e.grip));
+    else breach = serverValue(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }, e.grip) - extra.cost;
     breach += successRiders(state, options);
-    if (breachKey !== undefined) breaches!.set(breachKey, breach);
+    if (breachKey !== undefined && !e.noSteal) breaches!.set(breachKey, breach);
   } else if (e.kind === 'breach') {
-    // R-204: a run with no breach (noBreach) or no steal is still successful (6.9.5a, 6.9.5b): the riders alone. Not
-    // memoised (red team F2: breachMemoKey has no noSteal field, so a plain end on the same key would read riders only)
+    // R-204: a run with no breach (noBreach) is still successful (6.9.5a, 6.9.5b): the riders alone
     breach = successRiders(state, options);
   }
   // Credits: the pool (from the walk's start, `pool0`: the pool less what is kept back for the unknown ice) and the unknown

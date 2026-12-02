@@ -11,7 +11,8 @@ import { createAgent } from '../src/ai'; // the walk's gathering is registered b
 import { GameAction, GameState, actingSide, activePrompt, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
 import { availableCredits } from '../src/core/engine/cardEffects';
 import { accessSteal, accessTrash, serverValue, type BreachPurse } from '../src/ai/runs';
-import { accessPurse } from '../src/ai/runner/walkWorth';
+import { accessPurse, endParts, outsidePrice, type EndBoard } from '../src/ai/runner/walkWorth';
+import { gatherRun } from '../src/ai/runner/walkView';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
@@ -272,5 +273,60 @@ describe('M1: accessPurse is the engine\'s credits at the access', () => {
     const p = accessPurse(s);
     expect(p).toEqual({ pool: availableCredits(s, 'runner'), runOnly: 0, fund: 0, clicks: s.runner.clicks, keptRates: [] });
     expect(p.pool).toBe(s.runner.credits);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ commit 3
+describe('R-204 F4, red team S4: a walk end that cannot steal or trash (BreachRest.noSteal) prices what the access does', () => {
+  const URTICA = '30045'; // Urtica Cipher: 2 net damage plus 1 per advancement when accessed
+  const noSteal = (s: GameState, server: string, p: BreachPurse) => inDecision(s, 'runner', () => serverValue(s, server, 0, undefined, false, { purse: p, noSteal: true }));
+
+  it('a known trap in the root: below 0 (the normal end does not run into it: 0)', () => {
+    const s = bare(5, 2);
+    installCorpForTest(s, URTICA, 'remote-1');
+    s.corp.servers['remote-1'].root[0].runnerKnows = true;
+    s.corp.servers['remote-1'].root[0].advancementCounters = 1;
+    expect(noSteal(s, 'remote-1', purse(5, 2))).toBeLessThan(0);
+    expect(value(s, 'remote-1', purse(5, 2))).toBe(0);
+  });
+
+  it('an unseen root card: no asset term and no steal, so no gain (the normal end prices both)', () => {
+    const s = bare(5, 2);
+    installCorpForTest(s, OFFWORLD, 'remote-1');
+    expect(noSteal(s, 'remote-1', purse(5, 2))).toBeLessThanOrEqual(0);
+    expect(value(s, 'remote-1', purse(5, 2))).toBeGreaterThan(0);
+  });
+
+  it('a known agenda, a trashable asset and the centrals: worth nothing', () => {
+    const s = bare(5, 2);
+    installCorpForTest(s, OFFWORLD, 'remote-1');
+    installCorpForTest(s, REGOLITH, 'remote-1', true);
+    s.corp.servers['remote-1'].root[0].runnerKnows = true;
+    s.corp.servers['remote-1'].root[1].tokens = { credit: 15 };
+    expect(noSteal(s, 'remote-1', purse(5, 2))).toBe(0);
+    for (const server of ['hq', 'rd', 'archives']) expect(noSteal(s, server, purse(5, 2)), server).toBeLessThanOrEqual(0);
+  });
+
+  it('the walk\'s noSteal end (endParts) into the known trap: its breach part is below 0; the plain end\'s is 0', () => {
+    const s = bare(5, 4);
+    installCorpForTest(s, URTICA, 'remote-1');
+    s.corp.servers['remote-1'].root[0].runnerKnows = true;
+    const breachOf = (noSteal: boolean) =>
+      inDecision(s, 'runner', () => {
+        const q = gatherRun(s, 'remote-1', {});
+        if (typeof q === 'string') throw new Error(q);
+        const e: EndBoard = { kind: 'breach', pool: 5, clicks: 3, fund: 0, hosted: 0, stealth: 0, grip: s.runner.grip.length, damage: 0, core: 0, discard: 0, tags: 0, virus: [], power: [], gone: [], bounced: [], noSteal, labels: [], corp: s.corp.credits, up: [] };
+        return endParts(s, q, {}, outsidePrice(s, q, {}), 5, e).breach;
+      });
+    expect(breachOf(true)).toBeLessThan(0);
+    expect(breachOf(false)).toBe(0);
+  });
+
+  it('BANGUN still hits on a faceup agenda the Runner cannot steal', () => {
+    const s = bare(5, 2);
+    s.corp.identity = { ...s.corp.identity, cardCode: BANGUN };
+    installCorpForTest(s, OFFWORLD, 'remote-1');
+    s.corp.servers['remote-1'].root[0].faceUp = true;
+    expect(noSteal(s, 'remote-1', purse(5, 2))).toBeLessThan(0);
   });
 });

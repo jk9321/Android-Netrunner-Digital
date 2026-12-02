@@ -1184,7 +1184,7 @@ const iceBump = (base: number, server: { ice: CardInstance[] }) => Math.min(0.9,
  * trap costs what it does there, and an unseen place costs the unseen trap
  * price (`traps`: centralTraps, R-181).
  */
-function rdWorth(state: GameState, accesses: number, odds: number, central: number, from = 0, grip = state.runner.grip.length, traps?: CentralTraps, purse?: BreachPurse): number {
+function rdWorth(state: GameState, accesses: number, odds: number, central: number, from = 0, grip = state.runner.grip.length, traps?: CentralTraps, purse?: BreachPurse, noSteal = false): number {
   // B4a 7(b): a card seen before a shuffle is in R&D at 1 / n0 a place, not where an exact mark is. B4d (a): the engine's
   // marks for R&D's odds (rdOddsMarks: a placed mark that may have left prices as unseen, a share keeps its odds)
   const marks = rdOddsMarks(state);
@@ -1198,7 +1198,7 @@ function rdWorth(state: GameState, accesses: number, odds: number, central: numb
       seen += share;
       const def = getCardDefinition(e.code);
       // R-D 2a (R-205): a marked agenda through the steal's owner, its additional cost on the purse (rules 1.16.10a-b)
-      if (def.type_code === 'agenda') value += share * accessSteal(state, 'rd', { instanceId: e.id ?? '', cardCode: e.code } as CardInstance, stealWorth(state, def.agenda_points ?? 1, DENY.central), knownStealHit(state, e.code, grip), purse).net;
+      if (def.type_code === 'agenda') value += noSteal ? 0 : share * accessSteal(state, 'rd', { instanceId: e.id ?? '', cardCode: e.code } as CardInstance, stealWorth(state, def.agenda_points ?? 1, DENY.central), knownStealHit(state, e.code, grip), purse).net;
       // R-181: a remembered trap at this place costs its share of what it does here (Byte! seen on top)
       else if (traps) value -= share * traps.known(e.code);
     }
@@ -1314,6 +1314,12 @@ export interface BreachRest {
   under?: { root: Set<string>; zoneLeft: number; chosen: Set<string> };
   /** R-C1 W2 (Rev 1 S2): the walk's end board's purse at the access, read in place of accessCredits and accessClicks. */
   purse?: BreachPurse;
+  /**
+   * R-D 2a commit 3 (R-204 F4, red team S4): the walk's end that cannot steal or trash (its row 19, "the Runner cannot
+   * steal or trash"): every steal and trash worth 0, an unseen root card's asset term 0, a known trap priced by what it does
+   * (the access still happens), the rezzed cards' hits and BANGUN's kept (runner/walkWorth.ts endParts: min(0, that)).
+   */
+  noSteal?: boolean;
 }
 
 /**
@@ -1557,22 +1563,24 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   const { points } = unseenAgendas(state);
   const under = rest?.under;
   const purse = rest?.purse;
-  const central = unseenSteal(state, serverId, stealWorth(state, points, DENY.central), purse, grip);
+  const noSteal = !!rest?.noSteal;
+  const central = noSteal ? 0 : unseenSteal(state, serverId, stealWorth(state, points, DENY.central), purse, grip);
   let value = 0;
   if (serverId === 'rd') {
     // In a breach: the cards left to the random access limit, from below the ones already chosen (a count only)
     const traps = centralTraps(state, 'rd', grip, wary, purse);
-    value = under ? rdWorth(state, under.zoneLeft, odds, central, state.corp.rd.filter(c => under.chosen.has(c.instanceId)).length, grip, traps, purse) : rdWorth(state, 1 + extraAccesses, odds, central, 0, grip, traps, purse);
+    value = under ? rdWorth(state, under.zoneLeft, odds, central, state.corp.rd.filter(c => under.chosen.has(c.instanceId)).length, grip, traps, purse, noSteal) : rdWorth(state, 1 + extraAccesses, odds, central, 0, grip, traps, purse, noSteal);
   }
   else if (serverId === 'hq') {
     const unchosen = under ? state.corp.hq.filter(c => !under.chosen.has(c.instanceId)).length : state.corp.hq.length;
     const accesses = under ? under.zoneLeft : 1 + extraAccesses;
     // R-181: each access less what a trap there would do (centralTraps), outside the hqRepeat debt's factor (red team M6)
     const traps = unchosen === 0 ? 0 : centralTraps(state, 'hq', grip, wary, purse).hq();
-    value = unchosen === 0 ? 0 : Math.min(accesses, unchosen) * (hqAgendaWorth(state, odds, central, grip, purse) * (plan().runnerDebts.hqRepeat ? 0.5 ** repeat : 1) - traps);
+    const steals = noSteal ? 0 : hqAgendaWorth(state, odds, central, grip, purse);
+    value = unchosen === 0 ? 0 : Math.min(accesses, unchosen) * (steals * (plan().runnerDebts.hqRepeat ? 0.5 ** repeat : 1) - traps);
   }
   else if (serverId === 'archives') {
-    if (repeat > 0) return 0;
+    if (repeat > 0 || noSteal) return 0;
     const faceUp = state.corp.archives.faceUp.filter(c => cardDef(c).type_code === 'agenda' && !under?.chosen.has(c.instanceId));
     // plan.archivesChosen (Jeff, bug report #5): facedown cards are ones the Corp chose to put there (discards,
     // Hansei Review); a Corp rarely chooses an agenda, with or without ice there
@@ -1595,6 +1603,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   let board = state;
   const trashes: CardInstance[] = [];
   const steal = (card: CardInstance, worth: number, hit: number): number => {
+    if (noSteal) return 0;
     const taken = accessSteal(at ? board : state, serverId, card, worth, hit, at);
     if (at && taken.after && taken.after !== at) {
       at = taken.after;
@@ -1620,13 +1629,19 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
     // pool counts it, so a reader without the Runner AI's map (a Corp model of the Runner, a test) never prices a known
     // card as unknown while the pool has taken it out
     if (!card.isRezzed && (memory?.has(card.instanceId) || !hiddenFromRunner(card))) {
-      // Seen it: only worth coming back to trash it, and never into a known trap
-      if (accessTrap(card.cardCode)) return 0;
+      // Seen it: only worth coming back to trash it, and never into a known trap. R-D 2a (S4): on an end that cannot steal
+      // or trash the access is already made, so the trap is priced by what it does
+      if (accessTrap(card.cardCode)) {
+        if (!noSteal) return 0;
+        value -= trapCost(state, card.cardCode, card.advancementCounters, 'remote', grip, purse);
+        continue;
+      }
       // An agenda left behind (its additional cost to steal unpaid, Méliès City Luxury Line): back for it when it can pay
       if (cardDef(card).type_code === 'agenda') {
         value += steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, DENY.remote), knownStealHit(state, card.cardCode, grip));
         continue;
       }
+      if (noSteal) continue;
       if (purse) trashes.push(card);
       else value += trashNet(state, card, serverId);
     } else if (!card.isRezzed) {
@@ -1636,13 +1651,14 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       const trapShare = runnerRootKinds(state, card)?.upgradeOnly ? 0 : Math.min(1 - agenda, trap);
       // plan.oneAgendaGuess: the points of the agendas still unseen, as the board counts them (not the whole decklist's)
       const hiddenPoints = plan().oneAgendaGuess ? hiddenCardOdds(state).agendaPoints : points;
-      value += agenda * unseenSteal(state, serverId, stealWorth(state, hiddenPoints, card.advancementCounters > 0 ? DENY.remote : DENY.central), purse, grip) - trapShare * trapHit(state, card.advancementCounters, grip, purse) + (1 - agenda - trapShare) * 1;
+      const steal = noSteal ? 0 : unseenSteal(state, serverId, stealWorth(state, hiddenPoints, card.advancementCounters > 0 ? DENY.remote : DENY.central), purse, grip);
+      value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse) + (noSteal ? 0 : 1 - agenda - trapShare);
     } else {
       // R-181 (red team S2): a rezzed card that hurts on access (Angelique Garza Correa: 2 meat if the Corp pays 2) costs
       // what it does (trapCost; it is public). Its trash is offered only after its damage (7.3.4), so none after a flatline
       // (10.4.4)
       value -= trapCost(state, card.cardCode, card.advancementCounters, 'rezzed', grip, purse);
-      if (accessDamage(state, card.cardCode, card.advancementCounters, 'rezzed') > grip) continue;
+      if (accessDamage(state, card.cardCode, card.advancementCounters, 'rezzed') > grip || noSteal) continue;
       if (purse) trashes.push(card);
       else value += trashNet(state, card, serverId);
     }
