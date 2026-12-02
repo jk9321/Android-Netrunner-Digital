@@ -207,8 +207,12 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
 
   // D4 #53 #76 under the order (c0-rulings 15:50Z (6)): the guard held for the ranking; the order installs the asset in
   // remote-5 again, the original D4 mistake (the reservation, owed by Stage D)
-  // Passes since V-B B3 (the asset formulas at the measured risk, ruling 5, which named this pin as one that may turn over)
-  it('Stage C, D4 #53 #76: no asset is installed in remote-5 under the new core', { timeout: T }, () => {
+  // Passed from V-B B3 (the asset formulas at the measured risk, ruling 5, which named this pin as one that may turn over)
+  // to R-C2 Part 3 F6, which turns it over through the reply: with the dig terms gone the reply Runner plays the Corp's
+  // GAIN_CREDIT line harder (its look-ahead value 13.30 -> 9.92) than the install's (11.07 -> 10.27), so Balanced Coverage
+  // goes to remote-5 again (by 0.35). The Corp's own ranking (planner off) installed it there on both. Known-failing again,
+  // the D4 mistake owed by the reservation (Stage D)
+  it.fails('Stage C, D4 #53 #76: no asset is installed in remote-5 under the new core (known-failing again since R-C2 Part 3 F6)', { timeout: T }, () => {
     const { s } = at(53, 76);
     const a = decide(s) as Install;
     const card = a.cardInstanceId ? s.corp.hq.find(c => c.instanceId === a.cardInstanceId) : undefined;
