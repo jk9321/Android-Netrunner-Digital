@@ -16,10 +16,9 @@
  *                        the rest) hold no value that reads serverValue/runScore (red team finding 3: none imports them).
  *   turnPlanner.ts planTurn  the line a planner keeps (its plan memory) is marked when the decision that chose it had a
  *                        fire; a later decision that plays the line's next step from the memory reads it (a carried fire).
- *   runnerAI.ts rankMainActions  savingFor and digForBreakers (written at the ranking from saveUpTarget's serverValue and
- *                        runScore) are marked when a fire happened while they were worked out; chooseOffTurn's
- *                        offTurnRank reads them through scoreMain at a later decision (a carried fire; since B2 on beta,
- *                        246b7b2, a first difference whose only fire is such a read is listed apart by the sum).
+ *   runnerAI.ts          savingFor and digForBreakers, the fields a ranking left for the off-turn ranking, were hooked
+ *                        here until R-C2 Part 3 deleted them (F4, F6): the Runner carries no such field now, so nothing
+ *                        is hooked (the scripts' __tfHeld and __tfHeldRead are never called).
  *   oracle.ts playedOut  is filled only with plan.oracle.safestRemote on (off in the batch and NRDB pools): not hooked, named.
  *
  * LOOK (every tree): the Runner planner's playouts (turnPlanner planTurn's `playout` call) are counted as look-ahead, so a
@@ -49,9 +48,6 @@ export const CARRY: Patch[] = [
     `  if (next && next.key === key && ranked.some(r => r.score > -Infinity && sameAction(r.action, next.action))) {\n    memory.line.shift();\n    ${G}.__tfPlanHit?.(memory);\n    return next.action;\n  }\n  memory.line = [];\n  ${G}.__tfPlanSet?.(memory, false);`,
   ],
   ['ai/turnPlanner.ts', `    memory.line = best.line;\n    return best.action;`, `    memory.line = best.line;\n    ${G}.__tfPlanSet?.(memory, true);\n    return best.action;`],
-  ['ai/runnerAI.ts', `    // Nowhere worth running and breakers missing: dig for them\n`, `    const __tf0 = ${G}.__tfCount?.();\n    // Nowhere worth running and breakers missing: dig for them\n`],
-  ['ai/runnerAI.ts', `    this.savingFor = this.synergy ? saveUpTarget(state, this.memory) : null;`, `    this.savingFor = this.synergy ? saveUpTarget(state, this.memory) : null;\n    ${G}.__tfHeld?.(this, __tf0);`],
-  ['ai/runnerAI.ts', `  private offTurnRank(state: GameState): ScoredAction[] {\n`, `  private offTurnRank(state: GameState): ScoredAction[] {\n    ${G}.__tfHeldRead?.(this);\n`],
 ];
 
 export const LOOK: Patch[] = [
