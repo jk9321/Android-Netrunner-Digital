@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, createCardInstance, createInitialGameState, executeAction, findCardAnywhere, rezCostOf } from '../src/core';
 import { HeuristicRunnerAI, createAgent } from '../src/ai';
-import { BLOCK, bestBreakPlan, breachAccesses, icePrice, isTrap, runRestWorth, serverValue, subroutineCost, tagCost, tankDamage, trapDamageMax, trapHit, unrezzedDamageRisk } from '../src/ai/runs';
+import { BLOCK, bestBreakPlan, breachAccesses, icePrice, isTrap, runRestWorth, serverValue, subroutineCost, tagCost, tankDamage, trapHit, unrezzedDamageRisk } from '../src/ai/runs';
 import { runRank } from './helpers/pricing';
 import { runLine } from '../src/ai/runner/runLine';
 import { GameRunner } from '../src/ai/playout';
@@ -670,7 +670,6 @@ describe('an unknown installed card priced as the traps still unseen (rules 10.4
   it('Byte! with the Corp able to pay 4 is 3 net damage, a flatline on 2 cards', () => {
     const s = withOnly(BYTE, 5, 2);
     expect(accessDamage(s, BYTE, 0)).toBe(3);
-    expect(trapDamageMax(s, 0)).toBe(3);
     expect(asSide('runner', () => trapHit(s, 0, 2))).toBe(asSide('runner', () => damageWorth(s, 3, false, 2)));
     expect(asSide('runner', () => trapHit(s, 0, 2))).toBeGreaterThan(asSide('runner', () => damageWorth(s, 2, false, 2)));
   });
@@ -679,11 +678,11 @@ describe('an unknown installed card priced as the traps still unseen (rules 10.4
     expect(accessDamage(s, BYTE, 0)).toBe(0);
     expect(asSide('runner', () => trapHit(s, 0, 2))).toBe(0);
   });
+  // R-C2 Part 3 (F1) deleted trapDamageMax (needsBiggerHand's input, its only reader); Urtica Cipher's access damage, 2 plus
+  // its counters, stays pinned on accessDamage
   it('an advanced card can only be a trap that can be advanced: Urtica Cipher, 2 plus its counters', () => {
     const s = withOnly(BYTE, 5, 3);
-    s.corp.rd[1] = createCardInstance(s, URTICA);
-    expect(trapDamageMax(s, 2)).toBe(4);
-    expect(trapDamageMax(s, 0)).toBe(3);
+    expect(accessDamage(s, URTICA, 2)).toBe(4);
   });
 });
 

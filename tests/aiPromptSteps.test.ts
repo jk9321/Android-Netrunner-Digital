@@ -64,7 +64,8 @@ describe('AI prompt answers name real steps', () => {
     // 20, not 25, since R-C1 CP2 O deleted the Runner's quiet card answers (Strike Fund, Meeting of Minds and others): 22 pairs left.
     // 13, untangle U-M commit 1 (the Corp's quiet blocks: Salvo, Lycian, Warm Reception, Janaína, Lightning Laboratory,
     // Caveat Emptor, Perfect Recall): 15 pairs left
-    expect(pairs.length).toBeGreaterThanOrEqual(13);
+    // 12, R-C2 Part 3 F3 (Jeff's Sourdough rules: Read-Write Share's host pick A5, Methuselah's feed A15)
+    expect(pairs.length).toBeGreaterThanOrEqual(12);
     expect(pairs).toContainEqual(expect.objectContaining({ code: '34050', step: 'type' }));
     expect(pairs).toContainEqual(expect.objectContaining({ code: '35055', step: 'hide' }));
     // an entry's answer (B3 commit 1)

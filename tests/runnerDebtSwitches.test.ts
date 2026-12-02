@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activePrompt, GameState, Prompt } from '../src/core';
+import { activePrompt, GameState } from '../src/core';
 import { createAgent } from '../src/ai';
 import { answerPrompt } from '../src/ai/prompts';
 import { CARDS } from '../src/ai/cards';
@@ -13,7 +13,8 @@ import { answer, installCorpForTest, installIceForTest, installProgramForTest, n
  * L-48), and Tāo's floor, has an off switch, its deletion arm: on in play (today's play), off in a learned round's
  * training batches. Each pin here shows the switch exists, is on by default, and that off takes the override out.
  */
-const NAMES = ['mulliganRule', 'taoFloor', 'shareHostPick', 'fullShareShuffle', 'methuselahFeed'] as const;
+// R-C2 Part 3 (F3, Jeff's Sourdough rules, 2026-12-01 12:38Z) deleted shareHostPick (A5) and methuselahFeed (A15)
+const NAMES = ['mulliganRule', 'taoFloor', 'fullShareShuffle'] as const;
 /** I83's own key in the same object (rev 1 F8, its pins in I83's tests). */
 const ALL = ['hqRepeat', ...NAMES] as const;
 const off = <T>(name: (typeof NAMES)[number], fn: () => T): T => withPricing({ plan: planWith(plan(), [`runnerDebts.${name}`]) }, fn);
@@ -40,13 +41,10 @@ describe('R-C1 CP2 O rev 1c: the Runner debt switches', () => {
     expect(off('fullShareShuffle', () => uses(structuredClone(s)))).toBe(false);
   });
 
-  it('shareHostPick and methuselahFeed off: the entries give no answer, so the chain decides (A5, A15)', () => {
-    const s = newGame();
-    const prompt = (step: string) => ({ kind: 'effect_cards', side: 'runner', source: { cardCode: '', instanceId: '', step }, candidateIds: [s.runner.grip[0].instanceId], min: 1, max: 1 }) as unknown as Prompt;
-    const ask = (code: string, step: string) => CARDS[code]!.promptAnswer!({ state: s, side: 'runner', prompt: prompt(step), synergy: true } as never);
-    expect(ask(RWS, 'host')).toBeDefined();
-    expect(off('shareHostPick', () => ask(RWS, 'host'))).toBeUndefined();
-    expect(off('methuselahFeed', () => ask(METHUSELAH, 'trash'))).toBeUndefined();
+  it('A5 and A15 deleted (R-C2 Part 3 F3): Read-Write Share and Methuselah have no prompt answer of their own, so the chain decides', () => {
+    expect(CARDS[RWS]!.promptAnswer).toBeUndefined();
+    expect(CARDS[METHUSELAH]!.promptAnswer).toBeUndefined();
+    expect('shareHostPick' in tuning.plan.runnerDebts || 'methuselahFeed' in tuning.plan.runnerDebts).toBe(false);
   });
 
   it('taoFloor off: the swap weighs each server by its run worth alone (no 0.3 floor), so it picks another pair', () => {

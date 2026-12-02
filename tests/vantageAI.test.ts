@@ -142,6 +142,9 @@ describe('AI with Vantage Point cards', () => {
     throw new Error('no Rotary prompt');
   });
 
+  // R-C2 Part 3 (F3, Jeff 2026-12-01 12:38Z) deleted Methuselah's own feed rule (A15): the deciding Runner's answer chain
+  // (its honest view, as it plays) answers. Jeff's Sourdough behaviour holds there: a live Touchstone is not fed, a dead
+  // second Methuselah is. The bare chain on the true state (answerPrompt with no agent) would feed the Touchstone in both.
   it('Methuselah: feeds it only a copy of installed hardware, never a card it still wants (Jeff, Sourdough)', () => {
     let s = newGame();
     startRunnerTurn(s);
@@ -150,7 +153,7 @@ describe('AI with Vantage Point cards', () => {
     s.runner.credits = 10;
     giveCard(s, 'runner', '36021');
     s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
-    let a = answerPrompt(s, 'runner');
+    let a = createAgent('runner', 'normal').chooseAction(structuredClone(s));
     expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && a.choice.cardInstanceIds).toEqual([]);
     s = newGame();
     startRunnerTurn(s);
@@ -159,7 +162,7 @@ describe('AI with Vantage Point cards', () => {
     giveCard(s, 'runner', '36021');
     const copy = giveCard(s, 'runner', V.methuselah);
     s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
-    a = answerPrompt(s, 'runner');
+    a = createAgent('runner', 'normal').chooseAction(structuredClone(s));
     expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && a.choice.cardInstanceIds).toEqual([copy]);
   });
 
