@@ -315,7 +315,7 @@ describe('Phase 1 tabletop UX polish', () => {
     const seat = table.seatFor('runner');
     const centerHud = (
       <>
-        <ScoreBoard corpScore={state.corp.score} runnerScore={state.runner.score} themeSide="runner" compact />
+        <ScoreBoard corpScore={state.corp.score} runnerScore={state.runner.score} themeSide="runner" centerline />
         <PhaseTracker state={state} themeSide="runner" expanded />
       </>
     );

@@ -24,7 +24,7 @@ describe('Encounter panel', () => {
       disabled: /\sdisabled=""/.test(m[1]),
       text: m[2].replace(/<[^>]+>/g, ''),
     }));
-    const breaks = labels.filter(l => /Break|Broken/.test(l.text));
+    const breaks = labels.filter(l => /^(Break \d|Broken \d)/.test(l.text));
     expect(breaks.map(b => b.text.split(' (')[0])).toEqual(['Broken 1', 'Break 2', 'Break 3']);
     expect(breaks.map(b => b.disabled)).toEqual([true, false, false]);
   });
