@@ -6,6 +6,8 @@ import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, de
 import type { RunOptions } from '../runs';
 import { extraAccessWorth, tagCost } from '../runs';
 import { tuning } from '../synergy';
+import { withPricing } from '../pricing';
+import { serverHold } from '../corp/hold';
 import { cardTag, onBoard } from '../evaluate';
 import { badPublicityWorth } from '../prompts';
 import type { GameState } from '../../core';
@@ -154,7 +156,10 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
       const stealth = deckCount(state, 'runner', c => /stealth/i.test(cardDef(c).keywords ?? '')) > 0;
       // Pricing the ice can price the rig (a subroutine that trashes a card), which comes back here: count each rezzed ice as 2 then
       const ice = (id: string) => (state.corp.servers[id]?.ice ?? []).reduce((n, c) => n + (!c.isRezzed ? 1 : pricingIce() ? 2 : Math.min(4, priceIce(state, c))), 0);
-      const saved = Math.max(0, Math.min(4, Math.max(ice('hq'), ice('rd'))) - ice('archives'));
+      // U9 arm B (never merged): the walk's need for a run on each server (serverHold 'runnerTurn') instead of priceIce's
+      // sum; inside ice pricing (a value loop) the old count
+      const need = (id: string) => (pricingIce() ? ice(id) : withPricing({ pricingIce: true }, () => Math.min(1e6, serverHold(state, id, { when: 'runnerTurn' }).need)));
+      const saved = Math.max(0, Math.min(4, Math.max(need('hq'), need('rd'))) - need('archives'));
       return perTurn(state, (stealth ? 0.5 : 0.1) * (saved + accessWorth(state, 'any')), 'runner');
     },
     // R-C1 CP2 O (R-166): its `baker` rider was read by nothing; deleted, the redirect's held line for an ability run is R-174's
