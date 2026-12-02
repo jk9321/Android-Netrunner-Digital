@@ -6,7 +6,7 @@ import { getCardScript } from '../scripts';
 import { iceAtPosition, illegal } from './helpers';
 import { sideName } from './prompts';
 import { abilitySources, abilityUsableFrom, abilityUsedKey } from './actions/ability';
-import { availableCredits, counters, turnFlag } from './cardEffects';
+import { advancementRequirement, availableCredits, counters, turnFlag } from './cardEffects';
 import { getLegalActions } from './legalActions';
 import { RunFlag, runFlagOf } from './flags';
 
@@ -212,7 +212,7 @@ function turnStartOptionsAI(state: GameState): boolean {
     for (const card of server.root) {
       const def = cardDef(card);
       if (def.type_code === 'agenda') {
-        if (card.advancementCounters >= (def.advancement_cost ?? 0)) return true;
+        if (card.advancementCounters >= advancementRequirement(state, card)) return true;
       } else if (!card.isRezzed) {
         return true;
       }

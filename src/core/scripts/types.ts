@@ -31,6 +31,11 @@ export interface CardScript {
    * asks under any other step is a bug, which the engine fuzzer checks after every action.
    */
   promptSteps?: readonly string[];
+  /**
+   * Change to this agenda's own advancement requirement (Ontological Dependence, Freedom of Information): active even
+   * while the card is inactive (rules 9.1.8e). Read through advancementRequirement() (engine/cardEffects.ts).
+   */
+  advancementRequirement?(state: GameState, self: Card): number;
   /** A stub the set scaffold wrote (scripts/new-set.ts): tests/cardCoverage.test.ts fails while any remain. */
   unfinished?: true;
   /**
@@ -129,6 +134,8 @@ export interface CardScript {
   heapTriggers?: TriggerHandlers;
   /** Abilities still apply for the rest of the run if this is trashed while accessed (AMAZE Amusements). */
   persistent?: boolean;
+  /** Hosted on ice, the host cannot gain abilities and loses all but its printed subroutines (Hush; engine/lostAbilities.ts). */
+  hostLosesAbilities?: boolean;
   /** Runner program that must be installed on a piece of ice (Botulus, Tranquilizer). */
   installsOnIce?: boolean;
   /** Extra play restriction checked before a Runner card is installed. Return a reason to forbid. */
@@ -309,6 +316,12 @@ export type PaymentPurpose =
   | { kind: 'other' };
 
 export interface CardModifiers {
+  /** Identity: change to the score its side needs to win (Issuaq Adaptics: -1 per hosted power counter; rules 1.17.2). */
+  pointsToWin?(state: GameState, self: Card): number;
+  /** +allotted clicks for each of the controller's turns while active (Basilar Synthgland 2KVJ; rules 1.11.2). */
+  allottedClicks?: number;
+  /** Change to the Runner's maximum hand size while active, from a Corp card (Dr. Vientiane Keeling). */
+  runnerHandSize?(state: GameState, self: Card): number;
   /** +memory units while active (Runner hardware). */
   memory?: number;
   /** +maximum hand size for the controller while active (a function when it depends on the game: Hackerspace). */

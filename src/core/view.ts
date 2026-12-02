@@ -399,6 +399,7 @@ export const CARD_FIELDS = {
   scoredTurn: 'own',
   chosenSubtypes: 'own',
   cannotScoreTurn: 'own',
+  losesAbilitiesThroughCorpTurn: 'public', // Klevetnik's choice is made openly (rules 9.1.9)
   holdCredits: 'own', // owner only, not "with the face": the viewer's own active cards (chunk 2i, rules 10.2.2a-b)
 } as const satisfies Record<keyof CardInstance, Vis>;
 
@@ -594,7 +595,7 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
 
   // The viewer's own active cards, worked out once on first use: only their credit holds are shown (chunk 2i)
   let ownActive: Set<string> | null = null;
-  const ownsActive = (id: string) => (ownActive ??= new Set(activeCards(state, side).map(c => c.instanceId))).has(id);
+  const ownsActive = (id: string) => (ownActive ??= new Set(activeCards(state, side, true).map(c => c.instanceId))).has(id);
 
   // Hosted-id fixups run once every card has its id
   const fixups: (() => void)[] = [];

@@ -3,6 +3,7 @@ import { GameState } from '../../types/state';
 import { CardInstance } from '../../types/card';
 import { activeCards, fireTrigger } from '../triggers';
 import {
+  advancementRequirement,
   agendaPoints,
   availableCredits,
   bumpTurnFlag,
@@ -14,6 +15,7 @@ import {
   TurnFlag,
 } from '../cardEffects';
 import { cardDef } from '../../cards';
+import { activeIceScript } from '../lostAbilities';
 import { getCardScript } from '../../scripts';
 import { addLog } from '../log';
 import {
@@ -61,8 +63,9 @@ export function scoreAgenda(state: GameState, action: ScoreAgendaAction): void {
   if (def.type_code !== 'agenda') illegal('Only agendas can be scored');
   if (turnFlag(state, TurnFlag.cannotScore)) illegal('You cannot score agendas for the remainder of the turn');
   if (card.cannotScoreTurn === turnKey(state)) illegal('You cannot score this agenda this turn');
-  if (card.advancementCounters < (def.advancement_cost ?? 0)) {
-    illegal(`Needs ${def.advancement_cost} advancement counters to score`);
+  const requirement = advancementRequirement(state, card);
+  if (card.advancementCounters < requirement) {
+    illegal(`Needs ${requirement} advancement counters to score`);
   }
 
   // Additional costs to score (Word on the Street)
@@ -153,6 +156,6 @@ export function rezForFree(state: GameState, card: CardInstance): void {
   fireTrigger(state, { type: 'rezzed', card });
   const server = findInstalledCorpCard(state, card.instanceId)?.server;
   if (server && state.activeRun?.server === server.id) {
-    getCardScript(card.cardCode)?.ice?.onRezDuringRunOnServer?.({ state, card, side: 'corp' });
+    activeIceScript(state, card)?.onRezDuringRunOnServer?.({ state, card, side: 'corp' });
   }
 }

@@ -37,7 +37,14 @@ export const RunFlag = {
   notDeclaredSuccessful: 'not_declared_successful',
   /** Switch. At Archives, the Runner may pay 1 stealth credit to approach HQ or R&D instead (Baker). */
   bakerRedirect: 'baker_redirect',
+  /** Prefix, one switch per card: that card's abilities cannot break subroutines for the rest of the run (Hafrún). Key: cannotBreakKey(). */
+  cannotBreakPrefix: 'cannot_break:',
+  /** Number. Power counters on the run event that started this run (Raindrops Cut Stone: one per subroutine resolved). */
+  eventPowerCounters: 'event_power_counters',
 } as const;
+
+/** The run flag that stops one card's abilities breaking subroutines for the rest of the run (Hafrún). */
+export const cannotBreakKey = (instanceId: string) => `${RunFlag.cannotBreakPrefix}${instanceId}`;
 
 /** Keys of EncounterState.flags kept by the engine and the cards. All end with the encounter. */
 export const EncounterFlag = {

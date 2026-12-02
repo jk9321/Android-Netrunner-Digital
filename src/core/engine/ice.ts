@@ -7,7 +7,8 @@ import { addLog } from './log';
 import { endRun } from './runEnd';
 import { eachActiveCard, fireTrigger } from './triggers';
 import { findCardAnywhere, iceAtPosition } from './helpers';
-import { bumpRunFlag, clearRunFlag, RunFlag, runFlagOf, setRunFlag } from './flags';
+import { bumpRunFlag, cannotBreakKey, clearRunFlag, RunFlag, runFlagOf, setRunFlag } from './flags';
+import { activeIceScript, iceHushed } from './lostAbilities';
 
 export function iceScript(ice: CardInstance): IceScript | undefined {
   return getCardScript(ice.cardCode)?.ice;
@@ -47,6 +48,17 @@ export function canBreakSubroutinesWith(ice: CardInstance, breaker: CardInstance
   return breaker !== null && isFracter(breaker);
 }
 
+/**
+ * Why `breaker` (null: a card ability that is not an icebreaker's) can't break subroutines on this ice now, or null:
+ * the ice's own limit while it still has it (Semak-samun: fracters only; lost under Hush, rules 9.1.9a), or the
+ * breaker's abilities were stopped for the run (Hafrún, RunFlag.cannotBreakPrefix).
+ */
+export function breakBlocker(state: GameState, ice: CardInstance, breaker: CardInstance | null): string | null {
+  if (activeIceScript(state, ice)?.fracterOnly && !(breaker && isFracter(breaker))) return `Only a fracter can break ${cardDef(ice).title}`;
+  if (breaker && runFlagOf(state.activeRun, cannotBreakKey(breaker.instanceId))) return `${cardDef(breaker).title} cannot break subroutines for the rest of this run`;
+  return null;
+}
+
 export function isBioroid(ice: CardInstance): boolean {
   return /bioroid/i.test(cardDef(ice).keywords ?? '');
 }
@@ -71,7 +83,7 @@ export function iceStrength(state: GameState, ice: CardInstance): number {
     fromCards += getCardScript(c.cardCode)?.modifiers?.iceStrength?.(state, c, ice) ?? 0;
   });
   const forRun = run?.iceRunStrength?.[ice.instanceId] ?? 0;
-  return (cardDef(ice).strength ?? 0) + (iceScript(ice)?.strengthModifier?.(state, ice) ?? 0) + encounterMod + fromCards + runFlagOf(run, RunFlag.iceStrengthBonus) + forRun;
+  return (cardDef(ice).strength ?? 0) + (activeIceScript(state, ice)?.strengthModifier?.(state, ice) ?? 0) + encounterMod + fromCards + runFlagOf(run, RunFlag.iceStrengthBonus) + forRun;
 }
 
 /**
@@ -103,7 +115,7 @@ export function grantedBefore(state: GameState, ice: CardInstance): number {
  */
 export function grantRunSubroutines(state: GameState, ice: CardInstance, cardCode: string, index: number, count = 1): void {
   const run = state.activeRun;
-  if (!run || count <= 0) return;
+  if (!run || count <= 0 || iceHushed(state, ice)) return; // Hush: the ice cannot gain abilities (rules 9.1.9)
   run.iceGains ??= {};
   const list = (run.iceGains[ice.instanceId] ??= []);
   for (let i = 0; i < count; i++) list.push({ cardCode, index });
@@ -117,6 +129,8 @@ export function grantRunSubroutines(state: GameState, ice: CardInstance, cardCod
 export function grantSubroutine(state: GameState, cardCode: string, index: number): void {
   const encounter = state.activeRun?.encounter;
   if (!encounter) return;
+  const ice = encounteredIce(state);
+  if (ice && iceHushed(state, ice)) return; // Hush: the ice cannot gain abilities (rules 9.1.9)
   encounter.grantedSubs = [{ cardCode, index }, ...(encounter.grantedSubs ?? [])];
   encounter.broken = [false, ...encounter.broken];
   if (encounter.resolvingIndex !== null) encounter.resolvingIndex += 1;
@@ -207,7 +221,7 @@ export function resumeOnEncounter(state: GameState): void {
   if (!encounter?.onEncounterPending || state.pendingPrompts.length > 0 || state.winner) return;
   encounter.onEncounterPending = false;
   const ice = encounteredIce(state);
-  if (ice) iceScript(ice)?.onEncounter?.({ state, card: ice, side: 'corp' });
+  if (ice) activeIceScript(state, ice)?.onEncounter?.({ state, card: ice, side: 'corp' });
 }
 
 /** Bypass the encountered ice: pass it with no subroutines or further "when encountered" abilities. */
@@ -215,7 +229,7 @@ export function bypassIce(state: GameState): void {
   const ice = encounteredIce(state);
   if (!ice) return;
   addLog(state, 'runner', `Runner bypassed ${cardDef(ice).title}.`);
-  iceScript(ice)?.onBypassed?.({ state, card: ice, side: 'corp' });
+  activeIceScript(state, ice)?.onBypassed?.({ state, card: ice, side: 'corp' });
   if (!state.activeRun || state.winner) return;
   fireTrigger(state, { type: 'ice_bypassed', ice });
   if (!state.activeRun || state.winner) return;
@@ -278,7 +292,7 @@ export function passIce(state: GameState): void {
   if (encounter) endEncounter(state, ice);
   if (state.activeRun !== run || state.winner) return;
   // "When the Runner passes this ice" (Vertigo), then cards that care (Sipa)
-  if (ice.isRezzed) iceScript(ice)?.onPass?.({ state, card: ice, side: 'corp' }, encounter);
+  if (ice.isRezzed) activeIceScript(state, ice)?.onPass?.({ state, card: ice, side: 'corp' }, encounter);
   if (state.activeRun !== run || state.winner) return;
   const outermost = server.ice[server.ice.length - 1]?.instanceId === ice.instanceId;
   fireTrigger(state, { type: 'ice_passed', ice, server: run.server, fullyBroken: !!encounter?.fullyBroken, outermost });
@@ -286,7 +300,7 @@ export function passIce(state: GameState): void {
 
 /** "Whenever an encounter with this ice ends" (Knowledge Seeker): when it is passed, or the run ends during it. */
 export function endEncounter(state: GameState, ice: CardInstance): void {
-  iceScript(ice)?.onEncounterEnds?.({ state, card: ice, side: 'corp' });
+  activeIceScript(state, ice)?.onEncounterEnds?.({ state, card: ice, side: 'corp' });
 }
 
 /** The Movement Phase: the Runner chooses to jack out or go on (CONTINUE_RUN). */

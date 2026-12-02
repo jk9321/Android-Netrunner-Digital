@@ -1050,16 +1050,28 @@ export function isAdvanceable(card: CardInstance): boolean {
   return def.type_code === 'agenda' || /you can advance this/i.test(def.stripped_text ?? def.text ?? '');
 }
 
+/**
+ * The score a side needs to win (rules 1.17.2): 7, changed by its identity ("you need 1 less agenda point to win the
+ * game": Issuaq Adaptics, CardModifiers.pointsToWin). Never below 1.
+ */
+export function pointsToWin(state: GameState, side: SideCode): number {
+  const identity = state[side].identity;
+  const change = getCardScript(identity.cardCode)?.modifiers?.pointsToWin?.(state, identity) ?? 0;
+  return Math.max(1, WINNING_SCORE + change);
+}
+
 /** Ends the game if either side has reached the winning score. */
 export function checkAgendaVictory(state: GameState): void {
   if (state.winner) return;
-  if (state.corp.score >= WINNING_SCORE) {
+  const corpNeeds = pointsToWin(state, 'corp');
+  const runnerNeeds = pointsToWin(state, 'runner');
+  if (state.corp.score >= corpNeeds) {
     state.winner = 'corp';
-    state.winReason = `Corp scored ${WINNING_SCORE} agenda points!`;
-    addLog(state, 'system', `Victory: Corp has reached ${WINNING_SCORE} agenda points!`);
-  } else if (state.runner.score >= WINNING_SCORE) {
+    state.winReason = `Corp scored ${corpNeeds} agenda points!`;
+    addLog(state, 'system', `Victory: Corp has reached ${corpNeeds} agenda points!`);
+  } else if (state.runner.score >= runnerNeeds) {
     state.winner = 'runner';
-    state.winReason = `Runner scored ${WINNING_SCORE} agenda points!`;
-    addLog(state, 'system', `Victory: Runner reached ${WINNING_SCORE} agenda points!`);
+    state.winReason = `Runner scored ${runnerNeeds} agenda points!`;
+    addLog(state, 'system', `Victory: Runner reached ${runnerNeeds} agenda points!`);
   }
 }

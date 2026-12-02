@@ -16,7 +16,8 @@ import {
   TurnFlag,
   useOncePerTurn,
 } from '../engine/cardEffects';
-import { canBreakSubroutinesWith, encounteredIce, iceScript, iceSubroutines, markSubroutinesBroken } from '../engine/ice';
+import { breakBlocker, encounteredIce, iceSubroutines, markSubroutinesBroken } from '../engine/ice';
+import { activeIceScript } from '../engine/lostAbilities';
 import { CardScript, EffectContext } from './types';
 import { gainCredits, installRunnerHostChoice, installableRunnerCards } from './effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from './steps';
@@ -259,8 +260,8 @@ const botulus: CardScript = {
 function botulusBreakable(state: GameState): number[] {
   const encounter = state.activeRun?.encounter;
   const ice = encounteredIce(state);
-  if (!encounter || !ice || !canBreakSubroutinesWith(ice, null)) return [];
-  return encounter.broken.flatMap((b, i) => (b || iceScript(ice)?.breakRestriction?.(state, ice, null, [i]) ? [] : [i]));
+  if (!encounter || !ice || breakBlocker(state, ice, null)) return [];
+  return encounter.broken.flatMap((b, i) => (b || activeIceScript(state, ice)?.breakRestriction?.(state, ice, null, [i]) ? [] : [i]));
 }
 
 function breakWithBotulus(state: GameState, index: number): void {
