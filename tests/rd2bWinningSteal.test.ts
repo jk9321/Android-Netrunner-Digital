@@ -4,7 +4,8 @@ import { CardInstance, GameState, actingSide, createCardInstance, createInitialG
 import { createAgent } from '../src/ai';
 import { deckGameSetup } from '../src/data/decks';
 import { onePool, poolAgendas } from '../src/ai/hiddenPool';
-import { serverValue, setSteals, unseenStealWorth } from '../src/ai/runs';
+import { iceWorth } from '../src/ai/iceValues';
+import { icePrice, serverValue, setSteals, unseenStealWorth } from '../src/ai/runs';
 import { inRunOptions } from '../src/ai/runner/inRun';
 import { runOutcome } from '../src/ai/runner/read';
 import { runLine } from '../src/ai/runner/runLine';
@@ -186,5 +187,20 @@ describe('R-D 2b rev 1 S1 (red team; ruling: a certain winning steal ends the ga
       s = executeAction(s, agents[side].chooseAction(s));
     }
     expect(s.winner).toBe('runner');
+  });
+});
+
+describe("R-216 (R-D 2b item 7): the Corp's standing ice is priced as the next turn sees it", () => {
+  // report-83 T10 (issue #83): Marjanah, "If you made a successful run this turn, this ability costs 1 credit less to use";
+  // the discount ends with the turn, so the ice's standing worth (the turns it protects) does not read it, while a run this
+  // turn still pays the discounted price
+  it('iceWorth reads no this-turn discount; icePrice this turn keeps it', () => {
+    const s = board();
+    const ran: GameState = { ...s, runsThisTurn: [{ server: 'hq', successful: true }] };
+    const pharos = s.corp.servers.rd.ice[0] as CardInstance;
+    expect(s.corp.servers.rd.ice.length).toBe(1);
+    const worth = (b: GameState) => inDecision(b, 'runner', () => iceWorth(b, pharos, 'runner'));
+    expect(worth(ran)).toBe(worth(s));
+    expect(inDecision(ran, 'runner', () => icePrice(ran, pharos).credits)).toBeLessThan(inDecision(s, 'runner', () => icePrice(s, pharos).credits));
   });
 });

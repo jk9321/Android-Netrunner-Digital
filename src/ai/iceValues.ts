@@ -47,6 +47,19 @@ function stopCredits(state: GameState): number {
   return plan().iceStopAnchor && pricing().anchor?.id === state.id ? pricing().anchor!.credits : state.runner.credits;
 }
 
+/**
+ * R-216 (R-D 2b item 7): the board as the Corp's ice meets it on later turns, the one place a standing price reads it
+ * (iceWorthOf). The runs and turn flags the engine clears as the turn passes (turn.ts handOver) are cleared, e.g. Marjanah's
+ * "If you made a successful run this turn, this ability costs 1 credit less to use". Only on the Runner's turn: the Corp's
+ * turn has no runs, and its flags are the Corp's cards' (no break price reads them), so its boards are kept as they are
+ * and their caches hold (the tag-clock pin, tagLossTimeSaved). One board per board (memo), so the prices asked on it share
+ * their caches. This turn's own runs price ice on the board as it is (icePrice).
+ */
+export function laterTurns(state: GameState): GameState {
+  if (state.activePlayer !== 'runner' || (!state.runsThisTurn.length && !Object.keys(state.turnFlags).length)) return state;
+  return memo(state, 'laterTurns', () => ({ ...state, runsThisTurn: [], turnFlags: {} }));
+}
+
 /** Worth of one installed piece of ice, as `viewer` can judge it. Owner of installed ice (docs/ai-priced-quantities.md, valuation table). */
 export function iceWorth(state: GameState, ice: CardInstance, viewer: SideCode): number {
   return logValue('ice', 'iceWorth', state, guardLoop(state, `ice ${cardDef(ice).title} ${ice.instanceId}`, () => flatIceWorth(ice), () => iceWorthOf(state, ice, viewer)), ice, viewer);
@@ -59,6 +72,8 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   const limit = maxHandSize(state, 'runner');
   // (What the ice protects doesn't depend on the grip: priced on the state as given, so its memo holds)
   const original = state;
+  // R-216 (R-D 2b item 7): the ice protects on later turns, so its break price reads the board as they see it
+  state = laterTurns(state);
   if (plan().iceGripCap && state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
   if (ice.isRezzed) return RATES.ice + Math.min(iceStop(state), iceCost(state, ice)) * protects(original, ice, viewer);
   // The Runner doesn't know what it is: iceCost's guess for unrezzed ice
