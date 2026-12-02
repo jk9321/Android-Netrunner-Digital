@@ -12,6 +12,7 @@ import { centralOdds, onePool } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
 import { REZ_NOW_SHARE, rezBudget } from './iceValues';
+import { serverHold } from './corp/hold';
 
 /**
  * The every-card audit's last 31 cards (Jeff, 2026-10-28): assets, upgrades
@@ -165,12 +166,20 @@ export function runSuccess(state: GameState, serverId: string): number {
   const server = state.corp.servers[serverId];
   // Pricing the ice can come back here (a subroutine that trashes a card prices the rig): the guess, inside
   if (!server || pricingIce()) return PACE.success;
-  return memo(state, 'runSuccess:' + serverId, () => {
-    // The rez budget outside the guard: the same memo entry the leaf's ice pricing already filled
-    const ice = ownIce(state, server);
-    return withPricing({ pricingIce: true }, () => passOdds(state, ice));
-  });
+  // U9 arm A (never merged): the walk's reading (serverHold 'runnerTurn', the Runner's next turn) mapped to odds,
+  // p = 1 / (1 + exp(k x - b)), x its margin (need - budget; at most 0 when it does not hold), clipped to +-30. k and b
+  // fitted (maximum likelihood) on every Corp main-decision board's servers the Runner ran next (U9 count, ai-script
+  // 46835325029: 22,757 board-servers, 369 sources)
+  return memo(state, 'runSuccess:' + serverId, () =>
+    withPricing({ pricingIce: true }, () => {
+      const h = serverHold(state, serverId, { when: 'runnerTurn' });
+      const m = Math.max(-30, Math.min(30, h.margin));
+      const x = h.holds ? m : Math.min(m, 0);
+      return 1 / (1 + Math.exp(U9_RUN_ODDS.k * x - U9_RUN_ODDS.b));
+    }),
+  );
 }
+const U9_RUN_ODDS = { k: 0.0794, b: 1.6 };
 
 /**
  * plan.ownIceKnown (bug reports #39 and #41, Jeff's Runner test games 7 and 9, 2026-11-09; Corp only): the Corp prices its
