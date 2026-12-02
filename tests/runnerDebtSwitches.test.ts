@@ -17,7 +17,9 @@ import { answer, installCorpForTest, installIceForTest, installProgramForTest, n
 // R-C2 Part 3 (F3, Jeff's Sourdough rules, 2026-12-01 12:38Z) deleted shareHostPick (A5) and methuselahFeed (A15)
 // R-C2 Part 3 F5 kept REMOVE_TAG's flat as the debt `tag` (its deletion lost people's clears; F134, F166); F6 kept
 // digValue's Runner half as the debt `dig` (its deletion lost people's draws)
-const NAMES = ['mulliganRule', 'taoFloor', 'fullShareShuffle', 'tag', 'dig'] as const;
+// R-C2 Part 4b kept the Runner planner's read of `dominated` as the debt `dominated` (its deletion lost the g10 pair at
+// 2.2 SE; its pin is tests/rc2Part4bDominated.test.ts)
+const NAMES = ['mulliganRule', 'taoFloor', 'fullShareShuffle', 'tag', 'dig', 'dominated'] as const;
 /** I83's own key in the same object (rev 1 F8, its pins in I83's tests). */
 const ALL = ['hqRepeat', ...NAMES] as const;
 const off = <T>(name: (typeof NAMES)[number], fn: () => T): T => withPricing({ plan: planWith(plan(), [`runnerDebts.${name}`]) }, fn);

@@ -325,8 +325,11 @@ export const tuning = {
      * answer chain picks the share's host card and Methuselah's feed. A9 stays (red team S1: Jeff's bug #8).
      *   dig (R-C2 Part 3 F6): digValue's Runner half on a draw below the hand size (runnerAI.ts scoreMain), covering for the
      *   grip's draw value, which nothing else prices; off: a draw is the board's difference (its deletion lost people's draws).
+     *   dominated (R-C2 Part 4b, R-184): the Runner's planner drops the credit click while Telework pays more (turnPlanner.ts
+     *   order and intake); its deletion lost g10 by 2.2 SE in Telework decks: it covers for the intake of four (R-179: a
+     *   near-transposition) and the cRoot cliff on money moves (R-202); off: the credit click joins the intake.
      */
-    runnerDebts: { hqRepeat: true, mulliganRule: true, taoFloor: true, fullShareShuffle: true, tag: true, dig: true },
+    runnerDebts: { hqRepeat: true, dominated: true, mulliganRule: true, taoFloor: true, fullShareShuffle: true, tag: true, dig: true },
     /**
      * The Corp's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch:
      * on in play, off in a learned round's training batches (plan_off=corpDebts.<name>), removed with its override.
