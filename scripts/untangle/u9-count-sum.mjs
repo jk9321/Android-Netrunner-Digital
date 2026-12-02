@@ -204,9 +204,14 @@ summary.runner = calib("Runner boards (the walk's 'restOfTurn')", runnerItems, [
 // ---------------------------------------------------------------------------------------------- 2. disagreements
 const kAll = fit(corpItems).k;
 summary.kAll = kAll;
-say(`\n## 2. Disagreements (|rsC - walk| > 0.3, the walk at k ${r(kAll, 4)} fitted on all deals' run servers), every Corp board's server`);
+const f2All = fit(corpItems, true);
+summary.f2All = { k: f2All.k, b: f2All.b };
+say(`\nAll deals' run servers: one-parameter k ${r(kAll, 4)}; with an intercept k ${r(f2All.k, 4)}, b ${r(f2All.b, 2)} (arm A's mapping)`);
+const MAP = process.env.MAP === '1' ? it => sig(kAll, it.x) : it => sig(f2All.k, it.x, f2All.b);
+const MAPNAME = process.env.MAP === '1' ? `one-parameter k ${r(kAll, 4)}` : `with an intercept (k ${r(f2All.k, 4)}, b ${r(f2All.b, 2)})`;
+say(`\n## 2. Disagreements (|rsC - walk| > 0.3, the walk ${MAPNAME}, fitted on all deals' run servers), every Corp board's server`);
 const flags = it => {
-  const w = sig(kAll, it.x);
+  const w = MAP(it);
   const row = it.row;
   return {
     ownIce: row.unrez > 0,
@@ -217,9 +222,9 @@ const flags = it => {
   };
 };
 const ORDER = ['ownIce', 'tank', 'money', 'toll', 'stopper'];
-const dis = corpAll.filter(it => Math.abs(it.rsC - sig(kAll, it.x)) > 0.3);
+const dis = corpAll.filter(it => Math.abs(it.rsC - MAP(it)) > 0.3);
 summary.disagreements = { boardServers: corpAll.length, n: dis.length, share: dis.length / Math.max(1, corpAll.length) };
-say(`${dis.length} of ${corpAll.length} board-servers (${r((100 * dis.length) / Math.max(1, corpAll.length), 1)}%); passOdds higher (says open, the walk held) ${dis.filter(i => i.rsC > sig(kAll, i.x)).length}, lower ${dis.filter(i => i.rsC < sig(kAll, i.x)).length}`);
+say(`${dis.length} of ${corpAll.length} board-servers (${r((100 * dis.length) / Math.max(1, corpAll.length), 1)}%); passOdds higher (says open, the walk held) ${dis.filter(i => i.rsC > MAP(i)).length}, lower ${dis.filter(i => i.rsC < MAP(i)).length}`);
 const multi = Object.fromEntries(ORDER.map(f => [f, 0]));
 const first = Object.fromEntries([...ORDER, 'rest'].map(f => [f, { n: 0, up: 0, run: 0, got: 0, rsSq: 0, wSq: 0, servers: {} }]));
 const disItems = new Map(corpItems.map(i => [`${i.src}:${i.step}:${i.id}`, i]));
@@ -229,7 +234,7 @@ for (const it of dis) {
   const c = ORDER.find(f => fl[f]) ?? 'rest';
   const e = first[c];
   e.n++;
-  if (it.rsC > sig(kAll, it.x)) e.up++;
+  if (it.rsC > MAP(it)) e.up++;
   const kind = it.id.startsWith('remote') ? 'remote' : it.id;
   e.servers[kind] = (e.servers[kind] ?? 0) + 1;
   const judged = disItems.get(`${it.src}:${it.step}:${it.id}`);
@@ -237,7 +242,7 @@ for (const it of dis) {
     e.run++;
     e.got += judged.y;
     e.rsSq += (judged.rsC - judged.y) ** 2;
-    e.wSq += (sig(kAll, judged.x) - judged.y) ** 2;
+    e.wSq += (MAP(judged) - judged.y) ** 2;
   }
 }
 say(`multi-label: ${ORDER.map(f => `${f} ${multi[f]}`).join(', ')}`);

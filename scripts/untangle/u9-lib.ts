@@ -109,6 +109,8 @@ export function makeTree(root: string, name: string, patches: Patch[], from = '.
 export function copyFields(from: any, to: any) {
   for (const k of Object.keys(from)) {
     const v = from[k];
+    // (A function is a wrapper the script put on the playing agent, never the agent's own data)
+    if (typeof v === 'function') continue;
     if (v === null || typeof v !== 'object') to[k] = v;
     else if (v instanceof WeakMap || v instanceof WeakSet) continue;
     else if (v instanceof Map) to[k] = new Map(structuredClone([...v]));
