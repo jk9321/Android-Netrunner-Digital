@@ -18,6 +18,7 @@ import { cardPositionLabel, typeLine } from '../cardLabels';
 import { cardTextHtml } from '../cardText';
 import { GLOSSARY, cardKeywords } from '../glossary';
 import { liveCardModifiers } from '../liveValues';
+import { advancementRequirement } from '../../core';
 import { hostedCardActions } from '../legal';
 import { legalFor, useSeat } from '../seat';
 import { canSeeCorpSecrets, canSeeRunnerSecrets, Viewer } from '../viewer';
@@ -225,7 +226,7 @@ export const MobileCardSheet: React.FC<MobileCardSheetProps> = ({
               </span>
               {faceVisible && def.type_code === 'agenda' && def.advancement_cost && (
                 <span className="px-1 rounded bg-amber-900/90 text-[10px]">
-                  {card.advancementCounters}/{def.advancement_cost}
+                  {card.advancementCounters}/{advancementRequirement(state, card)}
                 </span>
               )}
             </button>

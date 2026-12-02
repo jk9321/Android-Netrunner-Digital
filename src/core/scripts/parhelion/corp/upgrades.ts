@@ -3,21 +3,18 @@ import { GameState } from '../../../types/state';
 import { addLog } from '../../../engine/log';
 import { findInstalledCorpCard } from '../../../engine/helpers';
 import { dealDamage } from '../../../engine/damage';
-import { iceSubroutines } from '../../../engine/ice';
+import { iceSubroutines, resolveSubroutine } from '../../../engine/ice';
 import { iceHushed } from '../../../engine/lostAbilities';
-import { availableCredits, bumpRunFlag, RunFlag, spendCredits, trashInstalledCard } from '../../../engine/cardEffects';
+import { availableCredits, spendCredits, trashInstalledCard } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
 import { ids, isSelf, serverOf, title, type, yesNo } from '../../liberation/corp/helpers';
 
-/** Resolves subroutine `index` of `ice` outside its own resolution (Nanisivik Grid, ZATO City Grid); it counts as resolving during the run. */
+/** Resolves subroutine `index` of `ice` outside its own resolution (Nanisivik Grid); it counts as resolving during the run. */
 function resolveSubroutineOf(state: GameState, ice: CardInstance, index: number, source: string): void {
   const sub = iceSubroutines(state, ice)[index];
-  if (!sub) return;
-  addLog(state, 'corp', `${source} resolves ${title(ice)}'s subroutine: ${sub.label}`);
-  if (state.activeRun) bumpRunFlag(state, RunFlag.subroutineResolved);
-  sub.resolve({ state, card: ice, side: 'corp' });
+  if (sub) resolveSubroutine(state, ice, sub, source);
 }
 
 const subroutineOptions = (state: GameState, ice: CardInstance) => iceSubroutines(state, ice).map((s, i) => ({ id: String(i), label: s.label }));
@@ -132,9 +129,8 @@ const zatoFlow = prompts({
     const sub = iceSubroutines(state, ice)[Number(a.optionId)];
     if (!sub) return;
     trashInstalledCard(state, ice);
-    addLog(state, 'corp', `Corp trashed ${title(ice)} to resolve its subroutine: ${sub.label} (ZATO City Grid)`);
-    if (state.activeRun) bumpRunFlag(state, RunFlag.subroutineResolved);
-    sub.resolve({ state, card: ice, side: 'corp' });
+    addLog(state, 'corp', `Corp trashed ${title(ice)} to resolve its subroutine (ZATO City Grid).`);
+    resolveSubroutine(state, ice, sub, 'ZATO City Grid');
   }),
 });
 

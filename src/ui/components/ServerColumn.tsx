@@ -8,7 +8,7 @@ import { Database, Crosshair, ChevronsUp, Link2 } from 'lucide-react';
 import { clearHostLink, lightHostLink, useHostLinkLit } from '../hostLinks';
 import { hoverPromptServer, useBoardServerTarget, usePromptServerHighlight } from '../promptHighlight';
 import type { IceSubtype } from '../../core/scripts/types';
-import { rezCostOf } from '../../core';
+import { advancementRequirement, rezCostOf } from '../../core';
 import { useLiveGameState } from '../liveValues';
 import { AgendaDiamondIcon, Credits } from './CreditIcon';
 import { serverRunPreview } from '../encounterPlan';
@@ -248,7 +248,7 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
                   className={smallButton}
                 >
                   <ChevronsUp className="w-[1.1em] h-[1.1em] text-amber-400" /> Adv ({card.advancementCounters}
-                  {cardDef(card).advancement_cost ? `/${cardDef(card).advancement_cost}` : ''})
+                  {cardDef(card).advancement_cost ? `/${gameState ? advancementRequirement(gameState, card) : cardDef(card).advancement_cost}` : ''})
                 </button>
               )}
               {canScore(card) && onScoreCard && (

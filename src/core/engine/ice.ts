@@ -253,6 +253,22 @@ export function resumeEncounter(state: GameState): void {
   if (state.activeRun?.encounter?.resolvingIndex != null) continueSubroutines(state);
 }
 
+/**
+ * The Corp resolves `sub` of `ice`: during the encounter (continueSubroutines) or from another card (ZATO City Grid,
+ * Nanisivik Grid, which name `source`). It counts as a subroutine resolving during the run, and during Tsakhia
+ * "Bankhar" Gantulga's encounter it is replaced by "Do 1 net damage." while still counting as this ice's (rules 9.8.9).
+ */
+export function resolveSubroutine(state: GameState, ice: CardInstance, sub: Subroutine, source?: string): void {
+  bumpRunFlag(state, RunFlag.subroutineResolved);
+  if (encounterFlag(state.activeRun?.encounter, EncounterFlag.subroutinesAsNetDamage) > 0) {
+    addLog(state, 'corp', `${cardDef(ice).title} subroutine resolves as "Do 1 net damage." instead (Tsakhia "Bankhar" Gantulga).`);
+    dealDamage(state, 'net', 1);
+    return;
+  }
+  addLog(state, 'corp', source ? `${source} resolves ${cardDef(ice).title}'s subroutine: ${sub.label}` : `${cardDef(ice).title} subroutine fires: ${sub.label}`);
+  sub.resolve({ state, card: ice, side: 'corp' });
+}
+
 function continueSubroutines(state: GameState): void {
   while (true) {
     const run = state.activeRun;
@@ -264,15 +280,7 @@ function continueSubroutines(state: GameState): void {
     if (!ice || i >= subs.length) break;
     encounter.resolvingIndex = i + 1;
     if (encounter.broken[i]) continue;
-    bumpRunFlag(state, RunFlag.subroutineResolved);
-    if (encounterFlag(encounter, EncounterFlag.subroutinesAsNetDamage) > 0) {
-      // Tsakhia "Bankhar" Gantulga replaces the imminent subroutine; it still counts as resolving from this ice (rules 9.8.9)
-      addLog(state, 'corp', `${cardDef(ice).title} subroutine fires as "Do 1 net damage." instead (Tsakhia "Bankhar" Gantulga).`);
-      dealDamage(state, 'net', 1);
-    } else {
-      addLog(state, 'corp', `${cardDef(ice).title} subroutine fires: ${subs[i].label}`);
-      subs[i].resolve({ state, card: ice, side: 'corp' });
-    }
+    resolveSubroutine(state, ice, subs[i]);
     if (state.winner) return;
     if (state.pendingPrompts.length > 0) return; // resumes after the answer
   }

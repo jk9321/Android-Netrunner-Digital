@@ -22,6 +22,8 @@ import {
 } from '../promptHighlight';
 import type { ZoneId } from '../components/ZoneViewer';
 import { MobileSideStatus } from './MobileHud';
+import { useLiveGameState } from '../liveValues';
+import { advancementRequirement } from '../../core';
 import { ScrollEdgeContainer } from '../components/ScrollEdgeCue';
 
 const CENTRAL_ORDER = ['hq', 'rd', 'archives'];
@@ -41,6 +43,7 @@ interface MobileCorpBoardProps {
 /** Compact counter badges matching desktop counter iconography on mobile root/ice tiles. */
 function CardTokenBadges({ card, knownToViewer }: { card: CardInstance; knownToViewer: boolean }) {
   const def = knownToViewer ? cardDef(card) : null;
+  const gameState = useLiveGameState();
   const tokens = card.tokens ?? {};
   const hasAny =
     card.advancementCounters > 0 ||
@@ -56,7 +59,7 @@ function CardTokenBadges({ card, knownToViewer }: { card: CardInstance; knownToV
         <span className="px-1 rounded bg-amber-950/90 border border-amber-600/70 text-amber-200 inline-flex items-center gap-0.5">
           <AdvancementIcon className="w-2.5 h-2.5 text-amber-400" />
           {def?.type_code === 'agenda' && def.advancement_cost
-            ? `${card.advancementCounters}/${def.advancement_cost}`
+            ? `${card.advancementCounters}/${gameState ? advancementRequirement(gameState, card) : def.advancement_cost}`
             : card.advancementCounters}
         </span>
       )}

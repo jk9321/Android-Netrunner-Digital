@@ -222,7 +222,7 @@ const t400: CardScript = { modifiers: { memory: 1, handSize: 1 } };
 // when your turn begins, place 1 virus counter on this program.
 // Hosted virus counter: Break 1 subroutine on host ice.
 const botulusFlow = prompts({
-  break: choice(({ state }, a) => breakWithBotulus(state, Number(a.optionId))),
+  break: choice(({ state, card }, a) => breakWithBotulus(state, card, Number(a.optionId))),
 });
 
 const botulus: CardScript = {
@@ -235,15 +235,15 @@ const botulus: CardScript = {
       canUse: ({ state, card }) => {
         if (!inBreakWindow(state)) return 'Only while encountering ice, before subroutines fire';
         if (state.activeRun!.encounter!.iceId !== card.hostedOnId) return 'Only while encountering the host ice';
-        if (botulusBreakable(state).length === 0) return 'No subroutine Botulus can break';
+        if (botulusBreakable(state, card).length === 0) return 'No subroutine Botulus can break';
         return null;
       },
       resolve: ctx => {
         const ice = encounteredIce(ctx.state)!;
         const subs = iceSubroutines(ctx.state, ice);
-        const options = botulusBreakable(ctx.state).map(i => ({ id: String(i), label: subs[i]?.label ?? `Subroutine ${i + 1}` }));
+        const options = botulusBreakable(ctx.state, ctx.card).map(i => ({ id: String(i), label: subs[i]?.label ?? `Subroutine ${i + 1}` }));
         if (options.length === 1) {
-          breakWithBotulus(ctx.state, Number(options[0].id));
+          breakWithBotulus(ctx.state, ctx.card, Number(options[0].id));
           return;
         }
         botulusFlow.choice(ctx, 'break', choiceQuestion('runner', 'Botulus: break which subroutine?', options));
@@ -257,16 +257,17 @@ const botulus: CardScript = {
  * Unbroken subroutines Botulus may break: it is not an icebreaker, so the ice's own limits on what breaks
  * it apply (Semak-samun: only a fracter, Hammer: only killers past the first; rules 1.2.2).
  */
-function botulusBreakable(state: GameState): number[] {
+function botulusBreakable(state: GameState, botulus: CardInstance): number[] {
   const encounter = state.activeRun?.encounter;
   const ice = encounteredIce(state);
-  if (!encounter || !ice || breakBlocker(state, ice, null)) return [];
+  // Botulus itself is the breaking card for "cannot break" effects on it (Hafrún); not a fracter either way
+  if (!encounter || !ice || breakBlocker(state, ice, botulus)) return [];
   return encounter.broken.flatMap((b, i) => (b || activeIceScript(state, ice)?.breakRestriction?.(state, ice, null, [i]) ? [] : [i]));
 }
 
-function breakWithBotulus(state: GameState, index: number): void {
+function breakWithBotulus(state: GameState, botulus: CardInstance, index: number): void {
   const encounter = state.activeRun?.encounter;
-  if (!encounter || !botulusBreakable(state).includes(index)) return;
+  if (!encounter || !botulusBreakable(state, botulus).includes(index)) return;
   addLog(state, 'runner', `Botulus broke subroutine ${index + 1}.`);
   markSubroutinesBroken(state, [index], null);
 }

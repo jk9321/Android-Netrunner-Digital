@@ -5,6 +5,7 @@ import { addLog } from './log';
 import { trashInstalledRunnerCard } from './damage';
 import { fireTrigger } from './triggers';
 import { findCardAnywhere } from './helpers';
+import { activeIceScript } from './lostAbilities';
 import { pushPrompt } from './prompts';
 import { closeRunWindows } from './priority';
 import { clearRunFlag, EncounterFlag, encounterFlag, RunFlag, runFlagOf } from './flags';
@@ -30,7 +31,7 @@ export function endRun(state: GameState): void {
   if (run.accessOnly) return; // Detente: accessing outside a run
   // The encounter in progress ends with the run (Knowledge Seeker)
   const encountered = run.encounter && state.corp.servers[run.server]?.ice.find(c => c.instanceId === run.encounter!.iceId);
-  if (encountered?.isRezzed) getCardScript(encountered.cardCode)?.ice?.onEncounterEnds?.({ state, card: encountered, side: 'corp' });
+  if (encountered?.isRezzed) activeIceScript(state, encountered)?.onEncounterEnds?.({ state, card: encountered, side: 'corp' }); // Hush (9.1.9a)
   for (const source of run.runEffects) {
     const card = findCardAnywhere(state, source.instanceId);
     if (card) getCardScript(source.cardCode)?.onRunEnds?.({ state, card, side: 'runner' }, run);

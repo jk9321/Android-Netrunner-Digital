@@ -129,6 +129,8 @@ export function uninstallRunnerCard(state: GameState, card: CardInstance, to: 'h
     card.hostedOnId = undefined;
   }
   card.tokens = {};
+  // It leaves play, so a lasting effect on it ends (rules 1.12.1-2: a new object; Klevetnik)
+  delete card.losesAbilitiesThroughCorpTurn;
   if (to === 'heap') state.runner.heap.push(card);
   else if (to === 'grip') state.runner.grip.push(card);
   else if (to === 'stackTop') state.runner.stack.unshift(card);

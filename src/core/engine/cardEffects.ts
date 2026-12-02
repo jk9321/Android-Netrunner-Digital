@@ -58,6 +58,7 @@ export const TurnFlag = {
 
 export { RunFlag, runFlag, runFlagOf, bumpRunFlag, withoutRunFlag, EncounterFlag, encounterFlag } from './flags';
 import { bumpRunFlag, RunFlag, runFlagOf } from './flags';
+import { iceHushed } from './lostAbilities';
 
 // --- Events fired once settled ---------------------------------------------------------
 
@@ -533,7 +534,8 @@ export function rezCost(state: GameState, card: CardInstance): number {
   let cost = def.cost || 0;
   if (def.type_code === 'ice') cost += runFlagOf(state.activeRun, RunFlag.iceRezCostIncrease);
   for (const c of activeCards(state)) cost += getCardScript(c.cardCode)?.modifiers?.rezCost?.(state, c, card) ?? 0;
-  cost += getCardScript(card.cardCode)?.ownRezCostModifier?.(state, card) ?? 0;
+  // Active while unrezzed (9.1.8d), but not once Hush took it away (9.1.9a)
+  if (!iceHushed(state, card)) cost += getCardScript(card.cardCode)?.ownRezCostModifier?.(state, card) ?? 0;
   return Math.max(0, cost);
 }
 
@@ -661,7 +663,7 @@ export function trashInstalledCard(state: GameState, card: CardInstance): void {
   if (corp) {
     const wasRezzed = card.isRezzed;
     trashInstalledCorpCard(state, corp.server, card);
-    fireTrigger(state, { type: 'corp_card_trashed', card, serverId: corp.server.id, wasRezzed }, [card]);
+    if (!state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId: corp.server.id, wasRezzed }, [card]);
   } else {
     trashInstalledRunnerCard(state, card);
   }

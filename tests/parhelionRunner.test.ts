@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createCardInstance, executeAction, findCardAnywhere, GameState, isLegalAction, newViewIds, stateFromView, viewFor } from '../src/core';
 import { breakerStrength, encounteredIce, markSubroutinesBroken } from '../src/core/engine/ice';
-import { currentMark, maxHandSize } from '../src/core/engine/cardEffects';
+import { currentMark, maxHandSize, rezCost } from '../src/core/engine/cardEffects';
+import { cannotBreakKey, setRunFlag } from '../src/core/engine/flags';
+import { uninstallRunnerCard } from '../src/core/engine/damage';
 import { iceHushed } from '../src/core/engine/lostAbilities';
 import { getCardScript } from '../src/core/scripts';
 import { validateDeck } from '../src/core/deckValidation';
@@ -490,5 +492,68 @@ describe('Parhelion: what each seat sees', () => {
         expect(isLegalAction(unblanked, { type: 'USE_ABILITY', player: 'runner', cardInstanceId: r.instanceId, abilityIndex: 0 })).toBe(true);
       }
     }
+  });
+});
+
+describe('Parhelion: engine review follow-ups', () => {
+  const useLegal = (s: GameState, id: string) => isLegalAction(s, { type: 'USE_ABILITY', player: 'runner', cardInstanceId: id, abilityIndex: 0 });
+
+  // Hafrún: "That card's abilities cannot break subroutines" covers every ability of the card, not only interface ones
+  it('33108 Hafrún stops Lobisomem\'s counter ability and Botulus too', () => {
+    let s = newGame();
+    const pal = installIceForTest(s, SG.palisade, 'archives');
+    const lob = rig(s, '34090', 'programs');
+    card(s, lob).tokens.power = 1;
+    const bot = rig(s, '30004', 'programs');
+    card(s, bot).hostedOnId = pal;
+    card(s, pal).hostedCardIds.push(bot);
+    card(s, bot).tokens.virus = 1;
+    s.runner.credits = 10;
+    s = cont(run(s, 'archives'));
+    s = boost(s, lob);
+    expect(useLegal(s, lob)).toBe(true);
+    expect(useLegal(s, bot)).toBe(true);
+    s = structuredClone(s);
+    setRunFlag(s.activeRun!, cannotBreakKey(lob));
+    setRunFlag(s.activeRun!, cannotBreakKey(bot));
+    expect(useLegal(s, lob)).toBe(false);
+    expect(useLegal(s, bot)).toBe(false);
+  });
+
+  // Rules 9.8.9: during Tsakhia's encounter every subroutine the Corp resolves is replaced, ZATO City Grid's included
+  it('33074 Tsakhia also replaces the subroutine ZATO City Grid resolves', () => {
+    let s = newGame();
+    rig(s, P.tsakhia, 'resources');
+    installCorpForTest(s, '33127', 'remote-1', true);
+    installIceForTest(s, SG.palisade, 'remote-1');
+    s = toRunnerTurn(s);
+    s = skipTo(s, P.tsakhia);
+    s = choose(s, 'remote-1');
+    const grip = s.runner.grip.length;
+    s = cont(run(s, 'remote-1'));
+    s = skipTo(s, '33127');
+    expect(source(s)).toMatchObject({ cardCode: '33127', step: 'sub' });
+    s = choose(s, '0');
+    expect(s.runner.grip.length).toBe(grip - 1);
+    expect(s.activeRun).not.toBeNull();
+  });
+
+  // Rules 1.12.1-2: a card that leaves play is a new object, so Klevetnik's lasting effect ends
+  it('33116 Klevetnik\'s blank ends when the resource is uninstalled', () => {
+    const s = newGame();
+    const res = rig(s, P.nuka, 'resources');
+    card(s, res).losesAbilitiesThroughCorpTurn = s.turnNumber + 1;
+    uninstallRunnerCard(s, card(s, res), 'grip');
+    expect(card(s, res).losesAbilitiesThroughCorpTurn).toBeUndefined();
+  });
+
+  // Rules 9.1.8d, 9.1.9a: Reverb's own rez discount works while unrezzed, but not once Hush took its abilities
+  it('33071 Hush removes Reverb\'s own rez discount', () => {
+    let s = newGame();
+    const reverb = installIceForTest(s, '36029', 'hq', false);
+    installIceForTest(s, SG.palisade, 'rd', false);
+    expect(rezCost(s, card(s, reverb))).toBe(3);
+    [s] = runnerInstall(s, P.hush, reverb);
+    expect(rezCost(s, card(s, reverb))).toBe(4);
   });
 });

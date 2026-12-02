@@ -55,7 +55,7 @@ describe('Elevation Runner identities', () => {
     installIceForTest(s, SG.tithe, 'hq'); // do 1 net damage / gain 1
     s.runner.grip.push(...s.runner.stack.splice(0, 5));
     s = cont(cont(run(s, 'hq'))); // approach, encounter, let both subs fire
-    expect(runFlag(s, RunFlag.subroutineResolved)).toBe(1);
+    expect(runFlag(s, RunFlag.subroutineResolved)).toBe(2); // a count since Parhelion (Raindrops Cut Stone): both of Tithe's subroutines
     const credits = s.runner.credits;
     const hqBefore = s.corp.hq.length;
     s = cont(s); // approach server -> successful
