@@ -34,6 +34,19 @@ while (steps++ < 400 && g.state.turnNumber === turn && g.state.activePlayer === 
       console.log(`  access_trash ${JSON.stringify((a as any).choice)}: scoreOutcome ${f(scoreOutcome(s, after, 'runner', mem, true))} evaluate ${f(evaluate(after, 'runner'))} cr ${after.runner.credits} tags ${after.runner.tags}`);
     }
     console.log(`  prompt: ${JSON.stringify(p).slice(0, 300)}`);
+    // the answers' own boards, part by part (keep -> trash)
+    const boards = legal.slice(0, 2).map(a => executeAction(structuredClone(s), a));
+    const part = (x: GameState) => ({ rCredits: sideCreditValue(x, 'runner', 'runner'), rHand: handAndClicks(x, 'runner', 'runner'), rTags: -tagsWorth(x, 'runner'), rRig: runnerRigValue(x), cCredits: -sideCreditValue(x, 'corp', 'runner'), cHand: -handAndClicks(x, 'corp', 'runner'), cBoard: -corpBoardValue(x, 'runner'), rSide: sideStrength(x, 'runner', 'runner'), cSide: -sideStrength(x, 'corp', 'runner') });
+    const [k0, k1] = boards.map(part);
+    for (const [n, x] of boards.entries()) {
+      const rows: string[] = [];
+      for (const v of Object.values(x.corp.servers)) {
+        for (const c of v.ice) rows.push(`${v.id}/ice ${c.cardCode} ${f(iceWorth(x, c, 'runner'))}`);
+        for (const c of v.root) rows.push(`${v.id}/${c.cardCode}${c.isRezzed ? 'R' : ''} ${f(corpCardValue(c, x, 'runner'))}`);
+      }
+      console.log(`  board ${n ? 'trash' : 'keep'}: corpBoard ${f(corpBoardValue(x, 'runner'))} | ${rows.join('; ')} | grip ${x.runner.grip.length} heap ${x.runner.heap.length} arch ${x.corp.archives.faceUp.length}`);
+    }
+    console.log(`  keep->trash by part: ${(Object.keys(k0) as (keyof typeof k0)[]).map(k => `${k} ${f(k1[k] - k0[k])}`).join(', ')}; corp clicks ${boards[0].corp.clicks}->${boards[1].corp.clicks} counters ${JSON.stringify(boards[1].corp.identity.tokens)} runner clicks ${boards[0].runner.clicks}->${boards[1].runner.clicks}`);
     // the card's and the credits' parts of the board difference
     const keep = structuredClone(s);
     const id = (p as any).cardInstanceId ?? (p as any).card?.instanceId ?? (p as any).source?.instanceId;
