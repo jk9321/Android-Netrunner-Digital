@@ -364,6 +364,9 @@ describe('AI code health (audit guards)', () => {
       ['rezModel.ts', 'throughIce(after, rezzed, run.icePosition, synergy)', `modelRezParts: ${REZ_WINDOW}`],
       ['rezModel.ts', 'if (!run || run.icePosition === null) return false;', `runBypassed: ${REZ_WINDOW}`],
       ['rezModel.ts', 'ice.slice(0, run.icePosition + 1), true).has(ice.instanceId);', `runBypassed: ${REZ_WINDOW}`],
+      ['rezModel.ts', "if (!run || run.icePosition === null || run.phase !== 'approach_ice') return undefined;", `rezReading (untangle U7b): ${REZ_WINDOW}`],
+      ['rezModel.ts', 'if (!sv || sv.ice[run.icePosition]?.instanceId !== ice.instanceId) return undefined;', `rezReading: ${REZ_WINDOW}, and the approached ice is the one asked`],
+      ['rezModel.ts', 'const inward = sv.ice.slice(0, run.icePosition);', `rezReading's scope (no unrezzed ice further in): ${INWARD}`],
     ];
     const comment = (t: string) => /^(\/\/|\*|\/\*\*)/.test(t);
     const reads = aiFiles().flatMap(f =>

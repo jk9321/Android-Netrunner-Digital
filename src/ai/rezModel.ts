@@ -3,8 +3,15 @@ import { evaluate } from './evaluate';
 import { answerPrompt, simulate } from './prompts';
 import { BLOCK, bypassesAhead, iceCost, iceCreditNeed } from './runs';
 import { rezCost } from '../core/engine/cardEffects';
+import { runDestination } from '../core/engine/priority';
 import { iceStop } from './iceValues';
 import { runLoss } from './corp/pools';
+import { runnerPorts, type RezLine } from './runnerPorts';
+import { tuning } from './synergy';
+import { asSide } from './pricing';
+import { CARDS } from './cards';
+import { memo } from './valueModel';
+import type { LineStep } from './walk/traversal';
 
 /**
  * plan.modelRez (structural review item 2, Jeff approved 2026-11-06): what rezzing the approached ice in a run is
@@ -43,6 +50,10 @@ export function modelRezParts(state: GameState, ice: CardInstance, synergy: bool
   if (!after?.activeRun) return undefined;
   const rezzed = after.corp.servers[run.server]?.ice.find(c => c.instanceId === ice.instanceId);
   if (!rezzed?.isRezzed) return undefined;
+  // Untangle U7b: with no unrezzed ice further in, the walk's reading of the rest of the run (rezReading); elsewhere, and
+  // where the walk refuses a branch, today's reading below (brief rev 1 R1; tracker F168 owns joining the two)
+  const walked = rezReading(state, ice, after);
+  if (walked) return { pass: walked.pass, rez: walked.rez, stops: walked.stops };
   const pass = restOfRun(state, run.icePosition - 1, synergy);
   if (runBypassed(after, rezzed)) return { pass, rez: restOfRun(after, run.icePosition - 1, synergy), stops: false };
   const need = iceCreditNeed(after, rezzed);
@@ -103,11 +114,11 @@ function throughIce(state: GameState, ice: CardInstance, position: number, syner
 const ended = (state: GameState): GameState => ({ ...state, activeRun: null });
 
 /**
- * The board after the Runner gets into the attacked server with `spare` credits for trash costs, Corp view: agendas in
+ * The board after the Runner gets into the attacked server (`at`: the server the run breaches, U7b's line's `breachAs`) with `spare` credits for trash costs, Corp view: agendas in
  * the root stolen, the root cards it can afford trashed (cheapest first), and the central's agendas by the odds.
  */
-function gotIn(state: GameState, spare: number): number {
-  const server = state.activeRun ? state.corp.servers[state.activeRun.server] : undefined;
+function gotIn(state: GameState, spare: number, at = state.activeRun?.server): number {
+  const server = state.activeRun && at ? state.corp.servers[at] : undefined;
   if (!server) return evaluate(ended(state), 'corp');
   const agendas = server.root.filter(c => cardDef(c).type_code === 'agenda');
   const trashable = server.root
@@ -139,4 +150,149 @@ function gotIn(state: GameState, spare: number): number {
   };
   // runLoss on the board with the root agendas already taken: what HQ, R&D or Archives would still give up
   return evaluate(ended(after), 'corp') - runLoss(after);
+}
+
+/**
+ * Untangle U7b (brief untangle/briefs/u7b-rez-reads-walk.md rev 1; count untangle/u7b/step0-report.md, run 46807112712):
+ * the rest of the run read by the walk, at an approach-ice window with no unrezzed ice further in (R1; elsewhere today's
+ * restOfRun reads it, tracker F168). Two branches on the Corp's decision view `state`, each the Runner's line through the
+ * rest of the run (runnerPorts.rezLine: the Runner's view, its grip the Corp's guess) and the Corp's value of where it ends:
+ *   rez   the board after the rez, as modelRezParts plays it (`after`);
+ *   pass  the engine's PASS: the unrezzed ice is passed (6.9.2c).
+ * A prompt the rez or the pass leaves open (Baz Wong's install as ice is rezzed) is answered first by that side's generic
+ * answer. The end board (rezEnd) is priced with this file's own end of a run: a breach is gotIn on the server the line
+ * breaches (its `breachAs`: Eru's, Beatriz's R&D), at the pool plus the credits kept back for unknown ice; a breach with no
+ * steal (Ansel's noSteal) or no breach (`noBreach`), and every other end, evaluate with the run over. The walk's own
+ * refusal 'past' (no toll at the server, nothing to choose) is straight in. Any other refusal: undefined, today's reading
+ * (tallied). Named debts (R2): the Corp-side subroutine effects the line carries as labels (Ansel's, Brân's installs) and the
+ * Corp's own stoppers the rez enables at the server (LEO) are not on the end board.
+ * `bypass`: the rez branch's line bypasses this ice: free (no cost: countedRez's 'pass') or paid (a cost: priced through
+ * the end board, F155's one owner). `stops`: the rez branch's run ends at this ice.
+ * Memoized per decision board and ice (countedRez and modelRezGain ask on the same board in one decideRez).
+ */
+export interface RezReading {
+  pass: number;
+  rez: number;
+  stops: boolean;
+  bypass: 'free' | 'paid' | 'no';
+}
+
+/** What the walk's rez reading did (a measurement turns it on; play never reads it). */
+export const rezWalkStats = { on: false, asked: 0, outOfScope: 0, refused: 0, kept: 0 };
+const tally = (k: 'asked' | 'outOfScope' | 'refused' | 'kept') => {
+  if (rezWalkStats.on) rezWalkStats[k]++;
+};
+
+
+/** The walk's reading at this window, or undefined: out of scope (an unrezzed ice further in) or a branch refused. */
+export function rezReading(state: GameState, ice: CardInstance, after?: GameState): RezReading | undefined {
+  const run = state.activeRun;
+  if (!run || run.icePosition === null || run.phase !== 'approach_ice') return undefined;
+  const sv = state.corp.servers[run.server];
+  if (!sv || sv.ice[run.icePosition]?.instanceId !== ice.instanceId) return undefined;
+  const inward = sv.ice.slice(0, run.icePosition);
+  if (inward.some(c => !c.isRezzed)) return (tally('outOfScope'), undefined);
+  const r = memo(state, `rezReading:${ice.instanceId}`, () => {
+    tally('asked');
+    const read = readWalk(state, ice, inward, after) ?? null;
+    if (!read) tally('refused');
+    return read;
+  });
+  return r ?? undefined;
+}
+
+function readWalk(state: GameState, ice: CardInstance, inward: CardInstance[], after?: GameState): RezReading | undefined {
+  const server = state.activeRun!.server;
+  if (!after) {
+    let a = simulate(state, { type: 'REZ_CARD', player: 'corp', cardInstanceId: ice.instanceId });
+    for (let i = 0; a && i < 3 && activePrompt(a)?.side === 'corp'; i++) a = simulate(a, answerPrompt(a, 'corp', undefined, true));
+    after = a ?? undefined;
+  }
+  let passed = simulate(state, { type: 'PASS', player: 'corp' });
+  for (let i = 0; passed && i < 3 && activePrompt(passed)?.side === 'corp'; i++) passed = simulate(passed, answerPrompt(passed, 'corp', undefined, true));
+  const rezB = settled(after);
+  const passB = settled(passed ?? undefined);
+  if (!rezB || !passB) return undefined;
+  const rez = branch(rezB, server);
+  const pass = branch(passB, server);
+  if (!rez || !pass) return undefined;
+  const inner = new Set(inward.map(c => c.instanceId));
+  const line = rez.line ?? [];
+  const step = line.find(s => s.kind === 'bypass' && s.ice === ice.instanceId);
+  return {
+    pass: pass.value,
+    rez: rez.value,
+    // The run ends at this ice: stopped there (an end-the-run, out), not jacked out by choice nor stopped further in
+    stops: rez.end === 'out' && !line.some(s => 'ice' in s && inner.has(s.ice)),
+    bypass: step && step.kind === 'bypass' ? (bypassPaid(rezB, ice, step, rez.rig ?? []) ? 'paid' : 'free') : 'no',
+  };
+}
+
+/** A prompt the rez or the pass left open, answered by that side's generic answer (at most four). */
+function settled(s: GameState | undefined): GameState | undefined {
+  for (let n = 0; s && n < 4; n++) {
+    const pr = activePrompt(s);
+    if (!pr) break;
+    const b: GameState = s;
+    s = simulate(b, pr.side === 'runner' ? asSide('runner', () => answerPrompt(b, 'runner', undefined, true)) : answerPrompt(b, 'corp', undefined, true)) ?? undefined;
+  }
+  return s;
+}
+
+/** One branch: the Runner's line from board B and the Corp's value of where it ends; undefined where the walk refuses. */
+function branch(B: GameState, server: string): { value: number; end: string; line?: LineStep[]; rig?: string[] } | undefined {
+  // The run ended as the rez or the pass resolved: the board as it stands
+  if (!B.activeRun || B.activeRun.server !== server) return { value: evaluate(ended(B), 'corp'), end: 'out' };
+  const l: RezLine = runnerPorts.rezLine(B, tuning.wary);
+  if (l.refused === 'past') return { value: gotIn(B, B.runner.credits), end: 'breach' };
+  if (l.refused !== undefined) return undefined;
+  if (l.kept > 0) tally('kept');
+  const E = l.end;
+  const credits = Math.max(0, E.pool + l.kept);
+  const board = rezEnd(B, server, l, credits);
+  const value = E.kind === 'breach' && !E.noSteal && !l.noBreach ? gotIn(board, credits, l.breachAs ?? runDestination(B.activeRun)) : evaluate(ended(board), 'corp');
+  return { value, end: E.kind, line: l.line, rig: l.rig };
+}
+
+/** The branch board with the line's end on it: the Runner's credits, clicks, tags, grip losses and rig cards gone; the
+ * Corp's credits and the ice rezzed on the line. Not carried (named): counters spent, credits spent from cards. */
+function rezEnd(B: GameState, server: string, l: Extract<RezLine, { line: LineStep[] }>, credits: number): GameState {
+  const E = l.end;
+  const gone = new Set(E.gone.map(i => l.rig[i]));
+  const lost = Math.max(0, Math.min(B.runner.grip.length, E.damage + E.discard));
+  const rig = [...B.runner.rig.programs, ...B.runner.rig.hardware, ...B.runner.rig.resources];
+  const keep = (cs: CardInstance[]) => cs.filter(c => !gone.has(c.instanceId));
+  const up = new Set(E.up);
+  const sv = B.corp.servers[server];
+  return {
+    ...B,
+    runner: {
+      ...B.runner,
+      credits,
+      clicks: E.clicks,
+      tags: E.tags,
+      grip: B.runner.grip.slice(0, B.runner.grip.length - lost),
+      heap: [...B.runner.heap, ...B.runner.grip.slice(B.runner.grip.length - lost), ...rig.filter(c => gone.has(c.instanceId))],
+      rig: { ...B.runner.rig, programs: keep(B.runner.rig.programs), hardware: keep(B.runner.rig.hardware), resources: keep(B.runner.rig.resources) },
+    },
+    corp: { ...B.corp, credits: E.corp, servers: { ...B.corp.servers, [server]: { ...sv, ice: sv.ice.map(c => (up.has(c.instanceId) ? { ...c, isRezzed: true } : c)) } } },
+  };
+}
+
+/** The line's bypass step at this ice has a cost (F155): a first-ice bypass for clicks (Alarm Clock), a hosted bypass for
+ * credits (Physarum), a rig mode that spends a counter or the card. A cost in kind only (its price is the end board's). */
+function bypassPaid(after: GameState, ice: CardInstance, step: Extract<LineStep, { kind: 'bypass' }>, rig: string[]): boolean {
+  if (step.card === 'run') {
+    const run = after.activeRun;
+    const src = run ? [run.eventCode, ...run.runEffects.map(e => e.cardCode)].find(c => c && CARDS[c]?.runFacts?.firstIce) : undefined;
+    const f = src ? CARDS[src].runFacts!.firstIce! : undefined;
+    return (!f ? 0 : step.mode <= 1 ? f.clicks : (f.next?.clicks ?? 0)) > 0;
+  }
+  const id = rig[step.card];
+  const card = [...after.runner.rig.programs, ...after.runner.rig.hardware, ...after.runner.rig.resources].find(c => c.instanceId === id);
+  if (!card) return true;
+  const host = CARDS[card.cardCode]?.holdFacts?.hostBypass;
+  if (host && card.hostedOnId === ice.instanceId) return host.creditsPerSubroutine > 0;
+  const cost = CARDS[card.cardCode]?.runFacts?.bypass?.[step.mode]?.cost;
+  return !!(cost?.counter || cost?.trashed || cost?.removed);
 }

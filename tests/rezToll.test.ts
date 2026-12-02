@@ -53,8 +53,10 @@ describe('in-run ice rez (plan.rezToll, plan.modelRez)', () => {
   it('the model keeps the credits: a 3-in-16 R&D access is not worth a broke Corp\'s last 3', () => {
     const { state, ice } = base();
     const parts = inDecision(state, 'corp', () => modelRezParts(state, ice, true))!;
-    // The Runner pays its 1 credit here and is stopped by the rezzed Palisade behind: the stop is real, the price says no
-    expect(parts.stops).toBe(false);
+    // The Runner is stopped by the rezzed Palisade behind either way: the price says no. Untangle U7b (no unrezzed ice
+    // further in: the walk's reading): `stops` is the walk's line ending at this ice, and the line lets this Palisade end
+    // the run rather than pay its 1 credit to be stopped behind (the same end); today's reading said it paid (stops false)
+    expect(parts.stops).toBe(true);
     expect(parts.rez).toBeLessThan(parts.pass);
   });
 
