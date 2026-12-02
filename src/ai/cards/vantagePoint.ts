@@ -270,6 +270,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
       return { keep: remote, upgrade: [remote, counter - cost] };
     },
     counters: { power: () => 1.5 }, // Keeps the Runner off copies of one card for a run
+    // "Hosted power counter: Reveal 1 card in HQ. The Runner cannot steal or trash copies of that card for the remainder of this run."
+    stopper: { cost: { kind: 'counter', counter: 'power', n: 1 }, effect: { kind: 'protectedTitles' }, where: 'any' },
   },
   // Méliès U
   '36036': { synergy: { gives: { econ: 1, draw: 0.5 }, wants: { discard: 0.5 }, when: ['successfulRun'] } },
@@ -321,6 +323,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
       return { keep: value - cost, upgrade: [-cost, value - cost] };
     },
     counters: { power: () => 2 }, // Ends a run on another server
+    // "Hosted power counter: End the run. Use this ability only during a run against another server."
+    stopper: { cost: { kind: 'counter', counter: 'power', n: 1 }, effect: { kind: 'endRun' }, where: 'anotherServer' },
   },
   // Editorial Division
   '36046': { synergy: { gives: { draw: 0.5 } } },
@@ -380,7 +384,11 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     },
   },
   // Event Horizon
-  '36058': { synergy: { gives: { ice: 1 } } },
+  '36058': {
+    synergy: { gives: { ice: 1 } },
+    // "[trash]: End the run. Use this ability only during a run against this server."
+    stopper: { cost: { kind: 'trashSelf' }, effect: { kind: 'endRun' }, where: 'thisServer' },
+  },
   // Flywheel
   '36059': { synergy: { gives: { ice: 1, econ: 1, draw: 1 } } },
   // Tocsin

@@ -4,7 +4,8 @@ import { runDestination } from '../../core/engine/priority';
 import { BLOCK, accessTrap, iceCost, iceCreditNeed, isTrap, subroutineFacts, tagCost } from '../runs';
 import { rezCost } from '../../core/engine/cardEffects';
 import { deckCount, rezEffectWorth, rezzedWorth, runTimed } from '../effectValues';
-import { archivesPayoffOf, rezEffectOf } from '../cards';
+import { CARDS, archivesPayoffOf, rezEffectOf } from '../cards';
+import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
 import { modelRezGain, runBypassed } from '../rezModel';
 import { agendasUnseen, reachablePoints, runLoss, stake } from './pools';
 import { serverHold } from './hold';
@@ -236,28 +237,43 @@ export function decideRez(state: GameState, cards: CardInstance[], synergy: bool
   return run.phase === 'approach_server' ? runStopper(state, importance, synergy) : null;
 }
 
+// The run-stopper thresholds every identity uses (registry debt; rez-build A), moved unchanged in untangle U8
+const STOP_IMPORTANCE = 6;
+const SELF_TRASH_IMPORTANCE = 7;
+type StopperUse = { action: GameAction; stopper: StopperFacts };
+
 /**
- * A run stopper, when the Runner is about to get into something that matters. LEO when its trash is worth it (leoGain
- * above 0); else (or unpriced, -Infinity) the others by the thresholds every identity uses (registry debt; rez-build A).
+ * The run-stopper policy (untangle U8), keyed by the card entry's cost (CardAI.stopper), in today's order: each step takes
+ * the first legal use of its cost, in the legal-action order, that fires; a `gated` step and every step after it need
+ * STOP_IMPORTANCE. No step for `removeTag` (B-1001 never fires, F111) or `creditsAndHq` (Anoetic Void, a prompt:
+ * prompts.ts runAnswer). No card code: a new stopper is a card entry. LEO first (Jeff): worth it when the run would take
+ * more than the bioroid it trashes (leoGain above 0; plan.leoValue); a card trashed to end the run (Event Horizon) only
+ * for a run that would take an agenda.
  */
+export const STOPPER_POLICY: { cost: StopperCost['kind']; gated: boolean; fires: (state: GameState, use: StopperUse, importance: number, synergy: boolean) => boolean }[] = [
+  { cost: 'trashBioroid', gated: false, fires: (state, use, _importance, synergy) => leoGain(state, use.action, synergy) > 0 },
+  { cost: 'counter', gated: true, fires: (state, use) => counterStopFires(state, use.stopper.effect) },
+  { cost: 'trashSelf', gated: true, fires: (_state, use, importance) => importance >= SELF_TRASH_IMPORTANCE && use.stopper.effect.kind === 'endRun' },
+];
+
+/** A hosted counter's stop by its effect: an end always; a redirect to Archives unless Archives holds an agenda or the
+ * attacked server (not runDestination: a pending redirect would still apply) is Archives; titles with a target. */
+function counterStopFires(state: GameState, effect: StopperEffect): boolean {
+  if (effect.kind === 'endRun') return true;
+  if (effect.kind === 'protectedTitles') return !!perfectRecallTarget(state);
+  return effect.to === 'archives' && !state.corp.archives.faceDown.some(c => type(c) === 'agenda') && state.activeRun?.server !== 'archives';
+}
+
+/** A run stopper, when the Runner is about to get into something that matters: the legal uses of cards with a stopper
+ * entry, by STOPPER_POLICY. */
 function runStopper(state: GameState, importance: number, synergy: boolean): GameAction | null {
-  // (Jeff) LEO: worth it when the run would take more than the bioroid it trashes (plan.leoValue)
-  const leo = getLegalActions(state, 'corp').find(a => a.type === 'USE_ABILITY' && findCardAnywhere(state, a.cardInstanceId)?.cardCode === '35035');
-  if (leo && leoGain(state, leo, synergy) > 0) return leo;
-  if (importance < 6) return null;
-  const archivesAgenda = state.corp.archives.faceDown.some(c => type(c) === 'agenda');
-  for (const action of getLegalActions(state, 'corp')) {
-    if (action.type !== 'USE_ABILITY') continue;
-    const code = findCardAnywhere(state, action.cardInstanceId)?.cardCode;
-    // Proprionegation (to Archives): the attacked server, not runDestination (a pending redirect would still apply)
-    if (code === '35048' && !archivesAgenda && state.activeRun?.server !== 'archives') return action;
-    if (code === '36045') return action; // The Red Room: a power counter, end the run
-    if (code === '36035' && perfectRecallTarget(state)) return action; // Perfect Recall: protect the agenda the Runner is after
-  }
-  // Event Horizon: trash it to end the run, only for a run that would take an agenda
-  if (importance >= 7) {
-    const horizon = getLegalActions(state, 'corp').find(a => a.type === 'USE_ABILITY' && findCardAnywhere(state, a.cardInstanceId)?.cardCode === '36058');
-    if (horizon) return horizon;
+  const uses = getLegalActions(state, 'corp').flatMap((action): StopperUse[] => {
+    const stopper = action.type === 'USE_ABILITY' ? CARDS[findCardAnywhere(state, action.cardInstanceId)?.cardCode ?? '']?.stopper : undefined;
+    return stopper ? [{ action, stopper }] : [];
+  });
+  for (const step of STOPPER_POLICY) {
+    if (step.gated && importance < STOP_IMPORTANCE) return null;
+    for (const use of uses) if (use.stopper.cost.kind === step.cost && step.fires(state, use, importance, synergy)) return use.action;
   }
   return null;
 }
@@ -276,7 +292,7 @@ function leoGain(state: GameState, action: GameAction, synergy: boolean): number
   // What the run takes at the server it will breach (F158); runLoss reads the attacked server, so it gets the redirect made
   const run = state.activeRun!;
   const server = state.corp.servers[runDestination(run)];
-  const breached: GameState = server.id === run.server ? state : { ...state, activeRun: { ...run, server: server.id, redirectToHq: false } };
+  const breached = redirectMade(state, server.id);
   const agendas = server.root.filter(c => type(c) === 'agenda');
   let letIn: number;
   if (agendas.length > 0) {
@@ -291,6 +307,13 @@ function leoGain(state: GameState, action: GameAction, synergy: boolean): number
     letIn = evaluate(next(stolen), 'corp');
   } else letIn = evaluate(state, 'corp') - runLoss(breached);
   return evaluate(next(after), 'corp') - letIn;
+}
+
+/** The run as it will breach `to` (runDestination), its redirect made. With runDestination (core/engine/priority.ts) and
+ * perfectRecallTarget, the only reads or writes of a card's run flag on the stoppers' path: the flags change edits these. */
+function redirectMade(state: GameState, to: string): GameState {
+  const run = state.activeRun!;
+  return to === run.server ? state : { ...state, activeRun: { ...run, server: to, redirectToHq: false } };
 }
 
 /** An asset whose whole worth is what it does when rezzed (Spin Doctor), not a money asset that pays out. */
