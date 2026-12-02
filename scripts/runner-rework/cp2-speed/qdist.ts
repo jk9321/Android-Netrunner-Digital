@@ -85,7 +85,7 @@ function deal(t: any, decks: any[], p: string, d: any) {
       } finally {
         qDepth--;
         const n = nodes - n0;
-        const kind = opts.breachOnly ? 'breach' : opts.worth ? 'own' : opts.line === false ? 'search' : 'line';
+        const kind = opts.worth ? 'own' : opts.line === false ? 'search' : 'line';
         const k = `${kind}|${state.activeRun ? 'run' : 'out'}`;
         const h = (hist[k] ??= []);
         const b = bucket(n);

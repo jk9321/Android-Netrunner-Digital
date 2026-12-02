@@ -1,5 +1,5 @@
 /**
- * R-C1 Part 0, R-26: each ported tree loads and plays. For every arm of rank-cost-trees.ts, get-in-trees.ts,
+ * R-C1 Part 0, R-26: each ported tree loads and plays (rank-cost-trees.ts retired at R-C2 Part 3's last merge). For every arm of get-in-trees.ts,
  * decided-twice-trees.ts and decided-twice-pins.ts: build the tree (the script's own makeTrees, so a patch that misses
  * stops it), import its module graph and play one starter-deck game for STEPS steps (default 600) with Normal agents,
  * the arm's globals unset (each patch then does what the line did). A patch that matches but breaks the code (a name
@@ -8,7 +8,6 @@
  *   PATCH_CHECK=1 npx vite-node scripts/runner-rework/rc1-part0/tree-smoke.ts [family ...]
  */
 import { join, resolve } from 'node:path';
-import { C_ARMS, D_ARMS, makeTrees as rankTrees } from '../rank-cost-trees';
 import { ARMS, makeTrees as getInTrees } from '../get-in-trees';
 import { makeTrees as dtTrees } from '../decided-twice-trees';
 import { TREES as PIN_TREES } from '../decided-twice-pins';
@@ -45,7 +44,6 @@ async function main() {
     }
     console.log(out[out.length - 1]);
   };
-  if (on('rank-cost')) for (const arm of ['control', 'instr', 'deckRootA', ...C_ARMS, ...D_ARMS]) await run(`rank-cost-trees ${arm}`, () => rankTrees(join(ROOT, 'rc', arm), [arm])[arm]);
   if (on('get-in')) for (const arm of ARMS) await run(`get-in-trees ${arm}`, () => getInTrees(join(ROOT, 'gi', arm), [arm])[arm]);
   if (on('decided-twice')) {
     const dirs = dtTrees(join(ROOT, 'dt'));

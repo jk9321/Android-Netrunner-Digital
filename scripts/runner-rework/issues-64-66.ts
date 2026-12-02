@@ -40,7 +40,7 @@ import {
 import { corpBoardValue, corpCardValue, evaluate, runnerRigValue } from '../../src/ai/evaluate';
 import { answerPrompt, scoreOutcome, simulate } from '../../src/ai/prompts';
 import { decisionContext } from '../../src/ai/handValues';
-import { asSide, nudge, tuning } from '../../src/ai/synergy';
+import { asSide, tuning } from '../../src/ai/synergy';
 
 interface Saved {
   config: { seed: number; corpDeck: never; runnerDeck: never };
@@ -338,9 +338,8 @@ function diagnose66() {
     const sv = serverValue(s, 'remote-3', 0, mem, tuning.wary);
     const rs = runScore(s, 'remote-3', opts);
     const crb = chainReactionBonus(s, 'remote-3');
-    const ndg = nudge(s, 'runner', { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-3' });
     const byp = runBypasses(s, 'remote-3', opts);
-    console.log(`  remote-3: serverValue=${sv.toFixed(3)}, runScore=${rs.toFixed(3)}, chainReactionBonus=${crb.toFixed(3)}, nudge=${JSON.stringify(ndg)}, bypasses=${JSON.stringify({ ids: [...byp.ids], price: byp.price })}`);
+    console.log(`  remote-3: serverValue=${sv.toFixed(3)}, runScore=${rs.toFixed(3)}, chainReactionBonus=${crb.toFixed(3)}, bypasses=${JSON.stringify({ ids: [...byp.ids], price: byp.price })}`);
     console.log('  All server scores:');
     for (const srv of Object.values(s.corp.servers)) {
       console.log(`    ${srv.id}: serverValue=${serverValue(s, srv.id, 0, mem, tuning.wary).toFixed(3)}, runScore=${runScore(s, srv.id, opts).toFixed(3)}`);
