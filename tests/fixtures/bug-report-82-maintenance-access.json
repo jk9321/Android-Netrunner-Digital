@@ -1,0 +1,481 @@
+{
+ "issue": 82,
+ "note": "GitHub issue #82 saved game (main a5d5962): config, start stops and every move; move 77 plays Maintenance Access (35016).",
+ "config": {
+  "seed": 1194390692,
+  "corpDeck": {
+   "id": "custom-mwvewemb-6pag",
+   "name": "[Core] NBNemies 1.2 (Pharos Byte! Urtica Bumi)",
+   "side": "corp",
+   "identity": "NBN: Reality Plus",
+   "cards": {
+    "Offworld Office": 3,
+    "Orbital Superiority": 2,
+    "Send a Message": 2,
+    "Tomorrowʼs Headline": 1,
+    "Byte!": 2,
+    "Public Access Plaza": 3,
+    "Spin Doctor": 3,
+    "Urtica Cipher": 1,
+    "Bigger Picture": 1,
+    "Hedge Fund": 3,
+    "IP Enforcement": 1,
+    "Predictive Planogram": 2,
+    "Public Trail": 1,
+    "Retribution": 2,
+    "Touch-ups": 2,
+    "AMAZE Amusements": 1,
+    "Palisade": 1,
+    "Pharos": 2,
+    "Ping": 2,
+    "Funhouse": 1,
+    "N-Pot": 2,
+    "Whitespace": 1,
+    "Bumi 1.0": 1,
+    "Doomscroll": 2,
+    "Lamplighter": 2
+   },
+   "source": "custom"
+  },
+  "runnerDeck": {
+   "id": "custom-mx0myc7h-hj6",
+   "name": "[Core] Bowel Movements NRDB",
+   "side": "runner",
+   "identity": "René “Loup” Arcemont: Party Animal",
+   "cards": {
+    "Maintenance Access": 2,
+    "Ritual": 2,
+    "Scrounge": 3,
+    "Sure Gamble": 3,
+    "Carnivore": 3,
+    "Docklands Pass": 1,
+    "DZMZ Optimizer": 1,
+    "Cacophony": 3,
+    "Cookbook": 2,
+    "Rent Rioters": 2,
+    "Verbal Plasticity": 2,
+    "Buzzsaw": 1,
+    "Hantu": 1,
+    "Rising Tide": 3,
+    "Azimat": 1,
+    "Botulus": 2,
+    "Fermenter": 3,
+    "Gourmand": 3,
+    "Leech": 2
+   },
+   "source": "custom"
+  },
+  "ai": "corp",
+  "difficulty": "normal"
+ },
+ "startStops": {
+  "corp": "ai",
+  "runner": "auto"
+ },
+ "moves": [
+  {
+   "type": "RESOLVE_PROMPT",
+   "player": "corp",
+   "promptId": "prompt-1",
+   "choice": {
+    "kind": "mulligan",
+    "mulligan": true
+   }
+  },
+  {
+   "type": "RESOLVE_PROMPT",
+   "player": "runner",
+   "promptId": "prompt-2",
+   "choice": {
+    "kind": "mulligan",
+    "mulligan": false
+   }
+  },
+  {
+   "type": "PLAY_OPERATION_OR_EVENT",
+   "player": "corp",
+   "cardInstanceId": "inst-22"
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "corp",
+   "cardInstanceId": "inst-43",
+   "targetServerId": "rd"
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "corp",
+   "cardInstanceId": "inst-33",
+   "targetServerId": "hq"
+  },
+  {
+   "type": "END_TURN",
+   "player": "corp"
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "runner",
+   "cardInstanceId": "inst-61"
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "runner",
+   "cardInstanceId": "inst-80"
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "runner",
+   "cardInstanceId": "inst-84"
+  },
+  {
+   "type": "DRAW_CARD",
+   "player": "runner"
+  },
+  {
+   "type": "END_TURN",
+   "player": "runner"
+  },
+  {
+   "type": "GAIN_CREDIT",
+   "player": "corp"
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "corp",
+   "cardInstanceId": "inst-34",
+   "targetServerId": "rd"
+  },
+  {
+   "type": "GAIN_CREDIT",
+   "player": "corp"
+  },
+  {
+   "type": "END_TURN",
+   "player": "corp"
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "runner",
+   "cardInstanceId": "inst-75"
+  },
+  {
+   "type": "DRAW_CARD",
+   "player": "runner"
+  },
+  {
+   "type": "DRAW_CARD",
+   "player": "runner"
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "runner",
+   "cardInstanceId": "inst-67"
+  },
+  {
+   "type": "END_TURN",
+   "player": "runner"
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "corp",
+   "cardInstanceId": "inst-39",
+   "targetServerId": "hq"
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "corp",
+   "cardInstanceId": "inst-42",
+   "targetServerId": "rd"
+  },
+  {
+   "type": "GAIN_CREDIT",
+   "player": "corp"
+  },
+  {
+   "type": "END_TURN",
+   "player": "corp"
+  },
+  {
+   "type": "USE_ABILITY",
+   "player": "runner",
+   "cardInstanceId": "inst-80",
+   "abilityIndex": 0
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "runner",
+   "cardInstanceId": "inst-62"
+  },
+  {
+   "type": "INITIATE_RUN",
+   "player": "runner",
+   "targetServerId": "hq"
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "REZ_CARD",
+   "player": "corp",
+   "cardInstanceId": "inst-39"
+  },
+  {
+   "type": "PASS",
+   "player": "corp"
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "BIOROID_BREAK",
+   "player": "runner",
+   "subroutineIndex": 0
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "PASS",
+   "player": "corp"
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "RESOLVE_PROMPT",
+   "player": "runner",
+   "promptId": "prompt-3",
+   "choice": {
+    "kind": "access_trash",
+    "trash": false,
+    "alternativeId": "inst-84"
+   }
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "runner",
+   "cardInstanceId": "inst-66"
+  },
+  {
+   "type": "END_TURN",
+   "player": "runner"
+  },
+  {
+   "type": "GAIN_CREDIT",
+   "player": "corp"
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "corp",
+   "cardInstanceId": "inst-32",
+   "targetServerId": "hq"
+  },
+  {
+   "type": "GAIN_CREDIT",
+   "player": "corp"
+  },
+  {
+   "type": "END_TURN",
+   "player": "corp"
+  },
+  {
+   "type": "USE_ABILITY",
+   "player": "runner",
+   "cardInstanceId": "inst-67",
+   "abilityIndex": 0
+  },
+  {
+   "type": "INITIATE_RUN",
+   "player": "runner",
+   "targetServerId": "hq"
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "BIOROID_BREAK",
+   "player": "runner",
+   "subroutineIndex": 0
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "PASS",
+   "player": "corp"
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "PASS",
+   "player": "corp"
+  },
+  {
+   "type": "RESOLVE_PROMPT",
+   "player": "runner",
+   "promptId": "prompt-4",
+   "choice": {
+    "kind": "access_order",
+    "optionId": "root:inst-32"
+   }
+  },
+  {
+   "type": "RESOLVE_PROMPT",
+   "player": "runner",
+   "promptId": "prompt-5",
+   "choice": {
+    "kind": "access_trash",
+    "trash": false
+   }
+  },
+  {
+   "type": "RESOLVE_PROMPT",
+   "player": "runner",
+   "promptId": "prompt-6",
+   "choice": {
+    "kind": "access_trash",
+    "trash": false
+   }
+  },
+  {
+   "type": "END_TURN",
+   "player": "runner"
+  },
+  {
+   "type": "START_TURN",
+   "player": "corp"
+  },
+  {
+   "type": "GAIN_CREDIT",
+   "player": "corp"
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "corp",
+   "cardInstanceId": "inst-44",
+   "targetServerId": "hq"
+  },
+  {
+   "type": "GAIN_CREDIT",
+   "player": "corp"
+  },
+  {
+   "type": "END_TURN",
+   "player": "corp"
+  },
+  {
+   "type": "DRAW_CARD",
+   "player": "runner"
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "runner",
+   "cardInstanceId": "inst-69"
+  },
+  {
+   "type": "GAIN_CREDIT",
+   "player": "runner"
+  },
+  {
+   "type": "GAIN_CREDIT",
+   "player": "runner"
+  },
+  {
+   "type": "END_TURN",
+   "player": "runner"
+  },
+  {
+   "type": "START_TURN",
+   "player": "corp"
+  },
+  {
+   "type": "DRAW_CARD",
+   "player": "corp"
+  },
+  {
+   "type": "INSTALL_CARD",
+   "player": "corp",
+   "cardInstanceId": "inst-36",
+   "asNewRemote": true
+  },
+  {
+   "type": "GAIN_CREDIT",
+   "player": "corp"
+  },
+  {
+   "type": "END_TURN",
+   "player": "corp"
+  },
+  {
+   "type": "DRAW_CARD",
+   "player": "runner"
+  },
+  {
+   "type": "DRAW_CARD",
+   "player": "runner"
+  },
+  {
+   "type": "PLAY_OPERATION_OR_EVENT",
+   "player": "runner",
+   "cardInstanceId": "inst-47"
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "CONTINUE_RUN",
+   "player": "runner"
+  },
+  {
+   "type": "RESOLVE_PROMPT",
+   "player": "runner",
+   "promptId": "prompt-7",
+   "choice": {
+    "kind": "access_order",
+    "optionId": "root:inst-32"
+   }
+  },
+  {
+   "type": "RESOLVE_PROMPT",
+   "player": "runner",
+   "promptId": "prompt-8",
+   "choice": {
+    "kind": "access_trash",
+    "trash": false
+   }
+  }
+ ]
+}
