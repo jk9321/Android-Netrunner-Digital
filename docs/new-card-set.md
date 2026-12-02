@@ -35,3 +35,4 @@ When (Jeff 2026-11-22, replaces "alongside tuning"): after the Runner rework, SE
 
 ### RULE-SET-RUN-STOPPERS: With the next set, the Corp's run stoppers
 From project memory (2026-11-26). Jeff 2026-11-24: with the next set, move the Corp's five run-stopper one-offs in `src/ai/corp/rez.ts` (LEO Construction, Proprionegation, The Red Room, Perfect Recall, 36058) into card entries, like the Runner's A-move; expect more run stoppers in the set. Jeff 2026-11-30: brought forward into the Corp untangle (Part U8, on V4's approach field), not left for the next set.
+Done in untangle U8 (2026-12-02): a new Corp card whose paid ability can stop a run at the approach adds a `stopper` entry (cost, effect, where; `CardAI.stopper` in `src/ai/cards/types.ts`) to its set file; a new cost kind with no step in `STOPPER_POLICY` (`src/ai/corp/rez.ts`) never fires until a brief gives it one.

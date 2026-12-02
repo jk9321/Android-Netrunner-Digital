@@ -421,6 +421,9 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       const use = 2 + 2 * card;
       return { keep: 0.5 * agenda - use, upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state, 'any', 'corp') - use)] };
     },
+    // "Whenever the Runner approaches this server, you may pay 2 credits and trash 2 cards from HQ. If you do, end the run."
+    // A prompt, not a paid ability: its decision stays in prompts.ts runAnswer; the cost is for F171's compare
+    stopper: { cost: { kind: 'creditsAndHq', credits: 2, hqCards: 2 }, effect: { kind: 'endRun' }, where: 'thisServer' },
   },
   // NBN: Reality Plus
   '30051': {
