@@ -85,7 +85,7 @@
     /* Plain background: no scanlines, stripes or dot grids (they cause eye strain on 1080p LCDs) */
     background-color: #06090d;
     color: rgb(var(--neutral-100));
-    font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     overflow-x: hidden;
   }
 

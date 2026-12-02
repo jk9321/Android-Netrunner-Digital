@@ -45,7 +45,7 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = ({
       <div className="flex items-center gap-1.5">
         <span
           className={`${labelSize} hidden sm:inline ${
-            isCorpTheme ? 'font-corp font-semibold text-sky-300' : 'font-bold text-cyan-400 font-cyber tracking-wider'
+            isCorpTheme ? 'font-corp font-semibold text-sky-300' : 'font-bold text-cyan-400 font-mono tracking-wider'
           }`}
         >
           {isCorpTheme ? 'Corp' : 'CORP'}
@@ -85,14 +85,14 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = ({
         </button>
         <span
           className={`${labelSize} hidden sm:inline ${centerline ? 'xl:hidden' : '2xl:hidden'} ${
-            isCorpTheme ? 'font-corp font-semibold text-rose-300' : 'font-bold text-pink-400 font-cyber tracking-wider'
+            isCorpTheme ? 'font-corp font-semibold text-rose-300' : 'font-bold text-pink-400 font-mono tracking-wider'
           }`}
         >
           {isCorpTheme ? 'Run' : 'RUN'}
         </span>
         <span
           className={`${labelSize} hidden ${centerline ? 'xl:inline' : '2xl:inline'} ${
-            isCorpTheme ? 'font-corp font-semibold text-rose-300' : 'font-bold text-pink-400 font-cyber tracking-wider'
+            isCorpTheme ? 'font-corp font-semibold text-rose-300' : 'font-bold text-pink-400 font-mono tracking-wider'
           }`}
         >
           {isCorpTheme ? 'Runner' : 'RUNNER'}
