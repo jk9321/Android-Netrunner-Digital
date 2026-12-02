@@ -383,6 +383,10 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
   }
   const borrows = [...ices.values()].some(i => i.subs.some(f => f.does.some(e => e.kind === 'borrow')));
   const rigHosts = rigHostsOf(start.rig);
+  // R-180 (R-D 3a c5-corp, Corp co-read C2): Shred's first end on the run under way (the engine's RunFlag.shredArmed,
+  // public), for both readings; X, the cards in the attacked server's root
+  const run = start.runnerTurn ? undefined : state.activeRun;
+  const shred = run && runFlagOf(run, RunFlag.shredArmed) > 0 ? { firstEnd: { x: state.corp.servers[run.server]?.root.length ?? 0 } } : {};
   return {
     badPublicity: state.corp.badPublicity,
     threat: threatLevel(state),
@@ -403,6 +407,7 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     runBegins: runBegins(state, start),
     // R-210 (R-D 3a c2b, rules 1.13.13): a rig card taken from the rig takes the cards installed on it, for both readings
     ...(rigHosts ? { rigHosts } : {}),
+    ...shred,
   };
 }
 

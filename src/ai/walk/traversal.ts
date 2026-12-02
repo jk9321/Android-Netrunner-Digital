@@ -911,8 +911,9 @@ export class Traversal<V, S extends WalkState = WalkState> {
     for (let set = 0; set < (ice.resolving ? 1 : 1 << open.length); set++) {
       const unbroken = open.filter((_, k) => !(set & (1 << k)));
       // A subroutine left unbroken that always ends the run ends it there: without retries the way fails; with them it is
-      // a way to end the run (row 3, the reading's cut), and breaking a subroutine after it buys nothing (row 3b)
-      const first = unbroken.find(i => alwaysEnds(subs[i], this.r.orEndTakesEnd));
+      // a way to end the run (row 3, the reading's cut), and breaking a subroutine after it buys nothing (row 3b). Not on
+      // Shred's first end (WalkBoard.firstEnd, unused): that end may be prevented (R-180, R-D 3a c5-corp)
+      const first = this.board.firstEnd && !ws.endUsed ? undefined : unbroken.find(i => alwaysEnds(subs[i], this.r.orEndTakesEnd));
       if (first !== undefined && ((this.r.cutsEnding && !this.retries) || open.some((i, k) => i > first && set & (1 << k)))) continue;
       const b = open.length - unbroken.length;
       const resolve = (w: S) => this.resolve(w, ice, types, unbroken, 0, next, at);

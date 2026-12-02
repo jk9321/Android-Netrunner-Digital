@@ -303,9 +303,9 @@ describe("R-180: Shred's first end is the Corp's choice, or the run goes on", ()
     expect(reaches(shredBoard(1), SHRED_RUN)).toBe(false);
   });
 
-  // The run under way: the fact is the engine's flag (RunFlag.shredArmed), read live at the encounter
-  it('a Shred run under way at Palisade, HQ empty: the walk gets in', () => {
-    let s = shredBoard(0);
+  /** Shred played on remote1 (the engine's RunFlag.shredArmed set), the run at Palisade's encounter. */
+  function liveShred(hq: number): GameState {
+    let s = shredBoard(hq);
     const t = createCardInstance(s, '35005');
     s.runner.grip.push(t);
     s = executeAction(s, { type: 'PLAY_OPERATION_OR_EVENT', player: 'runner', cardInstanceId: t.instanceId });
@@ -316,7 +316,19 @@ describe("R-180: Shred's first end is the Corp's choice, or the run goes on", ()
       s = executeAction(s, go);
     }
     expect(s.activeRun?.phase).toBe('encounter_ice');
-    expect(reaches(s)).toBe(true);
+    return s;
+  }
+
+  // The run under way: the fact is the engine's flag, read live at the encounter by the shared gathering (c5-corp)
+  it('a Shred run under way at Palisade, HQ empty: the walk gets in', () => {
+    expect(reaches(liveShred(0))).toBe(true);
+  });
+
+  // c5-corp (Corp co-read C2): the Corp's hold reads the same fact: held only where the Corp can pay X
+  it("the Corp's hold on a Shred run under way: HQ empty, not held; one card in HQ (X = 1), held", () => {
+    const hold = (s: GameState) => inCorp(s, () => serverHold(s, 'remote1', { when: 'thisRun', corpCredits: s.corp.credits })).holds;
+    expect(hold(liveShred(0))).toBe(false);
+    expect(hold(liveShred(1))).toBe(true);
   });
 });
 
