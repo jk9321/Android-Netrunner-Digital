@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { activePrompt, GameState } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicRunnerAI, createAgent } from '../src/ai';
 import { answerPrompt } from '../src/ai/prompts';
 import { CARDS } from '../src/ai/cards';
 import { taoSwap } from '../src/ai/cards/systemGateway';
-import { plan, withPricing } from '../src/ai/pricing';
+import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { planWith, tuning } from '../src/ai/synergy';
 import { answer, installCorpForTest, installIceForTest, installProgramForTest, newGame, newGameAtSetup, startRunnerTurn } from './helpers';
 
@@ -14,7 +14,8 @@ import { answer, installCorpForTest, installIceForTest, installProgramForTest, n
  * training batches. Each pin here shows the switch exists, is on by default, and that off takes the override out.
  */
 // R-C2 Part 3 (F3, Jeff's Sourdough rules, 2026-12-01 12:38Z) deleted shareHostPick (A5) and methuselahFeed (A15)
-const NAMES = ['mulliganRule', 'taoFloor', 'fullShareShuffle'] as const;
+// R-C2 Part 3 F5 kept REMOVE_TAG's flat as the debt `tag` (its deletion lost people's clears; F134, F166)
+const NAMES = ['mulliganRule', 'taoFloor', 'fullShareShuffle', 'tag'] as const;
 /** I83's own key in the same object (rev 1 F8, its pins in I83's tests). */
 const ALL = ['hqRepeat', ...NAMES] as const;
 const off = <T>(name: (typeof NAMES)[number], fn: () => T): T => withPricing({ plan: planWith(plan(), [`runnerDebts.${name}`]) }, fn);
@@ -45,6 +46,17 @@ describe('R-C1 CP2 O rev 1c: the Runner debt switches', () => {
     expect(CARDS[RWS]!.promptAnswer).toBeUndefined();
     expect(CARDS[METHUSELAH]!.promptAnswer).toBeUndefined();
     expect('shareHostPick' in tuning.plan.runnerDebts || 'methuselahFeed' in tuning.plan.runnerDebts).toBe(false);
+  });
+
+  it('tag off: REMOVE_TAG is scored as the board\'s difference, not the flat 1.2 / 0.3 (R-C2 Part 3 F5)', () => {
+    const s = newGame();
+    s.id = 'tag-debt-pin';
+    startRunnerTurn(s);
+    s.runner.tags = 1;
+    s.runner.credits = 6;
+    const clear = () => asSide('runner', () => new HeuristicRunnerAI({ planner: false }).rankMainActions(structuredClone(s))).find(r => r.action.type === 'REMOVE_TAG')!.score;
+    expect(clear()).toBe(s.runner.rig.resources.length > 0 ? 1.2 : 0.3);
+    expect(off('tag', clear)).not.toBe(0.3);
   });
 
   it('taoFloor off: the swap weighs each server by its run worth alone (no 0.3 floor), so it picks another pair', () => {

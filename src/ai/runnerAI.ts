@@ -256,10 +256,13 @@ export class HeuristicRunnerAI implements Agent {
   private scoreMain(state: GameState, action: GameAction, before: number, view: GameState = state): number {
     switch (action.type) {
       // R-C2 Part 1c: ending the turn changes nothing on the board (legal at 0 clicks only, every other row above 0 or -Infinity)
-      // R-C2 Part 3 F5: REMOVE_TAG's flat is deleted; the clear is the board's difference like any move (the tag gone, a
-      // click and 2 credits spent; the tag's price is the tag clock's)
       case 'END_TURN':
         return 0;
+      // R-C2 Part 3 F5: REMOVE_TAG's flat is an L-48 debt (plan.runnerDebts.tag), covering for the clear's price on the tag
+      // clock (tracker F134, F166): its deletion arm lost people's clears (bar 3). Off, the clear is the board's difference
+      case 'REMOVE_TAG':
+        if (plan().runnerDebts.tag) return state.runner.rig.resources.length > 0 ? RUNNER_TERMS.tagRemovalResource : RUNNER_TERMS.tagRemovalNoResource;
+        break;
     }
     const after = simulate(view, action);
     if (!after) return -Infinity;

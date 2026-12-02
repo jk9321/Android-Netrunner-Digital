@@ -318,10 +318,13 @@ export const tuning = {
      *   mulliganRule     R-C1 CP2 O, A8: the Runner's mulligan by its own rule (prompts.ts mulligan); off: the answer chain decides
      *   taoFloor         O: Tāo Salonga's swap weighs each server at least 0.3 (cards/systemGateway.ts taoSwap); off: no floor
      *   fullShareShuffle O, A9: a full Read-Write Share is trashed to shuffle its 4 back (runnerAI.ts readWriteFullShuffle); off: ranked
+     *   tag              R-C2 Part 3 F5: REMOVE_TAG's flat score (runnerAI.ts scoreMain; RUNNER_TERMS tagRemoval*), covering for
+     *                    the clear's price on the tag clock (tracker F134: the clock's flat clear; F166: its regime A per-turn
+     *                    and 0.1 an extra tag); its deletion lost people's clears 23 -> 10 (r-c2/part3); off: the board's difference
      * R-C2 Part 3 (F3, Jeff's Sourdough rules) deleted shareHostPick (A5) and methuselahFeed (A15) with their rules: the
      * answer chain picks the share's host card and Methuselah's feed. A9 stays (red team S1: Jeff's bug #8).
      */
-    runnerDebts: { hqRepeat: true, mulliganRule: true, taoFloor: true, fullShareShuffle: true },
+    runnerDebts: { hqRepeat: true, mulliganRule: true, taoFloor: true, fullShareShuffle: true, tag: true },
     /**
      * The Corp's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch:
      * on in play, off in a learned round's training batches (plan_off=corpDebts.<name>), removed with its override.

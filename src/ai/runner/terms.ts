@@ -6,10 +6,15 @@
  * They are move scores and thresholds of the ranking, not prices of a quantity (docs/ai-priced-quantities.md, ruling 11),
  * so they are not in RATES. One key per site: the same number stands for different terms,
  * and each key is read at exactly one place in src (tests/codeHealth.test.ts). Each value is the literal it replaced,
- * the same double. R-C2 Part 3 deleted F1's bigHand, F4's saving and F5's tag-removal keys.
+ * the same double. R-C2 Part 3 deleted F1's bigHand and F4's saving keys; F5 kept the tag-removal keys as an L-48 debt.
  */
 const terms = {
-  // Scores (added to a move's score)
+  // Scores (added to a move's score, or the score itself)
+  /** REMOVE_TAG's score with a resource installed (scoreMain), while plan.runnerDebts.tag is on. Hand-picked; an L-48
+   * debt (R-C2 Part 3 F5) covering for the clear's price (tracker F134, F166). */
+  tagRemovalResource: 1.2,
+  /** REMOVE_TAG's score with no resource installed (scoreMain), while plan.runnerDebts.tag is on. The same debt. */
+  tagRemovalNoResource: 0.3,
   /** A draw while digging for breakers (scoreMain, digForBreakers). Hand-picked; replaced in R-C2. */
   digDraw: 1.2,
   /** A trojan installed on a facedown host (scoreMain), equal across facedown hosts, so it never picks among them; the
