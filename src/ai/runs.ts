@@ -1654,12 +1654,8 @@ export interface RunOptions {
    * from Clean Getaway are worth more than 6, a rich one's less. With the flag off they count flat.
    */
   successCredits?: number;
-  /** Shred: the first "end the run" is prevented unless the Corp trashes cards from HQ. */
-  shred?: boolean;
   /** Aircheck: only the run's own credits can be spent, not the pool. */
   poolLocked?: boolean;
-  /** Baker: with a stealth credit, the run on Archives can approach HQ or R&D instead after its ice. */
-  baker?: boolean;
   /** Eru, Beatriz, Maintenance Access: a successful run breaches this server instead (with extraAccesses there). */
   breachAs?: string;
   /** S-Dobrado: the first ice encountered is bypassed (plan.bypass). */
