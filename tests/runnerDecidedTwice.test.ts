@@ -116,6 +116,9 @@ describe('issue #59: a run priced past two bioroids by more clicks than are left
   // that board is a known failure. The twin is the same board with the Manegarm known (rezzed, so its toll is open)
   const twin = (knownManegarm: boolean) => (s: GameState) => {
     s.runner.clicks += 2;
+    // R-D 2a (R-154, rules 1.16.10b): the Corp's three Méliès City Luxury Line (an additional click to steal) are Send a
+    // Message (3 points, no steal cost), so the twin keeps pinning the bioroids' clicks, not the steal's click
+    for (const c of [...s.corp.hq, ...s.corp.rd]) if (c.cardCode === '36026') c.cardCode = '30069';
     const asset = s.corp.servers['remote-1'].root.find(c => c.cardCode === '30071')!;
     asset.isRezzed = false;
     delete asset.runnerKnows;
