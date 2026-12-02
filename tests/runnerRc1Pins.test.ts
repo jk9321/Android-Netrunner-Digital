@@ -9,7 +9,8 @@ import { asSide } from '../src/ai/pricing';
 import { answerPrompt, walkStepTerms } from '../src/ai/prompts';
 import { RunnerMemory, iceCreditNeed, iceCreditsAhead, runRestWorth } from '../src/ai/runs';
 import { runWorth } from '../src/ai/runner/read';
-import { runRest } from '../src/ai/runner/inRun';
+import { inRunOptions, runRest } from '../src/ai/runner/inRun';
+import { evaluate } from '../src/ai/evaluate';
 import { runLine } from '../src/ai/runner/runLine';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, startRunnerTurn } from './helpers';
 
@@ -390,16 +391,32 @@ describe('R-14j, Gemini\'s two runRestWorth boards', () => {
     expect(s.activeRun!.encounter!.boosts).toEqual({});
   });
 
-  // R-C1 W2: re-pointed from runRestWorth to its successor, reader 3's run term (runner/inRun.ts runRest), board and
-  // expectation unchanged
-  // Untangle U5 V1-1: the Hub here is marked (runnerKnows) and is now read as known with no memory map, as play reads it
-  // (the Runner AI's map holds every marked root card): the boost then moves the known card's trash price. it.fails until
-  // tracker R-194 is fixed (on beta 6f14c42 the same board with the map passed reads 7.23 against 4.13)
-  it.fails('board 1: a boost bought for the outer encounter does not change the worth of the rest of the run', () => {
+  // R-D 2c c4 (tracker R-194 closed): the walk is right; the old pin's premise was wrong. A boost already bought makes the
+  // CURRENT encounter cheaper (the same pool reads more), so "the rest of the run is worth the same" does not hold. What
+  // holds (rules: Cleaver's "+1 strength" lasts the encounter): (a) the boost does not carry to the inner Palisade, and (b)
+  // buying it is priced once: "boost now" (2 credits off the pool, the boost on the encounter) and "don't" score equal on
+  // the board and the rest of the run together, both ending the run at the same pool (red team M5).
+  it('board 1 (a): the inner Palisade costs the same with and without the outer boost, the outer step 2 less', () => {
     const { s, cleaver } = palisades();
     const boosted = structuredClone(s);
     boosted.activeRun!.encounter!.boosts = { [cleaver]: 1 };
-    expect(R(() => runRest(boosted, undefined, false))).toBeCloseTo(R(() => runRest(s, undefined, false)!), 6);
+    const pool = (b: GameState) => R(() => { const a = runLine(b, 'remote-9', inRunOptions(b, undefined, false), { line: true }); return (a.end as { pool: number }).pool; });
+    expect(pool(boosted) - pool(s)).toBe(2);
+    const after = structuredClone(boosted);
+    after.runner.credits -= 2;
+    expect(pool(after)).toBe(pool(s));
+  });
+
+  // (b) Buying it is priced once, by the in-run answer's board. Measured (r-d/2c/r194-board-rest.txt, beta 84e894d2): at 8
+  // credits evaluate reads 17.58 without the boost and 21.14 with it: the Corp board's ice worth reads the encounter's boost
+  // (an in-run board's standing worth on this encounter's footing, red team S4). c1 reads the standing worth on the
+  // Runner's next turn (no run), so the boost leaves evaluate alone; it.fails until c1. What is left is the rest's money
+  // slide against evaluate's credit slide for the 2 credits (2.69 against 2.54): a named row, not this pin.
+  it.fails('board 1 (b): the encounter\'s boost moves the rest of the run, not the board', () => {
+    const { s, cleaver } = palisades();
+    const boosted = structuredClone(s);
+    boosted.activeRun!.encounter!.boosts = { [cleaver]: 1 };
+    expect(R(() => evaluate(boosted, 'runner'))).toBeCloseTo(R(() => evaluate(s, 'runner')), 6);
   });
 
   // Board 2: Tithe outer, Palisade inner (strength 4), a faceup Superconducting Hub in the root, Curupira (strength 1;
