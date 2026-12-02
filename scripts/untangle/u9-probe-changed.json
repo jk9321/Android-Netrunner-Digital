@@ -1,0 +1,1194 @@
+[
+{
+"pool": "batch",
+"seed": 1212,
+"corpDeck": "Discretion Advised",
+"runnerDeck": "Shootin\u2019 \u2018n\u2019 Lootin\u2019",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2063,
+"corpDeck": "Hidden Funds",
+"runnerDeck": "Stolen Goods",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1853,
+"corpDeck": "Agency",
+"runnerDeck": "Tickets, please",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2711,
+"corpDeck": "Gimbatul",
+"runnerDeck": "Stolen Goods",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1432,
+"corpDeck": "Hyper Velocity",
+"runnerDeck": "Bowel Movements",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1861,
+"corpDeck": "Agency",
+"runnerDeck": "Shootin\u2019 \u2018n\u2019 Lootin\u2019",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2283,
+"corpDeck": "Peculiarity",
+"runnerDeck": "Enthusiasm",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1012,
+"corpDeck": "The Syndicate (starter)",
+"runnerDeck": "Party Hard",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1013,
+"corpDeck": "The Syndicate (starter)",
+"runnerDeck": "Party Hard",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1442,
+"corpDeck": "Hyper Velocity",
+"runnerDeck": "Dashing Mad",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1021,
+"corpDeck": "The Syndicate (starter)",
+"runnerDeck": "Stolen Goods",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1232,
+"corpDeck": "Discretion Advised",
+"runnerDeck": "Flow and Ebb",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1233,
+"corpDeck": "Discretion Advised",
+"runnerDeck": "Flow and Ebb",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1132,
+"corpDeck": "Discretion Advised",
+"runnerDeck": "The Catalyst (starter)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1983,
+"corpDeck": "Fashion Lab",
+"runnerDeck": "Tickets, please",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1133,
+"corpDeck": "Discretion Advised",
+"runnerDeck": "The Catalyst (starter)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1562,
+"corpDeck": "Quick and Dirty",
+"runnerDeck": "Bowel Movements",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2843,
+"corpDeck": "Brick Stack",
+"runnerDeck": "Stolen Goods",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 3061,
+"corpDeck": "Pork Chops",
+"runnerDeck": "Enthusiasm",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2211,
+"corpDeck": "Peculiarity",
+"runnerDeck": "Bowel Movements",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1143,
+"corpDeck": "Discretion Advised",
+"runnerDeck": "Party Hard",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1783,
+"corpDeck": "Agency",
+"runnerDeck": "The Catalyst (starter)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2001,
+"corpDeck": "Fashion Lab",
+"runnerDeck": "Professional Opportunities",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1151,
+"corpDeck": "Discretion Advised",
+"runnerDeck": "Stolen Goods",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1362,
+"corpDeck": "Advanced Yomi",
+"runnerDeck": "Flow and Ebb",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2642,
+"corpDeck": "Not so subtle",
+"runnerDeck": "Shootin\u2019 \u2018n\u2019 Lootin\u2019",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1363,
+"corpDeck": "Advanced Yomi",
+"runnerDeck": "Flow and Ebb",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1581,
+"corpDeck": "Quick and Dirty",
+"runnerDeck": "Prick Thyself",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2011,
+"corpDeck": "Fashion Lab",
+"runnerDeck": "Flow and Ebb",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1591,
+"corpDeck": "Quick and Dirty",
+"runnerDeck": "Tickets, please",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2653,
+"corpDeck": "Not so subtle",
+"runnerDeck": "Professional Opportunities",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1803,
+"corpDeck": "Agency",
+"runnerDeck": "Stolen Goods",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1593,
+"corpDeck": "Quick and Dirty",
+"runnerDeck": "Tickets, please",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2022,
+"corpDeck": "Fashion Lab",
+"runnerDeck": "Enthusiasm",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2451,
+"corpDeck": "Fine Print",
+"runnerDeck": "Stolen Goods",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1602,
+"corpDeck": "Quick and Dirty",
+"runnerDeck": "Shootin\u2019 \u2018n\u2019 Lootin\u2019",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2242,
+"corpDeck": "Peculiarity",
+"runnerDeck": "Tickets, please",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2671,
+"corpDeck": "Not so subtle",
+"runnerDeck": "Enthusiasm",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1603,
+"corpDeck": "Quick and Dirty",
+"runnerDeck": "Shootin\u2019 \u2018n\u2019 Lootin\u2019",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1182,
+"corpDeck": "Discretion Advised",
+"runnerDeck": "Dashing Mad",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2251,
+"corpDeck": "Peculiarity",
+"runnerDeck": "Shootin\u2019 \u2018n\u2019 Lootin\u2019",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2252,
+"corpDeck": "Peculiarity",
+"runnerDeck": "Shootin\u2019 \u2018n\u2019 Lootin\u2019",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2253,
+"corpDeck": "Peculiarity",
+"runnerDeck": "Shootin\u2019 \u2018n\u2019 Lootin\u2019",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2261,
+"corpDeck": "Peculiarity",
+"runnerDeck": "Professional Opportunities",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2052,
+"corpDeck": "Hidden Funds",
+"runnerDeck": "Party Hard",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2061,
+"corpDeck": "Hidden Funds",
+"runnerDeck": "Stolen Goods",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2272,
+"corpDeck": "Peculiarity",
+"runnerDeck": "Flow and Ebb",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2913,
+"corpDeck": "Brick Stack",
+"runnerDeck": "Professional Opportunities",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1881,
+"corpDeck": "Agency",
+"runnerDeck": "Flow and Ebb",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2303,
+"corpDeck": "Glyph of Warding",
+"runnerDeck": "The Catalyst (starter)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2521,
+"corpDeck": "Fine Print",
+"runnerDeck": "Professional Opportunities",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2951,
+"corpDeck": "Pork Chops",
+"runnerDeck": "The Catalyst (starter)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2952,
+"corpDeck": "Pork Chops",
+"runnerDeck": "The Catalyst (starter)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2313,
+"corpDeck": "Glyph of Warding",
+"runnerDeck": "Party Hard",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2103,
+"corpDeck": "Hidden Funds",
+"runnerDeck": "Prick Thyself",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2962,
+"corpDeck": "Pork Chops",
+"runnerDeck": "Party Hard",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 3173,
+"corpDeck": "Quick Returns",
+"runnerDeck": "Professional Opportunities",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 3181,
+"corpDeck": "Quick Returns",
+"runnerDeck": "Flow and Ebb",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 3183,
+"corpDeck": "Quick Returns",
+"runnerDeck": "Flow and Ebb",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 3191,
+"corpDeck": "Quick Returns",
+"runnerDeck": "Enthusiasm",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1062,
+"corpDeck": "The Syndicate (starter)",
+"runnerDeck": "Prick Thyself",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1273,
+"corpDeck": "Advanced Yomi",
+"runnerDeck": "Party Hard",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2771,
+"corpDeck": "Gimbatul",
+"runnerDeck": "Shootin\u2019 \u2018n\u2019 Lootin\u2019",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2132,
+"corpDeck": "Hidden Funds",
+"runnerDeck": "Professional Opportunities",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1922,
+"corpDeck": "Fashion Lab",
+"runnerDeck": "Party Hard",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2991,
+"corpDeck": "Pork Chops",
+"runnerDeck": "Bowel Movements",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1923,
+"corpDeck": "Fashion Lab",
+"runnerDeck": "Party Hard",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2141,
+"corpDeck": "Hidden Funds",
+"runnerDeck": "Flow and Ebb",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1073,
+"corpDeck": "The Syndicate (starter)",
+"runnerDeck": "Tickets, please",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2142,
+"corpDeck": "Hidden Funds",
+"runnerDeck": "Flow and Ebb",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1081,
+"corpDeck": "The Syndicate (starter)",
+"runnerDeck": "Shootin\u2019 \u2018n\u2019 Lootin\u2019",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2362,
+"corpDeck": "Glyph of Warding",
+"runnerDeck": "Prick Thyself",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1091,
+"corpDeck": "The Syndicate (starter)",
+"runnerDeck": "Professional Opportunities",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2371,
+"corpDeck": "Glyph of Warding",
+"runnerDeck": "Tickets, please",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1521,
+"corpDeck": "Quick and Dirty",
+"runnerDeck": "The Catalyst (starter)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2372,
+"corpDeck": "Glyph of Warding",
+"runnerDeck": "Tickets, please",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1093,
+"corpDeck": "The Syndicate (starter)",
+"runnerDeck": "Professional Opportunities",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1522,
+"corpDeck": "Quick and Dirty",
+"runnerDeck": "The Catalyst (starter)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1733,
+"corpDeck": "Brutal Efficiency",
+"runnerDeck": "Shootin\u2019 \u2018n\u2019 Lootin\u2019",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2373,
+"corpDeck": "Glyph of Warding",
+"runnerDeck": "Tickets, please",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1101,
+"corpDeck": "The Syndicate (starter)",
+"runnerDeck": "Flow and Ebb",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1523,
+"corpDeck": "Quick and Dirty",
+"runnerDeck": "The Catalyst (starter)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1741,
+"corpDeck": "Brutal Efficiency",
+"runnerDeck": "Professional Opportunities",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1953,
+"corpDeck": "Fashion Lab",
+"runnerDeck": "Bowel Movements",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2171,
+"corpDeck": "Peculiarity",
+"runnerDeck": "The Catalyst (starter)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2382,
+"corpDeck": "Glyph of Warding",
+"runnerDeck": "Shootin\u2019 \u2018n\u2019 Lootin\u2019",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 3022,
+"corpDeck": "Pork Chops",
+"runnerDeck": "Tickets, please",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1103,
+"corpDeck": "The Syndicate (starter)",
+"runnerDeck": "Flow and Ebb",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2172,
+"corpDeck": "Peculiarity",
+"runnerDeck": "The Catalyst (starter)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 3032,
+"corpDeck": "Pork Chops",
+"runnerDeck": "Shootin\u2019 \u2018n\u2019 Lootin\u2019",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1331,
+"corpDeck": "Advanced Yomi",
+"runnerDeck": "Tickets, please",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2182,
+"corpDeck": "Peculiarity",
+"runnerDeck": "Party Hard",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1543,
+"corpDeck": "Quick and Dirty",
+"runnerDeck": "Stolen Goods",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 2183,
+"corpDeck": "Peculiarity",
+"runnerDeck": "Party Hard",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1333,
+"corpDeck": "Advanced Yomi",
+"runnerDeck": "Tickets, please",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "batch",
+"seed": 1762,
+"corpDeck": "Brutal Efficiency",
+"runnerDeck": "Enthusiasm",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2191,
+"corpDeck": "Peculiarity",
+"runnerDeck": "Stolen Goods",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 2192,
+"corpDeck": "Peculiarity",
+"runnerDeck": "Stolen Goods",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1131,
+"corpDeck": "Discretion Advised",
+"runnerDeck": "The Catalyst (starter)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "batch",
+"seed": 1342,
+"corpDeck": "Advanced Yomi",
+"runnerDeck": "Shootin\u2019 \u2018n\u2019 Lootin\u2019",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1852,
+"corpDeck": "[Start Up] Response Rush Nuvem",
+"runnerDeck": "[STARTUP] Seb",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 2071,
+"corpDeck": "PT Untaian agendas/bluff/ambushes 4th at MC \u0141\u00f3d\u017a [Startup",
+"runnerDeck": "Bright Eyes, Burning Like Fire [8th, 2-1 @ EMEA SU]",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 2072,
+"corpDeck": "PT Untaian agendas/bluff/ambushes 4th at MC \u0141\u00f3d\u017a [Startup",
+"runnerDeck": "Bright Eyes, Burning Like Fire [8th, 2-1 @ EMEA SU]",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1651,
+"corpDeck": "A Teia Startup",
+"runnerDeck": "[STARTUP] Seb",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 2073,
+"corpDeck": "PT Untaian agendas/bluff/ambushes 4th at MC \u0141\u00f3d\u017a [Startup",
+"runnerDeck": "Bright Eyes, Burning Like Fire [8th, 2-1 @ EMEA SU]",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1021,
+"corpDeck": "Reflections on the Past",
+"runnerDeck": "V.I.C.: Vantagepoint Is Cool",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1872,
+"corpDeck": "[Start Up] Response Rush Nuvem",
+"runnerDeck": "Bright Eyes, Burning Like Fire [8th, 2-1 @ EMEA SU]",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 2083,
+"corpDeck": "PT Untaian agendas/bluff/ambushes 4th at MC \u0141\u00f3d\u017a [Startup",
+"runnerDeck": "[Startup] Trick Shot Zahya (1st @ Americas Conts Startup)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1772,
+"corpDeck": "Built to Launch, 4th UK Nats/Megacity (Startup)",
+"runnerDeck": "Bright Eyes, Burning Like Fire [8th, 2-1 @ EMEA SU]",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1562,
+"corpDeck": "Steal a Stoke, Fan the Embers 2-0 (1st @ Startup Winter SD)",
+"runnerDeck": "A job well done (Startup CTK 2nd)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1141,
+"corpDeck": "Totes Undefeated Leo",
+"runnerDeck": "They Are Huge With It",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1352,
+"corpDeck": "Zwift Deth",
+"runnerDeck": "[STARTUP] Seb",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1782,
+"corpDeck": "Built to Launch, 4th UK Nats/Megacity (Startup)",
+"runnerDeck": "[Startup] Trick Shot Zahya (1st @ Americas Conts Startup)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1361,
+"corpDeck": "Zwift Deth",
+"runnerDeck": "A job well done (Startup CTK 2nd)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1791,
+"corpDeck": "Built to Launch, 4th UK Nats/Megacity (Startup)",
+"runnerDeck": "[Startup] Tao's Angels (Undefeated @ Megacity + Conts)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1162,
+"corpDeck": "Totes Undefeated Leo",
+"runnerDeck": "A job well done (Startup CTK 2nd)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1171,
+"corpDeck": "Totes Undefeated Leo",
+"runnerDeck": "Bright Eyes, Burning Like Fire [8th, 2-1 @ EMEA SU]",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1181,
+"corpDeck": "Totes Undefeated Leo",
+"runnerDeck": "[Startup] Trick Shot Zahya (1st @ Americas Conts Startup)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1182,
+"corpDeck": "Totes Undefeated Leo",
+"runnerDeck": "[Startup] Trick Shot Zahya (1st @ Americas Conts Startup)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1823,
+"corpDeck": "[Start Up] Response Rush Nuvem",
+"runnerDeck": "V.I.C.: Vantagepoint Is Cool",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1621,
+"corpDeck": "A Teia Startup",
+"runnerDeck": "V.I.C.: Vantagepoint Is Cool",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1622,
+"corpDeck": "A Teia Startup",
+"runnerDeck": "V.I.C.: Vantagepoint Is Cool",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 2051,
+"corpDeck": "PT Untaian agendas/bluff/ambushes 4th at MC \u0141\u00f3d\u017a [Startup",
+"runnerDeck": "[STARTUP] Seb",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 2053,
+"corpDeck": "PT Untaian agendas/bluff/ambushes 4th at MC \u0141\u00f3d\u017a [Startup",
+"runnerDeck": "[STARTUP] Seb",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 2061,
+"corpDeck": "PT Untaian agendas/bluff/ambushes 4th at MC \u0141\u00f3d\u017a [Startup",
+"runnerDeck": "A job well done (Startup CTK 2nd)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1023,
+"corpDeck": "Reflections on the Past",
+"runnerDeck": "V.I.C.: Vantagepoint Is Cool",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1663,
+"corpDeck": "A Teia Startup",
+"runnerDeck": "A job well done (Startup CTK 2nd)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1892,
+"corpDeck": "[Start Up] Response Rush Nuvem",
+"runnerDeck": "[Startup] Tao's Angels (Undefeated @ Megacity + Conts)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1472,
+"corpDeck": "Tempo ED",
+"runnerDeck": "Bright Eyes, Burning Like Fire [8th, 2-1 @ EMEA SU]",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1051,
+"corpDeck": "Reflections on the Past",
+"runnerDeck": "[STARTUP] Seb",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1262,
+"corpDeck": "De Profundis",
+"runnerDeck": "A job well done (Startup CTK 2nd)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1263,
+"corpDeck": "De Profundis",
+"runnerDeck": "A job well done (Startup CTK 2nd)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1481,
+"corpDeck": "Tempo ED",
+"runnerDeck": "[Startup] Trick Shot Zahya (1st @ Americas Conts Startup)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1272,
+"corpDeck": "De Profundis",
+"runnerDeck": "Bright Eyes, Burning Like Fire [8th, 2-1 @ EMEA SU]",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1062,
+"corpDeck": "Reflections on the Past",
+"runnerDeck": "A job well done (Startup CTK 2nd)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1921,
+"corpDeck": "Bioroid - Startup - Click Thief",
+"runnerDeck": "V.I.C.: Vantagepoint Is Cool",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1282,
+"corpDeck": "De Profundis",
+"runnerDeck": "[Startup] Trick Shot Zahya (1st @ Americas Conts Startup)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1493,
+"corpDeck": "Tempo ED",
+"runnerDeck": "[Startup] Tao's Angels (Undefeated @ Megacity + Conts)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1072,
+"corpDeck": "Reflections on the Past",
+"runnerDeck": "Bright Eyes, Burning Like Fire [8th, 2-1 @ EMEA SU]",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1923,
+"corpDeck": "Bioroid - Startup - Click Thief",
+"runnerDeck": "V.I.C.: Vantagepoint Is Cool",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1291,
+"corpDeck": "De Profundis",
+"runnerDeck": "[Startup] Tao's Angels (Undefeated @ Megacity + Conts)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1292,
+"corpDeck": "De Profundis",
+"runnerDeck": "[Startup] Tao's Angels (Undefeated @ Megacity + Conts)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1091,
+"corpDeck": "Reflections on the Past",
+"runnerDeck": "[Startup] Tao's Angels (Undefeated @ Megacity + Conts)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1521,
+"corpDeck": "Steal a Stoke, Fan the Embers 2-0 (1st @ Startup Winter SD)",
+"runnerDeck": "V.I.C.: Vantagepoint Is Cool",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1093,
+"corpDeck": "Reflections on the Past",
+"runnerDeck": "[Startup] Tao's Angels (Undefeated @ Megacity + Conts)",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1321,
+"corpDeck": "Zwift Deth",
+"runnerDeck": "V.I.C.: Vantagepoint Is Cool",
+"base": "runner",
+"arm": "corp"
+},
+{
+"pool": "nrdb",
+"seed": 1972,
+"corpDeck": "Bioroid - Startup - Click Thief",
+"runnerDeck": "Bright Eyes, Burning Like Fire [8th, 2-1 @ EMEA SU]",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1762,
+"corpDeck": "Built to Launch, 4th UK Nats/Megacity (Startup)",
+"runnerDeck": "A job well done (Startup CTK 2nd)",
+"base": "corp",
+"arm": "runner"
+},
+{
+"pool": "nrdb",
+"seed": 1982,
+"corpDeck": "Bioroid - Startup - Click Thief",
+"runnerDeck": "[Startup] Trick Shot Zahya (1st @ Americas Conts Startup)",
+"base": "runner",
+"arm": "corp"
+}
+]
