@@ -9,7 +9,7 @@ import { centralAccess } from './threatModel';
 import { turnsLeft } from './cardProfiles';
 import { freeRezTargets } from './freeRez';
 import { actingSide, plan, pricing } from './pricing';
-import { mainRemote } from './board';
+import { scoringRemote } from './board';
 import { unseenKey } from './handValues';
 import { corpPorts } from './corpPorts';
 
@@ -96,7 +96,7 @@ function protects(state: GameState, ice: CardInstance, viewer: SideCode): number
   // remote yet: then this ice would found one, the place the next agenda goes (as serverStake prices one)
   return memo(state, `iceProtects:hand:${ice.cardCode}:${unseenKey(state)}`, () => {
     const existing = Object.values(state.corp.servers).map(s => protectsIn(state, s, ice));
-    const found = mainRemote(state) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, Math.min(iceStop(state), iceCost(state, { ...ice, isRezzed: true }))));
+    const found = scoringRemote(state) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, Math.min(iceStop(state), iceCost(state, { ...ice, isRezzed: true }))));
     return Math.max(ICE_UNGUARDED, found, ...existing);
   });
 }
@@ -133,13 +133,14 @@ export function serverStake(state: GameState, server: ServerState): number {
     // Skunkworks' tax, an asset's trash risk behind ice), which reads this stake, a value loop (review 2 batch: 639 games)
     else if (!isTrap(card.cardCode)) stake += Math.max(0, corpKeepValue(card.cardCode));
   }
-  // An empty remote that is the scoring remote (most ice, no asset: corpAI.ts mainRemote) is where the next agenda goes:
-  // the deck's average agenda (HQ and R&D, as the Corp knows them). Scoring the agenda in it doesn't make its ice idle
-  if (server.root.length === 0 && server.isRemote && mainRemote(state)?.id === server.id) stake += plannedStake(state);
+  // The scoring remote (board.ts scoringRemote: most ice, no asset) holding no agenda, its root empty or upgrades only (an
+  // agenda goes beside an upgrade, 3.6.2), is where the next agenda goes: the deck's average agenda (HQ and R&D, as the
+  // Corp knows them), added to the upgrades' own stake. Scoring the agenda in it doesn't make its ice idle
+  if (server.isRemote && !server.root.some(c => cardDef(c).type_code === 'agenda') && scoringRemote(state)?.id === server.id) stake += plannedStake(state);
   return stake;
 }
 
-/** The stake of the empty scoring remote: ICE_PLANNED of the swing of the deck's average agenda (HQ and R&D, as the Corp knows them). */
+/** The planned stake of the scoring remote with no agenda in it: ICE_PLANNED of the swing of the deck's average agenda (HQ and R&D, as the Corp knows them). */
 function plannedStake(state: GameState): number {
   const agendas = [...state.corp.hq, ...state.corp.rd].filter(c => cardDef(c).type_code === 'agenda');
   if (!agendas.length) return 0;
