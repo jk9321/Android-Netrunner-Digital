@@ -512,7 +512,9 @@ function logBoard(c: Ctx, state: any, memory: Map<string, string>, personMove: a
     // A2: the reply's Runner (planner off), fresh with the same memory: the person's move in its top four
     const reply = eAgent(E, memory, { planner: false });
     const rr = reply.rankMainActions(state).filter((r: any) => r.score > -Infinity && r.action.type !== 'END_TURN');
-    out({ kind: 'people', pool: c.pool, src: c.src, T: c.T, clicks: state.runner.clicks, credits: state.runner.credits, pk, pkey: keyOf(state, personMove), inTop4, rank, topKind, pickKind: kindOf(state, pick), pickSame: sameAction(pick, personMove), replyTop4: rr.slice(0, 4).some((r: any) => sameAction(r.action, personMove)), replyFirstKind: kindOf(state, rr[0]?.action) });
+    // R-C2 Part 3 F6 bar 3 reading 8: a breaker-short board (the rig covers fewer than 3 ice types: the dig check's own test)
+    const short = E.m['ai/evaluate.ts'].rigCoverage(state.runner.rig.programs).covered.size < 3;
+    out({ kind: 'people', pool: c.pool, src: c.src, T: c.T, clicks: state.runner.clicks, credits: state.runner.credits, pk, short, pkey: keyOf(state, personMove), inTop4, rank, topKind, pickKind: kindOf(state, pick), pickSame: sameAction(pick, personMove), replyTop4: rr.slice(0, 4).some((r: any) => sameAction(r.action, personMove)), replyFirstKind: kindOf(state, rr[0]?.action) });
   }
   CTX = null;
 }

@@ -20,8 +20,8 @@ import { type LineHolder, holdRunLine, walkPromptStep, walkRunAction } from './i
  *                  the ranking's first above minus infinity, else END_TURN, else the first legal action); the loop
  *                  guard's note.
  *   runnerOffTurn  the Corp's turn (a paid ability, Madani): the decision context; the memory; the off-turn scores (no
- *                  make-room installs, digForBreakers read as the last ranking left it); the
- *                  best above minus infinity, noted, or null.
+ *                  make-room installs; nothing the last ranking left is read: R-C2 Part 3 F4 and F6 deleted its
+ *                  holders); the best above minus infinity, noted, or null.
  *
  * The side scope is the callers' written rule, not a field: the agent's chooseAction and chooseOffTurn (and the Hard
  * Runner's chooseAction) run inside asSide('runner'); the ranking does not enter it itself (red team finding 4).
