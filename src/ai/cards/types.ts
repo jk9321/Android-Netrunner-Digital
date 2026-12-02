@@ -289,7 +289,38 @@ export interface CardAI {
   /** What the Corp does with this card against a Runner holding tags (TagUse; F119). Every Corp card that uses, needs or
    * spends the Runner's tags has one; the tag clock (evaluate.ts tagLoss) reads only this, never the ifTagged flag. */
   tagUse?: TagUse;
+  /** A Corp card that can stop a run at its approach (StopperFacts; untangle U8): its cost and effect, read by corp/rez.ts runStopper. */
+  stopper?: StopperFacts;
 }
+
+/**
+ * Untangle U8: a Corp card whose paid ability can stop a run in the approach window (6.9.4e; Anoetic Void's at the
+ * approach, 6.9.4g). Facts only, as the card's text states them: no worth, no function, and never a gate (legality is
+ * the engine's `canUse`). The Corp's run stoppers (corp/rez.ts runStopper) read `cost` and `effect` through one policy
+ * keyed by the cost; a new stopper in a new set adds an entry here, not a branch there (RULE-SET-RUN-STOPPERS). The
+ * cost is what a later stop/let-in compare must price (tracker F171); the Runner's walk does not read Corp stoppers
+ * yet (V4's `corpMay`), and this entry is where that reading would come from.
+ */
+export interface StopperFacts {
+  cost: StopperCost;
+  effect: StopperEffect;
+  /** Which server the card may be used on, by its text: the attacked server is its own (`thisServer`, Event Horizon,
+   * Anoetic Void), another (`anotherServer`, The Red Room, B-1001), or any. A fact for later readers, not a gate. */
+  where: 'thisServer' | 'anotherServer' | 'any';
+}
+/** What one use spends, by the card text. */
+export type StopperCost =
+  | { kind: 'counter'; counter: 'power' | 'agenda'; n: number } // a hosted counter (The Red Room, Perfect Recall, Proprionegation)
+  | { kind: 'trashSelf' } // the card itself (Event Horizon)
+  | { kind: 'trashBioroid'; n: number } // rezzed bioroids in the root of or protecting the attacked server (LEO Construction)
+  | { kind: 'removeTag'; n: number } // the Runner's tags (B-1001)
+  | { kind: 'creditsAndHq'; credits: number; hqCards: number }; // credits paid and cards trashed from HQ (Anoetic Void)
+/** What the use does to the run. `protectedTitles` and the redirect's target keep the words of the run flags they set
+ * (RunState.protectedTitles; RunState.redirectToHq for a redirect to HQ), so the run/turn flags change maps one to one. */
+export type StopperEffect =
+  | { kind: 'endRun' }
+  | { kind: 'redirect'; to: 'archives' | 'hq' } // the Runner moves to the outermost position of that server (Proprionegation)
+  | { kind: 'protectedTitles' }; // the Runner cannot steal or trash copies of a revealed card this run (Perfect Recall)
 
 /** F119: one effect of a tag use (TagUse.does, TagUse.without). Facts only, never a price: each kind is priced by its
  * owner where it is read. Today's readers (F119-S, a translation at today's prices): `trashRig` in Retribution's hand

@@ -4,6 +4,7 @@ import { ALL_CARDS, CardDefinition } from '../src/core';
 import { isIcebreaker } from '../src/core/engine/ice';
 import { CARD_PLANS } from '../src/ai/cardPlans';
 import { CARDS } from '../src/ai/cards';
+import { STOPPER_POLICY } from '../src/ai/corp/rez';
 
 /**
  * The every-card USE audit (Jeff, 2026-11-05, thread "Find why AI card valuation misses cards").
@@ -63,9 +64,12 @@ const logic = { runner: read(files.filter(f => f !== 'corpAI.ts')), corp: read(f
 // R-A A-move (Jeff 2026-11-24): the Runner's run facts moved from code literals into the card entries, so an entry with
 // runFacts, or with a holdFacts field the Runner's readers take, is the run logic knowing the card. B3 commit 1: the
 // Runner's per-card prompt answers moved from prompts.ts's code literals into the entries (`promptAnswer`), likewise. R-C1
-// W0b (R-10d): an approach toll (holdFacts.approach, Manegarm) is read by the Runner's toll readers through approachTolls
+// W0b (R-10d): an approach toll (holdFacts.approach, Manegarm) is read by the Runner's toll readers through approachTolls.
+// Untangle U8: a Corp run stopper's entry (CardAI.stopper) whose cost has a step in corp/rez.ts STOPPER_POLICY (B-1001's
+// removeTag has none: still a gap, F111)
 const readsEntry = (code: string) => {
   const e = CARDS[code];
+  if (e?.stopper && STOPPER_POLICY.some(step => step.cost === e.stopper!.cost.kind)) return true;
   const enc = e?.holdFacts?.encounter;
   return !!e?.promptAnswer || !!(e?.runFacts && Object.keys(e.runFacts).length) || !!e?.holdFacts?.breaksHostSubroutine || !!e?.holdFacts?.hostBypass || !!(enc?.toll?.endRun && enc.unless?.tags && enc.threatAtLeast === undefined) || !!e?.holdFacts?.approach?.toll;
 };

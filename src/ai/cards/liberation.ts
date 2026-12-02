@@ -460,6 +460,8 @@ export const LIBERATION: Record<string, CardAI> = {
     // A tag spent to end a run elsewhere; the tag itself is the clock's (F108, 2026-11-25: no second read). 2 and 0.5 are
     // placeholders: no AI path uses B-1001 yet; its use, max(0, R - the clock's price of the tag removed) and its run fact: F111
     corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, (state.runner.tags > 0 ? 2 : 0.5) - cost) }),
+    // "Remove 1 tag: End the run. Use this ability only during a run against another server." No policy reads it (F111)
+    stopper: { cost: { kind: 'removeTag', n: 1 }, effect: { kind: 'endRun' }, where: 'anotherServer' },
   },
   // Sebastião Souza Pessoa: Activist Organizer
   '34066': { synergy: { gives: { install: 1 }, wants: { tags: 1 } } },

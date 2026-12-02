@@ -368,7 +368,11 @@ export const ELEVATION: Record<string, CardAI> = {
     holdFacts: { runBeginCredits: { place: 1, takeAllAt: 6, draw: 1 } },
   },
   // LEO Construction
-  '35035': { synergy: { wants: { bioroid: 2 } } },
+  '35035': {
+    synergy: { wants: { bioroid: 2 } },
+    // "Once per turn -> Trash 1 rezzed bioroid card in the root of or protecting the attacked server: End the run."
+    stopper: { cost: { kind: 'trashBioroid', n: 1 }, effect: { kind: 'endRun' }, where: 'any' },
+  },
   // Poétrï Luxury Brands
   '35036': { synergy: { gives: { install: 1 }, wants: { advance: 0.5 }, when: ['onScore'] } },
   // Aggressive Trendsetting
@@ -432,6 +436,8 @@ export const ELEVATION: Record<string, CardAI> = {
     synergy: { when: ['onScore'] },
     counters: { agenda: () => 3 }, // Sends a run back to Archives once
     counterFormulas: { agenda: proprionegationAgenda },
+    // "Hosted agenda counter: The Runner moves to the outermost position of Archives. ... only during a run."
+    stopper: { cost: { kind: 'counter', counter: 'agenda', n: 1 }, effect: { kind: 'redirect', to: 'archives' }, where: 'any' },
   },
   // Sericulture Expansion
   '35049': {
