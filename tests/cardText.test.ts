@@ -17,7 +17,8 @@ describe('cardTextHtml', () => {
       if (!c.text) continue;
       const html = cardTextHtml(c.text);
       expect(html, c.title).not.toMatch(/\[[a-z-]+\]/);
-      expect(html, c.title).not.toContain('&lt;');
+      // Only markup is checked: some flavor text has a literal "<" (Spark of Inspiration's "Ar<h1m3d3s"), which stays escaped
+      expect(html, c.title).not.toMatch(/&lt;\/?(?:em|strong|b|i|br|p|span|h\d)(?:\s|\/|&gt;)/);
     }
   });
 });
@@ -40,7 +41,8 @@ describe('flavorTextHtml', () => {
     for (const c of ALL_CARDS) {
       if (!c.flavor) continue;
       const html = flavorTextHtml(c.flavor);
-      expect(html, c.title).not.toContain('&lt;');
+      // Only markup is checked: some flavor text has a literal "<" (Spark of Inspiration's "Ar<h1m3d3s"), which stays escaped
+      expect(html, c.title).not.toMatch(/&lt;\/?(?:em|strong|b|i|br|p|span|h\d)(?:\s|\/|&gt;)/);
     }
   });
 });

@@ -420,6 +420,19 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
     text: 'To sabotage N, the Corp trashes N cards of their choice, split however they like between HQ and the top of R&D.',
     match: ['sabotage(?: \\d+)?'],
   },
+  charge: {
+    term: 'Charge',
+    text: 'Place 1 power counter on a card that already has at least 1 power counter. A card with none cannot be charged (rules 10.10).',
+    match: ['charge'],
+  },
+  mark: {
+    term: 'Mark',
+    text: 'A server named for this turn. "Identify your mark": if you have none yet, a random central server becomes your mark until the turn ends (rules 10.11).',
+    match: ['mark', 'your mark'],
+  },
+  harmonic: { term: 'Harmonic', text: 'An ice subtype. Harmonic ice get stronger with other rezzed harmonic ice (Pulse, Bloop).', match: ['harmonic'] },
+  weapon: { term: 'Weapon', text: 'A hardware subtype. Some cards search for or host weapons (Asmund Pudlat).', match: ['weapons?'] },
+  cybernetic: { term: 'Cybernetic', text: 'A hardware subtype for implants. They usually cost damage to install; some cards count them (Tremolo).', match: ['cybernetic'] },
   forfeit: {
     term: 'Forfeit',
     text: 'Remove an agenda from your own score area from the game, usually to pay a cost. Its agenda points no longer count for you.',
