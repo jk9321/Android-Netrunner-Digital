@@ -6,7 +6,10 @@
 // are gone; the planner gives back only the run's own click (red team S3).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { GameAction, GameState, getLegalActions } from "../src/core";
+import { GameAction, GameState, activePrompt, createInitialGameState, executeAction, getLegalActions } from "../src/core";
+import { createAgent } from "../src/ai";
+import { asSide } from "../src/ai/pricing";
+import { deckGameSetup } from "../src/data/decks";
 import { paidBoard } from "../src/ai/runnerAI";
 import { inDecision } from "../src/ai/handValues";
 import { runEventOptions, simulate } from "../src/ai/prompts";
@@ -101,5 +104,46 @@ describe("R-D 2c c2: the run card's cost is on the board, once", () => {
     const one = inDecision(s, "runner", () => runClick(s));
     expect(bonusOf(CHARM_OFFENSIVE)).toBeCloseTo(one, 9);
     expect(bonusOf(MAINTENANCE_ACCESS)).toBeCloseTo(one, 9);
+  });
+});
+
+// c3 (game #54, report-54 T9): two Devadatta Drones with 2 power counters each on an R&D breach. The second prompt used to
+// answer "no": with no other prompt open the chain scored a dealt run-out of the breach (rest 0 both ways), not the access.
+// Now both read the walk's price: one more R&D access (extraAccessWorth 7.13) against the counter (1.2).
+describe("R-D 2c c3: a breachAccess prompt reads the walk's price", () => {
+  const DRONE = "35031";
+  const prompts = (): GameState[] => {
+    const r = JSON.parse(readFileSync(new URL("./fixtures/human-games/report-54.json", import.meta.url), "utf8"));
+    let s: GameState = createInitialGameState(deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck));
+    if (r.startStops) s = { ...s, stops: r.startStops };
+    const out: GameState[] = [];
+    for (const move of r.moves) {
+      const p = activePrompt(s);
+      if (p && p.side === "runner" && "source" in p && p.source.cardCode === DRONE) out.push(structuredClone(s));
+      s = executeAction(s, move);
+    }
+    return out;
+  };
+  const answer = (s: GameState): string | undefined => {
+    const a = asSide("runner", () => createAgent("runner", "normal").chooseAction(s)) as { choice?: { optionId?: string } };
+    return a.choice?.optionId;
+  };
+
+  it("both Drone prompts of report-54 T9 answer use", () => {
+    const at = prompts();
+    expect(at.length).toBe(2);
+    expect(at.map(answer)).toEqual(["use", "use"]);
+  });
+
+  it("twin: with R&D down to one card (no more card to access) the Drone answers no", () => {
+    const s = prompts()[0];
+    s.corp.rd = s.corp.rd.slice(0, 1);
+    expect(answer(s)).toBe("no");
+  });
+
+  it("M4: the breached server is read (an Archives run breaching R&D, as Eru's, still answers use)", () => {
+    const s = prompts()[1];
+    s.activeRun = { ...s.activeRun!, server: "archives", breachInstead: "rd" };
+    expect(answer(s)).toBe("use");
   });
 });
