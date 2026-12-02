@@ -136,3 +136,21 @@ for (const [name, f] of [GROUPS[0], GROUPS[3]]) {
 }
 const offFires = boards.filter(b => b.offFires > 0).length;
 P(`\nchecks: domOff boards with a fire ${offFires} (expect 0); null != base ${boards.filter(b => b.nul !== b.base).length}`);
+
+P('\n## The ranking against the read: fire boards where the ranking itself puts the credit click above the ability');
+{
+  const above = b => b.dom.length && b.abil.length && b.dom[0].at < Math.min(...b.abil.map(a => a.at));
+  for (const [name, f] of [GROUPS[0], GROUPS[3], GROUPS[7]]) {
+    const bs = boards.filter(f).filter(b => b.fires > 0);
+    if (!bs.length) continue;
+    const ch = bs.filter(b => b.off !== b.base);
+    const toC = ch.filter(b => b.off.startsWith('GAIN_CREDIT'));
+    P(`${name}: games with a fire ${new Set(bs.map(b => b.src)).size} of ${new Set(boards.filter(f).map(b => b.src)).size}; credit above ability ${pct(bs.filter(above).length, bs.length)}; changed boards with credit above ${ch.filter(above).length}/${ch.length}; domOff -> credit with credit above ${toC.filter(above).length}/${toC.length}`);
+    const pc = bs.filter(b => b.person?.kind === 'credit');
+    if (pc.length) P(`  person took the credit click with the ability open: ${pc.map(b => `${b.src} T${b.T} cl${b.clicks} cr${b.credits} (ability ${b.abil.map(a => `${a.tokens}c row ${a.at}`).join(',')}, credit row ${b.dom[0].at})`).join(' | ')}`);
+  }
+  P('Self-play changed boards (to the credit click first), with the seed flips (of 7) on each:');
+  const ch = boards.filter(b => b.who === 'play' && b.fires > 0 && b.off !== b.base);
+  for (const b of [...ch.filter(b => b.off.startsWith('GAIN_CREDIT')).slice(0, 4), ...ch.filter(b => !b.off.startsWith('GAIN_CREDIT')).slice(0, 3)])
+    P(`  ${b.src} T${b.T} cl${b.clicks} cr${b.credits}: ${b.abil.map(a => `${a.card} [${a.tokens}c] row ${a.at} (${a.score})`).join('; ')}; credit row ${b.dom.map(d => `${d.at} (${d.score})`).join(',')}; top ${b.top}; base ${b.base} -> domOff ${b.off}; seed flips ${b.seeds ? b.seeds.filter(x => x !== b.seeds[0]).length : '-'}/7`);
+}
