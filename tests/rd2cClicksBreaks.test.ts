@@ -6,7 +6,11 @@
 // are gone; the planner gives back only the run's own click (red team S3).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { GameAction, GameState, activePrompt, createInitialGameState, executeAction, getLegalActions } from "../src/core";
+import { CardInstance, GameAction, GameState, activePrompt, createInitialGameState, executeAction, getLegalActions } from "../src/core";
+import { iceWorth, laterTurns } from "../src/ai/iceValues";
+import { runSuccess, stealOdds } from "../src/ai/effectValues";
+import { corpBoardValue } from "../src/ai/evaluate";
+import { installIceForTest, installProgramForTest } from "./helpers";
 import { createAgent } from "../src/ai";
 import { asSide } from "../src/ai/pricing";
 import { deckGameSetup } from "../src/data/decks";
@@ -145,5 +149,74 @@ describe("R-D 2c c3: a breachAccess prompt reads the walk's price", () => {
     const s = prompts()[1];
     s.activeRun = { ...s.activeRun!, server: "archives", breachInstead: "rd" };
     expect(answer(s)).toBe("use");
+  });
+});
+
+// c1 (R-162; red team S1, S2, S4, M3): the standing worth of the Corp's ice, and the Runner's standing run odds, read the
+// Runner's next turn (iceValues.ts laterTurns: its full clicks, no run, this turn's runs and flags cleared, the grip at
+// most its hand size), one board per board, on the Runner's turn only (tracker F191 holds the Corp's turn).
+describe("R-D 2c c1: the standing board is the Runner's next turn", () => {
+  const PHAROS = "30063";
+  const MARJANAH = "30016";
+  /**
+   * Self-play 1001 (The Syndicate v The Catalyst starters) T12, the Runner's turn at 2 clicks, grip 2, 6 credits: Tithe
+   * rezzed on HQ read 2.55 at 2 clicks and 8.49 at 1 on beta 84e894d2 (damage's draw-back reads the clicks left; recorded
+   * by the R-D 2c thread). Pharos rezzed on remote-9 and Marjanah installed for the co-read's second pin.
+   */
+  const board = (): { s: GameState; tithe: CardInstance; pharos: CardInstance } => {
+    const f = JSON.parse(readFileSync(new URL("./fixtures/rd2c/r162-1001-tithe.json", import.meta.url), "utf8")) as { state: GameState; server: string; ice: string };
+    const s = f.state;
+    installIceForTest(s, PHAROS, "remote-9");
+    installProgramForTest(s, MARJANAH);
+    return { s, tithe: s.corp.servers[f.server].ice.find(c => c.instanceId === f.ice)!, pharos: s.corp.servers["remote-9"].ice[0] };
+  };
+  const at = (s: GameState, clicks: number, ran = false): GameState => ({
+    ...s,
+    runner: { ...s.runner, clicks },
+    runsThisTurn: ran ? [{ server: "hq", successful: true }] : [],
+  });
+  const worth = (b: GameState, ice: CardInstance) => asSide("runner", () => inDecision(b, "runner", () => iceWorth(b, ice, "runner")));
+
+  it("one board: Tithe is flat in the Runner's clicks, and Pharos reads the same after a Marjanah run", () => {
+    const { s, tithe, pharos } = board();
+    expect(s.activePlayer).toBe("runner");
+    const full = worth(at(s, s.runner.maxClicks), tithe);
+    for (const k of [0, 1, 2, 3]) expect(worth(at(s, k), tithe), `Tithe at ${k} clicks`).toBeCloseTo(full, 9);
+    expect(worth(at(s, 2, true), pharos)).toBeCloseTo(worth(at(s, 2), pharos), 9);
+  });
+
+  it("laterTurns: one board per board, a board on the footing is itself, Hannah's fifth click reads 4, the Corp's turn is kept", () => {
+    const s = at(board().s, 2, true);
+    const later = laterTurns(s);
+    expect(laterTurns(s)).toBe(later);
+    expect(laterTurns(later)).toBe(later);
+    expect(later.runner.clicks).toBe(s.runner.maxClicks);
+    expect(later.runsThisTurn).toEqual([]);
+    expect(laterTurns(at(s, s.runner.maxClicks + 1)).runner.clicks).toBe(s.runner.maxClicks);
+    const corp: GameState = { ...s, activePlayer: "corp" };
+    expect(laterTurns(corp)).toBe(corp);
+  });
+
+  // Self-play 3001 (The Syndicate starter v Bowel Movements) T13, the Runner's turn: Karunā rezzed on remote-2 over two root
+  // cards. On beta 84e894d2 remote-2's stealOdds read 0.43 at 4 clicks and 0.05 at 1, runSuccess 0.95 and 0.10 (the red
+  // team's S2 jump, r-d/2c/cliff-fixed.txt; recorded by the R-D 2c thread)
+  it("c1b (S2): stealOdds and runSuccess read the same at every click count", () => {
+    const f = JSON.parse(readFileSync(new URL("./fixtures/rd2c/s2-3001-steal.json", import.meta.url), "utf8")) as { state: GameState; server: string };
+    const read = (b: GameState) => asSide("runner", () => inDecision(b, "runner", () => [stealOdds(b, f.server), runSuccess(b, f.server)]));
+    const full = read(at(f.state, f.state.runner.maxClicks));
+    for (const k of [0, 1, 2, 3]) {
+      const [steal, success] = read(at(f.state, k));
+      expect(steal, `steal at ${k} clicks`).toBeCloseTo(full[0], 9);
+      expect(success, `success at ${k} clicks`).toBeCloseTo(full[1], 9);
+    }
+  });
+
+  it("S4: an in-run board and the board after the run read one Corp board (leoGain's and the Corp chain's two sides)", () => {
+    const { s } = board();
+    const inRun = executeAction(at(s, 2), { type: "INITIATE_RUN", player: "runner", targetServerId: "hq" });
+    expect(inRun.activeRun).toBeTruthy();
+    const ended: GameState = { ...inRun, activeRun: null, runner: { ...inRun.runner, clicks: 0 } };
+    const corp = (b: GameState) => asSide("runner", () => inDecision(b, "runner", () => corpBoardValue(b, "corp")));
+    expect(corp(inRun)).toBeCloseTo(corp(ended), 9);
   });
 });

@@ -80,7 +80,8 @@ describe("R-C2 Part 2a: a run row on the board's scale", () => {
       expect(ai.onBoard(r, s, before)).toBe(want);
       // Untangle U5 V1-5 (arm Ab): installed ice out of the central agenda count raises the HQ breach's worth, -2.41 -> -1.12
       // (the sum is unchanged; tracker R-197: W2's filter now keeps the row and the Normal Runner runs, rc2Pins.test.ts)
-      expect(want).toBeCloseTo(-1.12, 2);
+      // R-D 2c c1 (R-162): B1's Corp ice is read on the Runner's next turn, not at the clicks the line leaves: -1.12 -> -0.12
+      expect(want).toBeCloseTo(-0.12, 2);
       // Not one click on the board (the rev 0 reading, +1.141 on the red team's tree)
       expect(want).toBeLessThan(
         r.worth + r.clicks + evaluate(less(s, 1), "runner") - before - 1,

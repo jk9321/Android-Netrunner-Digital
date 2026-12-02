@@ -10,7 +10,7 @@ import { answerPrompt, walkStepTerms } from '../src/ai/prompts';
 import { RunnerMemory, iceCreditNeed, iceCreditsAhead, runRestWorth } from '../src/ai/runs';
 import { runWorth } from '../src/ai/runner/read';
 import { inRunOptions, runRest } from '../src/ai/runner/inRun';
-import { evaluate } from '../src/ai/evaluate';
+import { corpBoardValue } from '../src/ai/evaluate';
 import { runLine } from '../src/ai/runner/runLine';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, startRunnerTurn } from './helpers';
 
@@ -407,16 +407,18 @@ describe('R-14j, Gemini\'s two runRestWorth boards', () => {
     expect(pool(after)).toBe(pool(s));
   });
 
-  // (b) Buying it is priced once, by the in-run answer's board. Measured (r-d/2c/r194-board-rest.txt, beta 84e894d2): at 8
-  // credits evaluate reads 17.58 without the boost and 21.14 with it: the Corp board's ice worth reads the encounter's boost
-  // (an in-run board's standing worth on this encounter's footing, red team S4). c1 reads the standing worth on the
-  // Runner's next turn (no run), so the boost leaves evaluate alone; it.fails until c1. What is left is the rest's money
-  // slide against evaluate's credit slide for the 2 credits (2.69 against 2.54): a named row, not this pin.
-  it.fails('board 1 (b): the encounter\'s boost moves the rest of the run, not the board', () => {
+  // (b) Buying it is priced once, by the in-run answer's board, and the Corp's board does not read the encounter's boost.
+  // On beta 84e894d2 (r-d/2c/r194-board-rest.txt) evaluate at 8 credits read 17.58 without the boost and 21.14 with it: the
+  // ice's standing worth read the in-run footing (red team S4). With R-D 2c c1 the standing worth reads the Runner's next
+  // turn (no run): corpBoardValue is 3.41 both ways (r194-board-rest-c1.txt). Left, each a named row, not this pin: the
+  // hand's worth reads the boost (handAndClicks 14.26 against 13.82), and the rest's money slide against evaluate's credit
+  // slide for the 2 credits (2.69 against 2.54).
+  it('board 1 (b): the encounter\'s boost moves the rest of the run, not the Corp\'s board', () => {
     const { s, cleaver } = palisades();
     const boosted = structuredClone(s);
     boosted.activeRun!.encounter!.boosts = { [cleaver]: 1 };
-    expect(R(() => evaluate(boosted, 'runner'))).toBeCloseTo(R(() => evaluate(s, 'runner')), 6);
+    expect(R(() => corpBoardValue(boosted, 'runner'))).toBeCloseTo(R(() => corpBoardValue(s, 'runner')), 6);
+    expect(R(() => runRest(boosted, undefined, false)!)).toBeGreaterThan(R(() => runRest(s, undefined, false)!));
   });
 
   // Board 2: Tithe outer, Palisade inner (strength 4), a faceup Superconducting Hub in the root, Curupira (strength 1;
