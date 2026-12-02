@@ -116,7 +116,7 @@ function reader1(t: Tree, agent: any, s: GameState, action: any): number {
   const memory = agent.knownCards();
   const view = agent.planner ? tp.runnerDecisionView(s, memory) : s;
   const id = action.targetServerId;
-  const ask = { server: id, options: { memory, wary: agent.synergy && syn.tuning.wary, successBonus: runs.chainReactionBonus(view, id) }, extra: agent.synergy ? syn.nudge(view, 'runner', action).bonus : 0 };
+  const ask = { server: id, options: { memory, wary: agent.synergy && syn.tuning.wary, successBonus: runs.chainReactionBonus(view, id) }, extra: agent.synergy && syn.nudge ? syn.nudge(view, 'runner', action).bonus : 0 }; // no nudge on a tree after R-C2 Part 3 F5
   return hv.inDecision(s, 'runner', () => read.rankRuns(view, [ask])[0]);
 }
 

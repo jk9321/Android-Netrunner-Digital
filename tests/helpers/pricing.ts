@@ -21,11 +21,11 @@ export function inPlayout<T>(state: GameState, side: SideCode, fn: () => T): T {
 }
 
 /**
- * Untangle U1c commit 2: the ranking's price of a run on `server` (runner/read.ts rankRuns, no nudge): the walk's best
+ * Untangle U1c commit 2: the ranking's price of a run on `server` (runner/read.ts rankRuns): the walk's best
  * line's worth, or minus infinity where the run is not offered (the walk refuses, or the line gains no more than its
  * click). The pins that read runScore (deleted with the fenced path, tracker R-140) read this: runScore's minus infinity
  * ("no run") is the run the ranking does not offer.
  */
 export function runRank(state: GameState, server: string, options: RunOptions = {}): number {
-  return rankRuns(state, [{ server, options, extra: 0 }])[0];
+  return rankRuns(state, [{ server, options }])[0];
 }

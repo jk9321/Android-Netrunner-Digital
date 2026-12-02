@@ -4,16 +4,12 @@
  * replaces named things. Each is HAND-PICKED (no source in the game state or a recorded rate) and is REPLACED IN R-C2;
  * none is a learnable setting yet and none may be adjusted for win rate (docs/ai-process.md, numbers and switches).
  * They are move scores and thresholds of the ranking, not prices of a quantity (docs/ai-priced-quantities.md, ruling 11),
- * so they are not in RATES. One key per site: the same number stands for different terms (1.2 twice),
+ * so they are not in RATES. One key per site: the same number stands for different terms,
  * and each key is read at exactly one place in src (tests/codeHealth.test.ts). Each value is the literal it replaced,
- * the same double. R-C2 Part 3 deleted F1's bigHand and F4's saving keys.
+ * the same double. R-C2 Part 3 deleted F1's bigHand, F4's saving and F5's tag-removal keys.
  */
 const terms = {
-  // Scores (added to a move's score, or the score itself)
-  /** REMOVE_TAG's score with a resource installed (scoreMain). Hand-picked; replaced in R-C2. */
-  tagRemovalResource: 1.2,
-  /** REMOVE_TAG's score with no resource installed (scoreMain). Hand-picked; replaced in R-C2. */
-  tagRemovalNoResource: 0.3,
+  // Scores (added to a move's score)
   /** A draw while digging for breakers (scoreMain, digForBreakers). Hand-picked; replaced in R-C2. */
   digDraw: 1.2,
   /** A trojan installed on a facedown host (scoreMain), equal across facedown hosts, so it never picks among them; the

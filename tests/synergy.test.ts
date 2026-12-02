@@ -1,11 +1,9 @@
 import { RATES } from '../src/ai/valueModel';
 import { describe, expect, it } from 'vitest';
-import { ALL_CARDS, CardInstance, GameAction, GameState, createCardInstance, actingSide, createInitialGameState, executeAction, getCardDefinition } from '../src/core';
+import { ALL_CARDS, CardInstance, GameState, createCardInstance, actingSide, executeAction, getCardDefinition } from '../src/core';
 import { digValue, handValue, keepValue } from '../src/ai/evaluate';
-import { deckGameSetup } from '../src/data/decks';
-import { ALL_DECKS as DECKS } from '../scripts/nsg-sample-decks';
-import { HeuristicCorpAI, HeuristicRunnerAI, createAgent, playAIGame } from '../src/ai';
-import { MAX_NUDGE, deckProfile, nudge, opponentProfile } from '../src/ai/synergy';
+import { HeuristicCorpAI, HeuristicRunnerAI, createAgent } from '../src/ai';
+import { deckProfile } from '../src/ai/synergy';
 import { CONDITIONS, CONDITION_PATTERNS, SYNERGY, THEMES, inferSynergy } from '../src/ai/synergyTags';
 import { newGame } from './helpers';
 import { revealInHand } from '../src/core/engine/helpers';
@@ -70,57 +68,12 @@ describe('deck profile', () => {
     s.runner.heap.push(card);
     expect(deckProfile(structuredClone(s), 'runner').supply.econ).toBeLessThan(econ);
   });
-
-  it("reads only the opponent's public cards", () => {
-    const state = newGame();
-    const s = structuredClone(state);
-    const before = opponentProfile(s, 'runner').supply.econ;
-    const nico = createCardInstance(s, '30037');
-    s.corp.servers['remote-9'] = { id: 'remote-9', name: 'Server 9', isRemote: true, ice: [], root: [nico] };
-    expect(opponentProfile(s, 'runner').supply.econ).toBe(before); // unrezzed: unknown
-    nico.isRezzed = true;
-    const s2 = structuredClone(s);
-    expect(opponentProfile(s2, 'runner').supply.econ).toBeGreaterThan(before);
-  });
+  // the opponent profile (the nudge's opponent reading) is deleted with the nudge (R-C2 Part 3 F5)
 });
 
-describe('synergy nudges', () => {
-  it('stay small next to the main scores', () => {
-    const { state } = playAIGame(createInitialGameState(deckGameSetup(7, DECKS[0], DECKS[1])), 3000, 4);
-    for (const side of ['corp', 'runner'] as const) {
-      const s = structuredClone(state);
-      s.activePlayer = side;
-      const actions: GameAction[] = [
-        { type: 'DRAW_CARD', player: side },
-        { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' },
-        ...(side === 'corp' ? s.corp.hq : s.runner.grip).map(c => ({ type: 'INSTALL_CARD', player: side, cardInstanceId: c.instanceId, asNewRemote: true }) as GameAction),
-      ];
-      for (const a of actions) {
-        const { bonus } = nudge(s, side, a);
-        expect(bonus).toBeGreaterThanOrEqual(0);
-        expect(bonus).toBeLessThanOrEqual(MAX_NUDGE);
-      }
-    }
-  }, 120_000);
-
-  // R-C2 Part 3 (F2, tracker R-15): the Runner's econ answer (trashEcon, denial) is deleted, so a run on a money asset gets
-  // no nudge; the run's worth is the board's (the trash priced in the walk)
-  it('no longer favour runs on money assets against an econ-reliant Corp (R-C2 Part 3 F2)', () => {
-    const state = newGame();
-    const s = structuredClone(state);
-    s.activePlayer = 'runner';
-    s.corp.identity = createCardInstance(s, '30059'); // keep identity neutral-ish
-    for (let i = 0; i < 3; i++) {
-      const asset = createCardInstance(s, '30071'); // Regolith Mining License
-      asset.isRezzed = true;
-      s.corp.servers[`remote-${i + 5}`] = { id: `remote-${i + 5}`, name: `Server ${i + 5}`, isRemote: true, ice: [], root: [asset] };
-    }
-    const run = (id: string) => nudge(s, 'runner', { type: 'INITIATE_RUN', player: 'runner', targetServerId: id }, true);
-    const onAsset = run('remote-5');
-    expect(onAsset.reasons.join(' ')).not.toMatch(/counters their econ/);
-    expect(onAsset.bonus).toBe(run('archives').bonus);
-  });
-
+// R-C2 Part 3 F5: the move nudge is deleted with its last family (cleanTags), so its cap and its run reasons have nothing
+// left to pin; the synergy switch still turns the Corp's deck-aware rules off
+describe('synergy switch', () => {
   it('can be turned off (the AI as it was)', () => {
     const state = newGame();
     const on = new HeuristicCorpAI().rankMainActions(state);

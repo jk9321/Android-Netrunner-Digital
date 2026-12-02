@@ -21,19 +21,15 @@ import { askedFreeze } from '../src/ai/valueModel';
 import { freezeNamed } from './cache-keys/freeze-named';
 import { GameRecord, playLogged } from './lossLog';
 
-const [gamesArg, levelArg, synArg, ctrArg] = process.argv.slice(2).filter(a => a !== '--');
+const [gamesArg, levelArg] = process.argv.slice(2).filter(a => a !== '--');
 const games = Number(gamesArg ?? 1);
 const level = (levelArg ?? 'normal') as 'normal' | 'hard';
-// Weights given here apply to both sides; leave them out to test the shipped weights
-if (synArg !== undefined) tuning.synergy = { corp: Number(synArg), runner: Number(synArg) };
-if (ctrArg !== undefined) tuning.counter = { corp: Number(ctrArg), runner: Number(ctrArg) };
+// The move nudge's SYN and CTR weights went with the nudge (R-C2 Part 3 F5)
 // More knobs for ablations: KEEP=0 turns off the keep-in-hand synergy, DIVIDENDS=0 the over-advancing
 if (process.env.KEEP) tuning.keep = { corp: Number(process.env.KEEP), runner: Number(process.env.KEEP) };
-// One side's weights: CORP_SYN, CORP_CTR, CORP_KEEP, RUNNER_SYN, RUNNER_CTR, RUNNER_KEEP
+// One side's weight: CORP_KEEP, RUNNER_KEEP
 for (const side of ['corp', 'runner'] as const) {
   const env = (k: string) => process.env[`${side.toUpperCase()}_${k}`];
-  if (env('SYN')) tuning.synergy[side] = Number(env('SYN'));
-  if (env('CTR')) tuning.counter[side] = Number(env('CTR'));
   if (env('KEEP')) tuning.keep[side] = Number(env('KEEP'));
 }
 tuning.dividends = process.env.DIVIDENDS !== '0';
