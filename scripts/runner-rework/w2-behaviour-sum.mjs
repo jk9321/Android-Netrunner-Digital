@@ -36,6 +36,9 @@ const rows = s => {
   r['bioroid runs / clicks / got in'] = `${get(s, 'bioroid:runs')} / ${get(s, 'bioroid:clicks')} / ${get(s, 'bioroid:in')} (${pct(get(s, 'bioroid:in'), get(s, 'bioroid:runs'))})`;
   r['returns / got in'] = `${get(s, 'returns:n')} / ${get(s, 'returns:in')} (${pct(get(s, 'returns:in'), get(s, 'returns:n'))})`;
   r['returns after a fail / got in'] = `${get(s, 'returns:afterFail')} / ${get(s, 'returns:afterFailIn')} (${pct(get(s, 'returns:afterFailIn'), get(s, 'returns:afterFail'))})`;
+  r['run events played a game (V7)'] = `${get(s, 'v7:events')} (${(get(s, 'v7:events') / Math.max(1, s.games)).toFixed(3)})`;
+  for (const k of Object.keys(s).filter(k => k.startsWith('v7:card:')).sort()) r[`  run event ${k.slice(8)}`] = s[k];
+  r['Clean Getaway decks / held / plays'] = `${get(s, 'cg:decks')} / ${get(s, 'cg:held')} / ${get(s, 'cg:plays')} (${(get(s, 'cg:plays') / Math.max(1, get(s, 'cg:held'))).toFixed(2)} a game held)`;
   for (const c of ['hq', 'rd', 'archives', 'remote']) r[`steals / trashes ${c}`] = `${get(s, `steals:${c}`)} / ${get(s, `trashes:${c}`)}`;
   for (const c of ['hq', 'rd', 'archives', 'remote']) r[`nothing ${c} (in / out)`] = `${get(s, `nothing:${c}:in`)} / ${get(s, `nothing:${c}:out`)} (${pct(get(s, `nothing:${c}:in`) + get(s, `nothing:${c}:out`), get(s, `runs:${c}`))} of its runs)`;
   return r;
@@ -46,5 +49,5 @@ for (const [pool, trees] of Object.entries(sums)) {
   console.log(`\n${pool}`);
   const b = rows(trees.base ?? { games: 0 });
   const w = rows(trees.branch ?? { games: 0 });
-  for (const k of Object.keys(b)) console.log(`  ${k.padEnd(34)} ${String(b[k]).padEnd(28)} ${w[k]}`);
+  for (const k of [...new Set([...Object.keys(b), ...Object.keys(w)])]) console.log(`  ${k.padEnd(34)} ${String(b[k]).padEnd(28)} ${w[k]}`);
 }

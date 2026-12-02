@@ -1,12 +1,12 @@
 /**
  * R-B B2 (runner-rework briefs/b2-run.md rev 1, part 2; R0 count 2's ruling, r0/count2-rank-cost/ruling.md section 3):
- * the flat numbers of the Runner's ranking (runnerAI.ts scoreMain, rankMainActions, saveUpTarget), named so that R-C2
+ * the flat numbers of the Runner's ranking (runnerAI.ts scoreMain, rankMainActions), named so that R-C2
  * replaces named things. Each is HAND-PICKED (no source in the game state or a recorded rate) and is REPLACED IN R-C2;
  * none is a learnable setting yet and none may be adjusted for win rate (docs/ai-process.md, numbers and switches).
  * They are move scores and thresholds of the ranking, not prices of a quantity (docs/ai-priced-quantities.md, ruling 11),
  * so they are not in RATES. One key per site: the same number stands for different terms (1.2 twice),
  * and each key is read at exactly one place in src (tests/codeHealth.test.ts). Each value is the literal it replaced,
- * the same double; savingSpend is stored negative and added (x + -0.4 is x - 0.4 bit for bit, IEEE 754).
+ * the same double. R-C2 Part 3 deleted F1's bigHand and F4's saving keys.
  */
 const terms = {
   // Scores (added to a move's score, or the score itself)
@@ -16,22 +16,12 @@ const terms = {
   tagRemovalNoResource: 0.3,
   /** A draw while digging for breakers (scoreMain, digForBreakers). Hand-picked; replaced in R-C2. */
   digDraw: 1.2,
-  /** Saving up for a run (savingFor): a move that gains credits (scoreMain). Hand-picked; replaced in R-C2. */
-  savingGain: 0.8,
-  /** Saving up for a run: a move that spends more than savingSpendFloor (scoreMain; stored negative and added). Hand-picked; replaced in R-C2. */
-  savingSpend: -0.4,
   /** A trojan installed on a facedown host (scoreMain), equal across facedown hosts, so it never picks among them; the
    * host's worth itself is trojanHostWorth's (B3b, S2). Hand-picked; the registry's debt row for R-D. */
   facedownTrojanHost: -3,
   // Thresholds (compared with a count of the board)
   /** Cards the stack must hold for the dig-for-breakers draw (scoreMain). Hand-picked; replaced in R-C2. */
   digStackFloor: 5,
-  /** The credit change below which a move counts as spending while saving up (scoreMain: more than 1 spent). Hand-picked; replaced in R-C2. */
-  savingSpendFloor: -1,
-  /** The least worth of a server to save up for (saveUpTarget). Hand-picked; replaced in R-C2. */
-  saveUpWorthFloor: 4,
-  /** The most credits short a server may be to save up for, about two turns of money (saveUpTarget). Hand-picked; replaced in R-C2. */
-  saveUpShortfallCap: 7,
 };
 /** The table, frozen; typed as plain numbers, so a reader holds a number, not the literal's type. */
 export const RUNNER_TERMS: Readonly<typeof terms> = Object.freeze(terms);

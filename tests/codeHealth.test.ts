@@ -586,8 +586,9 @@ describe('AI code health (audit guards)', () => {
     // R-C1 W2 commit 0 adds two at the end (the caller kind and the rankings made, runner/callers.ts), so no index moves
     // R-C1 W2 commit 2 adds the walk's last line at the end (runner/inRun.ts LineHolder). Untangle U1c commit 2 takes out
     // `rankings` (the reply's ranking index, read only by the deleted caller table) and commit 2b `caller` (the kind, rev 1
-    // item 6): walkLine moves up two (named, M5). R-C2 Part 2a adds `b1` at the end (a ranking's run-row B1 values, runnerAI.ts onBoard)
-    expect(Object.keys(new HeuristicRunnerAI())).toEqual(['side', 'freeActions', 'memory', 'digForBreakers', 'savingFor', 'synergy', 'debug', 'planner', 'planMemory', 'walkLine', 'b1']);
+    // item 6): walkLine moves up two (named, M5). R-C2 Part 2a adds `b1` at the end (a ranking's run-row B1 values, runnerAI.ts onBoard).
+    // R-C2 Part 3 F4 takes out `savingFor` (saving up for a run, deleted): synergy moves up one
+    expect(Object.keys(new HeuristicRunnerAI())).toEqual(['side', 'freeActions', 'memory', 'digForBreakers', 'synergy', 'debug', 'planner', 'planMemory', 'walkLine', 'b1']);
   });
 
   // R-B B2 (brief b2-run.md rev 1, Guards): the files of src/ai that choose an in-run action. May only shrink
@@ -621,9 +622,9 @@ describe('AI code health (audit guards)', () => {
   it('reads each RUNNER_TERMS key at exactly one site in src, and keeps the table to these keys', async () => {
     const { RUNNER_TERMS } = await import('../src/ai/runner/terms');
     const KEYS = [
-      // R-C2 Part 3 F1 deleted bigHandDraw and bigHandClicks
-      'tagRemovalResource', 'tagRemovalNoResource', 'digDraw', 'savingGain', 'savingSpend', 'facedownTrojanHost',
-      'digStackFloor', 'savingSpendFloor', 'saveUpWorthFloor', 'saveUpShortfallCap',
+      // R-C2 Part 3 F1 deleted bigHandDraw and bigHandClicks; F4 savingGain, savingSpend, savingSpendFloor, saveUpWorthFloor
+      // and saveUpShortfallCap
+      'tagRemovalResource', 'tagRemovalNoResource', 'digDraw', 'facedownTrojanHost', 'digStackFloor',
     ];
     expect(Object.keys(RUNNER_TERMS)).toEqual(KEYS);
     expect(Object.isFrozen(RUNNER_TERMS)).toBe(true);
@@ -632,8 +633,9 @@ describe('AI code health (audit guards)', () => {
     expect(sites.filter(x => !KEYS.includes(x))).toEqual([]);
   });
 
-  // R-B B2 (part 2): no numeric literal but 0 and 1 in the ranking's four functions, outside this list (may only shrink)
-  it('holds no numeric literal other than 0 and 1 in scoreMain, rankMainActions, offTurnRank and saveUpTarget but the listed ones', async () => {
+  // R-B B2 (part 2): no numeric literal but 0 and 1 in the ranking's functions, outside this list (may only shrink; R-C2
+  // Part 3 F4 deleted the fourth, saveUpTarget)
+  it('holds no numeric literal other than 0 and 1 in scoreMain, rankMainActions and offTurnRank but the listed ones', async () => {
     const ts = (await import('typescript')).default;
     const LISTED: Record<string, string> = {
       'rankMainActions: const short = rigCoverage(state.runner.rig.programs).covered.size < 3;': 'the three breaker types (barrier, code gate, sentry): a count of the game, not a score',
@@ -642,7 +644,7 @@ describe('AI code health (audit guards)', () => {
     const text = aiText('runnerAI.ts');
     const src = ts.createSourceFile('runnerAI.ts', text, ts.ScriptTarget.Latest, true);
     const lines = text.split('\n');
-    const want = new Set(['scoreMain', 'rankMainActions', 'offTurnRank', 'saveUpTarget']);
+    const want = new Set(['scoreMain', 'rankMainActions', 'offTurnRank']);
     const found: string[] = [];
     const seen = new Set<string>();
     const visit = (n: import('typescript').Node, fn?: string) => {
@@ -692,7 +694,7 @@ describe('AI code health (audit guards)', () => {
     // R-C1 W2 commit 2: the readers (brief S1), each the reading's only door for its callers: runnerAI.ts and
     // runner/core.ts reach them directly, prompts.ts and the card entries through runnerPorts.ts (runner/ports.ts fills it)
     const READERS: Record<string, string> = {
-      'runner/read.ts': 'readers 1 and 6 (a run planned, its outcome, the shortfall; the cost part of the line)',
+      'runner/read.ts': 'readers 1 and 6 (a run planned, its outcome; the cost part of the line; R-C2 Part 3 F4 deleted the shortfall)',
       'runner/inRun.ts': "readers 2 and 3 (the run under way's next step, the line's step at a prompt, the run term)",
     };
     const readers = Object.keys(graph).filter(f => !OWN.includes(f) && graph[f].some(d => OWN.includes(d)));
@@ -1341,11 +1343,13 @@ describe('AI code health (audit guards)', () => {
   // Then - 26 (ai-untangle-u5-v1 commit 5: arm Ab, agendaOdds over the pool alone, countAgendaOdds and plan.unseenOdds deleted): src/ai 21,010
   // Then - 47 (ai-runner-rc2-part3, F1-F3: needsBiggerHand, trapDamageMax and the big-hand draw; the nudge's Runner econ,
   // operations and damage answers; Jeff's Sourdough rules A5 and A15 with their switches): 20,963
-  it('keeps src/ai/corp at or under 3,399 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,963 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-runner-cp2-f1-traps, ai-f146-hold-speed, ai-untangle-umirror, ai-runner-rc2-part1, ai-runner-rc2-part2a, ai-untangle-u5-v1, ai-runner-rc2-part3)', () => {
+  // Then - 132 (ai-runner-rc2-part3, F4: saving up for a run, savingFor, saveUpTarget and its five terms, read.ts shortfall,
+  // runLine.ts's breach-only path with its answers, F143 A and B): 20,831
+  it('keeps src/ai/corp at or under 3,399 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,831 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-runner-cp2-f1-traps, ai-f146-hold-speed, ai-untangle-umirror, ai-runner-rc2-part1, ai-runner-rc2-part2a, ai-untangle-u5-v1, ai-runner-rc2-part3)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3399;
     const WALK_CAP = 1217;
-    const AI_CAP = 20963;
+    const AI_CAP = 20831;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

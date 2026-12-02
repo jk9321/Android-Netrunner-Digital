@@ -228,8 +228,9 @@ describe('one decision of each Runner caller (bar 3, recorded on the base)', () 
 describe('the Runner agent as callers and scripts see it', () => {
   // Red team finding 11 (a), the pin of the agent's own fields: moved to tests/codeHealth.test.ts (brief point 7)
   it("a fresh instance's off-turn state is null and false, its own", () => {
-    const [a, b] = [new HeuristicRunnerAI(), new HeuristicRunnerAI()] as unknown as { savingFor: string | null; digForBreakers: boolean; memory: Map<string, string> }[];
-    expect([a.savingFor, a.digForBreakers]).toEqual([null, false]);
+    // R-C2 Part 3 F4 deleted savingFor: the off-turn state left is digForBreakers
+    const [a, b] = [new HeuristicRunnerAI(), new HeuristicRunnerAI()] as unknown as { digForBreakers: boolean; memory: Map<string, string> }[];
+    expect(a.digForBreakers).toBe(false);
     expect(a.memory).not.toBe(b.memory);
   });
   it('knownCards() is the live map: a write through it is read by the next ranking (search.ts:117)', () => {
@@ -272,7 +273,7 @@ describe('the Runner agent as callers and scripts see it', () => {
  * ones copied are read off the agent itself.
  */
 describe('the context each caller hands the order (table (a))', () => {
-  const own = (r: unknown) => r as { synergy: boolean; planner: boolean; debug: boolean; memory: Map<string, string>; freeActions: FreeActionGuard; planMemory: unknown; savingFor: string | null; digForBreakers: boolean };
+  const own = (r: unknown) => r as { synergy: boolean; planner: boolean; debug: boolean; memory: Map<string, string>; freeActions: FreeActionGuard; planMemory: unknown; digForBreakers: boolean };
   const record = (ask: () => unknown) => {
     contexts.seen.length = 0;
     contexts.on = true;
@@ -305,12 +306,12 @@ describe('the context each caller hands the order (table (a))', () => {
     isOwn(ctx, rollout);
     expect([ctx.view, !!ctx.lookahead, ctx.debug]).toEqual(['given', false, false]);
   });
-  it('the Normal Runner off-turn: the same context, its own off-turn state as left (fresh: null and false)', () => {
+  it('the Normal Runner off-turn: the same context, its own off-turn state as left (fresh: false)', () => {
     const ai = new HeuristicRunnerAI();
     const seen = record(() => ai.chooseOffTurn(offTurnState()));
     expect(seen.map(x => x.kind)).toEqual(['off']);
     isOwn(seen[0].ctx, ai);
-    expect([own(ai).savingFor, own(ai).digForBreakers]).toEqual([null, false]);
+    expect(own(ai).digForBreakers).toBe(false);
   });
   it("the Hard Runner: the base's context with base, observe, an un-noted counted pick and the search; its playouts: fresh agents holding the Hard Runner's map", () => {
     const ai = createAgent('runner', 'hard', { seed: 1, samples: 1, candidates: 2 });
@@ -419,15 +420,8 @@ describe('bar 2: each planted fault changes its input', () => {
     expect(playouts.length).toBeGreaterThan(0);
     expect(playouts.every(x => x.ctx.memory.has('inst-zz'))).toBe(true);
   });
-  it("offTurnHolder: the off-turn scores read the holder's savingFor (a fresh holder's null scores Madani's install otherwise)", () => {
-    const s = offTurnState();
-    const scores = (saving: string | null) => {
-      const ai = new HeuristicRunnerAI();
-      (ai as unknown as { savingFor: string | null }).savingFor = saving;
-      return asSide('runner', () => ai.runnerContext().offTurnRank(s)).map(x => x.score);
-    };
-    expect(scores('hq')).not.toEqual(scores(null));
-  });
+  // offTurnHolder's input test went with savingFor (R-C2 Part 3 F4; tracker R-77 closes): the off-turn scores read no carried field
+  // but digForBreakers, which moves only a draw, and the off-turn ranking asks only abilities (M6)
   it("oraclePlanner: the oracle's Runner with its planner off reads the given state and has no look-ahead", () => {
     const on = new HeuristicRunnerAI({}).runnerContext();
     const off = new HeuristicRunnerAI({ planner: false }).runnerContext();
@@ -489,29 +483,7 @@ describe('bar 2 (b): a built state on which each unseen fault changes a rank lis
     expect(lists('rd')).toEqual(today);
     expect(lists('root')).not.toEqual(today);
   });
-  it("offTurnHolder: the Normal Runner's off-turn scores with its holder's savingFor, against a fresh holder's", () => {
-    const scores = (saving: string | null) => {
-      const ai = new HeuristicRunnerAI();
-      (ai as unknown as { savingFor: string | null }).savingFor = saving;
-      const got: [string, number][] = [];
-      const scoreMain = P.scoreMain;
-      P.scoreMain = function (this: HeuristicRunnerAI, ...a: unknown[]) {
-        const v = scoreMain.apply(this, a) as number;
-        if (this === ai) got.push([JSON.stringify(a[1]), v]);
-        return v;
-      };
-      let answer: GameAction | null | undefined;
-      try {
-        answer = ai.chooseOffTurn!(offTurnState());
-      } finally {
-        P.scoreMain = scoreMain;
-      }
-      return { answer: JSON.stringify(answer), list: got.map(([a, v]) => [a, v === -Infinity ? '-Inf' : +v.toFixed(6)]) };
-    };
-    const today = scores('hq');
-    check('bar2OffTurnHolder', today);
-    expect(scores(null).list).not.toEqual(today.list);
-  });
+  // offTurnHolder's built state went with savingFor (R-C2 Part 3 F4)
 });
 
 // Recorded on the base (beta ff04f60) by this file with RECORD=1, unchanged since; reply's frozen 232 to 229 and remember 126 to 123 with F108
@@ -559,7 +531,6 @@ const RECORDED: Record<string, unknown> = {
   // R-C2 Part 2a: the run rows on the board's scale (remote-1 3.230573 to 3.4526, HQ and R&D 1.991889 to 2.213916: one click
   // on the board in place of runClick); every other score is the same, and the order is unchanged
   bar2ReplyMemory: [["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-46\"}",4.485045],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"remote-1\"}",3.4526],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"hq\"}",2.213916],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"rd\"}",2.213916],["{\"type\":\"GAIN_CREDIT\",\"player\":\"runner\"}",-0.277551],["{\"type\":\"DRAW_CARD\",\"player\":\"runner\"}",-0.845008],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-43\"}",-2.778999],["{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"runner\",\"cardInstanceId\":\"inst-50\"}",-2.982879],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-48\"}",-3.083879],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-45\"}",-3.651142],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"archives\"}","-Inf"]],
-  bar2OffTurnHolder: {"answer":"{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":1}","list":[["{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":1}",1.229044]]},
 };
 function check(key: string, got: unknown) {
   if (process.env.RECORD) return void writeFileSync(`node_modules/.cache/runner-core-${key}.json`, JSON.stringify(got));

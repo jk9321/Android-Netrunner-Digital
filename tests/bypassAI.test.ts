@@ -3,7 +3,6 @@ import { GameState, actingSide, createCardInstance, executeAction } from '../src
 import { answerPrompt, runEventOptions } from '../src/ai/prompts';
 import { creditsAhead } from '../src/ai/runs';
 import { runRank } from './helpers/pricing';
-import { shortfall } from '../src/ai/runner/read';
 import { runLine } from '../src/ai/runner/runLine';
 import { asSide } from '../src/ai/pricing';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
@@ -105,7 +104,6 @@ describe('Runner AI bypass (plan.bypass)', () => {
     s.runner.rig.programs.find(c => c.instanceId === m)!.tokens.power = 2;
     expect(withPlan(false, () => runRank(s, 'hq'))).toBe(-Infinity);
     expect(runRank(s, 'hq')).toBeGreaterThan(0);
-    expect(shortfall(s, 'hq')).not.toBeNull();
     s = structuredClone(s); // asked boards are frozen (F3 askedFreeze): edit a copy
     s.turnFlags[`once:${m}:0`] = 1; // used this turn
     expect(runRank(s, 'hq')).toBe(-Infinity);
@@ -116,15 +114,17 @@ describe('Runner AI bypass (plan.bypass)', () => {
     s.runner.credits = 3;
     s.corp.servers.hq.ice = [];
     const ws = installIceForTest(s, WHITESPACE, 'hq');
-    // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; runShortfall's pin reads the walk's shortfall): Whitespace
-    // ends the run only at 6 or fewer credits after its 3 are lost, so the walk tanks it from 10 credits (7 short); runShortfall had no way past (null)
-    expect(shortfall(s, 'hq')).toBe(7);
+    // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140), restated in R-C2 Part 3 F4 (the save-up
+    // shortfall deleted) on the walk's line: Whitespace ends the run only at 6 or fewer credits after its 3 are lost, so
+    // at 3 credits the walk does not get in, and at 10 it tanks it
+    const reaches = (st: GameState) => asSide('runner', () => runLine(st, 'hq', {})).reaches;
+    expect(reaches(s)).toBe(false);
+    expect(reaches({ ...s, runner: { ...s.runner, credits: 10 } })).toBe(true);
     s = structuredClone(s); // asked boards are frozen (F3 askedFreeze): edit a copy
     const p = installProgramForTest(s, PHYSARUM);
     s.runner.rig.programs.find(c => c.instanceId === p)!.hostedOnId = ws;
-    // Untangle U1c commit 2: runShortfall (credits short, negative when affordable: 2 - 3) is deleted with the fenced path;
-    // the walk's shortfall reads 0 when the pool now gets in
-    expect(shortfall(s, 'hq')).toBe(0);
+    // Physarum on Whitespace: the pool now gets in
+    expect(reaches(s)).toBe(true);
     expect(runRank(s, 'hq')).toBeGreaterThan(0);
   });
 

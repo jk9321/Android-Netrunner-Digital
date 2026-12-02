@@ -19,7 +19,9 @@
  *
  * R-C2 Part 2a: firstRunNoGain reads reader 1's worth (see play); REFORMED=branch names the 2a tree. V7 (v7:*): each run
  * event the deciding Runner played, and those where the plain run on its server is worth more on the 2a yardstick (the
- * branch's modules), and again with the Corp's side of evaluate held fixed (cIce fixed; v7 above).
+ * branch's modules), and again with the Corp's side of evaluate held fixed (cIce fixed; v7 above). v7:card:<code> splits
+ * the run events by card. R-C2 Part 3 F4 (tracker R-193 condition 2): cg:decks (games whose Runner deck holds Clean
+ * Getaway), cg:held (of them, games it reached the grip) and cg:plays (its plays), counted without the yardstick.
  *   SHARD=0/64 npx vite-node scripts/runner-rework/w2-behaviour.ts -- BASE=<sha> POOL=batch,nrdb
  *   ARGS="BASE=e1efe7e POOL=batch DEALS=1001" npx vite-node scripts/runner-rework/w2-behaviour.ts
  */
@@ -46,6 +48,7 @@ const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
 type Deal = { seed: number; corpDeck: string; runnerDeck: string };
 const DECK_POOL = [...ALL_DECKS, ...NRDB_TEST_DECKS];
 const TRASH = /^Runner paid \d+ \[credit\] to trash /;
+const CLEAN_GETAWAY = '35014';
 const cls = (server: string) => (server.startsWith('remote') ? 'remote' : server);
 
 type Counts = Record<string, number>;
@@ -143,6 +146,9 @@ function play(t: Tree, d: Deal): Counts {
   };
   const g = new t.GameRunner(t.core.createInitialGameState(t.decks.deckGameSetup(d.seed, c, r)), { corp: t.createAgent('corp', 'normal'), runner });
   let run: Open | null = null;
+  const cg = (r.cards['Clean Getaway'] ?? 0) > 0;
+  let cgHeld = false;
+  if (cg) bump(n, 'cg:decks');
   for (let i = 0; i < MAX_STEPS && !g.state.winner; i++) {
     const before: GameState = g.state;
     if (!g.step()) break;
@@ -155,10 +161,16 @@ function play(t: Tree, d: Deal): Counts {
       const v = v7(runner, before, a);
       if (v) {
         bump(n, 'v7:events');
+        bump(n, `v7:card:${t.core.findCardAnywhere(before, a.cardInstanceId)?.cardCode ?? '?'}`);
         if (v.noPlain) bump(n, 'v7:noPlain');
         if (v.more) bump(n, 'v7:plainMore');
         if (v.moreFixed) bump(n, 'v7:plainMoreFixed');
       }
+    }
+    // R-C2 Part 3 F4 (F1-F3 deviation 10, tracker R-193 condition 2): Clean Getaway's plays, read without the yardstick
+    if (cg) {
+      if (!cgHeld && after.runner.grip.some(x => x.cardCode === CLEAN_GETAWAY)) cgHeld = true;
+      if (actor === 'runner' && a.type === 'PLAY_OPERATION_OR_EVENT' && t.core.findCardAnywhere(before, a.cardInstanceId)?.cardCode === CLEAN_GETAWAY) bump(n, 'cg:plays');
     }
     if (!before.activeRun && after.activeRun) {
       const prior = after.runsThisTurn.slice(0, -1).filter(x => x.server === after.activeRun!.server);
@@ -200,6 +212,7 @@ function play(t: Tree, d: Deal): Counts {
       run = null;
     }
   }
+  if (cgHeld) bump(n, 'cg:held');
   if (g.state.winner) bump(n, `winner:${g.state.winner}`);
   return n;
 }

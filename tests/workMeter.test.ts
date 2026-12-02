@@ -7,7 +7,6 @@ import { type Diagnostics, newDiagnostics } from '../src/ai/diagnostics';
 import { evalCalls } from '../src/ai/evaluate';
 import { clearHandCaches } from '../src/ai/handValues';
 import { reachQuestion, reachSets, runStands, serverHold } from '../src/ai/corp/hold';
-import { clearBreachAnswers, runLine } from '../src/ai/runner/runLine';
 import type { ReplyCall } from '../src/ai/runnerReply';
 import { PLANNER, type PlannerAI, decisionWork, planTurn } from '../src/ai/turnPlanner';
 import { breakerCodes, iceCodes } from '../scripts/stage-d/golden-prices';
@@ -18,7 +17,7 @@ import { inDecision } from './helpers/pricing';
  * Untangle U1w (brief untangle/briefs/u1w-work-cap.md rev 2, bar 1; rev 1 items 1, 4 and 5): the Corp look-ahead's work
  * meter and its cap.
  *  - Per memo across walk questions (rev 2 item 3): a hit charges back the work its answer cost, so the meter moves the
- *    same cold and warm (breachAnswers, turnAnswers and the lazy entries, reachAnswers, runAnswers).
+ *    same cold and warm (turnAnswers and the lazy entries, reachAnswers, runAnswers; breachAnswers went in R-C2 Part 3 F4).
  *  - One decision's meter is the same twice, with the process-wide memos cleared or warm, and after another game.
  *  - The capped scoring: the lines that needed a reply are compared on the samples every one of them finished (S5); a
  *    line with none is not eligible (S4); with no eligible line the planner gives no pick (null: corp/core's ladder
@@ -69,21 +68,7 @@ function boards(): GameState[] {
 describe('the work meter charges back each memo across walk questions (U1w rev 2 item 3)', () => {
   const all = boards();
 
-  it('breachAnswers: the breach-only question moves the meter the same cold and warm', () => {
-    let warm = 0;
-    for (const s of all) {
-      clearBreachAnswers();
-      const cold = inDecision(s, 'runner', () => moved(() => runLine(s, 'remote1', {}, { line: false, breachOnly: true }).worth));
-      const hot = inDecision(s, 'runner', () => moved(() => runLine(s, 'remote1', {}, { line: false, breachOnly: true }).worth));
-      expect(Object.is(hot.value, cold.value)).toBe(true);
-      expect(hot.work).toBe(cold.work);
-      expect(cold.evals).toBe(0);
-      if (cold.work > 0) warm++;
-    }
-    expect(warm).toBeGreaterThan(0);
-    clearBreachAnswers();
-  }, 120_000);
-
+  // breachAnswers' test went with the breach-only question and its one reader, the save-up shortfall (R-C2 Part 3 F4)
   it("turnAnswers and the lazy entries: serverHold asked twice in one decision, entries read twice, move it the same", () => {
     let walked = 0;
     let entries = 0;
@@ -160,7 +145,6 @@ describe("one decision's meter (U1w rev 1 item 1's test)", () => {
   const BOARD = 'ice-redirect-1001-t10.json';
 
   it('is the same twice, with the process-wide memos cleared or warm, and after another game', () => {
-    clearBreachAnswers();
     clearHandCaches();
     const cold = decide(BOARD);
     expect(cold.work.length).toBe(1);
