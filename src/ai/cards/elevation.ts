@@ -9,7 +9,6 @@ import { cardRate, CLICK, handFilter, pointValue, printedGain, RATES, sideCards 
 import { PRINCIPIA } from '../cardPlans';
 import { accessWorth, anySuccess, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, PETTY_CASH_REPLAY } from '../effectValues';
 import type { RunOptions } from '../runs';
-import { runClick } from '../runs';
 import { tagCost } from '../runs';
 import { CardAI } from './types';
 
@@ -218,9 +217,9 @@ export const ELEVATION: Record<string, CardAI> = {
   '35016': {
     archivesPayoff: true, // Maintenance Access: run Archives, then approach HQ
     synergy: { gives: { runs: 1, hq: 1 } },
-    // Archives' ice, then HQ is breached instead; the extra click it costs
-    run: (state?: GameState): RunOptions => {
-      return { breachAs: 'hq', successBonus: -(state ? runClick(state) : 1) };
+    // Archives' ice, then HQ is breached instead; the extra click it costs is on the paid board (R-D 2c c2, R-189: rule 1.16.10)
+    run: (): RunOptions => {
+      return { breachAs: 'hq' };
     },
   },
   // Transfer of Wealth
