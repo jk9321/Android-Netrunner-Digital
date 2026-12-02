@@ -133,9 +133,10 @@ export function serverStake(state: GameState, server: ServerState): number {
     // Skunkworks' tax, an asset's trash risk behind ice), which reads this stake, a value loop (review 2 batch: 639 games)
     else if (!isTrap(card.cardCode)) stake += Math.max(0, corpKeepValue(card.cardCode));
   }
-  // The scoring remote (board.ts scoringRemote: most ice, no asset) holding no agenda, its root empty or upgrades only (an
-  // agenda goes beside an upgrade, 3.6.2), is where the next agenda goes: the deck's average agenda (HQ and R&D, as the
-  // Corp knows them), added to the upgrades' own stake. Scoring the agenda in it doesn't make its ice idle
+  // The scoring remote (board.ts scoringRemote: most ice, no asset) holding no agenda, its root empty or upgrades only,
+  // is where the next agenda goes (a remote root holds one agenda or asset and any number of upgrades, rules 4.6.6e,
+  // 3.6.2): the deck's average agenda (HQ and R&D, as the Corp knows them), added to the upgrades' own stake. Scoring
+  // the agenda in it doesn't make its ice idle
   if (server.isRemote && !server.root.some(c => cardDef(c).type_code === 'agenda') && scoringRemote(state)?.id === server.id) stake += plannedStake(state);
   return stake;
 }
