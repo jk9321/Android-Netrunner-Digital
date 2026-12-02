@@ -60,8 +60,9 @@ describe('untangle U7b: the rez model reads the walk', () => {
   // Pin 1 (g1 3121 T17, HQ, Brân 1.0). The build rezzes it (the walk's line ends at Brân), and the count's judge agreed,
   // but only because the judge's Runner is the same walk: Botulus inst-76 on Brân offers its break at the encounter
   // (USE_ABILITY), and the walk's search never reaches a breach line (red team S1 (i)). Today's iceCreditNeed reads 0.
-  // Owner: the Runner row R-C2 files for the refused hosted-Botulus break on a bioroid
-  it.fails('pin 1: the walk uses the hosted Botulus and breaks Brân (Runner row: refused hosted-Botulus break)', () => {
+  // Owner: the Runner row R-C2 files for the refused hosted-Botulus break on a bioroid. R-D Part 0 found the break priced
+  // out, not missed: HQ's steal read 18.6 against a win worth 50 (R-209, rule 10.3.1c); R-D 2b prices it as the game
+  it('pin 1: the walk uses the hosted Botulus and breaks Brân (R-209: the steal that wins is the game)', () => {
     const { state, ice } = pin('pin1-bran-3121-t17');
     expect(read(state, ice).parts.stops).toBe(false);
   });

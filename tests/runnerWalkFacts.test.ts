@@ -230,6 +230,8 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // V1-2 re-recorded 39: the agenda odds with the cards the engine's marks hold certain taken out (R-98, R-178)
   // V1-4 re-recorded 3 HQ values by a float rounding only (hqAgendaWorth sums before it divides; 1e-16 apart)
   // V1-5 (arm Ab) re-recorded 48: installed ice and open root cards out of the central agenda count
+  // R-D 2b (R-209, 10.3.1c) re-recorded 19, each on a board whose Runner's unseen pool holds a code whose steal wins: the
+  // winning steal at the game's worth (stealWinWorth), not the point clock's steps past 7
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);
