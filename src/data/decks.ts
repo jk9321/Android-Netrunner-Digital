@@ -89,6 +89,8 @@ export const BETA_DEFAULT_DECK_IDS: string[] = [
   'nrdb-disintegration', // BANGUN
   'vp-zwift-deth', // The Zwicky Group
   'nrdb-startup-regards', // Nuvem SA
+  'nrdb-hb-sg-ph', // Thule Subsea (Parhelion)
+  'nrdb-initialize-deck', // Issuaq Adaptics (Parhelion)
   // Runner
   'catalyst-starter',
   'nrdb-cooking-conduit', // René "Loup" Arcemont

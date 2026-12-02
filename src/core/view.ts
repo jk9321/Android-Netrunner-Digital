@@ -81,6 +81,8 @@ export interface CardView {
   chosenSubtypes?: string[];
   cannotScoreTurn?: string;
   holdCredits?: boolean;
+  /** Klevetnik: this card has no abilities through the Corp turn of this number (rules 9.1.9; an open choice). */
+  losesAbilitiesThroughCorpTurn?: number;
 }
 
 /** A hand: the owner gets every card; the opponent gets the count and the names they know (rules 4.3.2, 4.3.4). */
@@ -614,6 +616,7 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
       ...(c.faceUp && { faceUp: true }),
       ...(c.installedTurn !== undefined && { installedTurn: c.installedTurn }),
       ...(c.runnerKnows && { runnerKnows: true }),
+      ...(c.losesAbilitiesThroughCorpTurn !== undefined && { losesAbilitiesThroughCorpTurn: c.losesAbilitiesThroughCorpTurn }),
     };
     if (face) {
       faced.add(c.instanceId);
