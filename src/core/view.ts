@@ -264,6 +264,7 @@ export interface GameView {
   runsThisTurn: { server: string; successful: boolean }[];
   runnerLastTurnRuns: { server: string; successful: boolean }[];
   runnerLastTurnStoleOrTrashed?: boolean;
+  runnerLastTurnStole?: boolean;
   turnFlags: Record<string, number>;
   removedFromGame: CardView[];
   turnStep?: TurnStep | null;
@@ -298,6 +299,7 @@ export const GAME_STATE_FIELDS = {
   runsThisTurn: 'public',
   runnerLastTurnRuns: 'public',
   runnerLastTurnStoleOrTrashed: 'public',
+  runnerLastTurnStole: 'public',
   bareAssets: 'dropped', // the AI's read of the Runner; no client needs it
   whenSettled: 'dropped', // engine bookkeeping for "when you finish" triggers
   turnFlags: 'redacted', // keys naming a card the viewer can't see are left out, the rest remapped
@@ -805,6 +807,7 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
     runsThisTurn: state.runsThisTurn.map(x => ({ ...x })),
     runnerLastTurnRuns: state.runnerLastTurnRuns.map(x => ({ ...x })),
     ...(state.runnerLastTurnStoleOrTrashed !== undefined && { runnerLastTurnStoleOrTrashed: state.runnerLastTurnStoleOrTrashed }),
+    ...(state.runnerLastTurnStole !== undefined && { runnerLastTurnStole: state.runnerLastTurnStole }),
     turnFlags: flagKeys(state.turnFlags),
     removedFromGame: removed,
     ...(state.turnStep !== undefined && { turnStep: state.turnStep && { ...state.turnStep } }),

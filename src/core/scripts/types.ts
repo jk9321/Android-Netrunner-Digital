@@ -136,6 +136,8 @@ export interface CardScript {
   persistent?: boolean;
   /** Hosted on ice, the host cannot gain abilities and loses all but its printed subroutines (Hush; engine/lostAbilities.ts). */
   hostLosesAbilities?: boolean;
+  /** "When this program is uninstalled, remove it from the game" (Nanuq): uninstallRunnerCard sends it out of the game. */
+  removedWhenUninstalled?: boolean;
   /** Runner program that must be installed on a piece of ice (Botulus, Tranquilizer). */
   installsOnIce?: boolean;
   /** Extra play restriction checked before a Runner card is installed. Return a reason to forbid. */
@@ -209,6 +211,11 @@ export type TriggerEvent =
   | { type: 'encounter_ice'; ice: Card }
   | { type: 'breach_server'; server: string }
   | { type: 'card_accessed'; card: Card; where: AccessZone }
+  /**
+   * A player trashed an installed Corp card, not as part of an install (Yakov Erikovich Avdakov): where it was, and
+   * whether it was rezzed. The card itself also reacts (rules 9.1.8g).
+   */
+  | { type: 'corp_card_trashed'; card: Card; serverId: string; wasRezzed: boolean }
   /** The Runner trashed a Corp card (on access or by a card ability). */
   | { type: 'runner_trashed_corp_card'; card: Card; wasInstalled: boolean; wasRezzed: boolean }
   | { type: 'operation_played'; card: Card }

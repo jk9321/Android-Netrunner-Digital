@@ -223,6 +223,7 @@ export function stateFromView(view: GameView): GameState {
     runsThisTurn: view.runsThisTurn.map(x => ({ ...x })),
     runnerLastTurnRuns: view.runnerLastTurnRuns.map(x => ({ ...x })),
     ...(view.runnerLastTurnStoleOrTrashed !== undefined && { runnerLastTurnStoleOrTrashed: view.runnerLastTurnStoleOrTrashed }),
+    ...(view.runnerLastTurnStole !== undefined && { runnerLastTurnStole: view.runnerLastTurnStole }),
     turnFlags: { ...view.turnFlags },
     removedFromGame: cardsOf(view.removedFromGame, 'corp'),
     ...(view.turnStep !== undefined && { turnStep: view.turnStep && { ...view.turnStep } }),

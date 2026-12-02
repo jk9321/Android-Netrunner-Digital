@@ -7,7 +7,7 @@ import { addLog } from './log';
 import { endRun } from './runEnd';
 import { eachActiveCard, fireTrigger } from './triggers';
 import { findCardAnywhere, iceAtPosition } from './helpers';
-import { bumpRunFlag, cannotBreakKey, clearRunFlag, RunFlag, runFlagOf, setRunFlag } from './flags';
+import { bumpRunFlag, cannotBreakKey, clearRunFlag, RunFlag, runFlagOf } from './flags';
 import { activeIceScript, iceHushed } from './lostAbilities';
 
 export function iceScript(ice: CardInstance): IceScript | undefined {
@@ -263,7 +263,7 @@ function continueSubroutines(state: GameState): void {
     if (!ice || i >= subs.length) break;
     encounter.resolvingIndex = i + 1;
     if (encounter.broken[i]) continue;
-    setRunFlag(run, RunFlag.subroutineResolved);
+    bumpRunFlag(state, RunFlag.subroutineResolved);
     addLog(state, 'corp', `${cardDef(ice).title} subroutine fires: ${subs[i].label}`);
     subs[i].resolve({ state, card: ice, side: 'corp' });
     if (state.winner) return;

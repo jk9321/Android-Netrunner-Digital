@@ -659,7 +659,9 @@ export function installedIce(state: GameState): CardInstance[] {
 export function trashInstalledCard(state: GameState, card: CardInstance): void {
   const corp = findInstalledCorpCard(state, card.instanceId);
   if (corp) {
+    const wasRezzed = card.isRezzed;
     trashInstalledCorpCard(state, corp.server, card);
+    fireTrigger(state, { type: 'corp_card_trashed', card, serverId: corp.server.id, wasRezzed }, [card]);
   } else {
     trashInstalledRunnerCard(state, card);
   }

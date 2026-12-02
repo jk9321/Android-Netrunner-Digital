@@ -106,6 +106,9 @@ function handOver(state: GameState, side: SideCode): void {
     state.runnerLastTurnRuns = state.runsThisTurn;
     // "Play only if the Runner stole or trashed a Corp card during their last turn" (Oppo Research)
     state.runnerLastTurnStoleOrTrashed = turnFlag(state, TurnFlag.agendasStolen) + turnFlag(state, TurnFlag.runnerTrashedCorpCards) > 0;
+    // Kept only once true, so states (and fixtures) from before Distributed Tracing keep their shape
+    if (turnFlag(state, TurnFlag.agendasStolen) > 0) state.runnerLastTurnStole = true;
+    else delete state.runnerLastTurnStole;
   }
   state.runsThisTurn = [];
   state.turnFlags = {};
