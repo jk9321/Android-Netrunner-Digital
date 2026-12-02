@@ -65,15 +65,14 @@ export function bestLine(state: GameState, servers: string[], options: (server: 
   return best;
 }
 
-/** One run action of the ranking: its server, its options, and what the ranking adds to its worth (the nudge). */
+/** One run action of the ranking: its server and its options. */
 export interface RunAsk {
   server: string;
   options: RunOptions;
-  extra: number;
 }
 
 /**
- * The ranking's run actions (C6): each its worth plus `extra` (minus infinity where the walk refuses the question). W2
+ * The ranking's run actions (C6): each its worth (minus infinity where the walk refuses the question). W2
  * bar 9 (the Runner rework ruling 00:14Z): a run worth no more than its click buys nothing (its best line jacks out at
  * once, or walks into a server with nothing to gain) and is not offered: minus infinity. The other actions' scores and
  * the run's worth are two prices of a click (tracker R-147, CP2), so such a run outranked a credit at 0 credits.
@@ -86,7 +85,7 @@ export function rankRunRows(state: GameState, asks: RunAsk[]): RunRow[] {
   const click = runClick(state);
   return asks.map(a => {
     const r = runRow(state, a.server, a.options);
-    return !Number.isFinite(r.worth) || r.worth + click <= NOTHING ? { worth: -Infinity, clicks: 0, n: 0 } : { ...r, worth: r.worth + a.extra };
+    return !Number.isFinite(r.worth) || r.worth + click <= NOTHING ? { worth: -Infinity, clicks: 0, n: 0 } : r;
   });
 }
 /** A run's worth at most this over the click's price is no gain (rounding in the walk's sums). */

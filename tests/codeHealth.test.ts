@@ -55,7 +55,6 @@ const MODULE_LETS: Record<string, string> = {
   'pricing:current': 'the current pricing frame: withPricing points it at a new frame and back, installTop replaces it at the top level',
   'worker:agent': 'the web worker holds its one agent',
   'synergyTags:SYNERGY': 'the card tag table, filled once from src/ai/cards at load',
-  'synergy:debug': 'a debug print switch',
   'evaluate:AGENDA_CLICK': 'a measured rate a script sets (setAgendaClick), not per call',
   'valueModel:deckCard': 'the deck-average hook handValues registers once (an import cycle otherwise)',
   'valueModel:agendaOdds': "the Runner's agenda-odds port evaluate.ts registers once (runs.ts remoteAgendaOdds; an import cycle otherwise, ai-honest-runner-view)",
@@ -106,7 +105,6 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'turnPlanner:runnerViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'turnPlanner:corpViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'synergy:ownCache': "not tripwired: a side's own card profile per board (outside F3)",
-  'synergy:oppCache': "not tripwired: the other side's card profile per board (outside F3)",
   'prompts:runAfters': 'not tripwired: the one-step boards the run term simulated, per answer (outside F3)',
   'prompts:rootRdIds': "not tripwired: the R&D cards the Corp knows the place of, per board (F117 D1 (ii); read from the board's rdKnownToCorp only)",
   'prompts:facesShown': "not tripwired: the cards a prompt board's active prompt shows by face (F117 D1 (i); core/view.ts's face rule, read once per prompt state)",
@@ -590,8 +588,9 @@ describe('AI code health (audit guards)', () => {
     // R-C1 W2 commit 2 adds the walk's last line at the end (runner/inRun.ts LineHolder). Untangle U1c commit 2 takes out
     // `rankings` (the reply's ranking index, read only by the deleted caller table) and commit 2b `caller` (the kind, rev 1
     // item 6): walkLine moves up two (named, M5). R-C2 Part 2a adds `b1` at the end (a ranking's run-row B1 values, runnerAI.ts onBoard).
-    // R-C2 Part 3 F4 takes out `savingFor` (saving up for a run, deleted): synergy moves up one
-    expect(Object.keys(new HeuristicRunnerAI())).toEqual(['side', 'freeActions', 'memory', 'digForBreakers', 'synergy', 'debug', 'planner', 'planMemory', 'walkLine', 'b1']);
+    // R-C2 Part 3 F4 takes out `savingFor` (saving up for a run, deleted): synergy moves up one. F5 takes out `debug` (its one
+    // reader, the nudge's log, is deleted): planner moves up one
+    expect(Object.keys(new HeuristicRunnerAI())).toEqual(['side', 'freeActions', 'memory', 'digForBreakers', 'synergy', 'planner', 'planMemory', 'walkLine', 'b1']);
   });
 
   // R-B B2 (brief b2-run.md rev 1, Guards): the files of src/ai that choose an in-run action. May only shrink
@@ -615,6 +614,9 @@ describe('AI code health (audit guards)', () => {
     expect(keys).toEqual(['view', 'memory', 'walkLine', 'wary', 'remember', 'base', 'prompt', 'counted', 'noteCounted', 'rank', 'lookahead', 'offTurnRank', 'note', 'debug']);
     const UNREAD: Record<string, string> = {
       view: "read by B3's prompt answer; until then the handle of table (a) in tests/runnerCore.test.ts",
+      // R-C2 Part 3 F5: its one reader, logNudge, went with the nudge; optional, and set only by search.ts (the Hard Runner,
+      // a forbidden file in Part 3): delete it with search.ts's next change
+      debug: 'set by search.ts only, unread since R-C2 Part 3 F5 deleted the nudge log',
     };
     const read = (k: string) => new RegExp(`\\bctx\\.${k}\\b`).test(core);
     expect(keys.filter(k => !read(k) && !(k in UNREAD)), 'a context field with no reader: read it in runner/core.ts or delete it').toEqual([]);
@@ -626,7 +628,7 @@ describe('AI code health (audit guards)', () => {
     const { RUNNER_TERMS } = await import('../src/ai/runner/terms');
     const KEYS = [
       // R-C2 Part 3 F1 deleted bigHandDraw and bigHandClicks; F4 savingGain, savingSpend, savingSpendFloor, saveUpWorthFloor
-      // and saveUpShortfallCap
+      // and saveUpShortfallCap; F5 kept tagRemovalResource and tagRemovalNoResource as the L-48 debt plan.runnerDebts.tag
       'tagRemovalResource', 'tagRemovalNoResource', 'digDraw', 'facedownTrojanHost', 'digStackFloor',
     ];
     expect(Object.keys(RUNNER_TERMS)).toEqual(KEYS);
@@ -1350,14 +1352,17 @@ describe('AI code health (audit guards)', () => {
   // runLine.ts's breach-only path with its answers, F143 A and B): 20,831
   // Then + 9 (ai-corp-f158-redirect-rez, F158/#82: decideRez, leoGain and perfectRecallTarget read the run's destination,
   // runDestination in core; rezCandidates offers the destination's root): corp/ 3,403 (+ 7), src/ai 20,840
+  // Then - 219 (ai-runner-rc2-part3, F5: the tag-removal flats and the whole move nudge, nudge, moveFeatures, COUNTERS,
+  // tuning.synergy and .counter, MAX_NUDGE, the opponent profile, opponentLean, logNudge and setSynergyDebug): 20,621
+  // Then + 11 (ai-runner-rc2-part3, F5 rev: the tag-removal flats back as the L-48 debt plan.runnerDebts.tag): 20,632
   // Then + 192 (ai-untangle-u7b: rezModel.ts rezReading, the walk's reading at a rez window with no unrezzed ice further
   // in, beside today's reading, which stays as the fallback until tracker F168 joins the two; inRun.ts rezLine and its
-  // port): 21,032
-  it('keeps src/ai/corp at or under 3,403 lines, src/ai/walk at or under 1,217 and src/ai at or under 21,032 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-runner-cp2-f1-traps, ai-f146-hold-speed, ai-untangle-umirror, ai-runner-rc2-part1, ai-runner-rc2-part2a, ai-untangle-u5-v1, ai-runner-rc2-part3, ai-corp-f158-redirect-rez, ai-untangle-u7b)', () => {
+  // port): 20,824
+  it('keeps src/ai/corp at or under 3,403 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,824 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-runner-cp2-f1-traps, ai-f146-hold-speed, ai-untangle-umirror, ai-runner-rc2-part1, ai-runner-rc2-part2a, ai-untangle-u5-v1, ai-runner-rc2-part3, ai-corp-f158-redirect-rez, ai-untangle-u7b)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3403;
     const WALK_CAP = 1217;
-    const AI_CAP = 21032;
+    const AI_CAP = 20824;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

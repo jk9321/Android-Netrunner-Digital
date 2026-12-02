@@ -88,7 +88,8 @@ describe("R-C2 Part 2a: a run row on the board's scale", () => {
     });
   });
 
-  it("(i) every finite run row of a ranking is W1 + the nudge + p.clicks + the B1 difference", () => {
+  // R-C2 Part 3 F5: the nudge is deleted, so the row is W1 + p.clicks + the B1 difference exactly (rankRunRows adds nothing)
+  it("(i) every finite run row of a ranking is W1 + p.clicks + the B1 difference", () => {
     const s = t15();
     // Archives holds an agenda, so its run passes W2's filter and is ranked
     agendaInArchives(s);
@@ -104,24 +105,10 @@ describe("R-C2 Part 2a: a run row on the board's scale", () => {
         const id = (r.action as Extract<GameAction, { type: "INITIATE_RUN" }>)
           .targetServerId;
         const [row] = rankRunRows(s, [
-          { server: id, options: { ...opts(ai), successBonus: 0 }, extra: 0 },
-        ]);
-        const nudge =
-          r.score -
-          (row.worth +
-            row.clicks +
-            evaluate(less(s, row.n), "runner") -
-            before);
-        // The nudge is the only difference (synergy on): it is what rankRunRows adds as `extra`
-        const [withNudge] = rankRunRows(s, [
-          {
-            server: id,
-            options: { ...opts(ai), successBonus: 0 },
-            extra: nudge,
-          },
+          { server: id, options: { ...opts(ai), successBonus: 0 } },
         ]);
         expect(r.score).toBeCloseTo(
-          withNudge.worth +
+          row.worth +
             row.clicks +
             evaluate(less(s, row.n), "runner") -
             before,

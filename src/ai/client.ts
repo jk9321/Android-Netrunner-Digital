@@ -47,7 +47,6 @@ export class AIClient {
     this.worker?.terminate();
     this.worker = null;
     this.local ??= import('./index').then(ai => {
-      ai.setSynergyDebug(aiDebug());
       return ai.createAgent(this.side, this.difficulty, { debug: aiDebug() });
     });
     const waiting = [...this.pending.values()];
