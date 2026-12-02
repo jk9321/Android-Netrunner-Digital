@@ -616,4 +616,21 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     expect(ofCard(s, off.instanceId).map(c => dest(c.action))).not.toContain('remote-1');
     rulesOff(() => expect(ofCard(s, off.instanceId).map(c => dest(c.action))).toContain('remote-1'));
   });
+
+  // Tracker F161 (untangle U4a trace, batch 1321 T12): the leaf prices a hosted credit at 0.6, so the look-ahead may trash
+  // the Corp's own paying asset for a fresh one (rule 8.5.6a). Known failing even with plan.corpDebts.placementRules on:
+  // where `place` gives every destination as the pick, the debt offers them all, the paying asset's remote included.
+  // Until F161's owner (the leaf's hosted-credit rate) is fixed. A rezzed Regolith Mining License with 9 credits on
+  // remote-1 behind a rezzed Palisade
+  it.fails('F161: no econ asset install over an own rezzed asset holding credits (placementRules on)', { timeout: T }, () => {
+    const s = board(st => {
+      installIceForTest(st, C.PALISADE, 'remote-1', true);
+      const id = installCorpForTest(st, C.REGOLITH, 'remote-1', true);
+      st.corp.servers['remote-1'].root.find(c => c.instanceId === id)!.tokens = { credit: 9 };
+      st.corp.credits = 5;
+    });
+    const reg = toHq(s, C.REGOLITH);
+    expect(installs(s, reg.instanceId).map(dest)).toContain('remote-1');
+    expect(ofCard(s, reg.instanceId).map(c => dest(c.action))).not.toContain('remote-1');
+  });
 });
