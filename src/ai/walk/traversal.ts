@@ -163,6 +163,14 @@ export interface WalkBoard {
   bypasses: BypassCard[];
   /** The run under way's first-ice uses (runFirstIceUses: S-Dobrado's, Alarm Clock's), 'thisRun' only; `cap` keys the count; `idx`, a rig card's use, gone with the card (9.1.7). */
   firstIce?: { uses: { at: number; clicks: number; forced: boolean; idx?: number }[]; cap: number };
+  /**
+   * R-180 (R-D 3a c5): Shred's run, "The first time the Corp would end that run, prevent the run from ending unless the
+   * Corp reveals and trashes X cards from HQ at random" (an interrupt, 9.9.1b; 6.1.4 ends the run): `x`, the cards in the
+   * attacked server's root. The first end of the first target's run is the Corp's choice of the end and the run going
+   * on, the run going on only with fewer than X cards in HQ (`hq`, constant in the walk); the X cards are priced 0 (c5a:
+   * the Corp pays whenever the end is worse for the Runner, the safe side).
+   */
+  firstEnd?: { x: number };
   /** The cards the turn's first basic draw gives (Verbal Plasticity: "The first time each turn you take the basic action to draw 1 card, instead draw 2 cards"; the engine's firstBasicDraw); 1 without one. */
   firstDraw: number;
   /** What the Runner's cards do as each run begins (6.9.1c): RunBegin, by rig index, in rig order. */
@@ -244,6 +252,8 @@ export interface WalkState {
   usedRun: number[];
   /** 'thisRun' with first-ice uses: the run's encounters (the engine's RunFlag.encounters), capped at WalkBoard.firstIce.cap. */
   enc: number;
+  /** WalkBoard.firstEnd used (Shred's first end has come), or the run not Shred's (a later run of the walk). */
+  endUsed?: boolean;
 }
 
 /** A break plan as the walk spends it: breakPlans' credits and its spends, by rig index. */
@@ -472,7 +482,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
 
   /** The walk state in a memo key (run j: the clicks only where they are read, the stack where a run may follow). */
   private wsKey(ws: S, j: number): string {
-    return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.r.keyTail(ws)}`;
+    return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.board.firstEnd ? (ws.endUsed ? '|E' : '|e') : ''}${this.r.keyTail(ws)}`;
   }
 
   /** The bypass uses spent, for a memo key, where read (`run`: the once-per-run flags and the run's encounters too). */
@@ -548,7 +558,9 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // 6.9.1b, 10.6.3a: the bad publicity fund is filled as each run begins, with what the Corp took on earlier runs
     const fund = this.board.badPublicity + ws.bp;
     // Once-a-run uses and the run's encounters start again with each run, as Pressure Spike's use does
-    let best = this.runBegins({ ...ws, clicks: ws.clicks - 1, spike: false, usedRun: [], enc: 0, fund, moved: false }, w => this.approach(w, j, this.targets[j].ice.length - 1));
+    // A run the walk begins is not Shred's (WalkBoard.firstEnd: the first target's run, from its start or under way)
+    const fresh = this.board.firstEnd ? { endUsed: true } : {};
+    let best = this.runBegins({ ...ws, clicks: ws.clicks - 1, spike: false, usedRun: [], enc: 0, fund, moved: false, ...fresh }, w => this.approach(w, j, this.targets[j].ice.length - 1));
     if (ws.clicks > runs) {
       if (this.drawUseful && ws.stack > 0) {
         // 5.2.7c; the turn's first draw may give more (WalkBoard.firstDraw), at most the stack
@@ -654,7 +666,15 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * or cards spent) leaves the Runner no better off than at its start, where every way on was open already, so a retry
    * finds nothing new. The brute-force reference (tests/holdWalkReference.test.ts) keeps no cut.
    */
-  private ended(ws: S, j: number): V {
+  private ended(ws: S, j: number, on?: (w: S) => V): V {
+    // R-180 (WalkBoard.firstEnd): Shred's first end, the run going on (`on`, the way on from where the end came) or the
+    // Corp's choice of the end and the run going on
+    const f = this.board.firstEnd;
+    if (f && on && !ws.endUsed) {
+      const w = { ...ws, endUsed: true };
+      if (this.board.hq < f.x) return on(w);
+      return this.r.corp(this.ended(w, j), on(w));
+    }
     if (!this.retries || !ws.moved) return this.r.end(this.runEnds(ws), 'out');
     return this.beforeRun({ ...ws, fund: 0, gone: this.taken(ws.gone, ws.mayfly), mayfly: [] }, j);
   }
@@ -870,7 +890,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     if (!e.toll) return then(ws);
     const t = e.toll;
     const as = (v: V, answer: 'toll' | 'tags' | 'net' | 'clicks' | 'credits'): V => (this.st ? this.r.step!({ kind: 'toll', ice: src, answer }, v) : v);
-    let best = as(t.endRun ? this.ended(ws, at.j) : t.loses ? this.r.lose(ws, t.loses, then) : then({ ...ws, tags: ws.tags + (t.tags ?? 0) }), 'toll');
+    let best = as(t.endRun ? this.ended(ws, at.j, then) : t.loses ? this.r.lose(ws, t.loses, then) : then({ ...ws, tags: ws.tags + (t.tags ?? 0) }), 'toll');
     const u = e.unless ?? {};
     if (u.tags) best = this.r.runner(best, as(then({ ...ws, tags: ws.tags + u.tags }), 'tags'));
     if (u.netDamage !== undefined && u.netDamage <= ws.grip) best = this.r.runner(best, as(then(this.damaged(ws, u.netDamage, 'net')), 'net'));
@@ -1030,7 +1050,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private subroutine(ws: S, card: string, types: string[], f: SubFacts, sub: number, then: (w: S) => V, at: Step, noSpend = false): V {
     if (f.when && !(f.when.kind === 'iceIs' ? types.includes(f.when.subtype) : f.when.kind === 'runnerTagsAtLeast' && ws.tags >= f.when.n)) return then(ws);
     // "X or end the run": the Corp chooses (ruling 6); row 9, the reading's: the end taken, or the Corp's choice of the two
-    if (f.orEndRun && this.r.orEndTakesEnd) return this.ended(ws, at.j);
+    if (f.orEndRun && this.r.orEndTakesEnd) return this.ended(ws, at.j, then);
     let best = this.effects(ws, card, f.does, sub, 0, then, at);
     // "unless the Runner pays N" (1.16.11b): paid as it resolves, run-only credits first (10.6.3a: the fund pays any cost
     // during the run)
@@ -1046,7 +1066,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // Row 14b: "unless the Runner jacks out" (never a way in for the least pool: read where the reading jacks out)
     if (f.unless?.jackOut && this.r.jackOut) best = this.r.runner(best, this.jacked(ws, `${card}#${sub}`));
     if (!f.orEndRun) return best;
-    const end = this.ended(ws, at.j);
+    const end = this.ended(ws, at.j, then);
     return this.st ? this.r.corp(this.r.step!({ kind: 'corp', what: 'orEnd', ice: card, choice: 'end' }, end), this.r.step!({ kind: 'corp', what: 'orEnd', ice: card, choice: 'x' }, best)) : this.r.corp(end, best);
   }
 
@@ -1054,7 +1074,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     if (i >= does.length) return then(ws);
     const e = does[i];
     const next = (w: S) => this.effects(w, card, does, sub, i + 1, then, at);
-    const end = () => this.ended(ws, at.j);
+    const end = () => this.ended(ws, at.j, next);
     switch (e.kind) {
       case 'endRun': {
         const c = e.if;

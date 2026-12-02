@@ -1666,6 +1666,8 @@ export interface RunOptions {
   bypassFirst?: boolean;
   /** Alarm Clock's run under way (bypassesAhead, from the run's effects): the first ice encountered can be bypassed for 2 clicks (plan.bypass). Never planned (R-D 3a c4). */
   alarmClock?: boolean;
+  /** Shred (R-180): the first time the Corp would end the run, it goes on unless the Corp trashes X cards from HQ (X: the server's root); the walk's WalkBoard.firstEnd. */
+  firstEndUnless?: 'hqTrashRoot';
   /** Window of Opportunity: a rezzed ice is derezzed as the run begins (plan.bypass). */
   derezOne?: boolean;
   /** Privileged Access, Burner: a successful run breaches nothing (its worth is successBonus). */

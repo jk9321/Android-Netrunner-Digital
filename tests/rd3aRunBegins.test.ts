@@ -8,6 +8,10 @@
  *   R-171 (c4): an answer that begins a run (Alarm Clock's "run HQ?", Trick Shot's "you may run a remote server") is
  *   priced with the run it begins (prompts.ts scoreOutcome: the walk's rest of the run, reader 3), a run worth at most
  *   NOTHING no answer; the Alarm Clock entry's own answer (A6) is gone.
+ *   R-180 (c5): Shred, "The first time the Corp would end that run, prevent the run from ending unless the Corp reveals
+ *   and trashes X cards from HQ at random. X is equal to the number of cards in the root of the attacked server" (an
+ *   interrupt, 9.9.1b, on 6.1.4's end): the walk's first end of a Shred run is the Corp's choice, the run going on only
+ *   with fewer than X cards in HQ; the X cards priced 0 (c5a).
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -271,6 +275,48 @@ describe('R-171: an answer that begins a run is priced with that run', () => {
     });
     expect(s.runner.credits).toBe(0);
     expect(answerOf(s)).toBe('remote2');
+  });
+});
+
+describe("R-180: Shred's first end is the Corp's choice, or the run goes on", () => {
+  const SHRED_RUN = { firstEndUnless: 'hqTrashRoot' } as const;
+  /** remote1: an agenda in its root (X = 1) behind a rezzed Palisade; no breaker; `hq` cards in HQ; the Runner's turn. */
+  function shredBoard(hq: number): GameState {
+    const b = newGame(3);
+    remote(b, 'remote1', [createCardInstance(b, AGENDA)]);
+    installIceForTest(b, PALISADE, 'remote1', true);
+    b.corp.hq = Array.from({ length: hq }, () => createCardInstance(b, AGENDA));
+    b.corp.clicks = 0;
+    const s = passTurn(b);
+    s.runner.credits = 3;
+    return s;
+  }
+  const reaches = (s: GameState, options = {}) => asRunner(s, () => runLine(s, 'remote1', options).reaches);
+
+  it('fewer than X cards in HQ: the Corp cannot pay, Palisade\'s end is prevented and the run gets in', () => {
+    const s = shredBoard(0);
+    expect(reaches(s)).toBe(false);
+    expect(reaches(s, SHRED_RUN)).toBe(true);
+  });
+
+  it('X or more cards in HQ: the Corp ends the run (its choice, the X cards priced 0)', () => {
+    expect(reaches(shredBoard(1), SHRED_RUN)).toBe(false);
+  });
+
+  // The run under way: the fact is the engine's flag (RunFlag.shredArmed), read live at the encounter
+  it('a Shred run under way at Palisade, HQ empty: the walk gets in', () => {
+    let s = shredBoard(0);
+    const t = createCardInstance(s, '35005');
+    s.runner.grip.push(t);
+    s = executeAction(s, { type: 'PLAY_OPERATION_OR_EVENT', player: 'runner', cardInstanceId: t.instanceId });
+    s = resolve(s, c => c.includes('"remote1"'));
+    for (let i = 0; i < 6 && s.activeRun?.phase !== 'encounter_ice'; i++) {
+      const go = getLegalActions(s, 'runner').find(a => a.type === 'CONTINUE_RUN');
+      if (!go) break;
+      s = executeAction(s, go);
+    }
+    expect(s.activeRun?.phase).toBe('encounter_ice');
+    expect(reaches(s)).toBe(true);
   });
 });
 

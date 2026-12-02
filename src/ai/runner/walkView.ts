@@ -197,6 +197,10 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
     board.runBegins = board.runBegins.flatMap(b => (b.idx === at && b.trashForCost ? [{ idx: b.idx, trashForCost: { ...b.trashForCost, used: false } }] : []));
   }
   board.rigOdd = start.rig.map(c => (cardDef(c).cost ?? 0) % 2 === 1);
+  // R-180 (R-D 3a c5): Shred's first end, planned (its entry's fact) or on the run under way (the engine's
+  // RunFlag.shredArmed, cleared once the end has come); X, the cards in the attacked server's root
+  const shred = planning ? options.firstEndUnless === 'hqTrashRoot' : runFlagOf(state.activeRun, RunFlag.shredArmed) > 0;
+  if (shred) board.firstEnd = { x: sv.root.length };
   const approach = gathering.serverTolls(state, server, !planning);
   // The rig's bypass modes that fit each rezzed ice (as the Corp's run target has them, runTarget: the Runner fits what it
   // sees, rezzed ice only; plan.bypass). V8: a known unrezzed ice is met only if the Corp rezzes it, so its fit is read
