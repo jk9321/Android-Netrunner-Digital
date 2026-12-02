@@ -1,0 +1,19 @@
+F171a farm read: 296 games, 0 errors, 0 cuts
+
+## parent: 148 games, Corp wins 65; fires 81; fires on a server in a turn that still ended in a steal there (M2) 0; games lost on the run after a "no" 0
+| root / runLoss | asks | fires | agendas trashed by the cost | after "no": points stolen | after "no": Corp cards trashed by the Runner |
+|---|--:|--:|--:|--:|--:|
+| agenda/loss>0 | 9 | 5 | 2 | 0 | 0 |
+| alone/loss0 | 60 | 58 | 19 | 0 | 2 |
+| alone/loss>0 | 5 | 0 | 0 | 3 | 0 |
+| trashable/loss0 | 20 | 18 | 6 | 0 | 0 |
+Corp cards the Runner trashed after a "no": {"Anoetic Void":2}
+
+## tip: 148 games, Corp wins 67; fires 10; fires on a server in a turn that still ended in a steal there (M2) 0; games lost on the run after a "no" 0
+| root / runLoss | asks | fires | agendas trashed by the cost | after "no": points stolen | after "no": Corp cards trashed by the Runner |
+|---|--:|--:|--:|--:|--:|
+| agenda/loss>0 | 11 | 6 | 1 | 0 | 0 |
+| alone/loss0 | 63 | 1 | 0 | 0 | 56 |
+| alone/loss>0 | 5 | 2 | 1 | 3 | 0 |
+| trashable/loss0 | 9 | 1 | 0 | 0 | 10 |
+Corp cards the Runner trashed after a "no": {"Anoetic Void":61,"Gourmand to trash Anoetic Void":1,"Gourmand to trash Manegarm Skunkworks":1,"Regolith Mining License":3}

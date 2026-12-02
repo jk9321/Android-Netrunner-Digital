@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   availableCredits,
   boostCostOf,
@@ -22,6 +22,7 @@ import { ClickIcon, Credits, SubroutineIcon } from './CreditIcon';
 import { Keyword } from './Keyword';
 import { IceTypeIcons, breakerTypes } from './IceTypeIcons';
 import { StatTumbler } from './StatTumbler';
+import { planBreakerEncounter } from '../encounterPlan';
 
 /** Crisp up-arrow icon for icebreaker strength boosts. */
 function BoostIcon({ className = 'inline w-3 h-3 mr-1 -mt-0.5' }: { className?: string }) {
@@ -71,6 +72,21 @@ function clickBreakLabel(cb?: { clicks: number; max: number }): string {
   return `Bioroid: spend ${clicks} clicks, break up to ${max}`;
 }
 
+function sameEncounterAction(a: GameAction, b: GameAction): boolean {
+  if (a.type !== b.type || a.player !== b.player) return false;
+  if (a.type === 'BOOST_BREAKER' && b.type === 'BOOST_BREAKER') {
+    return a.breakerInstanceId === b.breakerInstanceId;
+  }
+  if (a.type === 'BREAK_SUBROUTINE' && b.type === 'BREAK_SUBROUTINE') {
+    return (
+      a.breakerInstanceId === b.breakerInstanceId &&
+      a.subroutineIndices.length === b.subroutineIndices.length &&
+      a.subroutineIndices.every((idx, i) => idx === b.subroutineIndices[i])
+    );
+  }
+  return false;
+}
+
 /**
  * Break window for the ice being encountered: shows each subroutine and offers
  * the BREAK / BOOST / BIOROID_BREAK actions the engine reports as legal.
@@ -79,22 +95,62 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
   const seat = useSeat();
   const encounter = state.activeRun?.encounter;
   const ice = encounteredIce(state);
+  const encounterKey = encounter && ice ? `${state.turnNumber}:${ice.instanceId}:${state.activeRun?.icePassed ?? 0}` : '';
   // Rows that have offered break buttons during this encounter keep every
   // button slot afterwards (greyed out once used), so nothing slides under the cursor.
   const shown = useRef<{ key: string; rows: Set<string> }>({ key: '', rows: new Set() });
+  // Sequential action queue for "Boost to match" and "Break all": dispatches one step
+  // per settled state transition so online sockets and Manual Payment stay in lockstep.
+  const batchRef = useRef<{ key: string; lastState: GameState; actions: GameAction[] }>({
+    key: '',
+    lastState: state,
+    actions: [],
+  });
+  const legal = useMemo(
+    () => (readOnly || !encounter || !ice ? [] : legalFor(seat, 'runner')),
+    [readOnly, encounter, ice, seat],
+  );
+
+  useEffect(() => {
+    const q = batchRef.current;
+    if (q.actions.length === 0) return;
+    if (!encounterKey || q.key !== encounterKey || readOnly || state.pendingPrompts.length > 0 || encounter?.resolvingIndex !== null) {
+      q.actions = [];
+      return;
+    }
+    if (state === q.lastState) return;
+    const [next, ...rest] = q.actions;
+    const matched = legal.find(a => sameEncounterAction(a, next));
+    if (!matched) {
+      q.actions = [];
+      return;
+    }
+    q.actions = rest;
+    q.lastState = state;
+    onAction(matched);
+  }, [state, encounterKey, readOnly, encounter?.resolvingIndex, legal, onAction]);
+
   if (!encounter || !ice) return null;
-  const encounterKey = `${state.turnNumber}:${ice.instanceId}:${state.activeRun?.icePassed ?? 0}`;
   if (shown.current.key !== encounterKey) shown.current = { key: encounterKey, rows: new Set() };
   const seen = (row: string, active: boolean) => {
     if (active) shown.current.rows.add(row);
     return shown.current.rows.has(row);
+  };
+  const dispatchAction = (action: GameAction) => {
+    batchRef.current.actions = [];
+    onAction(action);
+  };
+  const dispatchBatch = (actions: GameAction[]) => {
+    if (actions.length === 0) return;
+    const [first, ...rest] = actions;
+    batchRef.current = { key: encounterKey, lastState: state, actions: rest };
+    onAction(first);
   };
 
   const subs = iceSubroutines(state, ice);
   const currentIceTypes = iceSubtypes(ice, state);
   const runnerCredits = availableCredits(state, 'runner');
   const allSubroutinesBroken = subs.length > 0 && encounter.broken.every(Boolean);
-  const legal = readOnly ? [] : legalFor(seat, 'runner');
   const titleOf = (id: string) => {
     const card = state.runner.rig.programs.find(c => c.instanceId === id);
     return card ? cardDef(card).title : id;
@@ -125,7 +181,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
         ? `Spend ${ability.counters.count} ${ability.counters.type}: ${effect} (${card.tokens[ability.counters.type] ?? 0} left)`
         : ability.label.replace(/\.$/, '');
     return (
-      <button key={`ab${k}`} onClick={() => onAction(a)} className={`${btn} bg-lime-950 border-lime-700 text-lime-200 hover:bg-lime-900`} title={[ability.label, warning].filter(Boolean).join('\n')}>
+      <button key={`ab${k}`} onClick={() => dispatchAction(a)} className={`${btn} bg-lime-950 border-lime-700 text-lime-200 hover:bg-lime-900`} title={[ability.label, warning].filter(Boolean).join('\n')}>
         <Play className="inline w-3 h-3 mr-1 -mt-0.5" />
         {text}
         {warning && <span className="text-amber-300 font-normal" data-testid="ability-warning">{` — ${warning}`}</span>}
@@ -191,6 +247,33 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
               script?.breaks === 'any' || bTypes.length === 0 || bTypes.some(t => currentIceTypes.includes(t));
             const boostCost = boostCostOf(state, breaker);
             const breakCost = script ? script.breakCost(state, breaker) : Infinity;
+            const plan = planBreakerEncounter(state, ice, breaker);
+            const boostAction = actions.find(a => a.type === 'BOOST_BREAKER');
+            const showBoostToMatch =
+              !readOnly &&
+              !!plan?.canBoostToMatch &&
+              !!boostAction &&
+              runnerCredits >= plan.boostCredits;
+            const breakAllActions: GameAction[] =
+              !readOnly && plan?.canBreakAll && runnerCredits >= plan.breakCredits
+                ? plan.breakSteps.map(indices => ({
+                    type: 'BREAK_SUBROUTINE',
+                    player: 'runner',
+                    breakerInstanceId: breaker.instanceId,
+                    subroutineIndices: indices,
+                  }))
+                : [];
+            const showBreakAll =
+              breakAllActions.length > 1 &&
+              actions.some(a => sameEncounterAction(a, breakAllActions[0]));
+            const showPassPill =
+              !readOnly &&
+              !allSubroutinesBroken &&
+              !!plan &&
+              plan.matchesType &&
+              !plan.interfaceBlocked &&
+              Number.isFinite(plan.totalCredits) &&
+              plan.breakSteps.length > 0;
             const unusedReason = (() => {
               if (readOnly) return 'Waiting on Runner';
               if (allSubroutinesBroken) return 'All broken';
@@ -209,6 +292,38 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
             const boostDisabledTitle =
               seat.reason({ type: 'BOOST_BREAKER', player: 'runner', breakerInstanceId: breaker.instanceId }) ??
               'Not available';
+            const boostToMatchButton = showBoostToMatch && plan && boostAction && (
+              <button
+                type="button"
+                data-testid={`boost-to-match-${breaker.instanceId}`}
+                onClick={() =>
+                  dispatchBatch(
+                    Array.from({ length: plan.boostsNeeded }, () => ({
+                      type: 'BOOST_BREAKER' as const,
+                      player: 'runner' as const,
+                      breakerInstanceId: breaker.instanceId,
+                    })),
+                  )
+                }
+                title={`Boost ${plan.boostsNeeded} times to reach strength ${bStr + plan.boostStrGain}`}
+                className={`${btn} bg-cyan-900/90 border-cyan-400 text-cyan-100 hover:bg-cyan-800`}
+              >
+                <BoostIcon />
+                Boost to match (+{plan.boostStrGain} str, <Credits amount={plan.boostCredits} />)
+              </button>
+            );
+            const breakAllButton = showBreakAll && plan && (
+              <button
+                type="button"
+                data-testid={`break-all-${breaker.instanceId}`}
+                onClick={() => dispatchBatch(breakAllActions)}
+                title={`Break all ${plan.breakSteps.reduce((n, step) => n + step.length, 0)} remaining subroutines in ${breakAllActions.length} steps`}
+                className={`${btn} bg-pink-900/90 border-pink-400 text-pink-100 hover:bg-pink-800`}
+              >
+                <BreakIcon />
+                Break all (<Credits amount={plan.breakCredits} />)
+              </button>
+            );
             return (
               // Buttons wrap within their own column on desktop, and stack cleanly under the breaker name on narrow screens or when sidebar-docked
               <div
@@ -223,14 +338,29 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
                     <span className="truncate text-slate-200 font-semibold" title={cardDef(breaker).title}>
                       {cardDef(breaker).title}
                     </span>
-                    <span
-                      className={`text-[11px] font-bold transition-colors shrink-0 ${
-                        hasEnoughStrength ? 'text-emerald-400' : 'text-amber-400'
-                      }`}
-                      title={hasEnoughStrength ? `Meets ice strength (${targetStrength})` : `Below ice strength (${targetStrength})`}
-                    >
-                      str <StatTumbler value={bStr} />{' '}
-                      <span className="font-normal opacity-90">{hasEnoughStrength ? '✓' : `(-${strGap})`}</span>
+                    <span className="inline-flex flex-wrap items-center gap-1.5 shrink-0">
+                      <span
+                        className={`text-[11px] font-bold transition-colors shrink-0 ${
+                          hasEnoughStrength ? 'text-emerald-400' : 'text-amber-400'
+                        }`}
+                        title={hasEnoughStrength ? `Meets ice strength (${targetStrength})` : `Below ice strength (${targetStrength})`}
+                      >
+                        str <StatTumbler value={bStr} />{' '}
+                        <span className="font-normal opacity-90">{hasEnoughStrength ? '✓' : `(-${strGap})`}</span>
+                      </span>
+                      {showPassPill && plan && (
+                        <span
+                          data-testid={`breaker-pass-cost-${breaker.instanceId}`}
+                          className={`text-[10.5px] font-bold px-1.5 py-px rounded-[2px] border shrink-0 ${
+                            runnerCredits >= plan.totalCredits
+                              ? 'bg-slate-900/90 border-slate-600/80 text-slate-200'
+                              : 'bg-rose-950/60 border-rose-800/70 text-rose-300'
+                          }`}
+                          title={`Total cost to boost and break all remaining subroutines with ${cardDef(breaker).title}`}
+                        >
+                          Pass: <Credits amount={plan.totalCredits} />
+                        </span>
+                      )}
                     </span>
                   </span>
                 </span>
@@ -239,21 +369,24 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
               {breakSlots ? (
                 <>
                   {(() => {
-                    const boost = actions.find(a => a.type === 'BOOST_BREAKER');
                     // No credit boost at all (Hantu boosts only by spending counters).
                     if (!Number.isFinite(boostCost)) return null;
                     return (
-                      <button
-                        onClick={() => boost && onAction(boost)}
-                        disabled={!boost}
-                        title={boost ? undefined : boostDisabledTitle}
-                        className={boost ? `${btn} bg-cyan-950 border-cyan-700 text-cyan-200 hover:bg-cyan-900` : usedBtn}
-                      >
-                        <BoostIcon />
-                        +{script?.boostAmount(state, breaker) ?? 0} strength (<Credits amount={boostCost} />)
-                      </button>
+                      <>
+                        <button
+                          onClick={() => boostAction && dispatchAction(boostAction)}
+                          disabled={!boostAction}
+                          title={boostAction ? undefined : boostDisabledTitle}
+                          className={boostAction ? `${btn} bg-cyan-950 border-cyan-700 text-cyan-200 hover:bg-cyan-900` : usedBtn}
+                        >
+                          <BoostIcon />
+                          +{script?.boostAmount(state, breaker) ?? 0} strength (<Credits amount={boostCost} />)
+                        </button>
+                        {boostToMatchButton}
+                      </>
                     );
                   })()}
+                  {breakAllButton}
                   {breakSlots.map(indices => {
                     const key = labelOf(indices);
                     const action = actions.find(
@@ -263,7 +396,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
                       return (
                         <button
                           key={key}
-                          onClick={() => onAction(action)}
+                          onClick={() => dispatchAction(action)}
                           className={`${btn} bg-pink-950 border-pink-700 text-pink-200 hover:bg-pink-900`}
                           title={`Break with ${titleOf(breaker.instanceId)}`}
                         >
@@ -288,11 +421,13 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
                   {unusedReason}
                 </span>
               )}
+              {boostToMatchButton}
+              {breakAllButton}
               {actions.map((a, k) =>
                 a.type === 'BOOST_BREAKER' ? (
                   <button
                     key={k}
-                    onClick={() => onAction(a)}
+                    onClick={() => dispatchAction(a)}
                     className={`${btn} bg-cyan-950 border-cyan-700 text-cyan-200 hover:bg-cyan-900`}
                   >
                     <BoostIcon />
@@ -301,7 +436,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
                 ) : a.type === 'BREAK_SUBROUTINE' ? (
                   <button
                     key={k}
-                    onClick={() => onAction(a)}
+                    onClick={() => dispatchAction(a)}
                     className={`${btn} bg-pink-950 border-pink-700 text-pink-200 hover:bg-pink-900`}
                     title={`Break with ${titleOf(a.breakerInstanceId)}`}
                   >
@@ -343,7 +478,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
               return (
                 <button
                   key={i}
-                  onClick={() => onAction(action)}
+                  onClick={() => dispatchAction(action)}
                   className={`${btn} bg-amber-950 border-amber-700 text-amber-200 hover:bg-amber-900`}
                 >
                   {label(<>Break {i + 1}</>)}
@@ -360,7 +495,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
           {bioroidActions.map((a, k) => a.type === 'BIOROID_BREAK' && a.subroutineIndices && (
             <button
               key={`multi-${k}`}
-              onClick={() => onAction(a)}
+              onClick={() => dispatchAction(a)}
               className={`${btn} bg-amber-950 border-amber-700 text-amber-200 hover:bg-amber-900`}
             >
               {label(<>Break {a.subroutineIndices.map(i => i + 1).join(' + ')}</>)}
