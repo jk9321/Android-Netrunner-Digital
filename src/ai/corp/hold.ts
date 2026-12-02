@@ -1,5 +1,5 @@
 import { CardInstance, GameState, activePrompt, cardDef, getCardScript, isLegalAction, rezCostOf, availableCredits } from '../../core';
-import { rezCost, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
+import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
 import { canBreakSubroutinesWith, iceScript, iceSubroutines, iceSubtypes, isBioroid } from '../../core/engine/ice';
 import { approachFacts, bioroidBreakClicks, breakPlans, bypassModes, plannedSubroutines, runFirstIceUses, subroutineFacts } from '../runs';
 import { CARDS } from '../cards';
@@ -13,7 +13,6 @@ import { registerGathering } from '../walk/gathering';
 import { serverApproachTolls } from '../walk/tolls';
 import { runCreditKind } from '../walk/runCredits';
 import type { BypassCard, Lender, LineStep, Reading, RigFacts, RunBegin, SearchIce, SearchTarget, WalkBoard, WalkIce, WalkPlan, WalkState, WalkTarget } from '../walk/traversal';
-import { RunFlag, runFlag, runFlagOf } from '../../core/engine/flags';
 // The walk's state and search types, its lender rule and searchTarget moved to src/ai/walk/traversal.ts (R-C1 W1 commit 0);
 // re-exported, so this module's readers (tests/holdWalkReference.test.ts, the scripts that import corp/hold by name) are unchanged
 export { lends, searchTarget };

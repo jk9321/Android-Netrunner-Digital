@@ -16,14 +16,13 @@
  * Nothing here reads a card the Runner cannot see: the encountered ice is rezzed, the rest are the Runner's own cards.
  */
 import { GameAction, GameState, activePrompt, cardDef } from '../../core';
-import { availableCredits, counters } from '../../core/engine/cardEffects';
+import { availableCredits, counters, EncounterFlag, encounterFlag } from '../../core/engine/cardEffects';
 import { encounteredIce, iceScript, iceSubroutines } from '../../core/engine/ice';
 import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
 import { simulate } from '../prompts';
 import { breakPlans, onlyEndsTheRun, subroutineFacts } from '../runs';
 import type { LineStep, WalkPlan } from '../walk/traversal';
-import { EncounterFlag, encounterFlag } from '../../core/engine/flags';
 
 /** What the translator reads of one ask: the line from where the run stands, the rig by the walk's index, the plans. */
 export interface LineAt {

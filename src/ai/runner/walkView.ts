@@ -18,7 +18,7 @@
  * fills, so runner/ imports nothing of corp/); nothing else here is cached on the board (tests/runnerWalkHidden.test.ts
  * checks the Corp's answers on a board the Runner's question was asked on).
  */
-import { CardInstance, GameState, activePrompt, cardDef } from '../../core';
+import { CardInstance, GameState, RunFlag, activePrompt, cardDef, runFlagOf } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { gathering } from '../walk/gathering';
 import { CARDS } from '../cards';
@@ -27,7 +27,6 @@ import { runFirstIceUses } from '../runs';
 import { searchIce } from '../walk/traversal';
 import { corpCanRez } from './walkWorth';
 import type { SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkIce, WalkState } from '../walk/traversal';
-import { RunFlag, runFlagOf } from '../../core/engine/flags';
 
 /** Where the question starts: the run's start (planning, 6.9.1), or the live run's position (S6): at an ice, in a Movement
  * Phase, or at the server with its approach under way (6.9.4e-g, past the jack-out window: no jack-out, F2). */

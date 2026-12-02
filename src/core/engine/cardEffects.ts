@@ -55,7 +55,7 @@ export const TurnFlag = {
 
 // --- Run flags: see flags.ts (re-exported for existing importers) ----------------
 
-export { RunFlag, runFlag, runFlagOf, bumpRunFlag } from './flags';
+export { RunFlag, runFlag, runFlagOf, bumpRunFlag, withoutRunFlag, EncounterFlag, encounterFlag } from './flags';
 import { bumpRunFlag, RunFlag, runFlagOf } from './flags';
 
 // --- Events fired once settled ---------------------------------------------------------

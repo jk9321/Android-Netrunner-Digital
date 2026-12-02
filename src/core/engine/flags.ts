@@ -78,6 +78,13 @@ export function clearRunFlag(run: RunState, key: string): void {
   run.runFlags = rest;
 }
 
+/** A copy of `run` without the flag (the original and its flags untouched). */
+export function withoutRunFlag(run: RunState, key: string): RunState {
+  const copy = { ...run };
+  clearRunFlag(copy, key);
+  return copy;
+}
+
 export function encounterFlag(encounter: EncounterState | null | undefined, key: string): number {
   return encounter?.flags?.[key] ?? 0;
 }
