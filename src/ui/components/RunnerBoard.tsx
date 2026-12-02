@@ -97,15 +97,15 @@ export function RunnerBoard({
       <div className="flex items-end justify-between gap-2 min-w-0 z-10">
         <div
           ref={runnerTabRef}
-          className={`inline-flex items-center gap-1.5 px-2.5 ${centerHud ? 'h-[28px]' : 'py-0.5'} text-[10px] font-bold tracking-widest uppercase rounded-t-[2px] bg-pink-950/80 border border-pink-800/80 border-b-0 text-pink-400 shrink-0 -mb-[1px] font-mono`}
+          className={`inline-flex items-center gap-1.5 px-2.5 ${centerHud ? 'h-[28px]' : 'py-0.5'} text-[11px] font-bold tracking-widest uppercase rounded-t-[2px] bg-pink-950/80 border border-pink-800/80 border-b-0 text-pink-400 shrink-0 -mb-[1px] font-mono`}
         >
           <span>// RUNNER RIG</span>
-          {activePlayer === 'runner' && !winner && <span className="text-[9px] text-pink-300 font-semibold">[RIG_LINKED]</span>}
+          {activePlayer === 'runner' && !winner && <span className="text-[10px] text-pink-300 font-semibold">[RIG_LINKED]</span>}
         </div>
         {centerHud && (
           <div
             data-testid="centerline-hud"
-            className="flex-1 min-w-0 flex items-center justify-between gap-2 pl-2 pb-[2px] overflow-hidden"
+            className="flex-1 min-w-0 flex items-center justify-between gap-2 pl-2 -mt-[6px] pb-[2px] h-[34px] overflow-hidden"
           >
             {centerHud}
           </div>

@@ -551,7 +551,7 @@ function GameScreen({
           runnerScore={runner.score}
           onOpenZone={toggleZone}
           themeSide={chromeSide}
-          compact
+          centerline
         />
       </div>
       <div className="shrink-0 min-w-0 overflow-hidden">

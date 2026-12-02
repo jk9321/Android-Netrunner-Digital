@@ -27,16 +27,29 @@ interface PileProps {
 /** A deck or discard pile drawn as a card on the table, with its count. */
 export const Pile: React.FC<PileProps> = ({ label, count, side, topCard, size = 'sm', onClick, onInspect, testId, hideLabel, seenCount }) => (
   <div className="flex flex-col items-center gap-0.5 shrink-0">
-    <button
-      type="button"
+    <div
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-label={onClick ? `Browse ${label}` : undefined}
+      aria-disabled={!onClick || undefined}
       onClick={e => {
+        if (!onClick) return;
+        if ((e.target as HTMLElement).closest('button')) return;
         e.stopPropagation();
-        onClick?.();
+        onClick();
       }}
-      disabled={!onClick}
+      onKeyDown={e => {
+        if (!onClick) return;
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          onClick();
+        }
+      }}
       data-testid={testId}
       title={onClick ? `Browse ${label}` : label}
-      className={`relative ${SIZE[size]} rounded-[2px] ${onClick ? 'cursor-pointer hover:scale-105' : 'cursor-default'} transition-transform`}
+      className={`relative ${SIZE[size]} rounded-[2px] ${onClick ? 'cursor-pointer hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400' : 'cursor-default'} transition-transform`}
     >
       {count === 0 ? (
         <div className="w-full h-full rounded-[2px] border border-dashed border-slate-700 flex items-center justify-center text-[10px] text-slate-600 uppercase tracking-wider">
@@ -70,7 +83,7 @@ export const Pile: React.FC<PileProps> = ({ label, count, side, topCard, size = 
           {seenCount}
         </span>
       )}
-    </button>
+    </div>
     {!hideLabel && (
       <Keyword id={labelKeyword(label)} className="text-[11px] uppercase tracking-wider text-slate-500 font-bold">{label}</Keyword>
     )}
