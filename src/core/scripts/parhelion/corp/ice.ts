@@ -92,7 +92,7 @@ const pulse: CardScript = {
     },
     subroutines: [
       {
-        label: 'The Runner loses 1[credit] for each rezzed piece of harmonic ice.',
+        label: 'The Runner loses 1 [credit] for each rezzed piece of harmonic ice.',
         resolve: ({ state }) => {
           const lost = loseCredits(state, 'runner', rezzedHarmonicIce(state).length);
           addLog(state, 'corp', `The Runner lost ${lost} [credit] (Pulse).`);
@@ -156,14 +156,14 @@ const vampyronassa: CardScript = {
   ice: {
     subroutines: [
       {
-        label: 'The Runner loses 2[credit].',
+        label: 'The Runner loses 2 [credit].',
         resolve: ({ state }) => {
           const lost = loseCredits(state, 'runner', 2);
           addLog(state, 'corp', `The Runner lost ${lost} [credit] (Vampyronassa).`);
         },
       },
       {
-        label: 'Gain 2[credit].',
+        label: 'Gain 2 [credit].',
         resolve: ({ state }) => {
           gainCredits(state, 'corp', 2);
           addLog(state, 'corp', 'Corp gained 2 [credit] (Vampyronassa).');
@@ -286,7 +286,7 @@ const anvil: CardScript = {
     },
     subroutines: [
       {
-        label: 'Gain 1[credit]. The Runner loses 1[credit].',
+        label: 'Gain 1 [credit]. The Runner loses 1 [credit].',
         resolve: ({ state }) => {
           gainCredits(state, 'corp', 1);
           loseCredits(state, 'runner', 1);
