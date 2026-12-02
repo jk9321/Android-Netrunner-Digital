@@ -21,6 +21,7 @@
 import { CardInstance, GameState, RunFlag, activePrompt, cardDef, runFlagOf } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { gathering } from '../walk/gathering';
+import { rigHostsOf } from '../walk/hosts';
 import { CARDS } from '../cards';
 import type { RunOptions } from '../runs';
 import { runFirstIceUses } from '../runs';
@@ -179,6 +180,9 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   const odd = oddCost(state);
   if (odd !== undefined) board.oddCost = odd;
   board.rigOdd = start.rig.map(c => (cardDef(c).cost ?? 0) % 2 === 1);
+  // R-210 (R-D 3a c2, rules 1.13.13): a rig card taken from the rig takes the cards installed on it
+  const hosts = rigHostsOf(start.rig);
+  if (hosts) board.rigHosts = hosts;
   const approach = gathering.serverTolls(state, server, !planning);
   // The rig's bypass modes that fit each rezzed ice (as the Corp's run target has them, runTarget: the Runner fits what it
   // sees, rezzed ice only; plan.bypass). V8: a known unrezzed ice is met only if the Corp rezzes it, so its fit is read

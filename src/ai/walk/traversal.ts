@@ -178,6 +178,12 @@ export interface WalkBoard {
    * may be the one Diviner's damage trashes (into an empty grip, it is that card).
    */
   rigOdd?: boolean[];
+  /**
+   * R-210 (R-D 3a c2; rules 1.13.13: "If a host card changes zones ... all objects hosted on that card (and all objects
+   * hosted on those objects, and so on) are trashed"): by rig index, the rig indexes installed on that card, recursively
+   * (walk/hosts.ts rigHostsOf). A card the walk takes from the rig (`gone`) takes these with it. Absent: none.
+   */
+  rigHosts?: number[][];
 }
 
 /** A rig bypass card as the walk reads it: its rig index and its modes in its entry's order (BypassMode, gathered). */
@@ -584,7 +590,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
         w = { ...w, moved: true };
         if (held >= b.credits.takeAllAt) {
           gain += held;
-          w = draw({ ...w, gone: [...w.gone, b.idx].sort((x, y) => x - y) }, b.credits.draw);
+          w = draw({ ...w, gone: this.taken(w.gone, [b.idx]) }, b.credits.draw);
         }
       }
       if (b.trashForCost && first && !b.trashForCost.used) {
@@ -597,7 +603,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
           let best = this.st ? this.r.step!({ kind: 'trashForCost', card: null }, none) : none;
           t.costs.forEach((c, i) => {
             if (i === b.idx || at.gone.includes(i)) return;
-            const v = this.begins({ ...draw({ ...at, gone: [...at.gone, i].sort((x, y) => x - y) }, t.draw), moved: true }, k + 1, gain + c, first, then);
+            const v = this.begins({ ...draw({ ...at, gone: this.taken(at.gone, [i]) }, t.draw), moved: true }, k + 1, gain + c, first, then);
             best = this.r.runner(best, this.st ? this.r.step!({ kind: 'trashForCost', card: i }, v) : v);
           });
           return best;
@@ -631,7 +637,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private breach(ws: S, j: number): V {
     if (j + 1 >= this.targets.length) return this.r.breach(this.runEnds(ws));
     // 6.9.6b, 10.6.3b: what is left in the bad publicity fund goes back to the bank
-    return this.beforeRun({ ...ws, fund: 0, gone: [...ws.gone, ...ws.mayfly].sort((a, b) => a - b), mayfly: [] }, j + 1);
+    return this.beforeRun({ ...ws, fund: 0, gone: this.taken(ws.gone, ws.mayfly), mayfly: [] }, j + 1);
   }
 
   /**
@@ -650,7 +656,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
    */
   private ended(ws: S, j: number): V {
     if (!this.retries || !ws.moved) return this.r.end(this.runEnds(ws), 'out');
-    return this.beforeRun({ ...ws, fund: 0, gone: [...ws.gone, ...ws.mayfly].sort((a, b) => a - b), mayfly: [] }, j);
+    return this.beforeRun({ ...ws, fund: 0, gone: this.taken(ws.gone, ws.mayfly), mayfly: [] }, j);
   }
 
   /** The Runner jacks out (6.1.5; row 14) after `after` (an ice passed, a subroutine, or the server with no ice): the run ends (6.9.6), not made again. */
@@ -661,7 +667,18 @@ export class Traversal<V, S extends WalkState = WalkState> {
 
   /** The state as the last run ends, for the reading's end board (S4): Mayfly is trashed (its text: "when the run ends"). */
   private runEnds(ws: S): S {
-    return ws.mayfly.length ? { ...ws, gone: [...ws.gone, ...ws.mayfly].sort((a, b) => a - b), mayfly: [] } : ws;
+    return ws.mayfly.length ? { ...ws, gone: this.taken(ws.gone, ws.mayfly), mayfly: [] } : ws;
+  }
+
+  /**
+   * `gone` with the rig cards `ids` taken from the rig, and with each the cards hosted on it (R-210, rules 1.13.13;
+   * WalkBoard.rigHosts), sorted. With no hosted card it is the plain `[...gone, ...ids]` sorted, as before R-210.
+   */
+  private taken(gone: number[], ids: number[]): number[] {
+    const hosts = this.board.rigHosts;
+    const out = [...gone, ...ids];
+    if (hosts) for (const i of ids) for (const h of hosts[i] ?? []) if (!out.includes(h)) out.push(h);
+    return out.sort((a, b) => a - b);
   }
 
   private approach(ws: S, j: number, pos: number): V {
@@ -742,7 +759,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     if (ice.rezFacts?.purgeVirus) {
       // Purging removes every virus counter (10.3.5); Physarum Entangler is trashed by it (its text)
       const purged = this.board.rig.flatMap((r, i) => (r.purgeTrash ? [i] : []));
-      w = { ...w, virus: w.virus.map(() => 0), gone: [...new Set([...w.gone, ...purged])].sort((a, b) => a - b) };
+      w = { ...w, virus: w.virus.map(() => 0), gone: this.taken(w.gone, purged.filter(i => !w.gone.includes(i))) };
     }
     if (ice.rezFacts?.tags) w = { ...w, tags: w.tags + ice.rezFacts.tags };
     // Thunderbolt Armaments: the ice gains its subroutine after its others for the rest of the run (9.8.3e)
@@ -754,7 +771,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       let worst = this.st ? this.r.step!({ kind: 'corp', what: 'bumi', ice: ice.id, choice: 'none' }, none) : none;
       this.board.rig.forEach((r, i) => {
         if (w.gone.includes(i) || !r.trojan) return;
-        const v = go({ ...w, gone: [...w.gone, i].sort((a, b) => a - b) });
+        const v = go({ ...w, gone: this.taken(w.gone, [i]) });
         worst = this.r.corp(worst, this.st ? this.r.step!({ kind: 'corp', what: 'bumi', ice: ice.id, choice: i }, v) : v);
       });
       return worst;
@@ -808,7 +825,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       list[c.idx] -= mode.counter.n;
       w = mode.counter.kind === 'virus' ? { ...w, virus: list } : { ...w, power: list };
     }
-    if (mode.spent) w = { ...w, gone: [...w.gone, c.idx].sort((a, b) => a - b) };
+    if (mode.spent) w = { ...w, gone: this.taken(w.gone, [c.idx]) };
     if (mode.once === 'turn') w = { ...w, used: [...w.used, k].sort((a, b) => a - b) };
     if (mode.once === 'run') w = { ...w, usedRun: [...w.usedRun, k].sort((a, b) => a - b) };
     return w;
@@ -965,7 +982,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     let worst: V | undefined;
     for (const i of this.r.trashable!(what)) {
       if (ws.gone.includes(i)) continue;
-      let w: S = { ...ws, gone: [...ws.gone, i].sort((a, b) => a - b) };
+      let w: S = { ...ws, gone: this.taken(ws.gone, [i]) };
       if (bounce) w = this.r.mark!({ ...w, grip: w.grip + 1 }, { kind: 'bounced', idx: i });
       const v0 = next(w);
       const v = this.st ? this.r.step!({ kind: 'corp', what: 'takes', ice: card, choice: i }, v0) : v0;
@@ -1021,7 +1038,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // "unless the Runner trashes 1 of their installed cards" (Thunderbolt Armaments): the card it can best spare
     if (f.unless?.trashInstalled) {
       this.board.rig.forEach((_, i) => {
-        if (!ws.gone.includes(i)) best = this.r.runner(best, as(then({ ...ws, gone: [...ws.gone, i].sort((a, b) => a - b) }), 'trash', i));
+        if (!ws.gone.includes(i)) best = this.r.runner(best, as(then({ ...ws, gone: this.taken(ws.gone, [i]) }), 'trash', i));
       });
     }
     if (f.unless?.netDamage !== undefined && f.unless.netDamage <= ws.grip) best = this.r.runner(best, as(then(this.damaged(ws, f.unless.netDamage, 'net')), 'net'));
