@@ -1,4 +1,5 @@
-import { CardInstance, GameState, activePrompt, cardDef, getCardDefinition, getCardScript } from '../core';
+import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript } from '../core';
+import type { PromptChoice } from '../core/types/prompts';
 import {
   boostCostOf,
   breakerScript,
@@ -13,7 +14,7 @@ import {
   encounteredIce,
 } from '../core/engine/ice';
 import { availableCredits, counters, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
-import { cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
+import { STEAL_COST_STEP, cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
 import { certainInArchives, hiddenFromRunner, iceAtPosition, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes } from './hiddenPool';
@@ -1483,7 +1484,7 @@ function ownStealCost(state: GameState, agenda: CardInstance): boolean {
  * credits that can pay it, cannotStealOrTrash, the grip cost): a trash is the Runner's choice (rules 1.19.2, 7.1.5).
  */
 function trashNet(state: GameState, card: CardInstance, serverId: string, at?: BreachPurse): number {
-  return at ? purseTrash(state, card, at)?.net ?? 0 : trashNetNoPurse(state, card, serverId);
+  return at ? accessTrash(state, card, at)?.net ?? 0 : trashNetNoPurse(state, card, serverId);
 }
 
 /** trashNet without a purse (runRestWorth and accessCredits: no purse, R-157): as it was before V3. */
@@ -1506,8 +1507,10 @@ function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string)
  * trashNet on the walk's purse (R-C1 W2 Rev 1 S2): the net, never below 0, and the purse the trash leaves; undefined where
  * the engine offers no trash or the purse can't pay it. V3 (Rev 1 S3): only the part of the cost that is not the fund's is
  * priced on the slide (purseSpend). V3 (Rev 1 S2): the tag after the trash is priced at the access's clicks (accessTag).
+ * R-D 2a (brief rd-2a-trash-steal-tax.md rev 1; was purseTrash): the one owner of a trash at an access, read by the walk
+ * (purseTrashes) and by the access decision (accessAnswer).
  */
-function purseTrash(state: GameState, card: CardInstance, at: BreachPurse): { net: number; after: BreachPurse } | undefined {
+export function accessTrash(state: GameState, card: CardInstance, at: BreachPurse): { net: number; after: BreachPurse } | undefined {
   const cost = trashCost(state, card);
   if (cost == null || cannotStealOrTrash(state, card)) return undefined;
   const { left: purse, only } = purseCredits(state, at, card);
@@ -1536,7 +1539,7 @@ function purseTrashes(state: GameState, cards: CardInstance[], purse: BreachPurs
   while (left.length) {
     let best: { card: CardInstance; net: number; after: BreachPurse } | undefined;
     for (const card of left) {
-      const t = purseTrash(board, card, at);
+      const t = accessTrash(board, card, at);
       if (t && t.net > 0 && (!best || t.net > best.net)) best = { card, ...t };
     }
     if (!best) break;
@@ -1658,6 +1661,40 @@ export function serverValue(state: GameState, serverId: string, extraAccesses = 
   const repeat = priorRuns.length;
   // Priced in credits on the point clock (plan.runModel, 2026-10-28; the older flat table was deleted 2026-11-06)
   return serverWorth(state, serverId, extraAccesses, memory, wary, repeat, rest, grip);
+}
+
+/**
+ * R-D 2a commit 2 (brief rd-2a-trash-steal-tax.md rev 1, "The decision"; R-188, R-153): the Runner's answer at an access,
+ * from the owners the walk prices the breach with, on the access board's purse (`purseOf`: runner/walkWorth.ts accessPurse,
+ * through runnerPorts; asked only at those two prompts). The trash (an access_trash prompt with a trash cost and no alternatives; rules 1.19.2, 7.1.5) or
+ * the additional cost to steal (the engine's STEAL_COST_STEP prompt; 1.16.10a-b, 1.17.3d) is taken iff its net plus the
+ * rest of the breach on the purse it leaves beats the rest of the breach on the purse as it is: `rest` is breachRest, the
+ * card answered already chosen, so a spend that leaves a better card unpaid is declined (red team S1). Undefined for any
+ * other prompt (a trash with alternatives, Carnivore's or Gourmand's, stays on the generic chain).
+ */
+export function accessAnswer(state: GameState, purseOf: (state: GameState) => BreachPurse, memory?: RunnerMemory, wary = false): PromptChoice | undefined {
+  const prompt = activePrompt(state);
+  const run = state.activeRun;
+  if (!prompt || !run) return undefined;
+  const trash = prompt.kind === 'access_trash' && prompt.trashCost !== null && !prompt.alternatives?.length;
+  if (!trash && !(prompt.kind === 'effect_choice' && prompt.source.step === STEAL_COST_STEP)) return undefined;
+  const purse = purseOf(state);
+  const rest = breachRest(state);
+  const restWorth = (p: BreachPurse) => serverValue(state, run.server, run.extraAccesses, memory, wary, { ...rest, purse: p });
+  const takes = (net: number, after: BreachPurse) => net > 0 && net + restWorth(after) > restWorth(purse);
+  if (prompt.kind === 'access_trash' && prompt.trashCost !== null && !prompt.alternatives?.length) {
+    const card = findCardAnywhere(state, prompt.cardInstanceId);
+    const trash = card && accessTrash(state, card, purse);
+    return { kind: 'access_trash', trash: !!trash && takes(trash.net, trash.after) };
+  }
+  if (prompt.kind === 'effect_choice' && prompt.source.step === STEAL_COST_STEP) {
+    const agenda = findCardAnywhere(state, prompt.source.instanceId);
+    if (!agenda) return undefined;
+    const deny = run.server === 'archives' ? 0 : state.corp.servers[run.server]?.isRemote ? DENY.remote : DENY.central;
+    const steal = accessSteal(state, run.server, agenda, stealWorth(state, cardDef(agenda).agenda_points ?? 1, deny), knownStealHit(state, agenda.cardCode, state.runner.grip.length), purse);
+    return { kind: 'effect_choice', optionId: takes(steal.net, steal.after ?? purse) ? 'steal' : 'no' };
+  }
+  return undefined;
 }
 
 /**

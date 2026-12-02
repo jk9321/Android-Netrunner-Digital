@@ -30,12 +30,13 @@
  */
 import { CardInstance, GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
+import { availableCredits } from '../../core/engine/cardEffects';
 import { coreDamageWorth, damageWorth, runnerEffect } from '../effectValues';
 import { counterWorth, countersWorth } from '../counterValues';
 import { creditsLessCost, flatlineWorth, memo, payoutSlide } from '../valueModel';
 import { plan } from '../pricing';
 import { breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
-import type { RunOptions } from '../runs';
+import type { BreachPurse, RunOptions } from '../runs';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
 import { type CardPayer, cardSpendWorth, leftAfter, runPayers, takeRate } from './cardCredits';
@@ -154,6 +155,26 @@ function leftPurse(state: GameState, first: { hosted: number; stealth: number },
   const rates = left.rates.slice(0, kept);
   while (rates.length < kept) rates.push(takeRate(state, { card: null, kept: true }));
   return { fund: e.fund + (e.hosted + e.stealth - kept), keptRates: rates };
+}
+
+/**
+ * R-D 2a (brief rd-2a-trash-steal-tax.md rev 1, red team M1): the purse of a live access board, read by the access decision
+ * (runs.ts accessAnswer, through runnerPorts) as the walk's end board's purse is built above (endParts, leftPurse): the pool
+ * the engine lets pay (none while Aircheck locks it: availableCredits less the rest), the run-only credits that may still pay
+ * (the bonus credits and the bad publicity fund, rules 10.6.2; the hosts' and the run payers' credits, cardCredits.ts
+ * runPayers: the engine's creditSources), the part that vanishes as the run ends (the fund, an event's hosted credits),
+ * each kept credit's worth in the engine's order (leftAfter), and the clicks. An access with no run (accessOnly, Detente):
+ * the pool alone, as the engine pays there (no run payer).
+ */
+export function accessPurse(state: GameState): BreachPurse {
+  const run = state.activeRun;
+  const total = availableCredits(state, 'runner');
+  if (!run || run.accessOnly) return { pool: total, runOnly: 0, fund: 0, clicks: state.runner.clicks, keptRates: [] };
+  const payers = payersOf(state);
+  const hosted = payers.reduce((n, p) => n + p.n, 0);
+  const fund = run.bonusCredits + (run.badPublicityCredits ?? 0);
+  const left = leftAfter(state, payers, 0, 0);
+  return { pool: total - fund - hosted, runOnly: fund + hosted, fund: fund + left.vanishing, clicks: state.runner.clicks, keptRates: left.rates };
 }
 
 function afterEncounter(state: GameState): GameState {

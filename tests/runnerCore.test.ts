@@ -497,7 +497,9 @@ const RECORDED: Record<string, unknown> = {
   normalRun: {"answer": "{\"type\":\"CONTINUE_RUN\",\"player\":\"runner\"}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
   normalOff: {"answer": "{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":1}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 1, "played": 1}}},
   normalShare: {"answer": "{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":0}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 1}}},
-  hardMain: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-46\"}", "live": 44, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 1, "start": 1, "played": 1}, "playout": {"instances": 2, "remember": 18, "rank": 8, "start": 8, "played": 8}}},
+  // R-D 2a commit 2 (the access answers read accessAnswer, not the margin): the playouts' Runners take other access answers,
+  // live 44 to 48, playout remember 18 to 22; the answer is the same
+  hardMain: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-46\"}", "live": 48, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 1, "start": 1, "played": 1}, "playout": {"instances": 2, "remember": 22, "rank": 8, "start": 8, "played": 8}}},
   // R-C1 CP2 O (A2): as normalPrompt
   hardPrompt: {"answer": "{\"type\":\"RESOLVE_PROMPT\",\"player\":\"runner\",\"promptId\":\"prompt-3\",\"choice\":{\"kind\":\"discard\",\"cardInstanceIds\":[\"inst-48\",\"inst-50\",\"inst-43\",\"inst-42\"]}}", "live": 2, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
   hardRun: {"answer": "{\"type\":\"CONTINUE_RUN\",\"player\":\"runner\"}", "live": 2, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
@@ -516,7 +518,9 @@ const RECORDED: Record<string, unknown> = {
   // F139 (one scoring-remote owner, the planned stake on an upgrade-only root; the hand holds Anoetic Void, an upgrade, so a
   // planner line can found an upgrade-only remote, not traced further): the answer moves from the R&D ice install (inst-13) to
   // Pharos on a new remote (inst-27); frozen 234 to 226, remember 128 to 130; with F171a (merged in ai-untangle-cleanup-retry), 131
-  reply: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}", "live": 2, "frozen": 226, "byRole": {"reply.plannerOff": {"instances": 10, "remember": 131, "rank": 50, "start": 50, "played": 50}}},
+  // R-D 2a commit 2 (the reply Runners' access answers read accessAnswer, not two simulated boards): frozen 226 to 220, rank,
+  // start and played 50 to 49, remember 131 to 126; the answer is the same
+  reply: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}", "live": 2, "frozen": 220, "byRole": {"reply.plannerOff": {"instances": 10, "remember": 126, "rank": 49, "start": 49, "played": 49}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too

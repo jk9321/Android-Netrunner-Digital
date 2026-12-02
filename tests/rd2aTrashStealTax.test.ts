@@ -5,10 +5,13 @@
  * costs at once or none), 1.17.3d (an accessed agenda must be stolen unless an additional cost can't or won't be paid),
  * 7.1.6a; the trash 1.19.2, 7.1.5.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import '../src/ai'; // the walk's gathering is registered by src/ai/corp/hold.ts
-import { GameState, actingSide, activePrompt, createCardInstance, executeAction, getLegalActions } from '../src/core';
-import { accessSteal, serverValue, type BreachPurse } from '../src/ai/runs';
+import { createAgent } from '../src/ai'; // the walk's gathering is registered by src/ai/corp/hold.ts
+import { GameAction, GameState, actingSide, activePrompt, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
+import { availableCredits } from '../src/core/engine/cardEffects';
+import { accessSteal, accessTrash, serverValue, type BreachPurse } from '../src/ai/runs';
+import { accessPurse } from '../src/ai/runner/walkWorth';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
@@ -147,5 +150,127 @@ describe('accessSteal: only a steal with an additional cost can be declined (1.1
     installCorpForTest(s, OFFWORLD, 'remote-1');
     s.corp.servers['remote-1'].root[0].faceUp = true;
     expect(value(s, 'remote-1', purse(2, 2))).toBeLessThan(0);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ commit 2
+/** The Runner's answer at the board's open prompt (the agent's, as play asks it). */
+const answer = (s: GameState) => createAgent('runner', 'normal').chooseAction(structuredClone(s)) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>;
+const fixture = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/rd2a/${name}.json`, import.meta.url), 'utf8'));
+
+/**
+ * Runs `server` by hand to the first prompt `stop` accepts: every window passed, the access order picks `first` when it
+ * is offered, any other prompt its first answer.
+ */
+function runTo(s: GameState, server: string, stop: (s: GameState) => boolean, first?: string): GameState {
+  return goOn(executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: server }), stop, first);
+}
+/** runTo's steps on a run under way. */
+function goOn(s: GameState, stop: (s: GameState) => boolean, first?: string): GameState {
+  for (let i = 0; i < 60 && s.activeRun && !stop(s); i++) {
+    const p = activePrompt(s);
+    const legal = getLegalActions(s, actingSide(s)!);
+    const pick = p?.kind === 'access_order' && first ? legal.find(x => x.type === 'RESOLVE_PROMPT' && (x.choice as { optionId?: string }).optionId === `root:${first}`) : undefined;
+    s = executeAction(s, pick ?? (p ? legal.find(x => x.type === 'RESOLVE_PROMPT')! : legal.find(x => (x.type === 'PASS' && !(x as { restOfRun?: boolean }).restOfRun) || x.type === 'CONTINUE_RUN')!));
+  }
+  return s;
+}
+const trashPromptOn = (id: string) => (s: GameState) => { const p = activePrompt(s); return p?.kind === 'access_trash' && p.cardInstanceId === id; };
+const stealPrompt = (s: GameState) => { const p = activePrompt(s); return p?.kind === 'effect_choice' && p.source.step === 'steal-cost'; };
+
+describe('R-188, R-153: the access answer reads the walk\'s trash owner (accessTrash), not the margin', () => {
+  it('2413 T13 (the arm tree\'s board): Phật Gioan Baotixita at 3 credits is trashed, and the walk\'s trash net agrees in sign', () => {
+    const s = fixture('access-2413-t13-phat');
+    const p = activePrompt(s)!;
+    expect(p.kind === 'access_trash' && findCardAnywhere(s, p.cardInstanceId)?.cardCode).toBe('35051');
+    const net = inDecision(s, 'runner', () => accessTrash(s, findCardAnywhere(s, (p as { cardInstanceId: string }).cardInstanceId)!, accessPurse(s))!.net);
+    expect(net).toBeGreaterThan(0);
+    expect(answer(s).choice).toEqual({ kind: 'access_trash', trash: true });
+  });
+
+  it('twin, 1393 T9: AMAZE Amusements (worth less than its 3 credits) is kept', () => {
+    const s = fixture('access-1393-t9-amaze');
+    expect(answer(s).choice).toEqual({ kind: 'access_trash', trash: false });
+  });
+
+  it('S1: of two trashes the purse pays only one, the smaller one accessed first is skipped for the bigger one', () => {
+    let s = bare(3, 2);
+    const small = installCorpForTest(s, REGOLITH, 'remote-1', true);
+    const big = installCorpForTest(s, REGOLITH, 'remote-1', true);
+    s.corp.servers['remote-1'].root[0].tokens = { credit: 9 };
+    s.corp.servers['remote-1'].root[1].tokens = { credit: 15 };
+    s = runTo(s, 'remote-1', trashPromptOn(small), small);
+    expect(trashPromptOn(small)(s)).toBe(true);
+    // both worth their 3 credits alone (Regolith Mining License with 9 and with 15 credits on it)
+    const net = (id: string) => inDecision(s, 'runner', () => accessTrash(s, findCardAnywhere(s, id)!, accessPurse(s))!.net);
+    expect(net(small)).toBeGreaterThan(0);
+    expect(net(big)).toBeGreaterThan(net(small));
+    expect(answer(s).choice).toEqual({ kind: 'access_trash', trash: false });
+    // twin: with the credits for both, the small one is trashed
+    let rich = bare(6, 2);
+    const small2 = installCorpForTest(rich, REGOLITH, 'remote-1', true);
+    installCorpForTest(rich, REGOLITH, 'remote-1', true);
+    rich.corp.servers['remote-1'].root[0].tokens = { credit: 9 };
+    rich.corp.servers['remote-1'].root[1].tokens = { credit: 15 };
+    rich = runTo(rich, 'remote-1', trashPromptOn(small2), small2);
+    expect(trashPromptOn(small2)(rich)).toBe(true);
+    expect(answer(rich).choice).toEqual({ kind: 'access_trash', trash: true });
+  });
+
+  it('S1: a trash that would leave a known agenda\'s Magistrate tax unpaid is skipped; the steal is paid', () => {
+    let s = bare(3, 2);
+    installCorpForTest(s, MAGISTRATE, 'remote-2', true);
+    const asset = installCorpForTest(s, REGOLITH, 'remote-1', true);
+    installCorpForTest(s, OFFWORLD, 'remote-1');
+    s.corp.servers['remote-1'].root[0].tokens = { credit: 6 };
+    s.corp.servers['remote-1'].root[1].runnerKnows = true;
+    s = runTo(s, 'remote-1', trashPromptOn(asset), asset);
+    expect(trashPromptOn(asset)(s)).toBe(true);
+    expect(answer(s).choice).toEqual({ kind: 'access_trash', trash: false });
+    s = goOn(executeAction(s, answer(s)), stealPrompt);
+    expect(stealPrompt(s)).toBe(true);
+    expect(answer(s).choice).toEqual({ kind: 'effect_choice', optionId: 'steal' });
+  });
+});
+
+describe('the steal-cost prompt reads accessSteal (1.16.10a-b)', () => {
+  /** Offworld Office in remote-1 under Magistrate, run to the steal-cost prompt with `credits`. */
+  function atSteal(credits: number, fujii = false): GameState {
+    const s = bare(credits, 2);
+    installCorpForTest(s, MAGISTRATE, 'remote-2', true);
+    installCorpForTest(s, fujii ? FUJII : OFFWORLD, 'remote-1');
+    if (fujii) s.runner.stack.unshift(...s.runner.grip.splice(1));
+    return runTo(s, 'remote-1', stealPrompt);
+  }
+  it('pays Magistrate\'s 3 credits for a 2-point agenda', () => {
+    const s = atSteal(5);
+    expect(stealPrompt(s)).toBe(true);
+    expect(answer(s).choice).toEqual({ kind: 'effect_choice', optionId: 'steal' });
+  });
+  it('declines it where the steal flatlines (Fujii Asset Retrieval\'s 2 net damage on a grip of 1)', () => {
+    const s = atSteal(5, true);
+    expect(stealPrompt(s)).toBe(true);
+    expect(answer(s).choice).toEqual({ kind: 'effect_choice', optionId: 'no' });
+  });
+});
+
+describe('M1: accessPurse is the engine\'s credits at the access', () => {
+  it('on a run: the pool and the run-only credits are availableCredits, the bonus credits in the fund', () => {
+    const s = structuredClone(fixture('access-2413-t13-phat'));
+    s.activeRun!.bonusCredits = 2;
+    const p = accessPurse(s);
+    expect(p.pool + p.runOnly).toBe(availableCredits(s, 'runner'));
+    expect(p.pool).toBe(s.runner.credits);
+    expect(p.fund).toBeGreaterThanOrEqual(2);
+    expect(p.clicks).toBe(s.runner.clicks);
+    expect(p.runOnly - p.fund).toBe(p.keptRates.length);
+  });
+  it('an access with no run (accessOnly): the pool alone, as the engine pays there', () => {
+    const s = structuredClone(fixture('access-2413-t13-phat'));
+    s.activeRun!.bonusCredits = 2;
+    s.activeRun!.accessOnly = true;
+    const p = accessPurse(s);
+    expect(p).toEqual({ pool: availableCredits(s, 'runner'), runOnly: 0, fund: 0, clicks: s.runner.clicks, keptRates: [] });
+    expect(p.pool).toBe(s.runner.credits);
   });
 });

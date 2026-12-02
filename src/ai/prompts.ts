@@ -4,7 +4,7 @@ import { corpBoardValue, evaluate, handCount, keepValue } from './evaluate';
 import { CARDS } from './cards';
 import { PACE, placedCounterWorth } from './effectValues';
 import { turnsLeft } from './cardProfiles';
-import { RunOptions, RunnerMemory, runRestWorth, weakestIce } from './runs';
+import { RunOptions, RunnerMemory, accessAnswer, runRestWorth, weakestIce } from './runs';
 import { keepBonus, tuning } from './synergy';
 import { corpPorts } from './corpPorts';
 import { iceWorth } from './iceValues';
@@ -670,6 +670,13 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // tail was never priced): build it one card at a time, either side's (untangle U-M D12). Under the cap every answer is priced, below.
   if (prompt.kind === 'discard' && choose(hand(state, side).length, prompt.count) > ANSWER_CAP) {
     return greedyDiscard(state, side, prompt, base, memory, synergy, at);
+  }
+
+  // R-D 2a commit 2 (R-188, R-153): the Runner's trash at an access (no alternatives) and its additional cost to steal are
+  // answered by the owners the walk prices them with (runs.ts accessAnswer), on the access board's purse, not the margin
+  if (side === 'runner') {
+    const access = accessAnswer(state, s => runnerPorts.accessPurse(s), memory, synergy && tuning.wary);
+    if (access) return { ...base, choice: access };
   }
 
   // Everything else: try each answer and keep the best outcome.
