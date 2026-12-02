@@ -176,8 +176,8 @@ export class HeuristicRunnerAI implements Agent {
       const view = this.ownView(state);
       const before = evaluate(view, 'runner');
       const actions = [...legal, ...makeRoomInstalls(state)];
-      // R-C2 Part 3 F5: the deck-aware nudge is deleted (its last family, cleanTags, with the tag flats): a move's score is
-      // scoreMain's alone
+      // R-C2 Part 3 F5: the deck-aware nudge is deleted (its last family, cleanTags; REMOVE_TAG's flat stays as the debt
+      // plan.runnerDebts.tag in scoreMain): a move's score is scoreMain's alone
       const scored = (action: GameAction) => ({ action, score: this.scoreMain(state, action, before, view) });
       const short = rigCoverage(state.runner.rig.programs).covered.size < 3;
       // Reader 1 (C6, M10): the runs asked once each, after the other actions; the dig check reads the same asks, the
