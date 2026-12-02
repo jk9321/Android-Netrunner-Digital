@@ -52,6 +52,8 @@ export const EncounterFlag = {
   cannotEndRun: 'cannot_end_run',
   /** Switch. The Runner cannot break this ice's printed subroutines this encounter (Anvil). */
   printedUnbreakable: 'printed_unbreakable',
+  /** Switch. Each subroutine the Corp would resolve this encounter resolves as "Do 1 net damage." instead (Tsakhia "Bankhar" Gantulga). */
+  subroutinesAsNetDamage: 'subroutines_as_net_damage',
 } as const;
 
 /** A run flag of the given run (also one that has ended: runEnd reads the run after activeRun is cleared). */

@@ -202,7 +202,7 @@ export type TriggerEvent =
   | { type: 'agenda_stolen'; card: Card; serverId?: string }
   | { type: 'successful_run'; server: string }
   | { type: 'approach_server'; server: string }
-  | { type: 'run_ends'; server: string; successful: boolean; accessedCount: number; stoleAgenda: boolean }
+  | { type: 'run_ends'; server: string; successful: boolean; accessedCount: number; stoleAgenda: boolean; breachedServer: boolean }
   | { type: 'tags_taken'; count: number }
   | { type: 'tags_removed'; count: number }
   | { type: 'trashed_on_access'; card: Card }

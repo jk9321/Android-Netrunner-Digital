@@ -7,7 +7,8 @@ import { addLog } from './log';
 import { endRun } from './runEnd';
 import { eachActiveCard, fireTrigger } from './triggers';
 import { findCardAnywhere, iceAtPosition } from './helpers';
-import { bumpRunFlag, cannotBreakKey, clearRunFlag, RunFlag, runFlagOf } from './flags';
+import { bumpRunFlag, cannotBreakKey, clearRunFlag, EncounterFlag, encounterFlag, RunFlag, runFlagOf } from './flags';
+import { dealDamage } from './damage';
 import { activeIceScript, iceHushed } from './lostAbilities';
 
 export function iceScript(ice: CardInstance): IceScript | undefined {
@@ -264,8 +265,14 @@ function continueSubroutines(state: GameState): void {
     encounter.resolvingIndex = i + 1;
     if (encounter.broken[i]) continue;
     bumpRunFlag(state, RunFlag.subroutineResolved);
-    addLog(state, 'corp', `${cardDef(ice).title} subroutine fires: ${subs[i].label}`);
-    subs[i].resolve({ state, card: ice, side: 'corp' });
+    if (encounterFlag(encounter, EncounterFlag.subroutinesAsNetDamage) > 0) {
+      // Tsakhia "Bankhar" Gantulga replaces the imminent subroutine; it still counts as resolving from this ice (rules 9.8.9)
+      addLog(state, 'corp', `${cardDef(ice).title} subroutine fires as "Do 1 net damage." instead (Tsakhia "Bankhar" Gantulga).`);
+      dealDamage(state, 'net', 1);
+    } else {
+      addLog(state, 'corp', `${cardDef(ice).title} subroutine fires: ${subs[i].label}`);
+      subs[i].resolve({ state, card: ice, side: 'corp' });
+    }
     if (state.winner) return;
     if (state.pendingPrompts.length > 0) return; // resumes after the answer
   }

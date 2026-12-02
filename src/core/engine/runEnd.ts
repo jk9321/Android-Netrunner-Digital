@@ -44,6 +44,8 @@ export function endRun(state: GameState): void {
       successful: run.isSuccessful,
       accessedCount: run.accessedCount,
       stoleAgenda: runFlagOf(run, RunFlag.stoleAgenda) > 0,
+      // The attacked server was breached, not replaced by another server or by no breach (Info Bounty)
+      breachedServer: run.breached && (run.breachInstead === undefined || run.breachInstead === run.server),
     },
     persistent
   );
