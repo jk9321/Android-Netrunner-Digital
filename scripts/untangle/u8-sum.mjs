@@ -151,11 +151,12 @@ function verdict(w, card) {
   if (lost(keep) === 0 && keep.accessed >= 0) return { v: 'keep', why: `let in steals ${keep.stolen} and trashes nothing (accessed ${keep.accessed})`, f };
   return { v: 'mixed', why: `same points; let in loses ${lost(keep)} card(s), the stopper costs ${lost(use)} card(s), ${-use.corpCreditsDelta} cr`, f };
 }
-P('\n## 3. Judge (in play): facts on each window where the compare and today differ');
+P('\n## 3. Judge (in play): facts on each window where the compare and today differ (no rez picked first)');
 const fav = new Map();
 const rows = [];
 for (const r of READERS)
-  for (const w of W.filter(x => differs(x, r))) {
+  // A window where a rez was picked first is asked again after the rez (the stopper is reached then): not a keep, left out
+  for (const w of W.filter(x => !x.pre && differs(x, r))) {
     const c = calls(w, r);
     const card = c.cmp === 'use' ? (w.kind === 'av' ? 'AnoeticVoid' : c.cmpPick) : c.todayPick ?? c.card;
     const v = verdict(w, w.kind === 'av' ? 'AnoeticVoid' : card);
