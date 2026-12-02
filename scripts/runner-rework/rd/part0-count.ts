@@ -164,7 +164,7 @@ async function main() {
         inc('r51.cardPays');
         if (pool >= amount && purpose?.kind !== 'stealth') {
           inc('r51.cardPaysPoolCould');
-          for (const w of which) incMap('r51.byCard', w);
+          for (const w of which) incMap('r51.byCardPurpose', `${w}->${purpose?.kind ?? 'other'}${state.activeRun ? ':run' : ''}`);
           if (runRec) runRec.cardWhilePool = true;
         }
       }
@@ -223,7 +223,9 @@ async function main() {
         const cg = legal.find((a: any) => a.type === 'PLAY_OPERATION_OR_EVENT' && title(core.findCardAnywhere(s, a.cardInstanceId)?.cardCode) === 'Clean Getaway');
         if (cg) ((t.cgTurns ??= {})[s.turnNumber] = 1);
       }
+      G.__RD0h.live = false;
       const a = inner.chooseAction(s);
+      G.__RD0h.live = true;
       real = null;
       if (pr?.kind === 'access_trash' && pr.trashCost !== null && runRec && !(a?.choice?.trash)) runRec.declined++;
       return a;
@@ -231,7 +233,9 @@ async function main() {
     chooseRez: (s: any, c: any) => inner.chooseRez?.(s, c),
     chooseOffTurn: (s: any) => {
       real = s;
+      G.__RD0h.live = false;
       const a = inner.chooseOffTurn?.(s) ?? null;
+      G.__RD0h.live = true;
       real = null;
       return a;
     },
@@ -245,7 +249,17 @@ async function main() {
     const r = DECKS.find(x => x.side === 'runner' && x.name === d.runnerDeck);
     if (!c || !r) throw new Error(`deal ${d.seed}: deck not found`);
     const runner = ai.createAgent('runner', 'normal');
-    const g = new playout.GameRunner(core.createInitialGameState(mods.decks.deckGameSetup(d.seed, c, r)), { corp: ai.createAgent('corp', 'normal'), runner: wrapRunner(runner) });
+    const corpInner = ai.createAgent('corp', 'normal');
+    const quiet = (f: () => any) => {
+      G.__RD0h.live = false;
+      try {
+        return f();
+      } finally {
+        G.__RD0h.live = true;
+      }
+    };
+    const corpAgent = { side: 'corp', chooseAction: (s: any) => quiet(() => corpInner.chooseAction(s)), chooseRez: (s: any, cs: any) => quiet(() => corpInner.chooseRez?.(s, cs) ?? null) };
+    const g = new playout.GameRunner(core.createInitialGameState(mods.decks.deckGameSetup(d.seed, c, r)), { corp: corpAgent, runner: wrapRunner(runner) });
     runRec = null;
     turnRuns = [];
     turnStart = null;
