@@ -23,6 +23,7 @@
  */
 import type { CardInstance, SideCode } from './types/card';
 import type {
+  CorpSecrets,
   CorpState,
   GameState,
   LogEntry,
@@ -35,7 +36,7 @@ import type {
   ServerState,
 } from './types/state';
 import type { GameAction } from './types/actions';
-import type { Prompt, PromptChoice } from './types/prompts';
+import type { Prompt, PromptChoice, ShuffleIntent } from './types/prompts';
 import { IllegalActionError } from './engine/errors';
 import { actingSide } from './engine/priority';
 import { activeCards } from './engine/triggers';
@@ -120,7 +121,8 @@ export interface CorpView {
   servers: Record<string, ServerView>;
   remoteCounter: number;
   bonusClicksNextTurn?: number;
-  meliesServer?: 'hq' | 'rd' | 'archives';
+  /** The Corp's secret choices this viewer may see, key by key (CORP_SECRETS). */
+  secrets?: CorpSecrets;
 }
 
 export interface RunnerView {
@@ -162,7 +164,7 @@ export interface MyPromptView {
   candidateIds?: string[];
   min?: number;
   max?: number;
-  source?: { cardCode: string; instanceId?: string; step: string };
+  source?: { cardCode: string; instanceId?: string; step: string; shuffle?: ShuffleIntent };
   /** The prompt installs a card (source.data.install): the UI offers cards to trash first (rules 8.5.6). */
   installs?: boolean;
   /** The card it installs (source.data.cardId), by viewer id. */
@@ -196,7 +198,6 @@ export interface EncounterView {
   grantedSubs?: { cardCode: string; index: number }[];
   fullyBroken?: boolean;
   brokenBy?: Record<number, string>;
-  cannotEndRun?: boolean;
   flags?: Record<string, number>;
 }
 
@@ -208,39 +209,28 @@ export interface RunView {
   positionEmpty?: boolean;
   isSuccessful: boolean;
   isJackedOut: boolean;
-  cannotJackOut: boolean;
   /** Cards still to be accessed in this breach (their ids are hidden: they may be R&D cards). */
   accessQueueCount: number;
   encounter: EncounterView | null;
   icePassed: number;
-  cannotStealOrTrash: boolean;
   trashAtRunEnd: string[];
   runEffects: { cardCode: string; instanceId?: string }[];
   passing?: SideCode[];
   extraAccesses: number;
   accessedCount: number;
-  stoleAgenda: boolean;
-  iceRezCostIncrease: number;
   bonusCredits: number;
   persistentIds: string[];
   persistentServers: Record<string, string>;
-  subroutineResolved: boolean;
   accessed: { id: string; inArchives: boolean }[];
   breached: boolean;
   breach?: { root: string[]; zone: 'hq' | 'rd' | 'archives' | null; zoneLeft: number; chosenCount: number };
-  shredArmed: boolean;
-  redirectToHq: boolean;
   eventCode: string | null;
   runBoosts: Record<string, number>;
   accessOnly: boolean;
   serverApproached?: boolean;
   badPublicityCredits?: number;
   creditHosts?: string[];
-  poolLocked?: boolean;
   protectedTitles?: string[];
-  iceStrengthBonus?: number;
-  notDeclaredSuccessful?: boolean;
-  bakerRedirect?: boolean;
   runFlags?: Record<string, number>;
   iceGains?: Record<string, { cardCode: string; index: number }[]>;
   iceRunStrength?: Record<string, number>;
@@ -328,6 +318,25 @@ export const GAME_STATE_FIELDS = {
   log: 'redacted', // LogEntry.secret; view-local ids (4.2.2, 7.1.2)
 } as const satisfies Record<keyof GameState, Vis>;
 
+/**
+ * Who may see each of the Corp's secret choices (CorpState.secrets), key by key: the Corp always; the Runner when
+ * the key's rule says. A new secret key must get a rule here (the `satisfies` makes a missing one a type error).
+ */
+export const CORP_SECRETS = {
+  meliesServer: (state: GameState) => !!state.corp.identity.flipped, // 1.5.2b: secret until the identity flips
+} as const satisfies Record<keyof CorpSecrets, (state: GameState) => boolean>;
+
+/** The `secrets` field of `side`'s CorpView: only the keys it may see, none if that leaves nothing. */
+function corpSecretsFor(state: GameState, side: SideCode): { secrets?: CorpSecrets } {
+  const all = state.corp.secrets;
+  if (!all) return {};
+  const shown: CorpSecrets = {};
+  for (const key of Object.keys(all) as (keyof CorpSecrets)[]) {
+    if (all[key] !== undefined && (side === 'corp' || CORP_SECRETS[key](state))) (shown as Record<string, unknown>)[key] = all[key];
+  }
+  return Object.keys(shown).length > 0 ? { secrets: shown } : {};
+}
+
 export const CORP_STATE_FIELDS = {
   credits: 'public', // 1.10.2: credit pools are open
   clicks: 'public',
@@ -343,7 +352,7 @@ export const CORP_STATE_FIELDS = {
   servers: 'redacted', // 4.6.2, 4.6.3
   remoteCounter: 'public',
   bonusClicksNextTurn: 'public',
-  meliesServer: 'own', // 1.5.2b: secret until the identity flips
+  secrets: 'redacted', // per key: CORP_SECRETS
   knownToRunner: 'redacted', // shown as hq.known, codes only
   archKnownToRunner: 'dropped', // the Runner's memory of facedown Archives (4.4.6b, c): the AI's; B4a keeps the screen as it was (bar 4)
   rootUpgradesKnownToRunner: 'dropped', // root cards the Runner knows are upgrades, from open information (3.2.1, 4.6.6e): the AI's; B4b keeps the screen as it was
@@ -400,38 +409,27 @@ export const RUN_STATE_FIELDS = {
   positionEmpty: 'public',
   isSuccessful: 'public',
   isJackedOut: 'public',
-  cannotJackOut: 'public',
   accessQueue: 'redacted', // a count: queued R&D cards are hidden
   encounter: 'redacted',
   icePassed: 'public',
-  cannotStealOrTrash: 'public',
   trashAtRunEnd: 'redacted',
   runEffects: 'redacted',
   passing: 'public',
   extraAccesses: 'public',
   accessedCount: 'public',
-  stoleAgenda: 'public',
-  iceRezCostIncrease: 'public',
   bonusCredits: 'public',
   persistentIds: 'redacted',
   persistentServers: 'redacted',
-  subroutineResolved: 'public',
   accessed: 'redacted',
   breached: 'public',
   breach: 'redacted',
-  shredArmed: 'public',
-  redirectToHq: 'public',
   eventCode: 'public',
   runBoosts: 'redacted',
   accessOnly: 'public',
   serverApproached: 'public',
   badPublicityCredits: 'public',
   creditHosts: 'redacted',
-  poolLocked: 'public',
   protectedTitles: 'public', // Perfect Recall reveals the card
-  iceStrengthBonus: 'public',
-  notDeclaredSuccessful: 'public',
-  bakerRedirect: 'public',
   runFlags: 'redacted', // keys may name cards
   iceGains: 'redacted',
   iceRunStrength: 'redacted',
@@ -451,7 +449,6 @@ export const ENCOUNTER_FIELDS = {
   grantedSubs: 'public',
   fullyBroken: 'public',
   brokenBy: 'redacted',
-  cannotEndRun: 'public',
   flags: 'redacted', // keys may name cards
 } as const satisfies Record<keyof EncounterState, Vis>;
 
@@ -714,7 +711,7 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
     remoteCounter: c.remoteCounter,
     ...(c.bonusClicksNextTurn !== undefined && { bonusClicksNextTurn: c.bonusClicksNextTurn }),
     // 1.5.2b: the Runner learns the side when the identity flips
-    ...(c.meliesServer && (side === 'corp' || c.identity.flipped) && { meliesServer: c.meliesServer }),
+    ...corpSecretsFor(state, side),
   };
 
   const runner: RunnerView = {
@@ -761,7 +758,7 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
           v.max = p.max;
         }
         const src = ref(p.source.instanceId);
-        v.source = { cardCode: p.source.cardCode, step: p.source.step, ...(src && { instanceId: src }) };
+        v.source = { cardCode: p.source.cardCode, step: p.source.step, ...(src && { instanceId: src }), ...(p.source.shuffle && { shuffle: { ...p.source.shuffle } }) };
         if (p.source.data?.install) {
           v.installs = true;
           const id = typeof p.source.data.cardId === 'string' ? ref(p.source.data.cardId) : undefined;
@@ -845,7 +842,6 @@ function runView(
     ...(e.brokenBy && {
       brokenBy: Object.fromEntries(Object.entries(e.brokenBy).map(([i, by]) => [i, by === 'other' ? 'other' : ref(by) ?? 'other'])),
     }),
-    ...(e.cannotEndRun !== undefined && { cannotEndRun: e.cannotEndRun }),
     ...(e.flags && { flags: flagKeys(e.flags) }),
   };
   const opt = <K extends keyof RunState>(k: K) => (run[k] !== undefined ? { [k]: run[k] } : {});
@@ -856,40 +852,29 @@ function runView(
     ...opt('positionEmpty'),
     isSuccessful: run.isSuccessful,
     isJackedOut: run.isJackedOut,
-    cannotJackOut: run.cannotJackOut,
     accessQueueCount: run.accessQueue.length,
     encounter,
     icePassed: run.icePassed,
-    cannotStealOrTrash: run.cannotStealOrTrash,
     trashAtRunEnd: refs(run.trashAtRunEnd),
     runEffects: run.runEffects.map(x => ({ cardCode: x.cardCode, ...(ref(x.instanceId) && { instanceId: ref(x.instanceId) }) })),
     ...(run.passing && { passing: [...run.passing] }),
     extraAccesses: run.extraAccesses,
     accessedCount: run.accessedCount,
-    stoleAgenda: run.stoleAgenda,
-    iceRezCostIncrease: run.iceRezCostIncrease,
     bonusCredits: run.bonusCredits,
     persistentIds: refs(run.persistentIds),
     persistentServers: refKeys(run.persistentServers),
-    subroutineResolved: run.subroutineResolved,
     accessed: run.accessed.flatMap(a => (ref(a.id) ? [{ id: ref(a.id)!, inArchives: a.inArchives }] : [])),
     breached: run.breached,
     ...(run.breach && {
       breach: { root: refs(run.breach.root), zone: run.breach.zone, zoneLeft: run.breach.zoneLeft, chosenCount: run.breach.chosen.length },
     }),
-    shredArmed: run.shredArmed,
-    redirectToHq: run.redirectToHq,
     eventCode: run.eventCode,
     runBoosts: refKeys(run.runBoosts),
     accessOnly: run.accessOnly,
     ...opt('serverApproached'),
     ...opt('badPublicityCredits'),
     ...(run.creditHosts && { creditHosts: refs(run.creditHosts) }),
-    ...opt('poolLocked'),
     ...(run.protectedTitles && { protectedTitles: [...run.protectedTitles] }),
-    ...opt('iceStrengthBonus'),
-    ...opt('notDeclaredSuccessful'),
-    ...opt('bakerRedirect'),
     ...(run.runFlags && { runFlags: flagKeys(run.runFlags) }),
     ...(run.iceGains && { iceGains: Object.fromEntries(Object.entries(refKeys(run.iceGains)).map(([k, v]) => [k, v.map(g => ({ ...g }))])) }),
     ...(run.iceRunStrength && { iceRunStrength: refKeys(run.iceRunStrength) }),

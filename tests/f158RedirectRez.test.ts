@@ -8,6 +8,7 @@ import { deckGameSetup } from '../src/data/decks';
 import { createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner, rezCandidates } from '../src/ai/playout';
+import { RunFlag, runFlag, clearRunFlag } from '../src/core/engine/flags';
 
 /**
  * F158 (GitHub issue #82; brief netrunner-ai/untangle/briefs/small-f158-f165.md rev 1, red team
@@ -93,12 +94,12 @@ describe('F158: a redirected run (Maintenance Access) offers and prices the dest
 
   it('the Corp is asked at 6.9.4e (still attacking Archives) and rezzes AMAZE before the redirect', () => {
     const s = executeAction(replayTo(PLAY_AT), saved.moves[PLAY_AT]);
-    expect(s.activeRun?.redirectToHq).toBe(true);
+    expect(runFlag(s, RunFlag.redirectToHq)).toBe(1);
     const { end, window } = stepRun(s);
     expect(window).not.toBeNull();
     // The window is before 6.9.4g: the attacked server is still Archives, the redirect still pending
     expect(window!.board.activeRun?.server).toBe('archives');
-    expect(window!.board.activeRun?.redirectToHq).toBe(true);
+    expect(runFlag(window!.board, RunFlag.redirectToHq)).toBe(1);
     expect(runDestination(window!.board.activeRun!)).toBe('hq');
     expect(window!.asked).toBe(true);
     expect(rezCandidates(window!.board, 'approach_server').map(c => c.cardCode)).toEqual([AMAZE]);
@@ -115,7 +116,7 @@ describe('F158: a redirected run (Maintenance Access) offers and prices the dest
     const { window } = stepRun(s);
     const direct = structuredClone(window!.board);
     direct.activeRun!.server = 'hq';
-    direct.activeRun!.redirectToHq = false;
+    clearRunFlag(direct.activeRun!, RunFlag.redirectToHq);
     const redirected = structuredClone(window!.board);
     expect(wantsStop(direct, 'corp', direct.priority!)).toBe(true);
     expect(rezCandidates(direct, 'approach_server').map(c => c.instanceId)).toEqual(rezCandidates(redirected, 'approach_server').map(c => c.instanceId));
@@ -129,7 +130,7 @@ describe('F158: a redirected run (Maintenance Access) offers and prices the dest
     const s = executeAction(replayTo(PLAY_AT), saved.moves[PLAY_AT]);
     const { window } = stepRun(s);
     const plain = structuredClone(window!.board);
-    plain.activeRun!.redirectToHq = false;
+    clearRunFlag(plain.activeRun!, RunFlag.redirectToHq);
     expect(runDestination(plain.activeRun!)).toBe('archives');
     expect(rezCandidates(plain, 'approach_server')).toEqual([]);
     // The Corp's only reason to stop would be a paid ability; this board has none
@@ -138,10 +139,13 @@ describe('F158: a redirected run (Maintenance Access) offers and prices the dest
 
   it('runDestination reads only a pending Maintenance Access redirect at Archives (Baker is not read: F167)', () => {
     const base = executeAction(replayTo(PLAY_AT), saved.moves[PLAY_AT]).activeRun!;
-    expect(runDestination({ ...base, server: 'archives', redirectToHq: true })).toBe('hq');
-    expect(runDestination({ ...base, server: 'archives', redirectToHq: false })).toBe('archives');
-    expect(runDestination({ ...base, server: 'rd', redirectToHq: true })).toBe('rd');
-    expect(runDestination({ ...base, server: 'archives', redirectToHq: false, bakerRedirect: true })).toBe('archives');
+    const run = (server: string, flags: Record<string, number>) => ({ ...base, server, runFlags: { ...base.runFlags, ...flags } });
+    const clean = { ...base.runFlags };
+    delete clean[RunFlag.redirectToHq];
+    expect(runDestination(run('archives', { [RunFlag.redirectToHq]: 1 }))).toBe('hq');
+    expect(runDestination({ ...base, server: 'archives', runFlags: clean })).toBe('archives');
+    expect(runDestination(run('rd', { [RunFlag.redirectToHq]: 1 }))).toBe('rd');
+    expect(runDestination({ ...base, server: 'archives', runFlags: { ...clean, [RunFlag.bakerRedirect]: 1 } })).toBe('archives');
   });
 
   it('a person on auto stops (sides swapped: the person is the Corp) is stopped at 6.9.4e for AMAZE and auto-passed after the rez', async () => {
@@ -159,7 +163,7 @@ describe('F158: a redirected run (Maintenance Access) offers and prices the dest
     expect(currentStep(s)).toBe('approach_server');
     expect(actingSide(s)).toBe('corp');
     expect(s.activeRun?.server).toBe('archives');
-    expect(s.activeRun?.redirectToHq).toBe(true);
+    expect(runFlag(s, RunFlag.redirectToHq)).toBe(1);
     const table = new LocalTable(s, null, { confirm: async () => true, alert: () => {} });
     const corp = table.seatFor('corp');
     expect(autoPassAfterOption(corp, 'corp')).toBeNull();

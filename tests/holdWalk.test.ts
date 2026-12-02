@@ -17,6 +17,7 @@ import { rezMoney } from '../src/ai/corp/rezMoney';
 import { askedFreeze } from '../src/ai/valueModel';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
+import { RunFlag, setRunFlag } from '../src/core/engine/flags';
 
 const C = {
   BRAN: '30039', ANSEL: '30038', PALISADE: '30072', CLEAVER: '30006', PHAROS: '30063', FLY: '35079', AUDREY: '34004',
@@ -716,7 +717,8 @@ describe('hold walk: stealth credits counted once (found-list row 31)', () => {
     startRunnerTurn(s0);
     // the run made by the engine, then Aircheck's part of it (its hosted credits pay, the pool locked) set on a copy
     const s = structuredClone(executeAction(s0, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' }));
-    s.activeRun = { ...s.activeRun!, creditHosts: [s.runner.heap.at(-1)!.instanceId], poolLocked: true };
+    s.activeRun = { ...s.activeRun!, creditHosts: [s.runner.heap.at(-1)!.instanceId] };
+    setRunFlag(s.activeRun, RunFlag.poolLocked);
     return { s, h: inCorp(s, () => serverHold(s, 'hq', { when: 'thisRun', further: false })), o: oracleGetsIn(s, 'hq', 'thisRun', []).answer };
   };
 
@@ -752,7 +754,8 @@ describe('hold walk: stealth credits counted once (found-list row 31)', () => {
     startRunnerTurn(s0);
     const s = structuredClone(executeAction(s0, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' }));
     s.runner.credits = pool;
-    s.activeRun = { ...s.activeRun!, creditHosts: [s.runner.heap.at(-1)!.instanceId], poolLocked: locked };
+    s.activeRun = { ...s.activeRun!, creditHosts: [s.runner.heap.at(-1)!.instanceId] };
+    setRunFlag(s.activeRun, RunFlag.poolLocked, locked ? 1 : 0);
     return { h: inCorp(s, () => serverHold(s, 'hq', { when: 'thisRun', further: false })), o: oracleGetsIn(s, 'hq', 'thisRun', []).answer };
   };
 
@@ -800,7 +803,8 @@ describe('hold walk: stealth credits counted once (found-list row 31)', () => {
     startRunnerTurn(s0);
     const s = structuredClone(executeAction(s0, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' }));
     s.runner.credits = pool;
-    s.activeRun = { ...s.activeRun!, creditHosts: [s.runner.heap.at(-1)!.instanceId], poolLocked: locked };
+    s.activeRun = { ...s.activeRun!, creditHosts: [s.runner.heap.at(-1)!.instanceId] };
+    setRunFlag(s.activeRun, RunFlag.poolLocked, locked ? 1 : 0);
     return { h: inCorp(s, () => serverHold(s, 'hq', { when: 'thisRun', further: false })), o: oracleGetsIn(s, 'hq', 'thisRun', []).answer };
   };
 

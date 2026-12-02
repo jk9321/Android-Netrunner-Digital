@@ -17,7 +17,7 @@ import type { GameView } from '../core/view';
 import type { GameState } from '../core/types/state';
 
 /** Bumped whenever a message shape or the meaning of a field changes. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 /** Room codes: 6 characters with no 0/O or 1/I, shown as K7QM-2X. */
 export const ROOM_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';

@@ -7,7 +7,7 @@ import { addLog } from './log';
 import { endRun } from './runEnd';
 import { eachActiveCard, fireTrigger } from './triggers';
 import { findCardAnywhere, iceAtPosition } from './helpers';
-import { bumpRunFlag, RunFlag } from './cardEffects';
+import { bumpRunFlag, clearRunFlag, RunFlag, runFlagOf, setRunFlag } from './flags';
 
 export function iceScript(ice: CardInstance): IceScript | undefined {
   return getCardScript(ice.cardCode)?.ice;
@@ -71,7 +71,7 @@ export function iceStrength(state: GameState, ice: CardInstance): number {
     fromCards += getCardScript(c.cardCode)?.modifiers?.iceStrength?.(state, c, ice) ?? 0;
   });
   const forRun = run?.iceRunStrength?.[ice.instanceId] ?? 0;
-  return (cardDef(ice).strength ?? 0) + (iceScript(ice)?.strengthModifier?.(state, ice) ?? 0) + encounterMod + fromCards + (run?.iceStrengthBonus ?? 0) + forRun;
+  return (cardDef(ice).strength ?? 0) + (iceScript(ice)?.strengthModifier?.(state, ice) ?? 0) + encounterMod + fromCards + runFlagOf(run, RunFlag.iceStrengthBonus) + forRun;
 }
 
 /**
@@ -249,7 +249,7 @@ function continueSubroutines(state: GameState): void {
     if (!ice || i >= subs.length) break;
     encounter.resolvingIndex = i + 1;
     if (encounter.broken[i]) continue;
-    run.subroutineResolved = true;
+    setRunFlag(run, RunFlag.subroutineResolved);
     addLog(state, 'corp', `${cardDef(ice).title} subroutine fires: ${subs[i].label}`);
     subs[i].resolve({ state, card: ice, side: 'corp' });
     if (state.winner) return;
@@ -353,9 +353,9 @@ export function moveRunnerTo(state: GameState, serverId: string): void {
  */
 export function approachServer(state: GameState): void {
   const run = state.activeRun!;
-  if (run.bakerRedirect) {
+  if (runFlagOf(run, RunFlag.bakerRedirect) > 0) {
     // Baker: "When you would approach Archives, you may pay ... to instead change the attacked server"
-    run.bakerRedirect = false;
+    clearRunFlag(run, RunFlag.bakerRedirect);
     run.phase = 'approach_server';
     run.icePosition = null;
     for (const source of run.runEffects) {
@@ -363,10 +363,10 @@ export function approachServer(state: GameState): void {
       if (card && getCardScript(source.cardCode)?.onWouldApproachServer?.({ state, card, side: 'runner' })) return;
     }
   }
-  if (run.redirectToHq && run.server === 'archives') {
+  if (runFlagOf(run, RunFlag.redirectToHq) > 0 && run.server === 'archives') {
     // Maintenance Access: the attacked server becomes HQ
     run.server = 'hq';
-    run.redirectToHq = false;
+    clearRunFlag(run, RunFlag.redirectToHq);
     const last = state.runsThisTurn[state.runsThisTurn.length - 1];
     if (last) last.server = 'hq';
     addLog(state, 'runner', 'The attacked server changed to HQ.');

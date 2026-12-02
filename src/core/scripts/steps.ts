@@ -1,5 +1,5 @@
 import { SideCode } from '../types/card';
-import { ChoiceOption, EffectSource } from '../types/prompts';
+import { ChoiceOption, EffectSource, ShuffleIntent } from '../types/prompts';
 import { CardScript, EffectAnswer, EffectContext } from './types';
 import {
   answerPsiGame,
@@ -103,6 +103,8 @@ export interface CardsQuestion {
   candidateIds: string[];
   min: number;
   max: number;
+  /** The chosen cards are shuffled into a deck (EffectSource.shuffle). */
+  shuffle?: ShuffleIntent;
 }
 export interface ChoiceQuestion {
   side: SideCode;
@@ -111,7 +113,14 @@ export interface ChoiceQuestion {
 }
 
 /** A card question, positional like askCards: `flow.ask(ctx, 'pick', cardsQuestion('corp', 'Pick one.', ids, 0, 1))`. */
-export const cardsQuestion = (side: SideCode, message: string, candidateIds: string[], min: number, max: number): CardsQuestion => ({ side, message, candidateIds, min, max });
+export const cardsQuestion = (side: SideCode, message: string, candidateIds: string[], min: number, max: number, shuffle?: ShuffleIntent): CardsQuestion => ({
+  side,
+  message,
+  candidateIds,
+  min,
+  max,
+  ...(shuffle && { shuffle }),
+});
 /** A choice question, positional like askChoice. */
 export const choiceQuestion = (side: SideCode, message: string, options: ChoiceOption[]): ChoiceQuestion => ({ side, message, options });
 
@@ -221,7 +230,7 @@ export function prompts<T extends Steps>(steps: T): Flow<T> {
 
   const ask = (ctx: EffectContext, step: string, q: CardsQuestion | ChoiceQuestion, data: StepData | undefined) => {
     if (steps[step]?.kind !== ('candidateIds' in q ? 'cards' : 'choice')) throw new Error(`${ctx.card.cardCode}: step '${step}' asked as the wrong kind`);
-    if ('candidateIds' in q) askCards(ctx, q.side, q.message, q.candidateIds, q.min, q.max, step, data);
+    if ('candidateIds' in q) askCards(ctx, q.side, q.message, q.candidateIds, q.min, q.max, step, data, q.shuffle);
     else askChoice(ctx, q.side, q.message, q.options, step, data);
   };
   const flow: Flow<T> = {
@@ -231,7 +240,7 @@ export function prompts<T extends Steps>(steps: T): Flow<T> {
       if (q) ask(ctx, step, q, data[0]);
       return !!q;
     },
-    cards: (ctx, step, q, ...data) => askCards(ctx, q.side, q.message, q.candidateIds, q.min, q.max, step, data[0]),
+    cards: (ctx, step, q, ...data) => askCards(ctx, q.side, q.message, q.candidateIds, q.min, q.max, step, data[0], q.shuffle),
     choice: (ctx, step, q, ...data) => askChoice(ctx, q.side, q.message, q.options, step, data[0]),
     runnerInstall: (ctx, step, q, ...data) => askRunnerInstall(ctx, q.message, q.candidateIds, q.min, q.max, step, data[0]),
     corpInstall: (ctx, cardId, step, opts = {}, ...data) => askCorpInstall(ctx, cardId, step, opts, data[0] as StepData | undefined),

@@ -9,6 +9,7 @@ import { deckGameSetup } from '../src/data/decks';
 import { pairing, pickAction } from '../scripts/engine-fuzz-check';
 import { fingerprint } from '../src/ai/valueModel';
 import { breakerTypeWorth, deckIceShare, iceTypeOdds } from '../src/ai/iceValues';
+import { RunFlag, runFlagOf } from '../src/core/engine/flags';
 
 // Planner speed 1+2 and 3+4 (ai-planner-fast, redesign/planner-fast-step1.md): pure rewrites that must give the same values
 // bit for bit. Checked against the code they replaced, copied here, on every state of random legal games.
@@ -190,7 +191,7 @@ function oldIceStrength(state: GameState, ice: CardInstance): number {
   const encounterMod = run?.encounter?.iceId === ice.instanceId ? run.encounter.iceStrengthModifier : 0;
   const fromCards = oldActiveCards(state).reduce((n, c) => n + (getCardScript(c.cardCode)?.modifiers?.iceStrength?.(state, c, ice) ?? 0), 0);
   const forRun = run?.iceRunStrength?.[ice.instanceId] ?? 0;
-  return (cardDef(ice).strength ?? 0) + (iceScript(ice)?.strengthModifier?.(state, ice) ?? 0) + encounterMod + fromCards + (run?.iceStrengthBonus ?? 0) + forRun;
+  return (cardDef(ice).strength ?? 0) + (iceScript(ice)?.strengthModifier?.(state, ice) ?? 0) + encounterMod + fromCards + runFlagOf(run, RunFlag.iceStrengthBonus) + forRun;
 }
 
 function oldBreakerStrength(state: GameState, breaker: CardInstance): number {

@@ -63,7 +63,7 @@ describe('UI boundary: only the table runs the engine', () => {
       'creditSources', 'describeFormatStatuses', 'effectTrashableFirst', 'encounteredIce', 'findCardAnywhere', 'formatStatuses',
       'getCardDefinition', 'getCardScript', 'getFormat', 'iceScript', 'iceStrength', 'iceSubroutines', 'iceSubtypes', 'influenceCost',
       'installedIce', 'installedIcebreakers', 'isBanned', 'isHidden', 'isInCardPool', 'knownInHand', 'knownInRd', 'locateCorpCard', 'openInstalled',
-      'playCost', 'playableHostZones', 'requiredAgendaPoints', 'rezCost', 'rezCostOf', 'runDestination', 'runnerInstallCost', 'stateFromView', 'trashableFirst',
+      'playCost', 'playableHostZones', 'requiredAgendaPoints', 'rezCost', 'rezCostOf', 'runDestination', 'runFlagOf', 'runnerInstallCost', 'stateFromView', 'trashableFirst',
       'validateDeck', 'virusCountersInPlay',
     ];
     const imported = new Map<string, string>();

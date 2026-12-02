@@ -47,6 +47,8 @@ WebSocket `GET /api/games/:code/ws?token=`:
 - Close codes: 4000 another socket took the seat, 4001 the room was deleted, 4002 the socket went past its message budget (below; the client reconnects with its normal delays, as after any drop).
 - Error codes are fixed wording (`SOCKET_ERROR_TEXT`). `too_many` ("Too many changes, wait a moment", chunk 2e) is additive: an older client shows its generic text for a code it does not know, so `PROTOCOL_VERSION` stays 1.
 
+- `PROTOCOL_VERSION` 2 (2026-12-02, set-prep run/turn flags): RunView lost its one-card fields (Shred, Maintenance Access, Aircheck, Baker, Ansel 1.0, ...: now keys in `runFlags`, still public) and CorpView's `meliesServer` moved into `secrets` (per-key rule, `CORP_SECRETS` in `src/core/view.ts`; Runner sees it after the flip, 1.5.2b). Not additive, so an older client refreshes. A room stored before the change is brought to the new shape in the `TableCore` constructor (`migrateState`, pure and idempotent: it runs on every wake); stored moves need nothing (no moved field is in a `GameAction`).
+
 No free-text field anywhere (no names, no chat). A seat is `playerId` plus token.
 
 ## What each seat is sent

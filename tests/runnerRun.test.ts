@@ -4,6 +4,7 @@ import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { RUNNER_TERMS } from '../src/ai/runner/terms';
 import { asSide } from '../src/ai/pricing';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, runnerInstall, startRunnerTurn, step } from './helpers';
+import { EncounterFlag, setEncounterFlag } from '../src/core/engine/flags';
 
 /**
  * R-B B2 bar 10 (brief netrunner-ai/runner-rework/briefs/b2-run.md rev 1; red team 2026-11-25 findings 6 and 9): the
@@ -73,7 +74,7 @@ const BOARDS: Record<string, () => GameState> = {
   },
   'lethal(3)': () => remote(s => (installIceForTest(s, KARUNA, 'remote-9'), installProgramForTest(s, CARMEN)), s => ((s.runner.credits = 8), s.runner.grip.splice(3))),
   // Banner used this encounter (its effect set on the state): the barrier's "End the run." is priced 0
-  banner: () => remote(s => (installIceForTest(s, PALISADE, 'remote-9'), installProgramForTest(s, BANNER)), s => ((s.runner.credits = 6), (s.activeRun!.encounter!.cannotEndRun = true))),
+  banner: () => remote(s => (installIceForTest(s, PALISADE, 'remote-9'), installProgramForTest(s, BANNER)), s => ((s.runner.credits = 6), setEncounterFlag(s.activeRun!.encounter!, EncounterFlag.cannotEndRun))),
   ansel: () => remote(s => void installIceForTest(s, ANSEL2, 'remote-9'), s => ((s.runner.clicks = 3), (s.runner.credits = 0))),
   npot: () => remote(s => void installIceForTest(s, NPOT, 'remote-9'), s => void (s.runner.credits = 9)),
   // Echelon on Doomscroll: the full break's plan costs 5, the tank 4.5, inside the 0.5 margin

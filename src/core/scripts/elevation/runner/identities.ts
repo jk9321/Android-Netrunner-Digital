@@ -13,6 +13,7 @@ import { CardScript } from '../../types';
 import { gainCredits, installRunnerHostChoice, installableRunnerCards } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
 import { keywords, onceKey } from './helpers';
+import { RunFlag, runFlag } from '../../../engine/flags';
 
 const isRunEvent = (card: CardInstance) => cardDef(card).type_code === 'event' && /\brun\b/i.test(keywords(card));
 
@@ -29,7 +30,7 @@ export const ryo: CardScript = {
   triggers: {
     successful_run: ctx => {
       const { state, card } = ctx;
-      if (!state.activeRun?.subroutineResolved || !useOncePerTurn(state, onceKey(card))) return;
+      if (!(runFlag(state, RunFlag.subroutineResolved) > 0) || !useOncePerTurn(state, onceKey(card))) return;
       gainCredits(state, 'runner', 1);
       addLog(state, 'runner', 'Runner gained 1 [credit] (Ryō "Phoenix" Ōno).');
       const hq = state.corp.hq;

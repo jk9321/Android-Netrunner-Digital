@@ -157,7 +157,7 @@ const touchUpsFlow = prompts({
     revealInHand(state, 'runner', state.runner.grip);
     const matching = state.runner.grip.filter(c => type(c) === a.optionId);
     if (matching.length === 0) return;
-    touchUpsFlow.ask(ctx, 'shuffle', cardsQuestion('corp', 'Touch-ups: choose up to 2 of them to shuffle into the stack.', ids(matching), 0, Math.min(2, matching.length)));
+    touchUpsFlow.ask(ctx, 'shuffle', cardsQuestion('corp', 'Touch-ups: choose up to 2 of them to shuffle into the stack.', ids(matching), 0, Math.min(2, matching.length), { to: 'stack', from: 'runner' }));
   }),
   shuffle: cards(({ state }, a) => {
     for (const id of a.ids) {
@@ -208,7 +208,7 @@ const kpiFlow = prompts({
       case 'draw':
         drawCards(state, 'corp', 1);
         addLog(state, 'corp', 'Corp drew 1 card (Key Performance Indicators).');
-        if (state.corp.hq.length > 0) return kpiFlow.ask(ctx, 'shuffle', cardsQuestion('corp', 'KPI: shuffle 1 card from HQ into R&D.', ids(state.corp.hq), 1, 1), { done: now });
+        if (state.corp.hq.length > 0) return kpiFlow.ask(ctx, 'shuffle', cardsQuestion('corp', 'KPI: shuffle 1 card from HQ into R&D.', ids(state.corp.hq), 1, 1, { to: 'rd', from: 'hq' }), { done: now });
         break;
       case 'ice': {
         const ice = installable(state, state.corp.hq.filter(c => type(c) === 'ice'), { ignoreCosts: true });

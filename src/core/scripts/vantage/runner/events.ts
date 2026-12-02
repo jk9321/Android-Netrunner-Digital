@@ -11,6 +11,7 @@ import { CardScript, EffectContext } from '../../types';
 import { gainCredits, installRunnerHostChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, ChoiceQuestion, prompts, RunnerHostData } from '../../steps';
 import { ids, keywords } from './helpers';
+import { RunFlag, runFlag } from '../../../engine/flags';
 
 const runSource = (ctx: EffectContext) => ({ cardCode: ctx.card.cardCode, instanceId: ctx.card.instanceId });
 
@@ -82,7 +83,7 @@ export const takeADive: CardScript = {
   onPlay: ctx => diveFlow.choice(ctx, 'run', serverQuestion(ctx, 'Take a Dive', ['hq', 'rd'])),
   ...diveFlow.script,
   onRunSuccessful: ({ state }) => {
-    if (state.activeRun?.subroutineResolved) takeBadPublicity(state, 1);
+    if (runFlag(state, RunFlag.subroutineResolved) > 0) takeBadPublicity(state, 1);
   },
   onRunEnds: ({ state, card }) => removeEventFromGame(state, card),
 };

@@ -590,7 +590,6 @@
       },
       "remoteCounter": 4,
       "bonusClicksNextTurn": 0,
-      "meliesServer": "rd",
       "knownToRunner": [
         {
           "id": "inst-25",
@@ -605,7 +604,10 @@
           "code": "30053"
         }
       ],
-      "rdKnownToRunner": []
+      "rdKnownToRunner": [],
+      "secrets": {
+        "meliesServer": "rd"
+      }
     },
     "runner": {
       "credits": 5,

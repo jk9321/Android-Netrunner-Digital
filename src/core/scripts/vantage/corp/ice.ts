@@ -22,6 +22,7 @@ import { CardScript, EffectContext, Subroutine } from '../../types';
 import { corpInstallOptions, answerUnlessPays, installCorpChoice, unlessPaysQuestion } from '../../effects';
 import { ArrangeData, cards, cardsQuestion, choice, choiceQuestion, CardsQuestion, InstallData, prompts } from '../../steps';
 import { archivesCards, ids, isCentral, isSelf, keywords, runOnServerOf, serverOf, takeFromCorpZone, title, type } from './helpers';
+import { RunFlag, runFlagOf, setRunFlag } from '../../../engine/flags';
 
 const endTheRunSub: Subroutine = { label: 'End the run.', resolve: ({ state }) => endTheRun(state) };
 
@@ -127,7 +128,7 @@ export const sleipnir: CardScript = {
         label: 'You may shuffle 1 card from HQ or Archives into R&D.',
         resolve: ctx => {
           const cards = [...ctx.state.corp.hq, ...archivesCards(ctx.state)];
-          if (cards.length > 0) sleipnirFlow.cards(ctx, 'shuffle', cardsQuestion('corp', 'Sleipnir: you may shuffle 1 card from HQ or Archives into R&D.', ids(cards), 0, 1));
+          if (cards.length > 0) sleipnirFlow.cards(ctx, 'shuffle', cardsQuestion('corp', 'Sleipnir: you may shuffle 1 card from HQ or Archives into R&D.', ids(cards), 0, 1, { to: 'rd', from: 'hq_or_archives' }));
         },
       },
       endTheRunSub,
@@ -142,7 +143,7 @@ export const vertigo: CardScript = {
   ice: {
     onPass: ({ state }) => {
       if (!state.activeRun || state.runner.clicks > 0) return;
-      state.activeRun.cannotStealOrTrash = true;
+      setRunFlag(state.activeRun, RunFlag.cannotStealOrTrash);
       addLog(state, 'corp', 'Vertigo: the Runner cannot steal or trash Corp cards this run.');
     },
     subroutines: [
@@ -196,7 +197,7 @@ export const ezam: CardScript = {
       {
         label: 'Each piece of ice gets +1 strength for the remainder of this run.',
         resolve: ({ state }) => {
-          if (state.activeRun) state.activeRun.iceStrengthBonus = (state.activeRun.iceStrengthBonus ?? 0) + 1;
+          if (state.activeRun) setRunFlag(state.activeRun, RunFlag.iceStrengthBonus, runFlagOf(state.activeRun, RunFlag.iceStrengthBonus) + 1);
         },
       },
     ],

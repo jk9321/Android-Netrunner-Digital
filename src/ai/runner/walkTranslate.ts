@@ -16,7 +16,7 @@
  * Nothing here reads a card the Runner cannot see: the encountered ice is rezzed, the rest are the Runner's own cards.
  */
 import { GameAction, GameState, activePrompt, cardDef } from '../../core';
-import { availableCredits, counters } from '../../core/engine/cardEffects';
+import { availableCredits, counters, EncounterFlag, encounterFlag } from '../../core/engine/cardEffects';
 import { encounteredIce, iceScript, iceSubroutines } from '../../core/engine/ice';
 import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
@@ -227,7 +227,7 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
   const encounter = state.activeRun!.encounter!;
   // Banner's use: this encounter's subroutines cannot end the run, so an "End the run." it was used for is dealt with
   const labels = iceSubroutines(state, ice).map(x => x.label.trim());
-  const open = s.broken.filter(i => !encounter.broken[i] && !(encounter.cannotEndRun && onlyEndsTheRun(labels[i] ?? '')));
+  const open = s.broken.filter(i => !encounter.broken[i] && !(encounterFlag(encounter, EncounterFlag.cannotEndRun) > 0 && onlyEndsTheRun(labels[i] ?? '')));
   const only = (action: GameAction | undefined) => action && { action };
   if (!open.length) return only(legal.find(a => a.type === 'CONTINUE_RUN'));
   if (s.botulus > 0) {
