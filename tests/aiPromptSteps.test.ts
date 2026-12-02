@@ -65,7 +65,8 @@ describe('AI prompt answers name real steps', () => {
     // 13, untangle U-M commit 1 (the Corp's quiet blocks: Salvo, Lycian, Warm Reception, Janaína, Lightning Laboratory,
     // Caveat Emptor, Perfect Recall): 15 pairs left
     // 12, R-C2 Part 3 F3 (Jeff's Sourdough rules: Read-Write Share's host pick A5, Methuselah's feed A15)
-    expect(pairs.length).toBeGreaterThanOrEqual(12);
+    // 11, R-D 3a c4 (R-171: Alarm Clock's own answer A6 deleted; its ask is the chain's, priced with the run it begins)
+    expect(pairs.length).toBeGreaterThanOrEqual(11);
     expect(pairs).toContainEqual(expect.objectContaining({ code: '34050', step: 'type' }));
     expect(pairs).toContainEqual(expect.objectContaining({ code: '35055', step: 'hide' }));
     // an entry's answer (B3 commit 1)

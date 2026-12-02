@@ -94,15 +94,14 @@ function oddCost(state: GameState): number | undefined {
 }
 
 /**
- * A planned run's first-ice uses (the run event's or Alarm Clock's, RunOptions bypassFirst and alarmClock), as the walk
- * reads them on a run under way (runFirstIceUses), from the entries that declare them: the board with a run of that event
- * and that run effect, read by the same function.
+ * A planned run's first-ice uses (the run event's, RunOptions bypassFirst), as the walk reads them on a run under way
+ * (runFirstIceUses), from the entry that declares them: the board with a run of that event, read by the same function.
+ * Alarm Clock's run is never planned (R-D 3a c4: its ask is priced on the run as it begins, live).
  */
 function plannedFirstIce(state: GameState, server: string, options: RunOptions): WalkBoard['firstIce'] {
-  if (!options.bypassFirst && !options.alarmClock) return undefined;
-  const event = options.bypassFirst ? Object.entries(CARDS).find(([, e]) => e.runFacts?.firstIce?.option === 'bypassFirst')?.[0] : undefined;
-  const clock = options.alarmClock ? [...state.runner.rig.hardware, ...state.runner.rig.programs, ...state.runner.rig.resources].find(c => CARDS[c.cardCode]?.runFacts?.firstIce?.option === 'alarmClock') : undefined;
-  const run = { server, eventCode: event ?? null, runEffects: clock ? [{ instanceId: clock.instanceId }] : [] } as unknown as NonNullable<GameState['activeRun']>;
+  if (!options.bypassFirst) return undefined;
+  const event = Object.entries(CARDS).find(([, e]) => e.runFacts?.firstIce?.option === 'bypassFirst')?.[0];
+  const run = { server, eventCode: event ?? null, runEffects: [] } as unknown as NonNullable<GameState['activeRun']>;
   let uses = runFirstIceUses({ ...state, activeRun: run });
   // S-Dobrado's bypass falls on the first ice encountered, and only rezzed ice is encountered (6.9.2b-c, 6.5.8a). The
   // walk passes an unknown unrezzed ice unread, so with the outermost ice unknown and the rest walked (rezzed, or known:

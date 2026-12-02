@@ -5,6 +5,9 @@
  *   R-174 (c3): a run begun by a card (Alarm Clock, Window of Opportunity, Hannah "Wheels") has no line held as it was
  *   picked, so at its run-begin prompt (6.9.1c: Knickknack's "the first time each turn a run begins") the walk is asked
  *   live from the run's start (the `begin` entry) and its line held.
+ *   R-171 (c4): an answer that begins a run (Alarm Clock's "run HQ?", Trick Shot's "you may run a remote server") is
+ *   priced with the run it begins (prompts.ts scoreOutcome: the walk's rest of the run, reader 3), a run worth at most
+ *   NOTHING no answer; the Alarm Clock entry's own answer (A6) is gone.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -18,7 +21,8 @@ import { serverHold } from '../src/ai/corp/hold';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { installIceForTest, installProgramForTest, newGame, passTurn } from './helpers';
 import { beginCard, gatherRun } from '../src/ai/runner/walkView';
-import { inRunOptions, walkPromptStep, type LineHolder } from '../src/ai/runner/inRun';
+import { inRunOptions, runRest, walkPromptStep, type LineHolder } from '../src/ai/runner/inRun';
+import { answerPrompt, scoreOutcome } from '../src/ai/prompts';
 
 const fx = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/rd3a/${name}.json`, import.meta.url), 'utf8'));
 const asRunner = <T>(s: GameState, fn: () => T): T => asSide('runner', () => inDecision(s, 'runner', fn));
@@ -164,6 +168,109 @@ describe('R-174: a run a card began is walked live at its run-begin prompt', () 
     const done = structuredClone(s);
     done.pendingPrompts = done.pendingPrompts.slice(0, 1);
     expect(line(done).reaches).toBe(false);
+  });
+});
+
+const TRICK_SHOT = '34087';
+const CLEAVER = '30006'; // Fracter: 1 breaks up to 2 barrier subroutines, 2: +1 strength
+const option = (a: ReturnType<typeof answerPrompt>) => (a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : '?');
+const answerOf = (s: GameState) => asRunner(s, () => option(answerPrompt(s, 'runner')));
+const remote = (s: GameState, id: string, root: CardInstance[] = []) => (s.corp.servers[id] = { id, name: id, isRemote: true, ice: [], root });
+
+/** At Trick Shot's "run a remote" ask: Trick Shot played (pool `credits` after), its R&D run made (no ice: it succeeds). */
+function trickShotAsk(setup: (s: GameState) => void, credits = 0): GameState {
+  const b = newGame(3);
+  b.corp.servers.hq.ice = [];
+  b.corp.servers.rd.ice = [];
+  setup(b);
+  b.corp.clicks = 0;
+  let s = passTurn(b);
+  const t = createCardInstance(s, TRICK_SHOT);
+  s.runner.grip.push(t);
+  s.runner.credits = 1 + credits;
+  s = executeAction(s, { type: 'PLAY_OPERATION_OR_EVENT', player: 'runner', cardInstanceId: t.instanceId });
+  for (let i = 0; i < 12 && !activePrompt(s); i++) {
+    const go = getLegalActions(s, 'runner').find(a => a.type === 'CONTINUE_RUN');
+    if (!go) break;
+    s = executeAction(s, go);
+  }
+  expect(activePrompt(s)?.message).toContain('Trick Shot');
+  return s;
+}
+
+describe('R-171: an answer that begins a run is priced with that run', () => {
+  /** At Alarm Clock's "run HQ?" as the Runner's turn begins (Knickknack not installed: no run-begin prompt). */
+  function alarmAsk(setup: (s: GameState) => void): GameState {
+    const b = newGame(3);
+    b.corp.servers.hq.ice = [];
+    put(b, ALARM_CLOCK, 'hardware');
+    setup(b);
+    b.corp.clicks = 0;
+    const s = passTurn(b);
+    expect(activePrompt(s)?.message).toContain('Alarm Clock');
+    return s;
+  }
+
+  // S3: the yes and no boards differ only by the run under way; with the board's terms read with no run under way, the
+  // difference is the walk's rest of the run, to rounding (1771 T2 had read -0.97 of lifeGrip noise and no run at all)
+  it("Alarm Clock's ask: yes - no is the walk's rest of the run begun", () => {
+    const s = alarmAsk(b => {
+      installIceForTest(b, PALISADE, 'hq', true);
+      b.corp.hq = [createCardInstance(b, AGENDA)];
+    });
+    const yes = resolve(s, c => c.includes('"yes"'));
+    const no = resolve(s, c => c.includes('"no"'));
+    const [y, n, rest] = asRunner(s, () => [scoreOutcome(s, yes, 'runner'), scoreOutcome(s, no, 'runner'), runRest(yes, undefined, false)]);
+    expect(rest).toBeGreaterThan(0);
+    expect(Math.abs(y - n - rest)).toBeLessThan(1e-9);
+    expect(answerOf(s)).toBe('yes');
+  });
+
+  it("Alarm Clock's ask: HQ behind two rezzed Palisades, no breaker (the bypass passes one): no", () => {
+    const s = alarmAsk(b => {
+      installIceForTest(b, PALISADE, 'hq', true);
+      installIceForTest(b, PALISADE, 'hq', true);
+      b.corp.hq = [createCardInstance(b, AGENDA)];
+    });
+    expect(answerOf(s)).toBe('no');
+  });
+
+  it("Alarm Clock's ask: HQ open with an agenda in it: yes", () => {
+    const s = alarmAsk(b => void (b.corp.hq = [createCardInstance(b, AGENDA)]));
+    expect(answerOf(s)).toBe('yes');
+  });
+
+  // Before c4 every answer scored the same (no run term), so the Runner ran the first remote listed
+  it("Trick Shot's ask: an ETR-gated remote listed first, an open remote with an agenda second: the second", () => {
+    const s = trickShotAsk(b => {
+      remote(b, 'remote1', [createCardInstance(b, AGENDA)]);
+      installIceForTest(b, PALISADE, 'remote1', true);
+      remote(b, 'remote2', [createCardInstance(b, AGENDA)]);
+    });
+    expect(answerOf(s)).toBe('remote2');
+  });
+
+  it("Trick Shot's ask: every remote behind a rezzed Palisade, no breaker: no", () => {
+    const s = trickShotAsk(b => {
+      for (const id of ['remote1', 'remote2']) {
+        remote(b, id, [createCardInstance(b, AGENDA)]);
+        installIceForTest(b, PALISADE, id, true);
+      }
+    });
+    expect(answerOf(s)).toBe('no');
+  });
+
+  // The second run's fund is the event's credits left (4 placed, 2 more for the R&D success), read live: with the pool
+  // at 0, Cleaver gets through the remote's Palisade (strength 4: +1 twice and the break, 5) on Trick Shot's credits only
+  it("Trick Shot's second run reads the event's hosted credits: the Palisade-gated agenda is taken at $0", () => {
+    const s = trickShotAsk(b => {
+      remote(b, 'remote1');
+      remote(b, 'remote2', [createCardInstance(b, AGENDA)]);
+      installIceForTest(b, PALISADE, 'remote2', true);
+      installProgramForTest(b, CLEAVER);
+    });
+    expect(s.runner.credits).toBe(0);
+    expect(answerOf(s)).toBe('remote2');
   });
 });
 

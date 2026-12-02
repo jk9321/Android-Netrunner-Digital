@@ -1640,6 +1640,9 @@ export function extraAccessWorth(state: GameState, serverId: string, memory?: Ru
   return serverValue(state, serverId, extra + 1, memory, wary) - serverValue(state, serverId, extra, memory, wary);
 }
 
+/** A run's worth at most this over the click's price is no gain (rounding in the walk's sums): reader 1's rule (runner/read.ts), and the run an answer begins (prompts.ts scoreOutcome, R-D 3a c4). */
+export const NOTHING = 1e-9;
+
 export interface RunOptions {
   bonusCredits?: number;
   extraAccesses?: number;
@@ -1661,7 +1664,7 @@ export interface RunOptions {
   breachAs?: string;
   /** S-Dobrado: the first ice encountered is bypassed (plan.bypass). */
   bypassFirst?: boolean;
-  /** Alarm Clock's run: the first ice encountered can be bypassed for 2 clicks (plan.bypass). */
+  /** Alarm Clock's run under way (bypassesAhead, from the run's effects): the first ice encountered can be bypassed for 2 clicks (plan.bypass). Never planned (R-D 3a c4). */
   alarmClock?: boolean;
   /** Window of Opportunity: a rezzed ice is derezzed as the run begins (plan.bypass). */
   derezOne?: boolean;
