@@ -1,5 +1,5 @@
 import { GameState } from '../../core';
-import { cardRate, CLICK, pointGain } from '../valueModel';
+import { cardRate, CLICK, flatlineWorth, pointGain } from '../valueModel';
 import { accessWorth, coreDamageWorth, coreSlotWorth, counterWorthOf, damageWorth, lock, PACE, perTurn, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
@@ -14,6 +14,17 @@ import { CardAI, TagUse } from './types';
 
 /** One core damage to the Runner: the card it discards and the hand slot it takes for the rest of the game (rule 5.5.3b). */
 const coreHit = (state: GameState): number => damageWorth(state, 1) + coreDamageWorth(state);
+
+/** Superdeep Borehole's hosted counter (the engine's token name) and the counters its rez loads. */
+const BOREHOLE_BP = 'bad-publicity';
+const BOREHOLE_LOAD = 6;
+/**
+ * Share of a Borehole's game end kept for each Corp turn still to come before it empties: the Runner gets a turn to
+ * trash it before each (a rough guess, new-set rule). With 1 counter left the next Corp turn empties it: the whole game end.
+ */
+const BOREHOLE_TURN_KEPT = 0.75;
+/** Superdeep Borehole's worth with `left` counters: the game end, less a share for each turn the Runner has to trash it. */
+const boreholeWorth = (state: GameState, left: number): number => flatlineWorth(state) * BOREHOLE_TURN_KEPT ** Math.max(0, left - 1);
 
 /** Hypoxia's tag use (F119): "Play only if the Runner is tagged. Do 1 core damage. The Runner gets -1 allotted click for
  * their next turn." (the click is no kind yet). */
@@ -326,13 +337,16 @@ export const PARHELION: Record<string, CardAI> = {
     // 2 meat damage the first time each turn the Runner trashes a Corp card, itself included: a tax on trashing
     corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, 0.6 * damageWorth(state, 2) + 1 - cost) }),
   },
-  // Superdeep Borehole
+  // Superdeep Borehole: "When you rez this asset, load 6 bad publicity counters onto it. When it is empty, you win the
+  // game. When your turn begins, take 1 bad publicity from this asset." Priced as the game end (flatlineWorth, the
+  // registry's owner) by the counters left (Corp review R1, 2026-12-02): rezzed, from its own counters (`spent`, read by
+  // the Runner's trash price through corpCardValue); unrezzed and at the rez, at the 6 it loads
   '33123': {
     synergy: {},
     value: { keep: 4 },
-    // The game won six turns after its rez unless the Runner pays 6 to trash it, a bad publicity a turn on the way: at
-    // least the trash the Runner must pay, a rough 8 rezzed
-    corp: (_state, _code, { cost }) => ({ keep: Math.max(0.3, 8 - cost) }),
+    corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, boreholeWorth(state, BOREHOLE_LOAD) - cost) }),
+    rezzed: (state, _card, rezCost) => boreholeWorth(state, BOREHOLE_LOAD) - rezCost,
+    spent: (state, _viewer, card) => boreholeWorth(state, card.tokens[BOREHOLE_BP] ?? BOREHOLE_LOAD),
   },
   // Anvil
   '33124': { synergy: { gives: { ice: 1, econ: 0.5, denial: 1 } } },
