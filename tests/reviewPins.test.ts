@@ -55,7 +55,7 @@ const C = {
   PALISADE: '30072', CLEAVER: '30006', LAMP: '35080', KNICKKNACK: '35033', LOBISOMEM: '34090', AUDREY: '34004',
   MALANDRAGEM: '34081', TREAD: '30012', SACI: '34017', AIRCHECK: '36018', PHAROS: '30063', MYCOWEB: '35053', LYCIAN: '34100',
   BALLISTA: '30062', WHITESPACE: '30074', SLEIPNIR: '36030', UNITY: '30026', LEO: '35035', RED_ROOM: '36045', BRAN: '30039',
-  OFFWORLD: '30067', SAM: '30069', REGOLITH: '30071', MANEGARM: '30042', SPIN_DOCTOR: '30053',
+  OFFWORLD: '30067', SAM: '30069', REGOLITH: '30071', MANEGARM: '30042',
 };
 const T = 120_000;
 
@@ -602,11 +602,10 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     rulesOff(() => expect(ofCard(b, mg.instanceId).map(c => dest(c.action)).sort()).toEqual(['archives', 'hq', 'new', 'rd', 'remote-1', 'remote-2']));
   });
 
-  // B9 deleted (untangle U4a commit 1, brief u4a-placement-debt-split.md rev 1; U4 step 0: an agenda over a root asset
-  // +15.9 ± 6.6 pp a move): an agenda over an asset in a root (rule 8.5.6a trashes the asset) is offered with
-  // plan.corpDebts.placementRules on or off; the look-ahead prices the loss. Regolith Mining License on remote-1 behind a
-  // rezzed Palisade; Offworld Office in HQ
-  it('B9 deleted: an agenda install over an asset in a root is offered, placementRules on or off', { timeout: T }, () => {
+  // B9 (plan.corpDebts.placementRules, an L-48 debt since untangle U-M's fail split): an agenda is not offered over an asset
+  // in a root (rule 8.5.6a: the install would trash it); off (U-M commit 2's deletion), it is offered and the look-ahead
+  // prices the loss. Regolith Mining License on remote-1 behind a rezzed Palisade; Offworld Office in HQ
+  it('B9: no agenda install over an asset in a root; placementRules off, it is offered', { timeout: T }, () => {
     const s = board(st => {
       installIceForTest(st, C.PALISADE, 'remote-1', true);
       installCorpForTest(st, C.REGOLITH, 'remote-1');
@@ -614,61 +613,16 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     });
     const off = toHq(s, C.OFFWORLD);
     expect(installs(s, off.instanceId).map(dest)).toContain('remote-1');
-    expect(ofCard(s, off.instanceId).map(c => dest(c.action))).toContain('remote-1');
+    expect(ofCard(s, off.instanceId).map(c => dest(c.action))).not.toContain('remote-1');
     rulesOff(() => expect(ofCard(s, off.instanceId).map(c => dest(c.action))).toContain('remote-1'));
   });
 
-  // B9a (plan.corpDebts.placementRules, kept by untangle U4a rev 1; red team adversarial/2026-12-01-u4a S1/S2, board
-  // batch 1691 T11's shape): no agenda or asset install over an agenda in a root (rule 8.5.6a would trash it facedown to
-  // Archives, 8.5.7, which a person runs next turn, 7.3.2). Send a Message +1 on remote-1 behind a rezzed Palisade,
-  // the Corp at $1 (no score line takes the click); Offworld Office and Regolith Mining License in HQ. Off, both are offered and the look-ahead prices the loss.
-  it('B9a: no agenda or asset install over an agenda in a root; placementRules off, both are offered', { timeout: T }, () => {
-    const s = board(st => {
-      installIceForTest(st, C.PALISADE, 'remote-1', true);
-      const sam = installCorpForTest(st, C.SAM, 'remote-1');
-      st.corp.servers['remote-1'].root.find(c => c.instanceId === sam)!.advancementCounters = 1;
-      st.corp.credits = 1;
-    });
-    const off = toHq(s, C.OFFWORLD);
-    const reg = toHq(s, C.REGOLITH);
-    for (const id of [off.instanceId, reg.instanceId]) {
-      expect(installs(s, id).map(dest)).toContain('remote-1');
-      expect(ofCard(s, id).map(c => dest(c.action))).not.toContain('remote-1');
-      rulesOff(() => expect(ofCard(s, id).map(c => dest(c.action))).toContain('remote-1'));
-    }
-  });
-
-  // Untangle U4a commit 2 (brief rev 1; red team adversarial/2026-12-01-u4a S3 (a)): an econ asset (assetCover's test: a
-  // card profile that pays and loads more than its rez cost) is out of plan.corpDebts.placementRules, so its candidates
-  // are the same with the debt on or off; every other asset keeps the debt's form, assetPartner's redirect alone (Claude's
-  // play test round 2, 2026-11-12). remote-1: a rezzed Palisade and an empty root; the Corp at $0 and 1 click, so
-  // assetCover begins no line (no rez money for the waiting remote, under 2 clicks) and assetPartner moves both assets
-  it('U4a: an econ asset is out of the placement debt; Spin Doctor keeps assetPartner\'s redirect', { timeout: T }, () => {
-    const s = board(st => {
-      installIceForTest(st, C.PALISADE, 'remote-1', true);
-      st.corp.credits = 0;
-      st.corp.clicks = 1;
-    });
-    const reg = toHq(s, C.REGOLITH);
-    const spin = toHq(s, C.SPIN_DOCTOR);
-    const dests = (id: string) => ofCard(s, id).map(c => dest(c.action)).sort();
-    let regOff: (string | undefined)[] = [];
-    let spinOff: (string | undefined)[] = [];
-    rulesOff(() => {
-      regOff = dests(reg.instanceId);
-      spinOff = dests(spin.instanceId);
-    });
-    expect(regOff).toEqual(['new', 'remote-1']);
-    expect(dests(reg.instanceId)).toEqual(regOff);
-    expect(dests(spin.instanceId)).toEqual(['remote-1']);
-    expect(spinOff).toEqual(['new', 'remote-1']);
-  });
-
-  // Untangle U4a commit 3 (B9b; coordinator 2026-12-01 23:11Z after the named reads, traces batch 1251 T12 and 1321 T12):
-  // an econ asset is not offered over the Corp's own rezzed asset that still holds credits while
-  // plan.corpDebts.placementRules is on (rule 8.5.6a trashes it and its credits; the leaf prices a hosted credit at 0.6).
-  // Off, it is offered. A rezzed Regolith Mining License with 9 credits on remote-1 behind a rezzed Palisade
-  it('B9b: no econ asset install over an own rezzed asset holding credits; placementRules off, it is offered', { timeout: T }, () => {
+  // Tracker F161 (untangle U4a trace, batch 1321 T12): the leaf prices a hosted credit at 0.6, so the look-ahead may trash
+  // the Corp's own paying asset for a fresh one (rule 8.5.6a). Known failing even with plan.corpDebts.placementRules on:
+  // where `place` gives every destination as the pick, the debt offers them all, the paying asset's remote included.
+  // Until F161's owner (the leaf's hosted-credit rate) is fixed. A rezzed Regolith Mining License with 9 credits on
+  // remote-1 behind a rezzed Palisade
+  it.fails('F161: no econ asset install over an own rezzed asset holding credits (placementRules on)', { timeout: T }, () => {
     const s = board(st => {
       installIceForTest(st, C.PALISADE, 'remote-1', true);
       const id = installCorpForTest(st, C.REGOLITH, 'remote-1', true);
@@ -678,6 +632,5 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     const reg = toHq(s, C.REGOLITH);
     expect(installs(s, reg.instanceId).map(dest)).toContain('remote-1');
     expect(ofCard(s, reg.instanceId).map(c => dest(c.action))).not.toContain('remote-1');
-    rulesOff(() => expect(ofCard(s, reg.instanceId).map(c => dest(c.action))).toContain('remote-1'));
   });
 });

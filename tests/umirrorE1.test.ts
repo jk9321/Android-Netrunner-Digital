@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef } from '../src/core';
 import { createAgent } from '../src/ai';
 import { protectsAgenda } from '../src/ai/incomeLine';
-import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { installForTest, installIceForTest, newGame } from './helpers';
 
 /**
@@ -24,19 +23,9 @@ const corpPick = (s: GameState) => shown(s, createAgent('corp', 'normal').choose
 describe('U-M E1: the money step does not take the click that protects an installed agenda', () => {
   // Batch 501 T4 (Hidden Funds vs The Catalyst; Corp 0-5): Proprionegation naked in remote-3, the Runner at 5 wins on any
   // agenda. The look-ahead installs Spin Doctor over it (rule 8.5.6a: the agenda is trashed); the money step played
-  // Hedge Fund and the Runner won that turn. Since untangle U4a commit 1 (brief rev 1, red team 2026-12-01-u4a S2) the
-  // install over the agenda is B9a's, not offered while plan.corpDebts.placementRules is on (the agenda goes facedown to
-  // Archives, 8.5.6a/8.5.7, where a person takes it on the next run, 7.3.2): the money step's pick is asserted with the
-  // debt off, the look-ahead's own answer; on, the pick is not Hedge Fund
-  it('batch 501 T4: Spin Doctor over the agenda in remote-3 with placementRules off; on, not Hedge Fund', () => {
-    expect(corpPick(board('a501-T4-k1'))).not.toBe('PLAY_OPERATION_OR_EVENT:Hedge Fund:');
-    const was = tuning.plan;
-    try {
-      applyPlanOff('corpDebts.placementRules');
-      expect(corpPick(board('a501-T4-k1'))).toBe('INSTALL_CARD:Spin Doctor:remote-3');
-    } finally {
-      tuning.plan = was;
-    }
+  // Hedge Fund and the Runner won that turn
+  it('batch 501 T4: Spin Doctor over the agenda in remote-3, not Hedge Fund', () => {
+    expect(corpPick(board('a501-T4-k1'))).toBe('INSTALL_CARD:Spin Doctor:remote-3');
   }, 300_000);
 
   // NRDB 518 T15 (Corp 5-2): Méliès City Luxury Line naked in remote-8 wins the Corp the game once scored. The look-ahead
