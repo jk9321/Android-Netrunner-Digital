@@ -259,9 +259,10 @@ const anvilFlow = prompts({
     const target = installedCorpCards(state).find(c => c.instanceId === a.ids[0] && c.instanceId !== card.instanceId);
     const encounter = state.activeRun?.encounter;
     if (!target || !encounter) return;
+    const name = target.isRezzed ? title(target) : 'an installed card';
     trashInstalledCard(state, target);
     setEncounterFlag(encounter, EncounterFlag.printedUnbreakable);
-    addLog(state, 'corp', `Corp trashed ${target.isRezzed ? title(target) : 'an installed card'}: Anvil's printed subroutines cannot be broken this encounter.`);
+    addLog(state, 'corp', `Corp trashed ${name}: Anvil's printed subroutines cannot be broken this encounter.`);
   }),
   own: cards(({ state }, a) => {
     const card = installedRunnerCards(state).find(c => c.instanceId === a.ids[0]);
