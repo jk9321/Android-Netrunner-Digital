@@ -13,6 +13,7 @@ import { registerGathering } from '../walk/gathering';
 import { serverApproachTolls } from '../walk/tolls';
 import { runCreditKind } from '../walk/runCredits';
 import type { BypassCard, Lender, LineStep, Reading, RigFacts, RunBegin, SearchIce, SearchTarget, WalkBoard, WalkIce, WalkPlan, WalkState, WalkTarget } from '../walk/traversal';
+import { RunFlag, runFlag, runFlagOf } from '../../core/engine/flags';
 // The walk's state and search types, its lender rule and searchTarget moved to src/ai/walk/traversal.ts (R-C1 W1 commit 0);
 // re-exported, so this module's readers (tests/holdWalkReference.test.ts, the scripts that import corp/hold by name) are unchanged
 export { lends, searchTarget };
@@ -276,7 +277,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
   // The Corp's identity: what ice of some subtypes gains when it is rezzed during a run (Thunderbolt Armaments)
   const anyIce = CARDS[state.corp.identity?.cardCode]?.holdFacts?.rezDuringRun?.anyIce;
   // The run under way locks the Runner's pool (Aircheck), for this run only
-  const locked = !start.runnerTurn && !!state.activeRun?.poolLocked;
+  const locked = !start.runnerTurn && runFlag(state, RunFlag.poolLocked) > 0;
   return ice.map(c => {
     const rezzed = c.isRezzed && !start.derezzed.has(c.instanceId);
     const choices = rezzed ? undefined : CARDS[c.cardCode]?.holdFacts?.rezChoosesSubtypes;
@@ -546,7 +547,7 @@ function runCredits(state: GameState, start: WalkStart): { hosted: number; steal
   const run = state.activeRun;
   if (run && !start.runnerTurn) {
     const stealth = stealthCredits(state);
-    const pool = run.poolLocked ? 0 : state.runner.credits;
+    const pool = runFlagOf(run, RunFlag.poolLocked) > 0 ? 0 : state.runner.credits;
     return { hosted: availableCredits(state, 'runner') - pool - run.bonusCredits - (run.badPublicityCredits ?? 0) - stealth, stealth };
   }
   const sum = (kind: 'hosted' | 'stealth') => start.rig.filter(c => runCreditKind(c) === kind).reduce((n, c) => n + counters(c, 'credit'), 0);
@@ -1101,7 +1102,7 @@ function runQuestion(state: GameState, server: string, opts: HoldOptions): RunQu
   // wins, 1.2.2) neither can be spent, as the engine spends none (spendablePool) and runCredits counts none
   // (audit AI-RUN-POOL-LOCKED). The hosted credits that still pay are the first state's.
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
-  const budget = run?.poolLocked ? 0 : state.runner.credits + (state.activePlayer === 'runner' ? rig.reduce((n, c) => n + counterCredits(c), 0) : 0);
+  const budget = runFlagOf(run, RunFlag.poolLocked) > 0 ? 0 : state.runner.credits + (state.activePlayer === 'runner' ? rig.reduce((n, c) => n + counterCredits(c), 0) : 0);
   // The approach tolls still ahead (6.9.4g): with one, a run with no position (no ice, 6.9.1; the server's approach not
   // yet made, 6.9.4f, or its toll's prompt open) is asked from past the last ice, so the walk reaches the toll
   const tolls = run && sv ? serverTolls(state, server, true) : [];

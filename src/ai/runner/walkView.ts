@@ -27,6 +27,7 @@ import { runFirstIceUses } from '../runs';
 import { searchIce } from '../walk/traversal';
 import { corpCanRez } from './walkWorth';
 import type { SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkIce, WalkState } from '../walk/traversal';
+import { RunFlag, runFlagOf } from '../../core/engine/flags';
 
 /** Where the question starts: the run's start (planning, 6.9.1), or the live run's position (S6): at an ice, in a Movement
  * Phase, or at the server with its approach under way (6.9.4e-g, past the jack-out window: no jack-out, F2). */
@@ -194,7 +195,7 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   const asMet = (w: WalkIce, i: number): SearchIce => searchIce({ ...w, ...(fits ? { fits: fits[i] } : {}), ...(w.rezzed ? {} : { corpMay: true, rezCost: w.rezCost + tax }) });
   const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? asMet(w, i) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}) };
   const run = state.activeRun;
-  const locked = planning ? !!options.poolLocked : !!run?.poolLocked;
+  const locked = planning ? !!options.poolLocked : runFlagOf(run, RunFlag.poolLocked) > 0;
   const clicks = planning ? Math.max(0, state.runner.clicks - 1) : state.runner.clicks;
   const first = gathering.firstState(state, start, clicks, state.corp.credits);
   // The fund (10.6.3a): bad publicity plus a run event's bonus as the run begins; on a run under way, what is left of it

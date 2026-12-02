@@ -23,6 +23,7 @@ import type { TollFacts } from '../cards/types';
 import { simulate } from '../prompts';
 import { breakPlans, onlyEndsTheRun, subroutineFacts } from '../runs';
 import type { LineStep, WalkPlan } from '../walk/traversal';
+import { EncounterFlag, encounterFlag } from '../../core/engine/flags';
 
 /** What the translator reads of one ask: the line from where the run stands, the rig by the walk's index, the plans. */
 export interface LineAt {
@@ -227,7 +228,7 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
   const encounter = state.activeRun!.encounter!;
   // Banner's use: this encounter's subroutines cannot end the run, so an "End the run." it was used for is dealt with
   const labels = iceSubroutines(state, ice).map(x => x.label.trim());
-  const open = s.broken.filter(i => !encounter.broken[i] && !(encounter.cannotEndRun && onlyEndsTheRun(labels[i] ?? '')));
+  const open = s.broken.filter(i => !encounter.broken[i] && !(encounterFlag(encounter, EncounterFlag.cannotEndRun) > 0 && onlyEndsTheRun(labels[i] ?? '')));
   const only = (action: GameAction | undefined) => action && { action };
   if (!open.length) return only(legal.find(a => a.type === 'CONTINUE_RUN'));
   if (s.botulus > 0) {

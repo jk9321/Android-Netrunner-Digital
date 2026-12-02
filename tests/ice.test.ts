@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { cardDef, executeAction, getLegalActions, IllegalActionError, GameState, GameAction, isLegalAction } from '../src/core';
 import { breakerStrength, iceStrength } from '../src/core/engine/ice';
 import { answer, cont, keepGoing, step, giveCard, installForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, startRunnerTurn, toCorp } from './helpers';
+import { RunFlag, runFlag } from '../src/core/engine/flags';
 
 const ICE = {
   ansel: '30038', bran: '30039', diviner: '30046', karuna: '30047', funhouse: '30054', ping: '30055',
@@ -359,7 +360,7 @@ describe('Subroutine effects', () => {
     s = answer(s, { kind: 'effect_cards', cardInstanceIds: [cleaver] });
     expect(s.runner.rig.programs).toHaveLength(0);
     s = answer(s, { kind: 'effect_cards', cardInstanceIds: [] }); // decline install
-    expect(s.activeRun?.cannotStealOrTrash).toBe(true);
+    expect(runFlag(s, RunFlag.cannotStealOrTrash)).toBe(1);
     s = cont(s); // breach
     expect(s.runner.scoreArea).toHaveLength(0);
     expect(s.corp.servers['remote-9'].root.map(c => c.instanceId)).toEqual([agenda]);

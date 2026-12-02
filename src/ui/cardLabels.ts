@@ -1,6 +1,7 @@
 import { CardDefinition, CardInstance, FactionCode } from '../core/types/card';
 import { GameState } from '../core/types/state';
 import { findCardAnywhere } from '../core';
+import { RunFlag, runFlagOf } from '../core/engine/flags';
 
 export const FACTION_LABEL: Record<FactionCode, string> = {
   'haas-bioroid': 'Haas-Bioroid', jinteki: 'Jinteki', nbn: 'NBN', 'weyland-consortium': 'Weyland',
@@ -78,7 +79,7 @@ export function runDestinationLabel(state: GameState, opts?: { compact?: boolean
   if (!run) return '';
   const raw = state.corp.servers[run.server]?.name ?? run.server;
   const name = opts?.compact ? raw.replace('Remote Server', 'Remote') : raw;
-  if (run.redirectToHq && run.server === 'archives') return `${name} → HQ`;
-  if (run.bakerRedirect && run.server === 'archives') return opts?.compact ? `${name} → HQ/R&D?` : `${name} → HQ / R&D?`;
+  if (runFlagOf(run, RunFlag.redirectToHq) > 0 && run.server === 'archives') return `${name} → HQ`;
+  if (runFlagOf(run, RunFlag.bakerRedirect) > 0 && run.server === 'archives') return opts?.compact ? `${name} → HQ/R&D?` : `${name} → HQ / R&D?`;
   return name;
 }

@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef, findCardAnywhere, getCardScript, getLegalActions, isLegalAction } from '../../core';
+import { CardInstance, GameAction, GameState, RunState, ServerState, activePrompt, cardDef, findCardAnywhere, getCardScript, getLegalActions, isLegalAction } from '../../core';
 import { iceScript } from '../../core/engine/ice';
 import { runDestination } from '../../core/engine/priority';
 import { BLOCK, accessTrap, iceCost, iceCreditNeed, isTrap, subroutineFacts, tagCost } from '../runs';
@@ -15,6 +15,7 @@ import { answerPrompt, simulate } from '../prompts';
 import { plan, pricing, valueSet, withPricing } from '../pricing';
 import { CARD_PROFILES, ECON_SCALE } from '../cardProfiles';
 import { isEconAsset, upgradeValue } from '../cardValues';
+import { clearRunFlag, RunFlag } from '../../core/engine/flags';
 
 const type = (card: CardInstance) => cardDef(card).type_code;
 // A subroutine that can end the run, read from its facts (R-C1 S, with the Corp side's OK; the old /end the run/ text
@@ -313,7 +314,10 @@ function leoGain(state: GameState, action: GameAction, synergy: boolean): number
  * perfectRecallTarget, the only reads or writes of a card's run flag on the stoppers' path: the flags change edits these. */
 function redirectMade(state: GameState, to: string): GameState {
   const run = state.activeRun!;
-  return to === run.server ? state : { ...state, activeRun: { ...run, server: to, redirectToHq: false } };
+  if (to === run.server) return state;
+  const copy: RunState = { ...run, server: to };
+  clearRunFlag(copy, RunFlag.redirectToHq); // copy-on-write: the original run's flags are untouched
+  return { ...state, activeRun: copy };
 }
 
 /** An asset whose whole worth is what it does when rezzed (Spin Doctor), not a money asset that pays out. */

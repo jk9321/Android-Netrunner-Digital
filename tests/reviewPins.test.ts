@@ -34,6 +34,7 @@ import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { inDecision } from '../src/ai/handValues';
 import { oracleGetsIn } from '../scripts/stage-d/hold-oracle';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, setIdentity, startRunnerTurn } from './helpers';
+import { RunFlag, runFlag } from '../src/core/engine/flags';
 
 /**
  * Every rest-of-turn keep spendsKept asks (rezMoney with `restOfTurn`) is recorded with the Runner's credits it was
@@ -243,13 +244,13 @@ describe('bundle H: the hold count\'s inputs (known-failing until the bundle H f
   const nextTurnCosts = (s: GameState) => inCorp(s, () => [serverHold(s, 'rd', { when: 'runnerTurn', corpCredits: Infinity }).rezCost, rezMoney(s).keep]);
   it("run-turn rez cost: during Tread Lightly's run, next turn's R&D rez cost and keep are the board's after the run (3, 3)", { timeout: T }, () => {
     const s = treadRun(true);
-    expect(s.activeRun?.iceRezCostIncrease).toBe(3);
+    expect(runFlag(s, RunFlag.iceRezCostIncrease)).toBe(3);
     expect(nextTurnCosts({ ...s, activeRun: null })).toEqual([3, 3]);
     expect(nextTurnCosts(s)).toEqual([3, 3]);
   });
   it('run-turn rez cost mirror: during a plain run they are 3 and 3, as after it', { timeout: T }, () => {
     const s = treadRun(false);
-    expect(s.activeRun?.iceRezCostIncrease).toBe(0);
+    expect(runFlag(s, RunFlag.iceRezCostIncrease)).toBe(0);
     expect(nextTurnCosts(s)).toEqual([3, 3]);
     expect(nextTurnCosts({ ...s, activeRun: null })).toEqual([3, 3]);
   });
@@ -276,7 +277,7 @@ describe('bundle H: the hold count\'s inputs (known-failing until the bundle H f
     startRunnerTurn(s0);
     const id = giveCard(s0, 'runner', C.AIRCHECK);
     const s = choose(executeAction(s0, { type: 'PLAY_OPERATION_OR_EVENT', player: 'runner', cardInstanceId: id }), 'hq');
-    expect([s.activeRun?.phase, s.activeRun?.poolLocked, s.runner.credits]).toEqual(['approach_ice', true, 0]);
+    expect([s.activeRun?.phase, runFlag(s, RunFlag.poolLocked), s.runner.credits]).toEqual(['approach_ice', 1, 0]);
     return { s, pharos };
   };
   const thisRunWith = (s: GameState, rez: string) => inCorp(s, () => serverHold(s, 'hq', { when: 'thisRun', mustRez: [rez], further: false }));

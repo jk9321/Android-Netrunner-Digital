@@ -8,6 +8,7 @@ When (Jeff 2026-11-22, replaces "alongside tuning"): after the Runner rework, SE
 
 ### RULE-SET-STEP-0
 0. Once, before the first new set (Jeff 2026-11-22): generic run/turn flags. Card-specific fields on RunState/CardScript (`meliesServer`, `shredArmed`, `redirectToHq`, ...) move to keyed flags/modifiers (`TurnFlag`, `CardModifiers`); new cards add keys, not fields. FULL review tier (engine). Card facts in one place is the Runner rework's stage R-A.
+   Done 2026-12-02 (branch ai-set-prep-run-turn-flags): a run or encounter switch or counter is a key in `RunFlag` / `EncounterFlag` (`src/core/engine/flags.ts`: `runFlag`, `runFlagOf`, `setRunFlag` (1 for a switch), `clearRunFlag` (deletes)); a secret Corp choice is a key in `CorpSecrets` with a rule in `CORP_SECRETS` (`src/core/view.ts`) and in `scripts/leak-check.ts`; a "shuffle into R&D/stack" question states `ShuffleIntent` on `cardsQuestion`. An old saved state reaches the new shape through `migrateState` (`src/core/migrateState.ts`): a new key that replaces an old field adds a line there. CardScript fields stayed (red team: they don't ripple into state, view or saves).
 
 ### RULE-SET-STEP-1
 1. Pull card data and image links from NetrunnerDB.

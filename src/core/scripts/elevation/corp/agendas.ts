@@ -239,7 +239,7 @@ export const nextBigThing: CardScript = {
         const { state } = ctx;
         drawForEffect(state, 'corp', 4, 'Next Big Thing');
         if (state.winner || state.corp.hq.length === 0) return;
-        nextBigThingFlow.ask(ctx, 'shuffle', cardsQuestion('corp', 'Next Big Thing: shuffle any number of cards from HQ into R&D.', ids(state.corp.hq), 0, state.corp.hq.length));
+        nextBigThingFlow.ask(ctx, 'shuffle', cardsQuestion('corp', 'Next Big Thing: shuffle any number of cards from HQ into R&D.', ids(state.corp.hq), 0, state.corp.hq.length, { to: 'rd', from: 'hq' }));
       },
     },
   ],

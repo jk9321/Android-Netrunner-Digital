@@ -69,6 +69,7 @@ function prompt(p: MyPromptView): Prompt {
     cardCode: p.source?.cardCode ?? '',
     instanceId: p.source?.instanceId ?? '',
     step: p.source?.step ?? '',
+    ...(p.source?.shuffle && { shuffle: { ...p.source.shuffle } }),
     // The view sends only what the table needs of the engine's data (view.ts MyPromptView)
     ...(p.installs && { data: { install: true, ...(p.installCardId !== undefined && { cardId: p.installCardId }) } }),
   });
@@ -106,7 +107,6 @@ function run(v: RunView): RunState {
     ...(e.grantedSubs && { grantedSubs: e.grantedSubs.map(g => ({ ...g })) }),
     ...(e.fullyBroken !== undefined && { fullyBroken: e.fullyBroken }),
     ...(e.brokenBy && { brokenBy: { ...e.brokenBy } }),
-    ...(e.cannotEndRun !== undefined && { cannotEndRun: e.cannotEndRun }),
     ...(e.flags && { flags: { ...e.flags } }),
   };
   const { accessQueueCount, breach, encounter: _e, ...rest } = v;
@@ -176,7 +176,7 @@ export function stateFromView(view: GameView): GameState {
     servers,
     remoteCounter: vc.remoteCounter,
     ...(vc.bonusClicksNextTurn !== undefined && { bonusClicksNextTurn: vc.bonusClicksNextTurn }),
-    ...(vc.meliesServer && { meliesServer: vc.meliesServer }),
+    ...(vc.secrets && { secrets: { ...vc.secrets } }),
     ...(vc.hq.known.length > 0 && { knownToRunner: vc.hq.known.map((code, i) => ({ id: `known-hq-${i}`, code })) }),
     ...(vc.rd.known?.length && {
       rdKnownToRunner: vc.rd.known.map((k, i) => ({ id: `known-rd-${i}`, code: k.code, lo: k.lo, hi: k.hi, ...(k.left && { left: k.left }) })),

@@ -7,6 +7,7 @@ import { fireTrigger } from './triggers';
 import { findCardAnywhere } from './helpers';
 import { pushPrompt } from './prompts';
 import { closeRunWindows } from './priority';
+import { clearRunFlag, EncounterFlag, encounterFlag, RunFlag, runFlagOf } from './flags';
 
 /** The step of the engine's Shred question to the Corp (asked as the run would end); Shred's script answers it. */
 export const SHRED_STEP = 'shred';
@@ -42,7 +43,7 @@ export function endRun(state: GameState): void {
       server: run.server,
       successful: run.isSuccessful,
       accessedCount: run.accessedCount,
-      stoleAgenda: run.stoleAgenda,
+      stoleAgenda: runFlagOf(run, RunFlag.stoleAgenda) > 0,
     },
     persistent
   );
@@ -61,12 +62,12 @@ export function endTheRun(state: GameState): void {
   if (!run) return;
   // Banner: subroutines on this ice cannot end the run this encounter. The "cannot" wins (rules 1.2.2), so the run
   // never would end and Shred (which acts "the first time the Corp would end that run") neither asks nor is used up
-  if (run.encounter?.cannotEndRun && run.encounter.resolvingIndex !== null) {
+  if (encounterFlag(run.encounter, EncounterFlag.cannotEndRun) > 0 && run.encounter!.resolvingIndex !== null) {
     addLog(state, 'runner', 'The subroutine cannot end the run this encounter.');
     return;
   }
-  if (run.shredArmed) {
-    run.shredArmed = false;
+  if (runFlagOf(run, RunFlag.shredArmed) > 0) {
+    clearRunFlag(run, RunFlag.shredArmed);
     const x = state.corp.servers[run.server]?.root.length ?? 0;
     if (state.corp.hq.length >= x) {
       const shred = run.runEffects.find(r => r.cardCode === SHRED);

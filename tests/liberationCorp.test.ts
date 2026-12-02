@@ -3,6 +3,7 @@ import { activePrompt, createCardInstance, executeAction, findCardAnywhere, Game
 import { rezCost } from '../src/core/engine/cardEffects';
 import { breakerStrength, iceSubroutines, markSubroutinesBroken } from '../src/core/engine/ice';
 import { answer, cont, giveCard, installCorpForTest, installIceForTest, installProgramForTest, keepGoing, newGame, passTurn, play, rezForTest, run, runnerInstall, scoreForTest, setIdentity, startRunnerTurn, useAbility, toCorp, withPriority } from './helpers';
+import { RunFlag, runFlag } from '../src/core/engine/flags';
 
 const L = {
   salvo: '34031', stegodon: '34032', wageWorkers: '34033', ablative: '34034', jaguarundi: '34035', mic: '34036',
@@ -924,7 +925,7 @@ describe('Rebellion Without Rehearsal: Jinteki', () => {
     s = pick(s, [pal]);
     s = choose(s, 'rd');
     expect(s.corp.servers.rd.ice.map(c => c.instanceId)).toContain(pal);
-    expect(s.activeRun?.iceStrengthBonus).toBe(2);
+    expect(runFlag(s, RunFlag.iceStrengthBonus)).toBe(2);
   });
 
   it('Bring Them Home puts 2 random grip cards on top of the stack and at threat 3 shuffles another in', () => {

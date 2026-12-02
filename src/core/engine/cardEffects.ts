@@ -53,31 +53,10 @@ export const TurnFlag = {
   mandatesPlayed: 'mandates_played',
 } as const;
 
-// --- Run flags ----------------------------------------------------------------------
+// --- Run flags: see flags.ts (re-exported for existing importers) ----------------
 
-/** Keys of RunState.runFlags kept by the engine. */
-export const RunFlag = {
-  /** Encounters with ice so far this run (S-Dobrado, Alarm Clock: "the first time you encounter a piece of ice"). */
-  encounters: 'encounters',
-  /** Subroutines broken this run (Mercury: Chrome Libertador). */
-  subsBroken: 'subs_broken',
-  /** Pieces of ice derezzed this run (Stegodon MK IV). */
-  iceDerezzed: 'ice_derezzed',
-  /** The breach's "whenever you breach" abilities have fired. */
-  breachFired: 'breach_fired',
-} as const;
-
-export function runFlag(state: GameState, key: string): number {
-  return state.activeRun?.runFlags?.[key] ?? 0;
-}
-
-export function bumpRunFlag(state: GameState, key: string, by = 1): number {
-  const run = state.activeRun;
-  if (!run) return 0;
-  run.runFlags ??= {};
-  run.runFlags[key] = (run.runFlags[key] ?? 0) + by;
-  return run.runFlags[key];
-}
+export { RunFlag, runFlag, runFlagOf, bumpRunFlag } from './flags';
+import { bumpRunFlag, RunFlag, runFlagOf } from './flags';
 
 // --- Events fired once settled ---------------------------------------------------------
 
@@ -235,7 +214,7 @@ function runOnlyCredits(state: GameState, side: SideCode): number {
 
 /** The Runner's credit pool, unless they can't spend from it this run (Aircheck). */
 function spendablePool(state: GameState, side: SideCode): number {
-  return side === 'runner' && runnerRun(state, side)?.poolLocked ? 0 : state[side].credits;
+  return side === 'runner' && runFlagOf(runnerRun(state, side), RunFlag.poolLocked) > 0 ? 0 : state[side].credits;
 }
 
 /**
@@ -485,7 +464,7 @@ export function setCreditHold(state: GameState, action: { player: SideCode; card
  * credits are never lost this way (rules 1.13.3). Returns the credits lost.
  */
 export function loseCredits(state: GameState, side: SideCode, amount: number): number {
-  if (side === 'runner' && runnerRun(state, side)?.poolLocked) return 0;
+  if (side === 'runner' && runFlagOf(runnerRun(state, side), RunFlag.poolLocked) > 0) return 0;
   const lost = Math.max(0, Math.min(amount, state[side].credits));
   state[side].credits -= lost;
   return lost;
@@ -541,7 +520,7 @@ export function gainFromCard(state: GameState, side: SideCode, amount: number, s
 export function rezCost(state: GameState, card: CardInstance): number {
   const def = cardDef(card);
   let cost = def.cost || 0;
-  if (def.type_code === 'ice') cost += state.activeRun?.iceRezCostIncrease ?? 0;
+  if (def.type_code === 'ice') cost += runFlagOf(state.activeRun, RunFlag.iceRezCostIncrease);
   for (const c of activeCards(state)) cost += getCardScript(c.cardCode)?.modifiers?.rezCost?.(state, c, card) ?? 0;
   cost += getCardScript(card.cardCode)?.ownRezCostModifier?.(state, card) ?? 0;
   return Math.max(0, cost);

@@ -69,7 +69,7 @@ const sprint: CardScript = {
     if (state.winner) return;
     const count = Math.min(2, state.corp.hq.length);
     if (count > 0) {
-      sprintFlow.cards(ctx, 'shuffle', cardsQuestion('corp', `Sprint: choose ${count} card(s) from HQ to shuffle into R&D.`, state.corp.hq.map(c => c.instanceId), count, count));
+      sprintFlow.cards(ctx, 'shuffle', cardsQuestion('corp', `Sprint: choose ${count} card(s) from HQ to shuffle into R&D.`, state.corp.hq.map(c => c.instanceId), count, count, { to: 'rd', from: 'hq' }));
     }
   },
   ...sprintFlow.script,

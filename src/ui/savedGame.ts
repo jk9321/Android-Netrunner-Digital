@@ -19,7 +19,9 @@ const STORAGE_KEY = 'netrunner.savedGame.v1';
  * older save can't be loaded into. Saves with another version are dropped
  * rather than resumed into a game the new code can't draw.
  */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
+/** Older versions still read: 2 (before the run/turn flags, 2026-12-02) is brought to today's shape when the table opens it (TableCore runs migrateState). */
+const READABLE_VERSIONS = [2, SAVE_VERSION];
 
 export interface GameConfig {
   seed: number;
@@ -61,7 +63,7 @@ function isSavedGame(value: unknown): value is SavedGame {
   const s = value as SavedGame;
   return (
     !!s &&
-    s.version === SAVE_VERSION &&
+    READABLE_VERSIONS.includes(s.version) &&
     !!s.config &&
     Number.isInteger(s.config.seed) &&
     !!s.config.corpDeck &&

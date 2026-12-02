@@ -8,6 +8,7 @@ import { availableCredits, counters, creditSources, installedIce, rezCost } from
 import { playableHostZones, runnerInstallCost } from '../core/engine/actions/install';
 import { playCost } from '../core/engine/actions/play';
 import { findCardAnywhere } from '../core/engine/helpers';
+import { RunFlag, runFlagOf } from '../core/engine/flags';
 
 /** Provides the live GameState to CardView, CardPopout, and ServerColumn without prop-drilling. */
 export const GameStateContext = createContext<GameState | null>(null);
@@ -51,7 +52,7 @@ export function runCreditPools(state: GameState): { runner?: RunPoolBreakdown; c
     if (amt > 0) runnerSources.push({ label: cardDef(src).title, amount: amt });
   }
   const runnerBonus = runnerSources.reduce((n, s) => n + s.amount, 0);
-  const poolLocked = !!run.poolLocked;
+  const poolLocked = runFlagOf(run, RunFlag.poolLocked) > 0;
   const runnerTotal = availableCredits(state, 'runner');
   if (runnerTotal !== state.runner.credits || poolLocked || runnerSources.length > 0) {
     out.runner = {

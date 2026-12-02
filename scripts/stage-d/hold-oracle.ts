@@ -25,6 +25,7 @@
  */
 import { GameAction, GameState, actingSide, activePrompt, executeAction, findCardAnywhere, getCardScript, getLegalActions, rezCostOf } from '../../src/core';
 import { createHash } from 'node:crypto';
+import { RunFlag, runFlagOf } from '../../src/core/engine/flags';
 
 export interface OracleAsk {
   when: 'runnerTurn' | 'thisRun';
@@ -185,7 +186,7 @@ export function oracle(state: GameState, ask: OracleAsk): OracleAnswer {
       const ended = !t.activeRun && !!t.runsThisTurn.at(-1)?.successful && t.runsThisTurn.length === s.runsThisTurn.length;
       // Row 56 fault B: a breach under "cannot steal or trash for the rest of this run" (Ansel 1.0) reaches the server
       // (6.9.5b) but takes nothing the hold question is about: not getting in, as the count's walk has it
-      const barred = !!(t.activeRun ?? run)?.cannotStealOrTrash;
+      const barred = runFlagOf(t.activeRun ?? run, RunFlag.cannotStealOrTrash) > 0;
       const breachedNow = before && (now || ended) && !barred;
       return solve(t, k + (breachedNow ? 1 : 0), seen, depth + 1);
     };

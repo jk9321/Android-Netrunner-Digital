@@ -18,7 +18,7 @@ const MELIES_SERVERS = { hq: 'HQ', rd: 'R&D', archives: 'Archives' } as const;
 
 const meliesFlow = prompts({
   set: choice(({ state }, a) => {
-    state.corp.meliesServer = a.optionId as 'hq' | 'rd' | 'archives';
+    state.corp.secrets = { ...state.corp.secrets, meliesServer: a.optionId as 'hq' | 'rd' | 'archives' };
     state.corp.identity.flipped = false;
     addLog(state, 'corp', 'Corp secretly set their identity (Méliès U).');
   }),
@@ -60,7 +60,7 @@ export const melies: CardScript = {
       const { state } = ctx;
       if (state.corp.identity.flipped || !isCentral(e.server)) return;
       flipIdentity(state, 'corp');
-      const side = state.corp.meliesServer ?? 'hq';
+      const side = state.corp.secrets?.meliesServer ?? 'hq';
       addLog(state, 'corp', `Méliès U was flipped: the ${MELIES_SERVERS[side]} side.`);
       if (side !== e.server || state.corp.rd.length === 0) return;
       const top = state.corp.rd[0];
