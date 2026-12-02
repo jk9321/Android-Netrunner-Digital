@@ -1,0 +1,237 @@
+# U7b fidelity re-read: 370 sources, 1805 self-play windows (1719 judged), 170 human windows, 0 errors
+Tip right 1363 of 1719 (79.29%); parent 1293. Bar: at least step 0's w1 arm, 1,466 of 1,847 (79.37%).
+
+| windows | judged | tip right | parent right | disagree | tip right there | parent right there | z |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| all | 1719 | 1363 | 1293 | 164 | 117 | 47 | 5.47 |
+| pool batch | 1206 | 978 | 934 | 112 | 78 | 34 | 4.16 |
+| pool nrdb | 513 | 385 | 359 | 52 | 39 | 13 | 3.61 |
+| no unrezzed ice further in | 1389 | 1127 | 1056 | 163 | 117 | 46 | 5.56 |
+| unrezzed ice further in | 330 | 236 | 237 | 1 | 0 | 1 | -1.00 |
+| damage | 517 | 433 | 408 | 65 | 45 | 20 | 3.10 |
+| damage, no ice further in | 393 | 336 | 310 | 64 | 45 | 19 | 3.25 |
+| clickBio | 170 | 124 | 105 | 41 | 30 | 11 | 2.97 |
+| clickBio, no ice further in | 145 | 110 | 91 | 41 | 30 | 11 | 2.97 |
+| other | 1032 | 806 | 780 | 58 | 42 | 16 | 3.41 |
+| other, no ice further in | 851 | 681 | 655 | 58 | 42 | 16 | 3.41 |
+
+Debts: the tip's rez line ends with subroutine labels on 245 of 1302 in-scope windows; the judge's rez branch was stopped at the server on 64 of 1805.
+
+## Named traces: Ansel and Flyswatter
+- nrdb:1771 T6 remote-3 Flyswatter (pos 1): tip rez, parent rez; judge rez stopped@1 -12.72 / pass access@-1 -1000
+- batch:2671 T1 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 15.43 / pass access@-1 -7.85
+- nrdb:1881 T18 hq Flyswatter (pos 0): tip rez, parent rez; judge rez access@-1 -20.69 / pass access@-1 -17.25
+- batch:2151 T4 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 19.78 / pass access@-1 -6.27
+- batch:2151 T6 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 39 / pass access@-1 -1.13
+- batch:2861 T1 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 14.63 / pass access@-1 -8.66
+- batch:1151 T6 rd Ansel 1.0 (pos 1, inner): tip pass, parent pass; judge rez access@-1 16.55 / pass access@-1 16.87
+- batch:1151 T13 remote-1 Ansel 1.0 (pos 1): tip rez, parent rez; judge rez access@-1 13.79 / pass access@-1 14.36
+- batch:2971 T6 remote-4 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 23.02 / pass access@-1 3.71
+- nrdb:1141 T1 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 18.36 / pass access@-1 -5.28
+- nrdb:1141 T9 remote-4 Flyswatter (pos 0): tip pass, parent pass; judge rez stopped@0 18.31 / pass access@-1 14.79
+- nrdb:1141 T10 remote-4 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 37.96 / pass stopped@-1 25.22
+- nrdb:1141 T18 remote-4 Ansel 1.0 (pos 2, inner): tip rez, parent rez; judge rez stopped@-1 -44.68 / pass access@-1 -83.78
+- nrdb:1141 T19 rd Ansel 2.0 (pos 1, inner): tip rez, parent rez; judge rez stopped@-1 -44.6 / pass stopped@-1 -15.59
+- nrdb:1001 T5 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 18.17 / pass access@-1 20.1
+- batch:2081 T13 remote-2 Flyswatter (pos 3, inner): tip rez, parent rez; judge rez stopped@3 19.87 / pass access@-1 -37.41
+- nrdb:1251 T1 hq Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 19.14 / pass access@-1 -13.26
+- nrdb:1361 T12 remote-8 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 78.29 / pass access@-1 39.44
+- batch:3121 T8 remote-4 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 19.52 / pass access@-1 -30.43
+- batch:2601 T19 rd Flyswatter (pos 1, inner): tip rez, parent rez; judge rez stopped@1 -20.02 / pass access@-1 -28.56
+- nrdb:1821 T1 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 16.6 / pass access@-1 -9.42
+- batch:2111 T3 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 26.46 / pass access@-1 22.12
+- batch:1231 T3 remote-1 Ansel 1.0 (pos 0): tip rez, parent pass; judge rez stopped@-1 33.83 / pass access@-1 9.1
+- batch:2561 T7 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 8.74 / pass access@-1 -13.6
+- batch:2941 T6 remote-1 Flyswatter (pos 1): tip pass, parent pass; judge rez stopped@1 -19.78 / pass access@-1 -17.62
+- batch:2941 T8 remote-1 Flyswatter (pos 1): tip rez, parent rez; judge rez stopped@1 -4.61 / pass access@-1 -28.41
+- batch:2941 T13 rd Flyswatter (pos 0): tip rez, parent rez; judge rez access@-1 -48.47 / pass access@-1 -56.91
+- nrdb:1081 T12 hq Flyswatter (pos 1): tip pass, parent pass; judge rez access@-1 -7.11 / pass access@-1 -9.03
+- nrdb:1081 T14 hq Flyswatter (pos 1): tip rez, parent rez; judge rez access@-1 -35.28 / pass access@-1 -33.66
+- batch:2041 T11 rd Flyswatter (pos 1, inner): tip pass, parent pass; judge rez access@-1 -31.21 / pass access@-1 -23.95
+- batch:2041 T11 rd Flyswatter (pos 0): tip pass, parent pass; judge rez access@-1 -31.21 / pass access@-1 -23.95
+- batch:2041 T15 rd Flyswatter (pos 1, inner): tip pass, parent pass; judge rez access@-1 -56.38 / pass access@-1 -53.99
+- batch:2041 T15 rd Flyswatter (pos 0): tip pass, parent pass; judge rez access@-1 -56.38 / pass access@-1 -53.99
+- batch:2041 T16 rd Flyswatter (pos 1, inner): tip pass, parent pass; judge rez access@-1 -36.48 / pass access@-1 -35.86
+- batch:2041 T16 rd Flyswatter (pos 0): tip pass, parent pass; judge rez access@-1 -36.48 / pass access@-1 -35.86
+- nrdb:1051 T5 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -4.73 / pass access@-1 -46.96
+- batch:2261 T15 rd Flyswatter (pos 1, inner): tip pass, parent pass; judge rez access@-1 -44.44 / pass access@-1 -43.15
+- batch:2261 T16 rd Flyswatter (pos 1, inner): tip pass, parent pass; judge rez access@-1 -47.92 / pass access@-1 -45.2
+- nrdb:1721 T1 hq Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 8.39 / pass access@-1 -6.1
+- batch:2191 T11 remote-1 Flyswatter (pos 3, inner): tip pass, parent pass; judge rez access@-1 -17.23 / pass access@-1 -18.34
+- batch:2901 T3 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -4.26 / pass access@-1 -6.89
+- batch:2401 T10 remote-1 Flyswatter (pos 2): tip pass, parent rez; judge rez access@-1 -48.54 / pass access@-1 -49.09
+- batch:2401 T12 remote-1 Flyswatter (pos 2): tip pass, parent rez; judge rez access@-1 -52.75 / pass access@-1 -53.75
+- batch:2401 T14 remote-1 Flyswatter (pos 2): tip pass, parent pass; judge rez access@-1 -50.75 / pass access@-1 -47.78
+- batch:2401 T15 remote-1 Flyswatter (pos 2): tip pass, parent pass; judge rez access@-1 -39.95 / pass access@-1 -37.09
+- batch:2401 T18 remote-1 Flyswatter (pos 2): tip rez, parent rez; judge rez access@-1 -28.28 / pass access@-1 -29.18
+- batch:1181 T3 hq Ansel 1.0 (pos 0): tip pass, parent rez; judge rez access@-1 -5.39 / pass access@-1 -12.5
+- batch:1671 T12 remote-7 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 1.04 / pass access@-1 -42.91
+- nrdb:1201 T12 rd Flyswatter (pos 2, inner): tip rez, parent rez; judge rez access@-1 -12.4 / pass access@-1 -7.1
+- batch:2121 T2 hq Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 23.56 / pass access@-1 5.99
+- batch:2121 T4 remote-1 Flyswatter (pos 2, inner): tip rez, parent rez; judge rez stopped@2 29.72 / pass access@-1 -4.46
+- batch:2121 T5 rd Flyswatter (pos 0): tip rez, parent rez; judge rez access@-1 -22 / pass access@-1 -18.39
+- nrdb:1311 T3 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 11.18 / pass access@-1 7.36
+- batch:3151 T9 hq Flyswatter (pos 1, inner): tip rez, parent rez; judge rez stopped@1 -25.79 / pass access@-1 -49.5
+- batch:3151 T10 remote-5 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -41.61 / pass access@-1 -1000
+- batch:2051 T1 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 17.21 / pass access@-1 -7.68
+- batch:2051 T8 remote-1 Flyswatter (pos 3, inner): tip rez, parent rez; judge rez stopped@3 -5.03 / pass access@-1 -77.96
+- batch:2051 T16 remote-4 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@-1 -21.2 / pass stopped@-1 -35.26
+- batch:1131 T14 rd Ansel 1.0 (pos 1): tip pass, parent rez; judge rez access@-1 17.57 / pass access@-1 13.78
+- batch:1131 T15 rd Ansel 1.0 (pos 1): tip pass, parent pass; judge rez access@-1 12.38 / pass access@-1 17.45
+- batch:1131 T16 rd Ansel 1.0 (pos 1): tip pass, parent pass; judge rez access@-1 22.65 / pass access@-1 36.06
+- batch:2571 T8 hq Flyswatter (pos 0): tip rez, parent rez; judge rez access@-1 0.85 / pass access@-1 3.45
+- batch:2951 T10 rd Flyswatter (pos 0): tip rez, parent rez; judge rez access@-1 48 / pass access@-1 51.78
+- nrdb:1101 T2 hq Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -7.67 / pass access@-1 0.29
+- nrdb:1101 T7 remote-1 Flyswatter (pos 2, inner): tip pass, parent pass; judge rez stopped@2 -26.44 / pass stopped@-1 -7.61
+- nrdb:1101 T9 remote-1 Flyswatter (pos 2, inner): tip pass, parent pass; judge rez stopped@2 -8.05 / pass access@-1 -0.86
+- nrdb:1101 T15 remote-1 Flyswatter (pos 3, inner): tip rez, parent rez; judge rez stopped@3 39.95 / pass stopped@0 36.77
+- nrdb:1071 T5 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 15.12 / pass access@-1 -10.64
+- nrdb:1071 T7 rd Flyswatter (pos 0): tip rez, parent rez; judge rez access@-1 13.78 / pass access@-1 16.27
+- nrdb:1321 T6 remote-1 Flyswatter (pos 3, inner): tip rez, parent rez; judge rez stopped@3 25.27 / pass stopped@1 15.67
+- batch:2911 T11 hq Flyswatter (pos 1, inner): tip rez, parent rez; judge rez stopped@1 12.29 / pass access@-1 -34.94
+- batch:1771 T8 remote-4 Flyswatter (pos 0): tip pass, parent pass; judge rez stopped@0 47.84 / pass access@-1 52.5
+- batch:1771 T9 remote-4 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 74.54 / pass access@-1 40.28
+- batch:1771 T12 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 77.86 / pass stopped@-1 68.12
+- batch:3101 T1 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 18.29 / pass access@-1 -5.7
+- nrdb:1851 T4 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -8.46 / pass access@-1 -19.34
+- batch:2131 T8 remote-3 Flyswatter (pos 0): tip rez, parent rez; judge rez access@-1 2.05 / pass access@-1 2.59
+- batch:2841 T6 remote-2 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -34.01 / pass access@-1 -1000
+- batch:1191 T3 remote-2 Ansel 1.0 (pos 0): tip pass, parent pass; judge rez access@-1 1.92 / pass access@-1 -3.13
+- batch:1191 T7 remote-2 Ansel 1.0 (pos 0): tip rez, parent rez; judge rez access@-1 16.19 / pass access@-1 4.55
+- batch:1191 T10 remote-3 Ansel 1.0 (pos 0): tip rez, parent pass; judge rez stopped@-1 60.81 / pass stopped@-1 30.26
+- batch:1681 T8 remote-2 Flyswatter (pos 1): tip rez, parent pass; judge rez stopped@-1 -0.08 / pass stopped@-1 1.78
+- nrdb:1111 T3 remote-3 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 17.35 / pass access@-1 -1.72
+- nrdb:1111 T7 hq Ansel 1.0 (pos 0): tip pass, parent pass; judge rez access@-1 8.26 / pass access@-1 9.08
+- nrdb:1111 T8 hq Ansel 1.0 (pos 0): tip pass, parent pass; judge rez access@-1 6.02 / pass access@-1 9.59
+- nrdb:1111 T9 hq Ansel 1.0 (pos 0): tip pass, parent pass; judge rez access@-1 6.04 / pass access@-1 10.18
+- nrdb:1111 T10 hq Ansel 1.0 (pos 0): tip pass, parent pass; judge rez access@-1 9.31 / pass access@-1 10.47
+- nrdb:1111 T11 remote-3 Flyswatter (pos 2, inner): tip rez, parent rez; judge rez access@-1 8.21 / pass access@-1 0.11
+- nrdb:1111 T11 hq Ansel 1.0 (pos 0): tip pass, parent pass; judge rez access@-1 6.67 / pass access@-1 9.46
+- nrdb:1111 T12 hq Ansel 1.0 (pos 0): tip pass, parent rez; judge rez access@-1 5.41 / pass access@-1 8.74
+- nrdb:1111 T13 hq Ansel 1.0 (pos 0): tip pass, parent rez; judge rez access@-1 5.46 / pass access@-1 6.55
+- nrdb:1111 T15 hq Ansel 1.0 (pos 0): tip pass, parent pass; judge rez access@-1 2.07 / pass access@-1 -20.48
+- nrdb:1111 T16 hq Ansel 1.0 (pos 0): tip pass, parent pass; judge rez access@-1 -33.6 / pass access@-1 -22.79
+- nrdb:1111 T17 hq Ansel 1.0 (pos 0): tip pass, parent rez; judge rez access@-1 -44.4 / pass access@-1 -33.18
+- nrdb:1111 T18 hq Ansel 1.0 (pos 0): tip pass, parent pass; judge rez stopped@-1 -27.94 / pass access@-1 -34.29
+- nrdb:1111 T19 hq Ansel 1.0 (pos 0): tip pass, parent pass; judge rez stopped@-1 -43.52 / pass access@-1 -44.53
+- nrdb:1111 T19 hq Ansel 1.0 (pos 0): tip rez, parent rez; judge rez stopped@-1 -54.22 / pass access@-1 -45.81
+- batch:2061 T3 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 4.58 / pass access@-1 -0.13
+- nrdb:1221 T4 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 15.84 / pass access@-1 1.42
+- nrdb:1331 T5 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 10.31 / pass access@-1 -28.33
+- batch:1721 T4 remote-3 Flyswatter (pos 0): tip pass, parent pass; judge rez access@-1 -7.3 / pass access@-1 -4.13
+- batch:3051 T3 remote-1 Flyswatter (pos 0): tip pass, parent pass; judge rez stopped@0 3.48 / pass access@-1 6.7
+- batch:3051 T6 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 15 / pass access@-1 -18.07
+- batch:1831 T6 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -35.57 / pass access@-1 -40.54
+- batch:2211 T8 remote-1 Flyswatter (pos 1, inner): tip rez, parent rez; judge rez stopped@1 3.64 / pass access@-1 -37.02
+- batch:1251 T6 remote-1 Ansel 1.0 (pos 1): tip rez, parent rez; judge rez jacked@1 69.86 / pass access@-1 -18.54
+- batch:1311 T6 hq Ansel 1.0 (pos 0): tip rez, parent rez; judge rez access@-1 23.58 / pass access@-1 11.83
+- batch:2961 T4 remote-4 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -6.52 / pass access@-1 -44.18
+- nrdb:1121 T3 hq Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 2.7 / pass access@-1 5.18
+- batch:2141 T6 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 24.69 / pass access@-1 20.81
+- nrdb:1341 T4 remote-2 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 21.13 / pass access@-1 -7.74
+- batch:2851 T4 rd Flyswatter (pos 0): tip pass, parent pass; judge rez access@-1 -19.31 / pass access@-1 -17.43
+- batch:2851 T8 rd Flyswatter (pos 0): tip rez, parent rez; judge rez access@-1 -37.19 / pass access@-1 -33.61
+- batch:1781 T4 remote-1 Ansel 1.0 (pos 0): tip rez, parent rez; judge rez stopped@-1 -10.66 / pass access@-1 -28.84
+- batch:1781 T11 remote-1 Ansel 1.0 (pos 0): tip rez, parent rez; judge rez stopped@-1 -57.36 / pass access@-1 -1000
+- batch:3111 T8 hq Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -12.53 / pass access@-1 -13.86
+- nrdb:1891 T4 remote-2 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 23.87 / pass access@-1 22.59
+- batch:2231 T10 remote-5 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -62.3 / pass access@-1 -103.02
+- batch:2071 T6 remote-4 Flyswatter (pos 1, inner): tip rez, parent rez; judge rez access@-1 -1.1 / pass access@-1 -21.56
+- batch:2071 T9 hq Flyswatter (pos 1, inner): tip pass, parent pass; judge rez stopped@1 -4.27 / pass access@-1 -2.42
+- batch:2071 T15 rd Flyswatter (pos 1, inner): tip rez, parent rez; judge rez stopped@1 0.3 / pass access@-1 -29.23
+- batch:1201 T2 rd Ansel 1.0 (pos 0): tip pass, parent rez; judge rez access@-1 -39.57 / pass access@-1 -38.92
+- batch:1201 T3 rd Ansel 1.0 (pos 0): tip pass, parent pass; judge rez access@-1 -58.06 / pass access@-1 -54.97
+- batch:1691 T5 remote-3 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 35.44 / pass access@-1 -3.95
+- batch:1691 T11 remote-4 Ansel 1.0 (pos 0): tip rez, parent pass; judge rez access@-1 82.16 / pass access@-1 51.22
+- nrdb:1351 T1 hq Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 21.28 / pass access@-1 20.46
+- batch:2221 T5 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 26.6 / pass access@-1 4.41
+- batch:3061 T4 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 19.36 / pass access@-1 -5.18
+- batch:1841 T3 remote-4 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 24.96 / pass access@-1 4.53
+- batch:1841 T11 rd Ansel 1.0 (pos 0): tip pass, parent pass; judge rez access@-1 101.14 / pass access@-1 95.94
+- batch:1841 T11 rd Ansel 1.0 (pos 0): tip pass, parent rez; judge rez access@-1 103.32 / pass access@-1 97.7
+- batch:3171 T12 hq Flyswatter (pos 1, inner): tip pass, parent pass; judge rez access@-1 22.17 / pass access@-1 35.36
+- batch:3171 T13 hq Flyswatter (pos 1, inner): tip pass, parent pass; judge rez stopped@0 22.82 / pass stopped@0 31.29
+- batch:3171 T15 hq Flyswatter (pos 1, inner): tip rez, parent rez; judge rez access@-1 -6.63 / pass access@-1 -5.81
+- batch:3171 T15 rd Flyswatter (pos 1, inner): tip rez, parent rez; judge rez access@-1 -25.74 / pass access@-1 -24.69
+- batch:1321 T13 remote-4 Ansel 1.0 (pos 3, inner): tip pass, parent pass; judge rez stopped@1 -0.43 / pass stopped@2 -23.29
+- batch:1321 T14 remote-4 Ansel 1.0 (pos 3, inner): tip pass, parent pass; judge rez access@-1 44.33 / pass access@-1 14.12
+- batch:2921 T3 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 6.83 / pass access@-1 3.72
+- batch:1701 T1 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 14.73 / pass access@-1 -8.46
+- batch:1701 T8 rd Ansel 1.0 (pos 0): tip rez, parent rez; judge rez access@-1 25.74 / pass access@-1 20.62
+- nrdb:1151 T7 remote-4 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 21.23 / pass access@-1 -37.68
+- nrdb:1011 T11 remote-1 Flyswatter (pos 1): tip rez, parent rez; judge rez stopped@1 -47.04 / pass access@-1 -77.03
+- batch:2161 T1 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 17.05 / pass access@-1 -7.62
+- batch:2161 T7 remote-2 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 0.11 / pass access@-1 -40.88
+- batch:2871 T12 remote-6 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 16.14 / pass access@-1 -26.36
+- batch:1741 T2 hq Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 1.15 / pass access@-1 -18.65
+- batch:1741 T4 remote-1 Flyswatter (pos 1, inner): tip rez, parent rez; judge rez stopped@1 8.61 / pass access@-1 -16.55
+- batch:1741 T9 remote-1 Ansel 1.0 (pos 2, inner): tip rez, parent rez; judge rez access@-1 40.59 / pass access@-1 45.34
+- batch:3071 T2 remote-2 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 22.85 / pass access@-1 -8.03
+- batch:1851 T1 hq Ansel 1.0 (pos 0): tip pass, parent pass; judge rez stopped@-1 -5.58 / pass access@-1 -11.89
+- batch:1851 T4 rd Ansel 1.0 (pos 0): tip rez, parent rez; judge rez access@-1 -48.48 / pass access@-1 -49.69
+- batch:3181 T7 remote-4 Flyswatter (pos 2, inner): tip rez, parent rez; judge rez stopped@2 21.52 / pass stopped@1 48.4
+- batch:3181 T9 remote-4 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 59.42 / pass access@-1 22.34
+- batch:2341 T11 remote-3 Flyswatter (pos 1): tip rez, parent rez; judge rez stopped@1 -35.64 / pass access@-1 -1000
+- batch:2611 T1 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 17.09 / pass access@-1 -6.48
+- batch:1651 T9 remote-3 Flyswatter (pos 1): tip pass, parent pass; judge rez access@-1 -34.74 / pass access@-1 -27.78
+- batch:1651 T10 remote-3 Flyswatter (pos 1): tip rez, parent rez; judge rez access@-1 -23.17 / pass access@-1 -26.35
+- batch:1651 T11 hq Flyswatter (pos 1): tip rez, parent rez; judge rez access@-1 -18.86 / pass access@-1 -18.19
+- batch:2981 T3 remote-1 Flyswatter (pos 0): tip pass, parent pass; judge rez stopped@0 11.58 / pass access@-1 13.31
+- batch:2981 T6 remote-1 Flyswatter (pos 0): tip pass, parent pass; judge rez access@-1 13.17 / pass access@-1 18.52
+- batch:2981 T11 remote-3 Flyswatter (pos 0): tip rez, parent rez; judge rez access@-1 34.4 / pass access@-1 13.41
+- nrdb:1161 T1 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 13.46 / pass access@-1 -9.63
+- nrdb:1161 T4 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 1.96 / pass access@-1 5.29
+- nrdb:1161 T8 hq Ansel 1.0 (pos 0): tip pass, parent rez; judge rez access@-1 39.67 / pass access@-1 10.4
+- nrdb:1161 T9 hq Ansel 1.0 (pos 0): tip rez, parent rez; judge rez access@-1 16.07 / pass access@-1 15.37
+- nrdb:1161 T13 remote-8 Ansel 2.0 (pos 1, inner): tip rez, parent rez; judge rez stopped@-1 35.68 / pass stopped@-1 44.36
+- nrdb:1021 T3 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 5.72 / pass access@-1 -26.85
+- nrdb:1021 T15 remote-4 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 94.28 / pass access@-1 48.26
+- nrdb:1381 T4 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 15.04 / pass access@-1 -37.07
+- batch:3021 T7 remote-1 Flyswatter (pos 1): tip pass, parent pass; judge rez access@-1 -0.43 / pass access@-1 4.62
+- batch:3131 T7 rd Flyswatter (pos 0): tip rez, parent rez; judge rez access@-1 -9.95 / pass access@-1 -19.87
+- batch:3131 T16 hq Flyswatter (pos 1, inner): tip rez, parent rez; judge rez access@-1 -37.38 / pass access@-1 -14.09
+- batch:2291 T15 remote-5 Flyswatter (pos 3, inner): tip pass, parent pass; judge rez open@-1 -13.9 / pass open@-1 -12.08
+- batch:2291 T15 remote-5 Flyswatter (pos 3, inner): tip pass, parent pass; judge rez access@-1 -35.33 / pass access@-1 -36.51
+- batch:2291 T16 remote-5 Flyswatter (pos 3, inner): tip pass, parent pass; judge rez access@-1 -19.14 / pass access@-1 -15.75
+- nrdb:1801 T2 remote-2 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 12.3 / pass access@-1 -1.38
+- batch:1221 T7 remote-2 Ansel 1.0 (pos 1, inner): tip pass, parent pass; judge rez access@-1 -30.08 / pass access@-1 -25.17
+- batch:1221 T8 remote-2 Ansel 1.0 (pos 1): tip rez, parent rez; judge rez access@-1 -35.18 / pass access@-1 -42.71
+- batch:2931 T12 rd Flyswatter (pos 1, inner): tip rez, parent rez; judge rez stopped@1 48.59 / pass access@-1 45.03
+- batch:1711 T4 hq Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -15.1 / pass access@-1 -25.72
+- nrdb:1171 T13 remote-7 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 19.39 / pass access@-1 -7.78
+- batch:2101 T8 remote-3 Flyswatter (pos 1, inner): tip rez, parent rez; judge rez stopped@1 -1.12 / pass access@-1 -48.37
+- batch:2101 T18 rd Flyswatter (pos 1): tip rez, parent rez; judge rez access@-1 -31.75 / pass access@-1 -51.73
+- nrdb:1391 T6 remote-2 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 3.34 / pass access@-1 -43.89
+- batch:1751 T4 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -14.81 / pass access@-1 -1000
+- batch:3081 T10 remote-5 Flyswatter (pos 1, inner): tip rez, parent rez; judge rez stopped@1 -19.44 / pass access@-1 -18.51
+- batch:3191 T8 remote-6 Flyswatter (pos 1, inner): tip rez, parent rez; judge rez access@-1 -34.19 / pass access@-1 -40.34
+- batch:3191 T15 rd Flyswatter (pos 2): tip rez, parent rez; judge rez stopped@2 56.42 / pass access@-1 25.67
+- batch:2621 T1 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 14.71 / pass access@-1 -5.01
+- nrdb:1811 T4 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 9.32 / pass access@-1 4.4
+- batch:2391 T9 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 6.72 / pass access@-1 8.15
+- batch:1171 T7 rd Ansel 1.0 (pos 1): tip pass, parent rez; judge rez access@-1 70.76 / pass access@-1 69.05
+- batch:1171 T8 rd Ansel 1.0 (pos 1): tip pass, parent pass; judge rez access@-1 -42.4 / pass access@-1 73.76
+- batch:1351 T7 remote-6 Ansel 1.0 (pos 0): tip rez, parent rez; judge rez access@-1 35.6 / pass access@-1 9.58
+- batch:1661 T4 hq Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -30.04 / pass access@-1 -53.72
+- batch:1661 T6 remote-4 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -6.47 / pass access@-1 -25.24
+- batch:1661 T12 remote-1 Ansel 1.0 (pos 0): tip rez, parent rez; judge rez access@-1 80.51 / pass stopped@-1 47.93
+- batch:2991 T5 remote-3 Flyswatter (pos 1, inner): tip rez, parent rez; judge rez stopped@1 17.52 / pass access@-1 -18.86
+- nrdb:1181 T8 rd Ansel 2.0 (pos 0): tip pass, parent rez; judge rez access@-1 -32.16 / pass access@-1 -29.23
+- nrdb:1181 T8 rd Ansel 2.0 (pos 0): tip pass, parent rez; judge rez access@-1 -25.89 / pass access@-1 -30.02
+- nrdb:1181 T9 rd Ansel 2.0 (pos 0): tip rez, parent rez; judge rez stopped@0 -30.51 / pass access@-1 -34.99
+- nrdb:1181 T11 remote-4 Ansel 1.0 (pos 0): tip pass, parent pass; judge rez stopped@-1 -35.19 / pass access@-1 -1000
+- nrdb:1041 T14 rd Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 -19.88 / pass access@-1 -39.98
+- nrdb:1041 T23 remote-5 Flyswatter (pos 4, inner): tip rez, parent rez; judge rez stopped@4 14.75 / pass jacked@4 -3.11
+- nrdb:1291 T8 hq Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 54.2 / pass access@-1 58.77
+- batch:2181 T6 remote-2 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 30.63 / pass access@-1 -26.02
+- batch:1811 T3 remote-2 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 11.82 / pass access@-1 -14.69
+- batch:1811 T5 remote-2 Ansel 1.0 (pos 0): tip rez, parent rez; judge rez stopped@-1 -0.93 / pass stopped@-1 -2.61
+- batch:3141 T1 remote-1 Flyswatter (pos 0): tip rez, parent rez; judge rez stopped@0 16.18 / pass access@-1 -18.3
+- batch:1921 T3 remote-4 Ansel 1.0 (pos 0): tip pass, parent pass; judge rez access@-1 -6.18 / pass access@-1 3.33
+
+## Human windows (non-circular read): 170 windows, 169 with the run's end seen, 127 in scope with a walk end
+Walk's predicted end matches the human Runner's real end: 113 of 127 (88.98%).
+Predicted -> actual: access -> access 78, stopped -> stopped 32, stopped -> access 7, access -> stopped 4, jacked -> access 3, jacked -> jacked 2, breachNoSteal -> access 1
+Rez branch taken, in scope: 102. "Stopped here or not": walk right 84, today's stops right 94.
+Credits spent, walk against the human's real spend: mean absolute difference 1.20 over 127.
+By class: damage 38/44, clickBio 9/9, other 66/74
