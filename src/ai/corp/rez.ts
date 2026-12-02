@@ -1,5 +1,6 @@
 import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef, findCardAnywhere, getCardScript, getLegalActions, isLegalAction } from '../../core';
 import { iceScript } from '../../core/engine/ice';
+import { runDestination } from '../../core/engine/priority';
 import { BLOCK, accessTrap, iceCost, iceCreditNeed, isTrap, subroutineFacts, tagCost } from '../runs';
 import { rezCost } from '../../core/engine/cardEffects';
 import { deckCount, rezEffectWorth, rezzedWorth, runTimed } from '../effectValues';
@@ -185,7 +186,8 @@ export function archivesWantsIce(state: GameState): boolean {
 export function decideRez(state: GameState, cards: CardInstance[], synergy: boolean): GameAction | null {
   const run = state.activeRun;
   if (!run) return null;
-  const server = state.corp.servers[run.server];
+  // Priced at the server the run will breach (F158, #82: a Maintenance Access run's last window is at Archives, 6.9.4e)
+  const server = state.corp.servers[runDestination(run)];
   const importance = serverImportance(state, server, synergy);
   let best: { card: CardInstance; score: number } | null = null;
   for (const card of cards) {
@@ -247,7 +249,8 @@ function runStopper(state: GameState, importance: number, synergy: boolean): Gam
   for (const action of getLegalActions(state, 'corp')) {
     if (action.type !== 'USE_ABILITY') continue;
     const code = findCardAnywhere(state, action.cardInstanceId)?.cardCode;
-    if (code === '35048' && !archivesAgenda && state.activeRun?.server !== 'archives') return action; // Proprionegation
+    // Proprionegation (to Archives): the attacked server, not runDestination (a pending redirect would still apply)
+    if (code === '35048' && !archivesAgenda && state.activeRun?.server !== 'archives') return action;
     if (code === '36045') return action; // The Red Room: a power counter, end the run
     if (code === '36035' && perfectRecallTarget(state)) return action; // Perfect Recall: protect the agenda the Runner is after
   }
@@ -270,7 +273,10 @@ function leoGain(state: GameState, action: GameAction, synergy: boolean): number
   if (!after) return -Infinity;
   // Out of clicks, the Runner can't come back this turn: the Corp moves next (protects or scores the agenda)
   const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st, activePlayer: 'corp' });
-  const server = state.corp.servers[state.activeRun!.server];
+  // What the run takes at the server it will breach (F158); runLoss reads the attacked server, so it gets the redirect made
+  const run = state.activeRun!;
+  const server = state.corp.servers[runDestination(run)];
+  const breached: GameState = server.id === run.server ? state : { ...state, activeRun: { ...run, server: server.id, redirectToHq: false } };
   const agendas = server.root.filter(c => type(c) === 'agenda');
   let letIn: number;
   if (agendas.length > 0) {
@@ -283,7 +289,7 @@ function leoGain(state: GameState, action: GameAction, synergy: boolean): number
     }
     stolen.activeRun = null;
     letIn = evaluate(next(stolen), 'corp');
-  } else letIn = evaluate(state, 'corp') - runLoss(state);
+  } else letIn = evaluate(state, 'corp') - runLoss(breached);
   return evaluate(next(after), 'corp') - letIn;
 }
 
@@ -306,8 +312,9 @@ export function perfectRecallTarget(state: GameState): string | undefined {
   const run = state.activeRun;
   if (!run || (run.protectedTitles?.length ?? 0) > 0) return undefined;
   const agendas = state.corp.hq.filter(c => type(c) === 'agenda');
-  if (run.server === 'hq') return [...agendas].sort((a, b) => (cardDef(b).agenda_points ?? 0) - (cardDef(a).agenda_points ?? 0))[0]?.instanceId;
-  const target = state.corp.servers[run.server]?.root.find(c => type(c) === 'agenda');
+  const breached = runDestination(run); // HQ on a Maintenance Access run (F158)
+  if (breached === 'hq') return [...agendas].sort((a, b) => (cardDef(b).agenda_points ?? 0) - (cardDef(a).agenda_points ?? 0))[0]?.instanceId;
+  const target = state.corp.servers[breached]?.root.find(c => type(c) === 'agenda');
   return target ? agendas.find(c => cardDef(c).title === cardDef(target).title)?.instanceId : undefined;
 }
 
