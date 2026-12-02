@@ -1452,6 +1452,7 @@ function hqAgendaWorth(state: GameState, odds: number, central: number, grip: nu
 export function accessSteal(state: GameState, serverId: string, agenda: CardInstance, worth: number, hit: number, purse?: BreachPurse): { net: number; after?: BreachPurse } {
   const cost = stealCost(state, agenda);
   if (!cost.clicks && !cost.credits) return { net: worth - hit, after: purse };
+  fire('tax');
   const tax = stealTax(state, serverId, agenda, purse);
   const net = tax === null ? 0 : worth - tax - hit;
   if (net <= 0) return { net: 0, after: purse };
@@ -1500,6 +1501,7 @@ function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string)
   // B4d (d): the credits left at the access, after the run's ice (accessCredits), not the purse before the run
   const { left: purse, pool } = accessCredits(state, serverId, card);
   if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return 0;
+  fire('trash');
   const net = corpCardValue(card, state, 'runner', true) - creditCost(state, cost);
   const hit = runFactsOf(card.cardCode)?.trashedByRunner;
   if (!hit || (hit.rezzed && !card.isRezzed) || !meets(state, hit.when)) return Math.max(0, net);
@@ -1521,6 +1523,7 @@ export function accessTrash(state: GameState, card: CardInstance, at: BreachPurs
   if (cost == null || cannotStealOrTrash(state, card)) return undefined;
   const { left: purse, only } = purseCredits(state, at, card);
   if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return undefined;
+  fire('trash');
   const { slide, cards, after } = purseSpend(at, cost, only);
   const net = corpCardValue(card, state, 'runner', true) - creditCost(state, slide) - cards;
   const hit = runFactsOf(card.cardCode)?.trashedByRunner;
@@ -1564,6 +1567,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   const under = rest?.under;
   const purse = rest?.purse;
   const noSteal = !!rest?.noSteal;
+  if (noSteal) fire('noSteal');
   const central = noSteal ? 0 : unseenSteal(state, serverId, stealWorth(state, points, DENY.central), purse, grip);
   let value = 0;
   if (serverId === 'rd') {
@@ -1679,11 +1683,15 @@ export function serverValue(state: GameState, serverId: string, extraAccesses = 
   return serverWorth(state, serverId, extraAccesses, memory, wary, repeat, rest, grip);
 }
 
+/** R-D 2a's lockstep (scripts/runner-rework/rd2a/lockstep.ts): what fired in one decision; counted only while a script turns it on. */
+export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0 };
+const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer') => void (accessFires.on && accessFires[k]++);
+
 /**
  * R-D 2a commit 2 (brief rd-2a-trash-steal-tax.md rev 1, "The decision"; R-188, R-153): the Runner's answer at an access,
  * from the owners the walk prices the breach with, on the access board's purse (`purseOf`: runner/walkWorth.ts accessPurse,
- * through runnerPorts; asked only at those two prompts). The trash (an access_trash prompt with a trash cost and no alternatives; rules 1.19.2, 7.1.5) or
- * the additional cost to steal (the engine's STEAL_COST_STEP prompt; 1.16.10a-b, 1.17.3d) is taken iff its net plus the
+ * through runnerPorts; asked only at those two prompts). The trash (an access_trash prompt with a trash cost and no
+ * alternatives; rules 1.19.2, 7.1.5) or the additional cost to steal (the engine's STEAL_COST_STEP prompt; 1.16.10a-b, 1.17.3d) is taken iff its net plus the
  * rest of the breach on the purse it leaves beats the rest of the breach on the purse as it is: `rest` is breachRest, the
  * card answered already chosen, so a spend that leaves a better card unpaid is declined (red team S1). Undefined for any
  * other prompt (a trash with alternatives, Carnivore's or Gourmand's, stays on the generic chain).
@@ -1695,6 +1703,7 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
   const trash = prompt.kind === 'access_trash' && prompt.trashCost !== null && !prompt.alternatives?.length;
   if (!trash && !(prompt.kind === 'effect_choice' && prompt.source.step === STEAL_COST_STEP)) return undefined;
   const purse = purseOf(state);
+  fire('answer');
   const rest = breachRest(state);
   const restWorth = (p: BreachPurse) => serverValue(state, run.server, run.extraAccesses, memory, wary, { ...rest, purse: p });
   const takes = (net: number, after: BreachPurse) => net > 0 && net + restWorth(after) > restWorth(purse);
