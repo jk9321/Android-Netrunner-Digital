@@ -513,7 +513,10 @@ const RECORDED: Record<string, unknown> = {
   // Untangle U5 V1-1 (merged over 2a): the reply Runners read the one hidden-card pool, and the answer goes back to the R&D
   // ice install (inst-13); frozen 226 to 229, remember 120 to 123; V1-3 (the Corp's card formulas read its own pool): 231, 125;
   // V1-5 (arm Ab, installed ice out of the central count): 234, 128; the answer is the same
-  reply: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}", "live": 2, "frozen": 234, "byRole": {"reply.plannerOff": {"instances": 10, "remember": 128, "rank": 50, "start": 50, "played": 50}}},
+  // F139 (one scoring-remote owner, the planned stake on an upgrade-only root; the hand holds Anoetic Void, an upgrade, so a
+  // planner line can found an upgrade-only remote, not traced further): the answer moves from the R&D ice install (inst-13) to
+  // Pharos on a new remote (inst-27); frozen 234 to 226, remember 128 to 130
+  reply: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}", "live": 2, "frozen": 226, "byRole": {"reply.plannerOff": {"instances": 10, "remember": 130, "rank": 50, "start": 50, "played": 50}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
