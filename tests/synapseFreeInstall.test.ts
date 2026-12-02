@@ -22,14 +22,18 @@ function answerAll(s: GameState, agent = createAgent('corp', 'normal')): GameSta
 }
 
 describe('Synapse Global free install (bug report #13; untangle U-M commit 5, D7: the chain answers, agendas left out)', () => {
-  // Known failing since U-M commit 5 (D7, red team findings 4 and 5): the order's port chain went and the chain answers.
-  // It installs Doomscroll (scored 4.06 against 3.09 for no install) but puts it in a new remote, not on bare R&D: the
-  // server step is scored on the board, and central ice (centralIce, the order's rule) is not a term of it. Kept as
-  // it.fails, not rewritten: the pin is Jeff's bug report #13 (RULE-PIN-HOLES).
-  it.fails('installs Doomscroll on bare R&D (Normal and Hard)', () => {
+  // Bug report #13's placement, as the model can state it (untangle U4 fix 3 rev 1 ruling, Q4, 2026-12-02; tracker F163):
+  // Doomscroll goes on a central the Runner can reach for agendas, HQ or R&D, not Archives or the asset remote. Which of
+  // HQ and R&D is the look-ahead's call (the old pin's "bare R&D" alone was not a rule the model holds). Known failing on
+  // beta: the hand copy goes to a remote (remote-2); owner tracker F163 (protects' clamp ties the servers), RULE-PIN-HOLES
+  it.fails('installs Doomscroll on HQ or R&D, not Archives or the asset remote (Normal and Hard)', () => {
     for (const agent of [createAgent('corp', 'normal'), createAgent('corp', 'hard', { samples: 6, seed: 1 })]) {
-      const s = answerAll(fixture(), agent);
-      expect(s.corp.servers.rd.ice.map(c => cardDef(c).title)).toEqual(['Doomscroll']);
+      const s0 = fixture();
+      // The hand copy (HQ's ice already holds a rezzed Doomscroll, so the installed card is found by its instance)
+      const id = s0.corp.hq.find(c => cardDef(c).title === 'Doomscroll')!.instanceId;
+      const s = answerAll(s0, agent);
+      const at = Object.values(s.corp.servers).find(v => v.ice.some(c => c.instanceId === id))?.id;
+      expect(['hq', 'rd']).toContain(at);
     }
   });
 
