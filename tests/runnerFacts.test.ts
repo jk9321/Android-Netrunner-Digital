@@ -229,6 +229,12 @@ describe("the golden boards (leg 1c)", () => {
   // moves. Recorded on the branch, reader by reader (tests/fixtures/u5/golden-readers.json); the golden file is not edited
   const U5_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = JSON.parse(readFileSync(new URL("./fixtures/u5/golden-readers.json", import.meta.url), "utf8"));
   const u5 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...U5_READERS[name]?.[part] });
+  // R-C2 Part 3 (brief rc2-part3-terms.md rev 1, F1): the nudge's bigHand answer (a draw with 2 or fewer cards against a
+  // damage Corp, about +0.41 on these boards) is deleted, so DRAW_CARD's row moves on the Botulus and Tranquilizer boards and
+  // Jailbreak's, and only it (recorded on the branch over U5 V1, tests/fixtures/rc2-3/golden-rank.json); the golden file is
+  // not edited
+  const P3_RANK: Record<string, { readers?: unknown; twin?: unknown }> = JSON.parse(readFileSync(new URL("./fixtures/rc2-3/golden-rank.json", import.meta.url), "utf8"));
+  const p3 = (part: "readers" | "twin", name: string, r: Record<string, any>) => (P3_RANK[name]?.[part] ? { ...r, rankMainActions: P3_RANK[name][part] } : r);
   for (const [i, want] of (GOLDEN.boards as any[]).entries()) {
     it(`${want.case} / ${want.branch}: every reader gives the golden number`, () => {
       const got = asFile(golden[i]);
@@ -236,7 +242,7 @@ describe("the golden boards (leg 1c)", () => {
       got.twin = lessDraws(got.twin);
       expect(got.board).toEqual(want.board);
       const name = `${want.case} / ${want.branch}`;
-      const readers = u5("readers", name, p2a(
+      const readers = p3("readers", name, u5("readers", name, p2a(
         "readers",
         name,
         U1C(
@@ -254,8 +260,8 @@ describe("the golden boards (leg 1c)", () => {
             ),
           ),
         ),
-      ));
-      const twin = u5("twin", name, p2a(
+      )));
+      const twin = p3("twin", name, u5("twin", name, p2a(
         "twin",
         name,
         U1C(
@@ -273,7 +279,7 @@ describe("the golden boards (leg 1c)", () => {
             ),
           ),
         ),
-      ));
+      )));
       expect(got.readers).toEqual(readers);
       expect(got.twin).toEqual(twin);
       // W0b: where the moved needs make the board and its twin read alike (or apart), serverHold leaves (or joins) the

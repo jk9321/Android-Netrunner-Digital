@@ -441,6 +441,9 @@ describe('R-C1 W2: Knickknack O\'Brian\'s run-begin trash is the run\'s line (on
     const { got } = answer('knick-1001-unity.json', false);
     expect(got.choice).toEqual({ kind: 'effect_cards', cardInstanceIds: [] });
   });
+  // R-C2 Part 3 (F2, tracker R-15) moved 1471 T12's precondition: the run on remote-2 was first only by the nudge's +1.0
+  // trashEcon (remote-2 and remote-6 at 0.060 over the credit click's 0.026); with it deleted both runs read -0.940 on the
+  // board and the credit click is picked. The pin is the answer read from the held line, unchanged
   it('1471 T12 remote-2: the run was bought for the trash, so the trash is made (the card\'s answer made none, and the run bought nothing)', () => {
     // Untangle U5 V1-5 (arm Ab): the central agenda count leaves installed ice out, so the pick is now an HQ run; the pin is
     // the trash answer on the remote-2 run, read on the run's line as the board's pick would (holdRunLine)

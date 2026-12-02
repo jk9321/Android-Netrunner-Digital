@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { GameAction, GameState } from '../src/core';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { RUNNER_TERMS } from '../src/ai/runner/terms';
-import { needsBiggerHand } from '../src/ai/runs';
 import { asSide } from '../src/ai/pricing';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, runnerInstall, startRunnerTurn, step } from './helpers';
 
@@ -41,7 +40,6 @@ const KARUNA = '30047'; // sentry, 3 strength: 2 net damage, twice
 const CARMEN = '30015'; // killer, 2 strength
 const DOOMSCROLL = '35063'; // sentry: a tag, 1 net damage, 2 net damage with 2 tags
 const ECHELON = '30025'; // killer, 1 strength per installed icebreaker
-const URTICA = '30045'; // Urtica Cipher, an advanceable trap
 
 /** A remote-9 built by `build`, the Runner in the encounter with its outermost ice, then `set` on that state. */
 function remote(build: (s: GameState) => void, set: (s: GameState) => void = () => {}): GameState {
@@ -135,24 +133,27 @@ describe('the decision during a run (the walk), board by board', () => {
 
 // R-C1 CP2 O (B1): the faults planted in run.ts's runAction (jackOutEqual, marginZero, reserveZero) left with its encounter code
 describe('bar 2: each planted fault changes its input on a unit state', () => {
-  it("a term moved by 1e-9 (bigHand): the big-hand draw's score moves by the same", () => {
+  // R-C2 Part 3 (F1) deleted bigHandDraw, the term this pin moved; restated on facedownTrojanHost, which Part 3 keeps
+  it("a term moved by 1e-9 (facedownTrojanHost): a trojan's install on a facedown host moves by the same", () => {
     const s = newGame();
     startRunnerTurn(s);
-    installCorpForTest(s, URTICA, 'remote-9');
-    s.corp.servers['remote-9'].root[0].advancementCounters = 2;
-    s.runner.grip.splice(1);
-    const draw = () => asSide('runner', () => new HeuristicRunnerAI().rankMainActions(s).find(x => x.action.type === 'DRAW_CARD')!.score);
-    expect(asSide('runner', () => needsBiggerHand(s))).toBe(true);
-    const terms = RUNNER_TERMS as { bigHandDraw: number };
-    const was = terms.bigHandDraw;
-    const before = draw();
+    s.runner.credits = 10;
+    const ice = installIceForTest(s, '30072', 'hq', false); // Palisade, facedown
+    const botulus = s.runner.stack.splice(0, 1, ...[])[0];
+    botulus.cardCode = '30004'; // Botulus, a trojan (runFacts.trojan)
+    s.runner.grip.push(botulus);
+    const isIt = (a: GameAction) => a.type === 'INSTALL_CARD' && a.cardInstanceId === botulus.instanceId && a.hostInstanceId === ice;
+    const install = () => asSide('runner', () => new HeuristicRunnerAI().rankMainActions(s).find(x => isIt(x.action))!.score);
+    const terms = RUNNER_TERMS as { facedownTrojanHost: number };
+    const was = terms.facedownTrojanHost;
+    const before = install();
     try {
-      terms.bigHandDraw = was + 1e-9;
-      expect(draw()).not.toBe(before);
-      expect(draw() - before).toBeCloseTo(1e-9, 12);
+      terms.facedownTrojanHost = was + 1e-9;
+      expect(install()).not.toBe(before);
+      expect(install() - before).toBeCloseTo(1e-9, 12);
     } finally {
-      terms.bigHandDraw = was;
+      terms.facedownTrojanHost = was;
     }
-    expect(draw()).toBe(before);
+    expect(install()).toBe(before);
   });
 });

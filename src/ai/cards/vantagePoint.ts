@@ -1,4 +1,4 @@
-import { CardInstance, cardDef, getCardScript } from '../../core';
+import { cardDef, getCardScript } from '../../core';
 import { stealthCredits, turnFlag } from '../../core/engine/cardEffects';
 import { cardRate, CLICK, RATES } from '../valueModel';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
@@ -6,13 +6,10 @@ import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, de
 import type { RunOptions } from '../runs';
 import { extraAccessWorth, tagCost } from '../runs';
 import { tuning } from '../synergy';
-import { cardTag, keepValue, onBoard } from '../evaluate';
-import { bakerWantsFuel } from '../cardPlans';
+import { cardTag, onBoard } from '../evaluate';
 import { badPublicityWorth } from '../prompts';
 import type { GameState } from '../../core';
 import { CardAI } from './types';
-import { cardsPick, promptCards } from './answers';
-import { plan } from '../pricing';
 
 /** Virtual Intelligence, P.I.: "Once per turn → [click], 1[credit]: Draw 1 card and remove 1 tag." */
 const VIC = '36009';
@@ -186,24 +183,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36019': { synergy: { gives: { runs: 1, install: 1.5 } } },
   // Methuselah
   '36020': {
-    // Sourdough Starter: feed it only dead hardware: a copy of one installed (or a second console), or one it can't afford
-    // (prompts.ts before B3 commit 1)
-    promptAnswer: ({ state, side, prompt }) => {
-      if (side !== 'runner' || prompt.kind !== 'effect_cards' || prompt.source.step !== 'trash' || !plan().runnerDebts.methuselahFeed) return undefined;
-      const cards = promptCards(state, prompt.candidateIds);
-      const weakest = (list: CardInstance[]) => [...list].sort((a, b) => keepValue(state, a) - keepValue(state, b))[0];
-      const rig = state.runner.rig.hardware;
-      const dead = cards.filter(c => {
-        const def = cardDef(c);
-        const console = /console/i.test(def.keywords ?? '');
-        return rig.some(h => cardDef(h).title === def.title || (console && /console/i.test(cardDef(h).keywords ?? ''))) || (def.cost ?? 0) > state.runner.credits;
-      });
-      if (dead.length) return cardsPick(weakest(dead));
-      // With Baker out and no stealth credit for it, the weakest hardware is worth turning into its fuel
-      // (2 stealth credits, the first a Baker run worth about 2.5: cardPlans.ts)
-      const spare = weakest(cards);
-      return cardsPick(bakerWantsFuel(state) && spare && keepValue(state, spare) < 2 * 0.9 + 1.6 ? spare : undefined);
-    },
+    // Sourdough Starter's feed rule (A15) deleted in R-C2 Part 3 (F3, Jeff 2026-12-01 12:38Z): the answer chain picks
     synergy: { gives: { econ: 1.5 }, wants: { runs: 1 } },
     value: { rig: 2.5 },
     // +1 MU; a dead hardware in the grip (a copy of one installed, or one it can't afford) turns into 2 run credits now and then
@@ -225,14 +205,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Read-Write Share
   '36022': {
-    // Sourdough Starter (Jeff, 2026-10-30, plan.sourdough). Jeff: park the weakest card in the grip, or one it can't afford
-    // soon (more than about two turns of credit clicks away), for a fresh draw (R-C1 CP2 O: kept, L-48, plan.runnerDebts.shareHostPick)
-    promptAnswer: ({ state, side, prompt }) => {
-      if (side !== 'runner' || prompt.kind !== 'effect_cards' || prompt.source.step !== 'host' || !plan().runnerDebts.shareHostPick) return undefined;
-      const cards = promptCards(state, prompt.candidateIds);
-      const farOff = (c: CardInstance) => (cardDef(c).cost ?? 0) > state.runner.credits + 4;
-      return cardsPick([...cards].sort((a, b) => keepValue(state, a) * (farOff(a) ? 0.5 : 1) - keepValue(state, b) * (farOff(b) ? 0.5 : 1))[0]);
-    },
+    // Sourdough Starter's host pick (A5) deleted in R-C2 Part 3 (F3, Jeff 2026-12-01 12:38Z): the answer chain picks
     synergy: { gives: { draw: 1 } },
     value: { rig: 1, draws: 1 },
     // A card parked for a fresh draw each turn, one a host left of its limit of 4 (R-C1 CP2 O, rev 1 S2; hosted: addRigCard)

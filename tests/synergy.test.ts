@@ -103,7 +103,9 @@ describe('synergy nudges', () => {
     }
   }, 120_000);
 
-  it('favour trashing money assets against an econ-reliant Corp', () => {
+  // R-C2 Part 3 (F2, tracker R-15): the Runner's econ answer (trashEcon, denial) is deleted, so a run on a money asset gets
+  // no nudge; the run's worth is the board's (the trash priced in the walk)
+  it('no longer favour runs on money assets against an econ-reliant Corp (R-C2 Part 3 F2)', () => {
     const state = newGame();
     const s = structuredClone(state);
     s.activePlayer = 'runner';
@@ -115,8 +117,8 @@ describe('synergy nudges', () => {
     }
     const run = (id: string) => nudge(s, 'runner', { type: 'INITIATE_RUN', player: 'runner', targetServerId: id }, true);
     const onAsset = run('remote-5');
-    expect(onAsset.reasons.join(' ')).toMatch(/counters their econ/);
-    expect(onAsset.bonus).toBeGreaterThan(run('archives').bonus);
+    expect(onAsset.reasons.join(' ')).not.toMatch(/counters their econ/);
+    expect(onAsset.bonus).toBe(run('archives').bonus);
   });
 
   it('can be turned off (the AI as it was)', () => {
