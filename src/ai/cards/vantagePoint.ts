@@ -2,7 +2,7 @@ import { cardDef, getCardScript } from '../../core';
 import { stealthCredits, turnFlag } from '../../core/engine/cardEffects';
 import { cardRate, CLICK, RATES } from '../valueModel';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
-import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, PACE, perTurn, priceIce, pricingIce, runSuccess } from '../effectValues';
+import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, PACE, perTurn, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { extraAccessWorth, tagCost } from '../runs';
 import { tuning } from '../synergy';
@@ -152,10 +152,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     // Once a turn, an HQ or R&D breach past Archives' ice instead of theirs, for a stealth credit
     runner: state => {
       const stealth = deckCount(state, 'runner', c => /stealth/i.test(cardDef(c).keywords ?? '')) > 0;
-      // Pricing the ice can price the rig (a subroutine that trashes a card), which comes back here: count each rezzed ice as 2 then
-      const ice = (id: string) => (state.corp.servers[id]?.ice ?? []).reduce((n, c) => n + (!c.isRezzed ? 1 : pricingIce() ? 2 : Math.min(4, priceIce(state, c))), 0);
-      const saved = Math.max(0, Math.min(4, Math.max(ice('hq'), ice('rd'))) - ice('archives'));
-      return perTurn(state, (stealth ? 0.5 : 0.1) * (saved + accessWorth(state, 'any')), 'runner');
+      // U9 arm C (never merged): the ice saved (priceIce's sum over HQ, R&D and Archives) deleted; the access stays
+      return perTurn(state, (stealth ? 0.5 : 0.1) * accessWorth(state, 'any'), 'runner');
     },
     // R-C1 CP2 O (R-166): its `baker` rider was read by nothing; deleted, the redirect's held line for an ability run is R-174's
   },
