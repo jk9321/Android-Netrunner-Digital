@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { GameState, SideCode, executeAction, getLegalActions, newViewIds, actingSide, viewFor } from '../src/core';
 import { stateFromView } from '../src/core/view/reconstruct';
 import { migrateState, migrateTree } from '../src/core/migrateState';
-import { RunFlag, clearRunFlag, runFlag, setRunFlag } from '../src/core/engine/flags';
+import { RunFlag, bumpRunFlag, clearRunFlag, runFlag, setRunFlag } from '../src/core/engine/flags';
 import { TableCore } from '../src/core/table';
 import { shufflesArchivesIntoRD } from '../src/ai/prompts';
 import type { Prompt } from '../src/core/types/prompts';
@@ -130,6 +130,15 @@ describe('flags', () => {
     setRunFlag(copy, RunFlag.cannotStealOrTrash); // a second Ansel 1.0 / Vertigo: still 1
     expect(copy.runFlags?.[RunFlag.cannotStealOrTrash]).toBe(1);
     expect(s.activeRun!.runFlags?.[RunFlag.cannotStealOrTrash]).toBeUndefined();
+  });
+
+  it('bumping a counter on a shallow copy of the run leaves the original alone (encounters, subs broken)', () => {
+    const s = read('r146/aircheck-1101.json') as GameState;
+    const before = runFlag(s, RunFlag.encounters);
+    const copy: GameState = { ...s, activeRun: { ...s.activeRun! } };
+    expect(bumpRunFlag(copy, RunFlag.encounters)).toBe(before + 1);
+    expect(runFlag(copy, RunFlag.encounters)).toBe(before + 1);
+    expect(runFlag(s, RunFlag.encounters)).toBe(before);
   });
 });
 

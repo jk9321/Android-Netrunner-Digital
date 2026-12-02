@@ -59,9 +59,9 @@ export function runFlag(state: GameState, key: string): number {
 export function bumpRunFlag(state: GameState, key: string, by = 1): number {
   const run = state.activeRun;
   if (!run) return 0;
-  run.runFlags ??= {};
-  run.runFlags[key] = (run.runFlags[key] ?? 0) + by;
-  return run.runFlags[key];
+  const value = (run.runFlags?.[key] ?? 0) + by;
+  run.runFlags = { ...run.runFlags, [key]: value }; // copy-on-write, like setRunFlag
+  return value;
 }
 
 /** Sets a run flag to a value (1 for a switch); a value of 0 clears it. */
