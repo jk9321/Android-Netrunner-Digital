@@ -245,7 +245,7 @@ function c1Board(c: Ctx, agent: any, state: any, view: any, before: number, rows
         }
         const afterClick = { ...view, runner: { ...view.runner, clicks: view.runner.clicks - 1 } };
         const evClick = evalR(afterClick) - before;
-        const a2 = a.worth + a.parts.clicks + evClick + ask.extra;
+        const a2 = a.worth + a.parts.clicks + evClick + (ask.extra ?? 0);
         const w1 = work(E);
         const o = read.runOutcome(view, server, ask.options);
         let b2 = NaN;
@@ -253,7 +253,7 @@ function c1Board(c: Ctx, agent: any, state: any, view: any, before: number, rows
         let tb: any = null;
         if (o) {
           const evEnd = evalR(o.after);
-          b2 = o.worth + a.parts.clicks + evEnd - before + ask.extra;
+          b2 = o.worth + a.parts.clicks + evEnd - before + (ask.extra ?? 0);
           const own = { ...o.after.runner, clicks: view.runner.clicks - 1 };
           const noRec = { ...o.after, runsThisTurn: view.runsThisTurn };
           const noClk = { ...o.after, runner: own };
@@ -267,7 +267,7 @@ function c1Board(c: Ctx, agent: any, state: any, view: any, before: number, rows
           server,
           r1: r3(row.score),
           w: r3(a.worth),
-          ex: r3(ask.extra),
+          ex: r3((ask.extra ?? 0)),
           a2: r3(a2),
           b2: r3(b2),
           kind: a.end?.kind ?? null,
@@ -309,7 +309,8 @@ function c1Board(c: Ctx, agent: any, state: any, view: any, before: number, rows
       const played = action.type === 'PLAY_OPERATION_OR_EVENT';
       const paidView = paid > 0 || played ? rai.paidBoard(view, after) : view;
       const opts = { ...prompts.runEventOptions(code, state), memory, wary };
-      const extra = agent.synergy ? syn.nudge(view, 'runner', action).bonus : 0;
+      // R-C2 Part 3 F5: a tree without the nudge adds nothing
+      const extra = agent.synergy && syn.nudge ? syn.nudge(view, 'runner', action).bonus : 0;
       const draws = opts.successDraws ? opts.successDraws * vm.RATES.drawnCard : 0;
       const w0 = work(E);
       let server: string;

@@ -18,7 +18,6 @@ import { asSide } from '../src/ai/pricing';
 import { serverValue } from '../src/ai/runs';
 import { runRank } from './helpers/pricing';
 import { inDecision } from './helpers/pricing';
-import { nudge, tuning } from '../src/ai/synergy';
 import { knownByCopy, relabelledRdCopy } from '../scripts/engine-fuzz-check';
 import { installIceForTest, installProgramForTest, newGame, runIntoFirstIce } from './helpers';
 
@@ -418,22 +417,7 @@ describe('B4d (e): the main-phase ranking reads the Runner\'s view, not the Corp
   it('Gemini S1: two boards the Runner cannot tell apart (an agenda in HQ or in R&D) give the same HQ run score', () => {
     expect(hqRun(board(true))).toBe(hqRun(board(false)));
   });
-  it('Gemini S1 (latent): the nudge for a run on a facedown card reads no type, so an agenda and an asset nudge alike at synergy 1', () => {
-    const nudgeFor = (code: string) => {
-      const s = newGame();
-      s.runner.identity = { ...s.runner.identity, cardCode: '30001' }; // René "Loup" Arcemont: wants trash
-      const c = createCardInstance(s, code);
-      s.corp.servers['remote-9'] = { id: 'remote-9', name: 'Remote 9', isRemote: true, ice: [], root: [c] } as Server;
-      const was = tuning.synergy.runner;
-      tuning.synergy.runner = 1;
-      try {
-        return nudge(s, 'runner', { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-9' }).bonus;
-      } finally {
-        tuning.synergy.runner = was;
-      }
-    };
-    expect(nudgeFor('30070')).toBe(nudgeFor('30071')); // Superconducting Hub (agenda), Regolith Mining License (asset)
-  });
+  // 'Gemini S1 (latent)': the nudge for a run on a facedown card read no type; the nudge is deleted (R-C2 Part 3 F5)
   it('BANGUN: a faceup agenda is worth nothing to access when the grip left after the ice cannot take the 2 meat damage (rule 10.4.4)', () => {
     const s = newGame();
     s.corp.identity = { ...s.corp.identity, cardCode: '35068' }; // BANGUN
