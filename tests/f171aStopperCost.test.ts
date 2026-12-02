@@ -96,11 +96,11 @@ describe('F171a: Anoetic Void at runLoss 0 is priced on its paid board', () => {
     }
   });
 
-  // Red team M1 (accepted knowingly in F171a; tracker row for runLoss pricing a root trash, owner corp/pools.ts): runLoss
+  // Red team M1 (accepted knowingly in F171a; tracker F176, owner corp/pools.ts: runLoss pricing a root trash): runLoss
   // reads agendas only, so a loaded asset the Runner will trash is not at stake to it. a651 T2 with a rezzed Regolith
   // Mining License holding 15 credits beside Anoetic Void and 3 more cards in HQ: the fix answers no, and the Runner
   // trashes Regolith (and the Void) on access (7.3.1). "Yes" (2 credits, Scatter Field + Flyswatter) is right here.
-  it.fails('M1 (known-failing, root trash not in runLoss): Regolith with 15 credits beside AV: yes', { timeout: T }, () => {
+  it.fails('M1, tracker F176 (known-failing, root trash not in runLoss): Regolith with 15 credits beside AV: yes', { timeout: T }, () => {
     const s = board('a651-T2');
     const regolith = { ...createCardInstance(s, '30071'), isRezzed: true, tokens: { credit: 15 } };
     s.corp.servers['remote-1'].root.push(regolith);
