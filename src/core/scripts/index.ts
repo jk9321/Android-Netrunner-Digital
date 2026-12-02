@@ -11,6 +11,7 @@ import { vantageRunnerScriptGroups } from './vantage/runner';
 import { vantageCorpScriptGroups } from './vantage/corp';
 import { liberationCorpScriptGroups } from './liberation/corp';
 import { liberationRunnerScriptGroups } from './liberation/runner';
+import { parhelionScriptGroups } from './parhelion';
 
 export type { CardScript, EffectContext, EffectAnswer } from './types';
 
@@ -28,6 +29,7 @@ export const SCRIPT_GROUPS: Record<string, Record<string, CardScript>> = {
   ...vantageCorpScriptGroups,
   ...liberationCorpScriptGroups,
   ...liberationRunnerScriptGroups,
+  ...parhelionScriptGroups,
 };
 
 /**

@@ -14,6 +14,7 @@ const SETS = {
   'elevation-cards.json': ['elev'],
   'vantage-point-cards.json': ['vp'],
   'liberation-cards.json': ['tai', 'rwr'],
+  'parhelion-cards.json': ['ph'],
 };
 
 console.log('Fetching card data from NetrunnerDB...');
