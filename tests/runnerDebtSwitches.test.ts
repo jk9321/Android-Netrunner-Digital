@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { activePrompt, GameState } from '../src/core';
+import { activePrompt, GameState, getLegalActions } from '../src/core';
 import { HeuristicRunnerAI, createAgent } from '../src/ai';
-import { answerPrompt } from '../src/ai/prompts';
+import { answerPrompt, simulate } from '../src/ai/prompts';
+import { evaluate } from '../src/ai/evaluate';
 import { CARDS } from '../src/ai/cards';
 import { taoSwap } from '../src/ai/cards/systemGateway';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
@@ -56,7 +57,14 @@ describe('R-C1 CP2 O rev 1c: the Runner debt switches', () => {
     s.runner.credits = 6;
     const clear = () => asSide('runner', () => new HeuristicRunnerAI({ planner: false }).rankMainActions(structuredClone(s))).find(r => r.action.type === 'REMOVE_TAG')!.score;
     expect(clear()).toBe(s.runner.rig.resources.length > 0 ? 1.2 : 0.3);
-    expect(off('tag', clear)).not.toBe(0.3);
+    // Off: the clear's row is the board after the clear less the board before (scoreMain's general path, no flat)
+    const difference = asSide('runner', () => {
+      const st = structuredClone(s);
+      const action = getLegalActions(st, 'runner').find(a => a.type === 'REMOVE_TAG')!;
+      return evaluate(simulate(st, action)!, 'runner') - evaluate(st, 'runner');
+    });
+    expect(off('tag', clear)).toBeCloseTo(difference, 9);
+    expect(difference).not.toBeCloseTo(0.3, 2);
   });
 
   it('taoFloor off: the swap weighs each server by its run worth alone (no 0.3 floor), so it picks another pair', () => {

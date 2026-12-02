@@ -238,14 +238,11 @@ describe('issue #65: run priced for trashing rezzed Regolith Mining License, the
 const REMOTE_3 = 'remote-3';
 const BRAN = '30039';
 
-function remote3Runs(turn: number, edit?: (s: GameState) => void, start = false) {
-  const { state: board, runner } = boardAtRun('issue-66', turn);
-  if (edit) edit(board);
+function remote3Runs(turn: number, edit?: (s: GameState) => void) {
+  const { state, runner } = boardAtRun('issue-66', turn);
+  if (edit) edit(state);
   const runs: { breaks: number; ended: 'jackedOut' | 'successful' | 'other' }[] = [];
   let open: (typeof runs)[number] | null = null;
-  // start: the remote-3 run is made with the turn's first click (the pin's own run), not picked by the turn's plan
-  const state = start ? executeAction(board, { type: 'INITIATE_RUN', player: 'runner', targetServerId: REMOTE_3 }) : board;
-  if (start) runs.push((open = { breaks: 0, ended: 'other' }));
   play(state, runner, turn, (a, before, after) => {
     if (a.type === 'INITIATE_RUN' || (!before.activeRun && after.activeRun)) {
       open = after.activeRun?.server === REMOTE_3 ? { breaks: 0, ended: 'other' } : null;
@@ -307,13 +304,11 @@ describe('issue #66a: a run priced past two rezzed Brân 1.0s by more clicks tha
   // as itself; the Corp at 0 credits cannot rez it (1.16.1), so it is passed with no outside guess (W2's "not made" was
   // that guess's price), and the run is made as the twin first meant: the inner Brân broken with the turn's 3 clicks, no
   // jack-out
-  // R-C2 Part 3 F5: with REMOVE_TAG's flat gone (the Runner holds a tag on T16), the turn's plan runs R&D first and
-  // remote-3 with 2 clicks; the pin's run is the remote-3 run with the turn's clicks, so it makes that run itself (start)
   it('#66a twin: with only one rezzed Brân 1.0 on T16 no run on remote-3 spends bioroid clicks and jacks out (V8: the run is made, the inner Brân clicked through)', { timeout: 15_000 }, () => {
     const runs = remote3Runs(16, s => {
       unknownRoot(s);
       s.corp.servers[REMOTE_3].ice[3].isRezzed = false;
-    }, true);
+    });
     expect(runs.filter(r => r.breaks > 0 && r.ended === 'jackedOut')).toEqual([]);
     expect(runs.map(r => r.breaks)).toEqual([3]);
   });
