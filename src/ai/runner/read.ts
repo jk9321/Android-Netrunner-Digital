@@ -1,5 +1,6 @@
 import type { CardInstance, GameState } from '../../core';
 import { counters } from '../../core/engine/cardEffects';
+import { WINNING_SCORE } from '../../core/engine/helpers';
 import { runClick, type RunOptions } from '../runs';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
@@ -150,7 +151,9 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   const r0 = onto.runner;
   const cards = spendFromCards([r0.rig.programs, r0.rig.hardware, r0.rig.resources], cardTakes(runPayers(state), fromCards.hosted, fromCards.stealth));
   const unwritten = cards.unwritten.reduce((n, t) => n + t.n * takeRate(state, t), 0);
-  // V8 (rev 1, red team S3): the Corp's credits are on the board too (below), priced by the leaf's sideCreditValue
+  // V8 (rev 1, red team S3): the Corp's credits are on the board too (below), priced by the leaf's sideCreditValue.
+  // R-D 2b item 6: the worth weights these spends by 1 - win (endWorth); the leaf prices the board's whole spend, so the
+  // raw parts are given back, which leaves the win share of the spends free, as in the worth
   const worth = a.worth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + p.corpMoney;
   const [programs, hardware, resources] = cards.rig;
   const r = { ...r0, rig: { ...r0.rig, programs, hardware, resources } };
@@ -177,6 +180,9 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   const clicks = onto.runner.clicks - (onto.activeRun ? 0 : 1) - (a.startClicks - e.clicks);
   const after: GameState = {
     ...onto,
+    // R-D 2b (rev 1 S1, ruling): a line whose winning steal is certain once it gets in ends the game (10.3.1c): the board
+    // is terminal, so the playout's leaf reads evaluate's win and the rest of the turn is not planned on it
+    ...(p.sure ? { winner: 'runner' as const, winReason: `Runner scored ${WINNING_SCORE} agenda points!` } : {}),
     activeRun: null,
     pendingPrompts: [],
     runsThisTurn: runs,
@@ -193,5 +199,5 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
       rig: { ...r.rig, programs: counted(r.rig.programs), hardware: keep(r.rig.hardware), resources: counted(r.rig.resources) },
     },
   };
-  return { worth, after, clicks: p.clicks };
+  return { worth, after, clicks: (1 - p.win) * p.clicks };
 }

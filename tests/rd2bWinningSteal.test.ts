@@ -1,9 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameState, createCardInstance, createInitialGameState, executeAction, getCardDefinition } from '../src/core';
+import { CardInstance, GameState, actingSide, createCardInstance, createInitialGameState, executeAction, getCardDefinition } from '../src/core';
+import { createAgent } from '../src/ai';
 import { deckGameSetup } from '../src/data/decks';
 import { onePool, poolAgendas } from '../src/ai/hiddenPool';
 import { serverValue, setSteals, unseenStealWorth } from '../src/ai/runs';
+import { inRunOptions } from '../src/ai/runner/inRun';
+import { runOutcome } from '../src/ai/runner/read';
+import { runLine } from '../src/ai/runner/runLine';
 import { pointValue, stealWinWorth, stealWins } from '../src/ai/valueModel';
 import { inDecision } from './helpers/pricing';
 
@@ -115,5 +119,72 @@ describe('R-D 2b rev 1 S2 (red team): a winning steal takes no "when stolen" dam
     ag.runnerKnows = true;
     s.corp.servers['remote-99'] = { id: 'remote-99', name: 'Server 99', isRemote: true, ice: [], root: [ag] };
     expect(value(s, 'remote-99')).toBeCloseTo(stealWinWorth(s, 'runner'), 9);
+  });
+});
+
+describe("R-D 2b item 6: a winning line's spends buy nothing in the share that wins", () => {
+  // u7b pin 1's board (g1 3121 T17, HQ, Brân 1.0 rezzed, hosted Botulus): the breach wins at HQ's odds 0.25, so the line's
+  // Botulus counters (6) are charged at 1 - 0.25 (4.5)
+  it('3121 T17: the breach line charges its counters at the non-winning share', () => {
+    const p = JSON.parse(readFileSync(new URL('./fixtures/u7b/pin1-bran-3121-t17.json', import.meta.url), 'utf8')) as { state: GameState; ice: string };
+    let s = executeAction(structuredClone(p.state), { type: 'REZ_CARD', player: 'corp', cardInstanceId: p.ice });
+    const corp = createAgent('corp', 'normal');
+    for (let n = 0; n < 20 && s.activeRun && actingSide(s) !== 'runner'; n++) s = executeAction(s, corp.chooseAction(s));
+    const r = inDecision(s, 'runner', () => runLine(s, 'hq', inRunOptions(s, undefined, true)));
+    expect(r.end?.kind).toBe('breach');
+    expect(r.parts?.breach).toBeCloseTo(12.5, 6);
+    // The parts are raw (the playout's leaf prices the board's whole spend); endWorth weights them by 1 - win
+    const q = r.parts!;
+    expect(q.counters).toBeCloseTo(6, 6);
+    expect(q.win).toBeCloseTo(0.25, 9);
+    expect(q.sure).toBe(false);
+    expect(r.worth).toBeCloseTo(q.breach - 0.75 * (q.money + q.clicks + q.damage + q.tags + q.counters + q.lostCards + q.labels + q.corpMoney) - q.outside, 9);
+    expect(r.worth).toBeGreaterThan(0);
+  });
+});
+
+describe('R-D 2b rev 1 S1 (red team; ruling: a certain winning steal ends the game in the planner)', () => {
+  // The ruling's terminal board: the planner's playout of a run whose winning steal is certain once it gets in ends the
+  // game (the leaf reads evaluate's win); a steal short of 7 does not
+  const s1Board = (runnerScore: number, clicks: number, credits: number): GameState => {
+    const s = board();
+    s.runner.grip = s.runner.grip.filter(c => getCardDefinition(c.cardCode)?.title !== 'Overclock');
+    s.runner.score = runnerScore;
+    s.corp.score = 0;
+    s.runner.credits = credits;
+    s.runner.clicks = clicks;
+    const ag = createCardInstance(s, '30067');
+    ag.runnerKnows = true;
+    const ice = { ...structuredClone(s.corp.servers.rd.ice[0]), instanceId: 'probe-ice', isRezzed: true } as CardInstance;
+    s.corp.servers['remote-99'] = { id: 'remote-99', name: 'Server 99', isRemote: true, ice: [ice], root: [ag] };
+    return s;
+  };
+  it('runOutcome: a certain winning steal hands the planner a won board; a steal short of 7 does not', () => {
+    const won = s1Board(6, 2, 8);
+    const o = inDecision(won, 'runner', () => runOutcome(won, 'remote-99'));
+    expect(o?.after.winner).toBe('runner');
+    const short = s1Board(4, 2, 8);
+    const p = inDecision(short, 'runner', () => runOutcome(short, 'remote-99'));
+    expect(p).not.toBeNull();
+    expect(p?.after.winner).toBeNull();
+  });
+
+  // S1: report-83's board edited to 6-0 with Overclock out of the grip and a known Offworld Office (30067) behind a rezzed
+  // copy of Pharos in a new remote: the Runner's turn takes the steal that wins, whatever its clicks and credits
+  it.each([
+    [1, 8],
+    [1, 12],
+    [2, 8],
+    [2, 12],
+  ])('S1: with %i clicks and %i credits the Runner takes the winning steal', (clicks, credits) => {
+    let s = s1Board(6, clicks, credits);
+    const turn = s.turnNumber;
+    const agents = { runner: createAgent('runner', 'normal'), corp: createAgent('corp', 'normal') };
+    for (let i = 0; i < 80 && !s.winner && s.turnNumber === turn && s.activePlayer === 'runner'; i++) {
+      const side = actingSide(s);
+      if (!side) break;
+      s = executeAction(s, agents[side].chooseAction(s));
+    }
+    expect(s.winner).toBe('runner');
   });
 });
