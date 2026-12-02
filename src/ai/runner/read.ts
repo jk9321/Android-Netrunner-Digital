@@ -17,8 +17,6 @@ import { rezzedOn } from './walkWorth';
  *   rankRuns     the ranking's run actions, each asked (S6's server-order bound is gone: bar 4(b) found its hand-built
  *                ceiling below a run's worth, and it saved about 2% of the Runner's time); rankRunRows the same with each
  *                row's click part and count, runRow and bestLine one run's and the best server's (R-C2 Part 2a's rows)
- *   shortfall    saveUpTarget's: the least pool at which the walk's best line gets in as often as it ever does, less
- *                the pool now (M2: the Runner's member values)
  *   runOutcome   the planner's playout (reader 4, S8): the run's worth with what the board carries taken off it
  */
 
@@ -104,39 +102,6 @@ export function entryCost(state: GameState, server: string, options: RunOptions,
   const a = runLine(state, server, options);
   if (a.refused || !a.reaches || !a.parts) return stop * (state.corp.servers[server]?.ice.length ?? 0);
   return Math.max(0, a.parts.breach - a.worth);
-}
-
-/** The pools the shortfall's search reads (W1 rule 1's range). */
-const MAX_POOL = 30;
-
-/**
- * saveUpTarget's shortfall (4.3 reader 1, M2): the least pool at which the walk's best line breaches `server` as often as
- * at the largest pool (the breach's chance with the Runner's member values: Diviner's chance a share), less the pool now;
- * null when no pool gets in. With `cap` the answer is exact only where the caller reads it, in (0, cap]: 0 when the pool
- * now gets in as often, cap + 1 when the pool now plus `cap` does not (fewer walks).
- */
-export function shortfall(state: GameState, server: string, cap = MAX_POOL): number | null {
-  const chance = (pool: number) => {
-    const s = { ...state, runner: { ...state.runner, credits: pool } };
-    const a = runLine(s, server, {}, { line: false, breachOnly: true });
-    return a.refused ? 0 : Math.max(0, a.worth);
-  };
-  const now = state.runner.credits;
-  const top = Math.max(MAX_POOL, now);
-  const most = chance(top);
-  if (most <= 0) return null;
-  const enough = (pool: number) => pool >= top || chance(pool) >= most - 1e-9;
-  if (enough(now)) return 0;
-  if (!enough(now + cap)) return cap + 1;
-  // The chance only rises with the pool: the least pool in (now, now + cap] that reaches `most`
-  let lo = now + 1;
-  let hi = now + cap;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (enough(mid)) hi = mid;
-    else lo = mid + 1;
-  }
-  return lo - now;
 }
 
 /**

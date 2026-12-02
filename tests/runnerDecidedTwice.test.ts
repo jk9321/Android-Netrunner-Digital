@@ -58,11 +58,19 @@ function play(state: GameState, runner: Agent, last: number, see: (a: GameAction
 // T10 of the saved game).
 const REMOTE = 'remote-1';
 /** The runs on remote-1 played from this board to the end of the turn: bioroid clicks spent, and how each ended. */
-function remoteRuns(n: number, turn: number, edit?: (s: GameState) => void) {
-  const { state, runner } = boardAt(n, turn);
+function remoteRuns(n: number, turn: number, edit?: (s: GameState) => void, start = false) {
+  const board = boardAt(n, turn);
+  const { runner } = board;
+  let { state } = board;
   if (edit) edit(state);
   const runs: { breaks: number; ended: 'jackedOut' | 'successful' | 'other' }[] = [];
   let open: (typeof runs)[number] | null = null;
+  // start: the run on remote-1 is made first (the turn's plan is not what the pin reads), the rest played by the Runner
+  if (start) {
+    state = executeAction(state, { type: 'INITIATE_RUN', player: 'runner', targetServerId: REMOTE });
+    open = { breaks: 0, ended: 'other' };
+    runs.push(open);
+  }
   play(state, runner, turn, (a, before, after) => {
     if (a.type === 'INITIATE_RUN' || (!before.activeRun && after.activeRun)) {
       open = after.activeRun?.server === REMOTE ? { breaks: 0, ended: 'other' } : null;
@@ -117,8 +125,12 @@ describe('issue #59: a run priced past two bioroids by more clicks than are left
       manegarm.runnerKnows = true;
     }
   };
-  it('#59 twin: with the clicks the price assumes and the Manegarm known, the Runner runs remote-1, breaks both bioroids and gets in', { timeout: 60_000 }, () => {
-    const runs = remoteRuns(59, 7, twin(true));
+  // R-C2 Part 3 F4 (saving up for a run deleted): the Runner's plan for the turn no longer saves toward remote-1 (the
+  // base took a credit while saving for it, then ran it with a run event; F4's tip installs and digs, then runs R&D and
+  // remote-4), so the twin makes the run on remote-1 itself and pins what #59 is about: priced past both bioroids with the
+  // clicks there, the Runner breaks both and gets in, and does not jack out
+  it('#59 twin: with the clicks the price assumes and the Manegarm known, the Runner on remote-1 breaks both bioroids and gets in', { timeout: 60_000 }, () => {
+    const runs = remoteRuns(59, 7, twin(true), true);
     expect(runs.length).toBeGreaterThan(0);
     expect(runs.some(r => r.breaks > 0 && r.ended === 'successful')).toBe(true);
     expect(runs.some(r => r.ended === 'jackedOut')).toBe(false);

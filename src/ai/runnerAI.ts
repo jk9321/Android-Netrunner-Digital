@@ -8,7 +8,7 @@ import type { HeuristicOptions } from './corpAI';
 import { asSide, nudge, tuning } from './synergy';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
-import { RunnerMemory, chainReactionBonus, serverValue } from './runs';
+import { RunnerMemory, chainReactionBonus } from './runs';
 import { RATES } from './valueModel';
 import { inDecision } from './handValues';
 import { plan } from './pricing';
@@ -16,7 +16,7 @@ import { CARDS } from './cards';
 import { RunnerContext, runnerDecide, runnerOffTurn } from './runner/core';
 import { RUNNER_TERMS } from './runner/terms';
 import { honestPromptAnswer } from './runner/prompt';
-import { type RunAsk, type RunRow, bestLine, rankRunRows, runOutcome, runRow, shortfall } from './runner/read';
+import { type RunAsk, type RunRow, bestLine, rankRunRows, runOutcome, runRow } from './runner/read';
 import type { LineHolder } from './runner/inRun';
 // The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
 import './runner/ports';
@@ -63,8 +63,6 @@ export class HeuristicRunnerAI implements Agent {
   private freeActions = new FreeActionGuard(['END_TURN', 'INITIATE_RUN']);
   private memory: RunnerMemory = new Map();
   private digForBreakers = false;
-  /** A run worth making that the Runner can't afford yet (deck-aware AI: take money toward it). */
-  private savingFor: string | null = null;
   readonly synergy: boolean;
   private debug: boolean;
   private planner: boolean;
@@ -191,7 +189,6 @@ export class HeuristicRunnerAI implements Agent {
       // Reader 1 (C6, M10): the runs asked once each, after the other actions; the dig check reads the same asks, the
       // worth less Chain Reaction's bonus (no more than the worth without it: a named reading, M10)
       this.digForBreakers = false;
-      this.savingFor = this.synergy ? saveUpTarget(view, this.memory) : null;
       const isRun = (a: GameAction) => a.type === 'INITIATE_RUN';
       const rows = actions.map(action => (isRun(action) ? { action, score: -Infinity } : scored(action)));
       const runs = rows.filter(r => r.action.type === 'INITIATE_RUN');
@@ -337,12 +334,8 @@ export class HeuristicRunnerAI implements Agent {
       // a facedown host keeps its named flat here, equal across facedown hosts, so it never picks among them
       if (!host?.isRezzed) score += RUNNER_TERMS.facedownTrojanHost;
     }
-    // Saving up for a run: money now beats spending it elsewhere
-    if (this.savingFor) {
-      const gained = resolved.runner.credits - state.runner.credits;
-      if (gained > 0) score += RUNNER_TERMS.savingGain;
-      else if (gained < RUNNER_TERMS.savingSpendFloor) score += RUNNER_TERMS.savingSpend;
-    }
+    // R-C2 Part 3 F4: saving up for a run (savingFor, saveUpTarget and its shortfall search) is deleted: money now is
+    // priced by the board (evaluate's credits at the slide), as a run's cost is by the walk
     // R-C1 CP2 O (A7, rev 1 S3): a free action is played only when it improves the board (the score is already the
     // difference, evaluate(after) - before); the hand-picked 0.3 margin is gone
     if (!spendsClick && score <= 0) return -Infinity;
@@ -375,26 +368,6 @@ export function makeRoomInstalls(state: GameState): GameAction[] {
     }
   }
   return installs;
-}
-
-/**
- * The best server worth running (value 4+) that the Runner can't afford to
- * get into yet but could within about two turns of money, if any.
- */
-function saveUpTarget(state: GameState, memory: RunnerMemory): string | null {
-  let best: string | null = null;
-  let bestValue = RUNNER_TERMS.saveUpWorthFloor;
-  const cap = RUNNER_TERMS.saveUpShortfallCap;
-  for (const id of Object.keys(state.corp.servers)) {
-    const short = shortfall(state, id, cap); // reader 1 (M2)
-    if (short === null || short <= 0 || short > cap) continue;
-    const value = serverValue(state, id, 0, memory, tuning.wary);
-    if (value >= bestValue) {
-      best = id;
-      bestValue = value;
-    }
-  }
-  return best;
 }
 
 const READ_WRITE_SHARE = '36022';

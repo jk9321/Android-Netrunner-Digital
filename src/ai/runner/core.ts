@@ -21,7 +21,7 @@ import { type LineHolder, holdRunLine, walkPromptStep, walkRunAction } from './i
  *                  the ranking's first above minus infinity, else END_TURN, else the first legal action); the loop
  *                  guard's note; the debug log.
  *   runnerOffTurn  the Corp's turn (a paid ability, Madani): the decision context; the memory; the off-turn scores (no
- *                  nudge, no make-room installs, savingFor and digForBreakers read as the last ranking left them); the
+ *                  nudge, no make-room installs, digForBreakers read as the last ranking left it); the
  *                  best above minus infinity, noted, or null.
  *
  * The side scope is the callers' written rule, not a field: the agent's chooseAction and chooseOffTurn (and the Hard

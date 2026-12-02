@@ -21,8 +21,8 @@
 import { GameState } from '../../core';
 import type { RunOptions } from '../runs';
 import { frameChecks } from '../pricing';
-import { Traversal, chargeWork, walkWork, workMark, workSince, type WalkWork } from '../walk/traversal';
-import type { BoardMark, LineStep, Reading, TrashWhat, WalkPlan, WalkState } from '../walk/traversal';
+import { Traversal, walkWork, workMark } from '../walk/traversal';
+import type { BoardMark, LineStep, Reading, WalkPlan, WalkState } from '../walk/traversal';
 import { gatherRun } from './walkView';
 import type { Refusal, RunnerQuestion } from './walkView';
 import { endParts, endWorth, flatlineLoss, labelPrice, outsidePrice, type BreachMemo, type EndParts } from './walkWorth';
@@ -122,13 +122,6 @@ export const endKey = (e: EndBoard): string =>
 
 /** The memo key's tail of the marks: all of them, the damage, the no-steal mark and the labels each as they are. */
 export const marksTail = (ws: RunnerWalkState): string => `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|${ws.labels}`;
-
-/**
- * F143 A (brief rc1-cp2-speed-f143-f144.md, ruling 2026-11-30 14:45Z): the tail for a worth that reads the end's kind
- * alone (breachOnly): the pool and the bounced cards, which the walk reads (a payment, Diviner's chance); the rest of
- * the marks only the end board's worth reads.
- */
-const breachTail = (ws: RunnerWalkState): string => `|${ws.pool}|${ws.bounced}`;
 
 /** A whole number of 1/1024ths, well inside a double's integers: sums of such prices are exact in any order. */
 const dyadic = (p: number): boolean => Math.abs(p) < 2 ** 30 && Number.isInteger(p * 1024);
@@ -248,43 +241,6 @@ export interface LineOptions {
   worth?: (e: EndBoard) => number;
   /** Grip cards the asked board lost by chance before the walk (reader 3, prompts.ts walkDamage): priced with the line's damage (damageMark). */
   lost?: number;
-  /**
-   * F143 A: the worth is 1 for a breach and 0 for any other end, a flatline -1e6, nothing priced outside (the shortfall's
-   * question, read.ts); the memo key leaves out the marks that worth never reads. Asked with the line off, the answer is
-   * kept in breachAnswers (B).
-   */
-  breachOnly?: boolean;
-}
-
-const breachWorth = (e: EndBoard): number => (e.kind === 'breach' ? 1 : 0);
-
-/**
- * F143 B: the breach-only answers by the whole walk input (the target, the board, the start, the entry, the lock and what
- * each "trash 1 installed X" may take): the walk reads nothing else, so an answer is the same number whenever its key
- * comes again, in this game or another (tracker R-164: no process history reaches play through it). Bounded: past
- * BREACH_CAP keys the oldest goes. Each answer keeps the walk work it cost, charged back on a hit (untangle U1w: the work
- * meter counts the same whatever this cross-game memo holds, so no process history reaches the Corp's cap through it).
- */
-const breachAnswers = new Map<string, { value: number; work: WalkWork }>();
-const BREACH_CAP = 4096;
-/** Empties breachAnswers, and its size (tests and scripts: scripts/cache-clears.ts, the measurement trees' clear). */
-export const clearBreachAnswers = (): void => breachAnswers.clear();
-export const breachAnswerCount = (): number => breachAnswers.size;
-
-const TRASH_WHATS: TrashWhat[] = ['card', 'program', 'resource', 'hardware', 'resourceOrHardware', 'nonBreakerProgram'];
-/**
- * The walk input as text, or null when some part would not be told apart in it (a function, a Map or Set, a symbol):
- * numbers JSON writes as null or 0 (the infinities, NaN, -0) and undefined are written apart.
- */
-function walkInputKey(q: RunnerQuestion, start: RunnerWalkState): string | null {
-  let plain = true;
-  const text = JSON.stringify([q.target, q.board, start, q.entry, q.locked, TRASH_WHATS.map(w => q.trashable(w))], (_k, v: unknown) => {
-    if (typeof v === 'number') return Number.isFinite(v) && !Object.is(v, -0) ? v : { '\u0000n': Object.is(v, -0) ? '-0' : String(v) };
-    if (v === undefined) return { '\u0000u': 1 };
-    if (typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint' || v instanceof Map || v instanceof Set) plain = false;
-    return v;
-  });
-  return plain ? text : null;
 }
 
 /** The question's start state: the gathered first state, the pool (less what is kept back for unknown ice), no marks. */
@@ -327,26 +283,9 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const q = gatherRun(state, server, options);
   if (typeof q === 'string') return { worth: -Infinity, reaches: false, first: null, line: [], end: null, rig: [], plans: {}, refused: q };
   const rig = q.rig.map(c => c.instanceId);
-  const own = opts.breachOnly ? breachWorth : opts.worth;
+  const own = opts.worth;
   const outside = own ? { credits: 0, lost: 0, waste: 0 } : outsidePrice(state, q, options);
   const start = startOf(q, outside);
-  if (opts.breachOnly && opts.line === false) {
-    const key = walkInputKey(q, start);
-    const kept = key === null ? undefined : breachAnswers.get(key);
-    let value: number;
-    if (kept) {
-      chargeWork(kept.work);
-      value = kept.value;
-    } else {
-      const from = workMark();
-      value = ask(q, NUMBERS, breachWorth, -1e6, start, new Map(), breachTail);
-      if (key !== null) {
-        if (breachAnswers.size >= BREACH_CAP) breachAnswers.delete(breachAnswers.keys().next().value!);
-        breachAnswers.set(key, { value, work: workSince(from) });
-      }
-    }
-    return { worth: value, reaches: false, first: null, line: [], end: null, rig, plans: q.board.plans };
-  }
   // One question's memos (the 2121 T20 time outlier, W2): the end boards' worths, shared by the search and the line pass,
   // and the breach's worth by the fields it reads (walkWorth.ts endParts, BreachMemo). Each is a number of the question's
   // constants and its key's fields only, so a memo hit is the same number: play identical
@@ -354,11 +293,12 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const breaches: BreachMemo = new Map();
   const worth = own ?? ((e: EndBoard) => endWorth(state, q, options, outside, start.pool, e, opts.lost, breaches));
   const loss = own ? -1e6 : flatlineLoss(state);
-  // The memo key's marks: the breach-only worth's (A), the owners' with the labels by their total (C), a caller's own
-  // worth all of them. C's tail throws at a label priced off the dyadic grid: then the question is walked with them all
-  let tail = opts.breachOnly ? breachTail : own ? marksTail : labelTotal(state);
+  // The memo key's marks: the owners' with the labels by their total (C), a caller's own worth all of them. C's tail
+  // throws at a label priced off the dyadic grid: then the question is walked with them all (R-C2 Part 3 F4 deleted F143
+  // A and B, the breach-only worth, its tail and its answers, with their one reader, the save-up shortfall)
+  let tail = own ? marksTail : labelTotal(state);
   const walked = <V>(A: Algebra<V>): V => {
-    if (tail === marksTail || tail === breachTail) return ask(q, A, worth, loss, start, ends, tail);
+    if (tail === marksTail) return ask(q, A, worth, loss, start, ends, tail);
     try {
       return ask(q, A, worth, loss, start, ends, tail);
     } catch (e) {
