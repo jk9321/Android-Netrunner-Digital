@@ -3,6 +3,7 @@ import { evaluate } from './evaluate';
 import { answerPrompt, simulate } from './prompts';
 import { BLOCK, bypassesAhead, iceCost, iceCreditNeed } from './runs';
 import { rezCost } from '../core/engine/cardEffects';
+import { runDestination } from '../core/engine/priority';
 import { iceStop } from './iceValues';
 import { runLoss } from './corp/pools';
 import { runnerPorts, type RezLine } from './runnerPorts';
@@ -249,7 +250,7 @@ function branch(B: GameState, server: string): { value: number; end: string; lin
   const E = l.end;
   const credits = Math.max(0, E.pool + l.kept);
   const board = rezEnd(B, server, l, credits);
-  const value = E.kind === 'breach' && !E.noSteal && !l.noBreach ? gotIn(board, credits, l.breachAs ?? server) : evaluate(ended(board), 'corp');
+  const value = E.kind === 'breach' && !E.noSteal && !l.noBreach ? gotIn(board, credits, l.breachAs ?? runDestination(B.activeRun)) : evaluate(ended(board), 'corp');
   return { value, end: E.kind, line: l.line, rig: l.rig };
 }
 
