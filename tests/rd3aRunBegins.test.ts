@@ -11,10 +11,14 @@ import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { runLine } from '../src/ai/runner/runLine';
 import { rigHostsOf } from '../src/ai/walk/hosts';
+import { serverHold } from '../src/ai/corp/hold';
+import { createCardInstance } from '../src/core/engine/gameState';
+import { installIceForTest, installProgramForTest, newGame } from './helpers';
 
 const fx = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/rd3a/${name}.json`, import.meta.url), 'utf8'));
 const asRunner = <T>(s: GameState, fn: () => T): T => asSide('runner', () => inDecision(s, 'runner', fn));
 const rigOf = (s: GameState): CardInstance[] => [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources];
+const inCorp = <T>(s: GameState, fn: () => T): T => asSide('corp', () => inDecision(s, 'corp', fn));
 const titleAt = (s: GameState, i: number | null) => (i === null ? 'none' : cardDef(rigOf(s)[i]).title);
 
 describe('R-210: a host takes its hosted cards (rules 1.13.13)', () => {
@@ -36,5 +40,31 @@ describe('R-210: a host takes its hosted cards (rules 1.13.13)', () => {
     const step = a.line.find(x => x.kind === 'trashForCost');
     expect(step).toBeDefined();
     expect(titleAt(s, step!.kind === 'trashForCost' ? step!.card : null)).not.toBe('Muse');
+  });
+
+  // c2b (Corp co-read C1): the Corp's hold reads the same host fact. Thunderbolt Armaments: Tithe (AP) rezzed during the
+  // run gains "End the run unless the Runner trashes 1 of their installed cards"; Ping inside is a barrier only Principia
+  // breaks. Trashing Muse takes Principia (1.13.13) and trashing Principia leaves Ping unbroken: one run, held. Without the
+  // fact the hold had the Runner trash Muse and keep Principia: gets in
+  it('the Corp hold: Thunderbolt Armaments, Muse hosting Principia, one click: held', () => {
+    const s = newGame(3);
+    s.corp.hq = [];
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    s.turnNumber = 7;
+    s.corp.credits = 20;
+    s.corp.identity = createCardInstance(s, '34096');
+    installIceForTest(s, '30055', 'remote1', true);
+    installIceForTest(s, '30073', 'remote1', false);
+    const muse = installProgramForTest(s, '34091');
+    const principia = installProgramForTest(s, '35032');
+    s.runner.rig.programs.find(c => c.instanceId === principia)!.hostedOnId = muse;
+    s.runner.grip = s.runner.grip.slice(0, 5);
+    s.runner.credits = 3;
+    s.runner.maxClicks = 1;
+    expect(inCorp(s, () => serverHold(s, 'remote1', { when: 'runnerTurn', corpCredits: s.corp.credits })).holds).toBe(true);
+    // The mirror: Principia not hosted (installed on its own), trashing Muse keeps it: gets in
+    const free = structuredClone(s);
+    delete free.runner.rig.programs.find(c => c.instanceId === principia)!.hostedOnId;
+    expect(inCorp(free, () => serverHold(free, 'remote1', { when: 'runnerTurn', corpCredits: free.corp.credits })).holds).toBe(false);
   });
 });

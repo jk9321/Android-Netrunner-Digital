@@ -12,6 +12,7 @@ import { FAIL, Traversal, chargeWork, lends, lose, searchIce, searchTarget, work
 import { registerGathering } from '../walk/gathering';
 import { serverApproachTolls } from '../walk/tolls';
 import { runCreditKind } from '../walk/runCredits';
+import { rigHostsOf } from '../walk/hosts';
 import type { BypassCard, Lender, LineStep, Reading, RigFacts, RunBegin, SearchIce, SearchTarget, WalkBoard, WalkIce, WalkPlan, WalkState, WalkTarget } from '../walk/traversal';
 // The walk's state and search types, its lender rule and searchTarget moved to src/ai/walk/traversal.ts (R-C1 W1 commit 0);
 // re-exported, so this module's readers (tests/holdWalkReference.test.ts, the scripts that import corp/hold by name) are unchanged
@@ -381,6 +382,7 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     }
   }
   const borrows = [...ices.values()].some(i => i.subs.some(f => f.does.some(e => e.kind === 'borrow')));
+  const rigHosts = rigHostsOf(start.rig);
   return {
     badPublicity: state.corp.badPublicity,
     threat: threatLevel(state),
@@ -399,6 +401,8 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     ...firstIceOf(state, start),
     firstDraw: [...start.rig, state.runner.identity].reduce((n, c) => Math.max(n, (c && getCardScript(c.cardCode)?.modifiers?.firstBasicDraw) || 1), 1),
     runBegins: runBegins(state, start),
+    // R-210 (R-D 3a c2b, rules 1.13.13): a rig card taken from the rig takes the cards installed on it, for both readings
+    ...(rigHosts ? { rigHosts } : {}),
   };
 }
 
