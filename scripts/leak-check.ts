@@ -35,13 +35,18 @@ export interface LeakFailure {
   seed: number;
   step: number;
   viewer: SideCode;
-  check: 'hidden-card' | 'hidden-code' | 'hidden-title' | 'view-id-shape' | 'internal' | 'ids' | 'round-trip' | 'purity' | 'crash' | 'recon' | 'seat' | 'twin' | 'owner-only';
+  check: 'hidden-card' | 'hidden-code' | 'hidden-title' | 'view-id-shape' | 'internal' | 'ids' | 'round-trip' | 'purity' | 'crash' | 'recon' | 'seat' | 'twin' | 'owner-only' | 'secret';
   detail: string;
   /** JSON path in the view where it appeared. */
   path?: string;
 }
 
 const SIDES: SideCode[] = ['corp', 'runner'];
+
+/** When the Runner may see each of the Corp's secret choices (rule 2c). Méliès U: once the identity flips (1.5.2b). */
+const RUNNER_MAY_SEE_SECRET: Record<string, (state: GameState) => boolean> = {
+  meliesServer: state => !!state.corp.identity.flipped,
+};
 
 export const titleOf = (code: string): string => {
   try {
@@ -208,6 +213,15 @@ export class LeakChecker {
     // 2b. Not the game seed itself: it predicts every shuffle, so R&D and stack order (rules 1.12 / 4.2.2 via view.ts).
     // Short seeds would match ordinary numbers, so this runs only for seeds of 4+ digits (the fuzzers use 9000 up).
     if (seedIn(json, this.seed)) this.fail(step, side, 'internal', `the seed ${this.seed}`, findPaths(view, s => seedIn(s, this.seed))[0]);
+
+    // 2c. The Corp's secret choices (state.corp.secrets), key by key, worked out here on their own (not view.ts's
+    // CORP_SECRETS): the Runner sees a key only once its rule says. A new key with no rule here counts as never shown.
+    if (side === 'runner') {
+      for (const [key, value] of Object.entries(state.corp.secrets ?? {})) {
+        if (value === undefined || RUNNER_MAY_SEE_SECRET[key]?.(state)) continue;
+        if (json.includes(`"${key}"`)) this.fail(step, side, 'secret', `corp.secrets.${key} before the Runner may see it`, findPaths(view, s => s === key)[0]);
+      }
+    }
 
     // 1. No hidden card's code or title, unless seen before
     const { hidden, hiddenIds, shownIds, textCodes, openCodes } = visibility(state, side);

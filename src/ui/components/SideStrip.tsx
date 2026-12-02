@@ -257,7 +257,7 @@ export function SideStrip({
             )}
             {corp.identity.cardCode === MELIES_U && (
               <div className={plain} data-testid="melies-side" title="Méliès U: the side is set secretly and shown once the identity flips">
-                <span>Méliès U: {corp.identity.flipped && corp.meliesServer ? `${MELIES_SIDES[corp.meliesServer]} side` : 'side secret'}</span>
+                <span>Méliès U: {corp.identity.flipped && corp.secrets?.meliesServer ? `${MELIES_SIDES[corp.secrets.meliesServer]} side` : 'side secret'}</span>
               </div>
             )}
             {removedCount > 0 &&

@@ -11,7 +11,8 @@ import { approachIce, approachServer, beginEncounter, enterMovement, moveInward,
 import { endRun } from '../runEnd';
 import { activeCards, fireTrigger, runEventCards } from '../triggers';
 import { AccessZone } from '../../scripts/types';
-import { agendaPoints, availableCredits, bumpRunFlag, bumpTurnFlag, runFlag, RunFlag, spendCredits, trashCost, TurnFlag } from '../cardEffects';
+import { agendaPoints, availableCredits, bumpTurnFlag, spendCredits, trashCost, TurnFlag } from '../cardEffects';
+import { bumpRunFlag, runFlag, RunFlag, runFlagOf, setRunFlag } from '../flags';
 import { RunState } from '../../types/state';
 import { runnerSeesRd } from '../rdKnowledge';
 import { onWindowClose, openWindow, stopLevel } from '../priority';
@@ -51,36 +52,38 @@ function newRunState(serverId: string, options: RunOptions): RunState {
     icePosition: null,
     isSuccessful: false,
     isJackedOut: false,
-    cannotJackOut: false,
     accessQueue: [],
     encounter: null,
     icePassed: 0,
-    cannotStealOrTrash: false,
     trashAtRunEnd: [],
     runEffects: options.source ? [options.source] : [],
     extraAccesses: 0,
     accessedCount: 0,
-    stoleAgenda: false,
-    iceRezCostIncrease: options.iceRezCostIncrease ?? 0,
     bonusCredits: options.bonusCredits ?? 0,
     persistentIds: [],
     persistentServers: {},
-    subroutineResolved: false,
     accessed: [],
     breached: false,
-    shredArmed: options.shred ?? false,
-    redirectToHq: options.redirectToHq ?? false,
     eventCode: options.eventCode ?? null,
     runBoosts: {},
     accessOnly: false,
     serverApproached: false,
     badPublicityCredits: 0,
     creditHosts: options.creditHosts ?? [],
-    poolLocked: options.poolLocked ?? false,
     protectedTitles: [],
-    iceStrengthBonus: 0,
-    bakerRedirect: options.bakerRedirect ?? false,
+    ...(startFlags(options) && { runFlags: startFlags(options) }),
   };
+}
+
+/** The run flags a run starts with, from the card that started it (switches only when on); undefined: none. */
+function startFlags(options: RunOptions): Record<string, number> | undefined {
+  const flags: Record<string, number> = {};
+  if (options.iceRezCostIncrease) flags[RunFlag.iceRezCostIncrease] = options.iceRezCostIncrease;
+  if (options.shred) flags[RunFlag.shredArmed] = 1;
+  if (options.redirectToHq) flags[RunFlag.redirectToHq] = 1;
+  if (options.poolLocked) flags[RunFlag.poolLocked] = 1;
+  if (options.bakerRedirect) flags[RunFlag.bakerRedirect] = 1;
+  return Object.keys(flags).length > 0 ? flags : undefined;
 }
 
 /** Why the Runner can't run this server now (Front Company), or null if it can. */
@@ -211,7 +214,7 @@ export function succeedRun(state: GameState): void {
   run.phase = 'access';
   if (successBlocked(state)) {
     // Flagship: the run is not declared successful, but the Runner still breaches (rules 6.9.5, 6.8.4a)
-    run.notDeclaredSuccessful = true;
+    setRunFlag(run, RunFlag.notDeclaredSuccessful);
     addLog(state, 'runner', `The run on ${server.name} cannot be declared successful. Breaching anyway.`);
   } else {
     run.isSuccessful = true;
@@ -488,7 +491,7 @@ function rdSecret(where: AccessZone | 'other', publicMessage: string): LogEntry[
 export function cannotStealOrTrash(state: GameState, card: CardInstance): boolean {
   const run = state.activeRun;
   if (!run) return false;
-  return run.cannotStealOrTrash || (run.protectedTitles ?? []).includes(cardDef(card).title);
+  return runFlagOf(run, RunFlag.cannotStealOrTrash) > 0 || (run.protectedTitles ?? []).includes(cardDef(card).title);
 }
 
 function offerMidAccess(state: GameState, card: CardInstance, zone: CardInstance[], inArchives: boolean): void {
@@ -683,7 +686,7 @@ function stealAgenda(state: GameState, card: CardInstance, zone: CardInstance[])
   state.runner.score += pts;
   bumpTurnFlag(state, TurnFlag.agendasScoredOrStolen);
   bumpTurnFlag(state, TurnFlag.agendasStolen);
-  if (state.activeRun) state.activeRun.stoleAgenda = true;
+  if (state.activeRun) setRunFlag(state.activeRun, RunFlag.stoleAgenda);
   addLog(state, 'runner', `Runner accessed and stole ${def.title} for ${pts} agenda point(s)! Total: ${state.runner.score}`);
   checkAgendaVictory(state);
   if (state.winner) return;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, FLIP_CARDS, getCardDefinition, getCardFaceImageUrl, getCardImageUrl, shownCardDef } from '../src/data/cards';
 import { splitFaces } from '../src/data/flipSides';
 
-const melies = (server: 'hq' | 'rd' | 'archives') => ({ corp: { meliesServer: server } });
+const melies = (server: 'hq' | 'rd' | 'archives') => ({ corp: { secrets: { meliesServer: server } } });
 
 describe('flip sides of double-sided identities', () => {
   it('lists every identity whose text flips it, with a back title for each side its text has', () => {

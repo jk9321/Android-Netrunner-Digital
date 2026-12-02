@@ -14,6 +14,7 @@ import { recordPayment, spendCredits, withPaymentPlan } from '../src/core/engine
 import { moveCredit, planOf } from '../src/ui/components/PaymentPanel';
 import { seatPaymentChoice } from '../src/ui/seatLegality';
 import { giveCard, newGame, runIntoFirstIce, runnerInstall } from './helpers';
+import { RunFlag, setRunFlag } from '../src/core/engine/flags';
 
 const URBAN_ART = '34029'; // hosted credits pay only for installs (rules 1.10.4b)
 const CLEAVER = '30006'; // program, install cost 3
@@ -213,7 +214,7 @@ describe('Manual payment: red-team cases (review of 86dd36e)', () => {
     const state = runIntoFirstIce(newGame(), 'hq');
     state.runner.credits = 5;
     state.activeRun!.bonusCredits = 2;
-    state.activeRun!.poolLocked = true;
+    setRunFlag(state.activeRun!, RunFlag.poolLocked);
     withPaymentPlan({ type: 'CONTINUE_RUN', player: 'runner', payment: plan(2, []) }, () => spendCredits(state, 'runner', 2));
     expect(state.runner.credits).toBe(5);
     expect(state.activeRun!.bonusCredits).toBe(0);

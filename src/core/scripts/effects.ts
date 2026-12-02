@@ -1,5 +1,5 @@
 import { CardInstance, SideCode } from '../types/card';
-import { ChoiceOption, EffectSource } from '../types/prompts';
+import { ChoiceOption, EffectSource, ShuffleIntent } from '../types/prompts';
 import { GameState } from '../types/state';
 import { cardDef } from '../cards';
 import { corpLosesRd, corpSeesRd, noteRdPrivate, runnerSeesRd, shuffleRD } from '../engine/rdKnowledge';
@@ -35,8 +35,8 @@ export function loseClickIfAny(state: GameState, side: SideCode): void {
   if (state[side].clicks > 0) state[side].clicks -= 1;
 }
 
-export function source(ctx: EffectContext, step: string, data?: EffectSource['data']): EffectSource {
-  return { cardCode: ctx.card.cardCode, instanceId: ctx.card.instanceId, step, data };
+export function source(ctx: EffectContext, step: string, data?: EffectSource['data'], shuffle?: ShuffleIntent): EffectSource {
+  return { cardCode: ctx.card.cardCode, instanceId: ctx.card.instanceId, step, data, ...(shuffle && { shuffle }) };
 }
 
 export function askChoice(
@@ -87,9 +87,10 @@ export function askCards(
   min: number,
   max: number,
   step: string,
-  data?: EffectSource['data']
+  data?: EffectSource['data'],
+  shuffle?: ShuffleIntent
 ): void {
-  pushPrompt(ctx.state, { kind: 'effect_cards', side, message, candidateIds, min, max, source: source(ctx, step, data) });
+  pushPrompt(ctx.state, { kind: 'effect_cards', side, message, candidateIds, min, max, source: source(ctx, step, data, shuffle) });
 }
 
 // --- Installing chosen cards --------------------------------------------------

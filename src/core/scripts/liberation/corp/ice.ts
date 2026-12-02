@@ -44,6 +44,7 @@ import {
   yesNo,
 } from './helpers';
 import { firstThisTurn } from '../../../engine/triggers';
+import { RunFlag, runFlagOf, setRunFlag } from '../../../engine/flags';
 
 const endTheRunSub: Subroutine = { label: 'End the run.', resolve: ({ state }) => endTheRun(state) };
 
@@ -586,7 +587,7 @@ export const tributary: CardScript = {
       {
         label: 'Each piece of ice gets +2 strength for the remainder of this run.',
         resolve: ({ state }) => {
-          if (state.activeRun) state.activeRun.iceStrengthBonus = (state.activeRun.iceStrengthBonus ?? 0) + 2;
+          if (state.activeRun) setRunFlag(state.activeRun, RunFlag.iceStrengthBonus, runFlagOf(state.activeRun, RunFlag.iceStrengthBonus) + 2);
         },
       },
     ],
@@ -721,7 +722,7 @@ export const descent: CardScript = {
           ctx,
           'corp',
           agendas.length > 0,
-          () => descentFlow.ask(ctx, 'shuffle', cardsQuestion('corp', 'Descent: reveal up to 2 agendas in HQ and/or Archives to shuffle into R&D.', ids(agendas), 0, 2)),
+          () => descentFlow.ask(ctx, 'shuffle', cardsQuestion('corp', 'Descent: reveal up to 2 agendas in HQ and/or Archives to shuffle into R&D.', ids(agendas), 0, 2, { to: 'rd', from: 'hq_or_archives' })),
           'Descent: no agenda in HQ or Archives.',
         );
       },

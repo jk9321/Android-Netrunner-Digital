@@ -8,6 +8,7 @@ import { iceInsertedAt, runnerSawBeforeInstall } from '../engine/helpers';
 import { CardScript, Subroutine } from './types';
 import { installCorpChoice } from './effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from './steps';
+import { RunFlag, setRunFlag } from '../engine/flags';
 
 /** Ice from System Gateway. */
 
@@ -265,7 +266,7 @@ const ansel: CardScript = {
       {
         label: 'The Runner cannot steal or trash Corp cards for the remainder of this run.',
         resolve: ({ state }) => {
-          if (state.activeRun) state.activeRun.cannotStealOrTrash = true;
+          if (state.activeRun) setRunFlag(state.activeRun, RunFlag.cannotStealOrTrash);
         },
       },
     ],

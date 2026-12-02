@@ -12,7 +12,7 @@ import type { Outbox, RoomSnapshot, StoredRefs } from '../server/room';
 import { HOLD_BUDGET, MAX_GAME_MOVES, SOCKET_BUDGET, STOPS_BUDGET, TOO_LONG_REASON, lifetimeOverride, take } from '../server/limits';
 import type { Bucket } from '../server/limits';
 import type { ClientMessage } from '../src/net/protocol';
-import { SOCKET_ERROR_TEXT, displayRoomCode, parseClientMessage, parseRoomCode } from '../src/net/protocol';
+import { PROTOCOL_VERSION, SOCKET_ERROR_TEXT, displayRoomCode, parseClientMessage, parseRoomCode } from '../src/net/protocol';
 import type { ServerMessage } from '../src/net/protocol';
 import { submission } from '../scripts/leak-check-room';
 import { spendCredits } from '../src/core/engine/cardEffects';
@@ -139,10 +139,10 @@ describe('Creating and joining (rules 1.4.1a, deck legality)', () => {
   it('creates a room with the host seated and nothing started', () => {
     const room = newRoom('runner');
     expect(room.started).toBe(false);
-    expect(room.lobby()).toEqual({ code: 'K7QM2X', format: 'casual', hostSide: 'runner', hostIdentity: runnerStarter.identity, open: true, over: false, build: 'test', protocol: 1 });
+    expect(room.lobby()).toEqual({ code: 'K7QM2X', format: 'casual', hostSide: 'runner', hostIdentity: runnerStarter.identity, open: true, over: false, build: 'test', protocol: PROTOCOL_VERSION });
     // The lobby never carries a decklist
     expect(JSON.stringify(room.lobby())).not.toContain(runnerStarter.cards[0]);
-    expect(room.connect('runner')).toEqual([{ type: 'hello', seat: 'runner', build: 'test', protocol: 1 }]);
+    expect(room.connect('runner')).toEqual([{ type: 'hello', seat: 'runner', build: 'test', protocol: PROTOCOL_VERSION }]);
     expect(errorsTo(room.receive('runner', { type: 'act', seq: 0, action: { type: 'PASS', player: 'runner' } }, 0).out, 'runner')).toEqual(['not_started']);
   });
 
@@ -410,7 +410,7 @@ describe('Concede, the end and lifetime (spec rules 7 and 8)', () => {
     (snap.state as unknown as Record<string, unknown>).corp = null;
     const broken = RoomCore.load(snap, 7000);
     expect(broken.meta.over).toEqual({ winner: null, reason: 'server update' });
-    expect(broken.connect('runner')).toEqual([{ type: 'hello', seat: 'runner', build: 'test', protocol: 1 }, { type: 'over', winner: null, reason: 'server update' }]);
+    expect(broken.connect('runner')).toEqual([{ type: 'hello', seat: 'runner', build: 'test', protocol: PROTOCOL_VERSION }, { type: 'over', winner: null, reason: 'server update' }]);
     expect(broken.errors[0]).toMatch(/load failed/);
   });
 });
@@ -503,7 +503,7 @@ describe('Reconnect and persistence (spec rules 4 and 5)', () => {
     const out = act(room, 'corp', a => a.type === 'GAIN_CREDIT').out;
     const sent = statesTo(out, 'runner')[0];
     const again = room.connect('runner');
-    expect(again[0]).toEqual({ type: 'hello', seat: 'runner', build: 'test', protocol: 1 });
+    expect(again[0]).toEqual({ type: 'hello', seat: 'runner', build: 'test', protocol: PROTOCOL_VERSION });
     expect(again[1]).toEqual(sent);
   });
 

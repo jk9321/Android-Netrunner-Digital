@@ -5,7 +5,7 @@
  * click from its intake of four and from the order's pick. Step 0 found the read only for Telework
  * (r-c2/part4b/step0-report.md). Its deletion passed bar 3b but lost the batch g10 pair by 2.2 SE, all in Telework decks
  * (r-c2/part4b/results.md), so it is kept as the L-48 debt plan.runnerDebts.dominated (on in play, off in a learned
- * round's training). Rules: 5.2.6b (the Runner's basic action, click: gain 1 credit); an ability used this turn is not
+ * round's training). Rules: 5.2.7b (the Runner's basic action, click: gain 1 credit); an ability used this turn is not
  * legal again ("once per turn", core/engine/actions/ability.ts:76), so the read lasts only while Telework is usable.
  *
  * Pins:

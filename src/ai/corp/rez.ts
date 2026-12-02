@@ -2,7 +2,7 @@ import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef
 import { iceScript } from '../../core/engine/ice';
 import { runDestination } from '../../core/engine/priority';
 import { BLOCK, accessTrap, iceCost, iceCreditNeed, isTrap, subroutineFacts, tagCost } from '../runs';
-import { rezCost } from '../../core/engine/cardEffects';
+import { rezCost, RunFlag, withoutRunFlag } from '../../core/engine/cardEffects';
 import { deckCount, rezEffectWorth, rezzedWorth, runTimed } from '../effectValues';
 import { CARDS, archivesPayoffOf, rezEffectOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
@@ -313,7 +313,7 @@ function leoGain(state: GameState, action: GameAction, synergy: boolean): number
  * perfectRecallTarget, the only reads or writes of a card's run flag on the stoppers' path: the flags change edits these. */
 function redirectMade(state: GameState, to: string): GameState {
   const run = state.activeRun!;
-  return to === run.server ? state : { ...state, activeRun: { ...run, server: to, redirectToHq: false } };
+  return to === run.server ? state : { ...state, activeRun: withoutRunFlag({ ...run, server: to }, RunFlag.redirectToHq) };
 }
 
 /** An asset whose whole worth is what it does when rezzed (Spin Doctor), not a money asset that pays out. */

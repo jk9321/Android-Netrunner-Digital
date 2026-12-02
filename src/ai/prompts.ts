@@ -1039,10 +1039,10 @@ function hqChanceLoss(state: GameState, x: number): number {
   return (x * hq.reduce((n, c) => n + without(new Set([c.instanceId])), 0)) / hq.length;
 }
 
-/** A Corp "shuffle" (into R&D on every Corp card; Touch-ups' picks Runner cards) of Archives cards only; Descent with an HQ agenda is not one. */
+/** A Corp shuffle of Archives cards only into R&D: the card says so (EffectSource.shuffle) and every candidate is in Archives (not Descent or Sleipnir with an HQ candidate). */
 export function shufflesArchivesIntoRD(state: GameState, prompt: Extract<Prompt, { kind: 'effect_cards' }>): boolean {
   const archived = new Set([...state.corp.archives.faceUp, ...state.corp.archives.faceDown].map(c => c.instanceId));
-  return prompt.side === 'corp' && prompt.source.step === 'shuffle' && prompt.candidateIds.length > 0 && prompt.candidateIds.every(id => archived.has(id));
+  return prompt.side === 'corp' && prompt.source.shuffle?.to === 'rd' && prompt.source.shuffle.from.endsWith('archives') && prompt.candidateIds.length > 0 && prompt.candidateIds.every(id => archived.has(id));
 }
 
 /** Adds the card that helps most until no card helps (and at least `min` are chosen). */
