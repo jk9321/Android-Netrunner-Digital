@@ -25,8 +25,16 @@ export const BOARDS: [number, number, number, number, number, number, number][] 
   [8, 1, 3, 20, 5, 3, 8],
 ];
 
-export const iceCodes = () => ALL_CARDS.filter(c => c.type_code === 'ice').map(c => c.code).sort();
-export const breakerCodes = () => ALL_CARDS.filter(c => /icebreaker/i.test(c.keywords ?? '')).map(c => c.code).sort();
+/**
+ * The four sets the table and the seeded walk samples (tests/holdWalkReference, runnerWalk, runnerWalkHidden,
+ * runnerWalkJudge) were pinned on: System Gateway (30), Liberation (34), Elevation (35), Vantage Point (36). A new set's
+ * cards stay out until the walk reads them (Parhelion, 33, 2026-12-02: its new subroutine wordings are not in
+ * subroutineFacts yet, the set's hand-off), so a pinned row or count moves only when a price does, not when the pool grows.
+ */
+const PINNED_SETS = ['30', '34', '35', '36'];
+const pinned = (code: string) => PINNED_SETS.includes(code.slice(0, 2));
+export const iceCodes = () => ALL_CARDS.filter(c => c.type_code === 'ice' && pinned(c.code)).map(c => c.code).sort();
+export const breakerCodes = () => ALL_CARDS.filter(c => /icebreaker/i.test(c.keywords ?? '') && pinned(c.code)).map(c => c.code).sort();
 
 export function board(b: (typeof BOARDS)[number], iceCode: string, breaker: string | null): { s: GameState; ice: CardInstance } {
   const s = newGame(3);

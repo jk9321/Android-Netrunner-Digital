@@ -39,16 +39,21 @@ const P3_GAPS: Record<string, number> = {
  * Wage Workers, Cybersand Harvester and Hearts and Minds at both scores, Magistrate Revontulet at score 4. The same
  * clamp, not a missing subtraction; on the tuning list with the other floor cases.
  */
+/*
+ * Parhelion (rough new-set values, 2026-12-02): its 12 Corp formula cards take their cost off once, and two sit on the
+ * same floor unrezzed on this board: Nanisivik Grid with Archives empty (nothing to resolve) at both scores, Vera Ivanovna
+ * Shuyskaya at score 4 (fewer turns left).
+ */
 const FLOORED: Record<number, Record<string, number>> = {
-  0: { 'Vovô Ozetti': 0.23, 'Wage Workers': 0.61, 'Cybersand Harvester': 0.51, 'Hearts and Minds': 0.09 },
-  4: { 'Wage Workers': 0.79, 'Cybersand Harvester': 0.69, 'Hearts and Minds': 0.21, 'Magistrate Revontulet': 0.05 },
+  0: { 'Vovô Ozetti': 0.23, 'Wage Workers': 0.61, 'Cybersand Harvester': 0.51, 'Hearts and Minds': 0.09, 'Nanisivik Grid': 1.52 },
+  4: { 'Wage Workers': 0.79, 'Cybersand Harvester': 0.69, 'Hearts and Minds': 0.21, 'Magistrate Revontulet': 0.05, 'Nanisivik Grid': 1.52, 'Vera Ivanovna Shuyskaya': 0.89 },
 };
 
 describe('valuation V-A known answers', () => {
   const corpCodes = EFFECT_CODES.filter(c => getCardDefinition(c).side_code === 'corp');
 
-  it('has the 48 Corp formula cards the audit measured', () => {
-    expect(corpCodes.length).toBe(48);
+  it('has the 48 Corp formula cards the audit measured, and Parhelion\'s 12', () => {
+    expect(corpCodes.length).toBe(48 + 12);
     const titles = new Set(corpCodes.map(c => getCardDefinition(c).title));
     for (const t of Object.keys(P3_GAPS)) expect(titles, t).toContain(t);
   });

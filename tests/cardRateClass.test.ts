@@ -40,6 +40,18 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
     ['later', 'Amanuensis power counter (#10)'],
     ['later', 'The Basalt Spire agenda counter (#39)'],
   ],
+  // Parhelion (rough new-set values, 2026-12-02), classed by the step 0.1 rule: a card in hand or lost by the run or play
+  // now is 'now' (as Joy Ride, Cacophony, Daniela), a card drawn on a later turn 'later'
+  'cards/parhelion.ts': [
+    ['now', 'Katorga Breakout: a heap card to the grip at the run’s end'],
+    ['now', 'Raindrops Cut Stone power counter: a card at the run’s end'],
+    ['now', 'Time Bomb: 3 cards the Corp loses'],
+    ['now', 'Nga power counter: a card the Corp loses'],
+    ['later', 'Zenit Chip JZ-2MJ: a card on a later run'],
+    ['later', 'Asmund Pudlat: hosted cards to the grip on later turns'],
+    ['later', 'Dr. Nuka Vrolyck power counter: 3 cards for a click'],
+    ['now', 'Vera Ivanovna Shuyskaya: a grip card trashed'],
+  ],
   'cards/systemGateway.ts': [
     ['now', 'Carnivore: 2 cards from the grip (#26)'],
     ['now', 'T400 Memory Diamond: a hand slot (#27)'],

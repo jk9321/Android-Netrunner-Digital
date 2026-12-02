@@ -158,6 +158,10 @@ describe("the kill side's cards", () => {
       '30049 Neurospike: 7',
       '30061 Clearinghouse: 1',
       '30068 Orbital Superiority: 4',
+      '33101 Hypoxia: 1', // an operation, played once
+      '33102 Djupstad Grid: 1', // once a score from its root: a second score there in one turn is not counted
+      '33107 Reaper Function: 2', // trashes itself as the Corp's turn begins
+      '33125 End of the Line: 4', // an operation, played once
       '34031 Salvo Testing: 1',
       '34040 Fujii Asset Retrieval: 2',
       '34045 Mindscaping: 3',
