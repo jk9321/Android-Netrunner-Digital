@@ -1232,8 +1232,7 @@ const UNSEEN_AGENDA = { instanceId: '', cardCode: '' } as CardInstance;
  * own, and its credits after the rezzed ice. Null: it can't pay them all, so
  * it can't steal (plan.stealCosts; Gemini audit, 2026-11-01).
  */
-export function stealTax(state: GameState, serverId: string, agenda: CardInstance = UNSEEN_AGENDA, purse?: BreachPurse): number | null {
-  const cost = stealCost(state, agenda);
+export function stealTax(state: GameState, serverId: string, agenda: CardInstance = UNSEEN_AGENDA, purse?: BreachPurse, cost = stealCost(state, agenda)): number | null {
   if (!cost.clicks && !cost.credits) return 0;
   const clicks = purse ? purse.clicks : accessClicks(state, serverId);
   if (clicks < cost.clicks || (purse ? purseCredits(state, purse) : accessCredits(state, serverId)).left < cost.credits) return null;
@@ -1449,11 +1448,10 @@ function hqAgendaWorth(state: GameState, odds: number, central: number, grip: nu
  * (1.16.10a): none where it can't be paid (stealTax null) or where the steal is not worth its cost and its damage
  * (declining saves both). `after`: the purse the steal leaves (spent only when the steal is taken).
  */
-export function accessSteal(state: GameState, serverId: string, agenda: CardInstance, worth: number, hit: number, purse?: BreachPurse): { net: number; after?: BreachPurse } {
-  const cost = stealCost(state, agenda);
+export function accessSteal(state: GameState, serverId: string, agenda: CardInstance, worth: number, hit: number, purse?: BreachPurse, cost: ReturnType<typeof stealCost> = stealCost(state, agenda)): { net: number; after?: BreachPurse } {
   if (!cost.clicks && !cost.credits) return { net: worth - hit, after: purse };
   fire('tax');
-  const tax = stealTax(state, serverId, agenda, purse);
+  const tax = stealTax(state, serverId, agenda, purse, cost);
   const net = tax === null ? 0 : worth - tax - hit;
   if (net <= 0) return { net: 0, after: purse };
   if (!purse) return { net };
@@ -1474,14 +1472,22 @@ export const canPaySteal = (state: GameState, serverId: string, agenda: CardInst
 function unseenSteal(state: GameState, serverId: string, worth: number, purse: BreachPurse | undefined, grip: number): number {
   const { codes, onSteal } = unseenAgendas(state);
   const own = codes.map(c => ({ instanceId: '', cardCode: c }) as CardInstance);
-  if (!own.some(c => ownStealCost(state, c))) return accessSteal(state, serverId, UNSEEN_AGENDA, worth, stealHit(state, grip), purse).net;
-  return own.reduce((n, c, i) => n + accessSteal(state, serverId, c, worth, onSteal[i] > 0 ? damageWorth(state, onSteal[i], false, grip) : 0, purse).net, 0) / own.length;
-}
-/** The agenda adds an additional cost to steal itself (Méliès City Luxury Line's click), beyond the board's (the stand-in's). */
-function ownStealCost(state: GameState, agenda: CardInstance): boolean {
-  const own = stealCost(state, agenda);
+  if (!memo(state, 'ownStealCost', () => own.some(c => ownStealCost(state, c)))) return accessSteal(state, serverId, UNSEEN_AGENDA, worth, stealHit(state, grip), purse).net;
+  // The board's part once (every card's but the agenda's own, stealCost's sum), each agenda's own part added
   const board = stealCost(state, UNSEEN_AGENDA);
-  return own.clicks !== board.clicks || own.credits !== board.credits;
+  const costOf = (c: CardInstance) => {
+    const mine = getCardScript(c.cardCode)?.stealCost?.(state, c, c);
+    return { clicks: board.clicks + (mine?.clicks ?? 0), credits: board.credits + (mine?.credits ?? 0), gripToBottom: board.gripToBottom + (mine?.gripToBottom ?? 0) };
+  };
+  return own.reduce((n, c, i) => n + accessSteal(state, serverId, c, worth, onSteal[i] > 0 ? damageWorth(state, onSteal[i], false, grip) : 0, purse, costOf(c)).net, 0) / own.length;
+}
+/**
+ * The agenda adds an additional cost to steal itself (Méliès City Luxury Line's click), beyond the board's (the stand-in's):
+ * its own script's part of the engine's stealCost (which sums every card's), read without the board's scan.
+ */
+function ownStealCost(state: GameState, agenda: CardInstance): boolean {
+  const own = getCardScript(agenda.cardCode)?.stealCost?.(state, agenda, agenda);
+  return !!(own?.clicks || own?.credits);
 }
 
 /**
