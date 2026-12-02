@@ -43,7 +43,7 @@ describe("the golden boards (leg 1c)", () => {
   });
 
   // The one recorded reader whose output is the moved fact itself: Jailbreak's run options now carry its draw
-  // (successDraws, read only by scoreMain, which the golden ranked list checks); every number is compared as recorded
+  // (successDraws, a success rider in the walk since R-D 3b B2; the golden ranked list checks its rows); every number is compared as recorded
   const lessDraws = (r: any) => {
     if (r?.runEventOptions?.successDraws === undefined) return r;
     expect(r.runEventOptions.successDraws).toBe(1);
@@ -243,9 +243,15 @@ describe("the golden boards (leg 1c)", () => {
   const u7b = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...U7B_READERS[name]?.[part] });
   // R-D 3b B3 (tracker R-203, coordinator ruling 2026-12-02 22:41Z): chainReactionBonus is deleted (0 fires in Part 0's 331
   // games; cardPlans.ts's hand payoff is Chain Reaction's one owner), so its extra reader leaves every board
-  const rd3b = (r: Record<string, any>) => {
+  // R-D 3b B2: Jailbreak's draw is a success rider in the walk at the drawn-card owner, cardRate(state, 'runner', 'now'),
+  // instead of scoreMain's flat RATES.drawnCard (1.6) on every row: on "Jailbreak / in grip" (its best line breaches) the
+  // Jailbreak row goes 5.9865 to 6.2841 (the deck's card at 'now' less 1.6); nothing else moves
+  const RD3B_RANK: Record<string, Record<string, number>> = { "Jailbreak / in grip": { "PLAY_OPERATION_OR_EVENT:Jailbreak": 6.2841 } };
+  const rd3b = (part: "readers" | "twin", name: string, r: Record<string, any>) => {
     const out = { ...r };
     delete out.chainReactionBonus;
+    const moved = part === "readers" ? RD3B_RANK[name] : undefined;
+    if (moved && Array.isArray(out.rankMainActions)) out.rankMainActions = out.rankMainActions.map((x: any) => (moved[x.a] !== undefined ? { ...x, score: moved[x.a] } : x));
     return out;
   };
   for (const [i, want] of (GOLDEN.boards as any[]).entries()) {
@@ -255,7 +261,7 @@ describe("the golden boards (leg 1c)", () => {
       got.twin = lessDraws(got.twin);
       expect(got.board).toEqual(want.board);
       const name = `${want.case} / ${want.branch}`;
-      const readers = rd3b(u7b("readers", name, p3("readers", name, u5("readers", name, p2a(
+      const readers = rd3b("readers", name, u7b("readers", name, p3("readers", name, u5("readers", name, p2a(
         "readers",
         name,
         U1C(
@@ -274,7 +280,7 @@ describe("the golden boards (leg 1c)", () => {
           ),
         ),
       )))));
-      const twin = rd3b(u7b("twin", name, p3("twin", name, u5("twin", name, p2a(
+      const twin = rd3b("twin", name, u7b("twin", name, p3("twin", name, u5("twin", name, p2a(
         "twin",
         name,
         U1C(

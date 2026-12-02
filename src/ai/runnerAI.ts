@@ -9,7 +9,6 @@ import { asSide, tuning } from './synergy';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
 import { RunnerMemory } from './runs';
-import { RATES } from './valueModel';
 import { inDecision } from './handValues';
 import { plan } from './pricing';
 import { CARDS } from './cards';
@@ -275,8 +274,8 @@ export class HeuristicRunnerAI implements Agent {
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
       const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory, wary: this.synergy && tuning.wary };
       const best = bestLine(paidView, prompt.options.map(o => o.id), () => options); // reader 1, the best alone (C6)
-      // Jailbreak draws a card if successful (its run entry's successDraws, priced here at RATES.drawnCard; Part 3 item 7)
-      return this.onBoard(best, paidView, before) + (options.successDraws ? options.successDraws * RATES.drawnCard : 0);
+      // Jailbreak's draw on success is a success rider in the walk (walkWorth.ts successRiders; R-D 3b B2)
+      return this.onBoard(best, paidView, before);
     }
     // Window of Opportunity (plan.bypass): its install first (worth what the board gains, with no click), then its run
     if (cardCode === WINDOW_OF_OPPORTUNITY && plan().bypass && prompt?.side === 'runner' && !state.activeRun) {

@@ -1646,7 +1646,7 @@ export interface RunOptions {
   rezTax?: number;
   /** Worth (in credits) the run's card adds if the run is successful, beyond the breach. */
   successBonus?: number;
-  /** Cards the run's card draws if the run is successful (Jailbreak): read only by runnerAI.ts scoreMain, priced there; the walk and the planner do not read it. */
+  /** Cards the run's card draws if the run is successful (Jailbreak): a success rider, priced by walkWorth.ts successRiders at cardRate (R-D 3b B2). */
   successDraws?: number;
   /**
    * Credits the Runner gains if the run is successful (Clean Getaway, Transfer of Wealth, Red Team), priced on the
