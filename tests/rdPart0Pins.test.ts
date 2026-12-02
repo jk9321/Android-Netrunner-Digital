@@ -111,3 +111,20 @@ describe('R-193: Clean Getaway on an open, empty Archives (R-D Part 5, on its co
     expect(played).toBe(true);
   });
 });
+
+// R-200 with R-54: report-40 T5, remote-2, Flyswatter (a code gate, End the run). Madani hosts two Chromatophores (not
+// installed); the person used Madani's "install 1 hosted program" at the approach, put Chromatophores on Flyswatter (host
+// ice gains barrier) and broke it with Principia (a fracter) for 1. The walk has no mid-run install step (Part 0's trace):
+// a missing walk move, not a card fact, so pinned on its one board (coordinator's ruling, r-d/part0/rulings.md)
+describe('R-200: a hosted program installed mid-run to break (pinned; a walk move, not a card fact)', () => {
+  it('setup report-40 T5: Flyswatter rezzed on remote-2, Madani hosting Chromatophores, Principia installed', () => {
+    const s = window('report-40', 5, 'remote-2', 'Flyswatter');
+    expect(s.activeRun?.server).toBe('remote-2');
+    expect(s.corp.servers['remote-2'].ice.some(c => c.isRezzed && cardDef(c).title === 'Flyswatter')).toBe(true);
+    const rig = [...s.runner.rig.programs, ...s.runner.rig.hardware];
+    expect(rig.map(c => cardDef(c).title)).toEqual(expect.arrayContaining(['Principia', 'Madani']));
+  });
+  it.fails('report-40 T5: the walk gets in (Madani installs Chromatophores, Principia breaks Flyswatter)', () => {
+    expect(walkReaches(window('report-40', 5, 'remote-2', 'Flyswatter'))).toBe(true);
+  });
+});
