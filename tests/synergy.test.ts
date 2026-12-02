@@ -493,8 +493,19 @@ describe('digging for answers', () => {
     expect(digValue(s, 'corp')).toBe(0);
   });
 
-  // R-C2 Part 3 F6 deleted digValue's Runner half: 'the Runner digs for a breaker for the ice the Corp has shown' went
-  // with it (a Runner's draw is the board's difference)
+  it('the Runner digs for a breaker for the ice the Corp has shown', () => {
+    const s = structuredClone(newGame());
+    s.runner.credits = 8;
+    s.runner.grip = [];
+    s.runner.rig.programs = [];
+    expect(digValue(s, 'runner')).toBe(0); // no ice shown yet
+    const wall = createCardInstance(s, '30072'); // Palisade, a barrier
+    wall.isRezzed = true;
+    s.corp.servers.rd.ice = [wall];
+    expect(digValue(s, 'runner')).toBeGreaterThan(0);
+    s.runner.rig.programs = [createCardInstance(s, '30006')]; // Cleaver breaks barriers
+    expect(digValue(s, 'runner')).toBe(0);
+  });
 });
 
 describe('rez money (Jeff, from play)', () => {

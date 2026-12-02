@@ -2,7 +2,7 @@ import { GameAction, GameState, activePrompt, cardDef, getCardScript, getLegalAc
 import { runnerInstallBlocker } from '../core/engine/actions/install';
 import { openInstalled } from '../core/engine/helpers';
 import { Agent, FreeActionGuard, ScoredAction } from './agent';
-import { evaluate } from './evaluate';
+import { digValue, evaluate } from './evaluate';
 import { answerPrompt, runEventOptions, simulate } from './prompts';
 import type { HeuristicOptions } from './corpAI';
 import { asSide, nudge, tuning } from './synergy';
@@ -314,8 +314,13 @@ export class HeuristicRunnerAI implements Agent {
       resolved = next;
     }
     let score = evaluate(resolved, 'runner') - before;
-    // R-C2 Part 3 F1 and F6: the draw terms are deleted (the big-hand draw, the dig-for-breakers draw and digValue's
-    // Runner half): a drawn card's worth is the board's (evaluate's hand and the planner's deal of the stack)
+    // R-C2 Part 3 F1 and F6: the big-hand draw and the dig-for-breakers draw are deleted (a drawn card's worth is the
+    // board's: evaluate's hand and the planner's deal of the stack). digValue's Runner half is an L-48 debt
+    // (plan.runnerDebts.dig), covering for the grip's draw value below the hand size (the chance the next card is a breaker
+    // for a shown ice type nothing breaks, or money when short), which nothing else prices: its deletion lost people's
+    // draws (bar 3). Off, a draw is the board's difference. plan.drawCap: a card drawn past the hand size is discarded at
+    // the end of the turn (rules 5.7.4), so it stops at the limit
+    if (action.type === 'DRAW_CARD' && plan().runnerDebts.dig && this.synergy && state.runner.grip.length < state.runner.handSizeLimit) score += digValue(state, 'runner');
     if (action.type === 'INSTALL_CARD' && action.hostInstanceId && cardCode && isTrojan(cardCode)) {
       const host = Object.values(state.corp.servers).flatMap(s => s.ice).find(c => c.instanceId === action.hostInstanceId);
       // B3b (S2): the host's worth is the board's own term (counterValues.ts trojanHostWorth), read through the outcome;

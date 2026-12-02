@@ -1,5 +1,5 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
-import { breakerScript, isIcebreaker } from '../core/engine/ice';
+import { breakerScript, iceSubtypes, isIcebreaker } from '../core/engine/ice';
 import { counters } from '../core/engine/cardEffects';
 import { hiddenFromRunner, runnerRootKinds } from '../core/engine/helpers';
 import { cardSynergy } from './synergyTags';
@@ -47,28 +47,49 @@ export const DRAWN_CARD = RATES.drawnCard;
 const isEcon = (card: CardInstance) => (cardSynergy(cardDef(card)).gives?.econ ?? 0) >= 0.5;
 
 /**
- * Extra worth of drawing a card for the Corp (plan.dig, Jeff): for each problem HQ can't answer but R&D still can (no
- * money, no ice), the chance the next card is an answer, more while the Runner is close to winning. It reads only the
- * Corp's own deck contents, never their order. Owner of digging for an answer (registry V17); its one reader is the
- * Spin Doctor rez-timing rule (corp/rez.ts). R-C2 Part 3 F6 deleted the Runner's half (Jeff 2026-11-16 14:28Z): a
- * Runner's draw is the board's difference.
+ * Extra worth of drawing a card (plan.dig, Jeff): for each problem the hand
+ * can't answer but the deck still can (no money, no ice for the Corp, no
+ * breaker for an ice type the Runner faces), the chance the next card is an
+ * answer, more while the opponent is close to winning or about to score.
+ * Each side only looks at its own deck's contents, never its order. Owner of digging for an answer (registry V17).
+ * The Corp's half is read by the Spin Doctor rez-timing rule (corp/rez.ts). The Runner's half is an L-48 debt (R-C2
+ * Part 3 F6, plan.runnerDebts.dig, read in runnerAI.ts scoreMain's draw): it covers for the grip's draw value below the
+ * hand size, which nothing else prices; its deletion lost people's draws.
  */
-export function digValue(state: GameState, side: 'corp'): number {
+export function digValue(state: GameState, side: SideCode): number {
   const odds = (deck: CardInstance[], answers: (c: CardInstance) => boolean) => (deck.length > 0 ? deck.filter(answers).length / deck.length : 0);
   let value = 0;
-  const corp = state[side];
-  const pressure = state.runner.score >= 5 ? 1 : state.runner.score >= 3 ? 0.5 : 0;
-  const iced = (id: string) => (corp.servers[id]?.ice.length ?? 0) > 0;
-  // plan.digPastLimit: ice too dear to rez soon (its cost past the credits and a turn's clicks) is no answer either
-  const usableIce = (c: CardInstance) => cardDef(c).type_code === 'ice' && ((cardDef(c).cost ?? 0) <= corp.credits + 3);
-  const needIce = !corp.hq.some(usableIce) && (!iced('rd') || !iced('hq') || corp.hq.some(c => cardDef(c).type_code === 'agenda'));
-  const needMoney = corp.credits < 5 && !corp.hq.some(isEcon);
-  // plan.oracle.rd: the next card itself
-  const deck = corpDrawPool(state);
-  if (needIce) value += Math.min(1.2, 3 * odds(deck, c => cardDef(c).type_code === 'ice') * (1 + pressure));
-  if (needMoney) value += Math.min(1.2, 3 * odds(deck, isEcon) * (1 + pressure));
-  return value;
+  if (side === 'corp') {
+    const corp = state.corp;
+    const pressure = state.runner.score >= 5 ? 1 : state.runner.score >= 3 ? 0.5 : 0;
+    const iced = (id: string) => (corp.servers[id]?.ice.length ?? 0) > 0;
+    // plan.digPastLimit: ice too dear to rez soon (its cost past the credits and a turn's clicks) is no answer either
+    const usableIce = (c: CardInstance) => cardDef(c).type_code === 'ice' && ((cardDef(c).cost ?? 0) <= corp.credits + 3);
+    const needIce = !corp.hq.some(usableIce) && (!iced('rd') || !iced('hq') || corp.hq.some(c => cardDef(c).type_code === 'agenda'));
+    const needMoney = corp.credits < 5 && !corp.hq.some(isEcon);
+    // plan.oracle.rd: the next card itself
+    const deck = corpDrawPool(state);
+    if (needIce) value += Math.min(1.2, 3 * odds(deck, c => cardDef(c).type_code === 'ice') * (1 + pressure));
+    if (needMoney) value += Math.min(1.2, 3 * odds(deck, isEcon) * (1 + pressure));
+    return value;
+  }
+  const runner = state.runner;
+  const remotes = Object.values(state.corp.servers).filter(s => s.isRemote);
+  const scoring = remotes.some(s => s.root.some(c => !c.isRezzed && c.advancementCounters > 0));
+  const pressure = (state.corp.score >= 5 ? 1 : state.corp.score >= 3 ? 0.5 : 0) + (scoring ? 0.5 : 0);
+  // Ice types the Corp has shown that nothing installed or in the grip breaks
+  const covered = rigCoverage([...runner.rig.programs, ...runner.grip]);
+  if (covered.anyBreakers === 0) {
+    const faced = new Set(Object.values(state.corp.servers).flatMap(s => s.ice.filter(i => i.isRezzed).flatMap(i => iceSubtypes(i, state))));
+    for (const type of ICE_TYPES) {
+      if (!faced.has(type) || covered.covered.has(type)) continue;
+      value += Math.min(1.2, 3 * odds(runner.stack, c => { const b = breakerScript(c); return !!b && (b.breaks === type || b.breaks === 'any'); }) * (1 + pressure));
+    }
+  }
+  if (runner.credits < 4 && !runner.grip.some(isEcon)) value += Math.min(1.2, 3 * odds(runner.stack, isEcon) * (1 + pressure));
+  return Math.min(2.5, value);
 }
+
 
 /** Icebreaker coverage: each ice subtype the rig can break is worth a lot. */
 export function rigCoverage(cards: CardInstance[]): { covered: Set<string>; anyBreakers: number } {

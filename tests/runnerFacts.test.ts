@@ -235,21 +235,6 @@ describe("the golden boards (leg 1c)", () => {
   // not edited
   const P3_RANK: Record<string, { readers?: unknown; twin?: unknown }> = JSON.parse(readFileSync(new URL("./fixtures/rc2-3/golden-rank.json", import.meta.url), "utf8"));
   const p3 = (part: "readers" | "twin", name: string, r: Record<string, any>) => (P3_RANK[name]?.[part] ? { ...r, rankMainActions: P3_RANK[name][part] } : r);
-  // R-C2 Part 3 F6 (the same brief): digValue's Runner half is deleted (the chance the next card is a breaker for a shown
-  // ice type nothing breaks), so DRAW_CARD's row falls by it on the Botulus and Tranquilizer boards where rezzed ice of a
-  // type nothing breaks shows, and only it moves; the order is unchanged. Recorded on the branch over F1-F3 and F4; the golden file is not edited
-  const P6_DRAW: Record<string, { readers?: number; twin?: number }> = {
-    "Botulus / in grip, 0 rezzed targets": { twin: -0.2771 },
-    "Botulus / in grip, 1 rezzed targets": { readers: -0.2771, twin: -0.3447 },
-    "Botulus / in grip, 2 rezzed targets": { readers: -0.3447, twin: -0.2771 },
-    "Tranquilizer / in grip, 0 rezzed targets": { twin: -0.2772 },
-    "Tranquilizer / in grip, 1 rezzed targets": { readers: -0.2772, twin: -0.3403 },
-    "Tranquilizer / in grip, 2 rezzed targets": { readers: -0.3403, twin: -0.2772 },
-  };
-  const p6 = (part: "readers" | "twin", name: string, r: Record<string, any>) => {
-    const v = P6_DRAW[name]?.[part];
-    return v === undefined ? r : { ...r, rankMainActions: r.rankMainActions.map((x: { a: string }) => (x.a === "DRAW_CARD" ? { ...x, score: v } : x)) };
-  };
   for (const [i, want] of (GOLDEN.boards as any[]).entries()) {
     it(`${want.case} / ${want.branch}: every reader gives the golden number`, () => {
       const got = asFile(golden[i]);
@@ -257,7 +242,7 @@ describe("the golden boards (leg 1c)", () => {
       got.twin = lessDraws(got.twin);
       expect(got.board).toEqual(want.board);
       const name = `${want.case} / ${want.branch}`;
-      const readers = p6("readers", name, p3("readers", name, u5("readers", name, p2a(
+      const readers = p3("readers", name, u5("readers", name, p2a(
         "readers",
         name,
         U1C(
@@ -275,8 +260,8 @@ describe("the golden boards (leg 1c)", () => {
             ),
           ),
         ),
-      ))));
-      const twin = p6("twin", name, p3("twin", name, u5("twin", name, p2a(
+      )));
+      const twin = p3("twin", name, u5("twin", name, p2a(
         "twin",
         name,
         U1C(
@@ -294,7 +279,7 @@ describe("the golden boards (leg 1c)", () => {
             ),
           ),
         ),
-      ))));
+      )));
       expect(got.readers).toEqual(readers);
       expect(got.twin).toEqual(twin);
       // W0b: where the moved needs make the board and its twin read alike (or apart), serverHold leaves (or joins) the

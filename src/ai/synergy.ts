@@ -336,8 +336,10 @@ export const tuning = {
      *   fullShareShuffle O, A9: a full Read-Write Share is trashed to shuffle its 4 back (runnerAI.ts readWriteFullShuffle); off: ranked
      * R-C2 Part 3 (F3, Jeff's Sourdough rules) deleted shareHostPick (A5) and methuselahFeed (A15) with their rules: the
      * answer chain picks the share's host card and Methuselah's feed. A9 stays (red team S1: Jeff's bug #8).
+     *   dig (R-C2 Part 3 F6): digValue's Runner half on a draw below the hand size (runnerAI.ts scoreMain), covering for the
+     *   grip's draw value, which nothing else prices; off: a draw is the board's difference (its deletion lost people's draws).
      */
-    runnerDebts: { hqRepeat: true, mulliganRule: true, taoFloor: true, fullShareShuffle: true },
+    runnerDebts: { hqRepeat: true, mulliganRule: true, taoFloor: true, fullShareShuffle: true, dig: true },
     /**
      * The Corp's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch:
      * on in play, off in a learned round's training batches (plan_off=corpDebts.<name>), removed with its override.

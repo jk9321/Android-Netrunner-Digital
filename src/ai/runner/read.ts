@@ -12,7 +12,7 @@ import { rezzedOn } from './walkWorth';
  * deleted with the row). Each reader is one function here.
  *
  *   runWorth     a run's worth on one server, net of its click (the best line's worth; minus infinity when the walk
- *                refuses the question): the server prompts, a run event's run, Alarm Clock, the dig check
+ *                refuses the question): the server prompts, a run event's run, Alarm Clock
  *   bestServer   the best of some servers (the caller reads the best alone, C6)
  *   rankRuns     the ranking's run actions, each asked (S6's server-order bound is gone: bar 4(b) found its hand-built
  *                ceiling below a run's worth, and it saved about 2% of the Runner's time); rankRunRows the same with each

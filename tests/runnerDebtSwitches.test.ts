@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { activePrompt, GameState } from '../src/core';
-import { createAgent } from '../src/ai';
+import { activePrompt, createCardInstance, GameState } from '../src/core';
+import { HeuristicRunnerAI, createAgent } from '../src/ai';
+import { digValue } from '../src/ai/evaluate';
 import { answerPrompt } from '../src/ai/prompts';
 import { CARDS } from '../src/ai/cards';
 import { taoSwap } from '../src/ai/cards/systemGateway';
-import { plan, withPricing } from '../src/ai/pricing';
+import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { planWith, tuning } from '../src/ai/synergy';
 import { answer, installCorpForTest, installIceForTest, installProgramForTest, newGame, newGameAtSetup, startRunnerTurn } from './helpers';
 
@@ -14,7 +15,8 @@ import { answer, installCorpForTest, installIceForTest, installProgramForTest, n
  * training batches. Each pin here shows the switch exists, is on by default, and that off takes the override out.
  */
 // R-C2 Part 3 (F3, Jeff's Sourdough rules, 2026-12-01 12:38Z) deleted shareHostPick (A5) and methuselahFeed (A15)
-const NAMES = ['mulliganRule', 'taoFloor', 'fullShareShuffle'] as const;
+// R-C2 Part 3 F6 kept digValue's Runner half as the debt `dig` (its deletion lost people's draws)
+const NAMES = ['mulliganRule', 'taoFloor', 'fullShareShuffle', 'dig'] as const;
 /** I83's own key in the same object (rev 1 F8, its pins in I83's tests). */
 const ALL = ['hqRepeat', ...NAMES] as const;
 const off = <T>(name: (typeof NAMES)[number], fn: () => T): T => withPricing({ plan: planWith(plan(), [`runnerDebts.${name}`]) }, fn);
@@ -45,6 +47,22 @@ describe('R-C1 CP2 O rev 1c: the Runner debt switches', () => {
     expect(CARDS[RWS]!.promptAnswer).toBeUndefined();
     expect(CARDS[METHUSELAH]!.promptAnswer).toBeUndefined();
     expect('shareHostPick' in tuning.plan.runnerDebts || 'methuselahFeed' in tuning.plan.runnerDebts).toBe(false);
+  });
+
+  it('dig off: a draw is scored as the board\'s difference, without digValue\'s Runner half (R-C2 Part 3 F6)', () => {
+    // A rezzed barrier on R&D and no breaker in the rig or the grip: the chance the next card breaks it is digValue's
+    const s = newGame();
+    s.id = 'dig-debt-pin';
+    startRunnerTurn(s);
+    s.runner.grip = [];
+    s.runner.rig.programs = [];
+    const wall = createCardInstance(s, PALISADE);
+    wall.isRezzed = true;
+    s.corp.servers.rd.ice = [wall];
+    const draw = () => asSide('runner', () => new HeuristicRunnerAI({ planner: false }).rankMainActions(structuredClone(s))).find(r => r.action.type === 'DRAW_CARD')!.score;
+    const dig = asSide('runner', () => digValue(s, 'runner'));
+    expect(dig).toBeGreaterThan(0);
+    expect(draw() - off('dig', draw)).toBeCloseTo(dig, 9);
   });
 
   it('taoFloor off: the swap weighs each server by its run worth alone (no 0.3 floor), so it picks another pair', () => {
