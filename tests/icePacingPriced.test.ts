@@ -85,6 +85,8 @@ describe('game 11 (bug report #43): the Corp with money ices HQ and rezzes its i
         return rez ? cardDef(findCardAnywhere(s, (rez as { cardInstanceId: string }).cardInstanceId)!).title : 'pass';
       });
     expect(pick(true)).toBe('Attini');
-    expect(pick(false)).toBe('pass');
+    // Untangle U7b: the outermost ice with no unrezzed ice further in is read by the walk (rezModel.ts rezReading), which
+    // reads the board, not plan.ownIceKnown: the switch's rez reader is out of the walk's scope (hand-off, moved pins)
+    expect(pick(false)).toBe('Attini');
   });
 });

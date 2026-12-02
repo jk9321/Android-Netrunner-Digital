@@ -1,0 +1,93 @@
+{
+  "Malandragem / threat 4, no counter (remove from game)": {
+    "twin": {
+      "corpRez": "pass"
+    }
+  },
+  "Malandragem / counter, ice of strength 4 (does not fit)": {
+    "readers": {
+      "corpRez": "pass"
+    }
+  },
+  "Curupira / 2 counters": {
+    "readers": {
+      "corpRez": "pass"
+    },
+    "twin": {
+      "corpRez": "pass"
+    }
+  },
+  "Curupira / 3 counters": {
+    "readers": {
+      "corpRez": "pass"
+    },
+    "twin": {
+      "corpRez": "pass"
+    }
+  },
+  "Curupira / 6 counters": {
+    "twin": {
+      "corpRez": "pass"
+    }
+  },
+  "Laser Pointer / AP ice": {
+    "readers": {
+      "corpRez": "rez"
+    }
+  },
+  "Laser Pointer / destroyer ice": {
+    "readers": {
+      "corpRez": "rez"
+    }
+  },
+  "Laser Pointer / observer ice": {
+    "readers": {
+      "corpRez": "rez"
+    }
+  },
+  "Laser Pointer / none ice": {
+    "twin": {
+      "corpRez": "rez"
+    }
+  },
+  "Fransofia Ward / Corp 14 credits": {
+    "twin": {
+      "corpRez": "rez"
+    }
+  },
+  "Fransofia Ward / Corp 15 credits": {
+    "readers": {
+      "corpRez": "rez"
+    }
+  },
+  "Lobisomem / barrier, a counter": {
+    "readers": {
+      "corpRez": "pass"
+    }
+  },
+  "Lobisomem / barrier, no counter": {
+    "twin": {
+      "corpRez": "pass"
+    }
+  },
+  "Audrey v2 / an ice it breaks": {
+    "readers": {
+      "corpRez": "rez"
+    }
+  },
+  "Audrey v2 / an ice it does not break": {
+    "twin": {
+      "corpRez": "rez"
+    }
+  },
+  "Funhouse / rezzed, untagged": {
+    "readers": {
+      "corpRez": "pass"
+    }
+  },
+  "Funhouse / rezzed, tagged": {
+    "twin": {
+      "corpRez": "pass"
+    }
+  }
+}
