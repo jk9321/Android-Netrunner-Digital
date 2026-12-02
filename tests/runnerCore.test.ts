@@ -273,7 +273,7 @@ describe('the Runner agent as callers and scripts see it', () => {
  * ones copied are read off the agent itself.
  */
 describe('the context each caller hands the order (table (a))', () => {
-  const own = (r: unknown) => r as { synergy: boolean; planner: boolean; debug: boolean; memory: Map<string, string>; freeActions: FreeActionGuard; planMemory: unknown; digForBreakers: boolean };
+  const own = (r: unknown) => r as { synergy: boolean; planner: boolean; memory: Map<string, string>; freeActions: FreeActionGuard; planMemory: unknown; digForBreakers: boolean };
   const record = (ask: () => unknown) => {
     contexts.seen.length = 0;
     contexts.on = true;
@@ -290,7 +290,8 @@ describe('the context each caller hands the order (table (a))', () => {
     expect(ctx.view).toBe(o.planner ? 'dealt' : 'given');
     expect(ctx.memory).toBe(r.knownCards());
     expect(ctx.counted).toBe(readWriteFullShuffle);
-    expect(ctx.debug).toBe(o.debug);
+    // R-C2 Part 3 F5: the agent no longer hands `debug` (its one reader, the nudge's log, is deleted)
+    expect(ctx.debug).toBeUndefined();
   };
 
   it('the Normal Runner: dealt view, the planner, notes the counted pick; its rollout: given view, no look-ahead, no debug, a copy of the map', () => {
@@ -304,7 +305,7 @@ describe('the context each caller hands the order (table (a))', () => {
     const rollout = new HeuristicRunnerAI({ synergy: true, planner: false });
     const ctx = rollout.runnerContext();
     isOwn(ctx, rollout);
-    expect([ctx.view, !!ctx.lookahead, ctx.debug]).toEqual(['given', false, false]);
+    expect([ctx.view, !!ctx.lookahead, !!ctx.debug]).toEqual(['given', false, false]);
   });
   it('the Normal Runner off-turn: the same context, its own off-turn state as left (fresh: false)', () => {
     const ai = new HeuristicRunnerAI();

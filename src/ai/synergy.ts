@@ -1,43 +1,27 @@
-import { CardInstance, GameAction, GameState, SideCode, cardDef, findCardAnywhere } from '../core';
-import { openInstalled } from '../core/engine/helpers';
-import { THEMES, Theme, ThemeWeights, cardSynergy } from './synergyTags';
+import { CardInstance, GameState, SideCode, cardDef } from '../core';
+import { THEMES, Theme, cardSynergy } from './synergyTags';
 
 /**
- * Deck-aware nudges for the rule-based AI.
+ * Deck-aware hand-keeping for the rule-based AI, and the plan switches.
  *
  * Each side keeps a profile of what its own cards do and reward (see
  * each card's `synergy` in src/ai/cards/), counting the identity most, cards in hand or installed
  * next and cards still in the deck least; trashed cards don't count. So
  * the profile follows the game: it shifts as cards are drawn, installed or
- * lost. A move that feeds a theme the deck pays off for, or that puts a
- * payoff down while its enablers are around, gets a small bonus.
+ * lost. keepBonus reads it when choosing which cards to keep in hand.
  *
- * Each side also reads the opponent's public cards (identity, installed
- * and rezzed cards, discards) and favours counters to what they rely on:
- * starving an econ-reliant opponent, purging a virus deck, clearing tags
- * against a tag-punishing Corp.
- *
- * The nudge is capped well below the main scores, so it breaks ties and
- * tips close calls but never overrides the AI's core judgement.
+ * R-C2 Part 3 F5: the move nudge (the own-deck synergy and opponent-reading bonus added to a move's score, capped at
+ * MAX_NUDGE) is deleted with its last family (cleanTags): a move's worth is the board's own.
  */
 
-/** Most a nudge can add to one move, in credit units. */
-export const MAX_NUDGE = 1;
 /** Weights, tuned with AI-vs-AI batches (scripts/ai-match.sh). */
 export const tuning = {
   /*
    * Measured with new-vs-old batches on System Gateway + Elevation
-   * (2026-10-25): the own-deck nudge cost both sides games (their plain
-   * scoring already plays these decks well), and the Corp's opponent
-   * reading and hand-keeping did too. The Runner's opponent reading and
-   * hand-keeping won games. So only those are on for now; the rest is
-   * ready to re-test with scripts/ai-match.sh as sets with deeper combos
-   * arrive.
+   * (2026-10-25): the Corp's hand-keeping cost games and the Runner's won
+   * them, so only the Runner's is on. (The move nudge's own-deck and
+   * opponent-reading weights went with the nudge, R-C2 Part 3 F5.)
    */
-  /** Own-deck synergy term of the move nudge, per side. */
-  synergy: { corp: 0, runner: 0 } as Record<SideCode, number>,
-  /** Opponent-reading term of the move nudge, per side. */
-  counter: { corp: 0, runner: 1 } as Record<SideCode, number>,
   /** Synergy when choosing which cards to keep in hand, per side. */
   keep: { corp: 0, runner: 1 } as Record<SideCode, number>,
   /** Runner: trap caution from the traps the Corp has shown. */
@@ -334,10 +318,13 @@ export const tuning = {
      *   mulliganRule     R-C1 CP2 O, A8: the Runner's mulligan by its own rule (prompts.ts mulligan); off: the answer chain decides
      *   taoFloor         O: Tāo Salonga's swap weighs each server at least 0.3 (cards/systemGateway.ts taoSwap); off: no floor
      *   fullShareShuffle O, A9: a full Read-Write Share is trashed to shuffle its 4 back (runnerAI.ts readWriteFullShuffle); off: ranked
+     *   tag              R-C2 Part 3 F5: REMOVE_TAG's flat score (runnerAI.ts scoreMain; RUNNER_TERMS tagRemoval*), covering for
+     *                    the clear's price on the tag clock (tracker F134: the clock's flat clear; F166: its regime A per-turn
+     *                    and 0.1 an extra tag); its deletion lost people's clears 23 -> 10 (r-c2/part3); off: the board's difference
      * R-C2 Part 3 (F3, Jeff's Sourdough rules) deleted shareHostPick (A5) and methuselahFeed (A15) with their rules: the
      * answer chain picks the share's host card and Methuselah's feed. A9 stays (red team S1: Jeff's bug #8).
      */
-    runnerDebts: { hqRepeat: true, mulliganRule: true, taoFloor: true, fullShareShuffle: true },
+    runnerDebts: { hqRepeat: true, mulliganRule: true, taoFloor: true, fullShareShuffle: true, tag: true },
     /**
      * The Corp's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch:
      * on in play, off in a learned round's training batches (plan_off=corpDebts.<name>), removed with its override.
@@ -521,57 +508,26 @@ export { actingSide, asSide } from './pricing';
 const IDENTITY = 3;
 const LIVE = 1.5; // in hand or installed
 const DECK = 0.5; // still in the deck
-const SEEN = 1; // the opponent's discards and scored cards
-const HAND_PAYOFF = 1; // a payoff in hand, about to come down
-/** Basic actions (draw, advance, run) are taken over and over, so their nudge is much smaller. */
-const BASIC = 0.4;
 
 /** 0 for nothing, about 0.5 for a few cards' worth, approaching 1 for a deck built on it. */
 const sat = (x: number) => (x <= 0 ? 0 : x / (x + 4));
-
-// Move features beyond the card themes, used by the counters below.
-type Feature = Theme | 'purge' | 'cleanTags' | 'trashEcon' | 'iceHq' | 'iceRd';
-type Features = Partial<Record<Feature, number>>;
-
-/** What to favour against an opponent leaning on a theme: their theme -> my move features. */
-const COUNTERS: Record<SideCode, Partial<Record<Theme, Features>>> = {
-  corp: {
-    econ: { denial: 1, trashEcon: 1.5 }, // starve them: credit loss, trash their money resources
-    virus: { purge: 1.5 },
-    hq: { iceHq: 1 },
-    rd: { iceRd: 1 },
-  },
-  // R-C2 Part 3 deleted the Runner's econ (trashEcon, denial; tracker R-15), operations (hq) and damage (bigHand) answers:
-  // a run's worth, a trash and a draw are the board's own; cleanTags goes with F5 (the tag family)
-  runner: {
-    tags: { cleanTags: 1.5 },
-  },
-};
 
 export interface Profile {
   /** How much of each theme the side's cards do (enablers), deck included. */
   supply: Record<Theme, number>;
   /** How much the side's cards reward each theme (payoffs), deck included. */
   demand: Record<Theme, number>;
-  /**
-   * Payoffs in play now (identity, installed, in hand): feeding a theme only
-   * pays when something is there to collect.
-   */
-  live: Record<Theme, number>;
 }
 
 const empty = (): Record<Theme, number> => Object.fromEntries(THEMES.map(t => [t, 0])) as Record<Theme, number>;
 
-function add(profile: Profile, card: CardInstance, weight: number, liveWeight = 0) {
+function add(profile: Profile, card: CardInstance, weight: number) {
   const { gives, wants } = cardSynergy(cardDef(card));
   for (const [t, w] of Object.entries(gives ?? {})) profile.supply[t as Theme] += w * weight;
-  for (const [t, w] of Object.entries(wants ?? {})) {
-    profile.demand[t as Theme] += w * weight;
-    profile.live[t as Theme] += w * liveWeight;
-  }
+  for (const [t, w] of Object.entries(wants ?? {})) profile.demand[t as Theme] += w * weight;
 }
 
-const blank = (): Profile => ({ supply: empty(), demand: empty(), live: empty() });
+const blank = (): Profile => ({ supply: empty(), demand: empty() });
 
 const corpInstalled = (state: GameState) => Object.values(state.corp.servers).flatMap(s => [...s.root, ...s.ice]);
 const runnerInstalled = (state: GameState) => {
@@ -585,154 +541,20 @@ function buildOwn(state: GameState, side: SideCode): Profile {
     side === 'corp'
       ? [state.corp.identity, state.corp.hq, corpInstalled(state), state.corp.rd]
       : [state.runner.identity, state.runner.grip, runnerInstalled(state), state.runner.stack];
-  add(p, identity, IDENTITY, IDENTITY);
-  for (const c of installed) add(p, c, LIVE, LIVE);
-  for (const c of hand) add(p, c, LIVE, HAND_PAYOFF);
+  add(p, identity, IDENTITY);
+  for (const c of installed) add(p, c, LIVE);
+  for (const c of hand) add(p, c, LIVE);
   for (const c of deck) add(p, c, DECK);
   return p;
 }
 
-/** What `side` can see of the other side's plan: identity, public cards, discards. */
-function buildOpponent(state: GameState, side: SideCode): Profile {
-  const p = blank();
-  if (side === 'runner') {
-    add(p, state.corp.identity, IDENTITY);
-    for (const c of corpInstalled(state)) if (c.isRezzed || c.faceUp) add(p, c, LIVE);
-    for (const c of [...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea]) add(p, c, SEEN);
-  } else {
-    add(p, state.runner.identity, IDENTITY);
-    for (const c of runnerInstalled(state)) add(p, c, LIVE);
-    for (const c of state.runner.heap) add(p, c, SEEN);
-  }
-  return p;
-}
-
 const ownCache = { corp: new WeakMap<GameState, Profile>(), runner: new WeakMap<GameState, Profile>() };
-const oppCache = { corp: new WeakMap<GameState, Profile>(), runner: new WeakMap<GameState, Profile>() };
 
 /** `side`'s own deck profile in this position. */
 export function deckProfile(state: GameState, side: SideCode): Profile {
   let p = ownCache[side].get(state);
   if (!p) ownCache[side].set(state, (p = buildOwn(state, side)));
   return p;
-}
-
-/** `side`'s read of the opponent in this position, from public information only. */
-export function opponentProfile(state: GameState, side: SideCode): Profile {
-  let p = oppCache[side].get(state);
-  if (!p) oppCache[side].set(state, (p = buildOpponent(state, side)));
-  return p;
-}
-
-/** The card an action plays or installs (from hand), if any. */
-function actionCard(state: GameState, action: GameAction): CardInstance | undefined {
-  if (action.type !== 'INSTALL_CARD' && action.type !== 'PLAY_OPERATION_OR_EVENT') return undefined;
-  const id = action.cardInstanceId;
-  const hand = action.player === 'corp' ? state.corp.hq : [...state.runner.grip, ...runnerInstalled(state)];
-  return hand.find(c => c.instanceId === id) ?? findCardAnywhere(state, id) ?? undefined;
-}
-
-const ECON_RESOURCE = (card: CardInstance) => (cardSynergy(cardDef(card)).gives?.econ ?? 0) >= 1;
-
-/** The themes and counter features a move hits (before weighting). */
-function moveFeatures(state: GameState, side: SideCode, action: GameAction): { features: Features; wants: ThemeWeights; card?: CardInstance } {
-  const features: Features = {};
-  const bump = (f: Feature, w = 1) => (features[f] = (features[f] ?? 0) + w);
-  const card = actionCard(state, action);
-  let wants: ThemeWeights = {};
-  if (card) {
-    const syn = cardSynergy(cardDef(card));
-    for (const [t, w] of Object.entries(syn.gives ?? {})) bump(t as Theme, w);
-    wants = syn.wants ?? {};
-    const type = cardDef(card).type_code;
-    if (type === 'operation') bump('operations');
-    if (type === 'ice' && action.type === 'INSTALL_CARD') {
-      if (action.targetServerId === 'hq') bump('iceHq');
-      if (action.targetServerId === 'rd') bump('iceRd');
-    }
-  }
-  switch (action.type) {
-    case 'DRAW_CARD': {
-      const [size, limit] = side === 'corp' ? [state.corp.hq.length, state.corp.handSizeLimit] : [state.runner.grip.length, state.runner.handSizeLimit];
-      if (size < limit) bump('draw', BASIC);
-      break;
-    }
-    case 'ADVANCE_CARD':
-      bump('advance', BASIC);
-      break;
-    case 'PURGE_VIRUS':
-      bump('purge');
-      break;
-    case 'REMOVE_TAG':
-      bump('cleanTags');
-      break;
-    case 'TRASH_RESOURCE': {
-      const target = state.runner.rig.resources.find(c => c.instanceId === action.cardInstanceId);
-      if (target && ECON_RESOURCE(target)) bump('trashEcon');
-      break;
-    }
-    case 'INITIATE_RUN': {
-      const id = action.targetServerId;
-      bump('runs', BASIC);
-      if (id === 'hq' || id === 'rd' || id === 'archives') bump(id, BASIC);
-      const root = state.corp.servers[id]?.root ?? [];
-      // B4d (e): a root card's type is read only when it is open or known to the Runner (the engine's openInstalled; rule
-      // 10.2.2a); an unknown one may be trashable
-      if (root.some(c => (c.isRezzed || c.advancementCounters === 0) && (!openInstalled(c) || cardDef(c).type_code !== 'agenda'))) bump('trash', 0.5);
-      break;
-    }
-  }
-  return { features, wants, card };
-}
-
-export interface Nudge {
-  bonus: number;
-  /** Why, for the debug log: "econ→payoff 0.4" and the like. */
-  reasons: string[];
-}
-
-/**
- * The deck-aware bonus for a move, capped at MAX_NUDGE. Never negative:
- * a move off-plan simply gets no help.
- */
-export function nudge(state: GameState, side: SideCode, action: GameAction, explain = false): Nudge {
-  const { features, wants, card } = moveFeatures(state, side, action);
-  const own = deckProfile(state, side);
-  const opp = opponentProfile(state, side);
-  // Leave the card itself out of the profile it is judged against
-  const self = card ? cardSynergy(cardDef(card)) : {};
-  const reasons: string[] = [];
-  let synergy = 0;
-  for (const [f, w] of Object.entries(features)) {
-    if (!(f in own.demand)) continue;
-    const t = f as Theme;
-    const v = w * sat(own.live[t] - (self.wants?.[t] ?? 0) * HAND_PAYOFF);
-    if (v > 0.01) {
-      synergy += v;
-      if (explain) reasons.push(`feeds ${t} payoffs +${(v * tuning.synergy[side]).toFixed(2)}`);
-    }
-  }
-  for (const [t, w] of Object.entries(wants)) {
-    const v = (w ?? 0) * sat(own.supply[t as Theme] - (self.gives?.[t as Theme] ?? 0) * LIVE);
-    if (v > 0.01) {
-      synergy += v;
-      if (explain) reasons.push(`pays off ${t} +${(v * tuning.synergy[side]).toFixed(2)}`);
-    }
-  }
-  let counter = 0;
-  for (const [theirs, answers] of Object.entries(COUNTERS[side])) {
-    const lean = sat(opp.supply[theirs as Theme]);
-    if (lean <= 0) continue;
-    for (const [f, w] of Object.entries(answers ?? {})) {
-      const v = lean * (w ?? 0) * (features[f as Feature] ?? 0);
-      if (v > 0.01) {
-        counter += v;
-        if (explain) reasons.push(`counters their ${theirs} (${f}) +${(v * tuning.counter[side]).toFixed(2)}`);
-      }
-    }
-  }
-  const bonus = Math.min(MAX_NUDGE, tuning.synergy[side] * synergy + tuning.counter[side] * counter);
-  return { bonus, reasons: reasons.filter(r => !r.endsWith('+0.00')) }; // weights at 0 add nothing
 }
 
 /** Extra reason to keep a card in hand: how well it fits the deck's plan (0 to about 1). */
@@ -744,26 +566,4 @@ export function keepBonus(state: GameState, card: CardInstance): number {
   for (const [t, w] of Object.entries(syn.gives ?? {})) v += (w ?? 0) * sat(own.demand[t as Theme] - (syn.wants?.[t as Theme] ?? 0) * LIVE);
   for (const [t, w] of Object.entries(syn.wants ?? {})) v += (w ?? 0) * sat(own.supply[t as Theme] - (syn.gives?.[t as Theme] ?? 0) * LIVE);
   return Math.min(1, tuning.keep[side] * v);
-}
-
-/** How hard the opponent leans on a theme, 0 to 1 (e.g. "is this Runner econ-reliant?"). */
-export function opponentLean(state: GameState, side: SideCode, theme: Theme): number {
-  return sat(opponentProfile(state, side).supply[theme]);
-}
-
-// ---- Debug log: which tag pushed each move ----
-
-let debug = false;
-
-/** Logs every top-level AI move with the synergy and opponent-read reasons behind it. */
-export function setSynergyDebug(on: boolean) {
-  debug = on;
-}
-
-export function logNudge(state: GameState, side: SideCode, action: GameAction) {
-  if (!debug) return;
-  const { bonus, reasons } = nudge(state, side, action, true);
-  const card = 'cardInstanceId' in action && action.cardInstanceId ? findCardAnywhere(state, action.cardInstanceId) : null;
-  const what = `${action.type}${card ? ` ${cardDef(card).title}` : ''}${action.type === 'INITIATE_RUN' ? ` ${action.targetServerId}` : ''}`;
-  console.debug(`[AI ${side}] ${what}: nudge +${bonus.toFixed(2)}${reasons.length ? ` (${reasons.join('; ')})` : ''}`);
 }

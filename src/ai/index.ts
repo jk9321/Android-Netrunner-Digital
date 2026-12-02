@@ -10,7 +10,6 @@ export { HeuristicCorpAI } from './corpAI';
 export { HeuristicRunnerAI } from './runnerAI';
 export { SearchAI } from './search';
 export { GameRunner } from './playout';
-export { setSynergyDebug } from './synergy';
 
 /** Normal: the rule-based AI. Hard: the rule-based AI plus Monte Carlo look-ahead. */
 export type Difficulty = 'normal' | 'hard';

@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { Agent, Difficulty, createAgent, setSynergyDebug } from './index';
+import { Agent, Difficulty, createAgent } from './index';
 import { CardInstance, GameAction, GameState, SideCode } from '../core';
 
 /**
@@ -26,7 +26,6 @@ function answer(agent: Agent, msg: Exclude<AIRequest, { type: 'init' }>): GameAc
 self.onmessage = (event: MessageEvent<AIRequest>) => {
   const msg = event.data;
   if (msg.type === 'init') {
-    setSynergyDebug(!!msg.debug);
     agent = createAgent(msg.side, msg.difficulty, { debug: msg.debug });
     return;
   }

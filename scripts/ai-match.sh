@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# New-vs-old AI batches on 4 cores: scripts/ai-match.sh [games per pairing] [normal|hard] [synergyWeight] [counterWeight]
+# New-vs-old AI batches on 4 cores: scripts/ai-match.sh [games per pairing] [normal|hard]
 set -e
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)

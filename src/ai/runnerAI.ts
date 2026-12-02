@@ -5,7 +5,7 @@ import { Agent, FreeActionGuard, ScoredAction } from './agent';
 import { digValue, evaluate, rigCoverage } from './evaluate';
 import { answerPrompt, runEventOptions, simulate } from './prompts';
 import type { HeuristicOptions } from './corpAI';
-import { asSide, nudge, tuning } from './synergy';
+import { asSide, tuning } from './synergy';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
 import { RunnerMemory, chainReactionBonus } from './runs';
@@ -64,7 +64,6 @@ export class HeuristicRunnerAI implements Agent {
   private memory: RunnerMemory = new Map();
   private digForBreakers = false;
   readonly synergy: boolean;
-  private debug: boolean;
   private planner: boolean;
   private planMemory: PlanMemory = { line: [] };
   /** The walk's line last asked in a run (runner/inRun.ts LineHolder): reader 3's step at a prompt. */
@@ -74,7 +73,6 @@ export class HeuristicRunnerAI implements Agent {
 
   constructor(options: HeuristicOptions = {}) {
     this.synergy = options.synergy ?? true;
-    this.debug = options.debug ?? false;
     this.planner = options.planner ?? true;
   }
 
@@ -122,12 +120,11 @@ export class HeuristicRunnerAI implements Agent {
       lookahead: this.planner
         ? (s, ranked) => {
             const planned = plannerOn('runner') ? this.plan(s, ranked) : null;
-            return planned && { action: planned, note: true, log: true };
+            return planned && { action: planned, note: true };
           }
         : undefined,
       offTurnRank: s => this.offTurnRank(s),
       note: a => this.notePlayed(a),
-      debug: this.debug,
     };
   }
 
@@ -174,17 +171,14 @@ export class HeuristicRunnerAI implements Agent {
       this.b1 = new WeakMap();
       // ai-honest-runner-view (red team 1; rule 10.2.2a): the baseline, the runs and the actions are all scored on the
       // Runner's own view, so the guess of the Corp's hidden cards is not a constant offset against END_TURN, REMOVE_TAG,
-      // the runs' worth and the free-action cut. B4d (e), tracker R-16: the save-up target, the nudge and Chain Reaction's bonus
-      // read the view too; the raw state left here and in scoreMain reads only the Runner's own cards and open counters
+      // the runs' worth and the free-action cut. B4d (e), tracker R-16: Chain Reaction's bonus reads the view too; the raw
+      // state left here and in scoreMain reads only the Runner's own cards and open counters
       const view = this.ownView(state);
       const before = evaluate(view, 'runner');
       const actions = [...legal, ...makeRoomInstalls(state)];
-      // Deck-aware nudge: small, and only for moves the AI would consider anyway
-      const scored = (action: GameAction) => {
-        let score = this.scoreMain(state, action, before, view);
-        if (this.synergy && Number.isFinite(score) && action.type !== 'END_TURN') score += nudge(view, 'runner', action).bonus;
-        return { action, score };
-      };
+      // R-C2 Part 3 F5: the deck-aware nudge is deleted (its last family, cleanTags; REMOVE_TAG's flat stays as the debt
+      // plan.runnerDebts.tag in scoreMain): a move's score is scoreMain's alone
+      const scored = (action: GameAction) => ({ action, score: this.scoreMain(state, action, before, view) });
       const short = rigCoverage(state.runner.rig.programs).covered.size < 3;
       // Reader 1 (C6, M10): the runs asked once each, after the other actions; the dig check reads the same asks, the
       // worth less Chain Reaction's bonus (no more than the worth without it: a named reading, M10)
@@ -194,14 +188,14 @@ export class HeuristicRunnerAI implements Agent {
       const runs = rows.filter(r => r.action.type === 'INITIATE_RUN');
       const asks: RunAsk[] = runs.map(r => {
         const id = (r.action as Extract<GameAction, { type: 'INITIATE_RUN' }>).targetServerId;
-        return { server: id, options: { memory: this.memory, wary: this.synergy && tuning.wary, successBonus: chainReactionBonus(view, id) }, extra: this.synergy ? nudge(view, 'runner', r.action).bonus : 0 };
+        return { server: id, options: { memory: this.memory, wary: this.synergy && tuning.wary, successBonus: chainReactionBonus(view, id) } };
       });
-      // R-C2 Part 2a: each row on the board's scale (onBoard); rankRunRows' own number (W1 + the nudge, W2's filter) stays
+      // R-C2 Part 2a: each row on the board's scale (onBoard); rankRunRows' own number (W1, W2's filter) stays
       // what the dig check reads (S5: W1 net of its click, less Chain Reaction's bonus, as before)
       const rated = rankRunRows(view, asks);
       runs.forEach((r, i) => (r.score = this.onBoard(rated[i], view, before)));
       if (short) {
-        this.digForBreakers = !asks.some((a, i) => rated[i].worth - a.extra - (a.options.successBonus ?? 0) > 0);
+        this.digForBreakers = !asks.some((a, i) => rated[i].worth - (a.options.successBonus ?? 0) > 0);
         if (this.digForBreakers) for (const r of rows) if (r.action.type === 'DRAW_CARD') r.score = scored(r.action).score;
       }
       return rows.sort((a, b) => b.score - a.score);
@@ -264,8 +258,11 @@ export class HeuristicRunnerAI implements Agent {
       // R-C2 Part 1c: ending the turn changes nothing on the board (legal at 0 clicks only, every other row above 0 or -Infinity)
       case 'END_TURN':
         return 0;
+      // R-C2 Part 3 F5: REMOVE_TAG's flat is an L-48 debt (plan.runnerDebts.tag), covering for the clear's price on the tag
+      // clock (tracker F134, F166): its deletion arm lost people's clears (bar 3). Off, the clear is the board's difference
       case 'REMOVE_TAG':
-        return state.runner.rig.resources.length > 0 ? RUNNER_TERMS.tagRemovalResource : RUNNER_TERMS.tagRemovalNoResource;
+        if (plan().runnerDebts.tag) return state.runner.rig.resources.length > 0 ? RUNNER_TERMS.tagRemovalResource : RUNNER_TERMS.tagRemovalNoResource;
+        break;
     }
     const after = simulate(view, action);
     if (!after) return -Infinity;
