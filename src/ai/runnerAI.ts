@@ -2,7 +2,7 @@ import { GameAction, GameState, activePrompt, cardDef, getCardScript, getLegalAc
 import { runnerInstallBlocker } from '../core/engine/actions/install';
 import { openInstalled } from '../core/engine/helpers';
 import { Agent, FreeActionGuard, ScoredAction } from './agent';
-import { digValue, evaluate, rigCoverage } from './evaluate';
+import { evaluate } from './evaluate';
 import { answerPrompt, runEventOptions, simulate } from './prompts';
 import type { HeuristicOptions } from './corpAI';
 import { asSide, nudge, tuning } from './synergy';
@@ -62,7 +62,6 @@ export class HeuristicRunnerAI implements Agent {
   readonly side = 'runner' as const;
   private freeActions = new FreeActionGuard(['END_TURN', 'INITIATE_RUN']);
   private memory: RunnerMemory = new Map();
-  private digForBreakers = false;
   readonly synergy: boolean;
   private debug: boolean;
   private planner: boolean;
@@ -185,10 +184,8 @@ export class HeuristicRunnerAI implements Agent {
         if (this.synergy && Number.isFinite(score) && action.type !== 'END_TURN') score += nudge(view, 'runner', action).bonus;
         return { action, score };
       };
-      const short = rigCoverage(state.runner.rig.programs).covered.size < 3;
-      // Reader 1 (C6, M10): the runs asked once each, after the other actions; the dig check reads the same asks, the
-      // worth less Chain Reaction's bonus (no more than the worth without it: a named reading, M10)
-      this.digForBreakers = false;
+      // Reader 1 (C6, M10): the runs asked once each, after the other actions. R-C2 Part 3 F6 deleted the dig check (a
+      // draw's second score when no run paid on a breaker-short rig): a draw is the board's difference like any move
       const isRun = (a: GameAction) => a.type === 'INITIATE_RUN';
       const rows = actions.map(action => (isRun(action) ? { action, score: -Infinity } : scored(action)));
       const runs = rows.filter(r => r.action.type === 'INITIATE_RUN');
@@ -196,14 +193,9 @@ export class HeuristicRunnerAI implements Agent {
         const id = (r.action as Extract<GameAction, { type: 'INITIATE_RUN' }>).targetServerId;
         return { server: id, options: { memory: this.memory, wary: this.synergy && tuning.wary, successBonus: chainReactionBonus(view, id) }, extra: this.synergy ? nudge(view, 'runner', r.action).bonus : 0 };
       });
-      // R-C2 Part 2a: each row on the board's scale (onBoard); rankRunRows' own number (W1 + the nudge, W2's filter) stays
-      // what the dig check reads (S5: W1 net of its click, less Chain Reaction's bonus, as before)
+      // R-C2 Part 2a: each row on the board's scale (onBoard)
       const rated = rankRunRows(view, asks);
       runs.forEach((r, i) => (r.score = this.onBoard(rated[i], view, before)));
-      if (short) {
-        this.digForBreakers = !asks.some((a, i) => rated[i].worth - a.extra - (a.options.successBonus ?? 0) > 0);
-        if (this.digForBreakers) for (const r of rows) if (r.action.type === 'DRAW_CARD') r.score = scored(r.action).score;
-      }
       return rows.sort((a, b) => b.score - a.score);
     });
   }
@@ -322,12 +314,8 @@ export class HeuristicRunnerAI implements Agent {
       resolved = next;
     }
     let score = evaluate(resolved, 'runner') - before;
-    // plan.drawCap (code audit, 2026-11-05): a card drawn past the hand size is discarded at the end of the turn
-    // (rules 5.7.4), so these bonuses stop at the limit. R-C2 Part 3 F1: the big-hand draw for a trap run is deleted (a
-    // drawn card's worth against damage is the board's: evaluate's flatline clock reads the grip)
-    const room = state.runner.grip.length < state.runner.handSizeLimit;
-    if (action.type === 'DRAW_CARD' && this.digForBreakers && state.runner.stack.length > RUNNER_TERMS.digStackFloor && room) score += RUNNER_TERMS.digDraw;
-    if (action.type === 'DRAW_CARD' && this.synergy && state.runner.grip.length < state.runner.handSizeLimit) score += digValue(state, 'runner');
+    // R-C2 Part 3 F1 and F6: the draw terms are deleted (the big-hand draw, the dig-for-breakers draw and digValue's
+    // Runner half): a drawn card's worth is the board's (evaluate's hand and the planner's deal of the stack)
     if (action.type === 'INSTALL_CARD' && action.hostInstanceId && cardCode && isTrojan(cardCode)) {
       const host = Object.values(state.corp.servers).flatMap(s => s.ice).find(c => c.instanceId === action.hostInstanceId);
       // B3b (S2): the host's worth is the board's own term (counterValues.ts trojanHostWorth), read through the outcome;
