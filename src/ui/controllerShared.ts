@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { GameAction, GameState, LogEntry, SideCode, isHidden } from '../core';
+import { runDestination } from '../core/engine/priority';
 import type { AccessedCard } from './savedGame';
 import type { Seat } from './seatLegality';
 import { ShownFate } from './components/CardFates';
@@ -124,7 +125,7 @@ export function autoPassAfterOption(seat: Seat, side: SideCode): GameAction | nu
   const run = s.activeRun;
   let left = options;
   if (run && (pw.step === 'approach_ice' || pw.step === 'approach_server')) {
-    const server = s.corp.servers[run.server];
+    const server = s.corp.servers[pw.step === 'approach_ice' ? run.server : runDestination(run)];
     const here = new Set(
       pw.step === 'approach_ice'
         ? [run.icePosition !== null && !run.positionEmpty ? server?.ice[run.icePosition]?.instanceId : undefined]

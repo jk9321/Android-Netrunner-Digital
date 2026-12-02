@@ -181,8 +181,8 @@ function autoStop(state: GameState, side: SideCode, pw: PriorityWindow): boolean
   if (!usual) return false;
   const options = optionsIn(state, side, pw);
   if (step === 'approach_ice' || step === 'approach_server') {
-    // During a run: rezzing the approached ice or the attacked server's root, or an ability
-    const server = run ? state.corp.servers[run.server] : undefined;
+    // During a run: rezzing the approached ice or the root of the server the run will breach (runDestination), or an ability
+    const server = run ? state.corp.servers[step === 'approach_ice' ? run.server : runDestination(run)] : undefined;
     const here = new Set(
       step === 'approach_ice'
         ? [iceAtPosition(state)?.instanceId]

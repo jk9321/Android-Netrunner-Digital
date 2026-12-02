@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameAction, GameState, createInitialGameState, executeAction, findCardAnywhere, getLegalActions, wantsStop } from '../src/core';
+import { GameAction, GameState, actingSide, createInitialGameState, currentStep, executeAction, findCardAnywhere, getLegalActions, wantsStop } from '../src/core';
+import { LocalTable } from '../src/ui/table';
+import { autoPassAfterOption } from '../src/ui/controllerShared';
 import { runDestination } from '../src/core/engine/priority';
 import { deckGameSetup } from '../src/data/decks';
 import { createAgent } from '../src/ai';
@@ -140,5 +142,34 @@ describe('F158: a redirected run (Maintenance Access) offers and prices the dest
     expect(runDestination({ ...base, server: 'archives', redirectToHq: false })).toBe('archives');
     expect(runDestination({ ...base, server: 'rd', redirectToHq: true })).toBe('rd');
     expect(runDestination({ ...base, server: 'archives', redirectToHq: false, bakerRedirect: true })).toBe('archives');
+  });
+
+  it('a person on auto stops (sides swapped: the person is the Corp) is stopped at 6.9.4e for AMAZE and auto-passed after the rez', async () => {
+    // Commit 2 (the person's stop): autoStop's approach_server set and autoPassAfterOption read runDestination, as the
+    // computer's stop does (6.9.4e, 6.1.2d). An auto stop showing the Corp can afford a rez is the existing accepted tell.
+    let s = replayTo(PLAY_AT);
+    s = { ...s, stops: { corp: 'auto', runner: 'ai' } };
+    s = executeAction(s, saved.moves[PLAY_AT]);
+    for (let i = 0; i < 20 && !(currentStep(s) === 'approach_server' && actingSide(s) === 'corp'); i++) {
+      expect(s.activeRun, 'the run reached the server without stopping the Corp').not.toBeNull();
+      expect(s.activeRun!.serverApproached ?? false).toBe(false);
+      const legal = getLegalActions(s, actingSide(s)!);
+      s = executeAction(s, legal.find(a => a.type === 'CONTINUE_RUN') ?? legal.find(a => a.type === 'PASS')!);
+    }
+    expect(currentStep(s)).toBe('approach_server');
+    expect(actingSide(s)).toBe('corp');
+    expect(s.activeRun?.server).toBe('archives');
+    expect(s.activeRun?.redirectToHq).toBe(true);
+    const table = new LocalTable(s, null, { confirm: async () => true, alert: () => {} });
+    const corp = table.seatFor('corp');
+    expect(autoPassAfterOption(corp, 'corp')).toBeNull();
+    // The seat's own view (its instance ids are the view's)
+    const rez = corp.legal.find(a => a.type === 'REZ_CARD' && a.cardInstanceId === amazeIn(corp.state)!.instanceId)!;
+    expect(rez).toBeDefined();
+    await corp.act(rez);
+    const after = table.seatFor('corp');
+    expect(amazeIn(after.state)?.isRezzed).toBe(true);
+    // Nothing left in HQ's root to rez: the Pass is sent for the person
+    expect(autoPassAfterOption(after, 'corp')).toEqual({ type: 'PASS', player: 'corp' });
   });
 });
