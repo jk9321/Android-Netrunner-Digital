@@ -2,7 +2,6 @@ import { GameAction, GameState, activePrompt, getLegalActions } from '../../core
 import type { ScoredAction } from '../agent';
 import type { RunnerMemory } from '../runs';
 import { inDecision } from '../handValues';
-import { logNudge } from '../synergy';
 import { runAction } from './run';
 import { type LineHolder, holdRunLine, walkPromptStep, walkRunAction } from './inRun';
 
@@ -19,21 +18,22 @@ import { type LineHolder, holdRunLine, walkPromptStep, walkRunAction } from './i
  *                  legal action); the counted slot (a full Read-Write Share, after the run step: its ability costs no
  *                  click and is legal in a run); the ranking; the look-ahead over it; the pick (the look-ahead's, else
  *                  the ranking's first above minus infinity, else END_TURN, else the first legal action); the loop
- *                  guard's note; the debug log.
+ *                  guard's note.
  *   runnerOffTurn  the Corp's turn (a paid ability, Madani): the decision context; the memory; the off-turn scores (no
- *                  nudge, no make-room installs; nothing the last ranking left is read: R-C2 Part 3 F4 and F6 deleted
- *                  its holders); the best above minus infinity, noted, or null.
+ *                  make-room installs; nothing the last ranking left is read: R-C2 Part 3 F4 and F6 deleted its
+ *                  holders); the best above minus infinity, noted, or null.
  *
  * The side scope is the callers' written rule, not a field: the agent's chooseAction and chooseOffTurn (and the Hard
  * Runner's chooseAction) run inside asSide('runner'); the ranking does not enter it itself (red team finding 4).
  * No field repeats a field of pricing.ts's context (side, frozen, decisionSeed, known, anchor): those are B1b's.
  */
 
-/** A look-ahead's pick and what the order does with it: note it in the loop guard, log it. */
+/** A look-ahead's pick and what the order does with it: note it in the loop guard. */
 export interface RunnerPick {
   action: GameAction;
   note: boolean;
-  log: boolean;
+  /** Unread since R-C2 Part 3 F5 deleted the nudge's debug log (logNudge); search.ts (not this Part's file) still sets it. */
+  log?: boolean;
 }
 
 export interface RunnerContext {
@@ -68,7 +68,8 @@ export interface RunnerContext {
   offTurnRank(state: GameState): ScoredAction[];
   /** The action played (the loop guard's count). */
   note(action: GameAction): void;
-  debug: boolean;
+  /** Unread since R-C2 Part 3 F5 deleted the nudge's debug log (logNudge); search.ts (not this Part's file) still sets it. */
+  debug?: boolean;
 }
 
 /** The Runner's action at `state` (see the file comment). */
@@ -95,10 +96,8 @@ function decide(state: GameState, ctx: RunnerContext): GameAction {
   const pick = ctx.lookahead?.(state, ranked) ?? {
     action: ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0],
     note: true,
-    log: true,
   };
   if (pick.note) ctx.note(pick.action);
-  if (pick.log && ctx.debug) logNudge(state, 'runner', pick.action);
   // The run picked: its line held for a prompt before its first decision (runner/inRun.ts holdRunLine)
   if (pick.action.type === 'INITIATE_RUN') holdRunLine(state, pick.action.targetServerId, ctx.memory, ctx.wary, ctx.walkLine);
   return pick.action;
@@ -114,6 +113,5 @@ function offTurn(state: GameState, ctx: RunnerContext): GameAction | null {
   const best = ctx.offTurnRank(state)[0];
   if (!best || best.score === -Infinity) return null;
   ctx.note(best.action);
-  if (ctx.debug) logNudge(state, 'runner', best.action);
   return best.action;
 }

@@ -1,6 +1,6 @@
 import { GameAction } from '../types/actions';
 import { SideCode } from '../types/card';
-import { GameState, PriorityWindow, StopLevel, WindowStep } from '../types/state';
+import { GameState, PriorityWindow, RunState, StopLevel, WindowStep } from '../types/state';
 import { cardDef } from '../cards';
 import { getCardScript } from '../scripts';
 import { iceAtPosition, illegal } from './helpers';
@@ -134,8 +134,9 @@ export function wantsStop(state: GameState, side: SideCode, pw: PriorityWindow):
       return side === 'corp' && !!ice && !ice.isRezzed;
     }
     case 'approach_server': {
-      // The Corp's last chance before the Runner approaches the server: cards in its root, or abilities
-      const root = run ? (state.corp.servers[run.server]?.root ?? []) : [];
+      // The Corp's last chance before the Runner approaches the server: cards in its root, or abilities. The root
+      // read is the server the run will breach (runDestination): on a Maintenance Access run that is HQ (issue #82)
+      const root = run ? (state.corp.servers[runDestination(run)]?.root ?? []) : [];
       return side === 'corp' && (root.some(c => !c.isRezzed) || hasUsableAbility(state, 'corp'));
     }
     case 'corp_action':
@@ -144,6 +145,19 @@ export function wantsStop(state: GameState, side: SideCode, pw: PriorityWindow):
     default:
       return false;
   }
+}
+
+/**
+ * The server this run will breach if nothing else changes it: the attacked server, or HQ while Maintenance Access's
+ * redirect is pending ("When you would approach Archives (after passing all ice), instead change the attacked server
+ * to HQ and approach HQ"). The redirect happens at 6.9.4g and changes the attacked server directly, without a new
+ * timing step (6.1.2d), so the Movement Phase's window before it (6.9.4e: "the Corp may rez non-ice cards") is the
+ * Corp's last rez window before the Runner breaches HQ (6.9.5b). Public: the redirect is on the run (view.ts).
+ * Baker's redirect is the Runner's own later choice (HQ or R&D) and is not read here (tracker F167). Readers: the
+ * computer's stop (wantsStop) and the Corp AI's rez window (ai/playout.ts rezCandidates, ai/corp/rez.ts decideRez).
+ */
+export function runDestination(run: RunState): string {
+  return run.redirectToHq && run.server === 'archives' ? 'hq' : run.server;
 }
 
 /**
@@ -167,8 +181,8 @@ function autoStop(state: GameState, side: SideCode, pw: PriorityWindow): boolean
   if (!usual) return false;
   const options = optionsIn(state, side, pw);
   if (step === 'approach_ice' || step === 'approach_server') {
-    // During a run: rezzing the approached ice or the attacked server's root, or an ability
-    const server = run ? state.corp.servers[run.server] : undefined;
+    // During a run: rezzing the approached ice or the root of the server the run will breach (runDestination), or an ability
+    const server = run ? state.corp.servers[step === 'approach_ice' ? run.server : runDestination(run)] : undefined;
     const here = new Set(
       step === 'approach_ice'
         ? [iceAtPosition(state)?.instanceId]
