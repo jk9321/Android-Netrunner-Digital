@@ -933,10 +933,10 @@ export function bypassesAhead(state: GameState, inner: CardInstance[], encounter
  * Alarm Clock (the first encounter for 2 clicks, an option). `at`: the run's encounter count with that encounter counted
  * (the engine's RunFlag.encounters, bumped as each encounter begins).
  */
-export function runFirstIceUses(state: GameState): { at: number; clicks: number; forced: boolean }[] {
+export function runFirstIceUses(state: GameState): { at: number; clicks: number; forced: boolean; card?: string }[] {
   const run = state.activeRun;
   if (!plan().bypass || !run) return [];
-  const out: { at: number; clicks: number; forced: boolean }[] = [];
+  const out: { at: number; clicks: number; forced: boolean; card?: string }[] = [];
   const first = runFactsOf(run.eventCode)?.firstIce;
   if (first?.option === 'bypassFirst') {
     out.push({ at: 1, clicks: first.clicks, forced: true });
@@ -944,7 +944,8 @@ export function runFirstIceUses(state: GameState): { at: number; clicks: number;
   }
   for (const r of run.runEffects) {
     const f = runFactsOf(findRigCard(state, r.instanceId)?.cardCode)?.firstIce;
-    if (f?.option === 'alarmClock') out.push({ at: 1, clicks: f.clicks, forced: false });
+    // The use is the installed card's ability, gone with the card (9.1.7): `card`, its instance (R-D 3a c3)
+    if (f?.option === 'alarmClock') out.push({ at: 1, clicks: f.clicks, forced: false, card: r.instanceId });
   }
   return out;
 }

@@ -161,8 +161,8 @@ export interface WalkBoard {
    * once: Fransofia's "15 or more" is the Corp's credits now, never the walk's `corp`), cost and once flag free here.
    */
   bypasses: BypassCard[];
-  /** The run under way's first-ice uses (runFirstIceUses: S-Dobrado's, Alarm Clock's), 'thisRun' only; `cap` keys the count. */
-  firstIce?: { uses: { at: number; clicks: number; forced: boolean }[]; cap: number };
+  /** The run under way's first-ice uses (runFirstIceUses: S-Dobrado's, Alarm Clock's), 'thisRun' only; `cap` keys the count; `idx`, a rig card's use, gone with the card (9.1.7). */
+  firstIce?: { uses: { at: number; clicks: number; forced: boolean; idx?: number }[]; cap: number };
   /** The cards the turn's first basic draw gives (Verbal Plasticity: "The first time each turn you take the basic action to draw 1 card, instead draw 2 cards"; the engine's firstBasicDraw); 1 without one. */
   firstDraw: number;
   /** What the Runner's cards do as each run begins (6.9.1c): RunBegin, by rig index, in rig order. */
@@ -797,7 +797,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
     if (this.board.bypass && !ice.begun) {
       const note = (v: V, card: number | 'run', mode: number): V => (this.st ? this.r.step!({ kind: 'bypass', ice: ice.id, card, mode }, v) : v);
       // S-Dobrado's first encounter: "bypass it" (not under way: the engine bypasses at once, with no prompt)
-      const uses = f ? f.uses.filter(u => u.at === ws.enc) : [];
+      // A rig card's use (`idx`: Alarm Clock's) is the card's ability, inactive once the card is gone (9.1.7; R-D 3a c3)
+      const uses = f ? f.uses.filter(u => u.at === ws.enc && (u.idx === undefined || !ws.gone.includes(u.idx))) : [];
       if (!ice.broken && uses.some(u => u.forced)) return note(next(ws), 'run', 0);
       for (const b of ice.bypassers) if (!ws.gone.includes(b.idx) && !types.includes(b.unless)) best = this.r.runner(best, note(this.pay(ws, b.per * subs.length, next), b.idx, 0));
       for (const u of uses) if (u.clicks <= ws.clicks) best = this.r.runner(best, note(next({ ...ws, clicks: ws.clicks - u.clicks }), 'run', u.at));

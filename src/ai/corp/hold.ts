@@ -421,7 +421,11 @@ function bypassCards(state: GameState, start: WalkStart): BypassCard[] {
 
 /** The run under way's first-ice uses (WalkBoard.firstIce), 'thisRun' only; the count keyed up to one past the last use's. */
 function firstIceOf(state: GameState, start: WalkStart): Pick<WalkBoard, 'firstIce'> {
-  const uses = start.runnerTurn ? [] : runFirstIceUses(state);
+  // A rig card's use by its rig index (R-D 3a c3): the walk drops it once the card is gone (9.1.7)
+  const uses = (start.runnerTurn ? [] : runFirstIceUses(state)).map(({ card, ...u }) => {
+    const idx = card === undefined ? undefined : start.index.get(card);
+    return idx === undefined ? u : { ...u, idx };
+  });
   return uses.length ? { firstIce: { uses, cap: Math.max(...uses.map(u => u.at)) + 1 } } : {};
 }
 
