@@ -210,8 +210,11 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
   // Passed from V-B B3 (the asset formulas at the measured risk, ruling 5, which named this pin as one that may turn over)
   // to R-C2 Part 3 F6, which turns it over through the reply: with the dig terms gone the reply Runner plays the Corp's
   // GAIN_CREDIT line harder (its look-ahead value 13.30 -> 9.92) than the install's (11.07 -> 10.27), so Balanced Coverage
-  // goes to remote-5 again (by 0.35). The Corp's own ranking (planner off) installed it there on both. Known-failing again,
-  // the D4 mistake owed by the reservation (Stage D)
+  // goes to remote-5 again (by 0.35). The Corp's own ranking (planner off) installed it there on both. The old answer is
+  // still right (Jeff's report #53, the AI Corp): remote-5 is the only iced remote and HQ holds Kingmaking and Next Big
+  // Thing; a remote's root holds one asset or agenda (CR 4.6.6e), so the next agenda there trashes the asset (CR 8.5.6a)
+  // or goes to a bare remote, while a second Balanced Coverage gains 2 only on a right guess. Known-failing again; owner:
+  // the Corp's placement (untangle U4, tracker F50/F2/F52; the reservation D4 owed)
   it.fails('Stage C, D4 #53 #76: no asset is installed in remote-5 under the new core (known-failing again since R-C2 Part 3 F6)', { timeout: T }, () => {
     const { s } = at(53, 76);
     const a = decide(s) as Install;
