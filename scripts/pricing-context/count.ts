@@ -174,7 +174,6 @@ function hookTree(dir: string) {
       ],
       ['ai/handValues.ts', `  const all = (anchor.deckValues ??= new Map());`, `  const all = (globalThis as any).__pcSB ? new Map<string, Map<string, number>>() : (anchor.deckValues ??= new Map());`],
       ['ai/synergy.ts', `const ownCache = { corp: new WeakMap<GameState, Profile>(), runner: new WeakMap<GameState, Profile>() };`, `const ownCache = { corp: (globalThis as any).__pcCache(new WeakMap<GameState, Profile>()), runner: (globalThis as any).__pcCache(new WeakMap<GameState, Profile>()) };`],
-      ['ai/synergy.ts', `const oppCache = { corp: new WeakMap<GameState, Profile>(), runner: new WeakMap<GameState, Profile>() };`, `const oppCache = { corp: (globalThis as any).__pcCache(new WeakMap<GameState, Profile>()), runner: (globalThis as any).__pcCache(new WeakMap<GameState, Profile>()) };`],
     ],
     'memo and sandbox',
     read,
@@ -262,7 +261,6 @@ function evalTree(dir: string) {
     [
       ['ai/handValues.ts', `  const all = (anchor.deckValues ??= new Map());`, `  const all = new Map<string, Map<string, number>>();`],
       ['ai/synergy.ts', `const ownCache = { corp: new WeakMap<GameState, Profile>(), runner: new WeakMap<GameState, Profile>() };`, `const ownCache = { corp: (globalThis as any).__evCache(new WeakMap<GameState, Profile>()), runner: (globalThis as any).__evCache(new WeakMap<GameState, Profile>()) };`],
-      ['ai/synergy.ts', `const oppCache = { corp: new WeakMap<GameState, Profile>(), runner: new WeakMap<GameState, Profile>() };`, `const oppCache = { corp: (globalThis as any).__evCache(new WeakMap<GameState, Profile>()), runner: (globalThis as any).__evCache(new WeakMap<GameState, Profile>()) };`],
     ],
     'eval caches',
     read,

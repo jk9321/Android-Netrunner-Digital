@@ -8,8 +8,8 @@
  * every call the game makes to the Runner (chooseAction, chooseOffTurn) is asked first of one shadow Runner per arm on a
  * copy, then of the base Runner, whose answer is played. An arm is ARMS=<names> (trees.ts ARMS, each patched onto the base's
  * own src: the family's every copy off, S6) or BRANCH=<commit|.> (a built deletion, its term hooks optional). The shadows
- * are asked the same boards in the same order, so their memories stay alike. F3's arm (sourdough) changes only A5's and
- * A15's prompt answers, so its shadow is asked only at those prompts, a fresh Runner with the base's memory (exact there).
+ * are asked the same boards in the same order, so their memories stay alike. Since R-C2 Part 3's last merge the arms are
+ * the two debts (tag, dig) and chain; the deleted families' arms (and F3's prompt-only Sourdough arm) left with them.
  *
  * Where an arm's answer differs from the base's, a pair: the board, then `keep` (the base's answer) and `del` (the arm's),
  * each continued to the game's end by the ARM's tree with fresh Normal agents (the Corp's held line copied from the source
@@ -19,8 +19,8 @@
  * a loss is mean + 2 SE < 0. A continuation pair reads one decision: a behaviour that persists across turns (saving up, a
  * dig) is understated by it. CAP pairs an arm and site a deal (the first ones).
  *
- *   SHARD=0/256 npx vite-node scripts/runner-rework/rc2/cont.ts -- ARMS=bigHand,nudge,sourdough GAMES=10
- *   ARGS="ARMS=bigHand DEALS=1001 GAMES=1" npx vite-node scripts/runner-rework/rc2/cont.ts
+ *   SHARD=0/256 npx vite-node scripts/runner-rework/rc2/cont.ts -- ARMS=tag,dig GAMES=10
+ *   ARGS="ARMS=dig DEALS=1001 GAMES=1" npx vite-node scripts/runner-rework/rc2/cont.ts
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { execSync } from 'node:child_process';
@@ -52,18 +52,10 @@ const key = (a: unknown) => JSON.stringify(a ?? null);
 const DECK_POOL = [...ALL_DECKS, ...NRDB_TEST_DECKS];
 /** Each arm's families (trees.ts ARMS names; a built branch reads every family it may have deleted). */
 const ARM_FAMILIES: Record<string, Family[]> = {
-  bigHand: ['bigHand'],
-  nudge: ['nudge'],
-  sourdough: ['sourdough'],
-  saving: ['saving'],
   tag: ['tag'],
   dig: ['dig'],
-  f1f3: ['bigHand', 'nudge', 'sourdough'],
-  branch: (process.env.BRANCH_FAMILIES ?? 'bigHand,nudge,sourdough,saving,tag,dig').split(',') as Family[],
+  branch: (process.env.BRANCH_FAMILIES ?? 'tag,dig').split(',') as Family[],
 };
-/** Arms asked only at A5's and A15's prompts (their patches touch nothing else). */
-const PROMPT_ONLY = new Set(['sourdough']);
-const SOURDOUGH: Record<string, string> = { '36022': 'host', '36020': 'trash' };
 
 // ---------------------------------------------------------------------------------------------------------------- trees
 /** A commit's src (git archive), or this checkout's for '.'. */
@@ -98,25 +90,13 @@ let listening = false;
 const top = new Set<string>();
 const deep = new Set<string>();
 const G = globalThis as any;
-G.__rc2t = (action: any, term: string, value: number, view?: any, agent?: any) => {
+G.__rc2t = (_action: any, term: string, value: number, _view?: any, agent?: any) => {
   if (!listening || !value) return;
-  const names = term === 'nudge' ? nudgeFeatures(action, view) : [term];
-  for (const n of names) {
-    const f = familyOf(n);
-    if (!f) continue;
-    deep.add(f);
-    if (agent ? agent === baseAgent : promptCall) top.add(f);
-  }
+  const f = familyOf(term);
+  if (!f) return;
+  deep.add(f);
+  if (agent ? agent === baseAgent : promptCall) top.add(f);
 };
-/** Which nudge features fired on the row (part0.ts's reading). */
-function nudgeFeatures(action: any, view: any): string[] {
-  try {
-    const r = B.m['ai/synergy.ts'].nudge(view, 'runner', action, true).reasons as string[];
-    return r.map(x => /\(([a-zA-Z]+)\)/.exec(x)?.[1]).filter(Boolean).map(f => `nudge.${f}`);
-  } catch {
-    return [];
-  }
-}
 
 // ---------------------------------------------------------------------------------------------------------------- continuations
 interface ContOut {
@@ -155,10 +135,6 @@ const label = (s: any, a: any) => {
   const choice = a.choice ? ` ${JSON.stringify(a.choice).slice(0, 80)}` : '';
   return `${a.type}${c ? ` ${B.core.cardDef(c).title}` : ''}${a.targetServerId ? ` ${a.targetServerId}` : ''}${choice}`;
 };
-const isSourdough = (s: any) => {
-  const p = B.core.activePrompt(s);
-  return !!p && p.side === 'runner' && p.kind === 'effect_cards' && SOURDOUGH[p.source?.cardCode] === p.source?.step;
-};
 
 function playDeal(d: Deal, g: number) {
   B.clear();
@@ -169,7 +145,7 @@ function playDeal(d: Deal, g: number) {
   const seed = d.seed + g;
   const base = B.createAgent('runner', 'normal');
   const shadows: Record<string, any> = {};
-  for (const name of Object.keys(T)) if (!PROMPT_ONLY.has(name)) shadows[name] = T[name].createAgent('runner', 'normal');
+  for (const name of Object.keys(T)) shadows[name] = T[name].createAgent('runner', 'normal');
   const corp = B.createAgent('corp', 'normal');
   const perSite: Record<string, number> = {};
   let asked = 0;
@@ -179,12 +155,7 @@ function playDeal(d: Deal, g: number) {
     asked++;
     const dels: Record<string, any> = {};
     for (const name of Object.keys(T)) {
-      let shadow = shadows[name];
-      if (PROMPT_ONLY.has(name)) {
-        if (method !== 'chooseAction' || !isSourdough(s)) continue;
-        shadow = T[name].createAgent('runner', 'normal');
-        for (const [k, v] of base.knownCards()) shadow.knownCards().set(k, v);
-      }
+      const shadow = shadows[name];
       try {
         dels[name] = shadow[method](structuredClone(s));
       } catch (e) {

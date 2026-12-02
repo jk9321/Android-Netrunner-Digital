@@ -104,7 +104,7 @@ interface Snaps {
 }
 /** The private fields an agent carries from one decision to the next, other than the Runner's `memory`. */
 const CARRY = {
-  runner: ["digForBreakers", "savingFor", "planMemory", "freeActions"],
+  runner: ["planMemory", "freeActions"], // savingFor and digForBreakers left with R-C2 Part 3 F4 and F6
   corp: ["memory", "planMemory", "freeActions"],
 } as const;
 function carried(agent: any, side: "corp" | "runner"): Snap {

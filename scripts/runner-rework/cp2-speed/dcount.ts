@@ -81,7 +81,7 @@ async function main() {
     n: () => void nodes++,
     wrap: (f: () => any, state: any, server: string, options: any, opts: any) => {
       if (depth > 0) return f();
-      const eligible = !opts.breachOnly && !opts.worth && !state.activeRun;
+      const eligible = !opts.worth && !state.activeRun; // (breachOnly left with R-C2 Part 3 F4)
       if (!eligible) return f();
       depth++;
       try {
