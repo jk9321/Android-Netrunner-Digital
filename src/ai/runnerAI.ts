@@ -8,7 +8,7 @@ import type { HeuristicOptions } from './corpAI';
 import { asSide, tuning } from './synergy';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
-import { RunnerMemory, chainReactionBonus } from './runs';
+import { RunnerMemory } from './runs';
 import { RATES } from './valueModel';
 import { inDecision } from './handValues';
 import { plan } from './pricing';
@@ -185,7 +185,7 @@ export class HeuristicRunnerAI implements Agent {
       const runs = rows.filter(r => r.action.type === 'INITIATE_RUN');
       const asks: RunAsk[] = runs.map(r => {
         const id = (r.action as Extract<GameAction, { type: 'INITIATE_RUN' }>).targetServerId;
-        return { server: id, options: { memory: this.memory, wary: this.synergy && tuning.wary, successBonus: chainReactionBonus(view, id) } };
+        return { server: id, options: { memory: this.memory, wary: this.synergy && tuning.wary } };
       });
       // R-C2 Part 2a: each row on the board's scale (onBoard)
       const rated = rankRunRows(view, asks);

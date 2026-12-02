@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { activePrompt, ALL_CARDS, cardDef, createCardInstance, executeAction, GameState, getLegalActions } from '../src/core';
 import { accessWorth } from '../src/ai/effectValues';
 import { answerPrompt, meliesSide } from '../src/ai/prompts';
-import { bestBreakPlan, chainReactionBonus, runBudget, tagCost } from '../src/ai/runs';
+import { bestBreakPlan, runBudget, tagCost } from '../src/ai/runs';
 import { runRank } from './helpers/pricing';
 import { perfectRecallTarget } from '../src/ai/corp/rez';
 import { bakerWantsFuel, boardPlansWorth } from '../src/ai/cardPlans';
@@ -13,7 +13,6 @@ const V = { caveat: '36032', corsair: '36004', methuselah: '36020', baker: '3601
 const agendaWorth = (points: number) => ALL_CARDS.find(d => d.type_code === 'agenda' && d.agenda_points === points && d.pack_code === 'sg')!.code;
 const AGENDA_2 = agendaWorth(2);
 const AGENDA_3 = agendaWorth(3);
-const CHAIN_REACTION = '36001';
 
 /** A stealth console holding `credits` hosted credits. */
 function methuselah(s: GameState, credits: number): void {
@@ -94,23 +93,8 @@ describe('AI with Vantage Point cards', () => {
     expect(perfectRecallTarget(s)).toBe(big.instanceId);
   });
 
-  it('Chain Reaction: a run on a central it still needs earns a share of the play, while the clicks last', () => {
-    const s = newGame();
-    startRunnerTurn(s);
-    installIceForTest(s, V.grubber, 'hq');
-    installIceForTest(s, V.paywall, 'rd');
-    expect(chainReactionBonus(s, 'archives')).toBe(0); // not in the grip
-    giveCard(s, 'runner', CHAIN_REACTION);
-    s.runner.clicks = 4;
-    const first = chainReactionBonus(s, 'archives');
-    expect(first).toBeGreaterThan(0);
-    s.runsThisTurn.push({ server: 'archives', successful: true });
-    expect(chainReactionBonus(s, 'archives')).toBe(0); // done already
-    s.runner.clicks = 3;
-    expect(chainReactionBonus(s, 'hq')).toBeCloseTo(first * 1.5); // 2 left to run
-    s.runner.clicks = 2;
-    expect(chainReactionBonus(s, 'hq')).toBe(0); // no click left to play it after the runs
-  });
+  // 'Chain Reaction: a run on a central it still needs earns a share of the play': chainReactionBonus deleted (R-D 3b B3,
+  // tracker R-203: 0 fires in Part 0's 331 games; cardPlans.ts's hand payoff is the card's one owner)
 
   // 'Myōshu: saves toward 10 credits' tested the ranking's myoshuSaving (Step 4 Stage C7: deleted with its only reader);
   // the planned turn's worth of the saved credits is tests/cardPlans.test.ts

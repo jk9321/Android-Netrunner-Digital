@@ -241,6 +241,13 @@ describe("the golden boards (leg 1c)", () => {
   // branch, reader by reader (tests/fixtures/u7b/golden-readers.json); the golden file is not edited
   const U7B_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = JSON.parse(readFileSync(new URL("./fixtures/u7b/golden-readers.json", import.meta.url), "utf8"));
   const u7b = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...U7B_READERS[name]?.[part] });
+  // R-D 3b B3 (tracker R-203, coordinator ruling 2026-12-02 22:41Z): chainReactionBonus is deleted (0 fires in Part 0's 331
+  // games; cardPlans.ts's hand payoff is Chain Reaction's one owner), so its extra reader leaves every board
+  const rd3b = (r: Record<string, any>) => {
+    const out = { ...r };
+    delete out.chainReactionBonus;
+    return out;
+  };
   for (const [i, want] of (GOLDEN.boards as any[]).entries()) {
     it(`${want.case} / ${want.branch}: every reader gives the golden number`, () => {
       const got = asFile(golden[i]);
@@ -248,7 +255,7 @@ describe("the golden boards (leg 1c)", () => {
       got.twin = lessDraws(got.twin);
       expect(got.board).toEqual(want.board);
       const name = `${want.case} / ${want.branch}`;
-      const readers = u7b("readers", name, p3("readers", name, u5("readers", name, p2a(
+      const readers = rd3b(u7b("readers", name, p3("readers", name, u5("readers", name, p2a(
         "readers",
         name,
         U1C(
@@ -266,8 +273,8 @@ describe("the golden boards (leg 1c)", () => {
             ),
           ),
         ),
-      ))));
-      const twin = u7b("twin", name, p3("twin", name, u5("twin", name, p2a(
+      )))));
+      const twin = rd3b(u7b("twin", name, p3("twin", name, u5("twin", name, p2a(
         "twin",
         name,
         U1C(
@@ -285,7 +292,7 @@ describe("the golden boards (leg 1c)", () => {
             ),
           ),
         ),
-      ))));
+      )))));
       expect(got.readers).toEqual(readers);
       expect(got.twin).toEqual(twin);
       // W0b: where the moved needs make the board and its twin read alike (or apart), serverHold leaves (or joins) the
