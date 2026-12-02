@@ -208,7 +208,8 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
   // D4 #53 #76 under the order (c0-rulings 15:50Z (6)): the guard held for the ranking; the order installs the asset in
   // remote-5 again, the original D4 mistake (the reservation, owed by Stage D)
   // Passed from V-B B3 (the asset formulas at the measured risk, ruling 5, which named this pin as one that may turn over)
-  // to R-C2 Part 3 F6, which turns it over through the reply: with the dig terms gone the reply Runner plays the Corp's
+  // to R-C2 Part 3 F6, which turns it over through the reply: with the dig flat gone (digDraw; digValue's Runner half,
+  // kept as the L-48 debt plan.runnerDebts.dig, leaves the values below unchanged) the reply Runner plays the Corp's
   // GAIN_CREDIT line harder (its look-ahead value 13.30 -> 9.92) than the install's (11.07 -> 10.27), so Balanced Coverage
   // goes to remote-5 again (by 0.35). The Corp's own ranking (planner off) installed it there on both. The old answer is
   // still right (Jeff's report #53, the AI Corp): remote-5 is the only iced remote and HQ holds Kingmaking and Next Big
