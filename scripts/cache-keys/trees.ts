@@ -497,7 +497,6 @@ export function evalTree(dir: string) {
     [
       ['ai/handValues.ts', `  const all = (anchor.deckValues ??= new Map());`, `  const all = new Map<string, Map<string, number>>();`],
       ['ai/synergy.ts', `const ownCache = { corp: new WeakMap<GameState, Profile>(), runner: new WeakMap<GameState, Profile>() };`, `const ownCache = { corp: (globalThis as any).__ckNoStore(new WeakMap<GameState, Profile>()), runner: (globalThis as any).__ckNoStore(new WeakMap<GameState, Profile>()) };`],
-      ['ai/synergy.ts', `const oppCache = { corp: new WeakMap<GameState, Profile>(), runner: new WeakMap<GameState, Profile>() };`, `const oppCache = { corp: (globalThis as any).__ckNoStore(new WeakMap<GameState, Profile>()), runner: (globalThis as any).__ckNoStore(new WeakMap<GameState, Profile>()) };`],
       ['ai/handValues.ts', `function drawWorth(state: GameState, side: SideCode`, `export function drawWorth(state: GameState, side: SideCode`],
       ...(read(join(dir, 'src/ai/effectValues.ts')).includes('function boardFacts(state: GameState): string {')
         ? ([['ai/effectValues.ts', `function boardFacts(state: GameState): string {`, `export function __bfCodes(state: GameState): string[] {\n  return [...new Set(sideCards(state, 'corp').map(c => c.cardCode))].filter(code => typeof CARDS[code]?.corpTurnDamage === 'function');\n}\nfunction boardFacts(state: GameState): string {`]] as [string, string, string][])

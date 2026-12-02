@@ -1,6 +1,7 @@
 /**
  * R-C1 Part 0, R-26: do the scratch trees of the four R-0/R-B measurement scripts still patch this checkout's src?
- * (rank-cost-trees.ts, get-in-trees.ts, decided-twice-trees.ts, decided-twice-pins.ts; tracker R-26.) Each tree's patches
+ * (get-in-trees.ts, decided-twice-trees.ts, decided-twice-pins.ts; tracker R-26; rank-cost-trees.ts was retired at R-C2
+ * Part 3's last merge, its targets deleted.) Each tree's patches
  * are applied in order to an in-memory copy of the files they touch, as the scripts' own makeTrees do; every patch that
  * does not match exactly once is listed (the scripts stop at the first). Nothing is written.
  *
@@ -10,7 +11,6 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { C_ARMS, D_ARMS, patches as rankPatches } from '../rank-cost-trees';
 import { ARMS, patches as getInPatches } from '../get-in-trees';
 import { EVAL, HOOKED } from '../decided-twice-trees';
 import { TREES as PIN_TREES } from '../decided-twice-pins';
@@ -35,7 +35,6 @@ function check(name: string, list: Patch[]): string[] {
 }
 
 const trees: [string, Patch[]][] = [
-  ...['control', 'instr', 'deckRootA', ...C_ARMS, ...D_ARMS].map(a => [`rank-cost-trees ${a}`, rankPatches(a)] as [string, Patch[]]),
   ...ARMS.map(a => [`get-in-trees ${a}`, getInPatches(a)] as [string, Patch[]]),
   ['decided-twice-trees hooked', [...HOOKED, ...EVAL]],
   ['decided-twice-trees eval', EVAL],

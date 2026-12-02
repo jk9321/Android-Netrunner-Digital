@@ -62,7 +62,7 @@
  *
  *   SHARD=0/64 npx vite-node scripts/runner-rework/core-lockstep.ts -- POOL=batch,nrdb,human
  *   ARGS="POOL=batch DEALS=1001 MAX_STEPS=300" npx vite-node scripts/runner-rework/core-lockstep.ts
- *   ARGS="POOL=human DEALS=report-21 FAULT=offTurnHolder" npx vite-node scripts/runner-rework/core-lockstep.ts (DEALS names human files too)
+ *   ARGS="POOL=human DEALS=report-21 FAULT=replyMemory" npx vite-node scripts/runner-rework/core-lockstep.ts (DEALS names human files too)
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { execSync } from 'node:child_process';
