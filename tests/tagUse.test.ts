@@ -40,9 +40,9 @@ describe('F119-S: the tag clock reads the field, with today\'s membership', () =
     expect(differ).toEqual([]);
   });
 
-  it("today's flag set is the 14 cards the translation filled (a flag edit shows here first)", () => {
+  it("today's flag set is the 14 cards the translation filled, and Parhelion's 3 (a flag edit shows here first)", () => {
     expect(corpCodes.filter(flagged).sort()).toEqual(
-      ['30051', '30056', '30065', '30068', '34035', '34116', '35058', '35063', '35065', '35066', '35080', '36038', '36042', '36044'].sort(),
+      ['30051', '30056', '30065', '30068', '34035', '34116', '35058', '35063', '35065', '35066', '35080', '36038', '36042', '36044', '33101', '33119', '33125'].sort(),
     );
   });
 
@@ -52,7 +52,7 @@ describe('F119-S: the tag clock reads the field, with today\'s membership', () =
     expect(entries.filter(c => !flagged(c)).sort()).toEqual(['34037', '34045', '34049']);
     for (const c of ['34037', '34045', '34049']) expect(CARDS[c].tagUse!.clock).toBe(false);
     expect(entries.filter(c => flagged(c) && CARDS[c].tagUse!.clock === false)).toEqual([]);
-    expect(entries.length).toBe(17);
+    expect(entries.length).toBe(20); // 17, and Parhelion's Hypoxia, Shipment from Vladisibirsk, End of the Line
   });
 
   it("an entry from 'hq' is an operation, and every operation entry is from 'hq'", () => {

@@ -464,12 +464,14 @@ describe('AI code health (audit guards)', () => {
   // 17 to 18 (ai-punisher-field, F119-S addendum-structure.md item 2): freeRez.ts's pendingFreeRezzes reads the free-rez tag
   // use from the card entries (cards/, in the cycle), in place of Unleash's code, so freeRez.ts joins it. A code list in
   // freeRez.ts would keep 17 and leave a new set's free-rez card out.
-  it('keeps corp/ and runner/ out of every import cycle, and the largest cycle in src/ai at or under 18 modules (29 before R8)', () => {
+  // 18 to 19 (ai-set-parhelion, 2026-12-02): a new set's file joins the cycle as the other set files did (cards/index.ts
+  // imports it; it reads effectValues and valueModel, which read cards/), cards/parhelion.ts
+  it('keeps corp/ and runner/ out of every import cycle, and the largest cycle in src/ai at or under 19 modules (29 before R8)', () => {
     const found = cycles(importGraph());
     expect(found.filter(c => c.some(f => f.startsWith('corp/'))), 'corp/ reads the valuation layer; the layer reads corp/ only through corpPorts.ts').toEqual([]);
     // R-B B1 (and the Corp side's conditions for parking the cycle below, tracker R-28): runner/ holds the order only
     expect(found.filter(c => c.some(f => f.startsWith('runner/'))), 'runner/ reads the agent only through its context (runner/core.ts RunnerContext)').toEqual([]);
-    expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(18);
+    expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(19);
   });
 
   // R-B B1, tracker R-28 (parked by both coordinators 2026-11-24): the cycle that holds the Runner agent is these four and
@@ -1368,11 +1370,13 @@ describe('AI code health (audit guards)', () => {
   // window with no unrezzed ice further in, beside today's reading, which stays as the fallback until tracker F168 joins
   // the two; inRun.ts rezLine and its port) and - 4 (ai-untangle-u9-f139: scoringRemote moved from corp/lines.ts to
   // board.ts, the one owner of the scoring remote; mainRemote deleted): corp/ 3,413 (- 13), src/ai 20,922
-  it('keeps src/ai/corp at or under 3,413 lines, src/ai/walk at or under 1,217 and src/ai at or under 20,922 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-runner-cp2-f1-traps, ai-f146-hold-speed, ai-untangle-umirror, ai-runner-rc2-part1, ai-runner-rc2-part2a, ai-untangle-u5-v1, ai-runner-rc2-part3, ai-corp-f158-redirect-rez, ai-untangle-u8-entries, ai-runner-rc2-part4b, ai-corp-f171a-stopper-cost, ai-untangle-u7b, ai-untangle-u9-f139)', () => {
+  // Then + 372 (ai-set-parhelion, RULE-SET-STEP-4: cards/parhelion.ts, the set's 63 entries (rough new-set values), its
+  // line in cards/index.ts, and runs.ts breakPlans' guard for a breaker with breakMax 0 (Matryoshka)): src/ai 21,294
+  it('keeps src/ai/corp at or under 3,413 lines, src/ai/walk at or under 1,217 and src/ai at or under 21,294 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-runner-cp2-f1-traps, ai-f146-hold-speed, ai-untangle-umirror, ai-runner-rc2-part1, ai-runner-rc2-part2a, ai-untangle-u5-v1, ai-runner-rc2-part3, ai-corp-f158-redirect-rez, ai-untangle-u8-entries, ai-runner-rc2-part4b, ai-corp-f171a-stopper-cost, ai-untangle-u7b, ai-untangle-u9-f139, ai-set-parhelion)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3413;
     const WALK_CAP = 1217;
-    const AI_CAP = 20922;
+    const AI_CAP = 21294;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

@@ -625,6 +625,10 @@ export function breakPlans(state: GameState, ice: CardInstance, subCount: number
       continue;
     }
     if (!script || (script.breaks !== 'any' && !types.includes(script.breaks))) continue;
+    // A breaker whose breaks are a card ability, not its breaker entry (Matryoshka: "X credits, turn 1 hosted copy
+    // facedown: Break X subroutines", breakMax 0): no plan here until its entry states the ability (a ceil over 0 made
+    // every plan NaN)
+    if (script.breakMax <= 0) continue;
     if (!canBreakSubroutinesWith(ice, breaker)) continue; // Semak-samun: fracters only
     if (script.canInterface?.(state, breaker, ice)) continue; // Slap Vandal, Living Mural, Umbrella
     // Slap Vandal: "Interface -> 1 credit: Break 1 subroutine on host ice. Use this ability only once per encounter." One
