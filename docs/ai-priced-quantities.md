@@ -456,12 +456,12 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 
 | count | value |
 |---|--:|
-| hand-set literals in the valuation layer (val-lits.mjs: table + scattered) | 1125 (987 + 138) |
+| hand-set literals in the valuation layer (val-lits.mjs: table + scattered) | 1127 (989 + 138) |
 | quantities with one named owner (V1 to V25) | 25 |
 | live copies, all quantities (the live lines of "Copy lines") | 27 |
 | other copy lines, by kind (not counted) | reader 8, gone 4, dead 1, recorded 1, not comparable 4, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 6 |
-| lines of src/ai | 20626 |
+| lines of src/ai | 20699 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 3, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0.
 <!-- valuation:end -->
