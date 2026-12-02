@@ -16,6 +16,8 @@
  * Summed by part4b-turns-sum.mjs.
  *   ARGS="POOL=batch DEALS=1001" npx vite-node scripts/runner-rework/rc2/part4b-turns.ts
  *   SHARD=0/256 npx vite-node scripts/runner-rework/rc2/part4b-turns.ts -- POOL=batch,nrdb,human SALTS=0,1,2,3
+ * Written for the deletion's tree (4310deb, run 46884261858). On the debt's tree (plan.runnerDebts.dominated) READ_BACK no
+ * longer matches: read the debt with PLAN_OFF=runnerDebts.dominated on the branch tree instead.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

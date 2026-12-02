@@ -1,16 +1,17 @@
 /**
  * R-C2 Part 4b (tracker R-184; brief netrunner-ai/runner-rework/briefs/rc2-part4b-dominated.md rev 2): the Runner's read of
- * `dominated` is deleted from the planner. `dominated` (turnPlanner.ts) named the basic credit click while a money card's
- * click pays more (Telework Contract: "Once per turn -> click: Take 3 credits from this resource") and the Runner's
- * planner dropped that click from its intake of four and from the order's pick. Telework is once a turn, so a line can
- * take the credit click and Telework both (the read-off line on batch:2461 T14 did); step 0 found the read only for
- * Telework (r-c2/part4b/step0-report.md). Rules: 5.2.6b (the Runner's basic action, click: gain 1 credit), and Telework's
- * "once per turn" ability (an ability used this turn is not legal again: core/engine/actions/ability.ts:76).
+ * `dominated` in the planner. `dominated` (turnPlanner.ts) names the basic credit click while a money card's click pays
+ * more (Telework Contract: "Once per turn -> click: Take 3 credits from this resource"), and the Runner's planner drops that
+ * click from its intake of four and from the order's pick. Step 0 found the read only for Telework
+ * (r-c2/part4b/step0-report.md). Its deletion passed bar 3b but lost the batch g10 pair by 2.2 SE, all in Telework decks
+ * (r-c2/part4b/results.md), so it is kept as the L-48 debt plan.runnerDebts.dominated (on in play, off in a learned
+ * round's training). Rules: 5.2.6b (the Runner's basic action, click: gain 1 credit); an ability used this turn is not
+ * legal again ("once per turn", core/engine/actions/ability.ts:76), so the read lasts only while Telework is usable.
  *
  * Pins:
  *  - a scripted Telework board (rev 2 M5): Telework loaded and unused this turn, the credit click third of the open rows;
- *    the board is one the read named (`dominated` true) and the credit click is now in the Runner's intake. The pin is on
- *    the intake, not the turn's line (the line is the planner's).
+ *    the board is one the read names (`dominated` true). The debt on: the credit click is out of the Runner's intake;
+ *    off: it is in, beside Telework. The pin is on the intake, not the turn's line (the line is the planner's).
  *  - report-52 T10 (R-202, owned there, not by this build): broke, 6 on Telework, the ranking puts the credit click
  *    above taking 3. The cause is a cRoot cliff at Runner credits 2-3 (red team adversarial/2026-12-02-rc2-part4b
  *    finding 2). Known-failing until R-202's fix.
@@ -24,6 +25,8 @@ import { createAgent } from '../src/ai';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { dominated } from '../src/ai/turnPlanner';
 import { runnerInstall } from './helpers';
+import { plan, withPricing } from '../src/ai/pricing';
+import { planWith } from '../src/ai/synergy';
 
 const TELEWORK = '30027';
 const idOf = (a: GameAction): string | undefined => ('cardInstanceId' in a ? a.cardInstanceId : undefined);
@@ -40,28 +43,38 @@ function teleworkBoard(credits: number, tokens: number): GameState {
   return s;
 }
 
-describe("R-C2 Part 4b: the Runner's planner reads no `dominated` (R-184)", () => {
-  it('a Telework board the read named: the credit click is in the intake beside Telework', () => {
+/** The Runner's planner candidates on its first decision at `s`. */
+function intake(s: GameState): GameAction[] {
+  return withDiagnostics(d => {
+    let got: GameAction[] = [];
+    d.onCandidates = (side, _v, actions) => {
+      if (side === 'runner' && !got.length) got = [...actions];
+    };
+    createAgent('runner', 'normal').chooseAction(structuredClone(s));
+    return got;
+  });
+}
+
+describe("R-C2 Part 4b: the Runner planner's read of `dominated` is the L-48 debt plan.runnerDebts.dominated (R-184)", () => {
+  it('a Telework board the read names: the credit click out of the intake with the debt on, in beside Telework with it off', () => {
     const s = teleworkBoard(4, 3);
     const ranked = new HeuristicRunnerAI({}).rankMainActions(structuredClone(s));
     const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN');
     const credit = open.findIndex(r => r.action.type === 'GAIN_CREDIT');
     const ability = open.findIndex(r => r.action.type === 'USE_ABILITY' && s.runner.rig.resources.some(c => c.cardCode === TELEWORK && c.instanceId === idOf(r.action)));
-    // the board's conditions: Telework usable and above the credit click, the credit click in the first four, the read named it
+    // the board's conditions: Telework usable and above the credit click, the credit click in the first four, the read names it
     expect(ability).toBeGreaterThanOrEqual(0);
     expect(ability).toBeLessThan(credit);
     expect(credit).toBeLessThan(4);
     expect(dominated(s, open[credit].action, ranked)).toBe(true);
-    const cands = withDiagnostics(d => {
-      let got: GameAction[] = [];
-      d.onCandidates = (side, _v, actions) => {
-        if (side === 'runner' && !got.length) got = [...actions];
-      };
-      createAgent('runner', 'normal').chooseAction(structuredClone(s));
-      return got;
-    });
-    expect(cands.some(a => a.type === 'GAIN_CREDIT')).toBe(true);
-    expect(cands.some(a => a.type === 'USE_ABILITY' && idOf(a) === idOf(open[ability].action))).toBe(true);
+    const telework = idOf(open[ability].action);
+    expect(plan().runnerDebts.dominated).toBe(true);
+    const on = intake(s);
+    expect(on.some(a => a.type === 'GAIN_CREDIT')).toBe(false);
+    expect(on.some(a => a.type === 'USE_ABILITY' && idOf(a) === telework)).toBe(true);
+    const off = withPricing({ plan: planWith(plan(), ['runnerDebts.dominated']) }, () => intake(s));
+    expect(off.some(a => a.type === 'GAIN_CREDIT')).toBe(true);
+    expect(off.some(a => a.type === 'USE_ABILITY' && idOf(a) === telework)).toBe(true);
   }, 120000);
 });
 

@@ -9,7 +9,8 @@
  *  - eval: the hooks only (play identical: every hook is a call to an absent global or a read): asked for the logs (C1, C3,
  *    C5), and the base of C2 and C4's picks. decisionSeedFor reads a salt (0 unless C4's flip sets it), as get-in-trees.ts.
  *  - arms: tag and dig (R-C2 Part 3's two L-48 debts, plan.runnerDebts.tag and .dig, switched off in the tree), chain.
- *    C4's domOff arm (the Runner's read of `dominated` off, R-184) retired: R-C2 Part 4b deleted the read. Each arm carries
+ *    C4's domOff arm (the Runner's read of `dominated` off, R-184) retired: R-C2 Part 4b made the read the L-48 debt
+ *    plan.runnerDebts.dominated, so its arm is PLAN_OFF=runnerDebts.dominated. Each arm carries
  *    the eval hooks too, so its picks are read alike. R-C2 Part 3 deleted F1-F4 (bigHand, nudge, sourdough, saving), F5's nudge and F6's dig check; their term hooks
  *    and arms left this file at Part 3's last merge (beta 4a2ef30). F5's tag flat and F6's digValue half stay as debts.
  *
@@ -125,7 +126,7 @@ export function rc2Terms(state: GameState): Record<string, number> {
   },
 ];
 
-/** The debts' arms and chain (C4's domOff retired with the Runner's read, R-C2 Part 4b). */
+/** The debts' arms and chain (C4's domOff retired: PLAN_OFF=runnerDebts.dominated since R-C2 Part 4b). */
 export const ARMS: Record<string, Patch[]> = {
   // R-C2 Part 3's L-48 debts off (as plan_off=runnerDebts.tag / runnerDebts.dig): REMOVE_TAG and a draw scored as the board's difference
   tag: [{ file: 'ai/synergy.ts', at: ' fullShareShuffle: true, tag: true,', to: ' fullShareShuffle: true, tag: false,' }],

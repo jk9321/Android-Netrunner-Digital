@@ -265,8 +265,8 @@ function playHuman(file: string) {
 }
 
 async function main() {
-  // R-C2 Part 4b deleted the Runner's read: on such a tree the domOff arm would equal the base, so the count refuses it
-  if (!readFileSync('src/ai/turnPlanner.ts', 'utf8').includes("side === 'runner' && dominated(")) throw new Error('part4b-step0: the Runner\'s read of `dominated` is deleted on this tree (R-C2 Part 4b, R-184); run it on a tree before it (79ab388)');
+  // A tree without the Runner's read (R-C2 Part 4b's deletion, 4310deb): the domOff arm would equal the base, so the count refuses it
+  if (!readFileSync('src/ai/turnPlanner.ts', 'utf8').includes('dominated(now, r.action, ranked)')) throw new Error('part4b-step0: the Runner\'s read of `dominated` is absent on this tree (R-C2 Part 4b, R-184)');
   const t0 = Date.now();
   rmSync(root, { recursive: true, force: true });
   S = await loadTree('play', makeTree(root, 'play', []));

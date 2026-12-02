@@ -27,7 +27,7 @@
  * RUN=arms (C2, C4): the eval tree and the arms are asked at each playing-Runner main board (the ranking's top row and the
  *  planner's pick per arm) and at each reply-Runner main board (the top row per arm); the eval tree's term hooks log where
  *  each term fires; C4: the pick under 8 planner seeds (FLIP share of boards), lines ended by the run-event break after a
- *  run (S2), `dominated`'s fires on the Runner's boards (R-184; the domOff arm retired: R-C2 Part 4b deleted the Runner's read).
+ *  run (S2), `dominated`'s fires on the Runner's boards (R-184; the domOff arm retired: PLAN_OFF=runnerDebts.dominated, R-C2 Part 4b).
  *
  * ROLE=branch (R-C2 Part 3, S5): on a tip whose families are deleted, the absent term hooks are skipped.
  * C1=0 (R-C2 Part 2a): RUN=log without C1's row log (the people's readings, C3, and C5 only).
@@ -63,7 +63,7 @@ const FLIP = Number(process.env.FLIP ?? 0.25);
 /** C1=0 (R-C2 Part 2a's bar, S6): the C1 row log off (its 2a and 2b re-pricing is Part 0's, meaningless on the 2a tree); C3 and C5 as before. */
 const C1 = process.env.C1 !== '0';
 const ARM_NAMES = (process.env.ARMS ?? 'tag,dig,chain').split(',').filter(Boolean);
-if (ARM_NAMES.includes('domOff')) throw new Error('domOff retired: R-C2 Part 4b deleted the Runner\'s read of `dominated` (R-184); part4b-step0.ts reads it on older trees');
+if (ARM_NAMES.includes('domOff')) throw new Error('domOff retired: the Runner\'s read of `dominated` is the debt plan.runnerDebts.dominated (R-C2 Part 4b, R-184); use PLAN_OFF=runnerDebts.dominated');
 const RECORDS: Record<string, string> = { batch: 'scripts/runner-rework/cp2-speed/deals-46375938025.json', nrdb: 'scripts/runner-rework/cp2-speed/deals-46377390531.json' };
 const root = process.env.TROOT ?? join(tmpdir(), `rc2p0-${shard}-${process.pid}`);
 const DECK_POOL = [...ALL_DECKS, ...NRDB_TEST_DECKS];
