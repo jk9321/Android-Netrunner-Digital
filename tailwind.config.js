@@ -47,8 +47,8 @@ export default {
         sm: ['0.9375rem', { lineHeight: '1.375rem' }],
       },
       fontFamily: {
-        mono: ['"JetBrains Mono"', '"Share Tech Mono"', '"Courier New"', 'monospace'],
-        cyber: ['Rajdhani', 'Orbitron', 'sans-serif'],
+        mono: ['"JetBrains Mono"', '"Courier New"', 'monospace'],
+        cyber: ['Rajdhani', 'sans-serif'],
         corp: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
       }
     },

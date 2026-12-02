@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CardInstance, GameState, Prompt, PromptChoice, SideCode, activePrompt, availableCredits, cardDef, findCardAnywhere, locateCorpCard, trashableFirst, effectTrashableFirst } from '../../core';
+import { CardInstance, GameState, Prompt, PromptChoice, SideCode, activePrompt, availableCredits, cardDef, encounteredIce, findCardAnywhere, iceStrength, locateCorpCard, trashableFirst, effectTrashableFirst } from '../../core';
 import { useSeat } from '../seat';
 import { TrashFirstPicker, TrashSplitSegment } from './TrashFirstPicker';
 import { CardView } from './CardView';
@@ -8,6 +8,7 @@ import { CardNameText } from './CardNameText';
 import { Credits, MuIcon } from './CreditIcon';
 import { FloatingPanel } from './FloatingPanel';
 import { cardPositionLabel, isInstalledCard } from '../cardLabels';
+import { runCreditPools } from '../liveValues';
 import {
   type BoardCardTarget,
   type BoardServerTarget,
@@ -720,16 +721,52 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
             : `bg-[#090d15] border-2 ${accent} rounded-[2px] font-mono`
         } shadow-2xl overflow-hidden ${className}`}
       >
-        {!embeddedInSheet && runContext && (
-          <div className="px-3 py-1 bg-[#140a16] border-b border-pink-900/50 flex items-center justify-between gap-2 text-[11px] font-mono shrink-0">
-            <span className="font-cyber font-bold text-cyber-neonPink tracking-wider truncate">
-              RUN // {runContext.serverName.toUpperCase()}
-            </span>
-            <span className="text-slate-400 uppercase tracking-wider shrink-0">
-              {runContext.phase.replace(/_/g, ' ')}
-            </span>
-          </div>
-        )}
+        {!embeddedInSheet && runContext && (() => {
+          const enc = state.activeRun?.encounter;
+          const ice = enc ? encounteredIce(state) : null;
+          const visibleIce = ice && (ice.isRezzed || ice.faceUp) ? ice : null;
+          const totalSubs = enc ? enc.broken.length : 0;
+          const unbrokenSubs = enc ? enc.broken.filter(b => !b).length : 0;
+          const pools = runCreditPools(state);
+          const runnerSpendable = pools.runner?.total ?? availableCredits(state, 'runner');
+          const showSubRow = Boolean(visibleIce || pools.runner);
+          return (
+            <div className="px-3 py-1 bg-[#140a16] border-b border-pink-900/50 flex flex-col gap-0.5 text-[11px] font-mono shrink-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-cyber font-bold text-cyber-neonPink tracking-wider truncate">
+                  RUN // {runContext.serverName.toUpperCase()}
+                </span>
+                <span className="text-slate-400 uppercase tracking-wider shrink-0">
+                  {runContext.phase.replace(/_/g, ' ')}
+                </span>
+              </div>
+              {showSubRow && (
+                <div
+                  data-testid="prompt-run-encounter-strip"
+                  className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10.5px] text-slate-300 border-t border-pink-900/35 pt-0.5"
+                >
+                  {visibleIce ? (
+                    <span className="truncate">
+                      <span className="text-pink-300 font-semibold">{cardDef(visibleIce).title}</span>{' '}
+                      <span className="text-cyan-300 font-bold">STR {iceStrength(state, visibleIce)}</span>
+                      {totalSubs > 0 && (
+                        <span className={unbrokenSubs === 0 ? 'text-emerald-400' : 'text-amber-300'}>
+                          {' · '}
+                          {unbrokenSubs === 0 ? 'All broken ✓' : `${unbrokenSubs}/${totalSubs} unbroken`}
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="text-slate-400">Run credits active</span>
+                  )}
+                  <span className="shrink-0 text-amber-300 font-semibold">
+                    Spendable: <Credits amount={runnerSpendable} />
+                  </span>
+                </div>
+              )}
+            </div>
+          );
+        })()}
         {!embeddedInSheet && (
           <div
             className={`px-3 py-2 border-b flex items-center justify-between gap-2 shrink-0 ${

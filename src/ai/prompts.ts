@@ -685,10 +685,13 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
   let best: GameAction | undefined = options[0];
   let bestScore = -Infinity;
   const simulated = side === 'corp' ? runAfters.get(state) : undefined;
+  // F171a: a Corp run stopper's answer at runLoss 0 is scored on its paid board (stopperPaidScore)
+  const stopper = side === 'corp' && at.depth === 0 && 'source' in prompt && !!CARDS[prompt.source.cardCode]?.stopper;
   for (const action of options) {
     const after = simulated?.get(JSON.stringify(action)) ?? simulate(state, action);
     if (!after) continue;
-    const score = scoreAnswer(state, prompt, action, after, side, memory, synergy, at, s => {
+    const paid = stopper ? stopperPaidScore(state, prompt, after, memory, synergy, at) : undefined;
+    const score = paid ?? scoreAnswer(state, prompt, action, after, side, memory, synergy, at, s => {
       if (side === 'corp') s += freeRezSaving(state, after);
       return s;
     });
@@ -969,6 +972,34 @@ function runPrice(state: GameState, prompt: Prompt, action: GameAction, after: G
   const archives = { ...after.corp.archives, faceUp: after.corp.archives.faceUp.filter(c => !ids.has(c.instanceId)), faceDown: after.corp.archives.faceDown.filter(c => !ids.has(c.instanceId)) };
   const board: GameState = { ...after, corp: { ...after.corp, hq: state.corp.hq, archives } };
   return scoreOutcome(state, board, 'corp', memory, synergy) + freeRezSaving(state, after) - hqChanceLoss(state, gone.length);
+}
+
+/**
+ * F171a (brief untangle/briefs/f171-stopper-cost-priced.md, rev 1): a Corp prompt from a card with a `stopper` entry
+ * (U8; Anoetic Void) asks first and takes its cost in a later step of the same card, so the stopper answer's one-step board
+ * waits with nothing paid, ties "no" and wins on list order (tracker F171). Where the run stakes nothing (runLoss 0) it
+ * is scored on its paid board: simulate after the Corp's own answer to the cost step (which sees 4.4.6b), one step at
+ * depth 0, the inner answer charged at depth 1 (not a wider followChain: F117 ruling 3). Found by its board, never by
+ * option id (B3); scored with the cost step's prompt and answer so its cards are named (B1). Undefined, today's score,
+ * otherwise: runLoss > 0 (F171b), past the budget, or the cost step refused (both counted).
+ */
+export const stopperStats = { on: false, paid: 0, refused: 0, oneStep: 0 };
+function stopperPaidScore(state: GameState, prompt: Prompt, after: GameState, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): number | undefined {
+  const cost = activePrompt(after);
+  if (!cost || cost.side !== 'corp' || !('source' in cost) || !('source' in prompt) || cost.source.instanceId !== prompt.source.instanceId) return undefined;
+  if (!state.activeRun || state.winner || corpPorts.runLoss(state) > 0) return undefined;
+  if (at.work.oneStep) {
+    if (stopperStats.on) stopperStats.oneStep++;
+    return undefined;
+  }
+  const answer = answerPrompt(after, 'corp', memory, synergy, { work: at.work, depth: 1 });
+  const paid = simulate(after, answer);
+  if (!paid) {
+    if (stopperStats.on) stopperStats.refused++;
+    return undefined;
+  }
+  if (stopperStats.on) stopperStats.paid++;
+  return scoreAnswer(state, cost, answer, paid, 'corp', memory, synergy, at, s => s + freeRezSaving(state, paid));
 }
 
 /**

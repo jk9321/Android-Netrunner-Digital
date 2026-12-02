@@ -51,10 +51,14 @@ export const PhaseTracker: React.FC<{ state: GameState; themeSide?: SideCode; ex
 
   return (
     <div
-      className={`flex items-center gap-1 text-[11px] whitespace-nowrap border py-0.5 ${
+      className={`flex items-center whitespace-nowrap border ${
+        expanded
+          ? 'h-[32px] gap-1.5 text-[12px] xl:text-[12.5px]'
+          : 'gap-1 text-[11px] py-0.5'
+      } ${
         isCorpTheme
-          ? `rounded-full px-2.5 font-corp font-semibold tabular-nums bg-white/[0.03] ${corp ? 'border-sky-400/35' : 'border-rose-400/35'}`
-          : `rounded-[2px] px-1.5 font-mono font-bold uppercase bg-[#05080e] ${corp ? 'border-cyan-800' : 'border-pink-800'}`
+          ? `rounded-full ${expanded ? 'px-3.5' : 'px-2.5'} font-corp font-semibold tabular-nums bg-white/[0.04] ${corp ? 'border-sky-400/40' : 'border-rose-400/40'}`
+          : `rounded-[2px] ${expanded ? 'px-2.5' : 'px-1.5'} font-mono font-bold uppercase bg-[#05080e] ${corp ? 'border-cyan-700' : 'border-pink-700'}`
       }`}
       data-testid="phase-tracker"
     >
@@ -65,7 +69,7 @@ export const PhaseTracker: React.FC<{ state: GameState; themeSide?: SideCode; ex
           <React.Fragment key={step}>
             <span className={isCurrent ? 'text-slate-600' : `${stepHideClass} text-slate-600`}>›</span>
             <span
-              className={`${isCorpTheme ? 'px-1.5 rounded-full' : 'px-1 rounded-[1px]'} ${isCurrent ? lit : `${stepHideClass} text-slate-500`}`}
+              className={`${isCorpTheme ? `${expanded ? 'px-2 py-0.5' : 'px-1.5'} rounded-full` : `${expanded ? 'px-1.5 py-0.5' : 'px-1'} rounded-[1px]`} ${isCurrent ? lit : `${stepHideClass} text-slate-500`}`}
               aria-current={isCurrent ? 'step' : undefined}
             >
               {step}

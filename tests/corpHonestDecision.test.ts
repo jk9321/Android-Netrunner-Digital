@@ -141,6 +141,17 @@ const REZ: [string, () => GameState][] = [
   ['(d) Stage B Scatter r23', () => read('stage-b-rez-scatter-r23-31.json')],
   // From the fire count (deal 1841 #87, approach_ice): the one rez in a run whose answer the real grip moved on beta
   ['(d) deal 1841 #87', () => read('honest-corp-rez-1841-87.json')],
+  // F139 (one scoring-remote owner, the planned stake on an upgrade-only root): remote-4 (three ice over three upgrades)
+  // is now staked at the planned agenda, and the view's answer on the board above moves from pass to rez, the real
+  // state's; with one credit less the real grip moves the answer again (real rez, view pass)
+  [
+    '(d) deal 1841 #87, one credit less',
+    () => {
+      const s = read('honest-corp-rez-1841-87.json');
+      s.corp.credits -= 1;
+      return s;
+    },
+  ],
 ];
 const MONEY: [string, () => GameState][] = [['(e) the money step with plays that draw (deal 1001 T10)', drawPlays]];
 

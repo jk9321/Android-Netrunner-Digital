@@ -6,7 +6,7 @@ import { rezCost, RunFlag, withoutRunFlag } from '../../core/engine/cardEffects'
 import { deckCount, rezEffectWorth, rezzedWorth, runTimed } from '../effectValues';
 import { CARDS, archivesPayoffOf, rezEffectOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
-import { modelRezGain, runBypassed } from '../rezModel';
+import { modelRezGain, rezReading, runBypassed } from '../rezModel';
 import { agendasUnseen, reachablePoints, runLoss, stake } from './pools';
 import { serverHold } from './hold';
 import { rezMoney } from './rezMoney';
@@ -57,10 +57,10 @@ export function countedRez(state: GameState, ice: CardInstance): 'rez' | 'pass' 
   if (run.server === 'archives' && !archivesWantsIce(state)) return 'pass';
   const up = { ...ice, isRezzed: true };
   const view: GameState = { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server.id]: { ...server, ice: server.ice.map(c => (c.instanceId === ice.instanceId ? up : c)) } } } };
-  // The declared run bypasses this ice once rezzed (runBypassed), so its subroutines never resolve
-  // (6.5.8a-b) and the rez buys nothing on this run; it can still be rezzed on a later run's approach (6.9.2b). Ice with
-  // its own rez effect (Ping's tag) goes to modelRez, which prices the rez with the ice passed
-  if (runBypassed(view, up)) return rezEffectOf(cardDef(ice).code) ? null : 'pass';
+  // The run bypasses this ice once rezzed (runBypassed; U7b: rezReading's walk, no unrezzed ice further in): its subroutines
+  // never resolve (6.5.8a-b, 6.9.2b). Ice with a rez effect (Ping's tag) or a bypass the walk pays for (F155) goes to modelRez
+  const walked = rezReading(state, ice)?.bypass;
+  if (walked === 'paid' || (walked ? walked === 'free' : runBypassed(view, up))) return walked === 'paid' || rezEffectOf(cardDef(ice).code) ? null : 'pass';
   const need = iceCreditNeed(view, up);
   if (need === 0 && !countNeeds(state, ice)) return null;
   // The rezzed ice further in stops the Runner already (the hold owner, nothing more rezzed): this rez adds nothing the

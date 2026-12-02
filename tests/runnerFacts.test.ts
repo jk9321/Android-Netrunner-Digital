@@ -235,6 +235,12 @@ describe("the golden boards (leg 1c)", () => {
   // not edited
   const P3_RANK: Record<string, { readers?: unknown; twin?: unknown }> = JSON.parse(readFileSync(new URL("./fixtures/rc2-3/golden-rank.json", import.meta.url), "utf8"));
   const p3 = (part: "readers" | "twin", name: string, r: Record<string, any>) => (P3_RANK[name]?.[part] ? { ...r, rankMainActions: P3_RANK[name][part] } : r);
+  // Untangle U7b (brief u7b-rez-reads-walk.md rev 1, R1): each board's corpRez is asked with its ice moved outermost and
+  // nothing further in, so the rez model reads the walk there (rezModel.ts rezReading: the Runner's line on the rez and
+  // pass boards and where each ends); 19 picks move on 17 boards (11 rez to pass, 8 pass to rez). Recorded on the
+  // branch, reader by reader (tests/fixtures/u7b/golden-readers.json); the golden file is not edited
+  const U7B_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = JSON.parse(readFileSync(new URL("./fixtures/u7b/golden-readers.json", import.meta.url), "utf8"));
+  const u7b = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...U7B_READERS[name]?.[part] });
   for (const [i, want] of (GOLDEN.boards as any[]).entries()) {
     it(`${want.case} / ${want.branch}: every reader gives the golden number`, () => {
       const got = asFile(golden[i]);
@@ -242,7 +248,7 @@ describe("the golden boards (leg 1c)", () => {
       got.twin = lessDraws(got.twin);
       expect(got.board).toEqual(want.board);
       const name = `${want.case} / ${want.branch}`;
-      const readers = p3("readers", name, u5("readers", name, p2a(
+      const readers = u7b("readers", name, p3("readers", name, u5("readers", name, p2a(
         "readers",
         name,
         U1C(
@@ -260,8 +266,8 @@ describe("the golden boards (leg 1c)", () => {
             ),
           ),
         ),
-      )));
-      const twin = p3("twin", name, u5("twin", name, p2a(
+      ))));
+      const twin = u7b("twin", name, p3("twin", name, u5("twin", name, p2a(
         "twin",
         name,
         U1C(
@@ -279,20 +285,21 @@ describe("the golden boards (leg 1c)", () => {
             ),
           ),
         ),
-      )));
+      ))));
       expect(got.readers).toEqual(readers);
       expect(got.twin).toEqual(twin);
       // W0b: where the moved needs make the board and its twin read alike (or apart), serverHold leaves (or joins) the
       // live readers, by the file's own rule (a reader whose output differs from its twin's)
+      // U7b: on a board whose corpRez moved, corpRez is live by the same rule
       const moved = (k: string) =>
-        k === "serverHold" || k === "serverHoldNextTurn";
+        k === "serverHold" || k === "serverHoldNextTurn" || (k === "corpRez" && U7B_READERS[name] !== undefined);
       const w0bLive = Object.keys(readers).filter((k) =>
         moved(k)
           ? JSON.stringify(readers[k]) !== JSON.stringify(twin[k])
           : U1CLive(B3BLive(want.live)).includes(k),
       );
       expect(got.live).toEqual(
-        W0B.readers[name] !== undefined || W0B.twin[name] !== undefined
+        W0B.readers[name] !== undefined || W0B.twin[name] !== undefined || U7B_READERS[name] !== undefined
           ? w0bLive
           : U1CLive(B3BLive(want.live)),
       );
