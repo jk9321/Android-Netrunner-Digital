@@ -84,9 +84,9 @@ export const LIBERATION: Record<string, CardAI> = {
       const extra = threat(state) >= 3 ? accessWorth(state, 'rd') : 0;
       return perTurn(state, optionalTerm(0.4 * runSuccess(state, 'archives') * (accessWorth(state, 'rd') + extra - 0.5 * cardTag(state, code, false, card))), 'runner');
     },
-    // A tag, then Archives breaches R&D instead (1 more card at threat 3)
+    // Archives breaches R&D instead (1 more card at threat 3); the tag it costs is on the paid board (R-D 2c c2, R-189: rule 1.16.9)
     run: (state?: GameState): RunOptions => {
-      return { breachAs: 'rd', extraAccesses: state && Math.max(state.corp.score, state.runner.score) >= 3 ? 1 : 0, successBonus: state ? -tagCost(state) : -3 };
+      return { breachAs: 'rd', extraAccesses: state && Math.max(state.corp.score, state.runner.score) >= 3 ? 1 : 0 };
     },
   },
   // Hannah "Wheels" Pilintra
@@ -96,9 +96,9 @@ export const LIBERATION: Record<string, CardAI> = {
     // A free click-run on a remote once a turn (a tag if it fails), or 2 clicks and a tag gone when trashed (untagged, a later
     // tag gone: priced as one taken on this board, not as removing none)
     runner: (state, code, card) => Math.max(2 * CLICK + 0.5 * cardTag(state, code, state.runner.tags > 0, card) * tagged(state), perTurn(state, optionalTerm(0.3 * (CLICK - (1 - PACE.success) * cardTag(state, code, false, card) * 0.5)), 'runner')),
-    // Hannah: the click comes back
-    run: (state?: GameState): RunOptions => {
-      return { successBonus: state ? runClick(state) : 1 };
+    // Hannah: the click comes back, on the paid board (R-D 2c c2, R-189); the failure tag is unpriced (tracker row)
+    run: (): RunOptions => {
+      return {};
     },
   },
   // Lago Paranoá Shelter
@@ -219,9 +219,9 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { rig: 1.5 },
     // A click more for an R&D breach of 2 cards past HQ's ice, now and then
     runner: state => perTurn(state, 0.3 * runSuccess(state, 'hq') * (2 * accessWorth(state, 'rd') - CLICK), 'runner'),
-    // An extra click, then HQ breaches R&D with 1 more card
-    run: (state?: GameState): RunOptions => {
-      return { breachAs: 'rd', extraAccesses: 1, successBonus: -(state ? runClick(state) : 1) };
+    // HQ breaches R&D with 1 more card; the extra click is on the paid board (R-D 2c c2, R-189: rule 1.16.9)
+    run: (): RunOptions => {
+      return { breachAs: 'rd', extraAccesses: 1 };
     },
   },
   // Urban Art Vernissage
