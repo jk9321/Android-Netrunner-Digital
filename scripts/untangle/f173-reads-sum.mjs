@@ -59,7 +59,9 @@ function sum(ds) {
     const se = n > 1 ? Math.sqrt(d.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1) / n) : NaN;
     const b = ds.reduce((a, r) => a + readsOf(r.base)[k], 0);
     const t = ds.reduce((a, r) => a + readsOf(r.branch)[k], 0);
-    lines.push(`  ${k}: base ${b} branch ${t}; per game ${mean >= 0 ? '+' : ''}${mean.toFixed(4)} ± ${se.toFixed(4)} (${se > 0 ? (mean / se).toFixed(1) : '-'} SE)`);
+    // For a loss read: the deals where only one tree has it and the other tree's Corp won (a game the read cost)
+    const flip = k.startsWith('lost') ? `; games it cost (the other tree's Corp won): branch ${ds.filter(r => readsOf(r.branch)[k] && !readsOf(r.base)[k] && r.base.winner === 'corp').length}, base ${ds.filter(r => readsOf(r.base)[k] && !readsOf(r.branch)[k] && r.branch.winner === 'corp').length}` : '';
+    lines.push(`  ${k}: base ${b} branch ${t}; per game ${mean >= 0 ? '+' : ''}${mean.toFixed(4)} ± ${se.toFixed(4)} (${se > 0 ? (mean / se).toFixed(1) : '-'} SE)${flip}`);
   }
   return lines;
 }

@@ -1,7 +1,7 @@
 /**
  * F173 + F171b named reads (brief netrunner-ai/untangle/briefs/f173-f171b-winning-steal.md, bar 3 "Named reads" and the
  * rev 1 additions), from whole games on two trees: `base` (BASE from git, the parent beta) and `branch` (this checkout's
- * src), each played by GameRunner, Normal v Normal, on the same deals (paired by deal, the deal the unit of every SE).
+ * src, or BRANCH=<full sha> from git: one commit's arm), each played by GameRunner, Normal v Normal, on the same deals (paired by deal, the deal the unit of every SE).
  * Measurement only; nothing in src.
  *
  * Per game and tree, read from the states before and after each step (rules 1.7.2a, 10.3.1c: the Runner wins the
@@ -16,6 +16,7 @@
  *  - a stopper card's approach prompt answered "no" (Anoetic Void) and the game lost on that run, by the Corp's score.
  *
  *   SHARD=0/256 npx vite-node scripts/untangle/f173-reads.ts -- BASE=<full sha> POOL=batch,nrdb GAMES=3
+ *   SHARD=0/256 npx vite-node scripts/untangle/f173-reads.ts -- BASE=<full sha> BRANCH=<full sha> POOL=batch,nrdb GAMES=6
  *   ARGS="BASE=<sha> POOL=batch DEALS=1001" npx vite-node scripts/untangle/f173-reads.ts
  * Summed by scripts/untangle/f173-reads-sum.mjs.
  */
@@ -31,7 +32,9 @@ import { dealsOf, readArgs, type Deal } from './trees';
 
 readArgs();
 const BASE = process.env.BASE ?? '';
+const BRANCH = process.env.BRANCH ?? '';
 if (!/^[0-9a-f]{40}$/.test(BASE)) throw new Error('BASE=<full sha> is required');
+if (BRANCH && !/^[0-9a-f]{40}$/.test(BRANCH)) throw new Error('BRANCH must be a full sha');
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const POOLS = (process.env.POOL ?? 'batch,nrdb').split(',');
 const ONLY = (process.env.DEALS ?? '').split(',').filter(Boolean);
@@ -46,25 +49,26 @@ const NAMES: Name[] = ['base', 'branch'];
 function makeTrees(): Record<Name, string> {
   rmSync(root, { recursive: true, force: true });
   mkdirSync(root, { recursive: true });
-  for (let tries = 0; ; tries++) {
-    try {
-      execSync(`git cat-file -e ${BASE}^{commit}`, { stdio: 'ignore' });
-      break;
-    } catch {
+  for (const sha of [BASE, BRANCH].filter(Boolean))
+    for (let tries = 0; ; tries++) {
       try {
-        execSync(`git fetch --depth 1 origin ${BASE}`, { stdio: 'ignore' });
-      } catch (e) {
-        if (tries >= 8) throw e;
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000 + 700 * (shard % 4));
+        execSync(`git cat-file -e ${sha}^{commit}`, { stdio: 'ignore' });
+        break;
+      } catch {
+        try {
+          execSync(`git fetch --depth 1 origin ${sha}`, { stdio: 'ignore' });
+        } catch (e) {
+          if (tries >= 8) throw e;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000 + 700 * (shard % 4));
+        }
       }
     }
-  }
   const dirs = {} as Record<Name, string>;
   for (const name of NAMES) {
     const dir = join(root, name);
     mkdirSync(dir, { recursive: true });
-    if (name === 'branch') cpSync('src', join(dir, 'src'), { recursive: true });
-    else execSync(`git archive ${BASE} src | tar -x -C ${dir}`);
+    if (name === 'branch' && !BRANCH) cpSync('src', join(dir, 'src'), { recursive: true });
+    else execSync(`git archive ${name === 'branch' ? BRANCH : BASE} src | tar -x -C ${dir}`);
     dirs[name] = dir;
   }
   return dirs;
@@ -147,7 +151,7 @@ async function main() {
   for (const n of NAMES) X[n] = await loadTree(n, dirs[n]);
   const base = dealsOf(POOLS, []);
   const deals = base.flatMap(x => Array.from({ length: GAMES }, (_, k) => ({ pool: x.pool, d: { ...x.d, seed: x.d.seed + k } }))).filter(x => !ONLY.length || ONLY.includes(String(x.d.seed)));
-  out({ kind: 'start', shard, shards, base: BASE, deals: deals.filter((_, k) => k % shards === shard).length });
+  out({ kind: 'start', shard, shards, base: BASE, branch: BRANCH || 'src', deals: deals.filter((_, k) => k % shards === shard).length });
   for (const [k, { pool, d }] of deals.entries()) {
     if (k % shards !== shard) continue;
     if ((Date.now() - started) / 60000 > MAX_MIN) {
