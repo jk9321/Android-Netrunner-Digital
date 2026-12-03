@@ -31,8 +31,9 @@ const isTrojan = (code: string) => !!CARDS[code]?.runFacts?.trojan;
  * left it (its play cost paid, rule 1.16.7, before its run begins). R-C1 CP1 fix round F5 (exploit hunt 1; brief Rev 2b,
  * red team R2-2): the Runner's side is the engine's post-play one (`after`), not one patched field, so the played event is
  * out of the grip (rule 8.6.7a: placed in the play area before its cost is paid; there for the run, 8.6.5), and the walk's
- * grip (its flatline test, 10.4.4, and its damage mark) is the grip the run has. Kept from `state`: the clicks (the run's
- * click is the run's own, V3's convention) and the stack (the deciding view's: the Runner does not know its order), less
+ * grip (its flatline test, 10.4.4, and its damage mark) is the grip the run has. The clicks are the play's left plus the
+ * run's own (R-D 2c c2, R-190: V3's convention, the run's click is the run's own; rules 1.16.7, 1.16.9, 1.16.10). Kept from
+ * `state`: the stack (the deciding view's: the Runner does not know its order), less
  * the cards the play took from it (bar 2 pair 46409113164: Side Hustle paying out as the run begins draws one, which
  * stood in the grip and the stack at once, a value loop) and with any it put there at the end.
  * Readers of this shape (RULE-SEAM-READERS): scoreMain's server prompt and its run begun, the planner's runOutcome; Window
@@ -42,12 +43,9 @@ export const paidBoard = (state: GameState, after: GameState): GameState => {
   const left = new Set(after.runner.stack.map(c => c.instanceId));
   const was = new Set(state.runner.stack.map(c => c.instanceId));
   const stack = [...state.runner.stack.filter(c => left.has(c.instanceId)), ...after.runner.stack.filter(c => !was.has(c.instanceId))];
-  return { ...state, runner: { ...after.runner, clicks: state.runner.clicks, stack } };
-};
-/** A card the play took out of the grip, `before` to `after` (the planner's run event played), if one. */
-const playedFrom = (before: GameState, after: GameState): boolean => {
-  const left = new Set(after.runner.grip.map(c => c.instanceId));
-  return before.runner.grip.some(c => !left.has(c.instanceId));
+  // R-D 2c c2 (R-190): the clicks the play left plus the run's own one (the walk takes one click off a board with no run, so
+  // it plans on exactly the clicks the cost left: Maintenance Access's extra click, a run ability's clicks, Hannah's gain)
+  return { ...state, runner: { ...after.runner, clicks: after.runner.clicks + 1, stack } };
 };
 
 /**
@@ -156,7 +154,7 @@ export class HeuristicRunnerAI implements Agent {
       state,
       'runner',
       ranked,
-      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto && (onto.runner.credits < s.runner.credits || playedFrom(s, onto)) ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s), ...options } : options, onto), memory: this.planMemory, known: this.memory },
+      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s), ...options } : options, onto), memory: this.planMemory, known: this.memory },
       this.synergy,
     );
   }
@@ -263,14 +261,13 @@ export class HeuristicRunnerAI implements Agent {
     // Run events and run abilities (Jailbreak, Overclock, Conduit, Red Team)
     const prompt = activePrompt(after);
     const cardCode = 'cardInstanceId' in action ? state.runner.grip.concat(state.runner.rig.resources, state.runner.rig.programs).find(c => c.instanceId === action.cardInstanceId)?.cardCode : undefined;
-    const paid = state.runner.credits - after.runner.credits;
     // V3 (ruling 2026-11-30 07:28Z, the run-event purse): a run event's run is asked on the board with its cost paid (the
     // pool after the play), so neither the line nor the access's purse spends the credits the play took. The rest is the
     // pre-play board the planning ask reads (its click is the run's own). R-C2 Part 2a: the credits and the card are the
     // board's (onBoard's B1 is this board), spendCost and the hand-set runCard are gone
-    // F5 (brief Rev 2b, R2-1): a run event played, free or not (Transfer of Wealth, Jailbreak), or a paid ability
-    const played = action.type === 'PLAY_OPERATION_OR_EVENT';
-    const paidView = paid > 0 || played ? paidBoard(view, after) : view;
+    // R-D 2c c2 (R-189): every card-begun run (a free ability too: Beatriz, Eru's tag, Hannah) is asked on the paid board, so
+    // the card's whole cost is the board's, charged once by onBoard's B1; the basic run's board is the view
+    const paidView = action.type === 'INITIATE_RUN' ? view : paidBoard(view, after);
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
       const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory, wary: this.synergy && tuning.wary };
       const best = bestLine(paidView, prompt.options.map(o => o.id), () => options); // reader 1, the best alone (C6)

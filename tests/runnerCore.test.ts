@@ -520,7 +520,9 @@ const RECORDED: Record<string, unknown> = {
   // Pharos on a new remote (inst-27); frozen 234 to 226, remember 128 to 130; with F171a (merged in ai-untangle-cleanup-retry), 131
   // R-D 2a commit 2 (the reply Runners' access answers read accessAnswer, not two simulated boards): frozen 226 to 220, rank,
   // start and played 50 to 49, remember 131 to 126; the answer is the same
-  reply: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}", "live": 2, "frozen": 220, "byRole": {"reply.plannerOff": {"instances": 10, "remember": 126, "rank": 49, "start": 49, "played": 49}}},
+  // R-D 2g (R-225): a reply Runner that keeps an accessed R&D or HQ card plays one more line (rank 49 to 50, remember 126 to
+  // 131, frozen 220 to 226); the answer is the same
+  reply: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}", "live": 2, "frozen": 226, "byRole": {"reply.plannerOff": {"instances": 10, "remember": 131, "rank": 50, "start": 50, "played": 50}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
@@ -530,7 +532,9 @@ const RECORDED: Record<string, unknown> = {
   // (rank and start 92 to 98, remember 125 to 131, frozen 247 to 259); the answer is the same
   // Untangle U5 V1-1: the oracle's playout Runner ranks twice more (98 -> 100) over the one hidden-card pool; the answer is the same.
   // V1-3 (the Corp's card formulas read its own pool): rank 96, played 47, frozen 255; the answer is the same
-  oracle: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}", "live": 58, "frozen": 255, "byRole": {"nested.plannerOff": {"instances": 17, "remember": 129, "rank": 96, "start": 96, "played": 47}, "nested.plannerOn": {"instances": 3, "remember": 34, "rank": 15, "start": 15, "played": 15}}},
+  // R-D 2g: the oracle's playout Runner ranks 4 more (rank and start 96 to 100, played 47 to 49, remember 129 to 131, frozen 255
+  // to 261); the answer is the same
+  oracle: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}", "live": 58, "frozen": 261, "byRole": {"nested.plannerOff": {"instances": 17, "remember": 131, "rank": 100, "start": 100, "played": 49}, "nested.plannerOn": {"instances": 3, "remember": 34, "rank": 15, "start": 15, "played": 15}}},
   // R-C1 W2: the rollout's Archives run reads the walk's worth (-Inf before, runScore's); every other score is the same
   // W2 bar 9 (the ruling of 2026-11-30 00:14Z): the empty Archives run buys nothing over its click and is not offered (-Inf again)
   bar2RolloutGuard: [["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-46\"}",3.247935],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"hq\"}",2.36461],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"rd\"}",2.36461],["{\"type\":\"GAIN_CREDIT\",\"player\":\"runner\"}",-0.524186],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-48\"}",-1.396076],["{\"type\":\"DRAW_CARD\",\"player\":\"runner\"}",-1.571263],["{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":0}",-1.79539],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-43\"}",-2.174497],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-45\"}",-3.142751],["{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"runner\",\"cardInstanceId\":\"inst-50\"}",-4.689202],["{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":1}","-Inf"],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"archives\"}","-Inf"]],

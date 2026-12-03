@@ -74,6 +74,8 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   ],
   // R-D 3b B2 (tracker R-203): Jailbreak's draw on a successful run, a card in the grip mid-turn
   'runner/walkWorth.ts': [['now', "successRiders: a run card's success draws (Jailbreak)"]],
+  // R-D 2g (tracker R-225): the card the Corp draws in place of an accessed R&D card the Runner trashes, on a later turn
+  'runs.ts': [['later', "trashedWorth: an accessed R&D card's trash, the next card drawn in its place"]],
 };
 
 const AI = join(import.meta.dirname, '..', 'src', 'ai');
