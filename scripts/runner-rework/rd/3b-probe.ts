@@ -5,7 +5,7 @@
  * offer filter dropped, a decline with keep. Measurement only.
  * TREE=<sha>: that commit's src instead of this checkout's (B3's parent 09486243 still has chainReactionBonus: its fires
  * with a positive worth are counted as `chainFire`, the B3 read of a Corp decision that met it in its search, corpReply;
- * in B2's tree a priced success draw, Jailbreak's row, is `drawRider`).
+ * in B2's tree a priced success draw, Jailbreak's row, is `drawRider`; in B2's parent scoreMain's old flat is `oldFlat`).
  * STEP may list several steps (comma-separated); each gets its own counts.
  *   npx vite-node scripts/runner-rework/rd/3b-probe.ts -- POOL=batch SEED=1091 STEP=106
  *   npx vite-node scripts/runner-rework/rd/3b-probe.ts -- TREE=0948624361e5cd84c93c184494e02c1a49d219f8 POOL=nrdb SEED=1111 STEP=282,308
@@ -51,6 +51,11 @@ async function main() {
   const DR = "  const drawn = draws > 0 ?";
   const ww = readFileSync(wf, 'utf8');
   if (ww.split(DR).length === 2) writeFileSync(wf, hook + ww.replace(DR, "  if (draws > 0) G3b('drawRider');\n" + DR));
+  // B2's parent: scoreMain's flat on a Jailbreak row (runnerAI.ts, deleted by B2), with whether the row's line breaches
+  const af = join(root, 'src/ai/runnerAI.ts');
+  const FL = '      return this.onBoard(best, paidView, before) + (options.successDraws ? options.successDraws * RATES.drawnCard : 0);';
+  const at = readFileSync(af, 'utf8');
+  if (at.split(FL).length === 2) writeFileSync(af, hook + at.replace(FL, "      if (options.successDraws) G3b(`oldFlat:${(best as any)?.reaches ?? (best as any)?.a?.reaches ?? '?'}`);\n" + FL));
   const m = (p: string) => import(/* @vite-ignore */ join(root, 'src', p));
   const core = await m('core/index.ts');
   const ai = await m('ai/index.ts');
