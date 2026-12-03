@@ -8,7 +8,7 @@ import { asSide } from '../src/ai/pricing';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { tuning } from '../src/ai/synergy';
-import { cont, giveCard, installIceForTest, installProgramForTest, newGame, run, startRunnerTurn } from './helpers';
+import { cont, giveCard, installIceForTest, installProgramForTest, newGame, passTurn, run, startRunnerTurn } from './helpers';
 
 const S_DOBRADO = '34012';
 const WINDOW = '34077';
@@ -184,14 +184,25 @@ describe('Runner AI bypass (plan.bypass)', () => {
     expect(creditsAhead(s)).toBe(0);
   });
 
+  // R-D 3a c4 (R-171): the ask is the chain's, each answer priced with the run it begins (the planned alarmClock
+  // option and the card's own answer are gone); the bypass is the run's own (runFirstIceUses, from its run effects)
   it('Alarm Clock: takes its HQ run when the 2-click bypass gets past HQ\u2019s ice', () => {
-    const s = setup();
-    s.runner.score = 5;
-    const ac = createCardInstance(s, ALARM_CLOCK);
+    const b = setup();
+    b.runner.score = 5;
+    const ac = createCardInstance(b, ALARM_CLOCK);
     ac.isRezzed = true;
-    s.runner.rig.hardware.push(ac);
-    expect(runRank(s, 'hq', { alarmClock: true })).toBeGreaterThan(0);
-    expect(withPlan(false, () => runRank(s, 'hq', { alarmClock: true }))).toBe(-Infinity);
+    b.runner.rig.hardware.push(ac);
+    b.activePlayer = 'corp';
+    b.phase = 'corp_turn';
+    b.corp.clicks = 0;
+    const s = passTurn(b);
+    expect(s.pendingPrompts[0]?.message).toContain('Alarm Clock');
+    const answer = () => {
+      const a = answerPrompt(s, 'runner');
+      return a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : '?';
+    };
+    expect(answer()).toBe('yes');
+    expect(withPlan(false, answer)).toBe('no');
   });
 });
 

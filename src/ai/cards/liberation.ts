@@ -5,7 +5,6 @@ import { cardRate, CLICK, RATES } from '../valueModel';
 import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, optionalTerm, PACE, perTurn, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { extraAccessWorth, runClick } from '../runs';
-import { runnerPorts } from '../runnerPorts';
 import { tagCost } from '../runs';
 import { CardAI, TagUse } from './types';
 import { cardTag } from '../evaluate';
@@ -551,13 +550,8 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Alarm Clock
   '34078': {
-    // plan.bypass: its HQ run when the turn begins, priced with the 2-click bypass of the first ice. The run itself costs
-    // no click: the run's worth charges one, so it comes back (prompts.ts before B3 commit 1)
-    promptAnswer: ({ state, side, prompt, memory, synergy }) => {
-      if (side !== 'runner' || !plan().bypass || prompt.kind !== 'effect_choice' || prompt.source.step !== 'run') return undefined;
-      const go = runnerPorts.runWorth(state, 'hq', { alarmClock: true, memory, wary: synergy && tuning.wary }) + runClick(state) > 0; // reader 1
-      return { kind: 'effect_choice', optionId: go ? 'yes' : 'no' };
-    },
+    // Its "run HQ?" as the turn begins is the chain's, each answer priced with the run it begins (R-171, R-D 3a c4:
+    // prompts.ts scoreOutcome, the walk's rest of the run from the run as it begins, its bypass the run's own)
     synergy: { gives: { runs: 1, hq: 1 } },
     value: { rig: 1.5 },
     // A free HQ run each turn, with a bypass for 2 clicks

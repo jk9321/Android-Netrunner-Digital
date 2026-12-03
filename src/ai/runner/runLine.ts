@@ -23,7 +23,7 @@ import type { RunOptions } from '../runs';
 import { frameChecks } from '../pricing';
 import { Traversal, walkWork, workMark } from '../walk/traversal';
 import type { BoardMark, LineStep, Reading, WalkPlan, WalkState } from '../walk/traversal';
-import { gatherRun } from './walkView';
+import { beginCard, gatherRun } from './walkView';
 import type { Refusal, RunnerQuestion } from './walkView';
 import { endParts, endWorth, flatlineLoss, labelPrice, outsidePrice, type BreachMemo, type EndParts } from './walkWorth';
 import type { EndBoard, Outside } from './walkWorth';
@@ -253,7 +253,7 @@ function startOf(q: RunnerQuestion, outside: Outside): RunnerWalkState {
 function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>, tail?: (ws: RunnerWalkState) => string): V {
   const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss, ends, tail), q.board, [q.target]);
   const e = q.entry;
-  return e.kind === 'start' ? walk.fromRunStart(start) : e.kind === 'movement' ? walk.fromMovement(start, e.pos, e.after) : e.kind === 'server' ? walk.fromServer(start) : walk.fromIce(start, e.pos);
+  return e.kind === 'start' || e.kind === 'begin' ? walk.fromRunStart(start) : e.kind === 'movement' ? walk.fromMovement(start, e.pos, e.after) : e.kind === 'server' ? walk.fromServer(start) : walk.fromIce(start, e.pos);
 }
 
 /**
@@ -263,8 +263,9 @@ function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number
 export function runLine(state: GameState, server: string, options: RunOptions = {}, opts: LineOptions = {}): Asked {
   // Window of Opportunity (C7, M8), planning: a rezzed ice is derezzed as the run begins, so the walk is asked once per
   // candidate with that ice derezzed (known to the Runner, 1.12.5: priced outside as a known unrezzed ice, today's
-  // policy, V8), and with none; the best of them. In the run the derez is its prompt's (reader 3)
-  if (options.derezOne && !state.activeRun) {
+  // policy, V8), and with none; the best of them. In the run the derez is its prompt's (reader 3); at a run-begin prompt
+  // ahead of it (R-174, Knickknack's trash queued first, 6.9.1c) it is still to come, so it is read as planned, once
+  if (options.derezOne && (!state.activeRun || derezToCome(state))) {
     const rest = { ...options, derezOne: false };
     let best = askRun(state, server, rest, opts);
     for (const c of state.corp.servers[server]?.ice ?? []) {
@@ -277,6 +278,12 @@ export function runLine(state: GameState, server: string, options: RunOptions = 
     return best;
   }
   return askRun(state, server, options, opts);
+}
+
+/** A run-begin prompt open (walkView beginCard) with a prompt of the run's source card queued behind it: Window's derez. */
+function derezToCome(state: GameState): boolean {
+  const ids = new Set(state.activeRun?.runEffects.map(r => r.instanceId));
+  return !!beginCard(state) && state.pendingPrompts.some(p => 'source' in p && ids.has(p.source.instanceId));
 }
 
 function askRun(state: GameState, server: string, options: RunOptions, opts: LineOptions): Asked {
