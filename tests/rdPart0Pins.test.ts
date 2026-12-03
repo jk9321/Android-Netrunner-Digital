@@ -80,7 +80,8 @@ describe('R-201: a tag taken to get into R&D (R-D Part 4, then the learned round
 // R-193 (second half): a money run event's payoff read on the board the run leaves. The joint checkpoint hunt's board
 // ra632-T2 (Hyper Velocity v Tickets, please; adversarial/2026-12-02-joint-cp-hunt/states): 6 credits, 4 clicks, Clean
 // Getaway in the grip, Archives with no ice (2 faceup non-agendas, 1 facedown card; the hunt's note said empty): a sure
-// successful run for its credits. Held all turn on beta 01c04017
+// successful run for its credits. Held all turn on beta 01c04017. R-D Part 5 (brief rd-part5-payoff.md rev 1): played, the 6
+// credits read on the success end board (the planner's runOutcome and the ranking's row): it.fails flipped
 describe('R-193: Clean Getaway on an open, empty Archives (R-D Part 5, on its count)', () => {
   const board = () => {
     const f = JSON.parse(readFileSync(new URL('./fixtures/rd-part0/ra632-T2-held.json', import.meta.url), 'utf8')) as { state: GameState; memory: [string, string][] };
@@ -95,7 +96,7 @@ describe('R-193: Clean Getaway on an open, empty Archives (R-D Part 5, on its co
     expect(state.corp.servers.archives.ice.length).toBe(0);
     expect(state.corp.archives.faceUp.every(c => cardDef(c).type_code !== 'agenda')).toBe(true);
   });
-  it.fails('ra632 T2: Clean Getaway is played this turn', { timeout: 120_000 }, () => {
+  it('ra632 T2: Clean Getaway is played this turn', { timeout: 120_000 }, () => {
     const { state, runner } = board();
     const turn = state.turnNumber;
     const g = new GameRunner(state, { runner, corp: createAgent('corp', 'normal') });

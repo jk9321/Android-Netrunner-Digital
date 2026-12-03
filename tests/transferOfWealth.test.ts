@@ -15,12 +15,12 @@ describe("Transfer of Wealth's run is worth the credits it moves (plan.transferO
   it('values a successful run at the credits moved less the tag', () => {
     let s = position();
     s.corp.credits = 8;
-    // The Corp's loss and the tag in successBonus, the Runner's gain in successCredits (plan.runCreditsSlide)
-    const worth = (o: ReturnType<typeof runEventOptions>) => (o.successBonus ?? 0) + (o.successCredits ?? 0);
-    const rich = worth(runEventOptions('35017', s));
+    // The Corp's loss and the tag in successBonus, the Runner's gain in successTake (R-D Part 5: sized at the end's Corp credits)
+    const worth = (o: ReturnType<typeof runEventOptions>, corp: number) => (o.successBonus ?? 0) + (o.successTake ? o.successTake.per * Math.min(o.successTake.upTo, corp) : 0);
+    const rich = worth(runEventOptions('35017', s), 8);
     s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     s.corp.credits = 1;
-    const poor = worth(runEventOptions('35017', s));
+    const poor = worth(runEventOptions('35017', s), 1);
     expect(rich).toBeGreaterThan(0);
     expect(rich).toBeGreaterThan(poor); // 3 credits the Corp loses and 6 the Runner gains, against 1 and 2
   });

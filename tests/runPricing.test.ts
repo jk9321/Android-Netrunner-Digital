@@ -55,10 +55,12 @@ describe('run pricing', () => {
     });
   }
 
-  it("Clean Getaway's 6 credits are worth more to a broke Runner than a rich one (plan.runCreditsSlide, off by default)", () => {
+  // R-D Part 5 (R-193, brief rd-part5-payoff.md rev 1 P5): the walk prices the gain on the credit owner's slide from the
+  // success end's pool (EndParts.payoff, creditCost), the switch that put it on payoutSlide deleted
+  it("Clean Getaway's 6 credits are worth more to a broke Runner than a rich one (the owner's slide)", () => {
     const rider = (credits: number) => {
       const s = openHq(credits);
-      return withPlan('runCreditsSlide', true, () => runRank(s, 'hq', runEventOptions(CLEAN_GETAWAY, s)) - runRank(s, 'hq'));
+      return runRank(s, 'hq', runEventOptions(CLEAN_GETAWAY, s)) - runRank(s, 'hq');
     };
     expect(rider(2)).toBeGreaterThan(rider(25));
     expect(rider(2)).toBeGreaterThan(6);

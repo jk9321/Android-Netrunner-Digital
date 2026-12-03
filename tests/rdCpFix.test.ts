@@ -31,17 +31,29 @@ const same = (a: GameAction, b: GameAction) => JSON.stringify(a) === JSON.string
 describe('R-239: a free card-begun run that buys nothing is not offered', () => {
   const board = load<{ action: GameAction; state: GameState }>('r239-1183-t6');
   const hannah = board.action;
+  // R-D Part 5 (R-193): Clean Getaway's 6 now sits on its success end board, and at 8 credits with 1 click it is the board's
+  // pick (it nets 4 for the click). These pins are about Hannah's free run, so they read the grip without it; the full grip's
+  // pick is pinned below as Part 5's
+  const CLEAN_GETAWAY = '35014';
+  const noGetaway = (s: GameState): GameState => ({ ...s, runner: { ...s.runner, grip: s.runner.grip.filter(c => c.cardCode !== CLEAN_GETAWAY) } });
   const withRegolith = (credits: number): GameState => {
     const s = structuredClone(board.state);
     for (const c of s.corp.servers['remote-2'].root) if (c.tokens?.credit !== undefined) c.tokens.credit = credits;
-    return s;
+    return noGetaway(s);
   };
 
   it('1183 T6: Hannah\'s run is -Infinity, and the pick is a click action', () => {
-    const ranked = rank(structuredClone(board.state));
+    const ranked = rank(noGetaway(structuredClone(board.state)));
     expect(ranked.find(r => same(r.action, hannah))?.score).toBe(-Infinity);
-    expect(ranked[0].action.type).toBe('GAIN_CREDIT');
+    // A basic click action (one card fewer in the grip, the draw is now the pick over the credit; both below 0)
+    expect(['GAIN_CREDIT', 'DRAW_CARD']).toContain(ranked[0].action.type);
     expect(ranked[0].score).toBeLessThan(0);
+    // The full grip (R-D Part 5): Hannah's run stays cut, and Clean Getaway is the pick, above 0
+    const full = rank(structuredClone(board.state));
+    expect(full.find(r => same(r.action, hannah))?.score).toBe(-Infinity);
+    const top = full[0].action as { type: string; cardInstanceId?: string };
+    expect(board.state.runner.grip.find(c => c.instanceId === top.cardInstanceId)?.cardCode).toBe(CLEAN_GETAWAY);
+    expect(full[0].score).toBeGreaterThan(0);
   });
 
   it('the twin with a breach worth something keeps the run: Regolith at 12 credits, and at 6 (just above 0)', () => {

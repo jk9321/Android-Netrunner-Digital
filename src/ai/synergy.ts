@@ -170,9 +170,6 @@ export const tuning = {
     runnerReply: true,
     /** Jeff, 2026-10-29: an agenda in an open remote is as good as stolen: steal odds 1, and the Runner reply counts it stolen even when the sampled Runner didn't run it. */
     openSteal: true,
-    /** Jeff, 2026-11-05: credits a successful run gives (Clean Getaway, Transfer of Wealth, Trick Shot, Red Team) are priced on the credit slide (runs.ts successCredits). Off (Jeff, 2026-11-05): no batch gain, and the Corp's guessed Runner reply then plays
-     * Transfer of Wealth when broke, so the Corp holds Hedge Fund (tests/castWhileAble.test.ts). */
-    runCreditsSlide: false,
     /** Jeff, 2026-11-05: turns left from the self-play measure by the higher score, not 8 less it (cardProfiles.ts turnsLeft). */
     measuredTurnsLeft: true,
     /** 2026-11-07 (thread "Find why self-play games end decked"): turns left are no more than R&D lasts at 1.3 draws a turn (cardProfiles.ts turnsLeft).
@@ -457,6 +454,9 @@ export const DELETED: readonly string[] = [
   // Untangle U1d commit 2 (2026-11-30): the reply's contenders round (off since 2026-11-08, -0.6 ± 2.2 for +19% time);
   // the reply budget (runnerReply.ts ReplyBudget) is the one owner of the samples
   'replyContenders',
+  // R-D Part 5 (R-193, brief rd-part5-payoff.md rev 1): the run's success credits on payoutSlide (off since 2026-11-05: no
+  // batch gain, castWhileAble); replaced by the walk's EndParts.payoff on the credit owner's slide and the success end board
+  'runCreditsSlide',
 ];
 
 /**

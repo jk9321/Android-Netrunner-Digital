@@ -1972,11 +1972,15 @@ export interface RunOptions {
   /** Cards the run's card draws if the run is successful (Jailbreak): a success rider, priced by walkWorth.ts successRiders at cardRate (R-D 3b B2). */
   successDraws?: number;
   /**
-   * Credits the Runner gains if the run is successful (Clean Getaway, Transfer of Wealth, Red Team), priced on the
-   * credit slide like the credits the run costs (plan.runCreditsSlide; Jeff, 2026-11-05): a broke Runner's 6 credits
-   * from Clean Getaway are worth more than 6, a rich one's less. With the flag off they count flat.
+   * Credits the Runner gains if the run is successful (Clean Getaway; Red Team's `take`). R-D Part 5 (R-193): the gain is
+   * one number, walkWorth.ts successGain (with `successTake`), priced by the walk on the credit owner's slide at the
+   * success end's pool (EndParts.payoff) and carried on the success end board by runOutcome and the ranking's row.
    */
   successCredits?: number;
+  /** R-D Part 5 (P4): credits gained per credit the Corp loses on success, up to `upTo`, sized at the end's Corp credits (Transfer of Wealth: 3, 2 each). */
+  successTake?: { upTo: number; per: number };
+  /** R-D Part 5 (P7): the installed card the success credits leave (Red Team's hosted credits), by instance id. */
+  successFrom?: string;
   /** Aircheck: only the run's own credits can be spent, not the pool. */
   poolLocked?: boolean;
   /** Eru, Beatriz: a successful run breaches this server instead (with extraAccesses there). */
