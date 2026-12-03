@@ -72,6 +72,4 @@ export const breachAccessOf = (code: string): CardAI['breachAccess'] => CARDS[co
 export const advancePayloadOf = (code: string): boolean => !!CARDS[code]?.advancePayload;
 /** Ice with an effect of its own when it is rezzed (CardAI rezEffect; rezModel countedRez). */
 export const rezEffectOf = (code: string): boolean => !!CARDS[code]?.rezEffect;
-/** An operation with no bonus of its own in the Corp's operation ranking (CardAI setup; counted scoring plays its finish). */
-export const setupOperation = (code: string): boolean => !!CARDS[code]?.setup;
 export const runnerFormula = (state: GameState, code: string, card?: CardInstance): number | undefined => CARDS[code]?.runner?.(state, code, card);

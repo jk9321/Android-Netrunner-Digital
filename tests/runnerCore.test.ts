@@ -289,8 +289,9 @@ describe('the context each caller hands the order (table (a))', () => {
     expect(ctx.view).toBe(o.planner ? 'dealt' : 'given');
     expect(ctx.memory).toBe(r.knownCards());
     expect(ctx.counted).toBe(readWriteFullShuffle);
-    // R-C2 Part 3 F5: the agent no longer hands `debug` (its one reader, the nudge's log, is deleted)
-    expect(ctx.debug).toBeUndefined();
+    // R-C2 Part 3 F5: the agent no longer hands `debug` (its one reader, the nudge's log, is deleted); the field went in
+    // cleanup lane 1 (2026-12-03)
+    expect('debug' in ctx).toBe(false);
   };
 
   it('the Normal Runner: dealt view, the planner, notes the counted pick; its rollout: given view, no look-ahead, no debug, a copy of the map', () => {
@@ -304,7 +305,7 @@ describe('the context each caller hands the order (table (a))', () => {
     const rollout = new HeuristicRunnerAI({ planner: false });
     const ctx = rollout.runnerContext();
     isOwn(ctx, rollout);
-    expect([ctx.view, !!ctx.lookahead, !!ctx.debug]).toEqual(['given', false, false]);
+    expect([ctx.view, !!ctx.lookahead]).toEqual(['given', false]);
   });
   it('the Normal Runner off-turn: the same context (fresh: false)', () => {
     const ai = new HeuristicRunnerAI();
@@ -320,7 +321,7 @@ describe('the context each caller hands the order (table (a))', () => {
     const hard = seen.filter(x => x.ctx.memory === base.knownCards());
     expect(hard).toHaveLength(1);
     const ctx = hard[0].ctx;
-    expect([ctx.view, ctx.noteCounted, !!ctx.base, !!ctx.lookahead, ctx.debug]).toEqual(['given', false, true, true, false]);
+    expect([ctx.view, ctx.noteCounted, !!ctx.base, !!ctx.lookahead, 'debug' in ctx]).toEqual(['given', false, true, true, false]);
     const playouts = seen.filter(x => x !== hard[0]);
     expect(playouts.length).toBeGreaterThan(0);
     for (const p of playouts) {
@@ -340,7 +341,7 @@ describe('the context each caller hands the order (table (a))', () => {
   it("the reply's Runners: given view, no look-ahead, one map per sample starting empty", () => {
     const seen = record(() => createAgent('corp', 'normal').chooseAction(corpMain()));
     expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every(x => x.ctx.view === 'given' && !x.ctx.lookahead && x.ctx.noteCounted && !x.ctx.debug)).toBe(true);
+    expect(seen.every(x => x.ctx.view === 'given' && !x.ctx.lookahead && x.ctx.noteCounted && !('debug' in x.ctx))).toBe(true);
     const firsts = new Map<unknown, number>();
     for (const x of seen) if (!firsts.has(x.ctx.memory)) firsts.set(x.ctx.memory, x.size);
     expect(firsts.size).toBeGreaterThan(1);

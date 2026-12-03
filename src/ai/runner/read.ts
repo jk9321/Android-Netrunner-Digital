@@ -16,9 +16,9 @@ import type { WalkStopper } from '../walk/traversal';
  *   runWorth     a run's worth on one server, net of its click (the best line's worth; minus infinity when the walk
  *                refuses the question): the server prompts, a run event's run, Alarm Clock
  *   bestServer   the best of some servers (the caller reads the best alone, C6)
- *   rankRuns     the ranking's run actions, each asked (S6's server-order bound is gone: bar 4(b) found its hand-built
- *                ceiling below a run's worth, and it saved about 2% of the Runner's time); rankRunRows the same with each
- *                row's click part and count, runRow and bestLine one run's and the best server's (R-C2 Part 2a's rows)
+ *   rankRunRows  the ranking's run actions, each asked, with each row's click part and count (S6's server-order bound is
+ *                gone: bar 4(b) found its hand-built ceiling below a run's worth, and it saved about 2% of the Runner's
+ *                time); runRow and bestLine one run's and the best server's (R-C2 Part 2a's rows)
  *   runOutcome   the planner's playout (reader 4, S8): the run's worth with what the board carries taken off it
  */
 
@@ -84,15 +84,12 @@ export interface RunAsk {
 }
 
 /**
- * The ranking's run actions (C6): each its worth (minus infinity where the walk refuses the question). W2
- * bar 9 (the Runner rework ruling 00:14Z): a run worth no more than its click buys nothing (its best line jacks out at
- * once, or walks into a server with nothing to gain) and is not offered: minus infinity. The other actions' scores and
- * the run's worth are two prices of a click (tracker R-147, CP2), so such a run outranked a credit at 0 credits.
+ * The ranking's run actions (C6), each its row: the worth (minus infinity where the walk refuses the question), its click
+ * part and count (Part 2a: runnerAI.ts adds the board's part). W2 bar 9 (the Runner rework ruling 00:14Z): a run worth no
+ * more than its click buys nothing (its best line jacks out at once, or walks into a server with nothing to gain) and is
+ * not offered: minus infinity. The other actions' scores and the run's worth are two prices of a click (tracker R-147,
+ * CP2), so such a run outranked a credit at 0 credits. (rankRuns, the worths alone, is tests/helpers/pricing.ts runRank's.)
  */
-export function rankRuns(state: GameState, asks: RunAsk[]): number[] {
-  return rankRunRows(state, asks).map(r => r.worth);
-}
-/** rankRuns' rows with their click part and count (Part 2a: runnerAI.ts adds the board's part; `worth` is rankRuns' number). */
 export function rankRunRows(state: GameState, asks: RunAsk[]): RunRow[] {
   const click = runClick(state);
   return asks.map(a => {
@@ -133,10 +130,8 @@ function spendFromCards(rig: CardInstance[][], takes: CardTake[]): { rig: CardIn
  * off the board (S8: the leaf gives a click left no worth, so the rest of the turn must not spend it again). Under
  * Diviner's chance the board is the run going on (the line pass's end board). Each change is the line's, from `state`,
  * applied to `onto`.
- * `clicks` (R-C2 Part 1c, rulings rev 1 S3): the worth's click part, `p.clicks` (the run's own click when planning and each
- * click the line spends), already inside the worth; no reader yet (Part 2a's rows read runRow's). The planner's type is structural.
  */
-export function runOutcome(state: GameState, server: string, options: RunOptions = {}, onto: GameState = state): { worth: number; after: GameState; clicks: number } | null {
+export function runOutcome(state: GameState, server: string, options: RunOptions = {}, onto: GameState = state): { worth: number; after: GameState } | null {
   const a = runLine(state, server, options);
   if (a.refused || !a.end || !a.parts || a.startClicks === undefined || !Number.isFinite(a.worth)) return null;
   const e = a.end;
@@ -210,7 +205,7 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
       rig: { ...r.rig, programs: counted(r.rig.programs), hardware: keep(r.rig.hardware), resources: counted(r.rig.resources) },
     },
   };
-  return { worth, after, clicks: (1 - p.win) * p.clicks };
+  return { worth, after };
 }
 
 /**

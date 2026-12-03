@@ -206,21 +206,20 @@ export class SearchAI implements Agent {
       remember: s => base.observe(s),
       noteCounted: false,
       lookahead: (s, ranked) => this.runnerLookahead(s, ranked, base),
-      debug: !!this.options.debug,
     });
   }
 
   /** The Runner's look-ahead: the search over the rule-based AI's few best candidates, with what the order notes and logs. */
   private runnerLookahead(state: GameState, all: ScoredAction[], base: HeuristicRunnerAI): RunnerPick {
     const ranked = all.filter(c => c.score > -Infinity);
-    if (ranked.length === 0) return { action: base.chooseAction(state), note: false, log: false };
-    if (ranked[0].action.type === 'SCORE_AGENDA') return { action: ranked[0].action, note: false, log: false };
+    if (ranked.length === 0) return { action: base.chooseAction(state), note: false };
+    if (ranked[0].action.type === 'SCORE_AGENDA') return { action: ranked[0].action, note: false };
     // Only one sensible move: no need to think it over. No lead test (R-C2 Part 2a, as the Corp's look-ahead: the run rows
     // moved onto the board's scale, so a lead in the old units means nothing; Hard is off)
-    if (ranked.length === 1) return { action: ranked[0].action, note: true, log: false };
+    if (ranked.length === 1) return { action: ranked[0].action, note: true };
     const best = this.search(state, ranked.slice(0, this.options.candidates).map(c => ({ ...c, first: c.action })), this.options.timeMs).action;
     // noted: keeps the rule-based AI's loop guard in step
-    return { action: best, note: true, log: true };
+    return { action: best, note: true };
   }
 
   /** The Runner's abilities on the Corp's turn follow the rule-based AI's judgement. */

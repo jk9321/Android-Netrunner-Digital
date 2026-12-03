@@ -54,13 +54,3 @@ export function freeRezTargets(state: GameState, extra?: CardInstance): Set<stri
   unrezzed.sort((a, b) => b.cost - a.cost);
   return new Set(unrezzed.slice(0, n).map(x => x.id));
 }
-
-/** Rez credits the pending free rezzes cover among installed unrezzed ice and `extra`. */
-export function freeRezCover(state: GameState, extra?: CardInstance): number {
-  const targets = freeRezTargets(state, extra);
-  if (targets.size === 0) return 0;
-  let cover = 0;
-  for (const ice of Object.values(state.corp.servers).flatMap(s => s.ice)) if (targets.has(ice.instanceId)) cover += rezCost(state, ice);
-  if (extra && targets.has(extra.instanceId)) cover += cardDef(extra).cost ?? 0;
-  return cover;
-}

@@ -610,12 +610,10 @@ describe('AI code health (audit guards)', () => {
     const body = core.slice(core.indexOf('export interface RunnerContext {'), core.indexOf('\n}\n', core.indexOf('export interface RunnerContext {')));
     const keys = [...body.matchAll(/^ {2}(\w+)\??[(:]/gm)].map(m => m[1]);
     // R-C1 W2 commit 2: the walk readers' two (runner/inRun.ts: the Runner's wary reading, the last line asked in a run)
-    expect(keys).toEqual(['view', 'memory', 'walkLine', 'wary', 'remember', 'base', 'prompt', 'counted', 'noteCounted', 'rank', 'lookahead', 'offTurnRank', 'note', 'debug']);
+    expect(keys).toEqual(['view', 'memory', 'walkLine', 'wary', 'remember', 'base', 'prompt', 'counted', 'noteCounted', 'rank', 'lookahead', 'offTurnRank', 'note']);
     const UNREAD: Record<string, string> = {
       view: "read by B3's prompt answer; until then the handle of table (a) in tests/runnerCore.test.ts",
-      // R-C2 Part 3 F5: its one reader, logNudge, went with the nudge; optional, and set only by search.ts (the Hard Runner,
-      // a forbidden file in Part 3): delete it with search.ts's next change
-      debug: 'set by search.ts only, unread since R-C2 Part 3 F5 deleted the nudge log',
+      // (debug, unread since R-C2 Part 3 F5 deleted the nudge log, was deleted with search.ts's setting in cleanup lane 1)
     };
     const read = (k: string) => new RegExp(`\\bctx\\.${k}\\b`).test(core);
     expect(keys.filter(k => !read(k) && !(k in UNREAD)), 'a context field with no reader: read it in runner/core.ts or delete it').toEqual([]);
