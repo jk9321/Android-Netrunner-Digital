@@ -268,6 +268,9 @@ const alarmFlow = prompts({
 });
 
 export const alarmClock: CardScript = {
+  // The bypass is a delayed conditional ability the run creates: trashing Alarm Clock during that run (Knickknack
+  // O'Brian) does not end it, and it expires once it resolves (rules 9.6.13c, 9.10.1)
+  delayedRunTriggers: ['encounter_ice'],
   triggers: {
     turn_begins: (ctx, e) => {
       if (e.side === 'runner') alarmFlow.ask(ctx, 'run', choiceQuestion('runner', 'Alarm Clock: run HQ?', yesNo('Run HQ')));
