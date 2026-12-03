@@ -18,7 +18,7 @@ function ranks(): { wildcat: number; credit: number } {
   const card = createCardInstance(s, '30002'); // Wildcat Strike
   s.runner.grip.push(card);
   s.runner.credits = 3;
-  const rk = inDecision(s, 'runner', () => new HeuristicRunnerAI({ synergy: true, planner: false }).rankMainActions(s));
+  const rk = inDecision(s, 'runner', () => new HeuristicRunnerAI({ planner: false }).rankMainActions(s));
   const score = (f: (a: { type: string; cardInstanceId?: string }) => boolean) => rk.find(r => f(r.action))!.score;
   return { wildcat: score(a => a.cardInstanceId === card.instanceId), credit: score(a => a.type === 'GAIN_CREDIT') };
 }

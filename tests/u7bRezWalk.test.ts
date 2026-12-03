@@ -22,8 +22,8 @@ const pin = (name: string): { state: GameState; ice: CardInstance } => {
   return { state: p.state, ice: p.state.corp.servers[p.server].ice.find(c => c.instanceId === p.ice)! };
 };
 const read = (state: GameState, ice: CardInstance) =>
-  inDecision(state, 'corp', () => ({ counted: countedRez(state, ice), reading: rezReading(state, ice), parts: modelRezParts(state, ice, true)! }));
-const choose = (state: GameState, ice: CardInstance) => new HeuristicCorpAI({ synergy: true }).chooseRez(structuredClone(state), [ice]);
+  inDecision(state, 'corp', () => ({ counted: countedRez(state, ice), reading: rezReading(state, ice), parts: modelRezParts(state, ice)! }));
+const choose = (state: GameState, ice: CardInstance) => new HeuristicCorpAI({ }).chooseRez(structuredClone(state), [ice]);
 
 describe('untangle U7b: the rez model reads the walk', () => {
   // Pin 2 (NRDB 1671 T19, HQ, Cloud Eater, an Alarm Clock run). Today countedRez read a free bypass and passed; the walk's

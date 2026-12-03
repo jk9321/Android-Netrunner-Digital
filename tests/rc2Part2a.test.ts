@@ -32,7 +32,6 @@ type Probe = Pick<HeuristicRunnerAI, "rankMainActions" | "knownCards"> & {
 };
 const probe = (memory: [string, string][] = []): Probe => {
   const ai = new HeuristicRunnerAI({
-    synergy: true,
     planner: false,
   }) as unknown as Probe;
   for (const [k, v] of memory) ai.knownCards().set(k, v);
@@ -154,7 +153,6 @@ describe("R-C2 Part 2a: a run row on the board's scale", () => {
       );
       // The ranking's row is that sum (synergy off: no nudge on the row, no wary read in the ask)
       const bare = new HeuristicRunnerAI({
-        synergy: false,
         planner: false,
       });
       const rb = runRow(pv, "archives", {

@@ -272,7 +272,7 @@ describe('the Runner agent as callers and scripts see it', () => {
  * ones copied are read off the agent itself.
  */
 describe('the context each caller hands the order (table (a))', () => {
-  const own = (r: unknown) => r as { synergy: boolean; planner: boolean; memory: Map<string, string>; freeActions: FreeActionGuard; planMemory: unknown };
+  const own = (r: unknown) => r as { planner: boolean; memory: Map<string, string>; freeActions: FreeActionGuard; planMemory: unknown };
   const record = (ask: () => unknown) => {
     contexts.seen.length = 0;
     contexts.on = true;
@@ -301,7 +301,7 @@ describe('the context each caller hands the order (table (a))', () => {
     isOwn(mine[0].ctx, ai);
     expect([mine[0].ctx.view, !!mine[0].ctx.lookahead, mine[0].ctx.noteCounted, !!mine[0].ctx.base]).toEqual(['dealt', true, true, false]);
     // the rollout answers prompts only, so on this state it is never handed the order; its context is built the same way
-    const rollout = new HeuristicRunnerAI({ synergy: true, planner: false });
+    const rollout = new HeuristicRunnerAI({ planner: false });
     const ctx = rollout.runnerContext();
     isOwn(ctx, rollout);
     expect([ctx.view, !!ctx.lookahead, !!ctx.debug]).toEqual(['given', false, false]);
@@ -320,7 +320,7 @@ describe('the context each caller hands the order (table (a))', () => {
     const hard = seen.filter(x => x.ctx.memory === base.knownCards());
     expect(hard).toHaveLength(1);
     const ctx = hard[0].ctx;
-    expect([ctx.view, own(base).synergy, ctx.noteCounted, !!ctx.base, !!ctx.lookahead, ctx.debug]).toEqual(['given', true, false, true, true, false]);
+    expect([ctx.view, ctx.noteCounted, !!ctx.base, !!ctx.lookahead, ctx.debug]).toEqual(['given', false, true, true, false]);
     const playouts = seen.filter(x => x !== hard[0]);
     expect(playouts.length).toBeGreaterThan(0);
     for (const p of playouts) {
@@ -346,16 +346,8 @@ describe('the context each caller hands the order (table (a))', () => {
     expect(firsts.size).toBeGreaterThan(1);
     expect([...firsts.values()].every(n => n === 0)).toBe(true);
   });
-  it("the oracle playout's Runner: synergy, the dealt view and the planner", () => {
+  it("the oracle playout's Runner: the dealt view and the planner", () => {
     const was = tuning.plan;
-    // The agent that built each context: synergy is the agent's own field since B2 deleted the context's copy
-    const agentOf = new WeakMap<object, HeuristicRunnerAI>();
-    const build = HeuristicRunnerAI.prototype.runnerContext;
-    const spy = vi.spyOn(HeuristicRunnerAI.prototype, 'runnerContext').mockImplementation(function (this: HeuristicRunnerAI) {
-      const ctx = build.call(this);
-      agentOf.set(ctx, this);
-      return ctx;
-    });
     try {
       applyPlanOff('+oracle.safestRemote');
       const s = newGame(2); // not the position the call-count test played out: oracle.ts keeps played-out positions
@@ -364,9 +356,8 @@ describe('the context each caller hands the order (table (a))', () => {
       const seen = record(() => createAgent('corp', 'normal').chooseAction(s));
       const oracle = seen.filter(x => x.ctx.view === 'dealt');
       expect(oracle.length).toBeGreaterThan(0);
-      expect(oracle.every(x => own(agentOf.get(x.ctx)).synergy && !!x.ctx.lookahead && x.ctx.noteCounted && !x.ctx.base)).toBe(true);
+      expect(oracle.every(x => !!x.ctx.lookahead && x.ctx.noteCounted && !x.ctx.base)).toBe(true);
     } finally {
-      spy.mockRestore();
       tuning.plan = was;
     }
   });

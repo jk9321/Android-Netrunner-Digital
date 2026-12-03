@@ -39,7 +39,7 @@ const reset = () => {
 };
 const key = (a: GameAction | null) => (a ? JSON.stringify(Object.fromEntries(Object.entries(a).sort())) : 'null');
 const card = (instanceId: string, cardCode: string) => ({ instanceId, cardCode, isRezzed: false, advancementCounters: 0, tokens: {}, hostedCardIds: [] }) as unknown as CardInstance;
-const agent = () => new HeuristicCorpAI({ synergy: true, planner: true });
+const agent = () => new HeuristicCorpAI({ planner: true });
 
 /** The ids the active prompt names (as turnPlanner.ts promptNamedIds; written out here so the test runs on beta too). */
 function named(s: GameState): Set<string> {
@@ -271,7 +271,7 @@ describe("the deciding Corp's whole decision reads no hidden card (rule 10.2.2a)
       const cards = rezCandidates(s, s.priority!.step as 'approach_ice');
       const on = (st: GameState) => {
         reset();
-        return honest(() => inDecision(st, 'corp', () => key(decideRez(st, cards, true))));
+        return honest(() => inDecision(st, 'corp', () => key(decideRez(st, cards))));
       };
       const view = on(honest(() => planner.corpDecisionView(s)));
       expect(answer(s), name).toBe(view);
@@ -316,7 +316,6 @@ describe("the deciding Corp's whole decision reads no hidden card (rule 10.2.2a)
         core.corpDecide(
           structuredClone(s),
           {
-            synergy: true,
             counted: true,
             memory: a.memory as never,
             rank: (st, legal) => (a as unknown as HeuristicCorpAI).rankMainActions(st, legal),

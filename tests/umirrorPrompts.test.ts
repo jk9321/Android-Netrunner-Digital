@@ -11,7 +11,7 @@ import { giveCard, installCorpForTest, newGame, passTurn, setIdentity } from './
  * D12 and D20. D7 (Synapse Global) is pinned in tests/synapseFreeInstall.test.ts; D10 (Epiphany Analytica) went with
  * no pin (the chain answers, as for the quiet blocks: tests/umirrorQuiet.test.ts).
  */
-const corpAnswer = (s: GameState) => answerPrompt(structuredClone(s), 'corp', undefined, true);
+const corpAnswer = (s: GameState) => answerPrompt(structuredClone(s), 'corp', undefined);
 const offWith = <X>(name: string, f: () => X): X => {
   const was = tuning.plan;
   try {

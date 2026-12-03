@@ -5,7 +5,7 @@
  *   npx vite-node scripts/corp-losses.ts -- [games per pairing] [normal|hard|corp-hard|runner-hard]
  *
  * SHARD=i/n plays every n-th deal starting at i. scripts/corp-losses.sh runs
- * four shards and prints the breakdown. ai-match.sh logs its new-Corp games
+ * four shards and prints the breakdown. scripts/archive/ai-match.sh logged its new-Corp games
  * the same way.
  */
 import { createInitialGameState } from '../src/core';

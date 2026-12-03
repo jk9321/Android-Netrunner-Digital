@@ -310,7 +310,7 @@ describe('B4d (c): the cards a prompt shows are pinned identities of the deal, s
     return asSide('runner', () =>
       Array.from({ length: 24 }, (_, k) => {
         const view = guessRunnerView(s, k);
-        return honestPromptView(s, { view, slots: (v: GameState) => runnerUnknownSlots(v), synergy: true, answer: () => { throw new Error('not asked'); } }).view;
+        return honestPromptView(s, { view, slots: (v: GameState) => runnerUnknownSlots(v), answer: () => { throw new Error('not asked'); } }).view;
       }),
     );
   }
@@ -423,7 +423,7 @@ describe('B4d (e): the main-phase ranking reads the Runner\'s view, not the Corp
     return s;
   }
   const hqRun = (s: GameState) =>
-    inDecision(s, 'runner', () => new HeuristicRunnerAI({ synergy: true }).rankMainActions(s)).find(r => r.action.type === 'INITIATE_RUN' && r.action.targetServerId === 'hq')!.score;
+    inDecision(s, 'runner', () => new HeuristicRunnerAI({ }).rankMainActions(s)).find(r => r.action.type === 'INITIATE_RUN' && r.action.targetServerId === 'hq')!.score;
   it('Gemini S1: two boards the Runner cannot tell apart (an agenda in HQ or in R&D) give the same HQ run score', () => {
     expect(hqRun(board(true))).toBe(hqRun(board(false)));
   });

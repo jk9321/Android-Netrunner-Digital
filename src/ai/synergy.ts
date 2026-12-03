@@ -14,16 +14,8 @@ import { THEMES, Theme, cardSynergy } from './synergyTags';
  * MAX_NUDGE) is deleted with its last family (cleanTags): a move's worth is the board's own.
  */
 
-/** Weights, tuned with AI-vs-AI batches (scripts/ai-match.sh). */
+/** Weights, tuned with AI-vs-AI batches (scripts/ai-match.sh, archived 2026-12-03; today scripts/corp-losses.ts). */
 export const tuning = {
-  /*
-   * Measured with new-vs-old batches on System Gateway + Elevation
-   * (2026-10-25): the Corp's hand-keeping cost games and the Runner's won
-   * them, so only the Runner's is on. (The move nudge's own-deck and
-   * opponent-reading weights went with the nudge, R-C2 Part 3 F5.)
-   */
-  /** Synergy when choosing which cards to keep in hand, per side. */
-  keep: { corp: 0, runner: 1 } as Record<SideCode, number>,
   /** Runner: trap caution from the traps the Corp has shown. */
   wary: true,
   /** Corp: sell traps as agendas, and the naked-agenda reverse bluff. */
@@ -116,12 +108,6 @@ export const tuning = {
      * noise and plays more like a person).
      */
     /* Rez money (2026-10-26, 2,210 self-play games): both on 46.7%, neither 47.2% (noise). Halving upgrade worth in empty remotes instead cost about 2 points. */
-    /**
-     * Corp (structural review item 2, Jeff 2026-11-06): in a run, ice is rezzed by the value model (rezModel.ts): the
-     * board change (rez cost on the credit slide, ice worth) plus what the run would take when the ice stops it, or the
-     * toll when it doesn't. Replaces the importance table, rezToll and agendaMoney for ice (they still apply with it off).
-     */
-    modelRez: true,
     /**
      * Both sides' pricing (structural review items 1-2, 2026-11-06): unrezzed ice counts as rezzable from one pool of
      * the Corp's credits, not each against the same credits (iceValues rezBudget). A measuring switch, not a knob.
@@ -427,6 +413,8 @@ export const FOLDED: readonly string[] = [
   'holdWalk', 'holdWalkTags', 'holdWalkCredits', 'holdWalkSequence', 'holdWalkTolls',
   // 2026-11-25, F108: the tagged risk it switched off for the deciding Corp is deleted for both sides
   'ownTrashRisk',
+  // Cleanup lane 1 (2026-12-03): always on in play, off paths deleted; their comments are in docs/ai-history.md
+  'modelRez',
 ];
 
 /**
@@ -579,13 +567,15 @@ export function deckProfile(state: GameState, side: SideCode): Profile {
   return p;
 }
 
-/** Extra reason to keep a card in hand: how well it fits the deck's plan (0 to about 1). */
+/** Extra reason to keep a Runner card in hand: how well it fits the deck's plan (0 to about 1). */
 export function keepBonus(state: GameState, card: CardInstance): number {
   const side = cardDef(card).side_code as SideCode;
+  // The Runner's only: the Corp's hand-keeping lost its batch (2026-10-25; docs/ai-history.md tuning.keep)
+  if (side === 'corp') return 0;
   const own = deckProfile(state, side);
   const syn = cardSynergy(cardDef(card));
   let v = 0;
   for (const [t, w] of Object.entries(syn.gives ?? {})) v += (w ?? 0) * sat(own.demand[t as Theme] - (syn.wants?.[t as Theme] ?? 0) * LIVE);
   for (const [t, w] of Object.entries(syn.wants ?? {})) v += (w ?? 0) * sat(own.supply[t as Theme] - (syn.gives?.[t as Theme] ?? 0) * LIVE);
-  return Math.min(1, tuning.keep[side] * v);
+  return Math.min(1, v);
 }

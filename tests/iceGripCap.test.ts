@@ -16,7 +16,7 @@ import { inDecision } from './helpers/pricing';
 const position = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/vrcation-sure-gamble.json', import.meta.url), 'utf8'));
 // The scores of the main actions by what they play (a card's title, or the action type for the rest)
 const scores = (s: GameState) => {
-  const rk = inDecision(s, 'runner', () => new HeuristicRunnerAI({ synergy: true, planner: false }).rankMainActions(s));
+  const rk = inDecision(s, 'runner', () => new HeuristicRunnerAI({ planner: false }).rankMainActions(s));
   const out = new Map<string, number>();
   for (const r of rk) {
     const a = r.action as { type: string; cardInstanceId?: string; targetServerId?: string };

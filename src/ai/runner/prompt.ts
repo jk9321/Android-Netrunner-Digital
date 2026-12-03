@@ -33,7 +33,6 @@ export interface PromptViewPorts {
   /** runnerReply.ts runnerUnknownSlots with the Runner's memory. */
   slots: (state: GameState) => UnknownSlots;
   memory?: RunnerMemory;
-  synergy: boolean;
   /** prompts.ts answerPrompt for the Runner, on a state. */
   answer: (state: GameState) => GameAction;
 }
@@ -148,11 +147,11 @@ export function honestPromptAnswer(state: GameState, ports: PromptViewPorts): { 
   const best = withChainWork(view, at => {
     let pick: GameAction | undefined;
     let bestScore = -Infinity;
-    for (const a of promptAnswers(view, 'runner', ports.synergy)) {
+    for (const a of promptAnswers(view, 'runner')) {
       if (!isLegalAction(state, a)) continue;
       const after = simulate(view, a);
       if (!after) continue;
-      const score = scoreAnswer(view, prompt, a, after, 'runner', ports.memory, ports.synergy, at);
+      const score = scoreAnswer(view, prompt, a, after, 'runner', ports.memory, at);
       if (score > bestScore) {
         bestScore = score;
         pick = a;

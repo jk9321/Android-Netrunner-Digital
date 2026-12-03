@@ -685,8 +685,8 @@ export const LIBERATION: Record<string, CardAI> = {
   '34093': {
     // The extra R&D card, taken when the next R&D position is worth something (R-C1 CP2 O, rev 1b: class D, as Rotary's).
     // R-181: priced as the access price prices it (extraAccessWorth: the breach's limit + 1 less the limit, traps in)
-    promptAnswer: ({ state, side, prompt, memory, synergy }) =>
-      side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'extra' ? { kind: 'effect_choice', optionId: extraAccessWorth(state, 'rd', memory, synergy && tuning.wary) > 0 ? 'yes' : 'no' } : undefined,
+    promptAnswer: ({ state, side, prompt, memory }) =>
+      side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'extra' ? { kind: 'effect_choice', optionId: extraAccessWorth(state, 'rd', memory, tuning.wary) > 0 ? 'yes' : 'no' } : undefined,
     synergy: { gives: { rd: 1 }, wants: { rd: 1 } },
     value: { rig: 2 },
     // One more R&D card when it breaches for 2 or more

@@ -44,7 +44,7 @@ const title = (s: GameState, id: string) => cardDef(findCardAnywhere(s, id)!).ti
 
 /** The Corp's main actions, best first, as the deck-aware rule-based AI ranks them. */
 function ranked(s: GameState): string[] {
-  return inDecision(s, 'corp', () => new HeuristicCorpAI({ synergy: true, planner: false }).rankMainActions(s)).map(r =>
+  return inDecision(s, 'corp', () => new HeuristicCorpAI({ planner: false }).rankMainActions(s)).map(r =>
     r.action.type === 'TRASH_RESOURCE' ? `trash ${title(s, r.action.cardInstanceId)}` : r.action.type,
   );
 }

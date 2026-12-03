@@ -187,7 +187,7 @@ describe("a planner-off Corp's rez in the frame around it", () => {
     withPricing(patch, () =>
       withDiagnostics(d => {
         d.onValue = (q, site, _st, v) => void out.push(`${q}@${site}=${v}`);
-        const a = new HeuristicCorpAI({ synergy: true, planner: false }).chooseRez(copy, rezCandidates(copy, copy.priority!.step as 'approach_ice'));
+        const a = new HeuristicCorpAI({ planner: false }).chooseRez(copy, rezCandidates(copy, copy.priority!.step as 'approach_ice'));
         out.push(`answer ${JSON.stringify(a)}`);
       }),
     );

@@ -23,7 +23,7 @@ function hqOf(types: ('agenda' | 'other')[]): GameState {
 }
 
 const hqOverCredit = (s: GameState) => {
-  const ranked = new HeuristicRunnerAI({ synergy: true, planner: false }).rankMainActions(s);
+  const ranked = new HeuristicRunnerAI({ planner: false }).rankMainActions(s);
   const hq = ranked.find(r => r.action.type === 'INITIATE_RUN' && r.action.targetServerId === 'hq')?.score ?? -Infinity;
   return hq - ranked.find(r => r.action.type === 'GAIN_CREDIT')!.score;
 };

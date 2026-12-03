@@ -134,7 +134,7 @@ const CARD_COMPARISONS: Record<string, string> = {
     'hostedTrojans: generic, the code its caller passes (counterValues.ts hostShare since B3b: the first copy of an idle trojan on a host)',
   "runnerAI.ts: if (cardCode === WINDOW_OF_OPPORTUNITY && plan().bypass && prompt?.side === 'runner' && !state.activeRun) {":
     'Window of Opportunity (class P): its install simulated, then its run priced on the result; R-B: one door for a card that installs and runs',
-  "runnerAI.ts: const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory, wary: this.synergy && tuning.wary };":
+  "runnerAI.ts: const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory, wary: tuning.wary };":
     'Window of Opportunity (class P): the same procedure reads its run entry by its code; R-B',
   'runnerAI.ts: const full = state.runner.rig.programs.find(p => p.cardCode === READ_WRITE_SHARE && (p.hostedCards?.length ?? 0) >= 4);':
     "Read-Write Share (class P): the full-share rule, R-B decision 1's counted-question slot",
@@ -362,9 +362,9 @@ describe('AI code health (audit guards)', () => {
       ['runs.ts', 'const pos = run.icePosition;', "runRestWorth: `i < pos` is the ice inward; `i === pos` only with the position not empty"],
       ['playout.ts', 'server.ice[run.icePosition] ? [server.ice[run.icePosition]] : []', 'rezCandidates: the legality filter after it drops the outward ice (no rez at an empty position)'],
       ['rezModel.ts', 'if (!run || run.icePosition === null) return undefined;', `modelRezParts: ${REZ_WINDOW}`],
-      ['rezModel.ts', 'const pass = restOfRun(state, run.icePosition - 1, synergy);', `modelRezParts: ${REZ_WINDOW}`],
-      ['rezModel.ts', 'if (runBypassed(after, rezzed)) return { pass, rez: restOfRun(after, run.icePosition - 1, synergy), stops: false };', `modelRezParts: ${REZ_WINDOW}`],
-      ['rezModel.ts', 'throughIce(after, rezzed, run.icePosition, synergy)', `modelRezParts: ${REZ_WINDOW}`],
+      ['rezModel.ts', 'const pass = restOfRun(state, run.icePosition - 1);', `modelRezParts: ${REZ_WINDOW}`],
+      ['rezModel.ts', 'if (runBypassed(after, rezzed)) return { pass, rez: restOfRun(after, run.icePosition - 1), stops: false };', `modelRezParts: ${REZ_WINDOW}`],
+      ['rezModel.ts', 'throughIce(after, rezzed, run.icePosition)', `modelRezParts: ${REZ_WINDOW}`],
       ['rezModel.ts', 'if (!run || run.icePosition === null) return false;', `runBypassed: ${REZ_WINDOW}`],
       ['rezModel.ts', 'ice.slice(0, run.icePosition + 1), true).has(ice.instanceId);', `runBypassed: ${REZ_WINDOW}`],
       ['rezModel.ts', "activeRun: { ...b.activeRun!, phase: 'approach_server', icePosition: null, serverApproached: false, encounter: null },", 'rezEndBoard (corp-cp-fix F195): a write, the end board at the approach to the server (no ice position there, 6.9.4g)'],
@@ -556,7 +556,6 @@ describe('AI code health (audit guards)', () => {
       },
       iceCost: {
         'corp/cardRules.ts#iceAdvanceValue': CORP,
-        'corp/rez.ts#decideRez': CORP,
         'iceValues.ts#countRezBudget': CORP,
         'iceValues.ts#iceWorthOf': `${CORP}; its Runner view (iceValues.ts:65) listed`,
         'iceValues.ts#protects': CORP,
@@ -569,7 +568,6 @@ describe('AI code health (audit guards)', () => {
       },
       iceCreditNeed: {
         'corp/rez.ts#countedRez': CORP,
-        'corp/rez.ts#decideRez': CORP,
         'rezModel.ts#atRezzed': "the Corp's rez model",
         'rezModel.ts#modelRezParts': "the Corp's rez model",
         'rezModel.ts#throughIce': "the Corp's rez model",
@@ -594,8 +592,9 @@ describe('AI code health (audit guards)', () => {
     // `rankings` (the reply's ranking index, read only by the deleted caller table) and commit 2b `caller` (the kind, rev 1
     // item 6): walkLine moves up two (named, M5). R-C2 Part 2a adds `b1` at the end (a ranking's run-row B1 values, runnerAI.ts onBoard).
     // R-C2 Part 3 F4 takes out `savingFor` (saving up for a run, deleted): synergy moves up one. F5 takes out `debug` (its one
-    // reader, the nudge's log, is deleted): planner moves up one. F6 takes out `digForBreakers` (the dig check, deleted)
-    expect(Object.keys(new HeuristicRunnerAI())).toEqual(['side', 'freeActions', 'memory', 'synergy', 'planner', 'planMemory', 'walkLine', 'b1']);
+    // reader, the nudge's log, is deleted): planner moves up one. F6 takes out `digForBreakers` (the dig check, deleted).
+    // Cleanup lane 1 (2026-12-03) takes out `synergy` (the flag, folded): planner moves up one
+    expect(Object.keys(new HeuristicRunnerAI())).toEqual(['side', 'freeActions', 'memory', 'planner', 'planMemory', 'walkLine', 'b1']);
   });
 
   // R-B B2 (brief b2-run.md rev 1, Guards): the files of src/ai that choose an in-run action. May only shrink

@@ -16,7 +16,6 @@ export interface PromptAsk {
   prompt: Prompt;
   /** The cards the answering Runner has accessed. */
   memory?: RunnerMemory;
-  synergy: boolean;
 }
 export type CounterWorth = (state: GameState, card: CardInstance) => number;
 

@@ -19,7 +19,7 @@ function position(): { state: GameState; cards: string[] } {
   return JSON.parse(readFileSync(new URL('./fixtures/rez-toll.json', import.meta.url), 'utf8'));
 }
 const outerPalisade = (state: GameState, id: string) => state.corp.servers.rd.ice.find(c => c.instanceId === id)!;
-const choose = (state: GameState, ice: CardInstance) => new HeuristicCorpAI({ synergy: true }).chooseRez(state, [ice]);
+const choose = (state: GameState, ice: CardInstance) => new HeuristicCorpAI({ }).chooseRez(state, [ice]);
 const base = () => {
   const { state, cards } = position();
   return { state, ice: outerPalisade(state, cards[0]) };
@@ -52,7 +52,7 @@ describe('in-run ice rez (plan.rezToll, plan.modelRez)', () => {
 
   it('the model keeps the credits: a 3-in-16 R&D access is not worth a broke Corp\'s last 3', () => {
     const { state, ice } = base();
-    const parts = inDecision(state, 'corp', () => modelRezParts(state, ice, true))!;
+    const parts = inDecision(state, 'corp', () => modelRezParts(state, ice))!;
     // The Runner is stopped by the rezzed Palisade behind either way: the price says no. Untangle U7b (no unrezzed ice
     // further in: the walk's reading): `stops` is the walk's line ending at this ice, and the line lets this Palisade end
     // the run rather than pay its 1 credit to be stopped behind (the same end); today's reading said it paid (stops false)
@@ -69,7 +69,7 @@ describe('in-run ice rez (plan.rezToll, plan.modelRez)', () => {
 
   it('does not rez ice the Runner breaks on its way to the agenda anyway: the agenda goes either way, the credits needn\'t', () => {
     const { state, ice } = agendaRemote(3, 5);
-    const parts = inDecision(state, 'corp', () => modelRezParts(state, ice, true))!;
+    const parts = inDecision(state, 'corp', () => modelRezParts(state, ice))!;
     expect(parts.stops).toBe(false);
     expect(choose(state, ice)).toBeNull();
   });
@@ -79,7 +79,7 @@ describe('in-run ice rez (plan.rezToll, plan.modelRez)', () => {
     const servers = state.corp.servers;
     const inner = { ...servers.rd.ice[0], instanceId: 'inner-palisade', isRezzed: false }; // an unrezzed Palisade behind it, which the Corp can rez when it gets there
     const twoDeep: GameState = { ...state, activeRun: { ...state.activeRun!, icePosition: 1 }, corp: { ...state.corp, servers: { ...servers, 'remote-1': { ...servers['remote-1'], ice: [inner, ice] } } } };
-    const parts = inDecision(twoDeep, 'corp', () => modelRezParts(twoDeep, ice, true))!;
+    const parts = inDecision(twoDeep, 'corp', () => modelRezParts(twoDeep, ice))!;
     expect(parts.stops).toBe(false);
     expect(choose(twoDeep, ice)?.type).toBe('REZ_CARD');
   });

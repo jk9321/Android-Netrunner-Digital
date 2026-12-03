@@ -23,7 +23,7 @@ describe('a Runner with an empty grip still runs (plan.emptyGripRuns)', () => {
     expect(s.runner.grip.length).toBe(0);
     expect(bestRun(s)).toBeGreaterThan(0);
     // As the Runner AI ranks in play (chooseAction runs under its own plan: the Corp's switches off, sideOff.runner)
-    const ranked = inDecision(s, 'runner', () => new HeuristicRunnerAI({ synergy: true }).rankMainActions(s, getLegalActions(s, 'runner')));
+    const ranked = inDecision(s, 'runner', () => new HeuristicRunnerAI({ }).rankMainActions(s, getLegalActions(s, 'runner')));
     expect(ranked[0].action.type).toBe('INITIATE_RUN');
   });
 });

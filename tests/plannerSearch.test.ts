@@ -61,7 +61,7 @@ describe('plannerSeed: every candidate of a turn is played out on the same deal'
       inDecision(state, 'corp', () => {
         const ai = new HeuristicCorpAI({ planner: false });
         const ranked = ai.rankMainActions(state);
-        return planTurn(state, 'corp', ranked, { rank: x => ai.rankMainActions(x), answer: x => ai.chooseAction(x), memory: { line: [] } }, true);
+        return planTurn(state, 'corp', ranked, { rank: x => ai.rankMainActions(x), answer: x => ai.chooseAction(x), memory: { line: [] } });
       });
     const first = JSON.stringify(pick(s));
     expect(JSON.stringify(pick(s))).toBe(first);

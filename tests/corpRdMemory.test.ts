@@ -312,7 +312,7 @@ const key = (a: GameAction | null) => (a ? JSON.stringify(Object.fromEntries(Obj
 const corpAnswer = (s: GameState) => {
   reset();
   const copy = structuredClone(s);
-  return honest(() => key(new HeuristicCorpAI({ synergy: true, planner: true }).chooseAction(copy)));
+  return honest(() => key(new HeuristicCorpAI({ planner: true }).chooseAction(copy)));
 };
 /** The Corp's turn of the honest-order probe (deal 1001 T10), with the top 4 of R&D arranged by the Corp. */
 const arranged = (): [GameState, string[]] => {
@@ -387,7 +387,7 @@ describe("The deciding Corp's view keeps what the Corp knows of R&D, and only th
       reset();
       const c = structuredClone(t);
       startRunnerTurn(c);
-      return withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('runner', () => key(new HeuristicRunnerAI({ synergy: true }).chooseAction(c))));
+      return withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('runner', () => key(new HeuristicRunnerAI({ }).chooseAction(c))));
     };
     expect(runnerAt(s)).toBe(runnerAt(none));
   });
