@@ -1,0 +1,91 @@
+F173 + F171b lockstep: 369 deals, 2 errors, 0 cuts, 0 late
+
+## batch: 221 deals; moved picks 0.077 ± 0.031 a game; stopper prompts asked 64; copy check 0
+stopper prompts, loss0: 34; answers parent->tip {"no->no":30,"yes->yes":2,"cards->cards":2}; ms median 27.80 -> 32.30, worst 167.40 -> 157.00
+stopper prompts, lossPos: 30; answers parent->tip {"cards->cards":24,"yes->yes":6}; ms median 12.30 -> 12.70, worst 65.30 -> 70.70
+moved, not at a stopper prompt, by card or action: {"cWin:leoKept:USE_ABILITY":11,"cWin:leoRez:PASS":3,"cMain:leoKept:INSTALL_CARD":3}
+games with moved picks (8): batch:1851 {"cWin:leoKept":1}; batch:1861 {"cWin:leoRez":3,"cWin:leoKept":1}; batch:1871 {"cMain:leoKept":2,"cWin:leoKept":2}; batch:1801 {"cWin:leoKept":2}; batch:1811 {"cWin:leoKept":1}; batch:1831 {"cWin:leoKept":1}; batch:1881 {"cWin:leoKept":1}; batch:1901 {"cWin:leoKept":2,"cMain:leoKept":1}
+time tip/parent 0.20% ± 0.13 (SE, the deal the unit)
+| kind | decisions | parent ms/dec | tip ms/dec | time | parent worst ms | tip worst ms |
+|---|--:|--:|--:|--:|--:|--:|
+| cMain | 12937 | 742.19 | 743.62 | 0.19% | 16466 | 16605 |
+| cOther | 4329 | 38.65 | 38.66 | 0.01% | 2986 | 3088 |
+| cWin | 4258 | 9.70 | 9.89 | 2.03% | 831 | 788 |
+| rMain | 16198 | 178.33 | 178.61 | 0.16% | 3395 | 3631 |
+| rRun | 18570 | 4.03 | 4.11 | 1.87% | 624 | 556 |
+| rWin | 13 | 11.46 | 10.23 | -10.74% | 35 | 31 |
+moved by kind and board: {"cWin:leoKept":11,"cWin:leoRez":3,"cMain:leoKept":3}
+
+## human: 38 deals; moved picks 0.158 ± 0.110 a game; stopper prompts asked 3; copy check 0
+stopper prompts, loss0: 0; answers parent->tip {}; ms median - -> -, worst - -> -
+stopper prompts, lossPos: 3; answers parent->tip {"yes->yes":1,"cards->cards":2}; ms median 13.70 -> 13.50, worst 49.50 -> 52.10
+moved, not at a stopper prompt, by card or action: {"cWin:leoKept:USE_ABILITY":1,"cMain:leoRez:INSTALL_CARD":3,"cMain:leoKept:INSTALL_CARD":2}
+games with moved picks (2): human:22 {"cWin:leoKept":1,"cMain:leoRez":1,"cMain:leoKept":1}; human:40 {"cMain:leoKept":1,"cMain:leoRez":2}
+time tip/parent 0.65% ± 0.37 (SE, the deal the unit)
+| kind | decisions | parent ms/dec | tip ms/dec | time | parent worst ms | tip worst ms |
+|---|--:|--:|--:|--:|--:|--:|
+| cMain | 2166 | 1378.12 | 1389.62 | 0.83% | 22567 | 32468 |
+| cOther | 1137 | 41.03 | 41.03 | -0.01% | 2123 | 1928 |
+| cWin | 759 | 5.81 | 5.74 | -1.09% | 223 | 171 |
+| rMain | 2703 | 269.72 | 269.68 | -0.02% | 7916 | 7425 |
+| rRun | 2576 | 5.30 | 5.23 | -1.30% | 412 | 368 |
+| rWin | 31 | 60.68 | 60.74 | 0.11% | 327 | 301 |
+moved by kind and board: {"cWin:leoKept":1,"cMain:leoRez":3,"cMain:leoKept":2}
+
+## nrdb: 110 deals; moved picks 0.055 ± 0.038 a game; stopper prompts asked 43; copy check 0
+stopper prompts, loss0: 35; answers parent->tip {"no->no":28,"yes->yes":3,"cards->cards":4}; ms median 19.60 -> 19.50, worst 212.90 -> 224.50
+stopper prompts, lossPos: 8; answers parent->tip {"cards->cards":8}; ms median 11.30 -> 11.60, worst 73.00 -> 60.60
+moved, not at a stopper prompt, by card or action: {"cMain:leoKept:DRAW_CARD":2,"cWin:leoKept:USE_ABILITY":2,"cMain:leoRez:ADVANCE_CARD":1,"cWin:leoRez:PASS":1}
+games with moved picks (3): nrdb:1111 {"cMain:leoKept":2,"cWin:leoKept":2}; nrdb:1161 {"cMain:leoRez":1}; nrdb:1171 {"cWin:leoRez":1}
+time tip/parent -0.02% ± 0.21 (SE, the deal the unit)
+| kind | decisions | parent ms/dec | tip ms/dec | time | parent worst ms | tip worst ms |
+|---|--:|--:|--:|--:|--:|--:|
+| cMain | 6072 | 687.05 | 687.69 | 0.09% | 29088 | 29647 |
+| cOther | 3340 | 28.23 | 27.91 | -1.14% | 2053 | 1953 |
+| cWin | 2002 | 5.65 | 5.78 | 2.38% | 272 | 278 |
+| rMain | 7830 | 178.80 | 178.29 | -0.29% | 7140 | 7525 |
+| rRun | 8527 | 3.27 | 3.26 | -0.29% | 339 | 321 |
+| rWin | 58 | 6.00 | 5.74 | -4.31% | 26 | 20 |
+moved by kind and board: {"cMain:leoKept":2,"cWin:leoKept":2,"cMain:leoRez":1,"cWin:leoRez":1}
+
+## all: 369 deals; moved picks 0.079 ± 0.025 a game; stopper prompts asked 110; copy check 0
+stopper prompts, loss0: 69; answers parent->tip {"no->no":58,"yes->yes":5,"cards->cards":6}; ms median 23.00 -> 22.80, worst 212.90 -> 224.50
+stopper prompts, lossPos: 41; answers parent->tip {"cards->cards":34,"yes->yes":7}; ms median 12.90 -> 12.90, worst 73.00 -> 70.70
+moved, not at a stopper prompt, by card or action: {"cWin:leoKept:USE_ABILITY":14,"cMain:leoRez:INSTALL_CARD":3,"cMain:leoKept:INSTALL_CARD":5,"cMain:leoKept:DRAW_CARD":2,"cMain:leoRez:ADVANCE_CARD":1,"cWin:leoRez:PASS":4}
+games with moved picks (13): batch:1851 {"cWin:leoKept":1}; human:22 {"cWin:leoKept":1,"cMain:leoRez":1,"cMain:leoKept":1}; nrdb:1111 {"cMain:leoKept":2,"cWin:leoKept":2}; nrdb:1161 {"cMain:leoRez":1}; nrdb:1171 {"cWin:leoRez":1}; batch:1861 {"cWin:leoRez":3,"cWin:leoKept":1}; human:40 {"cMain:leoKept":1,"cMain:leoRez":2}; batch:1871 {"cMain:leoKept":2,"cWin:leoKept":2}; batch:1801 {"cWin:leoKept":2}; batch:1811 {"cWin:leoKept":1}; batch:1831 {"cWin:leoKept":1}; batch:1881 {"cWin:leoKept":1}; batch:1901 {"cWin:leoKept":2,"cMain:leoKept":1}
+time tip/parent 0.22% ± 0.11 (SE, the deal the unit)
+| kind | decisions | parent ms/dec | tip ms/dec | time | parent worst ms | tip worst ms |
+|---|--:|--:|--:|--:|--:|--:|
+| cMain | 21175 | 791.43 | 793.66 | 0.28% | 29088 | 32468 |
+| cOther | 8806 | 35.01 | 34.89 | -0.35% | 2986 | 3088 |
+| cWin | 7019 | 8.12 | 8.27 | 1.86% | 831 | 788 |
+| rMain | 26731 | 187.71 | 187.72 | 0.01% | 7916 | 7525 |
+| rRun | 29673 | 3.92 | 3.96 | 0.98% | 624 | 556 |
+| rWin | 102 | 23.31 | 23.03 | -1.22% | 327 | 301 |
+moved by kind and board: {"cWin:leoKept":14,"cMain:leoRez":4,"cMain:leoKept":7,"cWin:leoRez":4}
+
+## Moved picks (bar: none 'other'): 29 kept
+{"pool":"batch","seed":1851,"step":75,"T":4,"k":"cWin","stop":false,"run":"remote-2/approach_server","window":"approach_server","parent":"{\"type\":\"USE_ABILITY\",\"player\":\"corp\",\"cardInstanceId\":\"inst-1\",\"abilityIndex\":0}","tip":"{\"type\":\"PASS\",\"player\":\"corp\"}"}
+{"pool":"human","seed":22,"file":"tests/fixtures/human-games/report-22.json","step":175,"T":9,"k":"cWin","stop":false,"run":"rd/approach_server","window":"approach_server","parent":"{\"type\":\"USE_ABILITY\",\"player\":\"corp\",\"cardInstanceId\":\"inst-1\",\"abilityIndex\":0}","tip":"{\"type\":\"PASS\",\"player\":\"corp\"}"}
+{"pool":"human","seed":22,"file":"tests/fixtures/human-games/report-22.json","step":182,"T":10,"k":"cMain","stop":false,"run":null,"parent":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-49\",\"targetServerId\":\"remote-3\"}","tip":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-41\",\"targetServerId\":\"remote-3\"}"}
+{"pool":"human","seed":22,"file":"tests/fixtures/human-games/report-22.json","step":253,"T":14,"k":"cMain","stop":false,"run":null,"parent":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-20\",\"targetServerId\":\"remote-1\"}","tip":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-47\",\"targetServerId\":\"archives\"}"}
+{"pool":"nrdb","seed":1111,"step":255,"T":15,"k":"cMain","stop":false,"run":null,"parent":"{\"type\":\"DRAW_CARD\",\"player\":\"corp\"}","tip":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-10\",\"targetServerId\":\"remote-1\"}"}
+{"pool":"nrdb","seed":1111,"step":267,"T":15,"k":"cWin","stop":false,"run":"hq/approach_server","window":"approach_server","parent":"{\"type\":\"USE_ABILITY\",\"player\":\"corp\",\"cardInstanceId\":\"inst-1\",\"abilityIndex\":0}","tip":"{\"type\":\"PASS\",\"player\":\"corp\"}"}
+{"pool":"nrdb","seed":1111,"step":398,"T":23,"k":"cMain","stop":false,"run":null,"parent":"{\"type\":\"DRAW_CARD\",\"player\":\"corp\"}","tip":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-11\",\"targetServerId\":\"remote-2\"}"}
+{"pool":"nrdb","seed":1111,"step":419,"T":23,"k":"cWin","stop":false,"run":"hq/approach_server","window":"approach_server","parent":"{\"type\":\"USE_ABILITY\",\"player\":\"corp\",\"cardInstanceId\":\"inst-1\",\"abilityIndex\":0}","tip":"{\"type\":\"PASS\",\"player\":\"corp\"}"}
+{"pool":"nrdb","seed":1161,"step":199,"T":12,"k":"cMain","stop":false,"run":null,"parent":"{\"type\":\"ADVANCE_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-6\",\"serverId\":\"remote-5\"}","tip":"{\"type\":\"USE_ABILITY\",\"player\":\"corp\",\"cardInstanceId\":\"inst-35\",\"abilityIndex\":0}"}
+{"pool":"nrdb","seed":1171,"step":99,"T":7,"k":"cWin","stop":false,"run":"remote-4/approach_ice","window":"approach_ice","parent":"{\"type\":\"PASS\",\"player\":\"corp\"}","tip":"{\"type\":\"REZ_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-41\"}"}
+{"pool":"batch","seed":1861,"step":191,"T":9,"k":"cWin","stop":false,"run":"rd/approach_ice","window":"approach_ice","parent":"{\"type\":\"PASS\",\"player\":\"corp\"}","tip":"{\"type\":\"REZ_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-41\"}"}
+{"pool":"batch","seed":1861,"step":225,"T":10,"k":"cWin","stop":false,"run":"rd/approach_ice","window":"approach_ice","parent":"{\"type\":\"PASS\",\"player\":\"corp\"}","tip":"{\"type\":\"REZ_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-41\"}"}
+{"pool":"batch","seed":1861,"step":228,"T":10,"k":"cWin","stop":false,"run":"rd/approach_server","window":"approach_server","parent":"{\"type\":\"USE_ABILITY\",\"player\":\"corp\",\"cardInstanceId\":\"inst-1\",\"abilityIndex\":0}","tip":"{\"type\":\"PASS\",\"player\":\"corp\"}"}
+{"pool":"batch","seed":1861,"step":288,"T":12,"k":"cWin","stop":false,"run":"rd/approach_ice","window":"approach_ice","parent":"{\"type\":\"PASS\",\"player\":\"corp\"}","tip":"{\"type\":\"REZ_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-41\"}"}
+{"pool":"human","seed":40,"file":"tests/fixtures/human-games/report-40c.json","step":16,"T":11,"k":"cMain","stop":false,"run":null,"parent":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-10\",\"targetServerId\":\"remote-3\"}","tip":"{\"type\":\"SCORE_AGENDA\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\"}"}
+{"pool":"human","seed":40,"file":"tests/fixtures/human-games/report-40c.json","step":102,"T":15,"k":"cMain","stop":false,"run":null,"parent":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-36\",\"asNewRemote\":true}","tip":"{\"type\":\"ADVANCE_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-14\",\"serverId\":\"remote-2\"}"}
+{"pool":"human","seed":40,"file":"tests/fixtures/human-games/report-40c.json","step":121,"T":16,"k":"cMain","stop":false,"run":null,"parent":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-18\",\"targetServerId\":\"remote-6\"}","tip":"{\"type\":\"GAIN_CREDIT\",\"player\":\"corp\"}"}
+{"pool":"batch","seed":1871,"step":156,"T":9,"k":"cMain","stop":false,"run":null,"parent":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-26\",\"asNewRemote\":true}","tip":"{\"type\":\"GAIN_CREDIT\",\"player\":\"corp\"}"}
+{"pool":"batch","seed":1871,"step":169,"T":9,"k":"cWin","stop":false,"run":"hq/approach_server","window":"approach_server","parent":"{\"type\":\"USE_ABILITY\",\"player\":\"corp\",\"cardInstanceId\":\"inst-1\",\"abilityIndex\":0}","tip":"{\"type\":\"PASS\",\"player\":\"corp\"}"}
+{"pool":"batch","seed":1871,"step":177,"T":10,"k":"cMain","stop":false,"run":null,"parent":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-42\",\"targetServerId\":\"hq\"}","tip":"{\"type\":\"GAIN_CREDIT\",\"player\":\"corp\"}"}
+
+## Errors
+{"kind":"error","pool":"human","seed":24,"file":"tests/fixtures/human-games/report-24.json","error":"IllegalActionError: Waiting on a decision: Runner: discard 2 card(s) down to your maximum hand size of 5.\n    at Module.executeAction (/home/runner/work/Android-Netrunner-Digital/Android-Netrunner-Digital/node_modules/.cache/corp-cp-fix-lockstep/82/parent/src/core/engine/gameEngine.ts:87:11)\n    at main (/home/runner/work/Android-Netrunner-Digital/Android-Netrunner-Digital/scripts/untangle/corp
+{"kind":"error","pool":"human","seed":82,"file":"tests/fixtures/bug-report-82-maintenance-access.json","error":"IllegalActionError: That prompt is not waiting for an answer\n    at illegal (/home/runner/work/Android-Netrunner-Digital/Android-Netrunner-Digital/node_modules/.cache/corp-cp-fix-lockstep/114/parent/src/core/engine/helpers.ts:11:9)\n    at answerPrompt (/home/runner/work/Android-Netrunner-Digital/Android-Netrunner-Digital/node_modules/.cache/corp-cp-fix-lockstep/114/parent/src/core/en
