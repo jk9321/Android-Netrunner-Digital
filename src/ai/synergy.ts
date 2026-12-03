@@ -465,24 +465,42 @@ export const DELETED: readonly string[] = [
  */
 export const DELETED_ON: readonly string[] = ['threatModel', 'threatValues', 'alarmClockThreat', 'threatKey', 'threatKeyPricing', 'runRecord'];
 
-/** Throws on a name that isn't a plan switch (a typo, a switch folded into the code, or one deleted). */
-function checkSwitch(name: string) {
-  if (name in tuning.plan) return;
-  if (FOLDED.includes(name)) throw new Error(`plan.${name} was folded into the code (review item 6): it is always on`);
-  if (DELETED_ON.includes(name)) throw new Error(`plan.${name} was deleted 2026-11-16 (ai-threat-delete): its off path is what is left`);
-  if (DELETED.includes(name)) throw new Error(`plan.${name} was deleted (audit Step 3, Step 4 Stage C7): only the path it shipped with is left`);
-  throw new Error(`no plan switch named ${name}`);
+/** Parts of an object switch deleted with the code they switched (runnerDebts.taoFloor: R-D 2e, c904092, with entryCost's floor). */
+export const DELETED_PARTS: readonly string[] = ['runnerDebts.taoFloor'];
+
+/** Throws on a name that isn't a plan switch (a typo, a switch folded into the code, or one deleted), and on a part that
+ *  isn't its object switch's own key (R-D cp fix C, tracker F162, F194: one was accepted, so a debt could stay on). */
+function checkSwitch(name: string, part?: string) {
+  if (!(name in tuning.plan)) {
+    if (FOLDED.includes(name)) throw new Error(`plan.${name} was folded into the code (review item 6): it is always on`);
+    if (DELETED_ON.includes(name)) throw new Error(`plan.${name} was deleted 2026-11-16 (ai-threat-delete): its off path is what is left`);
+    if (DELETED.includes(name)) throw new Error(`plan.${name} was deleted (audit Step 3, Step 4 Stage C7): only the path it shipped with is left`);
+    throw new Error(`no plan switch named ${name}`);
+  }
+  const v: unknown = tuning.plan[name as keyof typeof tuning.plan];
+  if (part === undefined || (typeof v === 'object' && v !== null && part in v)) return;
+  if (DELETED_PARTS.includes(`${name}.${part}`)) throw new Error(`plan.${name}.${part} was deleted: only the path it shipped with is left`);
+  throw new Error(`no plan switch named ${name}.${part}`);
 }
 
-/** The plan with `keys` switched off (a key written +name turns it on). */
+/** A switch key (no + or side) checked and split: name, or name.part; three parts throw (red team R10). */
+function switchKey(key: string): [string, string | undefined] {
+  const parts = key.split('.');
+  if (parts.length > 2) throw new Error(`no plan switch named ${key}`);
+  checkSwitch(parts[0], parts[1]);
+  return [parts[0], parts[1]];
+}
+
+/** The plan with `keys` switched off (a key written +name turns it on). A bare object switch's name sets every part (red
+ *  team R8: `+runnerDebts` once wrote `true` over the object, so every part read undefined: off). */
 export function planWith(plan: typeof tuning.plan, keys: string[]): typeof tuning.plan {
   const out = { ...plan } as Record<string, unknown>;
   for (const key of keys) {
     const on = key.startsWith('+');
-    const [name, part] = key.replace(/^\+/, '').split('.');
-    checkSwitch(name);
-    if (part) out[name] = { ...(out[name] as object), [part]: on };
-    else out[name] = on;
+    const [name, part] = switchKey(key.replace(/^\+/, ''));
+    const v = out[name];
+    if (part) out[name] = { ...(v as object), [part]: on };
+    else out[name] = typeof v === 'object' && v !== null ? Object.fromEntries(Object.keys(v).map(k => [k, on])) : on;
   }
   return out as typeof tuning.plan;
 }
@@ -501,7 +519,7 @@ export function applyPlanOff(list: string) {
     }
     const side = m[1] as SideCode;
     const name = m[2];
-    checkSwitch(name.replace(/^\+/, ''));
+    switchKey(name.replace(/^\+/, ''));
     sideOff[side] = name.startsWith('+') ? sideOff[side].filter(k => k !== name.slice(1)) : [...sideOff[side], name];
   }
 }

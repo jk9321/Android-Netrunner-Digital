@@ -1160,24 +1160,73 @@ function stealWorth(state: GameState, points: number, deny: number): number {
   return runner + deny * corp;
 }
 
+/** One steal of a set (stealSet): the card, whether it wins, its worth (stealWorth, or the winning one's marginal worth) and its net through the steal's owner (accessSteal). */
+export interface StealStep { card: CardInstance; wins: boolean; worth: number; net: number }
+/** A steal set's answer: `taken` the points, `purse` and `grip` what its steps leave, `value` the nets' sum. */
+export interface StealSet { won: boolean; taken: number; steps: StealStep[]; purse: BreachPurse; grip: number; flatlined: boolean; value: number }
+/** Known agendas stealSet searches the orders of (5: 326 ordered picks); over it, the caller's order only. */
+const STEAL_SET_SEARCH = 5;
+
 /**
- * R-209: steals of one breach as a set, in the order taken: each at its marginal worth (the set's worth with it less without
- * it), so the steal that reaches 7 carries the game less what the set before it was worth; the ones after it are never
- * taken (the game ended at that checkpoint, 10.3.1c): `taken` counts the steals priced. A set that never reaches 7 is each steal's own stealWorth, as before.
+ * R-209, R-D cp fix B (audit AI-RD2B-ARCHIVES-WIN-SET; red team R5, R6): the one owner of the steals of one breach as a set,
+ * read by Archives (serverWorth) and by the Corp's certainWin. Each step reads the tax on the purse and the grip the steps
+ * before it left (1.16.10: the additional costs paid to steal; 10.4.4: "when stolen" damage past the grip flatlines before
+ * the next access). The steal that reaches 7 wins (10.3.1c) before its own damage resolves (10.3.1a), at its marginal worth
+ * (the game less the set before it); no step after it is taken. `won`: SOME order wins (7.3.2: the Runner picks the order;
+ * 1.16.10a: it may decline a payable cost), searched depth-first from the caller's order (M4) for up to STEAL_SET_SEARCH
+ * cards. With no win, the caller's order: each step taken if forced (1.17.3d) or worth its tax and damage (accessSteal's
+ * decline), up to and with a flatline. `from`: points already taken this breach. No purse: the Runner's board (accessCredits).
  */
-export function setSteals(state: GameState, points: number[], deny: number): { worths: number[]; won: boolean; taken: number } {
-  const worths: number[] = [];
-  let taken = 0;
+export function stealSet(state: GameState, serverId: string, cards: CardInstance[], purse0: BreachPurse | undefined, grip0: number, from = 0): StealSet {
+  const purse: BreachPurse = purse0 ?? { pool: accessCredits(state, serverId).left, runOnly: 0, fund: 0, clicks: accessClicks(state, serverId), keptRates: [] };
+  const points = (c: CardInstance) => cardDef(c).agenda_points ?? 1;
+  const pay = (at: BreachPurse, c: CardInstance): BreachPurse => {
+    const cost = stealCost(state, c);
+    const { after } = purseSpend(at, cost.credits);
+    return { ...after, clicks: after.clicks - cost.clicks };
+  };
+  // The fact: an order that wins (the cards taken in it), else null
+  const search = (taken: number, at: BreachPurse, grip: number, left: CardInstance[], path: CardInstance[]): CardInstance[] | null => {
+    const tried = new Set<string>(); // a card like one tried at this step is the same branch
+    for (let i = 0; i < left.length; i++) {
+      const c = left[i];
+      if (tried.has(c.cardCode) || !tried.add(c.cardCode) || stealTax(state, serverId, c, at) === null) continue;
+      if (stealWins(state, taken + points(c))) return [...path, c];
+      const d = stealDamage(c.cardCode);
+      if (d > grip) continue;
+      const won = search(taken + points(c), pay(at, c), grip - d, [...left.slice(0, i), ...left.slice(i + 1)], [...path, c]);
+      if (won) return won;
+    }
+    return null;
+  };
+  const winning = cards.length <= STEAL_SET_SEARCH && !stealWins(state, from) ? search(from, purse, grip0, cards, []) : null;
+  // The price, along the winning order (each step taken) or the caller's
+  const steps: StealStep[] = [];
+  let at = purse;
+  let grip = grip0;
+  let taken = from;
   let before = 0;
-  for (const p of points) {
+  let flatlined = false;
+  for (const c of winning ?? cards) {
     if (stealWins(state, taken)) break;
+    const tax = stealTax(state, serverId, c, at);
+    if (tax === null) continue;
+    const p = points(c);
+    const wins = stealWins(state, taken + p);
+    const d = wins ? 0 : stealDamage(c.cardCode);
+    const worth = wins ? stealWinWorth(state, 'runner') - before : stealWorth(state, p, 0);
+    const { net } = accessSteal(state, serverId, c, worth, knownStealHit(state, c.cardCode, grip), at, wins);
+    const cost = stealCost(state, c);
+    if (!winning && !wins && net <= 0 && (cost.clicks || cost.credits)) continue; // declined (1.16.10a)
+    steps.push({ card: c, wins, worth, net });
+    // 10.4.4: a forced steal's damage past the grip flatlines (its net carries it: damageWorth's flatlineWorth); no step after
+    if (d > grip) { flatlined = true; break; }
     taken += p;
-    if (stealWins(state, taken)) { worths.push(stealWinWorth(state, 'runner') - before); continue; }
-    const w = stealWorth(state, p, deny);
-    worths.push(w);
-    before += w;
+    before += worth;
+    at = pay(at, c);
+    grip -= d;
   }
-  return { worths, won: stealWins(state, taken), taken: worths.length };
+  return { won: stealWins(state, taken), taken: taken - from, steps, purse: at, grip, flatlined, value: steps.reduce((n, x) => n + x.net, 0) };
 }
 
 /** Chance an unseen card in a remote's root is an agenda (Jeff: higher the more the Corp has put into the server). */
@@ -1708,25 +1757,18 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
     // B4a 7(c): a facedown card the Runner surely knows is what it is (a known agenda a sure steal), the rest unseen
     const known = certainInArchives(state).map(([code, n]) => ({ n, def: getCardDefinition(code), c: { instanceId: '', cardCode: code } as CardInstance }));
     const unseen = state.corp.archives.faceDown.length - known.reduce((n, k) => n + k.n, 0);
-    // R-209: the agendas it surely steals here are one set (Archives is accessed whole, 7.3.2). Where the set reaches 7
-    // (10.3.1c) each is priced at its marginal worth in the breach's order (setSteals), through the steal's owner as a
-    // winning steal (its additional cost paid at no price, no 'when stolen' damage: M2, S2), and the unseen ones add
-    // nothing; a set short of 7 is priced as before, each through the steal's owner (R-D 2a)
+    // R-209, R-D cp fix B: the agendas it surely steals here are one set (Archives is accessed whole, 7.3.2), priced by the
+    // set's owner (stealSet): each step on the purse and grip the steps before it left; where some order reaches 7
+    // (10.3.1c) the unseen ones add nothing, else they add their odds as before
     const knownAgendas = known.filter(k => k.def.type_code === 'agenda');
-    // M4: the Runner takes them in any order (7.3.2); the cheapest additional costs first, then the most points
+    // M4: the order stealSet tries first: the cheapest additional costs first, then the most points (an unpayable one last)
     const sureCards = [...faceUp, ...knownAgendas.flatMap(k => Array<CardInstance>(k.n).fill(k.c))]
-      .map(c => ({ c, tax: stealTax(state, serverId, c, purse) }))
-      .filter(x => x.tax !== null)
-      .sort((x, y) => x.tax! - y.tax! || (cardDef(y.c).agenda_points ?? 1) - (cardDef(x.c).agenda_points ?? 1))
+      .map(c => ({ c, tax: stealTax(state, serverId, c, purse) ?? Infinity }))
+      .sort((x, y) => x.tax - y.tax || (cardDef(y.c).agenda_points ?? 1) - (cardDef(x.c).agenda_points ?? 1))
       .map(x => x.c);
-    const steals = setSteals(state, sureCards.map(c => cardDef(c).agenda_points ?? 1), 0);
-    miss = steals.won ? 0 : (1 - Math.min(1, odds * chosen * fw)) ** Math.min(3, unseen);
-    const own = (c: CardInstance, worth: number, wins: boolean) => accessSteal(state, serverId, c, worth, knownStealHit(state, c.cardCode, grip), purse, wins).net;
-    if (steals.won) value = steals.worths.slice(0, steals.taken).reduce((n, w, i) => n + own(sureCards[i], w, true), 0);
-    else {
-      const sure = knownAgendas.reduce((n, k) => n + k.n * own(k.c, stealWorth(state, k.def.agenda_points ?? 1, 0), false), 0);
-      value = faceUp.reduce((n, c) => n + own(c, stealWorth(state, cardDef(c).agenda_points ?? 1, 0), false), 0) + sure + Math.min(3, unseen) * odds * chosen * unseenSteal(state, serverId, 0, purse, grip);
-    }
+    const set = stealSet(state, serverId, sureCards, purse, grip);
+    miss = set.won ? 0 : (1 - Math.min(1, odds * chosen * fw)) ** Math.min(3, unseen);
+    value = set.value + (set.won ? 0 : Math.min(3, unseen) * odds * chosen * unseenSteal(state, serverId, 0, purse, grip));
   }
   if (repeat > 0 && server.isRemote) return 0;
   // untangle U5 V1 (M1): the not-wary flat 1/3 read the pool's trap odds too (no call in play reached it); `wary` goes

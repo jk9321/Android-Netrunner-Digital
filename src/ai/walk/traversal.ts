@@ -135,12 +135,8 @@ export interface SearchTarget {
    * (walk/stoppers.ts serverStoppers, the Runner's gathering only: the Corp's own reading has none, co-read E2). Absent: none.
    */
   stoppers?: WalkStopper[];
-  /**
-   * R-D 2e (C1, ruled 08:17Z; red team C1-a): after a stopper's end the Runner may run this target again, once: set only
-   * for a plain run (no run card's facts, no lock, no first-ice or first-end use), since the rerun is a new run (5.2.7f)
-   * and the question's run-scoped facts are not its.
-   */
-  rerun?: boolean;
+  /** R-D cp fix E: the run's rez tax on a known ice (Tread Lightly; in SearchIce.rezCost), not paid on the rerun (a new run). */
+  rezTax?: number;
 }
 
 /**
@@ -575,6 +571,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
 
   /** The first-ice uses of the run under way: the turn-start run's (R-33a), else the board's ('thisRun'). */
   private firstUses(ws: S): WalkBoard['firstIce'] {
+    if (ws.reran) return undefined; // R-D cp fix E: the rerun is a new run (5.2.7f), with none of the first run's
     return ws.startRun ? this.board.turnStart : this.board.firstIce;
   }
 
@@ -790,7 +787,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
         if (u.card && (gone.has(u.card) || (u.ice && (ws.trashed.includes(u.card) || !(u.rezzed || ws.up.includes(u.card)))))) return;
         // An ice the use trashes is gone for the rest of the turn (`trashed`, as an ice that trashed itself)
         const trashed = u.card && u.ice ? [...ws.trashed, u.card].sort() : ws.trashed;
-        const w: S = { ...ws, corp: ws.corp - s.credits, tags: ws.tags - s.tags, trashed, stop: [...used, `${si}.${ui}`].sort(), reopen: !!this.targets[j].rerun && !ws.reran };
+        const w: S = { ...ws, corp: ws.corp - s.credits, tags: ws.tags - s.tags, trashed, stop: [...used, `${si}.${ui}`].sort(), reopen: !ws.reran };
         const v0 = this.ended(w, j, x => this.stops({ ...x, reopen: false }, j, window, next));
         const v = this.st ? this.r.step!({ kind: 'corp', what: 'stop', ice: s.id, choice: u.card ?? 'end' }, v0) : v0;
         end = end === undefined ? v : this.r.corp(end, v);
@@ -808,7 +805,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
    */
   private arrive(ws: S, j: number): V {
     const r = this.targets[j].redirect;
-    if (!r || ws.dest !== undefined) return this.atServer(ws, j, 0);
+    if (!r || ws.dest !== undefined || ws.reran) return this.atServer(ws, j, 0);
     const go = (w: S, server: string | null): V => {
       const v = this.atServer(server === null ? w : { ...w, dest: server }, j, 0);
       return this.st && !r.forced ? this.r.step!({ kind: 'redirect', server }, v) : v;
@@ -921,7 +918,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * choice, Saci's pay, the rez-time facts; the Corp's S path is left as it was (its lines unchanged).
    */
   private corpMayRez(ws: S, ice: SearchIce, next: (w: S) => V, at: Step): V {
-    const paid = ws.corp - ice.rezCost;
+    const paid = ws.corp - ice.rezCost + (ws.reran ? this.targets[at.j].rezTax ?? 0 : 0);
     if (paid < 0) return next(ws);
     const pays = (w: S) => ice.rezPays.reduce((n, [i, c]) => (w.gone.includes(i) ? n : n + c), 0);
     const rez = this.liability({ ...ws, corp: paid, up: [...ws.up, ice.id].sort(), moved: true }, ice, w => this.r.gain(w, pays(w), x => this.rezzed(x, ice, next, at)));

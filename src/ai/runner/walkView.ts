@@ -174,19 +174,6 @@ export function beginCard(state: GameState): string | undefined {
   return CARDS[open.source.cardCode]?.holdFacts?.firstRunTrashForCost ? open.source.instanceId : undefined;
 }
 
-/** RunOptions that are not a run card's facts (the planner's switches): any other set makes the run not plain. */
-const NOT_RUN_FACTS = new Set<keyof RunOptions>(['noStoppers', 'wary', 'memory']);
-
-/**
- * R-D 2e (C1, red team C1-a): a run with nothing of its own that a new run would not have: no run card's facts in the
- * options (a bonus, riders, a breach elsewhere or none, a rez tax, a derez, a first-ice bypass, Shred's first end), no
- * pool lock, no first-ice uses on the board (S-Dobrado, Alarm Clock) and no first end.
- */
-function plainRun(options: RunOptions, locked: boolean, board: WalkBoard): boolean {
-  if (locked || board.firstIce || board.firstEnd) return false;
-  return (Object.keys(options) as (keyof RunOptions)[]).every(k => NOT_RUN_FACTS.has(k) || options[k] === undefined || options[k] === false || options[k] === 0);
-}
-
 /** R-211 (R-D 2c-2 commit 2): the open prompt is a redirect's (its source's RunFacts.redirect) on its server, before the approach. */
 export function redirectPrompt(state: GameState): boolean {
   const run = state.activeRun;
@@ -261,7 +248,9 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   const tax = planning ? (options.rezTax ?? 0) : 0;
   const asMet = (w: WalkIce, i: number): SearchIce => searchIce({ ...w, ...(fits ? { fits: fits[i] } : {}), ...(w.rezzed ? {} : { corpMay: true, rezCost: w.rezCost + tax }) });
   const redirect = redirectOf(state, server, options, entry);
-  const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? asMet(w, i) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}), ...(redirect ? { redirect } : {}) };
+  // R-D cp fix E: the run's rez tax (Tread Lightly), in each known ice's rezCost (added above, or the engine's in a run under
+  // way), which the rerun after a stopper's end, a new run (5.2.7f), does not pay
+  const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? asMet(w, i) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}), ...(redirect ? { redirect } : {}), ...(options.rezTax ? { rezTax: options.rezTax } : {}) };
   // R-D 2e (brief rd-2e-stoppers.md rev 1): the Corp's run stoppers at the server, each card lost at the Runner's worth of
   // it (V11, corpCardValue's `left`; the owner of 2g's installed trash) and an HQ card at the Corp's card in hand now. Not
   // for the Corp's rez model's port (co-read E1, RunOptions.noStoppers: rezLine): its stop decision is corp/rez.ts's
@@ -270,8 +259,6 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
     if (stoppers.length) {
       target.stoppers = stoppers;
       runFire('stopper');
-      // C1 (red team C1-a): the rerun after a stopper's end is a plain new run, so only a plain run's question has it
-      if (plainRun(options, planning ? !!options.poolLocked : runFlagOf(state.activeRun, RunFlag.poolLocked) > 0, board)) target.rerun = true;
     }
   }
   const run = state.activeRun;

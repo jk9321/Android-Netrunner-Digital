@@ -5,7 +5,7 @@ import { answerPrompt, simulate } from '../src/ai/prompts';
 import { digValue, evaluate } from '../src/ai/evaluate';
 import { CARDS } from '../src/ai/cards';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
-import { planWith, tuning } from '../src/ai/synergy';
+import { applyPlanOff, planWith, sideOff, tuning } from '../src/ai/synergy';
 import { answer, installProgramForTest, newGame, newGameAtSetup, startRunnerTurn } from './helpers';
 
 /**
@@ -102,5 +102,58 @@ describe('R-C1 CP2 O rev 1c: the Runner debt switches', () => {
     const corp = newGameAtSetup(20);
     const corpPick = (st: GameState) => answerPrompt(st, 'corp');
     expect(off('mulliganRule', () => corpPick(structuredClone(corp)))).toEqual(corpPick(structuredClone(corp)));
+  });
+});
+
+/**
+ * R-D cp fix C (tracker F162 and F194; red team adversarial/2026-12-03-rd-cp-fix R8, R10): a plan switch part must be one of
+ * its object switch's own keys, on every path (planWith, and applyPlanOff's side lists); a bare object switch sets every part.
+ */
+describe('plan switch parts are checked', () => {
+  const partOf = (p: typeof tuning.plan, name: string, part: string): unknown => (p as unknown as Record<string, Record<string, unknown>>)[name][part];
+  const OBJECTS = Object.entries(tuning.plan).filter(([, v]) => typeof v === 'object' && v !== null) as [string, Record<string, unknown>][];
+
+  it('a deleted part throws "deleted", and a part that never was throws "no plan switch"', () => {
+    expect(() => planWith(tuning.plan, ['runnerDebts.taoFloor'])).toThrow(/runnerDebts\.taoFloor was deleted/);
+    expect(() => planWith(tuning.plan, ['corpDebts.moneystep'])).toThrow('no plan switch named corpDebts.moneystep');
+    expect(() => planWith(tuning.plan, ['+oracle.gripp'])).toThrow('no plan switch named oracle.gripp');
+    // a part on a boolean switch, and a key of three parts (R10)
+    expect(() => planWith(tuning.plan, ['bypass.x'])).toThrow('no plan switch named bypass.x');
+    expect(() => planWith(tuning.plan, ['turnPlanner.corp.x'])).toThrow('no plan switch named turnPlanner.corp.x');
+  });
+
+  it('every real part of every object switch still goes through, on and off', () => {
+    expect(OBJECTS.map(([k]) => k).sort()).toEqual(['clickByPlay', 'corpDebts', 'handByCard', 'oracle', 'runnerDebts', 'turnPlanner']);
+    for (const [name, parts] of OBJECTS)
+      for (const part of Object.keys(parts)) {
+        expect(partOf(planWith(tuning.plan, [`${name}.${part}`]), name, part), `${name}.${part}`).toBe(false);
+        expect(partOf(planWith(tuning.plan, [`+${name}.${part}`]), name, part), `+${name}.${part}`).toBe(true);
+      }
+    expect(planWith(tuning.plan, ['+oracle.grip']).oracle.grip).toBe(true);
+  });
+
+  it('a bare object switch sets every part: +name all on, name all off (R8)', () => {
+    for (const name of ['runnerDebts', 'corpDebts', 'oracle'] as const) {
+      const on = planWith(tuning.plan, [`+${name}`])[name] as Record<string, boolean>;
+      const off = planWith(tuning.plan, [name])[name] as Record<string, boolean>;
+      expect(Object.keys(on).sort(), name).toEqual(Object.keys(tuning.plan[name]).sort());
+      expect(Object.values(on).every(v => v === true), `+${name}`).toBe(true);
+      expect(Object.values(off).every(v => v === false), name).toBe(true);
+    }
+  });
+
+  it('the side path checks the part too (R8): a real part goes through, a deleted one throws', () => {
+    const before = [...sideOff.runner];
+    try {
+      applyPlanOff('runner:runnerDebts.tag');
+      expect(sideOff.runner).toContain('runnerDebts.tag');
+      applyPlanOff('runner:+runnerDebts.tag');
+      expect(sideOff.runner).not.toContain('runnerDebts.tag');
+      applyPlanOff('runner:+oracle.grip');
+      expect(() => applyPlanOff('runner:runnerDebts.taoFloor')).toThrow(/was deleted/);
+      expect(() => applyPlanOff('corp:corpDebts.moneystep')).toThrow('no plan switch named corpDebts.moneystep');
+    } finally {
+      sideOff.runner.splice(0, sideOff.runner.length, ...before);
+    }
   });
 });
