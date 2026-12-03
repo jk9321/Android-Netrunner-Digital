@@ -5,7 +5,7 @@
  * attacked server: End the run.") on the rez model's end board, at the approach to the server (6.9.4g: the Corp's last
  * paid-ability window before the breach), and LEO's end final only where the Runner can't get back in this turn (rev 1
  * C1). Rules: 6.9.2b (the Corp rezzes approached ice), 6.9.2c (unrezzed ice is passed), 6.5.8a (a bypassed ice's
- * subroutines never resolve), 10.3.1c (7 points wins).
+ * subroutines never resolve), 10.3.1c (7 points wins). Item 2 (F196): score-now's lines (winNow.ts bestScoreLine).
  * Boards: the hunt's states, played by the Normal agents (GameRunner) with the saved Runner memory.
  */
 import { readFileSync } from 'node:fs';
@@ -108,5 +108,21 @@ describe('F195: LEO on the rez model\'s end board, final only where the server h
     expect(leoUses(b).length).toBe(1);
     expect(title(b, (leoUses(b)[0] as { cardInstanceId: string }).cardInstanceId)).toBe('LEO Construction: Labor Solutions');
     expect(STOPPER_POLICY[0].cost).toBe('trashBioroid');
+  });
+});
+
+describe('F196: score-now drops a line that leaves a newly installed winning agenda in a server that does not hold', () => {
+  // c827 T11 (Runner on 5): the score-now line installed Sacrifice Zone Expansion (2) in a new iceless remote, advanced
+  // it and Off the Books, and scored; the Runner stole the 2-pointer and won (10.3.1c). With the drop rule the whole turn
+  // puts no agenda in a remote that has no ice
+  it('c827 T11: no agenda goes into an iceless remote this turn', { timeout: 120_000 }, () => {
+    const f = hunt('c827-T11');
+    const s = structuredClone(f.state);
+    const { corp, runner } = agents(f);
+    const g = new GameRunner(s, { corp: corp as never, runner: runner as never });
+    for (let i = 0; i < 200 && g.state.activePlayer === 'corp' && g.state.turnNumber === s.turnNumber && !g.state.winner; i++) if (!g.step()) break;
+    const naked = Object.values(g.state.corp.servers).filter(v => v.isRemote && v.ice.length === 0 && v.root.some(c => cardDef(c).type_code === 'agenda'));
+    expect(naked.map(v => v.id)).toEqual([]);
+    expect(g.state.corp.score).toBeGreaterThan(s.corp.score); // Off the Books still scored
   });
 });
