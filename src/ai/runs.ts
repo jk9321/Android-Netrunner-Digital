@@ -1,4 +1,4 @@
-import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript } from '../core';
+import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript, locateCorpCard } from '../core';
 import type { PromptChoice } from '../core/types/prompts';
 import {
   boostCostOf,
@@ -20,8 +20,8 @@ import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes } from './hiddenPool';
 import { corpCardValue, hiddenCardOdds, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, runnerEffect, stealDamage } from './effectValues';
-import { clickPrice } from './handValues';
-import { clickRate, creditNeed, creditSlide, memo, pointValue, stealWinWorth, stealWins } from './valueModel';
+import { clickPrice, heldWorth } from './handValues';
+import { cardRate, clickRate, creditNeed, creditSlide, memo, pointValue, stealWinWorth, stealWins } from './valueModel';
 import { plan } from './pricing';
 import { actingSide } from './synergy';
 import { CARDS, breachAccessOf } from './cards';
@@ -1587,11 +1587,28 @@ function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string)
 }
 
 /**
+ * R-D 2g (brief rd-2g-uninstalled-trash.md rev 1, R-225): the Corp's loss when the Runner trashes this accessed card, read
+ * from the owner of the zone the card is in (where it is, not the run's server: an Archives run can breach R&D). Installed:
+ * its installed worth as left (V11, corpCardValue). In HQ: a hand card (V3's card input heldWorth, this card only: the rest
+ * of the hand is a guess and the hand's limit and core terms belong to a side's own hand). In R&D: it would be drawn and
+ * held, and the Corp draws the next card in its place on a later turn (V3 less V4, cardRate; under plan.oracle.rd, a
+ * measurement switch, the Corp's reply reads R&D's top card, the accessed card itself, so it prices about 0). The deciding
+ * Runner reads both on its dealt view (runner/prompt.ts honestPromptView). Rule 7.1.5b: no card in Archives can be trashed.
+ */
+function trashedWorth(state: GameState, card: CardInstance): number {
+  const zone = locateCorpCard(state, card.instanceId)?.zone;
+  if (zone !== state.corp.hq && zone !== state.corp.rd) return corpCardValue(card, state, 'runner', true);
+  fire('zone');
+  const held = heldWorth(state, card, 'corp');
+  return zone === state.corp.hq ? held : Math.max(0, held - cardRate(state, 'corp', 'later'));
+}
+
+/**
  * trashNet on the walk's purse (R-C1 W2 Rev 1 S2): the net, never below 0, and the purse the trash leaves; undefined where
  * the engine offers no trash or the purse can't pay it. V3 (Rev 1 S3): only the part of the cost that is not the fund's is
  * priced on the slide (purseSpend). V3 (Rev 1 S2): the tag after the trash is priced at the access's clicks (accessTag).
  * R-D 2a (brief rd-2a-trash-steal-tax.md rev 1; was purseTrash): the one owner of a trash at an access, read by the walk
- * (purseTrashes) and by the access decision (accessAnswer).
+ * (purseTrashes) and by the access decision (accessAnswer). R-D 2g: the card's worth by its zone (trashedWorth).
  */
 export function accessTrash(state: GameState, card: CardInstance, at: BreachPurse): { net: number; after: BreachPurse } | undefined {
   const cost = trashCost(state, card);
@@ -1600,7 +1617,7 @@ export function accessTrash(state: GameState, card: CardInstance, at: BreachPurs
   if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return undefined;
   fire('trash');
   const { slide, cards, after } = purseSpend(at, cost, only);
-  const net = corpCardValue(card, state, 'runner', true) - creditCost(state, slide) - cards;
+  const net = trashedWorth(state, card) - creditCost(state, slide) - cards;
   const hit = runFactsOf(card.cardCode)?.trashedByRunner;
   if (!hit || (hit.rezzed && !card.isRezzed) || !meets(state, hit.when)) return { net: Math.max(0, net), after };
   return { net: Math.max(0, net - hit.tags * accessTag(state, at, after.pool)), after };
@@ -1816,9 +1833,9 @@ export function serverValueWin(state: GameState, serverId: string, extraAccesses
   return { value, win: out.win };
 }
 
-/** R-D 2a's lockstep (scripts/runner-rework/rd2a/lockstep.ts): what fired in one decision; counted only while a script turns it on. R-D 2g's (rd2g/lockstep.ts): `instead`, an access answer on a run that breaches another server (c0). */
-export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0, unseen: 0, instead: 0 };
-const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'unseen' | 'instead') => void (accessFires.on && accessFires[k]++);
+/** R-D 2a's lockstep (scripts/runner-rework/rd2a/lockstep.ts): what fired in one decision; counted only while a script turns it on. R-D 2g's (rd2g/lockstep.ts): `instead`, an access answer on a run that breaches another server (c0); `zone`, an accessed HQ or R&D card's trash priced by its zone (trashedWorth). */
+export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0, unseen: 0, instead: 0, zone: 0 };
+const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'unseen' | 'instead' | 'zone') => void (accessFires.on && accessFires[k]++);
 
 /**
  * R-D 2a commit 2 (brief rd-2a-trash-steal-tax.md rev 1, "The decision"; R-188, R-153): the Runner's answer at an access,
