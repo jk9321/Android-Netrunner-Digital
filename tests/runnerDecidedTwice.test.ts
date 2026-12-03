@@ -5,6 +5,7 @@ import { deckGameSetup } from '../src/data/decks';
 import { createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
+import { abilityUsedKey } from '../src/core/engine/actions/ability';
 
 /**
  * Issues #58 and #59 (Jeff's saved games, tests/fixtures/runner-facts/issues/): a run priced for something the decision
@@ -133,7 +134,15 @@ describe('issue #59: a run priced past two bioroids by more clicks than are left
   // remote-4), so the twin makes the run on remote-1 itself and pins what #59 is about: priced past both bioroids with the
   // clicks there, the Runner breaks both and gets in, and does not jack out
   it('#59 twin: with the clicks the price assumes and the Manegarm known, the Runner on remote-1 breaks both bioroids and gets in', { timeout: 60_000 }, () => {
-    const runs = remoteRuns(59, 7, twin(true), true);
+    // R-D 2e: LEO Construction's end (trash a rezzed bioroid protecting the server: end the run, once per turn) is the
+    // Corp's choice in the Runner's walk now; unused, it keeps the Runner out of remote-1 (the Runner breaks Bumi's sub to
+    // pass it, then jacks out). The twin spends it this turn (its turn flag, as the engine sets it) to keep pinning #59's
+    // clicks; LEO itself is pinned in tests/rd2eStoppers.test.ts
+    const leoSpent = (s: GameState) => {
+      twin(true)(s);
+      s.turnFlags = { ...s.turnFlags, [abilityUsedKey(s.corp.identity.instanceId, 0)]: 1 };
+    };
+    const runs = remoteRuns(59, 7, leoSpent, true);
     expect(runs.length).toBeGreaterThan(0);
     expect(runs.some(r => r.breaks > 0 && r.ended === 'successful')).toBe(true);
     expect(runs.some(r => r.ended === 'jackedOut')).toBe(false);

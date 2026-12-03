@@ -46,6 +46,12 @@ export interface CorpEffectContext {
 export interface HoldFacts {
   /** When the Runner's turn begins (rule 5.7.1): counters it places on itself, then a derez of its host ice once it holds this many (Tranquilizer). */
   runnerTurnStart?: { counters: { kind: CounterType; n: number }; derezHostAt?: number };
+  /**
+   * R-33a (R-D 2d item 1): when the Runner's turn begins (5.7.1d), it may run this server, at no click and before any
+   * action (5.7.1f; Alarm Clock: "When your turn begins, you may run HQ"). The run's first-ice uses are the card's
+   * `runFacts.firstIce`. Read by the Corp's next-turn walk only (corp/hold.ts turnStartOf).
+   */
+  turnStartRun?: { server: string };
   /** When a turn ends: this ice derezzes itself (Lycian Multi-Munition). */
   turnEndDerezSelf?: true;
   /**
@@ -186,6 +192,22 @@ export interface RunFacts {
   trashedByRunner?: { tags: number; when?: BoardWhen; rezzed?: true };
   hostileNotTrap?: true; // an ambush/hostile asset that does nothing accessed or left (Idiosyncresis; isTrap)
   playsAfterSuccessfulRuns?: string[]; // an event playable only after successful runs on these this turn (Chain Reaction)
+  /** R-211 (R-D 2c-2): the run this card makes is redirected at the approach (RedirectFacts). */
+  redirect?: RedirectFacts;
+}
+
+/**
+ * R-211 (R-D 2c-2): "When you would approach `at` (after passing all ice), instead change the attacked server to one of `to`
+ * and approach that server" (rules 6.1.2b and d: the attacked server changes directly, the timing step does not; 6.9.4g:
+ * the new server's approach conditions are met; 9.9, a replacement). `forced`: no choice (Maintenance Access); else the
+ * Runner may stay or pay `stealth` credits from stealth cards for one of `to` (Baker). The Corp has no choice in either. Its
+ * reader is the walk's redirect node (walk/traversal.ts arrive), through RunOptions.redirect (runEventOptions).
+ */
+export interface RedirectFacts {
+  at: string;
+  to: string[];
+  forced: boolean;
+  stealth?: number;
 }
 
 /**
@@ -298,8 +320,8 @@ export interface CardAI {
  * approach, 6.9.4g). Facts only, as the card's text states them: no worth, no function, and never a gate (legality is
  * the engine's `canUse`). The Corp's run stoppers (corp/rez.ts runStopper) read `cost` and `effect` through one policy
  * keyed by the cost; a new stopper in a new set adds an entry here, not a branch there (RULE-SET-RUN-STOPPERS). The
- * cost is what a later stop/let-in compare must price (tracker F171); the Runner's walk does not read Corp stoppers
- * yet (V4's `corpMay`), and this entry is where that reading would come from.
+ * cost is what a later stop/let-in compare must price (tracker F171). R-D 2e: the Runner's walk reads the `endRun` ones
+ * (walk/stoppers.ts serverStoppers, gathered by runner/walkView.ts) as the Corp's choice at the server.
  */
 export interface StopperFacts {
   cost: StopperCost;

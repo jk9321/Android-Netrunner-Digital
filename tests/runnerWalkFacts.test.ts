@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { createCardInstance, executeAction, getLegalActions, type GameAction, type GameState } from '../src/core';
 import { readFileSync } from 'node:fs';
 import { addCounters } from '../src/core/engine/cardEffects';
+import { abilityUsedKey } from '../src/core/engine/actions/ability';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { serverValue } from '../src/ai/runs';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
@@ -318,6 +319,9 @@ describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-
 
   it("Brân 1.0 on the remote (deal 1141): at the encounter's start Rising Tide breaks all three; after its three boosts it still does (no Botulus counter)", () => {
     const b = boards('reask-1141-bran.json');
+    // R-D 2e: the Corp is LEO Construction, its end unused (trash Brân 1.0: end the run); the walk would read the run as
+    // ended at the server and break nothing. Spent here (its turn flag), so the pin keeps reading the re-ask class
+    for (const k of ['0', '3']) b[k].turnFlags = { ...b[k].turnFlags, [abilityUsedKey(b[k].corp.identity.instanceId, 0)]: 1 };
     expect(b['3'].runner.credits).toBe(b['0'].runner.credits - 3);
     expect(first(b['0'], 'remote-5')).toEqual({ broken: [0, 1, 2], botulus: 0, clicks: 0, plan: '3' });
     expect(first(b['3'], 'remote-5')).toEqual({ broken: [0, 1, 2], botulus: 0, clicks: 0, plan: '3' });

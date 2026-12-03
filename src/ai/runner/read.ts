@@ -5,6 +5,7 @@ import { NOTHING, runClick, type RunOptions } from '../runs';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
 import { rezzedOn } from './walkWorth';
+import type { WalkStopper } from '../walk/traversal';
 
 /**
  * R-C1 W2 commit 2 (brief rc1-w2-readers-move.md, 4.3 readers 1, 4 and 5; Rev 1 S5, S6, S8, M2, M10): the Runner's run
@@ -91,18 +92,6 @@ export function rankRunRows(state: GameState, asks: RunAsk[]): RunRow[] {
 }
 
 /**
- * Reader 6 (Tāo Salonga's swap, brief 4.3 reader 6): what the Runner pays to get into `server`, read from reader 1's line:
- * its spends on the end board without the breach (the money, the clicks, the damage, the tags, the counters, the cards
- * lost, the labels and the outside price: the line's worth less its breach). A best line that does not get in (a
- * jack-out, the run ended, refused) pays `stop`: today's per-ice cap (iceValues.ts iceStop) for each ice on the server.
- */
-export function entryCost(state: GameState, server: string, options: RunOptions, stop: number): number {
-  const a = runLine(state, server, options);
-  if (a.refused || !a.reaches || !a.parts) return stop * (state.corp.servers[server]?.ice.length ?? 0);
-  return Math.max(0, a.parts.breach - a.worth);
-}
-
-/**
  * CP1 fix round F3 (audit AI-W2-OUTCOME-HOSTED-FREE; ruling 2026-11-30 10:22Z): the credits the line spent from cards come
  * off the cards that held them. R-146 (ruling 15:10Z): which cards, and in which order, is cardCredits.ts cardTakes' (the
  * engine's order, the one the walk's money part prices), so the board the leaf prices and the worth's card part agree card
@@ -152,7 +141,8 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   // V8 (rev 1, red team S3): the Corp's credits are on the board too (below), priced by the leaf's sideCreditValue.
   // R-D 2b item 6: the worth weights these spends by 1 - win (endWorth); the leaf prices the board's whole spend, so the
   // raw parts are given back, which leaves the win share of the spends free, as in the worth
-  const worth = a.worth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + p.corpMoney;
+  // R-D 2e (red team S3): the Corp's cards a stopper cost it are on the board (stopsOn, below), so their worth is given back
+  const worth = a.worth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + p.corpMoney - p.corpLoss;
   const [programs, hardware, resources] = cards.rig;
   const r = { ...r0, rig: { ...r0.rig, programs, hardware, resources } };
   const was = state.runner;
@@ -172,12 +162,20 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   // The grip: damage takes cards (which ones is chance; the playout keeps the first ones), a bounce adds the card back
   const grip = [...r.grip.slice(0, Math.max(0, r.grip.length - e.damage - e.discard)), ...rig.filter(c => back.has(c.instanceId))];
   // The run's record: a run begun on `onto` has its entry (the engine's, at initiation); a plain run's is added
-  const record = { server, successful: e.kind === 'breach' };
-  const runs = onto.activeRun ? [...onto.runsThisTurn.slice(0, -1), record] : [...onto.runsThisTurn, record];
+  // R-211 (R-D 2c-2): a redirected run's record names the server it changed to (the engine's approachServer does the same).
+  // R-D 2e: a line that ran the server again after a stopper's end (`reran`) made two runs, the first ended (never redirected:
+  // the walk reads no stoppers after a redirect)
+  const record = { server: e.dest ?? server, successful: e.kind === 'breach' };
+  const records = e.reran ? [{ server, successful: false }, record] : [record];
+  const runs = onto.activeRun ? [...onto.runsThisTurn.slice(0, -1), ...records] : [...onto.runsThisTurn, ...records];
   // The clicks: the run's own (taken on `onto` if begun there) and those the line spent after it (from the run's start clicks)
   const clicks = onto.runner.clicks - (onto.activeRun ? 0 : 1) - (a.startClicks - e.clicks);
+  // The Corp's credits and the ice it rezzed on the line; R-D 2e: then the run stoppers it used (stopsOn)
+  const corp0 = { ...onto.corp, credits: onto.corp.credits + (e.corp - state.corp.credits), ...(e.up.length ? { servers: rezzedOn(onto, e.up) } : {}) };
+  const stopped = e.stop?.length ? stopsOn(corp0, onto.turnFlags, a.stoppers!, e.stop) : null;
   const after: GameState = {
     ...onto,
+    ...(stopped ? { turnFlags: stopped.turnFlags } : {}),
     // R-D 2b (rev 1 S1, ruling): a line whose winning steal is certain once it gets in ends the game (10.3.1c): the board
     // is terminal, so the playout's leaf reads evaluate's win and the rest of the turn is not planned on it
     ...(p.sure ? { winner: 'runner' as const, winReason: `Runner scored ${WINNING_SCORE} agenda points!` } : {}),
@@ -186,7 +184,7 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
     runsThisTurn: runs,
     // V8 (rev 1, red team S2): the ice the Corp rezzed on the line stays rezzed for the rest of the turn (its cost is in the
     // Corp's credits): a second run meets it rezzed
-    corp: { ...onto.corp, credits: onto.corp.credits + (e.corp - state.corp.credits), ...(e.up.length ? { servers: rezzedOn(onto, e.up) } : {}) },
+    corp: stopped ? stopped.corp : corp0,
     runner: {
       ...r,
       credits: Math.max(0, r.credits - (was.credits - e.pool)),
@@ -198,4 +196,45 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
     },
   };
   return { worth, after, clicks: (1 - p.win) * p.clicks };
+}
+
+/**
+ * R-D 2e (brief rd-2e-stoppers.md rev 1, red team S3): the Corp's run stoppers the line used (the end board's `stop`,
+ * into the question's `stoppers`) put on the playout's after-board, as the engine leaves it: the once-per-turn flag set
+ * (LEO Construction: a second run reads it spent), a hosted counter spent (The Red Room), the card each use trashes moved
+ * to Archives faceup (LEO's bioroid, Event Horizon; rules 1.13.13 hosted cards aside: none of them hosts), and the HQ cards
+ * trashed (Anoetic Void: the first ones; which ones is the Corp's, hidden: as the playout's grip damage takes the first)
+ * facedown. The Corp's credits (Void) and the Runner's tags (B-1001) came through the walk state already (`corp`, `tags`).
+ */
+function stopsOn(corp: GameState['corp'], flags: GameState['turnFlags'], stoppers: WalkStopper[], stop: string[]): { corp: GameState['corp']; turnFlags: GameState['turnFlags'] } {
+  let turnFlags = flags;
+  let servers = corp.servers;
+  let hq = corp.hq;
+  const archives = { faceUp: [...corp.archives.faceUp], faceDown: [...corp.archives.faceDown] };
+  let identity = corp.identity;
+  const counted = (c: CardInstance, kind: string, n: number): CardInstance => ({ ...c, tokens: { ...c.tokens, [kind]: Math.max(0, (c.tokens?.[kind] ?? 0) - n) } });
+  for (const u of stop) {
+    const [si, ui] = u.split('.').map(Number);
+    const s = stoppers[si];
+    const card = s.uses[ui].card;
+    if (s.flag) turnFlags = { ...turnFlags, [s.flag]: 1 };
+    if (s.counter) {
+      const { kind, n } = s.counter;
+      if (identity.instanceId === s.id) identity = counted(identity, kind, n);
+      else servers = Object.fromEntries(Object.entries(servers).map(([id, sv]) => [id, { ...sv, root: sv.root.map(c => (c.instanceId === s.id ? counted(c, kind, n) : c)) }]));
+    }
+    if (card) {
+      for (const [id, sv] of Object.entries(servers)) {
+        const gone = [...sv.ice, ...sv.root].find(c => c.instanceId === card);
+        if (!gone) continue;
+        servers = { ...servers, [id]: { ...sv, ice: sv.ice.filter(c => c !== gone), root: sv.root.filter(c => c !== gone) } };
+        archives.faceUp.push({ ...gone, isRezzed: false });
+      }
+    }
+    if (s.hq > 0) {
+      archives.faceDown.push(...hq.slice(0, s.hq));
+      hq = hq.slice(s.hq);
+    }
+  }
+  return { corp: { ...corp, servers, hq, archives, identity }, turnFlags };
 }

@@ -342,14 +342,19 @@ describe('F5, a run event is asked with the event out of the grip (exploit hunt 
 });
 
 describe('F6, the run\'s riders are read from the run itself (exploit hunt 2; brief Rev 2b)', () => {
-  it('NRDB 200 T8 (the hunt\'s board): Tailgate into HQ at Event Horizon, the walk pays both subroutines and breaches for its 2 accesses', () => {
+  it('NRDB 200 T8 (the hunt\'s board): Tailgate into HQ at Event Horizon, the walk pays both subroutines and breaches for its 2 accesses (the Corp\'s stoppers aside, R-D 2e)', () => {
     const f = JSON.parse(readFileSync('tests/fixtures/cp1-fixes/f-tailgate-enc.json', 'utf8'));
     const s: GameState = f.state;
     const memory = new Map<string, string>(f.memory);
     expect([s.activeRun!.eventCode, s.activeRun!.extraAccesses, s.activeRun!.phase]).toEqual(['36012', 0, 'encounter_ice']);
     const o = inDecision(s, 'runner', () => inRunOptions(s, memory, true));
     expect(o.extraAccesses).toBe(2);
-    const a = inDecision(s, 'runner', () => runLine(s, 'hq', o));
+    // R-D 2e: Event Horizon's own "[trash]: End the run" (36058, a run against this server) is the Corp's choice at the
+    // server now; Tailgate is a run event, so no rerun: the line pays the first subroutine and lets the second end the run.
+    // F6's subject (the riders read from the run) is read without the Corp's stoppers
+    const stopped = inDecision(s, 'runner', () => runLine(s, 'hq', o));
+    expect(stopped.reaches).toBe(false);
+    const a = inDecision(s, 'runner', () => runLine(s, 'hq', { ...o, noStoppers: true }));
     expect(a.reaches).toBe(true);
     expect(a.line.filter(x => x.kind === 'unless').map(x => x.kind === 'unless' && x.answer)).toEqual(['pay', 'pay']);
   });

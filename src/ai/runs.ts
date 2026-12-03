@@ -1,4 +1,5 @@
 import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript, locateCorpCard } from '../core';
+import { runDestination } from '../core/engine/priority';
 import type { PromptChoice } from '../core/types/prompts';
 import {
   boostCostOf,
@@ -27,7 +28,7 @@ import { actingSide } from './synergy';
 import { CARDS, breachAccessOf } from './cards';
 import { counterWorth, countersWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
-import type { BoardWhen, FirstIceBypass, IceFits, TollFacts, UseCost } from './cards/types';
+import type { BoardWhen, FirstIceBypass, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
 import { serverApproachTolls } from './walk/tolls';
 import { isStealthCard } from './walk/runCredits';
 
@@ -884,8 +885,9 @@ export function creditsAhead(state: GameState): number {
   const server = run ? state.corp.servers[run.server] : undefined;
   if (!run || !server || run.icePosition === null) return 0;
   const ice = iceCreditsAhead(state);
-  // Manegarm Skunkworks: 5 credits on approach unless the clicks cover it
-  const approach = approachCost(state, run.server, state.runner.clicks - bioroidClicks(state, server.ice.slice(0, run.icePosition)), Infinity, true);
+  // Manegarm Skunkworks: 5 credits on approach unless the clicks cover it. R-D 2c-2 (R-211): the server the run will
+  // approach (runDestination: HQ's tolls on a Maintenance Access run, not Archives', 6.9.4g)
+  const approach = approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, server.ice.slice(0, run.icePosition)), Infinity, true);
   return ice + (approach?.credits ?? 0);
 }
 
@@ -1308,7 +1310,9 @@ function accessCredits(state: GameState, serverId: string, trash?: CardInstance)
   const server = state.corp.servers[serverId];
   const run = state.activeRun;
   let spend = 0;
-  if (run && run.server === serverId && run.phase !== 'initiation') {
+  // R-D 2c-2 (R-211, red team S4): the run that breaches this server (breachedServer: Maintenance Access's HQ on its
+  // Archives run, Eru's R&D), its ice ahead the attacked server's (creditsAhead)
+  if (run && breachedServer(run) === serverId && run.phase !== 'initiation') {
     const at = iceAtPosition(state);
     const now = encounteredIce(state);
     const current = run.encounter && now ? iceCreditNeed(state, now, run.encounter.broken) : run.phase === 'approach_ice' && at?.isRezzed ? iceCreditNeed(state, at) : 0;
@@ -1815,9 +1819,11 @@ function priceServer(state: GameState, serverId: string, extraAccesses: number, 
   if (!server) return 0;
   // The run in progress is already listed (as not yet successful): only earlier runs count
   const earlier = state.activeRun ? state.runsThisTurn.slice(0, -1) : state.runsThisTurn;
-  const priorRuns = earlier.filter(r => r.server === serverId);
-  if (priorRuns.some(r => !r.successful)) return 0; // it stopped us once already this turn
-  const repeat = priorRuns.length;
+  // R-D 2e (red team S2, RULE-REPLACE-DONT-STACK): a run that failed here earlier this turn no longer zeroes the server
+  // ("it stopped us once already"): the walk prices what ended it on the board it left (the ice it rezzed, a stopper
+  // spent). A repeat is an earlier successful run only: a failed run accessed nothing
+  const repeat = earlier.filter(r => r.server === serverId && r.successful).length;
+  if (earlier.some(r => r.server === serverId && !r.successful)) fire('failed');
   // Priced in credits on the point clock (plan.runModel, 2026-10-28; the older flat table was deleted 2026-11-06)
   return serverWorth(state, serverId, extraAccesses, memory, wary, repeat, rest, grip, out);
 }
@@ -1834,8 +1840,15 @@ export function serverValueWin(state: GameState, serverId: string, extraAccesses
 }
 
 /** R-D 2a's lockstep (scripts/runner-rework/rd2a/lockstep.ts): what fired in one decision; counted only while a script turns it on. R-D 2g's (rd2g/lockstep.ts): `instead`, an access answer on a run that breaches another server (c0); `zone`, an accessed HQ or R&D card's trash priced by its zone (trashedWorth). */
-export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0, unseen: 0, instead: 0, zone: 0 };
-const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'unseen' | 'instead' | 'zone') => void (accessFires.on && accessFires[k]++);
+export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0, unseen: 0, instead: 0, zone: 0, stopper: 0, failed: 0, rerun: 0, tao: 0 };
+const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'unseen' | 'instead' | 'zone' | 'stopper' | 'failed' | 'rerun' | 'tao') => void (accessFires.on && accessFires[k]++);
+/**
+ * R-D 2e's branches, for the lockstep (bar 1): `stopper`, a Runner question gathered with a Corp run stopper
+ * (runner/walkView.ts); `failed`, a server priced after a failed run there this turn (S2's deleted zero, priceServer);
+ * `rerun`, a line that ran the server again after a stopper's end (the walk's C1 rerun, traversal.ts `ended`; runner/runLine.ts);
+ * `tao`, Tāo Salonga's swap read (cards/systemGateway.ts taoSwap, S4: the swap reads the walk's worth).
+ */
+export const runFire = (k: 'stopper' | 'failed' | 'rerun' | 'tao') => fire(k);
 
 /**
  * R-D 2a commit 2 (brief rd-2a-trash-steal-tax.md rev 1, "The decision"; R-188, R-153): the Runner's answer at an access,
@@ -1878,8 +1891,11 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
 /**
  * R-D 2g c0 (red team S2): the server a run breaches, as the walk reads it (inRun.ts inRunOptions' breachAs): Eru's and
  * Beatriz's run on Archives or HQ breaches R&D instead (`breachInstead`; 'none', no breach, never reaches an access).
+ * R-D 2c-2 commit 3 (R-211, red team S4): else the server the run will approach (the engine's runDestination: HQ while
+ * Maintenance Access's redirect is still ahead; the attacked server once it is made, rules 6.9.4d-g). The in-run owner;
+ * the planned one is the walk's (Traversal.arrive, EndBoard.dest), and they agree once the redirect is made.
  */
-export const breachedServer = (run: NonNullable<GameState['activeRun']>): string => (run.breachInstead && run.breachInstead !== 'none' ? run.breachInstead : run.server);
+export const breachedServer = (run: NonNullable<GameState['activeRun']>): string => (run.breachInstead && run.breachInstead !== 'none' ? run.breachInstead : runDestination(run));
 
 /**
  * R-181 (red team M4): what one more access in this server's zone is worth on this board: serverWorth with the access
@@ -1899,6 +1915,12 @@ export function extraAccessWorth(state: GameState, serverId: string, memory?: Ru
 export const NOTHING = 1e-9;
 
 export interface RunOptions {
+  /**
+   * R-D 2e (co-read E1): the question gathers no Corp run stoppers (runner/walkView.ts gatherRun): the Corp's rez model's
+   * port (runner/inRun.ts rezLine) reads the Runner's line as before 2e, so the Corp's stop decision keeps its one owner
+   * (corp/rez.ts STOPPER_POLICY).
+   */
+  noStoppers?: boolean;
   bonusCredits?: number;
   extraAccesses?: number;
   /** Tread Lightly: what each unrezzed ice's rez cost is increased by (the card's entry holds the amount, 30012), so it's less likely to be rezzed. */
@@ -1915,8 +1937,10 @@ export interface RunOptions {
   successCredits?: number;
   /** Aircheck: only the run's own credits can be spent, not the pool. */
   poolLocked?: boolean;
-  /** Eru, Beatriz, Maintenance Access: a successful run breaches this server instead (with extraAccesses there). */
+  /** Eru, Beatriz: a successful run breaches this server instead (with extraAccesses there). */
   breachAs?: string;
+  /** R-211: the run card's redirect at the approach (its entry's runFacts.redirect, runEventOptions; the walk's redirect node). */
+  redirect?: RedirectFacts;
   /** S-Dobrado: the first ice encountered is bypassed (plan.bypass). */
   bypassFirst?: boolean;
   /** Alarm Clock's run under way (bypassesAhead, from the run's effects): the first ice encountered can be bypassed for 2 clicks (plan.bypass). Never planned (R-D 3a c4). */
@@ -2116,7 +2140,8 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory, wary?: boo
   // Once the breach has begun, only what is still to come (the cards already accessed, and the one a prompt is about, are
   // priced by their own answers: counted here too they were a double count, the 0.8 in scoreOutcome partly hiding it)
   if (damage > state.runner.grip.length) return 0; // a flatline on the way in (10.4.4)
-  return Math.max(0, serverValue(state, run.server, run.extraAccesses, memory, wary, breachRest(state), state.runner.grip.length - damage) - spendCost(state, credits) - lost);
+  // R-D 2c-2 (R-211, red team S4): the server the run breaches (breachedServer), not the attacked one
+  return Math.max(0, serverValue(state, breachedServer(run), run.extraAccesses, memory, wary, breachRest(state), state.runner.grip.length - damage) - spendCost(state, credits) - lost);
 }
 
 /** Rezzed ice the Runner gets through for this much or less is worth trashing to make room. */
