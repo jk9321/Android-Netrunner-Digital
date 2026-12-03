@@ -260,6 +260,9 @@ function answerNames(prompt: Prompt | undefined, action: GameAction | undefined)
   if (action?.type === 'RESOLVE_PROMPT') {
     const c = action.choice;
     if (c.kind === 'effect_cards') c.cardInstanceIds.forEach(id => ids.add(id));
+    // F179 (lane 6 brief B item 3): a discard's cards are named by the side's answer, so they leave by choice (F117's
+    // chosen departures, arrivalTerms), not by chance (byChance)
+    if (c.kind === 'discard') c.cardInstanceIds.forEach(id => ids.add(id));
     if (c.kind === 'effect_choice') for (const m of c.optionId.match(/inst-\d+/g) ?? []) ids.add(m);
   }
   if (prompt && 'source' in prompt && prompt.source.data?.install && typeof prompt.source.data.cardId === 'string') ids.add(prompt.source.data.cardId);
