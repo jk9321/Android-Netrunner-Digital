@@ -101,7 +101,7 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
   // the run's credits already
   const budget = (options.poolLocked ? 0 : runBudget(state)) + (planning ? (options.bonusCredits ?? 0) : 0);
   const canRez = corpCanRez(state, options);
-  const from = q.entry.kind === 'start' ? sv.ice.length - 1 : q.entry.pos;
+  const from = q.entry.kind === 'start' || q.entry.kind === 'begin' ? sv.ice.length - 1 : q.entry.pos;
   // The waste term: a second named D4 approximation (Rev 1 S4b; D2's allowed list), iceCreditNeed of the rezzed ice
   // outward of an unknown unrezzed one the Corp can rez, per ice and not the walk's line. V8 (rev 1, red team S4, rule
   // (i)): a known unrezzed ice is walked, so it is never a waste trigger and never counts in `paidOutside` (whether it is

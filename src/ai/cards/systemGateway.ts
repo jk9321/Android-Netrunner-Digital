@@ -57,10 +57,18 @@ const rdIdsAt = (root: GameState) => rootRd.get(root) ?? rootRd.set(root, new Se
  */
 export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
   const servers = Object.values(state.corp.servers).filter(s => s.ice.length > 0);
-  const floor = plan().runnerDebts.taoFloor ? 0.3 : -Infinity; // a learned-round debt (L-48; off: no floor)
-  const weight = new Map(servers.map(s => [s.id, Math.max(floor, serverValue(state, s.id, 0, memory, tuning.wary))]));
   const placed = servers.flatMap(s => s.ice.map(ice => ({ ice, server: s.id })));
-  return taoWalkSwap(state, placed, weight, memory);
+  return taoWalkSwap(state, placed, taoWeights(state, memory), memory);
+}
+
+/**
+ * Each iced server's weight in Tāo's swap: its run worth (serverValue). A server's worth to the Runner is at least 0, since
+ * it need not run it (R-206, R-D 3a): the 0 floor is a fact, so a trap server (negative worth, R-181) never makes a swap
+ * that hardens it read as a gain; only the 0.3 above it is a learned-round debt (L-48; off: the 0 floor).
+ */
+export function taoWeights(state: GameState, memory?: RunnerMemory): Map<string, number> {
+  const floor = plan().runnerDebts.taoFloor ? 0.3 : 0;
+  return new Map(Object.values(state.corp.servers).filter(s => s.ice.length > 0).map(s => [s.id, Math.max(floor, serverValue(state, s.id, 0, memory, tuning.wary))]));
 }
 
 /**

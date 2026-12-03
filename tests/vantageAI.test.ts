@@ -54,18 +54,22 @@ describe('AI with Vantage Point cards', () => {
     expect(plan?.credits).toBe(4); // 2 lowers and 2 breaks
   });
 
-  // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; this pin now reads the ranking's walk price, tests/helpers/pricing.ts runRank): the run
-  // option `baker` was read only by runScore; the walk does not price Baker's redirect (the deciding Runner has not since
-  // W2). Known-failing, named for the Runner coordinator. R-C1 CP2 O (R-166): Baker's entry no longer sets the rider (the
-  // redirect's held line for a run begun by an ability is tracker R-174's gap)
-  it.fails('Baker: a run on Archives is worth the best of HQ and R&D with a stealth credit', () => {
+  // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; this pin now reads the ranking's walk price,
+  // tests/helpers/pricing.ts runRank): the walk does not price Baker's redirect ("When you would approach Archives, you may
+  // pay 1 credit to instead change the attacked server to HQ or R&D"; walk/tolls.ts says so). Known-failing, tracker R-211
+  // (a walk fact at the Archives approach, R-D 2c); the dead `baker` run option went in R-D 3a c1. Fails on its assertion:
+  // Archives (empty, no ice) is read as worth nothing beside HQ's run, with Baker and a stealth credit to redirect there
+  it.fails('Baker: a run on Archives is worth about the run on HQ, with a stealth credit to redirect (R-211)', () => {
     let s = newGame();
     startRunnerTurn(s);
-    const plain = runRank(s, 'archives');
     s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
+    const baker = createCardInstance(s, V.baker);
+    baker.isRezzed = true;
+    s.runner.rig.programs.push(baker);
     methuselah(s, 1);
-    const baker = runRank(s, 'archives', { baker: true });
-    expect(baker).toBeGreaterThan(Number.isFinite(plain) ? plain : -1e9);
+    const hq = runRank(s, 'hq');
+    expect(hq).toBeGreaterThan(0);
+    expect(runRank(s, 'archives')).toBeGreaterThan(hq - 1.5);
   });
 
   it('Ansel 2.0: spends its 2 clicks on the two worst subroutines together', () => {
