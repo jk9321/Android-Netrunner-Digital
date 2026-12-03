@@ -227,8 +227,9 @@ export const ELEVATION: Record<string, CardAI> = {
     synergy: { gives: { runs: 1, hq: 1, econ: 1, denial: 1.5 } },
     // A tag, the Corp loses up to 3 credits, the Runner gains twice that (plan.transferOfWealth)
     run: (state?: GameState): RunOptions => {
-      // The Corp's loss counts flat, the Runner's gain on its credit slide
-      return state ? { successBonus: Math.min(3, state.corp.credits) - tagCost(state), successCredits: 2 * Math.min(3, state.corp.credits) } : { successBonus: 6 };
+      // The Corp's loss counts flat (at the question's credits: R-D Part 5 K2), the Runner's gain is successTake's, sized at
+      // the success end's Corp credits (R-D Part 5 P4; walkWorth.ts successGain)
+      return state ? { successBonus: Math.min(3, state.corp.credits) - tagCost(state), successTake: { upTo: 3, per: 2 } } : { successBonus: 6 };
     },
   },
   // Detente

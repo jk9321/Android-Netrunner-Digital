@@ -4,7 +4,7 @@ import { WINNING_SCORE } from '../../core/engine/helpers';
 import { NOTHING, runClick, type RunOptions } from '../runs';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
-import { rezzedOn } from './walkWorth';
+import { rezzedOn, successGain } from './walkWorth';
 import type { WalkStopper } from '../walk/traversal';
 
 /**
@@ -49,12 +49,22 @@ export interface RunRow {
   worth: number;
   clicks: number;
   n: number;
+  /**
+   * R-D Part 5 (R-193, brief rd-part5-payoff.md rev 1 F3): the line's success credits (successGain: 0 unless the card's run
+   * succeeded on its end), the card they leave (successFrom), and what W1 holds of them ((1 - win) x EndParts.payoff): the
+   * ranking's row gives that back and carries the gain on its board.
+   */
+  gain?: number;
+  from?: string;
+  payoff?: number;
 }
 export function runRow(state: GameState, server: string, options: RunOptions = {}): RunRow {
   const a = runLine(state, server, options);
   if (a.refused) return { worth: -Infinity, clicks: 0, n: 0 };
   if (!a.parts || !a.end || a.startClicks === undefined) return { worth: a.worth, clicks: 0, n: 0 };
-  return { worth: a.worth, clicks: a.parts.clicks, n: 1 + a.startClicks - a.end.clicks };
+  const gain = successGain(options, a.end);
+  const row: RunRow = { worth: a.worth, clicks: a.parts.clicks, n: 1 + a.startClicks - a.end.clicks };
+  return gain > 0 ? { ...row, gain, ...(options.successFrom ? { from: options.successFrom } : {}), payoff: (1 - a.parts.win) * a.parts.payoff } : row;
 }
 
 /** bestServer from lined asks (Part 2a's rows): the best server's RunRow; the same server and worth bestServer gives. */
@@ -142,7 +152,10 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   // R-D 2b item 6: the worth weights these spends by 1 - win (endWorth); the leaf prices the board's whole spend, so the
   // raw parts are given back, which leaves the win share of the spends free, as in the worth
   // R-D 2e (red team S3): the Corp's cards a stopper cost it are on the board (stopsOn, below), so their worth is given back
-  const worth = a.worth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + p.corpMoney - p.corpLoss;
+  // R-D Part 5 (R-193, rev 1 F2): the card's success credits are on the after board (below), so the worth gives back what
+  // W1 holds of them ((1 - win) x payoff; endWorth's weight), and the leaf prices the gain once, with every term that reads the pool
+  const gain = successGain(options, e);
+  const worth = a.worth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + p.corpMoney - p.corpLoss - (1 - p.win) * p.payoff;
   const [programs, hardware, resources] = cards.rig;
   const r = { ...r0, rig: { ...r0.rig, programs, hardware, resources } };
   const was = state.runner;
@@ -151,7 +164,9 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   const keep = <T extends { instanceId: string }>(list: T[]) => list.filter(c => !gone.has(c.instanceId) && !back.has(c.instanceId));
   const rig = [...r.rig.programs, ...r.rig.hardware, ...r.rig.resources];
   const counted = (list: typeof r.rig.programs) =>
-    keep(list).map(c => {
+    keep(list).map(c0 => {
+      // R-D Part 5 (P7): the card the success credits leave (Red Team's take) loses them on the after board
+      const c = gain > 0 && c0.instanceId === options.successFrom ? { ...c0, tokens: { ...c0.tokens, credit: Math.max(0, (c0.tokens.credit ?? 0) - gain) } } : c0;
       const i = a.rig.indexOf(c.instanceId);
       if (i < 0) return c;
       const tokens = { ...c.tokens };
@@ -187,7 +202,7 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
     corp: stopped ? stopped.corp : corp0,
     runner: {
       ...r,
-      credits: Math.max(0, r.credits - (was.credits - e.pool)),
+      credits: Math.max(0, r.credits - (was.credits - e.pool)) + gain,
       clicks: Math.max(0, clicks),
       tags: Math.max(0, r.tags + (e.tags - was.tags)),
       handSizeLimit: r.handSizeLimit - e.core,

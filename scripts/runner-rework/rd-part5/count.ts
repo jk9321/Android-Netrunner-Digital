@@ -70,7 +70,9 @@ const label = (t: Tree, s: any, a: any) => `${a.type}${a.targetServerId ? ':' + 
 function payoff(t: Tree, code: string, s: any): number {
   if (!code) return 0;
   try {
-    return t.m['ai/prompts.ts'].runEventOptions(code, s).successCredits ?? 0;
+    const o = t.m['ai/prompts.ts'].runEventOptions(code, s);
+    // Transfer of Wealth's gain is successTake's once Part 5 is built (sized at the end's Corp credits; here at today's)
+    return (o.successCredits ?? 0) + (o.successTake ? o.successTake.per * Math.min(o.successTake.upTo, s.corp.credits) : 0);
   } catch {
     return 0;
   }
@@ -132,8 +134,6 @@ function askBoard(t: Tree, s0: any, memory: Map<string, string>, all = false): {
   const read = M['ai/runner/read.ts'];
   const tp = M['ai/turnPlanner.ts'];
   const syn = M['ai/synergy.ts'];
-  const vm = M['ai/valueModel.ts'];
-  const plan = M['ai/pricing.ts'].plan;
   const money: Money[] = [];
   hv.inDecision(s, 'runner', () => {
     const mem = agent.knownCards();
@@ -163,11 +163,14 @@ function askBoard(t: Tree, s0: any, memory: Map<string, string>, all = false): {
       const e1 = ev.evaluate(b1, 'runner');
       const b1p = { ...b1, runner: { ...b1.runner, credits: b1.runner.credits + c } };
       const e1p = ev.evaluate(b1p, 'runner');
-      const rider = plan().runCreditsSlide ? c * vm.payoutSlide(paidView, 'runner', c) : c;
-      const shift = p * (e1p - e1) - p * rider;
+      // A tree with Part 5 built (RunRow carries the gain) already reads the payoff on the board: its row is the row, no shift.
+      // Before it the rider was flat (plan.runCreditsSlide was off on every tree this reads)
+      const built = r.gain !== undefined;
+      const rider = built ? 0 : c;
+      const shift = built ? 0 : p * (e1p - e1) - p * rider;
       const t1 = terms(t, b1);
       const line = all ? M['ai/runner/runLine.ts'].runLine(paidView, server, opts) : null;
-      money.push({ ...(line ? { line: (line.line ?? []).slice(0, 12).map((x: any) => x.kind + (x.answer ? ':' + x.answer : '') + (x.server !== undefined ? ':' + x.server : '')), dest: line.end?.dest, parts: line.parts && Object.fromEntries(Object.entries(line.parts).map(([k, v]) => [k, r3(v as number)])) } : {}), i, code, c, server, row: row.score, check: r.worth + r.clicks + e1 - e0, w1: r.worth, p, rider, shift, rowP: row.score + shift, d: diff(t0, t1), dPay: diff(t1, terms(t, b1p)) });
+      money.push({ ...(line ? { line: (line.line ?? []).slice(0, 12).map((x: any) => x.kind + (x.answer ? ':' + x.answer : '') + (x.server !== undefined ? ':' + x.server : '')), dest: line.end?.dest, parts: line.parts && Object.fromEntries(Object.entries(line.parts).map(([k, v]) => [k, r3(v as number)])) } : {}), i, code, c, server, row: row.score, check: built ? r.worth - (r.payoff ?? 0) + r.clicks + e1p - e0 : r.worth + r.clicks + e1 - e0, w1: r.worth, p, rider, shift, rowP: row.score + shift, d: diff(t0, t1), dPay: diff(t1, terms(t, b1p)) });
     });
   });
   return { rows, money, s };

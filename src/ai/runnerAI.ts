@@ -1,4 +1,4 @@
-import { GameAction, GameState, activePrompt, cardDef, getCardScript, getLegalActions, isLegalAction } from '../core';
+import { CardInstance, GameAction, GameState, activePrompt, cardDef, getCardScript, getLegalActions, isLegalAction } from '../core';
 import { runnerInstallBlocker } from '../core/engine/actions/install';
 import { openInstalled } from '../core/engine/helpers';
 import { Agent, FreeActionGuard, ScoredAction } from './agent';
@@ -49,6 +49,16 @@ export const paidBoard = (state: GameState, after: GameState): GameState => {
 };
 
 /**
+ * R-D Part 5 (F3): B1 with a run card's success credits on it: the board less the line's n clicks, the gain in the pool,
+ * and taken off the card it leaves (`from`, Red Team's hosted credits).
+ */
+function gainedOn(board: GameState, n: number, gain: number, from?: string): GameState {
+  const r = board.runner;
+  const off = (list: CardInstance[]) => (from ? list.map(c => (c.instanceId === from ? { ...c, tokens: { ...c.tokens, credit: Math.max(0, (c.tokens.credit ?? 0) - gain) } } : c)) : list);
+  return { ...board, runner: { ...r, credits: r.credits + gain, clicks: Math.max(0, r.clicks - n), rig: { ...r.rig, programs: off(r.rig.programs), hardware: off(r.rig.hardware), resources: off(r.rig.resources) } } };
+}
+
+/**
  * Rule-based Runner: builds economy, installs icebreakers for the ice
  * subtypes it can't break yet, and runs the server with the best expected
  * value for its cost. It only looks at public information when planning runs.
@@ -64,8 +74,8 @@ export class HeuristicRunnerAI implements Agent {
   private planMemory: PlanMemory = { line: [] };
   /** The walk's line last asked in a run (runner/inRun.ts LineHolder): reader 3's step at a prompt. */
   private readonly walkLine: LineHolder = {};
-  /** R-C2 Part 2a: evaluate of a run row's B1 by (board, n), one ranking's (rankMainActions starts it afresh). */
-  private b1 = new WeakMap<GameState, Map<number, number>>();
+  /** R-C2 Part 2a: evaluate of a run row's B1 by (board, n), one ranking's (rankMainActions starts it afresh); R-D Part 5: and the gain it carries. */
+  private b1 = new WeakMap<GameState, Map<string, number>>();
 
   constructor(options: HeuristicOptions = {}) {
     this.synergy = options.synergy ?? true;
@@ -232,14 +242,19 @@ export class HeuristicRunnerAI implements Agent {
    * the run under way) with the line's n clicks spent, clamped at 0 (tracker R-190). A refused row stays minus infinity;
    * a row with no parts stays W1. The walk-scale exceptions (Maintenance Access, Beatriz, Eru, Hannah: an extra click or
    * tag in their run facts, on success only) are R-189's.
+   * R-D Part 5 (R-193, brief rd-part5-payoff.md rev 1 F3): a line on which the run card's run succeeds carries its success
+   * credits on B1 (the pool, less the card they leave: Red Team's), and W1's price of them (RunRow.payoff) is given back, so
+   * the board's owners price the gain once, as they price the card's cost.
    */
   private onBoard(row: RunRow, board: GameState, before: number): number {
     if (!Number.isFinite(row.worth) || row.n === 0) return row.worth;
     let byN = this.b1.get(board);
     if (!byN) this.b1.set(board, (byN = new Map()));
-    let b1 = byN.get(row.n);
-    if (b1 === undefined) byN.set(row.n, (b1 = evaluate({ ...board, runner: { ...board.runner, clicks: Math.max(0, board.runner.clicks - row.n) } }, 'runner')));
-    return row.worth + row.clicks + b1 - before;
+    const gain = row.gain ?? 0;
+    const key = `${row.n}|${gain}|${row.from ?? ''}`;
+    let b1 = byN.get(key);
+    if (b1 === undefined) byN.set(key, (b1 = evaluate(gain > 0 ? gainedOn(board, row.n, gain, row.from) : { ...board, runner: { ...board.runner, clicks: Math.max(0, board.runner.clicks - row.n) } }, 'runner')));
+    return row.worth - (row.payoff ?? 0) + row.clicks + b1 - before;
   }
 
   private scoreMain(state: GameState, action: GameAction, before: number, view: GameState = state): number {

@@ -15,8 +15,6 @@ import { corpCardValue } from '../src/ai/evaluate';
 import { damageWorth } from '../src/ai/effectValues';
 import { runLine } from '../src/ai/runner/runLine';
 import { HeuristicRunnerAI } from '../src/ai';
-import { payoutSlide } from '../src/ai/valueModel';
-import { plan } from '../src/ai/pricing';
 
 const PLAZA = '35062'; // Public Access Plaza: trash 2; trashed by the Runner at threat 2 or more: a tag (its runFacts)
 const REGOLITH = '30071'; // Regolith Mining License: trash 3
@@ -240,9 +238,11 @@ describe('V3, the run-event purse (ruling 2026-11-30 07:28Z): the access holds n
     const reg = s.corp.servers.remote1.root[0];
     reg.tokens = { ...reg.tokens, credit: 15 };
     const a = inDecision(s, 'runner', () => runLine(s, 'remote1', { successCredits: 6 }));
-    const gain = plan().runCreditsSlide ? 6 * payoutSlide(s, 'runner', 6) : 6;
+    // R-D Part 5: the gain's worth is its own part (EndParts.payoff, the owner's slide from the end's pool), the breach the access alone
+    const gain = inDecision(s, 'runner', () => creditCost({ ...s, runner: { ...s.runner, credits: 6 } }, 6));
     const access = value({ ...s, runner: { ...s.runner, credits: 6 } }, 'remote1', purse(6, a.end!.clicks));
     expect(access).toBeGreaterThan(1);
-    expect(a.parts!.breach - gain).toBeCloseTo(access, 9);
+    expect(a.parts!.breach).toBeCloseTo(access, 9);
+    expect(a.parts!.payoff).toBeCloseTo(gain, 9);
   });
 });

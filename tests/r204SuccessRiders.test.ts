@@ -5,10 +5,9 @@ import { createAgent } from '../src/ai';
 import { CARDS } from '../src/ai/cards';
 import { clearHandCaches } from '../src/ai/handValues';
 import { answerPrompt, runEventOptions } from '../src/ai/prompts';
-import { plan } from '../src/ai/pricing';
-import { runRestWorth, tagCost, type RunOptions } from '../src/ai/runs';
+import { creditCost, runRestWorth, tagCost, type RunOptions } from '../src/ai/runs';
 import { asSide } from '../src/ai/synergy';
-import { cardRate, payoutSlide } from '../src/ai/valueModel';
+import { cardRate } from '../src/ai/valueModel';
 import { runLine } from '../src/ai/runner/runLine';
 import { gatherRun } from '../src/ai/runner/walkView';
 import { endParts, outsidePrice, type BreachMemo, type EndBoard } from '../src/ai/runner/walkWorth';
@@ -25,11 +24,10 @@ import { inDecision } from './helpers/pricing';
 
 const BURNER = '34085', PRIVILEGED = '34068', TRANSFER = '35017', OFFWORLD = '30067', PRISEC = '30069', VERBAL = '30034';
 
-/** The riders' worth as the breach branch adds them: the bonus, the credits at the credit slide, and the draws (R-D 3b B2). */
+/** The riders' worth as the breach branch adds them: the bonus and the draws (R-D 3b B2); the credits are EndParts.payoff (R-D Part 5). */
 function riders(state: GameState, o: RunOptions): number {
-  const g = o.successCredits ?? 0;
   const d = o.successDraws ?? 0;
-  return (o.successBonus ?? 0) + (g > 0 && plan().runCreditsSlide ? g * payoutSlide(state, 'runner', g) : g) + (d > 0 ? d * cardRate(state, 'runner', 'now') : 0);
+  return (o.successBonus ?? 0) + (d > 0 ? d * cardRate(state, 'runner', 'now') : 0);
 }
 
 /** HQ unprotected; a Corp card in remote1 to make its servers real; the Runner's turn, 4 clicks, 5 credits, no heap resource. */
@@ -48,23 +46,30 @@ const end = (s: GameState, over: Partial<EndBoard>): EndBoard => ({
   tags: 0, virus: [], power: [], gone: [], bounced: [], noSteal: false, labels: [], corp: s.corp.credits, up: [], ...over,
 });
 
-/** endParts' breach for `e` on `server`, under `options`, with an optional memo. */
-function breachOf(s: GameState, server: string, options: RunOptions, e: EndBoard, memo?: BreachMemo): number {
+/** endParts for `e` on `server`, under `options`, with an optional memo. */
+function partsOf(s: GameState, server: string, options: RunOptions, e: EndBoard, memo?: BreachMemo) {
   return inDecision(s, 'runner', () => {
     const q = gatherRun(s, server, options);
     if (typeof q === 'string') throw new Error(q);
-    return endParts(s, q, options, outsidePrice(s, q, options), s.runner.credits, e, 0, memo).breach;
+    return endParts(s, q, options, outsidePrice(s, q, options), s.runner.credits, e, 0, memo);
   });
 }
+/** endParts' breach for `e` on `server`, under `options`, with an optional memo. */
+const breachOf = (s: GameState, server: string, options: RunOptions, e: EndBoard, memo?: BreachMemo): number => partsOf(s, server, options, e, memo).breach;
 
 describe('R-204: the success riders on a successful end with no breach or no steal (6.9.5a)', () => {
-  it('a noSteal end with a credit rider (Transfer of Wealth): the breach part is the riders, the credits at their slide', () => {
+  it('a noSteal end with a credit rider (Transfer of Wealth): the breach part is the riders, the credits the payoff at the owner\'s slide', () => {
     const s = board();
     const o = inDecision(s, 'runner', () => runEventOptions(TRANSFER, s));
-    expect(o.successCredits).toBeGreaterThan(0);
+    expect(o.successTake).toEqual({ upTo: 3, per: 2 });
     const want = inDecision(s, 'runner', () => riders(s, o));
     expect(want).not.toBe(0);
     expect(breachOf(s, 'hq', o, end(s, { noSteal: true }))).toBeCloseTo(want, 9);
+    // R-D Part 5 (P4): the gain is 2 for each of up to 3 credits the Corp has at the end, on the owner's slide from the end's pool
+    const g = 2 * Math.min(3, s.corp.credits);
+    const payoff = partsOf(s, 'hq', o, end(s, { noSteal: true })).payoff;
+    expect(payoff).toBeCloseTo(inDecision(s, 'runner', () => creditCost({ ...s, runner: { ...s.runner, credits: s.runner.credits + g } }, g)), 9);
+    expect(partsOf(s, 'hq', o, end(s, { noSteal: true, corp: 1 })).payoff).toBeCloseTo(inDecision(s, 'runner', () => creditCost({ ...s, runner: { ...s.runner, credits: s.runner.credits + 2 } }, 2)), 9);
     // The rider alone, never the server: the same end with no rider is worth no breach (row 19 / M5, unchanged)
     expect(breachOf(s, 'hq', {}, end(s, { noSteal: true }))).toBe(0);
   });
