@@ -320,8 +320,8 @@ export interface CardAI {
  * approach, 6.9.4g). Facts only, as the card's text states them: no worth, no function, and never a gate (legality is
  * the engine's `canUse`). The Corp's run stoppers (corp/rez.ts runStopper) read `cost` and `effect` through one policy
  * keyed by the cost; a new stopper in a new set adds an entry here, not a branch there (RULE-SET-RUN-STOPPERS). The
- * cost is what a later stop/let-in compare must price (tracker F171); the Runner's walk does not read Corp stoppers
- * yet (V4's `corpMay`), and this entry is where that reading would come from.
+ * cost is what a later stop/let-in compare must price (tracker F171). R-D 2e: the Runner's walk reads the `endRun` ones
+ * (walk/stoppers.ts serverStoppers, gathered by runner/walkView.ts) as the Corp's choice at the server.
  */
 export interface StopperFacts {
   cost: StopperCost;
