@@ -6,10 +6,10 @@
 // holds of them, so the board's owners price the gain once. Clean Getaway: "Run any server. If successful, gain 6[credit]."
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ALL_CARDS, GameState, createCardInstance, createInitialGameState, executeAction } from '../src/core';
+import { ALL_CARDS, GameAction, GameState, activePrompt, createCardInstance, createInitialGameState, executeAction } from '../src/core';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { deckGameSetup } from '../src/data/decks';
-import { runEventOptions } from '../src/ai/prompts';
+import { runEventOptions, simulate } from '../src/ai/prompts';
 import { runOutcome, runRow } from '../src/ai/runner/read';
 import { runLine } from '../src/ai/runner/runLine';
 import { giveCard, newGame, startRunnerTurn } from './helpers';
@@ -139,6 +139,32 @@ describe('R-D Part 5: a money run event\'s payoff on the success end board', () 
     // The Corp's credits on the after board are not moved by the card (its loss stays in successBonus, K2)
     expect(out.after.corp.credits).toBe(s.corp.credits);
   });
+
+  // Red team P3: the card's credits come only on its own run's success (cardSucceeded: `breach && !e.reran`, rules 6.9.5a,
+  // 5.2.7f). LEO Construction (the Corp's identity) ends the Clean Getaway run by trashing Brân; the rerun is a new run that
+  // is not Clean Getaway's, so its breach pays no 6. Board: the joint hunt's aln815-T14 (rd-cp fixture), Alarm Clock answered
+  // no, with clicks to click through Brân's subroutines so LEO's stop is the Corp's answer (rdCpFix E 6b).
+  it('P3: a Clean Getaway run into LEO that reruns pays out no payoff; with LEO spent, the same run pays it', () => {
+    const f = JSON.parse(readFileSync('tests/fixtures/rd-cp/aln815-T14-n.json', 'utf8')) as { state: GameState };
+    const p = activePrompt(f.state)!;
+    const s = structuredClone(simulate(f.state, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_choice', optionId: 'no' } } as GameAction)!);
+    s.runner.clicks = 8;
+    const o = runEventOptions(CLEAN_GETAWAY, s);
+    const l = inDecision(s, 'runner', () => runLine(s, 'hq', o));
+    expect(l.reaches).toBe(true);
+    expect(l.end?.reran).toBe(true);
+    expect(l.parts!.payoff).toBe(0);
+    const row = inDecision(s, 'runner', () => runRow(s, 'hq', o));
+    expect(row.gain).toBeUndefined();
+    const out = inDecision(s, 'runner', () => runOutcome(s, 'hq', o))!;
+    const plain = inDecision(s, 'runner', () => runOutcome(s, 'hq'))!;
+    expect(out.after.runner.credits).toBe(plain.after.runner.credits);
+    // The control: LEO spent this turn, the run is not ended, so it succeeds as Clean Getaway's own and pays the 6
+    const spent = { ...s, turnFlags: { ...s.turnFlags, 'ability:inst-1:0': 1 } };
+    const c = inDecision(spent, 'runner', () => runLine(spent, 'hq', o));
+    expect(c.end?.reran).toBeUndefined();
+    expect(c.parts!.payoff).toBeGreaterThan(0);
+  }, 300_000);
 
   it('no money event, no change: a plain run\'s row carries no gain', () => {
     const s = openHq(3);
