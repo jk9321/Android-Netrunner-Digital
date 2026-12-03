@@ -6,7 +6,7 @@ import { PAYOUT_RISK } from '../payoutRisk';
 import { counterWorth, PAID_OUT, paidOneATurn, paidOut, trojanHostWorth } from '../counterValues';
 import { cardRate, CLICK, payoutClick, payoutSlide, RATES } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
-import { bestBreakPlan, planCost, RunnerMemory } from '../runs';
+import { bestBreakPlan, planCost, RunnerMemory, runFire } from '../runs';
 import { tuning } from '../synergy';
 import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, runSuccess, VIRUS_WAIT, virusWait } from '../effectValues';
 import type { RunOptions } from '../runs';
@@ -59,6 +59,7 @@ const rdIdsAt = (root: GameState) => rootRd.get(root) ?? rootRd.set(root, new Se
  * the walk could not reach at its whole breach worth.
  */
 export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
+  runFire('tao'); // the lockstep's fire (R-D 2e bar 1 rerun): a decision that read the swap
   const servers = Object.values(state.corp.servers).filter(s => s.ice.length > 0);
   const placed = servers.flatMap(s => s.ice.map(ice => ({ ice, server: s.id })));
   const board: GameState = { ...state, activeRun: null, pendingPrompts: [], runner: { ...state.runner, clicks: Math.max(state.runner.clicks, state.runner.maxClicks) } };

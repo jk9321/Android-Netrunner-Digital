@@ -734,7 +734,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * of `window` (WalkStopper), each use it can pay on this state, or to let the run go on (`next`): the reading's `corp`
    * fold (the Runner's, the min: the worst case, as Boto's row 18). A use's cost is carried (`stop`; the Corp's credits,
    * the Runner's tags) and its end goes through `ended` with the run going on as `on` (Shred's first end, red team M3:
-   * the cost stays paid and the Corp may use another). Each stopper is used once a walk; no rerun (ruling 08:01Z).
+   * the cost stays paid and the Corp may use another). Each is used once a walk; after its end, one rerun (C1: `reopen`).
    */
   private stops(ws: S, j: number, window: WalkStopper['window'], next: (w: S) => V): V {
     const list = this.targets[j].stoppers;

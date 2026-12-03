@@ -4,6 +4,8 @@
  * with 2e's fires put first on both sides: `stopper` (runner/walkView.ts gathered a Corp run stopper into a Runner
  * question), `rerun` (a line ran the server again after a stopper's end, runner/runLine.ts) and `failed` (runs.ts
  * priceServer priced a server a run failed on this turn: S2's deleted zero).
+ * Rerun (the coordinator's 09:56Z ask, tip a522aee4 or later): `tao` (cards/systemGateway.ts taoSwap read: the swap now reads
+ * the walk's worth, S4), its class `tao` (Runner) or `corpTao` (Corp), after the three above.
  * Bar 1: every moved pick, either side, is on a decision where one of them fired, or later in a turn where one did
  * ('sameTurn'); 'other' 0; corpRezLine moves 0 (E1: the rez model's port reads no stoppers, a move there is a stop). rMain
  * and rRun time reported apart (over 3% on either goes back to the coordinator before bar 2), the Corp's beside them.
@@ -185,14 +187,14 @@ async function main() {
       let late = false;
       const core = T.parent.core;
       const tipFires = T.tip.runs.accessFires as Record<string, number | boolean> | undefined;
-      if (!tipFires || !('stopper' in tipFires) || !('rerun' in tipFires) || !('failed' in tipFires)) throw new Error('the tip tree has no accessFires.stopper/rerun/failed (runs.ts): not an R-D 2e tree');
+      if (!tipFires || !('stopper' in tipFires) || !('rerun' in tipFires) || !('failed' in tipFires) || !('tao' in tipFires)) throw new Error('the tip tree has no accessFires.stopper/rerun/failed/tao (runs.ts): not an R-D 2e tree (a522aee4 or later)');
 
       /** One tree's answer on a copy of the board, with a fresh agent carrying `fields`. */
       const ask = (n: 'parent' | 'tip', s: GameState, side: Side, how: How, fields: Fields): { pick: string; ms: number; asked?: boolean; fired?: string[] } => {
         const t = T[n];
         t.clear();
         // The tip's fires during this answer only (accessFires: counted while on)
-        if (n === 'tip') Object.assign(tipFires, { on: true, trash: 0, tax: 0, noSteal: 0, answer: 0, unseen: 0, instead: 0, zone: 0, stopper: 0, failed: 0, rerun: 0 });
+        if (n === 'tip') Object.assign(tipFires, { on: true, trash: 0, tax: 0, noSteal: 0, answer: 0, unseen: 0, instead: 0, zone: 0, stopper: 0, failed: 0, rerun: 0, tao: 0 });
         const agent = copyFields(fields, t.createAgent(side, 'normal'));
         const s2 = structuredClone(s);
         const t0 = performance.now();
@@ -209,7 +211,7 @@ async function main() {
         const ms = performance.now() - t0;
         if (n !== 'tip') return { pick: pickKey(a), ms, asked };
         tipFires.on = false;
-        const fired = (['stopper', 'rerun', 'failed', 'zone', 'instead', 'noSteal', 'unseen', 'tax', 'trash', 'answer'] as const).filter(f => (tipFires[f] as number) > 0);
+        const fired = (['stopper', 'rerun', 'failed', 'tao', 'zone', 'instead', 'noSteal', 'unseen', 'tax', 'trash', 'answer'] as const).filter(f => (tipFires[f] as number) > 0);
         return { pick: pickKey(a), ms, asked, fired };
       };
 
@@ -229,8 +231,8 @@ async function main() {
         const inRun = !!s.activeRun || (how === 'window' && (s.priority?.step === 'approach_ice' || s.priority?.step === 'approach_server'));
         const cls =
           side === 'runner'
-            ? fired.includes('rerun') ? 'rerun' : fired.includes('stopper') ? 'stopper' : fired.includes('failed') ? 'failed' : ''
-            : fired.some(f => f === 'stopper' || f === 'rerun' || f === 'failed') ? (inRun ? 'corpRezLine' : fired.includes('stopper') || fired.includes('rerun') ? 'corpStopper' : 'corpFailed') : '';
+            ? fired.includes('rerun') ? 'rerun' : fired.includes('stopper') ? 'stopper' : fired.includes('failed') ? 'failed' : fired.includes('tao') ? 'tao' : ''
+            : fired.some(f => f === 'stopper' || f === 'rerun' || f === 'failed') ? (inRun ? 'corpRezLine' : fired.includes('stopper') || fired.includes('rerun') ? 'corpStopper' : 'corpFailed') : fired.includes('tao') ? 'corpTao' : '';
         if (cls) {
           classBoards[cls] = (classBoards[cls] ?? 0) + 1;
           classTurn = turnKey;
