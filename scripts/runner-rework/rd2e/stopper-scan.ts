@@ -23,6 +23,9 @@
  *  (f)  `bait`: a stopper-ended run, then a run on that server the same turn (reached or not); `failedThenSame`: a failed
  *       run, then a run on that server the same turn, by the first run's end (etr: ended by the Corp otherwise, stopper,
  *       jackOut).
+ *  alarm `remoteNothing`: each run the batch's 'known remote run for nothing' alarm counts (scripts/alarms.ts: a successful
+ *       run on a remote whose root was empty or fully known, no points, no Corp card gone, no credits gained), with what it
+ *       was: the run card, the stoppers usable at its approach, and how earlier runs on that server this turn ended.
  *  2d   `alarm`: Alarm Clock (34078) installed in the game: HQ runs begun from its turn-start prompt and the agendas stolen on
  *       them; context: the Corp's ice installed on HQ and agendas it scored the turn they were installed.
  *
@@ -116,6 +119,7 @@ function agendaHomes(s: GameState): Map<string, string> {
   for (const c of [...s.corp.archives.faceUp, ...s.corp.archives.faceDown]) if (isAgenda(c)) m.set(c.instanceId, 'archives');
   return m;
 }
+const gone = (s: GameState) => s.corp.archives.faceUp.length + s.corp.archives.faceDown.length;
 const findCorp = (s: GameState, id: string): CardInstance | undefined =>
   [s.corp.identity, ...Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root]), ...s.corp.hq].find(c => c.instanceId === id);
 
@@ -131,6 +135,9 @@ type Run = {
   atApproach: string[] | null;
   stopper: string | null;
   jackOut: boolean;
+  /** scripts/alarms.ts 'known remote run for nothing', as it begins: a remote whose root the Runner fully knew or empty */
+  known: { root: 'empty root' | 'known root'; score: number; gone: number; credits: number; titles: string[] } | null;
+  card: string | null;
 };
 type Ended = { server: string; turn: number; end: 'success' | 'stopper' | 'jackOut' | 'etr'; stopper: string | null; alarm: boolean };
 
@@ -170,6 +177,7 @@ async function main() {
           alarm: { installed: false, runs: 0, steals: 0 },
           hqIceInstalls: 0,
           scoredSameTurn: 0,
+          remoteNothing: [] as Record<string, unknown>[],
         };
         let run: Run | null = null;
         let alarmNext = false;
@@ -222,7 +230,14 @@ async function main() {
           }
           // A run begins
           if (!prev.activeRun && s.activeRun) {
+            const rootOf = prev.corp.servers[s.activeRun.server]?.root ?? [];
+            const isRemote = !!prev.corp.servers[s.activeRun.server]?.isRemote;
+            const known = rootOf.every(c => c.isRezzed || c.faceUp || c.runnerKnows);
             run = {
+              known: isRemote && (rootOf.length === 0 || known)
+                ? { root: rootOf.length === 0 ? 'empty root' : 'known root', score: prev.runner.score, gone: gone(prev), credits: prev.runner.credits, titles: rootOf.map(title) }
+                : null,
+              card: s.activeRun.eventCode ? (getCardDefinition(s.activeRun.eventCode)?.title ?? s.activeRun.eventCode) : null,
               server: s.activeRun.server,
               turn: s.turnNumber,
               clicks0: s.runner.clicks,
@@ -275,6 +290,22 @@ async function main() {
             }
             // (f) and the S2 read: an earlier run on this server this turn
             const before = turnEnded.filter(e => e.server === run!.server && e.turn === run!.turn);
+            // The batch alarm 'known remote run for nothing' (scripts/alarms.ts), with what the run was
+            if (run.known && last?.server === run.server && success) {
+              const k = run.known;
+              const gained = s.runner.score > k.score || gone(s) > k.gone || s.runner.credits > k.credits;
+              if (!gained)
+                rec.remoteNothing.push({
+                  turn: run.turn,
+                  server: run.server,
+                  root: k.root,
+                  titles: k.titles,
+                  card: run.card,
+                  stoppersAtApproach: run.atApproach ?? [],
+                  after: before.map(e => e.end),
+                  spent: { clicks: Math.max(0, run.clicks0 - s.runner.clicks), credits: Math.max(0, k.credits - s.runner.credits) },
+                });
+            }
             const firstFailed = before.find(e => e.end !== 'success');
             if (firstFailed) rec.failedThenSame[firstFailed.end as 'etr' | 'stopper' | 'jackOut']++;
             if (before.some(e => e.end === 'stopper')) rec.bait[success ? 'reached' : 'notReached']++;

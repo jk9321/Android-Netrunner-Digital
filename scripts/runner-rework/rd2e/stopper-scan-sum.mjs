@@ -172,5 +172,27 @@ for (const pool of [...pools, ...(pools.length > 1 ? ['all'] : [])]) {
     }
   }
 }
+// The batch alarm 'known remote run for nothing', per tree (every tree read, not only the first two)
+p(`\n## The batch alarm 'known remote run for nothing', by what the run was`);
+for (const pool of pools) {
+  for (const tree of [...new Set(games.filter(g => g.pool === pool).map(g => g.tree))]) {
+    const set = games.filter(g => g.pool === pool && g.tree === tree && g.remoteNothing);
+    if (!set.length) continue;
+    const ev = set.flatMap(g => g.remoteNothing.map(e => ({ ...e, seed: g.seed, corp: g.corp, runner: g.runner })));
+    const cls = e =>
+      e.after.includes('stopper') ? 'rerun after a stopper end (C1)'
+      : e.after.includes('etr') ? 'rerun after an ETR end'
+      : e.after.length ? 'again after a success or jack-out'
+      : e.stoppersAtApproach.length ? 'first run, a usable stopper at approach (the Corp let it in)'
+      : e.card ? `first run, run card ${e.card}`
+      : `first run, plain, ${e.root}`;
+    const by = new Map();
+    for (const e of ev) by.set(cls(e), (by.get(cls(e)) ?? 0) + 1);
+    p(`\n${pool} ${short(tree)}: ${ev.length} in ${new Set(ev.map(e => e.seed)).size} games of ${set.length} (${f((100 * ev.length) / set.length, 1)} per 100)`);
+    for (const [k, v] of [...by].sort((a, b) => b[1] - a[1])) p(`- ${k}: ${v}`);
+    for (const e of ev)
+      p(`  - ${e.seed} T${e.turn} ${e.corp} v ${e.runner}: ${e.server} ${e.root} [${e.titles.join(', ')}]${e.card ? ' card ' + e.card : ''}; stoppers at approach [${e.stoppersAtApproach.join(', ')}]; earlier this turn [${e.after.join(', ')}]; spent ${e.spent.clicks}c/${e.spent.credits}cr`);
+  }
+}
 console.log(`FLAGS: ${flags.length ? '\n- ' + flags.join('\n- ') : 'none (no read moved past 2 SE the wrong way)'}`);
 console.log(out.join('\n'));
