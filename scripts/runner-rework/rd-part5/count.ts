@@ -24,7 +24,7 @@
  *   SHARD=0/256 npx vite-node scripts/runner-rework/rd-part5/count.ts -- POOL=batch,nrdb TREES=tip,base BASE=<full sha>
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rmSync } from 'node:fs';
@@ -225,6 +225,45 @@ function humanBoards(t: Tree) {
   }
 }
 
+/**
+ * SCAN=1 (with POOL=human): every person-as-Runner main board in the human files with a money run event legal, asked as
+ * the named boards are (kind 'scan'): the person's move, the event's row, row', the gap, and whether row' puts it first.
+ * The brief's rich-pool control is picked from these.
+ */
+function humanScan(t: Tree) {
+  for (const dir of ['tests/fixtures/human-games', 'tests/fixtures/human-games/rc2'])
+    for (const f of readdirSync(dir).filter(x => x.endsWith('.json')).sort()) {
+      const r = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+      if (!r.moves?.length || r.config?.ai !== 'corp') continue;
+      const name = join(dir, f).replace(/^tests\/fixtures\/human-games\//, '').replace(/\.json$/, '');
+      t.clear();
+      let s: any = r.startsAt === 'state' ? structuredClone(r.state) : t.core.createInitialGameState(t.m['data/decks.ts'].deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck));
+      if (r.startsAt !== 'state' && r.startStops) s = { ...s, stops: r.startStops };
+      const obs = t.createAgent('runner', 'normal');
+      for (const [j, move] of (r.moves as any[]).entries()) {
+        obs.observe?.(s);
+        if (isMainBoard(t, s) && move.player === 'runner' && moneyInReach(t, s)) {
+          try {
+            const b = askBoard(t, s, new Map(obs.knownCards()));
+            for (const m of b.money) {
+              const top = topOther(b.rows, m.i);
+              const best = b.rows.findIndex((x: any, k: number) => k !== m.i && x.score === top);
+              const moveTop = best >= 0 && sameAction(b.rows[best].action, move);
+              out({ kind: 'scan', moveTop, src: `${name}:${j}`, T: s.turnNumber, clicks: s.runner.clicks, credits: s.runner.credits, tags: s.runner.tags, code: m.code, server: m.server, played: sameAction(b.rows[m.i].action, move), move: label(t, s, move), row: r3(m.row), rowP: r3(m.rowP), top: r3(top), first: m.row >= top, firstP: m.rowP >= top, p: r3(m.p), shift: r3(m.shift) });
+            }
+          } catch (e) {
+            out({ kind: 'err', src: `${name}:${j}`, error: (e as Error).message.slice(0, 200) });
+          }
+        }
+        try {
+          s = t.core.executeAction(s, move);
+        } catch {
+          break;
+        }
+      }
+    }
+}
+
 const bump = (c: Record<string, number>, k: string, n = 1) => void (c[k] = (c[k] ?? 0) + n);
 
 function playDeal(name: string, pair: Pair, pool: string, d: Deal) {
@@ -320,7 +359,7 @@ async function main() {
     pairs[tree] = { play, ask };
   }
   out({ kind: 'start', shard, shards, sources: mine.length, human });
-  if (human) humanBoards(pairs.tip.ask);
+  if (human) (process.env.SCAN === '1' ? humanScan : humanBoards)(pairs.tip.ask);
   for (const src of mine) {
     try {
       playDeal(src.tree, pairs[src.tree], src.pool, src.d);
