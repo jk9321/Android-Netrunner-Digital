@@ -4,13 +4,15 @@
 // Baker's chosen ("When you would approach Archives (after passing all ice), you may pay 1 credit to instead change the
 // attacked server to HQ or R&D and approach that server. Spend credits only from stealth cards to pay this cost."). The
 // attacked server changes before the approach (rules 6.9.4d-g), so the new server's approach tolls apply, not Archives'.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, GameState, createCardInstance, executeAction, getLegalActions } from '../src/core';
-import '../src/ai';
+import { createAgent } from '../src/ai';
 import { runEventOptions } from '../src/ai/prompts';
 import { asSide } from '../src/ai/pricing';
 import { runLine } from '../src/ai/runner/runLine';
-import { rezLine } from '../src/ai/runner/inRun';
+import { inRunOptions, rezLine } from '../src/ai/runner/inRun';
+import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { serverHold } from '../src/ai/corp/hold';
 import type { RunOptions } from '../src/ai/runs';
 import { answer, installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
@@ -119,6 +121,22 @@ describe('R-D 2c-2: the redirect is the walk\'s node', () => {
     if (!('line' in l)) throw new Error(`refused: ${l.refused}`);
     expect(l.end.dest).toBe('rd');
     expect(l.breachAs).toBe('rd');
+  });
+
+  // M4 (commit 2): Baker's prompt is answered by the walk's line, asked at the redirect's node (walkView's `redirect` entry,
+  // Traversal.fromRedirect; walkTranslate maps the line's redirect step to the option by id), not by the prompt chain's
+  // dealt sample. NRDB 2001 T12 (Sourdough Starter, saved on ad1428e5 by scripts/runner-rework/rd2c2/baker-prompt.ts):
+  // 1 stealth credit, Archives' face-up cards hold no agenda. The walk: R&D 3.04, HQ 1.81, stay on Archives 1.00, so R&D.
+  // Before 2c-2 the chain answered "no" from one dealt R&D (Archives 25.27, R&D 21.96, HQ 21.77 on its board scale;
+  // r-d/2c2/baker-prompt-2001-t12.txt): R-230's Baker case
+  it('M4: Baker\'s prompt on NRDB 2001 T12 is answered from the walk\'s line: R&D', () => {
+    const s = JSON.parse(readFileSync(new URL('./fixtures/rd2c2/baker-2001-t12.json', import.meta.url), 'utf8')) as GameState;
+    const view = runnerDecisionView(s);
+    const a = asSide('runner', () => inDecision(view, 'runner', () => runLine(view, 'archives', inRunOptions(view, undefined, false))));
+    expect(a.line).toEqual([{ kind: 'redirect', server: 'rd' }]);
+    expect(a.worth).toBeCloseTo(3.04, 2);
+    const pick = createAgent('runner', 'normal').chooseAction(structuredClone(s));
+    expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'rd' } });
   });
 
   it("K1: the Corp's hold on a Baker board is the Corp's own walk (no redirect read): unchanged by 2c-2", () => {

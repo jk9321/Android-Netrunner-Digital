@@ -553,6 +553,11 @@ export class Traversal<V, S extends WalkState = WalkState> {
     return this.atServer(ws, 0, 0);
   }
 
+  /** R-211 (R-D 2c-2 commit 2): the first target's run at its redirect's prompt (Baker's), past the jack-out: the node. */
+  fromRedirect(ws: S): V {
+    return this.arrive(ws, 0);
+  }
+
   /**
    * The first target's run under way in a Movement Phase after the ice `after` (R-C1 W1): the Runner may jack out there
    * (6.9.4c) where the reading jacks out, else it moves on to the ice at `pos` (or the server, -1).

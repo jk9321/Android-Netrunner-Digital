@@ -31,7 +31,7 @@ import type { SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkIce, WalkRedire
 /** Where the question starts: the run's start (planning, 6.9.1), or the live run's position (S6): at an ice, in a Movement
  * Phase, or at the server with its approach under way (6.9.4e-g, past the jack-out window: no jack-out, F2); or a run
  * begun, at its run-begin prompt (R-174, R-D 3a c3: `begin`, the live run walked from its start, its click paid). */
-export type Entry = { kind: 'start' } | { kind: 'begin' } | { kind: 'ice'; pos: number } | { kind: 'movement'; pos: number; after: string } | { kind: 'server'; pos: -1 };
+export type Entry = { kind: 'start' } | { kind: 'begin' } | { kind: 'ice'; pos: number } | { kind: 'movement'; pos: number; after: string } | { kind: 'server'; pos: -1 } | { kind: 'redirect'; pos: -1 };
 
 /** Why the question is not asked of a board (the count names each). */
 export type Refusal = 'midResolution' | 'prompt' | 'otherServer' | 'past' | 'over';
@@ -129,6 +129,9 @@ function standing(state: GameState, server: string): Entry | Refusal {
   if (run.server !== server) return 'otherServer';
   if (beginCard(state)) return { kind: 'begin' };
   const open = activePrompt(state);
+  // R-211 (R-D 2c-2 commit 2): a redirect's prompt open as the Runner would approach (Baker's, 6.9.4d-g): the walk asks
+  // from the redirect's node (Traversal.fromRedirect), so the line's redirect step answers it (walkTranslate)
+  if (redirectPrompt(state)) return { kind: 'redirect', pos: -1 };
   if (open && open.side === 'corp') return 'prompt';
   if (open && gathering.subroutineChoice(state)) return 'midResolution';
   const tolls = gathering.serverTolls(state, server, true).length > 0;
@@ -168,17 +171,27 @@ export function beginCard(state: GameState): string | undefined {
   return CARDS[open.source.cardCode]?.holdFacts?.firstRunTrashForCost ? open.source.instanceId : undefined;
 }
 
+/** R-211 (R-D 2c-2 commit 2): the open prompt is a redirect's (its source's RunFacts.redirect) on its server, before the approach. */
+export function redirectPrompt(state: GameState): boolean {
+  const run = state.activeRun;
+  const open = activePrompt(state);
+  const r = open?.side === 'runner' && 'source' in open ? CARDS[open.source.cardCode]?.runFacts?.redirect : undefined;
+  return !!r && !!run && run.server === r.at && run.phase === 'approach_server' && !run.serverApproached;
+}
+
 /**
  * R-211 (R-D 2c-2): the run's redirect at `server`'s approach (RunOptions.redirect, the card's RunFacts.redirect), as the
  * walk's node reads it (Traversal.arrive), or undefined. Planning: the card's run on its server (Baker's ability run, a
  * Maintenance Access run; a basic run carries no redirect: Baker's text is its ability's run only). Under way: while the
- * redirect is still ahead, the engine's flag not yet spent (approachServer). Each destination with its approach tolls.
+ * redirect is still ahead, the engine's flag not yet spent (approachServer) or its prompt open (commit 2). Each
+ * destination with its approach tolls.
  */
-function redirectOf(state: GameState, server: string, options: RunOptions, planning: boolean): WalkRedirect | undefined {
+function redirectOf(state: GameState, server: string, options: RunOptions, entry: Entry): WalkRedirect | undefined {
   const r = options.redirect;
   if (!r || r.at !== server) return undefined;
   const run = state.activeRun;
-  if (!planning && (!run || run.serverApproached || (runFlagOf(run, RunFlag.redirectToHq) <= 0 && runFlagOf(run, RunFlag.bakerRedirect) <= 0))) return undefined;
+  const ahead = entry.kind === 'start' || entry.kind === 'redirect' || (!!run && !run.serverApproached && (runFlagOf(run, RunFlag.redirectToHq) > 0 || runFlagOf(run, RunFlag.bakerRedirect) > 0));
+  if (!ahead) return undefined;
   const to = r.to.filter(d => state.corp.servers[d]).map(d => {
     const tolls = gathering.serverTolls(state, d, false);
     return { server: d, ...(tolls.length ? { approach: tolls } : {}) };
@@ -231,7 +244,7 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   // the card's entry gives, cards/systemGateway.ts 30012) (V8 rev 1, red team S5)
   const tax = planning ? (options.rezTax ?? 0) : 0;
   const asMet = (w: WalkIce, i: number): SearchIce => searchIce({ ...w, ...(fits ? { fits: fits[i] } : {}), ...(w.rezzed ? {} : { corpMay: true, rezCost: w.rezCost + tax }) });
-  const redirect = redirectOf(state, server, options, planning);
+  const redirect = redirectOf(state, server, options, entry);
   const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? asMet(w, i) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}), ...(redirect ? { redirect } : {}) };
   const run = state.activeRun;
   const locked = planning ? !!options.poolLocked : runFlagOf(run, RunFlag.poolLocked) > 0;

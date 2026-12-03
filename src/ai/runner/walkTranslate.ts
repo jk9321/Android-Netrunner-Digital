@@ -257,6 +257,14 @@ function promptStep(state: GameState, at: LineAt, list: { a: GameAction; d: Did 
         return false;
     }
   };
+  // R-211 (R-D 2c-2 commit 2): a redirect's prompt (Baker's) is answered by the line's redirect step, by option id: the
+  // destination's server, or the option that names no server (the Runner stays)
+  if (prompt && 'source' in prompt && CARDS[prompt.source.cardCode]?.runFacts?.redirect) {
+    const s = at.line.find(x => x.kind === 'redirect');
+    const fit = (o: string) => (s?.kind === 'redirect' && s.server !== null ? o === s.server : !state.corp.servers[o]);
+    const hit = s && list.find(x => x.a.type === 'RESOLVE_PROMPT' && x.a.choice.kind === 'effect_choice' && fit(x.a.choice.optionId));
+    if (hit) return { action: hit.a, step: s };
+  }
   // A bypass offer's passing answer is a bypass step's only (a toll paid in credits is not Physarum's credits)
   const offer = isOffer(state, list);
   for (const s of at.line) {
