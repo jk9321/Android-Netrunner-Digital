@@ -178,9 +178,13 @@ async function main() {
           hqIceInstalls: 0,
           scoredSameTurn: 0,
           remoteNothing: [] as Record<string, unknown>[],
+          reruns: [] as Record<string, unknown>[],
+          idle: [] as Record<string, unknown>[],
         };
         let run: Run | null = null;
         let alarmNext = false;
+        // The Runner's actions this turn, by type (the idle stopper turns' detail)
+        let acts: Record<string, number> = {};
         let turnEnded: Ended[] = [];
         let runnerTurn = -1;
         // The last Runner turn: the servers a usable stopper covered as it began, and the servers it ran
@@ -202,6 +206,8 @@ async function main() {
             covered = new Set(servers(prev).filter(id => usable(prev, id, false).length));
             ran = new Set();
             turnEnded = [];
+            acts = {};
+            alarmNext = false;
             if (covered.size) rec.stopperTurns++;
           }
           if (!g.step()) break;
@@ -209,7 +215,9 @@ async function main() {
           const a = g.last as (GameAction & Record<string, any>) | undefined;
           if (!rec.alarm.installed && s.runner.rig.hardware.some(c => c.cardCode === ALARM)) rec.alarm.installed = true;
           // Alarm Clock's "run HQ?" answered yes: the next run is its
-          if (a?.type === 'RESOLVE_PROMPT' && a.player === 'runner') {
+          if (a?.player === 'runner' && s.activePlayer === 'runner' && !prev.activeRun && a.type !== 'RESOLVE_PROMPT' && a.type !== 'PASS') acts[a.type] = (acts[a.type] ?? 0) + 1;
+          // (the turn-start prompt only: its bypass prompt comes during a run)
+          if (a?.type === 'RESOLVE_PROMPT' && a.player === 'runner' && !prev.activeRun) {
             const p = t.core.activePrompt(prev);
             if (p && 'source' in p && p.source.cardCode === ALARM && /yes|run/i.test(JSON.stringify(a.choice))) alarmNext = true;
           }
@@ -307,13 +315,19 @@ async function main() {
                 });
             }
             const firstFailed = before.find(e => e.end !== 'success');
-            if (firstFailed) rec.failedThenSame[firstFailed.end as 'etr' | 'stopper' | 'jackOut']++;
+            if (firstFailed) {
+              rec.failedThenSame[firstFailed.end as 'etr' | 'stopper' | 'jackOut']++;
+              rec.reruns.push({ turn: run.turn, server: run.server, first: firstFailed.end, stopper: firstFailed.stopper, reached: success, card: run.card });
+            }
             if (before.some(e => e.end === 'stopper')) rec.bait[success ? 'reached' : 'notReached']++;
             turnEnded.push({ server: run.server, turn: run.turn, end, stopper: run.stopper, alarm: run.alarm });
             run = null;
           }
           // (e): the Runner's turn ends with no run while a stopper stood
-          if (prev.activePlayer === 'runner' && s.activePlayer !== 'runner' && covered.size && !ran.size) rec.idleStopperTurns++;
+          if (prev.activePlayer === 'runner' && s.activePlayer !== 'runner' && covered.size && !ran.size) {
+            rec.idleStopperTurns++;
+            rec.idle.push({ turn: prev.turnNumber, covered: Object.fromEntries([...covered].map(id => [id, usable(prev, id, false)])), acts });
+          }
         }
         const s: GameState = g.state;
         out({ kind: 'game', tree: sha, pool: POOL, seed: d.seed, corp: d.c.name, runner: d.r.name, leo, winner: s.winner ?? null, turns: s.turnNumber, steps: step, ...rec });

@@ -194,5 +194,26 @@ for (const pool of pools) {
       p(`  - ${e.seed} T${e.turn} ${e.corp} v ${e.runner}: ${e.server} ${e.root} [${e.titles.join(', ')}]${e.card ? ' card ' + e.card : ''}; stoppers at approach [${e.stoppersAtApproach.join(', ')}]; earlier this turn [${e.after.join(', ')}]; spent ${e.spent.clicks}c/${e.spent.credits}cr`);
   }
 }
+// Detail: the reruns after a failed run, and the idle stopper turns (games that carry them)
+const tally = (rows, key) => {
+  const m = new Map();
+  for (const r of rows) for (const k of [key(r)].flat()) m.set(k, (m.get(k) ?? 0) + 1);
+  return [...m].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join('; ');
+};
+p(`\n## Detail: reruns after a failed run, and idle stopper turns`);
+for (const pool of pools) {
+  for (const tree of [...new Set(games.filter(g => g.pool === pool).map(g => g.tree))]) {
+    const set = games.filter(g => g.pool === pool && g.tree === tree && g.reruns);
+    if (!set.length) continue;
+    const rr = set.flatMap(g => g.reruns);
+    const where = r => (/^remote/.test(r.server) ? 'remote' : r.server);
+    p(`\n${pool} ${short(tree)}, ${set.length} games: ${rr.length} reruns after a failed run`);
+    p(`- by first end, where, reached: ${tally(rr, r => `${r.first}/${where(r)}/${r.reached ? 'reached' : 'not'}`) || 'none'}`);
+    p(`- run cards: ${tally(rr.filter(r => r.card), r => r.card) || 'none'}`);
+    const idle = set.flatMap(g => g.idle);
+    p(`- idle stopper turns ${idle.length}; stoppers standing (by card): ${tally(idle, t => [...new Set(Object.values(t.covered).flat())]) || 'none'}`);
+    p(`- what the Runner did on them (actions, all turns summed): ${tally(idle.flatMap(t => Object.entries(t.acts).flatMap(([k, v]) => Array(v).fill(k))), x => x) || 'none'}`);
+  }
+}
 console.log(`FLAGS: ${flags.length ? '\n- ' + flags.join('\n- ') : 'none (no read moved past 2 SE the wrong way)'}`);
 console.log(out.join('\n'));
