@@ -10,7 +10,7 @@
  * the playing agent's fields, in a seeded order per board. A moved pick is tagged by what the tip read inside it:
  *   'stopper'  the active prompt is the Corp's, from a card with a stopper entry (class 3 when its runLoss > 0: `stops`);
  *   'winSet'   the tip took a winning-set branch of commit 1 (pools.ts loss, runLoss's certain win, centralStake,
- *              rezModel.ts gotIn, rez.ts leoGain): class 1;
+ *              rezModel.ts gotIn, rez.ts leoGain; review R1's tie at the lost game in decideRez): class 1;
  *   'archives' the tip priced a winning Archives set in evaluate (commit 2): class 2, either side;
  *   'avAhead'  the tip priced a stopper's paid board on runPrice's path (commit 3) inside the decision's look-ahead;
  *   'other'    none of these (bar: 0; named by the prompt's card or the action type, `otherBy`).
@@ -131,6 +131,8 @@ function trees(): Record<TreeName, string> {
   for (const [file, from, to] of TAGS) {
     const f = join(dirs.tip, 'src', file);
     const text = readFileSync(f, 'utf8');
+    // Commits 2 and 3 are parked (hand-off 70ac6dbf): their tags patch only a tree that holds them
+    if (OPTIONAL.has(from) && !text.includes(from)) continue;
     if (text.split(from).length !== 2) throw new Error(`tag patch: ${file} does not hold exactly one ${from}`);
     writeFileSync(f, (text.includes(HIT) ? '' : HIT) + text.replace(from, to));
   }
@@ -140,6 +142,7 @@ function trees(): Record<TreeName, string> {
 /** The tip's counters: one global object, read before and after each of the tip's answers. */
 const HIT = 'const F173H = ((globalThis as any).__f173 ??= { set: 0, arch: 0, av: 0 });\n';
 const hits = (): { set: number; arch: number; av: number } => ({ ...((globalThis as any).__f173 ?? { set: 0, arch: 0, av: 0 }) });
+const OPTIONAL = new Set(['if (set > 0 && stealWins(state, set)) return', '  if (paid !== undefined) return paid;']);
 const TAGS: [string, string, string][] = [
   ['ai/corp/pools.ts', 'if (certainWin(state, run.server, 1 + run.extraAccesses)) return', 'if (certainWin(state, run.server, 1 + run.extraAccesses) && ++F173H.set > 0) return'],
   ['ai/corp/pools.ts', 'if (stealWins(state, points(state, id, accesses))) return setLoss', 'if (stealWins(state, points(state, id, accesses)) && ++F173H.set > 0) return setLoss'],
@@ -147,6 +150,8 @@ const TAGS: [string, string, string][] = [
   ['ai/corp/pools.ts', "rd: stealWins(state, points(state, 'rd', 1)) ?", "rd: stealWins(state, points(state, 'rd', 1)) && ++F173H.set > 0 ?"],
   ['ai/rezModel.ts', 'if (stealWins(state, points)) {', 'if (stealWins(state, points) && ++F173H.set > 0) {'],
   ['ai/corp/rez.ts', 'if (agendas.length > 0 && stealWins(state, rootPoints) &&', 'if (agendas.length > 0 && stealWins(state, rootPoints) && ++F173H.set > 0 &&'],
+  // Review R1: decideRez's tie at the lost game (class 1, counted with the winning-set reads)
+  ['ai/corp/rez.ts', "const lost = !!parts && !(gain > 0) && parts.pass <= evaluate({ ...state, winner: 'runner' }, 'corp');", "const lost = !!parts && !(gain > 0) && parts.pass <= evaluate({ ...state, winner: 'runner' }, 'corp') && ++F173H.set > 0;"],
   ['ai/evaluate.ts', 'if (set > 0 && stealWins(state, set)) return', 'if (set > 0 && stealWins(state, set) && ++F173H.arch > 0) return'],
   ...(process.env.NO_C3 ? [] : ([['ai/prompts.ts', '  if (paid !== undefined) return paid;', '  if (paid !== undefined) return (F173H.av++, paid);']] as [string, string, string][])),
 ];

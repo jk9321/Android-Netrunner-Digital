@@ -6,7 +6,7 @@ import { rezCost, RunFlag, withoutRunFlag } from '../../core/engine/cardEffects'
 import { deckCount, rezEffectWorth, rezzedWorth, runTimed } from '../effectValues';
 import { CARDS, archivesPayoffOf, rezEffectOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
-import { modelRezGain, rezReading, runBypassed } from '../rezModel';
+import { modelRezParts, rezReading, runBypassed } from '../rezModel';
 import { agendasUnseen, certainWin, reachablePoints, runLoss, stake, stealPrice } from './pools';
 import { stealWins } from '../valueModel';
 import { serverHold } from './hold';
@@ -178,9 +178,9 @@ export function archivesWantsIce(state: GameState): boolean {
 
 /**
  * The Corp's rez window during a run (chooseRez), moved here from corpAI.ts unchanged (Stage B2): the counted rez
- * (countedRez) first, then the priced rez (modelRezGain), the old importance-scored branch (reached only with
- * plan.modelRez off), upgrades, and the run stoppers. serverImportance and the run-stopper thresholds are debt
- * (docs/ai-priced-quantities.md): replacing a threshold is a rule change, Stage D.
+ * (countedRez) first, then the priced rez (modelRezParts: rez less pass; a tie at the lost game rezzes, F173 R1), the
+ * old importance-scored branch (reached only with plan.modelRez off), upgrades, and the run stoppers. serverImportance
+ * and the run-stopper thresholds are debt (docs/ai-priced-quantities.md): replacing a threshold is a rule change, Stage D.
  */
 export function decideRez(state: GameState, cards: CardInstance[], synergy: boolean): GameAction | null {
   const run = state.activeRun;
@@ -203,9 +203,13 @@ export function decideRez(state: GameState, cards: CardInstance[], synergy: bool
     if (def.type_code === 'ice' && synergy && plan().modelRez) {
       // plan.modelRez: the rez priced by the value model (rezModel.ts), in credits; rezzed when it gains anything.
       // Lifted onto the old scale's threshold (2) so an upgrade in the same window still compares on its own terms
-      const gain = modelRezGain(state, card, synergy);
-      if (!(gain > 0)) continue;
-      score = 2 + gain;
+      const parts = modelRezParts(state, card, synergy);
+      const gain = parts ? parts.rez - parts.pass : -Infinity;
+      // F173 review R1: where passing reads the lost game (a certain win, gotIn) and the rez reads no better, the rez is
+      // made: the credits it costs buy nothing once the Runner has won (rules 1.7.2a, 10.3.1c), so it weakly dominates
+      const lost = !!parts && !(gain > 0) && parts.pass <= evaluate({ ...state, winner: 'runner' }, 'corp');
+      if (!(gain > 0) && !lost) continue;
+      score = lost ? 2 : 2 + gain;
     } else if (def.type_code === 'ice') {
       // Ping tags the Runner when rezzed during a run; ice that ends the run protects best
       const onRez = ECON_SCALE * rezEffectWorth(card, tagCost(state));

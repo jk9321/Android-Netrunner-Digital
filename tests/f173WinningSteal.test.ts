@@ -124,13 +124,14 @@ describe('F173 commit 1: an access where some stolen set wins is priced by its s
   // 1 click and no programs, remote-2 (Send a Message, 3, in the root) iced only by Pharos (rez 7), the Corp on 7. The
   // Runner runs it; at the approach the Corp rezzes (matchPointRez answers first), and the model's pass reads the lost
   // game (the sentinel: rev 2), where rev 1 read it as 15 on the clock.
-  it('certain-win rez board: the Corp rezzes, and the pass is the lost game', { timeout: 60_000 }, () => {
+  /** The certain-win rez board with `code` as remote-2's one unrezzed ice and the Corp on `credits`, at its approach. */
+  const rezBoard = (code: string, credits: number): GameState => {
     const s = priced(0, 6);
     s.runner.clicks = 1;
     s.runner.rig.programs = [];
     const sv = s.corp.servers['remote-2'];
-    sv.ice = [{ ...sv.ice[0], cardCode: '30063', isRezzed: false }];
-    s.corp.credits = 7;
+    sv.ice = [{ ...sv.ice[0], cardCode: code, isRezzed: false }];
+    s.corp.credits = credits;
     const g = new GameRunner(s, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
     g.apply({ type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-2' });
     let at: GameState | undefined;
@@ -140,11 +141,35 @@ describe('F173 commit 1: an access where some stolen set wins is priced by its s
       else g.step();
     }
     expect(at).toBeDefined();
-    const b = structuredClone(at!);
+    return structuredClone(at!);
+  };
+  const corpRez = (b: GameState) => createAgent('corp', 'normal').chooseRez!(structuredClone(b), rezCandidates(b, 'approach_ice'))?.type;
+
+  it('certain-win rez board: the Corp rezzes, and the pass is the lost game', { timeout: 60_000 }, () => {
+    const b = rezBoard('30063', 7);
     const ice = rezCandidates(b, 'approach_ice')[0];
     expect(ice.cardCode).toBe('30063');
-    expect(createAgent('corp', 'normal').chooseRez!(structuredClone(b), rezCandidates(b, 'approach_ice'))?.type).toBe('REZ_CARD');
+    expect(corpRez(b)).toBe('REZ_CARD');
     expect(modelRezParts(structuredClone(b), ice, true)!.pass).toBeLessThan(-900);
+  });
+
+  // Review R1 (2026-12-03): the same board with Cloud Eater (rez 10), which does not stop the run (step 0's rezpin.log:
+  // pass and rez both the lost game, stops false; rev 2 picked pass, the dominance read). Passing reads the lost game and
+  // the rez reads no better, so the rez is made: the credits buy nothing once the Runner has won (1.7.2a, 10.3.1c). The
+  // Corp may rez approached ice in the approach-ice window, paying its rez cost (6.9.2b): on 9 credits it cannot, and passes.
+  it('R1: a certain-win board with ice that does not stop the run: the Corp rezzes if it can pay, else passes', { timeout: 60_000 }, () => {
+    const b = rezBoard('34110', 10);
+    const ice = rezCandidates(b, 'approach_ice')[0];
+    expect(ice.cardCode).toBe('34110');
+    const parts = modelRezParts(structuredClone(b), ice, true)!;
+    expect(parts.stops).toBe(false);
+    expect(parts.pass).toBeLessThan(-900);
+    expect(parts.rez).toBeLessThanOrEqual(parts.pass);
+    expect(corpRez(b)).toBe('REZ_CARD');
+    // The same window on 9 credits (a fresh clone: legality is cached per state)
+    const broke = structuredClone(b);
+    broke.corp.credits = 9;
+    expect(createAgent('corp', 'normal').chooseRez!(broke, [ice])?.type).not.toBe('REZ_CARD');
   });
 
   // certainWin needs every access set to win: HQ 2, 2, x, x at Runner 5 with one access can draw a blank
