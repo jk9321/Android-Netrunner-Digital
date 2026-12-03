@@ -1,0 +1,13 @@
+# Kept out of default searches by ripgrep (Claude Code's Grep and Glob tools, `rg`) to cut token cost
+# (Jeff 2026-12-03). Git, tests and scripts are unaffected; Read still opens these files, and
+# `rg --no-ignore` or a Grep with `path` set to the folder still searches them.
+# Batch breakdowns (open one with `node scripts/quiet.mjs batch <run id>` or by name)
+docs/batch-logs/
+# Moved-out history of PROJECT_STATUS.md and docs/ai-batch-log.md
+docs/archive/
+# Game fixtures and measurement data
+tests/fixtures/**/*.json
+scripts/**/*.json
+scripts/**/*.jsonl
+scripts/**/*.txt
+package-lock.json
