@@ -5,7 +5,8 @@ import { BLOCK, bypassesAhead, iceCost, iceCreditNeed } from './runs';
 import { rezCost } from '../core/engine/cardEffects';
 import { runDestination } from '../core/engine/priority';
 import { iceStop } from './iceValues';
-import { runLoss } from './corp/pools';
+import { certainWin, runLoss, stealPrice } from './corp/pools';
+import { stealWins } from './valueModel';
 import { runnerPorts, type RezLine } from './runnerPorts';
 import { tuning } from './synergy';
 import { asSide } from './pricing';
@@ -148,6 +149,13 @@ function gotIn(state: GameState, spare: number, at = state.activeRun?.server): n
       scoreArea: [...state.runner.scoreArea, ...agendas],
     },
   };
+  // F173 (rev 2, S2): a root set that wins ends the game (10.3.1c). Certain (stealable: certainWin) is the lost game, on
+  // evaluate's sentinel; otherwise its price on the clock (stealPrice), off the board with the agendas gone and the score unchanged
+  if (stealWins(state, points)) {
+    if (certainWin(state, server.id, 1)) return evaluate({ ...after, winner: 'runner' }, 'corp');
+    const kept: GameState = { ...after, runner: { ...after.runner, score: state.runner.score, scoreArea: state.runner.scoreArea } };
+    return evaluate(ended(kept), 'corp') - stealPrice(state, points) - runLoss(kept);
+  }
   // runLoss on the board with the root agendas already taken: what HQ, R&D or Archives would still give up
   return evaluate(ended(after), 'corp') - runLoss(after);
 }

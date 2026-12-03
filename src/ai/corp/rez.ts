@@ -6,8 +6,9 @@ import { rezCost, RunFlag, withoutRunFlag } from '../../core/engine/cardEffects'
 import { deckCount, rezEffectWorth, rezzedWorth, runTimed } from '../effectValues';
 import { CARDS, archivesPayoffOf, rezEffectOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
-import { modelRezGain, rezReading, runBypassed } from '../rezModel';
-import { agendasUnseen, reachablePoints, runLoss, stake } from './pools';
+import { modelRezParts, rezReading, runBypassed } from '../rezModel';
+import { agendasUnseen, certainWin, reachablePoints, runLoss, stake, stealPrice } from './pools';
+import { stealWins } from '../valueModel';
 import { serverHold } from './hold';
 import { rezMoney } from './rezMoney';
 import { digValue, evaluate } from '../evaluate';
@@ -109,9 +110,6 @@ export function spendsKept(state: GameState, ice: CardInstance): boolean {
   return credits >= pass.keep && Object.keys(rez.byServer).every(id => id in pass.byServer);
 }
 
-/** The Runner wins with 7 or more agenda points in its score area (rules 1.7.2a). */
-const WIN = 7;
-
 /**
  * Match point (spec-match-point-rez.md E1): the Runner needs p more agenda points to win (rules 1.7.2a), the run's
  * server can give it p this run (reachablePoints), and rezzing this ice stops the run by the count: with it rezzed,
@@ -134,8 +132,8 @@ export function matchPointRez(state: GameState, ice: CardInstance): 'rez' | 'pas
   const run = state.activeRun;
   const server = run ? state.corp.servers[run.server] : undefined;
   if (!run || !server || run.icePosition === null) return null;
-  const need = WIN - state.runner.score;
-  if (need <= 0 || reachablePoints(state) < need) return null;
+  // The run can take the points that win the Runner the game (stealWins, valueModel.ts: rules 1.7.2a, 10.3.1c; F173 B3)
+  if (!stealWins(state, reachablePoints(state))) return null;
   const withIt = serverHold(state, run.server, { when: 'thisRun', mustRez: [ice.instanceId], further: true }).rezCost;
   const without = serverHold(state, run.server, { when: 'thisRun', mustRez: [], further: true }).rezCost;
   if (withIt !== Infinity) return without < withIt ? null : 'rez';
@@ -180,9 +178,9 @@ export function archivesWantsIce(state: GameState): boolean {
 
 /**
  * The Corp's rez window during a run (chooseRez), moved here from corpAI.ts unchanged (Stage B2): the counted rez
- * (countedRez) first, then the priced rez (modelRezGain), the old importance-scored branch (reached only with
- * plan.modelRez off), upgrades, and the run stoppers. serverImportance and the run-stopper thresholds are debt
- * (docs/ai-priced-quantities.md): replacing a threshold is a rule change, Stage D.
+ * (countedRez) first, then the priced rez (modelRezParts: rez less pass; a tie at the lost game rezzes, F173 R1), the
+ * old importance-scored branch (reached only with plan.modelRez off), upgrades, and the run stoppers. serverImportance
+ * and the run-stopper thresholds are debt (docs/ai-priced-quantities.md): replacing a threshold is a rule change, Stage D.
  */
 export function decideRez(state: GameState, cards: CardInstance[], synergy: boolean): GameAction | null {
   const run = state.activeRun;
@@ -205,9 +203,13 @@ export function decideRez(state: GameState, cards: CardInstance[], synergy: bool
     if (def.type_code === 'ice' && synergy && plan().modelRez) {
       // plan.modelRez: the rez priced by the value model (rezModel.ts), in credits; rezzed when it gains anything.
       // Lifted onto the old scale's threshold (2) so an upgrade in the same window still compares on its own terms
-      const gain = modelRezGain(state, card, synergy);
-      if (!(gain > 0)) continue;
-      score = 2 + gain;
+      const parts = modelRezParts(state, card, synergy);
+      const gain = parts ? parts.rez - parts.pass : -Infinity;
+      // F173 review R1: where passing reads the lost game (a certain win, gotIn) and the rez reads no better, the rez is
+      // made: the credits it costs buy nothing once the Runner has won (rules 1.7.2a, 10.3.1c), so it weakly dominates
+      const lost = !!parts && !(gain > 0) && parts.pass <= evaluate({ ...state, winner: 'runner' }, 'corp');
+      if (!(gain > 0) && !lost) continue;
+      score = lost ? 2 : 2 + gain;
     } else if (def.type_code === 'ice') {
       // Ping tags the Runner when rezzed during a run; ice that ends the run protects best
       const onRez = ECON_SCALE * rezEffectWorth(card, tagCost(state));
@@ -295,7 +297,16 @@ function leoGain(state: GameState, action: GameAction, synergy: boolean): number
   const breached = redirectMade(state, server.id);
   const agendas = server.root.filter(c => type(c) === 'agenda');
   let letIn: number;
-  if (agendas.length > 0) {
+  const rootPoints = agendas.reduce((n, a) => n + (cardDef(a).agenda_points ?? 0), 0);
+  if (agendas.length > 0 && stealWins(state, rootPoints) && !certainWin(state, server.id, 1)) {
+    // F173 (S2): a winning root set the Runner may not be able to steal: its price on the clock (stealPrice), off the
+    // board with the agendas gone and the score unchanged
+    const gone = structuredClone(state);
+    const root = gone.corp.servers[server.id].root;
+    for (const a of agendas) root.splice(root.findIndex(c => c.instanceId === a.instanceId), 1);
+    gone.activeRun = null;
+    letIn = evaluate(next(gone), 'corp') - stealPrice(state, rootPoints);
+  } else if (agendas.length > 0) {
     const stolen = structuredClone(state);
     const root = stolen.corp.servers[server.id].root;
     for (const a of agendas) {
@@ -304,6 +315,8 @@ function leoGain(state: GameState, action: GameAction, synergy: boolean): number
       stolen.runner.score += cardDef(a).agenda_points ?? 0;
     }
     stolen.activeRun = null;
+    // F173 rev 2: a certain winning root set ends the game (10.3.1c): evaluate's sentinel
+    if (stealWins(state, rootPoints)) stolen.winner = 'runner';
     letIn = evaluate(next(stolen), 'corp');
   } else letIn = evaluate(state, 'corp') - runLoss(breached);
   return evaluate(next(after), 'corp') - letIn;
@@ -323,7 +336,7 @@ export function onRezOnly(card: CardInstance): boolean {
 
 export function agendaStakes(state: GameState, agenda: CardInstance): number {
   const points = cardDef(agenda).agenda_points ?? 1;
-  return points + (state.runner.score + points >= 7 ? 3 : 0) + 0.25 * Math.min(agenda.advancementCounters, 4);
+  return points + (stealWins(state, points) ? 3 : 0) + 0.25 * Math.min(agenda.advancementCounters, 4);
 }
 
 /**

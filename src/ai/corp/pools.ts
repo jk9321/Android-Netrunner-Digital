@@ -1,6 +1,8 @@
 import { CardInstance, GameState, cardDef, getCardDefinition } from '../../core';
-import { pointGain } from '../valueModel';
+import { pointGain, stealWinWorth, stealWins } from '../valueModel';
 import { corpRd } from '../hiddenPool';
+import { evaluate } from '../evaluate';
+import { canPaySteal } from '../runs';
 
 /**
  * Owner: the Corp's view of the agenda pools, and what one access to a server stakes (Step 4 Stage A,
@@ -14,7 +16,14 @@ import { corpRd } from '../hiddenPool';
  * pool from rezModel.ts, centralStake from countedScore.ts) and adds `corpPools` and `stake` as the one reader of them.
  * Where the three disagree (Archives: runLoss counts facedown agendas only, reachablePoints every agenda there; HQ: a
  * share of the hand against the best agendas) `stake` returns each as today, in its own field; the disagreement log is
- * scripts/stage-a/pools.ts. The game-ending steal (rule 1.7.2a) is priced as ordinary points, as today (Stage D5).
+ * scripts/stage-a/pools.ts.
+ *
+ * The game-ending steal (F173, brief untangle/briefs/f173-f171b-winning-steal.md rev 1, rev 2 and the step-0 rulings;
+ * rules 1.7.2a, 10.3.1c): where some stolen set on an access reaches 7 (stealWins, valueModel.ts), the access is priced
+ * by its sets (setLoss: each set of cards the accesses can take, priced once through stealPrice, the game where it wins);
+ * elsewhere the code below is today's, verbatim. The run under way (runLoss) reads a CERTAIN win (certainWin: every
+ * access set wins and is stealable) as the lost game itself, on evaluate's sentinel scale; stake and centralStake (a
+ * turn-ahead share) stay on the clock.
  */
 
 const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';
@@ -89,12 +98,96 @@ function points(state: GameState, id: string, accesses: number): number {
 export function runLoss(state: GameState): number {
   const run = state.activeRun;
   if (!run || !state.corp.servers[run.server]) return 0;
+  // F173 rev 2: a certain win once the Runner gets in is the lost game (evaluate's sentinel), not a price on the clock
+  if (certainWin(state, run.server, 1 + run.extraAccesses)) return evaluate(state, 'corp') - evaluate({ ...state, winner: 'runner' }, 'corp');
   return loss(state, run.server, 1 + run.extraAccesses);
+}
+
+/** A stolen set of `points` (F173): the game where it wins (stealWinWorth, the Corp's view), else the points' gain on the clock. */
+export const stealPrice = (state: GameState, points: number): number => (points <= 0 ? 0 : stealWins(state, points) ? stealWinWorth(state, 'corp') : pointGain(state.runner.score, points));
+
+/** The agendas every breach of `id` takes whatever is accessed: the root's, and on Archives every agenda there (7.3.2, 7.3.3). */
+function fixedAgendas(state: GameState, id: string): CardInstance[] {
+  const server = state.corp.servers[id];
+  const root = server ? server.root.filter(isAgenda) : [];
+  return id === 'archives' ? [...root, ...[...state.corp.archives.faceUp, ...state.corp.archives.faceDown].filter(isAgenda)] : root;
+}
+
+/** The cards an access to HQ or R&D draws from, as agenda points (0 a non-agenda), and the agendas among them, by the Corp's own knowledge. */
+function accessPool(state: GameState, id: string): { each: number[]; size: number; agendas: CardInstance[] } | undefined {
+  if (id === 'hq') {
+    const agendas = state.corp.hq.filter(isAgenda);
+    return { each: agendas.map(pts), size: state.corp.hq.length, agendas };
+  }
+  if (id === 'rd') {
+    // R&D by the Corp's deck list less what it knows is elsewhere (corpRd), never the order (10.2.2a); the pool's size
+    // is its agendas over their share
+    const { odds, agendas: codes } = corpRd(state);
+    const agendas = codes.map(cardCode => ({ instanceId: '', cardCode }) as CardInstance);
+    const size = odds > 0 ? Math.max(codes.length, Math.round(codes.length / odds)) : codes.length;
+    return { each: codes.map(c => getCardDefinition(c).agenda_points ?? 0), size, agendas };
+  }
+  return undefined;
+}
+
+/**
+ * The mean of `f` over every set of k cards drawn from `size` cards of which `each` are the agendas' points (the rest
+ * score 0), every set alike (M1: exact over the access sets; equal to the per-card share at k = 1).
+ */
+function setMean(each: number[], size: number, k: number, f: (points: number) => number): number {
+  k = Math.min(k, size);
+  if (k <= 0) return f(0);
+  const choose = (n: number, r: number) => {
+    if (r < 0 || r > n) return 0;
+    let c = 1;
+    for (let i = 0; i < r; i++) c = (c * (n - i)) / (i + 1);
+    return c;
+  };
+  const blanks = size - each.length;
+  let sum = 0;
+  const walk = (from: number, taken: number, points: number) => {
+    const sets = choose(blanks, k - taken);
+    if (sets > 0) sum += sets * f(points);
+    for (let i = from; i < each.length && taken < k; i++) walk(i + 1, taken + 1, points + each[i]);
+  };
+  walk(0, 0, 0);
+  return sum / choose(size, k);
+}
+
+/** What a breach of `id` with `accesses` takes where some stolen set can win: every access set priced once, as one set. */
+function setLoss(state: GameState, id: string, accesses: number): number {
+  const fixed = fixedAgendas(state, id).reduce((n, c) => n + pts(c), 0);
+  const pool = accessPool(state, id);
+  if (!pool) return stealPrice(state, fixed);
+  const k = id === 'rd' ? Math.min(accesses, state.corp.rd.length) : accesses;
+  return setMean(pool.each, pool.size, k, p => stealPrice(state, fixed + p));
+}
+
+/**
+ * The Runner wins for certain once it gets in (F173 rev 2): every access set wins (the root's set, Archives' whole set,
+ * or HQ/R&D's k lowest cards with it), and every agenda it can take is stealable, its additional steal cost payable by
+ * the Runner's clicks and credits at the access (R-D 2a's canPaySteal, no purse: the Q-F amendment, rule 1.16.10b).
+ */
+export function certainWin(state: GameState, id: string, accesses: number): boolean {
+  if (!state.corp.servers[id]) return false;
+  const fixed = fixedAgendas(state, id);
+  const pool = accessPool(state, id);
+  let lowest = 0;
+  if (pool) {
+    const k = Math.min(id === 'rd' ? Math.min(accesses, state.corp.rd.length) : accesses, pool.size);
+    if (k <= 0) return false;
+    const all = [...pool.each, ...Array<number>(Math.max(0, pool.size - pool.each.length)).fill(0)].sort((a, b) => a - b);
+    lowest = all.slice(0, k).reduce((a, b) => a + b, 0);
+  }
+  if (!stealWins(state, fixed.reduce((n, c) => n + pts(c), 0) + lowest)) return false;
+  return [...fixed, ...(pool?.agendas ?? [])].every(a => canPaySteal(state, id, a));
 }
 
 function loss(state: GameState, id: string, accesses: number): number {
   const server = state.corp.servers[id];
   if (!server) return 0;
+  // F173: where some set on this access wins, every access set priced as a set (setLoss); elsewhere today's code (Q-A)
+  if (stealWins(state, points(state, id, accesses))) return setLoss(state, id, accesses);
   const steal = (c: CardInstance) => pointGain(state.runner.score, cardDef(c).agenda_points ?? 0);
   let loss = server.root.filter(isAgenda).reduce((n, c) => n + steal(c), 0);
   if (server.id === 'hq' && state.corp.hq.length > 0) {
@@ -120,9 +213,16 @@ export function centralStake(state: GameState, leaving: string): { hq: number; r
   const score = state.runner.score;
   const hand = state.corp.hq.filter(c => c.instanceId !== leaving);
   const rd = rdAgendaOdds(state);
+  // F173: a central where one card's steal wins is priced card by card through stealPrice (the game where it wins; M2: R&D
+  // per code only there); elsewhere today's
+  const view: GameState = { ...state, corp: { ...state.corp, hq: hand } };
   return {
-    hq: hand.length ? hand.filter(isAgenda).reduce((n, c) => n + pointGain(score, cardDef(c).agenda_points ?? 0), 0) / hand.length : 0,
-    rd: rd.odds * pointGain(score, rd.points),
+    hq: stealWins(state, points(view, 'hq', 1))
+      ? setLoss(view, 'hq', 1)
+      : hand.length
+        ? hand.filter(isAgenda).reduce((n, c) => n + pointGain(score, cardDef(c).agenda_points ?? 0), 0) / hand.length
+        : 0,
+    rd: stealWins(state, points(state, 'rd', 1)) ? setLoss(state, 'rd', 1) : rd.odds * pointGain(score, rd.points),
   };
 }
 

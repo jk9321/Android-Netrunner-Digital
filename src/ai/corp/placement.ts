@@ -10,7 +10,7 @@ import { profileOf } from '../cardProfiles';
 import { serverHold } from './hold';
 import { lineKeep, rezMoney } from './rezMoney';
 import { centralStake, stake } from './pools';
-import { pointValue } from '../valueModel';
+import { stealWins } from '../valueModel';
 import { freeRezTargets } from '../freeRez';
 
 /**
@@ -341,7 +341,7 @@ export function iceRedirect(state: GameState, pick: GameAction): GameAction | nu
   if (!scoring || scoring.id === target?.id) return null;
   // Not while a central's loss is the game (plan.lethalHq, bug report #4; c0-rulings 15:50Z (1)): one run there can take
   // the points that win the Runner the game (rule 1.7.2a; the stake owner's points on the point clock)
-  if (['hq', 'rd'].some(id => pointValue(state.runner.score + stake(state, id, { leaving: card.instanceId }).points) >= pointValue(7))) return null;
+  if (['hq', 'rd'].some(id => stealWins(state, stake(state, id, { leaving: card.instanceId }).points))) return null;
   return legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: scoring.id }) ?? null;
 }
 
