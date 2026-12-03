@@ -68,5 +68,5 @@ Android: Netrunner digital game (React + TypeScript + Vite, Cloudflare Worker ho
 
 ## Hosting
 - `RULE-HOSTING` (summary) Deploys (what deploys main and beta, the beta preview's separate storage, card art and backs): `docs/reference.md`, Hosting. Cloudflare's own Workers Builds are off; no branch other than main and beta deploys by itself.
-- `RULE-PROJECT-STATUS` Update `PROJECT_STATUS.md` when finishing notable work.
+- `RULE-PROJECT-STATUS` Update `PROJECT_STATUS.md` when finishing notable work: one row at the END of its changelog, under about 300 characters; read only the section you need (old rows: `docs/archive/`, `RULE-MAIN-BETA-MERGES`).
 - `RULE-AI-STATUS-SOURCE` AI state has ONE status source (Jeff 2026-11-16): the plan page "Corp AI rework: current plan" (https://claude.ai/artifact/DXPYCFJKJaPSvep8zfmoRk), kept by the AI Coordinator at every AI merge. `PROJECT_STATUS.md` keeps one dated line per AI merge (what, branch, review file) and points there for the state; project memory keeps rules, thread ids and pointers, not a second copy of the state. If they differ, the plan page wins.

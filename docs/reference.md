@@ -32,10 +32,11 @@ Card data: `npm run sync-cards`. Ban lists: `node scripts/print-banlist.mjs`.
 - `node scripts/quiet.mjs batch <run id> [--base <run id>] [--games N]`: reads an `ai-batch` summary (`results/<id>.txt` on `ai-batch-results`, fetched for you; a local file works too) in about ten lines: games against the expected count (the paired base, `--games`, or the last run of the same size), Corp win rate, the paired diff in SE, how games end, alarms. Flags missing games, crashed games, value loops, games with no winner, a paired diff or alarm outside 2 SE, a way of ending that moved 5 points or more against `--base`, and a Corp win rate outside 40-60%. An `ai-script` run id unpacks `scripts/<id>.tar.gz` into `.quiet/script-<id>/` and flags missing shards, shards that wrote to stderr, empty outputs and error lines; read it with the script's own summing script under `run`.
 - `node scripts/quiet.mjs run <name> -- <command ...>`: any long script. Shows exit code, run time and line count next to the last run of that name, the lines that look like trouble (errors, warnings, NaN, timeouts, grouped and counted), and the last 12 lines. Log `.quiet/<name>.log`.
 - The gate's `fast-checks.mjs` is already quiet; it is not wrapped.
+- `.ignore` (2026-12-03) keeps `docs/batch-logs/`, `docs/archive/`, fixture JSON and script data out of Grep/Glob/`rg` searches; set Grep's `path` to that folder (or `rg --no-ignore`) to search them on purpose.
 
 ## Branches
 ### RULE-MAIN-BETA-MERGES: Main-only items and main-into-beta merges
-From project memory (2026-11-26). "What's new" stays on main, never beta. A main-into-beta merge must NOT change beta's deck picker (keep beta's side). Compare main and beta by content (`git diff origin/main origin/beta --stat`, by folder), never by commit count.
+From project memory (2026-11-26). "What's new" stays on main, never beta. A main-into-beta merge must NOT change beta's deck picker (keep beta's side). Compare main and beta by content (`git diff origin/main origin/beta --stat`, by folder), never by commit count. After each push of beta to main, run `node scripts/archive-logs.mjs` on main (moves `PROJECT_STATUS.md` changelog rows and `docs/ai-batch-log.md` rows older than two days to `docs/archive/<log>-YYYY-MM.md`; 2026-12-03, token cost), commit, then merge main into beta.
 
 ## Product decisions
 ### RULE-STOPS: Stop settings
