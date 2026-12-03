@@ -130,11 +130,11 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     // worth more than what the tag costs (cheap for Vic; prompts.ts before B3 commit 1). R-181: the access priced as the
     // access price prices it (extraAccessWorth, traps in), on the board after the tag (Esca's "if tagged"); a run is under
     // way, so tagCost takes no click off
-    promptAnswer: ({ state, side, prompt, memory, synergy }) => {
+    promptAnswer: ({ state, side, prompt, memory }) => {
       if (side !== 'runner' || prompt.kind !== 'effect_choice' || prompt.source.step !== 'breach') return undefined;
       const server = state.activeRun?.server ?? 'hq';
       const tagged = { ...state, runner: { ...state.runner, tags: state.runner.tags + 1 } };
-      return { kind: 'effect_choice', optionId: extraAccessWorth(tagged, server, memory, synergy && tuning.wary) > tagCost(state) ? 'tag' : 'no' };
+      return { kind: 'effect_choice', optionId: extraAccessWorth(tagged, server, memory, tuning.wary) > tagCost(state) ? 'tag' : 'no' };
     },
     synergy: { gives: { hq: 1, rd: 1 }, wants: { runs: 1 }, when: ['ifTagged'] },
     value: { rig: 2.5 },

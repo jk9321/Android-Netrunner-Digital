@@ -27,18 +27,18 @@ function accessSpinDoctor(archived: number): GameState {
   return s;
 }
 
-const trashes = (s: GameState, synergy: boolean): boolean => {
-  const action = answerPrompt(s, 'runner', undefined, synergy);
+const trashes = (s: GameState): boolean => {
+  const action = answerPrompt(s, 'runner');
   if (action.type !== 'RESOLVE_PROMPT') return false;
   return action.choice.kind === 'access_trash' && action.choice.trash;
 };
 
 describe('a spent Spin Doctor (plan.spentSpinDoctor, bug report #5)', () => {
   it('is left alone with Archives empty', () => {
-    for (const synergy of [false, true]) expect(trashes(accessSpinDoctor(0), synergy)).toBe(false);
+    expect(trashes(accessSpinDoctor(0))).toBe(false);
   });
 
   it('is trashed once Archives holds cards it could shuffle back', () => {
-    expect(trashes(accessSpinDoctor(6), true)).toBe(true);
+    expect(trashes(accessSpinDoctor(6))).toBe(true);
   });
 });

@@ -70,7 +70,7 @@ export function iceWorth(state: GameState, ice: CardInstance, viewer: SideCode):
 }
 
 function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): number {
-  // plan.iceGripCap (Jeff's Teia game, 2026-11-06: VRcation beat Sure Gamble because drawing to 7 cards halved what
+  // The grip cap (Jeff's Teia game, 2026-11-06: VRcation beat Sure Gamble because drawing to 7 cards halved what
   // Empiricist's damage looked worth): the grip the ice will face on later turns is at most the hand size (rule 1.7.2b:
   // the rest is discarded at the end of the turn), as the damage clock reads it (effectValues lifeGrip)
   const limit = maxHandSize(state, 'runner');
@@ -78,16 +78,14 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   const original = state;
   // R-216 (R-D 2b item 7): the ice protects on later turns, so its break price reads the board as they see it
   state = laterTurns(state);
-  if (plan().iceGripCap && state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
+  if (state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
   if (ice.isRezzed) return RATES.ice + Math.min(iceStop(state), iceCost(state, ice)) * protects(original, ice, viewer);
   // The Runner doesn't know what it is: iceCost's guess for unrezzed ice
   if (viewer === 'runner') return RATES.ice + iceCost(state, ice);
   // The Corp knows: what it would cost the Runner once rezzed, held back a little for the rez still to pay, by the
   // share of the Corp's one pool of credits this ice can count on (rezBudget)
-  const share = plan().rezBudget
-    ? rezBudget(state).get(ice.instanceId) ?? 0
-    : state.corp.credits >= rezCost(state, ice) || freeRezTargets(state).has(ice.instanceId) ? REZ_NOW_SHARE : 0;
-  // (No share, nothing to scale: ice in HQ under plan.rezBudget skips protects' look over every server. The break cost
+  const share = rezBudget(state).get(ice.instanceId) ?? 0;
+  // (No share, nothing to scale: ice in HQ skips protects' look over every server. The break cost
   // is still worked out: skipping it changed play with every switch off, so something it calls keeps state; audit item)
   const stop = Math.min(iceStop(state), iceCost(state, { ...ice, isRezzed: true }));
   return RATES.ice + (share > 0 ? share * stop * protects(original, ice, viewer) : 0);

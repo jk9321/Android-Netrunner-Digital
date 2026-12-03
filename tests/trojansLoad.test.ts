@@ -28,7 +28,7 @@ describe('Botulus host term under the batch import order', () => {
     s.corp.servers.rd.ice = [unrezzed];
     const botulus = createCardInstance(s, '30004');
     s.runner.grip.push(botulus);
-    const ranked = new HeuristicRunnerAI({ synergy: true, planner: false }).rankMainActions(s);
+    const ranked = new HeuristicRunnerAI({ planner: false }).rankMainActions(s);
     const on = (host: string) =>
       ranked.find(r => {
         const a = r.action as GameAction & { cardInstanceId?: string; hostInstanceId?: string };

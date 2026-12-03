@@ -62,7 +62,7 @@ const code = (s: GameState, a: GameAction | null) => (a?.type === 'USE_ABILITY' 
 /** The stoppers the engine lets the Corp use here (the policy's legal uses). */
 const usable = (s: GameState) => getLegalActions(s, 'corp').flatMap(a => (a.type === 'USE_ABILITY' ? [findCardAnywhere(s, a.cardInstanceId)?.cardCode] : [])).sort();
 /** The Corp's rez decision at the window (no card to rez: the run stoppers answer). */
-const stop = (s: GameState) => code(s, asSide('corp', () => inDecision(s, 'corp', () => decideRez(s, [], true))));
+const stop = (s: GameState) => code(s, asSide('corp', () => inDecision(s, 'corp', () => decideRez(s, []))));
 
 const withCounter = (s: GameState, code: string, server: string, kind: 'power' | 'agenda') => {
   const id = installCorpForTest(s, code, server, true);

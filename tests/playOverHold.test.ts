@@ -56,7 +56,7 @@ function position(code: string, extra: number): { state: GameState; id: string }
 function scores(code: string, extra: number): { play: number; credit: number } {
   const { state, id } = position(code, extra);
   const corp = getCardDefinition(code).side_code === 'corp';
-  const ranked = corp ? new HeuristicCorpAI({ synergy: true, planner: false }).rankMainActions(state) : new HeuristicRunnerAI({ synergy: true, planner: false }).rankMainActions(state);
+  const ranked = corp ? new HeuristicCorpAI({ planner: false }).rankMainActions(state) : new HeuristicRunnerAI({ planner: false }).rankMainActions(state);
   const play = ranked.find(r => r.action.type === 'PLAY_OPERATION_OR_EVENT' && r.action.cardInstanceId === id)?.score ?? -Infinity;
   const credit = ranked.find(r => r.action.type === 'GAIN_CREDIT')?.score ?? -Infinity;
   return { play, credit };
@@ -91,7 +91,7 @@ describe('playing a money card scores above holding it and clicking for a credit
 describe('a held Hedge Fund in self-play (plan.heldMoney)', () => {
   const ranks = () => {
     const state: GameState = JSON.parse(readFileSync(new URL('./fixtures/held-hedge-fund.json', import.meta.url), 'utf8'));
-    const ranked = new HeuristicCorpAI({ synergy: true, planner: false }).rankMainActions(state);
+    const ranked = new HeuristicCorpAI({ planner: false }).rankMainActions(state);
     const hf = state.corp.hq.find(c => cardDef(c).title === 'Hedge Fund')!;
     const play = ranked.find(r => r.action.type === 'PLAY_OPERATION_OR_EVENT' && r.action.cardInstanceId === hf.instanceId)!.score;
     const credit = ranked.find(r => r.action.type === 'GAIN_CREDIT')!.score;

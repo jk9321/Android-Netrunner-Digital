@@ -136,7 +136,7 @@ describe('Runner AI bypass (plan.bypass)', () => {
     s = cont(run(s, 'hq'));
     const prompt = s.pendingPrompts[0];
     expect(prompt && 'source' in prompt && prompt.source.step).toBe('bypass');
-    const yes = answerPrompt(s, 'runner', undefined, true);
+    const yes = answerPrompt(s, 'runner');
     expect(yes.type === 'RESOLVE_PROMPT' && yes.choice.kind === 'effect_choice' && yes.choice.optionId).toBe('yes');
   });
 
@@ -145,7 +145,7 @@ describe('Runner AI bypass (plan.bypass)', () => {
     const m = installProgramForTest(s, MALANDRAGEM);
     s.runner.rig.programs.find(c => c.instanceId === m)!.tokens.power = 2;
     s = cont(run(s, 'hq'));
-    const yes = answerPrompt(s, 'runner', undefined, true);
+    const yes = answerPrompt(s, 'runner');
     expect(yes.type === 'RESOLVE_PROMPT' && yes.choice.kind === 'effect_choice' && yes.choice.optionId).toBe('counter');
   });
 
@@ -155,7 +155,7 @@ describe('Runner AI bypass (plan.bypass)', () => {
     const m = installProgramForTest(s, MALANDRAGEM);
     s.runner.rig.programs.find(c => c.instanceId === m)!.tokens.power = 2;
     s = cont(run(s, 'hq'));
-    const no = answerPrompt(s, 'runner', undefined, true);
+    const no = answerPrompt(s, 'runner');
     expect(no.type === 'RESOLVE_PROMPT' && no.choice.kind === 'effect_choice' && no.choice.optionId).toBe('no');
   });
 

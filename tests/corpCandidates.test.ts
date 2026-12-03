@@ -91,7 +91,7 @@ describe('the Corp candidate order (Stage C)', () => {
     diag.onCandidates = (side, _v, actions) => {
       if (side === 'corp' && !seen) seen = actions;
     };
-    const chosen = core(() => withPricing({ diagnostics: diag }, () => new HeuristicCorpAI({ synergy: true }).chooseAction(read('ice-redirect-1411-t6.json'))));
+    const chosen = core(() => withPricing({ diagnostics: diag }, () => new HeuristicCorpAI({ }).chooseAction(read('ice-redirect-1411-t6.json'))));
     expect(chosen).toMatchObject({ cardInstanceId: 'inst-41', asNewRemote: true });
     expect((seen ?? []).some(a => cardOf(a) === 'inst-41')).toBe(false);
   }, 240_000);
@@ -102,11 +102,11 @@ describe('the Corp candidate order (Stage C)', () => {
   it('plays the counted placements with no look-ahead too (spec section 3: deal 1001 T10 ice on remote-1 by line 2; deal 1411 T6)', () => {
     const off = { turnPlanner: { ...(plan().turnPlanner ?? {}), corp: false } };
     const s = read('ice-redirect-1001-t10.json');
-    const a = core(() => new HeuristicCorpAI({ synergy: true }).chooseAction(structuredClone(s)), off) as GameAction & { targetServerId?: string };
+    const a = core(() => new HeuristicCorpAI({ }).chooseAction(structuredClone(s)), off) as GameAction & { targetServerId?: string };
     expect(a.type).toBe('INSTALL_CARD');
     expect(a.targetServerId).toBe('remote-1');
     expect(candidates(s).find(c => key(c.action) === key(a))?.line).toBe(2);
-    expect(core(() => new HeuristicCorpAI({ synergy: true }).chooseAction(read('ice-redirect-1411-t6.json')), off)).toMatchObject({ cardInstanceId: 'inst-41', asNewRemote: true });
+    expect(core(() => new HeuristicCorpAI({ }).chooseAction(read('ice-redirect-1411-t6.json')), off)).toMatchObject({ cardInstanceId: 'inst-41', asNewRemote: true });
   }, 240_000);
 
   // Bug report #4 (lethalHq; c0-rulings 15:50Z and 16:00Z (1)): Send a Message in HQ wins the Runner the game, so the ice

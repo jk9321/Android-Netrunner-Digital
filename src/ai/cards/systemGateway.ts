@@ -238,7 +238,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30019': {
     synergy: { when: ['onScore'] },
     // Deck-aware AI: moves the hardest ice off the servers worth attacking (taoSwap; prompts.ts before B3 commit 1)
-    promptAnswer: ({ state, side, prompt, memory, synergy }) => (synergy && side === 'runner' && prompt.kind === 'effect_cards' ? { kind: 'effect_cards', cardInstanceIds: taoSwap(state, memory) } : undefined),
+    promptAnswer: ({ state, side, prompt, memory }) => (side === 'runner' && prompt.kind === 'effect_cards' ? { kind: 'effect_cards', cardInstanceIds: taoSwap(state, memory) } : undefined),
   },
   // Creative Commission
   '30020': { synergy: { gives: { econ: 1 } } },

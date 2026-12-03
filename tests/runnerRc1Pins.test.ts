@@ -248,7 +248,7 @@ function replayTo(path: string, stop: (s: GameState, move: GameAction, i: number
   throw new Error(`${path}: the stop was not reached`);
 }
 const runnerAnswer = (s: GameState, memory?: RunnerMemory): string | undefined => {
-  const a = R(() => answerPrompt(s, 'runner', memory, false));
+  const a = R(() => answerPrompt(s, 'runner', memory));
   return a?.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : undefined;
 };
 

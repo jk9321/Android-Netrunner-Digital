@@ -21,8 +21,6 @@ import { asRanked, corpCandidates, plannerIntake, purgePass } from './corp/candi
  */
 
 export interface HeuristicOptions {
-  /** Deck-aware rules (synergy.ts). Off: the AI as it was before them. */
-  synergy?: boolean;
   /** Log each move's synergy reasons to the console. */
   debug?: boolean;
   /** The whole-turn planner while plan.turnPlanner is on (default on; the Hard AI's search turns it off). */
@@ -32,7 +30,6 @@ export interface HeuristicOptions {
 export class HeuristicCorpAI implements Agent {
   readonly side = 'corp' as const;
   private freeActions = new FreeActionGuard(['END_TURN', 'START_TURN']);
-  readonly synergy: boolean;
   private debug: boolean;
   private planner: boolean;
   private planMemory: PlanMemory = { line: [] };
@@ -40,7 +37,6 @@ export class HeuristicCorpAI implements Agent {
   private memory: CorpMemory = { heldLine: null };
 
   constructor(options: HeuristicOptions = {}) {
-    this.synergy = options.synergy ?? true;
     this.debug = options.debug ?? false;
     this.planner = options.planner ?? true;
   }
@@ -52,7 +48,7 @@ export class HeuristicCorpAI implements Agent {
   /** The pipeline (corp/core.ts corpDecide), the order at Q7 and the turn planner over it; the deciding Corp reads its own view for the whole decision (rule 10.2.2a). */
   private decide(state: GameState): GameAction {
     const view = this.planner ? corpDecisionView(state) : state;
-    const ctx = { synergy: this.synergy, counted: this.synergy && this.planner, memory: this.memory, debug: this.debug, note: (a: GameAction) => this.notePlayed(a) };
+    const ctx = { counted: this.planner, memory: this.memory, debug: this.debug, note: (a: GameAction) => this.notePlayed(a) };
     const snapshot = () => {
       const line = [...this.planMemory.line];
       return () => void (this.planMemory.line = line);
@@ -68,12 +64,12 @@ export class HeuristicCorpAI implements Agent {
 
   /** The whole-turn planner's pick (plan.turnPlanner), its playouts by a fresh copy of this AI, each on its own copy of this Corp's held line (A1, playoutLine). */
   private plan(state: GameState, ranked: ScoredAction[]): GameAction | null {
-    const rollout = new HeuristicCorpAI({ synergy: this.synergy, planner: false });
-    const reply = plan().runnerReply ? (s: GameState, leaf: (s: GameState) => number, call?: ReplyCall) => replySampled(s, this.synergy, leaf, call) : undefined;
+    const rollout = new HeuristicCorpAI({ planner: false });
+    const reply = plan().runnerReply ? (s: GameState, leaf: (s: GameState) => number, call?: ReplyCall) => replySampled(s, leaf, call) : undefined;
     // F136 (ruling-phase-a rev 2): a dead purge in the intake gives its place to the pass (corp/candidates.ts purgePass)
     const pass = purgePass(state, ranked, dominated);
     const line = () => pass.line(playoutLine(structuredClone(this.memory.heldLine), (s, held) => rollout.rankMainActions(s, undefined, held)));
-    return pass.picked(planTurn(state, 'corp', ranked, { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), reply, memory: this.planMemory, intake: (open, k) => plannerIntake(open, k, pass.swap), line }, this.synergy));
+    return pass.picked(planTurn(state, 'corp', ranked, { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), reply, memory: this.planMemory, intake: (open, k) => plannerIntake(open, k, pass.swap), line }));
   }
 
   /** Main-phase actions in the order (corp/candidates.ts); the position in it is the only number (asRanked). `held`: the line place reads (a playout's own copy, playoutLine; this Corp's by default). */
@@ -91,10 +87,10 @@ export class HeuristicCorpAI implements Agent {
   chooseRez(state: GameState, cards: CardInstance[]): GameAction | null {
     return asSide('corp', () => {
       const view = this.planner ? corpDecisionView(state) : state;
-      const action = this.planner ? inDecision(view, 'corp', () => decideRez(view, cards, this.synergy)) : decideRez(view, cards, this.synergy);
+      const action = this.planner ? inDecision(view, 'corp', () => decideRez(view, cards)) : decideRez(view, cards);
       if (view === state || !action || isLegalAction(state, action)) return action;
       countHonest('illegalRez');
-      return inDecision(state, 'corp', () => decideRez(state, cards, this.synergy));
+      return inDecision(state, 'corp', () => decideRez(state, cards));
     });
   }
 }

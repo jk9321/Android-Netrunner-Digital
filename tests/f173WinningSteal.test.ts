@@ -150,7 +150,7 @@ describe('F173 commit 1: an access where some stolen set wins is priced by its s
     const ice = rezCandidates(b, 'approach_ice')[0];
     expect(ice.cardCode).toBe('30063');
     expect(corpRez(b)).toBe('REZ_CARD');
-    expect(modelRezParts(structuredClone(b), ice, true)!.pass).toBeLessThan(-900);
+    expect(modelRezParts(structuredClone(b), ice)!.pass).toBeLessThan(-900);
   });
 
   // Review R1 (2026-12-03): the same board with Cloud Eater (rez 10), which does not stop the run (step 0's rezpin.log:
@@ -161,7 +161,7 @@ describe('F173 commit 1: an access where some stolen set wins is priced by its s
     const b = rezBoard('34110', 10);
     const ice = rezCandidates(b, 'approach_ice')[0];
     expect(ice.cardCode).toBe('34110');
-    const parts = modelRezParts(structuredClone(b), ice, true)!;
+    const parts = modelRezParts(structuredClone(b), ice)!;
     expect(parts.stops).toBe(false);
     expect(parts.pass).toBeLessThan(-900);
     expect(parts.rez).toBeLessThanOrEqual(parts.pass);

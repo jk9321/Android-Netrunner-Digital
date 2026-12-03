@@ -30,7 +30,7 @@ function position(): GameState {
 function ranks(): { gamble: number; draw: number } {
   const s = position();
   expect(s.runner.credits).toBe(5);
-  const rk = inDecision(s, 'runner', () => new HeuristicRunnerAI({ synergy: true, planner: false }).rankMainActions(s));
+  const rk = inDecision(s, 'runner', () => new HeuristicRunnerAI({ planner: false }).rankMainActions(s));
   const gamble = rk.find(r => 'cardInstanceId' in r.action && s.runner.grip.some(c => c.instanceId === (r.action as { cardInstanceId: string }).cardInstanceId && cardDef(c).title === 'Sure Gamble'))!;
   return { gamble: gamble.score, draw: rk.find(r => r.action.type === 'DRAW_CARD')!.score };
 }

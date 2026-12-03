@@ -7,7 +7,7 @@ import { agendaWorth, isOneUse, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
 import { CLICK, DrawWhen, RATES, cardRate, handFilter, logValue, payoutSlide, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial } from './valueModel';
-import { Anchor, actingSide, frameKeys, leafHandByCard, plan, pricing, valueSet, withPricing } from './pricing';
+import { Anchor, actingSide, frameKeys, leafHandByCard, pricing, valueSet, withPricing } from './pricing';
 import { corpDrawPool, corpKnowsRd } from './oracle';
 import { nextTurn, runnerEarnings } from './nextTurnMoney';
 import { boardsTop } from './boards';
@@ -330,7 +330,7 @@ export function ownHandValue(state: GameState, side: SideCode): number {
   return value;
 }
 
-export const handByCard = (side: SideCode): boolean => leafHandByCard(side) || !!plan().handByCard?.[side];
+export const handByCard = (side: SideCode): boolean => leafHandByCard(side);
 
 /**
  * A click priced by the best plays in hand (Jeff, 2026-10-28; plan.clickByPlay):
@@ -379,6 +379,6 @@ const clickCache = new WeakMap<GameState, Map<string, number>>();
 
 /** Price of a click left to `side`, as `viewer` sees it: best play in hand for its own, the 1.25 default for the other side's. Owner of a click (registry). */
 export function clickPrice(state: GameState, side: SideCode, viewer: SideCode): number {
-  return logValue('click', 'clickPrice', state, side === viewer && plan().clickByPlay?.[viewer] ? clickWorth(state, side) : CLICK, side, viewer);
+  return logValue('click', 'clickPrice', state, side === viewer && viewer === 'runner' ? clickWorth(state, side) : CLICK, side, viewer);
 }
 

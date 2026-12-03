@@ -20,7 +20,7 @@ function ranks(): { gamble: number; credit: number } {
   const card = createCardInstance(s, '30030'); // Sure Gamble
   s.runner.grip.push(card);
   s.runner.credits = 5;
-  const rk = inDecision(s, 'runner', () => new HeuristicRunnerAI({ synergy: true, planner: false }).rankMainActions(s));
+  const rk = inDecision(s, 'runner', () => new HeuristicRunnerAI({ planner: false }).rankMainActions(s));
   const score = (f: (a: { type: string; cardInstanceId?: string }) => boolean) => rk.find(r => f(r.action))!.score;
   return { gamble: score(a => a.cardInstanceId === card.instanceId), credit: score(a => a.type === 'GAIN_CREDIT') };
 }

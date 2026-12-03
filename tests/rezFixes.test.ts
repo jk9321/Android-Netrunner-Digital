@@ -90,7 +90,7 @@ describe('A: LEO falls through to the other run stoppers when its trash is not w
     inCorp(s, () => {
       const action = getLegalActions(s, 'corp').find(a => a.type === 'USE_ABILITY' && findCardAnywhere(s, a.cardInstanceId)?.cardCode === C.LEO)!;
       let after = simulate(s, action);
-      for (let i = 0; after && i < 3 && activePrompt(after)?.side === 'corp'; i++) after = simulate(after, answerPrompt(after, 'corp', undefined, true));
+      for (let i = 0; after && i < 3 && activePrompt(after)?.side === 'corp'; i++) after = simulate(after, answerPrompt(after, 'corp'));
       const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st, activePlayer: 'corp' });
       return evaluate(next(after!), 'corp') - (evaluate(s, 'corp') - runLoss(s));
     });

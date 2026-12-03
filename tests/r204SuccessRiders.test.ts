@@ -168,7 +168,7 @@ describe('R-204 with R-207\'s \'none\' case: Burner\'s own prompts read no phant
 
   it('the pick sends the known Offworld Office to R&D (it does not stay in HQ)', () => {
     const { s, memory } = pick(true);
-    const a = inDecision(s, 'runner', () => answerPrompt(s, 'runner', memory, true));
+    const a = inDecision(s, 'runner', () => answerPrompt(s, 'runner', memory));
     const choice = (a as { choice: PromptChoice }).choice as { cardInstanceIds: string[] };
     expect(choice.cardInstanceIds).toContain(s.corp.hq[1].instanceId);
   });
