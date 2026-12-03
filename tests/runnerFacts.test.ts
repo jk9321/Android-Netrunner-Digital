@@ -369,6 +369,7 @@ describe("the facts read from the card entries (R-A A-move)", () => {
       "35021",
     ]); // Curupira, Laser Pointer, Malandragem, Fransofia Ward
     expect(carrying((e) => e.runFacts?.firstIce)).toEqual(["34012", "34078"]); // S-Dobrado, Alarm Clock
+    expect(carrying((e) => e.runFacts?.lowerPerCounter)).toEqual(["30008"]); // Leech (R-D 2d-2)
     expect(carrying((e) => e.runFacts?.trojan)).toEqual(["30004", "30017"]); // Botulus, Tranquilizer
     expect(carrying((e) => e.runFacts?.faceupAgendaAccess)).toEqual(["35068"]); // BANGUN
     expect(carrying((e) => e.runFacts?.hostileNotTrap)).toEqual(["35061"]); // Idiosyncresis
