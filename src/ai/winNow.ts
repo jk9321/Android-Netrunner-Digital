@@ -6,6 +6,8 @@ import { tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { clicksGivenOf, dividendsOf, placesCountersOf } from './cards';
 import { ownTurnDamage } from './effectValues';
+import { stealWins } from './valueModel';
+import { serverHold } from './corp/hold';
 
 /**
  * Win now (bug report #33, Jeff's Runner test game 1, 2026-11-09; plan.winNow): an exact search of the Corp's own turn for
@@ -431,6 +433,13 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
   }
   const rd = state.corp.rd.map(c => c.instanceId).join();
   const scoredAt = (s: GameState) => s.corp.scoreArea.filter(c => cardDef(c).type_code === 'agenda' && !dividends.has(c.instanceId) && !state.corp.scoreArea.some(x => x.instanceId === c.instanceId));
+  // F196 (corp-cp-fix item 2, rev 1 C6/C7): a line that leaves a newly installed agenda (installed on the score node's
+  // board, not at the line's start) whose steal wins the game (stealWins, 10.3.1c) in a server that does not hold for the
+  // Runner's next turn (serverHold runnerTurn, corp/hold.ts) is not a score line (c827 T11: Sacrifice Zone Expansion naked)
+  const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';
+  const start = new Set(Object.values(state.corp.servers).flatMap(v => v.root.filter(isAgenda).map(c => c.instanceId)));
+  const leavesNaked = (s: GameState) =>
+    Object.values(s.corp.servers).some(v => v.root.some(c => isAgenda(c) && !start.has(c.instanceId) && stealWins(s, cardDef(c).agenda_points ?? 0)) && !serverHold(s, v.id, { when: 'runnerTurn' }).holds);
   const best = { points: 0, credits: -Infinity, steps: Infinity, first: null as GameAction | null, agendas: new Set<string>() };
   const better = (now: number, credits: number, steps: number) =>
     now > best.points || (now === best.points && (credits > best.credits || (credits === best.credits && steps < best.steps)));
@@ -456,7 +465,7 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
       if (next.corp.rd.map(c => c.instanceId).join() !== rd) continue;
       const scored = scoredAt(next);
       const now = scored.reduce((sum, c) => sum + (cardDef(c).agenda_points ?? 0), 0);
-      if (scored.length && now > points) {
+      if (scored.length && now > points && !leavesNaked(next)) {
         for (const c of scored) best.agendas.add(c.instanceId);
         if (better(now, next.corp.credits, depth + 1)) Object.assign(best, { points: now, credits: next.corp.credits, steps: depth + 1, first });
       }
@@ -477,7 +486,7 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
     if (next.corp.rd.map(c => c.instanceId).join() !== rd) continue;
     const scored = scoredAt(next);
     const now = scored.reduce((sum, c) => sum + (cardDef(c).agenda_points ?? 0), 0);
-    if (scored.length) {
+    if (scored.length && !leavesNaked(next)) {
       for (const c of scored) best.agendas.add(c.instanceId);
       if (better(now, next.corp.credits, 1)) Object.assign(best, { points: now, credits: next.corp.credits, steps: 1, first: action });
     }
