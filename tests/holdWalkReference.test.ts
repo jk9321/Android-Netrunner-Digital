@@ -310,6 +310,7 @@ describe('the hold walk against a brute force of the same model (brief section 6
     let reached = 0;
     let mattered = 0;
     let holdsAsked = 0;
+    let pin380: unknown;
     for (let n = 0; n < 2000; n++) {
       const { s, rez } = randomBoard(r);
       s.activePlayer = 'corp';
@@ -320,6 +321,8 @@ describe('the hold walk against a brute force of the same model (brief section 6
       const servers = n % 4 === 3 ? ['hq', 'hq'] : n % 4 === 2 ? ['remote1', 'hq'] : ['hq'];
       const sets = servers.map(id => (id === 'hq' ? rez : []));
       const want = inCorp(s, () => bruteReach(s, servers, sets));
+      // Board #380 (HQ: M.I.C. and Ballista rezzed; $3, 4 clicks): the turn-start run cannot pay its way at the turn's
+      // start money, so HQ is not reached; the pooled reading (the clicks' credits in the run) gets in (rev 1, D2)
       if (want === null) continue;
       compared++;
       if (want) reached++;
@@ -328,6 +331,7 @@ describe('the hold walk against a brute force of the same model (brief section 6
         if (inCorp(without, () => bruteReach(without, servers, sets)) === false) mattered++;
       }
       const got = inCorp(s, () => turnReach(s, servers, sets).reaches);
+      if (n === 380) pin380 = { clock, servers, walk: got, brute: want, ice: s.corp.servers.hq.ice.map(c => cardDef(c).title), credits: s.runner.credits };
       if (got !== want) {
         const ice = s.corp.servers.hq.ice.map(c => `${cardDef(c).title}${c.isRezzed ? '*' : rez.includes(c.instanceId) ? '+' : ''}`);
         misses.push(`#${n} ${servers}: walk ${got}, brute ${want}; clock ${clock}; ice ${ice}; $${s.runner.credits} clicks ${s.runner.maxClicks} corp $${s.corp.credits}`);
@@ -344,6 +348,7 @@ describe('the hold walk against a brute force of the same model (brief section 6
     expect(Math.min(reached, compared - reached)).toBeGreaterThan(compared / 10);
     expect(mattered).toBeGreaterThan(100);
     expect(holdsAsked).toBeGreaterThan(150);
+    expect(pin380).toEqual({ clock: true, servers: ['hq'], walk: false, brute: false, ice: ['M.I.C.', 'Ballista'], credits: 3 });
     expect(misses).toEqual([]);
   }, 600_000);
 });
