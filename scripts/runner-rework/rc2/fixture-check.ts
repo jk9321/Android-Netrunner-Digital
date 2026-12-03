@@ -1,12 +1,12 @@
 /**
  * R-C2 Part 0 step 1: replay each new human-game / runner-issue fixture on today's engine and report how far it goes.
- *   npx vite-node scripts/archive/runner-rework/rc2/fixture-check.ts -- <file.json> ...
+ *   npx vite-node scripts/runner-rework/rc2/fixture-check.ts -- <file.json> ...
  * Per file: moves replayed / recorded, the first move that throws, log lines on replay against the recorded end
  * state's log, and whether the recorded end state's scores, credits and turn agree with the replay's.
  */
 import { readFileSync } from 'node:fs';
-import { GameAction, GameState, createInitialGameState, executeAction } from '../../../../src/core';
-import { deckGameSetup } from '../../../../src/data/decks';
+import { GameAction, GameState, createInitialGameState, executeAction } from '../../../src/core';
+import { deckGameSetup } from '../../../src/data/decks';
 
 for (const file of process.argv.slice(2).filter(a => a !== '--')) {
   const r = JSON.parse(readFileSync(file, 'utf8'));
