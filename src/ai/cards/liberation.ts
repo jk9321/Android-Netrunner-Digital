@@ -558,6 +558,8 @@ export const LIBERATION: Record<string, CardAI> = {
     runner: state => perTurn(state, 0.5 * runSuccess(state, 'hq') * accessWorth(state, 'hq'), 'runner', 0, Infinity, 1, lock()),
     // "The first time you encounter a piece of ice during that run, you may spend [click][click] to bypass it."
     runFacts: { firstIce: { option: 'alarmClock', clicks: 2 } },
+    // "When your turn begins, you may run HQ" (5.7.1d): the run the Corp's next-turn walk offers first (R-33a, R-D 2d)
+    holdFacts: { turnStartRun: { server: 'hq' } },
   },
   // Jeitinho
   '34079': {

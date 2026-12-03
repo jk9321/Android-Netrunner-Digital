@@ -46,6 +46,12 @@ export interface CorpEffectContext {
 export interface HoldFacts {
   /** When the Runner's turn begins (rule 5.7.1): counters it places on itself, then a derez of its host ice once it holds this many (Tranquilizer). */
   runnerTurnStart?: { counters: { kind: CounterType; n: number }; derezHostAt?: number };
+  /**
+   * R-33a (R-D 2d item 1): when the Runner's turn begins (5.7.1d), it may run this server, at no click and before any
+   * action (5.7.1f; Alarm Clock: "When your turn begins, you may run HQ"). The run's first-ice uses are the card's
+   * `runFacts.firstIce`. Read by the Corp's next-turn walk only (corp/hold.ts turnStartOf).
+   */
+  turnStartRun?: { server: string };
   /** When a turn ends: this ice derezzes itself (Lycian Multi-Munition). */
   turnEndDerezSelf?: true;
   /**

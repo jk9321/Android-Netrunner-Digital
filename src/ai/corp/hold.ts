@@ -403,6 +403,7 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     bypass: !!plan().bypass,
     bypasses: bypassCards(state, start),
     ...firstIceOf(state, start),
+    ...turnStartOf(state, start),
     firstDraw: [...start.rig, state.runner.identity].reduce((n, c) => Math.max(n, (c && getCardScript(c.cardCode)?.modifiers?.firstBasicDraw) || 1), 1),
     runBegins: runBegins(state, start),
     // R-210 (R-D 3a c2b, rules 1.13.13): a rig card taken from the rig takes the cards installed on it, for both readings
@@ -429,6 +430,24 @@ function firstIceOf(state: GameState, start: WalkStart): Pick<WalkBoard, 'firstI
   // Alarm Clock's use outlives the card (a delayed conditional ability, rules 9.6.13, 9.10.1): no rig index to drop it by
   const uses = start.runnerTurn ? [] : runFirstIceUses(state);
   return uses.length ? { firstIce: { uses, cap: Math.max(...uses.map(u => u.at)) + 1 } } : {};
+}
+
+/**
+ * R-33a (R-D 2d item 1): the run a rig card begins as the Runner's turn begins (WalkBoard.turnStart; HoldFacts
+ * turnStartRun), its first-ice uses runFirstIceUses' (the one owner) on a run that card began. Only on a fresh start
+ * asked before 5.7.1d (Corp co-read D1, red team S1): the Corp's turn, or the window before the Runner's turn formally
+ * begins (5.7.1b, `runner_turn_start`); after it the run was declined or is the run under way. One run (brief rev 1).
+ */
+function turnStartOf(state: GameState, start: WalkStart): Pick<WalkBoard, 'turnStart'> {
+  if (!start.runnerTurn || !start.fresh) return {};
+  if (state.activePlayer !== 'corp' && state.turnStep?.kind !== 'runner_turn_start') return {};
+  const card = start.rig.find(c => CARDS[c.cardCode]?.holdFacts?.turnStartRun);
+  if (!card) return {};
+  const server = CARDS[card.cardCode].holdFacts!.turnStartRun!.server;
+  if (!state.corp.servers[server]) return {};
+  const run = { server, eventCode: null, runEffects: [{ cardCode: card.cardCode, instanceId: card.instanceId }] } as unknown as NonNullable<GameState['activeRun']>;
+  const uses = runFirstIceUses({ ...state, activeRun: run });
+  return { turnStart: { server, uses, cap: uses.length ? Math.max(...uses.map(u => u.at)) + 1 : 0 } };
 }
 
 /**
@@ -646,8 +665,14 @@ function passes(input: TurnInput, targets: SearchTarget[], budget: number, memos
 function walkNeed(input: TurnInput, walk: Walk, runs: number): number {
   const { earn, first } = input;
   const c = Math.max(0, input.maxClicks);
+  // R-33a: a turn-start run on the first target costs no click, so every click may earn
+  const free = walk.startsTurn ? 1 : 0;
   let need = FAIL;
-  for (let e = 0; e + runs <= c; e++) need = Math.min(need, walk.turn({ ...first, clicks: c - e }) + earn[c - 1] - earn[e]);
+  for (let e = 0; e + runs - free <= c; e++) {
+    const ws = { ...first, clicks: c - e };
+    const v = free ? Math.min(walk.turn(ws), walk.fromTurnStart(ws, earn[e] - earn[0])) : walk.turn(ws);
+    need = Math.min(need, v + earn[Math.max(0, c - 1)] - earn[e]);
+  }
   return need;
 }
 

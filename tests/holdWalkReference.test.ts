@@ -42,7 +42,13 @@ function bruteReach(state: GameState, servers: string[], rezSets: string[][], fr
   const earn = runnerEarnings(state, from);
   const c = from.clicks;
   const brute = new Brute(state, start, runs);
-  for (let e = 0; e + servers.length <= c; e++) if (brute.beforeRun({ ...firstState(state, start, c - e, corp), pool: from.credits + earn[e] }, 0)) return true;
+  // R-33a: the turn-start run (Alarm Clock) costs no click; it is made with the turn's start money, the rest earned after
+  const free = brute.startsTurn ? 1 : 0;
+  for (let e = 0; e + servers.length - free <= c; e++) {
+    const first = firstState(state, start, c - e, corp);
+    if (e + servers.length <= c && brute.beforeRun({ ...first, pool: from.credits + earn[e] }, 0)) return true;
+    if (free && brute.turnStart({ ...first, pool: from.credits + earn[0] }, earn[e] - earn[0])) return true;
+  }
   return false;
 }
 
@@ -288,6 +294,56 @@ describe('the hold walk against a brute force of the same model (brief section 6
     const { compared, reached, misses } = check(20261118, 1000, '35053');
     expect(compared).toBeGreaterThan(700);
     expect(Math.min(reached, compared - reached)).toBeGreaterThan(compared / 10);
+    expect(misses).toEqual([]);
+  }, 600_000);
+
+  // R-D 2d item 1 (R-33a): Alarm Clock's turn-start run on HQ ("When your turn begins, you may run HQ. The first time you
+  // encounter a piece of ice during that run, you may spend [click][click] to bypass it."; 5.7.1d, f: no click, before
+  // any action, so with the turn's start money and the clicks' earnings after it), against the reference's own forward
+  // model of it (bruteWalk turnStart). The random server's ice moved to HQ (inside any HQ ice randomBoard put there), Alarm
+  // Clock in the rig on 4 boards in 5; one HQ run, two, and HQ after remote1 (the turn-start run is not offered there).
+  // `mattered`: boards where the brute gets in with Alarm Clock and not without it
+  it('agrees with turnReach and serverHold on 2,000 HQ servers with Alarm Clock (R-D 2d, seed 20261203)', () => {
+    const r = rng(20261203);
+    const misses: string[] = [];
+    let compared = 0;
+    let reached = 0;
+    let mattered = 0;
+    let holdsAsked = 0;
+    for (let n = 0; n < 2000; n++) {
+      const { s, rez } = randomBoard(r);
+      s.activePlayer = 'corp';
+      s.corp.servers.hq = { ...s.corp.servers.hq, ice: [...s.corp.servers.hq.ice, ...s.corp.servers.remote1.ice] };
+      s.corp.servers.remote1 = { ...s.corp.servers.remote1, ice: [] };
+      const clock = r() < 0.8;
+      if (clock) s.runner.rig.hardware.push(createCardInstance(s, '34078'));
+      const servers = n % 4 === 3 ? ['hq', 'hq'] : n % 4 === 2 ? ['remote1', 'hq'] : ['hq'];
+      const sets = servers.map(id => (id === 'hq' ? rez : []));
+      const want = inCorp(s, () => bruteReach(s, servers, sets));
+      if (want === null) continue;
+      compared++;
+      if (want) reached++;
+      if (clock && want) {
+        const without = { ...s, runner: { ...s.runner, rig: { ...s.runner.rig, hardware: s.runner.rig.hardware.filter(c => c.cardCode !== '34078') } } };
+        if (inCorp(without, () => bruteReach(without, servers, sets)) === false) mattered++;
+      }
+      const got = inCorp(s, () => turnReach(s, servers, sets).reaches);
+      if (got !== want) {
+        const ice = s.corp.servers.hq.ice.map(c => `${cardDef(c).title}${c.isRezzed ? '*' : rez.includes(c.instanceId) ? '+' : ''}`);
+        misses.push(`#${n} ${servers}: walk ${got}, brute ${want}; clock ${clock}; ice ${ice}; $${s.runner.credits} clicks ${s.runner.maxClicks} corp $${s.corp.credits}`);
+      }
+      if (servers.length === 1 && n % 5 === 0) {
+        const holds = inCorp(s, () => bruteHolds(nextTurnBoard(s), 'hq'));
+        if (holds === null) continue;
+        holdsAsked++;
+        const h = inCorp(s, () => serverHold(s, 'hq', { when: 'runnerTurn' }));
+        if (h.holds !== holds) misses.push(`#${n} holds: walk ${h.holds}, brute ${holds}`);
+      }
+    }
+    expect(compared).toBeGreaterThan(1500);
+    expect(Math.min(reached, compared - reached)).toBeGreaterThan(compared / 10);
+    expect(mattered).toBeGreaterThan(100);
+    expect(holdsAsked).toBeGreaterThan(150);
     expect(misses).toEqual([]);
   }, 600_000);
 });
