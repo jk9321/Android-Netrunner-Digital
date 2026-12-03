@@ -53,13 +53,7 @@ describe('F171a: Anoetic Void at runLoss 0 is priced on its paid board', () => {
     expect(answer(s)).toBe('no');
   });
 
-  // Guards: runLoss > 0 is F171b's (waits on F173); runPrice is unchanged, and these answers stay today's.
-  it('n633 T12 (guard): HQ run, Runner on 0, runLoss > 0: yes, as today', { timeout: T }, () => {
-    const s = board('n633-T12');
-    expect(s.activeRun?.server).toBe('hq');
-    expect(runLoss(s)).toBeGreaterThan(0);
-    expect(answer(s)).toBe('yes');
-  });
+  // Guard: runLoss > 0 is F171b's (tests/f173WinningSteal.test.ts holds n633 T12, its pin now); this answer stays yes.
   // Red team S2: Archives holds 6 points facedown with no ice and the Runner is on 2: "no" loses the game on this run.
   // "Yes" is right; the hunt's it.fails pin ("answers no") was wrong.
   it('n633 T13 (guard): Archives run, 6 points facedown there, runLoss > 0: yes, as today', { timeout: T }, () => {

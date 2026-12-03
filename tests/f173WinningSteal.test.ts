@@ -10,7 +10,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CardInstance, GameState } from '../src/core';
+import { CardInstance, GameAction, GameState, getCardDefinition } from '../src/core';
 import { createAgent } from '../src/ai';
 import { GameRunner, rezCandidates } from '../src/ai/playout';
 import { modelRezParts } from '../src/ai/rezModel';
@@ -178,5 +178,65 @@ describe('F173 commit 2: a winning Archives set in evaluate is priced once', () 
     const rest = drop(clock) - 3 * archivedAgendaLoss(clock, 2);
     // Once: the game x the odds (39.7 here), where the per-agenda sum read three 2-point gains on the clock (37.1)
     expect(drop(s) - rest).toBeCloseTo(stealWinWorth(s, 'corp') * odds, 6);
+  });
+});
+
+describe('F171b (commit 3): Anoetic Void where the run stakes something is priced on its paid board', () => {
+  const T = 60_000;
+  const answer = (s: GameState): string => {
+    const a = createAgent('corp', 'normal').chooseAction(structuredClone(s)) as GameAction & { choice?: { optionId?: string } };
+    return a.choice?.optionId ?? JSON.stringify(a);
+  };
+  const title = (c: CardInstance) => getCardDefinition(c.cardCode)?.title;
+  /** a699 T5's twin (red team q4.ts; step 0 mods-a699-*.txt): Offworld Office moved into remote-1's root, Runner on 6 with no click left. */
+  const twin = (corp: number, hqOf4: boolean): GameState => {
+    const s = board('a699-T5');
+    const i = s.corp.hq.findIndex(c => title(c) === 'Offworld Office');
+    s.corp.servers['remote-1'].root.push(s.corp.hq.splice(i, 1)[0]);
+    s.runner.clicks = 0;
+    s.runner.score = 6;
+    s.corp.score = corp;
+    if (hqOf4) {
+      const non = s.corp.rd.filter(c => getCardDefinition(c.cardCode)?.type_code !== 'agenda').slice(0, 2);
+      s.corp.rd = s.corp.rd.filter(c => !non.includes(c));
+      s.corp.hq.push(...non);
+    }
+    return s;
+  };
+
+  // The coordinator's playout (both Normal, 2 turns): yes -> the Runner wins T14 (0-8); no -> the game is on at T15 (3-2).
+  // Paid yes -71.27 against no less runLoss -59.94 (step 0, pins-rev2.log).
+  it('n633 T12 as saved: HQ run, Runner on 0, runLoss > 0: no', { timeout: T }, () => {
+    const s = board('n633-T12');
+    expect(s.activeRun?.server).toBe('hq');
+    expect(runLoss(s)).toBeGreaterThan(0);
+    expect(answer(s)).toBe('no');
+  });
+
+  // Playouts (step 0 playouts-a699-beta.log, N=4, 2 turns): yes -> open 2/4, the Runner wins T7 2/4; no -> the Runner
+  // wins T5 4/4 (it steals the root's Offworld Office and wins on this run)
+  it('a699 twin, Corp 0, HQ of 4: yes', { timeout: T }, () => {
+    const s = twin(0, true);
+    expect(certainWin(s, 'remote-1', 1)).toBe(true);
+    expect(answer(s)).toBe('yes');
+  });
+  // Playouts: yes -> open 4/4; no -> the Runner wins T5 4/4
+  it('a699 twin, Corp 4, HQ of 2: yes', { timeout: T }, () => {
+    expect(answer(twin(4, false))).toBe('yes');
+  });
+  // Playouts: yes -> open 1/4, the Runner wins T6-T7 3/4; no -> the Runner wins T5 4/4 (the coordinator's "pin what the
+  // playout supports": yes)
+  it('a699 twin, Corp 1, HQ of 2: yes', { timeout: T }, () => {
+    expect(answer(twin(1, false))).toBe('yes');
+  });
+  // n633 T12 with the Runner on 6 and no click left: every HQ access wins (HQ is four 2-pointers). Both answers lose by
+  // T13 in the red team's playouts; the pin holds the answer only (the steal is certain, "no" is the lost game).
+  it.each([0, 4])('n633 T12, Runner 6 with no click, Corp %i: yes', { timeout: T }, corp => {
+    const s = board('n633-T12');
+    s.runner.score = 6;
+    s.runner.clicks = 0;
+    s.corp.score = corp;
+    expect(certainWin(s, 'hq', 1)).toBe(true);
+    expect(answer(s)).toBe('yes');
   });
 });

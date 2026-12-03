@@ -972,6 +972,11 @@ export function settledStand(board: GameState, server: string, synergy = false, 
  */
 function runPrice(state: GameState, prompt: Prompt, action: GameAction, after: GameState, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): number {
   const shredTrash = 'source' in prompt && prompt.source.step === SHRED_STEP && action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId === 'trash';
+  // F171b (brief untangle/briefs/f173-f171b-winning-steal.md commit 3): a run stopper's answer on the run term's path is
+  // priced on its paid board where the run stakes something too (B1: this path only; scoredAnswer keeps runLoss 0)
+  const stopper = at.depth === 0 && 'source' in prompt && !!CARDS[prompt.source.cardCode]?.stopper;
+  const paid = stopper ? stopperPaidScore(state, prompt, after, memory, synergy, at, true) : undefined;
+  if (paid !== undefined) return paid;
   if (!shredTrash) return scoreAnswer(state, prompt, action, after, 'corp', memory, synergy, at, (s, board) => s + freeRezSaving(state, after) - rigMove(state, board));
   const kept = new Set(after.corp.hq.map(c => c.instanceId));
   const gone = state.corp.hq.filter(c => !kept.has(c.instanceId));
@@ -988,13 +993,14 @@ function runPrice(state: GameState, prompt: Prompt, action: GameAction, after: G
  * is scored on its paid board: simulate after the Corp's own answer to the cost step (which sees 4.4.6b), one step at
  * depth 0, the inner answer charged at depth 1 (not a wider followChain: F117 ruling 3). Found by its board, never by
  * option id (B3); scored with the cost step's prompt and answer so its cards are named (B1). Undefined, today's score,
- * otherwise: runLoss > 0 (F171b), past the budget, or the cost step refused (both counted).
+ * otherwise: runLoss > 0 off the run term's path, past the budget, or the cost step refused (both counted). F171b
+ * (`staked`, runPrice only): the same where the run stakes something, the in-answers still paying runLoss.
  */
 export const stopperStats = { on: false, paid: 0, refused: 0, oneStep: 0 };
-function stopperPaidScore(state: GameState, prompt: Prompt, after: GameState, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): number | undefined {
+function stopperPaidScore(state: GameState, prompt: Prompt, after: GameState, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt, staked = false): number | undefined {
   const cost = activePrompt(after);
   if (!cost || cost.side !== 'corp' || !('source' in cost) || !('source' in prompt) || cost.source.instanceId !== prompt.source.instanceId) return undefined;
-  if (!state.activeRun || state.winner || corpPorts.runLoss(state) > 0) return undefined;
+  if (!state.activeRun || state.winner || (!staked && corpPorts.runLoss(state) > 0)) return undefined;
   if (at.work.oneStep) {
     if (stopperStats.on) stopperStats.oneStep++;
     return undefined;
