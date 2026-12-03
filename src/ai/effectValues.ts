@@ -11,7 +11,7 @@ import { BLOCK, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines
 import { centralOdds, onePool } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
-import { REZ_NOW_SHARE, rezBudget } from './iceValues';
+import { REZ_NOW_SHARE, laterTurns, rezBudget } from './iceValues';
 
 /**
  * The every-card audit's last 31 cards (Jeff, 2026-10-28): assets, upgrades
@@ -162,6 +162,7 @@ export const pricingIce = (): boolean => pricing().pricingIce;
 
 /** Chance a run on `serverId` succeeds now, from its ice against the rig and the Runner's credits (PACE.success while plan.runOpenness is off). */
 export function runSuccess(state: GameState, serverId: string): number {
+  state = laterTurns(state); // R-D 2c c1b: a standing input, read on the Runner's next turn (one rezBudget per board)
   const server = state.corp.servers[serverId];
   // Pricing the ice can come back here (a subroutine that trashes a card prices the rig): the guess, inside
   if (!server || pricingIce()) return PACE.success;
@@ -229,6 +230,7 @@ function passOdds(state: GameState, ices: CardInstance[], income = 0): number {
 export const STEAL = { run: 0.45, income: 0 };
 
 export function stealOdds(state: GameState, serverId: string, run = STEAL.run, income = STEAL.income): number {
+  state = laterTurns(state); // R-D 2c c1b (red team S2): the Runner's next turn, the clicks it will have (not this turn's)
   const server = state.corp.servers[serverId];
   if (!server || pricingIce()) return run * PACE.success;
   // On the Runner's own turn: the clicks it has left, one kept for the run

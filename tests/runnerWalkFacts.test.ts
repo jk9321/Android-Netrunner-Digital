@@ -383,11 +383,14 @@ describe('R-C1 W2 bar 9: no run that buys nothing (empty Archives, deal 2871)', 
   const boards = (): Record<string, GameState> => JSON.parse(readFileSync(new URL('./fixtures/w2/bar9-2871-archives.json', import.meta.url), 'utf8'));
   const rank = (s: GameState) => honest(() => (createAgent('runner', 'normal') as HeuristicRunnerAI).rankMainActions(s));
   const runScore = (s: GameState, server: string) => rank(s).find(r => r.action.type === 'INITIATE_RUN' && r.action.targetServerId === server)?.score;
-  it('T15, 0 credits and 4 clicks: the Archives run is not offered, and the ranking does not start with a run', () => {
+  // R-D 2c c1 (R-162): the HQ run (a breach, n = 3) now tops this board: its row's B1 no longer reads the Corp's ice at the
+  // clicks the line leaves (the cliff made it -1.12, now -0.12; rc2Part2a (i)). The pin is the run that buys nothing
+  it('T15, 0 credits and 4 clicks: the Archives run is not offered, and the ranking does not start with it', () => {
     const s = boards()['0'];
     expect([s.runner.credits, s.runner.clicks, s.corp.servers.archives.ice.length]).toEqual([0, 4, 0]);
     expect(runScore(s, 'archives')).toBe(-Infinity);
-    expect(rank(s)[0].action.type).not.toBe('INITIATE_RUN');
+    const first = rank(s)[0].action;
+    expect(first.type === 'INITIATE_RUN' && first.targetServerId === 'archives').toBe(false);
   });
   it('after a failed Archives run (3 clicks left): no run back onto Archives', () => {
     const s = boards()['1'];
@@ -441,8 +444,10 @@ describe('R-C1 W2: Knickknack O\'Brian\'s run-begin trash is the run\'s line (on
     const got = honest(() => agent.chooseAction(at)) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>;
     return { got, f };
   };
+  // R-D 2c c1 (R-162) moved 1001 T8's precondition back: with the Corp's ice read on the Runner's next turn the R&D run
+  // tops the board again (Part 2a had put it below Sure Gamble), so the pick is the run; the pin is the answer, unchanged
   it('1001 T8 R&D: the line breaks Flyswatter with Unity, so Unity is kept (the card\'s answer trashed it, and the run ended)', () => {
-    const { got } = answer('knick-1001-unity.json', false);
+    const { got } = answer('knick-1001-unity.json', true);
     expect(got.choice).toEqual({ kind: 'effect_cards', cardInstanceIds: [] });
   });
   // R-C2 Part 3 (F2, tracker R-15) moved 1471 T12's precondition: the run on remote-2 was first only by the nudge's +1.0
