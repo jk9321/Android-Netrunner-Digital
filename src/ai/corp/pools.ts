@@ -2,7 +2,7 @@ import { CardInstance, GameState, cardDef, getCardDefinition } from '../../core'
 import { pointGain, stealWinWorth, stealWins } from '../valueModel';
 import { corpRd } from '../hiddenPool';
 import { evaluate } from '../evaluate';
-import { canPaySteal } from '../runs';
+import { canPaySteal, stealSet } from '../runs';
 
 /**
  * Owner: the Corp's view of the agenda pools, and what one access to a server stakes (Step 4 Stage A,
@@ -164,23 +164,24 @@ function setLoss(state: GameState, id: string, accesses: number): number {
 }
 
 /**
- * The Runner wins for certain once it gets in (F173 rev 2): every access set wins (the root's set, Archives' whole set,
- * or HQ/R&D's k lowest cards with it), and every agenda it can take is stealable, its additional steal cost payable by
- * the Runner's clicks and credits at the access (R-D 2a's canPaySteal, no purse: the Q-F amendment, rule 1.16.10b).
+ * The Runner wins for certain once it gets in (F173 rev 2; corp-cp-fix item 3, R-D cp fix red team R6): the steals of the
+ * breach as one set, through R-D's owner `stealSet` (runs.ts): the fixed set (the root's agendas, or Archives' whole set
+ * from the Corp's view, 7.3.2), then with a pool (HQ, R&D) its k lowest-point cards on the purse and grip the fixed set
+ * left (a non-agenda adds nothing, so only the agendas among them are passed). Certain only when that set is won (some
+ * order reaches 7: 10.3.1c; each step's additional cost paid on what the steps before it left, 1.16.10; damage past the
+ * grip flatlines first, 10.4.4) and every pool agenda's cost is payable on the fixed set's purse (another k-set can hold
+ * one the lowest does not; joint costs across different pool sets are the named approximation).
  */
 export function certainWin(state: GameState, id: string, accesses: number): boolean {
   if (!state.corp.servers[id]) return false;
-  const fixed = fixedAgendas(state, id);
+  const fixed = stealSet(state, id, fixedAgendas(state, id), undefined, state.runner.grip.length);
   const pool = accessPool(state, id);
-  let lowest = 0;
-  if (pool) {
-    const k = Math.min(id === 'rd' ? Math.min(accesses, state.corp.rd.length) : accesses, pool.size);
-    if (k <= 0) return false;
-    const all = [...pool.each, ...Array<number>(Math.max(0, pool.size - pool.each.length)).fill(0)].sort((a, b) => a - b);
-    lowest = all.slice(0, k).reduce((a, b) => a + b, 0);
-  }
-  if (!stealWins(state, fixed.reduce((n, c) => n + pts(c), 0) + lowest)) return false;
-  return [...fixed, ...(pool?.agendas ?? [])].every(a => canPaySteal(state, id, a));
+  if (!pool || fixed.won) return fixed.won;
+  const k = Math.min(id === 'rd' ? Math.min(accesses, state.corp.rd.length) : accesses, pool.size);
+  if (k <= 0) return false;
+  // The k lowest: the pool's blanks first, then its agendas by points
+  const lowest = [...pool.agendas].sort((a, b) => pts(a) - pts(b)).slice(0, Math.max(0, k - (pool.size - pool.agendas.length)));
+  return stealSet(state, id, lowest, fixed.purse, fixed.grip, fixed.taken).won && pool.agendas.every(a => canPaySteal(state, id, a, fixed.purse));
 }
 
 function loss(state: GameState, id: string, accesses: number): number {
