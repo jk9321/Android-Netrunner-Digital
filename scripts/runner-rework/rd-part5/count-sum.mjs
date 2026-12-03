@@ -59,3 +59,53 @@ for (const key of Object.keys(games).sort()) {
   }
 }
 if (errors.length) console.log(`errors ${errors.length}: ${JSON.stringify(errors.slice(0, 3))}`);
+
+// Bar 2 (brief rd-part5-payoff.md rev 1, P2): the named reads, tip against base on the same deals, the SE by a paired
+// bootstrap over the deals (2,000 draws, a fixed seed). The wrong way: a play rate or run events a game down, the Corp's
+// went-broke or stuck money operation rate up (the Corp reads on games whose Runner deck holds one of the three cards).
+let rng = 12345;
+const rand = () => ((rng = (rng * 1103515245 + 12345) % 2147483648) / 2147483648);
+const READS = [
+  ...Object.keys(NAMES).map(code => ({ name: `${NAMES[code]} plays per legal board`, num: `played:${code}`, den: `legal:${code}`, up: true })),
+  { name: 'Clean Getaway plays per legal turn', num: ['event:35014'], den: 'legalTurns:35014', up: true },
+  { name: 'run events a game', num: 'runEvents', den: null, up: true },
+  { name: 'Corp went broke per Corp turn start (decks with the three)', num: 'corpWentBroke', den: 'corpStarts', up: false, held: true },
+  { name: 'Corp turn ends with a money operation stuck in HQ (decks with the three)', num: 'moneyStuckEnds', den: 'corpEnds', up: false, held: true },
+];
+const val = (g, k) => (Array.isArray(k) ? k.reduce((n, x) => n + (g.n[x] ?? 0), 0) : k ? (g.n[k] ?? 0) : 1);
+const holds = g => g.decks.length > 0;
+const ratio = (gs, r) => {
+  const xs = r.held ? gs.filter(holds) : gs;
+  const d = xs.reduce((n, g) => n + val(g, r.den), 0);
+  return d ? xs.reduce((n, g) => n + val(g, r.num), 0) / d : NaN;
+};
+const pools = [...new Set(Object.keys(games).map(k => k.split(':')[1]))];
+console.log('\n== Bar 2: tip - base on the same deals (SE: paired bootstrap over deals); flag at 2 SE the wrong way');
+for (const pool of [...pools, 'all']) {
+  const by = tree => {
+    const m = new Map();
+    for (const key of Object.keys(games)) if (key.startsWith(`${tree}:`) && (pool === 'all' || key.endsWith(`:${pool}`))) for (const g of games[key]) m.set(`${key.split(':')[1]}:${g.seed}`, g);
+    return m;
+  };
+  const tip = by('tip');
+  const base = by('base');
+  const seeds = [...tip.keys()].filter(k => base.has(k));
+  if (!seeds.length) continue;
+  console.log(`-- ${pool}: ${seeds.length} paired deals (Runner wins tip ${seeds.filter(k => tip.get(k).winner === 'runner').length}, base ${seeds.filter(k => base.get(k).winner === 'runner').length}; reported, not a gate)`);
+  for (const r of READS) {
+    const T = seeds.map(k => tip.get(k));
+    const B = seeds.map(k => base.get(k));
+    const d0 = ratio(T, r) - ratio(B, r);
+    const ds = [];
+    for (let b = 0; b < 2000; b++) {
+      const pick = seeds.map(() => Math.floor(rand() * seeds.length));
+      const x = ratio(pick.map(i => T[i]), r) - ratio(pick.map(i => B[i]), r);
+      if (Number.isFinite(x)) ds.push(x);
+    }
+    const m = ds.reduce((a, x) => a + x, 0) / ds.length;
+    const se = Math.sqrt(ds.reduce((a, x) => a + (x - m) ** 2, 0) / Math.max(1, ds.length - 1));
+    const z = se > 1e-9 ? d0 / se : NaN;
+    const wrong = Number.isFinite(z) && (r.up ? z < -2 : z > 2);
+    console.log(`  ${r.name}: base ${f2(ratio(B, r) * (r.den ? 100 : 1))}${r.den ? '%' : ''}, tip ${f2(ratio(T, r) * (r.den ? 100 : 1))}${r.den ? '%' : ''}; tip - base ${f2(d0 * (r.den ? 100 : 1))} ± ${f2(se * (r.den ? 100 : 1))} (${f2(z)} SE)${wrong ? '  <- WRONG WAY past 2 SE' : ''}`);
+  }
+}

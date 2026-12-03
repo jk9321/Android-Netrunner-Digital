@@ -282,6 +282,11 @@ function playDeal(name: string, pair: Pair, pool: string, d: Deal) {
   const legalTurns = new Set<string>();
   const decks = new Set<string>();
   for (const [title, k] of Object.entries(rd.cards as Record<string, number>)) if (k > 0) decks.add(title);
+  // Bar 2's Corp reads (red team P1), alarms.ts's definitions read from the board: 'Corp went broke' (a Corp turn start from
+  // turn 3 under 3 credits after the last one began at 3 or more; startCorpTurn), and a money operation stuck in HQ (a Corp
+  // turn ending with an operation whose text gains, the lockstep's corpMove test, in HQ at a cost the Corp could pay)
+  let corpStart = -1;
+  let lastCorpCredits = 99;
   for (let i = 0; i < MAX_STEPS && !g.state.winner; i++) {
     const before = g.state;
     // A Runner main board with a money run event in reach: asked on the ask tree before the play tree moves
@@ -298,6 +303,18 @@ function playDeal(name: string, pair: Pair, pool: string, d: Deal) {
     const after = g.state;
     const a: any = g.last;
     if (before.activePlayer === 'runner' && after.activePlayer === 'corp') bump(n, 'turns');
+    if (after.activePlayer === 'corp' && corpStart !== after.turnNumber && !after.pendingPrompts.length) {
+      corpStart = after.turnNumber;
+      bump(n, 'corpStarts');
+      if (after.turnNumber >= 3 && after.corp.credits < 3 && lastCorpCredits >= 3) bump(n, 'corpWentBroke');
+      lastCorpCredits = after.corp.credits;
+    }
+    if (before.activePlayer === 'corp' && after.activePlayer === 'runner') {
+      bump(n, 'corpEnds');
+      const stuck = after.corp.hq.filter((c: any) => P.core.cardDef(c).type_code === 'operation' && /gain/i.test(P.core.cardDef(c).text ?? '') && (P.core.cardDef(c).cost ?? 0) <= after.corp.credits).length;
+      if (stuck) bump(n, 'moneyStuckEnds');
+      bump(n, 'moneyStuckCards', stuck);
+    }
     // Run events and run abilities played on the Runner's own main board (a run begun, or a server prompt asked)
     if (a?.player === 'runner' && (a.type === 'PLAY_OPERATION_OR_EVENT' || a.type === 'USE_ABILITY') && !before.activeRun && before.activePlayer === 'runner' && ((after.activeRun && !before.activeRun) || isServerPrompt(P, after))) {
       const code = codeOf(P, before, a);
