@@ -4,7 +4,7 @@ import { PAID_OUT, paidOneATurn } from '../counterValues';
 import { cardRate, CLICK, RATES } from '../valueModel';
 import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, optionalTerm, PACE, perTurn, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
-import { extraAccessWorth, runClick } from '../runs';
+import { extraAccessWorth } from '../runs';
 import { tagCost } from '../runs';
 import { CardAI, TagUse } from './types';
 import { cardTag } from '../evaluate';
