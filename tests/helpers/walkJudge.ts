@@ -6,6 +6,8 @@ import { runLine, type Asked } from '../../src/ai/runner/runLine';
 import { stepCard, translate, type LineAt } from '../../src/ai/runner/walkTranslate';
 import type { EndBoard } from '../../src/ai/runner/walkWorth';
 import type { LineStep } from '../../src/ai/walk/traversal';
+import { serverStoppers } from '../../src/ai/walk/stoppers';
+import { CARDS } from '../../src/ai/cards';
 
 /**
  * R-C1 W1 commit 3: the engine as judge (brief rc1-w1-runner-question.md rev 1, commit 3 and reading rule 2; M7). One
@@ -209,6 +211,10 @@ export const FACT_GAPS: { name: string; on: (s: GameState, server: string, label
   },
   { name: "Reality Plus's gain", on: (s, _sv, _l, diffs) => s.corp.identity?.cardCode === '30051' && diffs.length === 1 && /^corp: (\d+) -> (\d+)$/.test(diffs[0]) && Number(diffs[0].split(' -> ')[1]) === Number(diffs[0].split(' ')[1]) + 2 },
   { name: "Attini's threat", on: (s, server) => iceTitles(s, server).includes('Attini') && Math.max(s.corp.score, s.runner.score) >= 3 },
+  // R-D 2e: a Corp run stopper on the server (walk/stoppers.ts): the walk's line takes the Corp's worst case (the end,
+  // and a rerun after it), the engine's Corp its own policy (corp/rez.ts STOPPER_POLICY: Event Horizon only on a server
+  // that matters, B-1001 never, F111). The Corp's choice, not a gap
+  { name: 'stopper', on: (s, server) => serverStoppers(s, server, false, c => CARDS[c.cardCode]?.stopper, () => 0, () => 0).length > 0 },
   { name: "Sorocaban's limit", on: (s, server, _l, diffs) => iceTitles(s, server).includes('Sorocaban Blade') && diffs.every(d => d.startsWith('gone:') || (d.startsWith('power:') && rigTitles(s).includes('Curupira'))) },
 ];
 

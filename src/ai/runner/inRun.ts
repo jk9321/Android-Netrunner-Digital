@@ -196,7 +196,8 @@ export function rezLine(state: GameState, wary: boolean): RezLine {
   const run = state.activeRun;
   if (!run) return { refused: 'over' };
   return asSide('runner', (): RezLine => {
-    const options = inRunOptions(state, undefined, wary);
+    // R-D 2e (co-read E1): without the Corp's run stoppers, so the rez model's line is the one before 2e (RunOptions.noStoppers)
+    const options = { ...inRunOptions(state, undefined, wary), noStoppers: true };
     const a = runLine(state, run.server, options);
     if (a.refused || !a.end) return { refused: a.refused ?? 'noEnd' };
     const q = gatherRun(state, run.server, options);

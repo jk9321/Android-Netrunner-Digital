@@ -67,6 +67,10 @@ export interface EndBoard {
   corp: number;
   /** V8 (rev 1, red team S2): the ice the Corp rezzed on the line (WalkState.up, sorted), rezzed on the boards after it. */
   up: string[];
+  /** R-D 2e: the Corp's run stoppers used on the line (WalkState.stop: `${stopper}.${use}` into the target's stoppers). */
+  stop?: string[];
+  /** R-D 2e: the line ran the server again after a stopper's end (WalkState.reran): two runs, the first ended. */
+  reran?: boolean;
   /** R-211 (R-D 2c-2): the server the line's redirect took the run to (WalkState.dest; Traversal.arrive), breached in place of the target. */
   dest?: string;
 }
@@ -217,6 +221,11 @@ export interface EndParts {
    */
   corpMoney: number;
   /**
+   * R-D 2e (red team S1): the Corp's cards a run stopper the Corp used cost it (the end's `stop`: LEO's bioroid, Event
+   * Horizon, Anoetic Void's HQ cards), at the Runner's worth of each (the use's `loss`, gathered by its owners): a gain.
+   */
+  corpLoss: number;
+  /**
    * R-D 2b (R-209, rev 1 S4): the breach's chance to win the game (10.3.1c), P(at least one winning steal), in [0, 1]; 0
    * on an end with no breach. The parts above are raw: endWorth weights the line's spends by 1 - win.
    */
@@ -238,7 +247,7 @@ export interface EndParts {
 export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): number {
   const p = endParts(state, q, options, outside, pool0, e, lost, breaches);
   const k = 1 - p.win;
-  return p.breach - k * p.money - k * p.clicks - k * p.damage - k * p.tags - k * p.counters - k * p.lostCards - k * p.labels - p.outside - k * p.corpMoney;
+  return p.breach - k * p.money - k * p.clicks - k * p.damage - k * p.tags - k * p.counters - k * p.lostCards - k * p.labels - p.outside - k * p.corpMoney + k * p.corpLoss;
 }
 
 /**
@@ -339,8 +348,13 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
   const moved = first.corp - e.corp;
   const corpMoney = moved !== 0 ? -creditsLessCost(state, 'corp', 'runner', moved) : 0;
   const outsideCost = outside.lost + (outside.waste > 0 ? spendCost(state, outside.waste) : 0);
+  let corpLoss = 0;
+  for (const u of e.stop ?? []) {
+    const [si, ui] = u.split('.').map(Number);
+    corpLoss += q.target.stoppers![si].uses[ui].loss;
+  }
   const sure = win >= 1 && outside.credits === 0 && outside.lost === 0 && outside.waste === 0;
-  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, win, sure };
+  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, corpLoss, win, sure };
 }
 
 /**

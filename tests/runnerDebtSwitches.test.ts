@@ -4,29 +4,29 @@ import { HeuristicRunnerAI, createAgent } from '../src/ai';
 import { answerPrompt, simulate } from '../src/ai/prompts';
 import { digValue, evaluate } from '../src/ai/evaluate';
 import { CARDS } from '../src/ai/cards';
-import { taoSwap, taoWeights } from '../src/ai/cards/systemGateway';
-import { serverValue } from '../src/ai/runs';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { planWith, tuning } from '../src/ai/synergy';
-import { answer, installCorpForTest, installIceForTest, installProgramForTest, newGame, newGameAtSetup, startRunnerTurn } from './helpers';
+import { answer, installProgramForTest, newGame, newGameAtSetup, startRunnerTurn } from './helpers';
 
 /**
  * R-C1 CP2 O rev 1c (RULE-NUMBERS-SWITCHES, Jeff 2026-11-30): every Runner override O keeps as a learned-round debt (tracker
- * L-48), and Tāo's floor, has an off switch, its deletion arm: on in play (today's play), off in a learned round's
+ * L-48) has an off switch, its deletion arm: on in play (today's play), off in a learned round's
  * training batches. Each pin here shows the switch exists, is on by default, and that off takes the override out.
  */
+// R-D 2e (S4, the Corp coordinator's ruling 2026-12-03) deleted taoFloor with its weight: Tāo's swap reads the walk's
+// worth (its pins in tests/rd2eStoppers.test.ts)
 // R-C2 Part 3 (F3, Jeff's Sourdough rules, 2026-12-01 12:38Z) deleted shareHostPick (A5) and methuselahFeed (A15)
 // R-C2 Part 3 F5 kept REMOVE_TAG's flat as the debt `tag` (its deletion lost people's clears; F134, F166); F6 kept
 // digValue's Runner half as the debt `dig` (its deletion lost people's draws)
 // R-C2 Part 4b kept the Runner planner's read of `dominated` as the debt `dominated` (its deletion lost the g10 pair at
 // 2.2 SE; its pin is tests/rc2Part4bDominated.test.ts)
-const NAMES = ['mulliganRule', 'taoFloor', 'fullShareShuffle', 'tag', 'dig', 'dominated'] as const;
+const NAMES = ['mulliganRule', 'fullShareShuffle', 'tag', 'dig', 'dominated'] as const;
 /** I83's own key in the same object (rev 1 F8, its pins in I83's tests). */
 const ALL = ['hqRepeat', ...NAMES] as const;
 const off = <T>(name: (typeof NAMES)[number], fn: () => T): T => withPricing({ plan: planWith(plan(), [`runnerDebts.${name}`]) }, fn);
 const RWS = '36022';
 const METHUSELAH = '36020';
-const BUZZSAW = '30005', CLEAVER = '30006', ANSEL = '30038', OFFWORLD = '30067', PALISADE = '30072', TITHE = '30073';
+const PALISADE = '30072';
 
 describe('R-C1 CP2 O rev 1c: the Runner debt switches', () => {
   it('are on by default, and PLAN_OFF turns each off alone', () => {
@@ -85,44 +85,6 @@ describe('R-C1 CP2 O rev 1c: the Runner debt switches', () => {
     });
     expect(off('tag', clear)).toBeCloseTo(difference, 9);
     expect(difference).not.toBeCloseTo(0.3, 2);
-  });
-
-  it('taoFloor off: the swap weighs each server by its run worth alone (no 0.3 floor), so it picks another pair', () => {
-    // Three iced servers (CP2 audit TEST-DEBT-PIN-TAOFLOOR): an agenda remote behind Ansel 1.0, Archives (empty, worth 0)
-    // behind Palisade, HQ behind Tithe; the Runner with Buzzsaw and Cleaver, 9 credits. The floor weighs Archives at 0.3,
-    // so moving Ansel there gains; off it weighs 0 and the swap moves Tithe to the remote instead
-    const s = newGame();
-    s.id = 'tao-floor-pin'; // its own game id: the per-game value caches (iceValues.ts, valueModel.ts) start from this board in any test order
-    startRunnerTurn(s);
-    s.runner.credits = 9;
-    installProgramForTest(s, BUZZSAW);
-    installProgramForTest(s, CLEAVER);
-    installCorpForTest(s, OFFWORLD, 'remote-1');
-    const remote = installIceForTest(s, ANSEL, 'remote-1', true);
-    const archives = installIceForTest(s, PALISADE, 'archives', true);
-    const hq = installIceForTest(s, TITHE, 'hq', true);
-    expect(taoSwap(structuredClone(s))).toEqual([archives, remote]);
-    expect(off('taoFloor', () => taoSwap(structuredClone(s)))).toEqual([hq, remote]);
-  });
-
-  it('R-206: taoFloor off weighs a trap server 0, not its negative worth (a server is worth at least 0: the Runner need not run it)', () => {
-    // centralTraps.test.ts R-181 S2's board: Angelique rezzed in HQ's root at grip 1, the Corp able to pay her 2: HQ is
-    // worth less than nothing to run. Before R-206 the off path weighed it at that negative worth, so a swap making HQ
-    // harder read as a gain (-w x a negative saving)
-    const s = newGame();
-    s.id = 'r206-tao-trap';
-    startRunnerTurn(s);
-    s.runner.grip = [createCardInstance(s, '30063')];
-    s.corp.credits = 6;
-    const a = createCardInstance(s, '34063');
-    a.isRezzed = true;
-    a.faceUp = true;
-    s.corp.servers.hq.root.push(a);
-    installIceForTest(s, PALISADE, 'hq', true);
-    const hqWorth = asSide('runner', () => serverValue(structuredClone(s), 'hq', 0, undefined, tuning.wary));
-    expect(hqWorth).toBeLessThan(0);
-    expect(asSide('runner', () => off('taoFloor', () => taoWeights(structuredClone(s)).get('hq')))).toBe(0);
-    expect(asSide('runner', () => taoWeights(structuredClone(s)).get('hq'))).toBe(0.3);
   });
 
   it("mulliganRule off: the Runner's mulligan goes to the chain (A8); the Corp's keeps its rule", () => {

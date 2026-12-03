@@ -53,7 +53,9 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
   it('a board where no steal can win prices every server as beta did (n633 T12 as recorded, Runner 0, beta 84e894d2)', () => {
     const s = n633(12);
     expect(s.runner.score).toBe(0);
-    const beta: Record<string, number> = { hq: 7.055695275787623, rd: 5.2, archives: 1.6, 'remote-1': 1.0757522123893812, 'remote-2': 0 };
+    // R-D 2e (red team S2): remote-2 ended a run this turn (runsThisTurn: remote-2 and HQ, both failed); beta priced it 0
+    // ("it stopped us once already"), 2e deleted that zero (a failed run accessed nothing, so it is no repeat either)
+    const beta: Record<string, number> = { hq: 7.055695275787623, rd: 5.2, archives: 1.6, 'remote-1': 1.0757522123893812, 'remote-2': 13.177 };
     for (const [id, v] of Object.entries(beta)) expect(value(structuredClone(s), id), id).toBe(v);
   });
 
