@@ -28,7 +28,6 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rmSync } from 'node:fs';
-import { execSync } from 'node:child_process';
 import { ALL_DECKS } from '../../nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../../nrdb-test-decks';
 import { type Tree, loadTree, makeTree } from '../rc2/trees';
@@ -304,7 +303,8 @@ async function main() {
   const sources: { pool: string; d: Deal; tree: string }[] = [];
   for (const pool of POOLS.filter(p => p !== 'human'))
     for (const tree of TREES) {
-      const recs: Deal[] = JSON.parse(execSync(`git show origin/ai-batch-results:results/${RECORDS[pool][tree]}.deals.json`, { maxBuffer: 1 << 28 }).toString());
+      // The batch's deal records (results/<run>.deals.json on ai-batch-results), kept here with seed, decks and winner
+      const recs: Deal[] = JSON.parse(readFileSync(`scripts/runner-rework/rd-part5/deals-${RECORDS[pool][tree]}.json`, 'utf8'));
       for (const d of recs) if (!DEALS.length || DEALS.includes(String(d.seed))) sources.push({ pool, d, tree });
     }
   const mine = sources.filter((_, k) => k % shards === shard);
