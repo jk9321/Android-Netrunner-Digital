@@ -149,7 +149,7 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
   // cause is the one above, the leaf's worth (valuation), not the count (walk-measurements.md section 3)
   it.fails('Stage C, deal 1001 T10: the Corp with the look-ahead installs ice on remote-1 (was: the Regolith click)', { timeout: 480_000 }, () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/ice-redirect-1001-t10.json', import.meta.url), 'utf8'));
-    const a = new HeuristicCorpAI({ synergy: true }).chooseAction(s) as Install;
+    const a = new HeuristicCorpAI({ }).chooseAction(s) as Install;
     expect(a.type).toBe('INSTALL_CARD');
     expect(cardDef(findCardAnywhere(s, a.cardInstanceId ?? '')!).type_code).toBe('ice');
     expect(a.targetServerId).toBe('remote-1');

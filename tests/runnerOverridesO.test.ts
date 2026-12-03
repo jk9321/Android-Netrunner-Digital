@@ -201,7 +201,7 @@ describe('R-C1 CP2 O review R1: a discard past the answer cap is built one card 
     return s;
   }
   const discarded = (a: GameAction) => (a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'discard' ? a.choice.cardInstanceIds : []);
-  const price = (s: GameState, a: GameAction) => withChainWork(s, at => scoreAnswer(s, activePrompt(s)!, a, simulate(s, a)!, 'runner', undefined, false, at));
+  const price = (s: GameState, a: GameAction) => withChainWork(s, at => scoreAnswer(s, activePrompt(s)!, a, simulate(s, a)!, 'runner', undefined, at));
 
   it('18 cards down to 5 (8,568 answers): it keeps the chain\'s best 5, not the list order\'s', () => {
     const s = discardAt(18);

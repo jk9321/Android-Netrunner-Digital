@@ -90,7 +90,7 @@ function variants(s: GameState): [string, GameState][] {
 /** The deciding agent's order (the planner on): action, line and behind flag of each candidate. */
 const agentOrder = (s: GameState): string[] => {
   reset();
-  return honest(() => new HeuristicCorpAI({ synergy: true, planner: true }).rankMainActions(structuredClone(s)) as RankedCandidate[]).map(r => `${key(r.action)} L${r.line}${r.behind ? ' behind' : ''}`);
+  return honest(() => new HeuristicCorpAI({ planner: true }).rankMainActions(structuredClone(s)) as RankedCandidate[]).map(r => `${key(r.action)} L${r.line}${r.behind ? ' behind' : ''}`);
 };
 /**
  * The order built on the state the deciding Corp builds it on (its view; before this branch, the real state itself):
@@ -129,7 +129,7 @@ describe("the deciding Corp's order reads no hidden card (rule 10.2.2a)", () => 
     it(`makes the same pick through chooseAction, the planner's own: ${variant} (draw plays, deal 1001 T10)`, () => {
       const pick = (v: GameState) => {
         reset();
-        return key(honest(() => new HeuristicCorpAI({ synergy: true, planner: true }).chooseAction(structuredClone(v))));
+        return key(honest(() => new HeuristicCorpAI({ planner: true }).chooseAction(structuredClone(v))));
       };
       const s = drawPlays();
       expect(pick(variants(s).find(([n]) => n === variant)![1])).toBe(pick(s));

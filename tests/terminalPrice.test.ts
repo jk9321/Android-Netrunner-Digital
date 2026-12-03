@@ -26,8 +26,8 @@ describe('sampledEndWorth: winner 7, loser 0 on the points term, from the reply 
     // A game already over at the root ends every sample on the spot: two different end boards, one price
     const rootBoard = (s: GameState) => leaf({ ...s, winner: null }) - pointsTerm(s);
     for (const credit of [0, 9]) {
-      expect(runnerReply(ended('runner', credit), true, leaf)).toBeCloseTo(rootBoard(ended('runner', credit)) - pointValue(7));
-      expect(runnerReply(ended('corp', credit), true, leaf)).toBeCloseTo(rootBoard(ended('corp', credit)) + pointValue(7));
+      expect(runnerReply(ended('runner', credit), leaf)).toBeCloseTo(rootBoard(ended('runner', credit)) - pointValue(7));
+      expect(runnerReply(ended('corp', credit), leaf)).toBeCloseTo(rootBoard(ended('corp', credit)) + pointValue(7));
     }
   });
 });

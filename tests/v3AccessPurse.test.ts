@@ -217,7 +217,7 @@ describe('V3, the run-event purse (ruling 2026-11-30 07:28Z): the access holds n
   }
   const playScore = (s: GameState) => {
     const id = s.runner.grip[0].instanceId;
-    const ranked = inDecision(s, 'runner', () => new HeuristicRunnerAI({ synergy: false, planner: false }).rankMainActions(s));
+    const ranked = inDecision(s, 'runner', () => new HeuristicRunnerAI({ planner: false }).rankMainActions(s));
     return ranked.find(r => 'cardInstanceId' in r.action && r.action.cardInstanceId === id)!.score;
   };
   // On 3 credits the play takes 2 (rule 1.16.7), so the run starts on 1 and its access cannot pay Regolith's 3: a Regolith

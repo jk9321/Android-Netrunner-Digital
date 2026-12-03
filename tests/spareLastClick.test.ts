@@ -15,7 +15,7 @@ import { inDecision } from './helpers/pricing';
 function ranks(): { draw: number; credit: number } {
   const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/runner-sure-gamble.json', import.meta.url), 'utf8'));
   s.runner.clicks = 1;
-  const rk = inDecision(s, 'runner', () => new HeuristicRunnerAI({ synergy: true, planner: false }).rankMainActions(s));
+  const rk = inDecision(s, 'runner', () => new HeuristicRunnerAI({ planner: false }).rankMainActions(s));
   const score = (type: string) => rk.find(r => r.action.type === type)!.score;
   return { draw: score('DRAW_CARD'), credit: score('GAIN_CREDIT') };
 }

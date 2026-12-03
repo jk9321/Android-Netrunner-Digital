@@ -30,8 +30,6 @@ export interface CorpMemory {
 }
 
 export interface CorpContext {
-  /** Deck-aware rules (synergy.ts); off: the AI as it was before them. */
-  synergy: boolean;
   /** The counted questions (Q1, Q3 to Q6): the deciding Corp, Normal or Hard; off in the planner's rollouts. */
   counted: boolean;
   memory: CorpMemory;
@@ -104,7 +102,7 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
   const score = ctx.counted ? scoreNowPlan(view) : null;
   if (score && activePrompt(view)) return { action: score.first, note: true };
   // Q0. A prompt
-  if (activePrompt(view)) return { action: answerPrompt(view, 'corp', undefined, ctx.synergy), note: false };
+  if (activePrompt(view)) return { action: answerPrompt(view, 'corp'), note: false };
   const legal = getLegalActions(state, 'corp');
   const ranked = ctx.rank(view, legal);
   const turnStart = view.turnStep?.kind === 'corp_turn_start';
@@ -120,7 +118,7 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
     const money = !decided && ctx.counted && !turnStart && plan().corpDebts.moneyStep ? moneyPick(view, planned ?? ranked[0]?.action) : null;
     let chosen = lineFirst ?? money ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
     // plan.corpDebts.tagFirst: the planner's leaf counts a tag kept as a trash still to come, but the Runner clears it on its turn
-    if (!lineFirst && ctx.synergy && plan().corpDebts.tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;
+    if (!lineFirst && plan().corpDebts.tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;
     return chosen;
   };
   if (score) {

@@ -47,7 +47,7 @@ function at(server: 'rd' | 'hq' | 'archives' | 'remote-1', opts: { runnerCredits
   return { s, ice: outer };
 }
 const call = (s: GameState, ice: CardInstance) => inDecision(s, 'corp', () => countedRez(s, ice));
-const choose = (s: GameState, ice: CardInstance) => new HeuristicCorpAI({ synergy: true }).chooseRez(s, [ice]);
+const choose = (s: GameState, ice: CardInstance) => new HeuristicCorpAI({ }).chooseRez(s, [ice]);
 
 describe('counted rez on approached ice (6.4.3, 6.9.2b-c)', () => {
   it('R2: an agenda in the root and the Runner cannot pay through: rez', () => {
@@ -114,7 +114,7 @@ describe('R6: no ice installed on Archives without an agenda there or a Runner A
   const onArchives = (a: { type: string; targetServerId?: string }) => a.type === 'INSTALL_CARD' && a.targetServerId === 'archives';
   it('the Corp with no look-ahead installs no ice on a bare Archives; with Maintenance Access in the Runner\'s list it is offered', () => {
     let s = t17();
-    const ai = new HeuristicCorpAI({ synergy: true, planner: false });
+    const ai = new HeuristicCorpAI({ planner: false });
     for (let i = 0; i < 6 && s.activePlayer === 'corp'; i++) {
       const a = ai.chooseAction(s);
       expect(onArchives(a)).toBe(false);
@@ -124,6 +124,6 @@ describe('R6: no ice installed on Archives without an agenda there or a Runner A
     const ma = t17();
     ma.runner.stack.push(createCardInstance(ma, '35016')); // Maintenance Access
     expect(inDecision(ma, 'corp', () => archivesWantsIce(ma))).toBe(true);
-    expect(new HeuristicCorpAI({ synergy: true, planner: false }).rankMainActions(ma).some(r => onArchives(r.action))).toBe(true);
+    expect(new HeuristicCorpAI({ planner: false }).rankMainActions(ma).some(r => onArchives(r.action))).toBe(true);
   }, 30000);
 });

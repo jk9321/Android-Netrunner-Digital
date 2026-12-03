@@ -95,7 +95,7 @@ function v7(agent: any, s: GameState, action: any): { more: boolean; moreFixed: 
     const asked = !after.activeRun && prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.length > 0 && prompt.options.every((o: any) => after.corp.servers[o.id]);
     if (!after.activeRun && !asked) return null;
     const code = core.findCardAnywhere(view, action.cardInstanceId)?.cardCode ?? '';
-    const wary = agent.synergy && syn.tuning.wary;
+    const wary = (agent.synergy ?? true) && syn.tuning.wary;
     const paidView = rai.paidBoard(view, after);
     const opts = { ...pr.runEventOptions(code, view), memory, wary };
     const server = after.activeRun ? after.activeRun.server : read.bestLine(paidView, prompt.options.map((o: any) => o.id), () => opts).server;
@@ -116,8 +116,10 @@ function reader1(t: Tree, agent: any, s: GameState, action: any): number {
   const memory = agent.knownCards();
   const view = agent.planner ? tp.runnerDecisionView(s, memory) : s;
   const id = action.targetServerId;
-  const ask = { server: id, options: { memory, wary: agent.synergy && syn.tuning.wary, successBonus: runs.chainReactionBonus(view, id) }, extra: agent.synergy && syn.nudge ? syn.nudge(view, 'runner', action).bonus : 0 }; // no nudge on a tree after R-C2 Part 3 F5
-  return hv.inDecision(s, 'runner', () => read.rankRuns(view, [ask])[0]);
+  // agent.synergy: gone on a tree after cleanup lane 1 (2026-12-03: always on), as is read.rankRuns (rankRunRows' worth)
+  const synergy = agent.synergy ?? true;
+  const ask = { server: id, options: { memory, wary: synergy && syn.tuning.wary, successBonus: runs.chainReactionBonus(view, id) }, extra: synergy && syn.nudge ? syn.nudge(view, 'runner', action).bonus : 0 }; // no nudge on a tree after R-C2 Part 3 F5
+  return hv.inDecision(s, 'runner', () => (read.rankRuns ? read.rankRuns(view, [ask])[0] : read.rankRunRows(view, [ask])[0].worth));
 }
 
 function play(t: Tree, d: Deal): Counts {

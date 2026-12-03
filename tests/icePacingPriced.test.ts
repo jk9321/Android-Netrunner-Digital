@@ -81,7 +81,7 @@ describe('game 11 (bug report #43): the Corp with money ices HQ and rezzes its i
         expect(s.activeRun!.server).toBe('remote-1');
         const cands = rezCandidates(s, 'approach_ice');
         expect(cands.map(c => cardDef(c).title)).toEqual(['Attini']);
-        const rez = new HeuristicCorpAI({ synergy: true }).chooseRez(s, cands);
+        const rez = new HeuristicCorpAI({ }).chooseRez(s, cands);
         return rez ? cardDef(findCardAnywhere(s, (rez as { cardInstanceId: string }).cardInstanceId)!).title : 'pass';
       });
     expect(pick(true)).toBe('Attini');

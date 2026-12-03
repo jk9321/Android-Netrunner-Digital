@@ -39,7 +39,7 @@ function turn(ai: Agent): { picks: string[]; credits: number } {
 // planner picks the draw, and M1 then takes the click for Hedge Fund (gain 9). A behaviour change named in the U1d hand-off.
 describe('money step M1: a netting econ operation is the counted pick', () => {
   it('the Normal Corp installs the held line, then M1 takes the spare click for Hedge Fund', { timeout: 120_000 }, () => {
-    const t = turn(new HeuristicCorpAI({ synergy: true }));
+    const t = turn(new HeuristicCorpAI({ }));
     expect(t.picks.slice(0, 3)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub', 'PLAY_OPERATION_OR_EVENT:Hedge Fund']);
   });
   // The Hard Corp's search (off in play) picks Hedge Fund on the spare click, over the order's advance

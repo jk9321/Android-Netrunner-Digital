@@ -26,7 +26,7 @@ function position(): GameState {
 }
 
 const ranked = (s: GameState) =>
-  inDecision(s, 'runner', () => new HeuristicRunnerAI({ synergy: true, planner: false }).rankMainActions(s)).map(r => ({
+  inDecision(s, 'runner', () => new HeuristicRunnerAI({ planner: false }).rankMainActions(s)).map(r => ({
     what: r.action.type === 'USE_ABILITY' ? `use ${cardDef(findCardAnywhere(s, r.action.cardInstanceId)!).title}` : r.action.type,
     score: r.score,
   }));

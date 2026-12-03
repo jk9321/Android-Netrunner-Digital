@@ -15,8 +15,8 @@ import { memo } from './valueModel';
 import type { LineStep } from './walk/traversal';
 
 /**
- * plan.modelRez (structural review item 2, Jeff approved 2026-11-06): what rezzing the approached ice in a run is
- * worth to the Corp, in the value model's credits. The Corp may rez the approached ice only in the approach-ice paid
+ * The rez model (structural review item 2, Jeff approved 2026-11-06; plan.modelRez until 2026-12-03): what rezzing the
+ * approached ice in a run is worth to the Corp, in the value model's credits. The Corp may rez the approached ice only in the approach-ice paid
  * ability window (rules 6.4.3, 6.9.2b); ice left unrezzed is not encountered and the Runner moves past it (6.9.2c).
  *
  * The run is played out both ways and the boards compared with evaluate, Corp view, with the run over:
@@ -37,17 +37,17 @@ import type { LineStep } from './walk/traversal';
  * tag) count only for the approached ice, which goes through the engine; and both branches leave the Runner's
  * remaining clicks as they are (a stopped Runner may run again this turn).
  */
-export function modelRezGain(state: GameState, ice: CardInstance, synergy: boolean): number {
-  const parts = modelRezParts(state, ice, synergy);
+export function modelRezGain(state: GameState, ice: CardInstance): number {
+  const parts = modelRezParts(state, ice);
   return parts ? parts.rez - parts.pass : -Infinity;
 }
 
 /** Both outcomes of modelRezGain, and whether the rez stops the run (undefined: the rez can't be played out). */
-export function modelRezParts(state: GameState, ice: CardInstance, synergy: boolean): { pass: number; rez: number; stops: boolean } | undefined {
+export function modelRezParts(state: GameState, ice: CardInstance): { pass: number; rez: number; stops: boolean } | undefined {
   const run = state.activeRun;
   if (!run || run.icePosition === null) return undefined;
   let after = simulate(state, { type: 'REZ_CARD', player: 'corp', cardInstanceId: ice.instanceId });
-  for (let i = 0; after && i < 3 && activePrompt(after)?.side === 'corp'; i++) after = simulate(after, answerPrompt(after, 'corp', undefined, synergy));
+  for (let i = 0; after && i < 3 && activePrompt(after)?.side === 'corp'; i++) after = simulate(after, answerPrompt(after, 'corp'));
   if (!after?.activeRun) return undefined;
   const rezzed = after.corp.servers[run.server]?.ice.find(c => c.instanceId === ice.instanceId);
   if (!rezzed?.isRezzed) return undefined;
@@ -55,11 +55,11 @@ export function modelRezParts(state: GameState, ice: CardInstance, synergy: bool
   // where the walk refuses a branch, today's reading below (brief rev 1 R1; tracker F168 owns joining the two)
   const walked = rezReading(state, ice, after);
   if (walked) return { pass: walked.pass, rez: walked.rez, stops: walked.stops };
-  const pass = restOfRun(state, run.icePosition - 1, synergy);
-  if (runBypassed(after, rezzed)) return { pass, rez: restOfRun(after, run.icePosition - 1, synergy), stops: false };
+  const pass = restOfRun(state, run.icePosition - 1);
+  if (runBypassed(after, rezzed)) return { pass, rez: restOfRun(after, run.icePosition - 1), stops: false };
   const need = iceCreditNeed(after, rezzed);
   const stops = need === BLOCK || need > after.runner.credits;
-  return { pass, rez: stops ? evaluate(ended(after), 'corp') : throughIce(after, rezzed, run.icePosition, synergy), stops };
+  return { pass, rez: stops ? evaluate(ended(after), 'corp') : throughIce(after, rezzed, run.icePosition), stops };
 }
 
 /**
@@ -78,13 +78,13 @@ export function runBypassed(state: GameState, ice: CardInstance): boolean {
  * can't pay to get past it (iceCreditNeed) or takes its toll; at unrezzed ice the Corp can afford, the better of
  * rezzing it and not (it will get that window too: rules 6.4.3, 6.9.2b), so a toll here can set up a stop further in.
  */
-function restOfRun(state: GameState, position: number, synergy: boolean): number {
+function restOfRun(state: GameState, position: number): number {
   const server = state.activeRun ? state.corp.servers[state.activeRun.server] : undefined;
   if (!server || position < 0) return gotIn(state, state.runner.credits);
   const ice = server.ice[position];
   if (!ice) return gotIn(state, state.runner.credits);
   if (!ice.isRezzed) {
-    const pass = restOfRun(state, position - 1, synergy);
+    const pass = restOfRun(state, position - 1);
     const cost = rezCost(state, ice);
     if (cost > state.corp.credits) return pass;
     const rezzed = { ...ice, isRezzed: true };
@@ -92,24 +92,24 @@ function restOfRun(state: GameState, position: number, synergy: boolean): number
       ...state,
       corp: { ...state.corp, credits: state.corp.credits - cost, servers: { ...state.corp.servers, [server.id]: { ...server, ice: server.ice.map((c, i) => (i === position ? rezzed : c)) } } },
     };
-    return Math.max(pass, atRezzed(after, rezzed, position, synergy));
+    return Math.max(pass, atRezzed(after, rezzed, position));
   }
-  return atRezzed(state, ice, position, synergy);
+  return atRezzed(state, ice, position);
 }
 
-function atRezzed(state: GameState, ice: CardInstance, position: number, synergy: boolean): number {
+function atRezzed(state: GameState, ice: CardInstance, position: number): number {
   const need = iceCreditNeed(state, ice);
   if (need === BLOCK || need > state.runner.credits) return evaluate(ended(state), 'corp');
-  return throughIce(state, ice, position, synergy);
+  return throughIce(state, ice, position);
 }
 
 /** The Runner pays to get past this rezzed ice (in credits where it can, the rest at a credit each) and goes on in. */
-function throughIce(state: GameState, ice: CardInstance, position: number, synergy: boolean): number {
+function throughIce(state: GameState, ice: CardInstance, position: number): number {
   const need = iceCreditNeed(state, ice);
   const toll = Math.min(iceCost(state, ice), iceStop(state));
   const paid = Math.min(Math.max(toll, need), Math.max(0, state.runner.credits));
   const poorer: GameState = { ...state, runner: { ...state.runner, credits: state.runner.credits - paid } };
-  return restOfRun(poorer, position - 1, synergy) + Math.max(0, toll - paid);
+  return restOfRun(poorer, position - 1) + Math.max(0, toll - paid);
 }
 
 const ended = (state: GameState): GameState => ({ ...state, activeRun: null });
@@ -228,11 +228,11 @@ function readWalk(state: GameState, ice: CardInstance, inward: CardInstance[], a
   const server = state.activeRun!.server;
   if (!after) {
     let a = simulate(state, { type: 'REZ_CARD', player: 'corp', cardInstanceId: ice.instanceId });
-    for (let i = 0; a && i < 3 && activePrompt(a)?.side === 'corp'; i++) a = simulate(a, answerPrompt(a, 'corp', undefined, true));
+    for (let i = 0; a && i < 3 && activePrompt(a)?.side === 'corp'; i++) a = simulate(a, answerPrompt(a, 'corp'));
     after = a ?? undefined;
   }
   let passed = simulate(state, { type: 'PASS', player: 'corp' });
-  for (let i = 0; passed && i < 3 && activePrompt(passed)?.side === 'corp'; i++) passed = simulate(passed, answerPrompt(passed, 'corp', undefined, true));
+  for (let i = 0; passed && i < 3 && activePrompt(passed)?.side === 'corp'; i++) passed = simulate(passed, answerPrompt(passed, 'corp'));
   const rezB = settled(after);
   const passB = settled(passed ?? undefined);
   if (!rezB || !passB) return undefined;
@@ -258,7 +258,7 @@ function settled(s: GameState | undefined): GameState | undefined {
     const pr = activePrompt(s);
     if (!pr) break;
     const b: GameState = s;
-    s = simulate(b, pr.side === 'runner' ? asSide('runner', () => answerPrompt(b, 'runner', undefined, true)) : answerPrompt(b, 'corp', undefined, true)) ?? undefined;
+    s = simulate(b, pr.side === 'runner' ? asSide('runner', () => answerPrompt(b, 'runner')) : answerPrompt(b, 'corp')) ?? undefined;
   }
   return s;
 }

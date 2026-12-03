@@ -32,8 +32,6 @@ import { type LineHolder, holdRunLine, walkPromptStep, walkRunAction } from './i
 export interface RunnerPick {
   action: GameAction;
   note: boolean;
-  /** Unread since R-C2 Part 3 F5 deleted the nudge's debug log (logNudge); search.ts (not this Part's file) still sets it. */
-  log?: boolean;
 }
 
 export interface RunnerContext {
@@ -68,8 +66,6 @@ export interface RunnerContext {
   offTurnRank(state: GameState): ScoredAction[];
   /** The action played (the loop guard's count). */
   note(action: GameAction): void;
-  /** Unread since R-C2 Part 3 F5 deleted the nudge's debug log (logNudge); search.ts (not this Part's file) still sets it. */
-  debug?: boolean;
 }
 
 /** The Runner's action at `state` (see the file comment). */

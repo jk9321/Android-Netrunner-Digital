@@ -123,7 +123,7 @@ describe('plan switch parts are checked', () => {
   });
 
   it('every real part of every object switch still goes through, on and off', () => {
-    expect(OBJECTS.map(([k]) => k).sort()).toEqual(['clickByPlay', 'corpDebts', 'handByCard', 'oracle', 'runnerDebts', 'turnPlanner']);
+    expect(OBJECTS.map(([k]) => k).sort()).toEqual(['corpDebts', 'oracle', 'runnerDebts', 'turnPlanner']);
     for (const [name, parts] of OBJECTS)
       for (const part of Object.keys(parts)) {
         expect(partOf(planWith(tuning.plan, [`${name}.${part}`]), name, part), `${name}.${part}`).toBe(false);

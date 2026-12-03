@@ -582,12 +582,6 @@ export function runTimed(card: CardInstance): boolean {
   return /Whenever (?:the Runner (?:approaches|passes|encounters|steals|accesses|breaches)|a run on this server)|When the Runner (?:approaches|breaches|accesses)/i.test(cardDef(card).stripped_text ?? '');
 }
 
-/** Worth of an ice's "when rezzed during a run" effect (Ping: a tag). */
-export function rezEffectWorth(card: CardInstance, tagWorth: number): number {
-  const tags = (cardDef(card).stripped_text ?? '').match(/When you rez this ice during a run[^.]*give the Runner (\d+) tag/i);
-  return tags ? Number(tags[1]) * tagWorth : 0;
-}
-
 /** Worth of one more advancement counter on a piece of ice that grows with them (Pharos, Syailendra). */
 export function iceAdvanceWorth(state: GameState, card: CardInstance, iceCostAt: (counters: number) => number): number {
   const left = 3 - card.advancementCounters;

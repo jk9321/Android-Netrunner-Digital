@@ -87,7 +87,7 @@ describe('Corp AI cheats out expensive ice with a free rez (plan.freeRez)', () =
     let after = executeAction(s, { type: 'SCORE_AGENDA', player: 'corp', cardInstanceId: s.corp.servers.remote1.root[0].instanceId });
     const prompt = activePrompt(after);
     expect(prompt?.kind === 'effect_cards' ? prompt.source.cardCode : undefined).toBe(SEND_A_MESSAGE);
-    after = executeAction(after, answerPrompt(after, 'corp', undefined, true));
+    after = executeAction(after, answerPrompt(after, 'corp'));
     expect(after.corp.servers.remote3.ice[0].isRezzed).toBe(true);
     expect(after.corp.servers.remote2.ice[0].isRezzed).toBe(false);
     expect(after.corp.credits).toBe(10);
@@ -143,7 +143,7 @@ describe('F148: the free rez is taken whatever the Corp can pay (issue #81)', ()
     installIceForTest(s, PHAROS, 'remote3', false);
     withSendAMessage(s, 5);
     let after = executeAction(s, { type: 'SCORE_AGENDA', player: 'corp', cardInstanceId: s.corp.servers.remote1.root[0].instanceId });
-    after = executeAction(after, answerPrompt(after, 'corp', undefined, true));
+    after = executeAction(after, answerPrompt(after, 'corp'));
     expect(after.corp.servers.remote3.ice[0].isRezzed).toBe(true);
     expect(after.corp.servers.remote2.ice[0].isRezzed).toBe(false);
     expect(after.corp.credits).toBe(4);
@@ -160,7 +160,7 @@ describe('F148: the free rez is taken whatever the Corp can pay (issue #81)', ()
     const unleash = giveCard(s, 'corp', UNLEASH);
     let after = executeAction(s, { type: 'PLAY_OPERATION_OR_EVENT', player: 'corp', cardInstanceId: unleash });
     expect(activePrompt(after)?.kind).toBe('effect_cards');
-    after = executeAction(after, answerPrompt(after, 'corp', undefined, true));
+    after = executeAction(after, answerPrompt(after, 'corp'));
     expect(after.corp.servers.remote3.ice[0].isRezzed).toBe(true);
     expect(after.corp.servers.remote2.ice[0].isRezzed).toBe(false);
     expect(after.corp.credits).toBe(4);
@@ -174,7 +174,7 @@ describe('F148: the free rez is taken whatever the Corp can pay (issue #81)', ()
     const before = structuredClone(s);
     const after = executeAction(s, { type: 'SCORE_AGENDA', player: 'corp', cardInstanceId: s.corp.servers.remote1.root[0].instanceId });
     const prompt = activePrompt(after);
-    const answered = prompt ? executeAction(after, answerPrompt(after, 'corp', undefined, true)) : after;
+    const answered = prompt ? executeAction(after, answerPrompt(after, 'corp')) : after;
     for (const server of Object.values(answered.corp.servers)) for (const ice of server.ice) expect(ice.isRezzed).toBe(true);
     expect(freeRezSaving(after, answered)).toBe(0);
     expect(answered.corp.credits).toBe(before.corp.credits);

@@ -358,7 +358,7 @@ describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-
 describe('R-C1 W2 bar 6: an in-run prompt prices a card lost to damage by damageWorth (the chain class)', () => {
   const board = (f: string, k: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/w2/${f}`, import.meta.url), 'utf8'))[k];
   const answer = (s: GameState) => {
-    const a = asSide('runner', () => answerPrompt(s, 'runner', undefined, true));
+    const a = asSide('runner', () => answerPrompt(s, 'runner'));
     return a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : '?';
   };
 

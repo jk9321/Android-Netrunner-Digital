@@ -61,7 +61,7 @@ function corpDecision() {
   const ranked = inDecision(s, 'corp', () => rollout.rankMainActions(s));
   const plan = () => {
     ranges.length = 0;
-    inDecision(s, 'corp', () => planTurn(s, 'corp', ranked, { ...ai, memory: { line: [] } }, true));
+    inDecision(s, 'corp', () => planTurn(s, 'corp', ranked, { ...ai, memory: { line: [] } }));
     return [...ranges];
   };
   return { plan };

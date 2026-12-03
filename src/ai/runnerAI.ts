@@ -69,7 +69,6 @@ export class HeuristicRunnerAI implements Agent {
   readonly side = 'runner' as const;
   private freeActions = new FreeActionGuard(['END_TURN', 'INITIATE_RUN']);
   private memory: RunnerMemory = new Map();
-  readonly synergy: boolean;
   private planner: boolean;
   private planMemory: PlanMemory = { line: [] };
   /** The walk's line last asked in a run (runner/inRun.ts LineHolder): reader 3's step at a prompt. */
@@ -78,7 +77,6 @@ export class HeuristicRunnerAI implements Agent {
   private b1 = new WeakMap<GameState, Map<string, number>>();
 
   constructor(options: HeuristicOptions = {}) {
-    this.synergy = options.synergy ?? true;
     this.planner = options.planner ?? true;
   }
 
@@ -117,7 +115,7 @@ export class HeuristicRunnerAI implements Agent {
       view: this.planner ? 'dealt' : 'given',
       memory: this.memory,
       remember: s => this.remember(s),
-      wary: this.synergy && tuning.wary,
+      wary: tuning.wary,
       walkLine: this.walkLine,
       prompt: s => this.promptAnswer(s),
       counted: readWriteFullShuffle,
@@ -157,15 +155,14 @@ export class HeuristicRunnerAI implements Agent {
 
   /** The whole-turn planner's pick (plan.turnPlanner), its playouts by a fresh copy of this AI with what it has seen. */
   private plan(state: GameState, ranked: ScoredAction[]): GameAction | null {
-    const rollout = new HeuristicRunnerAI({ synergy: this.synergy, planner: false });
+    const rollout = new HeuristicRunnerAI({ planner: false });
     rollout.memory = new Map(this.memory);
-    const options = { memory: this.memory, wary: this.synergy && tuning.wary };
+    const options = { memory: this.memory, wary: tuning.wary };
     return planTurn(
       state,
       'runner',
       ranked,
       { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s), ...options } : options, onto), memory: this.planMemory, known: this.memory },
-      this.synergy,
     );
   }
 
@@ -192,7 +189,7 @@ export class HeuristicRunnerAI implements Agent {
       const runs = rows.filter(r => r.action.type === 'INITIATE_RUN');
       const asks: RunAsk[] = runs.map(r => {
         const id = (r.action as Extract<GameAction, { type: 'INITIATE_RUN' }>).targetServerId;
-        return { server: id, options: { memory: this.memory, wary: this.synergy && tuning.wary } };
+        return { server: id, options: { memory: this.memory, wary: tuning.wary } };
       });
       // R-C2 Part 2a: each row on the board's scale (onBoard)
       const rated = rankRunRows(view, asks);
@@ -229,8 +226,8 @@ export class HeuristicRunnerAI implements Agent {
    */
   private promptAnswer(state: GameState): GameAction {
     const view = this.ownView(state);
-    if (view === state) return answerPrompt(state, 'runner', this.memory, this.synergy);
-    const ports = { view, slots: (s: GameState) => runnerUnknownSlots(s, this.memory), memory: this.memory, synergy: this.synergy, answer: (s: GameState) => answerPrompt(s, 'runner', this.memory, this.synergy) };
+    if (view === state) return answerPrompt(state, 'runner', this.memory);
+    const ports = { view, slots: (s: GameState) => runnerUnknownSlots(s, this.memory), memory: this.memory, answer: (s: GameState) => answerPrompt(s, 'runner', this.memory) };
     return honestPromptAnswer(state, ports).action;
   }
 
@@ -287,7 +284,7 @@ export class HeuristicRunnerAI implements Agent {
     // the walk's rounding tolerance NOTHING, as the basic run's cut reads it (runner/read.ts rankRunRows; red team R9)
     const freeRunCut = (s: number): number => (!spendsClick && s <= NOTHING ? -Infinity : s);
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
-      const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory, wary: this.synergy && tuning.wary };
+      const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory, wary: tuning.wary };
       const best = bestLine(paidView, prompt.options.map(o => o.id), () => options); // reader 1, the best alone (C6)
       // Jailbreak's draw on success is a success rider in the walk (walkWorth.ts successRiders; R-D 3b B2)
       return freeRunCut(this.onBoard(best, paidView, before));
@@ -298,20 +295,20 @@ export class HeuristicRunnerAI implements Agent {
       for (let i = 0; i < 3; i++) {
         const next = activePrompt(ready);
         if (!next || next.side !== 'runner' || (next.kind === 'effect_choice' && next.options.every(o => ready.corp.servers[o.id]))) break;
-        const resolved = simulate(ready, answerPrompt(ready, 'runner', this.memory, this.synergy));
+        const resolved = simulate(ready, answerPrompt(ready, 'runner', this.memory));
         if (!resolved) break;
         ready = resolved;
       }
       const ask = activePrompt(ready);
       if (ask?.kind === 'effect_choice' && ask.options.every(o => ready.corp.servers[o.id])) {
-        const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory, wary: this.synergy && tuning.wary };
+        const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory, wary: tuning.wary };
         // Part 2a: the install is on the board (B1 is the ready board, its clicks the pre-play ones less the line's)
         const board = { ...ready, runner: { ...ready.runner, clicks: state.runner.clicks } };
         return freeRunCut(this.onBoard(bestLine(board, ask.options.map(o => o.id), () => options), board, before));
       }
     }
     if (!state.activeRun && after.activeRun) {
-      return freeRunCut(this.onBoard(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state), memory: this.memory, wary: this.synergy && tuning.wary }), paidView, before));
+      return freeRunCut(this.onBoard(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state), memory: this.memory, wary: tuning.wary }), paidView, before));
     }
 
     // Follow our own prompts (Lie Low, Scrounge, Madani) a few steps
@@ -319,8 +316,8 @@ export class HeuristicRunnerAI implements Agent {
     // plan.answerCorpChoice: also the Corp's answer to the card's choice (Wildcat Strike: the Corp picks 6 credits or 4 cards)
     for (let i = 0; i < 3; i++) {
       const side = activePrompt(resolved)?.side;
-      if (side !== 'runner' && !(side === 'corp' && this.synergy)) break;
-      const next = simulate(resolved, answerPrompt(resolved, side, this.memory, this.synergy));
+      if (side !== 'runner' && side !== 'corp') break;
+      const next = simulate(resolved, answerPrompt(resolved, side, this.memory));
       if (!next) break;
       resolved = next;
     }
@@ -331,7 +328,7 @@ export class HeuristicRunnerAI implements Agent {
     // for a shown ice type nothing breaks, or money when short), which nothing else prices: its deletion lost people's
     // draws (bar 3). Off, a draw is the board's difference. plan.drawCap: a card drawn past the hand size is discarded at
     // the end of the turn (rules 5.7.4), so it stops at the limit
-    if (action.type === 'DRAW_CARD' && plan().runnerDebts.dig && this.synergy && state.runner.grip.length < state.runner.handSizeLimit) score += digValue(state, 'runner');
+    if (action.type === 'DRAW_CARD' && plan().runnerDebts.dig && state.runner.grip.length < state.runner.handSizeLimit) score += digValue(state, 'runner');
     if (action.type === 'INSTALL_CARD' && action.hostInstanceId && cardCode && isTrojan(cardCode)) {
       const host = Object.values(state.corp.servers).flatMap(s => s.ice).find(c => c.instanceId === action.hostInstanceId);
       // B3b (S2): the host's worth is the board's own term (counterValues.ts trojanHostWorth), read through the outcome;

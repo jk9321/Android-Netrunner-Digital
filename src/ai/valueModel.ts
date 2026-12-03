@@ -11,7 +11,7 @@
  */
 import { CardInstance, GameState, SideCode, cardDef, rezCostOf } from '../core';
 import { openInstalled, WINNING_SCORE } from '../core/engine/helpers';
-import { actingSide, frameChecks, frameKeys, plan } from './pricing';
+import { actingSide, frameChecks, frameKeys } from './pricing';
 import { corpPorts } from './corpPorts';
 import { Diagnostics, note } from './diagnostics';
 
@@ -108,7 +108,6 @@ export const KNOBS = {
 };
 /** Worth of a score of `score` points: the sum of its steps. */
 export function pointValue(score: number, scale = 1): number {
-  if (!plan().pointClock) return RATES.point * score * scale;
   let value = 0;
   for (let s = 1; s <= score; s++) value += POINT_STEPS[Math.min(s, 7)];
   return value * scale;
@@ -430,8 +429,8 @@ export function boardNeed(state: GameState, side: SideCode): number {
       if (guard === 0) continue;
       for (const ice of server.ice) {
         if (ice.isRezzed) continue;
-        // plan.oneRezMoney: a known card's cost to rez now (Tread Lightly, Fransofia Ward), as the rule ranking's reserve counts it
-        const cost = openInstalled(ice) ? (plan().oneRezMoney ? rezCostOf(state, ice) : cardDef(ice).cost ?? 0) : corpIceMean(state);
+        // A known card's cost to rez now (Tread Lightly, Fransofia Ward), as the rule ranking's reserve counts it
+        const cost = openInstalled(ice) ? rezCostOf(state, ice) : corpIceMean(state);
         need += guard * cost;
       }
     }

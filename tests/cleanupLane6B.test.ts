@@ -98,7 +98,7 @@ describe('F169: the Corp reads the server the run breaches', () => {
     expect(runLoss(window!)).toBeGreaterThan(0);
     expect(runLoss(window!)).toBeCloseTo(runLoss(hqView), 6);
     expect(reachablePoints(window!)).toBe(2);
-    const parts = modelRezParts(window!, ice, true)!;
+    const parts = modelRezParts(window!, ice)!;
     expect(parts.pass).toBeLessThan(parts.rez);
     // R5 never fires on a Maintenance Access run (the Maintenance Access in the heap is itself an Archives payoff card)
     expect(archivesWantsIce(window!)).toBe(true);
@@ -200,8 +200,8 @@ describe('F169 R1: a run that breaches nothing stakes nothing, and no reader thr
     const b = burner();
     const manegarm = b.corp.servers.hq.root[0];
     expect(rezLegal(b, manegarm)).toBe(true);
-    expect(decideRez(b, [manegarm], true)).toBeNull();
-    expect(decideRez(b, [], true)).toBeNull();
+    expect(decideRez(b, [manegarm])).toBeNull();
+    expect(decideRez(b, [])).toBeNull();
   });
 });
 
@@ -232,9 +232,9 @@ describe('F179: a discard answer names its cards', () => {
       const a = discardOf(s, [id]);
       const after = simulate(s, a)!;
       inDecision(s, 'corp', () => {
-        const got = withChainWork(s, at => scoreAnswer(s, activePrompt(s)!, a, after, 'corp', undefined, true, at));
-        const chosen = scoreOutcome(s, after, 'corp', undefined, true, { first: after, named: new Set([id]) });
-        const chance = scoreOutcome(s, after, 'corp', undefined, true, { first: after, named: new Set() });
+        const got = withChainWork(s, at => scoreAnswer(s, activePrompt(s)!, a, after, 'corp', undefined, at));
+        const chosen = scoreOutcome(s, after, 'corp', undefined, { first: after, named: new Set([id]) });
+        const chance = scoreOutcome(s, after, 'corp', undefined, { first: after, named: new Set() });
         expect(got).toBeCloseTo(chosen, 9);
         expect(Math.abs(chosen - chance)).toBeGreaterThan(1e-6);
       });
@@ -250,7 +250,7 @@ describe('F179: a discard answer names its cards', () => {
       Object.fromEntries(
         s.corp.hq.map(c => {
           const a = discardOf(s, [c.instanceId]);
-          return [`${getCardDefinition(c.cardCode)!.title}:${c.instanceId}`, withChainWork(s, at => scoreAnswer(s, p, a, simulate(s, a)!, 'corp', undefined, true, at))];
+          return [`${getCardDefinition(c.cardCode)!.title}:${c.instanceId}`, withChainWork(s, at => scoreAnswer(s, p, a, simulate(s, a)!, 'corp', undefined, at))];
         })
       )
     );

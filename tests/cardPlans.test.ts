@@ -37,9 +37,10 @@ describe('card plans (Jeff, 2026-10-30; plan.cardPlans)', () => {
   });
 
   it('Myōshu: the planned turn values keeping the saved 10 credits by more than the old flat -1 (retires myoshuSaving)', async () => {
-    const { tuning } = await import('../src/ai/synergy');
-    const saved = tuning.plan.handByCard;
-    tuning.plan.handByCard = { ...saved, corp: true }; // the turn planner's end-of-turn view
+    // the turn planner's end-of-turn view: a Corp planner leaf prices the hand card by card (pricing.ts leafHandByCard; the
+    // flip of plan.handByCard this test made went with the switch, 2026-12-03)
+    const { plan, withPricing } = await import('../src/ai/pricing');
+    const leaf = <T>(fn: () => T): T => withPricing({ leaves: [{ side: 'corp', plan: plan() }] }, fn);
     const s = newGame();
     const agenda = createCardInstance(s, AGENDA);
     agenda.installedTurn = 'earlier';
@@ -48,18 +49,14 @@ describe('card plans (Jeff, 2026-10-30; plan.cardPlans)', () => {
     const spendCost = (st: GameState) => {
       const at10 = structuredClone(st);
       at10.corp.credits = 10;
-      const saved = evaluate(at10, 'corp');
+      const saved = leaf(() => evaluate(at10, 'corp'));
       const at7 = structuredClone(st);
       at7.corp.credits = 7;
-      return saved - evaluate(at7, 'corp');
+      return saved - leaf(() => evaluate(at7, 'corp'));
     };
     const without = spendCost(s);
     inHand(s, 'corp', '36061');
-    try {
-      expect(spendCost(s) - without).toBeGreaterThan(1);
-    } finally {
-      tuning.plan.handByCard = saved;
-    }
+    expect(spendCost(s) - without).toBeGreaterThan(1);
   });
 
   it('Retribution is worth more once the Runner is tagged', () => {
