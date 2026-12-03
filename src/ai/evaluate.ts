@@ -10,7 +10,7 @@ import { AI_BREAKER_SHARE, breakerTypeWorth, iceTypeOdds, iceWorth } from './ice
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { HAND_FLOOR, clickPrice, handByCard, heldWorth, ownHandValue, playedWorth } from './handValues';
-import { CLICK, KNOBS, RATES, cardRate, flatlineWorth, guardLoop, handFilter, logValue, memo, payoutSlide, pointValue, reachCard, stealWinWorth, stealWins, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
+import { CLICK, KNOBS, RATES, cardRate, flatlineWorth, guardLoop, handFilter, logValue, memo, payoutSlide, pointValue, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
 import { PACE, STEAL, coreSlotWorth, flatlineOdds, lifeGrip, runSuccess, stealOdds } from './effectValues';
 import { remoteAgendaOdds, trapOdds, trashedCardCost } from './runs';
 import { plan, pricing, withPricing } from './pricing';
@@ -259,28 +259,18 @@ function agendaRunnerTurns(state: GameState, need: number, inHand: boolean, budg
  */
 export function archivedAgendaLoss(state: GameState, points: number): number {
   const gain = pointValue(state.runner.score + points) - pointValue(state.runner.score);
-  return gain * archivesBreachOdds(state);
-}
-
-/** The odds the Runner breaches Archives on one of the turns left: archivedAgendaLoss's rate, read by archivedAgendasValue too (F173 Q-C). */
-function archivesBreachOdds(state: GameState): number {
   // plan.measuredNov6: the breach rate measured on turns that start with facedown cards in Archives
   // The measured breach rate, not the Runner's scorer: it prices a facedown Archives card as one the Corp rarely chose to
   // discard (runs.ts ARCHIVES_CHOSEN_ODDS), so the threat model (deleted 2026-11-16) read Archives as almost never run (0.10
   // on Jeff's games against 0.31 breached): read as safety, the Corp would discard agendas into the Runner AI's blind
   // spot, the first thing a person checks
-  return 1 - (1 - PACE.facedownBreach) ** turnsLeft(state);
+  const perTurn = PACE.facedownBreach;
+  return gain * (1 - (1 - perTurn) ** turnsLeft(state));
 }
 
-/**
- * Agendas in Archives as `viewer` can see them: the Corp knows its facedown cards, the Runner only the faceup ones. One
- * breach takes them all (7.3.2, 7.3.3), so a set that wins the Runner the game (10.3.1c) is the game, once, by the same
- * breach odds (F173 commit 2, stealWinWorth: V13); otherwise each agenda's loss on the clock, as before.
- */
+/** Agendas in Archives as `viewer` can see them: the Corp knows its facedown cards, the Runner only the faceup ones. */
 function archivedAgendasValue(state: GameState, viewer: SideCode): number {
   const archives = viewer === 'corp' ? [...state.corp.archives.faceUp, ...state.corp.archives.faceDown] : state.corp.archives.faceUp;
-  const set = archives.filter(c => cardDef(c).type_code === 'agenda').reduce((n, c) => n + (cardDef(c).agenda_points ?? 1), 0);
-  if (set > 0 && stealWins(state, set)) return -stealWinWorth(state, viewer) * archivesBreachOdds(state);
   return -archives.filter(c => cardDef(c).type_code === 'agenda').reduce((n, c) => n + archivedAgendaLoss(state, cardDef(c).agenda_points ?? 1), 0);
 }
 

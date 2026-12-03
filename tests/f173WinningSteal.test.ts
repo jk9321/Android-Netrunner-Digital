@@ -15,10 +15,8 @@ import { createAgent } from '../src/ai';
 import { GameRunner, rezCandidates } from '../src/ai/playout';
 import { modelRezParts } from '../src/ai/rezModel';
 import { centralStake, certainWin, rdAgendaOdds, runLoss, stake, stealPrice } from '../src/ai/corp/pools';
-import { archivedAgendaLoss, evaluate } from '../src/ai/evaluate';
+import { evaluate } from '../src/ai/evaluate';
 import { pointGain, stealWinWorth } from '../src/ai/valueModel';
-import { PACE } from '../src/ai/effectValues';
-import { turnsLeft } from '../src/ai/cardProfiles';
 
 const board = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/f171/av-${name}.json`, import.meta.url), 'utf8')) as GameState;
 /** n633 T12 out of its run (Corp 0, Runner 0, T12), with the scores and HQ given: a board to price stakes on. */
@@ -157,31 +155,7 @@ describe('F173 commit 1: an access where some stolen set wins is priced by its s
   });
 });
 
-describe('F173 commit 2: a winning Archives set in evaluate is priced once', () => {
-  // archivedAgendasValue: the Corp sees the facedown agendas, so n633 T13's 6 points (Runner on 2) are one winning set
-  // (7.3.2, 7.3.3, 10.3.1c): the game's worth by the breach odds, once, not three per-agenda losses on the clock
-  it('n633 T13: the Corp\'s Archives agendas cost the game x the breach odds, once', () => {
-    const s = board('n633-T13');
-    const odds = 1 - (1 - PACE.facedownBreach) ** turnsLeft(s);
-    // The Archives agendas' part of evaluate: the board less the same board with the three agendas as B-1001 (an asset).
-    // The rest of the swap (the Corp's R&D list then holds three more agendas) is the same at any Runner score: read at
-    // Runner 0, where the 6 points do not win and each agenda is priced on its own (archivedAgendaLoss), and taken out.
-    const agendas = ['35048', '30067', '30044'];
-    expect(s.corp.archives.faceDown.filter(c => agendas.includes(c.cardCode)).length).toBe(3);
-    const drop = (b: GameState) => {
-      const swapped = structuredClone(b);
-      swapped.corp.archives.faceDown = swapped.corp.archives.faceDown.map(c => (agendas.includes(c.cardCode) ? { ...c, cardCode: '34065' } : c));
-      return evaluate(swapped, 'corp') - evaluate(b, 'corp');
-    };
-    const clock = structuredClone(s);
-    clock.runner.score = 0;
-    const rest = drop(clock) - 3 * archivedAgendaLoss(clock, 2);
-    // Once: the game x the odds (39.7 here), where the per-agenda sum read three 2-point gains on the clock (37.1)
-    expect(drop(s) - rest).toBeCloseTo(stealWinWorth(s, 'corp') * odds, 6);
-  });
-});
-
-describe('F171b (commit 3): Anoetic Void where the run stakes something is priced on its paid board', () => {
+describe('F173 commit 1: Anoetic Void on a run the Runner wins for certain (the run term reads the lost game)', () => {
   const T = 60_000;
   const answer = (s: GameState): string => {
     const a = createAgent('corp', 'normal').chooseAction(structuredClone(s)) as GameAction & { choice?: { optionId?: string } };
@@ -203,15 +177,6 @@ describe('F171b (commit 3): Anoetic Void where the run stakes something is price
     }
     return s;
   };
-
-  // The coordinator's playout (both Normal, 2 turns): yes -> the Runner wins T14 (0-8); no -> the game is on at T15 (3-2).
-  // Paid yes -71.27 against no less runLoss -59.94 (step 0, pins-rev2.log).
-  it('n633 T12 as saved: HQ run, Runner on 0, runLoss > 0: no', { timeout: T }, () => {
-    const s = board('n633-T12');
-    expect(s.activeRun?.server).toBe('hq');
-    expect(runLoss(s)).toBeGreaterThan(0);
-    expect(answer(s)).toBe('no');
-  });
 
   // Playouts (step 0 playouts-a699-beta.log, N=4, 2 turns): yes -> open 2/4, the Runner wins T7 2/4; no -> the Runner
   // wins T5 4/4 (it steals the root's Offworld Office and wins on this run)

@@ -1,0 +1,52 @@
+F173 + F171b named reads: 1986 deals paired, 0 errors
+
+## batch: 1326 deals
+  Corp wins: base 509 branch 507; per game -0.0015 ± 0.0037 (-0.4 SE)
+  lost on a steal: base 785 branch 787; per game +0.0015 ± 0.0040 (0.4 SE); games it cost (the other tree's Corp won): branch 10, base 10
+  lost on a steal, Corp 0-1, Runner 5+ before: base 154 branch 163; per game +0.0068 ± 0.0025 (2.7 SE); games it cost (the other tree's Corp won): branch 2, base 0
+  lost on a steal, Corp 3+, Runner 5+ before: base 303 branch 298; per game -0.0038 ± 0.0039 (-1.0 SE); games it cost (the other tree's Corp won): branch 6, base 7
+  lost on a steal, single access: base 734 branch 733; per game -0.0008 ± 0.0043 (-0.2 SE); games it cost (the other tree's Corp won): branch 9, base 9
+  lost on a steal, multi access: base 51 branch 54; per game +0.0023 ± 0.0029 (0.8 SE); games it cost (the other tree's Corp won): branch 1, base 1
+  lost on a remote steal: base 157 branch 159; per game +0.0015 ± 0.0037 (0.4 SE); games it cost (the other tree's Corp won): branch 2, base 0
+  lost on an Archives steal: base 22 branch 29; per game +0.0053 ± 0.0025 (2.1 SE); games it cost (the other tree's Corp won): branch 1, base 1
+  lost on a steal with payable unrezzed ice on the server (sure-win dominance): base 110 branch 169; per game +0.0445 ± 0.0062 (7.1 SE); games it cost (the other tree's Corp won): branch 2, base 0
+  lost on the run after an AV no, Corp 0-1: base 0 branch 0; per game +0.0000 ± 0.0000 (- SE); games it cost (the other tree's Corp won): branch 0, base 0
+  lost on the run after an AV no, Corp 2+: base 0 branch 0; per game +0.0000 ± 0.0000 (- SE); games it cost (the other tree's Corp won): branch 0, base 0
+  Archives steals: base 81 branch 85; per game +0.0030 ± 0.0028 (1.1 SE)
+  remote steals: base 812 branch 818; per game +0.0045 ± 0.0046 (1.0 SE)
+  Corp turns begun broke (under 3 credits): base 2662 branch 2665; per game +0.0023 ± 0.0104 (0.2 SE)
+  AV answered no: base 225 branch 226; per game +0.0008 ± 0.0020 (0.4 SE)
+
+## nrdb: 660 deals
+  Corp wins: base 255 branch 253; per game -0.0030 ± 0.0061 (-0.5 SE)
+  lost on a steal: base 395 branch 393; per game -0.0030 ± 0.0061 (-0.5 SE); games it cost (the other tree's Corp won): branch 6, base 7
+  lost on a steal, Corp 0-1, Runner 5+ before: base 120 branch 123; per game +0.0045 ± 0.0040 (1.1 SE); games it cost (the other tree's Corp won): branch 3, base 1
+  lost on a steal, Corp 3+, Runner 5+ before: base 124 branch 117; per game -0.0106 ± 0.0040 (-2.7 SE); games it cost (the other tree's Corp won): branch 0, base 5
+  lost on a steal, single access: base 356 branch 352; per game -0.0061 ± 0.0064 (-0.9 SE); games it cost (the other tree's Corp won): branch 4, base 6
+  lost on a steal, multi access: base 39 branch 41; per game +0.0030 ± 0.0048 (0.6 SE); games it cost (the other tree's Corp won): branch 2, base 1
+  lost on a remote steal: base 56 branch 50; per game -0.0091 ± 0.0052 (-1.7 SE); games it cost (the other tree's Corp won): branch 1, base 2
+  lost on an Archives steal: base 8 branch 10; per game +0.0030 ± 0.0037 (0.8 SE); games it cost (the other tree's Corp won): branch 2, base 1
+  lost on a steal with payable unrezzed ice on the server (sure-win dominance): base 61 branch 69; per game +0.0121 ± 0.0071 (1.7 SE); games it cost (the other tree's Corp won): branch 1, base 2
+  lost on the run after an AV no, Corp 0-1: base 0 branch 0; per game +0.0000 ± 0.0000 (- SE); games it cost (the other tree's Corp won): branch 0, base 0
+  lost on the run after an AV no, Corp 2+: base 0 branch 0; per game +0.0000 ± 0.0000 (- SE); games it cost (the other tree's Corp won): branch 0, base 0
+  Archives steals: base 61 branch 61; per game +0.0000 ± 0.0048 (0.0 SE)
+  remote steals: base 365 branch 357; per game -0.0121 ± 0.0064 (-1.9 SE)
+  Corp turns begun broke (under 3 credits): base 1660 branch 1668; per game +0.0121 ± 0.0179 (0.7 SE)
+  AV answered no: base 130 branch 132; per game +0.0030 ± 0.0043 (0.7 SE)
+
+## all: 1986 deals
+  Corp wins: base 764 branch 760; per game -0.0020 ± 0.0032 (-0.6 SE)
+  lost on a steal: base 1180 branch 1180; per game +0.0000 ± 0.0033 (0.0 SE); games it cost (the other tree's Corp won): branch 16, base 17
+  lost on a steal, Corp 0-1, Runner 5+ before: base 274 branch 286; per game +0.0060 ± 0.0021 (2.8 SE); games it cost (the other tree's Corp won): branch 5, base 1
+  lost on a steal, Corp 3+, Runner 5+ before: base 427 branch 415; per game -0.0060 ± 0.0029 (-2.1 SE); games it cost (the other tree's Corp won): branch 6, base 12
+  lost on a steal, single access: base 1090 branch 1085; per game -0.0025 ± 0.0036 (-0.7 SE); games it cost (the other tree's Corp won): branch 13, base 15
+  lost on a steal, multi access: base 90 branch 95; per game +0.0025 ± 0.0025 (1.0 SE); games it cost (the other tree's Corp won): branch 3, base 2
+  lost on a remote steal: base 213 branch 209; per game -0.0020 ± 0.0030 (-0.7 SE); games it cost (the other tree's Corp won): branch 3, base 2
+  lost on an Archives steal: base 30 branch 39; per game +0.0045 ± 0.0021 (2.2 SE); games it cost (the other tree's Corp won): branch 3, base 2
+  lost on a steal with payable unrezzed ice on the server (sure-win dominance): base 171 branch 238; per game +0.0337 ± 0.0048 (7.0 SE); games it cost (the other tree's Corp won): branch 3, base 2
+  lost on the run after an AV no, Corp 0-1: base 0 branch 0; per game +0.0000 ± 0.0000 (- SE); games it cost (the other tree's Corp won): branch 0, base 0
+  lost on the run after an AV no, Corp 2+: base 0 branch 0; per game +0.0000 ± 0.0000 (- SE); games it cost (the other tree's Corp won): branch 0, base 0
+  Archives steals: base 142 branch 146; per game +0.0020 ± 0.0025 (0.8 SE)
+  remote steals: base 1177 branch 1175; per game -0.0010 ± 0.0038 (-0.3 SE)
+  Corp turns begun broke (under 3 credits): base 4322 branch 4333; per game +0.0055 ± 0.0091 (0.6 SE)
+  AV answered no: base 355 branch 358; per game +0.0015 ± 0.0020 (0.8 SE)
