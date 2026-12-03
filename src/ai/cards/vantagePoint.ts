@@ -157,7 +157,9 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
       const saved = Math.max(0, Math.min(4, Math.max(ice('hq'), ice('rd'))) - ice('archives'));
       return perTurn(state, (stealth ? 0.5 : 0.1) * (saved + accessWorth(state, 'any')), 'runner');
     },
-    // R-C1 CP2 O (R-166): its `baker` rider was read by nothing; deleted, the redirect's held line for an ability run is R-174's
+    // Its ability's run: at the Archives approach, HQ or R&D instead for 1 stealth credit, the Runner's choice (R-211, R-D 2c-2;
+    // the walk's redirect node). A basic Archives run is not Baker's and is not redirected (the engine's bakerRedirect flag)
+    runFacts: { redirect: { at: 'archives', to: ['hq', 'rd'], forced: false, stealth: 1 } },
   },
   // Underdome Irregulars
   '36016': {
