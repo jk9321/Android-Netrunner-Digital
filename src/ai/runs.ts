@@ -1815,9 +1815,11 @@ function priceServer(state: GameState, serverId: string, extraAccesses: number, 
   if (!server) return 0;
   // The run in progress is already listed (as not yet successful): only earlier runs count
   const earlier = state.activeRun ? state.runsThisTurn.slice(0, -1) : state.runsThisTurn;
-  const priorRuns = earlier.filter(r => r.server === serverId);
-  if (priorRuns.some(r => !r.successful)) return 0; // it stopped us once already this turn
-  const repeat = priorRuns.length;
+  // R-D 2e (red team S2, RULE-REPLACE-DONT-STACK): a run that failed here earlier this turn no longer zeroes the server
+  // ("it stopped us once already"): the walk prices what ended it on the board it left (the ice it rezzed, a stopper
+  // spent). A repeat is an earlier successful run only: a failed run accessed nothing
+  const repeat = earlier.filter(r => r.server === serverId && r.successful).length;
+  if (earlier.some(r => r.server === serverId && !r.successful)) fire('failed');
   // Priced in credits on the point clock (plan.runModel, 2026-10-28; the older flat table was deleted 2026-11-06)
   return serverWorth(state, serverId, extraAccesses, memory, wary, repeat, rest, grip, out);
 }
@@ -1834,8 +1836,14 @@ export function serverValueWin(state: GameState, serverId: string, extraAccesses
 }
 
 /** R-D 2a's lockstep (scripts/runner-rework/rd2a/lockstep.ts): what fired in one decision; counted only while a script turns it on. R-D 2g's (rd2g/lockstep.ts): `instead`, an access answer on a run that breaches another server (c0); `zone`, an accessed HQ or R&D card's trash priced by its zone (trashedWorth). */
-export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0, unseen: 0, instead: 0, zone: 0 };
-const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'unseen' | 'instead' | 'zone') => void (accessFires.on && accessFires[k]++);
+export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0, unseen: 0, instead: 0, zone: 0, stopper: 0, failed: 0, rerun: 0 };
+const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'unseen' | 'instead' | 'zone' | 'stopper' | 'failed' | 'rerun') => void (accessFires.on && accessFires[k]++);
+/**
+ * R-D 2e's branches, for the lockstep (bar 1): `stopper`, a Runner question gathered with a Corp run stopper
+ * (runner/walkView.ts); `failed`, a server priced after a failed run there this turn (S2's deleted zero, priceServer);
+ * `rerun`, the planner's playout taking a run after a stopper-ended one (turnPlanner.ts, R1).
+ */
+export const runFire = (k: 'stopper' | 'failed' | 'rerun') => fire(k);
 
 /**
  * R-D 2a commit 2 (brief rd-2a-trash-steal-tax.md rev 1, "The decision"; R-188, R-153): the Runner's answer at an access,
@@ -1899,6 +1907,12 @@ export function extraAccessWorth(state: GameState, serverId: string, memory?: Ru
 export const NOTHING = 1e-9;
 
 export interface RunOptions {
+  /**
+   * R-D 2e (co-read E1): the question gathers no Corp run stoppers (runner/walkView.ts gatherRun): the Corp's rez model's
+   * port (runner/inRun.ts rezLine) reads the Runner's line as before 2e, so the Corp's stop decision keeps its one owner
+   * (corp/rez.ts STOPPER_POLICY).
+   */
+  noStoppers?: boolean;
   bonusCredits?: number;
   extraAccesses?: number;
   /** Tread Lightly: what each unrezzed ice's rez cost is increased by (the card's entry holds the amount, 30012), so it's less likely to be rezzed. */

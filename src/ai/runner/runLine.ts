@@ -20,9 +20,10 @@
  */
 import { GameState } from '../../core';
 import type { RunOptions } from '../runs';
+import { runFire } from '../runs';
 import { frameChecks } from '../pricing';
 import { Traversal, walkWork, workMark } from '../walk/traversal';
-import type { BoardMark, LineStep, Reading, WalkPlan, WalkState } from '../walk/traversal';
+import type { BoardMark, LineStep, Reading, WalkPlan, WalkState, WalkStopper } from '../walk/traversal';
 import { beginCard, gatherRun } from './walkView';
 import type { Refusal, RunnerQuestion } from './walkView';
 import { endParts, endWorth, flatlineLoss, labelPrice, outsidePrice, type BreachMemo, type EndParts } from './walkWorth';
@@ -114,11 +115,13 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
   labels: ws.labels,
   corp: ws.corp,
   up: ws.up,
+  ...(ws.stop ? { stop: ws.stop } : {}),
+  ...(ws.reran ? { reran: true } : {}),
 });
 
 /** The end board's memo key: every field the worth reads (CP1 fix round F4: the fund too, V3's purse prices it apart; V8: the ice rezzed). */
 export const endKey = (e: EndBoard): string =>
-  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}`;
+  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
 
 /** The memo key's tail of the marks: all of them, the damage, the no-steal mark and the labels each as they are. */
 export const marksTail = (ws: RunnerWalkState): string => `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|${ws.labels}`;
@@ -232,6 +235,8 @@ export interface Asked {
    * runs; `stealth`, on stealth cards): with the end board's, what the line spent from cards (CP1 fix round F3).
    */
   startCards?: { hosted: number; stealth: number };
+  /** R-D 2e: the question's Corp run stoppers (SearchTarget.stoppers), which the end board's `stop` names: the playout's after-board reads them. */
+  stoppers?: WalkStopper[];
 }
 
 export interface LineOptions {
@@ -330,5 +335,10 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
     if (searched !== value && !(Number.isNaN(searched) && Number.isNaN(value))) throw new Error(`runner walk: the line pass (${value}) differs from the search (${searched})`);
   }
   const parts = lined.end && !own ? endParts(state, q, options, outside, start.pool, lined.end, opts.lost) : undefined;
-  return { worth: value, reaches: lined.end?.kind === 'breach', first: lined.line.length ? JSON.stringify(lined.line[0]) : null, line: lined.line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, startCards: { hosted: q.first.hosted, stealth: q.first.stealth }, ...(parts ? { parts } : {}) };
+  // R-D 2e (C1, red team C1-c): the line is this run's; a rerun after a stopper's end is a new run, asked again on its
+  // own board, so its steps are cut (a translator finds steps by ice: the rerun's answer must never be this run's)
+  const cut = lined.line.findIndex(x => x.kind === 'rerun');
+  const line = cut < 0 ? lined.line : lined.line.slice(0, cut);
+  if (lined.end?.reran) runFire('rerun');
+  return { worth: value, reaches: lined.end?.kind === 'breach', first: line.length ? JSON.stringify(line[0]) : null, line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, startCards: { hosted: q.first.hosted, stealth: q.first.stealth }, ...(parts ? { parts } : {}), ...(q.target.stoppers ? { stoppers: q.target.stoppers } : {}) };
 }
