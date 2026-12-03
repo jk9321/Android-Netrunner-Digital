@@ -7,7 +7,8 @@ import { deckCount, rezEffectWorth, rezzedWorth, runTimed } from '../effectValue
 import { CARDS, archivesPayoffOf, rezEffectOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
 import { modelRezGain, rezReading, runBypassed } from '../rezModel';
-import { agendasUnseen, reachablePoints, runLoss, stake } from './pools';
+import { agendasUnseen, certainWin, reachablePoints, runLoss, stake, stealPrice } from './pools';
+import { stealWins } from '../valueModel';
 import { serverHold } from './hold';
 import { rezMoney } from './rezMoney';
 import { digValue, evaluate } from '../evaluate';
@@ -109,9 +110,6 @@ export function spendsKept(state: GameState, ice: CardInstance): boolean {
   return credits >= pass.keep && Object.keys(rez.byServer).every(id => id in pass.byServer);
 }
 
-/** The Runner wins with 7 or more agenda points in its score area (rules 1.7.2a). */
-const WIN = 7;
-
 /**
  * Match point (spec-match-point-rez.md E1): the Runner needs p more agenda points to win (rules 1.7.2a), the run's
  * server can give it p this run (reachablePoints), and rezzing this ice stops the run by the count: with it rezzed,
@@ -134,8 +132,8 @@ export function matchPointRez(state: GameState, ice: CardInstance): 'rez' | 'pas
   const run = state.activeRun;
   const server = run ? state.corp.servers[run.server] : undefined;
   if (!run || !server || run.icePosition === null) return null;
-  const need = WIN - state.runner.score;
-  if (need <= 0 || reachablePoints(state) < need) return null;
+  // The run can take the points that win the Runner the game (stealWins, valueModel.ts: rules 1.7.2a, 10.3.1c; F173 B3)
+  if (!stealWins(state, reachablePoints(state))) return null;
   const withIt = serverHold(state, run.server, { when: 'thisRun', mustRez: [ice.instanceId], further: true }).rezCost;
   const without = serverHold(state, run.server, { when: 'thisRun', mustRez: [], further: true }).rezCost;
   if (withIt !== Infinity) return without < withIt ? null : 'rez';
@@ -295,7 +293,16 @@ function leoGain(state: GameState, action: GameAction, synergy: boolean): number
   const breached = redirectMade(state, server.id);
   const agendas = server.root.filter(c => type(c) === 'agenda');
   let letIn: number;
-  if (agendas.length > 0) {
+  const rootPoints = agendas.reduce((n, a) => n + (cardDef(a).agenda_points ?? 0), 0);
+  if (agendas.length > 0 && stealWins(state, rootPoints) && !certainWin(state, server.id, 1)) {
+    // F173 (S2): a winning root set the Runner may not be able to steal: its price on the clock (stealPrice), off the
+    // board with the agendas gone and the score unchanged
+    const gone = structuredClone(state);
+    const root = gone.corp.servers[server.id].root;
+    for (const a of agendas) root.splice(root.findIndex(c => c.instanceId === a.instanceId), 1);
+    gone.activeRun = null;
+    letIn = evaluate(next(gone), 'corp') - stealPrice(state, rootPoints);
+  } else if (agendas.length > 0) {
     const stolen = structuredClone(state);
     const root = stolen.corp.servers[server.id].root;
     for (const a of agendas) {
@@ -304,6 +311,8 @@ function leoGain(state: GameState, action: GameAction, synergy: boolean): number
       stolen.runner.score += cardDef(a).agenda_points ?? 0;
     }
     stolen.activeRun = null;
+    // F173 rev 2: a certain winning root set ends the game (10.3.1c): evaluate's sentinel
+    if (stealWins(state, rootPoints)) stolen.winner = 'runner';
     letIn = evaluate(next(stolen), 'corp');
   } else letIn = evaluate(state, 'corp') - runLoss(breached);
   return evaluate(next(after), 'corp') - letIn;
@@ -323,7 +332,7 @@ export function onRezOnly(card: CardInstance): boolean {
 
 export function agendaStakes(state: GameState, agenda: CardInstance): number {
   const points = cardDef(agenda).agenda_points ?? 1;
-  return points + (state.runner.score + points >= 7 ? 3 : 0) + 0.25 * Math.min(agenda.advancementCounters, 4);
+  return points + (stealWins(state, points) ? 3 : 0) + 0.25 * Math.min(agenda.advancementCounters, 4);
 }
 
 /**
