@@ -327,7 +327,8 @@ function priceRun(board: any, server: string, options: any, memory: any): Plan {
     } finally {
       (globalThis as any).__v3s4 = (globalThis as any).__v3s4tax = undefined;
     }
-    breach += (opts.successBonus ?? 0) + (gained > 0 && E.pricing.plan().runCreditsSlide ? gained * E.vm.payoutSlide(view, 'runner', gained) : gained);
+    // R-D Part 5: the success credits are EndParts.payoff (the owner's slide from the end's pool), not in the breach part
+    breach += opts.successBonus ?? 0;
     const check = !a.parts || Math.abs(breach - a.parts.breach) < 1e-6;
     const q = E.walkView.gatherRun(view, server, opts);
     const keptBack = typeof q === 'string' ? 0 : E.walkWorth.outsidePrice(view, q, opts).credits;

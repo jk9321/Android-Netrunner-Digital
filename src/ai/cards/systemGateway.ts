@@ -227,10 +227,11 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     counters: { credit: () => 0.7 }, // 3 per successful click-run on a central not yet run this turn
     counterFormulas: { credit: redTeamCredit },
     run: (state?: GameState): RunOptions => {
-      // Red Team: if successful, take 3 credits from it (they leave its hosted credits, which count on the board)
+      // Red Team: if successful, take 3 credits from it. R-D Part 5 (P7): they leave its hosted credits (successFrom), which
+      // the walk prices at the card's counterWorth and the success end board takes off the card
       const team = state?.runner.rig.resources.find(c => c.cardCode === '30018');
       const take = team ? Math.min(3, team.tokens.credit ?? 0) : 3;
-      return state ? { successCredits: take, successBonus: -take * counterWorthOf(state, '30018', 'credit') } : { successBonus: 1 };
+      return state ? { successCredits: take, ...(team ? { successFrom: team.instanceId } : {}) } : { successBonus: 1 };
     },
   },
   // Tāo Salonga

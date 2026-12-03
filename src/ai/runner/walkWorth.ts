@@ -33,8 +33,7 @@ import { hiddenFromRunner } from '../../core/engine/helpers';
 import { availableCredits } from '../../core/engine/cardEffects';
 import { coreDamageWorth, damageWorth, runnerEffect } from '../effectValues';
 import { counterWorth, countersWorth } from '../counterValues';
-import { cardRate, creditsLessCost, flatlineWorth, memo, payoutSlide } from '../valueModel';
-import { plan } from '../pricing';
+import { cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
 import type { BreachPurse, RunOptions } from '../runs';
 import { iceSubroutines } from '../../core/engine/ice';
@@ -226,6 +225,14 @@ export interface EndParts {
    */
   corpLoss: number;
   /**
+   * R-D Part 5 (R-193; brief rd-part5-payoff.md rev 1): the run card's success credits (successGain) on a successful end,
+   * at the credit owner's slide from the end's pool (creditCost: the walk's spend owner, so the line's credit effect is
+   * slide(have - spent + gain) - slide(have)), less the counters it takes off its card (successFrom, at counterWorth). Raw:
+   * endWorth weights it by 1 - win like the spends; runOutcome and the ranking's row give that back and carry the gain on
+   * their board. 0 on an end that is not the card's success (successful, not a rerun).
+   */
+  payoff: number;
+  /**
    * R-D 2b (R-209, rev 1 S4): the breach's chance to win the game (10.3.1c), P(at least one winning steal), in [0, 1]; 0
    * on an end with no breach. The parts above are raw: endWorth weights the line's spends by 1 - win.
    */
@@ -247,7 +254,7 @@ export interface EndParts {
 export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): number {
   const p = endParts(state, q, options, outside, pool0, e, lost, breaches);
   const k = 1 - p.win;
-  return p.breach - k * p.money - k * p.clicks - k * p.damage - k * p.tags - k * p.counters - k * p.lostCards - k * p.labels - p.outside - k * p.corpMoney + k * p.corpLoss;
+  return p.breach - k * p.money - k * p.clicks - k * p.damage - k * p.tags - k * p.counters - k * p.lostCards - k * p.labels - p.outside - k * p.corpMoney + k * p.corpLoss + k * p.payoff;
 }
 
 /**
@@ -260,6 +267,7 @@ export type BreachMemo = Map<string, { breach: number; win: number }>;
 /**
  * The breach memo's key: the end board's fields the breach part reads (CP1 fix round F4, audit AI-V3-MEMO-KEYS-MISS-FUND:
  * the purse's parts apart, since V3's purse prices the fund apart from the hosted and stealth credits, runs.ts purseSpend).
+ * R-D Part 5: and `reran`, since the purse holds the card's success credits only on its own run's success (successGain).
  */
 export const breachMemoKey = (e: EndBoard): string => `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund}|${e.hosted}|${e.stealth}|${e.up}|${e.dest ?? ''}${e.reran ? '|r' : ''}`;
 
@@ -289,8 +297,8 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     const r = state.runner;
     // V3 (ruling 2026-11-30 07:28Z): a run card's "if successful" credits are gained as the run becomes successful (rules
     // 6.7.4 and 6.9.5a), before the breach (6.9.5b), so the access's pool holds them; their worth stays the gain below
-    const gained = options.successCredits ?? 0;
-    const pool = e.pool + Math.max(0, gained);
+    const gained = successGain(options, e);
+    const pool = e.pool + gained;
     const board: GameState = {
       ...state,
       ...(e.reran ? { activeRun: null } : {}),
@@ -358,20 +366,41 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     corpLoss += q.target.stoppers![si].uses[ui].loss;
   }
   const sure = win >= 1 && outside.credits === 0 && outside.lost === 0 && outside.waste === 0;
-  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, corpLoss, win, sure };
+  // R-D Part 5: the success credits at the owner's slide from the end's pool (the question's credits less the line's spend)
+  const g = successGain(options, e);
+  let payoff = 0;
+  if (g > 0) {
+    payoff = creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent + g } }, g);
+    const from = options.successFrom ? [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].find(c => c.instanceId === options.successFrom) : undefined;
+    if (from) payoff -= g * counterWorth(state, from, 'credit');
+  }
+  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, corpLoss, payoff, win, sure };
+}
+
+/** R-D Part 5 (P3): the run card's own run was successful on this end: a breach end that is not a rerun (5.2.7f: a rerun's success is the rerun's). */
+export const cardSucceeded = (e: Pick<EndBoard, 'kind' | 'reran'>): boolean => e.kind === 'breach' && !e.reran;
+
+/**
+ * R-D Part 5 (R-193, rev 1 P4): the credits the run card gains on this end, one number for every reader (the access's
+ * purse, the payoff, runOutcome's after board, the ranking's row): its successCredits, and its successTake sized at the
+ * end's Corp credits (Transfer of Wealth: 2 for each of up to 3 the Corp loses, 6.9.5a); 0 unless the card's run succeeded.
+ */
+export function successGain(options: RunOptions, e: Pick<EndBoard, 'kind' | 'reran' | 'corp'>): number {
+  if (!cardSucceeded(e)) return 0;
+  const take = options.successTake;
+  return Math.max(0, options.successCredits ?? 0) + (take ? take.per * Math.min(take.upTo, Math.max(0, e.corp)) : 0);
 }
 
 /**
- * A run card's success riders (successBonus, the successCredits at the credit slide, the successDraws), on every successful
+ * A run card's success riders (successBonus, the successDraws; the credits are EndParts.payoff), on every successful
  * end (R-204). R-D 3b B2 (tracker R-203): Jailbreak's draw ("If successful, draw 1 card", 6.9.5a) is a rider here, each card
  * at the owner of a drawn card (cardRate, class 'now': drawn mid-turn into the grip), once per question board; it was added
  * by runnerAI.ts scoreMain alone, on a failing line too, and read by no walk reader.
  */
 function successRiders(state: GameState, options: RunOptions): number {
-  const gained = options.successCredits ?? 0;
   const draws = options.successDraws ?? 0;
   const drawn = draws > 0 ? draws * memo(state, 'successDrawRate', () => cardRate(state, 'runner', 'now')) : 0;
-  return (options.successBonus ?? 0) + (gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained) + drawn;
+  return (options.successBonus ?? 0) + drawn;
 }
 
 /** V8 (rev 1, red team S2): the Corp's servers with the ice of `up` rezzed (the line's rezzes; each one the Runner knows, 1.12.5). */
