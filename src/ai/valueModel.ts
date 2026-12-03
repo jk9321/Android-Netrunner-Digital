@@ -10,7 +10,7 @@
  * damage clocks), each behind its own tuning.plan switch.
  */
 import { CardInstance, GameState, SideCode, cardDef, rezCostOf } from '../core';
-import { openInstalled } from '../core/engine/helpers';
+import { openInstalled, WINNING_SCORE } from '../core/engine/helpers';
 import { actingSide, frameChecks, frameKeys, plan } from './pricing';
 import { corpPorts } from './corpPorts';
 import { Diagnostics, note } from './diagnostics';
@@ -294,6 +294,22 @@ export function pointGain(score: number, points: number): number {
 /** Worth of a flatline (plan.flatRates.flatline: the whole game, the Corp's points still to come and the Runner's lost). Owner of a game end (registry). */
 export function flatlineWorth(state: GameState): number {
   return logValue('gameEnd', 'flatlineWorth', state, pointValue(7) - pointValue(state.corp.score) + pointValue(state.runner.score));
+}
+
+/**
+ * A steal of `points` more ends the game: the Runner's score reaches 7 from below (rules 10.3.1c, 1.17.1; a board whose
+ * game is already over is priced on the clock as before). The fact the Runner's steal prices (runs.ts) and the Corp's
+ * F173 shares (R-D Part 0 ruling, R-209).
+ */
+export const stealWins = (state: GameState, points: number): boolean => state.runner.score < WINNING_SCORE && state.runner.score + points >= WINNING_SCORE;
+
+/**
+ * Worth of the Runner winning on a steal (R-209): its points settle to 7 and the Corp's to 0, the mirror of flatlineWorth
+ * and what sampledEndWorth settles a Runner win to. KNOBS.corpPoints scales the Corp's points for the Corp's own view only
+ * (as sideStrength). Read by stealWorth (runs.ts, 'runner') and runLoss (corp/pools.ts, 'corp'). Owner of a game end (registry).
+ */
+export function stealWinWorth(state: GameState, viewer: SideCode): number {
+  return logValue('gameEnd', 'stealWinWorth', state, pointValue(WINNING_SCORE) - pointValue(state.runner.score) + pointValue(state.corp.score, viewer === 'corp' ? KNOBS.corpPoints : 1), viewer);
 }
 
 /**

@@ -153,10 +153,20 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
       // A credit event first (5 credits: Sure Gamble to 9) makes the run worth it: what is pinned is the run that cannot trash
       expect(fruitless(s, 'remote-6')).toBe(false);
     });
-  it('seed 217 counter-pin (RT7): at 7 credits the Runner runs remote-6 and trashes Spin Doctor', () => {
-    const { runs, end } = playTurn(seed217(7));
+  // R-D 2b (R-209, rule 10.3.1c): on the recorded board (Runner 5) any 2-point agenda stolen wins, and remote-5 holds an
+  // unseen root card behind two rezzed ice: at 7 credits the Runner runs it, steals Orbital Superiority and wins. The
+  // counter-pin is kept on the board at Runner 3, where no steal wins, so it still reads the trash on the credits left
+  it('seed 217 counter-pin (RT7): at 7 credits (Runner 3, no steal wins) the Runner runs remote-6 and trashes Spin Doctor', () => {
+    const s = seed217(7);
+    s.runner.score = 3;
+    const { runs, end } = playTurn(s);
     expect(runs).toContain('remote-6');
     expect(spinDoctorLeft(end, 'remote-6')).toBe(false);
+  });
+  it('seed 217 at 7 credits as recorded (Runner 5): the Runner runs remote-5 for the steal that wins (R-209)', () => {
+    const { runs, end } = playTurn(seed217(7));
+    expect(runs[0]).toBe('remote-5');
+    expect(end.winner).toBe('runner');
   });
   // R-14l (R-C1, the walk's end board) replaced the stopgap owner: the walk plays the line it prices (tank Tithe's
   // subroutine, then trash Spin Doctor with the 2 credits the line leaves). R-C1 V3 (brief rev 1 M1): the pin is the
