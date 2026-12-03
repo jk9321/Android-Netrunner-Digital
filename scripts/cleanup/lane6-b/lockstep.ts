@@ -13,7 +13,7 @@
  *                    (Maintenance Access, Eru, Beatriz; or no breach: Burner, Privileged Access);
  *   'faceupArchives' item 1 (C-S1, F185's pools half): runLoss's Archives line read a faceup agenda;
  *   'belowFloor'     item 2 (F178): serverHold was given corpCredits below 0;
- *   'discardNamed'   item 3 (F179): an answer named discarded cards (a `discard` choice);
+ *   'discardNamed'   item 3 (F179): parked, not counted in the tip since then (0);
  *   'other'          none of these (bar: 0; named by the prompt's card or the action type, `otherBy`).
  * Patches (each must match once, or is skipped where marked optional and absent):
  *   PARENT_PATCH=floorCount  item 2 step 0: every serverHold call with corpCredits < 0 is counted by its caller, and asked
@@ -136,8 +136,8 @@ const TIP_TAGS: Patch[] = [
   },
   // Item 2: serverHold given corpCredits below 0 (counted before any clamp)
   { file: 'ai/corp/hold.ts', from: HOLD_ENTRY, to: `${HOLD_ENTRY}  if (opts.corpCredits !== undefined && opts.corpCredits < 0) L6.floor++;\n` },
-  // Item 3: an answer naming a discard's cards (counted in any tree; it moves a pick only where the tip names them)
-  { file: 'ai/prompts.ts', from: '    const c = action.choice;\n', to: "    const c = action.choice;\n    if (c.kind === 'discard' && c.cardInstanceIds.length) L6.discard++;\n" },
+  // Item 3 (F179) is parked (learned round 1): a discard counted here would hide a moved discard pick from 'other', so it is
+  // no longer counted ('discardNamed' stays 0 in bar 1); its step 0 patch is `named` below
 ];
 const PATCHES: Record<string, Patch[]> = {
   floorCount: [
