@@ -230,3 +230,52 @@ describe('F173 commit 1: Anoetic Void on a run the Runner wins for certain (the 
     expect(answer(s)).toBe('yes');
   });
 });
+
+/**
+ * corp-cp-fix item 3 (brief netrunner-ai/checkpoints/2026-12-03-joint-rd/corp-cp-fix.md rev 2; spec r-d/cp-fix/
+ * corp-coreview-3f53a9c.md "certainWin's switch"; R-D red team R6): certainWin reads the breach's steals as one set through
+ * R-D's owner stealSet. Each steal's additional cost is paid on what the steps before it left (1.16.10, 1.16.10b), "when
+ * stolen" damage past the grip flatlines before the next access (10.4.4), and the steal that reaches 7 wins at once
+ * (10.3.1c); Archives is accessed whole (7.3.2). Méliès City Luxury Line (36026, 3 points, spend [click] to steal); Fujii
+ * Asset Retrieval (34040, 3 points, 2 net damage when stolen). Boards: n633 T13 (an Archives run under way), Runner on 1.
+ */
+describe('corp-cp-fix item 3: certainWin reads the steal set (stealSet)', () => {
+  const MELIES = '36026';
+  const FUJII = '34040';
+  const archives = (codes: string[], clicks: number, grip: number): GameState => {
+    const s = board('n633-T13');
+    s.runner.score = 1;
+    s.runner.clicks = clicks;
+    s.runner.grip = s.runner.grip.concat(s.runner.grip, s.runner.grip, s.runner.grip).slice(0, grip);
+    const proto = s.corp.archives.faceDown[0];
+    s.corp.archives.faceDown = codes.map((cardCode, i) => ({ ...proto, instanceId: `set-${i}`, cardCode }) as CardInstance);
+    s.corp.archives.faceUp = [];
+    return s;
+  };
+
+  it('two Méliès: 1 click pays for one steal only (not certain); 2 clicks win', () => {
+    expect(archives([MELIES, MELIES], 1, 5).runner.grip.length).toBe(5);
+    expect(certainWin(archives([MELIES, MELIES], 1, 5), 'archives', 1)).toBe(false);
+    expect(certainWin(archives([MELIES, MELIES], 2, 5), 'archives', 1)).toBe(true);
+  });
+
+  it('two Fujii: into a grip of 1 the first steal flatlines (not certain); into a grip of 3, certain', () => {
+    expect(certainWin(archives([FUJII, FUJII], 1, 1), 'archives', 1)).toBe(false);
+    expect(certainWin(archives([FUJII, FUJII], 1, 3), 'archives', 1)).toBe(true);
+  });
+
+  // The true cases on the pools (red team R6: the fixed set is empty on HQ and R&D, so the pool's lowest k carries it)
+  it('HQ: 2, 2, x, x at Runner 5 is certain on 3 accesses, not on 1', () => {
+    const s = priced(0, 5, [2, 2, 0, 0]);
+    expect(certainWin(s, 'hq', 3)).toBe(true);
+    expect(certainWin(s, 'hq', 1)).toBe(false);
+  });
+
+  it('R&D: at Runner 6, accessing all of R&D (every agenda in it) is certain; one access is not', () => {
+    const s = priced(0, 6);
+    expect(rdAgendaOdds(s).odds).toBeGreaterThan(0);
+    expect(rdAgendaOdds(s).odds).toBeLessThan(1);
+    expect(certainWin(s, 'rd', s.corp.rd.length)).toBe(true);
+    expect(certainWin(s, 'rd', 1)).toBe(false);
+  });
+});
