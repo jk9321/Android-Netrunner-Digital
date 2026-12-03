@@ -15,7 +15,7 @@
  * or, with no step for it on the line, the answer that pays, loses and skips nothing (the walk let the effect happen).
  * Nothing here reads a card the Runner cannot see: the encountered ice is rezzed, the rest are the Runner's own cards.
  */
-import { GameAction, GameState, activePrompt, cardDef } from '../../core';
+import { GameAction, GameState, activePrompt, cardDef, paymentQuote } from '../../core';
 import { availableCredits, counters, EncounterFlag, encounterFlag } from '../../core/engine/cardEffects';
 import { encounteredIce, iceScript, iceSubroutines } from '../../core/engine/ice';
 import { CARDS } from '../cards';
@@ -42,6 +42,11 @@ export interface Translated {
   action: GameAction;
   step: LineStep | null;
   uses?: { botulus?: number; clicks?: number; self?: number };
+  /**
+   * The step is not played by this action, so it stays on the line (R-D 3b B1): a bypass offer declined at an ice where
+   * the line bypasses with another card or breaks (6.5.8a: each card's bypass is its own "may").
+   */
+  keep?: boolean;
 }
 
 const rigOf = (s: GameState) => [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources];
@@ -59,14 +64,17 @@ interface Did {
   tags: boolean;
   grip: boolean;
   gone: string[];
+  /** Rig cards that stay with fewer virus or power counters (a counter-cost bypass mode: Malandragem's first). */
+  fell: string[];
   broke: number[];
   passed: boolean;
 }
 
-function did(before: GameState, after: GameState): Did {
+function did(before: GameState, after: GameState, a: GameAction): Did {
   const run = before.activeRun;
   const now = after.activeRun;
   const ids = new Set(rigOf(after).map(c => c.instanceId));
+  const kept = new Map(rigOf(after).map(c => [c.instanceId, counters(c, 'virus') + counters(c, 'power')]));
   const log = after.log.slice(before.log.length).map(l => l.message);
   const enc = run?.encounter;
   const broke = enc && now?.encounter?.iceId === enc.iceId ? now.encounter.broken.flatMap((b, i) => (b && !enc.broken[i] ? [i] : [])) : [];
@@ -74,14 +82,20 @@ function did(before: GameState, after: GameState): Did {
     ended: !now,
     failed: !now && !after.runsThisTurn[after.runsThisTurn.length - 1]?.successful,
     jacked: log.some(m => /jacked out/i.test(m)),
-    // Credits paid: from the pool or a card's credits, or (the run going on) the run's own; the run's credits that go back
-    // as it ends (10.6.3a) are not paid
-    paid: after.runner.credits < before.runner.credits || hostedCredits(after) < hostedCredits(before) || (!!now && availableCredits(after, 'runner') < availableCredits(before, 'runner')),
+    // The answer pays credits (identity, not a net fall; R-D 3b B1): from the pool, a card's credits, or (the run going on)
+    // credits only this run or an event can spend. As the run ends those go (10.6.3b), so the boards cannot show a payment
+    // from them: there the engine's record of the answer's first payment says (1.10.3c's order: the run's credits first)
+    paid:
+      after.runner.credits < before.runner.credits ||
+      hostedCredits(after) < hostedCredits(before) ||
+      (!!now && availableCredits(after, 'runner') < availableCredits(before, 'runner')) ||
+      (!now && availableCredits(before, 'runner') > before.runner.credits && (paymentQuote(before, a)?.amount ?? 0) > 0),
     flatline: !!after.winner && !before.winner,
     clicks: after.runner.clicks < before.runner.clicks,
     tags: after.runner.tags > before.runner.tags,
     grip: after.runner.grip.length < before.runner.grip.length,
     gone: rigOf(before).flatMap(c => (ids.has(c.instanceId) ? [] : [c.instanceId])),
+    fell: rigOf(before).flatMap(c => ((kept.get(c.instanceId) ?? Infinity) < counters(c, 'virus') + counters(c, 'power') ? [c.instanceId] : [])),
     broke,
     // The encounter with this ice is over and the run goes on (a bypass, 6.9.3d's "passed")
     passed: (!!enc && !!now && (!now.encounter || now.encounter.iceId !== enc.iceId)) || log.some(m => /\bbypass/i.test(m)),
@@ -93,7 +107,7 @@ function answers(state: GameState, legal: GameAction[]): { a: GameAction; d: Did
   return legal.flatMap(a => {
     if (a.type !== 'RESOLVE_PROMPT') return [];
     const after = simulate(state, a);
-    return after ? [{ a, d: did(state, after) }] : [];
+    return after ? [{ a, d: did(state, after, a) }] : [];
   });
 }
 
@@ -144,6 +158,49 @@ function takesToll(t: TollFacts['toll'], d: Did): boolean {
   return false;
 }
 
+/** The open prompt's card (R-D 3b B1). */
+const sourceOf = (state: GameState) => {
+  const prompt = activePrompt(state);
+  return prompt && 'source' in prompt ? prompt.source : undefined;
+};
+
+/** The prompt's card is the run's own source: its event (S-Dobrado's run), or a card whose effect it carries (Alarm Clock's). */
+function runSource(state: GameState, src: { cardCode: string; instanceId?: string }): boolean {
+  const run = state.activeRun;
+  return !!run && (src.cardCode === run.eventCode || run.runEffects.some(e => e.instanceId === src.instanceId));
+}
+
+/**
+ * A bypass offer (R-D 3b B1; 6.5.8a): the open prompt is a Runner card's, or the run's own source's, with an answer that
+ * passes the encountered ice. The ice's own prompts whose answer ends the encounter are not offers.
+ */
+function isOffer(state: GameState, list: { d: Did }[]): boolean {
+  const src = sourceOf(state);
+  if (!src || !encounteredIce(state) || !list.some(x => x.d.passed && !x.d.ended)) return false;
+  return rigOf(state).some(c => c.instanceId === src.instanceId) || runSource(state, src);
+}
+
+/**
+ * A bypass step's answer (R-D 3b B1; 6.5.8a: each card's bypass is its own): the open prompt is the step's own card's (the
+ * rig card it names, or for 'run' the run's own source, whose mode is the encounter count), and the answer does what the
+ * step's mode does, by its entry's cost (runFacts.bypass, the walk's mode order): the card gone (trashed, removed), or
+ * its counters fallen (or the card gone with its last ones). Never an option index. A card with no modes there (Physarum Entangler's
+ * hostBypass) is its paying answer: the one that passes.
+ */
+function bypassFits(state: GameState, s: Extract<LineStep, { kind: 'bypass' }>, d: Did, rig: string[]): boolean {
+  const src = sourceOf(state);
+  if (!d.passed || !src) return false;
+  if (s.card === 'run') return runSource(state, src);
+  const id = rig[s.card];
+  const card = rigOf(state).find(c => c.instanceId === id);
+  if (!card || src.instanceId !== id) return false;
+  const cost = CARDS[card.cardCode]?.runFacts?.bypass?.[s.mode]?.cost;
+  if (cost?.trashed || cost?.removed) return d.gone.includes(id);
+  // (its last counter spent, Malandragem is removed: "When it is empty, remove it from the game")
+  if (cost?.counter) return d.fell.includes(id) || (d.gone.includes(id) && counters(card, cost.counter.kind) <= cost.counter.n);
+  return true;
+}
+
 /** The answer whose board fits the step, if one does. */
 function fits(state: GameState, s: LineStep, d: Did, rig: string[]): boolean {
   switch (s.kind) {
@@ -163,7 +220,7 @@ function fits(state: GameState, s: LineStep, d: Did, rig: string[]): boolean {
       // The toll itself: what the toll does, never an answer that pays an alternative (takesToll)
       return takesToll(tollOf(state, s), d);
     case 'bypass':
-      return d.passed;
+      return bypassFits(state, s, d, rig);
     case 'break':
       return d.broke.length > 0 && d.broke.every(i => s.broken.includes(i));
     case 'trashForCost':
@@ -200,9 +257,11 @@ function promptStep(state: GameState, at: LineAt, list: { a: GameAction; d: Did 
         return false;
     }
   };
+  // A bypass offer's passing answer is a bypass step's only (a toll paid in credits is not Physarum's credits)
+  const offer = isOffer(state, list);
   for (const s of at.line) {
     if (!here(s)) continue;
-    const hit = list.find(x => fits(state, s, x.d, at.rig));
+    const hit = list.find(x => fits(state, s, x.d, at.rig) && (!offer || s.kind === 'bypass' || !x.d.passed));
     if (hit) return { action: hit.a, step: s };
   }
   return undefined;
@@ -281,6 +340,12 @@ export function translate(state: GameState, legal: GameAction[], at: LineAt): Tr
     if (list.length === 1) return { action: list[0].a, step: null };
     const hit = promptStep(state, at, list);
     if (hit) return hit;
+    // A bypass offer the line does not take (R-D 3b B1, 6.5.8a): where the line passes this ice another way (another
+    // card's bypass, a break) the line's answer is no; its step stays for the way it names
+    const ice = encounteredIce(state)?.instanceId;
+    const way = ice && isOffer(state, list) ? at.line.find(x => (x.kind === 'bypass' || x.kind === 'break') && x.ice === ice) : undefined;
+    const no = way && list.find(x => !x.d.flatline && lets(state, x.d));
+    if (way && no) return { action: no.a, step: way, keep: true };
     // No step for it: the walk let the effect happen
     // (an encounter cost may follow a declined bypass, so a decline can look paid: skip nothing before paying)
     const none = list.find(x => !x.d.flatline && lets(state, x.d))

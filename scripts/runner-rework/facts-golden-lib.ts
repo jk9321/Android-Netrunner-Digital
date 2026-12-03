@@ -22,7 +22,7 @@
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, createCardInstance, executeAction, getLegalActions, isLegalAction, wantsStop } from '../../src/core';
 import { createAgent } from '../../src/ai';
 import { rezCandidates } from '../../src/ai/playout';
-import { approachCost, breakPlans, bypassesAhead, chainReactionBonus, iceCost, iceCreditNeed, isTrap, plannedSubroutines, runBypasses } from '../../src/ai/runs';
+import { approachCost, breakPlans, bypassesAhead, iceCost, iceCreditNeed, isTrap, plannedSubroutines, runBypasses } from '../../src/ai/runs';
 import { serverHold, restOfTurn } from '../../src/ai/corp/hold';
 import { runnerEarnings, counterCredits } from '../../src/ai/nextTurnMoney';
 import { HeuristicRunnerAI, readWriteFullShuffle } from '../../src/ai/runnerAI';
@@ -510,7 +510,6 @@ add({
   twin: chain([]),
   twinIs: 'no Chain Reaction in grip',
   decision: true,
-  extra: b => [{ name: 'chainReactionBonus', value: r4(runner(b.s, () => chainReactionBonus(b.s, 'archives'))) }],
 });
 const win = (grip: string[]) => base({ ice: [{ code: C.BALLISTA }], grip });
 add({

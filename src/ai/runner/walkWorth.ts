@@ -32,7 +32,7 @@ import { CardInstance, GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { coreDamageWorth, damageWorth, runnerEffect } from '../effectValues';
 import { counterWorth, countersWorth } from '../counterValues';
-import { creditsLessCost, flatlineWorth, memo, payoutSlide } from '../valueModel';
+import { cardRate, creditsLessCost, flatlineWorth, memo, payoutSlide } from '../valueModel';
 import { plan } from '../pricing';
 import { breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
 import type { RunOptions } from '../runs';
@@ -289,10 +289,17 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
   return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outside.lost + (outside.waste > 0 ? spendCost(state, outside.waste) : 0), corpMoney };
 }
 
-/** A run card's success riders (successBonus, the successCredits at the credit slide), on every successful end (R-204). */
+/**
+ * A run card's success riders (successBonus, the successCredits at the credit slide, the successDraws), on every successful
+ * end (R-204). R-D 3b B2 (tracker R-203): Jailbreak's draw ("If successful, draw 1 card", 6.9.5a) is a rider here, each card
+ * at the owner of a drawn card (cardRate, class 'now': drawn mid-turn into the grip), once per question board; it was added
+ * by runnerAI.ts scoreMain alone, on a failing line too, and read by no walk reader.
+ */
 function successRiders(state: GameState, options: RunOptions): number {
   const gained = options.successCredits ?? 0;
-  return (options.successBonus ?? 0) + (gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained);
+  const draws = options.successDraws ?? 0;
+  const drawn = draws > 0 ? draws * memo(state, 'successDrawRate', () => cardRate(state, 'runner', 'now')) : 0;
+  return (options.successBonus ?? 0) + (gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained) + drawn;
 }
 
 /** V8 (rev 1, red team S2): the Corp's servers with the ice of `up` rezzed (the line's rezzes; each one the Runner knows, 1.12.5). */

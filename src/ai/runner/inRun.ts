@@ -133,8 +133,9 @@ export function walkPromptStep(state: GameState, memory: RunnerMemory | undefine
   if (!at) return undefined;
   const t = translate(state, legal, at);
   if (!t?.step) return undefined;
-  // The step is played: off the line (a break step stays while its subroutines are still to break, as the judge's)
-  if (last && at === last.at && t.step.kind !== 'break') last.at = { ...at, line: at.line.filter(x => x !== t.step) };
+  // The step is played: off the line (a break step stays while its subroutines are still to break, as the judge's; a
+  // kept step, a bypass offer declined for it, is not played)
+  if (last && at === last.at && t.step.kind !== 'break' && !t.keep) last.at = { ...at, line: at.line.filter(x => x !== t.step) };
   return t.action;
 }
 

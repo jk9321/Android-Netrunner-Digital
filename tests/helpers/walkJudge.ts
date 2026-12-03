@@ -268,7 +268,8 @@ export function judgeRun(state0: GameState, server: string, mode: 'line' | 'reas
         break;
       }
       const i = t.step ? steps.indexOf(t.step) : -1;
-      if (i >= 0 && t.step) {
+      // A kept step (a bypass offer declined for it, R-D 3b B1) stays as it is
+      if (i >= 0 && t.step && !t.keep) {
         const s = t.step;
         // A break step stays until its subroutines are broken (the translator then continues the run), its Botulus
         // counters, clicks and credits counted off as they are used
