@@ -8,7 +8,7 @@ import type { HeuristicOptions } from './corpAI';
 import { asSide, tuning } from './synergy';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
-import { RunnerMemory } from './runs';
+import { NOTHING, RunnerMemory } from './runs';
 import { inDecision } from './handValues';
 import { plan } from './pricing';
 import { CARDS } from './cards';
@@ -268,11 +268,14 @@ export class HeuristicRunnerAI implements Agent {
     // R-D 2c c2 (R-189): every card-begun run (a free ability too: Beatriz, Eru's tag, Hannah) is asked on the paid board, so
     // the card's whole cost is the board's, charged once by onBoard's B1; the basic run's board is the view
     const paidView = action.type === 'INITIATE_RUN' ? view : paidBoard(view, after);
+    // R-239 (R-D cp fix A): A7's free-action cut below on the card-begun run returns too (Hannah's run, no net click), at
+    // the walk's rounding tolerance NOTHING, as the basic run's cut reads it (runner/read.ts rankRunRows; red team R9)
+    const freeRunCut = (s: number): number => (!spendsClick && s <= NOTHING ? -Infinity : s);
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
       const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory, wary: this.synergy && tuning.wary };
       const best = bestLine(paidView, prompt.options.map(o => o.id), () => options); // reader 1, the best alone (C6)
       // Jailbreak's draw on success is a success rider in the walk (walkWorth.ts successRiders; R-D 3b B2)
-      return this.onBoard(best, paidView, before);
+      return freeRunCut(this.onBoard(best, paidView, before));
     }
     // Window of Opportunity (plan.bypass): its install first (worth what the board gains, with no click), then its run
     if (cardCode === WINDOW_OF_OPPORTUNITY && plan().bypass && prompt?.side === 'runner' && !state.activeRun) {
@@ -289,11 +292,11 @@ export class HeuristicRunnerAI implements Agent {
         const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory, wary: this.synergy && tuning.wary };
         // Part 2a: the install is on the board (B1 is the ready board, its clicks the pre-play ones less the line's)
         const board = { ...ready, runner: { ...ready.runner, clicks: state.runner.clicks } };
-        return this.onBoard(bestLine(board, ask.options.map(o => o.id), () => options), board, before);
+        return freeRunCut(this.onBoard(bestLine(board, ask.options.map(o => o.id), () => options), board, before));
       }
     }
     if (!state.activeRun && after.activeRun) {
-      return this.onBoard(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state), memory: this.memory, wary: this.synergy && tuning.wary }), paidView, before);
+      return freeRunCut(this.onBoard(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state), memory: this.memory, wary: this.synergy && tuning.wary }), paidView, before));
     }
 
     // Follow our own prompts (Lie Low, Scrounge, Madani) a few steps
