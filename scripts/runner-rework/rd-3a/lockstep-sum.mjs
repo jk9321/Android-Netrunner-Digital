@@ -40,6 +40,7 @@ function sum(ds) {
   const by = {};
   const byCommit = {};
   const otherBy = {};
+  const traced = {};
   const classBoards = {};
   const fire = {};
   const deep = { base: 0, tip: 0 };
@@ -68,6 +69,7 @@ function sum(ds) {
     }
     for (const [c, tags] of Object.entries(d.byCommit ?? {})) add((byCommit[c] ??= {}), tags);
     add(otherBy, d.otherBy);
+    add(traced, d.tracedBy);
     add(classBoards, d.classBoards);
     add(fire, d.fire);
     deep.base += d.deep?.base ?? 0;
@@ -85,7 +87,7 @@ function sum(ds) {
   const n = perDeal.length;
   const resid = perDeal.map(x => x.t - r * x.p);
   const se = n > 1 ? Math.sqrt((n / (n - 1)) * resid.reduce((a, e) => a + e * e, 0)) / P : NaN;
-  return { by, byCommit, otherBy, classBoards, fire, deep, games, copy, checked, cancels, moved, timeBySide, time: { ratio: r, se, deals: n } };
+  return { by, byCommit, otherBy, traced, classBoards, fire, deep, games, copy, checked, cancels, moved, timeBySide, time: { ratio: r, se, deals: n } };
 }
 
 const pools = [...new Set(deals.map(d => d.pool))].sort();
@@ -102,6 +104,8 @@ for (const p of [...pools, 'all']) {
   lines.push('moved picks by commit (kind:class):');
   for (const [c, tags] of Object.entries(s.byCommit)) lines.push(`  ${c}: ${JSON.stringify(tags)}`);
   lines.push(`moved at an untagged board, by kind and card or action (Runner bar: 0; Corp: trace): ${JSON.stringify(s.otherBy)}`);
+  lines.push('moved picks by kind:first commit:tip paths fired in that ask (the trace; "none" = no new path reached):');
+  for (const [k, n] of Object.entries(s.traced).sort()) lines.push(`  ${k}: ${n}`);
   lines.push(`games with moved picks: ${s.games.slice(0, 40).join('; ')}`);
   lines.push(`time tip/base ${f2(100 * (s.time.ratio - 1))}% ± ${f2(100 * s.time.se)} (SE, the deal the unit); Runner ${f2(100 * (s.timeBySide.runner.t / s.timeBySide.runner.b - 1))}%, Corp ${f2(100 * (s.timeBySide.corp.t / s.timeBySide.corp.b - 1))}%`);
   lines.push('| kind | decisions | base ms/dec | tip ms/dec | time | base worst ms | tip worst ms |');

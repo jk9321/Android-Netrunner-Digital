@@ -205,6 +205,8 @@ async function main() {
       /** Moved picks by commit, then by `${kind}:${tag}`. */
       const byCommit: Record<string, Record<string, number>> = {};
       const otherBy: Record<string, number> = {};
+      /** Moved picks by kind, first commit and the tip's paths fired in that ask (the trace). */
+      const tracedBy: Record<string, number> = {};
       const classBoards: Record<string, number> = {};
       let tagTurn = -1;
       let nDiff = 0;
@@ -217,8 +219,9 @@ async function main() {
       const deep0 = { base: T.base.inRun.inRunStats.deep, tip: T[tipName].inRun.inRunStats.deep };
       const core = T.base.core;
 
-      const ask = (n: string, s: GameState, side: Side, how: How, fields: Fields): { pick: string; ms: number } => {
+      const ask = (n: string, s: GameState, side: Side, how: How, fields: Fields): { pick: string; ms: number; fired?: string } => {
         const t = T[n];
+        const f0 = n === tipName ? { ...fire } : undefined;
         t.clear();
         const agent = copyFields(fields, t.createAgent(side, 'normal'));
         const s2 = structuredClone(s);
@@ -232,7 +235,10 @@ async function main() {
           else if (asked && side === 'runner' && w.step === 'corp_action') a = agent.chooseOffTurn?.(s2) ?? null;
           a ??= { type: 'PASS', player: side } as GameAction;
         } else a = agent.chooseAction(s2);
-        return { pick: pickKey(a), ms: performance.now() - t0 };
+        const ms = performance.now() - t0;
+        // The tip's new paths this one ask reached (its trace: a move at commit k with k's path fired here is traced).
+        const fired = f0 ? FIRE_KEYS.filter(k => fire[k] > f0[k]).join('+') || 'none' : undefined;
+        return { pick: pickKey(a), ms, ...(fired ? { fired } : {}) };
       };
 
       const decision = (s: GameState, side: Side, how: How, fields: Fields, real?: string) => {
@@ -246,7 +252,7 @@ async function main() {
         for (const c of cls) classBoards[c] = (classBoards[c] ?? 0) + 1;
         if (cls.length) tagTurn = turnKey;
         const order = (source.seed * 31 + step * 131) % 2 ? ['base', tipName] : [tipName, 'base'];
-        const res: Record<string, { pick: string; ms: number }> = {};
+        const res: Record<string, { pick: string; ms: number; fired?: string }> = {};
         for (const n of order) res[n] = ask(n, s, side, how, fields);
         const D = (dec[k] ??= { n: 0, baseMs: 0, tipMs: 0, baseMax: 0, tipMax: 0 });
         D.n++;
@@ -273,14 +279,24 @@ async function main() {
           return;
         }
         nDiff++;
+        {
+          const first = chain.find((n, i) => i > 0 && res[n].pick !== res[chain[i - 1]].pick);
+          const key = `${k}:${first}:${res[tipName].fired}`;
+          tracedBy[key] = (tracedBy[key] ?? 0) + 1;
+        }
         if (!cls.length) {
           const about = `${tag}:${aboutOf(core, s, res.base.pick)}`;
           otherBy[about] = (otherBy[about] ?? 0) + 1;
+          if (process.env.PROBE) {
+            const r = s.runner as any;
+            const rig = r.rig;
+            out({ kind: 'probe', step, T: s.turnNumber, picks: Object.fromEntries(chain.map(n => [n, res[n].pick.slice(0, 120)])), grip: r.grip.map((c: any) => c.cardCode), stackTop: r.stack.slice(0, 6).map((c: any) => c.cardCode), rig: [...rig.programs, ...rig.hardware, ...rig.resources].map((c: any) => c.cardCode + (c.hostedOnId ? '@' + c.hostedOnId : '')), credits: r.credits, clicks: r.clicks });
+          }
         }
         if (diffs.length < KEEP) {
           const run = s.activeRun;
           const first = chain.find((n, i) => i > 0 && res[n].pick !== res[chain[i - 1]].pick);
-          diffs.push({ step, T: s.turnNumber, k, cls, first, run: run ? `${run.server}/${run.phase}` : null, window: s.priority?.step, about: aboutOf(core, s, res.base.pick), base: res.base.pick.slice(0, 200), tip: res[tipName].pick.slice(0, 200) });
+          diffs.push({ step, T: s.turnNumber, k, cls, first, run: run ? `${run.server}/${run.phase}` : null, window: s.priority?.step, about: aboutOf(core, s, res.base.pick), fired: res[tipName].fired, base: res.base.pick.slice(0, 200), tip: res[tipName].pick.slice(0, 200) });
         }
       };
 
@@ -355,6 +371,7 @@ async function main() {
         cancels,
         copyDiff,
         fire: { ...fire },
+        tracedBy,
         deep: { base: T.base.inRun.inRunStats.deep - deep0.base, tip: T[tipName].inRun.inRunStats.deep - deep0.tip },
         diffs,
       });
