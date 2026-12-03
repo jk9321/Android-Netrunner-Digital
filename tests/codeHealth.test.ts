@@ -133,14 +133,14 @@ const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'effectValues:threatsAudit',
 const CARD_COMPARISONS: Record<string, string> = {
   'runs.ts: return state.runner.rig.programs.filter(c => c.cardCode === code && c.hostedOnId === ice.instanceId);':
     'hostedTrojans: generic, the code its caller passes (counterValues.ts hostShare since B3b: the first copy of an idle trojan on a host)',
-  'runs.ts: const card = state.runner.grip.find(c => c.cardCode === CHAIN_REACTION);':
-    "Chain Reaction: chainReactionBonus's worth is the card's own procedure (its servers are its entry's); R-B/B5: a run's bonus worth (successBonus)",
   "runnerAI.ts: if (cardCode === WINDOW_OF_OPPORTUNITY && plan().bypass && prompt?.side === 'runner' && !state.activeRun) {":
     'Window of Opportunity (class P): its install simulated, then its run priced on the result; R-B: one door for a card that installs and runs',
   "runnerAI.ts: const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory, wary: this.synergy && tuning.wary };":
     'Window of Opportunity (class P): the same procedure reads its run entry by its code; R-B',
   'runnerAI.ts: const full = state.runner.rig.programs.find(p => p.cardCode === READ_WRITE_SHARE && (p.hostedCards?.length ?? 0) >= 4);':
     "Read-Write Share (class P): the full-share rule, R-B decision 1's counted-question slot",
+  'runner/walkTranslate.ts: return !!run && (src.cardCode === run.eventCode || run.runEffects.some(e => e.instanceId === src.instanceId));':
+    "runSource (R-D 3b B1): a prompt's card is the run's own event, a card identity read from the run, not a card's fact",
 };
 
 describe('AI code health (audit guards)', () => {
@@ -1387,17 +1387,32 @@ describe('AI code health (audit guards)', () => {
   // Then + 5 (ai-runner-rd-3a c5-corp, Corp co-read C2: the run under way's Shred fact moved into the shared gathering,
   // corp/hold.ts walkBoard + 5, walkView - 1; the traversal's always-ending cut not taken on an unused first end + 1):
   // walk 1,287, corp/ 3,426, src/ai 21,064
+  // Then + 46 (ai-runner-rd-2f, R-D 3b, merged after rd-3a: B1 + 66, walkTranslate.ts a bypass step matched by its own
+  // card's answer and mode, an offer the line does not take declined with its step kept (inRun.ts reads Translated.keep),
+  // `paid` from the engine's payment record as the run ends; B3 - 26, runs.ts chainReactionBonus deleted (tracker R-203);
+  // B2 + 6, walkWorth.ts successRiders prices Jailbreak's successDraws at cardRate, scoreMain's flat deleted): 21,110;
+  // with beta's Alarm Clock bypass fix (- 6, merged in before rd-2f): 21,104
+  // Then + 127 (ai-runner-rd-2b items 1-4, R-209: the winning steal at the game's worth; valueModel.ts stealWins and
+  // stealWinWorth + 16; runs.ts + 111 for setSteals, unseenStealWorth, the breach's win chance (winFrac, rdWin, and
+  // serverValueWin, its channel) and the hits and taxes a winning steal does not pay (winHit, winTax)): 21,231
+  // Then + 31 (ai-runner-rd-2b item 6: walkWorth.ts + 25, a line's spends weighted by the share that does not win, and
+  // the sure win; read.ts + 6, the won board the planner's playout ends on): 21,262
+  // Then + 15 (ai-runner-rd-2b item 7, R-216: iceValues.ts laterTurns, the board later turns see, read by iceWorthOf): 21,277
+  // Then + 7 (ai-runner-rd-2b review R1: runs.ts knownWins, a known central agenda's win only where its steal is payable): 21,284
   // Then + 107 (ai-runner-rd-2a, R-D 2a commits 1-2: accessSteal and unseenSteal, the steal's one owner, replacing stealNet,
-  // taxedSteal and the `taxed` closure; accessAnswer, the access decision on the walk's owners; accessPurse and its port): 21,171
+  // taxedSteal and the `taxed` closure; accessAnswer, the access decision on the walk's owners; accessPurse and its port): 21,391
   // Then + 19 (ai-runner-rd-2a commit 3: BreachRest.noSteal, an end that cannot steal or trash priced by what the access
-  // does, replacing endParts' riders-only noSteal branch): 21,190
-  // Then + 9 (ai-runner-rd-2a: accessFires, the lockstep's counters of what fired in one decision, on only in its script): 21,199
-  // Then + 6 (ai-runner-rd-2a, bar 1's time read: unseenSteal reads the board's steal cost once, not per pool agenda): 21,205
-  it('keeps src/ai/corp at or under 3,426 lines, src/ai/walk at or under 1,287 and src/ai at or under 21,205 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-runner-cp2-f1-traps, ai-f146-hold-speed, ai-untangle-umirror, ai-runner-rc2-part1, ai-runner-rc2-part2a, ai-untangle-u5-v1, ai-runner-rc2-part3, ai-corp-f158-redirect-rez, ai-untangle-u8-entries, ai-runner-rc2-part4b, ai-corp-f171a-stopper-cost, ai-untangle-u7b, ai-untangle-u9-f139, ai-runner-r204, ai-runner-rd-3a, ai-runner-rd-2a)', () => {
+  // does, replacing endParts' riders-only noSteal branch): 21,410
+  // Then + 9 (ai-runner-rd-2a: accessFires, the lockstep's counters of what fired in one decision, on only in its script): 21,419
+  // Then + 6 (ai-runner-rd-2a, bar 1's time read: unseenSteal reads the board's steal cost once, not per pool agenda): 21,425
+  // Then + 13 (ai-runner-rd-2a, after rd-2b: the winning steal folded into the steal's owner, accessSteal's `wins` (no damage,
+  // a payable cost at no price) replacing winHit and winTax; unseenSteal prices the pool's own worths where one wins),
+  // and the lockstep's `unseen` fire: 21,439
+  it('keeps src/ai/corp at or under 3,426 lines, src/ai/walk at or under 1,287 and src/ai at or under 21,439 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-runner-cp2-f1-traps, ai-f146-hold-speed, ai-untangle-umirror, ai-runner-rc2-part1, ai-runner-rc2-part2a, ai-untangle-u5-v1, ai-runner-rc2-part3, ai-corp-f158-redirect-rez, ai-untangle-u8-entries, ai-runner-rc2-part4b, ai-corp-f171a-stopper-cost, ai-untangle-u7b, ai-untangle-u9-f139, ai-runner-r204, ai-runner-rd-3a, ai-runner-rd-2f, ai-runner-rd-2b, ai-runner-rd-2a)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
     const CORP_CAP = 3426;
     const WALK_CAP = 1287;
-    const AI_CAP = 21205;
+    const AI_CAP = 21439;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

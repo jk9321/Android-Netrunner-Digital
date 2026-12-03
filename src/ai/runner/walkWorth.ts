@@ -33,9 +33,9 @@ import { hiddenFromRunner } from '../../core/engine/helpers';
 import { availableCredits } from '../../core/engine/cardEffects';
 import { coreDamageWorth, damageWorth, runnerEffect } from '../effectValues';
 import { counterWorth, countersWorth } from '../counterValues';
-import { creditsLessCost, flatlineWorth, memo, payoutSlide } from '../valueModel';
+import { cardRate, creditsLessCost, flatlineWorth, memo, payoutSlide } from '../valueModel';
 import { plan } from '../pricing';
-import { breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
+import { breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
 import type { BreachPurse, RunOptions } from '../runs';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
@@ -214,20 +214,37 @@ export interface EndParts {
    * sideCreditValue's own marginal): a cost when the Corp gains, below 0 when it spends (a rez the fold makes costs the Corp).
    */
   corpMoney: number;
+  /**
+   * R-D 2b (R-209, rev 1 S4): the breach's chance to win the game (10.3.1c), P(at least one winning steal), in [0, 1]; 0
+   * on an end with no breach. The parts above are raw: endWorth weights the line's spends by 1 - win.
+   */
+  win: number;
+  /**
+   * R-D 2b (rev 1 S1, ruling): the winning steal is certain once the line gets in (win 1, nothing paid outside the walk),
+   * so the planner's playout ends the game there (runner/read.ts runOutcome sets the winner).
+   */
+  sure: boolean;
 }
 
-/** The worth of an end board: the question's constants (`state`, `q`, `options`, the outside price) and its fields only. */
+/**
+ * The worth of an end board: the question's constants (`state`, `q`, `options`, the outside price) and its fields only.
+ * R-D 2b item 6 (10.3.1c): in the share of the breach that wins the line's spends buy nothing, the game is over, so they
+ * are weighted by 1 - win. The outside price stays whole (rev 1 S3): the unknown ice's credits and cards are paid before
+ * the breach is known to win, and on a line that never reaches it. A flatline before the access is its own end
+ * (flatlineLoss), so the damage here was survived and is weighted with the rest. In beta's order: k 1 is beta bit for bit.
+ */
 export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): number {
   const p = endParts(state, q, options, outside, pool0, e, lost, breaches);
-  return p.breach - p.money - p.clicks - p.damage - p.tags - p.counters - p.lostCards - p.labels - p.outside - p.corpMoney;
+  const k = 1 - p.win;
+  return p.breach - k * p.money - k * p.clicks - k * p.damage - k * p.tags - k * p.counters - k * p.lostCards - k * p.labels - p.outside - k * p.corpMoney;
 }
 
 /**
  * One question's breach worths (runLine.ts askRun's): the breach part reads only the end board's pool, tags, clicks, rig
  * cards gone, Corp credits, grip and the purse's parts (the fund, hosted and stealth credits apart: F4), with the question's
- * constants, so it is kept by those fields (breachMemoKey).
+ * constants, so it is kept by those fields (breachMemoKey), with its chance to win the game (R-D 2b, EndParts.win).
  */
-export type BreachMemo = Map<string, number>;
+export type BreachMemo = Map<string, { breach: number; win: number }>;
 
 /**
  * The breach memo's key: the end board's fields the breach part reads (CP1 fix round F4, audit AI-V3-MEMO-KEYS-MISS-FUND:
@@ -243,9 +260,13 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
   const first = q.first;
   const rig = q.rig;
   let breach = 0;
+  let win = 0;
   const breachKey = breaches && breachMemoKey(e);
   const kept = breachKey !== undefined ? breaches!.get(breachKey) : undefined;
-  if (kept !== undefined && e.kind === 'breach' && !e.noSteal && !options.noBreach) breach = kept;
+  if (kept !== undefined && e.kind === 'breach' && !e.noSteal && !options.noBreach) {
+    breach = kept.breach;
+    win = kept.win;
+  }
   else if (e.kind === 'breach' && !options.noBreach) {
     const id = options.breachAs ?? q.server;
     const gone = new Set(e.gone.map(i => rig[i].instanceId));
@@ -269,11 +290,15 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
     const purse = { pool, runOnly: e.fund + e.hosted + e.stealth, clicks: e.clicks, ...leftPurse(state, first, e) };
     // R-D 2a commit 3 (R-204 F4, red team S4): an end that cannot steal or trash still breaches (the run is successful,
     // 6.9.5a-b): what the access does to the Runner (a known trap, a rezzed card's hit, BANGUN), never a gain (min 0), the
-    // breach-access cards' counters not spent on it. Not memoised (breachMemoKey has no noSteal field, red team F2)
+    // breach-access cards' counters not spent on it, and no win. Not memoised (breachMemoKey has no noSteal field, red team F2)
     if (e.noSteal) breach = Math.min(0, serverValue(board, id, options.extraAccesses ?? 0, options.memory, options.wary, { purse, noSteal: true }, e.grip));
-    else breach = serverValue(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }, e.grip) - extra.cost;
+    else {
+      const priced = serverValueWin(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }, e.grip);
+      breach = priced.value - extra.cost;
+      win = priced.win;
+    }
     breach += successRiders(state, options);
-    if (breachKey !== undefined && !e.noSteal) breaches!.set(breachKey, breach);
+    if (breachKey !== undefined && !e.noSteal) breaches!.set(breachKey, { breach, win });
   } else if (e.kind === 'breach') {
     // R-204: a run with no breach (noBreach) is still successful (6.9.5a, 6.9.5b): the riders alone
     breach = successRiders(state, options);
@@ -310,13 +335,22 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
   for (const l of e.labels) labels += labelPrice(state, l);
   const moved = first.corp - e.corp;
   const corpMoney = moved !== 0 ? -creditsLessCost(state, 'corp', 'runner', moved) : 0;
-  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outside.lost + (outside.waste > 0 ? spendCost(state, outside.waste) : 0), corpMoney };
+  const outsideCost = outside.lost + (outside.waste > 0 ? spendCost(state, outside.waste) : 0);
+  const sure = win >= 1 && outside.credits === 0 && outside.lost === 0 && outside.waste === 0;
+  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, win, sure };
 }
 
-/** A run card's success riders (successBonus, the successCredits at the credit slide), on every successful end (R-204). */
+/**
+ * A run card's success riders (successBonus, the successCredits at the credit slide, the successDraws), on every successful
+ * end (R-204). R-D 3b B2 (tracker R-203): Jailbreak's draw ("If successful, draw 1 card", 6.9.5a) is a rider here, each card
+ * at the owner of a drawn card (cardRate, class 'now': drawn mid-turn into the grip), once per question board; it was added
+ * by runnerAI.ts scoreMain alone, on a failing line too, and read by no walk reader.
+ */
 function successRiders(state: GameState, options: RunOptions): number {
   const gained = options.successCredits ?? 0;
-  return (options.successBonus ?? 0) + (gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained);
+  const draws = options.successDraws ?? 0;
+  const drawn = draws > 0 ? draws * memo(state, 'successDrawRate', () => cardRate(state, 'runner', 'now')) : 0;
+  return (options.successBonus ?? 0) + (gained > 0 && plan().runCreditsSlide ? gained * payoutSlide(state, 'runner', gained) : gained) + drawn;
 }
 
 /** V8 (rev 1, red team S2): the Corp's servers with the ice of `up` rezzed (the line's rezzes; each one the Runner knows, 1.12.5). */

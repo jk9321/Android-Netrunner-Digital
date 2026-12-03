@@ -314,7 +314,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Jailbreak
   '30028': {
     synergy: { gives: { runs: 1, hq: 1, rd: 1, draw: 0.5 } },
-    // Jailbreak: "If successful, draw 1 card and ... access 1 additional card" (the draw priced by runnerAI.ts scoreMain only)
+    // Jailbreak: "If successful, draw 1 card and ... access 1 additional card" (the draw a success rider: walkWorth.ts successRiders)
     run: (): RunOptions => {
       return { extraAccesses: 1, successDraws: 1 };
     },

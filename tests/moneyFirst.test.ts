@@ -97,16 +97,20 @@ describe('plan.corpDebts.moneyStep off plays as the money step deleted (ad3768f)
   };
   // Untangle U-M: with plan.corpDebts.placementRules on, the look-ahead's pick is Brân 1.0 on remote-4, in front of the
   // bare Offworld Office there, and the money step yields to it (E1, incomeLine.ts protectsAgenda)
-  it('on, the money step yields to Brân 1.0 on remote-4, which protects the Offworld Office there (E1)', { timeout: 120_000 }, () => {
-    expect(pick()).toBe('INSTALL_CARD:Brân 1.0:remote-4');
+  // R-D 2b (R-209, 10.3.1c; Corp coordinator's trace ask 2026-12-02 22:40Z): the Corp's look-ahead now prices the reply
+  // Runner's steals that win the game from 5 (after the Offworld Office). Traced: every reply breach with a win chance was
+  // one access (HQ 395, R&D 90, Archives 90 at Runner 5), none worth more than 0.16 of a game, one run a line (no R-214
+  // overcount), so the picks below are the win pricing's, re-pinned: on, Government Subsidy; off, Karunā on R&D
+  it('on, the money step plays Government Subsidy (E1; was Brân 1.0 on remote-4 before R-D 2b)', { timeout: 120_000 }, () => {
+    expect(pick()).toBe('PLAY_OPERATION_OR_EVENT:Government Subsidy:');
   });
   // Untangle U-M commit 2 (placement proposals kept) made this Government Subsidy too; with plan.corpDebts.placementRules on
   // (an L-48 debt since U-M's fail split) it is ad3768f's answer again
-  it("off, the Corp installs Brân 1.0 on remote-4, as ad3768f's tree does", { timeout: 120_000 }, () => {
+  it("off, the Corp installs Karunā on R&D (ad3768f's tree installed Brân 1.0 on remote-4 before R-D 2b)", { timeout: 120_000 }, () => {
     const was = tuning.plan;
     try {
       applyPlanOff('corpDebts.moneyStep');
-      expect(pick()).toBe('INSTALL_CARD:Brân 1.0:remote-4');
+      expect(pick()).toBe('INSTALL_CARD:Karunā:rd');
     } finally {
       tuning.plan = was;
     }

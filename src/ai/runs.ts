@@ -21,7 +21,7 @@ import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes }
 import { corpCardValue, hiddenCardOdds, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice } from './handValues';
-import { clickRate, creditNeed, creditSlide, memo, pointValue } from './valueModel';
+import { clickRate, creditNeed, creditSlide, memo, pointValue, stealWinWorth, stealWins } from './valueModel';
 import { plan } from './pricing';
 import { actingSide } from './synergy';
 import { CARDS, breachAccessOf } from './cards';
@@ -922,7 +922,7 @@ export function bypassesAhead(state: GameState, inner: CardInstance[], encounter
   const options: RunOptions = {
     // The run's card (its event, its run effect's card) declares the option in its entry's runFacts.firstIce
     bypassFirst: runFactsOf(run.eventCode)?.firstIce?.option === 'bypassFirst',
-    alarmClock: run.runEffects.some(r => runFactsOf(findRigCard(state, r.instanceId)?.cardCode)?.firstIce?.option === 'alarmClock'),
+    alarmClock: run.runEffects.some(r => runFactsOf(r.cardCode)?.firstIce?.option === 'alarmClock'), // outlives the card (9.6.13, 9.10.1)
   };
   return runBypasses(state, run.server, options, { ice: [...inner].reverse(), encounters }).ids;
 }
@@ -934,26 +934,23 @@ export function bypassesAhead(state: GameState, inner: CardInstance[], encounter
  * Alarm Clock (the first encounter for 2 clicks, an option). `at`: the run's encounter count with that encounter counted
  * (the engine's RunFlag.encounters, bumped as each encounter begins).
  */
-export function runFirstIceUses(state: GameState): { at: number; clicks: number; forced: boolean; card?: string }[] {
+export function runFirstIceUses(state: GameState): { at: number; clicks: number; forced: boolean }[] {
   const run = state.activeRun;
   if (!plan().bypass || !run) return [];
-  const out: { at: number; clicks: number; forced: boolean; card?: string }[] = [];
+  const out: { at: number; clicks: number; forced: boolean }[] = [];
   const first = runFactsOf(run.eventCode)?.firstIce;
   if (first?.option === 'bypassFirst') {
     out.push({ at: 1, clicks: first.clicks, forced: true });
     if (first.next && meets(state, first.next.when)) out.push({ at: 2, clicks: first.next.clicks, forced: false });
   }
   for (const r of run.runEffects) {
-    const f = runFactsOf(findRigCard(state, r.instanceId)?.cardCode)?.firstIce;
-    // The use is the installed card's ability, gone with the card (9.1.7): `card`, its instance (R-D 3a c3)
-    if (f?.option === 'alarmClock') out.push({ at: 1, clicks: f.clicks, forced: false, card: r.instanceId });
+    const f = runFactsOf(r.cardCode)?.firstIce;
+    // The use is a delayed conditional ability the run created: it stays if the card is trashed during the run (9.6.13, 9.10.1)
+    if (f?.option === 'alarmClock') out.push({ at: 1, clicks: f.clicks, forced: false });
   }
   return out;
 }
 
-function findRigCard(state: GameState, id: string): CardInstance | undefined {
-  return [...state.runner.rig.hardware, ...state.runner.rig.programs, ...state.runner.rig.resources].find(c => c.instanceId === id);
-}
 
 /** A card's approach toll entry (HoldFacts.approach): what the one collector (walk/tolls.ts) reads, for both sides. */
 export const approachFacts = (card: CardInstance): TollFacts | undefined => CARDS[card.cardCode]?.holdFacts?.approach;
@@ -1155,9 +1152,30 @@ const fittingTraps = (state: GameState, advancements: number): string[] =>
 export const DENY = { remote: 0.6, central: 0.3 };
 
 function stealWorth(state: GameState, points: number, deny: number): number {
+  if (stealWins(state, points)) return stealWinWorth(state, 'runner');
   const runner = pointValue(state.runner.score + points) - pointValue(state.runner.score);
   const corp = pointValue(state.corp.score + points) - pointValue(state.corp.score);
   return runner + deny * corp;
+}
+
+/**
+ * R-209: steals of one breach as a set, in the order taken: each at its marginal worth (the set's worth with it less without
+ * it), so the steal that reaches 7 carries the game less what the set before it was worth; the ones after it are never
+ * taken (the game ended at that checkpoint, 10.3.1c): `taken` counts the steals priced. A set that never reaches 7 is each steal's own stealWorth, as before.
+ */
+export function setSteals(state: GameState, points: number[], deny: number): { worths: number[]; won: boolean; taken: number } {
+  const worths: number[] = [];
+  let taken = 0;
+  let before = 0;
+  for (const p of points) {
+    if (stealWins(state, taken)) break;
+    taken += p;
+    if (stealWins(state, taken)) { worths.push(stealWinWorth(state, 'runner') - before); continue; }
+    const w = stealWorth(state, p, deny);
+    worths.push(w);
+    before += w;
+  }
+  return { worths, won: stealWins(state, taken), taken: worths.length };
 }
 
 /** Chance an unseen card in a remote's root is an agenda (Jeff: higher the more the Corp has put into the server). */
@@ -1198,14 +1216,38 @@ function rdWorth(state: GameState, accesses: number, odds: number, central: numb
       const share = 1 / (e.n0 ?? e.hi - e.lo + 1);
       seen += share;
       const def = getCardDefinition(e.code);
-      // R-D 2a (R-205): a marked agenda through the steal's owner, its additional cost on the purse (rules 1.16.10a-b)
-      if (def.type_code === 'agenda') value += noSteal ? 0 : share * accessSteal(state, 'rd', { instanceId: e.id ?? '', cardCode: e.code } as CardInstance, stealWorth(state, def.agenda_points ?? 1, DENY.central), knownStealHit(state, e.code, grip), purse).net;
+      // R-D 2a (R-205): a marked agenda through the steal's owner, its additional cost on the purse (rules 1.16.10a-b); one
+      // that wins (R-D 2b) pays it at no price and takes no 'when stolen' damage (10.3.1a, c)
+      if (def.type_code === 'agenda') value += noSteal ? 0 : share * accessSteal(state, 'rd', { instanceId: e.id ?? '', cardCode: e.code } as CardInstance, stealWorth(state, def.agenda_points ?? 1, DENY.central), knownStealHit(state, e.code, grip), purse, stealWins(state, def.agenda_points ?? 1)).net;
       // R-181: a remembered trap at this place costs its share of what it does here (Byte! seen on top)
       else if (traps) value -= share * traps.known(e.code);
     }
     value += Math.max(0, 1 - seen) * (odds * central - (traps?.unseen ?? 0));
   }
   return value;
+}
+
+/**
+ * R-D 2b item 6: the chance an R&D breach's accesses steal a winning agenda, place by place as rdWorth prices them: 1 less
+ * the chance no place does (red team S4). A known agenda counts only where its additional cost is payable (1.16.10b; review R1).
+ */
+function rdWin(state: GameState, accesses: number, unseenWin: number, from = 0, purse?: BreachPurse): number {
+  const marks = rdOddsMarks(state);
+  const exact = new Set(marks.filter(e => !e.n0 && e.lo === e.hi).map(e => e.lo));
+  let miss = 1;
+  for (let i = from; i < Math.min(from + accesses, state.corp.rd.length); i++) {
+    let seen = 0;
+    let win = 0;
+    for (const e of marks) {
+      if (i < e.lo || i > e.hi || (e.n0 && exact.has(i))) continue;
+      const share = 1 / (e.n0 ?? e.hi - e.lo + 1);
+      seen += share;
+      const def = getCardDefinition(e.code);
+      if (def.type_code === 'agenda' && knownWins(state, 'rd', e.code, purse)) win += share;
+    }
+    miss *= 1 - Math.min(1, win + Math.max(0, 1 - seen) * unseenWin);
+  }
+  return 1 - miss;
 }
 
 /**
@@ -1403,26 +1445,39 @@ function breachRest(state: GameState): BreachRest | undefined {
  * Priced by damageWorth, with no draw-back: no click comes between the ice and the access.
  */
 function stealHit(state: GameState, grip: number): number {
-  const { onSteal } = unseenAgendas(state);
+  const { onSteal, each } = unseenAgendas(state);
   if (onSteal.length === 0) return 0;
-  return onSteal.reduce((n, d) => n + (d > 0 ? damageWorth(state, d, false, grip) : 0), 0) / onSteal.length;
+  // R-D 2b (red team S2): a steal that wins does no "when stolen" damage: the checkpoint's win (10.3.1c) ends the game
+  // before the pending ability resolves (10.3.1a; the engine's checkAgendaVictory before agenda_stolen)
+  return onSteal.reduce((n, d, i) => n + (d > 0 && !stealWins(state, each[i]) ? damageWorth(state, d, false, grip) : 0), 0) / onSteal.length;
 }
 function knownStealHit(state: GameState, code: string, grip: number): number {
   const d = stealDamage(code);
   return d > 0 ? damageWorth(state, d, false, grip) : 0;
 }
+/** A known agenda (by code) in a central whose steal wins and whose additional cost the breach can pay (1.16.10b; review R1). */
+const knownWins = (state: GameState, serverId: string, code: string, purse?: BreachPurse): boolean =>
+  stealWins(state, getCardDefinition(code).agenda_points ?? 1) && stealTax(state, serverId, { instanceId: '', cardCode: code } as CardInstance, purse) !== null;
 /**
  * Untangle U5 V1-4 (arm Apts, rev 1 S3): the agendas still in the Runner's hidden-card pool (hiddenPool.ts; the decklist less
  * what is public and what the engine's marks hold certain): their mean points (the decklist's mean, agendaOdds' `points`,
  * with none left) and the damage each does when stolen. The Runner view's central reads (serverWorth's unseen central and
  * Archives card, stealHit) price an unseen agenda by these, so a scored or known agenda is not in its average.
  */
-function unseenAgendas(state: GameState): { points: number; onSteal: number[]; codes: string[] } {
+function unseenAgendas(state: GameState): { points: number; onSteal: number[]; codes: string[]; each: number[] } {
   return memo(state, 'unseenAgendas', () => {
     const codes = poolAgendas(onePool(state, 'runner'));
     const points = codes.length ? codes.reduce((n, c) => n + (getCardDefinition(c).agenda_points ?? 0), 0) / codes.length : agendaOdds(state).points;
-    return { points, onSteal: codes.map(stealDamage), codes };
+    return { points, onSteal: codes.map(stealDamage), codes, each: codes.map(c => getCardDefinition(c).agenda_points ?? 0) };
   });
+}
+
+/** An unseen agenda's steal worth: by the pool's whole-point agendas where one of them wins (1.17.1, 10.3.1c), else at their mean points. */
+export function unseenStealWorth(state: GameState, deny: number, points = unseenAgendas(state).points): number {
+  const codes = poolAgendas(onePool(state, 'runner'));
+  const each = codes.map(c => getCardDefinition(c).agenda_points ?? 0);
+  if (!each.some(p => stealWins(state, p))) return stealWorth(state, points, deny);
+  return each.reduce((n, p) => n + stealWorth(state, p, deny), 0) / each.length;
 }
 
 /**
@@ -1436,7 +1491,7 @@ function hqAgendaWorth(state: GameState, odds: number, central: number, grip: nu
   const { agendas, known } = hqKnown(state);
   const sure = sureHqCodes(state).filter(isAgendaCode).slice(0, agendas);
   // R-D 2a (R-205): each sure agenda through the steal's owner, its additional cost on the purse (rules 1.16.10a-b)
-  const worth = sure.reduce((n, c) => n + accessSteal(state, 'hq', { instanceId: '', cardCode: c } as CardInstance, stealWorth(state, getCardDefinition(c).agenda_points ?? 1, DENY.central), knownStealHit(state, c, grip), purse).net, 0);
+  const worth = sure.reduce((n, c) => n + accessSteal(state, 'hq', { instanceId: '', cardCode: c } as CardInstance, stealWorth(state, getCardDefinition(c).agenda_points ?? 1, DENY.central), knownStealHit(state, c, grip), purse, stealWins(state, getCardDefinition(c).agenda_points ?? 1)).net, 0);
   return (worth + (size - known) * odds * central) / size;
 }
 
@@ -1447,13 +1502,18 @@ function hqAgendaWorth(state: GameState, odds: number, central: number, grip: nu
  * forced (rule 1.17.3d): worth less the hit, below 0 if the damage costs more. With one (stealCost: clicks or credits;
  * Daniela's grip cost is tracker R-213) the Runner pays all of it at once or none (1.16.10b) and may decline it
  * (1.16.10a): none where it can't be paid (stealTax null) or where the steal is not worth its cost and its damage
- * (declining saves both). `after`: the purse the steal leaves (spent only when the steal is taken).
+ * (declining saves both). `after`: the purse the steal leaves (spent only when the steal is taken). `wins` (R-D 2b, the
+ * caller's stealWins on the agenda's points): the steal ends the game, so no damage and its payable cost at no price.
  */
-export function accessSteal(state: GameState, serverId: string, agenda: CardInstance, worth: number, hit: number, purse?: BreachPurse, cost: ReturnType<typeof stealCost> = stealCost(state, agenda)): { net: number; after?: BreachPurse } {
-  if (!cost.clicks && !cost.credits) return { net: worth - hit, after: purse };
+export function accessSteal(state: GameState, serverId: string, agenda: CardInstance, worth: number, hit: number, purse?: BreachPurse, wins = false, cost: ReturnType<typeof stealCost> = stealCost(state, agenda)): { net: number; after?: BreachPurse } {
+  // R-D 2b (red team S2, M2): a steal that wins ends the game at the checkpoint (10.3.1c) before its 'when stolen' damage
+  // resolves (10.3.1a), and its additional cost, payable, buys the game: priced 0 (an unpayable one stays unpayable)
+  if (wins) fire('unseen'); // the lockstep's `unseen` tag: a winning steal through the owner (R-D 2b folded in)
+  const damage = wins ? 0 : hit;
+  if (!cost.clicks && !cost.credits) return { net: worth - damage, after: purse };
   fire('tax');
   const tax = stealTax(state, serverId, agenda, purse, cost);
-  const net = tax === null ? 0 : worth - tax - hit;
+  const net = tax === null ? 0 : worth - (wins ? 0 : tax) - damage;
   if (net <= 0) return { net: 0, after: purse };
   if (!purse) return { net };
   const { after } = purseSpend(purse, cost.credits);
@@ -1464,23 +1524,31 @@ export function accessSteal(state: GameState, serverId: string, agenda: CardInst
 export const canPaySteal = (state: GameState, serverId: string, agenda: CardInstance = UNSEEN_AGENDA, purse?: BreachPurse): boolean => stealTax(state, serverId, agenda, purse) !== null;
 
 /**
- * R-D 2a (R-154, red team S2): an unseen agenda's steal. The worth is one input for every agenda the card could be (today's
- * price); the cost, the decline and the damage are each agenda's own, averaged over the agendas still in the Runner's
- * hidden-card pool (unseenAgendas' codes): Méliès City Luxury Line's click counts for Méliès's share. Where no agenda
- * there has an additional cost of its own, every agenda pays the same (the stand-in's: Magistrate Revontulet's), so it is
- * the stand-in's steal at the pool's mean damage (stealHit), as before.
+ * R-D 2a (R-154, red team S2): an unseen agenda's steal. The cost, the decline and the damage are each agenda's own, averaged
+ * over the agendas still in the Runner's hidden-card pool (unseenAgendas' codes): Méliès City Luxury Line's click counts for
+ * Méliès's share. The worth: the pool's mean points for every agenda (today's price), or each agenda's own points where one
+ * of them wins (R-D 2b, unseenStealWorth: 1.17.1, 10.3.1c), each winning share through accessSteal's `wins`; `guess`, the
+ * points plan.oneAgendaGuess reads instead of the mean. Where no agenda there wins or adds a cost of its own, every agenda
+ * pays the same (the stand-in's: Magistrate Revontulet's), so it is the stand-in's steal at the pool's mean damage
+ * (stealHit), as before.
  */
-function unseenSteal(state: GameState, serverId: string, worth: number, purse: BreachPurse | undefined, grip: number): number {
-  const { codes, onSteal } = unseenAgendas(state);
+function unseenSteal(state: GameState, serverId: string, deny: number, purse: BreachPurse | undefined, grip: number, guess?: number): number {
+  const { codes, onSteal, each, points } = unseenAgendas(state);
+  const mean = guess ?? points;
+  const anyWins = guess === undefined && each.some(p => stealWins(state, p));
   const own = codes.map(c => ({ instanceId: '', cardCode: c }) as CardInstance);
-  if (!memo(state, 'ownStealCost', () => own.some(c => ownStealCost(state, c)))) return accessSteal(state, serverId, UNSEEN_AGENDA, worth, stealHit(state, grip), purse).net;
+  if (!codes.length || (!anyWins && !memo(state, 'ownStealCost', () => own.some(c => ownStealCost(state, c))))) {
+    const worth = guess === undefined ? unseenStealWorth(state, deny, mean) : stealWorth(state, mean, deny);
+    return accessSteal(state, serverId, UNSEEN_AGENDA, worth, stealHit(state, grip), purse, !codes.length && stealWins(state, mean)).net;
+  }
   // The board's part once (every card's but the agenda's own, stealCost's sum), each agenda's own part added
   const board = stealCost(state, UNSEEN_AGENDA);
   const costOf = (c: CardInstance) => {
     const mine = getCardScript(c.cardCode)?.stealCost?.(state, c, c);
     return { clicks: board.clicks + (mine?.clicks ?? 0), credits: board.credits + (mine?.credits ?? 0), gripToBottom: board.gripToBottom + (mine?.gripToBottom ?? 0) };
   };
-  return own.reduce((n, c, i) => n + accessSteal(state, serverId, c, worth, onSteal[i] > 0 ? damageWorth(state, onSteal[i], false, grip) : 0, purse, costOf(c)).net, 0) / own.length;
+  const flat = stealWorth(state, mean, deny);
+  return own.reduce((n, c, i) => n + accessSteal(state, serverId, c, anyWins ? stealWorth(state, each[i], deny) : flat, onSteal[i] > 0 ? damageWorth(state, onSteal[i], false, grip) : 0, purse, anyWins && stealWins(state, each[i]), costOf(c)).net, 0) / own.length;
 }
 /**
  * The agenda adds an additional cost to steal itself (Méliès City Luxury Line's click), beyond the board's (the stand-in's):
@@ -1567,7 +1635,17 @@ function purseTrashes(state: GameState, cards: CardInstance[], purse: BreachPurs
   return value;
 }
 
-function serverWorth(state: GameState, serverId: string, extraAccesses: number, memory: RunnerMemory | undefined, wary: boolean, repeat: number, rest?: BreachRest, grip = state.runner.grip.length): number {
+/** The share of the Runner's unseen agendas (its pool, whole points: 1.17.1) whose steal wins; the mean's when the pool is empty. */
+const winFrac = (state: GameState, points: number): number => {
+  const codes = poolAgendas(onePool(state, 'runner'));
+  if (!codes.length) return stealWins(state, points) ? 1 : 0;
+  return codes.filter(c => stealWins(state, getCardDefinition(c).agenda_points ?? 0)).length / codes.length;
+};
+/** R-D 2b item 6: where serverWorth writes the chance its breach steals the game (10.3.1c), for serverValueWin. */
+interface BreachWin {
+  win: number;
+}
+function serverWorth(state: GameState, serverId: string, extraAccesses: number, memory: RunnerMemory | undefined, wary: boolean, repeat: number, rest?: BreachRest, grip = state.runner.grip.length, out?: BreachWin): number {
   const server = state.corp.servers[serverId];
   const { odds } = agendaOdds(state);
   const { points } = unseenAgendas(state);
@@ -1575,12 +1653,17 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   const purse = rest?.purse;
   const noSteal = !!rest?.noSteal;
   if (noSteal) fire('noSteal');
-  const central = noSteal ? 0 : unseenSteal(state, serverId, stealWorth(state, points, DENY.central), purse, grip);
+  // R-D 2b item 6 (red team S4): the chance the breach steals the game, 1 less the chance no steal does; `fw` the share of
+  // the unseen agendas whose steal wins where the stand-in's additional cost can be paid (none on an end that cannot steal)
+  const fw = noSteal || !canPaySteal(state, serverId, UNSEEN_AGENDA, purse) ? 0 : winFrac(state, points);
+  let miss = 1;
+  const central = noSteal ? 0 : unseenSteal(state, serverId, DENY.central, purse, grip);
   let value = 0;
   if (serverId === 'rd') {
     // In a breach: the cards left to the random access limit, from below the ones already chosen (a count only)
     const traps = centralTraps(state, 'rd', grip, wary, purse);
     value = under ? rdWorth(state, under.zoneLeft, odds, central, state.corp.rd.filter(c => under.chosen.has(c.instanceId)).length, grip, traps, purse, noSteal) : rdWorth(state, 1 + extraAccesses, odds, central, 0, grip, traps, purse, noSteal);
+    if (!noSteal) miss = 1 - rdWin(state, under ? under.zoneLeft : 1 + extraAccesses, odds * fw, under ? state.corp.rd.filter(c => under.chosen.has(c.instanceId)).length : 0, purse);
   }
   else if (serverId === 'hq') {
     const unchosen = under ? state.corp.hq.filter(c => !under.chosen.has(c.instanceId)).length : state.corp.hq.length;
@@ -1589,6 +1672,11 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
     const traps = unchosen === 0 ? 0 : centralTraps(state, 'hq', grip, wary, purse).hq();
     const steals = noSteal ? 0 : hqAgendaWorth(state, odds, central, grip, purse);
     value = unchosen === 0 ? 0 : Math.min(accesses, unchosen) * (steals * (plan().runnerDebts.hqRepeat ? 0.5 ** repeat : 1) - traps);
+    if (unchosen > 0 && !noSteal) {
+      const { agendas, known: knownN } = hqKnown(state);
+      const sureWins = sureHqCodes(state).filter(isAgendaCode).slice(0, agendas).filter(c => knownWins(state, 'hq', c, purse)).length;
+      miss = (1 - Math.min(1, (sureWins + (state.corp.hq.length - knownN) * odds * fw) / state.corp.hq.length)) ** Math.min(accesses, unchosen);
+    }
   }
   else if (serverId === 'archives') {
     if (repeat > 0 || noSteal) return 0;
@@ -1599,8 +1687,25 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
     // B4a 7(c): a facedown card the Runner surely knows is what it is (a known agenda a sure steal), the rest unseen
     const known = certainInArchives(state).map(([code, n]) => ({ n, def: getCardDefinition(code), c: { instanceId: '', cardCode: code } as CardInstance }));
     const unseen = state.corp.archives.faceDown.length - known.reduce((n, k) => n + k.n, 0);
-    const sure = known.filter(k => k.def.type_code === 'agenda').reduce((n, k) => n + k.n * accessSteal(state, serverId, k.c, stealWorth(state, k.def.agenda_points ?? 1, 0), knownStealHit(state, k.c.cardCode, grip), purse).net, 0);
-    value = faceUp.reduce((n, c) => n + accessSteal(state, serverId, c, stealWorth(state, cardDef(c).agenda_points ?? 1, 0), knownStealHit(state, c.cardCode, grip), purse).net, 0) + sure + Math.min(3, unseen) * odds * chosen * unseenSteal(state, serverId, stealWorth(state, points, 0), purse, grip);
+    // R-209: the agendas it surely steals here are one set (Archives is accessed whole, 7.3.2). Where the set reaches 7
+    // (10.3.1c) each is priced at its marginal worth in the breach's order (setSteals), through the steal's owner as a
+    // winning steal (its additional cost paid at no price, no 'when stolen' damage: M2, S2), and the unseen ones add
+    // nothing; a set short of 7 is priced as before, each through the steal's owner (R-D 2a)
+    const knownAgendas = known.filter(k => k.def.type_code === 'agenda');
+    // M4: the Runner takes them in any order (7.3.2); the cheapest additional costs first, then the most points
+    const sureCards = [...faceUp, ...knownAgendas.flatMap(k => Array<CardInstance>(k.n).fill(k.c))]
+      .map(c => ({ c, tax: stealTax(state, serverId, c, purse) }))
+      .filter(x => x.tax !== null)
+      .sort((x, y) => x.tax! - y.tax! || (cardDef(y.c).agenda_points ?? 1) - (cardDef(x.c).agenda_points ?? 1))
+      .map(x => x.c);
+    const steals = setSteals(state, sureCards.map(c => cardDef(c).agenda_points ?? 1), 0);
+    miss = steals.won ? 0 : (1 - Math.min(1, odds * chosen * fw)) ** Math.min(3, unseen);
+    const own = (c: CardInstance, worth: number, wins: boolean) => accessSteal(state, serverId, c, worth, knownStealHit(state, c.cardCode, grip), purse, wins).net;
+    if (steals.won) value = steals.worths.slice(0, steals.taken).reduce((n, w, i) => n + own(sureCards[i], w, true), 0);
+    else {
+      const sure = knownAgendas.reduce((n, k) => n + k.n * own(k.c, stealWorth(state, k.def.agenda_points ?? 1, 0), false), 0);
+      value = faceUp.reduce((n, c) => n + own(c, stealWorth(state, cardDef(c).agenda_points ?? 1, 0), false), 0) + sure + Math.min(3, unseen) * odds * chosen * unseenSteal(state, serverId, 0, purse, grip);
+    }
   }
   if (repeat > 0 && server.isRemote) return 0;
   // untangle U5 V1 (M1): the not-wary flat 1/3 read the pool's trap odds too (no call in play reached it); `wary` goes
@@ -1613,14 +1718,18 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   let at = purse;
   let board = state;
   const trashes: CardInstance[] = [];
-  const steal = (card: CardInstance, worth: number, hit: number): number => {
-    if (noSteal) return 0;
-    const taken = accessSteal(at ? board : state, serverId, card, worth, hit, at);
+  // R-D 2b: a steal that wins (10.3.1c) is the game: its cost paid at no price where payable, no damage (accessSteal's
+  // `wins`), and the breach's win chance is 1 where it is taken
+  const steal = (card: CardInstance, worth: number, hit: number): { net: number } => {
+    if (noSteal) return { net: 0 };
+    const wins = stealWins(state, cardDef(card).agenda_points ?? 1);
+    const taken = accessSteal(at ? board : state, serverId, card, worth, hit, at, wins);
+    if (wins && taken.net > 0) miss = 0;
     if (at && taken.after && taken.after !== at) {
       at = taken.after;
       board = spentBoard(board, at);
     }
-    return taken.net;
+    return taken;
   };
   for (const card of server.root) {
     if (under && !under.root.has(card.instanceId)) continue;
@@ -1633,7 +1742,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       // V3 (Rev 1 S2): on the purse, BANGUN's tag is priced at the access's clicks and the credits the steal left. R-D 2a
       // (red team S3): BANGUN hits on the access, so whether the steal is taken, declined or can't be paid
       const tag = bangun ? (at ? accessTag(board, at, at.pool) : tagCost(state)) : 0;
-      value += stolen - (bangun ? damageWorth(state, bangun.meatDamage, false, grip) + bangun.tags * tag : 0);
+      value += stolen.net - (bangun ? damageWorth(state, bangun.meatDamage, false, grip) + bangun.tags * tag : 0);
       continue;
     }
     // untangle U5 V1: seen by the engine's mark too (hiddenFromRunner: runnerKnows, set on access), as the one hidden-card
@@ -1649,7 +1758,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       }
       // An agenda left behind (its additional cost to steal unpaid, Méliès City Luxury Line): back for it when it can pay
       if (cardDef(card).type_code === 'agenda') {
-        value += steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, DENY.remote), knownStealHit(state, card.cardCode, grip));
+        value += steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, DENY.remote), knownStealHit(state, card.cardCode, grip)).net;
         continue;
       }
       if (noSteal) continue;
@@ -1662,7 +1771,8 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       const trapShare = runnerRootKinds(state, card)?.upgradeOnly ? 0 : Math.min(1 - agenda, trap);
       // plan.oneAgendaGuess: the points of the agendas still unseen, as the board counts them (not the whole decklist's)
       const hiddenPoints = plan().oneAgendaGuess ? hiddenCardOdds(state).agendaPoints : points;
-      const steal = noSteal ? 0 : unseenSteal(state, serverId, stealWorth(state, hiddenPoints, card.advancementCounters > 0 ? DENY.remote : DENY.central), purse, grip);
+      if (!noSteal) miss *= 1 - Math.min(1, agenda * fw);
+      const steal = noSteal ? 0 : unseenSteal(state, serverId, card.advancementCounters > 0 ? DENY.remote : DENY.central, purse, grip, plan().oneAgendaGuess ? hiddenPoints : undefined);
       value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse) + (noSteal ? 0 : 1 - agenda - trapShare);
     } else {
       // R-181 (red team S2): a rezzed card that hurts on access (Angelique Garza Correa: 2 meat if the Corp pays 2) costs
@@ -1674,11 +1784,16 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       else value += trashNet(state, card, serverId);
     }
   }
+  if (out) out.win = Math.min(1, Math.max(0, 1 - miss));
   return at ? value + purseTrashes(board, trashes, at) : value;
 }
 
 /** What accessing this server is worth to the Runner right now. */
 export function serverValue(state: GameState, serverId: string, extraAccesses = 0, memory?: RunnerMemory, wary = false, rest?: BreachRest, grip?: number): number {
+  return priceServer(state, serverId, extraAccesses, memory, wary, rest, grip);
+}
+
+function priceServer(state: GameState, serverId: string, extraAccesses: number, memory: RunnerMemory | undefined, wary: boolean, rest: BreachRest | undefined, grip: number | undefined, out?: BreachWin): number {
   const server = state.corp.servers[serverId];
   if (!server) return 0;
   // The run in progress is already listed (as not yet successful): only earlier runs count
@@ -1687,12 +1802,23 @@ export function serverValue(state: GameState, serverId: string, extraAccesses = 
   if (priorRuns.some(r => !r.successful)) return 0; // it stopped us once already this turn
   const repeat = priorRuns.length;
   // Priced in credits on the point clock (plan.runModel, 2026-10-28; the older flat table was deleted 2026-11-06)
-  return serverWorth(state, serverId, extraAccesses, memory, wary, repeat, rest, grip);
+  return serverWorth(state, serverId, extraAccesses, memory, wary, repeat, rest, grip, out);
+}
+
+/**
+ * R-D 2b item 6: serverValue and the chance its breach wins the game (red team S4: 1 less the chance no steal wins, each
+ * access and root card taken apart, so in [0, 1]). Read by the walk's end worth (walkWorth.ts endParts), which charges a line's
+ * spends only in the share that does not win.
+ */
+export function serverValueWin(state: GameState, serverId: string, extraAccesses = 0, memory?: RunnerMemory, wary = false, rest?: BreachRest, grip?: number): { value: number; win: number } {
+  const out: BreachWin = { win: 0 };
+  const value = priceServer(state, serverId, extraAccesses, memory, wary, rest, grip, out);
+  return { value, win: out.win };
 }
 
 /** R-D 2a's lockstep (scripts/runner-rework/rd2a/lockstep.ts): what fired in one decision; counted only while a script turns it on. */
-export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0 };
-const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer') => void (accessFires.on && accessFires[k]++);
+export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0, unseen: 0 };
+const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'unseen') => void (accessFires.on && accessFires[k]++);
 
 /**
  * R-D 2a commit 2 (brief rd-2a-trash-steal-tax.md rev 1, "The decision"; R-188, R-153): the Runner's answer at an access,
@@ -1723,7 +1849,8 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
     const agenda = findCardAnywhere(state, prompt.source.instanceId);
     if (!agenda) return undefined;
     const deny = run.server === 'archives' ? 0 : state.corp.servers[run.server]?.isRemote ? DENY.remote : DENY.central;
-    const steal = accessSteal(state, run.server, agenda, stealWorth(state, cardDef(agenda).agenda_points ?? 1, deny), knownStealHit(state, agenda.cardCode, state.runner.grip.length), purse);
+    const points = cardDef(agenda).agenda_points ?? 1;
+    const steal = accessSteal(state, run.server, agenda, stealWorth(state, points, deny), knownStealHit(state, agenda.cardCode, state.runner.grip.length), purse, stealWins(state, points));
     return { kind: 'effect_choice', optionId: takes(steal.net, steal.after ?? purse) ? 'steal' : 'no' };
   }
   return undefined;
@@ -1753,7 +1880,7 @@ export interface RunOptions {
   rezTax?: number;
   /** Worth (in credits) the run's card adds if the run is successful, beyond the breach. */
   successBonus?: number;
-  /** Cards the run's card draws if the run is successful (Jailbreak): read only by runnerAI.ts scoreMain, priced there; the walk and the planner do not read it. */
+  /** Cards the run's card draws if the run is successful (Jailbreak): a success rider, priced by walkWorth.ts successRiders at cardRate (R-D 3b B2). */
   successDraws?: number;
   /**
    * Credits the Runner gains if the run is successful (Clean Getaway, Transfer of Wealth, Red Team), priced on the
@@ -1965,32 +2092,6 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory, wary?: boo
   // priced by their own answers: counted here too they were a double count, the 0.8 in scoreOutcome partly hiding it)
   if (damage > state.runner.grip.length) return 0; // a flatline on the way in (10.4.4)
   return Math.max(0, serverValue(state, run.server, run.extraAccesses, memory, wary, breachRest(state), state.runner.grip.length - damage) - spendCost(state, credits) - lost);
-}
-
-const CHAIN_REACTION = '36001';
-
-/**
- * Chain Reaction (plays only after successful runs on HQ, R&D and Archives
- * this turn): the share of its worth a run on one of the centrals still
- * needed earns, while the clicks left cover the other runs and the play.
- * Its worth: the 2 Corp cards it trashes (rezzed ice at its rez cost and the install to replace it, other
- * cards as the Runner prices them), less the cheapest Runner card the Corp trashes back.
- */
-export function chainReactionBonus(state: GameState, serverId: string): number {
-  // The card comparison stays: the worth below is the card's own procedure (R-B/B5); its servers are its entry's
-  const card = state.runner.grip.find(c => c.cardCode === CHAIN_REACTION);
-  const centrals = runFactsOf(card?.cardCode)?.playsAfterSuccessfulRuns ?? [];
-  if (!card || !centrals.includes(serverId)) return 0;
-  const needed = centrals.filter(id => !state.runsThisTurn.some(r => r.server === id && r.successful));
-  if (!needed.includes(serverId) || state.runner.clicks < needed.length + 1 || state.runner.credits < 1) return 0;
-  const installed = Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]);
-  const worth = installed
-    // Rezzed ice: the Corp pays its rez cost, a click and an install again to replace it
-    .map(c => (!c.isRezzed ? 1.5 : cardDef(c).type_code === 'ice' ? (cardDef(c).cost ?? 0) + 2 : corpCardValue(c, state, 'runner', true)))
-    .sort((a, b) => b - a);
-  const mine = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].map(c => cardDef(c).cost ?? 0);
-  const value = (worth[0] ?? 0) + (worth[1] ?? 0) - (mine.length ? Math.min(...mine) + 0.5 : 0) - 1;
-  return value > 0 ? value / needed.length : 0;
 }
 
 /** Rezzed ice the Runner gets through for this much or less is worth trashing to make room. */

@@ -232,6 +232,8 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // V1-5 (arm Ab) re-recorded 48: installed ice and open root cards out of the central agenda count
   // R-D 2a re-recorded 8 (bug-report-2-turn17, humanoid-resources-idle): an unseen Méliès City Luxury Line with no click
   // left at the access steals nothing (R-154, rules 1.16.10b)
+  // R-D 2b (R-209, 10.3.1c) re-recorded 19, each on a board whose Runner's unseen pool holds a code whose steal wins: the
+  // winning steal at the game's worth (stealWinWorth), not the point clock's steps past 7
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);

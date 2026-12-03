@@ -55,7 +55,8 @@ export function fireTrigger(state: GameState, event: TriggerEvent, extra: CardIn
   countFirsts(state, event);
   const seen = new Set<string>();
   // The run event whose run is in progress reacts to that run's events (S-Dobrado, Window of Opportunity)
-  const runEvents = runEventCards(state);
+  // A run's delayed conditional abilities react although their source left play (Alarm Clock; rules 9.6.13, 9.10.1)
+  const runEvents = [...runEventCards(state), ...delayedRunSources(state, event.type)];
   const cards = [...activeCards(state), ...extra, ...runEvents].filter(c => !seen.has(c.instanceId) && seen.add(c.instanceId));
   const forced = new Set([...extra, ...runEvents].map(c => c.instanceId));
   const active = state.activePlayer;
@@ -164,6 +165,17 @@ export function runEventCards(state: GameState): CardInstance[] {
   return run.runEffects.flatMap(r => {
     const card = findCardAnywhere(state, r.instanceId);
     return card && cardDef(card).type_code === 'event' ? [card] : [];
+  });
+}
+
+/** The run's effect sources whose delayed conditional ability reacts to this event, wherever the card is now. */
+function delayedRunSources(state: GameState, type: TriggerEvent['type']): CardInstance[] {
+  const run = state.activeRun;
+  if (!run || run.accessOnly) return [];
+  return run.runEffects.flatMap(r => {
+    if (!getCardScript(r.cardCode)?.delayedRunTriggers?.includes(type as never)) return [];
+    const card = findCardAnywhere(state, r.instanceId);
+    return card ? [card] : [];
   });
 }
 
