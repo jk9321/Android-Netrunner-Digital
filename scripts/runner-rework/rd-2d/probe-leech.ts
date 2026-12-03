@@ -7,6 +7,7 @@
  *   ARGS="N=4" npx vite-node scripts/runner-rework/rd-2d/probe-leech.ts
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { writeFileSync } from 'node:fs';
 import { cardDef, createInitialGameState, type GameState } from '../../../src/core';
 import { createAgent, GameRunner } from '../../../src/ai';
 import { deckGameSetup } from '../../../src/data/decks';
@@ -17,10 +18,13 @@ readArgs();
 const N = Number(process.env.N ?? 4);
 const SKIP = Number(process.env.SKIP ?? 0);
 const MAX_STEPS = Number(process.env.MAX_STEPS ?? 4000);
+/** DUMP=<dir>: each encounter board with Leech holding counters whose next steps paid a boost is saved there. */
+const DUMP = process.env.DUMP;
 const leechDecks = new Set(ALL_DECKS.filter((d: any) => d.side === 'runner' && d.cards?.Leech).map((d: any) => d.name));
+const ONLY = (process.env.DEALS ?? '').split(',').filter(Boolean).map(Number);
 const deals = dealsOf(['batch'], [])
   .map(x => x.d)
-  .filter(d => leechDecks.has(d.runnerDeck))
+  .filter(d => leechDecks.has(d.runnerDeck) && (!ONLY.length || ONLY.includes(d.seed)))
   .slice(SKIP, SKIP + N);
 const leechOf = (s: GameState) => s.runner.rig.programs.find(c => cardDef(c).title === 'Leech');
 for (const d of deals) {
@@ -49,7 +53,10 @@ for (const d of deals) {
     const added = ((g.state as any).log as any[]).slice(before).map(e => String(e.message ?? e.text ?? e));
     if (n > 0 && s.activeRun?.encounter) {
       for (const x of added) {
-        if (/strength \(now/.test(x)) boostWith.push(`T${s.turnNumber} ${x.slice(0, 80)}`);
+        if (/strength \(now/.test(x)) {
+          boostWith.push(`T${s.turnNumber} ${x.slice(0, 80)}`);
+          if (DUMP) writeFileSync(`${DUMP}/leech-${d.seed}-T${s.turnNumber}-${i}.json`, JSON.stringify(s));
+        }
         if (/run was ended|ends the run|End the run/i.test(x)) endWith.push(`T${s.turnNumber} ${x.slice(0, 80)}`);
       }
     }
