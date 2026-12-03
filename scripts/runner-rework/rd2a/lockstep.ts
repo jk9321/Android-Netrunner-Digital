@@ -10,9 +10,10 @@
  * the playing agent's fields, in a seeded order per board. The tip tree counts what fired while it answered (runs.ts
  * accessFires, on only here): `trash` (accessTrash or the no-purse trash priced a trash), `tax` (accessSteal met an
  * additional cost to steal: Magistrate Revontulet's, Méliès City Luxury Line's, an unseen pool's), `noSteal` (a walk end
- * that cannot steal priced through serverValue), `answer` (accessAnswer answered an access prompt). A moved pick is
- * tagged, first that applies:
- *   Runner: 'noSteal', 'tax', 'trash' (an access_trash prompt open, or a trash fired), 'rider' (a card with a
+ * that cannot steal priced through serverValue), `answer` (accessAnswer answered an access prompt), `unseen` (a winning
+ * steal through accessSteal: R-D 2b's win folded into the owner, the rebased tip). A moved pick is tagged, first that
+ * applies:
+ *   Runner: 'noSteal', 'unseen', 'tax', 'trash' (an access_trash prompt open, or a trash fired), 'rider' (a card with a
  *           runner_trashed_corp_card trigger active: René Arcemont, Aggressive Trendsetting, Epiphany Analytica,
  *           Solidarity Badge, Cacophony; red team M3), 'sameTurn' (a tagged board earlier this turn), else 'other';
  *   Corp (co-read K1): 'corpRezLine' (a rez answer at an approach window, or a Corp answer during a run, with a fire),
@@ -194,7 +195,7 @@ async function main() {
         const t = T[n];
         t.clear();
         // The tip's fires during this answer only (accessFires: counted while on)
-        if (n === 'tip') Object.assign(tipFires, { on: true, trash: 0, tax: 0, noSteal: 0, answer: 0 });
+        if (n === 'tip') Object.assign(tipFires, { on: true, trash: 0, tax: 0, noSteal: 0, answer: 0, unseen: 0 });
         const agent = copyFields(fields, t.createAgent(side, 'normal'));
         const s2 = structuredClone(s);
         const t0 = performance.now();
@@ -232,7 +233,7 @@ async function main() {
         const inRun = !!s.activeRun || (how === 'window' && (s.priority?.step === 'approach_ice' || s.priority?.step === 'approach_server'));
         const cls =
           side === 'runner'
-            ? fired.includes('noSteal') ? 'noSteal' : fired.includes('tax') ? 'tax' : fired.length || p?.kind === 'access_trash' ? 'trash' : riderOf(core, s)
+            ? fired.includes('noSteal') ? 'noSteal' : fired.includes('unseen') ? 'unseen' : fired.includes('tax') ? 'tax' : fired.length || p?.kind === 'access_trash' ? 'trash' : riderOf(core, s)
             : fired.length ? (inRun ? 'corpRezLine' : 'corpReply') : '';
         if (cls) {
           classBoards[cls] = (classBoards[cls] ?? 0) + 1;

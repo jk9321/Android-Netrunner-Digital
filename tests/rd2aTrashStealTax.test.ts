@@ -134,6 +134,15 @@ describe('accessSteal: only a steal with an additional cost can be declined (1.1
     expect(r.after).toBe(p);
   });
 
+  // R-D 2b folded in: a steal that wins ends the game at the checkpoint (rule 10.3.1c) before its 'when stolen' damage
+  // resolves (10.3.1a), and its additional cost buys the game, so it is priced 0 where it can be paid (1.16.10b)
+  it('a winning steal: no damage, its payable cost at no price; an unpayable one is still declined', () => {
+    const { s, card } = fujii(true);
+    const agenda = s.corp.servers['remote-1'].root.find(c => c.instanceId === card)!;
+    expect(inDecision(s, 'runner', () => accessSteal(s, 'remote-1', agenda, 5, 50, purse(4, 2), true)).net).toBe(5);
+    expect(inDecision(s, 'runner', () => accessSteal(s, 'remote-1', agenda, 5, 50, purse(2, 2), true)).net).toBe(0);
+  });
+
   it('R-155: a declined steal leaves the purse for a trash in the same root (Fujii under Magistrate, then Regolith)', () => {
     const { s } = fujii(true);
     installCorpForTest(s, REGOLITH, 'remote-1', true);
@@ -252,6 +261,16 @@ describe('the steal-cost prompt reads accessSteal (1.16.10a-b)', () => {
     const s = atSteal(5, true);
     expect(stealPrompt(s)).toBe(true);
     expect(answer(s).choice).toEqual({ kind: 'effect_choice', optionId: 'no' });
+  });
+  it('twin at 4 points: the steal reaches 7 and wins before the damage (10.3.1a, c), so it pays', () => {
+    const s0 = bare(5, 2);
+    s0.runner.score = 4;
+    installCorpForTest(s0, MAGISTRATE, 'remote-2', true);
+    installCorpForTest(s0, FUJII, 'remote-1');
+    s0.runner.stack.unshift(...s0.runner.grip.splice(1));
+    const s = runTo(s0, 'remote-1', stealPrompt);
+    expect(stealPrompt(s)).toBe(true);
+    expect(answer(s).choice).toEqual({ kind: 'effect_choice', optionId: 'steal' });
   });
 });
 
