@@ -27,7 +27,7 @@ import { actingSide } from './synergy';
 import { CARDS, breachAccessOf } from './cards';
 import { counterWorth, countersWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
-import type { BoardWhen, FirstIceBypass, IceFits, TollFacts, UseCost } from './cards/types';
+import type { BoardWhen, FirstIceBypass, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
 import { serverApproachTolls } from './walk/tolls';
 import { isStealthCard } from './walk/runCredits';
 
@@ -1915,8 +1915,10 @@ export interface RunOptions {
   successCredits?: number;
   /** Aircheck: only the run's own credits can be spent, not the pool. */
   poolLocked?: boolean;
-  /** Eru, Beatriz, Maintenance Access: a successful run breaches this server instead (with extraAccesses there). */
+  /** Eru, Beatriz: a successful run breaches this server instead (with extraAccesses there). */
   breachAs?: string;
+  /** R-211: the run card's redirect at the approach (its entry's runFacts.redirect, runEventOptions; the walk's redirect node). */
+  redirect?: RedirectFacts;
   /** S-Dobrado: the first ice encountered is bypassed (plan.bypass). */
   bypassFirst?: boolean;
   /** Alarm Clock's run under way (bypassesAhead, from the run's effects): the first ice encountered can be bypassed for 2 clicks (plan.bypass). Never planned (R-D 3a c4). */

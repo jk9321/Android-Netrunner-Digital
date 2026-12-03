@@ -172,7 +172,8 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   // The grip: damage takes cards (which ones is chance; the playout keeps the first ones), a bounce adds the card back
   const grip = [...r.grip.slice(0, Math.max(0, r.grip.length - e.damage - e.discard)), ...rig.filter(c => back.has(c.instanceId))];
   // The run's record: a run begun on `onto` has its entry (the engine's, at initiation); a plain run's is added
-  const record = { server, successful: e.kind === 'breach' };
+  // R-211 (R-D 2c-2): a redirected run's record names the server it changed to (the engine's approachServer does the same)
+  const record = { server: e.dest ?? server, successful: e.kind === 'breach' };
   const runs = onto.activeRun ? [...onto.runsThisTurn.slice(0, -1), record] : [...onto.runsThisTurn, record];
   // The clicks: the run's own (taken on `onto` if begun there) and those the line spent after it (from the run's start clicks)
   const clicks = onto.runner.clicks - (onto.activeRun ? 0 : 1) - (a.startClicks - e.clicks);

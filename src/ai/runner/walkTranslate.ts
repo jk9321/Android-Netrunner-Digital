@@ -372,7 +372,7 @@ export function translate(state: GameState, legal: GameAction[], at: LineAt): Tr
     // of the ice passed, or trashed, are behind)
     const sv = state.corp.servers[run.server];
     const inward = new Set((sv?.ice ?? []).slice(0, run.icePosition ?? 0).map(c => c.instanceId));
-    const s = at.line.find(x => x.kind === 'jack' || (x.kind !== 'trashForCost' && x.kind !== 'corp' && (inward.has(x.ice) || x.ice.startsWith(`${run.server}^`))));
+    const s = at.line.find(x => x.kind === 'jack' || (x.kind !== 'trashForCost' && x.kind !== 'corp' && x.kind !== 'redirect' && (inward.has(x.ice) || x.ice.startsWith(`${run.server}^`))));
     const jack = s?.kind === 'jack' && legal.find(a => a.type === 'JACK_OUT');
     if (jack) return { action: jack, step: s };
   }

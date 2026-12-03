@@ -45,7 +45,8 @@ describe("R-D 2c c2: the run card's cost is on the board, once", () => {
       expect(runEventOptions(code, s).successBonus ?? 0, code).toBe(0);
     }
     // what each keeps: the breach facts
-    expect(runEventOptions(MAINTENANCE_ACCESS, s).breachAs).toBe("hq");
+    // R-D 2c-2 (R-211): Maintenance Access's is a redirect at Archives' approach, the walk's node (no breachAs)
+    expect(runEventOptions(MAINTENANCE_ACCESS, s).redirect).toEqual({ at: "archives", to: ["hq"], forced: true });
     expect(runEventOptions("34007", s).breachAs).toBe("rd");
     expect(runEventOptions("34028", s)).toMatchObject({ breachAs: "rd", extraAccesses: 1 });
   });
@@ -62,7 +63,8 @@ describe("R-D 2c c2: the run card's cost is on the board, once", () => {
         expect(after.runner.clicks).toBe(clicks - 2);
         const pv = paidBoard(s, after);
         expect(pv.runner.clicks).toBe(clicks - 1);
-        // the row is the walk on that board: the same as a plain Archives run breaching HQ asked there
+        // the row is the walk on that board: the same as a plain Archives run breaching HQ asked there (no toll in either
+        // root; R-D 2c-2: the redirect's node takes HQ's tolls, tests/rd2c2Redirect.test.ts)
         const o = { memory: new Map<string, string>(), wary: tuning.wary };
         const r = runRow(pv, "archives", { ...runEventOptions(MAINTENANCE_ACCESS, s), ...o });
         const plain = runRow(pv, "archives", { ...o, breachAs: "hq" });

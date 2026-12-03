@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { activePrompt, ALL_CARDS, cardDef, createCardInstance, executeAction, GameState, getLegalActions } from '../src/core';
 import { accessWorth } from '../src/ai/effectValues';
-import { answerPrompt, meliesSide } from '../src/ai/prompts';
+import { answerPrompt, meliesSide, runEventOptions } from '../src/ai/prompts';
 import { bestBreakPlan, runBudget, tagCost } from '../src/ai/runs';
 import { runRank } from './helpers/pricing';
 import { perfectRecallTarget } from '../src/ai/corp/rez';
@@ -54,22 +54,40 @@ describe('AI with Vantage Point cards', () => {
     expect(plan?.credits).toBe(4); // 2 lowers and 2 breaks
   });
 
-  // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; this pin now reads the ranking's walk price,
-  // tests/helpers/pricing.ts runRank): the walk does not price Baker's redirect ("When you would approach Archives, you may
-  // pay 1 credit to instead change the attacked server to HQ or R&D"; walk/tolls.ts says so). Known-failing, tracker R-211
-  // (a walk fact at the Archives approach, R-D 2c); the dead `baker` run option went in R-D 3a c1. Fails on its assertion:
-  // Archives (empty, no ice) is read as worth nothing beside HQ's run, with Baker and a stealth credit to redirect there
-  it.fails('Baker: a run on Archives is worth about the run on HQ, with a stealth credit to redirect (R-211)', () => {
+  // R-D 2c-2 (R-211; brief rd-2c2-redirect.md rev 1, red team S3). Baker: "Once per turn -> [click]: Run Archives. When
+  // you would approach Archives (after passing all ice), you may pay 1 credit to instead change the attacked server to HQ
+  // or R&D and approach that server. Spend credits only from stealth cards to pay this cost." The redirect is the
+  // ability's run's (its RunFacts.redirect, copied by runEventOptions; the walk's node Traversal.arrive): a basic
+  // Archives run ignores Baker. Each pin is its own (rules 6.9.4d-g: the attacked server changes, the new one is
+  // approached and breached).
+  const bakerBoard = (stealth: number): GameState => {
     let s = newGame();
     startRunnerTurn(s);
     s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     const baker = createCardInstance(s, V.baker);
     baker.isRezzed = true;
     s.runner.rig.programs.push(baker);
-    methuselah(s, 1);
+    if (stealth) methuselah(s, stealth);
+    return s;
+  };
+
+  it("Baker's ability run on Archives is priced about HQ's run, with a stealth credit to redirect (R-211)", () => {
+    const s = bakerBoard(1);
     const hq = runRank(s, 'hq');
     expect(hq).toBeGreaterThan(0);
-    expect(runRank(s, 'archives')).toBeGreaterThan(hq - 1.5);
+    const ability = runRank(s, 'archives', runEventOptions(V.baker, s));
+    // HQ's run less the stealth credit the redirect spends (or R&D's, if better): within a credit's worth or so
+    expect(ability).toBeGreaterThan(hq - 1.5);
+  });
+
+  it('Baker: a basic Archives run ignores Baker (no redirect), and the ability with no stealth credit stays on Archives', () => {
+    const s = bakerBoard(1);
+    const basic = runRank(s, 'archives');
+    // the basic run carries no redirect: it is the empty Archives' run, well short of HQ's
+    expect(basic).toBeLessThan(runRank(s, 'hq') - 1.5);
+    // no stealth credit: the ability's run cannot pay the redirect, so it is the basic run's price
+    const dry = bakerBoard(0);
+    expect(runRank(dry, 'archives', runEventOptions(V.baker, dry))).toBe(runRank(dry, 'archives'));
   });
 
   it('Ansel 2.0: spends its 2 clicks on the two worst subroutines together', () => {

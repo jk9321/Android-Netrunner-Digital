@@ -218,10 +218,9 @@ export const ELEVATION: Record<string, CardAI> = {
   '35016': {
     archivesPayoff: true, // Maintenance Access: run Archives, then approach HQ
     synergy: { gives: { runs: 1, hq: 1 } },
-    // Archives' ice, then HQ is breached instead; the extra click it costs is on the paid board (R-D 2c c2, R-189: rule 1.16.10)
-    run: (): RunOptions => {
-      return { breachAs: 'hq' };
-    },
+    // Archives' ice, then HQ is approached instead (its tolls, its breach: R-211, R-D 2c-2); the extra click it costs is on
+    // the paid board (R-D 2c c2, R-189: rule 1.16.10)
+    runFacts: { redirect: { at: 'archives', to: ['hq'], forced: true } },
   },
   // Transfer of Wealth
   '35017': {

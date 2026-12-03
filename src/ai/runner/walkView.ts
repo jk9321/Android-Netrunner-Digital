@@ -26,7 +26,7 @@ import type { RunOptions } from '../runs';
 import { runFirstIceUses } from '../runs';
 import { searchIce } from '../walk/traversal';
 import { corpCanRez } from './walkWorth';
-import type { SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkIce, WalkState } from '../walk/traversal';
+import type { SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkIce, WalkRedirect, WalkState } from '../walk/traversal';
 
 /** Where the question starts: the run's start (planning, 6.9.1), or the live run's position (S6): at an ice, in a Movement
  * Phase, or at the server with its approach under way (6.9.4e-g, past the jack-out window: no jack-out, F2); or a run
@@ -168,6 +168,24 @@ export function beginCard(state: GameState): string | undefined {
   return CARDS[open.source.cardCode]?.holdFacts?.firstRunTrashForCost ? open.source.instanceId : undefined;
 }
 
+/**
+ * R-211 (R-D 2c-2): the run's redirect at `server`'s approach (RunOptions.redirect, the card's RunFacts.redirect), as the
+ * walk's node reads it (Traversal.arrive), or undefined. Planning: the card's run on its server (Baker's ability run, a
+ * Maintenance Access run; a basic run carries no redirect: Baker's text is its ability's run only). Under way: while the
+ * redirect is still ahead, the engine's flag not yet spent (approachServer). Each destination with its approach tolls.
+ */
+function redirectOf(state: GameState, server: string, options: RunOptions, planning: boolean): WalkRedirect | undefined {
+  const r = options.redirect;
+  if (!r || r.at !== server) return undefined;
+  const run = state.activeRun;
+  if (!planning && (!run || run.serverApproached || (runFlagOf(run, RunFlag.redirectToHq) <= 0 && runFlagOf(run, RunFlag.bakerRedirect) <= 0))) return undefined;
+  const to = r.to.filter(d => state.corp.servers[d]).map(d => {
+    const tolls = gathering.serverTolls(state, d, false);
+    return { server: d, ...(tolls.length ? { approach: tolls } : {}) };
+  });
+  return to.length ? { forced: r.forced, stealth: r.stealth ?? 0, to } : undefined;
+}
+
 /** The Runner's question on `server`, gathered from the Runner's view (`state`: its dealt view), or why it is not asked. */
 export function gatherRun(state: GameState, server: string, options: RunOptions = {}): RunnerQuestion | Refusal {
   const sv = state.corp.servers[server];
@@ -213,7 +231,8 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   // the card's entry gives, cards/systemGateway.ts 30012) (V8 rev 1, red team S5)
   const tax = planning ? (options.rezTax ?? 0) : 0;
   const asMet = (w: WalkIce, i: number): SearchIce => searchIce({ ...w, ...(fits ? { fits: fits[i] } : {}), ...(w.rezzed ? {} : { corpMay: true, rezCost: w.rezCost + tax }) });
-  const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? asMet(w, i) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}) };
+  const redirect = redirectOf(state, server, options, planning);
+  const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? asMet(w, i) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}), ...(redirect ? { redirect } : {}) };
   const run = state.activeRun;
   const locked = planning ? !!options.poolLocked : runFlagOf(run, RunFlag.poolLocked) > 0;
   const clicks = planning ? Math.max(0, state.runner.clicks - 1) : state.runner.clicks;
