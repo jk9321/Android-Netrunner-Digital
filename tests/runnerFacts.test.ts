@@ -427,6 +427,12 @@ describe("the facts read from the card entries (R-A A-move)", () => {
       next: { when: { threatAtLeast: 4 }, clicks: 1 },
     });
     expect(f("34078")?.firstIce).toEqual({ option: "alarmClock", clicks: 2 });
+    // R-D 2d (R-33a): "When your turn begins, you may run HQ" (5.7.1d); the only card with a turn-start run, and it
+    // carries a first-ice use for that run (corp/hold.ts turnStartOf reads the two together)
+    expect(CARDS["34078"].holdFacts?.turnStartRun).toEqual({ server: "hq" });
+    const turnStart = Object.entries(CARDS).filter(([, e]) => e.holdFacts?.turnStartRun).map(([code]) => code);
+    expect(turnStart).toEqual(["34078"]);
+    for (const code of turnStart) expect(CARDS[code].runFacts?.firstIce, code).toBeDefined();
     expect(f("35061")?.hostileNotTrap).toBe(true);
     expect(f("34081")?.bypass).toEqual([
       {

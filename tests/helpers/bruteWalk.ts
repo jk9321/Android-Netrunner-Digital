@@ -93,7 +93,25 @@ export function bruteWith(factsOf: FactsOf) {
       return this.approach(ws, 0, pos);
     }
 
-    beforeRun(ws: S, j: number): boolean {
+    /** R-33a (R-D 2d item 1): the first target is the server of the board's turn-start run (Alarm Clock's HQ). */
+    get startsTurn(): boolean {
+      const t = (this.walk['board'] as WalkBoard).turnStart;
+      return !!t && this.targets[0]?.server === t.server;
+    }
+
+    /**
+     * R-33a, forward: the turn begins with the turn-start run (5.7.1d), before any action (5.7.1f): no click spent, the
+     * pool what the Runner has as the turn begins (the caller's: its credits and the turn-start payments), the clicks'
+     * earnings `later` put in the pool as the next action comes (beforeRun), the run's first-ice uses the board's turnStart.
+     */
+    turnStart(ws: S, later: number): boolean {
+      if (!this.startsTurn || ws.clicks < this.targets.length - 1) return false;
+      return this.approach(this.begin({ ...ws, spike: false, usedRun: [], enc: 0, fund: this.state.corp.badPublicity + ws.bp, startRun: true, owed: later }), 0, this.targets[0].ice.length - 1);
+    }
+
+    beforeRun(ws0: S, j: number): boolean {
+      // R-33a: the earnings come to the pool once the turn-start run is over
+      const ws: S = ws0.owed || ws0.startRun ? { ...ws0, pool: ws0.pool + (ws0.owed ?? 0), owed: 0, startRun: false } : ws0;
       const runs = this.targets.length - j;
       if (ws.clicks < runs) return false;
       if (this.approach(this.begin({ ...ws, clicks: ws.clicks - 1, spike: false, usedRun: [], enc: 0, fund: this.state.corp.badPublicity + ws.bp }), j, this.targets[j].ice.length - 1)) return true;
@@ -173,7 +191,8 @@ export function bruteWith(factsOf: FactsOf) {
      */
     private encounter(ws0: S, ice: WalkIce, next: Next, end: Next): boolean {
       const board = this.walk['board'] as WalkBoard;
-      const f = board.firstIce;
+      // R-33a: the turn-start run's first-ice uses on that run only, else the run under way's
+      const f = ws0.startRun ? board.turnStart : board.firstIce;
       const ws = f && !ice.broken ? { ...ws0, enc: Math.min(ws0.enc + 1, f.cap) } : ws0;
       const types = this.walk['typesOf'](ice, ws);
       if (board.bypass && !ice.begun) {
