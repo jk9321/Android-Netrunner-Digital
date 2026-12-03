@@ -1,6 +1,6 @@
 import type { CardInstance, GameState } from '../../core';
 import { counters } from '../../core/engine/cardEffects';
-import { runClick, type RunOptions } from '../runs';
+import { NOTHING, runClick, type RunOptions } from '../runs';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
 import { rezzedOn } from './walkWorth';
@@ -88,8 +88,6 @@ export function rankRunRows(state: GameState, asks: RunAsk[]): RunRow[] {
     return !Number.isFinite(r.worth) || r.worth + click <= NOTHING ? { worth: -Infinity, clicks: 0, n: 0 } : r;
   });
 }
-/** A run's worth at most this over the click's price is no gain (rounding in the walk's sums). */
-const NOTHING = 1e-9;
 
 /**
  * Reader 6 (Tāo Salonga's swap, brief 4.3 reader 6): what the Runner pays to get into `server`, read from reader 1's line:

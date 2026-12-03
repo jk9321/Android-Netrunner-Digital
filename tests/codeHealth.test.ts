@@ -1370,17 +1370,34 @@ describe('AI code health (audit guards)', () => {
   // board.ts, the one owner of the scoring remote; mainRemote deleted): corp/ 3,413 (- 13), src/ai 20,922
   // Then + 12 (ai-runner-r204, R-204: walkWorth.ts successRiders read on every successful end, a noBreach or noSteal
   // end's too, and runRestWorth's 'none' line in runs.ts): 20,934
+  // Then + 56 (ai-runner-rd-3a c1+c2, R-206 and R-210: taoWeights split from taoSwap so the floor is testable, + 8, the
+  // dead RunOptions.shred/.baker fields - 4; walk/hosts.ts rigHostsOf + 31, the traversal's `taken` helper and its
+  // WalkBoard.rigHosts field (rule 1.13.13: a trashed host takes its hosted cards) + 17, walkView + 4): walk 1,265, src/ai 20,990
+  // Then c2b (Corp co-read C1): the rigHosts fact moved from walkView (- 4) into the shared gathering, corp/hold.ts
+  // walkBoard (+ 4), so the Corp's hold reads it too: corp/ 3,417, src/ai unchanged
+  // Then + 41 (ai-runner-rd-3a c3, R-174: the walk asked live at a card-begun run's run-begin prompt, walkView.ts the
+  // `begin` entry and beginCard + 19, inRun.ts walkPromptStep asks and holds + 9, runLine.ts derezToCome + 7, a rig card's
+  // first-ice use gone with the card (9.1.7): runs.ts + 1, corp/hold.ts firstIceOf + 4, traversal + 1): walk 1,266,
+  // corp/ 3,421, src/ai 21,031
+  // Then + 1 (ai-runner-rd-3a c4, R-171: scoreOutcome's run an answer begins + 8, the Alarm Clock entry's own answer
+  // (A6) - 6, plannedFirstIce's clock branch - 1): 21,032
+  // Then + 27 (ai-runner-rd-3a c5, R-180: Shred's first end as a walk fact, traversal.ts + 20 (WalkBoard.firstEnd,
+  // WalkState.endUsed, ended's Corp choice with the run going on, the memo key, a later run not Shred's), walkView + 4,
+  // runs.ts + 2, elevation.ts + 1): walk 1,286, src/ai 21,059
+  // Then + 5 (ai-runner-rd-3a c5-corp, Corp co-read C2: the run under way's Shred fact moved into the shared gathering,
+  // corp/hold.ts walkBoard + 5, walkView - 1; the traversal's always-ending cut not taken on an unused first end + 1):
+  // walk 1,287, corp/ 3,426, src/ai 21,064
   // Then + 107 (ai-runner-rd-2a, R-D 2a commits 1-2: accessSteal and unseenSteal, the steal's one owner, replacing stealNet,
-  // taxedSteal and the `taxed` closure; accessAnswer, the access decision on the walk's owners; accessPurse and its port): 21,041
+  // taxedSteal and the `taxed` closure; accessAnswer, the access decision on the walk's owners; accessPurse and its port): 21,171
   // Then + 19 (ai-runner-rd-2a commit 3: BreachRest.noSteal, an end that cannot steal or trash priced by what the access
-  // does, replacing endParts' riders-only noSteal branch): 21,060
-  // Then + 9 (ai-runner-rd-2a: accessFires, the lockstep's counters of what fired in one decision, on only in its script): 21,069
-  // Then + 6 (ai-runner-rd-2a, bar 1's time read: unseenSteal reads the board's steal cost once, not per pool agenda): 21,075
-  it('keeps src/ai/corp at or under 3,413 lines, src/ai/walk at or under 1,217 and src/ai at or under 21,075 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-runner-cp2-f1-traps, ai-f146-hold-speed, ai-untangle-umirror, ai-runner-rc2-part1, ai-runner-rc2-part2a, ai-untangle-u5-v1, ai-runner-rc2-part3, ai-corp-f158-redirect-rez, ai-untangle-u8-entries, ai-runner-rc2-part4b, ai-corp-f171a-stopper-cost, ai-untangle-u7b, ai-untangle-u9-f139, ai-runner-r204, ai-runner-rd-2a)', () => {
+  // does, replacing endParts' riders-only noSteal branch): 21,190
+  // Then + 9 (ai-runner-rd-2a: accessFires, the lockstep's counters of what fired in one decision, on only in its script): 21,199
+  // Then + 6 (ai-runner-rd-2a, bar 1's time read: unseenSteal reads the board's steal cost once, not per pool agenda): 21,205
+  it('keeps src/ai/corp at or under 3,426 lines, src/ai/walk at or under 1,287 and src/ai at or under 21,205 (Stage C hand-off, ai-corp-honest-order, ai-value-time, ai-playout-lines, ai-honest-runner-view, ai-honest-corp-decision, ai-value-owners, ai-corp-rd-memory, ai-value-b1, ai-value-b2, ai-hold-reentry, ai-value-b3, ai-tag-loss-time, ai-value-b6, ai-threat-delete, ai-breaker-guard-key, ai-tag-loss-bp, ai-hold-facts, ai-hold-walk, ai-flood-bound, ai-hold-retry, ai-winnow-reach, ai-hold-stealth, ai-rez-keep, ai-runner-money, ai-run-answers, ai-hold-audit-fixes, ai-rez-set, ai-hold-inputs, ai-rez-fixes, ai-placement-wiring, ai-foaf-click-money, ai-runner-facts, ai-runner-core, ai-runner-run, ai-runner-trash-owner, ai-runner-last-credits-fix, ai-runner-prompt-view, ai-cache-keys, ai-pricing-frames, ai-runner-hidden-zones, ai-b4a-knowledge-fix, ai-tag-clock-input, ai-punisher-field, ai-deck-arrivals, ai-value-b5-retime, ai-speed-pass, ai-runner-rb-fixes, ai-runner-w0, ai-x04b-legal-answers, ai-runner-w0b, ai-x04c-net-guards, ai-runner-s-subtext, ai-runner-w1, ai-runner-w2, ai-f136-dead-purge, ai-runner-v3, ai-runner-cp1-fixes, ai-runner-cp2-v8, ai-runner-cp2-speed, ai-untangle-u1c, ai-runner-cp2-r146, ai-untangle-u1d, ai-runner-cp2-i83, ai-untangle-u1w, ai-runner-cp2-f1-traps, ai-f146-hold-speed, ai-untangle-umirror, ai-runner-rc2-part1, ai-runner-rc2-part2a, ai-untangle-u5-v1, ai-runner-rc2-part3, ai-corp-f158-redirect-rez, ai-untangle-u8-entries, ai-runner-rc2-part4b, ai-corp-f171a-stopper-cost, ai-untangle-u7b, ai-untangle-u9-f139, ai-runner-r204, ai-runner-rd-3a, ai-runner-rd-2a)', () => {
     // One constant per cap, read by both checks (audit 2026-11-27 item 3: the slack check had kept an older number)
-    const CORP_CAP = 3413;
-    const WALK_CAP = 1217;
-    const AI_CAP = 21075;
+    const CORP_CAP = 3426;
+    const WALK_CAP = 1287;
+    const AI_CAP = 21205;
     const corp = aiFiles().filter(f => f.replace(/\\/g, '/').startsWith('corp/')).reduce((n, f) => n + lines(f), 0);
     expect(corp).toBeLessThanOrEqual(CORP_CAP);
     // The walk's own cap (R-C1 W1 commit 0, the Corp side's condition 3): a change there needs both coordinators' review

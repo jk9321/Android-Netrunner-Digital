@@ -316,7 +316,7 @@ export const tuning = {
      *   hqRepeat         I83 rev 1 F8: a same-turn HQ re-run is worth half per earlier run (runs.ts serverWorth), covering for a
      *                    re-run of a seen HQ with nothing new (sureCount does not price it); off: no discount
      *   mulliganRule     R-C1 CP2 O, A8: the Runner's mulligan by its own rule (prompts.ts mulligan); off: the answer chain decides
-     *   taoFloor         O: Tāo Salonga's swap weighs each server at least 0.3 (cards/systemGateway.ts taoSwap); off: no floor
+     *   taoFloor         O: Tāo Salonga's swap weighs each server at least 0.3 (cards/systemGateway.ts taoSwap); off: the 0 floor (R-206)
      *   fullShareShuffle O, A9: a full Read-Write Share is trashed to shuffle its 4 back (runnerAI.ts readWriteFullShuffle); off: ranked
      *   tag              R-C2 Part 3 F5: REMOVE_TAG's flat score (runnerAI.ts scoreMain; RUNNER_TERMS tagRemoval*), covering for
      *                    the clear's price on the tag clock (tracker F134: the clock's flat clear; F166: its regime A per-turn

@@ -934,10 +934,10 @@ export function bypassesAhead(state: GameState, inner: CardInstance[], encounter
  * Alarm Clock (the first encounter for 2 clicks, an option). `at`: the run's encounter count with that encounter counted
  * (the engine's RunFlag.encounters, bumped as each encounter begins).
  */
-export function runFirstIceUses(state: GameState): { at: number; clicks: number; forced: boolean }[] {
+export function runFirstIceUses(state: GameState): { at: number; clicks: number; forced: boolean; card?: string }[] {
   const run = state.activeRun;
   if (!plan().bypass || !run) return [];
-  const out: { at: number; clicks: number; forced: boolean }[] = [];
+  const out: { at: number; clicks: number; forced: boolean; card?: string }[] = [];
   const first = runFactsOf(run.eventCode)?.firstIce;
   if (first?.option === 'bypassFirst') {
     out.push({ at: 1, clicks: first.clicks, forced: true });
@@ -945,7 +945,8 @@ export function runFirstIceUses(state: GameState): { at: number; clicks: number;
   }
   for (const r of run.runEffects) {
     const f = runFactsOf(findRigCard(state, r.instanceId)?.cardCode)?.firstIce;
-    if (f?.option === 'alarmClock') out.push({ at: 1, clicks: f.clicks, forced: false });
+    // The use is the installed card's ability, gone with the card (9.1.7): `card`, its instance (R-D 3a c3)
+    if (f?.option === 'alarmClock') out.push({ at: 1, clicks: f.clicks, forced: false, card: r.instanceId });
   }
   return out;
 }
@@ -1742,6 +1743,9 @@ export function extraAccessWorth(state: GameState, serverId: string, memory?: Ru
   return serverValue(state, serverId, extra + 1, memory, wary) - serverValue(state, serverId, extra, memory, wary);
 }
 
+/** A run's worth at most this over the click's price is no gain (rounding in the walk's sums): reader 1's rule (runner/read.ts), and the run an answer begins (prompts.ts scoreOutcome, R-D 3a c4). */
+export const NOTHING = 1e-9;
+
 export interface RunOptions {
   bonusCredits?: number;
   extraAccesses?: number;
@@ -1757,18 +1761,16 @@ export interface RunOptions {
    * from Clean Getaway are worth more than 6, a rich one's less. With the flag off they count flat.
    */
   successCredits?: number;
-  /** Shred: the first "end the run" is prevented unless the Corp trashes cards from HQ. */
-  shred?: boolean;
   /** Aircheck: only the run's own credits can be spent, not the pool. */
   poolLocked?: boolean;
-  /** Baker: with a stealth credit, the run on Archives can approach HQ or R&D instead after its ice. */
-  baker?: boolean;
   /** Eru, Beatriz, Maintenance Access: a successful run breaches this server instead (with extraAccesses there). */
   breachAs?: string;
   /** S-Dobrado: the first ice encountered is bypassed (plan.bypass). */
   bypassFirst?: boolean;
-  /** Alarm Clock's run: the first ice encountered can be bypassed for 2 clicks (plan.bypass). */
+  /** Alarm Clock's run under way (bypassesAhead, from the run's effects): the first ice encountered can be bypassed for 2 clicks (plan.bypass). Never planned (R-D 3a c4). */
   alarmClock?: boolean;
+  /** Shred (R-180): the first time the Corp would end the run, it goes on unless the Corp trashes X cards from HQ (X: the server's root); the walk's WalkBoard.firstEnd. */
+  firstEndUnless?: 'hqTrashRoot';
   /** Window of Opportunity: a rezzed ice is derezzed as the run begins (plan.bypass). */
   derezOne?: boolean;
   /** Privileged Access, Burner: a successful run breaches nothing (its worth is successBonus). */

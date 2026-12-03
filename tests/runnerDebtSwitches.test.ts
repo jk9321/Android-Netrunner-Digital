@@ -4,7 +4,8 @@ import { HeuristicRunnerAI, createAgent } from '../src/ai';
 import { answerPrompt, simulate } from '../src/ai/prompts';
 import { digValue, evaluate } from '../src/ai/evaluate';
 import { CARDS } from '../src/ai/cards';
-import { taoSwap } from '../src/ai/cards/systemGateway';
+import { taoSwap, taoWeights } from '../src/ai/cards/systemGateway';
+import { serverValue } from '../src/ai/runs';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { planWith, tuning } from '../src/ai/synergy';
 import { answer, installCorpForTest, installIceForTest, installProgramForTest, newGame, newGameAtSetup, startRunnerTurn } from './helpers';
@@ -102,6 +103,26 @@ describe('R-C1 CP2 O rev 1c: the Runner debt switches', () => {
     const hq = installIceForTest(s, TITHE, 'hq', true);
     expect(taoSwap(structuredClone(s))).toEqual([archives, remote]);
     expect(off('taoFloor', () => taoSwap(structuredClone(s)))).toEqual([hq, remote]);
+  });
+
+  it('R-206: taoFloor off weighs a trap server 0, not its negative worth (a server is worth at least 0: the Runner need not run it)', () => {
+    // centralTraps.test.ts R-181 S2's board: Angelique rezzed in HQ's root at grip 1, the Corp able to pay her 2: HQ is
+    // worth less than nothing to run. Before R-206 the off path weighed it at that negative worth, so a swap making HQ
+    // harder read as a gain (-w x a negative saving)
+    const s = newGame();
+    s.id = 'r206-tao-trap';
+    startRunnerTurn(s);
+    s.runner.grip = [createCardInstance(s, '30063')];
+    s.corp.credits = 6;
+    const a = createCardInstance(s, '34063');
+    a.isRezzed = true;
+    a.faceUp = true;
+    s.corp.servers.hq.root.push(a);
+    installIceForTest(s, PALISADE, 'hq', true);
+    const hqWorth = asSide('runner', () => serverValue(structuredClone(s), 'hq', 0, undefined, tuning.wary));
+    expect(hqWorth).toBeLessThan(0);
+    expect(asSide('runner', () => off('taoFloor', () => taoWeights(structuredClone(s)).get('hq')))).toBe(0);
+    expect(asSide('runner', () => taoWeights(structuredClone(s)).get('hq'))).toBe(0.3);
   });
 
   it("mulliganRule off: the Runner's mulligan goes to the chain (A8); the Corp's keeps its rule", () => {
