@@ -114,8 +114,11 @@ describe('issue #59: a run priced past two bioroids by more clicks than are left
   // R-C1 W2 (coordinator's ruling 2, 2026-11-29): the root's other card is a Manegarm Skunkworks the Corp rezzes at the
   // approach. Unknown to the Runner, the walk cannot see its toll coming (an unknown root upgrade: V4, CP2, tracker R-38):
   // that board is a known failure. The twin is the same board with the Manegarm known (rezzed, so its toll is open)
-  const twin = (knownManegarm: boolean) => (s: GameState) => {
+  const twin = (knownManegarm: boolean, melies = false) => (s: GameState) => {
     s.runner.clicks += 2;
+    // R-D 2a (R-154, rules 1.16.10b): the Corp's three Méliès City Luxury Line (an additional click to steal) are Send a
+    // Message (3 points, no steal cost), so the twin keeps pinning the bioroids' clicks, not the steal's click
+    if (!melies) for (const c of [...s.corp.hq, ...s.corp.rd]) if (c.cardCode === '36026') c.cardCode = '30069';
     const asset = s.corp.servers['remote-1'].root.find(c => c.cardCode === '30071')!;
     asset.isRezzed = false;
     delete asset.runnerKnows;
@@ -134,6 +137,14 @@ describe('issue #59: a run priced past two bioroids by more clicks than are left
     expect(runs.length).toBeGreaterThan(0);
     expect(runs.some(r => r.breaks > 0 && r.ended === 'successful')).toBe(true);
     expect(runs.some(r => r.ended === 'jackedOut')).toBe(false);
+  });
+  // R-220 (R-D 2a, coordinator 2026-12-02): the twin with the Corp's Méliès City Luxury Line kept. Its click to steal is
+  // priced now (R-154), so the Runner keeps a click by letting Bumi 1.0's core damage fire (1 core damage priced near 1
+  // credit, against a click Manegarm turns into 5 credits), and LEO Construction's identity then ends the run at the
+  // approach. Passes when the Runner breaks Bumi's subroutine rather than take the core damage for a click
+  it.fails('#59 twin with the Méliès (R-220): the Runner does not take Bumi 1.0\'s core damage to keep a click', { timeout: 60_000 }, () => {
+    const runs = remoteRuns(59, 7, twin(true, true), true);
+    expect(runs.some(r => r.breaks >= 3)).toBe(true);
   });
   it.fails('#59 twin, the Manegarm unknown (V4, R-38): the Runner runs remote-1, breaks both bioroids and gets in', { timeout: 60_000 }, () => {
     const runs = remoteRuns(59, 7, twin(false));
