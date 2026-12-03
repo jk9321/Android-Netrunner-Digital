@@ -350,10 +350,11 @@ describe('F6, the run\'s riders are read from the run itself (exploit hunt 2; br
     const o = inDecision(s, 'runner', () => inRunOptions(s, memory, true));
     expect(o.extraAccesses).toBe(2);
     // R-D 2e: Event Horizon's own "[trash]: End the run" (36058, a run against this server) is the Corp's choice at the
-    // server now; Tailgate is a run event, so no rerun: the line pays the first subroutine and lets the second end the run.
+    // server now. R-D cp fix E: after its end the Runner runs HQ again as a plain new run (5.2.7f), a run event's run too.
     // F6's subject (the riders read from the run) is read without the Corp's stoppers
     const stopped = inDecision(s, 'runner', () => runLine(s, 'hq', o));
-    expect(stopped.reaches).toBe(false);
+    expect(stopped.end?.stop).toBeDefined();
+    expect([stopped.reaches, stopped.end?.reran]).toEqual([true, true]);
     const a = inDecision(s, 'runner', () => runLine(s, 'hq', { ...o, noStoppers: true }));
     expect(a.reaches).toBe(true);
     expect(a.line.filter(x => x.kind === 'unless').map(x => x.kind === 'unless' && x.answer)).toEqual(['pay', 'pay']);
