@@ -214,8 +214,9 @@ export interface EndParts {
  */
 export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): number {
   const p = endParts(state, q, options, outside, pool0, e, lost, breaches);
+  // Each part subtracted in beta's order, so a line with no win (k 1) prices bit for bit as before (the planner's ties)
   const k = 1 - p.win;
-  return p.breach - k * (p.money + p.clicks + p.damage + p.tags + p.counters + p.lostCards + p.labels + p.corpMoney) - p.outside;
+  return p.breach - k * p.money - k * p.clicks - k * p.damage - k * p.tags - k * p.counters - k * p.lostCards - k * p.labels - p.outside - k * p.corpMoney;
 }
 
 /**
