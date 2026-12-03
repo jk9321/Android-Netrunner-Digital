@@ -570,6 +570,11 @@ export interface PlanSpends {
   oncePerRun?: string;
   /** Credits that must come from stealth cards (Corsair's strength lowering). */
   stealthCredits?: number;
+  /**
+   * R-D 2d-2 (R-232): `n` counters of the lowering cards (`cards`, rig order, pooled) spent to lower the ice before the plan
+   * (Leech); only under PlanView.lowers. Apart from `counters` (the breaker's own).
+   */
+  lowers?: { cards: string[]; n: number };
 }
 
 /**
@@ -592,6 +597,31 @@ export function bestBreakPlan(state: GameState, ice: CardInstance, subCount: num
  */
 export interface PlanView {
   gripCards?: number;
+  /**
+   * R-D 2d-2 (R-232, red team S5 of 2d): the lowering cards (runFacts.lowerPerCounter: Leech) the asker lets a plan spend,
+   * by instance id in rig order, the counters they could spend together and the strength one counter takes off. Only the
+   * walk's askers pass it (hold.ts planFor, runner/walkTranslate.ts planOf): the walk carries the counters as quantities
+   * and the Runner's end board prices them at counterWorth (Corp co-read D3); bestBreakPlan passes none, so the live
+   * prices do not move. With it, each breaker's plans are also worked out at the ice lowered by k counters, k up to the
+   * counters and the breaker's shortfall, each variant kept unless another of the same breaker and kind dominates it.
+   */
+  lowers?: { cards: string[]; counters: number; strength: number };
+}
+
+/**
+ * R-D 2d-2: PlanView.lowers for a rig (in the walk's order: programs, hardware, resources) with each card's virus counters
+ * as the asker counts them (the walk's start, or the board as it stands): the cards whose entry has
+ * runFacts.lowerPerCounter, one strength (the first card's; Leech is the only one). Undefined with no such card.
+ */
+export function lowerView(rig: CardInstance[], virus: (c: CardInstance, i: number) => number): PlanView['lowers'] {
+  const cards = rig.flatMap((c, i) => {
+    const f = runFactsOf(c.cardCode)?.lowerPerCounter;
+    return f ? [{ c, i, strength: f.strength }] : [];
+  });
+  if (!cards.length) return undefined;
+  const strength = cards[0].strength;
+  const same = cards.filter(x => x.strength === strength);
+  return { cards: same.map(x => x.c.instanceId), counters: same.reduce((n, x) => n + virus(x.c, x.i), 0), strength };
 }
 
 /**
@@ -605,80 +635,117 @@ export function breakPlans(state: GameState, ice: CardInstance, subCount: number
   const types = iceSubtypes(ice, state);
   const iceStr = iceStrength(state, ice);
   const plans: { plan: BreakPlan; spends: PlanSpends }[] = [];
+  const low = view.lowers;
   for (const breaker of installedIcebreakers(state)) {
-    const script = breakerScript(breaker);
-    const strength = breakerStrength(state, breaker);
-    // The breaker's own ways (its entry's runFacts.breaker; R-A A-move): the branch order is part of the plan
-    const facts = runFactsOf(breaker.cardCode)?.breaker;
-    // Banner (no break ability): 2 credits and a barrier's subroutines can't end the run; only for barriers whose every subroutine just ends the run
-    if (facts?.noEndRun) {
-      if (strength >= iceStr && fitsIce(state, ice, facts.noEndRun.fits, types)) {
-        plans.push({ plan: { breaker, credits: facts.noEndRun.credits, value: 0, boostsNeeded: 0, breakByAbility: true }, spends: {} });
-      }
+    const base = plansAt(state, ice, breaker, types, iceStr, subCount, view);
+    const per = low && low.counters > 0 && low.strength > 0 ? low.strength : 0;
+    const most = per ? Math.min(low!.counters, Math.ceil((iceStr - breakerStrength(state, breaker)) / per)) : 0;
+    if (most <= 0) {
+      plans.push(...base);
       continue;
     }
-    // Lobisomem on a barrier: X credits and a power counter break X subroutines (rules: its second interface ability)
-    const byCounter = facts?.breakByCounter;
-    if (byCounter?.creditsPerSubroutine !== undefined && script && fitsIce(state, ice, byCounter.fits, types) && counters(breaker, byCounter.kind) > 0 && canBreakSubroutinesWith(ice, breaker)) {
-      const boosts = Math.max(0, Math.ceil((iceStr - strength) / Math.max(1, script.boostAmount(state, breaker))));
-      const credits = boostCredits(state, breaker, boosts) + subCount * byCounter.creditsPerSubroutine;
-      const value = 1; // the counter is worth about a credit (a price: B5's list, beside counterWorthOf)
-      plans.push({ plan: { breaker, credits, value, boostsNeeded: boosts, breakByAbility: true }, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: 1 } } });
-      continue;
+    // R-D 2d-2: the variants at the ice lowered by k counters, kept unless dominated within their kind (red team S1)
+    const all = base.map(p => ({ ...p, k: 0 }));
+    for (let k = 1; k <= most; k++) {
+      for (const p of plansAt(state, ice, breaker, types, iceStr - k * per, subCount, view)) all.push({ plan: p.plan, spends: { ...p.spends, lowers: { cards: low!.cards, n: k } }, k });
     }
-    if (!script || (script.breaks !== 'any' && !types.includes(script.breaks))) continue;
-    if (!canBreakSubroutinesWith(ice, breaker)) continue; // Semak-samun: fracters only
-    if (script.canInterface?.(state, breaker, ice)) continue; // Slap Vandal, Living Mural, Umbrella
-    // Slap Vandal: "Interface -> 1 credit: Break 1 subroutine on host ice. Use this ability only once per encounter." One
-    // subroutine is all it breaks; a plan for more is another breaker's (the Runner tanks the rest, iceCreditNeed BLOCKs)
-    if (facts?.breaksPerEncounter !== undefined && subCount > facts.breaksPerEncounter) continue;
-    if (byCounter && byCounter.creditsPerSubroutine === undefined) {
-      // Audrey v2: a virus counter breaks up to 2; a card from the grip is +3 strength
-      const uses = Math.ceil(subCount / script.breakMax);
-      // R-17: an entry with no per-card boost cannot raise its strength (no assertion: the plan is left out)
-      const perCard = facts?.boostPerGripCard?.strength;
-      const boosts = iceStr <= strength ? 0 : perCard ? Math.ceil((iceStr - strength) / perCard) : Infinity;
-      if (uses > counters(breaker, byCounter.kind) || boosts > (view.gripCards ?? state.runner.grip.length)) continue;
-      // Counters and discards, no credits
-      const value = uses * AUDREY_COUNTER + boosts * AUDREY_DISCARD;
-      plans.push({ plan: { breaker, credits: 0, value, boostsNeeded: boosts }, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: uses }, gripCards: boosts } });
-      continue;
-    }
-    const boostOnce = facts?.boostOnce;
-    if (boostOnce && strength < iceStr && meets(state, boostOnce.when) && onceFree(state, breaker, boostOnce.once)) {
-      // Pressure Spike at threat 4: +9 for 2 credits once a run (then on to its plain plan below: no continue)
-      const boosts = Math.ceil((iceStr - strength) / boostOnce.strength);
-      if (boosts === 1) {
-        const credits = boostOnce.credits + Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
-        plans.push({ plan: { breaker, credits, value: 0, boostsNeeded: 1, boostByAbility: true }, spends: { oncePerRun: onceFlag(boostOnce.once.flag, breaker) } });
-      }
-    }
-    const perCounter = facts?.boostPerCounter;
-    if (perCounter) {
-      // Hantu: boosts by spending hosted virus counters (+2 each), not credits
-      const boosts = Math.max(0, Math.ceil((iceStr - strength) / perCounter.strength));
-      if (boosts > counters(breaker, perCounter.kind)) continue;
-      // Its boosts spend virus counters (a counter about 1.5 credits' worth: a price, B5's list beside counterWorthOf), its breaks credits
-      const credits = Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
-      const value = boosts * 1.5;
-      plans.push({ plan: { breaker, credits, value, boostsNeeded: boosts, boostByAbility: true }, spends: { counters: { cardId: breaker.instanceId, kind: perCounter.kind, n: boosts } } });
-      continue;
-    }
-    if (facts?.lowerPerStealthCredit) {
-      // Corsair: -3 strength on the barrier per stealth credit (its own ability), then 1 credit a subroutine
-      const lowers = Math.max(0, Math.ceil((iceStr - strength) / facts.lowerPerStealthCredit.strength));
-      if (lowers > runStealthCredits(state)) continue;
-      const credits = lowers + Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
-      plans.push({ plan: { breaker, credits, value: 0, boostsNeeded: lowers, boostByAbility: true }, spends: { stealthCredits: lowers } });
-      continue;
-    }
-    const amount = script.boostAmount(state, breaker);
-    if (strength < iceStr && amount <= 0) continue;
-    const boostsNeeded = Math.max(0, Math.ceil((iceStr - strength) / Math.max(amount, 1)));
-    const credits = boostCredits(state, breaker, boostsNeeded) + Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
-    const value = facts?.trashedWhenRunEnds ? 2 : 0; // Mayfly is trashed after the run (2: a price)
-    plans.push({ plan: { breaker, credits, value, boostsNeeded }, spends: facts?.trashedWhenRunEnds ? { trashesBreaker: true } : {} });
+    for (const v of all) if (v.k === 0 || !all.some(u => u !== v && dominates(u, v))) plans.push({ plan: v.plan, spends: v.spends });
   }
+  return plans;
+}
+
+/** A plan's spends besides the lowering, compared one by one (red team S1: every one, Pressure Spike's once-per-run too). */
+const planSpendList = (p: { plan: BreakPlan; spends: PlanSpends }): number[] => [
+  p.plan.credits,
+  p.spends.counters?.n ?? 0,
+  p.spends.gripCards ?? 0,
+  p.spends.stealthCredits ?? 0,
+  p.spends.oncePerRun ? 1 : 0,
+  p.spends.trashesBreaker ? 1 : 0,
+];
+/** `u` dominates `v`: the same kind (the branch: Pressure Spike's +9 or not), no worse in any spend nor in the lowering, and not the same. */
+function dominates(u: { plan: BreakPlan; spends: PlanSpends; k: number }, v: { plan: BreakPlan; spends: PlanSpends; k: number }): boolean {
+  if (!!u.spends.oncePerRun !== !!v.spends.oncePerRun || u.k > v.k) return false;
+  const a = planSpendList(u);
+  const b = planSpendList(v);
+  return a.every((x, i) => x <= b[i]) && (u.k < v.k || a.some((x, i) => x < b[i]));
+}
+
+/** One breaker's plans for this ice at strength `iceStr` (breakPlans' branches, in their order; the ice lowered or not). */
+function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, types: string[], iceStr: number, subCount: number, view: PlanView): { plan: BreakPlan; spends: PlanSpends }[] {
+  const plans: { plan: BreakPlan; spends: PlanSpends }[] = [];
+  const script = breakerScript(breaker);
+  const strength = breakerStrength(state, breaker);
+  // The breaker's own ways (its entry's runFacts.breaker; R-A A-move): the branch order is part of the plan
+  const facts = runFactsOf(breaker.cardCode)?.breaker;
+  // Banner (no break ability): 2 credits and a barrier's subroutines can't end the run; only for barriers whose every subroutine just ends the run
+  if (facts?.noEndRun) {
+    if (strength >= iceStr && fitsIce(state, ice, facts.noEndRun.fits, types)) {
+      plans.push({ plan: { breaker, credits: facts.noEndRun.credits, value: 0, boostsNeeded: 0, breakByAbility: true }, spends: {} });
+    }
+    return plans;
+  }
+  // Lobisomem on a barrier: X credits and a power counter break X subroutines (rules: its second interface ability)
+  const byCounter = facts?.breakByCounter;
+  if (byCounter?.creditsPerSubroutine !== undefined && script && fitsIce(state, ice, byCounter.fits, types) && counters(breaker, byCounter.kind) > 0 && canBreakSubroutinesWith(ice, breaker)) {
+    const boosts = Math.max(0, Math.ceil((iceStr - strength) / Math.max(1, script.boostAmount(state, breaker))));
+    const credits = boostCredits(state, breaker, boosts) + subCount * byCounter.creditsPerSubroutine;
+    const value = 1; // the counter is worth about a credit (a price: B5's list, beside counterWorthOf)
+    plans.push({ plan: { breaker, credits, value, boostsNeeded: boosts, breakByAbility: true }, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: 1 } } });
+    return plans;
+  }
+  if (!script || (script.breaks !== 'any' && !types.includes(script.breaks))) return plans;
+  if (!canBreakSubroutinesWith(ice, breaker)) return plans; // Semak-samun: fracters only
+  if (script.canInterface?.(state, breaker, ice)) return plans; // Slap Vandal, Living Mural, Umbrella
+  // Slap Vandal: "Interface -> 1 credit: Break 1 subroutine on host ice. Use this ability only once per encounter." One
+  // subroutine is all it breaks; a plan for more is another breaker's (the Runner tanks the rest, iceCreditNeed BLOCKs)
+  if (facts?.breaksPerEncounter !== undefined && subCount > facts.breaksPerEncounter) return plans;
+  if (byCounter && byCounter.creditsPerSubroutine === undefined) {
+    // Audrey v2: a virus counter breaks up to 2; a card from the grip is +3 strength
+    const uses = Math.ceil(subCount / script.breakMax);
+    // R-17: an entry with no per-card boost cannot raise its strength (no assertion: the plan is left out)
+    const perCard = facts?.boostPerGripCard?.strength;
+    const boosts = iceStr <= strength ? 0 : perCard ? Math.ceil((iceStr - strength) / perCard) : Infinity;
+    if (uses > counters(breaker, byCounter.kind) || boosts > (view.gripCards ?? state.runner.grip.length)) return plans;
+    // Counters and discards, no credits
+    const value = uses * AUDREY_COUNTER + boosts * AUDREY_DISCARD;
+    plans.push({ plan: { breaker, credits: 0, value, boostsNeeded: boosts }, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: uses }, gripCards: boosts } });
+    return plans;
+  }
+  const boostOnce = facts?.boostOnce;
+  if (boostOnce && strength < iceStr && meets(state, boostOnce.when) && onceFree(state, breaker, boostOnce.once)) {
+    // Pressure Spike at threat 4: +9 for 2 credits once a run (then on to its plain plan below: no continue)
+    const boosts = Math.ceil((iceStr - strength) / boostOnce.strength);
+    if (boosts === 1) {
+      const credits = boostOnce.credits + Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
+      plans.push({ plan: { breaker, credits, value: 0, boostsNeeded: 1, boostByAbility: true }, spends: { oncePerRun: onceFlag(boostOnce.once.flag, breaker) } });
+    }
+  }
+  const perCounter = facts?.boostPerCounter;
+  if (perCounter) {
+    // Hantu: boosts by spending hosted virus counters (+2 each), not credits
+    const boosts = Math.max(0, Math.ceil((iceStr - strength) / perCounter.strength));
+    if (boosts > counters(breaker, perCounter.kind)) return plans;
+    // Its boosts spend virus counters (a counter about 1.5 credits' worth: a price, B5's list beside counterWorthOf), its breaks credits
+    const credits = Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
+    const value = boosts * 1.5;
+    plans.push({ plan: { breaker, credits, value, boostsNeeded: boosts, boostByAbility: true }, spends: { counters: { cardId: breaker.instanceId, kind: perCounter.kind, n: boosts } } });
+    return plans;
+  }
+  if (facts?.lowerPerStealthCredit) {
+    // Corsair: -3 strength on the barrier per stealth credit (its own ability), then 1 credit a subroutine
+    const lowers = Math.max(0, Math.ceil((iceStr - strength) / facts.lowerPerStealthCredit.strength));
+    if (lowers > runStealthCredits(state)) return plans;
+    const credits = lowers + Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
+    plans.push({ plan: { breaker, credits, value: 0, boostsNeeded: lowers, boostByAbility: true }, spends: { stealthCredits: lowers } });
+    return plans;
+  }
+  const amount = script.boostAmount(state, breaker);
+  if (strength < iceStr && amount <= 0) return plans;
+  const boostsNeeded = Math.max(0, Math.ceil((iceStr - strength) / Math.max(amount, 1)));
+  const credits = boostCredits(state, breaker, boostsNeeded) + Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
+  const value = facts?.trashedWhenRunEnds ? 2 : 0; // Mayfly is trashed after the run (2: a price)
+  plans.push({ plan: { breaker, credits, value, boostsNeeded }, spends: facts?.trashedWhenRunEnds ? { trashesBreaker: true } : {} });
   return plans;
 }
 
