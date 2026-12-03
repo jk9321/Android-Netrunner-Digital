@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { CardInstance, GameAction, GameState, activePrompt, createInitialGameState, executeAction, getLegalActions } from "../src/core";
 import { iceWorth, laterTurns } from "../src/ai/iceValues";
 import { runSuccess, stealOdds } from "../src/ai/effectValues";
-import { corpBoardValue } from "../src/ai/evaluate";
+import { corpBoardValue, evaluate } from "../src/ai/evaluate";
 import { installIceForTest, installProgramForTest } from "./helpers";
 import { createAgent } from "../src/ai";
 import { asSide } from "../src/ai/pricing";
@@ -45,7 +45,8 @@ describe("R-D 2c c2: the run card's cost is on the board, once", () => {
       expect(runEventOptions(code, s).successBonus ?? 0, code).toBe(0);
     }
     // what each keeps: the breach facts
-    expect(runEventOptions(MAINTENANCE_ACCESS, s).breachAs).toBe("hq");
+    // R-D 2c-2 (R-211): Maintenance Access's is a redirect at Archives' approach, the walk's node (no breachAs)
+    expect(runEventOptions(MAINTENANCE_ACCESS, s).redirect).toEqual({ at: "archives", to: ["hq"], forced: true });
     expect(runEventOptions("34007", s).breachAs).toBe("rd");
     expect(runEventOptions("34028", s)).toMatchObject({ breachAs: "rd", extraAccesses: 1 });
   });
@@ -62,7 +63,8 @@ describe("R-D 2c c2: the run card's cost is on the board, once", () => {
         expect(after.runner.clicks).toBe(clicks - 2);
         const pv = paidBoard(s, after);
         expect(pv.runner.clicks).toBe(clicks - 1);
-        // the row is the walk on that board: the same as a plain Archives run breaching HQ asked there
+        // the row is the walk on that board: the same as a plain Archives run breaching HQ asked there (no toll in either
+        // root; R-D 2c-2: the redirect's node takes HQ's tolls, tests/rd2c2Redirect.test.ts)
         const o = { memory: new Map<string, string>(), wary: tuning.wary };
         const r = runRow(pv, "archives", { ...runEventOptions(MAINTENANCE_ACCESS, s), ...o });
         const plain = runRow(pv, "archives", { ...o, breachAs: "hq" });
@@ -153,8 +155,9 @@ describe("R-D 2c c3: a breachAccess prompt reads the walk's price", () => {
 });
 
 // c1 (R-162; red team S1, S2, S4, M3): the standing worth of the Corp's ice, and the Runner's standing run odds, read the
-// Runner's next turn (iceValues.ts laterTurns: its full clicks, no run, this turn's runs and flags cleared, the grip at
-// most its hand size), one board per board, on the Runner's turn only (tracker F191 holds the Corp's turn).
+// Runner's next turn (iceValues.ts laterTurns: its full clicks, no run, this turn's runs and flags cleared; the grip is cut
+// to its hand size by iceWorthOf's own plan.iceGripCap, not by laterTurns), one board per board, on the Runner's turn only
+// (tracker F191 holds the Corp's turn).
 describe("R-D 2c c1: the standing board is the Runner's next turn", () => {
   const PHAROS = "30063";
   const MARJANAH = "30016";
@@ -209,6 +212,19 @@ describe("R-D 2c c1: the standing board is the Runner's next turn", () => {
       expect(steal, `steal at ${k} clicks`).toBeCloseTo(full[0], 9);
       expect(success, `success at ${k} clicks`).toBeCloseTo(full[1], 9);
     }
+  });
+
+  // Rev 1's c1b pin (2c-1 review R2): on the same board evaluate steps only by the click's own worth, the same step at every
+  // click count (2.287 each on beta 62ac046; before c1 the prototype game jumped 14.8 at 2 to 3 clicks, r-d/2c/cliff-fixed.txt)
+  it("c1b (S2): evaluate steps by the same worth for each click, with no cliff", () => {
+    const f = JSON.parse(readFileSync(new URL("./fixtures/rd2c/s2-3001-steal.json", import.meta.url), "utf8")) as { state: GameState; server: string };
+    const v = [0, 1, 2, 3, 4].map(k => {
+      const b = at(f.state, k);
+      return asSide("runner", () => inDecision(b, "runner", () => evaluate(b, "runner")));
+    });
+    const step = v[4] - v[3];
+    expect(step).toBeGreaterThan(0);
+    for (const k of [0, 1, 2]) expect(v[k + 1] - v[k], `step ${k} to ${k + 1}`).toBeCloseTo(step, 6);
   });
 
   it("S4: an in-run board and the board after the run read one Corp board (leoGain's and the Corp chain's two sides)", () => {

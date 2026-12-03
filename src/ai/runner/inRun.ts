@@ -56,7 +56,8 @@ const deep = (v: number) => (note('deep'), v); // a value the run term takes pas
  */
 export function inRunOptions(state: GameState, memory: RunnerMemory | undefined, wary: boolean): RunOptions {
   const run = state.activeRun!;
-  const source = run.eventCode ?? run.runEffects.find(e => CARDS[e.cardCode]?.run)?.cardCode ?? '';
+  // R-211 (R-D 2c-2): a card's redirect is a run fact too (Baker's ability run: its runEffects source)
+  const source = run.eventCode ?? run.runEffects.find(e => CARDS[e.cardCode]?.run || CARDS[e.cardCode]?.runFacts?.redirect)?.cardCode ?? '';
   const entry = runEventOptions(source, state);
   const instead = run.breachInstead;
   return {
@@ -200,6 +201,8 @@ export function rezLine(state: GameState, wary: boolean): RezLine {
     if (a.refused || !a.end) return { refused: a.refused ?? 'noEnd' };
     const q = gatherRun(state, run.server, options);
     const kept = typeof q === 'string' ? 0 : outsidePrice(state, q, options).credits;
-    return { line: a.line, end: a.end, rig: a.rig, kept, ...(options.breachAs ? { breachAs: options.breachAs } : {}), noBreach: !!options.noBreach };
+    // R-211 (R-D 2c-2, Corp co-read K2): the server the line's redirect breaches, as the Corp's port reads gotIn
+    const breachAs = a.end.dest ?? options.breachAs;
+    return { line: a.line, end: a.end, rig: a.rig, kept, ...(breachAs ? { breachAs } : {}), noBreach: !!options.noBreach };
   });
 }

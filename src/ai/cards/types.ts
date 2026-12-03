@@ -192,6 +192,22 @@ export interface RunFacts {
   trashedByRunner?: { tags: number; when?: BoardWhen; rezzed?: true };
   hostileNotTrap?: true; // an ambush/hostile asset that does nothing accessed or left (Idiosyncresis; isTrap)
   playsAfterSuccessfulRuns?: string[]; // an event playable only after successful runs on these this turn (Chain Reaction)
+  /** R-211 (R-D 2c-2): the run this card makes is redirected at the approach (RedirectFacts). */
+  redirect?: RedirectFacts;
+}
+
+/**
+ * R-211 (R-D 2c-2): "When you would approach `at` (after passing all ice), instead change the attacked server to one of `to`
+ * and approach that server" (rules 6.1.2b and d: the attacked server changes directly, the timing step does not; 6.9.4g:
+ * the new server's approach conditions are met; 9.9, a replacement). `forced`: no choice (Maintenance Access); else the
+ * Runner may stay or pay `stealth` credits from stealth cards for one of `to` (Baker). The Corp has no choice in either. Its
+ * reader is the walk's redirect node (walk/traversal.ts arrive), through RunOptions.redirect (runEventOptions).
+ */
+export interface RedirectFacts {
+  at: string;
+  to: string[];
+  forced: boolean;
+  stealth?: number;
 }
 
 /**

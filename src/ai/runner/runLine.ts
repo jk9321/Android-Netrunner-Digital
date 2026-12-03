@@ -114,11 +114,12 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
   labels: ws.labels,
   corp: ws.corp,
   up: ws.up,
+  ...(ws.dest !== undefined ? { dest: ws.dest } : {}),
 });
 
-/** The end board's memo key: every field the worth reads (CP1 fix round F4: the fund too, V3's purse prices it apart; V8: the ice rezzed). */
+/** The end board's memo key: every field the worth reads (CP1 fix round F4: the fund too, V3's purse prices it apart; V8: the ice rezzed; R-211: the redirect's destination). */
 export const endKey = (e: EndBoard): string =>
-  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}`;
+  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}`;
 
 /** The memo key's tail of the marks: all of them, the damage, the no-steal mark and the labels each as they are. */
 export const marksTail = (ws: RunnerWalkState): string => `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|${ws.labels}`;
@@ -253,7 +254,7 @@ function startOf(q: RunnerQuestion, outside: Outside): RunnerWalkState {
 function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>, tail?: (ws: RunnerWalkState) => string): V {
   const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss, ends, tail), q.board, [q.target]);
   const e = q.entry;
-  return e.kind === 'start' || e.kind === 'begin' ? walk.fromRunStart(start) : e.kind === 'movement' ? walk.fromMovement(start, e.pos, e.after) : e.kind === 'server' ? walk.fromServer(start) : walk.fromIce(start, e.pos);
+  return e.kind === 'start' || e.kind === 'begin' ? walk.fromRunStart(start) : e.kind === 'movement' ? walk.fromMovement(start, e.pos, e.after) : e.kind === 'server' ? walk.fromServer(start) : e.kind === 'redirect' ? walk.fromRedirect(start) : walk.fromIce(start, e.pos);
 }
 
 /**

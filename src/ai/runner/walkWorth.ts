@@ -67,6 +67,8 @@ export interface EndBoard {
   corp: number;
   /** V8 (rev 1, red team S2): the ice the Corp rezzed on the line (WalkState.up, sorted), rezzed on the boards after it. */
   up: string[];
+  /** R-211 (R-D 2c-2): the server the line's redirect took the run to (WalkState.dest; Traversal.arrive), breached in place of the target. */
+  dest?: string;
 }
 
 /** The outside price of the unknown ice ahead (D4: today's policy, unchanged), and the pool kept back for it. */
@@ -250,7 +252,7 @@ export type BreachMemo = Map<string, { breach: number; win: number }>;
  * The breach memo's key: the end board's fields the breach part reads (CP1 fix round F4, audit AI-V3-MEMO-KEYS-MISS-FUND:
  * the purse's parts apart, since V3's purse prices the fund apart from the hosted and stealth credits, runs.ts purseSpend).
  */
-export const breachMemoKey = (e: EndBoard): string => `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund}|${e.hosted}|${e.stealth}|${e.up}`;
+export const breachMemoKey = (e: EndBoard): string => `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund}|${e.hosted}|${e.stealth}|${e.up}|${e.dest ?? ''}`;
 
 /**
  * endWorth's parts (EndParts). `lost`: grip cards the asked board lost by chance before the walk (LineOptions.lost).
@@ -268,7 +270,8 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
     win = kept.win;
   }
   else if (e.kind === 'breach' && !options.noBreach) {
-    const id = options.breachAs ?? q.server;
+    // R-211 (R-D 2c-2): the server the walk's redirect took the run to (one owner, the walk's node: Traversal.arrive)
+    const id = e.dest ?? options.breachAs ?? q.server;
     const gone = new Set(e.gone.map(i => rig[i].instanceId));
     const keep = (list: CardInstance[]) => (gone.size ? list.filter(c => !gone.has(c.instanceId)) : list);
     const r = state.runner;
