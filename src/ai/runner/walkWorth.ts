@@ -261,13 +261,16 @@ export type BreachMemo = Map<string, { breach: number; win: number }>;
  * The breach memo's key: the end board's fields the breach part reads (CP1 fix round F4, audit AI-V3-MEMO-KEYS-MISS-FUND:
  * the purse's parts apart, since V3's purse prices the fund apart from the hosted and stealth credits, runs.ts purseSpend).
  */
-export const breachMemoKey = (e: EndBoard): string => `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund}|${e.hosted}|${e.stealth}|${e.up}|${e.dest ?? ''}`;
+export const breachMemoKey = (e: EndBoard): string => `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund}|${e.hosted}|${e.stealth}|${e.up}|${e.dest ?? ''}${e.reran ? '|r' : ''}`;
 
 /**
  * endWorth's parts (EndParts). `lost`: grip cards the asked board lost by chance before the walk (LineOptions.lost).
  * `breaches`: the question's breach memo (BreachMemo), for a caller that asks many end boards of one question.
  */
-export function endParts(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): EndParts {
+export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): EndParts {
+  // R-D cp fix E (C1-a's list; red team R2): the rerun after a stopper's end is a new run (5.2.7f): its breach has none of
+  // the first run's riders (the options' run card facts) and none of the first run itself (activeRun, on its board below)
+  const options: RunOptions = e.reran ? { memory: asked.memory, wary: asked.wary, noStoppers: asked.noStoppers } : asked;
   const first = q.first;
   const rig = q.rig;
   let breach = 0;
@@ -290,6 +293,7 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
     const pool = e.pool + Math.max(0, gained);
     const board: GameState = {
       ...state,
+      ...(e.reran ? { activeRun: null } : {}),
       runner: { ...r, credits: pool, tags: e.tags, clicks: e.clicks, rig: { ...r.rig, programs: keep(r.rig.programs), hardware: keep(r.rig.hardware), resources: keep(r.rig.resources) } },
       corp: { ...state.corp, credits: e.corp, ...(e.up.length ? { servers: rezzedOn(state, e.up) } : {}) },
     };

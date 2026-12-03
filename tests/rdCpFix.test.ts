@@ -5,7 +5,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
-import { type GameAction, type GameState, createCardInstance, getCardDefinition } from '../src/core';
+import { type GameAction, type GameState, activePrompt, createCardInstance, executeAction, getCardDefinition, getLegalActions } from '../src/core';
+import { simulate } from '../src/ai/prompts';
+import { runLine } from '../src/ai/runner/runLine';
+import { gatherRun } from '../src/ai/runner/walkView';
+import { inRunOptions } from '../src/ai/runner/inRun';
 import { type BreachPurse, serverValueWin } from '../src/ai/runs';
 import { stealWinWorth } from '../src/ai/valueModel';
 import { newGame } from './helpers';
@@ -111,4 +115,117 @@ describe('B: the Archives steal set', () => {
     expect(one.win).toBe(1);
     expect(one.value).toBeCloseTo(one.win7, 9);
   });
+});
+
+/**
+ * E (the joint hunt's finding 1, adversarial/2026-12-03-joint-rd-hunt/findings.md; the hunt's fix (b); red team R1-R4): the
+ * rerun after a stopper's end (2e's C1) after a card-begun run too, as a new run (5.2.7f) with none of the first run's
+ * facts. Alarm Clock (34078): "When your turn begins, you may run HQ. The first time you encounter a piece of ice during that
+ * run, you may bypass it." LEO Construction: Labor Solutions (the Corp's identity, inst-1) ends a run by trashing a bioroid
+ * once a turn. Boards: the hunt's states (its turn-start Alarm prompt open), with the Runner's saved memory.
+ * Rules: 5.2.7f (a run is a new action), 6.9.4e, 6.9.4g, 9.2.8, 6.1.4, 10.6.3b (the fund).
+ */
+describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
+  type Hunt = { state: GameState; memory?: [string, unknown][] };
+  const LEO = 'ability:inst-1:0';
+  const answer = (f: Hunt): string => {
+    const agent = createAgent('runner', 'normal') as unknown as { memory?: Map<string, unknown>; chooseAction(s: GameState): GameAction };
+    for (const [k, v] of f.memory ?? []) agent.memory?.set(k, v);
+    const a = agent.chooseAction(structuredClone(f.state)) as { choice?: { optionId?: string } };
+    return a.choice?.optionId ?? '';
+  };
+  /** The yes answer's begun run, and its line on HQ (the run under way's question). */
+  const yesLine = (s: GameState) => {
+    const p = activePrompt(s)!;
+    const after = simulate(s, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_choice', optionId: 'yes' } } as GameAction)!;
+    return inDecision(after, 'runner', () => runLine(after, 'hq', {}));
+  };
+  const steps = (l: { line: { kind: string }[] }) => l.line.map(x => x.kind);
+
+  it('1. aln815-T14 (Brân alone on HQ): yes, and the line is bypass, the Corp\'s stop, then the rerun breaches', () => {
+    const f = load<Hunt>('aln815-T14-n');
+    expect(answer(f)).toBe('yes');
+    const l = yesLine(f.state);
+    expect(l.reaches).toBe(true);
+    expect(l.end?.reran).toBe(true);
+    expect(steps(l)).toEqual(['bypass', 'corp']);
+  }, 300_000);
+
+  it('2. its twin with LEO spent: yes, and the line is the line with no stoppers read', () => {
+    const f = load<Hunt>('aln815-T14-n');
+    const s = { ...f.state, turnFlags: { ...f.state.turnFlags, [LEO]: 1 } };
+    expect(answer({ ...f, state: s })).toBe('yes');
+    const p = activePrompt(s)!;
+    const after = simulate(s, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_choice', optionId: 'yes' } } as GameAction)!;
+    const a = inDecision(after, 'runner', () => runLine(after, 'hq', {}));
+    const none = inDecision(after, 'runner', () => runLine(after, 'hq', { noStoppers: true }));
+    expect(a.end?.stop).toBeUndefined();
+    expect(a.worth).toBe(none.worth);
+    expect(a.line).toEqual(none.line);
+  }, 300_000);
+
+  it('3. aln859-T13 (Bumi rezzed, Brân unrezzed): yes', () => {
+    expect(answer(load<Hunt>('aln859-T13-n'))).toBe('yes');
+  }, 300_000);
+
+  // Red team R4: the reason, not the answer. Two rezzed bioroids and no breaker: after the break and the rerun's click no
+  // click is left for the other bioroid, so the yes line cannot reach HQ this turn. The answer then rests on fix (a)'s price
+  // of a bioroid LEO trashes (corpCardValue), which learned round 1 revisits
+  it('4. control, aln859-T14 (Bumi and Brân rezzed, no breaker): the yes line does not reach', () => {
+    const l = yesLine(load<Hunt>('aln859-T14-n').state);
+    expect(l.reaches).toBe(false);
+    expect(l.end?.reran).toBeUndefined();
+  }, 300_000);
+
+  // Red team R1: the Runner's half only, on the board the Corp's rez would make (Bumi rezzed). Whether the Corp rezzes there
+  // is the Corp brief's question (its C1)
+  it('5. xn859-T4 with Bumi rezzed: yes, and the line is bypass Bumi, the Corp\'s stop, then the rerun breaches', () => {
+    const f = load<Hunt>('xn859-T4-hq-alarm');
+    const s = structuredClone(f.state);
+    const bumi = s.corp.servers.hq.ice.find(c => getCardDefinition(c.cardCode).title === 'Bumi 1.0')!;
+    bumi.isRezzed = true;
+    expect(answer({ ...f, state: s })).toBe('yes');
+    const l = yesLine(s);
+    expect(l.reaches).toBe(true);
+    expect(l.end?.reran).toBe(true);
+    expect(steps(l)).toEqual(['bypass', 'corp']);
+  }, 300_000);
+
+  // Red team R2: the rerun's breach is priced with none of the first run (its activeRun), on a live run of a card that puts
+  // facts on it: Jailbreak (30028, extraAccesses), Beatriz Friere Gonzalez (34028, breachInstead R&D)
+  it.each([['Jailbreak', '30028'], ['Beatriz', '34028']])('6b. a live %s run into LEO reruns, and its breach is the one with the first run\'s facts cleared', (_, code) => {
+    const f = load<Hunt>('aln815-T14-n');
+    const s0 = structuredClone(f.state);
+    const p = activePrompt(s0)!;
+    const s = structuredClone(simulate(s0, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_choice', optionId: 'no' } } as GameAction)!);
+    s.runner.clicks = 8; // enough to click through Brân's subroutines, so LEO's stop is the Corp's answer
+    const card = createCardInstance(s, code);
+    if (code === '34028') s.runner.rig.resources.push({ ...card, isRezzed: true });
+    else s.runner.grip.push(card);
+    const begin = getLegalActions(s, 'runner').find(a => 'cardInstanceId' in a && a.cardInstanceId === card.instanceId)!;
+    let at = executeAction(s, begin);
+    const ask = activePrompt(at);
+    if (ask?.kind === 'effect_choice' && ask.options.some(o => o.id === 'hq')) at = executeAction(at, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: ask.id, choice: { kind: 'effect_choice', optionId: 'hq' } } as GameAction);
+    expect(at.activeRun?.server).toBe('hq');
+    const cleared = structuredClone(at);
+    cleared.activeRun = { ...cleared.activeRun!, extraAccesses: 0, breachInstead: undefined };
+    const o = inDecision(at, 'runner', () => inRunOptions(at, undefined, false));
+    const live = inDecision(at, 'runner', () => runLine(at, 'hq', o));
+    const plain = inDecision(cleared, 'runner', () => runLine(cleared, 'hq', o));
+    expect(live.end?.reran).toBe(true);
+    expect(live.end).toEqual(plain.end);
+    expect(live.parts?.breach).toBe(plain.parts?.breach);
+  }, 300_000);
+
+  // The rez tax row (Tread Lightly, 30012: "the rez cost of each piece of ice is increased by 3 credits"): the question
+  // carries the run's tax on the target, which the walk takes off a known ice's rez cost on the rerun (a new run)
+  it('7. a Tread Lightly question carries its rez tax on the target for the rerun to drop; a plain one has none', () => {
+    const f = load<Hunt>('aln859-T13-n');
+    const p = activePrompt(f.state)!;
+    const s = simulate(f.state, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_choice', optionId: 'no' } } as GameAction)!;
+    const tread = inDecision(s, 'runner', () => gatherRun(s, 'hq', { rezTax: 3 }));
+    const plain = inDecision(s, 'runner', () => gatherRun(s, 'hq', {}));
+    expect(typeof tread === 'object' && tread.target.rezTax).toBe(3);
+    expect(typeof plain === 'object' && plain.target.rezTax).toBeUndefined();
+  }, 300_000);
 });

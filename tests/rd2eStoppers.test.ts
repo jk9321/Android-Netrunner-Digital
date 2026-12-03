@@ -115,10 +115,17 @@ describe('the bait and the rerun (C1, ruled 08:17Z; red team S1)', () => {
     expect(a.line).toEqual(none.line);
   }, 300_000);
 
-  it('a run card\'s run is not plain: no rerun (red team C1-a: the rerun is a new run, its facts not the run card\'s)', () => {
+  // R-D cp fix E (the joint hunt's finding 1, its fix (b)): a run card's run reruns too, as a plain new run (5.2.7f): none
+  // of the run card's facts on the rerun (C1-a's list), so its end and breach are the plain question's, and its fund is the
+  // bad publicity's only (10.6.3b)
+  it('a run card\'s run reruns as a plain run: the rerun\'s end and breach are the plain question\'s', () => {
     const b = fixture('leo-125-t5');
     const a = asRunner(b.state, () => runLine(b.state, 'remote-4', { memory: memoryOf(b), bonusCredits: 2 }));
-    expect(a.end?.reran).toBeUndefined();
+    const plain = asRunner(b.state, () => runLine(b.state, 'remote-4', { memory: memoryOf(b) }));
+    expect(a.end?.reran).toBe(true);
+    expect(a.end).toEqual(plain.end);
+    expect(a.end?.fund).toBe(0);
+    expect(a.parts?.breach).toBe(plain.parts?.breach);
   }, 300_000);
 
   // The end goes through `ended` with the run going on (M3): with Shred's end prevented, a use only costs the Corp its
