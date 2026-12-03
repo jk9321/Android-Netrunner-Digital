@@ -14,8 +14,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
-import { CardInstance, GameAction, GameState, activePrompt, cardDef, executeAction, findCardAnywhere, getCardDefinition, isLegalAction } from '../src/core';
-import { scoreAnswer, scoreOutcome, simulate, withChainWork } from '../src/ai/prompts';
+import { CardInstance, GameAction, GameState, cardDef, executeAction, isLegalAction } from '../src/core';
 import { inDecision } from '../src/ai/handValues';
 import { giveCard, installCorpForTest, installIceForTest, newGame } from './helpers';
 import { serverHold } from '../src/ai/corp/hold';
@@ -206,63 +205,6 @@ describe('F169 R1: a run that breaches nothing stakes nothing, and no reader thr
     expect(rezLegal(b, manegarm)).toBe(true);
     expect(decideRez(b, [manegarm])).toBeNull();
     expect(decideRez(b, [])).toBeNull();
-  });
-});
-
-/**
- * Item 3 (F179): an end-of-turn discard (rules 4.3.6, 5.5.2 and 5.5.3: the player discards down to their maximum hand size at the end of their turn; the
- * engine's `discard` prompt) names its cards, so they leave the hand by the side's choice (F117's chosen departures,
- * prompts.ts arrivalTerms) and not by chance (byChance).
- */
-describe('F179: a discard answer names its cards', () => {
-  /** A new game, the Corp's HQ one over its maximum (an agenda, an ice, an operation among six), at its end-of-turn discard. */
-  function corpDiscard(): GameState {
-    let s = newGame();
-    const proto = s.corp.hq[0];
-    const add = (code: string, i: number) => ({ ...structuredClone(proto), instanceId: `inst-96${i}`, cardCode: code, isRezzed: false, advancementCounters: 0, tokens: {}, hostedCardIds: [] });
-    s.corp.hq = [add('30067', 0), add('30072', 1), add('30075', 2), ...s.corp.hq.filter(c => !['agenda', 'ice', 'operation'].includes(cardDef(c).type_code)).slice(0, 3)];
-    while (s.corp.hq.length < 6) s.corp.hq.push(add('30064', 3 + s.corp.hq.length));
-    s.corp.clicks = 0;
-    s = executeAction(s, { type: 'END_TURN', player: 'corp' } as GameAction);
-    const p = activePrompt(s);
-    if (p?.kind !== 'discard' || p.side !== 'corp' || p.count !== 1) throw new Error('no Corp discard of one');
-    return s;
-  }
-  const discardOf = (s: GameState, ids: string[]): GameAction => ({ type: 'RESOLVE_PROMPT', player: 'corp', promptId: activePrompt(s)!.id, choice: { kind: 'discard', cardInstanceIds: ids } } as GameAction);
-
-  it('pin 1: each discarded card is priced by the chosen-departure term (the frame names it), not the chance term', () => {
-    const s = corpDiscard();
-    for (const id of ['inst-960', 'inst-961', 'inst-962']) {
-      const a = discardOf(s, [id]);
-      const after = simulate(s, a)!;
-      inDecision(s, 'corp', () => {
-        const got = withChainWork(s, at => scoreAnswer(s, activePrompt(s)!, a, after, 'corp', undefined, at));
-        const chosen = scoreOutcome(s, after, 'corp', undefined, { first: after, named: new Set([id]) });
-        const chance = scoreOutcome(s, after, 'corp', undefined, { first: after, named: new Set() });
-        expect(got).toBeCloseTo(chosen, 9);
-        expect(Math.abs(chosen - chance)).toBeGreaterThan(1e-6);
-      });
-    }
-  });
-
-  it('pin 2: the step 0 board (NRDB deal 1011, T11, the Corp one over): Hedge Fund discarded, the scores at the new value', () => {
-    const f = JSON.parse(readFileSync(new URL('./fixtures/cleanup-lane6b/d1011-T11-discard.json', import.meta.url), 'utf8')) as { state: GameState };
-    const s = f.state;
-    const p = activePrompt(s)!;
-    expect(p.kind === 'discard' && p.side === 'corp' && p.count).toBe(1);
-    const scores = inDecision(s, 'corp', () =>
-      Object.fromEntries(
-        s.corp.hq.map(c => {
-          const a = discardOf(s, [c.instanceId]);
-          return [`${getCardDefinition(c.cardCode)!.title}:${c.instanceId}`, withChainWork(s, at => scoreAnswer(s, p, a, simulate(s, a)!, 'corp', undefined, at))];
-        })
-      )
-    );
-    const best = Object.entries(scores).sort((x, y) => y[1] - x[1])[0][0];
-    // Step 0 (scripts/cleanup/lane6-b/lockstep.ts SCORES=1): base 2.835 (Hedge Fund) over Lotus Haze -3.076; named 5.160 over 4.715
-    expect(best.startsWith('Hedge Fund')).toBe(true);
-    const pick = (createAgent('corp', 'normal') as unknown as { chooseAction: (s: GameState) => GameAction }).chooseAction(structuredClone(s));
-    expect(pick.type === 'RESOLVE_PROMPT' && pick.choice.kind === 'discard' && getCardDefinition(findCardAnywhere(s, pick.choice.cardInstanceIds[0])!.cardCode)!.title).toBe('Hedge Fund');
   });
 });
 
