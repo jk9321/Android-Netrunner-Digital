@@ -372,7 +372,10 @@ export function badPublicityWorth(state: GameState): number {
  * card's worth and its run live in one place; tests/useAudit.test.ts checks every run card has one).
  */
 export function runEventOptions(cardCode: string, state?: GameState): RunOptions {
-  return CARDS[cardCode]?.run?.(state) ?? {};
+  const e = CARDS[cardCode];
+  const options = e?.run?.(state) ?? {};
+  // R-211 (R-D 2c-2): the card's redirect at the approach, a fact of its entry
+  return e?.runFacts?.redirect ? { ...options, redirect: e.runFacts.redirect } : options;
 }
 
 /**
