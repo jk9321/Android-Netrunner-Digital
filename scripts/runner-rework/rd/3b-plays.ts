@@ -32,10 +32,19 @@ async function main() {
   rmSync(root, { recursive: true, force: true });
   const T: Record<string, any> = {};
   for (const [name, sha] of Object.entries(SHAS)) {
-    try {
-      execSync(`git cat-file -e ${sha}^{commit}`, { stdio: 'ignore' });
-    } catch {
-      execSync(`git fetch --depth 1 origin ${sha}`, { stdio: 'ignore' });
+    // Four processes a runner fetch at once: retry with a stagger, as the lockstep does
+    for (let tries = 0; ; tries++) {
+      try {
+        execSync(`git cat-file -e ${sha}^{commit}`, { stdio: 'ignore' });
+        break;
+      } catch {
+        try {
+          execSync(`git fetch --depth 1 origin ${sha}`, { stdio: 'ignore' });
+        } catch (e) {
+          if (tries >= 8) throw e;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000 + 700 * (shard % 4));
+        }
+      }
     }
     const dir = join(root, name);
     mkdirSync(dir, { recursive: true });
