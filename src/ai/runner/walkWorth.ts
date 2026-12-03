@@ -210,11 +210,10 @@ export interface EndParts {
  * R-D 2b item 6 (10.3.1c): in the share of the breach that wins the line's spends buy nothing, the game is over, so they
  * are weighted by 1 - win. The outside price stays whole (rev 1 S3): the unknown ice's credits and cards are paid before
  * the breach is known to win, and on a line that never reaches it. A flatline before the access is its own end
- * (flatlineLoss), so the damage here was survived and is weighted with the rest.
+ * (flatlineLoss), so the damage here was survived and is weighted with the rest. In beta's order: k 1 is beta bit for bit.
  */
 export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): number {
   const p = endParts(state, q, options, outside, pool0, e, lost, breaches);
-  // Each part subtracted in beta's order, so a line with no win (k 1) prices bit for bit as before (the planner's ties)
   const k = 1 - p.win;
   return p.breach - k * p.money - k * p.clicks - k * p.damage - k * p.tags - k * p.counters - k * p.lostCards - k * p.labels - p.outside - k * p.corpMoney;
 }
