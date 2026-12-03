@@ -805,6 +805,24 @@ describe('Rebellion Without Rehearsal: Criminal', () => {
     expect(pastIce(s)).toBe(true);
   });
 
+  it('Alarm Clock trashed during its run: the bypass still applies (rules 9.6.13c, 9.10.1)', () => {
+    // 9.10.1: "Once a lingering effect is created, it exists independently of its source even if the source becomes
+    // inactive." The bypass is a delayed conditional ability the run created (9.6.13), so it outlives the card.
+    let s = newGame();
+    const alarm = rig(s, L.alarm, 'hardware');
+    installIceForTest(s, SG.palisade, 'hq');
+    s = toRunnerTurn(s);
+    s = skipTo(s, L.alarm);
+    s = choose(s, 'yes');
+    s = structuredClone(s);
+    trashInstalledRunnerCard(s, card(s, alarm)); // Knickknack O'Brian's trash-for-cost, as the run begins
+    expect(s.runner.heap.some(c => c.instanceId === alarm)).toBe(true);
+    s = cont(s);
+    s = choose(s, 'yes');
+    expect(pastIce(s)).toBe(true);
+    expect(s.runner.clicks).toBe(2);
+  });
+
   it('Jeitinho scores as an assassination agenda after runs on all centrals; 3 of them win', () => {
     let s = newGame();
     for (let i = 0; i < 2; i++) {

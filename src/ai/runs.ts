@@ -921,7 +921,7 @@ export function bypassesAhead(state: GameState, inner: CardInstance[], encounter
   const options: RunOptions = {
     // The run's card (its event, its run effect's card) declares the option in its entry's runFacts.firstIce
     bypassFirst: runFactsOf(run.eventCode)?.firstIce?.option === 'bypassFirst',
-    alarmClock: run.runEffects.some(r => runFactsOf(findRigCard(state, r.instanceId)?.cardCode)?.firstIce?.option === 'alarmClock'),
+    alarmClock: run.runEffects.some(r => runFactsOf(r.cardCode)?.firstIce?.option === 'alarmClock'), // outlives the card (9.6.13, 9.10.1)
   };
   return runBypasses(state, run.server, options, { ice: [...inner].reverse(), encounters }).ids;
 }
@@ -933,26 +933,23 @@ export function bypassesAhead(state: GameState, inner: CardInstance[], encounter
  * Alarm Clock (the first encounter for 2 clicks, an option). `at`: the run's encounter count with that encounter counted
  * (the engine's RunFlag.encounters, bumped as each encounter begins).
  */
-export function runFirstIceUses(state: GameState): { at: number; clicks: number; forced: boolean; card?: string }[] {
+export function runFirstIceUses(state: GameState): { at: number; clicks: number; forced: boolean }[] {
   const run = state.activeRun;
   if (!plan().bypass || !run) return [];
-  const out: { at: number; clicks: number; forced: boolean; card?: string }[] = [];
+  const out: { at: number; clicks: number; forced: boolean }[] = [];
   const first = runFactsOf(run.eventCode)?.firstIce;
   if (first?.option === 'bypassFirst') {
     out.push({ at: 1, clicks: first.clicks, forced: true });
     if (first.next && meets(state, first.next.when)) out.push({ at: 2, clicks: first.next.clicks, forced: false });
   }
   for (const r of run.runEffects) {
-    const f = runFactsOf(findRigCard(state, r.instanceId)?.cardCode)?.firstIce;
-    // The use is the installed card's ability, gone with the card (9.1.7): `card`, its instance (R-D 3a c3)
-    if (f?.option === 'alarmClock') out.push({ at: 1, clicks: f.clicks, forced: false, card: r.instanceId });
+    const f = runFactsOf(r.cardCode)?.firstIce;
+    // The use is a delayed conditional ability the run created: it stays if the card is trashed during the run (9.6.13, 9.10.1)
+    if (f?.option === 'alarmClock') out.push({ at: 1, clicks: f.clicks, forced: false });
   }
   return out;
 }
 
-function findRigCard(state: GameState, id: string): CardInstance | undefined {
-  return [...state.runner.rig.hardware, ...state.runner.rig.programs, ...state.runner.rig.resources].find(c => c.instanceId === id);
-}
 
 /** A card's approach toll entry (HoldFacts.approach): what the one collector (walk/tolls.ts) reads, for both sides. */
 export const approachFacts = (card: CardInstance): TollFacts | undefined => CARDS[card.cardCode]?.holdFacts?.approach;

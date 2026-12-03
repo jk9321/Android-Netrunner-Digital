@@ -114,9 +114,10 @@ function runnerTurn(setup: (s: GameState) => void): GameState {
 
 describe('R-174: a run a card began is walked live at its run-begin prompt', () => {
   // Alarm Clock's run (its own prompt as the turn begins): no line was held. Its bypass is the only way past Palisade to
-  // the agenda in HQ; trashing Alarm Clock to Knickknack pays 2 and loses the bypass with the card (9.1.7: its
-  // abilities are active only while it is). Before c3 the walk refused (a prompt open) and the card's chain answered
-  it('Alarm Clock + Knickknack: the walk answers from the run start, keeps Alarm Clock, and holds the line', () => {
+  // the agenda in HQ; trashing Alarm Clock to Knickknack pays 2 and keeps the bypass, a delayed conditional ability the
+  // run created that outlives the card (rules 9.6.13, 9.10.1; was "loses it, 9.1.7" until the rules thread's ruling).
+  // Before c3 the walk refused (a prompt open) and the card's chain answered
+  it('Alarm Clock + Knickknack: the walk answers from the run start, trashes Alarm Clock for 2, and holds the line', () => {
     let s = runnerTurn(t => {
       put(t, ALARM_CLOCK, 'hardware');
       t.corp.hq = [createCardInstance(t, AGENDA)];
@@ -128,7 +129,8 @@ describe('R-174: a run a card began is walked live at its run-begin prompt', () 
     if (typeof q !== 'string') expect(q.board.firstIce?.uses.length).toBeGreaterThan(0);
     const holder: LineHolder = {};
     const a = asRunner(s, () => walkPromptStep(s, undefined, false, holder));
-    expect(a).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { cardInstanceIds: [] } });
+    const alarm = s.runner.rig.hardware.find(c => c.cardCode === ALARM_CLOCK)!.instanceId;
+    expect(a).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { cardInstanceIds: [alarm] } });
     expect(holder.last?.key).toBe(`${s.turnNumber}|${s.runsThisTurn.length}|hq`);
     expect(holder.last?.at.line.some(x => x.kind === 'trashForCost')).toBe(false); // the step played is off the held line
   });
