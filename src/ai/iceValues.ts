@@ -48,16 +48,20 @@ function stopCredits(state: GameState): number {
 }
 
 /**
- * R-216 (R-D 2b item 7): the board as the Corp's ice meets it on later turns, the one place a standing price reads it
- * (iceWorthOf). The runs and turn flags the engine clears as the turn passes (turn.ts handOver) are cleared, e.g. Marjanah's
- * "If you made a successful run this turn, this ability costs 1 credit less to use". Only on the Runner's turn: the Corp's
- * turn has no runs, and its flags are the Corp's cards' (no break price reads them), so its boards are kept as they are
- * and their caches hold (the tag-clock pin, tagLossTimeSaved). One board per board (memo), so the prices asked on it share
- * their caches. This turn's own runs price ice on the board as it is (icePrice).
+ * R-216 (R-D 2b item 7) and R-162 (R-D 2c c1): the board as the Corp's ice meets it on later turns, the Runner's next turn,
+ * the one place a standing price reads it (iceWorthOf; stealOdds and runSuccess, effectValues.ts). The runs and turn flags
+ * the engine clears as the turn passes (turn.ts handOver) are cleared, e.g. Marjanah's "If you made a successful run this
+ * turn, this ability costs 1 credit less to use"; the Runner has its full turn's clicks (rule 5.7.1a: the clicks left now
+ * are this turn's, which the walk and the planner price; a bioroid's click-break, damage's draw-back and the tag clock read
+ * them inside iceCost), no run under way (an encounter's boosts are this run's; an in-run board and the board after the run
+ * read one footing: corp/rez.ts leoGain, prompts.ts's Corp chain). The grip's discard to its hand size (rules 5.5.4,
+ * 5.7.2a) is iceWorthOf's own (plan.iceGripCap), not repeated here. Only on the Runner's turn: the Corp's turn keeps its boards (tracker F191). One board per board
+ * (memo), so the prices asked on it share their caches; a board already on this footing is itself.
  */
 export function laterTurns(state: GameState): GameState {
-  if (state.activePlayer !== 'runner' || (!state.runsThisTurn.length && !Object.keys(state.turnFlags).length)) return state;
-  return memo(state, 'laterTurns', () => ({ ...state, runsThisTurn: [], turnFlags: {} }));
+  const r = state.runner;
+  if (state.activePlayer !== 'runner' || (!state.runsThisTurn.length && !Object.keys(state.turnFlags).length && !state.activeRun && r.clicks === r.maxClicks)) return state;
+  return memo(state, 'laterTurns', () => ({ ...state, activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...r, clicks: r.maxClicks } }));
 }
 
 /** Worth of one installed piece of ice, as `viewer` can judge it. Owner of installed ice (docs/ai-priced-quantities.md, valuation table). */

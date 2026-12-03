@@ -80,7 +80,8 @@ describe("R-C2 Part 2a: a run row on the board's scale", () => {
       expect(ai.onBoard(r, s, before)).toBe(want);
       // Untangle U5 V1-5 (arm Ab): installed ice out of the central agenda count raises the HQ breach's worth, -2.41 -> -1.12
       // (the sum is unchanged; tracker R-197: W2's filter now keeps the row and the Normal Runner runs, rc2Pins.test.ts)
-      expect(want).toBeCloseTo(-1.12, 2);
+      // R-D 2c c1 (R-162): B1's Corp ice is read on the Runner's next turn, not at the clicks the line leaves: -1.12 -> -0.12
+      expect(want).toBeCloseTo(-0.12, 2);
       // Not one click on the board (the rev 0 reading, +1.141 on the red team's tree)
       expect(want).toBeLessThan(
         r.worth + r.clicks + evaluate(less(s, 1), "runner") - before - 1,
@@ -118,10 +119,10 @@ describe("R-C2 Part 2a: a run row on the board's scale", () => {
     });
   });
 
-  // (ii) Maintenance Access (35016): Archives' ice, then HQ breached instead, for one more click, priced on the walk's
-  // scale as successBonus -runClick (R-189, a walk-scale exception). The board charges the line's n clicks, and n does
-  // not hold the extra click: it is charged once, by the walk, on success only.
-  it("(ii) Maintenance Access: its extra click is charged exactly once", () => {
+  // (ii) Maintenance Access (35016): Archives' ice, then HQ breached instead, for one more click (rule 1.16.10). R-D 2c c2
+  // (R-190/R-189): the extra click is on the paid board (the clicks the play left plus the run's own), so the walk plans on
+  // the clicks the Runner really has and the board charges it once, success or not; the entry gives no successBonus.
+  it("(ii) Maintenance Access: its extra click is charged exactly once, by the board", () => {
     const s = t15();
     s.runner.clicks = 3;
     const ma = s.runner.grip[0];
@@ -138,11 +139,14 @@ describe("R-C2 Part 2a: a run row on the board's scale", () => {
       const pv = paidBoard(s, after);
       const o = { ...runEventOptions("35016", s), ...opts(ai) };
       const r = runRow(pv, "archives", o);
-      const plain = runRow(pv, "archives", { ...o, successBonus: 0 });
-      // The walk: the same line and click count, the extra click as -runClick on the breach only
+      // The board: the play's two clicks off, the run's own back (the walk takes it), so the walk plans on 1 click
+      expect(pv.runner.clicks).toBe(s.runner.clicks - 1);
+      expect(o.successBonus ?? 0).toBe(0);
+      // The walk prices the same line as a plain Archives run breaching HQ on the same board
+      const plain = runRow(pv, "archives", { ...opts(ai), breachAs: "hq" });
       expect(r.n).toBe(plain.n);
       expect(r.clicks).toBe(plain.clicks);
-      expect(r.worth).toBeCloseTo(plain.worth - runClick(s), 9);
+      expect(r.worth).toBeCloseTo(plain.worth, 9);
       // The board: the line's n clicks, no more (so the extra click is not charged a second time)
       const before = evaluate(s, "runner");
       expect(ai.onBoard(r, pv, before)).toBe(

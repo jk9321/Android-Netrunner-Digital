@@ -267,11 +267,12 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     if (ran && ai.runOutcome && after.activeRun) again = true;
     if (ran || !ai.runOutcome || !after.activeRun) return null;
     ran = true;
-    // The line's worth charges the run's clicks (one, and any the card's own options count); here they are the plan's
-    const clicks = Math.max(1, clicksOf(mainBefore, 'runner') - clicksOf(after, 'runner'));
+    // The line's worth charges the run's own click, as a plain run's (below); the card's cost (its clicks, Eru's tag) is on
+    // the board the play left (R-D 2c c2, R-190/R-189, red team S3: no card option charges a click any more), so the one
+    // click is given back, the play's other clicks are the board's
     const out = ai.runOutcome(mainBefore, after.activeRun.server, mainCard, after);
     if (out === null) return null;
-    bonus += out.worth + clicks * runClick(mainBefore);
+    bonus += out.worth + runClick(mainBefore);
     return out.after;
   };
   const step = (state: GameState, action: GameAction): GameState | null => {
