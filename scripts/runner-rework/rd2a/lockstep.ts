@@ -212,7 +212,7 @@ async function main() {
         const ms = performance.now() - t0;
         if (n !== 'tip') return { pick: pickKey(a), ms, asked };
         tipFires.on = false;
-        const fired = (['noSteal', 'tax', 'trash', 'answer'] as const).filter(f => (tipFires[f] as number) > 0);
+        const fired = (['noSteal', 'unseen', 'tax', 'trash', 'answer'] as const).filter(f => (tipFires[f] as number) > 0);
         return { pick: pickKey(a), ms, asked, fired };
       };
 
