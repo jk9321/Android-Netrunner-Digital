@@ -101,9 +101,17 @@ describe('U8: the run stoppers as card entries', () => {
       setIdentity(st, 'corp', C.LEO);
       agendaIn(st, 'remote1');
       withCounter(st, C.RED_ROOM, 'hq', 'power');
-    }, st => installIceForTest(st, C.BRAN, 'remote1', true));
+    }, st => {
+      installIceForTest(st, C.BRAN, 'remote1', true);
+      // corp-cp-fix rev 1 C1 (F195): LEO's end is final only where the Runner can't come back this turn: here no click left
+      st.runner.clicks = 0;
+    });
     expect(usable(s)).toEqual([C.LEO, C.RED_ROOM].sort());
     expect(stop(s)).toBe(C.LEO);
+    // With clicks left the Runner reruns the remote LEO opened (Brân its only ice): LEO is kept (rev 1 C1, leoGain's gate)
+    const open = structuredClone(s);
+    open.runner.clicks = 3;
+    expect(stop(open)).not.toBe(C.LEO);
   });
 
   it('The Red Room: fires at importance 6 (Archives with a facedown agenda), not below (Archives with none, 0.5)', { timeout: T }, () => {

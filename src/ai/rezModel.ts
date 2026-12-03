@@ -172,10 +172,14 @@ function gotIn(state: GameState, spare: number, at = state.activeRun?.server): n
  * breaches (its `breachAs`: Eru's, Beatriz's R&D), at the pool plus the credits kept back for unknown ice; a breach with no
  * steal (Ansel's noSteal) or no breach (`noBreach`), and every other end, evaluate with the run over. The walk's own
  * refusal 'past' (no toll at the server, nothing to choose) is straight in. Any other refusal: undefined, today's reading
- * (tallied). Named debts (R2): the Corp-side subroutine effects the line carries as labels (Ansel's, Brân's installs) and the
- * Corp's own stoppers the rez enables at the server (LEO) are not on the end board.
+ * (tallied). Named debts (R2): the Corp-side subroutine effects the line carries as labels (Ansel's, Brân's installs) are
+ * not on the end board. F195 (corp-cp-fix item 1): a line that breaches the attacked server meets the Corp's own stopper
+ * there (LEO, corp/rez.ts leoEnd through rezEndPorts) on the board at the approach to the server; LEO's end is final only
+ * where the server holds for the rest of the turn (leoGain); LEO kept for a later run this turn (once per turn) is not priced.
+ * Not on it: Event Horizon and Red Room (importance-gated steps, F192), the 'past' refusal and a redirected breach.
  * `bypass`: the rez branch's line bypasses this ice: free (no cost: countedRez's 'pass') or paid (a cost: priced through
- * the end board, F155's one owner). `stops`: the rez branch's run ends at this ice.
+ * the end board, F155's one owner). `stops`: the rez branch's run ends at this ice (the walk's own end). `stopper`: the rez
+ * branch ends by the Corp's own stopper at the server (F195; countedRez sends a free bypass to the priced compare).
  * Memoized per decision board and ice (countedRez and modelRezGain ask on the same board in one decideRez).
  */
 export interface RezReading {
@@ -183,7 +187,18 @@ export interface RezReading {
   rez: number;
   stops: boolean;
   bypass: 'free' | 'paid' | 'no';
+  stopper: boolean;
 }
+
+/**
+ * The Corp's own stopper on a branch's end board (F195): corp/rez.ts registers leoEnd as it loads (corp/ reads this file;
+ * this file reaches corp/rez.ts only through here, as the valuation layer reaches corp/ through corpPorts).
+ */
+export const rezEndPorts: { leoEnd: (board: GameState) => number | undefined } = {
+  leoEnd: () => {
+    throw new Error('rezEndPorts.leoEnd is not registered: src/ai/corp/rez.ts has not loaded; import src/ai, not one module alone');
+  },
+};
 
 /** What the walk's rez reading did (a measurement turns it on; play never reads it). */
 export const rezWalkStats = { on: false, asked: 0, outOfScope: 0, refused: 0, kept: 0 };
@@ -233,6 +248,7 @@ function readWalk(state: GameState, ice: CardInstance, inward: CardInstance[], a
     // The run ends at this ice: stopped there (an end-the-run, out), not jacked out by choice nor stopped further in
     stops: rez.end === 'out' && !line.some(s => 'ice' in s && inner.has(s.ice)),
     bypass: step && step.kind === 'bypass' ? (bypassPaid(rezB, ice, step, rez.rig ?? []) ? 'paid' : 'free') : 'no',
+    stopper: rez.stopper ?? false,
   };
 }
 
@@ -248,7 +264,7 @@ function settled(s: GameState | undefined): GameState | undefined {
 }
 
 /** One branch: the Runner's line from board B and the Corp's value of where it ends; undefined where the walk refuses. */
-function branch(B: GameState, server: string): { value: number; end: string; line?: LineStep[]; rig?: string[] } | undefined {
+function branch(B: GameState, server: string): { value: number; end: string; line?: LineStep[]; rig?: string[]; stopper?: boolean } | undefined {
   // The run ended as the rez or the pass resolved: the board as it stands
   if (!B.activeRun || B.activeRun.server !== server) return { value: evaluate(ended(B), 'corp'), end: 'out' };
   const l: RezLine = runnerPorts.rezLine(B, tuning.wary);
@@ -258,9 +274,22 @@ function branch(B: GameState, server: string): { value: number; end: string; lin
   const E = l.end;
   const credits = Math.max(0, E.pool + l.kept);
   const board = rezEnd(B, server, l, credits);
-  const value = E.kind === 'breach' && !E.noSteal && !l.noBreach ? gotIn(board, credits, l.breachAs ?? runDestination(B.activeRun)) : evaluate(ended(board), 'corp');
-  return { value, end: E.kind, line: l.line, rig: l.rig };
+  const breach = E.kind === 'breach' && !E.noSteal && !l.noBreach;
+  const at = l.breachAs ?? runDestination(B.activeRun);
+  // F195: the line reaches the attacked server; the Corp's own stopper there (LEO) on the board at its approach. `end`
+  // stays the walk's (rev 1 C5): only the value is the stopper's
+  const leo = breach && at === server ? rezEndPorts.leoEnd(rezEndBoard(board)) : undefined;
+  const value = leo ?? (breach ? gotIn(board, credits, at) : evaluate(ended(board), 'corp'));
+  return { value, end: E.kind, line: l.line, rig: l.rig, stopper: leo !== undefined };
 }
+
+/** The end board at the approach to the server (rev 1 C3), a new object: the Corp's paid-ability window there (6.9.4g). Exported for its pin. */
+export const rezEndBoard = (b: GameState): GameState => ({
+  ...b,
+  pendingPrompts: [],
+  priority: { step: 'approach_server', holder: 'corp', received: true },
+  activeRun: { ...b.activeRun!, phase: 'approach_server', icePosition: null, serverApproached: false, encounter: null },
+});
 
 /** The branch board with the line's end on it: the Runner's credits, clicks, tags, grip losses and rig cards gone; the
  * Corp's credits and the ice rezzed on the line. Not carried (named): counters spent, credits spent from cards. */

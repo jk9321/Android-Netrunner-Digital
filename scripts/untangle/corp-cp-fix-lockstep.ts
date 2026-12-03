@@ -11,7 +11,8 @@
  * Every decision (chooseAction, either side) and every priority window is asked of both trees, with fresh agents carrying
  * the playing agent's fields, in a seeded order per board. A moved pick is tagged by what the tip read inside it:
  *   'stopper'  the active prompt is the Corp's, from a card with a stopper entry (class 3 when its runLoss > 0: `stops`);
- *   'certainSet' item 3 (above); 'leoRez', 'scoreNowDrop': items 1 and 2;
+ *   'certainSet' item 3 (above; NO_CERTAIN=1 leaves it out, for items 1-2 against item 3's tree); 'leoRez', 'leoKept',
+ *              'scoreNowDrop': items 1 and 2 (TAGS);
  *   'other'    none of these (bar: 0; named by the prompt's card or the action type, `otherBy`).
  * A pick with several reads takes the first tag in that order. Bar: 'other' 0 on both sides; time within +3% (brief).
  * POOL=human: the human-game files (and issue #82's game, EXTRA_HUMAN) replayed move by move.
@@ -138,12 +139,23 @@ function trees(): Record<TreeName, string> {
 }
 
 /** The tip's counters: one global object, read before and after each of the tip's answers. */
-const HIT = 'const F173H = ((globalThis as any).__f173 ??= { set: 0, arch: 0, av: 0 });\n';
-const hits = (): { set: number; arch: number; av: number } => ({ ...((globalThis as any).__f173 ?? { set: 0, arch: 0, av: 0 }) });
-const OPTIONAL = new Set<string>();
+const HIT = 'const F173H = ((globalThis as any).__f173 ??= { set: 0, arch: 0, av: 0, kept: 0 });\n';
+const hits = (): { set: number; arch: number; av: number; kept: number } => ({ ...((globalThis as any).__f173 ?? { set: 0, arch: 0, av: 0, kept: 0 }) });
+const OPTIONAL = new Set<string>([
+  "if (use.gain > 0 && use.after) return evaluate(use.after, 'corp');",
+  "if (after.runner.clicks > 0 && !serverHold(after, server.id, { when: 'restOfTurn' }).holds) return { gain: 0 };",
+  "!serverHold(s, v.id, { when: 'runnerTurn' }).holds);",
+]);
 const TAGS: [string, string, string][] = [
   // Item 3: the tip's certainWin (stealSet) answers differently from c1's (the patch keeps c1's beside it): 'certainSet'
-  ['ai/corp/pools.ts', "export function certainWin(state: GameState, id: string, accesses: number): boolean {", "export function certainWin(state: GameState, id: string, accesses: number): boolean {\n  const now = certainWinNew(state, id, accesses);\n  if (now !== certainWinOld(state, id, accesses)) F173H.set++;\n  return now;\n}\nfunction certainWinOld(state: GameState, id: string, accesses: number): boolean {\n  if (!state.corp.servers[id]) return false;\n  const fixed = fixedAgendas(state, id);\n  const pool = accessPool(state, id);\n  let lowest = 0;\n  if (pool) {\n    const k = Math.min(id === 'rd' ? Math.min(accesses, state.corp.rd.length) : accesses, pool.size);\n    if (k <= 0) return false;\n    const all = [...pool.each, ...Array<number>(Math.max(0, pool.size - pool.each.length)).fill(0)].sort((a, b) => a - b);\n    lowest = all.slice(0, k).reduce((a, b) => a + b, 0);\n  }\n  if (!stealWins(state, fixed.reduce((n, c) => n + pts(c), 0) + lowest)) return false;\n  return [...fixed, ...(pool?.agendas ?? [])].every(a => canPaySteal(state, id, a));\n}\nfunction certainWinNew(state: GameState, id: string, accesses: number): boolean {"],
+  ...(process.env.NO_CERTAIN ? [] : [['ai/corp/pools.ts', "export function certainWin(state: GameState, id: string, accesses: number): boolean {", "export function certainWin(state: GameState, id: string, accesses: number): boolean {\n  const now = certainWinNew(state, id, accesses);\n  if (now !== certainWinOld(state, id, accesses)) F173H.set++;\n  return now;\n}\nfunction certainWinOld(state: GameState, id: string, accesses: number): boolean {\n  if (!state.corp.servers[id]) return false;\n  const fixed = fixedAgendas(state, id);\n  const pool = accessPool(state, id);\n  let lowest = 0;\n  if (pool) {\n    const k = Math.min(id === 'rd' ? Math.min(accesses, state.corp.rd.length) : accesses, pool.size);\n    if (k <= 0) return false;\n    const all = [...pool.each, ...Array<number>(Math.max(0, pool.size - pool.each.length)).fill(0)].sort((a, b) => a - b);\n    lowest = all.slice(0, k).reduce((a, b) => a + b, 0);\n  }\n  if (!stealWins(state, fixed.reduce((n, c) => n + pts(c), 0) + lowest)) return false;\n  return [...fixed, ...(pool?.agendas ?? [])].every(a => canPaySteal(state, id, a));\n}\nfunction certainWinNew(state: GameState, id: string, accesses: number): boolean {"]] as [string, string, string][]),
+
+  // Items 1 and 2 (optional: absent from item 3's tree). 'leoRez': the rez model's end board took LEO's after-board
+  // (rezModel branch, corp/rez.ts leoEnd); 'leoKept': leoGain's rev 1 C1 gate kept LEO (the server open for the rest of the
+  // turn); 'scoreNowDrop': a score line dropped for a newly installed winning agenda in a server that does not hold
+  ['ai/corp/rez.ts', "if (use.gain > 0 && use.after) return evaluate(use.after, 'corp');", "if (use.gain > 0 && use.after) return (F173H.arch++, evaluate(use.after, 'corp'));"],
+  ['ai/corp/rez.ts', "if (after.runner.clicks > 0 && !serverHold(after, server.id, { when: 'restOfTurn' }).holds) return { gain: 0 };", "if (after.runner.clicks > 0 && !serverHold(after, server.id, { when: 'restOfTurn' }).holds) return (F173H.kept++, { gain: 0 });"],
+  ['ai/winNow.ts', "!serverHold(s, v.id, { when: 'runnerTurn' }).holds);", "!serverHold(s, v.id, { when: 'runnerTurn' }).holds && ++F173H.av > 0);"],
 ];
 
 async function main() {
@@ -187,7 +199,7 @@ async function main() {
       const loss = (s: GameState): number => Number(T.tip.pools?.runLoss?.(s) ?? NaN);
 
       /** One tree's answer on a copy of the board, with a fresh agent carrying `fields`. */
-      const ask = (n: 'parent' | 'tip', s: GameState, side: Side, how: How, fields: Fields): { pick: string; ms: number; asked?: boolean; hit?: { set: number; arch: number; av: number } } => {
+      const ask = (n: 'parent' | 'tip', s: GameState, side: Side, how: How, fields: Fields): { pick: string; ms: number; asked?: boolean; hit?: { set: number; arch: number; av: number; kept: number } } => {
         const t = T[n];
         // The tip's winning-set reads inside this answer (its look-ahead included): the patched counters
         const h0 = hits();
@@ -207,7 +219,7 @@ async function main() {
         } else a = agent.chooseAction(s2);
         const ms = performance.now() - t0;
         const h1 = hits();
-        return { pick: pickKey(a), ms, asked, hit: n === 'tip' ? { set: h1.set - h0.set, arch: h1.arch - h0.arch, av: h1.av - h0.av } : undefined };
+        return { pick: pickKey(a), ms, asked, hit: n === 'tip' ? { set: h1.set - h0.set, arch: h1.arch - h0.arch, av: h1.av - h0.av, kept: h1.kept - h0.kept } : undefined };
       };
 
       const decision = (s: GameState, side: Side, how: How, fields: Fields, real?: string) => {
@@ -219,7 +231,7 @@ async function main() {
         const stop = how === 'act' && stopPrompt(core, cards, s);
         if (stop) stopBoards++;
         const order: ('parent' | 'tip')[] = (source.seed * 31 + step * 131) % 2 ? ['parent', 'tip'] : ['tip', 'parent'];
-        const res: Record<string, { pick: string; ms: number; asked?: boolean; hit?: { set: number; arch: number; av: number } }> = {};
+        const res: Record<string, { pick: string; ms: number; asked?: boolean; hit?: { set: number; arch: number; av: number; kept: number } }> = {};
         for (const n of order) res[n] = ask(n, s, side, how, fields);
         const D = (dec[k] ??= { n: 0, parentMs: 0, tipMs: 0, parentMax: 0, tipMax: 0 });
         D.n++;
@@ -235,7 +247,7 @@ async function main() {
         if (res.parent.pick === res.tip.pick) return;
         nDiff++;
         const h = res.tip.hit!;
-        const tag = `${k}:${stop ? 'stopper' : h.set ? 'certainSet' : h.arch ? 'leoRez' : h.av ? 'scoreNowDrop' : 'other'}`;
+        const tag = `${k}:${stop ? 'stopper' : h.set ? 'certainSet' : h.arch ? 'leoRez' : h.kept ? 'leoKept' : h.av ? 'scoreNowDrop' : 'other'}`;
         diffBy[tag] = (diffBy[tag] ?? 0) + 1;
         if (!stop) {
           const about = `${tag}:${aboutOf(core, s, res.parent.pick)}`;
