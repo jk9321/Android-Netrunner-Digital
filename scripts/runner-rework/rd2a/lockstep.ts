@@ -103,6 +103,13 @@ const riderOf = (core: any, s: GameState): '' | 'rider' => {
 const aboutOf = (core: any, s: GameState, pick: string): string => {
   const p = core.activePrompt(s);
   if (p && 'source' in p) return `${p.source.cardCode}:${p.source.step ?? ''}`;
+  // an access_trash split by where the card sits (an installed card, or a card accessed in R&D/HQ/Archives) and the parent's
+  // answer (the tip's is the other): the 2a trace of deal 1053 (Manegarm trashed from R&D at its installed worth)
+  if (p?.kind === 'access_trash') {
+    const card = core.findCardAnywhere(s, p.cardInstanceId);
+    const where = card && s.activeRun ? (['hq', 'rd', 'archives'].includes(s.activeRun.server) && !Object.values(s.corp.servers).some((v: any) => v.root?.some((x: any) => x?.instanceId === card.instanceId)) ? s.activeRun.server : 'installed') : '?';
+    return `access_trash:${where}:parent-${/"trash":true/.test(pick) ? 'trash' : 'keep'}`;
+  }
   if (p) return p.kind;
   try {
     return JSON.parse(pick)?.type ?? '?';
