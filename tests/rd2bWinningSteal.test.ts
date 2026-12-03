@@ -5,7 +5,7 @@ import { createAgent } from '../src/ai';
 import { deckGameSetup } from '../src/data/decks';
 import { onePool, poolAgendas } from '../src/ai/hiddenPool';
 import { iceWorth } from '../src/ai/iceValues';
-import { icePrice, serverValue, setSteals, unseenStealWorth } from '../src/ai/runs';
+import { icePrice, serverValue, stealSet, unseenStealWorth } from '../src/ai/runs';
 import { inRunOptions } from '../src/ai/runner/inRun';
 import { runOutcome } from '../src/ai/runner/read';
 import { runLine } from '../src/ai/runner/runLine';
@@ -70,15 +70,21 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     expect(at(6, 0)).toBeCloseTo(15, 9);
   });
 
-  it('setSteals: a set short of 7 is each steal at its own worth; the steal that reaches 7 carries the game less the set before it; later ones are not taken', () => {
-    const s = scores(4, 2);
-    const short = setSteals(s, [1, 1], 0);
+  // R-D cp fix B: setSteals is folded into stealSet (one owner), the same worths on a set with no cost or damage
+  it('stealSet: a set short of 7 is each steal at its own worth; the steal that reaches 7 carries the game less the set before it; later ones are not taken', () => {
+    const s = n633(12);
+    s.runner.score = 4;
+    s.corp.score = 2;
+    const cards = (codes: string[]) => codes.map(c => createCardInstance(s, c));
+    const one = cards(['30070', '30070']); // Superconducting Hub, 1 point
+    const set = cards(['30067', '30067', '30070']); // Offworld Office, 2 points
+    const short = inDecision(s, 'runner', () => stealSet(s, 'archives', one, undefined, 5));
     expect(short.won).toBe(false);
-    expect(short.worths).toEqual([pointValue(5) - pointValue(4), pointValue(5) - pointValue(4)]);
-    const won = setSteals(s, [2, 2, 1], 0);
+    expect(short.steps.map(x => x.worth)).toEqual([pointValue(5) - pointValue(4), pointValue(5) - pointValue(4)]);
+    const won = inDecision(s, 'runner', () => stealSet(s, 'archives', set, undefined, 5));
     expect(won.won).toBe(true);
-    expect(won.taken).toBe(2);
-    expect(won.worths[0] + won.worths[1]).toBeCloseTo(stealWinWorth(s, 'runner'), 9);
+    expect(won.steps.length).toBe(2);
+    expect(won.steps[0].worth + won.steps[1].worth).toBeCloseTo(stealWinWorth(s, 'runner'), 9);
   });
 
   it("Archives: two faceup 2-point agendas from Runner 4 are one win, not two steals' sum", () => {

@@ -5,7 +5,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
-import { type GameAction, type GameState, getCardDefinition } from '../src/core';
+import { type GameAction, type GameState, createCardInstance, getCardDefinition } from '../src/core';
+import { type BreachPurse, serverValueWin } from '../src/ai/runs';
+import { stealWinWorth } from '../src/ai/valueModel';
+import { newGame } from './helpers';
+import { inDecision } from './helpers/pricing';
 import { asSide } from '../src/ai/pricing';
 
 type Ranked = { action: GameAction; score: number }[];
@@ -51,5 +55,60 @@ describe('R-239: a free card-begun run that buys nothing is not offered', () => 
     expect(bahia, 'Bahia Bands in the grip').toBeDefined();
     expect(bahia!.score).toBeLessThan(0);
     expect(Number.isFinite(bahia!.score)).toBe(true);
+  });
+});
+
+/**
+ * B (audit AI-RD2B-ARCHIVES-WIN-SET; red team R5): the Archives set through the steal set's owner (stealSet). Each step reads
+ * the purse and the grip the steps before it left (1.16.10, 10.4.4), only the steal that reaches 7 wins (10.3.1c) before its
+ * damage (10.3.1a), and the Runner picks the order (7.3.2) and may decline a payable cost (1.16.10a).
+ * Méliès City Luxury Line (36026, 3 points, "spend [click]" to steal); Fujii Asset Retrieval (34040, 3 points, 2 net damage
+ * when stolen).
+ */
+describe('B: the Archives steal set', () => {
+  const MELIES = '36026';
+  const FUJII = '34040';
+  const archives = (score: number, codes: string[], grip: number, clicks: number) => {
+    const s = newGame(7);
+    s.runner.score = score;
+    s.corp.score = 0;
+    s.runner.grip = s.runner.grip.slice(0, grip);
+    const cards = codes.map(c => Object.assign(createCardInstance(s, c), { faceUp: true }));
+    s.corp.archives.faceUp = cards;
+    s.corp.archives.faceDown = [];
+    s.corp.servers.archives.root = [];
+    const purse: BreachPurse = { pool: 3, runOnly: 0, fund: 0, clicks, keptRates: [] };
+    return inDecision(s, 'runner', () => ({ s, ...serverValueWin(s, 'archives', 0, undefined, false, { purse }, grip), win7: stealWinWorth(s, 'runner') }));
+  };
+
+  it('two Méliès with 1 click: one steal, no win; with 2 clicks the win, less the first steal\'s click', () => {
+    const one = archives(3, [MELIES, MELIES], 5, 1);
+    expect(one.win).toBe(0);
+    expect(one.value).toBeGreaterThan(0);
+    expect(one.value).toBeCloseTo(archives(3, [MELIES], 5, 1).value, 9); // one steal's worth, the second unpaid
+    const two = archives(3, [MELIES, MELIES], 5, 2);
+    expect(two.win).toBe(1);
+    expect(two.value).toBeLessThan(two.win7);
+    expect(two.value).toBeGreaterThan(two.win7 - 3);
+  });
+
+  it('two Fujii from 1 point: grip 1 flatlines on the first steal (no win); grip 3 wins, less the first steal\'s damage', () => {
+    const one = archives(1, [FUJII, FUJII], 1, 1);
+    expect(one.win).toBe(0);
+    expect(one.value).toBeLessThan(0); // the forced first steal's flatline, priced by the steal's owner (damageWorth)
+    const three = archives(1, [FUJII, FUJII], 3, 1);
+    expect(three.win).toBe(1);
+    expect(three.value).toBeLessThan(three.win7);
+  });
+
+  it('Fujii + Méliès from 1 point, grip 1: Méliès first (its click paid), then Fujii wins (R5); with no click, Fujii alone flatlines', () => {
+    expect(archives(1, [FUJII, MELIES], 1, 1).win).toBe(1);
+    expect(archives(1, [FUJII, MELIES], 1, 0).win).toBe(0);
+  });
+
+  it('a one-agenda set at match point is the win (control)', () => {
+    const one = archives(4, [FUJII], 1, 1);
+    expect(one.win).toBe(1);
+    expect(one.value).toBeCloseTo(one.win7, 9);
   });
 });
