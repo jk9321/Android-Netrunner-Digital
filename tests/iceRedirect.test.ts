@@ -40,7 +40,7 @@ describe('plan.iceRedirect: remote ice to the scoring remote', () => {
   // Regolith click (known-failing, tests/stageDPins.test.ts 'Stage C, deal 1001 T10')
 
   it("keeps a two-turn line's own ice where the line puts it (deal 1411 turn 6: Whitespace on a new remote for Orbital Superiority)", () => {
-    const chosen = new HeuristicCorpAI({ synergy: true }).chooseAction(read('ice-redirect-1411-t6.json'));
+    const chosen = new HeuristicCorpAI({ }).chooseAction(read('ice-redirect-1411-t6.json'));
     expect(chosen).toMatchObject({ cardInstanceId: 'inst-41', asNewRemote: true });
   }, 240_000);
 });

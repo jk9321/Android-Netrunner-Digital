@@ -153,7 +153,7 @@ describe('X-04b: answerPrompt returns a legal action on every prompt of seeded g
             const prompt = activePrompt(state);
             if (prompt?.side === side) {
               asked++;
-              const a = answerPrompt(state, side, undefined, synergy);
+              const a = answerPrompt(state, side);
               if (!isLegalAction(state, a)) illegal.push(`game ${g} step ${step}: ${side} ${prompt.kind} ${JSON.stringify(a.type === 'RESOLVE_PROMPT' ? a.choice : a)}`);
             }
             const actions = getLegalActions(state, side);

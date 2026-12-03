@@ -1,9 +1,8 @@
 import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef, findCardAnywhere, getCardScript, getLegalActions, isLegalAction } from '../../core';
-import { iceScript } from '../../core/engine/ice';
 import { runDestination } from '../../core/engine/priority';
-import { BLOCK, accessTrap, iceCost, iceCreditNeed, isTrap, subroutineFacts, tagCost } from '../runs';
+import { accessTrap, iceCreditNeed, isTrap } from '../runs';
 import { rezCost, RunFlag, withoutRunFlag } from '../../core/engine/cardEffects';
-import { deckCount, rezEffectWorth, rezzedWorth, runTimed } from '../effectValues';
+import { deckCount, rezzedWorth, runTimed } from '../effectValues';
 import { CARDS, archivesPayoffOf, rezEffectOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
 import { modelRezParts, rezEndPorts, rezReading, runBypassed } from '../rezModel';
@@ -14,14 +13,10 @@ import { rezMoney } from './rezMoney';
 import { digValue, evaluate } from '../evaluate';
 import { answerPrompt, simulate } from '../prompts';
 import { plan, pricing, valueSet, withPricing } from '../pricing';
-import { CARD_PROFILES, ECON_SCALE } from '../cardProfiles';
+import { CARD_PROFILES } from '../cardProfiles';
 import { isEconAsset, upgradeValue } from '../cardValues';
 
 const type = (card: CardInstance) => cardDef(card).type_code;
-// A subroutine that can end the run, read from its facts (R-C1 S, with the Corp side's OK; the old /end the run/ text
-// test, answer-identical on every scripted ice's labels: tests/subroutinePrices.test.ts)
-export const labelEndsRun = (label: string) => ((f = subroutineFacts(label)) => !!f.orEndRun || f.does.some(e => e.kind === 'endRun' || e.kind === 'corpMayTrashHqToEndRun'))();
-export const hasEndTheRun = (ice: CardInstance) => (iceScript(ice)?.subroutines ?? []).some(s => labelEndsRun(s.label));
 
 /**
  * Step 4 Stage B2 (spec-step4-corp-core.md 1.3, P8): the Corp's counted rez decision during a run, moved here from
@@ -180,51 +175,37 @@ export function archivesWantsIce(state: GameState): boolean {
 
 /**
  * The Corp's rez window during a run (chooseRez), moved here from corpAI.ts unchanged (Stage B2): the counted rez
- * (countedRez) first, then the priced rez (modelRezParts: rez less pass; a tie at the lost game rezzes, F173 R1), the
- * old importance-scored branch (reached only with plan.modelRez off), upgrades, and the run stoppers. serverImportance
- * and the run-stopper thresholds are debt (docs/ai-priced-quantities.md): replacing a threshold is a rule change, Stage D.
+ * (countedRez) first, then the priced rez (modelRezParts: rez less pass; a tie at the lost game rezzes, F173 R1),
+ * upgrades, and the run stoppers. serverImportance and the run-stopper thresholds are debt (docs/ai-priced-quantities.md):
+ * replacing a threshold is a rule change, Stage D.
  */
-export function decideRez(state: GameState, cards: CardInstance[], synergy: boolean): GameAction | null {
+export function decideRez(state: GameState, cards: CardInstance[]): GameAction | null {
   const run = state.activeRun;
   if (!run) return null;
   // Priced at the server the run will breach (F158, #82: a Maintenance Access run's last window is at Archives, 6.9.4e)
   const server = state.corp.servers[runDestination(run)];
-  const importance = serverImportance(state, server, synergy);
+  const importance = serverImportance(state, server);
   let best: { card: CardInstance; score: number } | null = null;
   for (const card of cards) {
     const def = cardDef(card);
-    const cost = rezCost(state, card);
     if (!isLegalAction(state, { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId })) continue;
     // Counted rez (step 3): rez, pass, or no opinion (the value model decides)
-    if (def.type_code === 'ice' && synergy && run.phase === 'approach_ice') {
+    if (def.type_code === 'ice' && run.phase === 'approach_ice') {
       const call = countedRez(state, card);
       if (call === 'rez') return { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId };
       if (call === 'pass') continue;
     }
     let score: number;
-    if (def.type_code === 'ice' && synergy && plan().modelRez) {
-      // plan.modelRez: the rez priced by the value model (rezModel.ts), in credits; rezzed when it gains anything.
+    if (def.type_code === 'ice') {
+      // The rez priced by the value model (rezModel.ts), in credits; rezzed when it gains anything.
       // Lifted onto the old scale's threshold (2) so an upgrade in the same window still compares on its own terms
-      const parts = modelRezParts(state, card, synergy);
+      const parts = modelRezParts(state, card);
       const gain = parts ? parts.rez - parts.pass : -Infinity;
       // F173 review R1: where passing reads the lost game (a certain win, gotIn) and the rez reads no better, the rez is
       // made: the credits it costs buy nothing once the Runner has won (rules 1.7.2a, 10.3.1c), so it weakly dominates
       const lost = !!parts && !(gain > 0) && parts.pass <= evaluate({ ...state, winner: 'runner' }, 'corp');
       if (!(gain > 0) && !lost) continue;
       score = lost ? 2 : 2 + gain;
-    } else if (def.type_code === 'ice') {
-      // Ping tags the Runner when rezzed during a run; ice that ends the run protects best
-      const onRez = ECON_SCALE * rezEffectWorth(card, tagCost(state));
-      score = importance + (hasEndTheRun(card) ? 1 : 0) + onRez;
-      if (state.corp.credits - cost < 2 && importance < 4) score -= 2;
-      // plan.rezToll (Jeff, 2026-11-05: the Corp's money goes on ice rezzed in runs): ice the Runner can pay its way
-      // through doesn't stop the run, it only takes a toll. Outside a server holding an agenda, paying more to rez it
-      // than twice the toll (this run's and about one more) loses money: 27% of the Corp's in-run rez money went there
-      if (synergy && importance < 7) {
-        const rezzed = { ...card, isRezzed: true };
-        const need = iceCreditNeed(state, rezzed);
-        if (need > 0 && need < BLOCK && need <= state.runner.credits && 2 * iceCost(state, rezzed) < cost) continue;
-      }
     } else if (def.type_code === 'upgrade') {
       // Upgrades: by what they do here (model), up to the 2 an upgrade gives up against ice;
       // one that does nothing in a run waits for the Corp's turn, keeping the money for ice
@@ -238,7 +219,7 @@ export function decideRez(state: GameState, cards: CardInstance[], synergy: bool
     if (score >= 2 && (!best || score > best.score)) best = { card, score };
   }
   if (best) return { type: 'REZ_CARD', player: 'corp', cardInstanceId: best.card.instanceId };
-  return run.phase === 'approach_server' ? runStopper(state, importance, synergy) : null;
+  return run.phase === 'approach_server' ? runStopper(state, importance) : null;
 }
 
 // The run-stopper thresholds every identity uses (registry debt; rez-build A), moved unchanged in untangle U8
@@ -254,8 +235,8 @@ type StopperUse = { action: GameAction; stopper: StopperFacts };
  * more than the bioroid it trashes (leoGain above 0; plan.leoValue); a card trashed to end the run (Event Horizon) only
  * for a run that would take an agenda.
  */
-export const STOPPER_POLICY: { cost: StopperCost['kind']; gated: boolean; fires: (state: GameState, use: StopperUse, importance: number, synergy: boolean) => boolean }[] = [
-  { cost: 'trashBioroid', gated: false, fires: (state, use, _importance, synergy) => leoGain(state, use.action, synergy) > 0 },
+export const STOPPER_POLICY: { cost: StopperCost['kind']; gated: boolean; fires: (state: GameState, use: StopperUse, importance: number) => boolean }[] = [
+  { cost: 'trashBioroid', gated: false, fires: (state, use) => leoGain(state, use.action) > 0 },
   { cost: 'counter', gated: true, fires: (state, use) => counterStopFires(state, use.stopper.effect) },
   { cost: 'trashSelf', gated: true, fires: (_state, use, importance) => importance >= SELF_TRASH_IMPORTANCE && use.stopper.effect.kind === 'endRun' },
 ];
@@ -270,14 +251,14 @@ function counterStopFires(state: GameState, effect: StopperEffect): boolean {
 
 /** A run stopper, when the Runner is about to get into something that matters: the legal uses of cards with a stopper
  * entry, by STOPPER_POLICY. */
-function runStopper(state: GameState, importance: number, synergy: boolean): GameAction | null {
+function runStopper(state: GameState, importance: number): GameAction | null {
   const uses = getLegalActions(state, 'corp').flatMap((action): StopperUse[] => {
     const stopper = action.type === 'USE_ABILITY' ? CARDS[findCardAnywhere(state, action.cardInstanceId)?.cardCode ?? '']?.stopper : undefined;
     return stopper ? [{ action, stopper }] : [];
   });
   for (const step of STOPPER_POLICY) {
     if (step.gated && importance < STOP_IMPORTANCE) return null;
-    for (const use of uses) if (use.stopper.cost.kind === step.cost && step.fires(state, use, importance, synergy)) return use.action;
+    for (const use of uses) if (use.stopper.cost.kind === step.cost && step.fires(state, use, importance)) return use.action;
   }
   return null;
 }
@@ -287,14 +268,14 @@ function runStopper(state: GameState, importance: number, synergy: boolean): Gam
  * ending the run, against the board after the run takes what it would (agendas in the root
  * stolen; HQ and R&D by the odds, runLoss).
  */
-function leoGain(state: GameState, action: GameAction, synergy: boolean): number {
-  return leoUse(state, action, synergy).gain;
+function leoGain(state: GameState, action: GameAction): number {
+  return leoUse(state, action).gain;
 }
 
 /** leoGain and the board LEO leaves (the bioroid trashed, the run ended), the Runner's turn on or the Corp's next (`next`). */
-function leoUse(state: GameState, action: GameAction, synergy: boolean): { gain: number; after?: GameState } {
+function leoUse(state: GameState, action: GameAction): { gain: number; after?: GameState } {
   let after = simulate(state, action);
-  for (let i = 0; after && i < 3 && activePrompt(after)?.side === 'corp'; i++) after = simulate(after, answerPrompt(after, 'corp', undefined, synergy));
+  for (let i = 0; after && i < 3 && activePrompt(after)?.side === 'corp'; i++) after = simulate(after, answerPrompt(after, 'corp'));
   if (!after) return { gain: -Infinity };
   // Out of clicks, the Runner can't come back this turn: the Corp moves next (protects or scores the agenda)
   const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st, activePlayer: 'corp' });
@@ -347,7 +328,7 @@ function leoEnd(board: GameState): number | undefined {
   for (const action of getLegalActions(board, 'corp')) {
     const card = action.type === 'USE_ABILITY' ? findCardAnywhere(board, action.cardInstanceId) : undefined;
     if (!card || !has(card)) continue;
-    const use = leoUse(board, action, true);
+    const use = leoUse(board, action);
     if (use.gain > 0 && use.after) return evaluate(use.after, 'corp');
   }
   return undefined;
@@ -387,13 +368,13 @@ export function perfectRecallTarget(state: GameState): string | undefined {
 }
 
 /** How much the Corp cares about keeping the Runner out of this server (for rez decisions). */
-function serverImportance(state: GameState, server: ServerState | undefined, aware = false): number {
+function serverImportance(state: GameState, server: ServerState | undefined): number {
   if (!server) return 0;
   const agenda = server.root.find(c => type(c) === 'agenda');
-  if (agenda) return aware ? 7 + 1.5 * agendaStakes(state, agenda) : 10;
+  if (agenda) return 7 + 1.5 * agendaStakes(state, agenda);
   if (server.id === 'hq') {
     const inHq = state.corp.hq.filter(c => type(c) === 'agenda');
-    return 3 + (aware ? inHq.reduce((n, a) => n + agendaStakes(state, a), 0) : inHq.length * 2);
+    return 3 + inHq.reduce((n, a) => n + agendaStakes(state, a), 0);
   }
   if (server.id === 'rd') return 4;
   if (server.id === 'archives') return state.corp.archives.faceDown.some(c => type(c) === 'agenda') ? 6 : 0.5;

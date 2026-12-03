@@ -16,7 +16,6 @@ export interface PromptAsk {
   prompt: Prompt;
   /** The cards the answering Runner has accessed. */
   memory?: RunnerMemory;
-  synergy: boolean;
 }
 export type CounterWorth = (state: GameState, card: CardInstance) => number;
 
@@ -236,9 +235,6 @@ export interface CardAI {
   counterFormulas?: Partial<Record<CounterType, CounterWorth>>;
   /** Corp card faceup in Archives that plays again from there: its worth waiting there (read by archivedWorth; its evaluate reader went with plan.oneCurrency in audit Step 3). */
   archived?: (state: GameState) => number;
-  /** Corp operation that buys clicks or advancements to finish an agenda this turn: plan.finishSetup ranks it, and corpAI
-   * operationBonus adds no bonus of its own (tuning pass 1, the old plan.oneSetupRule). */
-  setup?: true;
   /** Rezzed ice that gains subroutines when the Runner encounters it, by the state now (Starlit Knight): the ones it
    * would gain on the next encounter this run, after its other subroutines, or none if it already has them. Run
    * planning reads them through runs.ts plannedSubroutines, so a run is priced against the ice as it will be met. */

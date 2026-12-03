@@ -48,7 +48,7 @@ describe('additional costs to steal in the Runner AI', () => {
     installCorpForTest(s, MELIES, 'remote-1');
     startRunnerTurn(s);
     const t = cont(run(s, 'remote-1'));
-    const action = inDecision(t, 'runner', () => answerPrompt(t, 'runner', new Map(), true));
+    const action = inDecision(t, 'runner', () => answerPrompt(t, 'runner', new Map()));
     expect(action).toMatchObject({ choice: { optionId: 'steal' } });
   });
 });

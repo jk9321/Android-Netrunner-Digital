@@ -402,15 +402,15 @@ function openAgendaLoss(state: GameState, ids: string[]): number {
 }
 
 /** Plays the Runner's next turn from the end of a Corp turn; the average of `leaf` over the samples (replySampled's mean). */
-export function runnerReply(end: GameState, synergy: boolean, leaf: (state: GameState) => number, range?: ReplyRange, redeal?: ReadonlySet<string>): number {
-  return replySampled(end, synergy, leaf, { range, redeal }).mean;
+export function runnerReply(end: GameState, leaf: (state: GameState) => number, range?: ReplyRange, redeal?: ReadonlySet<string>): number {
+  return replySampled(end, leaf, { range, redeal }).mean;
 }
 
 /**
  * The Runner's next turn played from the end of a Corp turn, `call.range`'s samples (default: from 0, REPLY.samples a
  * line, THINK.samples under plan.oracle.think, read at call time), each scored by `leaf`: their mean and values.
  */
-export function replySampled(end: GameState, synergy: boolean, leaf: (state: GameState) => number, call: ReplyCall = {}): ReplyResult {
+export function replySampled(end: GameState, leaf: (state: GameState) => number, call: ReplyCall = {}): ReplyResult {
   const range = call.range ?? { from: 0, count: replySamples(REPLY.samples) /* plan.oracle.think: more samples */ };
   let total = 0;
   let work = 0;
@@ -427,7 +427,7 @@ export function replySampled(end: GameState, synergy: boolean, leaf: (state: Gam
       }
       const gr = new GameRunner(
         guessHidden(end, k, call.redeal),
-        { corp: new HeuristicCorpAI({ synergy, planner: false }), runner: new HeuristicRunnerAI({ synergy, planner: false }) },
+        { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({ planner: false }) },
         true,
       );
       let runnerTurn = false;

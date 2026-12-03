@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { HAND_FLOOR, SOON, clickPrice, clickWorth, heldWorth, inDecision, ownHandValue, playedWorth } from '../src/ai/handValues';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { CLICK } from '../src/ai/valueModel';
-import { tuning } from '../src/ai/synergy';
 import { installIceForTest, newGame } from './helpers';
 
 describe('cards in hand by what they do (Jeff, 2026-10-28; plan.handByCard)', () => {
@@ -89,10 +88,8 @@ describe('a click priced by the best play in hand (Jeff, 2026-10-28; plan.clickB
     s.runner.credits = 50;
     expect(clickWorth(s, 'runner')).toBeLessThanOrEqual(3);
     expect(clickPrice(s, 'corp', 'runner')).toBe(CLICK);
-    const saved = tuning.plan.clickByPlay;
-    tuning.plan.clickByPlay = { corp: false, runner: false };
-    expect(clickPrice(s, 'runner', 'runner')).toBe(CLICK);
-    tuning.plan.clickByPlay = saved;
+    // plan.clickByPlay (folded 2026-12-03): the Corp prices its own clicks at the flat rate
+    expect(clickPrice(s, 'corp', 'corp')).toBe(CLICK);
   });
 });
 

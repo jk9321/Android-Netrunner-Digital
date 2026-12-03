@@ -23,7 +23,7 @@ const worth = (s: GameState) => s.corp.credits + knownIncome(s);
 function played(s: GameState, a: GameAction): GameState | null {
   try {
     let n = executeAction(s, a);
-    for (let i = 0; i < 20 && activePrompt(n); i++) n = executeAction(n, answerPrompt(n, activePrompt(n)!.side, undefined, true));
+    for (let i = 0; i < 20 && activePrompt(n); i++) n = executeAction(n, answerPrompt(n, activePrompt(n)!.side));
     return activePrompt(n) || n.activePlayer !== 'corp' || n.turnNumber !== s.turnNumber || n.activeRun ? null : n;
   } catch (e) {
     noteSwallowed(e, 'incomeLine');

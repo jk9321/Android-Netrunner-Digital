@@ -20,7 +20,7 @@ function discarded(cards: number): GameState {
 
 /** The Archives run's score over a click for a credit. */
 const archivesOverCredit = (s: GameState) => {
-  const ranked = new HeuristicRunnerAI({ synergy: true, planner: false }).rankMainActions(s);
+  const ranked = new HeuristicRunnerAI({ planner: false }).rankMainActions(s);
   const archives = ranked.find(r => r.action.type === 'INITIATE_RUN' && r.action.targetServerId === 'archives')!.score;
   return archives - ranked.find(r => r.action.type === 'GAIN_CREDIT')!.score;
 };

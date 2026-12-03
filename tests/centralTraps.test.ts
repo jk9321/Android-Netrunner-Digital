@@ -160,7 +160,7 @@ describe('R-181 (red team S2): a rezzed root card that hurts on access', () => {
 describe('R-181 (red team M4): the extra-access answers read the access price', () => {
   const ask = (code: string, step: string) => ({ kind: 'effect_choice', source: { cardCode: code, step } }) as unknown as Prompt;
   const answerOf = (code: string, step: string, s: GameState) =>
-    asSide('runner', () => CARDS[code].promptAnswer!({ state: s, side: 'runner', prompt: ask(code, step), synergy: true }));
+    asSide('runner', () => CARDS[code].promptAnswer!({ state: s, side: 'runner', prompt: ask(code, step)}));
 
   it("Mary declines the extra R&D card at the hunt's board and takes it with no trap unseen", () => {
     expect(answerOf(MARY, 'extra', huntBoard())).toEqual({ kind: 'effect_choice', optionId: 'no' });

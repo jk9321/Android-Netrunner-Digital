@@ -172,7 +172,7 @@ describe("the Corp's rez model reads the line without stoppers (co-read E1)", ()
     const bumi = t.corp.servers[run.server].ice[run.icePosition!];
     expect(cardDef(bumi).title).toBe('Bumi 1.0');
     // Recorded on beta 62ac046 (scripts/runner-rework/rd2e/make-fixtures.ts), the build reads the same bit for bit
-    expect(inDecision(t, 'corp', () => modelRezParts(t, bumi, false))).toEqual({ pass: -20.646556179529924, rez: -19.69814413515777, stops: false });
+    expect(inDecision(t, 'corp', () => modelRezParts(t, bumi))).toEqual({ pass: -20.646556179529924, rez: -19.69814413515777, stops: false });
   }, 300_000);
 });
 

@@ -27,7 +27,7 @@ function position(record?: { exposed: number; trashed: number }): GameState {
 
 const title = (s: GameState, id: string) => cardDef(findCardAnywhere(s, id)!).title;
 function ranked(s: GameState): string[] {
-  return inDecision(s, 'corp', () => new HeuristicCorpAI({ synergy: true, planner: false }).rankMainActions(s)).map(r => {
+  return inDecision(s, 'corp', () => new HeuristicCorpAI({ planner: false }).rankMainActions(s)).map(r => {
     const a = r.action;
     if (a.type !== 'INSTALL_CARD') return a.type;
     return `install ${title(s, a.cardInstanceId)} ${a.asNewRemote ? 'new' : a.targetServerId}`;

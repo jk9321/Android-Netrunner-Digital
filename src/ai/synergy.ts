@@ -14,28 +14,10 @@ import { THEMES, Theme, cardSynergy } from './synergyTags';
  * MAX_NUDGE) is deleted with its last family (cleanTags): a move's worth is the board's own.
  */
 
-/** Weights, tuned with AI-vs-AI batches (scripts/ai-match.sh). */
+/** Weights, tuned with AI-vs-AI batches (scripts/ai-match.sh, archived 2026-12-03; today scripts/corp-losses.ts). */
 export const tuning = {
-  /*
-   * Measured with new-vs-old batches on System Gateway + Elevation
-   * (2026-10-25): the Corp's hand-keeping cost games and the Runner's won
-   * them, so only the Runner's is on. (The move nudge's own-deck and
-   * opponent-reading weights went with the nudge, R-C2 Part 3 F5.)
-   */
-  /** Synergy when choosing which cards to keep in hand, per side. */
-  keep: { corp: 0, runner: 1 } as Record<SideCode, number>,
   /** Runner: trap caution from the traps the Corp has shown. */
   wary: true,
-  /** Corp: sell traps as agendas, and the naked-agenda reverse bluff. */
-  bluff: true,
-  /** Corp: purge sooner against a virus deck. */
-  purge: true,
-  /**
-   * Corp: the naked-agenda reverse bluff (Jeff, 2026-10-26): only after the Runner has seen a
-   * trap and while the Corp still has unseen traps, at most once a game, and weighted low
-   * unless it is early or the Runner is short of credits or cards.
-   */
-  reverseBluff: true,
   /** Planning terms (round 2): each can be switched off for batches. */
   plan: {
     /*
@@ -61,9 +43,6 @@ export const tuning = {
      * remotes: +121 vs old (50.6%). Self-play (new vs new) Corp 45.4%, was
      * 36.6% before round 3; Jeff's target is 50 ±5%.
      */
-    /** Corp (round 3): keep credits to rez ice on two key servers (R&D, an agenda remote, HQ holding agendas). */
-    // Phase 2 pruning (2026-11-08): no pinned test, but kept ON: measured -10.1 ± 2.3 as a set of six off for the Corp (run 42531131425 vs base 42525924644)
-    rezMoney: true,
     /*
      * Identity plans (2026-10-25): self-play, Pork Chops + Peculiarity, 520
      * games: Corp 39.6% on vs 36.3% off (each deck about +3 points);
@@ -76,11 +55,6 @@ export const tuning = {
     hqTrashCost: true,
     /** Runner: bypass (rules 6.5.8) is priced: S-Dobrado and Window of Opportunity runs skip their ice, bypass cards in the rig cut ice costs, and "bypass this ice?" prompts weigh the encounter they skip (runs runBypasses, prompts). */
     bypass: true,
-    /**
-     * Experiment (Gemini audit 2.1c, 2026-11-01): sideOff.corp's effectValues also stops the Corp valuing the Runner's
-     * rig by what each card does. On, only the Corp's own cards lose their effect values. Off until a batch says so.
-     */
-    rigEffects: false,
     /**
      * The exposure check by what the Runner can pay, not by layers of ice (Jeff, 2026-10-29). Off: self-play
      * 39.0% (old rule 41.3%), new Corp vs old Runner 43.1% (45.8%); without income 38.9% / 44.1%; no
@@ -116,17 +90,6 @@ export const tuning = {
      * noise and plays more like a person).
      */
     /* Rez money (2026-10-26, 2,210 self-play games): both on 46.7%, neither 47.2% (noise). Halving upgrade worth in empty remotes instead cost about 2 points. */
-    /**
-     * Corp (structural review item 2, Jeff 2026-11-06): in a run, ice is rezzed by the value model (rezModel.ts): the
-     * board change (rez cost on the credit slide, ice worth) plus what the run would take when the ice stops it, or the
-     * toll when it doesn't. Replaces the importance table, rezToll and agendaMoney for ice (they still apply with it off).
-     */
-    modelRez: true,
-    /**
-     * Both sides' pricing (structural review items 1-2, 2026-11-06): unrezzed ice counts as rezzable from one pool of
-     * the Corp's credits, not each against the same credits (iceValues rezBudget). A measuring switch, not a knob.
-     */
-    rezBudget: true,
     /*
      * Value model step 2 (docs/ai-value-model-plan.md, Jeff 2026-10-27): the
      * new exchange rates in valueModel.ts. Self-play, 2,210 games each: all
@@ -138,15 +101,6 @@ export const tuning = {
      * Runner): off, kept for re-testing once a click is priced by the best
      * play in hand as planned. Points clock and hand filter: noise, kept.
      */
-    /**
-     * Per deciding side (Jeff, 2026-10-28): its own clicks priced by the best plays in hand, at least a credit (handValues.ts clickWorth).
-     * Batches (2,210 games each): Corp side 29.7% -> 21.6% (the Corp clicks for cards over credits and runs dry), Runner side 29.7% -> 29.7%.
-     * Corp off, kept for re-testing; Runner on (neutral, Jeff's design).
-     */
-    clickByPlay: { corp: false, runner: true } as Record<SideCode, boolean>,
-    /** Both sides: agenda points are worth more the closer they take a side to 7. */
-    // Phase 2 pruning (2026-11-08): no pinned test, but kept ON: measured -10.1 ± 2.3 as a set of six off for the Corp (run 42531131425 vs base 42525924644)
-    pointClock: true,
     /*
      * Value model step 6 (2026-10-27, self-play, 2,210 games each, base
      * 39.0%): off one at a time affordIce 38.5, deepReserve 38.6, iceReserve
@@ -170,13 +124,6 @@ export const tuning = {
     runnerReply: true,
     /** Jeff, 2026-10-29: an agenda in an open remote is as good as stolen: steal odds 1, and the Runner reply counts it stolen even when the sampled Runner didn't run it. */
     openSteal: true,
-    /** Jeff, 2026-11-05: turns left from the self-play measure by the higher score, not 8 less it (cardProfiles.ts turnsLeft). */
-    measuredTurnsLeft: true,
-    /** 2026-11-07 (thread "Find why self-play games end decked"): turns left are no more than R&D lasts at 1.3 draws a turn (cardProfiles.ts turnsLeft).
-     * Off: paired 2,210 games Corp +0.0 ± 0.4, decked 186 vs 173, stuck in HQ +0.7 ± 0.3 (turnsLeft only discounts payouts and
-     * agenda gain, so a shorter clock lowers scoring's worth instead of raising its urgency). Kept, the honest clock, for when
-     * urgency is priced by the Runner's points rather than by a discount. */
-    rdTurnsLeft: false,
     /** Jeff, 2026-10-31 (same report): the Runner reply counts as stolen only open-remote agendas the sampled Runner never ran; one it ran and was stopped from survived (runnerReply.ts). */
     openStealUnrun: true,
     /** Jeff, 2026-10-31: the ice worth cap is this Runner's credits plus two turns of income, at least 8 (iceValues.ts iceStop); wins over iceStopHigh. Batch 663: 47.1% vs 49.2% base (noise, in band); kept on as Jeff's model. icePacing off (install ice it can't rez) was 45.4%, remote steals 487 -> 566: icePacing stays. */
@@ -206,13 +153,6 @@ export const tuning = {
     plannerSearch: true,
     plannerSeed: true,
     plannerDiscard: true,
-    /**
-     * Tuning pass 1, part A (parked code audit items 7-9 and the decking/ice-grip experiments, rebased onto beta 5a17a31).
-     * oneRezMoney: Corp rez money counted once in plays scored by the board (corpAI playScore: only the agenda-money rule
-     * there, the reserve gap and money target left to plays scored without the board; valueModel boardNeed by rezCostOf).
-     */
-    // Phase 2 pruning (2026-11-08): no pinned test, but kept ON: measured -10.1 ± 2.3 as a set of six off for the Corp (run 42531131425 vs base 42525924644)
-    oneRezMoney: true,
     /**
      * Install-worth side check, probe P1 (AI Coordinator addendum, 2026-11-08): the Corp prices its installed ice by what
      * it protects (iceValues.ts protects): the break cost is the cap, scaled by the server's stake. Corp only.
@@ -284,8 +224,6 @@ export const tuning = {
     hiddenDraws: true,
     /** Code audit cleanup item 9: the Runner's board score and run choice guess a facedown card the same way (runs.ts remoteAgendaOdds, evaluate corpBoardValue). */
     oneAgendaGuess: false,
-    /** Jeff, 2026-11-06 (his Teia game, ai-ice-grip): ice on the board is priced against a grip no bigger than the hand size, not the cards the Runner holds only until its turn ends (iceValues iceWorthOf). */
-    iceGripCap: true,
     /**
      * Tuning pass round 2, phase 1 (Fable spec 2026-11-08, spec-round2.md): measurement oracles. Each gives the Corp an
      * answer it can't honestly have, one at a time in a batch (plan_off=+oracle.<name>), to measure what that knowledge
@@ -299,12 +237,6 @@ export const tuning = {
      * instruments were deleted once plan.scoreNow and plan.scoreInTwo reproduced them, spec-counted-scoring.md.)
      */
     oracle: { grip: false, safestRemote: false, rd: false, think: false, gripThreat: false, gripReply: false },
-    /**
-     * Per deciding side (Jeff, 2026-10-28): its own hand valued card by card, by what each will do once played (handValues.ts).
-     * Batches: each side loses with it (Corp side 32.2% -> 28.0%, Runner side 32.2% -> 35.9% Corp) and the Runner draws at a
-     * full hand on 55% of turns. Off on both sides, kept for re-testing.
-     */
-    handByCard: { corp: false, runner: false } as Record<SideCode, boolean>,
     /**
      * The Runner's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch,
      * its deletion arm: on in play (on is today's play), off in a learned round's training batches
@@ -427,6 +359,8 @@ export const FOLDED: readonly string[] = [
   'holdWalk', 'holdWalkTags', 'holdWalkCredits', 'holdWalkSequence', 'holdWalkTolls',
   // 2026-11-25, F108: the tagged risk it switched off for the deciding Corp is deleted for both sides
   'ownTrashRisk',
+  // Cleanup lane 1 (2026-12-03): always on in play, off paths deleted; their comments are in docs/ai-history.md
+  'modelRez', 'iceGripCap', 'pointClock', 'oneRezMoney', 'rezBudget', 'measuredTurnsLeft', 'clickByPlay',
 ];
 
 /**
@@ -457,6 +391,8 @@ export const DELETED: readonly string[] = [
   // R-D Part 5 (R-193, brief rd-part5-payoff.md rev 1): the run's success credits on payoutSlide (off since 2026-11-05: no
   // batch gain, castWhileAble); replaced by the walk's EndParts.payoff on the credit owner's slide and the success end board
   'runCreditsSlide',
+  // Cleanup lane 1 (2026-12-03): no reader (rezMoney) or off in all play (the rest); their comments are in docs/ai-history.md
+  'rezMoney', 'rigEffects', 'rdTurnsLeft', 'handByCard',
 ];
 
 /**
@@ -579,13 +515,15 @@ export function deckProfile(state: GameState, side: SideCode): Profile {
   return p;
 }
 
-/** Extra reason to keep a card in hand: how well it fits the deck's plan (0 to about 1). */
+/** Extra reason to keep a Runner card in hand: how well it fits the deck's plan (0 to about 1). */
 export function keepBonus(state: GameState, card: CardInstance): number {
   const side = cardDef(card).side_code as SideCode;
+  // The Runner's only: the Corp's hand-keeping lost its batch (2026-10-25; docs/ai-history.md tuning.keep)
+  if (side === 'corp') return 0;
   const own = deckProfile(state, side);
   const syn = cardSynergy(cardDef(card));
   let v = 0;
   for (const [t, w] of Object.entries(syn.gives ?? {})) v += (w ?? 0) * sat(own.demand[t as Theme] - (syn.wants?.[t as Theme] ?? 0) * LIVE);
   for (const [t, w] of Object.entries(syn.wants ?? {})) v += (w ?? 0) * sat(own.supply[t as Theme] - (syn.gives?.[t as Theme] ?? 0) * LIVE);
-  return Math.min(1, tuning.keep[side] * v);
+  return Math.min(1, v);
 }

@@ -106,7 +106,7 @@ function excess(s: GameState, side: "corp" | "runner", a: GameAction): number {
   const p = activePrompt(s)!;
   return (
     withChainWork(s, (at) =>
-      scoreAnswer(s, p, a, after, side, undefined, false, at),
+      scoreAnswer(s, p, a, after, side, undefined, at),
     ) - scoreOutcome(s, after, side, undefined, false)
   );
 }

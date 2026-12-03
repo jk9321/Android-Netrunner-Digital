@@ -3,7 +3,6 @@ import { ECON_SCALE, profileOf, unrezzedWorth } from './cardProfiles';
 import { corpEffect, effectsOn, runnerEffect } from './effectValues';
 import { RATES, guardLoop, logValue } from './valueModel';
 import { CARD_VALUES } from './cards';
-import { plan } from './pricing';
 
 /**
  * The AI's per-card numbers, by card code (each card's `value` in its set's
@@ -51,7 +50,6 @@ export const upgradeValue = (code: string, state?: GameState): [number, number] 
 export const runnerCardValue = (code: string, state?: GameState, card?: CardInstance): number => {
   const flat = () => logValue('rigCard', 'runnerCardValue flat', state, (CARD_VALUES[code]?.rig ?? RATES.defaultRig) + drawBonus(code), code, card);
   // Effect formulas give credits; rig worth is on the board at RATES.rigCardScale per point
-  // plan.rigEffects: the Runner's cards by what they do even where effectValues is off (the Corp's side; Gemini audit 2.1c)
-  const fx = state && (effectsOn() || plan().rigEffects) ? guardLoop(state, `runner card ${code} ${card?.instanceId ?? ''}`, () => undefined, () => runnerEffect(state, code, card)) : undefined;
+  const fx = state && effectsOn() ? guardLoop(state, `runner card ${code} ${card?.instanceId ?? ''}`, () => undefined, () => runnerEffect(state, code, card)) : undefined;
   return logValue('rigCard', 'runnerCardValue', state, fx !== undefined ? fx / RATES.rigCardScale : flat(), code, card);
 };

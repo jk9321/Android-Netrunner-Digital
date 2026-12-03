@@ -89,7 +89,7 @@ describe('the run term: Ballista, Boto, Shred, Anoetic Void (recorded boards)', 
 
   it("mirror: deal 2241 T13, Anoetic Void at runLoss 0 keeps today's answer (both; found row 59 is its own item)", () => {
     const s = fixture('deal-2241-t13-30050');
-    expect(pick(corpMove(s))).toBe(pick(answerPrompt(structuredClone(s), 'corp', undefined, true)));
+    expect(pick(corpMove(s))).toBe(pick(answerPrompt(structuredClone(s), 'corp', undefined)));
     expect(pick(corpMove(s))).toBe('no');
   });
 
@@ -113,7 +113,7 @@ describe('the run term: Ballista, Boto, Shred, Anoetic Void (recorded boards)', 
     expect(new Set(trashed).size).toBeGreaterThan(1);
     const answers = boards.map(t => {
       clearCaches();
-      return pick(answerPrompt(t, 'corp', undefined, true));
+      return pick(answerPrompt(t, 'corp'));
     });
     expect(new Set(answers).size).toBe(1);
     // Fails on beta on the answer ('no' on every RNG state): the run term ends the run
@@ -332,7 +332,7 @@ describe('the run term ahead of the per-card blocks (ruling 8.1)', () => {
     );
     expect(stands).toEqual({ barrier: 'out', 'code gate': 'in', sentry: 'in', 'barrier+code gate': 'in', 'barrier+sentry': 'out', 'code gate+sentry': 'in', all: 'in' });
     clearCaches();
-    expect(scoreOutcome(s, after('barrier'), 'corp', undefined, true)).toBe(scoreOutcome(s, after('barrier+sentry'), 'corp', undefined, true));
+    expect(scoreOutcome(s, after('barrier'), 'corp', undefined)).toBe(scoreOutcome(s, after('barrier+sentry'), 'corp', undefined));
     const decided = runTermStats.decided;
     expect(['barrier', 'barrier+sentry']).toContain(pick(corpMove(s)));
     expect(runTermStats.decided).toBe(decided + 1);
@@ -367,7 +367,7 @@ describe('the trash target (ruling 7.5, red team rt-sweep)', () => {
   it("mirror: a Runner too poor for Tatu-Bola either way: every trash leaves the same verdict and today's answer stands (both)", () => {
     const s = cloudEater(0);
     clearCaches();
-    expect(pick(corpMove(s))).toEqual(pick(answerPrompt(structuredClone(s), 'corp', undefined, true)));
+    expect(pick(corpMove(s))).toEqual(pick(answerPrompt(structuredClone(s), 'corp', undefined)));
   });
 });
 
@@ -446,7 +446,7 @@ describe("the hold owner's run stand (ruling 4: the 'thisRun' walk from where th
       return !x.activeRun || (!!p && p.side === 'corp');
     });
     const p = activePrompt(s);
-    if (p && p.side === 'corp') expect(pick(corpMove(s))).toEqual(pick(answerPrompt(structuredClone(s), 'corp', undefined, true)));
+    if (p && p.side === 'corp') expect(pick(corpMove(s))).toEqual(pick(answerPrompt(structuredClone(s), 'corp', undefined)));
     else expect(s.activeRun).toBeFalsy();
   });
 });
@@ -613,18 +613,18 @@ describe("the settle: the Corp's follow-up prompts as its choice (ruling 10, opt
     const s = fixture('report-39-t7-34109-107');
     const server = s.activeRun!.server;
     const before = runTermStats.capped;
-    const past = settledStand(s, server, false, 3);
+    const past = settledStand(s, server, 3);
     expect(runTermStats.capped).toBe(before + 1);
     expect(past?.key).toBe('not known');
     expect(past?.verdict()).toBe('not known');
     // At depth 2 the second subroutine's prompt is past the cap: not known, and so is this follow-up, though its "trash"
     // answer is a known "out" (no "out" beside a "not known": the Corp will not decide that follow-up by this rule)
-    const at = settledStand(s, server, false, 2);
+    const at = settledStand(s, server, 2);
     expect(at?.key).toBe('not known');
     expect(at?.verdict()).toBe('not known');
     expect(runTermStats.capped).toBe(before + 2);
     // One shallower, the second subroutine's prompt is at the cap's last level: followed, a choice node, "out"
-    const followed = settledStand(s, server, false, 1);
+    const followed = settledStand(s, server, 1);
     expect(followed?.key.startsWith('["or"')).toBe(true);
     expect(followed?.verdict()).toBe('out');
     expect(runTermStats.capped).toBe(before + 2);

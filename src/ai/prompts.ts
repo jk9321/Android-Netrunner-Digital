@@ -34,20 +34,20 @@ export function simulate(state: GameState, action: GameAction): GameState | null
 
 const hand = (state: GameState, side: SideCode) => (side === 'corp' ? state.corp.hq : state.runner.grip);
 /** How much a side wants to keep a card, plus (deck-aware AI) how well it fits the deck's plan. */
-const keep = (state: GameState, card: CardInstance, synergy: boolean) => keepValue(state, card) + (synergy ? keepBonus(state, card) : 0);
+const keep = (state: GameState, card: CardInstance) => keepValue(state, card) + keepBonus(state, card);
 /** Agendas first (most points first), then keep: Peer Review's hidden card and the Archives shuffles. */
-const agendaFirst = (state: GameState, c: CardInstance, synergy: boolean) => (cardDef(c).type_code === 'agenda' ? 100 + (cardDef(c).agenda_points ?? 0) : keep(state, c, synergy));
+const agendaFirst = (state: GameState, c: CardInstance) => (cardDef(c).type_code === 'agenda' ? 100 + (cardDef(c).agenda_points ?? 0) : keep(state, c));
 /** The card was on top of R&D or the stack before (so it was drawn, not fetched by name). */
 const fromDeck = (state: GameState, side: SideCode, card: CardInstance) =>
   (side === 'corp' ? state.corp.rd : state.runner.stack).some(c => c.instanceId === card.instanceId);
-const sumKeep = (state: GameState, cards: CardInstance[], synergy: boolean) => cards.reduce((n, c) => n + keep(state, c, synergy), 0);
+const sumKeep = (state: GameState, cards: CardInstance[]) => cards.reduce((n, c) => n + keep(state, c), 0);
 
 /**
  * Position value after an answer, from `side`'s point of view. Beyond the
  * board evaluation it counts which cards are in hand (so the AI discards
  * its least useful cards) and, for the Runner, the run still in progress.
  */
-export function scoreOutcome(before: GameState, after: GameState, side: SideCode, memory?: RunnerMemory, synergy = false, arrivals: AnswerFrame | false = false): number {
+export function scoreOutcome(before: GameState, after: GameState, side: SideCode, memory?: RunnerMemory, arrivals: AnswerFrame | false = false): number {
   // R-C1 W2 reader 3 (Rev 1 S4a): in a run, on the walk's readers, the board less corpBoardValue's ice terms, the walk's
   // rest of the run from the answer's board (runner/inRun.ts runRest), the hand terms below.
   // Once the breach has begun no ice is left in the run, so the board keeps its ice terms (the rest is today's full term)
@@ -61,22 +61,22 @@ export function scoreOutcome(before: GameState, after: GameState, side: SideCode
   const begun = side === 'runner' && !!made && after.runsThisTurn.length > before.runsThisTurn.length && made.phase !== 'access' && !made.breached && !made.isSuccessful;
   // W2 bar 6: the cards the answer's board lost by chance are priced by the walk's damage mark (walkDamage, runRest's `lost`)
   const dmg = walking || begun ? walkDamage(before, after, arrivals ? arrivals.named : NONE) : undefined;
-  const walk = walking || begun ? runnerPorts.runRest(after, memory, synergy && tuning.wary, dmg!.lost) : undefined;
+  const walk = walking || begun ? runnerPorts.runRest(after, memory, tuning.wary, dmg!.lost) : undefined;
   if (begun && walk! <= NOTHING) return -Infinity;
   const terms = walk === undefined ? after : dmg!.board;
   let score = walk === undefined ? evaluate(after, side) : begun ? evaluate({ ...terms, activeRun: null }, side) + walk : walkBoardTerms(terms) + walk;
-  if (arrivals) score += arrivalTerms(before, terms, side, synergy, arrivals);
+  if (arrivals) score += arrivalTerms(before, terms, side, arrivals);
   else {
     // Cards that came from the deck are unknown until drawn: only the cards that left the hand count (plan.blindDraws)
     const drawn = (c: CardInstance) => !hand(before, side).some(b => b.instanceId === c.instanceId) && fromDeck(before, side, c);
-    score += 0.5 * (sumKeep(terms, hand(terms, side).filter(c => !drawn(c)), synergy) - sumKeep(before, hand(before, side), synergy));
+    score += 0.5 * (sumKeep(terms, hand(terms, side).filter(c => !drawn(c))) - sumKeep(before, hand(before, side)));
   }
   if (walk === undefined && side === 'runner' && before.activeRun) {
     // The breach begun (no walk term above): in the access (the Success Phase, rules 6.9.5b: the Runner breaches the
     // server, 7.3.1) no ice is left and its accesses are counted in full; a run marked breached or successful before its
     // access keeps 0.8 (the old in-run weight, as before untangle U1c: the fenced path that also read it is gone)
     const breaching = before.activeRun.phase === 'access';
-    score += (breaching ? 1 : 0.8) * runRestWorth(after, memory, synergy && tuning.wary);
+    score += (breaching ? 1 : 0.8) * runRestWorth(after, memory, tuning.wary);
   }
   return score;
 }
@@ -148,7 +148,7 @@ export interface AnswerFrame {
  * is today's term to the digit. Own hand only: the null slot (the other side's hand, every card known) keeps today's
  * term (scoreAnswer). `first`: the board after the answer itself, and the cards the side's answers named.
  */
-function arrivalTerms(before: GameState, after: GameState, side: SideCode, synergy: boolean, { first, named }: AnswerFrame): number {
+function arrivalTerms(before: GameState, after: GameState, side: SideCode, { first, named }: AnswerFrame): number {
   const had = new Set(hand(before, side).map(c => c.instanceId));
   const now = new Set(hand(after, side).map(c => c.instanceId));
   const known = pricing().known[side];
@@ -180,7 +180,7 @@ function arrivalTerms(before: GameState, after: GameState, side: SideCode, syner
   // averaging": the simulated RNG's read is older than F117, R-C1's R-111)
   const was = chosen.length ? withHand(before, side, hand(before, side).filter(c => !chosen.includes(c))) : before;
   const keepBoard = late.length ? toDeck(without(seen), side, late) : seen.length ? without(seen) : after;
-  return term + 0.5 * (sumKeep(keepBoard, hand(keepBoard, side).filter(c => had.has(c.instanceId)), synergy) - sumKeep(was, hand(was, side).filter(c => now.has(c.instanceId) || chance.includes(c)), synergy));
+  return term + 0.5 * (sumKeep(keepBoard, hand(keepBoard, side).filter(c => had.has(c.instanceId))) - sumKeep(was, hand(was, side).filter(c => now.has(c.instanceId) || chance.includes(c))));
 }
 
 /**
@@ -319,10 +319,9 @@ const ANSWER_CAP = 200;
  * so an installed program fits, rules 8.5.6c; makeRoomSets in src/core/engine/legalActions.ts owns them), plus the
  * Corp's trash-first ice answers (rules 8.5.6b), which the engine does not list.
  */
-export function promptAnswers(state: GameState, side: SideCode, synergy = false): GameAction[] {
+export function promptAnswers(state: GameState, side: SideCode): GameAction[] {
   const legal = getLegalActions(state, side).filter(a => a.type === 'RESOLVE_PROMPT').slice(0, ANSWER_CAP);
-  const iceTrash = synergy;
-  return [...legal, ...(iceTrash ? iceTrashAnswers(state) : [])];
+  return [...legal, ...iceTrashAnswers(state)];
 }
 
 /**
@@ -343,10 +342,10 @@ export function iceTrashAnswers(state: GameState): GameAction[] {
   });
 }
 
-function mulligan(state: GameState, prompt: Prompt, synergy: boolean): boolean {
+function mulligan(state: GameState, prompt: Prompt): boolean {
   const cards = hand(state, prompt.side);
   // (Jeff) a Corp hand needs ice it can rez early (on 5 credits, with a credit to spare), not just any ice
-  if (prompt.side === 'corp') return !cards.some(c => cardDef(c).type_code === 'ice' && (!synergy || (cardDef(c).cost ?? 0) <= 4));
+  if (prompt.side === 'corp') return !cards.some(c => cardDef(c).type_code === 'ice' && (cardDef(c).cost ?? 0) <= 4);
   const useful = cards.some(c => /icebreaker/i.test(cardDef(c).keywords ?? '') || /gain \d+|load \d+/i.test(cardDef(c).stripped_text ?? ''));
   return !useful;
 }
@@ -382,8 +381,8 @@ export function runEventOptions(cardCode: string, state?: GameState): RunOptions
  * Picks an answer to the active prompt, which belongs to `side`. `at`: where it is asked inside an answered prompt's chain
  * (followChain); left out, the prompt is answered on its own, with a new budget of chained work (withChainWork).
  */
-export function answerPrompt(state: GameState, side: SideCode, memory?: RunnerMemory, synergy = false, at?: ChainAt): GameAction {
-  return at ? legalAnswer(state, side, memory, synergy, at) : withChainWork(state, w => legalAnswer(state, side, memory, synergy, w));
+export function answerPrompt(state: GameState, side: SideCode, memory?: RunnerMemory, at?: ChainAt): GameAction {
+  return at ? legalAnswer(state, side, memory, at) : withChainWork(state, w => legalAnswer(state, side, memory, w));
 }
 
 /**
@@ -391,11 +390,11 @@ export function answerPrompt(state: GameState, side: SideCode, memory?: RunnerMe
  * its `needs` can no longer be paid, and the engine refuses it ("Computer stuck"). Such an answer is replaced by the best
  * legal answer by the generic chain (scoredAnswer), or the first legal one if none scores. Legal answers are unchanged.
  */
-function legalAnswer(state: GameState, side: SideCode, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): GameAction {
-  const chosen = answerAt(state, side, memory, synergy, at);
+function legalAnswer(state: GameState, side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): GameAction {
+  const chosen = answerAt(state, side, memory, at);
   const prompt = activePrompt(state);
   if (!prompt || chosen?.type !== 'RESOLVE_PROMPT' || legalOrUnknown(state, chosen, 'legal answer')) return chosen;
-  const legal = scoredAnswer(state, side, prompt, memory, synergy, at);
+  const legal = scoredAnswer(state, side, prompt, memory, at);
   if (illegalAnswerStats.on) illegalAnswerStats[legal ? 'replaced' : 'noLegal']++;
   // No legal answer listed at all: today's answer stands (X-04c, counted as noLegal), as before the net
   return legal ?? chosen;
@@ -417,12 +416,12 @@ function legalOrUnknown(state: GameState, action: GameAction, where: string): bo
   }
 }
 
-function answerAt(state: GameState, side: SideCode, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): GameAction {
+function answerAt(state: GameState, side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): GameAction {
   // The run under way first (follow-up 3): when it separates the answers, it decides, ahead of the per-card blocks; a tie
   // goes to today's answer (a block's or the fallback's)
-  const run = side === 'corp' ? runAnswer(state, memory, synergy, at) : null;
+  const run = side === 'corp' ? runAnswer(state, memory, at) : null;
   if (run?.length === 1) return run[0];
-  const today = todayAnswer(state, side, memory, synergy, at);
+  const today = todayAnswer(state, side, memory, at);
   return run?.find(a => JSON.stringify(a) === JSON.stringify(today)) ?? run?.[0] ?? today;
 }
 
@@ -492,7 +491,6 @@ export function scoreAnswer(
   after: GameState,
   side: SideCode,
   memory: RunnerMemory | undefined,
-  synergy: boolean,
   at: ChainAt,
   finish?: (score: number, board: GameState) => number
 ): number {
@@ -502,11 +500,11 @@ export function scoreAnswer(
   }
   if (!pricing().known[side]) {
     // The null slot (the modelled other side): no frame, nothing added, today's hand term
-    const board = followChain(prompt, state, action, after, side, memory, synergy, at, null).board;
-    const score = scoreOutcome(state, board, side, memory, synergy);
+    const board = followChain(prompt, state, action, after, side, memory, at, null).board;
+    const score = scoreOutcome(state, board, side, memory);
     return finish ? finish(score, board) : score;
   }
-  const chain = followChain(prompt, state, action, after, side, memory, synergy, at, arrivalHow(state, side, at.depth === 0));
+  const chain = followChain(prompt, state, action, after, side, memory, at, arrivalHow(state, side, at.depth === 0));
   const waiting = activePrompt(chain.board), takes = waiting?.side === side ? new Set([...chain.named, ...answerNames(waiting, undefined)]) : chain.named;
   const kept = (chain.board.setAside ?? []).filter(c => takes.has(c.instanceId) && !(state.setAside ?? []).some(b => b.instanceId === c.instanceId) && cardDef(c).side_code === side);
   let board = chain.board;
@@ -517,7 +515,7 @@ export function scoreAnswer(
   }
   const frame = { first: after, named: chain.named };
   return withKnownCards(side, kept.length ? [...chain.seen, ...kept.map(c => c.instanceId)] : chain.seen, () => {
-    const score = scoreOutcome(state, board, side, memory, synergy, frame);
+    const score = scoreOutcome(state, board, side, memory, frame);
     return finish ? finish(score, board) : score;
   });
 }
@@ -537,13 +535,13 @@ function byChance(board: GameState, side: SideCode, named: ReadonlySet<string>, 
 }
 
 /** The answer of the per-card blocks and the fallback (answerPrompt before the run term). */
-function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): GameAction {
+function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): GameAction {
   const prompt = activePrompt(state)!;
   const base = { type: 'RESOLVE_PROMPT' as const, player: side, promptId: prompt.id };
 
   // A8, a learned-round debt (plan.runnerDebts.mulliganRule; off: the Runner's mulligan goes to the chain below)
   if (prompt.kind === 'mulligan' && (side === 'corp' || plan().runnerDebts.mulliganRule)) {
-    return { ...base, choice: { kind: 'mulligan', mulligan: mulligan(state, prompt, synergy) } };
+    return { ...base, choice: { kind: 'mulligan', mulligan: mulligan(state, prompt) } };
   }
   // Psi Game (Liberation): a secret bid from a mixed strategy, never from the other side's bid
   if (prompt.kind === 'effect_choice' && isPsiStep(prompt.source.step)) {
@@ -575,7 +573,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // bug report #13). The server step that follows is the chain's too.
   if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === SYNAPSE && prompt.source.step === 'pick') {
     const agenda = (a: GameAction) => [...answerNames(prompt, a)].some(id => { const c = findCardAnywhere(state, id); return !!c && cardDef(c).type_code === 'agenda'; });
-    return scoredAnswer(state, side, prompt, memory, synergy, at, a => !agenda(a)) ?? { ...base, choice: { kind: 'effect_cards', cardInstanceIds: [] } };
+    return scoredAnswer(state, side, prompt, memory, at, a => !agenda(a)) ?? { ...base, choice: { kind: 'effect_cards', cardInstanceIds: [] } };
   }
   // R-C1 CP2 O (A3): the breach order is the chain's (each order priced on the honest view, facedown cards read as the
   // deal's; a tie keeps the list's first, the root's card)
@@ -588,7 +586,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   const servers = side === 'runner' ? serverOptions(state, prompt) : null;
   if (servers && prompt.kind === 'effect_choice') {
     const board = state.activeRun ? state : { ...state, runner: { ...state.runner, clicks: state.runner.clicks + 1 } };
-    const best = runnerPorts.bestServer(board, servers, { ...runEventOptions(prompt.source.cardCode, state), memory, wary: synergy && tuning.wary });
+    const best = runnerPorts.bestServer(board, servers, { ...runEventOptions(prompt.source.cardCode, state), memory, wary: tuning.wary });
     return { ...base, choice: { kind: 'effect_choice', optionId: best.server ?? servers[0] } };
   }
 
@@ -598,7 +596,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   const breached = state.activeRun ? breachedServer(state.activeRun) : undefined;
   const drone = access && access.server === breached && 'source' in prompt ? findCardAnywhere(state, prompt.source.instanceId) : undefined;
   if (access && drone && breached && prompt.kind === 'effect_choice' && ['use', 'no'].every(id => prompt.options.some(o => o.id === id))) {
-    return { ...base, choice: { kind: 'effect_choice', optionId: extraAccessWorth(state, breached, memory, synergy && tuning.wary) > counterWorth(state, drone, access.counter) ? 'use' : 'no' } };
+    return { ...base, choice: { kind: 'effect_choice', optionId: extraAccessWorth(state, breached, memory, tuning.wary) > counterWorth(state, drone, access.counter) ? 'use' : 'no' } };
   }
   // The Runner's per-card answers (B3 commit 1): each Runner card's entry (src/ai/cards, `promptAnswer`), read here in the
   // chain's order; an entry with no answer leaves the prompt to the rest of the chain. Untangle U1c commit 2: the five
@@ -606,7 +604,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // S3) are gone with the fenced path: their prompts come up only in a run before its breach, where the walk answers
   // (runner/inRun.ts walkPromptStep, or the chain below with each answer priced by the walk's term, scoreOutcome)
   if ('source' in prompt) {
-    const own = CARDS[prompt.source.cardCode]?.promptAnswer?.({ state, side, prompt, memory, synergy });
+    const own = CARDS[prompt.source.cardCode]?.promptAnswer?.({ state, side, prompt, memory });
     if (own) return { ...base, choice: own };
   }
 
@@ -646,7 +644,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     const cards = prompt.candidateIds.map(id => state.corp.hq.find(c => c.instanceId === id)!).filter(Boolean);
     const unknown = cards.filter(c => !known.has(c.instanceId));
     const pool = unknown.length > 0 ? unknown : cards;
-    const pick = [...pool].sort((a, b) => agendaFirst(state, b, synergy) - agendaFirst(state, a, synergy))[0]?.instanceId ?? prompt.candidateIds[0];
+    const pick = [...pool].sort((a, b) => agendaFirst(state, b) - agendaFirst(state, a))[0]?.instanceId ?? prompt.candidateIds[0];
     return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: [pick] } };
   }
 
@@ -669,45 +667,45 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
 
   // Deck-aware AI: PT Untaian's paid advancement goes where it does the most. An L-48 debt (plan.corpDebts.untaianPick,
   // untangle U-M D20): a placed trap counter's worth (placedCounterWorth), which the board value does not hold
-  if (plan().corpDebts.untaianPick && synergy && side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === '35047') {
+  if (plan().corpDebts.untaianPick && side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === '35047') {
     return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: untaianPick(state, prompt.candidateIds) } };
   }
 
   // Shuffling the Corp's own Archives cards into R&D (Jeff, AI Coordinator 2026-11-15): the board score cannot tell which card
   // comes back, so none is scored; the ability is paid for, so up to max, agendas first (most points), then by keep
   if (side === 'corp' && prompt.kind === 'effect_cards' && shufflesArchivesIntoRD(state, prompt)) {
-    const cards = prompt.candidateIds.map(id => findCardAnywhere(state, id)!).sort((a, b) => agendaFirst(state, b, synergy) - agendaFirst(state, a, synergy));
+    const cards = prompt.candidateIds.map(id => findCardAnywhere(state, id)!).sort((a, b) => agendaFirst(state, b) - agendaFirst(state, a));
     return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: cards.slice(0, prompt.max).map(c => c.instanceId) } };
   }
 
   // Two or more cards beyond the minimum (Spin Doctor's up to 2 tried every subset): build the answer one card at a time
   if (prompt.kind === 'effect_cards' && prompt.max - prompt.min >= 2 && prompt.candidateIds.length > 4) {
-    return greedyCards(state, side, prompt, base, memory, synergy, at);
+    return greedyCards(state, side, prompt, base, memory, at);
   }
 
   // A discard with more answers than the chain prices (R-C1 CP2 O review R1: 10 cards down to 5 has 252, so the list's
   // tail was never priced): build it one card at a time, either side's (untangle U-M D12). Under the cap every answer is priced, below.
   if (prompt.kind === 'discard' && choose(hand(state, side).length, prompt.count) > ANSWER_CAP) {
-    return greedyDiscard(state, side, prompt, base, memory, synergy, at);
+    return greedyDiscard(state, side, prompt, base, memory, at);
   }
 
   // R-D 2a commit 2 (R-188, R-153): the Runner's trash at an access (no alternatives) and its additional cost to steal are
   // answered by the owners the walk prices them with (runs.ts accessAnswer), on the access board's purse, not the margin
   if (side === 'runner') {
-    const access = accessAnswer(state, s => runnerPorts.accessPurse(s), memory, synergy && tuning.wary);
+    const access = accessAnswer(state, s => runnerPorts.accessPurse(s), memory, tuning.wary);
     if (access) return { ...base, choice: access };
   }
 
   // Everything else: try each answer and keep the best outcome.
-  return scoredAnswer(state, side, prompt, memory, synergy, at) ?? promptAnswers(state, side, synergy)[0];
+  return scoredAnswer(state, side, prompt, memory, at) ?? promptAnswers(state, side)[0];
 }
 
 /**
  * The generic answer: try each legal answer (promptAnswers) and keep the best outcome; the first legal answer when none
  * scores (every simulation refused); undefined when the prompt has no legal answer at all.
  */
-function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt, allowed?: (a: GameAction) => boolean): GameAction | undefined {
-  const options = allowed ? promptAnswers(state, side, synergy).filter(allowed) : promptAnswers(state, side, synergy);
+function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: RunnerMemory | undefined, at: ChainAt, allowed?: (a: GameAction) => boolean): GameAction | undefined {
+  const options = allowed ? promptAnswers(state, side).filter(allowed) : promptAnswers(state, side);
   let best: GameAction | undefined = options[0];
   let bestScore = -Infinity;
   const simulated = side === 'corp' ? runAfters.get(state) : undefined;
@@ -716,8 +714,8 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
   for (const action of options) {
     const after = simulated?.get(JSON.stringify(action)) ?? simulate(state, action);
     if (!after) continue;
-    const paid = stopper ? stopperPaidScore(state, prompt, after, memory, synergy, at) : undefined;
-    const score = paid ?? scoreAnswer(state, prompt, action, after, side, memory, synergy, at, s => {
+    const paid = stopper ? stopperPaidScore(state, prompt, after, memory, at) : undefined;
+    const score = paid ?? scoreAnswer(state, prompt, action, after, side, memory, at, s => {
       if (side === 'corp') s += freeRezSaving(state, after);
       return s;
     });
@@ -827,7 +825,6 @@ function followChain(
   after: GameState,
   side: SideCode,
   memory: RunnerMemory | undefined,
-  synergy: boolean,
   at: ChainAt,
   how: ArrivalHow | null
 ): { board: GameState; seen: string[]; named: Set<string>; stop: 'other' | 'none' | 'depth' | 'one' | 'end' } {
@@ -851,7 +848,7 @@ function followChain(
       if (chainStats.on && at.depth === 0 && depth === 0 && side === 'runner' && !pricing().frozen && pricing().anchor?.root === before) chainStats.rootRunner++;
     }
     const inner: ChainAt = { work: at.work, depth: at.depth + depth + 1 };
-    const answer = withKnownCards(side, seen, () => answerPrompt(state, side, memory, synergy, inner));
+    const answer = withKnownCards(side, seen, () => answerPrompt(state, side, memory, inner));
     const resolved = simulate(state, answer);
     if (!resolved) return out(state, 'end');
     for (const id of answerNames(next, answer)) named.add(id);
@@ -882,13 +879,13 @@ function followChain(
 /** The one-step boards the run term simulated, by answer, for the fallback on the same state (the same simulate, not done twice). */
 const runAfters = new WeakMap<GameState, Map<string, GameState>>();
 
-function runAnswer(state: GameState, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): GameAction[] | null {
+function runAnswer(state: GameState, memory: RunnerMemory | undefined, at: ChainAt): GameAction[] | null {
   const prompt = activePrompt(state);
   const run = state.activeRun;
   if (!prompt || prompt.side !== 'corp' || prompt.kind === 'mulligan' || !run || state.winner) return null;
   const loss = corpPorts.runLoss(state);
   if (!(loss > 0)) return null;
-  const options = promptAnswers(state, 'corp', synergy);
+  const options = promptAnswers(state, 'corp');
   if (options.length < 2) return null;
   if (runTermStats.on) runTermStats.asked++;
   const outs: { action: GameAction; after: GameState; key: string; verdict: () => 'in' | 'out' }[] = [];
@@ -898,7 +895,7 @@ function runAnswer(state: GameState, memory: RunnerMemory | undefined, synergy: 
     const after = simulate(state, action);
     if (!after) continue;
     afters.set(JSON.stringify(action), after);
-    const stand = settledStand(after, run.server, synergy);
+    const stand = settledStand(after, run.server);
     // Not known (past the cap, ruling 12): the rule is silent on this prompt and today's answer stands
     if (!stand || stand.key === NOT_KNOWN) return null;
     outs.push({ action, after, key: stand.key, verdict: stand.verdict as () => 'in' | 'out' });
@@ -907,7 +904,7 @@ function runAnswer(state: GameState, memory: RunnerMemory | undefined, synergy: 
   if (new Set(outs.map(o => o.key)).size < 2) return null;
   const verdicts = outs.map(o => o.verdict());
   if (!verdicts.includes('in') || !verdicts.includes('out')) return null;
-  const priced = outs.map((o, k) => runPrice(state, prompt, o.action, o.after, memory, synergy, at) - (verdicts[k] === 'in' ? loss : 0));
+  const priced = outs.map((o, k) => runPrice(state, prompt, o.action, o.after, memory, at) - (verdicts[k] === 'in' ? loss : 0));
   const best = Math.max(...priced);
   if (runTermStats.on) runTermStats.decided++;
   const picks = outs.filter((_, k) => priced[k] >= best - 1e-9);
@@ -953,7 +950,7 @@ export interface SettledStand {
  * the Corp's priced pick at that follow-up would let it in; the first answer is then not charged runLoss (counted,
  * `inPick`, at the follow-up when the game reaches it).
  */
-export function settledStand(board: GameState, server: string, synergy = false, depth = 0): SettledStand | null {
+export function settledStand(board: GameState, server: string, depth = 0): SettledStand | null {
   const p = activePrompt(board);
   const run = board.activeRun;
   if (p && p.side === 'corp' && run && run.server === server && !board.winner) {
@@ -962,10 +959,10 @@ export function settledStand(board: GameState, server: string, synergy = false, 
       return { key: NOT_KNOWN, verdict: () => NOT_KNOWN };
     }
     const subs: SettledStand[] = [];
-    for (const a of promptAnswers(board, 'corp', synergy)) {
+    for (const a of promptAnswers(board, 'corp')) {
       const next = simulate(board, a);
       if (!next) continue;
-      const sub = settledStand(next, server, synergy, depth + 1);
+      const sub = settledStand(next, server, depth + 1);
       if (!sub || sub.key === NOT_KNOWN) return sub;
       subs.push(sub);
     }
@@ -989,15 +986,15 @@ export function settledStand(board: GameState, server: string, synergy = false, 
  * still in HQ, less the expected loss of X random cards of the Corp's own hand by the hand's owner (ownHandValue, the
  * registry row "a card held in HQ"), every set of X cards alike.
  */
-function runPrice(state: GameState, prompt: Prompt, action: GameAction, after: GameState, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): number {
+function runPrice(state: GameState, prompt: Prompt, action: GameAction, after: GameState, memory: RunnerMemory | undefined, at: ChainAt): number {
   const shredTrash = 'source' in prompt && prompt.source.step === SHRED_STEP && action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId === 'trash';
-  if (!shredTrash) return scoreAnswer(state, prompt, action, after, 'corp', memory, synergy, at, (s, board) => s + freeRezSaving(state, after) - rigMove(state, board));
+  if (!shredTrash) return scoreAnswer(state, prompt, action, after, 'corp', memory, at, (s, board) => s + freeRezSaving(state, after) - rigMove(state, board));
   const kept = new Set(after.corp.hq.map(c => c.instanceId));
   const gone = state.corp.hq.filter(c => !kept.has(c.instanceId));
   const ids = new Set(gone.map(c => c.instanceId));
   const archives = { ...after.corp.archives, faceUp: after.corp.archives.faceUp.filter(c => !ids.has(c.instanceId)), faceDown: after.corp.archives.faceDown.filter(c => !ids.has(c.instanceId)) };
   const board: GameState = { ...after, corp: { ...after.corp, hq: state.corp.hq, archives } };
-  return scoreOutcome(state, board, 'corp', memory, synergy) + freeRezSaving(state, after) - hqChanceLoss(state, gone.length);
+  return scoreOutcome(state, board, 'corp', memory) + freeRezSaving(state, after) - hqChanceLoss(state, gone.length);
 }
 
 /**
@@ -1010,7 +1007,7 @@ function runPrice(state: GameState, prompt: Prompt, action: GameAction, after: G
  * otherwise: runLoss > 0 (F171b), past the budget, or the cost step refused (both counted).
  */
 export const stopperStats = { on: false, paid: 0, refused: 0, oneStep: 0 };
-function stopperPaidScore(state: GameState, prompt: Prompt, after: GameState, memory: RunnerMemory | undefined, synergy: boolean, at: ChainAt): number | undefined {
+function stopperPaidScore(state: GameState, prompt: Prompt, after: GameState, memory: RunnerMemory | undefined, at: ChainAt): number | undefined {
   const cost = activePrompt(after);
   if (!cost || cost.side !== 'corp' || !('source' in cost) || !('source' in prompt) || cost.source.instanceId !== prompt.source.instanceId) return undefined;
   if (!state.activeRun || state.winner || corpPorts.runLoss(state) > 0) return undefined;
@@ -1018,14 +1015,14 @@ function stopperPaidScore(state: GameState, prompt: Prompt, after: GameState, me
     if (stopperStats.on) stopperStats.oneStep++;
     return undefined;
   }
-  const answer = answerPrompt(after, 'corp', memory, synergy, { work: at.work, depth: 1 });
+  const answer = answerPrompt(after, 'corp', memory, { work: at.work, depth: 1 });
   const paid = simulate(after, answer);
   if (!paid) {
     if (stopperStats.on) stopperStats.refused++;
     return undefined;
   }
   if (stopperStats.on) stopperStats.paid++;
-  return scoreAnswer(state, cost, answer, paid, 'corp', memory, synergy, at, s => s + freeRezSaving(state, paid));
+  return scoreAnswer(state, cost, answer, paid, 'corp', memory, at, s => s + freeRezSaving(state, paid));
 }
 
 /**
@@ -1078,14 +1075,13 @@ function greedyCards(
   prompt: Extract<Prompt, { kind: 'effect_cards' }>,
   base: { type: 'RESOLVE_PROMPT'; player: SideCode; promptId: string },
   memory: RunnerMemory | undefined,
-  synergy: boolean,
   at: ChainAt
 ): GameAction {
   const answer = (ids: string[]): GameAction => ({ ...base, choice: { kind: 'effect_cards', cardInstanceIds: ids } });
   const value = (ids: string[]) => {
     const a = answer(ids);
     const after = simulate(state, a);
-    return after ? scoreAnswer(state, prompt, a, after, side, memory, synergy, at) : -Infinity;
+    return after ? scoreAnswer(state, prompt, a, after, side, memory, at) : -Infinity;
   };
   let chosen: string[] = [];
   let current = prompt.min === 0 ? value([]) : -Infinity;
@@ -1125,7 +1121,6 @@ function greedyDiscard(
   prompt: Extract<Prompt, { kind: 'discard' }>,
   base: { type: 'RESOLVE_PROMPT'; player: SideCode; promptId: string },
   memory: RunnerMemory | undefined,
-  synergy: boolean,
   at: ChainAt
 ): GameAction {
   const answer = (ids: string[]): GameAction => ({ ...base, choice: { kind: 'discard', cardInstanceIds: ids } });
@@ -1141,7 +1136,7 @@ function greedyDiscard(
       if (chosen.includes(id)) continue;
       const a = answer([...chosen, id]);
       const after = simulate(board, a);
-      const score = after ? scoreAnswer(board, step, a, after, side, memory, synergy, at) : -Infinity;
+      const score = after ? scoreAnswer(board, step, a, after, side, memory, at) : -Infinity;
       if (score > bestScore) {
         bestScore = score;
         bestId = id;

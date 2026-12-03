@@ -46,12 +46,14 @@ describe('synergy tags', () => {
 });
 
 describe('deck profile', () => {
+  // The Runner's profile: the only one play reads (keepBonus is the Runner's; the Corp's weight was 0, folded 2026-12-03)
   it('counts the identity most', () => {
     const state = newGame();
-    const before = deckProfile(state, 'corp').demand.tags;
+    expect(state.runner.identity.cardCode).toBe('30076'); // The Catalyst: no tags
+    const before = deckProfile(state, 'runner').demand.trash;
     const s = structuredClone(state);
-    s.corp.identity = createCardInstance(s, '30051'); // NBN: Reality Plus wants tags
-    expect(deckProfile(s, 'corp').demand.tags - before).toBeCloseTo(2 * 3);
+    s.runner.identity = createCardInstance(s, '30001'); // René "Loup" Arcemont wants trashes (2)
+    expect(deckProfile(s, 'runner').demand.trash - before).toBeCloseTo(2 * 3);
   });
 
   it('follows the game: trashed cards stop counting, drawn cards count more', () => {
@@ -69,22 +71,6 @@ describe('deck profile', () => {
     expect(deckProfile(structuredClone(s), 'runner').supply.econ).toBeLessThan(econ);
   });
   // the opponent profile (the nudge's opponent reading) is deleted with the nudge (R-C2 Part 3 F5)
-});
-
-// R-C2 Part 3 F5: the move nudge is deleted with its last family (cleanTags), so its cap and its run reasons have nothing
-// left to pin; the synergy switch still turns the Corp's deck-aware rules off
-describe('synergy switch', () => {
-  it('can be turned off (the AI as it was)', () => {
-    const state = newGame();
-    const on = new HeuristicCorpAI().rankMainActions(state);
-    const off = new HeuristicCorpAI({ synergy: false }).rankMainActions(state);
-    expect(on.length).toBe(off.length);
-    // R6 (step 3, corpAI installScore): with synergy on, ice is never installed on Archives without an agenda there or a
-    // Runner Archives card, so those installs rank -Infinity only on that side
-    const archivesIce = (x: (typeof on)[number]) => x.action.type === 'INSTALL_CARD' && (x.action as { targetServerId?: string }).targetServerId === 'archives';
-    const finite = (r: typeof on) => r.filter(x => Number.isFinite(x.score) && !archivesIce(x)).length;
-    expect(finite(on)).toBe(finite(off));
-  });
 });
 
 // 'dividends' (the Corp advances a Dividends agenda past its cost before scoring it, the one-step order's overAdvance wait):
@@ -392,7 +378,7 @@ describe('draws and money', () => {
     s.corp.hq = [planogram, ...s.corp.hq.slice(0, 4)];
     s.corp.credits = 0;
     const played = executeAction(s, { type: 'PLAY_OPERATION_OR_EVENT', player: 'corp', cardInstanceId: planogram.instanceId });
-    const answered = executeAction(played, answerPrompt(played, 'corp', undefined, true));
+    const answered = executeAction(played, answerPrompt(played, 'corp'));
     expect(answered.corp.credits).toBe(3);
   });
 
