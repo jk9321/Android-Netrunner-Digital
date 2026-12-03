@@ -53,7 +53,8 @@ for (let i = 0; i < moves.length; i++) {
       console.log(`${SERVER} ice (outermost last): ${ice(lastCorp).join(', ')}`);
       show("Corp's last board", lastCorp, 'runnerTurn');
     }
-    show('Runner turn start', s, 'runnerTurn');
+    console.log(`turnStep ${JSON.stringify((s as any).turnStep)} prompt ${JSON.stringify(activePrompt(s) ?? null).slice(0, 100)}`);
+    show("Runner turn start", s, "runnerTurn");
   }
   if (s.turnNumber === T && s.activeRun?.server === SERVER && runs < 1) {
     show('run under way', s, 'thisRun');
