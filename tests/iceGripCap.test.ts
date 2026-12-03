@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { GameState, cardDef } from '../src/core';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
-import { tuning } from '../src/ai/synergy';
 import { inDecision } from './helpers/pricing';
 
 /**
@@ -27,26 +26,11 @@ const scores = (s: GameState) => {
   return out;
 };
 
-describe('board ice priced against a grip no bigger than the hand size (plan.iceGripCap)', () => {
-  // On by default since tuning pass 1: the old-way test switches it off
-  afterEach(() => { tuning.plan.iceGripCap = true; });
-
+describe('board ice priced against a grip no bigger than the hand size (the grip cap, plan.iceGripCap until 2026-12-03)', () => {
   // Compared card to card, not as the top action: the run on remote-2 (below) can rank first in this position
   it('plays Sure Gamble before VRcation, and above a click for a credit', () => {
     const sc = scores(position());
     expect(sc.get('Sure Gamble')!).toBeGreaterThan(sc.get('VRcation')!);
     expect(sc.get('Sure Gamble')!).toBeGreaterThan(sc.get('GAIN_CREDIT')!);
-  });
-
-  // R-D 2c c1 (R-162): board ice is priced on the Runner's next turn (its full clicks to draw back), so the damage ice no
-  // longer looks worth less against a bigger grip here: the switch's fault (VRcation level with Sure Gamble with it off,
-  // 8.6 above its capped score on beta 84e894d2) is gone with it off too (VRcation -3.24 both ways, Sure Gamble 2.51). The
-  // switch is left for the coordinator (a proposed row: delete plan.iceGripCap if no board shows it moving a price)
-  it('the old way now scores the same: Sure Gamble above VRcation with the switch off too', () => {
-    const on = scores({ ...position(), id: 'vrcation-on' });
-    tuning.plan.iceGripCap = false;
-    const off = scores({ ...position(), id: 'vrcation-off' });
-    expect(off.get('VRcation')!).toBeCloseTo(on.get('VRcation')!, 6);
-    expect(off.get('Sure Gamble')!).toBeGreaterThan(off.get('VRcation')!);
   });
 });

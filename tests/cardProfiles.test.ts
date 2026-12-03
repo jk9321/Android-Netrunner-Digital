@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARD_PROFILES, payoutWait, payoutWorth, turnsLeft, unrezzedWorth } from '../src/ai/cardProfiles';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
-import { tuning } from '../src/ai/synergy';
 import { newGame } from './helpers';
 
 const sum = (...terms: number[]) => terms.reduce((a, b) => a + b, 0);
@@ -37,17 +36,6 @@ describe('money cards are worth what they will still pay out (value model step 4
     expect(turnsLeft(s)).toBe(14);
     s.runner.score = 6;
     expect(turnsLeft(s)).toBe(4);
-    tuning.plan.measuredTurnsLeft = false;
-    try {
-      expect(turnsLeft(s)).toBe(2);
-      s.runner.score = 0;
-      expect(turnsLeft(s)).toBe(8);
-      s.runner.score = 6;
-      // Late in the game (2 turns on the old horizon) an unrezzed Nico is barely worth its rez cost; 4 measured turns pay it all
-      expect(unrezzedWorth(s, '30037')!).toBeLessThan(unrezzedWorth(newGame(), '30037')!);
-    } finally {
-      tuning.plan.measuredTurnsLeft = true;
-    }
   });
 });
 

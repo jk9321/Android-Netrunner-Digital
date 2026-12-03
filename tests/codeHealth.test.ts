@@ -28,11 +28,6 @@ const CODES_IN_VALUE_FILES: Record<string, string> = {
 
 /** Plan switches that are off, each with why it stays in the code. */
 const OFF_SWITCHES: Record<string, string> = {
-  rigEffects: 'experiment, off until a batch says so',
-  'clickByPlay.corp': 'Corp side lost its batch; kept for re-testing',
-  'handByCard.corp': 'used by the planner leaf; off in the rule ranking, kept for re-testing',
-  'handByCard.runner': 'used by the planner leaf; off in the rule ranking, kept for re-testing',
-  rdTurnsLeft: 'missed its paired batch (2026-11-07: decked 186 vs 173); the honest clock, kept for when urgency is priced by points',
   // Tuning pass 1 (2026-11-08, review-1 R4): measured reasons, paired vs base run 42403086049
   oneAgendaGuess: 'Runner-view consistency (runs.ts remoteAgendaOdds in corpBoardValue); -0.6 ± 0.7 alone (run 42403914400); carried broke +1.3 ± 1.0 alone and the set\'s +4.0 ± 2.0 (run 42463624862); +7% time; on when a human hole needs it',
   // Tuning pass round 2 (spec-round2.md): oracles measure headroom; they can never ship on

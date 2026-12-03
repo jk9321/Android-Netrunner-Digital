@@ -2,7 +2,6 @@ import { CardInstance, GameState, getCardDefinition } from '../core';
 import { RATES, cardRate, logValue, payoutClick } from './valueModel';
 import { CARD_PROFILES } from './cards';
 import { PAYOUT_RISK } from './payoutRisk';
-import { plan } from './pricing';
 
 /**
  * Value model step 4 (docs/ai-value-model-plan.md): money cards described
@@ -72,27 +71,18 @@ export function bareAssetRisk(state: GameState): number {
 }
 
 /**
- * plan.measuredTurnsLeft (Jeff, 2026-11-05, thread "Find why AI card valuation misses cards"): the turns each side
+ * Measured turns left (Jeff, 2026-11-05, thread "Find why AI card valuation misses cards"): the turns each side
  * really had left in self-play by the higher score, 1,280 games over every deck (scripts/turns-left.ts, logged
  * docs/batch-logs/2026-11-05-turns-left-report.txt): 13.6 at 0 points, 11.6, 9.9, 8.6, 6.9, 4.9, 4.3 at 6. The guess
- * below (8 less the higher score) was short by 5 turns at the start, so every card that pays over time was priced
+ * before it (8 less the higher score) was short by 5 turns at the start, so every card that pays over time was priced
  * on too few turns.
  */
 const MEASURED_TURNS_LEFT = [14, 12, 10, 9, 7, 5, 4];
 
-/**
- * plan.rdTurnsLeft (2026-11-07, thread "Find why self-play games end decked"): R&D runs out too. The Corp draws 1 card
- * each turn (rule 5.6.1e) and clicked for about 0.3 more a turn in self-play (deck-outs batch 42154583702: 4.3 click
- * draws in 14.9 Corp turns), and loses when it must draw from an empty R&D (rule 4.2.7b). Card draws aren't counted.
- */
-export const CORP_DRAWS_PER_TURN = 1.3;
-
-/** Turns each side has left, guessed from the score (Jeff: mostly points), and with plan.rdTurnsLeft no more than R&D lasts. */
+/** Turns each side has left, guessed from the score (Jeff: mostly points). */
 export function turnsLeft(state: GameState): number {
   const top = Math.max(state.corp.score, state.runner.score);
-  const byPoints = plan().measuredTurnsLeft ? MEASURED_TURNS_LEFT[Math.min(top, MEASURED_TURNS_LEFT.length - 1)] ?? 2 : Math.max(2, 8 - top);
-  if (!plan().rdTurnsLeft) return byPoints;
-  return Math.min(byPoints, Math.max(1, Math.ceil(state.corp.rd.length / CORP_DRAWS_PER_TURN)));
+  return MEASURED_TURNS_LEFT[Math.min(top, MEASURED_TURNS_LEFT.length - 1)];
 }
 
 /**

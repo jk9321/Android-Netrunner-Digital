@@ -106,10 +106,10 @@ describe("asSide's base plan is a frame field (the Corp side's condition 4)", ()
     const corp = [...sideOff.corp];
     const runner = [...sideOff.runner];
     try {
-      sideOff.corp = ['rezMoney'];
+      sideOff.corp = ['winNow'];
       sideOff.runner = ['scoreInTwo'];
       const seen: string[] = [];
-      const look = (who: string) => seen.push(`${who}: rezMoney ${String(plan().rezMoney)}, scoreInTwo ${String(plan().scoreInTwo)}`);
+      const look = (who: string) => seen.push(`${who}: winNow ${String(plan().winNow)}, scoreInTwo ${String(plan().scoreInTwo)}`);
       asSide('corp', () => {
         look('corp');
         asSide('runner', () => {
@@ -119,10 +119,10 @@ describe("asSide's base plan is a frame field (the Corp side's condition 4)", ()
         look('corp again');
       });
       expect(seen).toEqual([
-        'corp: rezMoney false, scoreInTwo true',
-        'runner inside the corp: rezMoney true, scoreInTwo false',
-        'corp inside that: rezMoney false, scoreInTwo true',
-        'corp again: rezMoney false, scoreInTwo true',
+        'corp: winNow false, scoreInTwo true',
+        'runner inside the corp: winNow true, scoreInTwo false',
+        'corp inside that: winNow false, scoreInTwo true',
+        'corp again: winNow false, scoreInTwo true',
       ]);
       expect(pricing().basePlan).toBeNull();
       expect(pricing().plan).toBeNull();
@@ -139,14 +139,14 @@ describe("asSide's base plan is a frame field (the Corp side's condition 4)", ()
     const runnerRank = HeuristicRunnerAI.prototype.rankMainActions;
     const seen = { corp: new Set<string>(), runner: new Set<string>() };
     try {
-      sideOff.corp = ['rezMoney'];
+      sideOff.corp = ['winNow'];
       sideOff.runner = ['scoreInTwo'];
       HeuristicCorpAI.prototype.rankMainActions = function (...a) {
-        seen.corp.add(`${String(plan().rezMoney)}/${String(plan().scoreInTwo)}/${pricing().side}`);
+        seen.corp.add(`${String(plan().winNow)}/${String(plan().scoreInTwo)}/${pricing().side}`);
         return corpRank.apply(this, a);
       };
       HeuristicRunnerAI.prototype.rankMainActions = function (...a) {
-        seen.runner.add(`${String(plan().rezMoney)}/${String(plan().scoreInTwo)}/${pricing().side}`);
+        seen.runner.add(`${String(plan().winNow)}/${String(plan().scoreInTwo)}/${pricing().side}`);
         return runnerRank.apply(this, a);
       };
       const game = new GameRunner(dealState(1001), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });

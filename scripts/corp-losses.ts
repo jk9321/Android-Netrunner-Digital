@@ -17,7 +17,7 @@ import { GameRecord, playLogged } from './lossLog';
 import { askedFreeze, valueLoops } from '../src/ai/valueModel';
 import { freezeNamed } from './cache-keys/freeze-named';
 import { dealFallbacks } from '../src/ai/runnerReply';
-import { applyPlanOff, tuning } from '../src/ai/synergy';
+import { applyPlanOff } from '../src/ai/synergy';
 import { batchTokens, placeOracleIce } from './oracle-ice';
 import { withOracleMoney } from './oracle-money';
 import { measuring, startMeasure, stage0bMeasure } from './score-ceiling-measure';
@@ -39,7 +39,6 @@ applyPlanOff(planSwitches);
 // R-115: FREEZE=1 freezes every board the AI is asked on, so a write to one throws (a crashed deal, its error named as the
 // freeze). Off by default: step 0 measured +17-21% of AI time (run 46151346616), over the brief's 15% bar
 askedFreeze.on = process.env.FREEZE === '1';
-if (process.env.BLUFF === '0') tuning.bluff = false;
 const only = (process.env.CORP_DECKS ?? '').split(',').filter(Boolean);
 // DECKS=vp-,core- plays only decks whose id starts with one of the prefixes; corp=x / runner=x narrow one side only
 // (DECKS=runner=vp-sourdough: one Runner deck against every Corp deck)
