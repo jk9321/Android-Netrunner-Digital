@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { activePrompt, ALL_CARDS, cardDef, createCardInstance, executeAction, GameState, getLegalActions } from '../src/core';
 import { accessWorth } from '../src/ai/effectValues';
 import { answerPrompt, meliesSide } from '../src/ai/prompts';
-import { bestBreakPlan, chainReactionBonus, runBudget, tagCost } from '../src/ai/runs';
+import { bestBreakPlan, runBudget, tagCost } from '../src/ai/runs';
 import { runRank } from './helpers/pricing';
 import { perfectRecallTarget } from '../src/ai/corp/rez';
 import { bakerWantsFuel, boardPlansWorth } from '../src/ai/cardPlans';
@@ -13,7 +13,6 @@ const V = { caveat: '36032', corsair: '36004', methuselah: '36020', baker: '3601
 const agendaWorth = (points: number) => ALL_CARDS.find(d => d.type_code === 'agenda' && d.agenda_points === points && d.pack_code === 'sg')!.code;
 const AGENDA_2 = agendaWorth(2);
 const AGENDA_3 = agendaWorth(3);
-const CHAIN_REACTION = '36001';
 
 /** A stealth console holding `credits` hosted credits. */
 function methuselah(s: GameState, credits: number): void {
@@ -55,18 +54,22 @@ describe('AI with Vantage Point cards', () => {
     expect(plan?.credits).toBe(4); // 2 lowers and 2 breaks
   });
 
-  // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; this pin now reads the ranking's walk price, tests/helpers/pricing.ts runRank): the run
-  // option `baker` was read only by runScore; the walk does not price Baker's redirect (the deciding Runner has not since
-  // W2). Known-failing, named for the Runner coordinator. R-C1 CP2 O (R-166): Baker's entry no longer sets the rider (the
-  // redirect's held line for a run begun by an ability is tracker R-174's gap)
-  it.fails('Baker: a run on Archives is worth the best of HQ and R&D with a stealth credit', () => {
+  // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; this pin now reads the ranking's walk price,
+  // tests/helpers/pricing.ts runRank): the walk does not price Baker's redirect ("When you would approach Archives, you may
+  // pay 1 credit to instead change the attacked server to HQ or R&D"; walk/tolls.ts says so). Known-failing, tracker R-211
+  // (a walk fact at the Archives approach, R-D 2c); the dead `baker` run option went in R-D 3a c1. Fails on its assertion:
+  // Archives (empty, no ice) is read as worth nothing beside HQ's run, with Baker and a stealth credit to redirect there
+  it.fails('Baker: a run on Archives is worth about the run on HQ, with a stealth credit to redirect (R-211)', () => {
     let s = newGame();
     startRunnerTurn(s);
-    const plain = runRank(s, 'archives');
     s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
+    const baker = createCardInstance(s, V.baker);
+    baker.isRezzed = true;
+    s.runner.rig.programs.push(baker);
     methuselah(s, 1);
-    const baker = runRank(s, 'archives', { baker: true });
-    expect(baker).toBeGreaterThan(Number.isFinite(plain) ? plain : -1e9);
+    const hq = runRank(s, 'hq');
+    expect(hq).toBeGreaterThan(0);
+    expect(runRank(s, 'archives')).toBeGreaterThan(hq - 1.5);
   });
 
   it('Ansel 2.0: spends its 2 clicks on the two worst subroutines together', () => {
@@ -94,23 +97,8 @@ describe('AI with Vantage Point cards', () => {
     expect(perfectRecallTarget(s)).toBe(big.instanceId);
   });
 
-  it('Chain Reaction: a run on a central it still needs earns a share of the play, while the clicks last', () => {
-    const s = newGame();
-    startRunnerTurn(s);
-    installIceForTest(s, V.grubber, 'hq');
-    installIceForTest(s, V.paywall, 'rd');
-    expect(chainReactionBonus(s, 'archives')).toBe(0); // not in the grip
-    giveCard(s, 'runner', CHAIN_REACTION);
-    s.runner.clicks = 4;
-    const first = chainReactionBonus(s, 'archives');
-    expect(first).toBeGreaterThan(0);
-    s.runsThisTurn.push({ server: 'archives', successful: true });
-    expect(chainReactionBonus(s, 'archives')).toBe(0); // done already
-    s.runner.clicks = 3;
-    expect(chainReactionBonus(s, 'hq')).toBeCloseTo(first * 1.5); // 2 left to run
-    s.runner.clicks = 2;
-    expect(chainReactionBonus(s, 'hq')).toBe(0); // no click left to play it after the runs
-  });
+  // 'Chain Reaction: a run on a central it still needs earns a share of the play': chainReactionBonus deleted (R-D 3b B3,
+  // tracker R-203: 0 fires in Part 0's 331 games; cardPlans.ts's hand payoff is the card's one owner)
 
   // 'Myōshu: saves toward 10 credits' tested the ranking's myoshuSaving (Step 4 Stage C7: deleted with its only reader);
   // the planned turn's worth of the saved credits is tests/cardPlans.test.ts

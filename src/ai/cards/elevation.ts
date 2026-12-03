@@ -149,8 +149,9 @@ export const ELEVATION: Record<string, CardAI> = {
   // Shred
   '35005': {
     synergy: { gives: { runs: 1, denial: 0.5 } },
-    // R-C1 CP2 O (R-166): its `shred` rider was read by nothing; a plain run now; the walk fact (ending the run, 6.1.4, prevented by an interrupt, 9.9) is a tracker row
-    run: (): RunOptions => ({}),
+    // "The first time the Corp would end that run, prevent the run from ending unless the Corp reveals and trashes X cards
+    // from HQ at random": a walk fact (R-180, R-D 3a c5: WalkBoard.firstEnd; 6.1.4, an interrupt 9.9.1b)
+    run: (): RunOptions => ({ firstEndUnless: 'hqTrashRoot' }),
   },
   // Bling
   '35006': {

@@ -19,7 +19,9 @@ const root = new URL('../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
 const synergy = read('src/ai/synergy.ts');
 const health = read('tests/codeHealth.test.ts');
-const log = read('docs/ai-batch-log.md').split('\n').filter(l => l.startsWith('| 20'));
+// older rows live in docs/archive/ai-batch-log-YYYY-MM.md (scripts/archive-logs.mjs); oldest first
+const archived = (readdirSync(new URL('docs/archive/', root)) as string[]).filter(f => /^ai-batch-log-\d{4}-\d{2}\.md$/.test(f)).sort();
+const log = [...archived.map(f => read(`docs/archive/${f}`)), read('docs/ai-batch-log.md')].join('\n').split('\n').filter(l => l.startsWith('| 20'));
 const offSwitches = new Set([...(health.match(/const OFF_SWITCHES[^]*?\n};/)?.[0] ?? '').matchAll(/^\s+'?([\w.]+)'?:/gm)].map(m => m[1]));
 // main as it is: AI tuning on main stopped at the 2026-11-01 promotion (bugfixes only since)
 let mainSynergy = '';
