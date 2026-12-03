@@ -72,6 +72,8 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
     ['now', "clickWorth: the repeatable draw, cardRate (#19)"],
     ['now', "clickWorth: the repeatable draw, the other side's deck (#19)"],
   ],
+  // R-D 3b B2 (tracker R-203): Jailbreak's draw on a successful run, a card in the grip mid-turn
+  'runner/walkWorth.ts': [['now', "successRiders: a run card's success draws (Jailbreak)"]],
 };
 
 const AI = join(import.meta.dirname, '..', 'src', 'ai');

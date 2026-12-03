@@ -8,7 +8,7 @@ import { answerPrompt, runEventOptions } from '../src/ai/prompts';
 import { plan } from '../src/ai/pricing';
 import { runRestWorth, tagCost, type RunOptions } from '../src/ai/runs';
 import { asSide } from '../src/ai/synergy';
-import { payoutSlide } from '../src/ai/valueModel';
+import { cardRate, payoutSlide } from '../src/ai/valueModel';
 import { runLine } from '../src/ai/runner/runLine';
 import { gatherRun } from '../src/ai/runner/walkView';
 import { endParts, outsidePrice, type BreachMemo, type EndBoard } from '../src/ai/runner/walkWorth';
@@ -25,10 +25,11 @@ import { inDecision } from './helpers/pricing';
 
 const BURNER = '34085', PRIVILEGED = '34068', TRANSFER = '35017', OFFWORLD = '30067', PRISEC = '30069', VERBAL = '30034';
 
-/** The riders' worth as the breach branch adds them: the bonus, and the credits at the credit slide. */
+/** The riders' worth as the breach branch adds them: the bonus, the credits at the credit slide, and the draws (R-D 3b B2). */
 function riders(state: GameState, o: RunOptions): number {
   const g = o.successCredits ?? 0;
-  return (o.successBonus ?? 0) + (g > 0 && plan().runCreditsSlide ? g * payoutSlide(state, 'runner', g) : g);
+  const d = o.successDraws ?? 0;
+  return (o.successBonus ?? 0) + (g > 0 && plan().runCreditsSlide ? g * payoutSlide(state, 'runner', g) : g) + (d > 0 ? d * cardRate(state, 'runner', 'now') : 0);
 }
 
 /** HQ unprotected; a Corp card in remote1 to make its servers real; the Runner's turn, 4 clicks, 5 credits, no heap resource. */
