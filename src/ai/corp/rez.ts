@@ -1,13 +1,12 @@
 import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef, findCardAnywhere, getCardScript, getLegalActions, isLegalAction } from '../../core';
 import { iceScript } from '../../core/engine/ice';
-import { runDestination } from '../../core/engine/priority';
 import { BLOCK, accessTrap, iceCost, iceCreditNeed, isTrap, subroutineFacts, tagCost } from '../runs';
-import { rezCost, RunFlag, withoutRunFlag } from '../../core/engine/cardEffects';
+import { rezCost } from '../../core/engine/cardEffects';
 import { deckCount, rezEffectWorth, rezzedWorth, runTimed } from '../effectValues';
 import { CARDS, archivesPayoffOf, rezEffectOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
 import { modelRezParts, rezEndPorts, rezReading, runBypassed } from '../rezModel';
-import { agendasUnseen, certainWin, reachablePoints, runLoss, stake, stealPrice } from './pools';
+import { agendasUnseen, certainWin, reachablePoints, runLoss, stake, stakeServer, stealPrice } from './pools';
 import { stealWins } from '../valueModel';
 import { serverHold } from './hold';
 import { rezMoney } from './rezMoney';
@@ -54,8 +53,11 @@ export function countedRez(state: GameState, ice: CardInstance): 'rez' | 'pass' 
   // the Corp short of the inner ice that stops it is not, ahead of every other rule
   const atMatch = matchPointRez(state, ice);
   if (atMatch) return atMatch;
+  // R5, R3, R4 read the server the run breaches (stakeServer, F169: Maintenance Access's HQ, Eru's and Beatriz's R&D; no
+  // breach, none of them); `server` above stays the attacked one, whose ice is approached
+  const at = stakeServer(run);
   // R5: Archives ice with no agenda there and no Runner Archives card is not rezzed
-  if (run.server === 'archives' && !archivesWantsIce(state)) return 'pass';
+  if (at === 'archives' && !archivesWantsIce(state)) return 'pass';
   const up = { ...ice, isRezzed: true };
   const view: GameState = { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server.id]: { ...server, ice: server.ice.map(c => (c.instanceId === ice.instanceId ? up : c)) } } } };
   // The run bypasses this ice once rezzed (runBypassed; U7b: rezReading's walk, no unrezzed ice further in): its subroutines
@@ -79,9 +81,9 @@ export function countedRez(state: GameState, ice: CardInstance): 'rez' | 'pass' 
   const hqAgendas = state.corp.hq.filter(isAgenda).length;
   // R3 (Jeff): a run on HQ with an agenda in it, stop or toll; a toll that spends the money kept for the rest of the
   // Runner's turn is passed (F1, spendsKept)
-  if (run.server === 'hq' && hqAgendas > 0) return stops || !spendsKept(state, ice) ? 'rez' : 'pass';
+  if (at === 'hq' && hqAgendas > 0) return stops || !spendsKept(state, ice) ? 'rez' : 'pass';
   // R4 (Jeff): a run on R&D with no agenda in HQ and agendas left in R&D by the deck list, stop or toll (F1 as R3)
-  if (run.server === 'rd' && hqAgendas === 0 && agendasUnseen(state) > 0) return stops || !spendsKept(state, ice) ? 'rez' : 'pass';
+  if (at === 'rd' && hqAgendas === 0 && agendasUnseen(state) > 0) return stops || !spendsKept(state, ice) ? 'rez' : 'pass';
   return null;
 }
 
@@ -187,8 +189,10 @@ export function archivesWantsIce(state: GameState): boolean {
 export function decideRez(state: GameState, cards: CardInstance[], synergy: boolean): GameAction | null {
   const run = state.activeRun;
   if (!run) return null;
-  // Priced at the server the run will breach (F158, #82: a Maintenance Access run's last window is at Archives, 6.9.4e)
-  const server = state.corp.servers[runDestination(run)];
+  // Priced at the server the run will breach (F158, #82: a Maintenance Access run's last window is at Archives, 6.9.4e;
+  // stakeServer, F169: Eru's and Beatriz's R&D too). A run that breaches nothing (Burner) stakes nothing: importance 0, no upgrade
+  const at = stakeServer(run);
+  const server = at ? state.corp.servers[at] : undefined;
   const importance = serverImportance(state, server, synergy);
   let best: { card: CardInstance; score: number } | null = null;
   for (const card of cards) {
@@ -229,7 +233,7 @@ export function decideRez(state: GameState, cards: CardInstance[], synergy: bool
       // Upgrades: by what they do here (model), up to the 2 an upgrade gives up against ice;
       // one that does nothing in a run waits for the Corp's turn, keeping the money for ice
       const [remote, central] = upgradeValue(card.cardCode, state);
-      score = !runTimed(card) ? -1 : importance - 2 + Math.min(2, Math.max(0, server.isRemote ? remote : central));
+      score = !runTimed(card) || !server ? -1 : importance - 2 + Math.min(2, Math.max(0, server.isRemote ? remote : central));
     } else if (onRezOnly(card)) {
       score = 3; // Spin Doctor (Jeff): the Runner came anyway, so the same 2 cards cost it a run
     } else {
@@ -299,13 +303,14 @@ function leoUse(state: GameState, action: GameAction, synergy: boolean): { gain:
   // Out of clicks, the Runner can't come back this turn: the Corp moves next (protects or scores the agenda)
   const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st, activePlayer: 'corp' });
   const run = state.activeRun!;
-  const server = state.corp.servers[runDestination(run)];
+  // The server the run breaches (stakeServer, F169); a run that breaches nothing (Burner) takes nothing for LEO to save
+  const at = stakeServer(run);
+  const server = at ? state.corp.servers[at] : undefined;
+  if (!server) return { gain: 0 };
   // F195 (corp-cp-fix rev 1 C1): LEO's end is final only where the Runner can't get back in this turn: no click left, or
   // the server holds for the rest of its turn (serverHold restOfTurn, corp/hold.ts). Otherwise the bioroid is trashed to
   // delay a breach that still comes (xn859 T4: the Runner reruns the opened HQ), and LEO is kept
   if (after.runner.clicks > 0 && !serverHold(after, server.id, { when: 'restOfTurn' }).holds) return { gain: 0 };
-  // What the run takes at the server it will breach (F158); runLoss reads the attacked server, so it gets the redirect made
-  const breached = redirectMade(state, server.id);
   const agendas = server.root.filter(c => type(c) === 'agenda');
   let letIn: number;
   const rootPoints = agendas.reduce((n, a) => n + (cardDef(a).agenda_points ?? 0), 0);
@@ -329,7 +334,7 @@ function leoUse(state: GameState, action: GameAction, synergy: boolean): { gain:
     // F173 rev 2: a certain winning root set ends the game (10.3.1c): evaluate's sentinel
     if (stealWins(state, rootPoints)) stolen.winner = 'runner';
     letIn = evaluate(next(stolen), 'corp');
-  } else letIn = evaluate(state, 'corp') - runLoss(breached);
+  } else letIn = evaluate(state, 'corp') - runLoss(state); // runLoss reads the breached server itself (stakeServer, F169)
   const ended = next(after);
   return { gain: evaluate(ended, 'corp') - letIn, after: ended };
 }
@@ -354,13 +359,6 @@ function leoEnd(board: GameState): number | undefined {
 }
 rezEndPorts.leoEnd = leoEnd;
 
-/** The run as it will breach `to` (runDestination), its redirect made. With runDestination (core/engine/priority.ts) and
- * perfectRecallTarget, the only reads or writes of a card's run flag on the stoppers' path: the flags change edits these. */
-function redirectMade(state: GameState, to: string): GameState {
-  const run = state.activeRun!;
-  return to === run.server ? state : { ...state, activeRun: withoutRunFlag({ ...run, server: to }, RunFlag.redirectToHq) };
-}
-
 /** An asset whose whole worth is what it does when rezzed (Spin Doctor), not a money asset that pays out. */
 export function onRezOnly(card: CardInstance): boolean {
   return type(card) === 'asset' && !CARD_PROFILES[card.cardCode] && /^When you rez this asset, draw/i.test(cardDef(card).stripped_text ?? '');
@@ -380,7 +378,8 @@ export function perfectRecallTarget(state: GameState): string | undefined {
   const run = state.activeRun;
   if (!run || (run.protectedTitles?.length ?? 0) > 0) return undefined;
   const agendas = state.corp.hq.filter(c => type(c) === 'agenda');
-  const breached = runDestination(run); // HQ on a Maintenance Access run (F158)
+  const breached = stakeServer(run); // HQ on a Maintenance Access run (F158), R&D on Eru's and Beatriz's (F169), none on Burner's
+  if (!breached) return undefined;
   if (breached === 'hq') return [...agendas].sort((a, b) => (cardDef(b).agenda_points ?? 0) - (cardDef(a).agenda_points ?? 0))[0]?.instanceId;
   const target = state.corp.servers[breached]?.root.find(c => type(c) === 'agenda');
   return target ? agendas.find(c => cardDef(c).title === cardDef(target).title)?.instanceId : undefined;

@@ -5,7 +5,7 @@ import { BLOCK, bypassesAhead, iceCost, iceCreditNeed } from './runs';
 import { rezCost } from '../core/engine/cardEffects';
 import { runDestination } from '../core/engine/priority';
 import { iceStop } from './iceValues';
-import { certainWin, runLoss, stealPrice } from './corp/pools';
+import { certainWin, runLoss, stakeServer, stealPrice } from './corp/pools';
 import { stealWins } from './valueModel';
 import { runnerPorts, type RezLine } from './runnerPorts';
 import { tuning } from './synergy';
@@ -118,7 +118,7 @@ const ended = (state: GameState): GameState => ({ ...state, activeRun: null });
  * The board after the Runner gets into the attacked server (`at`: the server the run breaches, U7b's line's `breachAs`) with `spare` credits for trash costs, Corp view: agendas in
  * the root stolen, the root cards it can afford trashed (cheapest first), and the central's agendas by the odds.
  */
-function gotIn(state: GameState, spare: number, at = state.activeRun?.server): number {
+function gotIn(state: GameState, spare: number, at: string | null | undefined = state.activeRun?.server): number {
   const server = state.activeRun && at ? state.corp.servers[at] : undefined;
   if (!server) return evaluate(ended(state), 'corp');
   const agendas = server.root.filter(c => cardDef(c).type_code === 'agenda');
@@ -268,7 +268,8 @@ function branch(B: GameState, server: string): { value: number; end: string; lin
   // The run ended as the rez or the pass resolved: the board as it stands
   if (!B.activeRun || B.activeRun.server !== server) return { value: evaluate(ended(B), 'corp'), end: 'out' };
   const l: RezLine = runnerPorts.rezLine(B, tuning.wary);
-  if (l.refused === 'past') return { value: gotIn(B, B.runner.credits), end: 'breach' };
+  // At the server the run breaches (stakeServer, F169: its retry line); null, no breach (Burner): evaluate with the run over
+  if (l.refused === 'past') return { value: gotIn(B, B.runner.credits, stakeServer(B.activeRun)), end: 'breach' };
   if (l.refused !== undefined) return undefined;
   if (l.kept > 0) tally('kept');
   const E = l.end;

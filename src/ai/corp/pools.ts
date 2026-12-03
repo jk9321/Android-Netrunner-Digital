@@ -2,7 +2,7 @@ import { CardInstance, GameState, cardDef, getCardDefinition } from '../../core'
 import { pointGain, stealWinWorth, stealWins } from '../valueModel';
 import { corpRd } from '../hiddenPool';
 import { evaluate } from '../evaluate';
-import { canPaySteal, stealSet } from '../runs';
+import { breachedServer, canPaySteal, stealSet } from '../runs';
 
 /**
  * Owner: the Corp's view of the agenda pools, and what one access to a server stakes (Step 4 Stage A,
@@ -14,8 +14,8 @@ import { canPaySteal, stealSet } from '../runs';
  *
  * Stage A moves today's three stake computations here unchanged (runLoss from corpAI.ts, reachablePoints and the R&D
  * pool from rezModel.ts, centralStake from countedScore.ts) and adds `corpPools` and `stake` as the one reader of them.
- * Where the three disagree (Archives: runLoss counts facedown agendas only, reachablePoints every agenda there; HQ: a
- * share of the hand against the best agendas) `stake` returns each as today, in its own field; the disagreement log is
+ * Where the three disagree (HQ: a share of the hand against the best agendas; Archives agreed since lane 6 brief B, both
+ * piles) `stake` returns each as today, in its own field; the disagreement log is
  * scripts/stage-a/pools.ts.
  *
  * The game-ending steal (F173, brief untangle/briefs/f173-f171b-winning-steal.md rev 1, rev 2 and the step-0 rulings;
@@ -61,10 +61,19 @@ export interface Stake {
   loss: number;
 }
 
+/**
+ * The server the run under way stakes: the one its breach takes cards from (F169, cleanup lane 6 brief B rev 1). R-D's
+ * in-run owner `breachedServer` (runs.ts: Eru's and Beatriz's breachInstead, else runDestination, Maintenance Access's HQ
+ * once the attacked server changes, 6.9.4d-g); null for a run that breaches nothing (breachInstead 'none': Burner,
+ * Privileged Access), which stakes nothing. Every Corp read of what a run takes reads it; the ice being approached is
+ * still `run.server`'s.
+ */
+export const stakeServer = (run: NonNullable<GameState['activeRun']>): string | null => (run.breachInstead === 'none' ? null : breachedServer(run));
+
 /** What one successful run on `server` stakes, by the Corp's own knowledge (see the file comment). */
 export function stake(state: GameState, server: string, opts: StakeOptions = {}): Stake {
   const run = state.activeRun;
-  const accesses = opts.accesses ?? (run && run.server === server ? 1 + run.extraAccesses : 1);
+  const accesses = opts.accesses ?? (run && stakeServer(run) === server ? 1 + run.extraAccesses : 1);
   const view = opts.leaving ? { ...state, corp: { ...state.corp, hq: state.corp.hq.filter(c => c.instanceId !== opts.leaving) } } : state;
   return { points: points(view, server, accesses), loss: loss(view, server, accesses) };
 }
@@ -76,8 +85,9 @@ export function stake(state: GameState, server: string, opts: StakeOptions = {})
  */
 export function reachablePoints(state: GameState): number {
   const run = state.activeRun;
-  if (!run || !state.corp.servers[run.server]) return 0;
-  return points(state, run.server, 1 + run.extraAccesses);
+  const at = run && stakeServer(run);
+  if (!run || !at || !state.corp.servers[at]) return 0;
+  return points(state, at, 1 + run.extraAccesses);
 }
 
 function points(state: GameState, id: string, accesses: number): number {
@@ -97,10 +107,12 @@ function points(state: GameState, id: string, accesses: number): number {
  */
 export function runLoss(state: GameState): number {
   const run = state.activeRun;
-  if (!run || !state.corp.servers[run.server]) return 0;
+  // At the server the run breaches (stakeServer, F169): Maintenance Access's HQ, Eru's and Beatriz's R&D; none for no breach
+  const at = run && stakeServer(run);
+  if (!run || !at || !state.corp.servers[at]) return 0;
   // F173 rev 2: a certain win once the Runner gets in is the lost game (evaluate's sentinel), not a price on the clock
-  if (certainWin(state, run.server, 1 + run.extraAccesses)) return evaluate(state, 'corp') - evaluate({ ...state, winner: 'runner' }, 'corp');
-  return loss(state, run.server, 1 + run.extraAccesses);
+  if (certainWin(state, at, 1 + run.extraAccesses)) return evaluate(state, 'corp') - evaluate({ ...state, winner: 'runner' }, 'corp');
+  return loss(state, at, 1 + run.extraAccesses);
 }
 
 /** A stolen set of `points` (F173): the game where it wins (stealWinWorth, the Corp's view), else the points' gain on the clock. */
@@ -200,7 +212,9 @@ function loss(state: GameState, id: string, accesses: number): number {
     const { odds, points } = rdAgendaOdds(state);
     loss += Math.min(accesses, state.corp.rd.length) * odds * pointGain(state.runner.score, points);
   } else if (server.id === 'archives') {
-    loss += state.corp.archives.faceDown.filter(isAgenda).reduce((n, c) => n + steal(c), 0);
+    // Every agenda in Archives, faceup or facedown (F185's pools half, carried in lane 6 brief B rev 1; rules 7.4.1d, 7.3.2,
+    // 7.2.3), as points and fixedAgendas read it
+    loss += [...state.corp.archives.faceUp, ...state.corp.archives.faceDown].filter(isAgenda).reduce((n, c) => n + steal(c), 0);
   }
   return loss;
 }
