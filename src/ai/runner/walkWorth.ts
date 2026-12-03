@@ -30,12 +30,13 @@
  */
 import { CardInstance, GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
+import { availableCredits } from '../../core/engine/cardEffects';
 import { coreDamageWorth, damageWorth, runnerEffect } from '../effectValues';
 import { counterWorth, countersWorth } from '../counterValues';
 import { cardRate, creditsLessCost, flatlineWorth, memo, payoutSlide } from '../valueModel';
 import { plan } from '../pricing';
-import { breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValueWin, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
-import type { RunOptions } from '../runs';
+import { breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
+import type { BreachPurse, RunOptions } from '../runs';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
 import { type CardPayer, cardSpendWorth, leftAfter, runPayers, takeRate } from './cardCredits';
@@ -156,6 +157,26 @@ function leftPurse(state: GameState, first: { hosted: number; stealth: number },
   return { fund: e.fund + (e.hosted + e.stealth - kept), keptRates: rates };
 }
 
+/**
+ * R-D 2a (brief rd-2a-trash-steal-tax.md rev 1, red team M1): the purse of a live access board, read by the access decision
+ * (runs.ts accessAnswer, through runnerPorts) as the walk's end board's purse is built above (endParts, leftPurse): the pool
+ * the engine lets pay (none while Aircheck locks it: availableCredits less the rest), the run-only credits that may still pay
+ * (the bonus credits and the bad publicity fund, rules 10.6.2; the hosts' and the run payers' credits, cardCredits.ts
+ * runPayers: the engine's creditSources), the part that vanishes as the run ends (the fund, an event's hosted credits),
+ * each kept credit's worth in the engine's order (leftAfter), and the clicks. An access with no run (accessOnly, Detente):
+ * the pool alone, as the engine pays there (no run payer).
+ */
+export function accessPurse(state: GameState): BreachPurse {
+  const run = state.activeRun;
+  const total = availableCredits(state, 'runner');
+  if (!run || run.accessOnly) return { pool: total, runOnly: 0, fund: 0, clicks: state.runner.clicks, keptRates: [] };
+  const payers = payersOf(state);
+  const hosted = payers.reduce((n, p) => n + p.n, 0);
+  const fund = run.bonusCredits + (run.badPublicityCredits ?? 0);
+  const left = leftAfter(state, payers, 0, 0);
+  return { pool: total - fund - hosted, runOnly: fund + hosted, fund: fund + left.vanishing, clicks: state.runner.clicks, keptRates: left.rates };
+}
+
 function afterEncounter(state: GameState): GameState {
   const run = state.activeRun;
   if (!run || (!Object.keys(run.encounter?.boosts ?? {}).length && !Object.keys(run.runBoosts ?? {}).length)) return state;
@@ -246,7 +267,7 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
     breach = kept.breach;
     win = kept.win;
   }
-  else if (e.kind === 'breach' && !e.noSteal && !options.noBreach) {
+  else if (e.kind === 'breach' && !options.noBreach) {
     const id = options.breachAs ?? q.server;
     const gone = new Set(e.gone.map(i => rig[i].instanceId));
     const keep = (list: CardInstance[]) => (gone.size ? list.filter(c => !gone.has(c.instanceId)) : list);
@@ -260,21 +281,26 @@ export function endParts(state: GameState, q: RunnerQuestion, options: RunOption
       runner: { ...r, credits: pool, tags: e.tags, clicks: e.clicks, rig: { ...r.rig, programs: keep(r.rig.programs), hardware: keep(r.rig.hardware), resources: keep(r.rig.resources) } },
       corp: { ...state.corp, credits: e.corp, ...(e.up.length ? { servers: rezzedOn(state, e.up) } : {}) },
     };
-    const extra = breachAccesses(state, id);
+    const extra = e.noSteal ? { accesses: 0, cost: 0 } : breachAccesses(state, id);
     // Rev 1 S2: the access reads the end board's purse (the pool and run-only credits the line left, its clicks), so the
     // line's spend is charged once, here in the worth, not again by accessCredits' per-ice subtraction. V3 (Rev 1 S3): the
     // fund apart, the run-only credits that vanish as the run ends and so cost nothing when they pay (runs.ts purseSpend)
     // R-146 (S5): the card credits the line left, in the engine's order: those that vanish with the run join the fund
     // (free, as V3's purse prices the fund), the rest each at its card's counterWorth (cardCredits.ts)
     const purse = { pool, runOnly: e.fund + e.hosted + e.stealth, clicks: e.clicks, ...leftPurse(state, first, e) };
-    const priced = serverValueWin(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }, e.grip);
-    breach = priced.value - extra.cost;
-    win = priced.win;
+    // R-D 2a commit 3 (R-204 F4, red team S4): an end that cannot steal or trash still breaches (the run is successful,
+    // 6.9.5a-b): what the access does to the Runner (a known trap, a rezzed card's hit, BANGUN), never a gain (min 0), the
+    // breach-access cards' counters not spent on it, and no win. Not memoised (breachMemoKey has no noSteal field, red team F2)
+    if (e.noSteal) breach = Math.min(0, serverValue(board, id, options.extraAccesses ?? 0, options.memory, options.wary, { purse, noSteal: true }, e.grip));
+    else {
+      const priced = serverValueWin(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }, e.grip);
+      breach = priced.value - extra.cost;
+      win = priced.win;
+    }
     breach += successRiders(state, options);
-    if (breachKey !== undefined) breaches!.set(breachKey, { breach, win });
+    if (breachKey !== undefined && !e.noSteal) breaches!.set(breachKey, { breach, win });
   } else if (e.kind === 'breach') {
-    // R-204: a run with no breach (noBreach) or no steal is still successful (6.9.5a, 6.9.5b): the riders alone. Not
-    // memoised (red team F2: breachMemoKey has no noSteal field, so a plain end on the same key would read riders only)
+    // R-204: a run with no breach (noBreach) is still successful (6.9.5a, 6.9.5b): the riders alone
     breach = successRiders(state, options);
   }
   // Credits: the pool (from the walk's start, `pool0`: the pool less what is kept back for the unknown ice) and the unknown

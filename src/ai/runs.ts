@@ -1,4 +1,5 @@
-import { CardInstance, GameState, activePrompt, cardDef, getCardDefinition, getCardScript } from '../core';
+import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript } from '../core';
+import type { PromptChoice } from '../core/types/prompts';
 import {
   boostCostOf,
   breakerScript,
@@ -13,7 +14,7 @@ import {
   encounteredIce,
 } from '../core/engine/ice';
 import { availableCredits, counters, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
-import { cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
+import { STEAL_COST_STEP, cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
 import { certainInArchives, hiddenFromRunner, iceAtPosition, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes } from './hiddenPool';
@@ -1202,7 +1203,7 @@ const iceBump = (base: number, server: { ice: CardInstance[] }) => Math.min(0.9,
  * trap costs what it does there, and an unseen place costs the unseen trap
  * price (`traps`: centralTraps, R-181).
  */
-function rdWorth(state: GameState, accesses: number, odds: number, central: number, from = 0, grip = state.runner.grip.length, traps?: CentralTraps): number {
+function rdWorth(state: GameState, accesses: number, odds: number, central: number, from = 0, grip = state.runner.grip.length, traps?: CentralTraps, purse?: BreachPurse, noSteal = false): number {
   // B4a 7(b): a card seen before a shuffle is in R&D at 1 / n0 a place, not where an exact mark is. B4d (a): the engine's
   // marks for R&D's odds (rdOddsMarks: a placed mark that may have left prices as unseen, a share keeps its odds)
   const marks = rdOddsMarks(state);
@@ -1215,7 +1216,9 @@ function rdWorth(state: GameState, accesses: number, odds: number, central: numb
       const share = 1 / (e.n0 ?? e.hi - e.lo + 1);
       seen += share;
       const def = getCardDefinition(e.code);
-      if (def.type_code === 'agenda') value += share * (stealWorth(state, def.agenda_points ?? 1, DENY.central) - winHit(state, e.code, def.agenda_points ?? 1, grip));
+      // R-D 2a (R-205): a marked agenda through the steal's owner, its additional cost on the purse (rules 1.16.10a-b); one
+      // that wins (R-D 2b) pays it at no price and takes no 'when stolen' damage (10.3.1a, c)
+      if (def.type_code === 'agenda') value += noSteal ? 0 : share * accessSteal(state, 'rd', { instanceId: e.id ?? '', cardCode: e.code } as CardInstance, stealWorth(state, def.agenda_points ?? 1, DENY.central), knownStealHit(state, e.code, grip), purse, stealWins(state, def.agenda_points ?? 1)).net;
       // R-181: a remembered trap at this place costs its share of what it does here (Byte! seen on top)
       else if (traps) value -= share * traps.known(e.code);
     }
@@ -1272,8 +1275,7 @@ const UNSEEN_AGENDA = { instanceId: '', cardCode: '' } as CardInstance;
  * own, and its credits after the rezzed ice. Null: it can't pay them all, so
  * it can't steal (plan.stealCosts; Gemini audit, 2026-11-01).
  */
-export function stealTax(state: GameState, serverId: string, agenda: CardInstance = UNSEEN_AGENDA, purse?: BreachPurse): number | null {
-  const cost = stealCost(state, agenda);
+export function stealTax(state: GameState, serverId: string, agenda: CardInstance = UNSEEN_AGENDA, purse?: BreachPurse, cost = stealCost(state, agenda)): number | null {
   if (!cost.clicks && !cost.credits) return 0;
   const clicks = purse ? purse.clicks : accessClicks(state, serverId);
   if (clicks < cost.clicks || (purse ? purseCredits(state, purse) : accessCredits(state, serverId)).left < cost.credits) return null;
@@ -1343,9 +1345,6 @@ function hqKnown(state: GameState): { agendas: number; known: number } {
 }
 const isAgendaCode = (code: string) => getCardDefinition(code).type_code === 'agenda';
 
-/** A steal's worth less its additional costs (0 when they can't be paid). */
-const taxedSteal = (worth: number, tax: number | null) => (tax === null ? 0 : Math.max(0, worth - tax));
-
 /**
  * What is still to come in a breach under way (rules 7.3.4: candidates are chosen one at a time until none is left),
  * as counts and the cards the Runner has seen, never which unseen card comes next: the root cards not chosen yet, how
@@ -1357,6 +1356,12 @@ export interface BreachRest {
   under?: { root: Set<string>; zoneLeft: number; chosen: Set<string> };
   /** R-C1 W2 (Rev 1 S2): the walk's end board's purse at the access, read in place of accessCredits and accessClicks. */
   purse?: BreachPurse;
+  /**
+   * R-D 2a commit 3 (R-204 F4, red team S4): the walk's end that cannot steal or trash (its row 19, "the Runner cannot
+   * steal or trash"): every steal and trash worth 0, an unseen root card's asset term 0, a known trap priced by what it does
+   * (the access still happens), the rezzed cards' hits and BANGUN's kept (runner/walkWorth.ts endParts: min(0, that)).
+   */
+  noSteal?: boolean;
 }
 
 /**
@@ -1450,10 +1455,6 @@ function knownStealHit(state: GameState, code: string, grip: number): number {
   const d = stealDamage(code);
   return d > 0 ? damageWorth(state, d, false, grip) : 0;
 }
-/** knownStealHit, none where the steal wins (red team S2: 10.3.1a then c, the win before the "when stolen" damage). */
-const winHit = (state: GameState, code: string, points: number, grip: number): number => (stealWins(state, points) ? 0 : knownStealHit(state, code, grip));
-/** A known steal's additional cost where it wins: payable is all that matters, its price is 0 (red team M2); null stays null. */
-const winTax = (state: GameState, points: number, tax: number | null): number | null => (tax !== null && stealWins(state, points) ? 0 : tax);
 /** A known agenda (by code) in a central whose steal wins and whose additional cost the breach can pay (1.16.10b; review R1). */
 const knownWins = (state: GameState, serverId: string, code: string, purse?: BreachPurse): boolean =>
   stealWins(state, getCardDefinition(code).agenda_points ?? 1) && stealTax(state, serverId, { instanceId: '', cardCode: code } as CardInstance, purse) !== null;
@@ -1463,11 +1464,11 @@ const knownWins = (state: GameState, serverId: string, code: string, purse?: Bre
  * with none left) and the damage each does when stolen. The Runner view's central reads (serverWorth's unseen central and
  * Archives card, stealHit) price an unseen agenda by these, so a scored or known agenda is not in its average.
  */
-function unseenAgendas(state: GameState): { points: number; onSteal: number[]; each: number[] } {
+function unseenAgendas(state: GameState): { points: number; onSteal: number[]; codes: string[]; each: number[] } {
   return memo(state, 'unseenAgendas', () => {
     const codes = poolAgendas(onePool(state, 'runner'));
     const points = codes.length ? codes.reduce((n, c) => n + (getCardDefinition(c).agenda_points ?? 0), 0) / codes.length : agendaOdds(state).points;
-    return { points, onSteal: codes.map(stealDamage), each: codes.map(c => getCardDefinition(c).agenda_points ?? 0) };
+    return { points, onSteal: codes.map(stealDamage), codes, each: codes.map(c => getCardDefinition(c).agenda_points ?? 0) };
   });
 }
 
@@ -1484,17 +1485,79 @@ export function unseenStealWorth(state: GameState, deny: number, points = unseen
  * points and steal damage (as rdWorth prices a marked R&D agenda; V1-4, rev 1 S3), the cards it doesn't know at the
  * unseen odds times `central` (hqKnown's counts, 10.2.2b, 1.12.3).
  */
-function hqAgendaWorth(state: GameState, odds: number, central: number, grip: number): number {
+function hqAgendaWorth(state: GameState, odds: number, central: number, grip: number, purse?: BreachPurse): number {
   const size = state.corp.hq.length;
   if (size === 0) return 0;
   const { agendas, known } = hqKnown(state);
   const sure = sureHqCodes(state).filter(isAgendaCode).slice(0, agendas);
-  const worth = sure.reduce((n, c) => n + stealWorth(state, getCardDefinition(c).agenda_points ?? 1, DENY.central) - winHit(state, c, getCardDefinition(c).agenda_points ?? 1, grip), 0);
+  // R-D 2a (R-205): each sure agenda through the steal's owner, its additional cost on the purse (rules 1.16.10a-b)
+  const worth = sure.reduce((n, c) => n + accessSteal(state, 'hq', { instanceId: '', cardCode: c } as CardInstance, stealWorth(state, getCardDefinition(c).agenda_points ?? 1, DENY.central), knownStealHit(state, c, grip), purse, stealWins(state, getCardDefinition(c).agenda_points ?? 1)).net, 0);
   return (worth + (size - known) * odds * central) / size;
 }
 
-/** A steal less its own damage: none when it can't be stolen (an additional cost it can't pay, `tax` null). */
-const stealNet = (worth: number, tax: number | null, hit: number) => (tax === null ? 0 : taxedSteal(worth, tax) - hit);
+/**
+ * R-D 2a (brief rd-2a-trash-steal-tax.md rev 1, R-205, R-155, red team S3): the one owner of a steal at an access, read by
+ * the walk (serverWorth, rdWorth, hqAgendaWorth) and by the access decision (the steal-cost prompt). `worth` is the
+ * steal's worth, an input (stealWorth, or a set's marginal worth); `hit` its damage. With no additional cost the steal is
+ * forced (rule 1.17.3d): worth less the hit, below 0 if the damage costs more. With one (stealCost: clicks or credits;
+ * Daniela's grip cost is tracker R-213) the Runner pays all of it at once or none (1.16.10b) and may decline it
+ * (1.16.10a): none where it can't be paid (stealTax null) or where the steal is not worth its cost and its damage
+ * (declining saves both). `after`: the purse the steal leaves (spent only when the steal is taken). `wins` (R-D 2b, the
+ * caller's stealWins on the agenda's points): the steal ends the game, so no damage and its payable cost at no price.
+ */
+export function accessSteal(state: GameState, serverId: string, agenda: CardInstance, worth: number, hit: number, purse?: BreachPurse, wins = false, cost: ReturnType<typeof stealCost> = stealCost(state, agenda)): { net: number; after?: BreachPurse } {
+  // R-D 2b (red team S2, M2): a steal that wins ends the game at the checkpoint (10.3.1c) before its 'when stolen' damage
+  // resolves (10.3.1a), and its additional cost, payable, buys the game: priced 0 (an unpayable one stays unpayable)
+  if (wins) fire('unseen'); // the lockstep's `unseen` tag: a winning steal through the owner (R-D 2b folded in)
+  const damage = wins ? 0 : hit;
+  if (!cost.clicks && !cost.credits) return { net: worth - damage, after: purse };
+  fire('tax');
+  const tax = stealTax(state, serverId, agenda, purse, cost);
+  const net = tax === null ? 0 : worth - (wins ? 0 : tax) - damage;
+  if (net <= 0) return { net: 0, after: purse };
+  if (!purse) return { net };
+  const { after } = purseSpend(purse, cost.credits);
+  return { net, after: { ...after, clicks: after.clicks - cost.clicks } };
+}
+
+/** R-D 2a (Corp co-read K3, F173): can the Runner pay every additional cost to steal `agenda` here (rules 1.16.10b)? From a plain state with no purse. */
+export const canPaySteal = (state: GameState, serverId: string, agenda: CardInstance = UNSEEN_AGENDA, purse?: BreachPurse): boolean => stealTax(state, serverId, agenda, purse) !== null;
+
+/**
+ * R-D 2a (R-154, red team S2): an unseen agenda's steal. The cost, the decline and the damage are each agenda's own, averaged
+ * over the agendas still in the Runner's hidden-card pool (unseenAgendas' codes): Méliès City Luxury Line's click counts for
+ * Méliès's share. The worth: the pool's mean points for every agenda (today's price), or each agenda's own points where one
+ * of them wins (R-D 2b, unseenStealWorth: 1.17.1, 10.3.1c), each winning share through accessSteal's `wins`; `guess`, the
+ * points plan.oneAgendaGuess reads instead of the mean. Where no agenda there wins or adds a cost of its own, every agenda
+ * pays the same (the stand-in's: Magistrate Revontulet's), so it is the stand-in's steal at the pool's mean damage
+ * (stealHit), as before.
+ */
+function unseenSteal(state: GameState, serverId: string, deny: number, purse: BreachPurse | undefined, grip: number, guess?: number): number {
+  const { codes, onSteal, each, points } = unseenAgendas(state);
+  const mean = guess ?? points;
+  const anyWins = guess === undefined && each.some(p => stealWins(state, p));
+  const own = codes.map(c => ({ instanceId: '', cardCode: c }) as CardInstance);
+  if (!codes.length || (!anyWins && !memo(state, 'ownStealCost', () => own.some(c => ownStealCost(state, c))))) {
+    const worth = guess === undefined ? unseenStealWorth(state, deny, mean) : stealWorth(state, mean, deny);
+    return accessSteal(state, serverId, UNSEEN_AGENDA, worth, stealHit(state, grip), purse, !codes.length && stealWins(state, mean)).net;
+  }
+  // The board's part once (every card's but the agenda's own, stealCost's sum), each agenda's own part added
+  const board = stealCost(state, UNSEEN_AGENDA);
+  const costOf = (c: CardInstance) => {
+    const mine = getCardScript(c.cardCode)?.stealCost?.(state, c, c);
+    return { clicks: board.clicks + (mine?.clicks ?? 0), credits: board.credits + (mine?.credits ?? 0), gripToBottom: board.gripToBottom + (mine?.gripToBottom ?? 0) };
+  };
+  const flat = stealWorth(state, mean, deny);
+  return own.reduce((n, c, i) => n + accessSteal(state, serverId, c, anyWins ? stealWorth(state, each[i], deny) : flat, onSteal[i] > 0 ? damageWorth(state, onSteal[i], false, grip) : 0, purse, anyWins && stealWins(state, each[i]), costOf(c)).net, 0) / own.length;
+}
+/**
+ * The agenda adds an additional cost to steal itself (Méliès City Luxury Line's click), beyond the board's (the stand-in's):
+ * its own script's part of the engine's stealCost (which sums every card's), read without the board's scan.
+ */
+function ownStealCost(state: GameState, agenda: CardInstance): boolean {
+  const own = getCardScript(agenda.cardCode)?.stealCost?.(state, agenda, agenda);
+  return !!(own?.clicks || own?.credits);
+}
 
 /**
  * A trash of this accessed root card: its worth as left (RUNNER-ASSET-TRASH, corpCardValue's `left`) less the engine's
@@ -1503,7 +1566,7 @@ const stealNet = (worth: number, tax: number | null, hit: number) => (tax === nu
  * credits that can pay it, cannotStealOrTrash, the grip cost): a trash is the Runner's choice (rules 1.19.2, 7.1.5).
  */
 function trashNet(state: GameState, card: CardInstance, serverId: string, at?: BreachPurse): number {
-  return at ? purseTrash(state, card, at)?.net ?? 0 : trashNetNoPurse(state, card, serverId);
+  return at ? accessTrash(state, card, at)?.net ?? 0 : trashNetNoPurse(state, card, serverId);
 }
 
 /** trashNet without a purse (runRestWorth and accessCredits: no purse, R-157): as it was before V3. */
@@ -1513,6 +1576,7 @@ function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string)
   // B4d (d): the credits left at the access, after the run's ice (accessCredits), not the purse before the run
   const { left: purse, pool } = accessCredits(state, serverId, card);
   if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return 0;
+  fire('trash');
   const net = corpCardValue(card, state, 'runner', true) - creditCost(state, cost);
   const hit = runFactsOf(card.cardCode)?.trashedByRunner;
   if (!hit || (hit.rezzed && !card.isRezzed) || !meets(state, hit.when)) return Math.max(0, net);
@@ -1526,12 +1590,15 @@ function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string)
  * trashNet on the walk's purse (R-C1 W2 Rev 1 S2): the net, never below 0, and the purse the trash leaves; undefined where
  * the engine offers no trash or the purse can't pay it. V3 (Rev 1 S3): only the part of the cost that is not the fund's is
  * priced on the slide (purseSpend). V3 (Rev 1 S2): the tag after the trash is priced at the access's clicks (accessTag).
+ * R-D 2a (brief rd-2a-trash-steal-tax.md rev 1; was purseTrash): the one owner of a trash at an access, read by the walk
+ * (purseTrashes) and by the access decision (accessAnswer).
  */
-function purseTrash(state: GameState, card: CardInstance, at: BreachPurse): { net: number; after: BreachPurse } | undefined {
+export function accessTrash(state: GameState, card: CardInstance, at: BreachPurse): { net: number; after: BreachPurse } | undefined {
   const cost = trashCost(state, card);
   if (cost == null || cannotStealOrTrash(state, card)) return undefined;
   const { left: purse, only } = purseCredits(state, at, card);
   if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return undefined;
+  fire('trash');
   const { slide, cards, after } = purseSpend(at, cost, only);
   const net = corpCardValue(card, state, 'runner', true) - creditCost(state, slide) - cards;
   const hit = runFactsOf(card.cardCode)?.trashedByRunner;
@@ -1556,7 +1623,7 @@ function purseTrashes(state: GameState, cards: CardInstance[], purse: BreachPurs
   while (left.length) {
     let best: { card: CardInstance; net: number; after: BreachPurse } | undefined;
     for (const card of left) {
-      const t = purseTrash(board, card, at);
+      const t = accessTrash(board, card, at);
       if (t && t.net > 0 && (!best || t.net > best.net)) best = { card, ...t };
     }
     if (!best) break;
@@ -1584,35 +1651,35 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   const { points } = unseenAgendas(state);
   const under = rest?.under;
   const purse = rest?.purse;
-  const unseenTax = stealTax(state, serverId, UNSEEN_AGENDA, purse);
-  const hit = stealHit(state, grip);
-  const fw = unseenTax === null ? 0 : winFrac(state, points);
-  // R-D 2b item 6 (red team S4): the chance the breach steals the game, 1 less the chance no steal does
+  const noSteal = !!rest?.noSteal;
+  if (noSteal) fire('noSteal');
+  // R-D 2b item 6 (red team S4): the chance the breach steals the game, 1 less the chance no steal does; `fw` the share of
+  // the unseen agendas whose steal wins where the stand-in's additional cost can be paid (none on an end that cannot steal)
+  const fw = noSteal || !canPaySteal(state, serverId, UNSEEN_AGENDA, purse) ? 0 : winFrac(state, points);
   let miss = 1;
-  // M2: the unseen steal's additional cost is paid at no price in the share that wins
-  const unseenTaxed = unseenTax === null ? null : unseenTax * (1 - fw);
-  const central = stealNet(unseenStealWorth(state, DENY.central, points), unseenTaxed, hit);
+  const central = noSteal ? 0 : unseenSteal(state, serverId, DENY.central, purse, grip);
   let value = 0;
   if (serverId === 'rd') {
     // In a breach: the cards left to the random access limit, from below the ones already chosen (a count only)
     const traps = centralTraps(state, 'rd', grip, wary, purse);
-    value = under ? rdWorth(state, under.zoneLeft, odds, central, state.corp.rd.filter(c => under.chosen.has(c.instanceId)).length, grip, traps) : rdWorth(state, 1 + extraAccesses, odds, central, 0, grip, traps);
-    miss = 1 - rdWin(state, under ? under.zoneLeft : 1 + extraAccesses, odds * fw, under ? state.corp.rd.filter(c => under.chosen.has(c.instanceId)).length : 0, purse);
+    value = under ? rdWorth(state, under.zoneLeft, odds, central, state.corp.rd.filter(c => under.chosen.has(c.instanceId)).length, grip, traps, purse, noSteal) : rdWorth(state, 1 + extraAccesses, odds, central, 0, grip, traps, purse, noSteal);
+    if (!noSteal) miss = 1 - rdWin(state, under ? under.zoneLeft : 1 + extraAccesses, odds * fw, under ? state.corp.rd.filter(c => under.chosen.has(c.instanceId)).length : 0, purse);
   }
   else if (serverId === 'hq') {
     const unchosen = under ? state.corp.hq.filter(c => !under.chosen.has(c.instanceId)).length : state.corp.hq.length;
     const accesses = under ? under.zoneLeft : 1 + extraAccesses;
     // R-181: each access less what a trap there would do (centralTraps), outside the hqRepeat debt's factor (red team M6)
     const traps = unchosen === 0 ? 0 : centralTraps(state, 'hq', grip, wary, purse).hq();
-    value = unchosen === 0 ? 0 : Math.min(accesses, unchosen) * (hqAgendaWorth(state, odds, central, grip) * (plan().runnerDebts.hqRepeat ? 0.5 ** repeat : 1) - traps);
-    if (unchosen > 0) {
+    const steals = noSteal ? 0 : hqAgendaWorth(state, odds, central, grip, purse);
+    value = unchosen === 0 ? 0 : Math.min(accesses, unchosen) * (steals * (plan().runnerDebts.hqRepeat ? 0.5 ** repeat : 1) - traps);
+    if (unchosen > 0 && !noSteal) {
       const { agendas, known: knownN } = hqKnown(state);
       const sureWins = sureHqCodes(state).filter(isAgendaCode).slice(0, agendas).filter(c => knownWins(state, 'hq', c, purse)).length;
       miss = (1 - Math.min(1, (sureWins + (state.corp.hq.length - knownN) * odds * fw) / state.corp.hq.length)) ** Math.min(accesses, unchosen);
     }
   }
   else if (serverId === 'archives') {
-    if (repeat > 0) return 0;
+    if (repeat > 0 || noSteal) return 0;
     const faceUp = state.corp.archives.faceUp.filter(c => cardDef(c).type_code === 'agenda' && !under?.chosen.has(c.instanceId));
     // plan.archivesChosen (Jeff, bug report #5): facedown cards are ones the Corp chose to put there (discards,
     // Hansei Review); a Corp rarely chooses an agenda, with or without ice there
@@ -1621,8 +1688,9 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
     const known = certainInArchives(state).map(([code, n]) => ({ n, def: getCardDefinition(code), c: { instanceId: '', cardCode: code } as CardInstance }));
     const unseen = state.corp.archives.faceDown.length - known.reduce((n, k) => n + k.n, 0);
     // R-209: the agendas it surely steals here are one set (Archives is accessed whole, 7.3.2). Where the set reaches 7
-    // (10.3.1c) each is priced at its marginal worth in the breach's order (setSteals) and the unseen ones add nothing;
-    // a set short of 7 is priced as before
+    // (10.3.1c) each is priced at its marginal worth in the breach's order (setSteals), through the steal's owner as a
+    // winning steal (its additional cost paid at no price, no 'when stolen' damage: M2, S2), and the unseen ones add
+    // nothing; a set short of 7 is priced as before, each through the steal's owner (R-D 2a)
     const knownAgendas = known.filter(k => k.def.type_code === 'agenda');
     // M4: the Runner takes them in any order (7.3.2); the cheapest additional costs first, then the most points
     const sureCards = [...faceUp, ...knownAgendas.flatMap(k => Array<CardInstance>(k.n).fill(k.c))]
@@ -1632,11 +1700,11 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       .map(x => x.c);
     const steals = setSteals(state, sureCards.map(c => cardDef(c).agenda_points ?? 1), 0);
     miss = steals.won ? 0 : (1 - Math.min(1, odds * chosen * fw)) ** Math.min(3, unseen);
-    // the set reaching 7 pays its additional costs at no price and takes no 'when stolen' damage (M2, S2), so it is the game
-    if (steals.won) value = steals.worths.slice(0, steals.taken).reduce((n, w) => n + w, 0);
+    const own = (c: CardInstance, worth: number, wins: boolean) => accessSteal(state, serverId, c, worth, knownStealHit(state, c.cardCode, grip), purse, wins).net;
+    if (steals.won) value = steals.worths.slice(0, steals.taken).reduce((n, w, i) => n + own(sureCards[i], w, true), 0);
     else {
-      const sure = knownAgendas.reduce((n, k) => n + k.n * stealNet(stealWorth(state, k.def.agenda_points ?? 1, 0), stealTax(state, serverId, k.c, purse), knownStealHit(state, k.c.cardCode, grip)), 0);
-      value = faceUp.reduce((n, c) => n + stealNet(stealWorth(state, cardDef(c).agenda_points ?? 1, 0), stealTax(state, serverId, c, purse), knownStealHit(state, c.cardCode, grip)), 0) + sure + Math.min(3, unseen) * odds * chosen * stealNet(unseenStealWorth(state, 0, points), unseenTaxed, hit);
+      const sure = knownAgendas.reduce((n, k) => n + k.n * own(k.c, stealWorth(state, k.def.agenda_points ?? 1, 0), false), 0);
+      value = faceUp.reduce((n, c) => n + own(c, stealWorth(state, cardDef(c).agenda_points ?? 1, 0), false), 0) + sure + Math.min(3, unseen) * odds * chosen * unseenSteal(state, serverId, 0, purse, grip);
     }
   }
   if (repeat > 0 && server.isRemote) return 0;
@@ -1645,20 +1713,23 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   const trap = trapOdds(state);
   // R-C1 V3 (Rev 1 S4): on the walk's purse, one purse spent once over the root. A known steal's additional cost is paid
   // first, because the steal is forced unless the Runner declines that cost (rules 1.17.3d, 1.16.10a); the trashes are
-  // priced after the loop on what the steals leave (purseTrashes). `at` and `board`: the purse left and its board
+  // priced after the loop on what the steals leave (purseTrashes). `at` and `board`: the purse left and its board.
+  // R-D 2a (R-155): the purse is spent only by a steal the Runner takes (accessSteal: a declined one leaves it)
   let at = purse;
   let board = state;
   const trashes: CardInstance[] = [];
-  const taxed = (card: CardInstance): number | null => {
-    if (!at) return stealTax(state, serverId, card);
-    const tax = stealTax(board, serverId, card, at);
-    if (tax !== null) {
-      const cost = stealCost(board, card);
-      const { after } = purseSpend(at, cost.credits);
-      at = { ...after, clicks: after.clicks - cost.clicks };
+  // R-D 2b: a steal that wins (10.3.1c) is the game: its cost paid at no price where payable, no damage (accessSteal's
+  // `wins`), and the breach's win chance is 1 where it is taken
+  const steal = (card: CardInstance, worth: number, hit: number): { net: number } => {
+    if (noSteal) return { net: 0 };
+    const wins = stealWins(state, cardDef(card).agenda_points ?? 1);
+    const taken = accessSteal(at ? board : state, serverId, card, worth, hit, at, wins);
+    if (wins && taken.net > 0) miss = 0;
+    if (at && taken.after && taken.after !== at) {
+      at = taken.after;
       board = spentBoard(board, at);
     }
-    return tax;
+    return taken;
   };
   for (const card of server.root) {
     if (under && !under.root.has(card.instanceId)) continue;
@@ -1667,27 +1738,30 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       // installed faceup by its own text (Sacrifice Zone Expansion, rules 3.2.3a) it costs nothing extra
       const bangun = runFactsOf(state.corp.identity.cardCode)?.faceupAgendaAccess;
       if (bangun && grip < bangun.meatDamage) return 0; // the grip after the ice's damage, as below (rule 10.4.4)
-      const tax = taxed(card);
-      if (tax === null) continue;
-      // V3 (Rev 1 S2): on the purse, BANGUN's tag is priced at the access's clicks and the credits the steal left
+      const stolen = steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, DENY.remote), knownStealHit(state, card.cardCode, grip));
+      // V3 (Rev 1 S2): on the purse, BANGUN's tag is priced at the access's clicks and the credits the steal left. R-D 2a
+      // (red team S3): BANGUN hits on the access, so whether the steal is taken, declined or can't be paid
       const tag = bangun ? (at ? accessTag(board, at, at.pool) : tagCost(state)) : 0;
-      if (stealWins(state, cardDef(card).agenda_points ?? 1)) miss = 0;
-      value += stealWorth(state, cardDef(card).agenda_points ?? 1, DENY.remote) - winTax(state, cardDef(card).agenda_points ?? 1, tax)! - winHit(state, card.cardCode, cardDef(card).agenda_points ?? 1, grip) - (bangun ? damageWorth(state, bangun.meatDamage, false, grip) + bangun.tags * tag : 0);
+      value += stolen.net - (bangun ? damageWorth(state, bangun.meatDamage, false, grip) + bangun.tags * tag : 0);
       continue;
     }
     // untangle U5 V1: seen by the engine's mark too (hiddenFromRunner: runnerKnows, set on access), as the one hidden-card
     // pool counts it, so a reader without the Runner AI's map (a Corp model of the Runner, a test) never prices a known
     // card as unknown while the pool has taken it out
     if (!card.isRezzed && (memory?.has(card.instanceId) || !hiddenFromRunner(card))) {
-      // Seen it: only worth coming back to trash it, and never into a known trap
-      if (accessTrap(card.cardCode)) return 0;
-      // An agenda left behind (its additional cost to steal unpaid, Méliès City Luxury Line): back for it when it can pay
-      if (cardDef(card).type_code === 'agenda') {
-        const tax = taxed(card);
-        if (stealWins(state, cardDef(card).agenda_points ?? 1) && tax !== null) miss = 0;
-        value += stealNet(stealWorth(state, cardDef(card).agenda_points ?? 1, DENY.remote), winTax(state, cardDef(card).agenda_points ?? 1, tax), winHit(state, card.cardCode, cardDef(card).agenda_points ?? 1, grip));
+      // Seen it: only worth coming back to trash it, and never into a known trap. R-D 2a (S4): on an end that cannot steal
+      // or trash the access is already made, so the trap is priced by what it does
+      if (accessTrap(card.cardCode)) {
+        if (!noSteal) return 0;
+        value -= trapCost(state, card.cardCode, card.advancementCounters, 'remote', grip, purse);
         continue;
       }
+      // An agenda left behind (its additional cost to steal unpaid, Méliès City Luxury Line): back for it when it can pay
+      if (cardDef(card).type_code === 'agenda') {
+        value += steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, DENY.remote), knownStealHit(state, card.cardCode, grip)).net;
+        continue;
+      }
+      if (noSteal) continue;
       if (purse) trashes.push(card);
       else value += trashNet(state, card, serverId);
     } else if (!card.isRezzed) {
@@ -1697,14 +1771,15 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       const trapShare = runnerRootKinds(state, card)?.upgradeOnly ? 0 : Math.min(1 - agenda, trap);
       // plan.oneAgendaGuess: the points of the agendas still unseen, as the board counts them (not the whole decklist's)
       const hiddenPoints = plan().oneAgendaGuess ? hiddenCardOdds(state).agendaPoints : points;
-      miss *= 1 - Math.min(1, agenda * fw);
-      value += agenda * stealNet(plan().oneAgendaGuess ? stealWorth(state, hiddenPoints, card.advancementCounters > 0 ? DENY.remote : DENY.central) : unseenStealWorth(state, card.advancementCounters > 0 ? DENY.remote : DENY.central, points), unseenTaxed, hit) - trapShare * trapHit(state, card.advancementCounters, grip, purse) + (1 - agenda - trapShare) * 1;
+      if (!noSteal) miss *= 1 - Math.min(1, agenda * fw);
+      const steal = noSteal ? 0 : unseenSteal(state, serverId, card.advancementCounters > 0 ? DENY.remote : DENY.central, purse, grip, plan().oneAgendaGuess ? hiddenPoints : undefined);
+      value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse) + (noSteal ? 0 : 1 - agenda - trapShare);
     } else {
       // R-181 (red team S2): a rezzed card that hurts on access (Angelique Garza Correa: 2 meat if the Corp pays 2) costs
       // what it does (trapCost; it is public). Its trash is offered only after its damage (7.3.4), so none after a flatline
       // (10.4.4)
       value -= trapCost(state, card.cardCode, card.advancementCounters, 'rezzed', grip, purse);
-      if (accessDamage(state, card.cardCode, card.advancementCounters, 'rezzed') > grip) continue;
+      if (accessDamage(state, card.cardCode, card.advancementCounters, 'rezzed') > grip || noSteal) continue;
       if (purse) trashes.push(card);
       else value += trashNet(state, card, serverId);
     }
@@ -1739,6 +1814,46 @@ export function serverValueWin(state: GameState, serverId: string, extraAccesses
   const out: BreachWin = { win: 0 };
   const value = priceServer(state, serverId, extraAccesses, memory, wary, rest, grip, out);
   return { value, win: out.win };
+}
+
+/** R-D 2a's lockstep (scripts/runner-rework/rd2a/lockstep.ts): what fired in one decision; counted only while a script turns it on. */
+export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0, unseen: 0 };
+const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'unseen') => void (accessFires.on && accessFires[k]++);
+
+/**
+ * R-D 2a commit 2 (brief rd-2a-trash-steal-tax.md rev 1, "The decision"; R-188, R-153): the Runner's answer at an access,
+ * from the owners the walk prices the breach with, on the access board's purse (`purseOf`: runner/walkWorth.ts accessPurse,
+ * through runnerPorts; asked only at those two prompts). The trash (an access_trash prompt with a trash cost and no
+ * alternatives; rules 1.19.2, 7.1.5) or the additional cost to steal (the engine's STEAL_COST_STEP prompt; 1.16.10a-b, 1.17.3d) is taken iff its net plus the
+ * rest of the breach on the purse it leaves beats the rest of the breach on the purse as it is: `rest` is breachRest, the
+ * card answered already chosen, so a spend that leaves a better card unpaid is declined (red team S1). Undefined for any
+ * other prompt (a trash with alternatives, Carnivore's or Gourmand's, stays on the generic chain).
+ */
+export function accessAnswer(state: GameState, purseOf: (state: GameState) => BreachPurse, memory?: RunnerMemory, wary = false): PromptChoice | undefined {
+  const prompt = activePrompt(state);
+  const run = state.activeRun;
+  if (!prompt || !run) return undefined;
+  const trash = prompt.kind === 'access_trash' && prompt.trashCost !== null && !prompt.alternatives?.length;
+  if (!trash && !(prompt.kind === 'effect_choice' && prompt.source.step === STEAL_COST_STEP)) return undefined;
+  const purse = purseOf(state);
+  fire('answer');
+  const rest = breachRest(state);
+  const restWorth = (p: BreachPurse) => serverValue(state, run.server, run.extraAccesses, memory, wary, { ...rest, purse: p });
+  const takes = (net: number, after: BreachPurse) => net > 0 && net + restWorth(after) > restWorth(purse);
+  if (prompt.kind === 'access_trash' && prompt.trashCost !== null && !prompt.alternatives?.length) {
+    const card = findCardAnywhere(state, prompt.cardInstanceId);
+    const trash = card && accessTrash(state, card, purse);
+    return { kind: 'access_trash', trash: !!trash && takes(trash.net, trash.after) };
+  }
+  if (prompt.kind === 'effect_choice' && prompt.source.step === STEAL_COST_STEP) {
+    const agenda = findCardAnywhere(state, prompt.source.instanceId);
+    if (!agenda) return undefined;
+    const deny = run.server === 'archives' ? 0 : state.corp.servers[run.server]?.isRemote ? DENY.remote : DENY.central;
+    const points = cardDef(agenda).agenda_points ?? 1;
+    const steal = accessSteal(state, run.server, agenda, stealWorth(state, points, deny), knownStealHit(state, agenda.cardCode, state.runner.grip.length), purse, stealWins(state, points));
+    return { kind: 'effect_choice', optionId: takes(steal.net, steal.after ?? purse) ? 'steal' : 'no' };
+  }
+  return undefined;
 }
 
 /**

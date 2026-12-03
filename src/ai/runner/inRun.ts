@@ -9,6 +9,9 @@ import type { RezLine } from '../runnerPorts';
 import { damageMark, outsidePrice } from './walkWorth';
 import { translate, type LineAt } from './walkTranslate';
 
+/** R-D 2a: the access board's purse (runner/walkWorth.ts accessPurse), read by the access decision through runnerPorts. */
+export { accessPurse } from './walkWorth';
+
 /**
  * R-C1 W2 commit 2, readers 2 and 3 (brief rc1-w2-readers-move.md 4.3; Rev 1 S4a, M1): the Runner's decisions inside a
  * run read the walk, for every Runner (deciding, rollout and the Corp's reply since untangle U1c; the fenced path,

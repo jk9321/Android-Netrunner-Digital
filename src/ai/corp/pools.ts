@@ -2,7 +2,7 @@ import { CardInstance, GameState, cardDef, getCardDefinition } from '../../core'
 import { pointGain, stealWinWorth, stealWins } from '../valueModel';
 import { corpRd } from '../hiddenPool';
 import { evaluate } from '../evaluate';
-import { stealTax } from '../runs';
+import { canPaySteal } from '../runs';
 
 /**
  * Owner: the Corp's view of the agenda pools, and what one access to a server stakes (Step 4 Stage A,
@@ -166,7 +166,7 @@ function setLoss(state: GameState, id: string, accesses: number): number {
 /**
  * The Runner wins for certain once it gets in (F173 rev 2): every access set wins (the root's set, Archives' whole set,
  * or HQ/R&D's k lowest cards with it), and every agenda it can take is stealable, its additional steal cost payable by
- * the Runner's clicks and credits at the access (stealTax, runs.ts, read with no purse: the Q-F amendment, rule 1.16.10b).
+ * the Runner's clicks and credits at the access (R-D 2a's canPaySteal, no purse: the Q-F amendment, rule 1.16.10b).
  */
 export function certainWin(state: GameState, id: string, accesses: number): boolean {
   if (!state.corp.servers[id]) return false;
@@ -180,7 +180,7 @@ export function certainWin(state: GameState, id: string, accesses: number): bool
     lowest = all.slice(0, k).reduce((a, b) => a + b, 0);
   }
   if (!stealWins(state, fixed.reduce((n, c) => n + pts(c), 0) + lowest)) return false;
-  return [...fixed, ...(pool?.agendas ?? [])].every(a => stealTax(state, id, a) !== null);
+  return [...fixed, ...(pool?.agendas ?? [])].every(a => canPaySteal(state, id, a));
 }
 
 function loss(state: GameState, id: string, accesses: number): number {
