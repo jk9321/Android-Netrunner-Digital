@@ -190,6 +190,44 @@ describe('R-D 2b rev 1 S1 (red team; ruling: a certain winning steal ends the ga
   });
 });
 
+describe("R-D 2b review R1: a known winning agenda in HQ is a sure win only where its steal's additional cost is payable (1.16.10b)", () => {
+  // The reviewer's boards (review-548f3c5.md, probe-r1-r2): report-83 move 182 with HQ holding one card the Runner knows,
+  // HQ's ice as recorded. Méliès City Luxury Line (36026: "As an additional cost to steal this agenda, the Runner must spend
+  // [click]") at Runner 4: with 1 click the run spends it, so the steal can't be paid and the game is not won; with 2 it is.
+  // Offworld Office at Runner 6 with a rezzed Magistrate Revontulet (36048, 3 credits to steal) in HQ and 2 credits: no win
+  const hqOne = (code: string, runnerScore: number, clicks: number, credits: number, magistrate: boolean): GameState => {
+    const s = board();
+    s.runner.grip = s.runner.grip.filter(c => getCardDefinition(c.cardCode)?.title !== 'Overclock');
+    s.runner.score = runnerScore;
+    s.corp.score = 0;
+    s.runner.credits = credits;
+    s.runner.clicks = clicks;
+    const ag = createCardInstance(s, code);
+    s.corp.hq = [ag];
+    s.corp.knownToRunner = [{ id: ag.instanceId, code } as never];
+    if (magistrate) {
+      const m = createCardInstance(s, '36048');
+      m.isRezzed = true;
+      m.faceUp = true;
+      s.corp.servers.hq.root.push(m);
+    }
+    return s;
+  };
+  const outcome = (s: GameState) => inDecision(s, 'runner', () => runOutcome(s, 'hq'));
+  it('Méliès at Runner 4 with 1 click: the steal is unpaid, no won board', () => {
+    const s = hqOne('36026', 4, 1, 12, false);
+    expect(outcome(s)?.after.winner ?? null).toBeNull();
+  });
+  it('Offworld Office at Runner 6 behind a rezzed Magistrate with 2 credits: no won board', () => {
+    const s = hqOne('30067', 6, 1, 2, true);
+    expect(outcome(s)?.after.winner ?? null).toBeNull();
+  });
+  it('Méliès at Runner 4 with 2 clicks: the steal is paid, the game is won', () => {
+    const s = hqOne('36026', 4, 2, 12, false);
+    expect(outcome(s)?.after.winner).toBe('runner');
+  });
+});
+
 describe("R-216 (R-D 2b item 7): the Corp's standing ice is priced as the next turn sees it", () => {
   // report-83 T10 (issue #83): Marjanah, "If you made a successful run this turn, this ability costs 1 credit less to use";
   // the discount ends with the turn, so the ice's standing worth (the turns it protects) does not read it, while a run this
