@@ -1,0 +1,788 @@
+Batch: Joint CP (R-D + Corp) Runner cell g10: old Corp main 72de82be vs new Runner 9c8e051b (drift line; pair with the Corp's null) | ref 9c8e051bfcccb87214358dc6841390073ee39951 | games 0-10 | PLAN_OFF= | decks  | head-to-head runner | added run  | paired with run 
+
+Counted scoring C3: broke after scoring (a Corp turn begun under 3 credits, in the 3 after a score)
+  this batch: 3343 Corp scores in 2210 games; next 3 turns under 3 credits: mean 0.67, at least 1 36.4%, at least 2 20.9%
+  games with a broke spell (2+ of the 3 turns) after a score: 549; Corp won 40.6% of 549, base on the same deals -
+  other games with a score: 1159; Corp won 41.8% of 1159, base on the same deals -
+ALARMS (per 100 games; dump a position: SEED=<deal> DUMP_TURN=<turn> DUMP_SIDE=<side> DUMP_FILE=x.json corp-losses.ts):
+  Corp stayed broke: 43.3 (957 in 817 games)
+    really: recovered 687, never recovered 270
+    most: Fashion Lab 117, Brutal Efficiency 103, Agency 81
+    deal 1137 Discretion Advised vs The Catalyst (starter), turn 4 corp: under 3 credits at 3 turn starts in a row from turn 3, back to 4 on turn 6
+    deal 1273 Advanced Yomi vs Party Hard, turn 5 corp: under 3 credits at 5 turn starts in a row from turn 4, back to 4 on turn 9
+    deal 1409 Hyper Velocity vs Party Hard, turn 4 corp: under 3 credits at 4 turn starts in a row from turn 3, back to 3 on turn 7
+  Corp went broke: 74.5 (1646 in 1129 games)
+    really: rez ice in a run 726, advance 597, rez asset/upgrade 101, operation/install 86, install ice 70, runner's turn 41, other 25
+    most: Fashion Lab 176, Brutal Efficiency 157, Gimbatul 130
+    deal 1001 The Syndicate (starter) vs The Catalyst (starter), turn 10 corp: 0 credits; since last turn spent: rez ice in a run 10, rez asset/upgrade 2; gained: other 6, runner's turn 1; HQ operations: Government Subsidy (10), Seamless Launch (1), Government Subsidy (10); assets: Regolith Mining License*
+    deal 1137 Discretion Advised vs The Catalyst (starter), turn 3 corp: 1 credits; since last turn spent: rez ice in a run 3, install ice 1; gained: nothing; HQ operations: none; assets: none
+    deal 1137 Discretion Advised vs The Catalyst (starter), turn 7 corp: 1 credits; since last turn spent: rez ice in a run 3; gained: nothing; HQ operations: none; assets: Urtica Cipher
+  agenda stuck in HQ: 34.8 (769 in 506 games)
+    really: empty iced remote ready 363, broke (under 3 credits) 169, iced remotes taken 125, no iced remote 61, queued behind a scoring remote 51
+    most: Pork Chops 77, Fine Print 75, Hyper Velocity 72
+    deal 2769 Gimbatul vs Tickets, please, turn 7 corp: Embedded Reporting in HQ since turn 1; the Runner got into HQ 2 times; 11 credits
+    deal 2769 Gimbatul vs Tickets, please, turn 18 corp: Orbital Superiority in HQ since turn 11; the Runner got into HQ 2 times; 4 credits
+    deal 2905 Brick Stack vs Shootin’ ‘n’ Lootin’, turn 17 corp: Send a Message in HQ since turn 14; the Runner got into HQ 2 times; 0 credits
+  fruitless runs: 11.1 (245 in 223 games)
+    most: Professional Opportunities 31, Party Hard 24, Bowel Movements 24
+    deal 1273 Advanced Yomi vs Party Hard, turn 5 runner: 3 turns in a row into hq for nothing
+    deal 2905 Brick Stack vs Shootin’ ‘n’ Lootin’, turn 10 runner: 3 turns in a row into hq for nothing
+    deal 1002 The Syndicate (starter) vs The Catalyst (starter), turn 4 runner: 3 turns in a row into hq for nothing
+  known remote run for nothing: 1.4 (30 in 26 games)
+    really: known root 30
+    most: Dashing Mad 5, Stolen Goods 5, Party Hard 3
+    deal 1274 Advanced Yomi vs Party Hard, turn 4 runner: remote-2: known root, nothing gained
+    deal 1315 Advanced Yomi vs Dashing Mad, turn 8 runner: remote-4: known root, nothing gained
+    deal 1316 Advanced Yomi vs Dashing Mad, turn 12 runner: remote-3: known root, nothing gained
+  open target skipped: 1.8 (40 in 31 games)
+    really: agenda 40
+    most: Stolen Goods 6, Enthusiasm 6, Dashing Mad 5
+    deal 1545 Quick and Dirty vs Stolen Goods, turn 6 runner: remote-1: Orbital Superiority (1 counters) behind 1 rezzed ice costing about 5.0, Runner had 12 credits
+    deal 1545 Quick and Dirty vs Stolen Goods, turn 8 runner: remote-1: Send a Message (1 counters) behind 1 rezzed ice costing about 5.0, Runner had 13 credits
+    deal 1545 Quick and Dirty vs Stolen Goods, turn 9 runner: remote-1: Send a Message (3 counters) behind 1 rezzed ice costing about 5.0, Runner had 15 credits
+  payable tag not used: 4.1 (91 in 74 games)
+    most: Hyper Velocity 19, Not so subtle 11, Hidden Funds 11
+    deal 1410 Hyper Velocity vs Party Hard, turn 18 corp: 5 tag(s), 5 credits, 6 cards in HQ, resources: Smartware Distributor
+    deal 2906 Brick Stack vs Shootin’ ‘n’ Lootin’, turn 7 corp: 1 tag(s), 2 credits, 6 cards in HQ, resources: Open Market
+    deal 2771 Gimbatul vs Shootin’ ‘n’ Lootin’, turn 9 corp: 1 tag(s), 2 credits, 5 cards in HQ, resources: Open Market
+  tag not used: 4.1 (91 in 74 games)
+    most: Hyper Velocity 19, Not so subtle 11, Hidden Funds 11
+    deal 1410 Hyper Velocity vs Party Hard, turn 18 corp: 5 tag(s), 5 credits, resources: Smartware Distributor
+    deal 2906 Brick Stack vs Shootin’ ‘n’ Lootin’, turn 7 corp: 1 tag(s), 2 credits, resources: Open Market
+    deal 2771 Gimbatul vs Shootin’ ‘n’ Lootin’, turn 9 corp: 1 tag(s), 2 credits, resources: Open Market
+TAGS: 33.5 payable tagged Corp turns per 100 games; a tag used on 68.6% of them (508 of 741 in 2210 games)
+2210 games: Corp 34.3%, Runner 65.7%
+How games end:
+  runner runner points: 1398 (63.3%)
+  corp corp points: 573 (25.9%)
+  corp flatline: 184 (8.3%)
+  runner corp decked: 55 (2.5%)
+Runner points in Corp losses, by server:
+  rd: 3932 (35.7%)
+  hq: 3871 (35.1%)
+  remote: 2779 (25.2%)
+  archives: 428 (3.9%)
+  other: 5 (0.0%)
+Remote steals (1204):
+  by ice on the server (rezzed/total):
+  1/1: 406 (33.7%)
+  2/2: 171 (14.2%)
+  0/0: 140 (11.6%)
+  3/3: 88 (7.3%)
+  0/1: 84 (7.0%)
+  1/2: 84 (7.0%)
+  2/3: 44 (3.7%)
+  4/4: 40 (3.3%)
+  3/4: 30 (2.5%)
+  1/3: 25 (2.1%)
+  2/4: 18 (1.5%)
+  4/5: 15 (1.2%)
+  5/5: 11 (0.9%)
+  0/2: 10 (0.8%)
+  1/4: 8 (0.7%)
+  3/5: 7 (0.6%)
+  2/5: 7 (0.6%)
+  0/3: 2 (0.2%)
+  3/7: 2 (0.2%)
+  4/6: 2 (0.2%)
+  6/6: 1 (0.1%)
+  1/7: 1 (0.1%)
+  2/7: 1 (0.1%)
+  2/6: 1 (0.1%)
+  4/7: 1 (0.1%)
+  0/5: 1 (0.1%)
+  3/6: 1 (0.1%)
+  1/6: 1 (0.1%)
+  0/4: 1 (0.1%)
+  2/8: 1 (0.1%)
+  unrezzed ice at remote steals: none 857 (71.2%), broke 172 (14.3%), declined 175 (14.5%); broke since: turn start 119, during turn 53
+    broke remote steals of agendas installed the Corp's last turn: 113 of 172
+  unrezzed ice at R&D steals: none 1325 (74.9%), declined 201 (11.4%), broke 242 (13.7%); broke since: turn start 209, during turn 33
+  unrezzed ice at HQ steals: none 1325 (77.7%), broke 188 (11.0%), declined 193 (11.3%); broke since: turn start 161, during turn 27
+  already scoreable when stolen: 4
+  advanced at least once: 467
+  Corp credits when stolen: avg 7.2
+HQ steals (1706): avg 2.2 agendas in a 4.0-card HQ, ice avg 1.1 (0.8 rezzed)
+R&D steals (1768): ice avg 1.0 (0.7 rezzed)
+Corp losses:
+  Corp score at loss: avg 2.5; at 5+: 269
+  game length: avg 13.1 turns (Corp wins 15.4)
+  board in Corp losses (avg per turn): 1.5 remotes, 1.1 with ice, 1.7 remote ice (best remote 1.3), HQ 1.0, R&D 1.0
+  board in Corp wins (avg per turn): 1.7 remotes, 1.2 with ice, 2.0 remote ice (best remote 1.5), HQ 1.0, R&D 1.1
+  remote steals by iced remotes at the time: 0: 51, 1: 580, 2: 360, 3: 151, 4: 44, 5: 13, 6: 5
+  turns with an agenda in HQ and none in a remote: avg 7.7 (Corp wins 6.9)
+  agendas still in HQ at the end: avg 1.1
+Runner runs: 36260; paid to break then failed: 395 (1.1%), 1442 credits wasted
+  jacked out before rezzed ice: known at run start 30, rezzed during the run 4
+  stopped by ice: known at run start 3, rezzed during the run 358
+Corp money in Corp losses (per Corp turn):
+  spent 2.33/turn: rez ice in a run 1.00, advance 0.40, install ice 0.32, rez asset/upgrade 0.31, operation/install 0.17, runner's turn 0.09, other 0.04, turn start/assets 0.00
+  gained 2.67/turn: operation/install 0.94, turn start/assets 0.72, click for credit 0.48, other 0.31, runner's turn 0.20, advance 0.03, rez asset/upgrade 0.00
+  credits at end of turn 9.9; clicks for a credit 15.7%
+  credits at start of turn 8.6; turn starts under 3 credits 14.6%
+Corp money in Corp wins (per Corp turn):
+  spent 2.73/turn: rez ice in a run 1.00, advance 0.78, install ice 0.32, rez asset/upgrade 0.29, operation/install 0.21, runner's turn 0.09, other 0.04, turn start/assets 0.00
+  gained 2.84/turn: operation/install 1.00, turn start/assets 0.91, click for credit 0.37, other 0.30, runner's turn 0.20, advance 0.06, rez asset/upgrade 0.00
+  credits at end of turn 10.1; clicks for a credit 11.5%
+  credits at start of turn 8.9; turn starts under 3 credits 13.2%
+Assets/upgrades rezzed (in a run / on the Corp's turn, credits per game): Regolith Mining License 0/1624 1.39, Mahkota Langit Grid 0/714 0.65, Manegarm Skunkworks 679/0 0.61, Mercia B4LL4RD 0/401 0.36, Otto Campaign 0/405 0.33, Nico Campaign 0/351 0.29, Malapert Data Vault 0/340 0.15, Anthill Excavation Contract 0/130 0.15, Idiosyncresis 0/191 0.08, Phật Gioan Baotixita 0/175 0.08, Public Access Plaza 0/110 0.04, AMAZE Amusements 93/0 0.04, Humanoid Resources 0/54 0.02, Spin Doctor 1119/1815 0.00, Anoetic Void 513/0 0.00, Mitra Aman 186/0 0.00, Plutus 0/168 0.00, Clearinghouse 0/188 0.00
+  unrezzed ice approached that the Corp couldn't pay for: 3621; affordable without asset/upgrade rezzes since its turn began: 297
+Traps installed and accessed: all 1296/1603 (80.8%); Urtica Cipher 530/721, Clearinghouse 388/483, Byte! 378/399
+Money assets (rezzed: credits paid out / rez cost each, Corp turns out, trashed in a run / emptied / still out at the end):
+  Regolith Mining License: 1621: paid 5.2 / cost 1.9, 1.9 turns, 45.2% / 14.3% / 40.5%
+  Otto Campaign: 405: paid 3.7 / cost 1.8, 0.8 turns, 3.7% / 79.8% / 16.5%
+  Nico Campaign: 351: paid 5.6 / cost 1.8, 0.8 turns, 6.0% / 76.6% / 17.4%
+  Anthill Excavation Contract: 130: paid 4.0 / cost 2.6, 0.4 turns, 4.6% / 86.9% / 8.5%
+  trash risk per Runner turn: behind ice 3.4% of 6521, bare 25.4% of 2169
+Placement (steals from runs in Corp losses: 4678):
+  Runner paid to get in: avg 1.5; nothing 2407, 1-3 1575, 4+ 696
+  ice that would have stopped them:
+  none: 2194 (46.9%)
+  low-value server: 1921 (41.1%)
+  hq: 563 (12.0%)
+    remote: low-value server 396, hq 147, none 661
+    rd: none 683, low-value server 850, hq 235
+    hq: none 850, low-value server 675, hq 181
+  broke steals where a rez on a low-value server in the last 2 turns would have paid for the ice: 68 of 602
+Runner's turn 1 (2210 games): R&D bare 57.7%, HQ bare 57.7%, ice on remotes avg 0.3
+  with a bare central: 1799; Corp held ice 1236, ice it could rez 1111; credits avg 7.3; HQ agendas avg 0.9
+Runner's turn 2 (2210 games): R&D bare 37.8%, HQ bare 39.0%, ice on remotes avg 0.5
+  with a bare central: 1238; Corp held ice 744, ice it could rez 525; credits avg 6.7; HQ agendas avg 0.9
+Rezzes in runs (all games): 9362 (29859 credits); on low-value servers 2236 (23.9%), 6697 credits (22.4%)
+  most stolen agendas:
+  Offworld Office: 1134 (23.3%)
+  Send a Message: 1095 (22.5%)
+  Orbital Superiority: 528 (10.9%)
+  Embedded Reporting: 282 (5.8%)
+  Project Ingatan: 255 (5.2%)
+  Next Big Thing: 254 (5.2%)
+  Sericulture Expansion: 232 (4.8%)
+  Off the Books: 219 (4.5%)
+  Proprionegation: 200 (4.1%)
+  Above the Law: 127 (2.6%)
+  Superconducting Hub: 124 (2.6%)
+  Tomorrowʼs Headline: 110 (2.3%)
+  Luminal Transubstantiation: 103 (2.1%)
+  Aggressive Trendsetting: 80 (1.6%)
+  Longevity Serum: 69 (1.4%)
+  Greenmail: 50 (1.0%)
+SPEND AUDIT (Corp credits spent per Corp turn, and the share that bought nothing; operations gross; see scripts/spend-audit.ts):
+  kind                 losses (1453 games)           wins (757 games)              all (2210 games)              
+  rez ice in a run     1.00/turn, nothing 0.00 (0%)  1.00/turn, nothing 0.00 (0%)  1.00/turn, nothing 0.00 (0%)  
+  rez ice              0.00/turn, nothing 0.00 (0%)  0.00/turn, nothing 0.00 (0%)  0.00/turn, nothing 0.00 (0%)  
+  rez asset/upgrade    0.32/turn, nothing 0.09 (28%) 0.30/turn, nothing 0.07 (22%) 0.31/turn, nothing 0.08 (26%) 
+  advance              0.39/turn, nothing 0.05 (12%) 0.76/turn, nothing 0.03 (4%)  0.52/turn, nothing 0.04 (8%)  
+  install ice          0.32/turn, nothing 0.13 (40%) 0.32/turn, nothing 0.13 (40%) 0.32/turn, nothing 0.13 (40%) 
+  operation            1.31/turn, nothing 0.00 (0%)  1.41/turn, nothing 0.01 (0%)  1.35/turn, nothing 0.00 (0%)  
+  runner's turn        0.08/turn, nothing 0.00 (0%)  0.09/turn, nothing 0.00 (0%)  0.09/turn, nothing 0.00 (0%)  
+  ability              0.02/turn, nothing 0.00 (0%)  0.02/turn, nothing 0.00 (0%)  0.02/turn, nothing 0.00 (0%)  
+  trash resource       0.04/turn, nothing 0.00 (0%)  0.04/turn, nothing 0.00 (0%)  0.04/turn, nothing 0.00 (0%)  
+  all but income ops   2.24/turn, nothing 0.27 (12%) 2.63/turn, nothing 0.24 (9%)  2.38/turn, nothing 0.26 (11%) 
+  all                  3.48/turn, nothing 0.27 (8%)  3.94/turn, nothing 0.24 (6%)  3.65/turn, nothing 0.26 (7%)  
+  top "bought nothing" in losses: install ice 0.13, rez asset/upgrade 0.09, advance 0.05
+  top "bought nothing" in wins: install ice 0.13, rez asset/upgrade 0.07, advance 0.03
+  outcomes (credits per Corp turn, share of the kind's credits, count): columns losses | wins | all
+  rez ice in a run, by outcome:
+    stopped this run                             0.41 (41%, n 2323)      0.49 (49%, n 1623)      0.44 (44%, n 3946)      
+    passed, nothing lost                         0.21 (21%, n 1316)      0.24 (24%, n 830)       0.22 (22%, n 2146)      
+    passed, agenda stolen                        0.21 (21%, n 1823)      0.10 (10%, n 508)       0.17 (17%, n 2331)      
+    passed, card trashed                         0.10 (10%, n 603)       0.09 (9%, n 325)        0.09 (9%, n 928)        
+    passed, run stopped later                    0.04 (4%, n 232)        0.05 (5%, n 157)        0.05 (5%, n 389)        
+    Runner jacked out after it                   0.03 (3%, n 145)        0.04 (3%, n 97)         0.03 (3%, n 242)        
+    run ended at it otherwise                    0.00 (0%, n 16)         0.00 (0%, n 15)         0.00 (0%, n 31)         
+  rez ice, by outcome:
+    nothing                                      0.00 (0%, n 99)         0.00 (0%, n 157)        0.00 (0%, n 256)        
+    taxed only, >= rez cost                      0.00 (0%, n 32)         0.00 (0%, n 27)         0.00 (0%, n 59)         
+    subs fired                                   0.00 (0%, n 54)         0.00 (0%, n 40)         0.00 (0%, n 94)         
+    stopped a run                                0.00 (0%, n 0)          0.00 (0%, n 2)          0.00 (0%, n 2)          
+    taxed only, < rez cost                       0.00 (0%, n 2)          0.00 (0%, n 0)          0.00 (0%, n 2)          
+  rez asset/upgrade, by outcome:
+    paid back                                    0.12 (38%, n 1322)      0.14 (47%, n 873)       0.13 (41%, n 2195)      
+    fired                                        0.11 (34%, n 3038)      0.09 (31%, n 1677)      0.10 (33%, n 4715)      
+    unfired                                      0.05 (17%, n 758)       0.04 (12%, n 311)       0.05 (15%, n 1069)      
+    trashed unfired                              0.04 (11%, n 820)       0.03 (11%, n 452)       0.03 (11%, n 1272)      
+  advance, by outcome:
+    scored                                       0.31 (79%, n 1860)      0.69 (90%, n 2248)      0.45 (85%, n 4108)      
+    non-agenda, fired                            0.02 (4%, n 233)        0.03 (3%, n 192)        0.02 (4%, n 425)        
+    stolen                                       0.02 (5%, n 302)        0.01 (2%, n 108)        0.02 (3%, n 410)        
+    non-agenda, never fired                      0.01 (3%, n 157)        0.01 (2%, n 101)        0.01 (2%, n 258)        
+    advanced ice, subs fired                     0.01 (2%, n 78)         0.01 (1%, n 39)         0.01 (1%, n 117)        
+    advanced ice, stopped a run                  0.01 (2%, n 67)         0.01 (1%, n 43)         0.01 (1%, n 110)        
+    still installed at end                       0.01 (2%, n 97)         0.00 (0%, n 35)         0.01 (1%, n 132)        
+    advanced ice, nothing                        0.01 (2%, n 59)         0.01 (1%, n 31)         0.01 (1%, n 90)         
+    advanced ice, taxed only, >= rez cost        0.00 (0%, n 5)          0.00 (0%, n 9)          0.00 (0%, n 14)         
+    advanced ice, taxed only, < rez cost         0.00 (0%, n 2)          0.00 (0%, n 7)          0.00 (0%, n 9)          
+    agenda trashed                               0.00 (0%, n 3)          0.00 (0%, n 2)          0.00 (0%, n 5)          
+  install ice, by outcome:
+    rezzed                                       0.19 (60%, n 6590)      0.19 (60%, n 3768)      0.19 (60%, n 10358)     
+    never rezzed                                 0.13 (40%, n 3546)      0.13 (40%, n 1797)      0.13 (40%, n 5343)      
+  operation, by outcome:
+    income                                       1.24 (95%, n 5723)      1.30 (92%, n 3377)      1.26 (94%, n 9100)      
+    other effect                                 0.07 (5%, n 919)        0.10 (7%, n 690)        0.08 (6%, n 1609)       
+    part refund                                  0.00 (0%, n 20)         0.00 (0%, n 3)          0.00 (0%, n 23)         
+    nothing observed                             0.00 (0%, n 4)          0.01 (0%, n 16)         0.00 (0%, n 20)         
+  rez ice (in a run or not), by the ice's life and the server's stake when rezzed:
+    stopped a run; stake                         0.41 (41%, n 2267)      0.48 (48%, n 1556)      0.44 (44%, n 3823)      
+    subs fired; stake                            0.24 (24%, n 1606)      0.21 (21%, n 769)       0.23 (23%, n 2375)      
+    subs fired; empty                            0.12 (12%, n 820)       0.13 (13%, n 522)       0.12 (12%, n 1342)      
+    taxed only, >= rez cost; stake               0.08 (8%, n 609)        0.04 (4%, n 196)        0.07 (7%, n 805)        
+    stopped a run; empty                         0.05 (5%, n 311)        0.06 (6%, n 197)        0.05 (5%, n 508)        
+    taxed only, < rez cost; stake                0.05 (5%, n 246)        0.03 (3%, n 77)         0.04 (4%, n 323)        
+    taxed only, >= rez cost; empty               0.03 (3%, n 269)        0.03 (3%, n 158)        0.03 (3%, n 427)        
+    taxed only, < rez cost; empty                0.02 (2%, n 83)         0.01 (1%, n 43)         0.02 (2%, n 126)        
+    nothing; stake                               0.00 (0%, n 184)        0.00 (0%, n 104)        0.00 (0%, n 288)        
+    nothing; empty                               0.00 (0%, n 250)        0.00 (0%, n 159)        0.00 (0%, n 409)        
+  install ice, by whether the server was ever run while it stood:
+    rezzed, server run                           0.19 (57%, n 6295)      0.18 (56%, n 3585)      0.18 (57%, n 9880)      
+    never rezzed, server never run               0.08 (24%, n 1978)      0.08 (26%, n 1095)      0.08 (25%, n 3073)      
+    never rezzed, server run                     0.05 (16%, n 1568)      0.05 (14%, n 702)       0.05 (16%, n 2270)      
+    rezzed, server never run                     0.01 (3%, n 295)        0.01 (3%, n 183)        0.01 (3%, n 478)        
+  operations by card (losses | wins: count, credits, bought nothing; outcomes over all)
+    Measured Response: 41, 205 cr, nothing 0 | 101, 505 cr, nothing 75; other effect 127, nothing observed 15
+    Touch-ups: 106, 212 cr, nothing 6 | 71, 142 cr, nothing 2; other effect 173, nothing observed 4
+    Neurospike: 2, 6 cr, nothing 3 | 2, 6 cr, nothing 0; other effect 3, nothing observed 1
+    Hedge Fund: 2219, 11095 cr, nothing 0 | 1262, 6310 cr, nothing 0; income 3481
+    Government Subsidy: 511, 5110 cr, nothing 0 | 361, 3610 cr, nothing 0; income 872
+    Petty Cash: 957, 2871 cr, nothing 0 | 573, 1719 cr, nothing 0; income 1530
+    Hansei Review: 487, 2435 cr, nothing 0 | 289, 1445 cr, nothing 0; income 776
+    Peer Review: 448, 1792 cr, nothing 0 | 277, 1108 cr, nothing 0; income 725
+    Public Trail: 88, 352 cr, nothing 0 | 28, 112 cr, nothing 0; other effect 93, part refund 23
+    Nanomanagement: 59, 236 cr, nothing 0 | 42, 168 cr, nothing 0; other effect 101
+    Seamless Launch: 206, 206 cr, nothing 0 | 181, 181 cr, nothing 0; other effect 387
+    Key Performance Indicators: 180, 180 cr, nothing 0 | 139, 139 cr, nothing 0; income 294, other effect 25
+    Top-Down Solutions: 32, 64 cr, nothing 0 | 22, 44 cr, nothing 0; other effect 54
+    Retribution: 34, 34 cr, nothing 0 | 21, 21 cr, nothing 0; other effect 55
+    Predictive Planogram: 1045, 0 cr, nothing 0 | 569, 0 cr, nothing 0; income 1281, other effect 333
+  assets/upgrades rezzed, by card (losses | wins: count, credits, bought nothing; outcomes over all)
+    Regolith Mining License: 1039, 1966 cr, nothing 468 | 582, 1111 cr, nothing 258; paid back 1082, trashed unfired 275, fired 153, unfired 111
+    Mahkota Langit Grid: 495, 990 cr, nothing 462 | 219, 438 cr, nothing 146; fired 408, unfired 241, trashed unfired 63, paid back 2
+    Manegarm Skunkworks: 464, 928 cr, nothing 204 | 215, 430 cr, nothing 102; fired 526, unfired 113, trashed unfired 40
+    Malapert Data Vault: 240, 240 cr, nothing 197 | 100, 100 cr, nothing 68; unfired 257, fired 71, trashed unfired 8, paid back 4
+    Mercia B4LL4RD: 308, 616 cr, nothing 216 | 93, 186 cr, nothing 44; fired 271, unfired 71, trashed unfired 59
+    Phật Gioan Baotixita: 93, 93 cr, nothing 93 | 82, 82 cr, nothing 82; trashed unfired 136, unfired 39
+    AMAZE Amusements: 65, 65 cr, nothing 63 | 28, 28 cr, nothing 28; unfired 64, trashed unfired 27, fired 2
+    Humanoid Resources: 35, 28 cr, nothing 5 | 19, 11 cr, nothing 0; paid back 49, trashed unfired 3, unfired 2
+    Idiosyncresis: 96, 87 cr, nothing 0 | 95, 94 cr, nothing 1; paid back 190, unfired 1
+    Otto Campaign: 250, 458 cr, nothing 0 | 155, 264 cr, nothing 0; paid back 331, fired 74
+    Nico Campaign: 193, 354 cr, nothing 0 | 158, 292 cr, nothing 0; paid back 315, fired 36
+    Anthill Excavation Contract: 61, 157 cr, nothing 0 | 69, 179 cr, nothing 0; paid back 120, fired 10
+    Public Access Plaza: 70, 63 cr, nothing 0 | 40, 33 cr, nothing 0; paid back 79, fired 31
+    Spin Doctor: 1875, 0 cr, nothing 0 | 1057, 0 cr, nothing 0; fired 2920, paid back 11, unfired 1
+    Mitra Aman: 115, 0 cr, nothing 0 | 71, 0 cr, nothing 0; trashed unfired 155, unfired 30, fired 1
+  advances, by card (losses | wins: count, credits, bought nothing; outcomes over all)
+    Send a Message: 357, 1103 cr, nothing 238 | 473, 1942 cr, nothing 47; scored 649, stolen 136, still installed at end 42, agenda trashed 3
+    Clearinghouse: 168, 271 cr, nothing 173 | 100, 165 cr, nothing 57; non-agenda, never fired 161, non-agenda, fired 107
+    Offworld Office: 419, 1228 cr, nothing 113 | 552, 1846 cr, nothing 44; scored 829, stolen 107, still installed at end 35
+    Urtica Cipher: 154, 206 cr, nothing 66 | 140, 187 cr, nothing 80; non-agenda, fired 205, non-agenda, never fired 89
+    Syailendra: 97, 191 cr, nothing 51 | 59, 119 cr, nothing 37; advanced ice, subs fired 106, advanced ice, nothing 44, advanced ice, taxed only, >= rez cost 4, advanced ice, stopped a run 2
+    Pharos: 114, 222 cr, nothing 62 | 70, 125 cr, nothing 20; advanced ice, stopped a run 108, advanced ice, nothing 46, advanced ice, subs fired 11, advanced ice, taxed only, >= rez cost 10, advanced ice, taxed only, < rez cost 9
+    Orbital Superiority: 201, 667 cr, nothing 46 | 176, 616 cr, nothing 31; scored 318, stolen 47, still installed at end 11, agenda trashed 1
+    Next Big Thing: 57, 177 cr, nothing 45 | 104, 464 cr, nothing 19; scored 121, stolen 36, still installed at end 4
+    Sericulture Expansion: 173, 464 cr, nothing 18 | 137, 358 cr, nothing 16; scored 279, still installed at end 19, stolen 12
+    Proprionegation: 73, 213 cr, nothing 23 | 75, 255 cr, nothing 5; scored 123, stolen 19, still installed at end 5, agenda trashed 1
+    Embedded Reporting: 176, 450 cr, nothing 9 | 143, 371 cr, nothing 2; scored 308, stolen 9, still installed at end 2
+    Project Ingatan: 171, 457 cr, nothing 10 | 113, 318 cr, nothing 0; scored 275, stolen 7, still installed at end 2
+    Off the Books: 115, 297 cr, nothing 7 | 145, 359 cr, nothing 3; scored 251, stolen 7, still installed at end 2
+    Tomorrowʼs Headline: 89, 225 cr, nothing 9 | 61, 170 cr, nothing 1; scored 140, stolen 7, still installed at end 3
+    Luminal Transubstantiation: 76, 177 cr, nothing 8 | 85, 237 cr, nothing 1; scored 153, stolen 5, still installed at end 3
+  Runner's-turn costs, paid abilities and resource trashes, by card (losses | wins: count, credits, bought nothing; outcomes over all)
+    Byte!: 269, 1076 cr, nothing 0 | 194, 776 cr, nothing 0; other effect 378, part refund 85
+    trash resource: 420, 840 cr, nothing 0 | 196, 392 cr, nothing 0; other effect 616
+    CONTINUE_RUN: 131, 369 cr, nothing 0 | 37, 112 cr, nothing 0; other effect 161, part refund 7
+    PT Untaian: Life's Building Blocks: 251, 251 cr, nothing 0 | 214, 214 cr, nothing 0; other effect 465
+    Anoetic Void: 56, 112 cr, nothing 0 | 21, 42 cr, nothing 0; other effect 77
+    PASS: 12, 32 cr, nothing 0 | 10, 28 cr, nothing 0; other effect 20, part refund 2
+    Plutus: 16, 25 cr, nothing 0 | 10, 13 cr, nothing 0; income 24, other effect 2
+    Humanoid Resources: 5, 17 cr, nothing 0 | 0, 0 cr, nothing 0; other effect 5
+DEAL FALLBACKS (Runner deals redone without its knowledge): 0 in 0 games
+Corp decks (win %):
+  Brick Stack: 50.8% of 130
+  Discretion Advised: 50.0% of 130
+  Advanced Yomi: 46.2% of 130
+  Peculiarity: 40.8% of 130
+  Glyph of Warding: 39.2% of 130
+  Pork Chops: 37.7% of 130
+  Not so subtle: 36.9% of 130
+  Fashion Lab: 34.6% of 130
+  Hidden Funds: 33.1% of 130
+  Fine Print: 33.1% of 130
+  Quick Returns: 31.5% of 130
+  Quick and Dirty: 30.0% of 130
+  Brutal Efficiency: 30.0% of 130
+  Hyper Velocity: 24.6% of 130
+  The Syndicate (starter): 23.8% of 130
+  Gimbatul: 23.8% of 130
+  Agency: 16.2% of 130
+Runner decks (win %):
+  Shootin’ ‘n’ Lootin’: 81.2% of 170
+  Dashing Mad: 75.3% of 170
+  Planning Ahead: 74.7% of 170
+  Tickets, please: 73.5% of 170
+  Stolen Goods: 67.6% of 170
+  The Catalyst (starter): 67.1% of 170
+  Flow and Ebb: 64.7% of 170
+  Sabbatical: 63.5% of 170
+  Prick Thyself: 61.8% of 170
+  Bowel Movements: 60.0% of 170
+  Party Hard: 57.1% of 170
+  Professional Opportunities: 57.1% of 170
+  Enthusiasm: 51.2% of 170
+Identities (per game: prompts taken/offered by step, abilities used, log lines naming it; win %):
+  corp AU Co.: The Gold Standard in Clones: 39.2% of 130; own turns 14.48; abilities 0.00; logs 1.72; prompts use 1.72/1.72, trash 1.72/1.72
+  corp BANGUN: When Disaster Strikes: 37.7% of 130; own turns 15.62; abilities 0.00; logs 0.00; agendas faceup 0.15
+  corp Haas-Bioroid: Precision Design: 40.0% of 260; own turns 13.30; abilities 0.00; logs 0.00; prompts archives 1.48/1.48
+  corp Jinteki: Restoring Humanity: 39.6% of 260; own turns 14.57; abilities 0.00; logs 0.00
+  corp LEO Construction: Labor Solutions: 16.2% of 130; own turns 12.32; abilities 1.18; logs 2.35; prompts trash 1.18/1.18
+  corp NBN: Reality Plus: 28.8% of 260; own turns 12.65; abilities 0.00; logs 0.00; prompts choice 4.24/4.24
+  corp Nebula Talent Management: Making Stars: 36.9% of 130; own turns 12.48; abilities 0.00; logs 15.01
+  corp Poétrï Luxury Brands: All the Rage: 34.6% of 130; own turns 10.65; abilities 0.00; logs 2.15; prompts pick 2.93/3.56, server 2.93/2.93
+  corp PT Untaian: Life's Building Blocks: 40.8% of 130; own turns 13.55; abilities 0.00; logs 3.58; prompts advance 3.58/4.08
+  corp Synapse Global: Faster than Thought: 23.8% of 130; own turns 13.88; abilities 0.78; logs 3.63; prompts pick 2.06/3.25, server 2.06/2.06
+  corp The Syndicate: Profit over Principle: 23.8% of 130; own turns 14.22; abilities 0.00; logs 0.00
+  corp The Zwicky Group: Invisible Hands: 31.5% of 130; own turns 11.82; abilities 0.00; logs 5.45; prompts draw 5.45/5.98
+  corp Weyland Consortium: Built to Last: 40.4% of 260; own turns 15.02; abilities 0.00; logs 0.00
+  runner Barry “Baz” Wong: Tri-Maf Veteran: 57.1% of 170; own turns 12.44; abilities 0.00; logs 0.00; prompts install 1.16/3.21
+  runner Dewi Subrotoputri: Pedagogical Dhalang: 51.2% of 170; own turns 13.99; abilities 0.00; logs 3.14; prompts flip 1.57/1.83
+  runner Magdalene Keino-Chemutai: Cryptarchitect: 63.5% of 170; own turns 13.76; abilities 0.00; logs 0.18; prompts install 0.79/1.45, host 0.15/0.15
+  runner MuslihaT: Multifarious Marketeer: 81.2% of 170; own turns 10.95; abilities 0.00; logs 5.79; prompts top 5.79/5.98
+  runner René “Loup” Arcemont: Party Animal: 58.5% of 340; own turns 13.98; abilities 0.00; logs 6.44
+  runner Ryō “Phoenix” Ōno: Out of the Ashes: 75.3% of 170; own turns 13.12; abilities 0.00; logs 5.76; prompts trash 2.80/2.80
+  runner Tāo Salonga: Telepresence Magician: 69.7% of 340; own turns 12.27; abilities 0.00; logs 0.89; prompts swap 0.89/3.22
+  runner The Catalyst: Convention Breaker: 67.1% of 170; own turns 11.80; abilities 0.00; logs 0.00
+  runner Topan: Ormas Leader: 61.8% of 170; own turns 14.51; abilities 6.09; logs 6.09; prompts install 6.09/6.09, host 1.32/1.32
+  runner Zahya Sadeghi: Versatile Smuggler: 70.6% of 340; own turns 12.06; abilities 0.00; logs 6.26; prompts gain 6.26/6.32
+BANGUN faceup agendas (by ice when installed: stolen / scored / still out / gone; games won by flatline, won):
+  no ice: 7; stolen 86%, scored 0%, out 0%, gone 14%; flatline wins 43%, wins 71%
+  1 ice: 2; stolen 0%, scored 100%, out 0%, gone 0%; flatline wins 50%, wins 50%
+  2+ ice: 10; stolen 40%, scored 60%, out 0%, gone 0%; flatline wins 30%, wins 60%
+  no ice, grip <= 2: 1; stolen 100%, scored 0%, out 0%, gone 0%; flatline wins 0%, wins 100%
+  no ice, tag punisher held: 2; stolen 100%, scored 0%, out 0%, gone 0%; flatline wins 50%, wins 50%
+
+=== Weak Corp deck: Agency ===
+ALARMS (per 100 games; dump a position: SEED=<deal> DUMP_TURN=<turn> DUMP_SIDE=<side> DUMP_FILE=x.json corp-losses.ts):
+  Corp stayed broke: 62.3 (81 in 67 games)
+    really: recovered 50, never recovered 31
+    most: Agency 81
+    deal 1817 Agency vs Planning Ahead, turn 11 corp: under 3 credits at 6 turn starts in a row from turn 10, 0 credits now; the game ended on turn 15 still under 3
+    deal 1818 Agency vs Planning Ahead, turn 6 corp: under 3 credits at 6 turn starts in a row from turn 5, 0 credits now; the game ended on turn 10 still under 3
+    deal 1823 Agency vs Bowel Movements, turn 13 corp: under 3 credits at 3 turn starts in a row from turn 12, back to 10 on turn 15
+  Corp went broke: 90.0 (117 in 82 games)
+    really: rez ice in a run 66, advance 20, rez asset/upgrade 15, operation/install 11, install ice 4, runner's turn 1
+    most: Agency 117
+    deal 1817 Agency vs Planning Ahead, turn 10 corp: 0 credits; since last turn spent: rez ice in a run 12, rez asset/upgrade 2; gained: click for credit 2; HQ operations: Seamless Launch (1); assets: none
+    deal 1818 Agency vs Planning Ahead, turn 5 corp: 2 credits; since last turn spent: advance 5; gained: nothing; HQ operations: none; assets: none
+    deal 1819 Agency vs Planning Ahead, turn 3 corp: 2 credits; since last turn spent: rez asset/upgrade 2; gained: nothing; HQ operations: none; assets: none
+  agenda stuck in HQ: 33.8 (44 in 31 games)
+    really: broke (under 3 credits) 21, empty iced remote ready 13, iced remotes taken 8, no iced remote 1, queued behind a scoring remote 1
+    most: Agency 44
+    deal 1823 Agency vs Bowel Movements, turn 4 corp: Offworld Office in HQ since turn 1; the Runner got into HQ 2 times; 5 credits
+    deal 1857 Agency vs Tickets, please, turn 8 corp: Project Ingatan in HQ since turn 5; the Runner got into HQ 2 times; 2 credits
+    deal 1867 Agency vs Shootin’ ‘n’ Lootin’, turn 8 corp: Project Ingatan in HQ since turn 4; the Runner got into HQ 2 times; 3 credits
+  fruitless runs: 6.2 (8 in 8 games)
+    most: Shootin’ ‘n’ Lootin’ 2, Flow and Ebb 2, Professional Opportunities 1
+    deal 1862 Agency vs Shootin’ ‘n’ Lootin’, turn 8 runner: 3 turns in a row into hq for nothing
+    deal 1867 Agency vs Shootin’ ‘n’ Lootin’, turn 8 runner: 3 turns in a row into hq for nothing
+    deal 1876 Agency vs Professional Opportunities, turn 4 runner: 3 turns in a row into hq for nothing
+  open target skipped: 0.8 (1 in 1 games)
+    really: agenda 1
+    most: The Catalyst (starter) 1
+    deal 1789 Agency vs The Catalyst (starter), turn 19 runner: remote-7: Send a Message (1 counters) behind 3 rezzed ice costing about 10.0, Runner had 15 credits
+TAGS: 1.5 payable tagged Corp turns per 100 games; a tag used on 100.0% of them (2 of 2 in 130 games)
+130 games: Corp 16.2%, Runner 83.8%
+How games end:
+  runner runner points: 109 (83.8%)
+  corp corp points: 20 (15.4%)
+  corp flatline: 1 (0.8%)
+Runner points in Corp losses, by server:
+  rd: 305 (37.0%)
+  hq: 272 (33.0%)
+  remote: 233 (28.3%)
+  archives: 14 (1.7%)
+Remote steals (101):
+  by ice on the server (rezzed/total):
+  1/1: 29 (28.7%)
+  0/1: 24 (23.8%)
+  0/0: 19 (18.8%)
+  2/2: 9 (8.9%)
+  1/2: 8 (7.9%)
+  1/3: 2 (2.0%)
+  3/3: 2 (2.0%)
+  1/4: 2 (2.0%)
+  2/3: 2 (2.0%)
+  0/2: 2 (2.0%)
+  2/5: 2 (2.0%)
+  unrezzed ice at remote steals: none 59 (58.4%), broke 31 (30.7%), declined 11 (10.9%); broke since: turn start 27, during turn 4
+    broke remote steals of agendas installed the Corp's last turn: 26 of 31
+  unrezzed ice at R&D steals: broke 36 (27.1%), declined 23 (17.3%), none 74 (55.6%); broke since: turn start 30, during turn 6
+  unrezzed ice at HQ steals: none 70 (59.3%), declined 17 (14.4%), broke 31 (26.3%); broke since: turn start 26, during turn 5
+  already scoreable when stolen: 2
+  advanced at least once: 33
+  Corp credits when stolen: avg 4.0
+HQ steals (118): avg 1.8 agendas in a 3.4-card HQ, ice avg 1.0 (0.4 rezzed)
+R&D steals (133): ice avg 1.0 (0.4 rezzed)
+Corp losses:
+  Corp score at loss: avg 1.8; at 5+: 6
+  game length: avg 11.9 turns (Corp wins 15.5)
+  board in Corp losses (avg per turn): 1.6 remotes, 1.1 with ice, 1.6 remote ice (best remote 1.1), HQ 0.9, R&D 1.0
+  board in Corp wins (avg per turn): 1.9 remotes, 1.4 with ice, 2.2 remote ice (best remote 1.6), HQ 1.0, R&D 1.0
+  remote steals by iced remotes at the time: 0: 5, 1: 31, 2: 40, 3: 17, 4: 6, 5: 2
+  turns with an agenda in HQ and none in a remote: avg 7.0 (Corp wins 7.1)
+  agendas still in HQ at the end: avg 0.7
+Runner runs: 2174; paid to break then failed: 56 (2.6%), 243 credits wasted
+  jacked out before rezzed ice: known at run start 0, rezzed during the run 0
+  stopped by ice: known at run start 0, rezzed during the run 56
+Corp money in Corp losses (per Corp turn):
+  spent 2.41/turn: rez ice in a run 1.00, rez asset/upgrade 0.74, advance 0.26, install ice 0.23, operation/install 0.14, runner's turn 0.04, other 0.00
+  gained 2.41/turn: operation/install 0.76, click for credit 0.69, turn start/assets 0.46, other 0.35, runner's turn 0.14
+  credits at end of turn 7.1; clicks for a credit 21.8%
+  credits at start of turn 6.0; turn starts under 3 credits 21.4%
+Corp money in Corp wins (per Corp turn):
+  spent 3.13/turn: rez ice in a run 1.23, advance 0.79, rez asset/upgrade 0.65, install ice 0.26, operation/install 0.19, runner's turn 0.01
+  gained 2.97/turn: turn start/assets 0.97, operation/install 0.84, click for credit 0.64, other 0.37, runner's turn 0.14
+  credits at end of turn 7.9; clicks for a credit 18.4%
+  credits at start of turn 6.6; turn starts under 3 credits 21.5%
+Assets/upgrades rezzed (in a run / on the Corp's turn, credits per game): Mercia B4LL4RD 0/181 2.78, Mahkota Langit Grid 0/136 2.09, Otto Campaign 0/135 1.97, Manegarm Skunkworks 116/0 1.78, Regolith Mining License 0/76 1.00, Spin Doctor 80/121 0.00
+  unrezzed ice approached that the Corp couldn't pay for: 564; affordable without asset/upgrade rezzes since its turn began: 88
+Traps installed and accessed: all 0/0 (0.0%); 
+Money assets (rezzed: credits paid out / rez cost each, Corp turns out, trashed in a run / emptied / still out at the end):
+  Otto Campaign: 135: paid 3.7 / cost 1.9, 0.8 turns, 3.7% / 74.1% / 22.2%
+  Regolith Mining License: 76: paid 7.5 / cost 1.7, 1.3 turns, 38.2% / 26.3% / 35.5%
+  trash risk per Runner turn: behind ice 1.8% of 341, bare 20.1% of 139
+Placement (steals from runs in Corp losses: 352):
+  Runner paid to get in: avg 0.8; nothing 241, 1-3 81, 4+ 30
+  ice that would have stopped them:
+  low-value server: 170 (48.3%)
+  none: 150 (42.6%)
+  hq: 32 (9.1%)
+    remote: none 46, hq 6, low-value server 49
+    rd: low-value server 68, none 52, hq 13
+    hq: low-value server 53, none 52, hq 13
+  broke steals where a rez on a low-value server in the last 2 turns would have paid for the ice: 15 of 98
+Runner's turn 1 (130 games): R&D bare 60.0%, HQ bare 58.5%, ice on remotes avg 0.3
+  with a bare central: 108; Corp held ice 75, ice it could rez 63; credits avg 6.1; HQ agendas avg 1.0
+Runner's turn 2 (130 games): R&D bare 40.0%, HQ bare 42.3%, ice on remotes avg 0.6
+  with a bare central: 81; Corp held ice 47, ice it could rez 28; credits avg 5.3; HQ agendas avg 1.0
+Rezzes in runs (all games): 472 (1672 credits); on low-value servers 153 (32.4%), 485 credits (29.0%)
+  most stolen agendas:
+  Offworld Office: 115 (32.1%)
+  Project Ingatan: 109 (30.4%)
+  Send a Message: 103 (28.8%)
+  Luminal Transubstantiation: 31 (8.7%)
+SPEND AUDIT (Corp credits spent per Corp turn, and the share that bought nothing; operations gross; see scripts/spend-audit.ts):
+  kind                 losses (109 games)            wins (21 games)               all (130 games)               
+  rez ice in a run     1.00/turn, nothing 0.00 (0%)  1.23/turn, nothing 0.00 (0%)  1.04/turn, nothing 0.00 (0%)  
+  rez ice              0.00/turn, nothing 0.00 (0%)  0.00/turn, nothing 0.00 (0%)  0.00/turn, nothing 0.00 (0%)  
+  rez asset/upgrade    0.80/turn, nothing 0.22 (28%) 0.69/turn, nothing 0.12 (18%) 0.78/turn, nothing 0.20 (26%) 
+  advance              0.26/turn, nothing 0.02 (9%)  0.79/turn, nothing 0.01 (2%)  0.36/turn, nothing 0.02 (6%)  
+  install ice          0.23/turn, nothing 0.11 (50%) 0.26/turn, nothing 0.09 (35%) 0.23/turn, nothing 0.11 (47%) 
+  operation            1.00/turn, nothing 0.00 (0%)  1.09/turn, nothing 0.00 (0%)  1.01/turn, nothing 0.00 (0%)  
+  runner's turn        0.02/turn, nothing 0.00 (0%)  0.00/turn, nothing 0.00 (0%)  0.02/turn, nothing 0.00 (0%)  
+  trash resource       0.00/turn, nothing 0.00 (0%)  0.00/turn, nothing 0.00 (0%)  0.00/turn, nothing 0.00 (0%)  
+  all but income ops   2.41/turn, nothing 0.36 (15%) 3.13/turn, nothing 0.23 (7%)  2.55/turn, nothing 0.34 (13%) 
+  all                  3.31/turn, nothing 0.36 (11%) 4.07/turn, nothing 0.23 (6%)  3.46/turn, nothing 0.34 (10%) 
+  top "bought nothing" in losses: rez asset/upgrade 0.22, install ice 0.11, advance 0.02
+  top "bought nothing" in wins: rez asset/upgrade 0.12, install ice 0.09, advance 0.01
+
+=== Weak Corp deck: The Syndicate (starter) ===
+ALARMS (per 100 games; dump a position: SEED=<deal> DUMP_TURN=<turn> DUMP_SIDE=<side> DUMP_FILE=x.json corp-losses.ts):
+  Corp stayed broke: 28.5 (37 in 32 games)
+    really: recovered 30, never recovered 7
+    most: The Syndicate (starter) 37
+    deal 1006 The Syndicate (starter) vs The Catalyst (starter), turn 8 corp: under 3 credits at 3 turn starts in a row from turn 7, 0 credits now; the game ended on turn 9 still under 3
+    deal 1041 The Syndicate (starter) vs Bowel Movements, turn 6 corp: under 3 credits at 3 turn starts in a row from turn 5, back to 4 on turn 8
+    deal 1042 The Syndicate (starter) vs Bowel Movements, turn 5 corp: under 3 credits at 6 turn starts in a row from turn 4, back to 4 on turn 10
+  Corp went broke: 50.0 (65 in 48 games)
+    really: rez ice in a run 39, advance 15, rez asset/upgrade 6, install ice 5
+    most: The Syndicate (starter) 65
+    deal 1001 The Syndicate (starter) vs The Catalyst (starter), turn 10 corp: 0 credits; since last turn spent: rez ice in a run 10, rez asset/upgrade 2; gained: other 6, runner's turn 1; HQ operations: Government Subsidy (10), Seamless Launch (1), Government Subsidy (10); assets: Regolith Mining License*
+    deal 1006 The Syndicate (starter) vs The Catalyst (starter), turn 7 corp: 1 credits; since last turn spent: rez asset/upgrade 2, advance 1; gained: nothing; HQ operations: Seamless Launch (1), Government Subsidy (10), Hedge Fund (5); assets: Regolith Mining License*
+    deal 1008 The Syndicate (starter) vs The Catalyst (starter), turn 4 corp: 0 credits; since last turn spent: rez ice in a run 5, advance 1; gained: nothing; HQ operations: Government Subsidy (10); assets: Regolith Mining License*
+  agenda stuck in HQ: 29.2 (38 in 23 games)
+    really: empty iced remote ready 26, queued behind a scoring remote 6, broke (under 3 credits) 3, iced remotes taken 3
+    most: The Syndicate (starter) 38
+    deal 1041 The Syndicate (starter) vs Bowel Movements, turn 8 corp: Send a Message in HQ since turn 1; the Runner got into HQ 2 times; 4 credits
+    deal 1045 The Syndicate (starter) vs Bowel Movements, turn 17 corp: Offworld Office in HQ since turn 1; the Runner got into HQ 2 times; 7 credits
+    deal 1047 The Syndicate (starter) vs Bowel Movements, turn 12 corp: Offworld Office in HQ since turn 1; the Runner got into HQ 2 times; 17 credits
+  fruitless runs: 8.5 (11 in 11 games)
+    most: Prick Thyself 2, Party Hard 2, Stolen Goods 2
+    deal 1002 The Syndicate (starter) vs The Catalyst (starter), turn 4 runner: 3 turns in a row into hq for nothing
+    deal 1046 The Syndicate (starter) vs Bowel Movements, turn 26 runner: 3 turns in a row into archives for nothing
+    deal 1053 The Syndicate (starter) vs Dashing Mad, turn 5 runner: 3 turns in a row into hq for nothing
+TAGS: 0.8 payable tagged Corp turns per 100 games; a tag used on 100.0% of them (1 of 1 in 130 games)
+130 games: Corp 23.8%, Runner 76.2%
+How games end:
+  runner runner points: 85 (65.4%)
+  corp corp points: 24 (18.5%)
+  runner corp decked: 14 (10.8%)
+  corp flatline: 7 (5.4%)
+Runner points in Corp losses, by server:
+  hq: 270 (37.8%)
+  rd: 266 (37.3%)
+  remote: 150 (21.0%)
+  archives: 28 (3.9%)
+Remote steals (68):
+  by ice on the server (rezzed/total):
+  0/0: 13 (19.1%)
+  1/1: 12 (17.6%)
+  2/2: 11 (16.2%)
+  3/3: 7 (10.3%)
+  0/1: 4 (5.9%)
+  4/4: 4 (5.9%)
+  2/3: 3 (4.4%)
+  5/5: 3 (4.4%)
+  2/4: 3 (4.4%)
+  3/4: 3 (4.4%)
+  1/2: 2 (2.9%)
+  3/5: 1 (1.5%)
+  2/5: 1 (1.5%)
+  3/7: 1 (1.5%)
+  unrezzed ice at remote steals: broke 5 (7.4%), none 50 (73.5%), declined 13 (19.1%); broke since: during turn 3, turn start 2
+    broke remote steals of agendas installed the Corp's last turn: 3 of 5
+  unrezzed ice at R&D steals: none 103 (81.1%), broke 8 (6.3%), declined 16 (12.6%); broke since: turn start 6, during turn 2
+  unrezzed ice at HQ steals: none 98 (78.4%), declined 24 (19.2%), broke 3 (2.4%); broke since: during turn 1, turn start 2
+  already scoreable when stolen: 0
+  advanced at least once: 25
+  Corp credits when stolen: avg 9.7
+HQ steals (125): avg 2.1 agendas in a 3.9-card HQ, ice avg 1.1 (0.9 rezzed)
+R&D steals (127): ice avg 1.0 (0.8 rezzed)
+Corp losses:
+  Corp score at loss: avg 2.4; at 5+: 17
+  game length: avg 14.3 turns (Corp wins 15.3)
+  board in Corp losses (avg per turn): 1.5 remotes, 1.4 with ice, 2.3 remote ice (best remote 1.7), HQ 1.1, R&D 1.1
+  board in Corp wins (avg per turn): 1.7 remotes, 1.3 with ice, 2.3 remote ice (best remote 1.8), HQ 1.1, R&D 1.2
+  remote steals by iced remotes at the time: 0: 1, 1: 16, 2: 29, 3: 19, 4: 3
+  turns with an agenda in HQ and none in a remote: avg 8.6 (Corp wins 6.8)
+  agendas still in HQ at the end: avg 1.1
+Runner runs: 1985; paid to break then failed: 28 (1.4%), 108 credits wasted
+  jacked out before rezzed ice: known at run start 1, rezzed during the run 0
+  stopped by ice: known at run start 0, rezzed during the run 27
+Corp money in Corp losses (per Corp turn):
+  spent 2.27/turn: rez ice in a run 1.04, install ice 0.43, rez asset/upgrade 0.37, advance 0.36, operation/install 0.05, runner's turn 0.02, other 0.00
+  gained 2.86/turn: operation/install 1.15, turn start/assets 0.47, other 0.47, click for credit 0.41, runner's turn 0.36
+  credits at end of turn 12.5; clicks for a credit 13.6%
+  credits at start of turn 11.2; turn starts under 3 credits 8.1%
+Corp money in Corp wins (per Corp turn):
+  spent 2.66/turn: rez ice in a run 0.87, advance 0.81, install ice 0.52, rez asset/upgrade 0.37, operation/install 0.09
+  gained 2.97/turn: operation/install 1.19, turn start/assets 0.79, other 0.42, runner's turn 0.31, click for credit 0.26
+  credits at end of turn 12.5; clicks for a credit 8.1%
+  credits at start of turn 11.4; turn starts under 3 credits 7.6%
+Assets/upgrades rezzed (in a run / on the Corp's turn, credits per game): Regolith Mining License 0/176 2.71, Nico Campaign 0/107 1.65, Manegarm Skunkworks 57/0 0.88
+  unrezzed ice approached that the Corp couldn't pay for: 88; affordable without asset/upgrade rezzes since its turn began: 3
+Traps installed and accessed: all 126/168 (75.0%); Urtica Cipher 126/168
+Money assets (rezzed: credits paid out / rez cost each, Corp turns out, trashed in a run / emptied / still out at the end):
+  Regolith Mining License: 175: paid 4.7 / cost 2.0, 2.2 turns, 42.9% / 12.6% / 44.6%
+  Nico Campaign: 107: paid 5.6 / cost 2.0, 0.8 turns, 8.4% / 81.3% / 10.3%
+  trash risk per Runner turn: behind ice 3.8% of 928, bare 31.2% of 157
+Placement (steals from runs in Corp losses: 320):
+  Runner paid to get in: avg 1.7; nothing 156, 1-3 106, 4+ 58
+  ice that would have stopped them:
+  low-value server: 144 (45.0%)
+  none: 135 (42.2%)
+  hq: 41 (12.8%)
+    remote: hq 8, low-value server 26, none 34
+    rd: low-value server 60, none 50, hq 17
+    hq: none 51, low-value server 58, hq 16
+  broke steals where a rez on a low-value server in the last 2 turns would have paid for the ice: 3 of 16
+Runner's turn 1 (130 games): R&D bare 55.4%, HQ bare 53.1%, ice on remotes avg 0.4
+  with a bare central: 100; Corp held ice 74, ice it could rez 66; credits avg 6.9; HQ agendas avg 1.1
+Runner's turn 2 (130 games): R&D bare 32.3%, HQ bare 40.8%, ice on remotes avg 0.7
+  with a bare central: 70; Corp held ice 46, ice it could rez 36; credits avg 7.3; HQ agendas avg 1.0
+Rezzes in runs (all games): 598 (1848 credits); on low-value servers 144 (24.1%), 403 credits (21.8%)
+  most stolen agendas:
+  Offworld Office: 143 (42.7%)
+  Send a Message: 112 (33.4%)
+  Superconducting Hub: 80 (23.9%)
+SPEND AUDIT (Corp credits spent per Corp turn, and the share that bought nothing; operations gross; see scripts/spend-audit.ts):
+  kind                 losses (99 games)             wins (31 games)               all (130 games)               
+  rez ice in a run     1.04/turn, nothing 0.01 (0%)  0.87/turn, nothing 0.01 (1%)  1.00/turn, nothing 0.01 (1%)  
+  rez ice              0.00/turn, nothing 0.00 (0%)  0.00/turn, nothing 0.00 (0%)  0.00/turn, nothing 0.00 (0%)  
+  rez asset/upgrade    0.37/turn, nothing 0.06 (17%) 0.37/turn, nothing 0.04 (10%) 0.37/turn, nothing 0.06 (15%) 
+  advance              0.36/turn, nothing 0.05 (13%) 0.81/turn, nothing 0.05 (6%)  0.47/turn, nothing 0.05 (10%) 
+  install ice          0.43/turn, nothing 0.17 (39%) 0.52/turn, nothing 0.29 (55%) 0.45/turn, nothing 0.20 (44%) 
+  operation            1.77/turn, nothing 0.00 (0%)  1.85/turn, nothing 0.00 (0%)  1.79/turn, nothing 0.00 (0%)  
+  runner's turn        0.02/turn, nothing 0.00 (0%)  0.00/turn, nothing 0.00 (0%)  0.02/turn, nothing 0.00 (0%)  
+  trash resource       0.00/turn, nothing 0.00 (0%)  0.00/turn, nothing 0.00 (0%)  0.00/turn, nothing 0.00 (0%)  
+  all but income ops   2.27/turn, nothing 0.28 (12%) 2.66/turn, nothing 0.38 (14%) 2.37/turn, nothing 0.31 (13%) 
+  all                  4.00/turn, nothing 0.28 (7%)  4.42/turn, nothing 0.38 (9%)  4.10/turn, nothing 0.31 (7%)  
+  top "bought nothing" in losses: install ice 0.17, rez asset/upgrade 0.06, advance 0.05
+  top "bought nothing" in wins: install ice 0.29, advance 0.05, rez asset/upgrade 0.04
+
+OPENING AUDIT (Phase 2 O1, scripts/opening-audit.ts): 2210 games
+First Corp turn of each (mean over games where it happened; share that never did by turn 6):
+  losses (1453): ice 1.2 (none by T6 0.6%), central first 70.6%; remote 1.4 (none by T6 0.6%); agenda install 4.7 (none by T6 32.7%); advance 5.6 (none by T6 47.1%); score 6.3 (none by T6 56.7%)
+  wins (757): ice 1.2 (none by T6 0.3%), central first 69.1%; remote 1.3 (none by T6 0.1%); agenda install 4.2 (none by T6 19.3%); advance 5.0 (none by T6 29.6%); score 5.9 (none by T6 41.1%)
+  all (2210): ice 1.2 (none by T6 0.5%), central first 70.1%; remote 1.4 (none by T6 0.4%); agenda install 4.5 (none by T6 28.1%); advance 5.4 (none by T6 41.1%); score 6.2 (none by T6 51.4%)
+Credits at the start of Corp turns 1-6 (mean):
+  losses: 5.0 / 6.3 / 6.8 / 7.7 / 8.2 / 8.7
+  wins: 5.0 / 6.7 / 7.1 / 7.9 / 8.5 / 9.0
+  all: 5.0 / 6.4 / 6.9 / 7.8 / 8.3 / 8.8
+Clicks on Corp turns 1-3 | 4-6, by kind:
+  losses T1-3 (13050 clicks): agenda: install 5.3%, agenda: advance 8.6%, asset 13.1%, upgrade 6.7%, ice: central 18.4%, ice: remote 8.0%, operation: money 10.7%, operation: other 3.6%, credit click 12.2%, draw 8.8%, advance: asset 0.8%, advance: ice 0.3%, ability 3.0%, trash resource 0.2%, purge 0.3%
+  losses T4-6 (12181 clicks): agenda: install 5.5%, agenda: advance 12.3%, asset 10.1%, upgrade 4.8%, ice: central 6.9%, ice: remote 9.4%, operation: money 7.2%, operation: other 3.2%, credit click 18.1%, draw 14.0%, advance: asset 1.2%, advance: ice 1.1%, ability 3.9%, trash resource 0.6%, purge 1.9%
+  wins T1-3 (6825 clicks): agenda: install 6.1%, agenda: advance 10.5%, asset 14.3%, upgrade 5.2%, ice: central 17.2%, ice: remote 8.8%, operation: money 11.5%, operation: other 3.3%, credit click 10.3%, draw 7.3%, advance: asset 1.2%, advance: ice 0.4%, ability 3.3%, trash resource 0.2%, purge 0.2%
+  wins T4-6 (6676 clicks): agenda: install 7.0%, agenda: advance 19.7%, asset 10.0%, upgrade 3.1%, ice: central 6.7%, ice: remote 9.0%, operation: money 7.7%, operation: other 3.3%, credit click 14.6%, draw 11.3%, advance: asset 1.5%, advance: ice 0.7%, ability 3.7%, trash resource 0.4%, purge 1.4%
+  all T1-3 (19875 clicks): agenda: install 5.6%, agenda: advance 9.2%, asset 13.5%, upgrade 6.2%, ice: central 18.0%, ice: remote 8.3%, operation: money 11.0%, operation: other 3.5%, credit click 11.5%, draw 8.3%, advance: asset 1.0%, advance: ice 0.3%, ability 3.1%, trash resource 0.2%, purge 0.3%
+  all T4-6 (18857 clicks): agenda: install 6.0%, agenda: advance 14.9%, asset 10.1%, upgrade 4.2%, ice: central 6.8%, ice: remote 9.2%, operation: money 7.4%, operation: other 3.2%, credit click 16.8%, draw 13.1%, advance: asset 1.3%, advance: ice 0.9%, ability 3.9%, trash resource 0.6%, purge 1.7%
+Agenda windows (a safe advance or agenda install was open; opening-audit.ts windowAt), all turns:
+  losses advance windows: 11951 (0.63 a Corp turn); agenda move taken 56.7%
+    instead (5171): asset 11.9%, upgrade 4.7%, ice: central 4.0%, ice: remote 14.1%, operation: money 8.3%, operation: other 10.0%, credit click 21.9%, draw 10.7%, advance: asset 1.2%, advance: ice 1.5%, ability 6.5%, rez asset 2.4%, rez upgrade 0.5%, trash resource 0.6%, purge 1.7%
+    of those: every agenda move ruled out by the one-step rules (-Infinity) 0.0%; open but ranked lower 100.0% (rule-score gap chosen - best agenda move: median 3.00); the planner chose other than the one-step top 33.8%
+    open-but-lower windows, chosen: asset 11.9%, upgrade 4.7%, ice: central 4.0%, ice: remote 14.1%, operation: money 8.3%, operation: other 10.0%, credit click 21.9%, draw 10.7%, advance: asset 1.2%, advance: ice 1.5%, ability 6.5%, rez asset 2.4%, rez upgrade 0.5%, trash resource 0.6%, purge 1.7%
+  losses install windows: 20750 (1.09 a Corp turn); agenda move taken 13.2%
+    instead (18015): asset 10.7%, upgrade 4.7%, ice: central 5.4%, ice: remote 10.5%, operation: money 8.7%, operation: other 3.3%, credit click 20.6%, draw 15.8%, advance: asset 1.5%, advance: ice 1.5%, ability 7.3%, rez asset 2.7%, rez upgrade 1.0%, trash resource 1.2%, purge 5.0%
+    of those: every agenda move ruled out by the one-step rules (-Infinity) 1.6%; open but ranked lower 98.4% (rule-score gap chosen - best agenda move: median 3.00); the planner chose other than the one-step top 35.0%
+    ruled-out windows by the agenda move that was ruled out:  100.0%
+    open-but-lower windows, chosen: asset 10.9%, upgrade 4.8%, ice: central 5.5%, ice: remote 9.3%, operation: money 8.9%, operation: other 3.3%, credit click 20.9%, draw 16.0%, advance: asset 1.5%, advance: ice 1.6%, ability 7.3%, rez asset 2.7%, rez upgrade 1.0%, trash resource 1.3%, purge 5.0%
+  losses: Corp turns with a window: 12013; with no agenda move in it 7099 (59.1%); their window clicks went on: asset 11.1%, upgrade 4.7%, ice: central 5.4%, ice: remote 9.3%, operation: money 8.4%, operation: other 3.5%, credit click 22.0%, draw 15.3%, advance: asset 1.6%, advance: ice 1.5%, ability 7.0%, rez asset 2.8%, rez upgrade 1.0%, trash resource 1.2%, purge 5.3%
+  wins advance windows: 12137 (1.04 a Corp turn); agenda move taken 70.1%
+    instead (3635): asset 13.6%, upgrade 4.0%, ice: central 3.1%, ice: remote 15.3%, operation: money 9.2%, operation: other 12.8%, credit click 19.9%, draw 8.8%, advance: asset 1.3%, advance: ice 1.4%, ability 7.0%, rez asset 1.8%, rez upgrade 0.3%, trash resource 0.9%, purge 0.6%
+    of those: every agenda move ruled out by the one-step rules (-Infinity) 0.0%; open but ranked lower 100.0% (rule-score gap chosen - best agenda move: median 3.00); the planner chose other than the one-step top 42.5%
+    open-but-lower windows, chosen: asset 13.6%, upgrade 4.0%, ice: central 3.1%, ice: remote 15.3%, operation: money 9.2%, operation: other 12.8%, credit click 19.9%, draw 8.8%, advance: asset 1.3%, advance: ice 1.4%, ability 7.0%, rez asset 1.8%, rez upgrade 0.3%, trash resource 0.9%, purge 0.6%
+  wins install windows: 9564 (0.82 a Corp turn); agenda move taken 25.0%
+    instead (7171): asset 13.4%, upgrade 4.1%, ice: central 5.8%, ice: remote 12.5%, operation: money 9.9%, operation: other 4.0%, credit click 15.3%, draw 14.5%, advance: asset 2.2%, advance: ice 1.5%, ability 8.7%, rez asset 2.8%, rez upgrade 0.7%, trash resource 0.9%, purge 3.6%
+    of those: every agenda move ruled out by the one-step rules (-Infinity) 3.6%; open but ranked lower 96.4% (rule-score gap chosen - best agenda move: median 3.00); the planner chose other than the one-step top 38.4%
+    ruled-out windows by the agenda move that was ruled out:  100.0%
+    open-but-lower windows, chosen: asset 13.9%, upgrade 4.3%, ice: central 6.1%, ice: remote 9.7%, operation: money 10.3%, operation: other 4.1%, credit click 15.7%, draw 15.0%, advance: asset 2.3%, advance: ice 1.6%, ability 8.9%, rez asset 2.9%, rez upgrade 0.8%, trash resource 1.0%, purge 3.7%
+  wins: Corp turns with a window: 7682; with no agenda move in it 2681 (34.9%); their window clicks went on: asset 14.1%, upgrade 4.1%, ice: central 5.6%, ice: remote 9.6%, operation: money 8.8%, operation: other 4.4%, credit click 18.5%, draw 14.3%, advance: asset 2.4%, advance: ice 1.7%, ability 8.0%, rez asset 2.9%, rez upgrade 0.8%, trash resource 0.8%, purge 4.0%
+  all advance windows: 24088 (0.79 a Corp turn); agenda move taken 63.4%
+    instead (8806): asset 12.6%, upgrade 4.4%, ice: central 3.6%, ice: remote 14.6%, operation: money 8.7%, operation: other 11.2%, credit click 21.0%, draw 9.9%, advance: asset 1.2%, advance: ice 1.5%, ability 6.7%, rez asset 2.2%, rez upgrade 0.4%, trash resource 0.7%, purge 1.2%
+    of those: every agenda move ruled out by the one-step rules (-Infinity) 0.0%; open but ranked lower 100.0% (rule-score gap chosen - best agenda move: median 3.00); the planner chose other than the one-step top 37.4%
+    open-but-lower windows, chosen: asset 12.6%, upgrade 4.4%, ice: central 3.6%, ice: remote 14.6%, operation: money 8.7%, operation: other 11.2%, credit click 21.0%, draw 9.9%, advance: asset 1.2%, advance: ice 1.5%, ability 6.7%, rez asset 2.2%, rez upgrade 0.4%, trash resource 0.7%, purge 1.2%
+  all install windows: 30314 (0.99 a Corp turn); agenda move taken 16.9%
+    instead (25186): asset 11.5%, upgrade 4.5%, ice: central 5.5%, ice: remote 11.1%, operation: money 9.1%, operation: other 3.5%, credit click 19.1%, draw 15.4%, advance: asset 1.7%, advance: ice 1.5%, ability 7.7%, rez asset 2.7%, rez upgrade 0.9%, trash resource 1.1%, purge 4.6%
+    of those: every agenda move ruled out by the one-step rules (-Infinity) 2.1%; open but ranked lower 97.9% (rule-score gap chosen - best agenda move: median 3.00); the planner chose other than the one-step top 36.0%
+    ruled-out windows by the agenda move that was ruled out:  100.0%
+    open-but-lower windows, chosen: asset 11.7%, upgrade 4.6%, ice: central 5.7%, ice: remote 9.4%, operation: money 9.3%, operation: other 3.6%, credit click 19.4%, draw 15.7%, advance: asset 1.7%, advance: ice 1.6%, ability 7.8%, rez asset 2.8%, rez upgrade 0.9%, trash resource 1.2%, purge 4.6%
+  all: Corp turns with a window: 19695; with no agenda move in it 9780 (49.7%); their window clicks went on: asset 11.9%, upgrade 4.6%, ice: central 5.5%, ice: remote 9.4%, operation: money 8.5%, operation: other 3.7%, credit click 21.0%, draw 15.0%, advance: asset 1.8%, advance: ice 1.6%, ability 7.3%, rez asset 2.8%, rez upgrade 0.9%, trash resource 1.1%, purge 4.9%
+Window supply: how each Corp turn opens (first main-phase decision; opening-audit.ts supplyAt):
+  losses T1-6 (8496 turns): no agenda in HQ 26.4%, no remote 25.3%, window: install 15.8%, window: advance 9.9%, bare remote holds an asset 6.9%, remote empty, no ice 6.3%, remote holds an asset 6.2%, ice not holdable 2.4%, installed agenda, unsafe 0.5%, iced remotes hold agendas 0.3%, other 0.0%
+    agenda in HQ, no window (4023): iced agenda-free remotes avg 0.21, those holding an asset avg 0.15, credits avg 7.3
+  losses all turns (18925 turns): window: install 32.9%, no agenda in HQ 23.9%, no remote 12.0%, window: advance 11.4%, remote holds an asset 8.2%, remote empty, no ice 4.1%, bare remote holds an asset 3.5%, ice not holdable 3.2%, installed agenda, unsafe 0.6%, iced remotes hold agendas 0.2%, other 0.0%
+    agenda in HQ, no window (5908): iced agenda-free remotes avg 0.50, those holding an asset avg 0.35, credits avg 7.9
+  losses: first window on Corp turn 5.0 (none at all 7.0%); by T3 32.3%
+    first window by T3 (470 games): T1-3 clicks: agenda: install 11.2%, agenda: advance 22.3%, asset 8.9%, upgrade 4.4%, ice: central 10.8%, ice: remote 13.0%, operation: money 6.6%, operation: other 3.2%, credit click 11.3%, draw 6.0%, advance: asset 0.3%, advance: ice 0.2%, ability 1.7%, trash resource 0.1%, purge 0.2%
+    first window T4+ or never (983 games): T1-3 clicks: agenda: install 2.5%, agenda: advance 1.9%, asset 15.1%, upgrade 7.8%, ice: central 22.1%, ice: remote 5.6%, operation: money 12.7%, operation: other 3.8%, credit click 12.6%, draw 10.1%, advance: asset 1.1%, advance: ice 0.3%, ability 3.6%, trash resource 0.2%, purge 0.4%
+  wins T1-6 (4514 turns): no agenda in HQ 26.4%, no remote 23.7%, window: install 15.6%, window: advance 13.9%, bare remote holds an asset 7.5%, remote holds an asset 6.3%, remote empty, no ice 4.1%, ice not holdable 1.5%, installed agenda, unsafe 1.0%, iced remotes hold agendas 0.2%
+    agenda in HQ, no window (1950): iced agenda-free remotes avg 0.21, those holding an asset avg 0.17, credits avg 7.7
+  wins all turns (11636 turns): window: install 28.5%, no agenda in HQ 26.3%, window: advance 20.7%, no remote 9.4%, remote holds an asset 6.7%, bare remote holds an asset 3.3%, ice not holdable 2.2%, remote empty, no ice 1.9%, installed agenda, unsafe 0.8%, iced remotes hold agendas 0.1%
+    agenda in HQ, no window (2749): iced agenda-free remotes avg 0.51, those holding an asset avg 0.38, credits avg 8.1
+  wins: first window on Corp turn 4.7 (none at all 1.6%); by T3 34.6%
+    first window by T3 (262 games): T1-3 clicks: agenda: install 11.4%, agenda: advance 25.4%, asset 9.0%, upgrade 4.2%, ice: central 10.7%, ice: remote 12.4%, operation: money 7.5%, operation: other 3.1%, credit click 8.1%, draw 5.4%, advance: asset 0.5%, advance: ice 0.3%, ability 1.6%, trash resource 0.1%, purge 0.2%
+    first window T4+ or never (495 games): T1-3 clicks: agenda: install 3.2%, agenda: advance 2.5%, asset 17.2%, upgrade 5.8%, ice: central 20.8%, ice: remote 6.8%, operation: money 13.7%, operation: other 3.5%, credit click 11.5%, draw 8.3%, advance: asset 1.6%, advance: ice 0.5%, ability 4.1%, trash resource 0.3%, purge 0.3%
+  all T1-6 (13010 turns): no agenda in HQ 26.4%, no remote 24.7%, window: install 15.7%, window: advance 11.3%, bare remote holds an asset 7.1%, remote holds an asset 6.2%, remote empty, no ice 5.5%, ice not holdable 2.1%, installed agenda, unsafe 0.7%, iced remotes hold agendas 0.2%, other 0.0%
+    agenda in HQ, no window (5973): iced agenda-free remotes avg 0.21, those holding an asset avg 0.16, credits avg 7.4
+  all all turns (30561 turns): window: install 31.3%, no agenda in HQ 24.8%, window: advance 14.9%, no remote 11.0%, remote holds an asset 7.6%, bare remote holds an asset 3.4%, remote empty, no ice 3.3%, ice not holdable 2.8%, installed agenda, unsafe 0.7%, iced remotes hold agendas 0.2%, other 0.0%
+    agenda in HQ, no window (8657): iced agenda-free remotes avg 0.50, those holding an asset avg 0.36, credits avg 8.0
+  all: first window on Corp turn 4.9 (none at all 5.1%); by T3 33.1%
+    first window by T3 (732 games): T1-3 clicks: agenda: install 11.3%, agenda: advance 23.4%, asset 8.9%, upgrade 4.3%, ice: central 10.7%, ice: remote 12.8%, operation: money 6.9%, operation: other 3.2%, credit click 10.2%, draw 5.8%, advance: asset 0.4%, advance: ice 0.2%, ability 1.7%, trash resource 0.1%, purge 0.2%
+    first window T4+ or never (1478 games): T1-3 clicks: agenda: install 2.7%, agenda: advance 2.1%, asset 15.8%, upgrade 7.1%, ice: central 21.6%, ice: remote 6.0%, operation: money 13.0%, operation: other 3.7%, credit click 12.2%, draw 9.5%, advance: asset 1.3%, advance: ice 0.4%, ability 3.8%, trash resource 0.2%, purge 0.4%
+
+CARD VALUE AUDIT (Phase 2 O3, scripts/opening-audit.ts): 43403 cards installed or played in 2210 games (worth = median evaluate delta of the move, score = median one-step rule score; Corp win % of games holding it)
+Overpriced (worth above realised credits), top 10 of 37 assets/upgrades/operations with 10+ copies:
+  Measured Response (operation, 142): worth 43.11 vs realised -6.25 = gap 49.36; paid 5.0 back 0.0 drew 0.0; score 10.00; win 71%
+  Nanomanagement (operation, 101): worth 7.71 vs realised -5.25 = gap 12.96; paid 4.0 back 0.0 drew 0.0; score 8.00; win 42%
+  Byte! (asset, 438): worth 9.18 vs realised -1.25 = gap 10.43; rezzed 0%, rez -, paid out 0.0, fired 0%; score 10.00; win 41%
+  Manegarm Skunkworks (upgrade, 1098): worth 5.53 vs realised -3.25 = gap 8.78; rezzed 57%, rez 2.0, paid out 0.0, fired 45%; score 11.00; win 32%
+  Urtica Cipher (asset, 774): worth 6.88 vs realised -1.25 = gap 8.13; rezzed 0%, rez -, paid out 0.0, fired 26%; score 8.00; win 46%
+  Clearinghouse (asset, 491): worth 4.70 vs realised -1.25 = gap 5.95; rezzed 36%, rez 0.0, paid out 0.0, fired 25%; score 9.00; win 42%
+  Humanoid Resources (asset, 275): worth 3.32 vs realised -1.25 = gap 4.57; rezzed 17%, rez 0.7, paid out 0.6, fired 16%; score 9.00; win 36%
+  Mahkota Langit Grid (upgrade, 743): worth 1.00 vs realised -3.25 = gap 4.25; rezzed 90%, rez 2.0, paid out 0.0, fired 52%; score 11.00; win 30%
+  Public Trail (operation, 116): worth -1.53 vs realised -5.25 = gap 3.72; paid 4.0 back 0.4 drew 0.9; score 7.00; win 24%
+  Anoetic Void (upgrade, 700): worth 2.31 vs realised -1.25 = gap 3.56; rezzed 70%, rez 0.0, paid out 0.0, fired 9%; score 10.00; win 38%
+Underpriced (realised credits above worth), top 10:
+  Peer Review (operation, 725): worth -8.22 vs realised 1.75 = gap -9.97; paid 4.0 back 7.0 drew 0.1; score 7.00; win 38%
+  Bigger Picture (operation, 144): worth -4.22 vs realised 3.75 = gap -7.97; paid 0.0 back 4.4 drew 0.0; score 11.00; win 38%
+  Retribution (operation, 55): worth -7.11 vs realised -2.25 = gap -4.86; paid 1.0 back 0.0 drew 0.0; score 9.00; win 38%
+  Predictive Planogram (operation, 1614): worth -2.85 vs realised 1.75 = gap -4.60; paid 0.0 back 2.4 drew 1.0; score 8.00; win 35%
+  Key Performance Indicators (operation, 319): worth -4.40 vs realised -0.25 = gap -4.15; paid 1.0 back 1.8 drew 0.4; score 6.00; win 44%
+  IP Enforcement (operation, 42): worth -5.18 vs realised -1.25 = gap -3.93; paid 0.0 back 0.0 drew 0.0; score 12.50; win 36%
+  Touch-ups (operation, 177): worth -6.88 vs realised -3.25 = gap -3.63; paid 2.0 back 0.0 drew 0.0; score 9.00; win 40%
+  Seamless Launch (operation, 387): worth -5.77 vs realised -2.25 = gap -3.52; paid 1.0 back 0.0 drew 0.0; score 9.00; win 47%
+  Government Subsidy (operation, 872): worth 0.96 vs realised 3.75 = gap -2.79; paid 10.0 back 15.0 drew 0.0; score 8.00; win 41%
+  Hansei Review (operation, 776): worth 2.29 vs realised 3.75 = gap -1.46; paid 5.0 back 10.0 drew 0.0; score 7.00; win 37%
+  (medians; realised = paid out - rez - 1.25 click, operations credits back - paid - the click; a card whose effect is not credits (draws, damage, ETR upgrades) reads low here: see its fired % / drew)
+Families (credit-priced):
+  family assets: 8806 copies, worth median 0.08 mean 0.84, realised median -1.25 mean -0.20, fired 61.4%
+  family upgrades: 3784 copies, worth median 1.46 mean 2.13, realised median -2.25 mean -2.22, fired 33.4%
+  family money operations: 9123 copies, worth median 0.70 mean -0.24, realised median 2.75 mean 2.27, fired 0.0%
+  family other operations: 1629 copies, worth median -3.25 mean -3.01, realised median -2.25 mean -2.74, fired 0.0%
+Ice (23, 10+ installs), by worth: worth | rezzed | runs ended, subs fired, credits taxed per install | did nothing | on a central
+  Scatter Field (367): 3.35 | 81% | 0.72, 1.67, 1.79 | 25% | 43%; score 6.00
+  Flyswatter (940): 3.13 | 80% | 0.64, 0.61, 1.51 | 22% | 42%; score 7.00
+  Whitespace (1326): 2.47 | 72% | 0.43, 1.50, 1.32 | 32% | 48%; score 7.00
+  N-Pot (363): 1.79 | 72% | 0.54, 0.84, 3.44 | 28% | 51%; score 7.00
+  Palisade (1156): 1.33 | 71% | 0.44, 0.41, 2.71 | 35% | 43%; score 7.00
+  Kessleroid (665): 1.28 | 74% | 0.54, 0.52, 2.46 | 29% | 48%; score 7.00
+  Ping (822): 1.04 | 77% | 0.46, 0.45, 1.75 | 25% | 44%; score 7.00
+  Pharos (469): 0.88 | 73% | 0.56, 0.72, 3.64 | 34% | 42%; score 7.00
+  Karunā (504): 0.85 | 62% | 0.15, 0.48, 1.95 | 51% | 47%; score 6.00
+  Lamplighter (358): 0.68 | 66% | 0.20, 1.74, 0.37 | 34% | 58%; score 7.00
+  Doomscroll (697): 0.60 | 68% | 0.05, 1.61, 1.19 | 34% | 59%; score 6.00
+  Syailendra (604): 0.52 | 65% | 0.03, 2.42, 0.82 | 39% | 55%; score 7.00
+  Semak-samun (892): 0.41 | 45% | 0.10, 0.41, 1.37 | 57% | 53%; score 6.00
+  Tithe (1664): 0.02 | 69% | 0.02, 1.83, 0.76 | 33% | 53%; score 7.00
+  Empiricist (349): -0.13 | 60% | 0.04, 0.91, 2.04 | 47% | 44%; score 5.00
+  Funhouse (400): -0.28 | 56% | 0.20, 0.95, 0.23 | 50% | 51%; score 6.00
+  Brân 1.0 (748): -0.50 | 62% | 0.28, 0.89, 1.92 | 47% | 52%; score 7.00
+  Biawak (108): -0.55 | 74% | 0.69, 1.85, 1.52 | 31% | 30%; score 7.00
+  Ballista (303): -0.70 | 70% | 0.38, 0.51, 1.85 | 37% | 48%; score 7.00
+  Ansel 1.0 (362): -0.79 | 66% | 0.10, 1.07, 1.73 | 47% | 47%; score 8.00
+  Diviner (317): -0.85 | 53% | 0.27, 0.50, 1.04 | 51% | 44%; score 6.00
+  Bumi 1.0 (613): -0.95 | 64% | 0.10, 0.71, 2.27 | 40% | 56%; score 7.00
+  Mycoweb (173): -1.35 | 61% | 0.24, 1.44, 2.23 | 54% | 42%; score 6.00
+Agendas (16): worth of the install | scored | stolen
+  Offworld Office (1239): -0.30 | 67% | 26%; score 6.00
+  Send a Message (1119): 4.51 | 56% | 34%; score 7.00
+  Orbital Superiority (480): 0.04 | 66% | 29%; score 6.00
+  Embedded Reporting (404): 2.38 | 72% | 22%; score 5.00
+  Sericulture Expansion (366): 2.34 | 75% | 16%; score 4.00
+  Off the Books (349): 2.78 | 69% | 24%; score 7.00
+  Project Ingatan (325): 2.34 | 78% | 19%; score 5.00
+  Next Big Thing (199): 4.90 | 58% | 33%; score 7.00
+  Above the Law (193): 2.34 | 69% | 26%; score 6.00
+  Luminal Transubstantiation (188): 2.34 | 77% | 19%; score 5.00
+  Proprionegation (183): -0.19 | 66% | 28%; score 5.00
+  Superconducting Hub (180): -4.76 | 74% | 22%; score 5.00
+  Tomorrowʼs Headline (176): 2.34 | 77% | 17%; score 5.00
+  Greenmail (168): 0.15 | 61% | 4%; score 5.00
+  Longevity Serum (164): 2.34 | 74% | 21%; score 5.00
+  Aggressive Trendsetting (128): -4.76 | 75% | 20%; score 5.00
+All assets/upgrades/operations (title, n, worth, realised, fired/drew):
+  Hedge Fund | operation | 3481 | 1.77 | 2.75 | drew 0.0
+  Spin Doctor | asset | 2754 | -0.08 | -1.25 | fired 99%
+  Regolith Mining License | asset | 1679 | -0.61 | -0.25 | fired 71%
+  Predictive Planogram | operation | 1614 | -2.85 | 1.75 | drew 1.0
+  Petty Cash | operation | 1530 | 0.67 | 0.75 | drew 0.1
+  Manegarm Skunkworks | upgrade | 1098 | 5.53 | -3.25 | fired 45%
+  Government Subsidy | operation | 872 | 0.96 | 3.75 | drew 0.0
+  Hansei Review | operation | 776 | 2.29 | 3.75 | drew 0.0
+  Urtica Cipher | asset | 774 | 6.88 | -1.25 | fired 26%
+  Mahkota Langit Grid | upgrade | 743 | 1.00 | -3.25 | fired 52%
+  Peer Review | operation | 725 | -8.22 | 1.75 | drew 0.1
+  Anoetic Void | upgrade | 700 | 2.31 | -1.25 | fired 9%
+  Otto Campaign | asset | 586 | -0.81 | -1.25 | fired 63%
+  Nico Campaign | asset | 578 | 0.06 | -1.25 | fired 53%
+  Clearinghouse | asset | 491 | 4.70 | -1.25 | fired 25%
+  Byte! | asset | 438 | 9.18 | -1.25 | fired 0%
+  Mercia B4LL4RD | upgrade | 405 | 0.12 | -3.25 | fired 62%
+  Seamless Launch | operation | 387 | -5.77 | -2.25 | drew 0.0
+  Anthill Excavation Contract | asset | 356 | -0.24 | -1.25 | fired 34%
+  AMAZE Amusements | upgrade | 326 | -1.83 | -1.25 | fired 1%
+  Key Performance Indicators | operation | 319 | -4.40 | -0.25 | drew 0.4
+  Malapert Data Vault | upgrade | 310 | -1.73 | -2.25 | fired 23%
+  Humanoid Resources | asset | 275 | 3.32 | -1.25 | fired 16%
+  Plutus | asset | 275 | -0.38 | -1.25 | fired 11%
+  Idiosyncresis | asset | 257 | -0.55 | 0.75 | fired 73%
+  Sprint | operation | 213 | 0.45 | -1.25 | drew 1.0
+  Mitra Aman | upgrade | 202 | 2.15 | -1.25 | fired 0%
+  Phật Gioan Baotixita | asset | 182 | -1.76 | -2.25 | fired 0%
+  Touch-ups | operation | 177 | -6.88 | -3.25 | drew 0.0
+  Public Access Plaza | asset | 161 | -0.70 | -1.25 | fired 66%
+  Bigger Picture | operation | 144 | -4.22 | 3.75 | drew 0.0
+  Measured Response | operation | 142 | 43.11 | -6.25 | drew 0.0
+  Public Trail | operation | 116 | -1.53 | -5.25 | drew 0.9
+  Nanomanagement | operation | 101 | 7.71 | -5.25 | drew 0.0
+  Retribution | operation | 55 | -7.11 | -2.25 | drew 0.0
+  Top-Down Solutions | operation | 54 | -3.54 | -3.25 | drew 0.1
+  IP Enforcement | operation | 42 | -5.18 | -1.25 | drew 0.0
+  Neurospike | operation | 4 | 467.39 | -4.25 | drew 0.0
