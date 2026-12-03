@@ -14,8 +14,8 @@ import { runLine } from '../src/ai/runner/runLine';
 import { inRunOptions, rezLine } from '../src/ai/runner/inRun';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { serverHold } from '../src/ai/corp/hold';
-import type { RunOptions } from '../src/ai/runs';
-import { answer, installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
+import { breachedServer, creditsAhead, runRestWorth, type RunOptions } from '../src/ai/runs';
+import { answer, giveCard, installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
 const BAKER = '36015';
@@ -137,6 +137,33 @@ describe('R-D 2c-2: the redirect is the walk\'s node', () => {
     expect(a.worth).toBeCloseTo(3.04, 2);
     const pick = createAgent('runner', 'normal').chooseAction(structuredClone(s));
     expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'rd' } });
+  });
+
+  // Commit 3 (red team S4): in the run, the server it breaches is breachedServer's (runs.ts: breachInstead, else the
+  // engine's runDestination, HQ while Maintenance Access's redirect is ahead), read by runRestWorth, accessCredits and
+  // creditsAhead's toll, so the in-run readers agree with the walk's planned destination
+  it('breachSeam: a Maintenance Access run on its Archives ice breaches HQ, and pays HQ\'s toll, not Archives\'', () => {
+    const maRun = (tollAt: string): GameState => {
+      let s = board(0, 3);
+      installIceForTest(s, GRUBBER, 'archives', false);
+      installCorpForTest(s, MANEGARM, tollAt, true);
+      s = executeAction(s, { type: 'PLAY_OPERATION_OR_EVENT', player: 'runner', cardInstanceId: giveCard(s, 'runner', MAINTENANCE_ACCESS) });
+      s = structuredClone(s);
+      s.activeRun!.phase = 'approach_ice';
+      s.activeRun!.icePosition = 0;
+      s.runner.clicks = 1; // Manegarm's [click][click] out of reach: its 5 credits are the toll
+      return s;
+    };
+    const s = maRun('hq');
+    expect(s.activeRun?.server).toBe('archives');
+    expect(breachedServer(s.activeRun!)).toBe('hq');
+    expect(creditsAhead(s)).toBe(5);
+    expect(creditsAhead(maRun('archives'))).toBe(0);
+    // The rest of the run is HQ's breach (three 3-point agendas), not Archives' (nothing in it)
+    const rest = inDecision(s, 'runner', () => runRestWorth(s));
+    const plain = structuredClone(s);
+    plain.activeRun!.runFlags = {};
+    expect(rest).toBeGreaterThan(inDecision(plain, 'runner', () => runRestWorth(plain)));
   });
 
   it("K1: the Corp's hold on a Baker board is the Corp's own walk (no redirect read): unchanged by 2c-2", () => {
