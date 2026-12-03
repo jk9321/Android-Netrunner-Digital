@@ -92,18 +92,6 @@ export function rankRunRows(state: GameState, asks: RunAsk[]): RunRow[] {
 }
 
 /**
- * Reader 6 (Tāo Salonga's swap, brief 4.3 reader 6): what the Runner pays to get into `server`, read from reader 1's line:
- * its spends on the end board without the breach (the money, the clicks, the damage, the tags, the counters, the cards
- * lost, the labels and the outside price: the line's worth less its breach). A best line that does not get in (a
- * jack-out, the run ended, refused) pays `stop`: today's per-ice cap (iceValues.ts iceStop) for each ice on the server.
- */
-export function entryCost(state: GameState, server: string, options: RunOptions, stop: number): number {
-  const a = runLine(state, server, options);
-  if (a.refused || !a.reaches || !a.parts) return stop * (state.corp.servers[server]?.ice.length ?? 0);
-  return Math.max(0, a.parts.breach - a.worth);
-}
-
-/**
  * CP1 fix round F3 (audit AI-W2-OUTCOME-HOSTED-FREE; ruling 2026-11-30 10:22Z): the credits the line spent from cards come
  * off the cards that held them. R-146 (ruling 15:10Z): which cards, and in which order, is cardCredits.ts cardTakes' (the
  * engine's order, the one the walk's money part prices), so the board the leaf prices and the worth's card part agree card

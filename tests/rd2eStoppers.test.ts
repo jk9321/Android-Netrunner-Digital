@@ -12,14 +12,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
-import { type GameAction, type GameState, cardDef, getCardScript } from '../src/core';
+import { type GameAction, type GameState, cardDef, createCardInstance, getCardScript } from '../src/core';
 import { CARDS } from '../src/ai/cards';
 import { runLine } from '../src/ai/runner/runLine';
 import { runOutcome } from '../src/ai/runner/read';
 import { modelRezParts } from '../src/ai/rezModel';
 import { accessFires, serverValue, type RunnerMemory } from '../src/ai/runs';
 import { serverStoppers } from '../src/ai/walk/stoppers';
-import { installCorpForTest } from './helpers';
+import { taoSwap } from '../src/ai/cards/systemGateway';
+import { tuning } from '../src/ai/synergy';
+import { asSide } from '../src/ai/pricing';
+import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
 type Board = { state: GameState; memory?: [string, unknown][] };
@@ -181,5 +184,45 @@ describe('a failed run no longer zeroes the server (red team S2, RULE-REPLACE-DO
     expect(fresh).toBeGreaterThan(0);
     expect(after).toBe(fresh);
     expect(accessFires.failed).toBeGreaterThan(0);
+  });
+});
+
+describe("Tāo Salonga's swap reads each server's worth from the walk (red team S4, the Corp coordinator's ruling 2026-12-03)", () => {
+  const BUZZSAW = '30005', CLEAVER = '30006', ANSEL = '30038', OFFWORLD = '30067', PALISADE = '30072', TITHE = '30073';
+
+  it('moves Ansel 1.0 off the agenda remote to HQ (the board of the deleted taoFloor pin: its off answer)', () => {
+    // Three iced servers (CP2 audit TEST-DEBT-PIN-TAOFLOOR's board): an agenda remote behind Ansel 1.0, Archives (empty)
+    // behind Palisade, HQ behind Tithe; the Runner with Buzzsaw and Cleaver, 9 credits. The 0.3 floor (deleted with the
+    // weight) moved Ansel to Archives; by the walk the swap opens the remote and keeps HQ open, so Tithe goes to the remote
+    const s = newGame();
+    s.id = 'tao-walk-pin'; // its own game id: the per-game value caches start from this board in any test order
+    startRunnerTurn(s);
+    s.runner.credits = 9;
+    installProgramForTest(s, BUZZSAW);
+    installProgramForTest(s, CLEAVER);
+    installCorpForTest(s, OFFWORLD, 'remote-1');
+    const remote = installIceForTest(s, ANSEL, 'remote-1', true);
+    installIceForTest(s, PALISADE, 'archives', true);
+    const hq = installIceForTest(s, TITHE, 'hq', true);
+    expect(taoSwap(structuredClone(s))).toEqual([hq, remote]);
+  });
+
+  it('R-206: a trap server is worth 0, not its negative worth, so making it harder is no gain', () => {
+    // centralTraps.test.ts R-181 S2's board: Angelique rezzed in HQ's root at grip 1, the Corp able to pay her 2: HQ is
+    // worth less than nothing to run. Archives behind Tithe, HQ behind Palisade: the swap that puts Tithe on HQ would
+    // read as a gain at HQ's negative worth; at 0 it gains nothing, and Archives (empty) nothing either
+    const s = newGame();
+    s.id = 'r206-tao-trap-walk';
+    startRunnerTurn(s);
+    s.runner.grip = [createCardInstance(s, '30063')];
+    s.corp.credits = 6;
+    const a = createCardInstance(s, '34063');
+    a.isRezzed = true;
+    a.faceUp = true;
+    s.corp.servers.hq.root.push(a);
+    installIceForTest(s, PALISADE, 'hq', true);
+    installIceForTest(s, TITHE, 'archives', true);
+    expect(asSide('runner', () => serverValue(structuredClone(s), 'hq', 0, undefined, tuning.wary))).toBeLessThan(0);
+    expect(asSide('runner', () => taoSwap(structuredClone(s)))).toEqual([]);
   });
 });

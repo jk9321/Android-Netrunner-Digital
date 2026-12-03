@@ -6,13 +6,12 @@ import { PAYOUT_RISK } from '../payoutRisk';
 import { counterWorth, PAID_OUT, paidOneATurn, paidOut, trojanHostWorth } from '../counterValues';
 import { cardRate, CLICK, payoutClick, payoutSlide, RATES } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
-import { bestBreakPlan, planCost, RunnerMemory, serverValue } from '../runs';
-import { iceStop } from '../iceValues';
+import { bestBreakPlan, planCost, RunnerMemory } from '../runs';
 import { tuning } from '../synergy';
 import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, runSuccess, VIRUS_WAIT, virusWait } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
-import { plan, pricing } from '../pricing';
+import { pricing } from '../pricing';
 import { runnerPorts } from '../runnerPorts';
 import { corpKnowsRd } from '../oracle';
 
@@ -50,40 +49,22 @@ function leechVirus(state: GameState): number {
 const rootRd = new WeakMap<GameState, Set<string>>();
 const rdIdsAt = (root: GameState) => rootRd.get(root) ?? rootRd.set(root, new Set(root.corp.rd.map(c => c.instanceId))).get(root)!;
 /**
- * Tāo Salonga: the swap of 2 installed ice that most lowers what the
- * Runner pays to get into servers, weighted by what each server is worth
- * running (the same values its run choices use: an agenda remote, then HQ
- * and R&D). None if no swap saves at least about a credit on a key server.
+ * Tāo Salonga: the swap of 2 installed ice (on two servers) that most raises what the Runner's runs on those two servers
+ * are worth, read from reader 1's line (runnerPorts.runWorth, the walk: the server's reach and its breach together),
+ * asked as a run on a fresh turn (the Runner's clicks for a turn, no run under way: the swap is for later runs). Each
+ * server's worth is at least 0 (R-206, R-D 3a: the Runner need not run it), so a trap server made harder is no gain and a
+ * server the walk cannot get into counts 0 until a swap opens it. None if no swap gains at least 2. Rare (Tāo's own
+ * trigger), so no bound. R-D 2e (S4, the Corp coordinator's ruling 2026-12-03): this replaced a weight (serverValue,
+ * floored at 0.3) times what the line paid to get in (the per-ice cap where it does not get in), which priced a server
+ * the walk could not reach at its whole breach worth.
  */
 export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
   const servers = Object.values(state.corp.servers).filter(s => s.ice.length > 0);
   const placed = servers.flatMap(s => s.ice.map(ice => ({ ice, server: s.id })));
-  return taoWalkSwap(state, placed, taoWeights(state, memory), memory);
-}
-
-/**
- * Each iced server's weight in Tāo's swap: its run worth (serverValue). A server's worth to the Runner is at least 0, since
- * it need not run it (R-206, R-D 3a): the 0 floor is a fact, so a trap server (negative worth, R-181) never makes a swap
- * that hardens it read as a gain; only the 0.3 above it is a learned-round debt (L-48; off: the 0 floor).
- */
-export function taoWeights(state: GameState, memory?: RunnerMemory): Map<string, number> {
-  const floor = plan().runnerDebts.taoFloor ? 0.3 : 0;
-  return new Map(Object.values(state.corp.servers).filter(s => s.ice.length > 0).map(s => [s.id, Math.max(floor, serverValue(state, s.id, 0, memory, tuning.wary))]));
-}
-
-/**
- * R-C1 W2 reader 6: the swap read from reader 1's line (runnerPorts.entryCost), what the Runner pays to get into each of
- * the two servers before and after the swap, weighted as above; asked as a run on a fresh turn (the Runner's clicks for
- * a turn, no run under way: the swap is for later runs). Rare (Tāo's own trigger), so no bound. Untangle U1c commit 2:
- * the fenced path's fallback (each ice's own iceCost) is gone with it.
- */
-function taoWalkSwap(state: GameState, placed: { ice: CardInstance; server: string }[], weight: Map<string, number>, memory?: RunnerMemory): string[] {
-  const fresh = (s: GameState): GameState => ({ ...s, activeRun: null, pendingPrompts: [], runner: { ...s.runner, clicks: Math.max(s.runner.clicks, s.runner.maxClicks) } });
+  const board: GameState = { ...state, activeRun: null, pendingPrompts: [], runner: { ...state.runner, clicks: Math.max(state.runner.clicks, state.runner.maxClicks) } };
   const options = { memory, wary: tuning.wary };
-  const stop = iceStop(state);
-  const board = fresh(state);
-  const before = new Map<string, number>();
-  for (const id of weight.keys()) before.set(id, runnerPorts.entryCost(board, id, options, stop));
+  const worth = (s: GameState, id: string) => Math.max(0, runnerPorts.runWorth(s, id, options));
+  const before = new Map(servers.map(s => [s.id, worth(board, s.id)]));
   let best: { ids: string[]; gain: number } | null = null;
   for (let i = 0; i < placed.length; i++) {
     for (let j = i + 1; j < placed.length; j++) {
@@ -94,7 +75,7 @@ function taoWalkSwap(state: GameState, placed: { ice: CardInstance; server: stri
       const sv = board.corp.servers;
       const swapped: GameState = { ...board, corp: { ...board.corp, servers: { ...sv, [a.server]: { ...sv[a.server], ice: swap(sv[a.server].ice) }, [b.server]: { ...sv[b.server], ice: swap(sv[b.server].ice) } } } };
       let gain = 0;
-      for (const id of [a.server, b.server]) gain += weight.get(id)! * (before.get(id)! - runnerPorts.entryCost(swapped, id, options, stop));
+      for (const id of [a.server, b.server]) gain += worth(swapped, id) - before.get(id)!;
       if (!best || gain > best.gain) best = { ids: [a.ice.instanceId, b.ice.instanceId], gain };
     }
   }
