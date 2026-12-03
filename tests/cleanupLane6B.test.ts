@@ -17,7 +17,11 @@ import { GameRunner } from '../src/ai/playout';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, executeAction, findCardAnywhere, getCardDefinition, isLegalAction } from '../src/core';
 import { scoreAnswer, scoreOutcome, simulate, withChainWork } from '../src/ai/prompts';
 import { inDecision } from '../src/ai/handValues';
-import { newGame } from './helpers';
+import { giveCard, installCorpForTest, installIceForTest, newGame } from './helpers';
+import { serverHold } from '../src/ai/corp/hold';
+import { scoringShort } from '../src/ai/corp/placement';
+import { lineKeep } from '../src/ai/corp/rezMoney';
+import { asSide } from '../src/ai/pricing';
 import { countedRez, decideRez, matchPointRez } from '../src/ai/corp/rez';
 import { reachablePoints, runLoss, stakeServer } from '../src/ai/corp/pools';
 import { modelRezParts, rezEndBoard } from '../src/ai/rezModel';
@@ -259,5 +263,43 @@ describe('F179: a discard answer names its cards', () => {
     expect(best.startsWith('Hedge Fund')).toBe(true);
     const pick = (createAgent('corp', 'normal') as unknown as { chooseAction: (s: GameState) => GameAction }).chooseAction(structuredClone(s));
     expect(pick.type === 'RESOLVE_PROMPT' && pick.choice.kind === 'discard' && getCardDefinition(findCardAnywhere(s, pick.choice.cardInstanceIds[0])!.cardCode)!.title).toBe('Hedge Fund');
+  });
+});
+
+describe('item 2 (F178): serverHold reads a corpCredits below 0 as 0', () => {
+  const inCorp = <T>(s: GameState, f: () => T): T => asSide('corp', () => inDecision(s, 'corp', () => f()));
+  const PALISADE = '30072';
+  const OFFWORLD = '30067';
+  /** remote-1: two Palisades (rezzed or not) and Offworld Office in its root; R&D: an unrezzed Palisade (the line's keep);
+   * an agenda in HQ; the Runner with no program and no credits; the Corp on `credits` and 1 click. */
+  function shortBoard(rezzed: boolean, credits: number): GameState {
+    const s = newGame(3);
+    s.corp.hq = [];
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    s.runner.credits = 0;
+    s.turnNumber = 7;
+    installIceForTest(s, PALISADE, 'remote-1', rezzed);
+    installIceForTest(s, PALISADE, 'remote-1', rezzed);
+    installCorpForTest(s, OFFWORLD, 'remote-1');
+    installIceForTest(s, PALISADE, 'rd', false);
+    giveCard(s, 'corp', OFFWORLD);
+    s.corp.credits = credits;
+    s.corp.clicks = 1;
+    return s;
+  }
+
+  it('pin 1: two rezzed ice that hold by the count, the Corp below its floor: scoringShort is null', () => {
+    const s = shortBoard(true, 0);
+    const floor = inCorp(s, () => lineKeep(s, s.corp.hq.filter(c => cardDef(c).type_code === 'agenda'), 'remote-1'));
+    expect(floor).toBeGreaterThan(0);
+    // The money scoringShort asks with is below 0, and the rezzed remote holds with nothing to rez
+    expect(inCorp(s, () => serverHold(s, 'remote-1', { when: 'runnerTurn', corpCredits: -floor }))).toMatchObject({ holds: true, rezCost: 0 });
+    expect(inCorp(s, () => serverHold(s, 'remote-1', { when: 'runnerTurn', corpCredits: 0 })).holds).toBe(true);
+    expect(inCorp(s, () => scoringShort(s))).toBe(null);
+  });
+  it('pin 2: the same with the ice unrezzed and no money: scoringShort returns the remote, as before', () => {
+    const s = shortBoard(false, 0);
+    expect(inCorp(s, () => serverHold(s, 'remote-1', { when: 'runnerTurn', corpCredits: -3 })).holds).toBe(false);
+    expect(inCorp(s, () => scoringShort(s)?.id)).toBe('remote-1');
   });
 });

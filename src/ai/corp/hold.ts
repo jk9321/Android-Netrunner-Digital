@@ -111,6 +111,10 @@ export function runnerMoney(s: GameState): number {
 
 /** Does the server hold, and by how much (see the file comment)? */
 export function serverHold(state: GameState, server: string, opts: HoldOptions): Hold {
+  // F178 (cleanup lane 6 brief B item 2): a Corp below its line's floor has nothing more to rez, not less than nothing;
+  // its callers' corpCredits (placement.ts scoringShort, reservedForAgenda) go below 0 there, which read every holding
+  // rez, even none, as unaffordable
+  if (opts.corpCredits !== undefined && opts.corpCredits < 0) opts = { ...opts, corpCredits: 0 };
   if (opts.when === 'thisRun') return walkThisRun(state, server, opts);
   if (opts.when === 'restOfTurn') {
     const board = afterRun(state);
