@@ -3,7 +3,7 @@ import { runEventOptions, simulate, walkStepTerms } from '../prompts';
 import { runRestWorth, type RunOptions, type RunnerMemory } from '../runs';
 import { CARDS } from '../cards';
 import { runLine } from './runLine';
-import { gatherRun } from './walkView';
+import { beginCard, gatherRun } from './walkView';
 import { asSide } from '../pricing';
 import type { RezLine } from '../runnerPorts';
 import { damageMark, outsidePrice } from './walkWorth';
@@ -118,9 +118,18 @@ export function walkPromptStep(state: GameState, memory: RunnerMemory | undefine
   const prompt = activePrompt(state);
   if (!run || !prompt || prompt.side !== 'runner' || run.breached || run.isSuccessful || run.phase === 'access') return undefined;
   const legal = getLegalActions(state, 'runner');
-  const a = runLine(state, run.server, inRunOptions(state, memory, wary));
-  const last = holder?.last?.key === runKey(state) ? holder.last : undefined;
-  const at = !a.refused ? { line: a.line, rig: a.rig, plans: a.plans } : last?.at;
+  const key = runKey(state);
+  let last = holder?.last?.key === key ? holder.last : undefined;
+  // R-174 (R-D 3a c3): at a run-begin prompt (beginCard) the line held as the run was picked answers (INITIATE_RUN's
+  // runs, as before); a run a card began has none held, so the walk is asked there from the run's start (the `begin`
+  // entry, live) and its line held for the run's later prompts
+  const begin = !!beginCard(state);
+  let at: LineAt | undefined = begin ? last?.at : undefined;
+  if (!at) {
+    const a = runLine(state, run.server, inRunOptions(state, memory, wary));
+    at = !a.refused ? { line: a.line, rig: a.rig, plans: a.plans } : last?.at;
+    if (begin && !a.refused && holder) holder.last = last = { key, at: at! };
+  }
   if (!at) return undefined;
   const t = translate(state, legal, at);
   if (!t?.step) return undefined;

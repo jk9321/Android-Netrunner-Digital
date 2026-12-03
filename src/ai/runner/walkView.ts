@@ -29,8 +29,9 @@ import { corpCanRez } from './walkWorth';
 import type { SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkIce, WalkState } from '../walk/traversal';
 
 /** Where the question starts: the run's start (planning, 6.9.1), or the live run's position (S6): at an ice, in a Movement
- * Phase, or at the server with its approach under way (6.9.4e-g, past the jack-out window: no jack-out, F2). */
-export type Entry = { kind: 'start' } | { kind: 'ice'; pos: number } | { kind: 'movement'; pos: number; after: string } | { kind: 'server'; pos: -1 };
+ * Phase, or at the server with its approach under way (6.9.4e-g, past the jack-out window: no jack-out, F2); or a run
+ * begun, at its run-begin prompt (R-174, R-D 3a c3: `begin`, the live run walked from its start, its click paid). */
+export type Entry = { kind: 'start' } | { kind: 'begin' } | { kind: 'ice'; pos: number } | { kind: 'movement'; pos: number; after: string } | { kind: 'server'; pos: -1 };
 
 /** Why the question is not asked of a board (the count names each). */
 export type Refusal = 'midResolution' | 'prompt' | 'otherServer' | 'past' | 'over';
@@ -93,15 +94,14 @@ function oddCost(state: GameState): number | undefined {
 }
 
 /**
- * A planned run's first-ice uses (the run event's or Alarm Clock's, RunOptions bypassFirst and alarmClock), as the walk
- * reads them on a run under way (runFirstIceUses), from the entries that declare them: the board with a run of that event
- * and that run effect, read by the same function.
+ * A planned run's first-ice uses (the run event's, RunOptions bypassFirst), as the walk reads them on a run under way
+ * (runFirstIceUses), from the entry that declares them: the board with a run of that event, read by the same function.
+ * Alarm Clock's run is never planned (R-D 3a c4: its ask is priced on the run as it begins, live).
  */
 function plannedFirstIce(state: GameState, server: string, options: RunOptions): WalkBoard['firstIce'] {
-  if (!options.bypassFirst && !options.alarmClock) return undefined;
-  const event = options.bypassFirst ? Object.entries(CARDS).find(([, e]) => e.runFacts?.firstIce?.option === 'bypassFirst')?.[0] : undefined;
-  const clock = options.alarmClock ? [...state.runner.rig.hardware, ...state.runner.rig.programs, ...state.runner.rig.resources].find(c => CARDS[c.cardCode]?.runFacts?.firstIce?.option === 'alarmClock') : undefined;
-  const run = { server, eventCode: event ?? null, runEffects: clock ? [{ instanceId: clock.instanceId }] : [] } as unknown as NonNullable<GameState['activeRun']>;
+  if (!options.bypassFirst) return undefined;
+  const event = Object.entries(CARDS).find(([, e]) => e.runFacts?.firstIce?.option === 'bypassFirst')?.[0];
+  const run = { server, eventCode: event ?? null, runEffects: [] } as unknown as NonNullable<GameState['activeRun']>;
   let uses = runFirstIceUses({ ...state, activeRun: run });
   // S-Dobrado's bypass falls on the first ice encountered, and only rezzed ice is encountered (6.9.2b-c, 6.5.8a). The
   // walk passes an unknown unrezzed ice unread, so with the outermost ice unknown and the rest walked (rezzed, or known:
@@ -127,6 +127,7 @@ function standing(state: GameState, server: string): Entry | Refusal {
   const run = state.activeRun;
   if (!run) return { kind: 'start' };
   if (run.server !== server) return 'otherServer';
+  if (beginCard(state)) return { kind: 'begin' };
   const open = activePrompt(state);
   if (open && open.side === 'corp') return 'prompt';
   if (open && gathering.subroutineChoice(state)) return 'midResolution';
@@ -156,6 +157,17 @@ function standing(state: GameState, server: string): Entry | Refusal {
   return { kind: 'ice', pos: from };
 }
 
+/**
+ * R-174 (R-D 3a c3, brief rev 1 S1): the card whose run-begin prompt is open as the run begins (6.9.1c: Knickknack
+ * O'Brian's "the first time each turn a run begins" trash), or undefined. Every run reaches it, whatever began the run
+ * (a run event, a card's ability, the basic action), so the walk is asked here from the run's start, live.
+ */
+export function beginCard(state: GameState): string | undefined {
+  const open = activePrompt(state);
+  if (state.activeRun?.phase !== 'initiation' || open?.side !== 'runner' || !('source' in open)) return undefined;
+  return CARDS[open.source.cardCode]?.holdFacts?.firstRunTrashForCost ? open.source.instanceId : undefined;
+}
+
 /** The Runner's question on `server`, gathered from the Runner's view (`state`: its dealt view), or why it is not asked. */
 export function gatherRun(state: GameState, server: string, options: RunOptions = {}): RunnerQuestion | Refusal {
   const sv = state.corp.servers[server];
@@ -178,7 +190,16 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   }
   const odd = oddCost(state);
   if (odd !== undefined) board.oddCost = odd;
+  // A run begun (R-174): the run-begin cards have acted but the one whose prompt is open (the engine placed Side
+  // Hustle's credit, the board holds it), so the walk's run start acts that one only, as the turn's first run
+  if (entry.kind === 'begin') {
+    const at = start.index.get(beginCard(state)!);
+    board.runBegins = board.runBegins.flatMap(b => (b.idx === at && b.trashForCost ? [{ idx: b.idx, trashForCost: { ...b.trashForCost, used: false } }] : []));
+  }
   board.rigOdd = start.rig.map(c => (cardDef(c).cost ?? 0) % 2 === 1);
+  // R-180 (R-D 3a c5): Shred's first end on a planned run (its entry's fact; on a run under way the shared gathering's,
+  // corp/hold.ts walkBoard); X, the cards in the attacked server's root
+  if (planning && options.firstEndUnless === 'hqTrashRoot') board.firstEnd = { x: sv.root.length };
   const approach = gathering.serverTolls(state, server, !planning);
   // The rig's bypass modes that fit each rezzed ice (as the Corp's run target has them, runTarget: the Runner fits what it
   // sees, rezzed ice only; plan.bypass). V8: a known unrezzed ice is met only if the Corp rezzes it, so its fit is read
@@ -199,7 +220,7 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   const first = gathering.firstState(state, start, clicks, state.corp.credits);
   // The fund (10.6.3a): bad publicity plus a run event's bonus as the run begins; on a run under way, what is left of it
   first.fund = planning ? state.corp.badPublicity + (options.bonusCredits ?? 0) : (run?.bonusCredits ?? 0) + (run?.badPublicityCredits ?? 0);
-  const from = entry.kind === 'start' ? sv.ice.length - 1 : entry.pos;
+  const from = entry.kind === 'start' || entry.kind === 'begin' ? sv.ice.length - 1 : entry.pos;
   const unrezzed = sv.ice.filter((c, i) => i <= from && hiddenFromRunner(c));
   return { server, entry, target, board, first, pool: state.runner.credits, locked, clicks, rig: start.rig, unrezzed: unrezzed.reverse(), trashable: trashableOf(start.rig) };
 }

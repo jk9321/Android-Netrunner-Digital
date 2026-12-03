@@ -4,7 +4,7 @@ import { corpBoardValue, evaluate, handCount, keepValue } from './evaluate';
 import { CARDS } from './cards';
 import { PACE, placedCounterWorth } from './effectValues';
 import { turnsLeft } from './cardProfiles';
-import { RunOptions, RunnerMemory, runRestWorth, weakestIce } from './runs';
+import { NOTHING, RunOptions, RunnerMemory, runRestWorth, weakestIce } from './runs';
 import { keepBonus, tuning } from './synergy';
 import { corpPorts } from './corpPorts';
 import { iceWorth } from './iceValues';
@@ -52,11 +52,18 @@ export function scoreOutcome(before: GameState, after: GameState, side: SideCode
   // Once the breach has begun no ice is left in the run, so the board keeps its ice terms (the rest is today's full term)
   const run = before.activeRun;
   const walking = side === 'runner' && !!run && run.phase !== 'access' && !run.breached && !run.isSuccessful;
+  // R-171 (R-D 3a c4, brief rev 1): an answer that begins a run (Alarm Clock's "run HQ?", Trick Shot's and Aircheck's
+  // "you may run a remote server") is priced by the walk's rest of that run from the answer's board (reader 3), on the
+  // board's terms as they stand with no run under way (S3: lifeGrip's in-run guard was the only part of the board that
+  // moved); a run worth at most NOTHING (reader 1's rule, runs.ts) is no answer, so the decline wins
+  const made = after.activeRun;
+  const begun = side === 'runner' && !!made && after.runsThisTurn.length > before.runsThisTurn.length && made.phase !== 'access' && !made.breached && !made.isSuccessful;
   // W2 bar 6: the cards the answer's board lost by chance are priced by the walk's damage mark (walkDamage, runRest's `lost`)
-  const dmg = walking ? walkDamage(before, after, arrivals ? arrivals.named : NONE) : undefined;
-  const walk = walking ? runnerPorts.runRest(after, memory, synergy && tuning.wary, dmg!.lost) : undefined;
+  const dmg = walking || begun ? walkDamage(before, after, arrivals ? arrivals.named : NONE) : undefined;
+  const walk = walking || begun ? runnerPorts.runRest(after, memory, synergy && tuning.wary, dmg!.lost) : undefined;
+  if (begun && walk! <= NOTHING) return -Infinity;
   const terms = walk === undefined ? after : dmg!.board;
-  let score = walk === undefined ? evaluate(after, side) : walkBoardTerms(terms) + walk;
+  let score = walk === undefined ? evaluate(after, side) : begun ? evaluate({ ...terms, activeRun: null }, side) + walk : walkBoardTerms(terms) + walk;
   if (arrivals) score += arrivalTerms(before, terms, side, synergy, arrivals);
   else {
     // Cards that came from the deck are unknown until drawn: only the cards that left the hand count (plan.blindDraws)

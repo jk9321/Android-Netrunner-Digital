@@ -12,6 +12,7 @@ import { FAIL, Traversal, chargeWork, lends, lose, searchIce, searchTarget, work
 import { registerGathering } from '../walk/gathering';
 import { serverApproachTolls } from '../walk/tolls';
 import { runCreditKind } from '../walk/runCredits';
+import { rigHostsOf } from '../walk/hosts';
 import type { BypassCard, Lender, LineStep, Reading, RigFacts, RunBegin, SearchIce, SearchTarget, WalkBoard, WalkIce, WalkPlan, WalkState, WalkTarget } from '../walk/traversal';
 // The walk's state and search types, its lender rule and searchTarget moved to src/ai/walk/traversal.ts (R-C1 W1 commit 0);
 // re-exported, so this module's readers (tests/holdWalkReference.test.ts, the scripts that import corp/hold by name) are unchanged
@@ -381,6 +382,11 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     }
   }
   const borrows = [...ices.values()].some(i => i.subs.some(f => f.does.some(e => e.kind === 'borrow')));
+  const rigHosts = rigHostsOf(start.rig);
+  // R-180 (R-D 3a c5-corp, Corp co-read C2): Shred's first end on the run under way (the engine's RunFlag.shredArmed,
+  // public), for both readings; X, the cards in the attacked server's root
+  const run = start.runnerTurn ? undefined : state.activeRun;
+  const shred = run && runFlagOf(run, RunFlag.shredArmed) > 0 ? { firstEnd: { x: state.corp.servers[run.server]?.root.length ?? 0 } } : {};
   return {
     badPublicity: state.corp.badPublicity,
     threat: threatLevel(state),
@@ -399,6 +405,9 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     ...firstIceOf(state, start),
     firstDraw: [...start.rig, state.runner.identity].reduce((n, c) => Math.max(n, (c && getCardScript(c.cardCode)?.modifiers?.firstBasicDraw) || 1), 1),
     runBegins: runBegins(state, start),
+    // R-210 (R-D 3a c2b, rules 1.13.13): a rig card taken from the rig takes the cards installed on it, for both readings
+    ...(rigHosts ? { rigHosts } : {}),
+    ...shred,
   };
 }
 
@@ -417,7 +426,11 @@ function bypassCards(state: GameState, start: WalkStart): BypassCard[] {
 
 /** The run under way's first-ice uses (WalkBoard.firstIce), 'thisRun' only; the count keyed up to one past the last use's. */
 function firstIceOf(state: GameState, start: WalkStart): Pick<WalkBoard, 'firstIce'> {
-  const uses = start.runnerTurn ? [] : runFirstIceUses(state);
+  // A rig card's use by its rig index (R-D 3a c3): the walk drops it once the card is gone (9.1.7)
+  const uses = (start.runnerTurn ? [] : runFirstIceUses(state)).map(({ card, ...u }) => {
+    const idx = card === undefined ? undefined : start.index.get(card);
+    return idx === undefined ? u : { ...u, idx };
+  });
   return uses.length ? { firstIce: { uses, cap: Math.max(...uses.map(u => u.at)) + 1 } } : {};
 }
 
