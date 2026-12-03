@@ -34,7 +34,7 @@ export interface SearchOptions {
   candidates: number;
   /** Seed for the guesses (tests); random otherwise. */
   seed?: number;
-  /** Log each move's synergy reasons to the console. */
+  /** Handed to the Corp's context as `debug` (corp/core.ts CorpContext; nothing reads it there today). */
   debug?: boolean;
   /** Stop thinking once the outcome is clear (default on; off to compare). */
   earlyStop?: boolean;

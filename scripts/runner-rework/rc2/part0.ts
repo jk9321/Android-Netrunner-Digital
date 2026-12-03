@@ -200,7 +200,7 @@ function c1Board(c: Ctx, agent: any, state: any, view: any, before: number, rows
   const vm = M['ai/valueModel.ts'];
   const syn = M['ai/synergy.ts'];
   const memory = agent.knownCards();
-  const wary = !!agent.synergy && syn.tuning.wary;
+  const wary = (agent.synergy ?? true) && syn.tuning.wary; // agent.synergy: gone after cleanup lane 1 (always on)
   const evalR = (s: any) => ev.evaluate(s, 'runner');
   const terms0 = ev.rc2Terms(view);
   const termDiff = (s: any) => {
@@ -297,7 +297,7 @@ function c1Board(c: Ctx, agent: any, state: any, view: any, before: number, rows
       const paidView = paid > 0 || played ? rai.paidBoard(view, after) : view;
       const opts = { ...prompts.runEventOptions(code, state), memory, wary };
       // R-C2 Part 3 F5: a tree without the nudge adds nothing
-      const extra = agent.synergy && syn.nudge ? syn.nudge(view, 'runner', action).bonus : 0;
+      const extra = (agent.synergy ?? true) && syn.nudge ? syn.nudge(view, 'runner', action).bonus : 0;
       const draws = opts.successDraws ? opts.successDraws * vm.RATES.drawnCard : 0;
       const w0 = work(E);
       let server: string;

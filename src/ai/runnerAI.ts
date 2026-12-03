@@ -316,7 +316,7 @@ export class HeuristicRunnerAI implements Agent {
     // plan.answerCorpChoice: also the Corp's answer to the card's choice (Wildcat Strike: the Corp picks 6 credits or 4 cards)
     for (let i = 0; i < 3; i++) {
       const side = activePrompt(resolved)?.side;
-      if (side !== 'runner' && side !== 'corp') break;
+      if (!side) break;
       const next = simulate(resolved, answerPrompt(resolved, side, this.memory));
       if (!next) break;
       resolved = next;

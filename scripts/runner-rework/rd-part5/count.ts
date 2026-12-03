@@ -152,7 +152,7 @@ function askBoard(t: Tree, s0: any, memory: Map<string, string>, all = false): {
       const begun = !view.activeRun && after.activeRun;
       if (!begun && !isServerPrompt(t, after)) return;
       const paidView = rai.paidBoard(view, after);
-      const opts = { ...pr.runEventOptions(code, s), memory: mem, wary: agent.synergy && syn.tuning.wary };
+      const opts = { ...pr.runEventOptions(code, s), memory: mem, wary: (agent.synergy ?? true) && syn.tuning.wary };
       const server = begun ? after.activeRun.server : read.bestLine(paidView, t.core.activePrompt(after).options.map((o: any) => o.id), () => opts).server;
       if (!server) return;
       const r = read.runRow(paidView, server, opts);

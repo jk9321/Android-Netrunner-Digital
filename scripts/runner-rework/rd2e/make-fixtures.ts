@@ -38,7 +38,7 @@ for (let k = 0; k < 200; k++) {
   const at = run.icePosition !== null ? t.corp.servers['remote-4'].ice[run.icePosition] : undefined;
   if (at?.instanceId === bumi.instanceId && t.priority?.holder === 'corp' && !activePrompt(t)) {
     write('leo-125-t5-bumi-rez', t);
-    const parts = inDecision(t, 'corp', () => asSide('corp', () => modelRezParts(t, at, false)));
+    const parts = inDecision(t, 'corp', () => asSide('corp', () => modelRezParts(t, at)));
     console.log(`E1 parts at Bumi's rez window: ${JSON.stringify(parts)} (phase ${run.phase})`);
     break;
   }
