@@ -290,3 +290,10 @@ Vite 8 (Rolldown, oxc), @vitejs/plugin-react 6, vitest 5, eslint 10 (2026-11-20)
 ### RULE-UI-BASE: UI base
 From project memory (2026-11-26). UI work builds on Gemini's light UI.
 
+## Jeff's answers at the trim (2026-12-03 20:02Z)
+
+- RULE-ONE-JOB-PER-THREAD: trial ended; the rule is retired (id kept as a one-line note).
+- RULE-BATCH-SIZES: "Launch at most 2-3 batches at a time" dropped (RULE-SLOT-GATE's two runs per thread governs).
+- RULE-REPLACE-DONT-STACK: "No new Runner rules until a Runner audit has filled the Runner rows of the registry" dropped as done.
+- RULE-ADVERSARIAL: "fixed in its Stage D item" became "fixed through its tracker row" (Stage D closed).
+- RULE-TUNING-LADDER: applies to the Runner now; names the Runner's files.
