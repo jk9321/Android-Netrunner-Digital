@@ -537,11 +537,11 @@ export function tagCost(state: GameState): number {
 const rigCardTrashCost = (card: CardInstance): number => Math.min(8, (cardDef(card).cost ?? 0) + clickRate() + 1);
 
 /**
- * An installed Runner card added to the grip (Lethe): a reinstall, not a loss, half the card the Corp would trash and a
- * click-ish 1. The one price of a bounced card (R-253 item 7): SUB_ROWS' toGrip row and the walk's end board
- * (walkWorth.ts endParts) both read it. Kept: the rig-wide card, not the known one (R-254 fixes it with lostCardPrice).
+ * An installed Runner card added to the grip (Lethe): a reinstall, not a loss, half the card the Corp would trash and its
+ * click at clickRate (R-254 rev 2). The one price of a bounced card (R-253 item 7): SUB_ROWS' toGrip row and the walk's
+ * end board (walkWorth.ts endParts) both read it. Kept: the rig-wide card, not the known one, until R-257 (coverage delta).
  */
-export const bouncedCardPrice = (state: GameState): number => 0.5 * trashedCardCost(state) + 1;
+export const bouncedCardPrice = (state: GameState): number => 0.5 * trashedCardCost(state) + clickRate();
 
 /** An installed card the Corp gets to trash: about the Runner's best, a breaker at its install cost and the time to replace it. */
 export function trashedCardCost(state: GameState): number {
@@ -813,7 +813,7 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
   if (strength < iceStr && amount <= 0) return plans;
   const boostsNeeded = Math.max(0, Math.ceil((iceStr - strength) / Math.max(amount, 1)));
   const credits = boostCredits(state, breaker, boostsNeeded) + Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
-  const value = facts?.trashedWhenRunEnds ? 2 : 0; // Mayfly is trashed after the run (2: a price; a named split until R-254 prices the known card, R-253 item 4)
+  const value = facts?.trashedWhenRunEnds ? 2 : 0; // Mayfly is trashed after the run (2: a price; a named split until R-257 prices the known card, R-253 item 4)
   plans.push({ plan: { breaker, credits, value, boostsNeeded }, spends: facts?.trashedWhenRunEnds ? { trashesBreaker: true } : {} });
   return plans;
 }

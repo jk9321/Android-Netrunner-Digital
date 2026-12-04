@@ -127,7 +127,7 @@ function oldKnownSubroutineCost(state: GameState, label: string): number | undef
   if (/loses? \[click\]/i.test(label)) return clickRate();
   if (/gets \+1 strength for the remainder of this run/i.test(label)) return 1.5; // ezaM: every ice after it costs more to break
   if (/each piece of ice gets \+2 strength for the remainder of this run/i.test(label)) return 2.5; // Tributary: every ice costs more to break
-  if (/installed runner card to the grip/i.test(label)) return 0.5 * trashedCardCost(state) + 1; // Lethe: a reinstall, not a loss
+  if (/installed runner card to the grip/i.test(label)) return 0.5 * trashedCardCost(state) + clickRate(); // Lethe: a reinstall, not a loss (R-254 rev 2: its click at clickRate)
   if (/remove 1 card in the heap from the game/i.test(label)) return 0.3;
   if (/place 1 virus counter on this ice/i.test(label)) return 0; // Knowledge Seeker: counts down to its own derez
   if (/look at the top \d+ cards? of r&d|arrange|to the (?:top or )?bottom of r&d|shuffle 1 card from hq or archives into r&d/i.test(label)) return 0.4; // Corp card selection
