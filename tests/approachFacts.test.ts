@@ -84,7 +84,7 @@ describe('HoldFacts.approach (R-10d)', () => {
 });
 
 /** A gathered board with nothing on it but what a toll reads. */
-const BOARD: WalkBoard = { badPublicity: 0, threat: 0, hq: 0, tags: 0, grip: 5, rig: [], lenders: [], plans: {}, types: {}, bypass: true, firstDraw: 1, runBegins: [], bypasses: [] };
+const BOARD: WalkBoard = { badPublicity: 0, threat: 0, hq: 0, tags: 0, grip: 5, rig: [], lenders: [], plans: {}, types: {}, firstDraw: 1, runBegins: [], bypasses: [] };
 const WS: WalkState = { clicks: 0, tags: 0, grip: 5, stack: 10, drew: false, chose: [], corp: 0, fund: 0, bp: 0, hosted: 0, stealth: 0, virus: [], power: [], gone: [], up: [], spike: false, mayfly: [], trashed: [], moved: false, runs: 0, used: [], usedRun: [], enc: 0 };
 /** A rezzed ice with no subroutines, its encounter toll `e`. */
 const tollIce = (e: SearchIce['encounterFacts']): SearchIce =>

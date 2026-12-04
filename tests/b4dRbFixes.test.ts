@@ -128,7 +128,7 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
   /** The run's price on the board (the root known: the Runner saw both cards) and the turn as played. */
   const priced = (s: GameState, server: string) => {
     const memory = new Map(s.corp.servers[server].root.map(c => [c.instanceId, c.cardCode]));
-    return inDecision(s, 'runner', () => runRank(s, server, { memory, wary: true }));
+    return inDecision(s, 'runner', () => runRank(s, server, { memory }));
   };
   const fruitless = (s: GameState, server: string) => {
     const { runs, end } = playTurn(s);
@@ -198,7 +198,7 @@ describe('B4d (a): the R&D price reads only the marks still certain (certainRdMa
     const plain = s1.corp.rd.filter(c => getCardDefinition(c.cardCode).type_code !== 'agenda').slice(0, 2);
     for (const c of plain) take(s1.corp.rd, c.instanceId);
     s1.corp.rd.splice(1, 0, ...plain);
-    const value = (s: GameState) => asSide('runner', () => serverValue(s, 'rd', 0, undefined, true));
+    const value = (s: GameState) => asSide('runner', () => serverValue(s, 'rd', 0));
     const unseen = value(s1);
     const s2 = act(s1, n => runnerSeesRd(n, n.corp.rd[0]));
     expect(value(s2)).toBeGreaterThan(unseen * 2); // control: seen on top, the agenda is priced as there
@@ -435,7 +435,7 @@ describe('B4d (e): the main-phase ranking reads the Runner\'s view, not the Corp
     a.faceUp = true;
     s.corp.servers['remote-9'] = { id: 'remote-9', name: 'Remote 9', isRemote: true, ice: [], root: [a] } as Server;
     expect(s.runner.grip.length).toBeGreaterThan(2);
-    const worth = (grip: number) => inDecision(s, 'runner', () => serverValue(s, 'remote-9', 0, undefined, false, undefined, grip));
+    const worth = (grip: number) => inDecision(s, 'runner', () => serverValue(s, 'remote-9', 0, undefined, undefined, grip));
     expect(worth(s.runner.grip.length)).not.toBe(0);
     expect(worth(1)).toBe(0);
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS } from '../src/core';
-import { COUNTERS_PRICED_ELSEWHERE, handSetOnly, unpricedCards, valueSources } from '../src/ai/valueAudit';
+import { COUNTERS_PRICED_ELSEWHERE, handSetOnly, unpricedCards, valueSources } from '../scripts/lib/valueAudit';
 
 describe('every-card value audit (Jeff)', () => {
   it('prices every card in the pool on purpose, counters included', () => {

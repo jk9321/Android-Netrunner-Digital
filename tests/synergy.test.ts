@@ -121,13 +121,13 @@ describe('trap caution', () => {
     card.advancementCounters = 2;
     s.corp.servers['remote-9'] = { id: 'remote-9', name: 'Server 9', isRemote: true, ice: [], root: [card] };
     s.runner.grip = s.runner.grip.slice(0, 2);
-    expect(serverValue(s, 'remote-9', 0, new Map(), true)).toBeGreaterThan(0);
+    expect(serverValue(s, 'remote-9', 0, new Map())).toBeGreaterThan(0);
     // A trap shuffled back into R&D is live again: the run is worth less by the chance of a flatline (plan.runModel)
-    const safe = serverValue(s, 'remote-9', 0, new Map(), true);
+    const safe = serverValue(s, 'remote-9', 0, new Map());
     s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     s.corp.rd.push(createCardInstance(s, '30045'));
     expect(trapOdds(s)).toBeGreaterThan(0);
-    expect(serverValue(s, 'remote-9', 0, new Map(), true)).toBeLessThan(safe - trapOdds(s) * 4 * RATES.point * 0.9 /* the old flat FLATLINE, deleted in V-B B6 */);
+    expect(serverValue(s, 'remote-9', 0, new Map())).toBeLessThan(safe - trapOdds(s) * 4 * RATES.point * 0.9 /* the old flat FLATLINE, deleted in V-B B6 */);
   });
 
   it('is warier of an undefended remote (Jeff: agenda odds rise with what the Corp has put into the server)', () => {
@@ -136,10 +136,10 @@ describe('trap caution', () => {
     const card = createCardInstance(s, '30067');
     s.corp.servers['remote-9'] = { id: 'remote-9', name: 'Server 9', isRemote: true, ice: [], root: [card] };
     s.runner.grip = s.runner.grip.slice(0, 3);
-    const bare = serverValue(s, 'remote-9', 0, new Map(), true);
+    const bare = serverValue(s, 'remote-9', 0, new Map());
     const guarded = structuredClone(s);
     guarded.corp.servers['remote-9'].ice = [createCardInstance(guarded, '30072')];
-    expect(bare).toBeLessThan(serverValue(guarded, 'remote-9', 0, new Map(), true));
+    expect(bare).toBeLessThan(serverValue(guarded, 'remote-9', 0, new Map()));
   });
 });
 
@@ -187,10 +187,10 @@ describe('planning (setup scoring)', () => {
     // plan.runModel: an advanced card is likelier an agenda the Corp is about to score, and denying it matters more as the Corp nears 7
     const fresh = structuredClone(s);
     fresh.corp.servers['remote-9'].root[0].advancementCounters = 0;
-    expect(serverValue(s, 'remote-9', 0, new Map(), false)).toBeGreaterThan(serverValue(fresh, 'remote-9', 0, new Map(), false));
+    expect(serverValue(s, 'remote-9', 0, new Map())).toBeGreaterThan(serverValue(fresh, 'remote-9', 0, new Map()));
     const late = structuredClone(s);
     late.corp.score = 5;
-    expect(serverValue(late, 'remote-9', 0, new Map(), false)).toBeGreaterThan(serverValue(s, 'remote-9', 0, new Map(), false));
+    expect(serverValue(late, 'remote-9', 0, new Map())).toBeGreaterThan(serverValue(s, 'remote-9', 0, new Map()));
   });
 
   it('plays Seamless Launch when it lets an agenda score this turn', () => {
@@ -326,10 +326,10 @@ describe('identity plans', () => {
     agenda.faceUp = true;
     remote(t, 'remote-9', [{ ...agenda, faceUp: true }]);
     t.runner.grip = t.runner.grip.slice(0, 3);
-    expect(serverValue(t, 'remote-9', 0, undefined, true)).toBeGreaterThan(2);
+    expect(serverValue(t, 'remote-9', 0)).toBeGreaterThan(2);
     t = structuredClone(t); // asked boards are frozen (F3 askedFreeze): edit a copy
     t.runner.grip = t.runner.grip.slice(0, 1);
-    expect(serverValue(t, 'remote-9', 0, undefined, true)).toBe(0);
+    expect(serverValue(t, 'remote-9', 0)).toBe(0);
   });
 
   it('Tāo Salonga swaps the ice it cannot break off the agenda remote', () => {
@@ -482,7 +482,7 @@ describe('a trap the Runner has already seen (Gemini audit, 2026-11-01)', () => 
     const card = createCardInstance(s, code);
     s.corp.servers['remote-9'] = { id: 'remote-9', name: 'Server 9', isRemote: true, ice: [], root: [card] };
     s.runner.credits = 10;
-    return serverValue(s, 'remote-9', 0, new Map([[card.instanceId, code]]), true);
+    return serverValue(s, 'remote-9', 0, new Map([[card.instanceId, code]]));
   };
   it('is not run again to trash it when it springs on access (Esca, Byte!)', () => {
     expect(seen('36038')).toBe(0);

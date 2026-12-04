@@ -32,7 +32,7 @@ export const RUNNER_TURN_INCOME = 4;
  * their credits plus two turns of income (at least the base 8), and unbreakable ice counts at that ceiling.
  */
 export function iceStop(state?: GameState): number {
-  if (plan().iceStopRunner && state) return Math.max(ICE_STOP, stopCredits(state) + 2 * RUNNER_TURN_INCOME);
+  if (state) return Math.max(ICE_STOP, stopCredits(state) + 2 * RUNNER_TURN_INCOME);
   return ICE_STOP;
 }
 
@@ -44,7 +44,7 @@ export function iceStop(state?: GameState): number {
  * The credits are noted in the pricing context as the decision starts (handValues.ts inDecision).
  */
 function stopCredits(state: GameState): number {
-  return plan().iceStopAnchor && pricing().anchor?.id === state.id ? pricing().anchor!.credits : state.runner.credits;
+  return pricing().anchor?.id === state.id ? pricing().anchor!.credits : state.runner.credits;
 }
 
 /**

@@ -8,8 +8,6 @@ import { extraAccessWorth } from '../runs';
 import { tagCost } from '../runs';
 import { CardAI, TagUse } from './types';
 import { cardTag } from '../evaluate';
-import { plan } from '../pricing';
-import { tuning } from '../synergy';
 
 /**
  * What the AI knows about each Liberation card's worth, one entry per card
@@ -116,9 +114,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34012': {
     synergy: { gives: { runs: 1.5, hq: 1, rd: 1 }, when: ['threat'] },
     // The first ice encountered is bypassed (rules 6.5.8a), a second for a click at threat 4
-    run: (): RunOptions => {
-      return plan().bypass ? { bypassFirst: true } : {};
-    },
+    run: (): RunOptions => ({ bypassFirst: true }),
     runFacts: { firstIce: { option: 'bypassFirst', clicks: 0, next: { when: { threatAtLeast: 4 }, clicks: 1 } } },
   },
   // Capybara
@@ -544,9 +540,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34077': {
     synergy: { gives: { runs: 1, install: 0.5 } },
     // A rezzed ice derezzed as the run begins, and a free-click install
-    run: (): RunOptions => {
-      return plan().bypass ? { derezOne: true, successBonus: 0 } : {};
-    },
+    run: (): RunOptions => ({ derezOne: true, successBonus: 0 }),
   },
   // Alarm Clock
   '34078': {
@@ -686,7 +680,7 @@ export const LIBERATION: Record<string, CardAI> = {
     // The extra R&D card, taken when the next R&D position is worth something (R-C1 CP2 O, rev 1b: class D, as Rotary's).
     // R-181: priced as the access price prices it (extraAccessWorth: the breach's limit + 1 less the limit, traps in)
     promptAnswer: ({ state, side, prompt, memory }) =>
-      side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'extra' ? { kind: 'effect_choice', optionId: extraAccessWorth(state, 'rd', memory, tuning.wary) > 0 ? 'yes' : 'no' } : undefined,
+      side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'extra' ? { kind: 'effect_choice', optionId: extraAccessWorth(state, 'rd', memory) > 0 ? 'yes' : 'no' } : undefined,
     synergy: { gives: { rd: 1 }, wants: { rd: 1 } },
     value: { rig: 2 },
     // One more R&D card when it breaches for 2 or more

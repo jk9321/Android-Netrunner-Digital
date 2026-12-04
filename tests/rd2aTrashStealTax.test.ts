@@ -35,7 +35,7 @@ function bare(credits: number, clicks = 4): GameState {
   return s;
 }
 const purse = (pool: number, clicks: number): BreachPurse => ({ pool, runOnly: 0, fund: 0, clicks, keptRates: [] });
-const value = (s: GameState, server: string, p?: BreachPurse) => inDecision(s, 'runner', () => serverValue(s, server, 0, undefined, false, p ? { purse: p } : undefined));
+const value = (s: GameState, server: string, p?: BreachPurse) => inDecision(s, 'runner', () => serverValue(s, server, 0, undefined, p ? { purse: p } : undefined));
 
 /** Runs `server` by hand (every window passed, every prompt's first answer) until the run is over. */
 function runOnce(s: GameState, server: string): GameState {
@@ -298,7 +298,7 @@ describe('M1: accessPurse is the engine\'s credits at the access', () => {
 // ------------------------------------------------------------------------------------------------ commit 3
 describe('R-204 F4, red team S4: a walk end that cannot steal or trash (BreachRest.noSteal) prices what the access does', () => {
   const URTICA = '30045'; // Urtica Cipher: 2 net damage plus 1 per advancement when accessed
-  const noSteal = (s: GameState, server: string, p: BreachPurse) => inDecision(s, 'runner', () => serverValue(s, server, 0, undefined, false, { purse: p, noSteal: true }));
+  const noSteal = (s: GameState, server: string, p: BreachPurse) => inDecision(s, 'runner', () => serverValue(s, server, 0, undefined, { purse: p, noSteal: true }));
 
   it('a known trap in the root: below 0 (the normal end does not run into it: 0)', () => {
     const s = bare(5, 2);

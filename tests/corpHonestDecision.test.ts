@@ -30,7 +30,7 @@ const read = (name: string): GameState => {
   const raw = JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
   return raw.state ?? raw; // a rez fixture keeps its state beside its cards
 };
-const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('corp', f));
+const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('corp', f));
 const reset = () => {
   clearHandCaches();
   clearDamageThreats();

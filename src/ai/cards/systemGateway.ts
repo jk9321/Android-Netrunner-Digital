@@ -7,7 +7,6 @@ import { counterWorth, PAID_OUT, paidOneATurn, paidOut, trojanHostWorth } from '
 import { cardRate, CLICK, payoutClick, payoutSlide, RATES } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
 import { bestBreakPlan, planCost, RunnerMemory, runFire } from '../runs';
-import { tuning } from '../synergy';
 import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, runSuccess, VIRUS_WAIT, virusWait } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
@@ -63,7 +62,7 @@ export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
   const servers = Object.values(state.corp.servers).filter(s => s.ice.length > 0);
   const placed = servers.flatMap(s => s.ice.map(ice => ({ ice, server: s.id })));
   const board: GameState = { ...state, activeRun: null, pendingPrompts: [], runner: { ...state.runner, clicks: Math.max(state.runner.clicks, state.runner.maxClicks) } };
-  const options = { memory, wary: tuning.wary };
+  const options = { memory };
   const worth = (s: GameState, id: string) => Math.max(0, runnerPorts.runWorth(s, id, options));
   const before = new Map(servers.map(s => [s.id, worth(board, s.id)]));
   let best: { ids: string[]; gain: number } | null = null;
@@ -151,6 +150,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       return virusWait() * perTurn(state, PACE.runs * centralSuccess(state) * counterWorthOf(state, code, 'virus'), 'runner', 0, Infinity, 1, lock());
     },
     counters: { virus: () => 0.9 }, // -1 strength on an encounter, about a credit of boosting
+    runFacts: { lowerPerCounter: { kind: 'virus', strength: 1 } },
     counterFormulas: { virus: leechVirus },
   },
   // Cookbook

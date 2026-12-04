@@ -16,7 +16,7 @@ import { inDecision } from './helpers/pricing';
  * Human windows (tests/fixtures/human-games): the file replayed to the Corp's approach-ice window (turn, server, ice), the
  * recorded rez played (rule 6.9.2b: the Corp may rez the approached ice in that window), then the recorded moves until the
  * Runner acts. There the Runner's walk is asked as its in-run reader asks it (runner/inRun.ts walkRunAction: the real
- * state, the run's riders, wary). The person got in on each.
+ * state, the run's riders). The person got in on each.
  * Rules read: a successful run breaches the attacked server and accesses its cards (6.9.5a-b, 7.4.1); a player with 7 or
  * more agenda points wins at the next checkpoint (10.3.1c).
  */
@@ -40,7 +40,7 @@ function window(file: string, T: number, server: string, title: string): GameSta
   while (i < r.moves.length && s.activeRun?.server === server && actingSide(s) !== 'runner') s = executeAction(s, r.moves[i++]);
   return structuredClone(s);
 }
-const walkReaches = (s: GameState): boolean => inDecision(s, 'runner', () => runLine(s, s.activeRun!.server, inRunOptions(s, undefined, true)).reaches);
+const walkReaches = (s: GameState): boolean => inDecision(s, 'runner', () => runLine(s, s.activeRun!.server, inRunOptions(s, undefined)).reaches);
 
 // R-199: the walk won't pay an affordable 4-7 credit break for a central access. Part 0's trace (r-d/part0/report.md)
 // found no single owner: the recorded HQ odds and a flat credit together turn the three HQ boards, neither alone does

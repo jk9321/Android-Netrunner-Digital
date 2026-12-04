@@ -41,7 +41,6 @@ export interface CorpContext {
   note(action: GameAction): void;
   /** Saves the look-ahead's memory before a decision on a view, returning its restore (corpDecide's fallback, red team finding 3). */
   snapshot?(): () => void;
-  debug?: boolean;
 }
 
 

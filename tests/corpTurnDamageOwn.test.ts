@@ -16,7 +16,6 @@ import { GameAction, GameState, actingSide, cardDef, createInitialGameState, exe
 import { deckGameSetup } from '../src/data/decks';
 import { createAgent } from '../src/ai';
 import { damageThreat, flatlineOdds } from '../src/ai/effectValues';
-import { tuning } from '../src/ai/synergy';
 
 /** Game 12 replayed to the Corp's first main-phase decision of turn `turn`. */
 function corpTurn(turn: number): GameState {
@@ -30,16 +29,6 @@ function corpTurn(turn: number): GameState {
   return s;
 }
 
-const withSwitch = <T>(on: boolean, work: () => T): T => {
-  const was = tuning.plan.corpTurnDamageOwn;
-  tuning.plan.corpTurnDamageOwn = on;
-  try {
-    return work();
-  } finally {
-    tuning.plan.corpTurnDamageOwn = was;
-  }
-};
-
 /** A fresh copy (damageThreat caches by the game's id and what is gone) with the Runner on `tags` tags. */
 const tagged = (s: GameState, tags: number): GameState => ({ ...structuredClone(s), id: `${s.id}-tags-${tags}`, runner: { ...structuredClone(s.runner), tags } });
 
@@ -49,31 +38,29 @@ describe('game 12 (bug report #44): the damage clock counts only damage the Corp
     const titles = [...s.corp.rd, ...s.corp.hq].map(c => cardDef(c).title);
     expect(titles).toContain('Orbital Superiority');
     expect(titles).toContain('Urtica Cipher');
-    const on = withSwitch(true, () => damageThreat(tagged(s, 0), true));
-    const off = withSwitch(false, () => damageThreat(tagged(s, 0), true));
-    expect(off.burst).toBe(4);
-    expect(on.burst).toBeLessThan(4);
-    expect(withSwitch(true, () => flatlineOdds(tagged(s, 0), 1, true))).toBeLessThan(0.1);
+    // Before the fix (plan.corpTurnDamageOwn, folded 2026-12-04) the burst was 4
+    expect(damageThreat(tagged(s, 0), true).burst).toBeLessThan(4);
+    expect(flatlineOdds(tagged(s, 0), 1, true)).toBeLessThan(0.1);
   });
 
   it('a tagged Runner on 1-2 cards still faces Orbital Superiority’s 4 meat damage', () => {
     const s = tagged(corpTurn(2), 1);
-    expect(withSwitch(true, () => damageThreat(s, true)).burst).toBe(4);
+    expect(damageThreat(s, true).burst).toBe(4);
     // A real kill line: the odds stay several times the untagged Runner's (0.21 vs under 0.1 here)
-    const untagged = withSwitch(true, () => flatlineOdds(tagged(corpTurn(2), 0), 1, true));
-    expect(withSwitch(true, () => flatlineOdds(s, 1, true))).toBeGreaterThan(Math.max(0.15, 3 * untagged));
+    const untagged = flatlineOdds(tagged(corpTurn(2), 0), 1, true);
+    expect(flatlineOdds(s, 1, true)).toBeGreaterThan(Math.max(0.15, 3 * untagged));
   });
 
   it('the Runner’s read (runs, on access) still counts Urtica Cipher', () => {
     const s = tagged(corpTurn(2), 0);
-    expect(withSwitch(true, () => damageThreat(s, false)).burst).toBe(4);
+    expect(damageThreat(s, false).burst).toBe(4);
   });
 
   it('turn 2: Tithe goes on HQ, not on a new remote (Normal)', { timeout: 120_000 }, () => {
     const s = corpTurn(2);
     expect(s.corp.servers.hq.ice).toHaveLength(0);
     expect(s.corp.hq.filter(c => cardDef(c).type_code === 'agenda').length).toBeGreaterThanOrEqual(2);
-    const pick = withSwitch(true, () => createAgent('corp', 'normal').chooseAction(s));
+    const pick = createAgent('corp', 'normal').chooseAction(s);
     expect(pick.type).toBe('INSTALL_CARD');
     expect(pick.type === 'INSTALL_CARD' && cardDef(findCardAnywhere(s, pick.cardInstanceId)!).title).toBe('Tithe');
     expect(pick.type === 'INSTALL_CARD' && pick.targetServerId).toBe('hq');

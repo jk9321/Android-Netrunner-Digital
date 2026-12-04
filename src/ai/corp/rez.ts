@@ -177,7 +177,7 @@ export function archivesWantsIce(state: GameState): boolean {
  * The Corp's rez window during a run (chooseRez), moved here from corpAI.ts unchanged (Stage B2): the counted rez
  * (countedRez) first, then the priced rez (modelRezParts: rez less pass; a tie at the lost game rezzes, F173 R1),
  * upgrades, and the run stoppers. serverImportance and the run-stopper thresholds are debt (docs/ai-priced-quantities.md):
- * replacing a threshold is a rule change, Stage D.
+ * replacing a threshold is F197's, in learned round 1 with F171 (Jeff 2026-12-03).
  */
 export function decideRez(state: GameState, cards: CardInstance[]): GameAction | null {
   const run = state.activeRun;

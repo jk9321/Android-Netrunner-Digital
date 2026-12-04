@@ -8,7 +8,7 @@ import { writeFileSync } from 'node:fs';
 import { printLossSummary } from './loss-summary.mjs';
 import { printOpeningAudit, printValueAudit } from './opening-summary.mjs';
 import { printSearchAudit } from './search-audit-sum.mjs';
-import { agendaInstalls, printPaired, readGames, remoteSteals, splitArgs } from './paired-summary.mjs';
+import { agendaInstalls, printPaired, printUnread, readGames, remoteSteals, splitArgs } from './paired-summary.mjs';
 import { printStage0b } from './stage0b-sum.mjs';
 import { printBrokeAfterScoring } from './counted-broke-sum.mjs';
 
@@ -18,11 +18,13 @@ if (process.env.DEALS_OUT) {
   const deals = games.map(g => ({ seed: g.seed, corpDeck: g.corpDeck, runnerDeck: g.runnerDeck, winner: g.winner, ...(g.flatCause ? { flatCause: g.flatCause, flatGrip: g.flatGrip } : {}), ...(g.crashed ? { crashed: true } : {}), ...(g.oracleIceSkipped ? { oracleIceSkipped: true } : {}), ...(g.alarms?.length ? { alarms: g.alarms.map(a => ({ kind: a.kind })) } : {}), ...(g.tagTurns ? { tagTurns: g.tagTurns } : {}), ...(g.money?.scoreAtTurnStart ? { cr: g.money.creditsAtTurnStart, sc: g.money.scoreAtTurnStart } : {}), ...(remoteSteals(g) ? { rs: remoteSteals(g), ...(agendaInstalls(g) ? { ai: agendaInstalls(g) } : {}) } : {}) }));
   writeFileSync(process.env.DEALS_OUT, JSON.stringify(deals) + '\n');
 }
+const baseGames = base.length ? readGames(base) : [];
+printUnread();
 if (base.length) {
-  printPaired(games, readGames(base));
+  printPaired(games, baseGames);
   console.log('');
 }
-printBrokeAfterScoring(games, base.length ? readGames(base) : []);
+printBrokeAfterScoring(games, baseGames);
 printLossSummary(games);
 // R-109's safety net (runnerReply.ts dealFallbacks): always printed, so a batch shows it ran with the count; quiet.mjs
 // flags any but 0. A tree from before the count's record field prints 0

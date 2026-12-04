@@ -184,7 +184,7 @@ export function settle(s: GameState, corpPick: (s: GameState) => GameAction, dep
   for (let d = 0; d < depth; d++) {
     const p = activePrompt(cur) as Prompt | undefined;
     if (!p || cur.winner || !cur.activeRun) break;
-    const a = p.side === 'corp' ? corpPick(cur) : prompts.answerPrompt(cur, 'runner', undefined, true);
+    const a = p.side === 'corp' ? corpPick(cur) : prompts.answerPrompt(cur, 'runner');
     const nx = prompts.simulate(cur, a);
     if (!nx) break;
     cur = nx;
@@ -202,7 +202,7 @@ interface Opt {
   out: Out;
 }
 
-export const today = (s: GameState) => prompts.answerPrompt(s, 'corp', undefined, true) as GameAction;
+export const today = (s: GameState) => prompts.answerPrompt(s, 'corp') as GameAction;
 
 /** Every answer of `side`'s prompt, settled and judged. */
 export function judgeOptions(s: GameState, side: SideCode, depth: number): Opt[] {
@@ -245,11 +245,11 @@ export function armPick(s: GameState, depth = 2): { action: GameAction; sep: boo
   if (FINAL) {
     // Priced on the settled board (ruling 3: the walk's board and the score's come from one settle)
     const loss = pools.runLoss(s) as number;
-    const priced = (o: Opt) => prompts.scoreOutcome(s, SCORE_ONE ? o.after : o.best, 'corp', undefined, true) + prompts.freeRezSaving(s, o.after) - (o.out === 'in' ? loss : 0);
+    const priced = (o: Opt) => prompts.scoreOutcome(s, SCORE_ONE ? o.after : o.best, 'corp') + prompts.freeRezSaving(s, o.after) - (o.out === 'in' ? loss : 0);
     const pick = opts.reduce((a, b) => (priced(b) > priced(a) ? b : a));
     return { action: pick.action, sep: true, opts };
   }
-  const score = (o: Opt) => prompts.scoreOutcome(s, o.after, 'corp', undefined, true) + prompts.freeRezSaving(s, o.after);
+  const score = (o: Opt) => prompts.scoreOutcome(s, o.after, 'corp') + prompts.freeRezSaving(s, o.after);
   const pick = outs.reduce((a, b) => (score(b) > score(a) ? b : a));
   return { action: pick.action, sep: true, opts };
 }
@@ -366,7 +366,7 @@ function inspect(src: string, i: number, s: GameState, side: SideCode, given: Ga
       // Variant (reported, not the arm): today's one-step score, less the Corp's run loss (pools.ts runLoss, the owner
       // rez.ts's LEO answer reads) for an answer after which the walk lets the Runner in
       const loss = pools.runLoss(s) as number;
-      const priced = (o: Opt) => prompts.scoreOutcome(s, o.after, 'corp', undefined, true) + prompts.freeRezSaving(s, o.after) - (o.out === 'in' ? loss : 0);
+      const priced = (o: Opt) => prompts.scoreOutcome(s, o.after, 'corp') + prompts.freeRezSaving(s, o.after) - (o.out === 'in' ? loss : 0);
       const pv = opts.filter(o => o.out !== 'unknown').reduce((x, y) => (priced(y) > priced(x) ? y : x));
       rec.priced = pv.id;
       rec.pricedOut = pv.out;
@@ -374,8 +374,8 @@ function inspect(src: string, i: number, s: GameState, side: SideCode, given: Ga
     }
     if (rec.disagree && g && w) {
       // The cause: today's one-step score, and the same score with each chain settled
-      const one = (o: Opt) => prompts.scoreOutcome(s, o.after, 'corp', undefined, true) + prompts.freeRezSaving(s, o.after);
-      const full = (o: Opt) => prompts.scoreOutcome(s, o.best, 'corp', undefined, true) + prompts.freeRezSaving(s, o.best);
+      const one = (o: Opt) => prompts.scoreOutcome(s, o.after, 'corp') + prompts.freeRezSaving(s, o.after);
+      const full = (o: Opt) => prompts.scoreOutcome(s, o.best, 'corp') + prompts.freeRezSaving(s, o.best);
       rec.score = { given: [one(g), full(g)].map(x => Math.round(x * 10) / 10), walk: [one(w), full(w)].map(x => Math.round(x * 10) / 10) };
       rec.cause = full(w) > full(g) ? 'i-chain' : 'ii-score';
       rec.walkPending = !!activePrompt(w.after) && !!w.after.activeRun;
@@ -473,7 +473,7 @@ function playDeal(seed: number, armed: boolean) {
         }
       } else if (!same(chosen, given)) {
         counter.changed++;
-        const rec = { kind: 'arm', src, i, turn: state.turnNumber, server: state.activeRun!.server, card: 'source' in p! ? p!.source.cardCode : '', given: label(state, given), arm: label(state, chosen), runLoss: Math.round(pools.runLoss(state) * 10) / 10, options: a.opts?.map(o => ({ id: o.id, out: o.out, one: Math.round((prompts.scoreOutcome(state, o.after, 'corp', undefined, true) + prompts.freeRezSaving(state, o.after)) * 10) / 10, settled: Math.round((prompts.scoreOutcome(state, o.best, 'corp', undefined, true) + prompts.freeRezSaving(state, o.after)) * 10) / 10 })), step: 'source' in p! ? p!.source.step : '', root: (state.corp.servers[state.activeRun!.server]?.root ?? []).map(c => `${core.cardDef(c).title}${c.isRezzed ? '*' : ''}${c.advancementCounters ? '+' + c.advancementCounters : ''}`), corpCredits: state.corp.credits, hq: state.corp.hq.length };
+        const rec = { kind: 'arm', src, i, turn: state.turnNumber, server: state.activeRun!.server, card: 'source' in p! ? p!.source.cardCode : '', given: label(state, given), arm: label(state, chosen), runLoss: Math.round(pools.runLoss(state) * 10) / 10, options: a.opts?.map(o => ({ id: o.id, out: o.out, one: Math.round((prompts.scoreOutcome(state, o.after, 'corp') + prompts.freeRezSaving(state, o.after)) * 10) / 10, settled: Math.round((prompts.scoreOutcome(state, o.best, 'corp') + prompts.freeRezSaving(state, o.after)) * 10) / 10 })), step: 'source' in p! ? p!.source.step : '', root: (state.corp.servers[state.activeRun!.server]?.root ?? []).map(c => `${core.cardDef(c).title}${c.isRezzed ? '*' : ''}${c.advancementCounters ? '+' + c.advancementCounters : ''}`), corpCredits: state.corp.credits, hq: state.corp.hq.length };
         watches.push({ rec, turn: state.turnNumber, server: state.activeRun!.server, score: state.runner.score });
       }
       return chosen;

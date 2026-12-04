@@ -201,8 +201,6 @@ export interface WalkBoard {
   plans: Record<string, WalkPlan[]>;
   /** `${ice id}|${granters gone}|${choice}` (some gone, or a choice made). */
   types: Record<string, string[]>;
-  /** plan.bypass: the Runner's own bypasses (Physarum Entangler) are tried. */
-  bypass: boolean;
   /**
    * The rig's bypass cards (bypassModes, R-C1 W0b commit 1), by rig index, each mode's condition met on this board (read
    * once: Fransofia's "15 or more" is the Corp's credits now, never the walk's `corp`), cost and once flag free here.
@@ -324,11 +322,28 @@ export interface WalkState {
 }
 
 /** A break plan as the walk spends it: breakPlans' credits and its spends, by rig index. */
+/** R-D 2d-2: the virus counters the lowering cards `lower.idxs` hold on the carried state (a card gone holds none). */
+export const lowerable = (ws: WalkState, lower: { idxs: number[] }): number => lower.idxs.reduce((n, i) => n + (ws.gone.includes(i) ? 0 : ws.virus[i]), 0);
+/** R-D 2d-2: the virus counts after `lower.n` counters are spent from the lowering cards in their order (the executor's order). */
+export function spendLower(ws: WalkState, lower: { idxs: number[]; n: number }): number[] {
+  const virus = [...ws.virus];
+  let left = lower.n;
+  for (const i of lower.idxs) {
+    if (ws.gone.includes(i)) continue;
+    const n = Math.min(left, virus[i]);
+    virus[i] -= n;
+    left -= n;
+  }
+  return virus;
+}
+
 export interface WalkPlan {
   breaker: number;
   credits: number;
   stealth: number;
   counter?: { idx: number; kind: 'virus' | 'power'; n: number };
+  /** R-D 2d-2: `n` virus counters of the lowering cards at rig indexes `idxs` (Leech), pooled, spent in that order. */
+  lower?: { idxs: number[]; n: number };
   grip: number;
   mayfly: boolean;
   spike: boolean;
@@ -446,7 +461,7 @@ export interface Reading<V, S extends WalkState = WalkState> {
 export type LineStep =
   | { kind: 'bypass'; ice: string; card: number | 'run'; mode: number }
   | { kind: 'toll'; ice: string; answer: 'toll' | 'tags' | 'net' | 'clicks' | 'credits' }
-  | { kind: 'break'; ice: string; broken: number[]; botulus: number; clicks: number; self: number; plan?: { key: string; i: number } }
+  | { kind: 'break'; ice: string; broken: number[]; botulus: number; clicks: number; self: number; plan?: { key: string; i: number }; lowers?: number }
   | { kind: 'unless'; ice: string; sub: number; answer: 'pay' | 'net' | 'jack' | 'trash'; idx?: number }
   | { kind: 'jack'; after: string }
   | { kind: 'trashForCost'; card: number | null }
@@ -529,6 +544,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
       }
     }
     this.keyUse = once;
+    // R-D 2d-2 (red team M2): a lowering card's counters are keyed only where some plan of this walk can spend them
+    for (const list of Object.values(board.plans)) for (const p of list) for (const i of p.lower?.idxs ?? []) counterUse.add(i);
     this.counted = board.rig.flatMap((r, i) => (r.counted || counterUse.has(i) ? [i] : []));
     const facts = targets.flatMap(t => t.ice.flatMap(i => (i.rezGains ? [...i.subs, i.rezGains] : i.subs)));
     const effects = facts.flatMap(f => f.does);
@@ -992,7 +1009,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const f = this.firstUses(ws0);
     const ws = f && !ice.broken ? { ...ws0, enc: Math.min(ws0.enc + 1, f.cap) } : ws0;
     let best = this.r.fail;
-    if (this.board.bypass && !ice.begun) {
+    if (!ice.begun) {
       const note = (v: V, card: number | 'run', mode: number): V => (this.st ? this.r.step!({ kind: 'bypass', ice: ice.id, card, mode }, v) : v);
       // S-Dobrado's first encounter: "bypass it" (not under way: the engine bypasses at once, with no prompt)
       // Alarm Clock's use is a delayed conditional ability: trashing the card during the run leaves it (9.6.13, 9.10.1)
@@ -1095,8 +1112,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
       if (first !== undefined && ((this.r.cutsEnding && !this.retries) || open.some((i, k) => i > first && set & (1 << k)))) continue;
       const b = open.length - unbroken.length;
       const resolve = (w: S) => this.resolve(w, ice, types, unbroken, 0, next, at);
-      const as = (v: V, botulus: number, clicks: number, self: number, plan?: { key: string; i: number }): V =>
-        this.st ? this.r.step!({ kind: 'break', ice: ice.id, broken: open.filter((_, k) => set & (1 << k)), botulus, clicks, self, ...(plan ? { plan } : {}) }, v) : v;
+      const as = (v: V, botulus: number, clicks: number, self: number, plan?: { key: string; i: number }, lowers = 0): V =>
+        this.st ? this.r.step!({ kind: 'break', ice: ice.id, broken: open.filter((_, k) => set & (1 << k)), botulus, clicks, self, ...(plan ? { plan } : {}), ...(lowers ? { lowers } : {}) }, v) : v;
       if (b === 0) {
         best = this.r.runner(best, as(resolve(ws), 0, 0, 0));
         continue;
@@ -1121,7 +1138,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
           const list = this.planList(ice, z, w2);
           for (let i = 0; i < list.length; i++) {
             const p = list[i];
-            if (this.usable(w2, p)) best = this.r.runner(best, as(self(w2, w => this.payPlan(w, p, resolve)), x, byClicks, bySelf, this.st ? { key: this.planKey(ice, z, w2), i } : undefined));
+            if (this.usable(w2, p)) best = this.r.runner(best, as(self(w2, w => this.payPlan(w, p, resolve)), x, byClicks, bySelf, this.st ? { key: this.planKey(ice, z, w2), i } : undefined, p.lower?.n));
           }
         }
       }
@@ -1151,6 +1168,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
 
   private usable(ws: S, p: WalkPlan): boolean {
     if (ws.gone.includes(p.breaker) || (p.spike && ws.spike) || p.stealth > ws.stealth || p.grip > ws.grip) return false;
+    if (p.lower && lowerable(ws, p.lower) < p.lower.n) return false;
     return !p.counter || (p.counter.kind === 'virus' ? ws.virus : ws.power)[p.counter.idx] >= p.counter.n;
   }
 
@@ -1162,6 +1180,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       if (p.counter.kind === 'virus') w.virus = list;
       else w.power = list;
     }
+    if (p.lower) w.virus = spendLower(w, p.lower);
     if (p.mayfly && !w.mayfly.includes(p.breaker)) w.mayfly = [...w.mayfly, p.breaker].sort((a, b) => a - b);
     // A plan's grip discards are a cost, not damage (S4)
     return this.pay(p.grip && this.r.mark ? this.r.mark(w, { kind: 'discard', n: p.grip }) : w, p.credits - p.stealth, then);

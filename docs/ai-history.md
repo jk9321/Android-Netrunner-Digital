@@ -115,3 +115,75 @@ Deleted 2026-12-03 (cleanup lane 1, B15): no reader in src/ai. Was: `reverseBluf
 Corp: the naked-agenda reverse bluff (Jeff, 2026-10-26): only after the Runner has seen a
 trap and while the Corp still has unseen traps, at most once a game, and weighted low
 unless it is early or the Runner is short of credits or cards.
+
+## plan.oneAgendaGuess
+
+Deleted 2026-12-03 (cleanup lane 1 group 2): off in all play. Its codeHealth reason: Runner-view consistency (runs.ts remoteAgendaOdds in corpBoardValue); -0.6 ± 0.7 alone (run 42403914400); carried broke +1.3 ± 1.0 alone and the set's +4.0 ± 2.0 (run 42463624862); +7% time; on when a human hole needs it. Removed with it: evaluate corpBoardValue's remoteAgendaOdds branch, remoteAgendaOdds' hiddenCardOdds branch, unseenSteal's `guess`. Was: `oneAgendaGuess: false,`
+
+Code audit cleanup item 9: the Runner's board score and run choice guess a facedown card the same way (runs.ts remoteAgendaOdds, evaluate corpBoardValue).
+
+## tuning.wary
+
+Folded 2026-12-04 (cleanup lane 1 group 2, F159): every Runner prices traps deck-aware (runs.ts centralTraps' unseen share always on). The `wary` parameter and RunOptions.wary are gone, with the `wary = false` defaults of serverValue, serverValueWin, accessAnswer and extraAccessWorth, so no caller can stay not-wary. Was: `wary: true,`
+
+Runner: trap caution from the traps the Corp has shown.
+
+## bypass
+
+Folded 2026-12-04 (cleanup lane 1 group 3): bypass is always priced; the walk's WalkBoard.bypass flag went with it. Was: `bypass: true,`
+
+Runner: bypass (rules 6.5.8) is priced: S-Dobrado and Window of Opportunity runs skip their ice, bypass cards in the rig cut ice costs, and "bypass this ice?" prompts weigh the encounter they skip (runs runBypasses, prompts).
+
+## openSteal
+
+Folded 2026-12-04 (cleanup lane 1 group 3). Was: `openSteal: true,`
+
+Jeff, 2026-10-29: an agenda in an open remote is as good as stolen: steal odds 1, and the Runner reply counts it stolen even when the sampled Runner didn't run it.
+
+## openStealUnrun
+
+Folded 2026-12-04 (cleanup lane 1 group 3). Was: `openStealUnrun: true,`
+
+Jeff, 2026-10-31 (same report): the Runner reply counts as stolen only open-remote agendas the sampled Runner never ran; one it ran and was stopped from survived (runnerReply.ts).
+
+## iceStopRunner
+
+Folded 2026-12-04 (cleanup lane 1 group 3). Was: `iceStopRunner: true,`
+
+Jeff, 2026-10-31: the ice worth cap is this Runner's credits plus two turns of income, at least 8 (iceValues.ts iceStop); wins over iceStopHigh. Batch 663: 47.1% vs 49.2% base (noise, in band); kept on as Jeff's model. icePacing off (install ice it can't rez) was 45.4%, remote steals 487 -> 566: icePacing stays.
+
+## iceStopAnchor
+
+Folded 2026-12-04 (cleanup lane 1 group 3). Was: `iceStopAnchor: true,`
+
+Jeff, 2026-11-05: iceStopRunner's cap reads the Runner's credits at the start of the decision, so gaining or spending credits doesn't move ice worth (iceValues.ts stopCredits, noted by handValues.ts inDecision).
+
+## plannerSearch, plannerSeed, plannerDiscard
+
+Folded 2026-12-04 (cleanup lane 1 group 3; Corp ruling: plannerSeed's off path dealt from the real rng or state, a dishonest mode, RULE-HIDDEN-INFO). Was also `plannerSearch: true,` and `plannerSeed: true,`. Was: `plannerDiscard: true,`
+
+Structural review item 4 (Fable spec, 2026-11-07; turnPlanner.ts): the planner's search widened, in pieces, each
+read only with plannerSearch on and batched alone. On by default since review 1 (2026-11-07).
+plannerSeed: the Corp's Runner reply deals the hidden cards from one seed per decision (game, turn, clicks left:
+turnPlanner.ts currentDecisionSeed), so every candidate of a decision is played out on the same deals and differs
+only by its line; the next decision gets fresh deals. (Round 1 seeded by turn: stuck in HQ +3.5, a scope error.)
+plannerBuild (the Corp's planner builder; read only with the ranking, deleted with it in Step 4 Stage C7: the order's
+build slot took its place).
+plannerDiscard: a playout that ends the turn over its maximum hand size plays the discard step through the engine
+with the AI's own discard answer before the leaf (rules 5.6.3a Corp, 5.7.2a Runner). It matters for the Runner's
+planner (and a threat leaf): the Corp's played-out reply already starts with the Corp ending its turn and discarding.
+Batches (2026-11-07, paired vs beta 706ec36, 36.7%, 2,210 games; docs/ai-batch-log.md): seed +1.9 ± 1.3, build
++1.6 ± 1.0 (stuck in HQ -3.5 ± 1.0), discard -0.3 ± 0.8, the three together +0.6 ± 1.3 (stuck in HQ -2.0). With
+patches off as well (plannerPatchesOff, 1ddd282; deleted in audit Step 3) +0.3 ± 1.3, broke -4.2, stuck in HQ
+-2.1, but "tag not used" +2.3 ± 1.1: dropping tagFirst costs the trash-the-tagged-resource play it was written for,
+so the patches stay on (item 6). (tagFirst is an L-48 debt since untangle U3-del: plan.corpDebts.tagFirst.)
+
+## corpTurnDamageOwn
+
+Folded 2026-12-04 (cleanup lane 1 group 3). Was: `corpTurnDamageOwn: true,`
+
+Bug report #44 (Jeff's Runner test game 12, 2026-11-09): the damage clock left after the Runner's turn (effectValues
+damageThreat on the Corp's turn) counts only damage the Corp can deal on its own turn: not damage on access (Urtica
+Cipher) and not damage "if the Runner is tagged" while it has no tag (Orbital Superiority). Off: both made a 4-damage
+burst, so a Runner left on 1 card in grip was worth 33 points of flatline, and at T2 the planner put Tithe on an empty
+remote (its reply Runner ran into it and lost cards) over icing an HQ holding three agendas: Send a Message stolen.

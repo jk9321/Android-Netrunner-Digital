@@ -5,7 +5,6 @@ import { abilityUsedKey } from '../../core/engine/actions/ability';
 import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, PACE, perTurn, priceIce, pricingIce, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { extraAccessWorth, tagCost } from '../runs';
-import { tuning } from '../synergy';
 import { cardTag, onBoard } from '../evaluate';
 import { badPublicityWorth } from '../prompts';
 import type { GameState } from '../../core';
@@ -134,7 +133,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
       if (side !== 'runner' || prompt.kind !== 'effect_choice' || prompt.source.step !== 'breach') return undefined;
       const server = state.activeRun?.server ?? 'hq';
       const tagged = { ...state, runner: { ...state.runner, tags: state.runner.tags + 1 } };
-      return { kind: 'effect_choice', optionId: extraAccessWorth(tagged, server, memory, tuning.wary) > tagCost(state) ? 'tag' : 'no' };
+      return { kind: 'effect_choice', optionId: extraAccessWorth(tagged, server, memory) > tagCost(state) ? 'tag' : 'no' };
     },
     synergy: { gives: { hq: 1, rd: 1 }, wants: { runs: 1 }, when: ['ifTagged'] },
     value: { rig: 2.5 },

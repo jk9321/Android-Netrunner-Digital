@@ -351,6 +351,53 @@ describe('the hold walk against a brute force of the same model (brief section 6
     expect(pin380).toEqual({ clock: true, servers: ['hq'], walk: false, brute: false, ice: ['M.I.C.', 'Ballista'], credits: 3 });
     expect(misses).toEqual([]);
   }, 600_000);
+
+  // R-D 2d-2 (R-232): Leech's counters lower the encountered ice by 1 each ("Hosted virus counter: The ice you are
+  // encountering gets -1 strength for the remainder of this encounter"; 6.9.3b, the encounter's paid ability window),
+  // spent by the walk's plans (PlanView.lowers) and keyed in its memo where a plan can spend them (red team M2). Leech
+  // with 0 to 3 counters (0 on about 1 in 7) on 4 boards in 5; one run, or two on the same server (the counters shared between the runs).
+  // `mattered`: boards where the brute gets in with Leech's counters and not without them
+  it('agrees with turnReach and serverHold on 4,000 servers with Leech (R-D 2d-2, seed 20261204)', () => {
+    const r = rng(20261204);
+    const misses: string[] = [];
+    let compared = 0;
+    let reached = 0;
+    let mattered = 0;
+    let holdsAsked = 0;
+    for (let n = 0; n < 4000; n++) {
+      const { s, rez } = randomBoard(r);
+      s.activePlayer = 'corp';
+      const leech = r() < 0.8 ? Object.assign(createCardInstance(s, '30008'), { isRezzed: true, tokens: { virus: r() < 0.15 ? 0 : 1 + Math.floor(r() * 3) } }) : undefined;
+      if (leech) s.runner.rig.programs.push(leech);
+      const servers = n % 3 === 2 ? ['remote1', 'remote1'] : ['remote1'];
+      const sets = servers.map(() => rez);
+      const want = inCorp(s, () => bruteReach(s, servers, sets));
+      if (want === null) continue;
+      compared++;
+      if (want) reached++;
+      if (leech && want && leech.tokens.virus) {
+        const without = { ...s, runner: { ...s.runner, rig: { ...s.runner.rig, programs: s.runner.rig.programs.map(c => (c === leech ? { ...c, tokens: { virus: 0 } } : c)) } } };
+        if (inCorp(without, () => bruteReach(without, servers, sets)) === false) mattered++;
+      }
+      const got = inCorp(s, () => turnReach(s, servers, sets).reaches);
+      if (got !== want) {
+        const ice = s.corp.servers.remote1.ice.map(c => `${cardDef(c).title}${c.isRezzed ? '*' : rez.includes(c.instanceId) ? '+' : ''}`);
+        misses.push(`#${n} ${servers}: walk ${got}, brute ${want}; leech ${leech?.tokens.virus ?? '-'}; ice ${ice}; $${s.runner.credits} clicks ${s.runner.maxClicks}`);
+      }
+      if (servers.length === 1 && n % 5 === 0) {
+        const holds = inCorp(s, () => bruteHolds(nextTurnBoard(s), 'remote1'));
+        if (holds === null) continue;
+        holdsAsked++;
+        const h = inCorp(s, () => serverHold(s, 'remote1', { when: 'runnerTurn' }));
+        if (h.holds !== holds) misses.push(`#${n} holds: walk ${h.holds}, brute ${holds}`);
+      }
+    }
+    expect(compared).toBeGreaterThan(3000);
+    expect(Math.min(reached, compared - reached)).toBeGreaterThan(compared / 10);
+    expect(misses).toEqual([]);
+    expect(mattered).toBeGreaterThan(20);
+    expect(holdsAsked).toBeGreaterThan(400);
+  }, 600_000);
 });
 
 /**

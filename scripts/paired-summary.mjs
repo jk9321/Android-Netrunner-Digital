@@ -12,12 +12,33 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-/** Games from shard files (the last line of each is a JSON array) or a saved deals file. */
+/**
+ * The files readGames could not read (tracker X-06): a shard process that died (out of memory, killed, timed out)
+ * leaves an empty or cut file. Its deals are missing from the totals and from the pairing (a deal one batch lacks is
+ * left out of it); printUnread names the files, so the summary says so instead of dying on the JSON.
+ */
+export const unreadFiles = [];
+
+/** Games from shard files (the last line of each is a JSON array) or a saved deals file; an unreadable file gives none. */
 export function readGames(files) {
   return files.flatMap(f => {
     const lines = readFileSync(f, 'utf8').trim().split('\n');
-    return JSON.parse(lines[lines.length - 1]);
+    try {
+      const games = JSON.parse(lines[lines.length - 1]);
+      if (Array.isArray(games)) return games;
+    } catch {
+      // an empty or cut file: named below
+    }
+    unreadFiles.push(f);
+    return [];
   });
+}
+
+/** The unread files' line (quiet.mjs flags it): printed first, so a summary with missing deals says so at the top. */
+export function printUnread() {
+  if (!unreadFiles.length) return;
+  console.log(`UNREAD SHARD FILES (a shard process that crashed, ran out of memory or timed out; its deals are missing): ${unreadFiles.length}`);
+  for (const f of unreadFiles.slice(0, 10)) console.log(`  ${f}`);
 }
 
 /** Splits argv into this batch's files and the --base batch's files. */
@@ -191,5 +212,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.error('usage: node scripts/paired-summary.mjs this/*.json --base base/*.json');
     process.exit(1);
   }
-  printPaired(readGames(files), readGames(base));
+  const games = readGames(files);
+  const baseGames = readGames(base);
+  printUnread();
+  printPaired(games, baseGames);
 }

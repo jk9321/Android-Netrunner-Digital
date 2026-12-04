@@ -1,8 +1,8 @@
 /**
- * Item 4 diagnostics (plan.plannerSearch): plays a few self-play games and prints how often the order's agenda and build
+ * Item 4 diagnostics (the planner's widened search, always on since cleanup lane 1): plays a few self-play games and prints how often the order's agenda and build
  * slots were among the planner's candidates and how often they won, with the time per Corp and Runner decision.
  *
- *   PLAN_OFF=+plannerSearch npx vite-node scripts/planner-stats.ts -- [games] [normal|hard]
+ *   npx vite-node scripts/planner-stats.ts -- [games] [normal|hard]
  */
 import { actingSide, createInitialGameState } from '../src/core';
 import { GameRunner } from '../src/ai/playout';

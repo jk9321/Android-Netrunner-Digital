@@ -358,7 +358,7 @@ describe('R-14j, the O2 red team boards (guards: right on 0b9d44a)', () => {
     const priced = getLegalActions(next, 'runner').filter(x => x.type === 'RESOLVE_PROMPT').map(x => {
       const m = executeAction(structuredClone(next), x);
       const step = R(() => walkStepTerms(next, m));
-      return { id: x.type === 'RESOLVE_PROMPT' && x.choice.kind === 'effect_choice' ? x.choice.optionId : '?', v: step.terms + (R(() => runRest(m, runner.memory, false, step.lost)) ?? 0) };
+      return { id: x.type === 'RESOLVE_PROMPT' && x.choice.kind === 'effect_choice' ? x.choice.optionId : '?', v: step.terms + (R(() => runRest(m, runner.memory, step.lost)) ?? 0) };
     });
     expect(priced.sort((x, y) => y.v - x.v)[0].id).toBe('3');
   });
@@ -400,7 +400,7 @@ describe('R-14j, Gemini\'s two runRestWorth boards', () => {
     const { s, cleaver } = palisades();
     const boosted = structuredClone(s);
     boosted.activeRun!.encounter!.boosts = { [cleaver]: 1 };
-    const pool = (b: GameState) => R(() => { const a = runLine(b, 'remote-9', inRunOptions(b, undefined, false), { line: true }); return (a.end as { pool: number }).pool; });
+    const pool = (b: GameState) => R(() => { const a = runLine(b, 'remote-9', inRunOptions(b, undefined), { line: true }); return (a.end as { pool: number }).pool; });
     expect(pool(boosted) - pool(s)).toBe(2);
     const after = structuredClone(boosted);
     after.runner.credits -= 2;
@@ -418,7 +418,7 @@ describe('R-14j, Gemini\'s two runRestWorth boards', () => {
     const boosted = structuredClone(s);
     boosted.activeRun!.encounter!.boosts = { [cleaver]: 1 };
     expect(R(() => corpBoardValue(boosted, 'runner'))).toBeCloseTo(R(() => corpBoardValue(s, 'runner')), 6);
-    expect(R(() => runRest(boosted, undefined, false)!)).toBeGreaterThan(R(() => runRest(s, undefined, false)!));
+    expect(R(() => runRest(boosted, undefined)!)).toBeGreaterThan(R(() => runRest(s, undefined)!));
   });
 
   // Board 2: Tithe outer, Palisade inner (strength 4), a faceup Superconducting Hub in the root, Curupira (strength 1;
@@ -451,11 +451,11 @@ describe('R-14j, Gemini\'s two runRestWorth boards', () => {
   // net damage still to resolve in this encounter (runRestWorth left the encounter under way out), so "worth 0" reads
   // "worth no more than 0": no access is priced in (board unchanged; deviation listed in the hand-off)
   it('board 2: with no counters and 0 credits the rest of the run is worth no more than 0', () => {
-    expect(R(() => runRest(titheCurupira(0), undefined, false))).toBeLessThanOrEqual(0);
+    expect(R(() => runRest(titheCurupira(0), undefined))).toBeLessThanOrEqual(0);
   });
 
   it('board 2 twin: with 3 counters the bypass gets in and the rest of the run is worth more than 0', () => {
-    expect(R(() => runRest(titheCurupira(3), undefined, false))).toBeGreaterThan(0);
+    expect(R(() => runRest(titheCurupira(3), undefined))).toBeGreaterThan(0);
     expect(R(() => runRestWorth(titheCurupira(3)))).toBeGreaterThan(0);
   });
 });

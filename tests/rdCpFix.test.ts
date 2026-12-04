@@ -94,7 +94,7 @@ describe('B: the Archives steal set', () => {
     s.corp.archives.faceDown = [];
     s.corp.servers.archives.root = [];
     const purse: BreachPurse = { pool: 3, runOnly: 0, fund: 0, clicks, keptRates: [] };
-    return inDecision(s, 'runner', () => ({ s, ...serverValueWin(s, 'archives', 0, undefined, false, { purse }, grip), win7: stealWinWorth(s, 'runner') }));
+    return inDecision(s, 'runner', () => ({ s, ...serverValueWin(s, 'archives', 0, undefined, { purse }, grip), win7: stealWinWorth(s, 'runner') }));
   };
 
   it('two Méliès with 1 click: one steal, no win; with 2 clicks the win, less the first steal\'s click', () => {
@@ -221,7 +221,7 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
     expect(at.activeRun?.server).toBe('hq');
     const cleared = structuredClone(at);
     cleared.activeRun = { ...cleared.activeRun!, extraAccesses: 0, breachInstead: undefined };
-    const o = inDecision(at, 'runner', () => inRunOptions(at, undefined, false));
+    const o = inDecision(at, 'runner', () => inRunOptions(at, undefined));
     const live = inDecision(at, 'runner', () => runLine(at, 'hq', o));
     const plain = inDecision(cleared, 'runner', () => runLine(cleared, 'hq', o));
     expect(live.end?.reran).toBe(true);
