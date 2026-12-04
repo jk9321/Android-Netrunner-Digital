@@ -21,12 +21,12 @@
 import { GameState } from '../../core';
 import type { RunOptions } from '../runs';
 import { runFire } from '../runs';
-import { frameChecks } from '../pricing';
+import { frameChecks, plan } from '../pricing';
 import { Traversal, walkWork, workMark } from '../walk/traversal';
 import type { BoardMark, LineStep, Reading, WalkPlan, WalkState, WalkStopper } from '../walk/traversal';
 import { beginCard, gatherRun } from './walkView';
 import type { Refusal, RunnerQuestion } from './walkView';
-import { endParts, endWorth, flatlineLoss, labelPrice, outsidePrice, type BreachMemo, type EndParts } from './walkWorth';
+import { endParts, endWorth, flatlineLoss, labelPrice, lostCardPrice, outsidePrice, type BreachMemo, type EndParts } from './walkWorth';
 import type { EndBoard, Outside } from './walkWorth';
 
 /** The Runner's walk state: the traversal's, the pool and the end board's fields the walk does not carry. */
@@ -158,7 +158,7 @@ export function labelTotal(state: GameState): (ws: RunnerWalkState) => string {
  * `tail` the memo key's part for the marks (marksTail unless the worth reads less of them).
  * Exported for the tests (the comparable, rule 1; the members' Runner values).
  */
-export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked' | 'trashable' | 'board'>, worth: (e: EndBoard) => number, loss: number, ends = new Map<string, number>(), tail = marksTail): Reading<V, RunnerWalkState> {
+export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked' | 'trashable' | 'board'>, worth: (e: EndBoard) => number, loss: number, ends = new Map<string, number>(), tail = marksTail, takePrice?: () => number[]): Reading<V, RunnerWalkState> {
   const fail = A.of(-Infinity, null);
   const priced = (ws: RunnerWalkState, kind: EndBoard['kind']): V => {
     const e = endBoard(ws, kind);
@@ -189,6 +189,7 @@ export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked'
     keyTail: tail,
     leavesOut: false,
     trashable: q.trashable,
+    ...(takePrice ? { takePrice } : {}),
     jackOut: true,
     orEndTakesEnd: false,
     noStealEnds: false,
@@ -256,8 +257,8 @@ function startOf(q: RunnerQuestion, outside: Outside): RunnerWalkState {
   return { ...q.first, pool, damage: 0, core: 0, discard: 0, bounced: [], noSteal: false, labels: [] };
 }
 
-function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>, tail?: (ws: RunnerWalkState) => string): V {
-  const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss, ends, tail), q.board, [q.target]);
+function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>, tail?: (ws: RunnerWalkState) => string, takePrice?: () => number[]): V {
+  const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss, ends, tail, takePrice), q.board, [q.target]);
   const e = q.entry;
   return e.kind === 'start' || e.kind === 'begin' ? walk.fromRunStart(start) : e.kind === 'movement' ? walk.fromMovement(start, e.pos, e.after) : e.kind === 'server' ? walk.fromServer(start) : e.kind === 'redirect' ? walk.fromRedirect(start) : walk.fromIce(start, e.pos);
 }
@@ -310,14 +311,18 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   // throws at a label priced off the dyadic grid: then the question is walked with them all (R-C2 Part 3 F4 deleted F143
   // A and B, the breach-only worth, its tail and its answers, with their one reader, the save-up shortfall)
   let tail = own ? marksTail : labelTotal(state);
+  // F199 option 3c (plan.takeGrain, a declared approximation): the Corp's trash takes walk the free cards by their loss
+  // price as the owners' end board prices them (a free card holds no counters when taken); a caller's own worth walks all
+  let prices: number[] | undefined;
+  const takePrice = !own && plan().takeGrain ? () => (prices ??= q.rig.map(c => lostCardPrice(state, c, 0, 0))) : undefined;
   const walked = <V>(A: Algebra<V>): V => {
-    if (tail === marksTail) return ask(q, A, worth, loss, start, ends, tail);
+    if (tail === marksTail) return ask(q, A, worth, loss, start, ends, tail, takePrice);
     try {
-      return ask(q, A, worth, loss, start, ends, tail);
+      return ask(q, A, worth, loss, start, ends, tail, takePrice);
     } catch (e) {
       if (!(e instanceof NotDyadic)) throw e;
       tail = marksTail;
-      return ask(q, A, worth, loss, start, ends, tail);
+      return ask(q, A, worth, loss, start, ends, tail, takePrice);
     }
   };
   if (opts.line === false) {
