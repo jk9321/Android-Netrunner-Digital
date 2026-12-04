@@ -44,21 +44,19 @@ function leechVirus(state: GameState): number {
   return PAYOUT_RISK.clickWait * (perStrength.length ? Math.min(2, Math.min(...perStrength)) : 0.5);
 }
 
-// The cards the deciding Corp cannot know: those in R&D at the decision's root (V-B B6 review M1b); the rest it knows.
+// The cards the deciding Corp cannot know: those in R&D at the decision's root; the rest it knows.
 const rootRd = new WeakMap<GameState, Set<string>>();
 const rdIdsAt = (root: GameState) => rootRd.get(root) ?? rootRd.set(root, new Set(root.corp.rd.map(c => c.instanceId))).get(root)!;
 /**
  * Tāo Salonga: the swap of 2 installed ice (on two servers) that most raises what the Runner's runs on those two servers
  * are worth, read from reader 1's line (runnerPorts.runWorth, the walk: the server's reach and its breach together),
  * asked as a run on a fresh turn (the Runner's clicks for a turn, no run under way: the swap is for later runs). Each
- * server's worth is at least 0 (R-206, R-D 3a: the Runner need not run it), so a trap server made harder is no gain and a
+ * server's worth is at least 0 (R-206: the Runner need not run it), so a trap server made harder is no gain and a
  * server the walk cannot get into counts 0 until a swap opens it. None if no swap gains at least 2. Rare (Tāo's own
- * trigger), so no bound. R-D 2e (S4, the Corp coordinator's ruling 2026-12-03): this replaced a weight (serverValue,
- * floored at 0.3) times what the line paid to get in (the per-ice cap where it does not get in), which priced a server
- * the walk could not reach at its whole breach worth.
+ * trigger), so no bound.
  */
 export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
-  runFire('tao'); // the lockstep's fire (R-D 2e bar 1 rerun): a decision that read the swap
+  runFire('tao'); // the lockstep's fire: a decision that read the swap
   const servers = Object.values(state.corp.servers).filter(s => s.ice.length > 0);
   const placed = servers.flatMap(s => s.ice.map(ice => ({ ice, server: s.id })));
   const board: GameState = { ...state, activeRun: null, pendingPrompts: [], runner: { ...state.runner, clicks: Math.max(state.runner.clicks, state.runner.maxClicks) } };
@@ -102,7 +100,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30004': {
     synergy: { gives: { virus: 1, breakers: 0.5 } },
     // "When your turn begins, place 1 virus counter on this program" (rule 5.7.1); "Hosted virus counter: Break 1 subroutine on host ice."
-    // breaksHostSubroutine is read by both sides (R-A A-move): the walk, and the Runner's botulusBreaks (runs.ts, its ice prices)
+    // breaksHostSubroutine is read by both sides: the walk, and the Runner's botulusBreaks (runs.ts, its ice prices)
     holdFacts: { runnerTurnStart: { counters: { kind: 'virus', n: 1 } }, breaksHostSubroutine: { counter: 'virus' } },
     // A second Botulus on the same host adds its own counters (counterValues.ts trojanHostWorth: worth while the host's subroutines take them)
     runFacts: { trojan: { second: 'adds' } },
@@ -122,8 +120,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     synergy: { gives: { virus: 1, econ: 1 } },
     value: { rig: 1 },
     // A virus counter a turn (2 credits each when cashed), banked until cashed within about 4 turns, and lost to a purge.
-    // plan.fermenterBank (Jeff, 2026-11-05, his Corp game 1: the Runner clicked for credits on 0 credits beside 15
-    // banked counters): a purge takes the whole bank, so each turn held risks 8% of it against the 1 counter it adds;
+    // A purge takes the whole bank, so each turn held risks 8% of it against the 1 counter it adds;
     // past 12 counters holding on gains nothing
     runner: (state, code, card) =>
       perTurn(state, counterWorthOf(state, code, 'virus'), 'runner', 0, 4, virusWait()) *
@@ -166,8 +163,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Zahya
   '30010': {
     synergy: { gives: { econ: 0.5 }, wants: { hq: 1.5, rd: 1.5 } },
-    // R-C1 CP2 O (A1): the gain is the prompt chain's (prompts.ts scoredAnswer). The old wait (a 1-credit gain held while 2
-    // clicks were left) lost the credit in 14 of 17 waiting turns traced (net -13 credits: o-overrides/step1-trace.md)
+    // The gain is the prompt chain's (prompts.ts scoredAnswer)
   },
   // Mutual Favor
   '30011': { synergy: { gives: { breakers: 1 }, wants: { runs: 0.5 }, when: ['successfulRun'] } },
@@ -227,7 +223,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     counters: { credit: () => 0.7 }, // 3 per successful click-run on a central not yet run this turn
     counterFormulas: { credit: redTeamCredit },
     run: (state?: GameState): RunOptions => {
-      // Red Team: if successful, take 3 credits from it. R-D Part 5 (P7): they leave its hosted credits (successFrom), which
+      // Red Team: if successful, take 3 credits from it. They leave its hosted credits (successFrom), which
       // the walk prices at the card's counterWorth and the success end board takes off the card
       const team = state?.runner.rig.resources.find(c => c.cardCode === '30018');
       const take = team ? Math.min(3, team.tokens.credit ?? 0) : 3;
@@ -248,7 +244,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30022': {
     synergy: { gives: { install: 1 }, wants: { breakers: 0.5 } },
     value: { rig: 2.5 },
-    // +1 MU; first program each turn 1 credit cheaper: a credit for each program still to install, over the turns left (Jeff, 2026-10-30: early it saves a ton)
+    // +1 MU; first program each turn 1 credit cheaper: a credit for each program still to install, over the turns left (early it saves a ton)
     runner: state => {
       const programs = [...state.runner.grip, ...state.runner.stack].filter(c => cardDef(c).type_code === 'program').length;
       return muWorth(state) + 0.6 * perTurn(state, 1, 'runner', 0, programs);
@@ -371,7 +367,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       return { keep: remote, upgrade: [remote, central] };
     },
     // "Whenever the Runner approaches this server, end the run unless they either spend [click][click] or pay 5[credit]."
-    // (6.9.4g): the toll the walk and the Runner's toll readers read (R-C1 W0b, R-10d)
+    // (6.9.4g): the toll the walk and the Runner's toll readers read (R-10d)
     holdFacts: { approach: { toll: { endRun: true }, unless: { clicks: 2, credits: 5 } } },
   },
   // Jinteki: Restoring Humanity
@@ -433,13 +429,13 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       const keep = 2 * card + 0.5 - cost;
       return { keep, econ: keep };
     },
-    // plan.spentSpinDoctor (bug report #5, Jeff 2026-11-02): rezzed, its 2 cards are drawn (in HQ, priced there); all it
+    // Rezzed, its 2 cards are drawn (in HQ, priced there); all it
     // can still do is shuffle up to 2 Archives cards back into R&D: a faceup card a slightly better R&D, a facedown one
     // maybe an agenda the Runner would steal from Archives. With Archives empty it is worth next to nothing. The Corp
     // knows its own Archives cards (an agenda by its points), except one drawn and discarded in a look-ahead: by the odds;
-    // and, as every asset since V-B B3, the option at one turn's measured risk where it sits (assetRisk)
+    // and, as every asset, the option at one turn's measured risk where it sits (assetRisk)
     spent: (state, viewer, spin) => {
-      // untangle U5 V1 (M5): by the viewer's own pool (the Corp's: its R&D, where a look-ahead discard came from)
+      // By the viewer's own pool (the Corp's: its R&D, where a look-ahead discard came from)
       const { agenda, agendaPoints } = hiddenCardOdds(state, viewer);
       const { faceUp, faceDown } = state.corp.archives;
       const root = pricing().anchor?.root, unseen = root && !corpKnowsRd() ? rdIdsAt(root) : undefined;
@@ -457,7 +453,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30054': {
     synergy: { gives: { ice: 1, tags: 1, denial: 0.5 } },
     // "When the Runner encounters this ice, end the run unless the Runner takes 1 tag" (6.9.3a)
-    // Read by both sides (R-A A-move): the walk, and the Runner's plainIcePrice (it takes the tag)
+    // Read by both sides: the walk, and the Runner's plainIcePrice (it takes the tag)
     holdFacts: { encounter: { toll: { endRun: true }, unless: { tags: 1 } } },
   },
   // Ping

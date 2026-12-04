@@ -14,7 +14,7 @@ import { memo } from './valueModel';
 import type { LineStep } from './walk/traversal';
 
 /**
- * The rez model (structural review item 2, Jeff approved 2026-11-06; plan.modelRez until 2026-12-03): what rezzing the
+ * The rez model: what rezzing the
  * approached ice in a run is worth to the Corp, in the value model's credits. The Corp may rez the approached ice only in the approach-ice paid
  * ability window (rules 6.4.3, 6.9.2b); ice left unrezzed is not encountered and the Runner moves past it (6.9.2c).
  *
@@ -30,9 +30,9 @@ import type { LineStep } from './walk/traversal';
  *
  * Comparing after the run matters: evaluate on a board mid-run counts affordable unrezzed ice as protecting an agenda
  * the Runner is about to walk past, so "before" would look safer than the run really leaves it.
- * rezToll and the old importance table fall out: breakable ice off an agenda server only earns its toll.
+ * Breakable ice off an agenda server only earns its toll.
  *
- * Not priced (review, 2026-11-06): inner ice rezzed in the playout is flipped by hand, so its on-rez effects (Ping's
+ * Not priced: inner ice rezzed in the playout is flipped by hand, so its on-rez effects (Ping's
  * tag) count only for the approached ice, which goes through the engine; and both branches leave the Runner's
  * remaining clicks as they are (a stopped Runner may run again this turn).
  */
@@ -50,8 +50,8 @@ export function modelRezParts(state: GameState, ice: CardInstance): { pass: numb
   if (!after?.activeRun) return undefined;
   const rezzed = after.corp.servers[run.server]?.ice.find(c => c.instanceId === ice.instanceId);
   if (!rezzed?.isRezzed) return undefined;
-  // Untangle U7b: with no unrezzed ice further in, the walk's reading of the rest of the run (rezReading); elsewhere, and
-  // where the walk refuses a branch, today's reading below (brief rev 1 R1; tracker F168 owns joining the two)
+  // With no unrezzed ice further in, the walk's reading of the rest of the run (rezReading); elsewhere, and where the
+  // walk refuses a branch, today's reading below (tracker F168 owns joining the two)
   const walked = rezReading(state, ice, after);
   if (walked) return { pass: walked.pass, rez: walked.rez, stops: walked.stops };
   const pass = restOfRun(state, run.icePosition - 1);
@@ -63,8 +63,7 @@ export function modelRezParts(state: GameState, ice: CardInstance): { pass: numb
 
 /**
  * The approached ice, rezzed in this state, is one the declared run bypasses (S-Dobrado's event, Alarm
- * Clock, the rig's bypass cards and their counters: all public, runs.ts bypassesAhead; 6.5.8a). Part A of spec
- * jeff-games-48-50, folded 2026-11-13 (plan.bypassHold).
+ * Clock, the rig's bypass cards and their counters: all public, runs.ts bypassesAhead; 6.5.8a).
  */
 export function runBypassed(state: GameState, ice: CardInstance): boolean {
   const run = state.activeRun;
@@ -79,7 +78,7 @@ export function runBypassed(state: GameState, ice: CardInstance): boolean {
  */
 function restOfRun(state: GameState, position: number): number {
   const server = state.activeRun ? state.corp.servers[state.activeRun.server] : undefined;
-  // Past the attacked server's ice: the breach is at the server the run breaches (stakeServer, F169 review R1: Maintenance
+  // Past the attacked server's ice: the breach is at the server the run breaches (stakeServer, F169: Maintenance
   // Access and Baker take the Runner elsewhere), not the attacked server's root
   if (!server || position < 0) return gotIn(state, state.runner.credits, state.activeRun && stakeServer(state.activeRun));
   const ice = server.ice[position];
@@ -116,7 +115,7 @@ function throughIce(state: GameState, ice: CardInstance, position: number): numb
 const ended = (state: GameState): GameState => ({ ...state, activeRun: null });
 
 /**
- * The board after the Runner gets into the server `at` (the server the run breaches: stakeServer, or U7b's line's `breachAs`; every caller names it) with `spare` credits for trash costs, Corp view: agendas in
+ * The board after the Runner gets into the server `at` (the server the run breaches: stakeServer, or the walk's line's `breachAs`; every caller names it) with `spare` credits for trash costs, Corp view: agendas in
  * the root stolen, the root cards it can afford trashed (cheapest first), and the central's agendas by the odds.
  */
 function gotIn(state: GameState, spare: number, at: string | null | undefined): number {
@@ -150,7 +149,7 @@ function gotIn(state: GameState, spare: number, at: string | null | undefined): 
       scoreArea: [...state.runner.scoreArea, ...agendas],
     },
   };
-  // F173 (rev 2, S2): a root set that wins ends the game (10.3.1c). Certain (stealable: certainWin) is the lost game, on
+  // F173: a root set that wins ends the game (10.3.1c). Certain (stealable: certainWin) is the lost game, on
   // evaluate's sentinel; otherwise its price on the clock (stealPrice), off the board with the agendas gone and the score unchanged
   if (stealWins(state, points)) {
     if (certainWin(state, server.id, 1)) return evaluate({ ...after, winner: 'runner' }, 'corp');
@@ -162,8 +161,7 @@ function gotIn(state: GameState, spare: number, at: string | null | undefined): 
 }
 
 /**
- * Untangle U7b (brief untangle/briefs/u7b-rez-reads-walk.md rev 1; count untangle/u7b/step0-report.md, run 46807112712):
- * the rest of the run read by the walk, at an approach-ice window with no unrezzed ice further in (R1; elsewhere today's
+ * The rest of the run read by the walk, at an approach-ice window with no unrezzed ice further in (elsewhere today's
  * restOfRun reads it, tracker F168). Two branches on the Corp's decision view `state`, each the Runner's line through the
  * rest of the run (runnerPorts.rezLine: the Runner's view, its grip the Corp's guess) and the Corp's value of where it ends:
  *   rez   the board after the rez, as modelRezParts plays it (`after`);
@@ -173,8 +171,8 @@ function gotIn(state: GameState, spare: number, at: string | null | undefined): 
  * breaches (its `breachAs`: Eru's, Beatriz's R&D), at the pool plus the credits kept back for unknown ice; a breach with no
  * steal (Ansel's noSteal) or no breach (`noBreach`), and every other end, evaluate with the run over. The walk's own
  * refusal 'past' (no toll at the server, nothing to choose) is straight in. Any other refusal: undefined, today's reading
- * (tallied). Named debts (R2): the Corp-side subroutine effects the line carries as labels (Ansel's, Brân's installs) are
- * not on the end board. F195 (corp-cp-fix item 1): a line that breaches the attacked server meets the Corp's own stopper
+ * (tallied). Named debts: the Corp-side subroutine effects the line carries as labels (Ansel's, Brân's installs) are
+ * not on the end board. F195: a line that breaches the attacked server meets the Corp's own stopper
  * there (LEO, corp/rez.ts leoEnd through rezEndPorts) on the board at the approach to the server; LEO's end is final only
  * where the server holds for the rest of the turn (leoGain); LEO kept for a later run this turn (once per turn) is not priced.
  * Not on it: Event Horizon and Red Room (importance-gated steps, F192), the 'past' refusal and a redirected breach.
@@ -279,13 +277,13 @@ function branch(B: GameState, server: string): { value: number; end: string; lin
   const breach = E.kind === 'breach' && !E.noSteal && !l.noBreach;
   const at = l.breachAs ?? runDestination(B.activeRun);
   // F195: the line reaches the attacked server; the Corp's own stopper there (LEO) on the board at its approach. `end`
-  // stays the walk's (rev 1 C5): only the value is the stopper's
+  // stays the walk's: only the value is the stopper's
   const leo = breach && at === server ? rezEndPorts.leoEnd(rezEndBoard(board)) : undefined;
   const value = leo ?? (breach ? gotIn(board, credits, at) : evaluate(ended(board), 'corp'));
   return { value, end: E.kind, line: l.line, rig: l.rig, stopper: leo !== undefined };
 }
 
-/** The end board at the approach to the server (rev 1 C3), a new object: the Corp's paid-ability window there (6.9.4g). Exported for its pin. */
+/** The end board at the approach to the server, a new object: the Corp's paid-ability window there (6.9.4g). Exported for its pin. */
 export const rezEndBoard = (b: GameState): GameState => ({
   ...b,
   pendingPrompts: [],
