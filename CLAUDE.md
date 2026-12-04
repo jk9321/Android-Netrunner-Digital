@@ -56,7 +56,7 @@ Android: Netrunner digital game (React + TypeScript + Vite, Cloudflare Worker ho
 - `RULE-DECK-LEGALITY` Deck legality: `validateDeck` in `src/core/deckValidation.ts`; formats and ban lists in `src/core/formats.ts` (Casual/Startup/Standard; Eternal is out of scope).
 
 ## New card set process
-- `RULE-READ-NEW-SET` Read `docs/new-card-set.md` before you plan, script, test or balance a new card set: when sets go in (set - round cycles after the Runner rework) and steps 0 to 7.
+- `RULE-READ-NEW-SET` Read `docs/new-card-set.md` before you plan, script, test or balance a new card set: when sets go in (set - round cycles after the Runner rework) and steps 0 to 7 (step 4: shared-fact marks, danger boards, AI red team before beta).
 
 ## UI
 - `RULE-NO-SCANLINES` No scanlines and no dot grid, ever.
