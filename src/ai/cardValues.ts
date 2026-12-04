@@ -1,7 +1,8 @@
 import { CardInstance, GameState } from '../core';
-import { ECON_SCALE, profileOf, unrezzedWorth } from './cardProfiles';
+import { counters } from '../core/engine/cardEffects';
+import { ECON_SCALE, payoutWait, payoutWorth, profileOf, turnsLeft, unrezzedWorth } from './cardProfiles';
 import { corpEffect, effectsOn, runnerEffect } from './effectValues';
-import { RATES, guardLoop, logValue } from './valueModel';
+import { RATES, cardRate, guardLoop, logValue, payoutSlide } from './valueModel';
 import { CARD_VALUES } from './cards';
 
 /**
@@ -46,8 +47,21 @@ export const upgradeValue = (code: string, state?: GameState): [number, number] 
   logValue('cardBeforeInstall', 'upgradeValue', state, pair[0], code, pair[1]);
   return pair;
 };
-/** Worth of an installed Runner card beyond icebreaker coverage (2 if not listed). Owner of a Runner rig card's worth (registry). */
-export const runnerCardValue = (code: string, state?: GameState, card?: CardInstance): number => {
+/**
+ * Worth of an installed Runner card beyond icebreaker coverage (2 if not listed). Owner of a Runner rig card's worth (registry).
+ * A card with a profile (Telework Contract, Open Market) is worth what it will still pay out (value model step 4): its payouts
+ * from `hosted` credits over the turns left, each payout's wait, on the Runner's money slide, in rig points (L-02 item 35, brief
+ * runner-rework/briefs/rd-l02-35-payout.md: was a copy in addRigCard and another in the grip's price). The hosted credits
+ * are the caller's: the board's credit counters, or the profile's load for a card not installed. Its credits are its
+ * payouts, so its readers do not add them again as counters.
+ */
+export const runnerCardValue = (code: string, state?: GameState, card?: CardInstance, hosted?: number): number => {
+  const profile = state ? profileOf(code) : undefined;
+  if (state && profile) {
+    const n = hosted ?? (card ? counters(card, 'credit') : profile.load);
+    const pays = payoutWorth(profile, turnsLeft(state), n, payoutWait(state, profile, 'runner'), cardRate(state, 'runner', 'later')) * payoutSlide(state, 'runner', n);
+    return logValue('rigCard', 'runnerCardValue', state, pays / RATES.rigCardScale, code, card);
+  }
   const flat = () => logValue('rigCard', 'runnerCardValue flat', state, (CARD_VALUES[code]?.rig ?? RATES.defaultRig) + drawBonus(code), code, card);
   // Effect formulas give credits; rig worth is on the board at RATES.rigCardScale per point
   const fx = state && effectsOn() ? guardLoop(state, `runner card ${code} ${card?.instanceId ?? ''}`, () => undefined, () => runnerEffect(state, code, card)) : undefined;

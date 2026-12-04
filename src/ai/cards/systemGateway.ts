@@ -291,8 +291,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30027': {
     clickMoney: { clicks: 1, credits: 3, hosted: 'cap', once: true }, // once per turn, [click]: take 3 of the 9 loaded,
     synergy: { gives: { econ: 1.5 } },
-    value: { rig: 1.5 },
-    profile: { load: 9, pay: 3, every: 'click', perTurn: 1 }, // Once per turn
+    profile: { load: 9, pay: 3, every: 'click', perTurn: 1 }, // Once per turn; priced by its payouts (runnerCardValue)
   },
   // Jailbreak
   '30028': {
