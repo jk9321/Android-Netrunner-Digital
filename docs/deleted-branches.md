@@ -76,3 +76,45 @@ Ran 2026-11-28 (run 46154097864, from main 4775951, after dry run 46152166422): 
 | gemini-issues-58-59 | 6ee0d176cb74fccbdf96eaa2399f6657b32845c5 | 2026-11-23 | Gemini diagnosis, taken up by the A-log thread |
 | gemini-runner-seen-check | 885d44e84603ce5f9691d227e032a48bf1e443e7 | 2026-11-23 | Gemini note, taken into the seen-card brief rev 1a |
 | ai-value-b5 | 3031423e51a6a8dfb52ac255033dd939e2f48a52 | 2026-11-16 | Parked B5; arm F merged via ai-value-b5-retime |
+
+## 2026-12-04: fourth one-time delete list (Jeff asked)
+
+Unmerged leftovers: measurement arms, count scripts and logs from finished or parked work.
+The step now runs only on a manual run (Actions > Cleanup merged branches > Run workflow),
+not on the nightly schedule. Each tip is tagged `archive/<branch>` first. Kept on purpose:
+`main`, `beta`, `ai-batch-results`, the active `ai-runner-rd-235` and the parked
+`set-parhelion`. Merged branches (ai-cleanup-*, ai-runner-f199-fold/-grain, ai-runner-rd-*
+merged ones, cleanup-*) go with the nightly merged-only rule.
+
+| Branch | Tip SHA | Last commit | Why it could go |
+|---|---|---|---|
+| ai-runner-f199 | 98562f3126d2729721d8dd444673caf4b4bfff87 | 2026-12-04 | F199 option 2, dropped; option 3c merged (beta 0749fa70, folded bfe77588) |
+| ai-set-parhelion | 95ed681be142551cf6435538987594e6773f06c7 | 2026-12-02 | Same tip as set-parhelion (kept) |
+| ai-hr-install-steps | e79b58e71677e4ed3fe580bb76c09d2a41e6d077 | 2026-11-23 | Parked HR install-steps count scripts (since 11-23) |
+| ai-speed-pass | 0b8f12d032372df160bc52873bec0c13aa059ee7 | 2026-11-28 | L-42 speed-pass count script; speed work moved on |
+| gemini-prep | 6aa3f3189f7d7861a87635644b8f63a4f6cf801d | 2026-11-23 | Gemini prep notes (11-23), read and taken up |
+| gemini-run-turn-flags-spec | ca16fd5f1af34ba357cb06746338a2aec27cec3a | 2026-11-23 | Draft spec; run/turn flags built on beta (2799e5ba) |
+| ai-runner-cp2-counts | bd78ad9c19b3b9242e85d99d2fa7978dc1a5a373 | 2026-11-30 | R-C1 CP2 count scripts; CP2 live |
+| ai-runner-cp2-r166-count | 075e846d17f96c705c5643d125aa73b047007e05 | 2026-11-30 | R-C1 CP2 count script; CP2 live |
+| ai-runner-cp2-speed | 142b27dca680b8a71dc36defe0913ed51fd2671e | 2026-11-30 | R-C1 CP2 speed counts; CP2 live |
+| ai-runner-rc2-part1-1e | 1a66d5e44b275ae49bec0ae5a3b6978b0c946056 | 2026-12-01 | R-C2 Part 1 1e measurement arm |
+| ai-runner-rd-2c | 8f264a41be27d5638e9b66e95bb60cf7f89ae698 | 2026-12-02 | R-D 2c pins/counts left over; 2c merged |
+| ai-runner-rd-part5 | 4b9ee1d3c9747f949354b54a5b147b62f7c2df3f | 2026-12-03 | R-D Part 5 bar-2 count script; Part 5 merged |
+| ai-untangle-u0 | 75d28ac82d0a697bf7594dff5720a9c820fe6297 | 2026-11-30 | Untangle U0 count scripts; untangle done (U-CP2) |
+| ai-untangle-u2 | 61543407b671e7d48d29b906fc3b3db5df79a2eb | 2026-11-30 | Untangle U2 count scripts; untangle done |
+| ai-untangle-u3b | 7b3530dcd2aff1d1784a116d23517957734941bf | 2026-12-01 | U3b intake count (U3b parked) |
+| ai-untangle-u4-trace | b3fab7b4c9c34ff4718f65729459eddccd5a9771 | 2026-12-01 | U4 trace pins and logs; untangle done |
+| ai-untangle-u4a-arm-c1 | c130af5df5d69c7d36949d2ec889a7c1544843b0 | 2026-12-02 | U4a measurement arm |
+| ai-untangle-u4a-arm-c23 | a54547820ec92e1ec3564b32b956a4f03be05803 | 2026-12-02 | U4a measurement arm |
+| ai-untangle-u5-v1-minus5 | 3eed19a5b832ab88b02a07e13ddf603529143a45 | 2026-12-01 | U5 measurement arm |
+| ai-untangle-u7a | 775f9863449661e2162d184aa5e816afc55a0482 | 2026-12-01 | U7a hand-trace scripts (U7a/F155 parked) |
+| ai-untangle-u7b | b43fc9cf78a6bae3a61e6f16569fdd63ca935adc | 2026-12-02 | U7b batch-log rows only |
+| ai-untangle-u8-count | 4eaaafb86e0f3c680534dffd81b494463f3a6d7f | 2026-12-02 | U8 F170 count scripts; U8 entries on beta |
+| ai-untangle-u9-arm-a | 8f7ea4de9f9e46eb8785d4370b73bce567de7143 | 2026-12-02 | U9 strength-probe arm |
+| ai-untangle-u9-arm-b | 9fbd11479c5d6adf6c1ede500ebb5bc761278fad | 2026-12-02 | U9 step 0 arm |
+| ai-untangle-u9-arm-c | a7e4c01a69a4b96fc7df171f63372d704f5fbbd4 | 2026-12-02 | U9 step 0 arm |
+| ai-untangle-u9-count | a7101c4222a66a3dedc051e1171e78ff5f31d0b0 | 2026-12-02 | U9 count scripts and log |
+| ai-untangle-u9-f139 | 77b68405ab87ddf2cc7780287436e194bed64c42 | 2026-12-02 | F139 pair logs (parked, below bar) |
+| ai-untangle-umirror-arm2 | 4f08e0a0681969a9125c8e6ba1d76d9fce08887e | 2026-12-01 | U-M split measurement arm |
+| ai-untangle-umirror-arm4 | 4dfe7fbd0909ef3d600beb2769b9f45123681366 | 2026-12-01 | U-M split measurement arm |
+| ai-untangle-umirror-arm5 | 355e162bfc721f842137fde28f1e35fc96bcec14 | 2026-12-01 | U-M split measurement arm |

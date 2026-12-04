@@ -32,7 +32,67 @@ jobs:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
       # Long-lived branches that must never be deleted (space separated).
       PROTECTED: 'main beta ai-batch-results'
+      # ONE-TIME delete list (Jeff 2026-12-04, fourth list): abandoned branches with unmerged
+      # commits that the merged-only rule keeps forever. Format: name@sha. Runs ONLY on a
+      # manual run (Actions > Cleanup merged branches > Run workflow; untick dry run for real).
+      # A branch is deleted only while its tip is still exactly that sha. Each tip is tagged
+      # archive/<name> first, so nothing is lost. Reasons: docs/deleted-branches.md.
+      # Remove this list once the run has deleted them.
+      ONE_TIME_DELETE: >-
+        ai-runner-f199@98562f3126d2729721d8dd444673caf4b4bfff87
+        ai-set-parhelion@95ed681be142551cf6435538987594e6773f06c7
+        ai-hr-install-steps@e79b58e71677e4ed3fe580bb76c09d2a41e6d077
+        ai-speed-pass@0b8f12d032372df160bc52873bec0c13aa059ee7
+        gemini-prep@6aa3f3189f7d7861a87635644b8f63a4f6cf801d
+        gemini-run-turn-flags-spec@ca16fd5f1af34ba357cb06746338a2aec27cec3a
+        ai-runner-cp2-counts@bd78ad9c19b3b9242e85d99d2fa7978dc1a5a373
+        ai-runner-cp2-r166-count@075e846d17f96c705c5643d125aa73b047007e05
+        ai-runner-cp2-speed@142b27dca680b8a71dc36defe0913ed51fd2671e
+        ai-runner-rc2-part1-1e@1a66d5e44b275ae49bec0ae5a3b6978b0c946056
+        ai-runner-rd-2c@8f264a41be27d5638e9b66e95bb60cf7f89ae698
+        ai-runner-rd-part5@4b9ee1d3c9747f949354b54a5b147b62f7c2df3f
+        ai-untangle-u0@75d28ac82d0a697bf7594dff5720a9c820fe6297
+        ai-untangle-u2@61543407b671e7d48d29b906fc3b3db5df79a2eb
+        ai-untangle-u3b@7b3530dcd2aff1d1784a116d23517957734941bf
+        ai-untangle-u4-trace@b3fab7b4c9c34ff4718f65729459eddccd5a9771
+        ai-untangle-u4a-arm-c1@c130af5df5d69c7d36949d2ec889a7c1544843b0
+        ai-untangle-u4a-arm-c23@a54547820ec92e1ec3564b32b956a4f03be05803
+        ai-untangle-u5-v1-minus5@3eed19a5b832ab88b02a07e13ddf603529143a45
+        ai-untangle-u7a@775f9863449661e2162d184aa5e816afc55a0482
+        ai-untangle-u7b@b43fc9cf78a6bae3a61e6f16569fdd63ca935adc
+        ai-untangle-u8-count@4eaaafb86e0f3c680534dffd81b494463f3a6d7f
+        ai-untangle-u9-arm-a@8f7ea4de9f9e46eb8785d4370b73bce567de7143
+        ai-untangle-u9-arm-b@9fbd11479c5d6adf6c1ede500ebb5bc761278fad
+        ai-untangle-u9-arm-c@a7e4c01a69a4b96fc7df171f63372d704f5fbbd4
+        ai-untangle-u9-count@a7101c4222a66a3dedc051e1171e78ff5f31d0b0
+        ai-untangle-u9-f139@77b68405ab87ddf2cc7780287436e194bed64c42
+        ai-untangle-umirror-arm2@4f08e0a0681969a9125c8e6ba1d76d9fce08887e
+        ai-untangle-umirror-arm4@4dfe7fbd0909ef3d600beb2769b9f45123681366
+        ai-untangle-umirror-arm5@355e162bfc721f842137fde28f1e35fc96bcec14
     steps:
+      - name: One-time delete of listed abandoned branches (archived as tags first)
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "dry_run=$DRY_RUN"
+          for entry in $ONE_TIME_DELETE; do
+            name="${entry%@*}"; want="${entry#*@}"
+            if [[ " $PROTECTED " == *" $name "* ]]; then echo "keep  $name (protected)"; continue; fi
+            # gh prints the 404 body on stdout, so a failed lookup must count as empty.
+            sha=$(gh api "repos/$REPO/git/ref/heads/$name" --jq .object.sha 2>/dev/null) || sha=""
+            if [ -z "$sha" ]; then echo "gone  $name (already deleted)"; continue; fi
+            if [ "$sha" != "$want" ]; then echo "keep  $name (tip $sha is not the listed $want: someone pushed to it)"; continue; fi
+            if [ "$DRY_RUN" = "true" ]; then echo "WOULD ARCHIVE+DELETE $name (tip $sha -> tag archive/$name)"; continue; fi
+            tag=$(gh api "repos/$REPO/git/ref/tags/archive/$name" --jq .object.sha 2>/dev/null) || tag=""
+            if [ -z "$tag" ]; then
+              gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/archive/$name" -f sha="$sha" >/dev/null
+              tag="$sha"
+            fi
+            if [ "$tag" != "$sha" ]; then echo "keep  $name (tag archive/$name exists at another sha $tag)"; continue; fi
+            gh api -X DELETE "repos/$REPO/git/refs/heads/$name" && echo "DELETED $name (tip $sha kept as tag archive/$name)"
+          done
+
       - name: Delete merged branches
         shell: bash
         run: |
