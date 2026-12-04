@@ -21,7 +21,7 @@
 import { GameState } from '../../core';
 import type { RunOptions } from '../runs';
 import { runFire } from '../runs';
-import { frameChecks, plan } from '../pricing';
+import { frameChecks } from '../pricing';
 import { Traversal, walkWork, workMark } from '../walk/traversal';
 import type { BoardMark, LineStep, Reading, WalkPlan, WalkState, WalkStopper } from '../walk/traversal';
 import { beginCard, gatherRun } from './walkView';
@@ -310,10 +310,10 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   // The memo key's marks: the owners' with the labels by their total (C), a caller's own worth all of them. C's tail
   // throws at a label priced off the dyadic grid: then the question is walked with them all
   let tail = own ? marksTail : labelTotal(state);
-  // F199 (plan.takeGrain, a declared approximation): the Corp's trash takes walk the free cards by their loss
+  // F199 (a declared approximation): the Corp's trash takes walk the free cards by their loss
   // price as the owners' end board prices them (a free card holds no counters when taken); a caller's own worth walks all
   let prices: number[] | undefined;
-  const takePrice = !own && plan().takeGrain ? () => (prices ??= q.rig.map(c => lostCardPrice(state, c, 0, 0))) : undefined;
+  const takePrice = !own ? () => (prices ??= q.rig.map(c => lostCardPrice(state, c, 0, 0))) : undefined;
   const walked = <V>(A: Algebra<V>): V => {
     if (tail === marksTail) return ask(q, A, worth, loss, start, ends, tail, takePrice);
     try {

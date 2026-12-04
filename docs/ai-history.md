@@ -188,6 +188,17 @@ Cipher) and not damage "if the Runner is tagged" while it has no tag (Orbital Su
 burst, so a Runner left on 1 card in grip was worth 33 points of flatline, and at T2 the planner put Tithe on an empty
 remote (its reply Runner ran into it and lost cards) over icing an HQ holding three agendas: Send a Message stolen.
 
+## takeGrain
+
+Folded 2026-12-04 (F199; Corp coordinator ruling: 3c stays the reading, the LEO cap share residual is F199b). Was: `takeGrain: true,`
+
+F199 option 3c (brief runner-rework/briefs/rd-f199-opt3-take-grain.md rev 0 + rulings, a declared approximation): at a
+Corp take of an installed Runner card in the Runner's walk, the cards no node of the walk reads are walked one per scope
+class, the one with the highest static loss price (walkWorth.ts lostCardPrice); every card the walk reads is walked.
+Off: every card was walked (beta before F199). Bar 1 lockstep run 47298441491 (0 Runner moves; 8 Corp moves, all at
+capped LEO decisions); bar 2 g6 -0.1 ± 0.1 (run 47303331884 vs 47298523948), NRDB +0.0 (RE-SUM 47318298415); deal 1142
+to T23 1,169 s to 483 s. Beta's every-card answers on the pinned boards: tests/fixtures/rdF199/beta-answers.json.
+
 # Comment history (cleanup lane 2)
 
 History moved out of the comments in `src/ai/**` and `tests/codeHealth.test.ts` (cleanup lane 2, 2026-12-04; tracker

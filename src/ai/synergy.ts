@@ -80,14 +80,6 @@ export const tuning = {
      */
     oracle: { grip: false, safestRemote: false, rd: false, think: false, gripThreat: false, gripReply: false },
     /**
-     * F199 (a declared approximation):
-     * at a Corp take of an installed Runner card in the Runner's walk, the cards no node of the walk reads are walked one
-     * per scope class, the one with the highest static loss price (walkWorth.ts lostCardPrice); every card the walk reads
-     * is walked. Off: every card is walked (beta before F199). TEMPORARY (RULE-NUMBERS-SWITCHES): folded on once bar 2
-     * passes, or deleted with its code if 3c is dropped; it does not outlive F199's lane.
-     */
-    takeGrain: true,
-    /**
      * The Runner's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch,
      * its deletion arm: on in play (on is today's play), off in a learned round's training batches
      * (plan_off=runnerDebts.<name>). Each is removed with its override: after every learned round it is re-tested on over
@@ -177,6 +169,7 @@ export const FOLDED: readonly string[] = [
   'modelRez', 'iceGripCap', 'pointClock', 'oneRezMoney', 'rezBudget', 'measuredTurnsLeft', 'clickByPlay',
   'bypass', 'openSteal', 'openStealUnrun', 'iceStopRunner', 'iceStopAnchor', 'plannerSearch', 'plannerSeed', 'plannerDiscard',
   'corpTurnDamageOwn',
+  'takeGrain',
 ];
 
 /**

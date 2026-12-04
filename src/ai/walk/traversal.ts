@@ -457,7 +457,7 @@ export interface Reading<V, S extends WalkState = WalkState> {
   /** Row 2 off: the rig indexes "trash 1 installed `what`" may take (a constant of the question; those gone are dropped). */
   trashable?(what: TrashWhat): number[];
   /**
-   * F199 (plan.takeGrain; a declared approximation): by rig index, the card's static loss price (walkWorth.ts
+   * F199 (a declared approximation): by rig index, the card's static loss price (walkWorth.ts
    * lostCardPrice at the question's start). At a Corp trash take the cards no node of the walk reads (rigReadsOf, no
    * counters, not on Mayfly's list) are walked one per scope class, the highest priced (ties: the lower index); the
    * cards the walk reads are all walked (corpTakes). Absent: every card is walked. Asked once, at the first take.
@@ -1269,7 +1269,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
   }
 
   /**
-   * F199 (Reading.takePrice; plan.takeGrain, a declared approximation): the cards a trash take of `what` walks on
+   * F199 (Reading.takePrice; a declared approximation): the cards a trash take of `what` walks on
    * `ws`: every card the walk reads (a breaker, a plan's counter card, a host: rigReadsOf), every card holding counters or
    * on Mayfly's list, and of the rest (free: priced only as gone) the highest static loss price per scope class, ties to
    * the lower index (the fold's first-kept). Undefined: every card (no price, or no free card to drop). What it gives up:
