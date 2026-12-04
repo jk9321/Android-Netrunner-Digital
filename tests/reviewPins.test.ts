@@ -26,6 +26,7 @@ import { runStands, serverHold } from '../src/ai/corp/hold';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { agendasUnseen } from '../src/ai/corp/pools';
 import { countedRez, spendsKept } from '../src/ai/corp/rez';
+import { rezEndPorts } from '../src/ai/rezModel';
 import { corpCandidates } from '../src/ai/corp/candidates';
 import { place, reservedForAgenda, scoringShort } from '../src/ai/corp/placement';
 import { iceCreditNeed } from '../src/ai/runs';
@@ -422,9 +423,10 @@ describe('bundle R: rez and rez money (LEO and the empty R&D pass since ai-rez-f
   // Use this ability only during a run against another server." Rezzed Brân 1.0 on HQ (the Runner breaks its three
   // subroutines with its three clicks, "Lose [click]"), The Red Room on R&D with 1 counter; the window is the Corp's at
   // the approach to HQ (6.9.4e). Played in the engine.
-  const atHq = (leo: boolean, hq: string[]) => {
+  const atHq = (leo: boolean, hq: string[], clicks?: number) => {
     const s0 = board(st => {
       if (leo) setIdentity(st, 'corp', C.LEO);
+      if (clicks !== undefined) st.runner.maxClicks = clicks;
       installIceForTest(st, C.BRAN, 'hq', true);
       const rr = installCorpForTest(st, C.RED_ROOM, 'rd', true);
       st.corp.servers.rd.root.find(c => c.instanceId === rr)!.tokens = { power: 1 };
@@ -445,11 +447,29 @@ describe('bundle R: rez and rez money (LEO and the empty R&D pass since ai-rez-f
     return a?.type === 'USE_ABILITY' ? findCardAnywhere(s, a.cardInstanceId!)?.cardCode ?? null : a?.type ?? null;
   };
   const REPORT_HQ = [C.OFFWORLD, C.OFFWORLD, C.PALISADE, C.PALISADE, C.PALISADE, C.PALISADE];
-  it("LEO with The Red Room, the report's HQ (2 Offworld Office, 4 Palisade): the Corp fires The Red Room", { timeout: T }, () => {
-    const s = atHq(true, REPORT_HQ);
-    const usable = getLegalActions(s, 'corp').flatMap(a => (a.type === 'USE_ABILITY' ? [findCardAnywhere(s, a.cardInstanceId)?.cardCode] : []));
-    expect(usable.sort()).toEqual([C.LEO, C.RED_ROOM].sort());
+  const usableOn = (s: GameState) => getLegalActions(s, 'corp').flatMap(a => (a.type === 'USE_ABILITY' ? [findCardAnywhere(s, a.cardInstanceId)?.cardCode] : []));
+  /** LEO's owner (corp/rez.ts leoEnd through rezEndPorts): undefined when no legal LEO use has leoGain above 0. */
+  const leoFires = (s: GameState) => inCorp(s, () => rezEndPorts.leoEnd(s)) !== undefined;
+  // The pin's subject on a board with a clear margin (Corp coordinator ruling 2026-12-04, R-253): the report's HQ, the
+  // Runner with 6 clicks, so 2 are left at the approach and HQ, with Brân trashed, holds nothing for the rest of its turn
+  // (F195: leoGain is 0, LEO's end only delays a breach that comes). LEO's trash is not worth it, and runStopper still
+  // reaches The Red Room
+  it("LEO with The Red Room, the report's HQ and 2 clicks left: LEO's trash is not worth it, the Corp fires The Red Room", { timeout: T }, () => {
+    const s = atHq(true, REPORT_HQ, 6);
+    expect(s.runner.clicks).toBe(2);
+    expect(usableOn(s).sort()).toEqual([C.LEO, C.RED_ROOM].sort());
+    expect(leoFires(s)).toBe(false);
     expect(stopper(s)).toBe(C.RED_ROOM);
+  });
+  // The report's board itself (2 Offworld Office, 4 Palisade, no click left): today's behaviour, pinned as it stands. Its
+  // margin is a coin flip (leoGain -0.16 on beta c5d6ad51, +0.59 since R-253 item 5 priced Brân's three click-breaks at
+  // clickRate, 1.25 a click, not 1.5), so LEO trashes Brân. Which stopper the Corp should prefer here is a policy question
+  // for the Corp's learned round 1 part 2 compare (tracker F171), not R-253
+  it("LEO with The Red Room, the report's HQ (2 Offworld Office, 4 Palisade): today LEO trashes Brân (F171)", { timeout: T }, () => {
+    const s = atHq(true, REPORT_HQ);
+    expect(usableOn(s).sort()).toEqual([C.LEO, C.RED_ROOM].sort());
+    expect(leoFires(s)).toBe(true);
+    expect(stopper(s)).toBe(C.LEO);
   });
   it("LEO mirror: HQ of three Send a Message (LEO's trash is worth it): the Corp uses LEO", { timeout: T }, () => {
     expect(stopper(atHq(true, [C.SAM, C.SAM, C.SAM]))).toBe(C.LEO);
