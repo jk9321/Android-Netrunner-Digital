@@ -23,7 +23,7 @@ import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, creditNeed, creditSlide, memo, pointValue, stealWinWorth, stealWins } from './valueModel';
-import { plan } from './pricing';
+import { plan, pricing, withPricing } from './pricing';
 import { actingSide } from './synergy';
 import { CARDS, breachAccessOf } from './cards';
 import { counterWorth, countersWorth } from './counterValues';
@@ -566,6 +566,20 @@ export interface BreakPlan {
   breakByAbility?: boolean;
 }
 
+/**
+ * A plan whose value reads an owner (counterWorth, damageWorth), priced on its first read and kept: the walk's plans
+ * (corp/hold.ts planFor) spend the plan's quantities and never read its value, and damageWorth's card (cardRate) is
+ * dear on every board the walk asks (R-253, co-read C3: the Corp's time on hold-heavy deals). It is priced as if
+ * read when the plan was made: on that board (boards are not changed after: RULE-NO-MUTATE-AFTER-LEGALITY) and in
+ * that pricing frame (the asker's view of the Runner's cards: a read outside the frame would price another view).
+ */
+const valueOnRead = (made: Omit<BreakPlan, 'value'>, worth: () => number): BreakPlan => {
+  const frame = pricing();
+  let v: number | undefined;
+  const read = (): number => (v ??= pricing() === frame ? worth() : withPricing(frame, worth));
+  return Object.defineProperty(made, 'value', { get: read, enumerable: true }) as BreakPlan;
+};
+
 /** A break plan's whole price: its credits and the rest of what it spends, in credits' worth. */
 export const planCost = (plan: BreakPlan): number => plan.credits + plan.value;
 
@@ -740,8 +754,8 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
   if (byCounter?.creditsPerSubroutine !== undefined && script && fitsIce(state, ice, byCounter.fits, types) && counters(breaker, byCounter.kind) > 0 && canBreakSubroutinesWith(ice, breaker)) {
     const boosts = Math.max(0, Math.ceil((iceStr - strength) / Math.max(1, script.boostAmount(state, breaker))));
     const credits = boostCredits(state, breaker, boosts) + subCount * byCounter.creditsPerSubroutine;
-    const value = counterWorth(state, breaker, byCounter.kind);
-    plans.push({ plan: { breaker, credits, value, boostsNeeded: boosts, breakByAbility: true }, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: 1 } } });
+    const plan = valueOnRead({ breaker, credits, boostsNeeded: boosts, breakByAbility: true }, () => counterWorth(state, breaker, byCounter.kind));
+    plans.push({ plan, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: 1 } } });
     return plans;
   }
   if (!script || (script.breaks !== 'any' && !types.includes(script.breaks))) return plans;
@@ -762,8 +776,8 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
     const boosts = iceStr <= strength ? 0 : perCard ? Math.ceil((iceStr - strength) / perCard) : Infinity;
     if (uses > counters(breaker, byCounter.kind) || boosts > (view.gripCards ?? state.runner.grip.length)) return plans;
     // Counters and discards, no credits
-    const value = uses * counterWorth(state, breaker, byCounter.kind) + (boosts > 0 ? damageWorth(state, boosts, discardDrawBack(state)) : 0);
-    plans.push({ plan: { breaker, credits: 0, value, boostsNeeded: boosts }, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: uses }, gripCards: boosts } });
+    const plan = valueOnRead({ breaker, credits: 0, boostsNeeded: boosts }, () => uses * counterWorth(state, breaker, byCounter.kind) + (boosts > 0 ? damageWorth(state, boosts, discardDrawBack(state)) : 0));
+    plans.push({ plan, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: uses }, gripCards: boosts } });
     return plans;
   }
   const boostOnce = facts?.boostOnce;
@@ -782,8 +796,8 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
     if (boosts > counters(breaker, perCounter.kind)) return plans;
     // Its boosts spend virus counters (each at counterWorth: hantuVirus), its breaks credits
     const credits = Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
-    const value = boosts > 0 ? boosts * counterWorth(state, breaker, perCounter.kind) : 0;
-    plans.push({ plan: { breaker, credits, value, boostsNeeded: boosts, boostByAbility: true }, spends: { counters: { cardId: breaker.instanceId, kind: perCounter.kind, n: boosts } } });
+    const plan = valueOnRead({ breaker, credits, boostsNeeded: boosts, boostByAbility: true }, () => (boosts > 0 ? boosts * counterWorth(state, breaker, perCounter.kind) : 0));
+    plans.push({ plan, spends: { counters: { cardId: breaker.instanceId, kind: perCounter.kind, n: boosts } } });
     return plans;
   }
   if (facts?.lowerPerStealthCredit) {
