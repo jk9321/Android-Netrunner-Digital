@@ -4,10 +4,19 @@ import type { Viewer } from './viewer';
 import type { OnlineStatus, OnlineTable } from '../net/client';
 import { PersonStops, saveStops, savedStops } from './stops';
 import type { AccessedCard } from './savedGame';
-import { autoContinueRun, autoPassAfterOption, autoStartTurn, nextAccessed, nextSelection, useCardFates } from './controllerShared';
+import {
+  autoContinueRun,
+  autoPassAfterOption,
+  autoStartTurn,
+  nextAccessed,
+  nextSelection,
+  useCardFates,
+  useOpponentPlayToast,
+} from './controllerShared';
 import { corpRezWindow } from './viewer';
 import type { GameController } from './useGameController';
 import { playForAction } from './sound';
+import { clearTableFx, emitTableFx } from './tableFx';
 import { seatInstallReplacement } from './seatLegality';
 import { showConfirm } from './components/Dialog';
 
@@ -39,12 +48,14 @@ export function useOnlineController(table: OnlineTable): GameController {
   const [subscribe] = useState(() => (fn: () => void) => table.subscribe(fn));
   const version = useSyncExternalStore(subscribe, () => table.version);
   const side = table.side;
+  const opponentSide: SideCode = side === 'corp' ? 'runner' : 'corp';
   const seat = table.seatFor(side);
   const gameState = seat.state;
   const [stops, setStopsState] = useState<PersonStops>(savedStops);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [accessed, setAccessed] = useState<AccessedCard[]>([]);
   const { fates, showFates, clearFates } = useCardFates();
+  const { playedCard: opponentPlayedCard, showPlayedCard, clearPlayedCard } = useOpponentPlayToast();
 
   const winner = table.winner;
   const over = !!table.over || !!winner;
@@ -55,22 +66,28 @@ export function useOnlineController(table: OnlineTable): GameController {
   // The final table (chunk 2d): once the room sent it, the open table, as a local game opens up at its end
   const viewer: Viewer = table.final ? 'both' : side;
 
+  useEffect(() => () => clearTableFx(), []);
+
   // The switch to the final table changes every id (the player's view-local ids before, the engine's after):
   // a selection or a card showing from before belongs to the old ids. No sounds, accesses or showings for it.
   useEffect(() => {
     if (viewer !== 'both') return;
     setSelectedCardId(null);
     clearFates();
+    clearPlayedCard();
+    clearTableFx();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewer]);
 
-  // Every new state: sounds, accesses, the brief showings and the selection, from the player's own before-and-after
+  // Every new state: sounds, accesses, the brief showings, opponent play toast, table FX and the selection
   useEffect(
     () =>
       table.onMove(({ prev, next }) => {
         playForAction(prev, next, side);
         setAccessed(cur => nextAccessed(cur, prev, next) ?? cur);
         showFates(prev, next);
+        emitTableFx(prev, next, opponentSide);
+        showPlayedCard(prev, next, opponentSide);
         setSelectedCardId(id => nextSelection(id, prev, next));
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -171,7 +188,7 @@ export function useOnlineController(table: OnlineTable): GameController {
     corpCanAct,
     runnerCanAct,
     aiThinking: false,
-    aiPlayedCard: null,
+    aiPlayedCard: opponentPlayedCard,
     online,
   };
 }

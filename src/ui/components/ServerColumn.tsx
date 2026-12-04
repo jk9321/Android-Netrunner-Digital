@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { RunState, ServerState } from '../../core/types/state';
 import { CardInstance, SideCode } from '../../core/types/card';
 import type { Viewer } from '../viewer';
@@ -12,6 +13,8 @@ import { rezCostOf } from '../../core';
 import { useLiveGameState } from '../liveValues';
 import { AgendaDiamondIcon, Credits } from './CreditIcon';
 import { serverRunPreview } from '../encounterPlan';
+import { useAnimationsEnabled } from '../animations';
+import { useRunRedirect } from '../tableFx';
 
 /** Card-flip icon representing rezzing (flipping a Corp card faceup). */
 export function RezIcon({ className = 'w-[1.1em] h-[1.1em] shrink-0' }: { className?: string }) {
@@ -107,6 +110,20 @@ const ICE_PHASE_LABEL: Partial<Record<RunState['phase'], string>> = {
 const smallButton =
   'pointer-events-auto px-[0.2em] w-full min-w-0 overflow-hidden bg-[#0e1b2a]/95 hover:bg-sky-900/90 text-sky-100 text-[0.82em] leading-[1.55em] font-corp font-semibold whitespace-nowrap rounded-[5px] border border-sky-400/50 shadow flex items-center justify-center gap-0.5 transition-all';
 
+/** Non-overlapping glowing left-edge Runner trace indicator that glides smoothly from Outer Ice -> Inner Ice -> Root (and across redirected servers). */
+const RunnerTraceIndicator: React.FC<{ animated: boolean }> = ({ animated }) => (
+  <motion.div
+    layoutId={animated ? 'runner-trace' : undefined}
+    transition={animated ? { type: 'spring', stiffness: 460, damping: 34 } : { duration: 0 }}
+    data-testid="runner-trace-indicator"
+    aria-hidden="true"
+    className="pointer-events-none absolute -left-[7px] top-1.5 bottom-1.5 z-30 flex items-center"
+  >
+    <span className="block w-[3px] h-full rounded-full bg-pink-400 shadow-[0_0_8px_rgba(244,114,182,0.95)]" />
+    <span className="ml-[1px] text-[9px] leading-none text-pink-300 drop-shadow-[0_0_4px_rgba(244,114,182,0.9)]">▸</span>
+  </motion.div>
+);
+
 export const ServerColumn: React.FC<ServerColumnProps> = ({
   server,
   activePlayer,
@@ -128,6 +145,9 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
 }) => {
   const canCorpPeek = perspective !== 'runner';
   const gameState = useLiveGameState();
+  const animationsOn = useAnimationsEnabled();
+  const redirect = useRunRedirect();
+  const isRedirectTarget = redirect?.toServer === server.id;
   const renderRezCost = (c: CardInstance) => {
     const printed = cardDef(c).cost || 0;
     const live = gameState ? rezCostOf(gameState, c) : printed;
@@ -187,7 +207,7 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
   const runBannerEl = isRunTarget && (
     <div className="w-full px-1.5 py-0.5 rounded-[2px] bg-cyber-neonPink text-white text-[10px] font-bold font-mono uppercase tracking-wider shadow flex items-center justify-center gap-1 whitespace-nowrap">
       <Crosshair className="w-3 h-3 shrink-0" />
-      <span>{atRoot ? (run?.phase === 'access' ? 'Breaching' : 'Approaching') : 'Run target'}</span>
+      <span>{atRoot ? (run?.phase === 'access' ? 'Breaching' : 'Approaching') : (iceLabel ?? 'Run target')}</span>
     </div>
   );
 
@@ -197,6 +217,7 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
         atRoot ? 'bg-pink-500/10 ring-1 ring-cyber-neonPink/60' : ''
       }`}
     >
+      {atRoot && <RunnerTraceIndicator animated={animationsOn} />}
       {anchor &&
         (serverTarget ? (
           <div
@@ -272,63 +293,62 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
 
   const iceEl = orderedIce.length > 0 && (
     <div className="flex flex-col gap-1 items-center" title={`${orderedIce.length} ice`}>
-      {orderedIce.map((iceCard, i) => (
-        <IceSlot
-          key={iceCard.instanceId}
-          overlap={i > 0 ? iceOverlap(orderedIce.length) : 0}
-          ice={iceCard}
-          hosted={hostedOnIce(iceCard)}
-          atRunner={runIceId === iceCard.instanceId}
-        >
-          {/* Ice lies sideways, as on the table; the zoom panel shows it upright */}
-          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90">
-            <CardView
-              card={iceCard}
-              isFaceDown={!iceCard.isRezzed && !iceCard.faceUp}
-              canPeek={canCorpPeek || !!iceCard.runnerKnows}
-              seen={!canCorpPeek && !!iceCard.runnerKnows && !iceCard.isRezzed && !iceCard.faceUp}
-              size="fit"
-              sideways
-              // The next ice in the stack lies over this one's bottom edge
-              coveredBottom={i + 1 < orderedIce.length ? iceOverlap(orderedIce.length) : 0}
-              onInspect={onInspectCard}
-              // Unrezzed ice keeps its type secret from the Runner
-              typeIcons={iceCard.isRezzed || iceCard.faceUp || canCorpPeek || iceCard.runnerKnows ? iceTypes(iceCard) : []}
-              tag={hostedOnIce(iceCard).length > 0 ? <HostedTag ice={iceCard} hosted={hostedOnIce(iceCard)} /> : undefined}
-              actions={<>
-            {canRez(iceCard) && onRezCard && (
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRezCard(iceCard.instanceId);
-                }}
-                className={smallButton}
-                title={`Rez ${cardDef(iceCard).title} for ${gameState ? rezCostOf(gameState, iceCard) : cardDef(iceCard).cost || 0} credits`}
-              >
-                <RezIcon className="w-[1.1em] h-[1.1em] text-amber-400" /> Rez ({renderRezCost(iceCard)})
-              </button>
-            )}
-            {canAdvance(iceCard) && onAdvanceCard && (
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onAdvanceCard(iceCard.instanceId, server.id);
-                }}
-                className={smallButton}
-              >
-                <ChevronsUp className="w-[1.1em] h-[1.1em] text-amber-400" /> Adv ({iceCard.advancementCounters})
-              </button>
-            )}
-              </>}
-            />
-          </div>
-          {runIceId === iceCard.instanceId && iceLabel && (
-            <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 z-30 px-1.5 rounded-full bg-amber-400 text-black text-[10px] font-bold font-mono uppercase tracking-wider shadow whitespace-nowrap pointer-events-none">
-              {iceLabel}
+      {orderedIce.map((iceCard, i) => {
+        const isAtThisIce = runIceId === iceCard.instanceId;
+        return (
+          <IceSlot
+            key={iceCard.instanceId}
+            overlap={i > 0 ? iceOverlap(orderedIce.length) : 0}
+            ice={iceCard}
+            hosted={hostedOnIce(iceCard)}
+            atRunner={isAtThisIce}
+          >
+            {isAtThisIce && <RunnerTraceIndicator animated={animationsOn} />}
+            {/* Ice lies sideways, as on the table; the zoom panel shows it upright */}
+            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90">
+              <CardView
+                card={iceCard}
+                isFaceDown={!iceCard.isRezzed && !iceCard.faceUp}
+                canPeek={canCorpPeek || !!iceCard.runnerKnows}
+                seen={!canCorpPeek && !!iceCard.runnerKnows && !iceCard.isRezzed && !iceCard.faceUp}
+                size="fit"
+                sideways
+                // The next ice in the stack lies over this one's bottom edge
+                coveredBottom={i + 1 < orderedIce.length ? iceOverlap(orderedIce.length) : 0}
+                onInspect={onInspectCard}
+                // Unrezzed ice keeps its type secret from the Runner
+                typeIcons={iceCard.isRezzed || iceCard.faceUp || canCorpPeek || iceCard.runnerKnows ? iceTypes(iceCard) : []}
+                tag={hostedOnIce(iceCard).length > 0 ? <HostedTag ice={iceCard} hosted={hostedOnIce(iceCard)} /> : undefined}
+                actions={<>
+              {canRez(iceCard) && onRezCard && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRezCard(iceCard.instanceId);
+                  }}
+                  className={smallButton}
+                  title={`Rez ${cardDef(iceCard).title} for ${gameState ? rezCostOf(gameState, iceCard) : cardDef(iceCard).cost || 0} credits`}
+                >
+                  <RezIcon className="w-[1.1em] h-[1.1em] text-amber-400" /> Rez ({renderRezCost(iceCard)})
+                </button>
+              )}
+              {canAdvance(iceCard) && onAdvanceCard && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onAdvanceCard(iceCard.instanceId, server.id);
+                  }}
+                  className={smallButton}
+                >
+                  <ChevronsUp className="w-[1.1em] h-[1.1em] text-amber-400" /> Adv ({iceCard.advancementCounters})
+                </button>
+              )}
+                </>}
+              />
             </div>
-          )}
-        </IceSlot>
-      ))}
+          </IceSlot>
+        );
+      })}
     </div>
   );
 
@@ -343,6 +363,7 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
         }
       }}
       data-testid={`server-${server.id}`}
+      data-server-id={server.id}
       data-scroll-item-id={server.id}
       data-run-target={isRunTarget || undefined}
       data-server-highlighted={isHighlighted || undefined}
@@ -359,6 +380,23 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
               : 'corp-server-card'
       }`}
     >
+      {/* Subtle non-overlapping left-edge trace rail during active run */}
+      {isRunTarget && (
+        <div
+          data-testid="runner-trace-rail"
+          aria-hidden="true"
+          className="pointer-events-none absolute left-[2px] top-1.5 bottom-1.5 w-[2px] rounded-full bg-pink-500/25"
+        />
+      )}
+      {isRedirectTarget && redirect && (
+        <div
+          key={redirect.id}
+          data-testid="redirect-hud-tag"
+          className="fx-hud-tag pointer-events-none select-none absolute -top-3 left-1/2 -translate-x-1/2 z-40 inline-flex items-center rounded-[2px] bg-[#080d14]/95 border border-slate-700/80 border-l-2 border-l-pink-400 px-1.5 py-[3px] text-[10px] leading-none font-mono font-bold uppercase tracking-wider text-pink-200 whitespace-nowrap shadow-lg"
+        >
+          Redirected → {redirect.toLabel}
+        </div>
+      )}
       {mirrored ? (
         <>
           {iceEl}

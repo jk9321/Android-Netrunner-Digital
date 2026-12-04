@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { GameAction, GameState, LogEntry, SideCode, isHidden } from '../core';
+import { CardInstance, GameAction, GameState, LogEntry, SideCode, cardDef, getCardDefinition, isHidden } from '../core';
 import { runDestination } from '../core/engine/priority';
 import type { AccessedCard } from './savedGame';
 import type { Seat } from './seatLegality';
@@ -9,14 +9,107 @@ import { cardFates } from './cardFates';
 /**
  * What the local game controller (useGameController) and the online one
  * (useOnlineController) share: the accessed-cards panel, the brief showings
- * of stolen, scored and trashed cards, the selection across moves, and the
- * automatic answers sent on the person's behalf. Everything here works on
- * one viewer's before-and-after reconstructions, so nothing hidden from
+ * of stolen, scored and trashed cards, opponent play toasts, the selection across
+ * moves, and the automatic answers sent on the person's behalf. Everything here
+ * works on one viewer's before-and-after reconstructions, so nothing hidden from
  * that viewer shows.
  */
 
 /** How long a stolen, scored or trashed card stays in the middle of the table. */
 export const FATE_SHOW_MS = 1300;
+/** How long the opponent played Operation/Event toast stays visible. */
+export const OPPONENT_PLAY_TOAST_MS = 2400;
+
+export interface OpponentPlayedToast {
+  id: number;
+  side: SideCode;
+  cardCode: string;
+  title: string;
+  instanceId?: string;
+}
+
+/**
+ * Extracts the public Operation or Event card the opponent just played (viewer-safe:
+ * reads only public zones/run state). Works with or without `action`, so both local AI
+ * and online opponent plays trigger the toast without false positives on discards or damage.
+ */
+export function detectOpponentPlayedCard(
+  prev: GameState,
+  next: GameState,
+  opponentSide: SideCode,
+  action?: GameAction,
+): Omit<OpponentPlayedToast, 'id'> | null {
+  if (action && (action.type !== 'PLAY_OPERATION_OR_EVENT' || action.player !== opponentSide)) return null;
+  if (opponentSide === 'runner' && next.activeRun?.eventCode && next.activeRun.eventCode !== prev.activeRun?.eventCode) {
+    const def = getCardDefinition(next.activeRun.eventCode);
+    return { side: 'runner', cardCode: def.code, title: def.title };
+  }
+  if (!action) {
+    if (prev.activePlayer !== opponentSide) return null;
+    if (prev.turnStep?.kind === 'end_turn') return null;
+    if (prev.activeRun?.phase === 'access') return null;
+    const seenLogs = new Set(prev.log.map(e => e.id));
+    if (next.log.some(e => !seenLogs.has(e.id) && e.event === 'damage')) return null;
+    if (prev.pendingPrompts[0]?.kind === 'discard') return null;
+  }
+  const expectedType = opponentSide === 'corp' ? 'operation' : 'event';
+  const prevPile: CardInstance[] = [
+    ...(opponentSide === 'corp' ? prev.corp.archives.faceUp : prev.runner.heap),
+    ...prev.removedFromGame,
+  ];
+  const nextPile: CardInstance[] = [
+    ...(opponentSide === 'corp' ? next.corp.archives.faceUp : next.runner.heap),
+    ...next.removedFromGame,
+  ];
+  const prevIds = new Set(prevPile.map(c => c.instanceId));
+  const setAsideIds = new Set((prev.setAside ?? []).map(c => c.instanceId));
+  for (let i = nextPile.length - 1; i >= 0; i--) {
+    const c = nextPile[i];
+    if (prevIds.has(c.instanceId) || isHidden(c)) continue;
+    // When running without `action`, ignore cards discarded during a non-discard effect prompt unless they were resolving from setAside
+    if (!action && prev.pendingPrompts.length > 0 && !setAsideIds.has(c.instanceId)) continue;
+    const def = cardDef(c);
+    if (def.type_code === expectedType) {
+      return { side: opponentSide, cardCode: def.code, title: def.title };
+    }
+  }
+  return null;
+}
+
+/** Shared opponent played-card toast state + auto-expiry timer for both local AI and online controllers. */
+export function useOpponentPlayToast() {
+  const [playedCard, setPlayedCard] = useState<OpponentPlayedToast | null>(null);
+  const seqRef = useRef(0);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showPlayedCard = (prev: GameState, next: GameState, opponentSide: SideCode, action?: GameAction) => {
+    const played = detectOpponentPlayedCard(prev, next, opponentSide, action);
+    if (!played) return;
+    const id = ++seqRef.current;
+    setPlayedCard({ id, ...played });
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      setPlayedCard(cur => (cur?.id === id ? null : cur));
+    }, OPPONENT_PLAY_TOAST_MS);
+  };
+
+  const clearPlayedCard = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    setPlayedCard(null);
+  };
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
+  return { playedCard, showPlayedCard, clearPlayedCard };
+}
 
 /** Accesses in a viewer's log since the last move (an access they may not see has no code). */
 export function newAccesses(prev: GameState, next: GameState): AccessedCard[] {

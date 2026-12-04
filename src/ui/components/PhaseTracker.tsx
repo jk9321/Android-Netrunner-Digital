@@ -49,6 +49,9 @@ export const PhaseTracker: React.FC<{ state: GameState; themeSide?: SideCode; ex
     current = turnStep?.kind === 'corp_draw' || turnStep?.kind === 'corp_turn_start' ? 'Draw' : turnStep?.kind === 'end_turn' ? 'Discard' : 'Action';
   }
 
+  const currentIdx = steps.indexOf(current);
+  const dotShowClass = expanded ? 'inline-flex xl:hidden' : 'inline-flex 2xl:hidden';
+
   return (
     <div
       className={`flex items-center whitespace-nowrap border ${
@@ -63,6 +66,32 @@ export const PhaseTracker: React.FC<{ state: GameState; themeSide?: SideCode; ex
       data-testid="phase-tracker"
     >
       <span className={corp ? (isCorpTheme ? 'text-sky-300' : 'text-cyan-300') : isCorpTheme ? 'text-rose-300' : 'text-pink-300'}>{title}</span>
+      {run && !winner && (
+        <span
+          data-testid="run-step-dots"
+          className={`${dotShowClass} items-center gap-1 ml-0.5`}
+          aria-hidden="true"
+        >
+          {steps.map((step, i) => {
+            const active = i === currentIdx;
+            const done = currentIdx >= 0 && i < currentIdx;
+            return (
+              <span
+                key={step}
+                title={step}
+                data-step-dot={active ? 'active' : done ? 'done' : 'pending'}
+                className={`rounded-full transition-all ${
+                  active
+                    ? 'w-2 h-2 bg-pink-400 shadow-[0_0_6px_rgba(244,114,182,0.9)]'
+                    : done
+                      ? 'w-1.5 h-1.5 bg-pink-400/70'
+                      : 'w-1.5 h-1.5 bg-slate-600/80'
+                }`}
+              />
+            );
+          })}
+        </span>
+      )}
       {steps.map(step => {
         const isCurrent = step === current;
         return (

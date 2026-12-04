@@ -5,6 +5,7 @@ import { Eye } from 'lucide-react';
 import { CardView } from './CardView';
 import { Keyword } from './Keyword';
 import { labelKeyword } from '../glossary';
+import { StatTumbler } from './StatTumbler';
 
 const SIZE = { sm: 'w-28 h-40', md: 'w-36 h-52', lg: 'w-44 h-64', fit: 'card-fit', 'fit-sm': 'card-fit-sm' } as const;
 
@@ -71,7 +72,7 @@ export const Pile: React.FC<PileProps> = ({ label, count, side, topCard, size = 
             size === 'fit-sm' ? 'min-w-[1.2rem] h-4 text-[10px]' : 'min-w-[1.4rem] h-5 text-[11px]'
           }`}
         >
-          {count}
+          <StatTumbler value={count} />
         </span>
       )}
       {!!seenCount && (

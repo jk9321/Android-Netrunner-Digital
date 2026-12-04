@@ -1,6 +1,8 @@
-import { CardInstance, GameAction, SideCode, actingSide, getCardDefinition } from '../../core';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CardInstance, GameAction, SideCode, actingSide, findCardAnywhere, getCardDefinition } from '../../core';
 import { getCardImageUrl } from '../../data/cards';
 import type { GameController } from '../useGameController';
+import { shouldReduceMotion } from '../animations';
 import { canActAs, canSeeCorpSecrets, canSeeRunnerSecrets } from '../viewer';
 import { AccessedPanel } from './AccessedPanel';
 import { CardArtImage } from './CardArtImage';
@@ -10,6 +12,7 @@ import { GameOverModal } from './GameOverModal';
 import { HandoffScreen } from './HandoffScreen';
 import { PromptPanel, type PromptPanelProps } from './PromptPanel';
 import { RunOverlay, type RunOverlayProps } from './RunOverlay';
+import { SubroutineToastStack } from './TableFxOverlay';
 import { TurnBanner } from './TurnBanner';
 import { ZoneId, ZoneViewer, zoneContents } from './ZoneViewer';
 
@@ -136,6 +139,25 @@ export function GameOverlays({
   } = ctl;
 
   const { corp, runner, activePlayer, winner, turnNumber } = gameState;
+  const reduced = shouldReduceMotion();
+
+  const inspectPlayedToast = () => {
+    if (!aiPlayedCard) return;
+    const found = aiPlayedCard.instanceId ? findCardAnywhere(gameState, aiPlayedCard.instanceId) : undefined;
+    if (found) {
+      onInspectCard(found);
+      return;
+    }
+    onInspectCard({
+      instanceId: aiPlayedCard.instanceId ?? `toast-${aiPlayedCard.cardCode}`,
+      cardCode: aiPlayedCard.cardCode,
+      isRezzed: true,
+      faceUp: true,
+      advancementCounters: 0,
+      tokens: {},
+      hostedCardIds: [],
+    });
+  };
 
   return (
     <>
@@ -152,34 +174,52 @@ export function GameOverlays({
         />
       )}
 
-      {!ended && <TurnBanner activePlayer={activePlayer} humanSide={humanSide} />}
+      {!ended && <TurnBanner activePlayer={activePlayer} humanSide={humanSide} themeSide={themeSide} />}
 
-      {/* Brief non-blocking toast when the AI plays an Operation or Event */}
-      {!ended && !handoffTo && aiPlayedCard && (
-        <div
-          key={aiPlayedCard.id}
-          role="status"
-          data-testid="ai-play-toast"
-          className={`fixed top-[calc(env(safe-area-inset-top)+3.25rem)] left-1/2 -translate-x-1/2 z-[65] pointer-events-none flex items-center gap-2.5 px-3 py-1.5 rounded-[3px] bg-[#090e18]/95 border shadow-2xl font-mono text-xs backdrop-blur-md ${
-            aiPlayedCard.side === 'corp' ? 'border-cyan-500/80 text-cyan-100' : 'border-pink-500/80 text-pink-100'
-          }`}
-        >
-          <CardArtImage
-            src={getCardImageUrl(aiPlayedCard.cardCode)}
-            alt={aiPlayedCard.title}
-            def={getCardDefinition(aiPlayedCard.cardCode)}
-            compact
-            loading="eager"
-            className="w-7 h-10 object-cover rounded-[2px] border border-slate-700 shrink-0"
-          />
-          <div className="min-w-0">
-            <div className={`text-[10px] font-cyber font-bold uppercase tracking-wider ${aiPlayedCard.side === 'corp' ? 'text-cyan-400' : 'text-pink-400'}`}>
-              {aiPlayedCard.side === 'corp' ? 'Corp played' : 'Runner played'}
+      {/* Non-blocking corner stack announcing unbroken subroutines that fired */}
+      {!ended && !handoffTo && <SubroutineToastStack />}
+
+      {/* Brief clickable toast when the AI or online opponent plays an Operation or Event */}
+      <AnimatePresence>
+        {!ended && !handoffTo && aiPlayedCard && (
+          <motion.button
+            type="button"
+            key={aiPlayedCard.id}
+            role="status"
+            data-testid="ai-play-toast"
+            onClick={inspectPlayedToast}
+            title={`Inspect ${aiPlayedCard.title}`}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
+            transition={{ duration: reduced ? 0.08 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className={`fixed top-[calc(env(safe-area-inset-top)+3.25rem)] left-1/2 -translate-x-1/2 z-[65] pointer-events-auto cursor-pointer flex items-center gap-2.5 px-3 py-1.5 border shadow-2xl text-xs text-left backdrop-blur-md hover:brightness-110 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
+              aiPlayedCard.side === 'corp'
+                ? 'rounded-[10px] bg-[#0c1626]/95 border-sky-400/55 text-sky-100 font-corp'
+                : 'rounded-[3px] bg-[#090e18]/95 border-pink-500/80 text-pink-100 font-mono'
+            }`}
+          >
+            <CardArtImage
+              src={getCardImageUrl(aiPlayedCard.cardCode)}
+              alt={aiPlayedCard.title}
+              def={getCardDefinition(aiPlayedCard.cardCode)}
+              compact
+              loading="eager"
+              className="w-7 h-10 object-cover rounded-[2px] border border-slate-700 shrink-0"
+            />
+            <div className="min-w-0">
+              <div
+                className={`text-[10px] font-bold uppercase tracking-wider ${
+                  aiPlayedCard.side === 'corp' ? 'text-sky-300 font-corp' : 'text-pink-400 font-cyber'
+                }`}
+              >
+                {aiPlayedCard.side === 'corp' ? 'Corp played' : 'Runner played'}
+              </div>
+              <div className="font-bold text-slate-100 truncate max-w-[14rem]">{aiPlayedCard.title}</div>
             </div>
-            <div className="font-bold text-slate-100 truncate max-w-[14rem]">{aiPlayedCard.title}</div>
-          </div>
-        </div>
-      )}
+          </motion.button>
+        )}
+      </AnimatePresence>
 
       {!handoffTo && <CardFates fates={fates} corpOnBottom={corpOnBottom} />}
 

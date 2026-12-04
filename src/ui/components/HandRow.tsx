@@ -6,6 +6,7 @@ import { CardView } from './CardView';
 import { Keyword } from './Keyword';
 import { animationsEnabled, useAnimationsEnabled } from '../animations';
 import { holdHover } from '../hoverHold';
+import { StatCalloutTag } from './TableFxOverlay';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -377,6 +378,7 @@ export function DockedHandBar({
           FLATLINE RISK
         </span>
       )}
+      <StatCalloutTag slot={isCorp ? 'corp-hand' : 'runner-hand'} boardSide={side} position="inline" />
     </div>
   );
 

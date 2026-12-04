@@ -4,7 +4,7 @@ import { cardDef, FLIP_CARDS, getCardFaceImageUrl, getCardBackUrl, shownCardDef 
 import { isHidden } from '../../core/cards';
 import { Lock, Eye, ArrowRight } from 'lucide-react';
 import { CardPopout } from './CardPopout';
-import { motion } from 'framer-motion';
+import { motion, useAnimationControls } from 'framer-motion';
 import { AdvancementIcon, AgendaIcon, Credits, PowerIcon, VirusIcon } from './CreditIcon';
 import { Keyword } from './Keyword';
 import { StatTumbler } from './StatTumbler';
@@ -18,6 +18,7 @@ import { iceSubtypes } from '../../core/engine/ice';
 import type { IceSubtype } from '../../core/scripts/types';
 import { shouldReduceMotion } from '../animations';
 import { liveCardModifiers, useLiveGameState } from '../liveValues';
+import { useLastActed } from '../tableFx';
 
 /** Dwell delay before a tabletop card opens its floating hover popout, so passing across a busy board stays calm. */
 export const BOARD_HOVER_DWELL_MS = 220;
@@ -481,50 +482,57 @@ const FlippingCard: React.FC<CardViewProps> = props => {
   const [showTooltip, setShowTooltip] = useState(false);
 
   const isInstalledOnTable = !props.notInstalled && onTable;
-  const prevFace = useRef(face);
-  const flipCount = useRef(0);
-  if (prevFace.current !== face) {
-    prevFace.current = face;
-    flipCount.current += 1;
-  }
+  const lastActed = useLastActed(isInstalledOnTable ? props.card.instanceId : null);
+  const lastActedRing =
+    !markClass && lastActed
+      ? lastActed.side === 'corp'
+        ? 'fx-last-acted-corp'
+        : 'fx-last-acted-runner'
+      : '';
 
+  const controls = useAnimationControls();
+  const prevFace = useRef(face);
+  const [rezFlashSeq, setRezFlashSeq] = useState(0);
   const prefersReduced = shouldReduceMotion();
 
-  // On table:
-  // - First mount (install): Option 1 Caddy Settle (y: -8 -> 0 over 160ms with cubic-bezier(0.16, 1, 0.3, 1))
-  // - Face flip (rez / reveal): Option D Ultra-Fast Blade Snap (rotateY: -90 -> 0 over 140ms snappy spring)
-  const isFlip = flipCount.current > 0;
-  const isRezFlash = isFlip && props.card.isRezzed && face === 'rezzed';
+  // First mount on table (install): Option 1 Caddy Settle (y: -8 -> 0 over 160ms)
+  useEffect(() => {
+    if (prefersReduced || !isInstalledOnTable) return;
+    void controls.start({
+      y: 0,
+      opacity: 1,
+      transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] },
+    });
+    // Only on initial mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Face flip (rez / reveal / double-sided identity): Blade Snap without remounting CardFace / <img>
+  useEffect(() => {
+    if (prevFace.current === face) return;
+    prevFace.current = face;
+    if (props.card.isRezzed && face === 'rezzed') {
+      setRezFlashSeq(n => n + 1);
+    }
+    if (shouldReduceMotion()) return;
+    controls.set({ rotateY: -90, opacity: 0.85 });
+    void controls.start({
+      rotateY: 0,
+      opacity: 1,
+      transition: { duration: 0.14, ease: [0.2, 1.25, 0.4, 1] },
+    });
+  }, [face, props.card.isRezzed, controls]);
+
+  const lastActedText = lastActed ? (lastActed.count > 1 ? `${lastActed.label} ×${lastActed.count}` : lastActed.label) : null;
 
   return (
     <motion.div
-      key={face}
       ref={ref}
       data-board-target={tableTarget ? 'true' : undefined}
-      className={`relative shrink-0 rounded-[3px] ${markClass}`}
-      initial={
-        prefersReduced
-          ? false
-          : isFlip
-            ? { rotateY: -90, opacity: 0.85 }
-            : isInstalledOnTable
-              ? { y: -8, opacity: 0.75 }
-              : false
-      }
-      animate={{
-        rotateY: 0,
-        y: 0,
-        opacity: 1,
-      }}
-      transition={
-        prefersReduced
-          ? { duration: 0 }
-          : isFlip
-            ? { duration: 0.14, ease: [0.2, 1.25, 0.4, 1] }
-            : isInstalledOnTable
-              ? { duration: 0.16, ease: [0.16, 1, 0.3, 1] }
-              : { duration: 0 }
-      }
+      data-last-acted={lastActed ? lastActed.label : undefined}
+      className={`relative shrink-0 rounded-[3px] ${markClass || lastActedRing}`}
+      initial={prefersReduced || !isInstalledOnTable ? false : { y: -8, opacity: 0.75 }}
+      animate={controls}
       style={{ transformPerspective: 700 }}
     >
       <CardFace
@@ -535,14 +543,36 @@ const FlippingCard: React.FC<CardViewProps> = props => {
         showTooltip={showTooltip}
         setShowTooltip={setShowTooltip}
       />
-      {isRezFlash && !prefersReduced && (
+      {rezFlashSeq > 0 && !prefersReduced && (
         <motion.div
+          key={rezFlashSeq}
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-[3px] shadow-[0_0_18px_4px_rgba(34,211,238,0.55)]"
           initial={{ opacity: 0 }}
           animate={{ opacity: [0, 1, 0] }}
           transition={{ duration: 0.5, times: [0, 0.2, 1], ease: 'easeOut' }}
         />
+      )}
+      {lastActed && lastActedText && (
+        <div
+          key={lastActed.seq}
+          data-testid={`last-acted-${props.card.instanceId}`}
+          aria-hidden="true"
+          className={`fx-last-acted-badge pointer-events-none select-none absolute z-30 whitespace-nowrap shadow-lg ${
+            props.sideways
+              ? '-left-2.5 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90'
+              : '-top-2.5 left-1/2 -translate-x-1/2'
+          } ${
+            lastActed.side === 'corp'
+              ? 'inline-flex items-center gap-1 rounded-full bg-[#0d1829]/95 border border-sky-400/55 px-2 py-[2px] text-[9.5px] leading-none font-corp font-semibold text-sky-200 backdrop-blur-sm'
+              : 'inline-flex items-center rounded-[2px] bg-[#080d14]/95 border border-slate-700/80 border-l-2 border-l-pink-400 px-1.5 py-[2px] text-[9px] leading-none font-mono font-bold uppercase tracking-wider text-pink-200'
+          }`}
+        >
+          {lastActed.side === 'corp' && (
+            <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.85)] shrink-0" />
+          )}
+          <span>{lastActedText}</span>
+        </div>
       )}
       {onTable && mark.hovered && <PromptTargetLabel anchor={ref.current} label={mark.label} />}
     </motion.div>

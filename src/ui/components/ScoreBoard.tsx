@@ -3,6 +3,8 @@ import { SideCode } from '../../core';
 import { AgendaDiamondIcon } from './CreditIcon';
 import { StatTumbler } from './StatTumbler';
 import type { ZoneId } from './ZoneViewer';
+import { useStatCallout } from '../tableFx';
+import { StatCalloutTag } from './TableFxOverlay';
 
 interface ScoreBoardProps {
   corpScore: number;
@@ -23,6 +25,8 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = ({
   centerline = false,
 }) => {
   const isCorpTheme = themeSide === 'corp';
+  const corpScoreFx = useStatCallout('corp-score');
+  const runnerScoreFx = useStatCallout('runner-score');
   const pillH = centerline
     ? 'h-[26px] px-2.5 xl:px-3 text-[13px] xl:text-[14px]'
     : 'h-[26px] px-2 sm:px-2.5 text-xs';
@@ -57,6 +61,8 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = ({
           title="Corp agenda points — browse scored agendas"
           aria-label="Browse Corp score area"
           className={`flex items-center whitespace-nowrap ${pillH} border hover:brightness-110 active:translate-y-[1px] font-bold shadow transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
+            corpScoreFx ? 'fx-score-cue' : ''
+          } ${
             isCorpTheme
               ? 'rounded-full bg-sky-400/15 border-sky-400/45 hover:border-sky-300 text-sky-100'
               : 'rounded-[2px] bg-gradient-to-b from-cyan-950/90 to-cyan-950/40 border-cyan-700/80 hover:border-cyan-500 text-cyan-300'
@@ -65,9 +71,11 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = ({
           <AgendaDiamondIcon className={`${iconSize} ${isCorpTheme ? 'text-sky-300' : 'text-cyan-400'}`} />
           <StatTumbler value={corpScore} /> / 7
         </button>
+        <StatCalloutTag slot="corp-score" boardSide="corp" position="inline" />
       </div>
       <div className={`text-slate-400 font-bold ${centerline ? 'text-[11px]' : 'text-[10px]'} px-0.5 ${isCorpTheme ? 'font-corp' : 'uppercase font-mono'}`}>vs</div>
       <div className="flex items-center gap-1.5">
+        <StatCalloutTag slot="runner-score" boardSide="runner" position="inline" />
         <button
           type="button"
           data-testid="header-runner-score"
@@ -75,6 +83,8 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = ({
           title="Runner agenda points — browse stolen agendas"
           aria-label="Browse Runner score area"
           className={`flex items-center whitespace-nowrap ${pillH} border hover:brightness-110 active:translate-y-[1px] font-bold shadow transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-pink-400 ${
+            runnerScoreFx ? 'fx-score-cue' : ''
+          } ${
             isCorpTheme
               ? 'rounded-full bg-rose-500/15 border-rose-400/45 hover:border-rose-300 text-rose-200'
               : 'rounded-[2px] bg-gradient-to-b from-pink-950/90 to-pink-950/40 border-pink-700/80 hover:border-pink-500 text-pink-300'
