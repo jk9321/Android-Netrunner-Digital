@@ -3,7 +3,7 @@
  * played games (play mode, the pool's deals), each asked again (fresh agent with the agent's fields, caches cleared, as
  * scripts/untangle/f171-lockstep.ts asks) under three table sets in training mode:
  *   base       four tables holding round-0's values (distinct ids), each a proxy counting reads by role
- *   active     base with active[other] moved (x2 log, signs mixed): the deciding side's pick must stay identical
+ *   active     base with active[other] moved (x3 log to the bounds, signs mixed; FACTOR=x): the deciding side's pick must stay identical
  *   published  base with published[other] moved the same way: at least one pick over the side's boards must move
  * A Corp board: other = runner; a Runner board: other = corp. Base also counts the decision's reads of active[other]
  * (must be 0: no table of the other side's own play is read) and of published[other] (the side modelling the other).
@@ -39,7 +39,7 @@ const counting = (role: Role, changes: Record<string, number> = {}): Table => {
   const t = makeTable(changes);
   return { id: t.id, values: new Proxy(t.values as number[], { get: (tg, k, r) => ((typeof k === 'string' && /^\d+$/.test(k) && reads[role]++), Reflect.get(tg, k, r)) }) };
 };
-const strong = moved(2, 4242);
+const strong = moved(Number(process.env.FACTOR ?? 3), 4242);
 type SetName = 'base' | 'active' | 'published';
 function tablesFor(name: SetName, side: SideCode) {
   const o = other(side);
@@ -98,7 +98,7 @@ for (const d of deals) {
   }
   boards.push(...asked.map(a => ({ ...a, seed: d.seed }) as Asked), ...wins);
 }
-// Spread over each game: every 7th board of a kind, until the quotas are met
+// Spread over each game: every 4th board of a kind, until the quotas are met
 const quota: Record<string, number> = { cWin: 3, cMain: 4, cOther: 3, rMain: 6, rRun: 2, rOther: 2 };
 const taken: Record<string, number> = {};
 const seen: Record<string, number> = {};
@@ -106,12 +106,13 @@ const rows: Record<string, unknown>[] = [];
 for (const b of boards) {
   const k = kindOf(b);
   seen[k] = (seen[k] ?? 0) + 1;
-  if (!process.env.SCAN && ((taken[k] ?? 0) >= (quota[k] ?? 0) || seen[k] % 3 !== 1)) continue;
+  if (!process.env.SCAN && ((taken[k] ?? 0) >= (quota[k] ?? 0) || seen[k] % 4 !== 1)) continue;
   if (process.env.SCAN && (seen[k] % Number(process.env.SCAN_EVERY ?? 9) !== Math.min(1, Number(process.env.SCAN_EVERY ?? 9) - 1) || (process.env.SCAN_SIDE && process.env.SCAN_SIDE !== b.side))) continue;
   const base = ask(b, 'base');
   const o0 = other(b.side) === 'corp' ? 'publishedCorp' : 'publishedRunner';
   if (process.env.SCAN) {
-    out({ kind: 'scan', k, seed: (b as Win).seed, n: b.n, T: b.state.turnNumber, holds: base.holds, rezWalks: base.rezWalks, published: base.reads[o0], activeOther: base.reads[o0.replace('published', 'active') as Role] });
+    const moves = process.env.SCAN_MOVE && base.reads[o0] > 0 ? { publishedMoved: ask(b, 'published').pick !== base.pick } : {};
+    out({ kind: 'scan', k, seed: (b as Win).seed, n: b.n, T: b.state.turnNumber, holds: base.holds, rezWalks: base.rezWalks, published: base.reads[o0], activeOther: base.reads[o0.replace('published', 'active') as Role], ...moves });
     continue;
   }
   // A rez window through the rez model, a Corp main phase with the reply's samples (published.runner read), a Corp prompt
