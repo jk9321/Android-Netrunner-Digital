@@ -12,6 +12,7 @@ import { createInitialGameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS as SHIPPED_DECKS } from './nsg-sample-decks';
 import { NRDB_TEST_DECKS } from './nrdb-test-decks';
+import { IDENTITY_TEST_DECKS } from '../src/data/testDecks/identityDecks';
 import { createAgent } from '../src/ai';
 import { GameRecord, playLogged } from './lossLog';
 import { askedFreeze, valueLoops } from '../src/ai/valueModel';
@@ -43,7 +44,9 @@ const only = (process.env.CORP_DECKS ?? '').split(',').filter(Boolean);
 // DECKS=vp-,core- plays only decks whose id starts with one of the prefixes; corp=x / runner=x narrow one side only
 // (DECKS=runner=vp-sourdough: one Runner deck against every Corp deck)
 // NRDB=1 adds the test-only NetrunnerDB decks of scripts/nrdb-test-decks.ts (ids vp-...)
-const DECKS = [...SHIPPED_DECKS, ...(process.env.NRDB ? NRDB_TEST_DECKS : [])];
+// F201/F202 bar 2: the beta picker's identity decks (ids nrdb-...) join with the NRDB ones, after them, so a batch that
+// names no nrdb- prefix plays the same pairings and seeds as before (DECKS=corp=nrdb-initialize-deck,runner=vp-,runner=lib-)
+const DECKS = [...SHIPPED_DECKS, ...(process.env.NRDB ? [...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS] : [])];
 const entries = (process.env.DECKS ?? '').split(',').filter(Boolean);
 const sidePrefixes = (side: 'corp' | 'runner') => {
   const own = entries.filter(e => e.startsWith(side + '=')).map(e => e.slice(side.length + 1));
