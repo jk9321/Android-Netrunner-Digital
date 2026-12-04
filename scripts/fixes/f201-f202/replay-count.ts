@@ -41,11 +41,20 @@ const deals: { seed: number; corpDeck: string; runnerDeck: string }[] = JSON.par
 const WIN_FROM = '    const win = winNowAction(view);\n    if (win) return { action: win, note: true };';
 const WIN_TO = '    const win = winNowAction(view);\n    if (win) ((globalThis as any).__f2r ??= { win: 0 }).win++;\n    if (win) return { action: win, note: true };';
 
+// Retries: the job's four parallel pieces fetch into one repo and collide on git's shallow lock (run 47400724279)
 function fetchSha(x: string) {
-  try {
-    execSync(`git cat-file -e ${x}^{commit}`, { stdio: 'ignore' });
-  } catch {
-    execSync(`git fetch --depth 1 origin ${x}`, { stdio: 'ignore' });
+  for (let tries = 0; ; tries++) {
+    try {
+      execSync(`git cat-file -e ${x}^{commit}`, { stdio: 'ignore' });
+      return;
+    } catch {
+      try {
+        execSync(`git fetch --depth 1 origin ${x}`, { stdio: 'ignore' });
+      } catch (e) {
+        if (tries >= 8) throw e;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000 + 700 * (shard % 4));
+      }
+    }
   }
 }
 
