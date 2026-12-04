@@ -13,7 +13,7 @@
  *   tags             tagCost a tag taken
  *   counters         counterWorth a counter spent, by rig card
  *   rig cards        runnerEffect for a card trashed (runBypasses' price of a card used up; trashedCardCost where the
- *                    entry has none), SUB_RULES' "to the grip" price for a card bounced (Lethe: a reinstall, not a loss)
+ *                    entry has none), bouncedCardPrice for a card bounced (Lethe: a reinstall, not a loss; SUB_ROWS' toGrip)
  *   labels           SUB_RULES' price of each effect the walk cannot carry (knownSubroutineCost, 2 when unknown)
  *   Corp credits     the Corp's credits the line moves (a rez paid, a gain), on every end, by the
  *                    credit's owner as the Runner prices the Corp's (sideCreditValue's marginal, creditsLessCost; the
@@ -23,9 +23,10 @@
  *                    rig's extra accesses less their cost (breachAccesses), the success credits and bonus (RunOptions)
  *   unknown ice      icePrice's credits and value and unrezzedDamageRisk for each unknown
  *                    unrezzed ice ahead (rezTax's share), the wasted-credit share (outsidePrice); a known one is walked
- * A flatline is the game lost (flatlineWorth). The no-steal breach (row 19) is worth no breach; the discards' owner and
- * the bounced card's are open questions. R-204: a noBreach or no-steal end prices the success riders (6.9.5a); a no-steal
- * end still prices no trap's downside (row 19, a known gap).
+ * A flatline is the game lost (flatlineWorth). The no-steal breach (row 19) is worth no breach; the discards' owner is
+ * an open question and the bounced card's bouncedCardPrice (R-253 item 7, the rig-wide card until R-254). R-204: a
+ * noBreach or no-steal end prices the success riders (6.9.5a); a no-steal end still prices no trap's downside (row 19,
+ * a known gap).
  */
 import { CardInstance, GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
@@ -33,7 +34,7 @@ import { availableCredits } from '../../core/engine/cardEffects';
 import { coreDamageWorth, damageWorth, runnerEffect } from '../effectValues';
 import { counterWorth, countersWorth } from '../counterValues';
 import { cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
-import { breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
+import { bouncedCardPrice, breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
 import type { BreachPurse, RunOptions } from '../runs';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
@@ -344,7 +345,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   }
   let lostCards = 0;
   for (const i of e.gone) {
-    if (e.bounced.includes(i)) lostCards += 0.5 * trashedCardCost(state) + 1;
+    if (e.bounced.includes(i)) lostCards += bouncedCardPrice(state);
     // The card as it leaves, its counters the end board's (AirbladeX "when it is empty, trash it": its spent counters
     // are priced above, so the card's own worth, which is its counters, is not priced again; RULE-ONE-OWNER). R-143: its
     // rig worth as the board loses it, the hook plus the counters it holds (countersWorth, as addRigCard sums)

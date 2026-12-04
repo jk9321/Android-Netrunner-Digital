@@ -206,7 +206,7 @@ const SUB_ROWS: Record<string, SubRow> = {
   losesClick: { for: ['The Runner loses [click].', 'If this ice is a code gate, the Runner loses [click] and 1 [credit].'], fits: f => iceWhen(f) && f.does[0]?.kind === 'runnerLosesClicks' && f.does.slice(1).every(e => e.kind === 'runnerLosesCredits'), price: () => clickRate(), blocks: never },
   iceStrength1: { for: ['Each piece of ice gets +1 strength for the remainder of this run.'], fits: f => plain(f, 'iceStrengthThisRun') && nOf(f, 'iceStrengthThisRun') === 1, price: () => 1.5, blocks: never }, // ezaM: every ice after it costs more to break
   iceStrength2: { for: ['Each piece of ice gets +2 strength for the remainder of this run.'], fits: f => plain(f, 'iceStrengthThisRun') && nOf(f, 'iceStrengthThisRun') === 2, price: () => 2.5, blocks: never }, // Tributary: every ice costs more to break
-  toGrip: { for: ['Add 1 installed Runner card to the grip.'], fits: f => plain(f, 'toGrip'), price: state => 0.5 * trashedCardCost(state) + 1, blocks: never }, // Lethe: a reinstall, not a loss
+  toGrip: { for: ['Add 1 installed Runner card to the grip.'], fits: f => plain(f, 'toGrip'), price: state => bouncedCardPrice(state), blocks: never }, // Lethe: a reinstall, not a loss
   removeFromHeap: { for: ['Remove 1 card in the heap from the game.'], fits: f => corpSide(f, new Set(['remove 1 card in the heap from the game'])), price: () => 0.3, blocks: never },
   virusCounter: { for: ['Place 1 virus counter on this ice.'], fits: f => corpSide(f, new Set(['place 1 virus counter on this ice'])), price: () => 0, blocks: never }, // Knowledge Seeker: counts down to its own derez
   selection: { for: ['You may shuffle 1 card from HQ or Archives into R&D.', 'Look at the top card of R&D. You may add that card to the bottom of R&D.', 'Look at the top 4 cards of R&D and arrange them in any order.', 'You may add 1 card from Archives to the top or bottom of R&D.'], fits: f => corpSide(f, SELECTIONS), price: () => 0.4, blocks: never }, // Corp card selection
@@ -534,6 +534,13 @@ export function tagCost(state: GameState): number {
 
 /** One installed Runner card trashed by a subroutine: its install cost and the time to replace it, at most 8 (read by trashedCardCost and cheapestRigCard). */
 const rigCardTrashCost = (card: CardInstance): number => Math.min(8, (cardDef(card).cost ?? 0) + clickRate() + 1);
+
+/**
+ * An installed Runner card added to the grip (Lethe): a reinstall, not a loss, half the card the Corp would trash and a
+ * click-ish 1. The one price of a bounced card (R-253 item 7): SUB_ROWS' toGrip row and the walk's end board
+ * (walkWorth.ts endParts) both read it. Kept: the rig-wide card, not the known one (R-254 fixes it with lostCardPrice).
+ */
+export const bouncedCardPrice = (state: GameState): number => 0.5 * trashedCardCost(state) + 1;
 
 /** An installed card the Corp gets to trash: about the Runner's best, a breaker at its install cost and the time to replace it. */
 export function trashedCardCost(state: GameState): number {
