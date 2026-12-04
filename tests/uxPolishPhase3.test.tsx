@@ -47,6 +47,8 @@ import { PhaseTracker } from '../src/ui/components/PhaseTracker';
 import { Pile } from '../src/ui/components/Pile';
 import { RigView } from '../src/ui/components/RigView';
 import { EncounterPanel } from '../src/ui/components/EncounterPanel';
+import { CorpBoard } from '../src/ui/components/CorpBoard';
+import { RunnerBoard } from '../src/ui/components/RunnerBoard';
 import { GameStateContext } from '../src/ui/liveValues';
 import { TabletopHoverContext } from '../src/ui/tabletopHover';
 
@@ -603,7 +605,7 @@ describe('UX Polish Phase 3B — Circuit Conduit Jack-In, Run End, Break Slash, 
       to: 'pile-heap',
       cardCode: lost.cardCode,
       badge: 'Damage',
-      delayMs: 220,
+      delayMs: 560,
     });
   });
 });
@@ -965,5 +967,146 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     expect(mulFx.mulligan).toMatchObject({ side: 'runner' });
     expect(mulFx.mulligan?.newHandCardIds).toHaveLength(5);
     expect(renderHookValue(() => useMulliganFx())).toMatchObject({ side: 'runner' });
+  });
+
+  it('routes Option D damage FX as Backfeed during ice encounters and Hazard Packets from exact origins outside encounters', () => {
+    // 1. Ice subroutine during active run -> backfeed down run conduit from card:<iceId>
+    let sIce = newGame();
+    sIce.turnNumber = 2;
+    installIceForTest(sIce, PALISADE, 'hq');
+    sIce = runIntoFirstIce(sIce, 'hq');
+    const iceId = sIce.corp.servers.hq.ice[0].instanceId;
+    const sIceDmg = cloneState(sIce);
+    sIceDmg.log.push({ id: 'optd-1', turnNumber: 2, player: 'corp', message: 'net', event: 'damage' });
+    sIceDmg.runner.grip.pop();
+    const iceFx = detectTableFx(sIce, sIceDmg, 'corp');
+    expect(iceFx.damageBolt).toMatchObject({
+      kind: 'damage',
+      mode: 'backfeed',
+      from: `card:${iceId}`,
+      fallbackFrom: 'server:hq',
+      to: 'hand-runner',
+    });
+
+    // 2. Scored agenda dealing damage -> packets straight out of centerline spotlight (fallback score-corp)
+    const s0 = newGame();
+    s0.turnNumber = 2;
+    s0.activePlayer = 'corp';
+    const ag = createCardInstance(s0, '30068');
+    s0.corp.servers.remote1 = { id: 'remote1', name: 'Remote Server 1', isRemote: true, ice: [], root: [ag] };
+    const sAgScore = cloneState(s0);
+    sAgScore.corp.servers.remote1.root = [];
+    sAgScore.corp.scoreArea.push(ag);
+    sAgScore.corp.score += 2;
+    sAgScore.log.push({ id: 'optd-2', turnNumber: 2, player: 'corp', message: 'net', event: 'damage' });
+    sAgScore.runner.grip.pop();
+    sAgScore.runner.grip.pop();
+    const scoreDmgFx = detectTableFx(s0, sAgScore, 'corp');
+    expect(scoreDmgFx.damageBolt).toMatchObject({
+      kind: 'damage',
+      mode: 'packets',
+      from: 'centerline',
+      fallbackFrom: 'score-corp',
+      to: 'hand-runner',
+      amount: 2,
+    });
+
+    // 3. Stolen agenda dealing damage during run access -> packets from centerline spotlight (overrides activeRun)
+    const sAccess = cloneState(sIce);
+    sAccess.activeRun!.phase = 'access';
+    sAccess.activeRun!.encounter = null;
+    const sStealDmg = cloneState(sAccess);
+    const stolenAg = createCardInstance(sStealDmg, '30068');
+    sStealDmg.runner.scoreArea.push(stolenAg);
+    sStealDmg.runner.score += 2;
+    sStealDmg.log.push({ id: 'optd-3', turnNumber: 2, player: 'corp', message: 'net', event: 'damage' });
+    sStealDmg.runner.grip.pop();
+    const stealDmgFx = detectTableFx(sAccess, sStealDmg, 'corp');
+    expect(stealDmgFx.damageBolt).toMatchObject({
+      kind: 'damage',
+      mode: 'packets',
+      from: 'centerline',
+      fallbackFrom: 'score-runner',
+      to: 'hand-runner',
+    });
+
+    // 4. Corp Operation dealing Core damage -> violet packets from centerline spotlight
+    const sOpDmg = cloneState(s0);
+    const op = createCardInstance(sOpDmg, HEDGE_FUND);
+    sOpDmg.corp.archives.faceUp.push(op);
+    sOpDmg.log.push({ id: 'optd-4', turnNumber: 2, player: 'corp', message: 'core', event: 'damage' });
+    sOpDmg.runner.coreDamage += 2;
+    sOpDmg.runner.grip.pop();
+    sOpDmg.runner.grip.pop();
+    const opDmgFx = detectTableFx(s0, sOpDmg, 'corp');
+    expect(opDmgFx.damageBolt).toMatchObject({
+      kind: 'core',
+      mode: 'packets',
+      from: 'centerline',
+      fallbackFrom: 'corp-identity',
+      amount: 2,
+    });
+
+    // 5. Already-scored agenda spending a hosted counter -> packets from score-corp
+    const sScoredBase = cloneState(s0);
+    const scoredKnife = createCardInstance(sScoredBase, '30068');
+    scoredKnife.tokens = { agenda: 3 };
+    sScoredBase.corp.scoreArea.push(scoredKnife);
+    const sKnifeFire = cloneState(sScoredBase);
+    sKnifeFire.corp.scoreArea[0].tokens = { agenda: 2 };
+    sKnifeFire.log.push({ id: 'optd-5', turnNumber: 2, player: 'corp', message: 'net', event: 'damage' });
+    sKnifeFire.runner.grip.pop();
+    expect(detectTableFx(sScoredBase, sKnifeFire, 'corp').damageBolt).toMatchObject({
+      mode: 'packets',
+      from: 'score-corp',
+    });
+
+    // 6. Off-board Corp Identity trigger -> packets from corp-identity (not hand-corp)
+    const sIdDmg = cloneState(s0);
+    sIdDmg.log.push({ id: 'optd-6', turnNumber: 2, player: 'corp', message: 'net', event: 'damage' });
+    sIdDmg.runner.grip.pop();
+    expect(detectTableFx(s0, sIdDmg, 'corp').damageBolt).toMatchObject({
+      mode: 'packets',
+      from: 'corp-identity',
+      fallbackFrom: 'server:hq',
+    });
+  });
+
+  it('exposes corp-identity and board header tab mask anchors and symmetric reverse conduit geometry', () => {
+    const s = newGame();
+    const corpHtml = renderAs(s, 'corp', seat => (
+      <CorpBoard
+        gameState={seat.state}
+        seat={seat}
+        viewer="corp"
+        corpCanAct
+        runnerCanAct={false}
+        isShiftActive={false}
+        onInspectCard={() => {}}
+        onOpenZone={() => {}}
+        onAction={() => {}}
+      />
+    ));
+    expect(corpHtml).toContain('data-testid="corp-identity"');
+    expect(corpHtml).toContain('data-board-tab="corp"');
+
+    const runnerHtml = renderAs(s, 'runner', seat => (
+      <RunnerBoard
+        gameState={seat.state}
+        viewer="runner"
+        isShiftActive={false}
+        onInspectCard={() => {}}
+        onOpenZone={() => {}}
+      />
+    ));
+    expect(runnerHtml).toContain('data-board-tab="runner"');
+
+    // Forward and reverse conduit paths share the exact same horizontal seam bus Y
+    const fwd = buildCircuitConduitPath(100, 420, 480, 220, 300);
+    const rev = buildCircuitConduitPath(480, 220, 100, 420, 300);
+    expect(fwd).toContain('300');
+    expect(rev).toContain('300');
+    expect(fwd.startsWith('M 100 420')).toBe(true);
+    expect(rev.startsWith('M 480 220')).toBe(true);
   });
 });

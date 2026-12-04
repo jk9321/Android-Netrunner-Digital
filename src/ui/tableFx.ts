@@ -105,6 +105,8 @@ export type CardFlightAnchor =
   | 'runner-clicks-pill'
   | 'corp-bad-publicity'
   | 'runner-tags'
+  | 'corp-identity'
+  | 'runner-identity'
   | 'centerline'
   | `server:${string}`
   | `card:${string}`
@@ -136,9 +138,13 @@ export interface CardFlightEvent {
   delayMs?: number;
 }
 
+export type DamageFxMode = 'backfeed' | 'packets';
+
 export interface DamageBoltEvent {
   id: number;
   kind: 'damage' | 'core';
+  /** 'backfeed' surges backwards down the active run conduit; 'packets' launches 1-by-1 hazard/Core pods from source -> Grip. */
+  mode: DamageFxMode;
   from: CardFlightAnchor;
   fallbackFrom?: CardFlightAnchor;
   to: CardFlightAnchor;
@@ -229,7 +235,8 @@ export const RUN_ENDED_MS = 460;
 export const CONDUIT_PLUG_DELAY_MS = 220;
 export const BREAKER_BOOST_MS = 520;
 export const ICE_BROKEN_MS = 480;
-export const DAMAGE_BOLT_MS = 560;
+export const DAMAGE_BOLT_MS = 960;
+export const DAMAGE_PACKET_STAGGER_MS = 175;
 export const CREDIT_STREAM_MS = 920;
 export const CREDIT_PULSE_MS = 540;
 export const TAG_BEAM_MS = 920;
@@ -946,15 +953,93 @@ export function detectTableFx(
       }
     }
 
-    // Runner Grip discards / damage into Heap (stay direct fast arcs)
+    // 10e-pre. Damage FX (Option D: Backfeed down active run conduit, or chunky Hazard/Core Packets from exact source -> Grip)
+    if (hadDamage) {
+      const inRunConduit = Boolean(prev.activeRun && !prev.activeRun.accessOnly);
+      const encounteredIceId = inRunConduit ? (prev.activeRun?.encounter?.iceId ?? null) : null;
+      const agendaTriggered = corpScoreDelta > 0 || runnerScoreDelta > 0;
+
+      const nextCorpScoreById = new Map(next.corp.scoreArea.map(c => [c.instanceId, c]));
+      const scoredAgendaCounterSpent = prev.corp.scoreArea.some(c => {
+        const after = nextCorpScoreById.get(c.instanceId);
+        return Boolean(after && countersSignature(after) !== countersSignature(c));
+      });
+
+      let corpSelfTrashedSource: { cardId: string; serverId: string } | null = null;
+      if (!agendaTriggered && !playedCorpOperation && !encounteredIceId) {
+        for (const [id, { serverId }] of prevCorpCards) {
+          if (!nextCorpCards.has(id)) {
+            corpSelfTrashedSource = { cardId: id, serverId };
+            break;
+          }
+        }
+      }
+
+      const installedCorpSource = corpRezzedCardSource ?? corpCreditCardSource ?? corpSelfTrashedSource;
+      let mode: DamageFxMode;
+      let from: CardFlightAnchor;
+      let fallbackFrom: CardFlightAnchor | undefined;
+
+      if (encounteredIceId) {
+        mode = 'backfeed';
+        from = `card:${encounteredIceId}`;
+        fallbackFrom = `server:${prev.activeRun!.server}`;
+      } else if (agendaTriggered) {
+        mode = 'packets';
+        from = 'centerline';
+        fallbackFrom = corpScoreDelta > 0 ? 'score-corp' : 'score-runner';
+      } else if (playedCorpOperation) {
+        mode = 'packets';
+        from = 'centerline';
+        fallbackFrom = 'corp-identity';
+      } else if (playedRunnerEvent) {
+        mode = 'packets';
+        from = 'centerline';
+        fallbackFrom = 'runner-identity';
+      } else if (scoredAgendaCounterSpent) {
+        mode = 'packets';
+        from = 'score-corp';
+      } else if (installedCorpSource) {
+        const onRunServer = inRunConduit && installedCorpSource.serverId === prev.activeRun?.server;
+        mode = onRunServer ? 'backfeed' : 'packets';
+        from = `card:${installedCorpSource.cardId}`;
+        fallbackFrom = `server:${installedCorpSource.serverId}`;
+      } else if (inRunConduit && prev.activeRun) {
+        mode = 'backfeed';
+        from = `server:${prev.activeRun.server}`;
+      } else if (prev.activePlayer === 'runner' && prev.pendingPrompts.length === 0) {
+        mode = 'packets';
+        from = 'runner-identity';
+      } else {
+        mode = 'packets';
+        from = 'corp-identity';
+        fallbackFrom = 'server:hq';
+      }
+
+      damageBolt = {
+        kind: coreDelta > 0 ? 'core' : 'damage',
+        mode,
+        from,
+        fallbackFrom,
+        to: 'hand-runner',
+        amount: Math.max(1, coreDelta > 0 ? coreDelta : -gripDelta),
+      };
+    }
+
+    // Runner Grip discards / damage into Heap (stay direct fast arcs; synced with Backfeed or Hazard Packet impact)
     const prevHeapOnlyIds = new Set(prev.runner.heap.map(c => c.instanceId));
     let runnerGripDiscards = 0;
+    const maxGripDiscards = hadDamage ? 5 : 3;
     if (next.runner.grip.length < prev.runner.grip.length || hadDamage) {
       for (const c of next.runner.heap) {
         if (prevHeapOnlyIds.has(c.instanceId) || playedIds.has(c.instanceId) || runnerRigTrashedIds.has(c.instanceId)) {
           continue;
         }
-        if (runnerGripDiscards >= 3) break;
+        if (runnerGripDiscards >= maxGripDiscards) break;
+        const dmgDelayMs =
+          damageBolt?.mode === 'packets'
+            ? 560 + runnerGripDiscards * DAMAGE_PACKET_STAGGER_MS
+            : 450 + runnerGripDiscards * 110;
         cardFlights.push({
           kind: 'trash',
           side: 'runner',
@@ -962,7 +1047,7 @@ export function detectTableFx(
           to: 'pile-heap',
           cardCode: isHidden(c) ? null : c.cardCode,
           badge: hadDamage ? 'Damage' : 'Discard',
-          delayMs: hadDamage ? 220 + runnerGripDiscards * 65 : runnerGripDiscards * 65,
+          delayMs: hadDamage ? dmgDelayMs : runnerGripDiscards * 65,
         });
         runnerGripDiscards += 1;
       }
@@ -1190,27 +1275,6 @@ export function detectTableFx(
         fallbackFrom,
         to: 'corp-bad-publicity',
       });
-    }
-
-    // 10k. Damage Bolt (Source -> Runner Grip)
-    if (hadDamage) {
-      const from: CardFlightAnchor = prev.activeRun?.encounter?.iceId
-        ? `card:${prev.activeRun.encounter.iceId}`
-        : prev.activeRun
-          ? `server:${prev.activeRun.server}`
-          : playedCorpOperation
-            ? 'centerline'
-            : 'hand-corp';
-      const fallbackFrom: CardFlightAnchor | undefined = prev.activeRun?.encounter?.iceId
-        ? `server:${prev.activeRun.server}`
-        : undefined;
-      damageBolt = {
-        kind: coreDelta > 0 ? 'core' : 'damage',
-        from,
-        fallbackFrom,
-        to: 'hand-runner',
-        amount: Math.max(1, coreDelta > 0 ? coreDelta : -gripDelta),
-      };
     }
 
     // 10l. Viewer-safe Deck Shuffle Riffle (R&D / Stack)
@@ -1792,6 +1856,9 @@ export function emitTableFx(
   if (fx.damageBolt) {
     const id = nextId++;
     const bolt: DamageBoltEvent = { id, ...fx.damageBolt };
+    const packetCount = Math.min(5, Math.max(1, bolt.amount));
+    const ttlMs =
+      bolt.mode === 'packets' ? DAMAGE_BOLT_MS + packetCount * DAMAGE_PACKET_STAGGER_MS : DAMAGE_BOLT_MS;
     activeDamageBolts = [...activeDamageBolts.slice(-2), bolt];
     damageBoltTimers.set(
       id,
@@ -1799,7 +1866,7 @@ export function emitTableFx(
         damageBoltTimers.delete(id);
         activeDamageBolts = activeDamageBolts.filter(b => b.id !== id);
         notifyDamageBolts();
-      }, DAMAGE_BOLT_MS),
+      }, ttlMs),
     );
     notifyDamageBolts();
   }

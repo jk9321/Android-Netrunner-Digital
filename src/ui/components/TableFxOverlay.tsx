@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { type CardInstance, type RunState, type SideCode, getCardDefinition } from '../../core';
 import { getCardBackUrl, getCardImageUrl } from '../../data/cards';
 import { shouldReduceMotion } from '../animations';
@@ -7,6 +7,7 @@ import {
   AgendaDiamondIcon,
   BadPublicityIcon,
   ClickIcon,
+  CoreDamageIcon,
   CreditIcon,
   Credits,
   FiveCreditsIcon,
@@ -16,6 +17,7 @@ import {
 import {
   type CardFlightAnchor,
   type CardFlightEvent,
+  DAMAGE_PACKET_STAGGER_MS,
   type DamageBoltEvent,
   type RemoteCollapseEvent,
   type StatCalloutSlot,
@@ -289,19 +291,38 @@ interface PersistentConduitGeometry {
   initSeq: number;
   redirectSeq: number;
   entryPath: string;
+  reverseEntryPath: string;
   entryX2: number;
   entryY2: number;
   backdoorPath: string | null;
+  reverseBackdoorPath: string | null;
   backdoorX2: number;
   backdoorY2: number;
   endingKind: 'jack_out' | 'etr' | null;
+  hudCutouts: RelativeRect[];
 }
 
-interface MeasuredDamageBolt {
+interface MeasuredDamagePacket {
+  key: string;
+  fx: number;
+  fy: number;
+  tx: number;
+  ty: number;
+  rot: number;
+  delayMs: number;
+  impactX: number;
+  impactY: number;
+  impactDelayMs: number;
+}
+
+interface MeasuredDamageFx {
   bolt: DamageBoltEvent;
-  d: string;
-  x2: number;
-  y2: number;
+  sourceRect: RelativeRect;
+  backfeedPaths: string[];
+  backfeedCutouts: RelativeRect[];
+  gripHitX: number;
+  gripHitY: number;
+  packets: MeasuredDamagePacket[];
 }
 
 interface MeasuredTagBeam {
@@ -373,6 +394,72 @@ export function buildCircuitConduitPath(x1: number, y1: number, x2: number, y2: 
     `Q ${x2} ${cyMid} ${x2} ${cyMid + vDir * r}`,
     `L ${x2} ${y2}`,
   ].join(' ');
+}
+
+/**
+ * Computes the horizontal bus Y coordinate in the clean dark seam right below the top board's bottom
+ * border (above ScoreBoard, PhaseTracker, and the bottom board's header tab) so the horizontal wire
+ * never slices across centerline HUD text.
+ */
+function computeConduitSeamY(
+  container: HTMLElement,
+  box: DOMRect,
+  runnerOnBottom: boolean,
+  y1: number,
+  y2: number,
+): number {
+  const topBoardEl = container.querySelector<HTMLElement>(runnerOnBottom ? '#corp-board' : '#runner-board');
+  const hudEls = container.querySelectorAll<HTMLElement>(
+    `[data-testid="scoreboard"], [data-testid="phase-tracker"], [data-board-tab="${runnerOnBottom ? 'runner' : 'corp'}"]`,
+  );
+  let minHudTop: number | null = null;
+  hudEls.forEach(el => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      const top = r.top - box.top;
+      if (minHudTop === null || top < minHudTop) minHudTop = top;
+    }
+  });
+  const centerEl = container.querySelector<HTMLElement>('[data-testid="centerline-hud"]');
+  if (minHudTop === null && centerEl) {
+    const cr = centerEl.getBoundingClientRect();
+    if (cr.width > 0 && cr.height > 0) minHudTop = cr.top - box.top;
+  }
+
+  if (topBoardEl) {
+    const tb = topBoardEl.getBoundingClientRect();
+    if (tb.width > 0 && tb.height > 0) {
+      const topBottom = tb.bottom - box.top;
+      if (minHudTop !== null && minHudTop > topBottom) {
+        return topBottom + Math.max(1.5, Math.min(5, (minHudTop - topBottom) * 0.5));
+      }
+      return topBottom + 2.5;
+    }
+  }
+  if (minHudTop !== null) {
+    return Math.max(4, minHudTop - 3);
+  }
+  return (y1 + y2) * 0.5;
+}
+
+/** Measures opaque board header tabs and centerline HUD plates so vertical conduit stems tuck cleanly behind text. */
+function measureConduitHudCutouts(container: HTMLElement, box: DOMRect): RelativeRect[] {
+  const cutouts: RelativeRect[] = [];
+  const els = container.querySelectorAll<HTMLElement>(
+    '[data-board-tab], [data-testid="scoreboard"], [data-testid="phase-tracker"]',
+  );
+  els.forEach(el => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      cutouts.push({
+        left: r.left - box.left - 2,
+        top: r.top - box.top - 1,
+        width: r.width + 4,
+        height: r.height + 2,
+      });
+    }
+  });
+  return cutouts;
 }
 
 function escapeAttr(val: string): string {
@@ -478,11 +565,13 @@ export const TabletopFxStage: React.FC<{
   const mulliganFx = useMulliganFx();
   const remoteCollapses = useRemoteCollapses();
 
+  const conduitMaskId = useId();
   const cachedServersRef = useRef<Map<string, RelativeRect>>(new Map());
+  const conduitRef = useRef<PersistentConduitGeometry | null>(null);
   const [layoutTick, setLayoutTick] = useState(0);
   const [conduit, setConduit] = useState<PersistentConduitGeometry | null>(null);
   const [measuredFlights, setMeasuredFlights] = useState<MeasuredFlight[]>([]);
-  const [measuredBolts, setMeasuredBolts] = useState<MeasuredDamageBolt[]>([]);
+  const [measuredDamage, setMeasuredDamage] = useState<MeasuredDamageFx[]>([]);
   const [measuredTagBeams, setMeasuredTagBeams] = useState<MeasuredTagBeam[]>([]);
   const [measuredCoins, setMeasuredCoins] = useState<MeasuredCreditCoin[]>([]);
   const [measuredHops, setMeasuredHops] = useState<MeasuredTokenHop[]>([]);
@@ -530,14 +619,16 @@ export const TabletopFxStage: React.FC<{
     };
   }, [hasConduit, containerRef]);
 
-  // Measure Persistent Spliced Circuit Conduit
+  // Measure Persistent Spliced Circuit Conduit (routed in top-board seam + masked behind header tabs & centerline HUD)
   useIsoLayoutEffect(() => {
     if (shouldReduceMotion()) {
+      conduitRef.current = null;
       setConduit(null);
       return;
     }
     const targetServer = conduitState?.activeServer ?? (activeRun && !activeRun.accessOnly ? activeRun.server : null);
     if (!targetServer) {
+      conduitRef.current = null;
       setConduit(null);
       return;
     }
@@ -551,6 +642,7 @@ export const TabletopFxStage: React.FC<{
       container.querySelector<HTMLElement>('[data-testid="runner-identity"]') ??
       container.querySelector<HTMLElement>('#runner-board');
     if (!entryEl || !originEl) {
+      conduitRef.current = null;
       setConduit(null);
       return;
     }
@@ -558,20 +650,20 @@ export const TabletopFxStage: React.FC<{
     const oRect = originEl.getBoundingClientRect();
     const sRect = entryEl.getBoundingClientRect();
     if (box.width === 0 || oRect.width === 0 || sRect.width === 0) {
+      conduitRef.current = null;
       setConduit(null);
       return;
     }
-    const centerEl = container.querySelector<HTMLElement>('[data-testid="centerline-hud"]');
     const runnerOnBottom = oRect.top > sRect.top;
     const x1 = oRect.left - box.left + oRect.width * 0.5;
     const y1 = runnerOnBottom ? oRect.top - box.top + 4 : oRect.bottom - box.top - 4;
     const x2 = sRect.left - box.left + 4;
     const y2 = runnerOnBottom ? sRect.bottom - box.top - 22 : sRect.top - box.top + 22;
-    const cyMid = centerEl
-      ? centerEl.getBoundingClientRect().top - box.top + centerEl.getBoundingClientRect().height * 0.5
-      : (y1 + y2) * 0.5;
+    const cyMid = computeConduitSeamY(container, box, runnerOnBottom, y1, y2);
+    const hudCutouts = measureConduitHudCutouts(container, box);
 
     let backdoorPath: string | null = null;
+    let reverseBackdoorPath: string | null = null;
     let backdoorX2 = x2;
     let backdoorY2 = y2;
     if (backdoorFrom && backdoorFrom !== targetServer) {
@@ -590,23 +682,29 @@ export const TabletopFxStage: React.FC<{
           const midX = (jx1 + jx2) * 0.5;
           const arcY = runnerOnBottom ? Math.min(jy1, jy2) - lift : Math.max(jy1, jy2) + lift;
           backdoorPath = `M ${jx1} ${jy1} Q ${midX} ${arcY} ${jx2} ${jy2}`;
+          reverseBackdoorPath = `M ${jx2} ${jy2} Q ${midX} ${arcY} ${jx1} ${jy1}`;
           backdoorX2 = jx2;
           backdoorY2 = jy2;
         }
       }
     }
 
-    setConduit({
+    const nextConduit: PersistentConduitGeometry = {
       initSeq: conduitState?.initSeq ?? 1,
       redirectSeq: conduitState?.redirectSeq ?? 0,
       entryPath: buildCircuitConduitPath(x1, y1, x2, y2, cyMid),
+      reverseEntryPath: buildCircuitConduitPath(x2, y2, x1, y1, cyMid),
       entryX2: x2,
       entryY2: y2,
       backdoorPath,
+      reverseBackdoorPath,
       backdoorX2,
       backdoorY2,
       endingKind: conduitState?.ending?.kind ?? null,
-    });
+      hudCutouts,
+    };
+    conduitRef.current = nextConduit;
+    setConduit(nextConduit);
   }, [conduitState, activeRun, containerRef, layoutTick]);
 
   // Measure Card Flights
@@ -682,35 +780,125 @@ export const TabletopFxStage: React.FC<{
     setMeasuredFlights(nextMeasured);
   }, [flights, containerRef]);
 
-  // Measure Damage Bolts
+  // Measure Damage FX (Option D: Backfeed Conduit Surge during runs, or chunky 1-by-1 Hazard/Core Packets from exact source)
   useIsoLayoutEffect(() => {
     if (damageBolts.length === 0 || shouldReduceMotion()) {
-      setMeasuredBolts([]);
+      setMeasuredDamage([]);
       return;
     }
     const container = containerRef.current;
     if (!container) return;
     const box = container.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) {
-      setMeasuredBolts([]);
+      setMeasuredDamage([]);
       return;
     }
-    const next: MeasuredDamageBolt[] = [];
+    const next: MeasuredDamageFx[] = [];
     for (const bolt of damageBolts) {
       const f =
         measureAnchorRect(container, box, bolt.from, cachedServersRef.current) ??
         (bolt.fallbackFrom ? measureAnchorRect(container, box, bolt.fallbackFrom, cachedServersRef.current) : null);
       const t = measureAnchorRect(container, box, bolt.to, cachedServersRef.current);
       if (!f || !t) continue;
-      const x1 = f.left + f.width * 0.5;
-      const y1 = f.top + f.height * 0.5;
-      const x2 = t.left + t.width * 0.5;
-      const y2 = t.top + t.height * 0.5;
-      const cx = (x1 + x2) * 0.5 + (x1 < x2 ? -34 : 34);
-      const cy = (y1 + y2) * 0.5;
-      next.push({ bolt, d: `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`, x2, y2 });
+
+      const sourceRect: RelativeRect =
+        bolt.from === 'centerline'
+          ? {
+              left: f.left + f.width * 0.5 - 62,
+              top: f.top + f.height * 0.5 - 86,
+              width: 124,
+              height: 172,
+            }
+          : f;
+
+      const gripHitX = t.left + t.width * 0.5;
+      const gripHitY = t.top + t.height * 0.5;
+
+      if (bolt.mode === 'backfeed') {
+        const liveConduit = conduitRef.current;
+        const backfeedPaths: string[] = [];
+        let backfeedCutouts: RelativeRect[];
+        if (liveConduit) {
+          if (liveConduit.reverseBackdoorPath) backfeedPaths.push(liveConduit.reverseBackdoorPath);
+          backfeedPaths.push(liveConduit.reverseEntryPath);
+          backfeedCutouts = liveConduit.hudCutouts;
+        } else {
+          const runnerEl =
+            container.querySelector<HTMLElement>('[data-testid="runner-identity"]') ??
+            container.querySelector<HTMLElement>('#runner-board');
+          const rRect = runnerEl ? runnerEl.getBoundingClientRect() : null;
+          const rx = rRect && rRect.width > 0 ? rRect.left - box.left + rRect.width * 0.5 : gripHitX;
+          const runnerOnBottom = rRect && rRect.width > 0 ? rRect.top - box.top > f.top : t.top > f.top;
+          const ry =
+            rRect && rRect.width > 0
+              ? runnerOnBottom
+                ? rRect.top - box.top + 4
+                : rRect.bottom - box.top - 4
+              : gripHitY;
+          const sx = f.left + f.width * 0.5;
+          const sy = f.top + f.height * 0.5;
+          const cyMid = computeConduitSeamY(container, box, runnerOnBottom, ry, sy);
+          backfeedPaths.push(buildCircuitConduitPath(sx, sy, rx, ry, cyMid));
+          backfeedCutouts = measureConduitHudCutouts(container, box);
+        }
+        next.push({
+          bolt,
+          sourceRect,
+          backfeedPaths,
+          backfeedCutouts,
+          gripHitX,
+          gripHitY,
+          packets: [],
+        });
+      } else {
+        const count = Math.min(5, Math.max(1, bolt.amount));
+        const handCards = Array.from(
+          container.querySelectorAll<HTMLElement>('[data-testid="hand-runner"] [data-hand-card-id]'),
+        )
+          .map(el => el.getBoundingClientRect())
+          .filter(r => r.width > 0 && r.height > 0);
+        const fcx = sourceRect.left + sourceRect.width * 0.5;
+        const fcy = sourceRect.top + sourceRect.height * 0.5;
+        const packets: MeasuredDamagePacket[] = [];
+        for (let i = 0; i < count; i++) {
+          let tcx: number;
+          let tcy: number;
+          if (handCards.length > 0) {
+            const cardRect = handCards[Math.max(0, handCards.length - 1 - (i % handCards.length))];
+            tcx = cardRect.left - box.left + cardRect.width * 0.5;
+            tcy = cardRect.top - box.top + cardRect.height * 0.5;
+          } else {
+            const span = Math.min(t.width * 0.72, Math.max(40, count * 46));
+            const startX = gripHitX - span * 0.5;
+            tcx = count === 1 ? gripHitX : startX + (span * i) / (count - 1);
+            tcy = gripHitY;
+          }
+          const delayMs = 140 + i * DAMAGE_PACKET_STAGGER_MS;
+          packets.push({
+            key: `dmg-pkt-${bolt.id}-${i}`,
+            fx: fcx - 14,
+            fy: fcy - 14,
+            tx: tcx - 14,
+            ty: tcy - 14,
+            rot: i % 2 === 0 ? -18 : 18,
+            delayMs,
+            impactX: tcx,
+            impactY: tcy,
+            impactDelayMs: delayMs + 420,
+          });
+        }
+        next.push({
+          bolt,
+          sourceRect,
+          backfeedPaths: [],
+          backfeedCutouts: [],
+          gripHitX,
+          gripHitY,
+          packets,
+        });
+      }
     }
-    setMeasuredBolts(next);
+    setMeasuredDamage(next);
   }, [damageBolts, containerRef]);
 
   // Measure Amber Tag Target-Lock Lasers
@@ -928,7 +1116,7 @@ export const TabletopFxStage: React.FC<{
   if (
     !conduit &&
     measuredFlights.length === 0 &&
-    measuredBolts.length === 0 &&
+    measuredDamage.length === 0 &&
     measuredTagBeams.length === 0 &&
     measuredCoins.length === 0 &&
     measuredHops.length === 0 &&
@@ -937,6 +1125,9 @@ export const TabletopFxStage: React.FC<{
   ) {
     return null;
   }
+
+  const backfeedList = measuredDamage.filter(d => d.bolt.mode === 'backfeed');
+  const packetList = measuredDamage.filter(d => d.bolt.mode === 'packets');
 
   const handleInspectPlay = (flight: CardFlightEvent) => {
     if (!onInspectCard || !flight.cardCode) return;
@@ -956,146 +1147,203 @@ export const TabletopFxStage: React.FC<{
       data-testid="tabletop-fx-stage"
       className="pointer-events-none absolute inset-0 z-40 overflow-hidden"
     >
-      {/* 1. Persistent Spliced Circuit Conduit */}
+      {/* 1. Persistent Spliced Circuit Conduit (seam-routed + masked behind board tabs & centerline HUD) */}
       {conduit && (
         <svg
           data-testid="run-jackin-conduit"
           data-backdoor={conduit.backdoorPath ? 'true' : undefined}
+          data-hud-masked={conduit.hudCutouts.length > 0 ? 'true' : undefined}
           className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
           aria-hidden="true"
         >
-          <path
-            key={`wire-${conduit.initSeq}-${conduit.endingKind ?? 'live'}`}
-            d={conduit.entryPath}
-            fill="none"
-            stroke={conduit.backdoorPath ? 'rgba(244, 114, 182, 0.34)' : 'rgba(244, 114, 182, 0.54)'}
-            strokeWidth={conduit.backdoorPath ? 1.5 : 1.75}
-            strokeLinecap="round"
-            strokeDasharray={conduit.backdoorPath && !conduit.endingKind ? '4 4' : undefined}
-            pathLength={100}
-            className={
-              conduit.endingKind === 'jack_out'
-                ? 'fx-conduit-retract'
-                : conduit.endingKind === 'etr'
-                  ? 'fx-conduit-sever'
-                  : 'fx-conduit-wire'
-            }
-          />
-          {!conduit.backdoorPath && !conduit.endingKind && (
-            <>
-              <path
-                key={`glow-${conduit.initSeq}`}
-                d={conduit.entryPath}
-                fill="none"
-                stroke="rgba(236, 72, 153, 0.28)"
-                strokeWidth={6}
-                strokeLinecap="round"
-                className="fx-conduit-glow"
-              />
-              <path
-                key={`beam-${conduit.initSeq}`}
-                d={conduit.entryPath}
-                fill="none"
-                stroke="#f472b6"
-                strokeWidth={2.75}
-                strokeLinecap="round"
-                pathLength={100}
-                className="fx-conduit-beam"
-              />
-              <circle
-                key={`dock-${conduit.initSeq}`}
-                cx={conduit.entryX2}
-                cy={conduit.entryY2}
-                r={6}
-                fill="none"
-                stroke="#f472b6"
-                strokeWidth={2}
-                className="fx-conduit-dock"
-              />
-            </>
+          {conduit.hudCutouts.length > 0 && (
+            <defs>
+              <mask id={conduitMaskId} maskUnits="userSpaceOnUse">
+                <rect x={-200} y={-200} width={9999} height={9999} fill="white" />
+                {conduit.hudCutouts.map((c, idx) => (
+                  <rect
+                    key={idx}
+                    data-testid="conduit-hud-cutout"
+                    x={c.left}
+                    y={c.top}
+                    width={c.width}
+                    height={c.height}
+                    rx={3}
+                    fill="black"
+                  />
+                ))}
+              </mask>
+            </defs>
           )}
-          {conduit.backdoorPath && (
-            <>
-              <circle cx={conduit.entryX2} cy={conduit.entryY2} r={3} fill="rgba(244, 114, 182, 0.55)" />
-              <path
-                key={`bd-wire-${conduit.redirectSeq}-${conduit.endingKind ?? 'live'}`}
-                d={conduit.backdoorPath}
-                fill="none"
-                stroke="rgba(244, 114, 182, 0.72)"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeDasharray={!conduit.endingKind ? '5 3' : undefined}
-                pathLength={100}
-                className={
-                  conduit.endingKind === 'jack_out'
-                    ? 'fx-conduit-retract'
-                    : conduit.endingKind === 'etr'
-                      ? 'fx-conduit-sever'
-                      : 'fx-conduit-wire'
-                }
-              />
-              {!conduit.endingKind && (
-                <>
-                  <path
-                    key={`bd-glow-${conduit.redirectSeq}`}
-                    d={conduit.backdoorPath}
-                    fill="none"
-                    stroke="rgba(236, 72, 153, 0.3)"
-                    strokeWidth={7}
-                    strokeLinecap="round"
-                    className="fx-conduit-glow"
-                  />
-                  <path
-                    key={`bd-beam-${conduit.redirectSeq}`}
-                    d={conduit.backdoorPath}
-                    fill="none"
-                    stroke="#f9a8d4"
-                    strokeWidth={3}
-                    strokeLinecap="round"
-                    pathLength={100}
-                    className="fx-conduit-beam"
-                  />
-                  <circle
-                    key={`bd-dock-${conduit.redirectSeq}`}
-                    cx={conduit.backdoorX2}
-                    cy={conduit.backdoorY2}
-                    r={7}
-                    fill="none"
-                    stroke="#f472b6"
-                    strokeWidth={2}
-                    className="fx-conduit-dock"
-                  />
-                </>
-              )}
-            </>
-          )}
+          <g mask={conduit.hudCutouts.length > 0 ? `url(#${conduitMaskId})` : undefined}>
+            <path
+              key={`wire-${conduit.initSeq}-${conduit.endingKind ?? 'live'}`}
+              d={conduit.entryPath}
+              fill="none"
+              stroke={conduit.backdoorPath ? 'rgba(244, 114, 182, 0.34)' : 'rgba(244, 114, 182, 0.54)'}
+              strokeWidth={conduit.backdoorPath ? 1.5 : 1.75}
+              strokeLinecap="round"
+              strokeDasharray={conduit.backdoorPath && !conduit.endingKind ? '4 4' : undefined}
+              pathLength={100}
+              className={
+                conduit.endingKind === 'jack_out'
+                  ? 'fx-conduit-retract'
+                  : conduit.endingKind === 'etr'
+                    ? 'fx-conduit-sever'
+                    : 'fx-conduit-wire'
+              }
+            />
+            {!conduit.backdoorPath && !conduit.endingKind && (
+              <>
+                <path
+                  key={`glow-${conduit.initSeq}`}
+                  d={conduit.entryPath}
+                  fill="none"
+                  stroke="rgba(236, 72, 153, 0.28)"
+                  strokeWidth={6}
+                  strokeLinecap="round"
+                  className="fx-conduit-glow"
+                />
+                <path
+                  key={`beam-${conduit.initSeq}`}
+                  d={conduit.entryPath}
+                  fill="none"
+                  stroke="#f472b6"
+                  strokeWidth={2.75}
+                  strokeLinecap="round"
+                  pathLength={100}
+                  className="fx-conduit-beam"
+                />
+                <circle
+                  key={`dock-${conduit.initSeq}`}
+                  cx={conduit.entryX2}
+                  cy={conduit.entryY2}
+                  r={6}
+                  fill="none"
+                  stroke="#f472b6"
+                  strokeWidth={2}
+                  className="fx-conduit-dock"
+                />
+              </>
+            )}
+            {conduit.backdoorPath && (
+              <>
+                <circle cx={conduit.entryX2} cy={conduit.entryY2} r={3} fill="rgba(244, 114, 182, 0.55)" />
+                <path
+                  key={`bd-wire-${conduit.redirectSeq}-${conduit.endingKind ?? 'live'}`}
+                  d={conduit.backdoorPath}
+                  fill="none"
+                  stroke="rgba(244, 114, 182, 0.72)"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeDasharray={!conduit.endingKind ? '5 3' : undefined}
+                  pathLength={100}
+                  className={
+                    conduit.endingKind === 'jack_out'
+                      ? 'fx-conduit-retract'
+                      : conduit.endingKind === 'etr'
+                        ? 'fx-conduit-sever'
+                        : 'fx-conduit-wire'
+                  }
+                />
+                {!conduit.endingKind && (
+                  <>
+                    <path
+                      key={`bd-glow-${conduit.redirectSeq}`}
+                      d={conduit.backdoorPath}
+                      fill="none"
+                      stroke="rgba(236, 72, 153, 0.3)"
+                      strokeWidth={7}
+                      strokeLinecap="round"
+                      className="fx-conduit-glow"
+                    />
+                    <path
+                      key={`bd-beam-${conduit.redirectSeq}`}
+                      d={conduit.backdoorPath}
+                      fill="none"
+                      stroke="#f9a8d4"
+                      strokeWidth={3}
+                      strokeLinecap="round"
+                      pathLength={100}
+                      className="fx-conduit-beam"
+                    />
+                    <circle
+                      key={`bd-dock-${conduit.redirectSeq}`}
+                      cx={conduit.backdoorX2}
+                      cy={conduit.backdoorY2}
+                      r={7}
+                      fill="none"
+                      stroke="#f472b6"
+                      strokeWidth={2}
+                      className="fx-conduit-dock"
+                    />
+                  </>
+                )}
+              </>
+            )}
+          </g>
         </svg>
       )}
 
-      {/* 2. Damage Bolts & Amber Tag Target-Lock Lasers */}
-      {(measuredBolts.length > 0 || measuredTagBeams.length > 0) && (
+      {/* 2. Damage Backfeed Surges & Amber Tag Target-Lock Lasers */}
+      {(backfeedList.length > 0 || measuredTagBeams.length > 0) && (
         <svg
           data-testid="beam-fx-layer"
           className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
           aria-hidden="true"
         >
-          {measuredBolts.map(({ bolt, d, x2, y2 }) => {
+          {backfeedList.map(({ bolt, backfeedPaths, backfeedCutouts, gripHitX, gripHitY }) => {
             const isCore = bolt.kind === 'core';
             const stroke = isCore ? '#a78bfa' : '#fb7185';
-            const glow = isCore ? 'rgba(139, 92, 246, 0.34)' : 'rgba(244, 63, 94, 0.34)';
+            const glow = isCore ? 'rgba(139, 92, 246, 0.42)' : 'rgba(244, 63, 94, 0.42)';
+            const bfMaskId = `${conduitMaskId}-bf-${bolt.id}`;
             return (
-              <g key={`dmg-${bolt.id}`} data-testid={`damage-bolt-${bolt.kind}`}>
-                <path d={d} fill="none" stroke={glow} strokeWidth={8} strokeLinecap="round" className="fx-conduit-glow" />
-                <path
-                  d={d}
+              <g key={`dmg-bf-${bolt.id}`} data-testid={`damage-backfeed-${bolt.kind}`}>
+                {backfeedCutouts.length > 0 && (
+                  <defs>
+                    <mask id={bfMaskId} maskUnits="userSpaceOnUse">
+                      <rect x={-200} y={-200} width={9999} height={9999} fill="white" />
+                      {backfeedCutouts.map((c, idx) => (
+                        <rect key={idx} x={c.left} y={c.top} width={c.width} height={c.height} rx={3} fill="black" />
+                      ))}
+                    </mask>
+                  </defs>
+                )}
+                <g mask={backfeedCutouts.length > 0 ? `url(#${bfMaskId})` : undefined}>
+                  {backfeedPaths.map((d, idx) => (
+                    <React.Fragment key={idx}>
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke={glow}
+                        strokeWidth={9}
+                        strokeLinecap="round"
+                        pathLength={100}
+                        className="fx-damage-backfeed"
+                        style={idx > 0 ? { animationDelay: `${idx * 160}ms` } : undefined}
+                      />
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke={stroke}
+                        strokeWidth={3.2}
+                        strokeLinecap="round"
+                        pathLength={100}
+                        className="fx-damage-backfeed"
+                        style={idx > 0 ? { animationDelay: `${idx * 160}ms` } : undefined}
+                      />
+                    </React.Fragment>
+                  ))}
+                </g>
+                <circle
+                  cx={gripHitX}
+                  cy={gripHitY}
+                  r={12}
                   fill="none"
                   stroke={stroke}
-                  strokeWidth={2.75}
-                  strokeLinecap="round"
-                  pathLength={100}
-                  className="fx-damage-bolt"
+                  strokeWidth={2.5}
+                  className="fx-grip-hit-ring"
                 />
-                <circle cx={x2} cy={y2} r={8} fill="none" stroke={stroke} strokeWidth={2.5} className="fx-damage-impact" />
               </g>
             );
           })}
@@ -1132,6 +1380,76 @@ export const TabletopFxStage: React.FC<{
           ))}
         </svg>
       )}
+
+      {/* 2b. Damage Source Charge Halos & 1-by-1 Hazard / Core Damage Packets */}
+      {measuredDamage.map(({ bolt, sourceRect }) => {
+        const isCore = bolt.kind === 'core';
+        return (
+          <div
+            key={`dmg-src-${bolt.id}`}
+            data-testid="damage-source-charge"
+            data-damage-kind={bolt.kind}
+            aria-hidden="true"
+            style={{
+              left: `${sourceRect.left}px`,
+              top: `${sourceRect.top}px`,
+              width: `${sourceRect.width}px`,
+              height: `${sourceRect.height}px`,
+            }}
+            className={`fx-damage-source-charge absolute rounded-md border-2 ${
+              isCore ? 'border-violet-400/90' : 'border-rose-400/90'
+            }`}
+          />
+        );
+      })}
+      {packetList.map(({ bolt, packets }) => {
+        const isCore = bolt.kind === 'core';
+        return (
+          <React.Fragment key={`dmg-pkts-${bolt.id}`}>
+            {packets.map(pkt => (
+              <React.Fragment key={pkt.key}>
+                <div
+                  data-testid={`damage-packet-${bolt.kind}`}
+                  aria-hidden="true"
+                  style={{
+                    ['--fx' as string]: `${pkt.fx}px`,
+                    ['--fy' as string]: `${pkt.fy}px`,
+                    ['--tx' as string]: `${pkt.tx}px`,
+                    ['--ty' as string]: `${pkt.ty}px`,
+                    ['--rot' as string]: `${pkt.rot}deg`,
+                    animationDelay: `${pkt.delayMs}ms`,
+                  }}
+                  className={`fx-damage-packet absolute top-0 left-0 w-7 h-7 rounded-full border-2 flex items-center justify-center p-1 shadow-xl ${
+                    isCore
+                      ? 'bg-violet-950 border-violet-300 text-violet-200 shadow-violet-500/60'
+                      : 'bg-rose-950 border-rose-300 text-rose-200 shadow-rose-500/60'
+                  }`}
+                >
+                  {isCore ? (
+                    <CoreDamageIcon className="w-full h-full" />
+                  ) : (
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="w-full h-full">
+                      <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
+                    </svg>
+                  )}
+                </div>
+                <div
+                  data-testid="damage-impact-ring"
+                  aria-hidden="true"
+                  style={{
+                    left: `${pkt.impactX}px`,
+                    top: `${pkt.impactY}px`,
+                    animationDelay: `${pkt.impactDelayMs}ms`,
+                  }}
+                  className={`fx-damage-impact-ring absolute w-8 h-8 rounded-full border-2 ${
+                    isCore ? 'border-violet-400' : 'border-rose-400'
+                  }`}
+                />
+              </React.Fragment>
+            ))}
+          </React.Fragment>
+        );
+      })}
 
       {/* 3. Gain-Only Official NSG Credit Streams (5-credit cluster + 1-credit coins) */}
       {measuredCoins.map(coin => (

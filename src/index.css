@@ -705,24 +705,54 @@
   animation: fx-card-score 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes fx-damage-bolt {
-  0% { stroke-dasharray: 20 100; stroke-dashoffset: 100; opacity: 0.2; }
-  20% { opacity: 1; }
-  78% { stroke-dasharray: 28 100; stroke-dashoffset: 0; opacity: 1; }
+@keyframes fx-damage-source-charge {
+  0% { opacity: 0; transform: scale(0.96); box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+  25% { opacity: 1; transform: scale(1.03); box-shadow: 0 0 18px 2px rgba(244, 63, 94, 0.45); }
+  70% { opacity: 0.85; transform: scale(1.01); box-shadow: 0 0 12px 1px rgba(244, 63, 94, 0.25); }
+  100% { opacity: 0; transform: scale(1); box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+}
+@keyframes fx-damage-backfeed {
+  0% { stroke-dasharray: 32 100; stroke-dashoffset: 100; opacity: 0; }
+  14% { opacity: 1; }
+  74% { stroke-dasharray: 42 100; stroke-dashoffset: 0; opacity: 1; }
   100% { stroke-dasharray: 100 100; stroke-dashoffset: -100; opacity: 0; }
 }
-@keyframes fx-damage-impact {
+@keyframes fx-grip-hit-ring {
   0% { transform: scale(0.35); opacity: 0.95; }
-  100% { transform: scale(2.8); opacity: 0; }
+  100% { transform: scale(3.1); opacity: 0; }
 }
-.fx-damage-bolt {
-  animation: fx-damage-bolt 460ms cubic-bezier(0.18, 0.9, 0.3, 1) forwards;
+@keyframes fx-damage-packet {
+  0% { transform: translate(var(--fx), var(--fy)) scale(0.45) rotate(0deg); opacity: 0; }
+  16% { opacity: 1; transform: translate(var(--fx), var(--fy)) scale(1.12) rotate(0deg); }
+  88% { opacity: 1; transform: translate(var(--tx), var(--ty)) scale(1) rotate(var(--rot)); }
+  100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(1.45) rotate(var(--rot)); }
 }
-.fx-damage-impact {
+@keyframes fx-damage-impact-ring {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(2.35); opacity: 0; }
+}
+.fx-damage-source-charge {
+  animation: fx-damage-source-charge 580ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-damage-source-charge[data-damage-kind='core'] {
+  box-shadow: 0 0 18px 2px rgba(167, 139, 250, 0.45);
+}
+.fx-damage-backfeed {
+  animation: fx-damage-backfeed 740ms cubic-bezier(0.2, 0.88, 0.3, 1) forwards;
+}
+.fx-grip-hit-ring {
   transform-box: fill-box;
   transform-origin: center;
   opacity: 0;
-  animation: fx-damage-impact 360ms ease-out 240ms forwards;
+  animation: fx-grip-hit-ring 400ms ease-out 420ms forwards;
+}
+.fx-damage-packet {
+  opacity: 0;
+  animation: fx-damage-packet 540ms cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+.fx-damage-impact-ring {
+  opacity: 0;
+  animation: fx-damage-impact-ring 400ms ease-out both;
 }
 
 @keyframes fx-remote-collapse {
@@ -903,8 +933,11 @@
   .fx-card-return,
   .fx-card-play,
   .fx-card-score,
-  .fx-damage-bolt,
-  .fx-damage-impact,
+  .fx-damage-source-charge,
+  .fx-damage-backfeed,
+  .fx-grip-hit-ring,
+  .fx-damage-packet,
+  .fx-damage-impact-ring,
   .fx-remote-collapse,
   .fx-riffle-l,
   .fx-riffle-r,
@@ -962,8 +995,11 @@
 :root[data-animations='off'] .fx-card-return,
 :root[data-animations='off'] .fx-card-play,
 :root[data-animations='off'] .fx-card-score,
-:root[data-animations='off'] .fx-damage-bolt,
-:root[data-animations='off'] .fx-damage-impact,
+:root[data-animations='off'] .fx-damage-source-charge,
+:root[data-animations='off'] .fx-damage-backfeed,
+:root[data-animations='off'] .fx-grip-hit-ring,
+:root[data-animations='off'] .fx-damage-packet,
+:root[data-animations='off'] .fx-damage-impact-ring,
 :root[data-animations='off'] .fx-remote-collapse,
 :root[data-animations='off'] .fx-riffle-l,
 :root[data-animations='off'] .fx-riffle-r,

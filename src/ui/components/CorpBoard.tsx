@@ -139,7 +139,9 @@ export function CorpBoard({
           iceTypes={(ice) => iceSubtypes(ice, gameState)}
           anchor={
             server.id === 'hq' ? (
-              <CardView card={corp.identity} size="fit" notInstalled onInspect={onInspectCard} />
+              <div data-testid="corp-identity" className="shrink-0">
+                <CardView card={corp.identity} size="fit" notInstalled onInspect={onInspectCard} />
+              </div>
             ) : server.id === 'rd' ? (
               <Pile
                 label="R&D"
@@ -209,6 +211,7 @@ export function CorpBoard({
       <div className="flex items-end justify-between gap-2 min-w-0 z-10">
         <div
           ref={corpTabRef}
+          data-board-tab="corp"
           className={`inline-flex items-center gap-1.5 px-3.5 ${centerHud ? 'h-[28px]' : 'h-[25px]'} text-[11px] font-semibold tracking-wide shrink-0 select-none ${
             shellPaths ? '' : 'rounded-t-[11px] bg-[#111824] border border-b-0 border-sky-300/25 -mb-[1px]'
           }`}
