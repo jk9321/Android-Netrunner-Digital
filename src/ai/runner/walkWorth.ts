@@ -348,11 +348,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     // The card as it leaves, its counters the end board's (AirbladeX "when it is empty, trash it": its spent counters
     // are priced above, so the card's own worth, which is its counters, is not priced again; RULE-ONE-OWNER). R-143: its
     // rig worth as the board loses it, the hook plus the counters it holds (countersWorth, as addRigCard sums)
-    else {
-      const gone = { ...rig[i], tokens: { ...rig[i].tokens, virus: e.virus[i], power: e.power[i] } };
-      const fx = runnerEffect(state, gone.cardCode, gone);
-      lostCards += fx === undefined ? trashedCardCost(state) : fx + countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power');
-    }
+    else lostCards += lostCardPrice(state, rig[i], e.virus[i], e.power[i]);
   }
   let labels = 0;
   for (const l of e.labels) labels += labelPrice(state, l);
@@ -407,6 +403,18 @@ export function rezzedOn(state: GameState, up: string[]): GameState['corp']['ser
   const servers = { ...state.corp.servers };
   for (const [id, sv] of Object.entries(servers)) if (sv.ice.some(c => ids.has(c.instanceId))) servers[id] = { ...sv, ice: sv.ice.map(c => (ids.has(c.instanceId) ? { ...c, isRezzed: true, runnerKnows: true } : c)) };
   return servers;
+}
+
+/**
+ * One rig card's loss as the end board prices it (`endParts`' lostCards, its one owner; R-C2 Part 1d, R-143): the card as
+ * it leaves, with `virus` and `power` counters, at its rig worth (the `runner` hook plus the counters it holds), or the
+ * rig-wide `trashedCardCost` where it has no hook (every icebreaker). F199 option 3c reads it as the take's static price
+ * (runLine.ts runnerReading's takePrice).
+ */
+export function lostCardPrice(state: GameState, card: CardInstance, virus: number, power: number): number {
+  const gone = { ...card, tokens: { ...card.tokens, virus, power } };
+  const fx = runnerEffect(state, gone.cardCode, gone);
+  return fx === undefined ? trashedCardCost(state) : fx + countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power');
 }
 
 /** A flatline (10.4.4): the game lost. */

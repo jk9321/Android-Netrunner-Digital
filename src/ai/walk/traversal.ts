@@ -27,6 +27,44 @@ export const FAIL = Infinity;
  * tree).
  */
 export const walkWork = { q: 0, w: 0 };
+/** F199 option 3c: free cards a Corp take did not walk (Reading.takePrice; a count for the lockstep, never read by a value). */
+export const walkTakes = { dropped: 0 };
+
+/**
+ * F199 (briefs rd-f199-walk-cost.md rev 0 E1, rd-f199-opt3-take-grain.md 3c): the rig indexes a walk reads other than
+ * through `gone`: a plan's breaker, counter and lowering cards; the bypass cards; the cards that act as a run begins (all
+ * of them under a trash for cost, which reads every card's cost); hosts and hosted cards (rigHosts: a taken host takes its
+ * hosted cards); each target ice's granters, Botulus, bypassers and rez payers; trojans, purge-trashed cards and the
+ * counted cards (memo key). Every other card is "free": the walk reads it only as a card that may be gone.
+ */
+export function rigReadsOf(board: WalkBoard, targets: SearchTarget[], counted: number[]): Set<number> {
+  const out = new Set<number>(counted);
+  for (const list of Object.values(board.plans)) {
+    for (const p of list) {
+      out.add(p.breaker);
+      if (p.counter) out.add(p.counter.idx);
+      for (const i of p.lower?.idxs ?? []) out.add(i);
+    }
+  }
+  for (const c of board.bypasses) out.add(c.idx);
+  for (const b of board.runBegins) {
+    out.add(b.idx);
+    if (b.trashForCost) board.rig.forEach((_, i) => out.add(i));
+  }
+  (board.rigHosts ?? []).forEach((hosted, i) => {
+    if (!hosted.length) return;
+    out.add(i);
+    for (const h of hosted) out.add(h);
+  });
+  for (const t of targets) {
+    for (const ice of t.ice) for (const i of [...ice.granters, ...ice.botulus, ...ice.bypassers.map(b => b.idx), ...ice.rezPays.map(([k]) => k)]) out.add(i);
+  }
+  board.rig.forEach((r, i) => {
+    if (r.trojan || r.purgeTrash) out.add(i);
+  });
+  return out;
+}
+
 /** The walk work a cross-question memo's answer cost: the counters when it began (workMark) against now. */
 export interface WalkWork { q: number; w: number }
 export const workMark = (): WalkWork => ({ q: walkWork.q, w: walkWork.w });
@@ -419,6 +457,13 @@ export interface Reading<V, S extends WalkState = WalkState> {
   /** Row 2 off: the rig indexes "trash 1 installed `what`" may take (a constant of the question; those gone are dropped). */
   trashable?(what: TrashWhat): number[];
   /**
+   * F199 option 3c (plan.takeGrain; a declared approximation): by rig index, the card's static loss price (walkWorth.ts
+   * lostCardPrice at the question's start). At a Corp trash take the cards no node of the walk reads (rigReadsOf, no
+   * counters, not on Mayfly's list) are walked one per scope class, the highest priced (ties: the lower index); the
+   * cards the walk reads are all walked (corpTakes). Absent: every card is walked. Asked once, at the first take.
+   */
+  takePrice?(): number[];
+  /**
    * Rows 14 and 14b: the Runner may jack out (6.1.5) in the Movement Phase after each ice it passes (6.9.4c; 6.1.5a),
    * with no ice before approaching the server (6.1.5b, 6.9.1f), and instead of a subroutine "unless the Runner jacks out";
    * the run ends there (end 'jack'). Karuna's "The Runner may jack out" too.
@@ -478,6 +523,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private readonly later: string[];
   /** The rig cards whose counters the walk reads (breakers, Botulus): the others' counters stay out of the memo key. */
   private readonly counted: number[];
+  /** F199 option 3c (Reading.takePrice): the rig indexes some node of this walk reads besides `gone`, and each card's scope class. */
+  private readonly takeGrain?: { reads: Set<number>; scope: string[]; price?: number[] };
   /** By run: whether its approaches read the Runner's clicks (key them by clicks). The last run's breach ends the walk, so
    * its clicks are read only by a bioroid's click breaks and a toll paid in clicks; on any other run, by the runs after. */
   private readonly clicksRead: boolean[];
@@ -554,6 +601,13 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const lent = this.lenders.flatMap(l => l.facts);
     const all = [...facts, ...lent];
     const allEffects = all.flatMap(f => f.does);
+    if (r.takePrice && r.trashable) {
+      // A free card stands in for another only where every take of this question admits both; the scope
+      // class is which of the question's takes ("trash 1 installed what", a bounce's any card) may take it
+      const whats = [...new Set(allEffects.flatMap(e => (e.kind === 'trashInstalled' ? [e.what] : e.kind === 'toGrip' ? ['card' as const] : [])))].sort();
+      const by = whats.map(w => new Set(r.trashable!(w)));
+      if (allEffects.some(e => e.kind === 'trashInstalled')) this.takeGrain = { reads: rigReadsOf(board, targets, this.counted), scope: board.rig.map((_, i) => by.map(s => (s.has(i) ? 1 : 0)).join('')) };
+    }
     // The approach tolls with the encounters': their tags and net damage count where the encounters' do
     const encounters = targets.flatMap(t => [...t.ice.flatMap(i => (i.encounterFacts ? [i.encounterFacts] : [])), ...(t.approach ?? []), ...(t.redirect?.to.flatMap(d => d.approach ?? []) ?? [])]);
     // A draw helps only when the grip can run short (10.4.4): the most the targets can take from it on one pass (damage,
@@ -1198,8 +1252,13 @@ export class Traversal<V, S extends WalkState = WalkState> {
    */
   private corpTakes(ws: S, card: string, what: TrashWhat, bounce: boolean, next: (w: S) => V): V {
     let worst: V | undefined;
+    const keep = bounce ? undefined : this.grainKeep(ws, what);
     for (const i of this.r.trashable!(what)) {
       if (ws.gone.includes(i)) continue;
+      if (keep && !keep.has(i)) {
+        walkTakes.dropped++;
+        continue;
+      }
       let w: S = { ...ws, gone: this.taken(ws.gone, [i]) };
       if (bounce) w = this.r.mark!({ ...w, grip: w.grip + 1 }, { kind: 'bounced', idx: i });
       const v0 = next(w);
@@ -1207,6 +1266,32 @@ export class Traversal<V, S extends WalkState = WalkState> {
       worst = worst === undefined ? v : this.r.corp(worst, v);
     }
     return worst === undefined ? next(ws) : worst;
+  }
+
+  /**
+   * F199 option 3c (Reading.takePrice; plan.takeGrain, a declared approximation): the cards a trash take of `what` walks on
+   * `ws`: every card the walk reads (a breaker, a plan's counter card, a host: rigReadsOf), every card holding counters or
+   * on Mayfly's list, and of the rest (free: priced only as gone) the highest static loss price per scope class, ties to
+   * the lower index (the fold's first-kept). Undefined: every card (no price, or no free card to drop). What it gives up:
+   * the breach board's own rig readers (the tag clock, Corp formulas reading the rig, playedWorth; red team M2), a free
+   * card's worth that moves in the walk, and the take as the AI Corp answers it (a third reading of the Corp's pick).
+   */
+  private grainKeep(ws: S, what: TrashWhat): Set<number> | undefined {
+    const g = this.takeGrain;
+    if (!g) return undefined;
+    const price = (g.price ??= this.r.takePrice!());
+    const open = this.r.trashable!(what).filter(i => !ws.gone.includes(i));
+    const top = new Map<string, number>();
+    let free = 0;
+    for (const i of open) {
+      if (g.reads.has(i) || ws.virus[i] !== 0 || ws.power[i] !== 0 || ws.mayfly.includes(i)) continue;
+      free++;
+      const k = top.get(g.scope[i]);
+      if (k === undefined || price[i] > price[k]) top.set(g.scope[i], i);
+    }
+    if (free <= top.size) return undefined;
+    const kept = new Set(top.values());
+    return new Set(open.filter(i => kept.has(i) || g.reads.has(i) || ws.virus[i] !== 0 || ws.power[i] !== 0 || ws.mayfly.includes(i)));
   }
 
   /**
