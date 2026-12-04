@@ -24,7 +24,7 @@ import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
-import { plan } from './pricing';
+import { plan, pricing, withPricing } from './pricing';
 import { actingSide } from './synergy';
 import { CARDS, breachAccessOf } from './cards';
 import { counterWorth, countersWorth } from './counterValues';
@@ -207,7 +207,7 @@ const SUB_ROWS: Record<string, SubRow> = {
   losesClick: { for: ['The Runner loses [click].', 'If this ice is a code gate, the Runner loses [click] and 1 [credit].'], fits: f => iceWhen(f) && f.does[0]?.kind === 'runnerLosesClicks' && f.does.slice(1).every(e => e.kind === 'runnerLosesCredits'), price: () => clickRate(), blocks: never },
   iceStrength1: { for: ['Each piece of ice gets +1 strength for the remainder of this run.'], fits: f => plain(f, 'iceStrengthThisRun') && nOf(f, 'iceStrengthThisRun') === 1, price: () => 1.5, blocks: never }, // ezaM: every ice after it costs more to break
   iceStrength2: { for: ['Each piece of ice gets +2 strength for the remainder of this run.'], fits: f => plain(f, 'iceStrengthThisRun') && nOf(f, 'iceStrengthThisRun') === 2, price: () => 2.5, blocks: never }, // Tributary: every ice costs more to break
-  toGrip: { for: ['Add 1 installed Runner card to the grip.'], fits: f => plain(f, 'toGrip'), price: state => 0.5 * trashedCardCost(state) + 1, blocks: never }, // Lethe: a reinstall, not a loss
+  toGrip: { for: ['Add 1 installed Runner card to the grip.'], fits: f => plain(f, 'toGrip'), price: state => bouncedCardPrice(state), blocks: never }, // Lethe: a reinstall, not a loss
   removeFromHeap: { for: ['Remove 1 card in the heap from the game.'], fits: f => corpSide(f, new Set(['remove 1 card in the heap from the game'])), price: () => 0.3, blocks: never },
   virusCounter: { for: ['Place 1 virus counter on this ice.'], fits: f => corpSide(f, new Set(['place 1 virus counter on this ice'])), price: () => 0, blocks: never }, // Knowledge Seeker: counts down to its own derez
   selection: { for: ['You may shuffle 1 card from HQ or Archives into R&D.', 'Look at the top card of R&D. You may add that card to the bottom of R&D.', 'Look at the top 4 cards of R&D and arrange them in any order.', 'You may add 1 card from Archives to the top or bottom of R&D.'], fits: f => corpSide(f, SELECTIONS), price: () => 0.4, blocks: never }, // Corp card selection
@@ -536,6 +536,13 @@ export function tagCost(state: GameState): number {
 /** One installed Runner card trashed by a subroutine: its install cost and the time to replace it, at most 8 (read by trashedCardCost and cheapestRigCard). */
 const rigCardTrashCost = (card: CardInstance): number => Math.min(8, (cardDef(card).cost ?? 0) + clickRate() + 1);
 
+/**
+ * An installed Runner card added to the grip (Lethe): a reinstall, not a loss, half the card the Corp would trash and a
+ * click-ish 1. The one price of a bounced card (R-253 item 7): SUB_ROWS' toGrip row and the walk's end board
+ * (walkWorth.ts endParts) both read it. Kept: the rig-wide card, not the known one (R-254 fixes it with lostCardPrice).
+ */
+export const bouncedCardPrice = (state: GameState): number => 0.5 * trashedCardCost(state) + 1;
+
 /** An installed card the Corp gets to trash: about the Runner's best, a breaker at its install cost and the time to replace it. */
 export function trashedCardCost(state: GameState): number {
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
@@ -560,13 +567,32 @@ export interface BreakPlan {
   breakByAbility?: boolean;
 }
 
+/**
+ * A plan whose value reads an owner (counterWorth, damageWorth), priced on its first read and kept: the walk's plans
+ * (corp/hold.ts planFor) spend the plan's quantities and never read its value, and damageWorth's card (cardRate) is
+ * dear on every board the walk asks (R-253, co-read C3: the Corp's time on hold-heavy deals). It is priced as if
+ * read when the plan was made: on that board (boards are not changed after: RULE-NO-MUTATE-AFTER-LEGALITY) and in
+ * that pricing frame (the asker's view of the Runner's cards: a read outside the frame would price another view).
+ */
+const valueOnRead = (made: Omit<BreakPlan, 'value'>, worth: () => number): BreakPlan => {
+  const frame = pricing();
+  let v: number | undefined;
+  const read = (): number => (v ??= pricing() === frame ? worth() : withPricing(frame, worth));
+  return Object.defineProperty(made, 'value', { get: read, enumerable: true }) as BreakPlan;
+};
+
 /** A break plan's whole price: its credits and the rest of what it spends, in credits' worth. */
 export const planCost = (plan: BreakPlan): number => plan.credits + plan.value;
 
-/** A card trashed from the grip for Audrey's +3 strength, in credits (a price, beside counterWorthOf). */
-const AUDREY_DISCARD = 1.5;
-/** Each of Audrey's virus counters, in credits (it gains them only on trashes; a price, beside counterWorthOf). */
-const AUDREY_COUNTER = 1;
+/**
+ * R-253: a plan's spends are the Runner's choice, so each is priced as the Runner prices it, in every frame (brief rev 2
+ * C1): a counter at counterWorth (the walk's end price of a spent counter, walkWorth.ts endParts), Audrey's discards at
+ * damageWorth on their number (the walk's damageMark: discards and damage are one quantity, cards lost). The draw-back:
+ * in a run, the Runner's own turn (damageMark's flag); with none, the plan stands for the Runner's run on its own turn
+ * (the Corp co-read). On the Corp's turn the flag is inert: drawBackClicks is 0 when the Runner is not the active player
+ * (effectValues.ts), so a discard reads about the flatline clock's step there (tests/rd253CountFirst, C1 follow-up 1).
+ */
+const discardDrawBack = (state: GameState): boolean => (state.activeRun ? state.activePlayer === 'runner' : true);
 
 /**
  * Credits for `boosts` strength boosts: none cost nothing, also for a breaker that cannot boost (Slap Vandal, Umbrella:
@@ -729,8 +755,8 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
   if (byCounter?.creditsPerSubroutine !== undefined && script && fitsIce(state, ice, byCounter.fits, types) && counters(breaker, byCounter.kind) > 0 && canBreakSubroutinesWith(ice, breaker)) {
     const boosts = Math.max(0, Math.ceil((iceStr - strength) / Math.max(1, script.boostAmount(state, breaker))));
     const credits = boostCredits(state, breaker, boosts) + subCount * byCounter.creditsPerSubroutine;
-    const value = 1; // the counter is worth about a credit (a price, beside counterWorthOf)
-    plans.push({ plan: { breaker, credits, value, boostsNeeded: boosts, breakByAbility: true }, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: 1 } } });
+    const plan = valueOnRead({ breaker, credits, boostsNeeded: boosts, breakByAbility: true }, () => counterWorth(state, breaker, byCounter.kind));
+    plans.push({ plan, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: 1 } } });
     return plans;
   }
   if (!script || (script.breaks !== 'any' && !types.includes(script.breaks))) return plans;
@@ -751,8 +777,8 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
     const boosts = iceStr <= strength ? 0 : perCard ? Math.ceil((iceStr - strength) / perCard) : Infinity;
     if (uses > counters(breaker, byCounter.kind) || boosts > (view.gripCards ?? state.runner.grip.length)) return plans;
     // Counters and discards, no credits
-    const value = uses * AUDREY_COUNTER + boosts * AUDREY_DISCARD;
-    plans.push({ plan: { breaker, credits: 0, value, boostsNeeded: boosts }, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: uses }, gripCards: boosts } });
+    const plan = valueOnRead({ breaker, credits: 0, boostsNeeded: boosts }, () => uses * counterWorth(state, breaker, byCounter.kind) + (boosts > 0 ? damageWorth(state, boosts, discardDrawBack(state)) : 0));
+    plans.push({ plan, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: uses }, gripCards: boosts } });
     return plans;
   }
   const boostOnce = facts?.boostOnce;
@@ -769,10 +795,10 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
     // Hantu: boosts by spending hosted virus counters (+2 each), not credits
     const boosts = Math.max(0, Math.ceil((iceStr - strength) / perCounter.strength));
     if (boosts > counters(breaker, perCounter.kind)) return plans;
-    // Its boosts spend virus counters (a counter about 1.5 credits' worth: a price, beside counterWorthOf), its breaks credits
+    // Its boosts spend virus counters (each at counterWorth: hantuVirus), its breaks credits
     const credits = Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
-    const value = boosts * 1.5;
-    plans.push({ plan: { breaker, credits, value, boostsNeeded: boosts, boostByAbility: true }, spends: { counters: { cardId: breaker.instanceId, kind: perCounter.kind, n: boosts } } });
+    const plan = valueOnRead({ breaker, credits, boostsNeeded: boosts, boostByAbility: true }, () => (boosts > 0 ? boosts * counterWorth(state, breaker, perCounter.kind) : 0));
+    plans.push({ plan, spends: { counters: { cardId: breaker.instanceId, kind: perCounter.kind, n: boosts } } });
     return plans;
   }
   if (facts?.lowerPerStealthCredit) {
@@ -787,7 +813,7 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
   if (strength < iceStr && amount <= 0) return plans;
   const boostsNeeded = Math.max(0, Math.ceil((iceStr - strength) / Math.max(amount, 1)));
   const credits = boostCredits(state, breaker, boostsNeeded) + Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
-  const value = facts?.trashedWhenRunEnds ? 2 : 0; // Mayfly is trashed after the run (2: a price)
+  const value = facts?.trashedWhenRunEnds ? 2 : 0; // Mayfly is trashed after the run (2: a price; a named split until R-254 prices the known card, R-253 item 4)
   plans.push({ plan: { breaker, credits, value, boostsNeeded }, spends: facts?.trashedWhenRunEnds ? { trashesBreaker: true } : {} });
   return plans;
 }
@@ -1123,8 +1149,11 @@ export function bioroidBreakClicks(ice: CardInstance, subCount: number): number 
 }
 
 /**
- * Breaking the ice with its own ability: credits (N-Pot), or a click per subroutine (bioroids) at 1.5 a click as on
- * the base (not runClick: the click's worth reads the grip's draws, which read this price, a value loop; registry debt). A cost that can't be paid in full can't be used (rule 1.16.1): on the Runner's
+ * Breaking the ice with its own ability: credits (N-Pot), or a click per subroutine (bioroids) at clickRate, the flat
+ * CLICK, in every frame (R-253 item 5, R-D ruling rev 3). Not runClick: its worth reads the grip's cards, whose run
+ * worths read this price (a value loop, met by guardLoop on a Corp-frame board, tests/rd253CountFirst), and in the
+ * Corp's frame it reads the grip's cards (a dealt guess in play, corpDecisionView; RULE-HIDDEN-INFO). The flat click where clickPrice owns, in the Runner's
+ * own frame, is tracker R-256. A cost that can't be paid in full can't be used (rule 1.16.1): on the Runner's
  * own turn the bioroid's clicks must be clicks it still has (after the run's own click, before a run), so with the last
  * click gone there is no click-break. On the Corp's turn the Runner's
  * next turn is priced, so its clicks are not counted.
@@ -1135,7 +1164,7 @@ function selfBreakPrice(state: GameState, ice: CardInstance, subCount: number): 
   if (!isBioroid(ice)) return BLOCKED;
   const clicks = bioroidBreakClicks(ice, subCount);
   if (state.activePlayer === 'runner' && clicks > (state.activeRun ? state.runner.clicks : state.runner.clicks - 1)) return BLOCKED;
-  return { credits: 0, value: clicks * 1.5 };
+  return { credits: 0, value: clicks * clickRate() };
 }
 
 /** Cards the Runner has already accessed (instance id -> card code), so it doesn't keep checking them. */

@@ -7,6 +7,9 @@
  * ice prices as on the fixture (scripts/runner-rework/s/golden-moved.ts lists the moved codes).
  * Untangle U5 V1-5 (arm Ab): installed ice leaves the Runner's central agenda count, so the access an ice guards is worth
  * more and 14 of 58 rows move; re-recorded on the branch (the fault rows kept as they were).
+ * R-253 (count first): the break plans' spends read their owners (Hantu's, Lobisomem's and Audrey's counters at
+ * counterWorth, Audrey's discards at damageWorth, a bioroid's click at clickRate), and every row hashes every icebreaker's
+ * plan, so all 55 rows but the faults' move; re-recorded on the branch (the fault rows kept as they were).
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
