@@ -735,7 +735,7 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
   if (byCounter?.creditsPerSubroutine !== undefined && script && fitsIce(state, ice, byCounter.fits, types) && counters(breaker, byCounter.kind) > 0 && canBreakSubroutinesWith(ice, breaker)) {
     const boosts = Math.max(0, Math.ceil((iceStr - strength) / Math.max(1, script.boostAmount(state, breaker))));
     const credits = boostCredits(state, breaker, boosts) + subCount * byCounter.creditsPerSubroutine;
-    const value = 1; // the counter is worth about a credit (a price, beside counterWorthOf)
+    const value = counterWorth(state, breaker, byCounter.kind);
     plans.push({ plan: { breaker, credits, value, boostsNeeded: boosts, breakByAbility: true }, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: 1 } } });
     return plans;
   }
