@@ -775,9 +775,9 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
     // Hantu: boosts by spending hosted virus counters (+2 each), not credits
     const boosts = Math.max(0, Math.ceil((iceStr - strength) / perCounter.strength));
     if (boosts > counters(breaker, perCounter.kind)) return plans;
-    // Its boosts spend virus counters (a counter about 1.5 credits' worth: a price, beside counterWorthOf), its breaks credits
+    // Its boosts spend virus counters (each at counterWorth: hantuVirus), its breaks credits
     const credits = Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
-    const value = boosts * 1.5;
+    const value = boosts > 0 ? boosts * counterWorth(state, breaker, perCounter.kind) : 0;
     plans.push({ plan: { breaker, credits, value, boostsNeeded: boosts, boostByAbility: true }, spends: { counters: { cardId: breaker.instanceId, kind: perCounter.kind, n: boosts } } });
     return plans;
   }
