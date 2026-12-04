@@ -28,9 +28,9 @@ export interface RunnerPorts {
   runWorth(state: GameState, server: string, options: RunOptions): number;
   bestServer(state: GameState, servers: string[], options: RunOptions): { server: string | null; worth: number };
   /** `lost`: grip cards the board lost by chance before it (prompts.ts walkDamage), priced by the walk's damage mark. */
-  runRest(state: GameState, memory: RunnerMemory | undefined, wary: boolean, lost?: number): number;
+  runRest(state: GameState, memory: RunnerMemory | undefined, lost?: number): number;
   /** Untangle U7b: the Runner's line through the run under way, for the Corp's rez model only. */
-  rezLine(state: GameState, wary: boolean): RezLine;
+  rezLine(state: GameState): RezLine;
   /** R-D 2a: the purse a live access board holds (runner/walkWorth.ts accessPurse). */
   accessPurse(state: GameState): BreachPurse;
 }

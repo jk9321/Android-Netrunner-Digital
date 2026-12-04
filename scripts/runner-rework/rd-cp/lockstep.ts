@@ -22,10 +22,10 @@
  * the playing agent's fields, in a seeded order per board. The tip tree counts what fired while it answered (runs.ts
  * accessFires, on only here): `trash` (accessTrash or the no-purse trash priced a trash), `tax` (accessSteal met an
  * additional cost to steal: Magistrate Revontulet's, Méliès City Luxury Line's, an unseen pool's), `noSteal` (a walk end
- * that cannot steal priced through serverValue), `answer` (accessAnswer answered an access prompt), `unseen` (a winning
+ * that cannot steal priced through serverValue), `answer` (accessAnswer answered an access prompt), `winSteal` (a winning
  * steal through accessSteal: R-D 2b's win folded into the owner, the rebased tip). A moved pick is tagged, first that
  * applies:
- *   Runner: 'noSteal', 'unseen', 'tax', 'trash' (an access_trash prompt open, or a trash fired), 'rider' (a card with a
+ *   Runner: 'noSteal', 'winSteal', 'tax', 'trash' (an access_trash prompt open, or a trash fired), 'rider' (a card with a
  *           runner_trashed_corp_card trigger active: René Arcemont, Aggressive Trendsetting, Epiphany Analytica,
  *           Solidarity Badge, Cacophony; red team M3), 'sameTurn' (a tagged board earlier this turn), else 'other';
  *   Corp (co-read K1): 'corpRezLine' (a rez answer at an approach window, or a Corp answer during a run, with a fire),
@@ -216,7 +216,7 @@ async function main() {
         t.clear();
         // The tip's fires during this answer only (accessFires: counted while on)
         if (n === 'tip') {
-          Object.assign(tipFires, { on: true, trash: 0, tax: 0, noSteal: 0, answer: 0, unseen: 0, instead: 0, zone: 0, stopper: 0, failed: 0, rerun: 0, tao: 0 });
+          Object.assign(tipFires, { on: true, trash: 0, tax: 0, noSteal: 0, answer: 0, winSteal: 0, instead: 0, zone: 0, stopper: 0, failed: 0, rerun: 0, tao: 0 });
           Object.assign(C(), { freeRun0: 0, archSet: 0 });
         }
         const agent = copyFields(fields, t.createAgent(side, 'normal'));
@@ -235,7 +235,7 @@ async function main() {
         const ms = performance.now() - t0;
         if (n !== 'tip') return { pick: pickKey(a), ms, asked };
         tipFires.on = false;
-        const fired: string[] = (['stopper', 'rerun', 'failed', 'tao', 'zone', 'instead', 'noSteal', 'unseen', 'tax', 'trash', 'answer'] as const).filter(f => (tipFires[f] as number) > 0);
+        const fired: string[] = (['stopper', 'rerun', 'failed', 'tao', 'zone', 'instead', 'noSteal', 'winSteal', 'tax', 'trash', 'answer'] as const).filter(f => (tipFires[f] as number) > 0);
         if (C().freeRun0 > 0) fired.unshift('freeRun0');
         if (C().archSet > 0) fired.unshift('archSet');
         return { pick: pickKey(a), ms, asked, fired };

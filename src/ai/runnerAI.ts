@@ -5,7 +5,7 @@ import { Agent, FreeActionGuard, ScoredAction } from './agent';
 import { digValue, evaluate } from './evaluate';
 import { answerPrompt, runEventOptions, simulate } from './prompts';
 import type { HeuristicOptions } from './corpAI';
-import { asSide, tuning } from './synergy';
+import { asSide } from './synergy';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
 import { NOTHING, RunnerMemory } from './runs';
@@ -115,7 +115,6 @@ export class HeuristicRunnerAI implements Agent {
       view: this.planner ? 'dealt' : 'given',
       memory: this.memory,
       remember: s => this.remember(s),
-      wary: tuning.wary,
       walkLine: this.walkLine,
       prompt: s => this.promptAnswer(s),
       counted: readWriteFullShuffle,
@@ -157,7 +156,7 @@ export class HeuristicRunnerAI implements Agent {
   private plan(state: GameState, ranked: ScoredAction[]): GameAction | null {
     const rollout = new HeuristicRunnerAI({ planner: false });
     rollout.memory = new Map(this.memory);
-    const options = { memory: this.memory, wary: tuning.wary };
+    const options = { memory: this.memory };
     return planTurn(
       state,
       'runner',
@@ -189,7 +188,7 @@ export class HeuristicRunnerAI implements Agent {
       const runs = rows.filter(r => r.action.type === 'INITIATE_RUN');
       const asks: RunAsk[] = runs.map(r => {
         const id = (r.action as Extract<GameAction, { type: 'INITIATE_RUN' }>).targetServerId;
-        return { server: id, options: { memory: this.memory, wary: tuning.wary } };
+        return { server: id, options: { memory: this.memory } };
       });
       // R-C2 Part 2a: each row on the board's scale (onBoard)
       const rated = rankRunRows(view, asks);
@@ -284,7 +283,7 @@ export class HeuristicRunnerAI implements Agent {
     // the walk's rounding tolerance NOTHING, as the basic run's cut reads it (runner/read.ts rankRunRows; red team R9)
     const freeRunCut = (s: number): number => (!spendsClick && s <= NOTHING ? -Infinity : s);
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
-      const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory, wary: tuning.wary };
+      const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory };
       const best = bestLine(paidView, prompt.options.map(o => o.id), () => options); // reader 1, the best alone (C6)
       // Jailbreak's draw on success is a success rider in the walk (walkWorth.ts successRiders; R-D 3b B2)
       return freeRunCut(this.onBoard(best, paidView, before));
@@ -301,14 +300,14 @@ export class HeuristicRunnerAI implements Agent {
       }
       const ask = activePrompt(ready);
       if (ask?.kind === 'effect_choice' && ask.options.every(o => ready.corp.servers[o.id])) {
-        const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory, wary: tuning.wary };
+        const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory };
         // Part 2a: the install is on the board (B1 is the ready board, its clicks the pre-play ones less the line's)
         const board = { ...ready, runner: { ...ready.runner, clicks: state.runner.clicks } };
         return freeRunCut(this.onBoard(bestLine(board, ask.options.map(o => o.id), () => options), board, before));
       }
     }
     if (!state.activeRun && after.activeRun) {
-      return freeRunCut(this.onBoard(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state), memory: this.memory, wary: tuning.wary }), paidView, before));
+      return freeRunCut(this.onBoard(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state), memory: this.memory }), paidView, before));
     }
 
     // Follow our own prompts (Lie Low, Scrounge, Madani) a few steps
@@ -316,7 +315,7 @@ export class HeuristicRunnerAI implements Agent {
     // plan.answerCorpChoice: also the Corp's answer to the card's choice (Wildcat Strike: the Corp picks 6 credits or 4 cards)
     for (let i = 0; i < 3; i++) {
       const side = activePrompt(resolved)?.side;
-      if (side !== 'runner' && side !== 'corp') break;
+      if (!side) break;
       const next = simulate(resolved, answerPrompt(resolved, side, this.memory));
       if (!next) break;
       resolved = next;

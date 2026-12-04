@@ -278,7 +278,7 @@ export const breachMemoKey = (e: EndBoard): string => `${e.pool}|${e.tags}|${e.c
 export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): EndParts {
   // R-D cp fix E (C1-a's list; red team R2): the rerun after a stopper's end is a new run (5.2.7f): its breach has none of
   // the first run's riders (the options' run card facts) and none of the first run itself (activeRun, on its board below)
-  const options: RunOptions = e.reran ? { memory: asked.memory, wary: asked.wary, noStoppers: asked.noStoppers } : asked;
+  const options: RunOptions = e.reran ? { memory: asked.memory, noStoppers: asked.noStoppers } : asked;
   const first = q.first;
   const rig = q.rig;
   let breach = 0;
@@ -315,9 +315,9 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     // R-D 2a commit 3 (R-204 F4, red team S4): an end that cannot steal or trash still breaches (the run is successful,
     // 6.9.5a-b): what the access does to the Runner (a known trap, a rezzed card's hit, BANGUN), never a gain (min 0), the
     // breach-access cards' counters not spent on it, and no win. Not memoised (breachMemoKey has no noSteal field, red team F2)
-    if (e.noSteal) breach = Math.min(0, serverValue(board, id, options.extraAccesses ?? 0, options.memory, options.wary, { purse, noSteal: true }, e.grip));
+    if (e.noSteal) breach = Math.min(0, serverValue(board, id, options.extraAccesses ?? 0, options.memory, { purse, noSteal: true }, e.grip));
     else {
-      const priced = serverValueWin(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, options.wary, { purse }, e.grip);
+      const priced = serverValueWin(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, { purse }, e.grip);
       breach = priced.value - extra.cost;
       win = priced.win;
     }

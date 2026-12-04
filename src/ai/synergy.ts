@@ -16,8 +16,6 @@ import { THEMES, Theme, cardSynergy } from './synergyTags';
 
 /** Weights, tuned with AI-vs-AI batches (scripts/ai-match.sh, archived 2026-12-03; today scripts/corp-losses.ts). */
 export const tuning = {
-  /** Runner: trap caution from the traps the Corp has shown. */
-  wary: true,
   /** Planning terms (round 2): each can be switched off for batches. */
   plan: {
     /*
@@ -222,8 +220,6 @@ export const tuning = {
      * 2.3 at games=3 (run 42733984975 vs 42733969084): what the peek was worth; it resets the base.
      */
     hiddenDraws: true,
-    /** Code audit cleanup item 9: the Runner's board score and run choice guess a facedown card the same way (runs.ts remoteAgendaOdds, evaluate corpBoardValue). */
-    oneAgendaGuess: false,
     /**
      * Tuning pass round 2, phase 1 (Fable spec 2026-11-08, spec-round2.md): measurement oracles. Each gives the Corp an
      * answer it can't honestly have, one at a time in a batch (plan_off=+oracle.<name>), to measure what that knowledge
@@ -392,7 +388,7 @@ export const DELETED: readonly string[] = [
   // batch gain, castWhileAble); replaced by the walk's EndParts.payoff on the credit owner's slide and the success end board
   'runCreditsSlide',
   // Cleanup lane 1 (2026-12-03): no reader (rezMoney) or off in all play (the rest); their comments are in docs/ai-history.md
-  'rezMoney', 'rigEffects', 'rdTurnsLeft', 'handByCard',
+  'rezMoney', 'rigEffects', 'rdTurnsLeft', 'handByCard', 'oneAgendaGuess',
 ];
 
 /**

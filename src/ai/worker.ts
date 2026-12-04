@@ -7,7 +7,7 @@ import { CardInstance, GameAction, GameState, SideCode } from '../core';
  * responsive while the Hard AI thinks. One worker serves one game.
  */
 export type AIRequest =
-  | { type: 'init'; side: SideCode; difficulty: Difficulty; debug?: boolean }
+  | { type: 'init'; side: SideCode; difficulty: Difficulty }
   | { type: 'action'; id: number; state: GameState }
   | { type: 'rez'; id: number; state: GameState; cards: CardInstance[] }
   | { type: 'offturn'; id: number; state: GameState };
@@ -26,7 +26,7 @@ function answer(agent: Agent, msg: Exclude<AIRequest, { type: 'init' }>): GameAc
 self.onmessage = (event: MessageEvent<AIRequest>) => {
   const msg = event.data;
   if (msg.type === 'init') {
-    agent = createAgent(msg.side, msg.difficulty, { debug: msg.debug });
+    agent = createAgent(msg.side, msg.difficulty);
     return;
   }
   try {

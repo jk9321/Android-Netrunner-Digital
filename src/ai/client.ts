@@ -3,9 +3,6 @@ import type { Agent, Difficulty } from './index';
 import type { AIRequest, AIResponse } from './worker';
 import { logReloadEvent } from '../ui/reloadReason';
 
-/** `?aidebug` in the address: log why the computer made each move (browser console). */
-const aiDebug = () => typeof location !== 'undefined' && new URLSearchParams(location.search).has('aidebug');
-
 type Question = { type: 'action'; state: GameState } | { type: 'rez'; state: GameState; cards: CardInstance[] } | { type: 'offturn'; state: GameState };
 
 /**
@@ -37,7 +34,7 @@ export class AIClient {
         logReloadEvent(`AI worker failed (${e.message || 'no message'}); the AI moved to the main thread`);
         this.fallBackToLocal();
       };
-      this.worker.postMessage({ type: 'init', side, difficulty, debug: aiDebug() } satisfies AIRequest);
+      this.worker.postMessage({ type: 'init', side, difficulty } satisfies AIRequest);
     } catch {
       this.fallBackToLocal();
     }
@@ -47,7 +44,7 @@ export class AIClient {
     this.worker?.terminate();
     this.worker = null;
     this.local ??= import('./index').then(ai => {
-      return ai.createAgent(this.side, this.difficulty, { debug: aiDebug() });
+      return ai.createAgent(this.side, this.difficulty);
     });
     const waiting = [...this.pending.values()];
     this.pending.clear();

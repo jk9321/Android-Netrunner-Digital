@@ -21,8 +21,6 @@ import { asRanked, corpCandidates, plannerIntake, purgePass } from './corp/candi
  */
 
 export interface HeuristicOptions {
-  /** Log each move's synergy reasons to the console. */
-  debug?: boolean;
   /** The whole-turn planner while plan.turnPlanner is on (default on; the Hard AI's search turns it off). */
   planner?: boolean;
 }
@@ -30,14 +28,12 @@ export interface HeuristicOptions {
 export class HeuristicCorpAI implements Agent {
   readonly side = 'corp' as const;
   private freeActions = new FreeActionGuard(['END_TURN', 'START_TURN']);
-  private debug: boolean;
   private planner: boolean;
   private planMemory: PlanMemory = { line: [] };
   /** What the pipeline carries between decisions (corp/core.ts): the held two-turn score line. */
   private memory: CorpMemory = { heldLine: null };
 
   constructor(options: HeuristicOptions = {}) {
-    this.debug = options.debug ?? false;
     this.planner = options.planner ?? true;
   }
 
@@ -48,7 +44,7 @@ export class HeuristicCorpAI implements Agent {
   /** The pipeline (corp/core.ts corpDecide), the order at Q7 and the turn planner over it; the deciding Corp reads its own view for the whole decision (rule 10.2.2a). */
   private decide(state: GameState): GameAction {
     const view = this.planner ? corpDecisionView(state) : state;
-    const ctx = { counted: this.planner, memory: this.memory, debug: this.debug, note: (a: GameAction) => this.notePlayed(a) };
+    const ctx = { counted: this.planner, memory: this.memory, note: (a: GameAction) => this.notePlayed(a) };
     const snapshot = () => {
       const line = [...this.planMemory.line];
       return () => void (this.planMemory.line = line);

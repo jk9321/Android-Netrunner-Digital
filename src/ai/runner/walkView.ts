@@ -104,8 +104,7 @@ function oddCost(state: GameState): number | undefined {
 function plannedFirstIce(state: GameState, server: string, options: RunOptions): WalkBoard['firstIce'] {
   if (!options.bypassFirst) return undefined;
   const event = Object.entries(CARDS).find(([, e]) => e.runFacts?.firstIce?.option === 'bypassFirst')?.[0];
-  const run = { server, eventCode: event ?? null, runEffects: [] } as unknown as NonNullable<GameState['activeRun']>;
-  let uses = runFirstIceUses({ ...state, activeRun: run });
+  let uses = runFirstIceUses(state, { eventCode: event ?? null, runEffects: [] });
   // S-Dobrado's bypass falls on the first ice encountered, and only rezzed ice is encountered (6.9.2b-c, 6.5.8a). The
   // walk passes an unknown unrezzed ice unread, so with the outermost ice unknown and the rest walked (rezzed, or known:
   // V8) (the case outsidePrice prices free) the Corp's rez decides where the bypass goes. Under D4's policy (corpCanRez,

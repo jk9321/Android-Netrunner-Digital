@@ -78,7 +78,7 @@ describe('V8: a known unrezzed ice is walked as its card', () => {
     // Rev 1 (S3): the Corp's 6 credits for the rez are priced (creditsLessCost), and against this breach's worth (an
     // unknown root card) the fold's Corp keeps them: Brân is walked and the line names the Corp's choice at it (pass).
     // Rev 0's bar ("the walk does not say the run gets in") assumed the Corp always rezzes; bar 3 (rev 1) measures the
-    // fold's rez rate against the playing Corp's. Untangle U5 V1-1 (M1): this deal's options leave `wary` off, and the
+    // fold's rez rate against the playing Corp's. Untangle U5 V1-1 (M1): this deal's options left `wary` off (folded in cleanup lane 1: every walk is wary), and the
     // not-wary flat 1/3 trap share now reads the pool's trap odds (1/7 here: play is wary, step 0 counted no not-wary call),
     // so the breach is worth more to the Runner and the fold's Corp rezzes Brân. V1-4 (Apts): the unseen card's agenda is
     // priced at the pool's own agendas' points, the breach reads less again and the Corp keeps its 6 (pass). Either way the
@@ -282,7 +282,7 @@ describe('V8 rev 1 (red team S2-S5, m1, m4)', () => {
     }
     expect(at.activeRun?.phase).toBe('movement');
     const holder: LineHolder = { last: { key: 'stale', at: { line: [{ kind: 'corp', what: 'rez', ice: outer, choice: 'rez' }], rig: [], plans: {} } } };
-    honest(at, () => walkRunAction(at, getLegalActions(at, 'runner'), undefined, false, holder));
+    honest(at, () => walkRunAction(at, getLegalActions(at, 'runner'), undefined, holder));
     expect(holder.last?.at.line.some(x => 'ice' in x && x.ice === outer)).toBe(false);
   });
 });
