@@ -4,7 +4,6 @@ import { creditsAhead, serverValue } from '../src/ai/runs';
 import { runRank } from './helpers/pricing';
 import { PACE } from '../src/ai/effectValues';
 import { GameState, activePrompt, executeAction } from '../src/core';
-import { tuning } from '../src/ai/synergy';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, startRunnerTurn } from './helpers';
 
 const PALISADE = '30072'; // barrier, end the run; strength 4 on a remote
@@ -98,19 +97,20 @@ describe('Runner AI and Manegarm Skunkworks (rules 6.9.4g, 1.16.11b)', () => {
     const pace = PACE as unknown as Record<string, number>;
     const saved = { ...pace };
     Object.assign(pace, { runs: 0.9, success: 0.6, hqShare: 0.3, rdShare: 0.35, remoteShare: 0.35 });
-    tuning.plan.measuredTurnsLeft = false; // and the old horizon (on the measured one the trash of Manegarm wins)
     try {
       // A game id of its own: the value caches are keyed by game id and pricing context, not by PACE, so the earlier
       // tests' entries for the same game (priced at the measured pace) would be served here
       const start = manegarmGame(5, 7);
       start.id = `${start.id}:slow-pace`;
+      // and a short horizon: the Corp at 4 points leaves 7 turns (cardProfiles.ts turnsLeft), near the 8 the old guess gave
+      // at 0 that this test was written on (plan.measuredTurnsLeft, folded 2026-12-03; at 14 turns the trash of Manegarm wins)
+      start.corp.score = 4;
       // Untangle U1c (named, M4): the Manegarm block was the fenced path's (R-140) and goes with it; the walk prices each
       // answer's board and pays with the clicks here (W2's ruling asked; the block ended the run: a new expectation, named)
       const action = new HeuristicRunnerAI().chooseAction(runToManegarm(start));
       expect(action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId).toBe('clicks');
     } finally {
       Object.assign(pace, saved);
-      tuning.plan.measuredTurnsLeft = true;
     }
   });
 

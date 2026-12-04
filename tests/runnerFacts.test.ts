@@ -43,7 +43,7 @@ describe("the golden boards (leg 1c)", () => {
   });
 
   // The one recorded reader whose output is the moved fact itself: Jailbreak's run options now carry its draw
-  // (successDraws, read only by scoreMain, which the golden ranked list checks); every number is compared as recorded
+  // (successDraws, a success rider in the walk since R-D 3b B2; the golden ranked list checks its rows); every number is compared as recorded
   const lessDraws = (r: any) => {
     if (r?.runEventOptions?.successDraws === undefined) return r;
     expect(r.runEventOptions.successDraws).toBe(1);
@@ -241,6 +241,19 @@ describe("the golden boards (leg 1c)", () => {
   // branch, reader by reader (tests/fixtures/u7b/golden-readers.json); the golden file is not edited
   const U7B_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = JSON.parse(readFileSync(new URL("./fixtures/u7b/golden-readers.json", import.meta.url), "utf8"));
   const u7b = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...U7B_READERS[name]?.[part] });
+  // R-D 3b B3 (tracker R-203, coordinator ruling 2026-12-02 22:41Z): chainReactionBonus is deleted (0 fires in Part 0's 331
+  // games; cardPlans.ts's hand payoff is Chain Reaction's one owner), so its extra reader leaves every board
+  // R-D 3b B2: Jailbreak's draw is a success rider in the walk at the drawn-card owner, cardRate(state, 'runner', 'now'),
+  // instead of scoreMain's flat RATES.drawnCard (1.6) on every row: on "Jailbreak / in grip" (its best line breaches) the
+  // Jailbreak row goes 5.9865 to 6.2841 (the deck's card at 'now' less 1.6); nothing else moves
+  const RD3B_RANK: Record<string, Record<string, number>> = { "Jailbreak / in grip": { "PLAY_OPERATION_OR_EVENT:Jailbreak": 6.2841 } };
+  const rd3b = (part: "readers" | "twin", name: string, r: Record<string, any>) => {
+    const out = { ...r };
+    delete out.chainReactionBonus;
+    const moved = part === "readers" ? RD3B_RANK[name] : undefined;
+    if (moved && Array.isArray(out.rankMainActions)) out.rankMainActions = out.rankMainActions.map((x: any) => (moved[x.a] !== undefined ? { ...x, score: moved[x.a] } : x));
+    return out;
+  };
   for (const [i, want] of (GOLDEN.boards as any[]).entries()) {
     it(`${want.case} / ${want.branch}: every reader gives the golden number`, () => {
       const got = asFile(golden[i]);
@@ -248,7 +261,7 @@ describe("the golden boards (leg 1c)", () => {
       got.twin = lessDraws(got.twin);
       expect(got.board).toEqual(want.board);
       const name = `${want.case} / ${want.branch}`;
-      const readers = u7b("readers", name, p3("readers", name, u5("readers", name, p2a(
+      const readers = rd3b("readers", name, u7b("readers", name, p3("readers", name, u5("readers", name, p2a(
         "readers",
         name,
         U1C(
@@ -266,8 +279,8 @@ describe("the golden boards (leg 1c)", () => {
             ),
           ),
         ),
-      ))));
-      const twin = u7b("twin", name, p3("twin", name, u5("twin", name, p2a(
+      )))));
+      const twin = rd3b("twin", name, u7b("twin", name, p3("twin", name, u5("twin", name, p2a(
         "twin",
         name,
         U1C(
@@ -285,7 +298,7 @@ describe("the golden boards (leg 1c)", () => {
             ),
           ),
         ),
-      ))));
+      )))));
       expect(got.readers).toEqual(readers);
       expect(got.twin).toEqual(twin);
       // W0b: where the moved needs make the board and its twin read alike (or apart), serverHold leaves (or joins) the
@@ -356,6 +369,7 @@ describe("the facts read from the card entries (R-A A-move)", () => {
       "35021",
     ]); // Curupira, Laser Pointer, Malandragem, Fransofia Ward
     expect(carrying((e) => e.runFacts?.firstIce)).toEqual(["34012", "34078"]); // S-Dobrado, Alarm Clock
+    expect(carrying((e) => e.runFacts?.lowerPerCounter)).toEqual(["30008"]); // Leech (R-D 2d-2)
     expect(carrying((e) => e.runFacts?.trojan)).toEqual(["30004", "30017"]); // Botulus, Tranquilizer
     expect(carrying((e) => e.runFacts?.faceupAgendaAccess)).toEqual(["35068"]); // BANGUN
     expect(carrying((e) => e.runFacts?.hostileNotTrap)).toEqual(["35061"]); // Idiosyncresis
@@ -414,6 +428,12 @@ describe("the facts read from the card entries (R-A A-move)", () => {
       next: { when: { threatAtLeast: 4 }, clicks: 1 },
     });
     expect(f("34078")?.firstIce).toEqual({ option: "alarmClock", clicks: 2 });
+    // R-D 2d (R-33a): "When your turn begins, you may run HQ" (5.7.1d); the only card with a turn-start run, and it
+    // carries a first-ice use for that run (corp/hold.ts turnStartOf reads the two together)
+    expect(CARDS["34078"].holdFacts?.turnStartRun).toEqual({ server: "hq" });
+    const turnStart = Object.entries(CARDS).filter(([, e]) => e.holdFacts?.turnStartRun).map(([code]) => code);
+    expect(turnStart).toEqual(["34078"]);
+    for (const code of turnStart) expect(CARDS[code].runFacts?.firstIce, code).toBeDefined();
     expect(f("35061")?.hostileNotTrap).toBe(true);
     expect(f("34081")?.bypass).toEqual([
       {

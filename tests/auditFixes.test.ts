@@ -23,7 +23,7 @@ describe('additional costs to steal in the Runner AI', () => {
       startRunnerTurn(s);
       const id = installCorpForTest(s, MELIES, 'remote-1');
       s.runner.clicks = clicks;
-      return serverValue(s, 'remote-1', 0, new Map([[id, MELIES]]), true);
+      return serverValue(s, 'remote-1', 0, new Map([[id, MELIES]]));
     };
     expect(value(1)).toBe(0);
     expect(value(2)).toBeGreaterThan(0);
@@ -36,7 +36,7 @@ describe('additional costs to steal in the Runner AI', () => {
       installCorpForTest(s, MAGISTRATE, 'remote-2', true);
       installCorpForTest(s, HOSTILE, 'remote-1');
       s.runner.credits = credits;
-      return serverValue(s, server, 0, new Map(), true);
+      return serverValue(s, server, 0, new Map());
     };
     expect(value(2, 'hq')).toBe(0);
     expect(value(10, 'hq')).toBeGreaterThan(0);
@@ -48,7 +48,7 @@ describe('additional costs to steal in the Runner AI', () => {
     installCorpForTest(s, MELIES, 'remote-1');
     startRunnerTurn(s);
     const t = cont(run(s, 'remote-1'));
-    const action = inDecision(t, 'runner', () => answerPrompt(t, 'runner', new Map(), true));
+    const action = inDecision(t, 'runner', () => answerPrompt(t, 'runner', new Map()));
     expect(action).toMatchObject({ choice: { optionId: 'steal' } });
   });
 });

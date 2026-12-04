@@ -1,6 +1,9 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain .mjs batch script, no types
-import { pairBatches, splitArgs } from '../scripts/paired-summary.mjs';
+import { pairBatches, readGames, splitArgs, unreadFiles } from '../scripts/paired-summary.mjs';
 
 const game = (seed: number, winner: string, alarms: string[] = [], extra = {}) => ({ seed, corpDeck: 'C', runnerDeck: 'R', winner, alarms: alarms.map(kind => ({ kind })), ...extra });
 
@@ -48,5 +51,20 @@ describe('paired batch summary', () => {
   it('splits the --base files off the arguments', () => {
     expect(splitArgs(['a.json', 'b.json', '--base', 'c.json'])).toEqual({ files: ['a.json', 'b.json'], base: ['c.json'] });
     expect(splitArgs(['a.json'])).toEqual({ files: ['a.json'], base: [] });
+  });
+
+  it('reads an empty or cut shard file as no games and names it (tracker X-06), the other shards summed', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'paired-'));
+    const ok = join(dir, '0-0.json');
+    const empty = join(dir, '10-2.json');
+    const cut = join(dir, '10-3.json');
+    writeFileSync(ok, `log line\n${JSON.stringify([game(1, 'corp'), game(2, 'runner')])}\n`);
+    writeFileSync(empty, '');
+    writeFileSync(cut, '[{"seed":3,"corpDeck":"C"');
+    unreadFiles.length = 0;
+    const games = readGames([ok, empty, cut]);
+    expect(games.map((g: { seed: number }) => g.seed)).toEqual([1, 2]);
+    expect(unreadFiles).toEqual([empty, cut]);
+    unreadFiles.length = 0;
   });
 });

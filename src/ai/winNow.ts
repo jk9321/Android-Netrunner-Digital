@@ -6,9 +6,11 @@ import { tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { clicksGivenOf, dividendsOf, placesCountersOf } from './cards';
 import { ownTurnDamage } from './effectValues';
+import { stealWins } from './valueModel';
+import { serverHold } from './corp/hold';
 
 /**
- * Win now (bug report #33, Jeff's Runner test game 1, 2026-11-09; plan.winNow): an exact search of the Corp's own turn for
+ * Win now (plan.winNow): an exact search of the Corp's own turn for
  * a line that wins the game, played before any judgement.
  *
  * At 6-6 with Above the Law and Slash and Burn Agriculture in HQ and 18 credits, the Corp could install Above the Law,
@@ -115,8 +117,7 @@ function canStillWin(state: GameState, need?: number): boolean {
   const own = new Map<string, number>();
   for (const card of sources) {
     const text = cardDef(card).stripped_text ?? '';
-    // Clicks from the card entry (step 2: the text match this replaced looked for "[click]", which the stripped text
-    // spells "click", so it never counted Nanomanagement; +0.2 ± 0.5 at games=3, run 42862141885)
+    // Clicks from the card entry (the stripped text spells "[click]" as "click", so a text match would miss Nanomanagement)
     const gives = clicksGivenOf(card.cardCode) + Math.max(0, places(card.cardCode, text, state) - 1);
     budget += gives;
     own.set(card.instanceId, gives);
@@ -151,7 +152,7 @@ function canStillWin(state: GameState, need?: number): boolean {
 }
 
 /**
- * The kill side of the win bound (found-list row 24, Jeff's game #56, turn 12: Measured Response flatlined a Runner on 2
+ * The kill side of the win bound (found-list row 24: Measured Response flatlined a Runner on 2
  * cards while win-now answered null, since the bound counted agenda points only and cut the search before any move):
  * whether the damage the Corp's cards could still deal this turn is more than the Runner's grip. Rules 1.7.2b and
  * 10.4.4: the Runner is flatlined when it suffers more damage than it has cards in its grip (the grip's size is public);
@@ -210,9 +211,9 @@ export function steps(state: GameState): GameAction[] {
         if (typeOf(state, id) !== 'agenda') return false;
         const install = a as { asNewRemote?: boolean; targetServerId?: string };
         if (install.asNewRemote) return true;
-        // Found-list row 26 (Jeff's game #42, turn 16): an existing remote with an empty root and ice is not like a new
+        // Found-list row 26: an existing remote with an empty root and ice is not like a new
         // one while a usable card counts remotes with a root and ice (the placesCounters fact, Flood the Market): the
-        // install raises that count. Offered only then, so elsewhere the search is as small as before
+        // install raises that count. Offered only then, so elsewhere the search stays small
         const server = install.targetServerId ? state.corp.servers[install.targetServerId] : undefined;
         return !!server?.isRemote && server.root.length === 0 && server.ice.length > 0 && countsIced(state);
       }
@@ -263,7 +264,7 @@ export function steps(state: GameState): GameAction[] {
 function key(state: GameState, runner = false): string {
   const corp = state.corp;
   // While steps() can install into an empty iced remote (row 26), a card in an iced root is told apart from the same card
-  // in a new remote; otherwise the key is as before
+  // in a new remote; otherwise not
   const iced = countsIced(state);
   const roots = Object.values(corp.servers)
     .flatMap(s => s.root.map(c => `${c.cardCode}:${c.advancementCounters ?? 0}${iced && s.ice.length ? ':iced' : ''}`))
@@ -287,13 +288,13 @@ export function winNowAction(state: GameState): GameAction | null {
   if (state.turnStep?.kind === 'corp_turn_start') return null;
   if (!canStillWin(state)) return null;
   const rd = state.corp.rd.map(c => c.instanceId).join();
-  // Nothing hidden on the Runner's side either (the AI Coordinator's ruling, 2026-11-17 19:02Z; found-list row 27): a
+  // Nothing hidden on the Runner's side either (found-list row 27): a
   // kill counts only on a line that took no grip card the Corp has not seen other than by damage. Touch-ups reveals the
   // grip and shuffles cards of a type the Corp names into the stack; the search plays it in the real engine, so it
   // would name the type knowing the grip and count the kill on the smaller grip. Damage picks its cards at random and
   // only their number matters (rule 10.4.2), so a card gone to the heap is no leak. A win by points does not read the
   // grip, and score-now never does, so neither is cut: Touch-ups still places its counters on those lines.
-  // B4a ruling 6: per code, no more grip cards than the Corp surely knows are there (certainHandCards; 10.2.2b, 1.12.3)
+  // Per code, no more grip cards than the Corp surely knows are there (certainHandCards; 10.2.2b, 1.12.3)
   const known = new Set(certainHandCards(state, 'runner').map(c => c.instanceId));
   const hidden = state.runner.grip.filter(c => !known.has(c.instanceId)).map(c => c.instanceId);
   const blind = (s: GameState) => hidden.every(id => s.runner.grip.some(c => c.instanceId === id) || s.runner.heap.some(c => c.instanceId === id));
@@ -341,8 +342,7 @@ export function winNowAction(state: GameState): GameAction | null {
 }
 
 /**
- * plan.scoreNow (Corp redesign, spec-counted-scoring.md C1; measured as stage 0b's I1 score-this-turn half, +2.9 ± 1.7):
- * the first action of the best line that scores an agenda this turn, or null. The same exact search as winNowAction
+ * plan.scoreNow: the first action of the best line that scores an agenda this turn, or null. The same exact search as winNowAction
  * over the Corp's own turn (the same moves, the same cut of every line that changes R&D), with the target passed in:
  * a line succeeds when an agenda is scored (1.17.3a: once its advancement counters reach its requirement; 1.17.3c not
  * an action, no click), on the real state, so cards that read the Corp's score see it as it is.
@@ -431,6 +431,13 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
   }
   const rd = state.corp.rd.map(c => c.instanceId).join();
   const scoredAt = (s: GameState) => s.corp.scoreArea.filter(c => cardDef(c).type_code === 'agenda' && !dividends.has(c.instanceId) && !state.corp.scoreArea.some(x => x.instanceId === c.instanceId));
+  // F196: a line that leaves a newly installed agenda (installed on the score node's
+  // board, not at the line's start) whose steal wins the game (stealWins, 10.3.1c) in a server that does not hold for the
+  // Runner's next turn (serverHold runnerTurn, corp/hold.ts) is not a score line (c827 T11: Sacrifice Zone Expansion naked)
+  const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';
+  const start = new Set(Object.values(state.corp.servers).flatMap(v => v.root.filter(isAgenda).map(c => c.instanceId)));
+  const leavesNaked = (s: GameState) =>
+    Object.values(s.corp.servers).some(v => v.root.some(c => isAgenda(c) && !start.has(c.instanceId) && stealWins(s, cardDef(c).agenda_points ?? 0)) && !serverHold(s, v.id, { when: 'runnerTurn' }).holds);
   const best = { points: 0, credits: -Infinity, steps: Infinity, first: null as GameAction | null, agendas: new Set<string>() };
   const better = (now: number, credits: number, steps: number) =>
     now > best.points || (now === best.points && (credits > best.credits || (credits === best.credits && steps < best.steps)));
@@ -456,7 +463,7 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
       if (next.corp.rd.map(c => c.instanceId).join() !== rd) continue;
       const scored = scoredAt(next);
       const now = scored.reduce((sum, c) => sum + (cardDef(c).agenda_points ?? 0), 0);
-      if (scored.length && now > points) {
+      if (scored.length && now > points && !leavesNaked(next)) {
         for (const c of scored) best.agendas.add(c.instanceId);
         if (better(now, next.corp.credits, depth + 1)) Object.assign(best, { points: now, credits: next.corp.credits, steps: depth + 1, first });
       }
@@ -477,7 +484,7 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
     if (next.corp.rd.map(c => c.instanceId).join() !== rd) continue;
     const scored = scoredAt(next);
     const now = scored.reduce((sum, c) => sum + (cardDef(c).agenda_points ?? 0), 0);
-    if (scored.length) {
+    if (scored.length && !leavesNaked(next)) {
       for (const c of scored) best.agendas.add(c.instanceId);
       if (better(now, next.corp.credits, 1)) Object.assign(best, { points: now, credits: next.corp.credits, steps: 1, first: action });
     }

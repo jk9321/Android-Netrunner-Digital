@@ -1,0 +1,19 @@
+F171a farm read: 296 games, 0 errors, 0 cuts
+
+## parent: 148 games, Corp wins 59; fires 11; fires on a server in a turn that still ended in a steal there (M2) 0; games lost on the run after a "no" 0
+| root / runLoss | asks | fires | agendas trashed by the cost | after "no": points stolen | after "no": Corp cards trashed by the Runner |
+|---|--:|--:|--:|--:|--:|
+| agenda/loss>0 | 16 | 6 | 3 | 0 | 0 |
+| alone/loss0 | 55 | 1 | 0 | 0 | 48 |
+| alone/loss>0 | 7 | 1 | 1 | 2 | 0 |
+| trashable/loss0 | 20 | 3 | 0 | 0 | 22 |
+Corp cards the Runner trashed after a "no": {"Anoetic Void":58,"Spin Doctor":2,"Byte!":2,"Regolith Mining License":2,"Urtica Cipher":2,"2 cards from their grip to trash Anoetic Void (Carnivore)":1,"Gourmand to trash Manegarm Skunkworks":1,"Mitra Aman":1,"Cohort Guidance Program":1}
+
+## tip: 148 games, Corp wins 58; fires 10; fires on a server in a turn that still ended in a steal there (M2) 0; games lost on the run after a "no" 0
+| root / runLoss | asks | fires | agendas trashed by the cost | after "no": points stolen | after "no": Corp cards trashed by the Runner |
+|---|--:|--:|--:|--:|--:|
+| agenda/loss>0 | 16 | 7 | 3 | 0 | 0 |
+| alone/loss0 | 60 | 1 | 0 | 0 | 52 |
+| alone/loss>0 | 8 | 0 | 0 | 4 | 0 |
+| trashable/loss0 | 17 | 2 | 0 | 0 | 21 |
+Corp cards the Runner trashed after a "no": {"Anoetic Void":61,"Spin Doctor":2,"Byte!":2,"Regolith Mining License":2,"Urtica Cipher":2,"2 cards from their grip to trash Anoetic Void (Carnivore)":1,"Gourmand to trash Manegarm Skunkworks":2,"Mitra Aman":1}

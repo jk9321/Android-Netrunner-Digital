@@ -11,26 +11,23 @@ import { BLOCK, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines
 import { centralOdds, onePool } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
-import { REZ_NOW_SHARE, rezBudget } from './iceValues';
+import { REZ_NOW_SHARE, laterTurns, rezBudget } from './iceValues';
 
 /**
- * The every-card audit's last 31 cards (Jeff, 2026-10-28): assets, upgrades
- * and Runner rig cards whose worth was a hand-set number, now worked out in
- * the model's units (credits) from what each card does: credits, cards and
+ * Assets, upgrades and Runner rig cards (Jeff's rule), their worth worked out in the
+ * model's units (credits) from what each card does: credits, cards and
  * clicks it gains or saves, tags and damage it deals, accesses it adds,
  * spread over the turns left. Guesses about how often something happens
  * (runs on HQ a turn, agendas scored or stolen a turn) are named constants
  * from self-play logs. tests/effectValues.test.ts works each card through.
- * Behind plan.effectValues; the hand-set numbers in cardValues.ts stay for
- * when it is off. Each card's formula is its `corp` or `runner` entry in its
- * set's file in src/ai/cards/ (2026-11-03); the shared pieces stay here.
+ * Each card's formula is its `corp` or `runner` entry in its
+ * set's file in src/ai/cards/; the shared pieces stay here.
  */
 
 /**
  * How often things happen, per Runner turn, in self-play. Measured averages,
- * not guesses (Jeff, 2026-10-28): runs, shares, success, agenda events and
- * rezzes from scripts/pace.ts (re-measured with Vantage Point: 1,980 games over
- * every deck at 974c6b6, 27,128 Runner turns; before, 2,210 games at b72eb3d);
+ * not guesses (Jeff's rule): runs, shares, success, agenda events and
+ * rezzes from scripts/pace.ts (1,980 games over every deck, with Vantage Point);
  * the rest from the behaviour logs. Re-measure after every Corp or Runner AI change.
  */
 export const PACE = {
@@ -45,7 +42,7 @@ export const PACE = {
   rdShare: 0.21,
   archivesShare: 0.05,
   remoteShare: 0.56,
-  /** Share of runs on R&D while Conduit is installed (844 runs measured, 2026-10-28). */
+  /** Share of runs on R&D while Conduit is installed (844 runs measured). */
   conduitRdShare: 0.19,
   /** Share of runs that succeed (beta 34391e2, as runs). */
   success: 0.77,
@@ -72,15 +69,15 @@ export const PACE = {
 /**
  * Virus counters sit until the Runner cashes them and a purge wipes them
  * all: banked like a clicked payout (PAYOUT_RISK.clickWait) and 10% a turn
- * at risk of a purge (Jeff, 2026-10-28: Fermenter was overvalued without it).
+ * at risk of a purge (else Fermenter is overvalued).
  */
 export const VIRUS_WAIT = PAYOUT_RISK.clickWait * 0.9;
 
-/** The virus wait while plan.cardFixes is on. */
+/** The virus wait. */
 export const virusWait = (): number => VIRUS_WAIT;
 
 /**
- * Conduit (Jeff, 2026-10-28): each counter is one more card accessed on
+ * Conduit (Jeff's rule): each counter is one more card accessed on
  * every Conduit run still to come, so a counter is worth an access times
  * the successful Conduit runs left.
  */
@@ -97,14 +94,14 @@ export const MU = 1.5;
 const BASE_MU = 4;
 
 /**
- * Worth of the memory a card adds (plan.muNeed): MU, and as much again while
+ * Worth of the memory a card adds: MU, and as much again while
  * the programs installed and in the grip need more than the base 4 MU, so a
  * console is worth installing when it lets the programs in. Counted against
  * the base, not the current total, so the worth doesn't drop once installed.
  */
 export function muWorth(state: GameState): number {
   // Hidden information (rules 10.2.2a): deciding for the Corp, only the grip programs it surely knows are there count, by
-  // code and count (certainHandCards, as oracle.ts corpSeenGrip reads it with the oracles off; B4a ruling 6; read here
+  // code and count (certainHandCards, as oracle.ts corpSeenGrip reads it with the oracles off; read here
   // directly so effectValues gains no AI import edge)
   const seen = actingSide() === 'corp' ? new Set(certainHandCards(state, 'runner').map(c => c.instanceId)) : undefined;
   const grip = state.runner.grip
@@ -117,7 +114,7 @@ export function muWorth(state: GameState): number {
 export const optionalTerm = (x: number): number => Math.max(0, x);
 /** Worth of `x` each turn for the turns left, less the risk of losing the card each turn (a number: a Corp card's ctx.risk). */
 export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | number, minTurns = 0, maxTurns = Infinity, wait = 1, lock = 1): number {
-  // A Runner card at the untagged rate, tagged or not (F108, 2026-11-25): what a tag puts at risk is the tag clock's (tagsWorth)
+  // A Runner card at the untagged rate, tagged or not (F108): what a tag puts at risk is the tag clock's (tagsWorth)
   const risk = typeof owner === 'number' ? owner : owner === 'corp' ? PAYOUT_RISK.corpBare : PAYOUT_RISK.runnerUntagged;
   const turns = Math.min(maxTurns, Math.max(minTurns, turnsLeft(state)));
   let value = 0;
@@ -126,7 +123,7 @@ export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | 
 }
 
 /*
- * Run openness (Jeff, 2026-10-28; plan.runOpenness): cards that pay off on
+ * Run openness (Jeff's rule): cards that pay off on
  * successful runs (Leech, Conduit, Pennyshaver, Docklands Pass, Red Team,
  * Cacophony) are worth what the servers they need allow. A run succeeds as
  * often as the rig can pay its way through the ice there now, and the Corp
@@ -160,8 +157,9 @@ const UNREZZED_PASS = { rich: 0.55, broke: 0.9 };
 /** Ice is being priced against the rig (pricing context): run odds are the flat guesses inside. */
 export const pricingIce = (): boolean => pricing().pricingIce;
 
-/** Chance a run on `serverId` succeeds now, from its ice against the rig and the Runner's credits (PACE.success while plan.runOpenness is off). */
+/** Chance a run on `serverId` succeeds now, from its ice against the rig and the Runner's credits. */
 export function runSuccess(state: GameState, serverId: string): number {
+  state = laterTurns(state); // A standing input, read on the Runner's next turn (one rezBudget per board)
   const server = state.corp.servers[serverId];
   // Pricing the ice can come back here (a subroutine that trashes a card prices the rig): the guess, inside
   if (!server || pricingIce()) return PACE.success;
@@ -173,12 +171,11 @@ export function runSuccess(state: GameState, serverId: string): number {
 }
 
 /**
- * plan.ownIceKnown (bug reports #39 and #41, Jeff's Runner test games 7 and 9, 2026-11-09; Corp only): the Corp prices its
+ * plan.ownIceKnown (Corp only): the Corp prices its
  * OWN unrezzed ice as it knows it, not by the Runner-side pass rates (UNREZZED_PASS: what a Runner meets
  * when it can't see the ice). Ice its rez budget covers now (iceValues rezBudget: one pool, best stop first) is priced as
  * the real ice against the rig, since the Corp can rez it as it is approached (rules 3.4.3a, 6.9.2b); ice the budget
- * doesn't cover stays unrezzed and is passed (6.9.2c). (Moved here from reach.ts knownIce, its one live reader, when
- * plan.reach and its K2/K3 pieces were deleted in audit Step 3.)
+ * doesn't cover stays unrezzed and is passed (6.9.2c).
  */
 function ownIce(state: GameState, server: GameState['corp']['servers'][string]): CardInstance[] {
   if (!plan().ownIceKnown || !server.ice.some(ice => !ice.isRezzed)) return server.ice;
@@ -208,7 +205,7 @@ function passOdds(state: GameState, ices: CardInstance[], income = 0): number {
       credits -= cost;
       pass *= 0.95;
     } else if (canTank(state, ice, credits)) {
-      // Ice that can't end the run (Doomscroll) doesn't stop a Runner who can take what it does (Jeff, 2026-10-30)
+      // Ice that can't end the run (Doomscroll) doesn't stop a Runner who can take what it does (Jeff's rule)
       credits -= iceCreditNeed(state, ice);
       pass *= TANKED_PASS;
     } else pass *= BLOCKED_PASS;
@@ -218,17 +215,16 @@ function passOdds(state: GameState, ices: CardInstance[], income = 0): number {
 
 /**
  * Chance the Runner steals an agenda installed in `serverId` on its next
- * turn (plan.stealOdds, Jeff 2026-10-28). Measured with scripts/steal-odds.ts:
+ * turn (Jeff's rule). Measured with scripts/steal-odds.ts:
  * the share of agenda turns behind ice the Runner can afford that end in a
  * steal (STEAL.run), against the credits it holds (STEAL.income: credits it
- * raises first). Re-measured 2026-10-29 at 8e09d10 (12,100 agenda turns):
- * the Runner AI now steals about half as often as the first measure (0.84,
- * 2 income) said (1/1 rezzed: 10% stolen, predicted 21%), so 0.45 and no
- * income. Open remotes stay a sure steal (plan.openSteal; 86% measured).
+ * raises first; 12,100 agenda turns measured). Open remotes are a sure
+ * steal (86% measured).
  */
 export const STEAL = { run: 0.45, income: 0 };
 
 export function stealOdds(state: GameState, serverId: string, run = STEAL.run, income = STEAL.income): number {
+  state = laterTurns(state); // The Runner's next turn, the clicks it will have (not this turn's)
   const server = state.corp.servers[serverId];
   if (!server || pricingIce()) return run * PACE.success;
   // On the Runner's own turn: the clicks it has left, one kept for the run
@@ -236,8 +232,8 @@ export function stealOdds(state: GameState, serverId: string, run = STEAL.run, i
   return memo(state, `stealOdds:${serverId}:${run}:${coming}`, () => {
     const ice = ownIce(state, server);
     return withPricing({ pricingIce: true }, () => {
-      // Jeff: nothing stops the Runner checking an open remote, so an agenda there is as good as stolen (plan.openSteal)
-      if (plan().openSteal && server.isRemote && server.ice.length === 0) return 1;
+      // Jeff's rule: nothing stops the Runner checking an open remote, so an agenda there is as good as stolen
+      if (server.isRemote && server.ice.length === 0) return 1;
       return run * passOdds(state, ice, coming);
     });
   });
@@ -253,16 +249,15 @@ export function anySuccess(state: GameState): number {
   return centralSuccess(state) + PACE.remoteShare * remote;
 }
 
-/** The lock-down per turn while plan.runOpenness is on. */
+/** The lock-down per turn. */
 export const lock = (): number => LOCKDOWN;
 
 /**
- * An unseen Corp card's agenda odds, as `viewer` sees it (untangle U5 V1, rev 1 S2: the viewer is passed, never read from
- * the pricing frame), over that viewer's one hidden-card pool (hiddenPool.ts centralOdds): the Runner's is HQ, R&D,
+ * An unseen Corp card's agenda odds, as `viewer` sees it (the viewer is passed, never read from the
+ * pricing frame), over that viewer's one hidden-card pool (hiddenPool.ts centralOdds): the Runner's is HQ, R&D,
  * facedown Archives and the facedown root cards, less what the engine's marks hold certain (R-98, R-178; rules 10.2.2b,
- * 1.12.3), so installed ice and open root cards are out of the count (V1-5, arm Ab: plan.unseenOdds's shape, its switch
- * deleted); the Corp's is its R&D (V1-3). `unseen`: the count the odds divide by, which the trap share of a central access
- * divides by too (runs.ts centralTraps, R-181). Points and steal damage are the decklist's (deckAgendas; rev 1 S3). Only
+ * 1.12.3), so installed ice and open root cards are out of the count; the Corp's is its R&D. `unseen`: the count the odds divide by, which the trap share of a central access
+ * divides by too (runs.ts centralTraps, R-181). Points and steal damage are the decklist's (deckAgendas). Only
  * the Corp's own card formulas pass 'corp' (tests/hiddenPool.test.ts pins the list); its models of the Runner pass 'runner'.
  */
 export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odds: number; points: number; onSteal: number[]; unseen: number } {
@@ -332,7 +327,7 @@ function deckAgendas(state: GameState): { points: number; onSteal: number[] } {
 }
 
 /**
- * Worth to the Runner of one more random access in `zone`, as `viewer` sees it (untangle U5 V1, rev 1 S1): the agenda odds
+ * Worth to the Runner of one more random access in `zone`, as `viewer` sees it: the agenda odds
  * with the cards the Runner surely knows there added back, as serverWorth prices them: HQ through hqAgendaOdds' sure cards,
  * R&D through the marks still certain (certainRdMarks; rules 10.2.2b, 1.12.3), 'any' (a card of HQ or R&D, or a central
  * not yet chosen) on the pool's odds alone. The Corp's view reads its own odds whatever the zone.
@@ -359,7 +354,7 @@ function rdAgendaOddsKnown(state: GameState, odds: number): number {
  * board, a known trap, the clock at a leaf) leaves it off. Owner of damage, both views (registry, valuation table).
  */
 export function damageWorth(state: GameState, n: number, drawBack = false, grip = state.runner.grip.length): number {
-  // plan.spareLastClick: with no click left the Runner can't run again this turn, so cards over its hand size are
+  // With no click left the Runner can't run again this turn, so cards over its hand size are
   // discarded before they can soak up any damage (it drew to 6 with its last click and discarded, for +6)
   // `grip`: the cards the Runner will hold when the damage lands (a steal at the end of a run, after the ice's damage)
   const spent = state.activePlayer === 'runner' && !state.activeRun && state.runner.clicks === 0;
@@ -382,10 +377,10 @@ export function damageWorth(state: GameState, n: number, drawBack = false, grip 
 
 /**
  * The grip that will stand against the Corp's damage on its turn: at most the hand size limit (the rest is discarded
- * first). plan.drawBackLife (Jeff, 2026-11-04: the Runner hoarded Sure Gamble): on the Runner's own turn, outside a run,
+ * first). On the Runner's own turn, outside a run,
  * each click left can draw a card back, so a card played now isn't a card less against the next Corp turn yet.
  * Not for damage taken in a run: that is damageWorth's draw-back, which pays for the clicks (drawBackClicks is the one
- * count of them); free draws there made every click spent cost life (a click for a credit at 2 cards scored -5.8).
+ * count of them; free draws there would make every click spent cost life).
  */
 export function lifeGrip(state: GameState, grip = state.runner.grip.length, drawBack = true): number {
   const limit = state.runner.handSizeLimit ?? 5;
@@ -423,18 +418,18 @@ export const threatsAudit = { on: false, checked: 0, mismatches: 0, errors: [] a
 export const clearDamageThreats = (): void => clearStateEntries(threats);
 
 /**
- * The Corp's damage threat (the damage clock, Jeff 2026-10-28): the biggest
+ * The Corp's damage threat (the damage clock, Jeff's rule): the biggest
  * hit one of its cards can still deal, and the share of its cards that deal
  * damage, from the decklist less what is scored or trashed faceup. Owner of the Corp's damage threat (registry V20).
  */
 export function damageThreat(state: GameState, corpTurn = false): { burst: number; share: number } {
-  // plan.corpTurnDamage (Jeff, 2026-11-06, his Teia game: the Runner held Sure Gamble at 7 credits): on the Corp's turn
+  // On the Corp's turn
   // ice deals no damage (it hits only in the Runner's own runs, rule 6.9, which damageWorth prices when they happen), so
-  // the clock left after the Runner's turn counts the Corp's other cards only. With ice, Attini, Boto, Cloud Eater and
-  // Empiricist made a 3-damage threat out of a fifth of the deck: playing Sure Gamble from 4 cards cost 6 of flatline odds.
+  // the clock left after the Runner's turn counts the Corp's other cards only (else the Runner holds
+  // Sure Gamble against a damage threat the ice cannot deal on the Corp's turn).
   const skipIce = corpTurn;
-  // plan.corpTurnDamageOwn: on the Corp's turn only damage the Corp deals itself (see ownTurnHit)
-  const own = corpTurn && plan().corpTurnDamageOwn;
+  // On the Corp's turn only damage the Corp deals itself (see ownTurnHit)
+  const own = corpTurn;
   const key = `${skipIce}:${own}`;
   const entries = stateEntries(threats, state);
   const cached = entries.get(key);
@@ -461,11 +456,9 @@ export function damageThreat(state: GameState, corpTurn = false): { burst: numbe
 }
 
 /**
- * plan.corpTurnDamageOwn (bug report #44, Jeff's Runner test game 12, 2026-11-09): the damage a card can deal on the Corp's
+ * The damage a card can deal on the Corp's
  * own turn, from its card entry (CardAI corpTurnDamage: 0 for damage on access, rules 7.1.3 and 7.2.1, or during the
- * Runner's runs; Orbital Superiority's 4 meat only while the Runner is tagged), else from its text. Counted from the text,
- * Urtica Cipher and an untagged Runner's Orbital Superiority made a 4-damage burst: a Runner left on 1 card in grip was
- * worth 33 points of flatline to the Corp.
+ * Runner's runs; Orbital Superiority's 4 meat only while the Runner is tagged), else from its text.
  */
 export function ownTurnDamage(state: GameState, code: string): number {
   const own = CARDS[code]?.corpTurnDamage;
@@ -493,7 +486,7 @@ export function flatlineOdds(state: GameState, grip: number, corpTurn = false): 
 /** Share of turns a hand slot lost to core damage holds a card the Runner would have kept (a named guess). */
 export const CORE_SLOT_USE = 0.5;
 
-/** Worth of a hand slot already lost to core damage (plan.flatRates.coreDamage; the damage clock already reads the lower limit). Owner of registry V19. */
+/** Worth of a hand slot already lost to core damage (the damage clock already reads the lower limit). Owner of registry V19. */
 export function coreSlotWorth(state: GameState): number {
   return CORE_SLOT_USE * cardRate(state, 'runner', 'now');
 }
@@ -520,7 +513,7 @@ export interface CorpEffect {
 
 /** Corp assets and upgrades, in credits: each card's formula is its `corp` entry in src/ai/cards/. */
 export function corpEffect(state: GameState, code: string, rezzed = false): CorpEffect | undefined {
-  // A rezzed card's rez cost is paid already (plan.rezPaid; Gemini audit, 2026-11-01: rezzedWorth took it off twice)
+  // A rezzed card's rez cost is paid already (else rezzedWorth takes it off twice)
   const cost = rezzed ? 0 : getCardDefinition(code).cost ?? 0;
   const risk = getCardDefinition(code).type_code === 'asset' ? assetRisk(state, false) : PAYOUT_RISK.corpBare;
   const agenda = pointGain(state.corp.score, agendaOdds(state, 'corp').points);
@@ -555,12 +548,11 @@ export function counterWorthOf(state: GameState, code: string, type: 'credit' | 
 }
 
 
-/** Whether the effect formulas price cards (plan.effectValues). */
+/** Whether the effect formulas price cards: always. */
 export const effectsOn = (): boolean => true;
 
 /**
- * What replaced the old value hacks (Jeff, 2026-10-28; the hacks were deleted 2026-11-06).
- * Each returns credits.
+ * Worths the Corp's rez and advancement choices read (Jeff's rule). Each returns credits.
  */
 
 /** Worth of a Corp root card once rezzed, less its rez cost (rez decisions on the Corp's own turn). */
@@ -578,12 +570,6 @@ export function rezzedWorth(state: GameState, card: CardInstance, rezCost: numbe
  */
 export function runTimed(card: CardInstance): boolean {
   return /Whenever (?:the Runner (?:approaches|passes|encounters|steals|accesses|breaches)|a run on this server)|When the Runner (?:approaches|breaches|accesses)/i.test(cardDef(card).stripped_text ?? '');
-}
-
-/** Worth of an ice's "when rezzed during a run" effect (Ping: a tag). */
-export function rezEffectWorth(card: CardInstance, tagWorth: number): number {
-  const tags = (cardDef(card).stripped_text ?? '').match(/When you rez this ice during a run[^.]*give the Runner (\d+) tag/i);
-  return tags ? Number(tags[1]) * tagWorth : 0;
 }
 
 /** Worth of one more advancement counter on a piece of ice that grows with them (Pharos, Syailendra). */

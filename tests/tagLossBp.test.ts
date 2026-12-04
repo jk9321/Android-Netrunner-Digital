@@ -20,6 +20,10 @@
  *   agenda odds less the marks, by zone.
  *   V1-5 (arm Ab) rewrote it again: 711 of 1,499 boards moved (by at most 24%), installed ice and open root cards out of
  *   the central agenda count.
+ *   Cleanup lane 6 brief A (F177) rewrote it again: 2 of 1,499 boards moved (report-34 boards 36 and 37, by at most 0.22%),
+ *   the central tag punisher share with the facedown installed ice at the pool's ice share left over.
+ *   R-D 2c c1b rewrote it again: 44 of 1,499 boards moved (by at most 77%; 14 reports), the rig cards' standing worths
+ *   that read runSuccess (perTurn) now read the Runner's next turn, not the clicks left on a mid-turn board (red team S2).
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */
@@ -185,7 +189,10 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
     const r = measure(structuredClone(s), 'runner');
     // 9.212026 before F110: the Runner view's trash cost on this board (part C); 8.768984 before untangle U5 V1 (the tag
     // punisher share over the one hidden-card pool, the cards the engine's marks hold certain taken out)
-    expect(r.now).toBeCloseTo(9.309704, 5);
+    // 9.309704 before R-D 2c c1b (Knickknack's term reads runSuccess on the Runner's next turn, not at this board's clicks)
+    // 9.514525 before cleanup lane 6 brief A (F177: the central tag punisher share takes the facedown installed ice at the
+    // pool's ice share left over, so the share falls on this board's hidden ice)
+    expect(r.now).toBeCloseTo(9.260839, 5);
     expect(r.today).toBeCloseTo(r.now, 9);
     const programs = (keepRws: boolean) => (keepRws ? rig.programs : rig.programs.filter(c => c.cardCode !== '36022'));
     const lost = (keepRws: boolean) => {

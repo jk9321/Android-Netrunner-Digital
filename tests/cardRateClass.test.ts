@@ -72,18 +72,24 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
     ['now', 'coreSlotWorth: a hand slot lost (#21)'],
     ['now', "corpEffect's ctx.card (#31; R-14p splits it)"],
   ],
+  // L-02 item 35: #15 (addRigCard) and #16 (playedWorth's rig payout) are one call in the owner, still 'later'
+  'cardValues.ts': [['later', "runnerCardValue: a profiled Runner card's payout draws, installed or in the grip (#15, #16)"]],
   'evaluate.ts': [
-    ['later', "addRigCard: an installed payout card's draws (#15)"],
     ['later', "corpCardWorth: a rezzed Corp payout card's draws (#32)"],
   ],
   'handValues.ts': [
     ['now', "playedWorth: an event's or operation's floor, a held card (#17)"],
-    ['later', "playedWorth: a rig card's payout draws (#16)"],
     ['now', "ownHandValue: an unseen card in hand, cardRate (#18)"],
     ['now', "ownHandValue: an unseen card in hand, the other side's deck (#18)"],
     ['now', "clickWorth: the repeatable draw, cardRate (#19)"],
     ['now', "clickWorth: the repeatable draw, the other side's deck (#19)"],
   ],
+  // R-D 3b B2 (tracker R-203): Jailbreak's draw on a successful run, a card in the grip mid-turn
+  // R-D 2e (R-38, R-160): Anoetic Void's 2 HQ cards a stopper's use costs the Corp, cards in its hand now
+  'runner/walkView.ts': [['now', "gatherRun: an HQ card Anoetic Void's use trashes"]],
+  'runner/walkWorth.ts': [['now', "successRiders: a run card's success draws (Jailbreak)"]],
+  // R-D 2g (tracker R-225): the card the Corp draws in place of an accessed R&D card the Runner trashes, on a later turn
+  'runs.ts': [['later', "trashedWorth: an accessed R&D card's trash, the next card drawn in its place"]],
 };
 
 const AI = join(import.meta.dirname, '..', 'src', 'ai');

@@ -1,19 +1,19 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import { breakerScript, isIcebreaker } from '../core/engine/ice';
-import { CARD_PROFILES, payoutWait, payoutWorth, turnsLeft } from './cardProfiles';
+import { CARD_PROFILES } from './cardProfiles';
 import { corpKeepValue, runnerCardValue } from './cardValues';
 import { breakerTypeWorth, iceWorth } from './iceValues';
 import { agendaWorth, isOneUse, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
-import { CLICK, DrawWhen, RATES, cardRate, handFilter, logValue, payoutSlide, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial } from './valueModel';
-import { Anchor, actingSide, frameKeys, leafHandByCard, plan, pricing, valueSet, withPricing } from './pricing';
+import { CLICK, DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial } from './valueModel';
+import { Anchor, actingSide, frameKeys, leafHandByCard, pricing, valueSet, withPricing } from './pricing';
 import { corpDrawPool, corpKnowsRd } from './oracle';
 import { nextTurn, runnerEarnings } from './nextTurnMoney';
 import { boardsTop } from './boards';
 
 /**
- * Cards in hand by what they do (Jeff, 2026-10-28; plan.handByCard). A card
+ * Cards in hand by what they do (Jeff's rule). A card
  * in hand is worth what it will add once played, less what playing it
  * costs, scaled down by how soon it can be played. Installing a card then
  * gains the part of its worth that waiting held back, so a card worth
@@ -33,7 +33,6 @@ export function playedWorth(state: GameState, card: CardInstance): number {
   logValue('click', 'playedWorth', state, CLICK, card); // the flat click every branch but an event's or operation's charges
   const def = cardDef(card);
   const cost = def.cost ?? 0;
-  const turns = turnsLeft(state);
   switch (def.type_code) {
     case 'event':
     case 'operation': {
@@ -60,9 +59,8 @@ export function playedWorth(state: GameState, card: CardInstance): number {
     case 'upgrade':
       return corpKeepValue(card.cardCode, state) - CLICK;
   }
-  // Runner rig cards
+  // Runner rig cards (a profiled one, Telework Contract or Open Market, by the owner's payout at its load, below: L-02 item 35)
   const profile = CARD_PROFILES[card.cardCode];
-  if (profile) return payoutWorth(profile, turns, profile.load, payoutWait(state, profile, 'runner'), cardRate(state, 'runner', 'later')) * payoutSlide(state, 'runner', profile.load) - cost - CLICK;
   // (Not while the deck's average card is worked out, nor inside any breaker's pricing: its rig walks the hosted breakers,
   // which nesting would price at 1 + 2k R(k-1) rig values for k hosted (minutes with four on Madani); depth 1 is 1 + 2k)
   if (isIcebreaker(card) && !pricing().pricingBreaker && !pricing().averaging) {
@@ -81,7 +79,7 @@ export function playedWorth(state: GameState, card: CardInstance): number {
   }
   const unique = def.uniqueness && [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].some(c => c.cardCode === card.cardCode);
   if (unique) return -cost - CLICK; // a second copy only replaces the first
-  return RATES.rigCardScale * runnerCardValue(card.cardCode, state, card) + loadedWorth(state, card) - cost - CLICK;
+  return RATES.rigCardScale * runnerCardValue(card.cardCode, state, card, profile?.load) + (profile ? 0 : loadedWorth(state, card)) - cost - CLICK;
 }
 
 /** Counters a card puts on itself when installed (Red Team's 12 credits, Devadatta's 2 power counters...), at their worth. */
@@ -109,7 +107,7 @@ function heldFromPlayed(card: CardInstance, played: number, credits: number): nu
 }
 
 /**
- * Runs `fn` as `side`'s decision on `state` (R-B B1b: one frame per decision, made where the decision enters): what it
+ * Runs `fn` as `side`'s decision on `state` (one frame per decision, made where the decision enters): what it
  * knows as it starts, in a new pricing frame: which cards are in `side`'s hand now (anything that arrives later in a
  * look-ahead is unknown) and the decision's anchor (its board, side and the Runner's credits: iceValues.ts stopCredits).
  * The other side's slot is the enclosing frame's (empty at the top level). Not while a planner plays a turn out
@@ -161,7 +159,7 @@ export function unseenInHand(state: GameState, side: SideCode): CardInstance[] {
 }
 
 /**
- * The key part of a cached value that reads what the deciding AI knows of HQ (F117 D1c, ruling 1): the ids of the
+ * The key part of a cached value that reads what the deciding AI knows of HQ (F117): the ids of the
  * board's HQ cards it hasn't seen (unseenInHand). A value that reads `known` only through unseenInHand(state, 'corp')
  * (centralAccess, and the iceProtects entries above it) depends on the frame only through these ids, so a board asked in
  * two frames that see its HQ alike shares one entry, and a board seen apart gets one entry per reading.
@@ -203,8 +201,7 @@ function atDeckRoot(state: GameState, side: SideCode): boolean {
  * it is played with on that turn (R-14h, issue #65; the form ruled at step 0.3, runner-rework/r14h-fix/ and rulings 16):
  * the Runner, its credits and what its cards and every click but two make on its next turn (two clicks kept: one draws
  * the card, one plays it), read from the next-turn money's owner (nextTurnMoney.ts runnerEarnings), never a copy, and
- * worked out once per board (memo). The Corp, its credits on the board, as 'now' (the Corp side's ruling,
- * 2026-11-25): its 'later' rows keep their class as plumbing, with today's money; its own form is R-14q's.
+ * worked out once per board (memo). The Corp, its credits on the board, as 'now': its 'later' rows keep their class as plumbing, with today's money; its own form is R-14q's.
  */
 function drawMoney(state: GameState, side: SideCode, when: DrawWhen): number {
   if (side === 'corp') return state.corp.credits;
@@ -218,9 +215,9 @@ function drawWorth(state: GameState, side: SideCode, when: DrawWhen): number {
   // plan.oracle.rd: the Corp's next draw is R&D's top card itself
   const deck = side === 'corp' ? corpDrawPool(state) : state.runner.stack;
   // The cards, not just the count: the Runner reply deals guessed decks of the same size (runnerReply.ts).
-  // plan.drawWorthCredits (code audit, 2026-11-06): and the side's credits, which decide what each card would cost to play
-  // (heldWorth's SOON): without them the average from the turn's first credit count was used all turn, and in look-aheads
-  // that spend or gain money (found as a test that passed alone and failed after another, tests/brokeCorp.test.ts)
+  // And the side's credits, which decide what each card would cost to play (heldWorth's SOON): without them the average
+  // from the turn's first credit count would hold all turn, and in look-aheads that spend or gain money
+  // (tests/brokeCorp.test.ts)
   const money = drawMoney(state, side, when);
   const rootAvg = rootDeckAverage(state, side, deck, money);
   if (rootAvg !== undefined) return rootAvg;
@@ -275,7 +272,7 @@ function rootDeckAverage(state: GameState, side: SideCode, deck: CardInstance[],
   const root = anchor.root!;
   deckAvgStats.served++;
   // The asking board's money (drawMoney) decides which cards could be played soon (heldFromPlayed), as in the per-board
-  // average (plan.drawWorthCredits): a line that spends its money down sees its draws worth less. Only the
+  // average: a line that spends its money down sees its draws worth less. Only the
   // card's played worth is kept from the root.
   let sum = 0;
   for (const c of deck) {
@@ -304,19 +301,19 @@ function priceAtRoot(root: GameState, card: CardInstance): number {
   return pricingApart(() => withPricing({ averaging: true, pricingRootDeck: true }, () => playedWorth(root, card)));
 }
 
-/** The deck's average card for valueModel's cardRate (plan.flatRates.cards); the flat rate while it is being worked out. */
+/** The deck's average card for valueModel's cardRate; the flat rate while it is being worked out. */
 setDeckCard((state, side, when) => (pricing().averaging ? RATES.drawnCard : drawWorth(state, side, when)));
 
 /**
  * Worth of a side's own hand: the best `limit` cards by held worth, the
- * first over the limit as a filter (Jeff), the rest nothing. The first few
+ * first over the limit as a filter (Jeff's rule), the rest nothing. The first few
  * cards keep their extra worth as cards to have at all (life against damage). Owner of a hand, HQ or the grip (registry).
  */
 export function ownHandValue(state: GameState, side: SideCode): number {
   const hand = side === 'corp' ? state.corp.hq : state.runner.grip;
   const limit = (side === 'corp' ? state.corp.handSizeLimit : state.runner.handSizeLimit) ?? 5;
   const seen = pricing().known[side];
-  // plan.heldMoney: the money operation moneyReach already puts on the Corp's credit slide isn't counted again in HQ
+  // The money operation moneyReach already puts on the Corp's credit slide isn't counted again in HQ
   const reach = side === 'corp' ? reachCard(state) : undefined;
   const values = hand
     // plan.oracle.rd: a card the Corp drew in a look-ahead is one it knew was coming
@@ -330,10 +327,10 @@ export function ownHandValue(state: GameState, side: SideCode): number {
   return value;
 }
 
-export const handByCard = (side: SideCode): boolean => leafHandByCard(side) || !!plan().handByCard?.[side];
+export const handByCard = (side: SideCode): boolean => leafHandByCard(side);
 
 /**
- * A click priced by the best plays in hand (Jeff, 2026-10-28; plan.clickByPlay):
+ * A click priced by the best plays in hand (Jeff's rule):
  * at least a credit (1 on the credit slide, Jeff's floor), usually more.
  * Each card in hand can be played once, so with k clicks left a click is
  * worth the average of the k best uses: playing the best cards, drawing
@@ -360,7 +357,7 @@ export function clickWorth(state: GameState, side: SideCode): number {
     // rest (playedWorth charges the click: add it back to get what the click buys)
     .map(c => (1 - SOON.now) * (playedWorth(state, c) + CLICK))
     .sort((a, b) => b - a);
-  const repeatable = Math.max(1, logValue('cardDrawn', 'clickWorth drawWorth', state, side === actingSide() ? cardRate(state, side, 'now') : drawWorth(state, side, 'now'), side)); // V-B B1: the decider's own deck through cardRate (ruling 8)
+  const repeatable = Math.max(1, logValue('cardDrawn', 'clickWorth drawWorth', state, side === actingSide() ? cardRate(state, side, 'now') : drawWorth(state, side, 'now'), side)); // the decider's own deck through cardRate
   let total = 0;
   for (let i = 0; i < clicks; i++) total += Math.max(repeatable, plays[i] ?? 0);
   const value = Math.max(1, Math.min(3, total / clicks));
@@ -379,6 +376,6 @@ const clickCache = new WeakMap<GameState, Map<string, number>>();
 
 /** Price of a click left to `side`, as `viewer` sees it: best play in hand for its own, the 1.25 default for the other side's. Owner of a click (registry). */
 export function clickPrice(state: GameState, side: SideCode, viewer: SideCode): number {
-  return logValue('click', 'clickPrice', state, side === viewer && plan().clickByPlay?.[viewer] ? clickWorth(state, side) : CLICK, side, viewer);
+  return logValue('click', 'clickPrice', state, side === viewer && viewer === 'runner' ? clickWorth(state, side) : CLICK, side, viewer);
 }
 

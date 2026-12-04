@@ -22,7 +22,7 @@ import { inDecision } from './helpers/pricing';
 
 const TOUCHSTONE = '36021', METHUSELAH = '36020', MANEGARM = '30042', REGOLITH = '30071';
 const fixture = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/r146/${name}.json`, import.meta.url), 'utf8'));
-const ask = (s: GameState) => inDecision(s, 'runner', () => runLine(s, s.activeRun!.server, inRunOptions(s, undefined, false)));
+const ask = (s: GameState) => inDecision(s, 'runner', () => runLine(s, s.activeRun!.server, inRunOptions(s, undefined)));
 const rigCard = (s: GameState, code: string) => [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources].find(c => c.cardCode === code)!;
 const worthOf = (s: GameState, code: string) => inDecision(s, 'runner', () => counterWorth(s, rigCard(s, code), 'credit'));
 
@@ -118,7 +118,7 @@ describe('R-146: V3\'s purse follows (kept credits at the access, each at its ca
     installCorpForTest(s, REGOLITH, 'remote1', true);
     s.corp.servers.remote1.root[0].tokens = { credit: 15 };
     const purse: BreachPurse = { pool: 4, runOnly: 3, fund: 0, clicks: 2, keptRates: [0.9, 0.9, 0.9] };
-    const v = inDecision(s, 'runner', () => serverValue(s, 'remote1', 0, undefined, false, { purse }));
+    const v = inDecision(s, 'runner', () => serverValue(s, 'remote1', 0, undefined, { purse }));
     const card = s.corp.servers.remote1.root[0];
     expect(v).toBeCloseTo(inDecision(s, 'runner', () => corpCardValue(card, s, 'runner', true)) - 2.7, 6);
   });

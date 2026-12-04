@@ -66,7 +66,7 @@ describe('B4b (c): no trap share in a root card that can only be an upgrade (a t
     t.phase = 'runner_turn';
     expect(trapOdds(t)).toBeGreaterThan(0);
     // the same server less the facedown upgrade: the difference is the upgrade's own 1 (no agenda, no trap)
-    expect(serverValue(t, 'remote-2', 0, new Map(), true) - serverValue(t, 'remote-1', 0, new Map(), true)).toBeCloseTo(1);
+    expect(serverValue(t, 'remote-2', 0, new Map()) - serverValue(t, 'remote-1', 0, new Map())).toBeCloseTo(1);
   });
 });
 

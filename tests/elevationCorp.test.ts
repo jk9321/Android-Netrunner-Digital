@@ -583,10 +583,8 @@ describe('Elevation operations', () => {
     const regolith = createCardInstance(s0, SG.regolith);
     s0.corp.hq = [fund, regolith, agenda];
     const [s] = playCorp(s0, C.peerReview, 1);
-    for (const synergy of [false, true]) {
-      const action = answerPrompt(s, 'corp', undefined, synergy);
-      expect(action.type === 'RESOLVE_PROMPT' && action.choice).toEqual({ kind: 'effect_cards', cardInstanceIds: [agenda.instanceId] });
-    }
+    const action = answerPrompt(s, 'corp');
+    expect(action.type === 'RESOLVE_PROMPT' && action.choice).toEqual({ kind: 'effect_cards', cardInstanceIds: [agenda.instanceId] });
   });
 
   it('Bigger Picture removes tags for 5 credits each', () => {
@@ -646,10 +644,8 @@ describe('Elevation operations', () => {
     s0.runner.score = 3;
     s0.runner.tags = 3;
     const [s] = playCorp(s0, C.ip, 1);
-    for (const synergy of [false, true]) {
-      const action = answerPrompt(s, 'corp', undefined, synergy);
-      expect(action.type === 'RESOLVE_PROMPT' && action.choice).toEqual({ kind: 'effect_choice', optionId: two.instanceId });
-    }
+    const action = answerPrompt(s, 'corp');
+    expect(action.type === 'RESOLVE_PROMPT' && action.choice).toEqual({ kind: 'effect_choice', optionId: two.instanceId });
   });
 
   it('Touch-ups advances twice and shuffles grip cards back', () => {
@@ -807,7 +803,7 @@ describe('Elevation upgrades', () => {
 });
 
 describe('Corp AI uses identity abilities that ask a second question (plan.promptChains)', () => {
-  const ai = (s: GameState) => answerPrompt(s, 'corp', undefined, true);
+  const ai = (s: GameState) => answerPrompt(s, 'corp');
   const chosen = (s: GameState) => {
     const a = ai(s);
     if (a.type !== 'RESOLVE_PROMPT') return null;

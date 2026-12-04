@@ -15,8 +15,6 @@ import { corpCardValue } from '../src/ai/evaluate';
 import { damageWorth } from '../src/ai/effectValues';
 import { runLine } from '../src/ai/runner/runLine';
 import { HeuristicRunnerAI } from '../src/ai';
-import { payoutSlide } from '../src/ai/valueModel';
-import { plan } from '../src/ai/pricing';
 
 const PLAZA = '35062'; // Public Access Plaza: trash 2; trashed by the Runner at threat 2 or more: a tag (its runFacts)
 const REGOLITH = '30071'; // Regolith Mining License: trash 3
@@ -36,7 +34,7 @@ function bare(credits: number, clicks = 3): GameState {
   s.runner.clicks = clicks;
   return s;
 }
-const value = (s: GameState, server: string, purse: BreachPurse) => inDecision(s, 'runner', () => serverValue(s, server, 0, undefined, false, { purse }));
+const value = (s: GameState, server: string, purse: BreachPurse) => inDecision(s, 'runner', () => serverValue(s, server, 0, undefined, { purse }));
 /** `s` with only the root cards of `server` that `keep` names (the same instances). */
 const onlyRoot = (s: GameState, server: string, keep: (code: string) => boolean): GameState => ({
   ...s,
@@ -219,7 +217,7 @@ describe('V3, the run-event purse (ruling 2026-11-30 07:28Z): the access holds n
   }
   const playScore = (s: GameState) => {
     const id = s.runner.grip[0].instanceId;
-    const ranked = inDecision(s, 'runner', () => new HeuristicRunnerAI({ synergy: false, planner: false }).rankMainActions(s));
+    const ranked = inDecision(s, 'runner', () => new HeuristicRunnerAI({ planner: false }).rankMainActions(s));
     return ranked.find(r => 'cardInstanceId' in r.action && r.action.cardInstanceId === id)!.score;
   };
   // On 3 credits the play takes 2 (rule 1.16.7), so the run starts on 1 and its access cannot pay Regolith's 3: a Regolith
@@ -240,9 +238,11 @@ describe('V3, the run-event purse (ruling 2026-11-30 07:28Z): the access holds n
     const reg = s.corp.servers.remote1.root[0];
     reg.tokens = { ...reg.tokens, credit: 15 };
     const a = inDecision(s, 'runner', () => runLine(s, 'remote1', { successCredits: 6 }));
-    const gain = plan().runCreditsSlide ? 6 * payoutSlide(s, 'runner', 6) : 6;
+    // R-D Part 5: the gain's worth is its own part (EndParts.payoff, the owner's slide from the end's pool), the breach the access alone
+    const gain = inDecision(s, 'runner', () => creditCost({ ...s, runner: { ...s.runner, credits: 6 } }, 6));
     const access = value({ ...s, runner: { ...s.runner, credits: 6 } }, 'remote1', purse(6, a.end!.clicks));
     expect(access).toBeGreaterThan(1);
-    expect(a.parts!.breach - gain).toBeCloseTo(access, 9);
+    expect(a.parts!.breach).toBeCloseTo(access, 9);
+    expect(a.parts!.payoff).toBeCloseTo(gain, 9);
   });
 });

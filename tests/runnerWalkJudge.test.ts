@@ -13,7 +13,7 @@ import { breakerCodes, iceCodes } from '../scripts/stage-d/golden-prices';
 import { FACT_GAPS, judgeRun, named } from './helpers/walkJudge';
 import { seeded } from './helpers/runnerHidden';
 
-const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('runner', f));
+const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', f));
 const ICE = iceCodes();
 const BREAKERS = breakerCodes();
 

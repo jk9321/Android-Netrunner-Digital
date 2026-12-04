@@ -16,13 +16,12 @@ export interface PromptAsk {
   prompt: Prompt;
   /** The cards the answering Runner has accessed. */
   memory?: RunnerMemory;
-  synergy: boolean;
 }
 export type CounterWorth = (state: GameState, card: CardInstance) => number;
 
 /** What corpEffect works out once for every Corp card, before its own formula. */
 export interface CorpEffectContext {
-  /** Its rez cost, or 0 once rezzed (plan.rezPaid). */
+  /** Its rez cost, or 0 once rezzed. */
   cost: number;
   /** Worth to the Corp of scoring a typical agenda from its deck. */
   agenda: number;
@@ -35,17 +34,23 @@ export interface CorpEffectContext {
 }
 
 /**
- * What a card does at the points of a Runner's turn the hold count walks (Stage D item 1, brief 4.4), as its text says:
+ * What a card does at the points of a Runner's turn the hold count walks, as its text says:
  * facts the walk applies to the state it carries (counters, rez flags, tags, credits), never a worth. Read by the hold
- * count (corp/hold.ts). Since R-A A-move the Runner's run prices (runs.ts) read three of them too, so both
+ * count (corp/hold.ts). The Runner's run prices (runs.ts) read three of them too, so both
  * sides read one place: `breaksHostSubroutine` (botulusBreaks), `hostBypass` (physarumCost)
  * and `encounter` in Funhouse's shape only (a toll that ends the run unless N tags, no threat line: plainIcePrice). The
- * rest stay Corp-only: the Runner's price holds no copy of them (A-log L3: Tranquilizer's `runnerTurnStart.derezHostAt`,
- * Jaguarundi's, Seraph's and Paywall's `encounter`), so reading them would be a new reading, B5's to rule.
+ * rest stay Corp-only: the Runner's price holds no copy of them (Tranquilizer's `runnerTurnStart.derezHostAt`,
+ * Jaguarundi's, Seraph's and Paywall's `encounter`), so reading them would be a new reading.
  */
 export interface HoldFacts {
   /** When the Runner's turn begins (rule 5.7.1): counters it places on itself, then a derez of its host ice once it holds this many (Tranquilizer). */
   runnerTurnStart?: { counters: { kind: CounterType; n: number }; derezHostAt?: number };
+  /**
+   * R-33a: when the Runner's turn begins (5.7.1d), it may run this server, at no click and before any
+   * action (5.7.1f; Alarm Clock: "When your turn begins, you may run HQ"). The run's first-ice uses are the card's
+   * `runFacts.firstIce`. Read by the Corp's next-turn walk only (corp/hold.ts turnStartOf).
+   */
+  turnStartRun?: { server: string };
   /** When a turn ends: this ice derezzes itself (Lycian Multi-Munition). */
   turnEndDerezSelf?: true;
   /**
@@ -79,10 +84,10 @@ export interface HoldFacts {
    */
   encounter?: TollFacts;
   /**
-   * R-C1 W0b (R-10d): when the Runner approaches this card's server (6.9.4g; also with no ice, 6.9.1 "the run moves
+   * R-10d: when the Runner approaches this card's server (6.9.4g; also with no ice, 6.9.1 "the run moves
    * directly to the Movement Phase"), on a rezzed root card: the same shape as `encounter` (Manegarm Skunkworks: the run
    * ends unless the Runner spends 2 clicks or pays 5 credits). The Runner's readers (runs.ts approachTolls) read only an
-   * entry with a `toll`, in the one shape tests/approachFacts.test.ts pins. Room is left for V4's `corpMay` (a Corp choice
+   * entry with a `toll`, in the one shape tests/approachFacts.test.ts pins. Room is left for a `corpMay` (a Corp choice
    * at the approach, Anoetic Void), not a member yet.
    */
   approach?: TollFacts;
@@ -92,7 +97,7 @@ export interface HoldFacts {
    */
   hostBypass?: { creditsPerSubroutine: number; unlessSubtype: 'barrier' | 'code gate' | 'sentry' };
   /**
-   * R-C1 W2 (R-141): "Threat N -> The Runner cannot spend credits while subroutines on this ice are resolving" (Attini,
+   * R-141: "Threat N -> The Runner cannot spend credits while subroutines on this ice are resolving" (Attini,
    * threat 3; 1.17.1a, 9.3.6f: active only at threat N or more). Its nested costs ("unless the Runner pays 2") then cannot
    * be paid (1.16.11, 1.2.2: "cannot" wins), from the pool, the fund or a card's credits alike.
    */
@@ -105,7 +110,7 @@ export interface HoldFacts {
    * An agenda in the Corp's score area: "When this turn ends, derez `count` pieces of ice protecting that server", the
    * server it was used on this turn kept by the engine in the turn flag `${flag}:${instance id}` (its position in the
    * server list, plus 1) (Lightning Laboratory). With `count` or fewer rezzed there, all of them are derezzed; with
-   * more, the Corp picks `count`, and the walk asks each pick (follow-up 4, ruling 8 (a)).
+   * more, the Corp picks `count`, and the walk asks each pick (a server holds only if it holds for every pick).
    */
   turnEndDerez?: { count: number; flag: string };
   /** A Runner card: each hosted counter of this kind pays `credits`, no click, during the Runner's turn (Coalescence; 9.5.1). */
@@ -143,7 +148,7 @@ export interface TollFacts {
 }
 
 /**
- * R-A A-move: the condition vocabulary of the Runner's run model (specs/r-a.md; a-move/step1-table.md and its ruling).
+ * The condition vocabulary of the Runner's run model.
  * Facts only, as the card's text states them: a number, a flag, a named kind; no worth, no function (a credit or click
  * count is what the text charges). Every price stays in the code that reads the field: runs.ts and runnerAI.ts, and,
  * through breakPlans, runBypasses, bypassesAhead, iceCost and isTrap, the Corp too.
@@ -174,11 +179,17 @@ export interface BreakerFacts {
 /** A run whose first encountered ice is bypassed for `clicks` (S-Dobrado's run, Alarm Clock's), `option` the RunOptions
  * flag that turns it on (one entry each); `next`: while `when` holds, the second ice for `clicks` more (S-Dobrado). */
 export interface FirstIceBypass { option: 'bypassFirst' | 'alarmClock'; clicks: number; next?: { when: BoardWhen; clicks: number } }
-/** Facts the Runner's run model reads (R-A A-move). */
+/** Facts the Runner's run model reads. */
 export interface RunFacts {
   breaker?: BreakerFacts;
   bypass?: Bypass[]; // in order: the first whose `when` and cost apply is the card's use (Malandragem's two modes)
   firstIce?: FirstIceBypass;
+  /**
+   * R-232: a hosted counter of `kind` lowers the encountered ice by `strength` for the encounter (Leech: "Hosted
+   * virus counter: The ice you are encountering gets -1 strength for the remainder of this encounter"; the trigger cost is
+   * the counter, 1.16.9, used in the encounter's paid ability window, 6.9.3b). Read by breakPlans under PlanView.lowers.
+   */
+  lowerPerCounter?: { kind: 'virus'; strength: number };
   trojan?: { second: 'adds' | 'idle' }; // a trojan: what a second copy on its host does (counterValues.ts trojanHostWorth, input 2)
   faceupAgendaAccess?: { meatDamage: number; tags: number }; // identity: accessing a faceup installed agenda (BANGUN)
   /** What the Runner suffers when it trashes this card: `tags` while the board meets `when` and, with `rezzed`, the card is
@@ -186,11 +197,26 @@ export interface RunFacts {
   trashedByRunner?: { tags: number; when?: BoardWhen; rezzed?: true };
   hostileNotTrap?: true; // an ambush/hostile asset that does nothing accessed or left (Idiosyncresis; isTrap)
   playsAfterSuccessfulRuns?: string[]; // an event playable only after successful runs on these this turn (Chain Reaction)
+  /** R-211: the run this card makes is redirected at the approach (RedirectFacts). */
+  redirect?: RedirectFacts;
 }
 
 /**
- * Everything the AI knows about one card's worth, in one place (2026-11-03,
- * from Gemini's CardFacts review). What a card does stays in its engine
+ * R-211: "When you would approach `at` (after passing all ice), instead change the attacked server to one of `to`
+ * and approach that server" (rules 6.1.2b and d: the attacked server changes directly, the timing step does not; 6.9.4g:
+ * the new server's approach conditions are met; 9.9, a replacement). `forced`: no choice (Maintenance Access); else the
+ * Runner may stay or pay `stealth` credits from stealth cards for one of `to` (Baker). The Corp has no choice in either. Its
+ * reader is the walk's redirect node (walk/traversal.ts arrive), through RunOptions.redirect (runEventOptions).
+ */
+export interface RedirectFacts {
+  at: string;
+  to: string[];
+  forced: boolean;
+  stealth?: number;
+}
+
+/**
+ * Everything the AI knows about one card's worth, in one place. What a card does stays in its engine
  * script; this is only how the AI prices it. Every part is optional.
  */
 export interface CardAI {
@@ -210,18 +236,15 @@ export interface CardAI {
   run?: (state?: GameState) => RunOptions;
   /** One counter on it, by type (counterValues.ts COUNTER_WORTH). */
   counters?: Partial<Record<CounterType, CounterWorth>>;
-  /** One counter on it worked out from what it turns into, while plan.counterFormulas is on. */
+  /** One counter on it worked out from what it turns into. */
   counterFormulas?: Partial<Record<CounterType, CounterWorth>>;
-  /** Corp card faceup in Archives that plays again from there: its worth waiting there (read by archivedWorth; its evaluate reader went with plan.oneCurrency in audit Step 3). */
+  /** Corp card faceup in Archives that plays again from there: its worth waiting there (read by archivedWorth). */
   archived?: (state: GameState) => number;
-  /** Corp operation that buys clicks or advancements to finish an agenda this turn: plan.finishSetup ranks it, and corpAI
-   * operationBonus adds no bonus of its own (tuning pass 1, the old plan.oneSetupRule). */
-  setup?: true;
   /** Rezzed ice that gains subroutines when the Runner encounters it, by the state now (Starlit Knight): the ones it
    * would gain on the next encounter this run, after its other subroutines, or none if it already has them. Run
    * planning reads them through runs.ts plannedSubroutines, so a run is priced against the ice as it will be met. */
   gainsOnEncounter?: (state: GameState, ice: CardInstance) => Subroutine[];
-  /** Corp card whose damage can't all land on the Corp's own turn (plan.corpTurnDamageOwn, effectValues.ts damageThreat):
+  /** Corp card whose damage can't all land on the Corp's own turn (effectValues.ts damageThreat):
    * the most it can deal there, by the state now. Unset: what its text says (on access, during a run, if tagged: 0). */
   corpTurnDamage?: number | ((state: GameState) => number);
   /** Runner rig card that may spend one of its counters, when the Runner breaches `server`, to access 1 more card
@@ -237,9 +260,9 @@ export interface CardAI {
    * Counted scoring reads it as the Corp's next-turn income (countedScore.ts knownIncome) and as the Runner's turn-start
    * money (runnerBudget). */
   turnIncome?: { credits: number; hosted?: true };
-  /** What it does at the points of the Runner's turn the hold count walks (HoldFacts; Stage D item 1). */
+  /** What it does at the points of the Runner's turn the hold count walks (HoldFacts). */
   holdFacts?: HoldFacts;
-  /** What it does on a run, as the Runner's run model reads it (RunFacts; R-A A-move). */
+  /** What it does on a run, as the Runner's run model reads it (RunFacts). */
   runFacts?: RunFacts;
   /** Runner card that pays off an Archives run, or turns one into a run on something else (Maintenance Access, Baker):
    * the Corp ices and rezzes Archives only against these, or with an agenda there (rezModel.ts archivesWantsIce). */
@@ -282,24 +305,24 @@ export interface CardAI {
   /** Programs hosted on this card install without a click (Madani): runnerRigValue prices them with the click kept (V-B B6). */
   freeInstallHosted?: true;
   /** Its hosted Runner cards are played or installed from it later, as from the grip (Bling, Madani): addRigCard counts each at
-   * its held worth; another host's are worth nothing there, its entry prices them (Read-Write Share; R-C1 CP2 O, rev 1b). */
+   * its held worth; another host's are worth nothing there, its entry prices them (Read-Write Share). */
   playsHosted?: true;
-  /** An identity that clears tags: `tags` tags' worth with it, `turnLoss` a Corp turn's loss; tagsWorth takes the lower (V-B B6). */
+  /** An identity that clears tags: `tags` tags' worth with it, `turnLoss` a Corp turn's loss; tagsWorth takes the lower. */
   tagClear?: (state: GameState, tags: number, turnLoss: number) => number;
   /** What the Corp does with this card against a Runner holding tags (TagUse; F119). Every Corp card that uses, needs or
    * spends the Runner's tags has one; the tag clock (evaluate.ts tagLoss) reads only this, never the ifTagged flag. */
   tagUse?: TagUse;
-  /** A Corp card that can stop a run at its approach (StopperFacts; untangle U8): its cost and effect, read by corp/rez.ts runStopper. */
+  /** A Corp card that can stop a run at its approach (StopperFacts): its cost and effect, read by corp/rez.ts runStopper. */
   stopper?: StopperFacts;
 }
 
 /**
- * Untangle U8: a Corp card whose paid ability can stop a run in the approach window (6.9.4e; Anoetic Void's at the
+ * A Corp card whose paid ability can stop a run in the approach window (6.9.4e; Anoetic Void's at the
  * approach, 6.9.4g). Facts only, as the card's text states them: no worth, no function, and never a gate (legality is
  * the engine's `canUse`). The Corp's run stoppers (corp/rez.ts runStopper) read `cost` and `effect` through one policy
  * keyed by the cost; a new stopper in a new set adds an entry here, not a branch there (RULE-SET-RUN-STOPPERS). The
- * cost is what a later stop/let-in compare must price (tracker F171); the Runner's walk does not read Corp stoppers
- * yet (V4's `corpMay`), and this entry is where that reading would come from.
+ * cost is what a later stop/let-in compare must price (tracker F171). The Runner's walk reads the `endRun` ones
+ * (walk/stoppers.ts serverStoppers, gathered by runner/walkView.ts) as the Corp's choice at the server.
  */
 export interface StopperFacts {
   cost: StopperCost;
@@ -323,10 +346,10 @@ export type StopperEffect =
   | { kind: 'protectedTitles' }; // the Runner cannot steal or trash copies of a revealed card this run (Perfect Recall)
 
 /** F119: one effect of a tag use (TagUse.does, TagUse.without). Facts only, never a price: each kind is priced by its
- * owner where it is read. Today's readers (F119-S, a translation at today's prices): `trashRig` in Retribution's hand
+ * owner where it is read. Today's readers (F119, a translation at today's prices): `trashRig` in Retribution's hand
  * plan (cardPlans.ts, trashedCardCost); `damage` in Mindscaping's and Orbital Superiority's corpTurnDamage; `runnerCredits`
  * and `corpCredits` in Bigger Picture's hand plan; `freeRez` in freeRez.ts pendingFreeRezzes. The other kinds are stated
- * for the balance steps (brief f119-punisher-field rev 1, the owners table) and read by nothing yet. */
+ * for the balance steps and read by nothing yet. */
 export interface TagUseEffect {
   trashRig?: 1; // trash 1 installed Runner card (Retribution): trashedCardCost
   damage?: number; // damage dealt, meat or net (damageWorth does not tell them apart)
@@ -362,7 +385,7 @@ export interface TagUse {
   does: (state: GameState, n: number) => TagUseEffect;
   /** the card's best use with no tag, if it has one; several modes: a reader takes the best (Predictive Planogram) */
   without?: (state: GameState) => TagUseEffect | TagUseEffect[];
-  /** F119-S, the translation (Corp coordinator ruling, 2026-11-27): false records that today's tag clock does not count
+  /** F119: false records that today's tag clock does not count
    * this card (the ifTagged flag's set did not hold it: Mindscaping, Greasing the Palm, Oracle Thinktank), so play stays
    * identical; the first balance step decides it. Unset: the clock counts the card (a new set's entry counts by default). */
   clock?: false;

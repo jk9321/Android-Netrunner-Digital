@@ -6,13 +6,11 @@ import { PAYOUT_RISK } from '../payoutRisk';
 import { counterWorth, PAID_OUT, paidOneATurn, paidOut, trojanHostWorth } from '../counterValues';
 import { cardRate, CLICK, payoutClick, payoutSlide, RATES } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
-import { bestBreakPlan, planCost, RunnerMemory, serverValue } from '../runs';
-import { iceStop } from '../iceValues';
-import { tuning } from '../synergy';
+import { bestBreakPlan, planCost, RunnerMemory, runFire } from '../runs';
 import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, runSuccess, VIRUS_WAIT, virusWait } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
-import { plan, pricing } from '../pricing';
+import { pricing } from '../pricing';
 import { runnerPorts } from '../runnerPorts';
 import { corpKnowsRd } from '../oracle';
 
@@ -23,7 +21,7 @@ import { corpKnowsRd } from '../oracle';
 
 /** Red Team: 3 credits per successful click-run, the click shared with the access it also gets. */
 function redTeamCredit(state: GameState): number {
-  // A successful central run takes 3; a failed one waits for the next (plan.runOpenness: as open as HQ and R&D are)
+  // A successful central run takes 3; a failed one waits for the next (as open as HQ and R&D are)
   const success = Math.max(runSuccess(state, 'hq'), runSuccess(state, 'rd'));
   return success * (1 - CLICK / 3 / 2) + (1 - success) * PAYOUT_RISK.clickWait * (1 - CLICK / 6);
 }
@@ -46,36 +44,25 @@ function leechVirus(state: GameState): number {
   return PAYOUT_RISK.clickWait * (perStrength.length ? Math.min(2, Math.min(...perStrength)) : 0.5);
 }
 
-// The cards the deciding Corp cannot know: those in R&D at the decision's root (V-B B6 review M1b); the rest it knows.
+// The cards the deciding Corp cannot know: those in R&D at the decision's root; the rest it knows.
 const rootRd = new WeakMap<GameState, Set<string>>();
 const rdIdsAt = (root: GameState) => rootRd.get(root) ?? rootRd.set(root, new Set(root.corp.rd.map(c => c.instanceId))).get(root)!;
 /**
- * Tāo Salonga: the swap of 2 installed ice that most lowers what the
- * Runner pays to get into servers, weighted by what each server is worth
- * running (the same values its run choices use: an agenda remote, then HQ
- * and R&D). None if no swap saves at least about a credit on a key server.
+ * Tāo Salonga: the swap of 2 installed ice (on two servers) that most raises what the Runner's runs on those two servers
+ * are worth, read from reader 1's line (runnerPorts.runWorth, the walk: the server's reach and its breach together),
+ * asked as a run on a fresh turn (the Runner's clicks for a turn, no run under way: the swap is for later runs). Each
+ * server's worth is at least 0 (R-206: the Runner need not run it), so a trap server made harder is no gain and a
+ * server the walk cannot get into counts 0 until a swap opens it. None if no swap gains at least 2. Rare (Tāo's own
+ * trigger), so no bound.
  */
 export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
+  runFire('tao'); // the lockstep's fire: a decision that read the swap
   const servers = Object.values(state.corp.servers).filter(s => s.ice.length > 0);
-  const floor = plan().runnerDebts.taoFloor ? 0.3 : -Infinity; // a learned-round debt (L-48; off: no floor)
-  const weight = new Map(servers.map(s => [s.id, Math.max(floor, serverValue(state, s.id, 0, memory, tuning.wary))]));
   const placed = servers.flatMap(s => s.ice.map(ice => ({ ice, server: s.id })));
-  return taoWalkSwap(state, placed, weight, memory);
-}
-
-/**
- * R-C1 W2 reader 6: the swap read from reader 1's line (runnerPorts.entryCost), what the Runner pays to get into each of
- * the two servers before and after the swap, weighted as above; asked as a run on a fresh turn (the Runner's clicks for
- * a turn, no run under way: the swap is for later runs). Rare (Tāo's own trigger), so no bound. Untangle U1c commit 2:
- * the fenced path's fallback (each ice's own iceCost) is gone with it.
- */
-function taoWalkSwap(state: GameState, placed: { ice: CardInstance; server: string }[], weight: Map<string, number>, memory?: RunnerMemory): string[] {
-  const fresh = (s: GameState): GameState => ({ ...s, activeRun: null, pendingPrompts: [], runner: { ...s.runner, clicks: Math.max(s.runner.clicks, s.runner.maxClicks) } });
-  const options = { memory, wary: tuning.wary };
-  const stop = iceStop(state);
-  const board = fresh(state);
-  const before = new Map<string, number>();
-  for (const id of weight.keys()) before.set(id, runnerPorts.entryCost(board, id, options, stop));
+  const board: GameState = { ...state, activeRun: null, pendingPrompts: [], runner: { ...state.runner, clicks: Math.max(state.runner.clicks, state.runner.maxClicks) } };
+  const options = { memory };
+  const worth = (s: GameState, id: string) => Math.max(0, runnerPorts.runWorth(s, id, options));
+  const before = new Map(servers.map(s => [s.id, worth(board, s.id)]));
   let best: { ids: string[]; gain: number } | null = null;
   for (let i = 0; i < placed.length; i++) {
     for (let j = i + 1; j < placed.length; j++) {
@@ -86,7 +73,7 @@ function taoWalkSwap(state: GameState, placed: { ice: CardInstance; server: stri
       const sv = board.corp.servers;
       const swapped: GameState = { ...board, corp: { ...board.corp, servers: { ...sv, [a.server]: { ...sv[a.server], ice: swap(sv[a.server].ice) }, [b.server]: { ...sv[b.server], ice: swap(sv[b.server].ice) } } } };
       let gain = 0;
-      for (const id of [a.server, b.server]) gain += weight.get(id)! * (before.get(id)! - runnerPorts.entryCost(swapped, id, options, stop));
+      for (const id of [a.server, b.server]) gain += worth(swapped, id) - before.get(id)!;
       if (!best || gain > best.gain) best = { ids: [a.ice.instanceId, b.ice.instanceId], gain };
     }
   }
@@ -113,7 +100,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30004': {
     synergy: { gives: { virus: 1, breakers: 0.5 } },
     // "When your turn begins, place 1 virus counter on this program" (rule 5.7.1); "Hosted virus counter: Break 1 subroutine on host ice."
-    // breaksHostSubroutine is read by both sides (R-A A-move): the walk, and the Runner's botulusBreaks (runs.ts, its ice prices)
+    // breaksHostSubroutine is read by both sides: the walk, and the Runner's botulusBreaks (runs.ts, its ice prices)
     holdFacts: { runnerTurnStart: { counters: { kind: 'virus', n: 1 } }, breaksHostSubroutine: { counter: 'virus' } },
     // A second Botulus on the same host adds its own counters (counterValues.ts trojanHostWorth: worth while the host's subroutines take them)
     runFacts: { trojan: { second: 'adds' } },
@@ -133,13 +120,12 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     synergy: { gives: { virus: 1, econ: 1 } },
     value: { rig: 1 },
     // A virus counter a turn (2 credits each when cashed), banked until cashed within about 4 turns, and lost to a purge.
-    // plan.fermenterBank (Jeff, 2026-11-05, his Corp game 1: the Runner clicked for credits on 0 credits beside 15
-    // banked counters): a purge takes the whole bank, so each turn held risks 8% of it against the 1 counter it adds;
+    // A purge takes the whole bank, so each turn held risks 8% of it against the 1 counter it adds;
     // past 12 counters holding on gains nothing
     runner: (state, code, card) =>
       perTurn(state, counterWorthOf(state, code, 'virus'), 'runner', 0, 4, virusWait()) *
       (card ? Math.max(0, 1 - 0.08 * counters(card, 'virus')) : 1),
-    // 2 credits each, for a click and the card (cashed at about 4). plan.fermenterBank: the credits as the Runner's
+    // 2 credits each, for a click and the card (cashed at about 4). The credits as the Runner's
     // credit slide prices them (flat, a bank of 10 outweighed 20 credits to a broke Runner), the whole bank on one
     // stretch of the slide (each Fermenter priced as the first credits counted every bank at the broke end), the
     // click shared by the counters on this card, and 2% off each for every counter banked: a purge takes the lot,
@@ -161,6 +147,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       return virusWait() * perTurn(state, PACE.runs * centralSuccess(state) * counterWorthOf(state, code, 'virus'), 'runner', 0, Infinity, 1, lock());
     },
     counters: { virus: () => 0.9 }, // -1 strength on an encounter, about a credit of boosting
+    runFacts: { lowerPerCounter: { kind: 'virus', strength: 1 } },
     counterFormulas: { virus: leechVirus },
   },
   // Cookbook
@@ -176,8 +163,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Zahya
   '30010': {
     synergy: { gives: { econ: 0.5 }, wants: { hq: 1.5, rd: 1.5 } },
-    // R-C1 CP2 O (A1): the gain is the prompt chain's (prompts.ts scoredAnswer). The old wait (a 1-credit gain held while 2
-    // clicks were left) lost the credit in 14 of 17 waiting turns traced (net -13 credits: o-overrides/step1-trace.md)
+    // The gain is the prompt chain's (prompts.ts scoredAnswer)
   },
   // Mutual Favor
   '30011': { synergy: { gives: { breakers: 1 }, wants: { runs: 0.5 }, when: ['successfulRun'] } },
@@ -237,17 +223,18 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     counters: { credit: () => 0.7 }, // 3 per successful click-run on a central not yet run this turn
     counterFormulas: { credit: redTeamCredit },
     run: (state?: GameState): RunOptions => {
-      // Red Team: if successful, take 3 credits from it (they leave its hosted credits, which count on the board)
+      // Red Team: if successful, take 3 credits from it. They leave its hosted credits (successFrom), which
+      // the walk prices at the card's counterWorth and the success end board takes off the card
       const team = state?.runner.rig.resources.find(c => c.cardCode === '30018');
       const take = team ? Math.min(3, team.tokens.credit ?? 0) : 3;
-      return state ? { successCredits: take, successBonus: -take * counterWorthOf(state, '30018', 'credit') } : { successBonus: 1 };
+      return state ? { successCredits: take, ...(team ? { successFrom: team.instanceId } : {}) } : { successBonus: 1 };
     },
   },
   // Tāo Salonga
   '30019': {
     synergy: { when: ['onScore'] },
     // Deck-aware AI: moves the hardest ice off the servers worth attacking (taoSwap; prompts.ts before B3 commit 1)
-    promptAnswer: ({ state, side, prompt, memory, synergy }) => (synergy && side === 'runner' && prompt.kind === 'effect_cards' ? { kind: 'effect_cards', cardInstanceIds: taoSwap(state, memory) } : undefined),
+    promptAnswer: ({ state, side, prompt, memory }) => (side === 'runner' && prompt.kind === 'effect_cards' ? { kind: 'effect_cards', cardInstanceIds: taoSwap(state, memory) } : undefined),
   },
   // Creative Commission
   '30020': { synergy: { gives: { econ: 1 } } },
@@ -257,7 +244,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30022': {
     synergy: { gives: { install: 1 }, wants: { breakers: 0.5 } },
     value: { rig: 2.5 },
-    // +1 MU; first program each turn 1 credit cheaper: a credit for each program still to install, over the turns left (Jeff, 2026-10-30: early it saves a ton)
+    // +1 MU; first program each turn 1 credit cheaper: a credit for each program still to install, over the turns left (Jeff's rule: early it saves a ton)
     runner: state => {
       const programs = [...state.runner.grip, ...state.runner.stack].filter(c => cardDef(c).type_code === 'program').length;
       return muWorth(state) + 0.6 * perTurn(state, 1, 'runner', 0, programs);
@@ -300,13 +287,12 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30027': {
     clickMoney: { clicks: 1, credits: 3, hosted: 'cap', once: true }, // once per turn, [click]: take 3 of the 9 loaded,
     synergy: { gives: { econ: 1.5 } },
-    value: { rig: 1.5 },
-    profile: { load: 9, pay: 3, every: 'click', perTurn: 1 }, // Once per turn
+    profile: { load: 9, pay: 3, every: 'click', perTurn: 1 }, // Once per turn; priced by its payouts (runnerCardValue)
   },
   // Jailbreak
   '30028': {
     synergy: { gives: { runs: 1, hq: 1, rd: 1, draw: 0.5 } },
-    // Jailbreak: "If successful, draw 1 card and ... access 1 additional card" (the draw priced by runnerAI.ts scoreMain only)
+    // Jailbreak: "If successful, draw 1 card and ... access 1 additional card" (the draw a success rider: walkWorth.ts successRiders)
     run: (): RunOptions => {
       return { extraAccesses: 1, successDraws: 1 };
     },
@@ -381,7 +367,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       return { keep: remote, upgrade: [remote, central] };
     },
     // "Whenever the Runner approaches this server, end the run unless they either spend [click][click] or pay 5[credit]."
-    // (6.9.4g): the toll the walk and the Runner's toll readers read (R-C1 W0b, R-10d)
+    // (6.9.4g): the toll the walk and the Runner's toll readers read (R-10d)
     holdFacts: { approach: { toll: { endRun: true }, unless: { clicks: 2, credits: 5 } } },
   },
   // Jinteki: Restoring Humanity
@@ -390,7 +376,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30044': { synergy: { gives: { discard: 1 }, when: ['onScore'] } },
   // Urtica Cipher
   '30045': {
-    // plan.corpTurnDamageOwn: its damage lands on access, in the Runner's runs only (rules 7.1.3, 7.2.1)
+    // Its damage lands on access, in the Runner's runs only (rules 7.1.3, 7.2.1)
     corpTurnDamage: 0,
     synergy: { gives: { damage: 1.5 }, wants: { advance: 1 } },
     value: { keep: 2 }, // A trap, worth keeping for trap decks
@@ -443,13 +429,13 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       const keep = 2 * card + 0.5 - cost;
       return { keep, econ: keep };
     },
-    // plan.spentSpinDoctor (bug report #5, Jeff 2026-11-02): rezzed, its 2 cards are drawn (in HQ, priced there); all it
+    // Rezzed, its 2 cards are drawn (in HQ, priced there); all it
     // can still do is shuffle up to 2 Archives cards back into R&D: a faceup card a slightly better R&D, a facedown one
     // maybe an agenda the Runner would steal from Archives. With Archives empty it is worth next to nothing. The Corp
     // knows its own Archives cards (an agenda by its points), except one drawn and discarded in a look-ahead: by the odds;
-    // and, as every asset since V-B B3, the option at one turn's measured risk where it sits (assetRisk)
+    // and, as every asset, the option at one turn's measured risk where it sits (assetRisk)
     spent: (state, viewer, spin) => {
-      // untangle U5 V1 (M5): by the viewer's own pool (the Corp's: its R&D, where a look-ahead discard came from)
+      // By the viewer's own pool (the Corp's: its R&D, where a look-ahead discard came from)
       const { agenda, agendaPoints } = hiddenCardOdds(state, viewer);
       const { faceUp, faceDown } = state.corp.archives;
       const root = pricing().anchor?.root, unseen = root && !corpKnowsRd() ? rdIdsAt(root) : undefined;
@@ -467,7 +453,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30054': {
     synergy: { gives: { ice: 1, tags: 1, denial: 0.5 } },
     // "When the Runner encounters this ice, end the run unless the Runner takes 1 tag" (6.9.3a)
-    // Read by both sides (R-A A-move): the walk, and the Runner's plainIcePrice (it takes the tag)
+    // Read by both sides: the walk, and the Runner's plainIcePrice (it takes the tag)
     holdFacts: { encounter: { toll: { endRun: true }, unless: { tags: 1 } } },
   },
   // Ping
@@ -542,7 +528,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30067': { synergy: { gives: { econ: 1 }, when: ['onScore'] }, scoreCredits: 7 },
   // Orbital Superiority
   '30068': {
-    // plan.corpTurnDamageOwn: 4 meat only if the Runner is tagged (F119: read from its tag use)
+    // 4 meat only if the Runner is tagged (F119: read from its tag use)
     corpTurnDamage: state => (state.runner.tags >= ORBITAL_USE.needs ? (ORBITAL_USE.does(state, state.runner.tags).damage ?? 0) : 0),
     synergy: { gives: { tags: 1, damage: 1 }, wants: { tags: 1 }, when: ['ifTagged', 'onScore'] },
     tagUse: ORBITAL_USE,

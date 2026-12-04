@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { GameState, cardDef } from '../src/core';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
-import { tuning } from '../src/ai/synergy';
 import { inDecision } from './helpers/pricing';
 
 /**
@@ -16,7 +15,7 @@ import { inDecision } from './helpers/pricing';
 const position = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/vrcation-sure-gamble.json', import.meta.url), 'utf8'));
 // The scores of the main actions by what they play (a card's title, or the action type for the rest)
 const scores = (s: GameState) => {
-  const rk = inDecision(s, 'runner', () => new HeuristicRunnerAI({ synergy: true, planner: false }).rankMainActions(s));
+  const rk = inDecision(s, 'runner', () => new HeuristicRunnerAI({ planner: false }).rankMainActions(s));
   const out = new Map<string, number>();
   for (const r of rk) {
     const a = r.action as { type: string; cardInstanceId?: string; targetServerId?: string };
@@ -27,24 +26,11 @@ const scores = (s: GameState) => {
   return out;
 };
 
-describe('board ice priced against a grip no bigger than the hand size (plan.iceGripCap)', () => {
-  // On by default since tuning pass 1: the old-way test switches it off
-  afterEach(() => { tuning.plan.iceGripCap = true; });
-
+describe('board ice priced against a grip no bigger than the hand size (the grip cap, plan.iceGripCap until 2026-12-03)', () => {
   // Compared card to card, not as the top action: the run on remote-2 (below) can rank first in this position
   it('plays Sure Gamble before VRcation, and above a click for a credit', () => {
     const sc = scores(position());
     expect(sc.get('Sure Gamble')!).toBeGreaterThan(sc.get('VRcation')!);
     expect(sc.get('Sure Gamble')!).toBeGreaterThan(sc.get('GAIN_CREDIT')!);
-  });
-
-  // Since the run choice reads the draw-back (RM-DRAWBACK-RUN-START) the run on remote-2 ranks first and every card play
-  // pays the click it takes from that run, so the old way no longer puts VRcation first: it closes most of the gap
-  it('the old way, VRcation level with Sure Gamble and far above its capped score', () => {
-    const on = scores({ ...position(), id: 'vrcation-on' });
-    tuning.plan.iceGripCap = false;
-    const off = scores({ ...position(), id: 'vrcation-off' });
-    expect(off.get('VRcation')!).toBeGreaterThan(on.get('VRcation')! + 5);
-    expect(off.get('VRcation')!).toBeGreaterThan(off.get('Sure Gamble')! - 0.5);
   });
 });

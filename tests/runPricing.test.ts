@@ -4,7 +4,6 @@ import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { runEventOptions } from '../src/ai/prompts';
 import { runRestWorth } from '../src/ai/runs';
 import { runRank } from './helpers/pricing';
-import { tuning } from '../src/ai/synergy';
 import { giveCard, installIceForTest, newGame, startRunnerTurn } from './helpers';
 
 /**
@@ -30,17 +29,6 @@ function openHq(credits = 6): GameState {
   return s;
 }
 
-const withPlan = <T>(key: string, on: boolean, f: () => T): T => {
-  const plan = tuning.plan as Record<string, unknown>;
-  const was = plan[key];
-  plan[key] = on;
-  try {
-    return f();
-  } finally {
-    plan[key] = was;
-  }
-};
-
 describe('run pricing', () => {
   // Clean Getaway is left out: with runCreditsSlide off (Jeff, 2026-11-05) its 3 net credits are worth less than
   // keeping it for a later run, and holding a run event for a better run is fine (Jeff: "holding a card for later is fine")
@@ -48,17 +36,21 @@ describe('run pricing', () => {
     it(`the planner runs HQ with ${name} instead of a plain run (plan.plannerRunEvents)`, () => {
       const s = openHq();
       const id = giveCard(s, 'runner', code);
-      // On the old horizon (plan.measuredTurnsLeft off): on the measured one it may keep the card for a guarded server, which
+      // On a short horizon (the Corp at 4 points: 7 turns left, near the 8 of the old guess at 0 this was written on; the
+      // switch plan.measuredTurnsLeft was folded 2026-12-03): on a long one it may keep the card for a guarded server, which
       // is fine (Jeff: holding a card for later is fine); this checks the planner prices the card's run at all
-      const action = withPlan('measuredTurnsLeft', false, () => new HeuristicRunnerAI({ planner: true }).chooseAction(s));
+      s.corp.score = 4;
+      const action = new HeuristicRunnerAI({ planner: true }).chooseAction(s);
       expect('cardInstanceId' in action && action.cardInstanceId).toBe(id);
     });
   }
 
-  it("Clean Getaway's 6 credits are worth more to a broke Runner than a rich one (plan.runCreditsSlide, off by default)", () => {
+  // R-D Part 5 (R-193, brief rd-part5-payoff.md rev 1 P5): the walk prices the gain on the credit owner's slide from the
+  // success end's pool (EndParts.payoff, creditCost), the switch that put it on payoutSlide deleted
+  it("Clean Getaway's 6 credits are worth more to a broke Runner than a rich one (the owner's slide)", () => {
     const rider = (credits: number) => {
       const s = openHq(credits);
-      return withPlan('runCreditsSlide', true, () => runRank(s, 'hq', runEventOptions(CLEAN_GETAWAY, s)) - runRank(s, 'hq'));
+      return runRank(s, 'hq', runEventOptions(CLEAN_GETAWAY, s)) - runRank(s, 'hq');
     };
     expect(rider(2)).toBeGreaterThan(rider(25));
     expect(rider(2)).toBeGreaterThan(6);

@@ -9,7 +9,8 @@ import { asSide } from '../src/ai/pricing';
 import { answerPrompt, walkStepTerms } from '../src/ai/prompts';
 import { RunnerMemory, iceCreditNeed, iceCreditsAhead, runRestWorth } from '../src/ai/runs';
 import { runWorth } from '../src/ai/runner/read';
-import { runRest } from '../src/ai/runner/inRun';
+import { inRunOptions, runRest } from '../src/ai/runner/inRun';
+import { corpBoardValue } from '../src/ai/evaluate';
 import { runLine } from '../src/ai/runner/runLine';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, startRunnerTurn } from './helpers';
 
@@ -247,7 +248,7 @@ function replayTo(path: string, stop: (s: GameState, move: GameAction, i: number
   throw new Error(`${path}: the stop was not reached`);
 }
 const runnerAnswer = (s: GameState, memory?: RunnerMemory): string | undefined => {
-  const a = R(() => answerPrompt(s, 'runner', memory, false));
+  const a = R(() => answerPrompt(s, 'runner', memory));
   return a?.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : undefined;
 };
 
@@ -357,7 +358,7 @@ describe('R-14j, the O2 red team boards (guards: right on 0b9d44a)', () => {
     const priced = getLegalActions(next, 'runner').filter(x => x.type === 'RESOLVE_PROMPT').map(x => {
       const m = executeAction(structuredClone(next), x);
       const step = R(() => walkStepTerms(next, m));
-      return { id: x.type === 'RESOLVE_PROMPT' && x.choice.kind === 'effect_choice' ? x.choice.optionId : '?', v: step.terms + (R(() => runRest(m, runner.memory, false, step.lost)) ?? 0) };
+      return { id: x.type === 'RESOLVE_PROMPT' && x.choice.kind === 'effect_choice' ? x.choice.optionId : '?', v: step.terms + (R(() => runRest(m, runner.memory, step.lost)) ?? 0) };
     });
     expect(priced.sort((x, y) => y.v - x.v)[0].id).toBe('3');
   });
@@ -390,16 +391,34 @@ describe('R-14j, Gemini\'s two runRestWorth boards', () => {
     expect(s.activeRun!.encounter!.boosts).toEqual({});
   });
 
-  // R-C1 W2: re-pointed from runRestWorth to its successor, reader 3's run term (runner/inRun.ts runRest), board and
-  // expectation unchanged
-  // Untangle U5 V1-1: the Hub here is marked (runnerKnows) and is now read as known with no memory map, as play reads it
-  // (the Runner AI's map holds every marked root card): the boost then moves the known card's trash price. it.fails until
-  // tracker R-194 is fixed (on beta 6f14c42 the same board with the map passed reads 7.23 against 4.13)
-  it.fails('board 1: a boost bought for the outer encounter does not change the worth of the rest of the run', () => {
+  // R-D 2c c4 (tracker R-194 closed): the walk is right; the old pin's premise was wrong. A boost already bought makes the
+  // CURRENT encounter cheaper (the same pool reads more), so "the rest of the run is worth the same" does not hold. What
+  // holds (rules: Cleaver's "+1 strength" lasts the encounter): (a) the boost does not carry to the inner Palisade, and (b)
+  // buying it is priced once: "boost now" (2 credits off the pool, the boost on the encounter) and "don't" score equal on
+  // the board and the rest of the run together, both ending the run at the same pool (red team M5).
+  it('board 1 (a): the inner Palisade costs the same with and without the outer boost, the outer step 2 less', () => {
     const { s, cleaver } = palisades();
     const boosted = structuredClone(s);
     boosted.activeRun!.encounter!.boosts = { [cleaver]: 1 };
-    expect(R(() => runRest(boosted, undefined, false))).toBeCloseTo(R(() => runRest(s, undefined, false)!), 6);
+    const pool = (b: GameState) => R(() => { const a = runLine(b, 'remote-9', inRunOptions(b, undefined), { line: true }); return (a.end as { pool: number }).pool; });
+    expect(pool(boosted) - pool(s)).toBe(2);
+    const after = structuredClone(boosted);
+    after.runner.credits -= 2;
+    expect(pool(after)).toBe(pool(s));
+  });
+
+  // (b) Buying it is priced once, by the in-run answer's board, and the Corp's board does not read the encounter's boost.
+  // On beta 84e894d2 (r-d/2c/r194-board-rest.txt) evaluate at 8 credits read 17.58 without the boost and 21.14 with it: the
+  // ice's standing worth read the in-run footing (red team S4). With R-D 2c c1 the standing worth reads the Runner's next
+  // turn (no run): corpBoardValue is 3.41 both ways (r194-board-rest-c1.txt). Left, each a named row, not this pin: the
+  // hand's worth reads the boost (handAndClicks 14.26 against 13.82), and the rest's money slide against evaluate's credit
+  // slide for the 2 credits (2.69 against 2.54).
+  it('board 1 (b): the encounter\'s boost moves the rest of the run, not the Corp\'s board', () => {
+    const { s, cleaver } = palisades();
+    const boosted = structuredClone(s);
+    boosted.activeRun!.encounter!.boosts = { [cleaver]: 1 };
+    expect(R(() => corpBoardValue(boosted, 'runner'))).toBeCloseTo(R(() => corpBoardValue(s, 'runner')), 6);
+    expect(R(() => runRest(boosted, undefined)!)).toBeGreaterThan(R(() => runRest(s, undefined)!));
   });
 
   // Board 2: Tithe outer, Palisade inner (strength 4), a faceup Superconducting Hub in the root, Curupira (strength 1;
@@ -432,11 +451,11 @@ describe('R-14j, Gemini\'s two runRestWorth boards', () => {
   // net damage still to resolve in this encounter (runRestWorth left the encounter under way out), so "worth 0" reads
   // "worth no more than 0": no access is priced in (board unchanged; deviation listed in the hand-off)
   it('board 2: with no counters and 0 credits the rest of the run is worth no more than 0', () => {
-    expect(R(() => runRest(titheCurupira(0), undefined, false))).toBeLessThanOrEqual(0);
+    expect(R(() => runRest(titheCurupira(0), undefined))).toBeLessThanOrEqual(0);
   });
 
   it('board 2 twin: with 3 counters the bypass gets in and the rest of the run is worth more than 0', () => {
-    expect(R(() => runRest(titheCurupira(3), undefined, false))).toBeGreaterThan(0);
+    expect(R(() => runRest(titheCurupira(3), undefined))).toBeGreaterThan(0);
     expect(R(() => runRestWorth(titheCurupira(3)))).toBeGreaterThan(0);
   });
 });

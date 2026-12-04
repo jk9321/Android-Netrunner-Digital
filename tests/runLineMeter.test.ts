@@ -16,7 +16,7 @@ import { inDecision } from './helpers/pricing';
 
 const PALISADE = '30072';
 
-const honest = <T>(s: GameState, f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('runner', () => inDecision(s, 'runner', f)));
+const honest = <T>(s: GameState, f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', () => inDecision(s, 'runner', f)));
 
 /** One lined ask on `server` with the frame checks `on`: the meter's move and the answer. */
 function measure(s: GameState, server: string, on: boolean) {

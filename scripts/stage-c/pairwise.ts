@@ -37,7 +37,7 @@ import { asSide, plan } from '../../src/ai/pricing';
 import { decisionContext } from '../../src/ai/handValues';
 import { moneyPick } from '../../src/ai/incomeLine';
 import { scoreNowPlan } from '../../src/ai/winNow';
-import { moneyOpGain } from '../../src/ai/valueAudit';
+import { moneyOpGain } from '../lib/valueAudit';
 import { isEconAsset } from '../../src/ai/cardValues';
 import { serverHold } from '../../src/ai/corp/hold';
 import { stake } from '../../src/ai/corp/pools';

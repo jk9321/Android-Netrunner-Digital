@@ -50,7 +50,7 @@ function portsOf(s: GameState, memory: [string, string][]): prompt.PromptViewPor
   const runner = createAgent('runner', 'normal') as unknown as { memory: Map<string, string>; synergy: boolean };
   const mem = new Map(memory);
   runner.memory = mem;
-  return { view: runnerDecisionView(s, mem), slots: x => runnerUnknownSlots(x, mem), memory: mem, synergy: runner.synergy, answer: x => answerPrompt(x, 'runner', mem, runner.synergy) };
+  return { view: runnerDecisionView(s, mem), slots: x => runnerUnknownSlots(x, mem), memory: mem, answer: x => answerPrompt(x, 'runner', mem) };
 }
 const answerOf = (s: GameState, memory: [string, string][]) => JSON.stringify(prompt.honestPromptAnswer(s, portsOf(s, memory)));
 

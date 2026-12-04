@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PETTY_CASH_REPLAY, iceAdvanceWorth, placedCounterWorth, rezEffectWorth, rezzedWorth } from '../src/ai/effectValues';
+import { PETTY_CASH_REPLAY, iceAdvanceWorth, placedCounterWorth, rezzedWorth } from '../src/ai/effectValues';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { agendaWorth } from '../src/ai/evaluate';
 import { newGame } from './helpers';
@@ -9,12 +9,6 @@ import { GameState, actingSide, cardDef, executeAction } from '../src/core';
 const actingSideIsRunner = (s: GameState) => actingSide(s) === 'runner';
 
 describe('value hacks replaced by the model (Jeff, 2026-10-28; plan.modelHacks)', () => {
-  it('Ping: its rez tag is worth a tag', () => {
-    const s = newGame();
-    expect(rezEffectWorth(createCardInstance(s, '30055'), 3)).toBe(3);
-    expect(rezEffectWorth(createCardInstance(s, '30072'), 3)).toBe(0); // Palisade: nothing on rez
-  });
-
   it('Idiosyncresis and Clearinghouse are worth rezzing only with counters on them', () => {
     const s = newGame();
     const idio = createCardInstance(s, '35061');

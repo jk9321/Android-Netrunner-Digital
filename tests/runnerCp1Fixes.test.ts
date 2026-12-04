@@ -146,7 +146,7 @@ describe('F2, no jack-out once the approach to the server has begun (AI-WALK-JAC
       expect(a.refused).toBeUndefined();
       expect(a.line.some(x => x.kind === 'jack')).toBe(false);
       // The translator has a step for it, so the old prompt chain (runner/core.ts: walkPromptStep ?? ctx.prompt) is not asked
-      const step = inDecision(s, 'runner', () => walkPromptStep(s, undefined, false));
+      const step = inDecision(s, 'runner', () => walkPromptStep(s, undefined));
       expect(step?.type).toBe('RESOLVE_PROMPT');
       // The answer is the line's own toll step (at 8 credits the margin is thin, so which one is the walk's call)
       const toll = a.line.find(x => x.kind === 'toll');
@@ -342,14 +342,20 @@ describe('F5, a run event is asked with the event out of the grip (exploit hunt 
 });
 
 describe('F6, the run\'s riders are read from the run itself (exploit hunt 2; brief Rev 2b)', () => {
-  it('NRDB 200 T8 (the hunt\'s board): Tailgate into HQ at Event Horizon, the walk pays both subroutines and breaches for its 2 accesses', () => {
+  it('NRDB 200 T8 (the hunt\'s board): Tailgate into HQ at Event Horizon, the walk pays both subroutines and breaches for its 2 accesses (the Corp\'s stoppers aside, R-D 2e)', () => {
     const f = JSON.parse(readFileSync('tests/fixtures/cp1-fixes/f-tailgate-enc.json', 'utf8'));
     const s: GameState = f.state;
     const memory = new Map<string, string>(f.memory);
     expect([s.activeRun!.eventCode, s.activeRun!.extraAccesses, s.activeRun!.phase]).toEqual(['36012', 0, 'encounter_ice']);
-    const o = inDecision(s, 'runner', () => inRunOptions(s, memory, true));
+    const o = inDecision(s, 'runner', () => inRunOptions(s, memory));
     expect(o.extraAccesses).toBe(2);
-    const a = inDecision(s, 'runner', () => runLine(s, 'hq', o));
+    // R-D 2e: Event Horizon's own "[trash]: End the run" (36058, a run against this server) is the Corp's choice at the
+    // server now. R-D cp fix E: after its end the Runner runs HQ again as a plain new run (5.2.7f), a run event's run too.
+    // F6's subject (the riders read from the run) is read without the Corp's stoppers
+    const stopped = inDecision(s, 'runner', () => runLine(s, 'hq', o));
+    expect(stopped.end?.stop).toBeDefined();
+    expect([stopped.reaches, stopped.end?.reran]).toEqual([true, true]);
+    const a = inDecision(s, 'runner', () => runLine(s, 'hq', { ...o, noStoppers: true }));
     expect(a.reaches).toBe(true);
     expect(a.line.filter(x => x.kind === 'unless').map(x => x.kind === 'unless' && x.answer)).toEqual(['pay', 'pay']);
   });
@@ -364,7 +370,7 @@ describe('F6, the run\'s riders are read from the run itself (exploit hunt 2; br
     const use = getLegalActions(s, 'runner').find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === b.instanceId)!;
     const at = executeAction(s, use);
     expect([at.activeRun?.server, at.activeRun?.breachInstead, at.activeRun?.extraAccesses, at.activeRun?.isSuccessful]).toEqual(['hq', 'rd', 1, false]);
-    const o = inDecision(at, 'runner', () => inRunOptions(at, undefined, false));
+    const o = inDecision(at, 'runner', () => inRunOptions(at, undefined));
     expect([o.breachAs, o.extraAccesses]).toEqual(['rd', 1]);
   });
 

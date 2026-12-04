@@ -1,12 +1,11 @@
 import type { GameState } from '../core';
 
 /**
- * The one seam where the valuation layer and prompts.ts read Corp owners (Stage B review R8): readers of the owners, not
+ * The one seam where the valuation layer and prompts.ts read Corp owners: readers of the owners, not
  * copies. corpAI.ts fills it once as it loads, so corp/ sits in no import cycle. An unset port throws; no fallback.
- * keep and holdingRezIds: corp/rezMoney.ts. perfectRecallTarget went with Perfect Recall's prompt block (untangle U-M
- * commit 1; corp/rez.ts reads it directly), freeInstallTarget with Synapse Global's (U-M commit 5: the chain answers).
+ * keep and holdingRezIds: corp/rezMoney.ts.
  * runStands: where the Runner stands in a run and the hold owner's verdict from there (corp/hold.ts, its walk key with
- * it); runLoss: what letting the Runner in takes (corp/pools.ts). Both for prompts.ts's run term (Stage D item 1 follow-up 3).
+ * it); runLoss: what letting the Runner in takes (corp/pools.ts). Both for prompts.ts's run term.
  */
 export interface CorpPorts {
   keep(state: GameState): number;

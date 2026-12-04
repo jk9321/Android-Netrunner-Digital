@@ -25,7 +25,7 @@ const archive = (s: GameState, code: string, faceUp = false) => {
   return c.instanceId;
 };
 const picked = (s: GameState) => {
-  const a = answerPrompt(s, 'corp', undefined, true) as { choice: { kind: string; cardInstanceIds: string[] } };
+  const a = answerPrompt(s, 'corp') as { choice: { kind: string; cardInstanceIds: string[] } };
   expect(a.choice.kind).toBe('effect_cards');
   return a.choice.cardInstanceIds;
 };

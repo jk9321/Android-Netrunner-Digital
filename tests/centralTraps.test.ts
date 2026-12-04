@@ -51,7 +51,7 @@ function huntBoard(opts: { bytes?: number; corpCredits?: number; grip?: number; 
   return s;
 }
 
-const value = (s: GameState, server: string, wary = true) => asSide('runner', () => serverValue(s, server, 0, undefined, wary));
+const value = (s: GameState, server: string) => asSide('runner', () => serverValue(s, server, 0));
 const runsServer = (s: GameState, server: string): boolean => {
   const top = (createAgent('runner', 'normal') as unknown as { rankMainActions(s: GameState): { score: number; action: { type: string; targetServerId?: string } }[] }).rankMainActions(s)[0];
   return top.action.type === 'INITIATE_RUN' && top.action.targetServerId === server;
@@ -97,7 +97,7 @@ describe('R-181: HQ and R&D priced with the traps in them (CP2 hunt finding 1)',
   it('Byte! known on top of R&D (a mark; no other trap anywhere): the Runner does not run R&D at grip 2', () => {
     const s = huntBoard({ bytes: 1, top: true });
     s.corp.rdKnownToRunner = [{ id: s.corp.rd[0].instanceId, code: BYTE, lo: 0, hi: 0 }];
-    expect(value(s, 'rd', false)).toBeLessThan(0); // a known card, priced with or without the deck-aware share
+    expect(value(s, 'rd')).toBeLessThan(0); // a known card
     expect(runsServer(s, 'rd')).toBe(false);
   });
 
@@ -106,21 +106,17 @@ describe('R-181: HQ and R&D priced with the traps in them (CP2 hunt finding 1)',
     const unseen = huntBoard({ bytes: 0 });
     unseen.corp.hq[0] = { ...unseen.corp.hq[0], cardCode: BYTE };
     expect(value(unseen, 'hq')).toBeLessThan(value(none, 'hq'));
-    // Seen in HQ: a sure trap, at its share of the hand, with or without the deck-aware share
+    // Seen in HQ: a sure trap, at its share of the hand
     const seen = huntBoard({ bytes: 0 });
     seen.corp.hq[0] = { ...seen.corp.hq[0], cardCode: BYTE };
     revealInHand(seen, 'corp', [seen.corp.hq[0]]);
     const noneSeen = huntBoard({ bytes: 0 });
     revealInHand(noneSeen, 'corp', [noneSeen.corp.hq[0]]);
-    expect(value(seen, 'hq', false)).toBeLessThan(value(noneSeen, 'hq', false));
+    expect(value(seen, 'hq')).toBeLessThan(value(noneSeen, 'hq'));
   });
 
   it('Urtica Cipher in R&D prices nothing there ("while it is installed")', () => {
     expect(value(huntBoard({ code: URTICA, grip: 1 }), 'rd')).toBe(value(huntBoard({ bytes: 0, grip: 1 }), 'rd'));
-  });
-
-  it('without wary (no deck-aware trap share, as the remote) an unseen Byte! is not priced', () => {
-    expect(value(huntBoard(), 'rd', false)).toBe(value(huntBoard({ bytes: 0 }), 'rd', false));
   });
 
   it('hidden information (red team M11): re-dealing the hidden cards between HQ and R&D changes no price', () => {
@@ -160,7 +156,7 @@ describe('R-181 (red team S2): a rezzed root card that hurts on access', () => {
 describe('R-181 (red team M4): the extra-access answers read the access price', () => {
   const ask = (code: string, step: string) => ({ kind: 'effect_choice', source: { cardCode: code, step } }) as unknown as Prompt;
   const answerOf = (code: string, step: string, s: GameState) =>
-    asSide('runner', () => CARDS[code].promptAnswer!({ state: s, side: 'runner', prompt: ask(code, step), synergy: true }));
+    asSide('runner', () => CARDS[code].promptAnswer!({ state: s, side: 'runner', prompt: ask(code, step)}));
 
   it("Mary declines the extra R&D card at the hunt's board and takes it with no trap unseen", () => {
     expect(answerOf(MARY, 'extra', huntBoard())).toEqual({ kind: 'effect_choice', optionId: 'no' });
@@ -203,7 +199,7 @@ describe('R-181 (red team M4): the extra-access answers read the access price', 
     s.corp.hq.splice(1);
     if (cardDef(s.corp.hq[0]).type_code !== 'agenda') s.corp.hq[0] = { ...s.corp.hq[0], cardCode: s.corp.rd.find(c => cardDef(c).type_code === 'agenda')!.cardCode };
     const r = run(s, 'hq');
-    expect(asSide('runner', () => extraAccessWorth(r, 'hq', undefined, true))).toBe(0);
+    expect(asSide('runner', () => extraAccessWorth(r, 'hq'))).toBe(0);
     expect(answerOf(ROTARY, 'breach', r)).toEqual({ kind: 'effect_choice', optionId: 'no' });
   });
 

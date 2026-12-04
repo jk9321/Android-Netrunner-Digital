@@ -34,10 +34,6 @@ export interface SearchOptions {
   candidates: number;
   /** Seed for the guesses (tests); random otherwise. */
   seed?: number;
-  /** Deck-aware nudges and opponent reading, in the AI and in its look-ahead (default on). */
-  synergy?: boolean;
-  /** Log each move's synergy reasons to the console. */
-  debug?: boolean;
   /** Stop thinking once the outcome is clear (default on; off to compare). */
   earlyStop?: boolean;
 }
@@ -91,13 +87,13 @@ export function determinize(state: GameState, side: SideCode, random: Random, me
 
   if (side === 'corp') {
     // The Corp doesn't know the Grip or the order of either deck
-    // plan.keepKnownHand: grip cards the Corp has seen stay as they are
+    // Grip cards the Corp has seen stay as they are
     const known = corpSeenGrip(state, 'threat'); // plan.oracle.grip: the whole grip
     const hidden = [...s.runner.grip.filter(c => !known.has(c.instanceId)), ...s.runner.stack];
     assign(hidden, shuffle(hidden.map(c => c.cardCode), random));
     // plan.oracle.rd: the Corp knows its R&D order
     if (corpKnowsRd()) return s;
-    // plan.keepKnownRd: R&D cards the Runner knows exactly, the Corp saw stay put too
+    // R&D cards the Runner knows exactly, the Corp saw stay put too
     const fixedRd = knownRdSlots(state);
     const rdSlots = s.corp.rd.filter((_, i) => !fixedRd.has(i));
     assign(rdSlots, shuffle(rdSlots.map(c => c.cardCode), random));
@@ -109,9 +105,9 @@ export function determinize(state: GameState, side: SideCode, random: Random, me
   return s;
 }
 
-function heuristicFor(side: SideCode, synergy: boolean, memory?: RunnerMemory): Agent {
-  if (side === 'corp') return new HeuristicCorpAI({ synergy, planner: false });
-  const runner = new HeuristicRunnerAI({ synergy, planner: false });
+function heuristicFor(side: SideCode, memory?: RunnerMemory): Agent {
+  if (side === 'corp') return new HeuristicCorpAI({ planner: false });
+  const runner = new HeuristicRunnerAI({ planner: false });
   memory?.forEach((code, id) => runner.knownCards().set(id, code));
   return runner;
 }
@@ -121,8 +117,8 @@ function heuristicFor(side: SideCode, synergy: boolean, memory?: RunnerMemory): 
  * sides until the end of the opponent's next turn, and scores the result
  * for `side`.
  */
-function playout(state: GameState, side: SideCode, first: GameAction | 'pass-rez', synergy: boolean, memory?: RunnerMemory): number {
-  const runner = new GameRunner(state, { corp: heuristicFor('corp', synergy), runner: heuristicFor('runner', synergy, memory) }, true);
+function playout(state: GameState, side: SideCode, first: GameAction | 'pass-rez', memory?: RunnerMemory): number {
+  const runner = new GameRunner(state, { corp: heuristicFor('corp'), runner: heuristicFor('runner', memory) }, true);
   if (first === 'pass-rez') runner.passRezWindow();
   else runner.apply(first);
 
@@ -149,8 +145,7 @@ export class SearchAI implements Agent {
   constructor(side: SideCode, options: Partial<SearchOptions> = {}) {
     this.side = side;
     this.options = { ...DEFAULTS, ...options };
-    const synergy = this.options.synergy ?? true;
-    this.base = side === 'corp' ? new HeuristicCorpAI({ synergy, planner: false }) : new HeuristicRunnerAI({ synergy, planner: false });
+    this.base = side === 'corp' ? new HeuristicCorpAI({ planner: false }) : new HeuristicRunnerAI({ planner: false });
     this.random = mulberry(this.options.seed ?? Math.floor(Math.random() * 2 ** 32));
   }
 
@@ -166,19 +161,16 @@ export class SearchAI implements Agent {
   private corpMemory: CorpMemory = { heldLine: null };
 
   /**
-   * The Corp: the one pipeline (corp/core.ts corpDecide, Stage B1), the rule-based AI's ranking at Q7 and the search
-   * over it as the look-ahead. Before Stage B1 this file kept its own copy of the pipeline's order.
+   * The Corp: the one pipeline (corp/core.ts corpDecide), the rule-based AI's ranking at Q7 and the search
+   * over it as the look-ahead.
    */
   private decideCorp(state: GameState, base: HeuristicCorpAI): GameAction {
-    const synergy = this.options.synergy ?? true;
     return corpDecide(state, {
-      synergy,
-      counted: synergy,
+      counted: true,
       memory: this.corpMemory,
       rank: (s, legal) => base.rankMainActions(s, legal),
       lookahead: (s, ranked) => this.corpLookahead(s, ranked),
       note: action => base.notePlayed(action),
-      debug: this.options.debug,
     });
   }
 
@@ -188,15 +180,14 @@ export class SearchAI implements Agent {
     const ranked = all.filter(c => c.score > -Infinity);
     if (ranked.length === 0) return null;
     if (ranked[0].action.type === 'SCORE_AGENDA') return ranked[0].action;
-    // Only one sensible move: no need to think it over. (No lead test: the order's scores are positions, Stage C
-    // c0-rulings 16:00Z (9))
+    // Only one sensible move: no need to think it over. (No lead test: the order's scores are positions)
     if (ranked.length === 1) return ranked[0].action;
-    // The look-ahead's own decisions made frames of their own, gone as they returned (B1b): this decision's is current again
+    // The look-ahead's own decisions made frames of their own, gone as they returned: this decision's is current again
     return this.search(state, ranked.slice(0, this.options.candidates).map(c => ({ ...c, first: c.action })), this.options.timeMs).action;
   }
 
   /**
-   * The Runner (the Corp's pipeline is decideCorp): the one order (runner/core.ts runnerDecide, R-B B1) over the base
+   * The Runner (the Corp's pipeline is decideCorp): the one order (runner/core.ts runnerDecide) over the base
    * Runner's context with the Hard Runner's differences named. A prompt, a run under way and the Corp's turn-start step
    * follow the rule-based AI's judgement: the base answers those states whole (`base`), so the base context's `prompt`
    * and `run` are never reached here. `observe` is the extra memory call on the main path. A full Read-Write Share (a
@@ -211,21 +202,20 @@ export class SearchAI implements Agent {
       remember: s => base.observe(s),
       noteCounted: false,
       lookahead: (s, ranked) => this.runnerLookahead(s, ranked, base),
-      debug: !!this.options.debug,
     });
   }
 
   /** The Runner's look-ahead: the search over the rule-based AI's few best candidates, with what the order notes and logs. */
   private runnerLookahead(state: GameState, all: ScoredAction[], base: HeuristicRunnerAI): RunnerPick {
     const ranked = all.filter(c => c.score > -Infinity);
-    if (ranked.length === 0) return { action: base.chooseAction(state), note: false, log: false };
-    if (ranked[0].action.type === 'SCORE_AGENDA') return { action: ranked[0].action, note: false, log: false };
-    // Only one sensible move: no need to think it over. No lead test (R-C2 Part 2a, as the Corp's look-ahead: the run rows
-    // moved onto the board's scale, so a lead in the old units means nothing; Hard is off)
-    if (ranked.length === 1) return { action: ranked[0].action, note: true, log: false };
+    if (ranked.length === 0) return { action: base.chooseAction(state), note: false };
+    if (ranked[0].action.type === 'SCORE_AGENDA') return { action: ranked[0].action, note: false };
+    // Only one sensible move: no need to think it over. No lead test (as the Corp's look-ahead: the run rows
+    // are on the board's scale, a position, not a lead; Hard is off)
+    if (ranked.length === 1) return { action: ranked[0].action, note: true };
     const best = this.search(state, ranked.slice(0, this.options.candidates).map(c => ({ ...c, first: c.action })), this.options.timeMs).action;
     // noted: keeps the rule-based AI's loop guard in step
-    return { action: best, note: true, log: true };
+    return { action: best, note: true };
   }
 
   /** The Runner's abilities on the Corp's turn follow the rule-based AI's judgement. */
@@ -276,7 +266,7 @@ export class SearchAI implements Agent {
       candidates.forEach((candidate, i) => {
         // The same guessed deal (and dice) for every candidate, so they're compared fairly
         const world = determinize(state, this.side, mulberry(seed), this.memory);
-        values[i].push(playout(world, this.side, candidate.first, this.options.synergy ?? true, this.memory));
+        values[i].push(playout(world, this.side, candidate.first, this.memory));
       });
       samples++;
       if (samples >= 200) break;

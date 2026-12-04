@@ -4,13 +4,10 @@ import { PAID_OUT, paidOneATurn } from '../counterValues';
 import { cardRate, CLICK, RATES } from '../valueModel';
 import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, optionalTerm, PACE, perTurn, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
-import { extraAccessWorth, runClick } from '../runs';
-import { runnerPorts } from '../runnerPorts';
+import { extraAccessWorth } from '../runs';
 import { tagCost } from '../runs';
 import { CardAI, TagUse } from './types';
 import { cardTag } from '../evaluate';
-import { plan } from '../pricing';
-import { tuning } from '../synergy';
 
 /**
  * What the AI knows about each Liberation card's worth, one entry per card
@@ -45,7 +42,7 @@ export const LIBERATION: Record<string, CardAI> = {
   // Strike Fund
   '34001': {
     synergy: { gives: { econ: 1.5, discard: 0.5 } },
-    // R-C1 CP2 O (A13): its "may gain 2 as it is trashed" is the prompt chain's (count 2: 2 fires, the chain agreed both)
+    // Its "may gain 2 as it is trashed" is the prompt chain's (count 2: 2 fires, the chain agreed both)
   },
   // The Price
   '34002': { synergy: { gives: { discard: 1.5, install: 1 } } },
@@ -85,9 +82,9 @@ export const LIBERATION: Record<string, CardAI> = {
       const extra = threat(state) >= 3 ? accessWorth(state, 'rd') : 0;
       return perTurn(state, optionalTerm(0.4 * runSuccess(state, 'archives') * (accessWorth(state, 'rd') + extra - 0.5 * cardTag(state, code, false, card))), 'runner');
     },
-    // A tag, then Archives breaches R&D instead (1 more card at threat 3)
+    // Archives breaches R&D instead (1 more card at threat 3); the tag it costs is on the paid board (R-189: rule 1.16.9)
     run: (state?: GameState): RunOptions => {
-      return { breachAs: 'rd', extraAccesses: state && Math.max(state.corp.score, state.runner.score) >= 3 ? 1 : 0, successBonus: state ? -tagCost(state) : -3 };
+      return { breachAs: 'rd', extraAccesses: state && Math.max(state.corp.score, state.runner.score) >= 3 ? 1 : 0 };
     },
   },
   // Hannah "Wheels" Pilintra
@@ -97,9 +94,9 @@ export const LIBERATION: Record<string, CardAI> = {
     // A free click-run on a remote once a turn (a tag if it fails), or 2 clicks and a tag gone when trashed (untagged, a later
     // tag gone: priced as one taken on this board, not as removing none)
     runner: (state, code, card) => Math.max(2 * CLICK + 0.5 * cardTag(state, code, state.runner.tags > 0, card) * tagged(state), perTurn(state, optionalTerm(0.3 * (CLICK - (1 - PACE.success) * cardTag(state, code, false, card) * 0.5)), 'runner')),
-    // Hannah: the click comes back
-    run: (state?: GameState): RunOptions => {
-      return { successBonus: state ? runClick(state) : 1 };
+    // Hannah: the click comes back, on the paid board (R-189); the failure tag is unpriced (tracker row)
+    run: (): RunOptions => {
+      return {};
     },
   },
   // Lago Paranoá Shelter
@@ -117,9 +114,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34012': {
     synergy: { gives: { runs: 1.5, hq: 1, rd: 1 }, when: ['threat'] },
     // The first ice encountered is bypassed (rules 6.5.8a), a second for a click at threat 4
-    run: (): RunOptions => {
-      return plan().bypass ? { bypassFirst: true } : {};
-    },
+    run: (): RunOptions => ({ bypassFirst: true }),
     runFacts: { firstIce: { option: 'bypassFirst', clicks: 0, next: { when: { threatAtLeast: 4 }, clicks: 1 } } },
   },
   // Capybara
@@ -189,7 +184,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34022': {
     synergy: {},
     value: { rig: 1 },
-    // Its counters prevent net damage or an end-the-run during runs. R-143 (R-C2 Part 1d): its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    // Its counters prevent net damage or an end-the-run during runs. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: state => Math.max(0.5, Math.min(2, damageWorth(state, 1))) }, // A net damage prevented (or a run kept going)
   },
@@ -220,9 +215,9 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { rig: 1.5 },
     // A click more for an R&D breach of 2 cards past HQ's ice, now and then
     runner: state => perTurn(state, 0.3 * runSuccess(state, 'hq') * (2 * accessWorth(state, 'rd') - CLICK), 'runner'),
-    // An extra click, then HQ breaches R&D with 1 more card
-    run: (state?: GameState): RunOptions => {
-      return { breachAs: 'rd', extraAccesses: 1, successBonus: -(state ? runClick(state) : 1) };
+    // HQ breaches R&D with 1 more card; the extra click is on the paid board (R-189: rule 1.16.9)
+    run: (): RunOptions => {
+      return { breachAs: 'rd', extraAccesses: 1 };
     },
   },
   // Urban Art Vernissage
@@ -299,7 +294,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34040': { synergy: { gives: { damage: 1.5 }, when: ['onScore'] } },
   // Front Company
   '34041': {
-    // plan.corpTurnDamageOwn: when a run on Archives begins only
+    // When a run on Archives begins only
     corpTurnDamage: 0,
     synergy: { gives: { damage: 1 } },
     value: { keep: 1.5 },
@@ -433,7 +428,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34062': { synergy: { gives: { draw: 0.5, operations: 0.5 }, when: ['threat'] } },
   // Angelique Garza Correa
   '34063': {
-    // plan.corpTurnDamageOwn: its HQ ability (1 meat) is the Corp's; the 2 is on access
+    // Its HQ ability (1 meat) is the Corp's; the 2 is on access
     corpTurnDamage: 1,
     synergy: { gives: { damage: 1 }, when: ['threat'] },
     value: { keep: 1, upgrade: [1, 1] },
@@ -457,10 +452,11 @@ export const LIBERATION: Record<string, CardAI> = {
   '34065': {
     synergy: { wants: { tags: 1.5 } },
     value: { keep: 1.5 },
-    // A tag spent to end a run elsewhere; the tag itself is the clock's (F108, 2026-11-25: no second read). 2 and 0.5 are
-    // placeholders: no AI path uses B-1001 yet; its use, max(0, R - the clock's price of the tag removed) and its run fact: F111
+    // A tag spent to end a run elsewhere; the tag itself is the clock's (F108: no second read). 2 and 0.5 are
+    // placeholders; the stop's own price, max(0, R - the clock's price of the tag removed), is tracker F111's
     corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, (state.runner.tags > 0 ? 2 : 0.5) - cost) }),
-    // "Remove 1 tag: End the run. Use this ability only during a run against another server." No policy reads it (F111)
+    // "Remove 1 tag: End the run. Use this ability only during a run against another server." Read by
+    // corp/rez.ts STOPPER_POLICY (only on a run that would take an agenda) and by the Runner's walk (walk/stoppers.ts)
     stopper: { cost: { kind: 'removeTag', n: 1 }, effect: { kind: 'endRun' }, where: 'anotherServer' },
   },
   // Sebastião Souza Pessoa: Activist Organizer
@@ -539,31 +535,26 @@ export const LIBERATION: Record<string, CardAI> = {
   // Meeting of Minds
   '34076': {
     synergy: { gives: { econ: 1, draw: 0.5 } },
-    // R-C1 CP2 O (A14): which cards it reveals (a credit each) is the prompt chain's
+    // Which cards it reveals (a credit each) is the prompt chain's
   },
   // Window of Opportunity
   '34077': {
     synergy: { gives: { runs: 1, install: 0.5 } },
     // A rezzed ice derezzed as the run begins, and a free-click install
-    run: (): RunOptions => {
-      return plan().bypass ? { derezOne: true, successBonus: 0 } : {};
-    },
+    run: (): RunOptions => ({ derezOne: true, successBonus: 0 }),
   },
   // Alarm Clock
   '34078': {
-    // plan.bypass: its HQ run when the turn begins, priced with the 2-click bypass of the first ice. The run itself costs
-    // no click: the run's worth charges one, so it comes back (prompts.ts before B3 commit 1)
-    promptAnswer: ({ state, side, prompt, memory, synergy }) => {
-      if (side !== 'runner' || !plan().bypass || prompt.kind !== 'effect_choice' || prompt.source.step !== 'run') return undefined;
-      const go = runnerPorts.runWorth(state, 'hq', { alarmClock: true, memory, wary: synergy && tuning.wary }) + runClick(state) > 0; // reader 1
-      return { kind: 'effect_choice', optionId: go ? 'yes' : 'no' };
-    },
+    // Its "run HQ?" as the turn begins is the chain's, each answer priced with the run it begins (R-171:
+    // prompts.ts scoreOutcome, the walk's rest of the run from the run as it begins, its bypass the run's own)
     synergy: { gives: { runs: 1, hq: 1 } },
     value: { rig: 1.5 },
     // A free HQ run each turn, with a bypass for 2 clicks
     runner: state => perTurn(state, 0.5 * runSuccess(state, 'hq') * accessWorth(state, 'hq'), 'runner', 0, Infinity, 1, lock()),
     // "The first time you encounter a piece of ice during that run, you may spend [click][click] to bypass it."
     runFacts: { firstIce: { option: 'alarmClock', clicks: 2 } },
+    // "When your turn begins, you may run HQ" (5.7.1d): the run the Corp's next-turn walk offers first (R-33a)
+    holdFacts: { turnStartRun: { server: 'hq' } },
   },
   // Jeitinho
   '34079': {
@@ -584,7 +575,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34081': {
     synergy: { gives: { runs: 1 }, when: ['threat'] },
     value: { rig: 2 },
-    // Two bypasses of small ice (or one removal at threat 4). R-143 (R-C2 Part 1d): its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    // Two bypasses of small ice (or one removal at threat 4). R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: () => 2 }, // A bypass of an ice of strength 3 or less
     // "Once per turn -> ... if its strength is 3 or less, you may remove 1 hosted power counter to bypass it. Threat 4 -> ...
@@ -604,7 +595,7 @@ export const LIBERATION: Record<string, CardAI> = {
     runner: state => perTurn(state, PACE.runs * 0.3 * 1.5, 'runner', 0, 4),
     // "Whenever you encounter host ice, if it is not a barrier, you may pay 1 credit for each subroutine it has. If you do,
     // bypass that ice. When the Corp purges virus counters, trash this program." (6.5.8a)
-    // hostBypass is read by both sides (R-A A-move): the walk, and the Runner's physarumCost (runs.ts); trashedOnPurge Corp-only
+    // hostBypass is read by both sides: the walk, and the Runner's physarumCost (runs.ts); trashedOnPurge Corp-only
     holdFacts: { hostBypass: { creditsPerSubroutine: 1, unlessSubtype: 'barrier' }, trashedOnPurge: true },
   },
   // Amelia Earhart
@@ -619,7 +610,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34084': {
     synergy: { gives: { econ: 0.5 } },
     value: { rig: 1.5 },
-    // A click back on 4 turns it uses a resource. R-143 (R-C2 Part 1d): its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    // A click back on 4 turns it uses a resource. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: () => CLICK }, // A click back
   },
@@ -651,7 +642,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34088': {
     synergy: { gives: { rd: 1 }, wants: { runs: 1 }, when: ['successfulRun'] },
     value: { rig: 1 },
-    // Twice, an R&D run arranges the top 4 instead of breaching. R-143 (R-C2 Part 1d): its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    // Twice, an R&D run arranges the top 4 instead of breaching. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: () => 1.2 }, // The top 4 of R&D arranged
   },
@@ -659,7 +650,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34089': {
     synergy: { gives: { econ: 1 } },
     value: { rig: 1.5 },
-    // 2 counters of 2 credits each, for a memory unit. R-143 (R-C2 Part 1d): its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here: the memory unit is left
+    // 2 counters of 2 credits each, for a memory unit. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here: the memory unit is left
     runner: state => -0.3 * muWorth(state),
     counters: { power: () => 2 * PAID_OUT }, // 2 credits, no click
     // "Hosted power counter: Gain 2 credits. Use this ability only during your turn."
@@ -687,10 +678,10 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // "Pretty" Mary da Silva
   '34093': {
-    // The extra R&D card, taken when the next R&D position is worth something (R-C1 CP2 O, rev 1b: class D, as Rotary's).
+    // The extra R&D card, taken when the next R&D position is worth something (as Rotary's).
     // R-181: priced as the access price prices it (extraAccessWorth: the breach's limit + 1 less the limit, traps in)
-    promptAnswer: ({ state, side, prompt, memory, synergy }) =>
-      side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'extra' ? { kind: 'effect_choice', optionId: extraAccessWorth(state, 'rd', memory, synergy && tuning.wary) > 0 ? 'yes' : 'no' } : undefined,
+    promptAnswer: ({ state, side, prompt, memory }) =>
+      side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'extra' ? { kind: 'effect_choice', optionId: extraAccessWorth(state, 'rd', memory) > 0 ? 'yes' : 'no' } : undefined,
     synergy: { gives: { rd: 1 }, wants: { rd: 1 } },
     value: { rig: 2 },
     // One more R&D card when it breaches for 2 or more

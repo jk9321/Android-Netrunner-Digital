@@ -272,7 +272,7 @@ describe('the Runner agent as callers and scripts see it', () => {
  * ones copied are read off the agent itself.
  */
 describe('the context each caller hands the order (table (a))', () => {
-  const own = (r: unknown) => r as { synergy: boolean; planner: boolean; memory: Map<string, string>; freeActions: FreeActionGuard; planMemory: unknown };
+  const own = (r: unknown) => r as { planner: boolean; memory: Map<string, string>; freeActions: FreeActionGuard; planMemory: unknown };
   const record = (ask: () => unknown) => {
     contexts.seen.length = 0;
     contexts.on = true;
@@ -289,22 +289,23 @@ describe('the context each caller hands the order (table (a))', () => {
     expect(ctx.view).toBe(o.planner ? 'dealt' : 'given');
     expect(ctx.memory).toBe(r.knownCards());
     expect(ctx.counted).toBe(readWriteFullShuffle);
-    // R-C2 Part 3 F5: the agent no longer hands `debug` (its one reader, the nudge's log, is deleted)
-    expect(ctx.debug).toBeUndefined();
+    // R-C2 Part 3 F5: the agent no longer hands `debug` (its one reader, the nudge's log, is deleted); the field went in
+    // cleanup lane 1 (2026-12-03)
+    expect('debug' in ctx).toBe(false);
   };
 
   it('the Normal Runner: dealt view, the planner, notes the counted pick; its rollout: given view, no look-ahead, no debug, a copy of the map', () => {
-    const ai = new HeuristicRunnerAI({ debug: false });
+    const ai = new HeuristicRunnerAI();
     const seen = record(() => ai.chooseAction(mainState()));
     const mine = seen.filter(x => x.ctx.memory === ai.knownCards());
     expect(mine).toHaveLength(1);
     isOwn(mine[0].ctx, ai);
     expect([mine[0].ctx.view, !!mine[0].ctx.lookahead, mine[0].ctx.noteCounted, !!mine[0].ctx.base]).toEqual(['dealt', true, true, false]);
     // the rollout answers prompts only, so on this state it is never handed the order; its context is built the same way
-    const rollout = new HeuristicRunnerAI({ synergy: true, planner: false });
+    const rollout = new HeuristicRunnerAI({ planner: false });
     const ctx = rollout.runnerContext();
     isOwn(ctx, rollout);
-    expect([ctx.view, !!ctx.lookahead, !!ctx.debug]).toEqual(['given', false, false]);
+    expect([ctx.view, !!ctx.lookahead]).toEqual(['given', false]);
   });
   it('the Normal Runner off-turn: the same context (fresh: false)', () => {
     const ai = new HeuristicRunnerAI();
@@ -320,7 +321,7 @@ describe('the context each caller hands the order (table (a))', () => {
     const hard = seen.filter(x => x.ctx.memory === base.knownCards());
     expect(hard).toHaveLength(1);
     const ctx = hard[0].ctx;
-    expect([ctx.view, own(base).synergy, ctx.noteCounted, !!ctx.base, !!ctx.lookahead, ctx.debug]).toEqual(['given', true, false, true, true, false]);
+    expect([ctx.view, ctx.noteCounted, !!ctx.base, !!ctx.lookahead, 'debug' in ctx]).toEqual(['given', false, true, true, false]);
     const playouts = seen.filter(x => x !== hard[0]);
     expect(playouts.length).toBeGreaterThan(0);
     for (const p of playouts) {
@@ -340,22 +341,14 @@ describe('the context each caller hands the order (table (a))', () => {
   it("the reply's Runners: given view, no look-ahead, one map per sample starting empty", () => {
     const seen = record(() => createAgent('corp', 'normal').chooseAction(corpMain()));
     expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every(x => x.ctx.view === 'given' && !x.ctx.lookahead && x.ctx.noteCounted && !x.ctx.debug)).toBe(true);
+    expect(seen.every(x => x.ctx.view === 'given' && !x.ctx.lookahead && x.ctx.noteCounted && !('debug' in x.ctx))).toBe(true);
     const firsts = new Map<unknown, number>();
     for (const x of seen) if (!firsts.has(x.ctx.memory)) firsts.set(x.ctx.memory, x.size);
     expect(firsts.size).toBeGreaterThan(1);
     expect([...firsts.values()].every(n => n === 0)).toBe(true);
   });
-  it("the oracle playout's Runner: synergy, the dealt view and the planner", () => {
+  it("the oracle playout's Runner: the dealt view and the planner", () => {
     const was = tuning.plan;
-    // The agent that built each context: synergy is the agent's own field since B2 deleted the context's copy
-    const agentOf = new WeakMap<object, HeuristicRunnerAI>();
-    const build = HeuristicRunnerAI.prototype.runnerContext;
-    const spy = vi.spyOn(HeuristicRunnerAI.prototype, 'runnerContext').mockImplementation(function (this: HeuristicRunnerAI) {
-      const ctx = build.call(this);
-      agentOf.set(ctx, this);
-      return ctx;
-    });
     try {
       applyPlanOff('+oracle.safestRemote');
       const s = newGame(2); // not the position the call-count test played out: oracle.ts keeps played-out positions
@@ -364,9 +357,8 @@ describe('the context each caller hands the order (table (a))', () => {
       const seen = record(() => createAgent('corp', 'normal').chooseAction(s));
       const oracle = seen.filter(x => x.ctx.view === 'dealt');
       expect(oracle.length).toBeGreaterThan(0);
-      expect(oracle.every(x => own(agentOf.get(x.ctx)).synergy && !!x.ctx.lookahead && x.ctx.noteCounted && !x.ctx.base)).toBe(true);
+      expect(oracle.every(x => !!x.ctx.lookahead && x.ctx.noteCounted && !x.ctx.base)).toBe(true);
     } finally {
-      spy.mockRestore();
       tuning.plan = was;
     }
   });
@@ -497,7 +489,9 @@ const RECORDED: Record<string, unknown> = {
   normalRun: {"answer": "{\"type\":\"CONTINUE_RUN\",\"player\":\"runner\"}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
   normalOff: {"answer": "{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":1}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 1, "played": 1}}},
   normalShare: {"answer": "{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":0}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 1}}},
-  hardMain: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-46\"}", "live": 44, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 1, "start": 1, "played": 1}, "playout": {"instances": 2, "remember": 18, "rank": 8, "start": 8, "played": 8}}},
+  // R-D 2a commit 2 (the access answers read accessAnswer, not the margin): the playouts' Runners take other access answers,
+  // live 44 to 48, playout remember 18 to 22; the answer is the same
+  hardMain: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-46\"}", "live": 48, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 1, "start": 1, "played": 1}, "playout": {"instances": 2, "remember": 22, "rank": 8, "start": 8, "played": 8}}},
   // R-C1 CP2 O (A2): as normalPrompt
   hardPrompt: {"answer": "{\"type\":\"RESOLVE_PROMPT\",\"player\":\"runner\",\"promptId\":\"prompt-3\",\"choice\":{\"kind\":\"discard\",\"cardInstanceIds\":[\"inst-48\",\"inst-50\",\"inst-43\",\"inst-42\"]}}", "live": 2, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
   hardRun: {"answer": "{\"type\":\"CONTINUE_RUN\",\"player\":\"runner\"}", "live": 2, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
@@ -516,6 +510,10 @@ const RECORDED: Record<string, unknown> = {
   // F139 (one scoring-remote owner, the planned stake on an upgrade-only root; the hand holds Anoetic Void, an upgrade, so a
   // planner line can found an upgrade-only remote, not traced further): the answer moves from the R&D ice install (inst-13) to
   // Pharos on a new remote (inst-27); frozen 234 to 226, remember 128 to 130; with F171a (merged in ai-untangle-cleanup-retry), 131
+  // R-D 2a commit 2 (the reply Runners' access answers read accessAnswer, not two simulated boards): frozen 226 to 220, rank,
+  // start and played 50 to 49, remember 131 to 126; the answer is the same
+  // R-D 2g (R-225): a reply Runner that keeps an accessed R&D or HQ card plays one more line (rank 49 to 50, remember 126 to
+  // 131, frozen 220 to 226); the answer is the same
   reply: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}", "live": 2, "frozen": 226, "byRole": {"reply.plannerOff": {"instances": 10, "remember": 131, "rank": 50, "start": 50, "played": 50}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
@@ -526,7 +524,9 @@ const RECORDED: Record<string, unknown> = {
   // (rank and start 92 to 98, remember 125 to 131, frozen 247 to 259); the answer is the same
   // Untangle U5 V1-1: the oracle's playout Runner ranks twice more (98 -> 100) over the one hidden-card pool; the answer is the same.
   // V1-3 (the Corp's card formulas read its own pool): rank 96, played 47, frozen 255; the answer is the same
-  oracle: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}", "live": 58, "frozen": 255, "byRole": {"nested.plannerOff": {"instances": 17, "remember": 129, "rank": 96, "start": 96, "played": 47}, "nested.plannerOn": {"instances": 3, "remember": 34, "rank": 15, "start": 15, "played": 15}}},
+  // R-D 2g: the oracle's playout Runner ranks 4 more (rank and start 96 to 100, played 47 to 49, remember 129 to 131, frozen 255
+  // to 261); the answer is the same
+  oracle: {"answer": "{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}", "live": 58, "frozen": 261, "byRole": {"nested.plannerOff": {"instances": 17, "remember": 131, "rank": 100, "start": 100, "played": 49}, "nested.plannerOn": {"instances": 3, "remember": 34, "rank": 15, "start": 15, "played": 15}}},
   // R-C1 W2: the rollout's Archives run reads the walk's worth (-Inf before, runScore's); every other score is the same
   // W2 bar 9 (the ruling of 2026-11-30 00:14Z): the empty Archives run buys nothing over its click and is not offered (-Inf again)
   bar2RolloutGuard: [["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-46\"}",3.247935],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"hq\"}",2.36461],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"rd\"}",2.36461],["{\"type\":\"GAIN_CREDIT\",\"player\":\"runner\"}",-0.524186],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-48\"}",-1.396076],["{\"type\":\"DRAW_CARD\",\"player\":\"runner\"}",-1.571263],["{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":0}",-1.79539],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-43\"}",-2.174497],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-45\"}",-3.142751],["{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"runner\",\"cardInstanceId\":\"inst-50\"}",-4.689202],["{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":1}","-Inf"],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"archives\"}","-Inf"]],

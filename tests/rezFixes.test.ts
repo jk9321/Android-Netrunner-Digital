@@ -19,6 +19,9 @@ import { inDecision } from '../src/ai/handValues';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { agendasUnseen } from '../src/ai/corp/pools';
 import { countedRez, spendsKept } from '../src/ai/corp/rez';
+import { runLoss } from '../src/ai/corp/pools';
+import { evaluate } from '../src/ai/evaluate';
+import { answerPrompt, simulate } from '../src/ai/prompts';
 import { installCorpForTest, installIceForTest, newGame, setIdentity, startRunnerTurn } from './helpers';
 
 const C = {
@@ -67,8 +70,31 @@ describe('A: LEO falls through to the other run stoppers when its trash is not w
       s = executeAction(s, la.find(x => x.type === 'BIOROID_BREAK') ?? la.find(x => x.type === 'CONTINUE_RUN') ?? la.find(x => x.type === 'PASS') ?? la[0]);
     }
     expect([s.activeRun?.phase, s.priority?.holder]).toEqual(['approach_server', 'corp']);
-    return s;
+    // R-D 2c c1 (Corp coordinator's ruling, r-d/2c/corp-ruling-c1-tests.md): Brân is now priced on the Runner's next full
+    // turn (it was read at the 0 clicks left), so on this board LEO's trash came to the limit (-0.16) or past it with
+    // Event Horizon (+1.90). The precondition "LEO not worth it" is kept by a margin: the Runner at 3 clicks a turn (Brân's
+    // three subroutines are not click-broken on a later turn) and 6 credits (Event Horizon's subroutines are taxed, so
+    // Brân behind it still matters). Brân's worth behind Event Horizon is tracker F192, not pinned here.
+    const out = structuredClone(s);
+    out.runner.maxClicks = 3;
+    out.runner.credits = 6;
+    return out;
   };
+  /**
+   * A COPY of leoGain (the original: src/ai/corp/rez.ts leoGain, STOPPER_POLICY's trashBioroid step), its no-agenda branch
+   * (HQ holds no agenda in its root here): the board after LEO less the board let in (the in-run board less runLoss). R-D
+   * 2c may not touch src/ai/corp (no test export there); a change to leoGain must be mirrored here. The tests'
+   * precondition: at most -1 (LEO not worth it, by a margin).
+   */
+  const leoMargin = (s: GameState) =>
+    inCorp(s, () => {
+      const action = getLegalActions(s, 'corp').find(a => a.type === 'USE_ABILITY' && findCardAnywhere(s, a.cardInstanceId)?.cardCode === C.LEO)!;
+      let after = simulate(s, action);
+      for (let i = 0; after && i < 3 && activePrompt(after)?.side === 'corp'; i++) after = simulate(after, answerPrompt(after, 'corp'));
+      const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st, activePlayer: 'corp' });
+      return evaluate(next(after!), 'corp') - (evaluate(s, 'corp') - runLoss(s));
+    });
+  const notWorthIt = (s: GameState) => expect(leoMargin(structuredClone(s))).toBeLessThanOrEqual(-1);
   /** A fresh copy with a rezzed Event Horizon added to HQ's ice, before anything is asked of the copy. */
   const withHorizon = (s0: GameState) => {
     const s = structuredClone(s0);
@@ -89,31 +115,37 @@ describe('A: LEO falls through to the other run stoppers when its trash is not w
 
   it('LEO not worth it and no other stopper legal: no stopper (today\'s answer)', { timeout: T }, () => {
     const s = atHq(REPORT_HQ, { redRoom: false });
+    notWorthIt(s);
     expect(usable(s)).toEqual([C.LEO]);
     expect(stopper(s)).toBe(null);
   });
   it('LEO not worth it, The Red Room legal, importance under 6: no stopper, by today\'s thresholds', { timeout: T }, () => {
     const s = atHq(LOW_HQ);
+    notWorthIt(s);
     expect(usable(s)).toEqual([C.LEO, C.RED_ROOM].sort());
     expect(stopper(s)).toBe(null);
   });
   it('LEO not worth it, Event Horizon legal, importance 7: Event Horizon, by today\'s thresholds', { timeout: T }, () => {
     const s = withHorizon(atHq(BIG_HQ, { redRoom: false }));
+    notWorthIt(s);
     expect(usable(s)).toEqual([C.LEO, C.EVENT_HORIZON].sort());
     expect(stopper(s)).toBe(C.EVENT_HORIZON);
   });
   it('LEO not worth it, Event Horizon legal, importance under 7: no stopper, by today\'s thresholds', { timeout: T }, () => {
     const s = withHorizon(atHq(LOW_HQ, { redRoom: false }));
+    notWorthIt(s);
     expect(usable(s)).toEqual([C.LEO, C.EVENT_HORIZON].sort());
     expect(stopper(s)).toBe(null);
   });
   it('LEO not worth it, importance 7, Proprionegation legal, no agenda in Archives: Proprionegation, by today\'s thresholds', { timeout: T }, () => {
     const s = atHq(REPORT_HQ, { redRoom: false, proprionegation: true });
+    notWorthIt(s);
     expect(usable(s)).toEqual([C.LEO, C.PROPRIONEGATION].sort());
     expect(stopper(s)).toBe(C.PROPRIONEGATION);
   });
   it("LEO not worth it, importance 7, Proprionegation legal, an agenda face down in Archives: not Proprionegation (its own guard holds after the fall-through)", { timeout: T }, () => {
     const s = atHq(REPORT_HQ, { redRoom: false, proprionegation: true, archivesAgenda: true });
+    notWorthIt(s);
     expect(usable(s)).toEqual([C.LEO, C.PROPRIONEGATION].sort());
     expect(stopper(s)).toBe(null);
   });

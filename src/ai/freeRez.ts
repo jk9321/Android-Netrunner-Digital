@@ -3,8 +3,7 @@ import { rezCost } from '../core/engine/cardEffects';
 import { CARDS } from './cards';
 
 /**
- * Free rezzes the Corp can count on (plan.freeRez, Jeff 2026-10-31: "cheat
- * out" expensive ice). "Rez 1 installed piece of ice, ignoring all costs"
+ * Free rezzes the Corp can count on (Jeff's rule: "cheat out" expensive ice). "Rez 1 installed piece of ice, ignoring all costs"
  * removes the whole rez cost (rules 1.16.5c), so the ice it rezzes is best
  * the costliest one: Pharos for free, not Palisade.
  *
@@ -53,14 +52,4 @@ export function freeRezTargets(state: GameState, extra?: CardInstance): Set<stri
   if (extra) unrezzed.push({ id: extra.instanceId, cost: cardDef(extra).cost ?? 0 });
   unrezzed.sort((a, b) => b.cost - a.cost);
   return new Set(unrezzed.slice(0, n).map(x => x.id));
-}
-
-/** Rez credits the pending free rezzes cover among installed unrezzed ice and `extra`. */
-export function freeRezCover(state: GameState, extra?: CardInstance): number {
-  const targets = freeRezTargets(state, extra);
-  if (targets.size === 0) return 0;
-  let cover = 0;
-  for (const ice of Object.values(state.corp.servers).flatMap(s => s.ice)) if (targets.has(ice.instanceId)) cover += rezCost(state, ice);
-  if (extra && targets.has(extra.instanceId)) cover += cardDef(extra).cost ?? 0;
-  return cover;
 }

@@ -137,7 +137,7 @@ function decide(name: string): { work: number[]; capped: boolean[]; action: Game
     work.push(w);
     capped.push(c);
   };
-  const action = withPricing({ diagnostics: d }, () => new HeuristicCorpAI({ synergy: true }).chooseAction(read(name)));
+  const action = withPricing({ diagnostics: d }, () => new HeuristicCorpAI({ }).chooseAction(read(name)));
   return { work, capped, action, tallied: d.planner.capped };
 }
 
@@ -179,7 +179,7 @@ describe("one decision's meter (U1w rev 1 item 1's test)", () => {
     d.onWork = () => reports++;
     const s = newGame(1);
     startRunnerTurn(s);
-    withPricing({ diagnostics: d }, () => new HeuristicRunnerAI({ synergy: true }).chooseAction(s));
+    withPricing({ diagnostics: d }, () => new HeuristicRunnerAI({ }).chooseAction(s));
     expect(reports).toBe(0);
   }, 120_000);
 });
@@ -227,7 +227,7 @@ function cappedDecision(opts: { values: (line: number, k: number) => number; sto
   };
   d.onWork = (w, c) => (work = [w, c]);
   const memory = { line: [] as { key: string; action: GameAction }[] };
-  const pick = withPricing({ diagnostics: d }, () => inDecision(s, 'corp', () => planTurn(s, 'corp', ranked, { ...ai, memory }, true)));
+  const pick = withPricing({ diagnostics: d }, () => inDecision(s, 'corp', () => planTurn(s, 'corp', ranked, { ...ai, memory })));
   return { pick, values, actions, work: work as [number, boolean] | null, memory, lines: () => lineOf.size, tallied: d.planner.capped };
 }
 

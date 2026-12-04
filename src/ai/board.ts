@@ -1,6 +1,6 @@
 import { CardInstance, GameState, ServerState, cardDef } from '../core';
 
-// Board-only helpers the valuation layer and corp/ both read: a leaf that imports core only (Stage B review R8)
+// Board-only helpers the valuation layer and corp/ both read: a leaf that imports core only
 
 /**
  * The scoring remote, the one owner (F139; moved from corp/lines.ts, which re-exports it): the remote with

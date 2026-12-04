@@ -46,12 +46,14 @@ describe('synergy tags', () => {
 });
 
 describe('deck profile', () => {
+  // The Runner's profile: the only one play reads (keepBonus is the Runner's; the Corp's weight was 0, folded 2026-12-03)
   it('counts the identity most', () => {
     const state = newGame();
-    const before = deckProfile(state, 'corp').demand.tags;
+    expect(state.runner.identity.cardCode).toBe('30076'); // The Catalyst: no tags
+    const before = deckProfile(state, 'runner').demand.trash;
     const s = structuredClone(state);
-    s.corp.identity = createCardInstance(s, '30051'); // NBN: Reality Plus wants tags
-    expect(deckProfile(s, 'corp').demand.tags - before).toBeCloseTo(2 * 3);
+    s.runner.identity = createCardInstance(s, '30001'); // René "Loup" Arcemont wants trashes (2)
+    expect(deckProfile(s, 'runner').demand.trash - before).toBeCloseTo(2 * 3);
   });
 
   it('follows the game: trashed cards stop counting, drawn cards count more', () => {
@@ -69,22 +71,6 @@ describe('deck profile', () => {
     expect(deckProfile(structuredClone(s), 'runner').supply.econ).toBeLessThan(econ);
   });
   // the opponent profile (the nudge's opponent reading) is deleted with the nudge (R-C2 Part 3 F5)
-});
-
-// R-C2 Part 3 F5: the move nudge is deleted with its last family (cleanTags), so its cap and its run reasons have nothing
-// left to pin; the synergy switch still turns the Corp's deck-aware rules off
-describe('synergy switch', () => {
-  it('can be turned off (the AI as it was)', () => {
-    const state = newGame();
-    const on = new HeuristicCorpAI().rankMainActions(state);
-    const off = new HeuristicCorpAI({ synergy: false }).rankMainActions(state);
-    expect(on.length).toBe(off.length);
-    // R6 (step 3, corpAI installScore): with synergy on, ice is never installed on Archives without an agenda there or a
-    // Runner Archives card, so those installs rank -Infinity only on that side
-    const archivesIce = (x: (typeof on)[number]) => x.action.type === 'INSTALL_CARD' && (x.action as { targetServerId?: string }).targetServerId === 'archives';
-    const finite = (r: typeof on) => r.filter(x => Number.isFinite(x.score) && !archivesIce(x)).length;
-    expect(finite(on)).toBe(finite(off));
-  });
 });
 
 // 'dividends' (the Corp advances a Dividends agenda past its cost before scoring it, the one-step order's overAdvance wait):
@@ -135,13 +121,13 @@ describe('trap caution', () => {
     card.advancementCounters = 2;
     s.corp.servers['remote-9'] = { id: 'remote-9', name: 'Server 9', isRemote: true, ice: [], root: [card] };
     s.runner.grip = s.runner.grip.slice(0, 2);
-    expect(serverValue(s, 'remote-9', 0, new Map(), true)).toBeGreaterThan(0);
+    expect(serverValue(s, 'remote-9', 0, new Map())).toBeGreaterThan(0);
     // A trap shuffled back into R&D is live again: the run is worth less by the chance of a flatline (plan.runModel)
-    const safe = serverValue(s, 'remote-9', 0, new Map(), true);
+    const safe = serverValue(s, 'remote-9', 0, new Map());
     s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     s.corp.rd.push(createCardInstance(s, '30045'));
     expect(trapOdds(s)).toBeGreaterThan(0);
-    expect(serverValue(s, 'remote-9', 0, new Map(), true)).toBeLessThan(safe - trapOdds(s) * 4 * RATES.point * 0.9 /* the old flat FLATLINE, deleted in V-B B6 */);
+    expect(serverValue(s, 'remote-9', 0, new Map())).toBeLessThan(safe - trapOdds(s) * 4 * RATES.point * 0.9 /* the old flat FLATLINE, deleted in V-B B6 */);
   });
 
   it('is warier of an undefended remote (Jeff: agenda odds rise with what the Corp has put into the server)', () => {
@@ -150,10 +136,10 @@ describe('trap caution', () => {
     const card = createCardInstance(s, '30067');
     s.corp.servers['remote-9'] = { id: 'remote-9', name: 'Server 9', isRemote: true, ice: [], root: [card] };
     s.runner.grip = s.runner.grip.slice(0, 3);
-    const bare = serverValue(s, 'remote-9', 0, new Map(), true);
+    const bare = serverValue(s, 'remote-9', 0, new Map());
     const guarded = structuredClone(s);
     guarded.corp.servers['remote-9'].ice = [createCardInstance(guarded, '30072')];
-    expect(bare).toBeLessThan(serverValue(guarded, 'remote-9', 0, new Map(), true));
+    expect(bare).toBeLessThan(serverValue(guarded, 'remote-9', 0, new Map()));
   });
 });
 
@@ -201,10 +187,10 @@ describe('planning (setup scoring)', () => {
     // plan.runModel: an advanced card is likelier an agenda the Corp is about to score, and denying it matters more as the Corp nears 7
     const fresh = structuredClone(s);
     fresh.corp.servers['remote-9'].root[0].advancementCounters = 0;
-    expect(serverValue(s, 'remote-9', 0, new Map(), false)).toBeGreaterThan(serverValue(fresh, 'remote-9', 0, new Map(), false));
+    expect(serverValue(s, 'remote-9', 0, new Map())).toBeGreaterThan(serverValue(fresh, 'remote-9', 0, new Map()));
     const late = structuredClone(s);
     late.corp.score = 5;
-    expect(serverValue(late, 'remote-9', 0, new Map(), false)).toBeGreaterThan(serverValue(s, 'remote-9', 0, new Map(), false));
+    expect(serverValue(late, 'remote-9', 0, new Map())).toBeGreaterThan(serverValue(s, 'remote-9', 0, new Map()));
   });
 
   it('plays Seamless Launch when it lets an agenda score this turn', () => {
@@ -340,10 +326,10 @@ describe('identity plans', () => {
     agenda.faceUp = true;
     remote(t, 'remote-9', [{ ...agenda, faceUp: true }]);
     t.runner.grip = t.runner.grip.slice(0, 3);
-    expect(serverValue(t, 'remote-9', 0, undefined, true)).toBeGreaterThan(2);
+    expect(serverValue(t, 'remote-9', 0)).toBeGreaterThan(2);
     t = structuredClone(t); // asked boards are frozen (F3 askedFreeze): edit a copy
     t.runner.grip = t.runner.grip.slice(0, 1);
-    expect(serverValue(t, 'remote-9', 0, undefined, true)).toBe(0);
+    expect(serverValue(t, 'remote-9', 0)).toBe(0);
   });
 
   it('Tāo Salonga swaps the ice it cannot break off the agenda remote', () => {
@@ -392,7 +378,7 @@ describe('draws and money', () => {
     s.corp.hq = [planogram, ...s.corp.hq.slice(0, 4)];
     s.corp.credits = 0;
     const played = executeAction(s, { type: 'PLAY_OPERATION_OR_EVENT', player: 'corp', cardInstanceId: planogram.instanceId });
-    const answered = executeAction(played, answerPrompt(played, 'corp', undefined, true));
+    const answered = executeAction(played, answerPrompt(played, 'corp'));
     expect(answered.corp.credits).toBe(3);
   });
 
@@ -496,7 +482,7 @@ describe('a trap the Runner has already seen (Gemini audit, 2026-11-01)', () => 
     const card = createCardInstance(s, code);
     s.corp.servers['remote-9'] = { id: 'remote-9', name: 'Server 9', isRemote: true, ice: [], root: [card] };
     s.runner.credits = 10;
-    return serverValue(s, 'remote-9', 0, new Map([[card.instanceId, code]]), true);
+    return serverValue(s, 'remote-9', 0, new Map([[card.instanceId, code]]));
   };
   it('is not run again to trash it when it springs on access (Esca, Byte!)', () => {
     expect(seen('36038')).toBe(0);

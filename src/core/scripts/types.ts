@@ -138,6 +138,13 @@ export interface CardScript {
   hostLosesAbilities?: boolean;
   /** "When this program is uninstalled, remove it from the game" (Nanuq): uninstallRunnerCard sends it out of the game. */
   removedWhenUninstalled?: boolean;
+  /**
+   * Triggers that are a delayed conditional ability this card created for a run it began (Alarm Clock: "The first
+   * time you encounter a piece of ice during that run ..."): they fire during that run while the card is a run
+   * effect source, even if the card has left play (rules 9.6.13, 9.10.1: a lingering effect exists independently of
+   * its source).
+   */
+  delayedRunTriggers?: (keyof TriggerHandlers)[];
   /** Runner program that must be installed on a piece of ice (Botulus, Tranquilizer). */
   installsOnIce?: boolean;
   /** Extra play restriction checked before a Runner card is installed. Return a reason to forbid. */

@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { createCardInstance, executeAction, getLegalActions, type GameAction, type GameState } from '../src/core';
 import { readFileSync } from 'node:fs';
 import { addCounters } from '../src/core/engine/cardEffects';
+import { abilityUsedKey } from '../src/core/engine/actions/ability';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { serverValue } from '../src/ai/runs';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
@@ -23,7 +24,7 @@ import { bruteWith, type WalkFacts } from './helpers/bruteWalk';
 
 const Brute = bruteWith((s, start, targets) => new Walk(walkBoard(s, start, targets), targets.map(searchTarget)) as unknown as WalkFacts);
 
-const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('runner', f));
+const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', f));
 
 /** HQ behind a rezzed Whitespace (30074: lose 3; if the Runner has 6 or less, end the run), the Runner with no rig. */
 function whitespace(credits: number): GameState {
@@ -184,7 +185,7 @@ describe('R-C1 W2 commit 1: the bypass modes fit the masks (R-139 guard)', () =>
     s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
     installIceForTest(s, '30074', 'hq');
     for (let k = 0; k < 16; k++) installProgramForTest(s, '34081');
-    const fits = (n: number) => withPricing({ plan: { ...plan(), bypass: true } }, () => fitMasks(n === 16 ? s : trimmed(n), 'hq'));
+    const fits = (n: number) => fitMasks(n === 16 ? s : trimmed(n), 'hq');
     const trimmed = (n: number) => ({ ...s, runner: { ...s.runner, rig: { ...s.runner.rig, programs: s.runner.rig.programs.slice(0, n) } } });
     expect(fits(15)).toHaveLength(1);
     expect(() => fits(16)).toThrow(/bypass modes/);
@@ -219,7 +220,7 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
     for (const credits of [7, 8]) expect(honest(() => runLine(regolith(credits), 'remote1')).reaches, `$${credits}`).toBe(true);
     const six = regolith(6);
     const left = { ...six, runner: { ...six.runner, credits: 3, clicks: 3 } };
-    const purse = honest(() => serverValue(left, 'remote1', 0, undefined, false, { purse: { pool: 3, runOnly: 0, fund: 0, clicks: 3, keptRates: [] } }));
+    const purse = honest(() => serverValue(left, 'remote1', 0, undefined, { purse: { pool: 3, runOnly: 0, fund: 0, clicks: 3, keptRates: [] } }));
     expect(purse).toBeGreaterThan(4);
     expect(honest(() => serverValue(left, 'remote1'))).toBe(0);
   });
@@ -230,12 +231,16 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // V1-2 re-recorded 39: the agenda odds with the cards the engine's marks hold certain taken out (R-98, R-178)
   // V1-4 re-recorded 3 HQ values by a float rounding only (hqAgendaWorth sums before it divides; 1e-16 apart)
   // V1-5 (arm Ab) re-recorded 48: installed ice and open root cards out of the central agenda count
+  // R-D 2a re-recorded 8 (bug-report-2-turn17, humanoid-resources-idle): an unseen Méliès City Luxury Line with no click
+  // left at the access steals nothing (R-154, rules 1.16.10b)
+  // R-D 2b (R-209, 10.3.1c) re-recorded 19, each on a board whose Runner's unseen pool holds a code whose steal wins: the
+  // winning steal at the game's worth (stealWinWorth), not the point clock's steps past 7
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);
     for (const [f, row] of Object.entries(golden)) {
       const s = JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8'));
-      for (const [id, v] of Object.entries(row)) expect(asSide('runner', () => serverValue(s, id, 0, undefined, true)), `${f} ${id}`).toBe(v);
+      for (const [id, v] of Object.entries(row)) expect(asSide('runner', () => serverValue(s, id, 0)), `${f} ${id}`).toBe(v);
     }
   });
 });
@@ -314,6 +319,9 @@ describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-
 
   it("Brân 1.0 on the remote (deal 1141): at the encounter's start Rising Tide breaks all three; after its three boosts it still does (no Botulus counter)", () => {
     const b = boards('reask-1141-bran.json');
+    // R-D 2e: the Corp is LEO Construction, its end unused (trash Brân 1.0: end the run); the walk would read the run as
+    // ended at the server and break nothing. Spent here (its turn flag), so the pin keeps reading the re-ask class
+    for (const k of ['0', '3']) b[k].turnFlags = { ...b[k].turnFlags, [abilityUsedKey(b[k].corp.identity.instanceId, 0)]: 1 };
     expect(b['3'].runner.credits).toBe(b['0'].runner.credits - 3);
     expect(first(b['0'], 'remote-5')).toEqual({ broken: [0, 1, 2], botulus: 0, clicks: 0, plan: '3' });
     expect(first(b['3'], 'remote-5')).toEqual({ broken: [0, 1, 2], botulus: 0, clicks: 0, plan: '3' });
@@ -350,7 +358,7 @@ describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-
 describe('R-C1 W2 bar 6: an in-run prompt prices a card lost to damage by damageWorth (the chain class)', () => {
   const board = (f: string, k: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/w2/${f}`, import.meta.url), 'utf8'))[k];
   const answer = (s: GameState) => {
-    const a = asSide('runner', () => answerPrompt(s, 'runner', undefined, true));
+    const a = asSide('runner', () => answerPrompt(s, 'runner'));
     return a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : '?';
   };
 
@@ -379,11 +387,14 @@ describe('R-C1 W2 bar 9: no run that buys nothing (empty Archives, deal 2871)', 
   const boards = (): Record<string, GameState> => JSON.parse(readFileSync(new URL('./fixtures/w2/bar9-2871-archives.json', import.meta.url), 'utf8'));
   const rank = (s: GameState) => honest(() => (createAgent('runner', 'normal') as HeuristicRunnerAI).rankMainActions(s));
   const runScore = (s: GameState, server: string) => rank(s).find(r => r.action.type === 'INITIATE_RUN' && r.action.targetServerId === server)?.score;
-  it('T15, 0 credits and 4 clicks: the Archives run is not offered, and the ranking does not start with a run', () => {
+  // R-D 2c c1 (R-162): the HQ run (a breach, n = 3) now tops this board: its row's B1 no longer reads the Corp's ice at the
+  // clicks the line leaves (the cliff made it -1.12, now -0.12; rc2Part2a (i)). The pin is the run that buys nothing
+  it('T15, 0 credits and 4 clicks: the Archives run is not offered, and the ranking does not start with it', () => {
     const s = boards()['0'];
     expect([s.runner.credits, s.runner.clicks, s.corp.servers.archives.ice.length]).toEqual([0, 4, 0]);
     expect(runScore(s, 'archives')).toBe(-Infinity);
-    expect(rank(s)[0].action.type).not.toBe('INITIATE_RUN');
+    const first = rank(s)[0].action;
+    expect(first.type === 'INITIATE_RUN' && first.targetServerId === 'archives').toBe(false);
   });
   it('after a failed Archives run (3 clicks left): no run back onto Archives', () => {
     const s = boards()['1'];
@@ -429,7 +440,7 @@ describe('R-C1 W2: Knickknack O\'Brian\'s run-begin trash is the run\'s line (on
     else {
       expect(pick).not.toEqual(run);
       const ctx = agent.runnerContext();
-      holdRunLine(f.before, f.server, ctx.memory, ctx.wary, ctx.walkLine);
+      holdRunLine(f.before, f.server, ctx.memory, ctx.walkLine);
     }
     const at = executeAction(structuredClone(f.before), run);
     const prompt = at.pendingPrompts[0] as { source?: { cardCode: string; step: string } } | undefined;
@@ -437,8 +448,10 @@ describe('R-C1 W2: Knickknack O\'Brian\'s run-begin trash is the run\'s line (on
     const got = honest(() => agent.chooseAction(at)) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>;
     return { got, f };
   };
+  // R-D 2c c1 (R-162) moved 1001 T8's precondition back: with the Corp's ice read on the Runner's next turn the R&D run
+  // tops the board again (Part 2a had put it below Sure Gamble), so the pick is the run; the pin is the answer, unchanged
   it('1001 T8 R&D: the line breaks Flyswatter with Unity, so Unity is kept (the card\'s answer trashed it, and the run ended)', () => {
-    const { got } = answer('knick-1001-unity.json', false);
+    const { got } = answer('knick-1001-unity.json', true);
     expect(got.choice).toEqual({ kind: 'effect_cards', cardInstanceIds: [] });
   });
   // R-C2 Part 3 (F2, tracker R-15) moved 1471 T12's precondition: the run on remote-2 was first only by the nudge's +1.0

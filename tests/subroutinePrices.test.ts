@@ -11,9 +11,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ALL_CARDS, getCardScript } from '../src/core';
 import { subroutineFacts, subroutineRow, subroutineRowsFor } from '../src/ai/runs';
-import { labelEndsRun } from '../src/ai/corp/rez';
 import { labelSet } from '../scripts/runner-rework/s/labels';
 import { FACTS_FILE, GRID_FILE, gridHashes } from '../scripts/runner-rework/s/fixtures';
 
@@ -48,13 +46,6 @@ describe('the subroutine price is a table keyed by the facts (S item 1)', () => 
     const set = new Set(labels.map(l => l.label));
     const stale = subroutineRowsFor('').flatMap(r => r.for.filter(l => !set.has(l)).map(l => `${r.id}: ${l}`));
     expect(stale).toEqual([]);
-  });
-
-  it("rez.ts hasEndTheRun's facts reading answers as the old /end the run/ text test on every scripted ice's labels", () => {
-    // The Corp side's condition (1): every ice script with subroutines, not only the pool labels
-    const labels = ALL_CARDS.flatMap(c => getCardScript(c.code)?.ice?.subroutines ?? []).map(s => s.label);
-    expect(labels.length).toBeGreaterThan(100);
-    expect(labels.filter(l => labelEndsRun(l) !== /end the run/i.test(l))).toEqual([]);
   });
 
   it('a nested cost carries the row of what it nests ("X unless the Runner pays N", "X unless the Runner jacks out")', () => {

@@ -1,0 +1,243 @@
+/**
+ * The R-D checkpoint fix round, the Runner's fixes (brief netrunner-ai/runner-rework/briefs/rd-cp-fix.md rev 1; red team
+ * adversarial/2026-12-03-rd-cp-fix/findings.md). Section A: R-239. Sections B and E add their pins below.
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { createAgent } from '../src/ai';
+import { type GameAction, type GameState, activePrompt, createCardInstance, executeAction, getCardDefinition, getLegalActions } from '../src/core';
+import { simulate } from '../src/ai/prompts';
+import { runLine } from '../src/ai/runner/runLine';
+import { gatherRun } from '../src/ai/runner/walkView';
+import { inRunOptions } from '../src/ai/runner/inRun';
+import { type BreachPurse, serverValueWin } from '../src/ai/runs';
+import { stealWinWorth } from '../src/ai/valueModel';
+import { newGame } from './helpers';
+import { inDecision } from './helpers/pricing';
+import { asSide } from '../src/ai/pricing';
+
+type Ranked = { action: GameAction; score: number }[];
+const load = <T>(name: string): T => JSON.parse(readFileSync(new URL(`./fixtures/rd-cp/${name}.json`, import.meta.url), 'utf8'));
+const rank = (s: GameState): Ranked => asSide('runner', () => (createAgent('runner', 'normal') as unknown as { rankMainActions(s: GameState): Ranked }).rankMainActions(s));
+const same = (a: GameAction, b: GameAction) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * A, R-239 (tracker R-239; the A7 ruling, R-C1 CP2 O rev 1 S3): NRDB g3 deal 1183 (Totes Undefeated Leo v Trick Shot
+ * Zahya) at 0176074, T6, 1 click, 8 credits. remote-2 is iceless, its root a rezzed Regolith Mining License with 3 credits.
+ * Hannah "Wheels" Pilintra's "[click]: Gain [click]. Run a remote server" spends no net click, and the breach nets 0 (the
+ * trash's 2.75 against its 3), so its row scored exactly 0 and topped a board where every click action is below 0.
+ * No rules change: AI scoring only (a card's "run a server", 6.1.4).
+ */
+describe('R-239: a free card-begun run that buys nothing is not offered', () => {
+  const board = load<{ action: GameAction; state: GameState }>('r239-1183-t6');
+  const hannah = board.action;
+  // R-D Part 5 (R-193): Clean Getaway's 6 now sits on its success end board, and at 8 credits with 1 click it is the board's
+  // pick (it nets 4 for the click). These pins are about Hannah's free run, so they read the grip without it; the full grip's
+  // pick is pinned below as Part 5's
+  const CLEAN_GETAWAY = '35014';
+  const noGetaway = (s: GameState): GameState => ({ ...s, runner: { ...s.runner, grip: s.runner.grip.filter(c => c.cardCode !== CLEAN_GETAWAY) } });
+  const withRegolith = (credits: number): GameState => {
+    const s = structuredClone(board.state);
+    for (const c of s.corp.servers['remote-2'].root) if (c.tokens?.credit !== undefined) c.tokens.credit = credits;
+    return noGetaway(s);
+  };
+
+  it('1183 T6: Hannah\'s run is -Infinity, and the pick is a click action', () => {
+    const ranked = rank(noGetaway(structuredClone(board.state)));
+    expect(ranked.find(r => same(r.action, hannah))?.score).toBe(-Infinity);
+    // A basic click action (one card fewer in the grip, the draw is now the pick over the credit; both below 0)
+    expect(['GAIN_CREDIT', 'DRAW_CARD']).toContain(ranked[0].action.type);
+    expect(ranked[0].score).toBeLessThan(0);
+    // The full grip (R-D Part 5): Hannah's run stays cut, and Clean Getaway is the pick, above 0
+    const full = rank(structuredClone(board.state));
+    expect(full.find(r => same(r.action, hannah))?.score).toBe(-Infinity);
+    const top = full[0].action as { type: string; cardInstanceId?: string };
+    expect(board.state.runner.grip.find(c => c.instanceId === top.cardInstanceId)?.cardCode).toBe(CLEAN_GETAWAY);
+    expect(full[0].score).toBeGreaterThan(0);
+  });
+
+  it('the twin with a breach worth something keeps the run: Regolith at 12 credits, and at 6 (just above 0)', () => {
+    for (const credits of [12, 6]) {
+      const ranked = rank(withRegolith(credits));
+      expect(same(ranked[0].action, hannah), `Regolith ${credits}`).toBe(true);
+      expect(ranked[0].score).toBeGreaterThan(0);
+    }
+  });
+
+  it('the control: a card-begun run that spends a click keeps its negative score (the cut reads spendsClick)', () => {
+    const ranked = rank(structuredClone(board.state));
+    const s = board.state;
+    const bahia = ranked.find(r => 'cardInstanceId' in r.action && s.runner.grip.some(c => c.instanceId === (r.action as { cardInstanceId: string }).cardInstanceId && getCardDefinition(c.cardCode).title === 'Bahia Bands'));
+    expect(bahia, 'Bahia Bands in the grip').toBeDefined();
+    expect(bahia!.score).toBeLessThan(0);
+    expect(Number.isFinite(bahia!.score)).toBe(true);
+  });
+});
+
+/**
+ * B (audit AI-RD2B-ARCHIVES-WIN-SET; red team R5): the Archives set through the steal set's owner (stealSet). Each step reads
+ * the purse and the grip the steps before it left (1.16.10, 10.4.4), only the steal that reaches 7 wins (10.3.1c) before its
+ * damage (10.3.1a), and the Runner picks the order (7.3.2) and may decline a payable cost (1.16.10a).
+ * Méliès City Luxury Line (36026, 3 points, "spend [click]" to steal); Fujii Asset Retrieval (34040, 3 points, 2 net damage
+ * when stolen).
+ */
+describe('B: the Archives steal set', () => {
+  const MELIES = '36026';
+  const FUJII = '34040';
+  const archives = (score: number, codes: string[], grip: number, clicks: number) => {
+    const s = newGame(7);
+    s.runner.score = score;
+    s.corp.score = 0;
+    s.runner.grip = s.runner.grip.slice(0, grip);
+    const cards = codes.map(c => Object.assign(createCardInstance(s, c), { faceUp: true }));
+    s.corp.archives.faceUp = cards;
+    s.corp.archives.faceDown = [];
+    s.corp.servers.archives.root = [];
+    const purse: BreachPurse = { pool: 3, runOnly: 0, fund: 0, clicks, keptRates: [] };
+    return inDecision(s, 'runner', () => ({ s, ...serverValueWin(s, 'archives', 0, undefined, { purse }, grip), win7: stealWinWorth(s, 'runner') }));
+  };
+
+  it('two Méliès with 1 click: one steal, no win; with 2 clicks the win, less the first steal\'s click', () => {
+    const one = archives(3, [MELIES, MELIES], 5, 1);
+    expect(one.win).toBe(0);
+    expect(one.value).toBeGreaterThan(0);
+    expect(one.value).toBeCloseTo(archives(3, [MELIES], 5, 1).value, 9); // one steal's worth, the second unpaid
+    const two = archives(3, [MELIES, MELIES], 5, 2);
+    expect(two.win).toBe(1);
+    expect(two.value).toBeLessThan(two.win7);
+    expect(two.value).toBeGreaterThan(two.win7 - 3);
+  });
+
+  it('two Fujii from 1 point: grip 1 flatlines on the first steal (no win); grip 3 wins, less the first steal\'s damage', () => {
+    const one = archives(1, [FUJII, FUJII], 1, 1);
+    expect(one.win).toBe(0);
+    expect(one.value).toBeLessThan(0); // the forced first steal's flatline, priced by the steal's owner (damageWorth)
+    const three = archives(1, [FUJII, FUJII], 3, 1);
+    expect(three.win).toBe(1);
+    expect(three.value).toBeLessThan(three.win7);
+  });
+
+  it('Fujii + Méliès from 1 point, grip 1: Méliès first (its click paid), then Fujii wins (R5); with no click, Fujii alone flatlines', () => {
+    expect(archives(1, [FUJII, MELIES], 1, 1).win).toBe(1);
+    expect(archives(1, [FUJII, MELIES], 1, 0).win).toBe(0);
+  });
+
+  it('a one-agenda set at match point is the win (control)', () => {
+    const one = archives(4, [FUJII], 1, 1);
+    expect(one.win).toBe(1);
+    expect(one.value).toBeCloseTo(one.win7, 9);
+  });
+});
+
+/**
+ * E (the joint hunt's finding 1, adversarial/2026-12-03-joint-rd-hunt/findings.md; the hunt's fix (b); red team R1-R4): the
+ * rerun after a stopper's end (2e's C1) after a card-begun run too, as a new run (5.2.7f) with none of the first run's
+ * facts. Alarm Clock (34078): "When your turn begins, you may run HQ. The first time you encounter a piece of ice during that
+ * run, you may bypass it." LEO Construction: Labor Solutions (the Corp's identity, inst-1) ends a run by trashing a bioroid
+ * once a turn. Boards: the hunt's states (its turn-start Alarm prompt open), with the Runner's saved memory.
+ * Rules: 5.2.7f (a run is a new action), 6.9.4e, 6.9.4g, 9.2.8, 6.1.4, 10.6.3b (the fund).
+ */
+describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
+  type Hunt = { state: GameState; memory?: [string, unknown][] };
+  const LEO = 'ability:inst-1:0';
+  const answer = (f: Hunt): string => {
+    const agent = createAgent('runner', 'normal') as unknown as { memory?: Map<string, unknown>; chooseAction(s: GameState): GameAction };
+    for (const [k, v] of f.memory ?? []) agent.memory?.set(k, v);
+    const a = agent.chooseAction(structuredClone(f.state)) as { choice?: { optionId?: string } };
+    return a.choice?.optionId ?? '';
+  };
+  /** The yes answer's begun run, and its line on HQ (the run under way's question). */
+  const yesLine = (s: GameState) => {
+    const p = activePrompt(s)!;
+    const after = simulate(s, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_choice', optionId: 'yes' } } as GameAction)!;
+    return inDecision(after, 'runner', () => runLine(after, 'hq', {}));
+  };
+  const steps = (l: { line: { kind: string }[] }) => l.line.map(x => x.kind);
+
+  it('1. aln815-T14 (Brân alone on HQ): yes, and the line is bypass, the Corp\'s stop, then the rerun breaches', () => {
+    const f = load<Hunt>('aln815-T14-n');
+    expect(answer(f)).toBe('yes');
+    const l = yesLine(f.state);
+    expect(l.reaches).toBe(true);
+    expect(l.end?.reran).toBe(true);
+    expect(steps(l)).toEqual(['bypass', 'corp']);
+  }, 300_000);
+
+  it('2. its twin with LEO spent: yes, and the line is the line with no stoppers read', () => {
+    const f = load<Hunt>('aln815-T14-n');
+    const s = { ...f.state, turnFlags: { ...f.state.turnFlags, [LEO]: 1 } };
+    expect(answer({ ...f, state: s })).toBe('yes');
+    const p = activePrompt(s)!;
+    const after = simulate(s, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_choice', optionId: 'yes' } } as GameAction)!;
+    const a = inDecision(after, 'runner', () => runLine(after, 'hq', {}));
+    const none = inDecision(after, 'runner', () => runLine(after, 'hq', { noStoppers: true }));
+    expect(a.end?.stop).toBeUndefined();
+    expect(a.worth).toBe(none.worth);
+    expect(a.line).toEqual(none.line);
+  }, 300_000);
+
+  it('3. aln859-T13 (Bumi rezzed, Brân unrezzed): yes', () => {
+    expect(answer(load<Hunt>('aln859-T13-n'))).toBe('yes');
+  }, 300_000);
+
+  // Red team R4: the reason, not the answer. Two rezzed bioroids and no breaker: after the break and the rerun's click no
+  // click is left for the other bioroid, so the yes line cannot reach HQ this turn. The answer then rests on fix (a)'s price
+  // of a bioroid LEO trashes (corpCardValue), which learned round 1 revisits
+  it('4. control, aln859-T14 (Bumi and Brân rezzed, no breaker): the yes line does not reach', () => {
+    const l = yesLine(load<Hunt>('aln859-T14-n').state);
+    expect(l.reaches).toBe(false);
+    expect(l.end?.reran).toBeUndefined();
+  }, 300_000);
+
+  // Red team R1: the Runner's half only, on the board the Corp's rez would make (Bumi rezzed). Whether the Corp rezzes there
+  // is the Corp brief's question (its C1)
+  it('5. xn859-T4 with Bumi rezzed: yes, and the line is bypass Bumi, the Corp\'s stop, then the rerun breaches', () => {
+    const f = load<Hunt>('xn859-T4-hq-alarm');
+    const s = structuredClone(f.state);
+    const bumi = s.corp.servers.hq.ice.find(c => getCardDefinition(c.cardCode).title === 'Bumi 1.0')!;
+    bumi.isRezzed = true;
+    expect(answer({ ...f, state: s })).toBe('yes');
+    const l = yesLine(s);
+    expect(l.reaches).toBe(true);
+    expect(l.end?.reran).toBe(true);
+    expect(steps(l)).toEqual(['bypass', 'corp']);
+  }, 300_000);
+
+  // Red team R2: the rerun's breach is priced with none of the first run (its activeRun), on a live run of a card that puts
+  // facts on it: Jailbreak (30028, extraAccesses), Beatriz Friere Gonzalez (34028, breachInstead R&D)
+  it.each([['Jailbreak', '30028'], ['Beatriz', '34028']])('6b. a live %s run into LEO reruns, and its breach is the one with the first run\'s facts cleared', (_, code) => {
+    const f = load<Hunt>('aln815-T14-n');
+    const s0 = structuredClone(f.state);
+    const p = activePrompt(s0)!;
+    const s = structuredClone(simulate(s0, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_choice', optionId: 'no' } } as GameAction)!);
+    s.runner.clicks = 8; // enough to click through Brân's subroutines, so LEO's stop is the Corp's answer
+    const card = createCardInstance(s, code);
+    if (code === '34028') s.runner.rig.resources.push({ ...card, isRezzed: true });
+    else s.runner.grip.push(card);
+    const begin = getLegalActions(s, 'runner').find(a => 'cardInstanceId' in a && a.cardInstanceId === card.instanceId)!;
+    let at = executeAction(s, begin);
+    const ask = activePrompt(at);
+    if (ask?.kind === 'effect_choice' && ask.options.some(o => o.id === 'hq')) at = executeAction(at, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: ask.id, choice: { kind: 'effect_choice', optionId: 'hq' } } as GameAction);
+    expect(at.activeRun?.server).toBe('hq');
+    const cleared = structuredClone(at);
+    cleared.activeRun = { ...cleared.activeRun!, extraAccesses: 0, breachInstead: undefined };
+    const o = inDecision(at, 'runner', () => inRunOptions(at, undefined));
+    const live = inDecision(at, 'runner', () => runLine(at, 'hq', o));
+    const plain = inDecision(cleared, 'runner', () => runLine(cleared, 'hq', o));
+    expect(live.end?.reran).toBe(true);
+    expect(live.end).toEqual(plain.end);
+    expect(live.parts?.breach).toBe(plain.parts?.breach);
+  }, 300_000);
+
+  // The rez tax row (Tread Lightly, 30012: "the rez cost of each piece of ice is increased by 3 credits"): the question
+  // carries the run's tax on the target, which the walk takes off a known ice's rez cost on the rerun (a new run)
+  it('7. a Tread Lightly question carries its rez tax on the target for the rerun to drop; a plain one has none', () => {
+    const f = load<Hunt>('aln859-T13-n');
+    const p = activePrompt(f.state)!;
+    const s = simulate(f.state, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_choice', optionId: 'no' } } as GameAction)!;
+    const tread = inDecision(s, 'runner', () => gatherRun(s, 'hq', { rezTax: 3 }));
+    const plain = inDecision(s, 'runner', () => gatherRun(s, 'hq', {}));
+    expect(typeof tread === 'object' && tread.target.rezTax).toBe(3);
+    expect(typeof plain === 'object' && plain.target.rezTax).toBeUndefined();
+  }, 300_000);
+});

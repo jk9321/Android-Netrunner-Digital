@@ -128,7 +128,7 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
   /** The run's price on the board (the root known: the Runner saw both cards) and the turn as played. */
   const priced = (s: GameState, server: string) => {
     const memory = new Map(s.corp.servers[server].root.map(c => [c.instanceId, c.cardCode]));
-    return inDecision(s, 'runner', () => runRank(s, server, { memory, wary: true }));
+    return inDecision(s, 'runner', () => runRank(s, server, { memory }));
   };
   const fruitless = (s: GameState, server: string) => {
     const { runs, end } = playTurn(s);
@@ -153,10 +153,20 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
       // A credit event first (5 credits: Sure Gamble to 9) makes the run worth it: what is pinned is the run that cannot trash
       expect(fruitless(s, 'remote-6')).toBe(false);
     });
-  it('seed 217 counter-pin (RT7): at 7 credits the Runner runs remote-6 and trashes Spin Doctor', () => {
-    const { runs, end } = playTurn(seed217(7));
+  // R-D 2b (R-209, rule 10.3.1c): on the recorded board (Runner 5) any 2-point agenda stolen wins, and remote-5 holds an
+  // unseen root card behind two rezzed ice: at 7 credits the Runner runs it, steals Orbital Superiority and wins. The
+  // counter-pin is kept on the board at Runner 3, where no steal wins, so it still reads the trash on the credits left
+  it('seed 217 counter-pin (RT7): at 7 credits (Runner 3, no steal wins) the Runner runs remote-6 and trashes Spin Doctor', () => {
+    const s = seed217(7);
+    s.runner.score = 3;
+    const { runs, end } = playTurn(s);
     expect(runs).toContain('remote-6');
     expect(spinDoctorLeft(end, 'remote-6')).toBe(false);
+  });
+  it('seed 217 at 7 credits as recorded (Runner 5): the Runner runs remote-5 for the steal that wins (R-209)', () => {
+    const { runs, end } = playTurn(seed217(7));
+    expect(runs[0]).toBe('remote-5');
+    expect(end.winner).toBe('runner');
   });
   // R-14l (R-C1, the walk's end board) replaced the stopgap owner: the walk plays the line it prices (tank Tithe's
   // subroutine, then trash Spin Doctor with the 2 credits the line leaves). R-C1 V3 (brief rev 1 M1): the pin is the
@@ -188,7 +198,7 @@ describe('B4d (a): the R&D price reads only the marks still certain (certainRdMa
     const plain = s1.corp.rd.filter(c => getCardDefinition(c.cardCode).type_code !== 'agenda').slice(0, 2);
     for (const c of plain) take(s1.corp.rd, c.instanceId);
     s1.corp.rd.splice(1, 0, ...plain);
-    const value = (s: GameState) => asSide('runner', () => serverValue(s, 'rd', 0, undefined, true));
+    const value = (s: GameState) => asSide('runner', () => serverValue(s, 'rd', 0));
     const unseen = value(s1);
     const s2 = act(s1, n => runnerSeesRd(n, n.corp.rd[0]));
     expect(value(s2)).toBeGreaterThan(unseen * 2); // control: seen on top, the agenda is priced as there
@@ -300,7 +310,7 @@ describe('B4d (c): the cards a prompt shows are pinned identities of the deal, s
     return asSide('runner', () =>
       Array.from({ length: 24 }, (_, k) => {
         const view = guessRunnerView(s, k);
-        return honestPromptView(s, { view, slots: (v: GameState) => runnerUnknownSlots(v), synergy: true, answer: () => { throw new Error('not asked'); } }).view;
+        return honestPromptView(s, { view, slots: (v: GameState) => runnerUnknownSlots(v), answer: () => { throw new Error('not asked'); } }).view;
       }),
     );
   }
@@ -413,7 +423,7 @@ describe('B4d (e): the main-phase ranking reads the Runner\'s view, not the Corp
     return s;
   }
   const hqRun = (s: GameState) =>
-    inDecision(s, 'runner', () => new HeuristicRunnerAI({ synergy: true }).rankMainActions(s)).find(r => r.action.type === 'INITIATE_RUN' && r.action.targetServerId === 'hq')!.score;
+    inDecision(s, 'runner', () => new HeuristicRunnerAI({ }).rankMainActions(s)).find(r => r.action.type === 'INITIATE_RUN' && r.action.targetServerId === 'hq')!.score;
   it('Gemini S1: two boards the Runner cannot tell apart (an agenda in HQ or in R&D) give the same HQ run score', () => {
     expect(hqRun(board(true))).toBe(hqRun(board(false)));
   });
@@ -425,7 +435,7 @@ describe('B4d (e): the main-phase ranking reads the Runner\'s view, not the Corp
     a.faceUp = true;
     s.corp.servers['remote-9'] = { id: 'remote-9', name: 'Remote 9', isRemote: true, ice: [], root: [a] } as Server;
     expect(s.runner.grip.length).toBeGreaterThan(2);
-    const worth = (grip: number) => inDecision(s, 'runner', () => serverValue(s, 'remote-9', 0, undefined, false, undefined, grip));
+    const worth = (grip: number) => inDecision(s, 'runner', () => serverValue(s, 'remote-9', 0, undefined, undefined, grip));
     expect(worth(s.runner.grip.length)).not.toBe(0);
     expect(worth(1)).toBe(0);
   });

@@ -54,7 +54,7 @@ describe('Runner AI pins (known-failing until after main is pushed: the Runner r
       const ai = new HeuristicRunnerAI();
       ai.observe(s);
       expect(ai.knownCards().has(upgrade)).toBe(false);
-      return serverValue(s, 'hq', 0, ai.knownCards(), true);
+      return serverValue(s, 'hq', 0, ai.knownCards());
     });
     expect(prices[0]).toBeCloseTo(prices[1], 6);
   });
@@ -83,7 +83,7 @@ describe('Runner AI pins (known-failing until after main is pushed: the Runner r
       ai.observe(afterRun);
       ai.observe(s);
       expect(ai.knownCards().has(card)).toBe(false);
-      return serverValue(s, server, 0, ai.knownCards(), true);
+      return serverValue(s, server, 0, ai.knownCards());
     });
     expect(prices[0]).toBeCloseTo(prices[1], 6);
   });

@@ -4,11 +4,11 @@ import { promptAnswers, promptInPlaceIds, scoreAnswer, shownByPrompt, simulate, 
 import { freezeAsked } from '../valueModel';
 
 /**
- * R-B B3 commit 2 (brief runner-rework/briefs/b3-prompt-view.md rev 2): the deciding Normal Runner answers its prompts
+ * The deciding Normal Runner answers its prompts
  * on its own view (rule 10.2.2a), with what the prompt shows it. The cards a prompt names fall in three classes, read
  * from the engine's rule for the Runner's screen (core/view.ts viewFor: the prompt's cards, each with its face or not):
  *  - shown by identity: a card the screen shows face up (a search's candidates, a card being installed from a hidden
- *    zone, the card being accessed). A Corp card is a pinned identity of the deal itself (B4d (c): runnerReply.ts
+ *    zone, the card being accessed). A Corp card is a pinned identity of the deal itself (runnerReply.ts
  *    guessRunnerView deals the rest around it, so the deal's pool and rules hold); a stack card keeps its identity in
  *    any deal (the deal shuffles the stack's cards, not their codes).
  *  - shown in place: a card the prompt shows by its text whose place the Runner knows (its entry's `promptShows.inPlace`,
@@ -33,7 +33,6 @@ export interface PromptViewPorts {
   /** runnerReply.ts runnerUnknownSlots with the Runner's memory. */
   slots: (state: GameState) => UnknownSlots;
   memory?: RunnerMemory;
-  synergy: boolean;
   /** prompts.ts answerPrompt for the Runner, on a state. */
   answer: (state: GameState) => GameAction;
 }
@@ -49,10 +48,9 @@ export type PromptPath = 'view' | 'again' | 'last' | 'today';
 /**
  * The prompts that keep today's answer path, so the honest view is not built for them:
  *  - 'host': a host step during a run (which ice a program installs on: core/scripts/steps.ts RunnerHostData), pinned
- *    as known failures for R-C1 (the brief, "In a run").
- * R-93's 'fetch' class (rulings 19.6: a prompt that shows by face a card of the Runner's own stack, Mutual Favor) left
- * with F117 (the Corp side's D1 and D2: the shown card is a seen arrival priced by its owner, and the search's install
- * is followed), so those prompts are answered on the honest view and its known leak is closed.
+ *    as known failures ("In a run").
+ * A prompt that shows by face a card of the Runner's own stack (Mutual Favor; R-93, F117) is answered on the honest
+ * view: the shown card is a seen arrival priced by its owner, and the search's install is followed.
  */
 export function todayPathKind(state: GameState): 'host' | null {
   const prompt = activePrompt(state);
@@ -85,7 +83,7 @@ export function promptShownIds(state: GameState): ReadonlySet<string> {
   const known = shownByState.get(state);
   if (known) return known;
   const out = new Set<string>();
-  shownByState.set(freezeAsked(state), out); // read only once asked (F3's tripwire, B4 brief rev 1d)
+  shownByState.set(freezeAsked(state), out); // read only once asked (F3's tripwire)
   for (const id of shownByPrompt(state, 'runner')) if (findCardAnywhere(state, id)) out.add(id);
   return out;
 }
@@ -97,9 +95,9 @@ export { promptInPlaceIds };
 
 /**
  * The honest view: `ports.view` with every card the prompt shows by identity or in place kept as it really is (the
- * classes above). B4d (c), red team RT2: a shown Corp card is a pinned identity of the deal itself (runnerReply.ts
+ * classes above). A shown Corp card is a pinned identity of the deal itself (runnerReply.ts
  * guessRunnerView: the deal keeps it and deals the rest around it, with its root kinds, holdsOne and the certain counts),
- * so no swap is made here; the swap and its copy of the deal's fit test are gone (one owner of a legal deal). `kept`: the
+ * so no swap is made here (one owner of a legal deal). `kept`: the
  * ids already right in the view; `unkept`: a shown Corp card the view handed in does not hold as it is (a view not dealt
  * with the pins), left as dealt and read as unknown.
  */
@@ -148,11 +146,11 @@ export function honestPromptAnswer(state: GameState, ports: PromptViewPorts): { 
   const best = withChainWork(view, at => {
     let pick: GameAction | undefined;
     let bestScore = -Infinity;
-    for (const a of promptAnswers(view, 'runner', ports.synergy)) {
+    for (const a of promptAnswers(view, 'runner')) {
       if (!isLegalAction(state, a)) continue;
       const after = simulate(view, a);
       if (!after) continue;
-      const score = scoreAnswer(view, prompt, a, after, 'runner', ports.memory, ports.synergy, at);
+      const score = scoreAnswer(view, prompt, a, after, 'runner', ports.memory, at);
       if (score > bestScore) {
         bestScore = score;
         pick = a;

@@ -1,0 +1,71 @@
+F173 + F171b lockstep: 369 deals, 2 errors, 0 cuts, 0 late
+
+## batch: 221 deals; moved picks 0.000 ± 0.000 a game; stopper prompts asked 64; copy check 0
+stopper prompts, loss0: 34; answers parent->tip {"no->no":30,"yes->yes":2,"cards->cards":2}; ms median 29.10 -> 22.70, worst 152.80 -> 149.00
+stopper prompts, lossPos: 30; answers parent->tip {"cards->cards":24,"yes->yes":6}; ms median 15.90 -> 14.60, worst 76.40 -> 75.70
+moved, not at a stopper prompt, by card or action: {}
+games with moved picks (0): 
+time tip/parent 0.28% ± 0.13 (SE, the deal the unit)
+| kind | decisions | parent ms/dec | tip ms/dec | time | parent worst ms | tip worst ms |
+|---|--:|--:|--:|--:|--:|--:|
+| cMain | 12937 | 745.12 | 747.41 | 0.31% | 22235 | 21843 |
+| cOther | 4329 | 38.36 | 38.49 | 0.32% | 3117 | 2949 |
+| cWin | 4258 | 10.01 | 10.19 | 1.70% | 967 | 889 |
+| rMain | 16198 | 180.19 | 180.57 | 0.21% | 4418 | 4208 |
+| rRun | 18570 | 4.12 | 4.09 | -0.59% | 818 | 897 |
+| rWin | 13 | 15.15 | 13.77 | -9.14% | 37 | 41 |
+moved by kind and board: {}
+
+## human: 38 deals; moved picks 0.000 ± 0.000 a game; stopper prompts asked 3; copy check 0
+stopper prompts, loss0: 0; answers parent->tip {}; ms median - -> -, worst - -> -
+stopper prompts, lossPos: 3; answers parent->tip {"yes->yes":1,"cards->cards":2}; ms median 17.60 -> 21.40, worst 59.00 -> 59.00
+moved, not at a stopper prompt, by card or action: {}
+games with moved picks (0): 
+time tip/parent -0.17% ± 0.25 (SE, the deal the unit)
+| kind | decisions | parent ms/dec | tip ms/dec | time | parent worst ms | tip worst ms |
+|---|--:|--:|--:|--:|--:|--:|
+| cMain | 2166 | 1322.40 | 1319.60 | -0.21% | 27212 | 25129 |
+| cOther | 1137 | 40.81 | 41.75 | 2.30% | 2287 | 2449 |
+| cWin | 759 | 5.27 | 5.29 | 0.45% | 129 | 126 |
+| rMain | 2703 | 260.98 | 260.55 | -0.16% | 7555 | 7907 |
+| rRun | 2576 | 5.16 | 5.10 | -1.17% | 448 | 532 |
+| rWin | 31 | 64.00 | 63.39 | -0.96% | 322 | 319 |
+moved by kind and board: {}
+
+## nrdb: 110 deals; moved picks 0.000 ± 0.000 a game; stopper prompts asked 43; copy check 0
+stopper prompts, loss0: 35; answers parent->tip {"no->no":28,"yes->yes":3,"cards->cards":4}; ms median 19.40 -> 21.80, worst 281.90 -> 265.30
+stopper prompts, lossPos: 8; answers parent->tip {"cards->cards":8}; ms median 9.40 -> 7.00, worst 27.40 -> 21.60
+moved, not at a stopper prompt, by card or action: {}
+games with moved picks (0): 
+time tip/parent 0.02% ± 0.18 (SE, the deal the unit)
+| kind | decisions | parent ms/dec | tip ms/dec | time | parent worst ms | tip worst ms |
+|---|--:|--:|--:|--:|--:|--:|
+| cMain | 6072 | 683.77 | 683.07 | -0.10% | 30925 | 29669 |
+| cOther | 3340 | 29.13 | 29.40 | 0.93% | 3220 | 3251 |
+| cWin | 2002 | 5.59 | 5.62 | 0.45% | 343 | 263 |
+| rMain | 7830 | 177.62 | 178.16 | 0.30% | 6793 | 6965 |
+| rRun | 8527 | 3.24 | 3.28 | 1.13% | 359 | 417 |
+| rWin | 58 | 7.84 | 6.79 | -13.41% | 27 | 27 |
+moved by kind and board: {}
+
+## all: 369 deals; moved picks 0.000 ± 0.000 a game; stopper prompts asked 110; copy check 0
+stopper prompts, loss0: 69; answers parent->tip {"no->no":58,"yes->yes":5,"cards->cards":6}; ms median 24.30 -> 22.70, worst 281.90 -> 265.30
+stopper prompts, lossPos: 41; answers parent->tip {"cards->cards":34,"yes->yes":7}; ms median 15.80 -> 13.10, worst 76.40 -> 75.70
+moved, not at a stopper prompt, by card or action: {}
+games with moved picks (0): 
+time tip/parent 0.14% ± 0.10 (SE, the deal the unit)
+| kind | decisions | parent ms/dec | tip ms/dec | time | parent worst ms | tip worst ms |
+|---|--:|--:|--:|--:|--:|--:|
+| cMain | 21175 | 786.58 | 787.49 | 0.12% | 30925 | 29669 |
+| cOther | 8806 | 35.18 | 35.46 | 0.81% | 3220 | 3251 |
+| cWin | 7019 | 8.24 | 8.35 | 1.37% | 967 | 889 |
+| rMain | 26731 | 187.61 | 187.95 | 0.18% | 7555 | 7907 |
+| rRun | 29673 | 3.96 | 3.95 | -0.25% | 818 | 897 |
+| rWin | 102 | 25.84 | 24.88 | -3.72% | 322 | 319 |
+moved by kind and board: {}
+
+## Moved picks (bar: none 'other'): 0 kept
+
+## Errors
+{"kind":"error","pool":"human","seed":24,"file":"tests/fixtures/human-games/report-24.json","error":"IllegalActionError: Waiting on a decision: Runner: discard 2 card(s) down to your maximum hand size of 5.\n    at Module.executeAction (/home/runner/work/Android-Netrunner-Digital/Android-Netrunner-Digital/node_modules/.cache/corp-cp-fix-lockstep/82/parent/src/core/engine/gameEngine.ts:87:11)\n    at main (/home/runner/work/Android-Netrunner-Digital/Android-Netrunner-Digital/scripts/untangle/corp
+{"kind":"error","pool":"human","seed":82,"file":"tests/fixtures/bug-report-82-maintenance-access.json","error":"IllegalActionError: That prompt is not waiting for an answer\n    at illegal (/home/runner/work/Android-Netrunner-Digital/Android-Netrunner-Digital/node_modules/.cache/corp-cp-fix-lockstep/114/parent/src/core/engine/helpers.ts:11:9)\n    at answerPrompt (/home/runner/work/Android-Netrunner-Digital/Android-Netrunner-Digital/node_modules/.cache/corp-cp-fix-lockstep/114/parent/src/core/en

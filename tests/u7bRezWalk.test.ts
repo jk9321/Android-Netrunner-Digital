@@ -22,8 +22,8 @@ const pin = (name: string): { state: GameState; ice: CardInstance } => {
   return { state: p.state, ice: p.state.corp.servers[p.server].ice.find(c => c.instanceId === p.ice)! };
 };
 const read = (state: GameState, ice: CardInstance) =>
-  inDecision(state, 'corp', () => ({ counted: countedRez(state, ice), reading: rezReading(state, ice), parts: modelRezParts(state, ice, true)! }));
-const choose = (state: GameState, ice: CardInstance) => new HeuristicCorpAI({ synergy: true }).chooseRez(structuredClone(state), [ice]);
+  inDecision(state, 'corp', () => ({ counted: countedRez(state, ice), reading: rezReading(state, ice), parts: modelRezParts(state, ice)! }));
+const choose = (state: GameState, ice: CardInstance) => new HeuristicCorpAI({ }).chooseRez(structuredClone(state), [ice]);
 
 describe('untangle U7b: the rez model reads the walk', () => {
   // Pin 2 (NRDB 1671 T19, HQ, Cloud Eater, an Alarm Clock run). Today countedRez read a free bypass and passed; the walk's
@@ -49,8 +49,12 @@ describe('untangle U7b: the rez model reads the walk', () => {
   });
 
   // Pin 5 (g1 1141 T19, HQ, Tithe, outermost of 3 with 2 unrezzed further in). Out of the walk's scope (R1): today's
-  // reading stays, and today was right here (judge -913)
-  it('pin 5: unrezzed ice further in keeps today\'s reading, which passes', () => {
+  // reading stays, and today was right here (judge -913). R-D 2c c1 (Corp coordinator's ruling, r-d/2c/corp-ruling-c1-tests.md):
+  // it.fails, owner tracker F168. On 2b pass -87.73 against rez -88.47 (pass, by 0.75); with c1 pass -90.77 against rez
+  // -89.37 (rez, by 1.4). Neither margin is near the judge's game-scale answer, so the pin held by luck; the likely cause
+  // (not verified) is the inner ice's later rez that today's reading does not price (after Tithe the Corp holds 5, under
+  // Brân's 6). Do not re-pin to rez: the judge says pass
+  it.fails('pin 5: unrezzed ice further in keeps today\'s reading, which passes (owner F168)', () => {
     const { state, ice } = pin('pin5-tithe-1141-t19');
     const r = read(state, ice);
     expect(r.reading).toBeUndefined();
@@ -60,8 +64,9 @@ describe('untangle U7b: the rez model reads the walk', () => {
   // Pin 1 (g1 3121 T17, HQ, Brân 1.0). The build rezzes it (the walk's line ends at Brân), and the count's judge agreed,
   // but only because the judge's Runner is the same walk: Botulus inst-76 on Brân offers its break at the encounter
   // (USE_ABILITY), and the walk's search never reaches a breach line (red team S1 (i)). Today's iceCreditNeed reads 0.
-  // Owner: the Runner row R-C2 files for the refused hosted-Botulus break on a bioroid
-  it.fails('pin 1: the walk uses the hosted Botulus and breaks Brân (Runner row: refused hosted-Botulus break)', () => {
+  // Owner: the Runner row R-C2 files for the refused hosted-Botulus break on a bioroid. R-D Part 0 found the break priced
+  // out, not missed: HQ's steal read 18.6 against a win worth 50 (R-209, rule 10.3.1c); R-D 2b prices it as the game
+  it('pin 1: the walk uses the hosted Botulus and breaks Brân (R-209: the steal that wins is the game)', () => {
     const { state, ice } = pin('pin1-bran-3121-t17');
     expect(read(state, ice).parts.stops).toBe(false);
   });
@@ -80,7 +85,7 @@ describe('untangle U7b: the rez model reads the walk', () => {
   it('the line is the same on the masked view', () => {
     const { state } = pin('pin3-tithe-1041-t7');
     const line = (s: GameState) => {
-      const l = runnerPorts.rezLine(s, true);
+      const l = runnerPorts.rezLine(s);
       return l.refused !== undefined ? l.refused : JSON.stringify({ line: l.line, kind: l.end.kind });
     };
     expect(line(guessRunnerView(state, 0))).toBe(line(state));

@@ -5,7 +5,6 @@ import { abilityUsedKey } from '../../core/engine/actions/ability';
 import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, PACE, perTurn, priceIce, pricingIce, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { extraAccessWorth, tagCost } from '../runs';
-import { tuning } from '../synergy';
 import { cardTag, onBoard } from '../evaluate';
 import { badPublicityWorth } from '../prompts';
 import type { GameState } from '../../core';
@@ -49,7 +48,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36005': {
     synergy: { gives: { trash: 1.5 }, wants: { runs: 1 } },
     value: { rig: 1.5 }, // Three paid trashes, with stealth credits
-    // 3 counters, each a paid trash of an accessed card (stealth credits only). R-143 (R-C2 Part 1d): its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    // 3 counters, each a paid trash of an accessed card (stealth credits only). R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: state => (stealthCredits(state) > 0 ? 2 : 0.5) }, // A paid trash of an accessed card, with stealth credits only
   },
@@ -84,8 +83,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Vic
   '36009': {
     synergy: { gives: { draw: 1 }, wants: { tags: 0.5 } },
-    // Tags on Vic (Jeff, 2026-10-30; plan.vicTags): her ability clears a tag for a click and a credit less the card it
-    // draws (RATES.drawnCard: the loop guard, V-B B5). The first tag costs that while she can use it this turn (the
+    // Tags on Vic (Jeff's rule): her ability clears a tag for a click and a credit less the card it
+    // draws (RATES.drawnCard: the loop guard). The first tag costs that while she can use it this turn (the
     // Runner's turn, ability unused, a click and a credit left), else it sits through a Corp turn first; the second waits
     // a turn for her (two if the first waits too) or is cleared the usual way; the rest cost as usual.
     tagClear: (state, tags, turnLoss) => {
@@ -130,11 +129,11 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     // worth more than what the tag costs (cheap for Vic; prompts.ts before B3 commit 1). R-181: the access priced as the
     // access price prices it (extraAccessWorth, traps in), on the board after the tag (Esca's "if tagged"); a run is under
     // way, so tagCost takes no click off
-    promptAnswer: ({ state, side, prompt, memory, synergy }) => {
+    promptAnswer: ({ state, side, prompt, memory }) => {
       if (side !== 'runner' || prompt.kind !== 'effect_choice' || prompt.source.step !== 'breach') return undefined;
       const server = state.activeRun?.server ?? 'hq';
       const tagged = { ...state, runner: { ...state.runner, tags: state.runner.tags + 1 } };
-      return { kind: 'effect_choice', optionId: extraAccessWorth(tagged, server, memory, synergy && tuning.wary) > tagCost(state) ? 'tag' : 'no' };
+      return { kind: 'effect_choice', optionId: extraAccessWorth(tagged, server, memory) > tagCost(state) ? 'tag' : 'no' };
     },
     synergy: { gives: { hq: 1, rd: 1 }, wants: { runs: 1 }, when: ['ifTagged'] },
     value: { rig: 2.5 },
@@ -157,7 +156,9 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
       const saved = Math.max(0, Math.min(4, Math.max(ice('hq'), ice('rd'))) - ice('archives'));
       return perTurn(state, (stealth ? 0.5 : 0.1) * (saved + accessWorth(state, 'any')), 'runner');
     },
-    // R-C1 CP2 O (R-166): its `baker` rider was read by nothing; deleted, the redirect's held line for an ability run is R-174's
+    // Its ability's run: at the Archives approach, HQ or R&D instead for 1 stealth credit, the Runner's choice (R-211;
+    // the walk's redirect node). A basic Archives run is not Baker's and is not redirected (the engine's bakerRedirect flag)
+    runFacts: { redirect: { at: 'archives', to: ['hq', 'rd'], forced: false, stealth: 1 } },
   },
   // Underdome Irregulars
   '36016': {
@@ -183,7 +184,6 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36019': { synergy: { gives: { runs: 1, install: 1.5 } } },
   // Methuselah
   '36020': {
-    // Sourdough Starter's feed rule (A15) deleted in R-C2 Part 3 (F3, Jeff 2026-12-01 12:38Z): the answer chain picks
     synergy: { gives: { econ: 1.5 }, wants: { runs: 1 } },
     value: { rig: 2.5 },
     // +1 MU; a dead hardware in the grip (a copy of one installed, or one it can't afford) turns into 2 run credits now and then
@@ -205,10 +205,9 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Read-Write Share
   '36022': {
-    // Sourdough Starter's host pick (A5) deleted in R-C2 Part 3 (F3, Jeff 2026-12-01 12:38Z): the answer chain picks
     synergy: { gives: { draw: 1 } },
     value: { rig: 1, draws: 1 },
-    // A card parked for a fresh draw each turn, one a host left of its limit of 4 (R-C1 CP2 O, rev 1 S2; hosted: addRigCard)
+    // A card parked for a fresh draw each turn, one a host left of its limit of 4 (hosted: addRigCard)
     runner: (state, _code, card) => perTurn(state, 0.3 * cardRate(state, 'runner', 'later'), 'runner', 0, 4 - (card?.hostedCards?.length ?? 0)),
   },
   // Sipa
@@ -282,7 +281,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Esca
   '36038': {
-    // plan.corpTurnDamageOwn: on access only
+    // On access only
     corpTurnDamage: 0,
     synergy: { gives: { denial: 0.5, damage: 0.5 }, when: ['ifTagged'] },
     // F119: "When the Runner accesses this asset, they lose 1 credit. If they are tagged, do 1 net damage." (on access)
@@ -411,7 +410,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Shackleton Grid
   '36065': {
-    // plan.corpTurnDamageOwn: during a run against its server only
+    // During a run against its server only
     corpTurnDamage: 0,
     synergy: { gives: { damage: 1.5 } },
     value: { keep: 1.5, upgrade: [1.5, 1] }, // 4 meat damage when the Runner spends hosted credits

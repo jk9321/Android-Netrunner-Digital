@@ -10,8 +10,8 @@ import { ALL_DECKS as DECKS } from './nsg-sample-decks';
 import { CARD_PROFILES, payoutWorth, turnsLeft } from '../src/ai/cardProfiles';
 import { CARD_VALUES } from '../src/ai/cards';
 import { COUNTER_WORTH } from '../src/ai/counterValues';
-import { moneyOpGain } from '../src/ai/valueAudit';
-import { COUNTERS_PRICED_ELSEWHERE, valueSources } from '../src/ai/valueAudit';
+import { moneyOpGain } from './lib/valueAudit';
+import { COUNTERS_PRICED_ELSEWHERE, valueSources } from './lib/valueAudit';
 import { createCardInstance } from '../src/core/engine/gameState';
 
 const state = createInitialGameState(deckGameSetup(1, DECKS.find(d => d.side === 'corp')!, DECKS.find(d => d.side === 'runner')!));

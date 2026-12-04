@@ -193,7 +193,7 @@ describe("the run's first-ice uses (class 1: S-Dobrado's rule, Alarm Clock's opt
 
 // ------------------------------------------------------------------------------------------------ the walk's own rules
 const ETR = subroutineFacts('End the run.');
-const BOARD: WalkBoard = { badPublicity: 0, threat: 0, hq: 0, tags: 0, grip: 5, rig: [], lenders: [], plans: {}, types: {}, bypass: true, firstDraw: 1, runBegins: [], bypasses: [] };
+const BOARD: WalkBoard = { badPublicity: 0, threat: 0, hq: 0, tags: 0, grip: 5, rig: [], lenders: [], plans: {}, types: {}, firstDraw: 1, runBegins: [], bypasses: [] };
 const WS: WalkState = { clicks: 1, tags: 0, grip: 5, stack: 10, drew: false, chose: [], corp: 0, fund: 0, bp: 0, hosted: 0, stealth: 0, virus: [], power: [], gone: [], up: [], spike: false, mayfly: [], trashed: [], moved: false, runs: 0, used: [], usedRun: [], enc: 0 };
 /** A rezzed ice that ends the run, nothing breaks it; `fits` the bypass modes that fit it. */
 const wall = (id: string, fits?: number, more: Partial<SearchIce> = {}): SearchIce =>

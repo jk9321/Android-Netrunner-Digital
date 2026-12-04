@@ -54,7 +54,6 @@ const KNOWN_GAPS: Record<string, string> = {
   '34022': 'AirbladeX: its run use',
   '34025': 'Pichação: its run use',
   '34032': 'Stegodon MK IV: its run effect',
-  '34065': 'B-1001: its run effect',
   '34079': 'Jeitinho: runs on all three centrals',
   '34083': 'Amelia Earhart: its run effect',
   '34104': 'Brasília Government Grid: its effect on runs',
@@ -70,7 +69,7 @@ const logic = { runner: read(files.filter(f => f !== 'corpAI.ts')), corp: read(f
 // Runner's per-card prompt answers moved from prompts.ts's code literals into the entries (`promptAnswer`), likewise. R-C1
 // W0b (R-10d): an approach toll (holdFacts.approach, Manegarm) is read by the Runner's toll readers through approachTolls.
 // Untangle U8: a Corp run stopper's entry (CardAI.stopper) whose cost has a step in corp/rez.ts STOPPER_POLICY (B-1001's
-// removeTag has none: still a gap, F111)
+// removeTag has one since cleanup lane 6 brief C item 2, F111: off the backlog)
 const readsEntry = (code: string) => {
   const e = CARDS[code];
   if (e?.stopper && STOPPER_POLICY.some(step => step.cost === e.stopper!.cost.kind)) return true;

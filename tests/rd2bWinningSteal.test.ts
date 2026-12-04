@@ -1,0 +1,252 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { CardInstance, GameState, actingSide, createCardInstance, createInitialGameState, executeAction, getCardDefinition } from '../src/core';
+import { createAgent } from '../src/ai';
+import { deckGameSetup } from '../src/data/decks';
+import { onePool, poolAgendas } from '../src/ai/hiddenPool';
+import { iceWorth } from '../src/ai/iceValues';
+import { icePrice, serverValue, stealSet, unseenStealWorth } from '../src/ai/runs';
+import { inRunOptions } from '../src/ai/runner/inRun';
+import { runOutcome } from '../src/ai/runner/read';
+import { runLine } from '../src/ai/runner/runLine';
+import { pointValue, stealWinWorth, stealWins } from '../src/ai/valueModel';
+import { inDecision } from './helpers/pricing';
+
+/**
+ * R-D 2b (brief netrunner-ai/runner-rework/briefs/rd-2b-winning-steal.md, R-209 and R-216). Rule 10.3.1c: "If the agendas
+ * in either player's score area total 7 or more agenda points, that player wins the game"; 1.17.1: a score is the sum of
+ * the whole agenda points in the score area. A steal that reaches 7 is the game, priced by the game-end owner
+ * (stealWinWorth: what sampledEndWorth settles a Runner win to), not the point clock's step past 7.
+ */
+const scores = (runner: number, corp: number) => ({ runner: { score: runner }, corp: { score: corp } }) as unknown as GameState;
+const fixture = (path: string): GameState => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as GameState;
+const n633 = (T: 12 | 13) => fixture(`./fixtures/f171/av-n633-T${T}.json`);
+const value = (s: GameState, id: string) => inDecision(s, 'runner', () => serverValue(s, id, 0));
+/** report-83 (issue #83) at move 182, the Runner's T10 with Pharos on R&D. */
+const report = JSON.parse(readFileSync('tests/fixtures/human-games/report-83.json', 'utf8'));
+let report83: GameState | undefined;
+const board = (): GameState => {
+  if (!report83) {
+    let s: GameState = createInitialGameState(deckGameSetup(report.config.seed, report.config.corpDeck, report.config.runnerDeck));
+    if (report.startStops) s = { ...s, stops: report.startStops };
+    for (const m of report.moves.slice(0, 182)) s = executeAction(s, m);
+    report83 = s;
+  }
+  return structuredClone(report83);
+};
+
+describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
+  it('stealWins: the Runner score plus the points reaches 7', () => {
+    expect(stealWins(scores(6, 0), 1)).toBe(true);
+    expect(stealWins(scores(5, 0), 1)).toBe(false);
+    expect(stealWins(scores(4, 0), 3)).toBe(true);
+    expect(stealWins(scores(5, 0), 2)).toBe(true);
+  });
+
+  it("stealWinWorth: 7 less the Runner's points plus the Corp's (50 at 6-4, 15 at 6-0), the same for both viewers at KNOBS 1", () => {
+    expect(stealWinWorth(scores(6, 4), 'runner')).toBe(50);
+    expect(stealWinWorth(scores(6, 0), 'runner')).toBe(15);
+    expect(stealWinWorth(scores(6, 4), 'corp')).toBe(50);
+    expect(stealWinWorth(scores(6, 4), 'runner')).toBe(pointValue(7) - pointValue(6) + pointValue(4));
+  });
+
+  it('a board where no steal can win prices every server as beta did (n633 T12 as recorded, Runner 0, beta 84e894d2)', () => {
+    const s = n633(12);
+    expect(s.runner.score).toBe(0);
+    // R-D 2e (red team S2): remote-2 ended a run this turn (runsThisTurn: remote-2 and HQ, both failed); beta priced it 0
+    // ("it stopped us once already"), 2e deleted that zero (a failed run accessed nothing, so it is no repeat either)
+    const beta: Record<string, number> = { hq: 7.055695275787623, rd: 5.2, archives: 1.6, 'remote-1': 1.0757522123893812, 'remote-2': 13.177 };
+    for (const [id, v] of Object.entries(beta)) expect(value(structuredClone(s), id), id).toBe(v);
+  });
+
+  it('a known 2-point agenda in a remote (deny 0.6) is the game once it wins: n633 T13 remote-2 at 6-4 reads 50, at 6-0 15', () => {
+    const at = (r: number, c: number) => {
+      const s = n633(13);
+      s.runner.score = r;
+      s.corp.score = c;
+      return value(s, 'remote-2');
+    };
+    expect(at(6, 4)).toBeCloseTo(50, 9);
+    expect(at(6, 0)).toBeCloseTo(15, 9);
+  });
+
+  // R-D cp fix B: setSteals is folded into stealSet (one owner), the same worths on a set with no cost or damage
+  it('stealSet: a set short of 7 is each steal at its own worth; the steal that reaches 7 carries the game less the set before it; later ones are not taken', () => {
+    const s = n633(12);
+    s.runner.score = 4;
+    s.corp.score = 2;
+    const cards = (codes: string[]) => codes.map(c => createCardInstance(s, c));
+    const one = cards(['30070', '30070']); // Superconducting Hub, 1 point
+    const set = cards(['30067', '30067', '30070']); // Offworld Office, 2 points
+    const short = inDecision(s, 'runner', () => stealSet(s, 'archives', one, undefined, 5));
+    expect(short.won).toBe(false);
+    expect(short.steps.map(x => x.worth)).toEqual([pointValue(5) - pointValue(4), pointValue(5) - pointValue(4)]);
+    const won = inDecision(s, 'runner', () => stealSet(s, 'archives', set, undefined, 5));
+    expect(won.won).toBe(true);
+    expect(won.steps.length).toBe(2);
+    expect(won.steps[0].worth + won.steps[1].worth).toBeCloseTo(stealWinWorth(s, 'runner'), 9);
+  });
+
+  it("Archives: two faceup 2-point agendas from Runner 4 are one win, not two steals' sum", () => {
+    const s = n633(12);
+    s.runner.score = 4;
+    s.corp.score = 2;
+    const a = createCardInstance(s, '30067');
+    const b = createCardInstance(s, '30067');
+    for (const c of [a, b]) c.faceUp = true;
+    // Archives holds only the two (no facedown card, no upgrade in its root): the breach is the set alone
+    s.corp.archives.faceUp = [a, b];
+    s.corp.archives.faceDown = [];
+    s.corp.servers.archives.root = [];
+    expect(value(s, 'archives')).toBeCloseTo(stealWinWorth(s, 'runner'), 9);
+  });
+
+  it("unseen agendas by whole points (1.17.1): from 4, the pool's 3s win and its 2s don't", () => {
+    const s = n633(12);
+    s.runner.score = 4;
+    s.corp.score = 4;
+    const got = inDecision(s, 'runner', () => {
+      const each = poolAgendas(onePool(s, 'runner')).map(c => getCardDefinition(c).agenda_points ?? 0);
+      expect(new Set(each.map(p => p >= 3)).size).toBe(2); // the pool holds both kinds
+      const want = each.reduce((n, p) => n + (p >= 3 ? stealWinWorth(s, 'runner') : pointValue(4 + p) - pointValue(4) + 0.3 * (pointValue(4 + p) - pointValue(4))), 0) / each.length;
+      return { got: unseenStealWorth(s, 0.3), want };
+    });
+    expect(got.got).toBeCloseTo(got.want, 9);
+  });
+});
+
+describe('R-D 2b rev 1 S2 (red team): a winning steal takes no "when stolen" damage', () => {
+  // S2: Fujii Asset Retrieval (34040, 3 points, "When this agenda is stolen, do 2 net damage") known in an open remote at
+  // 6-0. The steal wins (10.3.1c) as the Runner steals it, before its damage could flatline (the game is over), so the
+  // server is worth the win at every grip size, not the damage's flatline
+  it.each([5, 2, 1])('S2: Fujii in an open remote at 6-0 is worth the win with %i cards in grip', grip => {
+    const s = board();
+    s.runner.score = 6;
+    s.corp.score = 0;
+    s.runner.grip = s.runner.grip.slice(0, grip);
+    const ag = createCardInstance(s, '34040');
+    ag.runnerKnows = true;
+    s.corp.servers['remote-99'] = { id: 'remote-99', name: 'Server 99', isRemote: true, ice: [], root: [ag] };
+    expect(value(s, 'remote-99')).toBeCloseTo(stealWinWorth(s, 'runner'), 9);
+  });
+});
+
+describe("R-D 2b item 6: a winning line's spends buy nothing in the share that wins", () => {
+  // u7b pin 1's board (g1 3121 T17, HQ, Brân 1.0 rezzed, hosted Botulus): the breach wins at HQ's odds 0.25, so the line's
+  // Botulus counters (6) are charged at 1 - 0.25 (4.5)
+  it('3121 T17: the breach line charges its counters at the non-winning share', () => {
+    const p = JSON.parse(readFileSync(new URL('./fixtures/u7b/pin1-bran-3121-t17.json', import.meta.url), 'utf8')) as { state: GameState; ice: string };
+    let s = executeAction(structuredClone(p.state), { type: 'REZ_CARD', player: 'corp', cardInstanceId: p.ice });
+    const corp = createAgent('corp', 'normal');
+    for (let n = 0; n < 20 && s.activeRun && actingSide(s) !== 'runner'; n++) s = executeAction(s, corp.chooseAction(s));
+    const r = inDecision(s, 'runner', () => runLine(s, 'hq', inRunOptions(s, undefined)));
+    expect(r.end?.kind).toBe('breach');
+    expect(r.parts?.breach).toBeCloseTo(12.5, 6);
+    // The parts are raw (the playout's leaf prices the board's whole spend); endWorth weights them by 1 - win
+    const q = r.parts!;
+    expect(q.counters).toBeCloseTo(6, 6);
+    expect(q.win).toBeCloseTo(0.25, 9);
+    expect(q.sure).toBe(false);
+    expect(r.worth).toBeCloseTo(q.breach - 0.75 * (q.money + q.clicks + q.damage + q.tags + q.counters + q.lostCards + q.labels + q.corpMoney) - q.outside, 9);
+    expect(r.worth).toBeGreaterThan(0);
+  });
+});
+
+describe('R-D 2b rev 1 S1 (red team; ruling: a certain winning steal ends the game in the planner)', () => {
+  // The ruling's terminal board: the planner's playout of a run whose winning steal is certain once it gets in ends the
+  // game (the leaf reads evaluate's win); a steal short of 7 does not
+  const s1Board = (runnerScore: number, clicks: number, credits: number): GameState => {
+    const s = board();
+    s.runner.grip = s.runner.grip.filter(c => getCardDefinition(c.cardCode)?.title !== 'Overclock');
+    s.runner.score = runnerScore;
+    s.corp.score = 0;
+    s.runner.credits = credits;
+    s.runner.clicks = clicks;
+    const ag = createCardInstance(s, '30067');
+    ag.runnerKnows = true;
+    const ice = { ...structuredClone(s.corp.servers.rd.ice[0]), instanceId: 'probe-ice', isRezzed: true } as CardInstance;
+    s.corp.servers['remote-99'] = { id: 'remote-99', name: 'Server 99', isRemote: true, ice: [ice], root: [ag] };
+    return s;
+  };
+  it('runOutcome: a certain winning steal hands the planner a won board; a steal short of 7 does not', () => {
+    const won = s1Board(6, 2, 8);
+    const o = inDecision(won, 'runner', () => runOutcome(won, 'remote-99'));
+    expect(o?.after.winner).toBe('runner');
+    const short = s1Board(4, 2, 8);
+    const p = inDecision(short, 'runner', () => runOutcome(short, 'remote-99'));
+    expect(p).not.toBeNull();
+    expect(p?.after.winner).toBeNull();
+  });
+
+  // S1: report-83's board edited to 6-0 with Overclock out of the grip and a known Offworld Office (30067) behind a rezzed
+  // copy of Pharos in a new remote: the Runner's turn takes the steal that wins, whatever its clicks and credits
+  it.each([
+    [1, 8],
+    [1, 12],
+    [2, 8],
+    [2, 12],
+  ])('S1: with %i clicks and %i credits the Runner takes the winning steal', (clicks, credits) => {
+    let s = s1Board(6, clicks, credits);
+    const turn = s.turnNumber;
+    const agents = { runner: createAgent('runner', 'normal'), corp: createAgent('corp', 'normal') };
+    for (let i = 0; i < 80 && !s.winner && s.turnNumber === turn && s.activePlayer === 'runner'; i++) {
+      const side = actingSide(s);
+      if (!side) break;
+      s = executeAction(s, agents[side].chooseAction(s));
+    }
+    expect(s.winner).toBe('runner');
+  });
+});
+
+describe("R-D 2b review R1: a known winning agenda in HQ is a sure win only where its steal's additional cost is payable (1.16.10b)", () => {
+  // The reviewer's boards (review-548f3c5.md, probe-r1-r2): report-83 move 182 with HQ holding one card the Runner knows,
+  // HQ's ice as recorded. Méliès City Luxury Line (36026: "As an additional cost to steal this agenda, the Runner must spend
+  // [click]") at Runner 4: with 1 click the run spends it, so the steal can't be paid and the game is not won; with 2 it is.
+  // Offworld Office at Runner 6 with a rezzed Magistrate Revontulet (36048, 3 credits to steal) in HQ and 2 credits: no win
+  const hqOne = (code: string, runnerScore: number, clicks: number, credits: number, magistrate: boolean): GameState => {
+    const s = board();
+    s.runner.grip = s.runner.grip.filter(c => getCardDefinition(c.cardCode)?.title !== 'Overclock');
+    s.runner.score = runnerScore;
+    s.corp.score = 0;
+    s.runner.credits = credits;
+    s.runner.clicks = clicks;
+    const ag = createCardInstance(s, code);
+    s.corp.hq = [ag];
+    s.corp.knownToRunner = [{ id: ag.instanceId, code } as never];
+    if (magistrate) {
+      const m = createCardInstance(s, '36048');
+      m.isRezzed = true;
+      m.faceUp = true;
+      s.corp.servers.hq.root.push(m);
+    }
+    return s;
+  };
+  const outcome = (s: GameState) => inDecision(s, 'runner', () => runOutcome(s, 'hq'));
+  it('Méliès at Runner 4 with 1 click: the steal is unpaid, no won board', () => {
+    const s = hqOne('36026', 4, 1, 12, false);
+    expect(outcome(s)?.after.winner ?? null).toBeNull();
+  });
+  it('Offworld Office at Runner 6 behind a rezzed Magistrate with 2 credits: no won board', () => {
+    const s = hqOne('30067', 6, 1, 2, true);
+    expect(outcome(s)?.after.winner ?? null).toBeNull();
+  });
+  it('Méliès at Runner 4 with 2 clicks: the steal is paid, the game is won', () => {
+    const s = hqOne('36026', 4, 2, 12, false);
+    expect(outcome(s)?.after.winner).toBe('runner');
+  });
+});
+
+describe("R-216 (R-D 2b item 7): the Corp's standing ice is priced as the next turn sees it", () => {
+  // report-83 T10 (issue #83): Marjanah, "If you made a successful run this turn, this ability costs 1 credit less to use";
+  // the discount ends with the turn, so the ice's standing worth (the turns it protects) does not read it, while a run this
+  // turn still pays the discounted price
+  it('iceWorth reads no this-turn discount; icePrice this turn keeps it', () => {
+    const s = board();
+    const ran: GameState = { ...s, runsThisTurn: [{ server: 'hq', successful: true }] };
+    const pharos = s.corp.servers.rd.ice[0] as CardInstance;
+    expect(s.corp.servers.rd.ice.length).toBe(1);
+    const worth = (b: GameState) => inDecision(b, 'runner', () => iceWorth(b, pharos, 'runner'));
+    expect(worth(ran)).toBe(worth(s));
+    expect(inDecision(ran, 'runner', () => icePrice(ran, pharos).credits)).toBeLessThan(inDecision(s, 'runner', () => icePrice(s, pharos).credits));
+  });
+});

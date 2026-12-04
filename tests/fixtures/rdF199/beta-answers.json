@@ -1,0 +1,486 @@
+{
+ "savedHq": {
+  "worth": -3.0794398380137507,
+  "endBoards": 26968,
+  "line": [
+   {
+    "kind": "break",
+    "ice": "inst-44",
+    "broken": [
+     0,
+     1
+    ],
+    "botulus": 0,
+    "clicks": 2,
+    "self": 0
+   },
+   {
+    "kind": "jack",
+    "after": "inst-44"
+   }
+  ],
+  "end": {
+   "kind": "jack",
+   "pool": 9,
+   "clicks": 1,
+   "fund": 0,
+   "hosted": 0,
+   "stealth": 0,
+   "grip": 2,
+   "damage": 0,
+   "core": 0,
+   "discard": 0,
+   "tags": 0,
+   "virus": [
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "power": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "gone": [],
+   "bounced": [],
+   "noSteal": false,
+   "labels": [],
+   "corp": 9,
+   "up": []
+  }
+ },
+ "savedRemote2": {
+  "worth": -2.2309197840183357,
+  "endBoards": 335,
+  "line": [
+   {
+    "kind": "break",
+    "ice": "inst-38",
+    "broken": [
+     0,
+     2
+    ],
+    "botulus": 0,
+    "clicks": 2,
+    "self": 0
+   },
+   {
+    "kind": "corp",
+    "what": "stop",
+    "ice": "inst-1",
+    "choice": "inst-38"
+   }
+  ],
+  "end": {
+   "kind": "breach",
+   "pool": 9,
+   "clicks": 0,
+   "fund": 0,
+   "hosted": 0,
+   "stealth": 0,
+   "grip": 2,
+   "damage": 0,
+   "core": 0,
+   "discard": 0,
+   "tags": 0,
+   "virus": [
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "power": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "gone": [],
+   "bounced": [],
+   "noSteal": false,
+   "labels": [
+    "inst-38#1|corpSide|you may install 1 card from hq or archives"
+   ],
+   "corp": 9,
+   "up": [],
+   "stop": [
+    "0.0"
+   ],
+   "reran": true
+  }
+ },
+ "A1": {
+  "worth": -5.183465235652601,
+  "endBoards": 58,
+  "line": [
+   {
+    "kind": "break",
+    "ice": "inst-64",
+    "broken": [
+     0
+    ],
+    "botulus": 0,
+    "clicks": 1,
+    "self": 0
+   },
+   {
+    "kind": "jack",
+    "after": "inst-64"
+   }
+  ],
+  "end": {
+   "kind": "jack",
+   "pool": 5,
+   "clicks": 0,
+   "fund": 0,
+   "hosted": 0,
+   "stealth": 0,
+   "grip": 5,
+   "damage": 0,
+   "core": 0,
+   "discard": 0,
+   "tags": 0,
+   "virus": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "power": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "gone": [],
+   "bounced": [],
+   "noSteal": true,
+   "labels": [
+    "inst-64#1|corpSide|you may install 1 card from hq or archives"
+   ],
+   "corp": 5,
+   "up": []
+  }
+ },
+ "C1": {
+  "worth": -5.471914721651547,
+  "endBoards": 136,
+  "line": [
+   {
+    "kind": "break",
+    "ice": "inst-64",
+    "broken": [
+     0
+    ],
+    "botulus": 0,
+    "clicks": 1,
+    "self": 0
+   },
+   {
+    "kind": "jack",
+    "after": "inst-64"
+   }
+  ],
+  "end": {
+   "kind": "jack",
+   "pool": 5,
+   "clicks": 0,
+   "fund": 0,
+   "hosted": 0,
+   "stealth": 0,
+   "grip": 5,
+   "damage": 0,
+   "core": 0,
+   "discard": 0,
+   "tags": 0,
+   "virus": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "power": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "gone": [],
+   "bounced": [],
+   "noSteal": true,
+   "labels": [
+    "inst-64#1|corpSide|you may install 1 card from hq or archives"
+   ],
+   "corp": 5,
+   "up": []
+  }
+ },
+ "D1": {
+  "worth": -4.7946477507714675,
+  "endBoards": 16,
+  "line": [
+   {
+    "kind": "break",
+    "ice": "inst-64",
+    "broken": [
+     0
+    ],
+    "botulus": 0,
+    "clicks": 1,
+    "self": 0
+   },
+   {
+    "kind": "break",
+    "ice": "inst-63",
+    "broken": [
+     0
+    ],
+    "botulus": 0,
+    "clicks": 0,
+    "self": 0,
+    "plan": {
+     "key": "inst-63|1||",
+     "i": 0
+    }
+   }
+  ],
+  "end": {
+   "kind": "breach",
+   "pool": 2,
+   "clicks": 0,
+   "fund": 0,
+   "hosted": 0,
+   "stealth": 0,
+   "grip": 4,
+   "damage": 1,
+   "core": 1,
+   "discard": 0,
+   "tags": 0,
+   "virus": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "power": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "gone": [],
+   "bounced": [],
+   "noSteal": false,
+   "labels": [],
+   "corp": 5,
+   "up": []
+  }
+ },
+ "ballista1": {
+  "worth": -7.222537555837247,
+  "endBoards": 15,
+  "line": [
+   {
+    "kind": "break",
+    "ice": "inst-64",
+    "broken": [],
+    "botulus": 0,
+    "clicks": 0,
+    "self": 0
+   },
+   {
+    "kind": "corp",
+    "what": "orEnd",
+    "ice": "inst-64",
+    "choice": "x"
+   },
+   {
+    "kind": "corp",
+    "what": "takes",
+    "ice": "inst-64",
+    "choice": 1
+   },
+   {
+    "kind": "jack",
+    "after": "inst-64"
+   }
+  ],
+  "end": {
+   "kind": "jack",
+   "pool": 5,
+   "clicks": 1,
+   "fund": 0,
+   "hosted": 0,
+   "stealth": 0,
+   "grip": 5,
+   "damage": 0,
+   "core": 0,
+   "discard": 0,
+   "tags": 0,
+   "virus": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "power": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "gone": [
+    1
+   ],
+   "bounced": [],
+   "noSteal": false,
+   "labels": [],
+   "corp": 5,
+   "up": []
+  }
+ },
+ "ballista2": {
+  "worth": -7.222537555837247,
+  "endBoards": 15,
+  "line": [
+   {
+    "kind": "break",
+    "ice": "inst-64",
+    "broken": [],
+    "botulus": 0,
+    "clicks": 0,
+    "self": 0
+   },
+   {
+    "kind": "corp",
+    "what": "orEnd",
+    "ice": "inst-64",
+    "choice": "x"
+   },
+   {
+    "kind": "corp",
+    "what": "takes",
+    "ice": "inst-64",
+    "choice": 0
+   },
+   {
+    "kind": "jack",
+    "after": "inst-64"
+   }
+  ],
+  "end": {
+   "kind": "jack",
+   "pool": 5,
+   "clicks": 1,
+   "fund": 0,
+   "hosted": 0,
+   "stealth": 0,
+   "grip": 5,
+   "damage": 0,
+   "core": 0,
+   "discard": 0,
+   "tags": 0,
+   "virus": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "power": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "gone": [
+    0
+   ],
+   "bounced": [],
+   "noSteal": false,
+   "labels": [],
+   "corp": 5,
+   "up": []
+  }
+ },
+ "M1": {
+  "worth": -5.834692709438556,
+  "endBoards": 146,
+  "line": [
+   {
+    "kind": "break",
+    "ice": "inst-65",
+    "broken": [
+     0
+    ],
+    "botulus": 0,
+    "clicks": 1,
+    "self": 0
+   },
+   {
+    "kind": "jack",
+    "after": "inst-65"
+   }
+  ],
+  "end": {
+   "kind": "jack",
+   "pool": 5,
+   "clicks": 0,
+   "fund": 0,
+   "hosted": 0,
+   "stealth": 0,
+   "grip": 5,
+   "damage": 0,
+   "core": 0,
+   "discard": 0,
+   "tags": 0,
+   "virus": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "power": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "gone": [],
+   "bounced": [],
+   "noSteal": true,
+   "labels": [
+    "inst-65#1|corpSide|you may install 1 card from hq or archives"
+   ],
+   "corp": 5,
+   "up": []
+  }
+ }
+}

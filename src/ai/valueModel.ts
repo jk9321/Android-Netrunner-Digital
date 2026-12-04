@@ -10,8 +10,8 @@
  * damage clocks), each behind its own tuning.plan switch.
  */
 import { CardInstance, GameState, SideCode, cardDef, rezCostOf } from '../core';
-import { openInstalled } from '../core/engine/helpers';
-import { actingSide, frameChecks, frameKeys, plan } from './pricing';
+import { openInstalled, WINNING_SCORE } from '../core/engine/helpers';
+import { actingSide, frameChecks, frameKeys } from './pricing';
 import { corpPorts } from './corpPorts';
 import { Diagnostics, note } from './diagnostics';
 
@@ -36,7 +36,7 @@ export const RATES = {
   rigCardScale: 2,
   /** An advancement counter on a card (Hearts and Minds moves them). */
   advancement: 1.5,
-  /** Counters, by what they do on the card (Jeff: never by counter type alone). */
+  /** Counters, by what they do on the card (Jeff's rule: never by counter type alone). */
   counters: {
     /** A hosted credit (Regolith, Azimat...). */
     hostedCredit: 0.6,
@@ -47,7 +47,7 @@ export const RATES = {
     /** AU Co. power counters on the identity. */
     identityPower: 0.8,
   },
-  /** Each card a card draws, added to its CARD_VALUES worth while plan.drawValue is on. */
+  /** Each card a card draws, added to its CARD_VALUES worth. */
   cardDrawn: 0.5,
   /** Cards with no CARD_VALUES entry: Corp asset or upgrade, upgrade [scoring remote, HQ or R&D], Runner rig card. */
   defaultKeep: 1,
@@ -62,29 +62,27 @@ export const RATES = {
  */
 
 /**
- * The click prices (code audit cleanup item 5, 2026-11-06), one place for all of them:
- * - CLICK 1.25: a click by default (Jeff: never under a credit). clickRate() is this (RATES.click, 1, was step 1)
- *   with plan.clickRate off for that side.
- * - clickWorth (handValues): a side's own click priced by the best plays in its hand, 1 to 3 (plan.clickByPlay).
+ * The click prices, one place for all of them:
+ * - CLICK 1.25: a click by default (Jeff's rule: never under a credit). clickRate() is this.
+ * - clickWorth (handValues): a side's own click priced by the best plays in its hand, 1 to 3.
  *   clickPrice(state, side, viewer) picks between them.
- * - AGENDA_CLICK 2 (evaluate): a click spent advancing, priced as what it could have built instead (plan.agendaClicks).
- * - payoutClick(): the click a payout card takes (Fermenter, Smartware, profiles paid "every click"). It was the
- *   step-1 1 while everything else moved to 1.25, so click-taken money looked cheaper than clicking for a credit;
- *   plan.oneClickPrice makes it CLICK.
+ * - AGENDA_CLICK 2 (evaluate): a click spent advancing, priced as what it could have built instead.
+ * - payoutClick(): the click a payout card takes (Fermenter, Smartware, profiles paid "every click"), at CLICK, so
+ *   click-taken money is not cheaper than clicking for a credit.
  */
 export const CLICK = 1.25;
 export const clickRate = (): number => logValue('click', 'clickRate', undefined, CLICK);
 export const payoutClick = (): number => logValue('click', 'payoutClick', undefined, CLICK);
 
 /**
- * Worth of `credits` against a need (Jeff): each extra credit is worth 1.8
+ * Worth of `credits` against a need (Jeff's rule): each extra credit is worth 1.8
  * when broke, sliding to 1 at the need, then fading toward 0.3. The sum of
  * those marginal values.
  */
 export function creditSlide(credits: number, need: number, broke = 0): number {
   const c = Math.max(credits, 0);
   const n = Math.max(need, 1);
-  // plan.brokeSlope: `broke` more for the first credit, sliding to nothing at BROKE_CREDITS
+  // `broke` more for the first credit, sliding to nothing at BROKE_CREDITS
   const low = (x: number) => broke * (Math.min(x, BROKE_CREDITS) - Math.min(x, BROKE_CREDITS) ** 2 / (2 * BROKE_CREDITS));
   const below = (x: number) => x + 0.8 * (x - (x * x) / (2 * n)) + low(x);
   if (c <= n) return below(c) + Math.min(credits, 0);
@@ -92,15 +90,15 @@ export function creditSlide(credits: number, need: number, broke = 0): number {
   return below(n) + 0.3 * over + 3.5 * (1 - Math.exp(-over / 5));
 }
 
-/** plan.brokeSlope: below this many credits the Corp is broke (it can't rez a typical ice in the Runner's turn). */
+/** Below this many credits the Corp is broke (it can't rez a typical ice in the Runner's turn). */
 export const BROKE_CREDITS = 4;
 
 /** Worth of each agenda point by the score it takes a side to (index = score reached; 7 is the win). */
 const POINT_STEPS = [0, 8, 8, 9, 10, 12, 15, 15];
 
 /**
- * Settings scripts/human-agreement.ts sweeps to fit the Corp to a human's choices (Jeff, 2026-11-05: his Corp games as
- * the teacher instead of fixing one hole at a time). Play leaves them at 1: each scales a rate it names.
+ * Settings scripts/human-agreement.ts sweeps to fit the Corp to a human's choices (human games as the
+ * teacher instead of fixing one hole at a time). Play leaves them at 1: each scales a rate it names.
  */
 export const KNOBS = {
   /** The Corp's points (POINT_STEPS), as the Corp counts them. */
@@ -108,7 +106,6 @@ export const KNOBS = {
 };
 /** Worth of a score of `score` points: the sum of its steps. */
 export function pointValue(score: number, scale = 1): number {
-  if (!plan().pointClock) return RATES.point * score * scale;
   let value = 0;
   for (let s = 1; s <= score; s++) value += POINT_STEPS[Math.min(s, 7)];
   return value * scale;
@@ -116,7 +113,7 @@ export function pointValue(score: number, scale = 1): number {
 
 /**
  * What a position holds that the value helpers read: two calls with the same fingerprint on the same state agree.
- * Built by concatenation (planner speed 2026-11-12: memo builds it on every call); the same string the array join gave.
+ * Built by concatenation (memo builds it on every call).
  */
 export function fingerprint(state: GameState): string {
   const { corp, runner } = state;
@@ -171,7 +168,7 @@ export function memo<T>(state: GameState, key: string, work: () => T): T {
 }
 
 /**
- * On-hit audit of memo (test-only, F117 bar 9 and step 0 item 14, as threatsAudit is for damageThreat; off in play): with
+ * On-hit audit of memo (test-only, F117, as threatsAudit is for damageThreat; off in play): with
  * `on`, every value served from a memo entry is worked out again on the asking board in the asking frame and compared
  * (numbers bit for bit, objects field by field). A mismatch is a hit the key let through: a value made in another frame
  * (`otherFrame`: the entry was made in a frame whose context key, frameKeys().context, differs from the asker's) or on
@@ -266,7 +263,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 
 /**
- * When the card is played (R-14h, brief runner-rework/briefs/r14h-last-credits-fix.md): 'now', a card in the hand on
+ * When the card is played (R-14h): 'now', a card in the hand on
  * the board priced, or lost from it now; 'later', a card that arrives on a later turn and is paid with that turn's
  * money (handValues.ts drawMoney). Required at every call: each reader declares its class (tests/cardRateClass.test.ts).
  */
@@ -277,8 +274,8 @@ export const setDeckCard = (fn: (state: GameState, side: SideCode, when: DrawWhe
 
 /**
  * Worth of one card drawn from, or lost out of, `side`'s hand: the deck's
- * average card with plan.flatRates.cards (no peeking: the deck, not the
- * hand), else the flat rate. Owner of a card drawn from a deck (docs/ai-priced-quantities.md, valuation table).
+ * average card (no peeking: the deck, not the hand), or the flat rate with no
+ * deck hook registered. Owner of a card drawn from a deck (docs/ai-priced-quantities.md, valuation table).
  */
 export function cardRate(state: GameState | undefined, side: SideCode, when: DrawWhen): number {
   return logValue('cardDrawn', 'cardRate', state, state && deckCard ? deckCard(state, side, when) : RATES.drawnCard, side, when);
@@ -291,9 +288,25 @@ export function pointGain(score: number, points: number): number {
   return base + (points - whole) * (pointValue(score + whole + 1) - pointValue(score + whole));
 }
 
-/** Worth of a flatline (plan.flatRates.flatline: the whole game, the Corp's points still to come and the Runner's lost). Owner of a game end (registry). */
+/** Worth of a flatline (the whole game, the Corp's points still to come and the Runner's lost). Owner of a game end (registry). */
 export function flatlineWorth(state: GameState): number {
   return logValue('gameEnd', 'flatlineWorth', state, pointValue(7) - pointValue(state.corp.score) + pointValue(state.runner.score));
+}
+
+/**
+ * A steal of `points` more ends the game: the Runner's score reaches 7 from below (rules 10.3.1c, 1.17.1; a board whose
+ * game is already over is priced on the clock). The fact the Runner's steal prices (runs.ts) and the Corp's F173 shares
+ * (R-209).
+ */
+export const stealWins = (state: GameState, points: number): boolean => state.runner.score < WINNING_SCORE && state.runner.score + points >= WINNING_SCORE;
+
+/**
+ * Worth of the Runner winning on a steal (R-209): its points settle to 7 and the Corp's to 0, the mirror of flatlineWorth
+ * and what sampledEndWorth settles a Runner win to. KNOBS.corpPoints scales the Corp's points for the Corp's own view only
+ * (as sideStrength). Read by stealWorth (runs.ts, 'runner') and runLoss (corp/pools.ts, 'corp'). Owner of a game end (registry).
+ */
+export function stealWinWorth(state: GameState, viewer: SideCode): number {
+  return logValue('gameEnd', 'stealWinWorth', state, pointValue(WINNING_SCORE) - pointValue(state.runner.score) + pointValue(state.corp.score, viewer === 'corp' ? KNOBS.corpPoints : 1), viewer);
 }
 
 /**
@@ -319,7 +332,7 @@ export function sampledEndWorth(winner: SideCode, rootBoard: number): number {
   return logValue('gameEnd', 'sampledEndWorth', undefined, (winner === 'corp' ? pointValue(7, KNOBS.corpPoints) : -pointValue(7)) + rootBoard, winner, rootBoard);
 }
 
-/** Worth of the first card over the hand-size limit (Jeff: you pick the worst card to discard). */
+/** Worth of the first card over the hand-size limit (Jeff's rule: you pick the worst card to discard). */
 export const handFilter = (): number => 0.3;
 
 /** Every card a side owns, wherever it is (for decklist averages). */
@@ -353,7 +366,7 @@ export const clearBuildTargets = (): void => {
 /**
  * The Corp's typical ice cost: the mean printed cost of the ice in its decklist (3 for none). Decklists are public, so
  * either side may read it. buildTarget's 2.5 layers and the Runner's guess of an unseen ice's rez cost (boardNeed) both
- * read this one number (ai-honest-runner-view; red team 4).
+ * read this one number (ai-honest-runner-view).
  */
 export function corpIceMean(state: GameState): number {
   // The game id carries its seed, so this is worked out once per game (as buildTarget is)
@@ -366,7 +379,7 @@ export function corpIceMean(state: GameState): number {
 }
 
 /**
- * Credits a side should build toward from turn 1 (Jeff), from decklist
+ * Credits a side should build toward from turn 1 (Jeff's rule), from decklist
  * averages: Corp, 2.5 layers of its typical ice plus an agenda's
  * advancement; Runner, 2.5 layers of the Corp's typical ice (its rez cost
  * stands in for the cost to break it) plus its own 3 most expensive cards.
@@ -414,8 +427,8 @@ export function boardNeed(state: GameState, side: SideCode): number {
       if (guard === 0) continue;
       for (const ice of server.ice) {
         if (ice.isRezzed) continue;
-        // plan.oneRezMoney: a known card's cost to rez now (Tread Lightly, Fransofia Ward), as the rule ranking's reserve counts it
-        const cost = openInstalled(ice) ? (plan().oneRezMoney ? rezCostOf(state, ice) : cardDef(ice).cost ?? 0) : corpIceMean(state);
+        // A known card's cost to rez now (Tread Lightly, Fransofia Ward), as the rule ranking's reserve counts it
+        const cost = openInstalled(ice) ? rezCostOf(state, ice) : corpIceMean(state);
         need += guard * cost;
       }
     }
@@ -452,11 +465,11 @@ export const creditNeed = (state: GameState, side: SideCode): number => {
   return Math.max(buildTarget(state, side), boardNeed(state, side));
 };
 
-/** Share of a money operation's net gain that holding its cost already earns (plan.moneyReach): it still takes a click, and a turn. */
+/** Share of a money operation's net gain that holding its cost already earns: it still takes a click, and a turn. */
 export const MONEY_REACH = 0.5;
 
 /**
- * Money the Corp's credits unlock (Jeff's bug report, 2026-10-31; plan.moneyReach): the best money
+ * Money the Corp's credits unlock: the best money
  * operation in HQ it can afford, by its net gain. Credits are lumpy: a broke Corp with Petty Cash
  * (3 credits before the turn's first action) and Hedge Fund (5) in HQ can play neither, and its
  * last credit spent on a 1-credit rez keeps it locked out. The Corp's own view only: the Runner
@@ -464,7 +477,7 @@ export const MONEY_REACH = 0.5;
  */
 export function moneyReach(state: GameState): number {
   const card = reachCard(state);
-  // plan.heldMoney: less the credit the click that plays it could have taken instead, so holding it is never worth
+  // Less the credit the click that plays it could have taken instead, so holding it is never worth
   // as much as playing it (a held Petty Cash, +2 for a click, was worth the same as a click for a credit)
   return card ? MONEY_REACH * Math.max(0, moneyGain(card) - 1) : 0;
 }
@@ -495,7 +508,7 @@ export function reachCard(state: GameState): CardInstance | undefined {
   return best;
 }
 
-/** plan.brokeSlope: the Corp's first credit worth this much more (1.8 + 1 = 2.8), sliding to nothing at BROKE_CREDITS. */
+/** The Corp's first credit worth this much more (1.8 + 1 = 2.8), sliding to nothing at BROKE_CREDITS. */
 export const BROKE_SLOPE = 1;
 
 /** Worth of a side's credits on this board, as `viewer` (the deciding side) prices them. Owner of a credit (docs/ai-priced-quantities.md). */
@@ -504,16 +517,16 @@ export function sideCreditValue(state: GameState, side: SideCode, viewer: SideCo
   // The money it unlocks in HQ sits on the slide with the credits: worth most to a broke Corp
   const reach = side === 'corp' && viewer === 'corp' ? moneyReach(state) : 0;
   const need = creditNeed(state, side);
-  // plan.brokeSlope (Jeff, 2026-11-05: rez ice when needed, then build back up): the Corp's own first 4 credits are
-  // worth up to 2.8 each, not 1.8 (a steeper slope all the way to the need made a click for a credit beat installing
-  // Otto Campaign at 6 credits). Broke, it made no more money than when rich (2.3 credits a turn): a credit click scored
-  // 1.8 - 1.25 and lost to advancing or installing almost anything, and it went into the Runner's turn unable to rez
+  // Jeff's rule: rez ice when needed, then build back up: the Corp's own first 4 credits are worth up to 2.8 each, not 1.8 (else a
+  // broke Corp's credit click loses to advancing or installing almost anything, and it goes into the Runner's turn
+  // unable to rez; a steeper slope all the way to the need would make a click for a credit beat installing Otto
+  // Campaign at 6 credits)
   const broke = side === 'corp' && viewer === 'corp' ? BROKE_SLOPE : 0;
   return logValue('credit', 'sideCreditValue', state, reach ? creditSlide(credits + reach, need, broke) + Math.min(credits, 0) : creditSlide(credits, need, broke), side, viewer);
 }
 
 /**
- * What `n` credits less cost `side`, as `viewer` prices them (F110, brief tag-clock-input rev 2, part C): sideCreditValue's
+ * What `n` credits less cost `side`, as `viewer` prices them (F110): sideCreditValue's
  * own difference between the credits now and `n` fewer, with the need read once. Exact: the need does not read the side's
  * credits (the Corp's keep asks its hold count with corpCredits Infinity, corp/rezMoney.ts; the Runner-view boardNeed and
  * buildTarget read none), so both reads of sideCreditValue would work it out on the same number. The money in reach is
@@ -532,23 +545,20 @@ export function creditsLessCost(state: GameState, side: SideCode, viewer: SideCo
 }
 
 /**
- * plan.payoutSlide (Jeff, 2026-11-04: Telework Contract and Fermenter held while clicking for credits): credits a card
- * will still pay out sit on the same slide as the credits in hand. Spent credits were priced on the slide (up to 1.8
- * each when broke) but payouts at a flat 1, so a broke side never found an econ card worth installing. The worth of
- * each credit to come, as a multiple of a flat credit. Runner cards only: on the Corp's Regolith it made taking
- * the credits barely better than leaving them, so the Corp drew instead of taking.
+ * Credits a card will still pay out sit on the same slide as the credits in hand (spent credits are priced on the slide,
+ * so payouts at a flat 1 would leave a broke side never finding an econ card worth installing). The worth of each
+ * credit to come, as a multiple of a flat credit. Runner cards only: on the Corp's Regolith it would make taking the
+ * credits barely better than leaving them.
  */
-/** plan.liquidity: credits on a card are worth this much more than at half the need while the side is short. */
+/** Credits on a card are worth this much more than at half the need while the side is short. */
 export const LIQUIDITY_LIFT = 1.1;
 
 export function payoutSlide(state: GameState, side: SideCode, amount: number): number {
   if (amount <= 0) return 1;
   const credits = side === 'corp' ? state.corp.credits : state.runner.credits;
   const need = creditNeed(state, side);
-  // plan.liquidity (Jeff, 2026-11-06, his Teia game: the Runner sat on 0-5 credits for 13 turns and never played Sure
-  // Gamble): credits still on a card can't be spent this turn. Priced from the pool in hand, every credit gained made
-  // Telework Contract's credits look less needed: Sure Gamble at 5 credits gained 6.1 in cash, lost 3.5 on the contract
-  // and scored below drawing a card. They sit on the slide from half the need instead, whatever less is in hand, so cash
+  // Credits still on a card can't be spent this turn. Priced from the pool in hand, every credit gained would make
+  // Telework Contract's credits look less needed (Sure Gamble would score below drawing a card). They sit on the slide from half the need instead, whatever less is in hand, so cash
   // keeps the broke end of the slide to itself; a bank past the need still slides off.
   // A tenth on top while short (fading out from half the need to the need): credits on a card get spent while the
   // Runner is still short, so a broke Runner keeps installing Telework Contract and Fermenter (payoutSlide.test.ts)
@@ -580,7 +590,7 @@ export function logValue(quantity: string, site: string, state: GameState | unde
 }
 
 /*
- * Value loops (Jeff, 2026-10-30): a card's worth can depend on another's,
+ * Value loops (Jeff's rule): a card's worth can depend on another's,
  * which can depend on the first (ice with a tag subroutine prices tags, tags
  * price the rig, the rig prices that ice again). Each main lookup runs
  * through guardLoop: a lookup already in progress further up returns its
@@ -617,7 +627,7 @@ export function positionSerial(state: GameState): number {
 }
 
 /**
- * The entries of a value map keyed by the position itself (F3, netrunner-ai/cache-keys/count-note.md and brief-build.md):
+ * The entries of a value map keyed by the position itself (F3):
  * the map hangs on the GameState object, so a value is only ever served for the board it was worked out on, and the
  * entries die with their state (no size cap, no game scope). The inner key holds only what is not in the state. Exact
  * only while no code writes to a state after a value was asked on it (askedFreeze checks that in the tests).
@@ -634,7 +644,7 @@ export function stateEntries<V>(maps: WeakMap<GameState, Map<string, V>>, state:
   return entries;
 }
 /**
- * The generation key of the stateEntries maps (tracker L-26, B1b rev 1a): a WeakMap can't be emptied, so its clear helper
+ * The generation key of the stateEntries maps (tracker L-26): a WeakMap can't be emptied, so its clear helper
  * (tests, scripts) moves the map to a new generation, and a board's entries from an older one are dropped as it is next
  * asked. The maps stay `const`; in play nothing clears them (generation 0 throughout).
  */
@@ -650,7 +660,7 @@ export function freezeAsked(state: GameState): GameState {
   return state;
 }
 /**
- * Test-only tripwire (F3 brief rev 1, findings 1 and 10): an asked state is read only. With `on`, a state is frozen
+ * Test-only tripwire (F3): an asked state is read only. With `on`, a state is frozen
  * through and through when its first stateEntries entry is made, so any later write to it throws (strict mode). On in
  * the test runs (tests/setup.ts), off in play.
  */

@@ -32,7 +32,7 @@ const choose = (s: GameState, optionId: string) => keepGoing(answer(s, { kind: '
 const resolve = (s: GameState, choice: Extract<GameAction, { type: 'RESOLVE_PROMPT' }>['choice']): GameAction => ({ type: 'RESOLVE_PROMPT', player: 'corp', promptId: activePrompt(s)!.id, choice });
 const cards = (ids: string[]) => ({ kind: 'effect_cards' as const, cardInstanceIds: ids });
 /** One answer's score as the Corp's prompt scorer gives it, in the decision's frame on `s`. */
-const scored = (s: GameState, a: GameAction) => withChainWork(s, at => scoreAnswer(s, activePrompt(s)!, a, simulate(s, a)!, 'corp', undefined, false, at));
+const scored = (s: GameState, a: GameAction) => withChainWork(s, at => scoreAnswer(s, activePrompt(s)!, a, simulate(s, a)!, 'corp', undefined, at));
 
 /** The red team's Off the Books board: its dividend's search found `code`, the install step waits; 12 credits, an iced empty remote. */
 function offTheBooksInstall(code: string): { s: GameState; found: string } {
@@ -154,7 +154,7 @@ describe('F117: a searched card priced by its owner', () => {
     const withIce = { ...end, corp: { ...end.corp, hq: [...end.corp.hq, findCardAnywhere(s, ice)!] } };
     const noIce = { ...s, corp: { ...s.corp, hq: staying } };
     inDecision(s, 'corp', () => {
-      const got = scoreOutcome(s, end, 'corp', undefined, false, { first: end, named: new Set([ice]) });
+      const got = scoreOutcome(s, end, 'corp', undefined, { first: end, named: new Set([ice]) });
       const owner = ownHandValue(s, 'corp') - ownHandValue(noIce, 'corp');
       const count = handCount(withIce, 'corp', 'corp') - handCount(end, 'corp', 'corp');
       const staysKeep = 0.5 * (sum(end, end.corp.hq.filter(c => staying.some(x => x.instanceId === c.instanceId))) - sum(noIce, staying));
@@ -269,7 +269,7 @@ function karunaPrompt(): GameState {
   return s;
 }
 const stay = (s: GameState): GameAction => ({ type: 'RESOLVE_PROMPT', player: 'runner', promptId: activePrompt(s)!.id, choice: { kind: 'effect_choice', optionId: 'stay' } });
-const scoredRunner = (s: GameState, a: GameAction) => withChainWork(s, at => scoreAnswer(s, activePrompt(s)!, a, simulate(s, a)!, 'runner', undefined, false, at));
+const scoredRunner = (s: GameState, a: GameAction) => withChainWork(s, at => scoreAnswer(s, activePrompt(s)!, a, simulate(s, a)!, 'runner', undefined, at));
 
 describe('F117 departures by chance and the red team\'s mirrors (Runner coordinator conditions 1 and 3; departures red team 3 and 4)', () => {
   it('finding 3: a full-grip core damage answer\'s hand terms equal a net damage answer\'s for the same card', () => {
@@ -281,7 +281,7 @@ describe('F117 departures by chance and the red team\'s mirrors (Runner coordina
     const core: GameState = { ...net, runner: { ...net.runner, handSizeLimit: s.runner.handSizeLimit - 1 } };
     const frame = { first: net, named: new Set<string>() };
     inDecision(s, 'runner', () => {
-      const terms = (after: GameState) => scoreOutcome(s, after, 'runner', undefined, false, { ...frame, first: after }) - evaluate(after, 'runner');
+      const terms = (after: GameState) => scoreOutcome(s, after, 'runner', undefined, { ...frame, first: after }) - evaluate(after, 'runner');
       expect(terms(core)).toBeCloseTo(terms(net), 9);
     });
   });
@@ -300,7 +300,7 @@ describe('F117 departures by chance and the red team\'s mirrors (Runner coordina
       const back: GameState = { ...after, corp: { ...after.corp, hq: [...after.corp.hq, trail] } };
       const sum = (b: GameState, cs: CardInstance[]) => cs.reduce((n, c) => n + keepValue(b, c), 0);
       inDecision(s, 'corp', () => {
-        const got = scoreOutcome(s, after, 'corp', undefined, false, { first: after, named: new Set([trail.instanceId]) });
+        const got = scoreOutcome(s, after, 'corp', undefined, { first: after, named: new Set([trail.instanceId]) });
         const owner = ownHandValue(s, 'corp') - ownHandValue(without, 'corp');
         const count = handCount(back, 'corp', 'corp') - handCount(after, 'corp', 'corp');
         const right = evaluate(after, 'corp') - (owner - count) + 0.5 * (sum(after, after.corp.hq) - sum(without, without.corp.hq));

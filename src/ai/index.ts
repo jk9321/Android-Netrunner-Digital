@@ -16,8 +16,7 @@ export type Difficulty = 'normal' | 'hard';
 
 export function createAgent(side: SideCode, difficulty: Difficulty = 'normal', search: Partial<SearchOptions> = {}): Agent {
   if (difficulty === 'hard') return new SearchAI(side, search);
-  const options = { synergy: search.synergy, debug: search.debug };
-  return side === 'corp' ? new HeuristicCorpAI(options) : new HeuristicRunnerAI(options);
+  return side === 'corp' ? new HeuristicCorpAI() : new HeuristicRunnerAI();
 }
 
 export interface AIGameResult {
