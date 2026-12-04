@@ -19,7 +19,6 @@ import {
   type CardFlightEvent,
   DAMAGE_PACKET_STAGGER_MS,
   type DamageBoltEvent,
-  type RemoteCollapseEvent,
   type StatCalloutSlot,
   type StatCalloutTone,
   type TagBeamEvent,
@@ -28,7 +27,6 @@ import {
   useCreditStreams,
   useDamageBolts,
   useMulliganFx,
-  useRemoteCollapses,
   useRunConduitState,
   useRunRedirect,
   useStatCallout,
@@ -368,11 +366,6 @@ interface MeasuredMulliganCard {
   delayMs: number;
 }
 
-interface MeasuredCollapse {
-  collapse: RemoteCollapseEvent;
-  rect: RelativeRect;
-}
-
 /** Builds a crisp 90-degree orthogonal PCB conduit path routing through the centerline channel between boards. */
 export function buildCircuitConduitPath(x1: number, y1: number, x2: number, y2: number, cyMid: number): string {
   const dx = x2 - x1;
@@ -563,7 +556,6 @@ export const TabletopFxStage: React.FC<{
   const tagBeams = useTagBeams();
   const tokenHops = useTokenHops();
   const mulliganFx = useMulliganFx();
-  const remoteCollapses = useRemoteCollapses();
 
   const conduitMaskId = useId();
   const cachedServersRef = useRef<Map<string, RelativeRect>>(new Map());
@@ -576,7 +568,6 @@ export const TabletopFxStage: React.FC<{
   const [measuredCoins, setMeasuredCoins] = useState<MeasuredCreditCoin[]>([]);
   const [measuredHops, setMeasuredHops] = useState<MeasuredTokenHop[]>([]);
   const [measuredMulligan, setMeasuredMulligan] = useState<MeasuredMulliganCard[]>([]);
-  const [measuredCollapses, setMeasuredCollapses] = useState<MeasuredCollapse[]>([]);
 
   // Cache live server rects every commit so collapsing Remotes still supply origin coordinates
   useIsoLayoutEffect(() => {
@@ -1052,35 +1043,47 @@ export const TabletopFxStage: React.FC<{
     const cards: MeasuredMulliganCard[] = [];
     const w = 52;
     const h = 72;
-    const dcx = deckRect.left + deckRect.width * 0.5 - w * 0.5;
-    const dcy = deckRect.top + deckRect.height * 0.5 - h * 0.5;
+    const dcx = deckRect.left + deckRect.width * 0.5;
+    const dcy = deckRect.top + deckRect.height * 0.5;
+    const ownSlots = mulliganFx.newHandCardIds.slice(0, 5).map((cardId, i) => {
+      const measured = measureAnchorRect(container, box, `hand-card:${cardId}`, cachedServersRef.current);
+      if (measured) return measured;
+      return {
+        left: handRect.left + (handRect.width * (i + 0.5)) / 5 - w * 0.5,
+        top: handRect.top + handRect.height * 0.5 - h * 0.5,
+        width: w,
+        height: h,
+      };
+    });
+    const slots =
+      ownSlots.length > 0
+        ? ownSlots
+        : Array.from({ length: 5 }, (_, i) => ({
+            left: handRect.left + (handRect.width * (i + 0.5)) / 5 - w * 0.5,
+            top: handRect.top + handRect.height * 0.5 - h * 0.5,
+            width: w,
+            height: h,
+          }));
 
-    // Phase 1: Sweep 5 cards back into deck
-    for (let i = 0; i < 5; i++) {
-      const slotX = handRect.left + (handRect.width * (i + 0.5)) / 5 - w * 0.5;
-      const slotY = handRect.top + handRect.height * 0.5 - h * 0.5;
+    // Phase 1: Sweep 5 cards from hand back into deck
+    slots.forEach((slot, i) => {
+      const cw = Math.max(46, Math.min(120, Math.round(slot.width)));
+      const ch = Math.max(64, Math.min(168, Math.round(slot.height)));
       cards.push({
         key: `mul-in-${mulliganFx.id}-${i}`,
         side: mulliganFx.side,
-        w,
-        h,
-        fx: slotX,
-        fy: slotY,
-        tx: dcx,
-        ty: dcy,
+        w: cw,
+        h: ch,
+        fx: slot.left,
+        fy: slot.top,
+        tx: dcx - cw * 0.5,
+        ty: dcy - ch * 0.5,
         rot: (i - 2) * 3,
-        delayMs: i * 35,
+        delayMs: i * 40,
       });
-    }
+    });
     // Phase 2: Deal 5 fresh cards back into exact hand slots (after deck riffle)
-    mulliganFx.newHandCardIds.slice(0, 5).forEach((cardId, i) => {
-      const slot =
-        measureAnchorRect(container, box, `hand-card:${cardId}`, cachedServersRef.current) ?? {
-          left: handRect.left + (handRect.width * (i + 0.5)) / 5 - w * 0.5,
-          top: handRect.top + handRect.height * 0.5 - h * 0.5,
-          width: w,
-          height: h,
-        };
+    slots.forEach((slot, i) => {
       const cw = Math.max(46, Math.min(120, Math.round(slot.width)));
       const ch = Math.max(64, Math.min(168, Math.round(slot.height)));
       cards.push({
@@ -1088,30 +1091,16 @@ export const TabletopFxStage: React.FC<{
         side: mulliganFx.side,
         w: cw,
         h: ch,
-        fx: deckRect.left + deckRect.width * 0.5 - cw * 0.5,
-        fy: deckRect.top + deckRect.height * 0.5 - ch * 0.5,
+        fx: dcx - cw * 0.5,
+        fy: dcy - ch * 0.5,
         tx: slot.left,
         ty: slot.top,
         rot: -6,
-        delayMs: 740 + i * 55,
+        delayMs: 680 + i * 65,
       });
     });
     setMeasuredMulligan(cards);
   }, [mulliganFx, containerRef]);
-
-  // Measure Collapsing Remotes from cached rects
-  useIsoLayoutEffect(() => {
-    if (remoteCollapses.length === 0 || shouldReduceMotion()) {
-      setMeasuredCollapses([]);
-      return;
-    }
-    const next: MeasuredCollapse[] = [];
-    for (const collapse of remoteCollapses) {
-      const rect = cachedServersRef.current.get(collapse.serverId);
-      if (rect) next.push({ collapse, rect });
-    }
-    setMeasuredCollapses(next);
-  }, [remoteCollapses]);
 
   if (
     !conduit &&
@@ -1120,8 +1109,7 @@ export const TabletopFxStage: React.FC<{
     measuredTagBeams.length === 0 &&
     measuredCoins.length === 0 &&
     measuredHops.length === 0 &&
-    measuredMulligan.length === 0 &&
-    measuredCollapses.length === 0
+    measuredMulligan.length === 0
   ) {
     return null;
   }
@@ -1505,25 +1493,7 @@ export const TabletopFxStage: React.FC<{
         );
       })}
 
-      {/* 5. Collapsing Remote Server Shells */}
-      {measuredCollapses.map(({ collapse, rect }) => (
-        <div
-          key={collapse.id}
-          data-testid={`remote-collapse-${collapse.serverId}`}
-          aria-hidden="true"
-          style={{
-            left: `${rect.left}px`,
-            top: `${rect.top}px`,
-            width: `${rect.width}px`,
-            height: `${rect.height}px`,
-          }}
-          className="fx-remote-collapse pointer-events-none absolute rounded-[9px] border-2 border-dashed border-sky-400/60 bg-sky-950/20 flex items-center justify-center text-[10px] font-mono uppercase tracking-wider text-sky-300/80"
-        >
-          Closed
-        </div>
-      ))}
-
-      {/* 6. Turn 0 Mulligan Sweep Cards */}
+      {/* 5. Turn 0 Mulligan Sweep Cards */}
       {measuredMulligan.map(card => (
         <div
           key={card.key}

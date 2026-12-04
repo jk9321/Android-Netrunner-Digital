@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { GameState } from '../src/core';
-import { createCardInstance, executeAction } from '../src/core';
+import { HIDDEN_CORP, createCardInstance, executeAction } from '../src/core';
 import { renderAs } from './seatHelpers';
 import { installIceForTest, newGame, runIntoFirstIce } from './helpers';
 import {
@@ -783,7 +783,7 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
     expect(rdHtml).toContain('data-testid="deck-shuffle-corp"');
     expect(rdHtml).toContain('fx-riffle-l');
 
-    // 4. RFG flight
+    // 4. RFG flights -> relevant side's Removed pill (zone-corp-removed / zone-runner-removed)
     const sRfg = cloneState(sRecPrev);
     sRfg.corp.archives.faceUp = [];
     sRfg.removedFromGame.push(archived);
@@ -791,10 +791,66 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
     expect(rfgFx.cardFlights).toContainEqual(
       expect.objectContaining({
         kind: 'return',
+        side: 'corp',
         from: 'pile-archives',
-        badge: 'RFG',
+        to: 'zone-corp-removed',
+        fallbackTo: 'pile-archives',
+        badge: 'Removed',
       }),
     );
+
+    // 5. Runner RFG card -> zone-runner-removed & played RFG Operation -> zone-corp-removed
+    const sRunnerRfgPrev = cloneState(s0);
+    const rEvent = createCardInstance(sRunnerRfgPrev, SURE_GAMBLE);
+    sRunnerRfgPrev.runner.heap.push(rEvent);
+    const sRunnerRfgNext = cloneState(sRunnerRfgPrev);
+    sRunnerRfgNext.runner.heap = [];
+    sRunnerRfgNext.removedFromGame.push(rEvent);
+    expect(detectTableFx(sRunnerRfgPrev, sRunnerRfgNext, null).cardFlights).toContainEqual(
+      expect.objectContaining({
+        kind: 'return',
+        side: 'runner',
+        from: 'pile-heap',
+        to: 'zone-runner-removed',
+        fallbackTo: 'pile-heap',
+        badge: 'Removed',
+      }),
+    );
+
+    const sOpRfgPrev = cloneState(s0);
+    sOpRfgPrev.activePlayer = 'corp';
+    const sOpRfgNext = cloneState(sOpRfgPrev);
+    const rfgOp = createCardInstance(sOpRfgNext, HEDGE_FUND);
+    sOpRfgNext.removedFromGame.push(rfgOp);
+    expect(detectTableFx(sOpRfgPrev, sOpRfgNext, 'corp').cardFlights).toContainEqual(
+      expect.objectContaining({
+        kind: 'play',
+        side: 'corp',
+        from: 'hand-corp',
+        to: 'zone-corp-removed',
+        fallbackTo: 'pile-archives',
+        badge: 'Removed',
+      }),
+    );
+
+    // 6. CorpBoard renders in-flow collapsing remote slot so neighboring servers glide smoothly instead of overlapping
+    clearTableFx();
+    emitTableFx(s0, sCollapsed, 'corp');
+    const collapsedBoardHtml = renderAs(sCollapsed, 'corp', seat => (
+      <CorpBoard
+        gameState={seat.state}
+        seat={seat}
+        viewer="corp"
+        corpCanAct
+        runnerCanAct={false}
+        isShiftActive={false}
+        onInspectCard={() => {}}
+        onOpenZone={() => {}}
+        onAction={() => {}}
+      />
+    ));
+    expect(collapsedBoardHtml).toContain('data-testid="remote-collapse-remote1"');
+    expect(collapsedBoardHtml).toContain('fx-remote-collapse-slot');
   });
 });
 
@@ -967,6 +1023,30 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     expect(mulFx.mulligan).toMatchObject({ side: 'runner' });
     expect(mulFx.mulligan?.newHandCardIds).toHaveLength(5);
     expect(renderHookValue(() => useMulliganFx())).toMatchObject({ side: 'runner' });
+
+    // Opponent hidden-hand mulligan (e.g. Corp AI mulligans when playing Runner) fires; Keep does not
+    clearTableFx();
+    const sOppMulPrev = newGame();
+    sOppMulPrev.turnNumber = 0;
+    sOppMulPrev.pendingPrompts = [{ id: 'p-mul-corp', kind: 'mulligan' as const, side: 'corp' as const, message: 'Keep or mulligan?' }];
+    sOppMulPrev.corp.hq = Array.from({ length: 5 }, (_, i) => ({
+      instanceId: `hidden-hq-${i}`,
+      cardCode: HIDDEN_CORP,
+      isRezzed: false,
+      faceUp: false,
+      advancementCounters: 0,
+      tokens: {},
+      hostedCardIds: [],
+    }));
+    const sOppKept = cloneState(sOppMulPrev);
+    sOppKept.pendingPrompts = [];
+    sOppKept.log.push({ id: 'log-keep-corp', turnNumber: 0, player: 'corp', message: 'Corp kept their opening hand.' });
+    expect(detectTableFx(sOppMulPrev, sOppKept, 'corp').mulligan).toBeNull();
+
+    const sOppMulled = cloneState(sOppMulPrev);
+    sOppMulled.pendingPrompts = [];
+    sOppMulled.log.push({ id: 'log-mul-corp', turnNumber: 0, player: 'corp', message: 'Corp took a mulligan and drew a new hand of 5.' });
+    expect(detectTableFx(sOppMulPrev, sOppMulled, 'corp').mulligan).toEqual({ side: 'corp', newHandCardIds: [] });
   });
 
   it('routes Option D damage FX as Backfeed during ice encounters and Hazard Packets from exact origins outside encounters', () => {
