@@ -1,6 +1,6 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import { breakerScript, iceSubtypes, isIcebreaker } from '../core/engine/ice';
-import { counters } from '../core/engine/cardEffects';
+import { advancementRequirement, counters } from '../core/engine/cardEffects';
 import { hiddenFromRunner, runnerRootKinds } from '../core/engine/helpers';
 import { cardSynergy } from './synergyTags';
 import { corpKeepValue, runnerCardValue } from './cardValues';
@@ -10,7 +10,7 @@ import { AI_BREAKER_SHARE, breakerTypeWorth, iceTypeOdds, iceWorth } from './ice
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { HAND_FLOOR, clickPrice, handByCard, heldWorth, ownHandValue, playedWorth } from './handValues';
-import { CLICK, KNOBS, RATES, cardRate, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
+import { CLICK, KNOBS, RATES, cardRate, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
 import { PACE, STEAL, coreSlotWorth, flatlineOdds, lifeGrip, runSuccess, stealOdds } from './effectValues';
 import { remoteAgendaOdds, trapOdds, trashedCardCost } from './runs';
 import { plan, pricing, withPricing } from './pricing';
@@ -60,7 +60,8 @@ export function digValue(state: GameState, side: SideCode): number {
   let value = 0;
   if (side === 'corp') {
     const corp = state.corp;
-    const pressure = state.runner.score >= 5 ? 1 : state.runner.score >= 3 ? 0.5 : 0;
+    const runnerAt = progress(state, 'runner');
+    const pressure = runnerAt >= 5 ? 1 : runnerAt >= 3 ? 0.5 : 0;
     const iced = (id: string) => (corp.servers[id]?.ice.length ?? 0) > 0;
     // Ice too dear to rez soon (its cost past the credits and a turn's clicks) is no answer either
     const usableIce = (c: CardInstance) => cardDef(c).type_code === 'ice' && ((cardDef(c).cost ?? 0) <= corp.credits + 3);
@@ -75,7 +76,8 @@ export function digValue(state: GameState, side: SideCode): number {
   const runner = state.runner;
   const remotes = Object.values(state.corp.servers).filter(s => s.isRemote);
   const scoring = remotes.some(s => s.root.some(c => !c.isRezzed && c.advancementCounters > 0));
-  const pressure = (state.corp.score >= 5 ? 1 : state.corp.score >= 3 ? 0.5 : 0) + (scoring ? 0.5 : 0);
+  const corpAt = progress(state, 'corp');
+  const pressure = (corpAt >= 5 ? 1 : corpAt >= 3 ? 0.5 : 0) + (scoring ? 0.5 : 0);
   // Ice types the Corp has shown that nothing installed or in the grip breaks
   const covered = rigCoverage([...runner.rig.programs, ...runner.grip]);
   if (covered.anyBreakers === 0) {
@@ -212,7 +214,8 @@ export function agendaWorth(
   /** The Runner's chance a turn to steal it, when known otherwise (an agenda to go into a new, bare remote: 1). */
   stealChance?: number
 ): number {
-  const gain = pointValue(state.corp.score + points, KNOBS.corpPoints) - pointValue(state.corp.score, KNOBS.corpPoints);
+  const at = progress(state, 'corp');
+  const gain = pointValue(at + points, KNOBS.corpPoints) - pointValue(at, KNOBS.corpPoints);
   const need = Math.max(0, cost - counters);
   // Jeff's open-remote rule: an agenda going into a new remote with no ice (no server yet,
   // success 1: handValues' hand price) sits in an open remote the Runner can see, as good as stolen; the same rule for a
@@ -254,7 +257,8 @@ function agendaRunnerTurns(state: GameState, need: number, inHand: boolean, budg
  * an Archives that holds facedown cards, scripts/pace.ts) on one of the turns left.
  */
 export function archivedAgendaLoss(state: GameState, points: number): number {
-  const gain = pointValue(state.runner.score + points) - pointValue(state.runner.score);
+  const at = progress(state, 'runner');
+  const gain = pointValue(at + points) - pointValue(at);
   // The breach rate measured on turns that start with facedown cards in Archives, not the Runner's scorer: it prices a
   // facedown Archives card as one the Corp rarely chose to discard (runs.ts ARCHIVES_CHOSEN_ODDS), so read as safety the
   // Corp would discard agendas into the Runner AI's blind spot, the first thing a person checks
@@ -278,7 +282,7 @@ function agendaBudgets(state: GameState, viewer: SideCode): Map<string, { clicks
   const agendas = Object.values(state.corp.servers)
     .flatMap(s => s.root)
     .filter(c => cardDef(c).type_code === 'agenda')
-    .map(c => ({ id: c.instanceId, need: Math.max(0, (cardDef(c).advancement_cost ?? 0) - c.advancementCounters) }))
+    .map(c => ({ id: c.instanceId, need: Math.max(0, advancementRequirement(state, c) - c.advancementCounters) }))
     .sort((a, b) => a.need - b.need);
   if (agendas.length < 2) return undefined;
   const budgets = new Map<string, { clicks: number; credits: number }>();
@@ -312,7 +316,7 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
         continue;
       }
       const def = cardDef(card);
-      if (def.type_code === 'agenda') value += agendaWorth(state, card.advancementCounters, def.advancement_cost ?? 0, def.agenda_points ?? 1, server.id, undefined, false, budgets?.get(card.instanceId));
+      if (def.type_code === 'agenda') value += agendaWorth(state, card.advancementCounters, advancementRequirement(state, card), def.agenda_points ?? 1, server.id, undefined, false, budgets?.get(card.instanceId));
       else value += corpCardValue(card, state, viewer);
     }
   }
@@ -486,7 +490,7 @@ export function sideStrength(state: GameState, side: SideCode, viewer: SideCode 
     return (
       sideCreditValue(state, 'corp', viewer) +
       handAndClicks(state, 'corp', viewer) +
-      pointValue(corp.score, viewer === 'corp' ? KNOBS.corpPoints : 1) +
+      pointValue(progress(state, 'corp'), viewer === 'corp' ? KNOBS.corpPoints : 1) +
       corpBoardValue(state, viewer) +
       // No tag line: the Runner's side holds the clock, once (F108)
       // Dividends and Next Big Thing counters, AU Co. power counters
@@ -498,7 +502,7 @@ export function sideStrength(state: GameState, side: SideCode, viewer: SideCode 
   return (
     sideCreditValue(state, 'runner', viewer) +
     handAndClicks(state, 'runner', viewer) +
-    pointValue(runner.score) -
+    pointValue(progress(state, 'runner')) -
     tagsWorth(state, viewer) -
     coreSlotWorth(state) * runner.coreDamage -
     // The damage clock: a small grip against the Corp's damage is a step toward a flatline
