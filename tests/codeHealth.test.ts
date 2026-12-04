@@ -494,7 +494,7 @@ describe('AI code health (audit guards)', () => {
       iceCreditsAhead: { 'runs.ts#creditsAhead': HELPER('creditsAhead') },
       // R-157: the access's purse when serverValue gets none
       accessCredits: {
-        'runs.ts#stealSet': "the steal set's purse when none is passed (R-D cp fix B: serverValue with none, the Corp's certainWin), as stealTax's",
+        'runs.ts#accessPurseOf': "the steal set's purse when none is passed (R-D cp fix B: serverValue with none, the Corp's certainWin), as stealTax's; R-246: also a steal toll's earlier steals with no purse (stealHit's prior)",
         'runs.ts#stealTax': "the access's purse when serverValue gets none (R-157; the walk passes its end board's purse, Rev 1 S2)",
         'runs.ts#trashNetNoPurse': 'the same, for a trash (R-157; V3: trashNet with no purse; the walk reads purseTrash)',
       },
