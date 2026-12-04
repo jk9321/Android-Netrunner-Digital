@@ -81,7 +81,7 @@ describe('F199 option 3c: the Corp take walks the free cards at a coarser grain'
     expect(on.a.worth).toBe(-3.0794398380137507);
     expect(on.a.line).toEqual(off.a.line);
     expect(same(saved(), 'remote-2')).toBeGreaterThan(0);
-  });
+  }, 60_000); // walks the off path too (26,968 end boards on the saved board): 7 s on CI
 
   it("red team B1's boards, free cards added: beta's answer where the breaker taken decides the run (A1, C1, D1, B1)", () => {
     // A1: Ansel 1.0 outside Palisade, [Unity, Cleaver] first in the rig (3b took Unity by install order and got in)
@@ -133,5 +133,5 @@ describe('F199 option 3c: the Corp take walks the free cards at a coarser grain'
     expect(on.rig).toEqual(off.rig);
     expect(off.log).toContain('4/0'); // the Corp rezzes Ansel (10 -> 4) and the Runner steals nothing
     expect(on.dropped).toBeGreaterThan(0);
-  });
+  }, 60_000); // the rez answer on both trees: 2.2 s on CI
 });
