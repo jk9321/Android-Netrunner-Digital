@@ -178,10 +178,11 @@ function parseBatch(text) {
   // The Corp's tag use per payable tagged turn (paired-summary / loss-summary, alarms.ts tagTurns; F127 ruling (iv))
   const tagUse = t.match(/^ {2}(payable tagged Corp turns per 100 games: .*)$/m)?.[1] ?? t.match(/^TAGS: (.*)$/m)?.[1] ?? null;
   const crashed = +(t.match(/^CRASHED GAMES: (\d+)/m)?.[1] ?? 0);
+  const unread = +(t.match(/^UNREAD SHARD FILES \([^)]*\): (\d+)/m)?.[1] ?? 0);
   const crashLines = (t.match(/^CRASHED GAMES: \d+\n((?: {2}.*\n?)+)/m)?.[1] ?? '').split('\n').filter(Boolean).slice(0, 3);
   const loops = +(t.match(/^VALUE LOOPS \(games played on with flat values\): (\d+) games/m)?.[1] ?? 0);
   const fallbacks = t.match(/^DEAL FALLBACKS \([^)]*\): (\d+) in (\d+) games/m);
-  return { header, units: range ? +range[2] - +(range[1] || 0) : null, n: overall ? +overall[1] : null, corp: overall ? +overall[2] : null, ends, paired: paired && { diff: +paired[1], se: +paired[2], n: +paired[3] }, counted: counted && { n: +counted[1], here: +counted[2], base: +counted[3] }, corpWin: corpWin && { now: +corpWin[1], base: +corpWin[2] }, changed, alarmPairs, perGame, alarms, tagUse, crashed, crashLines, loops, fallbacks: fallbacks && { n: +fallbacks[1], games: +fallbacks[2] } };
+  return { header, units: range ? +range[2] - +(range[1] || 0) : null, n: overall ? +overall[1] : null, corp: overall ? +overall[2] : null, ends, paired: paired && { diff: +paired[1], se: +paired[2], n: +paired[3] }, counted: counted && { n: +counted[1], here: +counted[2], base: +counted[3] }, corpWin: corpWin && { now: +corpWin[1], base: +corpWin[2] }, changed, alarmPairs, perGame, alarms, tagUse, crashed, crashLines, unread, loops, fallbacks: fallbacks && { n: +fallbacks[1], games: +fallbacks[2] } };
 }
 
 function scriptRun(id) {
@@ -278,6 +279,7 @@ function batch(args) {
     }
   }
   if (b.crashed) flag(`${b.crashed} CRASHED games: ${b.crashLines.map(l => l.trim()).join(' | ')}`);
+  if (b.unread) flag(`${b.unread} unread shard files (a crashed or out-of-memory shard: its deals are missing; see UNREAD SHARD FILES in ${full})`);
   if (b.loops) flag(`${b.loops} games hit a value loop (see VALUE LOOPS in ${full})`);
   if (b.fallbacks?.n) flag(`${b.fallbacks.n} Runner deal fallbacks in ${b.fallbacks.games} games: a knowledge bug played on (see DEAL FALLBACKS in ${full})`);
   if (b.alarmPairs.length) {
