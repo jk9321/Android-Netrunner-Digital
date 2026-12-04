@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, executeAction, findCardAnywhere, getLegalActions, isLegalAction } from '../core';
+import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, getCardScript, executeAction, findCardAnywhere, getLegalActions, isLegalAction } from '../core';
 import { TurnFlag, turnFlag } from '../core/engine/cardEffects';
 import { certainHandCards, pointsToWin } from '../core/engine/helpers';
 import { plan } from './pricing';
@@ -129,11 +129,11 @@ function canStillWin(state: GameState, need?: number): boolean {
     own.set(card.instanceId, gives);
   }
   const hq = new Set(corp.hq.map(c => c.instanceId));
-  const atMost: GameState = {
-    ...state,
-    corp: { ...corp, badPublicity: Infinity },
-    runner: { ...state.runner, tags: Infinity, coreDamage: Infinity },
-  };
+  // Only an agenda with a requirement modifier reads the raised inputs (review S1: built only then)
+  const lowered = [...corp.hq, ...installed].some(c => cardDef(c).type_code === 'agenda' && !!getCardScript(c.cardCode)?.advancementRequirement);
+  const atMost: GameState = lowered
+    ? { ...state, corp: { ...corp, badPublicity: Infinity }, runner: { ...state.runner, tags: Infinity, coreDamage: Infinity } }
+    : state;
   // An agenda scored can't also be spent as a source (Slash and Burn Agriculture trashes itself): its own share comes off
   const agendas = [...corp.hq, ...installed]
     .filter(c => cardDef(c).type_code === 'agenda')

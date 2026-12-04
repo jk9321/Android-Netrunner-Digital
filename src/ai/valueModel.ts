@@ -9,7 +9,7 @@
  * credit slide against a need, clicks set by the best play, points and
  * damage clocks), each behind its own tuning.plan switch.
  */
-import { CardInstance, GameState, SideCode, cardDef, rezCostOf } from '../core';
+import { CardInstance, GameState, SideCode, cardDef, getCardScript, rezCostOf } from '../core';
 import { openInstalled, pointsToWin, WINNING_SCORE } from '../core/engine/helpers';
 import { actingSide, frameChecks, frameKeys } from './pricing';
 import { corpPorts } from './corpPorts';
@@ -111,7 +111,9 @@ export const KNOBS = {
  * (registry row "A side's progress to its win"; raw score reads stay only at the classed sites, tests/codeHealth.test.ts).
  */
 export function progress(state: GameState, side: SideCode): number {
-  return state[side].score + WINNING_SCORE - pointsToWin(state, side);
+  // Fast path (review S1): only an identity with a pointsToWin modifier moves the target
+  const score = state[side].score;
+  return getCardScript(state[side].identity.cardCode)?.modifiers?.pointsToWin ? score + WINNING_SCORE - pointsToWin(state, side) : score;
 }
 
 /** Worth of a score of `score` points: the sum of its steps. */
