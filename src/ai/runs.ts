@@ -23,7 +23,7 @@ import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes }
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
-import { cardRate, clickRate, creditNeed, creditSlide, memo, pointValue, stealWinWorth, stealWins } from './valueModel';
+import { cardRate, clickRate, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { plan } from './pricing';
 import { actingSide } from './synergy';
 import { CARDS, breachAccessOf } from './cards';
@@ -1267,8 +1267,10 @@ export const DENY = { remote: 0.6, central: 0.3 };
 
 function stealWorth(state: GameState, points: number, deny: number): number {
   if (stealWins(state, points)) return stealWinWorth(state, 'runner');
-  const runner = pointValue(state.runner.score + points) - pointValue(state.runner.score);
-  const corp = pointValue(state.corp.score + points) - pointValue(state.corp.score);
+  const runnerAt = progress(state, 'runner');
+  const corpAt = progress(state, 'corp');
+  const runner = pointValue(runnerAt + points) - pointValue(runnerAt);
+  const corp = pointValue(corpAt + points) - pointValue(corpAt);
   return runner + deny * corp;
 }
 

@@ -44,6 +44,14 @@ interface GameOverlaysProps {
   corpOnBottom?: boolean;
   /** Chrome theme: sleek Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
   themeSide?: SideCode;
+  /** True on desktop where SubroutineToastStack renders inside `<main>` over the tabletop, clear of the Log sidebar. */
+  hideSubroutineToasts?: boolean;
+  /** True on desktop where TabletopFxStage renders the larger clickable center Operation/Event spotlight. */
+  hidePlayedToast?: boolean;
+  /** True on desktop where TabletopFxStage renders the Scored/Stolen Agenda -> ScoreBoard flight. */
+  hideScoredFates?: boolean;
+  /** True on desktop with animations enabled where TabletopFxStage renders Scored, Stolen, and unified Trashed flights. */
+  hideAllFates?: boolean;
 }
 
 /** Whether the viewer at this screen can answer the active prompt right now. */
@@ -123,6 +131,10 @@ export function GameOverlays({
   hideAccessedPanel = false,
   corpOnBottom = false,
   themeSide = 'runner',
+  hideSubroutineToasts = false,
+  hidePlayedToast = false,
+  hideScoredFates = false,
+  hideAllFates = false,
 }: GameOverlaysProps) {
   const {
     gameState,
@@ -140,6 +152,11 @@ export function GameOverlays({
 
   const { corp, runner, activePlayer, winner, turnNumber } = gameState;
   const reduced = shouldReduceMotion();
+  const visibleFates = hideAllFates
+    ? []
+    : hideScoredFates
+      ? fates.filter(f => f.kind !== 'scored' && f.kind !== 'stolen')
+      : fates;
 
   const inspectPlayedToast = () => {
     if (!aiPlayedCard) return;
@@ -176,12 +193,12 @@ export function GameOverlays({
 
       {!ended && <TurnBanner activePlayer={activePlayer} humanSide={humanSide} themeSide={themeSide} />}
 
-      {/* Non-blocking corner stack announcing unbroken subroutines that fired */}
-      {!ended && !handoffTo && <SubroutineToastStack />}
+      {/* Non-blocking corner stack announcing unbroken subroutines that fired (mobile/fallback; desktop mounts inside <main>) */}
+      {!ended && !handoffTo && !hideSubroutineToasts && <SubroutineToastStack />}
 
-      {/* Brief clickable toast when the AI or online opponent plays an Operation or Event */}
+      {/* Brief clickable toast when the AI or online opponent plays an Operation or Event (mobile/fallback; desktop uses large center spotlight) */}
       <AnimatePresence>
-        {!ended && !handoffTo && aiPlayedCard && (
+        {!ended && !handoffTo && !hidePlayedToast && aiPlayedCard && (
           <motion.button
             type="button"
             key={aiPlayedCard.id}
@@ -221,7 +238,7 @@ export function GameOverlays({
         )}
       </AnimatePresence>
 
-      {!handoffTo && <CardFates fates={fates} corpOnBottom={corpOnBottom} />}
+      {!handoffTo && <CardFates fates={visibleFates} corpOnBottom={corpOnBottom} />}
 
       {!hideAccessedPanel && accessed.length > 0 && !handoffTo && (
         <AccessedPanel cards={accessed} onInspect={onInspectCard} onClose={clearAccessed} />

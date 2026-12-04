@@ -5,7 +5,7 @@ import type { RunnerMemory } from './runs';
 import { HeuristicCorpAI } from './corpAI';
 import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
-import { pointValue, pointsTerm, sampledEndWorth } from './valueModel';
+import { pointValue, pointsTerm, sampledEndWorth, progress } from './valueModel';
 import { turnSeed } from './threatModel';
 import { inReply, note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
@@ -392,7 +392,7 @@ function openAgendaLoss(state: GameState, ids: string[]): number {
     for (const card of server.root) {
       if (!ids.includes(card.instanceId)) continue;
       const points = cardDef(card).agenda_points ?? 1;
-      loss += pointValue(state.runner.score + points) - pointValue(state.runner.score) + pointValue(state.corp.score + points) - pointValue(state.corp.score);
+      loss += pointValue(progress(state, 'runner') + points) - pointValue(progress(state, 'runner')) + pointValue(progress(state, 'corp') + points) - pointValue(progress(state, 'corp'));
     }
   }
   return loss;

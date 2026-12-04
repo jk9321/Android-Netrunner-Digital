@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, activePrompt, cardDef, getCardScript, getLegalActions, isLegalAction } from '../../core';
+import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, getCardScript, getLegalActions, isLegalAction } from '../../core';
 import { allInstalledCards, counters } from '../../core/engine/cardEffects';
 import { evaluate, handValue, hqTrashCardsLoss } from '../evaluate';
 import { resourceTrashHqCost } from '../../core/engine/actions/basic';
@@ -91,7 +91,7 @@ const serverOfCard = (s: GameState, id: string) => Object.values(s.corp.servers)
 
 /** Corp turns until an agenda can be scored (advancements short against this turn's clicks and credits, then full turns). */
 function turnsToScore(state: GameState, agenda: CardInstance, clicksUsed: number): number {
-  const short = Math.max(0, (cardDef(agenda).advancement_cost ?? 0) - agenda.advancementCounters);
+  const short = Math.max(0, advancementRequirement(state, agenda) - agenda.advancementCounters);
   const now = Math.max(0, Math.min(state.corp.clicks - clicksUsed, state.corp.credits));
   if (short <= now) return 0;
   return Math.ceil((short - now) / Math.max(1, state.corp.maxClicks));

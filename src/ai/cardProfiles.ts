@@ -1,5 +1,5 @@
 import { CardInstance, GameState, getCardDefinition } from '../core';
-import { RATES, cardRate, logValue, payoutClick } from './valueModel';
+import { RATES, cardRate, logValue, payoutClick, progress } from './valueModel';
 import { CARD_PROFILES } from './cards';
 import { PAYOUT_RISK } from './payoutRisk';
 
@@ -78,7 +78,7 @@ const MEASURED_TURNS_LEFT = [14, 12, 10, 9, 7, 5, 4];
 
 /** Turns each side has left, guessed from the score (Jeff's rule: mostly points). */
 export function turnsLeft(state: GameState): number {
-  const top = Math.max(state.corp.score, state.runner.score);
+  const top = Math.max(progress(state, 'corp'), progress(state, 'runner'));
   return MEASURED_TURNS_LEFT[Math.min(top, MEASURED_TURNS_LEFT.length - 1)];
 }
 

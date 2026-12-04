@@ -9,8 +9,8 @@
  * credit slide against a need, clicks set by the best play, points and
  * damage clocks), each behind its own tuning.plan switch.
  */
-import { CardInstance, GameState, SideCode, cardDef, rezCostOf } from '../core';
-import { openInstalled, WINNING_SCORE } from '../core/engine/helpers';
+import { CardInstance, GameState, SideCode, cardDef, getCardScript, rezCostOf } from '../core';
+import { openInstalled, pointsToWin, WINNING_SCORE } from '../core/engine/helpers';
 import { actingSide, frameChecks, frameKeys } from './pricing';
 import { corpPorts } from './corpPorts';
 import { Diagnostics, note } from './diagnostics';
@@ -104,6 +104,18 @@ export const KNOBS = {
   /** The Corp's points (POINT_STEPS), as the Corp counts them. */
   corpPoints: 1,
 };
+/**
+ * F201: a side's progress to its win, its score read on the 7-point scale POINT_STEPS prices (rules 1.17.2: a side wins at
+ * its winning score, 7 changed by its identity; Issuaq Adaptics needs 1 less point per hosted power counter). Equal to the
+ * score wherever no identity changes the target. The one owner every read of a score as nearness to the win goes through
+ * (registry row "A side's progress to its win"; raw score reads stay only at the classed sites, tests/codeHealth.test.ts).
+ */
+export function progress(state: GameState, side: SideCode): number {
+  // Fast path (review S1): only an identity with a pointsToWin modifier moves the target
+  const score = state[side].score;
+  return getCardScript(state[side].identity.cardCode)?.modifiers?.pointsToWin ? score + WINNING_SCORE - pointsToWin(state, side) : score;
+}
+
 /** Worth of a score of `score` points: the sum of its steps. */
 export function pointValue(score: number, scale = 1): number {
   let value = 0;
@@ -113,7 +125,10 @@ export function pointValue(score: number, scale = 1): number {
 
 /**
  * What a position holds that the value helpers read: two calls with the same fingerprint on the same state agree.
- * Built by concatenation (memo builds it on every call).
+ * Built by concatenation (memo builds it on every call). Only with frameChecks on: the memo hangs on the state object, so
+ * this guards against a test editing a state in place, not an in-play key. F201/F202: it carries the inputs of the win
+ * target and of an agenda's requirement (the Corp's pointsToWin, the Runner's core damage, the Corp's bad publicity) and
+ * each card's advancement counters.
  */
 export function fingerprint(state: GameState): string {
   const { corp, runner } = state;
@@ -123,16 +138,16 @@ export function fingerprint(state: GameState): string {
     servers += (first ? '' : ';') + s.id + ':' + printIds(s.ice) + '/' + printIds(s.root);
     first = false;
   }
-  return state.turnNumber + '|' + state.activePlayer + '|' + corp.credits + '|' + corp.clicks + '|' + corp.score + '|' + corp.hq.length + '|' + corp.rd.length + '|' + corp.archives.faceUp.length + '|' + corp.archives.faceDown.length + '|' +
-    runner.credits + '|' + runner.clicks + '|' + runner.score + '|' + runner.tags + '|' + runner.grip.length + '|' + runner.stack.length + '|' + printIds(runner.rig.programs) + '|' + printIds(runner.rig.hardware) + '|' + printIds(runner.rig.resources) + '|' + servers;
+  return state.turnNumber + '|' + state.activePlayer + '|' + corp.credits + '|' + corp.clicks + '|' + corp.score + '|' + pointsToWin(state, 'corp') + '|' + corp.badPublicity + '|' + corp.hq.length + '|' + corp.rd.length + '|' + corp.archives.faceUp.length + '|' + corp.archives.faceDown.length + '|' +
+    runner.credits + '|' + runner.clicks + '|' + runner.score + '|' + runner.tags + '|' + runner.coreDamage + '|' + runner.grip.length + '|' + runner.stack.length + '|' + printIds(runner.rig.programs) + '|' + printIds(runner.rig.hardware) + '|' + printIds(runner.rig.resources) + '|' + servers;
 }
 
-/** fingerprint's list of cards: instance id, 'r' if rezzed, the count of hosted cards (when the card has a list). */
+/** fingerprint's list of cards: instance id, 'r' if rezzed, the count of hosted cards (when the card has a list), 'a' and its advancement counters (when any). */
 function printIds(cards: CardInstance[]): string {
   let out = '';
   for (let i = 0; i < cards.length; i++) {
     const c = cards[i];
-    out += (i ? ',' : '') + c.instanceId + (c.isRezzed ? 'r' : '') + (c.hostedCards?.length ?? '');
+    out += (i ? ',' : '') + c.instanceId + (c.isRezzed ? 'r' : '') + (c.hostedCards?.length ?? '') + (c.advancementCounters ? 'a' + c.advancementCounters : '');
   }
   return out;
 }
@@ -290,15 +305,18 @@ export function pointGain(score: number, points: number): number {
 
 /** Worth of a flatline (the whole game, the Corp's points still to come and the Runner's lost). Owner of a game end (registry). */
 export function flatlineWorth(state: GameState): number {
-  return logValue('gameEnd', 'flatlineWorth', state, pointValue(7) - pointValue(state.corp.score) + pointValue(state.runner.score));
+  return logValue('gameEnd', 'flatlineWorth', state, pointValue(7) - pointValue(progress(state, 'corp')) + pointValue(progress(state, 'runner')));
 }
 
 /**
- * A steal of `points` more ends the game: the Runner's score reaches 7 from below (rules 10.3.1c, 1.17.1; a board whose
+ * A steal of `points` more ends the game: the Runner's progress reaches 7 from below (its winning score, F201) (rules 10.3.1c, 1.17.1; a board whose
  * game is already over is priced on the clock). The fact the Runner's steal prices (runs.ts) and the Corp's F173 shares
  * (R-209).
  */
-export const stealWins = (state: GameState, points: number): boolean => state.runner.score < WINNING_SCORE && state.runner.score + points >= WINNING_SCORE;
+export const stealWins = (state: GameState, points: number): boolean => {
+  const at = progress(state, 'runner');
+  return at < WINNING_SCORE && at + points >= WINNING_SCORE;
+};
 
 /**
  * Worth of the Runner winning on a steal (R-209): its points settle to 7 and the Corp's to 0, the mirror of flatlineWorth
@@ -306,7 +324,7 @@ export const stealWins = (state: GameState, points: number): boolean => state.ru
  * (as sideStrength). Read by stealWorth (runs.ts, 'runner') and runLoss (corp/pools.ts, 'corp'). Owner of a game end (registry).
  */
 export function stealWinWorth(state: GameState, viewer: SideCode): number {
-  return logValue('gameEnd', 'stealWinWorth', state, pointValue(WINNING_SCORE) - pointValue(state.runner.score) + pointValue(state.corp.score, viewer === 'corp' ? KNOBS.corpPoints : 1), viewer);
+  return logValue('gameEnd', 'stealWinWorth', state, pointValue(WINNING_SCORE) - pointValue(progress(state, 'runner')) + pointValue(progress(state, 'corp'), viewer === 'corp' ? KNOBS.corpPoints : 1), viewer);
 }
 
 /**
@@ -315,7 +333,7 @@ export function stealWinWorth(state: GameState, viewer: SideCode): number {
  * (`pointValue(runner.score)`, evaluate.ts:692).
  */
 export function pointsTerm(state: GameState): number {
-  return pointValue(state.corp.score, KNOBS.corpPoints) - pointValue(state.runner.score);
+  return pointValue(progress(state, 'corp'), KNOBS.corpPoints) - pointValue(progress(state, 'runner'));
 }
 
 /**

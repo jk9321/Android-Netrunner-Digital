@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getLegalActions, isLegalAction } from '../core';
+import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, advancementRequirement, cardDef, findCardAnywhere, getCardDefinition, getLegalActions, isLegalAction } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
 import { corpBoardValue, evaluate, handCount, keepValue } from './evaluate';
 import { CARDS, breachAccessOf } from './cards';
@@ -610,7 +610,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
         ...(state.corp.servers[serverId]?.root ?? [])
           .filter(c => cardDef(c).type_code === 'agenda')
           .map(c => {
-            const cost = cardDef(c).advancement_cost ?? 3;
+            const cost = advancementRequirement(state, c);
             const points = cardDef(c).agenda_points ?? 1;
             return c.advancementCounters + 3 >= cost ? points : (0.5 * points * (c.advancementCounters + 3)) / cost;
           })

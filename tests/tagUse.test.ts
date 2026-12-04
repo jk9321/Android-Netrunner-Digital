@@ -46,13 +46,14 @@ describe('F119-S: the tag clock reads the field, with today\'s membership', () =
     );
   });
 
-  it('every flagged Corp card has a tagUse entry; the three outside the flag carry clock: false', () => {
+  it('every flagged Corp card has a tagUse entry; the four outside the flag carry clock: false', () => {
     const entries = corpCodes.filter(c => CARDS[c]?.tagUse);
     expect(corpCodes.filter(c => flagged(c) && !CARDS[c]?.tagUse)).toEqual([]);
-    expect(entries.filter(c => !flagged(c)).sort()).toEqual(['34037', '34045', '34049']);
-    for (const c of ['34037', '34045', '34049']) expect(CARDS[c].tagUse!.clock).toBe(false);
+    // F202 (red team #4, option a): Freedom of Information's entry states its tag use and stays off the clock
+    expect(entries.filter(c => !flagged(c)).sort()).toEqual(['33112', '34037', '34045', '34049']);
+    for (const c of ['33112', '34037', '34045', '34049']) expect(CARDS[c].tagUse!.clock).toBe(false);
     expect(entries.filter(c => flagged(c) && CARDS[c].tagUse!.clock === false)).toEqual([]);
-    expect(entries.length).toBe(20); // 17, and Parhelion's Hypoxia, Shipment from Vladisibirsk, End of the Line
+    expect(entries.length).toBe(21); // 17, and Parhelion's Hypoxia, Shipment from Vladisibirsk, End of the Line, Freedom of Information (F202)
   });
 
   it("an entry from 'hq' is an operation, and every operation entry is from 'hq'", () => {

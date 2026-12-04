@@ -15,10 +15,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, GameAction, GameState, actingSide, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { TurnFlag } from '../src/core/engine/cardEffects';
+import { pointsToWin } from '../src/core/engine/helpers';
 import { deckGameSetup } from '../src/data/decks';
 import { ownTurnDamage } from '../src/ai/effectValues';
 import { scoreNowPlan, steps, winNowAction, winNowBound } from '../src/ai/winNow';
-import { answer, giveCard, installCorpForTest, installIceForTest, newGame, play } from './helpers';
+import { answer, giveCard, installCorpForTest, installIceForTest, newGame, play, setIdentity } from './helpers';
 import { inDecision } from './helpers/pricing';
 
 const MEASURED_RESPONSE = '35078';
@@ -368,8 +369,16 @@ describe('soundness: the cut search finds every win and score the uncut search f
     };
   }
 
-  function board(seed: number): GameState {
-    const r = rng(seed);
+  /**
+   * F201/F202 families (red team 2026-12-04-f201-f202 #1, #2): 'issuaq', Issuaq Adaptics with 0-3 power counters and agendas
+   * installed on an earlier turn or this one (a score of one from an earlier turn earns a counter: rules 1.17.2, 1.18.2);
+   * 'requirement', the agendas whose requirement the turn can lower (Ontological Dependence, Freedom of Information,
+   * Regulatory Capture: rules 2.4) beside Salvo Testing and Orbital Superiority, with core damage and bad publicity.
+   */
+  const ISSUAQ_AGENDAS = ['30067', '30052', '30060', '30070', '34040']; // Offworld Office 4/2, + the base 3/2s, Hub 3/1, 5/3
+  const REQUIREMENT_AGENDAS = ['33096', '33112', '33120', '34031', '30068', '30070']; // OD 4/2, FoI 4/2, RegCap 6/2, Salvo, Orbital, Hub
+  function board(seed: number, family: 'base' | 'issuaq' | 'requirement' = 'base'): GameState {
+    const r = rng(family === 'base' ? seed : seed * 7919 + (family === 'issuaq' ? 1 : 2));
     const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
     const pick = <T>(xs: T[]) => xs[Math.floor(r() * xs.length)];
     const s = structuredClone(newGame(1));
@@ -378,6 +387,17 @@ describe('soundness: the cut search finds every win and score the uncut search f
     s.corp.clicks = int(1, 4);
     s.corp.credits = int(0, 15);
     s.corp.score = int(2, 6);
+    const agendaPool = family === 'issuaq' ? ISSUAQ_AGENDAS : family === 'requirement' ? REQUIREMENT_AGENDAS : AGENDAS;
+    if (family === 'issuaq') {
+      setIdentity(s, 'corp', '33104');
+      const counters = int(0, 3);
+      s.corp.identity.tokens = { ...s.corp.identity.tokens, power: counters };
+      s.corp.score = int(1, Math.max(1, 6 - counters));
+    }
+    if (family === 'requirement') {
+      s.runner.coreDamage = int(0, 3);
+      s.corp.badPublicity = int(0, 4);
+    }
     s.runner.score = int(0, 6);
     s.runner.credits = int(0, 10);
     s.runner.tags = r() < 0.6 ? 0 : int(1, 3);
@@ -388,15 +408,46 @@ describe('soundness: the cut search finds every win and score the uncut search f
       const id = `remote-${i}`;
       const what = r();
       if (what < 0.4) {
-        const card = installCorpForTest(s, pick(AGENDAS), id);
+        const card = installCorpForTest(s, pick(agendaPool), id);
         const c = s.corp.servers[id].root.find(x => x.instanceId === card)!;
         c.advancementCounters = int(0, Math.max(0, (cardDef(c).advancement_cost ?? 0) - 1));
+        if (family === 'issuaq' && r() < 0.7) c.installedTurn = '0-corp' as never;
       } else if (what < 0.7) installCorpForTest(s, pick(ROOTS), id, r() < 0.5);
       else s.corp.servers[id] = { id, name: id, isRemote: true, ice: [], root: [] } as GameState['corp']['servers'][string];
       if (r() < 0.6) installIceForTest(s, ICE, id);
     }
-    for (let i = int(1, 4); i > 0; i--) giveCard(s, 'corp', r() < 0.4 ? pick(AGENDAS) : pick(OPERATIONS));
+    for (let i = int(1, 4); i > 0; i--) giveCard(s, 'corp', r() < 0.4 ? pick(agendaPool) : pick(OPERATIONS));
     return s;
+  }
+
+  for (const family of ['issuaq', 'requirement'] as const) {
+    const FAMILY_BOARDS = Number(process.env.SWEEP_BOARDS ?? 150);
+    it(`F201/F202 family '${family}': over ${FAMILY_BOARDS} built boards the cut search finds every win and score`, () => {
+      let wins = 0;
+      let scores = 0;
+      const misses: string[] = [];
+      for (let seed = 1; seed <= FAMILY_BOARDS; seed++) {
+        const s = board(seed, family);
+        if (uncut(s)) {
+          wins++;
+          if (!winNow(s)) misses.push(`win ${seed}`);
+        }
+        winNowBound.uncut = true;
+        let openScore;
+        try {
+          openScore = inDecision(s, 'corp', () => scoreNowPlan(s));
+        } finally {
+          winNowBound.uncut = false;
+        }
+        if (openScore) {
+          scores++;
+          if (!inDecision(s, 'corp', () => scoreNowPlan(s))) misses.push(`score ${seed}`);
+        }
+      }
+      console.log(`soundness sweep '${family}': ${FAMILY_BOARDS} boards, ${wins} with a win, ${scores} with a score`);
+      expect(misses).toEqual([]);
+      expect(wins).toBeGreaterThan(5);
+    }, 300_000);
   }
 
   // SWEEP_BOARDS=n widens the sweep for a one-off local run
@@ -426,7 +477,7 @@ describe('soundness: the cut search finds every win and score the uncut search f
           if (!a) break;
           t = executeAction(t, a);
         }
-        if (t.winner === 'corp' && t.corp.score < 7) kills++;
+        if (t.winner === 'corp' && t.corp.score < pointsToWin(t, 'corp')) kills++;
         if (!winNow(s)) misses.push(`win ${seed}`);
       }
       const openScore = uncutScore(s);

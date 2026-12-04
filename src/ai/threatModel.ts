@@ -1,6 +1,6 @@
 import { CardInstance, GameState, cardDef } from '../core';
 import { unseenInHand, unseenKey } from './handValues';
-import { memo, pointGain } from './valueModel';
+import { memo, pointGain, progress } from './valueModel';
 
 /**
  * What is left of the Corp's threat model. The Corp prices a run as STEAL.run times the pass odds for a remote (effectValues stealOdds), PACE shares for HQ and R&D
@@ -24,7 +24,7 @@ export function centralAccess(state: GameState): { hqNow: number; density: numbe
   const unseen = unseenInHand(state, 'corp');
   return memo(state, `centralAccess:${unseenKey(state)}`, () => {
     const corp = state.corp;
-    const gain = (c: CardInstance) => (cardDef(c).type_code === 'agenda' ? pointGain(state.runner.score, cardDef(c).agenda_points ?? 1) : 0);
+    const gain = (c: CardInstance) => (cardDef(c).type_code === 'agenda' ? pointGain(progress(state, 'runner'), cardDef(c).agenda_points ?? 1) : 0);
     const ids = new Set(unseen.map(c => c.instanceId));
     const pool = [...corp.rd, ...unseen];
     const density = pool.length ? pool.reduce((n, c) => n + gain(c), 0) / pool.length : 0;
