@@ -196,6 +196,9 @@ function rest(state: GameState, memory: RunnerMemory | undefined, depth: number,
 export function rezLine(state: GameState): RezLine {
   const run = state.activeRun;
   if (!run) return { refused: 'over' };
+  // R-207: the Corp's port keeps its 'past' at 6.9.4e with no toll left (the Corp's "straight in"); the walk's reading
+  // there, Baker's destination included, is the Corp's to take (F167)
+  if (approachAhead(state, true)) return { refused: 'past' };
   return asSide('runner', (): RezLine => {
     // Without the Corp's run stoppers (RunOptions.noStoppers): the Corp's stop decision is corp/rez.ts's
     const options = { ...inRunOptions(state, undefined), noStoppers: true };

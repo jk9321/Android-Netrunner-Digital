@@ -115,11 +115,9 @@ describe('R-207 (a): the walk owns the run until the approach', () => {
     expect(asRunner(s, () => gatherRun(s, 'archives', inRunOptions(s, undefined)))).toBe('prompt');
   });
 
-  it("M2: the Corp's rezLine at 6.9.4e reads the walk's line, as it already did with a toll in Archives' root", () => {
+  it("M2: the Corp's rezLine keeps beta's 'past' at 6.9.4e with no toll left (its \"straight in\")", () => {
     const s = bakerAt94e();
-    const l = inDecision(s, 'corp', () => rezLine(s));
-    if (!('line' in l)) throw new Error(`refused: ${l.refused}`);
-    expect(l.breachAs).toBe('rd');
+    expect(inDecision(s, 'corp', () => rezLine(s))).toEqual({ refused: 'past' });
   });
 
   it("S1 (R-207's 'none' half closed): on the Burner toll board the 'end' is the walk's own priced answer", () => {
