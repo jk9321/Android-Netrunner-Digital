@@ -13,7 +13,7 @@
  * Classes of a board (what each item can move): 'hantu' Hantu installed with a virus counter, 'lobisomem' Lobisomem
  * with a power counter, 'audrey' Audrey v2 with a virus counter, 'bioroid' a rezzed bioroid on the Corp's board, 'lethe'
  * a rezzed Lethe. Bar: item 7 (the first commit) moves 0 picks; each item's first differences are listed by side,
- * decision kind and class; Corp time (C3) by deal, the LEO deal (POOL=f199, MAX_T=23) apart, and the cap share.
+ * decision kind and class; Corp time (C3) by deal, the LEO deal (pool f199, to MAX_T=23) apart, and the cap share.
  *
  *   ARGS="BASE=<full sha> COMMITS=i7:<sha>,i1:<sha>,i2:<sha>,i3:<sha>,tip:<sha> POOL=batch,nrdb,human,f199" npx vite-node scripts/value-owners/r253/lockstep.ts
  * Summed by scripts/value-owners/r253/lockstep-sum.mjs.
@@ -43,7 +43,7 @@ const POOLS = (process.env.POOL ?? 'batch,nrdb,human').split(',');
 const DEALS = (process.env.DEALS ?? '').split(',').filter(Boolean);
 const MAX_STEPS = Number(process.env.MAX_STEPS ?? 6000);
 const MAX_MIN = Number(process.env.MAX_MIN ?? 100);
-/** The last turn played of each deal (C3: the LEO deal to T23); 0 = to the end. */
+/** The last turn played of the LEO deal (pool f199; C3: deal 1142 to T23); 0 = to the end. */
 const MAX_T = Number(process.env.MAX_T ?? 0);
 const KEEP = Number(process.env.KEEP ?? 20);
 const CHECK = Number(process.env.CHECK ?? 10);
@@ -367,7 +367,7 @@ async function main() {
         }
         for (step = 0; step < MAX_STEPS && !g.state.winner; step++) {
           const s: GameState = g.state;
-          if (MAX_T && s.turnNumber > MAX_T) break;
+          if (MAX_T && source.pool === 'f199' && s.turnNumber > MAX_T) break;
           if (isWindow(s)) {
             const side = s.priority!.holder as Side;
             decision(structuredClone(s), side, 'window', snapshot(agents[side]));
