@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import type { SideCode } from '../../core';
 import { shouldReduceMotion } from '../animations';
+import { Credits, SubroutineIcon, renderSymbols } from './CreditIcon';
 import {
   type StatCalloutSlot,
   type StatCalloutTone,
@@ -48,6 +49,8 @@ export const StatCalloutTag: React.FC<{
   if (!callout) return null;
 
   const isCorp = boardSide === 'corp';
+  const isCredit = callout.tone === 'credit-up' || callout.tone === 'credit-down';
+  const content = isCredit ? <Credits amount={callout.label} /> : <span>{callout.label}</span>;
   const posClass =
     position === 'inline'
       ? 'inline-callout inline-flex items-center'
@@ -67,7 +70,7 @@ export const StatCalloutTag: React.FC<{
         className={`fx-hud-tag pointer-events-none select-none ${posClass} inline-flex items-center gap-1 rounded-full bg-[#0d1829]/95 border backdrop-blur-sm px-2 py-[3px] text-[10.5px] leading-none font-corp font-semibold whitespace-nowrap shadow-lg ${tone.frame} ${className}`}
       >
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${tone.dot}`} aria-hidden="true" />
-        <span>{callout.label}</span>
+        {content}
       </span>
     );
   }
@@ -81,7 +84,7 @@ export const StatCalloutTag: React.FC<{
       aria-live="polite"
       className={`fx-hud-tag pointer-events-none select-none ${posClass} inline-flex items-center rounded-[2px] bg-[#080d14]/95 border border-slate-700/80 border-l-2 px-1.5 py-[3px] text-[10px] leading-none font-mono font-bold uppercase tracking-wider whitespace-nowrap shadow-lg ${RUNNER_TONE[callout.tone]} ${className}`}
     >
-      {callout.label}
+      {content}
     </span>
   );
 };
@@ -111,8 +114,8 @@ export const SubroutineToastStack: React.FC = () => {
           <ul className="mt-1 space-y-0.5 text-[11px] font-mono text-slate-200">
             {toast.subs.slice(0, 4).map((sub, i) => (
               <li key={i} className="truncate">
-                <span className="text-rose-400/90 mr-1" aria-hidden="true">↳</span>
-                {sub}
+                <SubroutineIcon className="inline-block w-[0.95em] h-[0.95em] align-[-0.1em] text-rose-400/90 mr-1 shrink-0" />
+                {renderSymbols(sub)}
               </li>
             ))}
             {toast.subs.length > 4 && (

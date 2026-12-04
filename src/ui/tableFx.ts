@@ -217,7 +217,7 @@ export function detectTableFx(
     if (corpCredDelta !== 0) {
       callouts.push({
         slot: 'corp-credits',
-        label: `${corpCredDelta > 0 ? '+' : '−'}${Math.abs(corpCredDelta)}₡`,
+        label: `${corpCredDelta > 0 ? '+' : '−'}${Math.abs(corpCredDelta)}`,
         tone: corpCredDelta > 0 ? 'credit-up' : 'credit-down',
         side: 'corp',
       });
@@ -226,7 +226,7 @@ export function detectTableFx(
     if (runnerCredDelta !== 0) {
       callouts.push({
         slot: 'runner-credits',
-        label: `${runnerCredDelta > 0 ? '+' : '−'}${Math.abs(runnerCredDelta)}₡`,
+        label: `${runnerCredDelta > 0 ? '+' : '−'}${Math.abs(runnerCredDelta)}`,
         tone: runnerCredDelta > 0 ? 'credit-up' : 'credit-down',
         side: 'runner',
       });

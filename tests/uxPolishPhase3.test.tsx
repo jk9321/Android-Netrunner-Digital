@@ -81,8 +81,8 @@ describe('UX Polish Phase 3 — detectTableFx (prose-free, viewer-safe)', () => 
         { slot: 'runner-hand', label: '−2 DMG', tone: 'damage', side: 'runner' },
         { slot: 'runner-tags', label: '+2 Tags', tone: 'tag', side: 'runner' },
         { slot: 'corp-badpub', label: '+1 Bad Pub', tone: 'badpub', side: 'corp' },
-        { slot: 'corp-credits', label: '+4₡', tone: 'credit-up', side: 'corp' },
-        { slot: 'runner-credits', label: '−2₡', tone: 'credit-down', side: 'runner' },
+        { slot: 'corp-credits', label: '+4', tone: 'credit-up', side: 'corp' },
+        { slot: 'runner-credits', label: '−2', tone: 'credit-down', side: 'runner' },
         { slot: 'corp-hand', label: '+1 Card', tone: 'draw', side: 'corp' },
         { slot: 'corp-score', label: '+2 PTS', tone: 'score', side: 'corp' },
       ]),
@@ -302,11 +302,13 @@ describe('UX Polish Phase 3 — UI components (Slim HUD Tags, Trace Rail, 5-dot 
     next.corp.score += 2;
     emitTableFx(prev, next, null);
 
-    expect(renderHookValue(() => useStatCallout('corp-credits'))?.label).toBe('+3₡');
+    expect(renderHookValue(() => useStatCallout('corp-credits'))?.label).toBe('+3');
     const corpTagHtml = renderToStaticMarkup(<StatCalloutTag slot="corp-credits" boardSide="corp" />);
     expect(corpTagHtml).toContain('data-callout-style="corp"');
     expect(corpTagHtml).toContain('rounded-full');
-    expect(corpTagHtml).toContain('+3₡');
+    expect(corpTagHtml).toContain('+3');
+    expect(corpTagHtml).toContain('aria-label="credit"');
+    expect(corpTagHtml).not.toContain('₡');
 
     const runnerTagHtml = renderToStaticMarkup(<StatCalloutTag slot="runner-tags" boardSide="runner" />);
     expect(runnerTagHtml).toContain('data-callout-style="runner"');
