@@ -4,15 +4,14 @@ import type { SearchRow } from './turnPlanner';
 import { installTop, pricing, withPricing } from './pricing';
 
 /**
- * Diagnostics sink (audit Step 3 group B, AI-STATS-IN-SRC). Measurement scripts and tests install one sink in the pricing
- * context. Every counter and hook the AI used to keep in module objects (scoreInTwoStats, threatStats, plannerStats, ...)
- * is written into it. With no sink installed, which is default play, each site costs one undefined check.
+ * Diagnostics sink (AI-STATS-IN-SRC). Measurement scripts and tests install one sink in the pricing
+ * context. Every counter and hook of the AI is written into it. With no sink installed, which is default play, each site costs one undefined check.
  *
  * No decision may read the sink. Code under src/ai only writes to it, through tally, note and inReply here.
  * tests/codeHealth.test.ts checks that no other file reads the sink. Scripts and tests read what they installed.
  */
 export interface Diagnostics {
-  /** corp/placement.ts scoreInTwoPick and corp/rezMoney.ts lineFloor: two-turn agenda lines begun, stepped, dropped, finished (the veto's count went with it, untangle U-M commit 2). */
+  /** corp/placement.ts scoreInTwoPick and corp/rezMoney.ts lineFloor: two-turn agenda lines begun, stepped, dropped, finished. */
   scoreInTwo: { begun: number; steps: number; dropped: number; finished: number; floorRefused: number; unholdable: number; rolloutDecisions: number; rolloutTaken: number };
   /**
    * corp/core.ts playoutLine (A1): Q4/Q5 asked at the planner's playout steps (the deciding Corp's scoreInTwo counters
@@ -33,7 +32,7 @@ export interface Diagnostics {
   oracle: { turns: number; hits: number; ms: number };
   /**
    * turnPlanner.ts / corpAI.ts: decisions, added candidates and their wins; F136 passIn / passPicked: the pass put in a
-   * dead purge's intake place, and picked; untangle U1w `capped`: Corp look-ahead decisions the work cap stopped.
+   * dead purge's intake place, and picked; `capped`: Corp look-ahead decisions the work cap stopped.
    */
   planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; buildSlot: number; buildSlotWins: number; passIn: number; passPicked: number; capped: number };
   /** A Runner reply is being sampled (runnerReply.ts; scripts/value-owners/log.ts tags values inside it). Set with inReply. */
@@ -41,7 +40,7 @@ export interface Diagnostics {
   /** Hooks, called with what the site saw. */
   onReplySamples?: (values: number[]) => void;
   onCandidates?: (side: SideCode, values: number[], actions: GameAction[]) => void;
-  /** Untangle U1w: a Corp look-ahead decision's work (turnPlanner.ts decisionWork's unit) and whether the work cap stopped it. */
+  /** A Corp look-ahead decision's work (turnPlanner.ts decisionWork's unit) and whether the work cap stopped it. */
   onWork?: (work: number, capped: boolean) => void;
   /** corp/core.ts playoutLine (A1, measurement): a playout step where the line played `played` instead of the order's `pick`. */
   onPlayoutLine?: (pick: GameAction | null, played: GameAction, why: string) => void;

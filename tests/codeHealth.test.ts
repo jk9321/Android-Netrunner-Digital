@@ -13,14 +13,14 @@ import { newGame } from './helpers';
 import { readersOf } from './helpers/callSites';
 
 /**
- * Guards from the AI code audit (2026-11-05, thread "Audit AI code for overlaps and conflicts", cleanup item 1).
+ * Guards from the AI code audit.
  * Both lists below may only shrink: a new entry means new card data or a new dead switch, which the audit is
  * there to stop.
  */
 
 /**
  * The shared value files price kinds of things, not cards: a card's own worth goes in its entry in
- * src/ai/cards/ (the Nov 3 refactor). These are the card codes still named in them, each waiting for a home.
+ * src/ai/cards/. These are the card codes still named in them, each waiting for a home.
  */
 const VALUE_FILES = ['valueModel', 'evaluate', 'effectValues', 'counterValues', 'handValues', 'iceValues'];
 const CODES_IN_VALUE_FILES: Record<string, string> = {
@@ -28,7 +28,7 @@ const CODES_IN_VALUE_FILES: Record<string, string> = {
 
 /** Plan switches that are off, each with why it stays in the code. */
 const OFF_SWITCHES: Record<string, string> = {
-  // Tuning pass round 2 (spec-round2.md): oracles measure headroom; they can never ship on
+  // Oracles (spec-round2.md) measure headroom; they can never ship on
   'oracle.grip': 'measurement oracle, never a default',
   'oracle.safestRemote': 'measurement oracle, never a default',
   'oracle.rd': 'measurement oracle, never a default',
@@ -38,12 +38,12 @@ const OFF_SWITCHES: Record<string, string> = {
 };
 
 /**
- * Module-level `let` in src/ai (review item 6): what a position is worth reads the pricing context (pricing.ts), not
+ * Module-level `let` in src/ai: what a position is worth reads the pricing context (pricing.ts), not
  * flags flipped around calls. These are the ones left, each with why it is not pricing state. May only shrink.
  */
 const MODULE_LETS: Record<string, string> = {
-  // B1b: the pricing context is immutable frames and this one pointer (the version, key, base plan and root ids went;
-  // the three F3 by-position maps are const again behind a generation key, valueModel clearStateEntries, L-26)
+  // The pricing context is immutable frames and this one pointer (the F3 by-position maps are const behind a generation
+  // key, valueModel clearStateEntries, L-26)
   'pricing:current': 'the current pricing frame: withPricing points it at a new frame and back, installTop replaces it at the top level',
   'worker:agent': 'the web worker holds its one agent',
   'synergyTags:SYNERGY': 'the card tag table, filled once from src/ai/cards at load',
@@ -54,7 +54,7 @@ const MODULE_LETS: Record<string, string> = {
 };
 
 /**
- * B1b bar 3: every top-level declaration of pricing.ts, `const` included, so module state can't come back unseen. The
+ * Every top-level declaration of pricing.ts, `const` included, so module state can't come back unseen. The
  * only state is `current` (the pointer); `frameChecks` is a test-only switch, `keysOf` a cache of each immutable frame's
  * keys (a frame never changes, so its keys never go stale). A new declaration goes here with its reason.
  */
@@ -83,10 +83,10 @@ const PRICING_DECLARATIONS: Record<string, string> = {
 };
 
 /**
- * Code audit 2026-11-26 (AI-LATER-MONEY-HANDMADE-MEMO's guard): the module-level WeakMaps keyed by GameState outside
+ * AI-LATER-MONEY-HANDMADE-MEMO's guard: the module-level WeakMaps keyed by GameState outside
  * valueModel, each named with how a board edited in place after it was asked is caught. `stateEntries`: the F3 maps,
  * filled through valueModel stateEntries, whose tripwire freezes an asked board in the tests (askedFreeze). `freezeAsked`:
- * a map whose set calls freezeAsked, the same tripwire. The others predate F3 and are not tripwired; a new one goes on
+ * a map whose set calls freezeAsked, the same tripwire. The others are not tripwired; a new one goes on
  * this list, through stateEntries or memo, or with its reason.
  */
 const STATE_CACHES: Record<string, 'stateEntries' | string> = {
@@ -112,16 +112,12 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
 const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'effectValues:threatsAudit', 'handValues:clickAudit', 'handValues:drawAudit'];
 
 /**
- * R-A A-move (spec r-a.md Files, red team A4): every comparison with a card in runs.ts, runnerAI.ts and (R-B B2, red team
- * 2026-11-25 finding 4) every file under runner/, that is a
+ * Every comparison with a card in runs.ts, runnerAI.ts and every file under runner/, that is a
  * `cardCode ===`/`!==`, a use of a card-code constant (defined there or imported from runs.ts), a card code literal, or a
- * `.title` compared, keyed by its line's text, with the reason it stays (R-B's work). May only shrink: a card fact goes to
+ * `.title` compared, keyed by its line's text, with the reason it stays. May only shrink: a card fact goes to
  * its entry (src/ai/cards, RunFacts), not into a new comparison.
  */
-// R-C1 W0b commit 0 (R-10d): the three Manegarm comparisons (approachCost, runShortfall's 5 a copy, approachClickReserve)
-// are gone: the toll is the card's entry's holdFacts.approach, read through runs.ts approachTolls. The row "one approach
-// toll owner" is now the field; the three formulas (greedy a copy, 5 a copy under 2 clicks, all or nothing) stay as they
-// were and go with the Runner's run readers in W2 (tracker R-10d)
+// Manegarm's toll is the card's entry's holdFacts.approach, read through runs.ts approachTolls (tracker R-10d)
 const CARD_COMPARISONS: Record<string, string> = {
   'runs.ts: return state.runner.rig.programs.filter(c => c.cardCode === code && c.hostedOnId === ice.instanceId);':
     'hostedTrojans: generic, the code its caller passes (counterValues.ts hostShare since B3b: the first copy of an idle trojan on a host)',
@@ -210,7 +206,7 @@ describe('AI code health (audit guards)', () => {
   });
 
   it('compares with a card in runs.ts, runnerAI.ts and runner/ only where the list says why (R-A A-move; R-B B2)', () => {
-    // runner/ stays inside this guard (R-B B2, red team finding 4): the branches after B2 (O3, B5) edit runner/run.ts
+    // runner/ stays inside this guard
     const runner = (readdirSync(new URL('../src/ai/runner/', import.meta.url)) as string[]).filter(f => f.endsWith('.ts')).map(f => `runner/${f}`);
     expect(runner).toContain('runner/run.ts');
     const files = ['runs.ts', 'runnerAI.ts', ...runner];
@@ -237,11 +233,10 @@ describe('AI code health (audit guards)', () => {
     expect(sideOff.runner).toContain('oracle');
   });
 
-  // Audit 2026-12-01 TEST-SCRIPT-DECIDE-COPIES-STALE (F146 brief rev 1, commit 3): scripts are not typechecked
-  // (tsconfig.json includes src, tests, worker, server), so a script that reads a plan switch moved or deleted from
-  // tuning.plan (tagFirst, now plan.corpDebts.tagFirst; pettyCashFirst, deleted at Stage C7) reads undefined with no
-  // error and measures a Corp beta no longer plays. Code only: a tree patch's text (a string or template) names an older
-  // src's switches on purpose. One level down too, for a switch that is an object (plan().corpDebts.<name>).
+  // TEST-SCRIPT-DECIDE-COPIES-STALE (F146): scripts are not typechecked (tsconfig.json includes src, tests, worker,
+  // server), so a script that reads a plan switch moved or deleted from tuning.plan reads undefined with no error and
+  // measures a Corp beta no longer plays. Code only: a tree patch's text (a string or template) names an older src's
+  // switches on purpose. One level down too, for a switch that is an object (plan().corpDebts.<name>).
   it('reads in scripts/ only plan switches that tuning.plan has (audit 2026-12-01)', () => {
     const plan = tuning.plan as unknown as Record<string, unknown>;
     const reads = (file: string, text: string): string[] => {
@@ -283,7 +278,7 @@ describe('AI code health (audit guards)', () => {
     expect(Object.keys(OFF_SWITCHES).filter(name => !off.includes(name))).toEqual([]);
   });
 
-  // R-C1 M1 (brief runner-rework/briefs/rc1-m1-hidden-predicate.md, tracker R-120 AI-HIDDEN-INSTALLED-PREDICATE-COPIES):
+  // Tracker R-120 (AI-HIDDEN-INSTALLED-PREDICATE-COPIES):
   // "hidden from the Runner" is one engine test, helpers.ts openInstalled and its negation hiddenFromRunner (rules
   // 1.12.1, 10.2.2a, 10.2.3a). Outside helpers.ts, a read of `.runnerKnows` with `isRezzed` or `faceUp` on its line or
   // the three before is a copy of that test; only the ones left on purpose are listed, by file and count, each with its
@@ -324,7 +319,7 @@ describe('AI code health (audit guards)', () => {
     }
   });
 
-  // Step 4 Stage B guards (brief-stage-b.md, spec-step4-corp-core.md P10)
+  // Corp pipeline guards
   const aiFiles = () => (readdirSync(new URL('../src/ai/', import.meta.url), { recursive: true }) as string[]).filter(f => f.endsWith('.ts'));
   const aiText = (f: string) => readFileSync(new URL(`../src/ai/${f}`, import.meta.url), 'utf8');
   const lines = (f: string) => aiText(f).split('\n').length - 1;
@@ -402,8 +397,7 @@ describe('AI code health (audit guards)', () => {
   });
 
   it('returns an install destination for an ordinary Corp install only in corp/placement.ts', () => {
-    // An install action built with a server: the placement owner, the counted lines' steps (in it too). The ranking's own
-    // ice-trash variants (corpAI.ts iceTrashInstalls) went with it in Stage C7
+    // An install action built with a server: the placement owner, the counted lines' steps (in it too). 
     const ALLOWED: Record<string, string> = {
       'runnerAI.ts': 'Runner installs have no server',
     };
@@ -414,7 +408,7 @@ describe('AI code health (audit guards)', () => {
     expect(found.filter(f => !(f in ALLOWED))).toEqual([]);
   });
 
-  // Stage B review R8: the value-import graph of src/ai (type-only imports left out: they vanish at run time)
+  // The value-import graph of src/ai (type-only imports left out: they vanish at run time)
   const importGraph = () => {
     const files = aiFiles().map(f => f.replace(/\\/g, '/'));
     const graph: Record<string, string[]> = {};
@@ -453,30 +447,29 @@ describe('AI code health (audit guards)', () => {
     return out;
   };
 
-  // 16 to 17 (R-14h fix commit 3, ruled in rulings 16 (f)): handValues.ts imports nextTurnMoney.ts (the Runner's next-turn
+  // handValues.ts imports nextTurnMoney.ts (the Runner's next-turn
   // money, read for a card drawn 'later'), and nextTurnMoney.ts imports cards/ (turnIncomeOf, clickMoneyOf), which is in
-  // the valuation cycle, so nextTurnMoney.ts joins it: cardPlans, cardProfiles, cardValues, cards/{elevation, index,
+  // the valuation cycle, so nextTurnMoney.ts is in it (R-14h): cardPlans, cardProfiles, cardValues, cards/{elevation, index,
   // liberation, systemGateway, vantagePoint}, counterValues, effectValues, evaluate, handValues, iceValues, nextTurnMoney,
-  // prompts, runs, threatModel. A copy of the money in handValues would keep 16 and break one owner per quantity.
-  // 17 to 18 (ai-punisher-field, F119-S addendum-structure.md item 2): freeRez.ts's pendingFreeRezzes reads the free-rez tag
-  // use from the card entries (cards/, in the cycle), in place of Unleash's code, so freeRez.ts joins it. A code list in
-  // freeRez.ts would keep 17 and leave a new set's free-rez card out.
+  // prompts, runs, threatModel; a copy of the money in handValues would break one owner per quantity. freeRez.ts's
+  // pendingFreeRezzes reads the free-rez tag use from the card entries (cards/, in the cycle), so freeRez.ts is in it too
+  // (F119); a code list in freeRez.ts would leave a new set's free-rez card out.
   it('keeps corp/ and runner/ out of every import cycle, and the largest cycle in src/ai at or under 18 modules (29 before R8, ai-runner-rd-2c)', () => {
     const found = cycles(importGraph());
     expect(found.filter(c => c.some(f => f.startsWith('corp/'))), 'corp/ reads the valuation layer; the layer reads corp/ only through corpPorts.ts').toEqual([]);
-    // R-B B1 (and the Corp side's conditions for parking the cycle below, tracker R-28): runner/ holds the order only
+    // runner/ holds the order only (tracker R-28)
     expect(found.filter(c => c.some(f => f.startsWith('runner/'))), 'runner/ reads the agent only through its context (runner/core.ts RunnerContext)').toEqual([]);
     expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(18);
   });
 
-  // R-B B1, tracker R-28 (parked by both coordinators 2026-11-24): the cycle that holds the Runner agent is these four and
-  // does not grow; ending it needs a registrar every entry loads (red team 2026-11-24 finding 5)
+  // Tracker R-28 (parked): the cycle that holds the Runner agent is these four and does not grow; ending it needs a
+  // registrar every entry loads
   it('keeps the cycle holding runnerAI.ts to exactly {corpAI, runnerAI, runnerReply, turnPlanner}', () => {
     const found = cycles(importGraph()).filter(c => c.includes('runnerAI.ts'));
     expect(found.map(c => [...c].sort())).toEqual([['corpAI.ts', 'runnerAI.ts', 'runnerReply.ts', 'turnPlanner.ts']]);
   });
 
-  // R-B B1 (brief b1-core.md point 7): who reaches the Runner agent from outside runnerAI.ts. May only shrink.
+  // Who reaches the Runner agent from outside runnerAI.ts. May only shrink.
   it('constructs HeuristicRunnerAI or calls a rankMainActions outside runnerAI.ts only in these files', () => {
     const ALLOWED: Record<string, string> = {
       'index.ts': 'createAgent: the Normal Runner',
@@ -489,21 +482,16 @@ describe('AI code health (audit guards)', () => {
     expect(Object.keys(ALLOWED).filter(f => !found.includes(f)), 'a file left the list: take it out of ALLOWED').toEqual([]);
   });
 
-  // R-C1 W2 commit 3, the fence (brief rc1-w2-readers-move.md C3, C4, C8: tracker R-140), made smaller by untangle U1c
-  // commit 2 (brief u1c-reply-reads-walk.md rev 1 items 1 and 2): the fenced path (the reply row's branch) is deleted, and
-  // what is left of today's run price is kept for these live readers, each with its reader by file and function and its
+  // Tracker R-140: what is left of today's run price is kept for these live readers, each with its reader by file and function and its
   // row. A new reader fails, and so does a reader that left (take it off).
   it("keeps today's run price only for these live readers (untangle U1c; was the fenced path, R-140)", () => {
     const REFUSAL = "the walk's refusal or fact gap (runner/core.ts decide: walkRunAction, then runAction): both Runners' fallback, tracker F142";
     const HELPER = (owner: string) => `${owner}'s helper`;
     const KEPT: Record<string, Record<string, string>> = {
       runAction: { 'runner/core.ts#decide': REFUSAL },
-      // R-C1 CP2 O (B1): runAction's encounter code (encounterAction, approachClickReserve, the jack-out) is deleted: 0 fires
       creditsAhead: { 'runs.ts#accessCredits': HELPER('accessCredits') },
       iceCreditsAhead: { 'runs.ts#creditsAhead': HELPER('creditsAhead') },
-      // R-157: the access's purse when serverValue gets none. R-C2 Part 0 (331 self-play games) reached it from two callers:
-      // trashNetNoPurse < trashNet < serverWorth (3,109 times) and stealTax < serverWorth < serverValue (7 times). Tāo's
-      // server weights and Vantage Point's pick were not reached in those pools (not shown dead: their decks did not get there)
+      // R-157: the access's purse when serverValue gets none
       accessCredits: {
         'runs.ts#stealSet': "the steal set's purse when none is passed (R-D cp fix B: serverValue with none, the Corp's certainWin), as stealTax's",
         'runs.ts#stealTax': "the access's purse when serverValue gets none (R-157; the walk passes its end board's purse, Rev 1 S2)",
@@ -511,34 +499,31 @@ describe('AI code health (audit guards)', () => {
       },
       // R-10d's toll formula, for the two readers above
       approachCost: { 'runs.ts#accessCredits': HELPER('accessCredits'), 'runs.ts#creditsAhead': HELPER('creditsAhead') },
-      // R-149: the rest of a run once the breach has begun (R-C2 Part 1a: the 0.8 past the run term's bound is gone; the
-      // walk's own `past` value there, counted as inRunStats.deep; prompts.ts's sibling 0.8 stays, its own tracker line)
+      // R-149: the rest of a run once the breach has begun (past the run term's bound, the walk's own `past` value, counted
+      // as inRunStats.deep; prompts.ts's sibling 0.8 has its own tracker line)
       runRestWorth: {
         'prompts.ts#scoreOutcome': 'the breach begun (no ice ahead; R-149)',
         'runner/inRun.ts#rest': "the breach begun, or past the last ice (no ice ahead), or past the run term's bound (DEPTH, MAX_ANSWERS: counted, inRunStats.deep; R-149)",
       },
       runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth') },
-      // U7: the Corp's rez model reads the Runner's bypasses through bypassesAhead
+      // The Corp's rez model reads the Runner's bypasses through bypassesAhead
       runBypasses: { 'runs.ts#bypassesAhead': "the run under way's bypasses: rezModel.ts runBypassed (the Corp's, U7) and iceCreditsAhead (accessCredits' purse)" },
-      // V8: the borrow row's price through icePrice to the walk's outside price
+      // The borrow row's price through icePrice to the walk's outside price
       borrowedSubroutines: { 'runs.ts#SUB_ROWS': "the borrow row's price and block with a host (subroutineCost, subroutineBlocks): icePrice's (V8)" },
     };
     for (const [name, allowed] of Object.entries(KEPT)) expect(readersOf(name), name).toEqual(Object.keys(allowed).sort());
-    // Deleted by untangle U1c commit 2 (the fenced path and the caller table) and commit 2b (the caller kind, rev 1 item 6:
-    // commit 3 parked, tracker L-47): no reader left (a comment may name one as history; readersOf reads code only)
+    // Deleted (tracker L-47): no reader left (a comment may name one as history; readersOf reads code only)
     for (const name of ['encounterAction', 'approachClickReserve', 'runScore', 'runShortfall', 'runCreditSpend', 'fencedRunCredits', 'bypassSkips', 'windowDerez', 'walkReads', 'walkAnswers', 'callerRows', 'callerFor', 'CallerKind', 'asCaller']) expect(readersOf(name), name).toEqual([]);
     const all = aiFiles().map(f => aiText(f)).join('\n');
     for (const decl of ['function runScore(', 'function runShortfall(', 'function runCreditSpend(', 'fencedRunCredits =', 'function bypassSkips(', 'function windowDerez(', 'function walkReads(', 'walkAnswers =', 'callerRows:', 'runPriceAnswer', 'function callerFor(', 'type CallerKind', 'readonly caller:', 'caller: ']) expect(all.includes(decl), decl).toBe(false);
-    // The Manegarm toll's old block (prompts.ts) went with the fenced path: the walk pays the toll
+    // The walk pays the Manegarm toll; prompts.ts has no block of its own
     expect(aiText('prompts.ts')).not.toMatch(/toll\?\.toll /);
   });
 
-  // R-C1 W2 commit 3, D2's list (plan 4.4; brief commit 3; Rev 1 S4b): after W2 no run decision outside the fenced path
-  // reads the per-ice price. Its readers, by file and function: the Corp's valuations and rezzes, iceValues.ts's Runner
-  // view (iceWorthOf), runSuccess's passOdds and Vantage Point's sum (debt row, the Corp side's 11.2 answer 4), the
-  // walk's outside price (D4's two named approximations, V8 in CP2), and the fenced path. A new reader fails.
+  // D2's list: no run decision reads the per-ice price. Its readers, by file and function: the Corp's valuations and rezzes, iceValues.ts's Runner
+  // view (iceWorthOf), runSuccess's passOdds and Vantage Point's sum (debt row), and the walk's outside price (D4's two
+  // named approximations). A new reader fails.
   it('reads icePrice, iceCost and iceCreditNeed only at these readers (D2, R-C1 W2)', () => {
-    // Untangle U1c commit 2: the fenced path (R-140) is deleted; its rows here left with it or name the live reader kept
     const CORP = "the Corp's valuation or rez (D2: leave)";
     const D2: Record<string, Record<string, string>> = {
       icePrice: {
@@ -574,23 +559,14 @@ describe('AI code health (audit guards)', () => {
     for (const [name, allowed] of Object.entries(D2)) expect(readersOf(name), name).toEqual(Object.keys(allowed).sort());
   });
 
-  // R-B B1 (brief b1-core.md point 7): 'calls runScore only in these files' went with runScore (untangle U1c commit 2; the
-  // fence test above checks it has no reader)
-
-  // Red team 2026-11-24 finding 11 (a): about 18 scripts snapshot, restore and cast the agent's own fields by name
+  // About 18 scripts snapshot, restore and cast the agent's own fields by name
   it("keeps the Runner agent's own fields, under today's names, in today's order", async () => {
     const { HeuristicRunnerAI } = await import('../src/ai/runnerAI');
-    // R-C1 W2 commit 0 adds two at the end (the caller kind and the rankings made, runner/callers.ts), so no index moves
-    // R-C1 W2 commit 2 adds the walk's last line at the end (runner/inRun.ts LineHolder). Untangle U1c commit 2 takes out
-    // `rankings` (the reply's ranking index, read only by the deleted caller table) and commit 2b `caller` (the kind, rev 1
-    // item 6): walkLine moves up two (named, M5). R-C2 Part 2a adds `b1` at the end (a ranking's run-row B1 values, runnerAI.ts onBoard).
-    // R-C2 Part 3 F4 takes out `savingFor` (saving up for a run, deleted): synergy moves up one. F5 takes out `debug` (its one
-    // reader, the nudge's log, is deleted): planner moves up one. F6 takes out `digForBreakers` (the dig check, deleted).
-    // Cleanup lane 1 (2026-12-03) takes out `synergy` (the flag, folded): planner moves up one
+    // walkLine: the walk's last line (runner/inRun.ts LineHolder); b1: a ranking's run-row B1 values (runnerAI.ts onBoard)
     expect(Object.keys(new HeuristicRunnerAI())).toEqual(['side', 'freeActions', 'memory', 'planner', 'planMemory', 'walkLine', 'b1']);
   });
 
-  // R-B B2 (brief b2-run.md rev 1, Guards): the files of src/ai that choose an in-run action. May only shrink
+  // The files of src/ai that choose an in-run action. May only shrink
   it('chooses an in-run action (jack out, break, a bioroid click, a boost, continue) only in these files', () => {
     const ALLOWED: Record<string, string> = {
       'runner/run.ts': "the walk's refusal fallback (runAction: the run goes on, else the first legal action; R-C1 CP2 O deleted its encounter code)",
@@ -602,29 +578,26 @@ describe('AI code health (audit guards)', () => {
     expect(Object.keys(ALLOWED).filter(f => !found.includes(f)), 'a file left the list: take it out of ALLOWED').toEqual([]);
   });
 
-  // R-B B2 (part 3, red team 2026-11-25 finding 3): the context holds what the order reads, and the two fields B3 reads next
+  // The context holds what the order reads, and the fields listed unread
   it("keeps RunnerContext's keys to this list, each read by runner/core.ts or listed with its reason", () => {
     const core = aiText('runner/core.ts');
     const body = core.slice(core.indexOf('export interface RunnerContext {'), core.indexOf('\n}\n', core.indexOf('export interface RunnerContext {')));
     const keys = [...body.matchAll(/^ {2}(\w+)\??[(:]/gm)].map(m => m[1]);
-    // R-C1 W2 commit 2: the walk readers' one left (runner/inRun.ts: the last line asked in a run; `wary` folded, cleanup lane 1)
+    // walkLine: the walk readers' one (runner/inRun.ts: the last line asked in a run)
     expect(keys).toEqual(['view', 'memory', 'walkLine', 'remember', 'base', 'prompt', 'counted', 'noteCounted', 'rank', 'lookahead', 'offTurnRank', 'note']);
     const UNREAD: Record<string, string> = {
       view: "read by B3's prompt answer; until then the handle of table (a) in tests/runnerCore.test.ts",
-      // (debug, unread since R-C2 Part 3 F5 deleted the nudge log, was deleted with search.ts's setting in cleanup lane 1)
     };
     const read = (k: string) => new RegExp(`\\bctx\\.${k}\\b`).test(core);
     expect(keys.filter(k => !read(k) && !(k in UNREAD)), 'a context field with no reader: read it in runner/core.ts or delete it').toEqual([]);
     expect(Object.keys(UNREAD).filter(k => read(k)), 'a listed field is read now: take it off UNREAD').toEqual([]);
   });
 
-  // R-B B2 (part 2, red team 2026-11-25 finding 5): the ranking's flat numbers are named in RUNNER_TERMS, one key per site
+  // The ranking's flat numbers are named in RUNNER_TERMS, one key per site
   it('reads each RUNNER_TERMS key at exactly one site in src, and keeps the table to these keys', async () => {
     const { RUNNER_TERMS } = await import('../src/ai/runner/terms');
     const KEYS = [
-      // R-C2 Part 3 F1 deleted bigHandDraw and bigHandClicks; F4 savingGain, savingSpend, savingSpendFloor, saveUpWorthFloor
-      // and saveUpShortfallCap; F5 kept tagRemovalResource and tagRemovalNoResource as the L-48 debt plan.runnerDebts.tag;
-      // F6 deleted digDraw and digStackFloor
+      // tagRemovalResource and tagRemovalNoResource: the L-48 debt plan.runnerDebts.tag
       'tagRemovalResource', 'tagRemovalNoResource', 'facedownTrojanHost',
     ];
     expect(Object.keys(RUNNER_TERMS)).toEqual(KEYS);
@@ -634,8 +607,7 @@ describe('AI code health (audit guards)', () => {
     expect(sites.filter(x => !KEYS.includes(x))).toEqual([]);
   });
 
-  // R-B B2 (part 2): no numeric literal but 0 and 1 in the ranking's functions, outside this list (may only shrink; R-C2
-  // Part 3 F4 deleted the fourth, saveUpTarget; F6 the third, the dig check's three breaker types)
+  // No numeric literal but 0 and 1 in the ranking's functions, outside this list (may only shrink)
   it('holds no numeric literal other than 0 and 1 in scoreMain, rankMainActions and offTurnRank but the listed ones', async () => {
     const ts = (await import('typescript')).default;
     const LISTED: Record<string, string> = {
@@ -662,10 +634,8 @@ describe('AI code health (audit guards)', () => {
     expect(Object.keys(LISTED).filter(k => !found.includes(k)), 'a listed literal is gone: take it off the list').toEqual([]);
   });
 
-  // R-C1 W1 commit 0 (brief rc1-w1-runner-question.md rev 1, S1, the Corp side's condition 3): the walk's traversal moved to
-  // src/ai/walk/ so both readings sit on it; it imports no value from src/ai outside walk/ (types only: the traversal
-  // reads the board it is given, never a price), and only the readings' own modules import it (corp/hold.ts in W1 commit
-  // 0; W1 commit 2 adds the Runner's reading in runner/, with its reason here)
+  // The walk's traversal is in src/ai/walk/ so both readings sit on it; it imports no value from src/ai outside walk/ (types only: the traversal
+  // reads the board it is given, never a price), and only the readings' own modules import it, each with its reason here
   it('keeps src/ai/walk free of value imports from the rest of src/ai, and imported only by the readings (R-C1 W1)', () => {
     const graph = importGraph();
     const walk = Object.keys(graph).filter(f => f.startsWith('walk/'));
@@ -684,14 +654,13 @@ describe('AI code health (audit guards)', () => {
     expect(found.filter(f => !(f in READERS)), 'a new reader of the traversal: list it with its reason (both coordinators review src/ai/walk)').toEqual([]);
   });
 
-  // R-C1 W1 commit 2 (brief rc1-w1-runner-question.md rev 1, seam readers: a new code-health test): the Runner's reading,
-  // its gathering and its worth are read by nothing in play in W1; W2 adds the readers (through a port, brief S1)
+  // The Runner's reading, its gathering and its worth are read only through the readers below (and a port)
   it("keeps the Runner's walk reading read by nothing in src/ai but its own files (R-C1 W1)", () => {
     const graph = importGraph();
-    // and the translator (commit 3): read by the engine judge (tests/helpers/walkJudge.ts) only
+    // and the translator: read in src through runner/inRun.ts, and by the engine judge (tests/helpers/walkJudge.ts) only
     const OWN = ['runner/runLine.ts', 'runner/walkView.ts', 'runner/walkWorth.ts', 'runner/walkTranslate.ts'];
     for (const f of OWN) expect(graph[f], f).toBeDefined();
-    // R-C1 W2 commit 2: the readers (brief S1), each the reading's only door for its callers: runnerAI.ts and
+    // The readers, each the reading's only door for its callers: runnerAI.ts and
     // runner/core.ts reach them directly, prompts.ts and the card entries through runnerPorts.ts (runner/ports.ts fills it)
     const READERS: Record<string, string> = {
       'runner/read.ts': 'readers 1 and 6 (a run planned, its outcome; the cost part of the line; R-C2 Part 3 F4 deleted the shortfall)',
@@ -702,9 +671,7 @@ describe('AI code health (audit guards)', () => {
     expect(Object.keys(READERS).filter(f => !readers.includes(f)), 'a listed reader no longer reads it: take it off').toEqual([]);
   });
 
-  // R-C1 W2 commit 0 put which Runner is deciding in the pricing frame (`caller`) and named it at every construction of
-  // HeuristicRunnerAI; untangle U1c commit 2b deleted it (rev 1 item 6: one Runner in every frame, commit 3 parked as
-  // tracker L-47). No frame field, constructor option or file of it comes back (runner/callers.ts is gone)
+  // One Runner in every frame (tracker L-47): no pricing-frame `caller`, constructor option or runner/callers.ts
   it('has no Runner caller kind: no pricing-frame caller, no caller option, no runner/callers.ts (untangle U1c 2b)', () => {
     expect(aiFiles().map(f => f.replace(/\\/g, '/'))).not.toContain('runner/callers.ts');
     const reads = /pricing\(\)\s*\.\s*caller\b|\{[^}]*\bcaller\b[^}]*\}\s*=\s*pricing\(\)/;
@@ -713,7 +680,7 @@ describe('AI code health (audit guards)', () => {
     expect(sites.filter(s => /\bcaller\s*:/.test(s.args)).map(s => `${s.f}: ${s.args}`)).toEqual([]);
   });
 
-  // R-C1 W2 commit 1 (R-138, Rev 1 M9): a subroutine's meaning is read from its facts, never its text. A regex applied to a
+  // R-138: a subroutine's meaning is read from its facts, never its text. A regex applied to a
   // subroutine label, or one holding a subroutine sentence, lives only in runs.ts's facts table (ICE_TYPE to subroutineFacts)
   it("reads subroutine text with a regex in src/ai only in runs.ts's subroutineFacts table (R-C1 W2, R-138)", () => {
     const code = (t: string) => t.split('\n').map(l => l.replace(/^\s*(\/\*|\*|\/\/).*$/, '').replace(/\s\/\/\s.*$/, ''));
@@ -745,41 +712,35 @@ describe('AI code health (audit guards)', () => {
       'index.ts': 'the AI entry',
       'rezModel.ts': 'the Corp agenda pool (corp/pools.ts) inside the priced rez',
       'winNow.ts': "score-now's F196 drop rule (corp-cp-fix item 2): the hold owner's runnerTurn hold (corp/hold.ts serverHold) on a newly installed winning agenda's server",
-      // R-C1 W1 commit 2 listed runner/walkView.ts here (the Corp's gathering of open cards); R-C1 W2 commit 0(a) reads it
-      // through walk/gathering.ts, so runner/ imports nothing of corp/
+      // runner/walkView.ts reads the Corp's gathering through walk/gathering.ts, so runner/ imports nothing of corp/
     };
     const graph = importGraph();
     const found = Object.keys(graph).filter(f => !f.startsWith('corp/') && graph[f].some(d => d.startsWith('corp/')));
     expect(found.filter(f => !(f in ALLOWED)), 'read a Corp owner through corpPorts.ts').toEqual([]);
   });
 
-  // Four to six with ai-run-answers (Stage D item 1 follow-up 3, ruling 9.1): prompts.ts's run term reads the hold
-  // owner's run stand (its walk key with it, not a third port) and the let-in loss, runLoss, and may not import corp/
-  // Untangle U-M commit 1: perfectRecallTarget went with Perfect Recall's prompt block (its only port reader); commit 5:
-  // freeInstallTarget with Synapse Global's (the chain answers it)
+  // prompts.ts's run term reads the hold owner's run stand (its walk key with it, not a third port) and the let-in loss,
+  // runLoss, and may not import corp/
   it('keeps the Corp ports to exactly these four (corpPorts.ts)', async () => {
     const { corpPorts } = await import('../src/ai/corpPorts');
     expect(Object.keys(corpPorts).sort()).toEqual(['holdingRezIds', 'keep', 'runLoss', 'runStands']);
     expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpAI.ts']);
   });
 
-  // Step 4 Stage C4 (brief-stage-c.md): the card-specific rules live in corp/cardRules.ts; its exports may only shrink
+  // The card-specific rules live in corp/cardRules.ts; its exports may only shrink
   it('keeps the card rules of corp/cardRules.ts to this list (shrink only)', () => {
     const names = [...aiText('corp/cardRules.ts').matchAll(/^export (?:function|const) (\w+)/gm)].map(m => m[1]).sort();
-    // Stage C7: bangunBait, myoshuSaving and untaianAdvance had only the ranking as their reader and went with it
-    // Untangle U-M commit 1: overAdvance (C2) and trapAdvanceCap (C3) deleted, quiet in the fire count; commit 4: isPettyCash
-    // (C1) and advancesAsIce (C4)
     expect(names).toEqual(['iceAdvanceValue']);
   });
 
   it("keeps the hold owner's readers to this list (corp/hold.ts serverHold)", () => {
     const readers = aiFiles().filter(f => f.replace(/\\/g, '/') !== 'corp/hold.ts' && /\bserverHold\b/.test(aiText(f))).map(f => f.replace(/\\/g, '/')).sort();
-    // corp-cp-fix item 2 (F196): winNow.ts, score-now's drop rule (a newly installed winning agenda in a server that does not hold)
+    // F196: winNow.ts, score-now's drop rule (a newly installed winning agenda in a server that does not hold)
     expect(readers).toEqual(['corp/candidates.ts', 'corp/lines.ts', 'corp/placement.ts', 'corp/rez.ts', 'corp/rezMoney.ts', 'winNow.ts']);
   });
 
-  // R-C1 W0b commit 1 (brief rev 1, row 88a; Gemini check: no Runner price in the traversal): the walk reads the bypass
-  // as an option with its true spends, so hold.ts imports none of the Runner's prices or the old bypass pickers
+  // The walk reads the bypass as an option with its true spends (no Runner price in the traversal), so hold.ts imports none
+  // of the Runner's prices or bypass pickers
   it('keeps the Runner\'s prices and bypass pickers out of corp/hold.ts (R-C1 W0b)', () => {
     const imported = [...aiText('corp/hold.ts').matchAll(/^import [^;]*?\{([^}]*)\}/gm)].flatMap(m => m[1].split(',').map(x => x.trim().replace(/^type /, '')));
     const PRICES = ['runBypasses', 'bypassesAhead', 'iceCost', 'iceCreditNeed', 'counterWorthOf', 'runClick', 'spendCost'];
@@ -787,10 +748,10 @@ describe('AI code health (audit guards)', () => {
     expect(imported).toContain('bypassModes');
   });
 
-  // Valuation V-A (brief-stage-va-owners.md rev 2, ruling 8; audit VAL-DEAD): every export of the eight valuation files
+  // Audit VAL-DEAD: every export of the eight valuation files
   // has a reader in src. A reader is a use in a src file outside the export's own statement; in another file only where
   // that file imports the name (a same-named local is not a reader); a re-export or a test is not a reader. The exports
-  // with no reader are listed here, each with why it stays, for V-B and Jeff; the list may only shrink.
+  // with no reader are listed here, each with why it stays; the list may only shrink.
   const DEAD_VALUATION_EXPORTS: Record<string, string> = {
     'valueModel:clearBuildTargets': 'test and script cache reset (scripts/cache-bisect.ts)',
     'handValues:clearHandCaches': 'test and script cache reset',
@@ -806,7 +767,7 @@ describe('AI code health (audit guards)', () => {
     const raw: Record<string, string> = Object.fromEntries(src.map(f => [f, readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')]));
     const code: Record<string, string[]> = Object.fromEntries(src.map(f => [f, strip(raw[f]).split('\n')]));
     const imports = (f: string, name: string) => [...raw[f].matchAll(/^import\s+(?!type\b)\{([^}]*)\}/gm)].some(m => new RegExp(`\\b${name}\\b`).test(m[1]));
-    // V-B B1 (recount VA-DEAD-GUARD-REEXPORTS): a reader must be loaded by the app. The src modules reachable from the
+    // VA-DEAD-GUARD-REEXPORTS: a reader must be loaded by the app. The src modules reachable from the
     // entry points (src/main.tsx and the server's imports of src), following relative imports and re-exports
     const resolveFrom = (from: string, spec: string) => {
       const base = new URL(spec, `file:///src/${from}`).pathname.replace(/^\/src\//, '');
@@ -855,17 +816,28 @@ describe('AI code health (audit guards)', () => {
     expect(Object.keys(DEAD_VALUATION_EXPORTS).filter(k => !dead.includes(k)), 'it has a reader now: take it off the list').toEqual([]);
   });
 
-  // Stage C (brief-stage-c.md): corpAI.ts is the agent shell. Its size is the measured figure, down only, and it holds no
+  // corpAI.ts is the agent shell. Its size is the measured figure, down only, and it holds no
   // rule and no number: no number other than 0 and 1 outside comments, and no `score` field or scoring function.
-  // ai-corp-honest-order: 109 to 110, the line that gives the order the deciding Corp's own view (rule 10.2.2a)
   it('keeps corpAI.ts a shell with no scoring function and no number', () => {
     const code = aiText('corpAI.ts')
       .split('\n')
       .filter(l => !/^\s*(\/\/|\/\*\*|\*)/.test(l))
       .join('\n');
-    // ai-honest-corp-decision +8 measured: decide hands its view to corpDecide with the snapshot, chooseRez decides on the view
+    // decide hands its view to corpDecide with the snapshot, chooseRez decides on the view (rule 10.2.2a)
     expect(lines('corpAI.ts')).toBeLessThanOrEqual(118);
     expect(code.match(/(?<![\w.])\d+(\.\d+)?(?![\w.])/g)?.filter(n => n !== '0' && n !== '1') ?? []).toEqual([]);
     expect(code).not.toMatch(/\bscore\s*:|\bscore\w*\s*\(/i);
+  });
+
+  // History stays out of src/ai comments (docs/ai-history.md keeps it): a comment line may not carry a GitHub Actions run
+  // id (an 11-digit number) or a dated ruling ("Jeff 2026-...", "the AI Coordinator, 2026-..."). The lines left are listed
+  // here by file and text; the list may only shrink, and a new line goes to docs/ai-history.md instead.
+  it('keeps run ids and dated rulings out of src/ai comments', () => {
+    const LEFT: string[] = [];
+    const history = /\b\d{11}\b|\b(Jeff|AI Coordinator|coordinator),? 2026-/;
+    const comment = (l: string) => l.match(/^\s*(?:\/\/|\/\*|\*)(.*)$/)?.[1] ?? l.match(/\s\/\/\s(.*)$/)?.[1];
+    const found = aiFiles().map(f => f.replace(/\\/g, '/')).flatMap(f => aiText(f).split('\n').filter(l => history.test(comment(l) ?? '')).map(l => `${f}: ${l.trim()}`));
+    expect(found.filter(x => !LEFT.includes(x)), 'history in a comment: move it to docs/ai-history.md').toEqual([]);
+    expect(LEFT.filter(x => !found.includes(x)), 'a listed line is gone: take it off LEFT').toEqual([]);
   });
 });

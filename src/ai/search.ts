@@ -87,13 +87,13 @@ export function determinize(state: GameState, side: SideCode, random: Random, me
 
   if (side === 'corp') {
     // The Corp doesn't know the Grip or the order of either deck
-    // plan.keepKnownHand: grip cards the Corp has seen stay as they are
+    // Grip cards the Corp has seen stay as they are
     const known = corpSeenGrip(state, 'threat'); // plan.oracle.grip: the whole grip
     const hidden = [...s.runner.grip.filter(c => !known.has(c.instanceId)), ...s.runner.stack];
     assign(hidden, shuffle(hidden.map(c => c.cardCode), random));
     // plan.oracle.rd: the Corp knows its R&D order
     if (corpKnowsRd()) return s;
-    // plan.keepKnownRd: R&D cards the Runner knows exactly, the Corp saw stay put too
+    // R&D cards the Runner knows exactly, the Corp saw stay put too
     const fixedRd = knownRdSlots(state);
     const rdSlots = s.corp.rd.filter((_, i) => !fixedRd.has(i));
     assign(rdSlots, shuffle(rdSlots.map(c => c.cardCode), random));
@@ -161,8 +161,8 @@ export class SearchAI implements Agent {
   private corpMemory: CorpMemory = { heldLine: null };
 
   /**
-   * The Corp: the one pipeline (corp/core.ts corpDecide, Stage B1), the rule-based AI's ranking at Q7 and the search
-   * over it as the look-ahead. Before Stage B1 this file kept its own copy of the pipeline's order.
+   * The Corp: the one pipeline (corp/core.ts corpDecide), the rule-based AI's ranking at Q7 and the search
+   * over it as the look-ahead.
    */
   private decideCorp(state: GameState, base: HeuristicCorpAI): GameAction {
     return corpDecide(state, {
@@ -180,15 +180,14 @@ export class SearchAI implements Agent {
     const ranked = all.filter(c => c.score > -Infinity);
     if (ranked.length === 0) return null;
     if (ranked[0].action.type === 'SCORE_AGENDA') return ranked[0].action;
-    // Only one sensible move: no need to think it over. (No lead test: the order's scores are positions, Stage C
-    // c0-rulings 16:00Z (9))
+    // Only one sensible move: no need to think it over. (No lead test: the order's scores are positions)
     if (ranked.length === 1) return ranked[0].action;
-    // The look-ahead's own decisions made frames of their own, gone as they returned (B1b): this decision's is current again
+    // The look-ahead's own decisions made frames of their own, gone as they returned: this decision's is current again
     return this.search(state, ranked.slice(0, this.options.candidates).map(c => ({ ...c, first: c.action })), this.options.timeMs).action;
   }
 
   /**
-   * The Runner (the Corp's pipeline is decideCorp): the one order (runner/core.ts runnerDecide, R-B B1) over the base
+   * The Runner (the Corp's pipeline is decideCorp): the one order (runner/core.ts runnerDecide) over the base
    * Runner's context with the Hard Runner's differences named. A prompt, a run under way and the Corp's turn-start step
    * follow the rule-based AI's judgement: the base answers those states whole (`base`), so the base context's `prompt`
    * and `run` are never reached here. `observe` is the extra memory call on the main path. A full Read-Write Share (a
@@ -211,8 +210,8 @@ export class SearchAI implements Agent {
     const ranked = all.filter(c => c.score > -Infinity);
     if (ranked.length === 0) return { action: base.chooseAction(state), note: false };
     if (ranked[0].action.type === 'SCORE_AGENDA') return { action: ranked[0].action, note: false };
-    // Only one sensible move: no need to think it over. No lead test (R-C2 Part 2a, as the Corp's look-ahead: the run rows
-    // moved onto the board's scale, so a lead in the old units means nothing; Hard is off)
+    // Only one sensible move: no need to think it over. No lead test (as the Corp's look-ahead: the run rows
+    // are on the board's scale, a position, not a lead; Hard is off)
     if (ranked.length === 1) return { action: ranked[0].action, note: true };
     const best = this.search(state, ranked.slice(0, this.options.candidates).map(c => ({ ...c, first: c.action })), this.options.timeMs).action;
     // noted: keeps the rule-based AI's loop guard in step

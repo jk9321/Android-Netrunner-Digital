@@ -3,13 +3,13 @@ import { pricing } from './pricing';
 import { freezeAsked } from './valueModel';
 
 /**
- * Speed pass lever G (addendum-g.md rev 2; ruling-rev0.md "Lever G red team, ruled" and "G0, ruled"): the board after
+ * The board after
  * (board object, action), built once and served again to the AI's own steps (simulate, the planner's step, iceFallback,
  * spareAfter, a rollout's GameRunner.apply); a real game's GameRunner builds its own. The engine reads only the board and
  * the action (randomness and the instance counter live in the state), so a served board is the board the engine would
- * build. The key is the action, its fields sorted, plus the asker's `frozen` flag and decision seed (G0: a memo whose key
- * leaves the frame out, F129's freeOrder, was served across them once the board was shared). A miss runs on G's own copy
- * of the action (finding 2: no served board holds a caller's action object). A board is read only once built (in the
+ * build. The key is the action, its fields sorted, plus the asker's `frozen` flag and decision seed (a memo whose key
+ * leaves the frame out, F129's freeOrder, would be served across them once the board is shared). A miss runs on G's own copy
+ * of the action (no served board holds a caller's action object). A board is read only once built (in the
  * tests freezeAsked freezes it, so a write throws). Past BOARDS_CAP boards held since the top-level decision began
  * (handValues.ts inDecision with no anchor), a board is built and not kept: the same board, so no value changes.
  */
