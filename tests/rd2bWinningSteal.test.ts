@@ -21,7 +21,7 @@ import { inDecision } from './helpers/pricing';
 const scores = (runner: number, corp: number) => ({ runner: { score: runner }, corp: { score: corp } }) as unknown as GameState;
 const fixture = (path: string): GameState => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as GameState;
 const n633 = (T: 12 | 13) => fixture(`./fixtures/f171/av-n633-T${T}.json`);
-const value = (s: GameState, id: string) => inDecision(s, 'runner', () => serverValue(s, id, 0, undefined, true));
+const value = (s: GameState, id: string) => inDecision(s, 'runner', () => serverValue(s, id, 0));
 /** report-83 (issue #83) at move 182, the Runner's T10 with Pharos on R&D. */
 const report = JSON.parse(readFileSync('tests/fixtures/human-games/report-83.json', 'utf8'));
 let report83: GameState | undefined;
@@ -139,7 +139,7 @@ describe("R-D 2b item 6: a winning line's spends buy nothing in the share that w
     let s = executeAction(structuredClone(p.state), { type: 'REZ_CARD', player: 'corp', cardInstanceId: p.ice });
     const corp = createAgent('corp', 'normal');
     for (let n = 0; n < 20 && s.activeRun && actingSide(s) !== 'runner'; n++) s = executeAction(s, corp.chooseAction(s));
-    const r = inDecision(s, 'runner', () => runLine(s, 'hq', inRunOptions(s, undefined, true)));
+    const r = inDecision(s, 'runner', () => runLine(s, 'hq', inRunOptions(s, undefined)));
     expect(r.end?.kind).toBe('breach');
     expect(r.parts?.breach).toBeCloseTo(12.5, 6);
     // The parts are raw (the playout's leaf prices the board's whole spend); endWorth weights them by 1 - win

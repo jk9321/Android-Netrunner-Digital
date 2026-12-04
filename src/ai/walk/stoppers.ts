@@ -1,6 +1,7 @@
-import { type CardInstance, type GameState, cardDef, getCardScript } from '../../core';
+import { type CardInstance, type GameState, getCardScript } from '../../core';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
 import { hiddenFromRunner } from '../../core/engine/helpers';
+import { isBioroid } from '../../core/engine/ice';
 import type { StopperFacts } from '../cards/types';
 import type { StopUse, WalkStopper } from './traversal';
 
@@ -32,7 +33,6 @@ export function serverStoppers(state: GameState, server: string, thisRun: boolea
   const here = new Set([...sv.ice, ...sv.root].map(c => c.instanceId));
   const installed: { card: CardInstance; at: string }[] = Object.entries(state.corp.servers).flatMap(([id, s]) => [...s.ice, ...s.root].map(card => ({ card, at: id })));
   const cards: { card: CardInstance; at: string | null }[] = [{ card: state.corp.identity, at: null }, ...installed];
-  const bioroid = (c: CardInstance) => /bioroid/i.test(cardDef(c).keywords ?? '');
   const isIce = (c: CardInstance) => sv.ice.includes(c);
   const out: WalkStopper[] = [];
   for (const { card, at } of cards) {
@@ -56,7 +56,7 @@ export function serverStoppers(state: GameState, server: string, thisRun: boolea
       case 'trashBioroid': {
         // "Trash 1 rezzed bioroid card in the root of or protecting the attacked server": the root's rezzed ones, the
         // ice the Runner knows (rezzed now or by the walk)
-        const targets = [...sv.root.filter(c => c.isRezzed), ...sv.ice.filter(c => c.isRezzed || !hiddenFromRunner(c))].filter(bioroid);
+        const targets = [...sv.root.filter(c => c.isRezzed), ...sv.ice.filter(c => c.isRezzed || !hiddenFromRunner(c))].filter(isBioroid);
         if (targets.length) out.push({ ...base, uses: targets.map(use) });
         break;
       }

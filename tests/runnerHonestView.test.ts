@@ -28,7 +28,7 @@ import { cont, run } from './helpers';
  * The caches are emptied before every variant; plan.hiddenDraws and plan.plannerSeed are on.
  */
 const read = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
-const honest = <T>(f: () => T, hiddenDraws = true): T => withPricing({ plan: { ...plan(), hiddenDraws, plannerSeed: true } }, () => asSide('runner', f));
+const honest = <T>(f: () => T, hiddenDraws = true): T => withPricing({ plan: { ...plan(), hiddenDraws } }, () => asSide('runner', f));
 const reset = () => {
   clearHandCaches();
   clearDamageThreats();

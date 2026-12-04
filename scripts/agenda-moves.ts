@@ -16,7 +16,7 @@ import { HeuristicCorpAI } from '../src/ai';
 import { evaluate } from '../src/ai/evaluate';
 import { asSide, plan, pricing, withPricing } from '../src/ai/pricing';
 import { decisionContext } from '../src/ai/handValues';
-import { discardStep, searchPiece } from '../src/ai/turnPlanner';
+import { discardStep } from '../src/ai/turnPlanner';
 import { turnSeed } from '../src/ai/threatModel';
 import { inReply } from '../src/ai/diagnostics';
 import { GameRunner } from '../src/ai/playout';
@@ -46,7 +46,7 @@ function playout(start: GameState, first: GameAction): GameState {
     if (!best) break;
     try { s = executeAction(s, best.action); } catch { break; }
   }
-  if (searchPiece('plannerDiscard') && !s.winner) s = discardStep(s, 'corp', { rank: x => rollout.rankMainActions(x), answer: x => rollout.chooseAction(x) });
+  if (!s.winner) s = discardStep(s, 'corp', { rank: x => rollout.rankMainActions(x), answer: x => rollout.chooseAction(x) });
   return s;
 }
 

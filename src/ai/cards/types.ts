@@ -184,6 +184,12 @@ export interface RunFacts {
   breaker?: BreakerFacts;
   bypass?: Bypass[]; // in order: the first whose `when` and cost apply is the card's use (Malandragem's two modes)
   firstIce?: FirstIceBypass;
+  /**
+   * R-D 2d-2 (R-232): a hosted counter of `kind` lowers the encountered ice by `strength` for the encounter (Leech: "Hosted
+   * virus counter: The ice you are encountering gets -1 strength for the remainder of this encounter"; the trigger cost is
+   * the counter, 1.16.9, used in the encounter's paid ability window, 6.9.3b). Read by breakPlans under PlanView.lowers.
+   */
+  lowerPerCounter?: { kind: 'virus'; strength: number };
   trojan?: { second: 'adds' | 'idle' }; // a trojan: what a second copy on its host does (counterValues.ts trojanHostWorth, input 2)
   faceupAgendaAccess?: { meatDamage: number; tags: number }; // identity: accessing a faceup installed agenda (BANGUN)
   /** What the Runner suffers when it trashes this card: `tags` while the board meets `when` and, with `rezzed`, the card is

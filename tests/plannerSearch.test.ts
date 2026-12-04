@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, createRng, executeAction } from '../src/core';
 import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { guessHidden } from '../src/ai/runnerReply';
-import { tuning } from '../src/ai/synergy';
 import { PLANNER, discardStep, planTurn } from '../src/ai/turnPlanner';
 import { plannerIntake } from '../src/ai/corp/candidates';
 import { newGame, putInHand } from './helpers';
@@ -11,16 +10,8 @@ import { inDecision } from './helpers/pricing';
 
 /**
  * Structural review item 4 (Fable spec, 2026-11-07): the planner's widened search, plan.plannerSearch and its pieces.
- * Each test turns the switch on itself; with it off the planner plays as before (the rest of the suite).
+ * Always on since cleanup lane 1 group 3 (2026-12-04; the switch and its pieces folded).
  */
-let saved: typeof tuning.plan;
-beforeEach(() => {
-  saved = tuning.plan;
-  tuning.plan = { ...saved, plannerSearch: true };
-});
-afterEach(() => {
-  tuning.plan = saved;
-});
 
 const ids = (cards: { instanceId: string }[]) => cards.map(c => c.instanceId);
 /** The same position with another rng history (an action that drew or shuffled, then the same board). */
@@ -40,12 +31,6 @@ describe('plannerSeed: every candidate of a turn is played out on the same deal'
     }
     // the two samples still differ from each other
     expect(ids(guessHidden(s, 0).runner.stack)).not.toEqual(ids(guessHidden(s, 1).runner.stack));
-  });
-
-  it('without it the deal follows the rng history (the old behaviour)', () => {
-    tuning.plan = { ...tuning.plan, plannerSearch: false };
-    const s = newGame();
-    expect(ids(guessHidden(otherHistory(s), 0).runner.stack)).not.toEqual(ids(guessHidden(s, 0).runner.stack));
   });
 
   it('the deal does not depend on the order the hidden cards sat in (nothing about them is read)', () => {
@@ -134,7 +119,6 @@ describe('plannerBuild in self-play positions (the ice-then-install build, item 
   // and Urtica Cipher in HQ) where Palisade into a new remote ranked 8th, outside the planner's top 4. With plannerBuild
   // the Corp builds the remote and installs Send a Message behind it; without it, it ices remote-1 and advances there.
   const turn = (file: string) => {
-    tuning.plan = { ...tuning.plan, plannerSearch: true, plannerSeed: false, plannerDiscard: false };
     let s: GameState = JSON.parse(readFileSync(new URL(`./fixtures/${file}`, import.meta.url), 'utf8'));
     const corp = new HeuristicCorpAI();
     for (let i = 0; i < 12 && s.activePlayer === 'corp' && s.corp.clicks > 0 && !s.winner; i++) s = executeAction(s, corp.chooseAction(s));

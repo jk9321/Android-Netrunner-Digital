@@ -30,7 +30,7 @@ import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { REPLY, guessHidden } from '../src/ai/runnerReply';
 import { asSide, plan, pricing, withPricing } from '../src/ai/pricing';
 import { decisionContext } from '../src/ai/handValues';
-import { discardStep, searchPiece } from '../src/ai/turnPlanner';
+import { discardStep } from '../src/ai/turnPlanner';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { applyPlanOff } from '../src/ai/synergy';
 
@@ -70,7 +70,7 @@ function playout(start: GameState, first: GameAction): { end: GameState; line: s
     line.push(describe(s, best.action));
     try { s = executeAction(s, best.action); } catch { break; }
   }
-  if (searchPiece('plannerDiscard') && !s.winner) s = discardStep(s, 'corp', { rank: x => rollout.rankMainActions(x), answer: x => rollout.chooseAction(x) });
+  if (!s.winner) s = discardStep(s, 'corp', { rank: x => rollout.rankMainActions(x), answer: x => rollout.chooseAction(x) });
   return { end: s, line };
 }
 

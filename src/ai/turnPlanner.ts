@@ -145,8 +145,6 @@ export const plannerOn = (side: SideCode): boolean => !!plan().turnPlanner?.[sid
  */
 export const currentDecisionSeed = (): number | null => pricing().decisionSeed;
 
-/** A piece of the widened search (structural review item 4), on only with plan.plannerSearch. */
-export const searchPiece = (piece: 'plannerSeed' | 'plannerDiscard'): boolean => !!plan().plannerSearch && plan()[piece] !== false;
 
 const clicksOf = (state: GameState, side: SideCode) => (side === 'corp' ? state.corp.clicks : state.runner.clicks);
 
@@ -359,7 +357,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     if (!next) break;
     state = next;
   }
-  if (searchPiece('plannerDiscard') && !state.winner) {
+  if (!state.winner) {
     const at = state;
     state = withKnownCards(side, seen, () => discardStep(at, side, ai));
     seen = inHand(state, side, seen) as string[];
@@ -434,7 +432,7 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => num
 }
 
 /**
- * plan.plannerSearch plannerDiscard (structural review item 4): a playout that has spent its clicks over its maximum
+ * plannerDiscard (structural review item 4, folded 2026-12-04): a playout that has spent its clicks over its maximum
  * hand size plays the discard step before it is scored, so a line that draws past the limit is not scored with the
  * extra cards still in hand. The engine plays it (END_TURN, then the discard prompt answered by the AI's own discard
  * choice: rules 5.6.3a for the Corp, 5.7.2a for the Runner); the leaf takes the hand and the discard pile from it and
@@ -484,8 +482,8 @@ function drewFromDeck(side: SideCode, start: GameState, end: GameState | undefin
 export const HIDDEN_DRAW_SAMPLE = 4096;
 
 /** The seed a decision of `side` at `state` deals its guesses from (plannerSeed: the game, turn and clicks left). */
-export function decisionSeedFor(state: GameState, side: SideCode): number | null {
-  return searchPiece('plannerSeed') ? (turnSeed(state) ^ Math.imul(clicksOf(state, side) + 1, 0x85ebca6b)) >>> 0 : pricing().decisionSeed;
+export function decisionSeedFor(state: GameState, side: SideCode): number {
+  return (turnSeed(state) ^ Math.imul(clicksOf(state, side) + 1, 0x85ebca6b)) >>> 0;
 }
 
 /**
@@ -494,7 +492,7 @@ export function decisionSeedFor(state: GameState, side: SideCode): number | null
  * and reads the same guess of the Corp's hidden cards (runnerReply.ts guessRunnerView; ai-honest-runner-view). Kept per
  * real state while what it deals from is the same (red team 8, as corpDecisionView), so the ranking, the prompt
  * answers and the planner's root are one object. `memory`: the cards the deciding Runner has accessed (they keep their
- * identity). Honest only with plan.plannerSeed on (the default). Off (hiddenDraws): the state itself.
+ * identity). Off (hiddenDraws): the state itself.
  */
 export function runnerDecisionView(state: GameState, memory?: RunnerMemory): GameState {
   if (!plan().hiddenDraws) return freezeAsked(state); // read only once asked, as the view it returns (R-115)
@@ -522,8 +520,7 @@ const planText = (p: Plan = plan()): string => planTexts.get(p) ?? (planTexts.se
  * knows, corpKnownRdSlots: the cards it put there or looked at since the last shuffle), the Runner's unseen grip (with the stack) and the rng are a guess. The same object is the root
  * its planner's playouts start from (planTurn), and every question of the deciding Corp's decision reads it (corpAI.ts
  * decide and chooseRez, corp/core.ts corpDecide; ai-honest-corp-decision): kept per real state while what it deals from
- * is the same. Honest only with plan.plannerSeed on (the default): off, the deal is seeded from the real rng and
- * shuffles R&D from its real order. Off (hiddenDraws): the state itself.
+ * is the same. Off (hiddenDraws): the state itself.
  *
  * A view is marked and is its own view (red team 2026-11-16 finding 4), so a question handed the view does not deal
  * again. The cards the active prompt names (promptNamedIds: an R&D card it shows, a Runner card it reveals) stay where

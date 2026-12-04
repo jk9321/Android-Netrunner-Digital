@@ -70,7 +70,7 @@ const decideWith = (agent: HeuristicCorpAI, s: GameState, view?: GameState): Gam
 const rezWith = (s: GameState, cards: CardInstance[], view?: GameState) =>
   asSide('corp', () => {
     if (view) decisionContext(view, 'corp');
-    return decideRez(view ?? s, cards, true);
+    return decideRez(view ?? s, cards);
   });
 const decide = (s: GameState, arm: Arm, kind: 'action' | 'rez', cards?: CardInstance[]) => {
   clearCaches();

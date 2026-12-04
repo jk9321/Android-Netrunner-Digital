@@ -118,7 +118,7 @@ describe('plan switch parts are checked', () => {
     expect(() => planWith(tuning.plan, ['corpDebts.moneystep'])).toThrow('no plan switch named corpDebts.moneystep');
     expect(() => planWith(tuning.plan, ['+oracle.gripp'])).toThrow('no plan switch named oracle.gripp');
     // a part on a boolean switch, and a key of three parts (R10)
-    expect(() => planWith(tuning.plan, ['bypass.x'])).toThrow('no plan switch named bypass.x');
+    expect(() => planWith(tuning.plan, ['runnerReply.x'])).toThrow('no plan switch named runnerReply.x');
     expect(() => planWith(tuning.plan, ['turnPlanner.corp.x'])).toThrow('no plan switch named turnPlanner.corp.x');
   });
 

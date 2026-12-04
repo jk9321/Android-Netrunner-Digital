@@ -39,7 +39,7 @@ function ctx(holder: LineHolder): RunnerContext {
     throw new Error('not asked in these pins');
   };
   return {
-    view: 'given', memory: new Map(), walkLine: holder, wary: false, remember: () => undefined, noteCounted: false, note: () => undefined,
+    view: 'given', memory: new Map(), walkLine: holder, remember: () => undefined, noteCounted: false, note: () => undefined,
     prompt: () => {
       throw new Error("the second price answered: the line's step did not");
     },

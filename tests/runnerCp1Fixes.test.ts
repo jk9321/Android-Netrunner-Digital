@@ -146,7 +146,7 @@ describe('F2, no jack-out once the approach to the server has begun (AI-WALK-JAC
       expect(a.refused).toBeUndefined();
       expect(a.line.some(x => x.kind === 'jack')).toBe(false);
       // The translator has a step for it, so the old prompt chain (runner/core.ts: walkPromptStep ?? ctx.prompt) is not asked
-      const step = inDecision(s, 'runner', () => walkPromptStep(s, undefined, false));
+      const step = inDecision(s, 'runner', () => walkPromptStep(s, undefined));
       expect(step?.type).toBe('RESOLVE_PROMPT');
       // The answer is the line's own toll step (at 8 credits the margin is thin, so which one is the walk's call)
       const toll = a.line.find(x => x.kind === 'toll');
@@ -347,7 +347,7 @@ describe('F6, the run\'s riders are read from the run itself (exploit hunt 2; br
     const s: GameState = f.state;
     const memory = new Map<string, string>(f.memory);
     expect([s.activeRun!.eventCode, s.activeRun!.extraAccesses, s.activeRun!.phase]).toEqual(['36012', 0, 'encounter_ice']);
-    const o = inDecision(s, 'runner', () => inRunOptions(s, memory, true));
+    const o = inDecision(s, 'runner', () => inRunOptions(s, memory));
     expect(o.extraAccesses).toBe(2);
     // R-D 2e: Event Horizon's own "[trash]: End the run" (36058, a run against this server) is the Corp's choice at the
     // server now. R-D cp fix E: after its end the Runner runs HQ again as a plain new run (5.2.7f), a run event's run too.
@@ -370,7 +370,7 @@ describe('F6, the run\'s riders are read from the run itself (exploit hunt 2; br
     const use = getLegalActions(s, 'runner').find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === b.instanceId)!;
     const at = executeAction(s, use);
     expect([at.activeRun?.server, at.activeRun?.breachInstead, at.activeRun?.extraAccesses, at.activeRun?.isSuccessful]).toEqual(['hq', 'rd', 1, false]);
-    const o = inDecision(at, 'runner', () => inRunOptions(at, undefined, false));
+    const o = inDecision(at, 'runner', () => inRunOptions(at, undefined));
     expect([o.breachAs, o.extraAccesses]).toEqual(['rd', 1]);
   });
 

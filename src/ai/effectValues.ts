@@ -239,7 +239,7 @@ export function stealOdds(state: GameState, serverId: string, run = STEAL.run, i
     const ice = ownIce(state, server);
     return withPricing({ pricingIce: true }, () => {
       // Jeff: nothing stops the Runner checking an open remote, so an agenda there is as good as stolen (plan.openSteal)
-      if (plan().openSteal && server.isRemote && server.ice.length === 0) return 1;
+      if (server.isRemote && server.ice.length === 0) return 1;
       return run * passOdds(state, ice, coming);
     });
   });
@@ -436,7 +436,7 @@ export function damageThreat(state: GameState, corpTurn = false): { burst: numbe
   // Empiricist made a 3-damage threat out of a fifth of the deck: playing Sure Gamble from 4 cards cost 6 of flatline odds.
   const skipIce = corpTurn;
   // plan.corpTurnDamageOwn: on the Corp's turn only damage the Corp deals itself (see ownTurnHit)
-  const own = corpTurn && plan().corpTurnDamageOwn;
+  const own = corpTurn;
   const key = `${skipIce}:${own}`;
   const entries = stateEntries(threats, state);
   const cached = entries.get(key);

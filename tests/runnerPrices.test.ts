@@ -171,22 +171,22 @@ describe('R1 credits apart from value (RUNNER-BUDGET-UNITS)', () => {
       noFujii.corp.hq = strip(noFujii.corp.hq);
       noFujii.corp.rd = strip(noFujii.corp.rd);
       noFujii.corp.archives.faceDown = strip(noFujii.corp.archives.faceDown);
-      expect(serverValue(s, 'remote-2', 0, undefined, true, undefined, 1)).toBeLessThan(serverValue(s, 'remote-2', 0, undefined, true, undefined, 4) - 10);
+      expect(serverValue(s, 'remote-2', 0, undefined, undefined, 1)).toBeLessThan(serverValue(s, 'remote-2', 0, undefined, undefined, 4) - 10);
       // Untangle U1c commit 2 (runScore deleted with the fenced path, tracker R-140; this pin now reads the ranking's walk price, tests/helpers/pricing.ts runRank): the
       // walk charges the Fujii share too, smaller than runScore's 10 (10.15 against 14.02 with no Fujii)
-      expect(runRank(s, 'remote-2', { wary: true })).toBeLessThan(runRank(noFujii, 'remote-2', { wary: true }));
+      expect(runRank(s, 'remote-2')).toBeLessThan(runRank(noFujii, 'remote-2'));
     });
   });
   it('the same run is worth making with a grip that survives the steal, or with no Fujii left in the deck', () => {
     const bigger = teia();
     for (let i = 0; i < 2; i++) bigger.runner.grip.push(bigger.runner.stack.shift()!);
-    expect(asSide('runner', () => runRank(bigger, 'remote-2', { wary: true }))).toBeGreaterThan(0);
+    expect(asSide('runner', () => runRank(bigger, 'remote-2'))).toBeGreaterThan(0);
     const noFujii = teia();
     const strip = (zone: CardInstance[]) => zone.filter(c => c.cardCode !== '34040');
     noFujii.corp.hq = strip(noFujii.corp.hq);
     noFujii.corp.rd = strip(noFujii.corp.rd);
     noFujii.corp.archives.faceDown = strip(noFujii.corp.archives.faceDown);
-    expect(asSide('runner', () => runRank(noFujii, 'remote-2', { wary: true }))).toBeGreaterThan(0);
+    expect(asSide('runner', () => runRank(noFujii, 'remote-2'))).toBeGreaterThan(0);
   });
 });
 

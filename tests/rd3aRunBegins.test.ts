@@ -124,11 +124,11 @@ describe('R-174: a run a card began is walked live at its run-begin prompt', () 
     });
     s = resolve(s, c => c.includes('"yes"'));
     expect(beginCard(s)).toBeDefined();
-    const q = asRunner(s, () => gatherRun(s, 'hq', inRunOptions(s, undefined, false)));
+    const q = asRunner(s, () => gatherRun(s, 'hq', inRunOptions(s, undefined)));
     expect(typeof q === 'string' ? q : q.entry.kind).toBe('begin');
     if (typeof q !== 'string') expect(q.board.firstIce?.uses.length).toBeGreaterThan(0);
     const holder: LineHolder = {};
-    const a = asRunner(s, () => walkPromptStep(s, undefined, false, holder));
+    const a = asRunner(s, () => walkPromptStep(s, undefined, holder));
     const alarm = s.runner.rig.hardware.find(c => c.cardCode === ALARM_CLOCK)!.instanceId;
     expect(a).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { cardInstanceIds: [alarm] } });
     expect(holder.last?.key).toBe(`${s.turnNumber}|${s.runsThisTurn.length}|hq`);
@@ -139,7 +139,7 @@ describe('R-174: a run a card began is walked live at its run-begin prompt', () 
   it('nrdb 1671 T11 at the Knickknack prompt of Hannah\'s run: the walk answers, and not with Muse', () => {
     const s = fx('knick-muse-1671-T11-prompt');
     expect(beginCard(s)).toBeDefined();
-    const a = asRunner(s, () => walkPromptStep(s, undefined, false, {}));
+    const a = asRunner(s, () => walkPromptStep(s, undefined, {}));
     expect(a?.type).toBe('RESOLVE_PROMPT');
     const ids = a?.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' ? a.choice.cardInstanceIds : ['?'];
     expect(ids.map(id => cardDef(rigOf(s).find(c => c.instanceId === id)!).title)).not.toContain('Muse');
@@ -151,7 +151,7 @@ describe('R-174: a run a card began is walked live at its run-begin prompt', () 
       put(t, SIDE_HUSTLE, 'resources');
     });
     s = resolve(s, c => c.includes('"yes"'));
-    const q = asRunner(s, () => gatherRun(s, 'hq', inRunOptions(s, undefined, false)));
+    const q = asRunner(s, () => gatherRun(s, 'hq', inRunOptions(s, undefined)));
     if (typeof q === 'string') throw new Error(q);
     expect(q.board.runBegins).toHaveLength(1);
     expect(q.board.runBegins[0]).toMatchObject({ trashForCost: { used: false } });
@@ -169,7 +169,7 @@ describe('R-174: a run a card began is walked live at its run-begin prompt', () 
     // Its install (none, where the grip has one to offer), then its server
     for (let i = 0; i < 2 && !beginCard(s); i++) s = resolve(s, c => c.includes('"cardInstanceIds":[]') || c.includes('"hq"'));
     expect(beginCard(s)).toBeDefined();
-    const line = (b: GameState) => asRunner(b, () => runLine(b, 'hq', inRunOptions(b, undefined, false)));
+    const line = (b: GameState) => asRunner(b, () => runLine(b, 'hq', inRunOptions(b, undefined)));
     expect(line(s).reaches).toBe(true);
     const done = structuredClone(s);
     done.pendingPrompts = done.pendingPrompts.slice(0, 1);
@@ -226,7 +226,7 @@ describe('R-171: an answer that begins a run is priced with that run', () => {
     });
     const yes = resolve(s, c => c.includes('"yes"'));
     const no = resolve(s, c => c.includes('"no"'));
-    const [y, n, rest] = asRunner(s, () => [scoreOutcome(s, yes, 'runner'), scoreOutcome(s, no, 'runner'), runRest(yes, undefined, false)]);
+    const [y, n, rest] = asRunner(s, () => [scoreOutcome(s, yes, 'runner'), scoreOutcome(s, no, 'runner'), runRest(yes, undefined)]);
     expect(rest).toBeGreaterThan(0);
     expect(Math.abs(y - n - rest)).toBeLessThan(1e-9);
     expect(answerOf(s)).toBe('yes');
