@@ -272,7 +272,7 @@ function rootDeckAverage(state: GameState, side: SideCode, deck: CardInstance[],
   const root = anchor.root!;
   deckAvgStats.served++;
   // The asking board's money (drawMoney) decides which cards could be played soon (heldFromPlayed), as in the per-board
-  // average (plan.drawWorthCredits): a line that spends its money down sees its draws worth less. Only the
+  // average: a line that spends its money down sees its draws worth less. Only the
   // card's played worth is kept from the root.
   let sum = 0;
   for (const c of deck) {
@@ -301,7 +301,7 @@ function priceAtRoot(root: GameState, card: CardInstance): number {
   return pricingApart(() => withPricing({ averaging: true, pricingRootDeck: true }, () => playedWorth(root, card)));
 }
 
-/** The deck's average card for valueModel's cardRate (plan.flatRates.cards); the flat rate while it is being worked out. */
+/** The deck's average card for valueModel's cardRate; the flat rate while it is being worked out. */
 setDeckCard((state, side, when) => (pricing().averaging ? RATES.drawnCard : drawWorth(state, side, when)));
 
 /**
@@ -313,7 +313,7 @@ export function ownHandValue(state: GameState, side: SideCode): number {
   const hand = side === 'corp' ? state.corp.hq : state.runner.grip;
   const limit = (side === 'corp' ? state.corp.handSizeLimit : state.runner.handSizeLimit) ?? 5;
   const seen = pricing().known[side];
-  // plan.heldMoney: the money operation moneyReach already puts on the Corp's credit slide isn't counted again in HQ
+  // The money operation moneyReach already puts on the Corp's credit slide isn't counted again in HQ
   const reach = side === 'corp' ? reachCard(state) : undefined;
   const values = hand
     // plan.oracle.rd: a card the Corp drew in a look-ahead is one it knew was coming

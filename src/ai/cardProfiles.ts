@@ -31,7 +31,7 @@ export interface CardProfile {
 /** By card code: built from the per-set card files (src/ai/cards/). */
 export { CARD_PROFILES } from './cards';
 
-/** How much a payout is worth per turn it waits (step 4, before plan.payoutRisk). */
+/** How much a payout is worth per turn it waits. */
 const WAIT = PAYOUT_RISK.wait;
 
 
@@ -56,7 +56,7 @@ export function inIcedServer(state: GameState, card: CardInstance): boolean {
   return Object.values(state.corp.servers).some(s => s.ice.length > 0 && s.root.some(c => c.instanceId === card.instanceId));
 }
 
-/** Weight of the measured bare-asset risk against this game's own record, in Runner turns (plan.readAssetTrash). */
+/** Weight of the measured bare-asset risk against this game's own record, in Runner turns. */
 const BARE_PRIOR_TURNS = 3;
 
 /**
@@ -103,7 +103,7 @@ export function payoutWorth(profile: CardProfile, turns: number, hosted = profil
   return logValue('effectOverTurns', 'payoutWorth', undefined, value, profile, turns, hosted, wait, card);
 }
 
-/** The card's profile, while plan.cardProfiles is on. */
+/** The card's profile. */
 export const profileOf = (code: string): CardProfile | undefined => CARD_PROFILES[code];
 
 /** Worth of a profiled card still to be rezzed (Corp): its payouts less its rez cost. */

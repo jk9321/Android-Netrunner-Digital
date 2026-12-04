@@ -66,7 +66,7 @@ export function scoreOutcome(before: GameState, after: GameState, side: SideCode
   let score = walk === undefined ? evaluate(after, side) : begun ? evaluate({ ...terms, activeRun: null }, side) + walk : walkBoardTerms(terms) + walk;
   if (arrivals) score += arrivalTerms(before, terms, side, arrivals);
   else {
-    // Cards that came from the deck are unknown until drawn: only the cards that left the hand count (plan.blindDraws)
+    // Cards that came from the deck are unknown until drawn: only the cards that left the hand count
     const drawn = (c: CardInstance) => !hand(before, side).some(b => b.instanceId === c.instanceId) && fromDeck(before, side, c);
     score += 0.5 * (sumKeep(terms, hand(terms, side).filter(c => !drawn(c))) - sumKeep(before, hand(before, side)));
   }
@@ -652,7 +652,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   }
 
   // AU Co.: the power counters do nothing else, so 2 cards now beat 2 cards later. (Scored as an outcome
-  // the cards drawn count for nothing: plan.blindDraws hides cards from R&D.)
+  // the cards drawn count for nothing: cards from R&D stay hidden.)
   if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '35046' && prompt.source.step === 'use') {
     return { ...base, choice: { kind: 'effect_choice', optionId: 'use' } };
   }
@@ -1144,7 +1144,7 @@ const PEER_REVIEW = '35055';
 const SYNAPSE = '35058';
 
 /**
- * plan.freeRez: an answer that rezzes ice ignoring all costs (Send a Message,
+ * An answer that rezzes ice ignoring all costs (Send a Message,
  * Unleash; rules 1.16.5c). The free rez saves the ice's rez cost, which the
  * Corp would otherwise pay to rez it at all, whatever its credits now (F148,
  * issue #81: Pharos at 2 credits was declined, its saving counted as 0). The

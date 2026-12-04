@@ -489,7 +489,7 @@ export const runClick = (state?: GameState): number => (state ? clickPrice(state
 
 /** A tag taken: the cheaper of clearing it (a click and 2 credits) and what it costs to keep it. */
 export function tagCost(state: GameState): number {
-  // A run still to start takes its click first (plan.tagNoClear: what's left to clear the tag with)
+  // A run still to start takes its click first (what's left to clear the tag with)
   const s = !state.activeRun ? { ...state, runner: { ...state.runner, clicks: state.runner.clicks - 1 } } : state;
   // The clock's loss is kept on the original board (keyed with the copy's clicks), so a copy per call costs no re-pricing
   const home = s === state ? undefined : state;
@@ -974,8 +974,8 @@ function firstIceOf(option: FirstIceBypass['option']): FirstIceBypass | undefine
 }
 
 /**
- * During a run, the ice further in that the Runner's bypasses will skip (plan.bypass;
- * rules 6.5.8a): the run's S-Dobrado or Alarm Clock while their encounter is still to
+ * During a run, the ice further in that the Runner's bypasses will skip
+ * (rules 6.5.8a): the run's S-Dobrado or Alarm Clock while their encounter is still to
  * come, and rig bypasses not used yet. The current ice, if rezzed and not yet
  * encountered, counts as the next encounter (it is approached first, 6.9.2c).
  */
@@ -2037,13 +2037,13 @@ export interface RunOptions {
   breachAs?: string;
   /** R-211: the run card's redirect at the approach (its entry's runFacts.redirect, runEventOptions; the walk's redirect node). */
   redirect?: RedirectFacts;
-  /** S-Dobrado: the first ice encountered is bypassed (plan.bypass). */
+  /** S-Dobrado: the first ice encountered is bypassed. */
   bypassFirst?: boolean;
   /** Alarm Clock's run under way (bypassesAhead, from the run's effects): the first ice encountered can be bypassed for 2 clicks. Never planned. */
   alarmClock?: boolean;
   /** Shred (R-180): the first time the Corp would end the run, it goes on unless the Corp trashes X cards from HQ (X: the server's root); the walk's WalkBoard.firstEnd. */
   firstEndUnless?: 'hqTrashRoot';
-  /** Window of Opportunity: a rezzed ice is derezzed as the run begins (plan.bypass). */
+  /** Window of Opportunity: a rezzed ice is derezzed as the run begins. */
   derezOne?: boolean;
   /** Privileged Access, Burner: a successful run breaches nothing (its worth is successBonus). */
   noBreach?: boolean;
@@ -2058,7 +2058,7 @@ export interface Bypasses {
 }
 
 /**
- * The bypasses the Runner would use on a run on this server (plan.bypass):
+ * The bypasses the Runner would use on a run on this server:
  * S-Dobrado's on the first ice encountered, which is the outermost rezzed
  * ice (unrezzed ice is only encountered if rezzed on approach, 6.9.2c), and
  * at threat 4 a click for the next; then each bypass card in the rig on the

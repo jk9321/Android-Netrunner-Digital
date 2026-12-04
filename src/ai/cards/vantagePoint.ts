@@ -281,7 +281,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Esca
   '36038': {
-    // plan.corpTurnDamageOwn: on access only
+    // On access only
     corpTurnDamage: 0,
     synergy: { gives: { denial: 0.5, damage: 0.5 }, when: ['ifTagged'] },
     // F119: "When the Runner accesses this asset, they lose 1 credit. If they are tagged, do 1 net damage." (on access)
@@ -410,7 +410,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Shackleton Grid
   '36065': {
-    // plan.corpTurnDamageOwn: during a run against its server only
+    // During a run against its server only
     corpTurnDamage: 0,
     synergy: { gives: { damage: 1.5 } },
     value: { keep: 1.5, upgrade: [1.5, 1] }, // 4 meat damage when the Runner spends hosted credits

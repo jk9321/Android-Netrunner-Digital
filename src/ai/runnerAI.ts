@@ -308,7 +308,7 @@ export class HeuristicRunnerAI implements Agent {
 
     // Follow our own prompts (Lie Low, Scrounge, Madani) a few steps
     let resolved = after;
-    // plan.answerCorpChoice: also the Corp's answer to the card's choice (Wildcat Strike: the Corp picks 6 credits or 4 cards)
+    // Also the Corp's answer to the card's choice (Wildcat Strike: the Corp picks 6 credits or 4 cards)
     for (let i = 0; i < 3; i++) {
       const side = activePrompt(resolved)?.side;
       if (!side) break;

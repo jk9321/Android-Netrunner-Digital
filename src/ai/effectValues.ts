@@ -94,7 +94,7 @@ export const MU = 1.5;
 const BASE_MU = 4;
 
 /**
- * Worth of the memory a card adds (plan.muNeed): MU, and as much again while
+ * Worth of the memory a card adds: MU, and as much again while
  * the programs installed and in the grip need more than the base 4 MU, so a
  * console is worth installing when it lets the programs in. Counted against
  * the base, not the current total, so the worth doesn't drop once installed.
@@ -157,7 +157,7 @@ const UNREZZED_PASS = { rich: 0.55, broke: 0.9 };
 /** Ice is being priced against the rig (pricing context): run odds are the flat guesses inside. */
 export const pricingIce = (): boolean => pricing().pricingIce;
 
-/** Chance a run on `serverId` succeeds now, from its ice against the rig and the Runner's credits (PACE.success while plan.runOpenness is off). */
+/** Chance a run on `serverId` succeeds now, from its ice against the rig and the Runner's credits. */
 export function runSuccess(state: GameState, serverId: string): number {
   state = laterTurns(state); // A standing input, read on the Runner's next turn (one rezBudget per board)
   const server = state.corp.servers[serverId];
@@ -249,7 +249,7 @@ export function anySuccess(state: GameState): number {
   return centralSuccess(state) + PACE.remoteShare * remote;
 }
 
-/** The lock-down per turn while plan.runOpenness is on. */
+/** The lock-down per turn. */
 export const lock = (): number => LOCKDOWN;
 
 /**
@@ -354,7 +354,7 @@ function rdAgendaOddsKnown(state: GameState, odds: number): number {
  * board, a known trap, the clock at a leaf) leaves it off. Owner of damage, both views (registry, valuation table).
  */
 export function damageWorth(state: GameState, n: number, drawBack = false, grip = state.runner.grip.length): number {
-  // plan.spareLastClick: with no click left the Runner can't run again this turn, so cards over its hand size are
+  // With no click left the Runner can't run again this turn, so cards over its hand size are
   // discarded before they can soak up any damage (it drew to 6 with its last click and discarded, for +6)
   // `grip`: the cards the Runner will hold when the damage lands (a steal at the end of a run, after the ice's damage)
   const spent = state.activePlayer === 'runner' && !state.activeRun && state.runner.clicks === 0;
@@ -486,7 +486,7 @@ export function flatlineOdds(state: GameState, grip: number, corpTurn = false): 
 /** Share of turns a hand slot lost to core damage holds a card the Runner would have kept (a named guess). */
 export const CORE_SLOT_USE = 0.5;
 
-/** Worth of a hand slot already lost to core damage (plan.flatRates.coreDamage; the damage clock already reads the lower limit). Owner of registry V19. */
+/** Worth of a hand slot already lost to core damage (the damage clock already reads the lower limit). Owner of registry V19. */
 export function coreSlotWorth(state: GameState): number {
   return CORE_SLOT_USE * cardRate(state, 'runner', 'now');
 }
@@ -548,7 +548,7 @@ export function counterWorthOf(state: GameState, code: string, type: 'credit' | 
 }
 
 
-/** Whether the effect formulas price cards (plan.effectValues). */
+/** Whether the effect formulas price cards: always. */
 export const effectsOn = (): boolean => true;
 
 /**

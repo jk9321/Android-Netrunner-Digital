@@ -22,7 +22,7 @@ export interface CardValue {
   upgrade?: [number, number];
   /** Runner program, hardware or resource (not an icebreaker): its worth installed beyond icebreaker coverage. */
   rig?: number;
-  /** Cards it draws (a turn, or once): adds to keep, econ and rig worth while plan.drawValue is on. */
+  /** Cards it draws (a turn, or once): adds to keep, econ and rig worth. */
   draws?: number;
 }
 
@@ -36,7 +36,7 @@ const drawBonus = (code: string): number => logValue('cardDrawn', 'drawBonus', u
  */
 export const corpKeepValue = (code: string, state?: GameState, rezzed = false): number =>
   logValue('cardBeforeInstall', 'corpKeepValue', state, (state ? unrezzedWorth(state, code) ?? effect(state, code, rezzed)?.keep : undefined) ?? (CARD_VALUES[code]?.keep ?? RATES.defaultKeep) + drawBonus(code), code, rezzed);
-/** A card's worth from what it does (effectValues.ts), while plan.effectValues is on. */
+/** A card's worth from what it does (effectValues.ts). */
 const effect = (state: GameState, code: string, rezzed = false) => (effectsOn() ? corpEffect(state, code, rezzed) : undefined);
 /** An econ asset (a card profile or an `econ` entry): a type test, not a price. */
 export const isEconAsset = (code: string): boolean => !!profileOf(code) || CARD_VALUES[code]?.econ !== undefined;

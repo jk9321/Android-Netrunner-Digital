@@ -263,7 +263,7 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
       return { action: step, held: h };
     }
   }
-  // An asset line (plan.assetCover) is done once the asset is installed
+  // An asset line (corpDebts.assetCover) is done once the asset is installed
   if (h && h.line.kind === 'asset' && (h.turn < state.turnNumber || !state.corp.hq.some(c => c.instanceId === h!.line.agendaId))) h = null;
   if (h && h.turn === state.turnNumber && !state.corp.hq.some(c => c.instanceId === h!.line.agendaId) && !lineHolds(state, h.line.agendaId)) {
     say('scoreInTwo', 'dropped');

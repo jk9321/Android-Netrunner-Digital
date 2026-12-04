@@ -47,7 +47,7 @@ export const RATES = {
     /** AU Co. power counters on the identity. */
     identityPower: 0.8,
   },
-  /** Each card a card draws, added to its CARD_VALUES worth while plan.drawValue is on. */
+  /** Each card a card draws, added to its CARD_VALUES worth. */
   cardDrawn: 0.5,
   /** Cards with no CARD_VALUES entry: Corp asset or upgrade, upgrade [scoring remote, HQ or R&D], Runner rig card. */
   defaultKeep: 1,
@@ -82,7 +82,7 @@ export const payoutClick = (): number => logValue('click', 'payoutClick', undefi
 export function creditSlide(credits: number, need: number, broke = 0): number {
   const c = Math.max(credits, 0);
   const n = Math.max(need, 1);
-  // plan.brokeSlope: `broke` more for the first credit, sliding to nothing at BROKE_CREDITS
+  // `broke` more for the first credit, sliding to nothing at BROKE_CREDITS
   const low = (x: number) => broke * (Math.min(x, BROKE_CREDITS) - Math.min(x, BROKE_CREDITS) ** 2 / (2 * BROKE_CREDITS));
   const below = (x: number) => x + 0.8 * (x - (x * x) / (2 * n)) + low(x);
   if (c <= n) return below(c) + Math.min(credits, 0);
@@ -90,7 +90,7 @@ export function creditSlide(credits: number, need: number, broke = 0): number {
   return below(n) + 0.3 * over + 3.5 * (1 - Math.exp(-over / 5));
 }
 
-/** plan.brokeSlope: below this many credits the Corp is broke (it can't rez a typical ice in the Runner's turn). */
+/** Below this many credits the Corp is broke (it can't rez a typical ice in the Runner's turn). */
 export const BROKE_CREDITS = 4;
 
 /** Worth of each agenda point by the score it takes a side to (index = score reached; 7 is the win). */
@@ -274,8 +274,8 @@ export const setDeckCard = (fn: (state: GameState, side: SideCode, when: DrawWhe
 
 /**
  * Worth of one card drawn from, or lost out of, `side`'s hand: the deck's
- * average card with plan.flatRates.cards (no peeking: the deck, not the
- * hand), else the flat rate. Owner of a card drawn from a deck (docs/ai-priced-quantities.md, valuation table).
+ * average card (no peeking: the deck, not the hand), or the flat rate with no
+ * deck hook registered. Owner of a card drawn from a deck (docs/ai-priced-quantities.md, valuation table).
  */
 export function cardRate(state: GameState | undefined, side: SideCode, when: DrawWhen): number {
   return logValue('cardDrawn', 'cardRate', state, state && deckCard ? deckCard(state, side, when) : RATES.drawnCard, side, when);
@@ -288,7 +288,7 @@ export function pointGain(score: number, points: number): number {
   return base + (points - whole) * (pointValue(score + whole + 1) - pointValue(score + whole));
 }
 
-/** Worth of a flatline (plan.flatRates.flatline: the whole game, the Corp's points still to come and the Runner's lost). Owner of a game end (registry). */
+/** Worth of a flatline (the whole game, the Corp's points still to come and the Runner's lost). Owner of a game end (registry). */
 export function flatlineWorth(state: GameState): number {
   return logValue('gameEnd', 'flatlineWorth', state, pointValue(7) - pointValue(state.corp.score) + pointValue(state.runner.score));
 }
@@ -465,7 +465,7 @@ export const creditNeed = (state: GameState, side: SideCode): number => {
   return Math.max(buildTarget(state, side), boardNeed(state, side));
 };
 
-/** Share of a money operation's net gain that holding its cost already earns (plan.moneyReach): it still takes a click, and a turn. */
+/** Share of a money operation's net gain that holding its cost already earns: it still takes a click, and a turn. */
 export const MONEY_REACH = 0.5;
 
 /**
@@ -477,7 +477,7 @@ export const MONEY_REACH = 0.5;
  */
 export function moneyReach(state: GameState): number {
   const card = reachCard(state);
-  // plan.heldMoney: less the credit the click that plays it could have taken instead, so holding it is never worth
+  // Less the credit the click that plays it could have taken instead, so holding it is never worth
   // as much as playing it (a held Petty Cash, +2 for a click, was worth the same as a click for a credit)
   return card ? MONEY_REACH * Math.max(0, moneyGain(card) - 1) : 0;
 }
@@ -508,7 +508,7 @@ export function reachCard(state: GameState): CardInstance | undefined {
   return best;
 }
 
-/** plan.brokeSlope: the Corp's first credit worth this much more (1.8 + 1 = 2.8), sliding to nothing at BROKE_CREDITS. */
+/** The Corp's first credit worth this much more (1.8 + 1 = 2.8), sliding to nothing at BROKE_CREDITS. */
 export const BROKE_SLOPE = 1;
 
 /** Worth of a side's credits on this board, as `viewer` (the deciding side) prices them. Owner of a credit (docs/ai-priced-quantities.md). */
@@ -550,7 +550,7 @@ export function creditsLessCost(state: GameState, side: SideCode, viewer: SideCo
  * credit to come, as a multiple of a flat credit. Runner cards only: on the Corp's Regolith it would make taking the
  * credits barely better than leaving them.
  */
-/** plan.liquidity: credits on a card are worth this much more than at half the need while the side is short. */
+/** Credits on a card are worth this much more than at half the need while the side is short. */
 export const LIQUIDITY_LIFT = 1.1;
 
 export function payoutSlide(state: GameState, side: SideCode, amount: number): number {

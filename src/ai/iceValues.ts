@@ -52,7 +52,7 @@ function stopCredits(state: GameState): number {
  * are this turn's, which the walk and the planner price; a bioroid's click-break, damage's draw-back and the tag clock read
  * them inside iceCost), no run under way (an encounter's boosts are this run's; an in-run board and the board after the run
  * read one footing: corp/rez.ts leoGain, prompts.ts's Corp chain). The grip's discard to its hand size (rules 5.5.4,
- * 5.7.2a) is iceWorthOf's own (plan.iceGripCap), not repeated here. Only on the Runner's turn: the Corp's turn keeps its boards (tracker F191). One board per board
+ * 5.7.2a) is iceWorthOf's own, not repeated here. Only on the Runner's turn: the Corp's turn keeps its boards (tracker F191). One board per board
  * (memo), so the prices asked on it share their caches; a board already on this footing is itself.
  */
 export function laterTurns(state: GameState): GameState {
@@ -233,7 +233,7 @@ function countRezBudget(state: GameState): Map<string, number> {
   return shares;
 }
 
-/** The step-1 rate, with plan.iceInCredits off. */
+/** The flat rate (iceWorth's loop-guard fallback): ice, and a share of its rez cost once rezzed. */
 export const flatIceWorth = (ice: CardInstance): number =>
   logValue('ice', 'flatIceWorth', undefined, ice.isRezzed ? RATES.ice + RATES.rezzedIceCostShare * (cardDef(ice).cost ?? 0) : RATES.ice, ice);
 

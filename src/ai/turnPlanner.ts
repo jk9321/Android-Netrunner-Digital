@@ -24,7 +24,7 @@ import { withKnownCards } from './handValues';
  * turn (the rest chosen by the rule-based AI, one step at a time) and picks
  * the candidate whose turn ends best. At the end of the turn the clicks are
  * gone and the hand is worth what each card will do on a later turn
- * (plan.plannerHand: the cards-in-hand values of handValues.ts).
+ * (the cards-in-hand values of handValues.ts).
  *
  * It never peeks: a card drawn in a playout stays unseen (worth the deck
  * average), and a run is not played out (that would reveal R&D, HQ and
@@ -455,7 +455,7 @@ export function discardStep(state: GameState, side: SideCode, ai: PlannerAI): Ga
 }
 
 
-/** The end of the turn: hand by what each card will do later (plan.plannerHand), clicks as the model prices them. */
+/** The end of the turn: hand by what each card will do later, clicks as the model prices them. */
 function leafValue(state: GameState, side: SideCode): number {
   return withPricing({ leaves: [...pricing().leaves, { side, plan: plan() }] }, () => evaluate(state, side));
 }

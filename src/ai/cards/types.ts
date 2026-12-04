@@ -21,7 +21,7 @@ export type CounterWorth = (state: GameState, card: CardInstance) => number;
 
 /** What corpEffect works out once for every Corp card, before its own formula. */
 export interface CorpEffectContext {
-  /** Its rez cost, or 0 once rezzed (plan.rezPaid). */
+  /** Its rez cost, or 0 once rezzed. */
   cost: number;
   /** Worth to the Corp of scoring a typical agenda from its deck. */
   agenda: number;
@@ -236,15 +236,15 @@ export interface CardAI {
   run?: (state?: GameState) => RunOptions;
   /** One counter on it, by type (counterValues.ts COUNTER_WORTH). */
   counters?: Partial<Record<CounterType, CounterWorth>>;
-  /** One counter on it worked out from what it turns into, while plan.counterFormulas is on. */
+  /** One counter on it worked out from what it turns into. */
   counterFormulas?: Partial<Record<CounterType, CounterWorth>>;
-  /** Corp card faceup in Archives that plays again from there: its worth waiting there (read by archivedWorth; its evaluate reader went with plan.oneCurrency in audit Step 3). */
+  /** Corp card faceup in Archives that plays again from there: its worth waiting there (read by archivedWorth). */
   archived?: (state: GameState) => number;
   /** Rezzed ice that gains subroutines when the Runner encounters it, by the state now (Starlit Knight): the ones it
    * would gain on the next encounter this run, after its other subroutines, or none if it already has them. Run
    * planning reads them through runs.ts plannedSubroutines, so a run is priced against the ice as it will be met. */
   gainsOnEncounter?: (state: GameState, ice: CardInstance) => Subroutine[];
-  /** Corp card whose damage can't all land on the Corp's own turn (plan.corpTurnDamageOwn, effectValues.ts damageThreat):
+  /** Corp card whose damage can't all land on the Corp's own turn (effectValues.ts damageThreat):
    * the most it can deal there, by the state now. Unset: what its text says (on access, during a run, if tagged: 0). */
   corpTurnDamage?: number | ((state: GameState) => number);
   /** Runner rig card that may spend one of its counters, when the Runner breaches `server`, to access 1 more card

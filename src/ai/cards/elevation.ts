@@ -447,7 +447,7 @@ export const ELEVATION: Record<string, CardAI> = {
   },
   // Byte!
   '35050': {
-    // plan.corpTurnDamageOwn: on access only
+    // On access only
     corpTurnDamage: 0,
     synergy: { gives: { damage: 1.5, tags: 0.5 } },
     value: { keep: 1.5 }, // A trap, but costs 4 to fire

@@ -133,7 +133,7 @@ export function defaultWorth(card: CardInstance, type: CounterType): number {
   }
 }
 
-/** Worth of one counter of `type` on `card` (either side prices it the same since plan.counterEffects was folded). Owner of a counter (registry). */
+/** Worth of one counter of `type` on `card` (either side prices it the same). Owner of a counter (registry). */
 export function counterWorth(state: GameState, card: CardInstance, type: CounterType): number {
   const entry = COUNTER_FORMULAS[card.cardCode]?.[type] ?? COUNTER_WORTH[card.cardCode]?.[type];
   return logValue('counter', 'counterWorth', state, entry ? entry(state, card) : defaultWorth(card, type), card, type);

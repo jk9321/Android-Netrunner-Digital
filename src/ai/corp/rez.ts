@@ -426,7 +426,7 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
   const corp = state.corp;
   const start = state.turnStep?.kind === 'corp_turn_start';
   // A money asset that pays when the Corp's turn begins is rezzed in the window just before then (rules 5.6.1b-d):
-  // it pays at once, and the Runner gets no turn to trash it full (plan.assetRezTiming)
+  // it pays at once, and the Runner gets no turn to trash it full
   if (CARD_PROFILES[card.cardCode]?.every === 'turn' && !start) return true;
   // The same for any asset whose payoff is "when your turn begins"
   if (turnStartOnly(card) && !start) return true;
@@ -443,8 +443,8 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
 
 /**
  * Whether a root card may be rezzed now on the Corp's own turn (its worth is the candidate's play value): not outside
- * its window (rezTimingBlocked); a click-only asset only when using it is then the Corp's next move (plan.rezToUse,
- * `next` is the first candidate after the rez); never an agenda or an access trap (it waits for the access), a card
+ * its window (rezTimingBlocked); a click-only asset only when using it is then the Corp's next move
+ * (`next` is the first candidate after the rez); never an agenda or an access trap (it waits for the access), a card
  * timed to a run (runTimed: rezzed when the Runner comes, decideRez); an upgrade in a remote with no agenda only while
  * the rez leaves keep (set up in advance, never out of the ice's rez money).
  */
@@ -462,7 +462,7 @@ export function rezAllowed(state: GameState, card: CardInstance, keep: number, n
   return rezzedWorth(state, card, rezCost(state, card)) > 0;
 }
 
-/** Rezzing a click-only asset (plan.rezToUse): only when its ability is then the Corp's next move. */
+/** Rezzing a click-only asset: only when its ability is then the Corp's next move. */
 function rezToUse(state: GameState, card: CardInstance, next: (after: GameState) => GameAction | undefined): boolean {
   // Assets whose rez-to-use is being judged further up (pricing context): no nested rez-to-use inside
   const rezzingToUse = pricing().rezzingToUse;

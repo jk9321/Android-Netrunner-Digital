@@ -21,7 +21,7 @@ import { corpKnowsRd } from '../oracle';
 
 /** Red Team: 3 credits per successful click-run, the click shared with the access it also gets. */
 function redTeamCredit(state: GameState): number {
-  // A successful central run takes 3; a failed one waits for the next (plan.runOpenness: as open as HQ and R&D are)
+  // A successful central run takes 3; a failed one waits for the next (as open as HQ and R&D are)
   const success = Math.max(runSuccess(state, 'hq'), runSuccess(state, 'rd'));
   return success * (1 - CLICK / 3 / 2) + (1 - success) * PAYOUT_RISK.clickWait * (1 - CLICK / 6);
 }
@@ -125,7 +125,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     runner: (state, code, card) =>
       perTurn(state, counterWorthOf(state, code, 'virus'), 'runner', 0, 4, virusWait()) *
       (card ? Math.max(0, 1 - 0.08 * counters(card, 'virus')) : 1),
-    // 2 credits each, for a click and the card (cashed at about 4). plan.fermenterBank: the credits as the Runner's
+    // 2 credits each, for a click and the card (cashed at about 4). The credits as the Runner's
     // credit slide prices them (flat, a bank of 10 outweighed 20 credits to a broke Runner), the whole bank on one
     // stretch of the slide (each Fermenter priced as the first credits counted every bank at the broke end), the
     // click shared by the counters on this card, and 2% off each for every counter banked: a purge takes the lot,
@@ -376,7 +376,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30044': { synergy: { gives: { discard: 1 }, when: ['onScore'] } },
   // Urtica Cipher
   '30045': {
-    // plan.corpTurnDamageOwn: its damage lands on access, in the Runner's runs only (rules 7.1.3, 7.2.1)
+    // Its damage lands on access, in the Runner's runs only (rules 7.1.3, 7.2.1)
     corpTurnDamage: 0,
     synergy: { gives: { damage: 1.5 }, wants: { advance: 1 } },
     value: { keep: 2 }, // A trap, worth keeping for trap decks
@@ -528,7 +528,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30067': { synergy: { gives: { econ: 1 }, when: ['onScore'] }, scoreCredits: 7 },
   // Orbital Superiority
   '30068': {
-    // plan.corpTurnDamageOwn: 4 meat only if the Runner is tagged (F119: read from its tag use)
+    // 4 meat only if the Runner is tagged (F119: read from its tag use)
     corpTurnDamage: state => (state.runner.tags >= ORBITAL_USE.needs ? (ORBITAL_USE.does(state, state.runner.tags).damage ?? 0) : 0),
     synergy: { gives: { tags: 1, damage: 1 }, wants: { tags: 1 }, when: ['ifTagged', 'onScore'] },
     tagUse: ORBITAL_USE,

@@ -25,14 +25,13 @@ import { CARDS } from './cards';
  * Scores compare positions one action apart, so only differences matter.
  *
  * The deck-aware AI's terms (tag threat, ice-type coverage) are in every
- * evaluation since plan.tagClock and plan.breakerCredits were folded.
+ * evaluation.
  */
 
 /**
  * Value of a hand of `size` cards: the first few matter most, cards over
- * the limit next to nothing (they will be discarded; with plan.handFilter the
- * first one over lets the worst card go). With plan.drawValue a card
- * up to the limit is worth what a credit is to a short side.
+ * the limit next to nothing (they will be discarded; the first one over lets
+ * the worst card go). A card up to the limit is worth what a credit is to a short side.
  */
 export function handValue(size: number, limit: number, viewer: SideCode): number {
   const card = DRAWN_CARD;
@@ -41,7 +40,7 @@ export function handValue(size: number, limit: number, viewer: SideCode): number
   return logValue('hand', 'handValue', undefined, value, size, limit, viewer);
 }
 
-/** Worth of a card in hand beyond the first three, up to the limit (plan.drawValue). */
+/** Worth of a card in hand beyond the first three, up to the limit. */
 export const DRAWN_CARD = RATES.drawnCard;
 
 const isEcon = (card: CardInstance) => (cardSynergy(cardDef(card)).gives?.econ ?? 0) >= 0.5;
@@ -63,7 +62,7 @@ export function digValue(state: GameState, side: SideCode): number {
     const corp = state.corp;
     const pressure = state.runner.score >= 5 ? 1 : state.runner.score >= 3 ? 0.5 : 0;
     const iced = (id: string) => (corp.servers[id]?.ice.length ?? 0) > 0;
-    // plan.digPastLimit: ice too dear to rez soon (its cost past the credits and a turn's clicks) is no answer either
+    // Ice too dear to rez soon (its cost past the credits and a turn's clicks) is no answer either
     const usableIce = (c: CardInstance) => cardDef(c).type_code === 'ice' && ((cardDef(c).cost ?? 0) <= corp.credits + 3);
     const needIce = !corp.hq.some(usableIce) && (!iced('rd') || !iced('hq') || corp.hq.some(c => cardDef(c).type_code === 'agenda'));
     const needMoney = corp.credits < 5 && !corp.hq.some(isEcon);
@@ -118,7 +117,7 @@ export function runnerRigValue(state: GameState): number {
   const odds = iceTypeOdds(state);
   let value = ICE_TYPES.reduce((n, t) => n + (covered.has(t) ? 1 : aiShare) * breakerTypeWorth(state, t, odds), 0);
   for (const card of cards) value = addRigCard(state, card, value);
-  // Combos in play (Knickknack burning Principia, Baker on stealth credits): plan.cardPlans
+  // Combos in play (Knickknack burning Principia, Baker on stealth credits)
   return value + boardPlansWorth(state, 'runner');
 }
 
@@ -185,7 +184,7 @@ setRunnerAgendaOdds((state, server, card) => remoteAgendaOdds(state, server, car
 /** Chance the Runner runs a remote holding an advanced agenda on its turn (measured, scripts/pace.ts at b72eb3d: 40% of 6,689 turns). */
 export const AGENDA_RUN = 0.4;
 
-/** What a Corp click spent advancing could have built instead (plan.agendaClicks). Owner of a Corp click spent advancing (registry V16). */
+/** What a Corp click spent advancing could have built instead. Owner of a Corp click spent advancing (registry V16). */
 export let AGENDA_CLICK = 2;
 /** scripts/human-agreement.ts sweeps it. */
 export function setAgendaClick(value: number): void {
@@ -238,7 +237,7 @@ export function agendaWorth(
 }
 
 /**
- * The Runner turns an agenda waits before the Corp has the clicks (and the credits, a click each short: plan.agendaCredits)
+ * The Runner turns an agenda waits before the Corp has the clicks (and the credits, a click each short)
  * to finish it: on the Runner's turn it is exposed now, then the Corp's next turn has 3 clicks.
  */
 function agendaRunnerTurns(state: GameState, need: number, inHand: boolean, budget: { clicks: number; credits: number }): number {
@@ -287,7 +286,7 @@ function agendaBudgets(state: GameState, viewer: SideCode): Map<string, { clicks
   let credits = state.corp.credits;
   for (const { id, need } of agendas) {
     budgets.set(id, { clicks, credits });
-    // Clicks to finish it now: an advance each, and a click for each credit it is short (plan.agendaCredits)
+    // Clicks to finish it now: an advance each, and a click for each credit it is short
     const short = Math.max(0, need - credits);
     if (need + short <= clicks) {
       clicks -= need + short;
@@ -460,7 +459,7 @@ export function handAndClicks(state: GameState, side: SideCode, viewer: SideCode
 export function handCount(state: GameState, side: SideCode, viewer: SideCode): number {
   const player = side === 'corp' ? state.corp : state.runner;
   const hand = side === 'corp' ? state.corp.hq : state.runner.grip;
-  // plan.heldMoney: the money operation moneyReach puts on the Corp's credit slide is worth its credits there, not
+  // The money operation moneyReach puts on the Corp's credit slide is worth its credits there, not
   // a card in HQ as well (held, Hedge Fund was counted twice and playing it scored below a click for a credit)
   const reached = side === 'corp' && viewer === 'corp' && reachCard(state) ? 1 : 0;
   return handValue(hand.length - reached, player.handSizeLimit, viewer);

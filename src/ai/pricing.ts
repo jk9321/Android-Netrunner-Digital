@@ -21,7 +21,7 @@ export type Plan = typeof tuning.plan;
 
 /** A decision's root (handValues.ts inDecision makes it; its identity is the hold caches' key, so it is never copied). */
 export interface Anchor {
-  /** The decision's board id and the Runner's credits as it started (plan.iceStopAnchor: iceValues.ts stopCredits). */
+  /** The decision's board id and the Runner's credits as it started (iceValues.ts stopCredits). */
   readonly id: string;
   readonly credits: number;
   /** The decision's own board and side. */
@@ -54,8 +54,8 @@ export interface Pricing {
   /** The decision's root (see Anchor), or null outside a decision. */
   readonly anchor: Anchor | null;
   /**
-   * The planner leaves being priced (plan.plannerHand): each prices its side's hand card by card, whatever
-   * plan.handByCard says (leafHandByCard). A list, not one side: a leaf can open a decision that has its own
+   * The planner leaves being priced: each prices its side's hand card by card
+   * (leafHandByCard). A list, not one side: a leaf can open a decision that has its own
    * planner (the Corp's leaf prices the Runner reply), and an outer leaf still holds inside it.
    */
   readonly leaves: readonly { side: SideCode; plan: Plan }[];
@@ -74,7 +74,7 @@ export interface Pricing {
   readonly countingHold: boolean;
   /** A card's plan is being priced (cardPlans.ts handPlanWorth): no plan inside a plan. */
   readonly planning: boolean;
-  /** The planner's per-decision seed for its playouts (turnPlanner.ts, plan.plannerSeed), or null. */
+  /** The planner's per-decision seed for its playouts (turnPlanner.ts), or null. */
   readonly decisionSeed: number | null;
   /** Assets whose rez-to-use look-ahead is running (corp/rez.ts rezToUse): no nested rez-to-use inside. */
   readonly rezzingToUse: ReadonlySet<string>;
@@ -200,9 +200,8 @@ export function asSide<T>(side: SideCode, fn: () => T): T {
 }
 
 /**
- * A planner leaf prices `side`'s hand card by card here (handValues.ts handByCard). This is exactly where the
- * in-place flip of tuning.plan.handByCard it replaces was seen: on the plan the leaf was priced with and, when
- * that was the base plan (no sideOff for the side: the Corp on beta), on every plan built from the base inside it.
+ * A planner leaf prices `side`'s hand card by card here (handValues.ts handByCard). It holds on the plan the leaf
+ * is priced with and, when that is the base plan (no sideOff for the side), on every plan built from the base inside it.
  */
 export function leafHandByCard(side: SideCode): boolean {
   const c = current;
