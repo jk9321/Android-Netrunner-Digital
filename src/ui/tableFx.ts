@@ -107,6 +107,8 @@ export type CardFlightAnchor =
   | 'runner-tags'
   | 'corp-identity'
   | 'runner-identity'
+  | 'zone-corp-removed'
+  | 'zone-runner-removed'
   | 'centerline'
   | `server:${string}`
   | `card:${string}`
@@ -670,7 +672,8 @@ export function detectTableFx(
     const playedIds = new Set<string>();
     const setAsideIds = new Set((prev.setAside ?? []).map(c => c.instanceId));
 
-    // 10a. Played Operation / Event (Hand -> Large Center Spotlight -> Archives/Heap)
+    // 10a. Played Operation / Event (Hand -> Large Center Spotlight -> Archives/Heap or Removed pill)
+    const nextRfgIdSet = new Set(next.removedFromGame.map(c => c.instanceId));
     const prevArchFaceUpIds = new Set([...prev.corp.archives.faceUp, ...prev.removedFromGame].map(c => c.instanceId));
     const nextArchFaceUp = [...next.corp.archives.faceUp, ...next.removedFromGame];
     if (
@@ -687,11 +690,13 @@ export function detectTableFx(
         if (def.type_code === 'operation') {
           playedIds.add(c.instanceId);
           playedCorpOperation = true;
+          const isRfg = nextRfgIdSet.has(c.instanceId);
           cardFlights.push({
             kind: 'play',
             side: 'corp',
             from: 'hand-corp',
-            to: 'pile-archives',
+            to: isRfg ? 'zone-corp-removed' : 'pile-archives',
+            ...(isRfg ? { fallbackTo: 'pile-archives' as const, badge: 'Removed' } : {}),
             cardCode: def.code,
             title: def.title,
           });
@@ -732,11 +737,13 @@ export function detectTableFx(
         if (def.type_code === 'event') {
           playedIds.add(c.instanceId);
           playedRunnerEvent = true;
+          const isRfg = nextRfgIdSet.has(c.instanceId);
           cardFlights.push({
             kind: 'play',
             side: 'runner',
             from: 'hand-runner',
-            to: 'pile-heap',
+            to: isRfg ? 'zone-runner-removed' : 'pile-heap',
+            ...(isRfg ? { fallbackTo: 'pile-heap' as const, badge: 'Removed' } : {}),
             cardCode: def.code,
             title: def.title,
           });
@@ -1170,31 +1177,42 @@ export function detectTableFx(
       }
     }
 
-    // 10g. Removed From Game (RFG) flights
+    // 10g. Removed From Game (RFG) flights -> relevant side's Removed pill
+    let rfgCount = 0;
     for (const c of next.removedFromGame) {
       if (prevRfgIds.has(c.instanceId) || playedIds.has(c.instanceId)) continue;
+      if (rfgCount >= 4) break;
       const corpLoc = prevCorpCards.get(c.instanceId);
       const runnerLoc = prevRunnerCards.get(c.instanceId);
-      const side: SideCode = isHidden(c) ? (runnerLoc ? 'runner' : 'corp') : cardDef(c).side_code;
+      const fromCorpScore = prevCorpScoreIds.has(c.instanceId);
+      const fromRunnerScore = prevRunnerScoreIds.has(c.instanceId);
+      const side: SideCode = isHidden(c) ? (runnerLoc || fromRunnerScore ? 'runner' : 'corp') : cardDef(c).side_code;
       const from: CardFlightAnchor = corpLoc
         ? `server:${corpLoc.serverId}`
         : runnerLoc
           ? `rig-${runnerLoc.bucket}`
-          : prevArchFaceUpOnly.has(c.instanceId)
-            ? 'pile-archives'
-            : prevHeapOnlyIds.has(c.instanceId)
-              ? 'pile-heap'
-              : side === 'corp'
-                ? 'hand-corp'
-                : 'hand-runner';
+          : fromCorpScore
+            ? 'score-corp'
+            : fromRunnerScore
+              ? 'score-runner'
+              : prevArchFaceUpOnly.has(c.instanceId)
+                ? 'pile-archives'
+                : prevHeapOnlyIds.has(c.instanceId)
+                  ? 'pile-heap'
+                  : side === 'corp'
+                    ? 'hand-corp'
+                    : 'hand-runner';
       cardFlights.push({
         kind: 'return',
         side,
         from,
-        to: 'centerline',
+        to: side === 'corp' ? 'zone-corp-removed' : 'zone-runner-removed',
+        fallbackTo: side === 'corp' ? 'pile-archives' : 'pile-heap',
         cardCode: isHidden(c) ? null : c.cardCode,
-        badge: 'RFG',
+        badge: 'Removed',
+        delayMs: rfgCount * 65,
       });
+      rfgCount += 1;
     }
 
     // 10h. Gain-Only Official NSG Credit Streams (Source -> Credit Pool)

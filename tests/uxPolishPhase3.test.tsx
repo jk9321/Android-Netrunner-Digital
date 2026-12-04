@@ -783,7 +783,7 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
     expect(rdHtml).toContain('data-testid="deck-shuffle-corp"');
     expect(rdHtml).toContain('fx-riffle-l');
 
-    // 4. RFG flight
+    // 4. RFG flights -> relevant side's Removed pill (zone-corp-removed / zone-runner-removed)
     const sRfg = cloneState(sRecPrev);
     sRfg.corp.archives.faceUp = [];
     sRfg.removedFromGame.push(archived);
@@ -791,10 +791,66 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
     expect(rfgFx.cardFlights).toContainEqual(
       expect.objectContaining({
         kind: 'return',
+        side: 'corp',
         from: 'pile-archives',
-        badge: 'RFG',
+        to: 'zone-corp-removed',
+        fallbackTo: 'pile-archives',
+        badge: 'Removed',
       }),
     );
+
+    // 5. Runner RFG card -> zone-runner-removed & played RFG Operation -> zone-corp-removed
+    const sRunnerRfgPrev = cloneState(s0);
+    const rEvent = createCardInstance(sRunnerRfgPrev, SURE_GAMBLE);
+    sRunnerRfgPrev.runner.heap.push(rEvent);
+    const sRunnerRfgNext = cloneState(sRunnerRfgPrev);
+    sRunnerRfgNext.runner.heap = [];
+    sRunnerRfgNext.removedFromGame.push(rEvent);
+    expect(detectTableFx(sRunnerRfgPrev, sRunnerRfgNext, null).cardFlights).toContainEqual(
+      expect.objectContaining({
+        kind: 'return',
+        side: 'runner',
+        from: 'pile-heap',
+        to: 'zone-runner-removed',
+        fallbackTo: 'pile-heap',
+        badge: 'Removed',
+      }),
+    );
+
+    const sOpRfgPrev = cloneState(s0);
+    sOpRfgPrev.activePlayer = 'corp';
+    const sOpRfgNext = cloneState(sOpRfgPrev);
+    const rfgOp = createCardInstance(sOpRfgNext, HEDGE_FUND);
+    sOpRfgNext.removedFromGame.push(rfgOp);
+    expect(detectTableFx(sOpRfgPrev, sOpRfgNext, 'corp').cardFlights).toContainEqual(
+      expect.objectContaining({
+        kind: 'play',
+        side: 'corp',
+        from: 'hand-corp',
+        to: 'zone-corp-removed',
+        fallbackTo: 'pile-archives',
+        badge: 'Removed',
+      }),
+    );
+
+    // 6. CorpBoard renders in-flow collapsing remote slot so neighboring servers glide smoothly instead of overlapping
+    clearTableFx();
+    emitTableFx(s0, sCollapsed, 'corp');
+    const collapsedBoardHtml = renderAs(sCollapsed, 'corp', seat => (
+      <CorpBoard
+        gameState={seat.state}
+        seat={seat}
+        viewer="corp"
+        corpCanAct
+        runnerCanAct={false}
+        isShiftActive={false}
+        onInspectCard={() => {}}
+        onOpenZone={() => {}}
+        onAction={() => {}}
+      />
+    ));
+    expect(collapsedBoardHtml).toContain('data-testid="remote-collapse-remote1"');
+    expect(collapsedBoardHtml).toContain('fx-remote-collapse-slot');
   });
 });
 

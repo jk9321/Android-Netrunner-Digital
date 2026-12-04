@@ -164,7 +164,7 @@ export function SideStrip({
     >
       {icon}
       <span>
-        <Keyword id={labelKeyword(label)}>{label}</Keyword>: {count}
+        <Keyword id={labelKeyword(label)}>{label}</Keyword>: <StatTumbler value={count} />
       </span>
     </button>
   );
