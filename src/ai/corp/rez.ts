@@ -18,13 +18,12 @@ import { isEconAsset, upgradeValue } from '../cardValues';
 const type = (card: CardInstance) => cardDef(card).type_code;
 
 /**
- * Step 4 Stage B2 (spec-step4-corp-core.md 1.3, P8): the Corp's counted rez decision during a run, moved here from
- * rezModel.ts unchanged, with its stop count read straight from the hold owner (serverHold 'thisRun', corp/hold.ts;
- * rezModel's stopSpend and stopCost before it are gone). The priced rez (modelRezGain) stays in rezModel.ts as a library.
+ * The Corp's counted rez decision during a run, its stop count read straight from the hold owner (serverHold 'thisRun',
+ * corp/hold.ts). The priced rez (modelRezGain) stays in rezModel.ts as a library.
  */
 
 /**
- * Counted rez (roadmap step 3, spec-step3-rez.md): a rez decision on approached ice by counting, consulted before
+ * Counted rez: a rez decision on approached ice by counting, consulted before
  * modelRezGain. 'rez', 'pass', or null (no opinion: modelRezGain decides). The Corp may rez the approached ice in the
  * approach-ice window (rules 6.4.3, 6.9.2b); ice left unrezzed is passed (6.9.2c). Uses the run's real numbers:
  *  - stops: the Runner can't pay through this ice with its credits now (iceCreditNeed, 7.1 aside), counting the rezzed
@@ -35,9 +34,7 @@ const type = (card: CardInstance) => cardDef(card).type_code;
  * R2 an agenda in the root and the rez stops the run by the count with the set further in (rezStops): rez. R3 a run
  * on HQ with an agenda in HQ (R3s stops, R3t toll): rez. R4 a run on R&D with no agenda in HQ and agendas left in R&D
  * by the Corp's own deck list minus what it has seen (never the order; R4s, R4t): rez. R5 Archives ice with no agenda in Archives and no Runner card that pays off an
- * Archives run (installed or in its deck list, CardAI archivesPayoff): don't rez. Stacked with corpAI's R6 at 10 games
- * +0.4 ± 0.7 (run 42981640841 vs 42978477338), 130 fewer central points in Corp losses; went broke +3.8 ± 1.2 and stayed
- * broke +2.1 ± 0.9, never recovered flat (292 vs 293): shipped on recovery (AI Coordinator ruling, step3-report.md).
+ * Archives run (installed or in its deck list, CardAI archivesPayoff): don't rez.
  */
 export function countedRez(state: GameState, ice: CardInstance): 'rez' | 'pass' | null {
   const run = state.activeRun;
@@ -55,7 +52,7 @@ export function countedRez(state: GameState, ice: CardInstance): 'rez' | 'pass' 
   if (at === 'archives' && !archivesWantsIce(state)) return 'pass';
   const up = { ...ice, isRezzed: true };
   const view: GameState = { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server.id]: { ...server, ice: server.ice.map(c => (c.instanceId === ice.instanceId ? up : c)) } } } };
-  // The run bypasses this ice once rezzed (runBypassed; U7b: rezReading's walk, no unrezzed ice further in): its subroutines
+  // The run bypasses this ice once rezzed (runBypassed; rezReading's walk, no unrezzed ice further in): its subroutines
   // never resolve (6.5.8a-b, 6.9.2b). Ice with a rez effect (Ping's tag) or a bypass the walk pays for (F155) goes to modelRez
   const reading = rezReading(state, ice);
   const walked = reading?.bypass;
@@ -64,32 +61,32 @@ export function countedRez(state: GameState, ice: CardInstance): 'rez' | 'pass' 
   const need = iceCreditNeed(view, up);
   if (need === 0 && !countNeeds(state, ice)) return null;
   // The rezzed ice further in stops the Runner already (the hold owner, nothing more rezzed): this rez adds nothing the
-  // run needs. Stage B2 replaced countedRez's own sum over iceCreditNeed (stage-b/b2-rez-log.md section 3)
+  // run needs
   if (serverHold(state, run.server, { when: 'thisRun', mustRez: [], further: false }).holds) return null;
   // The one stop count (rezStops), here with no further rezzes: this ice and the rezzed ice further in (R3, R4)
   const stops = rezStops(state, ice, false);
   const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';
   // R2: the rez stops a steal from the root on this run, by the count the agenda was committed on: this ice with the set
-  // of the ice further in that the Corp can still afford (rez-set build brief; deal 1081 T16, an outer ice that stops
-  // only with the inner one)
+  // of the ice further in that the Corp can still afford (an outer ice may stop only with
+  // the inner one)
   if (server.root.some(isAgenda) && rezStops(state, ice, true)) return 'rez';
   const hqAgendas = state.corp.hq.filter(isAgenda).length;
-  // R3 (Jeff): a run on HQ with an agenda in it, stop or toll; a toll that spends the money kept for the rest of the
+  // R3: a run on HQ with an agenda in it, stop or toll; a toll that spends the money kept for the rest of the
   // Runner's turn is passed (F1, spendsKept)
   if (at === 'hq' && hqAgendas > 0) return stops || !spendsKept(state, ice) ? 'rez' : 'pass';
-  // R4 (Jeff): a run on R&D with no agenda in HQ and agendas left in R&D by the deck list, stop or toll (F1 as R3)
+  // R4: a run on R&D with no agenda in HQ and agendas left in R&D by the deck list, stop or toll (F1 as R3)
   if (at === 'rd' && hqAgendas === 0 && agendasUnseen(state) > 0) return stops || !spendsKept(state, ice) ? 'rez' : 'pass';
   return null;
 }
 
 /**
- * Stage D item 3, exploit F1 (item3-rez-money/design-answer.md sections 2 and 6): a toll rez on R3 or R4 (it does not
+ * F1: a toll rez on R3 or R4 (it does not
  * stop the run) is passed when passing keeps the money the rez would spend. Two boards, each counted by rezMoney's keep
  * through the rest of the Runner's turn (restOfTurn: the run over, its clicks left, its credits once it has paid through
  * this run), the run's own server left out: the rez world (this ice rezzed, the Runner paying its toll) and the pass
  * world (this ice left unrezzed). The pass is made only when (1) after the rez the Corp cannot pay the rez world's keep,
  * (2) every server that keep is for can still be held in the pass world (in its byServer) and (3) the Corp can pay the
- * pass world's keep. Otherwise the rez is made as before (a Corp already below the keep, or a server only the toll's
+ * pass world's keep. Otherwise the rez is made (a Corp already below the keep, or a server only the toll's
  * cost holds). Asked only at an R3 or R4 toll; the pass world is counted only when (1) holds.
  */
 export function spendsKept(state: GameState, ice: CardInstance): boolean {
@@ -158,19 +155,19 @@ export function rezStops(state: GameState, ice: CardInstance, further = true, st
 }
 
 /**
- * The hold count needs this ice for an agenda in the root (rez-set build brief rev 2; red team findings 4 and 5): with it
+ * The hold count needs this ice for an agenda in the root: with it
  * rezzed a set stops the run (rezStops with further), and no set without it stops for the same cost or less (strict: a
  * free ice that adds nothing to the stop is not shown). Where it does, the free gate gives way; R3 and R4 never meet it.
  */
 function countNeeds(state: GameState, ice: CardInstance): boolean {
-  // The agenda the breach would take: in the root of the server the run breaches (stakeServer, F169 review R1)
+  // The agenda the breach would take: in the root of the server the run breaches (stakeServer, F169)
   const at = state.activeRun && stakeServer(state.activeRun);
   const server = at ? state.corp.servers[at] : undefined;
   return !!server?.root.some(c => type(c) === 'agenda') && rezStops(state, ice, true, true);
 }
 
 /**
- * Archives is worth ice (Jeff, 2026-11-11): it has a stake (an agenda in it, by the stake owner; c0-rulings 16:00Z (4)),
+ * Archives is worth ice: it has a stake (an agenda in it, by the stake owner),
  * or the Runner's deck list has a card that pays off an Archives run (CardAI archivesPayoff).
  */
 export function archivesWantsIce(state: GameState): boolean {
@@ -178,10 +175,10 @@ export function archivesWantsIce(state: GameState): boolean {
 }
 
 /**
- * The Corp's rez window during a run (chooseRez), moved here from corpAI.ts unchanged (Stage B2): the counted rez
- * (countedRez) first, then the priced rez (modelRezParts: rez less pass; a tie at the lost game rezzes, F173 R1),
+ * The Corp's rez window during a run (chooseRez): the counted rez
+ * (countedRez) first, then the priced rez (modelRezParts: rez less pass; a tie at the lost game rezzes, F173),
  * upgrades, and the run stoppers. serverImportance and the run-stopper thresholds are debt (docs/ai-priced-quantities.md):
- * replacing a threshold is F197's, in learned round 1 with F171 (Jeff 2026-12-03).
+ * replacing a threshold is F197's, in learned round 1 with F171.
  */
 export function decideRez(state: GameState, cards: CardInstance[]): GameAction | null {
   const run = state.activeRun;
@@ -207,7 +204,7 @@ export function decideRez(state: GameState, cards: CardInstance[]): GameAction |
       // Lifted onto the old scale's threshold (2) so an upgrade in the same window still compares on its own terms
       const parts = modelRezParts(state, card);
       const gain = parts ? parts.rez - parts.pass : -Infinity;
-      // F173 review R1: where passing reads the lost game (a certain win, gotIn) and the rez reads no better, the rez is
+      // F173: where passing reads the lost game (a certain win, gotIn) and the rez reads no better, the rez is
       // made: the credits it costs buy nothing once the Runner has won (rules 1.7.2a, 10.3.1c), so it weakly dominates
       const lost = !!parts && !(gain > 0) && parts.pass <= evaluate({ ...state, winner: 'runner' }, 'corp');
       if (!(gain > 0) && !lost) continue;
@@ -218,7 +215,7 @@ export function decideRez(state: GameState, cards: CardInstance[]): GameAction |
       const [remote, central] = upgradeValue(card.cardCode, state);
       score = !runTimed(card) || !server ? -1 : importance - 2 + Math.min(2, Math.max(0, server.isRemote ? remote : central));
     } else if (onRezOnly(card)) {
-      score = 3; // Spin Doctor (Jeff): the Runner came anyway, so the same 2 cards cost it a run
+      score = 3; // Spin Doctor: the Runner came anyway, so the same 2 cards cost it a run
     } else {
       score = -1; // assets are rezzed on the Corp's own turn
     }
@@ -228,19 +225,18 @@ export function decideRez(state: GameState, cards: CardInstance[]): GameAction |
   return run.phase === 'approach_server' ? runStopper(state, importance) : null;
 }
 
-// The run-stopper thresholds every identity uses (registry debt; rez-build A), moved unchanged in untangle U8
+// The run-stopper thresholds every identity uses (registry debt)
 const STOP_IMPORTANCE = 6;
 const SELF_TRASH_IMPORTANCE = 7;
 type StopperUse = { action: GameAction; stopper: StopperFacts };
 
 /**
- * The run-stopper policy (untangle U8), keyed by the card entry's cost (CardAI.stopper), in order: each step takes the
+ * The run-stopper policy, keyed by the card entry's cost (CardAI.stopper), in order: each step takes the
  * first legal use of its cost, in the legal-action order, that fires; a `gated` step and every step after it need
  * STOP_IMPORTANCE. No step for `creditsAndHq` (Anoetic Void, a prompt: prompts.ts runAnswer). No card code: a new stopper
- * is a card entry. LEO first (Jeff): worth it when the run would take more than the bioroid it trashes (leoGain above 0;
- * plan.leoValue); then a hosted counter; then a tag removed to end the run (B-1001, F111, cleanup lane 6 brief C item 2:
- * the Runner's walk reads it as a stop since R-D 2e, so the Corp uses it), before a card trashed to end the run (Event
- * Horizon), the tag being the cheaper cost (C-S2); both only for a run that would take an agenda (SELF_TRASH_IMPORTANCE).
+ * is a card entry. LEO first: worth it when the run would take more than the bioroid it trashes (leoGain above 0); then a
+ * hosted counter; then a tag removed to end the run (B-1001, F111: the Runner's walk reads it as a stop, so the Corp uses
+ * it), before a card trashed to end the run (Event Horizon), the tag being the cheaper cost; both only for a run that would take an agenda (SELF_TRASH_IMPORTANCE).
  * Below that (R&D, Archives, HQ under 7) neither fires: tracker F198, with the thresholds' retirement (F197) and F171's
  * priced stop compare in learned round 1.
  */
@@ -252,9 +248,9 @@ export const STOPPER_POLICY: { cost: StopperCost['kind']; gated: boolean; fires:
 ];
 
 /**
- * An agenda in Archives, faceup or facedown (F185's Archives half, cleanup lane 6 brief C item 1): every card in Archives
+ * An agenda in Archives, faceup or facedown (F185's Archives half): every card in Archives
  * is a candidate when it is breached (rules 7.4.1d), the facedown ones turned faceup first (7.3.2), and an accessed agenda
- * is stolen (7.2.3). pools.ts runLoss reads both piles the same way (brief B, C-S1).
+ * is stolen (7.2.3). pools.ts runLoss reads both piles the same way.
  */
 const archivesAgenda = (state: GameState): boolean => [...state.corp.archives.faceDown, ...state.corp.archives.faceUp].some(c => type(c) === 'agenda');
 
@@ -302,9 +298,9 @@ function leoUse(state: GameState, action: GameAction): { gain: number; after?: G
   const at = stakeServer(run);
   const server = at ? state.corp.servers[at] : undefined;
   if (!server) return { gain: 0 };
-  // F195 (corp-cp-fix rev 1 C1): LEO's end is final only where the Runner can't get back in this turn: no click left, or
+  // F195: LEO's end is final only where the Runner can't get back in this turn: no click left, or
   // the server holds for the rest of its turn (serverHold restOfTurn, corp/hold.ts). Otherwise the bioroid is trashed to
-  // delay a breach that still comes (xn859 T4: the Runner reruns the opened HQ), and LEO is kept
+  // delay a breach that still comes (the Runner reruns the opened HQ), and LEO is kept
   if (after.runner.clicks > 0 && !serverHold(after, server.id, { when: 'restOfTurn' }).holds) return { gain: 0 };
   const agendas = server.root.filter(c => type(c) === 'agenda');
   let letIn: number;
@@ -326,7 +322,7 @@ function leoUse(state: GameState, action: GameAction): { gain: number; after?: G
       stolen.runner.score += cardDef(a).agenda_points ?? 0;
     }
     stolen.activeRun = null;
-    // F173 rev 2: a certain winning root set ends the game (10.3.1c): evaluate's sentinel
+    // F173: a certain winning root set ends the game (10.3.1c): evaluate's sentinel
     if (stealWins(state, rootPoints)) stolen.winner = 'runner';
     letIn = evaluate(next(stolen), 'corp');
   } else letIn = evaluate(state, 'corp') - runLoss(state); // runLoss reads the breached server itself (stakeServer, F169)
@@ -335,9 +331,9 @@ function leoUse(state: GameState, action: GameAction): { gain: number; after?: G
 }
 
 /**
- * F195 (corp-cp-fix item 1): the Corp's own stopper on the rez model's end board (rezModel.ts branch, a line that breaches
+ * F195: the Corp's own stopper on the rez model's end board (rezModel.ts branch, a line that breaches
  * the attacked server), the board at the approach to the server (6.9.4g). STOPPER_POLICY's trashBioroid step there: where
- * a legal LEO use fires (leoGain above 0, its rev 1 C1 gate included), the branch is worth LEO's after-board; else undefined.
+ * a legal LEO use fires (leoGain above 0, its rerun gate included), the branch is worth LEO's after-board; else undefined.
  * Read by the rez model through rezEndPorts (registered below: rezModel.ts can't import corp/, the import-cycle rule).
  */
 function leoEnd(board: GameState): number | undefined {
@@ -396,18 +392,17 @@ function serverImportance(state: GameState, server: ServerState | undefined): nu
   return server.root.length > 0 ? 2 : 0.5;
 }
 
-// ------------------------------------------------------------- Stage C5: a root card's rez on the Corp's own turn
-// Moved from corpAI.ts (rezTimingBlocked, the structural half of rezValue, idleUpgrade, rezToUse, clickOnly,
-// turnStartOnly) for corp/candidates.ts. The ranking's numbers for the rez's worth (econ + 1, ECON_SCALE times
-// rezzedWorth) are gone: the candidate's play value (evaluate after the rez, less before) orders it.
+// ------------------------------------------------------------- A root card's rez on the Corp's own turn
+// For corp/candidates.ts (rezTimingBlocked, idleUpgrade, rezToUse, clickOnly, turnStartOnly): the candidate's play value
+// (evaluate after the rez, less before) orders the rez.
 
 /**
- * plan.clearinghouseRez (Phase 2 O4c): only access traps skip the rez on the Corp's turn; a Hostile asset that fires on
+ * plan.clearinghouseRez: only access traps skip the rez on the Corp's turn; a Hostile asset that fires on
  * the Corp's own turn is inactive until rezzed (rule 8.5.2) and is rezzed in the window before the turn begins (5.6.1b-d).
  */
 const springsOnAccess = (code: string): boolean => (plan().clearinghouseRez ? accessTrap(code) : isTrap(code));
 
-/** A Corp asset that pays when the Corp's turn begins, with nothing at the end of the turn before it (plan.turnStartRez). */
+/** A Corp asset that pays when the Corp's turn begins, with nothing at the end of the turn before it. */
 export const turnStartOnly = (card: CardInstance): boolean => {
   const triggers = getCardScript(card.cardCode)?.triggers;
   return type(card) === 'asset' && !!triggers?.turn_begins && !triggers.discard_phase_ends;
@@ -433,14 +428,14 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
   // A money asset that pays when the Corp's turn begins is rezzed in the window just before then (rules 5.6.1b-d):
   // it pays at once, and the Runner gets no turn to trash it full (plan.assetRezTiming)
   if (CARD_PROFILES[card.cardCode]?.every === 'turn' && !start) return true;
-  // The same for any asset whose payoff is "when your turn begins" (plan.turnStartRez)
+  // The same for any asset whose payoff is "when your turn begins"
   if (turnStartOnly(card) && !start) return true;
-  // (Jeff) Spin Doctor: left unrezzed it may draw a run; rezzed in the action phase only when the cards are needed now
+  // Spin Doctor: left unrezzed it may draw a run; rezzed in the action phase only when the cards are needed now
   if (onRezOnly(card) && !start && corp.hq.length > 1 && digValue(state, 'corp') <= 0) return true;
-  // (Jeff's bug report, 2026-10-31; plan.rezWhenUsed) a click-only asset is rezzed in the paid ability window just
+  // A click-only asset is rezzed in the paid ability window just
   // before the action that uses it (rule 5.6.2a)
   if (clickOnly(card) && corp.clicks < clickOnly(card)) return true;
-  // plan.clickMoneyRez (Jeff, 2026-11-04): money taken with a click is rezzed when a click is left to take it, or in the
+  // Money taken with a click is rezzed when a click is left to take it, or in the
   // window just before the turn begins
   if (CARD_PROFILES[card.cardCode]?.every === 'click' && corp.clicks < 1 && !start) return true;
   return false;
@@ -451,7 +446,7 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
  * its window (rezTimingBlocked); a click-only asset only when using it is then the Corp's next move (plan.rezToUse,
  * `next` is the first candidate after the rez); never an agenda or an access trap (it waits for the access), a card
  * timed to a run (runTimed: rezzed when the Runner comes, decideRez); an upgrade in a remote with no agenda only while
- * the rez leaves keep (Jeff: set up in advance, never out of the ice's rez money; the ranking's rezReserve, now keep).
+ * the rez leaves keep (set up in advance, never out of the ice's rez money).
  */
 export function rezAllowed(state: GameState, card: CardInstance, keep: number, next: (after: GameState) => GameAction | undefined): boolean {
   if (rezTimingBlocked(state, card)) return false;
@@ -462,7 +457,7 @@ export function rezAllowed(state: GameState, card: CardInstance, keep: number, n
     const server = Object.values(state.corp.servers).find(s => s.root.some(c => c.instanceId === card.instanceId));
     if (server?.isRemote && !server.root.some(c => type(c) === 'agenda') && state.corp.credits - rezCost(state, card) < keep) return false;
   }
-  // Worth once rezzed, less the rez cost, above zero (the ranking's rezValue test, carried here: c0-rulings 16:00Z (3));
+  // Worth once rezzed, less the rez cost, above zero;
   // Clearinghouse with no counters has nothing to fire
   return rezzedWorth(state, card, rezCost(state, card)) > 0;
 }
@@ -474,7 +469,7 @@ function rezToUse(state: GameState, card: CardInstance, next: (after: GameState)
   if (state.turnStep?.kind === 'corp_turn_start' || rezzingToUse.size > 0) return false;
   const after = simulate(state, { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId });
   if (!after) return false;
-  // A frame with the asset in the set (B1b: a frame's set is a value, never changed in place)
+  // A frame with the asset in the set (a frame's set is a value, never changed in place)
   const best = withPricing({ rezzingToUse: valueSet([...rezzingToUse, card.instanceId]) }, () => next(after));
   return !!best && best.type === 'USE_ABILITY' && best.cardInstanceId === card.instanceId;
 }
