@@ -6,6 +6,7 @@ import { pointsToWin } from '../src/core/engine/helpers';
 import { CARDS } from '../src/ai/cards';
 import * as valueModel from '../src/ai/valueModel';
 import { winNowAction } from '../src/ai/winNow';
+import { sideStrength } from '../src/ai/evaluate';
 import { installCorpForTest, newGame, setIdentity } from './helpers';
 
 /**
@@ -73,6 +74,17 @@ describe('F201: Issuaq lowers the win target, and the win-now search reads it (r
   });
 });
 
+describe("F201: Issuaq's counters are priced once, as the points they are (RULE-REPLACE-DONT-STACK)", () => {
+  it("no counters entry: the Corp's side rises by pointValue(progress + 1) - pointValue(progress) per counter", () => {
+    expect(CARDS[ISSUAQ]?.counters).toBeUndefined();
+    // Score 0, so progress 0 -> 1 stays in every pressure band
+    const zero = issuaq(0, 0);
+    const one = issuaq(1, 0);
+    const step = valueModel.pointValue(1, valueModel.KNOBS.corpPoints) - valueModel.pointValue(0, valueModel.KNOBS.corpPoints);
+    expect(sideStrength(one, 'corp', 'corp') - sideStrength(zero, 'corp', 'corp')).toBeCloseTo(step, 6);
+  });
+});
+
 describe('F202: an agenda is scored at its advancement requirement now (rules 1.17.3a, 2.4)', () => {
   it('Ontological Dependence after 3 core damage (requirement 1), Corp at 5 points: win now advances it', () => {
     const s = newGame(3);
@@ -92,6 +104,8 @@ describe('F202: an agenda is scored at its advancement requirement now (rules 1.
     const s = newGame(3);
     expect(use!.does(s, 2).advance).toBe(2);
     expect(use!.does(s, Infinity).advance).toBe(4);
+    // A tag punisher (each tag cheapens it): the tag clock counts it (coordinator ruling (b), 2026-12-04)
+    expect(use!.clock).toBeUndefined();
   });
 });
 
