@@ -1,12 +1,12 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import { breakerScript, isIcebreaker } from '../core/engine/ice';
-import { CARD_PROFILES, payoutWait, payoutWorth, turnsLeft } from './cardProfiles';
+import { CARD_PROFILES } from './cardProfiles';
 import { corpKeepValue, runnerCardValue } from './cardValues';
 import { breakerTypeWorth, iceWorth } from './iceValues';
 import { agendaWorth, isOneUse, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
-import { CLICK, DrawWhen, RATES, cardRate, handFilter, logValue, payoutSlide, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial } from './valueModel';
+import { CLICK, DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial } from './valueModel';
 import { Anchor, actingSide, frameKeys, leafHandByCard, pricing, valueSet, withPricing } from './pricing';
 import { corpDrawPool, corpKnowsRd } from './oracle';
 import { nextTurn, runnerEarnings } from './nextTurnMoney';
@@ -33,7 +33,6 @@ export function playedWorth(state: GameState, card: CardInstance): number {
   logValue('click', 'playedWorth', state, CLICK, card); // the flat click every branch but an event's or operation's charges
   const def = cardDef(card);
   const cost = def.cost ?? 0;
-  const turns = turnsLeft(state);
   switch (def.type_code) {
     case 'event':
     case 'operation': {
@@ -60,9 +59,8 @@ export function playedWorth(state: GameState, card: CardInstance): number {
     case 'upgrade':
       return corpKeepValue(card.cardCode, state) - CLICK;
   }
-  // Runner rig cards
+  // Runner rig cards (a profiled one, Telework Contract or Open Market, by the owner's payout at its load, below: L-02 item 35)
   const profile = CARD_PROFILES[card.cardCode];
-  if (profile) return payoutWorth(profile, turns, profile.load, payoutWait(state, profile, 'runner'), cardRate(state, 'runner', 'later')) * payoutSlide(state, 'runner', profile.load) - cost - CLICK;
   // (Not while the deck's average card is worked out, nor inside any breaker's pricing: its rig walks the hosted breakers,
   // which nesting would price at 1 + 2k R(k-1) rig values for k hosted (minutes with four on Madani); depth 1 is 1 + 2k)
   if (isIcebreaker(card) && !pricing().pricingBreaker && !pricing().averaging) {
@@ -81,7 +79,7 @@ export function playedWorth(state: GameState, card: CardInstance): number {
   }
   const unique = def.uniqueness && [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].some(c => c.cardCode === card.cardCode);
   if (unique) return -cost - CLICK; // a second copy only replaces the first
-  return RATES.rigCardScale * runnerCardValue(card.cardCode, state, card) + loadedWorth(state, card) - cost - CLICK;
+  return RATES.rigCardScale * runnerCardValue(card.cardCode, state, card, profile?.load) + (profile ? 0 : loadedWorth(state, card)) - cost - CLICK;
 }
 
 /** Counters a card puts on itself when installed (Red Team's 12 credits, Devadatta's 2 power counters...), at their worth. */

@@ -10,7 +10,7 @@ import { AI_BREAKER_SHARE, breakerTypeWorth, iceTypeOdds, iceWorth } from './ice
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { HAND_FLOOR, clickPrice, handByCard, heldWorth, ownHandValue, playedWorth } from './handValues';
-import { CLICK, KNOBS, RATES, cardRate, flatlineWorth, guardLoop, handFilter, logValue, memo, payoutSlide, pointValue, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
+import { CLICK, KNOBS, RATES, cardRate, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
 import { PACE, STEAL, coreSlotWorth, flatlineOdds, lifeGrip, runSuccess, stealOdds } from './effectValues';
 import { remoteAgendaOdds, trapOdds, trashedCardCost } from './runs';
 import { plan, pricing, withPricing } from './pricing';
@@ -128,13 +128,12 @@ export function runnerRigValue(state: GameState): number {
  * rig's sum keeps its order bit for bit. From 0 it is the card's own term, which the tag clock reads (tagLoss).
  */
 function addRigCard(state: GameState, card: CardInstance, value: number): number {
-  // Step 4: a card that pays out money is worth what it will still pay
-  const profile = profileOf(card.cardCode);
-  if (profile) return value + payoutWorth(profile, turnsLeft(state), counters(card, 'credit'), payoutWait(state, profile, 'runner'), cardRate(state, 'runner', 'later')) * payoutSlide(state, 'runner', counters(card, 'credit'));
-  // A breaker is worth its coverage above (plan.flatRates.breakers: no flat extra for having one)
-  value += isIcebreaker(card) ? 0 : RATES.rigCardScale * runnerCardValue(card.cardCode, state, card);
+  // A breaker is worth its coverage above (plan.flatRates.breakers: no flat extra for having one). A card that pays out money
+  // (a profile) is worth what it will still pay, its hosted credits inside the owner's payout (L-02 item 35)
+  const profiled = !!profileOf(card.cardCode);
+  value += isIcebreaker(card) ? 0 : RATES.rigCardScale * runnerCardValue(card.cardCode, state, card, profiled ? counters(card, 'credit') : undefined);
   // Counters by what they do on this card (step 3), or the step-1 rates
-  value += countersWorth(state, card, 'credit') + countersWorth(state, card, 'virus') + countersWorth(state, card, 'power');
+  value += (profiled ? 0 : countersWorth(state, card, 'credit')) + countersWorth(state, card, 'virus') + countersWorth(state, card, 'power');
   // Bling, Madani (playsHosted): cards to play later, worth what they would be in the grip (plan.flatRates.hosted); Madani's
   // install takes no click, so its programs keep the click they will save (plan.madaniClick). Another host's (Read-Write Share's
   // facedown cards, R-C1 CP2 O) are worth nothing here, nor Corp cards hosted on Detente (Detente's own value covers them)
