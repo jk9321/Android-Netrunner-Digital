@@ -30,6 +30,10 @@ on:
         description: First seed (a different block from the nightly runs, which start at day number x 100000)
         required: true
         default: '1000000000'
+      decks:
+        description: Focus deck ids, comma-separated (empty = every pairing); each game seats one of them against each deck of the other side in turn. Stress decks with every card of a new set are in scripts/fuzz-stress-decks.ts (ph-stress-thule, ph-stress-issuaq, ph-stress-ampere, ph-stress-nova)
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -71,7 +75,8 @@ jobs:
           SEED: ${{ inputs.seed }}
           MINUTES: ${{ inputs.minutes }}
           AI: ${{ inputs.ai }}
-        run: npx vite-node scripts/engine-fuzz.ts -- --seed "$SEED" --minutes "$MINUTES" --ai "$AI" --out engine-fuzz-out
+          DECKS: ${{ inputs.decks }}
+        run: npx vite-node scripts/engine-fuzz.ts -- --seed "$SEED" --minutes "$MINUTES" --ai "$AI" --decks "$DECKS" --out engine-fuzz-out
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
