@@ -169,7 +169,8 @@ function trees(): Record<TreeName, string> {
   execSync(`git archive ${PARENT} src | tar -x -C ${dirs.parent}`);
   if (sha(TIP)) execSync(`git archive ${TIP} src | tar -x -C ${dirs.tip}`);
   else cpSync(process.env.TIP_SRC ?? 'src', join(dirs.tip, 'src'), { recursive: true });
-  patch(dirs.tip, TIP_TAGS, '__f2t');
+  // NO_TAGS=1: the tip untagged, for the time bar alone (the tags' own cost is not the change's)
+  if (process.env.NO_TAGS !== '1') patch(dirs.tip, TIP_TAGS, '__f2t');
   return dirs;
 }
 
