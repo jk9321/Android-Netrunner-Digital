@@ -18,7 +18,7 @@ import { corpKnowsRd, corpSeenGrip, replySamples, setOraclePlayout } from './ora
 setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({}) }, true));
 
 /**
- * The Runner's reply (Jeff, 2026-10-28; plan.runnerReply): the Corp's
+ * The Runner's reply (plan.runnerReply): the Corp's
  * planner plays each candidate turn on through the Runner's next turn, with
  * the Runner AI standing in for the Runner, and scores the board it leaves.
  * Agenda safety and ice protection are then what the Runner's turn does to
@@ -40,15 +40,15 @@ export const REPLY = {
 export interface ReplyRange { from: number; count: number }
 
 /**
- * A reply's samples (untangle U1d): their mean, each finished sample's value in deal order, and the engine steps they took
- * (`work`). Untangle U1w: `stopped` when the call's `stop` ended a sample (it has no value; no later sample was started).
+ * A reply's samples: their mean, each finished sample's value in deal order, and the engine steps they took (`work`).
+ * `stopped` when the call's `stop` ended a sample (it has no value; no later sample was started).
  */
 export interface ReplyResult { mean: number; values: number[]; work: number; stopped?: boolean }
 
 /**
- * What one reply call plays (untangle U1d, the reply hook's input): its samples (the default range when left out), and
- * `redeal` (commit 3, F138): the line's unseen draws, which each sample deals again with R&D (guessHidden).
- * `stop` (untangle U1w, the work cap's inner check): asked before each sample and after every engine step; once true the
+ * What one reply call plays (the reply hook's input): its samples (the default range when left out), and `redeal`
+ * (F138): the line's unseen draws, which each sample deals again with R&D (guessHidden).
+ * `stop` (the work cap's inner check): asked before each sample and after every engine step; once true the
  * sample under way ends with no value and no further sample starts (a check at the step boundary, never a throw).
  */
 export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; stop?: () => boolean }
@@ -60,14 +60,14 @@ export interface ReplyLine { sum: number; n: number; values: number[]; work: num
 export interface ReplyAsk { line: number; from: number; count: number }
 
 /**
- * The reply budget (untangle U1d; plan section 8's root allocation dial): the one owner of how many Runner-reply samples
+ * The reply budget (the root allocation dial): the one owner of how many Runner-reply samples
  * the Corp planner's lines get. A policy, asked with every line's samples so far, the samples spent in the decision,
  * `open` (more lines may still come: it is asked as each line is played, then until it is done once all are in) and the
- * decision's work so far (untangle U1w: `meter`, turnPlanner.ts decisionWork's unit; 0 where no meter is open): it
+ * decision's work so far (`meter`, turnPlanner.ts decisionWork's unit; 0 where no meter is open): it
  * returns the asks to play now, or null for none. A line it never gives a sample is scored by its leaf, without a reply
  * (turnPlanner.ts replyRounds; a reply is never called with 0 samples). A later policy may wait for `open` false and give
  * the leaders more from their `n` onward. `work` on a line counts engine steps, not the meter.
- * `over` (untangle U1w): the work cap, the policy's rule: once it is true for the decision's meter no further sample is
+ * `over`: the work cap, the policy's rule: once it is true for the decision's meter no further sample is
  * played, a sample under way stops at its next step, and the decision is capped (turnPlanner.ts planTurn). A policy
  * without it never caps.
  */
@@ -77,10 +77,10 @@ export interface ReplyBudget {
 }
 
 /**
- * Today's budget (untangle U1d commit 1, Jeff 2026-11-30 15:35Z: 2 a line until the level-ups): every line `perLine`
+ * Today's budget (2 a line until the level-ups): every line `perLine`
  * samples from sample 0. `perLine` is read when the budget is built, inside the planner's decision frame: REPLY.samples
  * (set at run time by head-to-head's REPLY_SAMPLES), THINK.samples under plan.oracle.think.
- * Untangle U1w: sample-major, so a cap starves no line: while lines come, each new line plays its sample 0; once all are
+ * Sample-major, so a cap starves no line: while lines come, each new line plays its sample 0; once all are
  * in, every line plays sample 1, then sample 2, and so on (a sample's deal is keyed by its index alone, dealFor, so the
  * order changes no value). The work cap `cap` (turnPlanner.ts PLANNER.workCap) is its `over`.
  */
@@ -101,17 +101,17 @@ export function sampledReply(): boolean {
 }
 
 /**
- * R&D positions whose card the Runner knows exactly (plan.keepKnownRd; Gemini's second audit, 2026-11-05): the Runner's
+ * R&D positions whose card the Runner knows exactly: the Runner's
  * deal keeps them. Not the Corp's (7.1.2: corpKnownRdSlots); the Hard AI's determinize still reads this (registry debt).
  */
 export function knownRdSlots(state: GameState): Set<number> {
   const slots = new Set<number>();
-  // B4a 7(e): an exact mark not open to doubt (certainRdMarks: no `left`) is where its card is (the engine's invariant); no id is read
+  // An exact mark not open to doubt (certainRdMarks: no `left`) is where its card is (the engine's invariant); no id is read
   for (const e of certainRdMarks(state)) if (!e.n0 && e.lo === e.hi) slots.add(e.lo);
   return slots;
 }
 
-/** R&D positions whose card the Corp knows (rdKnownToCorp; 4.2.3, 10.2.2b): kept by the Corp's deal only (red team corp-rd-memory finding 7). */
+/** R&D positions whose card the Corp knows (rdKnownToCorp; 4.2.3, 10.2.2b): kept by the Corp's deal only. */
 export function corpKnownRdSlots(state: GameState): Set<number> {
   const slots = new Set<number>();
   for (const e of knownToCorpInRd(state)) if (state.corp.rd[e.at]?.instanceId === e.id) slots.add(e.at);
@@ -119,10 +119,10 @@ export function corpKnownRdSlots(state: GameState): Set<number> {
 }
 
 /**
- * The Runner's memory of R&D as the Corp can know it on its deal `rd` (red team corp-rd-memory finding 1): the Corp does
+ * The Runner's memory of R&D as the Corp can know it on its deal `rd`: the Corp does
  * not see what the Runner accesses (7.1.2) or arranges (8.3.3a) there, so an entry for a card the Corp doesn't know
  * names the first dealt card in its range no other entry took (dropped if none): it never points at a moved card. A
- * share a shuffle left (B4a 7(e), red team b4 finding 6) names a dealt card at a random free place, not the top one.
+ * share a shuffle left names a dealt card at a random free place, not the top one.
  */
 function runnerRdMemoryOnDeal(state: GameState, rd: CardInstance[], fixed: Set<number>, random: () => number): GameState['corp']['rdKnownToRunner'] {
   const marks = runnerRdMarksForCorp(state);
@@ -165,15 +165,14 @@ function dealFor(state: GameState, k: number) {
 /**
  * `state` with the cards the Corp can't see dealt at random (sample `k`): the Corp's view.
  *
- * The common deal (structural review item 4, plannerSeed folded 2026-12-04): the seed is the decision's (turnPlanner.ts
+ * The common deal: the seed is the decision's (turnPlanner.ts
  * currentDecisionSeed: the game, turn and clicks left; outside a decision the threat's turnSeed), not the end state's rng, and the cards are dealt from a fixed order (by instance id). The
- * planner's candidates end in different rng states whenever one of them drew or shuffled, so each was compared on its
- * own deal as well as its own line; now all candidates of a decision see the same guessed grip, stack and R&D order. Nothing
- * new is read: the same cards are hidden, only which guess is drawn changes.
+ * planner's candidates end in different rng states whenever one of them drew or shuffled; with the common deal all
+ * candidates of a decision see the same guessed grip, stack and R&D order, so each is compared on its own line alone.
  */
 export function guessHidden(state: GameState, k: number, redeal?: ReadonlySet<string>): GameState {
   const { rng, order } = dealFor(state, k);
-  // plan.keepKnownHand (Gemini audit, 2026-11-01): grip cards the Corp has seen (MuslihaT, Mutual Favor) stay where they are
+  // Grip cards the Corp has seen (MuslihaT, Mutual Favor) stay where they are
   const known = corpSeenGrip(state, 'reply'); // plan.oracle.grip: the whole grip
   const seen = state.runner.grip.filter(c => known.has(c.instanceId));
   const unseen = shuffleInPlace(rng, order([...state.runner.grip.filter(c => !known.has(c.instanceId)), ...state.runner.stack]));
@@ -182,7 +181,7 @@ export function guessHidden(state: GameState, k: number, redeal?: ReadonlySet<st
   // plan.oracle.rd: the Corp knows its R&D order, so its guess keeps it; otherwise the places the Corp knows stay put
   if (corpKnowsRd()) return { ...state, rng: createRng(rng.state), runner: { ...state.runner, grip, stack }, corp: { ...state.corp, rd: [...state.corp.rd] } };
   const fixed = corpKnownRdSlots(state);
-  // Untangle U1d commit 3 (F138; rules 10.2.2a, 4.2.3): a planner line's unseen draws (`redeal`, turnPlanner.ts redealOf)
+  // F138 (rules 10.2.2a, 4.2.3): a planner line's unseen draws (`redeal`, turnPlanner.ts redealOf)
   // go back on top of R&D before its one shuffle and are dealt from the top again, as a draw is: each sample sees a guess
   // of what the line drew, not the playout's one deal. No extra randomness: R&D is then the cards a
   // line that drew nothing shuffles, so the common deal holds. Only cards still in HQ are dealt again
@@ -206,10 +205,10 @@ export function guessHidden(state: GameState, k: number, redeal?: ReadonlySet<st
 export function runnerUnknownSlots(state: GameState, memory?: RunnerMemory): { ice: CardInstance[]; root: CardInstance[]; loose: CardInstance[] } {
   const installed = Object.values(state.corp.servers);
   const ice = installed.flatMap(sv => sv.ice).filter(hiddenFromRunner);
-  // plan.keepKnownRd: faceup installed cards (BANGUN, Sacrifice Zone Expansion) are public, and so are the cards it has accessed
+  // Faceup installed cards (BANGUN, Sacrifice Zone Expansion) are public, and so are the cards it has accessed
   const root = installed.flatMap(sv => sv.root).filter(c => hiddenFromRunner(c) && !memory?.has(c.instanceId));
-  // B4a 7(e): HQ and facedown Archives are loose whole; the cards the Runner surely knows there are dealt back by code
-  // and count (dealRunnerUnknowns), not kept by instance (brief ruling 5)
+  // HQ and facedown Archives are loose whole; the cards the Runner surely knows there are dealt back by code and count
+  // (dealRunnerUnknowns), not kept by instance
   const fixedRd = knownRdSlots(state);
   const loose = [...state.corp.hq, ...state.corp.rd.filter((_, i) => !fixedRd.has(i)), ...state.corp.archives.faceDown];
   return { ice, root, loose };
@@ -218,16 +217,16 @@ export function runnerUnknownSlots(state: GameState, memory?: RunnerMemory): { i
 /**
  * Re-deals, in place, every Corp card the Runner can't see (runnerUnknownSlots) at random from the cards it could be,
  * by giving the fixed instances other codes, so the board keeps its shape (instance ids, counters, runnerKnows): an
- * unrezzed ice gets an ice, a facedown root card a kind it can be (an advanced one an advanceable card; B4b), and
+ * unrezzed ice gets an ice, a facedown root card a kind it can be (an advanced one an advanceable card), and
  * whatever is left goes back into HQ, R&D and Archives (sizes unchanged). `s` must be a copy whose slot cards may be
  * changed. `canonical` (the decision's common deal; Hard's search deals without it): the codes are dealt from a fixed order (sorted), so the deal depends only on
  * which cards are unseen, not on where they really are. The one owner of "the Runner's guess of the Corp's hidden cards"
- * (ai-honest-runner-view; red team 3): guessRunnerView and the Hard AI's determinize both call it.
+ * (ai-honest-runner-view): guessRunnerView and the Hard AI's determinize both call it.
  */
 export function dealRunnerUnknowns(s: GameState, random: () => number, memory?: RunnerMemory, canonical = false, pins?: ReadonlySet<string>): void {
   const all = runnerUnknownSlots(s, memory);
-  // B4d (c): a pinned card (one the Runner's prompt shows) keeps its identity and leaves the slots; the rest are dealt
-  // around it (dealSlots counts it toward what the Runner surely knows). No pins: the slots, so the deal, as before
+  // A pinned card (one the Runner's prompt shows) keeps its identity and leaves the slots; the rest are dealt
+  // around it (dealSlots counts it toward what the Runner surely knows). No pins: the slots, so the deal, unchanged
   const free = (cards: CardInstance[]) => (pins?.size ? cards.filter(c => !pins.has(c.instanceId)) : cards);
   const slots = { ice: free(all.ice), root: free(all.root), loose: free(all.loose) };
   const pinned = pins?.size ? [...all.ice, ...all.root, ...all.loose].filter(c => pins.has(c.instanceId)) : [];
@@ -237,9 +236,9 @@ export function dealRunnerUnknowns(s: GameState, random: () => number, memory?: 
     dealSlots(s, slots, random, canonical, true, pinned);
   } catch (e) {
     if (!(e instanceof Error && e.message.startsWith(NO_CODE))) throw e;
-    // Recorded first, so a catch in a play-out can't hide it (B4c part 4); a throw under the tests and fuzzer (frameChecks)
+    // Recorded first, so a catch in a play-out can't hide it; a throw under the tests and fuzzer (frameChecks)
     if (dealTripwire.failures.push(e.message) && frameChecks.on) throw e;
-    // R-109 safety net: in play a knowledge bug must not end a game; dealt again without what the Runner knows (pre-B4a)
+    // R-109 safety net: in play a knowledge bug must not end a game; dealt again without what the Runner knows
     dealFallbacks.count++;
     console.warn(`[deal-fallback] ${e.message}; this guess is dealt without the Runner's knowledge (${dealFallbacks.count} so far)`);
     cards.forEach((c, i) => (c.cardCode = was[i]));
@@ -257,8 +256,8 @@ export const dealFallbacks = { count: 0 };
 
 /**
  * One deal of the slots (dealRunnerUnknowns); `keepKnown` deals what the Runner surely knows to its zone first.
- * `pinned` (B4d (c)): the Corp cards the prompt shows, which keep their codes outside the slots; they count toward the
- * certain counts and the R&D marks they meet (else the zone would get a phantom extra copy, red team RT12), and a pinned
+ * `pinned`: the Corp cards the prompt shows, which keep their codes outside the slots; they count toward the
+ * certain counts and the R&D marks they meet (else the zone would get a phantom extra copy), and a pinned
  * agenda or asset holds its remote root's one (3.3.1).
  */
 function dealSlots(s: GameState, { ice, root, loose }: ReturnType<typeof runnerUnknownSlots>, random: () => number, canonical: boolean, keepKnown: boolean, pinned: CardInstance[] = []): void {
@@ -277,12 +276,12 @@ function dealSlots(s: GameState, { ice, root, loose }: ReturnType<typeof runnerU
   // Every slot's own code is in the pool, so each kind has at least as many codes as slots: an ice slot always finds an
   // ice, and a root slot a root card as long as the advanced slots (the constrained ones; advanced is public) are dealt
   // first and fall back to any root card (a card advanced by an effect need not be advanceable), not to their own code,
-  // which an earlier slot may have taken (review R1)
+  // which an earlier slot may have taken
   const dealt = (code: string | undefined): string => {
     if (code === undefined) throw new Error(`${NO_CODE} (the pool lost a slot card)`);
     return code;
   };
-  // B4a 7(e): what the Runner surely knows of a hidden zone is dealt there first, by code and count, at least that many
+  // What the Runner surely knows of a hidden zone is dealt there first, by code and count, at least that many
   // copies (10.2.2b, 1.12.3): HQ and facedown Archives by the count rule, R&D by a mark not open to doubt (an interval
   // mark inside its places, a shuffle's share anywhere in R&D; exact places are not dealt)
   const kept = new Set<CardInstance>();
@@ -312,7 +311,7 @@ function dealSlots(s: GameState, { ice, root, loose }: ReturnType<typeof runnerU
     for (const e of marks) keep(e.n0 ? rdLoose : rdLoose.filter(c => { const at = s.corp.rd.indexOf(c); return at >= e.lo && at <= e.hi; }), e.code);
   }
   for (const card of ice) card.cardCode = dealt(take(code => typeOf(code) === 'ice'));
-  // B4b: a root slot gets a kind it can be (runnerRootKinds, from open information: 3.6.1, 3.2.1, 3.3.1, 4.6.6e): an
+  // A root slot gets a kind it can be (runnerRootKinds, from open information: 3.6.1, 3.2.1, 3.3.1, 4.6.6e): an
   // upgrade where only an upgrade can be, first (each such slot's own code is an upgrade, so the pool holds enough), and
   // at most one agenda or asset in a remote root (the rest of its slots then take upgrades); a slot falls back to any
   // root card only if the pool has no upgrade left
@@ -345,7 +344,7 @@ function withCorpCardCopies(state: GameState): GameState {
 
 /**
  * `state` as the Runner can know it (sample `k`): the Runner's view, for the deciding Runner's ranking and its planner's
- * playouts (plan.hiddenDraws, Jeff 2026-11-14: "AI runner should not see its own draws"; rule 10.2.2a). The Runner
+ * playouts (plan.hiddenDraws: the Runner does not see its own draws; rule 10.2.2a). The Runner
  * knows its grip; the order of its stack is hidden information, so the stack is shuffled, and the shuffler is reseeded
  * so a later shuffle can't be foreseen either. The engine records no stack position the Runner knows (a card put on top
  * of the stack, damage.ts uninstallRunnerCard 'stackTop', is not remembered), so no position is kept.
@@ -360,12 +359,12 @@ export function guessRunnerView(state: GameState, k: number, memory?: RunnerMemo
   const stack = shuffleInPlace(rng, order([...state.runner.stack]));
   const view = withCorpCardCopies(state);
   dealRunnerUnknowns(view, () => nextFloat(rng), memory, true, promptPins(state));
-  // The Corp's memory of R&D is not the Runner's to read (red team 2026-11-16 corp-rd-memory, finding 7; 4.2.2)
+  // The Corp's memory of R&D is not the Runner's to read (4.2.2)
   return { ...view, rng: createRng(rng.state), runner: { ...state.runner, stack }, corp: { ...view.corp, rdKnownToCorp: undefined } };
 }
 
 /**
- * B4d (c), red team RT2: the Corp cards the Runner's active prompt shows by identity or in place (runner/prompt.ts
+ * The Corp cards the Runner's active prompt shows by identity or in place (runner/prompt.ts
  * promptShownIds, promptInPlaceIds), which the deal keeps as pinned identities, so the honest prompt view needs no swap
  * and the deal's rules hold on it (3.3.1, 10.2.2b). Read from the state itself: runnerDecisionView keeps one view per
  * state, and promptShownIds freezes the state it reads (the tests' tripwire). Undefined outside a Runner prompt.
@@ -384,7 +383,7 @@ const nakedAgendaRemotes = (s: GameState) =>
 
 /**
  * Agendas left in an open remote that the sampled Runner happened not to
- * run (Jeff, 2026-10-29; plan.openSteal): counted as stolen anyway, a swing
+ * run: counted as stolen anyway, a swing
  * of their points from the Corp's clock to the Runner's.
  */
 function openAgendaLoss(state: GameState, ids: string[]): number {
@@ -414,7 +413,7 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
   let work = 0;
   const values: number[] = [];
   let rootBoard: number | undefined; // the reply root's board, read once, only when a sample ends the game
-  // Untangle U1w: the work cap's inner check (call.stop), before each sample and after every engine step
+  // The work cap's inner check (call.stop), before each sample and after every engine step
   let stopped = false;
   const undoReply = inReply();
   try {
@@ -450,14 +449,13 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
         // A reply that breaks the engine is scored where it stopped
         noteSwallowed(e, 'reply sample');
       }
-      // A stopped sample has no value, and its tallies are left out (U1w, red team M2)
+      // A stopped sample has no value, and its tallies are left out
       if (stopped) break;
       tally('reply', 'nakedAgendaTurns', naked.length);
       tally('reply', 'nakedAgendaRuns', naked.filter(id => ran.has(id)).length);
-      // (Jeff's bug report, 2026-10-31; plan.openStealUnrun) only agendas in remotes the Runner didn't run: one it ran and
-      // was stopped from (The Red Room, LEO) survived the run it was counted stolen for
+      // Only agendas in remotes the Runner didn't run: one it ran and was stopped from (The Red Room, LEO) survived the run
       const unrun = naked.filter(id => !ran.has(id)).flatMap(id => gr.state.corp.servers[id]?.root.map(c => c.instanceId) ?? []);
-      // Audit Step 1: a game end in this sample is one deal of hidden cards, a chance, not a certainty:
+      // A game end in this sample is one deal of hidden cards, a chance, not a certainty:
       // priced on the point clock from the reply root's board (valueModel sampledEndWorth, 1.7.2) instead of the leaf's ±1000
       const last = gr.state;
       const settle = !!last.winner;
