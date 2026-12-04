@@ -5,6 +5,7 @@ import type { CorpEffect } from '../effectValues';
 import { CardSynergy, setSynergy } from '../synergyTags';
 import { ELEVATION } from './elevation';
 import { LIBERATION } from './liberation';
+import { PARHELION } from './parhelion';
 import { SYSTEM_GATEWAY } from './systemGateway';
 import type { CardAI, CorpEffectContext, CounterType, CounterWorth } from './types';
 import { VANTAGE_POINT } from './vantagePoint';
@@ -16,7 +17,7 @@ export type { CardAI, CorpEffectContext, CounterType, CounterWorth, RunFacts } f
  * Adding a set: a new file beside these, listed here. The per-file tables
  * (SYNERGY, CARD_VALUES, CARD_PROFILES, COUNTER_WORTH, EFFECT_CODES) are built from it.
  */
-const SETS: Record<string, CardAI>[] = [SYSTEM_GATEWAY, ELEVATION, VANTAGE_POINT, LIBERATION];
+const SETS: Record<string, CardAI>[] = [SYSTEM_GATEWAY, ELEVATION, VANTAGE_POINT, LIBERATION, PARHELION];
 
 function join(sets: Record<string, CardAI>[]): Record<string, CardAI> {
   const all: Record<string, CardAI> = {};

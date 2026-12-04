@@ -88,7 +88,7 @@ const markOf = (ws: RunnerWalkState, m: BoardMark): RunnerWalkState => {
     case 'noSteal':
       return ws.noSteal ? ws : { ...ws, noSteal: true };
     case 'label': {
-      const text = m.effect.kind === 'iceStrengthThisRun' ? '' : m.effect.text;
+      const text = m.effect.kind === 'iceStrengthThisRun' || m.effect.kind === 'runnerTrashesInstalled' ? '' : m.effect.text;
       return { ...ws, labels: [...ws.labels, `${m.ice}#${m.sub}|${m.effect.kind}|${text}`].sort() };
     }
   }

@@ -1,0 +1,48 @@
+import { CardInstance } from '../types/card';
+import { GameState } from '../types/state';
+import { getCardScript } from '../scripts';
+import { IceScript } from '../scripts/types';
+
+/**
+ * Cards that lose all their abilities (rules 9.1.9a: a lost ability is completely ignored):
+ * - ice hosting a program whose script says `hostLosesAbilities` (Hush: "Host ice cannot gain abilities and loses all
+ *   abilities except its printed subroutines");
+ * - a card marked `losesAbilitiesThroughCorpTurn` (Klevetnik: "That resource loses all abilities until your next turn
+ *   ends"), until the Corp turn of that number ends.
+ *
+ * eachActiveCard (triggers.ts) leaves such a card out, so its triggers, constant effects and paid abilities do
+ * nothing; activeIceScript() strips a hushed ice's script down to its printed subroutines.
+ */
+
+/** The ice hosting a program that takes its abilities (Hush), worked out once per call; null when there is none. */
+export function hushedIce(state: GameState): Set<string> | null {
+  let out: Set<string> | null = null;
+  for (const p of state.runner.rig.programs) {
+    if (p.hostedOnId && getCardScript(p.cardCode)?.hostLosesAbilities) (out ??= new Set()).add(p.hostedOnId);
+  }
+  return out;
+}
+
+/** The Corp turn number through which `card`'s abilities are lost still holds now. */
+function lostThroughNow(state: GameState, card: CardInstance): boolean {
+  const through = card.losesAbilitiesThroughCorpTurn;
+  if (through === undefined) return false;
+  return state.turnNumber < through || (state.turnNumber === through && state.activePlayer === 'corp');
+}
+
+/** Does this card have no abilities now? `hushed` is hushedIce(state), when the caller already has it. */
+export function abilitiesLost(state: GameState, card: CardInstance, hushed: Set<string> | null = hushedIce(state)): boolean {
+  return lostThroughNow(state, card) || !!hushed?.has(card.instanceId);
+}
+
+/** The ice's script as it applies now: only its printed subroutines while it has lost its other abilities (Hush). */
+export function activeIceScript(state: GameState, ice: CardInstance): IceScript | undefined {
+  const script = getCardScript(ice.cardCode)?.ice;
+  if (!script || !hushedIce(state)?.has(ice.instanceId)) return script;
+  return { subroutines: script.subroutines };
+}
+
+/** The ice has lost its abilities but its printed subroutines, and cannot gain any (Hush). */
+export function iceHushed(state: GameState, ice: CardInstance): boolean {
+  return !!hushedIce(state)?.has(ice.instanceId);
+}

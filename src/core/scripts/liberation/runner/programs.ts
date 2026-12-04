@@ -21,15 +21,7 @@ import {
   TurnFlag,
   useOncePerTurn,
 } from '../../../engine/cardEffects';
-import {
-  addBreakerStrength,
-  breakerStrength,
-  encounteredIce,
-  iceStrength,
-  iceSubroutines,
-  iceSubtypes,
-  markSubroutinesBroken,
-} from '../../../engine/ice';
+import { addBreakerStrength, breakBlocker, breakerStrength, encounteredIce, iceStrength, iceSubroutines, iceSubtypes, markSubroutinesBroken } from '../../../engine/ice';
 import { CardScript, EffectContext } from '../../types';
 import { effectTrashableFirst, gainCredits, installableRunnerCards, installRunnerHostChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
@@ -467,8 +459,9 @@ const unbrokenIndices = (state: GameState) => (state.activeRun?.encounter?.broke
 
 const lobisomemFlow = prompts({
   x: choice(({ state, card }, a) => {
+    const ice = encounteredIce(state);
     const indices = unbrokenIndices(state).slice(0, Number(a.optionId));
-    if (indices.length === 0 || availableCredits(state, 'runner') < indices.length) return;
+    if (!ice || breakBlocker(state, ice, card) || indices.length === 0 || availableCredits(state, 'runner') < indices.length) return;
     spendCredits(state, 'runner', indices.length);
     addLog(state, 'runner', `Runner paid ${indices.length} [credit] to break ${indices.length} subroutine(s) with Lobisomem.`);
     markSubroutinesBroken(state, indices, card);
@@ -491,6 +484,8 @@ export const lobisomem: CardScript = {
         const ice = encounteredIce(state);
         if (!ice || !inBreakWindow(state)) return 'Only while encountering ice, before subroutines fire';
         if (!iceSubtypes(ice, state).includes('barrier')) return 'Only on barriers';
+        const blocked = breakBlocker(state, ice, card); // Hafrún: "cannot break subroutines" covers every ability of the card
+        if (blocked) return blocked;
         if (breakerStrength(state, card) < iceStrength(state, ice)) return `Lobisomem needs strength ${iceStrength(state, ice)}`;
         if (unbrokenIndices(state).length === 0) return 'No subroutine left to break';
         return availableCredits(state, 'runner') >= 1 ? null : 'Not enough credits';

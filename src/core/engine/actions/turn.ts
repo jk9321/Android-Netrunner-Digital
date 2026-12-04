@@ -5,7 +5,8 @@ import { cardDef } from '../../cards';
 import { addLog } from '../log';
 import { requireActionPhase, illegal } from '../helpers';
 import { pushPrompt, sideName } from '../prompts';
-import { fireTrigger } from '../triggers';
+import { activeCards, fireTrigger } from '../triggers';
+import { getCardScript } from '../../scripts';
 import { maxHandSize, refillRecurringCredits, turnFlag, TurnFlag } from '../cardEffects';
 import { flatline } from '../damage';
 import { onWindowClose, openWindow, passPriority } from '../priority';
@@ -94,12 +95,20 @@ export function finishDiscard(state: GameState): void {
   if (step?.kind === 'end_turn' && step.stage === 'discarding') step.stage = 'discarded';
 }
 
+/** Allotted clicks active cards add for each of a side's turns (Basilar Synthgland 2KVJ; rules 1.11.2). */
+function allottedClickChange(state: GameState, side: SideCode): number {
+  return activeCards(state, side).reduce((n, c) => n + (getCardScript(c.cardCode)?.modifiers?.allottedClicks ?? 0), 0);
+}
+
 /** Hands the turn to the other player. */
 function handOver(state: GameState, side: SideCode): void {
   if (side === 'runner') {
     state.runnerLastTurnRuns = state.runsThisTurn;
     // "Play only if the Runner stole or trashed a Corp card during their last turn" (Oppo Research)
     state.runnerLastTurnStoleOrTrashed = turnFlag(state, TurnFlag.agendasStolen) + turnFlag(state, TurnFlag.runnerTrashedCorpCards) > 0;
+    // Kept only once true, so states (and fixtures) from before Distributed Tracing keep their shape
+    if (turnFlag(state, TurnFlag.agendasStolen) > 0) state.runnerLastTurnStole = true;
+    else delete state.runnerLastTurnStole;
   }
   state.runsThisTurn = [];
   state.turnFlags = {};
@@ -110,7 +119,7 @@ function handOver(state: GameState, side: SideCode): void {
     state.activePlayer = 'runner';
     state.phase = 'runner_turn';
     // Caveat Emptor: +1 or -1 allotted click for this turn
-    const bonus = state.runner.bonusClicksNextTurn ?? 0;
+    const bonus = (state.runner.bonusClicksNextTurn ?? 0) + allottedClickChange(state, 'runner');
     state.runner.clicks = Math.max(0, state.runner.maxClicks + bonus);
     state.runner.bonusClicksNextTurn = 0;
     addLog(state, 'corp', `Corp ended turn. Runner turn begins (${state.runner.clicks} clicks).`);
@@ -132,8 +141,8 @@ function handOver(state: GameState, side: SideCode): void {
 export function beginCorpTurn(state: GameState): void {
   state.activePlayer = 'corp';
   state.phase = 'corp_turn';
-  const bonus = state.corp.bonusClicksNextTurn ?? 0;
-  state.corp.clicks = state.corp.maxClicks + bonus;
+  const bonus = (state.corp.bonusClicksNextTurn ?? 0) + allottedClickChange(state, 'corp');
+  state.corp.clicks = Math.max(0, state.corp.maxClicks + bonus);
   state.corp.bonusClicksNextTurn = 0;
   if (bonus > 0) addLog(state, 'corp', `Corp gets ${bonus} extra [click] this turn.`);
   state.turnStep = { kind: 'corp_turn_start' };

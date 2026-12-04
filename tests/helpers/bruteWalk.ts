@@ -327,6 +327,8 @@ export function bruteWith(factsOf: FactsOf) {
       const noSpend = (CARDS[card.cardCode]?.holdFacts?.resolvingNoSpend?.threatAtLeast ?? Infinity) <= threatLevel(this.state);
       if (f.unless?.credits !== undefined && !noSpend && this.pay(ws, f.unless.credits, then)) return true;
       if (f.unless?.netDamage !== undefined && f.unless.netDamage <= ws.grip && then({ ...ws, grip: ws.grip - f.unless.netDamage })) return true;
+      // Pulse: "unless the Runner spends [click]"
+      if (f.unless?.clicks !== undefined && f.unless.clicks <= ws.clicks && then({ ...ws, clicks: ws.clicks - f.unless.clicks })) return true;
       return !!f.unless?.trashInstalled && this.start.rig.some((_, i) => !ws.gone.includes(i) && then({ ...ws, gone: sorted([...ws.gone, i]) }));
     }
 

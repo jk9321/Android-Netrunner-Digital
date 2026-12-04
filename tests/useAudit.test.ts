@@ -35,6 +35,10 @@ export const PRICED_ELSEWHERE: Record<string, string> = {
   '34098': "Warm Reception: its derez is its own turn-start prompt, answered by scoredAnswer (each answer simulated and priced)",
   // R-C2 Part 3 F3 (Jeff 2026-12-01 12:38Z): Methuselah's feed rule (A15) deleted; the chain prices each answer
   '36020': "Methuselah: its run-begins trash prompt is answered by the chain (each answer simulated and priced; tests/vantageAI.test.ts pins Jeff's Sourdough feed)",
+  // Parhelion (rough new-set values, docs/new-card-set.md RULE-SET-STEP-4): what a later count may teach the run logic is
+  // in the set's hand-off
+  '33083': "Info Bounty: its 2 credits after a breach on the mark are its effect formula's per-turn income; the run choice does not read the mark",
+  '33111': "Nanisivik Grid: its approach prompt (a facedown Archives ice's subroutine) is the Corp's, answered by the chain (each answer simulated and priced); the Runner's run price does not read it",
 };
 
 /** Cards that still need run logic (the backlog, 2026-11-05). Remove a card once it has it; never add one. */

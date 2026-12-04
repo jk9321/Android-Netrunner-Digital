@@ -31,6 +31,11 @@ export interface CardScript {
    * asks under any other step is a bug, which the engine fuzzer checks after every action.
    */
   promptSteps?: readonly string[];
+  /**
+   * Change to this agenda's own advancement requirement (Ontological Dependence, Freedom of Information): active even
+   * while the card is inactive (rules 9.1.8e). Read through advancementRequirement() (engine/cardEffects.ts).
+   */
+  advancementRequirement?(state: GameState, self: Card): number;
   /** A stub the set scaffold wrote (scripts/new-set.ts): tests/cardCoverage.test.ts fails while any remain. */
   unfinished?: true;
   /**
@@ -129,6 +134,10 @@ export interface CardScript {
   heapTriggers?: TriggerHandlers;
   /** Abilities still apply for the rest of the run if this is trashed while accessed (AMAZE Amusements). */
   persistent?: boolean;
+  /** Hosted on ice, the host cannot gain abilities and loses all but its printed subroutines (Hush; engine/lostAbilities.ts). */
+  hostLosesAbilities?: boolean;
+  /** "When this program is uninstalled, remove it from the game" (Nanuq): uninstallRunnerCard sends it out of the game. */
+  removedWhenUninstalled?: boolean;
   /**
    * Triggers that are a delayed conditional ability this card created for a run it began (Alarm Clock: "The first
    * time you encounter a piece of ice during that run ..."): they fire during that run while the card is a run
@@ -200,7 +209,7 @@ export type TriggerEvent =
   | { type: 'agenda_stolen'; card: Card; serverId?: string }
   | { type: 'successful_run'; server: string }
   | { type: 'approach_server'; server: string }
-  | { type: 'run_ends'; server: string; successful: boolean; accessedCount: number; stoleAgenda: boolean }
+  | { type: 'run_ends'; server: string; successful: boolean; accessedCount: number; stoleAgenda: boolean; breachedServer: boolean }
   | { type: 'tags_taken'; count: number }
   | { type: 'tags_removed'; count: number }
   | { type: 'trashed_on_access'; card: Card }
@@ -209,6 +218,11 @@ export type TriggerEvent =
   | { type: 'encounter_ice'; ice: Card }
   | { type: 'breach_server'; server: string }
   | { type: 'card_accessed'; card: Card; where: AccessZone }
+  /**
+   * A player trashed an installed Corp card, not as part of an install (Yakov Erikovich Avdakov): where it was, and
+   * whether it was rezzed. The card itself also reacts (rules 9.1.8g).
+   */
+  | { type: 'corp_card_trashed'; card: Card; serverId: string; wasRezzed: boolean }
   /** The Runner trashed a Corp card (on access or by a card ability). */
   | { type: 'runner_trashed_corp_card'; card: Card; wasInstalled: boolean; wasRezzed: boolean }
   | { type: 'operation_played'; card: Card }
@@ -316,6 +330,12 @@ export type PaymentPurpose =
   | { kind: 'other' };
 
 export interface CardModifiers {
+  /** Identity: change to the score its side needs to win (Issuaq Adaptics: -1 per hosted power counter; rules 1.17.2). */
+  pointsToWin?(state: GameState, self: Card): number;
+  /** +allotted clicks for each of the controller's turns while active (Basilar Synthgland 2KVJ; rules 1.11.2). */
+  allottedClicks?: number;
+  /** Change to the Runner's maximum hand size while active, from a Corp card (Dr. Vientiane Keeling). */
+  runnerHandSize?(state: GameState, self: Card): number;
   /** +memory units while active (Runner hardware). */
   memory?: number;
   /** +maximum hand size for the controller while active (a function when it depends on the game: Hackerspace). */

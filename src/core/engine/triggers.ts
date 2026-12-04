@@ -4,17 +4,23 @@ import { cardDef } from '../cards';
 import { getCardScript, scriptedCardCodes } from '../scripts';
 import { TriggerEvent, TriggerHandlers, TriggerMatchers } from '../scripts/types';
 import { findCardAnywhere } from './helpers';
+import { abilitiesLost, hushedIce } from './lostAbilities';
 
 /**
  * Cards whose abilities are active: identities, rezzed Corp cards in
  * servers, agendas in the Corp's score area, and installed Runner cards.
  * (Agendas in the Runner's score area are inactive.)
  */
-export function activeCards(state: GameState, side?: SideCode): CardInstance[] {
+export function activeCards(state: GameState, side?: SideCode, withLost = false): CardInstance[] {
   const out: CardInstance[] = [];
-  eachActiveCard(state, side, c => {
-    out.push(c);
-  });
+  eachActiveCard(
+    state,
+    side,
+    c => {
+      out.push(c);
+    },
+    withLost
+  );
   return out;
 }
 
@@ -22,7 +28,10 @@ export function activeCards(state: GameState, side?: SideCode): CardInstance[] {
  * Visits the active cards in activeCards' order (Corp first) without building a list: the strength helpers
  * (ice.ts) ask on every board the AI prices, and the lists were a few percent of its time (planner speed 2026-11-12).
  */
-export function eachActiveCard(state: GameState, side: SideCode | undefined, visit: (card: CardInstance) => void): void {
+export function eachActiveCard(state: GameState, side: SideCode | undefined, see: (card: CardInstance) => void, withLost = false): void {
+  // Cards that lost all their abilities (Hush, Klevetnik; rules 9.1.9a) are left out unless `withLost`: what they do is ignored
+  const hushed = withLost ? null : hushedIce(state);
+  const visit = withLost ? see : (c: CardInstance) => void (abilitiesLost(state, c, hushed) || see(c));
   if (side !== 'runner') {
     visit(state.corp.identity);
     for (const server of Object.values(state.corp.servers)) {

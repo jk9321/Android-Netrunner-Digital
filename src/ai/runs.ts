@@ -157,6 +157,7 @@ const INSTALL = 1.5;
 // The Corp's own effects the rows price, by their text (the facts' corpSide). kept (R-125): a rez and an advancement counter priced as installs
 const INSTALLS = new Set(['you may install 1 card from hq or archives', 'you may install 1 piece of ice from hq or archives directly inward from this ice, ignoring all costs', 'you may install 1 card from hq', 'you may install 1 piece of ice from archives, ignoring all costs', 'you may rez 1 installed piece of ice, paying 2 credits less', 'you may place 1 advancement counter on an installed card you can advance']);
 const DRAWS = new Set(['draw 1 card', 'you may draw 1 card']);
+const DRAWS_2 = new Set(['you may draw 1 or 2 cards', 'you may draw 2 cards']);
 const SELECTIONS = new Set(['look at the top card of r&d', 'look at the top 4 cards of r&d and arrange them in any order', 'you may add 1 card from archives to the top or bottom of r&d', 'you may shuffle 1 card from hq or archives into r&d']);
 
 const SUB_ROWS: Record<string, SubRow> = {
@@ -222,7 +223,20 @@ const SUB_ROWS: Record<string, SubRow> = {
     blocks: (state, sel) => lethal(state, nOf(sel.facts, 'damage') as number),
   },
   tagUnlessPay3: { for: ['Give the Runner 1 tag unless they pay 3 credits.'], fits: f => tagUnless(f, 3), price: state => creditCost(state, 3), blocks: never }, // Lamplighter: the payment even below 3 credits, never the tag (kept: tracker I71)
-  losesCredits: { for: ['The Runner loses 3 credits.', 'The Runner loses 2 credits.', 'The Runner loses 2 [credit].', 'The Runner loses 1 [credit].', 'The Runner loses 3 [credit].'], fits: f => plain(f, 'runnerLosesCredits'), price: (state, sel) => creditCost(state, Math.min(nOf(sel.facts, 'runnerLosesCredits') as number, state.runner.credits)), blocks: never },
+  losesCredits: { for: ['The Runner loses 3 credits.', 'The Runner loses 2 credits.', 'The Runner loses 2 [credit].', 'The Runner loses 1 [credit].', 'The Runner loses 3 [credit].'], fits: f => plain(f, 'runnerLosesCredits') && !first(f, 'runnerLosesCredits').per, price: (state, sel) => creditCost(state, Math.min(nOf(sel.facts, 'runnerLosesCredits') as number, state.runner.credits)), blocks: never },
+  // Pulse: n for each rezzed harmonic ice, its host at least (it is rezzed when the subroutine resolves)
+  losesPerHarmonic: {
+    for: ['The Runner loses 1 [credit] for each rezzed piece of harmonic ice.'],
+    fits: f => plain(f, 'runnerLosesCredits') && first(f, 'runnerLosesCredits').per === 'rezzedHarmonic',
+    price: (state, sel) => creditCost(state, Math.min(nOf(sel.facts, 'runnerLosesCredits') as number * Math.max(1, rezzedOfSubtype(state, 'harmonic')), state.runner.credits)),
+    blocks: never,
+  },
+  // Anvil: the Corp's credit (gain1's 0.3) and the Runner's
+  gainLoses: { for: ['Gain 1 [credit]. The Runner loses 1 [credit].'], fits: f => plain(f, 'corpGainsCredits', 'runnerLosesCredits') && numeric(nOf(f, 'corpGainsCredits')) && !first(f, 'runnerLosesCredits').per, price: (state, sel) => 0.3 * (nOf(sel.facts, 'corpGainsCredits') as number) + creditCost(state, Math.min(nOf(sel.facts, 'runnerLosesCredits') as number, state.runner.credits)), blocks: never },
+  // Pulse: a click on the Runner's own turn while it has one (another turn's run is priced as if it has one), else the end
+  endRunUnlessClick: { for: ['End the run unless the Runner spends [click].'], fits: f => f.unless?.clicks !== undefined && !f.when && plain({ does: f.does }, 'endRun'), price: (state, sel) => (clickShort(state, sel) ? BLOCK : clickRate() * sel.facts.unless!.clicks!), blocks: (state, sel) => clickShort(state, sel) },
+  // Anvil: the Runner's choice, its cheapest card (trashedCardCost's measure), nothing with an empty rig
+  ownTrash: { for: ['The Runner trashes 1 of their installed cards.'], fits: f => plain(f, 'runnerTrashesInstalled'), price: state => cheapestRigCard(state), blocks: never },
   // Ballista, Biawak: the Corp's choice (kept: priced on the programs count whatever the card trashes, tracker R-128)
   orEndRun: { for: ['Trash 1 installed program or end the run.', 'Trash 1 installed resource or end the run.'], fits: f => !!f.orEndRun && !f.when && !f.unless && f.does.length === 1 && f.does[0].kind === 'trashInstalled', price: state => (state.runner.rig.programs.length > 0 ? 5 : BLOCK), blocks: state => state.runner.rig.programs.length === 0 },
   // Diviner: half the time it ends the run (kept: its damage not priced, tracker R-10g)
@@ -258,9 +272,20 @@ const SUB_ROWS: Record<string, SubRow> = {
     price: (state, sel) => (state.runner.rig[TRASH_ZONE[first(sel.facts, 'trashInstalled').what]!].length > 0 ? trashedCardCost(state) : INSTALL),
     blocks: never,
   },
+  draw2: { for: ['You may draw 1 or 2 cards.', 'You may draw 2 cards.'], fits: f => corpSide(f, DRAWS_2), price: () => 0.8, blocks: never }, // Vampyronassa, Unsmiling Tsarevna: two of draw's cards, rough (new-set rule)
   draw: { for: ['Draw 1 card. You may add 1 card from HQ to the top of R&D.', 'You may draw 1 card.', 'You may draw 1 card. You may install 1 piece of ice from HQ protecting another server, ignoring all costs.'], fits: f => corpSide(f, DRAWS), price: () => 0.5, blocks: never }, // Empiricist: helps the Corp a little
   install: { for: ['You may install 1 card from HQ or Archives.', 'You may install 1 piece of ice from HQ or Archives directly inward from this ice, ignoring all costs.', 'You may install 1 card from HQ.', 'You may install 1 piece of ice from Archives, ignoring all costs.', 'You may rez 1 installed piece of ice, paying 2 credits less.', 'You may place 1 advancement counter on an installed card you can advance.'], fits: f => corpSide(f, INSTALLS), price: () => INSTALL, blocks: never },
 };
+/** Rezzed Corp ice with this printed subtype on the board (a keyword, as hold.ts reads an anyIce grant's: not iceSubtypes' three). */
+const rezzedOfSubtype = (state: GameState, subtype: string) =>
+  Object.values(state.corp.servers).flatMap(s => s.ice).filter(ice => ice.isRezzed && (cardDef(ice).keywords ?? '').toLowerCase().split(/\s*-\s*/).includes(subtype)).length;
+/** Fewer clicks than the nested cost asks, on the Runner's own turn. */
+const clickShort = (state: GameState, sel: SubSelection) => state.activePlayer === 'runner' && state.runner.clicks < sel.facts.unless!.clicks!;
+/** The Runner's cheapest installed card (rigCardTrashCost; trashedCardCost takes the dearest), 0 with an empty rig. */
+function cheapestRigCard(state: GameState): number {
+  const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
+  return rig.length === 0 ? 0 : Math.min(...rig.map(rigCardTrashCost));
+}
 const threatOver = (state: GameState, sel: SubSelection) => Math.max(state.corp.score, state.runner.score) >= condOf<'threatAtLeast'>(sel).n;
 
 /** The row of these facts (the first that fits: the test holds every pool label to exactly one), with a nested cost's own. */
@@ -332,7 +357,8 @@ export type SubCondition =
 
 export type SubEffect =
   | { kind: 'endRun'; if?: SubCondition }
-  | { kind: 'runnerLosesCredits'; n: number }
+  /** per: n for each rezzed ice of that subtype (Pulse; the walk loses n, its host only: a declared approximation). */
+  | { kind: 'runnerLosesCredits'; n: number; per?: 'rezzedHarmonic' }
   | { kind: 'runnerLosesClicks'; n: number }
   /** n: a number, or 'runnerTags' (Vicsek's X). */
   | { kind: 'tags'; n: number | 'runnerTags' }
@@ -351,6 +377,8 @@ export type SubEffect =
   | { kind: 'borrow'; subtype: 'barrier' | 'code gate' | 'sentry' }
   /** What only the Corp's own cards feel (installs, draws, card selection, counters on the ice): nothing the walk reads. */
   | { kind: 'corpSide'; text: string }
+  /** Anvil: the Runner trashes 1 of its installed cards, its own choice (the walk does not carry it: priced as a label). */
+  | { kind: 'runnerTrashesInstalled' }
   | { kind: 'unknown'; text: string };
 
 export interface SubFacts {
@@ -359,7 +387,7 @@ export interface SubFacts {
   /** What it does, in printed order. */
   does: SubEffect[];
   /** A nested cost the Runner may pay instead of `does` (1.16.11b: "... unless the Runner pays 3 [credit]"). */
-  unless?: { credits?: number; netDamage?: number; jackOut?: true; trashInstalled?: true };
+  unless?: { credits?: number; netDamage?: number; jackOut?: true; trashInstalled?: true; clicks?: number };
   /** "X or end the run": the Corp chooses between `does` and ending the run (the walk takes the end). */
   orEndRun?: true;
 }
@@ -397,6 +425,8 @@ function clauseEffects(c: string): SubEffect[] {
   }
   if ((m = c.match(/^give the runner (\d+) tags?$/))) return [{ kind: 'tags', n: Number(m[1]) }];
   if ((m = c.match(/^the runner loses (\d+) (?:credits?|\[credit\])$/))) return [{ kind: 'runnerLosesCredits', n: Number(m[1]) }];
+  if ((m = c.match(/^the runner loses (\d+) \[credit\] for each rezzed piece of harmonic ice$/))) return [{ kind: 'runnerLosesCredits', n: Number(m[1]), per: 'rezzedHarmonic' }];
+  if (c === 'the runner trashes 1 of their installed cards') return [{ kind: 'runnerTrashesInstalled' }];
   if (c === 'the runner loses [click]') return [{ kind: 'runnerLosesClicks', n: 1 }];
   if (c === 'gain 1 [credit] for each tag the runner has') return [{ kind: 'corpGainsCredits', n: 'perRunnerTag' }];
   if ((m = c.match(/^gain (\d+) (?:credits?|\[credit\])$/))) return [{ kind: 'corpGainsCredits', n: Number(m[1]) }];
@@ -454,6 +484,12 @@ export function subroutineFacts(label: string): SubFacts {
       facts.unless = { trashInstalled: true };
       continue;
     }
+    // Pulse: "End the run unless the Runner spends [click]."
+    if ((m = c.match(/^(.*?) unless the runner spends \[click\]$/))) {
+      facts.does.push(...clauseEffects(m[1]));
+      facts.unless = { clicks: 1 };
+      continue;
+    }
     if ((m = c.match(/^(.*?) unless the runner jacks out$/))) {
       facts.does.push(...clauseEffects(m[1]));
       facts.unless = { jackOut: true };
@@ -496,11 +532,14 @@ export function tagCost(state: GameState): number {
   return tagTaken(s, home); // both priced as given (plan.tagTrashNow)
 }
 
+/** One installed Runner card trashed by a subroutine: its install cost and the time to replace it, at most 8 (read by trashedCardCost and cheapestRigCard). */
+const rigCardTrashCost = (card: CardInstance): number => Math.min(8, (cardDef(card).cost ?? 0) + clickRate() + 1);
+
 /** An installed card the Corp gets to trash: about the Runner's best, a breaker at its install cost and the time to replace it. */
 export function trashedCardCost(state: GameState): number {
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
   if (rig.length === 0) return 0;
-  return Math.min(8, Math.max(...rig.map(c => (cardDef(c).cost ?? 0) + clickRate() + 1)));
+  return Math.max(...rig.map(rigCardTrashCost));
 }
 
 export interface BreakPlan {
@@ -694,6 +733,10 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
     return plans;
   }
   if (!script || (script.breaks !== 'any' && !types.includes(script.breaks))) return plans;
+  // A breaker whose breaks are a card ability, not its breaker entry (Matryoshka: "X credits, turn 1 hosted copy
+  // facedown: Break X subroutines", breakMax 0): no plan here until its entry states the ability (a ceil over 0 made
+  // every plan NaN)
+  if (script.breakMax <= 0) return plans;
   if (!canBreakSubroutinesWith(ice, breaker)) return plans; // Semak-samun: fracters only
   if (script.canInterface?.(state, breaker, ice)) return plans; // Slap Vandal, Living Mural, Umbrella
   // Slap Vandal: "Interface -> 1 credit: Break 1 subroutine on host ice. Use this ability only once per encounter." One

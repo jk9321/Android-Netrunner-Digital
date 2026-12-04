@@ -81,6 +81,8 @@ export interface CardView {
   chosenSubtypes?: string[];
   cannotScoreTurn?: string;
   holdCredits?: boolean;
+  /** Klevetnik: this card has no abilities through the Corp turn of this number (rules 9.1.9; an open choice). */
+  losesAbilitiesThroughCorpTurn?: number;
 }
 
 /** A hand: the owner gets every card; the opponent gets the count and the names they know (rules 4.3.2, 4.3.4). */
@@ -264,6 +266,7 @@ export interface GameView {
   runsThisTurn: { server: string; successful: boolean }[];
   runnerLastTurnRuns: { server: string; successful: boolean }[];
   runnerLastTurnStoleOrTrashed?: boolean;
+  runnerLastTurnStole?: boolean;
   turnFlags: Record<string, number>;
   removedFromGame: CardView[];
   turnStep?: TurnStep | null;
@@ -298,6 +301,7 @@ export const GAME_STATE_FIELDS = {
   runsThisTurn: 'public',
   runnerLastTurnRuns: 'public',
   runnerLastTurnStoleOrTrashed: 'public',
+  runnerLastTurnStole: 'public',
   bareAssets: 'dropped', // the AI's read of the Runner; no client needs it
   whenSettled: 'dropped', // engine bookkeeping for "when you finish" triggers
   turnFlags: 'redacted', // keys naming a card the viewer can't see are left out, the rest remapped
@@ -399,6 +403,7 @@ export const CARD_FIELDS = {
   scoredTurn: 'own',
   chosenSubtypes: 'own',
   cannotScoreTurn: 'own',
+  losesAbilitiesThroughCorpTurn: 'public', // Klevetnik's choice is made openly (rules 9.1.9)
   holdCredits: 'own', // owner only, not "with the face": the viewer's own active cards (chunk 2i, rules 10.2.2a-b)
 } as const satisfies Record<keyof CardInstance, Vis>;
 
@@ -594,7 +599,7 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
 
   // The viewer's own active cards, worked out once on first use: only their credit holds are shown (chunk 2i)
   let ownActive: Set<string> | null = null;
-  const ownsActive = (id: string) => (ownActive ??= new Set(activeCards(state, side).map(c => c.instanceId))).has(id);
+  const ownsActive = (id: string) => (ownActive ??= new Set(activeCards(state, side, true).map(c => c.instanceId))).has(id);
 
   // Hosted-id fixups run once every card has its id
   const fixups: (() => void)[] = [];
@@ -611,6 +616,7 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
       ...(c.faceUp && { faceUp: true }),
       ...(c.installedTurn !== undefined && { installedTurn: c.installedTurn }),
       ...(c.runnerKnows && { runnerKnows: true }),
+      ...(c.losesAbilitiesThroughCorpTurn !== undefined && { losesAbilitiesThroughCorpTurn: c.losesAbilitiesThroughCorpTurn }),
     };
     if (face) {
       faced.add(c.instanceId);
@@ -804,6 +810,7 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
     runsThisTurn: state.runsThisTurn.map(x => ({ ...x })),
     runnerLastTurnRuns: state.runnerLastTurnRuns.map(x => ({ ...x })),
     ...(state.runnerLastTurnStoleOrTrashed !== undefined && { runnerLastTurnStoleOrTrashed: state.runnerLastTurnStoleOrTrashed }),
+    ...(state.runnerLastTurnStole !== undefined && { runnerLastTurnStole: state.runnerLastTurnStole }),
     turnFlags: flagKeys(state.turnFlags),
     removedFromGame: removed,
     ...(state.turnStep !== undefined && { turnStep: state.turnStep && { ...state.turnStep } }),

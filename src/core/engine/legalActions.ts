@@ -3,15 +3,16 @@ import { GameAction } from '../types/actions';
 import { GameState } from '../types/state';
 import { isLegalAction } from './gameEngine';
 import { activePrompt } from './prompts';
-import { breakerScript, encounteredIce, iceScript } from './ice';
+import { breakerScript, encounteredIce } from './ice';
 import { abilitySources, abilityUsableFrom } from './actions/ability';
 import { ANY_DISCOUNT, canInstallFaceUp, combinationsOf, makeRoomSets, playableHostZones } from './actions/install';
 import { findCardAnywhere, offeredCandidates } from './helpers';
-import { optionPayable } from './cardEffects';
+import { advancementRequirement, optionPayable } from './cardEffects';
 import { CardInstance } from '../types/card';
 import { runBlocked } from './actions/run';
 import { getCardScript } from '../scripts';
 import { cardDef } from '../cards';
+import { activeIceScript } from './lostAbilities';
 import { isAdvanceable } from './helpers';
 import { currentStep, isActionStep, priorityHolder } from './priority';
 
@@ -118,7 +119,7 @@ function candidateActions(state: GameState, side: SideCode): GameAction[] {
       for (const server of servers) {
         for (const card of server.root) {
           const def = cardDef(card);
-          if (def.type_code !== 'agenda' || card.advancementCounters < (def.advancement_cost ?? 0)) continue;
+          if (def.type_code !== 'agenda' || card.advancementCounters < advancementRequirement(state, card)) continue;
           candidates.push({ type: 'SCORE_AGENDA', player: 'corp', cardInstanceId: card.instanceId });
         }
       }
@@ -188,7 +189,7 @@ function breakCandidates(state: GameState): GameAction[] {
   }
   // Ice whose own ability breaks several subroutines at once (Ansel 2.0)
   const ice = encounteredIce(state);
-  const clickBreak = ice ? iceScript(ice)?.clickBreak : undefined;
+  const clickBreak = ice ? activeIceScript(state, ice)?.clickBreak : undefined;
   for (let k = 2; k <= (clickBreak?.max ?? 1); k++) {
     for (const subroutineIndices of combinations(unbroken, k)) {
       actions.push({ type: 'BIOROID_BREAK', player: 'runner', subroutineIndex: subroutineIndices[0], subroutineIndices });

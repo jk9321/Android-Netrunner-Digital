@@ -59,7 +59,7 @@ describe('UI boundary: only the table runs the engine', () => {
     // Adding a name: check it reads only what the view carries, then list it.
     const ALLOWED_CORE = [
       'DEFAULT_FORMAT', 'FORMATS', 'HIDDEN_CORP',
-      'actingSide', 'activePrompt', 'availableCredits', 'boostCostOf', 'breakerScript', 'breakerStrength', 'cardDef', 'counters',
+      'actingSide', 'activePrompt', 'advancementRequirement', 'availableCredits', 'boostCostOf', 'breakerScript', 'breakerStrength', 'cardDef', 'counters',
       'creditSources', 'describeFormatStatuses', 'effectTrashableFirst', 'encounteredIce', 'findCardAnywhere', 'formatStatuses',
       'getCardDefinition', 'getCardScript', 'getFormat', 'iceScript', 'iceStrength', 'iceSubroutines', 'iceSubtypes', 'influenceCost',
       'installedIce', 'installedIcebreakers', 'isBanned', 'isHidden', 'isInCardPool', 'knownInHand', 'knownInRd', 'locateCorpCard', 'openInstalled',

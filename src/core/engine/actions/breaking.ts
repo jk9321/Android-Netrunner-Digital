@@ -9,14 +9,15 @@ import { pushPrompt } from '../prompts';
 /** The step of the engine's "trash a card from your grip to boost" prompt (Audrey v2); the breaker's script answers it with answerBoostDiscard(). */
 export const BOOST_DISCARD_STEP = 'boost-discard';
 import { illegal, noteTrashedFromHand } from '../helpers';
+import { activeIceScript, iceHushed } from '../lostAbilities';
 import {
   addBreakerStrength,
   boostCostOf,
   breakerScript,
   breakerStrength,
-  canBreakSubroutinesWith,
+  breakBlocker,
   encounteredIce,
-  iceScript,
+
   iceStrength,
   iceSubtypes,
   isBioroid,
@@ -48,7 +49,8 @@ export function breakSubroutine(state: GameState, action: BreakSubroutineAction)
   if (script.breaks !== 'any' && !iceSubtypes(ice, state).includes(script.breaks)) {
     illegal(`${name} can only interface with ${script.breaks} ice`);
   }
-  if (!canBreakSubroutinesWith(ice, breaker)) illegal(`Only a fracter can break ${cardDef(ice).title}`);
+  const blocked = breakBlocker(state, ice, breaker);
+  if (blocked) illegal(blocked);
   const cannot = script.canInterface?.(state, breaker, ice);
   if (cannot) illegal(cannot);
   if (breakerStrength(state, breaker) < iceStrength(state, ice)) {
@@ -65,7 +67,7 @@ export function breakSubroutine(state: GameState, action: BreakSubroutineAction)
     if (encounter.broken[i]) illegal('Subroutine already broken');
   }
 
-  const restricted = iceScript(ice)?.breakRestriction?.(state, ice, breaker, indices);
+  const restricted = activeIceScript(state, ice)?.breakRestriction?.(state, ice, breaker, indices);
   if (restricted) illegal(restricted);
 
   if (script.breakCounter) {
@@ -118,9 +120,10 @@ export function boostBreaker(state: GameState, action: BoostBreakerAction): void
  */
 export function bioroidBreak(state: GameState, action: BioroidBreakAction): void {
   const { encounter, ice } = breakWindow(state, action.player);
-  const script = iceScript(ice);
+  const script = activeIceScript(state, ice);
   const credits = script?.runnerBreakCost;
-  if (credits === undefined && !isBioroid(ice)) illegal('This ice has no ability to break its subroutines');
+  // A bioroid's "[Lose click]: Break 1 subroutine" is its ability too: gone while it has lost its abilities (Hush)
+  if (credits === undefined && (!isBioroid(ice) || iceHushed(state, ice))) illegal('This ice has no ability to break its subroutines');
   // "[Lose click]: Break 1 subroutine", or the ice's own version (Ansel 2.0: lose 2 clicks, break up to 2)
   const clickBreak = script?.clickBreak ?? { clicks: 1, max: 1 };
   const indices = action.subroutineIndices ?? [action.subroutineIndex];

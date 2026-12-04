@@ -23,7 +23,7 @@ export const RunFlag = {
   stoleAgenda: 'stole_agenda',
   /** Number. Added to the rez cost of each piece of ice during this run (Tread Lightly). */
   iceRezCostIncrease: 'ice_rez_cost_increase',
-  /** Switch. A subroutine has resolved during this run (Ryō "Phoenix" Ōno). */
+  /** Number. Subroutines resolved during this run, 0 when none (Ryō "Phoenix" Ōno, Take a Dive: any; Raindrops Cut Stone: how many). */
   subroutineResolved: 'subroutine_resolved',
   /** Switch. The first time the Corp would end this run, it must trash cards from HQ or the run goes on (Shred). */
   shredArmed: 'shred_armed',
@@ -37,12 +37,23 @@ export const RunFlag = {
   notDeclaredSuccessful: 'not_declared_successful',
   /** Switch. At Archives, the Runner may pay 1 stealth credit to approach HQ or R&D instead (Baker). */
   bakerRedirect: 'baker_redirect',
+  /** Prefix, one switch per card: that card's abilities cannot break subroutines for the rest of the run (Hafrún). Key: cannotBreakKey(). */
+  cannotBreakPrefix: 'cannot_break:',
+  /** Prefix, one switch per ice: during each encounter with it this run, at most 1 of its printed subroutines can be broken (Unsmiling Tsarevna). */
+  breakOnePrintedPrefix: 'break_one_printed:',
 } as const;
+
+/** The run flag that stops one card's abilities breaking subroutines for the rest of the run (Hafrún). */
+export const cannotBreakKey = (instanceId: string) => `${RunFlag.cannotBreakPrefix}${instanceId}`;
 
 /** Keys of EncounterState.flags kept by the engine and the cards. All end with the encounter. */
 export const EncounterFlag = {
   /** Switch. Subroutines on this ice cannot end the run this encounter (Banner). */
   cannotEndRun: 'cannot_end_run',
+  /** Switch. The Runner cannot break this ice's printed subroutines this encounter (Anvil). */
+  printedUnbreakable: 'printed_unbreakable',
+  /** Switch. Each subroutine the Corp would resolve this encounter resolves as "Do 1 net damage." instead (Tsakhia "Bankhar" Gantulga). */
+  subroutinesAsNetDamage: 'subroutines_as_net_damage',
 } as const;
 
 /** A run flag of the given run (also one that has ended: runEnd reads the run after activeRun is cleared). */

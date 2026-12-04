@@ -5,6 +5,7 @@ import type { ChoiceOption } from '../types/prompts';
 import { cardDef } from '../cards';
 import { getCardScript } from '../scripts';
 import { CounterType, PaymentPurpose } from '../scripts/types';
+import { nextInt } from '../rng';
 import { addLog } from './log';
 import { beforeCorpCardUninstalled, drawCards, findCardAnywhere, findInstalledCorpCard, removeCard, trashInstalledCorpCard } from './helpers';
 import { activeCards, fireTrigger, resumeTrigger } from './triggers';
@@ -57,6 +58,7 @@ export const TurnFlag = {
 
 export { RunFlag, runFlag, runFlagOf, bumpRunFlag, withoutRunFlag, EncounterFlag, encounterFlag } from './flags';
 import { bumpRunFlag, RunFlag, runFlagOf } from './flags';
+import { iceHushed } from './lostAbilities';
 
 // --- Events fired once settled ---------------------------------------------------------
 
@@ -108,9 +110,19 @@ export function counters(card: CardInstance, type: CounterType): number {
   return card.tokens[type] ?? 0;
 }
 
+/**
+ * An agenda's advancement requirement now (rules 1.17.3a, 2.4): its printed one plus its own modifier
+ * (CardScript.advancementRequirement, active even while inactive, rules 9.1.8e), never below 0.
+ */
+export function advancementRequirement(state: GameState, card: CardInstance): number {
+  const printed = cardDef(card).advancement_cost ?? 0;
+  const change = getCardScript(card.cardCode)?.advancementRequirement?.(state, card) ?? 0;
+  return Math.max(0, printed + change);
+}
+
 /** "Dividends N": when scored, N agenda counters for each advancement counter beyond the requirement. */
 export function placeDividends(state: GameState, agenda: CardInstance, perExcess: number, advanced = agenda.advancementCounters): void {
-  const excess = advanced - (cardDef(agenda).advancement_cost ?? 0);
+  const excess = advanced - advancementRequirement(state, agenda); // the requirement now (rules 10.13.2)
   if (excess <= 0) return;
   addCounters(agenda, 'agenda', excess * perExcess);
   addLog(state, 'corp', `${cardDef(agenda).title}: dividends, ${excess * perExcess} agenda counter(s).`);
@@ -452,7 +464,7 @@ function payByPlan(state: GameState, side: SideCode, amount: number, purpose: Pa
  * the payment among the allowed locations. Holding only changes the order, never what can be paid.
  */
 export function setCreditHold(state: GameState, action: { player: SideCode; cardInstanceId: string; hold: boolean }): void {
-  const card = activeCards(state, action.player).find(c => c.instanceId === action.cardInstanceId);
+  const card = activeCards(state, action.player, true).find(c => c.instanceId === action.cardInstanceId);
   if (!card) throw new IllegalActionError('Not one of your active cards.');
   if (action.hold) card.holdCredits = true;
   else delete card.holdCredits;
@@ -522,7 +534,8 @@ export function rezCost(state: GameState, card: CardInstance): number {
   let cost = def.cost || 0;
   if (def.type_code === 'ice') cost += runFlagOf(state.activeRun, RunFlag.iceRezCostIncrease);
   for (const c of activeCards(state)) cost += getCardScript(c.cardCode)?.modifiers?.rezCost?.(state, c, card) ?? 0;
-  cost += getCardScript(card.cardCode)?.ownRezCostModifier?.(state, card) ?? 0;
+  // Active while unrezzed (9.1.8d), but not once Hush took it away (9.1.9a)
+  if (!iceHushed(state, card)) cost += getCardScript(card.cardCode)?.ownRezCostModifier?.(state, card) ?? 0;
   return Math.max(0, cost);
 }
 
@@ -614,7 +627,10 @@ export function maxHandSize(state: GameState, side: SideCode): number {
     const mod = getCardScript(c.cardCode)?.modifiers?.handSize ?? 0;
     return n + (typeof mod === 'function' ? mod(state, c) : mod);
   }, 0);
-  return BASE_HAND_SIZE + bonus - (side === 'runner' ? state.runner.coreDamage : 0);
+  if (side === 'corp') return BASE_HAND_SIZE + bonus;
+  // Corp cards that change the Runner's hand size (Dr. Vientiane Keeling)
+  const corpChange = activeCards(state, 'corp').reduce((n, c) => n + (getCardScript(c.cardCode)?.modifiers?.runnerHandSize?.(state, c) ?? 0), 0);
+  return BASE_HAND_SIZE + bonus + corpChange - state.runner.coreDamage;
 }
 
 /** The Runner's memory units: 4 plus hardware bonuses. */
@@ -645,7 +661,9 @@ export function installedIce(state: GameState): CardInstance[] {
 export function trashInstalledCard(state: GameState, card: CardInstance): void {
   const corp = findInstalledCorpCard(state, card.instanceId);
   if (corp) {
+    const wasRezzed = card.isRezzed;
     trashInstalledCorpCard(state, corp.server, card);
+    if (!state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId: corp.server.id, wasRezzed }, [card]);
   } else {
     trashInstalledRunnerCard(state, card);
   }
@@ -694,7 +712,7 @@ export function drawForEffect(state: GameState, side: SideCode, count: number, s
 export function enforceInstallLimits(state: GameState, newCard: CardInstance): void {
   const def = cardDef(newCard);
   const isConsole = (c: CardInstance) => /\bconsole\b/i.test(cardDef(c).keywords ?? '');
-  const others = activeCards(state, def.side_code).filter(c => c.instanceId !== newCard.instanceId);
+  const others = activeCards(state, def.side_code, true).filter(c => c.instanceId !== newCard.instanceId); // uniqueness is not an ability
   for (const old of others) {
     const sameUnique = def.uniqueness && cardDef(old).title === def.title;
     const twoConsoles = def.type_code === 'hardware' && isConsole(newCard) && isConsole(old);
@@ -753,3 +771,41 @@ export function forfeitable(state: GameState): CardInstance[] {
   return state.corp.scoreArea.filter(c => cardDef(c).side_code === 'corp');
 }
 
+
+// --- Mark and charge (rules 10.11, 10.10) -------------------------------------------------------
+
+const MARK_PREFIX = 'mark:';
+const CENTRALS = ['hq', 'rd', 'archives'] as const;
+
+/** The server designated as the mark this turn (rules 10.11.1), or null. Kept as a turn flag, so it ends with the turn (10.11.4). */
+export function currentMark(state: GameState): string | null {
+  for (const key of Object.keys(state.turnFlags)) if (key.startsWith(MARK_PREFIX)) return key.slice(MARK_PREFIX.length);
+  return null;
+}
+
+/**
+ * "Identify your mark" (rules 10.11.2-3): with no mark, a random central server becomes the mark for the rest of the
+ * turn; with one already, nothing happens. Returns the mark.
+ */
+export function identifyMark(state: GameState, sourceTitle: string): string {
+  const existing = currentMark(state);
+  if (existing) return existing;
+  const mark = CENTRALS[nextInt(state.rng, CENTRALS.length)];
+  state.turnFlags[MARK_PREFIX + mark] = 1;
+  addLog(state, 'runner', `${sourceTitle}: the Runner's mark this turn is ${mark === 'hq' ? 'HQ' : mark === 'rd' ? 'R&D' : 'Archives'}.`);
+  return mark;
+}
+
+/** The Runner's installed cards that can be charged: those with at least 1 hosted power counter (rules 10.10.1-2). */
+export function chargeableCards(state: GameState): CardInstance[] {
+  const { programs, hardware, resources } = state.runner.rig;
+  return [...programs, ...hardware, ...resources].filter(c => counters(c, 'power') > 0);
+}
+
+/** Charges a card: 1 more power counter, only if it already has one (rules 10.10.1, 10.10.3). */
+export function charge(state: GameState, card: CardInstance, sourceTitle: string): boolean {
+  if (counters(card, 'power') === 0) return false;
+  addCounters(card, 'power', 1);
+  addLog(state, 'runner', `${sourceTitle}: Runner charged ${cardDef(card).title}.`);
+  return true;
+}

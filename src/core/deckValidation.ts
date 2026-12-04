@@ -77,6 +77,13 @@ export function validateDeck(deck: DeckSpec): string[] {
     if (def.side_code !== identity.side_code) problems.push(`${def.title} is a ${def.side_code} card`);
   }
   problems.push(...copyLimitProblems(defs));
+  // "Your deck cannot include more than 1 copy of any card" (Nova Initiumia, Ampère; by name, rule 1.4.7)
+  const identityText = identity.stripped_text ?? identity.text ?? '';
+  if (/cannot include more than 1 copy of any card/i.test(identityText)) {
+    const counts = new Map<string, number>();
+    for (const d of defs) counts.set(d.title, (counts.get(d.title) ?? 0) + 1);
+    for (const [title, n] of counts) if (n > 1) problems.push(`${n} copies of ${title} (${identity.title} allows 1)`);
+  }
 
   if (identity.influence_limit != null) {
     const influence = defs.reduce((n, d) => n + influenceCost(identity, d), 0);
@@ -85,10 +92,21 @@ export function validateDeck(deck: DeckSpec): string[] {
 
   if (identity.side_code === 'corp') {
     const agendas = defs.filter(d => d.type_code === 'agenda');
+    // "Your deck may include up to 2 different agenda cards from each Corp faction" (Ampère)
+    const twoPerFaction = /up to 2 different agenda cards from each Corp faction/i.test(identityText);
+    const perFaction = new Map<string, Set<string>>();
     for (const d of new Map(agendas.map(a => [a.code, a])).values()) {
-      if (d.faction_code !== identity.faction_code && !d.faction_code.startsWith('neutral')) {
+      if (d.faction_code === identity.faction_code || d.faction_code.startsWith('neutral')) continue;
+      if (!twoPerFaction) {
         problems.push(`${d.title} is an out-of-faction agenda`);
+        continue;
       }
+      const titles = perFaction.get(d.faction_code) ?? new Set<string>();
+      titles.add(d.title);
+      perFaction.set(d.faction_code, titles);
+    }
+    for (const [faction, titles] of perFaction) {
+      if (titles.size > 2) problems.push(`${titles.size} different ${faction} agendas (${identity.title} allows 2 per faction)`);
     }
     const points = agendas.reduce((n, d) => n + (d.agenda_points ?? 0), 0);
     const [min, max] = requiredAgendaPoints(defs.length);

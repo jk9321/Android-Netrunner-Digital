@@ -452,6 +452,8 @@ export interface GameState {
   runnerLastTurnRuns: { server: string; successful: boolean }[];
   /** The Runner stole or trashed a Corp card during their most recent turn (Oppo Research, Active Policing, Bring Them Home). */
   runnerLastTurnStoleOrTrashed?: boolean;
+  /** The Runner stole an agenda during their most recent turn (Distributed Tracing). */
+  runnerLastTurnStole?: boolean;
   /**
    * Corp assets left in a remote with no ice over a Runner turn (counted as each Runner turn begins), and how many of
    * them the Runner trashed on access: the AI reads how this Runner treats unprotected assets (bug report #16).

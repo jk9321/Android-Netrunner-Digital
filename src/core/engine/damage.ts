@@ -116,6 +116,8 @@ export function trashInstalledRunnerCard(state: GameState, card: CardInstance): 
  */
 export function uninstallRunnerCard(state: GameState, card: CardInstance, to: 'heap' | 'grip' | 'stackTop' | 'stack' | 'removed'): void {
   const { rig } = state.runner;
+  // "When this program is uninstalled, remove it from the game" (Nanuq): wherever it was going
+  if (getCardScript(card.cardCode)?.removedWhenUninstalled) to = 'removed';
   if (removeCard(rig.programs, card)) {
     state.runner.memoryUnitsUsed -= cardDef(card).memory_cost || 0;
   } else {
@@ -127,6 +129,8 @@ export function uninstallRunnerCard(state: GameState, card: CardInstance, to: 'h
     card.hostedOnId = undefined;
   }
   card.tokens = {};
+  // It leaves play, so a lasting effect on it ends (rules 1.12.1-2: a new object; Klevetnik)
+  delete card.losesAbilitiesThroughCorpTurn;
   if (to === 'heap') state.runner.heap.push(card);
   else if (to === 'grip') state.runner.grip.push(card);
   else if (to === 'stackTop') state.runner.stack.unshift(card);

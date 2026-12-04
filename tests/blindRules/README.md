@@ -18,6 +18,20 @@ Vertigo, Let Them Dream, Word on the Street, Myōshu, Reverb, Vicsek.
 Liberation: Fujii Asset Retrieval, Hammer, Wage Workers, Daniela Jorge Inácio,
 Salvo Testing, Sacrifice Zone Expansion, Capacitor, Phoneutria.
 
+Parhelion (2026-12-02, `parhelion.test.ts`, 78 tests on branch set-parhelion
+5350a72, all matched the engine on the first triage): Ontological Dependence,
+Freedom of Information, Regulatory Capture, Djupstad Grid, Thule Subsea,
+Nightmare Archive, Mr. Hendrik, Issuaq Adaptics, Hybrid Release, Kimberlite
+Field, Hypoxia, Distributed Tracing, End of the Line, Shipment from
+Vladisibirsk, Hostile Architecture, Yakov Erikovich Avdakov, Superdeep
+Borehole, Dr. Vientiane Keeling, Reaper Function, Bloop, Pulse, Hafrún,
+Klevetnik, Unsmiling Tsarevna, Anvil, Finality, Raindrops Cut Stone, Time Bomb,
+Zenit Chip, WAKE Implant, Hippocampic Mechanocytes, Basilar Synthgland,
+Tremolo, K2CP Turbine, Nanuq, Reprise, Poison Vial, Tsakhia, Hush; plus
+interactions (Nightmare Archive "as an agenda" is not a steal for Thule, Nanuq
+and Distributed Tracing; Shipment counters are not advancing for Issuaq; Anvil
+trashing Hostile Architecture or a card under Yakov).
+
 `it.fails` marks a test that pins a known engine bug: it passes while the bug
 is there. When the bug is fixed the test fails; change `it.fails` back to `it`.
 Known bugs: none open. Fixed 2026-11-08 (main 61abd52): Urtica Cipher did its

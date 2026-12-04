@@ -125,6 +125,7 @@ function lets(state: GameState, d: Did): boolean {
     if (u?.netDamage !== undefined && d.grip) return false;
     if (u?.trashInstalled && d.gone.length) return false;
     if (u?.jackOut && d.jacked) return false;
+    if (u?.clicks !== undefined && d.clicks) return false;
     // Facts with no alternative: the walk saw none, so none is taken
     return u ? true : !d.paid && !d.jacked && !d.gone.length;
   }
@@ -208,6 +209,7 @@ function fits(state: GameState, s: LineStep, d: Did, rig: string[]): boolean {
       if (s.answer === 'pay') return d.paid;
       if (s.answer === 'trash') return s.idx !== undefined && d.gone.includes(rig[s.idx]);
       if (s.answer === 'net') return d.grip && !d.paid;
+      if (s.answer === 'click') return d.clicks;
       return d.jacked;
     case 'jack':
       return d.jacked;
