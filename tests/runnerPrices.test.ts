@@ -392,8 +392,9 @@ function plazaBoard(b: ReturnType<typeof plaza58>, threatAtLeast: number) {
 
 describe('O1b the price of a trash holds the tag the trash gives (tracker R-14f, issue #58)', () => {
   it("the fact is the card's text, read the way the engine reads it: a trashed Plaza gives a tag only rezzed and at threat 2", () => {
-    const fact = CARDS[PLAZA].runFacts?.trashedByRunner;
-    expect(fact).toEqual({ tags: 1, when: { threatAtLeast: 2 }, rezzed: true });
+    // R-247: the fact moved onto the trash toll shape (runFacts.trashToll, `self`), the same facts
+    const fact = CARDS[PLAZA].runFacts?.trashToll;
+    expect(fact).toEqual({ of: 'self', tags: 1, when: { threatAtLeast: 2 }, rezzed: true });
     // The engine: a Plaza in a bare remote, accessed and trashed (the access played, the trash paid), the tags it leaves
     const engineTags = (rezzed: boolean, threat: number) => {
       const s = newGame();

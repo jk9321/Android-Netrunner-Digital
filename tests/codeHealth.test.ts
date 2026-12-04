@@ -292,6 +292,30 @@ describe('AI code health (audit guards)', () => {
     'ui/mobile/MobileCorpBoard.tsx': [5, "the viewer's sight (corpVisible) and the 'seen' badges (known but facedown, another fact); UI outside M1's files"],
     'ui/mobile/MobileServerSheet.tsx': [3, "the viewer's sight (corpVisible) and the 'seen' badge (known but facedown, another fact); UI outside M1's files"],
   };
+  it("reads a side's score in src/ai only through progress (valueModel.ts) or at the classed sites (F201, red team 2026-12-04-f201-f202 #10)", () => {
+    // Nearness to the win is progress (score + 7 - pointsToWin, rules 1.17.2); a raw read is only where the printed score
+    // is the rule or the key: each count is the file's raw `corp.score` / `runner.score` reads, comments out
+    const LEFT: Record<string, [number, string]> = {
+      'valueModel.ts': [2, "fingerprint's frameChecks key (with pointsToWin beside it)"],
+      'winNow.ts': [3, "the win target (pointsToWin - score), the search key's score (with pointsToWin), and the win test score >= pointsToWin"],
+      'runs.ts': [2, 'threatOver: a Threat condition reads the printed score (rules 10.12.3)'],
+      'cards/liberation.ts': [4, 'Threat reads the printed score (rules 10.12.3)'],
+      'rezModel.ts': [2, 'a modelled steal adds points to the score itself, then restores it'],
+      'corp/rez.ts': [1, 'a modelled steal adds points to the score itself'],
+      'turnPlanner.ts': [2, "the Corp's positionKey (forbidden in F201; tracker F207)"],
+      'cards/elevation.ts': [2, "a Runner-side card price on the Runner's own score: no Runner identity changes its target"],
+    };
+    const dir = new URL('../src/ai/', import.meta.url);
+    const files = (readdirSync(dir, { recursive: true }) as string[]).map(f => f.replace(/\\/g, '/')).filter(f => f.endsWith('.ts'));
+    const found: Record<string, number> = {};
+    for (const f of files) {
+      const code = readFileSync(new URL(f, dir), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+      const n = [...code.matchAll(/\b(?:corp|runner)\.score\b/g)].length;
+      if (n) found[f] = n;
+    }
+    expect(found, "read progress(state, side), or class the read here with its reason").toEqual(Object.fromEntries(Object.entries(LEFT).map(([f, [n]]) => [f, n])));
+  });
+
   it('tests "hidden from the Runner" only through the engine predicate, outside the listed copies (R-C1 M1)', () => {
     const src = new URL('../src/', import.meta.url);
     const files = (readdirSync(src, { recursive: true }) as string[]).map(f => f.replace(/\\/g, '/')).filter(f => /\.tsx?$/.test(f) && f !== 'core/engine/helpers.ts');
@@ -494,7 +518,7 @@ describe('AI code health (audit guards)', () => {
       iceCreditsAhead: { 'runs.ts#creditsAhead': HELPER('creditsAhead') },
       // R-157: the access's purse when serverValue gets none
       accessCredits: {
-        'runs.ts#stealSet': "the steal set's purse when none is passed (R-D cp fix B: serverValue with none, the Corp's certainWin), as stealTax's",
+        'runs.ts#accessPurseOf': "the steal set's purse when none is passed (R-D cp fix B: serverValue with none, the Corp's certainWin), as stealTax's; R-246: also a steal toll's earlier steals with no purse (stealHit's prior)",
         'runs.ts#stealTax': "the access's purse when serverValue gets none (R-157; the walk passes its end board's purse, Rev 1 S2)",
         'runs.ts#trashNetNoPurse': 'the same, for a trash (R-157; V3: trashNet with no purse; the walk reads purseTrash)',
       },

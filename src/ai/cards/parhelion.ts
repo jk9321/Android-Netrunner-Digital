@@ -1,5 +1,6 @@
 import { GameState } from '../../core';
-import { cardRate, CLICK, flatlineWorth, pointGain } from '../valueModel';
+import { turnKey } from '../../core/engine/helpers';
+import { cardRate, CLICK, flatlineWorth } from '../valueModel';
 import { accessWorth, coreDamageWorth, coreSlotWorth, counterWorthOf, damageWorth, lock, PACE, perTurn, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
@@ -201,8 +202,9 @@ export const PARHELION: Record<string, CardAI> = {
   // breakPlans skips a breaker with breakMax 0), so the AI prices it as a boost only
   '33094': { synergy: { gives: { breakers: 1 } } },
 
-  // Thule Subsea: Safety Below
-  '33095': { synergy: { gives: { damage: 1 } } },
+  // Thule Subsea: Safety Below. "Whenever the Runner steals an agenda, do 1 core damage unless they spend [click] and
+  // 2[credit]" (R-246: the Runner's steal price, runs.ts stealHit; its prompt, accessAnswer's tollPays)
+  '33095': { synergy: { gives: { damage: 1 } }, runFacts: { stealToll: { damage: { kind: 'core', n: 1 }, unless: { clicks: 1, credits: 2 } } } },
   // Ontological Dependence
   '33096': { synergy: { wants: { damage: 1 } } },
   // Nightmare Archive
@@ -253,7 +255,13 @@ export const PARHELION: Record<string, CardAI> = {
   // Issuaq Adaptics: Sustaining Diversity
   '33104': {
     synergy: { wants: { advance: 0.5 }, when: ['onScore'] },
-    counters: { power: state => pointGain(state.corp.score, 1) }, // An agenda point less to win
+    // F201: progress (valueModel.ts) prices the counters as the points they are; 0 here so they are not priced twice (and
+    // not at the identity power fallback either)
+    counters: { power: () => 0 },
+    // Rules 1.17.2, 1.18.2: a score of an agenda not installed or advanced this turn earns a counter. The engine's
+    // advanced-this-turn mark is its turn flag `issuaq-advanced:<id>` (core/scripts/parhelion/corp/identities.ts);
+    // tests/f201f202Pins.test.ts checks this fact against the engine's counter
+    scoreProgress: (state, agenda) => (agenda.installedTurn === turnKey(state) || state.turnFlags[`issuaq-advanced:${agenda.instanceId}`] ? 0 : 1),
   },
   // Hybrid Release
   '33105': { synergy: { gives: { install: 1 }, wants: { discard: 1 }, when: ['onScore'] } },
@@ -295,7 +303,12 @@ export const PARHELION: Record<string, CardAI> = {
     },
   },
   // Freedom of Information
-  '33112': { synergy: { wants: { tags: 1 } } },
+  '33112': {
+    synergy: { wants: { tags: 1 } },
+    // F202 (red team #4, option a): -1 advancement requirement per Runner tag, up to its printed 4 (the requirement itself
+    // is read through advancementRequirement); clock: false, so the tag clock does not price it as a punisher (play identical)
+    tagUse: { from: 'onScore', needs: 0, spends: () => 0, does: (_state, n) => ({ advance: Math.min(n, 4) }), clock: false },
+  },
   // Post-Truth Dividend
   '33113': { synergy: { gives: { draw: 0.5 }, when: ['onScore'] } },
   // Gaslight
@@ -331,6 +344,8 @@ export const PARHELION: Record<string, CardAI> = {
   '33122': {
     // When the Runner trashes the Corp's cards: its turn, not the Corp's
     corpTurnDamage: 0,
+    // R-247: the Runner's trash price (runs.ts trashHit): 2 meat the first time each turn it trashes an installed Corp card
+    runFacts: { trashToll: { of: 'anyInstalled', damage: { kind: 'meat', n: 2 }, firstEachTurn: true, rezzed: true } },
     synergy: { gives: { damage: 1.5 } },
     value: { keep: 2 },
     // 2 meat damage the first time each turn the Runner trashes a Corp card, itself included: a tax on trashing

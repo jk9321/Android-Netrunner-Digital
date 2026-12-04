@@ -10,18 +10,20 @@ import { pairing, pickAction } from '../scripts/engine-fuzz-check';
 import { fingerprint } from '../src/ai/valueModel';
 import { breakerTypeWorth, deckIceShare, iceTypeOdds } from '../src/ai/iceValues';
 import { RunFlag, runFlagOf } from '../src/core/engine/flags';
+import { pointsToWin } from '../src/core/engine/helpers';
 
 // Planner speed 1+2 and 3+4 (ai-planner-fast, redesign/planner-fast-step1.md): pure rewrites that must give the same values
 // bit for bit. Checked against the code they replaced, copied here, on every state of random legal games.
 
 /** fingerprint as it was before the rewrite (array join). */
+/** The array join, with F201/F202's fields (the Corp's pointsToWin and bad publicity, the Runner's core damage, each card's advancement counters). */
 function oldFingerprint(state: GameState): string {
   const { corp, runner } = state;
-  const ids = (cards: CardInstance[]) => cards.map(c => c.instanceId + (c.isRezzed ? 'r' : '') + (c.hostedCards?.length ?? '')).join(',');
+  const ids = (cards: CardInstance[]) => cards.map(c => c.instanceId + (c.isRezzed ? 'r' : '') + (c.hostedCards?.length ?? '') + (c.advancementCounters ? 'a' + c.advancementCounters : '')).join(',');
   const servers = Object.values(corp.servers).map(s => s.id + ':' + ids(s.ice) + '/' + ids(s.root)).join(';');
   return [
-    state.turnNumber, state.activePlayer, corp.credits, corp.clicks, corp.score, corp.hq.length, corp.rd.length, corp.archives.faceUp.length, corp.archives.faceDown.length,
-    runner.credits, runner.clicks, runner.score, runner.tags, runner.grip.length, runner.stack.length, ids(runner.rig.programs), ids(runner.rig.hardware), ids(runner.rig.resources), servers,
+    state.turnNumber, state.activePlayer, corp.credits, corp.clicks, corp.score, pointsToWin(state, 'corp'), corp.badPublicity, corp.hq.length, corp.rd.length, corp.archives.faceUp.length, corp.archives.faceDown.length,
+    runner.credits, runner.clicks, runner.score, runner.tags, runner.coreDamage, runner.grip.length, runner.stack.length, ids(runner.rig.programs), ids(runner.rig.hardware), ids(runner.rig.resources), servers,
   ].join('|');
 }
 

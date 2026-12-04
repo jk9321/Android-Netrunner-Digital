@@ -99,6 +99,7 @@ export function RunnerBoard({
       <div className="flex items-end justify-between gap-2 min-w-0 z-10">
         <div
           ref={runnerTabRef}
+          data-board-tab="runner"
           className={`inline-flex items-center gap-1.5 px-2.5 ${centerHud ? 'h-[28px]' : 'py-0.5'} text-[11px] font-bold tracking-widest uppercase rounded-t-[2px] bg-pink-950/80 border border-pink-800/80 border-b-0 text-pink-400 shrink-0 -mb-[1px] font-mono`}
         >
           <span>// RUNNER RIG</span>

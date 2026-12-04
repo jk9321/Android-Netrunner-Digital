@@ -1,11 +1,11 @@
-import { CardInstance, GameState, SideCode, cardDef, getCardDefinition } from '../core';
+import { CardInstance, GameState, SideCode, advancementRequirement, cardDef, getCardDefinition } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
 import { assetRisk, turnsLeft } from './cardProfiles';
 import { PAYOUT_RISK } from './payoutRisk';
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
 import { CARDS, advancePayloadOf, corpFormula, runnerFormula } from './cards';
 import { actingSide } from './synergy';
-import { CLICK, cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries } from './valueModel';
+import { CLICK, cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress } from './valueModel';
 import { agendaWorth, tagsWorth } from './evaluate';
 import { BLOCK, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
 import { centralOdds, onePool } from './hiddenPool';
@@ -148,7 +148,7 @@ function canTank(state: GameState, ice: CardInstance, credits: number): boolean 
   // The tanked subroutines' damage together, in order (tankDamage, the owner; RM-TANK-NOT-SINGLE): more than the grip is no way past
   if (tankDamage(state, priced).lethal !== undefined) return false;
   const tank = priced.reduce((n, s) => n + s.cost, 0);
-  return tank < 0.5 * pointGain(state.runner.score, agendaOdds(state).points);
+  return tank < 0.5 * pointGain(progress(state, 'runner'), agendaOdds(state).points);
 }
 
 /** Unrezzed ice: the Corp rezzes it when it can afford to, about half the time. */
@@ -257,10 +257,10 @@ export const lock = (): number => LOCKDOWN;
  * pricing frame), over that viewer's one hidden-card pool (hiddenPool.ts centralOdds): the Runner's is HQ, R&D,
  * facedown Archives and the facedown root cards, less what the engine's marks hold certain (R-98, R-178; rules 10.2.2b,
  * 1.12.3), so installed ice and open root cards are out of the count; the Corp's is its R&D. `unseen`: the count the odds divide by, which the trap share of a central access
- * divides by too (runs.ts centralTraps, R-181). Points and steal damage are the decklist's (deckAgendas). Only
+ * divides by too (runs.ts centralTraps, R-181). Points are the decklist's (deckAgendas). Only
  * the Corp's own card formulas pass 'corp' (tests/hiddenPool.test.ts pins the list); its models of the Runner pass 'runner'.
  */
-export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odds: number; points: number; onSteal: number[]; unseen: number } {
+export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odds: number; points: number; unseen: number } {
   return memo(state, `agendaOdds:${viewer}`, () => {
     // V1-3 (arm Ac, R-98's Corp side): the Corp knows its HQ, its installed cards and Archives, so an unseen card of its
     // own is one of R&D (corpRd's odds over R&D, never its order, 10.2.2a)
@@ -318,12 +318,11 @@ export function accessDamage(state: GameState, code: string, advancements: numbe
   return accessHit(state, code, advancements, zone).damage;
 }
 
-/** A typical agenda's points (the decklist's mean) and the steal damage of each agenda not yet scored or stolen (decklist, so no hidden card is read). */
-function deckAgendas(state: GameState): { points: number; onSteal: number[] } {
+/** A typical agenda's points (the decklist's mean; decklist, so no hidden card is read). */
+function deckAgendas(state: GameState): { points: number } {
   const agendas = sideCards(state, 'corp').filter(c => cardDef(c).type_code === 'agenda');
   const points = agendas.length ? agendas.reduce((n, c) => n + (cardDef(c).agenda_points ?? 0), 0) / agendas.length : 2;
-  const done = new Set([...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
-  return { points, onSteal: agendas.filter(c => !done.has(c.instanceId)).map(c => stealDamage(c.cardCode)) };
+  return { points };
 }
 
 /**
@@ -335,7 +334,7 @@ function deckAgendas(state: GameState): { points: number; onSteal: number[] } {
 export function accessWorth(state: GameState, zone: 'hq' | 'rd' | 'any', viewer: SideCode = 'runner'): number {
   const { odds, points } = agendaOdds(state, viewer);
   const at = viewer === 'corp' || zone === 'any' ? odds : zone === 'hq' ? hqAgendaOdds(state, odds) : rdAgendaOddsKnown(state, odds);
-  return at * pointGain(state.runner.score, points);
+  return at * pointGain(progress(state, 'runner'), points);
 }
 
 /** One random R&D access's agenda odds, the marks still certain counted as what they are and the rest at `odds`. */
@@ -516,7 +515,7 @@ export function corpEffect(state: GameState, code: string, rezzed = false): Corp
   // A rezzed card's rez cost is paid already (else rezzedWorth takes it off twice)
   const cost = rezzed ? 0 : getCardDefinition(code).cost ?? 0;
   const risk = getCardDefinition(code).type_code === 'asset' ? assetRisk(state, false) : PAYOUT_RISK.corpBare;
-  const agenda = pointGain(state.corp.score, agendaOdds(state, 'corp').points);
+  const agenda = pointGain(progress(state, 'corp'), agendaOdds(state, 'corp').points);
   const card = cardRate(state, 'corp', 'now');
   // A tag on the Runner (ai-value-time step 2): 4 of the formulas read it, so it is worked out on the first read, at the
   // formula's entry (the readers destructure it there: same order, same pricing context) and kept for a second read
@@ -595,7 +594,7 @@ export function placedCounterWorth(state: GameState, card: CardInstance): number
   if (def.type_code === 'agenda') {
     // The owner's step on the board's own term (corpBoardValue's arguments): the steal by its server is in agendaWorth (V-B B6)
     const server = Object.values(state.corp.servers).find(s => s.root.some(c => c.instanceId === card.instanceId))?.id;
-    const worth = (n: number) => agendaWorth(state, n, def.advancement_cost ?? 0, def.agenda_points ?? 1, server);
+    const worth = (n: number) => agendaWorth(state, n, advancementRequirement(state, card), def.agenda_points ?? 1, server);
     return logValue('agenda', 'placedCounterWorth', state, worth(card.advancementCounters + 1) - worth(card.advancementCounters), card);
   }
   // Traps: an advanced card reads as an agenda and draws a run (about a third of the time, a click and 2 credits wasted)

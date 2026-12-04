@@ -1,22 +1,43 @@
-import React, { useEffect, useLayoutEffect, useState } from 'react';
-import { type SideCode, getCardDefinition } from '../../core';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type CardInstance, type RunState, type SideCode, getCardDefinition } from '../../core';
 import { getCardBackUrl, getCardImageUrl } from '../../data/cards';
 import { shouldReduceMotion } from '../animations';
 import { CardArtImage } from './CardArtImage';
-import { Credits, SubroutineIcon, renderSymbols } from './CreditIcon';
+import {
+  AgendaDiamondIcon,
+  BadPublicityIcon,
+  ClickIcon,
+  CoreDamageIcon,
+  CreditIcon,
+  Credits,
+  FiveCreditsIcon,
+  SubroutineIcon,
+  renderSymbols,
+} from './CreditIcon';
 import {
   type CardFlightAnchor,
   type CardFlightEvent,
+  DAMAGE_PACKET_STAGGER_MS,
+  type DamageBoltEvent,
   type StatCalloutSlot,
   type StatCalloutTone,
+  type TagBeamEvent,
+  type TokenHopEvent,
   useCardFlights,
-  useRunInitiated,
+  useCreditStreams,
+  useDamageBolts,
+  useMulliganFx,
+  useRunConduitState,
   useRunRedirect,
   useStatCallout,
   useSubroutineToasts,
+  useTagBeams,
+  useTokenHops,
 } from '../tableFx';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+// One shared empty list, so clearing an already empty effect list does not re-render the stage
+const EMPTY: never[] = [];
 
 const RUNNER_TONE: Record<StatCalloutTone, string> = {
   damage: 'border-l-rose-400 text-rose-200',
@@ -25,6 +46,7 @@ const RUNNER_TONE: Record<StatCalloutTone, string> = {
   badpub: 'border-l-amber-400 text-amber-200',
   'credit-up': 'border-l-emerald-400 text-emerald-200',
   'credit-down': 'border-l-amber-300/80 text-amber-200/90',
+  click: 'border-l-cyan-400 text-cyan-200',
   draw: 'border-l-cyan-400 text-cyan-200',
   score: 'border-l-amber-400 text-amber-200',
 };
@@ -36,9 +58,28 @@ const CORP_TONE: Record<StatCalloutTone, { frame: string; dot: string }> = {
   badpub: { frame: 'border-amber-400/55 text-amber-200', dot: 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.8)]' },
   'credit-up': { frame: 'border-emerald-400/45 text-emerald-200', dot: 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]' },
   'credit-down': { frame: 'border-sky-300/35 text-slate-200', dot: 'bg-amber-300 shadow-[0_0_5px_rgba(252,211,77,0.7)]' },
+  click: { frame: 'border-cyan-400/55 text-cyan-200', dot: 'bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.85)]' },
   draw: { frame: 'border-sky-400/50 text-sky-200', dot: 'bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.8)]' },
   score: { frame: 'border-amber-400/60 text-amber-200', dot: 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.85)]' },
 };
+
+/** Breaks a credit gain into physical-tabletop denominations (official 5-credit clusters + 1-credit coins, capped cleanly). */
+export function decomposeCreditTokens(amount: number): { value: number; five: boolean }[] {
+  const safe = Math.max(1, Math.round(amount));
+  const fives = Math.min(3, Math.floor(safe / 5));
+  const rem = safe - fives * 5;
+  const ones = Math.min(4, rem);
+  const out: { value: number; five: boolean }[] = [];
+  for (let i = 0; i < fives; i++) out.push({ value: 5, five: true });
+  let left = rem;
+  for (let i = 0; i < ones; i++) {
+    const v = i === ones - 1 ? left : Math.max(1, Math.floor(left / (ones - i)));
+    left -= v;
+    out.push({ value: v, five: false });
+  }
+  if (out.length === 0) out.push({ value: safe, five: false });
+  return out;
+}
 
 /**
  * Board-matched Slim HUD Tag anchored to a stat pill, hand badge, or scoreboard slot.
@@ -56,7 +97,17 @@ export const StatCalloutTag: React.FC<{
 
   const isCorp = boardSide === 'corp';
   const isCredit = callout.tone === 'credit-up' || callout.tone === 'credit-down';
-  const content = isCredit ? <Credits amount={callout.label} /> : <span>{callout.label}</span>;
+  const isClick = callout.tone === 'click';
+  const content = isCredit ? (
+    <Credits amount={callout.label} />
+  ) : isClick ? (
+    <span className="inline-flex items-center gap-0.5">
+      <span>{callout.label}</span>
+      <ClickIcon className="inline-block w-[1.05em] h-[1.05em]" />
+    </span>
+  ) : (
+    <span>{callout.label}</span>
+  );
   const posClass =
     position === 'inline'
       ? 'inline-callout inline-flex items-center'
@@ -73,7 +124,7 @@ export const StatCalloutTag: React.FC<{
         data-callout-tone={callout.tone}
         data-callout-style="corp"
         aria-live="polite"
-        className={`fx-hud-tag pointer-events-none select-none ${posClass} inline-flex items-center gap-1 rounded-full bg-[#0d1829]/95 border backdrop-blur-sm px-2 py-[3px] text-[10.5px] leading-none font-corp font-semibold whitespace-nowrap shadow-lg ${tone.frame} ${className}`}
+        className={`fx-hud-tag pointer-events-none select-none ${posClass} inline-flex items-center gap-1 rounded-full bg-[#0d1829]/95 border px-2 py-[3px] text-[10.5px] leading-none font-corp font-semibold whitespace-nowrap shadow-lg ${tone.frame} ${className}`}
       >
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${tone.dot}`} aria-hidden="true" />
         {content}
@@ -95,15 +146,27 @@ export const StatCalloutTag: React.FC<{
   );
 };
 
-/** Non-blocking corner stack announcing unbroken subroutines that fired during an encounter. */
-export const SubroutineToastStack: React.FC = () => {
+/**
+ * Non-blocking stack announcing unbroken subroutines that fired during an encounter.
+ * On desktop (`positioned="tabletop"`), mounts inside `<main>` top-right so it sits over the board
+ * and never covers the right-hand Activity Log sidebar.
+ */
+export const SubroutineToastStack: React.FC<{ positioned?: 'viewport' | 'tabletop' }> = ({
+  positioned = 'viewport',
+}) => {
   const toasts = useSubroutineToasts();
   if (toasts.length === 0) return null;
+
+  const posClass =
+    positioned === 'tabletop'
+      ? 'absolute top-2 right-2 z-[55]'
+      : 'fixed top-[calc(env(safe-area-inset-top)+3.25rem)] right-3 z-[64]';
 
   return (
     <div
       data-testid="subroutine-toast-stack"
-      className="fixed top-[calc(env(safe-area-inset-top)+3.25rem)] right-3 z-[64] pointer-events-none flex flex-col gap-1.5 max-w-[18.5rem]"
+      data-positioned={positioned}
+      className={`${posClass} pointer-events-none flex flex-col gap-1.5 max-w-[18.5rem]`}
       aria-live="polite"
     >
       {toasts.map(toast => (
@@ -111,7 +174,7 @@ export const SubroutineToastStack: React.FC = () => {
           key={toast.id}
           data-testid="subroutine-toast"
           role="status"
-          className="fx-sub-toast rounded-[3px] bg-[#0a0f18]/95 border border-rose-500/45 border-l-2 border-l-rose-400 px-2.5 py-1.5 shadow-xl backdrop-blur-md"
+          className="fx-sub-toast rounded-[3px] bg-[#0a0f18]/95 border border-rose-500/45 border-l-2 border-l-rose-400 px-2.5 py-1.5 shadow-xl"
         >
           <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-rose-300">
             <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" aria-hidden="true" />
@@ -145,8 +208,8 @@ interface BeamGeometry {
 }
 
 /**
- * Curved SVG redirect arc rendered over CorpBoard when a run redirects from one server
- * to another (e.g., Maintenance Access Archives → HQ, Baker). Zero pointer interference.
+ * Standalone curved SVG redirect arc (retained for direct unit/fallback usage;
+ * desktop tabletop redirects are rendered as a unified spliced backdoor bridge in TabletopFxStage).
  */
 export const RedirectBeamOverlay: React.FC<{
   containerRef: React.RefObject<HTMLElement | null>;
@@ -161,8 +224,8 @@ export const RedirectBeamOverlay: React.FC<{
     }
     const container = containerRef.current;
     if (!container) return;
-    const fromEl = container.querySelector<HTMLElement>(`[data-server-id="${CSS.escape ? CSS.escape(redirect.fromServer) : redirect.fromServer}"]`);
-    const toEl = container.querySelector<HTMLElement>(`[data-server-id="${CSS.escape ? CSS.escape(redirect.toServer) : redirect.toServer}"]`);
+    const fromEl = container.querySelector<HTMLElement>(`[data-server-id="${escapeAttr(redirect.fromServer)}"]`);
+    const toEl = container.querySelector<HTMLElement>(`[data-server-id="${escapeAttr(redirect.toServer)}"]`);
     if (!fromEl || !toEl) {
       setBeam(null);
       return;
@@ -174,7 +237,6 @@ export const RedirectBeamOverlay: React.FC<{
       setBeam(null);
       return;
     }
-    // Connect the left-edge trace rail of the source server to the left-edge trace rail of the destination server
     const x1 = r1.left - box.left + 4;
     const y1 = r1.top - box.top + Math.min(r1.height * 0.45, 76);
     const x2 = r2.left - box.left + 4;
@@ -218,11 +280,92 @@ export const RedirectBeamOverlay: React.FC<{
   );
 };
 
-interface ConduitGeometry {
-  id: number;
+interface RelativeRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+interface PersistentConduitGeometry {
+  initSeq: number;
+  redirectSeq: number;
+  entryPath: string;
+  reverseEntryPath: string;
+  entryX2: number;
+  entryY2: number;
+  backdoorPath: string | null;
+  reverseBackdoorPath: string | null;
+  backdoorX2: number;
+  backdoorY2: number;
+  endingKind: 'jack_out' | 'etr' | null;
+  hudCutouts: RelativeRect[];
+}
+
+interface MeasuredDamagePacket {
+  key: string;
+  fx: number;
+  fy: number;
+  tx: number;
+  ty: number;
+  rot: number;
+  delayMs: number;
+  impactX: number;
+  impactY: number;
+  impactDelayMs: number;
+}
+
+interface MeasuredDamageFx {
+  bolt: DamageBoltEvent;
+  sourceRect: RelativeRect;
+  backfeedPaths: string[];
+  backfeedCutouts: RelativeRect[];
+  gripHitX: number;
+  gripHitY: number;
+  packets: MeasuredDamagePacket[];
+}
+
+interface MeasuredTagBeam {
+  beam: TagBeamEvent;
   d: string;
   x2: number;
   y2: number;
+}
+
+interface MeasuredCreditCoin {
+  key: string;
+  five: boolean;
+  size: number;
+  fx: number;
+  fy: number;
+  mx: number;
+  my: number;
+  tx: number;
+  ty: number;
+  delayMs: number;
+}
+
+interface MeasuredTokenHop {
+  hop: TokenHopEvent;
+  fx: number;
+  fy: number;
+  mx: number;
+  my: number;
+  tx: number;
+  ty: number;
+}
+
+interface MeasuredMulliganCard {
+  key: string;
+  side: SideCode;
+  w: number;
+  h: number;
+  fx: number;
+  fy: number;
+  tx: number;
+  ty: number;
+  rot: number;
+  delayMs: number;
 }
 
 /** Builds a crisp 90-degree orthogonal PCB conduit path routing through the centerline channel between boards. */
@@ -248,27 +391,143 @@ export function buildCircuitConduitPath(x1: number, y1: number, x2: number, y2: 
   ].join(' ');
 }
 
+/**
+ * Computes the horizontal bus Y coordinate in the clean dark seam right below the top board's bottom
+ * border (above ScoreBoard, PhaseTracker, and the bottom board's header tab) so the horizontal wire
+ * never slices across centerline HUD text.
+ */
+function computeConduitSeamY(
+  container: HTMLElement,
+  box: DOMRect,
+  runnerOnBottom: boolean,
+  y1: number,
+  y2: number,
+): number {
+  const topBoardEl = container.querySelector<HTMLElement>(runnerOnBottom ? '#corp-board' : '#runner-board');
+  const hudEls = container.querySelectorAll<HTMLElement>(
+    `[data-testid="scoreboard"], [data-testid="phase-tracker"], [data-board-tab="${runnerOnBottom ? 'runner' : 'corp'}"]`,
+  );
+  let minHudTop: number | null = null;
+  hudEls.forEach(el => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      const top = r.top - box.top;
+      if (minHudTop === null || top < minHudTop) minHudTop = top;
+    }
+  });
+  const centerEl = container.querySelector<HTMLElement>('[data-testid="centerline-hud"]');
+  if (minHudTop === null && centerEl) {
+    const cr = centerEl.getBoundingClientRect();
+    if (cr.width > 0 && cr.height > 0) minHudTop = cr.top - box.top;
+  }
+
+  if (topBoardEl) {
+    const tb = topBoardEl.getBoundingClientRect();
+    if (tb.width > 0 && tb.height > 0) {
+      const topBottom = tb.bottom - box.top;
+      if (minHudTop !== null && minHudTop > topBottom) {
+        return topBottom + Math.max(1.5, Math.min(5, (minHudTop - topBottom) * 0.5));
+      }
+      return topBottom + 2.5;
+    }
+  }
+  if (minHudTop !== null) {
+    return Math.max(4, minHudTop - 3);
+  }
+  return (y1 + y2) * 0.5;
+}
+
+/** Measures opaque board header tabs and centerline HUD plates so vertical conduit stems tuck cleanly behind text. */
+function measureConduitHudCutouts(container: HTMLElement, box: DOMRect): RelativeRect[] {
+  const cutouts: RelativeRect[] = [];
+  const els = container.querySelectorAll<HTMLElement>(
+    '[data-board-tab], [data-testid="scoreboard"], [data-testid="phase-tracker"]',
+  );
+  els.forEach(el => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      cutouts.push({
+        left: r.left - box.left - 2,
+        top: r.top - box.top - 1,
+        width: r.width + 4,
+        height: r.height + 2,
+      });
+    }
+  });
+  return cutouts;
+}
+
 function escapeAttr(val: string): string {
   return typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(val) : val;
 }
 
-function findAnchorEl(container: HTMLElement, anchor: CardFlightAnchor): HTMLElement | null {
+function measureAnchorRect(
+  container: HTMLElement,
+  box: DOMRect,
+  anchor: CardFlightAnchor,
+  cachedServers: Map<string, RelativeRect>,
+): RelativeRect | null {
+  if (anchor === 'centerline') {
+    const centerEl = container.querySelector<HTMLElement>('[data-testid="centerline-hud"]');
+    const cy = centerEl
+      ? centerEl.getBoundingClientRect().top - box.top + centerEl.getBoundingClientRect().height * 0.5
+      : box.height * 0.5;
+    return { left: box.width * 0.5 - 24, top: cy - 24, width: 48, height: 48 };
+  }
+  if (anchor === 'score-corp') {
+    const el = container.querySelector<HTMLElement>('[data-testid="header-corp-score"]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 ? { left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height } : null;
+  }
+  if (anchor === 'score-runner') {
+    const el = container.querySelector<HTMLElement>('[data-testid="header-runner-score"]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 ? { left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height } : null;
+  }
+  if (anchor.startsWith('hand-card:')) {
+    const id = anchor.slice('hand-card:'.length);
+    const el = container.querySelector<HTMLElement>(`[data-hand-card-id="${escapeAttr(id)}"]`);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 ? { left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height } : null;
+  }
+  if (anchor.startsWith('card:')) {
+    const id = anchor.slice('card:'.length);
+    const el = container.querySelector<HTMLElement>(`[data-card-id="${escapeAttr(id)}"]`);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 ? { left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height } : null;
+  }
   if (anchor.startsWith('server:')) {
     const id = anchor.slice('server:'.length);
-    return container.querySelector<HTMLElement>(`[data-server-id="${escapeAttr(id)}"]`);
+    const el = container.querySelector<HTMLElement>(`[data-server-id="${escapeAttr(id)}"]`);
+    if (el) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0) return { left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height };
+    }
+    return cachedServers.get(id) ?? null;
   }
   if (anchor.startsWith('rig-')) {
     const bucket = anchor.slice('rig-'.length);
-    return (
+    const el =
       container.querySelector<HTMLElement>(`[data-rig-bucket="${escapeAttr(bucket)}"]`) ??
-      container.querySelector<HTMLElement>('#runner-board')
-    );
+      container.querySelector<HTMLElement>('#runner-board');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 ? { left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height } : null;
   }
-  return container.querySelector<HTMLElement>(`[data-testid="${escapeAttr(anchor)}"]`);
+  const el = container.querySelector<HTMLElement>(`[data-testid="${escapeAttr(anchor)}"]`);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 ? { left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height } : null;
 }
 
 interface MeasuredFlight {
   flight: CardFlightEvent;
+  w: number;
+  h: number;
   fx: number;
   fy: number;
   mx: number;
@@ -280,67 +539,195 @@ interface MeasuredFlight {
 
 /**
  * Full-tabletop FX layer spanning both Corp and Runner boards inside `<main>`:
- * 1. Circuit Conduit Run Jack-In beam (Runner Identity -> Centerline -> Target Server left rail)
- * 2. Viewer-safe Card Flights (Draw, Install, Trash/Discard, and Played Operation/Event spotlight arcs)
+ * 1. Persistent Spliced Circuit Conduit (Runner Identity -> Entry Server + lateral Backdoor Jump Arc on redirects)
+ * 2. Damage Bolts (Source -> Runner Grip) & Amber Tag Target-Lock Lasers (Source -> Runner Tags)
+ * 3. Gain-Only Official NSG Credit Streams (5-credit clusters + 1-credit coins -> Credit pool)
+ * 4. Floating Bad Publicity newspaper & Advancement token hops
+ * 5. Collapsing Remote Server dissolves (from cached server rects) & Turn 0 Mulligan Sweep
+ * 6. Viewer-safe Card Flights (Seamless Draw/Install, Unified Staged Trash, Direct Trash/Mill/Recursion/RFG, Large Clickable Op/Event Spotlight, Agenda -> ScoreBoard)
  */
 export const TabletopFxStage: React.FC<{
   containerRef: React.RefObject<HTMLElement | null>;
-}> = ({ containerRef }) => {
-  const runInit = useRunInitiated();
+  activeRun?: RunState | null;
+  onInspectCard?: (card: CardInstance) => void;
+}> = ({ containerRef, activeRun = null, onInspectCard }) => {
+  const conduitState = useRunConduitState();
   const flights = useCardFlights();
-  const [conduit, setConduit] = useState<ConduitGeometry | null>(null);
-  const [measuredFlights, setMeasuredFlights] = useState<MeasuredFlight[]>([]);
+  const damageBolts = useDamageBolts();
+  const creditStreams = useCreditStreams();
+  const tagBeams = useTagBeams();
+  const tokenHops = useTokenHops();
+  const mulliganFx = useMulliganFx();
 
+  const conduitMaskId = useId();
+  const cachedServersRef = useRef<Map<string, RelativeRect>>(new Map());
+  const conduitRef = useRef<PersistentConduitGeometry | null>(null);
+  const [layoutTick, setLayoutTick] = useState(0);
+  const [conduit, setConduit] = useState<PersistentConduitGeometry | null>(null);
+  const [measuredFlights, setMeasuredFlights] = useState<MeasuredFlight[]>(EMPTY);
+  const [measuredDamage, setMeasuredDamage] = useState<MeasuredDamageFx[]>(EMPTY);
+  const [measuredTagBeams, setMeasuredTagBeams] = useState<MeasuredTagBeam[]>(EMPTY);
+  const [measuredCoins, setMeasuredCoins] = useState<MeasuredCreditCoin[]>(EMPTY);
+  const [measuredHops, setMeasuredHops] = useState<MeasuredTokenHop[]>(EMPTY);
+  const [measuredMulligan, setMeasuredMulligan] = useState<MeasuredMulliganCard[]>(EMPTY);
+
+  // Cache live server rects every commit so collapsing Remotes still supply origin coordinates.
+  // Commits that cascade from this stage's own measurements in the same task only move the overlay,
+  // so the servers are measured once per task, not once per cascaded commit.
+  const cachedThisTaskRef = useRef(false);
   useIsoLayoutEffect(() => {
-    if (!runInit || shouldReduceMotion()) {
+    if (cachedThisTaskRef.current) return;
+    const container = containerRef.current;
+    if (!container) return;
+    cachedThisTaskRef.current = true;
+    queueMicrotask(() => {
+      cachedThisTaskRef.current = false;
+    });
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return;
+    const els = container.querySelectorAll<HTMLElement>('[data-server-id]');
+    els.forEach(el => {
+      const id = el.dataset.serverId;
+      if (!id) return;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        cachedServersRef.current.set(id, {
+          left: r.left - box.left,
+          top: r.top - box.top,
+          width: r.width,
+          height: r.height,
+        });
+      }
+    });
+  });
+
+  // Re-measure persistent conduit when container resizes or Corp server strip scrolls during a run
+  const hasConduit = Boolean(conduitState || (activeRun && !activeRun.accessOnly));
+  useEffect(() => {
+    if (!hasConduit) return;
+    const container = containerRef.current;
+    if (!container) return;
+    // Scroll and resize fire many times a frame: re-measure at most once per frame
+    let frame = 0;
+    const bump = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setLayoutTick(t => t + 1);
+      });
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(bump) : null;
+    ro?.observe(container);
+    const scroller = container.querySelector<HTMLElement>('[data-scroll-container]');
+    scroller?.addEventListener('scroll', bump, { passive: true });
+    window.addEventListener('resize', bump, { passive: true });
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      ro?.disconnect();
+      scroller?.removeEventListener('scroll', bump);
+      window.removeEventListener('resize', bump);
+    };
+  }, [hasConduit, containerRef]);
+
+  // Measure Persistent Spliced Circuit Conduit (routed in top-board seam + masked behind header tabs & centerline HUD)
+  useIsoLayoutEffect(() => {
+    if (shouldReduceMotion()) {
+      conduitRef.current = null;
+      setConduit(null);
+      return;
+    }
+    const targetServer = conduitState?.activeServer ?? (activeRun && !activeRun.accessOnly ? activeRun.server : null);
+    if (!targetServer) {
+      conduitRef.current = null;
       setConduit(null);
       return;
     }
     const container = containerRef.current;
     if (!container) return;
-    const srvEl = container.querySelector<HTMLElement>(`[data-server-id="${escapeAttr(runInit.serverId)}"]`);
+    const entryServer = conduitState?.entryServer ?? targetServer;
+    const backdoorFrom = conduitState?.backdoorFrom ?? null;
+
+    const entryEl = container.querySelector<HTMLElement>(`[data-server-id="${escapeAttr(entryServer)}"]`);
     const originEl =
       container.querySelector<HTMLElement>('[data-testid="runner-identity"]') ??
       container.querySelector<HTMLElement>('#runner-board');
-    if (!srvEl || !originEl) {
+    if (!entryEl || !originEl) {
+      conduitRef.current = null;
       setConduit(null);
       return;
     }
     const box = container.getBoundingClientRect();
     const oRect = originEl.getBoundingClientRect();
-    const sRect = srvEl.getBoundingClientRect();
+    const sRect = entryEl.getBoundingClientRect();
     if (box.width === 0 || oRect.width === 0 || sRect.width === 0) {
+      conduitRef.current = null;
       setConduit(null);
       return;
     }
-    const centerEl = container.querySelector<HTMLElement>('[data-testid="centerline-hud"]');
     const runnerOnBottom = oRect.top > sRect.top;
     const x1 = oRect.left - box.left + oRect.width * 0.5;
     const y1 = runnerOnBottom ? oRect.top - box.top + 4 : oRect.bottom - box.top - 4;
     const x2 = sRect.left - box.left + 4;
     const y2 = runnerOnBottom ? sRect.bottom - box.top - 22 : sRect.top - box.top + 22;
-    const cyMid = centerEl
-      ? centerEl.getBoundingClientRect().top - box.top + centerEl.getBoundingClientRect().height * 0.5
-      : (y1 + y2) * 0.5;
+    const cyMid = computeConduitSeamY(container, box, runnerOnBottom, y1, y2);
+    const hudCutouts = measureConduitHudCutouts(container, box);
 
-    setConduit({
-      id: runInit.id,
-      d: buildCircuitConduitPath(x1, y1, x2, y2, cyMid),
-      x2,
-      y2,
-    });
-  }, [runInit, containerRef]);
+    let backdoorPath: string | null = null;
+    let reverseBackdoorPath: string | null = null;
+    let backdoorX2 = x2;
+    let backdoorY2 = y2;
+    if (backdoorFrom && backdoorFrom !== targetServer) {
+      const fromEl = container.querySelector<HTMLElement>(`[data-server-id="${escapeAttr(backdoorFrom)}"]`);
+      const toEl = container.querySelector<HTMLElement>(`[data-server-id="${escapeAttr(targetServer)}"]`);
+      if (fromEl && toEl) {
+        const rf = fromEl.getBoundingClientRect();
+        const rt = toEl.getBoundingClientRect();
+        if (rf.width > 0 && rt.width > 0) {
+          const jx1 = rf.left - box.left + rf.width * 0.5;
+          const jy1 = runnerOnBottom ? rf.top - box.top + Math.min(rf.height * 0.35, 48) : rf.bottom - box.top - Math.min(rf.height * 0.35, 48);
+          const jx2 = rt.left - box.left + 6;
+          const jy2 = runnerOnBottom ? rt.top - box.top + Math.min(rt.height * 0.35, 48) : rt.bottom - box.top - Math.min(rt.height * 0.35, 48);
+          const dist = Math.hypot(jx2 - jx1, jy2 - jy1);
+          const lift = Math.min(52, Math.max(26, dist * 0.22));
+          const midX = (jx1 + jx2) * 0.5;
+          const arcY = runnerOnBottom ? Math.min(jy1, jy2) - lift : Math.max(jy1, jy2) + lift;
+          backdoorPath = `M ${jx1} ${jy1} Q ${midX} ${arcY} ${jx2} ${jy2}`;
+          reverseBackdoorPath = `M ${jx2} ${jy2} Q ${midX} ${arcY} ${jx1} ${jy1}`;
+          backdoorX2 = jx2;
+          backdoorY2 = jy2;
+        }
+      }
+    }
 
+    const nextConduit: PersistentConduitGeometry = {
+      initSeq: conduitState?.initSeq ?? 1,
+      redirectSeq: conduitState?.redirectSeq ?? 0,
+      entryPath: buildCircuitConduitPath(x1, y1, x2, y2, cyMid),
+      reverseEntryPath: buildCircuitConduitPath(x2, y2, x1, y1, cyMid),
+      entryX2: x2,
+      entryY2: y2,
+      backdoorPath,
+      reverseBackdoorPath,
+      backdoorX2,
+      backdoorY2,
+      endingKind: conduitState?.ending?.kind ?? null,
+      hudCutouts,
+    };
+    conduitRef.current = nextConduit;
+    setConduit(nextConduit);
+  }, [conduitState, activeRun, containerRef, layoutTick]);
+
+  // Measure Card Flights
   useIsoLayoutEffect(() => {
     if (flights.length === 0 || shouldReduceMotion()) {
-      setMeasuredFlights([]);
+      setMeasuredFlights(EMPTY);
       return;
     }
     const container = containerRef.current;
     if (!container) return;
     const box = container.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) {
-      setMeasuredFlights([]);
+      setMeasuredFlights(EMPTY);
       return;
     }
     const centerEl = container.querySelector<HTMLElement>('[data-testid="centerline-hud"]');
@@ -350,122 +737,950 @@ export const TabletopFxStage: React.FC<{
 
     const nextMeasured: MeasuredFlight[] = [];
     for (const flight of flights) {
-      const fromEl = findAnchorEl(container, flight.from);
-      const toEl = findAnchorEl(container, flight.to);
-      if (!fromEl || !toEl) continue;
-      const f = fromEl.getBoundingClientRect();
-      const t = toEl.getBoundingClientRect();
-      if (f.width === 0 || t.width === 0) continue;
+      const f =
+        measureAnchorRect(container, box, flight.from, cachedServersRef.current) ??
+        (flight.fallbackFrom ? measureAnchorRect(container, box, flight.fallbackFrom, cachedServersRef.current) : null);
+      const t =
+        measureAnchorRect(container, box, flight.to, cachedServersRef.current) ??
+        (flight.fallbackTo ? measureAnchorRect(container, box, flight.fallbackTo, cachedServersRef.current) : null);
+      if (!f || !t) continue;
+
       const isPlay = flight.kind === 'play';
-      const w = isPlay ? 78 : 48;
-      const h = isPlay ? 108 : 66;
-      const fx = f.left - box.left + f.width * 0.5 - w * 0.5;
-      const fy = f.top - box.top + f.height * 0.5 - h * 0.5;
-      const tx = t.left - box.left + t.width * 0.5 - w * 0.5;
-      const ty = t.top - box.top + t.height * 0.5 - h * 0.5;
-      const mx = isPlay ? box.width * 0.5 - w * 0.5 : (fx + tx) * 0.5;
-      const my = isPlay ? centerY - h * 0.5 : Math.min(fy, ty) - 14;
+      const isScore = flight.kind === 'score';
+      const isStagedTrash = flight.kind === 'trash' && Boolean(flight.staged);
+      const isSlotMatched =
+        (flight.kind === 'draw' && flight.to.startsWith('hand-card:')) ||
+        (flight.kind === 'install' && flight.to.startsWith('card:'));
+
+      const w = isPlay
+        ? 136
+        : isScore || isStagedTrash
+          ? 126
+          : isSlotMatched
+            ? Math.max(46, Math.min(140, Math.round(t.width)))
+            : 52;
+      const h = isPlay
+        ? 190
+        : isScore || isStagedTrash
+          ? 176
+          : isSlotMatched
+            ? Math.max(64, Math.min(196, Math.round(t.height)))
+            : 72;
+
+      const fx = f.left + f.width * 0.5 - w * 0.5;
+      const fy = f.top + f.height * 0.5 - h * 0.5;
+      const tx = isSlotMatched ? t.left + (t.width - w) * 0.5 : t.left + t.width * 0.5 - w * 0.5;
+      const ty = isSlotMatched ? t.top + (t.height - h) * 0.5 : t.top + t.height * 0.5 - h * 0.5;
+      const mx = isPlay || isScore || isStagedTrash ? box.width * 0.5 - w * 0.5 : (fx + tx) * 0.5;
+      const my = isPlay || isScore || isStagedTrash ? centerY - h * 0.5 : Math.min(fy, ty) - 18;
+
       nextMeasured.push({
         flight,
+        w,
+        h,
         fx,
         fy,
         mx,
         my,
         tx,
         ty,
-        rot: tx < fx ? -10 : 10,
+        rot: tx < fx ? -12 : 12,
       });
     }
     setMeasuredFlights(nextMeasured);
   }, [flights, containerRef]);
 
-  if (!conduit && measuredFlights.length === 0) return null;
+  // Measure Damage FX (Option D: Backfeed Conduit Surge during runs, or chunky 1-by-1 Hazard/Core Packets from exact source)
+  useIsoLayoutEffect(() => {
+    if (damageBolts.length === 0 || shouldReduceMotion()) {
+      setMeasuredDamage(EMPTY);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setMeasuredDamage(EMPTY);
+      return;
+    }
+    const next: MeasuredDamageFx[] = [];
+    for (const bolt of damageBolts) {
+      const f =
+        measureAnchorRect(container, box, bolt.from, cachedServersRef.current) ??
+        (bolt.fallbackFrom ? measureAnchorRect(container, box, bolt.fallbackFrom, cachedServersRef.current) : null);
+      const t = measureAnchorRect(container, box, bolt.to, cachedServersRef.current);
+      if (!f || !t) continue;
+
+      const sourceRect: RelativeRect =
+        bolt.from === 'centerline'
+          ? {
+              left: f.left + f.width * 0.5 - 62,
+              top: f.top + f.height * 0.5 - 86,
+              width: 124,
+              height: 172,
+            }
+          : f;
+
+      const gripHitX = t.left + t.width * 0.5;
+      const gripHitY = t.top + t.height * 0.5;
+
+      if (bolt.mode === 'backfeed') {
+        const liveConduit = conduitRef.current;
+        const backfeedPaths: string[] = [];
+        let backfeedCutouts: RelativeRect[];
+        if (liveConduit) {
+          if (liveConduit.reverseBackdoorPath) backfeedPaths.push(liveConduit.reverseBackdoorPath);
+          backfeedPaths.push(liveConduit.reverseEntryPath);
+          backfeedCutouts = liveConduit.hudCutouts;
+        } else {
+          const runnerEl =
+            container.querySelector<HTMLElement>('[data-testid="runner-identity"]') ??
+            container.querySelector<HTMLElement>('#runner-board');
+          const rRect = runnerEl ? runnerEl.getBoundingClientRect() : null;
+          const rx = rRect && rRect.width > 0 ? rRect.left - box.left + rRect.width * 0.5 : gripHitX;
+          const runnerOnBottom = rRect && rRect.width > 0 ? rRect.top - box.top > f.top : t.top > f.top;
+          const ry =
+            rRect && rRect.width > 0
+              ? runnerOnBottom
+                ? rRect.top - box.top + 4
+                : rRect.bottom - box.top - 4
+              : gripHitY;
+          const sx = f.left + f.width * 0.5;
+          const sy = f.top + f.height * 0.5;
+          const cyMid = computeConduitSeamY(container, box, runnerOnBottom, ry, sy);
+          backfeedPaths.push(buildCircuitConduitPath(sx, sy, rx, ry, cyMid));
+          backfeedCutouts = measureConduitHudCutouts(container, box);
+        }
+        next.push({
+          bolt,
+          sourceRect,
+          backfeedPaths,
+          backfeedCutouts,
+          gripHitX,
+          gripHitY,
+          packets: [],
+        });
+      } else {
+        const count = Math.min(5, Math.max(1, bolt.amount));
+        const handCards = Array.from(
+          container.querySelectorAll<HTMLElement>('[data-testid="hand-runner"] [data-hand-card-id]'),
+        )
+          .map(el => el.getBoundingClientRect())
+          .filter(r => r.width > 0 && r.height > 0);
+        const fcx = sourceRect.left + sourceRect.width * 0.5;
+        const fcy = sourceRect.top + sourceRect.height * 0.5;
+        const packets: MeasuredDamagePacket[] = [];
+        for (let i = 0; i < count; i++) {
+          let tcx: number;
+          let tcy: number;
+          if (handCards.length > 0) {
+            const cardRect = handCards[Math.max(0, handCards.length - 1 - (i % handCards.length))];
+            tcx = cardRect.left - box.left + cardRect.width * 0.5;
+            tcy = cardRect.top - box.top + cardRect.height * 0.5;
+          } else {
+            const span = Math.min(t.width * 0.72, Math.max(40, count * 46));
+            const startX = gripHitX - span * 0.5;
+            tcx = count === 1 ? gripHitX : startX + (span * i) / (count - 1);
+            tcy = gripHitY;
+          }
+          const delayMs = 140 + i * DAMAGE_PACKET_STAGGER_MS;
+          packets.push({
+            key: `dmg-pkt-${bolt.id}-${i}`,
+            fx: fcx - 14,
+            fy: fcy - 14,
+            tx: tcx - 14,
+            ty: tcy - 14,
+            rot: i % 2 === 0 ? -18 : 18,
+            delayMs,
+            impactX: tcx,
+            impactY: tcy,
+            impactDelayMs: delayMs + 420,
+          });
+        }
+        next.push({
+          bolt,
+          sourceRect,
+          backfeedPaths: [],
+          backfeedCutouts: [],
+          gripHitX,
+          gripHitY,
+          packets,
+        });
+      }
+    }
+    setMeasuredDamage(next);
+  }, [damageBolts, containerRef]);
+
+  // Measure Amber Tag Target-Lock Lasers
+  useIsoLayoutEffect(() => {
+    if (tagBeams.length === 0 || shouldReduceMotion()) {
+      setMeasuredTagBeams(EMPTY);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setMeasuredTagBeams(EMPTY);
+      return;
+    }
+    const next: MeasuredTagBeam[] = [];
+    for (const beam of tagBeams) {
+      const f =
+        measureAnchorRect(container, box, beam.from, cachedServersRef.current) ??
+        (beam.fallbackFrom ? measureAnchorRect(container, box, beam.fallbackFrom, cachedServersRef.current) : null);
+      const t = measureAnchorRect(container, box, beam.to, cachedServersRef.current);
+      if (!f || !t) continue;
+      const x1 = f.left + f.width * 0.5;
+      const y1 = f.top + f.height * 0.5;
+      const x2 = t.left + t.width * 0.5;
+      const y2 = t.top + t.height * 0.5;
+      const cx = (x1 + x2) * 0.5 + (x1 < x2 ? -24 : 24);
+      const cy = (y1 + y2) * 0.5;
+      next.push({ beam, d: `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`, x2, y2 });
+    }
+    setMeasuredTagBeams(next);
+  }, [tagBeams, containerRef]);
+
+  // Measure Gain-Only Credit Streams (5-credit cluster + 1-credit coins)
+  useIsoLayoutEffect(() => {
+    if (creditStreams.length === 0 || shouldReduceMotion()) {
+      setMeasuredCoins(EMPTY);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setMeasuredCoins(EMPTY);
+      return;
+    }
+    const coins: MeasuredCreditCoin[] = [];
+    for (const stream of creditStreams) {
+      const f =
+        measureAnchorRect(container, box, stream.from, cachedServersRef.current) ??
+        (stream.fallbackFrom ? measureAnchorRect(container, box, stream.fallbackFrom, cachedServersRef.current) : null);
+      const t = measureAnchorRect(container, box, stream.to, cachedServersRef.current);
+      if (!f || !t) continue;
+      const fcx = f.left + f.width * 0.5;
+      const fcy = f.top + f.height * 0.5;
+      const tcx = t.left + t.width * 0.5;
+      const tcy = t.top + t.height * 0.5;
+      const tokens = decomposeCreditTokens(stream.amount);
+      tokens.forEach((tok, i) => {
+        const size = tok.five ? 28 : 20;
+        const half = size * 0.5;
+        const spreadX = (i - (tokens.length - 1) * 0.5) * 20;
+        const spreadY = i % 2 === 0 ? -18 : 14;
+        coins.push({
+          key: `${stream.id}-${i}`,
+          five: tok.five,
+          size,
+          fx: fcx - half,
+          fy: fcy - half,
+          mx: (fcx + tcx) * 0.5 + spreadX - half,
+          my: (fcy + tcy) * 0.5 + spreadY - half,
+          tx: tcx - half,
+          ty: tcy - half,
+          delayMs: i * 65,
+        });
+      });
+    }
+    setMeasuredCoins(coins);
+  }, [creditStreams, containerRef]);
+
+  // Measure Floating Token Hops (Bad Publicity newspaper & Advancement token)
+  useIsoLayoutEffect(() => {
+    if (tokenHops.length === 0 || shouldReduceMotion()) {
+      setMeasuredHops(EMPTY);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setMeasuredHops(EMPTY);
+      return;
+    }
+    const next: MeasuredTokenHop[] = [];
+    for (const hop of tokenHops) {
+      const f =
+        measureAnchorRect(container, box, hop.from, cachedServersRef.current) ??
+        (hop.fallbackFrom ? measureAnchorRect(container, box, hop.fallbackFrom, cachedServersRef.current) : null);
+      const t =
+        measureAnchorRect(container, box, hop.to, cachedServersRef.current) ??
+        (hop.fallbackTo ? measureAnchorRect(container, box, hop.fallbackTo, cachedServersRef.current) : null);
+      if (!f || !t) continue;
+      const half = hop.kind === 'badpub' ? 14 : 10;
+      const fcx = f.left + f.width * 0.5;
+      const fcy = f.top + f.height * 0.5;
+      const tcx = t.left + t.width * 0.5;
+      const tcy = t.top + t.height * 0.5;
+      next.push({
+        hop,
+        fx: fcx - half,
+        fy: fcy - half,
+        mx: (fcx + tcx) * 0.5 - half,
+        my: Math.min(fcy, tcy) - 24 - half,
+        tx: tcx - half,
+        ty: tcy - half,
+      });
+    }
+    setMeasuredHops(next);
+  }, [tokenHops, containerRef]);
+
+  // Measure Turn 0 Mulligan Sweep (hand -> deck -> 5-card deal)
+  useIsoLayoutEffect(() => {
+    if (!mulliganFx || shouldReduceMotion()) {
+      setMeasuredMulligan(EMPTY);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setMeasuredMulligan(EMPTY);
+      return;
+    }
+    const deckRect = measureAnchorRect(
+      container,
+      box,
+      mulliganFx.side === 'corp' ? 'pile-rd' : 'pile-stack',
+      cachedServersRef.current,
+    );
+    const handRect = measureAnchorRect(
+      container,
+      box,
+      mulliganFx.side === 'corp' ? 'hand-corp' : 'hand-runner',
+      cachedServersRef.current,
+    );
+    if (!deckRect || !handRect) {
+      setMeasuredMulligan(EMPTY);
+      return;
+    }
+
+    const cards: MeasuredMulliganCard[] = [];
+    const w = 52;
+    const h = 72;
+    const dcx = deckRect.left + deckRect.width * 0.5;
+    const dcy = deckRect.top + deckRect.height * 0.5;
+    const ownSlots = mulliganFx.newHandCardIds.slice(0, 5).map((cardId, i) => {
+      const measured = measureAnchorRect(container, box, `hand-card:${cardId}`, cachedServersRef.current);
+      if (measured) return measured;
+      return {
+        left: handRect.left + (handRect.width * (i + 0.5)) / 5 - w * 0.5,
+        top: handRect.top + handRect.height * 0.5 - h * 0.5,
+        width: w,
+        height: h,
+      };
+    });
+    const slots =
+      ownSlots.length > 0
+        ? ownSlots
+        : Array.from({ length: 5 }, (_, i) => ({
+            left: handRect.left + (handRect.width * (i + 0.5)) / 5 - w * 0.5,
+            top: handRect.top + handRect.height * 0.5 - h * 0.5,
+            width: w,
+            height: h,
+          }));
+
+    // Phase 1: Sweep 5 cards from hand back into deck
+    slots.forEach((slot, i) => {
+      const cw = Math.max(46, Math.min(120, Math.round(slot.width)));
+      const ch = Math.max(64, Math.min(168, Math.round(slot.height)));
+      cards.push({
+        key: `mul-in-${mulliganFx.id}-${i}`,
+        side: mulliganFx.side,
+        w: cw,
+        h: ch,
+        fx: slot.left,
+        fy: slot.top,
+        tx: dcx - cw * 0.5,
+        ty: dcy - ch * 0.5,
+        rot: (i - 2) * 3,
+        delayMs: i * 40,
+      });
+    });
+    // Phase 2: Deal 5 fresh cards back into exact hand slots (after deck riffle)
+    slots.forEach((slot, i) => {
+      const cw = Math.max(46, Math.min(120, Math.round(slot.width)));
+      const ch = Math.max(64, Math.min(168, Math.round(slot.height)));
+      cards.push({
+        key: `mul-out-${mulliganFx.id}-${i}`,
+        side: mulliganFx.side,
+        w: cw,
+        h: ch,
+        fx: dcx - cw * 0.5,
+        fy: dcy - ch * 0.5,
+        tx: slot.left,
+        ty: slot.top,
+        rot: -6,
+        delayMs: 680 + i * 65,
+      });
+    });
+    setMeasuredMulligan(cards);
+  }, [mulliganFx, containerRef]);
+
+  if (
+    !conduit &&
+    measuredFlights.length === 0 &&
+    measuredDamage.length === 0 &&
+    measuredTagBeams.length === 0 &&
+    measuredCoins.length === 0 &&
+    measuredHops.length === 0 &&
+    measuredMulligan.length === 0
+  ) {
+    return null;
+  }
+
+  const backfeedList = measuredDamage.filter(d => d.bolt.mode === 'backfeed');
+  const packetList = measuredDamage.filter(d => d.bolt.mode === 'packets');
+
+  const handleInspectPlay = (flight: CardFlightEvent) => {
+    if (!onInspectCard || !flight.cardCode) return;
+    onInspectCard({
+      instanceId: `flight-${flight.id}-${flight.cardCode}`,
+      cardCode: flight.cardCode,
+      isRezzed: true,
+      faceUp: true,
+      advancementCounters: 0,
+      tokens: {},
+      hostedCardIds: [],
+    });
+  };
 
   return (
     <div
       data-testid="tabletop-fx-stage"
-      aria-hidden="true"
       className="pointer-events-none absolute inset-0 z-40 overflow-hidden"
     >
+      {/* 1. Persistent Spliced Circuit Conduit (seam-routed + masked behind board tabs & centerline HUD) */}
       {conduit && (
         <svg
-          key={conduit.id}
           data-testid="run-jackin-conduit"
+          data-backdoor={conduit.backdoorPath ? 'true' : undefined}
+          data-hud-masked={conduit.hudCutouts.length > 0 ? 'true' : undefined}
           className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+          aria-hidden="true"
         >
-          <path
-            d={conduit.d}
-            fill="none"
-            stroke="rgba(236, 72, 153, 0.28)"
-            strokeWidth={6}
-            strokeLinecap="round"
-            className="fx-conduit-glow"
-          />
-          <path
-            d={conduit.d}
-            fill="none"
-            stroke="#f472b6"
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            pathLength={100}
-            className="fx-conduit-beam"
-          />
-          <circle
-            cx={conduit.x2}
-            cy={conduit.y2}
-            r={6}
-            fill="none"
-            stroke="#f472b6"
-            strokeWidth={2}
-            className="fx-conduit-dock"
-          />
+          {conduit.hudCutouts.length > 0 && (
+            <defs>
+              <mask id={conduitMaskId} maskUnits="userSpaceOnUse">
+                <rect x={-200} y={-200} width={9999} height={9999} fill="white" />
+                {conduit.hudCutouts.map((c, idx) => (
+                  <rect
+                    key={idx}
+                    data-testid="conduit-hud-cutout"
+                    x={c.left}
+                    y={c.top}
+                    width={c.width}
+                    height={c.height}
+                    rx={3}
+                    fill="black"
+                  />
+                ))}
+              </mask>
+            </defs>
+          )}
+          <g mask={conduit.hudCutouts.length > 0 ? `url(#${conduitMaskId})` : undefined}>
+            <path
+              key={`wire-${conduit.initSeq}-${conduit.endingKind ?? 'live'}`}
+              d={conduit.entryPath}
+              fill="none"
+              stroke={conduit.backdoorPath ? 'rgba(244, 114, 182, 0.34)' : 'rgba(244, 114, 182, 0.54)'}
+              strokeWidth={conduit.backdoorPath ? 1.5 : 1.75}
+              strokeLinecap="round"
+              strokeDasharray={conduit.backdoorPath && !conduit.endingKind ? '4 4' : undefined}
+              pathLength={100}
+              className={
+                conduit.endingKind === 'jack_out'
+                  ? 'fx-conduit-retract'
+                  : conduit.endingKind === 'etr'
+                    ? 'fx-conduit-sever'
+                    : 'fx-conduit-wire'
+              }
+            />
+            {!conduit.backdoorPath && !conduit.endingKind && (
+              <>
+                <path
+                  key={`glow-${conduit.initSeq}`}
+                  d={conduit.entryPath}
+                  fill="none"
+                  stroke="rgba(236, 72, 153, 0.28)"
+                  strokeWidth={6}
+                  strokeLinecap="round"
+                  className="fx-conduit-glow"
+                />
+                <path
+                  key={`beam-${conduit.initSeq}`}
+                  d={conduit.entryPath}
+                  fill="none"
+                  stroke="#f472b6"
+                  strokeWidth={2.75}
+                  strokeLinecap="round"
+                  pathLength={100}
+                  className="fx-conduit-beam"
+                />
+                <circle
+                  key={`dock-${conduit.initSeq}`}
+                  cx={conduit.entryX2}
+                  cy={conduit.entryY2}
+                  r={6}
+                  fill="none"
+                  stroke="#f472b6"
+                  strokeWidth={2}
+                  className="fx-conduit-dock"
+                />
+              </>
+            )}
+            {conduit.backdoorPath && (
+              <>
+                <circle cx={conduit.entryX2} cy={conduit.entryY2} r={3} fill="rgba(244, 114, 182, 0.55)" />
+                <path
+                  key={`bd-wire-${conduit.redirectSeq}-${conduit.endingKind ?? 'live'}`}
+                  d={conduit.backdoorPath}
+                  fill="none"
+                  stroke="rgba(244, 114, 182, 0.72)"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeDasharray={!conduit.endingKind ? '5 3' : undefined}
+                  pathLength={100}
+                  className={
+                    conduit.endingKind === 'jack_out'
+                      ? 'fx-conduit-retract'
+                      : conduit.endingKind === 'etr'
+                        ? 'fx-conduit-sever'
+                        : 'fx-conduit-wire'
+                  }
+                />
+                {!conduit.endingKind && (
+                  <>
+                    <path
+                      key={`bd-glow-${conduit.redirectSeq}`}
+                      d={conduit.backdoorPath}
+                      fill="none"
+                      stroke="rgba(236, 72, 153, 0.3)"
+                      strokeWidth={7}
+                      strokeLinecap="round"
+                      className="fx-conduit-glow"
+                    />
+                    <path
+                      key={`bd-beam-${conduit.redirectSeq}`}
+                      d={conduit.backdoorPath}
+                      fill="none"
+                      stroke="#f9a8d4"
+                      strokeWidth={3}
+                      strokeLinecap="round"
+                      pathLength={100}
+                      className="fx-conduit-beam"
+                    />
+                    <circle
+                      key={`bd-dock-${conduit.redirectSeq}`}
+                      cx={conduit.backdoorX2}
+                      cy={conduit.backdoorY2}
+                      r={7}
+                      fill="none"
+                      stroke="#f472b6"
+                      strokeWidth={2}
+                      className="fx-conduit-dock"
+                    />
+                  </>
+                )}
+              </>
+            )}
+          </g>
         </svg>
       )}
 
-      {measuredFlights.map(({ flight, fx, fy, mx, my, tx, ty, rot }) => {
+      {/* 2. Damage Backfeed Surges & Amber Tag Target-Lock Lasers */}
+      {(backfeedList.length > 0 || measuredTagBeams.length > 0) && (
+        <svg
+          data-testid="beam-fx-layer"
+          className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+          aria-hidden="true"
+        >
+          {backfeedList.map(({ bolt, backfeedPaths, backfeedCutouts, gripHitX, gripHitY }) => {
+            const isCore = bolt.kind === 'core';
+            const stroke = isCore ? '#a78bfa' : '#fb7185';
+            const glow = isCore ? 'rgba(139, 92, 246, 0.42)' : 'rgba(244, 63, 94, 0.42)';
+            const bfMaskId = `${conduitMaskId}-bf-${bolt.id}`;
+            return (
+              <g key={`dmg-bf-${bolt.id}`} data-testid={`damage-backfeed-${bolt.kind}`}>
+                {backfeedCutouts.length > 0 && (
+                  <defs>
+                    <mask id={bfMaskId} maskUnits="userSpaceOnUse">
+                      <rect x={-200} y={-200} width={9999} height={9999} fill="white" />
+                      {backfeedCutouts.map((c, idx) => (
+                        <rect key={idx} x={c.left} y={c.top} width={c.width} height={c.height} rx={3} fill="black" />
+                      ))}
+                    </mask>
+                  </defs>
+                )}
+                <g mask={backfeedCutouts.length > 0 ? `url(#${bfMaskId})` : undefined}>
+                  {backfeedPaths.map((d, idx) => (
+                    <React.Fragment key={idx}>
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke={glow}
+                        strokeWidth={9}
+                        strokeLinecap="round"
+                        pathLength={100}
+                        className="fx-damage-backfeed"
+                        style={idx > 0 ? { animationDelay: `${idx * 160}ms` } : undefined}
+                      />
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke={stroke}
+                        strokeWidth={3.2}
+                        strokeLinecap="round"
+                        pathLength={100}
+                        className="fx-damage-backfeed"
+                        style={idx > 0 ? { animationDelay: `${idx * 160}ms` } : undefined}
+                      />
+                    </React.Fragment>
+                  ))}
+                </g>
+                <circle
+                  cx={gripHitX}
+                  cy={gripHitY}
+                  r={12}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={2.5}
+                  className="fx-grip-hit-ring"
+                />
+              </g>
+            );
+          })}
+          {measuredTagBeams.map(({ beam, d, x2, y2 }) => (
+            <g key={`tag-${beam.id}`} data-testid="tag-laser-beam">
+              <path
+                d={d}
+                fill="none"
+                stroke="rgba(251, 191, 36, 0.32)"
+                strokeWidth={7}
+                strokeLinecap="round"
+                className="fx-conduit-glow"
+              />
+              <path
+                d={d}
+                fill="none"
+                stroke="#fbbf24"
+                strokeWidth={2.25}
+                strokeLinecap="round"
+                pathLength={100}
+                className="fx-tag-laser"
+              />
+              <circle
+                cx={x2}
+                cy={y2}
+                r={12}
+                fill="none"
+                stroke="#fbbf24"
+                strokeWidth={1.5}
+                strokeDasharray="4 3"
+                className="fx-tag-lock"
+              />
+            </g>
+          ))}
+        </svg>
+      )}
+
+      {/* 2b. Damage Source Charge Halos & 1-by-1 Hazard / Core Damage Packets */}
+      {measuredDamage.map(({ bolt, sourceRect }) => {
+        const isCore = bolt.kind === 'core';
+        return (
+          <div
+            key={`dmg-src-${bolt.id}`}
+            data-testid="damage-source-charge"
+            data-damage-kind={bolt.kind}
+            aria-hidden="true"
+            style={{
+              left: `${sourceRect.left}px`,
+              top: `${sourceRect.top}px`,
+              width: `${sourceRect.width}px`,
+              height: `${sourceRect.height}px`,
+            }}
+            className={`fx-damage-source-charge absolute rounded-md border-2 ${
+              isCore ? 'border-violet-400/90' : 'border-rose-400/90'
+            }`}
+          />
+        );
+      })}
+      {packetList.map(({ bolt, packets }) => {
+        const isCore = bolt.kind === 'core';
+        return (
+          <React.Fragment key={`dmg-pkts-${bolt.id}`}>
+            {packets.map(pkt => (
+              <React.Fragment key={pkt.key}>
+                <div
+                  data-testid={`damage-packet-${bolt.kind}`}
+                  aria-hidden="true"
+                  style={{
+                    ['--fx' as string]: `${pkt.fx}px`,
+                    ['--fy' as string]: `${pkt.fy}px`,
+                    ['--tx' as string]: `${pkt.tx}px`,
+                    ['--ty' as string]: `${pkt.ty}px`,
+                    ['--rot' as string]: `${pkt.rot}deg`,
+                    animationDelay: `${pkt.delayMs}ms`,
+                  }}
+                  className={`fx-damage-packet absolute top-0 left-0 w-7 h-7 rounded-full border-2 flex items-center justify-center p-1 shadow-xl ${
+                    isCore
+                      ? 'bg-violet-950 border-violet-300 text-violet-200 shadow-violet-500/60'
+                      : 'bg-rose-950 border-rose-300 text-rose-200 shadow-rose-500/60'
+                  }`}
+                >
+                  {isCore ? (
+                    <CoreDamageIcon className="w-full h-full" />
+                  ) : (
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="w-full h-full">
+                      <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
+                    </svg>
+                  )}
+                </div>
+                <div
+                  data-testid="damage-impact-ring"
+                  aria-hidden="true"
+                  style={{
+                    left: `${pkt.impactX}px`,
+                    top: `${pkt.impactY}px`,
+                    animationDelay: `${pkt.impactDelayMs}ms`,
+                  }}
+                  className={`fx-damage-impact-ring absolute w-8 h-8 rounded-full border-2 ${
+                    isCore ? 'border-violet-400' : 'border-rose-400'
+                  }`}
+                />
+              </React.Fragment>
+            ))}
+          </React.Fragment>
+        );
+      })}
+
+      {/* 3. Gain-Only Official NSG Credit Streams (5-credit cluster + 1-credit coins) */}
+      {measuredCoins.map(coin => (
+        <div
+          key={coin.key}
+          data-testid={coin.five ? 'credit-coin-5' : 'credit-coin-1'}
+          aria-hidden="true"
+          style={{
+            width: `${coin.size}px`,
+            height: `${coin.size}px`,
+            ['--fx' as string]: `${coin.fx}px`,
+            ['--fy' as string]: `${coin.fy}px`,
+            ['--mx' as string]: `${coin.mx}px`,
+            ['--my' as string]: `${coin.my}px`,
+            ['--tx' as string]: `${coin.tx}px`,
+            ['--ty' as string]: `${coin.ty}px`,
+            animationDelay: `${coin.delayMs}ms`,
+          }}
+          className={`fx-coin-arc pointer-events-none absolute top-0 left-0 rounded-full flex items-center justify-center shadow-lg ${
+            coin.five
+              ? 'p-1 bg-emerald-950/95 border-2 border-amber-300/90 text-emerald-200 shadow-emerald-400/50'
+              : 'p-0.5 bg-emerald-950/95 border border-emerald-400 text-emerald-300 shadow-emerald-500/40'
+          }`}
+        >
+          {coin.five ? <FiveCreditsIcon className="w-full h-full" /> : <CreditIcon className="w-full h-full" />}
+        </div>
+      ))}
+
+      {/* 4. Floating Bad Publicity Newspaper & Advancement Token Hops */}
+      {measuredHops.map(({ hop, fx, fy, mx, my, tx, ty }) => {
+        const isBadPub = hop.kind === 'badpub';
+        return (
+          <div
+            key={hop.id}
+            data-testid={`token-hop-${hop.kind}`}
+            aria-hidden="true"
+            style={{
+              ['--fx' as string]: `${fx}px`,
+              ['--fy' as string]: `${fy}px`,
+              ['--mx' as string]: `${mx}px`,
+              ['--my' as string]: `${my}px`,
+              ['--tx' as string]: `${tx}px`,
+              ['--ty' as string]: `${ty}px`,
+            }}
+            className={`fx-token-hop pointer-events-none absolute top-0 left-0 rounded-full flex items-center justify-center shadow-xl ${
+              isBadPub
+                ? 'w-7 h-7 p-1 bg-amber-950/95 border border-amber-400 text-amber-300'
+                : 'w-5 h-5 bg-amber-400 text-slate-950 font-mono font-extrabold text-[10px]'
+            }`}
+          >
+            {isBadPub ? <BadPublicityIcon className="w-full h-full" /> : '▲'}
+          </div>
+        );
+      })}
+
+      {/* 5. Turn 0 Mulligan Sweep Cards */}
+      {measuredMulligan.map(card => (
+        <div
+          key={card.key}
+          data-testid="mulligan-flight-card"
+          aria-hidden="true"
+          style={{
+            width: `${card.w}px`,
+            height: `${card.h}px`,
+            ['--fx' as string]: `${card.fx}px`,
+            ['--fy' as string]: `${card.fy}px`,
+            ['--tx' as string]: `${card.tx}px`,
+            ['--ty' as string]: `${card.ty}px`,
+            ['--r0' as string]: `${card.rot}deg`,
+            animationDelay: `${card.delayMs}ms`,
+          }}
+          className={`fx-mulligan-fly pointer-events-none absolute top-0 left-0 overflow-hidden rounded-[3px] border shadow-xl ${
+            card.side === 'corp' ? 'border-sky-400/80 bg-slate-900' : 'border-pink-400/80 bg-slate-900'
+          }`}
+        >
+          <img src={getCardBackUrl(card.side)} alt="" className="w-full h-full object-cover" />
+        </div>
+      ))}
+
+      {/* 7. Tabletop Card Flights */}
+      {measuredFlights.map(({ flight, w, h, fx, fy, mx, my, tx, ty, rot }) => {
         const isPlay = flight.kind === 'play';
-        const isTrash = flight.kind === 'trash';
+        const isScore = flight.kind === 'score';
+        const isStagedTrash = flight.kind === 'trash' && Boolean(flight.staged);
+        const isTrash = flight.kind === 'trash' && !flight.staged;
+        const isReturn = flight.kind === 'return';
         const isCorp = flight.side === 'corp';
-        const animClass = isPlay ? 'fx-card-play' : isTrash ? 'fx-card-trash' : 'fx-card-fly';
+        const animClass = isPlay
+          ? 'fx-card-play'
+          : isScore
+            ? 'fx-card-score'
+            : isStagedTrash
+              ? 'fx-trash-staged'
+              : isTrash
+                ? 'fx-card-trash'
+                : isReturn
+                  ? 'fx-card-return'
+                  : 'fx-card-fly';
+
         const style = {
+          width: `${w}px`,
+          height: `${h}px`,
           ['--fx' as string]: `${fx}px`,
           ['--fy' as string]: `${fy}px`,
           ['--mx' as string]: `${mx}px`,
           ['--my' as string]: `${my}px`,
           ['--tx' as string]: `${tx}px`,
           ['--ty' as string]: `${ty}px`,
+          ['--r0' as string]: flight.kind === 'draw' ? '-5deg' : '4deg',
           ['--rot' as string]: `${rot}deg`,
           ['--rot2' as string]: `${rot * 1.6}deg`,
-          ['--glow' as string]: isCorp ? 'rgba(56, 189, 248, 0.55)' : 'rgba(244, 114, 182, 0.58)',
+          ['--glow' as string]: isCorp ? 'rgba(56, 189, 248, 0.58)' : 'rgba(244, 114, 182, 0.6)',
           animationDelay: flight.delayMs ? `${flight.delayMs}ms` : undefined,
         } as React.CSSProperties;
 
         if (isPlay && flight.cardCode) {
           const def = getCardDefinition(flight.cardCode);
           return (
-            <div
+            <button
               key={flight.id}
+              type="button"
               data-testid="card-flight-play"
+              onClick={() => handleInspectPlay(flight)}
+              title={`Inspect ${def.title}`}
               style={style}
-              className={`${animClass} absolute top-0 left-0 w-[78px] h-[108px] overflow-hidden border-2 shadow-2xl ${
+              className={`${animClass} pointer-events-auto cursor-pointer absolute top-0 left-0 overflow-hidden border-2 shadow-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                 isCorp
-                  ? 'rounded-[6px] border-sky-400/90 bg-[#0b1526]'
-                  : 'rounded-[3px] border-pink-400/90 bg-[#180812]'
+                  ? 'rounded-[8px] border-sky-400/90 bg-[#0b1526]'
+                  : 'rounded-[4px] border-pink-400/90 bg-[#180812]'
               }`}
             >
               <CardArtImage
                 src={getCardImageUrl(flight.cardCode)}
                 alt={def.title}
                 def={def}
-                compact
                 loading="eager"
                 className="w-full h-full object-cover"
               />
-              {flight.title && (
-                <div className="absolute inset-x-0 bottom-0 px-1 py-0.5 bg-black/85 text-[9px] leading-tight font-mono font-bold text-slate-100 truncate text-center">
-                  {flight.title}
+              <div
+                className={`absolute inset-x-0 bottom-0 px-1.5 py-1 bg-black/85 border-t flex items-center justify-between gap-1 ${
+                  isCorp ? 'border-sky-400/40' : 'border-pink-400/40'
+                }`}
+              >
+                <span className={`text-[9px] font-bold uppercase tracking-wider shrink-0 ${isCorp ? 'text-sky-300 font-corp' : 'text-pink-300 font-mono'}`}>
+                  {isCorp ? 'Corp' : 'Runner'}
+                </span>
+                <span className="text-[10px] font-bold text-slate-100 truncate">{flight.title ?? def.title}</span>
+              </div>
+            </button>
+          );
+        }
+
+        if (isScore && flight.cardCode) {
+          const def = getCardDefinition(flight.cardCode);
+          return (
+            <div
+              key={flight.id}
+              data-testid="card-flight-score"
+              aria-hidden="true"
+              style={style}
+              className={`${animClass} pointer-events-none absolute top-0 left-0 overflow-hidden border-2 shadow-2xl ${
+                isCorp
+                  ? 'rounded-[8px] border-cyan-400 bg-[#0b1829]'
+                  : 'rounded-[4px] border-pink-400 bg-[#1f0816]'
+              }`}
+            >
+              <CardArtImage
+                src={getCardImageUrl(flight.cardCode)}
+                alt={def.title}
+                def={def}
+                loading="eager"
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-x-0 top-1.5 flex justify-center">
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] border text-[10px] font-cyber font-bold uppercase tracking-wider shadow-lg ${
+                    isCorp
+                      ? 'bg-cyan-500/95 text-slate-950 border-cyan-100'
+                      : 'bg-cyber-neonPink/95 text-white border-pink-200'
+                  }`}
+                >
+                  <AgendaDiamondIcon className="w-3 h-3" />
+                  {flight.badge ?? (isCorp ? 'Scored' : 'Stolen')}
+                </span>
+              </div>
+              {flight.points !== undefined && (
+                <div className="absolute inset-x-0 bottom-1.5 flex justify-center">
+                  <span className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 text-[11px] font-mono font-extrabold shadow-lg">
+                    +{flight.points} PTS
+                  </span>
                 </div>
               )}
+            </div>
+          );
+        }
+
+        if (isStagedTrash) {
+          const def = flight.cardCode ? getCardDefinition(flight.cardCode) : null;
+          return (
+            <div
+              key={flight.id}
+              data-testid="card-flight-trash-staged"
+              aria-hidden="true"
+              style={style}
+              className={`${animClass} pointer-events-none absolute top-0 left-0 overflow-hidden border-2 shadow-2xl ${
+                isCorp
+                  ? 'rounded-[7px] border-rose-400/85 bg-[#120b12]'
+                  : 'rounded-[4px] border-rose-400/85 bg-[#160910]'
+              }`}
+            >
+              {def && flight.cardCode ? (
+                <CardArtImage
+                  src={getCardImageUrl(flight.cardCode)}
+                  alt={def.title}
+                  def={def}
+                  loading="eager"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <img src={getCardBackUrl(flight.side)} alt="" className="w-full h-full object-cover" />
+              )}
+              <div className="fx-trash-stamp absolute left-1/2 top-1/2 px-2.5 py-0.5 rounded-[2px] border-2 border-rose-200 bg-rose-700/95 text-white font-cyber font-bold uppercase tracking-[0.18em] text-xs shadow-xl whitespace-nowrap">
+                TRASHED
+              </div>
             </div>
           );
         }
@@ -474,13 +1689,16 @@ export const TabletopFxStage: React.FC<{
           <div
             key={flight.id}
             data-testid={`card-flight-${flight.kind}`}
+            aria-hidden="true"
             style={style}
-            className={`${animClass} absolute top-0 left-0 w-[48px] h-[66px] overflow-hidden rounded-[3px] border shadow-xl ${
+            className={`${animClass} pointer-events-none absolute top-0 left-0 overflow-hidden rounded-[3px] border shadow-xl ${
               isTrash
                 ? 'border-rose-400/85 bg-rose-950/90'
-                : isCorp
-                  ? 'border-sky-400/75 bg-slate-900'
-                  : 'border-pink-400/75 bg-slate-900'
+                : isReturn
+                  ? 'border-amber-400/80 bg-slate-900'
+                  : isCorp
+                    ? 'border-sky-400/75 bg-slate-900'
+                    : 'border-pink-400/75 bg-slate-900'
             }`}
           >
             {flight.cardCode ? (
@@ -493,14 +1711,14 @@ export const TabletopFxStage: React.FC<{
                 className="w-full h-full object-cover"
               />
             ) : (
-              <img
-                src={getCardBackUrl(flight.side)}
-                alt=""
-                className="w-full h-full object-cover"
-              />
+              <img src={getCardBackUrl(flight.side)} alt="" className="w-full h-full object-cover" />
             )}
-            {isTrash && flight.badge && (
-              <div className="absolute inset-x-0 bottom-0 bg-rose-950/90 text-[8px] font-mono font-bold uppercase tracking-wider text-rose-200 text-center py-px">
+            {(isTrash || isReturn) && flight.badge && (
+              <div
+                className={`absolute inset-x-0 bottom-0 text-[8px] font-mono font-bold uppercase tracking-wider text-center py-px ${
+                  isTrash ? 'bg-rose-950/90 text-rose-200' : 'bg-slate-950/90 text-amber-200'
+                }`}
+              >
                 {flight.badge}
               </div>
             )}

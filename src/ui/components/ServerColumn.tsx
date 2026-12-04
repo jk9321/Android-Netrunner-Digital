@@ -14,7 +14,7 @@ import { useLiveGameState } from '../liveValues';
 import { AgendaDiamondIcon, Credits } from './CreditIcon';
 import { serverRunPreview } from '../encounterPlan';
 import { useAnimationsEnabled } from '../animations';
-import { useRunEnded, useRunRedirect } from '../tableFx';
+import { useConduitPlugging, useRunEnded, useRunRedirect } from '../tableFx';
 
 /** Card-flip icon representing rezzing (flipping a Corp card faceup). */
 export function RezIcon({ className = 'w-[1.1em] h-[1.1em] shrink-0' }: { className?: string }) {
@@ -111,13 +111,15 @@ const smallButton =
   'pointer-events-auto px-[0.2em] w-full min-w-0 overflow-hidden bg-[#0e1b2a]/95 hover:bg-sky-900/90 text-sky-100 text-[0.82em] leading-[1.55em] font-corp font-semibold whitespace-nowrap rounded-[5px] border border-sky-400/50 shadow flex items-center justify-center gap-0.5 transition-all';
 
 /** Non-overlapping glowing left-edge Runner trace indicator that glides smoothly from Outer Ice -> Inner Ice -> Root (and across redirected servers). */
-const RunnerTraceIndicator: React.FC<{ animated: boolean }> = ({ animated }) => (
+const RunnerTraceIndicator: React.FC<{ animated: boolean; plugging?: boolean }> = ({ animated, plugging = false }) => (
   <motion.div
     layoutId={animated ? 'runner-trace' : undefined}
     transition={animated ? { type: 'spring', stiffness: 460, damping: 34 } : { duration: 0 }}
     data-testid="runner-trace-indicator"
     aria-hidden="true"
-    className="pointer-events-none absolute -left-[7px] top-1.5 bottom-1.5 z-30 flex items-center"
+    className={`pointer-events-none absolute -left-[7px] top-1.5 bottom-1.5 z-30 flex items-center transition-opacity duration-150 ${
+      plugging ? 'opacity-0' : 'opacity-100'
+    }`}
   >
     <span className="block w-[3px] h-full rounded-full bg-pink-400 shadow-[0_0_8px_rgba(244,114,182,0.95)]" />
     <span className="ml-[1px] text-[9px] leading-none text-pink-300 drop-shadow-[0_0_4px_rgba(244,114,182,0.9)]">▸</span>
@@ -148,8 +150,10 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
   const animationsOn = useAnimationsEnabled();
   const redirect = useRunRedirect();
   const runEnded = useRunEnded();
+  const conduitPlugging = useConduitPlugging();
   const isRedirectTarget = redirect?.toServer === server.id;
   const isRunEndTarget = !run && runEnded?.serverId === server.id;
+  const delayRail = animationsOn && conduitPlugging;
   const renderRezCost = (c: CardInstance) => {
     const printed = cardDef(c).cost || 0;
     const live = gameState ? rezCostOf(gameState, c) : printed;
@@ -220,7 +224,7 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
         atRoot ? 'bg-pink-500/10 ring-1 ring-cyber-neonPink/60' : ''
       } ${isBreaching ? 'fx-breach-wave' : ''}`}
     >
-      {atRoot && <RunnerTraceIndicator animated={animationsOn} />}
+      {atRoot && <RunnerTraceIndicator animated={animationsOn} plugging={delayRail} />}
       {anchor &&
         (serverTarget ? (
           <div
@@ -306,7 +310,7 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
             hosted={hostedOnIce(iceCard)}
             atRunner={isAtThisIce}
           >
-            {isAtThisIce && <RunnerTraceIndicator animated={animationsOn} />}
+            {isAtThisIce && <RunnerTraceIndicator animated={animationsOn} plugging={delayRail} />}
             {/* Ice lies sideways, as on the table; the zoom panel shows it upright */}
             <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90">
               <CardView
@@ -388,7 +392,9 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
         <div
           data-testid="runner-trace-rail"
           aria-hidden="true"
-          className="pointer-events-none absolute left-[2px] top-1.5 bottom-1.5 w-[2px] rounded-full bg-pink-500/25"
+          className={`pointer-events-none absolute left-[2px] top-1.5 bottom-1.5 w-[2px] rounded-full bg-pink-500/25 transition-opacity duration-150 ${
+            delayRail ? 'opacity-0' : 'opacity-100'
+          }`}
         />
       )}
       {/* Jack-out retract or ETR sever fade on the left rail when a run ends */}

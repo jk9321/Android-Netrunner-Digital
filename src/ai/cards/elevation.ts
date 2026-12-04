@@ -465,6 +465,8 @@ export const ELEVATION: Record<string, CardAI> = {
     corp: (state, code, { cost, risk }) => ({ keep: perTurn(state, counterWorthOf(state, code, 'power'), risk, 0, 3) - cost }),
     counters: { power: () => 1.5 }, // 1 net damage each, when an agenda is scored or stolen
     counterFormulas: { power: gioanPower },
+    // R-246: the Runner's steal price (runs.ts stealHit): 1 net plus up to 2 power counters, the turn's first score or steal
+    runFacts: { stealToll: { damage: { kind: 'net', n: 1, plusCounters: { kind: 'power', max: 2 } }, firstEachTurn: true, rezzed: true } },
     // "Do 1 net damage plus 1 net damage for each power counter removed this way" (up to 2). The text read 3 whatever the
     // counters (ai-winnow-reach): 1 and the most counters a copy on the board hosts, up to 2. Counters are placed only when
     // the discard phase ends, so the Corp's turn cannot raise this before a score
@@ -533,7 +535,7 @@ export const ELEVATION: Record<string, CardAI> = {
     turnIncome: { credits: 1 }, // When your turn begins, gain 1 credit
     synergy: { gives: { econ: 1 }, when: ['threat'] },
     // Threat 2 -> When the Runner trashes this asset (while it is rezzed), give them 1 tag
-    runFacts: { trashedByRunner: { tags: 1, when: { threatAtLeast: 2 }, rezzed: true } },
+    runFacts: { trashToll: { of: 'self', tags: 1, when: { threatAtLeast: 2 }, rezzed: true } },
     value: { keep: 3, econ: 2.5 },
     // 1 credit each turn
     corp: (state, _code, { cost, risk }) => {

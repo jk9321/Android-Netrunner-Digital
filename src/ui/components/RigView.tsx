@@ -7,6 +7,8 @@ import { Cpu, HardDrive, Link2, Users } from 'lucide-react';
 import { clearHostLink, lightHostLink, useHostLinkLit } from '../hostLinks';
 import type { IceSubtype } from '../../core/scripts/types';
 import { ScrollEdgeContainer } from './ScrollEdgeCue';
+import { shouldReduceMotion } from '../animations';
+import { useVirusPurge } from '../tableFx';
 
 interface RigViewProps {
   rig: RunnerRig;
@@ -266,6 +268,9 @@ export const RigView: React.FC<RigViewProps> = ({ rig, onInspectCard, aside, hos
       />
     </div>
   );
+  const virusPurge = useVirusPurge();
+  const showPurgeSweep = Boolean(virusPurge && !shouldReduceMotion());
+
   return (
     // Wide desktop (1400px+): single row (Identity + Stack/Heap beside Programs | Hardware | Resources) so Corp ice gets maximum vertical room.
     // Standard desktop / laptop (< 1400px): 2-row rig with Programs nearest the center line facing Corp ice, Hardware and Resources below.
@@ -280,7 +285,7 @@ export const RigView: React.FC<RigViewProps> = ({ rig, onInspectCard, aside, hos
           <div className="flex flex-col min-[1400px]:flex-row items-center min-[1400px]:items-end gap-3 min-[1400px]:gap-2 pt-[5px]">{aside}</div>
         </div>
       )}
-      <div className="flex flex-col min-[1400px]:flex-row gap-1 min-[1400px]:gap-2 flex-1 min-w-0">
+      <div className="relative flex flex-col min-[1400px]:flex-row gap-1 min-[1400px]:gap-2 flex-1 min-w-0 overflow-hidden">
         {mirrored ? (
           <>
             {hwResRow}
@@ -291,6 +296,14 @@ export const RigView: React.FC<RigViewProps> = ({ rig, onInspectCard, aside, hos
             {programsRow}
             {hwResRow}
           </>
+        )}
+        {showPurgeSweep && virusPurge && (
+          <div
+            key={virusPurge.id}
+            data-testid="virus-purge-sweep"
+            aria-hidden="true"
+            className="fx-purge-sweep pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-cyan-400/25 to-transparent border-r-2 border-cyan-300/80 z-30"
+          />
         )}
       </div>
     </div>

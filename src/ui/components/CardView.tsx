@@ -18,7 +18,7 @@ import { iceSubtypes } from '../../core/engine/ice';
 import type { IceSubtype } from '../../core/scripts/types';
 import { shouldReduceMotion } from '../animations';
 import { liveCardModifiers, useLiveGameState } from '../liveValues';
-import { useBreakerBoosted, useIceBroken, useLastActed } from '../tableFx';
+import { useBreakerBoosted, useIceBroken, useIncomingCard, useLastActed } from '../tableFx';
 
 /** Dwell delay before a tabletop card opens its floating hover popout, so passing across a busy board stays calm. */
 export const BOARD_HOVER_DWELL_MS = 220;
@@ -489,6 +489,7 @@ const FlippingCard: React.FC<CardViewProps> = props => {
   const lastActed = useLastActed(isInstalledOnTable ? props.card.instanceId : null);
   const boostSeq = useBreakerBoosted(isInstalledOnTable ? props.card.instanceId : null);
   const brokenFx = useIceBroken(isInstalledOnTable ? props.card.instanceId : null);
+  const isIncoming = useIncomingCard(isInstalledOnTable ? props.card.instanceId : null);
   const lastActedRing =
     !markClass && lastActed
       ? lastActed.side === 'corp'
@@ -501,17 +502,21 @@ const FlippingCard: React.FC<CardViewProps> = props => {
   const [rezFlashSeq, setRezFlashSeq] = useState(0);
   const prefersReduced = shouldReduceMotion();
 
-  // First mount on table (install): Option 1 Caddy Settle (y: -8 -> 0 over 160ms)
+  // Seamless install handoff: while an install flight is mid-air toward this card, stay hidden so the
+  // flying card lands directly into this slot, then crossfade cleanly into place.
   useEffect(() => {
     if (prefersReduced || !isInstalledOnTable) return;
+    if (isIncoming) {
+      controls.set({ opacity: 0, scale: 0.96, y: 0 });
+      return;
+    }
     void controls.start({
       y: 0,
+      scale: 1,
       opacity: 1,
-      transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] },
+      transition: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
     });
-    // Only on initial mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [isIncoming, isInstalledOnTable, prefersReduced, controls]);
 
   // Face flip (rez / reveal / double-sided identity): Blade Snap without remounting CardFace / <img>
   useEffect(() => {
@@ -525,7 +530,7 @@ const FlippingCard: React.FC<CardViewProps> = props => {
     void controls.start({
       rotateY: 0,
       opacity: 1,
-      transition: { duration: 0.14, ease: [0.2, 1.25, 0.4, 1] },
+      transition: { duration: 0.16, ease: [0.2, 1.25, 0.4, 1] },
     });
   }, [face, props.card.isRezzed, controls]);
 
@@ -534,10 +539,17 @@ const FlippingCard: React.FC<CardViewProps> = props => {
   return (
     <motion.div
       ref={ref}
+      data-card-id={isInstalledOnTable ? props.card.instanceId : undefined}
       data-board-target={tableTarget ? 'true' : undefined}
       data-last-acted={lastActed ? lastActed.label : undefined}
       className={`relative shrink-0 rounded-[3px] ${markClass || lastActedRing}`}
-      initial={prefersReduced || !isInstalledOnTable ? false : { y: -8, opacity: 0.75 }}
+      initial={
+        prefersReduced || !isInstalledOnTable
+          ? false
+          : isIncoming
+            ? { opacity: 0, scale: 0.96, y: 0 }
+            : { y: -6, opacity: 0.82 }
+      }
       animate={controls}
       style={{ transformPerspective: 700 }}
     >
@@ -575,7 +587,7 @@ const FlippingCard: React.FC<CardViewProps> = props => {
           transition={{ duration: 0.5, times: [0, 0.2, 1], ease: 'easeOut' }}
         />
       )}
-      {lastActed && lastActedText && (
+      {lastActed && lastActedText && lastActed.label !== 'Advanced' && (
         <div
           key={lastActed.seq}
           data-testid={`last-acted-${props.card.instanceId}`}
@@ -586,7 +598,7 @@ const FlippingCard: React.FC<CardViewProps> = props => {
               : 'top-1 left-1/2 -translate-x-1/2'
           } ${
             lastActed.side === 'corp'
-              ? 'inline-flex items-center gap-1 rounded-full bg-[#0d1829]/95 border border-sky-400/55 px-2 py-[2px] text-[9.5px] leading-none font-corp font-semibold text-sky-200 backdrop-blur-sm'
+              ? 'inline-flex items-center gap-1 rounded-full bg-[#0d1829]/95 border border-sky-400/55 px-2 py-[2px] text-[9.5px] leading-none font-corp font-semibold text-sky-200'
               : 'inline-flex items-center rounded-[2px] bg-[#080d14]/95 border border-slate-700/80 border-l-2 border-l-pink-400 px-1.5 py-[2px] text-[9px] leading-none font-mono font-bold uppercase tracking-wider text-pink-200'
           }`}
         >

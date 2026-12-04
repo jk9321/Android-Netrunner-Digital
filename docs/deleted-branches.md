@@ -118,3 +118,4 @@ merged ones, cleanup-*) go with the nightly merged-only rule.
 | ai-untangle-umirror-arm2 | 4f08e0a0681969a9125c8e6ba1d76d9fce08887e | 2026-12-01 | U-M split measurement arm |
 | ai-untangle-umirror-arm4 | 4dfe7fbd0909ef3d600beb2769b9f45123681366 | 2026-12-01 | U-M split measurement arm |
 | ai-untangle-umirror-arm5 | 355e162bfc721f842137fde28f1e35fc96bcec14 | 2026-12-01 | U-M split measurement arm |
+| ai-corp-f201-f202-base | c1be3568563e429a06013a9e11d50873af89c617 | 2026-12-04 | F201/F202 measurement base (beta + the corp-losses deck change only); the work merged to beta |

@@ -1,6 +1,8 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CardInstance, GameAction, GameState, iceSubtypes, knownInRd } from '../../core';
+import { shouldReduceMotion } from '../animations';
 import type { Seat } from '../seatLegality';
+import { useRemoteCollapses } from '../tableFx';
 import { canSeeRunnerSecrets, Viewer } from '../viewer';
 import { useAutoFit } from '../useAutoFit';
 import { CardView } from './CardView';
@@ -9,11 +11,19 @@ import { ScrollEdgeContainer } from './ScrollEdgeCue';
 import { buildCorpScurvePaths, SectorRimTrace } from './SectorRimTrace';
 import { ServerColumn } from './ServerColumn';
 import { SideStrip } from './SideStrip';
-import { RedirectBeamOverlay } from './TableFxOverlay';
 import type { ZoneId } from './ZoneViewer';
+
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 /** Reversed: Archives sorts first; remotes (-1) keep their order after HQ. */
 const CENTRAL_ORDER = ['hq', 'rd', 'archives'];
+
+interface ServerSlotSnapshot {
+  name: string;
+  width: number;
+  height: number;
+  afterId: string;
+}
 
 interface CorpBoardProps {
   gameState: GameState;
@@ -49,10 +59,12 @@ export function CorpBoard({
   const corpTabRef = useRef<HTMLDivElement>(null);
   const corpChassisRef = useRef<HTMLElement>(null);
   const serversScrollRef = useRef<HTMLDivElement>(null);
+  const serverSnapshotRef = useRef<Map<string, ServerSlotSnapshot>>(new Map());
   const svgId = useId().replace(/:/g, '');
   useAutoFit(serversScrollRef);
   const { corp, runner, activePlayer, activeRun, winner } = gameState;
   const isCorpTurn = activePlayer === 'corp' && !winner;
+  const remoteCollapses = useRemoteCollapses();
 
   const [shellPaths, setShellPaths] = useState<{ topRim: string; fullPath: string } | null>(null);
 
@@ -84,6 +96,24 @@ export function CorpBoard({
     [corp.servers],
   );
 
+  // Snapshot live server widths & predecessor order so a collapsing remote holds its exact slot in-flow
+  useIsoLayoutEffect(() => {
+    const scroller = serversScrollRef.current;
+    for (let i = 0; i < sortedServers.length; i++) {
+      const s = sortedServers[i];
+      const afterId = sortedServers[i - 1]?.id ?? 'hq';
+      const el = scroller?.querySelector<HTMLElement>(`[data-server-id="${s.id}"]`);
+      const rect = el?.getBoundingClientRect();
+      const prev = serverSnapshotRef.current.get(s.id);
+      serverSnapshotRef.current.set(s.id, {
+        name: s.name,
+        width: rect && rect.width > 0 ? Math.round(rect.width) : (prev?.width ?? 112),
+        height: rect && rect.height > 0 ? Math.round(rect.height) : (prev?.height ?? 140),
+        afterId,
+      });
+    }
+  }, [sortedServers]);
+
   // Track server changes so new/updated off-screen servers trigger the pulsing ScrollEdgeContainer alert
   const serverSignatures = useMemo(() => {
     const map = new Map<string, string>();
@@ -103,79 +133,123 @@ export function CorpBoard({
   // The servers only change with the game state or who is looking, so selecting a
   // card, opening a zone or resizing cards reuses them instead of redrawing the whole table.
   // (Their buttons call onAction, which always works on the latest state.)
-  const serversView = useMemo(
-    () =>
-      sortedServers.map(server => (
-        <ServerColumn
-          key={server.id}
-          server={server}
-          activePlayer={activePlayer}
-          perspective={viewer}
-          mirrored={mirrored}
-          run={activeRun?.server === server.id ? activeRun : null}
-          onInitiateRun={
-            runnerCanAct
-              ? (sId) => onAction({ type: 'INITIATE_RUN', player: 'runner', targetServerId: sId })
-              : undefined
-          }
-          onRezCard={(cId) =>
-            onAction({ type: 'REZ_CARD', player: 'corp', cardInstanceId: cId })
-          }
-          onAdvanceCard={(cId, sId) =>
-            onAction({ type: 'ADVANCE_CARD', player: 'corp', cardInstanceId: cId, serverId: sId })
-          }
-          onScoreCard={(cId) =>
-            onAction({ type: 'SCORE_AGENDA', player: 'corp', cardInstanceId: cId })
-          }
-          canRez={(card) => corpCanAct && seat.can(rezAction(card))}
-          canAdvance={(card) =>
-            corpCanAct &&
-            seat.can({ type: 'ADVANCE_CARD', player: 'corp', cardInstanceId: card.instanceId, serverId: server.id })
-          }
-          canScore={(card) =>
-            corpCanAct && seat.can({ type: 'SCORE_AGENDA', player: 'corp', cardInstanceId: card.instanceId })
-          }
-          onInspectCard={(card) => onInspectCard(card)}
-          hostedOnIce={(ice) => onIce.filter(c => c.hostedOnId === ice.instanceId)}
-          iceTypes={(ice) => iceSubtypes(ice, gameState)}
-          anchor={
-            server.id === 'hq' ? (
-              <CardView card={corp.identity} size="fit" notInstalled onInspect={onInspectCard} />
-            ) : server.id === 'rd' ? (
-              <Pile
-                label="R&D"
-                count={corp.rd.length}
-                side="corp"
-                size="fit"
-                hideLabel
-                // Nobody may look through the decks during play; once the game is over anyone can (rules 1.7.1).
-                // During play it opens the cards the Runner has seen in R&D.
-                onClick={
-                  gameState.winner || (canSeeRunnerSecrets(viewer) && knownInRd(gameState).length > 0)
-                    ? () => onOpenZone('rd')
-                    : undefined
-                }
-                seenCount={canSeeRunnerSecrets(viewer) ? knownInRd(gameState).length : undefined}
-                testId="pile-rd"
-              />
-            ) : server.id === 'archives' ? (
-              <Pile
-                label="Archives"
-                count={corp.archives.faceUp.length + corp.archives.faceDown.length}
-                side="corp"
-                topCard={corp.archives.faceUp[corp.archives.faceUp.length - 1]}
-                size="fit"
-                hideLabel
-                onClick={() => onOpenZone('archives')}
-                testId="pile-archives"
-              />
-            ) : undefined
-          }
-        />
-      )),
+  const serversView = useMemo(() => {
+    const activeCollapses = shouldReduceMotion()
+      ? []
+      : remoteCollapses.filter(c => !corp.servers[c.serverId]);
+    const liveIds = new Set(sortedServers.map(s => s.id));
+    const afterMap = new Map<string, typeof activeCollapses>();
+    const trailing: typeof activeCollapses = [];
+    for (const collapse of activeCollapses) {
+      const snap = serverSnapshotRef.current.get(collapse.serverId);
+      const afterId = snap?.afterId ?? 'hq';
+      if (liveIds.has(afterId)) {
+        const list = afterMap.get(afterId) ?? [];
+        list.push(collapse);
+        afterMap.set(afterId, list);
+      } else {
+        trailing.push(collapse);
+      }
+    }
+
+    const renderCollapseGhost = (collapse: (typeof activeCollapses)[number]) => {
+      const snap = serverSnapshotRef.current.get(collapse.serverId);
+      const w = snap?.width ?? 112;
+      const h = snap?.height ?? 140;
+      const label = snap?.name ?? collapse.serverId;
+      return (
+        <div
+          key={`collapse-${collapse.id}`}
+          data-testid={`remote-collapse-${collapse.serverId}`}
+          aria-hidden="true"
+          style={{ ['--collapse-w' as string]: `${w}px`, height: `${h}px` }}
+          className="fx-remote-collapse-slot shrink-0 pointer-events-none overflow-hidden rounded-[9px] border-2 border-dashed border-sky-400/60 bg-sky-950/20 flex flex-col items-center justify-center gap-0.5 text-[10px] font-mono uppercase tracking-wider text-sky-300/80"
+        >
+          <span className="truncate max-w-full px-2">{label}</span>
+          <span className="text-[9px] text-sky-400/75">Closed</span>
+        </div>
+      );
+    };
+
+    return (
+      <>
+        {sortedServers.map(server => (
+          <Fragment key={server.id}>
+            <ServerColumn
+              server={server}
+              activePlayer={activePlayer}
+              perspective={viewer}
+              mirrored={mirrored}
+              run={activeRun?.server === server.id ? activeRun : null}
+              onInitiateRun={
+                runnerCanAct
+                  ? (sId) => onAction({ type: 'INITIATE_RUN', player: 'runner', targetServerId: sId })
+                  : undefined
+              }
+              onRezCard={(cId) =>
+                onAction({ type: 'REZ_CARD', player: 'corp', cardInstanceId: cId })
+              }
+              onAdvanceCard={(cId, sId) =>
+                onAction({ type: 'ADVANCE_CARD', player: 'corp', cardInstanceId: cId, serverId: sId })
+              }
+              onScoreCard={(cId) =>
+                onAction({ type: 'SCORE_AGENDA', player: 'corp', cardInstanceId: cId })
+              }
+              canRez={(card) => corpCanAct && seat.can(rezAction(card))}
+              canAdvance={(card) =>
+                corpCanAct &&
+                seat.can({ type: 'ADVANCE_CARD', player: 'corp', cardInstanceId: card.instanceId, serverId: server.id })
+              }
+              canScore={(card) =>
+                corpCanAct && seat.can({ type: 'SCORE_AGENDA', player: 'corp', cardInstanceId: card.instanceId })
+              }
+              onInspectCard={(card) => onInspectCard(card)}
+              hostedOnIce={(ice) => onIce.filter(c => c.hostedOnId === ice.instanceId)}
+              iceTypes={(ice) => iceSubtypes(ice, gameState)}
+              anchor={
+                server.id === 'hq' ? (
+                  <div data-testid="corp-identity" className="shrink-0">
+                    <CardView card={corp.identity} size="fit" notInstalled onInspect={onInspectCard} />
+                  </div>
+                ) : server.id === 'rd' ? (
+                  <Pile
+                    label="R&D"
+                    count={corp.rd.length}
+                    side="corp"
+                    size="fit"
+                    hideLabel
+                    // Nobody may look through the decks during play; once the game is over anyone can (rules 1.7.1).
+                    // During play it opens the cards the Runner has seen in R&D.
+                    onClick={
+                      gameState.winner || (canSeeRunnerSecrets(viewer) && knownInRd(gameState).length > 0)
+                        ? () => onOpenZone('rd')
+                        : undefined
+                    }
+                    seenCount={canSeeRunnerSecrets(viewer) ? knownInRd(gameState).length : undefined}
+                    testId="pile-rd"
+                  />
+                ) : server.id === 'archives' ? (
+                  <Pile
+                    label="Archives"
+                    count={corp.archives.faceUp.length + corp.archives.faceDown.length}
+                    side="corp"
+                    topCard={corp.archives.faceUp[corp.archives.faceUp.length - 1]}
+                    size="fit"
+                    hideLabel
+                    onClick={() => onOpenZone('archives')}
+                    testId="pile-archives"
+                  />
+                ) : undefined
+              }
+            />
+            {afterMap.get(server.id)?.map(renderCollapseGhost)}
+          </Fragment>
+        ))}
+        {trailing.map(renderCollapseGhost)}
+      </>
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [gameState, seat, viewer, corpCanAct, runnerCanAct, mirrored],
-  );
+  }, [gameState, seat, viewer, corpCanAct, runnerCanAct, mirrored, remoteCollapses]);
 
   const gradId = `corp-glass-${svgId}`;
   const sheenId = `corp-sheen-${svgId}`;
@@ -210,6 +284,7 @@ export function CorpBoard({
       <div className="flex items-end justify-between gap-2 min-w-0 z-10">
         <div
           ref={corpTabRef}
+          data-board-tab="corp"
           className={`inline-flex items-center gap-1.5 px-3.5 ${centerHud ? 'h-[28px]' : 'h-[25px]'} text-[11px] font-semibold tracking-wide shrink-0 select-none ${
             shellPaths ? '' : 'rounded-t-[11px] bg-[#111824] border border-b-0 border-sky-300/25 -mb-[1px]'
           }`}
@@ -258,8 +333,6 @@ export function CorpBoard({
         >
           {serversView}
         </ScrollEdgeContainer>
-
-        <RedirectBeamOverlay containerRef={corpChassisRef} />
 
         {mirrored && <SideStrip side="corp" edge="bottom" state={gameState} viewer={viewer} onInspect={onInspectCard} onOpenZone={onOpenZone} />}
       </section>

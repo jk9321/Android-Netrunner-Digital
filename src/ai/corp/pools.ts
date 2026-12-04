@@ -1,5 +1,5 @@
 import { CardInstance, GameState, cardDef, getCardDefinition } from '../../core';
-import { pointGain, stealWinWorth, stealWins } from '../valueModel';
+import { pointGain, stealWinWorth, stealWins, progress } from '../valueModel';
 import { corpRd } from '../hiddenPool';
 import { evaluate } from '../evaluate';
 import { breachedServer, canPaySteal, stealSet } from '../runs';
@@ -114,7 +114,7 @@ export function runLoss(state: GameState): number {
 }
 
 /** A stolen set of `points` (F173): the game where it wins (stealWinWorth, the Corp's view), else the points' gain on the clock. */
-export const stealPrice = (state: GameState, points: number): number => (points <= 0 ? 0 : stealWins(state, points) ? stealWinWorth(state, 'corp') : pointGain(state.runner.score, points));
+export const stealPrice = (state: GameState, points: number): number => (points <= 0 ? 0 : stealWins(state, points) ? stealWinWorth(state, 'corp') : pointGain(progress(state, 'runner'), points));
 
 /** The agendas every breach of `id` takes whatever is accessed: the root's, and on Archives every agenda there (7.3.2, 7.3.3). */
 function fixedAgendas(state: GameState, id: string): CardInstance[] {
@@ -199,7 +199,7 @@ function loss(state: GameState, id: string, accesses: number): number {
   if (!server) return 0;
   // F173: where some set on this access wins, every access set priced as a set (setLoss); elsewhere today's code (Q-A)
   if (stealWins(state, points(state, id, accesses))) return setLoss(state, id, accesses);
-  const steal = (c: CardInstance) => pointGain(state.runner.score, cardDef(c).agenda_points ?? 0);
+  const steal = (c: CardInstance) => pointGain(progress(state, 'runner'), cardDef(c).agenda_points ?? 0);
   let loss = server.root.filter(isAgenda).reduce((n, c) => n + steal(c), 0);
   if (server.id === 'hq' && state.corp.hq.length > 0) {
     const agendas = state.corp.hq.filter(isAgenda);
@@ -208,7 +208,7 @@ function loss(state: GameState, id: string, accesses: number): number {
     // R&D's odds by the Corp's own list (rdAgendaOdds, R4's pool; spec-match-point-rez.md E2), not the deck-wide
     // pool the Runner prices from (agendaOdds: it can't see HQ)
     const { odds, points } = rdAgendaOdds(state);
-    loss += Math.min(accesses, state.corp.rd.length) * odds * pointGain(state.runner.score, points);
+    loss += Math.min(accesses, state.corp.rd.length) * odds * pointGain(progress(state, 'runner'), points);
   } else if (server.id === 'archives') {
     // Every agenda in Archives, faceup or facedown (F185's pools half; rules 7.4.1d, 7.3.2,
     // 7.2.3), as points and fixedAgendas read it
@@ -223,7 +223,7 @@ function loss(state: GameState, id: string, accesses: number): number {
  * times their average pointGain (rdAgendaOdds: the Corp's one R&D pool), never R&D's order.
  */
 export function centralStake(state: GameState, leaving: string): { hq: number; rd: number } {
-  const score = state.runner.score;
+  const score = progress(state, 'runner');
   const hand = state.corp.hq.filter(c => c.instanceId !== leaving);
   const rd = rdAgendaOdds(state);
   // F173: a central where one card's steal wins is priced card by card through stealPrice (the game where it wins; M2: R&D

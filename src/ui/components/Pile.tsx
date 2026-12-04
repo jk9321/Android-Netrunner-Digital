@@ -6,6 +6,8 @@ import { CardView } from './CardView';
 import { Keyword } from './Keyword';
 import { labelKeyword } from '../glossary';
 import { StatTumbler } from './StatTumbler';
+import { shouldReduceMotion } from '../animations';
+import { useDeckShuffle } from '../tableFx';
 
 const SIZE = { sm: 'w-28 h-40', md: 'w-36 h-52', lg: 'w-44 h-64', fit: 'card-fit', 'fit-sm': 'card-fit-sm' } as const;
 
@@ -26,7 +28,12 @@ interface PileProps {
 }
 
 /** A deck or discard pile drawn as a card on the table, with its count. */
-export const Pile: React.FC<PileProps> = ({ label, count, side, topCard, size = 'sm', onClick, onInspect, testId, hideLabel, seenCount }) => (
+export const Pile: React.FC<PileProps> = ({ label, count, side, topCard, size = 'sm', onClick, onInspect, testId, hideLabel, seenCount }) => {
+  const shuffleSide = testId === 'pile-rd' ? 'corp' : testId === 'pile-stack' ? 'runner' : null;
+  const shuffleFx = useDeckShuffle(shuffleSide);
+  const showRiffle = Boolean(shuffleFx && count > 0 && !shouldReduceMotion());
+
+  return (
   <div className="flex flex-col items-center gap-0.5 shrink-0">
     <div
       role={onClick ? 'button' : undefined}
@@ -66,6 +73,20 @@ export const Pile: React.FC<PileProps> = ({ label, count, side, topCard, size = 
           className="w-full h-full object-cover rounded-[2px] border border-slate-700 shadow-[2px_2px_0_#1e293b,4px_4px_0_#0f172a]"
         />
       )}
+      {showRiffle && shuffleFx && (
+        <div key={shuffleFx.id} data-testid={`deck-shuffle-${side}`} aria-hidden="true" className="pointer-events-none absolute inset-0 z-10">
+          <img
+            src={getCardBackUrl(side)}
+            alt=""
+            className="fx-riffle-l absolute inset-0 w-full h-full object-cover rounded-[2px] border border-sky-400/70"
+          />
+          <img
+            src={getCardBackUrl(side)}
+            alt=""
+            className="fx-riffle-r absolute inset-0 w-full h-full object-cover rounded-[2px] border border-sky-300/70"
+          />
+        </div>
+      )}
       {count > 0 && (
         <span
           className={`absolute top-1 right-1 px-1 rounded-full bg-black/90 border border-slate-500 font-bold text-slate-100 flex items-center justify-center z-20 shadow ${
@@ -89,4 +110,5 @@ export const Pile: React.FC<PileProps> = ({ label, count, side, topCard, size = 
       <Keyword id={labelKeyword(label)} className="text-[11px] uppercase tracking-wider text-slate-500 font-bold">{label}</Keyword>
     )}
   </div>
-);
+  );
+};

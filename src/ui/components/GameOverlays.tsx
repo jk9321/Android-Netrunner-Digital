@@ -44,6 +44,14 @@ interface GameOverlaysProps {
   corpOnBottom?: boolean;
   /** Chrome theme: sleek Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
   themeSide?: SideCode;
+  /** True on desktop where SubroutineToastStack renders inside `<main>` over the tabletop, clear of the Log sidebar. */
+  hideSubroutineToasts?: boolean;
+  /** True on desktop where TabletopFxStage renders the larger clickable center Operation/Event spotlight. */
+  hidePlayedToast?: boolean;
+  /** True on desktop where TabletopFxStage renders the Scored/Stolen Agenda -> ScoreBoard flight. */
+  hideScoredFates?: boolean;
+  /** True on desktop with animations enabled where TabletopFxStage renders Scored, Stolen, and unified Trashed flights. */
+  hideAllFates?: boolean;
 }
 
 /** Whether the viewer at this screen can answer the active prompt right now. */
@@ -123,6 +131,10 @@ export function GameOverlays({
   hideAccessedPanel = false,
   corpOnBottom = false,
   themeSide = 'runner',
+  hideSubroutineToasts = false,
+  hidePlayedToast = false,
+  hideScoredFates = false,
+  hideAllFates = false,
 }: GameOverlaysProps) {
   const {
     gameState,
@@ -140,6 +152,11 @@ export function GameOverlays({
 
   const { corp, runner, activePlayer, winner, turnNumber } = gameState;
   const reduced = shouldReduceMotion();
+  const visibleFates = hideAllFates
+    ? []
+    : hideScoredFates
+      ? fates.filter(f => f.kind !== 'scored' && f.kind !== 'stolen')
+      : fates;
 
   const inspectPlayedToast = () => {
     if (!aiPlayedCard) return;
@@ -176,12 +193,12 @@ export function GameOverlays({
 
       {!ended && <TurnBanner activePlayer={activePlayer} humanSide={humanSide} themeSide={themeSide} />}
 
-      {/* Non-blocking corner stack announcing unbroken subroutines that fired */}
-      {!ended && !handoffTo && <SubroutineToastStack />}
+      {/* Non-blocking corner stack announcing unbroken subroutines that fired (mobile/fallback; desktop mounts inside <main>) */}
+      {!ended && !handoffTo && !hideSubroutineToasts && <SubroutineToastStack />}
 
-      {/* Brief clickable toast when the AI or online opponent plays an Operation or Event */}
+      {/* Brief clickable toast when the AI or online opponent plays an Operation or Event (mobile/fallback; desktop uses large center spotlight) */}
       <AnimatePresence>
-        {!ended && !handoffTo && aiPlayedCard && (
+        {!ended && !handoffTo && !hidePlayedToast && aiPlayedCard && (
           <motion.button
             type="button"
             key={aiPlayedCard.id}
@@ -193,7 +210,7 @@ export function GameOverlays({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
             transition={{ duration: reduced ? 0.08 : 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className={`fixed top-[calc(env(safe-area-inset-top)+3.25rem)] left-1/2 -translate-x-1/2 z-[65] pointer-events-auto cursor-pointer flex items-center gap-2.5 px-3 py-1.5 border shadow-2xl text-xs text-left backdrop-blur-md hover:brightness-110 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
+            className={`fixed top-[calc(env(safe-area-inset-top)+3.25rem)] left-1/2 -translate-x-1/2 z-[65] pointer-events-auto cursor-pointer flex items-center gap-2.5 px-3 py-1.5 border shadow-2xl text-xs text-left hover:brightness-110 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
               aiPlayedCard.side === 'corp'
                 ? 'rounded-[10px] bg-[#0c1626]/95 border-sky-400/55 text-sky-100 font-corp'
                 : 'rounded-[3px] bg-[#090e18]/95 border-pink-500/80 text-pink-100 font-mono'
@@ -221,7 +238,7 @@ export function GameOverlays({
         )}
       </AnimatePresence>
 
-      {!handoffTo && <CardFates fates={fates} corpOnBottom={corpOnBottom} />}
+      {!handoffTo && <CardFates fates={visibleFates} corpOnBottom={corpOnBottom} />}
 
       {!hideAccessedPanel && accessed.length > 0 && !handoffTo && (
         <AccessedPanel cards={accessed} onInspect={onInspectCard} onClose={clearAccessed} />

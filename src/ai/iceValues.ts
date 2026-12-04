@@ -1,7 +1,7 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
 import { maxHandSize, rezCost } from '../core/engine/cardEffects';
 import { iceCost, isTrap } from './runs';
-import { KNOBS, RATES, guardLoop, logValue, memo, pointGain, pointValue } from './valueModel';
+import { KNOBS, RATES, guardLoop, logValue, memo, pointGain, pointValue, progress } from './valueModel';
 import { PACE } from './effectValues';
 import { archivedAgendaLoss } from './evaluate';
 import { corpKeepValue } from './cardValues';
@@ -125,7 +125,7 @@ function protectsIn(state: GameState, server: ServerState, extra?: CardInstance)
 
 /** What a breach of `server` would cost the Corp over the turns its ice stands, as the Corp sees it (plan.iceProtects). */
 export function serverStake(state: GameState, server: ServerState): number {
-  const swing = (points: number) => pointValue(state.corp.score + points, KNOBS.corpPoints) - pointValue(state.corp.score, KNOBS.corpPoints) + pointGain(state.runner.score, points);
+  const swing = (points: number) => pointValue(progress(state, 'corp') + points, KNOBS.corpPoints) - pointValue(progress(state, 'corp'), KNOBS.corpPoints) + pointGain(progress(state, 'runner'), points);
   const turns = turnsLeft(state);
   if (server.id === 'hq' || server.id === 'rd') {
     // One access each run (7.4.1b-c), at the agenda loss centralAccess prices one access at, on the runs the Runner
@@ -158,7 +158,7 @@ function plannedStake(state: GameState): number {
   const agendas = [...state.corp.hq, ...state.corp.rd].filter(c => cardDef(c).type_code === 'agenda');
   if (!agendas.length) return 0;
   const points = agendas.reduce((n, c) => n + (cardDef(c).agenda_points ?? 1), 0) / agendas.length;
-  return ICE_PLANNED * (pointValue(state.corp.score + points, KNOBS.corpPoints) - pointValue(state.corp.score, KNOBS.corpPoints) + pointGain(state.runner.score, points));
+  return ICE_PLANNED * (pointValue(progress(state, 'corp') + points, KNOBS.corpPoints) - pointValue(progress(state, 'corp'), KNOBS.corpPoints) + pointGain(progress(state, 'runner'), points));
 }
 
 /** Share of an unrezzed ice's rezzed worth the Corp counts while it can pay for the rez now (the rest is the rez still to pay). */

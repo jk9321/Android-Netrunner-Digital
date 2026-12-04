@@ -28,7 +28,7 @@ import { RunnerBoard } from './ui/components/RunnerBoard';
 import { DockedHandBar } from './ui/components/HandRow';
 import { canSeeCorpSecrets, canSeeRunnerSecrets } from './ui/viewer';
 import { GameOverlays, canAnswerActivePrompt, promptPanelPropsFromController, runOverlayPropsFromController } from './ui/components/GameOverlays';
-import { TabletopFxStage } from './ui/components/TableFxOverlay';
+import { SubroutineToastStack, TabletopFxStage } from './ui/components/TableFxOverlay';
 import { PromptPanel, isPromptDockable } from './ui/components/PromptPanel';
 import { RunOverlay } from './ui/components/RunOverlay';
 import { AccessedPanel } from './ui/components/AccessedPanel';
@@ -465,6 +465,7 @@ function GameScreen({
   const selectedCard = [...corp.hq, ...runner.grip].find(c => c.instanceId === selectedCardId);
   const runnerFlow = useRunnerInstallFlow(activePlayer === 'runner' && runnerCanAct);
   const flipHotseatBoards = useFlipHotseatBoards();
+  const tableAnimationsOn = useAnimationsEnabled();
   const corpHandDocked = canSeeCorpSecrets(viewer);
   const runnerHandDocked = canSeeRunnerSecrets(viewer);
   // Open Table shows both hands at once (Corp top, Runner bottom); single-seat & hotseat keep your hand at the bottom.
@@ -730,7 +731,12 @@ function GameScreen({
                     }
                   />
                 )}
-                <TabletopFxStage containerRef={tabletopRef} />
+                <TabletopFxStage
+                  containerRef={tabletopRef}
+                  activeRun={ended ? null : gameState.activeRun}
+                  onInspectCard={handleBoardInspect}
+                />
+                {!ended && !ctl.handoffTo && <SubroutineToastStack positioned="tabletop" />}
               </main>
             </TabletopHoverContext.Provider>
 
@@ -931,6 +937,9 @@ function GameScreen({
             hidePromptPanel={promptDocked || isPortraitTabletTouch}
             onTogglePromptDock={promptDockable ? () => setPromptPoppedOutId(null) : undefined}
             hideAccessedPanel={accessedDocked}
+            hideSubroutineToasts
+            hidePlayedToast
+            hideAllFates={tableAnimationsOn}
             corpOnBottom={corpOnBottom}
             themeSide={chromeSide}
           />

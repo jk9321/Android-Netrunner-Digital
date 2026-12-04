@@ -121,7 +121,7 @@ describe('accessSteal: only a steal with an additional cost can be declined (1.1
   it('a forced steal (no additional cost) keeps its damage: below 0', () => {
     const { s, card } = fujii(false);
     const agenda = s.corp.servers['remote-1'].root.find(c => c.instanceId === card)!;
-    const r = inDecision(s, 'runner', () => accessSteal(s, 'remote-1', agenda, 5, 50, purse(4, 2)));
+    const r = inDecision(s, 'runner', () => accessSteal(s, 'remote-1', agenda, 5, { price: 50, damage: 0 }, purse(4, 2)));
     expect(r.net).toBe(-45);
   });
 
@@ -129,7 +129,7 @@ describe('accessSteal: only a steal with an additional cost can be declined (1.1
     const { s, card } = fujii(true);
     const agenda = s.corp.servers['remote-1'].root.find(c => c.instanceId === card)!;
     const p = purse(4, 2);
-    const r = inDecision(s, 'runner', () => accessSteal(s, 'remote-1', agenda, 5, 50, p));
+    const r = inDecision(s, 'runner', () => accessSteal(s, 'remote-1', agenda, 5, { price: 50, damage: 0 }, p));
     expect(r.net).toBe(0);
     expect(r.after).toBe(p);
   });
@@ -139,8 +139,8 @@ describe('accessSteal: only a steal with an additional cost can be declined (1.1
   it('a winning steal: no damage, its payable cost at no price; an unpayable one is still declined', () => {
     const { s, card } = fujii(true);
     const agenda = s.corp.servers['remote-1'].root.find(c => c.instanceId === card)!;
-    expect(inDecision(s, 'runner', () => accessSteal(s, 'remote-1', agenda, 5, 50, purse(4, 2), true)).net).toBe(5);
-    expect(inDecision(s, 'runner', () => accessSteal(s, 'remote-1', agenda, 5, 50, purse(2, 2), true)).net).toBe(0);
+    expect(inDecision(s, 'runner', () => accessSteal(s, 'remote-1', agenda, 5, { price: 50, damage: 0 }, purse(4, 2), true)).net).toBe(5);
+    expect(inDecision(s, 'runner', () => accessSteal(s, 'remote-1', agenda, 5, { price: 50, damage: 0 }, purse(2, 2), true)).net).toBe(0);
   });
 
   it('R-155: a declined steal leaves the purse for a trash in the same root (Fujii under Magistrate, then Regolith)', () => {

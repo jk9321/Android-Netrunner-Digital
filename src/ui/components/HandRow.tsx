@@ -7,8 +7,68 @@ import { Keyword } from './Keyword';
 import { animationsEnabled, useAnimationsEnabled } from '../animations';
 import { holdHover } from '../hoverHold';
 import { StatCalloutTag } from './TableFxOverlay';
+import { useIncomingCard, useMulliganFx } from '../tableFx';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+interface HandCardSlotProps {
+  card: CardInstance;
+  side: SideCode;
+  layoutReady: boolean;
+  exitCustom: ExitCustom;
+  liftClass?: string;
+  isSelected: boolean;
+  glow: string;
+  children: React.ReactNode;
+}
+
+const HandCardSlot: React.FC<HandCardSlotProps> = ({
+  card,
+  side,
+  layoutReady,
+  exitCustom,
+  liftClass,
+  isSelected,
+  glow,
+  children,
+}) => {
+  const isIncoming = useIncomingCard(card.instanceId);
+  return (
+    <motion.div
+      layout={layoutReady}
+      data-hand-card
+      data-hand-card-id={card.instanceId}
+      custom={exitCustom}
+      // isolate: a card's type icons stay in its own layer, under the next card in the fan until hovered
+      className={`relative isolate shrink-0 rounded-[2px] ${liftClass ? (isSelected ? 'z-10' : 'hover:z-10') : ''}`}
+      initial={isIncoming ? { opacity: 0, scale: 0.96 } : { opacity: 0, scale: 0.94, boxShadow: `0 0 0px ${glow}` }}
+      animate={
+        isIncoming
+          ? { opacity: 0, scale: 0.96 }
+          : {
+              opacity: 1,
+              x: 0,
+              y: 0,
+              scale: 1,
+              rotate: 0,
+              boxShadow: [`0 0 14px ${glow}`, '0 0 0px rgba(0,0,0,0)'],
+            }
+      }
+      variants={{
+        leave: (ctx: ExitCustom) =>
+          ctx.mulliganing
+            ? { opacity: 0, transition: { duration: 0.01 } }
+            : ctx.discarded.has(card.instanceId)
+              ? { opacity: 0, y: 24, rotate: side === 'corp' ? -6 : 6, scale: 0.88, transition: { duration: 0.24, ease: 'easeIn' } }
+              : { opacity: 0, y: -22, scale: 1.03, transition: { duration: 0.22, ease: 'easeOut' } },
+      }}
+      exit="leave"
+      transition={{ duration: 0.18, ease: 'easeOut', layout: { duration: 0.24 }, boxShadow: { duration: 0.55 } }}
+    >
+      {liftClass ? <div className={liftClass}>{children}</div> : children}
+    </motion.div>
+  );
+};
 
 interface HandRowProps {
   cards: CardInstance[];
@@ -29,7 +89,10 @@ interface HandRowProps {
   availWidth?: number;
 }
 
-type ExitCustom = ReadonlySet<string>;
+interface ExitCustom {
+  discarded: ReadonlySet<string>;
+  mulliganing: boolean;
+}
 
 const FLAT_GAP_PX = 4;
 
@@ -66,8 +129,8 @@ const SPREAD_SECONDS = 0.2;
 
 /**
  * A hand of cards that sits flat when room allows and fans/overlaps when cramped, animating its changes:
- * a drawn card slides in from the deck, a played or installed card lifts out toward the table, a discarded
- * card drops away, and the rest close the gap.
+ * drawn cards land directly into their hand slot via tabletop flight crossfade, played/installed cards lift
+ * toward the table, discarded cards drop away, and the rest close the gap.
  * Memoized: the table re-renders whenever a card is selected, and a hand only
  * needs to when its own props change.
  */
@@ -195,6 +258,8 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
     />
   );
 
+  const mulliganFx = useMulliganFx();
+  const exitCustom: ExitCustom = { discarded: discardedIds, mulliganing: mulliganFx?.side === side };
   const duration = animationsOn ? SPREAD_SECONDS : 0;
   const flatDockCards = docked && canSee && !canSpread;
   // Don't let Framer Motion record a pre-measurement overlap=0 FLIP snapshot on mount.
@@ -223,7 +288,7 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
             : undefined
         }
       >
-        <AnimatePresence initial={false} mode="popLayout" custom={discardedIds}>
+        <AnimatePresence initial={false} mode="popLayout" custom={exitCustom}>
           {cards.map(card => {
             const isSelected = selectedCardId === card.instanceId;
             const liftClass = flatDockCards
@@ -232,33 +297,18 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
                 : `${position === 'top' ? 'hover:translate-y-1.5' : 'hover:-translate-y-1.5'} transition-transform`
               : undefined;
             return (
-              <motion.div
+              <HandCardSlot
                 key={card.instanceId}
-                layout={layoutReady}
-                data-hand-card
-                custom={discardedIds}
-                // isolate: a card's type icons stay in its own layer, under the next card in the fan until hovered
-                className={`relative isolate shrink-0 rounded-[2px] ${liftClass ? (isSelected ? 'z-10' : 'hover:z-10') : ''}`}
-                initial={{ opacity: 0, x: 40, y: -24, scale: 0.8, boxShadow: `0 0 0px ${glow}` }}
-                animate={{
-                  opacity: 1,
-                  x: 0,
-                  y: 0,
-                  scale: 1,
-                  rotate: 0,
-                  boxShadow: [`0 0 18px ${glow}`, '0 0 0px rgba(0,0,0,0)'],
-                }}
-                variants={{
-                  leave: (discarded: ExitCustom) =>
-                    discarded.has(card.instanceId)
-                      ? { opacity: 0, y: 40, rotate: side === 'corp' ? -8 : 8, scale: 0.85, transition: { duration: 0.3, ease: 'easeIn' } }
-                      : { opacity: 0, y: -36, scale: 1.08, transition: { duration: 0.28, ease: 'easeOut' } },
-                }}
-                exit="leave"
-                transition={{ duration: 0.3, ease: 'easeOut', layout: { duration: 0.25 }, boxShadow: { duration: 0.7 } }}
+                card={card}
+                side={side}
+                layoutReady={layoutReady}
+                exitCustom={exitCustom}
+                liftClass={liftClass}
+                isSelected={isSelected}
+                glow={glow}
               >
-                {liftClass ? <div className={liftClass}>{cardView(card)}</div> : cardView(card)}
-              </motion.div>
+                {cardView(card)}
+              </HandCardSlot>
             );
           })}
         </AnimatePresence>

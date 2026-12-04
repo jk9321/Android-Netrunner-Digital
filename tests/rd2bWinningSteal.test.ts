@@ -11,6 +11,7 @@ import { runOutcome } from '../src/ai/runner/read';
 import { runLine } from '../src/ai/runner/runLine';
 import { pointValue, stealWinWorth, stealWins } from '../src/ai/valueModel';
 import { inDecision } from './helpers/pricing';
+import { newGame } from './helpers';
 
 /**
  * R-D 2b (brief netrunner-ai/runner-rework/briefs/rd-2b-winning-steal.md, R-209 and R-216). Rule 10.3.1c: "If the agendas
@@ -18,7 +19,12 @@ import { inDecision } from './helpers/pricing';
  * the whole agenda points in the score area. A steal that reaches 7 is the game, priced by the game-end owner
  * (stealWinWorth: what sampledEndWorth settles a Runner win to), not the point clock's step past 7.
  */
-const scores = (runner: number, corp: number) => ({ runner: { score: runner }, corp: { score: corp } }) as unknown as GameState;
+const scores = (runner: number, corp: number): GameState => {
+  const s = newGame(1);
+  s.runner.score = runner;
+  s.corp.score = corp;
+  return s;
+};
 const fixture = (path: string): GameState => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as GameState;
 const n633 = (T: 12 | 13) => fixture(`./fixtures/f171/av-n633-T${T}.json`);
 const value = (s: GameState, id: string) => inDecision(s, 'runner', () => serverValue(s, id, 0));
