@@ -11,8 +11,12 @@ import {
   emitTableFx,
   useBreakerBoosted,
   useCardFlights,
+  useDamageBolts,
+  useDeckShuffle,
   useIceBroken,
   useLastActed,
+  useRemoteCollapses,
+  useRunConduitState,
   useRunEnded,
   useRunInitiated,
   useRunRedirect,
@@ -548,8 +552,10 @@ describe('UX Polish Phase 3B — Circuit Conduit Jack-In, Run End, Break Slash, 
       kind: 'draw',
       side: 'runner',
       from: 'pile-stack',
-      to: 'hand-runner',
-      cardCode: null,
+      to: `hand-card:${drawn.instanceId}`,
+      fallbackTo: 'hand-runner',
+      targetCardId: drawn.instanceId,
+      cardCode: drawn.cardCode,
       delayMs: 0,
     });
 
@@ -561,7 +567,9 @@ describe('UX Polish Phase 3B — Circuit Conduit Jack-In, Run End, Break Slash, 
       kind: 'install',
       side: 'runner',
       from: 'hand-runner',
-      to: 'rig-programs',
+      to: `card:${cleaver.instanceId}`,
+      fallbackTo: 'rig-programs',
+      targetCardId: cleaver.instanceId,
       cardCode: '30006',
     });
 
@@ -577,7 +585,195 @@ describe('UX Polish Phase 3B — Circuit Conduit Jack-In, Run End, Break Slash, 
       to: 'pile-heap',
       cardCode: lost.cardCode,
       badge: 'Damage',
-      delayMs: 0,
+      delayMs: 220,
     });
+  });
+});
+
+describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, Score Flights, Damage Bolts, Collapse & Shuffle', () => {
+  it('maintains persistent spliced backdoor conduit across run initiation, redirect, and ETR/Jack-Out', () => {
+    const s0 = newGame();
+    s0.turnNumber = 2;
+    s0.activePlayer = 'runner';
+    installIceForTest(s0, PALISADE, 'archives');
+
+    // 1. Run initiates on Archives -> direct persistent conduit
+    const sRun = runIntoFirstIce(s0, 'archives');
+    emitTableFx(s0, sRun, 'runner');
+    expect(renderHookValue(() => useRunConduitState())).toMatchObject({
+      entryServer: 'archives',
+      activeServer: 'archives',
+      backdoorFrom: null,
+      ending: null,
+    });
+
+    // 2. Maintenance Access redirects Archives -> HQ -> keeps entryServer='archives' and sets backdoorFrom='archives'
+    const sRedir = cloneState(sRun);
+    sRedir.activeRun!.server = 'hq';
+    emitTableFx(sRun, sRedir, 'runner');
+    expect(renderHookValue(() => useRunConduitState())).toMatchObject({
+      entryServer: 'archives',
+      backdoorFrom: 'archives',
+      activeServer: 'hq',
+      ending: null,
+    });
+
+    // 3. ETR marks ending='etr' so both entry wire and backdoor splice sever cleanly
+    const sEnd = cloneState(sRedir);
+    sEnd.activeRun = null;
+    emitTableFx(sRedir, sEnd, 'corp');
+    expect(renderHookValue(() => useRunConduitState())).toMatchObject({
+      entryServer: 'archives',
+      backdoorFrom: 'archives',
+      activeServer: 'hq',
+      ending: { kind: 'etr' },
+    });
+  });
+
+  it('positions desktop SubroutineToastStack over the tabletop, clear of the Activity Log sidebar', () => {
+    let s = newGame();
+    installIceForTest(s, PALISADE, 'hq');
+    s = runIntoFirstIce(s, 'hq');
+    const nextEnd = executeAction(s, { type: 'CONTINUE_RUN', player: 'runner' });
+    emitTableFx(s, nextEnd, 'corp');
+
+    const html = renderToStaticMarkup(<SubroutineToastStack positioned="tabletop" />);
+    expect(html).toContain('data-positioned="tabletop"');
+    expect(html).toContain('absolute top-2 right-2');
+    expect(html).not.toContain('fixed ');
+  });
+
+  it('emits Scored/Stolen Agenda -> ScoreBoard flights and Damage Bolts (Net & Core)', () => {
+    // 1. Corp scores agenda from Remote 1 -> score flight targeting score-corp
+    const s0 = newGame();
+    s0.turnNumber = 2;
+    const agenda = createCardInstance(s0, '30068'); // Send a Message (3pt) or any agenda
+    s0.corp.servers.remote1 = { id: 'remote1', name: 'Remote Server 1', isRemote: true, ice: [], root: [agenda] };
+    const sScored = cloneState(s0);
+    sScored.corp.servers.remote1.root = [];
+    sScored.corp.scoreArea.push(agenda);
+    sScored.corp.score += 2;
+    const scoreFx = detectTableFx(s0, sScored, null);
+    expect(scoreFx.cardFlights).toContainEqual(
+      expect.objectContaining({
+        kind: 'score',
+        side: 'corp',
+        from: 'server:remote1',
+        to: 'score-corp',
+        cardCode: agenda.cardCode,
+        badge: 'Scored',
+      }),
+    );
+
+    // 2. Runner steals agenda from R&D -> score flight targeting score-runner
+    const sStolen = cloneState(s0);
+    const stolenAg = createCardInstance(sStolen, '30068');
+    sStolen.runner.scoreArea.push(stolenAg);
+    sStolen.runner.score += 2;
+    const stealFx = detectTableFx(s0, sStolen, null);
+    expect(stealFx.cardFlights).toContainEqual(
+      expect.objectContaining({
+        kind: 'score',
+        side: 'runner',
+        to: 'score-runner',
+        badge: 'Stolen',
+      }),
+    );
+
+    // 3. Net damage during encounter -> rose bolt from ice card -> hand-runner
+    let sIce = newGame();
+    sIce.turnNumber = 2;
+    installIceForTest(sIce, PALISADE, 'hq');
+    sIce = runIntoFirstIce(sIce, 'hq');
+    const iceId = sIce.corp.servers.hq.ice[0].instanceId;
+    const sNet = cloneState(sIce);
+    sNet.log.push({ id: 'net-1', turnNumber: 2, player: 'corp', message: 'net', event: 'damage' });
+    sNet.runner.grip.pop();
+    const netFx = emitTableFx(sIce, sNet, 'corp');
+    expect(netFx.damageBolt).toMatchObject({
+      kind: 'damage',
+      from: `card:${iceId}`,
+      fallbackFrom: 'server:hq',
+      to: 'hand-runner',
+    });
+    expect(renderHookValue(() => useDamageBolts())).toHaveLength(1);
+
+    // 4. Core damage -> violet bolt
+    clearTableFx();
+    const sCore = cloneState(sIce);
+    sCore.log.push({ id: 'core-1', turnNumber: 2, player: 'corp', message: 'core', event: 'damage' });
+    sCore.runner.coreDamage += 1;
+    sCore.runner.grip.pop();
+    const coreFx = detectTableFx(sIce, sCore, 'corp');
+    expect(coreFx.damageBolt).toMatchObject({ kind: 'core', to: 'hand-runner' });
+  });
+
+  it('detects collapsing Remotes, R&D/Stack mills, recursion/RFG flights, and deck shuffle riffle in Pile', () => {
+    // 1. Remote 1 collapses when its last card is trashed
+    const s0 = newGame();
+    s0.turnNumber = 2;
+    const asset = createCardInstance(s0, PALISADE);
+    s0.corp.servers.remote1 = { id: 'remote1', name: 'Remote Server 1', isRemote: true, ice: [], root: [asset] };
+    const sCollapsed = cloneState(s0);
+    delete sCollapsed.corp.servers.remote1;
+    sCollapsed.corp.archives.faceUp.push(asset);
+    const colFx = emitTableFx(s0, sCollapsed, 'corp');
+    expect(colFx.collapsedRemotes).toEqual(['remote1']);
+    expect(renderHookValue(() => useRemoteCollapses())).toEqual([
+      expect.objectContaining({ serverId: 'remote1' }),
+    ]);
+
+    // 2. R&D mill -> pile-rd -> pile-archives (badge: Milled)
+    clearTableFx();
+    const sMill = cloneState(s0);
+    const milled = sMill.corp.rd.shift()!;
+    sMill.corp.archives.faceUp.push(milled);
+    const millFx = detectTableFx(s0, sMill, null);
+    expect(millFx.cardFlights).toContainEqual(
+      expect.objectContaining({
+        kind: 'trash',
+        side: 'corp',
+        from: 'pile-rd',
+        to: 'pile-archives',
+        badge: 'Milled',
+      }),
+    );
+
+    // 3. Archives -> R&D shuffle-back -> return flight + Corp deck shuffle riffle
+    clearTableFx();
+    const sRecPrev = cloneState(s0);
+    const archived = createCardInstance(sRecPrev, HEDGE_FUND);
+    sRecPrev.corp.archives.faceUp.push(archived);
+    const sRecNext = cloneState(sRecPrev);
+    sRecNext.corp.archives.faceUp = [];
+    sRecNext.corp.rd.push(archived);
+    const recFx = emitTableFx(sRecPrev, sRecNext, null);
+    expect(recFx.cardFlights).toContainEqual(
+      expect.objectContaining({
+        kind: 'return',
+        side: 'corp',
+        from: 'pile-archives',
+        to: 'pile-rd',
+        badge: 'Shuffled',
+      }),
+    );
+    expect(recFx.shuffledDecks).toContain('corp');
+    expect(renderHookValue(() => useDeckShuffle('corp'))).toMatchObject({ side: 'corp' });
+    const rdHtml = renderToStaticMarkup(<Pile label="R&D" count={20} side="corp" testId="pile-rd" />);
+    expect(rdHtml).toContain('data-testid="deck-shuffle-corp"');
+    expect(rdHtml).toContain('fx-riffle-l');
+
+    // 4. RFG flight
+    const sRfg = cloneState(sRecPrev);
+    sRfg.corp.archives.faceUp = [];
+    sRfg.removedFromGame.push(archived);
+    const rfgFx = detectTableFx(sRecPrev, sRfg, null);
+    expect(rfgFx.cardFlights).toContainEqual(
+      expect.objectContaining({
+        kind: 'return',
+        from: 'pile-archives',
+        badge: 'RFG',
+      }),
+    );
   });
 });

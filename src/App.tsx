@@ -28,7 +28,7 @@ import { RunnerBoard } from './ui/components/RunnerBoard';
 import { DockedHandBar } from './ui/components/HandRow';
 import { canSeeCorpSecrets, canSeeRunnerSecrets } from './ui/viewer';
 import { GameOverlays, canAnswerActivePrompt, promptPanelPropsFromController, runOverlayPropsFromController } from './ui/components/GameOverlays';
-import { TabletopFxStage } from './ui/components/TableFxOverlay';
+import { SubroutineToastStack, TabletopFxStage } from './ui/components/TableFxOverlay';
 import { PromptPanel, isPromptDockable } from './ui/components/PromptPanel';
 import { RunOverlay } from './ui/components/RunOverlay';
 import { AccessedPanel } from './ui/components/AccessedPanel';
@@ -730,7 +730,12 @@ function GameScreen({
                     }
                   />
                 )}
-                <TabletopFxStage containerRef={tabletopRef} />
+                <TabletopFxStage
+                  containerRef={tabletopRef}
+                  activeRun={ended ? null : gameState.activeRun}
+                  onInspectCard={handleBoardInspect}
+                />
+                {!ended && !ctl.handoffTo && <SubroutineToastStack positioned="tabletop" />}
               </main>
             </TabletopHoverContext.Provider>
 
@@ -931,6 +936,9 @@ function GameScreen({
             hidePromptPanel={promptDocked || isPortraitTabletTouch}
             onTogglePromptDock={promptDockable ? () => setPromptPoppedOutId(null) : undefined}
             hideAccessedPanel={accessedDocked}
+            hideSubroutineToasts
+            hidePlayedToast
+            hideScoredFates
             corpOnBottom={corpOnBottom}
             themeSide={chromeSide}
           />
