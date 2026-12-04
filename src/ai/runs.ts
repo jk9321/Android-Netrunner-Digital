@@ -2251,6 +2251,8 @@ function tollPays(state: GameState, serverId: string, source: CardInstance, toll
   const take = -hurtPrice(state, n + own, core + ownCore, tags + (toll.tags ?? 0), grip, tag) + rest(purse, grip - n - own);
   const tax = stealTax(state, serverId, UNSEEN_AGENDA, purse, { clicks: unless.clicks, credits: unless.credits, gripToBottom: 0 });
   if (tax === null) return false;
+  // Lethal either way at the Corp's most (Phật's counters are its choice): pay, the least damage, so it needs its most
+  if (n > grip) return true;
   const pay = -tax - hurtPrice(state, n, core, tags, grip, tag) + rest(spendOn(purse, unless), grip - n);
   return pay >= take;
 }
