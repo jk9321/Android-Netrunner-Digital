@@ -71,11 +71,9 @@ export function scoreOutcome(before: GameState, after: GameState, side: SideCode
     score += 0.5 * (sumKeep(terms, hand(terms, side).filter(c => !drawn(c))) - sumKeep(before, hand(before, side)));
   }
   if (walk === undefined && side === 'runner' && before.activeRun) {
-    // The breach begun (no walk term above): in the access (the Success Phase, rules 6.9.5b: the Runner breaches the
-    // server, 7.3.1) no ice is left and its accesses are counted in full; a run marked breached or successful before its
-    // access keeps 0.8
-    const breaching = before.activeRun.phase === 'access';
-    score += (breaching ? 1 : 0.8) * runRestWorth(after, memory);
+    // The breach begun (no walk term above): no ice is left (the Success Phase, rules 6.9.5b: the Runner breaches the
+    // server, 7.3.1), so its accesses are counted in full (R-187)
+    score += runRestWorth(after, memory);
   }
   return score;
 }
