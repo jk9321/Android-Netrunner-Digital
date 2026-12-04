@@ -286,7 +286,8 @@ export function twinsOf(state: GameState, q: Pick<RunnerQuestion, 'rig' | 'board
     const sorted = (o: Record<string, unknown>) => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
     return `${installedTurn === now}|${sorted(tokens ?? {})}|${sorted(more)}`;
   };
-  const twins = q.rig.map((c, i) => i > 0 && c.cardCode === q.rig[i - 1].cardCode && free(i) && free(i - 1) && rest(c) === rest(q.rig[i - 1]));
+  // rest holds the code with the rest of the instance
+  const twins = q.rig.map((c, i) => i > 0 && free(i) && free(i - 1) && rest(c) === rest(q.rig[i - 1]));
   return twins.some(t => t) ? twins : undefined;
 }
 
