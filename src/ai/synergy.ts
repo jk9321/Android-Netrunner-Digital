@@ -116,9 +116,9 @@ export const tuning = {
      * Runner 8 points (it stacked Smartware instead of running); each stacked
      * credit now waits a turn longer and is worth less.
      */
-    /** Jeff, 2026-10-28: the Corp's planner plays the Runner's next turn out (the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). */
+    /** Jeff, 2026-10-28: the Corp's planner plays the Runner's next turn out (the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations. */
     runnerReply: true,
-    /** Per deciding side (Jeff, 2026-10-28): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). */
+    /** Per deciding side (Jeff, 2026-10-28): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations. */
     turnPlanner: { corp: true, runner: true } as Record<SideCode, boolean>,
     /**
      * Install-worth side check, probe P1 (AI Coordinator addendum, 2026-11-08): the Corp prices its installed ice by what
@@ -140,6 +140,7 @@ export const tuning = {
      * Step 2 (spec-step2-delete-redundant.md, 2026-11-10): kept without a batch. scoreNow does not cover it: winNow also
      * wins by flatline and by a 7th point that does not come from scoring an agenda, and its lines are tried before
      * keepsScore lets the Corp's own pick stand.
+     * Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations.
      */
     winNow: true,
     /**
@@ -148,6 +149,7 @@ export const tuning = {
      * 1.18.1, 5.2.6f), played after winNow and before any judgement. Off: the rule ranking and planner, which ended about
      * 0.4 turns a game without a score the search found (ice, an asset, a draw or a purge instead). ON: +1.1 ± 1.6
      * paired (run 42786339692 vs 42784619451, games=3), inside noise and within the ship rule.
+     * Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations.
      */
     scoreNow: true,
     /**
@@ -158,6 +160,7 @@ export const tuning = {
      * agenda finished next turn (1.17.3a, 5.2.6f).
      * ON: +5.1 ± 1.9 paired (run 42786343982 vs 42784619451, games=3); both ON +7.2 ± 2.1 (run 42791327244); the
      * shipping pair at 10 games +2.8 ± 1.1 (run 42800495659 vs 42797275838; games 3-10 alone +1.4 ± 1.3).
+     * Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations.
      */
     scoreInTwo: true,
     /**
