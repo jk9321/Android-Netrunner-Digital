@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { iceWorth } from '../src/ai/iceValues';
 import { inDecision } from '../src/ai/handValues';
-import { tuning } from '../src/ai/synergy';
 import { giveCard, installIceForTest, newGame, startRunnerTurn } from './helpers';
 
 const PALISADE = '30072'; // barrier, no breaker installed: the Runner can't get past it
@@ -37,18 +36,5 @@ describe('ice cap anchored at the decision (plan.iceStopAnchor)', () => {
     const play = ranked.find(r => 'cardInstanceId' in r.action && r.action.cardInstanceId === sg)!;
     const credit = ranked.find(r => r.action.type === 'GAIN_CREDIT')!;
     expect(play.score).toBeGreaterThan(credit.score);
-  });
-
-  it('without the anchor, the old cap followed the credits (what the test guards against)', () => {
-    const { s, sg } = setup();
-    tuning.plan.iceStopAnchor = false;
-    try {
-      const ranked = new HeuristicRunnerAI({ planner: false }).rankMainActions(s);
-      const play = ranked.find(r => 'cardInstanceId' in r.action && r.action.cardInstanceId === sg)!;
-      const credit = ranked.find(r => r.action.type === 'GAIN_CREDIT')!;
-      expect(play.score).toBeLessThan(credit.score);
-    } finally {
-      tuning.plan.iceStopAnchor = true;
-    }
   });
 });

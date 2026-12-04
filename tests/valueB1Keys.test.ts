@@ -114,21 +114,13 @@ describe('the by-position maps key every field that is not in the state', () => 
     });
   }, 60_000);
 
-  it("damageThreat: skipIce (the Corp's turn) and own (plan.corpTurnDamageOwn)", () => {
+  it("damageThreat: the Corp's turn (skipIce and own: plan.corpTurnDamageOwn, folded) is its own entry", () => {
     const s = midGame();
     clearDamageThreats();
-    const own = tuning.plan.corpTurnDamageOwn;
     audited(threatsAudit, () => {
       damageThreat(s, false);
       expect(hits(threatsAudit, () => damageThreat(s, false))).toBe(1);
-      try {
-        tuning.plan.corpTurnDamageOwn = false;
-        expect(hits(threatsAudit, () => damageThreat(s, true))).toBe(0); // skipIce
-        tuning.plan.corpTurnDamageOwn = true;
-        expect(hits(threatsAudit, () => damageThreat(s, true))).toBe(0); // own
-      } finally {
-        tuning.plan.corpTurnDamageOwn = own;
-      }
+      expect(hits(threatsAudit, () => damageThreat(s, true))).toBe(0); // skipIce and own
     });
   }, 60_000);
 

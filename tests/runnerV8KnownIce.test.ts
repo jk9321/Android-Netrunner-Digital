@@ -63,7 +63,7 @@ function board(ice: { code: string; rezzed?: boolean; known?: boolean }[], corp:
   return s;
 }
 
-const honest = <T>(s: GameState, f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('runner', () => inDecision(s, 'runner', f)));
+const honest = <T>(s: GameState, f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', () => inDecision(s, 'runner', f)));
 const ask = (s: GameState, server = 'remote-9') => honest(s, () => runLine(runnerDecisionView(s), server));
 const rezSteps = (line: { kind: string; what?: string; ice?: string; choice?: unknown }[], ice: string) => line.filter(x => x.kind === 'corp' && x.what === 'rez' && x.ice === ice && x.choice === 'rez');
 

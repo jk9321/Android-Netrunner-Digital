@@ -51,8 +51,6 @@ export const tuning = {
     tagTrashNow: true,
     /** The cards from HQ that trashing a resource also costs (Sebastião, Manuel at threat 3) are priced as the Corp's least useful ones, not the flat worth of a card in hand. */
     hqTrashCost: true,
-    /** Runner: bypass (rules 6.5.8) is priced: S-Dobrado and Window of Opportunity runs skip their ice, bypass cards in the rig cut ice costs, and "bypass this ice?" prompts weigh the encounter they skip (runs runBypasses, prompts). */
-    bypass: true,
     /**
      * The exposure check by what the Runner can pay, not by layers of ice (Jeff, 2026-10-29). Off: self-play
      * 39.0% (old rule 41.3%), new Corp vs old Runner 43.1% (45.8%); without income 38.9% / 44.1%; no
@@ -118,39 +116,10 @@ export const tuning = {
      * Runner 8 points (it stacked Smartware instead of running); each stacked
      * credit now waits a turn longer and is worth less.
      */
-    /** Jeff, 2026-10-28: the Corp's planner plays the Runner's next turn out (the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). */
+    /** Jeff, 2026-10-28: the Corp's planner plays the Runner's next turn out (the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations. */
     runnerReply: true,
-    /** Jeff, 2026-10-29: an agenda in an open remote is as good as stolen: steal odds 1, and the Runner reply counts it stolen even when the sampled Runner didn't run it. */
-    openSteal: true,
-    /** Jeff, 2026-10-31 (same report): the Runner reply counts as stolen only open-remote agendas the sampled Runner never ran; one it ran and was stopped from survived (runnerReply.ts). */
-    openStealUnrun: true,
-    /** Jeff, 2026-10-31: the ice worth cap is this Runner's credits plus two turns of income, at least 8 (iceValues.ts iceStop); wins over iceStopHigh. Batch 663: 47.1% vs 49.2% base (noise, in band); kept on as Jeff's model. icePacing off (install ice it can't rez) was 45.4%, remote steals 487 -> 566: icePacing stays. */
-    iceStopRunner: true,
-    /** Jeff, 2026-11-05: iceStopRunner's cap reads the Runner's credits at the start of the decision, so gaining or spending credits doesn't move ice worth (iceValues.ts stopCredits, noted by handValues.ts inDecision). */
-    iceStopAnchor: true,
-    /** Per deciding side (Jeff, 2026-10-28): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). */
+    /** Per deciding side (Jeff, 2026-10-28): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations. */
     turnPlanner: { corp: true, runner: true } as Record<SideCode, boolean>,
-    /**
-     * Structural review item 4 (Fable spec, 2026-11-07; turnPlanner.ts): the planner's search widened, in pieces, each
-     * read only with plannerSearch on and batched alone. On by default since review 1 (2026-11-07).
-     * plannerSeed: the Corp's Runner reply deals the hidden cards from one seed per decision (game, turn, clicks left:
-     * turnPlanner.ts currentDecisionSeed), so every candidate of a decision is played out on the same deals and differs
-     * only by its line; the next decision gets fresh deals. (Round 1 seeded by turn: stuck in HQ +3.5, a scope error.)
-     * plannerBuild (the Corp's planner builder; read only with the ranking, deleted with it in Step 4 Stage C7: the order's
-     * build slot took its place).
-     * plannerDiscard: a playout that ends the turn over its maximum hand size plays the discard step through the engine
-     * with the AI's own discard answer before the leaf (rules 5.6.3a Corp, 5.7.2a Runner). It matters for the Runner's
-     * planner (and a threat leaf): the Corp's played-out reply already starts with the Corp ending its turn and discarding.
-     *
-     * Batches (2026-11-07, paired vs beta 706ec36, 36.7%, 2,210 games; docs/ai-batch-log.md): seed +1.9 ± 1.3, build
-     * +1.6 ± 1.0 (stuck in HQ -3.5 ± 1.0), discard -0.3 ± 0.8, the three together +0.6 ± 1.3 (stuck in HQ -2.0). With
-     * patches off as well (plannerPatchesOff, 1ddd282; deleted in audit Step 3) +0.3 ± 1.3, broke -4.2, stuck in HQ
-     * -2.1, but "tag not used" +2.3 ± 1.1: dropping tagFirst costs the trash-the-tagged-resource play it was written for,
-     * so the patches stay on (item 6). (tagFirst is an L-48 debt since untangle U3-del: plan.corpDebts.tagFirst.)
-     */
-    plannerSearch: true,
-    plannerSeed: true,
-    plannerDiscard: true,
     /**
      * Install-worth side check, probe P1 (AI Coordinator addendum, 2026-11-08): the Corp prices its installed ice by what
      * it protects (iceValues.ts protects): the break cost is the cap, scaled by the server's stake. Corp only.
@@ -171,6 +140,7 @@ export const tuning = {
      * Step 2 (spec-step2-delete-redundant.md, 2026-11-10): kept without a batch. scoreNow does not cover it: winNow also
      * wins by flatline and by a 7th point that does not come from scoring an agenda, and its lines are tried before
      * keepsScore lets the Corp's own pick stand.
+     * Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations.
      */
     winNow: true,
     /**
@@ -179,6 +149,7 @@ export const tuning = {
      * 1.18.1, 5.2.6f), played after winNow and before any judgement. Off: the rule ranking and planner, which ended about
      * 0.4 turns a game without a score the search found (ice, an asset, a draw or a purge instead). ON: +1.1 ± 1.6
      * paired (run 42786339692 vs 42784619451, games=3), inside noise and within the ship rule.
+     * Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations.
      */
     scoreNow: true,
     /**
@@ -189,6 +160,7 @@ export const tuning = {
      * agenda finished next turn (1.17.3a, 5.2.6f).
      * ON: +5.1 ± 1.9 paired (run 42786343982 vs 42784619451, games=3); both ON +7.2 ± 2.1 (run 42791327244); the
      * shipping pair at 10 games +2.8 ± 1.1 (run 42800495659 vs 42797275838; games 3-10 alone +1.4 ± 1.3).
+     * Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations.
      */
     scoreInTwo: true,
     /**
@@ -199,14 +171,6 @@ export const tuning = {
      * (The pricing was reach.ts knownIce, plan.reachStrength's copy; it moved into ownIce when plan.reach was deleted.)
      */
     ownIceKnown: true,
-    /**
-     * Bug report #44 (Jeff's Runner test game 12, 2026-11-09): the damage clock left after the Runner's turn (effectValues
-     * damageThreat on the Corp's turn) counts only damage the Corp can deal on its own turn: not damage on access (Urtica
-     * Cipher) and not damage "if the Runner is tagged" while it has no tag (Orbital Superiority). Off: both made a 4-damage
-     * burst, so a Runner left on 1 card in grip was worth 33 points of flatline, and at T2 the planner put Tithe on an empty
-     * remote (its reply Runner ran into it and lost cards) over icing an HQ holding three agendas: Send a Message stolen.
-     */
-    corpTurnDamageOwn: true,
     /**
      * Phase 3 S6 (spec-search.md; Corp only): the planner plays its candidate turns from a guess of R&D, not R&D itself.
      * Without it a playout that draws (a click to draw, Hedge Fund's riders, Petty Cash) drew the real top cards, and the
@@ -357,6 +321,9 @@ export const FOLDED: readonly string[] = [
   'ownTrashRisk',
   // Cleanup lane 1 (2026-12-03): always on in play, off paths deleted; their comments are in docs/ai-history.md
   'modelRez', 'iceGripCap', 'pointClock', 'oneRezMoney', 'rezBudget', 'measuredTurnsLeft', 'clickByPlay',
+  // Cleanup lane 1 group 3 (2026-12-04)
+  'bypass', 'openSteal', 'openStealUnrun', 'iceStopRunner', 'iceStopAnchor', 'plannerSearch', 'plannerSeed', 'plannerDiscard',
+  'corpTurnDamageOwn',
 ];
 
 /**

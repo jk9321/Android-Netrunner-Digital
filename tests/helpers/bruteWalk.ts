@@ -195,7 +195,7 @@ export function bruteWith(factsOf: FactsOf) {
       const f = ws0.startRun ? board.turnStart : board.firstIce;
       const ws = f && !ice.broken ? { ...ws0, enc: Math.min(ws0.enc + 1, f.cap) } : ws0;
       const types = this.walk['typesOf'](ice, ws);
-      if (board.bypass && !ice.begun) {
+      if (!ice.begun) {
         const uses = f ? f.uses.filter(u => u.at === ws.enc) : [];
         if (!ice.broken && uses.some(u => u.forced)) return next(ws);
         for (const b of ice.bypassers) if (!ws.gone.includes(b.idx) && !types.includes(b.unless) && this.pay(ws, b.per * ice.subs.length, next)) return true;

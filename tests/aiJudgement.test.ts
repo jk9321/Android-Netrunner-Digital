@@ -104,7 +104,7 @@ describe('AI judgement in fixed positions', () => {
     [remote.cardCode, inRd.cardCode] = [inRd.cardCode, remote.cardCode];
     const onView = (s: typeof state) => {
       clearHandCaches();
-      return withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('runner', () => evaluate(runnerDecisionView(s), 'runner')));
+      return withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', () => evaluate(runnerDecisionView(s), 'runner')));
     };
     expect(onView(swapped)).toBeCloseTo(onView(state));
   });

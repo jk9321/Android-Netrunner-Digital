@@ -201,8 +201,6 @@ export interface WalkBoard {
   plans: Record<string, WalkPlan[]>;
   /** `${ice id}|${granters gone}|${choice}` (some gone, or a choice made). */
   types: Record<string, string[]>;
-  /** plan.bypass: the Runner's own bypasses (Physarum Entangler) are tried. */
-  bypass: boolean;
   /**
    * The rig's bypass cards (bypassModes, R-C1 W0b commit 1), by rig index, each mode's condition met on this board (read
    * once: Fransofia's "15 or more" is the Corp's credits now, never the walk's `corp`), cost and once flag free here.
@@ -1011,7 +1009,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const f = this.firstUses(ws0);
     const ws = f && !ice.broken ? { ...ws0, enc: Math.min(ws0.enc + 1, f.cap) } : ws0;
     let best = this.r.fail;
-    if (this.board.bypass && !ice.begun) {
+    if (!ice.begun) {
       const note = (v: V, card: number | 'run', mode: number): V => (this.st ? this.r.step!({ kind: 'bypass', ice: ice.id, card, mode }, v) : v);
       // S-Dobrado's first encounter: "bypass it" (not under way: the engine bypasses at once, with no prompt)
       // Alarm Clock's use is a delayed conditional ability: trashing the card during the run leaves it (9.6.13, 9.10.1)

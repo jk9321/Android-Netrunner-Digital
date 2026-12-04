@@ -5,7 +5,7 @@ import { approachFacts, bioroidBreakClicks, breakPlans, bypassModes, lowerView, 
 import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
 import { counters } from '../../core/engine/cardEffects';
-import { plan, pricing, withPricing } from '../pricing';
+import { pricing, withPricing } from '../pricing';
 import { memo } from '../valueModel';
 import { TurnFrom, counterCredits, hosted, nextTurn, runnerEarnings } from '../nextTurnMoney';
 import { FAIL, Traversal, chargeWork, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkWork } from '../walk/traversal';
@@ -400,7 +400,6 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     lenders: borrows ? lenders(state, targets, start.derezzed) : [],
     plans,
     types,
-    bypass: !!plan().bypass,
     bypasses: bypassCards(state, start),
     ...firstIceOf(state, start),
     ...turnStartOf(state, start),
@@ -412,9 +411,8 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
   };
 }
 
-/** The rig's bypass cards (WalkBoard.bypasses): bypassModes on the board, by rig index, with plan.bypass on. */
+/** The rig's bypass cards (WalkBoard.bypasses): bypassModes on the board, by rig index. */
 function bypassCards(state: GameState, start: WalkStart): BypassCard[] {
-  if (!plan().bypass) return [];
   const out: BypassCard[] = [];
   for (const m of bypassModes(state, [])) {
     const idx = start.index.get(m.id)!;
@@ -694,10 +692,9 @@ export const MAX_FIT_MODES = 30;
 
 /**
  * Per ice of the server on `board`, the mask of the rig bypass modes (WalkBoard.bypasses, flattened) that fit it
- * (bypassModes; rezzed ice only: the Runner fits what it sees); undefined without a rig bypass card (plan.bypass).
+ * (bypassModes; rezzed ice only: the Runner fits what it sees); undefined without a rig bypass card.
  */
 export function fitMasks(board: GameState, serverId: string): number[] | undefined {
-  if (!plan().bypass) return undefined;
   const ice = board.corp.servers[serverId]?.ice ?? [];
   const modes = bypassModes(board, ice.filter(c => c.isRezzed));
   if (!modes.length) return undefined;
@@ -775,7 +772,7 @@ export function turnQuestion(state: GameState, server: string, corpCredits: numb
   const sets: TurnQuestion['sets'] = [];
   // F146: runTarget's fits without a board per set where none can fit (bypassModes' count reads the rig alone; a set's
   // bypassBoard changes the server's ice); its approach tolls are every set's, asked once below
-  const fitting = base.length > 0 && !!plan().bypass && bypassModes(state, []).length > 0;
+  const fitting = base.length > 0 && bypassModes(state, []).length > 0;
   for (let mask = 0; mask < 1 << n; mask++) {
     let rez = 0;
     for (let i = 0; i < n; i++) if (mask & (1 << i)) rez = base[i].rezzed ? Infinity : rez + base[i].rezCost;

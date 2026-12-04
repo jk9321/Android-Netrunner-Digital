@@ -301,7 +301,7 @@ const read = (name: string): GameState => {
   const raw = JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
   return raw.state ?? raw;
 };
-const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('corp', f));
+const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('corp', f));
 const reset = () => {
   clearHandCaches();
   clearDamageThreats();
@@ -387,7 +387,7 @@ describe("The deciding Corp's view keeps what the Corp knows of R&D, and only th
       reset();
       const c = structuredClone(t);
       startRunnerTurn(c);
-      return withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('runner', () => key(new HeuristicRunnerAI({ }).chooseAction(c))));
+      return withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', () => key(new HeuristicRunnerAI({ }).chooseAction(c))));
     };
     expect(runnerAt(s)).toBe(runnerAt(none));
   });

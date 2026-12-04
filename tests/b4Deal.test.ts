@@ -140,7 +140,7 @@ describe("B4a 7(g): the reply's Runner reads (a) to (d) on the Corp's deal, shap
 });
 
 describe("B4a 7(h): the Runner's decision view is kept while what its deal reads is the same", () => {
-  const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('runner', f));
+  const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', f));
   it("a map entry for a card in R&D does not make a new view; a change to the marks does", () => {
     askedFreeze.on = false; // the in-place path is this test's subject: the freeze off (tests/setup.ts), the check is frameChecks' (R-115)
     try {

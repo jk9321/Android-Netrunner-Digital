@@ -28,7 +28,7 @@ import * as planner from '../src/ai/turnPlanner';
  * served another's values. plan.hiddenDraws and plan.plannerSeed are on (the honesty holds only with plannerSeed on).
  */
 const read = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
-const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('corp', f));
+const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('corp', f));
 const reset = () => {
   clearHandCaches();
   clearDamageThreats();
