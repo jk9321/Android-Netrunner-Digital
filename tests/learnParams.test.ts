@@ -45,7 +45,7 @@ describe('the registry and round-0', () => {
 
   it('each value is the literal it replaced (part 0 ruling rows, frozen copy)', () => {
     const rows = readFileSync(new URL('./fixtures/learn/ruled-literals.csv', import.meta.url), 'utf8').trim().split('\n').slice(1);
-    expect(rows.length).toBe(130); // 131 ruled; row 1381 deleted by R-253 (a copy of row 188)
+    expect(rows.length).toBe(128); // 131 ruled; row 1381 deleted by R-253 (a copy of row 188), rows 18/19 by proof 7 (no reads)
     const covered = new Set<string>();
     for (const line of rows) {
       const [row, entry, , , text] = line.split(',');

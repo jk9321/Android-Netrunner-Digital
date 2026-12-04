@@ -45,7 +45,7 @@ export const isEconAsset = (code: string): boolean => !!profileOf(code) || CARD_
 /** An upgrade's worth in a scoring remote and on HQ or R&D. */
 export const upgradeValue = (code: string, state?: GameState): [number, number] => {
   const fx = state ? effect(state, code)?.upgrade : undefined;
-  const pair: [number, number] = fx ? [P(K.econScale) * fx[0], P(K.econScale) * fx[1]] : CARD_VALUES[code]?.upgrade ?? [P(K.defaultUpgradeRemote), P(K.defaultUpgradeCentral)];
+  const pair: [number, number] = fx ? [P(K.econScale) * fx[0], P(K.econScale) * fx[1]] : CARD_VALUES[code]?.upgrade ?? [1, 0.5]; // never reached in the pool (learned round 1 proof 7: 0 reads in 690 games; part 0 rows 18/19 deleted)
   logValue('cardBeforeInstall', 'upgradeValue', state, pair[0], code, pair[1]);
   return pair;
 };

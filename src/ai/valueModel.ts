@@ -24,8 +24,8 @@ import { Diagnostics, note } from './diagnostics';
  * breaker), the counters by what they do on the card (Jeff's rule: never by counter type alone): hostedCreditCounter
  * (Regolith, Azimat...), virusCounter, scoredAgendaCounter (Dividends, Next Big Thing), identityPowerCounter (AU Co.),
  * cardDrawn (each card a card draws, added to its CARD_VALUES worth), and the defaults for cards with no CARD_VALUES
- * entry: defaultKeep (Corp asset or upgrade), defaultUpgradeRemote / defaultUpgradeCentral (an upgrade in a scoring
- * remote / on HQ or R&D) and defaultRig (Runner rig card). RATES.click (no reader: the click entry owns the click) and
+ * entry: defaultKeep (Corp asset or upgrade) and defaultRig (Runner rig card); an upgrade with no entry keeps its flat
+ * [1, 0.5] in cardValues.ts upgradeValue (rows 18/19 deleted: no reads, learned round 1 proof 7). RATES.click (no reader: the click entry owns the click) and
  * RATES.point (no reader) went with learned round 1 part 1.
  */
 export const RATES = {

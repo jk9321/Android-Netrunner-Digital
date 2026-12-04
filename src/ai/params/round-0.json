@@ -11,8 +11,6 @@
   "identityPowerCounter": 0.8,
   "cardDrawn": 0.5,
   "defaultKeep": 1.0,
-  "defaultUpgradeRemote": 1.0,
-  "defaultUpgradeCentral": 0.5,
   "defaultRig": 2.0,
   "click": 1.25,
   "slideBelow": 0.8,

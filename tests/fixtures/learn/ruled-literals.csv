@@ -11,8 +11,6 @@ row,entry,file,line,text,name
 15,identityPowerCounter,src/ai/valueModel.ts,48,0.8,RATES.counters.identityPower
 16,cardDrawn,src/ai/valueModel.ts,51,0.5,RATES.cardDrawn
 17,defaultKeep,src/ai/valueModel.ts,53,1,RATES.defaultKeep
-18,defaultUpgradeRemote,src/ai/valueModel.ts,54,1,RATES.defaultUpgrade[]
-19,defaultUpgradeCentral,src/ai/valueModel.ts,54,0.5,RATES.defaultUpgrade[]
 20,defaultRig,src/ai/valueModel.ts,55,2,RATES.defaultRig
 21,click,src/ai/valueModel.ts,73,1.25,CLICK
 24,slideBelow,src/ai/valueModel.ts,87,0.8,
