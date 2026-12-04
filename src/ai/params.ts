@@ -243,7 +243,7 @@ export const ENTRIES = [
     reason: "a subroutine row price: what letting it resolve costs, in credits; the game state gives the effect, not its worth to the Runner; 0 reads on the 690-game g1: held at placeholder (nothing to train)" },
   { id: "subToGrip", rows: [188], sides: [], bounds: [0.1667, 1.5], scale: "log", group: "sub.toGrip",
     owner: "Cost to get past one ice (SUB_ROWS toGrip)",
-    reason: "a bounced card: half a trashed card plus the reinstall click; read once, in runs.ts bouncedCardPrice (R-253 item 7: SUB_ROWS toGrip and walkWorth endParts both read it; row 1381 deleted as its copy); R-254 changes its rig-wide max to the card's own cost; 0 reads: held" },
+    reason: "a bounced card: half a trashed card (the reinstall click is clickRate since R-254 rev 2); read once, in runs.ts bouncedCardPrice (R-253 item 7: SUB_ROWS toGrip and walkWorth endParts both read it; row 1381 deleted as its copy); the known card waits for R-257; 0 reads in the pool: held" },
   { id: "subRemoveFromHeap", rows: [189], sides: ["corp", "runner"], bounds: [0.1, 0.9], scale: "log", group: "sub.corpGain",
     owner: "Cost to get past one ice (SUB_ROWS Corp-side rows)",
     reason: "what a Corp gain from a subroutine (a credit, a draw, a selection, a heap removal) costs the Runner; one multiplier for all, keeping today's ratios (R-135's 0.3/0.4 inconsistency kept until a count)" },

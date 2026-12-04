@@ -233,7 +233,7 @@ describe('R-253 item 7: a bounced card has one price, read by the subroutine row
     const walk = readFileSync(new URL('../src/ai/runner/walkWorth.ts', import.meta.url), 'utf8');
     expect(runs).toMatch(/toGrip: \{[^\n]*price: state => bouncedCardPrice\(state\)/);
     expect(walk).toMatch(/e\.bounced\.includes\(i\)\) lostCards \+= bouncedCardPrice\(state\)/);
-    // Learned round 1 part 1: its 0.5 is the settings entry subToGrip (src/ai/params.ts), read here only
-    for (const src of [runs, walk]) expect(src.match(/P\(K\.subToGrip\) \* trashedCardCost\(state\) \+ 1/g) ?? []).toHaveLength(src === runs ? 1 : 0);
+    // R-254 rev 2: the reinstall click reads clickRate (was + 1); learned round 1 part 1: its 0.5 is the settings entry subToGrip (src/ai/params.ts)
+    for (const src of [runs, walk]) expect(src.match(/P\(K\.subToGrip\) \* trashedCardCost\(state\) \+ clickRate\(\)/g) ?? []).toHaveLength(src === runs ? 1 : 0);
   });
 });
