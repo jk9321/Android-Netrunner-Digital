@@ -76,8 +76,12 @@ function excluded(n: ts.NumericLiteral): boolean {
   if (ts.isElementAccessExpression(p) && p.argumentExpression === n) return true;
   // inside a type (a tuple length, an indexed type)
   for (let q: ts.Node | undefined = p; q; q = q.parent) if (ts.isTypeNode(q) && !ts.isExpressionWithTypeArguments(q)) return true;
+  // 0 and 1 are left out where they stand in code (identities, flags, counts). A 1 that a module-level const or property
+  // holds is a named value (`KNOBS.corpPoints: 1`) and is kept (Corp coordinator, 2026-12-04); a held 0 is not (counter
+  // and audit objects, and a 0 cannot move on a log scale)
   const v = Number(n.text.replace(/_/g, ''));
-  return v === 0 || v === 1;
+  if (v === 0) return true;
+  return v === 1 && !holder(n)?.rooted;
 }
 
 const isWrapper = (n: ts.Node) => ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isSatisfiesExpression(n);
@@ -240,7 +244,7 @@ export function buildInventory(repo: string): Inventory {
       if (ts.isNumericLiteral(n) && !excluded(n)) {
         const negated = ts.isPrefixUnaryExpression(n.parent) && n.parent.operator === ts.SyntaxKind.MinusToken;
         const value = (negated ? -1 : 1) * Number(n.text.replace(/_/g, ''));
-        if (value !== -1) {
+        if (value !== -1 || holder(n)?.rooted) {
           const { line, character } = sf.getLineAndCharacterOfPosition(n.getStart(sf));
           const h = holder(n);
           const mode: Literal['mode'] = h ? (h.rooted ? 'named' : 'load') : inFunction(n) ? 'inline' : 'load';
