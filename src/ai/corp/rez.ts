@@ -234,25 +234,37 @@ const SELF_TRASH_IMPORTANCE = 7;
 type StopperUse = { action: GameAction; stopper: StopperFacts };
 
 /**
- * The run-stopper policy (untangle U8), keyed by the card entry's cost (CardAI.stopper), in today's order: each step takes
- * the first legal use of its cost, in the legal-action order, that fires; a `gated` step and every step after it need
- * STOP_IMPORTANCE. No step for `removeTag` (B-1001 never fires, F111) or `creditsAndHq` (Anoetic Void, a prompt:
- * prompts.ts runAnswer). No card code: a new stopper is a card entry. LEO first (Jeff): worth it when the run would take
- * more than the bioroid it trashes (leoGain above 0; plan.leoValue); a card trashed to end the run (Event Horizon) only
- * for a run that would take an agenda.
+ * The run-stopper policy (untangle U8), keyed by the card entry's cost (CardAI.stopper), in order: each step takes the
+ * first legal use of its cost, in the legal-action order, that fires; a `gated` step and every step after it need
+ * STOP_IMPORTANCE. No step for `creditsAndHq` (Anoetic Void, a prompt: prompts.ts runAnswer). No card code: a new stopper
+ * is a card entry. LEO first (Jeff): worth it when the run would take more than the bioroid it trashes (leoGain above 0;
+ * plan.leoValue); then a hosted counter; then a tag removed to end the run (B-1001, F111, cleanup lane 6 brief C item 2:
+ * the Runner's walk reads it as a stop since R-D 2e, so the Corp uses it), before a card trashed to end the run (Event
+ * Horizon), the tag being the cheaper cost (C-S2); both only for a run that would take an agenda (SELF_TRASH_IMPORTANCE).
+ * Below that (R&D, Archives, HQ under 7) neither fires: tracker F198, with the thresholds' retirement (F197) and F171's
+ * priced stop compare in learned round 1.
  */
 export const STOPPER_POLICY: { cost: StopperCost['kind']; gated: boolean; fires: (state: GameState, use: StopperUse, importance: number) => boolean }[] = [
   { cost: 'trashBioroid', gated: false, fires: (state, use) => leoGain(state, use.action) > 0 },
   { cost: 'counter', gated: true, fires: (state, use) => counterStopFires(state, use.stopper.effect) },
+  { cost: 'removeTag', gated: true, fires: (_state, use, importance) => importance >= SELF_TRASH_IMPORTANCE && use.stopper.effect.kind === 'endRun' },
   { cost: 'trashSelf', gated: true, fires: (_state, use, importance) => importance >= SELF_TRASH_IMPORTANCE && use.stopper.effect.kind === 'endRun' },
 ];
 
-/** A hosted counter's stop by its effect: an end always; a redirect to Archives unless Archives holds an agenda or the
- * attacked server (not runDestination: a pending redirect would still apply) is Archives; titles with a target. */
+/**
+ * An agenda in Archives, faceup or facedown (F185's Archives half, cleanup lane 6 brief C item 1): every card in Archives
+ * is a candidate when it is breached (rules 7.4.1d), the facedown ones turned faceup first (7.3.2), and an accessed agenda
+ * is stolen (7.2.3). pools.ts runLoss reads both piles the same way (brief B, C-S1).
+ */
+const archivesAgenda = (state: GameState): boolean => [...state.corp.archives.faceDown, ...state.corp.archives.faceUp].some(c => type(c) === 'agenda');
+
+/** A hosted counter's stop by its effect: an end always; a redirect to Archives unless Archives holds an agenda
+ * (archivesAgenda) or the attacked server (not runDestination: a pending redirect would still apply) is Archives; titles
+ * with a target. */
 function counterStopFires(state: GameState, effect: StopperEffect): boolean {
   if (effect.kind === 'endRun') return true;
   if (effect.kind === 'protectedTitles') return !!perfectRecallTarget(state);
-  return effect.to === 'archives' && !state.corp.archives.faceDown.some(c => type(c) === 'agenda') && state.activeRun?.server !== 'archives';
+  return effect.to === 'archives' && !archivesAgenda(state) && state.activeRun?.server !== 'archives';
 }
 
 /** A run stopper, when the Runner is about to get into something that matters: the legal uses of cards with a stopper
@@ -378,7 +390,7 @@ function serverImportance(state: GameState, server: ServerState | undefined): nu
     return 3 + inHq.reduce((n, a) => n + agendaStakes(state, a), 0);
   }
   if (server.id === 'rd') return 4;
-  if (server.id === 'archives') return state.corp.archives.faceDown.some(c => type(c) === 'agenda') ? 6 : 0.5;
+  if (server.id === 'archives') return archivesAgenda(state) ? 6 : 0.5;
   if (server.root.some(c => c.advancementCounters > 0)) return 1; // a trap: let them in
   if (server.root.some(c => c.isRezzed && isEconAsset(c.cardCode))) return 3;
   return server.root.length > 0 ? 2 : 0.5;

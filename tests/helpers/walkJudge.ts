@@ -224,7 +224,7 @@ export const FACT_GAPS: { name: string; on: (s: GameState, server: string, label
   { name: "Attini's threat", on: (s, server) => iceTitles(s, server).includes('Attini') && Math.max(s.corp.score, s.runner.score) >= 3 },
   // R-D 2e: a Corp run stopper on the server (walk/stoppers.ts): the walk's line takes the Corp's worst case (the end,
   // and a rerun after it), the engine's Corp its own policy (corp/rez.ts STOPPER_POLICY: Event Horizon only on a server
-  // that matters, B-1001 never, F111). The Corp's choice, not a gap
+  // that matters, B-1001 too since cleanup lane 6 brief C, F111; below that, tracker F198). The Corp's choice, not a gap
   { name: 'stopper', on: (s, server) => serverStoppers(s, server, false, c => CARDS[c.cardCode]?.stopper, () => 0, () => 0).length > 0 },
   { name: "Sorocaban's limit", on: (s, server, _l, diffs) => iceTitles(s, server).includes('Sorocaban Blade') && diffs.every(d => d.startsWith('gone:') || (d.startsWith('power:') && rigTitles(s).includes('Curupira'))) },
 ];
