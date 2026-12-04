@@ -122,7 +122,7 @@ const Row: React.FC<{
 
   if (empty && compactEmpty === 'always') {
     return (
-      <div className={`shrink-0 flex flex-col gap-0.5 ${className}`} style={style}>
+      <div data-rig-bucket={label.toLowerCase()} className={`shrink-0 flex flex-col gap-0.5 ${className}`} style={style}>
         <div className={`flex items-center gap-1 text-[11px] font-mono font-bold uppercase tracking-wider ${color}`}>
           {icon}
           <span>
@@ -136,7 +136,7 @@ const Row: React.FC<{
     );
   }
   return (
-    <div className={`min-w-0 flex flex-col gap-0.5 ${className}`} style={style}>
+    <div data-rig-bucket={label.toLowerCase()} className={`min-w-0 flex flex-col gap-0.5 ${className}`} style={style}>
       <div className={`flex items-center gap-1 text-[11px] font-mono font-bold uppercase tracking-wider ${color}`}>
         {icon}
         <span>
