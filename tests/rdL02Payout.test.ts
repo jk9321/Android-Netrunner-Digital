@@ -45,11 +45,13 @@ describe('L-02 item 35: a profiled Runner rig card through its owner', () => {
     const now = inDecision(s, 'runner', () => RATES.rigCardScale * runnerCardValue(card.cardCode, s, card, n));
     const then = inDecision(s, 'runner', () => before(s, card.cardCode, n));
     expect(now).toBe(then);
-    // The rig's sum: the card adds exactly today's payout, its hosted credits not counted again as counters
+    // The rig's sum: the card adds today's payout, its hosted credits not counted again as counters. Exact equality of the
+    // whole rig across the change is the lockstep's value sweep (red team L1: parent and tip trees, ===); here the card is
+    // taken out of the middle of the sum, so the two orders of addition can differ in the last bit
     const without = { ...s, runner: { ...s.runner, rig: { ...s.runner.rig, resources: s.runner.rig.resources.filter(c => c !== card) } } };
     expect(inDecision(s, 'runner', () => runnerRigValue(s) - runnerRigValue(without))).toBeCloseTo(then, 9);
-    // The owner reads the card's own counters when no count is passed
-    expect(inDecision(s, 'runner', () => RATES.rigCardScale * runnerCardValue(card.cardCode, s, card))).toBe(then);
+    // Red team L5: no default for the hosted credits (a default would price a half-spent card at its load or a grip card at 0)
+    expect(() => inDecision(s, 'runner', () => runnerCardValue(card.cardCode, s, card))).toThrow(/without its hosted credits/);
   }, 60_000);
 
   it.each([['Telework Contract', '30027'], ['Open Market', '35022']])('P2: %s in the grip: its price is today\'s payout at its load, less cost and click', (_, code) => {

@@ -60,13 +60,13 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
     ['now', 'coreSlotWorth: a hand slot lost (#21)'],
     ['now', "corpEffect's ctx.card (#31; R-14p splits it)"],
   ],
+  // L-02 item 35: #15 (addRigCard) and #16 (playedWorth's rig payout) are one call in the owner, still 'later'
+  'cardValues.ts': [['later', "runnerCardValue: a profiled Runner card's payout draws, installed or in the grip (#15, #16)"]],
   'evaluate.ts': [
-    ['later', "addRigCard: an installed payout card's draws (#15)"],
     ['later', "corpCardWorth: a rezzed Corp payout card's draws (#32)"],
   ],
   'handValues.ts': [
     ['now', "playedWorth: an event's or operation's floor, a held card (#17)"],
-    ['later', "playedWorth: a rig card's payout draws (#16)"],
     ['now', "ownHandValue: an unseen card in hand, cardRate (#18)"],
     ['now', "ownHandValue: an unseen card in hand, the other side's deck (#18)"],
     ['now', "clickWorth: the repeatable draw, cardRate (#19)"],

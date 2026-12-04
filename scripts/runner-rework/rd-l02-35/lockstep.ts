@@ -238,6 +238,15 @@ async function main() {
       po: await import(/* @vite-ignore */ join(dirs[n], "src/ai/playout.ts")),
     };
   }
+  // Red team L1 (findings 2026-12-04-rd-l02-35): the value sweep's readers, parent and tip (the same module instances
+  // loadTree imported, by path)
+  const V: Record<"parent" | "tip", any> = {} as any;
+  for (const n of ["parent", "tip"] as const) {
+    const m = (f: string) => import(/* @vite-ignore */ join(dirs[n], "src/ai", f));
+    const [ev, hv, vm, pr] = [await m("evaluate.ts"), await m("handValues.ts"), await m("valueModel.ts"), await m("pricing.ts")];
+    V[n] = { runnerRigValue: ev.runnerRigValue, tagLossPerTurn: ev.tagLossPerTurn, heldWorth: hv.heldWorth, frame: hv.inDecision, cardRate: vm.cardRate, asSide: pr.asSide };
+  }
+  const PROFILED = new Set(["30027", "35022"]);
 
   const sources: {
     pool: string;
@@ -310,6 +319,8 @@ async function main() {
       let impure = 0;
       let classTurn = -1;
       let copyDiff = 0;
+      // L1: boards with either profiled card in the rig, grip or stack (the class count), values checked, values unequal
+      const sweep = { boards: { rig: 0, grip: 0, stack: 0 }, checked: 0, unequal: 0, at: [] as Record<string, unknown>[] };
       let step = 0;
       let late = false;
       const core = T.parent.core;
@@ -361,6 +372,45 @@ async function main() {
         };
       };
 
+      const swept = new WeakSet<object>();
+      /** L1: today's (parent) and the tip's values on a board holding Telework Contract or Open Market, required ===. */
+      const sweepBoard = (s: GameState, k: string) => {
+        if (swept.has(s)) return;
+        swept.add(s);
+        const r = s.runner;
+        const where = {
+          rig: [...r.rig.resources, ...r.rig.hardware, ...r.rig.programs].some((c) => PROFILED.has(c.cardCode)),
+          grip: r.grip.some((c) => PROFILED.has(c.cardCode)),
+          stack: r.stack.some((c) => PROFILED.has(c.cardCode)),
+        };
+        if (!where.rig && !where.grip && !where.stack) return;
+        for (const w of ["rig", "grip", "stack"] as const) if (where[w]) sweep.boards[w]++;
+        const read = (n: "parent" | "tip") => {
+          const v = V[n];
+          T[n].clear();
+          const b = structuredClone(s);
+          const inR = <X>(fn: () => X): X => v.asSide("runner", () => v.frame(b, "runner", fn));
+          const inC = <X>(fn: () => X): X => v.asSide("corp", () => v.frame(b, "corp", fn));
+          const vals: Record<string, number> = {
+            rig: inR(() => v.runnerRigValue(b)),
+            tagCorp: inC(() => v.tagLossPerTurn(b, "corp")),
+            tagRunner: inR(() => v.tagLossPerTurn(b, "runner")),
+            rateLater: inR(() => v.cardRate(b, "runner", "later")),
+            rateNow: inR(() => v.cardRate(b, "runner", "now")),
+          };
+          for (const c of b.runner.grip) if (PROFILED.has(c.cardCode)) vals[`held:${c.instanceId}`] = inR(() => v.heldWorth(b, c, "runner"));
+          return vals;
+        };
+        const a = read("parent");
+        const t = read("tip");
+        sweep.checked++;
+        const off = Object.keys(a).filter((x) => !Object.is(a[x], t[x]));
+        if (off.length) {
+          sweep.unequal++;
+          if (sweep.at.length < KEEP) sweep.at.push({ step, T: s.turnNumber, k, where, off: Object.fromEntries(off.map((x) => [x, [a[x], t[x]]])) });
+        }
+      };
+
       const decision = (
         s: GameState,
         side: Side,
@@ -373,6 +423,7 @@ async function main() {
           return;
         }
         const k = kindOf(core, s, side, how);
+        sweepBoard(s, k);
         const turnKey = s.turnNumber * 2 + (s.activePlayer === "corp" ? 0 : 1);
         const orders: Asker[][] = [
           ["parent", "tip", "bare"],
@@ -589,6 +640,7 @@ async function main() {
         copyDiff,
         impure,
         impureAt,
+        sweep,
       });
     } catch (e) {
       out({
