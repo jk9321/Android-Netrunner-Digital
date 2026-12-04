@@ -41,16 +41,26 @@ export const BAKER = '36015';
 export const MYOSHU = '36061';
 
 const tagged = (state: GameState) => state.runner.tags > 0;
-const corpHas = (state: GameState, codes: string[]) => state.corp.hq.some(c => codes.includes(c.cardCode));
-/** Corp cards in HQ that tag the Runner: the setup for tag punishers. */
-const TAGGERS = ['30057', '35065', '36047'];
+/**
+ * A Corp card in HQ that tags the Runner when played or scored: the setup for tag punishers (F181, cleanup lane 6 brief A
+ * rev 1), read from its card entry: an operation whose synergy gives tags, or an agenda that gives them on score
+ * (`onScore`; Oracle Thinktank tags on a steal, which the Corp does not set up). Assets, upgrades and ice are installed,
+ * not played from HQ. Approximation (red team M2): a tagger that ends the action phase or tags at its end (Oppo Research,
+ * Witch Hunt) counts as one a punisher can follow this turn.
+ */
+export const isTagger = (card: CardInstance): boolean => {
+  const type = cardDef(card).type_code;
+  const s = CARDS[card.cardCode]?.synergy;
+  if (!s || !((s.gives?.tags ?? 0) > 0) || cardDef(card).side_code !== 'corp') return false;
+  return type === 'operation' || (type === 'agenda' && !!s.when?.includes('onScore'));
+};
 const ranLastTurn = (state: GameState) => state.runnerLastTurnRuns.some(r => r.successful);
 const installedCorp = (state: GameState) => Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]);
 const net = (_state: GameState, card: CardInstance, worth: number) => worth - (cardDef(card).cost ?? 0) - CLICK;
 /** A tag use's effect (CardAI tagUse, F119) with the Runner's tags, at least the 1 its play needs (the payoff once ready). */
 const tagUseEffect = (state: GameState, card: CardInstance) => CARDS[card.cardCode]?.tagUse?.does(state, Math.max(1, state.runner.tags)) ?? {};
 /** A tag punisher is ready when the Runner is tagged, half ready with a tagger in HQ, else a long shot. */
-const tagReady = (state: GameState) => (tagged(state) ? 1 : corpHas(state, TAGGERS) ? 0.5 : 0.2);
+export const tagReady = (state: GameState) => (tagged(state) ? 1 : state.corp.hq.some(isTagger) ? 0.5 : 0.2);
 
 export const CARD_PLANS: Record<string, CardPlan> = {
   // ---- Corp ----
