@@ -1,6 +1,6 @@
 // Learned round 1 part 1 proofs: sums the ai-script outputs (one JSON row a line) of audit.ts, order.ts, cold.ts and
 // live.ts, and compares two deals.json files (proofs 1 and 2: the turn records cr/sc, RULE-BASELINES).
-//   node scripts/learn/proofs/sum.mjs audit|order|cold <out dir or files...>
+//   node scripts/learn/proofs/sum.mjs audit|order|cold|time <out dir or files...>
 //   node scripts/learn/proofs/sum.mjs live <out dir or files...>     (reads src/ai/params.ts's sides through the rows' ids)
 //   node scripts/learn/proofs/sum.mjs deals <a.deals.json> <b.deals.json>
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -34,6 +34,14 @@ if (kind === 'audit') {
   const r = rows().filter(x => x.kind === 'cold');
   const asked = r.filter(x => !x.none);
   print({ pieces: r.length, decisions: asked.length, same: asked.filter(x => x.same).length, differ: asked.filter(x => !x.same), none: r.filter(x => x.none).length, bySide: { corp: asked.filter(x => x.side === 'corp').length, runner: asked.filter(x => x.side === 'runner').length } });
+} else if (kind === 'time') {
+  const r = rows().filter(x => x.kind === 'time');
+  const play = r.reduce((n, x) => n + x.play.secs, 0);
+  const training = r.reduce((n, x) => n + x.training.secs, 0);
+  const d = r.map(x => x.training.secs - x.play.secs);
+  const mean = d.reduce((a, b) => a + b, 0) / d.length;
+  const se = Math.sqrt(d.reduce((a, b) => a + (b - mean) ** 2, 0) / (d.length - 1) / d.length);
+  print({ deals: r.length, playSecs: +(play / r.length).toFixed(2), trainingSecs: +(training / r.length).toFixed(2), costPct: +((100 * (training - play)) / play).toFixed(2), pairedDiffSecs: +mean.toFixed(2), se: +se.toFixed(2), differentGames: r.filter(x => x.play.key !== x.training.key).map(x => x.seed) });
 } else if (kind === 'live') {
   const r = rows().filter(x => x.kind === 'live');
   const ids = r[0].ids;
@@ -62,4 +70,4 @@ if (kind === 'audit') {
     else differ.push(d.seed);
   }
   print({ a: list(a).length, b: list(b).length, same, differ, missing, crashedA: list(a).filter(d => d.crashed).length, crashedB: list(b).filter(d => d.crashed).length });
-} else throw new Error('sum.mjs: audit | order | cold | live | deals');
+} else throw new Error('sum.mjs: audit | order | cold | time | live | deals');
