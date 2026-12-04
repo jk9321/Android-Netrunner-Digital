@@ -19,6 +19,8 @@
  * which names each step of the best line and its end board; its value equals the search's (a test).
  */
 import { GameState } from '../../core';
+import type { CardInstance } from '../../core';
+import { turnKey } from '../../core/engine/helpers';
 import type { RunOptions } from '../runs';
 import { runFire } from '../runs';
 import { frameChecks } from '../pricing';
@@ -158,7 +160,7 @@ export function labelTotal(state: GameState): (ws: RunnerWalkState) => string {
  * `tail` the memo key's part for the marks (marksTail unless the worth reads less of them).
  * Exported for the tests (the comparable, rule 1; the members' Runner values).
  */
-export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked' | 'trashable' | 'board'>, worth: (e: EndBoard) => number, loss: number, ends = new Map<string, number>(), tail = marksTail): Reading<V, RunnerWalkState> {
+export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked' | 'trashable' | 'board'>, worth: (e: EndBoard) => number, loss: number, ends = new Map<string, number>(), tail = marksTail, twins?: boolean[]): Reading<V, RunnerWalkState> {
   const fail = A.of(-Infinity, null);
   const priced = (ws: RunnerWalkState, kind: EndBoard['kind']): V => {
     const e = endBoard(ws, kind);
@@ -189,6 +191,7 @@ export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked'
     keyTail: tail,
     leavesOut: false,
     trashable: q.trashable,
+    ...(twins ? { twins } : {}),
     jackOut: true,
     orEndTakesEnd: false,
     noStealEnds: false,
@@ -256,10 +259,35 @@ function startOf(q: RunnerQuestion, outside: Outside): RunnerWalkState {
   return { ...q.first, pool, damage: 0, core: 0, discard: 0, bounced: [], noSteal: false, labels: [] };
 }
 
-function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>, tail?: (ws: RunnerWalkState) => string): V {
-  const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss, ends, tail), q.board, [q.target]);
+function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>, tail?: (ws: RunnerWalkState) => string, twins?: boolean[]): V {
+  const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss, ends, tail, twins), q.board, [q.target]);
   const e = q.entry;
   return e.kind === 'start' || e.kind === 'begin' ? walk.fromRunStart(start) : e.kind === 'movement' ? walk.fromMovement(start, e.pos, e.after) : e.kind === 'server' ? walk.fromServer(start) : e.kind === 'redirect' ? walk.fromRedirect(start) : walk.fromIce(start, e.pos);
+}
+
+/**
+ * F199 option 2 (brief rd-f199-walk-cost.md rev 0, 2a; red team S3, M3): by rig index, the card is a twin of the one before
+ * it: the whole instance the same less its instanceId (the code, every token, the hosted fields: neither hosted nor
+ * hosting, nor the walk's rigHosts), installed this turn both or neither, and no turn flag keyed by either instance.
+ * installedTurn is read only against the turn's key (every reader in src: the card installed this turn or not), so two
+ * copies installed on two earlier turns are the same card. Undefined when the rig has no twins, so the walk reads nothing
+ * more (Reading.twins; the walk adds its own reads and the carried counters, Traversal.twin).
+ */
+export function twinsOf(state: GameState, q: Pick<RunnerQuestion, 'rig' | 'board'>): boolean[] | undefined {
+  const now = turnKey(state);
+  const flagged = Object.keys(state.turnFlags ?? {});
+  const free = (i: number) => {
+    const c = q.rig[i];
+    return !c.hostedOnId && !c.hostedCardIds?.length && !c.hostedCards?.length && !q.board.rigHosts?.[i]?.length && !flagged.some(k => k.includes(c.instanceId));
+  };
+  const rest = (c: CardInstance) => {
+    const { instanceId: _id, installedTurn, tokens, ...more } = c;
+    void _id;
+    const sorted = (o: Record<string, unknown>) => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
+    return `${installedTurn === now}|${sorted(tokens ?? {})}|${sorted(more)}`;
+  };
+  const twins = q.rig.map((c, i) => i > 0 && c.cardCode === q.rig[i - 1].cardCode && free(i) && free(i - 1) && rest(c) === rest(q.rig[i - 1]));
+  return twins.some(t => t) ? twins : undefined;
 }
 
 /**
@@ -310,14 +338,17 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   // throws at a label priced off the dyadic grid: then the question is walked with them all (R-C2 Part 3 F4 deleted F143
   // A and B, the breach-only worth, its tail and its answers, with their one reader, the save-up shortfall)
   let tail = own ? marksTail : labelTotal(state);
-  const walked = <V>(A: Algebra<V>): V => {
-    if (tail === marksTail) return ask(q, A, worth, loss, start, ends, tail);
+  // F199 option 2: twins at a Corp take are walked once (`whole`: every card walked, the frame check's walk)
+  const twins = twinsOf(state, q);
+  const walked = <V>(A: Algebra<V>, whole = false): V => {
+    const tw = whole ? undefined : twins;
+    if (tail === marksTail) return ask(q, A, worth, loss, start, ends, tail, tw);
     try {
-      return ask(q, A, worth, loss, start, ends, tail);
+      return ask(q, A, worth, loss, start, ends, tail, tw);
     } catch (e) {
       if (!(e instanceof NotDyadic)) throw e;
       tail = marksTail;
-      return ask(q, A, worth, loss, start, ends, tail);
+      return ask(q, A, worth, loss, start, ends, tail, tw);
     }
   };
   if (opts.line === false) {
@@ -334,6 +365,13 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
     const searched = walked(NUMBERS);
     Object.assign(walkWork, from);
     if (searched !== value && !(Number.isNaN(searched) && Number.isNaN(value))) throw new Error(`runner walk: the line pass (${value}) differs from the search (${searched})`);
+    // F199 (2d): the twins walked once give the whole walk's worth, line and end board, bit for bit
+    if (twins) {
+      const whole = walked(LINED, true);
+      Object.assign(walkWork, from);
+      const same = (whole.v === value || (Number.isNaN(whole.v) && Number.isNaN(value))) && JSON.stringify(whole.line) === JSON.stringify(lined.line) && (whole.end ? endKey(whole.end) : '') === (lined.end ? endKey(lined.end) : '');
+      if (!same) throw new Error(`runner walk: the twins walked once (${value}) differ from the whole walk (${whole.v})`);
+    }
   }
   const parts = lined.end && !own ? endParts(state, q, options, outside, start.pool, lined.end, opts.lost) : undefined;
   // R-D 2e (C1, red team C1-c): the line is this run's; a rerun after a stopper's end is a new run, asked again on its

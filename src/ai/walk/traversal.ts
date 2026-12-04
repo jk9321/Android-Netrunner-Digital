@@ -28,6 +28,42 @@ export const FAIL = Infinity;
  * the un-memoized tree).
  */
 export const walkWork = { q: 0, w: 0 };
+/** F199 option 2: Corp take choices not walked because their twin was (a count for the lockstep; never read by a value). */
+export const walkTwins = { skipped: 0 };
+
+/**
+ * F199 (brief rd-f199-walk-cost.md rev 0, 2a, E1): the rig indexes a walk reads other than through `gone`: a plan's
+ * breaker, counter and lowering cards; the bypass cards; the cards that act as a run begins (all of them under a trash
+ * for cost, which reads every card's cost); hosts and hosted cards (rigHosts: a taken host takes its hosted cards); each
+ * target ice's granters, Botulus, bypassers and rez payers; trojans, purge-trashed cards and the counted cards (memo key).
+ */
+export function walkReadsOf(board: WalkBoard, targets: SearchTarget[], counted: number[]): Set<number> {
+  const out = new Set<number>(counted);
+  for (const list of Object.values(board.plans)) {
+    for (const p of list) {
+      out.add(p.breaker);
+      if (p.counter) out.add(p.counter.idx);
+      for (const i of p.lower?.idxs ?? []) out.add(i);
+    }
+  }
+  for (const c of board.bypasses) out.add(c.idx);
+  for (const b of board.runBegins) {
+    out.add(b.idx);
+    if (b.trashForCost) board.rig.forEach((_, i) => out.add(i));
+  }
+  (board.rigHosts ?? []).forEach((hosted, i) => {
+    if (!hosted.length) return;
+    out.add(i);
+    for (const h of hosted) out.add(h);
+  });
+  for (const t of targets) {
+    for (const ice of t.ice) for (const i of [...ice.granters, ...ice.botulus, ...ice.bypassers.map(b => b.idx), ...ice.rezPays.map(([k]) => k)]) out.add(i);
+  }
+  board.rig.forEach((r, i) => {
+    if (r.trojan || r.purgeTrash) out.add(i);
+  });
+  return out;
+}
 /** The walk work a cross-question memo's answer cost: the counters when it began (workMark) against now. */
 export interface WalkWork { q: number; w: number }
 export const workMark = (): WalkWork => ({ q: walkWork.q, w: walkWork.w });
@@ -420,6 +456,12 @@ export interface Reading<V, S extends WalkState = WalkState> {
   /** Row 2 off: the rig indexes "trash 1 installed `what`" may take (a constant of the question; those gone are dropped). */
   trashable?(what: TrashWhat): number[];
   /**
+   * F199 option 2 (brief rd-f199-walk-cost.md rev 0, 2a): by rig index, the card is a twin of the one before it (the same
+   * code and tokens, neither hosting nor hosted: runner/runLine.ts twinsOf). At a Corp take two twins the walk does not
+   * read are one choice: the second is not walked (corpTakes). Absent: every card is walked.
+   */
+  twins?: boolean[];
+  /**
    * Rows 14 and 14b: the Runner may jack out (6.1.5) in the Movement Phase after each ice it passes (6.9.4c; 6.1.5a),
    * with no ice before approaching the server (6.1.5b, 6.9.1f), and instead of a subroutine "unless the Runner jacks out";
    * the run ends there (end 'jack'). Karuna's "The Runner may jack out" too.
@@ -479,6 +521,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private readonly later: string[];
   /** The rig cards whose counters the walk reads (breakers, Botulus): the others' counters stay out of the memo key. */
   private readonly counted: number[];
+  /** F199 (2a, E1): the rig indexes some node of this walk reads besides `gone` itself; set only with Reading.twins. */
+  private readonly walkReads?: Set<number>;
   /** By run: whether its approaches read the Runner's clicks (key them by clicks). The last run's breach ends the walk, so
    * its clicks are read only by a bioroid's click breaks and a toll paid in clicks; on any other run, by the runs after. */
   private readonly clicksRead: boolean[];
@@ -547,6 +591,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // R-D 2d-2 (red team M2): a lowering card's counters are keyed only where some plan of this walk can spend them
     for (const list of Object.values(board.plans)) for (const p of list) for (const i of p.lower?.idxs ?? []) counterUse.add(i);
     this.counted = board.rig.flatMap((r, i) => (r.counted || counterUse.has(i) ? [i] : []));
+    if (r.twins) this.walkReads = walkReadsOf(board, targets, this.counted);
     const facts = targets.flatMap(t => t.ice.flatMap(i => (i.rezGains ? [...i.subs, i.rezGains] : i.subs)));
     const effects = facts.flatMap(f => f.does);
     const borrows = effects.filter(e => e.kind === 'borrow').length;
@@ -1199,8 +1244,16 @@ export class Traversal<V, S extends WalkState = WalkState> {
    */
   private corpTakes(ws: S, card: string, what: TrashWhat, bounce: boolean, next: (w: S) => V): V {
     let worst: V | undefined;
+    let prev = -1;
     for (const i of this.r.trashable!(what)) {
       if (ws.gone.includes(i)) continue;
+      const twin = prev === i - 1 && this.twin(ws, i);
+      prev = i;
+      // F199 (2a): the twin before it is walked (or is itself the twin of one walked): the same choice, the first kept
+      if (twin) {
+        walkTwins.skipped++;
+        continue;
+      }
       let w: S = { ...ws, gone: this.taken(ws.gone, [i]) };
       if (bounce) w = this.r.mark!({ ...w, grip: w.grip + 1 }, { kind: 'bounced', idx: i });
       const v0 = next(w);
@@ -1208,6 +1261,19 @@ export class Traversal<V, S extends WalkState = WalkState> {
       worst = worst === undefined ? v : this.r.corp(worst, v);
     }
     return worst === undefined ? next(ws) : worst;
+  }
+
+  /**
+   * F199 option 2 (2a): rig cards i - 1 and i are one choice at a take on `ws`: both twins (Reading.twins: the same code
+   * and tokens, no host), neither read by any node of this walk (walkReads), with the same counters on the carried state
+   * and neither on Mayfly's list. The walk after taking either is then the same walk with the two indexes swapped, and,
+   * adjacent, no index sorts between them in `gone`: each end board prices the same numbers in the same order, so the two
+   * values are equal and the fold keeps the first (Reading.corp keeps the earlier way on a tie).
+   */
+  private twin(ws: S, i: number): boolean {
+    const reads = this.walkReads;
+    if (!this.r.twins?.[i] || !reads || reads.has(i) || reads.has(i - 1)) return false;
+    return ws.virus[i] === ws.virus[i - 1] && ws.power[i] === ws.power[i - 1] && !ws.mayfly.includes(i) && !ws.mayfly.includes(i - 1);
   }
 
   /**
