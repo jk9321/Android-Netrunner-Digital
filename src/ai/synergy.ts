@@ -19,9 +19,9 @@ export const tuning = {
     tagTrashNow: true,
     /** The cards from HQ that trashing a resource also costs (Sebastião, Manuel at threat 3) are priced as the Corp's least useful ones, not the flat worth of a card in hand. */
     hqTrashCost: true,
-    /** The Corp's planner plays the Runner's next turn out (the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). Remove after learned round 1's ablations. */
+    /** The Corp's planner plays the Runner's next turn out (Jeff's rule; the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). Remove after learned round 1's ablations. */
     runnerReply: true,
-    /** Per deciding side: Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). Remove after learned round 1's ablations. */
+    /** Per deciding side (Jeff's rule): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). Remove after learned round 1's ablations. */
     turnPlanner: { corp: true, runner: true } as Record<SideCode, boolean>,
     /**
      * The Corp prices its installed ice by what it protects (iceValues.ts protects): the break cost is the cap, scaled by
@@ -65,7 +65,7 @@ export const tuning = {
      * information). The guess is runnerReply.ts guessHidden at the decision's own seed (the same deal for every
      * candidate), so R&D positions both players saw stay put (knownRdSlots) and the Runner's grip is the reply's guess. The
      * plan memory then re-decides after a real draw (its key holds HQ). One deal per decision: every candidate and its held
-     * line start from it, and later or multi-card draws take its next cards. Corp only.
+     * line start from it, and later or multi-card draws take its next cards. Corp only. On by Jeff's rule (the honest version).
      */
     hiddenDraws: true,
     /**
@@ -118,7 +118,7 @@ export const tuning = {
      *              safe, which the look-ahead does not price; off: every proposal offered. The re-test after a learned
      *              round may split it into B0/B4, B2, B9
      *   assetCover   an econ asset the Corp's pick puts bare in a new or empty remote begins an asset line, the cheapest
-     *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it; off: the
+     *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it (kept by Jeff's call); off: the
      *              pick stands
      */
     corpDebts: { moneyStep: true, tagFirst: true, cohortTrash: true, untaianPick: true, placementRules: true, assetCover: true },
@@ -126,7 +126,7 @@ export const tuning = {
 };
 
 /**
- * Plan switches off for one side only, on top of tuning.plan, as PLAN_OFF writes them (name or name.key). The Runner's
+ * Plan switches off for one side only (Jeff's rule), on top of tuning.plan, as PLAN_OFF writes them (name or name.key). The Runner's
  * list is the Corp's own pieces (its scoring searches, its trash and ice pricing, its knowledge of its own ice) and the
  * measurement oracles.
  */

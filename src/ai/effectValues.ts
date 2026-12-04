@@ -14,7 +14,7 @@ import { plan, pricing, withPricing } from './pricing';
 import { REZ_NOW_SHARE, laterTurns, rezBudget } from './iceValues';
 
 /**
- * Assets, upgrades and Runner rig cards, their worth worked out in the
+ * Assets, upgrades and Runner rig cards (Jeff's rule), their worth worked out in the
  * model's units (credits) from what each card does: credits, cards and
  * clicks it gains or saves, tags and damage it deals, accesses it adds,
  * spread over the turns left. Guesses about how often something happens
@@ -26,7 +26,7 @@ import { REZ_NOW_SHARE, laterTurns, rezBudget } from './iceValues';
 
 /**
  * How often things happen, per Runner turn, in self-play. Measured averages,
- * not guesses: runs, shares, success, agenda events and
+ * not guesses (Jeff's rule): runs, shares, success, agenda events and
  * rezzes from scripts/pace.ts (1,980 games over every deck, with Vantage Point);
  * the rest from the behaviour logs. Re-measure after every Corp or Runner AI change.
  */
@@ -77,7 +77,7 @@ export const VIRUS_WAIT = PAYOUT_RISK.clickWait * 0.9;
 export const virusWait = (): number => VIRUS_WAIT;
 
 /**
- * Conduit: each counter is one more card accessed on
+ * Conduit (Jeff's rule): each counter is one more card accessed on
  * every Conduit run still to come, so a counter is worth an access times
  * the successful Conduit runs left.
  */
@@ -123,7 +123,7 @@ export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | 
 }
 
 /*
- * Run openness: cards that pay off on
+ * Run openness (Jeff's rule): cards that pay off on
  * successful runs (Leech, Conduit, Pennyshaver, Docklands Pass, Red Team,
  * Cacophony) are worth what the servers they need allow. A run succeeds as
  * often as the rig can pay its way through the ice there now, and the Corp
@@ -205,7 +205,7 @@ function passOdds(state: GameState, ices: CardInstance[], income = 0): number {
       credits -= cost;
       pass *= 0.95;
     } else if (canTank(state, ice, credits)) {
-      // Ice that can't end the run (Doomscroll) doesn't stop a Runner who can take what it does
+      // Ice that can't end the run (Doomscroll) doesn't stop a Runner who can take what it does (Jeff's rule)
       credits -= iceCreditNeed(state, ice);
       pass *= TANKED_PASS;
     } else pass *= BLOCKED_PASS;
@@ -215,7 +215,7 @@ function passOdds(state: GameState, ices: CardInstance[], income = 0): number {
 
 /**
  * Chance the Runner steals an agenda installed in `serverId` on its next
- * turn. Measured with scripts/steal-odds.ts:
+ * turn (Jeff's rule). Measured with scripts/steal-odds.ts:
  * the share of agenda turns behind ice the Runner can afford that end in a
  * steal (STEAL.run), against the credits it holds (STEAL.income: credits it
  * raises first; 12,100 agenda turns measured). Open remotes are a sure
@@ -232,7 +232,7 @@ export function stealOdds(state: GameState, serverId: string, run = STEAL.run, i
   return memo(state, `stealOdds:${serverId}:${run}:${coming}`, () => {
     const ice = ownIce(state, server);
     return withPricing({ pricingIce: true }, () => {
-      // Nothing stops the Runner checking an open remote, so an agenda there is as good as stolen
+      // Jeff's rule: nothing stops the Runner checking an open remote, so an agenda there is as good as stolen
       if (server.isRemote && server.ice.length === 0) return 1;
       return run * passOdds(state, ice, coming);
     });
@@ -418,7 +418,7 @@ export const threatsAudit = { on: false, checked: 0, mismatches: 0, errors: [] a
 export const clearDamageThreats = (): void => clearStateEntries(threats);
 
 /**
- * The Corp's damage threat (the damage clock): the biggest
+ * The Corp's damage threat (the damage clock, Jeff's rule): the biggest
  * hit one of its cards can still deal, and the share of its cards that deal
  * damage, from the decklist less what is scored or trashed faceup. Owner of the Corp's damage threat (registry V20).
  */
@@ -552,7 +552,7 @@ export function counterWorthOf(state: GameState, code: string, type: 'credit' | 
 export const effectsOn = (): boolean => true;
 
 /**
- * Worths the Corp's rez and advancement choices read. Each returns credits.
+ * Worths the Corp's rez and advancement choices read (Jeff's rule). Each returns credits.
  */
 
 /** Worth of a Corp root card once rezzed, less its rez cost (rez decisions on the Corp's own turn). */

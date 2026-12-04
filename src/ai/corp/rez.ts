@@ -71,10 +71,10 @@ export function countedRez(state: GameState, ice: CardInstance): 'rez' | 'pass' 
   // the inner one)
   if (server.root.some(isAgenda) && rezStops(state, ice, true)) return 'rez';
   const hqAgendas = state.corp.hq.filter(isAgenda).length;
-  // R3: a run on HQ with an agenda in it, stop or toll; a toll that spends the money kept for the rest of the
+  // R3 (Jeff's rule): a run on HQ with an agenda in it, stop or toll; a toll that spends the money kept for the rest of the
   // Runner's turn is passed (F1, spendsKept)
   if (at === 'hq' && hqAgendas > 0) return stops || !spendsKept(state, ice) ? 'rez' : 'pass';
-  // R4: a run on R&D with no agenda in HQ and agendas left in R&D by the deck list, stop or toll (F1 as R3)
+  // R4 (Jeff's rule): a run on R&D with no agenda in HQ and agendas left in R&D by the deck list, stop or toll (F1 as R3)
   if (at === 'rd' && hqAgendas === 0 && agendasUnseen(state) > 0) return stops || !spendsKept(state, ice) ? 'rez' : 'pass';
   return null;
 }
@@ -167,7 +167,7 @@ function countNeeds(state: GameState, ice: CardInstance): boolean {
 }
 
 /**
- * Archives is worth ice: it has a stake (an agenda in it, by the stake owner),
+ * Archives is worth ice (Jeff's rule): it has a stake (an agenda in it, by the stake owner),
  * or the Runner's deck list has a card that pays off an Archives run (CardAI archivesPayoff).
  */
 export function archivesWantsIce(state: GameState): boolean {
@@ -178,7 +178,7 @@ export function archivesWantsIce(state: GameState): boolean {
  * The Corp's rez window during a run (chooseRez): the counted rez
  * (countedRez) first, then the priced rez (modelRezParts: rez less pass; a tie at the lost game rezzes, F173),
  * upgrades, and the run stoppers. serverImportance and the run-stopper thresholds are debt (docs/ai-priced-quantities.md):
- * replacing a threshold is F197's, in learned round 1 with F171.
+ * replacing a threshold is F197's, in learned round 1 with F171 (Jeff's call).
  */
 export function decideRez(state: GameState, cards: CardInstance[]): GameAction | null {
   const run = state.activeRun;
@@ -215,7 +215,7 @@ export function decideRez(state: GameState, cards: CardInstance[]): GameAction |
       const [remote, central] = upgradeValue(card.cardCode, state);
       score = !runTimed(card) || !server ? -1 : importance - 2 + Math.min(2, Math.max(0, server.isRemote ? remote : central));
     } else if (onRezOnly(card)) {
-      score = 3; // Spin Doctor: the Runner came anyway, so the same 2 cards cost it a run
+      score = 3; // Spin Doctor (Jeff's rule): the Runner came anyway, so the same 2 cards cost it a run
     } else {
       score = -1; // assets are rezzed on the Corp's own turn
     }
@@ -234,7 +234,7 @@ type StopperUse = { action: GameAction; stopper: StopperFacts };
  * The run-stopper policy, keyed by the card entry's cost (CardAI.stopper), in order: each step takes the
  * first legal use of its cost, in the legal-action order, that fires; a `gated` step and every step after it need
  * STOP_IMPORTANCE. No step for `creditsAndHq` (Anoetic Void, a prompt: prompts.ts runAnswer). No card code: a new stopper
- * is a card entry. LEO first: worth it when the run would take more than the bioroid it trashes (leoGain above 0); then a
+ * is a card entry. LEO first (Jeff's rule): worth it when the run would take more than the bioroid it trashes (leoGain above 0); then a
  * hosted counter; then a tag removed to end the run (B-1001, F111: the Runner's walk reads it as a stop, so the Corp uses
  * it), before a card trashed to end the run (Event Horizon), the tag being the cheaper cost; both only for a run that would take an agenda (SELF_TRASH_IMPORTANCE).
  * Below that (R&D, Archives, HQ under 7) neither fires: tracker F198, with the thresholds' retirement (F197) and F171's
@@ -430,12 +430,12 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
   if (CARD_PROFILES[card.cardCode]?.every === 'turn' && !start) return true;
   // The same for any asset whose payoff is "when your turn begins"
   if (turnStartOnly(card) && !start) return true;
-  // Spin Doctor: left unrezzed it may draw a run; rezzed in the action phase only when the cards are needed now
+  // Spin Doctor (Jeff's rule): left unrezzed it may draw a run; rezzed in the action phase only when the cards are needed now
   if (onRezOnly(card) && !start && corp.hq.length > 1 && digValue(state, 'corp') <= 0) return true;
   // A click-only asset is rezzed in the paid ability window just
   // before the action that uses it (rule 5.6.2a)
   if (clickOnly(card) && corp.clicks < clickOnly(card)) return true;
-  // Money taken with a click is rezzed when a click is left to take it, or in the
+  // Jeff's rule: money taken with a click is rezzed when a click is left to take it, or in the
   // window just before the turn begins
   if (CARD_PROFILES[card.cardCode]?.every === 'click' && corp.clicks < 1 && !start) return true;
   return false;
@@ -446,7 +446,7 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
  * its window (rezTimingBlocked); a click-only asset only when using it is then the Corp's next move
  * (`next` is the first candidate after the rez); never an agenda or an access trap (it waits for the access), a card
  * timed to a run (runTimed: rezzed when the Runner comes, decideRez); an upgrade in a remote with no agenda only while
- * the rez leaves keep (set up in advance, never out of the ice's rez money).
+ * the rez leaves keep (Jeff's rule: set up in advance, never out of the ice's rez money).
  */
 export function rezAllowed(state: GameState, card: CardInstance, keep: number, next: (after: GameState) => GameAction | undefined): boolean {
   if (rezTimingBlocked(state, card)) return false;

@@ -17,7 +17,7 @@ import { arrivalHow, seenArrivals } from './prompts';
 import { withKnownCards } from './handValues';
 
 /**
- * The whole-turn planner for Normal (plan.turnPlanner).
+ * The whole-turn planner for Normal (Jeff's rule; plan.turnPlanner).
  * One action at a time can't price a hand or a click: the worth of a click
  * is what the rest of the turn does with it. So for each main-phase action,
  * the planner plays the AI's few best candidates through to the end of the
@@ -508,7 +508,7 @@ const planTexts = new WeakMap<Plan, string>(); // a plan's JSON once per plan ob
 const planText = (p: Plan = plan()): string => planTexts.get(p) ?? (planTexts.set(p, JSON.stringify(p)).get(p) as string);
 
 /**
- * The deciding Corp's own view of `state` for this decision (plan.hiddenDraws; rule 10.2.2a: the Normal Corp does not
+ * The deciding Corp's own view of `state` for this decision (plan.hiddenDraws; rule 10.2.2a; Jeff's rule: the Normal Corp does not
  * see its own draws): the guessHidden deal with the decision's seed, so R&D's order (outside the places the Corp
  * knows, corpKnownRdSlots: the cards it put there or looked at since the last shuffle), the Runner's unseen grip (with the stack) and the rng are a guess. The same object is the root
  * its planner's playouts start from (planTurn), and every question of the deciding Corp's decision reads it (corpAI.ts
@@ -640,7 +640,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const started = performance.now();
   const replyBefore = searchClock.replyMs;
   return withPricing({ frozen: true, decisionSeed }, () => {
-    // plan.hiddenDraws: each side's candidates are played from its own
+    // plan.hiddenDraws (Jeff's rule for the Runner's side): each side's candidates are played from its own
     // guess of what it can't see, dealt once for the decision, so a line that draws draws a guess, not the real top of
     // R&D or the stack (rule 10.2.2a)
     const root = side === 'corp' ? corpDecisionView(state) : runnerDecisionView(state, ai.known);

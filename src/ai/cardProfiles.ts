@@ -76,7 +76,7 @@ export function bareAssetRisk(state: GameState): number {
  */
 const MEASURED_TURNS_LEFT = [14, 12, 10, 9, 7, 5, 4];
 
-/** Turns each side has left, guessed from the score (mostly points). */
+/** Turns each side has left, guessed from the score (Jeff's rule: mostly points). */
 export function turnsLeft(state: GameState): number {
   const top = Math.max(state.corp.score, state.runner.score);
   return MEASURED_TURNS_LEFT[Math.min(top, MEASURED_TURNS_LEFT.length - 1)];

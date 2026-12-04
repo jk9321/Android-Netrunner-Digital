@@ -36,7 +36,7 @@ export const RATES = {
   rigCardScale: 2,
   /** An advancement counter on a card (Hearts and Minds moves them). */
   advancement: 1.5,
-  /** Counters, by what they do on the card (never by counter type alone). */
+  /** Counters, by what they do on the card (Jeff's rule: never by counter type alone). */
   counters: {
     /** A hosted credit (Regolith, Azimat...). */
     hostedCredit: 0.6,
@@ -63,7 +63,7 @@ export const RATES = {
 
 /**
  * The click prices, one place for all of them:
- * - CLICK 1.25: a click by default (never under a credit). clickRate() is this.
+ * - CLICK 1.25: a click by default (Jeff's rule: never under a credit). clickRate() is this.
  * - clickWorth (handValues): a side's own click priced by the best plays in its hand, 1 to 3.
  *   clickPrice(state, side, viewer) picks between them.
  * - AGENDA_CLICK 2 (evaluate): a click spent advancing, priced as what it could have built instead.
@@ -75,7 +75,7 @@ export const clickRate = (): number => logValue('click', 'clickRate', undefined,
 export const payoutClick = (): number => logValue('click', 'payoutClick', undefined, CLICK);
 
 /**
- * Worth of `credits` against a need: each extra credit is worth 1.8
+ * Worth of `credits` against a need (Jeff's rule): each extra credit is worth 1.8
  * when broke, sliding to 1 at the need, then fading toward 0.3. The sum of
  * those marginal values.
  */
@@ -332,7 +332,7 @@ export function sampledEndWorth(winner: SideCode, rootBoard: number): number {
   return logValue('gameEnd', 'sampledEndWorth', undefined, (winner === 'corp' ? pointValue(7, KNOBS.corpPoints) : -pointValue(7)) + rootBoard, winner, rootBoard);
 }
 
-/** Worth of the first card over the hand-size limit (you pick the worst card to discard). */
+/** Worth of the first card over the hand-size limit (Jeff's rule: you pick the worst card to discard). */
 export const handFilter = (): number => 0.3;
 
 /** Every card a side owns, wherever it is (for decklist averages). */
@@ -379,7 +379,7 @@ export function corpIceMean(state: GameState): number {
 }
 
 /**
- * Credits a side should build toward from turn 1, from decklist
+ * Credits a side should build toward from turn 1 (Jeff's rule), from decklist
  * averages: Corp, 2.5 layers of its typical ice plus an agenda's
  * advancement; Runner, 2.5 layers of the Corp's typical ice (its rez cost
  * stands in for the cost to break it) plus its own 3 most expensive cards.
@@ -517,7 +517,7 @@ export function sideCreditValue(state: GameState, side: SideCode, viewer: SideCo
   // The money it unlocks in HQ sits on the slide with the credits: worth most to a broke Corp
   const reach = side === 'corp' && viewer === 'corp' ? moneyReach(state) : 0;
   const need = creditNeed(state, side);
-  // Rez ice when needed, then build back up: the Corp's own first 4 credits are worth up to 2.8 each, not 1.8 (else a
+  // Jeff's rule: rez ice when needed, then build back up: the Corp's own first 4 credits are worth up to 2.8 each, not 1.8 (else a
   // broke Corp's credit click loses to advancing or installing almost anything, and it goes into the Runner's turn
   // unable to rez; a steeper slope all the way to the need would make a click for a credit beat installing Otto
   // Campaign at 6 credits)
@@ -590,7 +590,7 @@ export function logValue(quantity: string, site: string, state: GameState | unde
 }
 
 /*
- * Value loops: a card's worth can depend on another's,
+ * Value loops (Jeff's rule): a card's worth can depend on another's,
  * which can depend on the first (ice with a tag subroutine prices tags, tags
  * price the rig, the rig prices that ice again). Each main lookup runs
  * through guardLoop: a lookup already in progress further up returns its

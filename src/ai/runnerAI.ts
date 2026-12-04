@@ -204,7 +204,7 @@ export class HeuristicRunnerAI implements Agent {
   }
 
   /**
-   * The position the ranking simulates its actions from (plan.hiddenDraws: the Runner does not see its own
+   * The position the ranking simulates its actions from (plan.hiddenDraws, Jeff's rule: the Runner does not see its own
    * draws; rule 10.2.2a): for the AI playing the game, its own view of the decision (turnPlanner.ts
    * runnerDecisionView: the stack as its planner deals it), so a draw is scored on a guessed card, not the real top of the
    * stack. A planner's rollout (planner off) already plays on that deal, and the Corp's model of the Runner on the Corp's.

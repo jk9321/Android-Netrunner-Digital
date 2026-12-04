@@ -342,7 +342,7 @@ export function iceTrashAnswers(state: GameState): GameAction[] {
 
 function mulligan(state: GameState, prompt: Prompt): boolean {
   const cards = hand(state, prompt.side);
-  // A Corp hand needs ice it can rez early (on 5 credits, with a credit to spare), not just any ice
+  // Jeff's rule: a Corp hand needs ice it can rez early (on 5 credits, with a credit to spare), not just any ice
   if (prompt.side === 'corp') return !cards.some(c => cardDef(c).type_code === 'ice' && (cardDef(c).cost ?? 0) <= 4);
   const useful = cards.some(c => /icebreaker/i.test(cardDef(c).keywords ?? '') || /gain \d+|load \d+/i.test(cardDef(c).stripped_text ?? ''));
   return !useful;
@@ -663,7 +663,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: untaianPick(state, prompt.candidateIds) } };
   }
 
-  // Shuffling the Corp's own Archives cards into R&D: the board score cannot tell which card
+  // Shuffling the Corp's own Archives cards into R&D (Jeff's rule): the board score cannot tell which card
   // comes back, so none is scored; the ability is paid for, so up to max, agendas first (most points), then by keep
   if (side === 'corp' && prompt.kind === 'effect_cards' && shufflesArchivesIntoRD(state, prompt)) {
     const cards = prompt.candidateIds.map(id => findCardAnywhere(state, id)!).sort((a, b) => agendaFirst(state, b) - agendaFirst(state, a));
@@ -1019,7 +1019,7 @@ function stopperPaidScore(state: GameState, prompt: Prompt, after: GameState, me
 }
 
 /**
- * The run term's correction (registry V5 and V22, DEBT): a board on which Runner programs
+ * The run term's correction (Jeff's rule; registry V5 and V22, DEBT): a board on which Runner programs
  * are gone is priced by the rig's movement alone. A breaker is counted on both sides of `evaluate` (iceCost reads the rig
  * the rig's own value prices, and Ballista's "or end the run" price jumps with the last program), so a program trash
  * read the ice's rise as a Corp gain on top of the rig's fall. This takes the Corp-view board's movement back out: the

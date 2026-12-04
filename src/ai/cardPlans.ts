@@ -9,7 +9,7 @@ import { CARDS } from './cards';
 import { pricing, withPricing } from './pricing';
 
 /**
- * Card plans: cards that pay off only
+ * Card plans (Jeff's rule): cards that pay off only
  * once something is set up, often over more than one turn.
  *
  * A hand plan prices a conditional event or operation in hand as its payoff

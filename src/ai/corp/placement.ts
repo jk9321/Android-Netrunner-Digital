@@ -314,7 +314,7 @@ export function scoringShort(state: GameState): ServerLike | null {
 }
 
 /**
- * Ice redirect (against ice spread thin): when the Corp's
+ * Ice redirect (Jeff's rule, against ice spread thin): when the Corp's
  * own pick installs ice onto a remote or a new remote, and the scoring remote does not hold by the count (holdCost
  * against runnerBudget with what the Corp ends the turn on: credits and the clicks after this one, less lineKeep
  * for its agendas), the ice goes to the scoring remote instead, outermost. Its install cost there is 1 credit for each
@@ -369,7 +369,7 @@ export function reservedForAgenda(state: GameState): ServerLike | null {
 /**
  * The asset line (plan.corpDebts.assetCover): the Corp's own pick installs an econ asset
  * (its card entry's profile pays credits, when the turn begins or for a click, and loads more than its rez cost) on a
- * remote with no ice. A rule with a counted affordability check, not a hold count: a deterministic hold count cannot
+ * remote with no ice. This is Jeff's rule with a counted affordability check, not a hold count: a deterministic hold count cannot
  * express that an unknown ice is a risk to the Runner, not a known price, and a bare econ asset is easy to trash (2.6.1).
  * So the line is the cheapest ice from HQ (rez cost, then install cost, 8.5.11a) in front first, then the asset ('install+ice'),
  * counted for affordability only: 2 clicks, the ice's install cost, and after it the asset's rez on the next turn
@@ -429,7 +429,7 @@ export function assetPartner(state: GameState, pick: GameAction): GameAction | n
 }
 
 /**
- * Central ice before remote ice (not icing remotes while HQ and R&D are bare). When the Corp's own
+ * Central ice before remote ice (Jeff's rule: not icing remotes while HQ and R&D are bare). When the Corp's own
  * pick installs ice from HQ onto a remote or a new remote (the callers skip a held counted line's own steps), and HQ or
  * R&D has no ice at all, the ice goes to that central instead, when the Corp can still pay the ice's rez after the
  * install (none to pay on a central with no ice, 8.5.11a). Both bare: the one with more points at stake for one access

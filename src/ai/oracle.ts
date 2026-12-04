@@ -114,7 +114,7 @@ function runnerNextTurn(state: GameState): RunnerTurn | null {
 }
 
 /**
- * plan.oracle.safestRemote (spec-round2.md oracle 2: "put it somewhere safe" measured): the Runner's chance to
+ * plan.oracle.safestRemote (spec-round2.md oracle 2: Jeff's "put it somewhere safe" measured): the Runner's chance to
  * steal an agenda in remote `serverId` on its next turn, as the Runner AI's own next turn from this position says: 1
  * if it stole an agenda there, else 0 (a server with no agenda in it is not told). Undefined (the honest estimate
  * stands) with the switch off, for the Runner, inside the oracle's own play-out or another pricing guard, or for a

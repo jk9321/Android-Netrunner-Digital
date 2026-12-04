@@ -244,7 +244,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30022': {
     synergy: { gives: { install: 1 }, wants: { breakers: 0.5 } },
     value: { rig: 2.5 },
-    // +1 MU; first program each turn 1 credit cheaper: a credit for each program still to install, over the turns left (early it saves a ton)
+    // +1 MU; first program each turn 1 credit cheaper: a credit for each program still to install, over the turns left (Jeff's rule: early it saves a ton)
     runner: state => {
       const programs = [...state.runner.grip, ...state.runner.stack].filter(c => cardDef(c).type_code === 'program').length;
       return muWorth(state) + 0.6 * perTurn(state, 1, 'runner', 0, programs);

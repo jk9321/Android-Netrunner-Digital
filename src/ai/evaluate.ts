@@ -46,7 +46,7 @@ export const DRAWN_CARD = RATES.drawnCard;
 const isEcon = (card: CardInstance) => (cardSynergy(cardDef(card)).gives?.econ ?? 0) >= 0.5;
 
 /**
- * Extra worth of drawing a card: for each problem the hand
+ * Extra worth of drawing a card (Jeff's rule): for each problem the hand
  * can't answer but the deck still can (no money, no ice for the Corp, no
  * breaker for an ice type the Runner faces), the chance the next card is an
  * answer, more while the opponent is close to winning or about to score.
@@ -192,7 +192,7 @@ export function setAgendaClick(value: number): void {
 }
 
 /**
- * An installed agenda: its points on
+ * An installed agenda (Jeff's rule): its points on
  * the clock, if it survives the Runner's turns until it can be scored, less
  * the clicks and credits still needed to advance it. Safe only once it can
  * be scored on the Corp's own turn (a free action, rule 7.1); otherwise each
@@ -214,7 +214,7 @@ export function agendaWorth(
 ): number {
   const gain = pointValue(state.corp.score + points, KNOBS.corpPoints) - pointValue(state.corp.score, KNOBS.corpPoints);
   const need = Math.max(0, cost - counters);
-  // The open-remote rule: an agenda going into a new remote with no ice (no server yet,
+  // Jeff's open-remote rule: an agenda going into a new remote with no ice (no server yet,
   // success 1: handValues' hand price) sits in an open remote the Runner can see, as good as stolen; the same rule for a
   // remote that exists is in stealOdds
   const openNew = !serverId && success === 1 ? 1 : undefined;
@@ -222,7 +222,7 @@ export function agendaWorth(
     success === undefined && serverId
       ? oracleSteal(state, serverId) ?? stealOdds(state, serverId) // plan.oracle.safestRemote: told the Runner's next turn
       : STEAL.run * (success ?? (serverId ? runSuccess(state, serverId) : PACE.success)));
-  // Agenda tempo: the Runner turns until the Corp has the clicks to finish it (installing from hand is one more),
+  // Agenda tempo (Jeff's rule): the Runner turns until the Corp has the clicks to finish it (installing from hand is one more),
   // each a run that may get in and a turn closer to the end of the game (about 1 in turnsLeft)
   // Each advancement costs a credit (rule 5.2.6 basic actions: [click], 1[credit]: advance), so a Corp short of
   // credits needs a click to gain each missing one first ([click]: gain 1[credit]); at 0 credits an agenda can't be finished "this turn" on clicks alone
@@ -247,7 +247,7 @@ function agendaRunnerTurns(state: GameState, need: number, inHand: boolean, budg
 }
 
 /**
- * An agenda in Archives: a breach of Archives turns its
+ * An agenda in Archives (Jeff's rule): a breach of Archives turns its
  * facedown cards faceup and the Runner accesses them all (rules 7.3.2,
  * 7.4), so a discarded agenda is a likely steal: its points to the Runner,
  * by the odds of a successful Archives run (as often as the Runner breaches
@@ -320,7 +320,7 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
 }
 
 /**
- * The tag clock: what tags on the Runner
+ * The tag clock (Jeff's rule): what tags on the Runner
  * are worth, to the Corp and against the Runner. Each Corp turn a tagged
  * Runner can lose its best resource (the Corp's basic trash action: a click
  * and 2 credits, rule 4.4.1) or a card to a tag punisher (Retribution) the
@@ -368,7 +368,7 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   const runner = state.runner;
   const stuck = !(state.activePlayer === 'runner' && runner.clicks >= 1 && runner.credits >= 2);
   // Kept, a tag costs this turn's loss and maybe the next; the Runner clears the ones that cost more than clearing
-  // plan.tagTrashNow: on the Corp's turn, this turn's loss is what its trash action takes, and the action is scored by
+  // plan.tagTrashNow (Jeff's rule): on the Corp's turn, this turn's loss is what its trash action takes, and the action is scored by
   // that (counted in the tag as well, keeping the tag would look as good as using it). Only the turns after count (the Runner may keep the tag through its turn). Tags priced as if
   // given (by ice during a run, by an operation) keep the full clock: the Corp trashes with them on a later turn.
   const corpTurn = plan().tagTrashNow && actual && state.activePlayer === 'corp' && !state.activeRun;
@@ -526,7 +526,7 @@ export function evaluate(state: GameState, side: SideCode): number {
  * for effects that trash, shuffle away or fetch cards).
  */
 export function keepValue(state: GameState, card: CardInstance): number {
-  // What the card adds once played, before its click (at least the hand floor); an agenda let go goes to Archives, where
+  // Jeff's rule: what the card adds once played, before its click (at least the hand floor); an agenda let go goes to Archives, where
   // the Runner likely steals it
   const loss = cardDef(card).type_code === 'agenda' ? archivedAgendaLoss(state, cardDef(card).agenda_points ?? 1) : 0;
   return logValue('hand', 'keepValue', state, Math.max(HAND_FLOOR, playedWorth(state, card) + CLICK) + loss, card);

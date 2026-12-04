@@ -83,7 +83,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Vic
   '36009': {
     synergy: { gives: { draw: 1 }, wants: { tags: 0.5 } },
-    // Tags on Vic: her ability clears a tag for a click and a credit less the card it
+    // Tags on Vic (Jeff's rule): her ability clears a tag for a click and a credit less the card it
     // draws (RATES.drawnCard: the loop guard). The first tag costs that while she can use it this turn (the
     // Runner's turn, ability unused, a click and a credit left), else it sits through a Corp turn first; the second waits
     // a turn for her (two if the first waits too) or is cleared the usual way; the rest cost as usual.

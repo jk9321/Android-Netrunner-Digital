@@ -14,7 +14,7 @@ import { memo } from './valueModel';
 import type { LineStep } from './walk/traversal';
 
 /**
- * The rez model: what rezzing the
+ * The rez model (Jeff's rule): what rezzing the
  * approached ice in a run is worth to the Corp, in the value model's credits. The Corp may rez the approached ice only in the approach-ice paid
  * ability window (rules 6.4.3, 6.9.2b); ice left unrezzed is not encountered and the Runner moves past it (6.9.2c).
  *

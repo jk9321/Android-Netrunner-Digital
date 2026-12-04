@@ -13,7 +13,7 @@ import { nextTurn, runnerEarnings } from './nextTurnMoney';
 import { boardsTop } from './boards';
 
 /**
- * Cards in hand by what they do. A card
+ * Cards in hand by what they do (Jeff's rule). A card
  * in hand is worth what it will add once played, less what playing it
  * costs, scaled down by how soon it can be played. Installing a card then
  * gains the part of its worth that waiting held back, so a card worth
@@ -306,7 +306,7 @@ setDeckCard((state, side, when) => (pricing().averaging ? RATES.drawnCard : draw
 
 /**
  * Worth of a side's own hand: the best `limit` cards by held worth, the
- * first over the limit as a filter, the rest nothing. The first few
+ * first over the limit as a filter (Jeff's rule), the rest nothing. The first few
  * cards keep their extra worth as cards to have at all (life against damage). Owner of a hand, HQ or the grip (registry).
  */
 export function ownHandValue(state: GameState, side: SideCode): number {
@@ -330,8 +330,8 @@ export function ownHandValue(state: GameState, side: SideCode): number {
 export const handByCard = (side: SideCode): boolean => leafHandByCard(side);
 
 /**
- * A click priced by the best plays in hand:
- * at least a credit (1 on the credit slide, the floor), usually more.
+ * A click priced by the best plays in hand (Jeff's rule):
+ * at least a credit (1 on the credit slide, Jeff's floor), usually more.
  * Each card in hand can be played once, so with k clicks left a click is
  * worth the average of the k best uses: playing the best cards, drawing
  * (the deck average) or taking a credit, which can be repeated. A card in

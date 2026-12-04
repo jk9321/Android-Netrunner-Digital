@@ -1,5 +1,5 @@
 /**
- * Money that arrives on its own when the
+ * Jeff's rule: money that arrives on its own when the
  * turn begins can't be hoarded, so it keeps its full worth less the real
  * risk of losing the card. Money taken with a click keeps a small wait, so
  * the AI cashes it rather than banking it (Smartware);

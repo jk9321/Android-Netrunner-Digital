@@ -10,7 +10,7 @@ import { hostedTrojans, plannedSubroutines, unseenIcePool } from './runs';
 import { mean, memo } from './valueModel';
 
 /**
- * A counter is worth what it does on the card it sits on
+ * A counter is worth what it does on the card it sits on (Jeff's rule)
  * (docs/ai-value-model-plan.md), never a flat rate for its
  * type. Each entry prices one counter of one type on one card, in credits,
  * against the board it is on now. Cards not listed keep the plan's step-1 rates.
@@ -26,7 +26,7 @@ export const PAID_OUT = PAYOUT_RISK.wait;
 export { COUNTER_WORTH } from './cards';
 
 /*
- * Counter formulas (`counterFormulas`): each one worked out from what the
+ * Counter formulas (`counterFormulas`, Jeff's rule): each one worked out from what the
  * counter turns into, in the model's units, from the board and decklists.
  * tests/counterValues.test.ts works each one through.
  */

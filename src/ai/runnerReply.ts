@@ -18,7 +18,7 @@ import { corpKnowsRd, corpSeenGrip, replySamples, setOraclePlayout } from './ora
 setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({}) }, true));
 
 /**
- * The Runner's reply (plan.runnerReply): the Corp's
+ * The Runner's reply (Jeff's rule; plan.runnerReply): the Corp's
  * planner plays each candidate turn on through the Runner's next turn, with
  * the Runner AI standing in for the Runner, and scores the board it leaves.
  * Agenda safety and ice protection are then what the Runner's turn does to
@@ -77,7 +77,7 @@ export interface ReplyBudget {
 }
 
 /**
- * Today's budget (2 a line until the level-ups): every line `perLine`
+ * Today's budget (Jeff's rule: 2 a line until the level-ups): every line `perLine`
  * samples from sample 0. `perLine` is read when the budget is built, inside the planner's decision frame: REPLY.samples
  * (set at run time by head-to-head's REPLY_SAMPLES), THINK.samples under plan.oracle.think.
  * Sample-major, so a cap starves no line: while lines come, each new line plays its sample 0; once all are
@@ -344,7 +344,7 @@ function withCorpCardCopies(state: GameState): GameState {
 
 /**
  * `state` as the Runner can know it (sample `k`): the Runner's view, for the deciding Runner's ranking and its planner's
- * playouts (plan.hiddenDraws: the Runner does not see its own draws; rule 10.2.2a). The Runner
+ * playouts (plan.hiddenDraws, Jeff's rule: the Runner does not see its own draws; rule 10.2.2a). The Runner
  * knows its grip; the order of its stack is hidden information, so the stack is shuffled, and the shuffler is reseeded
  * so a later shuffle can't be foreseen either. The engine records no stack position the Runner knows (a card put on top
  * of the stack, damage.ts uninstallRunnerCard 'stackTop', is not remembered), so no position is kept.
@@ -383,7 +383,7 @@ const nakedAgendaRemotes = (s: GameState) =>
 
 /**
  * Agendas left in an open remote that the sampled Runner happened not to
- * run: counted as stolen anyway, a swing
+ * run (Jeff's rule): counted as stolen anyway, a swing
  * of their points from the Corp's clock to the Runner's.
  */
 function openAgendaLoss(state: GameState, ids: string[]): number {

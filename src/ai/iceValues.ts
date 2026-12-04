@@ -15,10 +15,10 @@ import { corpPorts } from './corpPorts';
 
 /**
  * Ice priced in credits, as what it costs the Runner to get past it with
- * the rig they have,
+ * the rig they have (Jeff's rule),
  * subroutine costs included (runs.ts prices clicks, tags, damage, trashed
  * cards and the end of the run). Ice they can't get past counts as a full
- * stop. Unrezzed ice counts only while the Corp can pay to rez it, and the Runner, who can't see it, values it by the odds.
+ * stop. Unrezzed ice counts only while the Corp can pay to rez it (Jeff's rule), and the Runner, who can't see it, values it by the odds.
  */
 
 /** Worth of ice that stops the Runner outright (breakerTypeWorth keeps this base rate). */
@@ -26,7 +26,7 @@ export const ICE_STOP = 8;
 /** Credits a Runner raises in a turn, for iceStop (a named guess: 4 clicks at a credit each). */
 export const RUNNER_TURN_INCOME = 4;
 /**
- * Most a piece of ice is worth: what a full stop counts as. Past what this Runner can raise in about two turns, more cost buys nothing, so the cap is
+ * Most a piece of ice is worth (Jeff's rule): what a full stop counts as. Past what this Runner can raise in about two turns, more cost buys nothing, so the cap is
  * their credits plus two turns of income (at least the base 8), and unbreakable ice counts at that ceiling.
  */
 export function iceStop(state?: GameState): number {

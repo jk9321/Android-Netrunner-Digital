@@ -339,7 +339,7 @@ export const ELEVATION: Record<string, CardAI> = {
     // Now and then, an empty card turned into its install cost and a card
     runner: state => {
       const spent = 0.25 * (2 + cardRate(state, 'runner', 'later') - 1);
-      // The Sourdough loop: Principia pays its printed 4 but reinstalls for 1 less per other
+      // The Sourdough loop (Jeff's rule): Principia pays its printed 4 but reinstalls for 1 less per other
       // Breaker installed (from the grip, or the heap with Scrounge), so trashing a spare copy is credits and a card most turns
       const principia = [...state.runner.grip, ...state.runner.stack, ...state.runner.heap, ...state.runner.rig.programs].some(c => c.cardCode === PRINCIPIA);
       if (!principia) return perTurn(state, spent, 'runner');
