@@ -3,7 +3,7 @@ import { runEventOptions, simulate, walkStepTerms } from '../prompts';
 import { runRestWorth, type RunOptions, type RunnerMemory } from '../runs';
 import { CARDS } from '../cards';
 import { runLine } from './runLine';
-import { beginCard, gatherRun } from './walkView';
+import { approachAhead, beginCard, gatherRun } from './walkView';
 import { asSide } from '../pricing';
 import type { RezLine } from '../runnerPorts';
 import { damageMark, outsidePrice } from './walkWorth';
@@ -82,6 +82,12 @@ const runKey = (state: GameState) => `${state.turnNumber}|${state.runsThisTurn.l
 export function walkRunAction(state: GameState, legal: GameAction[], memory: RunnerMemory | undefined, holder?: LineHolder): GameAction | undefined {
   const run = state.activeRun;
   if (!run || activePrompt(state)) return undefined;
+  // R-207: at 6.9.4e with no toll left the Runner has nothing to choose (translate gives CONTINUE whatever the line,
+  // 6.9.4c's jack-out behind): continue unasked, as before the walk owned that point (its rest is reader 3's)
+  if (approachAhead(state, true)) {
+    note('serverContinue');
+    return translate(state, legal, { line: [], rig: [], plans: {} })?.action;
+  }
   note('asked');
   const a = runLine(state, run.server, inRunOptions(state, memory));
   // No toll at the server's approach, nothing left to choose: continue (6.9.4e-g, past 6.9.4c's jack-out)
@@ -190,6 +196,9 @@ function rest(state: GameState, memory: RunnerMemory | undefined, depth: number,
 export function rezLine(state: GameState): RezLine {
   const run = state.activeRun;
   if (!run) return { refused: 'over' };
+  // R-207: the Corp's port keeps its 'past' at 6.9.4e with no toll left (the Corp's "straight in"); the walk's reading
+  // there, Baker's destination included, is the Corp's to take (F167)
+  if (approachAhead(state, true)) return { refused: 'past' };
   return asSide('runner', (): RezLine => {
     // Without the Corp's run stoppers (RunOptions.noStoppers): the Corp's stop decision is corp/rez.ts's
     const options = { ...inRunOptions(state, undefined), noStoppers: true };
