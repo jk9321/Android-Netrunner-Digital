@@ -175,8 +175,7 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
  * the typical advancement those agendas need, and `other` the average worth of the assets and upgrades it could be instead.
  */
 export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): { agenda: number; agendaCost: number; agendaPoints: number; other: number } {
-  // Memoised per position, viewer and pricing context: plan.oneAgendaGuess reads it once per remote card inside the
-  // threat model's run scoring (review-2 R5: +18% time per decision unmemoised)
+  // Memoised per position, viewer and pricing context (review-2 R5: +18% time per decision unmemoised)
   return memo(state, `hiddenCardOdds:${viewer}`, () => rootCardOdds(onePool(state, viewer), code => corpKeepValue(code, state)));
 }
 
@@ -314,11 +313,8 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
     for (const card of server.root) {
       if (viewer === 'runner' && hiddenFromRunner(card)) {
         odds ??= hiddenCardOdds(state);
-        // plan.oneAgendaGuess (code audit cleanup item 9): the odds the run choice uses (runs.ts remoteAgendaOdds: more
-        // likely an agenda behind ice, and an advanced card one unless it's a trap), so a run doesn't look worth making
-        // while the board says the card isn't worth stealing, or the other way round
         // B4b (d), R-99: no agenda share where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1)
-        const agenda = runnerRootKinds(state, card)?.upgradeOnly ? 0 : plan().oneAgendaGuess && server.isRemote ? remoteAgendaOdds(state, server, card, 1 / 3) : odds.agenda;
+        const agenda = runnerRootKinds(state, card)?.upgradeOnly ? 0 : odds.agenda;
         value += agenda * agendaWorth(state, card.advancementCounters, odds.agendaCost, odds.agendaPoints, server.id) + (1 - agenda) * odds.other;
         continue;
       }

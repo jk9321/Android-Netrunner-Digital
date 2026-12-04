@@ -28,8 +28,6 @@ const CODES_IN_VALUE_FILES: Record<string, string> = {
 
 /** Plan switches that are off, each with why it stays in the code. */
 const OFF_SWITCHES: Record<string, string> = {
-  // Tuning pass 1 (2026-11-08, review-1 R4): measured reasons, paired vs base run 42403086049
-  oneAgendaGuess: 'Runner-view consistency (runs.ts remoteAgendaOdds in corpBoardValue); -0.6 ± 0.7 alone (run 42403914400); carried broke +1.3 ± 1.0 alone and the set\'s +4.0 ± 2.0 (run 42463624862); +7% time; on when a human hole needs it',
   // Tuning pass round 2 (spec-round2.md): oracles measure headroom; they can never ship on
   'oracle.grip': 'measurement oracle, never a default',
   'oracle.safestRemote': 'measurement oracle, never a default',

@@ -19,7 +19,7 @@ import { STEAL_COST_STEP, cannotStealOrTrash, stealCost } from '../core/engine/a
 import { certainInArchives, hiddenFromRunner, iceAtPosition, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes } from './hiddenPool';
-import { corpCardValue, hiddenCardOdds, tagTaken } from './evaluate';
+import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, creditNeed, creditSlide, memo, pointValue, stealWinWorth, stealWins } from './valueModel';
@@ -1302,9 +1302,6 @@ export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[]
   // root share its one agenda or asset (4.6.6e), so a card is an agenda at A / (U + k (A + S)) of the unseen pool
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
   if (card.advancementCounters > 0) return Math.max(0, 1 - trap);
-  // plan.oneAgendaGuess (code audit cleanup item 9): the board's own odds for a facedown card (evaluate hiddenCardOdds,
-  // the same unseen pool), so the Runner's run choice and its board score start from one guess
-  if (plan().oneAgendaGuess) return iceBump(hiddenCardOdds(state).agenda, server);
   // untangle U5 V1: over the Runner's one hidden-card pool (hiddenPool.ts rootAgendaOdds), the joint shape kept
   return iceBump(rootAgendaOdds(state, onePool(state, 'runner'), card), server);
 }
@@ -1647,19 +1644,16 @@ export const canPaySteal = (state: GameState, serverId: string, agenda: CardInst
  * R-D 2a (R-154, red team S2): an unseen agenda's steal. The cost, the decline and the damage are each agenda's own, averaged
  * over the agendas still in the Runner's hidden-card pool (unseenAgendas' codes): Méliès City Luxury Line's click counts for
  * Méliès's share. The worth: the pool's mean points for every agenda (today's price), or each agenda's own points where one
- * of them wins (R-D 2b, unseenStealWorth: 1.17.1, 10.3.1c), each winning share through accessSteal's `wins`; `guess`, the
- * points plan.oneAgendaGuess reads instead of the mean. Where no agenda there wins or adds a cost of its own, every agenda
+ * of them wins (R-D 2b, unseenStealWorth: 1.17.1, 10.3.1c), each winning share through accessSteal's `wins`. Where no agenda there wins or adds a cost of its own, every agenda
  * pays the same (the stand-in's: Magistrate Revontulet's), so it is the stand-in's steal at the pool's mean damage
  * (stealHit), as before.
  */
-function unseenSteal(state: GameState, serverId: string, deny: number, purse: BreachPurse | undefined, grip: number, guess?: number): number {
-  const { codes, onSteal, each, points } = unseenAgendas(state);
-  const mean = guess ?? points;
-  const anyWins = guess === undefined && each.some(p => stealWins(state, p));
+function unseenSteal(state: GameState, serverId: string, deny: number, purse: BreachPurse | undefined, grip: number): number {
+  const { codes, onSteal, each, points: mean } = unseenAgendas(state);
+  const anyWins = each.some(p => stealWins(state, p));
   const own = codes.map(c => ({ instanceId: '', cardCode: c }) as CardInstance);
   if (!codes.length || (!anyWins && !memo(state, 'ownStealCost', () => own.some(c => ownStealCost(state, c))))) {
-    const worth = guess === undefined ? unseenStealWorth(state, deny, mean) : stealWorth(state, mean, deny);
-    return accessSteal(state, serverId, UNSEEN_AGENDA, worth, stealHit(state, grip), purse, !codes.length && stealWins(state, mean)).net;
+    return accessSteal(state, serverId, UNSEEN_AGENDA, unseenStealWorth(state, deny, mean), stealHit(state, grip), purse, !codes.length && stealWins(state, mean)).net;
   }
   // The board's part once (every card's but the agenda's own, stealCost's sum), each agenda's own part added
   const board = stealCost(state, UNSEEN_AGENDA);
@@ -1899,10 +1893,8 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       // Not an agenda: a trap (Urtica: 2 net damage plus its counters) or an asset to trash; B4b (c): none where the root
       // holds only an upgrade (runnerRootKinds; a trap is an asset, isTrap)
       const trapShare = runnerRootKinds(state, card)?.upgradeOnly ? 0 : Math.min(1 - agenda, trap);
-      // plan.oneAgendaGuess: the points of the agendas still unseen, as the board counts them (not the whole decklist's)
-      const hiddenPoints = plan().oneAgendaGuess ? hiddenCardOdds(state).agendaPoints : points;
       if (!noSteal) miss *= 1 - Math.min(1, agenda * fw);
-      const steal = noSteal ? 0 : unseenSteal(state, serverId, card.advancementCounters > 0 ? DENY.remote : DENY.central, purse, grip, plan().oneAgendaGuess ? hiddenPoints : undefined);
+      const steal = noSteal ? 0 : unseenSteal(state, serverId, card.advancementCounters > 0 ? DENY.remote : DENY.central, purse, grip);
       value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse) + (noSteal ? 0 : 1 - agenda - trapShare);
     } else {
       // R-181 (red team S2): a rezzed card that hurts on access (Angelique Garza Correa: 2 meat if the Corp pays 2) costs
