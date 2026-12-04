@@ -102,6 +102,11 @@ function countFirsts(state: GameState, event: TriggerEvent): void {
   }
 }
 
+/** How many times `code`'s "first time each turn" condition has happened this turn (countFirsts; read-only, for the AI). */
+export function firstsThisTurn(state: GameState, code: string): number {
+  return state.turnFlags[firstKey(code)] ?? 0;
+}
+
 /** True while the event being handled is the turn's first occurrence of `card`'s "first time each turn" condition. */
 export function firstThisTurn(state: GameState, card: CardInstance): boolean {
   return state.turnFlags[firstKey(card.cardCode)] === 1;

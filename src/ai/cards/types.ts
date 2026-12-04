@@ -179,6 +179,24 @@ export interface BreakerFacts {
 /** A run whose first encountered ice is bypassed for `clicks` (S-Dobrado's run, Alarm Clock's), `option` the RunOptions
  * flag that turns it on (one entry each); `next`: while `when` holds, the second ice for `clicks` more (S-Dobrado). */
 export interface FirstIceBypass { option: 'bypassFirst' | 'alarmClock'; clicks: number; next?: { when: BoardWhen; clicks: number } }
+/**
+ * R-246/R-247: what another Corp card does to the Runner when it steals an agenda or trashes a Corp card, as printed. Active
+ * while the card is the Corp's identity, or installed (and, with `rezzed`, rezzed) and the board meets `when`.
+ *  - `damage`: `n`, plus up to `max` of the card's hosted counters of `kind` (Phật: "1 net damage plus 1 for each power
+ *    counter removed", up to 2; the Corp's choice, so the most).
+ *  - `unless`: "unless they spend [click] and 2[credit]" (Thule; rules 1.16.11b), offered only when all of it can be paid
+ *    (1.16.1).
+ *  - `firstEachTurn`: "the first time each turn": none once the engine has counted the card's condition this turn
+ *    (triggers.ts firstsThisTurn).
+ */
+export interface AccessToll {
+  damage?: { kind: 'net' | 'meat' | 'core'; n: number; plusCounters?: { kind: 'power'; max: number } };
+  tags?: number;
+  unless?: { clicks: number; credits: number };
+  firstEachTurn?: true;
+  rezzed?: true;
+  when?: BoardWhen;
+}
 /** Facts the Runner's run model reads. */
 export interface RunFacts {
   breaker?: BreakerFacts;
@@ -192,9 +210,13 @@ export interface RunFacts {
   lowerPerCounter?: { kind: 'virus'; strength: number };
   trojan?: { second: 'adds' | 'idle' }; // a trojan: what a second copy on its host does (counterValues.ts trojanHostWorth, input 2)
   faceupAgendaAccess?: { meatDamage: number; tags: number }; // identity: accessing a faceup installed agenda (BANGUN)
-  /** What the Runner suffers when it trashes this card: `tags` while the board meets `when` and, with `rezzed`, the card is
-   * rezzed (Public Access Plaza); a damage would be a key here. Read by the price of a trash (runs.ts trashNet). */
-  trashedByRunner?: { tags: number; when?: BoardWhen; rezzed?: true };
+  /** R-246: what the Runner suffers when it steals an agenda while this Corp card is active (Thule Subsea, Phật Gioan
+   * Baotixita). Read by the steal's owner (runs.ts stealHit). */
+  stealToll?: AccessToll;
+  /** R-247: what the Runner suffers when it trashes a Corp card while this one is active: `self`, this card only (Public
+   * Access Plaza); `anyInstalled`, any installed Corp card, this one included (Hostile Architecture). Read by the trash's
+   * owner (runs.ts trashHit). */
+  trashToll?: AccessToll & { of: 'self' | 'anyInstalled' };
   hostileNotTrap?: true; // an ambush/hostile asset that does nothing accessed or left (Idiosyncresis; isTrap)
   playsAfterSuccessfulRuns?: string[]; // an event playable only after successful runs on these this turn (Chain Reaction)
   /** R-211: the run this card makes is redirected at the approach (RedirectFacts). */

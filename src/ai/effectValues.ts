@@ -257,10 +257,10 @@ export const lock = (): number => LOCKDOWN;
  * pricing frame), over that viewer's one hidden-card pool (hiddenPool.ts centralOdds): the Runner's is HQ, R&D,
  * facedown Archives and the facedown root cards, less what the engine's marks hold certain (R-98, R-178; rules 10.2.2b,
  * 1.12.3), so installed ice and open root cards are out of the count; the Corp's is its R&D. `unseen`: the count the odds divide by, which the trap share of a central access
- * divides by too (runs.ts centralTraps, R-181). Points and steal damage are the decklist's (deckAgendas). Only
+ * divides by too (runs.ts centralTraps, R-181). Points are the decklist's (deckAgendas). Only
  * the Corp's own card formulas pass 'corp' (tests/hiddenPool.test.ts pins the list); its models of the Runner pass 'runner'.
  */
-export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odds: number; points: number; onSteal: number[]; unseen: number } {
+export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odds: number; points: number; unseen: number } {
   return memo(state, `agendaOdds:${viewer}`, () => {
     // V1-3 (arm Ac, R-98's Corp side): the Corp knows its HQ, its installed cards and Archives, so an unseen card of its
     // own is one of R&D (corpRd's odds over R&D, never its order, 10.2.2a)
@@ -318,12 +318,11 @@ export function accessDamage(state: GameState, code: string, advancements: numbe
   return accessHit(state, code, advancements, zone).damage;
 }
 
-/** A typical agenda's points (the decklist's mean) and the steal damage of each agenda not yet scored or stolen (decklist, so no hidden card is read). */
-function deckAgendas(state: GameState): { points: number; onSteal: number[] } {
+/** A typical agenda's points (the decklist's mean; decklist, so no hidden card is read). */
+function deckAgendas(state: GameState): { points: number } {
   const agendas = sideCards(state, 'corp').filter(c => cardDef(c).type_code === 'agenda');
   const points = agendas.length ? agendas.reduce((n, c) => n + (cardDef(c).agenda_points ?? 0), 0) / agendas.length : 2;
-  const done = new Set([...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
-  return { points, onSteal: agendas.filter(c => !done.has(c.instanceId)).map(c => stealDamage(c.cardCode)) };
+  return { points };
 }
 
 /**

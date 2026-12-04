@@ -202,8 +202,9 @@ export const PARHELION: Record<string, CardAI> = {
   // breakPlans skips a breaker with breakMax 0), so the AI prices it as a boost only
   '33094': { synergy: { gives: { breakers: 1 } } },
 
-  // Thule Subsea: Safety Below
-  '33095': { synergy: { gives: { damage: 1 } } },
+  // Thule Subsea: Safety Below. "Whenever the Runner steals an agenda, do 1 core damage unless they spend [click] and
+  // 2[credit]" (R-246: the Runner's steal price, runs.ts stealHit; its prompt, accessAnswer's tollPays)
+  '33095': { synergy: { gives: { damage: 1 } }, runFacts: { stealToll: { damage: { kind: 'core', n: 1 }, unless: { clicks: 1, credits: 2 } } } },
   // Ontological Dependence
   '33096': { synergy: { wants: { damage: 1 } } },
   // Nightmare Archive
@@ -343,6 +344,8 @@ export const PARHELION: Record<string, CardAI> = {
   '33122': {
     // When the Runner trashes the Corp's cards: its turn, not the Corp's
     corpTurnDamage: 0,
+    // R-247: the Runner's trash price (runs.ts trashHit): 2 meat the first time each turn it trashes an installed Corp card
+    runFacts: { trashToll: { of: 'anyInstalled', damage: { kind: 'meat', n: 2 }, firstEachTurn: true, rezzed: true } },
     synergy: { gives: { damage: 1.5 } },
     value: { keep: 2 },
     // 2 meat damage the first time each turn the Runner trashes a Corp card, itself included: a tax on trashing
