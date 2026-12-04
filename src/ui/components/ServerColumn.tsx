@@ -392,7 +392,7 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
         <div
           key={redirect.id}
           data-testid="redirect-hud-tag"
-          className="fx-hud-tag pointer-events-none select-none absolute -top-3 left-1/2 -translate-x-1/2 z-40 inline-flex items-center rounded-[2px] bg-[#080d14]/95 border border-slate-700/80 border-l-2 border-l-pink-400 px-1.5 py-[3px] text-[10px] leading-none font-mono font-bold uppercase tracking-wider text-pink-200 whitespace-nowrap shadow-lg"
+          className="fx-hud-tag pointer-events-none select-none absolute -top-1.5 left-1/2 -translate-x-1/2 z-40 inline-flex items-center rounded-[2px] bg-[#080d14]/95 border border-slate-700/80 border-l-2 border-l-pink-400 px-1.5 py-[3px] text-[10px] leading-none font-mono font-bold uppercase tracking-wider text-pink-200 whitespace-nowrap shadow-lg"
         >
           Redirected → {redirect.toLabel}
         </div>

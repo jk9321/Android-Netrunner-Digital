@@ -20,7 +20,9 @@ import { ScoreBoard } from '../src/ui/components/ScoreBoard';
 import { ServerColumn } from '../src/ui/components/ServerColumn';
 import { PhaseTracker } from '../src/ui/components/PhaseTracker';
 import { Pile } from '../src/ui/components/Pile';
+import { RigView } from '../src/ui/components/RigView';
 import { GameStateContext } from '../src/ui/liveValues';
+import { TabletopHoverContext } from '../src/ui/tabletopHover';
 
 const PALISADE = '30072'; // Barrier, str 2, 1 sub (End the run)
 const HEDGE_FUND = '30075'; // Corp Operation
@@ -378,5 +380,25 @@ describe('UX Polish Phase 3 — UI components (Slim HUD Tags, Trace Rail, 5-dot 
     expect(toastHtml).toContain('data-testid="subroutine-toast"');
     expect(toastHtml).toContain('Subroutine Fired · Palisade');
     expect(toastHtml).toContain('End the run.');
+  });
+
+  it('renders inset Last Acted badge on Runner rig installs inside RigView without clipping', () => {
+    const prev = newGame();
+    prev.turnNumber = 1;
+    const next = cloneState(prev);
+    const prog = createCardInstance(next, '30006'); // Cleaver
+    next.runner.rig.programs.push(prog);
+    emitTableFx(prev, next, 'runner');
+
+    const rigHtml = renderToStaticMarkup(
+      <TabletopHoverContext.Provider value={true}>
+        <GameStateContext.Provider value={next}>
+          <RigView rig={next.runner.rig} />
+        </GameStateContext.Provider>
+      </TabletopHoverContext.Provider>,
+    );
+    expect(rigHtml).toContain(`data-testid="last-acted-${prog.instanceId}"`);
+    expect(rigHtml).toContain('top-1 left-1/2');
+    expect(rigHtml).toContain('Installed');
   });
 });

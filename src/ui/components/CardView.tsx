@@ -560,8 +560,8 @@ const FlippingCard: React.FC<CardViewProps> = props => {
           aria-hidden="true"
           className={`fx-last-acted-badge pointer-events-none select-none absolute z-30 whitespace-nowrap shadow-lg ${
             props.sideways
-              ? '-left-2.5 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90'
-              : '-top-2.5 left-1/2 -translate-x-1/2'
+              ? 'left-[12px] top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90'
+              : 'top-1 left-1/2 -translate-x-1/2'
           } ${
             lastActed.side === 'corp'
               ? 'inline-flex items-center gap-1 rounded-full bg-[#0d1829]/95 border border-sky-400/55 px-2 py-[2px] text-[9.5px] leading-none font-corp font-semibold text-sky-200 backdrop-blur-sm'
