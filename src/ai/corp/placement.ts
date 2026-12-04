@@ -14,12 +14,11 @@ import { stealWins } from '../valueModel';
 import { freeRezTargets } from '../freeRez';
 
 /**
- * Owner: where a card goes (Step 4 Stage A, spec-step4-corp-core.md 1.8; registry row "placement").
+ * Owner: where a card goes (registry row "placement").
  *
- * Stage B4 moved the rule bodies here (countedScore.ts is gone): the counted two-turn line (scoreInTwoPick, Q5 in
- * corp/core.ts), the asset line (assetCover) and the placement rules. Since Stage C every install candidate of the order
- * (corp/candidates.ts) is already at place's server, so nothing rewrites a pick afterwards; Stage D3 routes the install
- * prompts here. `place(state, card, ctx)[0]` is where the Corp's install of `card` goes when `ctx.from` is proposed:
+ * The counted two-turn line (scoreInTwoPick, Q5 in corp/core.ts), the asset line (assetCover) and the placement rules.
+ * Every install candidate of the order (corp/candidates.ts) is already at place's server, so nothing rewrites a pick
+ * afterwards; the install prompts come here too. `place(state, card, ctx)[0]` is where the Corp's install of `card` goes when `ctx.from` is proposed:
  *   0. a counted score this turn (scoreNowPlan): the pick stands while it keeps the score (keepsScore), else the score's
  *      line takes the click;
  *   1. a counted line (scoreInTwoPick): an asset line (assetCover: the cheapest ice from HQ in front
@@ -30,9 +29,9 @@ import { freeRezTargets } from '../freeRez';
  *   3. ice redirect (iceRedirect): remote ice goes to the scoring remote while it does not hold;
  *   4. asset partner (assetPartner): an asset or upgrade for a new remote goes to an iced remote with an open root,
  *      never the scoring remote reserved for an agenda (reservedForAgenda, inside assetCover and assetPartner);
- *   5. ice no rule placed and that changes no count where it stands: the fallback (spec 1.8 ice rule 3, Stage C1);
+ *   5. ice no rule placed and that changes no count where it stands: the fallback;
  *   6. otherwise the proposal stands ('pick').
- * Rules 2 to 5 are proposers since untangle U-M commit 2 (R2.10): the candidates (placedInstalls) offer the unmoved
+ * Rules 2 to 5 are proposers: the candidates (placedInstalls) offer the unmoved
  * proposal beside the rule's destination, and the look-ahead judges between them.
  * Rules: one agenda or asset in a remote's root (3.3.1), any number of upgrades (3.6.2); a root card may replace one
  * already there by trashing it (8.5.6a); ice costs 1 credit per ice already protecting the server (8.5.11a). The rules
@@ -87,7 +86,7 @@ export function place(state: GameState, card: CardInstance, ctx: PlaceContext): 
   if (ctx.scoreNow) return keepsScore(state, from, ctx.scoreNow) ? [placementOf(from, 'pick')] : [];
   // 1. The counted line (scoreInTwoPick changes the held line it is given: a copy)
   const held = ctx.held ? structuredClone(ctx.held) : null;
-  // plan.corpDebts.placementRules (B2, an L-48 debt since untangle U-M): place vetoes a pick that breaks the line's hold
+  // plan.corpDebts.placementRules (B2, an L-48 debt): place vetoes a pick that breaks the line's hold
   const two = scoreInTwoPick(state, from, held, plan().corpDebts.placementRules);
   const line = two.held && two.held.game === state.id ? two.held : null;
   if (two.action !== from) {
@@ -127,7 +126,7 @@ function placeRules(state: GameState, card: CardInstance, from: Install): { acti
 /**
  * What an ice install does to the hold count of its server (the hold owner, runner's next turn): whether the count
  * improves (the server comes to hold, or the Runner has fewer entries), the stake there, and whether the server is the
- * scoring remote that does not hold (c0-rulings addendum 03:40Z: at stake by purpose). Null for a new remote.
+ * scoring remote that does not hold (at stake by purpose). Null for a new remote.
  * Read by the candidates' lines 2 and 6 and by the fallback below: one computation.
  */
 export function iceCount(state: GameState, a: Install, card: CardInstance, after: GameState) {
@@ -144,8 +143,7 @@ export function iceCount(state: GameState, a: Install, card: CardInstance, after
 /**
  * Whether the Corp can install `card` (ice) behind `install` ice already there (1 credit each, rule 8.5.11a) and still rez
  * it within keep: the one paid test (the order's lines and the fallback below). Ice a free rez coming this turn pays
- * for (freeRezTargets, the costliest unrezzed ice per pending free rez; Send a Message, rules 1.16.5c) costs 0 to rez
- * (c0-rulings 16:00Z (8)).
+ * for (freeRezTargets, the costliest unrezzed ice per pending free rez; Send a Message, rules 1.16.5c) costs 0 to rez.
  */
 export function icePaidAt(state: GameState, card: CardInstance, install: number, keep: number): boolean {
   const rez = freeRezTargets(state, card).has(card.instanceId) ? 0 : rezCostOf(state, card);
@@ -153,10 +151,10 @@ export function icePaidAt(state: GameState, card: CardInstance, install: number,
 }
 
 /**
- * Spec 1.8 ice rule 3 (Stage C1, replacing installScore's per-server numbers): ice that changes no count where it was
+ * The ice fallback: ice that changes no count where it was
  * proposed goes to the bare or thinnest of HQ and R&D (ties: the larger central stake, as centralIce), when the Corp can
  * pay its install there (1 credit per ice already in front, rule 8.5.11a) and its rez within keep; else to the scoring
- * remote; with neither paid and no scoring remote, to the thinnest central still (c0-rulings 08:15Z: the paid test
+ * remote; with neither paid and no scoring remote, to the thinnest central still (the paid test
  * chooses between a central and the scoring remote; unrezzed ice deters a breakerless Runner). Equally thin: the larger
  * central stake (centralStake), then HQ before R&D (a fixed order; servers carry no instance id). Ice that changes a count on a staked server stays (line 2), and ice into a new remote stays while HQ holds an
  * agenda or asset to go behind it this turn (rule 4: a build pair, two clicks). Null: the proposal stands.
@@ -219,11 +217,11 @@ function startTurnStep(state: GameState, held: HeldLine): GameAction | null | 'd
 }
 
 /**
- * plan.scoreInTwo (counted scoring C2; stage 0b's two-turn half measured +3.0 ± 1.8): called with the Corp's own pick at
+ * plan.scoreInTwo: called with the Corp's own pick at
  * a main-phase decision and the line it holds. A held line is re-checked every decision and continued while the count
  * still holds (dropped otherwise); with none held, scoreInTwo may begin one. On the line's first turn its steps are
- * played (ice from HQ, the agenda, the advances now), and the spare clicks follow the Corp's pick as picked (the veto, a
- * credit when the pick broke the line's hold, went in untangle U3-del and U-M commit 2). A later turn advances and scores the agenda (1.17.3a-c, 1.18.1,
+ * played (ice from HQ, the agenda, the advances now), and the spare clicks follow the Corp's pick as picked (place's veto
+ * aside, plan.corpDebts.placementRules). A later turn advances and scores the agenda (1.17.3a-c, 1.18.1,
  * 5.2.6f); the hold is judged by capability against the Runner's credits plus its clicks' (holdCost; 3.4.3a, 6.9.2b-c).
  */
 export function scoreInTwoPick(state: GameState, pick: GameAction, held: HeldLine | null, veto = false): { action: GameAction; held: HeldLine | null } {
@@ -232,7 +230,7 @@ export function scoreInTwoPick(state: GameState, pick: GameAction, held: HeldLin
 }
 
 /**
- * Q5 before the look-ahead (Stage C, spec 1.3 authority point 2): the step a held or newly found two-turn score line
+ * Q5 before the look-ahead: the step a held or newly found two-turn score line
  * plays now, or null when the line (if any) has only spare clicks left or no line exists. Asset lines are begun from
  * the Corp's pick (assetCover reads it) and are not found here. Called on a copy of the held line: corp/core.ts then
  * plays the step through scoreInTwoPick, which keeps the line.
@@ -265,14 +263,14 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
       return { action: step, held: h };
     }
   }
-  // An asset line (plan.assetCover) is done once the asset is installed
+  // An asset line (corpDebts.assetCover) is done once the asset is installed
   if (h && h.line.kind === 'asset' && (h.turn < state.turnNumber || !state.corp.hq.some(c => c.instanceId === h!.line.agendaId))) h = null;
   if (h && h.turn === state.turnNumber && !state.corp.hq.some(c => c.instanceId === h!.line.agendaId) && !lineHolds(state, h.line.agendaId)) {
     say('scoreInTwo', 'dropped');
     h = null;
   }
   if (!h) {
-    // plan.corpDebts.assetCover: an L-48 debt since untangle U-M (off: as commit 3's deletion)
+    // plan.corpDebts.assetCover: an L-48 debt (off: no asset line)
     const line = scoreInTwo(state) ?? (pick && plan().corpDebts.assetCover ? assetCover(state, pick) : null);
     if (!line) return { action: pick, held: null };
     const card = installedAgendas(state).find(a => a.card.instanceId === line.agendaId)?.card;
@@ -293,8 +291,7 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
     if (agendaLine && pick && !sameAction(pick, step as unknown as Record<string, unknown>)) say('scoreInTwo', 'steps');
     return { action: step, held: h };
   }
-  // The spare clicks: the Corp's pick, as picked (the veto went in untangle U3-del at lineAsk). At place (`veto`,
-  // plan.corpDebts.placementRules, B2, an L-48 debt since untangle U-M): a credit when the pick breaks the line's hold
+  // The spare clicks: the Corp's pick, as picked. At place (`veto`, plan.corpDebts.placementRules, B2, an L-48 debt): a credit when the pick breaks the line's hold
   if (!pick || !veto || lineHolds(isLegalAction(state, pick) ? builtBoard(state, pick) : state, h.line.agendaId)) return { action: pick, held: h };
   return { action: legalShape(state, { type: 'GAIN_CREDIT' }) ?? pick, held: h };
 }
@@ -302,9 +299,9 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
 /**
  * The scoring remote when it does not hold by the count (serverHold against the Runner's budget with what the Corp ends
  * the turn on, less lineKeep (rezMoney.ts) for its agendas with the scoring remote itself left out of the pools: its own
- * holding rez is the question asked here, so it is not also kept; bundle P fix 1, AI-SCORING-SHORT-DOUBLE-COUNT); null
+ * holding rez is the question asked here, so it is not also kept; AI-SCORING-SHORT-DOUBLE-COUNT); null
  * when it holds or there is none. The double count is removed, the count is not exact: the Runner's clicks and credits
- * shared between this remote and the other staked servers are not one joint question here (red team M1). Readers:
+ * shared between this remote and the other staked servers are not one joint question here. Readers:
  * iceRedirect, assetCover's gate, and iceCount (the scoring remote's `scoring` flag, read by the order's ice lines).
  */
 export function scoringShort(state: GameState): ServerLike | null {
@@ -317,18 +314,14 @@ export function scoringShort(state: GameState): ServerLike | null {
 }
 
 /**
- * Ice redirect (step 4 G3', Jeff 2026-11-12 "ice spread thin"; +2.1 ± 0.7 over 2,873 paired games, runs 43158129121 + 43164127215): when the Corp's
+ * Ice redirect (Jeff's rule, against ice spread thin): when the Corp's
  * own pick installs ice onto a remote or a new remote, and the scoring remote does not hold by the count (holdCost
  * against runnerBudget with what the Corp ends the turn on: credits and the clicks after this one, less lineKeep
  * for its agendas), the ice goes to the scoring remote instead, outermost. Its install cost there is 1 credit for each
- * ice already protecting it (8.5.11a), against none on a new remote. Measured and not kept: redirecting only while the
- * Corp still covers the holding rez after that cost (+0.5 ± 0.6, run 43158132282: it removes most fires), and keeping the
- * first ice on a server with a card in its root (-1.4 ± 0.8 against this, run 43167848111). A pure redirect, no veto, no
- * extra install; but inside generation a counted placement is the card's only candidate (spec 1.3 point 3), so while the
+ * ice already protecting it (8.5.11a), against none on a new remote. A pure redirect, no veto, no
+ * extra install; but inside generation a counted placement is the card's only candidate, so while the
  * redirect applies this ice is offered at the scoring remote alone, and a central install of it is centralIce's, not the
- * pick's. Counted (bundle P, 2026-11-19): the class (a staked central that does not hold, which this ice would improve)
- * is 1.76 decisions a game; offering the centrals beside the redirect (`redirectRemoteOnly`) was not kept (+0.03 ± 0.11
- * points stolen on 518 pairs, run 44585255841). Null: no change.
+ * pick's. Null: no change.
  */
 export function iceRedirect(state: GameState, pick: GameAction): GameAction | null {
   if (pick.type !== 'INSTALL_CARD' || !isCorpMain(state)) return null;
@@ -339,7 +332,7 @@ export function iceRedirect(state: GameState, pick: GameAction): GameAction | nu
   if (!a.asNewRemote && !target?.isRemote) return null;
   const scoring = scoringShort(state);
   if (!scoring || scoring.id === target?.id) return null;
-  // Not while a central's loss is the game (plan.lethalHq, bug report #4; c0-rulings 15:50Z (1)): one run there can take
+  // Not while a central's loss is the game: one run there can take
   // the points that win the Runner the game (rule 1.7.2a; the stake owner's points on the point clock)
   if (['hq', 'rd'].some(id => stealWins(state, stake(state, id, { leaving: card.instanceId }).points))) return null;
   return legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: scoring.id }) ?? null;
@@ -352,13 +345,11 @@ export function iceRedirect(state: GameState, pick: GameAction): GameAction | nu
  * one ice from HQ in front (scoreInTwo's install+ice form, 8.5.11a: 1 credit per ice already protecting it), within the
  * line's horizon: what the Corp ends this turn on, its known income and next turn's clicks as credits (5.2.6a), less
  * lineKeep. Otherwise an asset may take its root (3.3.1); an agenda can still replace it later by trashing it
- * (8.5.6a). Null: not reserved. Folded 2026-11-13 (plan.assetReserve, g3 +0.5 ± 1.6, run 43354222438; before it the
- * remote was reserved whenever an agenda waited in HQ).
- * KNOWN DOUBLE COUNT, counted and not built (bundle P 1b, found row 89 e and j): the floor here keeps the scoring
+ * (8.5.6a). Null: not reserved.
+ * KNOWN DOUBLE COUNT, counted and not built: the floor here keeps the scoring
  * remote's own holding rez (lineKeep without the server) and serverHold then asks that same rez of the horizon, as
- * scoringShort did before fix 1. Leaving the remote out (the count's arm `reservedOnce`) changed one decision (report-48
- * move 59) and that pair was worse on every column, so it is pinned known-failing instead (tests/reviewPins.test.ts,
- * bundle P, "reservedForAgenda").
+ * scoringShort did before fix 1. Leaving the remote out made play worse, so it is pinned
+ * known-failing instead (tests/reviewPins.test.ts, "reservedForAgenda").
  */
 export function reservedForAgenda(state: GameState): ServerLike | null {
   const agendas = state.corp.hq.filter(isAgenda);
@@ -376,19 +367,15 @@ export function reservedForAgenda(state: GameState): ServerLike | null {
 }
 
 /**
- * plan.assetCover (asset cover step 2, redesign/spec-asset-cover.md, form A): the Corp's own pick installs an econ asset
+ * The asset line (plan.corpDebts.assetCover): the Corp's own pick installs an econ asset
  * (its card entry's profile pays credits, when the turn begins or for a click, and loads more than its rez cost) on a
- * remote with no ice. This is Jeff's rule with a counted affordability check, not a hold count: a deterministic hold
- * count cannot express what his games show (an unknown ice is a risk to the Runner, not a known price). As Runner
- * against the AI Corp he trashed 9 of its 17 bare econ assets and 0 of its 2 iced ones, paying 1-3 credits each (2.6.1)
- * against up to 15 left on them; Jeff 2026-11-12: "I trash unused regoliths regularly against the AI. Usually because
- * they are easy to get to", and as Corp he puts them behind ice, "not my best ICE". So the line is
- * the cheapest ice from HQ (rez cost, then install cost, 8.5.11a) in front first, then the asset ('install+ice'),
+ * remote with no ice. This is Jeff's rule with a counted affordability check, not a hold count: a deterministic hold count cannot
+ * express that an unknown ice is a risk to the Runner, not a known price, and a bare econ asset is easy to trash (2.6.1).
+ * So the line is the cheapest ice from HQ (rez cost, then install cost, 8.5.11a) in front first, then the asset ('install+ice'),
  * counted for affordability only: 2 clicks, the ice's install cost, and after it the asset's rez on the next turn
- * (5.6.1b, 5.6.2a) out of what the Corp ends on plus its known income. Not the ice's rez too (3.4.3a): with it the line
- * began on 1 of 22 econ installs in 12 deals, without it on 3 (asset-cover-fires.ts); an ice the Corp cannot rez
- * deters a human Runner, not ours. Not a hold count: one ice that a rigged Runner breaks for 1-3 credits never holds by holdCost, and that arm
- * fired 0 times in 12 deals. On the pick's own place (a new remote, or its remote; one asset per root, 3.3.1), never
+ * (5.6.1b, 5.6.2a) out of what the Corp ends on plus its known income. Not the ice's rez too (3.4.3a): an ice the Corp
+ * cannot rez deters a human Runner, not ours. Not a hold count: one ice that a rigged Runner breaks for 1-3 credits
+ * never holds by holdCost. On the pick's own place (a new remote, or its remote; one asset per root, 3.3.1), never
  * the scoring remote. While an agenda waits in HQ and the scoring remote does not hold (iceRedirect's count), the ice
  * goes there and no line begins. No line: the pick stands. Null: no change.
  */
@@ -422,9 +409,8 @@ export function assetCover(state: GameState, pick: GameAction): TwoTurnLine | nu
 }
 
 /**
- * plan.assetPartner (asset cover alternative; Claude's play test round 2, 2026-11-12: six times in two games the Corp had
- * a remote with 2-3 ice and an empty root and put Humanoid Resources, Clearinghouse and Spin Doctor into new bare
- * remotes, and the Runner trashed them): the Corp's own pick installs an asset or an upgrade on a new remote, and a
+ * Asset partner (else the Corp puts assets into new bare remotes beside an iced remote with an empty root, and the
+ * Runner trashes them): the Corp's own pick installs an asset or an upgrade on a new remote, and a
  * remote with ice and no agenda or asset in its root waits (one agenda or asset per root, 3.3.1; any number of upgrades,
  * 3.6.2); then the card goes there instead, the one with the most ice. Never the scoring remote
  * while an agenda waits in HQ. A pure redirect: no click or credit more (installing in a remote costs nothing for a
@@ -443,8 +429,7 @@ export function assetPartner(state: GameState, pick: GameAction): GameAction | n
 }
 
 /**
- * Central ice before remote ice (spec-central-ice.md variant (6), bars/central-ice-bare.md; Jeff 2026-11-13: "fix the
- * icing remotes while HQ and R&D were thin"; his #51 had R&D bare for turns 1-5 on 13-17 credits). When the Corp's own
+ * Central ice before remote ice (Jeff's rule: not icing remotes while HQ and R&D are bare). When the Corp's own
  * pick installs ice from HQ onto a remote or a new remote (the callers skip a held counted line's own steps), and HQ or
  * R&D has no ice at all, the ice goes to that central instead, when the Corp can still pay the ice's rez after the
  * install (none to pay on a central with no ice, 8.5.11a). Both bare: the one with more points at stake for one access

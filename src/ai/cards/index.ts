@@ -12,8 +12,8 @@ import { VANTAGE_POINT } from './vantagePoint';
 export type { CardAI, CorpEffectContext, CounterType, CounterWorth, RunFacts } from './types';
 
 /**
- * The AI's card knowledge, one entry per card, one file per set (2026-11-03).
- * Adding a set: a new file beside these, listed here. The old per-file tables
+ * The AI's card knowledge, one entry per card, one file per set.
+ * Adding a set: a new file beside these, listed here. The per-file tables
  * (SYNERGY, CARD_VALUES, CARD_PROFILES, COUNTER_WORTH, EFFECT_CODES) are built from it.
  */
 const SETS: Record<string, CardAI>[] = [SYSTEM_GATEWAY, ELEVATION, VANTAGE_POINT, LIBERATION];
@@ -50,7 +50,7 @@ export const EFFECT_CODES: string[] = Object.keys(CARDS).filter(code => CARDS[co
 /** A Corp card's formula, if it has one. */
 export const corpFormula = (state: GameState, code: string, ctx: CorpEffectContext): CorpEffect | undefined => CARDS[code]?.corp?.(state, code, ctx);
 /** A Runner card's formula, if it has one. */
-/** plan.oneCurrency: a faceup Corp card's worth in Archives (Petty Cash, played again from there). */
+/** A faceup Corp card's worth in Archives (Petty Cash, played again from there). */
 export const archivedWorth = (state: GameState, code: string): number => CARDS[code]?.archived?.(state) ?? 0;
 /** Clicks one use of the card gives beyond its own click (CardAI clicksGiven), 0 when none. */
 export const clicksGivenOf = (code: string): number => CARDS[code]?.clicksGiven ?? 0;

@@ -9,192 +9,74 @@ import { THEMES, Theme, cardSynergy } from './synergyTags';
  * next and cards still in the deck least; trashed cards don't count. So
  * the profile follows the game: it shifts as cards are drawn, installed or
  * lost. keepBonus reads it when choosing which cards to keep in hand.
- *
- * R-C2 Part 3 F5: the move nudge (the own-deck synergy and opponent-reading bonus added to a move's score, capped at
- * MAX_NUDGE) is deleted with its last family (cleanTags): a move's worth is the board's own.
  */
 
-/** Weights, tuned with AI-vs-AI batches (scripts/ai-match.sh, archived 2026-12-03; today scripts/corp-losses.ts). */
+/** Weights and plan switches, measured with AI-vs-AI batches (scripts/corp-losses.ts). */
 export const tuning = {
-  /** Planning terms (round 2): each can be switched off for batches. */
+  /** Plan switches: each can be switched off for batches (PLAN_OFF). */
   plan: {
-    /*
-     * Round 2 batches (663 deals per piece, 2026-10-25): Runner, all on +10
-     * games over round 1; leaving one out: saving up was worth +6, tag
-     * threat +2, urgency +1, breakers for seen ice -4. Corp, all on -31: ice
-     * placement cost about 23 games as a flat bonus (now reworked to shift
-     * between choices), tag threat -4, score setups +1. Noise is about ±16,
-     * so only ice placement was a real signal; the rule is to keep pieces
-     * that play more like a person unless they are clearly negative.
-     * (urgency only fed serverValue's old table, so it went with plan.runModel's off path, 2026-11-06.)
-     */
-    /*
-     * Round 3 batches (1,105 deals, Corp only, 2026-10-25): all on +46 games
-     * vs the old Corp (round 2 alone was -15). Leaving one out: rez money
-     * was worth +22, agenda timing +27, central ice -12 (HQ steals rose; a
-     * variant that keeps HQ's ice need was -8 vs no change: noise, kept as
-     * the more human rule). HQ order (first HQ ice once R&D has one): +53.
-     * Ice depth: as half a layer for breakable ice -25 (dropped); by the
-     * Runner's cost to get through (v2) -5 vs without it, kept (noise).
-     * One scoring remote: +104 vs old (49.0%; +56 over round 3 without it).
-     * Rez money also on the Corp's own turn (assets) and fewer asset
-     * remotes: +121 vs old (50.6%). Self-play (new vs new) Corp 45.4%, was
-     * 36.6% before round 3; Jeff's target is 50 ±5%.
-     */
-    /*
-     * Identity plans (2026-10-25): self-play, Pork Chops + Peculiarity, 520
-     * games: Corp 39.6% on vs 36.3% off (each deck about +3 points);
-     * flatline wins 91 vs 65. All decks: new Corp +113 vs old (noise vs +121).
-     */
-    /* Tāo swap: used on 128 of 244 chances (was 6 of 221); self-play with the two Tāo decks, 1,360 games: Runner 55.8% vs 54.9% off (noise, kept). */
-    /** On the Corp's turn, with a click and 2 credits, a tag's worth leaves out this turn's resource trash, which the trash action itself takes (Jeff: the Corp never trashed Sebastião's connections). */
+    /** On the Corp's turn, with a click and 2 credits, a tag's worth leaves out this turn's resource trash, which the trash action itself takes (else the Corp never trashes Sebastião's connections). */
     tagTrashNow: true,
     /** The cards from HQ that trashing a resource also costs (Sebastião, Manuel at threat 3) are priced as the Corp's least useful ones, not the flat worth of a card in hand. */
     hqTrashCost: true,
-    /**
-     * The exposure check by what the Runner can pay, not by layers of ice (Jeff, 2026-10-29). Off: self-play
-     * 39.0% (old rule 41.3%), new Corp vs old Runner 43.1% (45.8%); without income 38.9% / 44.1%; no
-     * exposure check at all 36.6% / 42.3%. Agendas waited in HQ and were raided there. Deleted 2026-11-06
-     * (outOfReach stays: lethalHq and the steal odds use it).
-     */
-    /* Funded depth (2026-10-26, self-play, 2,210 games): Corp 42.9% -> 44.8%; remote steals 1,714 -> 1,472, behind ice it couldn't afford to rez 883 -> 499. */
-    /*
-     * Ice pacing (2026-10-27, self-play, 2,210 games): 46.8% -> 46.2% (noise).
-     * Steals behind unrezzed ice the Corp couldn't afford: remote 287 -> 196,
-     * R&D 581 -> 301, HQ 517 -> 268. Kept (Jeff's rule, plays like a person).
-     */
-    /* Ice trashing (2026-10-27, self-play, 2,210 games each): 40.4% off -> 40.1% on (noise). Kept: plays like a person when short of money. */
-    /*
-     * Opening round (2026-10-27, self-play, 2,210 games each). Before the
-     * Manegarm fix: mulligan only 46.7%, + placement 46.1%, + centrals first
-     * 45.0%, all three 47.0% (base 46.2%). After it: base 40.7%, all three
-     * 40.4%. Neutral overall: R&D points 3,483 -> 2,974, remote 3,483 ->
-     * 3,797. Bare R&D on the Runner's first turn 74% -> 37%. Kept (Jeff's
-     * rule: within noise, plays like a person).
-     */
-    /*
-     * Run budget (2026-10-26, self-play, 2,210 games): runs the Runner paid
-     * into and lost fell from 1,536 to 1,265, jack-outs before known ice from
-     * 282 to 9. Runner +36 games (Corp 44.2% -> 42.8%). Rez allowance alone:
-     * within noise (kept, plays more like a person).
-     */
-    /*
-     * Draw and money round (2026-10-26, self-play): all on Corp 45.4% (2,210
-     * games). Off on 1,105: saveForOps 39.8%, blindDraws 42.0%, pettyCash,
-     * hostedMoney and dig within noise. drawValue off for both sides 48.0%
-     * (2,210), for either side alone within noise; kept (Jeff's rule: within
-     * noise and plays more like a person).
-     */
-    /* Rez money (2026-10-26, 2,210 self-play games): both on 46.7%, neither 47.2% (noise). Halving upgrade worth in empty remotes instead cost about 2 points. */
-    /*
-     * Value model step 2 (docs/ai-value-model-plan.md, Jeff 2026-10-27): the
-     * new exchange rates in valueModel.ts. Self-play, 2,210 games each: all
-     * off 40.1% Corp, all on 38.6%. Leave-one-out: no credit slide 41.0%, no
-     * click rate 37.7%, no points clock 38.5%, no hand filter 38.2%. Per side:
-     * the Runner's credit slide is worth about +2.6 points to the Runner, the
-     * Corp's about +0.7 to the Corp (noise). The flat 1.25 click rate loses
-     * for both sides (Corp's -2.5 to the Corp, Runner's -2 to -3 to the
-     * Runner): off, kept for re-testing once a click is priced by the best
-     * play in hand as planned. Points clock and hand filter: noise, kept.
-     */
-    /*
-     * Value model step 6 (2026-10-27, self-play, 2,210 games each, base
-     * 39.0%): off one at a time affordIce 38.5, deepReserve 38.6, iceReserve
-     * 38.7, agendaMoney 37.9, icePacing 37.6, moneyTarget 37.0, rezMoney 35.5;
-     * the first three off together 38.9 (noise). deepReserve and iceReserve
-     * off (the credit slide now covers them; kept for re-testing). affordIce
-     * stays on: without it the Corp installs ice it can't rez (Pharos with 9
-     * credits left), which Jeff's rule forbids. With agendaMoney and
-     * icePacing off too 33.6: those two stay on, as do moneyTarget and
-     * rezMoney. hostedMoney off: the step 4 profile prices Regolith, the
-     * only card it applied to.
-     */
-    /*
-     * Step 3 (self-play, 2,210 games each, click rate off): off 37.7% Corp,
-     * on 35.2%, Runner's only 34.8%: the Runner +2.5 to 3 points, the Corp's
-     * within noise (kept). A flat 0.75 per Smartware credit first cost the
-     * Runner 8 points (it stacked Smartware instead of running); each stacked
-     * credit now waits a turn longer and is worth less.
-     */
-    /** Jeff, 2026-10-28: the Corp's planner plays the Runner's next turn out (the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations. */
+    /** The Corp's planner plays the Runner's next turn out (Jeff's rule; the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). Remove after learned round 1's ablations. */
     runnerReply: true,
-    /** Per deciding side (Jeff, 2026-10-28): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations. */
+    /** Per deciding side (Jeff's rule): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). Remove after learned round 1's ablations. */
     turnPlanner: { corp: true, runner: true } as Record<SideCode, boolean>,
     /**
-     * Install-worth side check, probe P1 (AI Coordinator addendum, 2026-11-08): the Corp prices its installed ice by what
-     * it protects (iceValues.ts protects): the break cost is the cap, scaled by the server's stake. Corp only.
-     * ON (2026-11-08, with plannerAgenda): +8.4 ± 2.1 paired (run 42516641684 vs fresh base 42511678009, games 0-3;
-     * 42.5% vs 34.1%), agenda stuck in HQ -4.5 ± 2.1; about +15% time per decision for the two (threat-profile.ts).
+     * The Corp prices its installed ice by what it protects (iceValues.ts protects): the break cost is the cap, scaled by
+     * the server's stake. Corp only.
      */
     iceProtects: true,
     /**
-     * Phase 2 O4c (opening-audit/report.md): Clearinghouse is rezzed before the Corp's turn begins, so its trash can fire
-     * (corpAI.ts springsOnAccess; rules 8.5.2, 5.6.1b-d). Off: every Hostile asset was treated as an access trap and never
-     * rezzed on the Corp's turn (0 of 119 Clearinghouse installs fired in run 42558416772).
+     * Clearinghouse is rezzed before the Corp's turn begins, so its trash can fire (corpAI.ts springsOnAccess; rules 8.5.2,
+     * 5.6.1b-d). Off: every Hostile asset is treated as an access trap and never rezzed on the Corp's turn.
      */
     clearinghouseRez: true,
     /**
-     * Bug report #33 (Jeff's Runner test game 1, 2026-11-09; Corp, Normal and Hard): an exact search of the Corp's turn for
-     * a line that wins the game, played before any judgement (winNow.ts; rules 1.17.2, 1.17.3). Off: the planner and
-     * Hard's look-ahead play on with the rule ranking, which missed a one-turn win through Slash and Burn Agriculture.
-     * Step 2 (spec-step2-delete-redundant.md, 2026-11-10): kept without a batch. scoreNow does not cover it: winNow also
-     * wins by flatline and by a 7th point that does not come from scoring an agenda, and its lines are tried before
-     * keepsScore lets the Corp's own pick stand.
-     * Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations.
+     * An exact search of the Corp's turn for a line that wins the game, played before any judgement (winNow.ts; rules
+     * 1.17.2, 1.17.3). Off: the planner and Hard's look-ahead play on with the rule ranking. scoreNow does not cover it:
+     * winNow also wins by flatline and by a 7th point that does not come from scoring an agenda, and its lines are tried
+     * before keepsScore lets the Corp's own pick stand. Remove after learned round 1's ablations.
      */
     winNow: true,
     /**
-     * Corp redesign, counted scoring C1 (spec-counted-scoring.md; stage 0b's score-this-turn half measured +2.9 ± 1.7): the
-     * same exact search as winNow with the target "score an agenda this turn" (winNow.ts scoreNowAction; rules 1.17.3a-c,
-     * 1.18.1, 5.2.6f), played after winNow and before any judgement. Off: the rule ranking and planner, which ended about
-     * 0.4 turns a game without a score the search found (ice, an asset, a draw or a purge instead). ON: +1.1 ± 1.6
-     * paired (run 42786339692 vs 42784619451, games=3), inside noise and within the ship rule.
-     * Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations.
+     * The same exact search as winNow with the target "score an agenda this turn" (winNow.ts scoreNowAction; rules
+     * 1.17.3a-c, 1.18.1, 5.2.6f), played after winNow and before any judgement. Off: the rule ranking and planner.
+     * Remove after learned round 1's ablations.
      */
     scoreNow: true,
     /**
-     * Counted scoring C2 (spec-counted-scoring.md; stage 0b's two-turn half measured +3.0 ± 1.8): a two-turn score the
-     * counting check finds (countedScore.ts scoreInTwo: the server holds through the Runner's turn against its credits
-     * and click credits, rules 3.4.3a, 6.9.2b-c) is held in the Corp agent's memory and played: its steps first, the
-     * spare clicks the Corp's own (played as picked: the post-pick veto went in untangle U3-del and U-M commit 2), the
-     * agenda finished next turn (1.17.3a, 5.2.6f).
-     * ON: +5.1 ± 1.9 paired (run 42786343982 vs 42784619451, games=3); both ON +7.2 ± 2.1 (run 42791327244); the
-     * shipping pair at 10 games +2.8 ± 1.1 (run 42800495659 vs 42797275838; games 3-10 alone +1.4 ± 1.3).
-     * Kept (cleanup lane 1, 2026-12-04): remove after learned round 1's ablations.
+     * A two-turn score the counting check finds (countedScore.ts scoreInTwo: the server holds through the Runner's turn
+     * against its credits and click credits, rules 3.4.3a, 6.9.2b-c) is held in the Corp agent's memory and played: its
+     * steps first, the spare clicks the Corp's own (played as picked), the agenda finished next turn (1.17.3a, 5.2.6f).
+     * Remove after learned round 1's ablations.
      */
     scoreInTwo: true,
     /**
-     * Bug reports #39, #41 (Jeff's Runner test games 7 and 9, 2026-11-09; Corp only): the Corp's own unrezzed ice is priced
-     * as it knows it (effectValues.ts ownIce: the real ice when its rez budget covers it, passed when not; rules 3.4.3a,
-     * 6.9.2b-c) in runSuccess and stealOdds. Off: the Runner-side pass rates, so an agenda behind a Pharos the Corp could
-     * not pay for (game 9 T16) or a rezzed Boto the rig breaks plus an unaffordable Tatu-Bola (game 7) read as defended.
-     * (The pricing was reach.ts knownIce, plan.reachStrength's copy; it moved into ownIce when plan.reach was deleted.)
+     * The Corp's own unrezzed ice is priced as it knows it (effectValues.ts ownIce: the real ice when its rez budget covers
+     * it, passed when not; rules 3.4.3a, 6.9.2b-c) in runSuccess and stealOdds. Off: the Runner-side pass rates, so an
+     * agenda behind ice the Corp can't pay to rez reads as defended. Corp only.
      */
     ownIceKnown: true,
     /**
-     * Phase 3 S6 (spec-search.md; Corp only): the planner plays its candidate turns from a guess of R&D, not R&D itself.
-     * Without it a playout that draws (a click to draw, Hedge Fund's riders, Petty Cash) drew the real top cards, and the
-     * Runner reply then accessed HQ holding those real cards: the Corp priced lines on cards it can't know (rule 10.2.2a:
-     * the cards in R&D are hidden information). The guess is runnerReply.ts guessHidden at the decision's own seed (the same deal
-     * for every candidate, plan.plannerSeed), so R&D positions both players saw stay put (knownRdSlots) and the Runner's
-     * grip is the reply's guess. The plan memory then re-decides after a real draw (its key holds HQ). One deal per
-     * decision: every candidate and its held line start from it, and later or multi-card draws take its next cards.
-     * Measured (scripts/hidden-draws.ts, 24 games): 50.8% of Corp planner decisions had a line drawing the real R&D;
-     * the guess changed 22.2% of those picks (control 2.2%). ON (Jeff 2026-11-10, "ship the honest version"): -5.4 ±
-     * 2.3 at games=3 (run 42733984975 vs 42733969084): what the peek was worth; it resets the base.
+     * The planner plays its candidate turns from a guess of R&D, not R&D itself, so a playout that draws (a click to draw,
+     * Hedge Fund's riders, Petty Cash) never draws the real top cards (rule 10.2.2a: the cards in R&D are hidden
+     * information). The guess is runnerReply.ts guessHidden at the decision's own seed (the same deal for every
+     * candidate), so R&D positions both players saw stay put (knownRdSlots) and the Runner's grip is the reply's guess. The
+     * plan memory then re-decides after a real draw (its key holds HQ). One deal per decision: every candidate and its held
+     * line start from it, and later or multi-card draws take its next cards. Corp only. On by Jeff's rule (the honest version).
      */
     hiddenDraws: true,
     /**
-     * Tuning pass round 2, phase 1 (Fable spec 2026-11-08, spec-round2.md): measurement oracles. Each gives the Corp an
-     * answer it can't honestly have, one at a time in a batch (plan_off=+oracle.<name>), to measure what that knowledge
-     * is worth before anything is built for it. Every hidden read lives in oracle.ts. Never a default (codeHealth test);
-     * off for the Runner (sideOff.runner). grip: the Runner's whole grip counts as seen. safestRemote: the Corp is told
-     * whether the Runner AI steals a remote's agenda on its next turn. rd: the Corp knows its own R&D order. think (AI
-     * Coordinator 2026-11-08, a decision-quality ceiling, not knowledge): the Corp planner plays 8 candidates, the best agenda
-     * install and advance always among them, against 4 Runner-reply samples. gripThreat / gripReply (Phase 2 K0,
-     * design-k1.md call 1): grip's knowledge in one channel only, the threat's (and the Hard search's) deal or the
-     * planner's played-out Runner reply, to find where grip's worth flows. (Stage 0b's countedScore and centralsLight
-     * instruments were deleted once plan.scoreNow and plan.scoreInTwo reproduced them, spec-counted-scoring.md.)
+     * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
+     * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
+     * lives in oracle.ts. Never a default (codeHealth test); off for the Runner (sideOff.runner). grip: the Runner's whole
+     * grip counts as seen. safestRemote: the Corp is told whether the Runner AI steals a remote's agenda on its next turn.
+     * rd: the Corp knows its own R&D order. think (a decision-quality ceiling, not knowledge): the Corp planner plays 8
+     * candidates, the best agenda install and advance always among them, against 4 Runner-reply samples. gripThreat /
+     * gripReply: grip's knowledge in one channel only, the threat's (and the Hard search's) deal or the planner's
+     * played-out Runner reply, to find where grip's worth flows.
      */
     oracle: { grip: false, safestRemote: false, rd: false, think: false, gripThreat: false, gripReply: false },
     /**
@@ -202,68 +84,51 @@ export const tuning = {
      * its deletion arm: on in play (on is today's play), off in a learned round's training batches
      * (plan_off=runnerDebts.<name>). Each is removed with its override: after every learned round it is re-tested on over
      * the new numbers and deleted once it no longer adds strength at 2 SE.
-     *   hqRepeat         I83 rev 1 F8: a same-turn HQ re-run is worth half per earlier run (runs.ts serverWorth), covering for a
+     *   hqRepeat         I83: a same-turn HQ re-run is worth half per earlier run (runs.ts serverWorth), covering for a
      *                    re-run of a seen HQ with nothing new (sureCount does not price it); off: no discount
-     *   mulliganRule     R-C1 CP2 O, A8: the Runner's mulligan by its own rule (prompts.ts mulligan); off: the answer chain decides
-     *   fullShareShuffle O, A9: a full Read-Write Share is trashed to shuffle its 4 back (runnerAI.ts readWriteFullShuffle); off: ranked
-     *   tag              R-C2 Part 3 F5: REMOVE_TAG's flat score (runnerAI.ts scoreMain; RUNNER_TERMS tagRemoval*), covering for
-     *                    the clear's price on the tag clock (tracker F134: the clock's flat clear; F166: its regime A per-turn
-     *                    and 0.1 an extra tag); its deletion lost people's clears 23 -> 10 (r-c2/part3); off: the board's difference
-     * R-C2 Part 3 (F3, Jeff's Sourdough rules) deleted shareHostPick (A5) and methuselahFeed (A15) with their rules: the
-     * answer chain picks the share's host card and Methuselah's feed. A9 stays (red team S1: Jeff's bug #8).
-     *   dig (R-C2 Part 3 F6): digValue's Runner half on a draw below the hand size (runnerAI.ts scoreMain), covering for the
-     *   grip's draw value, which nothing else prices; off: a draw is the board's difference (its deletion lost people's draws).
-     *   dominated (R-C2 Part 4b, R-184): the Runner's planner drops the credit click while Telework pays more (turnPlanner.ts
-     *   order and intake); its deletion lost g10 by 2.2 SE in Telework decks: it covers for the intake of four (R-179: a
-     *   near-transposition) and the cRoot cliff on money moves (R-202); off: the credit click joins the intake.
+     *   mulliganRule     the Runner's mulligan by its own rule (prompts.ts mulligan); off: the answer chain decides
+     *   fullShareShuffle a full Read-Write Share is trashed to shuffle its 4 back (runnerAI.ts readWriteFullShuffle); off: ranked
+     *   tag              REMOVE_TAG's flat score (runnerAI.ts scoreMain; RUNNER_TERMS tagRemoval*), covering for the clear's
+     *                    price on the tag clock (tracker F134: the clock's flat clear; F166: its regime A per-turn and 0.1 an
+     *                    extra tag); its deletion lost people's clears; off: the board's difference
+     *   dig              digValue's Runner half on a draw below the hand size (runnerAI.ts scoreMain), covering for the
+     *                    grip's draw value, which nothing else prices; off: a draw is the board's difference (its deletion
+     *                    lost people's draws)
+     *   dominated        R-184: the Runner's planner drops the credit click while Telework pays more (turnPlanner.ts order
+     *                    and intake); its deletion lost strength in Telework decks: it covers for the intake of four (R-179:
+     *                    a near-transposition) and the cRoot cliff on money moves (R-202); off: the credit click joins the
+     *                    intake
      */
     runnerDebts: { hqRepeat: true, dominated: true, mulliganRule: true, fullShareShuffle: true, tag: true, dig: true },
     /**
      * The Corp's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch:
      * on in play, off in a learned round's training batches (plan_off=corpDebts.<name>), removed with its override.
      *   moneyStep  Q6 (incomeLine.ts moneyPick, corp/core.ts choose), covering for the Corp's credit price (F140); off is its
-     *              deletion arm, untangle U3-del commit ad3768f, which cost -2.0 ± 0.94 paired at g10 (u3del/bar-2-strength.md)
+     *              deletion arm, which cost strength when measured
      *   tagFirst   with the Runner tagged, a resource trash first in the order is played over the look-ahead's pick,
-     *              covering for the tag's price (a tag the Runner clears on its turn); off is its deletion arm, U3-del
-     *              commit a31d1c7 (Jeff's report-22 trash lost; tagged trashes -6.6 SE, u3del/bar-1-3-lockstep-reads.md)
+     *              covering for the tag's price (a tag the Runner clears on its turn); off is its deletion arm (tagged
+     *              trashes lost)
      *   cohortTrash  Cohort Guidance's 'trash' with 2+ cards in HQ (prompts.ts), covering for the chain stopping at the HQ
-     *              pick before the 2 credits and the draw (untangle U-M D6, umirror/d6-trace.md); off: the chain answers
+     *              pick before the 2 credits and the draw; off: the chain answers
      *   untaianPick  PT Untaian's advancement by its own pick (prompts.ts untaianPick), covering for a placed trap counter's
-     *              worth (placedCounterWorth), which the board value does not hold (U-M D20); off: the chain answers
+     *              worth (placedCounterWorth), which the board value does not hold; off: the chain answers
      *   placementRules  the placement rules as deciders (corp/candidates.ts placedInstalls, corp/placement.ts place):
      *              the counted rule's destination alone (B0/B4), place's veto of a pick that breaks the held line's
      *              hold (B2), no agenda over an agenda or asset in the root (B9); covering for where a placed card is
-     *              safe, which the look-ahead does not price (a culprit of the U-M fail split: its arm +2.0 ± 1.9 over the
-     *              tip, g3 + NRDB, undid the bioroid-remote and fruitless-HQ reads); off: untangle U-M commit 2's
-     *              deletion, every proposal offered. The re-test after a learned round may split it into B0/B4, B2, B9
+     *              safe, which the look-ahead does not price; off: every proposal offered. The re-test after a learned
+     *              round may split it into B0/B4, B2, B9
      *   assetCover   an econ asset the Corp's pick puts bare in a new or empty remote begins an asset line, the cheapest
-     *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it (Jeff's
-     *              report-39; Jeff kept it 2026-12-01 12:37Z, U-M split arm 3 +1.11 ± 1.14); off: U-M commit 3 (cf5b0d1f)
+     *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it (kept by Jeff's call); off: the
+     *              pick stands
      */
     corpDebts: { moneyStep: true, tagFirst: true, cohortTrash: true, untaianPick: true, placementRules: true, assetCover: true },
   },
 };
 
 /**
- * Plan switches off for one side only (Jeff, 2026-10-29), on top of
- * tuning.plan, as PLAN_OFF writes them (name or name.key). Head-to-head
- * against the old Runner (2,210 games each): Runner-reply Corp 41.9%; with
- * 10 pieces off for it 47.8%. Putting groups back on: flatRates 47.7,
- * damage + tag clocks 48.7, subCosts + runModel + cardFixes 46.9 (noise:
- * back on, they replace hacks), modelHacks 44.7 and effect + counter values
- * 45.4 (lose: off for the Corp). The same 10 off for the Runner cost it
- * 6.9 points (old Corp 33.3% -> 40.2%): on for the Runner. Then, from
- * 48.3% with those 4 off: effectValues back on 46.4, model rez hacks
- * 46.4 (lose: off); counter values 47.8, purge 48.7, bonuses 47.7,
- * iceAdvance + finish + conduit 47.6 (noise: back on). The model rez
- * choices lost because they rezzed Manegarm, Anoetic Void and AMAZE on the
- * Corp's turn (44.4 vs 46.8); keeping run-timed cards for the run made
- * them even (46.3): back on.
- * 2026-11-03 (Jeff): effectValues back on for the Corp after rezPaid (a rezzed card was charged its rez cost
- * again): 49.5% vs 47.4% off (663 games); rezPaid alone 49.0%. About 23% slower per Corp move (206 vs 168 ms).
- * 2026-11-04 (Jeff, bug report #13: the Corp never trashed Sebastião's resources): tagTrashNow, ownTrashRisk and
- * hqTrashCost on for both sides lost the Corp 4 points (44.8% vs 48.1%, 663 games); Corp-only 48.0%, Runner-only
- * 47.2%. The fix is the Corp's (it is the side that trashes), so the Runner keeps the old tag values.
+ * Plan switches off for one side only (Jeff's rule), on top of tuning.plan, as PLAN_OFF writes them (name or name.key). The Runner's
+ * list is the Corp's own pieces (its scoring searches, its trash and ice pricing, its knowledge of its own ice) and the
+ * measurement oracles.
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
@@ -271,8 +136,8 @@ export const sideOff: Record<SideCode, string[]> = {
 };
 
 /**
- * Switches folded into the code by review item 6 (2026-11-07): always on, their off paths deleted. A PLAN_OFF or
- * planWith naming one throws, so a batch written before the fold can't silently test nothing.
+ * Switches folded into the code: always on, their off paths deleted. A PLAN_OFF or planWith naming one throws, so a batch
+ * written before the fold can't silently test nothing. Each name's history: docs/ai-history.md.
  */
 export const FOLDED: readonly string[] = [
   'shortCentral',
@@ -293,85 +158,47 @@ export const FOLDED: readonly string[] = [
   'keepKnownRd', 'runnerKnown', 'measuredRunShares', 'rezWhenUsed', 'rezToUse', 'flatRates', 'tagClock', 'vicTags',
   'rdMemory', 'sourdough', 'cardPlans', 'madaniClick', 'tankIce', 'digPastLimit', 'freeRez', 'plannerHand',
   'subCosts', 'iceInCredits', 'breakerCredits',
-  // Tuning pass 1 (2026-11-08): Nanomanagement/Touch-ups' own bonus deleted, the rank went to plan.finishSetup, deleted in step 2 (counted scoring plays the finish); +0.0 ± 0.2, run 42403917371
   'oneSetupRule',
-  // Phase 3 S4 (spec-search.md, 2026-11-09): plannerHold folded into plan.searchLines (the hold that builds a window);
-  // searchLines itself was deleted in step 2 (2026-11-10): counted scoring (plan.scoreInTwo) decides that hold now
   'plannerHold',
-  // Asset cover (2026-11-12, bars/asset-cover-x.md, run 43331672692: -0.3 ± 1.6 vs 43264551835): the scoring remote is never an
-  // asset root (3.3.1), an econ asset goes behind the cheapest ice in HQ, any asset or upgrade goes to a waiting iced remote
   'scoringNoAsset', 'assetCover', 'assetPartner',
-  // Match point rez (2026-11-13, spec-match-point-rez.md, bars/match-point-rez.md, g10 +0.1 ± 0.3 run 43468233993 vs
-  // 43468203978): a rez that stops a game-winning run is made (rezModel matchPoint), and the Corp's R&D odds are its own
-  // list's (rezModel rdAgendaOdds, R4's pool)
   'matchPointRez', 'rdOwnOdds',
-  // Audit Step 1 (2026-11-14, spec-step1-terminal-price.md, bars/terminal-price.md, g10 -0.1 ± 0.4 run 43540429113 vs
-  // 43540407576): a game end inside a sampled Runner reply is priced on the point clock from the reply root's board
-  // (valueModel sampledEndWorth), not evaluate's ±1000
   'terminalClock',
-  // Step 4 Stage C7 (spec-step4-corp-core.md 2.1): read only by the hand-set move ranking (corpAI.ts), deleted with it.
-  // corpCore and rolloutLines: the order and the rollouts' lines are the only Corp; agendaTiming, tankProtection,
-  // tankNoEtr, moneyTarget (a weight): the ranking's own terms; plannerBuild, plannerAgenda: the planner's builders over
-  // the ranking, replaced by the order's agenda and build slots (corp/candidates.ts plannerIntake)
   'corpCore', 'rolloutLines', 'agendaTiming', 'tankProtection', 'tankNoEtr', 'moneyTarget', 'plannerBuild', 'plannerAgenda',
-  // Stage D item 1 branch 2 (ai-hold-walk, brief 5.7): the hold count's walk and its commits' temporary switches; the
-  // count as on beta (iceCreditNeed summed per rez set) and keepFor's own sum were deleted with them
   'holdWalk', 'holdWalkTags', 'holdWalkCredits', 'holdWalkSequence', 'holdWalkTolls',
-  // 2026-11-25, F108: the tagged risk it switched off for the deciding Corp is deleted for both sides
   'ownTrashRisk',
-  // Cleanup lane 1 (2026-12-03): always on in play, off paths deleted; their comments are in docs/ai-history.md
   'modelRez', 'iceGripCap', 'pointClock', 'oneRezMoney', 'rezBudget', 'measuredTurnsLeft', 'clickByPlay',
-  // Cleanup lane 1 group 3 (2026-12-04)
   'bypass', 'openSteal', 'openStealUnrun', 'iceStopRunner', 'iceStopAnchor', 'plannerSearch', 'plannerSeed', 'plannerDiscard',
   'corpTurnDamageOwn',
-  // F199 option 3c (2026-12-04, brief runner-rework/briefs/rd-f199-opt3-take-grain.md, bar 2 g6 -0.1 ± 0.1 run 47303331884 vs
-  // 47298523948): the walk's Corp take walks the free rig cards one per scope class (traversal.ts grainKeep)
   'takeGrain',
 ];
 
 /**
- * Off switches deleted with every path only they reached (audit Step 3, spec-step3-deletions.md group C): each lost its
- * batch and never shipped on. A PLAN_OFF or planWith naming one throws, as a folded name does.
+ * Off switches deleted with every path only they reached: each lost its batch and never shipped on. A PLAN_OFF or planWith
+ * naming one throws, as a folded name does. Each name's history: docs/ai-history.md.
  */
 export const DELETED: readonly string[] = [
-  // C1, the threat-leaf family (item 3 rounds 2-3, 2026-11-07)
   'threatLeaf', 'threatSpend', 'calibratedRun', 'measuredPass',
-  // C2, the planner search's ordering patches off (item 4, 2026-11-07)
   'plannerPatchesOff',
-  // C3, the Runner capability model (Phase 2 K1-K3, 2026-11-09; reach.ts deleted, ownIce keeps knownIce's live path)
   'reach', 'reachStrength', 'reachTime',
-  // C4: Phase 3 S3's close-call re-samples (2026-11-09, -4.2 ± 1.8), and #43's ice-pacing guard dropped (2026-11-09,
-  // about -7 through over-icing; #43 T7 pinned known-failing in tests/icePacingPriced.test.ts)
   'searchSamples', 'icePacingPriced',
-  // C5: structural review item 1's one-currency Corp ranking (off since its stop rule, 2026-11-07: 22.2% vs 36.7%)
   'oneCurrency',
-  // Step 4 Stage C7: off switches read only by the deleted ranking (icePosition: Scatter Field's install score; hqHeld:
-  // the ranking's hqNoSafer)
   'icePosition', 'hqHeld',
-  // Step 4 Stage C7 leave-one-out: on, but the rule it switched applied in no recorded decision and no pin needs it
-  // (c7-leave-one-out.md); the path without it is left
   'pettyCashFirst',
-  // Untangle U1d commit 2 (2026-11-30): the reply's contenders round (off since 2026-11-08, -0.6 ± 2.2 for +19% time);
-  // the reply budget (runnerReply.ts ReplyBudget) is the one owner of the samples
   'replyContenders',
-  // R-D Part 5 (R-193, brief rd-part5-payoff.md rev 1): the run's success credits on payoutSlide (off since 2026-11-05: no
-  // batch gain, castWhileAble); replaced by the walk's EndParts.payoff on the credit owner's slide and the success end board
   'runCreditsSlide',
-  // Cleanup lane 1 (2026-12-03): no reader (rezMoney) or off in all play (the rest); their comments are in docs/ai-history.md
   'rezMoney', 'rigEffects', 'rdTurnsLeft', 'handByCard', 'oneAgendaGuess',
 ];
 
 /**
- * On switches deleted with the code they switched on (ai-threat-delete, 2026-11-16: Step S measured the Corp's threat
- * prediction off as no loss, g10 +0.8 ± 0.8, 0.65x time). Unlike DELETED, the path left is the one they turned off.
+ * On switches deleted with the code they switched on. Unlike DELETED, the path left is the one they turned off.
  */
 export const DELETED_ON: readonly string[] = ['threatModel', 'threatValues', 'alarmClockThreat', 'threatKey', 'threatKeyPricing', 'runRecord'];
 
-/** Parts of an object switch deleted with the code they switched (runnerDebts.taoFloor: R-D 2e, c904092, with entryCost's floor). */
+/** Parts of an object switch deleted with the code they switched (runnerDebts.taoFloor, with entryCost's floor). */
 export const DELETED_PARTS: readonly string[] = ['runnerDebts.taoFloor'];
 
 /** Throws on a name that isn't a plan switch (a typo, a switch folded into the code, or one deleted), and on a part that
- *  isn't its object switch's own key (R-D cp fix C, tracker F162, F194: one was accepted, so a debt could stay on). */
+ *  isn't its object switch's own key (F162, F194: else a debt could stay on). */
 function checkSwitch(name: string, part?: string) {
   if (!(name in tuning.plan)) {
     if (FOLDED.includes(name)) throw new Error(`plan.${name} was folded into the code (review item 6): it is always on`);
@@ -385,7 +212,7 @@ function checkSwitch(name: string, part?: string) {
   throw new Error(`no plan switch named ${name}.${part}`);
 }
 
-/** A switch key (no + or side) checked and split: name, or name.part; three parts throw (red team R10). */
+/** A switch key (no + or side) checked and split: name, or name.part; three parts throw. */
 function switchKey(key: string): [string, string | undefined] {
   const parts = key.split('.');
   if (parts.length > 2) throw new Error(`no plan switch named ${key}`);
@@ -393,8 +220,8 @@ function switchKey(key: string): [string, string | undefined] {
   return [parts[0], parts[1]];
 }
 
-/** The plan with `keys` switched off (a key written +name turns it on). A bare object switch's name sets every part (red
- *  team R8: `+runnerDebts` once wrote `true` over the object, so every part read undefined: off). */
+/** The plan with `keys` switched off (a key written +name turns it on). A bare object switch's name sets every part
+ *  (writing `true` over the object would leave every part undefined: off). */
 export function planWith(plan: typeof tuning.plan, keys: string[]): typeof tuning.plan {
   const out = { ...plan } as Record<string, unknown>;
   for (const key of keys) {
@@ -426,7 +253,7 @@ export function applyPlanOff(list: string) {
   }
 }
 
-// The deciding side and its plan live in the pricing context (pricing.ts, structural review item 6)
+// The deciding side and its plan live in the pricing context (pricing.ts)
 export { actingSide, asSide } from './pricing';
 
 const IDENTITY = 3;
@@ -484,7 +311,7 @@ export function deckProfile(state: GameState, side: SideCode): Profile {
 /** Extra reason to keep a Runner card in hand: how well it fits the deck's plan (0 to about 1). */
 export function keepBonus(state: GameState, card: CardInstance): number {
   const side = cardDef(card).side_code as SideCode;
-  // The Runner's only: the Corp's hand-keeping lost its batch (2026-10-25; docs/ai-history.md tuning.keep)
+  // The Runner's only: the Corp's hand-keeping lost its batch; docs/ai-history.md tuning.keep
   if (side === 'corp') return 0;
   const own = deckProfile(state, side);
   const syn = cardSynergy(cardDef(card));

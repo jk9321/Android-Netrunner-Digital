@@ -80,9 +80,12 @@ describe('F199 option 3c: the Corp take walks the free cards at a coarser grain'
     expect(BETA.savedHq.worth).toBe(-3.0794398380137507);
     const on = ask(saved(), 'hq');
     expect(on.w).toBeLessThanOrEqual(11000);
-    expect(same('savedHq', saved(), 'hq')).toBeGreaterThan(0);
+    expect(on.dropped).toBeGreaterThan(0);
+    expect(on.a.worth).toBe(BETA.savedHq.worth);
+    expect(on.a.line).toEqual(BETA.savedHq.line);
+    expect(on.a.end).toEqual(BETA.savedHq.end);
     expect(same('savedRemote2', saved(), 'remote-2')).toBeGreaterThan(0);
-  });
+  }, 60_000); // 10,311 end boards on the saved board
 
   it("red team B1's boards, free cards added: beta's answer where the breaker taken decides the run (A1, C1, D1, B1)", () => {
     // A1: Ansel 1.0 outside Palisade, [Unity, Cleaver] first in the rig (3b took Unity by install order and got in)
@@ -128,5 +131,5 @@ describe('F199 option 3c: the Corp take walks the free cards at a coarser grain'
     expect(log).toEqual(['4/0']);
     expect(g.state.runner.rig.programs.map(c => c.cardCode)).toEqual([UNITY, CLEAVER, GOURMAND, LEECH]);
     expect(walkTakes.dropped - d0).toBeGreaterThan(0);
-  });
+  }, 60_000); // a whole Runner and Corp turn
 });

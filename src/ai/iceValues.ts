@@ -14,21 +14,19 @@ import { unseenKey } from './handValues';
 import { corpPorts } from './corpPorts';
 
 /**
- * Value model step 5 (docs/ai-value-model-plan.md): ice priced in credits,
- * as what it costs the Runner to get past it with the rig they have (Jeff),
+ * Ice priced in credits, as what it costs the Runner to get past it with
+ * the rig they have (Jeff's rule),
  * subroutine costs included (runs.ts prices clicks, tags, damage, trashed
  * cards and the end of the run). Ice they can't get past counts as a full
- * stop. Unrezzed ice counts only while the Corp can pay to rez it (Jeff's
- * rule), and the Runner, who can't see it, values it by the odds.
+ * stop. Unrezzed ice counts only while the Corp can pay to rez it (Jeff's rule), and the Runner, who can't see it, values it by the odds.
  */
 
 /** Worth of ice that stops the Runner outright (breakerTypeWorth keeps this base rate). */
 export const ICE_STOP = 8;
-/** Credits a Runner raises in a turn, for iceStopRunner (a named guess: 4 clicks at a credit each). */
+/** Credits a Runner raises in a turn, for iceStop (a named guess: 4 clicks at a credit each). */
 export const RUNNER_TURN_INCOME = 4;
 /**
- * Most a piece of ice is worth: what a full stop counts as. plan.iceStopRunner (Jeff, 2026-10-31: "why have
- * a cap at all?"): past what this Runner can raise in about two turns, more cost buys nothing, so the cap is
+ * Most a piece of ice is worth (Jeff's rule): what a full stop counts as. Past what this Runner can raise in about two turns, more cost buys nothing, so the cap is
  * their credits plus two turns of income (at least the base 8), and unbreakable ice counts at that ceiling.
  */
 export function iceStop(state?: GameState): number {
@@ -37,10 +35,9 @@ export function iceStop(state?: GameState): number {
 }
 
 /**
- * plan.iceStopAnchor (Jeff, 2026-11-05, thread "Find why AI card valuation misses cards"): the cap
- * reads the Runner's credits as they were when the deciding AI started its decision, not in each
- * position it looks at. Otherwise every credit the Runner gains raised each ice it can't break by a
- * credit too, so Sure Gamble scored below clicking for a credit (and spending looked like a gain).
+ * The cap reads the Runner's credits as they were when the deciding AI started its decision, not in each
+ * position it looks at. Otherwise every credit the Runner gains would raise each ice it can't break by a
+ * credit too, so Sure Gamble would score below clicking for a credit (and spending would look like a gain).
  * The credits are noted in the pricing context as the decision starts (handValues.ts inDecision).
  */
 function stopCredits(state: GameState): number {
@@ -48,14 +45,14 @@ function stopCredits(state: GameState): number {
 }
 
 /**
- * R-216 (R-D 2b item 7) and R-162 (R-D 2c c1): the board as the Corp's ice meets it on later turns, the Runner's next turn,
+ * R-216 and R-162: the board as the Corp's ice meets it on later turns, the Runner's next turn,
  * the one place a standing price reads it (iceWorthOf; stealOdds and runSuccess, effectValues.ts). The runs and turn flags
  * the engine clears as the turn passes (turn.ts handOver) are cleared, e.g. Marjanah's "If you made a successful run this
  * turn, this ability costs 1 credit less to use"; the Runner has its full turn's clicks (rule 5.7.1a: the clicks left now
  * are this turn's, which the walk and the planner price; a bioroid's click-break, damage's draw-back and the tag clock read
  * them inside iceCost), no run under way (an encounter's boosts are this run's; an in-run board and the board after the run
  * read one footing: corp/rez.ts leoGain, prompts.ts's Corp chain). The grip's discard to its hand size (rules 5.5.4,
- * 5.7.2a) is iceWorthOf's own (plan.iceGripCap), not repeated here. Only on the Runner's turn: the Corp's turn keeps its boards (tracker F191). One board per board
+ * 5.7.2a) is iceWorthOf's own, not repeated here. Only on the Runner's turn: the Corp's turn keeps its boards (tracker F191). One board per board
  * (memo), so the prices asked on it share their caches; a board already on this footing is itself.
  */
 export function laterTurns(state: GameState): GameState {
@@ -70,13 +67,12 @@ export function iceWorth(state: GameState, ice: CardInstance, viewer: SideCode):
 }
 
 function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): number {
-  // The grip cap (Jeff's Teia game, 2026-11-06: VRcation beat Sure Gamble because drawing to 7 cards halved what
-  // Empiricist's damage looked worth): the grip the ice will face on later turns is at most the hand size (rule 1.7.2b:
+  // The grip cap (else drawing to 7 cards halves what Empiricist's damage looks worth): the grip the ice will face on later turns is at most the hand size (rule 1.7.2b:
   // the rest is discarded at the end of the turn), as the damage clock reads it (effectValues lifeGrip)
   const limit = maxHandSize(state, 'runner');
   // (What the ice protects doesn't depend on the grip: priced on the state as given, so its memo holds)
   const original = state;
-  // R-216 (R-D 2b item 7): the ice protects on later turns, so its break price reads the board as they see it
+  // R-216: the ice protects on later turns, so its break price reads the board as they see it
   state = laterTurns(state);
   if (state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
   if (ice.isRezzed) return RATES.ice + Math.min(iceStop(state), iceCost(state, ice)) * protects(original, ice, viewer);
@@ -97,11 +93,10 @@ export const ICE_UNGUARDED = 0.2;
 export const ICE_PLANNED = 0.5;
 
 /**
- * plan.iceProtects (install-worth side check, AI Coordinator addendum 2026-11-08; Corp view only): ice is worth what it
+ * plan.iceProtects (Corp view only): ice is worth what it
  * protects, not only what it costs the Runner. The break cost (above) stays the cap; this is the share of it the
- * server's stake supports: the stake over the summed break costs of the server's ice, at most 1, at least ICE_UNGUARDED.
- * At Jeff's positions an ice on any server read 0.2 to 2 agenda points (1 point = 8) whatever sat behind it, and one ice
- * install outscored one advance (install-worth/report.md). Rules: a successful run breaches the attacked server and
+ * server's stake supports: the stake over the summed break costs of the server's ice, at most 1, at least ICE_UNGUARDED
+ * (else an ice on any server reads the same whatever sits behind it). Rules: a successful run breaches the attacked server and
  * accesses its cards (7.4.1a-d), so what ice holds back is what the breach would take.
  */
 function protects(state: GameState, ice: CardInstance, viewer: SideCode): number {
@@ -147,7 +142,7 @@ export function serverStake(state: GameState, server: ServerState): number {
     const def = cardDef(card);
     if (def.type_code === 'agenda') stake += swing(def.agenda_points ?? 1);
     // An asset or upgrade at its listed keep worth, not its priced worth: that reads the server's ice (Manegarm
-    // Skunkworks' tax, an asset's trash risk behind ice), which reads this stake, a value loop (review 2 batch: 639 games)
+    // Skunkworks' tax, an asset's trash risk behind ice), which reads this stake, a value loop
     else if (!isTrap(card.cardCode)) stake += Math.max(0, corpKeepValue(card.cardCode));
   }
   // The scoring remote (board.ts scoringRemote: most ice, no asset) holding no agenda, its root empty or upgrades only,
@@ -174,18 +169,16 @@ export const REZ_NEXT_SHARE = 0.3;
 export const CORP_TURN_INCOME = 3;
 
 /**
- * The rez budget (structural review item 2 follow-up, 2026-11-06): each unrezzed ice was counted rezzable when the
- * Corp's credits covered its own rez cost, so 3 credits "protected" a 3-credit Palisade on a remote and a 3-credit
- * Whitespace on HQ at once, and spending them cost both shares (3 credits to 0 priced at about 19, more than a 2-point
- * steal). Now the unrezzed ice draws its rez costs from one pool, best stop first (what it would cost the Runner once
+ * The rez budget: the unrezzed ice draws its rez costs from one pool, best stop first (what it would cost the Runner once
  * rezzed, per credit of rez): the ice the pool covers gets REZ_NOW_SHARE, the ice a turn's income more would cover
- * REZ_NEXT_SHARE, the rest nothing. plan.freeRez: ice a coming free rez pays for (Send a Message, Unleash) is covered
+ * REZ_NEXT_SHARE, the rest nothing (else 3 credits "protect" a 3-credit ice on a remote and another on HQ at once).
+ * Ice a coming free rez pays for (Send a Message, Unleash) is covered
  * without drawing on the pool.
  */
 export function rezBudget(state: GameState): Map<string, number> {
   // Keyed by what it reads that tests change in place (credits, the unrezzed ice, the free-rez switch). Every board works
   // out its own stops: a stop reads the rest of the board (Mycoweb borrows a rezzed sentry's subroutine), so a stop noted
-  // once per decision served one board's answer to another (Stage D call-order fix, ai-rez-stops)
+  // once per decision would serve one board's answer to another (ai-rez-stops)
   const ice = Object.values(state.corp.servers).flatMap(s => s.ice.filter(c => !c.isRezzed).map(c => c.instanceId + c.cardCode)).join();
   return memo(state, `rezBudget:${state.corp.credits}:${ice}`, () => countRezBudget(state));
 }
@@ -218,7 +211,7 @@ function countRezBudget(state: GameState): Map<string, number> {
     w.stop = Math.min(iceStop(state), iceCost(state, { ...w.ice, isRezzed: true }));
   }
   waiting.sort((a, b) => b.stop / Math.max(1, b.cost) - a.stop / Math.max(1, a.cost));
-  // Stage B5: as the Corp prices it, the ice of the owner's holding rezzes (rez money's
+  // As the Corp prices it, the ice of the owner's holding rezzes (rez money's
   // rezIds, staked servers in order) draws on the pool first; the rest follows, best stop first. An unholdable server's
   // ice gets no priority. The Runner's view keeps the stop order (the owner reads HQ), and so does the rez budget asked
   // while a hold count is being worked out (its rez sets' prices reach here): the hold count never runs inside itself
@@ -240,7 +233,7 @@ function countRezBudget(state: GameState): Map<string, number> {
   return shares;
 }
 
-/** The step-1 rate, with plan.iceInCredits off. */
+/** The flat rate (iceWorth's loop-guard fallback): ice, and a share of its rez cost once rezzed. */
 export const flatIceWorth = (ice: CardInstance): number =>
   logValue('ice', 'flatIceWorth', undefined, ice.isRezzed ? RATES.ice + RATES.rezzedIceCostShare * (cardDef(ice).cost ?? 0) : RATES.ice, ice);
 
@@ -288,7 +281,7 @@ export function breakerTypeWorth(state: GameState, type: string, odds: Record<st
 }
 
 const typeFlags = new Map<string, boolean[]>();
-/** Which of ICE_TYPES a card's printed keywords name (static card data, so kept by card code: iceTypeOdds is asked on every board, planner speed 2026-11-12). */
+/** Which of ICE_TYPES a card's printed keywords name (static card data, so kept by card code: iceTypeOdds is asked on every board). */
 function iceTypeFlags(code: string): boolean[] {
   let flags = typeFlags.get(code);
   if (!flags) {

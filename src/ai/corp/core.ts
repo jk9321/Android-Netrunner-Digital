@@ -10,10 +10,9 @@ import { plan } from '../pricing';
 import { lineStep, scoreInTwoPick } from './placement';
 
 /**
- * Step 4 Stage B1 (spec-step4-corp-core.md 1.2, 1.3): the Corp's decision pipeline, Q0 to Q7, one function for the
+ * The Corp's decision pipeline, Q0 to Q7, one function for the
  * Normal Corp (corpAI.ts HeuristicCorpAI, its look-ahead the turn planner), the Hard Corp (search.ts SearchAI, its
- * look-ahead the search) and the planner's rollouts (no look-ahead, no counted questions). Before this the Hard Corp
- * kept its own copy of the order by hand.
+ * look-ahead the search) and the planner's rollouts (no look-ahead, no counted questions).
  *
  *   Q1 win now (winNow.ts) · Q3 score now (scoreNowPlan; a pick that keeps the score stands, keepsScore) · Q0 a prompt
  *   (prompts.ts) · Q7 the order (corp/candidates.ts, the caller's rank) with the look-ahead over it, skipped once a
@@ -39,7 +38,7 @@ export interface CorpContext {
   lookahead?(state: GameState, ranked: ScoredAction[]): GameAction | null;
   /** The action played (the caller's loop guard). */
   note(action: GameAction): void;
-  /** Saves the look-ahead's memory before a decision on a view, returning its restore (corpDecide's fallback, red team finding 3). */
+  /** Saves the look-ahead's memory before a decision on a view, returning its restore (corpDecide's fallback). */
   snapshot?(): () => void;
 }
 
@@ -56,9 +55,9 @@ export const countHonest = (cause: string) => void (honestCorpCounts[cause] = (h
  * rule 10.2.2a: the deciding Corp's own deal, turnPlanner.ts corpDecisionView; by default the state itself, as for the
  * Hard Corp and the planner's rollouts). The legal list is the real state's. The answer must be legal on the real
  * state: one that is not (the view and the state disagree about something public) is thrown away before anything is
- * committed (red team 2026-11-16 finding 3: the loop guard, the held line, the planner's line) and the decision is
+ * committed (the loop guard, the held line, the planner's line) and the decision is
  * taken again on the real state, and counted (countHonest). So is a prompt whose named cards the view cannot hold where
- * they are (`inPlace` false: turnPlanner.ts promptCardsInPlace; red team finding 2).
+ * they are (`inPlace` false: turnPlanner.ts promptCardsInPlace).
  */
 export function corpDecide(state: GameState, ctx: CorpContext, view: GameState = state, inPlace = true): GameAction {
   if (view !== state && activePrompt(state) && !inPlace) {
@@ -85,7 +84,7 @@ function promptKind(state: GameState): string {
   return 'source' in p ? `${p.kind}:${p.source.cardCode}:${p.source.step}` : p.kind;
 }
 
-/** One decision read on `view` (the real `state` only for the legal list), its commits returned for corpDecide to make. Its pricing frame (inDecision) is made here, the decision's entry (B1b). */
+/** One decision read on `view` (the real `state` only for the legal list), its commits returned for corpDecide to make. Its pricing frame (inDecision) is made here, the decision's entry. */
 function decideOn(state: GameState, view: GameState, ctx: CorpContext): { action: GameAction; note: boolean; held?: HeldLine | null } {
   return inDecision(view, 'corp', () => decideIn(state, view, ctx));
 }
@@ -136,10 +135,10 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
 }
 
 /**
- * Q4 and Q5, the one sequence (A1, brief-playout-lines.md fix 3), for corpDecide and the planner's playouts (playoutLine):
+ * Q4 and Q5, the one sequence, for corpDecide and the planner's playouts (playoutLine):
  * a held line's later-turn step (Q4), else the step a held or new two-turn line plays now (Q5, lineStep on a copy); then
  * `choose` picks the click (null: none), and scoreInTwoPick plays the line's step, keeps the line (`held` is changed in
- * place, the line to keep is the result's); a spare click is played as picked (the post-pick veto went in untangle U3-del).
+ * place, the line to keep is the result's); a spare click is played as picked.
  */
 export function lineAsk(state: GameState, held: HeldLine | null, choose: (lineFirst: GameAction | null, later: boolean) => GameAction | null) {
   const later = !!heldLaterStep(state, held);
@@ -150,17 +149,17 @@ export function lineAsk(state: GameState, held: HeldLine | null, choose: (lineFi
 }
 
 /**
- * A1 (c0-rulings 04:25Z): the Corp of one planner playout. It holds `held` (a copy of the deciding Corp's line, one per
+ * The Corp of one planner playout. It holds `held` (a copy of the deciding Corp's line, one per
  * playout, so nothing reaches the real memory or another playout), its order reads it, the first action (the planner's
  * candidate, never replaced) only brings it up to date, and each later main-phase step with clicks asks lineAsk on the
- * order's first open entry, after a score (Q3's precedence, which playouts do not ask: red team 7). Its scoreInTwo
+ * order's first open entry, after a score (Q3's precedence, which playouts do not ask). Its scoreInTwo
  * counts go to the playoutLine group.
  */
 export function playoutLine(held: HeldLine | null, rank: (state: GameState, held: HeldLine | null) => ScoredAction[]) {
   let line = held;
   return {
     rank: (state: GameState) => rank(state, line),
-    // Only the held line is kept (F146 commit 2 passed the veto off here; the veto itself went in untangle U-M commit 2)
+    // Only the held line is kept (F146)
     first: (state: GameState, action: GameAction) => void (line = unsunk(() => scoreInTwoPick(state, action, line)).held),
     step(state: GameState, pick: GameAction | null): GameAction | null {
       if (pick?.type === 'SCORE_AGENDA') return (tally('playoutLine', 'scoreFirst'), pick);

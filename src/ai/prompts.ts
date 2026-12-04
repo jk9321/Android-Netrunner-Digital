@@ -48,18 +48,17 @@ const sumKeep = (state: GameState, cards: CardInstance[]) => cards.reduce((n, c)
  * its least useful cards) and, for the Runner, the run still in progress.
  */
 export function scoreOutcome(before: GameState, after: GameState, side: SideCode, memory?: RunnerMemory, arrivals: AnswerFrame | false = false): number {
-  // R-C1 W2 reader 3 (Rev 1 S4a): in a run, on the walk's readers, the board less corpBoardValue's ice terms, the walk's
+  // In a run, on the walk's readers, the board less corpBoardValue's ice terms, the walk's
   // rest of the run from the answer's board (runner/inRun.ts runRest), the hand terms below.
   // Once the breach has begun no ice is left in the run, so the board keeps its ice terms (the rest is today's full term)
   const run = before.activeRun;
   const walking = side === 'runner' && !!run && run.phase !== 'access' && !run.breached && !run.isSuccessful;
-  // R-171 (R-D 3a c4, brief rev 1): an answer that begins a run (Alarm Clock's "run HQ?", Trick Shot's and Aircheck's
+  // R-171: an answer that begins a run (Alarm Clock's "run HQ?", Trick Shot's and Aircheck's
   // "you may run a remote server") is priced by the walk's rest of that run from the answer's board (reader 3), on the
-  // board's terms as they stand with no run under way (S3: lifeGrip's in-run guard was the only part of the board that
-  // moved); a run worth at most NOTHING (reader 1's rule, runs.ts) is no answer, so the decline wins
+  // board's terms as they stand with no run under way; a run worth at most NOTHING (reader 1's rule, runs.ts) is no answer, so the decline wins
   const made = after.activeRun;
   const begun = side === 'runner' && !!made && after.runsThisTurn.length > before.runsThisTurn.length && made.phase !== 'access' && !made.breached && !made.isSuccessful;
-  // W2 bar 6: the cards the answer's board lost by chance are priced by the walk's damage mark (walkDamage, runRest's `lost`)
+  // The cards the answer's board lost by chance are priced by the walk's damage mark (walkDamage, runRest's `lost`)
   const dmg = walking || begun ? walkDamage(before, after, arrivals ? arrivals.named : NONE) : undefined;
   const walk = walking || begun ? runnerPorts.runRest(after, memory, dmg!.lost) : undefined;
   if (begun && walk! <= NOTHING) return -Infinity;
@@ -67,14 +66,14 @@ export function scoreOutcome(before: GameState, after: GameState, side: SideCode
   let score = walk === undefined ? evaluate(after, side) : begun ? evaluate({ ...terms, activeRun: null }, side) + walk : walkBoardTerms(terms) + walk;
   if (arrivals) score += arrivalTerms(before, terms, side, arrivals);
   else {
-    // Cards that came from the deck are unknown until drawn: only the cards that left the hand count (plan.blindDraws)
+    // Cards that came from the deck are unknown until drawn: only the cards that left the hand count
     const drawn = (c: CardInstance) => !hand(before, side).some(b => b.instanceId === c.instanceId) && fromDeck(before, side, c);
     score += 0.5 * (sumKeep(terms, hand(terms, side).filter(c => !drawn(c))) - sumKeep(before, hand(before, side)));
   }
   if (walk === undefined && side === 'runner' && before.activeRun) {
     // The breach begun (no walk term above): in the access (the Success Phase, rules 6.9.5b: the Runner breaches the
     // server, 7.3.1) no ice is left and its accesses are counted in full; a run marked breached or successful before its
-    // access keeps 0.8 (the old in-run weight, as before untangle U1c: the fenced path that also read it is gone)
+    // access keeps 0.8
     const breaching = before.activeRun.phase === 'access';
     score += (breaching ? 1 : 0.8) * runRestWorth(after, memory);
   }
@@ -82,7 +81,7 @@ export function scoreOutcome(before: GameState, after: GameState, side: SideCode
 }
 
 /**
- * Rev 1 S4a: the Runner's board terms for an in-run answer on the walk's readers, evaluate less corpBoardValue's ice
+ * The Runner's board terms for an in-run answer on the walk's readers, evaluate less corpBoardValue's ice
  * terms (evaluate.ts corpBoardValue: each ice's iceWorth for the Runner, every server's, so an answer that moves the run,
  * Baker's, is priced on the same terms as one that does not): the walk's rest prices what the ice costs this run.
  */
@@ -94,7 +93,7 @@ export function walkBoardTerms(state: GameState): number {
 }
 
 /**
- * W2 bar 6 (the Runner rework ruling, 22:08Z; RULE-ONE-OWNER, tracker F121's in-run half): a card an in-run answer's
+ * RULE-ONE-OWNER, tracker F121's in-run half: a card an in-run answer's
  * board lost by chance from the grip (byChance: damage, a trash at random) is priced by its owner, the walk's damage
  * mark (runner/walkWorth.ts damageMark, with the clicks the walk's line from that board leaves to draw back): runRest
  * takes the count as `lost`. Dropped for those cards: the board's count and clock (walkBoardTerms reads `board`, the
@@ -122,7 +121,7 @@ export interface AnswerFrame {
   readonly named: ReadonlySet<string>;
 }
 /**
- * F117 / R-93 D2 (brief netrunner-ai/f117-deck-arrivals/design-brief.md rev 2; addendum-departures.md): the hand terms of
+ * F117 / R-93: the hand terms of
  * an answer's score in its answer frame (scoreAnswer). Where the hand is priced by count (every prompt score today), the
  * cards that move in or out of the side's own hand are priced by the hand's owner in place of the count:
  *  - the seen arrivals A (in the hand after, not before, and known to the frame: the caller's set and every seen arrival
@@ -135,9 +134,8 @@ export interface AnswerFrame {
  *    (handCount with D back in the hand less without: what evaluate's count took for them, a moved limit left to its
  *    own price).
  * Chance departures (byChance: no answer named it and it is in the discard pile or deck: damage, a trash at random)
- * keep base's term, the count and the half keep (the departures red team, ruled 09:32Z: the damage's own owner is
- * damageWorth, tracker F121), on the scored board exactly as base prices them (ruling "Time per kind and the chance
- * averaging", 15:45Z: the board's read of which cards the simulated RNG took is older than F117, R-C1's R-111).
+ * keep base's term, the count and the half keep (the damage's own owner is damageWorth, tracker F121), on the scored
+ * board exactly as base prices them (the board's read of which cards the simulated RNG took is R-111's).
  * Where the frame prices the hand by card (handByCard), the owner already holds the arrivals and chosen departures. The
  * half-keep term is the code's over the staying cards (in the hand before and after) and the chance departures (base's): no arrival in its list, seen or not, from any zone, and no chosen departure, whose keep is inside the
  * owner's difference (ruling, condition 1); seen arrivals are taken on the board without A (what A does to the staying
@@ -176,15 +174,15 @@ function arrivalTerms(before: GameState, after: GameState, side: SideCode, { fir
   }
   // The staying cards' half keep, its before sum on the board before without the chosen departures (what they did to the
   // staying cards is in the owner's difference). Chance departures keep base's term, the count and the half keep: they
-  // stay in the before sum, priced on the scored board as base prices them (ruling "Time per kind and the chance
-  // averaging": the simulated RNG's read is older than F117, R-C1's R-111)
+  // stay in the before sum, priced on the scored board as base prices them (the simulated RNG's read is
+  // R-111's)
   const was = chosen.length ? withHand(before, side, hand(before, side).filter(c => !chosen.includes(c))) : before;
   const keepBoard = late.length ? toDeck(without(seen), side, late) : seen.length ? without(seen) : after;
   return term + 0.5 * (sumKeep(keepBoard, hand(keepBoard, side).filter(c => had.has(c.instanceId))) - sumKeep(was, hand(was, side).filter(c => now.has(c.instanceId) || chance.includes(c))));
 }
 
 /**
- * The owner's price of the hand before a prompt's answers, once per prompt state and frame (departures red team finding 10),
+ * The owner's price of the hand before a prompt's answers, once per prompt state and frame,
  * keyed with the frame's whole context: ownHandValue reads `frozen`'s deck prices and the anchor's credits too (F128).
  */
 export function ownHandBefore(before: GameState, side: SideCode): number {
@@ -288,8 +286,8 @@ export function promptInPlaceIds(state: GameState): Set<string> {
  *  on a simulated step, the Corp only: it was drawn from an R&D place known at the decision's root (not the simulated
  *        state's, which the playout writes) and still in the simulated rdKnownToCorp by id (F130: a shuffle empties it, 4.2.2).
  * Every other arrival is seen: from its own Archives, the table, the heap, a host, or the set-aside place of its own
- * search; a side knows its own card. A look inside a playout makes nothing seen (ruling, rev 2 point 3: AU Co.'s
- * looked-at cards are a named debt, an under-read).
+ * search; a side knows its own card. A look inside a playout makes nothing seen (AU Co.'s looked-at
+ * cards are a named debt, an under-read).
  */
 export function seenArrivals(before: GameState, action: GameAction | undefined, after: GameState, side: SideCode, how: ArrivalHow): string[] {
   const had = new Set(hand(before, side).map(c => c.instanceId));
@@ -344,7 +342,7 @@ export function iceTrashAnswers(state: GameState): GameAction[] {
 
 function mulligan(state: GameState, prompt: Prompt): boolean {
   const cards = hand(state, prompt.side);
-  // (Jeff) a Corp hand needs ice it can rez early (on 5 credits, with a credit to spare), not just any ice
+  // Jeff's rule: a Corp hand needs ice it can rez early (on 5 credits, with a credit to spare), not just any ice
   if (prompt.side === 'corp') return !cards.some(c => cardDef(c).type_code === 'ice' && (cardDef(c).cost ?? 0) <= 4);
   const useful = cards.some(c => /icebreaker/i.test(cardDef(c).keywords ?? '') || /gain \d+|load \d+/i.test(cardDef(c).stripped_text ?? ''));
   return !useful;
@@ -367,13 +365,13 @@ export function badPublicityWorth(state: GameState): number {
 
 /**
  * A run card's riders, by the code of the card that starts the run (run events, Red Team, Conduit,
- * Baker, Eru...): each card's `run` entry in src/ai/cards/ (2026-11-05, moved from a switch here so a
- * card's worth and its run live in one place; tests/useAudit.test.ts checks every run card has one).
+ * Baker, Eru...): each card's `run` entry in src/ai/cards/ (so a card's worth
+ * and its run live in one place; tests/useAudit.test.ts checks every run card has one).
  */
 export function runEventOptions(cardCode: string, state?: GameState): RunOptions {
   const e = CARDS[cardCode];
   const options = e?.run?.(state) ?? {};
-  // R-211 (R-D 2c-2): the card's redirect at the approach, a fact of its entry
+  // R-211: the card's redirect at the approach, a fact of its entry
   return e?.runFacts?.redirect ? { ...options, redirect: e.runFacts.redirect } : options;
 }
 
@@ -396,7 +394,7 @@ function legalAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   if (!prompt || chosen?.type !== 'RESOLVE_PROMPT' || legalOrUnknown(state, chosen, 'legal answer')) return chosen;
   const legal = scoredAnswer(state, side, prompt, memory, at);
   if (illegalAnswerStats.on) illegalAnswerStats[legal ? 'replaced' : 'noLegal']++;
-  // No legal answer listed at all: today's answer stands (X-04c, counted as noLegal), as before the net
+  // No legal answer listed at all: today's answer stands (X-04c, counted as noLegal)
   return legal ?? chosen;
 }
 
@@ -426,7 +424,7 @@ function answerAt(state: GameState, side: SideCode, memory: RunnerMemory | undef
 }
 
 /**
- * F117 D3 (ruling 4): the chained work under one answered prompt is a total, `left` scored answers shared by every chain
+ * F117: the chained work under one answered prompt is a total, `left` scored answers shared by every chain
  * nested under it (each answer scored inside a chain counts 1), carried as an argument, never a module counter. Past it,
  * every answer of that prompt is scored at one step (`oneStep`), and a card one step leaves set aside is priced as held
  * (scoreAnswer): a bound on work never decides a pick between answers. `used`: what the prompt's chains scored.
@@ -449,9 +447,8 @@ export interface ChainAt {
 export const APPROACH_OPTIONS: Record<string, 'clicks' | 'credits'> = { clicks: 'clicks', pay: 'credits' };
 
 /**
- * The budget of chained work per answered prompt (F117 D3, ruling 4): a bound on work, not a value (as the settle's
- * SETTLE_DEPTH). Its size is the brief's lead, 150, kept after step 0 item 5 counted it (the scored answers per answered
- * prompt, 331 deals): every real prompt fits (max 135), and 10 nested chains in rankings and playouts go past it
+ * The budget of chained work per answered prompt (F117): a bound on work, not a value (as the settle's SETTLE_DEPTH).
+ * Its size, 150, was counted (the scored answers per answered prompt): every real prompt fits (max 135), and 10 nested chains in rankings and playouts go past it
  * (Poétrï 8, Off the Books 2), each then scored at one step. An object so a measurement script can lift it; play never
  * writes it.
  */
@@ -521,11 +518,10 @@ export function scoreAnswer(
 }
 
 /**
- * F117 departures, the chance ones (the Runner rework coordinator's condition 1, ruled 2026-11-27 09:15Z; the departures
- * red team, ruled 09:32Z): a card that left the side's own hand on the scored board that no answer of the side named,
+ * F117 departures, the chance ones: a card that left the side's own hand on the scored board that no answer of the side named,
  * and that is now in its discard pile or deck (net, meat, core or brain damage; an "at random" trash), left by chance.
  * arrivalTerms keeps base's term for them, the count and the half keep (the simulated board holds the very cards the
- * engine's RNG took, as base reads it: R-C1's R-111, `RULE-HIDDEN-INFO`).
+ * engine's RNG took, as base reads it: R-111, `RULE-HIDDEN-INFO`).
  */
 function byChance(board: GameState, side: SideCode, named: ReadonlySet<string>, card: CardInstance): boolean {
   if (named.has(card.instanceId)) return false;
@@ -562,24 +558,23 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     }
   }
   // Cohort Guidance Program: with 2 or more cards in HQ, swap the least useful for 2 credits and a draw. An L-48 debt
-  // (plan.corpDebts.cohortTrash, untangle U-M): the chain stops at the HQ pick, before the credits and the draw
+  // (plan.corpDebts.cohortTrash): the chain stops at the HQ pick, before the credits and the draw
   // (followChain's 'end'), so the scored 'trash' misses its payoff (umirror/d6-trace.md: NRDB 1681 T8, 1601 T17)
   if (plan().corpDebts.cohortTrash && side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '34108' && prompt.source.step === 'mode') {
     const trash = state.corp.hq.length >= 2 && prompt.options.some(o => o.id === 'trash');
     return { ...base, choice: { kind: 'effect_choice', optionId: trash ? 'trash' : 'no' } };
   }
-  // Synapse Global's pick (untangle U-M D7): the chain's, with the agendas left out before scoring. The reveal's price is
-  // hidden information the score cannot see (L-48, Blind: the Runner knowing an installed agenda's identity and server;
-  // bug report #13). The server step that follows is the chain's too.
+  // Synapse Global's pick: the chain's, with the agendas left out before scoring. The reveal's price is
+  // hidden information the score cannot see (L-48, Blind: the Runner knowing an installed agenda's identity and server). The server step that follows is the chain's too.
   if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === SYNAPSE && prompt.source.step === 'pick') {
     const agenda = (a: GameAction) => [...answerNames(prompt, a)].some(id => { const c = findCardAnywhere(state, id); return !!c && cardDef(c).type_code === 'agenda'; });
     return scoredAnswer(state, side, prompt, memory, at, a => !agenda(a)) ?? { ...base, choice: { kind: 'effect_cards', cardInstanceIds: [] } };
   }
-  // R-C1 CP2 O (A3): the breach order is the chain's (each order priced on the honest view, facedown cards read as the
+  // The breach order is the chain's (each order priced on the honest view, facedown cards read as the
   // deal's; a tie keeps the list's first, the root's card)
-  // R-C1 CP2 O (A2): the Runner's discard is the chain's (each answer priced, its hand terms); the Corp's too since untangle U-M D12
+  // Either side's discard is the chain's (each answer priced, its hand terms)
 
-  // A run event's server (reader 1: the best alone, C6, through runnerPorts). R-C2 Part 2a step 0 (red team S4): the run is
+  // A run event's server (reader 1: the best alone, through runnerPorts). The run is
   // not begun yet, so the walk plans it and takes the run's own click (walkView.ts gatherRun), but the click of this run
   // was the play's or the ability's, already spent (rule 1.16.7; only the basic action's run costs a click, 5.2.7f): asked with that click
   // given back, as the ranking asks the row (runnerAI.ts paidBoard), so the server answered is the server ranked
@@ -590,27 +585,24 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     return { ...base, choice: { kind: 'effect_choice', optionId: best.server ?? servers[0] } };
   }
 
-  // R-D 2c c3 (game #54): a breachAccess card's prompt (Devadatta Drone) on the walk's price (runs.ts breachAccesses): "use"
-  // iff one more access of the breached server (runs.ts breachedServer, the one read since R-D 2g; red team M4) beats the counter it spends (7.3.5b)
+  // A breachAccess card's prompt (Devadatta Drone) on the walk's price (runs.ts breachAccesses): "use"
+  // iff one more access of the breached server (runs.ts breachedServer) beats the counter it spends (7.3.5b)
   const access = side === 'runner' && prompt.kind === 'effect_choice' && state.activeRun && 'source' in prompt ? breachAccessOf(prompt.source.cardCode) : undefined;
   const breached = state.activeRun ? breachedServer(state.activeRun) : undefined;
   const drone = access && access.server === breached && 'source' in prompt ? findCardAnywhere(state, prompt.source.instanceId) : undefined;
   if (access && drone && breached && prompt.kind === 'effect_choice' && ['use', 'no'].every(id => prompt.options.some(o => o.id === id))) {
     return { ...base, choice: { kind: 'effect_choice', optionId: extraAccessWorth(state, breached, memory) > counterWorth(state, drone, access.counter) ? 'use' : 'no' } };
   }
-  // The Runner's per-card answers (B3 commit 1): each Runner card's entry (src/ai/cards, `promptAnswer`), read here in the
-  // chain's order; an entry with no answer leaves the prompt to the rest of the chain. Untangle U1c commit 2: the five
-  // hooks that priced the run itself (Baker, Knickknack O'Brian, Window of Opportunity, Lobisomem, Botulus; reader 3's
-  // S3) are gone with the fenced path: their prompts come up only in a run before its breach, where the walk answers
-  // (runner/inRun.ts walkPromptStep, or the chain below with each answer priced by the walk's term, scoreOutcome)
+  // The Runner's per-card answers: each Runner card's entry (src/ai/cards, `promptAnswer`), read here in the chain's
+  // order; an entry with no answer leaves the prompt to the rest of the chain. A prompt in a run before its breach is the
+  // walk's (runner/inRun.ts walkPromptStep, or the chain below with each answer priced by the walk's term, scoreOutcome)
   if ('source' in prompt) {
     const own = CARDS[prompt.source.cardCode]?.promptAnswer?.({ state, side, prompt, memory });
     if (own) return { ...base, choice: own };
   }
 
-  // The Holo Man (Jeff's Corp game 1, bug report #17: the AI moved it off the remote holding Offworld Office, so it
-  // never advanced it): it goes where its 3 counters do most, the server with the agenda they bring closest to scored
-  // (one they finish counts its points), and stays put when no server has one (the board score had no sense of it)
+  // The Holo Man: it goes where its 3 counters do most, the server with the agenda they bring closest to scored
+  // (one they finish counts its points), and stays put when no server has one (the board score has no sense of it)
   if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '34120' && prompt.source.step === 'move') {
     const holo = findCardAnywhere(state, prompt.source.instanceId);
     const here = holo ? Object.values(state.corp.servers).find(v => v.root.some(c => c.instanceId === holo.instanceId))?.id : undefined;
@@ -638,7 +630,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // Peer Review: keep the best agenda hidden (the Runner already knows the other cards it might
   // hide); with no unknown agenda, the card the Corp most wants to keep. The board score can't
   // see hidden information, so trying each answer would not tell them apart. Known = surely still there (certainHandCards,
-  // departures counted; I83 Corp review C1): a card seen before an unseen departure that could have been it is not known.
+  // departures counted; I83): a card seen before an unseen departure that could have been it is not known.
   if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === PEER_REVIEW && prompt.source.step === 'hide') {
     const known = new Set(certainHandCards(state, 'corp').map(c => c.instanceId));
     const cards = prompt.candidateIds.map(id => state.corp.hq.find(c => c.instanceId === id)!).filter(Boolean);
@@ -660,18 +652,18 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   }
 
   // AU Co.: the power counters do nothing else, so 2 cards now beat 2 cards later. (Scored as an outcome
-  // the cards drawn count for nothing: plan.blindDraws hides cards from R&D.)
+  // the cards drawn count for nothing: cards from R&D stay hidden.)
   if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '35046' && prompt.source.step === 'use') {
     return { ...base, choice: { kind: 'effect_choice', optionId: 'use' } };
   }
 
   // Deck-aware AI: PT Untaian's paid advancement goes where it does the most. An L-48 debt (plan.corpDebts.untaianPick,
-  // untangle U-M D20): a placed trap counter's worth (placedCounterWorth), which the board value does not hold
+  // a placed trap counter's worth (placedCounterWorth), which the board value does not hold
   if (plan().corpDebts.untaianPick && side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === '35047') {
     return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: untaianPick(state, prompt.candidateIds) } };
   }
 
-  // Shuffling the Corp's own Archives cards into R&D (Jeff, AI Coordinator 2026-11-15): the board score cannot tell which card
+  // Shuffling the Corp's own Archives cards into R&D (Jeff's rule): the board score cannot tell which card
   // comes back, so none is scored; the ability is paid for, so up to max, agendas first (most points), then by keep
   if (side === 'corp' && prompt.kind === 'effect_cards' && shufflesArchivesIntoRD(state, prompt)) {
     const cards = prompt.candidateIds.map(id => findCardAnywhere(state, id)!).sort((a, b) => agendaFirst(state, b) - agendaFirst(state, a));
@@ -683,13 +675,13 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     return greedyCards(state, side, prompt, base, memory, at);
   }
 
-  // A discard with more answers than the chain prices (R-C1 CP2 O review R1: 10 cards down to 5 has 252, so the list's
-  // tail was never priced): build it one card at a time, either side's (untangle U-M D12). Under the cap every answer is priced, below.
+  // A discard with more answers than the chain prices (10 cards down to 5 has 252): build it one card at a time, either
+  // side's. Under the cap every answer is priced, below.
   if (prompt.kind === 'discard' && choose(hand(state, side).length, prompt.count) > ANSWER_CAP) {
     return greedyDiscard(state, side, prompt, base, memory, at);
   }
 
-  // R-D 2a commit 2 (R-188, R-153): the Runner's trash at an access (no alternatives) and its additional cost to steal are
+  // R-188, R-153: the Runner's trash at an access (no alternatives) and its additional cost to steal are
   // answered by the owners the walk prices them with (runs.ts accessAnswer), on the access board's purse, not the margin
   if (side === 'runner') {
     const access = accessAnswer(state, s => runnerPorts.accessPurse(s), memory);
@@ -808,9 +800,9 @@ export function untaianPick(state: GameState, candidateIds: string[]): string[] 
 /**
  * An answer that opens the same card's next choice (AU Co.: which card to trash; Poétrï and
  * Synapse Global: which server) is judged after the AI answers that too, so the first step of a
- * good ability doesn't look like a loss on its own (plan.promptChains).
- * An identity's prompts follow any next prompt of the same instance, as before (following every card's chain made AI
- * games about 4x slower). F117 D3, the narrow test: any other card's prompt is followed when the next prompt is for the
+ * good ability doesn't look like a loss on its own.
+ * An identity's prompts follow any next prompt of the same instance (following every card's chain would make AI games
+ * about 4x slower). F117, the narrow test: any other card's prompt is followed when the next prompt is for the
  * same side, of the same source instance, and its source data names a card the answer named (`data.cardId`: Eminent
  * Domain's and Mutual Favor's install of the card they found, Muse's host step). Up to 3 follow-ups, each answered
  * inside the chain's work (ChainAt) and in a frame with the seen arrivals so far (`how`; null: the null slot, none
@@ -863,9 +855,10 @@ function followChain(
 }
 
 /**
- * The run under way (Stage D item 1 follow-up 3, found-list row 13; followup3-run-answers/design-answer.md). A Corp
+ * The run under way (design: netrunner-ai/stage-d/item1-hold-count/followup3-run-answers/design-answer.md in project
+ * files; the rulings cited by number below are its). A Corp
  * prompt answered during a run can decide whether the Runner gets in, and the outcome the fallback scores leaves the run
- * out (the Runner's branch has runRestWorth; the Corp's had no run term): Ballista's "trash 1 installed program or end
+ * out (the Runner's branch has runRestWorth; the Corp's has no run term): Ballista's "trash 1 installed program or end
  * the run", Boto's and Anoetic Void's HQ trash, Shred's reveal, Lycian's subtypes and Lightning Laboratory's free rez
  * (the last two answered by per-card blocks that leave the run out the same way, ruling 8.1).
  * The hold owner says whether the Runner gets in after each answer (settledStand below: the 'thisRun' walk from where
@@ -998,12 +991,12 @@ function runPrice(state: GameState, prompt: Prompt, action: GameAction, after: G
 }
 
 /**
- * F171a (brief untangle/briefs/f171-stopper-cost-priced.md, rev 1): a Corp prompt from a card with a `stopper` entry
- * (U8; Anoetic Void) asks first and takes its cost in a later step of the same card, so the stopper answer's one-step board
+ * F171a: a Corp prompt from a card with a `stopper` entry
+ * (Anoetic Void) asks first and takes its cost in a later step of the same card, so the stopper answer's one-step board
  * waits with nothing paid, ties "no" and wins on list order (tracker F171). Where the run stakes nothing (runLoss 0) it
  * is scored on its paid board: simulate after the Corp's own answer to the cost step (which sees 4.4.6b), one step at
- * depth 0, the inner answer charged at depth 1 (not a wider followChain: F117 ruling 3). Found by its board, never by
- * option id (B3); scored with the cost step's prompt and answer so its cards are named (B1). Undefined, today's score,
+ * depth 0, the inner answer charged at depth 1 (not a wider followChain: F117). Found by its board, never by
+ * option id; scored with the cost step's prompt and answer so its cards are named. Undefined, today's score,
  * otherwise: runLoss > 0 (F171b), past the budget, or the cost step refused (both counted).
  */
 export const stopperStats = { on: false, paid: 0, refused: 0, oneStep: 0 };
@@ -1026,7 +1019,7 @@ function stopperPaidScore(state: GameState, prompt: Prompt, after: GameState, me
 }
 
 /**
- * The run term's correction (V-C item 1, Jeff 2026-11-19; registry V5 and V22, DEBT): a board on which Runner programs
+ * The run term's correction (Jeff's rule; registry V5 and V22, DEBT): a board on which Runner programs
  * are gone is priced by the rig's movement alone. A breaker is counted on both sides of `evaluate` (iceCost reads the rig
  * the rig's own value prices, and Ballista's "or end the run" price jumps with the last program), so a program trash
  * read the ice's rise as a Corp gain on top of the rig's fall. This takes the Corp-view board's movement back out: the
@@ -1151,7 +1144,7 @@ const PEER_REVIEW = '35055';
 const SYNAPSE = '35058';
 
 /**
- * plan.freeRez: an answer that rezzes ice ignoring all costs (Send a Message,
+ * An answer that rezzes ice ignoring all costs (Send a Message,
  * Unleash; rules 1.16.5c). The free rez saves the ice's rez cost, which the
  * Corp would otherwise pay to rez it at all, whatever its credits now (F148,
  * issue #81: Pharos at 2 credits was declined, its saving counted as 0). The

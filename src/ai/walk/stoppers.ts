@@ -6,23 +6,22 @@ import type { StopperFacts } from '../cards/types';
 import type { StopUse, WalkStopper } from './traversal';
 
 /**
- * R-D 2e (brief runner-rework/briefs/rd-2e-stoppers.md rev 1; R-38, R-160, R-220's LEO end; plan rev 1 ruling S5): the
- * one collector of the Corp's run stoppers on `server`, as the Runner sees them, for its walk's Corp choice at the server
+ * R-38, R-160, R-220's LEO end: the one collector of the Corp's run stoppers on `server`, as the Runner sees them, for its walk's Corp choice at the server
  * (traversal.ts `stops`). Read by the Runner's gathering only (runner/walkView.ts gatherRun); the Corp's own reading has
- * none (co-read E2: its stop decision is corp/rez.ts STOPPER_POLICY's). `facts` is the card's U8 entry and `loss` the
+ * none (its stop decision is corp/rez.ts STOPPER_POLICY's). `facts` is the card's stopper entry and `loss` the
  * Runner's worth of a Corp card lost (the caller passes both, so the walk imports no card table and no price,
  * tests/codeHealth.test.ts).
  *
  * Read: the cards whose entry ends the run (`effect` endRun), able to act as the Runner sees them: the Corp's identity,
  * a rezzed installed card, and an ice of this server the Runner knows (rezzed, or known and rezzed by the walk: its
- * use waits for `up`). Never an unrezzed root card, an unknown ice or a card in HQ (S5: those stay a price). `where`:
+ * use waits for `up`). Never an unrezzed root card, an unknown ice or a card in HQ (those stay a price). `where`:
  * `thisServer` installed in or protecting it, `anotherServer` installed in another server, `any`. Spent: every
  * once-per-turn ability of the card used this turn (the engine's turn flag, priority.ts; tests/rd2eStoppers.test.ts
  * holds each stopper card to one ability), a hosted counter short, no target (LEO: no bioroid in the root of or
  * protecting the server, rules text; the engine's leoTargets).
  *
  * `thisRun`: past this run's approach (run.serverApproached, 6.9.4g) no paid ability is left (the reaction window has
- * none, 9.2.8; red team M1): only a trigger whose prompt is still pending (Anoetic Void), as walk/tolls.ts reads tolls.
+ * none, 9.2.8): only a trigger whose prompt is still pending (Anoetic Void), as walk/tolls.ts reads tolls.
  */
 export function serverStoppers(state: GameState, server: string, thisRun: boolean, facts: (card: CardInstance) => StopperFacts | undefined, loss: (card: CardInstance) => number, hqCard: () => number): WalkStopper[] {
   const sv = state.corp.servers[server];

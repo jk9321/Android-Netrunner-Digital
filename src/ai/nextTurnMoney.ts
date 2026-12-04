@@ -3,14 +3,13 @@ import { counters } from '../core/engine/cardEffects';
 import { CARDS, clickMoneyOf, turnIncomeOf } from './cards';
 
 /**
- * The money a side has on its next turn (R-14h, brief runner-rework/briefs/r14h-last-credits-fix.md commit 1): moved here
- * from corp/hold.ts (the Runner's: TurnFrom, nextTurn, hosted, counterCredits, runnerEarnings) and corp/lines.ts (the
- * Corp's: knownIncome, nextClicks, nextTurnCredits), bodies unchanged, so the valuation layer can read the same owners
+ * The money a side has on its next turn (R-14h): the Runner's (TurnFrom, nextTurn, hosted, counterCredits,
+ * runnerEarnings) and the Corp's (knownIncome, nextClicks, nextTurnCredits), here so the valuation layer can read the same owners
  * (handValues.ts, a card that arrives on a later turn) without importing corp/.
  */
 
 /**
- * Where a turn's walk starts (Stage D item 3, F1). The Runner's next turn (`rest` false): its turn begins (5.7.1: the
+ * Where a turn's walk starts (F1). The Runner's next turn (`rest` false): its turn begins (5.7.1: the
  * turn-start money and counters), every click (maxClicks), its credits now. The rest of the turn under way once its run
  * is over (`rest` true): the clicks it has left, the credits it is left with (`credits`), nothing of the turn's start
  * again; a once-per-turn click ability already used this turn is counted again (toward a richer Runner).
@@ -38,7 +37,7 @@ export const counterCredits = (c: CardInstance): number => {
  * What k earning clicks make on the Runner's next turn, for k = 0 .. maxClicks (runnerMoney is k = maxClicks - 1): each
  * installed card's turn-start payment (no more than it holds), then the best set of its paying click abilities within
  * the k clicks (one use each), the other clicks 1 credit each (5.2.7a). The hold walk splits the turn's clicks between
- * earning and the rest (brief 5.3) and reads this for both. From the rest of a turn (`from.rest`): k = 0 .. its clicks left,
+ * earning and the rest and reads this for both. From the rest of a turn (`from.rest`): k = 0 .. its clicks left,
  * with no turn-start payment or turn-start counter (paid or placed already this turn).
  */
 export function runnerEarnings(s: GameState, from: TurnFrom = nextTurn(s)): number[] {
