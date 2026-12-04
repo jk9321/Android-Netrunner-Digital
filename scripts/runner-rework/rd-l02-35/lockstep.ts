@@ -131,8 +131,8 @@ const TAG_PATCHES: [file: string, at: string, to: string][] = [
   // The owner priced a profiled Runner card by its payouts (L-02 item 35)
   [
     "ai/cardValues.ts",
-    "  if (state && profile) {\n    const n = hosted",
-    `  if (state && profile) {\n    ${g}.__rd2cFire('profiled');\n    const n = hosted`,
+    "  if (state && profile) {\n    if (hosted === undefined)",
+    `  if (state && profile) {\n    ${g}.__rd2cFire('profiled');\n    if (hosted === undefined)`,
   ],
 ];
 const patch = (dir: string, list: [string, string, string][]) => {
