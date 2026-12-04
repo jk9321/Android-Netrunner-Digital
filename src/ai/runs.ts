@@ -569,10 +569,15 @@ export interface BreakPlan {
 /** A break plan's whole price: its credits and the rest of what it spends, in credits' worth. */
 export const planCost = (plan: BreakPlan): number => plan.credits + plan.value;
 
-/** A card trashed from the grip for Audrey's +3 strength, in credits (a price, beside counterWorthOf). */
-const AUDREY_DISCARD = 1.5;
-/** Each of Audrey's virus counters, in credits (it gains them only on trashes; a price, beside counterWorthOf). */
-const AUDREY_COUNTER = 1;
+/**
+ * R-253: a plan's spends are the Runner's choice, so each is priced as the Runner prices it, in every frame (brief rev 2
+ * C1): a counter at counterWorth (the walk's end price of a spent counter, walkWorth.ts endParts), Audrey's discards at
+ * damageWorth on their number (the walk's damageMark: discards and damage are one quantity, cards lost). The draw-back:
+ * in a run, the Runner's own turn (damageMark's flag); with none, the plan stands for the Runner's run on its own turn
+ * (the Corp co-read). On the Corp's turn the flag is inert: drawBackClicks is 0 when the Runner is not the active player
+ * (effectValues.ts), so a discard reads about the flatline clock's step there (tests/rd253CountFirst, C1 follow-up 1).
+ */
+const discardDrawBack = (state: GameState): boolean => (state.activeRun ? state.activePlayer === 'runner' : true);
 
 /**
  * Credits for `boosts` strength boosts: none cost nothing, also for a breaker that cannot boost (Slap Vandal, Umbrella:
@@ -757,7 +762,7 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
     const boosts = iceStr <= strength ? 0 : perCard ? Math.ceil((iceStr - strength) / perCard) : Infinity;
     if (uses > counters(breaker, byCounter.kind) || boosts > (view.gripCards ?? state.runner.grip.length)) return plans;
     // Counters and discards, no credits
-    const value = uses * AUDREY_COUNTER + boosts * AUDREY_DISCARD;
+    const value = uses * counterWorth(state, breaker, byCounter.kind) + (boosts > 0 ? damageWorth(state, boosts, discardDrawBack(state)) : 0);
     plans.push({ plan: { breaker, credits: 0, value, boostsNeeded: boosts }, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: uses }, gripCards: boosts } });
     return plans;
   }
@@ -793,7 +798,7 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
   if (strength < iceStr && amount <= 0) return plans;
   const boostsNeeded = Math.max(0, Math.ceil((iceStr - strength) / Math.max(amount, 1)));
   const credits = boostCredits(state, breaker, boostsNeeded) + Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
-  const value = facts?.trashedWhenRunEnds ? 2 : 0; // Mayfly is trashed after the run (2: a price)
+  const value = facts?.trashedWhenRunEnds ? 2 : 0; // Mayfly is trashed after the run (2: a price; a named split until R-254 prices the known card, R-253 item 4)
   plans.push({ plan: { breaker, credits, value, boostsNeeded }, spends: facts?.trashedWhenRunEnds ? { trashesBreaker: true } : {} });
   return plans;
 }

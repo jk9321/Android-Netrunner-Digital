@@ -8,7 +8,8 @@
  *                    guessed credits in one call; a gain at the credit slide. R-146: the hosted and stealth credits
  *                    spent, each card's at its own counterWorth (cardCredits.ts), with the counters
  *   clicks           runClick a click (the run's own when planning, and each click the line spends)
- *   cards lost       damageWorth for the cards damage and a plan's discards take (one call on the total), and
+ *   cards lost       damageWorth for the cards damage and a plan's discards take (one call on the total; R-253: the
+ *                    discards' owner, which the plans' value reads too), and
  *                    coreDamageWorth for each core damage (its hand size; SUB_RULES' core rule's form)
  *   tags             tagCost a tag taken
  *   counters         counterWorth a counter spent, by rig card
@@ -24,7 +25,7 @@
  *   unknown ice      icePrice's credits and value and unrezzedDamageRisk for each unknown
  *                    unrezzed ice ahead (rezTax's share), the wasted-credit share (outsidePrice); a known one is walked
  * A flatline is the game lost (flatlineWorth). The no-steal breach (row 19) is worth no breach; the discards' owner is
- * an open question and the bounced card's bouncedCardPrice (R-253 item 7, the rig-wide card until R-254). R-204: a
+ * damage (R-253 item 3) and the bounced card's bouncedCardPrice (item 7, the rig-wide card until R-254). R-204: a
  * noBreach or no-steal end prices the success riders (6.9.5a); a no-steal end still prices no trap's downside (row 19,
  * a known gap).
  */
