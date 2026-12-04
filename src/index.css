@@ -493,6 +493,148 @@
   animation: fx-redirect-dot 800ms ease-out forwards;
 }
 
+/* Phase 3B: Circuit Conduit Jack-In, Jack-Out/ETR, Breach Wave, Break Slash, Boost, Counter Pop & Card Flights */
+@keyframes fx-conduit-beam {
+  0% {
+    stroke-dasharray: 34 100;
+    stroke-dashoffset: 100;
+    opacity: 0.2;
+  }
+  18% {
+    opacity: 1;
+  }
+  74% {
+    stroke-dasharray: 36 100;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dasharray: 100 100;
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+@keyframes fx-conduit-glow {
+  0% { opacity: 0; }
+  22% { opacity: 0.65; }
+  75% { opacity: 0.35; }
+  100% { opacity: 0; }
+}
+@keyframes fx-conduit-dock {
+  0% { transform: scale(0.45); opacity: 0.95; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+.fx-conduit-beam {
+  animation: fx-conduit-beam 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-conduit-glow {
+  animation: fx-conduit-glow 460ms ease-out forwards;
+}
+.fx-conduit-dock {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: fx-conduit-dock 360ms ease-out 210ms forwards;
+}
+
+@keyframes fx-trace-retract {
+  0% { transform: scaleY(1); opacity: 0.95; }
+  100% { transform: scaleY(0); opacity: 0; }
+}
+@keyframes fx-trace-sever {
+  0% { opacity: 1; box-shadow: 0 0 12px rgba(251, 113, 133, 0.95); background: #fb7185; }
+  45% { opacity: 0.95; transform: scaleX(1.8); background: #fb7185; }
+  100% { opacity: 0; transform: scaleY(0.18); }
+}
+.fx-trace-retract {
+  transform-origin: bottom center;
+  animation: fx-trace-retract 320ms ease-in forwards;
+}
+.fx-trace-sever {
+  transform-origin: center;
+  animation: fx-trace-sever 340ms ease-out forwards;
+}
+
+@keyframes fx-breach-wave {
+  0% { box-shadow: inset 0 0 0 1px rgba(244, 114, 182, 0.95), 0 0 0 0 rgba(244, 114, 182, 0.55); }
+  45% { box-shadow: inset 0 0 16px 2px rgba(244, 114, 182, 0.32), 0 0 0 5px rgba(244, 114, 182, 0.22); }
+  100% { box-shadow: inset 0 0 0 1px rgba(244, 114, 182, 0.45), 0 0 0 10px rgba(244, 114, 182, 0); }
+}
+.fx-breach-wave {
+  animation: fx-breach-wave 650ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-boost-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.85), inset 0 0 14px rgba(34, 211, 238, 0.42); }
+  60% { box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.35), inset 0 0 6px rgba(34, 211, 238, 0.14); }
+  100% { box-shadow: 0 0 0 8px rgba(34, 211, 238, 0), inset 0 0 0 rgba(34, 211, 238, 0); }
+}
+.fx-boost-pulse {
+  animation: fx-boost-pulse 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-ice-crack {
+  0% { box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.9), 0 0 16px rgba(34, 211, 238, 0.55); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0), 0 0 0 rgba(34, 211, 238, 0); }
+}
+.fx-ice-crack {
+  animation: fx-ice-crack 360ms ease-out forwards;
+}
+
+@keyframes fx-sub-slash {
+  0% { transform: scaleX(0); opacity: 1; }
+  65% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0.45; }
+}
+@keyframes fx-sub-broken-flash {
+  0% { background-color: rgba(34, 211, 238, 0.24); }
+  100% { background-color: rgba(6, 78, 59, 0.4); }
+}
+.fx-sub-slash {
+  transform-origin: left center;
+  animation: fx-sub-slash 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-sub-broken-flash {
+  animation: fx-sub-broken-flash 380ms ease-out forwards;
+}
+
+@keyframes fx-counter-pop {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.85); }
+  35% { transform: scale(1.28); box-shadow: 0 0 0 5px rgba(251, 191, 36, 0.35); }
+  100% { transform: scale(1); box-shadow: 0 0 0 9px rgba(251, 191, 36, 0); }
+}
+.fx-counter-pop {
+  animation: fx-counter-pop 400ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-card-fly {
+  0% { transform: translate(var(--fx), var(--fy)) scale(0.86) rotate(-4deg); opacity: 0.92; }
+  65% { opacity: 0.96; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(1) rotate(0deg); opacity: 0; }
+}
+.fx-card-fly {
+  animation: fx-card-fly 300ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes fx-card-trash {
+  0% { transform: translate(var(--fx), var(--fy)) scale(1) rotate(0deg); opacity: 0.95; }
+  45% { transform: translate(var(--mx), var(--my)) scale(0.92) rotate(var(--rot)); opacity: 0.92; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.76) rotate(var(--rot2)); opacity: 0; }
+}
+.fx-card-trash {
+  animation: fx-card-trash 360ms cubic-bezier(0.32, 0, 0.25, 1) both;
+}
+
+@keyframes fx-card-play {
+  0% { transform: translate(var(--fx), var(--fy)) scale(0.76) rotate(-4deg); opacity: 0; }
+  18% { transform: translate(var(--mx), var(--my)) scale(1.1) rotate(0deg); opacity: 1; box-shadow: 0 0 22px var(--glow); }
+  62% { transform: translate(var(--mx), var(--my)) scale(1.06) rotate(0deg); opacity: 1; box-shadow: 0 0 14px var(--glow); }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.74) rotate(6deg); opacity: 0; }
+}
+.fx-card-play {
+  animation: fx-card-play 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .run-target,
   .run-ice,
@@ -509,6 +651,20 @@
   .fx-redirect-beam,
   .fx-redirect-beam-glow,
   .fx-redirect-dot,
+  .fx-conduit-beam,
+  .fx-conduit-glow,
+  .fx-conduit-dock,
+  .fx-trace-retract,
+  .fx-trace-sever,
+  .fx-breach-wave,
+  .fx-boost-pulse,
+  .fx-ice-crack,
+  .fx-sub-slash,
+  .fx-sub-broken-flash,
+  .fx-counter-pop,
+  .fx-card-fly,
+  .fx-card-trash,
+  .fx-card-play,
   .animate-pulse,
   .animate-ping,
   .animate-spin {
@@ -532,6 +688,20 @@
 :root[data-animations='off'] .fx-redirect-beam,
 :root[data-animations='off'] .fx-redirect-beam-glow,
 :root[data-animations='off'] .fx-redirect-dot,
+:root[data-animations='off'] .fx-conduit-beam,
+:root[data-animations='off'] .fx-conduit-glow,
+:root[data-animations='off'] .fx-conduit-dock,
+:root[data-animations='off'] .fx-trace-retract,
+:root[data-animations='off'] .fx-trace-sever,
+:root[data-animations='off'] .fx-breach-wave,
+:root[data-animations='off'] .fx-boost-pulse,
+:root[data-animations='off'] .fx-ice-crack,
+:root[data-animations='off'] .fx-sub-slash,
+:root[data-animations='off'] .fx-sub-broken-flash,
+:root[data-animations='off'] .fx-counter-pop,
+:root[data-animations='off'] .fx-card-fly,
+:root[data-animations='off'] .fx-card-trash,
+:root[data-animations='off'] .fx-card-play,
 :root[data-animations='off'] .animate-pulse,
 :root[data-animations='off'] .animate-ping,
 :root[data-animations='off'] .animate-spin {

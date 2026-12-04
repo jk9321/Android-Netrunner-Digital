@@ -9,18 +9,24 @@ import {
   clearTableFx,
   detectTableFx,
   emitTableFx,
+  useBreakerBoosted,
+  useCardFlights,
+  useIceBroken,
   useLastActed,
+  useRunEnded,
+  useRunInitiated,
   useRunRedirect,
   useStatCallout,
   useSubroutineToasts,
 } from '../src/ui/tableFx';
 import { detectOpponentPlayedCard } from '../src/ui/controllerShared';
-import { StatCalloutTag, SubroutineToastStack } from '../src/ui/components/TableFxOverlay';
+import { StatCalloutTag, SubroutineToastStack, buildCircuitConduitPath } from '../src/ui/components/TableFxOverlay';
 import { ScoreBoard } from '../src/ui/components/ScoreBoard';
 import { ServerColumn } from '../src/ui/components/ServerColumn';
 import { PhaseTracker } from '../src/ui/components/PhaseTracker';
 import { Pile } from '../src/ui/components/Pile';
 import { RigView } from '../src/ui/components/RigView';
+import { EncounterPanel } from '../src/ui/components/EncounterPanel';
 import { GameStateContext } from '../src/ui/liveValues';
 import { TabletopHoverContext } from '../src/ui/tabletopHover';
 
@@ -402,5 +408,176 @@ describe('UX Polish Phase 3 — UI components (Slim HUD Tags, Trace Rail, 5-dot 
     expect(rigHtml).toContain(`data-testid="last-acted-${prog.instanceId}"`);
     expect(rigHtml).toContain('top-1 left-1/2');
     expect(rigHtml).toContain('Installed');
+  });
+});
+
+describe('UX Polish Phase 3B — Circuit Conduit Jack-In, Run End, Break Slash, Boost & Card Flights', () => {
+  it('builds orthogonal rounded Circuit Conduit paths for both board orientations', () => {
+    // Runner on bottom -> Server above
+    const upPath = buildCircuitConduitPath(100, 420, 320, 180, 300);
+    expect(upPath).toContain('M 100 420');
+    expect(upPath).toContain('Q 100 300');
+    expect(upPath).toContain('Q 320 300');
+    expect(upPath).toContain('L 320 180');
+
+    // Runner on top (Corp POV mirrored) -> Server below
+    const downPath = buildCircuitConduitPath(100, 140, 320, 380, 260);
+    expect(downPath).toContain('M 100 140');
+    expect(downPath).toContain('Q 100 260');
+    expect(downPath).toContain('L 320 380');
+
+    // Nearly aligned vertically -> straight line
+    expect(buildCircuitConduitPath(200, 400, 205, 160, 280)).toBe('M 200 400 L 205 160');
+  });
+
+  it('detects runInitiated (jack-in), jack_out vs etr runEnded, and renders ServerColumn trace-end & breach wave', () => {
+    const s0 = newGame();
+    s0.turnNumber = 2;
+    s0.activePlayer = 'runner';
+    installIceForTest(s0, PALISADE, 'hq');
+
+    // Run initiation -> runInitiated fires
+    const sRun = runIntoFirstIce(s0, 'hq');
+    emitTableFx(s0, sRun, 'runner');
+    expect(renderHookValue(() => useRunInitiated())).toMatchObject({ serverId: 'hq' });
+
+    // ETR ends run from encounter_ice -> runEnded kind = 'etr'
+    const sEtr = executeAction(sRun, { type: 'CONTINUE_RUN', player: 'runner' });
+    emitTableFx(sRun, sEtr, 'corp');
+    expect(renderHookValue(() => useRunEnded())).toMatchObject({ serverId: 'hq', kind: 'etr' });
+    const etrHtml = renderAs(sEtr, 'runner', seat => (
+      <GameStateContext.Provider value={seat.state}>
+        <ServerColumn server={seat.state.corp.servers.hq} activePlayer="runner" perspective="runner" run={null} />
+      </GameStateContext.Provider>
+    ));
+    expect(etrHtml).toContain('data-testid="runner-trace-end"');
+    expect(etrHtml).toContain('data-run-end-kind="etr"');
+
+    // Jack out from movement -> runEnded kind = 'jack_out'
+    const sMove = cloneState(sRun);
+    sMove.activeRun!.phase = 'movement';
+    sMove.activeRun!.encounter = null;
+    const sJacked = cloneState(sMove);
+    sJacked.activeRun = null;
+    emitTableFx(sMove, sJacked, 'runner');
+    expect(renderHookValue(() => useRunEnded())).toMatchObject({ serverId: 'hq', kind: 'jack_out' });
+
+    // Breach root -> fx-breach-wave on ServerColumn root
+    const sAccess = cloneState(sRun);
+    sAccess.activeRun!.phase = 'access';
+    sAccess.activeRun!.encounter = null;
+    const breachHtml = renderAs(sAccess, 'runner', seat => (
+      <GameStateContext.Provider value={seat.state}>
+        <ServerColumn server={seat.state.corp.servers.hq} activePlayer="runner" perspective="runner" run={seat.state.activeRun} />
+      </GameStateContext.Provider>
+    ));
+    expect(breachHtml).toContain('fx-breach-wave');
+  });
+
+  it('detects breaker boost and newly broken subroutines and renders EncounterPanel break slash', () => {
+    let s = newGame();
+    s.turnNumber = 2;
+    installIceForTest(s, PALISADE, 'hq');
+    s = runIntoFirstIce(s, 'hq');
+    const iceId = s.corp.servers.hq.ice[0].instanceId;
+
+    const sBoost = cloneState(s);
+    sBoost.activeRun!.encounter!.boosts['breaker-1'] = 2;
+    emitTableFx(s, sBoost, null);
+    expect(renderHookValue(() => useBreakerBoosted('breaker-1'))).toBeGreaterThan(0);
+
+    const sBroke = cloneState(sBoost);
+    sBroke.activeRun!.encounter!.broken = [true];
+    emitTableFx(sBoost, sBroke, null);
+    expect(renderHookValue(() => useIceBroken(iceId))).toMatchObject({ iceId, indices: [0] });
+
+    const encHtml = renderAs(sBroke, 'both', seat => <EncounterPanel state={seat.state} onAction={() => {}} />);
+    expect(encHtml).toContain('data-testid="sub-break-slash-0"');
+    expect(encHtml).toContain('fx-sub-slash');
+  });
+
+  it('emits viewer-safe card flights for draw, install, trash (server/rig/hand), and played operations/events', () => {
+    // 1. Corp plays Operation (Hedge Fund) -> play flight from hand-corp -> pile-archives (NOT duplicated as trash)
+    const s0 = newGame();
+    s0.turnNumber = 2;
+    s0.activePlayer = 'corp';
+    const sOp = cloneState(s0);
+    const hf = createCardInstance(sOp, HEDGE_FUND);
+    sOp.corp.archives.faceUp.push(hf);
+    const opFx = emitTableFx(s0, sOp, 'corp');
+    expect(opFx.cardFlights).toContainEqual({
+      kind: 'play',
+      side: 'corp',
+      from: 'hand-corp',
+      to: 'pile-archives',
+      cardCode: HEDGE_FUND,
+      title: 'Hedge Fund',
+    });
+    expect(opFx.cardFlights.filter(f => f.kind === 'trash')).toHaveLength(0);
+    expect(renderHookValue(() => useCardFlights()).some(f => f.kind === 'play')).toBe(true);
+
+    // 2. Corp server trash -> trash flight from server:hq -> pile-archives
+    clearTableFx();
+    const sSrvPrev = newGame();
+    sSrvPrev.turnNumber = 2;
+    const ice = createCardInstance(sSrvPrev, PALISADE);
+    ice.isRezzed = true;
+    sSrvPrev.corp.servers.hq.ice.push(ice);
+    const sSrvNext = cloneState(sSrvPrev);
+    sSrvNext.corp.servers.hq.ice = [];
+    sSrvNext.corp.archives.faceUp.push(ice);
+    const trashFx = detectTableFx(sSrvPrev, sSrvNext, null);
+    expect(trashFx.cardFlights).toContainEqual({
+      kind: 'trash',
+      side: 'corp',
+      from: 'server:hq',
+      to: 'pile-archives',
+      cardCode: PALISADE,
+      badge: 'Trashed',
+    });
+
+    // 3. Runner draw + install + Grip damage discard -> draw, install, and trash flights
+    const sRunPrev = newGame();
+    sRunPrev.turnNumber = 2;
+    sRunPrev.activePlayer = 'runner';
+    const sRunDraw = cloneState(sRunPrev);
+    const drawn = sRunDraw.runner.stack.shift()!;
+    sRunDraw.runner.grip.push(drawn);
+    const drawFx = detectTableFx(sRunPrev, sRunDraw, null);
+    expect(drawFx.cardFlights).toContainEqual({
+      kind: 'draw',
+      side: 'runner',
+      from: 'pile-stack',
+      to: 'hand-runner',
+      cardCode: null,
+      delayMs: 0,
+    });
+
+    const sRunInst = cloneState(sRunPrev);
+    const cleaver = createCardInstance(sRunInst, '30006');
+    sRunInst.runner.rig.programs.push(cleaver);
+    const instFx = detectTableFx(sRunPrev, sRunInst, null);
+    expect(instFx.cardFlights).toContainEqual({
+      kind: 'install',
+      side: 'runner',
+      from: 'hand-runner',
+      to: 'rig-programs',
+      cardCode: '30006',
+    });
+
+    const sRunDmg = cloneState(sRunPrev);
+    sRunDmg.log.push({ id: 'dmg-f', turnNumber: 2, player: 'corp', message: 'dmg', event: 'damage' });
+    const lost = sRunDmg.runner.grip.pop()!;
+    sRunDmg.runner.heap.push(lost);
+    const dmgFx = detectTableFx(sRunPrev, sRunDmg, null);
+    expect(dmgFx.cardFlights).toContainEqual({
+      kind: 'trash',
+      side: 'runner',
+      from: 'hand-runner',
+      to: 'pile-heap',
+      cardCode: lost.cardCode,
+      badge: 'Damage',
+      delayMs: 0,
+    });
   });
 });

@@ -39,6 +39,7 @@ import type { DeckList } from '../src/data/decks';
 import { ALL_DECKS } from './nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { IDENTITY_TEST_DECKS } from '../src/data/testDecks/identityDecks';
+import { FUZZ_STRESS_DECKS } from './fuzz-stress-decks';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { frameChecks } from '../src/ai/pricing';
@@ -72,6 +73,24 @@ export const FUZZ_RUNNERS = FUZZ_DECKS.filter(d => d.side === 'runner');
 /** Game g of a sweep: walks the pairings so every deck is played on both sides of the table often. */
 export function pairing(g: number): { corp: DeckList; runner: DeckList } {
   return { corp: FUZZ_CORPS[g % FUZZ_CORPS.length], runner: FUZZ_RUNNERS[(g * 7 + Math.floor(g / FUZZ_CORPS.length)) % FUZZ_RUNNERS.length] };
+}
+
+/** A deck by id: the tier 1 pool (FUZZ_DECKS) or a fuzz-only stress deck (scripts/fuzz-stress-decks.ts). */
+export function fuzzDeck(id: string | undefined): DeckList {
+  const d = FUZZ_DECKS.find(x => x.id === id) ?? FUZZ_STRESS_DECKS.find(x => x.id === id);
+  if (!d) throw new Error(`Unknown fuzz deck ${id}`);
+  return d;
+}
+
+/**
+ * Game g of a focused sweep (--decks): every game seats one focus deck, taking them in turn, against the next deck
+ * of the other side's whole pool, so games 0 .. focus x pool - 1 play each focus deck once against every opponent.
+ */
+export function focusPairing(g: number, focus: DeckList[]): { corp: DeckList; runner: DeckList } {
+  const f = focus[g % focus.length];
+  const pool = f.side === 'corp' ? FUZZ_RUNNERS : FUZZ_CORPS;
+  const other = pool[Math.floor(g / focus.length) % pool.length];
+  return f.side === 'corp' ? { corp: f, runner: other } : { corp: other, runner: f };
 }
 
 export interface InvariantFailure {
@@ -264,7 +283,10 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
   if (prev && !over && settled && !pastDiscard(prevStage) && (pastDiscard(stage) || turnPassed)) {
     const ended = prev.activePlayer;
     const hand = ended === 'corp' ? state.corp.hq : state.runner.grip;
-    const limit = maxHandSize(state, ended);
+    // When the turn passes in the same action, the next turn has already begun and its "when your turn begins"
+    // abilities have resolved (5.6.1d: Dr. Vientiane Keeling adds a counter, -1 Runner hand size). The limit the
+    // discard step used is the one before that, so read it on the state the action started from (5.5.4, 5.6.1d)
+    const limit = maxHandSize(turnPassed ? prev : state, ended);
     check(hand.length <= Math.max(0, limit), 'hand-size-at-discard-step', '5.5.4, 5.5.4c', () => `${ended} finished its discard step with ${hand.length} cards, max hand size ${limit}`);
     if (ended === 'runner') check(limit >= 0, 'flatline-negative-hand-size', '1.7.2b, 5.5.4a', () => `the Runner reached its discard step with max hand size ${limit} and was not flatlined`);
   }
