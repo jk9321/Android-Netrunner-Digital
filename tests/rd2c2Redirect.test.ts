@@ -117,7 +117,7 @@ describe('R-D 2c-2: the redirect is the walk\'s node', () => {
     s = answer(s, { kind: 'effect_cards', cardInstanceIds: [] });
     expect(s.activeRun?.server).toBe('archives');
     expect(s.pendingPrompts).toHaveLength(0);
-    const l = inDecision(s, 'corp', () => rezLine(s, false));
+    const l = inDecision(s, 'corp', () => rezLine(s));
     if (!('line' in l)) throw new Error(`refused: ${l.refused}`);
     expect(l.end.dest).toBe('rd');
     expect(l.breachAs).toBe('rd');
@@ -126,15 +126,16 @@ describe('R-D 2c-2: the redirect is the walk\'s node', () => {
   // M4 (commit 2): Baker's prompt is answered by the walk's line, asked at the redirect's node (walkView's `redirect` entry,
   // Traversal.fromRedirect; walkTranslate maps the line's redirect step to the option by id), not by the prompt chain's
   // dealt sample. NRDB 2001 T12 (Sourdough Starter, saved on ad1428e5 by scripts/runner-rework/rd2c2/baker-prompt.ts):
-  // 1 stealth credit, Archives' face-up cards hold no agenda. The walk: R&D 3.04, HQ 1.81, stay on Archives 1.00, so R&D.
+  // 1 stealth credit, Archives' face-up cards hold no agenda. The walk: R&D 3.04, HQ 1.81, stay on Archives 1.00, so R&D
+  // (asked not-wary; the wary walk play asks, the only one since tuning.wary folded in cleanup lane 1, reads R&D 2.63).
   // Before 2c-2 the chain answered "no" from one dealt R&D (Archives 25.27, R&D 21.96, HQ 21.77 on its board scale;
   // r-d/2c2/baker-prompt-2001-t12.txt): R-230's Baker case
   it('M4: Baker\'s prompt on NRDB 2001 T12 is answered from the walk\'s line: R&D', () => {
     const s = JSON.parse(readFileSync(new URL('./fixtures/rd2c2/baker-2001-t12.json', import.meta.url), 'utf8')) as GameState;
     const view = runnerDecisionView(s);
-    const a = asSide('runner', () => inDecision(view, 'runner', () => runLine(view, 'archives', inRunOptions(view, undefined, false))));
+    const a = asSide('runner', () => inDecision(view, 'runner', () => runLine(view, 'archives', inRunOptions(view, undefined))));
     expect(a.line).toEqual([{ kind: 'redirect', server: 'rd' }]);
-    expect(a.worth).toBeCloseTo(3.04, 2);
+    expect(a.worth).toBeCloseTo(2.63, 2);
     const pick = createAgent('runner', 'normal').chooseAction(structuredClone(s));
     expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'rd' } });
   });

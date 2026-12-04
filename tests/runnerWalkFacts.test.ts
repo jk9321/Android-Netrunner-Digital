@@ -220,7 +220,7 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
     for (const credits of [7, 8]) expect(honest(() => runLine(regolith(credits), 'remote1')).reaches, `$${credits}`).toBe(true);
     const six = regolith(6);
     const left = { ...six, runner: { ...six.runner, credits: 3, clicks: 3 } };
-    const purse = honest(() => serverValue(left, 'remote1', 0, undefined, false, { purse: { pool: 3, runOnly: 0, fund: 0, clicks: 3, keptRates: [] } }));
+    const purse = honest(() => serverValue(left, 'remote1', 0, undefined, { purse: { pool: 3, runOnly: 0, fund: 0, clicks: 3, keptRates: [] } }));
     expect(purse).toBeGreaterThan(4);
     expect(honest(() => serverValue(left, 'remote1'))).toBe(0);
   });
@@ -240,7 +240,7 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
     expect(Object.keys(golden).length).toBeGreaterThan(20);
     for (const [f, row] of Object.entries(golden)) {
       const s = JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8'));
-      for (const [id, v] of Object.entries(row)) expect(asSide('runner', () => serverValue(s, id, 0, undefined, true)), `${f} ${id}`).toBe(v);
+      for (const [id, v] of Object.entries(row)) expect(asSide('runner', () => serverValue(s, id, 0)), `${f} ${id}`).toBe(v);
     }
   });
 });
@@ -440,7 +440,7 @@ describe('R-C1 W2: Knickknack O\'Brian\'s run-begin trash is the run\'s line (on
     else {
       expect(pick).not.toEqual(run);
       const ctx = agent.runnerContext();
-      holdRunLine(f.before, f.server, ctx.memory, ctx.wary, ctx.walkLine);
+      holdRunLine(f.before, f.server, ctx.memory, ctx.walkLine);
     }
     const at = executeAction(structuredClone(f.before), run);
     const prompt = at.pendingPrompts[0] as { source?: { cardCode: string; step: string } } | undefined;

@@ -200,7 +200,6 @@ function c1Board(c: Ctx, agent: any, state: any, view: any, before: number, rows
   const vm = M['ai/valueModel.ts'];
   const syn = M['ai/synergy.ts'];
   const memory = agent.knownCards();
-  const wary = (agent.synergy ?? true) && syn.tuning.wary; // agent.synergy: gone after cleanup lane 1 (always on)
   const evalR = (s: any) => ev.evaluate(s, 'runner');
   const terms0 = ev.rc2Terms(view);
   const termDiff = (s: any) => {
@@ -270,7 +269,7 @@ function c1Board(c: Ctx, agent: any, state: any, view: any, before: number, rows
         if (sv && sv.ice.length === 0 && root.length === 1 && a.end?.kind === 'breach') {
           const card = root[0];
           const known = !M['core/engine/helpers.ts'].hiddenFromRunner(card) || memory.has(card.instanceId);
-          if (known && S.core.cardDef(card).type_code === 'agenda') rec.sure = { pts: S.core.cardDef(card).agenda_points, sv: r3(runs.serverValue(view, server, 0, memory, wary)), br: r3(p.breach) };
+          if (known && S.core.cardDef(card).type_code === 'agenda') rec.sure = { pts: S.core.cardDef(card).agenda_points, sv: r3(runs.serverValue(view, server, 0, memory)), br: r3(p.breach) };
         }
         scores[k] = { r1: row.score, a: Number.isFinite(row.score) ? a2 : row.score, b: Number.isFinite(row.score) && Number.isFinite(b2) ? b2 : row.score };
         if (!Number.isFinite(row.score)) rec.filtered = true;
@@ -295,7 +294,7 @@ function c1Board(c: Ctx, agent: any, state: any, view: any, before: number, rows
       const paid = state.runner.credits - after.runner.credits;
       const played = action.type === 'PLAY_OPERATION_OR_EVENT';
       const paidView = paid > 0 || played ? rai.paidBoard(view, after) : view;
-      const opts = { ...prompts.runEventOptions(code, state), memory, wary };
+      const opts = { ...prompts.runEventOptions(code, state), memory };
       // R-C2 Part 3 F5: a tree without the nudge adds nothing
       const extra = (agent.synergy ?? true) && syn.nudge ? syn.nudge(view, 'runner', action).bonus : 0;
       const draws = opts.successDraws ? opts.successDraws * vm.RATES.drawnCard : 0;

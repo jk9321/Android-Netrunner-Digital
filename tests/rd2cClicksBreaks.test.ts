@@ -20,7 +20,6 @@ import { runEventOptions, simulate } from "../src/ai/prompts";
 import { runRow } from "../src/ai/runner/read";
 import { runClick } from "../src/ai/runs";
 import { type PlannerAI, playout } from "../src/ai/turnPlanner";
-import { tuning } from "../src/ai/synergy";
 
 const t15 = (): GameState =>
   (
@@ -65,7 +64,7 @@ describe("R-D 2c c2: the run card's cost is on the board, once", () => {
         expect(pv.runner.clicks).toBe(clicks - 1);
         // the row is the walk on that board: the same as a plain Archives run breaching HQ asked there (no toll in either
         // root; R-D 2c-2: the redirect's node takes HQ's tolls, tests/rd2c2Redirect.test.ts)
-        const o = { memory: new Map<string, string>(), wary: tuning.wary };
+        const o = { memory: new Map<string, string>() };
         const r = runRow(pv, "archives", { ...runEventOptions(MAINTENANCE_ACCESS, s), ...o });
         const plain = runRow(pv, "archives", { ...o, breachAs: "hq" });
         expect(r).toEqual(plain);

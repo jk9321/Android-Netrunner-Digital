@@ -6,7 +6,7 @@ import { counterWorth } from './counterValues';
 import { PACE, placedCounterWorth } from './effectValues';
 import { turnsLeft } from './cardProfiles';
 import { NOTHING, RunOptions, RunnerMemory, accessAnswer, breachedServer, extraAccessWorth, runRestWorth, weakestIce } from './runs';
-import { keepBonus, tuning } from './synergy';
+import { keepBonus } from './synergy';
 import { corpPorts } from './corpPorts';
 import { iceWorth } from './iceValues';
 import { rezCost } from '../core/engine/cardEffects';
@@ -61,7 +61,7 @@ export function scoreOutcome(before: GameState, after: GameState, side: SideCode
   const begun = side === 'runner' && !!made && after.runsThisTurn.length > before.runsThisTurn.length && made.phase !== 'access' && !made.breached && !made.isSuccessful;
   // W2 bar 6: the cards the answer's board lost by chance are priced by the walk's damage mark (walkDamage, runRest's `lost`)
   const dmg = walking || begun ? walkDamage(before, after, arrivals ? arrivals.named : NONE) : undefined;
-  const walk = walking || begun ? runnerPorts.runRest(after, memory, tuning.wary, dmg!.lost) : undefined;
+  const walk = walking || begun ? runnerPorts.runRest(after, memory, dmg!.lost) : undefined;
   if (begun && walk! <= NOTHING) return -Infinity;
   const terms = walk === undefined ? after : dmg!.board;
   let score = walk === undefined ? evaluate(after, side) : begun ? evaluate({ ...terms, activeRun: null }, side) + walk : walkBoardTerms(terms) + walk;
@@ -76,7 +76,7 @@ export function scoreOutcome(before: GameState, after: GameState, side: SideCode
     // server, 7.3.1) no ice is left and its accesses are counted in full; a run marked breached or successful before its
     // access keeps 0.8 (the old in-run weight, as before untangle U1c: the fenced path that also read it is gone)
     const breaching = before.activeRun.phase === 'access';
-    score += (breaching ? 1 : 0.8) * runRestWorth(after, memory, tuning.wary);
+    score += (breaching ? 1 : 0.8) * runRestWorth(after, memory);
   }
   return score;
 }
@@ -586,7 +586,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   const servers = side === 'runner' ? serverOptions(state, prompt) : null;
   if (servers && prompt.kind === 'effect_choice') {
     const board = state.activeRun ? state : { ...state, runner: { ...state.runner, clicks: state.runner.clicks + 1 } };
-    const best = runnerPorts.bestServer(board, servers, { ...runEventOptions(prompt.source.cardCode, state), memory, wary: tuning.wary });
+    const best = runnerPorts.bestServer(board, servers, { ...runEventOptions(prompt.source.cardCode, state), memory });
     return { ...base, choice: { kind: 'effect_choice', optionId: best.server ?? servers[0] } };
   }
 
@@ -596,7 +596,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   const breached = state.activeRun ? breachedServer(state.activeRun) : undefined;
   const drone = access && access.server === breached && 'source' in prompt ? findCardAnywhere(state, prompt.source.instanceId) : undefined;
   if (access && drone && breached && prompt.kind === 'effect_choice' && ['use', 'no'].every(id => prompt.options.some(o => o.id === id))) {
-    return { ...base, choice: { kind: 'effect_choice', optionId: extraAccessWorth(state, breached, memory, tuning.wary) > counterWorth(state, drone, access.counter) ? 'use' : 'no' } };
+    return { ...base, choice: { kind: 'effect_choice', optionId: extraAccessWorth(state, breached, memory) > counterWorth(state, drone, access.counter) ? 'use' : 'no' } };
   }
   // The Runner's per-card answers (B3 commit 1): each Runner card's entry (src/ai/cards, `promptAnswer`), read here in the
   // chain's order; an entry with no answer leaves the prompt to the rest of the chain. Untangle U1c commit 2: the five
@@ -692,7 +692,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // R-D 2a commit 2 (R-188, R-153): the Runner's trash at an access (no alternatives) and its additional cost to steal are
   // answered by the owners the walk prices them with (runs.ts accessAnswer), on the access board's purse, not the margin
   if (side === 'runner') {
-    const access = accessAnswer(state, s => runnerPorts.accessPurse(s), memory, tuning.wary);
+    const access = accessAnswer(state, s => runnerPorts.accessPurse(s), memory);
     if (access) return { ...base, choice: access };
   }
 

@@ -79,7 +79,7 @@ describe('R-D 2d-2: deal 1011 T10, the Runner spends Leech\'s counter (R-232 pin
 
   it('the line\'s break step lowers once, and the Runner AI uses Leech, breaks without a boost and keeps 2 credits', () => {
     const s0 = board1011();
-    const a = runner(s0, () => runLine(s0, 'rd', inRunOptions(s0, undefined, false)));
+    const a = runner(s0, () => runLine(s0, 'rd', inRunOptions(s0, undefined)));
     expect(a.refused).toBeFalsy();
     expect(a.line[0]).toMatchObject({ kind: 'break', broken: [0, 1], lowers: 1 });
     const agent = createAgent('runner', 'normal');
@@ -94,7 +94,7 @@ describe('R-D 2d-2: deal 1011 T10, the Runner spends Leech\'s counter (R-232 pin
     expect([s.runner.credits, counters(leechOf(s), 'virus')]).toEqual([2, 0]);
     // The re-asked line after the use names no lowering left (red team M1: the walk is asked again at every decision)
     const after = executeAction(s0, getLegalActions(s0, 'runner').find(x => x.type === 'USE_ABILITY' && x.cardInstanceId === leechOf(s0).instanceId)!);
-    const b = runner(after, () => runLine(after, 'rd', inRunOptions(after, undefined, false)));
+    const b = runner(after, () => runLine(after, 'rd', inRunOptions(after, undefined)));
     expect(b.line[0]).toMatchObject({ kind: 'break', broken: [0, 1] });
     expect((b.line[0] as { lowers?: number }).lowers ?? 0).toBe(0);
   });

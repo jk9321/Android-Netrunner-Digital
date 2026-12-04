@@ -20,7 +20,6 @@ import { modelRezParts } from '../src/ai/rezModel';
 import { accessFires, serverValue, type RunnerMemory } from '../src/ai/runs';
 import { serverStoppers } from '../src/ai/walk/stoppers';
 import { taoSwap } from '../src/ai/cards/systemGateway';
-import { tuning } from '../src/ai/synergy';
 import { asSide } from '../src/ai/pricing';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
@@ -229,7 +228,7 @@ describe("Tāo Salonga's swap reads each server's worth from the walk (red team 
     s.corp.servers.hq.root.push(a);
     installIceForTest(s, PALISADE, 'hq', true);
     installIceForTest(s, TITHE, 'archives', true);
-    expect(asSide('runner', () => serverValue(structuredClone(s), 'hq', 0, undefined, tuning.wary))).toBeLessThan(0);
+    expect(asSide('runner', () => serverValue(structuredClone(s), 'hq', 0))).toBeLessThan(0);
     expect(asSide('runner', () => taoSwap(structuredClone(s)))).toEqual([]);
   });
 });

@@ -8,7 +8,6 @@ import { iceStop } from './iceValues';
 import { certainWin, runLoss, stealPrice } from './corp/pools';
 import { stealWins } from './valueModel';
 import { runnerPorts, type RezLine } from './runnerPorts';
-import { tuning } from './synergy';
 import { asSide } from './pricing';
 import { CARDS } from './cards';
 import { memo } from './valueModel';
@@ -267,7 +266,7 @@ function settled(s: GameState | undefined): GameState | undefined {
 function branch(B: GameState, server: string): { value: number; end: string; line?: LineStep[]; rig?: string[]; stopper?: boolean } | undefined {
   // The run ended as the rez or the pass resolved: the board as it stands
   if (!B.activeRun || B.activeRun.server !== server) return { value: evaluate(ended(B), 'corp'), end: 'out' };
-  const l: RezLine = runnerPorts.rezLine(B, tuning.wary);
+  const l: RezLine = runnerPorts.rezLine(B);
   if (l.refused === 'past') return { value: gotIn(B, B.runner.credits), end: 'breach' };
   if (l.refused !== undefined) return undefined;
   if (l.kept > 0) tally('kept');

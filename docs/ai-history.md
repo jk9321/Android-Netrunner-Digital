@@ -121,3 +121,9 @@ unless it is early or the Runner is short of credits or cards.
 Deleted 2026-12-03 (cleanup lane 1 group 2): off in all play. Its codeHealth reason: Runner-view consistency (runs.ts remoteAgendaOdds in corpBoardValue); -0.6 ± 0.7 alone (run 42403914400); carried broke +1.3 ± 1.0 alone and the set's +4.0 ± 2.0 (run 42463624862); +7% time; on when a human hole needs it. Removed with it: evaluate corpBoardValue's remoteAgendaOdds branch, remoteAgendaOdds' hiddenCardOdds branch, unseenSteal's `guess`. Was: `oneAgendaGuess: false,`
 
 Code audit cleanup item 9: the Runner's board score and run choice guess a facedown card the same way (runs.ts remoteAgendaOdds, evaluate corpBoardValue).
+
+## tuning.wary
+
+Folded 2026-12-04 (cleanup lane 1 group 2, F159): every Runner prices traps deck-aware (runs.ts centralTraps' unseen share always on). The `wary` parameter and RunOptions.wary are gone, with the `wary = false` defaults of serverValue, serverValueWin, accessAnswer and extraAccessWorth, so no caller can stay not-wary. Was: `wary: true,`
+
+Runner: trap caution from the traps the Corp has shown.

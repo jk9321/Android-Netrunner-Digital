@@ -16,8 +16,6 @@ import { THEMES, Theme, cardSynergy } from './synergyTags';
 
 /** Weights, tuned with AI-vs-AI batches (scripts/ai-match.sh, archived 2026-12-03; today scripts/corp-losses.ts). */
 export const tuning = {
-  /** Runner: trap caution from the traps the Corp has shown. */
-  wary: true,
   /** Planning terms (round 2): each can be switched off for batches. */
   plan: {
     /*

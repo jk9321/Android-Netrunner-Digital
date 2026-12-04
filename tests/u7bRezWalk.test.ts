@@ -85,7 +85,7 @@ describe('untangle U7b: the rez model reads the walk', () => {
   it('the line is the same on the masked view', () => {
     const { state } = pin('pin3-tithe-1041-t7');
     const line = (s: GameState) => {
-      const l = runnerPorts.rezLine(s, true);
+      const l = runnerPorts.rezLine(s);
       return l.refused !== undefined ? l.refused : JSON.stringify({ line: l.line, kind: l.end.kind });
     };
     expect(line(guessRunnerView(state, 0))).toBe(line(state));

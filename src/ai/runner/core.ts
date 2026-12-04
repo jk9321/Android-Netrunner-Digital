@@ -48,8 +48,6 @@ export interface RunnerContext {
   memory: RunnerMemory;
   /** The line the walk last gave in a run (runner/inRun.ts LineHolder), the agent's own: reader 3's step at a prompt. */
   walkLine?: LineHolder;
-  /** The deck-aware trap weighting the run decisions read (runs.ts RunOptions.wary): reader 2's (R-C1 W2). */
-  wary: boolean;
   /** Brings `memory` up to date with what the engine marks (runnerAI.ts remember; the Hard Runner's observe). */
   remember(state: GameState): void;
   /** Hard only: the base Runner's whole decision, for a prompt, a run under way and the Corp's turn-start step. */
@@ -78,11 +76,11 @@ function decide(state: GameState, ctx: RunnerContext): GameAction {
   ctx.remember(state);
   // R-C1 W2 reader 3: a prompt in a run, the walk's step for it (runner/inRun.ts), else the prompt's answer (prompts.ts,
   // which prices each answer's board by the walk there, S4a)
-  if (activePrompt(state)) return walkPromptStep(state, ctx.memory, ctx.wary, ctx.walkLine) ?? ctx.prompt(state);
+  if (activePrompt(state)) return walkPromptStep(state, ctx.memory, ctx.walkLine) ?? ctx.prompt(state);
   const legal = getLegalActions(state, 'runner');
   // R-C1 W2 reader 2: the walk's next step (runner/inRun.ts), else, where the walk refuses or has no step, today's
   // in-run path (runner/run.ts runAction: both Runners' fallback since untangle U1c, tracker F142)
-  if (state.activeRun) return walkRunAction(state, legal, ctx.memory, ctx.wary, ctx.walkLine) ?? runAction(state, legal) ?? legal[0];
+  if (state.activeRun) return walkRunAction(state, legal, ctx.memory, ctx.walkLine) ?? runAction(state, legal) ?? legal[0];
   const full = ctx.counted(state, legal);
   if (full) {
     if (ctx.noteCounted) ctx.note(full);
@@ -95,7 +93,7 @@ function decide(state: GameState, ctx: RunnerContext): GameAction {
   };
   if (pick.note) ctx.note(pick.action);
   // The run picked: its line held for a prompt before its first decision (runner/inRun.ts holdRunLine)
-  if (pick.action.type === 'INITIATE_RUN') holdRunLine(state, pick.action.targetServerId, ctx.memory, ctx.wary, ctx.walkLine);
+  if (pick.action.type === 'INITIATE_RUN') holdRunLine(state, pick.action.targetServerId, ctx.memory, ctx.walkLine);
   return pick.action;
 }
 

@@ -127,7 +127,7 @@ const CARD_COMPARISONS: Record<string, string> = {
     'hostedTrojans: generic, the code its caller passes (counterValues.ts hostShare since B3b: the first copy of an idle trojan on a host)',
   "runnerAI.ts: if (cardCode === WINDOW_OF_OPPORTUNITY && plan().bypass && prompt?.side === 'runner' && !state.activeRun) {":
     'Window of Opportunity (class P): its install simulated, then its run priced on the result; R-B: one door for a card that installs and runs',
-  "runnerAI.ts: const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory, wary: tuning.wary };":
+  "runnerAI.ts: const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory };":
     'Window of Opportunity (class P): the same procedure reads its run entry by its code; R-B',
   'runnerAI.ts: const full = state.runner.rig.programs.find(p => p.cardCode === READ_WRITE_SHARE && (p.hostedCards?.length ?? 0) >= 4);':
     "Read-Write Share (class P): the full-share rule, R-B decision 1's counted-question slot",
@@ -607,8 +607,8 @@ describe('AI code health (audit guards)', () => {
     const core = aiText('runner/core.ts');
     const body = core.slice(core.indexOf('export interface RunnerContext {'), core.indexOf('\n}\n', core.indexOf('export interface RunnerContext {')));
     const keys = [...body.matchAll(/^ {2}(\w+)\??[(:]/gm)].map(m => m[1]);
-    // R-C1 W2 commit 2: the walk readers' two (runner/inRun.ts: the Runner's wary reading, the last line asked in a run)
-    expect(keys).toEqual(['view', 'memory', 'walkLine', 'wary', 'remember', 'base', 'prompt', 'counted', 'noteCounted', 'rank', 'lookahead', 'offTurnRank', 'note']);
+    // R-C1 W2 commit 2: the walk readers' one left (runner/inRun.ts: the last line asked in a run; `wary` folded, cleanup lane 1)
+    expect(keys).toEqual(['view', 'memory', 'walkLine', 'remember', 'base', 'prompt', 'counted', 'noteCounted', 'rank', 'lookahead', 'offTurnRank', 'note']);
     const UNREAD: Record<string, string> = {
       view: "read by B3's prompt answer; until then the handle of table (a) in tests/runnerCore.test.ts",
       // (debug, unread since R-C2 Part 3 F5 deleted the nudge log, was deleted with search.ts's setting in cleanup lane 1)

@@ -54,7 +54,7 @@ const deep = (v: number) => (note('deep'), v); // a value the run term takes pas
  * Beatriz's and Eru's R&D; 'none', no breach). The run's own credits (`bonusCredits`) are the engine's already (the walk's
  * fund, walkView.ts; runBudget), never the entry's again (R2-4).
  */
-export function inRunOptions(state: GameState, memory: RunnerMemory | undefined, wary: boolean): RunOptions {
+export function inRunOptions(state: GameState, memory: RunnerMemory | undefined): RunOptions {
   const run = state.activeRun!;
   // R-211 (R-D 2c-2): a card's redirect is a run fact too (Baker's ability run: its runEffects source)
   const source = run.eventCode ?? run.runEffects.find(e => CARDS[e.cardCode]?.run || CARDS[e.cardCode]?.runFacts?.redirect)?.cardCode ?? '';
@@ -66,7 +66,6 @@ export function inRunOptions(state: GameState, memory: RunnerMemory | undefined,
     ...(instead && instead !== 'none' ? { breachAs: instead } : {}),
     ...(instead === 'none' ? { noBreach: true } : {}),
     memory,
-    wary,
   };
 }
 
@@ -81,11 +80,11 @@ export interface LineHolder {
 const runKey = (state: GameState) => `${state.turnNumber}|${state.runsThisTurn.length}|${state.activeRun?.server}`;
 
 /** Reader 2: the walk's next action in the run under way (no prompt open), or undefined where the walk refuses or has no step (runAction answers: F142). */
-export function walkRunAction(state: GameState, legal: GameAction[], memory: RunnerMemory | undefined, wary: boolean, holder?: LineHolder): GameAction | undefined {
+export function walkRunAction(state: GameState, legal: GameAction[], memory: RunnerMemory | undefined, holder?: LineHolder): GameAction | undefined {
   const run = state.activeRun;
   if (!run || activePrompt(state)) return undefined;
   note('asked');
-  const a = runLine(state, run.server, inRunOptions(state, memory, wary));
+  const a = runLine(state, run.server, inRunOptions(state, memory));
   // R-C1 CP2 O (B1, S7): no toll at the server's approach, nothing left to choose: continue (6.9.4e-g, past 6.9.4c's jack-out)
   const go = a.refused === 'past' && run.phase === 'approach_server' ? translate(state, legal, { line: [], rig: [], plans: {} })?.action : undefined;
   if (a.refused) {
@@ -105,9 +104,9 @@ export function walkRunAction(state: GameState, legal: GameAction[], memory: Run
  * O'Brian's run-begin trash), is answered by reader 3 from this line's step, not by a second price (the card's own answer).
  * Asked as the in-run readers ask (the run under way's riders come with the run), keyed as the run will be.
  */
-export function holdRunLine(state: GameState, server: string, memory: RunnerMemory | undefined, wary: boolean, holder?: LineHolder): void {
+export function holdRunLine(state: GameState, server: string, memory: RunnerMemory | undefined, holder?: LineHolder): void {
   if (!holder) return;
-  const a = runLine(state, server, { memory, wary });
+  const a = runLine(state, server, { memory });
   if (a.refused) return;
   holder.last = { key: `${state.turnNumber}|${state.runsThisTurn.length + 1}|${server}`, at: { line: a.line, rig: a.rig, plans: a.plans } };
 }
@@ -117,7 +116,7 @@ export function holdRunLine(state: GameState, server: string, memory: RunnerMemo
  * from the walk asked here (an approach toll at the server) or the line last asked in this run; undefined when the line
  * has no step for it (prompts.ts then prices each answer's board, S4a).
  */
-export function walkPromptStep(state: GameState, memory: RunnerMemory | undefined, wary: boolean, holder?: LineHolder): GameAction | undefined {
+export function walkPromptStep(state: GameState, memory: RunnerMemory | undefined, holder?: LineHolder): GameAction | undefined {
   const run = state.activeRun;
   const prompt = activePrompt(state);
   if (!run || !prompt || prompt.side !== 'runner' || run.breached || run.isSuccessful || run.phase === 'access') return undefined;
@@ -130,7 +129,7 @@ export function walkPromptStep(state: GameState, memory: RunnerMemory | undefine
   const begin = !!beginCard(state);
   let at: LineAt | undefined = begin ? last?.at : undefined;
   if (!at) {
-    const a = runLine(state, run.server, inRunOptions(state, memory, wary));
+    const a = runLine(state, run.server, inRunOptions(state, memory));
     at = !a.refused ? { line: a.line, rig: a.rig, plans: a.plans } : last?.at;
     if (begin && !a.refused && holder) holder.last = last = { key, at: at! };
   }
@@ -144,25 +143,25 @@ export function walkPromptStep(state: GameState, memory: RunnerMemory | undefine
 }
 
 /** Reader 3's run term from `state` (the board an answer leaves). */
-export function runRest(state: GameState, memory: RunnerMemory | undefined, wary: boolean, lost = 0): number {
-  return rest(state, memory, wary, 0, lost);
+export function runRest(state: GameState, memory: RunnerMemory | undefined, lost = 0): number {
+  return rest(state, memory, 0, lost);
 }
 
 /**
  * `lost` (W2 bar 6): the grip cards lost by chance on the way to `state` (prompts.ts walkDamage), priced once by the
  * walk's damage mark: inside the line's end board where a line is asked (its clicks left to draw back), else on `state`.
  */
-function rest(state: GameState, memory: RunnerMemory | undefined, wary: boolean, depth: number, lost: number): number {
+function rest(state: GameState, memory: RunnerMemory | undefined, depth: number, lost: number): number {
   const run = state.activeRun;
   if (state.winner) return 0;
   const mark = () => damageMark(state, 0, state.runner.clicks, lost);
   if (!run || run.isJackedOut) return -mark();
   // The breach begun, or no ice left before it: the breach's term (no ice ahead, so no share of it is unsure)
-  if (run.phase === 'access' || run.breached || run.isSuccessful) return runRestWorth(state, memory, wary) - mark();
+  if (run.phase === 'access' || run.breached || run.isSuccessful) return runRestWorth(state, memory) - mark();
   // R-149 (R-C2 Part 1a, the old 0.8 gone): the walk's own refusal values, `past` (the breach's term) and `over` (nothing)
-  const past = () => runRestWorth(state, memory, wary) - mark();
+  const past = () => runRestWorth(state, memory) - mark();
   const over = () => -mark();
-  const a = runLine(state, run.server, inRunOptions(state, memory, wary), { line: false, lost });
+  const a = runLine(state, run.server, inRunOptions(state, memory), { line: false, lost });
   // Every way fails (runLine's -Infinity): the run gains nothing (`over`), never -Infinity here
   if (!a.refused) return Number.isFinite(a.worth) ? a.worth : deep(over());
   if (a.refused === 'past') return past();
@@ -178,7 +177,7 @@ function rest(state: GameState, memory: RunnerMemory | undefined, wary: boolean,
     const next = simulate(state, x);
     if (!next) continue;
     const step = walkStepTerms(state, next);
-    const v = step.terms + rest(next, memory, wary, depth + 1, lost + step.lost);
+    const v = step.terms + rest(next, memory, depth + 1, lost + step.lost);
     if (best === undefined || (prompt.side === 'runner' ? v > best : v < best)) best = v;
   }
   return best ?? deep(past());
@@ -192,12 +191,12 @@ function rest(state: GameState, memory: RunnerMemory | undefined, wary: boolean,
  * credits the walk keeps back for unknown unrezzed ice ahead (outsidePrice, D4), the Runner's still where that ice stays
  * unrezzed. Never read by a Runner's own decision.
  */
-export function rezLine(state: GameState, wary: boolean): RezLine {
+export function rezLine(state: GameState): RezLine {
   const run = state.activeRun;
   if (!run) return { refused: 'over' };
   return asSide('runner', (): RezLine => {
     // R-D 2e (co-read E1): without the Corp's run stoppers, so the rez model's line is the one before 2e (RunOptions.noStoppers)
-    const options = { ...inRunOptions(state, undefined, wary), noStoppers: true };
+    const options = { ...inRunOptions(state, undefined), noStoppers: true };
     const a = runLine(state, run.server, options);
     if (a.refused || !a.end) return { refused: a.refused ?? 'noEnd' };
     const q = gatherRun(state, run.server, options);

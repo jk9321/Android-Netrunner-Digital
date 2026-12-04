@@ -34,7 +34,7 @@ function bare(credits: number, clicks = 3): GameState {
   s.runner.clicks = clicks;
   return s;
 }
-const value = (s: GameState, server: string, purse: BreachPurse) => inDecision(s, 'runner', () => serverValue(s, server, 0, undefined, false, { purse }));
+const value = (s: GameState, server: string, purse: BreachPurse) => inDecision(s, 'runner', () => serverValue(s, server, 0, undefined, { purse }));
 /** `s` with only the root cards of `server` that `keep` names (the same instances). */
 const onlyRoot = (s: GameState, server: string, keep: (code: string) => boolean): GameState => ({
   ...s,

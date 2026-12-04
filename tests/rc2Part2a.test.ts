@@ -19,7 +19,6 @@ import { inDecision } from "../src/ai/handValues";
 import { runEventOptions, simulate } from "../src/ai/prompts";
 import { bestLine, rankRunRows, runRow } from "../src/ai/runner/read";
 import { runClick } from "../src/ai/runs";
-import { tuning } from "../src/ai/synergy";
 
 type Rows = { action: GameAction; score: number }[];
 /** A planner-off Runner (it ranks on the state handed in), its private row pricing reachable for the known answers. */
@@ -52,7 +51,6 @@ const t15 = (): GameState =>
   )["0"];
 const opts = (ai: Pick<HeuristicRunnerAI, "knownCards">) => ({
   memory: ai.knownCards(),
-  wary: tuning.wary,
 });
 /** An agenda from R&D moved faceup into Archives (an Archives run worth a steal, so W2's filter keeps it). */
 const agendaInArchives = (s: GameState) => {
@@ -158,7 +156,6 @@ describe("R-C2 Part 2a: a run row on the board's scale", () => {
       const rb = runRow(pv, "archives", {
         ...runEventOptions("35016", s),
         memory: bare.knownCards(),
-        wary: false,
       });
       const row = (bare.rankMainActions(s) as Rows).find(
         (x) =>
