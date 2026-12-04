@@ -205,12 +205,22 @@ function oldBreakerStrength(state: GameState, breaker: CardInstance): number {
   return base + hosted + (run?.encounter?.boosts[breaker.instanceId] ?? 0) + (run?.runBoosts?.[breaker.instanceId] ?? 0);
 }
 
+/** Labels of cards that came after the replaced code (Parhelion): their rows are new, the old regexes never priced them. */
+const NEWER_LABELS = new Set([
+  'The Runner loses 1 [credit] for each rezzed piece of harmonic ice.',
+  'End the run unless the Runner spends [click].',
+  'You may draw 1 or 2 cards.',
+  'You may draw 2 cards.',
+  'Gain 1 [credit]. The Runner loses 1 [credit].',
+  'The Runner trashes 1 of their installed cards.',
+]);
+
 describe('planner speed 3+4: same values as the code replaced', () => {
   const states = randomStates(12, 220);
   const labels = [...new Set(ALL_CARDS.flatMap(card => {
     const script = getCardScript(card.code);
     return [...(script?.ice?.subroutines ?? []), ...(script?.grantedSubroutines ?? []).flat()].map(sub => sub.label);
-  }))];
+  }))].filter(label => !NEWER_LABELS.has(label));
   // The board parts the prices read, varied: tags, grip size, credits, an empty rig
   const variants = (s: GameState): GameState[] => [
     s,
