@@ -432,9 +432,11 @@ export const LIBERATION: Record<string, CardAI> = {
     corpTurnDamage: 1,
     synergy: { gives: { damage: 1 }, when: ['threat'] },
     value: { keep: 1, upgrade: [1, 1] },
-    // A trap: pay 2 on access for meat damage
+    // A trap: pay 2 on access for meat damage. Her worth is that threat on a later access, read at the grip the Runner
+    // comes back with (its hand size: it draws first); the damage of an access under way, a flatline included, is the
+    // access's own price (runs.ts trapCost, effectValues.ts accessHit). At a hand size of 1 the flatline threat is real
     corp: state => {
-      const value = Math.max(0.3, 0.5 * (damageWorth(state, 2) - 2));
+      const value = Math.max(0.3, 0.5 * (damageWorth(state, 2, false, state.runner.handSizeLimit ?? 5) - 2));
       return { keep: value, upgrade: [value, value] };
     },
   },
@@ -602,8 +604,9 @@ export const LIBERATION: Record<string, CardAI> = {
   '34083': {
     synergy: { wants: { hq: 1, rd: 1 } },
     value: { rig: 1 },
-    // After three big central runs, the Corp shuffles back (or loses) cards from Archives
-    runner: (state, code) => 3 * counterWorthOf(state, code, 'power') * 0.5,
+    // After three big central runs the Corp loses 10 credits: the counters still to come, at half (the ones it holds are
+    // countersWorth's on the board, R-143; R-186)
+    runner: (state, code, card) => Math.max(0, 3 - (card?.tokens.power ?? 0)) * counterWorthOf(state, code, 'power') * 0.5,
     counters: { power: () => 0.8 }, // A third of a disruption
   },
   // Juli Moreira Lee

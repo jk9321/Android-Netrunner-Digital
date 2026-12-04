@@ -63,7 +63,9 @@ export function RunnerBoard({
         mirrored={mirrored}
         aside={
           <>
-            <CardView card={runner.identity} size="fit" notInstalled onInspect={onInspectCard} />
+            <div data-testid="runner-identity" className="shrink-0">
+              <CardView card={runner.identity} size="fit" notInstalled onInspect={onInspectCard} />
+            </div>
             <div className="flex items-start gap-1.5">
               <Pile
                 label="Stack"

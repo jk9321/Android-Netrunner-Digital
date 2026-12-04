@@ -14,7 +14,7 @@ import { useLiveGameState } from '../liveValues';
 import { AgendaDiamondIcon, Credits } from './CreditIcon';
 import { serverRunPreview } from '../encounterPlan';
 import { useAnimationsEnabled } from '../animations';
-import { useRunRedirect } from '../tableFx';
+import { useRunEnded, useRunRedirect } from '../tableFx';
 
 /** Card-flip icon representing rezzing (flipping a Corp card faceup). */
 export function RezIcon({ className = 'w-[1.1em] h-[1.1em] shrink-0' }: { className?: string }) {
@@ -147,7 +147,9 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
   const gameState = useLiveGameState();
   const animationsOn = useAnimationsEnabled();
   const redirect = useRunRedirect();
+  const runEnded = useRunEnded();
   const isRedirectTarget = redirect?.toServer === server.id;
+  const isRunEndTarget = !run && runEnded?.serverId === server.id;
   const renderRezCost = (c: CardInstance) => {
     const printed = cardDef(c).cost || 0;
     const live = gameState ? rezCostOf(gameState, c) : printed;
@@ -173,6 +175,7 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
       : undefined;
   const iceLabel = run ? ICE_PHASE_LABEL[run.phase] : undefined;
   const atRoot = run !== null && (run.phase === 'approach_server' || run.phase === 'access');
+  const isBreaching = run !== null && run.phase === 'access';
   // Visual top-to-bottom ice order: outermost always faces the Runner across the center line
   const orderedIce = mirrored ? [...server.ice].reverse() : server.ice;
 
@@ -215,7 +218,7 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
     <div
       className={`relative flex gap-1 flex-nowrap justify-center items-start w-full rounded-[2px] transition-colors ${
         atRoot ? 'bg-pink-500/10 ring-1 ring-cyber-neonPink/60' : ''
-      }`}
+      } ${isBreaching ? 'fx-breach-wave' : ''}`}
     >
       {atRoot && <RunnerTraceIndicator animated={animationsOn} />}
       {anchor &&
@@ -386,6 +389,18 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
           data-testid="runner-trace-rail"
           aria-hidden="true"
           className="pointer-events-none absolute left-[2px] top-1.5 bottom-1.5 w-[2px] rounded-full bg-pink-500/25"
+        />
+      )}
+      {/* Jack-out retract or ETR sever fade on the left rail when a run ends */}
+      {isRunEndTarget && runEnded && (
+        <div
+          key={runEnded.id}
+          data-testid="runner-trace-end"
+          data-run-end-kind={runEnded.kind}
+          aria-hidden="true"
+          className={`pointer-events-none absolute left-[2px] top-2 bottom-2 w-[3px] rounded-full ${
+            runEnded.kind === 'etr' ? 'fx-trace-sever bg-rose-400' : 'fx-trace-retract bg-pink-400'
+          }`}
         />
       )}
       {isRedirectTarget && redirect && (
