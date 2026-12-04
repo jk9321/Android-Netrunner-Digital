@@ -137,7 +137,11 @@ function standing(state: GameState, server: string): Entry | Refusal {
   if (open && open.side === 'corp') return 'prompt';
   if (open && gathering.subroutineChoice(state)) return 'midResolution';
   const tolls = gathering.serverTolls(state, server, true).length > 0;
-  const atServer = run.phase === 'approach_server' && !run.breached && !run.isSuccessful && tolls;
+  // R-207: before the approach (6.9.4e: the server not yet approached, no prompt open) the walk is asked from the server
+  // with no toll left too: the rest of the run is its (Baker's choice at 6.9.4g, the 6.9.4e stoppers, the breach)
+  const before = approachAhead(state);
+  if (before && !tolls) walkApproachAsks.n++;
+  const atServer = run.phase === 'approach_server' && !run.breached && !run.isSuccessful && (tolls || before);
   if (open && !atServer) return 'prompt';
   if (run.breached || run.isSuccessful || run.phase === 'access' || (run.phase === 'approach_server' && !atServer)) return 'past';
   const sv = state.corp.servers[server];
@@ -159,6 +163,19 @@ function standing(state: GameState, server: string): Entry | Refusal {
   }
   const from = run.icePosition ?? sv.ice.length - 1;
   return { kind: 'ice', pos: from };
+}
+
+/** R-207's reach count (measurement only, the lockstep reads it): the asks at 6.9.4e with no toll left, walked since R-207. */
+export const walkApproachAsks = { n: 0 };
+
+/**
+ * R-207: the run under way is at 6.9.4e, its server not yet approached (6.9.4g ahead), with no prompt open; `noToll`:
+ * and no toll left at its server (where reader 2 has nothing to choose).
+ */
+export function approachAhead(state: GameState, noToll = false): boolean {
+  const run = state.activeRun;
+  if (!run || run.phase !== 'approach_server' || run.serverApproached || run.breached || run.isSuccessful || activePrompt(state)) return false;
+  return !noToll || !gathering.serverTolls(state, run.server, true).length;
 }
 
 /**
