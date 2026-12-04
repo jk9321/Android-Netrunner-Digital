@@ -22,7 +22,9 @@ import { deckGameSetup } from '../src/data/decks';
 import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { corpBoardValue, corpCardValue, evaluate, handAndClicks, sideStrength } from '../src/ai/evaluate';
 import { iceWorth } from '../src/ai/iceValues';
-import { sideCreditValue, pointValue, KNOBS } from '../src/ai/valueModel';
+import { sideCreditValue, pointValue } from '../src/ai/valueModel';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 import { turnSeed } from '../src/ai/threatModel';
 import { inReply } from '../src/ai/diagnostics';
 import { GameRunner } from '../src/ai/playout';
@@ -85,7 +87,7 @@ function parts(s: GameState): Parts {
     const corpSide = sideStrength(s, 'corp', 'corp');
     const credits = sideCreditValue(s, 'corp', 'corp');
     const hand = handAndClicks(s, 'corp', 'corp');
-    const points = pointValue(s.corp.score, KNOBS.corpPoints);
+    const points = pointValue(s.corp.score, P(K.corpPoints));
     const runner = sideStrength(s, 'runner', 'corp');
     return {
       total: evaluate(s, 'corp'), credits, handClicks: hand, points, ice, assetsUpgrades: roots, agendasEtc: board - ice - roots,

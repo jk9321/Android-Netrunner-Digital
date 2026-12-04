@@ -4,9 +4,11 @@ import { turnKey } from '../core/engine/helpers';
 import { corpCardValue, tagsWorth } from './evaluate';
 import { damageWorth } from './effectValues';
 import { runStealthCredits, trashedCardCost } from './runs';
-import { CLICK, cardRate, pointGain, progress } from './valueModel';
+import { cardRate, pointGain, progress } from './valueModel';
 import { CARDS } from './cards';
 import { pricing, withPricing } from './pricing';
+import { P } from './pricing';
+import { K } from './params';
 
 /**
  * Card plans (Jeff's rule): cards that pay off only
@@ -56,11 +58,11 @@ export const isTagger = (card: CardInstance): boolean => {
 };
 const ranLastTurn = (state: GameState) => state.runnerLastTurnRuns.some(r => r.successful);
 const installedCorp = (state: GameState) => Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]);
-const net = (_state: GameState, card: CardInstance, worth: number) => worth - (cardDef(card).cost ?? 0) - CLICK;
+const net = (_state: GameState, card: CardInstance, worth: number) => worth - (cardDef(card).cost ?? 0) - P(K.click);
 /** A tag use's effect (CardAI tagUse, F119) with the Runner's tags, at least the 1 its play needs (the payoff once ready). */
 const tagUseEffect = (state: GameState, card: CardInstance) => CARDS[card.cardCode]?.tagUse?.does(state, Math.max(1, state.runner.tags)) ?? {};
-/** A tag punisher is ready when the Runner is tagged, half ready with a tagger in HQ, else a long shot. */
-export const tagReady = (state: GameState) => (tagged(state) ? 1 : state.corp.hq.some(isTagger) ? 0.5 : 0.2);
+/** A tag punisher is ready when the Runner is tagged, half ready with a tagger in HQ (tagReadyInHand), else a long shot (tagReadyNone). */
+export const tagReady = (state: GameState) => (tagged(state) ? 1 : state.corp.hq.some(isTagger) ? P(K.tagReadyInHand) : P(K.tagReadyNone));
 
 export const CARD_PLANS: Record<string, CardPlan> = {
   // ---- Corp ----
@@ -122,7 +124,7 @@ export const CARD_PLANS: Record<string, CardPlan> = {
   '35025': {
     side: 'runner',
     hand: {
-      payoff: (state, card) => net(state, card, Math.min(3, installable(state, card)) * (1 + CLICK)),
+      payoff: (state, card) => net(state, card, Math.min(3, installable(state, card)) * (1 + P(K.click))),
       ready: (state, card) => Math.min(1, installable(state, card) / 2),
     },
   },
@@ -135,7 +137,7 @@ export const CARD_PLANS: Record<string, CardPlan> = {
   '35004': {
     side: 'runner',
     hand: {
-      payoff: (state, card) => net(state, card, CLICK + 2),
+      payoff: (state, card) => net(state, card, P(K.click) + 2),
       ready: state => (state.runner.heap.some(c => cardDef(c).type_code === 'program') ? 1 : 0),
     },
   },

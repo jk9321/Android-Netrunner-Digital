@@ -1,7 +1,9 @@
 import { CardInstance, GameState, getCardDefinition } from '../core';
-import { RATES, cardRate, logValue, payoutClick, progress } from './valueModel';
+import { cardRate, logValue, payoutClick, progress } from './valueModel';
 import { CARD_PROFILES } from './cards';
 import { PAYOUT_RISK } from './payoutRisk';
+import { P } from './pricing';
+import { K } from './params';
 
 /**
  * Money cards (docs/ai-value-model-plan.md) described
@@ -31,9 +33,6 @@ export interface CardProfile {
 /** By card code: built from the per-set card files (src/ai/cards/). */
 export { CARD_PROFILES } from './cards';
 
-/** How much a payout is worth per turn it waits. */
-const WAIT = PAYOUT_RISK.wait;
-
 
 /**
  * Worth kept per turn a payout of this card waits. `left`: the card as the other side would leave it (the Runner pricing
@@ -41,10 +40,10 @@ const WAIT = PAYOUT_RISK.wait;
  * the choice being priced.
  */
 export function payoutWait(state: GameState, profile: CardProfile, owner: 'corp' | 'runner', iced = false, left = false): number {
-  const time = profile.every === 'click' ? PAYOUT_RISK.clickWait : 1;
+  const time = profile.every === 'click' ? P(K.payoutClickWait) : 1;
   if (left) return time;
   // A Runner card: the untagged rate, tagged or not (F108): a tag's loss is priced once, by the tag clock
-  const risk = owner === 'corp' ? assetRisk(state, iced) : PAYOUT_RISK.runnerUntagged;
+  const risk = owner === 'corp' ? assetRisk(state, iced) : P(K.payoutRunnerUntagged);
   return time * (1 - risk);
 }
 
@@ -56,8 +55,7 @@ export function inIcedServer(state: GameState, card: CardInstance): boolean {
   return Object.values(state.corp.servers).some(s => s.ice.length > 0 && s.root.some(c => c.instanceId === card.instanceId));
 }
 
-/** Weight of the measured bare-asset risk against this game's own record, in Runner turns. */
-const BARE_PRIOR_TURNS = 3;
+/* Weight of the measured bare-asset risk against this game's own record, in Runner turns: the entry barePriorTurns. */
 
 /**
  * Per Runner turn risk of a money asset with no ice being trashed: the self-play average, moved toward what this
@@ -66,7 +64,8 @@ const BARE_PRIOR_TURNS = 3;
 export function bareAssetRisk(state: GameState): number {
   const seen = state.bareAssets;
   if (!seen) return PAYOUT_RISK.moneyBare;
-  return (BARE_PRIOR_TURNS * PAYOUT_RISK.moneyBare + seen.trashed) / (BARE_PRIOR_TURNS + seen.exposed);
+  const prior = P(K.barePriorTurns);
+  return (prior * PAYOUT_RISK.moneyBare + seen.trashed) / (prior + seen.exposed);
 }
 
 /**
@@ -88,7 +87,7 @@ export function turnsLeft(state: GameState): number {
  * count against it at the click rate; draws at a drawn card's worth. With payoutWait (the risk) and turnsLeft (the
  * horizon), owner of an effect over turns (docs/ai-priced-quantities.md, valuation table).
  */
-export function payoutWorth(profile: CardProfile, turns: number, hosted = profile.load, wait = WAIT, card: number = RATES.drawnCard): number {
+export function payoutWorth(profile: CardProfile, turns: number, hosted = profile.load, wait = P(K.payoutWait), card: number = P(K.drawnCard)): number {
   const payouts = Math.ceil(hosted / profile.pay);
   let value = 0;
   let turn = 0;
@@ -113,5 +112,4 @@ export function unrezzedWorth(state: GameState, code: string, iced = false): num
   return logValue('cardBeforeInstall', 'unrezzedWorth', state, payoutWorth(profile, turnsLeft(state), profile.load, payoutWait(state, profile, 'corp', iced), cardRate(state, 'corp', 'later')) - (getCardDefinition(code).cost ?? 0), code, iced);
 }
 
-/** The install score a profiled Corp econ asset gets, on the scale of corpAI's install scores. */
-export const ECON_SCALE = 0.6;
+/* The install score a profiled Corp econ asset gets, on the scale of corpAI's install scores: the entry econScale. */

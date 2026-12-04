@@ -17,6 +17,7 @@ import { askedFreeze, cardRate } from '../src/ai/valueModel';
 import { planWith, tuning } from '../src/ai/synergy';
 import { newGame } from './helpers';
 import { dealState } from '../scripts/stage-a/harness';
+import { makeTable } from '../src/ai/params';
 
 function midGame() {
   const game = new GameRunner(dealState(1001), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
@@ -206,6 +207,8 @@ const NOT_READ: Record<string, string> = {
   plan: "named by its side in the pricing key (sideOff: the switches are the same for every position in a run); leafHandByCard reads its identity, pinned by the leaves case",
   diagnostics: 'no decision reads it (diagnostics.ts writes only)',
   depth: 'how many scopes deep the frame is: read by installTop only',
+  rootSide: 'acts only through `table` (learned round 1 part 1: which table a side reads; pricing.ts asSide, modelling)',
+  tables: 'acts only through `table` (the roles\' tables the top frame carries: setTables, withParams)',
   // Not fields: the other side's leftover known slot and a leftover anchor (an earlier decision's) were in the
   // context key until B1b; a frame never holds them (the test above), so they are the only many-to-one change
 };
@@ -241,6 +244,8 @@ function FIELD_CASES(s: GameState): Record<string, Case[]> {
     rezzingToUse: [['rezzingToUse', {}, { rezzingToUse: new Set(['inst-1']) }]],
     pricingBreaker: [one('pricingBreaker', true)],
     oracleRunning: [one('oracleRunning', true)],
+    // A table made apart (same values, another id: params.ts makeTable) keys apart (learned round 1 part 1, red team M4)
+    table: [one('table', makeTable())],
   };
 }
 

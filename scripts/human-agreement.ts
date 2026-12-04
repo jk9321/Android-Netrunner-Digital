@@ -26,9 +26,10 @@ import { join } from 'node:path';
 import { GameAction, GameState, actingSide, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { HeuristicCorpAI, createAgent } from '../src/ai';
-import { evaluate, setAgendaClick, sideStrength } from '../src/ai/evaluate';
+import { evaluate, sideStrength } from '../src/ai/evaluate';
 import { stealOdds } from '../src/ai/effectValues';
-import { KNOBS } from '../src/ai/valueModel';
+import { makeTable, tableValues } from '../src/ai/params';
+import { withParams } from '../src/ai/pricing';
 import { applyPlanOff } from '../src/ai/synergy';
 import { installDiagnostics } from '../src/ai/diagnostics';
 
@@ -38,8 +39,11 @@ applyPlanOff(process.env.PLAN_OFF ?? '');
 const args = process.argv.slice(2).filter(a => a !== '--');
 const dir = args.find(a => !a.startsWith('--')) ?? 'tests/fixtures/human-games';
 const opt = (name: string) => args.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
-if (opt('agendaClick')) setAgendaClick(Number(opt('agendaClick')));
-if (opt('corpPoints')) KNOBS.corpPoints = Number(opt('corpPoints'));
+// The swept settings (learned round 1 part 1: entries of a table, played in play mode for every role, pricing.ts withParams)
+const table = makeTable({
+  ...(opt('agendaClick') ? { agendaClick: Number(opt('agendaClick')) } : {}),
+  ...(opt('corpPoints') ? { corpPoints: Number(opt('corpPoints')) } : {}),
+});
 const quiet = args.includes('--quiet');
 const gaps: number[] = [];
 const spreads: number[] = [];
@@ -103,6 +107,7 @@ const describe = (st: GameState, a: GameAction) => {
   const card = cardOf(st, a);
   return `${a.type}${card ? ' ' + cardDef(card).title : ''}${'targetServerId' in a && a.targetServerId ? ' @' + a.targetServerId : ''}`;
 };
+withParams(table, () => {
 for (const file of readdirSync(dir).filter(f => f.endsWith('.json')).sort()) {
   if (opt('at') && !opt('at')!.startsWith(file + ':')) continue;
   const report = JSON.parse(readFileSync(join(dir, file), 'utf8'));
@@ -182,7 +187,8 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.json')).sort()) {
   finishTurn(s);
 }
 
-console.log(`decisions ${((100 * agreed) / Math.max(1, weight)).toFixed(1)}% (weighted, agenda moves and runs x3) | turns ${turnsMatched}/${turns} | agendaClick ${opt('agendaClick') ?? 'default'} corpPoints ${KNOBS.corpPoints}`);
+});
+console.log(`decisions ${((100 * agreed) / Math.max(1, weight)).toFixed(1)}% (weighted, agenda moves and runs x3) | turns ${turnsMatched}/${turns} | agendaClick ${opt('agendaClick') ?? 'default'} corpPoints ${tableValues(table).corpPoints}`);
 if (gaps.length) {
   const q = (a: number[], p: number) => [...a].sort((x, y) => x - y)[Math.floor(p * (a.length - 1))].toFixed(2);
   console.log(`noise: best-vs-second leaf gap median ${q(gaps, 0.5)} (p25 ${q(gaps, 0.25)}, p75 ${q(gaps, 0.75)}; ${gaps.length} decisions) | reply sample spread |s1-s2| median ${q(spreads, 0.5)} (p25 ${q(spreads, 0.25)}, p75 ${q(spreads, 0.75)}; ${spreads.length} replies) | gap below half the spread on ${((100 * gaps.filter(g => g < Number(q(spreads, 0.5)) / 2).length) / gaps.length).toFixed(0)}% of decisions`);

@@ -3,7 +3,7 @@ import { unseenInHand, unseenKey } from './handValues';
 import { memo, pointGain, progress } from './valueModel';
 
 /**
- * What is left of the Corp's threat model. The Corp prices a run as STEAL.run times the pass odds for a remote (effectValues stealOdds), PACE shares for HQ and R&D
+ * What is left of the Corp's threat model. The Corp prices a run as the entry stealRun times the pass odds for a remote (effectValues stealOdds), PACE shares for HQ and R&D
  * (iceValues serverStake). Two helpers stay here: the turn's seed (the planner and the Runner reply
  * deal their hidden cards from it) and one access to HQ and to a card the Corp can't place (iceValues, evaluate).
  */

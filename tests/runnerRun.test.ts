@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { GameAction, GameState } from '../src/core';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
-import { RUNNER_TERMS } from '../src/ai/runner/terms';
-import { asSide } from '../src/ai/pricing';
+import { asSide, P, withParams } from '../src/ai/pricing';
+import { K, makeTable, ROUND_0_TABLE } from '../src/ai/params';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, runnerInstall, startRunnerTurn, step } from './helpers';
 import { EncounterFlag, setEncounterFlag } from '../src/core/engine/flags';
 
@@ -18,12 +18,6 @@ import { EncounterFlag, setEncounterFlag } from '../src/core/engine/flags';
  * Bar 2: each planted fault of the lockstep (scripts/runner-rework/core-faults.ts) shown to change its input on a unit
  * state first.
  */
-
-// A mutable copy of the terms, so the bar 2 test can move one by 1e-9 (the fault's own patch moves the literal instead)
-vi.mock('../src/ai/runner/terms', async importOriginal => {
-  const m = await importOriginal<typeof import('../src/ai/runner/terms')>();
-  return { RUNNER_TERMS: { ...m.RUNNER_TERMS } };
-});
 
 const PALISADE = '30072'; // barrier, end the run; 4 strength on a remote
 const CLEAVER = '30006'; // fracter, 3 strength: 1 credit breaks up to 2 barrier subroutines, 2 credits +1 strength
@@ -145,16 +139,14 @@ describe('bar 2: each planted fault changes its input on a unit state', () => {
     s.runner.grip.push(botulus);
     const isIt = (a: GameAction) => a.type === 'INSTALL_CARD' && a.cardInstanceId === botulus.instanceId && a.hostInstanceId === ice;
     const install = () => asSide('runner', () => new HeuristicRunnerAI().rankMainActions(s).find(x => isIt(x.action))!.score);
-    const terms = RUNNER_TERMS as { facedownTrojanHost: number };
-    const was = terms.facedownTrojanHost;
+    // The term is the settings entry facedownTrojanHost (learned round 1 part 1): a table with it moved
+    const was = withParams(ROUND_0_TABLE, () => P(K.facedownTrojanHost));
     const before = install();
-    try {
-      terms.facedownTrojanHost = was + 1e-9;
+    const moved = makeTable({ facedownTrojanHost: was + 1e-9 });
+    withParams(moved, () => {
       expect(install()).not.toBe(before);
       expect(install() - before).toBeCloseTo(1e-9, 12);
-    } finally {
-      terms.facedownTrojanHost = was;
-    }
+    });
     expect(install()).toBe(before);
   });
 });

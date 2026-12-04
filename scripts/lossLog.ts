@@ -18,6 +18,7 @@ import { Alarm, AlarmTracker, moneyKind } from './alarms';
 import { SpendRecord, SpendTracker } from './spend-audit';
 import { OpeningRecord, OpeningTracker } from './opening-audit';
 import { installDiagnostics } from '../src/ai/diagnostics';
+import { inTraining, roundZeroRead } from '../src/ai/pricing';
 import { SearchTuple, searchTuple } from './search-audit';
 
 export interface Steal {
@@ -211,7 +212,7 @@ function lowValue(state: GameState, server: Server): boolean {
 
 /** Would this ice stop the Runner: its rig can't break it, or it costs more than `credits`? */
 function stops(state: GameState, ice: CardInstance, credits: number): boolean {
-  const cost = iceCost(state, { ...ice, isRezzed: true });
+  const cost = roundZeroRead(() => iceCost(state, { ...ice, isRezzed: true }));
   return cost === Infinity || cost > credits;
 }
 
@@ -248,7 +249,7 @@ function trackAgendas(state: GameState, all: AgendaInstall[], open: Map<string, 
           credits -= rezCost(state, ice);
           affordable++;
         }
-        entryCost += iceCost(state, { ...ice, isRezzed: true });
+        entryCost += roundZeroRead(() => iceCost(state, { ...ice, isRezzed: true }));
       }
       const need = (cardDef(card).advancement_cost ?? 0) - card.advancementCounters;
       const record: AgendaInstall = {
@@ -304,9 +305,12 @@ export function playLogged(
   let toldTurn = -1;
   let flatCause: string | undefined;
   let corpTurnGrip = -1;
-  const alarms = new AlarmTracker();
+  // A training game's lean record (part1-brief.md 2.4): no opening audit and no 'valuation not a number' check (their
+  // own root frames would read the trained tables); the steal fields' ice costs read round-0 (roundZeroRead)
+  const lean = inTraining();
+  const alarms = new AlarmTracker(undefined, !lean);
   // OPENING=0 leaves the opening audit out (its one-step rankings cost time)
-  const openingTracker = process.env.OPENING === '0' ? null : new OpeningTracker();
+  const openingTracker = process.env.OPENING === '0' || lean ? null : new OpeningTracker();
   const spendTracker = new SpendTracker(openingTracker?.listener);
   // SEARCH_AUDIT=1 (spec-search S1): the Corp planner's decisions with every candidate's continuations
   const search: SearchTuple[] | undefined = process.env.SEARCH_AUDIT === '1' ? [] : undefined;

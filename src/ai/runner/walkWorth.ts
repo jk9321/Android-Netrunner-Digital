@@ -38,6 +38,8 @@ import type { BreachPurse, RunOptions } from '../runs';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
 import { type CardPayer, cardSpendWorth, leftAfter, runPayers, takeRate } from './cardCredits';
+import { P } from '../pricing';
+import { K } from '../params';
 
 /** An end board (4.2's table), the fields the worth reads. */
 export interface EndBoard {
@@ -95,7 +97,7 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
   if (!sv) return out;
   const planning = q.entry.kind === 'start';
   const skip = planning && options.bypassFirst && q.unrezzed[0] && q.unrezzed[0] === sv.ice[sv.ice.length - 1] ? q.unrezzed[0] : undefined;
-  const share = options.rezTax ? 0.3 : 1;
+  const share = options.rezTax ? P(K.rezTaxShare) : 1;
   for (const ice of q.unrezzed) {
     if (ice === skip) continue;
     const price = icePrice(state, ice);
@@ -120,7 +122,7 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
     if (ice.isRezzed) paidOutside += Math.min(iceCreditNeed(state, ice), budget);
     else if (canRez && paidOutside > 0 && hiddenFromRunner(ice)) {
       const spare = budget - paidOutside;
-      out.waste += paidOutside * (spare < 2 ? 0.5 : spare < 4 ? 0.25 : 0.1);
+      out.waste += paidOutside * (spare < 2 ? P(K.outsideWasteBroke) : spare < 4 ? P(K.outsideWasteShort) : P(K.outsideWasteRich));
     }
   }
   return out;
@@ -190,11 +192,11 @@ function afterEncounter(state: GameState): GameState {
 /** The price of a label (an effect the walk cannot carry), by SUB_RULES: the effect's text, or its subroutine's. */
 export function labelPrice(state: GameState, label: string): number {
   const [where, , text] = label.split('|');
-  if (text) return knownSubroutineCost(state, text) ?? 2;
+  if (text) return knownSubroutineCost(state, text) ?? P(K.subUnknown);
   const [id, sub] = where.split('#');
   const ice = Object.values(state.corp.servers).flatMap(s => s.ice).find(c => c.instanceId === id);
   const sublabel = ice ? iceSubroutines(state, ice)[Number(sub)]?.label : undefined;
-  return (sublabel ? knownSubroutineCost(state, sublabel) : undefined) ?? 2;
+  return (sublabel ? knownSubroutineCost(state, sublabel) : undefined) ?? P(K.subUnknown);
 }
 
 /**
@@ -344,7 +346,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   }
   let lostCards = 0;
   for (const i of e.gone) {
-    if (e.bounced.includes(i)) lostCards += 0.5 * trashedCardCost(state) + 1;
+    if (e.bounced.includes(i)) lostCards += P(K.subToGrip) * trashedCardCost(state) + 1;
     // The card as it leaves, its counters the end board's (AirbladeX "when it is empty, trash it": its spent counters
     // are priced above, so the card's own worth, which is its counters, is not priced again; RULE-ONE-OWNER). R-143: its
     // rig worth as the board loses it, the hook plus the counters it holds (countersWorth, as addRigCard sums)

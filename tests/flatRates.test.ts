@@ -2,15 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { cardDef, createCardInstance } from '../src/core';
 import { accessWorth, agendaOdds, coreDamageWorth, coreSlotWorth, damageWorth, flatlineOdds } from '../src/ai/effectValues';
 import { playedWorth } from '../src/ai/handValues';
-import { CLICK, RATES, cardRate, flatlineWorth, pointGain, pointValue } from '../src/ai/valueModel';
+import { cardRate, flatlineWorth, pointGain, pointValue } from '../src/ai/valueModel';
 import { newGame } from './helpers';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 
 describe('the last flat rates from the model (Jeff, 2026-10-28; plan.flatRates)', () => {
   it('a card drawn or lost is worth the deck’s average card, not a flat 1.6', () => {
     let s = newGame();
     const runner = cardRate(s, 'runner', 'now');
-    expect(runner).not.toBe(RATES.drawnCard);
+    expect(runner).not.toBe(P(K.drawnCard));
     expect(runner).toBeGreaterThan(0.5);
     expect(runner).toBeLessThan(4);
     // Damage at a roomy grip loses about one average card
@@ -53,7 +55,7 @@ describe('the last flat rates from the model (Jeff, 2026-10-28; plan.flatRates)'
     const s = newGame();
     s.runner.rig.programs = [createCardInstance(s, '30006')]; // Cleaver installed
     const second = createCardInstance(s, '30006');
-    expect(playedWorth(s, second)).toBeCloseTo(-(cardDef(second).cost ?? 0) - CLICK);
+    expect(playedWorth(s, second)).toBeCloseTo(-(cardDef(second).cost ?? 0) - P(K.click));
     const buzzsaw = createCardInstance(s, '30005'); // Buzzsaw, a decoder: a new type
     expect(playedWorth(s, buzzsaw)).toBeGreaterThan(playedWorth(s, second));
   });

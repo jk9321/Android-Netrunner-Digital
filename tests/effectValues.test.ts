@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { getCardDefinition } from '../src/core';
-import { CLICK, RATES, cardRate } from '../src/ai/valueModel';
-import { LOCKDOWN, MU, PACE, accessWorth, corpEffect, damageWorth, runSuccess, runnerEffect } from '../src/ai/effectValues';
+import { RATES, cardRate } from '../src/ai/valueModel';
+import { PACE, accessWorth, corpEffect, damageWorth, runSuccess, runnerEffect } from '../src/ai/effectValues';
 import { EFFECT_CODES } from '../src/ai/cards';
 import { corpKeepValue, isEconAsset, runnerCardValue, upgradeValue } from '../src/ai/cardValues';
 import { installIceForTest, newGame } from './helpers';
 import { turnsLeft } from '../src/ai/cardProfiles';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 const late = () => {
   const s = newGame();
@@ -50,11 +52,11 @@ describe('the last hand-set cards, priced by what they do (Jeff, 2026-10-28)', (
 
   it('Clearinghouse: its 2 meat damage on the damage clock, less the clicks and credits to advance it', () => {
     const s = newGame();
-    expect(keep('30061', s)).toBeCloseTo(Math.max(0.5, 0.6 * damageWorth(s, 2) - CLICK - 1));
+    expect(keep('30061', s)).toBeCloseTo(Math.max(0.5, 0.6 * damageWorth(s, 2) - P(K.click) - 1));
   });
 
   it('Idiosyncresis: each advancement is a 5-credit swing for a click and a credit', () => {
-    expect(keep('35061')).toBeCloseTo(0.6 * 2 * (5 - CLICK - 1) - 1); // less its rez cost of 1 (V-B B2, cost once)
+    expect(keep('35061')).toBeCloseTo(0.6 * 2 * (5 - P(K.click) - 1) - 1); // less its rez cost of 1 (V-B B2, cost once)
   });
 
   it('Plutus: worth the transactions it can replay from Archives', () => {
@@ -107,7 +109,7 @@ describe('the last hand-set cards, priced by what they do (Jeff, 2026-10-28)', (
 
   it('Manegarm Skunkworks: 2 clicks or 5 credits for each run here', () => {
     const [remote] = corpEffect(newGame(), '30042')!.upgrade!;
-    expect(remote).toBeGreaterThan(Math.min(2 * CLICK, 5)); // more than one run's tax
+    expect(remote).toBeGreaterThan(Math.min(2 * P(K.click), 5)); // more than one run's tax
     expect(upgradeValue('30042', newGame())[0]).toBeGreaterThan(2);
   });
 
@@ -116,7 +118,7 @@ describe('the last hand-set cards, priced by what they do (Jeff, 2026-10-28)', (
   });
 
   it('Mercia B4LL4RD: a click and a credit saved on each ice it installs', () => {
-    expect(keep('35045')).toBeGreaterThan(PACE.iceInHand * (CLICK + 1));
+    expect(keep('35045')).toBeGreaterThan(PACE.iceInHand * (P(K.click) + 1));
   });
 
   it('Mitra Aman: once, 3 credits and an ice swap', () => {
@@ -125,7 +127,7 @@ describe('the last hand-set cards, priced by what they do (Jeff, 2026-10-28)', (
 
   // ---- Runner hardware ----
   it('Bling, Carnivore, Detente, DZMZ, Pantograph, T400, Pennyshaver: at least the memory unit', () => {
-    for (const code of ['35006', '30003', '35018', '30022', '30023', '30031', '30014']) expect(rig(code), code).toBeGreaterThanOrEqual(MU);
+    for (const code of ['35006', '30003', '35018', '30022', '30023', '30031', '30014']) expect(rig(code), code).toBeGreaterThanOrEqual(P(K.mu));
   });
 
   it('Docklands Pass: an extra HQ access each turn it runs HQ', () => {
@@ -144,7 +146,7 @@ describe('the last hand-set cards, priced by what they do (Jeff, 2026-10-28)', (
     const s = newGame();
     const programs = [...s.runner.grip, ...s.runner.stack].filter(c => getCardDefinition(c.cardCode).type_code === 'program').length;
     expect(rig('35028', s)).toBeGreaterThan(0);
-    expect(rig('35028', s)).toBeLessThanOrEqual(programs * CLICK);
+    expect(rig('35028', s)).toBeLessThanOrEqual(programs * P(K.click));
     const few = newGame();
     few.runner.stack = few.runner.stack.filter(c => getCardDefinition(c.cardCode).type_code !== 'program');
     few.runner.grip = few.runner.grip.filter(c => getCardDefinition(c.cardCode).type_code !== 'program');
@@ -156,11 +158,11 @@ describe('the last hand-set cards, priced by what they do (Jeff, 2026-10-28)', (
   });
 
   it('Pantograph: a credit and maybe a free install on each agenda scored or stolen', () => {
-    expect(rig('30023')).toBeGreaterThan(MU + 2);
+    expect(rig('30023')).toBeGreaterThan(P(K.mu) + 2);
   });
 
   it('T400 Memory Diamond: +1 MU and a bigger hand', () => {
-    expect(rig('30031')).toBeCloseTo(MU + 0.6 * cardRate(newGame(), 'runner', 'now'));
+    expect(rig('30031')).toBeCloseTo(P(K.mu) + 0.6 * cardRate(newGame(), 'runner', 'now'));
   });
 
   // ---- Runner programs ----
@@ -214,7 +216,7 @@ describe('the last hand-set cards, priced by what they do (Jeff, 2026-10-28)', (
   });
 
   it('Rent Rioters: 9 credits for 3 clicks', () => {
-    expect(rig('35011')).toBeCloseTo(9 - 3 * CLICK);
+    expect(rig('35011')).toBeCloseTo(9 - 3 * P(K.click));
   });
 
   it('Verbal Plasticity: a card more on most turns it draws', () => {
@@ -222,8 +224,8 @@ describe('the last hand-set cards, priced by what they do (Jeff, 2026-10-28)', (
   });
 
   it('Smartware Distributor and Side Hustle: what the click or the runs still turn into', () => {
-    expect(rig('30033')).toBeGreaterThan(3 * 0.9 - CLICK); // used again about every other turn
-    expect(rig('35034')).toBeGreaterThan(RATES.drawnCard);
+    expect(rig('30033')).toBeGreaterThan(3 * 0.9 - P(K.click)); // used again about every other turn
+    expect(rig('35034')).toBeGreaterThan(P(K.drawnCard));
   });
 
   it('Cacophony: a counter the first time each turn it steals or trashes', () => {
@@ -275,6 +277,6 @@ describe('run openness (Jeff, 2026-10-28; plan.runOpenness)', () => {
   });
 
   it('later turns count for less as the Corp locks its servers down', () => {
-    expect(LOCKDOWN).toBeLessThan(1);
+    expect(P(K.lockdown)).toBeLessThan(1);
   });
 });

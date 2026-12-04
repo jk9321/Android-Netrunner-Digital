@@ -6,17 +6,19 @@ import { cardSynergy } from './synergyTags';
 import { corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth } from './counterValues';
 import { boardPlansWorth, hasBoardPlan } from './cardPlans';
-import { AI_BREAKER_SHARE, breakerTypeWorth, iceTypeOdds, iceWorth } from './iceValues';
+import { breakerTypeWorth, iceTypeOdds, iceWorth } from './iceValues';
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
-import { HAND_FLOOR, clickPrice, handByCard, heldWorth, ownHandValue, playedWorth } from './handValues';
-import { CLICK, KNOBS, RATES, cardRate, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
-import { PACE, STEAL, coreSlotWorth, flatlineOdds, lifeGrip, runSuccess, stealOdds } from './effectValues';
+import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth } from './handValues';
+import { RATES, cardRate, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
+import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, runSuccess, stealOdds } from './effectValues';
 import { remoteAgendaOdds, trapOdds, trashedCardCost } from './runs';
 import { plan, pricing, withPricing } from './pricing';
 import { centralShare, onePool, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
 import { CARDS } from './cards';
+import { P } from './pricing';
+import { K } from './params';
 
 
 /**
@@ -34,14 +36,13 @@ import { CARDS } from './cards';
  * the worst card go). A card up to the limit is worth what a credit is to a short side.
  */
 export function handValue(size: number, limit: number, viewer: SideCode): number {
-  const card = DRAWN_CARD;
+  const card = P(K.drawnCard);
+  const core = P(K.handCore);
   let value = 0;
-  for (let i = 0; i < size; i++) value += i < RATES.handCoreCards ? RATES.handCore : i < limit ? card : i === limit ? handFilter() : 0;
+  for (let i = 0; i < size; i++) value += i < RATES.handCoreCards ? core : i < limit ? card : i === limit ? handFilter() : 0;
   return logValue('hand', 'handValue', undefined, value, size, limit, viewer);
 }
 
-/** Worth of a card in hand beyond the first three, up to the limit. */
-export const DRAWN_CARD = RATES.drawnCard;
 
 const isEcon = (card: CardInstance) => (cardSynergy(cardDef(card)).gives?.econ ?? 0) >= 0.5;
 
@@ -61,7 +62,7 @@ export function digValue(state: GameState, side: SideCode): number {
   if (side === 'corp') {
     const corp = state.corp;
     const runnerAt = progress(state, 'runner');
-    const pressure = runnerAt >= 5 ? 1 : runnerAt >= 3 ? 0.5 : 0;
+    const pressure = runnerAt >= 5 ? 1 : runnerAt >= 3 ? P(K.digPressureMid) : 0;
     const iced = (id: string) => (corp.servers[id]?.ice.length ?? 0) > 0;
     // Ice too dear to rez soon (its cost past the credits and a turn's clicks) is no answer either
     const usableIce = (c: CardInstance) => cardDef(c).type_code === 'ice' && ((cardDef(c).cost ?? 0) <= corp.credits + 3);
@@ -69,8 +70,8 @@ export function digValue(state: GameState, side: SideCode): number {
     const needMoney = corp.credits < 5 && !corp.hq.some(isEcon);
     // plan.oracle.rd: the next card itself
     const deck = corpDrawPool(state);
-    if (needIce) value += Math.min(1.2, 3 * odds(deck, c => cardDef(c).type_code === 'ice') * (1 + pressure));
-    if (needMoney) value += Math.min(1.2, 3 * odds(deck, isEcon) * (1 + pressure));
+    if (needIce) value += Math.min(P(K.digIceCap), P(K.digIceSlope) * odds(deck, c => cardDef(c).type_code === 'ice') * (1 + pressure));
+    if (needMoney) value += Math.min(P(K.digMoneyCap), P(K.digMoneySlope) * odds(deck, isEcon) * (1 + pressure));
     return value;
   }
   const runner = state.runner;
@@ -115,7 +116,7 @@ export function runnerRigValue(state: GameState): number {
   const cards = [...rig.programs, ...rig.hardware, ...rig.resources];
   const { covered, anyBreakers } = rigCoverage(rig.programs);
   // Step 5b: each ice type by the stops it saves; an AI breaker covers the rest at a discount
-  const aiShare = anyBreakers === 0 ? 0 : Math.max(...rig.programs.filter(p => breakerScript(p)?.breaks === 'any').map(p => (isOneUse(p) ? AI_BREAKER_SHARE / 3 : AI_BREAKER_SHARE)));
+  const aiShare = anyBreakers === 0 ? 0 : Math.max(...rig.programs.filter(p => breakerScript(p)?.breaks === 'any').map(p => (isOneUse(p) ? P(K.aiBreakerShare) / P(K.oneUseDivisor) : P(K.aiBreakerShare))));
   const odds = iceTypeOdds(state);
   let value = ICE_TYPES.reduce((n, t) => n + (covered.has(t) ? 1 : aiShare) * breakerTypeWorth(state, t, odds), 0);
   for (const card of cards) value = addRigCard(state, card, value);
@@ -163,7 +164,7 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
   const profile = state ? profileOf(card.cardCode) : undefined;
   if (state && profile && !(card.isRezzed && hosted > 0)) return card.isRezzed ? payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'corp', inIcedServer(state, card), left), cardRate(state, 'corp', 'later')) : corpKeepValue(card.cardCode, state); // hosted credits: the owner's, below (V-B B6 item 33)
   if (card.isRezzed && hosted > 0) {
-    return 1 + (state ? countersWorth(state, card, 'credit') : hosted * RATES.counters.hostedCredit) + power;
+    return 1 + (state ? countersWorth(state, card, 'credit') : hosted * P(K.hostedCreditCounter)) + power;
   }
   return corpKeepValue(card.cardCode, state, card.isRezzed) + power;
 }
@@ -186,12 +187,10 @@ setRunnerAgendaOdds((state, server, card) => remoteAgendaOdds(state, server, car
 /** Chance the Runner runs a remote holding an advanced agenda on its turn (measured, scripts/pace.ts at b72eb3d: 40% of 6,689 turns). */
 export const AGENDA_RUN = 0.4;
 
-/** What a Corp click spent advancing could have built instead. Owner of a Corp click spent advancing (registry V16). */
-export let AGENDA_CLICK = 2;
-/** scripts/human-agreement.ts sweeps it. */
-export function setAgendaClick(value: number): void {
-  AGENDA_CLICK = value;
-}
+/*
+ * What a Corp click spent advancing could have built instead: the entry agendaClick (owner of a Corp click spent
+ * advancing, registry V16; scripts/human-agreement.ts sweeps it through a table, pricing.ts withParams).
+ */
 
 /**
  * An installed agenda (Jeff's rule): its points on
@@ -215,7 +214,7 @@ export function agendaWorth(
   stealChance?: number
 ): number {
   const at = progress(state, 'corp');
-  const gain = pointValue(at + points, KNOBS.corpPoints) - pointValue(at, KNOBS.corpPoints);
+  const gain = pointValue(at + points, P(K.corpPoints)) - pointValue(at, P(K.corpPoints));
   const need = Math.max(0, cost - counters);
   // Jeff's open-remote rule: an agenda going into a new remote with no ice (no server yet,
   // success 1: handValues' hand price) sits in an open remote the Runner can see, as good as stolen; the same rule for a
@@ -224,7 +223,7 @@ export function agendaWorth(
   const steal = stealChance ?? openNew ?? (
     success === undefined && serverId
       ? oracleSteal(state, serverId) ?? stealOdds(state, serverId) // plan.oracle.safestRemote: told the Runner's next turn
-      : STEAL.run * (success ?? (serverId ? runSuccess(state, serverId) : PACE.success)));
+      : P(K.stealRun) * (success ?? (serverId ? runSuccess(state, serverId) : PACE.success)));
   // Agenda tempo (Jeff's rule): the Runner turns until the Corp has the clicks to finish it (installing from hand is one more),
   // each a run that may get in and a turn closer to the end of the game (about 1 in turnsLeft)
   // Each advancement costs a credit (rule 5.2.6 basic actions: [click], 1[credit]: advance), so a Corp short of
@@ -234,7 +233,7 @@ export function agendaWorth(
   const waited = (turns: number) => late ** turns;
   // The clicks still needed are clicks a later turn can't spend
   // building; priced at the flat click rate, building now and scoring next turn would always beat scoring now and building next
-  const click = AGENDA_CLICK;
+  const click = P(K.agendaClick);
   const standing = (1 - steal) ** runnerTurns;
   return logValue('agenda', 'agendaWorth', state, gain * standing * waited(runnerTurns) - need * (click + 1), counters, cost, points, serverId, success, inHand, budget, stealChance);
 }
@@ -338,8 +337,8 @@ export function tagsWorth(state: GameState, viewer: SideCode, count?: number, me
   const tags = count ?? state.runner.tags;
   if (tags <= 0) return 0;
   // Inside the tag clock's own pricing of the rig, a tag is the flat rate (a resource's worth can depend on tags)
-  if (pricing().pricingTagLoss) return logValue('tag', 'tagsWorth flat (tag clock)', state, tags * RATES.tagAgainstRunner, viewer, count);
-  const flat = () => logValue('tag', 'tagsWorth flat (loop)', state, tags * RATES.tagAgainstRunner, viewer, count);
+  if (pricing().pricingTagLoss) return logValue('tag', 'tagsWorth flat (tag clock)', state, tags * P(K.tagAgainstRunner), viewer, count);
+  const flat = () => logValue('tag', 'tagsWorth flat (loop)', state, tags * P(K.tagAgainstRunner), viewer, count);
   return logValue('tag', 'tagsWorth', state, guardLoop(state, `tags ${viewer}`, flat, () => tagClock(state, viewer, tags, actual, memoHome)), viewer, count, memoHome);
 }
 /** One tag the Runner takes, and one it removes, as the Runner sees it: the owner's own difference (V-B B5; tagCost's). */
@@ -350,7 +349,7 @@ export const onBoard = (state: GameState, code: string, card?: CardInstance): bo
   [state.runner.rig.programs, state.runner.rig.hardware, state.runner.rig.resources].some(cs => cs.some(c => (card && card.instanceId !== 'probe' ? c.instanceId === card.instanceId : c.cardCode === code)));
 /** A card's own tag (B5 arm F): the owner's difference for a card on the board; drawn, in the deck's average or in the hand, the flat rate (as Vic's drawn card). */
 export const cardTag = (state: GameState, code: string, removed = false, card?: CardInstance): number =>
-  pricing().averaging || !onBoard(state, code, card) ? RATES.tagAgainstRunner : removed ? tagRemoved(state) : tagTaken(state);
+  pricing().averaging || !onBoard(state, code, card) ? P(K.tagAgainstRunner) : removed ? tagRemoved(state) : tagTaken(state);
 
 /**
  * `memoHome` (ai-value-time step 1): the state `state` was copied from with only the Runner's clicks changed (tagCost's
@@ -366,7 +365,7 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   const perTurn = memoHome
     ? memo(memoHome, `tagLoss:${viewer}:${skip}:c${state.runner.clicks}`, () => tagLossPerTurn(state, viewer, skip))
     : memo(state, `tagLoss:${viewer}:${skip}`, () => tagLossPerTurn(state, viewer, skip));
-  const clear = CLICK + 2;
+  const clear = P(K.click) + 2;
   // A Runner that can't clear before the Corp's next turn (the Corp's turn
   // now, or its last click or 2 credits spent) sits through that turn first
   const runner = state.runner;
@@ -377,8 +376,8 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   // given (by ice during a run, by an operation) keep the full clock: the Corp trashes with them on a later turn.
   const corpTurn = plan().tagTrashNow && actual && state.activePlayer === 'corp' && !state.activeRun;
   const worth = corpTurn
-    ? Math.min(tags * clear, 0.5 * perTurn + 0.1 * (tags - 1))
-    : Math.min((stuck ? perTurn : 0) + tags * clear, 1.5 * perTurn + 0.1 * (tags - 1));
+    ? Math.min(tags * clear, P(K.tagClockTaggedShare) * perTurn + P(K.tagClockTaggedExtra) * (tags - 1))
+    : Math.min((stuck ? perTurn : 0) + tags * clear, P(K.tagClockShare) * perTurn + P(K.tagClockExtra) * (tags - 1));
   const clearing = CARDS[state.runner.identity.cardCode]?.tagClear;
   return clearing ? Math.min(worth, clearing(state, tags, perTurn)) : worth;
 }
@@ -414,8 +413,8 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
     // The basic action's cost is its owners' price as `viewer` prices it (F110 part C, rule 5.2.6g): the click's owner
     // and the 2 credits on the credit's owner's slide, read on this board (a stated approximation: the board's own
     // change for the click and the credits is not read; registry). Inside an
-    // open hold count the cost is the flat CLICK + 2, so the credit's need (the keep's own hold count) is not asked there
-    const cost = pricing().countingHold ? CLICK + 2 : clickPrice(state, 'corp', viewer) + creditsLessCost(state, 'corp', viewer, 2);
+    // open hold count the cost is the flat P(K.click) + 2, so the credit's need (the keep's own hold count) is not asked there
+    const cost = pricing().countingHold ? P(K.click) + 2 : clickPrice(state, 'corp', viewer) + creditsLessCost(state, 'corp', viewer, 2);
     trash = Math.max(0, nets[skip] ?? 0) - cost;
   }
   // A tag punisher in HQ: known to the Corp, the decklist's odds to the Runner (tagPunisher, by view)
@@ -477,12 +476,12 @@ export function handCount(state: GameState, side: SideCode, viewer: SideCode): n
 export function hqTrashCardsLoss(state: GameState, resource: CardInstance): number {
   const k = resourceTrashHqCost(state, resource);
   if (k <= 0) return 0;
-  const losses = state.corp.hq.map(c => Math.max(HAND_FLOOR, keepValue(state, c) - CLICK)).sort((a, b) => a - b);
+  const losses = state.corp.hq.map(c => Math.max(P(K.handFloor), keepValue(state, c) - P(K.click))).sort((a, b) => a - b);
   return logValue('hand', 'hqTrashCardsLoss', state, losses.length < k ? Infinity : losses.slice(0, k).reduce((n, v) => n + v, 0), resource);
 }
 
 /** The flat worth of the first cards in hand as life against damage, which the damage clock replaces. */
-const lifeCards = (size: number): number => logValue('hand', 'lifeCards', undefined, Math.min(size, RATES.handCoreCards) * (RATES.handCore - RATES.drawnCard), size);
+const lifeCards = (size: number): number => logValue('hand', 'lifeCards', undefined, Math.min(size, RATES.handCoreCards) * (P(K.handCore) - P(K.drawnCard)), size);
 
 export function sideStrength(state: GameState, side: SideCode, viewer: SideCode = side): number {
   if (side === 'corp') {
@@ -490,7 +489,7 @@ export function sideStrength(state: GameState, side: SideCode, viewer: SideCode 
     return (
       sideCreditValue(state, 'corp', viewer) +
       handAndClicks(state, 'corp', viewer) +
-      pointValue(progress(state, 'corp'), viewer === 'corp' ? KNOBS.corpPoints : 1) +
+      pointValue(progress(state, 'corp'), viewer === 'corp' ? P(K.corpPoints) : 1) +
       corpBoardValue(state, viewer) +
       // No tag line: the Runner's side holds the clock, once (F108)
       // Dividends and Next Big Thing counters, AU Co. power counters
@@ -533,6 +532,6 @@ export function keepValue(state: GameState, card: CardInstance): number {
   // Jeff's rule: what the card adds once played, before its click (at least the hand floor); an agenda let go goes to Archives, where
   // the Runner likely steals it
   const loss = cardDef(card).type_code === 'agenda' ? archivedAgendaLoss(state, cardDef(card).agenda_points ?? 1) : 0;
-  return logValue('hand', 'keepValue', state, Math.max(HAND_FLOOR, playedWorth(state, card) + CLICK) + loss, card);
+  return logValue('hand', 'keepValue', state, Math.max(P(K.handFloor), playedWorth(state, card) + P(K.click)) + loss, card);
 }
 

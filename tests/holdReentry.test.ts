@@ -39,9 +39,10 @@ vi.mock('../src/ai/runs', async importOriginal => {
   return { ...orig, runBypasses: (...args: Parameters<typeof orig.runBypasses>) => (probe.depth > 0 && probe.sets++, orig.runBypasses(...args)) };
 });
 const { createAgent } = await import('../src/ai');
-const { REZ_NEXT_SHARE, REZ_NOW_SHARE, rezBudget } = await import('../src/ai/iceValues');
+const { rezBudget } = await import('../src/ai/iceValues');
 const { asSide } = await import('../src/ai/synergy');
-const { pricing, withPricing } = await import('../src/ai/pricing');
+const { pricing, withPricing, P } = await import('../src/ai/pricing');
+const { K } = await import('../src/ai/params');
 const { corpPorts } = await import('../src/ai/corpPorts');
 
 const saved = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/hold-reentry/deal2138-T11-corp.json', import.meta.url), 'utf8'));
@@ -83,7 +84,7 @@ describe('countingHold: the rez budget keeps its stop order inside an open hold 
       expect(spy).toHaveBeenCalled();
       // the owner's order (the last ice first) gives other shares here: the guard is what kept the stop order above
       expect(shares(outside)).not.toEqual(shares(stopOrder));
-      expect([...outside.values()].every(v => v === REZ_NOW_SHARE || v === REZ_NEXT_SHARE)).toBe(true);
+      expect([...outside.values()].every(v => v === P(K.rezNowShare) || v === P(K.rezNextShare))).toBe(true);
     });
   });
 

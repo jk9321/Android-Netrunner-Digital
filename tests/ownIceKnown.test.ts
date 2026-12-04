@@ -15,9 +15,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, actingSide, cardDef, createInitialGameState, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { STEAL, runSuccess, stealOdds } from '../src/ai/effectValues';
+import { runSuccess, stealOdds } from '../src/ai/effectValues';
 import { tuning } from '../src/ai/synergy';
 import { inDecision } from './helpers/pricing';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports (src/ai/corpPorts.ts) as it loads
 
 /** Jeff's game (bug report `n`) replayed to the Corp's first main-phase decision of turn `turn`. */
@@ -62,11 +64,11 @@ describe('the Corp prices its own unrezzed ice as it knows it (plan.ownIceKnown,
   it('report #41 turn 16: Send a Message behind a Pharos it can’t rez and a Flyswatter the rig breaks is a sure way in', () => {
     const s = installed(41, 16, 'Send a Message', 'remote-2');
     expect(s.corp.credits).toBeLessThan(7); // Pharos rezzes for 7
-    // ai-threat-delete (2026-11-16): the steal odds are STEAL.run times the pass odds, the run chance no longer the threat
+    // ai-threat-delete (2026-11-16): the steal odds are P(K.stealRun) times the pass odds, the run chance no longer the threat
     // model's (it ran this remote for sure: steal > 0.95 before). The pass odds carry the fix: the rig gets in for sure
     expect(odds(true, s, 'remote-2').success).toBeGreaterThan(0.95);
-    expect(odds(true, s, 'remote-2').steal).toBeCloseTo(STEAL.run * odds(true, s, 'remote-2').success);
-    expect(odds(false, s, 'remote-2').steal).toBeLessThan(0.4 * STEAL.run);
+    expect(odds(true, s, 'remote-2').steal).toBeCloseTo(P(K.stealRun) * odds(true, s, 'remote-2').success);
+    expect(odds(false, s, 'remote-2').steal).toBeLessThan(0.4 * P(K.stealRun));
   });
 
   it('report #41 turn 16: HQ’s three ice, the ones the budget covers priced as the real ice, keep the Runner out more', () => {

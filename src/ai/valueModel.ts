@@ -11,48 +11,30 @@
  */
 import { CardInstance, GameState, SideCode, cardDef, getCardScript, rezCostOf } from '../core';
 import { openInstalled, pointsToWin, WINNING_SCORE } from '../core/engine/helpers';
-import { actingSide, frameChecks, frameKeys } from './pricing';
+import { actingSide, frameChecks, frameKeys, P, pricing as pricingFrame } from './pricing';
+import { K } from './params';
 import { corpPorts } from './corpPorts';
 import { Diagnostics, note } from './diagnostics';
 
+/**
+ * The rates that are not learnable settings. The learnable rates that stood here are entries of the settings table
+ * (params.ts; read `P(K.<id>)`): handCore and drawnCard (a card in hand: each of the first handCoreCards, and one beyond
+ * them up to the limit), tagAgainstRunner (the flat rate of a tag; tagsWorth prices tags on the tag clock), ice and
+ * rezzedIceCostShare (installed ice: unrezzed, and rezzed plus a share of its rez cost), anyBreaker (owning a "break any"
+ * breaker), the counters by what they do on the card (Jeff's rule: never by counter type alone): hostedCreditCounter
+ * (Regolith, Azimat...), virusCounter, scoredAgendaCounter (Dividends, Next Big Thing), identityPowerCounter (AU Co.),
+ * cardDrawn (each card a card draws, added to its CARD_VALUES worth), and the defaults for cards with no CARD_VALUES
+ * entry: defaultKeep (Corp asset or upgrade), defaultUpgradeRemote / defaultUpgradeCentral (an upgrade in a scoring
+ * remote / on HQ or R&D) and defaultRig (Runner rig card). RATES.click (no reader: the click entry owns the click) and
+ * RATES.point (no reader) went with learned round 1 part 1.
+ */
 export const RATES = {
-  /** A click left this turn. */
-  click: 1,
-  /** Each of the first `handCore` cards in hand. */
-  handCore: 2,
+  /** How many cards in hand count as the core (structural: an int edge, fixed in round 1). */
   handCoreCards: 3,
-  /** A card in hand beyond the first few, up to the limit. */
-  drawnCard: 1.6,
-  /** An agenda point in a score area. */
-  point: 8,
-  /** A tag against the Runner (the flat rate; tagsWorth prices tags on the tag clock). */
-  tagAgainstRunner: 3,
-  /** Installed ice: unrezzed, and rezzed (plus a share of its rez cost). */
-  ice: 1,
-  rezzedIceCostShare: 0.6,
-  /** Owning any "break any" breaker. */
-  anyBreaker: 2,
-  /** The multiplier on rig cards' CARD_VALUES worth. */
+  /** The multiplier on rig cards' CARD_VALUES worth (an anchor: it holds the scale, spec D1). */
   rigCardScale: 2,
-  /** An advancement counter on a card (Hearts and Minds moves them). */
+  /** An advancement counter on a card (Hearts and Minds moves them; per-card, out of round 1). */
   advancement: 1.5,
-  /** Counters, by what they do on the card (Jeff's rule: never by counter type alone). */
-  counters: {
-    /** A hosted credit (Regolith, Azimat...). */
-    hostedCredit: 0.6,
-    /** A virus counter. */
-    virus: 0.7,
-    /** Dividends and Next Big Thing agenda counters in the score area. */
-    scoredAgenda: 1.5,
-    /** AU Co. power counters on the identity. */
-    identityPower: 0.8,
-  },
-  /** Each card a card draws, added to its CARD_VALUES worth. */
-  cardDrawn: 0.5,
-  /** Cards with no CARD_VALUES entry: Corp asset or upgrade, upgrade [scoring remote, HQ or R&D], Runner rig card. */
-  defaultKeep: 1,
-  defaultUpgrade: [1, 0.5] as [number, number],
-  defaultRig: 2,
 } as const;
 
 /*
@@ -63,49 +45,42 @@ export const RATES = {
 
 /**
  * The click prices, one place for all of them:
- * - CLICK 1.25: a click by default (Jeff's rule: never under a credit). clickRate() is this.
+ * - the entry `click` (P(K.click), placeholder 1.25): a click by default (Jeff's rule: never under a credit). clickRate() is this.
  * - clickWorth (handValues): a side's own click priced by the best plays in its hand, 1 to 3.
  *   clickPrice(state, side, viewer) picks between them.
- * - AGENDA_CLICK 2 (evaluate): a click spent advancing, priced as what it could have built instead.
- * - payoutClick(): the click a payout card takes (Fermenter, Smartware, profiles paid "every click"), at CLICK, so
- *   click-taken money is not cheaper than clicking for a credit.
+ * - the entry `agendaClick` (evaluate.ts): a click spent advancing, priced as what it could have built instead.
+ * - payoutClick(): the click a payout card takes (Fermenter, Smartware, profiles paid "every click"), at the click
+ *   entry, so click-taken money is not cheaper than clicking for a credit.
  */
-export const CLICK = 1.25;
-export const clickRate = (): number => logValue('click', 'clickRate', undefined, CLICK);
-export const payoutClick = (): number => logValue('click', 'payoutClick', undefined, CLICK);
+export const clickRate = (): number => logValue('click', 'clickRate', undefined, P(K.click));
+export const payoutClick = (): number => logValue('click', 'payoutClick', undefined, P(K.click));
 
 /**
- * Worth of `credits` against a need (Jeff's rule): each extra credit is worth 1.8
- * when broke, sliding to 1 at the need, then fading toward 0.3. The sum of
- * those marginal values.
+ * Worth of `credits` against a need (Jeff's rule): each extra credit is worth 1 + slideBelow (1.8)
+ * when broke, sliding to 1 at the need (the anchor, spec D1), then fading toward slideOver (0.3), with a bank of up to
+ * slideBank (3.5) over about slideBankSpan (5) credits past the need. The sum of those marginal values. Below
+ * brokeCredits (4) a side is broke (the Corp can't rez a typical ice in the Runner's turn): `broke` more for the first
+ * credit, sliding to nothing there.
  */
 export function creditSlide(credits: number, need: number, broke = 0): number {
   const c = Math.max(credits, 0);
   const n = Math.max(need, 1);
-  // `broke` more for the first credit, sliding to nothing at BROKE_CREDITS
-  const low = (x: number) => broke * (Math.min(x, BROKE_CREDITS) - Math.min(x, BROKE_CREDITS) ** 2 / (2 * BROKE_CREDITS));
-  const below = (x: number) => x + 0.8 * (x - (x * x) / (2 * n)) + low(x);
+  const brokeAt = P(K.brokeCredits);
+  const slope = P(K.slideBelow);
+  const low = (x: number) => broke * (Math.min(x, brokeAt) - Math.min(x, brokeAt) ** 2 / (2 * brokeAt));
+  const below = (x: number) => x + slope * (x - (x * x) / (2 * n)) + low(x);
   if (c <= n) return below(c) + Math.min(credits, 0);
   const over = c - n;
-  return below(n) + 0.3 * over + 3.5 * (1 - Math.exp(-over / 5));
+  return below(n) + P(K.slideOver) * over + P(K.slideBank) * (1 - Math.exp(-over / P(K.slideBankSpan)));
 }
 
-/** Below this many credits the Corp is broke (it can't rez a typical ice in the Runner's turn). */
-export const BROKE_CREDITS = 4;
-
-/** Worth of each agenda point by the score it takes a side to (index = score reached; 7 is the win). */
-const POINT_STEPS = [0, 8, 8, 9, 10, 12, 15, 15];
-
-/**
- * Settings scripts/human-agreement.ts sweeps to fit the Corp to a human's choices (human games as the
- * teacher instead of fixing one hole at a time). Play leaves them at 1: each scales a rate it names.
+/*
+ * Worth of each agenda point by the score it takes a side to: the entries pointStep1..pointStep7 (score 1 to the win at
+ * 7). The Corp's points scale by the entry corpPoints as the Corp counts them (scripts/human-agreement.ts sweeps it to
+ * fit the Corp to a human's choices; play holds it at 1).
  */
-export const KNOBS = {
-  /** The Corp's points (POINT_STEPS), as the Corp counts them. */
-  corpPoints: 1,
-};
 /**
- * F201: a side's progress to its win, its score read on the 7-point scale POINT_STEPS prices (rules 1.17.2: a side wins at
+ * F201: a side's progress to its win, its score read on the 7-point scale the point steps price (rules 1.17.2: a side wins at
  * its winning score, 7 changed by its identity; Issuaq Adaptics needs 1 less point per hosted power counter). Equal to the
  * score wherever no identity changes the target. The one owner every read of a score as nearness to the win goes through
  * (registry row "A side's progress to its win"; raw score reads stay only at the classed sites, tests/codeHealth.test.ts).
@@ -119,7 +94,7 @@ export function progress(state: GameState, side: SideCode): number {
 /** Worth of a score of `score` points: the sum of its steps. */
 export function pointValue(score: number, scale = 1): number {
   let value = 0;
-  for (let s = 1; s <= score; s++) value += POINT_STEPS[Math.min(s, 7)];
+  for (let s = 1; s <= score; s++) value += P(K.pointStep1 + Math.min(s, 7) - 1);
   return value * scale;
 }
 
@@ -293,7 +268,7 @@ export const setDeckCard = (fn: (state: GameState, side: SideCode, when: DrawWhe
  * deck hook registered. Owner of a card drawn from a deck (docs/ai-priced-quantities.md, valuation table).
  */
 export function cardRate(state: GameState | undefined, side: SideCode, when: DrawWhen): number {
-  return logValue('cardDrawn', 'cardRate', state, state && deckCard ? deckCard(state, side, when) : RATES.drawnCard, side, when);
+  return logValue('cardDrawn', 'cardRate', state, state && deckCard ? deckCard(state, side, when) : P(K.drawnCard), side, when);
 }
 
 /** Worth of `points` more for a side on `score` (averaged decklist points can be fractional). */
@@ -320,20 +295,20 @@ export const stealWins = (state: GameState, points: number): boolean => {
 
 /**
  * Worth of the Runner winning on a steal (R-209): its points settle to 7 and the Corp's to 0, the mirror of flatlineWorth
- * and what sampledEndWorth settles a Runner win to. KNOBS.corpPoints scales the Corp's points for the Corp's own view only
+ * and what sampledEndWorth settles a Runner win to. P(K.corpPoints) scales the Corp's points for the Corp's own view only
  * (as sideStrength). Read by stealWorth (runs.ts, 'runner') and runLoss (corp/pools.ts, 'corp'). Owner of a game end (registry).
  */
 export function stealWinWorth(state: GameState, viewer: SideCode): number {
-  return logValue('gameEnd', 'stealWinWorth', state, pointValue(WINNING_SCORE) - pointValue(progress(state, 'runner')) + pointValue(progress(state, 'corp'), viewer === 'corp' ? KNOBS.corpPoints : 1), viewer);
+  return logValue('gameEnd', 'stealWinWorth', state, pointValue(WINNING_SCORE) - pointValue(progress(state, 'runner')) + pointValue(progress(state, 'corp'), viewer === 'corp' ? P(K.corpPoints) : 1), viewer);
 }
 
 /**
- * evaluate's points term for the Corp viewer: the Corp's points (scaled by KNOBS.corpPoints, as sideStrength's
- * `pointValue(corp.score, viewer === 'corp' ? KNOBS.corpPoints : 1)`, evaluate.ts:680) less the Runner's
+ * evaluate's points term for the Corp viewer: the Corp's points (scaled by P(K.corpPoints), as sideStrength's
+ * `pointValue(corp.score, viewer === 'corp' ? P(K.corpPoints) : 1)`, evaluate.ts:680) less the Runner's
  * (`pointValue(runner.score)`, evaluate.ts:692).
  */
 export function pointsTerm(state: GameState): number {
-  return pointValue(progress(state, 'corp'), KNOBS.corpPoints) - pointValue(progress(state, 'runner'));
+  return pointValue(progress(state, 'corp'), P(K.corpPoints)) - pointValue(progress(state, 'runner'));
 }
 
 /**
@@ -346,12 +321,12 @@ export function pointsTerm(state: GameState): number {
  * Same winner, same line: same price. Read by runnerReply only.
  */
 export function sampledEndWorth(winner: SideCode, rootBoard: number): number {
-  // A Corp win settles the Corp's points term (scaled by KNOBS.corpPoints, as pointsTerm), a Runner win the Runner's
-  return logValue('gameEnd', 'sampledEndWorth', undefined, (winner === 'corp' ? pointValue(7, KNOBS.corpPoints) : -pointValue(7)) + rootBoard, winner, rootBoard);
+  // A Corp win settles the Corp's points term (scaled by P(K.corpPoints), as pointsTerm), a Runner win the Runner's
+  return logValue('gameEnd', 'sampledEndWorth', undefined, (winner === 'corp' ? pointValue(7, P(K.corpPoints)) : -pointValue(7)) + rootBoard, winner, rootBoard);
 }
 
 /** Worth of the first card over the hand-size limit (Jeff's rule: you pick the worst card to discard). */
-export const handFilter = (): number => 0.3;
+export const handFilter = (): number => P(K.handFilter);
 
 /** Every card a side owns, wherever it is (for decklist averages). */
 export function sideCards(state: GameState, side: SideCode): CardInstance[] {
@@ -404,23 +379,32 @@ export function corpIceMean(state: GameState): number {
  * Decklists are public, so the Normal AI stays fair.
  */
 export function buildTarget(state: GameState, side: SideCode): number {
-  // The game id carries its seed, so this is worked out once per game
-  const key = `${side}:${state.id}:${state.corp.identity.cardCode}:${state.runner.identity.cardCode}`;
+  // The game id carries its seed, so this is worked out once per game and table (the frame's: learned round 1 part 1,
+  // spec red team S1: a Corp frame's layers must not serve a Runner frame's)
+  const key = `${side}:${pricingFrame().table.id}:${state.id}:${state.corp.identity.cardCode}:${state.runner.identity.cardCode}`;
   const cached = buildTargets.get(key);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined && !buildAudit.on) return cached;
   const corpCards = sideCards(state, 'corp');
   const runnerCards = sideCards(state, 'runner');
   const ice = corpIceMean(state);
   let target: number;
   if (side === 'corp') {
-    target = 2.5 * ice + mean(corpCards.filter(c => cardDef(c).type_code === 'agenda').map(c => cardDef(c).advancement_cost ?? 3), 3);
+    target = P(K.buildLayers) * ice + mean(corpCards.filter(c => cardDef(c).type_code === 'agenda').map(c => cardDef(c).advancement_cost ?? 3), 3);
   } else {
     const costs = runnerCards.map(c => cardDef(c).cost ?? 0).sort((a, b) => b - a);
-    target = 2.5 * ice + mean(costs.slice(0, 3), 3);
+    target = P(K.buildLayers) * ice + mean(costs.slice(0, 3), 3);
+  }
+  if (cached !== undefined) {
+    // The audit (test-only, learned round 1 proof 3): a value served from the map, worked out again in the asking frame
+    buildAudit.checked++;
+    if (target !== cached) buildAudit.mismatches++;
+    return cached;
   }
   buildTargets.set(key, target);
   return target;
 }
+/** On-hit audit of buildTarget's map (test-only: scripts/learn/proofs, proof 3), as drawAudit is for handValues. */
+export const buildAudit = { on: false, checked: 0, mismatches: 0 };
 
 
 /**
@@ -483,9 +467,6 @@ export const creditNeed = (state: GameState, side: SideCode): number => {
   return Math.max(buildTarget(state, side), boardNeed(state, side));
 };
 
-/** Share of a money operation's net gain that holding its cost already earns: it still takes a click, and a turn. */
-export const MONEY_REACH = 0.5;
-
 /**
  * Money the Corp's credits unlock: the best money
  * operation in HQ it can afford, by its net gain. Credits are lumpy: a broke Corp with Petty Cash
@@ -497,7 +478,7 @@ export function moneyReach(state: GameState): number {
   const card = reachCard(state);
   // Less the credit the click that plays it could have taken instead, so holding it is never worth
   // as much as playing it (a held Petty Cash, +2 for a click, was worth the same as a click for a credit)
-  return card ? MONEY_REACH * Math.max(0, moneyGain(card) - 1) : 0;
+  return card ? P(K.moneyReach) * Math.max(0, moneyGain(card) - 1) : 0;
 }
 
 /** The credits a card's text gains outright ("Gain N credits" at the start of a sentence), or undefined. */
@@ -526,9 +507,6 @@ export function reachCard(state: GameState): CardInstance | undefined {
   return best;
 }
 
-/** The Corp's first credit worth this much more (1.8 + 1 = 2.8), sliding to nothing at BROKE_CREDITS. */
-export const BROKE_SLOPE = 1;
-
 /** Worth of a side's credits on this board, as `viewer` (the deciding side) prices them. Owner of a credit (docs/ai-priced-quantities.md). */
 export function sideCreditValue(state: GameState, side: SideCode, viewer: SideCode): number {
   const credits = side === 'corp' ? state.corp.credits : state.runner.credits;
@@ -539,7 +517,7 @@ export function sideCreditValue(state: GameState, side: SideCode, viewer: SideCo
   // broke Corp's credit click loses to advancing or installing almost anything, and it goes into the Runner's turn
   // unable to rez; a steeper slope all the way to the need would make a click for a credit beat installing Otto
   // Campaign at 6 credits)
-  const broke = side === 'corp' && viewer === 'corp' ? BROKE_SLOPE : 0;
+  const broke = side === 'corp' && viewer === 'corp' ? P(K.brokeSlope) : 0;
   return logValue('credit', 'sideCreditValue', state, reach ? creditSlide(credits + reach, need, broke) + Math.min(credits, 0) : creditSlide(credits, need, broke), side, viewer);
 }
 
@@ -555,7 +533,7 @@ export function creditsLessCost(state: GameState, side: SideCode, viewer: SideCo
   const credits = side === 'corp' ? state.corp.credits : state.runner.credits;
   const need = creditNeed(state, side);
   const own = side === 'corp' && viewer === 'corp';
-  const broke = own ? BROKE_SLOPE : 0;
+  const broke = own ? P(K.brokeSlope) : 0;
   const worth = (c: number, reach: number) => (reach ? creditSlide(c + reach, need, broke) + Math.min(c, 0) : creditSlide(c, need, broke));
   const now = worth(credits, own ? moneyReach(state) : 0);
   const less = worth(credits - n, own ? moneyReach({ ...state, corp: { ...state.corp, credits: credits - n } }) : 0);
@@ -568,8 +546,6 @@ export function creditsLessCost(state: GameState, side: SideCode, viewer: SideCo
  * credit to come, as a multiple of a flat credit. Runner cards only: on the Corp's Regolith it would make taking the
  * credits barely better than leaving them.
  */
-/** Credits on a card are worth this much more than at half the need while the side is short. */
-export const LIQUIDITY_LIFT = 1.1;
 
 export function payoutSlide(state: GameState, side: SideCode, amount: number): number {
   if (amount <= 0) return 1;
@@ -581,7 +557,7 @@ export function payoutSlide(state: GameState, side: SideCode, amount: number): n
   // A tenth on top while short (fading out from half the need to the need): credits on a card get spent while the
   // Runner is still short, so a broke Runner keeps installing Telework Contract and Fermenter (payoutSlide.test.ts)
   const pool = Math.max(credits, need / 2);
-  const lift = 1 + (LIQUIDITY_LIFT - 1) * Math.min(1, Math.max(0, 2 - (2 * credits) / Math.max(need, 1)));
+  const lift = 1 + (P(K.liquidityLift) - 1) * Math.min(1, Math.max(0, 2 - (2 * credits) / Math.max(need, 1)));
   return ((creditSlide(pool + amount, need) - creditSlide(pool, need)) / amount) * lift;
 }
 

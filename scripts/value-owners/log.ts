@@ -11,7 +11,7 @@
  *     carried back into play), restores each sample's context and prices again: the owner (known-answer check 1: the
  *     number play got, n of n) and each copy with the comparison docs/ai-priced-quantities.md states for it;
  *  4. on the Corp formula cards (48), the two V-B columns on the sampled boards: the worth as today against the cost
- *     subtracted once (f(0) - cost) with its linearity in the cost, and the worth with PAYOUT_RISK.corpBare at 0.06
+ *     subtracted once (f(0) - cost) with its linearity in the cost, and the worth with P(PK.payoutCorpBare) at 0.06
  *     against the measured risks (bare: bareAssetRisk, iced: moneyIced).
  *
  * The play itself is not changed: logValue returns the value it was handed, the sink only copies. Per shard, writes
@@ -28,8 +28,8 @@ import { createAgent } from '../../src/ai';
 import { Agent } from '../../src/ai/agent';
 import { GameRunner } from '../../src/ai/playout';
 import { installDiagnostics, newDiagnostics } from '../../src/ai/diagnostics';
-import { Pricing, pricing, withPricing } from '../../src/ai/pricing';
-import { CLICK, DrawWhen, RATES, cardRate, flatlineWorth, pointGain, reachCard, sampledEndWorth, sideCreditValue, valueLoops } from '../../src/ai/valueModel';
+import { Pricing, pricing, withPricing, P } from '../../src/ai/pricing';
+import { DrawWhen, cardRate, flatlineWorth, pointGain, reachCard, sampledEndWorth, sideCreditValue, valueLoops } from '../../src/ai/valueModel';
 import { clickPrice, handByCard, heldWorth, ownHandValue } from '../../src/ai/handValues';
 import { agendaWorth, corpCardValue, handValue, hqTrashCardsLoss, keepValue, tagsWorth } from '../../src/ai/evaluate';
 import { agendaOdds, corpEffect, damageWorth, perTurn, rezzedWorth } from '../../src/ai/effectValues';
@@ -41,6 +41,7 @@ import { PAYOUT_RISK } from '../../src/ai/payoutRisk';
 import { corpKeepValue, runnerCardValue, upgradeValue } from '../../src/ai/cardValues';
 import { CARDS, corpFormula } from '../../src/ai/cards';
 import { clearCaches, dealState, deals, humanFiles } from '../stage-a/harness';
+import { K as PK, makeTable, tableValues } from '../../src/ai/params';
 
 const K = Number(process.argv.slice(2).find(a => /^\d+$/.test(a)) ?? process.env.ARGS?.trim() ?? 4) || 4;
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
@@ -259,7 +260,7 @@ function priceAgain(s: Sample): void {
     case 'clickPrice': {
       const [sd, viewer] = a as [SideCode, SideCode];
       check(s, clickPrice(st, sd, viewer));
-      add('click', 'flat CLICK (playedWorth, payoutClick, clickRate) vs clickPrice', s, { copy: CLICK, owner: s.value }, `${sd} as ${viewer}`);
+      add('click', 'flat P(PK.click) (playedWorth, payoutClick, clickRate) vs clickPrice', s, { copy: P(PK.click), owner: s.value }, `${sd} as ${viewer}`);
       return;
     }
     case 'playedWorth': {
@@ -267,7 +268,7 @@ function priceAgain(s: Sample): void {
       const t = cardDef(card).type_code;
       if (t === 'event' || t === 'operation') return;
       const viewer = (s.ctx.side ?? side(card)) as SideCode;
-      add('click', "playedWorth's CLICK vs clickPrice(card's side, deciding side)", s, { copy: CLICK, owner: clickPrice(st, side(card), viewer) });
+      add('click', "playedWorth's P(PK.click) vs clickPrice(card's side, deciding side)", s, { copy: P(PK.click), owner: clickPrice(st, side(card), viewer) });
       return;
     }
     case 'handAndClicks': {
@@ -292,7 +293,7 @@ function priceAgain(s: Sample): void {
       check(s, hqTrashCardsLoss(st, resource));
       const k = resourceTrashHqCost(st, resource);
       if (k <= 0 || !Number.isFinite(s.value)) return;
-      const ranked = st.corp.hq.map(c => ({ c, loss: Math.max(0.5, keepValue(st, c) - CLICK) })).sort((x, y) => x.loss - y.loss);
+      const ranked = st.corp.hq.map(c => ({ c, loss: Math.max(0.5, keepValue(st, c) - P(PK.click)) })).sort((x, y) => x.loss - y.loss);
       const gone = new Set(ranked.slice(0, k).map(r => r.c.instanceId));
       const after = { ...st, corp: { ...st.corp, hq: st.corp.hq.filter(c => !gone.has(c.instanceId)) } };
       add('hand', 'hqTrashCardsLoss vs ownHandValue(hq) - ownHandValue(hq less those k)', s, { copy: s.value, owner: ownHandValue(st, 'corp') - ownHandValue(after, 'corp') }, `k ${k}`);
@@ -307,8 +308,8 @@ function priceAgain(s: Sample): void {
       // V-B B1 (recount VA-LOG-AVERAGING-MASK): inside an average the owner's hook returns the flat 1.6 itself, so those
       // asks would count as agreement; they go to a row of their own and the comparison rows read outside it only
       const avg = s.ctx.averaging ? ' (averaging: the guard serves 1.6)' : '';
-      add('cardDrawn', `flat 1.6 (handValue) vs cardRate${avg}`, s, { copy: RATES.drawnCard, owner: s.value }, sd);
-      add('cardDrawn', `drawBonus 0.5 vs cardRate${avg}`, s, { copy: RATES.cardDrawn, owner: s.value }, sd);
+      add('cardDrawn', `flat 1.6 (handValue) vs cardRate${avg}`, s, { copy: P(PK.drawnCard), owner: s.value }, sd);
+      add('cardDrawn', `drawBonus 0.5 vs cardRate${avg}`, s, { copy: P(PK.cardDrawn), owner: s.value }, sd);
       return;
     }
     case 'ownHandValue drawWorth':
@@ -321,7 +322,7 @@ function priceAgain(s: Sample): void {
       const [ice, viewer] = a as [CardInstance, SideCode];
       check(s, iceWorth(st, ice, viewer));
       add('ice', 'flatIceWorth vs iceWorth', s, { copy: flatIceWorth(ice), owner: s.value }, `${viewer}, ${ice.isRezzed ? 'rezzed' : 'unrezzed'}`);
-      if (!ice.isRezzed && viewer === 'corp') add('ice', "Ingatan's RATES.ice vs iceWorth (unrezzed, Corp)", s, { copy: RATES.ice, owner: s.value });
+      if (!ice.isRezzed && viewer === 'corp') add('ice', "Ingatan's P(PK.ice) vs iceWorth (unrezzed, Corp)", s, { copy: P(PK.ice), owner: s.value });
       return;
     }
     case 'agendaWorth': {
@@ -342,8 +343,8 @@ function priceAgain(s: Sample): void {
       const [viewer, count, home] = a as [SideCode, number | undefined, GameState | undefined];
       check(s, tagsWorth(st, viewer, count, home));
       const tags = count ?? st.runner.tags;
-      add('tag', 'flat 3 a tag vs tagsWorth', s, { copy: tags * RATES.tagAgainstRunner, owner: s.value }, viewer);
-      add('tag', "Liberation's 1.5 vs tagsWorth(corp, 1)", s, { copy: RATES.tagAgainstRunner * 0.5, owner: tagsWorth(st, 'corp', 1) });
+      add('tag', 'flat 3 a tag vs tagsWorth', s, { copy: tags * P(PK.tagAgainstRunner), owner: s.value }, viewer);
+      add('tag', "Liberation's 1.5 vs tagsWorth(corp, 1)", s, { copy: P(PK.tagAgainstRunner) * 0.5, owner: tagsWorth(st, 'corp', 1) });
       return;
     }
     case 'tagsWorth flat (tag clock)':
@@ -375,7 +376,7 @@ function priceAgain(s: Sample): void {
       // V-B B3: the risk the call used: an asset formula hands its measured risk (ctx.risk), every other Corp card 0.06
       if (typeof owner === 'number') return void add('effectOverTurns', 'perTurn risk used by an asset formula vs bareAssetRisk', s, { copy: risk, owner: bareAssetRisk(st) });
       if (owner !== 'corp') return;
-      add('effectOverTurns', 'perTurn risk used by a non-asset Corp formula (corpBare)', s, { copy: risk, owner: PAYOUT_RISK.corpBare });
+      add('effectOverTurns', 'perTurn risk used by a non-asset Corp formula (corpBare)', s, { copy: risk, owner: P(PK.payoutCorpBare) });
       const at = (risk: number) => withRisk(risk, () => perTurn(st, x, owner, minTurns, maxTurns, wait, lock));
       add('effectOverTurns', 'perTurn at corpBare 0.06 vs at bareAssetRisk (per call)', s, { copy: s.value, owner: at(bareAssetRisk(st)) });
       add('effectOverTurns', 'perTurn at corpBare 0.06 vs at moneyIced (per call)', s, { copy: s.value, owner: at(PAYOUT_RISK.moneyIced) });
@@ -389,7 +390,7 @@ function priceAgain(s: Sample): void {
       const profile = CARD_PROFILES[card.cardCode];
       if (card.isRezzed && hosted > 0) {
         const own = 1 + countersWorth(st, card, 'credit');
-        add('hostedCredit', 'flat hosted x 0.6 (no state) vs 1 + countersWorth', s, { copy: 1 + hosted * RATES.counters.hostedCredit, owner: own }, cardDef(card).title);
+        add('hostedCredit', 'flat hosted x 0.6 (no state) vs 1 + countersWorth', s, { copy: 1 + hosted * P(PK.hostedCreditCounter), owner: own }, cardDef(card).title);
         if (profile) add('hostedCredit', 'payoutWorth(hosted) (profiled path) vs 1 + countersWorth', s, { copy: s.value, owner: own }, cardDef(card).title);
       }
       if (profile && !card.isRezzed) {
@@ -453,15 +454,12 @@ function priceAgainNoBoard(s: Sample): void {
   }
 }
 
-/** PAYOUT_RISK.corpBare set to `risk` for `fn` only (a plain object at run time), caches cleared before and after. */
+/** The entry payoutCorpBare at `risk` for `fn` only: a frame reading a table with it (learned round 1 part 1), caches cleared before and after. */
 function withRisk<T>(risk: number, fn: () => T): T {
-  const was = PAYOUT_RISK.corpBare;
   clearCaches();
-  (PAYOUT_RISK as { corpBare: number }).corpBare = risk;
   try {
-    return fn();
+    return withPricing({ table: makeTable({ payoutCorpBare: risk }, tableValues(pricing().table)) }, fn);
   } finally {
-    (PAYOUT_RISK as { corpBare: number }).corpBare = was;
     clearCaches();
   }
 }

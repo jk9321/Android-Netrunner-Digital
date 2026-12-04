@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { damageThreat, damageWorth, flatlineOdds } from '../src/ai/effectValues';
 import { tagsWorth } from '../src/ai/evaluate';
 import { tagCost } from '../src/ai/runs';
-import { CLICK, cardRate, flatlineWorth } from '../src/ai/valueModel';
+import { cardRate, flatlineWorth } from '../src/ai/valueModel';
 import { createCardInstance, GameState } from '../src/core';
 import { abilityUsedKey } from '../src/core/engine/actions/ability';
 import { newGame, startRunnerTurn } from './helpers';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 describe('the damage clock (Jeff, 2026-10-28; plan.damageClock)', () => {
   it('reads the Corp’s biggest hit and its share of damage cards from the decklist', () => {
@@ -58,7 +60,7 @@ describe('the tag clock (Jeff, 2026-10-28; plan.tagClock)', () => {
     const s = newGame();
     expect(tagsWorth(s, 'runner')).toBe(0);
     s.runner.tags = 2;
-    expect(tagsWorth(s, 'runner')).toBeLessThanOrEqual(2 * (CLICK + 2));
+    expect(tagsWorth(s, 'runner')).toBeLessThanOrEqual(2 * (P(K.click) + 2));
   });
 
   it('a tag costs more with a resource worth trashing in play', () => {
@@ -95,10 +97,10 @@ describe('tags on Vic (Jeff, 2026-10-30; plan.vicTags)', () => {
     const one = tagsWorth(s, 'runner', 1);
     const two = tagsWorth(s, 'runner', 2) - one;
     const three = tagsWorth(s, 'runner', 3) - one - two;
-    expect(one).toBeLessThan(CLICK + 1);
+    expect(one).toBeLessThan(P(K.click) + 1);
     expect(two).toBeGreaterThan(one);
     expect(three).toBeGreaterThanOrEqual(two);
-    expect(tagsWorth(s, 'runner', 3)).toBeLessThanOrEqual(3 * (CLICK + 2));
+    expect(tagsWorth(s, 'runner', 3)).toBeLessThanOrEqual(3 * (P(K.click) + 2));
   });
 
   it('dearer once she has used her ability this turn, or with no click left', () => {

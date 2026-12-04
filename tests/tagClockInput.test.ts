@@ -3,8 +3,8 @@
  * The Corp's basic action "[click], 2[credit]: Trash 1 resource. Take this action only if the Runner is tagged"
  * (Comprehensive Rules 5.2.6g) is what the clock prices (evaluate.ts tagLoss):
  * - part C: the action's cost is its owners' price as the viewer prices them, the click's (clickPrice) and the 2 credits'
- *   (valueModel.ts creditsLessCost, sideCreditValue's own difference with the need read once), not the flat CLICK + 2;
- * - N1 (ruling 3): inside an open hold count the cost is the flat CLICK + 2 (the ai-hold-reentry precedent);
+ *   (valueModel.ts creditsLessCost, sideCreditValue's own difference with the need read once), not the flat P(K.click) + 2;
+ * - N1 (ruling 3): inside an open hold count the cost is the flat P(K.click) + 2 (the ai-hold-reentry precedent);
  * - part P: in the Corp's view a tag punisher in HQ is a flagged operation (a card it plays from HQ); the Runner's view
  *   keeps the flag alone on the deck's odds until F119 carries that damage in both views.
  * Each board asserts its condition first. On the merge base (beta 609c4c3) the C, N1 and P cases are red; the base
@@ -19,14 +19,15 @@ import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { createAgent } from '../src/ai';
 import { tagLossPerTurn, tagsWorth } from '../src/ai/evaluate';
 import { centralShare, onePool } from '../src/ai/hiddenPool';
-import { CLICK, creditsLessCost, sideCreditValue } from '../src/ai/valueModel';
+import { creditsLessCost, sideCreditValue } from '../src/ai/valueModel';
 import { clearHandCaches, clickPrice } from '../src/ai/handValues';
-import { withPricing } from '../src/ai/pricing';
+import { withPricing, P } from '../src/ai/pricing';
 import { corpPorts } from '../src/ai/corpPorts';
 import { cardSynergy } from '../src/ai/synergyTags';
 import { trashedCardCost } from '../src/ai/runs';
 import { inDecision } from './helpers/pricing';
 import { installIceForTest, newGame } from './helpers';
+import { K } from '../src/ai/params';
 
 const ARRUACEIRAS = '34073'; // Arruaceiras Crew
 const LAGO = '34009'; // Lago Paranoá Shelter
@@ -58,7 +59,7 @@ function board(resources: string[], corpCredits: number, hq: string[] = []): Gam
 
 type View = 'corp' | 'runner';
 const perTurn = (s: GameState, viewer: View, skip = 0) => inDecision(s, viewer, () => tagLossPerTurn(s, viewer, skip));
-/** The same, inside an open hold count (N1: the flat CLICK + 2 there; on the merge base, everywhere). */
+/** The same, inside an open hold count (N1: the flat P(K.click) + 2 there; on the merge base, everywhere). */
 const flatPerTurn = (s: GameState, viewer: View, skip = 0) => inDecision(s, viewer, () => withPricing({ countingHold: true }, () => tagLossPerTurn(s, viewer, skip)));
 /** The trash's cost as the clock reads it: inside the tag-pricing frame, in `viewer`'s decision. */
 const cost = (s: GameState, viewer: View) => inDecision(s, viewer, () => withPricing({ pricingTagLoss: true }, () => clickPrice(s, 'corp', viewer) + creditsLessCost(s, 'corp', viewer, 2)));
@@ -66,7 +67,7 @@ const cardCost = (s: GameState, viewer: View) => inDecision(s, viewer, () => wit
 /** A resource's net in the clock (its term, nothing from HQ), read at the flat cost on a board where it pays. */
 function flatNet(code: string): number {
   const s = board([code], 12);
-  return flatPerTurn(s, 'corp') + CLICK + 2;
+  return flatPerTurn(s, 'corp') + P(K.click) + 2;
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -87,12 +88,12 @@ describe('part C: the trash costs its owners’ price', () => {
     expect(perTurn(rich, 'corp')).toBeCloseTo(net - cost(rich, 'corp'), 9);
   });
 
-  it('(b) red on base through part C: the best net is above CLICK + 2 and below the owners’ cost, the next lower; skip 0 and skip 1 read the same', () => {
+  it('(b) red on base through part C: the best net is above P(K.click) + 2 and below the owners’ cost, the next lower; skip 0 and skip 1 read the same', () => {
     const s = board([COOKBOOK, RED_TEAM], 3);
     // The board's condition: Cookbook's net above the flat cost, Red Team's at or under it (lower); C1's cost below
     const cook = flatNet(COOKBOOK);
-    expect(cook).toBeGreaterThan(CLICK + 2);
-    expect(flatNet(RED_TEAM)).toBeLessThanOrEqual(CLICK + 2 + 1e-9);
+    expect(cook).toBeGreaterThan(P(K.click) + 2);
+    expect(flatNet(RED_TEAM)).toBeLessThanOrEqual(P(K.click) + 2 + 1e-9);
     expect(perTurn(s, 'corp', 0)).toBe(perTurn(s, 'corp', 1));
     expect(cook).toBeLessThan(cost(s, 'corp'));
   });
@@ -105,12 +106,12 @@ describe('part C: the trash costs its owners’ price', () => {
     expect(perTurn(s, 'corp', 1)).toBeCloseTo(perTurn(board([LAGO], 12), 'corp'), 9);
   });
 
-  it('N1: inside an open hold count the cost is the flat CLICK + 2; outside it is the owners’ price', () => {
+  it('N1: inside an open hold count the cost is the flat P(K.click) + 2; outside it is the owners’ price', () => {
     const s = board([ARRUACEIRAS], 12);
     // The board's condition: the resource pays at both costs, and the two costs differ
     expect(perTurn(s, 'corp')).toBeGreaterThan(0);
-    expect(Math.abs(cost(s, 'corp') - (CLICK + 2))).toBeGreaterThan(0.1);
-    expect(flatPerTurn(s, 'corp') - perTurn(s, 'corp')).toBeCloseTo(cost(s, 'corp') - (CLICK + 2), 9);
+    expect(Math.abs(cost(s, 'corp') - (P(K.click) + 2))).toBeGreaterThan(0.1);
+    expect(flatPerTurn(s, 'corp') - perTurn(s, 'corp')).toBeCloseTo(cost(s, 'corp') - (P(K.click) + 2), 9);
   });
 });
 
@@ -160,7 +161,7 @@ describe('part P: in the Corp’s view a punisher is a flagged operation', () =>
     // The Runner's view: the trash part at the Runner view's cost, plus the deck's odds of a flagged card, as before P
     const held = 1 - (1 - share) ** s.corp.hq.length;
     expect(perTurn(s, 'runner')).toBeCloseTo(net - cost(s, 'runner') + held * cardCost(s, 'runner'), 9);
-    for (const viewer of ['corp', 'runner'] as const) expect(Math.abs(cost(s, viewer) - (CLICK + 2))).toBeGreaterThan(0.1);
+    for (const viewer of ['corp', 'runner'] as const) expect(Math.abs(cost(s, viewer) - (P(K.click) + 2))).toBeGreaterThan(0.1);
   });
 });
 
@@ -214,7 +215,7 @@ describe('the Runner’s view (pass 1 finding 12; finding 7)', () => {
     const less = { ...s, corp: { ...s.corp, credits: s.corp.credits - 2 } };
     const two = inDecision(s, 'runner', () => sideCreditValue(s, 'corp', 'runner') - sideCreditValue(less, 'corp', 'runner'));
     expect(inDecision(s, 'runner', () => creditsLessCost(s, 'corp', 'runner', 2))).toBeCloseTo(two, 12);
-    expect(flatPerTurn(s, 'runner') - perTurn(s, 'runner')).toBeCloseTo(cost(s, 'runner') - (CLICK + 2), 9);
+    expect(flatPerTurn(s, 'runner') - perTurn(s, 'runner')).toBeCloseTo(cost(s, 'runner') - (P(K.click) + 2), 9);
   });
 });
 

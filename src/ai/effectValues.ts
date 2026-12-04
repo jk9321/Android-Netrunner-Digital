@@ -1,17 +1,19 @@
 import { CardInstance, GameState, SideCode, advancementRequirement, cardDef, getCardDefinition } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
 import { assetRisk, turnsLeft } from './cardProfiles';
-import { PAYOUT_RISK } from './payoutRisk';
+
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
 import { CARDS, advancePayloadOf, corpFormula, runnerFormula } from './cards';
 import { actingSide } from './synergy';
-import { CLICK, cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress } from './valueModel';
+import { cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress } from './valueModel';
 import { agendaWorth, tagsWorth } from './evaluate';
 import { BLOCK, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
 import { centralOdds, onePool } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
-import { REZ_NOW_SHARE, laterTurns, rezBudget } from './iceValues';
+import { laterTurns, rezBudget } from './iceValues';
+import { P } from './pricing';
+import { K } from './params';
 
 /**
  * Assets, upgrades and Runner rig cards (Jeff's rule), their worth worked out in the
@@ -68,13 +70,11 @@ export const PACE = {
 
 /**
  * Virus counters sit until the Runner cashes them and a purge wipes them
- * all: banked like a clicked payout (PAYOUT_RISK.clickWait) and 10% a turn
+ * all: banked like a clicked payout (P(K.payoutClickWait)) and 10% a turn
  * at risk of a purge (else Fermenter is overvalued).
  */
-export const VIRUS_WAIT = PAYOUT_RISK.clickWait * 0.9;
-
-/** The virus wait. */
-export const virusWait = (): number => VIRUS_WAIT;
+/** The virus wait: the clicked payout's wait times the entry virusWait (0.9, the purge risk a turn). */
+export const virusWait = (): number => P(K.payoutClickWait) * P(K.virusWait);
 
 /**
  * Conduit (Jeff's rule): each counter is one more card accessed on
@@ -83,18 +83,17 @@ export const virusWait = (): number => VIRUS_WAIT;
  */
 export function conduitCounterWorth(state: GameState): number {
   let runsLeft = 0;
-  for (let t = 1; t < Math.max(2, turnsLeft(state)); t++) runsLeft += PACE.runs * PACE.conduitRdShare * runSuccess(state, 'rd') * LOCKDOWN ** (t - 1);
-  return accessWorth(state, 'rd') * Math.min(4, runsLeft) * VIRUS_WAIT;
+  for (let t = 1; t < Math.max(2, turnsLeft(state)); t++) runsLeft += PACE.runs * PACE.conduitRdShare * runSuccess(state, 'rd') * P(K.lockdown) ** (t - 1);
+  return accessWorth(state, 'rd') * Math.min(4, runsLeft) * virusWait();
 }
 
-/** A memory unit: room for one more program. */
-export const MU = 1.5;
+/* A memory unit, room for one more program: the entry mu. */
 
 /** Base memory before any console or chip (rules 1.20.2: 4 MU unless the identity says otherwise). */
 const BASE_MU = 4;
 
 /**
- * Worth of the memory a card adds: MU, and as much again while
+ * Worth of the memory a card adds: the entry mu, and as much again while
  * the programs installed and in the grip need more than the base 4 MU, so a
  * console is worth installing when it lets the programs in. Counted against
  * the base, not the current total, so the worth doesn't drop once installed.
@@ -107,7 +106,7 @@ export function muWorth(state: GameState): number {
   const grip = state.runner.grip
     .filter(c => cardDef(c).type_code === 'program' && (!seen || seen.has(c.instanceId)))
     .reduce((n, c) => n + (cardDef(c).memory_cost ?? 0), 0);
-  return state.runner.memoryUnitsUsed + grip > BASE_MU ? 2 * MU : MU;
+  return state.runner.memoryUnitsUsed + grip > BASE_MU ? 2 * P(K.mu) : P(K.mu);
 }
 
 /** An optional ability's worth to its controller: never below not using it (paid abilities are always optional, rule 9.5.3; a "may" conditional ability, 9.6.9). */
@@ -115,7 +114,7 @@ export const optionalTerm = (x: number): number => Math.max(0, x);
 /** Worth of `x` each turn for the turns left, less the risk of losing the card each turn (a number: a Corp card's ctx.risk). */
 export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | number, minTurns = 0, maxTurns = Infinity, wait = 1, lock = 1): number {
   // A Runner card at the untagged rate, tagged or not (F108): what a tag puts at risk is the tag clock's (tagsWorth)
-  const risk = typeof owner === 'number' ? owner : owner === 'corp' ? PAYOUT_RISK.corpBare : PAYOUT_RISK.runnerUntagged;
+  const risk = typeof owner === 'number' ? owner : owner === 'corp' ? P(K.payoutCorpBare) : P(K.payoutRunnerUntagged);
   const turns = Math.min(maxTurns, Math.max(minTurns, turnsLeft(state)));
   let value = 0;
   for (let t = 1; t <= turns; t++) value += x * (wait * (1 - risk)) ** t * lock ** (t - 1);
@@ -131,12 +130,12 @@ export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | 
  * strong early or with cheap breakers, fading as servers lock down.
  */
 
-/** Share of a server's openness left each turn as the Corp adds ice (a guess: about one ice in ten turns per server). */
-export const LOCKDOWN = 0.9;
-/** A rezzed ice the rig can't afford to get past: the run mostly ends there. */
-const BLOCKED_PASS = 0.1;
-/** Rezzed ice the Runner walks through, taking its subroutines (it has none that end the run, or it breaks those). */
-const TANKED_PASS = 0.85;
+/*
+ * Shares of run outcomes (guesses), entries: lockdown, the share of a server's openness left each turn as the Corp adds
+ * ice (about one ice in ten turns per server); blockedPass, a rezzed ice the rig can't afford to get past (the run mostly
+ * ends there); tankedPass, rezzed ice the Runner walks through, taking its subroutines (it has none that end the run, or
+ * it breaks those); passTrim, rezzed ice the rig pays to break.
+ */
 /**
  * The Runner tanks an ice's subroutines on the way to an agenda when it can pay to break the ones
  * that end the run and the rest cost it less than half the agenda is worth to it (net damage
@@ -148,11 +147,13 @@ function canTank(state: GameState, ice: CardInstance, credits: number): boolean 
   // The tanked subroutines' damage together, in order (tankDamage, the owner; RM-TANK-NOT-SINGLE): more than the grip is no way past
   if (tankDamage(state, priced).lethal !== undefined) return false;
   const tank = priced.reduce((n, s) => n + s.cost, 0);
-  return tank < 0.5 * pointGain(progress(state, 'runner'), agendaOdds(state).points);
+  return tank < P(K.tankShare) * pointGain(progress(state, 'runner'), agendaOdds(state).points);
 }
 
-/** Unrezzed ice: the Corp rezzes it when it can afford to, about half the time. */
-const UNREZZED_PASS = { rich: 0.55, broke: 0.9 };
+/*
+ * Unrezzed ice: the Corp rezzes it when it can afford to (at least unknownIceRichAt credits), about half the time: the
+ * entries unrezzedPassRich and unrezzedPassBroke.
+ */
 
 /** Ice is being priced against the rig (pricing context): run odds are the flat guesses inside. */
 export const pricingIce = (): boolean => pricing().pricingIce;
@@ -183,7 +184,7 @@ function ownIce(state: GameState, server: GameState['corp']['servers'][string]):
   return server.ice.flatMap(ice => {
     if (ice.isRezzed) return [ice];
     const share = budget.get(ice.instanceId);
-    return share !== undefined && share >= REZ_NOW_SHARE ? [{ ...ice, isRezzed: true }] : [];
+    return share !== undefined && share >= P(K.rezNowShare) ? [{ ...ice, isRezzed: true }] : [];
   });
 }
 
@@ -197,18 +198,18 @@ function passOdds(state: GameState, ices: CardInstance[], income = 0): number {
   let pass = 1;
   for (const ice of [...ices].reverse()) {
     if (!ice.isRezzed) {
-      pass *= state.corp.credits >= 3 ? UNREZZED_PASS.rich : UNREZZED_PASS.broke;
+      pass *= state.corp.credits >= P(K.unknownIceRichAt) ? P(K.unrezzedPassRich) : P(K.unrezzedPassBroke);
       continue;
     }
     const cost = iceCost(state, ice);
     if (cost <= credits) {
       credits -= cost;
-      pass *= 0.95;
+      pass *= P(K.passTrim);
     } else if (canTank(state, ice, credits)) {
       // Ice that can't end the run (Doomscroll) doesn't stop a Runner who can take what it does (Jeff's rule)
       credits -= iceCreditNeed(state, ice);
-      pass *= TANKED_PASS;
-    } else pass *= BLOCKED_PASS;
+      pass *= P(K.tankedPass);
+    } else pass *= P(K.blockedPass);
   }
   return pass;
 }
@@ -217,13 +218,13 @@ function passOdds(state: GameState, ices: CardInstance[], income = 0): number {
  * Chance the Runner steals an agenda installed in `serverId` on its next
  * turn (Jeff's rule). Measured with scripts/steal-odds.ts:
  * the share of agenda turns behind ice the Runner can afford that end in a
- * steal (STEAL.run), against the credits it holds (STEAL.income: credits it
+ * steal (the entry stealRun), against the credits it holds (STEAL.income: credits it
  * raises first; 12,100 agenda turns measured). Open remotes are a sure
  * steal (86% measured).
  */
-export const STEAL = { run: 0.45, income: 0 };
+export const STEAL = { income: 0 };
 
-export function stealOdds(state: GameState, serverId: string, run = STEAL.run, income = STEAL.income): number {
+export function stealOdds(state: GameState, serverId: string, run = P(K.stealRun), income = STEAL.income): number {
   state = laterTurns(state); // The Runner's next turn, the clicks it will have (not this turn's)
   const server = state.corp.servers[serverId];
   if (!server || pricingIce()) return run * PACE.success;
@@ -250,7 +251,7 @@ export function anySuccess(state: GameState): number {
 }
 
 /** The lock-down per turn. */
-export const lock = (): number => LOCKDOWN;
+export const lock = (): number => P(K.lockdown);
 
 /**
  * An unseen Corp card's agenda odds, as `viewer` sees it (the viewer is passed, never read from the
@@ -366,11 +367,11 @@ export function damageWorth(state: GameState, n: number, drawBack = false, grip 
   const now = life(held);
   // Draw-back (Runner audit RUNNER-DAMAGE-NO-DRAWBACK): damage taken in the Runner's own run leaves it the clicks after the
   // run to draw cards back before the Corp's turn (rule 5.2.7c: a click draws a card). Drawing k of the n back costs k
-  // clicks (CLICK each) and gives the k cards back; the clock is read at the grip it then holds. It draws back as many as
+  // clicks (P(K.click) each) and gives the k cards back; the clock is read at the grip it then holds. It draws back as many as
   // is cheapest, so a full grip does not make damage free (the clicks are paid)
   const back = drawBack ? drawBackClicks(state, true) : 0;
   let best = Infinity;
-  for (let k = 0; k <= Math.min(n, back); k++) best = Math.min(best, (n - k) * card + k * CLICK + flatlineWorth(state) * (life(held - n + k) - now));
+  for (let k = 0; k <= Math.min(n, back); k++) best = Math.min(best, (n - k) * card + k * P(K.click) + flatlineWorth(state) * (life(held - n + k) - now));
   return logValue('damage', 'damageWorth', state, best, n, drawBack, grip);
 }
 
@@ -390,7 +391,7 @@ export function lifeGrip(state: GameState, grip = state.runner.grip.length, draw
 /**
  * The clicks the Runner has left on its own turn to draw cards back before the Corp's turn (rule 5.2.7c: a click draws
  * a card), the one count both draw-backs read (RM-DRAWBACK-TWO): lifeGrip's free draws outside a run, and damageWorth's
- * paid ones (CLICK each) for damage taken in a run. `runClick`: a run not yet started still takes its own click.
+ * paid ones (P(K.click) each) for damage taken in a run. `runClick`: a run not yet started still takes its own click.
  */
 export function drawBackClicks(state: GameState, runClick = false): number {
   if (state.activePlayer !== 'runner') return 0;
@@ -471,23 +472,21 @@ export function ownTurnDamage(state: GameState, code: string): number {
  * falling off over a card or two above it, and only as likely as the Corp
  * is to have a damage card to hand (rule 10.4.4: flatlined on damage beyond the grip).
  */
-/** Share of damage threats the Corp gets to land. */
-export const FLATLINE_LANDS = 0.5;
+/* Share of damage threats the Corp gets to land: the entry flatlineLands. */
 
 export function flatlineOdds(state: GameState, grip: number, corpTurn = false): number { // Owner, with flatlineWorth, of the Runner's standing flatline exposure (registry V18)
   const { burst, share } = damageThreat(state, corpTurn);
   if (burst === 0) return 0;
   // The Corp has to draw the card and land the hit (the Runner has to access or encounter it): about half the time when it holds one
-  const presence = Math.min(1, 4 * share) * FLATLINE_LANDS;
-  return presence / (1 + Math.exp((grip + 0.5 - burst) / 1.2));
+  const presence = Math.min(1, P(K.flatlinePresence) * share) * P(K.flatlineLands);
+  return presence / (1 + Math.exp((grip + 0.5 - burst) / P(K.flatlineSpread)));
 }
 
-/** Share of turns a hand slot lost to core damage holds a card the Runner would have kept (a named guess). */
-export const CORE_SLOT_USE = 0.5;
+/* Share of turns a hand slot lost to core damage holds a card the Runner would have kept (a named guess): the entry coreSlotUse. */
 
 /** Worth of a hand slot already lost to core damage (the damage clock already reads the lower limit). Owner of registry V19. */
 export function coreSlotWorth(state: GameState): number {
-  return CORE_SLOT_USE * cardRate(state, 'runner', 'now');
+  return P(K.coreSlotUse) * cardRate(state, 'runner', 'now');
 }
 
 /**
@@ -514,7 +513,7 @@ export interface CorpEffect {
 export function corpEffect(state: GameState, code: string, rezzed = false): CorpEffect | undefined {
   // A rezzed card's rez cost is paid already (else rezzedWorth takes it off twice)
   const cost = rezzed ? 0 : getCardDefinition(code).cost ?? 0;
-  const risk = getCardDefinition(code).type_code === 'asset' ? assetRisk(state, false) : PAYOUT_RISK.corpBare;
+  const risk = getCardDefinition(code).type_code === 'asset' ? assetRisk(state, false) : P(K.payoutCorpBare);
   const agenda = pointGain(progress(state, 'corp'), agendaOdds(state, 'corp').points);
   const card = cardRate(state, 'corp', 'now');
   // A tag on the Runner (ai-value-time step 2): 4 of the formulas read it, so it is worked out on the first read, at the
@@ -601,12 +600,12 @@ export function placedCounterWorth(state: GameState, card: CardInstance): number
   // A known trap (knownTrap: 7.1.2, 10.2.2b) draws no run: no bluff, and nothing from being accessed again (Urtica's
   // damage). A trap whose counters are its turn-start effect (advancePayload: Clearinghouse) keeps that effect.
   const known = knownTrap(card);
-  const bluff = /ambush|hostile/i.test(def.keywords ?? '') && !known ? 0.3 * (CLICK + 2) : 0;
+  const bluff = /ambush|hostile/i.test(def.keywords ?? '') && !known ? P(K.bluffShare) * (P(K.click) + 2) : 0;
   if (known && !advancePayloadOf(card.cardCode)) return 0;
   const own = CARDS[card.cardCode]?.placedCounter;
-  return own ? own(state, card, bluff) : 0.3;
+  return own ? own(state, card, bluff) : P(K.bluffFloor);
 }
 
 /** Petty Cash comes back from Archives for its 5 credits and the click back: worth its net 2 credits again, a turn later. */
-export const PETTY_CASH_REPLAY = 2 * PAYOUT_RISK.wait;
+export const pettyCashReplay = (): number => 2 * P(K.payoutWait);
 

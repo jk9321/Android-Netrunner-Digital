@@ -1,8 +1,10 @@
 import { CardInstance, GameState } from '../core';
-import { ECON_SCALE, payoutWait, payoutWorth, profileOf, turnsLeft, unrezzedWorth } from './cardProfiles';
+import { payoutWait, payoutWorth, profileOf, turnsLeft, unrezzedWorth } from './cardProfiles';
 import { corpEffect, effectsOn, runnerEffect } from './effectValues';
 import { RATES, cardRate, guardLoop, logValue, payoutSlide } from './valueModel';
 import { CARD_VALUES } from './cards';
+import { P } from './pricing';
+import { K } from './params';
 
 /**
  * The AI's per-card numbers, by card code (each card's `value` in its set's
@@ -28,14 +30,14 @@ export interface CardValue {
 
 
 /** Extra worth of the cards a card draws, now that a card in hand is worth about a credit. */
-const drawBonus = (code: string): number => logValue('cardDrawn', 'drawBonus', undefined, RATES.cardDrawn * (CARD_VALUES[code]?.draws ?? 0), code);
+const drawBonus = (code: string): number => logValue('cardDrawn', 'drawBonus', undefined, P(K.cardDrawn) * (CARD_VALUES[code]?.draws ?? 0), code);
 
 /**
  * Worth of an installed Corp asset or upgrade (1 if not listed). With a game state, a card profile (step 4) prices it instead.
  * Owner of a Corp card's worth before it is installed (docs/ai-priced-quantities.md, valuation table).
  */
 export const corpKeepValue = (code: string, state?: GameState, rezzed = false): number =>
-  logValue('cardBeforeInstall', 'corpKeepValue', state, (state ? unrezzedWorth(state, code) ?? effect(state, code, rezzed)?.keep : undefined) ?? (CARD_VALUES[code]?.keep ?? RATES.defaultKeep) + drawBonus(code), code, rezzed);
+  logValue('cardBeforeInstall', 'corpKeepValue', state, (state ? unrezzedWorth(state, code) ?? effect(state, code, rezzed)?.keep : undefined) ?? (CARD_VALUES[code]?.keep ?? P(K.defaultKeep)) + drawBonus(code), code, rezzed);
 /** A card's worth from what it does (effectValues.ts). */
 const effect = (state: GameState, code: string, rezzed = false) => (effectsOn() ? corpEffect(state, code, rezzed) : undefined);
 /** An econ asset (a card profile or an `econ` entry): a type test, not a price. */
@@ -43,7 +45,7 @@ export const isEconAsset = (code: string): boolean => !!profileOf(code) || CARD_
 /** An upgrade's worth in a scoring remote and on HQ or R&D. */
 export const upgradeValue = (code: string, state?: GameState): [number, number] => {
   const fx = state ? effect(state, code)?.upgrade : undefined;
-  const pair: [number, number] = fx ? [ECON_SCALE * fx[0], ECON_SCALE * fx[1]] : CARD_VALUES[code]?.upgrade ?? RATES.defaultUpgrade;
+  const pair: [number, number] = fx ? [P(K.econScale) * fx[0], P(K.econScale) * fx[1]] : CARD_VALUES[code]?.upgrade ?? [P(K.defaultUpgradeRemote), P(K.defaultUpgradeCentral)];
   logValue('cardBeforeInstall', 'upgradeValue', state, pair[0], code, pair[1]);
   return pair;
 };
@@ -64,7 +66,7 @@ export const runnerCardValue = (code: string, state?: GameState, card?: CardInst
     const pays = payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'runner'), cardRate(state, 'runner', 'later')) * payoutSlide(state, 'runner', hosted);
     return logValue('rigCard', 'runnerCardValue', state, pays / RATES.rigCardScale, code, card, hosted);
   }
-  const flat = () => logValue('rigCard', 'runnerCardValue flat', state, (CARD_VALUES[code]?.rig ?? RATES.defaultRig) + drawBonus(code), code, card);
+  const flat = () => logValue('rigCard', 'runnerCardValue flat', state, (CARD_VALUES[code]?.rig ?? P(K.defaultRig)) + drawBonus(code), code, card);
   // Effect formulas give credits; rig worth is on the board at RATES.rigCardScale per point
   const fx = state && effectsOn() ? guardLoop(state, `runner card ${code} ${card?.instanceId ?? ''}`, () => undefined, () => runnerEffect(state, code, card)) : undefined;
   return logValue('rigCard', 'runnerCardValue', state, fx !== undefined ? fx / RATES.rigCardScale : flat(), code, card);

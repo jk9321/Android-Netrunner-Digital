@@ -1,9 +1,11 @@
 import { GameState } from '../../core';
 import { turnKey } from '../../core/engine/helpers';
-import { cardRate, CLICK, flatlineWorth } from '../valueModel';
+import { cardRate, flatlineWorth } from '../valueModel';
 import { accessWorth, coreDamageWorth, coreSlotWorth, counterWorthOf, damageWorth, lock, PACE, perTurn, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
+import { P } from '../pricing';
+import { K } from '../params';
 
 /**
  * What the AI knows about each Parhelion card's worth, one entry per card (see ./types.ts; docs/new-card-set.md
@@ -161,7 +163,7 @@ export const PARHELION: Record<string, CardAI> = {
     synergy: { gives: { runs: 1, econ: 0.5 } },
     value: { rig: 3 },
     // A click more each turn (the 2 core damage is paid as it installs)
-    runner: state => perTurn(state, CLICK, 'runner'),
+    runner: state => perTurn(state, P(K.click), 'runner'),
   },
   // Flux Capacitor
   '33087': {
@@ -194,7 +196,7 @@ export const PARHELION: Record<string, CardAI> = {
     value: { rig: 1.5, draws: 3 },
     // Its counters are priced by countersWorth on the board and loadedWorth in the grip (R-143), so not here
     runner: () => 0,
-    counters: { power: state => 3 * cardRate(state, 'runner', 'later') - CLICK }, // 3 cards for a click
+    counters: { power: state => 3 * cardRate(state, 'runner', 'later') - P(K.click) }, // 3 cards for a click
   },
   // Nova Initiumia: Catalyst & Impetus (identity: a deck-building rule only)
   '33093': { synergy: {} },
@@ -248,7 +250,7 @@ export const PARHELION: Record<string, CardAI> = {
     value: { keep: 1, upgrade: [1, 1] },
     // A trap: 2 credits for a core damage (or the Runner's clicks left)
     corp: state => {
-      const value = Math.max(0.3, 0.5 * (Math.min(coreHit(state), 2 * CLICK) - 2));
+      const value = Math.max(0.3, 0.5 * (Math.min(coreHit(state), 2 * P(K.click)) - 2));
       return { keep: value, upgrade: [value, value] };
     },
   },

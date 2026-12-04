@@ -1,5 +1,7 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import { THEMES, Theme, cardSynergy } from './synergyTags';
+import { P, pricing } from './pricing';
+import { K, type Table } from './params';
 
 /**
  * Deck-aware hand-keeping for the rule-based AI, and the plan switches.
@@ -256,9 +258,7 @@ export function applyPlanOff(list: string) {
 // The deciding side and its plan live in the pricing context (pricing.ts)
 export { actingSide, asSide } from './pricing';
 
-const IDENTITY = 3;
-const LIVE = 1.5; // in hand or installed
-const DECK = 0.5; // still in the deck
+/* The weights of a card in a side's profile: the entries synergyIdentity (the identity), synergyLive (in hand or installed), synergyDeck (still in the deck). */
 
 /** 0 for nothing, about 0.5 for a few cards' worth, approaching 1 for a deck built on it. */
 const sat = (x: number) => (x <= 0 ? 0 : x / (x + 4));
@@ -292,21 +292,37 @@ function buildOwn(state: GameState, side: SideCode): Profile {
     side === 'corp'
       ? [state.corp.identity, state.corp.hq, corpInstalled(state), state.corp.rd]
       : [state.runner.identity, state.runner.grip, runnerInstalled(state), state.runner.stack];
-  add(p, identity, IDENTITY);
-  for (const c of installed) add(p, c, LIVE);
-  for (const c of hand) add(p, c, LIVE);
-  for (const c of deck) add(p, c, DECK);
+  const live = P(K.synergyLive);
+  add(p, identity, P(K.synergyIdentity));
+  for (const c of installed) add(p, c, live);
+  for (const c of hand) add(p, c, live);
+  for (const c of deck) add(p, c, P(K.synergyDeck));
   return p;
 }
 
-const ownCache = { corp: new WeakMap<GameState, Profile>(), runner: new WeakMap<GameState, Profile>() };
+/** Profiles by the table their weights came from (learned round 1 part 1: the frame's table), side and position. */
+let ownCache = new WeakMap<Table, Record<SideCode, WeakMap<GameState, Profile>>>();
+/** Empties the profiles (between games of a training run: scripts/cache-clears.ts). */
+export const clearOwnCache = (): void => {
+  ownCache = new WeakMap();
+};
 
 /** `side`'s own deck profile in this position. */
 export function deckProfile(state: GameState, side: SideCode): Profile {
-  let p = ownCache[side].get(state);
-  if (!p) ownCache[side].set(state, (p = buildOwn(state, side)));
+  const table = pricing().table;
+  let byTable = ownCache.get(table);
+  if (!byTable) ownCache.set(table, (byTable = { corp: new WeakMap(), runner: new WeakMap() }));
+  let p = byTable[side].get(state);
+  if (p && ownAudit.on) {
+    // The audit (test-only, learned round 1 proof 3): a profile served from the map, worked out again in the asking frame
+    ownAudit.checked++;
+    if (JSON.stringify(buildOwn(state, side)) !== JSON.stringify(p)) ownAudit.mismatches++;
+  }
+  if (!p) byTable[side].set(state, (p = buildOwn(state, side)));
   return p;
 }
+/** On-hit audit of deckProfile's map (test-only: scripts/learn/proofs, proof 3). */
+export const ownAudit = { on: false, checked: 0, mismatches: 0 };
 
 /** Extra reason to keep a Runner card in hand: how well it fits the deck's plan (0 to about 1). */
 export function keepBonus(state: GameState, card: CardInstance): number {
@@ -316,7 +332,7 @@ export function keepBonus(state: GameState, card: CardInstance): number {
   const own = deckProfile(state, side);
   const syn = cardSynergy(cardDef(card));
   let v = 0;
-  for (const [t, w] of Object.entries(syn.gives ?? {})) v += (w ?? 0) * sat(own.demand[t as Theme] - (syn.wants?.[t as Theme] ?? 0) * LIVE);
-  for (const [t, w] of Object.entries(syn.wants ?? {})) v += (w ?? 0) * sat(own.supply[t as Theme] - (syn.gives?.[t as Theme] ?? 0) * LIVE);
+  for (const [t, w] of Object.entries(syn.gives ?? {})) v += (w ?? 0) * sat(own.demand[t as Theme] - (syn.wants?.[t as Theme] ?? 0) * P(K.synergyLive));
+  for (const [t, w] of Object.entries(syn.wants ?? {})) v += (w ?? 0) * sat(own.supply[t as Theme] - (syn.gives?.[t as Theme] ?? 0) * P(K.synergyLive));
   return Math.min(1, v);
 }

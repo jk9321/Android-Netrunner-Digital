@@ -1,14 +1,15 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
 import { maxHandSize, rezCost } from '../core/engine/cardEffects';
 import { iceCost, isTrap } from './runs';
-import { KNOBS, RATES, guardLoop, logValue, memo, pointGain, pointValue, progress } from './valueModel';
+import { guardLoop, logValue, memo, pointGain, pointValue, progress } from './valueModel';
 import { PACE } from './effectValues';
 import { archivedAgendaLoss } from './evaluate';
 import { corpKeepValue } from './cardValues';
 import { centralAccess } from './threatModel';
 import { turnsLeft } from './cardProfiles';
 import { freeRezTargets } from './freeRez';
-import { actingSide, plan, pricing } from './pricing';
+import { actingSide, P, plan, pricing } from './pricing';
+import { K } from './params';
 import { scoringRemote } from './board';
 import { unseenKey } from './handValues';
 import { corpPorts } from './corpPorts';
@@ -21,8 +22,7 @@ import { corpPorts } from './corpPorts';
  * stop. Unrezzed ice counts only while the Corp can pay to rez it (Jeff's rule), and the Runner, who can't see it, values it by the odds.
  */
 
-/** Worth of ice that stops the Runner outright (breakerTypeWorth keeps this base rate). */
-export const ICE_STOP = 8;
+/* Worth of ice that stops the Runner outright: the entry iceStop (8; breakerTypeWorth keeps this base rate). */
 /** Credits a Runner raises in a turn, for iceStop (a named guess: 4 clicks at a credit each). */
 export const RUNNER_TURN_INCOME = 4;
 /**
@@ -30,8 +30,8 @@ export const RUNNER_TURN_INCOME = 4;
  * their credits plus two turns of income (at least the base 8), and unbreakable ice counts at that ceiling.
  */
 export function iceStop(state?: GameState): number {
-  if (state) return Math.max(ICE_STOP, stopCredits(state) + 2 * RUNNER_TURN_INCOME);
-  return ICE_STOP;
+  if (state) return Math.max(P(K.iceStop), stopCredits(state) + 2 * RUNNER_TURN_INCOME);
+  return P(K.iceStop);
 }
 
 /**
@@ -75,22 +75,23 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   // R-216: the ice protects on later turns, so its break price reads the board as they see it
   state = laterTurns(state);
   if (state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
-  if (ice.isRezzed) return RATES.ice + Math.min(iceStop(state), iceCost(state, ice)) * protects(original, ice, viewer);
+  if (ice.isRezzed) return P(K.ice) + Math.min(iceStop(state), iceCost(state, ice)) * protects(original, ice, viewer);
   // The Runner doesn't know what it is: iceCost's guess for unrezzed ice
-  if (viewer === 'runner') return RATES.ice + iceCost(state, ice);
+  if (viewer === 'runner') return P(K.ice) + iceCost(state, ice);
   // The Corp knows: what it would cost the Runner once rezzed, held back a little for the rez still to pay, by the
   // share of the Corp's one pool of credits this ice can count on (rezBudget)
   const share = rezBudget(state).get(ice.instanceId) ?? 0;
   // (No share, nothing to scale: ice in HQ skips protects' look over every server. The break cost
   // is still worked out: skipping it changed play with every switch off, so something it calls keeps state; audit item)
   const stop = Math.min(iceStop(state), iceCost(state, { ...ice, isRezzed: true }));
-  return RATES.ice + (share > 0 ? share * stop * protects(original, ice, viewer) : 0);
+  return P(K.ice) + (share > 0 ? share * stop * protects(original, ice, viewer) : 0);
 }
 
-/** plan.iceProtects: the share of its break cost an ice in a server holding nothing (and planned for nothing) keeps. */
-export const ICE_UNGUARDED = 0.2;
-/** plan.iceProtects: the share of the average agenda's stake an empty scoring remote counts, as the place the next one goes. */
-export const ICE_PLANNED = 0.5;
+/*
+ * plan.iceProtects: the share of its break cost an ice in a server holding nothing (and planned for nothing) keeps is the
+ * entry iceUnguarded; the share of the average agenda's stake an empty scoring remote counts, as the place the next one
+ * goes, is icePlanned.
+ */
 
 /**
  * plan.iceProtects (Corp view only): ice is worth what it
@@ -109,7 +110,7 @@ function protects(state: GameState, ice: CardInstance, viewer: SideCode): number
   return memo(state, `iceProtects:hand:${ice.cardCode}:${unseenKey(state)}`, () => {
     const existing = Object.values(state.corp.servers).map(s => protectsIn(state, s, ice));
     const found = scoringRemote(state) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, Math.min(iceStop(state), iceCost(state, { ...ice, isRezzed: true }))));
-    return Math.max(ICE_UNGUARDED, found, ...existing);
+    return Math.max(P(K.iceUnguarded), found, ...existing);
   });
 }
 
@@ -119,13 +120,13 @@ function protectsIn(state: GameState, server: ServerState, extra?: CardInstance)
     const ice = extra ? [...server.ice, extra] : server.ice;
     const breaks = ice.reduce((n, c) => n + Math.min(iceStop(state), iceCost(state, { ...c, isRezzed: true })), 0);
     if (breaks <= 0) return 1;
-    return Math.max(ICE_UNGUARDED, Math.min(1, serverStake(state, server) / breaks));
+    return Math.max(P(K.iceUnguarded), Math.min(1, serverStake(state, server) / breaks));
   });
 }
 
 /** What a breach of `server` would cost the Corp over the turns its ice stands, as the Corp sees it (plan.iceProtects). */
 export function serverStake(state: GameState, server: ServerState): number {
-  const swing = (points: number) => pointValue(progress(state, 'corp') + points, KNOBS.corpPoints) - pointValue(progress(state, 'corp'), KNOBS.corpPoints) + pointGain(progress(state, 'runner'), points);
+  const swing = (points: number) => pointValue(progress(state, 'corp') + points, P(K.corpPoints)) - pointValue(progress(state, 'corp'), P(K.corpPoints)) + pointGain(progress(state, 'runner'), points);
   const turns = turnsLeft(state);
   if (server.id === 'hq' || server.id === 'rd') {
     // One access each run (7.4.1b-c), at the agenda loss centralAccess prices one access at, on the runs the Runner
@@ -158,20 +159,21 @@ function plannedStake(state: GameState): number {
   const agendas = [...state.corp.hq, ...state.corp.rd].filter(c => cardDef(c).type_code === 'agenda');
   if (!agendas.length) return 0;
   const points = agendas.reduce((n, c) => n + (cardDef(c).agenda_points ?? 1), 0) / agendas.length;
-  return ICE_PLANNED * (pointValue(progress(state, 'corp') + points, KNOBS.corpPoints) - pointValue(progress(state, 'corp'), KNOBS.corpPoints) + pointGain(progress(state, 'runner'), points));
+  return P(K.icePlanned) * (pointValue(progress(state, 'corp') + points, P(K.corpPoints)) - pointValue(progress(state, 'corp'), P(K.corpPoints)) + pointGain(progress(state, 'runner'), points));
 }
 
-/** Share of an unrezzed ice's rezzed worth the Corp counts while it can pay for the rez now (the rest is the rez still to pay). */
-export const REZ_NOW_SHARE = 0.6;
-/** The share for ice the pool can't cover now but next turn's income would: one Runner turn unprotected, not the whole game. */
-export const REZ_NEXT_SHARE = 0.3;
+/*
+ * Share of an unrezzed ice's rezzed worth the Corp counts while it can pay for the rez now (the rest is the rez still to
+ * pay): the entry rezNowShare; for ice the pool can't cover now but next turn's income would (one Runner turn
+ * unprotected, not the whole game): rezNextShare.
+ */
 /** Credits a Corp raises in a turn, for the rez budget (a named guess: 3 clicks at a credit each). */
 export const CORP_TURN_INCOME = 3;
 
 /**
  * The rez budget: the unrezzed ice draws its rez costs from one pool, best stop first (what it would cost the Runner once
- * rezzed, per credit of rez): the ice the pool covers gets REZ_NOW_SHARE, the ice a turn's income more would cover
- * REZ_NEXT_SHARE, the rest nothing (else 3 credits "protect" a 3-credit ice on a remote and another on HQ at once).
+ * rezzed, per credit of rez): the ice the pool covers gets the entry rezNowShare, the ice a turn's income more would cover
+ * rezNextShare, the rest nothing (else 3 credits "protect" a 3-credit ice on a remote and another on HQ at once).
  * Ice a coming free rez pays for (Send a Message, Unleash) is covered
  * without drawing on the pool.
  */
@@ -191,7 +193,7 @@ function countRezBudget(state: GameState): Map<string, number> {
     for (const ice of server.ice) {
       if (ice.isRezzed) continue;
       if (free.has(ice.instanceId)) {
-        shares.set(ice.instanceId, REZ_NOW_SHARE);
+        shares.set(ice.instanceId, P(K.rezNowShare));
         continue;
       }
       waiting.push({ ice, id: ice.instanceId, cost: rezCost(state, ice), stop: 0 });
@@ -204,7 +206,7 @@ function countRezBudget(state: GameState): Map<string, number> {
   // the stops (iceCost, the costly part) aren't needed
   const cheap = waiting.filter(w => w.cost <= now);
   if (cheap.reduce((sum, w) => sum + w.cost, 0) <= now && !waiting.some(w => w.cost > now && w.cost <= now + next)) {
-    for (const w of cheap) shares.set(w.id, REZ_NOW_SHARE);
+    for (const w of cheap) shares.set(w.id, P(K.rezNowShare));
     return shares;
   }
   for (const w of waiting) {
@@ -223,11 +225,11 @@ function countRezBudget(state: GameState): Map<string, number> {
   for (const ice of waiting) {
     if (ice.cost <= now) {
       now -= ice.cost;
-      shares.set(ice.id, REZ_NOW_SHARE);
+      shares.set(ice.id, P(K.rezNowShare));
     } else if (ice.cost <= now + next) {
       next -= ice.cost - now;
       now = 0;
-      shares.set(ice.id, REZ_NEXT_SHARE);
+      shares.set(ice.id, P(K.rezNextShare));
     }
   }
   return shares;
@@ -235,7 +237,7 @@ function countRezBudget(state: GameState): Map<string, number> {
 
 /** The flat rate (iceWorth's loop-guard fallback): ice, and a share of its rez cost once rezzed. */
 export const flatIceWorth = (ice: CardInstance): number =>
-  logValue('ice', 'flatIceWorth', undefined, ice.isRezzed ? RATES.ice + RATES.rezzedIceCostShare * (cardDef(ice).cost ?? 0) : RATES.ice, ice);
+  logValue('ice', 'flatIceWorth', undefined, ice.isRezzed ? P(K.ice) + P(K.rezzedIceCostShare) * (cardDef(ice).cost ?? 0) : P(K.ice), ice);
 
 const ICE_TYPES = ['barrier', 'code gate', 'sentry'] as const;
 const deckShares = new Map<string, Record<string, number>>();
@@ -276,8 +278,8 @@ export function deckIceShare(state: GameState): Record<string, number> {
  * (runnerRigValue).
  */
 export function breakerTypeWorth(state: GameState, type: string, odds: Record<string, number> = iceTypeOdds(state)): number {
-  const clock = Math.min(1, turnsLeft(state) / 4);
-  return 3 * ICE_STOP * odds[type] * clock;
+  const clock = Math.min(1, turnsLeft(state) / P(K.breakerClockTurns));
+  return 3 * P(K.iceStop) * odds[type] * clock;
 }
 
 const typeFlags = new Map<string, boolean[]>();
@@ -292,8 +294,7 @@ function iceTypeFlags(code: string): boolean[] {
   return flags;
 }
 
-/** Weight of the decklist against the ice the Corp has actually shown, in pieces of ice. */
-const DECK_PRIOR = 3;
+/* Weight of the decklist against the ice the Corp has actually shown, in pieces of ice: the entry deckPrior. */
 
 /**
  * Share of each ice type the Runner should expect to meet: the ice the Corp
@@ -306,7 +307,7 @@ export function iceTypeOdds(state: GameState): Record<string, number> {
     ...Object.values(state.corp.servers).flatMap(s => s.ice).filter(c => c.isRezzed),
     ...state.corp.archives.faceUp.filter(c => cardDef(c).type_code === 'ice'),
   ];
-  const count: Record<string, number> = Object.fromEntries(ICE_TYPES.map(t => [t, DECK_PRIOR * deck[t]]));
+  const count: Record<string, number> = Object.fromEntries(ICE_TYPES.map(t => [t, P(K.deckPrior) * deck[t]]));
   for (const ice of shown) {
     const flags = iceTypeFlags(ice.cardCode);
     for (let i = 0; i < ICE_TYPES.length; i++) if (flags[i]) count[ICE_TYPES[i]]++;
@@ -315,6 +316,5 @@ export function iceTypeOdds(state: GameState): Record<string, number> {
   return Object.fromEntries(ICE_TYPES.map(t => [t, count[t] / total]));
 }
 
-/** An AI breaker covers every type, but costs more to use: this share of each type it alone covers. */
-export const AI_BREAKER_SHARE = 0.6;
+/* An AI breaker covers every type, but costs more to use: the entry aiBreakerShare of each type it alone covers. */
 

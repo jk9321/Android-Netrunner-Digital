@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PETTY_CASH_REPLAY, iceAdvanceWorth, placedCounterWorth, rezzedWorth } from '../src/ai/effectValues';
+import { pettyCashReplay, iceAdvanceWorth, placedCounterWorth, rezzedWorth } from '../src/ai/effectValues';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { agendaWorth } from '../src/ai/evaluate';
 import { newGame } from './helpers';
@@ -49,7 +49,7 @@ describe('value hacks replaced by the model (Jeff, 2026-10-28; plan.modelHacks)'
   });
 
   it('Petty Cash replays for its net 2 credits', () => {
-    expect(PETTY_CASH_REPLAY).toBeCloseTo(1.7);
+    expect(pettyCashReplay()).toBeCloseTo(1.7);
   });
 });
 
