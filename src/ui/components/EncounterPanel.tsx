@@ -23,6 +23,7 @@ import { Keyword } from './Keyword';
 import { IceTypeIcons, breakerTypes } from './IceTypeIcons';
 import { StatTumbler } from './StatTumbler';
 import { planBreakerEncounter } from '../encounterPlan';
+import { useIceBroken } from '../tableFx';
 
 /** Crisp up-arrow icon for icebreaker strength boosts. */
 function BoostIcon({ className = 'inline w-3 h-3 mr-1 -mt-0.5' }: { className?: string }) {
@@ -95,6 +96,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
   const seat = useSeat();
   const encounter = state.activeRun?.encounter;
   const ice = encounteredIce(state);
+  const brokenFx = useIceBroken(ice?.instanceId ?? null);
   const encounterKey = encounter && ice ? `${state.turnNumber}:${ice.instanceId}:${state.activeRun?.icePassed ?? 0}` : '';
   // Rows that have offered break buttons during this encounter keep every
   // button slot afterwards (greyed out once used), so nothing slides under the cursor.
@@ -220,19 +222,30 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
       </div>
 
       <ol className="space-y-1">
-        {subs.map((sub, i) => (
-          <li
-            key={i}
-            className={`text-xs font-mono px-2 py-1 rounded-[2px] border ${
-              encounter.broken[i]
-                ? 'border-emerald-800 bg-emerald-950/40 text-emerald-400 line-through'
-                : 'border-slate-700 bg-black/40 text-slate-200'
-            }`}
-          >
-            <SubroutineIcon className={`inline w-3 h-3 mr-1.5 -mt-0.5 shrink-0 ${encounter.broken[i] ? 'text-emerald-500/70' : 'text-cyan-400'}`} />
-            {sub.label}
-          </li>
-        ))}
+        {subs.map((sub, i) => {
+          const justBroke = Boolean(brokenFx?.indices.includes(i));
+          return (
+            <li
+              key={i}
+              className={`relative overflow-hidden text-xs font-mono px-2 py-1 rounded-[2px] border ${
+                encounter.broken[i]
+                  ? `border-emerald-800 bg-emerald-950/40 text-emerald-400 line-through ${justBroke ? 'fx-sub-broken-flash' : ''}`
+                  : 'border-slate-700 bg-black/40 text-slate-200'
+              }`}
+            >
+              <SubroutineIcon className={`inline w-3 h-3 mr-1.5 -mt-0.5 shrink-0 ${encounter.broken[i] ? 'text-emerald-500/70' : 'text-cyan-400'}`} />
+              {sub.label}
+              {justBroke && brokenFx && (
+                <span
+                  key={`slash-${brokenFx.seq}-${i}`}
+                  data-testid={`sub-break-slash-${i}`}
+                  aria-hidden="true"
+                  className="fx-sub-slash pointer-events-none absolute inset-x-1 top-1/2 h-[2px] bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.95)]"
+                />
+              )}
+            </li>
+          );
+        })}
       </ol>
 
       {breakerRows.length > 0 && (

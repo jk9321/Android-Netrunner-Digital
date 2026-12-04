@@ -18,7 +18,7 @@ import { iceSubtypes } from '../../core/engine/ice';
 import type { IceSubtype } from '../../core/scripts/types';
 import { shouldReduceMotion } from '../animations';
 import { liveCardModifiers, useLiveGameState } from '../liveValues';
-import { useLastActed } from '../tableFx';
+import { useBreakerBoosted, useIceBroken, useLastActed } from '../tableFx';
 
 /** Dwell delay before a tabletop card opens its floating hover popout, so passing across a busy board stays calm. */
 export const BOARD_HOVER_DWELL_MS = 220;
@@ -367,7 +367,11 @@ const CardOverlays: React.FC<{
           {card.advancementCounters > 0 && (() => {
             const info = !hidden ? cardDef(card) : null;
             return (
-              <span data-kw="advance" className={`${badge} bg-amber-400 text-black border-amber-200 inline-flex items-center gap-[0.2em]`}>
+              <span
+                key={`adv-${card.advancementCounters}`}
+                data-kw="advance"
+                className={`${badge} ${!notInstalled ? 'fx-counter-pop' : ''} bg-amber-400 text-black border-amber-200 inline-flex items-center gap-[0.2em]`}
+              >
                 <AdvancementIcon className="w-[1.25em] h-[1.25em]" />
                 <StatTumbler value={card.advancementCounters} />
                 {info?.type_code === 'agenda' && info.advancement_cost ? (
@@ -422,24 +426,24 @@ const CardOverlays: React.FC<{
         {tokens && (
           <div className="flex flex-col items-end gap-[0.2em]">
             {(t.credit ?? 0) > 0 && (
-              <span className={`${badge} bg-amber-500 text-black border-amber-200`} data-kw="credit">
+              <span key={`cr-${t.credit}`} className={`${badge} ${!notInstalled ? 'fx-counter-pop' : ''} bg-amber-500 text-black border-amber-200`} data-kw="credit">
                 <Credits amount={<StatTumbler value={t.credit!} />} />
               </span>
             )}
             {(t.virus ?? 0) > 0 && (
-              <span className={`${badge} bg-lime-500 text-black border-lime-200 inline-flex items-center gap-[0.2em]`} data-kw="virus-counter">
+              <span key={`vr-${t.virus}`} className={`${badge} ${!notInstalled ? 'fx-counter-pop' : ''} bg-lime-500 text-black border-lime-200 inline-flex items-center gap-[0.2em]`} data-kw="virus-counter">
                 <VirusIcon className="w-[1.4em] h-[1.4em]" />
                 <StatTumbler value={t.virus!} />
               </span>
             )}
             {(t.power ?? 0) > 0 && (
-              <span className={`${badge} bg-violet-500 text-white border-violet-200 inline-flex items-center gap-[0.2em]`} title="Power counters">
+              <span key={`pw-${t.power}`} className={`${badge} ${!notInstalled ? 'fx-counter-pop' : ''} bg-violet-500 text-white border-violet-200 inline-flex items-center gap-[0.2em]`} title="Power counters">
                 <PowerIcon className="w-[1.25em] h-[1.25em]" />
                 <StatTumbler value={t.power!} />
               </span>
             )}
             {(t.agenda ?? 0) > 0 && (
-              <span className={`${badge} bg-teal-400 text-black border-teal-100 inline-flex items-center gap-[0.2em]`} title="Agenda counters">
+              <span key={`ag-${t.agenda}`} className={`${badge} ${!notInstalled ? 'fx-counter-pop' : ''} bg-teal-400 text-black border-teal-100 inline-flex items-center gap-[0.2em]`} title="Agenda counters">
                 <AgendaIcon className="w-[1.25em] h-[1.25em]" />
                 <StatTumbler value={t.agenda!} />
               </span>
@@ -483,6 +487,8 @@ const FlippingCard: React.FC<CardViewProps> = props => {
 
   const isInstalledOnTable = !props.notInstalled && onTable;
   const lastActed = useLastActed(isInstalledOnTable ? props.card.instanceId : null);
+  const boostSeq = useBreakerBoosted(isInstalledOnTable ? props.card.instanceId : null);
+  const brokenFx = useIceBroken(isInstalledOnTable ? props.card.instanceId : null);
   const lastActedRing =
     !markClass && lastActed
       ? lastActed.side === 'corp'
@@ -543,6 +549,22 @@ const FlippingCard: React.FC<CardViewProps> = props => {
         showTooltip={showTooltip}
         setShowTooltip={setShowTooltip}
       />
+      {boostSeq > 0 && !prefersReduced && (
+        <div
+          key={`boost-${boostSeq}`}
+          data-testid={`breaker-boost-fx-${props.card.instanceId}`}
+          aria-hidden="true"
+          className="fx-boost-pulse pointer-events-none absolute inset-0 rounded-[3px] z-20"
+        />
+      )}
+      {brokenFx && !prefersReduced && (
+        <div
+          key={`crack-${brokenFx.seq}`}
+          data-testid={`ice-break-fx-${props.card.instanceId}`}
+          aria-hidden="true"
+          className="fx-ice-crack pointer-events-none absolute inset-0 rounded-[3px] z-20"
+        />
+      )}
       {rezFlashSeq > 0 && !prefersReduced && (
         <motion.div
           key={rezFlashSeq}

@@ -9,7 +9,7 @@
  * N actions (default 12; an AI game is replayed from its saved actions) and the last N log lines (default 25) before the failure. Exits 1 if it still fails.
  */
 import { readFileSync } from 'node:fs';
-import { FUZZ_DECKS, fuzzEngineGame, summaryLine, type EngineFuzzResult } from './engine-fuzz-check';
+import { fuzzDeck, fuzzEngineGame, summaryLine, type EngineFuzzResult } from './engine-fuzz-check';
 import { createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 
@@ -25,11 +25,7 @@ const corpId = opt('corp') ?? saved.corp;
 const runnerId = opt('runner') ?? saved.runner;
 const tail = Number(opt('tail') ?? 12);
 const logLines = Number(opt('log') ?? 25);
-const deck = (id: string | undefined) => {
-  const d = FUZZ_DECKS.find(x => x.id === id);
-  if (!d) throw new Error(`Unknown deck ${id}`);
-  return d;
-};
+const deck = fuzzDeck;
 if (!Number.isFinite(seed)) throw new Error('Give a fail-<seed>.json file or --seed, --corp and --runner');
 
 // An AI game is replayed from its saved actions (the AI is not re-run); a random game from its seed alone

@@ -28,6 +28,7 @@ import { RunnerBoard } from './ui/components/RunnerBoard';
 import { DockedHandBar } from './ui/components/HandRow';
 import { canSeeCorpSecrets, canSeeRunnerSecrets } from './ui/viewer';
 import { GameOverlays, canAnswerActivePrompt, promptPanelPropsFromController, runOverlayPropsFromController } from './ui/components/GameOverlays';
+import { TabletopFxStage } from './ui/components/TableFxOverlay';
 import { PromptPanel, isPromptDockable } from './ui/components/PromptPanel';
 import { RunOverlay } from './ui/components/RunOverlay';
 import { AccessedPanel } from './ui/components/AccessedPanel';
@@ -450,6 +451,7 @@ function GameScreen({
 
   const [shiftSide, setShiftSide] = useState<SideCode | null>(null);
   const prevActivePlayer = useRef(activePlayer);
+  const tabletopRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (prevActivePlayer.current !== activePlayer && !winner) {
@@ -632,12 +634,13 @@ function GameScreen({
             {/* TabletopHoverContext marks cards inside <main> as tabletop cards (board-click targeting + hover dwell) */}
             <TabletopHoverContext.Provider value={true}>
               <main
+                ref={tabletopRef}
                 onClick={e => {
                   if (!selectedCardId) return;
                   if ((e.target as HTMLElement).closest('button, [data-hand-card], [data-board-target], [data-server-target]')) return;
                   setSelectedCardId(null);
                 }}
-                className="flex-1 min-w-0 min-h-0 flex flex-col gap-2"
+                className="relative flex-1 min-w-0 min-h-0 flex flex-col gap-2"
               >
                 {/* Victory Banner */}
                 {ended && (
@@ -727,6 +730,7 @@ function GameScreen({
                     }
                   />
                 )}
+                <TabletopFxStage containerRef={tabletopRef} />
               </main>
             </TabletopHoverContext.Provider>
 
