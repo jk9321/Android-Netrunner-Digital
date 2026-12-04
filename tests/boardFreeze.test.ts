@@ -12,7 +12,7 @@ import '../src/ai';
  * (tests, fuzzer, batches), so an in-place edit throws; in play (frameChecks off) memo's entries and the two decision views
  * hang on the state object, keyed only by what is not in it (L-40, L-41).
  */
-const honest = <T>(side: 'corp' | 'runner', f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide(side, f));
+const honest = <T>(side: 'corp' | 'runner', f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide(side, f));
 /** Runs `f` as play does: no frameChecks, no freeze (tests/setup.ts turns both on). */
 function asInPlay<T>(f: () => T): T {
   frameChecks.on = false;
@@ -96,7 +96,7 @@ describe('R-115 step 3: in play the entries hang on the state object', () => {
       const s = newGame();
       const first = honest('corp', () => corpDecisionView(s));
       expect(honest('corp', () => corpDecisionView(s))).toBe(first);
-      const other = withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true, bypass: !plan().bypass } }, () => asSide('corp', () => corpDecisionView(s)));
+      const other = withPricing({ plan: { ...plan(), hiddenDraws: true, runnerReply: !plan().runnerReply } }, () => asSide('corp', () => corpDecisionView(s)));
       expect(other).not.toBe(first);
     });
   });

@@ -7,7 +7,6 @@ import { runLine } from '../src/ai/runner/runLine';
 import { asSide } from '../src/ai/pricing';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { HeuristicCorpAI } from '../src/ai/corpAI';
-import { tuning } from '../src/ai/synergy';
 import { cont, giveCard, installIceForTest, installProgramForTest, newGame, passTurn, run, startRunnerTurn } from './helpers';
 
 const S_DOBRADO = '34012';
@@ -43,20 +42,10 @@ describe('Runner AI bypass (plan.bypass)', () => {
     s.runner.credits = 5;
     return s;
   }
-  const withPlan = <T,>(on: boolean, work: () => T): T => {
-    const was = tuning.plan.bypass;
-    tuning.plan.bypass = on;
-    try {
-      return work();
-    } finally {
-      tuning.plan.bypass = was;
-    }
-  };
 
   it('S-Dobrado: the first ice encountered is free (rules 6.5.8a)', () => {
     const s = setup();
     expect(runRank(s, 'hq')).toBe(-Infinity);
-    expect(withPlan(false, () => runRank(s, 'hq', runEventOptions(S_DOBRADO, s)))).toBe(-Infinity);
     expect(runRank(s, 'hq', runEventOptions(S_DOBRADO, s))).toBeGreaterThan(0);
   });
 
@@ -102,7 +91,7 @@ describe('Runner AI bypass (plan.bypass)', () => {
     let s = setup();
     const m = installProgramForTest(s, MALANDRAGEM);
     s.runner.rig.programs.find(c => c.instanceId === m)!.tokens.power = 2;
-    expect(withPlan(false, () => runRank(s, 'hq'))).toBe(-Infinity);
+    expect(runRank(setup(), 'hq')).toBe(-Infinity); // without it
     expect(runRank(s, 'hq')).toBeGreaterThan(0);
     s = structuredClone(s); // asked boards are frozen (F3 askedFreeze): edit a copy
     s.turnFlags[`once:${m}:0`] = 1; // used this turn
@@ -180,7 +169,6 @@ describe('Runner AI bypass (plan.bypass)', () => {
     s.runner.rig.programs.find(c => c.instanceId === m)!.tokens.power = 2;
     s = cont(run(s, 'hq'));
     expect(s.activeRun?.encounter).toBeTruthy();
-    expect(withPlan(false, () => creditsAhead(s))).toBe(Infinity);
     expect(creditsAhead(s)).toBe(0);
   });
 
@@ -202,7 +190,6 @@ describe('Runner AI bypass (plan.bypass)', () => {
       return a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : '?';
     };
     expect(answer()).toBe('yes');
-    expect(withPlan(false, answer)).toBe('no');
   });
 });
 

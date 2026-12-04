@@ -289,7 +289,7 @@ export class HeuristicRunnerAI implements Agent {
       return freeRunCut(this.onBoard(best, paidView, before));
     }
     // Window of Opportunity (plan.bypass): its install first (worth what the board gains, with no click), then its run
-    if (cardCode === WINDOW_OF_OPPORTUNITY && plan().bypass && prompt?.side === 'runner' && !state.activeRun) {
+    if (cardCode === WINDOW_OF_OPPORTUNITY && prompt?.side === 'runner' && !state.activeRun) {
       let ready = after;
       for (let i = 0; i < 3; i++) {
         const next = activePrompt(ready);

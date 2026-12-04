@@ -24,7 +24,7 @@ import { bruteWith, type WalkFacts } from './helpers/bruteWalk';
 
 const Brute = bruteWith((s, start, targets) => new Walk(walkBoard(s, start, targets), targets.map(searchTarget)) as unknown as WalkFacts);
 
-const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('runner', f));
+const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', f));
 
 /** HQ behind a rezzed Whitespace (30074: lose 3; if the Runner has 6 or less, end the run), the Runner with no rig. */
 function whitespace(credits: number): GameState {
@@ -185,7 +185,7 @@ describe('R-C1 W2 commit 1: the bypass modes fit the masks (R-139 guard)', () =>
     s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
     installIceForTest(s, '30074', 'hq');
     for (let k = 0; k < 16; k++) installProgramForTest(s, '34081');
-    const fits = (n: number) => withPricing({ plan: { ...plan(), bypass: true } }, () => fitMasks(n === 16 ? s : trimmed(n), 'hq'));
+    const fits = (n: number) => fitMasks(n === 16 ? s : trimmed(n), 'hq');
     const trimmed = (n: number) => ({ ...s, runner: { ...s.runner, rig: { ...s.runner.rig, programs: s.runner.rig.programs.slice(0, n) } } });
     expect(fits(15)).toHaveLength(1);
     expect(() => fits(16)).toThrow(/bypass modes/);

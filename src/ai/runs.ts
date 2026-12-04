@@ -823,10 +823,10 @@ export function iceCost(state: GameState, ice: CardInstance): number {
 /**
  * Physarum Entangler on this ice: a credit a subroutine bypasses it on every
  * encounter (rules 6.5.8a), unless it is a barrier: its entry's holdFacts.hostBypass, which the walk reads too (R-A
- * A-move). Undefined when none is hosted or the Runner can't pay (its budget and plan.bypass: the Runner's policy).
+ * A-move). Undefined when none is hosted or the Runner can't pay (its budget: the Runner's policy).
  */
 export function physarumCost(state: GameState, ice: CardInstance): number | undefined {
-  if (!plan().bypass || !ice.isRezzed) return undefined;
+  if (!ice.isRezzed) return undefined;
   const bypass = state.runner.rig.programs.map(p => (p.hostedOnId === ice.instanceId ? CARDS[p.cardCode]?.holdFacts?.hostBypass : undefined)).find(b => b);
   if (!bypass || iceSubtypes(ice, state).includes(bypass.unlessSubtype)) return undefined;
   const credits = plannedSubroutines(state, ice).length * bypass.creditsPerSubroutine;
@@ -984,7 +984,7 @@ function firstIceOf(option: FirstIceBypass['option']): FirstIceBypass | undefine
  */
 export function bypassesAhead(state: GameState, inner: CardInstance[], encountering: boolean): Set<string> {
   const run = state.activeRun;
-  if (!plan().bypass || !run || run.icePosition === null) return new Set();
+  if (!run || run.icePosition === null) return new Set();
   const current = state.corp.servers[run.server]?.ice[run.icePosition];
   // Approaching (or just past) rezzed ice not being encountered: counted as encountered, to be safe
   const encounters = (run.runFlags?.encounters ?? 0) + (current?.isRezzed && !encountering ? 1 : 0);
@@ -1010,7 +1010,7 @@ export interface RunBegun {
 }
 export function runFirstIceUses(state: GameState, begun?: RunBegun): { at: number; clicks: number; forced: boolean }[] {
   const run = begun ?? state.activeRun;
-  if (!plan().bypass || !run) return [];
+  if (!run) return [];
   const out: { at: number; clicks: number; forced: boolean }[] = [];
   const first = runFactsOf(run.eventCode)?.firstIce;
   if (first?.option === 'bypassFirst') {
@@ -2084,7 +2084,7 @@ export interface Bypasses {
 export function runBypasses(state: GameState, serverId: string, options: RunOptions = {}, ahead?: { ice: CardInstance[]; encounters: number }): Bypasses {
   const out: Bypasses = { ids: new Set(), price: 0 };
   const server = state.corp.servers[serverId];
-  if (!plan().bypass || !server) return out;
+  if (!server) return out;
   // Before the run: all of its ice; during it, the ice still ahead (outermost first) after the encounters so far
   const outward = ahead?.ice ?? [...server.ice].reverse();
   const done = ahead?.encounters ?? 0;

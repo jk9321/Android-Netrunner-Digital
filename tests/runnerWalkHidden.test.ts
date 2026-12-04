@@ -32,7 +32,7 @@ import { POISON, codesOf, permuteUnseen, poisonHidden, seeded, unseenSlots } fro
  * known unrezzed ice (M10).
  */
 const read = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
-const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true, plannerSeed: true } }, () => asSide('runner', f));
+const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', f));
 const reset = () => {
   clearHandCaches();
   clearDamageThreats();

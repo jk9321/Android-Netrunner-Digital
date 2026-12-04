@@ -9,7 +9,7 @@ import { pointValue, pointsTerm, sampledEndWorth } from './valueModel';
 import { turnSeed } from './threatModel';
 import { inReply, note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
-import { PLANNER, currentDecisionSeed, searchPiece } from './turnPlanner';
+import { PLANNER, currentDecisionSeed } from './turnPlanner';
 import { frameChecks, plan } from './pricing';
 import { promptInPlaceIds, promptShownIds } from './runner/prompt';
 import { corpKnowsRd, corpSeenGrip, replySamples, setOraclePlayout } from './oracle';
@@ -147,10 +147,10 @@ function runnerRdMemoryOnDeal(state: GameState, rd: CardInstance[], fixed: Set<n
   return out;
 }
 
-/** R&D shuffled except at `fixed` positions (`canonical`: the loose cards put in instance-id order first, plannerSeed). */
-function shuffleRdKeeping<T extends { instanceId: string }>(rng: Parameters<typeof shuffleInPlace>[0], rd: T[], fixed: Set<number>, canonical = false): T[] {
+/** R&D shuffled except at `fixed` positions (the loose cards put in instance-id order first: the decision's common deal). */
+function shuffleRdKeeping<T extends { instanceId: string }>(rng: Parameters<typeof shuffleInPlace>[0], rd: T[], fixed: Set<number>): T[] {
   const rest = rd.filter((_, i) => !fixed.has(i));
-  const loose = shuffleInPlace(rng, canonical ? byId(rest) : rest);
+  const loose = shuffleInPlace(rng, byId(rest));
   return rd.map((c, i) => (fixed.has(i) ? c : loose.shift()!));
 }
 
@@ -158,23 +158,21 @@ const byId = <T extends { instanceId: string }>(cards: T[]): T[] => [...cards].s
 
 /** The deal's shuffler for sample `k` and the order the cards are dealt from (shared by both sides' guesses). */
 function dealFor(state: GameState, k: number) {
-  const common = searchPiece('plannerSeed');
-  const rng = createRng(((common ? currentDecisionSeed() ?? turnSeed(state) : state.rng?.state ?? 1) ^ Math.imul(k + 1, 0x9e3779b1)) >>> 0);
-  const order = common ? byId : <T,>(cards: T[]) => cards;
-  return { rng, order, common };
+  const rng = createRng(((currentDecisionSeed() ?? turnSeed(state)) ^ Math.imul(k + 1, 0x9e3779b1)) >>> 0);
+  return { rng, order: byId };
 }
 
 /**
  * `state` with the cards the Corp can't see dealt at random (sample `k`): the Corp's view.
  *
- * plan.plannerSearch plannerSeed (structural review item 4): the seed is the decision's (turnPlanner.ts
+ * The common deal (structural review item 4, plannerSeed folded 2026-12-04): the seed is the decision's (turnPlanner.ts
  * currentDecisionSeed: the game, turn and clicks left; outside a decision the threat's turnSeed), not the end state's rng, and the cards are dealt from a fixed order (by instance id). The
  * planner's candidates end in different rng states whenever one of them drew or shuffled, so each was compared on its
  * own deal as well as its own line; now all candidates of a decision see the same guessed grip, stack and R&D order. Nothing
  * new is read: the same cards are hidden, only which guess is drawn changes.
  */
 export function guessHidden(state: GameState, k: number, redeal?: ReadonlySet<string>): GameState {
-  const { rng, order, common } = dealFor(state, k);
+  const { rng, order } = dealFor(state, k);
   // plan.keepKnownHand (Gemini audit, 2026-11-01): grip cards the Corp has seen (MuslihaT, Mutual Favor) stay where they are
   const known = corpSeenGrip(state, 'reply'); // plan.oracle.grip: the whole grip
   const seen = state.runner.grip.filter(c => known.has(c.instanceId));
@@ -186,10 +184,10 @@ export function guessHidden(state: GameState, k: number, redeal?: ReadonlySet<st
   const fixed = corpKnownRdSlots(state);
   // Untangle U1d commit 3 (F138; rules 10.2.2a, 4.2.3): a planner line's unseen draws (`redeal`, turnPlanner.ts redealOf)
   // go back on top of R&D before its one shuffle and are dealt from the top again, as a draw is: each sample sees a guess
-  // of what the line drew, not the playout's one deal. No extra randomness: with plannerSeed, R&D is then the cards a
+  // of what the line drew, not the playout's one deal. No extra randomness: R&D is then the cards a
   // line that drew nothing shuffles, so the common deal holds. Only cards still in HQ are dealt again
   const back = redeal?.size ? state.corp.hq.filter(c => redeal.has(c.instanceId)) : [];
-  const dealt = shuffleRdKeeping(rng, [...back, ...state.corp.rd], back.length ? new Set([...fixed].map(i => i + back.length)) : fixed, common);
+  const dealt = shuffleRdKeeping(rng, [...back, ...state.corp.rd], back.length ? new Set([...fixed].map(i => i + back.length)) : fixed);
   const drew = dealt.slice(0, back.length);
   const rd = dealt.slice(back.length);
   const hq = back.length ? state.corp.hq.map(c => (redeal!.has(c.instanceId) ? drew.shift()! : c)) : state.corp.hq;
@@ -222,7 +220,7 @@ export function runnerUnknownSlots(state: GameState, memory?: RunnerMemory): { i
  * by giving the fixed instances other codes, so the board keeps its shape (instance ids, counters, runnerKnows): an
  * unrezzed ice gets an ice, a facedown root card a kind it can be (an advanced one an advanceable card; B4b), and
  * whatever is left goes back into HQ, R&D and Archives (sizes unchanged). `s` must be a copy whose slot cards may be
- * changed. `canonical` (plan.plannerSeed): the codes are dealt from a fixed order (sorted), so the deal depends only on
+ * changed. `canonical` (the decision's common deal; Hard's search deals without it): the codes are dealt from a fixed order (sorted), so the deal depends only on
  * which cards are unseen, not on where they really are. The one owner of "the Runner's guess of the Corp's hidden cards"
  * (ai-honest-runner-view; red team 3): guessRunnerView and the Hard AI's determinize both call it.
  */
@@ -358,10 +356,10 @@ function withCorpCardCopies(state: GameState): GameState {
  * the unseen cards really are. `memory`: the cards the deciding Runner has accessed, which keep their identity.
  */
 export function guessRunnerView(state: GameState, k: number, memory?: RunnerMemory): GameState {
-  const { rng, order, common } = dealFor(state, k);
+  const { rng, order } = dealFor(state, k);
   const stack = shuffleInPlace(rng, order([...state.runner.stack]));
   const view = withCorpCardCopies(state);
-  dealRunnerUnknowns(view, () => nextFloat(rng), memory, common, promptPins(state));
+  dealRunnerUnknowns(view, () => nextFloat(rng), memory, true, promptPins(state));
   // The Corp's memory of R&D is not the Runner's to read (red team 2026-11-16 corp-rd-memory, finding 7; 4.2.2)
   return { ...view, rng: createRng(rng.state), runner: { ...state.runner, stack }, corp: { ...view.corp, rdKnownToCorp: undefined } };
 }
@@ -458,7 +456,7 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
       tally('reply', 'nakedAgendaRuns', naked.filter(id => ran.has(id)).length);
       // (Jeff's bug report, 2026-10-31; plan.openStealUnrun) only agendas in remotes the Runner didn't run: one it ran and
       // was stopped from (The Red Room, LEO) survived the run it was counted stolen for
-      const unrun = plan().openStealUnrun ? naked.filter(id => !ran.has(id)).flatMap(id => gr.state.corp.servers[id]?.root.map(c => c.instanceId) ?? []) : nakedAgendas;
+      const unrun = naked.filter(id => !ran.has(id)).flatMap(id => gr.state.corp.servers[id]?.root.map(c => c.instanceId) ?? []);
       // Audit Step 1: a game end in this sample is one deal of hidden cards, a chance, not a certainty:
       // priced on the point clock from the reply root's board (valueModel sampledEndWorth, 1.7.2) instead of the leaf's ±1000
       const last = gr.state;
@@ -466,7 +464,7 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
       if (settle) rootBoard ??= leaf({ ...end, winner: null, winReason: null }) - pointsTerm(end);
       const value = settle
         ? sampledEndWorth(last.winner!, rootBoard!)
-        : leaf(last) - (plan().openSteal ? openAgendaLoss(gr.state, nakedAgendas.filter(id => unrun.includes(id))) : 0);
+        : leaf(last) - openAgendaLoss(gr.state, nakedAgendas.filter(id => unrun.includes(id)));
       values.push(value);
       total += value;
     }
