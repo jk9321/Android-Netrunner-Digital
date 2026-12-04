@@ -144,8 +144,8 @@ function tollOf(state: GameState, s: Extract<LineStep, { kind: 'toll' }>): TollF
 }
 
 /**
- * The toll taken as itself fits exactly what the card's toll does (audit AI-W2-TOLL-STEP-PAYS),
- * nothing broader: a toll that ends the run, an answer that ends it unsuccessfully (6.9.6c; a paid
+ * The toll taken as itself fits exactly what the card's toll does (audit AI-W2-TOLL-STEP-PAYS), nothing broader: a
+ * toll that ends the run, an answer that ends it unsuccessfully (6.9.6c; a paid
  * answer simulated through a quiet breach ends the run too, successfully: Manegarm Skunkworks' "pay 5", listed first); a
  * tag, the tag and no click (Jaguarundi); a loss, the loss (Seraph's 3, from the pool: credits paid, or none from an
  * empty pool) and nothing its alternatives take. A toll with no facts fits no answer (the translator's default then).

@@ -49,13 +49,13 @@ export const upgradeValue = (code: string, state?: GameState): [number, number] 
 };
 /**
  * Worth of an installed Runner card beyond icebreaker coverage (2 if not listed). Owner of a Runner rig card's worth (registry).
- * A card with a profile (Telework Contract, Open Market) is worth what it will still pay out: its payouts
- * from `hosted` credits over the turns left, each payout's wait, on the Runner's money slide, in rig points (L-02 item 35, one owner
- * for addRigCard and the grip's price). The hosted credits
- * are the caller's and must be passed: the board's credit counters, or the profile's load for a card not installed (a
- * default would price either a half-spent card at its load or a grip card at 0). Its credits are its payouts, so its readers
- * do not add them again as counters. Asked before the formula's loop guard, as the copies were: no path from the payout
- * reaches the same card on the same position, and the guard's fallback would be an unrelated flat.
+ * A card with a profile (Telework Contract, Open Market) is worth what it will still pay out: its payouts from `hosted`
+ * credits over the turns left, each payout's wait, on the Runner's money slide, in rig points (L-02 item 35, one owner
+ * for addRigCard and the grip's price). The hosted credits are the caller's and must be passed: the board's credit
+ * counters, or the profile's load for a card not installed (a default would price either a half-spent card at its load
+ * or a grip card at 0). Its credits are its payouts, so its readers do not add them again as counters. Asked before the
+ * formula's loop guard, as the copies were: no path from the payout reaches the same card on the same position, and the
+ * guard's fallback would be an unrelated flat.
  */
 export const runnerCardValue = (code: string, state?: GameState, card?: CardInstance, hosted?: number): number => {
   const profile = state ? profileOf(code) : undefined;

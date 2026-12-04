@@ -72,7 +72,8 @@ function positionKey(state: GameState): string {
  * plan.oracle.safestRemote: plays the Runner AI's next turn from `state` with the real hidden cards (the grip, the
  * stack, R&D and every facedown card as they are), the Corp giving up any clicks it has left, and reads what the Runner
  * did. The Runner plays as the Normal batch Runner does (HeuristicRunnerAI, its planner on; a Hard batch's Runner
- * differs, and only Normal batches were run); the Corp answers its rez windows and prompts with the rule-based Corp. Null when the engine refuses the position (a look-ahead's hand-built board).
+ * differs); the Corp answers its rez windows and prompts with the rule-based Corp. Null when the engine refuses the
+ * position (a look-ahead's hand-built board).
  */
 function runnerNextTurn(state: GameState): RunnerTurn | null {
   const key = positionKey(state);

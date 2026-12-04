@@ -5,7 +5,8 @@
  * The reading: the value of a way is the worth of the end board it reaches (runner/walkWorth.ts), the Runner's choice the
  * max, the Corp's the min; the pool carried in the state, a payment it cannot cover fails that way, Aircheck's lock makes
  * the pool readable and not spendable (1.2.2); rows 2, 3 and 5's cuts off (3b, 6 and 15 are shared rules), and every
- * Runner member at its Runner value (cut table: netrunner-ai/runner-rework/r-c1/w0/cut-table.md in project files). The memo key adds the pool, the damage,
+ * Runner member at its Runner value (cut table: netrunner-ai/runner-rework/r-c1/w0/cut-table.md in project files). The
+ * memo key adds the pool, the damage,
  * core damage and discards, `bounced`, the no-steal mark and the labels (row 16; the clicks are in the traversal's key
  * with `keysClicks`, the lock is a constant of the question). Each end board's worth is memoized per question.
  *

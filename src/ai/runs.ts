@@ -1679,7 +1679,7 @@ function trashNet(state: GameState, card: CardInstance, serverId: string, at?: B
   return at ? accessTrash(state, card, at)?.net ?? 0 : trashNetNoPurse(state, card, serverId);
 }
 
-/** trashNet without a purse (runRestWorth and accessCredits: no purse, R-157): as it was before V3. */
+/** trashNet without a purse (runRestWorth and accessCredits: no purse, R-157). */
 function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string): number {
   const cost = trashCost(state, card);
   if (cost == null || cannotStealOrTrash(state, card)) return 0;
@@ -1732,7 +1732,7 @@ export function accessTrash(state: GameState, card: CardInstance, at: BreachPurs
   return { net: Math.max(0, net - hit.tags * accessTag(state, at, after.pool)), after };
 }
 
-/** The walk's end board after the access spent part of its purse: the pool's credits are the board's (Rev 1 S1). */
+/** The walk's end board after the access spent part of its purse: the pool's credits are the board's. */
 const spentBoard = (state: GameState, purse: BreachPurse): GameState => (purse.pool === state.runner.credits ? state : { ...state, runner: { ...state.runner, credits: purse.pool } });
 
 /**
