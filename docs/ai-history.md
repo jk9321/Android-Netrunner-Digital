@@ -1616,6 +1616,8 @@ shownByState.set(freezeAsked(state), out); // read only once asked (F3's tripwir
 // A and B, the breach-only worth, its tail and its answers, with their one reader, the save-up shortfall)
 [cut]
 // R-D 2e (C1, red team C1-c): the line is this run's; a rerun after a stopper's end is a new run, asked again on its
+[a declared approximation): the Corp's tr] (beta 6c659d72, F199)
+// F199 option 3c (plan.takeGrain, a declared approximation): the Corp's trash takes walk the free cards by their loss
 ```
 
 ## src/ai/runner/terms.ts
@@ -1808,6 +1810,8 @@ shownByState.set(freezeAsked(state), out); // read only once asked (F3's tripwir
 * by runnerAI.ts scoreMain alone, on a failing line too, and read by no walk reader.
 [rezzedOn]
 /** V8 (rev 1, red team S2): the Corp's servers with the ice of `up` rezzed (the line's rezzes; each one the Runner knows, 1.12.5). */
+[as the take's static price] (beta 6c659d72, F199)
+* rig-wide `trashedCardCost` where it has no hook (every icebreaker). F199 option 3c reads it as the take's static price
 ```
 
 ## src/ai/runnerAI.ts
@@ -2520,6 +2524,8 @@ if (wins) fire('winSteal'); // the lockstep's `winSteal` tag: a winning steal th
 // The deciding side and its plan live in the pricing context (pricing.ts, structural review item 6)
 [if]
 // The Runner's only: the Corp's hand-keeping lost its batch (2026-10-25; docs/ai-history.md tuning.keep)
+[takeGrain] (beta 6c659d72, F199)
+* F199 option 3c (brief runner-rework/briefs/rd-f199-opt3-take-grain.md rev 0 + rulings; a declared approximation):
 ```
 
 ## src/ai/synergyTags.ts
@@ -2886,6 +2892,21 @@ if (ws.reran) return undefined; // R-D cp fix E: the rerun is a new run (5.2.7f)
 * R-33a (Corp co-read D2, exact): the walk's turn begun by the turn-start run (WalkBoard.turnStart; FAIL where the first
 [taken]
 * WalkBoard.rigHosts), sorted. With no hosted card it is the plain `[...gone, ...ids]` sorted, as before R-210.
+[did not walk (Reading.takePrice; a count] (beta 6c659d72, F199)
+/** F199 option 3c: free cards a Corp take did not walk (Reading.takePrice; a count for the lockstep, never read by a value). */
+[a walk reads other than] (beta 6c659d72, F199)
+* F199 (briefs rd-f199-walk-cost.md rev 0 E1, rd-f199-opt3-take-grain.md 3c): the rig indexes a walk reads other than
+* through `gone`: a plan's breaker, counter and lowering cards; the bypass cards; the cards that act as a run begins (all
+[, the card's static loss price (walkWort] (beta 6c659d72, F199)
+* F199 option 3c (plan.takeGrain; a declared approximation): by rig index, the card's static loss price (walkWorth.ts
+[some node of this walk reads besides `go] (beta 6c659d72, F199)
+/** F199 option 3c (Reading.takePrice): the rig indexes some node of this walk reads besides `gone`, and each card's scope class. */
+[a trash take of `what` walks on] (beta 6c659d72, F199)
+* F199 option 3c (Reading.takePrice; plan.takeGrain, a declared approximation): the cards a trash take of `what` walks on
+* the breach board's own rig readers (the tag clock, Corp formulas reading the rig, playedWorth; red team M2), a free
+[Walk (constructor)] (beta 6c659d72, F199)
+// Red team M1: a free card stands in for another only where every take of this question admits both; the scope
+// The approach tolls with the encounters' (red team M10): their tags and net damage count where the encounters' do
 ```
 
 ## src/ai/winNow.ts

@@ -408,7 +408,7 @@ export function rezzedOn(state: GameState, up: string[]): GameState['corp']['ser
 /**
  * One rig card's loss as the end board prices it (`endParts`' lostCards, its one owner; R-C2 Part 1d, R-143): the card as
  * it leaves, with `virus` and `power` counters, at its rig worth (the `runner` hook plus the counters it holds), or the
- * rig-wide `trashedCardCost` where it has no hook (every icebreaker). F199 option 3c reads it as the take's static price
+ * rig-wide `trashedCardCost` where it has no hook (every icebreaker). F199 reads it as the take's static price
  * (runLine.ts runnerReading's takePrice).
  */
 export function lostCardPrice(state: GameState, card: CardInstance, virus: number, power: number): number {

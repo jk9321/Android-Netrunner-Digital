@@ -27,15 +27,15 @@ export const FAIL = Infinity;
  * tree).
  */
 export const walkWork = { q: 0, w: 0 };
-/** F199 option 3c: free cards a Corp take did not walk (Reading.takePrice; a count for the lockstep, never read by a value). */
+/** F199: free cards a Corp take did not walk (Reading.takePrice; a count for the lockstep, never read by a value). */
 export const walkTakes = { dropped: 0 };
 
 /**
- * F199 (briefs rd-f199-walk-cost.md rev 0 E1, rd-f199-opt3-take-grain.md 3c): the rig indexes a walk reads other than
- * through `gone`: a plan's breaker, counter and lowering cards; the bypass cards; the cards that act as a run begins (all
- * of them under a trash for cost, which reads every card's cost); hosts and hosted cards (rigHosts: a taken host takes its
- * hosted cards); each target ice's granters, Botulus, bypassers and rez payers; trojans, purge-trashed cards and the
- * counted cards (memo key). Every other card is "free": the walk reads it only as a card that may be gone.
+ * F199: the rig indexes a walk reads other than through `gone`: a plan's breaker, counter and lowering cards; the
+ * bypass cards; the cards that act as a run begins (all of them under a trash for cost, which reads every card's cost);
+ * hosts and hosted cards (rigHosts: a taken host takes its hosted cards); each target ice's granters, Botulus,
+ * bypassers and rez payers; trojans, purge-trashed cards and the counted cards (memo key). Every other card is "free":
+ * the walk reads it only as a card that may be gone.
  */
 export function rigReadsOf(board: WalkBoard, targets: SearchTarget[], counted: number[]): Set<number> {
   const out = new Set<number>(counted);
@@ -457,7 +457,7 @@ export interface Reading<V, S extends WalkState = WalkState> {
   /** Row 2 off: the rig indexes "trash 1 installed `what`" may take (a constant of the question; those gone are dropped). */
   trashable?(what: TrashWhat): number[];
   /**
-   * F199 option 3c (plan.takeGrain; a declared approximation): by rig index, the card's static loss price (walkWorth.ts
+   * F199 (plan.takeGrain; a declared approximation): by rig index, the card's static loss price (walkWorth.ts
    * lostCardPrice at the question's start). At a Corp trash take the cards no node of the walk reads (rigReadsOf, no
    * counters, not on Mayfly's list) are walked one per scope class, the highest priced (ties: the lower index); the
    * cards the walk reads are all walked (corpTakes). Absent: every card is walked. Asked once, at the first take.
@@ -523,7 +523,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private readonly later: string[];
   /** The rig cards whose counters the walk reads (breakers, Botulus): the others' counters stay out of the memo key. */
   private readonly counted: number[];
-  /** F199 option 3c (Reading.takePrice): the rig indexes some node of this walk reads besides `gone`, and each card's scope class. */
+  /** F199 (Reading.takePrice): the rig indexes some node of this walk reads besides `gone`, and each card's scope class. */
   private readonly takeGrain?: { reads: Set<number>; scope: string[]; price?: number[] };
   /** By run: whether its approaches read the Runner's clicks (key them by clicks). The last run's breach ends the walk, so
    * its clicks are read only by a bioroid's click breaks and a toll paid in clicks; on any other run, by the runs after. */
@@ -1269,11 +1269,11 @@ export class Traversal<V, S extends WalkState = WalkState> {
   }
 
   /**
-   * F199 option 3c (Reading.takePrice; plan.takeGrain, a declared approximation): the cards a trash take of `what` walks on
+   * F199 (Reading.takePrice; plan.takeGrain, a declared approximation): the cards a trash take of `what` walks on
    * `ws`: every card the walk reads (a breaker, a plan's counter card, a host: rigReadsOf), every card holding counters or
    * on Mayfly's list, and of the rest (free: priced only as gone) the highest static loss price per scope class, ties to
    * the lower index (the fold's first-kept). Undefined: every card (no price, or no free card to drop). What it gives up:
-   * the breach board's own rig readers (the tag clock, Corp formulas reading the rig, playedWorth; red team M2), a free
+   * the breach board's own rig readers (the tag clock, Corp formulas reading the rig, playedWorth), a free
    * card's worth that moves in the walk, and the take as the AI Corp answers it (a third reading of the Corp's pick).
    */
   private grainKeep(ws: S, what: TrashWhat): Set<number> | undefined {

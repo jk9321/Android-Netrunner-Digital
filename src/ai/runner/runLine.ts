@@ -310,7 +310,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   // The memo key's marks: the owners' with the labels by their total (C), a caller's own worth all of them. C's tail
   // throws at a label priced off the dyadic grid: then the question is walked with them all
   let tail = own ? marksTail : labelTotal(state);
-  // F199 option 3c (plan.takeGrain, a declared approximation): the Corp's trash takes walk the free cards by their loss
+  // F199 (plan.takeGrain, a declared approximation): the Corp's trash takes walk the free cards by their loss
   // price as the owners' end board prices them (a free card holds no counters when taken); a caller's own worth walks all
   let prices: number[] | undefined;
   const takePrice = !own && plan().takeGrain ? () => (prices ??= q.rig.map(c => lostCardPrice(state, c, 0, 0))) : undefined;

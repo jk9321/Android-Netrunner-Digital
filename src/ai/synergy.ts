@@ -80,7 +80,7 @@ export const tuning = {
      */
     oracle: { grip: false, safestRemote: false, rd: false, think: false, gripThreat: false, gripReply: false },
     /**
-     * F199 option 3c (brief runner-rework/briefs/rd-f199-opt3-take-grain.md rev 0 + rulings; a declared approximation):
+     * F199 (a declared approximation):
      * at a Corp take of an installed Runner card in the Runner's walk, the cards no node of the walk reads are walked one
      * per scope class, the one with the highest static loss price (walkWorth.ts lostCardPrice); every card the walk reads
      * is walked. Off: every card is walked (beta before F199). TEMPORARY (RULE-NUMBERS-SWITCHES): folded on once bar 2
