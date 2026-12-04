@@ -1,7 +1,7 @@
 import { CardInstance, GameState, activePrompt, cardDef, getCardScript, isLegalAction, rezCostOf, availableCredits } from '../../core';
 import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
 import { canBreakSubroutinesWith, iceScript, iceSubroutines, iceSubtypes, isBioroid } from '../../core/engine/ice';
-import { approachFacts, bioroidBreakClicks, breakPlans, bypassModes, plannedSubroutines, runFirstIceUses, subroutineFacts } from '../runs';
+import { approachFacts, bioroidBreakClicks, breakPlans, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts } from '../runs';
 import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
 import { counters } from '../../core/engine/cardEffects';
@@ -476,7 +476,9 @@ function runBegins(state: GameState, start: WalkStart): RunBegin[] {
  * checks the grip as it spends (Walk.usable).
  */
 function planFor(board: GameState, start: WalkStart, card: CardInstance, z: number): WalkPlan[] {
-  return breakPlans(withIce(board, card), card, z, { gripCards: board.runner.grip.length + board.runner.stack.length }).flatMap(({ plan: p, spends }) => {
+  // R-D 2d-2 (R-232): the lowering cards' counters at the walk's start (Leech), spent by the walk as it goes (Walk.usable)
+  const lowers = lowerView(start.rig, (_, i) => start.virus[i]);
+  return breakPlans(withIce(board, card), card, z, { gripCards: board.runner.grip.length + board.runner.stack.length, lowers }).flatMap(({ plan: p, spends }) => {
     const breaker = start.index.get(p.breaker.instanceId);
     if (breaker === undefined) return [];
     const c = spends.counters;
@@ -486,6 +488,7 @@ function planFor(board: GameState, start: WalkStart, card: CardInstance, z: numb
       credits: p.credits,
       stealth: spends.stealthCredits ?? 0,
       counter: c && idx !== undefined ? { idx, kind: c.kind, n: c.n } : undefined,
+      ...(spends.lowers ? { lower: { idxs: spends.lowers.cards.flatMap(id => start.index.get(id) ?? []), n: spends.lowers.n } } : {}),
       grip: spends.gripCards ?? 0,
       mayfly: !!spends.trashesBreaker,
       spike: !!spends.oncePerRun,

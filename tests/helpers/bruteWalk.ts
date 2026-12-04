@@ -278,6 +278,8 @@ export function bruteWith(factsOf: FactsOf) {
 
     private usable(ws: S, p: WalkPlan): boolean {
       if (ws.gone.includes(p.breaker) || (p.spike && ws.spike) || p.stealth > ws.stealth || p.grip > ws.grip) return false;
+      // R-D 2d-2: the lowering cards' counters (Leech), pooled, a card gone holding none
+      if (p.lower && p.lower.idxs.filter(i => !ws.gone.includes(i)).reduce((n, i) => n + ws.virus[i], 0) < p.lower.n) return false;
       return !p.counter || (p.counter.kind === 'virus' ? ws.virus : ws.power)[p.counter.idx] >= p.counter.n;
     }
 
@@ -288,6 +290,16 @@ export function bruteWith(factsOf: FactsOf) {
         list[p.counter.idx] -= p.counter.n;
         if (p.counter.kind === 'virus') w.virus = list;
         else w.power = list;
+      }
+      if (p.lower) {
+        const virus = [...w.virus];
+        let left = p.lower.n;
+        for (const i of p.lower.idxs.filter(x => !ws.gone.includes(x))) {
+          const n = Math.min(left, virus[i]);
+          virus[i] -= n;
+          left -= n;
+        }
+        w.virus = virus;
       }
       if (p.mayfly && !w.mayfly.includes(p.breaker)) w.mayfly = sorted([...w.mayfly, p.breaker]);
       return this.pay(w, p.credits - p.stealth, then);

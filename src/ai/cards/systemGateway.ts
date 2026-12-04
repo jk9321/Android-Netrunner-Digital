@@ -151,6 +151,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       return virusWait() * perTurn(state, PACE.runs * centralSuccess(state) * counterWorthOf(state, code, 'virus'), 'runner', 0, Infinity, 1, lock());
     },
     counters: { virus: () => 0.9 }, // -1 strength on an encounter, about a credit of boosting
+    runFacts: { lowerPerCounter: { kind: 'virus', strength: 1 } },
     counterFormulas: { virus: leechVirus },
   },
   // Cookbook
