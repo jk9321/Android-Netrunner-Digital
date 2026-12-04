@@ -39,7 +39,7 @@ import type { GameAction } from './types/actions';
 import type { Prompt, PromptChoice, ShuffleIntent } from './types/prompts';
 import { IllegalActionError } from './engine/errors';
 import { actingSide } from './engine/priority';
-import { activeCards } from './engine/triggers';
+import { activeCards, parkedAbilities } from './engine/triggers';
 import { knownInRd } from './engine/rdKnowledge';
 import { openInstalled } from './engine/helpers';
 
@@ -261,6 +261,13 @@ export interface GameView {
    * the Runner may trash gets an access_trash prompt, 4.2.2, 7.1.2).
    */
   pendingPrompts: PromptView[];
+  /**
+   * Abilities parked behind the one resolving (rules 9.2.8d, X-05 S3): the card and its event. A pending ability
+   * belongs to a card in play or a public one (a stolen agenda, a run's event); a card the viewer can't see is left
+   * out. Shown only to the side answering the front question (the other side's question, and so what waits behind
+   * it, is hidden: twin pins Malapert Data Vault, A Teia). No source data.
+   */
+  pendingAbilities?: { instanceId: string; event: string }[];
   /** Who the game is waiting on (actingSide), so a client can say "waiting for the Runner". */
   waitingOn: SideCode | null;
   runsThisTurn: { server: string; successful: boolean }[];
@@ -802,10 +809,20 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
     }
   }
 
+  // Shown only to the side whose question they wait behind: the other side's question is hidden from this view
+  // (whether it exists can tell a hidden card), and so is what waits behind it
+  const parked =
+    state.pendingPrompts[0]?.side === side
+      ? parkedAbilities(state).flatMap(a => {
+          const v = ref(a.instanceId);
+          return v ? [{ instanceId: v, event: a.event }] : [];
+        })
+      : [];
   const view: GameView = {
     id: gameId,
     viewer: side,
     pendingPrompts: prompts,
+    ...(parked.length > 0 && { pendingAbilities: parked }),
     waitingOn: actingSide(state),
     runsThisTurn: state.runsThisTurn.map(x => ({ ...x })),
     runnerLastTurnRuns: state.runnerLastTurnRuns.map(x => ({ ...x })),

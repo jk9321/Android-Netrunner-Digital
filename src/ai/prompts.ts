@@ -14,6 +14,7 @@ import { isPsiStep } from '../core/scripts/effects';
 import { frameKeys, plan, pricing } from './pricing';
 import { handByCard, ownHandValue, withKnownCards } from './handValues';
 import { SHRED_STEP } from '../core/engine/runEnd';
+import { ABILITY_ORDER_STEP } from '../core/engine/triggers';
 import { promptCardFaces, viewShownBeforePrompts } from '../core/view';
 import { knownToCorpInRd } from '../core/engine/rdKnowledge';
 import { memo } from './valueModel';
@@ -412,7 +413,20 @@ function legalOrUnknown(state: GameState, action: GameAction, where: string): bo
   }
 }
 
+/**
+ * X-05 (red team S7): the order of abilities that triggered together (rules 9.2.8d) is answered with option 0, the
+ * engine's order, never scored or walked: the AI plays as it did before the question (tests/abilityOrderGames.test.ts).
+ * Read first by every prompt path: answerAt and the Runner's in-run reader (runner/core.ts).
+ */
+export function abilityOrderAnswer(state: GameState): GameAction | undefined {
+  const p = activePrompt(state);
+  if (p?.kind !== 'effect_choice' || p.source.step !== ABILITY_ORDER_STEP) return undefined;
+  return { type: 'RESOLVE_PROMPT', player: p.side, promptId: p.id, choice: { kind: 'effect_choice', optionId: p.options[0].id } };
+}
+
 function answerAt(state: GameState, side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): GameAction {
+  const order = abilityOrderAnswer(state);
+  if (order) return order;
   // The run under way first (follow-up 3): when it separates the answers, it decides, ahead of the per-card blocks; a tie
   // goes to today's answer (a block's or the fallback's)
   const run = side === 'corp' ? runAnswer(state, memory, at) : null;

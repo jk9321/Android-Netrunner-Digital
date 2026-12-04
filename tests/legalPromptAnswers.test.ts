@@ -73,8 +73,8 @@ describe('X-04b: the Runner answers a Manegarm toll only with a way it can pay (
   for (const credits of [5, 10]) {
     it(`two copies, first toll paid with clicks, $${credits}: the second is paid in credits and the run goes on`, () => {
       const s = secondToll(credits);
-      // The second copy still lists "Spend 2 clicks" (asked before the first was paid); the Runner has 0 clicks
-      expect(activePrompt(s)!.kind === 'effect_choice' && (activePrompt(s) as { options: { id: string }[] }).options.map(o => o.id)).toEqual(['clicks', 'pay', 'end']);
+      // X-05 (rules 9.2.8d): the second copy asks after the first is paid, so with 0 clicks it no longer lists "Spend 2 clicks"
+      expect(activePrompt(s)!.kind === 'effect_choice' && (activePrompt(s) as { options: { id: string }[] }).options.map(o => o.id)).toEqual(['pay', 'end']);
       const a = answerPrompt(s, 'runner');
       expect(isLegalAction(s, a)).toBe(true);
       // R-C1 W2 (ruling asked): at $5 the walk prices the last 5 credits (8.4 on the board) above the known 2-point steal
@@ -204,21 +204,9 @@ describe('X-04c: a throwing legality check keeps today\'s answer and is noted', 
  * second. Every Corp answer from there is legal (rules 1.16.1). The first answers are forced so that the board is reached.
  */
 describe('X-04b: the Corp answers a second paid trigger legally after the first payment (rules 1.16.1)', () => {
-  /** Answers every Corp prompt in a row with answerPrompt, each checked legal; returns the end board and what was seen. */
-  const corpAnswers = (start: GameState) => {
-    let s = start;
-    const seen: { options: string[]; answer: string | undefined; credits: number }[] = [];
-    for (let i = 0; i < 10 && activePrompt(s)?.side === 'corp'; i++) {
-      const p = activePrompt(s)!;
-      const a = answerPrompt(s, 'corp');
-      expect(isLegalAction(s, a), `${p.kind} at ${s.corp.credits} credits: ${JSON.stringify(a.type === 'RESOLVE_PROMPT' ? a.choice : a)}`).toBe(true);
-      seen.push({ options: p.kind === 'effect_choice' ? p.options.map(o => o.id) : [], answer: optionOf(a), credits: s.corp.credits });
-      s = executeAction(s, a);
-    }
-    return { s, seen };
-  };
-
-  it('two Sisyphus Protocols, 1 credit, the first pays: the second still lists pay, and the Corp answers legally', () => {
+  it('two Sisyphus Protocols, 1 credit, the first pays: the second, asked after it, has no way to pay and is not asked', () => {
+    // X-05 (rules 9.2.8d): the second copy's ability waits until the first has resolved; with 0 credits and HQ empty it
+    // has no cost it can pay (1.16.1), so it asks nothing
     let s = newGame();
     s = scoreForTest(s, '34106', 'remote-score-1');
     s = scoreForTest(s, '34106', 'remote-score-2');
@@ -230,31 +218,26 @@ describe('X-04b: the Corp answers a second paid trigger legally after the first 
     s = cont(s);
     const first = activePrompt(s);
     expect(first?.kind === 'effect_choice' && first.source.cardCode).toBe('34106');
+    expect(s.pendingPrompts).toHaveLength(1); // one asked at a time
     s = executeAction(s, effect(s, 'pay'));
     expect(s.corp.credits).toBe(0);
-    const second = activePrompt(s);
-    expect(second?.kind === 'effect_choice' && second.source.cardCode).toBe('34106');
-    expect(second?.kind === 'effect_choice' && second.options.map(o => o.id)).toContain('pay'); // asked before the first was paid
-    const { seen } = corpAnswers(s);
-    expect(seen[0]).toMatchObject({ credits: 0, answer: 'no' });
+    expect(s.pendingPrompts.some(p => p.kind === 'effect_choice' && p.source.cardCode === '34106')).toBe(false);
+    expect(s.whenSettled ?? []).toEqual([]);
   });
 
-  it('two Anoetic Voids, 3 credits, both say yes, the first pays: the Corp answers the second HQ trash legally', () => {
+  it('two Anoetic Voids, 3 credits, the first says yes and pays: the run ends and the second is not asked (rules 9.2.8f)', () => {
     let s = newGame();
     installCorpForTest(s, '30050', 'remote-1', true);
     installCorpForTest(s, '30050', 'remote-1', true);
     s.corp.credits = 3;
     s = cont(run(s, 'remote-1'));
     s = executeAction(s, effect(s, 'yes'));
-    s = executeAction(s, effect(s, 'yes')); // both asked at the approach, before either is paid
     const p = activePrompt(s)!;
     expect(p.kind).toBe('effect_cards');
     const ids = p.kind === 'effect_cards' ? p.candidateIds.slice(0, 2) : [];
     s = executeAction(s, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: p.id, choice: { kind: 'effect_cards', cardInstanceIds: ids } });
     expect(s.corp.credits).toBe(1);
     expect(s.activeRun).toBeNull();
-    const after = corpAnswers(s); // the second copy's HQ trash at 1 credit: the answer is legal and nothing is paid
-    expect(after.seen.length).toBeGreaterThan(0);
-    expect(after.s.corp.credits).toBe(1);
+    expect(activePrompt(s)).toBeUndefined();
   });
 });

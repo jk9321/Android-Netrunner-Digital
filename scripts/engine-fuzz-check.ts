@@ -35,6 +35,7 @@ import { NOTHING_QUALIFIES_STEP } from '../src/core/scripts/types';
 import { STEAL_COST_STEP } from '../src/core/engine/actions/run';
 import { RESOURCE_TRASH_STEP } from '../src/core/engine/actions/basic';
 import { MEMORY_LIMIT_STEP } from '../src/core/engine/checkpoint';
+import { ABILITY_ORDER_STEP } from '../src/core/engine/triggers';
 import type { DeckList } from '../src/data/decks';
 import { ALL_DECKS } from './nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
@@ -198,6 +199,12 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
     }
   }
   check(!state.setAside || state.setAside.length > 0, 'set-aside-tidy', '4.8.1', () => 'an empty set-aside zone was left in the state');
+  // A parked ability waits only behind a question (X-05, red team M7): with none pending, every ability that triggered
+  // together has resolved or lost its pending status (rules 9.2.8d, 9.2.8f)
+  if (settled && !over) {
+    const parked = (state.whenSettled ?? []).filter(r => r.type === 'trigger_rest');
+    check(parked.length === 0, 'no-parked-abilities', '9.2.8d', () => `${parked.length} parked record(s) with no question pending: ${JSON.stringify(parked.map(r => r.type === 'trigger_rest' && [r.event.type, r.cardIds]))}`);
+  }
   const origins = Object.keys(state.setAsideFrom ?? {}).sort().join(',');
   const asideIds = (state.setAside ?? []).map(c => c.instanceId).sort().join(',');
   check(origins === asideIds, 'set-aside-origin', '4.8.3', () => `set-aside cards [${asideIds}] but origins for [${origins}]`);
@@ -399,7 +406,7 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
 }
 
 /** Steps the engine answers itself before any card script sees them (actions/prompt.ts). */
-const ENGINE_STEPS = new Set([NOTHING_QUALIFIES_STEP, STEAL_COST_STEP, RESOURCE_TRASH_STEP, MEMORY_LIMIT_STEP]);
+const ENGINE_STEPS = new Set([NOTHING_QUALIFIES_STEP, STEAL_COST_STEP, RESOURCE_TRASH_STEP, MEMORY_LIMIT_STEP, ABILITY_ORDER_STEP]);
 
 const title = (c: CardInstance) => {
   try {

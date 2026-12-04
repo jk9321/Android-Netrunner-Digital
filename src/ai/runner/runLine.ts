@@ -19,6 +19,7 @@
  * which names each step of the best line and its end board; its value equals the search's (a test).
  */
 import { GameState } from '../../core';
+import { pendingAbilitySources } from '../../core/engine/triggers';
 import type { RunOptions } from '../runs';
 import { runFire } from '../runs';
 import { frameChecks } from '../pricing';
@@ -290,7 +291,8 @@ export function runLine(state: GameState, server: string, options: RunOptions = 
 /** A run-begin prompt open (walkView beginCard) with a prompt of the run's source card queued behind it: Window's derez. */
 function derezToCome(state: GameState): boolean {
   const ids = new Set(state.activeRun?.runEffects.map(r => r.instanceId));
-  return !!beginCard(state) && state.pendingPrompts.some(p => 'source' in p && ids.has(p.source.instanceId));
+  // Queued: a question open, or an ability parked behind the begin prompt (rules 9.2.8d, X-05 S2)
+  return !!beginCard(state) && pendingAbilitySources(state).some(id => ids.has(id));
 }
 
 function askRun(state: GameState, server: string, options: RunOptions, opts: LineOptions): Asked {

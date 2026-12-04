@@ -3,6 +3,7 @@ import { answer, giveCard, installCorpForTest, keepGoing, newGame, passTurn, pla
 import { cardDef, createCardInstance, executeAction, findCardAnywhere, GameState, getLegalActions, knownInHand, newViewIds, viewFor } from '../src/core';
 import { turnFlag, TurnFlag } from '../src/core/engine/cardEffects';
 import { revealInHand } from '../src/core/engine/helpers';
+import { ABILITY_ORDER_STEP } from '../src/core/engine/triggers';
 import { cardsByZone, checkInvariants } from '../scripts/engine-fuzz-check';
 
 // Rule 8.7.2: "While a player is searching, they may FIND an appropriate number of cards matching any criteria of the
@@ -306,11 +307,22 @@ describe('a card found by a search is set aside, not put in HQ or on the stack (
     if (upgrade) installCorpForTest(s, upgrade, 'remote-score', true);
     s.corp.credits = 10;
     s = scoreForTest(s, agenda);
+    // X-05 (rules 9.2.8d): two searches triggered together: the Corp is asked which first (option 0, the engine's order,
+    // is Tucana)
+    const order = s.pendingPrompts[0];
+    expect(order.kind === 'effect_choice' && order.source.step).toBe(ABILITY_ORDER_STEP);
+    if (order.kind === 'effect_choice') s = choose(s, order.options[0].id);
     expect(source(s)?.cardCode).toBe(TUCANA);
     s = pick(s, [pal.instanceId]);
     expect(setAsideIds(s)).toEqual([pal.instanceId]);
+    // X-05 (rules 9.2.8d): Tucana resolves fully (its install question) before the second search is asked, and that
+    // search's list is made then: the ice is never offered
+    expect(s.pendingPrompts).toHaveLength(1);
+    expect(source(s)).toMatchObject({ cardCode: TUCANA, step: 'server' });
+    s = choose(s, 'new');
     const second = s.pendingPrompts[0];
-    expect(second.kind === 'effect_cards' && second.candidateIds).toContain(pal.instanceId); // listed when it was queued
+    expect(second.kind).toBe('effect_cards');
+    expect(second.kind === 'effect_cards' && second.candidateIds).not.toContain(pal.instanceId);
     const answers = getLegalActions(s, 'corp').filter(a => a.type === 'RESOLVE_PROMPT');
     expect(answers.some(a => JSON.stringify(a).includes(`"${pal.instanceId}"`))).toBe(false);
     expect(() => answer(s, { kind: 'effect_cards', cardInstanceIds: [pal.instanceId] })).toThrow(/offered cards/);

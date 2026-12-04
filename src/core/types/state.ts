@@ -338,7 +338,19 @@ export type SettledEvent =
   | { type: 'expendable_action_finished'; cardId: string }
   | { type: 'action_finished'; side: SideCode; count: number }
   /** The inactive player's reactions to an event, waiting while the active player's resolve (rules 9.2.8b, 9.2.8d). */
-  | { type: 'trigger_rest'; event: import('../scripts/types').TriggerEvent; cardIds: string[]; forced: string[]; heap: boolean };
+  | {
+      type: 'trigger_rest';
+      event: import('../scripts/types').TriggerEvent;
+      cardIds: string[];
+      forced: string[];
+      heap: boolean;
+      /** "First time each turn" counts as the event fired, per card code (firstThisTurn reads them, not the live count). */
+      firsts?: Record<string, number>;
+      /** The timing structure the window belongs to (an encounter, a run's approach): gone, the rest lose pending status (9.2.8f). */
+      window?: string;
+      /** The card the player chose to resolve next (the order question, 9.2.8d): reached, it is not asked again. */
+      picked?: string;
+    };
 
 /** The end of a turn or the Corp's draw, paused while players answer prompts (see engine/actions/turn.ts). */
 export type TurnStep =

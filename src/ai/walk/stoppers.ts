@@ -2,6 +2,7 @@ import { type CardInstance, type GameState, getCardScript } from '../../core';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { isBioroid } from '../../core/engine/ice';
+import { pendingAbilitySources } from '../../core/engine/triggers';
 import type { StopperFacts } from '../cards/types';
 import type { StopUse, WalkStopper } from './traversal';
 
@@ -28,7 +29,7 @@ export function serverStoppers(state: GameState, server: string, thisRun: boolea
   if (!sv) return [];
   const run = state.activeRun;
   const past = thisRun && run?.server === server && !!run.serverApproached;
-  const pending = past ? new Set(state.pendingPrompts.flatMap(p => ('source' in p ? [p.source.instanceId] : []))) : null;
+  const pending = past ? new Set(pendingAbilitySources(state)) : null; // asked or parked (rules 9.2.8d, X-05 S2)
   const here = new Set([...sv.ice, ...sv.root].map(c => c.instanceId));
   const installed: { card: CardInstance; at: string }[] = Object.entries(state.corp.servers).flatMap(([id, s]) => [...s.ice, ...s.root].map(card => ({ card, at: id })));
   const cards: { card: CardInstance; at: string | null }[] = [{ card: state.corp.identity, at: null }, ...installed];

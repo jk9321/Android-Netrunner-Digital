@@ -113,7 +113,9 @@ describe('R-D 3b B1: a bypass step is its own card\'s answer (6.5.8a; tracker R-
     const { s, ids } = board({ physarum: 1 });
     const step: LineStep = { kind: 'bypass', ice: ids.ice, card: rigIds(s).indexOf(ids.malandragem), mode: 0 };
     const out = play(s, [step], ids.ice);
-    expect(out.took).toEqual([`${C.MALANDRAGEM}:counter`]);
+    // X-05: the two bypass offers trigger together (rules 9.2.8d); the order question is answered with option 0
+    // (Malandragem, engine order), then Malandragem's counter is taken and Physarum is never asked
+    expect(out.took).toEqual([`${C.MALANDRAGEM}:${ids.malandragem}`, `${C.MALANDRAGEM}:counter`]);
     expect(power(out.s, ids.malandragem)).toBe(1);
     expect(out.s.runner.credits).toBe(5);
     expect(passed(out.s, ids.ice)).toBe(true);

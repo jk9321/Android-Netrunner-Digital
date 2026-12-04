@@ -23,6 +23,7 @@ import { runLine } from '../src/ai/runner/runLine';
 import { rigHostsOf } from '../src/ai/walk/hosts';
 import { serverHold } from '../src/ai/corp/hold';
 import { createCardInstance } from '../src/core/engine/gameState';
+import { pendingAbilitySources } from '../src/core/engine/triggers';
 import { installIceForTest, installProgramForTest, newGame, passTurn } from './helpers';
 import { beginCard, gatherRun } from '../src/ai/runner/walkView';
 import { inRunOptions, runRest, walkPromptStep, type LineHolder } from '../src/ai/runner/inRun';
@@ -158,7 +159,7 @@ describe('R-174: a run a card began is walked live at its run-begin prompt', () 
     expect(q.board.runBegins[0].credits).toBeUndefined();
   });
 
-  // Window of Opportunity: Knickknack's prompt comes before the derez's (both as the run begins, 6.9.1c), so the walk at
+  // Window of Opportunity: Knickknack's prompt comes before the derez (both as the run begins, 6.9.1c), so the walk at
   // the trash reads the derez still to come, once (the planned read); with the derez done it is the board's
   it("Window of Opportunity + Knickknack: the derez still queued is read once, as planned", () => {
     let s = runnerTurn(t => void put(t, SIDE_HUSTLE, 'resources'));
@@ -172,7 +173,9 @@ describe('R-174: a run a card began is walked live at its run-begin prompt', () 
     const line = (b: GameState) => asRunner(b, () => runLine(b, 'hq', inRunOptions(b, undefined)));
     expect(line(s).reaches).toBe(true);
     const done = structuredClone(s);
-    done.pendingPrompts = done.pendingPrompts.slice(0, 1);
+    // X-05 (rules 9.2.8d): Window's derez waits parked behind Knickknack's question; done, it is no longer parked
+    expect(pendingAbilitySources(s)).toContain(w.instanceId);
+    for (const r of done.whenSettled ?? []) if (r.type === 'trigger_rest') r.cardIds = r.cardIds.filter(id => id !== w.instanceId);
     expect(line(done).reaches).toBe(false);
   });
 });

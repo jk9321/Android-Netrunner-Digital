@@ -4,6 +4,7 @@ import { cardDef } from '../cards';
 import { getCardScript, scriptedCardCodes } from '../scripts';
 import { TriggerEvent, TriggerHandlers, TriggerMatchers } from '../scripts/types';
 import { findCardAnywhere } from './helpers';
+import { pushPrompt } from './prompts';
 import { abilitiesLost, hushedIce } from './lostAbilities';
 
 /**
@@ -71,17 +72,81 @@ export function fireTrigger(state: GameState, event: TriggerEvent, extra: CardIn
   const active = state.activePlayer;
   const mine = cards.filter(c => cardDef(c).side_code === active);
   const theirs = cards.filter(c => cardDef(c).side_code !== active);
+  const firsts = firstsOf(state, cards);
+  const window = windowOf(state, event.type);
+  const park = (rest: CardInstance[], heap: boolean): SettledEvent => ({
+    type: 'trigger_rest',
+    event,
+    cardIds: rest.map(c => c.instanceId),
+    forced: [...forced],
+    heap,
+    ...(firsts ? { firsts } : {}),
+    ...(window ? { window } : {}),
+  });
   const asked = state.pendingPrompts.length;
-  runHandlers(state, event, mine, forced);
-  if (active === 'runner') runHeapHandlers(state, event);
+  // One ability at a time: the first that asks a question is resolved fully before the next is triggered (9.2.8d)
+  const restMine = runHandlers(state, event, mine, forced, firsts);
+  if (!restMine && active === 'runner') runHeapHandlers(state, event);
   if (state.pendingPrompts.length > asked) {
-    // The active player's abilities are still resolving: the other player's wait (rules 9.2.8d)
-    const resume: SettledEvent = { type: 'trigger_rest', event, cardIds: theirs.map(c => c.instanceId), forced: [...forced], heap: active !== 'runner' };
-    (state.whenSettled ??= []).unshift(resume);
+    // The active player's abilities are still resolving: their rest, then the other player's, wait (rules 9.2.8b, 9.2.8d)
+    (state.whenSettled ??= []).unshift(park(theirs, active !== 'runner'));
+    if (restMine) state.whenSettled.unshift(park(restMine, active === 'runner'));
     return;
   }
-  runHandlers(state, event, theirs, forced);
+  const restTheirs = runHandlers(state, event, theirs, forced, firsts);
+  if (restTheirs) {
+    (state.whenSettled ??= []).unshift(park(restTheirs, active !== 'runner'));
+    return;
+  }
   if (active !== 'runner') runHeapHandlers(state, event);
+}
+
+/** The "first time each turn" counts of these cards' codes as the event fires (rules 9.6.5b: counted at the event). */
+function firstsOf(state: GameState, cards: CardInstance[]): Record<string, number> | undefined {
+  let out: Record<string, number> | undefined;
+  for (const c of cards) {
+    const n = state.turnFlags[firstKey(c.cardCode)];
+    if (n !== undefined) (out ??= {})[c.cardCode] = n;
+  }
+  return out;
+}
+
+/**
+ * The timing structure a window that opened at this event belongs to: the encounter for "when you encounter", the run
+ * for an approach. When it has ended by the time a parked ability would trigger, the window has closed (rules 9.2.8f).
+ */
+function windowOf(state: GameState, type: TriggerEvent['type']): string | undefined {
+  const run = state.activeRun;
+  if (!run) return undefined;
+  const at = `${state.turnNumber}:${state.runsThisTurn.length}`;
+  if (type === 'encounter_ice') return run.encounter ? `encounter:${at}:${run.encounter.iceId}:${run.icePosition}` : undefined;
+  if (type === 'approach_ice' || type === 'approach_server') return `run:${at}`;
+  return undefined;
+}
+
+/** The pending abilities' cards: those with a question waiting and those parked behind it (rules 9.2.8d). */
+export function pendingAbilitySources(state: GameState): string[] {
+  const ids: string[] = [];
+  for (const p of state.pendingPrompts) if ('source' in p && !ids.includes(p.source.instanceId)) ids.push(p.source.instanceId);
+  for (const { instanceId } of parkedAbilities(state)) if (!ids.includes(instanceId)) ids.push(instanceId);
+  return ids;
+}
+
+/**
+ * The abilities parked behind the one resolving (rules 9.2.8d): each parked card whose script handles the event, in
+ * the order they will be resolved. A parked record holds every card still to be visited; a card with no handler for
+ * the event has no ability waiting. Whether a listed ability will do anything is only known when it runs.
+ */
+export function parkedAbilities(state: GameState): { instanceId: string; event: TriggerEvent['type'] }[] {
+  const out: { instanceId: string; event: TriggerEvent['type'] }[] = [];
+  for (const r of state.whenSettled ?? []) {
+    if (r.type !== 'trigger_rest') continue;
+    for (const id of r.cardIds) {
+      const card = findCardAnywhere(state, id);
+      if (card && getCardScript(card.cardCode)?.triggers?.[r.event.type]) out.push({ instanceId: id, event: r.event.type });
+    }
+  }
+  return out;
 }
 
 let firstWatchers: [string, TriggerMatchers][] | undefined;
@@ -109,8 +174,13 @@ export function firstsThisTurn(state: GameState, code: string): number {
 
 /** True while the event being handled is the turn's first occurrence of `card`'s "first time each turn" condition. */
 export function firstThisTurn(state: GameState, card: CardInstance): boolean {
-  return state.turnFlags[firstKey(card.cardCode)] === 1;
+  // While a parked ability triggers, the count as its event fired (a resolution before it may have repeated the event)
+  const at = firstsAt?.[card.cardCode];
+  return (at ?? state.turnFlags[firstKey(card.cardCode)]) === 1;
 }
+
+/** The event's first-each-turn counts while its handlers run (runHandlers), so later repeats don't hide a first. */
+let firstsAt: Record<string, number> | undefined;
 
 /** Resumes a fireTrigger the active player's questions paused (see above), with its cards looked up again. */
 export function resumeTrigger(state: GameState, rest: Extract<SettledEvent, { type: 'trigger_rest' }>): void {
@@ -119,7 +189,15 @@ export function resumeTrigger(state: GameState, rest: Extract<SettledEvent, { ty
     const card = findCardAnywhere(state, id);
     return card ? [card] : [];
   });
-  runHandlers(state, event, cards, new Set(rest.forced));
+  // The timing structure the window belonged to has ended: the rest lose their pending status (rules 9.2.8f, 9.6.11)
+  if (rest.window && windowOf(state, event.type) !== rest.window) return;
+  const left = runHandlers(state, event, cards, new Set(rest.forced), rest.firsts, rest.picked);
+  if (left) {
+    const next = { ...rest, cardIds: left.map(c => c.instanceId) };
+    delete next.picked; // the chosen card has been reached: the next asker is ordered afresh
+    (state.whenSettled ??= []).unshift(next);
+    return;
+  }
   if (rest.heap) runHeapHandlers(state, event);
 }
 
@@ -144,17 +222,147 @@ function rehydrate(state: GameState, value: unknown): unknown {
   return value;
 }
 
-function runHandlers(state: GameState, event: TriggerEvent, cards: CardInstance[], forced: Set<string>): void {
-  for (const card of cards) {
-    if (state.winner) return;
-    const handler = (getCardScript(card.cardCode)?.triggers as TriggerHandlers | undefined)?.[event.type] as
-      | ((ctx: { state: GameState; card: CardInstance; side: SideCode }, e: TriggerEvent) => void)
-      | undefined;
-    if (!handler) continue;
-    // Skip cards that left play while earlier handlers resolved, unless explicitly included.
-    if (!forced.has(card.instanceId) && !isStillActive(state, card)) continue;
-    handler({ state, card, side: cardDef(card).side_code }, event);
+/**
+ * Triggers the cards' abilities in order, one at a time. Once one asks a question it must be fully resolved before
+ * another is triggered (rules 9.2.8d): the cards not reached yet are returned, for the caller to park.
+ *
+ * The player chooses the order (9.2.8d): when the first ability to ask has asked and another card's would ask too, the
+ * order question goes in front of its question (askOrder). Only abilities that ask are ordered: the order of the others
+ * changes nothing a player decides (the 9.6.10 Aesop's Pawnshop + Drug Dealer case, where it does, is a known gap:
+ * tracker X-08). `picked`: the card the player chose, resolved before the rest are ordered again.
+ */
+function runHandlers(
+  state: GameState,
+  event: TriggerEvent,
+  cards: CardInstance[],
+  forced: Set<string>,
+  firsts?: Record<string, number>,
+  picked?: string
+): CardInstance[] | undefined {
+  const before = state.pendingPrompts.length;
+  const outer = firstsAt;
+  firstsAt = firsts;
+  // The chosen card is not ordered again; once it is reached, the rest are
+  let ordering = picked === undefined && !abilityOrderHook.off;
+  try {
+    for (const [i, card] of cards.entries()) {
+      if (state.winner) return undefined;
+      const handler = handlerOf(card, event);
+      if (!handler) continue;
+      const chosen = card.instanceId === picked;
+      // Skip cards that left play while earlier abilities resolved, unless explicitly included (rules 9.6.10).
+      if (!forced.has(card.instanceId) && !isStillActive(state, card)) {
+        if (chosen) ordering = !abilityOrderHook.off;
+        continue;
+      }
+      const mark = ordering ? fingerprint(state) : undefined;
+      const logAt = state.log.length;
+      handler({ state, card, side: cardDef(card).side_code }, event);
+      if (chosen) ordering = !abilityOrderHook.off;
+      if (state.pendingPrompts.length === before) continue;
+      // It asked: the rest wait. If another card's ability would ask too, the player picks which resolves first
+      const rest = cards.slice(i + 1);
+      if (mark !== undefined && mark === fingerprint(state, before)) {
+        const others = whoAsks(state, event, rest, forced, card);
+        if (others.length) askOrder(state, card, others, before, logAt);
+      }
+      return rest;
+    }
+    return undefined;
+  } finally {
+    firstsAt = outer;
   }
+}
+
+type Handler = (ctx: { state: GameState; card: CardInstance; side: SideCode }, e: TriggerEvent) => void;
+const handlerOf = (card: CardInstance, event: TriggerEvent) =>
+  (getCardScript(card.cardCode)?.triggers as TriggerHandlers | undefined)?.[event.type] as Handler | undefined;
+
+/** Step of the order question (askOrder); prompt.ts resolves it (no card script owns it). */
+export const ABILITY_ORDER_STEP = 'ability-order';
+
+/**
+ * The identical-games test's switch (tests/abilityOrderGames.test.ts): on, the order question is never asked, as before
+ * X-05 part b. An object so the test can lift it; play never writes it.
+ */
+export const abilityOrderHook = { off: false };
+
+/**
+ * What a trigger's run can change before it asks, counted (`asked`: the prompts before it, so its own questions are
+ * left out). An ability that changed none of it before asking has done nothing but ask (and log, and look: Poétrï looks
+ * at R&D, which it does again when it resolves later), so it can be put back to resolve later; one that did (paid, moved
+ * a card, drew) is resolved first, as the engine orders it (a known gap, tracker X-08).
+ */
+function fingerprint(state: GameState, asked = state.pendingPrompts.length): string {
+  const { corp: c, runner: r } = state;
+  return [
+    asked, state.whenSettled?.length ?? 0, Object.keys(state.turnFlags).length, state.rng.state,
+    c.credits, c.clicks, c.badPublicity, c.hq.length, c.rd.length, c.archives.faceUp.length, c.archives.faceDown.length, c.scoreArea.length,
+    r.credits, r.clicks, r.tags, r.grip.length, r.stack.length, r.heap.length, r.scoreArea.length, state.removedFromGame.length, state.setAside?.length ?? 0,
+  ].join(',');
+}
+
+/**
+ * The cards after the one that asked whose ability would ask too if triggered now, in order: each handler is run on a
+ * copy of the game. Whether one asks is only known by running it (trigger conditions live in the handlers); it is done
+ * only once an ability has asked. An ability that asks even with nothing to find (askEvenIfNone, stops on ALL) counts as
+ * asking, so with the stops on ALL a hidden zone never decides it; on AUTO it is the accepted tell of the question
+ * itself (twinCards). Copies of one card are not ordered: their abilities are the same (Manegarm Skunkworks).
+ */
+function whoAsks(state: GameState, event: TriggerEvent, cards: CardInstance[], forced: Set<string>, first: CardInstance): CardInstance[] {
+  const out: CardInstance[] = [];
+  for (const card of cards) {
+    if (card.cardCode === first.cardCode || out.some(c => c.cardCode === card.cardCode) || !handlerOf(card, event)) continue;
+    if (!forced.has(card.instanceId) && !isStillActive(state, card)) continue;
+    const copy = structuredClone(state);
+    const mine = findCardAnywhere(copy, card.instanceId);
+    if (!mine) continue; // nothing of the real game may reach the copy's handler
+    const n = copy.pendingPrompts.length;
+    try {
+      handlerOf(card, event)!({ state: copy, card: mine, side: cardDef(card).side_code }, rehydrate(copy, structuredClone(event)) as TriggerEvent);
+    } catch {
+      continue; // it throws when run: it is not ordered here, and throws as today when it runs
+    }
+    if (copy.pendingPrompts.length > n) out.push(card);
+  }
+  return out;
+}
+
+/**
+ * Asks the cards' controller which of these abilities resolves first (rules 9.2.8d), in front of the first one's
+ * questions (`asked`: the prompts before them). Option 0, the one that asked, is the engine's order.
+ */
+function askOrder(state: GameState, first: CardInstance, others: CardInstance[], asked: number, logAt: number): void {
+  const askers = [first, ...others];
+  const withdraw = state.pendingPrompts.slice(asked).map(p => p.id);
+  const logged = state.log.length - logAt;
+  pushPrompt(state, {
+    kind: 'effect_choice',
+    side: cardDef(first).side_code,
+    message: 'These abilities triggered together: choose the one to resolve first (rules 9.2.8d).',
+    options: askers.map(c => ({ id: c.instanceId, label: cardDef(c).title })),
+    source: { cardCode: first.cardCode, instanceId: first.instanceId, step: ABILITY_ORDER_STEP, data: { ids: askers.map(c => c.instanceId), withdraw, logAt, logged } },
+  });
+  state.pendingPrompts.splice(asked, 0, state.pendingPrompts.pop()!);
+}
+
+/**
+ * The answer to the order question. The first card (option 0): its questions stand, nothing moves. Another card: the
+ * first card's questions and log lines are withdrawn (it had done nothing else, fingerprint) and it goes back into the parked record
+ * behind the chosen card, which is marked as picked and resolves next.
+ */
+export function answerAbilityOrder(state: GameState, ids: string[], withdraw: string[], log: { at: number; n: number }, chosen: string): void {
+  const [first, ...others] = ids;
+  if (chosen === first || !others.includes(chosen)) return;
+  const rec = (state.whenSettled ?? []).find(
+    (r): r is Extract<SettledEvent, { type: 'trigger_rest' }> => r.type === 'trigger_rest' && others.every(id => r.cardIds.includes(id))
+  );
+  if (!rec) return;
+  state.pendingPrompts = state.pendingPrompts.filter(p => !withdraw.includes(p.id));
+  // Its lines come again when it resolves; taken out only when nothing was logged after them (log ids are positions)
+  if (state.log.length === log.at + log.n) state.log.splice(log.at, log.n);
+  rec.cardIds = [chosen, first, ...rec.cardIds.filter(id => id !== chosen)];
+  rec.picked = chosen;
 }
 
 /** Cards that react from the heap (Jeitinho). */

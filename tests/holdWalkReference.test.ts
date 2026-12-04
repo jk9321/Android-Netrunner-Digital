@@ -697,7 +697,9 @@ describe('the hold walk from where a run stands (the run under way)', () => {
   // anyBreaker is the engine's canBreakSubroutinesWith), and S's R-11 is runs.ts's price, which the walk does not read:
   // the move is the engine's side only. The random runs pick among different legal moves where the Botulus break left the
   // list, so the 60 boards the oracle checks change, and the oracle keeps out runs it let Botulus through before)
-  const RUNNER_SIDE = { ice: 11, other: 11 };
+  // (11 and 11 before X-05: simultaneous abilities ask one at a time, 9.2.8d, so the random runs meet different prompts
+  // and the 60 boards the oracle checks change; still no miss the other way)
+  const RUNNER_SIDE = { ice: 9, other: 10 };
   /** The engine oracle's truth (scripts/stage-d/hold-oracle.ts, 'thisRun'): some set of the unrezzed ice, rezzed as approached, keeps this run out. Null when the search hits its cap. */
   function oracleStand(s: GameState, server: string): 'in' | 'out' | null {
     const ids = s.corp.servers[server].ice.filter(c => !c.isRezzed).map(c => c.instanceId);

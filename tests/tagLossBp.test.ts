@@ -24,6 +24,10 @@
  *   the central tag punisher share with the facedown installed ice at the pool's ice share left over.
  *   R-D 2c c1b rewrote it again: 44 of 1,499 boards moved (by at most 77%; 14 reports), the rig cards' standing worths
  *   that read runSuccess (perTurn) now read the Runner's next turn, not the clicks left on a mid-turn board (red team S2).
+ *   X-05 rewrote it again: 69 of 1,499 boards moved (12 reports) and 3 were added, not by pricing: abilities that trigger
+ *   together now resolve one at a time (rules 9.2.8d) and the rewritten replays answer an order question as an extra
+ *   move, so the every-sixth-move boards are other boards; in report-32, -33 and -34 (no move added) one board each moved,
+ *   the parked abilities resolving after the question that used to come first.
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */

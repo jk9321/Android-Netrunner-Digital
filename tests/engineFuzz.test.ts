@@ -174,6 +174,10 @@ describe('Engine fuzzer checks catch broken states', () => {
     s.corp.clicks = 0;
     expect(checkInvariants(s, base, ids).failures.map(f => f.check)).toContain('hand-size-at-discard-step');
   });
+
+  it('a parked ability with no question pending (9.2.8d, X-05)', () => {
+    expect(broken(s => (s.whenSettled = [{ type: 'trigger_rest', event: { type: 'turn_begins', side: 'corp' }, cardIds: [s.corp.identity.instanceId], forced: [], heap: false }]))).toContain('no-parked-abilities');
+  });
 });
 
 // Nightly run 43914434290 (2026-11-16): 37 games failed corp-rd-memory-forgets-shuffle because the probe counted

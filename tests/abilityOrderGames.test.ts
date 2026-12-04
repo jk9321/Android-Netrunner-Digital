@@ -1,0 +1,52 @@
+/**
+ * X-05 red team S7: the order question (rules 9.2.8d) is neutral for the AI by construction. A self-play game is move for
+ * move the same, apart from prompt ids, with and without the question when the AI answers it with option 0 (the
+ * engine's order, src/ai/prompts.ts answerAt). The wider check, 16 games of round 1's pool, is
+ * scripts/x05/identical-games.ts (all the same on the X-05 branch, hand-off). Slow: one whole game twice.
+ */
+import { describe, expect, it } from 'vitest';
+import { createInitialGameState, type GameAction, type GameState } from '../src/core';
+import { ABILITY_ORDER_STEP, abilityOrderHook } from '../src/core/engine/triggers';
+import { deckGameSetup } from '../src/data/decks';
+import { ALL_DECKS } from '../scripts/nsg-sample-decks';
+import { createAgent } from '../src/ai';
+import { GameRunner } from '../src/ai/playout';
+
+const strip = (a: GameAction) => JSON.stringify(a).replace(/"promptId":"prompt-\d+",?/, '');
+const isOrder = (s: GameState) => {
+  const p = s.pendingPrompts[0];
+  return !!p && 'source' in p && p.source.step === ABILITY_ORDER_STEP;
+};
+
+function play(seed: number, corpId: string, runnerId: string, off: boolean) {
+  const deck = (id: string) => ALL_DECKS.find(d => d.id === id)!;
+  abilityOrderHook.off = off;
+  try {
+    const runner = new GameRunner(createInitialGameState(deckGameSetup(seed, deck(corpId), deck(runnerId))), {
+      corp: createAgent('corp', 'normal'),
+      runner: createAgent('runner', 'normal'),
+    });
+    const moves: string[] = [];
+    let asked = 0;
+    for (let n = 0; n < 4000; n++) {
+      const order = isOrder(runner.state);
+      if (!runner.step()) break;
+      if (order) asked++;
+      else moves.push(strip(runner.last!));
+    }
+    return { moves, asked, winner: runner.state.winner };
+  } finally {
+    abilityOrderHook.off = false;
+  }
+}
+
+describe('X-05: the order question does not change self-play (red team S7)', () => {
+  it('seed 8105, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
+    const before = play(8105, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8105, 'core-fashion-lab', 'core-dashing-mad', false);
+    expect(before.asked).toBe(0);
+    expect(after.asked).toBeGreaterThan(0);
+    expect(after.moves).toEqual(before.moves);
+    expect(after.winner).toBe(before.winner);
+  });
+});

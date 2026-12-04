@@ -544,7 +544,7 @@ describe('Upgrades', () => {
 
   it('Two Manegarm Skunkworks: a toll paid to one is not still offered by the other (rules 1.16.1, 1.16.11b)', () => {
     // 1.16.1: "If a player cannot pay the full cost ... all at once ..., they cannot use the effect associated with that cost."
-    // Both copies ask as the Runner approaches; the second's options are checked when it is answered.
+    // X-05 (rules 9.2.8d): the copies ask one at a time, so the second's options are made after the first is paid.
     let s = newGame();
     installCorpForTest(s, C.manegarm, 'remote-1', true);
     installCorpForTest(s, C.manegarm, 'remote-1', true);
@@ -558,7 +558,8 @@ describe('Upgrades', () => {
     expect(p?.kind === 'effect_choice' && p.source.cardCode).toBe(C.manegarm);
     const offered = getLegalActions(s, 'runner').flatMap(a => (a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? [a.choice.optionId] : []));
     expect(offered).toEqual(['end']); // 1 click (after the run's) and 2 credits left: neither toll can be paid in full
-    expect(() => answer(structuredClone(s), { kind: 'effect_choice', optionId: 'pay' })).toThrow(/cannot be paid/);
+    expect(p?.kind === 'effect_choice' && p.options.map(o => o.id)).toEqual(['end']);
+    expect(() => answer(structuredClone(s), { kind: 'effect_choice', optionId: 'pay' })).toThrow(/Not one of the options/);
     s = choose(s, 'end');
     expect(s.activeRun).toBeNull();
     expect(s.runner.credits).toBe(2);
@@ -590,21 +591,38 @@ describe('Upgrades', () => {
     expect(s.activeRun).toBeNull();
   });
 
-  it('Two Anoetic Voids: the second is not paid for with credits the first spent (rules 1.16.1)', () => {
+  it('Two Anoetic Voids: the second is not asked once the first ends the run (rules 9.2.8d, 9.2.8f)', () => {
+    // 9.2.8d: each ability resolves fully before the next; 9.2.8f: the approach window closes with the run, so the
+    // second copy's ability, still waiting, is never asked
     let s = newGame();
     installCorpForTest(s, C.anoetic, 'remote-1', true);
     installCorpForTest(s, C.anoetic, 'remote-1', true);
     s.corp.credits = 3;
     s = cont(run(s, 'remote-1'));
     const hq = s.corp.hq.length;
+    expect(s.pendingPrompts).toHaveLength(1); // one asked at a time
     s = answer(s, { kind: 'effect_choice', optionId: 'yes' });
-    s = answer(s, { kind: 'effect_choice', optionId: 'yes' }); // both asked at the approach, before either is paid
     s = pick(s, s.corp.hq.slice(0, 2).map(c => c.instanceId));
     expect(s.activeRun).toBeNull();
     expect(s.corp.credits).toBe(1);
-    s = pick(s, s.corp.hq.slice(0, 2).map(c => c.instanceId)); // 1 credit left: the cost can't be paid in full
-    expect(s.corp.credits).toBe(1);
     expect(s.corp.hq.length).toBe(hq - 2);
+    expect(s.pendingPrompts).toHaveLength(0);
+    expect(s.whenSettled ?? []).toEqual([]);
+  });
+
+  it('Two Anoetic Voids: the second asks after the first is declined', () => {
+    let s = newGame();
+    installCorpForTest(s, C.anoetic, 'remote-1', true);
+    installCorpForTest(s, C.anoetic, 'remote-1', true);
+    s.corp.credits = 3;
+    s = cont(run(s, 'remote-1'));
+    s = answer(s, { kind: 'effect_choice', optionId: 'no' });
+    const p = s.pendingPrompts[0];
+    expect(p?.kind === 'effect_choice' && p.source.cardCode).toBe(C.anoetic);
+    s = answer(s, { kind: 'effect_choice', optionId: 'yes' });
+    s = pick(s, s.corp.hq.slice(0, 2).map(c => c.instanceId));
+    expect(s.activeRun).toBeNull();
+    expect(s.corp.credits).toBe(1);
   });
 
   it('AMAZE Amusements gives 2 tags after an agenda is stolen, even if it was trashed', () => {
