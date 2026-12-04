@@ -51,7 +51,7 @@ const gioanPower = (state: GameState): number => Math.min(1, 2 * PACE.agendaEven
 /** AU Co.: 2 counters look at 3 cards, keep 2: two cards drawn and a filter. */
 const auCoPower = (state: GameState): number => (2 * cardRate(state, 'corp', 'later') + handFilter()) / 2;
 
-/** Facedown Archives as the pricing side sees it: the Runner can't see those cards (Gemini audit 2.2a). */
+/** Facedown Archives as the pricing side sees it: the Runner can't see those cards. */
 const corpArchivesHidden = (state: GameState): CardInstance[] => (actingSide() === 'runner' ? [] : state.corp.archives.faceDown);
 
 /** Project Ingatan: install the best card in Archives for nothing (a click and its install cost saved). */
@@ -96,8 +96,8 @@ function proprionegationAgenda(state: GameState): number {
  * Devadatta Drone: one more card on an R&D breach. A counter pays only on the NEXT R&D breach, so it is worth the access
  * on the turn that breach comes: each turn the Runner breaches R&D with p = PACE runs x R&D share x success, the first
  * breach comes on turn t with p(1-p)^(t-1), paid at perTurn's turn discount (the Runner's payout risk), over the turns
- * left. At most one access by construction (Runner audit RUNNER-BREACH-EXTRA-ACCESS, Jeff's game #54: priced as an access
- * next turn, a counter was worth more than the access it buys at the breach, so the Drone was never used).
+ * left. At most one access by construction (audit RUNNER-BREACH-EXTRA-ACCESS: priced as an access next turn, a
+ * counter would be worth more than the access it buys at the breach, so the Drone would never be used).
  */
 const devadattaPower = (state: GameState): number => {
   const p = PACE.runs * PACE.rdShare * PACE.success;
@@ -149,7 +149,7 @@ export const ELEVATION: Record<string, CardAI> = {
   '35005': {
     synergy: { gives: { runs: 1, denial: 0.5 } },
     // "The first time the Corp would end that run, prevent the run from ending unless the Corp reveals and trashes X cards
-    // from HQ at random": a walk fact (R-180, R-D 3a c5: WalkBoard.firstEnd; 6.1.4, an interrupt 9.9.1b)
+    // from HQ at random": a walk fact (R-180: WalkBoard.firstEnd; 6.1.4, an interrupt 9.9.1b)
     run: (): RunOptions => ({ firstEndUnless: 'hqTrashRoot' }),
   },
   // Bling
@@ -218,17 +218,17 @@ export const ELEVATION: Record<string, CardAI> = {
   '35016': {
     archivesPayoff: true, // Maintenance Access: run Archives, then approach HQ
     synergy: { gives: { runs: 1, hq: 1 } },
-    // Archives' ice, then HQ is approached instead (its tolls, its breach: R-211, R-D 2c-2); the extra click it costs is on
-    // the paid board (R-D 2c c2, R-189: rule 1.16.10)
+    // Archives' ice, then HQ is approached instead (its tolls, its breach: R-211); the extra click it costs is on
+    // the paid board (R-189: rule 1.16.10)
     runFacts: { redirect: { at: 'archives', to: ['hq'], forced: true } },
   },
   // Transfer of Wealth
   '35017': {
     synergy: { gives: { runs: 1, hq: 1, econ: 1, denial: 1.5 } },
-    // A tag, the Corp loses up to 3 credits, the Runner gains twice that (plan.transferOfWealth)
+    // A tag, the Corp loses up to 3 credits, the Runner gains twice that
     run: (state?: GameState): RunOptions => {
-      // The Corp's loss counts flat (at the question's credits: R-D Part 5 K2), the Runner's gain is successTake's, sized at
-      // the success end's Corp credits (R-D Part 5 P4; walkWorth.ts successGain)
+      // The Corp's loss counts flat (at the question's credits), the Runner's gain is successTake's, sized at
+      // the success end's Corp credits (walkWorth.ts successGain)
       return state ? { successBonus: Math.min(3, state.corp.credits) - tagCost(state), successTake: { upTo: 3, per: 2 } } : { successBonus: 6 };
     },
   },
@@ -327,7 +327,7 @@ export const ELEVATION: Record<string, CardAI> = {
     runner: () => 0,
     counters: { power: () => 1.2 }, // 1 more card accessed on an R&D breach
     counterFormulas: { power: devadattaPower },
-    // "Whenever you breach R&D, you may remove 1 hosted power counter to access 1 additional card" (Jeff's game #54)
+    // "Whenever you breach R&D, you may remove 1 hosted power counter to access 1 additional card"
     breachAccess: { server: 'rd', counter: 'power' },
   },
   // Principia
@@ -339,7 +339,7 @@ export const ELEVATION: Record<string, CardAI> = {
     // Now and then, an empty card turned into its install cost and a card
     runner: state => {
       const spent = 0.25 * (2 + cardRate(state, 'runner', 'later') - 1);
-      // The Sourdough loop (Jeff, 2026-10-30): Principia pays its printed 4 but reinstalls for 1 less per other
+      // The Sourdough loop: Principia pays its printed 4 but reinstalls for 1 less per other
       // Breaker installed (from the grip, or the heap with Scrounge), so trashing a spare copy is credits and a card most turns
       const principia = [...state.runner.grip, ...state.runner.stack, ...state.runner.heap, ...state.runner.rig.programs].some(c => c.cardCode === PRINCIPIA);
       if (!principia) return perTurn(state, spent, 'runner');

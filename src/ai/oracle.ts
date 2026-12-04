@@ -6,7 +6,7 @@ import { noteSwallowed } from './stepCounts';
 import { fingerprint } from './valueModel';
 
 /**
- * Measurement oracles (tuning pass round 2, phase 1: /mnt/project-files/netrunner-ai/tuning-pass/spec-round2.md).
+ * Measurement oracles (spec: /mnt/project-files/netrunner-ai/tuning-pass/spec-round2.md).
  *
  * Each oracle gives the Corp, for one batch, an answer it can't honestly have, to measure what that knowledge would be
  * worth before an honest estimate of it is built. They change only what the Corp KNOWS, never the rules the Runner
@@ -19,19 +19,18 @@ import { fingerprint } from './valueModel';
  * The Runner's grip cards the deciding Corp counts as seen: those it surely knows are there (certainHandCards; the rest is hidden
  * information, rules 10.2.2a-b), or every card in the grip with plan.oracle.grip on. `channel` is the caller's deal:
  * plan.oracle.gripThreat opens the grip to the threat's and the Hard search's deals only, gripReply to the planner's
- * played-out Runner reply only (Phase 2 K0: where the grip's worth flows). The stack and its order stay hidden either way.
+ * played-out Runner reply only (where the grip's worth flows). The stack and its order stay hidden either way.
  */
 export function corpSeenGrip(state: GameState, channel: 'threat' | 'reply'): Set<string> {
   const o = plan().oracle;
   if (o?.grip || (channel === 'threat' ? o?.gripThreat : o?.gripReply)) return new Set(state.runner.grip.map(c => c.instanceId));
-  // B4a (brief ruling 6): the grip cards the Corp surely knows are there, by code and count (10.2.2b, 1.12.3)
+  // The grip cards the Corp surely knows are there, by code and count (10.2.2b, 1.12.3)
   return new Set(certainHandCards(state, 'runner').map(c => c.instanceId));
 }
 
 /**
  * The play-out's game runner, handed in by runnerReply.ts (which already imports the AIs): oracle.ts imports no AI module
- * itself, because a new import edge changes the AI modules' load order, and play depended on that order (hand-off
- * identical check 2026-11-08: 39 of 221 deals moved with every oracle off). Unset, the oracle answers nothing.
+ * itself, because a new import edge changes the AI modules' load order, and play depends on that order. Unset, the oracle answers nothing.
  */
 export type OraclePlayout = (start: GameState) => { step(): boolean; state: GameState };
 const hooks: { playout?: OraclePlayout } = {};
@@ -114,7 +113,7 @@ function runnerNextTurn(state: GameState): RunnerTurn | null {
 }
 
 /**
- * plan.oracle.safestRemote (spec-round2.md oracle 2: Jeff's "put it somewhere safe" measured): the Runner's chance to
+ * plan.oracle.safestRemote (spec-round2.md oracle 2: "put it somewhere safe" measured): the Runner's chance to
  * steal an agenda in remote `serverId` on its next turn, as the Runner AI's own next turn from this position says: 1
  * if it stole an agenda there, else 0 (a server with no agenda in it is not told). Undefined (the honest estimate
  * stands) with the switch off, for the Runner, inside the oracle's own play-out or another pricing guard, or for a
@@ -156,7 +155,7 @@ export function corpDrawPool(state: GameState): GameState['corp']['rd'] {
 }
 
 /**
- * plan.oracle.think (AI Coordinator 2026-11-08: the "think harder" ceiling): the same knowledge, more search. The
+ * plan.oracle.think (the "think harder" ceiling): the same knowledge, more search. The
  * Corp planner's candidate count and Runner-reply samples for the deciding side; the shipped values otherwise.
  */
 export const THINK = { candidates: 8, samples: 4 };
