@@ -7,14 +7,10 @@ import { tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 
 /**
- * Money step 5a, M1 (spec-money-generation.md; M0: econ operations sat playable in HQ 5.34 op-turns a game). The
- * counted pick for an econ operation that nets credits (rule 5.2.6: playing an operation is a Corp action, a click).
+ * The counted pick for an econ operation that nets credits (rule 5.2.6: playing an operation is a Corp action, a click).
  * Nets: the Corp's credits after the play, its prompts answered as the Corp answers them, plus the known turn-start
  * income (corp/lines knownIncome), against the same before (1.10); an operation that also costs a card from HQ is left to
- * the Corp's own pick. Measured and not kept: econ abilities the same way
- * (never fired: the Corp never clicks for a credit while one is legal, run 43168471217), the operation ordered around
- * the Corp's own pick (-1.8 ± 2.1, run 43175743297), and only in place of a click for a credit or a draw (+0.9 ± 1.5,
- * run 43175972281).
+ * the Corp's own pick (spec-money-generation.md).
  */
 
 const worth = (s: GameState) => s.corp.credits + knownIncome(s);
@@ -68,7 +64,7 @@ export function agendaStep(state: GameState, a: GameAction): boolean {
 }
 
 /**
- * Untangle U-M E1 (tracker F156; red team findings 8, 9; rule 8.5.6a): the action protects an installed agenda: it
+ * Tracker F156 (rule 8.5.6a): the action protects an installed agenda: it
  * installs a card on, rezzes a card in, or advances ice of a remote whose root holds an agenda (any turn's).
  */
 export function protectsAgenda(state: GameState, a: GameAction): boolean {
@@ -88,7 +84,7 @@ export function moneyPick(state: GameState, own?: GameAction | null): GameAction
   // The Corp's own pick moves an agenda toward a score (installs or advances one): that click belongs to the agenda's
   // line, not to money (bug report #15: Hedge Fund and Greasing the Palm took the clicks that move Offworld Office out of HQ)
   if (own && agendaStep(state, own)) return null;
-  // Untangle U-M E1: nor the click that protects an installed agenda (ice or a card on its server, a rez there, an ice advance)
+  // Nor the click that protects an installed agenda (ice or a card on its server, a rez there, an ice advance)
   if (own && protectsAgenda(state, own)) return null;
   const ops = options(state, getLegalActions(state, 'corp'));
   if (!ops.length) return null;

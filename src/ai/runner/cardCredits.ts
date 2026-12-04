@@ -5,9 +5,8 @@ import { RATES } from '../valueModel';
 import { isStealthCard, runCreditKind } from '../walk/runCredits';
 
 /**
- * R-C1 CP2 R-146 (brief briefs/rc1-cp2-r146-card-credits.md rev 1 S5, ruling 15:10Z and addendum 15:15Z; trace
- * r-c1/cp2/r146/trace.md): the one owner of which card's credits a run's hosted and stealth spend comes off, and of what
- * those credits are worth. The walk carries sums (WalkState.hosted, .stealth); this turns a sum spent into the cards it
+ * R-146 (trace r-c1/cp2/r146/trace.md): the one owner of which card's credits a run's hosted and stealth spend comes
+ * off, and of what those credits are worth. The walk carries sums (WalkState.hosted, .stealth); this turns a sum spent into the cards it
  * comes off and prices each at its own counterWorth (the registry's owner of a hosted credit), so two cards of one kind at
  * different rates (Touchstone 0.9 and Methuselah's default, both Stealth) are each priced right.
  *

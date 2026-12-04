@@ -9,7 +9,7 @@ import { CARDS } from './cards';
 import { pricing, withPricing } from './pricing';
 
 /**
- * Card plans (Jeff, 2026-10-30; plan.cardPlans): cards that pay off only
+ * Card plans (Jeff's rule): cards that pay off only
  * once something is set up, often over more than one turn.
  *
  * A hand plan prices a conditional event or operation in hand as its payoff
@@ -42,10 +42,10 @@ export const MYOSHU = '36061';
 
 const tagged = (state: GameState) => state.runner.tags > 0;
 /**
- * A Corp card in HQ that tags the Runner when played or scored: the setup for tag punishers (F181, cleanup lane 6 brief A
- * rev 1), read from its card entry: an operation whose synergy gives tags, or an agenda that gives them on score
+ * A Corp card in HQ that tags the Runner when played or scored: the setup for tag punishers (F181), read from its
+ * card entry: an operation whose synergy gives tags, or an agenda that gives them on score
  * (`onScore`; Oracle Thinktank tags on a steal, which the Corp does not set up). Assets, upgrades and ice are installed,
- * not played from HQ. Approximation (red team M2): a tagger that ends the action phase or tags at its end (Oppo Research,
+ * not played from HQ. Approximation: a tagger that ends the action phase or tags at its end (Oppo Research,
  * Witch Hunt) counts as one a punisher can follow this turn.
  */
 export const isTagger = (card: CardInstance): boolean => {

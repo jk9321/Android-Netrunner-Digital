@@ -1,7 +1,7 @@
 import type { CardInstance } from '../../core';
 
 /**
- * R-210 (R-D 3a c2; rules 1.13.13: "If a host card changes zones, except by moving from a player's score area to another
+ * R-210 (rules 1.13.13: "If a host card changes zones, except by moving from a player's score area to another
  * player's score area, all objects hosted on that card (and all objects hosted on those objects, and so on) are trashed
  * during the next checkpoint. This cannot be prevented."): by rig index, the rig indexes of the cards installed on that
  * card (`hostedOnId`), and on those, and so on. Undefined when no rig card is hosted on another (the walk then reads none).

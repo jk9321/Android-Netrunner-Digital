@@ -1,13 +1,12 @@
 /**
- * R-C1 W1 commit 3 (brief rc1-w1-runner-question.md rev 1, commit 3; plan r-c1/plan-draft-1.md 4.3, "One translator"):
- * a step of the walk's line to the next legal engine action. Read in play by W2's decision inside a run and its
- * prompt step (runner/inRun.ts), and by the engine judge (tests/helpers/walkJudge.ts; tests/codeHealth.test.ts).
+ * One translator: a step of the walk's line to the next legal engine action. Read in play by the Runner's decision inside
+ * a run and its prompt step (runner/inRun.ts), and by the engine judge (tests/helpers/walkJudge.ts; tests/codeHealth.test.ts).
  *
  * Written once from tryBreaking (runner/run.ts:108-125), re-pointed from bestBreakPlan to the walk's plan: the line names
  * the plan by its identity (its list key and index on the question's board, WalkBoard.plans), whose breaker (a rig index)
  * and Pressure Spike mark pick the plan of breakPlans on the board as it stands, the plan the translator reads for
- * `boostsNeeded`, `boostByAbility` and `breakByAbility` (S5: breakPlans' BreakPlan, not a copy). The walk is asked again
- * at every decision (4.3), so a step of several actions (boosts, then breaks) gives only its next one: breakPlans already
+ * `boostsNeeded`, `boostByAbility` and `breakByAbility` (breakPlans' BreakPlan, not a copy). The walk is asked again
+ * at every decision, so a step of several actions (boosts, then breaks) gives only its next one: breakPlans already
  * counts the boosts bought this encounter (3.9.5b).
  *
  * A prompt (a toll's answer, an "unless" answer, a bypass offer, Botulus's pick, Knickknack's card) is answered by what
@@ -43,7 +42,7 @@ export interface Translated {
   step: LineStep | null;
   uses?: { botulus?: number; clicks?: number; self?: number; lowers?: number };
   /**
-   * The step is not played by this action, so it stays on the line (R-D 3b B1): a bypass offer declined at an ice where
+   * The step is not played by this action, so it stays on the line: a bypass offer declined at an ice where
    * the line bypasses with another card or breaks (6.5.8a: each card's bypass is its own "may").
    */
   keep?: boolean;
@@ -82,7 +81,7 @@ function did(before: GameState, after: GameState, a: GameAction): Did {
     ended: !now,
     failed: !now && !after.runsThisTurn[after.runsThisTurn.length - 1]?.successful,
     jacked: log.some(m => /jacked out/i.test(m)),
-    // The answer pays credits (identity, not a net fall; R-D 3b B1): from the pool, a card's credits, or (the run going on)
+    // The answer pays credits (identity, not a net fall): from the pool, a card's credits, or (the run going on)
     // credits only this run or an event can spend. As the run ends those go (10.6.3b), so the boards cannot show a payment
     // from them: there the engine's record of the answer's first payment says (1.10.3c's order: the run's credits first)
     paid:
@@ -145,8 +144,8 @@ function tollOf(state: GameState, s: Extract<LineStep, { kind: 'toll' }>): TollF
 }
 
 /**
- * The toll taken as itself fits exactly what the card's toll does (R-C1 CP1 fix round F1, audit AI-W2-TOLL-STEP-PAYS;
- * brief Rev 1 S1, S2), nothing broader: a toll that ends the run, an answer that ends it unsuccessfully (6.9.6c; a paid
+ * The toll taken as itself fits exactly what the card's toll does (audit AI-W2-TOLL-STEP-PAYS), nothing broader: a
+ * toll that ends the run, an answer that ends it unsuccessfully (6.9.6c; a paid
  * answer simulated through a quiet breach ends the run too, successfully: Manegarm Skunkworks' "pay 5", listed first); a
  * tag, the tag and no click (Jaguarundi); a loss, the loss (Seraph's 3, from the pool: credits paid, or none from an
  * empty pool) and nothing its alternatives take. A toll with no facts fits no answer (the translator's default then).
@@ -158,7 +157,7 @@ function takesToll(t: TollFacts['toll'], d: Did): boolean {
   return false;
 }
 
-/** The open prompt's card (R-D 3b B1). */
+/** The open prompt's card. */
 const sourceOf = (state: GameState) => {
   const prompt = activePrompt(state);
   return prompt && 'source' in prompt ? prompt.source : undefined;
@@ -171,7 +170,7 @@ function runSource(state: GameState, src: { cardCode: string; instanceId?: strin
 }
 
 /**
- * A bypass offer (R-D 3b B1; 6.5.8a): the open prompt is a Runner card's, or the run's own source's, with an answer that
+ * A bypass offer (6.5.8a): the open prompt is a Runner card's, or the run's own source's, with an answer that
  * passes the encountered ice. The ice's own prompts whose answer ends the encounter are not offers.
  */
 function isOffer(state: GameState, list: { d: Did }[]): boolean {
@@ -181,7 +180,7 @@ function isOffer(state: GameState, list: { d: Did }[]): boolean {
 }
 
 /**
- * A bypass step's answer (R-D 3b B1; 6.5.8a: each card's bypass is its own): the open prompt is the step's own card's (the
+ * A bypass step's answer (6.5.8a: each card's bypass is its own): the open prompt is the step's own card's (the
  * rig card it names, or for 'run' the run's own source, whose mode is the encounter count), and the answer does what the
  * step's mode does, by its entry's cost (runFacts.bypass, the walk's mode order): the card gone (trashed, removed), or
  * its counters fallen (or the card gone with its last ones). Never an option index. A card with no modes there (Physarum Entangler's
@@ -257,7 +256,7 @@ function promptStep(state: GameState, at: LineAt, list: { a: GameAction; d: Did 
         return false;
     }
   };
-  // R-211 (R-D 2c-2 commit 2): a redirect's prompt (Baker's) is answered by the line's redirect step, by option id: the
+  // R-211: a redirect's prompt (Baker's) is answered by the line's redirect step, by option id: the
   // destination's server, or the option that names no server (the Runner stays)
   if (prompt && 'source' in prompt && CARDS[prompt.source.cardCode]?.runFacts?.redirect) {
     const s = at.line.find(x => x.kind === 'redirect');
@@ -284,7 +283,7 @@ function planOf(state: GameState, at: LineAt, s: Extract<LineStep, { kind: 'brea
   const z = Number(s.plan.key.split('|')[1]);
   const breaker = at.rig[wp.breaker];
   // The walk's plans bound a plan's discards by the grip and the stack, and lower by the lowering cards' counters (PlanView,
-  // hold.ts planFor). R-D 2d-2: the step's lowers still to spend pick the variant (breakAction spends them first, so this
+  // hold.ts planFor). The step's lowers still to spend pick the variant (breakAction spends them first, so this
   // is the plan at the ice as now lowered; the encounter's -1s are in iceStrength, 3.9.5b's duration)
   const view = { gripCards: state.runner.grip.length + state.runner.stack.length, lowers: lowerView(rigOf(state), c => counters(c, 'virus')) };
   return breakPlans(state, ice, z, view).find(p => p.plan.breaker.instanceId === breaker && !!p.spends.oncePerRun === wp.spike && (p.spends.lowers?.n ?? 0) === (s.lowers ?? 0))?.plan;
@@ -321,7 +320,7 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
     if (click) return { action: click, uses: s.clicks > 0 ? { clicks: k } : { self: k } };
   }
   if ((s.lowers ?? 0) > 0) {
-    // R-D 2d-2 (R-232, red team S3 of 2d): the plan's lowering first, one counter a use, from the lowering cards in rig
+    // R-232: the plan's lowering first, one counter a use, from the lowering cards in rig
     // order (the walk's spend order, traversal.ts spendLower); Leech: "Hosted virus counter: the ice you are encountering
     // gets -1 strength for the remainder of this encounter", a paid ability of the encounter's window (6.9.3b)
     const ids = lowerView(rigOf(state), c => counters(c, 'virus'))?.cards ?? [];
@@ -359,7 +358,7 @@ export function translate(state: GameState, legal: GameAction[], at: LineAt): Tr
     if (list.length === 1) return { action: list[0].a, step: null };
     const hit = promptStep(state, at, list);
     if (hit) return hit;
-    // A bypass offer the line does not take (R-D 3b B1, 6.5.8a): where the line passes this ice another way (another
+    // A bypass offer the line does not take (6.5.8a): where the line passes this ice another way (another
     // card's bypass, a break) the line's answer is no; its step stays for the way it names
     const ice = encounteredIce(state)?.instanceId;
     const way = ice && isOffer(state, list) ? at.line.find(x => (x.kind === 'bypass' || x.kind === 'break') && x.ice === ice) : undefined;

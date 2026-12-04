@@ -5,23 +5,21 @@ import { evaluate } from '../evaluate';
 import { breachedServer, canPaySteal, stealSet } from '../runs';
 
 /**
- * Owner: the Corp's view of the agenda pools, and what one access to a server stakes (Step 4 Stage A,
- * spec-step4-corp-core.md 1.6; registry row "agenda odds", the Corp pool). The Runner's view of the Corp's cards
+ * Owner: the Corp's view of the agenda pools, and what one access to a server stakes (registry row
+ * "agenda odds", the Corp pool). The Runner's view of the Corp's cards
  * (effectValues agendaOdds and the others the registry lists) is the Runner audit's, not this file's.
  *
  * Viewpoint: the Corp knows its own HQ exactly; R&D is its deck list less every card it knows is elsewhere (HQ,
  * installed, either score area, Archives). Never R&D's order and never the Runner's grip (rule 10.2.2a).
  *
- * Stage A moves today's three stake computations here unchanged (runLoss from corpAI.ts, reachablePoints and the R&D
- * pool from rezModel.ts, centralStake from countedScore.ts) and adds `corpPools` and `stake` as the one reader of them.
- * Where the three disagree (HQ: a share of the hand against the best agendas; Archives agreed since lane 6 brief B, both
- * piles) `stake` returns each as today, in its own field; the disagreement log is
+ * Three stake computations live here (runLoss, reachablePoints and the R&D pool, centralStake), with `corpPools` and
+ * `stake` as the one reader of them. Where the three disagree (HQ: a share of the hand against the best agendas; Archives
+ * agrees, both piles) `stake` returns each in its own field; the disagreement log is
  * scripts/stage-a/pools.ts.
  *
- * The game-ending steal (F173, brief untangle/briefs/f173-f171b-winning-steal.md rev 1, rev 2 and the step-0 rulings;
- * rules 1.7.2a, 10.3.1c): where some stolen set on an access reaches 7 (stealWins, valueModel.ts), the access is priced
+ * The game-ending steal (F173; rules 1.7.2a, 10.3.1c): where some stolen set on an access reaches 7 (stealWins, valueModel.ts), the access is priced
  * by its sets (setLoss: each set of cards the accesses can take, priced once through stealPrice, the game where it wins);
- * elsewhere the code below is today's, verbatim. The run under way (runLoss) reads a CERTAIN win (certainWin: every
+ * elsewhere the per-access code below. The run under way (runLoss) reads a CERTAIN win (certainWin: every
  * access set wins and is stealable) as the lost game itself, on evaluate's sentinel scale; stake and centralStake (a
  * turn-ahead share) stay on the clock.
  */
@@ -62,7 +60,7 @@ export interface Stake {
 }
 
 /**
- * The server the run under way stakes: the one its breach takes cards from (F169, cleanup lane 6 brief B rev 1). R-D's
+ * The server the run under way stakes: the one its breach takes cards from (F169). The Runner's
  * in-run owner `breachedServer` (runs.ts: Eru's and Beatriz's breachInstead, else runDestination, Maintenance Access's HQ
  * once the attacked server changes, 6.9.4d-g); null for a run that breaches nothing (breachInstead 'none': Burner,
  * Privileged Access), which stakes nothing. Every Corp read of what a run takes reads it; the ice being approached is
@@ -110,7 +108,7 @@ export function runLoss(state: GameState): number {
   // At the server the run breaches (stakeServer, F169): Maintenance Access's HQ, Eru's and Beatriz's R&D; none for no breach
   const at = run && stakeServer(run);
   if (!run || !at || !state.corp.servers[at]) return 0;
-  // F173 rev 2: a certain win once the Runner gets in is the lost game (evaluate's sentinel), not a price on the clock
+  // F173: a certain win once the Runner gets in is the lost game (evaluate's sentinel), not a price on the clock
   if (certainWin(state, at, 1 + run.extraAccesses)) return evaluate(state, 'corp') - evaluate({ ...state, winner: 'runner' }, 'corp');
   return loss(state, at, 1 + run.extraAccesses);
 }
@@ -176,8 +174,8 @@ function setLoss(state: GameState, id: string, accesses: number): number {
 }
 
 /**
- * The Runner wins for certain once it gets in (F173 rev 2; corp-cp-fix item 3, R-D cp fix red team R6): the steals of the
- * breach as one set, through R-D's owner `stealSet` (runs.ts): the fixed set (the root's agendas, or Archives' whole set
+ * The Runner wins for certain once it gets in (F173): the steals of the
+ * breach as one set, through the Runner's owner `stealSet` (runs.ts): the fixed set (the root's agendas, or Archives' whole set
  * from the Corp's view, 7.3.2), then with a pool (HQ, R&D) its k lowest-point cards on the purse and grip the fixed set
  * left (a non-agenda adds nothing, so only the agendas among them are passed). Certain only when that set is won (some
  * order reaches 7: 10.3.1c; each step's additional cost paid on what the steps before it left, 1.16.10; damage past the
@@ -212,7 +210,7 @@ function loss(state: GameState, id: string, accesses: number): number {
     const { odds, points } = rdAgendaOdds(state);
     loss += Math.min(accesses, state.corp.rd.length) * odds * pointGain(state.runner.score, points);
   } else if (server.id === 'archives') {
-    // Every agenda in Archives, faceup or facedown (F185's pools half, carried in lane 6 brief B rev 1; rules 7.4.1d, 7.3.2,
+    // Every agenda in Archives, faceup or facedown (F185's pools half; rules 7.4.1d, 7.3.2,
     // 7.2.3), as points and fixedAgendas read it
     loss += [...state.corp.archives.faceUp, ...state.corp.archives.faceDown].filter(isAgenda).reduce((n, c) => n + steal(c), 0);
   }
@@ -242,8 +240,8 @@ export function centralStake(state: GameState, leaving: string): { hq: number; r
 }
 
 /**
- * The agendas the Corp's deck list still has in R&D, by code: the Corp's hidden-card pool (hiddenPool.ts corpRd, untangle
- * U5 V1: R&D as a multiset, the decklist less every card the Corp knows is elsewhere; never R&D's order, 10.2.2a).
+ * The agendas the Corp's deck list still has in R&D, by code: the Corp's hidden-card pool (hiddenPool.ts corpRd: R&D as a
+ * multiset, the decklist less every card the Corp knows is elsewhere; never R&D's order, 10.2.2a).
  */
 const rdAgendas = (state: GameState): string[] => corpRd(state).agendas;
 

@@ -3,13 +3,13 @@ import type { Diagnostics } from './diagnostics';
 import { planWith, sideOff, tuning } from './synergy';
 
 /**
- * The pricing context (structural review item 6, Fable 2026-11-07): what a
+ * The pricing context: what a
  * position is worth depends on who is deciding, with which plan, and which
  * guards are up. All of that lives here, in one object, instead of in
  * module-level flags flipped around calls in seven files. Read it with
  * pricing() (or plan() for the switches); change it only with withPricing.
  *
- * R-B B1b (brief runner-rework/briefs/b1b-pricing-context.md rev 1a): the context is a chain of FRAMES. A frame is
+ * The context is a chain of FRAMES. A frame is
  * never written: withPricing (and asSide, and handValues.ts inDecision for a decision's anchor and known hands) makes a
  * new frame from the current one and a patch, makes it current for its callback, and puts the old one back. The current
  * frame is the one module-level variable here. What a frame holds is values: its Sets are never changed in place (a
@@ -21,7 +21,7 @@ export type Plan = typeof tuning.plan;
 
 /** A decision's root (handValues.ts inDecision makes it; its identity is the hold caches' key, so it is never copied). */
 export interface Anchor {
-  /** The decision's board id and the Runner's credits as it started (plan.iceStopAnchor: iceValues.ts stopCredits). */
+  /** The decision's board id and the Runner's credits as it started (iceValues.ts stopCredits). */
   readonly id: string;
   readonly credits: number;
   /** The decision's own board and side. */
@@ -54,8 +54,8 @@ export interface Pricing {
   /** The decision's root (see Anchor), or null outside a decision. */
   readonly anchor: Anchor | null;
   /**
-   * The planner leaves being priced (plan.plannerHand): each prices its side's hand card by card, whatever
-   * plan.handByCard says (leafHandByCard). A list, not one side: a leaf can open a decision that has its own
+   * The planner leaves being priced: each prices its side's hand card by card
+   * (leafHandByCard). A list, not one side: a leaf can open a decision that has its own
    * planner (the Corp's leaf prices the Runner reply), and an outer leaf still holds inside it.
    */
   readonly leaves: readonly { side: SideCode; plan: Plan }[];
@@ -74,7 +74,7 @@ export interface Pricing {
   readonly countingHold: boolean;
   /** A card's plan is being priced (cardPlans.ts handPlanWorth): no plan inside a plan. */
   readonly planning: boolean;
-  /** The planner's per-decision seed for its playouts (turnPlanner.ts, plan.plannerSeed), or null. */
+  /** The planner's per-decision seed for its playouts (turnPlanner.ts), or null. */
   readonly decisionSeed: number | null;
   /** Assets whose rez-to-use look-ahead is running (corp/rez.ts rezToUse): no nested rez-to-use inside. */
   readonly rezzingToUse: ReadonlySet<string>;
@@ -122,7 +122,7 @@ function checked(f: Pricing): Pricing {
   return Object.freeze(f);
 }
 
-/** The current frame: the one module-level variable of the context (B1b bar 3). */
+/** The current frame: the one module-level variable of the context. */
 let current: Pricing = {
   side: null,
   plan: null,
@@ -200,9 +200,8 @@ export function asSide<T>(side: SideCode, fn: () => T): T {
 }
 
 /**
- * A planner leaf prices `side`'s hand card by card here (handValues.ts handByCard). This is exactly where the
- * in-place flip of tuning.plan.handByCard it replaces was seen: on the plan the leaf was priced with and, when
- * that was the base plan (no sideOff for the side: the Corp on beta), on every plan built from the base inside it.
+ * A planner leaf prices `side`'s hand card by card here (handValues.ts handByCard). It holds on the plan the leaf
+ * is priced with and, when that is the base plan (no sideOff for the side), on every plan built from the base inside it.
  */
 export function leafHandByCard(side: SideCode): boolean {
   const c = current;
@@ -215,8 +214,8 @@ export function leafHandByCard(side: SideCode): boolean {
 export const actingSide = (): SideCode | null => current.side;
 
 /**
- * The frame's value-relevant fields as strings, for caches: the one owner of "the part of the context a value reads"
- * (B1b, the Corp side's condition 3). Worked out once per frame (a frame is never written) and kept in a WeakMap, not on
+ * The frame's value-relevant fields as strings, for caches: the one owner of "the part of the context a value reads".
+ * Worked out once per frame (a frame is never written) and kept in a WeakMap, not on
  * the frame.
  *   pricing  the side, its plan (named by its side: the switches themselves are the same for every position in a run),
  *            the leaves and the guards: valueModel memo and clickWorth's map
