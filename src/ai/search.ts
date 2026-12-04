@@ -34,8 +34,6 @@ export interface SearchOptions {
   candidates: number;
   /** Seed for the guesses (tests); random otherwise. */
   seed?: number;
-  /** Handed to the Corp's context as `debug` (corp/core.ts CorpContext; nothing reads it there today). */
-  debug?: boolean;
   /** Stop thinking once the outcome is clear (default on; off to compare). */
   earlyStop?: boolean;
 }
@@ -173,7 +171,6 @@ export class SearchAI implements Agent {
       rank: (s, legal) => base.rankMainActions(s, legal),
       lookahead: (s, ranked) => this.corpLookahead(s, ranked),
       note: action => base.notePlayed(action),
-      debug: this.options.debug,
     });
   }
 

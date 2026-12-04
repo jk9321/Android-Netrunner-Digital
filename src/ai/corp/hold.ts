@@ -445,8 +445,7 @@ function turnStartOf(state: GameState, start: WalkStart): Pick<WalkBoard, 'turnS
   if (!card) return {};
   const server = CARDS[card.cardCode].holdFacts!.turnStartRun!.server;
   if (!state.corp.servers[server]) return {};
-  const run = { server, eventCode: null, runEffects: [{ cardCode: card.cardCode, instanceId: card.instanceId }] } as unknown as NonNullable<GameState['activeRun']>;
-  const uses = runFirstIceUses({ ...state, activeRun: run });
+  const uses = runFirstIceUses(state, { eventCode: null, runEffects: [card] });
   return { turnStart: { server, uses, cap: uses.length ? Math.max(...uses.map(u => u.at)) + 1 : 0 } };
 }
 

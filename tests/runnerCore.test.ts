@@ -295,7 +295,7 @@ describe('the context each caller hands the order (table (a))', () => {
   };
 
   it('the Normal Runner: dealt view, the planner, notes the counted pick; its rollout: given view, no look-ahead, no debug, a copy of the map', () => {
-    const ai = new HeuristicRunnerAI({ debug: false });
+    const ai = new HeuristicRunnerAI();
     const seen = record(() => ai.chooseAction(mainState()));
     const mine = seen.filter(x => x.ctx.memory === ai.knownCards());
     expect(mine).toHaveLength(1);

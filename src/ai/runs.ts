@@ -1001,10 +1001,15 @@ export function bypassesAhead(state: GameState, inner: CardInstance[], encounter
  * run's event declares bypassFirst (S-Dobrado: "The first time you encounter a piece of ice during that run, bypass it",
  * a rule of the run, `forced`; at threat 4 the second encounter for a click, an option), or its run effects include an
  * Alarm Clock (the first encounter for 2 clicks, an option). `at`: the run's encounter count with that encounter counted
- * (the engine's RunFlag.encounters, bumped as each encounter begins).
+ * (the engine's RunFlag.encounters, bumped as each encounter begins). `begun`: a run not under way, read in its place (the
+ * run a rig card begins at turn start, a planned run event's: R-237, R-158), by the two fields that declare the uses.
  */
-export function runFirstIceUses(state: GameState): { at: number; clicks: number; forced: boolean }[] {
-  const run = state.activeRun;
+export interface RunBegun {
+  eventCode: string | null;
+  runEffects: readonly { cardCode: string }[];
+}
+export function runFirstIceUses(state: GameState, begun?: RunBegun): { at: number; clicks: number; forced: boolean }[] {
+  const run = begun ?? state.activeRun;
   if (!plan().bypass || !run) return [];
   const out: { at: number; clicks: number; forced: boolean }[] = [];
   const first = runFactsOf(run.eventCode)?.firstIce;
@@ -1257,7 +1262,9 @@ export function stealSet(state: GameState, serverId: string, cards: CardInstance
     const tried = new Set<string>(); // a card like one tried at this step is the same branch
     for (let i = 0; i < left.length; i++) {
       const c = left[i];
-      if (tried.has(c.cardCode) || !tried.add(c.cardCode) || stealTax(state, serverId, c, at) === null) continue;
+      if (tried.has(c.cardCode)) continue;
+      tried.add(c.cardCode);
+      if (stealTax(state, serverId, c, at) === null) continue;
       if (stealWins(state, taken + points(c))) return [...path, c];
       const d = stealDamage(c.cardCode);
       if (d > grip) continue;
@@ -1591,8 +1598,7 @@ function unseenAgendas(state: GameState): { points: number; onSteal: number[]; c
 
 /** An unseen agenda's steal worth: by the pool's whole-point agendas where one of them wins (1.17.1, 10.3.1c), else at their mean points. */
 export function unseenStealWorth(state: GameState, deny: number, points = unseenAgendas(state).points): number {
-  const codes = poolAgendas(onePool(state, 'runner'));
-  const each = codes.map(c => getCardDefinition(c).agenda_points ?? 0);
+  const { each } = unseenAgendas(state);
   if (!each.some(p => stealWins(state, p))) return stealWorth(state, points, deny);
   return each.reduce((n, p) => n + stealWorth(state, p, deny), 0) / each.length;
 }
@@ -1625,7 +1631,7 @@ function hqAgendaWorth(state: GameState, odds: number, central: number, grip: nu
 export function accessSteal(state: GameState, serverId: string, agenda: CardInstance, worth: number, hit: number, purse?: BreachPurse, wins = false, cost: ReturnType<typeof stealCost> = stealCost(state, agenda)): { net: number; after?: BreachPurse } {
   // R-D 2b (red team S2, M2): a steal that wins ends the game at the checkpoint (10.3.1c) before its 'when stolen' damage
   // resolves (10.3.1a), and its additional cost, payable, buys the game: priced 0 (an unpayable one stays unpayable)
-  if (wins) fire('unseen'); // the lockstep's `unseen` tag: a winning steal through the owner (R-D 2b folded in)
+  if (wins) fire('winSteal'); // the lockstep's `winSteal` tag: a winning steal through the owner (R-D 2b folded in)
   const damage = wins ? 0 : hit;
   if (!cost.clicks && !cost.credits) return { net: worth - damage, after: purse };
   fire('tax');
@@ -1768,9 +1774,9 @@ function purseTrashes(state: GameState, cards: CardInstance[], purse: BreachPurs
 
 /** The share of the Runner's unseen agendas (its pool, whole points: 1.17.1) whose steal wins; the mean's when the pool is empty. */
 const winFrac = (state: GameState, points: number): number => {
-  const codes = poolAgendas(onePool(state, 'runner'));
-  if (!codes.length) return stealWins(state, points) ? 1 : 0;
-  return codes.filter(c => stealWins(state, getCardDefinition(c).agenda_points ?? 0)).length / codes.length;
+  const { each } = unseenAgendas(state);
+  if (!each.length) return stealWins(state, points) ? 1 : 0;
+  return each.filter(p => stealWins(state, p)).length / each.length;
 };
 /** R-D 2b item 6: where serverWorth writes the chance its breach steals the game (10.3.1c), for serverValueWin. */
 interface BreachWin {
@@ -1941,8 +1947,8 @@ export function serverValueWin(state: GameState, serverId: string, extraAccesses
 }
 
 /** R-D 2a's lockstep (scripts/runner-rework/rd2a/lockstep.ts): what fired in one decision; counted only while a script turns it on. R-D 2g's (rd2g/lockstep.ts): `instead`, an access answer on a run that breaches another server (c0); `zone`, an accessed HQ or R&D card's trash priced by its zone (trashedWorth). */
-export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0, unseen: 0, instead: 0, zone: 0, stopper: 0, failed: 0, rerun: 0, tao: 0 };
-const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'unseen' | 'instead' | 'zone' | 'stopper' | 'failed' | 'rerun' | 'tao') => void (accessFires.on && accessFires[k]++);
+export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0, winSteal: 0, instead: 0, zone: 0, stopper: 0, failed: 0, rerun: 0, tao: 0 };
+const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'winSteal' | 'instead' | 'zone' | 'stopper' | 'failed' | 'rerun' | 'tao') => void (accessFires.on && accessFires[k]++);
 /**
  * R-D 2e's branches, for the lockstep (bar 1): `stopper`, a Runner question gathered with a Corp run stopper
  * (runner/walkView.ts); `failed`, a server priced after a failed run there this turn (S2's deleted zero, priceServer);
