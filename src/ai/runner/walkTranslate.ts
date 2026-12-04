@@ -21,7 +21,7 @@ import { encounteredIce, iceScript, iceSubroutines } from '../../core/engine/ice
 import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
 import { simulate } from '../prompts';
-import { breakPlans, onlyEndsTheRun, subroutineFacts } from '../runs';
+import { breakPlans, lowerView, onlyEndsTheRun, subroutineFacts } from '../runs';
 import type { LineStep, WalkPlan } from '../walk/traversal';
 
 /** What the translator reads of one ask: the line from where the run stands, the rig by the walk's index, the plans. */
@@ -41,7 +41,7 @@ export interface LineAt {
 export interface Translated {
   action: GameAction;
   step: LineStep | null;
-  uses?: { botulus?: number; clicks?: number; self?: number };
+  uses?: { botulus?: number; clicks?: number; self?: number; lowers?: number };
   /**
    * The step is not played by this action, so it stays on the line (R-D 3b B1): a bypass offer declined at an ice where
    * the line bypasses with another card or breaks (6.5.8a: each card's bypass is its own "may").
@@ -283,9 +283,11 @@ function planOf(state: GameState, at: LineAt, s: Extract<LineStep, { kind: 'brea
   if (!wp || !ice) return undefined;
   const z = Number(s.plan.key.split('|')[1]);
   const breaker = at.rig[wp.breaker];
-  // The walk's plans bound a plan's discards by the grip and the stack (PlanView, hold.ts planFor)
-  const view = { gripCards: state.runner.grip.length + state.runner.stack.length };
-  return breakPlans(state, ice, z, view).find(p => p.plan.breaker.instanceId === breaker && !!p.spends.oncePerRun === wp.spike)?.plan;
+  // The walk's plans bound a plan's discards by the grip and the stack, and lower by the lowering cards' counters (PlanView,
+  // hold.ts planFor). R-D 2d-2: the step's lowers still to spend pick the variant (breakAction spends them first, so this
+  // is the plan at the ice as now lowered; the encounter's -1s are in iceStrength, 3.9.5b's duration)
+  const view = { gripCards: state.runner.grip.length + state.runner.stack.length, lowers: lowerView(rigOf(state), c => counters(c, 'virus')) };
+  return breakPlans(state, ice, z, view).find(p => p.plan.breaker.instanceId === breaker && !!p.spends.oncePerRun === wp.spike && (p.spends.lowers?.n ?? 0) === (s.lowers ?? 0))?.plan;
 }
 
 /** A break step's next action: Botulus's counters, the ice's own clicks or credits, then the plan (tryBreaking). */
@@ -317,6 +319,15 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
       legal.find(a => a.type === 'BIOROID_BREAK' && !a.subroutineIndices && a.subroutineIndex === targets[0]);
     const k = click ? (click.type === 'BIOROID_BREAK' && click.subroutineIndices ? click.subroutineIndices.length : 1) : 0;
     if (click) return { action: click, uses: s.clicks > 0 ? { clicks: k } : { self: k } };
+  }
+  if ((s.lowers ?? 0) > 0) {
+    // R-D 2d-2 (R-232, red team S3 of 2d): the plan's lowering first, one counter a use, from the lowering cards in rig
+    // order (the walk's spend order, traversal.ts spendLower); Leech: "Hosted virus counter: the ice you are encountering
+    // gets -1 strength for the remainder of this encounter", a paid ability of the encounter's window (6.9.3b)
+    const ids = lowerView(rigOf(state), c => counters(c, 'virus'))?.cards ?? [];
+    const card = ids.map(id => rigOf(state).find(c => c.instanceId === id)).find(c => !!c && counters(c, 'virus') > 0);
+    const use = card && legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === card.instanceId);
+    return use ? { action: use, uses: { lowers: 1 } } : undefined;
   }
   const plan = planOf(state, at, s);
   if (!plan) return undefined;

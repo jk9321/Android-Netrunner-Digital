@@ -187,6 +187,17 @@ function corpAnswer(state: GameState, legal: GameAction[], steps: LineStep[], ri
  *    engine refuses the payment and the damage lands.
  */
 const rigTitles = (s: GameState) => rigOf(s).map(c => cardDef(c).title);
+/**
+ * A counter diff (`kind: [walk] -> [engine]`) where the engine holds at least the walk's counts on every card: a gain on
+ * the way. R-D 2d-2 (brief 1f): since the walk spends Leech's counters, a spend the engine did not make (engine below the
+ * walk) is not a gain and shows as a gap.
+ */
+function gained(d: string): boolean {
+  const m = /^\w+: (\[[^\]]*\]) -> (\[[^\]]*\])$/.exec(d);
+  if (!m) return false;
+  const [walk, engine] = [JSON.parse(m[1]) as number[], JSON.parse(m[2]) as number[]];
+  return engine.every((n, i) => n >= (walk[i] ?? 0));
+}
 const iceTitles = (s: GameState, server: string) => (s.corp.servers[server]?.ice ?? []).map(c => cardDef(c).title);
 export const FACT_GAPS: { name: string; on: (s: GameState, server: string, labels: string[], diffs: string[]) => boolean }[] = [
   { name: 'pass tag', on: (s, server) => iceTitles(s, server).some(t => t === 'Virtual Service Agent' || t === 'Phoneutria') },
@@ -195,7 +206,7 @@ export const FACT_GAPS: { name: string; on: (s: GameState, server: string, label
   {
     name: 'counter gain',
     on: (s, _sv, _l, diffs) =>
-      (diffs.every(d => d.startsWith('power:')) && rigTitles(s).some(t => t === 'Lobisomem' || t === 'Curupira')) || (diffs.every(d => d.startsWith('virus:')) && rigTitles(s).includes('Leech')),
+      (diffs.every(d => d.startsWith('power:')) && rigTitles(s).some(t => t === 'Lobisomem' || t === 'Curupira')) || (diffs.every(d => d.startsWith('virus:') && gained(d)) && rigTitles(s).includes('Leech')),
   },
   { name: 'label', on: (_s, _sv, labels) => labels.some(l => l.includes('|iceStrengthThisRun|')) },
   { name: "Ryō's credit", on: (s, _sv, _l, diffs) => s.runner.identity?.cardCode === '35001' && diffs.every(d => d.startsWith('pool:')) },
@@ -280,7 +291,7 @@ export function judgeRun(state0: GameState, server: string, mode: 'line' | 'reas
         // A break step stays until its subroutines are broken (the translator then continues the run), its Botulus
         // counters, clicks and credits counted off as they are used
         if (s.kind !== 'break' || t.action.type === 'CONTINUE_RUN') steps.splice(i, 1);
-        else if (t.uses) steps[i] = { ...s, botulus: s.botulus - (t.uses.botulus ?? 0), clicks: s.clicks - (t.uses.clicks ?? 0), self: s.self - (t.uses.self ?? 0) };
+        else if (t.uses) steps[i] = { ...s, botulus: s.botulus - (t.uses.botulus ?? 0), clicks: s.clicks - (t.uses.clicks ?? 0), self: s.self - (t.uses.self ?? 0), lowers: (s.lowers ?? 0) - (t.uses.lowers ?? 0) };
       }
       action = t.action;
       trace.push(`${JSON.stringify(action)} <- ${t.step ? JSON.stringify(t.step) : '-'}${note}`);
