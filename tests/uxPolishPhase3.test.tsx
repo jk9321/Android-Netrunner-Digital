@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { GameState } from '../src/core';
-import { createCardInstance, executeAction } from '../src/core';
+import { HIDDEN_CORP, createCardInstance, executeAction } from '../src/core';
 import { renderAs } from './seatHelpers';
 import { installIceForTest, newGame, runIntoFirstIce } from './helpers';
 import {
@@ -1023,6 +1023,30 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     expect(mulFx.mulligan).toMatchObject({ side: 'runner' });
     expect(mulFx.mulligan?.newHandCardIds).toHaveLength(5);
     expect(renderHookValue(() => useMulliganFx())).toMatchObject({ side: 'runner' });
+
+    // Opponent hidden-hand mulligan (e.g. Corp AI mulligans when playing Runner) fires; Keep does not
+    clearTableFx();
+    const sOppMulPrev = newGame();
+    sOppMulPrev.turnNumber = 0;
+    sOppMulPrev.pendingPrompts = [{ id: 'p-mul-corp', kind: 'mulligan' as const, side: 'corp' as const, message: 'Keep or mulligan?' }];
+    sOppMulPrev.corp.hq = Array.from({ length: 5 }, (_, i) => ({
+      instanceId: `hidden-hq-${i}`,
+      cardCode: HIDDEN_CORP,
+      isRezzed: false,
+      faceUp: false,
+      advancementCounters: 0,
+      tokens: {},
+      hostedCardIds: [],
+    }));
+    const sOppKept = cloneState(sOppMulPrev);
+    sOppKept.pendingPrompts = [];
+    sOppKept.log.push({ id: 'log-keep-corp', turnNumber: 0, player: 'corp', message: 'Corp kept their opening hand.' });
+    expect(detectTableFx(sOppMulPrev, sOppKept, 'corp').mulligan).toBeNull();
+
+    const sOppMulled = cloneState(sOppMulPrev);
+    sOppMulled.pendingPrompts = [];
+    sOppMulled.log.push({ id: 'log-mul-corp', turnNumber: 0, player: 'corp', message: 'Corp took a mulligan and drew a new hand of 5.' });
+    expect(detectTableFx(sOppMulPrev, sOppMulled, 'corp').mulligan).toEqual({ side: 'corp', newHandCardIds: [] });
   });
 
   it('routes Option D damage FX as Backfeed during ice encounters and Hazard Packets from exact origins outside encounters', () => {

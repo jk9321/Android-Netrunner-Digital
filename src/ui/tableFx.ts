@@ -248,7 +248,7 @@ export const TOKEN_HOP_MS = 640;
 export const BADPUB_RING_MS = 840;
 export const CLICK_HALO_MS = 700;
 export const VIRUS_PURGE_MS = 680;
-export const MULLIGAN_FX_MS = 1350;
+export const MULLIGAN_FX_MS = 1520;
 export const REMOTE_COLLAPSE_MS = 480;
 export const DECK_SHUFFLE_MS = 520;
 export const SCORE_DOCK_DELAY_MS = 860;
@@ -332,11 +332,22 @@ export function detectTableFx(
       const side = prompt.side;
       const prevHand = side === 'corp' ? prev.corp.hq : prev.runner.grip;
       const nextHand = side === 'corp' ? next.corp.hq : next.runner.grip;
-      const nextHandIds = new Set(nextHand.map(c => c.instanceId));
-      if (prevHand.length > 0 && !prevHand.every(isHidden) && prevHand.some(c => !nextHandIds.has(c.instanceId))) {
+      const visibleHand = prevHand.length > 0 && !prevHand.every(isHidden);
+      if (visibleHand) {
+        const nextHandIds = new Set(nextHand.map(c => c.instanceId));
+        if (prevHand.some(c => !nextHandIds.has(c.instanceId))) {
+          mulligan = {
+            side,
+            newHandCardIds: nextHand.slice(0, 5).map(c => c.instanceId),
+          };
+        }
+      } else if (
+        prevHand.length > 0 &&
+        newLogs.some(e => e.player === side && /\bmulligan\b/i.test(e.message))
+      ) {
         mulligan = {
           side,
-          newHandCardIds: nextHand.slice(0, 5).map(c => c.instanceId),
+          newHandCardIds: [],
         };
       }
     }
@@ -2090,7 +2101,7 @@ export function emitTableFx(
         triggerDeckShuffle(mul.side);
       }, 360);
       mul.newHandCardIds.forEach((cardId, idx) => {
-        const handoffMs = 960 + idx * 55;
+        const handoffMs = 970 + idx * 65;
         incomingCards.set(cardId, id);
         const oldInTimer = incomingTimers.get(cardId);
         if (oldInTimer) clearTimeout(oldInTimer);

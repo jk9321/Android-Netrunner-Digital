@@ -7,7 +7,7 @@ import { Keyword } from './Keyword';
 import { animationsEnabled, useAnimationsEnabled } from '../animations';
 import { holdHover } from '../hoverHold';
 import { StatCalloutTag } from './TableFxOverlay';
-import { useIncomingCard } from '../tableFx';
+import { useIncomingCard, useMulliganFx } from '../tableFx';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -15,7 +15,7 @@ interface HandCardSlotProps {
   card: CardInstance;
   side: SideCode;
   layoutReady: boolean;
-  discardedIds: ReadonlySet<string>;
+  exitCustom: ExitCustom;
   liftClass?: string;
   isSelected: boolean;
   glow: string;
@@ -26,7 +26,7 @@ const HandCardSlot: React.FC<HandCardSlotProps> = ({
   card,
   side,
   layoutReady,
-  discardedIds,
+  exitCustom,
   liftClass,
   isSelected,
   glow,
@@ -38,7 +38,7 @@ const HandCardSlot: React.FC<HandCardSlotProps> = ({
       layout={layoutReady}
       data-hand-card
       data-hand-card-id={card.instanceId}
-      custom={discardedIds}
+      custom={exitCustom}
       // isolate: a card's type icons stay in its own layer, under the next card in the fan until hovered
       className={`relative isolate shrink-0 rounded-[2px] ${liftClass ? (isSelected ? 'z-10' : 'hover:z-10') : ''}`}
       initial={isIncoming ? { opacity: 0, scale: 0.96 } : { opacity: 0, scale: 0.94, boxShadow: `0 0 0px ${glow}` }}
@@ -55,10 +55,12 @@ const HandCardSlot: React.FC<HandCardSlotProps> = ({
             }
       }
       variants={{
-        leave: (discarded: ExitCustom) =>
-          discarded.has(card.instanceId)
-            ? { opacity: 0, y: 24, rotate: side === 'corp' ? -6 : 6, scale: 0.88, transition: { duration: 0.24, ease: 'easeIn' } }
-            : { opacity: 0, y: -22, scale: 1.03, transition: { duration: 0.22, ease: 'easeOut' } },
+        leave: (ctx: ExitCustom) =>
+          ctx.mulliganing
+            ? { opacity: 0, transition: { duration: 0.01 } }
+            : ctx.discarded.has(card.instanceId)
+              ? { opacity: 0, y: 24, rotate: side === 'corp' ? -6 : 6, scale: 0.88, transition: { duration: 0.24, ease: 'easeIn' } }
+              : { opacity: 0, y: -22, scale: 1.03, transition: { duration: 0.22, ease: 'easeOut' } },
       }}
       exit="leave"
       transition={{ duration: 0.18, ease: 'easeOut', layout: { duration: 0.24 }, boxShadow: { duration: 0.55 } }}
@@ -87,7 +89,10 @@ interface HandRowProps {
   availWidth?: number;
 }
 
-type ExitCustom = ReadonlySet<string>;
+interface ExitCustom {
+  discarded: ReadonlySet<string>;
+  mulliganing: boolean;
+}
 
 const FLAT_GAP_PX = 4;
 
@@ -253,6 +258,8 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
     />
   );
 
+  const mulliganFx = useMulliganFx();
+  const exitCustom: ExitCustom = { discarded: discardedIds, mulliganing: mulliganFx?.side === side };
   const duration = animationsOn ? SPREAD_SECONDS : 0;
   const flatDockCards = docked && canSee && !canSpread;
   // Don't let Framer Motion record a pre-measurement overlap=0 FLIP snapshot on mount.
@@ -281,7 +288,7 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
             : undefined
         }
       >
-        <AnimatePresence initial={false} mode="popLayout" custom={discardedIds}>
+        <AnimatePresence initial={false} mode="popLayout" custom={exitCustom}>
           {cards.map(card => {
             const isSelected = selectedCardId === card.instanceId;
             const liftClass = flatDockCards
@@ -295,7 +302,7 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
                 card={card}
                 side={side}
                 layoutReady={layoutReady}
-                discardedIds={discardedIds}
+                exitCustom={exitCustom}
                 liftClass={liftClass}
                 isSelected={isSelected}
                 glow={glow}
