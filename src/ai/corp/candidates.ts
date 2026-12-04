@@ -16,16 +16,15 @@ import { tally } from '../diagnostics';
 
 
 /**
- * Step 4 Stage C (spec-step4-corp-core.md 1.3, revision 13; stage-c/order.md as approved, c0-rulings.md): the Corp's
- * ordinary move (Q7). Every main-phase action the Corp can take, each complete and at the server `place` gives it, in
+ * The Corp's ordinary move (Q7). Every main-phase action the Corp can take, each complete and at the server `place` gives it, in
  * an order of nine intent lines fixed from evidence, with a counted tie-break inside each line. No hand-set rank: inside
  * a line a candidate is ordered by an owner's output (serverHold, stake, rezMoney) or by the valuation model's own play
  * value (evaluate after the move, less before); the last key is always the instance id, so the order is total and
  * deterministic for a given state (it draws no rng of its own; a simulated play resolves on the state's rng).
  *
- *   1 a play gone if not made now (a resource trash while the Runner is tagged, rule 5.2.6; Petty Cash)
+ *   1 a play gone if not made now (a resource trash while the Runner is tagged, rule 5.2.6)
  *   2 ice that improves the hold count on a server at stake (a stake loss, or the scoring remote while it does not hold:
- *     the ice redirect's question, c0-rulings.md addendum 03:40Z), paid for
+ *     the ice redirect's question), paid for
  *   3 an agenda installed or advanced behind a server that holds (and a score)
  *   4 every other play, by the model's play value
  *   5 a purge (rule 5.2.6h)
@@ -100,14 +99,14 @@ function turnsToScore(state: GameState, agenda: CardInstance, clicksUsed: number
 
 const legalOr = (state: GameState, a: Install, otherwise: Install): Install => (isLegalAction(state, a) ? a : otherwise);
 
-/** The rules of place that move a proposal elsewhere; each is a proposer (untangle U-M commit 2): the proposal stays offered. */
+/** The rules of place that move a proposal elsewhere; each is a proposer: the proposal stays offered. */
 const MOVERS: readonly PlacementReason[] = ['centralIce', 'iceRedirect', 'assetPartner', 'fallback'];
 
 /**
- * The destinations `place` gives a card's installs, each offered (untangle U-M commit 2, brief u-mirror-count.md rev 2,
- * R2.10: a rule that picks over the look-ahead is deleted or listed). A rule that moved the proposal (MOVERS) offers its
+ * The destinations `place` gives a card's installs, each offered (a rule that picks over the look-ahead is deleted or
+ * listed as a debt). A rule that moved the proposal (MOVERS) offers its
  * destination beside the unmoved proposal; the look-ahead judges between them, within the intake's 2-a-card cap
- * (plannerIntake, by the order's play value; U6 owns the cap). The counted-only return (spec 1.3, authority 3) is gone.
+ * (plannerIntake, by the order's play value).
  */
 function placedInstalls(state: GameState, card: CardInstance, installs: Install[], held: HeldLine | null): { action: Install; placement: Placement }[] {
   const seen = new Map<string, { action: Install; placement: Placement }>();
@@ -115,8 +114,8 @@ function placedInstalls(state: GameState, card: CardInstance, installs: Install[
     const key = JSON.stringify(placementAction(card, placement));
     if (!seen.has(key)) seen.set(key, { action, placement });
   };
-  // plan.corpDebts.placementRules (B0/B4, an L-48 debt since untangle U-M): the counted rule's destination alone, and
-  // no unmoved proposal; off: every proposal offered (U-M commit 2)
+  // plan.corpDebts.placementRules (B0/B4, an L-48 debt): the counted rule's destination alone, and no unmoved proposal;
+  // off: every proposal offered
   const rules = plan().corpDebts.placementRules;
   let counted: { action: Install; placement: Placement } | undefined;
   for (const from of installs) {
@@ -159,7 +158,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
    * A play: lines 1, 4, 5. Behind when it leaves less than keep, or (`creditTest`) its value is not above the credits its
    * clicks would take. The credit test is for plays whose whole value is on the board once played (operations,
    * abilities, trashes, a purge); an asset or upgrade install, or a rez, pays later and is ordered by its play value
-   * without it (c0-rulings addendum 03:58Z, P3 b).
+   * without it.
    */
   const play = (a: GameAction, line: number, creditTest = true, extra = 0) => {
     const r0 = value(a);
@@ -175,10 +174,9 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   const faceUp: { a: Install; card: CardInstance }[] = [];
   for (const a of legal) {
     if (!isInstall(a)) continue;
-    // BANGUN's faceup agenda installs (C4): an agenda candidate like the facedown one at the same server, ordered just
-    // after it (the bait's hand-set worth, bangunBait, went with the ranking in C7: the look-ahead prices the tag and damage).
+    // BANGUN's faceup agenda installs: an agenda candidate like the facedown one at the same server, ordered just
+    // after it (the look-ahead prices the tag and damage).
     // Any other faceup install (Sacrifice Zone Expansion's only form, rule 3.2.3a) is a play the look-ahead prices
-    // (untangle U-M commit 1, C8: the agendas-only filter went)
     if (a.faceUp) {
       const card = corp.hq.find(c => c.instanceId === a.cardInstanceId);
       if (card && typeOf(card) === 'agenda') faceUp.push({ a, card });
@@ -210,7 +208,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
         break;
       }
       case 'PLAY_OPERATION_OR_EVENT':
-        // Petty Cash first (line 1, C1) went in untangle U-M commit 4: its first-click-only rule is the engine's, its worth the order's
+        // Petty Cash's first-click-only rule is the engine's, its worth the order's
         play(a, 4);
         break;
       case 'USE_ABILITY':
@@ -225,7 +223,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
         // Ice waits for a run (6.9.2b); a root card only in its window and while it is worth rezzing at all
         if (!card) break;
         const allowed = rezAllowed(state, card, keep, after => corpCandidates(after, getLegalActions(after, 'corp'), opts)[0]?.action);
-        // In the window before the turn begins a no joins the group behind (c0-rulings 15:50Z (3)); elsewhere it is not offered
+        // In the window before the turn begins a no joins the group behind; elsewhere it is not offered
         if (!allowed && state.turnStep?.kind !== 'corp_turn_start') break;
         if (allowed) play(a, 4, false);
         else add({ action: a, line: 4, behind: true, keys: [0, idNum(a.cardInstanceId)], card: a.cardInstanceId });
@@ -236,20 +234,19 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
         if (!card) break;
         if (typeOf(card) === 'agenda') agendaMove(state, a, card, keep, add, afterOf);
         else {
-          // An advance on an asset or on ice (C4, registry row "an advance on an unknown asset"): the board's value of the
+          // An advance on an asset or on ice (registry row "an advance on an unknown asset"): the board's value of the
           // click and credit, plus what the counter is worth by its owner, which the board does not price
-          // (placedCounterWorth; ice: iceAdvanceValue). The trap cap went in untangle U-M commit 1 (C3):
-          // placedCounterWorth prices the next counter
+          // (placedCounterWorth; ice: iceAdvanceValue); placedCounterWorth prices
+          // the next counter
           const server = Object.values(corp.servers).find(v => v.root.some(c => c.instanceId === card.instanceId));
           if (typeOf(card) === 'asset' && server) play(a, 4, true, placedCounterWorth(state, card));
-          // Any advanceable ice (the Pharos and Syailendra filter, C4, went in untangle U-M commit 4)
+          // Any advanceable ice
           else if (typeOf(card) === 'ice') play(a, 4, true, iceAdvanceValue(state, card));
         }
         break;
       }
       case 'SCORE_AGENDA': {
-        // Scored first in line 3. The tag-first wait (tagFirst, tagsBeforeScore) never reached a recorded decision: deleted
-        // in C7. The Dividends wait (overAdvance) went in untangle U-M commit 1 (C2): the look-ahead prices the counters
+        // Scored first in line 3 (the look-ahead prices Dividends' counters)
         add({ action: a, line: 3, behind: false, keys: [-2, idNum(a.cardInstanceId)], card: a.cardInstanceId });
         break;
       }
@@ -269,7 +266,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
       const t = typeOf(card);
       if (t === 'ice') iceMove(state, action, card, keep, add, afterOf);
       // An agenda over an agenda or asset in the root trashes it (rule 8.5.6a): not offered while plan.corpDebts.placementRules
-      // is on (B9, an L-48 debt since untangle U-M); off: the look-ahead prices the loss
+      // is on (B9, an L-48 debt); off: the look-ahead prices the loss
       else if (t === 'agenda') {
         if (!overRoot(action)) agendaMove(state, action, card, keep, add, afterOf);
       } else play(action, 4, false);
@@ -286,7 +283,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
 /**
  * The order as the look-ahead's interface takes it: each candidate's score is its position (count down from the
  * length), which nothing reads as a value. A first candidate that is a resource trash while tagged keeps the planner's
- * tagFirst mark (plan.corpDebts.tagFirst, corp/core.ts; an L-48 debt since untangle U3-del).
+ * tagFirst mark (plan.corpDebts.tagFirst, corp/core.ts; an L-48 debt).
  */
 export function asRanked(state: GameState, list: Candidate[]): RankedCandidate[] {
   return list.map((c, i) => ({
@@ -308,11 +305,11 @@ export interface RankedCandidate extends ScoredAction {
 
 const isRankedCandidate = (r: ScoredAction): r is RankedCandidate => typeof (r as Partial<RankedCandidate>).line === 'number';
 
-/** Which of the two always-in-K slots a candidate fills (spec 1.3, c0-rulings b1 and e). */
+/** Which of the two always-in-K slots a candidate fills. */
 export type IntakeSlot = 'agenda' | 'build';
 
 /**
- * The planner's Corp intake (spec 1.3, brief C3): the first `k` of the full order, at most the first two placements of
+ * The planner's Corp intake: the first `k` of the full order, at most the first two placements of
  * one card and at most two candidates of one line (the next candidate in the order takes each freed slot); then the two
  * candidates always in K, when they exist and are not in already, in its last places: the best agenda candidate (line 3,
  * else 9) and the best build pair (line 8). `open` is the order as the planner filtered it (no turn end, nothing
@@ -332,7 +329,7 @@ export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: Ra
     perLine.set(c.line, (perLine.get(c.line) ?? 0) + 1);
     if (c.card) perCard.set(c.card, (perCard.get(c.card) ?? 0) + 1);
   }
-  // F136 (ruling-phase-a rev 2, 1): a purge the planner took in that would do nothing (`pass` gives null for a live one,
+  // F136: a purge the planner took in that would do nothing (`pass` gives null for a live one,
   // purgeLive) gives its place to the pass, after the caps, so no other candidate moves and no playout is added
   const at = picked.findIndex(c => c.action.type === 'PURGE_VIRUS');
   const swap = pass && at >= 0 ? pass(picked[at] as RankedCandidate) : null;
@@ -355,7 +352,7 @@ export function purgeLive(state: GameState): boolean {
 }
 
 /**
- * F136 (ruling-phase-a rev 2): the pass, money clicks to the end of the turn, for one Corp decision (corpAI.ts plan).
+ * F136: the pass, money clicks to the end of the turn, for one Corp decision (corpAI.ts plan).
  * `swap` is plannerIntake's `pass`: for a dead purge, the pass in its place, its own action object (recognised by identity,
  * never a mark on the action). `line` wraps a playout's Corp (corp/core.ts playoutLine): when the playout's first action is
  * the pass, its order is the money click and any score, and first and step stay the line's, so Q4/Q5 act on each pass
@@ -433,7 +430,7 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   const count = iceCount(state, a, card, after);
   if (!count) return;
   const { loss, was, now } = count;
-  // R6 (countedRez; c0-rulings 15:50Z and 16:00Z (4)): ice on Archives only while Archives is worth ice (the rez owner)
+  // R6 (countedRez): ice on Archives only while Archives is worth ice (the rez owner)
   const bare = a.targetServerId === 'archives' && !archivesWantsIce(state);
   if (count.staked) {
     // The fall in what the Runner can take: stake times entries (a server that comes to hold falls by its entries + 1)
@@ -455,9 +452,9 @@ function agendaMove(state: GameState, a: GameAction, card: CardInstance, keep: n
 }
 
 /**
- * Line 7's condition (spec 1.3): draw while the Corp holds fewer cards it can use now than the clicks after this one to
+ * Line 7's condition: draw while the Corp holds fewer cards it can use now than the clicks after this one to
  * use them, and HQ is under its hand size (4.3.6); otherwise a credit. A card it can use is a card in HQ with a
- * candidate in lines 1 to 6 that is not in the behind group (c0-rulings addendum 03:58Z, P2): one whose only moves are
+ * candidate in lines 1 to 6 that is not in the behind group: one whose only moves are
  * a build (8) or an open agenda (9) does not count. Counts only.
  */
 function drawFirst(state: GameState, out: Candidate[]): boolean {
