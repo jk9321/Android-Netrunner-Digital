@@ -72,7 +72,7 @@ row,entry,file,line,text,name
 184,subUnknown,src/ai/runs.ts,190,2,
 185,subIceStrength1,src/ai/runs.ts,208,1.5,
 187,subIceStrength2,src/ai/runs.ts,209,2.5,
-188,subToGrip,src/ai/runs.ts,210,0.5,
+188,subToGrip,src/ai/runs.ts,534,0.5,bouncedCardPrice (R-253 moved it from SUB_ROWS toGrip)
 189,subRemoveFromHeap,src/ai/runs.ts,211,0.3,
 190,subSelection,src/ai/runs.ts,213,0.4,
 193,subGainLoses,src/ai/runs.ts,236,0.3,
@@ -121,7 +121,6 @@ row,entry,file,line,text,name
 1378,outsideWasteRich,src/ai/runner/walkWorth.ts,123,0.1,
 1379,subUnknown,src/ai/runner/walkWorth.ts,193,2,
 1380,subUnknown,src/ai/runner/walkWorth.ts,197,2,
-1381,subToGrip,src/ai/runner/walkWorth.ts,347,0.5,
 1657,promptDrawnKeep,src/ai/prompts.ts,71,0.5,
 1658,promptArrivalKeep,src/ai/prompts.ts,179,0.5,
 1661,badPubCap,src/ai/prompts.ts,361,3,

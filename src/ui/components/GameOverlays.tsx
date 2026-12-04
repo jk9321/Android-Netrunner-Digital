@@ -210,7 +210,7 @@ export function GameOverlays({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
             transition={{ duration: reduced ? 0.08 : 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className={`fixed top-[calc(env(safe-area-inset-top)+3.25rem)] left-1/2 -translate-x-1/2 z-[65] pointer-events-auto cursor-pointer flex items-center gap-2.5 px-3 py-1.5 border shadow-2xl text-xs text-left backdrop-blur-md hover:brightness-110 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
+            className={`fixed top-[calc(env(safe-area-inset-top)+3.25rem)] left-1/2 -translate-x-1/2 z-[65] pointer-events-auto cursor-pointer flex items-center gap-2.5 px-3 py-1.5 border shadow-2xl text-xs text-left hover:brightness-110 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
               aiPlayedCard.side === 'corp'
                 ? 'rounded-[10px] bg-[#0c1626]/95 border-sky-400/55 text-sky-100 font-corp'
                 : 'rounded-[3px] bg-[#090e18]/95 border-pink-500/80 text-pink-100 font-mono'

@@ -5,8 +5,8 @@
  * twin; the L11 checks (entry against engine) must read as they did. Then every moved fact is read back from its entry.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { readFileSync, writeFileSync } from "node:fs";
+import { afterAll, describe, expect, it } from "vitest";
 import { L11, golden, stops } from "../scripts/runner-rework/facts-golden-lib";
 import { CARDS } from "../src/ai/cards";
 import { runEventOptions } from "../src/ai/prompts";
@@ -254,6 +254,21 @@ describe("the golden boards (leg 1c)", () => {
     if (moved && Array.isArray(out.rankMainActions)) out.rankMainActions = out.rankMainActions.map((x: any) => (moved[x.a] !== undefined ? { ...x, score: moved[x.a] } : x));
     return out;
   };
+  // R-253 (count first, brief rd-253-count-first.md rev 3): the break plans' spends read their owners (Hantu's,
+  // Lobisomem's and Audrey's counters at counterWorth, Audrey's discards at damageWorth, a bioroid's click at clickRate),
+  // so breakPlans' value and the readers over it move on the Hantu, Lobisomem and Audrey boards (and Mayfly's ice it does
+  // not break, through the board's other plans). Recorded on the branch, reader by reader, with WRITE_R253=1
+  // (tests/fixtures/r253/golden-readers.json); the golden file is not edited
+  const R253_FILE = new URL("./fixtures/r253/golden-readers.json", import.meta.url);
+  const R253_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = process.env.WRITE_R253 ? {} : JSON.parse(readFileSync(R253_FILE, "utf8"));
+  const r253 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...R253_READERS[name]?.[part] });
+  const r253Record = (part: "readers" | "twin", name: string, got: Record<string, any>, want: Record<string, any>) => {
+    const moved = Object.fromEntries(Object.keys(got).filter(k => JSON.stringify(got[k]) !== JSON.stringify(want[k])).map(k => [k, got[k]]));
+    if (Object.keys(moved).length) (R253_READERS[name] ??= {})[part] = moved;
+  };
+  afterAll(() => {
+    if (process.env.WRITE_R253) writeFileSync(R253_FILE, JSON.stringify(R253_READERS, null, 1) + "\n");
+  });
   for (const [i, want] of (GOLDEN.boards as any[]).entries()) {
     it(`${want.case} / ${want.branch}: every reader gives the golden number`, () => {
       const got = asFile(golden[i]);
@@ -261,7 +276,7 @@ describe("the golden boards (leg 1c)", () => {
       got.twin = lessDraws(got.twin);
       expect(got.board).toEqual(want.board);
       const name = `${want.case} / ${want.branch}`;
-      const readers = rd3b("readers", name, u7b("readers", name, p3("readers", name, u5("readers", name, p2a(
+      const readers = r253("readers", name, rd3b("readers", name, u7b("readers", name, p3("readers", name, u5("readers", name, p2a(
         "readers",
         name,
         U1C(
@@ -279,8 +294,8 @@ describe("the golden boards (leg 1c)", () => {
             ),
           ),
         ),
-      )))));
-      const twin = rd3b("twin", name, u7b("twin", name, p3("twin", name, u5("twin", name, p2a(
+      ))))));
+      const twin = r253("twin", name, rd3b("twin", name, u7b("twin", name, p3("twin", name, u5("twin", name, p2a(
         "twin",
         name,
         U1C(
@@ -298,7 +313,12 @@ describe("the golden boards (leg 1c)", () => {
             ),
           ),
         ),
-      )))));
+      ))))));
+      if (process.env.WRITE_R253) {
+        r253Record("readers", name, got.readers, readers);
+        r253Record("twin", name, got.twin, twin);
+        return;
+      }
       expect(got.readers).toEqual(readers);
       expect(got.twin).toEqual(twin);
       // W0b: where the moved needs make the board and its twin read alike (or apart), serverHold leaves (or joins) the

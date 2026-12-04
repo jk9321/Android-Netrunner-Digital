@@ -36,6 +36,8 @@ import {
 } from '../tableFx';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+// One shared empty list, so clearing an already empty effect list does not re-render the stage
+const EMPTY: never[] = [];
 
 const RUNNER_TONE: Record<StatCalloutTone, string> = {
   damage: 'border-l-rose-400 text-rose-200',
@@ -122,7 +124,7 @@ export const StatCalloutTag: React.FC<{
         data-callout-tone={callout.tone}
         data-callout-style="corp"
         aria-live="polite"
-        className={`fx-hud-tag pointer-events-none select-none ${posClass} inline-flex items-center gap-1 rounded-full bg-[#0d1829]/95 border backdrop-blur-sm px-2 py-[3px] text-[10.5px] leading-none font-corp font-semibold whitespace-nowrap shadow-lg ${tone.frame} ${className}`}
+        className={`fx-hud-tag pointer-events-none select-none ${posClass} inline-flex items-center gap-1 rounded-full bg-[#0d1829]/95 border px-2 py-[3px] text-[10.5px] leading-none font-corp font-semibold whitespace-nowrap shadow-lg ${tone.frame} ${className}`}
       >
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${tone.dot}`} aria-hidden="true" />
         {content}
@@ -172,7 +174,7 @@ export const SubroutineToastStack: React.FC<{ positioned?: 'viewport' | 'tableto
           key={toast.id}
           data-testid="subroutine-toast"
           role="status"
-          className="fx-sub-toast rounded-[3px] bg-[#0a0f18]/95 border border-rose-500/45 border-l-2 border-l-rose-400 px-2.5 py-1.5 shadow-xl backdrop-blur-md"
+          className="fx-sub-toast rounded-[3px] bg-[#0a0f18]/95 border border-rose-500/45 border-l-2 border-l-rose-400 px-2.5 py-1.5 shadow-xl"
         >
           <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-rose-300">
             <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" aria-hidden="true" />
@@ -562,17 +564,25 @@ export const TabletopFxStage: React.FC<{
   const conduitRef = useRef<PersistentConduitGeometry | null>(null);
   const [layoutTick, setLayoutTick] = useState(0);
   const [conduit, setConduit] = useState<PersistentConduitGeometry | null>(null);
-  const [measuredFlights, setMeasuredFlights] = useState<MeasuredFlight[]>([]);
-  const [measuredDamage, setMeasuredDamage] = useState<MeasuredDamageFx[]>([]);
-  const [measuredTagBeams, setMeasuredTagBeams] = useState<MeasuredTagBeam[]>([]);
-  const [measuredCoins, setMeasuredCoins] = useState<MeasuredCreditCoin[]>([]);
-  const [measuredHops, setMeasuredHops] = useState<MeasuredTokenHop[]>([]);
-  const [measuredMulligan, setMeasuredMulligan] = useState<MeasuredMulliganCard[]>([]);
+  const [measuredFlights, setMeasuredFlights] = useState<MeasuredFlight[]>(EMPTY);
+  const [measuredDamage, setMeasuredDamage] = useState<MeasuredDamageFx[]>(EMPTY);
+  const [measuredTagBeams, setMeasuredTagBeams] = useState<MeasuredTagBeam[]>(EMPTY);
+  const [measuredCoins, setMeasuredCoins] = useState<MeasuredCreditCoin[]>(EMPTY);
+  const [measuredHops, setMeasuredHops] = useState<MeasuredTokenHop[]>(EMPTY);
+  const [measuredMulligan, setMeasuredMulligan] = useState<MeasuredMulliganCard[]>(EMPTY);
 
-  // Cache live server rects every commit so collapsing Remotes still supply origin coordinates
+  // Cache live server rects every commit so collapsing Remotes still supply origin coordinates.
+  // Commits that cascade from this stage's own measurements in the same task only move the overlay,
+  // so the servers are measured once per task, not once per cascaded commit.
+  const cachedThisTaskRef = useRef(false);
   useIsoLayoutEffect(() => {
+    if (cachedThisTaskRef.current) return;
     const container = containerRef.current;
     if (!container) return;
+    cachedThisTaskRef.current = true;
+    queueMicrotask(() => {
+      cachedThisTaskRef.current = false;
+    });
     const box = container.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) return;
     const els = container.querySelectorAll<HTMLElement>('[data-server-id]');
@@ -597,13 +607,22 @@ export const TabletopFxStage: React.FC<{
     if (!hasConduit) return;
     const container = containerRef.current;
     if (!container) return;
-    const bump = () => setLayoutTick(t => t + 1);
+    // Scroll and resize fire many times a frame: re-measure at most once per frame
+    let frame = 0;
+    const bump = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setLayoutTick(t => t + 1);
+      });
+    };
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(bump) : null;
     ro?.observe(container);
     const scroller = container.querySelector<HTMLElement>('[data-scroll-container]');
     scroller?.addEventListener('scroll', bump, { passive: true });
     window.addEventListener('resize', bump, { passive: true });
     return () => {
+      if (frame) cancelAnimationFrame(frame);
       ro?.disconnect();
       scroller?.removeEventListener('scroll', bump);
       window.removeEventListener('resize', bump);
@@ -701,14 +720,14 @@ export const TabletopFxStage: React.FC<{
   // Measure Card Flights
   useIsoLayoutEffect(() => {
     if (flights.length === 0 || shouldReduceMotion()) {
-      setMeasuredFlights([]);
+      setMeasuredFlights(EMPTY);
       return;
     }
     const container = containerRef.current;
     if (!container) return;
     const box = container.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) {
-      setMeasuredFlights([]);
+      setMeasuredFlights(EMPTY);
       return;
     }
     const centerEl = container.querySelector<HTMLElement>('[data-testid="centerline-hud"]');
@@ -774,14 +793,14 @@ export const TabletopFxStage: React.FC<{
   // Measure Damage FX (Option D: Backfeed Conduit Surge during runs, or chunky 1-by-1 Hazard/Core Packets from exact source)
   useIsoLayoutEffect(() => {
     if (damageBolts.length === 0 || shouldReduceMotion()) {
-      setMeasuredDamage([]);
+      setMeasuredDamage(EMPTY);
       return;
     }
     const container = containerRef.current;
     if (!container) return;
     const box = container.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) {
-      setMeasuredDamage([]);
+      setMeasuredDamage(EMPTY);
       return;
     }
     const next: MeasuredDamageFx[] = [];
@@ -895,14 +914,14 @@ export const TabletopFxStage: React.FC<{
   // Measure Amber Tag Target-Lock Lasers
   useIsoLayoutEffect(() => {
     if (tagBeams.length === 0 || shouldReduceMotion()) {
-      setMeasuredTagBeams([]);
+      setMeasuredTagBeams(EMPTY);
       return;
     }
     const container = containerRef.current;
     if (!container) return;
     const box = container.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) {
-      setMeasuredTagBeams([]);
+      setMeasuredTagBeams(EMPTY);
       return;
     }
     const next: MeasuredTagBeam[] = [];
@@ -926,14 +945,14 @@ export const TabletopFxStage: React.FC<{
   // Measure Gain-Only Credit Streams (5-credit cluster + 1-credit coins)
   useIsoLayoutEffect(() => {
     if (creditStreams.length === 0 || shouldReduceMotion()) {
-      setMeasuredCoins([]);
+      setMeasuredCoins(EMPTY);
       return;
     }
     const container = containerRef.current;
     if (!container) return;
     const box = container.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) {
-      setMeasuredCoins([]);
+      setMeasuredCoins(EMPTY);
       return;
     }
     const coins: MeasuredCreditCoin[] = [];
@@ -973,14 +992,14 @@ export const TabletopFxStage: React.FC<{
   // Measure Floating Token Hops (Bad Publicity newspaper & Advancement token)
   useIsoLayoutEffect(() => {
     if (tokenHops.length === 0 || shouldReduceMotion()) {
-      setMeasuredHops([]);
+      setMeasuredHops(EMPTY);
       return;
     }
     const container = containerRef.current;
     if (!container) return;
     const box = container.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) {
-      setMeasuredHops([]);
+      setMeasuredHops(EMPTY);
       return;
     }
     const next: MeasuredTokenHop[] = [];
@@ -1013,14 +1032,14 @@ export const TabletopFxStage: React.FC<{
   // Measure Turn 0 Mulligan Sweep (hand -> deck -> 5-card deal)
   useIsoLayoutEffect(() => {
     if (!mulliganFx || shouldReduceMotion()) {
-      setMeasuredMulligan([]);
+      setMeasuredMulligan(EMPTY);
       return;
     }
     const container = containerRef.current;
     if (!container) return;
     const box = container.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) {
-      setMeasuredMulligan([]);
+      setMeasuredMulligan(EMPTY);
       return;
     }
     const deckRect = measureAnchorRect(
@@ -1036,7 +1055,7 @@ export const TabletopFxStage: React.FC<{
       cachedServersRef.current,
     );
     if (!deckRect || !handRect) {
-      setMeasuredMulligan([]);
+      setMeasuredMulligan(EMPTY);
       return;
     }
 

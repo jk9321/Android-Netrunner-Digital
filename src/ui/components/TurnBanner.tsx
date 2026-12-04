@@ -51,8 +51,8 @@ export const TurnBanner: React.FC<TurnBannerProps> = ({ activePlayer, humanSide,
           <div
             className={
               isCorp
-                ? 'px-10 py-3 rounded-full border border-sky-400/60 bg-[#0b1526]/95 shadow-2xl backdrop-blur-md font-corp font-semibold tracking-[0.22em] text-xl uppercase text-sky-200'
-                : 'px-10 py-3 rounded-[2px] border-y-2 border-x border-slate-800 border-y-pink-500 bg-[#090d15]/95 shadow-2xl backdrop-blur-md font-cyber font-black tracking-[0.35em] text-2xl text-pink-400'
+                ? 'px-10 py-3 rounded-full border border-sky-400/60 bg-[#0b1526]/95 shadow-2xl font-corp font-semibold tracking-[0.22em] text-xl uppercase text-sky-200'
+                : 'px-10 py-3 rounded-[2px] border-y-2 border-x border-slate-800 border-y-pink-500 bg-[#090d15]/95 shadow-2xl font-cyber font-black tracking-[0.35em] text-2xl text-pink-400'
             }
           >
             YOUR TURN

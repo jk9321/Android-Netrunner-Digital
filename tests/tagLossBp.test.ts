@@ -24,6 +24,9 @@
  *   the central tag punisher share with the facedown installed ice at the pool's ice share left over.
  *   R-D 2c c1b rewrote it again: 44 of 1,499 boards moved (by at most 77%; 14 reports), the rig cards' standing worths
  *   that read runSuccess (perTurn) now read the Runner's next turn, not the clicks left on a mid-turn board (red team S2).
+ *   R-253 (count first) rewrote it again: 13 of 1,499 boards moved (by at most 4.7%; report-23, -27, -36, -56), the
+ *   break plans' spends at their owners (counters at counterWorth, Audrey's discards at damageWorth, a bioroid's click
+ *   at clickRate) moving the ice prices the rig's run worths read.
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */
