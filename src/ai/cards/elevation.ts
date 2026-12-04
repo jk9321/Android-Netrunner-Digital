@@ -264,8 +264,7 @@ export const ELEVATION: Record<string, CardAI> = {
   '35022': {
     turnIncome: { credits: 1, hosted: true }, // when your turn begins, take 1 of the 6 loaded,
     synergy: { gives: { econ: 1 } },
-    value: { rig: 2.5 },
-    profile: { load: 6, pay: 1, every: 'turn', perTurn: 1 }, // Open Market
+    profile: { load: 6, pay: 1, every: 'turn', perTurn: 1 }, // Open Market; priced by its payouts (runnerCardValue)
   },
   // Dewi Subrotoputri
   '35023': { synergy: { wants: { runs: 1.5, breakers: 0.5 }, when: ['successfulRun'] } },

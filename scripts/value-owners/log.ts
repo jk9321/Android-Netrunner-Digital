@@ -29,14 +29,14 @@ import { Agent } from '../../src/ai/agent';
 import { GameRunner } from '../../src/ai/playout';
 import { installDiagnostics, newDiagnostics } from '../../src/ai/diagnostics';
 import { Pricing, pricing, withPricing } from '../../src/ai/pricing';
-import { CLICK, DrawWhen, RATES, cardRate, flatlineWorth, payoutSlide, pointGain, reachCard, sampledEndWorth, sideCreditValue, valueLoops } from '../../src/ai/valueModel';
+import { CLICK, DrawWhen, RATES, cardRate, flatlineWorth, pointGain, reachCard, sampledEndWorth, sideCreditValue, valueLoops } from '../../src/ai/valueModel';
 import { clickPrice, handByCard, heldWorth, ownHandValue } from '../../src/ai/handValues';
 import { agendaWorth, corpCardValue, handValue, hqTrashCardsLoss, keepValue, tagsWorth } from '../../src/ai/evaluate';
 import { agendaOdds, corpEffect, damageWorth, perTurn, rezzedWorth } from '../../src/ai/effectValues';
 import { EFFECT_CODES } from '../../src/ai/cards';
 import { flatIceWorth, iceWorth } from '../../src/ai/iceValues';
 import { counterWorth, countersWorth } from '../../src/ai/counterValues';
-import { CARD_PROFILES, bareAssetRisk, payoutWait, payoutWorth, turnsLeft, unrezzedWorth } from '../../src/ai/cardProfiles';
+import { CARD_PROFILES, bareAssetRisk, payoutWorth, unrezzedWorth } from '../../src/ai/cardProfiles';
 import { PAYOUT_RISK } from '../../src/ai/payoutRisk';
 import { corpKeepValue, runnerCardValue, upgradeValue } from '../../src/ai/cardValues';
 import { CARDS, corpFormula } from '../../src/ai/cards';
@@ -421,17 +421,12 @@ function priceAgain(s: Sample): void {
       return;
     }
     case 'runnerCardValue': {
-      const [code, card] = a as [string, CardInstance | undefined];
-      check(s, runnerCardValue(code, st, card));
-      add('rigCard', 'flat rig worth (no state) vs runnerCardValue', s, { copy: runnerCardValue(code), owner: s.value }, getCardDefinition(code).title);
-      // installed profiled rig cards: the income owner on the hosted credits against the rig owner, both in credits
-      for (const c of [...st.runner.rig.resources, ...st.runner.rig.hardware]) {
-        const profile = CARD_PROFILES[c.cardCode];
-        if (!profile || cardDef(c).side_code !== 'runner') continue;
-        // V-B B1 (recount VA-LOG-RIG-SLIDE): play's term is payoutWorth x payoutSlide (evaluate.ts runnerRigValue)
-        const pay = payoutWorth(profile, turnsLeft(st), counters(c, 'credit'), payoutWait(st, profile, 'runner'), cardRate(st, 'runner', 'later')) * payoutSlide(st, 'runner', counters(c, 'credit'));
-        add('rigCard', 'profiled rig card: payoutWorth x payoutSlide vs 2 x runnerCardValue', s, { copy: pay, owner: RATES.rigCardScale * runnerCardValue(c.cardCode, st, c) }, cardDef(c).title);
-      }
+      // L-02 item 35: a profiled card's price takes the hosted credits its caller passed (logged); its payout is the owner's
+      // own branch, so the copy row it had here (payoutWorth x payoutSlide against the owner) is gone, and the flat row
+      // skips it (its flat is the no-state default, not its price)
+      const [code, card, hosted] = a as [string, CardInstance | undefined, number | undefined];
+      check(s, runnerCardValue(code, st, card, hosted));
+      if (!CARD_PROFILES[code]) add('rigCard', 'flat rig worth (no state) vs runnerCardValue', s, { copy: runnerCardValue(code), owner: s.value }, getCardDefinition(code).title);
       return;
     }
     case 'flatlineWorth':
