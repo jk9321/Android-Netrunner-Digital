@@ -38,7 +38,7 @@ export const corpKeepValue = (code: string, state?: GameState, rezzed = false): 
   logValue('cardBeforeInstall', 'corpKeepValue', state, (state ? unrezzedWorth(state, code) ?? effect(state, code, rezzed)?.keep : undefined) ?? (CARD_VALUES[code]?.keep ?? RATES.defaultKeep) + drawBonus(code), code, rezzed);
 /** A card's worth from what it does (effectValues.ts), while plan.effectValues is on. */
 const effect = (state: GameState, code: string, rezzed = false) => (effectsOn() ? corpEffect(state, code, rezzed) : undefined);
-/** An econ asset (a card profile or an `econ` entry): a type test, not a price (V-B B2, ruling 3; was econValue's undefined). */
+/** An econ asset (a card profile or an `econ` entry): a type test, not a price. */
 export const isEconAsset = (code: string): boolean => !!profileOf(code) || CARD_VALUES[code]?.econ !== undefined;
 /** An upgrade's worth in a scoring remote and on HQ or R&D. */
 export const upgradeValue = (code: string, state?: GameState): [number, number] => {
@@ -49,9 +49,9 @@ export const upgradeValue = (code: string, state?: GameState): [number, number] 
 };
 /**
  * Worth of an installed Runner card beyond icebreaker coverage (2 if not listed). Owner of a Runner rig card's worth (registry).
- * A card with a profile (Telework Contract, Open Market) is worth what it will still pay out (value model step 4): its payouts
- * from `hosted` credits over the turns left, each payout's wait, on the Runner's money slide, in rig points (L-02 item 35, brief
- * runner-rework/briefs/rd-l02-35-payout.md: was a copy in addRigCard and another in the grip's price). The hosted credits
+ * A card with a profile (Telework Contract, Open Market) is worth what it will still pay out: its payouts
+ * from `hosted` credits over the turns left, each payout's wait, on the Runner's money slide, in rig points (L-02 item 35, one owner
+ * for addRigCard and the grip's price). The hosted credits
  * are the caller's and must be passed: the board's credit counters, or the profile's load for a card not installed (a
  * default would price either a half-spent card at its load or a grip card at 0). Its credits are its payouts, so its readers
  * do not add them again as counters. Asked before the formula's loop guard, as the copies were: no path from the payout

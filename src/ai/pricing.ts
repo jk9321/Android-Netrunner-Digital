@@ -3,13 +3,13 @@ import type { Diagnostics } from './diagnostics';
 import { planWith, sideOff, tuning } from './synergy';
 
 /**
- * The pricing context (structural review item 6, Fable 2026-11-07): what a
+ * The pricing context: what a
  * position is worth depends on who is deciding, with which plan, and which
  * guards are up. All of that lives here, in one object, instead of in
  * module-level flags flipped around calls in seven files. Read it with
  * pricing() (or plan() for the switches); change it only with withPricing.
  *
- * R-B B1b (brief runner-rework/briefs/b1b-pricing-context.md rev 1a): the context is a chain of FRAMES. A frame is
+ * The context is a chain of FRAMES. A frame is
  * never written: withPricing (and asSide, and handValues.ts inDecision for a decision's anchor and known hands) makes a
  * new frame from the current one and a patch, makes it current for its callback, and puts the old one back. The current
  * frame is the one module-level variable here. What a frame holds is values: its Sets are never changed in place (a
@@ -122,7 +122,7 @@ function checked(f: Pricing): Pricing {
   return Object.freeze(f);
 }
 
-/** The current frame: the one module-level variable of the context (B1b bar 3). */
+/** The current frame: the one module-level variable of the context. */
 let current: Pricing = {
   side: null,
   plan: null,
@@ -215,8 +215,8 @@ export function leafHandByCard(side: SideCode): boolean {
 export const actingSide = (): SideCode | null => current.side;
 
 /**
- * The frame's value-relevant fields as strings, for caches: the one owner of "the part of the context a value reads"
- * (B1b, the Corp side's condition 3). Worked out once per frame (a frame is never written) and kept in a WeakMap, not on
+ * The frame's value-relevant fields as strings, for caches: the one owner of "the part of the context a value reads".
+ * Worked out once per frame (a frame is never written) and kept in a WeakMap, not on
  * the frame.
  *   pricing  the side, its plan (named by its side: the switches themselves are the same for every position in a run),
  *            the leaves and the guards: valueModel memo and clickWorth's map

@@ -48,7 +48,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36005': {
     synergy: { gives: { trash: 1.5 }, wants: { runs: 1 } },
     value: { rig: 1.5 }, // Three paid trashes, with stealth credits
-    // 3 counters, each a paid trash of an accessed card (stealth credits only). R-143 (R-C2 Part 1d): its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    // 3 counters, each a paid trash of an accessed card (stealth credits only). R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: state => (stealthCredits(state) > 0 ? 2 : 0.5) }, // A paid trash of an accessed card, with stealth credits only
   },
@@ -83,8 +83,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Vic
   '36009': {
     synergy: { gives: { draw: 1 }, wants: { tags: 0.5 } },
-    // Tags on Vic (Jeff, 2026-10-30; plan.vicTags): her ability clears a tag for a click and a credit less the card it
-    // draws (RATES.drawnCard: the loop guard, V-B B5). The first tag costs that while she can use it this turn (the
+    // Tags on Vic: her ability clears a tag for a click and a credit less the card it
+    // draws (RATES.drawnCard: the loop guard). The first tag costs that while she can use it this turn (the
     // Runner's turn, ability unused, a click and a credit left), else it sits through a Corp turn first; the second waits
     // a turn for her (two if the first waits too) or is cleared the usual way; the rest cost as usual.
     tagClear: (state, tags, turnLoss) => {
@@ -156,7 +156,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
       const saved = Math.max(0, Math.min(4, Math.max(ice('hq'), ice('rd'))) - ice('archives'));
       return perTurn(state, (stealth ? 0.5 : 0.1) * (saved + accessWorth(state, 'any')), 'runner');
     },
-    // Its ability's run: at the Archives approach, HQ or R&D instead for 1 stealth credit, the Runner's choice (R-211, R-D 2c-2;
+    // Its ability's run: at the Archives approach, HQ or R&D instead for 1 stealth credit, the Runner's choice (R-211;
     // the walk's redirect node). A basic Archives run is not Baker's and is not redirected (the engine's bakerRedirect flag)
     runFacts: { redirect: { at: 'archives', to: ['hq', 'rd'], forced: false, stealth: 1 } },
   },
@@ -184,7 +184,6 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36019': { synergy: { gives: { runs: 1, install: 1.5 } } },
   // Methuselah
   '36020': {
-    // Sourdough Starter's feed rule (A15) deleted in R-C2 Part 3 (F3, Jeff 2026-12-01 12:38Z): the answer chain picks
     synergy: { gives: { econ: 1.5 }, wants: { runs: 1 } },
     value: { rig: 2.5 },
     // +1 MU; a dead hardware in the grip (a copy of one installed, or one it can't afford) turns into 2 run credits now and then
@@ -206,10 +205,9 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Read-Write Share
   '36022': {
-    // Sourdough Starter's host pick (A5) deleted in R-C2 Part 3 (F3, Jeff 2026-12-01 12:38Z): the answer chain picks
     synergy: { gives: { draw: 1 } },
     value: { rig: 1, draws: 1 },
-    // A card parked for a fresh draw each turn, one a host left of its limit of 4 (R-C1 CP2 O, rev 1 S2; hosted: addRigCard)
+    // A card parked for a fresh draw each turn, one a host left of its limit of 4 (hosted: addRigCard)
     runner: (state, _code, card) => perTurn(state, 0.3 * cardRate(state, 'runner', 'later'), 'runner', 0, 4 - (card?.hostedCards?.length ?? 0)),
   },
   // Sipa

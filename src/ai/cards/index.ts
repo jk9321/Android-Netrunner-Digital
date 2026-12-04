@@ -12,8 +12,8 @@ import { VANTAGE_POINT } from './vantagePoint';
 export type { CardAI, CorpEffectContext, CounterType, CounterWorth, RunFacts } from './types';
 
 /**
- * The AI's card knowledge, one entry per card, one file per set (2026-11-03).
- * Adding a set: a new file beside these, listed here. The old per-file tables
+ * The AI's card knowledge, one entry per card, one file per set.
+ * Adding a set: a new file beside these, listed here. The per-file tables
  * (SYNERGY, CARD_VALUES, CARD_PROFILES, COUNTER_WORTH, EFFECT_CODES) are built from it.
  */
 const SETS: Record<string, CardAI>[] = [SYSTEM_GATEWAY, ELEVATION, VANTAGE_POINT, LIBERATION];

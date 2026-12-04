@@ -3,10 +3,8 @@ import { unseenInHand, unseenKey } from './handValues';
 import { memo, pointGain } from './valueModel';
 
 /**
- * What is left of the Corp's threat model (structural review item 3, 2026-11-07), deleted 2026-11-16 (ai-threat-delete,
- * Step S: Corp threatValues off on beta 514eeac, g10 +0.8 ± 0.8 over 2,209 deals, 0.65x play time). Its off path is
- * what the Corp plays: STEAL.run times the pass odds for a remote (effectValues stealOdds), PACE shares for HQ and R&D
- * (iceValues serverStake). Two helpers it shared stay here, unmoved: the turn's seed (the planner and the Runner reply
+ * What is left of the Corp's threat model. The Corp prices a run as STEAL.run times the pass odds for a remote (effectValues stealOdds), PACE shares for HQ and R&D
+ * (iceValues serverStake). Two helpers stay here: the turn's seed (the planner and the Runner reply
  * deal their hidden cards from it) and one access to HQ and to a card the Corp can't place (iceValues, evaluate).
  */
 

@@ -10,10 +10,10 @@ import { hostedTrojans, plannedSubroutines, unseenIcePool } from './runs';
 import { mean, memo } from './valueModel';
 
 /**
- * Value model step 3 (docs/ai-value-model-plan.md): a counter is worth
- * what it does on the card it sits on (Jeff), never a flat rate for its
+ * A counter is worth what it does on the card it sits on
+ * (docs/ai-value-model-plan.md), never a flat rate for its
  * type. Each entry prices one counter of one type on one card, in credits,
- * against the board it is on now. Cards not listed keep the step-1 rates.
+ * against the board it is on now. Cards not listed keep the plan's step-1 rates.
  * tests/counterValues.test.ts checks each entry with a worked example.
  * The entries are each card's `counters` (and `counterFormulas`) in its
  * set's file in src/ai/cards/; the shared pieces stay here.
@@ -26,10 +26,9 @@ export const PAID_OUT = PAYOUT_RISK.wait;
 export { COUNTER_WORTH } from './cards';
 
 /*
- * The last hand-set counter rates (Jeff, 2026-10-28; plan.counterFormulas):
- * each one worked out from what the counter turns into, in the model's
- * units, from the board and decklists. The old numbers stay for when the
- * switch is off. tests/counterValues.test.ts works each one through.
+ * Counter formulas (`counterFormulas`): each one worked out from what the
+ * counter turns into, in the model's units, from the board and decklists.
+ * tests/counterValues.test.ts works each one through.
  */
 
 /** Free credits paid out on the Corp's turn, at the asset's measured risk where it sits (V-B B3), floored at 0 (a domain bound). */
@@ -51,7 +50,7 @@ export function paidOneATurn(n: number): number {
 
 /**
  * One of a trojan's counters on the ice it is hosted on: its entry's per-counter formula for a host (`worth`), read by
- * the one owner of a host's worth (B3b, brief runner-rework/briefs/b3-prompt-view.md rev 2, S3 and S4; issue #68). The
+ * the one owner of a host's worth (issue #68). The
  * host prompt, the install action and the reply all read it through the board's own term.
  * - Input 1: a facedown host the Runner doesn't know (the engine's hiddenFromRunner; rule 10.2.2a) is worth the formula
  *   averaged over the unseen ice pool (runs.ts unseenIcePool, the pool unrezzedDamageRisk reads), each pool card standing

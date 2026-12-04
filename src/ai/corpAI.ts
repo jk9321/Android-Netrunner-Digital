@@ -14,9 +14,8 @@ import { CorpMemory, corpDecide, countHonest, playoutLine } from './corp/core';
 import { asRanked, corpCandidates, plannerIntake, purgePass } from './corp/candidates';
 
 /**
- * The Corp agent (Step 4 Stage C, spec-step4-corp-core.md 2.1): a shell over the pipeline (corp/core.ts corpDecide), the
- * order of ordinary moves (corp/candidates.ts) and the turn planner as its look-ahead. It holds no rule and no number; the
- * hand-set move ranking that lived here is deleted. It stays outside corp/ because the turn planner and the Runner reply
+ * The Corp agent: a shell over the pipeline (corp/core.ts corpDecide), the
+ * order of ordinary moves (corp/candidates.ts) and the turn planner as its look-ahead. It holds no rule and no number. It stays outside corp/ because the turn planner and the Runner reply
  * import the agent.
  */
 
@@ -62,7 +61,7 @@ export class HeuristicCorpAI implements Agent {
   private plan(state: GameState, ranked: ScoredAction[]): GameAction | null {
     const rollout = new HeuristicCorpAI({ planner: false });
     const reply = plan().runnerReply ? (s: GameState, leaf: (s: GameState) => number, call?: ReplyCall) => replySampled(s, leaf, call) : undefined;
-    // F136 (ruling-phase-a rev 2): a dead purge in the intake gives its place to the pass (corp/candidates.ts purgePass)
+    // F136: a dead purge in the intake gives its place to the pass (corp/candidates.ts purgePass)
     const pass = purgePass(state, ranked, dominated);
     const line = () => pass.line(playoutLine(structuredClone(this.memory.heldLine), (s, held) => rollout.rankMainActions(s, undefined, held)));
     return pass.picked(planTurn(state, 'corp', ranked, { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), reply, memory: this.planMemory, intake: (open, k) => plannerIntake(open, k, pass.swap), line }));
@@ -91,11 +90,11 @@ export class HeuristicCorpAI implements Agent {
   }
 }
 
-// The Corp owners the valuation layer and prompts.ts read (Stage B review R8): one registration, as the Corp agent loads
+// The Corp owners the valuation layer and prompts.ts read: one registration, as the Corp agent loads
 registerCorpPorts({
   keep: state => rezMoney(state).keep,
   holdingRezIds,
-  // Stage D item 1 follow-up 3: the run term in prompts.ts (the hold owner's run stand with its key; the let-in loss)
+  // The run term in prompts.ts (the hold owner's run stand with its key; the let-in loss)
   runStands,
   runLoss,
 });

@@ -3,8 +3,7 @@ import { rezCost } from '../core/engine/cardEffects';
 import { CARDS } from './cards';
 
 /**
- * Free rezzes the Corp can count on (plan.freeRez, Jeff 2026-10-31: "cheat
- * out" expensive ice). "Rez 1 installed piece of ice, ignoring all costs"
+ * Free rezzes the Corp can count on ("cheat out" expensive ice). "Rez 1 installed piece of ice, ignoring all costs"
  * removes the whole rez cost (rules 1.16.5c), so the ice it rezzes is best
  * the costliest one: Pharos for free, not Palisade.
  *

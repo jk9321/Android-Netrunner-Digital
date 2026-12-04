@@ -72,8 +72,8 @@ export interface CardSynergy {
 }
 
 /**
- * By card code: each card's `synergy` in its set's file in src/ai/cards/ (one entry per card,
- * 2026-11-03). Filled in by src/ai/cards/index.ts when it loads: this file imports nothing from
+ * By card code: each card's `synergy` in its set's file in src/ai/cards/ (one entry per card).
+ * Filled in by src/ai/cards/index.ts when it loads: this file imports nothing from
  * the AI, so the card files (which reach synergy.ts through tuning) can't make an import cycle.
  */
 export let SYNERGY: Record<string, CardSynergy> = {};

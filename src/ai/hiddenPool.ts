@@ -4,8 +4,8 @@ import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { stateEntries } from './valueModel';
 
 /**
- * Owner of the Corp's hidden-card pool, per viewer (untangle U5 V1, brief untangle/briefs/u5-v1-one-pool.md rev 1; the
- * count untangle/u5/step0-report.md; registry row "The Corp's hidden-card pool"). Every reader that asks "what could an
+ * Owner of the Corp's hidden-card pool, per viewer (registry row "The Corp's hidden-card
+ * pool"). Every reader that asks "what could an
  * unseen Corp card be" (agenda odds and points, trap odds, the ice pool, the tag punisher share, a remote root card's
  * odds, the Corp's own R&D) reads this pool, so they count "unseen" one way.
  *
@@ -21,7 +21,7 @@ import { stateEntries } from './valueModel';
  * Out of every pool: a Corp card removed from the game (rules 4.9.4-4.9.6: inactive, open) and a facedown card hosted on
  * another card (4.1.7c: its location is its host, so no breach reaches it, 7.4.1a; 1.13.2b: it may be on a Runner card).
  *
- * The viewer is always passed by the reader (rev 1 S2): a Runner-view reader, and the Corp's models of the Runner
+ * The viewer is always passed by the reader: a Runner-view reader, and the Corp's models of the Runner
  * (boardNeed, the reply's Runner, the Runner's rig in the Corp's leaf, canTank), pass 'runner'; only the Corp's own card
  * formulas and Spin Doctor's `spent` pass 'corp' (tests/u5Pools.test.ts pins the list).
  */
@@ -42,7 +42,7 @@ const isAgenda = (code: string): boolean => typeOf(code) === 'agenda';
 /**
  * The pool for `viewer`, built once per board (a board is never changed after the AI reads it: RULE-NO-MUTATE-AFTER-LEGALITY;
  * through stateEntries, so the test runs freeze an asked board and a test that marks a board after reading it fails loudly).
- * A function of the board alone: no pricing frame in the key (rev 1 S2).
+ * A function of the board alone: no pricing frame in the key.
  */
 export function onePool(state: GameState, viewer: SideCode): HiddenPool {
   const entries = stateEntries(pools, state);
@@ -85,7 +85,7 @@ function build(state: GameState, viewer: SideCode): HiddenPool {
 export const poolAgendas = (p: HiddenPool): string[] => p.codes.filter(isAgenda);
 
 /**
- * The unseen central cards (F177, cleanup lane 6 brief A rev 1): the pool less its facedown installed ice. The hidden ice
+ * The unseen central cards (F177): the pool less its facedown installed ice. The hidden ice
  * are `hiddenIce` of the pool's ice codes (`iceIn`), and the Runner can't tell which, so a central card is ice with the
  * pool's ice share left over: `factor` = (iceIn - hiddenIce) / iceIn (0 with no ice code, or fewer than are hidden: a
  * sure-card removal took one). One denominator for both readings below.

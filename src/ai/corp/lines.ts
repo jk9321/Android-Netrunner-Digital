@@ -8,13 +8,12 @@ import { lineFloor } from './rezMoney';
 import { knownIncome, nextClicks, nextTurnCredits } from '../nextTurnMoney';
 
 /**
- * The counted scoring lines (Step 4 Stage A, spec-step4-corp-core.md 1.3 Q4 and Q5, 2.2), moved here from
- * countedScore.ts with their readers: can the Corp score an agenda by the end of its next turn with the server holding
+ * The counted scoring lines (Q4 and Q5), with their readers: can the Corp score an agenda by the end of its next turn with the server holding
  * through the Runner's turn (scoreInTwo), does a line under way still hold (lineHolds), the held line's step on a later
  * turn (heldLaterStep), the money they count on (knownIncome, nextTurnCredits: nextTurnMoney.ts) and the scoring remote.
  *
  * They read the owners: what holds a server is serverHold (corp/hold.ts), the money a line must leave once it has
- * scored is lineFloor (corp/rezMoney.ts), which reads rezMoney's keep since Stage C6 (the byServer sum before it).
+ * scored is lineFloor (corp/rezMoney.ts), which reads rezMoney's keep.
  *
  * Viewpoint: the Corp's own cards and HQ, the public board, the Runner's installed cards, credits and clicks. Nothing
  * reads the Runner's grip or either deck's order (10.2.2a). Every function reads states and never edits one.
