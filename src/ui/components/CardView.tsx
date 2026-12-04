@@ -598,7 +598,7 @@ const FlippingCard: React.FC<CardViewProps> = props => {
               : 'top-1 left-1/2 -translate-x-1/2'
           } ${
             lastActed.side === 'corp'
-              ? 'inline-flex items-center gap-1 rounded-full bg-[#0d1829]/95 border border-sky-400/55 px-2 py-[2px] text-[9.5px] leading-none font-corp font-semibold text-sky-200 backdrop-blur-sm'
+              ? 'inline-flex items-center gap-1 rounded-full bg-[#0d1829]/95 border border-sky-400/55 px-2 py-[2px] text-[9.5px] leading-none font-corp font-semibold text-sky-200'
               : 'inline-flex items-center rounded-[2px] bg-[#080d14]/95 border border-slate-700/80 border-l-2 border-l-pink-400 px-1.5 py-[2px] text-[9px] leading-none font-mono font-bold uppercase tracking-wider text-pink-200'
           }`}
         >

@@ -128,14 +128,36 @@ export function useAutoFit(ref: RefObject<HTMLElement | null>): void {
         schedule();
       }
     };
-    const isProbe = (n: Node) => n instanceof HTMLElement && n.dataset.autoFitProbe !== undefined;
+    // Only nodes in the normal flow can change the board's size. Effect badges, glows and toasts are
+    // absolutely positioned, so adding or removing them must not start a refit (each one costs up to
+    // ten full-board layouts and can start a card-size glide)
+    const outOfFlow = new WeakSet<Node>();
+    const changesLayout = (n: Node, added: boolean): boolean => {
+      if (n instanceof HTMLElement && n.dataset.autoFitProbe !== undefined) return false;
+      if (n instanceof Element) {
+        if (!added) return !outOfFlow.has(n);
+        const position = getComputedStyle(n).position;
+        if (position === 'absolute' || position === 'fixed') {
+          outOfFlow.add(n);
+          return false;
+        }
+        return true;
+      }
+      return n.nodeType === Node.TEXT_NODE;
+    };
 
     const resize = new ResizeObserver(schedule);
     resize.observe(el);
     if (el.parentElement) resize.observe(el.parentElement);
     // The measuring probe's own insert and removal are not changes to the board
     const mutation = new MutationObserver(records => {
-      if (records.some(r => [...r.addedNodes, ...r.removedNodes].some(n => !isProbe(n)))) request();
+      if (
+        records.some(
+          r => [...r.addedNodes].some(n => changesLayout(n, true)) || [...r.removedNodes].some(n => changesLayout(n, false)),
+        )
+      ) {
+        request();
+      }
     });
     mutation.observe(el, { childList: true, subtree: true });
     const settings = new MutationObserver(request);
