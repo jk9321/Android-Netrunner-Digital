@@ -14,7 +14,7 @@ import { GameRunner } from '../src/ai/playout';
 import { CARDS } from '../src/ai/cards';
 import { deckGameSetup } from '../src/data/decks';
 import { accessDamage, damageWorth } from '../src/ai/effectValues';
-import { CLICK, cardRate, creditsLessCost } from '../src/ai/valueModel';
+import { CLICK, cardRate, clickRate, creditsLessCost } from '../src/ai/valueModel';
 import { scoreOutcome, simulate } from '../src/ai/prompts';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { asSide } from '../src/ai/synergy';
@@ -143,8 +143,8 @@ describe('R1 credits apart from value (RUNNER-BUDGET-UNITS)', () => {
       s.runner.clicks = clicks;
       return icePrice(s, bran);
     };
-    // 4 clicks: the run's own click and 3 to break
-    expect(priceAt(4)).toEqual({ credits: 0, value: 4.5 });
+    // 4 clicks: the run's own click and 3 to break, each at clickRate (R-253 item 5: 1.25, was a flat 1.5)
+    expect(priceAt(4)).toEqual({ credits: 0, value: 3 * clickRate() });
     // 3 clicks: after the run's click only 2 are left for 3 subroutines, and no breaker: no way past
     expect(priceAt(3).credits + priceAt(3).value).toBe(BLOCK);
   });
