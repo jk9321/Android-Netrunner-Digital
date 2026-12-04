@@ -84,10 +84,22 @@ function build(state: GameState, viewer: SideCode): HiddenPool {
 /** The pool's agenda codes. */
 export const poolAgendas = (p: HiddenPool): string[] => p.codes.filter(isAgenda);
 
-/** An unseen central card (HQ, R&D, facedown Archives): the chance it is an agenda, and the count that divides. */
+/**
+ * The unseen central cards (F177, cleanup lane 6 brief A rev 1): the pool less its facedown installed ice. The hidden ice
+ * are `hiddenIce` of the pool's ice codes (`iceIn`), and the Runner can't tell which, so a central card is ice with the
+ * pool's ice share left over: `factor` = (iceIn - hiddenIce) / iceIn (0 with no ice code, or fewer than are hidden: a
+ * sure-card removal took one). One denominator for both readings below.
+ */
+function centralBase(p: HiddenPool): { unseen: number; factor: number } {
+  const iceIn = p.codes.filter(c => typeOf(c) === 'ice').length;
+  return { unseen: Math.max(0, p.codes.length - Math.min(p.hiddenIce, iceIn)), factor: iceIn > 0 ? Math.max(0, iceIn - p.hiddenIce) / iceIn : 0 };
+}
+const share = (x: number, n: number): number => (n > 0 ? Math.min(1, Math.max(0, x / n)) : 0);
+
+/** An unseen central card (HQ, R&D, facedown Archives): the chance it is an agenda (never ice), and the count that divides. */
 export function centralOdds(p: HiddenPool): { odds: number; unseen: number } {
-  const unseen = Math.max(0, p.codes.length - p.hiddenIce);
-  return { odds: unseen > 0 ? poolAgendas(p).length / unseen : 0, unseen };
+  const { unseen } = centralBase(p);
+  return { odds: share(poolAgendas(p).length, unseen), unseen };
 }
 
 /**
@@ -128,10 +140,15 @@ export function poolIce(p: HiddenPool): CardInstance[] {
   return p.codes.filter(c => typeOf(c) === 'ice').map(c => ({ instanceId: '', cardCode: c }) as CardInstance);
 }
 
-/** The share of an unseen central card that `which` keeps (the tag punisher share of an HQ card). */
+/**
+ * The share of an unseen central card that `which` keeps (the tag punisher share of an HQ card): its non-ice codes, and its
+ * ice codes at the central share of the pool's ice (centralBase, F177), over the unseen central cards; in [0, 1].
+ */
 export function centralShare(p: HiddenPool, which: (code: string) => boolean): number {
-  const n = Math.max(0, p.codes.length - p.hiddenIce);
-  return n ? p.codes.filter(which).length / n : 0;
+  const { unseen, factor } = centralBase(p);
+  const hits = p.codes.filter(which);
+  const ice = hits.filter(c => typeOf(c) === 'ice').length;
+  return share(hits.length - ice + ice * factor, unseen);
 }
 
 /** The Corp's own R&D: the chance a card of it is an agenda, those agendas' mean points (0 with none), and how many. */
