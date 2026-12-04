@@ -1134,8 +1134,11 @@ export function bioroidBreakClicks(ice: CardInstance, subCount: number): number 
 }
 
 /**
- * Breaking the ice with its own ability: credits (N-Pot), or a click per subroutine (bioroids) at 1.5 a click as on
- * the base (not runClick: the click's worth reads the grip's draws, which read this price, a value loop; registry debt). A cost that can't be paid in full can't be used (rule 1.16.1): on the Runner's
+ * Breaking the ice with its own ability: credits (N-Pot), or a click per subroutine (bioroids) at clickRate, the flat
+ * CLICK, in every frame (R-253 item 5, R-D ruling rev 3). Not runClick: its worth reads the grip's cards, whose run
+ * worths read this price (a value loop, met by guardLoop on a Corp-frame board, tests/rd253CountFirst), and in the
+ * Corp's frame it reads the grip's cards (a dealt guess in play, corpDecisionView; RULE-HIDDEN-INFO). The flat click where clickPrice owns, in the Runner's
+ * own frame, is tracker R-256. A cost that can't be paid in full can't be used (rule 1.16.1): on the Runner's
  * own turn the bioroid's clicks must be clicks it still has (after the run's own click, before a run), so with the last
  * click gone there is no click-break. On the Corp's turn the Runner's
  * next turn is priced, so its clicks are not counted.
@@ -1146,7 +1149,7 @@ function selfBreakPrice(state: GameState, ice: CardInstance, subCount: number): 
   if (!isBioroid(ice)) return BLOCKED;
   const clicks = bioroidBreakClicks(ice, subCount);
   if (state.activePlayer === 'runner' && clicks > (state.activeRun ? state.runner.clicks : state.runner.clicks - 1)) return BLOCKED;
-  return { credits: 0, value: clicks * 1.5 };
+  return { credits: 0, value: clicks * clickRate() };
 }
 
 /** Cards the Runner has already accessed (instance id -> card code), so it doesn't keep checking them. */
