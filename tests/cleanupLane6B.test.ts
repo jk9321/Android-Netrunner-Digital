@@ -164,6 +164,33 @@ describe('F169: the Corp reads the server the run breaches', () => {
     expect(loss('faceUp')).toBeCloseTo(22, 2);
     expect(loss('faceUp')).toBeCloseTo(loss('faceDown'), 6);
   });
+
+  it('pin 6 (review R1): past the ice, restOfRun reads the breached HQ\'s root, not the attacked Archives\': an upgrade in Archives\' root stays', () => {
+    // Two unrezzed ice on Archives (Biawak inside, 14 to rez, more than the Corp's 10; Flyswatter outside), so the window
+    // at the outer one is today's reading (restOfRun: unrezzed ice further in), not the walk's, and its pass reaches the server
+    const { s, memory } = board('35079', 'archives', st => {
+      st.corp.servers.archives.ice = [card(st.corp.hq[0], 'inst-9003', '35074'), ...st.corp.servers.archives.ice];
+    });
+    const { window } = play(s, memory, maRun(s));
+    const ice = approached(window!)!;
+    expect(ice.cardCode).toBe('35079');
+    expect(window!.activeRun!.icePosition).toBe(1);
+    expect(stakeServer(window!.activeRun!)).toBe('hq');
+    expect(window!.corp.servers.hq.root).toHaveLength(0);
+    // The Red Room (36045, trash 3) rezzed in Archives' root, and the same board with it already trashed (rules 7.3.2: a
+    // trashed Corp card goes faceup to Archives; the Runner paid its 3)
+    const room = card(window!.corp.hq[0], 'inst-9101', '36045', true);
+    const standing = structuredClone(window!);
+    standing.corp.servers.archives.root = [room];
+    const trashed = structuredClone(window!);
+    trashed.corp.archives.faceUp = [...trashed.corp.archives.faceUp, { ...room, isRezzed: false }];
+    trashed.runner.credits -= 3;
+    expect(standing.runner.credits).toBeGreaterThanOrEqual(3);
+    // The breach is at HQ, so the Red Room survives the run: the pass with it standing beats the pass with it gone (at
+    // Archives' root, the tip before this fix, gotIn trashed it and the two read the same)
+    const pass = (st: GameState) => modelRezParts(st, st.corp.servers.archives.ice[1])!.pass;
+    expect(pass(standing)).toBeGreaterThan(pass(trashed) + 1e-6);
+  });
 });
 
 describe('F169 R1: a run that breaches nothing stakes nothing, and no reader throws', () => {

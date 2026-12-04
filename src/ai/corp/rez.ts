@@ -163,7 +163,9 @@ export function rezStops(state: GameState, ice: CardInstance, further = true, st
  * free ice that adds nothing to the stop is not shown). Where it does, the free gate gives way; R3 and R4 never meet it.
  */
 function countNeeds(state: GameState, ice: CardInstance): boolean {
-  const server = state.activeRun ? state.corp.servers[state.activeRun.server] : undefined;
+  // The agenda the breach would take: in the root of the server the run breaches (stakeServer, F169 review R1)
+  const at = state.activeRun && stakeServer(state.activeRun);
+  const server = at ? state.corp.servers[at] : undefined;
   return !!server?.root.some(c => type(c) === 'agenda') && rezStops(state, ice, true, true);
 }
 
