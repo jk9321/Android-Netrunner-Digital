@@ -29,6 +29,9 @@ export const FAIL = Infinity;
 export const walkWork = { q: 0, w: 0 };
 /** F199: free cards a Corp take did not walk (Reading.takePrice; a count for the lockstep, never read by a value). */
 export const walkTakes = { dropped: 0 };
+/** R-235's fire count (measurement only, the lockstep reads it): the 6.9.4e stops asked before a redirect, and a
+ * redirected line's destination triggers asked. */
+export const walkRedirectStops = { paid: 0, trigger: 0 };
 
 /**
  * F199: the rig indexes a walk reads other than through `gone`: a plan's breaker, counter and lowering cards; the
@@ -186,6 +189,11 @@ export interface SearchTarget {
 export interface WalkStopper {
   /** The card's instance id (the identity's for LEO Construction). */
   id: string;
+  /**
+   * A redirect destination's approach trigger (6.9.4g: the attacked server changed there, Maintenance Access, Baker),
+   * asked only on a line redirected to that server. Absent: the target's own.
+   */
+  at?: string;
   window: 'paid' | 'trigger';
   uses: StopUse[];
   /** Corp credits paid (the walk's `corp`), HQ cards trashed (WalkBoard.hq, constant), the Runner's tags removed (`tags`). */
@@ -699,12 +707,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * 6.1.5b's jack-out for a run that has not yet approached (a run from its start, a later run).
    */
   fromServer(ws: S): V {
-    return this.atServer(ws, 0, 0);
+    return this.arrive(ws, 0, true);
   }
 
   /** R-211: the first target's run at its redirect's prompt (Baker's), past the jack-out: the node. */
   fromRedirect(ws: S): V {
-    return this.arrive(ws, 0);
+    return this.arrive(ws, 0, false);
   }
 
   /**
@@ -815,12 +823,14 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * Skunkworks), so any order walks the same lines. An unrezzed card the Corp could rez before the approach (6.9.1e,
    * 6.9.2b, 6.9.4e) is not read (`corpMay`: toward "the Runner gets in" for the Corp's question). On the
    * Runner's target, the Corp's rezzed run stoppers (`stoppers`) are its choice before the tolls (paid, 6.9.4e) and
-   * after them (triggers, 6.9.4g): `stops`.
+   * after them (triggers, 6.9.4g): `stops`. On a redirected line the paid ones were asked before the redirect (`arrive`)
+   * and the triggers are the destination's (`WalkStopper.at`); the destination's paid stoppers have no window (6.9.4g
+   * goes on to 6.9.5, 9.2.8c) and are not gathered.
    */
-  private atServer(ws: S, j: number, k: number): V {
-    // The Corp's paid stoppers first (6.9.4e), then the tolls, then its approach triggers (6.9.4g).
-    // A redirected run (R-211, `dest`) reads none: the stoppers are gathered for the target's server only (a known gap)
-    if (k === 0 && ws.dest === undefined) return this.stops(ws, j, 'paid', w => this.serverTolls(w, j, 0));
+  private atServer(ws: S, j: number, k: number, paid: boolean): V {
+    // The Corp's paid stoppers first (6.9.4e: `paid`, that window still ahead and not asked yet), then the tolls, then
+    // the approach triggers (6.9.4g) of the server approached (the destination's on a redirected line)
+    if (k === 0 && paid) return this.stops(ws, j, 'paid', w => this.serverTolls(w, j, 0));
     return this.serverTolls(ws, j, k);
   }
 
@@ -828,7 +838,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private serverTolls(ws: S, j: number, k: number): V {
     const t = this.targets[j];
     const list = ws.dest === undefined ? t.approach : t.redirect?.to.find(d => d.server === ws.dest)?.approach;
-    if (!list || k >= list.length) return ws.dest === undefined ? this.stops(ws, j, 'trigger', w => this.breach(w, j)) : this.breach(ws, j);
+    if (!list || k >= list.length) return this.stops(ws, j, 'trigger', w => this.breach(w, j));
     return this.meets(ws, list[k], w => this.serverTolls(w, j, k + 1), { key: '', j }, `${ws.dest ?? t.server}^${k}`);
   }
 
@@ -842,6 +852,10 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private stops(ws: S, j: number, window: WalkStopper['window'], next: (w: S) => V): V {
     const list = this.targets[j].stoppers;
     if (!list) return next(ws);
+    // The attacked server's: the destination's on a redirected line (`at`), else the target's
+    const here = ws.dest ?? this.targets[j].server;
+    const asked = (s: WalkStopper) => s.window === window && (s.at ?? this.targets[j].server) === here;
+    if (ws.dest !== undefined && list.some(asked)) walkRedirectStops.trigger++;
     const used = ws.stop ?? [];
     const gone = new Set<string>();
     for (const u of used) {
@@ -851,7 +865,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     }
     let end: V | undefined;
     list.forEach((s, si) => {
-      if (s.window !== window || used.some(u => u.startsWith(`${si}.`))) return;
+      if (!asked(s) || used.some(u => u.startsWith(`${si}.`))) return;
       if (ws.corp < s.credits || this.board.hq < s.hq || ws.tags < s.tags) return;
       s.uses.forEach((u, ui) => {
         if (u.card && (gone.has(u.card) || (u.ice && (ws.trashed.includes(u.card) || !(u.rezzed || ws.up.includes(u.card)))))) return;
@@ -865,7 +879,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     });
     if (end === undefined) return next(ws);
     const on = next(ws);
-    return this.r.corp(end, this.st ? this.r.step!({ kind: 'corp', what: 'stop', ice: list[0].id, choice: 'x' }, on) : on);
+    return this.r.corp(end, this.st ? this.r.step!({ kind: 'corp', what: 'stop', ice: list.find(asked)!.id, choice: 'x' }, on) : on);
   }
 
   /**
@@ -873,17 +887,25 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * the Movement Phase's jack-out (6.9.4c), the attacked server changes and the run approaches the new one, its tolls,
    * then its breach (6.9.4d-g). `dest` holds it for the tolls, the breach and EndBoard.dest; a later run clears it.
    */
-  private arrive(ws: S, j: number): V {
+  private arrive(ws: S, j: number, paid: boolean): V {
     const r = this.targets[j].redirect;
-    if (!r || ws.dest !== undefined || ws.reran) return this.atServer(ws, j, 0);
-    const go = (w: S, server: string | null): V => {
-      const v = this.atServer(server === null ? w : { ...w, dest: server }, j, 0);
-      return this.st && !r.forced ? this.r.step!({ kind: 'redirect', server }, v) : v;
+    if (!r || ws.dest !== undefined || ws.reran) return this.atServer(ws, j, 0, paid);
+    // 6.9.4e's paid window comes before the redirect (6.9.4g's "would approach", 9.9.1b): the Corp's paid stoppers
+    // are asked there, the attacked server still the target's, before the Runner's choice; at Baker's prompt (`paid`
+    // false: fromRedirect) that window is over (9.9.4d, 9.2.8c) and none is asked
+    const choose = (w0: S): V => {
+      const go = (w: S, server: string | null): V => {
+        const v = this.atServer(server === null ? w : { ...w, dest: server }, j, 0, false);
+        return this.st && !r.forced ? this.r.step!({ kind: 'redirect', server }, v) : v;
+      };
+      if (r.forced) return go(w0, r.to[0].server);
+      let best = go(w0, null);
+      if (w0.stealth >= r.stealth) for (const d of r.to) best = this.r.runner(best, go({ ...w0, stealth: w0.stealth - r.stealth }, d.server));
+      return best;
     };
-    if (r.forced) return go(ws, r.to[0].server);
-    let best = go(ws, null);
-    if (ws.stealth >= r.stealth) for (const d of r.to) best = this.r.runner(best, go({ ...ws, stealth: ws.stealth - r.stealth }, d.server));
-    return best;
+    if (!paid) return choose(ws);
+    if (this.targets[j].stoppers?.some(x => x.window === 'paid' && x.at === undefined)) walkRedirectStops.paid++;
+    return this.stops(ws, j, 'paid', choose);
   }
 
   /** The breach of run j (6.9.5): the turn goes on to the next target, Mayfly trashed as the run ends. */
@@ -952,8 +974,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private approach(ws: S, j: number, pos: number): V {
     if (pos < 0) {
       // Row 14: with no ice the run moves to the Movement Phase (6.9.1f), where the Runner may jack out (6.1.5b)
-      if (this.r.jackOut && !this.targets[j].ice.length) return this.r.runner(this.arrive(ws, j), this.jacked(ws, this.targets[j].server));
-      return this.arrive(ws, j);
+      if (this.r.jackOut && !this.targets[j].ice.length) return this.r.runner(this.arrive(ws, j, true), this.jacked(ws, this.targets[j].server));
+      return this.arrive(ws, j, true);
     }
     const at = `${pos}|${this.inner[j][pos]}|${this.later[j]}`;
     const key = `${at}|${this.wsKey(ws, j)}`;

@@ -9,6 +9,7 @@ import { ScrollEdgeContainer } from './ScrollEdgeCue';
 import { buildCorpScurvePaths, SectorRimTrace } from './SectorRimTrace';
 import { ServerColumn } from './ServerColumn';
 import { SideStrip } from './SideStrip';
+import { RedirectBeamOverlay } from './TableFxOverlay';
 import type { ZoneId } from './ZoneViewer';
 
 /** Reversed: Archives sorts first; remotes (-1) keep their order after HQ. */
@@ -257,6 +258,8 @@ export function CorpBoard({
         >
           {serversView}
         </ScrollEdgeContainer>
+
+        <RedirectBeamOverlay containerRef={corpChassisRef} />
 
         {mirrored && <SideStrip side="corp" edge="bottom" state={gameState} viewer={viewer} onInspect={onInspectCard} onOpenZone={onOpenZone} />}
       </section>

@@ -9,6 +9,7 @@ import { labelKeyword } from '../glossary';
 import { ZoneId, removedCardsForSide } from './ZoneViewer';
 import { StatTumbler } from './StatTumbler';
 import { runCreditPools } from '../liveValues';
+import { StatCalloutTag } from './TableFxOverlay';
 
 const MELIES_U = '36036';
 const MELIES_SIDES = { hq: 'HQ', rd: 'R&D', archives: 'Archives' } as const;
@@ -42,12 +43,14 @@ function OpponentHandBadge({
   limit,
   knownCount,
   onOpenKnown,
+  calloutPos,
 }: {
   side: SideCode;
   count: number;
   limit: number;
   knownCount: number;
   onOpenKnown: () => void;
+  calloutPos: 'above' | 'below';
 }) {
   const isCorp = side === 'corp';
   const shown = Math.min(count, 8);
@@ -69,7 +72,7 @@ function OpponentHandBadge({
       <div
         data-testid={`hand-${side}`}
         data-opponent-hand="true"
-        className={`${STYLE[side].pill} ${frameClass}`}
+        className={`relative ${STYLE[side].pill} ${frameClass}`}
         title={`${isCorp ? 'Corp HQ Hand' : 'Runner Grip'}: ${count} / ${limit} cards`}
       >
         <Keyword id={isCorp ? 'hq' : 'grip'} className={`${isCorp ? 'font-semibold text-[11px] opacity-85' : 'font-bold uppercase text-[11px] opacity-90'}`}>
@@ -104,6 +107,7 @@ function OpponentHandBadge({
             <StatTumbler value={count} />/{limit}
           </Keyword>
         </span>
+        <StatCalloutTag slot={isCorp ? 'corp-hand' : 'runner-hand'} boardSide={side} position={calloutPos} />
       </div>
       {knownCount > 0 && <KnownInHandButton count={knownCount} onOpen={onOpenKnown} />}
     </div>
@@ -131,6 +135,7 @@ export function SideStrip({
   const style = STYLE[side];
   const pillBase = style.pill;
   const stripEdge = edge === 'top' ? `pb-1.5 border-b ${style.border}` : `pt-1.5 border-t ${style.border}`;
+  const calloutPos: 'above' | 'below' = edge === 'top' ? 'below' : 'above';
   const player = isCorp ? state.corp : state.runner;
   const { corp, runner } = state;
   const pools = runCreditPools(state);
@@ -183,7 +188,7 @@ export function SideStrip({
 
       {/* Stats */}
       <div className={`grow flex items-center justify-center gap-1.5 text-[12px] flex-wrap ${isCorp ? 'font-corp tabular-nums' : 'font-mono'}`} data-testid={`${side}-stats`}>
-        <div className={`${pillBase} ${style.stat}`} data-testid={`${side}-credits`}>
+        <div className={`relative ${pillBase} ${style.stat}`} data-testid={`${side}-credits`}>
           <CreditIcon className="w-3.5 h-3.5 text-amber-400" />
           <span>
             <StatTumbler value={player.credits} className="font-bold" /> <Keyword id="credit">Credits</Keyword>
@@ -220,6 +225,7 @@ export function SideStrip({
               +{pools.corpRez.bonus} rez ({pools.corpRez.total} on server)
             </span>
           )}
+          <StatCalloutTag slot={isCorp ? 'corp-credits' : 'runner-credits'} boardSide={side} position={calloutPos} />
         </div>
         <div
           className={`${pillBase} ${
@@ -236,7 +242,7 @@ export function SideStrip({
           <>
             {zoneButton('corp-score', 'Scored', corp.scoreArea.length, <AgendaDiamondIcon className="w-3.5 h-3.5 text-sky-400" />)}
             <div
-              className={`${pillBase} ${
+              className={`relative ${pillBase} ${
                 corp.badPublicity > 0 ? 'bg-amber-950/80 border-amber-700 text-amber-300' : style.idle
               }`}
               data-testid="corp-bad-publicity"
@@ -245,6 +251,7 @@ export function SideStrip({
               <span>
                 <StatTumbler value={corp.badPublicity} className="font-bold" /> <Keyword id="bad-publicity">Bad publicity</Keyword>
               </span>
+              <StatCalloutTag slot="corp-badpub" boardSide="corp" position={calloutPos} />
             </div>
             {showOppHand && (
               <OpponentHandBadge
@@ -253,6 +260,7 @@ export function SideStrip({
                 limit={corp.handSizeLimit}
                 knownCount={knownInHand(state, 'corp').length}
                 onOpenKnown={() => onOpenZone('known-hq')}
+                calloutPos={calloutPos}
               />
             )}
             {corp.identity.cardCode === MELIES_U && (
@@ -295,7 +303,7 @@ export function SideStrip({
             </div>
             {zoneButton('runner-score', 'Stolen', runner.scoreArea.length, <AgendaDiamondIcon className="w-3.5 h-3.5 text-pink-400" />)}
             <div
-              className={`${pillBase} ${
+              className={`relative ${pillBase} ${
                 runner.tags > 0 ? 'bg-red-950 border-red-700 text-red-300' : 'bg-slate-900 border-slate-800 text-slate-400'
               }`}
               data-testid="runner-tags"
@@ -304,13 +312,15 @@ export function SideStrip({
               <span>
                 <StatTumbler value={runner.tags} className="font-bold" /> <Keyword id="tag">Tag{runner.tags === 1 ? '' : 's'}</Keyword>
               </span>
+              <StatCalloutTag slot="runner-tags" boardSide="runner" position={calloutPos} />
             </div>
             {runner.coreDamage > 0 && (
-              <div className={`${pillBase} bg-red-950 border-red-800 text-red-300`}>
+              <div className={`relative ${pillBase} bg-red-950 border-red-800 text-red-300`} data-testid="runner-core-damage">
                 <CoreDamageIcon className="w-[18px] h-[18px] text-red-400 shrink-0" />
                 <span>
                   <StatTumbler value={runner.coreDamage} className="font-bold" /> <Keyword id="core-damage">Core damage</Keyword>
                 </span>
+                <StatCalloutTag slot="runner-core" boardSide="runner" position={calloutPos} />
               </div>
             )}
             {showOppHand && (
@@ -320,6 +330,7 @@ export function SideStrip({
                 limit={runner.handSizeLimit}
                 knownCount={knownInHand(state, 'runner').length}
                 onOpenKnown={() => onOpenZone('known-grip')}
+                calloutPos={calloutPos}
               />
             )}
             {removedCount > 0 &&
