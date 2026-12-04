@@ -55,17 +55,26 @@ const reads = (id: number) => {
   };
 };
 
-const STRUCTURAL = /(sample|depth|nodes|limit|cap\b|caps\b|max|min(?!us)|budget|seed|timeout|\bms\b|iterations|steps|turns?Ahead|width|candidates|horizon|tries|loops?)/i;
+// Names the spec (D1) puts in the parameter set: drafted learnable whatever the structural words say
+const D1 = /^(RATES|CLICK|POINT_STEPS|BROKE_CREDITS|KNOBS|RUNNER_TERMS|SUB_ROWS)\b|^(creditSlide|handFilter|trashedCardCost|rigCardTrashCost|icePrice|unrezzedDamageRisk|outsidePrice|successBonus|labelPrice|defaultRig)\b/;
+// Anchors (spec D1): fixed, not entries
+const ANCHOR = /^RATES\.rigCardScale$/;
+// Structural words, matched on the holding name or function only (whole words or SCREAMING_CASE parts)
+const STRUCTURAL = /(^|[._])(MAX|MIN|CAP|LIMIT|DEPTH|SAMPLES?|NODES|BUDGET|WORK|SEED|STEPS|THINK|ANSWERS?|TRIES)(_|\b|$)|samples|depth|seed|budget|nodes|Cap\b|Limit\b|maxClicks|Steps$/;
 const PART2 = /(serverImportance|agendaStakes|STOP_IMPORTANCE|SELF_TRASH_IMPORTANCE)/;
 
 function draftClass(l: Literal, r: ReturnType<typeof reads>): string {
   if (l.file.startsWith('src/ai/cards/')) return 'per-card';
   if (l.file.startsWith('src/ai/walk/')) return 'walk (R-D: price-like = bug)';
+  if (l.file === 'src/ai/search.ts') return 'structural? (Hard AI, off)';
   if (l.file === 'src/ai/prompts.ts' && /breaching \? 1 : 0\.8/.test(l.source)) return 'retired (R-187)';
-  if (PART2.test(`${l.name} ${l.fn} ${l.source}`)) return 'retired? (part 2 Corp compare)';
-  if (STRUCTURAL.test(`${l.name} ${l.fn} ${l.comment} ${l.source}`)) return 'structural?';
+  if (PART2.test(`${l.name} ${l.fn}`)) return 'retired? (part 2 Corp compare)';
+  if (ANCHOR.test(l.name)) return 'anchor (fixed)';
   const any = r.corpOwn + r.corpModelsRunner + r.runnerOwn + r.runnerModelsCorp + r.noFrame;
-  return any ? 'learnable?' : 'learnable? (no reads)';
+  const tail = any ? '' : ' (no reads)';
+  if (D1.test(l.name) || D1.test(l.fn)) return 'learnable (spec D1)' + tail;
+  if (STRUCTURAL.test(`${l.name} ${l.fn}`)) return 'structural?' + tail;
+  return 'learnable?' + tail;
 }
 
 const csv = (v: unknown) => {
