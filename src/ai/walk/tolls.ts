@@ -8,8 +8,8 @@ import type { TollFacts } from '../cards/types';
  * walk imports no card table, tests/codeHealth.test.ts).
  *
  * An unrezzed one the Corp could rez before the approach (6.9.1e, 6.9.2b, 6.9.4e) is not read: a Corp choice at the
- * approach (`corpMay`). The Corp's run stoppers at the server are walk/stoppers.ts's. A redirect at the approach (Maintenance Access, Baker) is not read: the tolls are the
- * first server's (tracker row).
+ * approach (`corpMay`). The Corp's run stoppers at the server are walk/stoppers.ts's. A redirect at the approach
+ * (Maintenance Access, Baker): the Runner's gathering asks each destination (runner/walkView.ts redirectOf).
  *
  * `thisRun`: the question is about the run under way. Past its approach on this server (run.serverApproached) a toll
  * already paid is dropped: only those whose prompt is still open are left (the engine asks each card's as it approaches,

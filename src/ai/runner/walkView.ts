@@ -253,7 +253,11 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   // of an installed trash) and an HQ card at the Corp's card in hand now. Not for the Corp's rez model's port
   // (RunOptions.noStoppers: rezLine): its stop decision is corp/rez.ts's
   if (!options.noStoppers) {
-    const stoppers = serverStoppers(state, server, !planning, c => CARDS[c.cardCode]?.stopper, c => corpCardValue(c, state, 'runner', true), () => cardRate(state, 'corp', 'now'));
+    const gather = (at: string) => serverStoppers(state, at, !planning, c => CARDS[c.cardCode]?.stopper, c => corpCardValue(c, state, 'runner', true), () => cardRate(state, 'corp', 'now'));
+    // A redirect destination's approach triggers (6.9.4g, the attacked server changed: Anoetic Void), asked on a line
+    // redirected there; its paid stoppers have no window after the change (9.2.8c) and are left out
+    const at = (redirect?.to ?? []).flatMap(d => gather(d.server).flatMap(x => (x.window === 'trigger' ? [{ ...x, at: d.server }] : [])));
+    const stoppers = [...gather(server), ...at];
     if (stoppers.length) {
       target.stoppers = stoppers;
       runFire('stopper');
