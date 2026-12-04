@@ -7,29 +7,28 @@ import { agendasUnseen } from './pools';
 
 /**
  * Owner: rez money, the credits the Corp keeps to rez the ice that holds what it stakes through the Runner's next turn
- * (Step 4 Stage A, spec-step4-corp-core.md 1.5; registry row "rez money the Corp must keep").
+ * (registry row "rez money the Corp must keep").
  *
  * A server stakes something next Runner turn when the Runner's access there can take an agenda the Corp knows of:
  * R&D while the deck list has an agenda left there (agendasUnseen, the pools' owner; rule 10.2.2a: the set, never its
  * order); HQ while it holds an agenda; a remote with an agenda in its root. A card the caller is about to score or install leaves the pools (`without`).
  *
  *  - byServer: for each staked server, the cheapest rez that keeps the Runner out next turn (serverHold, 'runnerTurn',
- *    the Corp's money unbounded: what it should keep, not what it has). Rezzed ice that holds costs 0. This is
- *    afterLineFloor's definition, server by server (count inputs F1, moved here from countedScore.ts).
+ *    the Corp's money unbounded: what it should keep, not what it has). Rezzed ice that holds costs 0 (F1).
  *  - unholdable: staked servers no rez set holds (money can't fix them, so they add nothing).
  *  - keep: the most the Runner can make the Corp spend in one turn (keepFor): the largest byServer total over the sets
  *    of staked servers one Runner turn reaches in some order past the ice rezzed now, the Corp rezzing nothing more
  *    (the run sequence, owned by hold.ts: reachQuestion and reachSets). A set is reached only if every set inside it
  *    is (one run fewer frees its click). With one or two staked servers, or a rich Runner, it is the sum.
  *
- * restOfTurn (Stage D item 3, F1; item3-rez-money/design-answer.md): the same keep through the rest of the Runner's
+ * restOfTurn (F1): the same keep through the rest of the Runner's
  * current turn instead of its next one: the board with the run over, the Runner's clicks left and the credits it will
  * have once this run is paid (hold.ts's 'restOfTurn' start, the same walk). `except` leaves the run's own server out (the
  * rez in question pays for it). countedRez's toll rezzes (R3t, R4t) read it: a toll rez that spends this money passes.
- * `except` on the next turn (the external review of 2026-11-19, bundle P fix 1, AI-SCORING-SHORT-DOUBLE-COUNT): lineKeep
+ * `except` on the next turn (AI-SCORING-SHORT-DOUBLE-COUNT): lineKeep
  * given a line's own server leaves it out the same way (the line pays that server's rez as its own question).
  *
- * Since Stage C6 lineFloor returns `keep`; the placement rules (scoringShort, reservedForAgenda, centralIce's rez gate)
+ * lineFloor returns `keep`; the placement rules (scoringShort, reservedForAgenda, centralIce's rez gate)
  * read it, and the valuation reaches it through corpPorts (boardNeed reads keep, rezBudget the holding rezzes; registry
  * row "rez money the Corp must keep").
  */
@@ -55,7 +54,7 @@ export function stakedServers(state: GameState, without: string[] = []): string[
 /**
  * Rez money (see the file comment). Every form reads the board with the run under way over: the next turn and the rest of
  * this one have no run of this turn in them (6.8.5, 6.9.6d), and keepFor's reach (reachQuestion, which does not go through
- * serverHold) reads the same board as byServer (the review's AI-HOLD-RUNNER-TURN-ACTIVERUN, red team S3). The next turn's
+ * serverHold) reads the same board as byServer (AI-HOLD-RUNNER-TURN-ACTIVERUN). The next turn's
  * board is nextTurnBoard's (the Runner's once-per-turn uses unused too); the rest of this turn keeps this turn's flags.
  */
 export function rezMoney(state: GameState, opts: { without?: string[]; restOfTurn?: { runnerCredits: number }; except?: string } = {}): RezMoney {
@@ -70,7 +69,7 @@ export function rezMoney(state: GameState, opts: { without?: string[]; restOfTur
   const except = opts.except !== undefined && stakedServers(state, without).includes(opts.except) ? opts.except : undefined;
   if (except !== undefined) return memo(state, `rezMoney:${without.join()}|except:${except}`, () => countRezMoney(state, holdingRez(state, without, undefined, except)));
   // Worked out once per position (valueModel memo: on the state object, the pricing context in its key): boardNeed and
-  // rezBudget ask it of the same boards many times over in one decision (Stage B5 decision time)
+  // rezBudget ask it of the same boards many times over in one decision
   if (!without.length) {
     const money = memo(state, 'rezMoney', () => countRezMoney(state, holding(state)));
     if (rezMoneyAudit.on) audit(money, countRezMoney(state, holdingRez(state)));
@@ -128,7 +127,7 @@ function holdingRez(
 
 /**
  * The largest byServer total over the sets of staked servers that one Runner turn reaches in some order past the ice
- * rezzed now, the Corp rezzing nothing more (the run sequence, brief 5.6; hold.ts owns it: reachQuestion and reachOrder,
+ * rezzed now, the Corp rezzing nothing more (the run sequence; hold.ts owns it: reachQuestion and reachOrder,
  * turnReach's search on input gathered once), largest total first. A set is reached only if every set inside it is (one
  * run fewer frees its click), so a set with an unreached part is skipped unwalked.
  */
@@ -159,18 +158,16 @@ function keepFor(state: GameState, byServer: Record<string, number>, from: TurnF
 const bits = (mask: number): number => (mask ? (mask & 1) + bits(mask >>> 1) : 0);
 
 /**
- * The credits a counted two-turn line must leave once it has scored (count inputs F1; afterLineFloor before Stage A):
- * rezMoney's keep with the line's agenda out of the pools (the byServer sum before Stage C6). A staked server no set holds adds 0 and is
- * counted in the diagnostics' scoreInTwo.unholdable. Measured alone -1.1 ± 0.7 (games=3, run 42918968349); with F2 at
- * 10 games +0.2 ± 0.4 (run 42940051464 vs 42940033908).
+ * The credits a counted two-turn line must leave once it has scored (F1): rezMoney's keep with the line's agenda out of the
+ * pools. A staked server no set holds adds 0 and is counted in the diagnostics' scoreInTwo.unholdable.
  */
 export function lineFloor(state: GameState, agendaId: string): number {
   state = nextTurnBoard(state);
   const money = holdingRez(state, [agendaId]);
   for (let i = 0; i < money.unholdable.length; i++) tally('scoreInTwo', 'unholdable');
   const sum = Object.values(money.byServer).reduce((a, b) => a + b, 0);
-  // Stage C6 (SB-TWO-FLOORS): one floor, the line reads keep as the placement rules do; floorLog counts the states where
-  // keep and the byServer sum differ
+  // One floor (SB-TWO-FLOORS): the line reads keep as the placement rules do; floorLog counts the states where keep and
+  // the byServer sum differ
   const keep = countRezMoney(state, money).keep;
   if (floorLog.on) {
     floorLog.checked++;
@@ -179,14 +176,14 @@ export function lineFloor(state: GameState, agendaId: string): number {
   return keep;
 }
 
-/** Stage C6 log: lineFloor's keep against the byServer sum it read before (scripts/stage-c/floor-log.ts). */
+/** lineFloor's keep against the byServer sum (scripts/stage-c/floor-log.ts). */
 export const floorLog = { on: false, checked: 0, differ: [] as { keep: number; sum: number }[] };
 
 /**
- * The credits the Corp keeps under a counted line (keepFloor before Stage C6, moved here from corp/placement.ts): the
+ * The credits the Corp keeps under a counted line: the
  * least keep over the HQ agendas a line could take, each left out of the pools (the line pays its own server's rez as
  * its own step); with no agenda in HQ, keep itself. `server`: the server the line is on, left out of the pools too
- * (scoringShort asks serverHold of it with the money less this keep: its own rez counted once, bundle P fix 1).
+ * (scoringShort asks serverHold of it with the money less this keep: its own rez counted once).
  */
 export function lineKeep(state: GameState, agendas: CardInstance[], server?: string): number {
   const except = server === undefined ? {} : { except: server };

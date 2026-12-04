@@ -1,21 +1,20 @@
 /**
- * R-C1 W1 commit 2: the Runner's reading of the one traversal and its question (brief rc1-w1-runner-question.md rev 1;
- * plan r-c1/plan-draft-1.md 4.2, form (ii) with its contract). Read in play since W2 through the readers only,
+ * The Runner's reading of the one traversal and its question. Read in play through the readers only,
  * runner/read.ts and runner/inRun.ts (tests/codeHealth.test.ts).
  *
  * The reading: the value of a way is the worth of the end board it reaches (runner/walkWorth.ts), the Runner's choice the
  * max, the Corp's the min; the pool carried in the state, a payment it cannot cover fails that way, Aircheck's lock makes
  * the pool readable and not spendable (1.2.2); rows 2, 3 and 5's cuts off (3b, 6 and 15 are shared rules), and every
- * member W1 commit 1 added at its Runner value (cut table r-c1/w0/cut-table.md). The memo key adds the pool, the damage,
- * core damage and discards, `bounced`, the no-steal mark and the labels (row 16; M4: the clicks are in the traversal's key
+ * Runner member at its Runner value (cut table: netrunner-ai/runner-rework/r-c1/w0/cut-table.md in project files). The memo key adds the pool, the damage,
+ * core damage and discards, `bounced`, the no-steal mark and the labels (row 16; the clicks are in the traversal's key
  * with `keysClicks`, the lock is a constant of the question). Each end board's worth is memoized per question.
  *
  * The question (`runLine`): one run on one server, from the Runner's view only (the dealt view it decides on): from the
  * run's start (Traversal.fromRunStart: the caller's clicks after the run's own, R-14k; the fund, a run event's bonus) or
- * from where the run under way stands (fromIce, fromMovement). Never the turn walk, never retries (Q4; Gemini 2). A
- * mid-resolution position is refused (S6).
+ * from where the run under way stands (fromIce, fromMovement). Never the turn walk, never retries. A
+ * mid-resolution position is refused.
  *
- * The line (S5): after the search, a second pass with the line kept (the traversal's `step` hook, off in the search),
+ * The line: after the search, a second pass with the line kept (the traversal's `step` hook, off in the search),
  * which names each step of the best line and its end board; its value equals the search's (a test).
  */
 import { GameState } from '../../core';
@@ -68,8 +67,8 @@ const LINED: Algebra<Lined> = {
   of: (v, end) => ({ v, line: [], end }),
   value: x => x.v,
   // Ties keep the way found first, so the line is the same on every run of the pass; a tie between going on and jacking
-  // out here (the traversal folds the jack-out second) goes to the jack-out (R-C1 W2: the run ends the same, now, 6.9.4c),
-  // unless the way on breaches: then the breach (W2 bar 9: a successful run, 6.9.5a, and its breach, 6.9.5b, cost nothing more)
+  // out here (the traversal folds the jack-out second) goes to the jack-out (the run ends the same, now, 6.9.4c),
+  // unless the way on breaches: then the breach (a successful run, 6.9.5a, and its breach, 6.9.5b, cost nothing more)
   runner: (a, b) => (b.v > a.v || (b.v === a.v && b.line[0]?.kind === 'jack' && a.line[0]?.kind !== 'jack' && a.end?.kind !== 'breach') ? b : a),
   corp: (a, b) => (b.v < a.v ? b : a),
   // Diviner's chance (row 17): the value is the mix; the line goes on with the run going on, the end board with it
@@ -120,7 +119,7 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
   ...(ws.dest !== undefined ? { dest: ws.dest } : {}),
 });
 
-/** The end board's memo key: every field the worth reads (CP1 fix round F4: the fund too, V3's purse prices it apart; V8: the ice rezzed; R-211: the redirect's destination). */
+/** The end board's memo key: every field the worth reads (the fund too, the purse prices it apart; the ice rezzed; R-211: the redirect's destination). */
 export const endKey = (e: EndBoard): string =>
   `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
 
@@ -165,7 +164,7 @@ export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked'
     const k = endKey(e);
     let v = ends.get(k);
     if (v === undefined) {
-      // Untangle U1w: an end board worked out is the meter's worth count (walkWork.w); this memo is its basis, never charged back
+      // An end board worked out is the meter's worth count (walkWork.w); this memo is its basis, never charged back
       walkWork.w++;
       ends.set(k, (v = worth(e)));
     }
@@ -227,16 +226,16 @@ export interface Asked {
   rig: string[];
   plans: Record<string, WalkPlan[]>;
   refused?: Refusal;
-  /** The best line's end board by its worth's parts (the line pass, the owners' worth): the playout's reading (Rev 1 S8). */
+  /** The best line's end board by its worth's parts (the line pass, the owners' worth): the playout's reading. */
   parts?: EndParts;
-  /** The clicks the run had at its start (the question's, R-14k): with the end board's, what the line spent (S8). */
+  /** The clicks the run had at its start (the question's, R-14k): with the end board's, what the line spent. */
   startClicks?: number;
   /**
    * The credits on cards the run had at its start (the question's first state: `hosted`, on the cards that pay during
-   * runs; `stealth`, on stealth cards): with the end board's, what the line spent from cards (CP1 fix round F3).
+   * runs; `stealth`, on stealth cards): with the end board's, what the line spent from cards.
    */
   startCards?: { hosted: number; stealth: number };
-  /** R-D 2e: the question's Corp run stoppers (SearchTarget.stoppers), which the end board's `stop` names: the playout's after-board reads them. */
+  /** The question's Corp run stoppers (SearchTarget.stoppers), which the end board's `stop` names: the playout's after-board reads them. */
   stoppers?: WalkStopper[];
 }
 
@@ -299,7 +298,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const own = opts.worth;
   const outside = own ? { credits: 0, lost: 0, waste: 0 } : outsidePrice(state, q, options);
   const start = startOf(q, outside);
-  // One question's memos (the 2121 T20 time outlier, W2): the end boards' worths, shared by the search and the line pass,
+  // One question's memos: the end boards' worths, shared by the search and the line pass,
   // and the breach's worth by the fields it reads (walkWorth.ts endParts, BreachMemo). Each is a number of the question's
   // constants and its key's fields only, so a memo hit is the same number: play identical
   const ends = new Map<string, number>();
@@ -307,8 +306,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const worth = own ?? ((e: EndBoard) => endWorth(state, q, options, outside, start.pool, e, opts.lost, breaches));
   const loss = own ? -1e6 : flatlineLoss(state);
   // The memo key's marks: the owners' with the labels by their total (C), a caller's own worth all of them. C's tail
-  // throws at a label priced off the dyadic grid: then the question is walked with them all (R-C2 Part 3 F4 deleted F143
-  // A and B, the breach-only worth, its tail and its answers, with their one reader, the save-up shortfall)
+  // throws at a label priced off the dyadic grid: then the question is walked with them all
   let tail = own ? marksTail : labelTotal(state);
   const walked = <V>(A: Algebra<V>): V => {
     if (tail === marksTail) return ask(q, A, worth, loss, start, ends, tail);
@@ -336,7 +334,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
     if (searched !== value && !(Number.isNaN(searched) && Number.isNaN(value))) throw new Error(`runner walk: the line pass (${value}) differs from the search (${searched})`);
   }
   const parts = lined.end && !own ? endParts(state, q, options, outside, start.pool, lined.end, opts.lost) : undefined;
-  // R-D 2e (C1, red team C1-c): the line is this run's; a rerun after a stopper's end is a new run, asked again on its
+  // The line is this run's; a rerun after a stopper's end is a new run, asked again on its
   // own board, so its steps are cut (a translator finds steps by ice: the rerun's answer must never be this run's)
   const cut = lined.line.findIndex(x => x.kind === 'rerun');
   const line = cut < 0 ? lined.line : lined.line.slice(0, cut);
