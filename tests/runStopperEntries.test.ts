@@ -174,13 +174,117 @@ describe('U8: the run stoppers as card entries', () => {
     expect(stop(kept)).toBe(null);
   });
 
-  it('B-1001 never fires (F111: no policy step for removeTag), even legal on a run that would steal an agenda', { timeout: T }, () => {
+  // Cleanup lane 6 brief C item 2 (F111, rev 1 C-S2, C-S3; brief netrunner-ai/cleanup/lane6/brief-c-stoppers.md): B-1001's
+  // removeTag step, gated like Event Horizon's (an agenda at stake: importance 7 or more), before trashSelf. These replace
+  // U8's "B-1001 never fires" (C-M4). Legality ("only during a run against another server", a tag to remove) is the
+  // engine's: the policy reads the legal uses.
+  const b1001 = (target: string, st: GameState, on = 'remote2') => {
+    installCorpForTest(st, C.B1001, on, true);
+    st.runner.tags = 1;
+    return target;
+  };
+
+  it('B-1001 (F111) pin 1: tagged Runner, a run on another remote holding an agenda: the Corp fires it and the run ends', { timeout: T }, () => {
     const s = atApproach('remote1', st => {
       agendaIn(st, 'remote1');
-      installCorpForTest(st, C.B1001, 'remote2', true);
-      st.runner.tags = 1;
+      b1001('remote1', st);
     });
     expect(usable(s)).toEqual([C.B1001]);
+    const use = asSide('corp', () => inDecision(s, 'corp', () => decideRez(s, [])));
+    expect(code(s, use)).toBe(C.B1001);
+    const after = executeAction(structuredClone(s), use!);
+    expect(after.activeRun).toBeNull();
+    expect(after.runner.tags).toBe(0);
+    expect(after.runner.scoreArea).toHaveLength(0);
+  });
+
+  it('B-1001 pin 2: the same run on a remote with no agenda (importance under 7): no fire', { timeout: T }, () => {
+    const s = atApproach('remote1', st => {
+      installCorpForTest(st, '30042', 'remote1', false); // Manegarm Skunkworks, an upgrade: no agenda (2)
+      b1001('remote1', st);
+    });
+    expect(usable(s)).toEqual([C.B1001]);
+    expect(stop(s)).toBe(null);
+  });
+
+  it('B-1001 pin 3: the Runner untagged: no legal use, no fire', { timeout: T }, () => {
+    const s = atApproach('remote1', st => {
+      agendaIn(st, 'remote1');
+      b1001('remote1', st);
+      st.runner.tags = 0;
+    });
+    expect(usable(s)).toEqual([]);
+    expect(stop(s)).toBe(null);
+  });
+
+  it('B-1001 pin 4: B-1001\'s own server attacked (it says "another server"): no legal use, no fire', { timeout: T }, () => {
+    const s = atApproach('remote1', st => {
+      agendaIn(st, 'remote1');
+      b1001('remote1', st, 'remote1');
+    });
+    expect(usable(s)).toEqual([]);
+    expect(stop(s)).toBe(null);
+  });
+
+  it('B-1001 pin 5 (C-S2): with Event Horizon and B-1001 both legal and an agenda at stake, B-1001 fires and Event Horizon is kept', { timeout: T }, () => {
+    const s = atApproach('remote1', st => {
+      agendaIn(st, 'remote1');
+      installIceForTest(st, C.EVENT_HORIZON, 'remote1', true);
+      st.runner.credits = 10;
+      b1001('remote1', st);
+    });
+    expect(usable(s)).toEqual([C.B1001, C.EVENT_HORIZON].sort());
+    expect(stop(s)).toBe(C.B1001);
+  });
+
+  it('B-1001 pin 6 (C-S3, a known residual, not wanted play: tracker F198): an R&D run, R&D agendas unseen, B-1001 legal: no fire (R&D reads 4)', { timeout: T }, () => {
+    const s = atApproach('rd', st => {
+      st.corp.rd = [createCardInstance(st, C.SAM), ...st.corp.rd];
+      b1001('rd', st);
+    });
+    expect(usable(s)).toEqual([C.B1001]);
+    expect(stop(s)).toBe(null);
+  });
+
+  it('B-1001 pin 7 (C-M2, the same residual): an HQ run on one 3-point agenda in HQ (HQ under 7): no fire', { timeout: T }, () => {
+    const s = atApproach('hq', st => {
+      st.corp.hq = [createCardInstance(st, C.SAM)];
+      b1001('hq', st);
+    });
+    expect(usable(s)).toEqual([C.B1001]);
+    expect(stop(s)).toBe(null);
+  });
+
+  // Cleanup lane 6 brief C item 1 (F185's Archives half): a faceup agenda in Archives is a candidate when Archives is
+  // breached (rules 7.4.1d; the facedown ones are turned faceup first, 7.3.2) and is stolen when accessed (7.2.3), so
+  // Archives reads 6 with one, as with a facedown one, and a redirect to Archives is kept
+  const faceupAgenda = (s: GameState) => s.corp.archives.faceUp.push(createCardInstance(s, C.OFFWORLD));
+
+  it('Archives item 1 pin 1 (C-M3): an Archives run, a faceup agenda in Archives: 6, so the counter step (The Red Room) fires; Event Horizon still needs 7 and is kept', { timeout: T }, () => {
+    const s = atApproach('archives', st => {
+      faceupAgenda(st);
+      withCounter(st, C.RED_ROOM, 'hq', 'power');
+      installIceForTest(st, C.EVENT_HORIZON, 'archives', true);
+      st.runner.credits = 10;
+    });
+    expect(usable(s)).toEqual([C.EVENT_HORIZON, C.RED_ROOM].sort());
+    expect(stop(s)).toBe(C.RED_ROOM);
+    const eh = atApproach('archives', st => {
+      faceupAgenda(st);
+      installIceForTest(st, C.EVENT_HORIZON, 'archives', true);
+      st.runner.credits = 10;
+    });
+    expect(usable(eh)).toEqual([C.EVENT_HORIZON]);
+    expect(stop(eh)).toBe(null);
+  });
+
+  it('Archives item 1 pin 2: a Proprionegation redirect to Archives on a remote agenda run is kept while a faceup agenda sits in Archives', { timeout: T }, () => {
+    const s = atApproach('remote1', st => {
+      agendaIn(st, 'remote1');
+      faceupAgenda(st);
+      scored(st, C.PROPRIONEGATION, 1);
+    });
+    expect(usable(s)).toEqual([C.PROPRIONEGATION]);
     expect(stop(s)).toBe(null);
   });
 });

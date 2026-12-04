@@ -5,7 +5,7 @@ import { BLOCK, bypassesAhead, iceCost, iceCreditNeed } from './runs';
 import { rezCost } from '../core/engine/cardEffects';
 import { runDestination } from '../core/engine/priority';
 import { iceStop } from './iceValues';
-import { certainWin, runLoss, stealPrice } from './corp/pools';
+import { certainWin, runLoss, stakeServer, stealPrice } from './corp/pools';
 import { stealWins } from './valueModel';
 import { runnerPorts, type RezLine } from './runnerPorts';
 import { asSide } from './pricing';
@@ -79,9 +79,11 @@ export function runBypassed(state: GameState, ice: CardInstance): boolean {
  */
 function restOfRun(state: GameState, position: number): number {
   const server = state.activeRun ? state.corp.servers[state.activeRun.server] : undefined;
-  if (!server || position < 0) return gotIn(state, state.runner.credits);
+  // Past the attacked server's ice: the breach is at the server the run breaches (stakeServer, F169 review R1: Maintenance
+  // Access and Baker take the Runner elsewhere), not the attacked server's root
+  if (!server || position < 0) return gotIn(state, state.runner.credits, state.activeRun && stakeServer(state.activeRun));
   const ice = server.ice[position];
-  if (!ice) return gotIn(state, state.runner.credits);
+  if (!ice) return gotIn(state, state.runner.credits, state.activeRun && stakeServer(state.activeRun));
   if (!ice.isRezzed) {
     const pass = restOfRun(state, position - 1);
     const cost = rezCost(state, ice);
@@ -114,10 +116,10 @@ function throughIce(state: GameState, ice: CardInstance, position: number): numb
 const ended = (state: GameState): GameState => ({ ...state, activeRun: null });
 
 /**
- * The board after the Runner gets into the attacked server (`at`: the server the run breaches, U7b's line's `breachAs`) with `spare` credits for trash costs, Corp view: agendas in
+ * The board after the Runner gets into the server `at` (the server the run breaches: stakeServer, or U7b's line's `breachAs`; every caller names it) with `spare` credits for trash costs, Corp view: agendas in
  * the root stolen, the root cards it can afford trashed (cheapest first), and the central's agendas by the odds.
  */
-function gotIn(state: GameState, spare: number, at = state.activeRun?.server): number {
+function gotIn(state: GameState, spare: number, at: string | null | undefined): number {
   const server = state.activeRun && at ? state.corp.servers[at] : undefined;
   if (!server) return evaluate(ended(state), 'corp');
   const agendas = server.root.filter(c => cardDef(c).type_code === 'agenda');
@@ -267,7 +269,8 @@ function branch(B: GameState, server: string): { value: number; end: string; lin
   // The run ended as the rez or the pass resolved: the board as it stands
   if (!B.activeRun || B.activeRun.server !== server) return { value: evaluate(ended(B), 'corp'), end: 'out' };
   const l: RezLine = runnerPorts.rezLine(B);
-  if (l.refused === 'past') return { value: gotIn(B, B.runner.credits), end: 'breach' };
+  // At the server the run breaches (stakeServer, F169: its retry line); null, no breach (Burner): evaluate with the run over
+  if (l.refused === 'past') return { value: gotIn(B, B.runner.credits, stakeServer(B.activeRun)), end: 'breach' };
   if (l.refused !== undefined) return undefined;
   if (l.kept > 0) tally('kept');
   const E = l.end;
