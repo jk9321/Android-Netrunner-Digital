@@ -281,10 +281,10 @@ const rezzedOfSubtype = (state: GameState, subtype: string) =>
   Object.values(state.corp.servers).flatMap(s => s.ice).filter(ice => ice.isRezzed && (cardDef(ice).keywords ?? '').toLowerCase().split(/\s*-\s*/).includes(subtype)).length;
 /** Fewer clicks than the nested cost asks, on the Runner's own turn. */
 const clickShort = (state: GameState, sel: SubSelection) => state.activePlayer === 'runner' && state.runner.clicks < sel.facts.unless!.clicks!;
-/** The Runner's cheapest installed card, as trashedCardCost prices one (its dearest), 0 with an empty rig. */
+/** The Runner's cheapest installed card (rigCardTrashCost; trashedCardCost takes the dearest), 0 with an empty rig. */
 function cheapestRigCard(state: GameState): number {
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
-  return rig.length === 0 ? 0 : Math.min(8, ...rig.map(c => (cardDef(c).cost ?? 0) + clickRate() + 1));
+  return rig.length === 0 ? 0 : Math.min(...rig.map(rigCardTrashCost));
 }
 const threatOver = (state: GameState, sel: SubSelection) => Math.max(state.corp.score, state.runner.score) >= condOf<'threatAtLeast'>(sel).n;
 
@@ -532,11 +532,14 @@ export function tagCost(state: GameState): number {
   return tagTaken(s, home); // both priced as given (plan.tagTrashNow)
 }
 
+/** One installed Runner card trashed by a subroutine: its install cost and the time to replace it, at most 8 (read by trashedCardCost and cheapestRigCard). */
+const rigCardTrashCost = (card: CardInstance): number => Math.min(8, (cardDef(card).cost ?? 0) + clickRate() + 1);
+
 /** An installed card the Corp gets to trash: about the Runner's best, a breaker at its install cost and the time to replace it. */
 export function trashedCardCost(state: GameState): number {
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
   if (rig.length === 0) return 0;
-  return Math.min(8, Math.max(...rig.map(c => (cardDef(c).cost ?? 0) + clickRate() + 1)));
+  return Math.max(...rig.map(rigCardTrashCost));
 }
 
 export interface BreakPlan {
