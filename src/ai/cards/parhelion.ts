@@ -321,7 +321,6 @@ export const PARHELION: Record<string, CardAI> = {
   // Shipment from Vladisibirsk
   '33119': {
     synergy: { gives: { advance: 2 }, wants: { tags: 1 }, when: ['ifTagged'] },
-    setup: true,
     tagUse: SHIPMENT_USE,
   },
   // Regulatory Capture

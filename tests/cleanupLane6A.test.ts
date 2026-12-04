@@ -50,7 +50,9 @@ describe('F181: the tag setup reads card entries', () => {
     const set = ALL_CARDS.filter(c => c.side_code === 'corp' && isTagger({ instanceId: '', cardCode: c.code } as CardInstance))
       .map(c => c.code)
       .sort();
-    expect(set).toEqual(['30052', '30057', '30068', '34055', '34105', '36047']);
+    // Parhelion adds Distributed Tracing (33100, "Give the Runner 1 tag"; playable only after a steal, counted like
+    // the other conditional taggers)
+    expect(set).toEqual(['30052', '30057', '30068', '33100', '34055', '34105', '36047']);
   });
 });
 
