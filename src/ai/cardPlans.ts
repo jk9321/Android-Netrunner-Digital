@@ -4,7 +4,7 @@ import { turnKey } from '../core/engine/helpers';
 import { corpCardValue, tagsWorth } from './evaluate';
 import { damageWorth } from './effectValues';
 import { runStealthCredits, trashedCardCost } from './runs';
-import { CLICK, cardRate, pointGain } from './valueModel';
+import { CLICK, cardRate, pointGain, progress } from './valueModel';
 import { CARDS } from './cards';
 import { pricing, withPricing } from './pricing';
 
@@ -68,7 +68,7 @@ export const CARD_PLANS: Record<string, CardPlan> = {
   [MYOSHU]: {
     side: 'corp',
     hand: {
-      payoff: (state, card) => net(state, card, pointGain(state.corp.score, 2)),
+      payoff: (state, card) => net(state, card, pointGain(progress(state, 'corp'), 2)),
       ready: state => {
         const now = turnKey(state);
         const agendas = Object.values(state.corp.servers).filter(s => s.isRemote).flatMap(s => s.root).filter(c => cardDef(c).type_code === 'agenda');

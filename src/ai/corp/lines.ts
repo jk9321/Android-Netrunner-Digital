@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, cardDef, getLegalActions } from '../../core';
+import { CardInstance, GameAction, GameState, advancementRequirement, cardDef, getLegalActions } from '../../core';
 import { withIceInstalled } from '../board';
 import { dividendsOf, scoreCreditsOf } from '../cards';
 import { plan } from '../pricing';
@@ -101,7 +101,7 @@ export function scoreInTwo(state: GameState): TwoTurnLine | null {
   }
   let best: TwoTurnLine | null = null;
   for (const t of tries) {
-    const left = (cardDef(t.agenda).advancement_cost ?? 0) - t.agenda.advancementCounters;
+    const left = advancementRequirement(state, t.agenda) - t.agenda.advancementCounters;
     if (left <= 0) continue; // scorable now: the this-turn check's case
     for (let a = 0; a <= Math.min(left - 1, C - t.clicks); a++) {
       const r = left - a;
@@ -136,7 +136,7 @@ export function lineHolds(state: GameState, agendaId: string): boolean {
   const server = installedAgendas(state).find(a => a.card.instanceId === agendaId);
   if (!server) return false;
   const card = server.card;
-  const r = (cardDef(card).advancement_cost ?? 0) - card.advancementCounters;
+  const r = advancementRequirement(state, card) - card.advancementCounters;
   const N = nextClicks(state);
   if (r <= 0) return true;
   if (r > N) return false;
@@ -164,7 +164,7 @@ export function finishTurnStep(state: GameState, held: HeldLine): GameAction | '
   const at = installedAgendas(state).find(a => a.card.instanceId === held.line.agendaId);
   // Scored already (plan.scoreNow, which the Corp consults first, may finish it)
   if (!at) return state.corp.scoreArea.some(c => c.instanceId === held.line.agendaId) ? 'done' : 'drop';
-  const left = (cardDef(at.card).advancement_cost ?? 0) - at.card.advancementCounters;
+  const left = advancementRequirement(state, at.card) - at.card.advancementCounters;
   // A Dividends agenda at its requirement: over-advancing it is the Corp's choice (excess counters become agenda counters)
   if (left <= 0 && dividendsOf(at.card.cardCode) > 0) return 'done';
   if (left <= 0) return legalShape(state, { type: 'SCORE_AGENDA', cardInstanceId: at.card.instanceId }) ?? 'drop';

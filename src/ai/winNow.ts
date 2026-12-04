@@ -1,10 +1,10 @@
-import { CardInstance, GameAction, GameState, activePrompt, cardDef, executeAction, findCardAnywhere, getLegalActions, isLegalAction } from '../core';
+import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, executeAction, findCardAnywhere, getLegalActions, isLegalAction } from '../core';
 import { TurnFlag, turnFlag } from '../core/engine/cardEffects';
-import { certainHandCards } from '../core/engine/helpers';
+import { certainHandCards, pointsToWin } from '../core/engine/helpers';
 import { plan } from './pricing';
 import { tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
-import { clicksGivenOf, dividendsOf, placesCountersOf } from './cards';
+import { CARDS, clicksGivenOf, dividendsOf, placesCountersOf } from './cards';
 import { ownTurnDamage } from './effectValues';
 import { stealWins } from './valueModel';
 import { serverHold } from './corp/hold';
@@ -101,11 +101,17 @@ function usableSources(state: GameState): CardInstance[] {
  * place counters (an operation or ability in HQ, an installed non-ice card) adds what one use places beyond the click
  * it costs; an agenda in HQ takes a click to install. The cheapest set of agendas worth the points still needed must
  * fit (rule 1.17.3a: scored at its advancement requirement).
+ *
+ * F201/F202 (red team 2026-12-04 #1, #2): the target is the Corp's winning score (pointsToWin, rules 1.17.2), and an agenda
+ * whose score now would also lower it (the identity's scoreProgress fact: Issuaq Adaptics' counter) counts that progress
+ * too. Each requirement is read on a board with the inputs the Corp's turn can raise at their most (the Runner's tags and
+ * core damage, the Corp's bad publicity: Freedom of Information, Ontological Dependence, Regulatory Capture), as
+ * canStillKill reads its facts, since a requirement is the one when the agenda is scored (2.4) and can drop later in the turn.
  */
 function canStillWin(state: GameState, need?: number): boolean {
   if (winNowBound.uncut) return true;
   const corp = state.corp;
-  const target = need ?? 7 - corp.score;
+  const target = need ?? pointsToWin(state, 'corp') - corp.score;
   if (target <= 0) return true;
   // A prompt of the Corp's own open (Seamless Launch's target): the card resolving has left HQ and what it places is
   // not on the board yet, so neither side of the count sees it. Not cut there: the bound stays an upper bound (stage 0b,
@@ -123,13 +129,18 @@ function canStillWin(state: GameState, need?: number): boolean {
     own.set(card.instanceId, gives);
   }
   const hq = new Set(corp.hq.map(c => c.instanceId));
+  const atMost: GameState = {
+    ...state,
+    corp: { ...corp, badPublicity: Infinity },
+    runner: { ...state.runner, tags: Infinity, coreDamage: Infinity },
+  };
   // An agenda scored can't also be spent as a source (Slash and Burn Agriculture trashes itself): its own share comes off
   const agendas = [...corp.hq, ...installed]
     .filter(c => cardDef(c).type_code === 'agenda')
     .map(c => ({
       card: c,
-      points: cardDef(c).agenda_points ?? 0,
-      cost: Math.max(0, (cardDef(c).advancement_cost ?? 0) - (c.advancementCounters ?? 0)) + (hq.has(c.instanceId) ? 1 : 0) + (own.get(c.instanceId) ?? 0),
+      points: (cardDef(c).agenda_points ?? 0) + (need === undefined && !hq.has(c.instanceId) ? scoreProgress(state, c) : 0),
+      cost: Math.max(0, advancementRequirement(atMost, c) - (c.advancementCounters ?? 0)) + (hq.has(c.instanceId) ? 1 : 0) + (own.get(c.instanceId) ?? 0),
     }));
   // Smallest total cost reaching the points needed (a handful of agendas: every subset); and the most points a set
   // that fits can score (the kill side's Neurospike)
@@ -189,6 +200,13 @@ function canStillKill(state: GameState, sources: CardInstance[], agendas: { card
   return damage > state.runner.grip.length;
 }
 
+/** F201/F202: a root agenda's part of the search key: its requirement left and its scoreProgress (red team #6). */
+const agendaKey = (state: GameState, card: CardInstance): string =>
+  cardDef(card).type_code === 'agenda' ? `:r${advancementRequirement(state, card) - (card.advancementCounters ?? 0)}:e${scoreProgress(state, card)}` : '';
+
+/** F201: the progress a score of the installed `agenda` now adds beyond its points (the Corp identity's scoreProgress fact). */
+const scoreProgress = (state: GameState, agenda: CardInstance): number => CARDS[state.corp.identity.cardCode]?.scoreProgress?.(state, agenda) ?? 0;
+
 /** Whether a usable card's count reads remotes with a root and ice (the placesCounters fact; row 26). */
 const countsIced = (state: GameState): boolean => usableSources(state).some(c => !!placesCountersOf(c.cardCode));
 
@@ -232,7 +250,7 @@ export function steps(state: GameState): GameAction[] {
       case 'INSTALL_CARD': {
         // The agenda nearest its requirement first
         const card = findCardAnywhere(state, id);
-        return 2 + (card ? (cardDef(card).advancement_cost ?? 0) / 100 : 0);
+        return 2 + (card ? advancementRequirement(state, card) / 100 : 0);
       }
       case 'USE_ABILITY':
         return inHq.has(id) ? 3 : 5;
@@ -259,19 +277,22 @@ export function steps(state: GameState): GameAction[] {
 /**
  * A position as the search tells them apart. `runner`: the win search also tells the Runner's grip and tags apart, so a
  * line that dealt damage or gave a tag is not cut as seen when a line without it reached the same Corp board first
- * (Phật Gioan Baotixita's counters removed or not, which the key does not hold; row 24).
+ * (Phật Gioan Baotixita's counters removed or not, which the key does not hold; row 24). F201/F202 (red team #6): the
+ * Corp's winning score (pointsToWin: Issuaq's counters), and for each root agenda its requirement left (the requirement now
+ * less its counters: tags, core damage and bad publicity as they bear on it) and whether its score now earns progress
+ * (scoreProgress), so an advanced agenda and one placed on by an effect are not the same position. Exported for tests.
  */
-function key(state: GameState, runner = false): string {
+export function key(state: GameState, runner = false): string {
   const corp = state.corp;
   // While steps() can install into an empty iced remote (row 26), a card in an iced root is told apart from the same card
   // in a new remote; otherwise not
   const iced = countsIced(state);
   const roots = Object.values(corp.servers)
-    .flatMap(s => s.root.map(c => `${c.cardCode}:${c.advancementCounters ?? 0}${iced && s.ice.length ? ':iced' : ''}`))
+    .flatMap(s => s.root.map(c => `${c.cardCode}:${c.advancementCounters ?? 0}${agendaKey(state, c)}${iced && s.ice.length ? ':iced' : ''}`))
     .sort()
     .join(',');
   const prompt = activePrompt(state);
-  return `${corp.clicks}|${corp.credits}|${corp.score}|${corp.hq
+  return `${corp.clicks}|${corp.credits}|${corp.score}/${pointsToWin(state, 'corp')}|${corp.hq
     .map(c => c.cardCode)
     .sort()
     .join(',')}|${roots}|${prompt ? prompt.id : ''}${runner ? `|${state.runner.grip.length}|${state.runner.tags}` : ''}`;
@@ -301,7 +322,7 @@ export function winNowAction(state: GameState): GameAction | null {
   const seen = new Set<string>();
   let nodes = 0;
   const search = (s: GameState, depth: number): boolean => {
-    if (s.winner === 'corp') return s.corp.score >= 7 || blind(s);
+    if (s.winner === 'corp') return s.corp.score >= pointsToWin(s, 'corp') || blind(s);
     if (s.winner || s.activePlayer !== 'corp' || s.activeRun || depth >= WIN_NOW.depth || nodes >= WIN_NOW.nodes) return false;
     if (!canStillWin(s)) return false;
     const k = key(s, true);

@@ -312,6 +312,11 @@ export interface CardAI {
   /** What the Corp does with this card against a Runner holding tags (TagUse; F119). Every Corp card that uses, needs or
    * spends the Runner's tags has one; the tag clock (evaluate.ts tagLoss) reads only this, never the ifTagged flag. */
   tagUse?: TagUse;
+  /** A Corp identity that lowers its win target as it scores (F201; Issuaq Adaptics: a power counter, 1 point less to win, on
+   * a score of an agenda not installed or advanced this turn): the progress a score of the installed `agenda` now adds beyond
+   * its points. A fact, never a price (progress, valueModel.ts, prices the counters). Read by winNow.ts's win bound and its
+   * search key. */
+  scoreProgress?: (state: GameState, agenda: CardInstance) => number;
   /** A Corp card that can stop a run at its approach (StopperFacts): its cost and effect, read by corp/rez.ts runStopper. */
   stopper?: StopperFacts;
 }
