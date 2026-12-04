@@ -587,7 +587,7 @@ const FlippingCard: React.FC<CardViewProps> = props => {
           transition={{ duration: 0.5, times: [0, 0.2, 1], ease: 'easeOut' }}
         />
       )}
-      {lastActed && lastActedText && (
+      {lastActed && lastActedText && lastActed.label !== 'Advanced' && (
         <div
           key={lastActed.seq}
           data-testid={`last-acted-${props.card.instanceId}`}

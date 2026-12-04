@@ -65,6 +65,20 @@ export function CreditIcon({ className = DEFAULT_CLASS, title = 'credit' }: { cl
   );
 }
 
+/** Official 5-credit cluster (NSG_5_CREDITS.svg 2-1-2 layout composed of unmodified NSG_CREDIT paths). */
+export function FiveCreditsIcon({ className = DEFAULT_CLASS, title = '5 credits' }: { className?: string; title?: string }) {
+  return (
+    <svg viewBox="24 22 102 106" fill="currentColor" fillRule="nonzero" className={className} role="img" aria-label={title}>
+      <title>{title}</title>
+      <g transform="translate(20, 27.5) scale(0.00135)"><path d={CREDIT_PATH} /></g>
+      <g transform="translate(20, 77.5) scale(0.00135)"><path d={CREDIT_PATH} /></g>
+      <g transform="translate(45.5, 45.5) scale(0.00181)"><path d={CREDIT_PATH} /></g>
+      <g transform="translate(85, 27.5) scale(0.00135)"><path d={CREDIT_PATH} /></g>
+      <g transform="translate(85, 77.5) scale(0.00135)"><path d={CREDIT_PATH} /></g>
+    </svg>
+  );
+}
+
 export function RecurringCreditIcon({ className = DEFAULT_CLASS, title = 'recurring credit' }: { className?: string; title?: string }) {
   return (
     <svg viewBox={RECURRING_CREDIT_VIEWBOX} fill="currentColor" fillRule="nonzero" className={className} role="img" aria-label={title}>

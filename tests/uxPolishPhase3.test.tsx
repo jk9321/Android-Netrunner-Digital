@@ -9,12 +9,17 @@ import {
   clearTableFx,
   detectTableFx,
   emitTableFx,
+  useBadPubPulse,
   useBreakerBoosted,
   useCardFlights,
+  useClickPulse,
+  useCreditPulse,
+  useCreditStreams,
   useDamageBolts,
   useDeckShuffle,
   useIceBroken,
   useLastActed,
+  useMulliganFx,
   useRemoteCollapses,
   useRunConduitState,
   useRunEnded,
@@ -22,9 +27,20 @@ import {
   useRunRedirect,
   useStatCallout,
   useSubroutineToasts,
+  useTagBeams,
+  useTagFx,
+  useTokenHops,
+  useVirusPurge,
 } from '../src/ui/tableFx';
 import { detectOpponentPlayedCard } from '../src/ui/controllerShared';
-import { StatCalloutTag, SubroutineToastStack, buildCircuitConduitPath } from '../src/ui/components/TableFxOverlay';
+import {
+  StatCalloutTag,
+  SubroutineToastStack,
+  buildCircuitConduitPath,
+  decomposeCreditTokens,
+} from '../src/ui/components/TableFxOverlay';
+import { FiveCreditsIcon } from '../src/ui/components/CreditIcon';
+import { SideStrip } from '../src/ui/components/SideStrip';
 import { ScoreBoard } from '../src/ui/components/ScoreBoard';
 import { ServerColumn } from '../src/ui/components/ServerColumn';
 import { PhaseTracker } from '../src/ui/components/PhaseTracker';
@@ -537,7 +553,9 @@ describe('UX Polish Phase 3B — Circuit Conduit Jack-In, Run End, Break Slash, 
       from: 'server:hq',
       to: 'pile-archives',
       cardCode: PALISADE,
+      title: 'Palisade',
       badge: 'Trashed',
+      staged: true,
     });
 
     // 3. Runner draw + install + Grip damage discard -> draw, install, and trash flights
@@ -775,5 +793,177 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
         badge: 'RFG',
       }),
     );
+  });
+});
+
+describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Advancement Hop, Virus Purge, Clicks & Mulligan', () => {
+  it('decomposes credit gains into official 5-credit clusters and 1-credit coins and renders FiveCreditsIcon', () => {
+    expect(decomposeCreditTokens(9)).toEqual([
+      { value: 5, five: true },
+      { value: 1, five: false },
+      { value: 1, five: false },
+      { value: 1, five: false },
+      { value: 1, five: false },
+    ]);
+    expect(decomposeCreditTokens(12)).toEqual([
+      { value: 5, five: true },
+      { value: 5, five: true },
+      { value: 1, five: false },
+      { value: 1, five: false },
+    ]);
+    expect(decomposeCreditTokens(3)).toEqual([
+      { value: 1, five: false },
+      { value: 1, five: false },
+      { value: 1, five: false },
+    ]);
+
+    const iconHtml = renderToStaticMarkup(<FiveCreditsIcon />);
+    expect(iconHtml).toContain('aria-label="5 credits"');
+    expect(iconHtml.match(/<path /g)?.length).toBe(5);
+  });
+
+  it('emits gain-only credit streams (never on spend), amber Tag laser + lock/clear FX, Bad Pub & Advancement hops, and omits overlapping Advanced pill', () => {
+    // 1. Gain credits emits creditStream; spending emits NO creditStream
+    const s0 = newGame();
+    s0.turnNumber = 2;
+    s0.activePlayer = 'corp';
+    const sGain = cloneState(s0);
+    sGain.corp.credits += 9;
+    sGain.corp.archives.faceUp.push(createCardInstance(sGain, HEDGE_FUND));
+    const gainFx = emitTableFx(s0, sGain, 'corp');
+    expect(gainFx.creditStreams).toEqual([
+      expect.objectContaining({ side: 'corp', from: 'centerline', to: 'corp-credits', amount: 9 }),
+    ]);
+    expect(renderHookValue(() => useCreditStreams())).toHaveLength(1);
+    expect(renderHookValue(() => useCreditPulse('corp'))).toBeGreaterThan(0);
+
+    clearTableFx();
+    const sSpend = cloneState(s0);
+    sSpend.corp.credits -= 4;
+    const spendFx = detectTableFx(s0, sSpend, 'corp');
+    expect(spendFx.creditStreams).toHaveLength(0);
+
+    // 2. Tag added -> amber target-lock laser + lock ring in SideStrip; Tag removed -> cyan clear jam
+    clearTableFx();
+    const sTag = cloneState(s0);
+    sTag.runner.tags = 1;
+    const tagFx = emitTableFx(s0, sTag, 'corp');
+    expect(tagFx.tagBeam).toMatchObject({ to: 'runner-tags', amount: 1 });
+    expect(renderHookValue(() => useTagBeams())).toHaveLength(1);
+    expect(renderHookValue(() => useTagFx())).toMatchObject({ kind: 'lock' });
+    const runnerStripLock = renderToStaticMarkup(
+      <SideStrip side="runner" state={sTag} viewer="runner" onInspect={() => {}} onOpenZone={() => {}} />,
+    );
+    expect(runnerStripLock).toContain('data-testid="tag-lock-ring"');
+
+    const sTagClr = cloneState(sTag);
+    sTagClr.runner.tags = 0;
+    emitTableFx(sTag, sTagClr, 'runner');
+    expect(renderHookValue(() => useTagFx())).toMatchObject({ kind: 'clear' });
+    const runnerStripClr = renderToStaticMarkup(
+      <SideStrip side="runner" state={sTagClr} viewer="runner" onInspect={() => {}} onOpenZone={() => {}} />,
+    );
+    expect(runnerStripClr).toContain('data-testid="tag-clear-jam"');
+
+    // 3. Bad Publicity added -> badpub token hop + badpub ring on Corp SideStrip
+    clearTableFx();
+    const sBp = cloneState(s0);
+    sBp.corp.badPublicity = 1;
+    const bpFx = emitTableFx(s0, sBp, 'corp');
+    expect(bpFx.tokenHops).toContainEqual(expect.objectContaining({ kind: 'badpub', to: 'corp-bad-publicity' }));
+    expect(renderHookValue(() => useTokenHops())).toHaveLength(1);
+    expect(renderHookValue(() => useBadPubPulse())).toBeGreaterThan(0);
+    const corpStripBp = renderToStaticMarkup(
+      <SideStrip side="corp" state={sBp} viewer="runner" onInspect={() => {}} onOpenZone={() => {}} />,
+    );
+    expect(corpStripBp).toContain('fx-badpub-ring');
+
+    // 4. Advancing a card emits Advancement token hop AND CardView omits overlapping "Advanced" text badge
+    clearTableFx();
+    const sAdvPrev = newGame();
+    sAdvPrev.turnNumber = 2;
+    const ice = createCardInstance(sAdvPrev, PALISADE);
+    sAdvPrev.corp.servers.hq.ice.push(ice);
+    const sAdvNext = cloneState(sAdvPrev);
+    sAdvNext.corp.servers.hq.ice[0].advancementCounters = 1;
+    const advFx = emitTableFx(sAdvPrev, sAdvNext, 'corp');
+    expect(advFx.tokenHops).toContainEqual(
+      expect.objectContaining({
+        kind: 'advance',
+        from: 'corp-clicks-pill',
+        to: `card:${ice.instanceId}`,
+        fallbackTo: 'server:hq',
+      }),
+    );
+    const srvHtml = renderAs(sAdvNext, 'runner', seat => (
+      <TabletopHoverContext.Provider value={true}>
+        <GameStateContext.Provider value={seat.state}>
+          <ServerColumn server={seat.state.corp.servers.hq} activePlayer="corp" perspective="runner" />
+        </GameStateContext.Provider>
+      </TabletopHoverContext.Provider>
+    ));
+    expect(srvHtml).not.toContain(`data-testid="last-acted-${ice.instanceId}"`);
+  });
+
+  it('detects Virus Purge sweep in RigView, Bonus Click halo in SideStrip, and Turn 0 Mulligan sweep', () => {
+    // 1. Corp 3-click Virus Purge wipes virus counters -> RigView renders cyan sweep
+    const s0 = newGame();
+    s0.turnNumber = 2;
+    s0.activePlayer = 'corp';
+    s0.corp.clicks = 3;
+    const leech = createCardInstance(s0, '30006');
+    leech.tokens = { virus: 3 };
+    s0.runner.rig.programs.push(leech);
+    const sPurged = cloneState(s0);
+    sPurged.corp.clicks = 0;
+    sPurged.runner.rig.programs[0].tokens = { virus: 0 };
+    const purgeFx = emitTableFx(s0, sPurged, 'corp');
+    expect(purgeFx.virusPurged).toBe(true);
+    expect(renderHookValue(() => useVirusPurge())).not.toBeNull();
+    const rigHtml = renderToStaticMarkup(
+      <GameStateContext.Provider value={sPurged}>
+        <RigView rig={sPurged.runner.rig} />
+      </GameStateContext.Provider>,
+    );
+    expect(rigHtml).toContain('data-testid="virus-purge-sweep"');
+    expect(rigHtml).toContain('fx-purge-sweep');
+
+    // 2. Bonus clicks gained mid-turn -> SideStrip renders fx-click-halo + click callout
+    clearTableFx();
+    const sClkPrev = newGame();
+    sClkPrev.turnNumber = 2;
+    sClkPrev.activePlayer = 'corp';
+    sClkPrev.corp.clicks = 2;
+    const sClkNext = cloneState(sClkPrev);
+    sClkNext.corp.clicks = 4;
+    emitTableFx(sClkPrev, sClkNext, null);
+    expect(renderHookValue(() => useClickPulse('corp'))).toBeGreaterThan(0);
+    const clkStrip = renderToStaticMarkup(
+      <SideStrip side="corp" state={sClkNext} viewer="corp" onInspect={() => {}} onOpenZone={() => {}} />,
+    );
+    expect(clkStrip).toContain('fx-click-halo');
+    expect(clkStrip).toContain('data-testid="stat-callout-corp-clicks"');
+
+    // 3. Turn 0 Mulligan (only when hand changes — never on Keep)
+    clearTableFx();
+    const sMulPrev = newGame();
+    sMulPrev.turnNumber = 0;
+    const mulPrompt = { id: 'p-mul-1', kind: 'mulligan' as const, side: 'runner' as const, message: 'Keep or mulligan?' };
+    sMulPrev.pendingPrompts = [mulPrompt];
+    // Keep: identical hand -> no mulligan FX
+    const sKept = cloneState(sMulPrev);
+    sKept.pendingPrompts = [];
+    expect(detectTableFx(sMulPrev, sKept, null).mulligan).toBeNull();
+
+    // Actual mulligan: 5 fresh cards -> mulligan FX fires
+    const sMulled = cloneState(sMulPrev);
+    sMulled.pendingPrompts = [];
+    const oldHand = sMulled.runner.grip.splice(0);
+    sMulled.runner.stack.push(...oldHand);
+    sMulled.runner.grip = sMulled.runner.stack.splice(0, 5);
+    const mulFx = emitTableFx(sMulPrev, sMulled, null);
+    expect(mulFx.mulligan).toMatchObject({ side: 'runner' });
+    expect(mulFx.mulligan?.newHandCardIds).toHaveLength(5);
+    expect(renderHookValue(() => useMulliganFx())).toMatchObject({ side: 'runner' });
   });
 });

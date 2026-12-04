@@ -3,7 +3,16 @@ import { type CardInstance, type RunState, type SideCode, getCardDefinition } fr
 import { getCardBackUrl, getCardImageUrl } from '../../data/cards';
 import { shouldReduceMotion } from '../animations';
 import { CardArtImage } from './CardArtImage';
-import { AgendaDiamondIcon, Credits, SubroutineIcon, renderSymbols } from './CreditIcon';
+import {
+  AgendaDiamondIcon,
+  BadPublicityIcon,
+  ClickIcon,
+  CreditIcon,
+  Credits,
+  FiveCreditsIcon,
+  SubroutineIcon,
+  renderSymbols,
+} from './CreditIcon';
 import {
   type CardFlightAnchor,
   type CardFlightEvent,
@@ -11,13 +20,19 @@ import {
   type RemoteCollapseEvent,
   type StatCalloutSlot,
   type StatCalloutTone,
+  type TagBeamEvent,
+  type TokenHopEvent,
   useCardFlights,
+  useCreditStreams,
   useDamageBolts,
+  useMulliganFx,
   useRemoteCollapses,
   useRunConduitState,
   useRunRedirect,
   useStatCallout,
   useSubroutineToasts,
+  useTagBeams,
+  useTokenHops,
 } from '../tableFx';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -29,6 +44,7 @@ const RUNNER_TONE: Record<StatCalloutTone, string> = {
   badpub: 'border-l-amber-400 text-amber-200',
   'credit-up': 'border-l-emerald-400 text-emerald-200',
   'credit-down': 'border-l-amber-300/80 text-amber-200/90',
+  click: 'border-l-cyan-400 text-cyan-200',
   draw: 'border-l-cyan-400 text-cyan-200',
   score: 'border-l-amber-400 text-amber-200',
 };
@@ -40,9 +56,28 @@ const CORP_TONE: Record<StatCalloutTone, { frame: string; dot: string }> = {
   badpub: { frame: 'border-amber-400/55 text-amber-200', dot: 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.8)]' },
   'credit-up': { frame: 'border-emerald-400/45 text-emerald-200', dot: 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]' },
   'credit-down': { frame: 'border-sky-300/35 text-slate-200', dot: 'bg-amber-300 shadow-[0_0_5px_rgba(252,211,77,0.7)]' },
+  click: { frame: 'border-cyan-400/55 text-cyan-200', dot: 'bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.85)]' },
   draw: { frame: 'border-sky-400/50 text-sky-200', dot: 'bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.8)]' },
   score: { frame: 'border-amber-400/60 text-amber-200', dot: 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.85)]' },
 };
+
+/** Breaks a credit gain into physical-tabletop denominations (official 5-credit clusters + 1-credit coins, capped cleanly). */
+export function decomposeCreditTokens(amount: number): { value: number; five: boolean }[] {
+  const safe = Math.max(1, Math.round(amount));
+  const fives = Math.min(3, Math.floor(safe / 5));
+  const rem = safe - fives * 5;
+  const ones = Math.min(4, rem);
+  const out: { value: number; five: boolean }[] = [];
+  for (let i = 0; i < fives; i++) out.push({ value: 5, five: true });
+  let left = rem;
+  for (let i = 0; i < ones; i++) {
+    const v = i === ones - 1 ? left : Math.max(1, Math.floor(left / (ones - i)));
+    left -= v;
+    out.push({ value: v, five: false });
+  }
+  if (out.length === 0) out.push({ value: safe, five: false });
+  return out;
+}
 
 /**
  * Board-matched Slim HUD Tag anchored to a stat pill, hand badge, or scoreboard slot.
@@ -60,7 +95,17 @@ export const StatCalloutTag: React.FC<{
 
   const isCorp = boardSide === 'corp';
   const isCredit = callout.tone === 'credit-up' || callout.tone === 'credit-down';
-  const content = isCredit ? <Credits amount={callout.label} /> : <span>{callout.label}</span>;
+  const isClick = callout.tone === 'click';
+  const content = isCredit ? (
+    <Credits amount={callout.label} />
+  ) : isClick ? (
+    <span className="inline-flex items-center gap-0.5">
+      <span>{callout.label}</span>
+      <ClickIcon className="inline-block w-[1.05em] h-[1.05em]" />
+    </span>
+  ) : (
+    <span>{callout.label}</span>
+  );
   const posClass =
     position === 'inline'
       ? 'inline-callout inline-flex items-center'
@@ -259,6 +304,49 @@ interface MeasuredDamageBolt {
   y2: number;
 }
 
+interface MeasuredTagBeam {
+  beam: TagBeamEvent;
+  d: string;
+  x2: number;
+  y2: number;
+}
+
+interface MeasuredCreditCoin {
+  key: string;
+  five: boolean;
+  size: number;
+  fx: number;
+  fy: number;
+  mx: number;
+  my: number;
+  tx: number;
+  ty: number;
+  delayMs: number;
+}
+
+interface MeasuredTokenHop {
+  hop: TokenHopEvent;
+  fx: number;
+  fy: number;
+  mx: number;
+  my: number;
+  tx: number;
+  ty: number;
+}
+
+interface MeasuredMulliganCard {
+  key: string;
+  side: SideCode;
+  w: number;
+  h: number;
+  fx: number;
+  fy: number;
+  tx: number;
+  ty: number;
+  rot: number;
+  delayMs: number;
+}
+
 interface MeasuredCollapse {
   collapse: RemoteCollapseEvent;
   rect: RelativeRect;
@@ -369,10 +457,12 @@ interface MeasuredFlight {
 
 /**
  * Full-tabletop FX layer spanning both Corp and Runner boards inside `<main>`:
- * 1. Persistent Spliced Circuit Conduit (Runner Identity -> Centerline -> Entry Server + lateral Backdoor Jump Arc on redirects)
- * 2. Damage Bolts (Source -> Runner Grip)
- * 3. Collapsing Remote Server dissolves (from cached server rects)
- * 4. Viewer-safe Card Flights (Seamless Draw/Install, Trash/Mill/Recursion/RFG, Large Clickable Op/Event Spotlight, and Scored/Stolen Agenda -> ScoreBoard)
+ * 1. Persistent Spliced Circuit Conduit (Runner Identity -> Entry Server + lateral Backdoor Jump Arc on redirects)
+ * 2. Damage Bolts (Source -> Runner Grip) & Amber Tag Target-Lock Lasers (Source -> Runner Tags)
+ * 3. Gain-Only Official NSG Credit Streams (5-credit clusters + 1-credit coins -> Credit pool)
+ * 4. Floating Bad Publicity newspaper & Advancement token hops
+ * 5. Collapsing Remote Server dissolves (from cached server rects) & Turn 0 Mulligan Sweep
+ * 6. Viewer-safe Card Flights (Seamless Draw/Install, Unified Staged Trash, Direct Trash/Mill/Recursion/RFG, Large Clickable Op/Event Spotlight, Agenda -> ScoreBoard)
  */
 export const TabletopFxStage: React.FC<{
   containerRef: React.RefObject<HTMLElement | null>;
@@ -382,6 +472,10 @@ export const TabletopFxStage: React.FC<{
   const conduitState = useRunConduitState();
   const flights = useCardFlights();
   const damageBolts = useDamageBolts();
+  const creditStreams = useCreditStreams();
+  const tagBeams = useTagBeams();
+  const tokenHops = useTokenHops();
+  const mulliganFx = useMulliganFx();
   const remoteCollapses = useRemoteCollapses();
 
   const cachedServersRef = useRef<Map<string, RelativeRect>>(new Map());
@@ -389,6 +483,10 @@ export const TabletopFxStage: React.FC<{
   const [conduit, setConduit] = useState<PersistentConduitGeometry | null>(null);
   const [measuredFlights, setMeasuredFlights] = useState<MeasuredFlight[]>([]);
   const [measuredBolts, setMeasuredBolts] = useState<MeasuredDamageBolt[]>([]);
+  const [measuredTagBeams, setMeasuredTagBeams] = useState<MeasuredTagBeam[]>([]);
+  const [measuredCoins, setMeasuredCoins] = useState<MeasuredCreditCoin[]>([]);
+  const [measuredHops, setMeasuredHops] = useState<MeasuredTokenHop[]>([]);
+  const [measuredMulligan, setMeasuredMulligan] = useState<MeasuredMulliganCard[]>([]);
   const [measuredCollapses, setMeasuredCollapses] = useState<MeasuredCollapse[]>([]);
 
   // Cache live server rects every commit so collapsing Remotes still supply origin coordinates
@@ -432,7 +530,7 @@ export const TabletopFxStage: React.FC<{
     };
   }, [hasConduit, containerRef]);
 
-  // Measure Persistent Spliced Circuit Conduit (direct run or backdoor redirect)
+  // Measure Persistent Spliced Circuit Conduit
   useIsoLayoutEffect(() => {
     if (shouldReduceMotion()) {
       setConduit(null);
@@ -541,21 +639,22 @@ export const TabletopFxStage: React.FC<{
 
       const isPlay = flight.kind === 'play';
       const isScore = flight.kind === 'score';
+      const isStagedTrash = flight.kind === 'trash' && Boolean(flight.staged);
       const isSlotMatched =
         (flight.kind === 'draw' && flight.to.startsWith('hand-card:')) ||
         (flight.kind === 'install' && flight.to.startsWith('card:'));
 
       const w = isPlay
         ? 136
-        : isScore
-          ? 128
+        : isScore || isStagedTrash
+          ? 126
           : isSlotMatched
             ? Math.max(46, Math.min(140, Math.round(t.width)))
             : 52;
       const h = isPlay
         ? 190
-        : isScore
-          ? 178
+        : isScore || isStagedTrash
+          ? 176
           : isSlotMatched
             ? Math.max(64, Math.min(196, Math.round(t.height)))
             : 72;
@@ -564,8 +663,8 @@ export const TabletopFxStage: React.FC<{
       const fy = f.top + f.height * 0.5 - h * 0.5;
       const tx = isSlotMatched ? t.left + (t.width - w) * 0.5 : t.left + t.width * 0.5 - w * 0.5;
       const ty = isSlotMatched ? t.top + (t.height - h) * 0.5 : t.top + t.height * 0.5 - h * 0.5;
-      const mx = isPlay || isScore ? box.width * 0.5 - w * 0.5 : (fx + tx) * 0.5;
-      const my = isPlay || isScore ? centerY - h * 0.5 : Math.min(fy, ty) - 18;
+      const mx = isPlay || isScore || isStagedTrash ? box.width * 0.5 - w * 0.5 : (fx + tx) * 0.5;
+      const my = isPlay || isScore || isStagedTrash ? centerY - h * 0.5 : Math.min(fy, ty) - 18;
 
       nextMeasured.push({
         flight,
@@ -577,13 +676,13 @@ export const TabletopFxStage: React.FC<{
         my,
         tx,
         ty,
-        rot: tx < fx ? -10 : 10,
+        rot: tx < fx ? -12 : 12,
       });
     }
     setMeasuredFlights(nextMeasured);
   }, [flights, containerRef]);
 
-  // Measure Damage Bolts (Source -> Runner Grip)
+  // Measure Damage Bolts
   useIsoLayoutEffect(() => {
     if (damageBolts.length === 0 || shouldReduceMotion()) {
       setMeasuredBolts([]);
@@ -614,6 +713,204 @@ export const TabletopFxStage: React.FC<{
     setMeasuredBolts(next);
   }, [damageBolts, containerRef]);
 
+  // Measure Amber Tag Target-Lock Lasers
+  useIsoLayoutEffect(() => {
+    if (tagBeams.length === 0 || shouldReduceMotion()) {
+      setMeasuredTagBeams([]);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setMeasuredTagBeams([]);
+      return;
+    }
+    const next: MeasuredTagBeam[] = [];
+    for (const beam of tagBeams) {
+      const f =
+        measureAnchorRect(container, box, beam.from, cachedServersRef.current) ??
+        (beam.fallbackFrom ? measureAnchorRect(container, box, beam.fallbackFrom, cachedServersRef.current) : null);
+      const t = measureAnchorRect(container, box, beam.to, cachedServersRef.current);
+      if (!f || !t) continue;
+      const x1 = f.left + f.width * 0.5;
+      const y1 = f.top + f.height * 0.5;
+      const x2 = t.left + t.width * 0.5;
+      const y2 = t.top + t.height * 0.5;
+      const cx = (x1 + x2) * 0.5 + (x1 < x2 ? -24 : 24);
+      const cy = (y1 + y2) * 0.5;
+      next.push({ beam, d: `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`, x2, y2 });
+    }
+    setMeasuredTagBeams(next);
+  }, [tagBeams, containerRef]);
+
+  // Measure Gain-Only Credit Streams (5-credit cluster + 1-credit coins)
+  useIsoLayoutEffect(() => {
+    if (creditStreams.length === 0 || shouldReduceMotion()) {
+      setMeasuredCoins([]);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setMeasuredCoins([]);
+      return;
+    }
+    const coins: MeasuredCreditCoin[] = [];
+    for (const stream of creditStreams) {
+      const f =
+        measureAnchorRect(container, box, stream.from, cachedServersRef.current) ??
+        (stream.fallbackFrom ? measureAnchorRect(container, box, stream.fallbackFrom, cachedServersRef.current) : null);
+      const t = measureAnchorRect(container, box, stream.to, cachedServersRef.current);
+      if (!f || !t) continue;
+      const fcx = f.left + f.width * 0.5;
+      const fcy = f.top + f.height * 0.5;
+      const tcx = t.left + t.width * 0.5;
+      const tcy = t.top + t.height * 0.5;
+      const tokens = decomposeCreditTokens(stream.amount);
+      tokens.forEach((tok, i) => {
+        const size = tok.five ? 28 : 20;
+        const half = size * 0.5;
+        const spreadX = (i - (tokens.length - 1) * 0.5) * 20;
+        const spreadY = i % 2 === 0 ? -18 : 14;
+        coins.push({
+          key: `${stream.id}-${i}`,
+          five: tok.five,
+          size,
+          fx: fcx - half,
+          fy: fcy - half,
+          mx: (fcx + tcx) * 0.5 + spreadX - half,
+          my: (fcy + tcy) * 0.5 + spreadY - half,
+          tx: tcx - half,
+          ty: tcy - half,
+          delayMs: i * 65,
+        });
+      });
+    }
+    setMeasuredCoins(coins);
+  }, [creditStreams, containerRef]);
+
+  // Measure Floating Token Hops (Bad Publicity newspaper & Advancement token)
+  useIsoLayoutEffect(() => {
+    if (tokenHops.length === 0 || shouldReduceMotion()) {
+      setMeasuredHops([]);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setMeasuredHops([]);
+      return;
+    }
+    const next: MeasuredTokenHop[] = [];
+    for (const hop of tokenHops) {
+      const f =
+        measureAnchorRect(container, box, hop.from, cachedServersRef.current) ??
+        (hop.fallbackFrom ? measureAnchorRect(container, box, hop.fallbackFrom, cachedServersRef.current) : null);
+      const t =
+        measureAnchorRect(container, box, hop.to, cachedServersRef.current) ??
+        (hop.fallbackTo ? measureAnchorRect(container, box, hop.fallbackTo, cachedServersRef.current) : null);
+      if (!f || !t) continue;
+      const half = hop.kind === 'badpub' ? 14 : 10;
+      const fcx = f.left + f.width * 0.5;
+      const fcy = f.top + f.height * 0.5;
+      const tcx = t.left + t.width * 0.5;
+      const tcy = t.top + t.height * 0.5;
+      next.push({
+        hop,
+        fx: fcx - half,
+        fy: fcy - half,
+        mx: (fcx + tcx) * 0.5 - half,
+        my: Math.min(fcy, tcy) - 24 - half,
+        tx: tcx - half,
+        ty: tcy - half,
+      });
+    }
+    setMeasuredHops(next);
+  }, [tokenHops, containerRef]);
+
+  // Measure Turn 0 Mulligan Sweep (hand -> deck -> 5-card deal)
+  useIsoLayoutEffect(() => {
+    if (!mulliganFx || shouldReduceMotion()) {
+      setMeasuredMulligan([]);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setMeasuredMulligan([]);
+      return;
+    }
+    const deckRect = measureAnchorRect(
+      container,
+      box,
+      mulliganFx.side === 'corp' ? 'pile-rd' : 'pile-stack',
+      cachedServersRef.current,
+    );
+    const handRect = measureAnchorRect(
+      container,
+      box,
+      mulliganFx.side === 'corp' ? 'hand-corp' : 'hand-runner',
+      cachedServersRef.current,
+    );
+    if (!deckRect || !handRect) {
+      setMeasuredMulligan([]);
+      return;
+    }
+
+    const cards: MeasuredMulliganCard[] = [];
+    const w = 52;
+    const h = 72;
+    const dcx = deckRect.left + deckRect.width * 0.5 - w * 0.5;
+    const dcy = deckRect.top + deckRect.height * 0.5 - h * 0.5;
+
+    // Phase 1: Sweep 5 cards back into deck
+    for (let i = 0; i < 5; i++) {
+      const slotX = handRect.left + (handRect.width * (i + 0.5)) / 5 - w * 0.5;
+      const slotY = handRect.top + handRect.height * 0.5 - h * 0.5;
+      cards.push({
+        key: `mul-in-${mulliganFx.id}-${i}`,
+        side: mulliganFx.side,
+        w,
+        h,
+        fx: slotX,
+        fy: slotY,
+        tx: dcx,
+        ty: dcy,
+        rot: (i - 2) * 3,
+        delayMs: i * 35,
+      });
+    }
+    // Phase 2: Deal 5 fresh cards back into exact hand slots (after deck riffle)
+    mulliganFx.newHandCardIds.slice(0, 5).forEach((cardId, i) => {
+      const slot =
+        measureAnchorRect(container, box, `hand-card:${cardId}`, cachedServersRef.current) ?? {
+          left: handRect.left + (handRect.width * (i + 0.5)) / 5 - w * 0.5,
+          top: handRect.top + handRect.height * 0.5 - h * 0.5,
+          width: w,
+          height: h,
+        };
+      const cw = Math.max(46, Math.min(120, Math.round(slot.width)));
+      const ch = Math.max(64, Math.min(168, Math.round(slot.height)));
+      cards.push({
+        key: `mul-out-${mulliganFx.id}-${i}`,
+        side: mulliganFx.side,
+        w: cw,
+        h: ch,
+        fx: deckRect.left + deckRect.width * 0.5 - cw * 0.5,
+        fy: deckRect.top + deckRect.height * 0.5 - ch * 0.5,
+        tx: slot.left,
+        ty: slot.top,
+        rot: -6,
+        delayMs: 740 + i * 55,
+      });
+    });
+    setMeasuredMulligan(cards);
+  }, [mulliganFx, containerRef]);
+
   // Measure Collapsing Remotes from cached rects
   useIsoLayoutEffect(() => {
     if (remoteCollapses.length === 0 || shouldReduceMotion()) {
@@ -632,6 +929,10 @@ export const TabletopFxStage: React.FC<{
     !conduit &&
     measuredFlights.length === 0 &&
     measuredBolts.length === 0 &&
+    measuredTagBeams.length === 0 &&
+    measuredCoins.length === 0 &&
+    measuredHops.length === 0 &&
+    measuredMulligan.length === 0 &&
     measuredCollapses.length === 0
   ) {
     return null;
@@ -655,7 +956,7 @@ export const TabletopFxStage: React.FC<{
       data-testid="tabletop-fx-stage"
       className="pointer-events-none absolute inset-0 z-40 overflow-hidden"
     >
-      {/* 1. Persistent Spliced Circuit Conduit (direct run or backdoor jump arc) */}
+      {/* 1. Persistent Spliced Circuit Conduit */}
       {conduit && (
         <svg
           data-testid="run-jackin-conduit"
@@ -663,7 +964,6 @@ export const TabletopFxStage: React.FC<{
           className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
           aria-hidden="true"
         >
-          {/* Base Runner -> Entry Server conduit (dimmed dashed when redirected via backdoor) */}
           <path
             key={`wire-${conduit.initSeq}-${conduit.endingKind ?? 'live'}`}
             d={conduit.entryPath}
@@ -772,10 +1072,10 @@ export const TabletopFxStage: React.FC<{
         </svg>
       )}
 
-      {/* 2. Damage Bolts (Source -> Runner Grip) */}
-      {measuredBolts.length > 0 && (
+      {/* 2. Damage Bolts & Amber Tag Target-Lock Lasers */}
+      {(measuredBolts.length > 0 || measuredTagBeams.length > 0) && (
         <svg
-          data-testid="damage-bolt-layer"
+          data-testid="beam-fx-layer"
           className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
           aria-hidden="true"
         >
@@ -784,7 +1084,7 @@ export const TabletopFxStage: React.FC<{
             const stroke = isCore ? '#a78bfa' : '#fb7185';
             const glow = isCore ? 'rgba(139, 92, 246, 0.34)' : 'rgba(244, 63, 94, 0.34)';
             return (
-              <g key={bolt.id} data-testid={`damage-bolt-${bolt.kind}`}>
+              <g key={`dmg-${bolt.id}`} data-testid={`damage-bolt-${bolt.kind}`}>
                 <path d={d} fill="none" stroke={glow} strokeWidth={8} strokeLinecap="round" className="fx-conduit-glow" />
                 <path
                   d={d}
@@ -799,10 +1099,95 @@ export const TabletopFxStage: React.FC<{
               </g>
             );
           })}
+          {measuredTagBeams.map(({ beam, d, x2, y2 }) => (
+            <g key={`tag-${beam.id}`} data-testid="tag-laser-beam">
+              <path
+                d={d}
+                fill="none"
+                stroke="rgba(251, 191, 36, 0.32)"
+                strokeWidth={7}
+                strokeLinecap="round"
+                className="fx-conduit-glow"
+              />
+              <path
+                d={d}
+                fill="none"
+                stroke="#fbbf24"
+                strokeWidth={2.25}
+                strokeLinecap="round"
+                pathLength={100}
+                className="fx-tag-laser"
+              />
+              <circle
+                cx={x2}
+                cy={y2}
+                r={12}
+                fill="none"
+                stroke="#fbbf24"
+                strokeWidth={1.5}
+                strokeDasharray="4 3"
+                className="fx-tag-lock"
+              />
+            </g>
+          ))}
         </svg>
       )}
 
-      {/* 3. Collapsing Remote Server Shells */}
+      {/* 3. Gain-Only Official NSG Credit Streams (5-credit cluster + 1-credit coins) */}
+      {measuredCoins.map(coin => (
+        <div
+          key={coin.key}
+          data-testid={coin.five ? 'credit-coin-5' : 'credit-coin-1'}
+          aria-hidden="true"
+          style={{
+            width: `${coin.size}px`,
+            height: `${coin.size}px`,
+            ['--fx' as string]: `${coin.fx}px`,
+            ['--fy' as string]: `${coin.fy}px`,
+            ['--mx' as string]: `${coin.mx}px`,
+            ['--my' as string]: `${coin.my}px`,
+            ['--tx' as string]: `${coin.tx}px`,
+            ['--ty' as string]: `${coin.ty}px`,
+            animationDelay: `${coin.delayMs}ms`,
+          }}
+          className={`fx-coin-arc pointer-events-none absolute top-0 left-0 rounded-full flex items-center justify-center shadow-lg ${
+            coin.five
+              ? 'p-1 bg-emerald-950/95 border-2 border-amber-300/90 text-emerald-200 shadow-emerald-400/50'
+              : 'p-0.5 bg-emerald-950/95 border border-emerald-400 text-emerald-300 shadow-emerald-500/40'
+          }`}
+        >
+          {coin.five ? <FiveCreditsIcon className="w-full h-full" /> : <CreditIcon className="w-full h-full" />}
+        </div>
+      ))}
+
+      {/* 4. Floating Bad Publicity Newspaper & Advancement Token Hops */}
+      {measuredHops.map(({ hop, fx, fy, mx, my, tx, ty }) => {
+        const isBadPub = hop.kind === 'badpub';
+        return (
+          <div
+            key={hop.id}
+            data-testid={`token-hop-${hop.kind}`}
+            aria-hidden="true"
+            style={{
+              ['--fx' as string]: `${fx}px`,
+              ['--fy' as string]: `${fy}px`,
+              ['--mx' as string]: `${mx}px`,
+              ['--my' as string]: `${my}px`,
+              ['--tx' as string]: `${tx}px`,
+              ['--ty' as string]: `${ty}px`,
+            }}
+            className={`fx-token-hop pointer-events-none absolute top-0 left-0 rounded-full flex items-center justify-center shadow-xl ${
+              isBadPub
+                ? 'w-7 h-7 p-1 bg-amber-950/95 border border-amber-400 text-amber-300'
+                : 'w-5 h-5 bg-amber-400 text-slate-950 font-mono font-extrabold text-[10px]'
+            }`}
+          >
+            {isBadPub ? <BadPublicityIcon className="w-full h-full" /> : '▲'}
+          </div>
+        );
+      })}
+
+      {/* 5. Collapsing Remote Server Shells */}
       {measuredCollapses.map(({ collapse, rect }) => (
         <div
           key={collapse.id}
@@ -820,22 +1205,49 @@ export const TabletopFxStage: React.FC<{
         </div>
       ))}
 
-      {/* 4. Tabletop Card Flights */}
+      {/* 6. Turn 0 Mulligan Sweep Cards */}
+      {measuredMulligan.map(card => (
+        <div
+          key={card.key}
+          data-testid="mulligan-flight-card"
+          aria-hidden="true"
+          style={{
+            width: `${card.w}px`,
+            height: `${card.h}px`,
+            ['--fx' as string]: `${card.fx}px`,
+            ['--fy' as string]: `${card.fy}px`,
+            ['--tx' as string]: `${card.tx}px`,
+            ['--ty' as string]: `${card.ty}px`,
+            ['--r0' as string]: `${card.rot}deg`,
+            animationDelay: `${card.delayMs}ms`,
+          }}
+          className={`fx-mulligan-fly pointer-events-none absolute top-0 left-0 overflow-hidden rounded-[3px] border shadow-xl ${
+            card.side === 'corp' ? 'border-sky-400/80 bg-slate-900' : 'border-pink-400/80 bg-slate-900'
+          }`}
+        >
+          <img src={getCardBackUrl(card.side)} alt="" className="w-full h-full object-cover" />
+        </div>
+      ))}
+
+      {/* 7. Tabletop Card Flights */}
       {measuredFlights.map(({ flight, w, h, fx, fy, mx, my, tx, ty, rot }) => {
         const isPlay = flight.kind === 'play';
         const isScore = flight.kind === 'score';
-        const isTrash = flight.kind === 'trash';
+        const isStagedTrash = flight.kind === 'trash' && Boolean(flight.staged);
+        const isTrash = flight.kind === 'trash' && !flight.staged;
         const isReturn = flight.kind === 'return';
         const isCorp = flight.side === 'corp';
         const animClass = isPlay
           ? 'fx-card-play'
           : isScore
             ? 'fx-card-score'
-            : isTrash
-              ? 'fx-card-trash'
-              : isReturn
-                ? 'fx-card-return'
-                : 'fx-card-fly';
+            : isStagedTrash
+              ? 'fx-trash-staged'
+              : isTrash
+                ? 'fx-card-trash'
+                : isReturn
+                  ? 'fx-card-return'
+                  : 'fx-card-fly';
 
         const style = {
           width: `${w}px`,
@@ -934,6 +1346,38 @@ export const TabletopFxStage: React.FC<{
           );
         }
 
+        if (isStagedTrash) {
+          const def = flight.cardCode ? getCardDefinition(flight.cardCode) : null;
+          return (
+            <div
+              key={flight.id}
+              data-testid="card-flight-trash-staged"
+              aria-hidden="true"
+              style={style}
+              className={`${animClass} pointer-events-none absolute top-0 left-0 overflow-hidden border-2 shadow-2xl ${
+                isCorp
+                  ? 'rounded-[7px] border-rose-400/85 bg-[#120b12]'
+                  : 'rounded-[4px] border-rose-400/85 bg-[#160910]'
+              }`}
+            >
+              {def && flight.cardCode ? (
+                <CardArtImage
+                  src={getCardImageUrl(flight.cardCode)}
+                  alt={def.title}
+                  def={def}
+                  loading="eager"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <img src={getCardBackUrl(flight.side)} alt="" className="w-full h-full object-cover" />
+              )}
+              <div className="fx-trash-stamp absolute left-1/2 top-1/2 px-2.5 py-0.5 rounded-[2px] border-2 border-rose-200 bg-rose-700/95 text-white font-cyber font-bold uppercase tracking-[0.18em] text-xs shadow-xl whitespace-nowrap">
+                TRASHED
+              </div>
+            </div>
+          );
+        }
+
         return (
           <div
             key={flight.id}
@@ -960,11 +1404,7 @@ export const TabletopFxStage: React.FC<{
                 className="w-full h-full object-cover"
               />
             ) : (
-              <img
-                src={getCardBackUrl(flight.side)}
-                alt=""
-                className="w-full h-full object-cover"
-              />
+              <img src={getCardBackUrl(flight.side)} alt="" className="w-full h-full object-cover" />
             )}
             {(isTrash || isReturn) && flight.badge && (
               <div

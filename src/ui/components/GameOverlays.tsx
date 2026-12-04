@@ -50,6 +50,8 @@ interface GameOverlaysProps {
   hidePlayedToast?: boolean;
   /** True on desktop where TabletopFxStage renders the Scored/Stolen Agenda -> ScoreBoard flight. */
   hideScoredFates?: boolean;
+  /** True on desktop with animations enabled where TabletopFxStage renders Scored, Stolen, and unified Trashed flights. */
+  hideAllFates?: boolean;
 }
 
 /** Whether the viewer at this screen can answer the active prompt right now. */
@@ -132,6 +134,7 @@ export function GameOverlays({
   hideSubroutineToasts = false,
   hidePlayedToast = false,
   hideScoredFates = false,
+  hideAllFates = false,
 }: GameOverlaysProps) {
   const {
     gameState,
@@ -149,7 +152,11 @@ export function GameOverlays({
 
   const { corp, runner, activePlayer, winner, turnNumber } = gameState;
   const reduced = shouldReduceMotion();
-  const visibleFates = hideScoredFates ? fates.filter(f => f.kind !== 'scored' && f.kind !== 'stolen') : fates;
+  const visibleFates = hideAllFates
+    ? []
+    : hideScoredFates
+      ? fates.filter(f => f.kind !== 'scored' && f.kind !== 'stolen')
+      : fates;
 
   const inspectPlayedToast = () => {
     if (!aiPlayedCard) return;

@@ -10,6 +10,8 @@ import { ZoneId, removedCardsForSide } from './ZoneViewer';
 import { StatTumbler } from './StatTumbler';
 import { runCreditPools } from '../liveValues';
 import { StatCalloutTag } from './TableFxOverlay';
+import { shouldReduceMotion } from '../animations';
+import { useBadPubPulse, useClickPulse, useCreditPulse, useTagFx } from '../tableFx';
 
 const MELIES_U = '36036';
 const MELIES_SIDES = { hq: 'HQ', rd: 'R&D', archives: 'Archives' } as const;
@@ -138,6 +140,11 @@ export function SideStrip({
   const calloutPos: 'above' | 'below' = edge === 'top' ? 'below' : 'above';
   const player = isCorp ? state.corp : state.runner;
   const { corp, runner } = state;
+  const reduced = shouldReduceMotion();
+  const creditPulse = useCreditPulse(side);
+  const clickPulse = useClickPulse(side);
+  const badPubPulse = useBadPubPulse();
+  const tagFx = useTagFx();
   const pools = runCreditPools(state);
   const nonBpRunnerSources = pools.runner?.sources.filter(s => s.label !== 'bad publicity') ?? [];
   const nonBpBonus = nonBpRunnerSources.reduce((n, s) => n + s.amount, 0);
@@ -188,7 +195,10 @@ export function SideStrip({
 
       {/* Stats */}
       <div className={`grow flex items-center justify-center gap-1.5 text-[12px] flex-wrap ${isCorp ? 'font-corp tabular-nums' : 'font-mono'}`} data-testid={`${side}-stats`}>
-        <div className={`relative ${pillBase} ${style.stat}`} data-testid={`${side}-credits`}>
+        <div
+          className={`relative ${pillBase} ${style.stat} ${creditPulse > 0 && !reduced ? 'fx-pill-credit-up' : ''}`}
+          data-testid={`${side}-credits`}
+        >
           <CreditIcon className="w-3.5 h-3.5 text-amber-400" />
           <span>
             <StatTumbler value={player.credits} className="font-bold" /> <Keyword id="credit">Credits</Keyword>
@@ -228,15 +238,16 @@ export function SideStrip({
           <StatCalloutTag slot={isCorp ? 'corp-credits' : 'runner-credits'} boardSide={side} position={calloutPos} />
         </div>
         <div
-          className={`${pillBase} ${
+          className={`relative ${pillBase} ${
             state.activePlayer === side && !state.winner ? style.stat : `${style.idle} opacity-75`
-          }`}
+          } ${clickPulse > 0 && !reduced ? 'fx-click-halo' : ''}`}
           data-testid={`${side}-clicks-pill`}
         >
           <ClickIcon className={`w-3.5 h-3.5 ${state.activePlayer === side && !state.winner ? (isCorp ? 'text-sky-300' : 'text-red-400') : 'text-slate-500'}`} />
           <span>
             <StatTumbler value={player.clicks} className="font-bold" /> / {player.maxClicks} <Keyword id="click">Clicks</Keyword>
           </span>
+          <StatCalloutTag slot={isCorp ? 'corp-clicks' : 'runner-clicks'} boardSide={side} position={calloutPos} />
         </div>
         {isCorp ? (
           <>
@@ -244,7 +255,7 @@ export function SideStrip({
             <div
               className={`relative ${pillBase} ${
                 corp.badPublicity > 0 ? 'bg-amber-950/80 border-amber-700 text-amber-300' : style.idle
-              }`}
+              } ${badPubPulse > 0 && !reduced ? 'fx-badpub-ring' : ''}`}
               data-testid="corp-bad-publicity"
             >
               <BadPublicityIcon className="w-[18px] h-[18px] text-amber-400 shrink-0" />
@@ -308,6 +319,22 @@ export function SideStrip({
               }`}
               data-testid="runner-tags"
             >
+              {tagFx && !reduced && tagFx.kind === 'lock' && (
+                <span
+                  key={`tag-lock-${tagFx.id}`}
+                  data-testid="tag-lock-ring"
+                  aria-hidden="true"
+                  className="fx-tag-lock pointer-events-none absolute -inset-1.5 rounded-[2px] border-2 border-amber-400 shadow-[0_0_14px_rgba(251,191,36,0.6)]"
+                />
+              )}
+              {tagFx && !reduced && tagFx.kind === 'clear' && (
+                <span
+                  key={`tag-clear-${tagFx.id}`}
+                  data-testid="tag-clear-jam"
+                  aria-hidden="true"
+                  className="fx-tag-clear pointer-events-none absolute inset-0 rounded-[2px] bg-cyan-400/20"
+                />
+              )}
               <TagIcon className="w-[18px] h-[18px] text-red-400 shrink-0" />
               <span>
                 <StatTumbler value={runner.tags} className="font-bold" /> <Keyword id="tag">Tag{runner.tags === 1 ? '' : 's'}</Keyword>

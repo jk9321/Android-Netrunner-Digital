@@ -7,6 +7,8 @@ import { shouldReduceMotion } from './animations';
 export type StatCalloutSlot =
   | 'corp-credits'
   | 'runner-credits'
+  | 'corp-clicks'
+  | 'runner-clicks'
   | 'corp-hand'
   | 'runner-hand'
   | 'runner-tags'
@@ -22,6 +24,7 @@ export type StatCalloutTone =
   | 'badpub'
   | 'credit-up'
   | 'credit-down'
+  | 'click'
   | 'draw'
   | 'score';
 
@@ -96,6 +99,12 @@ export type CardFlightAnchor =
   | 'rig-resources'
   | 'score-corp'
   | 'score-runner'
+  | 'corp-credits'
+  | 'runner-credits'
+  | 'corp-clicks-pill'
+  | 'runner-clicks-pill'
+  | 'corp-bad-publicity'
+  | 'runner-tags'
   | 'centerline'
   | `server:${string}`
   | `card:${string}`
@@ -117,6 +126,8 @@ export interface CardFlightEvent {
   cardCode: string | null;
   title?: string;
   badge?: string;
+  /** True for installed/accessed trashes that stage in center with a TRASHED stamp before flying to Archives/Heap. */
+  staged?: boolean;
   /** Newly landed card instanceId for seamless crossfade handoff on draw / install. */
   targetCardId?: string;
   /** Agenda point value shown on scored / stolen agenda flights. */
@@ -132,6 +143,47 @@ export interface DamageBoltEvent {
   fallbackFrom?: CardFlightAnchor;
   to: CardFlightAnchor;
   amount: number;
+}
+
+export interface CreditStreamEvent {
+  id: number;
+  side: SideCode;
+  from: CardFlightAnchor;
+  fallbackFrom?: CardFlightAnchor;
+  to: 'corp-credits' | 'runner-credits';
+  amount: number;
+}
+
+export interface TagBeamEvent {
+  id: number;
+  from: CardFlightAnchor;
+  fallbackFrom?: CardFlightAnchor;
+  to: 'runner-tags';
+  amount: number;
+}
+
+export interface TagPillFx {
+  id: number;
+  kind: 'lock' | 'clear';
+}
+
+export interface TokenHopEvent {
+  id: number;
+  kind: 'badpub' | 'advance';
+  from: CardFlightAnchor;
+  fallbackFrom?: CardFlightAnchor;
+  to: CardFlightAnchor;
+  fallbackTo?: CardFlightAnchor;
+}
+
+export interface VirusPurgeEvent {
+  id: number;
+}
+
+export interface MulliganFxEvent {
+  id: number;
+  side: SideCode;
+  newHandCardIds: string[];
 }
 
 export interface RemoteCollapseEvent {
@@ -155,11 +207,18 @@ export interface DetectedTableFx {
   brokenSubs: Omit<BrokenSubsEvent, 'seq'> | null;
   cardFlights: Omit<CardFlightEvent, 'id'>[];
   damageBolt: Omit<DamageBoltEvent, 'id'> | null;
+  creditStreams: Omit<CreditStreamEvent, 'id'>[];
+  tagBeam: Omit<TagBeamEvent, 'id'> | null;
+  tagCleared: boolean;
+  tokenHops: Omit<TokenHopEvent, 'id'>[];
+  virusPurged: boolean;
+  clickPulses: SideCode[];
+  mulligan: Omit<MulliganFxEvent, 'id'> | null;
   collapsedRemotes: string[];
   shuffledDecks: SideCode[];
 }
 
-// Phase 3C: Tuned 1.0x balanced pacing for clear tabletop readability
+// Phase 3C/3D: Tuned 1.0x balanced pacing for clear tabletop readability
 export const STAT_CALLOUT_MS = 1600;
 export const SCORE_CALLOUT_MS = 1850;
 export const LAST_ACTED_MS = 1650;
@@ -171,9 +230,20 @@ export const CONDUIT_PLUG_DELAY_MS = 220;
 export const BREAKER_BOOST_MS = 520;
 export const ICE_BROKEN_MS = 480;
 export const DAMAGE_BOLT_MS = 560;
+export const CREDIT_STREAM_MS = 920;
+export const CREDIT_PULSE_MS = 540;
+export const TAG_BEAM_MS = 920;
+export const TAG_PILL_LOCK_MS = 920;
+export const TAG_PILL_CLEAR_MS = 500;
+export const TOKEN_HOP_MS = 640;
+export const BADPUB_RING_MS = 840;
+export const CLICK_HALO_MS = 700;
+export const VIRUS_PURGE_MS = 680;
+export const MULLIGAN_FX_MS = 1350;
 export const REMOTE_COLLAPSE_MS = 480;
 export const DECK_SHUFFLE_MS = 520;
 export const SCORE_DOCK_DELAY_MS = 860;
+export const STAGED_TRASH_MS = 1380;
 export const CARD_FLIGHT_MS: Record<CardFlightKind, number> = {
   draw: 460,
   install: 460,
@@ -235,12 +305,33 @@ export function detectTableFx(
 ): DetectedTableFx {
   const callouts: Omit<StatCallout, 'id'>[] = [];
   const cardFlights: Omit<CardFlightEvent, 'id'>[] = [];
+  const creditStreams: Omit<CreditStreamEvent, 'id'>[] = [];
+  const tokenHops: Omit<TokenHopEvent, 'id'>[] = [];
+  const clickPulses: SideCode[] = [];
   const collapsedRemotes: string[] = [];
   const shuffledDecks: SideCode[] = [];
   const seenLog = new Set(prev.log.map(e => e.id));
   const newLogs = next.log.filter(e => !seenLog.has(e.id));
   const hadDamage = newLogs.some(e => e.event === 'damage');
   const isSetup = prev.turnNumber === 0 || next.turnNumber === 0;
+
+  // 0. Turn 0 Mulligan Sweep (hand -> deck -> riffle -> 5 fresh cards)
+  let mulligan: Omit<MulliganFxEvent, 'id'> | null = null;
+  if (prev.turnNumber === 0 && prev.pendingPrompts[0]?.kind === 'mulligan') {
+    const prompt = prev.pendingPrompts[0];
+    if (!next.pendingPrompts.some(p => p.id === prompt.id)) {
+      const side = prompt.side;
+      const prevHand = side === 'corp' ? prev.corp.hq : prev.runner.grip;
+      const nextHand = side === 'corp' ? next.corp.hq : next.runner.grip;
+      const nextHandIds = new Set(nextHand.map(c => c.instanceId));
+      if (prevHand.length > 0 && !prevHand.every(isHidden) && prevHand.some(c => !nextHandIds.has(c.instanceId))) {
+        mulligan = {
+          side,
+          newHandCardIds: nextHand.slice(0, 5).map(c => c.instanceId),
+        };
+      }
+    }
+  }
 
   // 1. Damage, Core Damage & Flatline
   const coreDelta = next.runner.coreDamage - prev.runner.coreDamage;
@@ -278,6 +369,7 @@ export function detectTableFx(
 
   // 2. Tags & Bad Publicity
   const tagDelta = next.runner.tags - prev.runner.tags;
+  const tagCleared = tagDelta < 0;
   if (tagDelta > 0) {
     callouts.push({
       slot: 'runner-tags',
@@ -332,11 +424,13 @@ export function detectTableFx(
     });
   }
 
-  // 4. Credits & Draws (suppressed on Turn 0 setup/mulligan)
+  // 4. Credits, Bonus Clicks & Draws (suppressed on Turn 0 setup/mulligan)
   let corpDrawnCount = 0;
   let runnerDrawnCount = 0;
+  let corpCredDelta = 0;
+  let runnerCredDelta = 0;
   if (!isSetup) {
-    const corpCredDelta = next.corp.credits - prev.corp.credits;
+    corpCredDelta = next.corp.credits - prev.corp.credits;
     if (corpCredDelta !== 0) {
       callouts.push({
         slot: 'corp-credits',
@@ -345,7 +439,7 @@ export function detectTableFx(
         side: 'corp',
       });
     }
-    const runnerCredDelta = next.runner.credits - prev.runner.credits;
+    runnerCredDelta = next.runner.credits - prev.runner.credits;
     if (runnerCredDelta !== 0) {
       callouts.push({
         slot: 'runner-credits',
@@ -353,6 +447,30 @@ export function detectTableFx(
         tone: runnerCredDelta > 0 ? 'credit-up' : 'credit-down',
         side: 'runner',
       });
+    }
+
+    // Bonus clicks gained mid-turn (same active player, same turn)
+    if (prev.activePlayer === next.activePlayer && prev.turnNumber === next.turnNumber) {
+      const corpClickGain = next.corp.clicks - prev.corp.clicks;
+      if (corpClickGain > 0 && prev.activePlayer === 'corp') {
+        callouts.push({
+          slot: 'corp-clicks',
+          label: `+${corpClickGain}`,
+          tone: 'click',
+          side: 'corp',
+        });
+        clickPulses.push('corp');
+      }
+      const runnerClickGain = next.runner.clicks - prev.runner.clicks;
+      if (runnerClickGain > 0 && prev.activePlayer === 'runner') {
+        callouts.push({
+          slot: 'runner-clicks',
+          label: `+${runnerClickGain}`,
+          tone: 'click',
+          side: 'runner',
+        });
+        clickPulses.push('runner');
+      }
     }
 
     const corpHandDelta = next.corp.hq.length - prev.corp.hq.length;
@@ -419,36 +537,59 @@ export function detectTableFx(
     }
   }
 
-  // 6. Opponent "Last Acted" card highlights (strictly viewer-safe: public fields only)
+  // 6. Installed board diffs: Opponent "Last Acted", Advancement Hops, Credit Sources, & Virus Purge
   const prevCorpCards = installedCorpMap(prev);
   const nextCorpCards = installedCorpMap(next);
   const prevRunnerCards = installedRunnerMap(prev);
   const nextRunnerCards = installedRunnerMap(next);
 
   const lastActed: { cardId: string; side: SideCode; label: LastActedLabel }[] = [];
-  if (opponentSide === 'corp') {
-    for (const [id, { card }] of nextCorpCards) {
-      const before = prevCorpCards.get(id)?.card;
-      if (!before) {
-        lastActed.push({ cardId: id, side: 'corp', label: 'Installed' });
-      } else if (!before.isRezzed && card.isRezzed) {
-        lastActed.push({ cardId: id, side: 'corp', label: 'Rezzed' });
-      } else if (card.advancementCounters > before.advancementCounters) {
-        lastActed.push({ cardId: id, side: 'corp', label: 'Advanced' });
-      } else if (card.isRezzed && countersSignature(card) !== countersSignature(before)) {
-        lastActed.push({ cardId: id, side: 'corp', label: 'Activated' });
+  let corpCreditCardSource: { cardId: string; serverId: string } | null = null;
+  let runnerCreditCardSource: { cardId: string; bucket: RigBucket } | null = null;
+  let corpRezzedCardSource: { cardId: string; serverId: string } | null = null;
+
+  for (const [id, { card, serverId }] of nextCorpCards) {
+    const before = prevCorpCards.get(id)?.card;
+    if (!before) {
+      if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Installed' });
+    } else if (!before.isRezzed && card.isRezzed) {
+      corpRezzedCardSource = { cardId: id, serverId };
+      if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Rezzed' });
+    } else if (card.advancementCounters > before.advancementCounters) {
+      if (!isSetup) {
+        tokenHops.push({
+          kind: 'advance',
+          from: 'corp-clicks-pill',
+          to: `card:${id}`,
+          fallbackTo: `server:${serverId}`,
+        });
       }
+      if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Advanced' });
+    } else if (card.isRezzed && countersSignature(card) !== countersSignature(before)) {
+      corpCreditCardSource = { cardId: id, serverId };
+      if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Activated' });
     }
-  } else if (opponentSide === 'runner') {
-    for (const [id, { card }] of nextRunnerCards) {
-      const before = prevRunnerCards.get(id)?.card;
-      if (!before) {
-        lastActed.push({ cardId: id, side: 'runner', label: 'Installed' });
-      } else if (countersSignature(card) !== countersSignature(before)) {
-        lastActed.push({ cardId: id, side: 'runner', label: 'Activated' });
+  }
+
+  let purgedVirusCount = 0;
+  for (const [id, { card, bucket }] of nextRunnerCards) {
+    const before = prevRunnerCards.get(id)?.card;
+    if (!before) {
+      if (opponentSide === 'runner') lastActed.push({ cardId: id, side: 'runner', label: 'Installed' });
+    } else {
+      const prevVirus = before.tokens?.virus ?? 0;
+      const nextVirus = card.tokens?.virus ?? 0;
+      if (prevVirus > 0 && nextVirus === 0) purgedVirusCount += 1;
+      if (countersSignature(card) !== countersSignature(before)) {
+        if (nextVirus === prevVirus) runnerCreditCardSource = { cardId: id, bucket };
+        if (opponentSide === 'runner') lastActed.push({ cardId: id, side: 'runner', label: 'Activated' });
       }
     }
   }
+  const virusPurged =
+    !isSetup &&
+    prev.activePlayer === 'corp' &&
+    ((prev.corp.clicks - next.corp.clicks >= 3 && purgedVirusCount >= 1) || purgedVirusCount >= 2);
 
   // 7. Run Lifecycle: Initiation (Circuit Conduit Jack-In), Redirect, and End (Jack-Out vs ETR)
   let runInitiated: Omit<RunInitiatedEvent, 'id'> | null = null;
@@ -511,9 +652,12 @@ export function detectTableFx(
     }
   }
 
-  // 10. Tabletop Card Flights & Damage Bolts (suppressed on Turn 0)
+  // 10. Tabletop Card Flights, Damage Bolts, Credit Streams, Tag Laser & Bad Pub Hop (suppressed on Turn 0)
   let damageBolt: Omit<DamageBoltEvent, 'id'> | null = null;
+  let tagBeam: Omit<TagBeamEvent, 'id'> | null = null;
   let playedCorpOperation = false;
+  let playedRunnerEvent = false;
+  let corpScoredFrom: CardFlightAnchor | null = null;
 
   if (!isSetup) {
     const playedIds = new Set<string>();
@@ -553,6 +697,7 @@ export function detectTableFx(
     if (next.activeRun?.eventCode && next.activeRun.eventCode !== prev.activeRun?.eventCode) {
       const def = getCardDefinition(next.activeRun.eventCode);
       runnerRunEventPlayed = true;
+      playedRunnerEvent = true;
       cardFlights.push({
         kind: 'play',
         side: 'runner',
@@ -579,6 +724,7 @@ export function detectTableFx(
         const def = cardDef(c);
         if (def.type_code === 'event') {
           playedIds.add(c.instanceId);
+          playedRunnerEvent = true;
           cardFlights.push({
             kind: 'play',
             side: 'runner',
@@ -597,11 +743,13 @@ export function detectTableFx(
     for (const agenda of next.corp.scoreArea) {
       if (prevCorpScoreIds.has(agenda.instanceId) || isHidden(agenda)) continue;
       const prevLoc = prevCorpCards.get(agenda.instanceId);
+      const from: CardFlightAnchor = prevLoc ? `server:${prevLoc.serverId}` : 'hand-corp';
+      corpScoredFrom = from;
       const def = cardDef(agenda);
       cardFlights.push({
         kind: 'score',
         side: 'corp',
-        from: prevLoc ? `server:${prevLoc.serverId}` : 'hand-corp',
+        from,
         to: 'score-corp',
         cardCode: def.code,
         title: def.title,
@@ -698,7 +846,8 @@ export function detectTableFx(
       }
     }
 
-    // 10e. Trash, Discard & Mill Flights (Server/Rig/Hand/Deck -> Archives/Heap)
+    // 10e. Trash, Discard & Mill Flights
+    // Installed server/rig trashes and accessed HQ/R&D trashes stage in center with TRASHED stamp (`staged: true`)
     const scoreIds = new Set([...next.corp.scoreArea, ...next.runner.scoreArea].map(c => c.instanceId));
     const rfgIds = new Set(next.removedFromGame.map(c => c.instanceId));
     const prevRfgIds = new Set(prev.removedFromGame.map(c => c.instanceId));
@@ -709,17 +858,20 @@ export function detectTableFx(
       if (rfgIds.has(id) && !prevRfgIds.has(id)) continue;
       corpServerTrashes += 1;
       const inFaceUp = nextArchFaceUpMap.get(id);
+      const visibleCode = inFaceUp && !isHidden(inFaceUp) ? inFaceUp.cardCode : null;
       cardFlights.push({
         kind: 'trash',
         side: 'corp',
         from: `server:${serverId}`,
         to: 'pile-archives',
-        cardCode: inFaceUp && !isHidden(inFaceUp) ? inFaceUp.cardCode : null,
+        cardCode: visibleCode,
+        title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
         badge: 'Trashed',
+        staged: true,
       });
     }
 
-    // Corp HQ discard / HQ access-trash (hand shrunk + archives grew beyond server trashes and played ops)
+    // Corp HQ discard / HQ access-trash
     const prevArchTotal = prev.corp.archives.faceUp.length + prev.corp.archives.faceDown.length;
     const nextArchTotal = next.corp.archives.faceUp.length + next.corp.archives.faceDown.length;
     const hqShrink = prev.corp.hq.length - next.corp.hq.length;
@@ -730,42 +882,49 @@ export function detectTableFx(
         ? Math.min(2, hqShrink, remainingArchGainAfterServer)
         : 0;
     const isAccessPhase = prev.activeRun?.phase === 'access';
+    const prevArchFaceUpOnly = new Set(prev.corp.archives.faceUp.map(c => c.instanceId));
+    const newlyFaceUpArch = next.corp.archives.faceUp.filter(
+      c => !prevArchFaceUpOnly.has(c.instanceId) && !playedIds.has(c.instanceId) && !prevCorpCards.has(c.instanceId),
+    );
     for (let i = 0; i < corpHandDiscards; i++) {
+      const trashedCard = isAccessPhase ? newlyFaceUpArch[i] : undefined;
+      const visibleCode = trashedCard && !isHidden(trashedCard) ? trashedCard.cardCode : null;
       cardFlights.push({
         kind: 'trash',
         side: 'corp',
-        from: 'hand-corp',
+        from: isAccessPhase ? 'server:hq' : 'hand-corp',
         to: 'pile-archives',
-        cardCode: null,
+        cardCode: visibleCode,
+        title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
         badge: isAccessPhase ? 'Trashed' : 'Discard',
+        staged: isAccessPhase || undefined,
         delayMs: i * 65,
       });
     }
 
-    // R&D mill / R&D access-trash (R&D shrunk + archives grew beyond server/hand/played ops)
+    // R&D mill / R&D access-trash
     const corpRdShrink = prev.corp.rd.length - next.corp.rd.length;
     const rdToArchCount =
       corpRdShrink > corpDrawnCount && remainingArchGainAfterServer > corpHandDiscards
         ? Math.min(3, corpRdShrink - corpDrawnCount, remainingArchGainAfterServer - corpHandDiscards)
         : 0;
-    const prevArchFaceUpOnly = new Set(prev.corp.archives.faceUp.map(c => c.instanceId));
-    const newlyFaceUpArch = next.corp.archives.faceUp.filter(
-      c => !prevArchFaceUpOnly.has(c.instanceId) && !playedIds.has(c.instanceId) && !prevCorpCards.has(c.instanceId),
-    );
     for (let i = 0; i < rdToArchCount; i++) {
-      const milled = newlyFaceUpArch[i];
+      const milled = newlyFaceUpArch[isAccessPhase ? corpHandDiscards + i : i];
+      const visibleCode = milled && !isHidden(milled) ? milled.cardCode : null;
       cardFlights.push({
         kind: 'trash',
         side: 'corp',
         from: 'pile-rd',
         to: 'pile-archives',
-        cardCode: milled && !isHidden(milled) ? milled.cardCode : null,
+        cardCode: visibleCode,
+        title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
         badge: isAccessPhase ? 'Trashed' : 'Milled',
+        staged: isAccessPhase || undefined,
         delayMs: i * 65,
       });
     }
 
-    // Runner Rig trashes
+    // Runner Rig trashes (unified center TRASHED stamp -> Heap)
     const nextHeapMap = new Map(next.runner.heap.map(c => [c.instanceId, c]));
     const runnerRigTrashedIds = new Set<string>();
     for (const [id, { bucket }] of prevRunnerCards) {
@@ -773,18 +932,21 @@ export function detectTableFx(
       const inHeap = nextHeapMap.get(id);
       if (inHeap) {
         runnerRigTrashedIds.add(id);
+        const visibleCode = isHidden(inHeap) ? null : inHeap.cardCode;
         cardFlights.push({
           kind: 'trash',
           side: 'runner',
           from: `rig-${bucket}`,
           to: 'pile-heap',
-          cardCode: isHidden(inHeap) ? null : inHeap.cardCode,
+          cardCode: visibleCode,
+          title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
           badge: 'Trashed',
+          staged: true,
         });
       }
     }
 
-    // Runner Grip discards / damage into Heap
+    // Runner Grip discards / damage into Heap (stay direct fast arcs)
     const prevHeapOnlyIds = new Set(prev.runner.heap.map(c => c.instanceId));
     let runnerGripDiscards = 0;
     if (next.runner.grip.length < prev.runner.grip.length || hadDamage) {
@@ -806,7 +968,7 @@ export function detectTableFx(
       }
     }
 
-    // Runner Stack mill -> Heap (stack shrunk beyond draws + heap grew beyond rig/grip/played events)
+    // Runner Stack mill -> Heap
     const stackShrink = prev.runner.stack.length - next.runner.stack.length;
     const heapGain = next.runner.heap.length - prev.runner.heap.length;
     const accountedHeap = runnerRigTrashedIds.size + runnerGripDiscards + playedIds.size;
@@ -832,7 +994,7 @@ export function detectTableFx(
       }
     }
 
-    // 10f. Recursion & Shuffle-Back Flights (Archives/Heap -> Deck/Hand, Hand -> Deck)
+    // 10f. Recursion & Shuffle-Back Flights
     const corpRdGain = next.corp.rd.length - prev.corp.rd.length;
     if (corpRdGain > 0) {
       const archShrink = prevArchTotal - nextArchTotal;
@@ -950,7 +1112,87 @@ export function detectTableFx(
       });
     }
 
-    // 10h. Damage Bolt (Source -> Runner Grip)
+    // 10h. Gain-Only Official NSG Credit Streams (Source -> Credit Pool)
+    if (corpCredDelta > 0) {
+      const from: CardFlightAnchor = playedCorpOperation
+        ? 'centerline'
+        : corpScoredFrom
+          ? corpScoredFrom
+          : corpCreditCardSource
+            ? `card:${corpCreditCardSource.cardId}`
+            : 'corp-clicks-pill';
+      const fallbackFrom: CardFlightAnchor | undefined = corpCreditCardSource
+        ? `server:${corpCreditCardSource.serverId}`
+        : undefined;
+      creditStreams.push({
+        side: 'corp',
+        from,
+        fallbackFrom,
+        to: 'corp-credits',
+        amount: corpCredDelta,
+      });
+    }
+    if (runnerCredDelta > 0) {
+      const from: CardFlightAnchor = playedRunnerEvent
+        ? 'centerline'
+        : runnerCreditCardSource
+          ? `card:${runnerCreditCardSource.cardId}`
+          : prev.activeRun
+            ? `server:${prev.activeRun.server}`
+            : 'runner-clicks-pill';
+      const fallbackFrom: CardFlightAnchor | undefined = runnerCreditCardSource
+        ? `rig-${runnerCreditCardSource.bucket}`
+        : undefined;
+      creditStreams.push({
+        side: 'runner',
+        from,
+        fallbackFrom,
+        to: 'runner-credits',
+        amount: runnerCredDelta,
+      });
+    }
+
+    // 10i. Amber Tag Target-Lock Laser (Source -> Runner Tags pill)
+    if (tagDelta > 0) {
+      const from: CardFlightAnchor = prev.activeRun?.encounter?.iceId
+        ? `card:${prev.activeRun.encounter.iceId}`
+        : prev.activeRun
+          ? `server:${prev.activeRun.server}`
+          : playedCorpOperation
+            ? 'centerline'
+            : 'hand-corp';
+      const fallbackFrom: CardFlightAnchor | undefined = prev.activeRun?.encounter?.iceId
+        ? `server:${prev.activeRun.server}`
+        : undefined;
+      tagBeam = {
+        from,
+        fallbackFrom,
+        to: 'runner-tags',
+        amount: tagDelta,
+      };
+    }
+
+    // 10j. Bad Publicity Floating NSG Newspaper (Source -> Corp Bad Pub pill)
+    if (bpDelta > 0) {
+      const from: CardFlightAnchor = corpScoredFrom
+        ? corpScoredFrom
+        : corpRezzedCardSource
+          ? `card:${corpRezzedCardSource.cardId}`
+          : playedCorpOperation
+            ? 'centerline'
+            : 'hand-corp';
+      const fallbackFrom: CardFlightAnchor | undefined = corpRezzedCardSource
+        ? `server:${corpRezzedCardSource.serverId}`
+        : undefined;
+      tokenHops.push({
+        kind: 'badpub',
+        from,
+        fallbackFrom,
+        to: 'corp-bad-publicity',
+      });
+    }
+
+    // 10k. Damage Bolt (Source -> Runner Grip)
     if (hadDamage) {
       const from: CardFlightAnchor = prev.activeRun?.encounter?.iceId
         ? `card:${prev.activeRun.encounter.iceId}`
@@ -971,7 +1213,7 @@ export function detectTableFx(
       };
     }
 
-    // 10i. Viewer-safe Deck Shuffle Riffle (R&D / Stack)
+    // 10l. Viewer-safe Deck Shuffle Riffle (R&D / Stack)
     const rdShuffledByKnowledge =
       ((prev.corp.rdKnownToCorp?.length ?? 0) > 0 && (next.corp.rdKnownToCorp?.length ?? 0) === 0) ||
       Boolean(
@@ -1006,6 +1248,13 @@ export function detectTableFx(
     brokenSubs,
     cardFlights,
     damageBolt,
+    creditStreams,
+    tagBeam,
+    tagCleared,
+    tokenHops,
+    virusPurged,
+    clickPulses,
+    mulligan,
     collapsedRemotes,
     shuffledDecks,
   };
@@ -1069,6 +1318,46 @@ const incomingListeners = new Map<string, Set<() => void>>();
 let activeDamageBolts: DamageBoltEvent[] = [];
 const damageBoltTimers = new Map<number, ReturnType<typeof setTimeout>>();
 const damageBoltListeners = new Set<() => void>();
+
+let activeCreditStreams: CreditStreamEvent[] = [];
+const creditStreamTimers = new Map<number, ReturnType<typeof setTimeout>>();
+const creditStreamListeners = new Set<() => void>();
+
+const creditPulses = new Map<SideCode, number>();
+const creditPulseTimers = new Map<SideCode, ReturnType<typeof setTimeout>>();
+const creditPulseDelayTimers = new Map<SideCode, ReturnType<typeof setTimeout>>();
+const creditPulseListeners = new Map<SideCode, Set<() => void>>();
+
+let activeTagBeams: TagBeamEvent[] = [];
+const tagBeamTimers = new Map<number, ReturnType<typeof setTimeout>>();
+const tagBeamListeners = new Set<() => void>();
+
+let activeTagFx: TagPillFx | null = null;
+let tagFxTimer: ReturnType<typeof setTimeout> | null = null;
+let tagFxDelayTimer: ReturnType<typeof setTimeout> | null = null;
+const tagFxListeners = new Set<() => void>();
+
+let activeTokenHops: TokenHopEvent[] = [];
+const tokenHopTimers = new Map<number, ReturnType<typeof setTimeout>>();
+const tokenHopListeners = new Set<() => void>();
+
+let badPubPulseId = 0;
+let badPubPulseTimer: ReturnType<typeof setTimeout> | null = null;
+let badPubPulseDelayTimer: ReturnType<typeof setTimeout> | null = null;
+const badPubPulseListeners = new Set<() => void>();
+
+let activeVirusPurge: VirusPurgeEvent | null = null;
+let virusPurgeTimer: ReturnType<typeof setTimeout> | null = null;
+const virusPurgeListeners = new Set<() => void>();
+
+const clickPulseMap = new Map<SideCode, number>();
+const clickPulseTimers = new Map<SideCode, ReturnType<typeof setTimeout>>();
+const clickPulseListeners = new Map<SideCode, Set<() => void>>();
+
+let activeMulligan: MulliganFxEvent | null = null;
+let mulliganTimer: ReturnType<typeof setTimeout> | null = null;
+let mulliganRiffleTimer: ReturnType<typeof setTimeout> | null = null;
+const mulliganListeners = new Set<() => void>();
 
 let activeRemoteCollapses: RemoteCollapseEvent[] = [];
 const remoteCollapseTimers = new Map<number, ReturnType<typeof setTimeout>>();
@@ -1140,6 +1429,46 @@ function notifyDamageBolts() {
   for (const fn of damageBoltListeners) fn();
 }
 
+function notifyCreditStreams() {
+  for (const fn of creditStreamListeners) fn();
+}
+
+function notifyCreditPulse(side: SideCode) {
+  const set = creditPulseListeners.get(side);
+  if (!set) return;
+  for (const fn of set) fn();
+}
+
+function notifyTagBeams() {
+  for (const fn of tagBeamListeners) fn();
+}
+
+function notifyTagFx() {
+  for (const fn of tagFxListeners) fn();
+}
+
+function notifyTokenHops() {
+  for (const fn of tokenHopListeners) fn();
+}
+
+function notifyBadPubPulse() {
+  for (const fn of badPubPulseListeners) fn();
+}
+
+function notifyVirusPurge() {
+  for (const fn of virusPurgeListeners) fn();
+}
+
+function notifyClickPulse(side: SideCode) {
+  const set = clickPulseListeners.get(side);
+  if (!set) return;
+  for (const fn of set) fn();
+}
+
+function notifyMulligan() {
+  for (const fn of mulliganListeners) fn();
+}
+
 function notifyRemoteCollapses() {
   for (const fn of remoteCollapseListeners) fn();
 }
@@ -1148,6 +1477,24 @@ function notifyDeckShuffle(side: SideCode) {
   const set = deckShuffleListeners.get(side);
   if (!set) return;
   for (const fn of set) fn();
+}
+
+function triggerDeckShuffle(side: SideCode) {
+  const id = nextId++;
+  deckShuffles.set(side, { id, side });
+  const oldTimer = deckShuffleTimers.get(side);
+  if (oldTimer) clearTimeout(oldTimer);
+  deckShuffleTimers.set(
+    side,
+    setTimeout(() => {
+      if (deckShuffles.get(side)?.id === id) {
+        deckShuffles.delete(side);
+        deckShuffleTimers.delete(side);
+        notifyDeckShuffle(side);
+      }
+    }, DECK_SHUFFLE_MS),
+  );
+  notifyDeckShuffle(side);
 }
 
 function triggerConduitPlugDelay() {
@@ -1347,7 +1694,6 @@ export function emitTableFx(
       }, RUN_ENDED_MS);
     }
   } else if (prev.activeRun && !next.activeRun && runConduit) {
-    // Run completed cleanly (e.g., after access/breach): clear persistent conduit immediately
     if (runConduitClearTimer) {
       clearTimeout(runConduitClearTimer);
       runConduitClearTimer = null;
@@ -1355,7 +1701,6 @@ export function emitTableFx(
     runConduit = null;
     notifyRunConduit();
   } else if (next.activeRun && !next.activeRun.accessOnly && !runConduit) {
-    // Sync conduit if we joined mid-run (e.g., reload/reconnect)
     runConduit = {
       activeServer: next.activeRun.server,
       entryServer: next.activeRun.server,
@@ -1410,7 +1755,8 @@ export function emitTableFx(
       const id = nextId++;
       const entry: CardFlightEvent = { id, ...flight };
       added.push(entry);
-      const ttl = CARD_FLIGHT_MS[flight.kind] + (flight.delayMs ?? 0);
+      const baseMs = flight.kind === 'trash' && flight.staged ? STAGED_TRASH_MS : CARD_FLIGHT_MS[flight.kind];
+      const ttl = baseMs + (flight.delayMs ?? 0);
       cardFlightTimers.set(
         id,
         setTimeout(() => {
@@ -1420,7 +1766,6 @@ export function emitTableFx(
         }, ttl),
       );
 
-      // Mark newly drawn or installed card as mid-flight so the real card crossfades in on landing
       if (canAnimate && flight.targetCardId && (flight.kind === 'draw' || flight.kind === 'install')) {
         const cardId = flight.targetCardId;
         const handoffMs = Math.round(CARD_FLIGHT_MS[flight.kind] * 0.72) + (flight.delayMs ?? 0);
@@ -1459,6 +1804,226 @@ export function emitTableFx(
     notifyDamageBolts();
   }
 
+  if (fx.creditStreams.length > 0) {
+    const added: CreditStreamEvent[] = [];
+    for (const stream of fx.creditStreams) {
+      const id = nextId++;
+      added.push({ id, ...stream });
+      creditStreamTimers.set(
+        id,
+        setTimeout(() => {
+          creditStreamTimers.delete(id);
+          activeCreditStreams = activeCreditStreams.filter(s => s.id !== id);
+          notifyCreditStreams();
+        }, CREDIT_STREAM_MS),
+      );
+
+      // Pulse the target credit pill right as the converging NSG tokens dock
+      const side = stream.side;
+      const fireCreditPulse = () => {
+        const pid = nextId++;
+        creditPulses.set(side, pid);
+        const oldT = creditPulseTimers.get(side);
+        if (oldT) clearTimeout(oldT);
+        creditPulseTimers.set(
+          side,
+          setTimeout(() => {
+            if (creditPulses.get(side) === pid) {
+              creditPulses.delete(side);
+              creditPulseTimers.delete(side);
+              notifyCreditPulse(side);
+            }
+          }, CREDIT_PULSE_MS),
+        );
+        notifyCreditPulse(side);
+      };
+      const oldDelay = creditPulseDelayTimers.get(side);
+      if (oldDelay) clearTimeout(oldDelay);
+      if (canAnimate) {
+        creditPulseDelayTimers.set(
+          side,
+          setTimeout(() => {
+            creditPulseDelayTimers.delete(side);
+            fireCreditPulse();
+          }, 420),
+        );
+      } else {
+        fireCreditPulse();
+      }
+    }
+    activeCreditStreams = [...activeCreditStreams, ...added].slice(-4);
+    notifyCreditStreams();
+  }
+
+  if (fx.tagBeam) {
+    const id = nextId++;
+    const beam: TagBeamEvent = { id, ...fx.tagBeam };
+    activeTagBeams = [...activeTagBeams.slice(-1), beam];
+    tagBeamTimers.set(
+      id,
+      setTimeout(() => {
+        tagBeamTimers.delete(id);
+        activeTagBeams = activeTagBeams.filter(b => b.id !== id);
+        notifyTagBeams();
+      }, TAG_BEAM_MS),
+    );
+    notifyTagBeams();
+
+    const fireTagLock = () => {
+      const lid = nextId++;
+      activeTagFx = { id: lid, kind: 'lock' };
+      if (tagFxTimer) clearTimeout(tagFxTimer);
+      tagFxTimer = setTimeout(() => {
+        if (activeTagFx?.id === lid) {
+          activeTagFx = null;
+          tagFxTimer = null;
+          notifyTagFx();
+        }
+      }, TAG_PILL_LOCK_MS);
+      notifyTagFx();
+    };
+    if (tagFxDelayTimer) clearTimeout(tagFxDelayTimer);
+    if (canAnimate) {
+      tagFxDelayTimer = setTimeout(() => {
+        tagFxDelayTimer = null;
+        fireTagLock();
+      }, 260);
+    } else {
+      fireTagLock();
+    }
+  } else if (fx.tagCleared) {
+    if (tagFxDelayTimer) {
+      clearTimeout(tagFxDelayTimer);
+      tagFxDelayTimer = null;
+    }
+    const cid = nextId++;
+    activeTagFx = { id: cid, kind: 'clear' };
+    if (tagFxTimer) clearTimeout(tagFxTimer);
+    tagFxTimer = setTimeout(() => {
+      if (activeTagFx?.id === cid) {
+        activeTagFx = null;
+        tagFxTimer = null;
+        notifyTagFx();
+      }
+    }, TAG_PILL_CLEAR_MS);
+    notifyTagFx();
+  }
+
+  if (fx.tokenHops.length > 0) {
+    const added: TokenHopEvent[] = [];
+    for (const hop of fx.tokenHops.slice(0, 4)) {
+      const id = nextId++;
+      added.push({ id, ...hop });
+      tokenHopTimers.set(
+        id,
+        setTimeout(() => {
+          tokenHopTimers.delete(id);
+          activeTokenHops = activeTokenHops.filter(h => h.id !== id);
+          notifyTokenHops();
+        }, TOKEN_HOP_MS),
+      );
+
+      if (hop.kind === 'badpub') {
+        const fireBadPubRing = () => {
+          const rid = nextId++;
+          badPubPulseId = rid;
+          if (badPubPulseTimer) clearTimeout(badPubPulseTimer);
+          badPubPulseTimer = setTimeout(() => {
+            if (badPubPulseId === rid) {
+              badPubPulseId = 0;
+              badPubPulseTimer = null;
+              notifyBadPubPulse();
+            }
+          }, BADPUB_RING_MS);
+          notifyBadPubPulse();
+        };
+        if (badPubPulseDelayTimer) clearTimeout(badPubPulseDelayTimer);
+        if (canAnimate) {
+          badPubPulseDelayTimer = setTimeout(() => {
+            badPubPulseDelayTimer = null;
+            fireBadPubRing();
+          }, 480);
+        } else {
+          fireBadPubRing();
+        }
+      }
+    }
+    activeTokenHops = [...activeTokenHops, ...added].slice(-6);
+    notifyTokenHops();
+  }
+
+  if (fx.virusPurged) {
+    const id = nextId++;
+    activeVirusPurge = { id };
+    if (virusPurgeTimer) clearTimeout(virusPurgeTimer);
+    virusPurgeTimer = setTimeout(() => {
+      if (activeVirusPurge?.id === id) {
+        activeVirusPurge = null;
+        virusPurgeTimer = null;
+        notifyVirusPurge();
+      }
+    }, VIRUS_PURGE_MS);
+    notifyVirusPurge();
+  }
+
+  for (const side of fx.clickPulses) {
+    const id = nextId++;
+    clickPulseMap.set(side, id);
+    const oldT = clickPulseTimers.get(side);
+    if (oldT) clearTimeout(oldT);
+    clickPulseTimers.set(
+      side,
+      setTimeout(() => {
+        if (clickPulseMap.get(side) === id) {
+          clickPulseMap.delete(side);
+          clickPulseTimers.delete(side);
+          notifyClickPulse(side);
+        }
+      }, CLICK_HALO_MS),
+    );
+    notifyClickPulse(side);
+  }
+
+  if (fx.mulligan) {
+    const id = nextId++;
+    const mul: MulliganFxEvent = { id, ...fx.mulligan };
+    activeMulligan = mul;
+    if (mulliganTimer) clearTimeout(mulliganTimer);
+    if (mulliganRiffleTimer) clearTimeout(mulliganRiffleTimer);
+    mulliganTimer = setTimeout(() => {
+      if (activeMulligan?.id === id) {
+        activeMulligan = null;
+        mulliganTimer = null;
+        notifyMulligan();
+      }
+    }, MULLIGAN_FX_MS);
+    notifyMulligan();
+
+    if (canAnimate) {
+      mulliganRiffleTimer = setTimeout(() => {
+        mulliganRiffleTimer = null;
+        triggerDeckShuffle(mul.side);
+      }, 360);
+      mul.newHandCardIds.forEach((cardId, idx) => {
+        const handoffMs = 960 + idx * 55;
+        incomingCards.set(cardId, id);
+        const oldInTimer = incomingTimers.get(cardId);
+        if (oldInTimer) clearTimeout(oldInTimer);
+        incomingTimers.set(
+          cardId,
+          setTimeout(() => {
+            if (incomingCards.get(cardId) === id) {
+              incomingCards.delete(cardId);
+              incomingTimers.delete(cardId);
+              notifyIncomingCard(cardId);
+            }
+          }, handoffMs),
+        );
+        notifyIncomingCard(cardId);
+      });
+    }
+  }
+
   if (fx.collapsedRemotes.length > 0) {
     const added: RemoteCollapseEvent[] = [];
     for (const serverId of fx.collapsedRemotes) {
@@ -1478,21 +2043,7 @@ export function emitTableFx(
   }
 
   for (const side of fx.shuffledDecks) {
-    const id = nextId++;
-    deckShuffles.set(side, { id, side });
-    const oldTimer = deckShuffleTimers.get(side);
-    if (oldTimer) clearTimeout(oldTimer);
-    deckShuffleTimers.set(
-      side,
-      setTimeout(() => {
-        if (deckShuffles.get(side)?.id === id) {
-          deckShuffles.delete(side);
-          deckShuffleTimers.delete(side);
-          notifyDeckShuffle(side);
-        }
-      }, DECK_SHUFFLE_MS),
-    );
-    notifyDeckShuffle(side);
+    triggerDeckShuffle(side);
   }
 
   return fx;
@@ -1596,6 +2147,89 @@ export function clearTableFx(): void {
   if (activeDamageBolts.length > 0) {
     activeDamageBolts = [];
     notifyDamageBolts();
+  }
+
+  for (const t of creditStreamTimers.values()) clearTimeout(t);
+  creditStreamTimers.clear();
+  if (activeCreditStreams.length > 0) {
+    activeCreditStreams = [];
+    notifyCreditStreams();
+  }
+
+  const dirtyCreditPulses = Array.from(creditPulses.keys());
+  for (const t of creditPulseTimers.values()) clearTimeout(t);
+  for (const t of creditPulseDelayTimers.values()) clearTimeout(t);
+  creditPulseTimers.clear();
+  creditPulseDelayTimers.clear();
+  creditPulses.clear();
+  for (const side of dirtyCreditPulses) notifyCreditPulse(side);
+
+  for (const t of tagBeamTimers.values()) clearTimeout(t);
+  tagBeamTimers.clear();
+  if (activeTagBeams.length > 0) {
+    activeTagBeams = [];
+    notifyTagBeams();
+  }
+
+  if (tagFxTimer) {
+    clearTimeout(tagFxTimer);
+    tagFxTimer = null;
+  }
+  if (tagFxDelayTimer) {
+    clearTimeout(tagFxDelayTimer);
+    tagFxDelayTimer = null;
+  }
+  if (activeTagFx) {
+    activeTagFx = null;
+    notifyTagFx();
+  }
+
+  for (const t of tokenHopTimers.values()) clearTimeout(t);
+  tokenHopTimers.clear();
+  if (activeTokenHops.length > 0) {
+    activeTokenHops = [];
+    notifyTokenHops();
+  }
+
+  if (badPubPulseTimer) {
+    clearTimeout(badPubPulseTimer);
+    badPubPulseTimer = null;
+  }
+  if (badPubPulseDelayTimer) {
+    clearTimeout(badPubPulseDelayTimer);
+    badPubPulseDelayTimer = null;
+  }
+  if (badPubPulseId !== 0) {
+    badPubPulseId = 0;
+    notifyBadPubPulse();
+  }
+
+  if (virusPurgeTimer) {
+    clearTimeout(virusPurgeTimer);
+    virusPurgeTimer = null;
+  }
+  if (activeVirusPurge) {
+    activeVirusPurge = null;
+    notifyVirusPurge();
+  }
+
+  const dirtyClicks = Array.from(clickPulseMap.keys());
+  for (const t of clickPulseTimers.values()) clearTimeout(t);
+  clickPulseTimers.clear();
+  clickPulseMap.clear();
+  for (const side of dirtyClicks) notifyClickPulse(side);
+
+  if (mulliganTimer) {
+    clearTimeout(mulliganTimer);
+    mulliganTimer = null;
+  }
+  if (mulliganRiffleTimer) {
+    clearTimeout(mulliganRiffleTimer);
+    mulliganRiffleTimer = null;
+  }
+  if (activeMulligan) {
+    activeMulligan = null;
+    notifyMulligan();
   }
 
   for (const t of remoteCollapseTimers.values()) clearTimeout(t);
@@ -1821,6 +2455,144 @@ export function useDamageBolts(): readonly DamageBoltEvent[] {
       damageBoltListeners.add(cb);
       return () => {
         damageBoltListeners.delete(cb);
+      };
+    },
+    getSnapshot,
+    getSnapshot,
+  );
+}
+
+export function useCreditStreams(): readonly CreditStreamEvent[] {
+  const getSnapshot = () => activeCreditStreams;
+  return useSyncExternalStore(
+    cb => {
+      creditStreamListeners.add(cb);
+      return () => {
+        creditStreamListeners.delete(cb);
+      };
+    },
+    getSnapshot,
+    getSnapshot,
+  );
+}
+
+export function useCreditPulse(side: SideCode): number {
+  const getSnapshot = () => creditPulses.get(side) ?? 0;
+  return useSyncExternalStore(
+    cb => {
+      let set = creditPulseListeners.get(side);
+      if (!set) {
+        set = new Set();
+        creditPulseListeners.set(side, set);
+      }
+      set.add(cb);
+      return () => {
+        set!.delete(cb);
+        if (set!.size === 0) creditPulseListeners.delete(side);
+      };
+    },
+    getSnapshot,
+    getSnapshot,
+  );
+}
+
+export function useTagBeams(): readonly TagBeamEvent[] {
+  const getSnapshot = () => activeTagBeams;
+  return useSyncExternalStore(
+    cb => {
+      tagBeamListeners.add(cb);
+      return () => {
+        tagBeamListeners.delete(cb);
+      };
+    },
+    getSnapshot,
+    getSnapshot,
+  );
+}
+
+export function useTagFx(): TagPillFx | null {
+  const getSnapshot = () => activeTagFx;
+  return useSyncExternalStore(
+    cb => {
+      tagFxListeners.add(cb);
+      return () => {
+        tagFxListeners.delete(cb);
+      };
+    },
+    getSnapshot,
+    getSnapshot,
+  );
+}
+
+export function useTokenHops(): readonly TokenHopEvent[] {
+  const getSnapshot = () => activeTokenHops;
+  return useSyncExternalStore(
+    cb => {
+      tokenHopListeners.add(cb);
+      return () => {
+        tokenHopListeners.delete(cb);
+      };
+    },
+    getSnapshot,
+    getSnapshot,
+  );
+}
+
+export function useBadPubPulse(): number {
+  const getSnapshot = () => badPubPulseId;
+  return useSyncExternalStore(
+    cb => {
+      badPubPulseListeners.add(cb);
+      return () => {
+        badPubPulseListeners.delete(cb);
+      };
+    },
+    getSnapshot,
+    getSnapshot,
+  );
+}
+
+export function useVirusPurge(): VirusPurgeEvent | null {
+  const getSnapshot = () => activeVirusPurge;
+  return useSyncExternalStore(
+    cb => {
+      virusPurgeListeners.add(cb);
+      return () => {
+        virusPurgeListeners.delete(cb);
+      };
+    },
+    getSnapshot,
+    getSnapshot,
+  );
+}
+
+export function useClickPulse(side: SideCode): number {
+  const getSnapshot = () => clickPulseMap.get(side) ?? 0;
+  return useSyncExternalStore(
+    cb => {
+      let set = clickPulseListeners.get(side);
+      if (!set) {
+        set = new Set();
+        clickPulseListeners.set(side, set);
+      }
+      set.add(cb);
+      return () => {
+        set!.delete(cb);
+        if (set!.size === 0) clickPulseListeners.delete(side);
+      };
+    },
+    getSnapshot,
+    getSnapshot,
+  );
+}
+
+export function useMulliganFx(): MulliganFxEvent | null {
+  const getSnapshot = () => activeMulligan;
+  return useSyncExternalStore(
+    cb => {
+      mulliganListeners.add(cb);
+      return () => {
+        mulliganListeners.delete(cb);
       };
     },
     getSnapshot,

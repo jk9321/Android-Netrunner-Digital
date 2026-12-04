@@ -465,6 +465,7 @@ function GameScreen({
   const selectedCard = [...corp.hq, ...runner.grip].find(c => c.instanceId === selectedCardId);
   const runnerFlow = useRunnerInstallFlow(activePlayer === 'runner' && runnerCanAct);
   const flipHotseatBoards = useFlipHotseatBoards();
+  const tableAnimationsOn = useAnimationsEnabled();
   const corpHandDocked = canSeeCorpSecrets(viewer);
   const runnerHandDocked = canSeeRunnerSecrets(viewer);
   // Open Table shows both hands at once (Corp top, Runner bottom); single-seat & hotseat keep your hand at the bottom.
@@ -938,7 +939,7 @@ function GameScreen({
             hideAccessedPanel={accessedDocked}
             hideSubroutineToasts
             hidePlayedToast
-            hideScoredFates
+            hideAllFates={tableAnimationsOn}
             corpOnBottom={corpOnBottom}
             themeSide={chromeSide}
           />
