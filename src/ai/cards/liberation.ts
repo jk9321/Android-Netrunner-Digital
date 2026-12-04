@@ -604,8 +604,9 @@ export const LIBERATION: Record<string, CardAI> = {
   '34083': {
     synergy: { wants: { hq: 1, rd: 1 } },
     value: { rig: 1 },
-    // After three big central runs, the Corp shuffles back (or loses) cards from Archives
-    runner: (state, code) => 3 * counterWorthOf(state, code, 'power') * 0.5,
+    // After three big central runs the Corp loses 10 credits: the counters still to come, at half (the ones it holds are
+    // countersWorth's on the board, R-143; R-186)
+    runner: (state, code, card) => Math.max(0, 3 - (card?.tokens.power ?? 0)) * counterWorthOf(state, code, 'power') * 0.5,
     counters: { power: () => 0.8 }, // A third of a disruption
   },
   // Juli Moreira Lee
