@@ -22,9 +22,10 @@ export function wholeTable(over: Values = {}): Values {
   return { ...roundZero(), ...over };
 }
 
-/** The side's training entries, centred on `published` (a whole table). */
-export function learnEntries(side: Side, published: Values): Entry[] {
-  const vector = new Set<string>(vectorOf(side));
+/** The side's training entries, centred on `published` (a whole table), less any `fixed` ids (they keep their published value). */
+export function learnEntries(side: Side, published: Values, fixed: readonly string[] = []): Entry[] {
+  const held = new Set(fixed);
+  const vector = new Set<string>(vectorOf(side).filter(id => !held.has(id)));
   return parseEntries(
     ENTRIES.filter(e => vector.has(e.id)).map(e => ({
       id: e.id,

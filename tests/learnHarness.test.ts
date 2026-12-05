@@ -56,6 +56,32 @@ describe('learn settings and deals', () => {
     expect(() => parseSettings({ ...round1, heldOut: { corp: ['catalyst-starter'], runner: [] } })).toThrow(/not a corp deck/);
     expect(() => parseSettings({ ...round1, screen: { ...round1.screen, dryTopN: 3 } })).toThrow(/dry/);
   });
+  it('the Corp block: no pilot, the Runner block\'s sizes and held-out decks, fixed ids held at their published value', () => {
+    const corp = settingsFile('round-1-corp');
+    expect(corp.side).toBe('corp');
+    expect(corp.pilot).toBeUndefined();
+    for (const k of ['pool', 'heldOut', 'gameCapSeconds', 'maxGamesPerProcess', 'trainingDebtsOff', 'screen', 'spsa', 'check', 'keep'] as const) expect(corp[k]).toEqual(round1[k]);
+    expect(() => planFirst(corp, 'corp-1', 0, 'pilot', SHA)).toThrow(/no pilot/);
+    // the fixed ids leave the Corp vector; the opponent (Runner) entries keep theirs
+    const fixed = corp.fixed!;
+    expect(fixed).toHaveLength(11);
+    const f = blockFrame(corp);
+    const tunedIds = f.tuned.entries.map(e => e.id);
+    for (const id of fixed) expect(tunedIds).not.toContain(id);
+    expect(tunedIds.length).toBe(vectorOf('corp').length - fixed.length);
+    expect(f.opponent.entries.map(e => e.id)).toContain('anyBreaker');
+    // every arm of a screen pair plays the published value of each fixed id, the published table set by the file
+    const over = { ...corp, published: { corp: { defaultKeep: 1.7 }, runner: { anyBreaker: 2.5 } } } as LearnSettings;
+    const screen = planFirst({ ...over, screen: { ...over.screen, pairs: 4 } }, 'corp-1', 1, 'screen', SHA);
+    for (const i of [0, 1, 2, 3]) {
+      const t = rebuildPair(screen, i);
+      for (const id of fixed) expect([t.plus[id], t.minus[id]]).toEqual([screen.tuned.published[id], screen.tuned.published[id]]);
+      expect(t.plus.defaultKeep).toBe(1.7);
+    }
+    expect(screen.opponent.published.anyBreaker).toBe(2.5);
+    expect(() => parseSettings({ ...corp, fixed: ['noSuchEntry'] })).toThrow(/fixed id noSuchEntry/);
+    expect(() => parseSettings({ ...round1, fixed: ['promptDrawnKeep'] })).toThrow(/not in the runner vector/);
+  });
   it('held-out decks never train; Parhelion decks join when asked', () => {
     for (const side of ['corp', 'runner'] as const) {
       const pool = trainingPool(round1, side);
