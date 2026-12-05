@@ -79,7 +79,7 @@ export function digValue(state: GameState, side: SideCode): number {
   const corpAt = progress(state, 'corp');
   const pressure = (corpAt >= 5 ? 1 : corpAt >= 3 ? 0.5 : 0) + (scoring ? 0.5 : 0);
   // Ice types the Corp has shown that nothing installed or in the grip breaks
-  const covered = rigCoverage([...runner.rig.programs, ...runner.grip]);
+  const covered = rigCoverage([...runner.rig.programs, ...runner.grip], runner.grip);
   if (covered.anyBreakers === 0) {
     const faced = new Set(Object.values(state.corp.servers).flatMap(s => s.ice.filter(i => i.isRezzed).flatMap(i => iceSubtypes(i, state))));
     for (const type of ICE_TYPES) {
@@ -92,16 +92,20 @@ export function digValue(state: GameState, side: SideCode): number {
 }
 
 
-/** A breaker that breaks by spending a hosted copy of itself (CardAI.hostsCopies: Matryoshka) covers ice only while it hosts one. */
-const covers = (card: CardInstance): boolean => !CARDS[card.cardCode]?.hostsCopies || (card.hostedCards ?? []).some(h => h.cardCode === card.cardCode);
+/**
+ * A breaker that breaks by spending a hosted copy of itself (CardAI.hostsCopies: Matryoshka) covers ice only while it hosts
+ * one or another copy is in `grip` to host (a click; the stress-deck smoke: with hosted copies only, it was never installed).
+ */
+const covers = (card: CardInstance, grip: CardInstance[]): boolean =>
+  !CARDS[card.cardCode]?.hostsCopies || [...(card.hostedCards ?? []), ...grip].some(h => h.cardCode === card.cardCode && h.instanceId !== card.instanceId);
 
 /** Icebreaker coverage: each ice subtype the rig can break is worth a lot. */
-export function rigCoverage(cards: CardInstance[]): { covered: Set<string>; anyBreakers: number } {
+export function rigCoverage(cards: CardInstance[], grip: CardInstance[] = []): { covered: Set<string>; anyBreakers: number } {
   const covered = new Set<string>();
   let anyBreakers = 0;
   for (const card of cards) {
     const script = breakerScript(card);
-    if (!script || !covers(card)) continue;
+    if (!script || !covers(card, grip)) continue;
     if (script.breaks === 'any') anyBreakers++;
     else covered.add(script.breaks);
   }
@@ -116,9 +120,9 @@ export const isOneUse = (card: CardInstance): boolean => /when (?:the|this) run 
 export function runnerRigValue(state: GameState): number {
   const rig = state.runner.rig;
   const cards = [...rig.programs, ...rig.hardware, ...rig.resources];
-  const { covered, anyBreakers } = rigCoverage(rig.programs);
+  const { covered, anyBreakers } = rigCoverage(rig.programs, state.runner.grip);
   // Step 5b: each ice type by the stops it saves; an AI breaker covers the rest at a discount
-  const aiShare = anyBreakers === 0 ? 0 : Math.max(...rig.programs.filter(p => breakerScript(p)?.breaks === 'any' && covers(p)).map(p => (isOneUse(p) ? P(K.aiBreakerShare) / P(K.oneUseDivisor) : P(K.aiBreakerShare))));
+  const aiShare = anyBreakers === 0 ? 0 : Math.max(...rig.programs.filter(p => breakerScript(p)?.breaks === 'any' && covers(p, state.runner.grip)).map(p => (isOneUse(p) ? P(K.aiBreakerShare) / P(K.oneUseDivisor) : P(K.aiBreakerShare))));
   const odds = iceTypeOdds(state);
   let value = ICE_TYPES.reduce((n, t) => n + (covered.has(t) ? 1 : aiShare) * breakerTypeWorth(state, t, odds), 0);
   for (const card of cards) value = addRigCard(state, card, value);

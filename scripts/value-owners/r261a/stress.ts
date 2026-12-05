@@ -67,8 +67,10 @@ for (const seed of seeds) {
   const lines = st.log.map(l => (l as { message?: string }).message ?? '');
   const count = (re: RegExp) => lines.filter(l => re.test(l)).length;
   const uses = {
+    matryoshkaInstall: count(/to install Matryoshka/),
     matryoshkaHost: count(/hosted a copy of Matryoshka/),
     matryoshkaBreak: count(/turned a hosted Matryoshka facedown/),
+    vialInstall: count(/to install Poison Vial/),
     vialBreak: count(/power counter on Poison Vial to break/),
     wakeAccess: count(/from WAKE Implant to access/),
     raindrops: count(/Runner spent .* to play Raindrops Cut Stone/),
