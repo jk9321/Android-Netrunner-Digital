@@ -13,7 +13,7 @@ name: AI learn
 #   gh api -X POST repos/<owner>/<repo>/actions/workflows/ai-learn.yml/dispatches -f ref=beta \
 #     -f 'inputs[block]=runner-1' -f 'inputs[step]=0' -f 'inputs[kind]=pilot' -f 'inputs[ref]=<sha>' \
 #     -f 'inputs[settings]=scripts/learn/settings/round-1-runner.json' -f 'inputs[chain]=yes'
-run-name: AI learn ${{ inputs.block }} step ${{ inputs.step }} ${{ inputs.kind }} · learn, over 60 minutes${{ inputs.label && format(' · {0}', inputs.label) || '' }}
+run-name: AI learn ${{ inputs.block }} step ${{ inputs.step }} ${{ inputs.kind }}${{ inputs.retry != '0' && inputs.retry != '' && ' retry' || '' }} · learn, over 60 minutes${{ inputs.label && format(' · {0}', inputs.label) || '' }}
 on:
   workflow_dispatch:
     inputs:
@@ -45,6 +45,10 @@ on:
         description: Dry settings only (settings.dry true) - step:N makes shard 0 fail at step N (passed down the chain), to test the stop and the re-run from the file
         required: false
         default: ''
+      retry:
+        description: Automatic retries of this step so far (the failed job re-dispatches a failed step once with 1; leave 0)
+        required: false
+        default: '0'
 
 permissions:
   contents: read
@@ -147,9 +151,14 @@ jobs:
         with:
           name: step
           path: step
-      # 4 processes a runner; any process that fails fails the shard (and so stops the chain)
+      # 4 processes a runner, each with a 3 GB heap (a game process peaks under 1 GB; four of them leave the 16 GB runner
+      # room, so a runaway fails its own process and names it instead of taking the runner down). With
+      # scripts/learn/shard.mjs at the ref, each process runs under it: a game past the cap + 60 s is killed and recorded
+      # capped, a process that dies in a game records it crashed, and the process goes on from the next game. Older refs
+      # play as before. A process that still fails fails the shard (the failed job retries the step once).
       - name: Play
         env:
+          NODE_OPTIONS: --max-old-space-size=3072
           FAIL_TEST: ${{ inputs.fail_test }}
           SETTINGS: ${{ inputs.settings }}
           LEARN_STEP: step/step.json
@@ -162,14 +171,19 @@ jobs:
           fi
           pids=()
           for i in 0 1 2 3; do
-            SHARD=$(( ${{ matrix.job }} * 4 + i ))/${{ needs.plan.outputs.shards }} npx vite-node scripts/corp-losses.ts -- 1 normal > out/${{ matrix.job }}-$i.json &
+            export SHARD=$(( ${{ matrix.job }} * 4 + i ))/${{ needs.plan.outputs.shards }}
+            if [ -f scripts/learn/shard.mjs ]; then
+              node scripts/learn/shard.mjs out/${{ matrix.job }}-$i.json -- npx vite-node scripts/corp-losses.ts -- 1 normal &
+            else
+              npx vite-node scripts/corp-losses.ts -- 1 normal > out/${{ matrix.job }}-$i.json &
+            fi
             pids+=($!)
           done
           for p in "${pids[@]}"; do wait "$p"; done
       - uses: actions/upload-artifact@v4
         with:
           name: shard-${{ matrix.job }}
-          path: out/
+          path: out/*.json
 
   summary:
     needs: [plan, shard]
@@ -248,7 +262,7 @@ jobs:
           if [ "$NEXT" = same ]; then step="${{ inputs.step }}"; kind="${{ inputs.kind }}"; else step="$NEXT"; kind="$NEXT_KIND"; fi
           gh api -X POST "repos/${{ github.repository }}/actions/workflows/ai-learn.yml/dispatches" -f ref="${{ github.ref_name }}" \
             -f "inputs[block]=${{ inputs.block }}" -f "inputs[step]=$step" -f "inputs[kind]=$kind" -f "inputs[ref]=${{ inputs.ref }}" \
-            -f "inputs[settings]=${{ inputs.settings }}" -f "inputs[chain]=yes" -f "inputs[label]=${{ inputs.label }}" -f "inputs[fail_test]=${{ inputs.fail_test }}"
+            -f "inputs[settings]=${{ inputs.settings }}" -f "inputs[chain]=yes" -f "inputs[label]=${{ inputs.label }}" -f "inputs[fail_test]=${{ inputs.fail_test }}" -f "inputs[retry]=0"
           echo "Dispatched step $step ($kind) from ${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
       - name: Chain stopped
         if: steps.advance.outputs.next == 'stop'
@@ -256,28 +270,42 @@ jobs:
           STOP: ${{ steps.advance.outputs.stop }}
         run: echo "Chain stops - $STOP" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # Any job failed or was cancelled: the chain stops (nothing above dispatched) and the block's STATUS.txt says FAILED with
-  # the run and how to re-run the step from its file (the file on ai-batch-results is as the last good run left it)
+  # Any job failed or was cancelled: nothing above dispatched. A FAILURE (not a cancel) with chain=yes and no retry yet
+  # re-dispatches the same step from its file once (retry 1; e.g. a runner that lost contact) and logs RETRY; a second
+  # failure, a cancelled run or chain=no stops the chain, and the block's STATUS.txt says FAILED with the run and how to
+  # re-run the step from its file (the file on ai-batch-results is as the last good run left it)
   failed:
     needs: [slot, plan, shard, summary]
     if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
           sparse-checkout: ${{ inputs.settings }}
           sparse-checkout-cone-mode: false
-      - name: Mark the block FAILED on ai-batch-results
+      - name: Mark the block FAILED (or RETRY) on ai-batch-results
+        id: mark
         env:
           SETTINGS: ${{ inputs.settings }}
           RESULTS: slot ${{ needs.slot.result }}, plan ${{ needs.plan.result }}, shard ${{ needs.shard.result }}, summary ${{ needs.summary.result }}
+          RETRY: ${{ inputs.retry || '0' }}
+          CANCELLED: ${{ contains(needs.*.result, 'cancelled') }}
         run: |
           round=$(node -p "JSON.parse(require('fs').readFileSync(process.env.SETTINGS, 'utf8')).round")
           dir="learn/$round/${{ inputs.block }}"
-          line="$(date -u +%FT%TZ) run ${{ github.run_id }} step ${{ inputs.step }} (${{ inputs.kind }}): FAILED ($RESULTS); chain stopped. Re-run from the file: dispatch ai-learn.yml with the same block, step ${{ inputs.step }}, kind ${{ inputs.kind }}, ref ${{ inputs.ref }}, settings $SETTINGS"
+          if [ "${{ inputs.chain }}" = yes ] && [ "$RETRY" = 0 ] && [ "$CANCELLED" != true ]; then
+            echo "retry=1" >> "$GITHUB_OUTPUT"
+            line="$(date -u +%FT%TZ) run ${{ github.run_id }} step ${{ inputs.step }} (${{ inputs.kind }}): FAILED ($RESULTS); RETRY 1 of 1 - the same step re-dispatched from its file"
+          else
+            why="chain stopped"
+            [ "$RETRY" != 0 ] && why="failed again after $RETRY retry, chain stopped"
+            [ "$CANCELLED" = true ] && why="cancelled, chain stopped (no retry)"
+            line="$(date -u +%FT%TZ) run ${{ github.run_id }} step ${{ inputs.step }} (${{ inputs.kind }}): FAILED ($RESULTS); $why. Re-run from the file: dispatch ai-learn.yml with the same block, step ${{ inputs.step }}, kind ${{ inputs.kind }}, ref ${{ inputs.ref }}, settings $SETTINGS"
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git sparse-checkout disable
@@ -289,3 +317,12 @@ jobs:
           git commit -qm "Learn ${{ inputs.block }} step ${{ inputs.step }}: FAILED, run ${{ github.run_id }}"
           for i in 1 2 3; do git push origin ai-batch-results && break; git pull --rebase origin ai-batch-results; done
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
+      - name: Retry the step once
+        if: steps.mark.outputs.retry == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/ai-learn.yml/dispatches" -f ref="${{ github.ref_name }}" \
+            -f "inputs[block]=${{ inputs.block }}" -f "inputs[step]=${{ inputs.step }}" -f "inputs[kind]=${{ inputs.kind }}" -f "inputs[ref]=${{ inputs.ref }}" \
+            -f "inputs[settings]=${{ inputs.settings }}" -f "inputs[chain]=yes" -f "inputs[label]=${{ inputs.label }}" -f "inputs[fail_test]=${{ inputs.fail_test }}" -f "inputs[retry]=1"
+          echo "Retry 1: dispatched step ${{ inputs.step }} (${{ inputs.kind }}) again from ${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
