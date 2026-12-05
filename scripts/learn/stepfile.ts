@@ -16,7 +16,7 @@ import { buildSpace, parseEntries, toValues, type Entry, type Values } from './e
 import { opponentTable, type OpponentPick } from './opponent';
 import { signVector } from './rng';
 import { screenArms } from './screen';
-import { spsaArms, type SpsaState } from './spsa';
+import { spsaArms, spsaPerturb, type SpsaState } from './spsa';
 
 export const STEP_FILE_VERSION = 1;
 
@@ -51,10 +51,15 @@ export interface PairRecord {
 export interface StepSettings {
   /** pilot, screen: the swing in search space (ln 1.5). */
   swing?: number;
+  /** pilot, screen: each coordinate's symmetric swing (min(swing, distance to the nearer bound)); the arms use these. */
+  swings?: number[];
   /** screen: the Benjamini-Hochberg false discovery rate. */
   fdr?: number;
   /** spsa: the state at the step's start (its theta equals the file's theta). */
   spsa?: SpsaState;
+  /** spsa: each active coordinate's arm centre m_j = clip(theta_j, lo + c_k, hi - c_k) and perturbation c_kj (spsa.ts). */
+  spsaMid?: number[];
+  spsaCk?: number[];
   /** check: stop rule. */
   stopBelow?: number;
   seMult?: number;
@@ -136,12 +141,14 @@ export function pairPoints(file: StepFile, pair: PairRecord): { plus: number[]; 
     case 'pilot':
     case 'screen': {
       if (pair.perturb.kind !== 'sign') throw new Error('pairPoints: expected a sign seed');
-      return screenArms(file.theta.search, signVector(pair.perturb.seed, n), file.settings.swing ?? Math.log(1.5));
+      return screenArms(file.theta.search, signVector(pair.perturb.seed, n), file.settings.swings ?? file.settings.swing ?? Math.log(1.5));
     }
     case 'spsa': {
       if (pair.perturb.kind !== 'delta') throw new Error('pairPoints: expected a Delta seed');
       const st = file.settings.spsa!;
-      return spsaArms({ ...st, theta: file.theta.search }, signVector(pair.perturb.seed, st.active.length));
+      const state = { ...st, theta: file.theta.search };
+      const perturb = file.settings.spsaCk && file.settings.spsaMid ? { mids: file.settings.spsaMid, cks: file.settings.spsaCk } : spsaPerturb(state, buildSpace(file.tuned.entries));
+      return spsaArms(state, signVector(pair.perturb.seed, st.active.length), perturb);
     }
     case 'check':
     case 'keep':

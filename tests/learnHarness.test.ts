@@ -201,9 +201,12 @@ describe('learn chain', () => {
     const auto = planNext({ ...round1 }, done, fs);
     if (!('plan' in auto)) throw new Error('expected a plan');
     const sp = buildSpace(screen.tuned.entries);
-    const g = ['group:hand', 'group:tags', 'group:click'].map(n => Math.abs(fs.screen!.effects[sp.coords.findIndex(c => c.name === n)].beta) / 100 / (2 * Math.log(1.5))).sort((x, y) => x - y)[1];
+    const g = ['group:hand', 'group:tags', 'group:click'].map(n => fs.screen!.effects[sp.coords.findIndex(c => c.name === n)]).map(e => Math.abs(e.beta) / 100 / (2 * e.swing)).sort((x, y) => x - y)[1];
     expect(auto.plan.settings.spsa!.settings.A).toBe(1);
-    if (g > 0) expect(auto.plan.settings.spsa!.settings.a).toBeCloseTo(gainFor(0.1, g, 1), 10);
+    expect(g).toBeGreaterThan(0);
+    expect(auto.plan.settings.spsa!.settings.a).toBeCloseTo(gainFor(0.1, g, 1), 10);
+    // click's group sits 0.22 above its lower bound: its screen swing is that, not ln 1.5
+    expect(screen.settings.swings![sp.coords.findIndex(c => c.name === 'group:click')]).toBeCloseTo(-sp.coords.find(c => c.name === 'group:click')!.lo, 10);
     const spsaDone = playAll(nDry.plan);
     expect(planNext(dry, spsaDone, summariseStep(spsaDone))).toMatchObject({ stop: 'stopAfterStep 2' });
   });

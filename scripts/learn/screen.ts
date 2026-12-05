@@ -7,7 +7,11 @@
  * beta_j = mean_p(d_p * s_pj): about the tuned side's win-rate change from the coordinate's -50% to its +50% (both
  * swings together), the least-squares fit when the sign vectors are near orthogonal. Its SE comes from the residual
  * spread after all the effects are taken out; z = beta / SE; Benjamini-Hochberg at 10% (two-sided) gives the pass list.
+ * Swings are per coordinate and symmetric (round coordinator, 2026-12-05): swing_j = min(ln 1.5, the distance from the
+ * centre to the nearer bound), so the two arms never clip unevenly (a clipped arm biases beta_j). Each effect is read
+ * over its own swing and reports it; a coordinate at a bound (swing 0) is read as no effect (p 1).
  */
+import type { Space } from './entries';
 import { seedOf, signVector } from './rng';
 import { benjaminiHochberg, POINTS, twoSidedP, mean, variance } from './stats';
 
@@ -23,8 +27,10 @@ export interface SignedPair {
 export interface Effect {
   coord: number;
   name: string;
-  /** Points: win-rate change from -swing to +swing. */
+  /** Points: win-rate change from -swing to +swing (this coordinate's own swing). */
   beta: number;
+  /** The coordinate's swing in search units (ln 1.5 unless a bound is nearer). */
+  swing: number;
   se: number;
   z: number;
   p: number;
@@ -48,17 +54,25 @@ export function signSeed(block: string, step: number, pair: number): number {
   return seedOf(block, step, pair, 'sign');
 }
 
-/** Both arms of a screen pair in search space (clipped by the caller's `toValues`). */
-export function screenArms(centre: readonly number[], signs: readonly number[], swing = SWING): { plus: number[]; minus: number[] } {
+/** Each coordinate's symmetric swing: min(swing, distance from the centre to the nearer bound), never below 0. */
+export function symmetricSwings(space: Space, centre: readonly number[], swing = SWING): number[] {
+  if (centre.length !== space.coords.length) throw new Error('symmetricSwings: centre length');
+  return space.coords.map((c, j) => Math.max(0, Math.min(swing, c.hi - centre[j], centre[j] - c.lo)));
+}
+
+/** Both arms of a screen pair in search space: every coordinate moved by +/- its own swing (one number: the same for all). */
+export function screenArms(centre: readonly number[], signs: readonly number[], swing: number | readonly number[] = SWING): { plus: number[]; minus: number[] } {
   if (signs.length !== centre.length) throw new Error(`screenArms: ${signs.length} signs for ${centre.length} coordinates`);
+  const w = (j: number) => (typeof swing === 'number' ? swing : swing[j]);
+  if (typeof swing !== 'number' && swing.length !== centre.length) throw new Error('screenArms: swings length');
   return {
-    plus: centre.map((c, j) => c + signs[j] * swing),
-    minus: centre.map((c, j) => c - signs[j] * swing),
+    plus: centre.map((c, j) => c + signs[j] * w(j)),
+    minus: centre.map((c, j) => c - signs[j] * w(j)),
   };
 }
 
 /** The screen's regression read and Benjamini-Hochberg pass list. */
-export function screenRead(pairs: readonly SignedPair[], names: readonly string[], fdr = 0.1): ScreenRead {
+export function screenRead(pairs: readonly SignedPair[], names: readonly string[], fdr = 0.1, swings?: readonly number[]): ScreenRead {
   const m = names.length;
   const n = pairs.length;
   if (n <= m + 1) throw new Error(`screenRead: ${n} pairs cannot read ${m} coordinates`);
@@ -83,8 +97,10 @@ export function screenRead(pairs: readonly SignedPair[], names: readonly string[
   const residualSd = Math.sqrt(rss / (n - m - 1));
   const se = residualSd / Math.sqrt(n);
   const effects: Effect[] = beta.map((b, j) => {
-    const z = b / se;
-    return { coord: j, name: names[j], beta: b * POINTS, se: se * POINTS, z, p: twoSidedP(z), pass: false };
+    const swing = swings ? swings[j] : SWING;
+    // a coordinate at a bound did not move: whatever its column reads is noise
+    const z = swing > 0 ? b / se : 0;
+    return { coord: j, name: names[j], beta: swing > 0 ? b * POINTS : 0, swing, se: se * POINTS, z, p: swing > 0 ? twoSidedP(z) : 1, pass: false };
   });
   for (const j of benjaminiHochberg(effects.map(e => e.p), fdr)) effects[j].pass = true;
   const passed = effects
