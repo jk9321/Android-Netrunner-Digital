@@ -57,7 +57,7 @@ const salvoFlow = prompts({
   }),
 });
 
-export const salvoTesting: CardScript = {
+const salvoTesting: CardScript = {
   triggers: {
     agenda_scored: ctx => salvoFlow.choice(ctx, 'damage', { side: 'corp', message: 'Salvo Testing: do 1 core damage?', options: yesNo('Do 1 core damage') }),
   },
@@ -112,7 +112,7 @@ export const fujii: CardScript = {
 // Oracle Thinktank: When the Runner steals this agenda, give them 1 tag. [click], remove 1 tag:
 // Shuffle this agenda into R&D. The Corp can use this ability only if this agenda is in the
 // Runner's score area.
-export const oracleThinktank: CardScript = {
+const oracleThinktank: CardScript = {
   triggers: { agenda_stolen: (ctx, e) => isSelf(ctx, e.card) && giveTags(ctx.state, 1) },
   abilities: [
     {
@@ -141,7 +141,7 @@ const slashAndBurnFlow = prompts({
   place: cards<{ n: number }>(({ state }, a) => placeAdvancement(state, a.ids[0], 2, 'Slash and Burn Agriculture')),
 });
 
-export const slashAndBurn: CardScript = {
+const slashAndBurn: CardScript = {
   abilities: [
     {
       label: 'Reveal and trash this agenda from HQ: place 2 advancement counters on 1 installed card you can advance.',
@@ -183,7 +183,7 @@ const lightningLabFlow = prompts({
   }),
 });
 
-export const lightningLab: CardScript = {
+const lightningLab: CardScript = {
   triggers: {
     agenda_scored: onScore(({ card }) => addCounters(card, 'agenda', 1)),
     run_begins: (ctx, e) => {
@@ -229,7 +229,7 @@ const seeHowTheyRunFlow = prompts({
   }),
 });
 
-export const seeHowTheyRun: CardScript = {
+const seeHowTheyRun: CardScript = {
   triggers: {
     agenda_scored: onScore(ctx => {
       giveTags(ctx.state, 1);
@@ -354,7 +354,7 @@ const stokeFlow = prompts({
   }),
 });
 
-export const stokeTheEmbers: CardScript = {
+const stokeTheEmbers: CardScript = {
   triggers: {
     agenda_scored: onScore(ctx => {
       gainFromCard(ctx.state, 'corp', 3, ctx.card);
@@ -412,7 +412,7 @@ function eminentReturn(state: GameState, id: string): void {
   shuffleRD(state);
 }
 
-export const eminentDomain: CardScript = {
+const eminentDomain: CardScript = {
   abilities: [
     {
       label: 'Reveal and trash this agenda from HQ: install and rez 1 card from HQ, paying 5 [credit] less in total.',
@@ -476,7 +476,7 @@ const askArchivesToHQ = (ctx: EffectContext, optional: boolean) => {
   });
 };
 
-export const basaltSpire: CardScript = {
+const basaltSpire: CardScript = {
   triggers: {
     agenda_stolen: (ctx, e) => isSelf(ctx, e.card) && askArchivesToHQ(ctx, true),
     agenda_scored: onScore(({ card }) => addCounters(card, 'agenda', 2)),

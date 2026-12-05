@@ -27,7 +27,7 @@ import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../ste
 import { archivesCards, askInstallFromHQ, ids, installFromHQ, isSelf, keywords, safePlayBlockerFrom, serverOf, type } from './helpers';
 import { firstThisTurn } from '../../../engine/triggers';
 
-export const humanoidResources: CardScript = {
+const humanoidResources: CardScript = {
   abilities: [
     {
       label: 'Gain 4 credits and draw 3 cards; install up to 2 cards from HQ; you may play 1 operation.',
@@ -45,7 +45,7 @@ export const humanoidResources: CardScript = {
 
 // Otto Campaign: When you rez this asset, load 6 credits onto it. When it is empty,
 // trash it and gain click click. When your turn begins, take 2 credits from this asset.
-export const ottoCampaign: CardScript = {
+const ottoCampaign: CardScript = {
   trashWhenEmpty: true,
   onEmptied: ({ state }) => {
     state.corp.clicks += 2;
@@ -150,7 +150,7 @@ export const idiosyncresis: CardScript = {
 
 // Public Access Plaza: When your turn begins, gain 1 credit. Threat 2 -> When the Runner
 // trashes this asset (while it is rezzed), give them 1 tag.
-export const publicAccessPlaza: CardScript = {
+const publicAccessPlaza: CardScript = {
   triggers: {
     turn_begins: ({ state }, e) => {
       if (e.side !== 'corp') return;

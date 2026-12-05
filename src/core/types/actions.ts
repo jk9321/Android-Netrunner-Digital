@@ -175,13 +175,13 @@ export interface StartTurnAction extends BaseAction {
  * The player with priority in a paid ability window passes (rules 9.2.4b).
  * `restOfRun`: and passes every window of this run that would stop for them.
  */
-export interface PassAction extends BaseAction {
+interface PassAction extends BaseAction {
   type: 'PASS';
   restOfRun?: boolean;
 }
 
 /** A player chooses where their game stops for paid ability windows (any time; not a game action). */
-export interface SetStopsAction extends BaseAction {
+interface SetStopsAction extends BaseAction {
   type: 'SET_STOPS';
   level: import('./state').StopLevel;
 }
@@ -192,7 +192,7 @@ export interface SetStopsAction extends BaseAction {
  * a payment among the allowed locations). Any time; not a game action, and never a legal action
  * listed for the AIs, so their payments keep the default order.
  */
-export interface SetCreditHoldAction extends BaseAction {
+interface SetCreditHoldAction extends BaseAction {
   type: 'SET_CREDIT_HOLD';
   cardInstanceId: string;
   hold: boolean;

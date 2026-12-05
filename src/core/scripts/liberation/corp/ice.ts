@@ -111,7 +111,7 @@ const ablativeFlow = prompts({
   server: choice<InstallData>((ctx, a, _d, source) => void installCorpChoice(ctx.state, source, a.raw)),
 });
 
-export const ablativeBarrier: CardScript = {
+const ablativeBarrier: CardScript = {
   ice: {
     subroutines: [endTheRunSub],
     onRezDuringRunOnServer: ctx => {
@@ -277,7 +277,7 @@ export const tatuBola: CardScript = {
 // Starlit Knight (Sentry - Observer): Threat 4 -> When the Runner encounters this ice, it gains X
 // "End the run." subroutines for the remainder of this run, after its other subroutines. X is the
 // number of tags the Runner has. Subroutines: Give the Runner 1 tag (twice).
-export const starlitKnight: CardScript = {
+const starlitKnight: CardScript = {
   grantedSubroutines: [endTheRunSub],
   ice: {
     onEncounter: ({ state, card }) => {
@@ -298,7 +298,7 @@ const brokeWithDecoder = (state: GameState, ice: CardInstance, encounter: Encoun
   return !!encounter.broken[printedIndex] && !!breaker && hasKeyword(breaker, 'decoder') && !!ice;
 };
 
-export const virtualServiceAgent: CardScript = {
+const virtualServiceAgent: CardScript = {
   ice: {
     onPass: ({ state, card }, encounter) => {
       if (!encounter) return;
@@ -457,7 +457,7 @@ const sorocabanFlow = prompts({
   }),
 });
 
-export const sorocabanBlade: CardScript = {
+const sorocabanBlade: CardScript = {
   ice: { subroutines: [sorocabanSub('resources', 'resource'), sorocabanSub('hardware', 'piece of hardware'), sorocabanSub('programs', 'program')] },
   ...sorocabanFlow.script,
 };

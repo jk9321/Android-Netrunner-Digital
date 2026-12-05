@@ -12,7 +12,7 @@ export const canSeeRunnerSecrets = (viewer: Viewer) => viewer !== 'corp';
 export const canActAs = (viewer: Viewer, side: SideCode) => viewer === 'both' || viewer === side;
 
 /** What the Corp may do in the run window it holds priority in: rez the approached ice or the attacked server's root, or use abilities. */
-export interface RezWindow {
+interface RezWindow {
   cards: CardInstance[];
   /** Corp abilities usable now (LEO Construction, Proprionegation), offered with the rez buttons. */
   abilities: Extract<GameAction, { type: 'USE_ABILITY' }>[];

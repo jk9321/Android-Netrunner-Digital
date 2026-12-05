@@ -1,14 +1,14 @@
-export interface UpdateLink {
+interface UpdateLink {
   label: string;
   url: string;
 }
 
-export interface UpdateItem {
+interface UpdateItem {
   text: string;
   link?: UpdateLink;
 }
 
-export interface UpdateEntry {
+interface UpdateEntry {
   id: string;
   date: string;
   title: string;

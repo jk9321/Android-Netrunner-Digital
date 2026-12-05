@@ -95,9 +95,6 @@ export interface RdCorpKnownCard {
   at: number;
 }
 
-export type CentralServerType = 'hq' | 'rd' | 'archives';
-export type ServerType = CentralServerType | string; // remote names like "remote-1"
-
 export interface ServerState {
   id: string; // 'hq', 'rd', 'archives', or 'remote-1', 'remote-2'
   name: string;
@@ -361,7 +358,7 @@ export type TurnStep =
   /** The paid ability window after the Runner gains clicks, before their turn formally begins (rules 5.7.1b). */
   | { kind: 'runner_turn_start' };
 
-export type TurnPlayer = SideCode;
+type TurnPlayer = SideCode;
 
 /**
  * The paid ability windows of the turn and run structure (rules 5.6, 5.7,
@@ -428,7 +425,7 @@ export interface PriorityWindow {
   intent?: import('./actions').GameAction;
 }
 
-export type GamePhase =
+type GamePhase =
   | 'corp_turn'
   | 'runner_turn'
   | 'run'

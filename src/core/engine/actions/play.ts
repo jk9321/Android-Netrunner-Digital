@@ -60,7 +60,7 @@ export function playBlocker(state: GameState, side: SideCode, card: CardInstance
   return null;
 }
 
-export interface PlayOptions {
+interface PlayOptions {
   /** Played from HQ or the grip (Petty Cash gains a click otherwise). */
   fromHand: boolean;
   /** Clicks the play action spent, for the log. */
@@ -115,7 +115,7 @@ export function playCardFrom(state: GameState, side: SideCode, card: CardInstanc
  * 5.4.3): with no clicks left they can take no more actions, and the turn
  * goes on to the discard phase when they end it. Outside the action phase it does nothing (5.4.4).
  */
-export function endActionPhase(state: GameState, side: SideCode, sourceTitle: string): void {
+function endActionPhase(state: GameState, side: SideCode, sourceTitle: string): void {
   if (state.activePlayer !== side || state.turnStep) return;
   if (state[side].clicks > 0) addLog(state, side, `${side === 'corp' ? 'Corp' : 'Runner'}'s action phase ends (${sourceTitle}).`);
   state[side].clicks = 0;

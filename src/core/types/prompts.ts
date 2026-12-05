@@ -14,12 +14,12 @@ interface BasePrompt {
 }
 
 /** Keep the opening hand, or shuffle it back and draw a new one. */
-export interface MulliganPrompt extends BasePrompt {
+interface MulliganPrompt extends BasePrompt {
   kind: 'mulligan';
 }
 
 /** Discard exactly `count` cards from hand at end of turn. */
-export interface DiscardPrompt extends BasePrompt {
+interface DiscardPrompt extends BasePrompt {
   kind: 'discard';
   count: number;
 }
@@ -29,7 +29,7 @@ export interface DiscardPrompt extends BasePrompt {
  * trash cost (basic trash ability, when trashCost is set) or one of the
  * alternatives offered by installed cards (e.g. Carnivore).
  */
-export interface AccessTrashPrompt extends BasePrompt {
+interface AccessTrashPrompt extends BasePrompt {
   kind: 'access_trash';
   cardInstanceId: string;
   /** null when the basic trash ability can't be used (no trash cost, or can't afford it). */
@@ -43,7 +43,7 @@ export interface AccessTrashPrompt extends BasePrompt {
  * 7.3.4): a card in the root, a random card from HQ, the next card of R&D,
  * or the next card in Archives. Option ids are 'root:<instance id>', 'hq', 'rd' or 'archives'.
  */
-export interface AccessOrderPrompt extends BasePrompt {
+interface AccessOrderPrompt extends BasePrompt {
   kind: 'access_order';
   options: { id: string; label: string }[];
 }
@@ -82,14 +82,14 @@ export interface ChoiceOption {
 }
 
 /** A card effect asks a player to pick one option. */
-export interface EffectChoicePrompt extends BasePrompt {
+interface EffectChoicePrompt extends BasePrompt {
   kind: 'effect_choice';
   options: ChoiceOption[];
   source: EffectSource;
 }
 
 /** A card effect asks a player to pick between `min` and `max` of the candidate cards. */
-export interface EffectCardsPrompt extends BasePrompt {
+interface EffectCardsPrompt extends BasePrompt {
   kind: 'effect_cards';
   candidateIds: string[];
   min: number;

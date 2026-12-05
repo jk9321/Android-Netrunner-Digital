@@ -27,6 +27,9 @@ import { runFire, runFirstIceUses } from '../runs';
 import { searchIce } from '../walk/traversal';
 import { serverStoppers } from '../walk/stoppers';
 import { corpCardValue } from '../evaluate';
+import { iceWorth } from '../iceValues';
+import { P } from '../pricing';
+import { K } from '../params';
 import { cardRate } from '../valueModel';
 import { corpCanRez } from './walkWorth';
 import type { SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkIce, WalkRedirect, WalkState } from '../walk/traversal';
@@ -267,10 +270,16 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   // way), which the rerun after a stopper's end, a new run (5.2.7f), does not pay
   const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? asMet(w, i) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}), ...(redirect ? { redirect } : {}), ...(options.rezTax ? { rezTax: options.rezTax } : {}) };
   // The Corp's run stoppers at the server, each card lost at the Runner's worth of it (corpCardValue's `left`, the owner
-  // of an installed trash) and an HQ card at the Corp's card in hand now. Not for the Corp's rez model's port
-  // (RunOptions.noStoppers: rezLine): its stop decision is corp/rez.ts's
+  // of an installed trash) and an HQ card at the Corp's card in hand now. A trashed ice (LEO's bioroid, Event Horizon)
+  // at its iceWorth in the Runner's view, and a stopper card trashed to end the run its later stops too (K.stopCardKept,
+  // the Corp's stopCost: learned round 1 part 2, rev 1 S4 (i) and the rev 2 hybrid; a counter's use keeps 0 until its
+  // re-price, tracker F212). Not for the Corp's rez model's port (RunOptions.noStoppers: rezLine): its stop decision is
+  // corp/rez.ts's
   if (!options.noStoppers) {
-    const gather = (at: string) => serverStoppers(state, at, !planning, c => CARDS[c.cardCode]?.stopper, c => corpCardValue(c, state, 'runner', true), () => cardRate(state, 'corp', 'now'));
+    const iceIds = new Set(Object.values(state.corp.servers).flatMap(v => v.ice.map(c => c.instanceId)));
+    const loss = (c: CardInstance) =>
+      iceIds.has(c.instanceId) ? iceWorth(state, c, 'runner') + (CARDS[c.cardCode]?.stopper?.cost.kind === 'trashSelf' ? P(K.stopCardKept) : 0) : corpCardValue(c, state, 'runner', true);
+    const gather = (at: string) => serverStoppers(state, at, !planning, c => CARDS[c.cardCode]?.stopper, loss, () => cardRate(state, 'corp', 'now'));
     // A redirect destination's approach triggers (6.9.4g, the attacked server changed: Anoetic Void), asked on a line
     // redirected there; its paid stoppers have no window after the change (9.2.8c) and are left out
     const at = (redirect?.to ?? []).flatMap(d => gather(d.server).flatMap(x => (x.window === 'trigger' ? [{ ...x, at: d.server }] : [])));

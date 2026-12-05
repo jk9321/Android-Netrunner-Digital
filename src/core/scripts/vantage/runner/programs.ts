@@ -136,7 +136,7 @@ const readWriteFlow = prompts({
   }),
 });
 
-export const readWriteShare: CardScript = {
+const readWriteShare: CardScript = {
   hostedFaceDown: true,
   triggers: {
     installed: (ctx, e) => isSelf(ctx, e.card) && askReadWrite(ctx),

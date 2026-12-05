@@ -6,9 +6,9 @@ import { readStorage, writeStorage } from './storage';
  * Defaults to 'fast' (650ms, matching the original AI_DELAY_MS pacing);
  * 'normal' and 'slow' give players extra time to follow each computer action.
  */
-export type AiSpeed = 'fast' | 'normal' | 'slow';
+type AiSpeed = 'fast' | 'normal' | 'slow';
 
-export const AI_SPEED_KEY = 'netrunner.aiSpeed';
+const AI_SPEED_KEY = 'netrunner.aiSpeed';
 
 export const AI_SPEED_MS: Record<AiSpeed, number> = {
   fast: 650,

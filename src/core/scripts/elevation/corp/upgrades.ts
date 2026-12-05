@@ -71,7 +71,7 @@ const mitraFlow = prompts({
   }),
 });
 
-export const mitraAman: CardScript = {
+const mitraAman: CardScript = {
   triggers: {
     approach_ice: (ctx, e) => {
       if (serverOf(ctx.state, ctx.card)?.id !== e.server) return;

@@ -13,7 +13,7 @@ import type { CardInstance } from '../core/types/card';
 import type { GameState, ServerState } from '../core/types/state';
 import { breakerTypes } from './components/IceTypeIcons';
 
-export interface BreakerEncounterPlan {
+interface BreakerEncounterPlan {
   matchesType: boolean;
   interfaceBlocked: string | null;
   strGap: number;

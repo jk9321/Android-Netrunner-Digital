@@ -28,7 +28,6 @@ import {
   useDamageBolts,
   useMulliganFx,
   useRunConduitState,
-  useRunRedirect,
   useStatCallout,
   useSubroutineToasts,
   useTagBeams,
@@ -194,89 +193,6 @@ export const SubroutineToastStack: React.FC<{ positioned?: 'viewport' | 'tableto
         </div>
       ))}
     </div>
-  );
-};
-
-interface BeamGeometry {
-  id: number;
-  x1: number;
-  y1: number;
-  cx: number;
-  cy: number;
-  x2: number;
-  y2: number;
-}
-
-/**
- * Standalone curved SVG redirect arc (retained for direct unit/fallback usage;
- * desktop tabletop redirects are rendered as a unified spliced backdoor bridge in TabletopFxStage).
- */
-export const RedirectBeamOverlay: React.FC<{
-  containerRef: React.RefObject<HTMLElement | null>;
-}> = ({ containerRef }) => {
-  const redirect = useRunRedirect();
-  const [beam, setBeam] = useState<BeamGeometry | null>(null);
-
-  useIsoLayoutEffect(() => {
-    if (!redirect || shouldReduceMotion()) {
-      setBeam(null);
-      return;
-    }
-    const container = containerRef.current;
-    if (!container) return;
-    const fromEl = container.querySelector<HTMLElement>(`[data-server-id="${escapeAttr(redirect.fromServer)}"]`);
-    const toEl = container.querySelector<HTMLElement>(`[data-server-id="${escapeAttr(redirect.toServer)}"]`);
-    if (!fromEl || !toEl) {
-      setBeam(null);
-      return;
-    }
-    const box = container.getBoundingClientRect();
-    const r1 = fromEl.getBoundingClientRect();
-    const r2 = toEl.getBoundingClientRect();
-    if (box.width === 0 || r1.width === 0 || r2.width === 0) {
-      setBeam(null);
-      return;
-    }
-    const x1 = r1.left - box.left + 4;
-    const y1 = r1.top - box.top + Math.min(r1.height * 0.45, 76);
-    const x2 = r2.left - box.left + 4;
-    const y2 = r2.top - box.top + Math.min(r2.height * 0.45, 76);
-    const dist = Math.hypot(x2 - x1, y2 - y1);
-    const lift = Math.min(54, Math.max(22, dist * 0.24));
-    const cx = (x1 + x2) / 2;
-    const cy = Math.min(y1, y2) - lift;
-    setBeam({ id: redirect.id, x1, y1, cx, cy, x2, y2 });
-  }, [redirect, containerRef]);
-
-  if (!beam) return null;
-  const d = `M ${beam.x1} ${beam.y1} Q ${beam.cx} ${beam.cy} ${beam.x2} ${beam.y2}`;
-
-  return (
-    <svg
-      key={beam.id}
-      data-testid="redirect-beam-overlay"
-      className="pointer-events-none absolute inset-0 w-full h-full z-30 overflow-visible"
-      aria-hidden="true"
-    >
-      <path
-        d={d}
-        fill="none"
-        stroke="rgba(236, 72, 153, 0.25)"
-        strokeWidth={6}
-        strokeLinecap="round"
-        className="fx-redirect-beam-glow"
-      />
-      <path
-        d={d}
-        fill="none"
-        stroke="#f472b6"
-        strokeWidth={2.25}
-        strokeLinecap="round"
-        pathLength={100}
-        className="fx-redirect-beam"
-      />
-      <circle cx={beam.x2} cy={beam.y2} r={4} fill="#f472b6" className="fx-redirect-dot" />
-    </svg>
   );
 };
 

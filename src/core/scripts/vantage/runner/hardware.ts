@@ -12,7 +12,7 @@ import { ids, isSelf } from './helpers';
 
 // The Tungsten Tailor: Each piece of ice gets -1 strength. The first time each turn you
 // break a subroutine on a piece of ice with 0 or less strength, gain 1 credit.
-export const tungstenTailor: CardScript = {
+const tungstenTailor: CardScript = {
   modifiers: { iceStrength: () => -1 },
   firstEachTurn: { subroutines_broken: (state, e) => iceStrength(state, e.ice) <= 0 },
   triggers: {

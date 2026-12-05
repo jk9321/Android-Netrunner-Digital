@@ -22,7 +22,7 @@ import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { batchTokens, placeOracleIce } from './oracle-ice';
 import { withOracleMoney } from './oracle-money';
 import { measuring, startMeasure, stage0bMeasure } from './score-ceiling-measure';
-import { readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { ENTRIES, makeTable } from '../src/ai/params';
 import { setTables } from '../src/ai/pricing';
 import { aiCacheClears } from './cache-clears';
@@ -184,12 +184,29 @@ if (learnFile) {
   const deck = (id: string) => byId.get(id) ?? (() => { throw new Error(`LEARN_STEP: no deck ${id}`); })();
   const [lo, hi] = (process.env.LEARN_PAIRS ?? '').split('-').map(Number);
   if (!Number.isInteger(lo) || !Number.isInteger(hi)) throw new Error('LEARN_STEP needs LEARN_PAIRS=from-to');
+  // Under scripts/learn/shard.mjs (the wall-clock cap and memory guard): LEARN_OUT=<file> gets each game's record as one
+  // JSON line the moment it ends, and the games already in it are skipped (a process restarted after a kill goes on from
+  // the next game); LEARN_PROGRESS=<file> names the game in play and when it started, for the supervisor's clock
+  const outFile = process.env.LEARN_OUT;
+  const progress = process.env.LEARN_PROGRESS;
+  const done = new Set<string>();
+  if (outFile && existsSync(outFile))
+    for (const line of readFileSync(outFile, 'utf8').split('\n').filter(Boolean)) {
+      const r = JSON.parse(line) as { pair: number; arm: string };
+      done.add(`${r.pair}/${r.arm}`);
+      records.push(r as unknown as GameRecord);
+    }
   // the lean learn record: what the step file keeps (scripts/learn/jobs.ts LearnRecord) and enough to find a game again
   for (const job of learnJobs(learnFile, lo, hi, shard, shards)) {
+    if (done.has(`${job.pair}/${job.arm}`)) continue;
+    if (progress) writeFileSync(progress, JSON.stringify({ pair: job.pair, arm: job.arm, seed: job.seed, corpDeck: job.corp, runnerDeck: job.runner, started: Date.now() }));
     const g = playDeal(job.seed, deck(job.corp), deck(job.runner), job) as GameRecord & { capped?: boolean; crashed?: string; secs?: number; seed: number };
     const lean = { pair: job.pair, arm: job.arm, seed: g.seed, corpDeck: g.corpDeck, runnerDeck: g.runnerDeck, winner: g.winner, reason: g.reason, turns: g.turns, secs: g.secs };
-    records.push({ ...lean, ...(g.capped ? { capped: true } : {}), ...(g.crashed ? { crashed: g.crashed } : {}) } as unknown as GameRecord);
+    const rec = { ...lean, ...(g.capped ? { capped: true } : {}), ...(g.crashed ? { crashed: g.crashed } : {}) };
+    if (outFile) appendFileSync(outFile, JSON.stringify(rec) + '\n');
+    records.push(rec as unknown as GameRecord);
   }
+  if (progress) writeFileSync(progress, JSON.stringify({ finished: Date.now() }));
 } else {
   let pairing = 0;
   let deal = 0;

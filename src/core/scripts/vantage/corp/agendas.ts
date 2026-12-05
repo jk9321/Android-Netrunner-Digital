@@ -95,7 +95,7 @@ const sacrificeFlow = prompts({
   }),
 });
 
-export const sacrificeZone: CardScript = {
+const sacrificeZone: CardScript = {
   installFaceUpOnly: true,
   triggers: {
     advanced: (ctx, e) => {

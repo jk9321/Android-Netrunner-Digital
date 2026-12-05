@@ -410,6 +410,29 @@ describe('Parhelion: Runner programs', () => {
     expect(s.activeRun?.encounter?.broken.every(Boolean)).toBe(true);
     expect(card(s, m).hostedCards?.[0].tokens.facedown).toBe(1);
   });
+
+  // Rules 1.15.1 (Cleaver's example: the subroutines a break ability breaks are its targets, chosen by its controller) and
+  // 9.8.6 (only unbroken subroutines): X = 1 on Whitespace breaks the subroutine the Runner picks, not the first
+  it('33094 Matryoshka breaks the X subroutines the Runner chooses (rules 1.15.1, 9.8.6)', () => {
+    let s = newGame();
+    installIceForTest(s, '30074', 'hq'); // Whitespace: lose 3 credits; end the run if 6 credits or less
+    const m = rig(s, P.matryoshka, 'programs');
+    giveCard(s, 'runner', P.matryoshka);
+    startRunnerTurn(s);
+    s = useAbility(s, 'runner', m, 0);
+    s = pick(s, [candidates(s)[0]]);
+    s.runner.credits = 20;
+    s = cont(run(s, 'hq'));
+    s = structuredClone(s);
+    s = useAbility(s, 'runner', m, 1);
+    s = choose(s, '1');
+    const p = s.pendingPrompts[0];
+    expect(p?.kind === 'effect_choice' && p.options.map(o => o.id)).toEqual(['0', '1']);
+    s = choose(s, '1');
+    expect(s.activeRun?.encounter?.broken).toEqual([false, true]);
+    expect(s.runner.credits).toBe(19);
+    expect(card(s, m).hostedCards?.[0].tokens.facedown).toBe(1);
+  });
 });
 
 describe('Parhelion: Runner resources and identity', () => {

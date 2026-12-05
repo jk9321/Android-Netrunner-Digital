@@ -55,7 +55,7 @@ const priceFlow = prompts({
   host: choice<RunnerHostData>((ctx, a, _d, source) => void installRunnerHostChoice(ctx.state, source, a.raw)),
 });
 
-export const thePrice: CardScript = {
+const thePrice: CardScript = {
   onPlay: ctx => {
     const { state } = ctx;
     const top = state.runner.stack.splice(0, 4);
@@ -81,7 +81,7 @@ const skimFlow = prompts({
   }),
 });
 
-export const chrysopoeian: CardScript = {
+const chrysopoeian: CardScript = {
   onPlay: ctx => {
     const agendas = ctx.state.corp.hq.filter(c => type(c) === 'agenda');
     // The Corp is asked even with no agenda in HQ when its stops are on ALL (4.3.2, see askEvenIfNone); the one answer
@@ -191,7 +191,7 @@ const bahiaAsk = (ctx: EffectContext, done: string[]) => {
   bahiaFlow.choice(ctx, 'mode', { side: 'runner', message: `Bahia Bands: choose ${done.length === 0 ? 'the first' : 'the second'} effect.`, options }, { done: done.join(',') });
 };
 
-export const bahiaBands: CardScript = {
+const bahiaBands: CardScript = {
   onPlay: ctx => {
     const q = runQuestion(ctx, 'Bahia Bands', allServers(ctx.state));
     bahiaFlow.askIf(ctx, 'run', q);
@@ -218,7 +218,7 @@ const eyeFlow = prompts({
   }),
 });
 
-export const eyeForAnEye: CardScript = {
+const eyeForAnEye: CardScript = {
   canPlay: ({ state }) => (state.runner.tags > 0 ? 'You are tagged' : null),
   onPlay: ctx => startRun(ctx.state, 'hq', { source: runSource(ctx), eventCode: ctx.card.cardCode }),
   onRunSuccessful: ({ state }) => {
@@ -260,7 +260,7 @@ function privilegedProgram(ctx: EffectContext): void {
   if (options.length > 0) privilegedFlow.runnerInstall(ctx, 'program', { message: 'Privileged Access: you may install 1 program from your heap.', candidateIds: ids(options), min: 0, max: 1 });
 }
 
-export const privilegedAccess: CardScript = {
+const privilegedAccess: CardScript = {
   canPlay: ({ state }) => (state.runner.tags > 0 ? 'You are tagged' : null),
   onPlay: ctx => {
     startRun(ctx.state, 'archives', { source: runSource(ctx), eventCode: ctx.card.cardCode });
@@ -319,7 +319,7 @@ const meetingFlow = prompts({
   }),
 });
 
-export const meetingOfMinds: CardScript = {
+const meetingOfMinds: CardScript = {
   onPlay: ctx =>
     meetingFlow.ask(
       ctx,
@@ -374,7 +374,7 @@ const windowFlow = prompts({
   }),
 });
 
-export const windowOfOpportunity: CardScript = {
+const windowOfOpportunity: CardScript = {
   onPlay: ctx => {
     const options = installableRunnerCards(ctx.state, ctx.state.runner.grip.filter(c => type(c) === 'program' || type(c) === 'hardware'));
     // Asked even with nothing to install when the Runner's stops are on ALL (4.3.2, see askEvenIfNone): the one answer
@@ -544,7 +544,7 @@ export const trickShot: CardScript = {
 
 // Ashen Epilogue: Shuffle your grip and heap into your stack, then remove the top 5 cards of your
 // stack from the game. Draw 5 cards. Remove this event from the game.
-export const ashenEpilogue: CardScript = {
+const ashenEpilogue: CardScript = {
   onPlay: ({ state, card }) => {
     const { runner } = state;
     runner.stack.push(...runner.grip.splice(0), ...runner.heap.splice(0).filter(c => c.instanceId !== card.instanceId));

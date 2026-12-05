@@ -22,7 +22,7 @@ export const LOBBY_ERROR_TEXT = {
 } as const;
 
 export type LobbyFailure = { ok: false; message: string; reasons?: string[]; refresh?: boolean };
-export type LobbyResult<T> = ({ ok: true } & T) | LobbyFailure;
+type LobbyResult<T> = ({ ok: true } & T) | LobbyFailure;
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -117,7 +117,7 @@ export async function joinGame(code: string, input: { deck: DeckList; playerId: 
  * Is the room still there? 'there' only when the lobby answered 200 for it,
  * 'gone' on a 404; anything else (offline, 429, 5xx) is 'unknown': keep trying.
  */
-export type RoomPresence = 'there' | 'gone' | 'unknown';
+type RoomPresence = 'there' | 'gone' | 'unknown';
 
 export async function roomPresence(code: string, f: Fetch = defaultFetch): Promise<RoomPresence> {
   try {

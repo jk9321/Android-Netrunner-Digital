@@ -25,8 +25,7 @@ import type { Agent } from '../src/ai/agent';
 import { runStands, serverHold } from '../src/ai/corp/hold';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { agendasUnseen } from '../src/ai/corp/pools';
-import { countedRez, spendsKept } from '../src/ai/corp/rez';
-import { rezEndPorts } from '../src/ai/rezModel';
+import { countedRez, spendsKept, stopReadings } from '../src/ai/corp/rez';
 import { corpCandidates } from '../src/ai/corp/candidates';
 import { place, reservedForAgenda, scoringShort } from '../src/ai/corp/placement';
 import { iceCreditNeed } from '../src/ai/runs';
@@ -448,31 +447,40 @@ describe('bundle R: rez and rez money (LEO and the empty R&D pass since ai-rez-f
   };
   const REPORT_HQ = [C.OFFWORLD, C.OFFWORLD, C.PALISADE, C.PALISADE, C.PALISADE, C.PALISADE];
   const usableOn = (s: GameState) => getLegalActions(s, 'corp').flatMap(a => (a.type === 'USE_ABILITY' ? [findCardAnywhere(s, a.cardInstanceId)?.cardCode] : []));
-  /** LEO's owner (corp/rez.ts leoEnd through rezEndPorts): undefined when no legal LEO use has leoGain above 0. */
-  const leoFires = (s: GameState) => inCorp(s, () => rezEndPorts.leoEnd(s)) !== undefined;
-  // The pin's subject on a board with a clear margin (Corp coordinator ruling 2026-12-04, R-253): the report's HQ, the
-  // Runner with 6 clicks, so 2 are left at the approach and HQ, with Brân trashed, holds nothing for the rest of its turn
-  // (F195: leoGain is 0, LEO's end only delays a breach that comes). LEO's trash is not worth it, and runStopper still
-  // reaches The Red Room
-  it("LEO with The Red Room, the report's HQ and 2 clicks left: LEO's trash is not worth it, the Corp fires The Red Room", { timeout: T }, () => {
+  /** Each legal stopper's stopGain on the board (corp/rez.ts stopReadings, chooseStop's reading), by card code. */
+  const gains = (s: GameState) =>
+    Object.fromEntries(inCorp(s, () => stopReadings(s)).map(r => [r.action.type === 'USE_ABILITY' ? findCardAnywhere(s, r.action.cardInstanceId)?.cardCode : '?', r.gain]));
+  // Learned round 1 part 2 (brief rev 2, the hybrid; Jeff 2026-12-05 "price them, LEO wins ties"): LEO is priced (stopGain
+  // above 0), The Red Room keeps its gate (importance 6: the report's HQ is 7), and of those that fire the higher stopGain
+  // fires. Pins 1-3 of rev 1 replace R-253's three (LEO's trash kept at 2 clicks; LEO on the report's board; LEO on 3 SAM).
+  // Pin 2: the report's HQ, the Runner with 6 clicks, so 2 are left at the approach. HQ, with Brân trashed, holds nothing
+  // for the rest of the turn, but The Red Room is another use left for HQ (S3), so LEO is priced (+0.59) and The Red Room's
+  // higher gain fires
+  it("part 2 pin 2: LEO with The Red Room, the report's HQ and 2 clicks left: The Red Room's higher gain fires", { timeout: T }, () => {
     const s = atHq(true, REPORT_HQ, 6);
     expect(s.runner.clicks).toBe(2);
     expect(usableOn(s).sort()).toEqual([C.LEO, C.RED_ROOM].sort());
-    expect(leoFires(s)).toBe(false);
+    const g = gains(s);
+    expect(g[C.RED_ROOM]).toBeGreaterThan(g[C.LEO]);
     expect(stopper(s)).toBe(C.RED_ROOM);
   });
-  // The report's board itself (2 Offworld Office, 4 Palisade, no click left): today's behaviour, pinned as it stands. Its
-  // margin is a coin flip (leoGain -0.16 on beta c5d6ad51, +0.59 since R-253 item 5 priced Brân's three click-breaks at
-  // clickRate, 1.25 a click, not 1.5), so LEO trashes Brân. Which stopper the Corp should prefer here is a policy question
-  // for the Corp's learned round 1 part 2 compare (tracker F171), not R-253
-  it("LEO with The Red Room, the report's HQ (2 Offworld Office, 4 Palisade): today LEO trashes Brân (F171)", { timeout: T }, () => {
+  // Pin 1: the report's board itself (2 Offworld Office, 4 Palisade, no click left): both fire, The Red Room by 2.74 (its
+  // spent counter at evaluate's own counterWorth, rev 1 S1: runLoss 5.33 less 2.00 is +3.33; LEO +0.59)
+  it("part 2 pin 1: LEO with The Red Room, the report's HQ (2 Offworld Office, 4 Palisade): The Red Room by 2.74 (F171)", { timeout: T }, () => {
     const s = atHq(true, REPORT_HQ);
     expect(usableOn(s).sort()).toEqual([C.LEO, C.RED_ROOM].sort());
-    expect(leoFires(s)).toBe(true);
-    expect(stopper(s)).toBe(C.LEO);
+    const g = gains(s);
+    expect(g[C.LEO]).toBeGreaterThan(0);
+    expect(g[C.RED_ROOM] - g[C.LEO]).toBeCloseTo(2.74, 1);
+    expect(stopper(s)).toBe(C.RED_ROOM);
   });
-  it("LEO mirror: HQ of three Send a Message (LEO's trash is worth it): the Corp uses LEO", { timeout: T }, () => {
-    expect(stopper(atHq(true, [C.SAM, C.SAM, C.SAM]))).toBe(C.LEO);
+  // Pin 3: HQ of three Send a Message: LEO's trash is worth it (+20.25), The Red Room's end more (+23.00)
+  it('part 2 pin 3: HQ of three Send a Message: both fire, the higher gain (The Red Room)', { timeout: T }, () => {
+    const s = atHq(true, [C.SAM, C.SAM, C.SAM]);
+    const g = gains(s);
+    expect(g[C.LEO]).toBeGreaterThan(0);
+    expect(g[C.RED_ROOM]).toBeGreaterThan(g[C.LEO]);
+    expect(stopper(s)).toBe(C.RED_ROOM);
   });
   it('LEO mirror: another identity on the report\'s board fires The Red Room', { timeout: T }, () => {
     expect(stopper(atHq(false, REPORT_HQ))).toBe(C.RED_ROOM);

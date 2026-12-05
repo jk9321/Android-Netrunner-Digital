@@ -58,7 +58,7 @@ describe('the registry and round-0', () => {
     }
     // Entries with no row: literals part 0's script skipped, added by hand (part0/ruling-reconciled.md "rows the script missed")
     const byHand = ENTRIES.filter(e => e.rows.length === 0).map(e => e.id);
-    expect(byHand).toEqual(['trashedCardReplace']);
+    expect(byHand).toEqual(['trashedCardReplace', 'stopCardKept']); // stopCardKept: learned round 1 part 2 (no ruled literal)
     expect(covered.size).toBe(ENTRIES.length - byHand.length);
   });
 

@@ -30,7 +30,7 @@ export function resolvePrompt(state: GameState, action: ResolvePromptAction): vo
  * resolving subroutines, the success of a run whose "when the Runner
  * approaches this server" abilities asked something, or accessing the rest of the breach.
  */
-export function resumeRun(state: GameState): void {
+function resumeRun(state: GameState): void {
   if (state.pendingPrompts.length > 0 || state.winner) return;
   const run = state.activeRun;
   if (!run) return;

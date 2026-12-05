@@ -38,13 +38,13 @@ import {
  */
 
 /** The data a step carries between questions: plain JSON, as stored in the prompt (EffectSource.data). */
-export type StepData = NonNullable<EffectSource['data']>;
+type StepData = NonNullable<EffectSource['data']>;
 /** A step that carries no data. */
 export type NoData = Record<string, never>;
 
 /** An answer to a card question. `ids` is empty when the player chose none, or declined a question asked
  * even though nothing qualified (askEvenIfNone, rules 4.2.2 and 4.6.3). */
-export interface CardsAnswer {
+interface CardsAnswer {
   ids: string[];
   /** Installed cards to trash first, on a question that installs the chosen card (rules 8.5.6). */
   trashFirst: string[];
@@ -52,7 +52,7 @@ export interface CardsAnswer {
 }
 
 /** An answer to a choice question. */
-export interface ChoiceAnswer {
+interface ChoiceAnswer {
   optionId: string;
   /** Installed cards to trash first, on a question that installs a card (rules 8.5.6). */
   trashFirst: string[];
@@ -70,7 +70,7 @@ export interface ChoiceStep<D extends StepData> {
   handle: Handler<ChoiceAnswer, D>;
 }
 /** A Psi Game (rules 10.14): both bids are asked under this step, then `handle` gets whether they matched. */
-export interface PsiStep<D extends StepData> {
+interface PsiStep<D extends StepData> {
   kind: 'psi';
   handle: Handler<boolean, D>;
 }

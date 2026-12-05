@@ -13,7 +13,7 @@ function canScroll(el: HTMLElement, axis: 'x' | 'y', delta: number): boolean {
   return delta > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0;
 }
 
-export function sidewaysTarget(start: EventTarget | null, deltaY: number): HTMLElement | null {
+function sidewaysTarget(start: EventTarget | null, deltaY: number): HTMLElement | null {
   let el = start instanceof HTMLElement ? start : start instanceof Node ? start.parentElement : null;
   while (el && el !== document.body && el !== document.documentElement) {
     if (canScroll(el, 'y', deltaY)) return null;

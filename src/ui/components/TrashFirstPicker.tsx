@@ -174,39 +174,3 @@ export function TrashSplitSegment({
     </button>
   );
 }
-
-/** Standalone trash-first button (used when an install isn't possible without trashing first). */
-export function TrashFirstButton({
-  label,
-  title,
-  onClick,
-  onMouseEnter,
-  onMouseLeave,
-  testId,
-  corpTheme = false,
-}: {
-  label: string;
-  title: string;
-  onClick: () => void;
-  onMouseEnter?: () => void;
-  onMouseLeave?: () => void;
-  testId?: string;
-  corpTheme?: boolean;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-      data-testid={testId}
-      title={title}
-      className={`px-2.5 py-1.5 border text-amber-300 text-xs transition-all flex items-center gap-1.5 shadow active:translate-y-[1px] ${
-        corpTheme
-          ? 'bg-white/[0.06] hover:bg-white/[0.12] border-amber-400/50 rounded-[7px] font-corp font-semibold'
-          : 'bg-gradient-to-b from-slate-900 to-slate-950 hover:bg-slate-800 border-amber-500/70 border-b-2 border-b-amber-600 rounded-[2px] font-bold active:border-b-[1px]'
-      }`}
-    >
-      <Trash2 className="w-3.5 h-3.5" /> {label}
-    </button>
-  );
-}

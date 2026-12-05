@@ -9,7 +9,7 @@ import { readStorage, writeStorage } from './storage';
  * only the pool can make stays instant either way. Saved in localStorage; the computer always pays
  * on its own.
  */
-export type PaymentMode = 'auto' | 'manual';
+type PaymentMode = 'auto' | 'manual';
 
 const STORAGE_KEY = 'netrunner.paymentMode';
 const listeners = new Set<() => void>();

@@ -77,7 +77,7 @@ const fransofiaFlow = prompts({
   }),
 });
 
-export const fransofiaWard: CardScript = {
+const fransofiaWard: CardScript = {
   modifiers: { rezCost: (_state, _self, rezzing) => (cardDef(rezzing).type_code === 'ice' ? 1 : 0) },
   triggers: {
     encounter_ice: (ctx, e) => {

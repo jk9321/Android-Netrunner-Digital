@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** The board card a prompt option points at, with where it sits in words. */
-export interface PromptTarget {
+interface PromptTarget {
   id: string;
   label: string | null;
 }

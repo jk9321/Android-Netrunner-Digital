@@ -52,7 +52,7 @@ function stopCredits(state: GameState): number {
  * turn, this ability costs 1 credit less to use"; the Runner has its full turn's clicks (rule 5.7.1a: the clicks left now
  * are this turn's, which the walk and the planner price; a bioroid's click-break, damage's draw-back and the tag clock read
  * them inside iceCost), no run under way (an encounter's boosts are this run's; an in-run board and the board after the run
- * read one footing: corp/rez.ts leoGain, prompts.ts's Corp chain). The grip's discard to its hand size (rules 5.5.4,
+ * read one footing: corp/rez.ts stopGain, prompts.ts's Corp chain). The grip's discard to its hand size (rules 5.5.4,
  * 5.7.2a) is iceWorthOf's own, not repeated here. Only on the Runner's turn: the Corp's turn keeps its boards (tracker F191). One board per board
  * (memo), so the prices asked on it share their caches; a board already on this footing is itself.
  */

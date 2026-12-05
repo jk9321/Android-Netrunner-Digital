@@ -82,7 +82,7 @@ export function iceTrashedDiscount(card: CardInstance, trash: CardInstance[]): n
 }
 
 /** Programs trashed before installing a program free up their memory (rules 8.5.6c). */
-export function freedMemory(trash: CardInstance[]): number {
+function freedMemory(trash: CardInstance[]): number {
   return trash.reduce((mu, c) => mu + (cardDef(c).type_code === 'program' ? cardDef(c).memory_cost || 0 : 0), 0);
 }
 
@@ -91,7 +91,7 @@ export function freedMemory(trash: CardInstance[]): number {
  * installed cards hosted on them (a program on Muse, GAMEDRAGON™ Pro on an icebreaker), which are trashed with their
  * host (rules 1.13.13). Each card once.
  */
-export function withHostedInstalled(state: GameState, cards: CardInstance[]): CardInstance[] {
+function withHostedInstalled(state: GameState, cards: CardInstance[]): CardInstance[] {
   const out = [...new Set(cards)];
   const ids = new Set(out.map(c => c.instanceId));
   const installed = installedRunnerCards(state);
@@ -421,7 +421,7 @@ export function runnerInstallBlocker(state: GameState, card: CardInstance, hostI
 }
 
 /** An installed Runner card that can host other installed cards (Hackerspace). */
-export function runnerHost(state: GameState, instanceId: string): CardInstance | undefined {
+function runnerHost(state: GameState, instanceId: string): CardInstance | undefined {
   const { programs, hardware, resources } = state.runner.rig;
   return [...programs, ...hardware, ...resources].find(c => c.instanceId === instanceId && getCardScript(c.cardCode)?.hostsInstalled);
 }

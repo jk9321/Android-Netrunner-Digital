@@ -1,6 +1,6 @@
 import type { DeckList } from '../decks';
 
-export const CORE_SETS_CREDIT =
+const CORE_SETS_CREDIT =
   'The System Gateway + Elevation decks were designed by Phi aka Girometics, Game Development and Startup Curation Teams member (Null Signal Games).';
 
 /**

@@ -16,9 +16,9 @@ import { cardFates } from './cardFates';
  */
 
 /** How long a stolen, scored or trashed card stays in the middle of the table. */
-export const FATE_SHOW_MS = 1300;
+const FATE_SHOW_MS = 1300;
 /** How long the opponent played Operation/Event toast stays visible. */
-export const OPPONENT_PLAY_TOAST_MS = 2400;
+const OPPONENT_PLAY_TOAST_MS = 2400;
 
 export interface OpponentPlayedToast {
   id: number;
@@ -112,7 +112,7 @@ export function useOpponentPlayToast() {
 }
 
 /** Accesses in a viewer's log since the last move (an access they may not see has no code). */
-export function newAccesses(prev: GameState, next: GameState): AccessedCard[] {
+function newAccesses(prev: GameState, next: GameState): AccessedCard[] {
   const seen = new Set(prev.log.map(e => e.id));
   return next.log
     .filter((e: LogEntry) => !seen.has(e.id) && e.event === 'access')

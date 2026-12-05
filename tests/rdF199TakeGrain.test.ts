@@ -7,7 +7,9 @@
  * ruling 6), read at a coarser grain. The pins: the saved board of deal 1142 T13 (the trace's), and the red team's boards
  * where the take decides the line or the Corp's rez, each with free cards added so the grain fires: 3c gives beta's answer.
  * Beta's answers (every card walked, beta 6c659d72 with the switch off, before the fold) are written constants in
- * fixtures/rdF199/beta-answers.json: worth, line, end board and the walk's end boards per board.
+ * fixtures/rdF199/beta-answers.json: worth, line, end board and the walk's end boards per board. savedRemote2 recorded again at
+ * learned round 1 part 2 (the walk reads LEO's trashed bioroid at iceWorth, not a flat 1: the line breaks all three
+ * subroutines and the Corp lets the run go, worth -2.23 to -1.73); its end boards as before.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
