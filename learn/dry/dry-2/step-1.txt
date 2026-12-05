@@ -1,0 +1,44 @@
+Learn dry-2 step 1 (screen) at 171885deaef9c69517d8a07f7f1e22112660f5c1, side runner
+pairs 48, read 48, dropped 0; capped games plus 0, minus 1, both 0; mean game 53.8 s
+screen: residual SD 1.319, mean diff 16.67 points, BH 0.1: 0 pass
+    group:unknownIce.credits      -16.67 +/- 19.04  z -0.88  p 0.3814
+    group:prompt                   16.67 +/- 19.04  z 0.88  p 0.3814
+    group:money                    12.50 +/- 19.04  z 0.66  p 0.5115
+    group:agenda                   12.50 +/- 19.04  z 0.66  p 0.5115
+    group:counters                 -8.33 +/- 19.04  z -0.44  p 0.6616
+    group:rates                     8.33 +/- 19.04  z 0.44  p 0.6616
+    group:click                     8.33 +/- 19.04  z 0.44  p 0.6616
+    group:ice                       8.33 +/- 19.04  z 0.44  p 0.6616
+    subOrEndRun                     8.33 +/- 19.04  z 0.44  p 0.6616
+    group:iceBump                   8.33 +/- 19.04  z 0.44  p 0.6616
+    group:runOdds                  -8.33 +/- 19.04  z -0.44  p 0.6616
+    rezTaxShare                    -8.33 +/- 19.04  z -0.44  p 0.6616
+    group:tags                     -4.17 +/- 19.04  z -0.22  p 0.8268
+    group:rig                       4.17 +/- 19.04  z 0.22  p 0.8268
+    group:creditSlide               4.17 +/- 19.04  z 0.22  p 0.8268
+    group:POINT_STEPS              -4.17 +/- 19.04  z -0.22  p 0.8268
+    group:payoutRisk               -4.17 +/- 19.04  z -0.22  p 0.8268
+    group:oneUse                    4.17 +/- 19.04  z 0.22  p 0.8268
+    group:rezShare                 -4.17 +/- 19.04  z -0.22  p 0.8268
+    group:sub.unknown               4.17 +/- 19.04  z 0.22  p 0.8268
+    group:sub.install               4.17 +/- 19.04  z 0.22  p 0.8268
+    group:sub.corpGain             -4.17 +/- 19.04  z -0.22  p 0.8268
+    group:trashedCardCost          -4.17 +/- 19.04  z -0.22  p 0.8268
+    group:unknownIce.richAt         4.17 +/- 19.04  z 0.22  p 0.8268
+    group:archivesChosen           -4.17 +/- 19.04  z -0.22  p 0.8268
+    group:archives.unseenCap        4.17 +/- 19.04  z 0.22  p 0.8268
+    group:damage                    4.17 +/- 19.04  z 0.22  p 0.8268
+    group:outside.waste            -4.17 +/- 19.04  z -0.22  p 0.8268
+    facedownTrojanHost             -4.17 +/- 19.04  z -0.22  p 0.8268
+    synergyLive                     4.17 +/- 19.04  z 0.22  p 0.8268
+    synergyDeck                    -4.17 +/- 19.04  z -0.22  p 0.8268
+    group:hand                      0.00 +/- 19.04  z 0.00  p 1.0000
+    group:iceGuard                  0.00 +/- 19.04  z 0.00  p 1.0000
+    group:SOON                      0.00 +/- 19.04  z 0.00  p 1.0000
+    group:tagClock                  0.00 +/- 19.04  z 0.00  p 1.0000
+    subDiviner                      0.00 +/- 19.04  z 0.00  p 1.0000
+    group:deny                      0.00 +/- 19.04  z 0.00  p 1.0000
+    group:unknownIce.pass           0.00 +/- 19.04  z 0.00  p 1.0000
+    group:badPub                    0.00 +/- 19.04  z 0.00  p 1.0000
+    synergyIdentity                 0.00 +/- 19.04  z 0.00  p 1.0000
+next: step 2 (spsa)
