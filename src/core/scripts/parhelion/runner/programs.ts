@@ -17,7 +17,8 @@ import {
   installedIce,
   spendCredits,
 } from '../../../engine/cardEffects';
-import { breakBlocker, breakerStrength, encounteredIce, iceStrength, isIcebreaker, markSubroutinesBroken } from '../../../engine/ice';
+import { breakBlocker, breakerStrength, encounteredIce, iceStrength, iceSubroutines, isIcebreaker, markSubroutinesBroken } from '../../../engine/ice';
+import { combinationsOf } from '../../../engine/actions/install';
 import { activeIceScript } from '../../../engine/lostAbilities';
 import { encounterFlag, setEncounterFlag } from '../../../engine/flags';
 import { CardScript, EffectContext } from '../../types';
@@ -321,6 +322,22 @@ function breakableBy(state: GameState, self: CardInstance): number[] {
   return unbrokenIndices(state).filter(i => !activeIceScript(state, ice)?.breakRestriction?.(state, ice, self, [i]));
 }
 
+/** The sets of X unbroken subroutines Matryoshka may break together (the ice's own limits on the whole set, rules 1.2.2). */
+function matryoshkaSets(state: GameState, self: CardInstance, x: number): number[][] {
+  const ice = encounteredIce(state);
+  if (!ice || availableCredits(state, 'runner') < x) return [];
+  const restrict = activeIceScript(state, ice)?.breakRestriction;
+  return [...combinationsOf(breakableBy(state, self), x)].filter(set => !restrict?.(state, ice, self, set));
+}
+
+function matryoshkaBreak(state: GameState, self: CardInstance, chosen: number[]): void {
+  const copy = faceUpCopies(self)[0];
+  copy.tokens = { ...copy.tokens, [FACEDOWN]: 1 };
+  spendCredits(state, 'runner', chosen.length);
+  addLog(state, 'runner', `Runner paid ${chosen.length} [credit] and turned a hosted Matryoshka facedown to break ${chosen.length} subroutine(s).`);
+  markSubroutinesBroken(state, chosen, self);
+}
+
 const matryoshkaFlow = prompts({
   host: cards(({ state, card }, a) => {
     const copy = state.runner.grip.find(c => c.instanceId === a.ids[0] && c.cardCode === MATRYOSHKA);
@@ -329,23 +346,21 @@ const matryoshkaFlow = prompts({
     card.hostedCards = [...(card.hostedCards ?? []), copy];
     addLog(state, 'runner', 'Runner hosted a copy of Matryoshka faceup on Matryoshka.');
   }),
-  break: choice(({ state, card }, a) => {
+  // X (rules 1.15.1b: a number is chosen as the ability resolves), then which X subroutines: they are the Runner's
+  // targets (rules 1.15.1, Cleaver's example; 9.8.6: unbroken ones only). Asked only when there is a choice.
+  break: choice((ctx, a) => {
     const x = Number(a.optionId);
-    if (!(x > 0) || matryoshkaBlocker(state, card)) return;
-    // Breaks in order, rechecking the ice's limits as each breaks (Unsmiling Tsarevna, Anvil)
-    const chosen: number[] = [];
-    for (const i of unbrokenIndices(state)) {
-      if (chosen.length === x) break;
-      const ice = encounteredIce(state)!;
-      if (activeIceScript(state, ice)?.breakRestriction?.(state, ice, card, [...chosen, i])) continue;
-      chosen.push(i);
-    }
-    if (chosen.length === 0 || availableCredits(state, 'runner') < chosen.length) return;
-    const copy = faceUpCopies(card)[0];
-    copy.tokens = { ...copy.tokens, [FACEDOWN]: 1 };
-    spendCredits(state, 'runner', chosen.length);
-    addLog(state, 'runner', `Runner paid ${chosen.length} [credit] and turned a hosted Matryoshka facedown to break ${chosen.length} subroutine(s).`);
-    markSubroutinesBroken(state, chosen, card);
+    if (!(x > 0) || matryoshkaBlocker(ctx.state, ctx.card)) return;
+    const sets = matryoshkaSets(ctx.state, ctx.card, x);
+    if (sets.length === 1) return matryoshkaBreak(ctx.state, ctx.card, sets[0]);
+    const subs = iceSubroutines(ctx.state, encounteredIce(ctx.state)!);
+    const label = (set: number[]) => set.map(i => `${i + 1}: ${subs[i]?.label ?? ''}`).join('; ');
+    matryoshkaFlow.choice(ctx, 'targets', choiceQuestion('runner', `Matryoshka: break which ${x} subroutine${x > 1 ? 's' : ''}?`, sets.map(set => ({ id: set.join(','), label: label(set) }))));
+  }),
+  targets: choice(({ state, card }, a) => {
+    const chosen = a.optionId.split(',').map(Number);
+    if (matryoshkaBlocker(state, card) || !matryoshkaSets(state, card, chosen.length).some(set => set.join(',') === a.optionId)) return;
+    matryoshkaBreak(state, card, chosen);
   }),
 });
 
@@ -374,7 +389,9 @@ const matryoshka: CardScript = {
       resolve: ctx => {
         const { state, card } = ctx;
         const max = Math.min(breakableBy(state, card).length, availableCredits(state, 'runner'));
-        const options = Array.from({ length: max }, (_, i) => ({ id: String(max - i), label: `Break ${max - i} for ${max - i}[credit]` }));
+        const options = Array.from({ length: max }, (_, i) => max - i)
+          .filter(x => matryoshkaSets(state, card, x).length > 0)
+          .map(x => ({ id: String(x), label: `Break ${x} for ${x}[credit]` }));
         matryoshkaFlow.choice(ctx, 'break', choiceQuestion('runner', 'Matryoshka: break how many subroutines?', options));
       },
     },
