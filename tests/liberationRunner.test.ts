@@ -1040,6 +1040,26 @@ describe('Rebellion Without Rehearsal: Shaper and neutral', () => {
     expect(card(s, lob).tokens.power ?? 0).toBe(0);
   });
 
+  // Rules 1.15.1 (Cleaver's example: the subroutines a break ability breaks are its targets, chosen by its controller) and
+  // 9.8.6 (only unbroken subroutines): X = 1 on Capacitor breaks the subroutine the Runner picks, not the first
+  it('Lobisomem breaks the X barrier subroutines the Runner chooses (rules 1.15.1, 9.8.6)', () => {
+    let s = newGame();
+    installIceForTest(s, '34116', 'archives'); // Capacitor, a barrier with 2 subroutines
+    const [s1, lob] = runnerInstall(s, L.lobisomem);
+    s = s1;
+    s.runner.credits = 10;
+    s = cont(run(s, 'archives'));
+    s = boost(s, lob);
+    s = useAbility(s, 'runner', lob);
+    s = choose(s, '1');
+    const p = s.pendingPrompts[0];
+    expect(p?.kind === 'effect_choice' && p.options.map(o => o.id)).toEqual(['0', '1']);
+    const credits = s.runner.credits;
+    s = choose(s, '1');
+    expect(s.activeRun?.encounter?.broken).toEqual([false, true]);
+    expect(s.runner.credits).toBe(credits - 1);
+  });
+
   it('Muse installs a found trojan on ice', () => {
     let s = newGame();
     const pal = installIceForTest(s, SG.palisade, 'hq');
