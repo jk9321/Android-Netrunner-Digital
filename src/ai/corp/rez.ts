@@ -286,24 +286,22 @@ function leoGain(state: GameState, action: GameAction): number {
   return leoUse(state, action).gain;
 }
 
-/** leoGain and the board LEO leaves (the bioroid trashed, the run ended), the Runner's turn on or the Corp's next (`next`). */
-function leoUse(state: GameState, action: GameAction): { gain: number; after?: GameState } {
-  let after = simulate(state, action);
-  for (let i = 0; after && i < 3 && activePrompt(after)?.side === 'corp'; i++) after = simulate(after, answerPrompt(after, 'corp'));
-  if (!after) return { gain: -Infinity };
-  // Out of clicks, the Runner can't come back this turn: the Corp moves next (protects or scores the agenda)
-  const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st, activePlayer: 'corp' });
-  const run = state.activeRun!;
-  // The server the run breaches (stakeServer, F169); a run that breaches nothing (Burner) takes nothing for LEO to save
-  const at = stakeServer(run);
+/** Out of clicks, the Runner can't come back this turn: the Corp moves next (protects or scores the agenda). */
+const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st, activePlayer: 'corp' });
+
+/**
+ * The let-in owner (learned round 1 part 2, RULE-ONE-OWNER): the Corp's value of letting the run under way on `state` in,
+ * at the server it breaches (stakeServer, F169). Root agendas stolen (the turn handed on by `next`); a winning root set
+ * the Runner may not be able to steal priced on the clock (stealPrice, F173); else the board less the run's loss
+ * (runLoss, the centrals by the odds). Read by every stopper use (leoUse). undefined: the run breaches nothing (Burner).
+ * The rez model's `gotIn` (rezModel.ts) is its own reader still (part 2 step 0: 93.8% agreement, not folded).
+ */
+export function letInValue(state: GameState): number | undefined {
+  const run = state.activeRun;
+  const at = run ? stakeServer(run) : null;
   const server = at ? state.corp.servers[at] : undefined;
-  if (!server) return { gain: 0 };
-  // F195: LEO's end is final only where the Runner can't get back in this turn: no click left, or
-  // the server holds for the rest of its turn (serverHold restOfTurn, corp/hold.ts). Otherwise the bioroid is trashed to
-  // delay a breach that still comes (the Runner reruns the opened HQ), and LEO is kept
-  if (after.runner.clicks > 0 && !serverHold(after, server.id, { when: 'restOfTurn' }).holds) return { gain: 0 };
+  if (!server) return undefined;
   const agendas = server.root.filter(c => type(c) === 'agenda');
-  let letIn: number;
   const rootPoints = agendas.reduce((n, a) => n + (cardDef(a).agenda_points ?? 0), 0);
   if (agendas.length > 0 && stealWins(state, rootPoints) && !certainWin(state, server.id, 1)) {
     // F173 (S2): a winning root set the Runner may not be able to steal: its price on the clock (stealPrice), off the
@@ -312,8 +310,9 @@ function leoUse(state: GameState, action: GameAction): { gain: number; after?: G
     const root = gone.corp.servers[server.id].root;
     for (const a of agendas) root.splice(root.findIndex(c => c.instanceId === a.instanceId), 1);
     gone.activeRun = null;
-    letIn = evaluate(next(gone), 'corp') - stealPrice(state, rootPoints);
-  } else if (agendas.length > 0) {
+    return evaluate(next(gone), 'corp') - stealPrice(state, rootPoints);
+  }
+  if (agendas.length > 0) {
     const stolen = structuredClone(state);
     const root = stolen.corp.servers[server.id].root;
     for (const a of agendas) {
@@ -324,8 +323,25 @@ function leoUse(state: GameState, action: GameAction): { gain: number; after?: G
     stolen.activeRun = null;
     // F173: a certain winning root set ends the game (10.3.1c): evaluate's sentinel
     if (stealWins(state, rootPoints)) stolen.winner = 'runner';
-    letIn = evaluate(next(stolen), 'corp');
-  } else letIn = evaluate(state, 'corp') - runLoss(state); // runLoss reads the breached server itself (stakeServer, F169)
+    return evaluate(next(stolen), 'corp');
+  }
+  return evaluate(state, 'corp') - runLoss(state); // runLoss reads the breached server itself (stakeServer, F169)
+}
+
+/** leoGain and the board LEO leaves (the bioroid trashed, the run ended), the Runner's turn on or the Corp's next (`next`). */
+function leoUse(state: GameState, action: GameAction): { gain: number; after?: GameState } {
+  let after = simulate(state, action);
+  for (let i = 0; after && i < 3 && activePrompt(after)?.side === 'corp'; i++) after = simulate(after, answerPrompt(after, 'corp'));
+  if (!after) return { gain: -Infinity };
+  // The server the run breaches (stakeServer, F169); a run that breaches nothing (Burner) takes nothing for LEO to save
+  const at = stakeServer(state.activeRun!);
+  const server = at ? state.corp.servers[at] : undefined;
+  if (!server) return { gain: 0 };
+  // F195: LEO's end is final only where the Runner can't get back in this turn: no click left, or
+  // the server holds for the rest of its turn (serverHold restOfTurn, corp/hold.ts). Otherwise the bioroid is trashed to
+  // delay a breach that still comes (the Runner reruns the opened HQ), and LEO is kept
+  if (after.runner.clicks > 0 && !serverHold(after, server.id, { when: 'restOfTurn' }).holds) return { gain: 0 };
+  const letIn = letInValue(state)!;
   const ended = next(after);
   return { gain: evaluate(ended, 'corp') - letIn, after: ended };
 }
