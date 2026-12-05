@@ -6,17 +6,19 @@ import { PAYOUT_RISK } from '../src/ai/payoutRisk';
 import { corpEffect, perTurn } from '../src/ai/effectValues';
 import { paidOut } from '../src/ai/counterValues';
 import { installCorpForTest, installIceForTest, newGame } from './helpers';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 /**
  * V-B B3 (brief rev 2, ruling 5 and the mechanism ruling in stage-vb/labels.md): a Corp asset's formula reads the measured
- * risk (assetRisk: bare before install), every other Corp card keeps PAYOUT_RISK.corpBare until Stage V-C measures one, and
+ * risk (assetRisk: bare before install), every other Corp card keeps P(K.payoutCorpBare) until Stage V-C measures one, and
  * the hosted credits of Nico Campaign, Otto Campaign and Anthill Excavation Contract read the risk where the card sits.
  */
 describe('V-B B3: the measured risk for Corp assets', () => {
   it("perTurn at the number corpBare is perTurn at 'corp'", () => {
     const state = newGame();
     for (const [x, min, max] of [[1, 0, Infinity], [2.5, 0, 3], [0.7, 2, 4]] as const)
-      expect(perTurn(state, x, PAYOUT_RISK.corpBare, min, max)).toBe(perTurn(state, x, 'corp', min, max));
+      expect(perTurn(state, x, P(K.payoutCorpBare), min, max)).toBe(perTurn(state, x, 'corp', min, max));
   });
 
   it('the risk is the owner: payoutWait reads assetRisk, bare moves with the game record', () => {
@@ -41,7 +43,7 @@ describe('V-B B3: the measured risk for Corp assets', () => {
       const at = structuredClone(state);
       // exposed n, trashed k with (3 * 0.268 + k) / (3 + n) = 0.06: k = 0.06 * (3 + n) - 0.804, n = 100: k = 5.376
       at.bareAssets = { exposed: 100, trashed: 0.06 * 103 - 3 * PAYOUT_RISK.moneyBare };
-      expect(bareAssetRisk(at)).toBeCloseTo(PAYOUT_RISK.corpBare, 12);
+      expect(bareAssetRisk(at)).toBeCloseTo(P(K.payoutCorpBare), 12);
       const before = corpEffect(at, code)?.keep;
       if (Math.abs((now ?? 0) - (before ?? 0)) > 1e-9) {
         moved.push(getCardDefinition(code).type_code);

@@ -1,6 +1,6 @@
 import { PACE, accessWorth, damageWorth, perTurn } from '../src/ai/effectValues';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
-import { CLICK, DrawWhen, cardRate } from '../src/ai/valueModel';
+import { DrawWhen, cardRate } from '../src/ai/valueModel';
 
 const corpCard = (when: DrawWhen) => cardRate(newGame(), 'corp', when);
 import { describe, expect, it } from 'vitest';
@@ -9,6 +9,8 @@ import { createCardInstance } from '../src/core/engine/gameState';
 import { addCounters, rezCost } from '../src/core/engine/cardEffects';
 import { COUNTER_WORTH, counterWorth, countersWorth } from '../src/ai/counterValues';
 import { installIceForTest, newGame, runnerInstall } from './helpers';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 const ANSEL = '30038'; // bioroid sentry, rez 6, three subroutines
 const make = (s: GameState, code: string): CardInstance => createCardInstance(s, code);
@@ -110,7 +112,7 @@ describe('the last hand-set counter rates from what each counter turns into (Jef
   });
 
   it('Sericulture Expansion: 2 advancements, each a click and a credit', () => {
-    expect(on('35049', 'agenda')).toBeCloseTo(2 * (CLICK + 1));
+    expect(on('35049', 'agenda')).toBeCloseTo(2 * (P(K.click) + 1));
   });
 
   it('Embedded Reporting: the best money operation in R&D drawn next, over an average draw', () => {
@@ -119,13 +121,13 @@ describe('the last hand-set counter rates from what each counter turns into (Jef
   });
 
   it('Off the Books: a card, a click and the install saved', () => {
-    expect(on('35071', 'agenda')).toBeGreaterThan(corpCard('later') + CLICK);
+    expect(on('35071', 'agenda')).toBeGreaterThan(corpCard('later') + P(K.click));
   });
 
   it('Next Big Thing: 4 cards for a click, worth less into a full hand', () => {
     const roomy = on('35060', 'agenda', s => (s.corp.hq = []));
     const full = on('35060', 'agenda', s => (s.corp.hq = s.corp.hq.slice(0, 5)));
-    expect(roomy).toBeCloseTo(4 * corpCard('later') - CLICK);
+    expect(roomy).toBeCloseTo(4 * corpCard('later') - P(K.click));
     expect(full).toBeLessThan(roomy);
   });
 
@@ -149,8 +151,8 @@ describe('the last hand-set counter rates from what each counter turns into (Jef
   it('Leech: what a +1 boost costs on the cheapest breaker in the rig', () => {
     const none = on('30008', 'virus', s => (s.runner.rig.programs = []));
     const cleaver = on('30008', 'virus', s => (s.runner.rig.programs = [make(s, '30006')])); // 2 credits: +1 strength
-    expect(none).toBeCloseTo(0.5 * PAYOUT_RISK.clickWait);
-    expect(cleaver).toBeCloseTo(2 * PAYOUT_RISK.clickWait);
+    expect(none).toBeCloseTo(0.5 * P(K.payoutClickWait));
+    expect(cleaver).toBeCloseTo(2 * P(K.payoutClickWait));
   });
 
   it('Hantu: +2 strength is worth more against a sentry stronger than it', () => {

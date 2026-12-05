@@ -45,9 +45,10 @@ const MODULE_LETS: Record<string, string> = {
   // The pricing context is immutable frames and this one pointer (the F3 by-position maps are const behind a generation
   // key, valueModel clearStateEntries, L-26)
   'pricing:current': 'the current pricing frame: withPricing points it at a new frame and back, installTop replaces it at the top level',
+  'params:made': 'the table id counter (params.ts makeTable): each table a new id, never a value',
   'worker:agent': 'the web worker holds its one agent',
   'synergyTags:SYNERGY': 'the card tag table, filled once from src/ai/cards at load',
-  'evaluate:AGENDA_CLICK': 'a measured rate a script sets (setAgendaClick), not per call',
+  'synergy:ownCache': 'deck profiles by table, side and position (a cache; clearOwnCache replaces it between training games)',
   'valueModel:deckCard': 'the deck-average hook handValues registers once (an import cycle otherwise)',
   'valueModel:agendaOdds': "the Runner's agenda-odds port evaluate.ts registers once (runs.ts remoteAgendaOdds; an import cycle otherwise, ai-honest-runner-view)",
   'valueModel:nextStateId': "guardLoop's id counter for positions",
@@ -80,6 +81,22 @@ const PRICING_DECLARATIONS: Record<string, string> = {
   'const keysOf': "a cache of each frame's keys, keyed by the frame object (frames are immutable)",
   'function frameKeys': 'the key method',
   'function buildKeys': "the key method's builder",
+  // Learned round 1 part 1 (part1-brief.md 2.2): the tables live in the frame (`table`, `tables`); these read or set it
+  'interface Tables': 'a type',
+  'const playTables': 'makes the play roles (one table for every role)',
+  'const NO_TABLE': 'a constant: the training top frame\'s table, which throws when read',
+  'const P': 'reads the pointer (the frame\'s table)',
+  'const tablesInForce': 'reads the pointer',
+  'const tableFor': 'reads the pointer (the frame\'s tables)',
+  'function rolesKey': 'reads the pointer',
+  'const rootFrames': 'a counter for the lean training record (scripts and tests read it); never read by a decision',
+  'function setTables': 'the top-level setter for training (throws inside a scope)',
+  'function withParams': 'a top-level scope for tests and scripts (throws inside a scope)',
+  'const inTraining': 'reads the pointer',
+  'function roundZeroRead': "a harness's round-0 scope (top level)",
+  'function checkTable': 'frameChecks helper: a table written in place throws',
+  'function agentDecision': 'a side scope (asSide), counted in rootFrames',
+  'function modelling': 'a table-only scope (a frame through withPricing)',
 };
 
 /**
@@ -96,7 +113,6 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'hiddenPool:pools': 'stateEntries',
   'turnPlanner:runnerViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'turnPlanner:corpViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
-  'synergy:ownCache': "not tripwired: a side's own card profile per board (outside F3)",
   'prompts:runAfters': 'not tripwired: the one-step boards the run term simulated, per answer (outside F3)',
   'prompts:rootRdIds': "not tripwired: the R&D cards the Corp knows the place of, per board (F117 D1 (ii); read from the board's rdKnownToCorp only)",
   'prompts:facesShown': "not tripwired: the cards a prompt board's active prompt shows by face (F117 D1 (i); core/view.ts's face rule, read once per prompt state)",
@@ -109,7 +125,7 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
  * Exported mutable module objects that are on-hit audits (a script switches one on and reads its counts; off in play):
  * the module-let guard above sees `let` only (audit SB-AUDIT-FLAG). May only shrink.
  */
-const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'effectValues:threatsAudit', 'handValues:clickAudit', 'handValues:drawAudit'];
+const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'effectValues:threatsAudit', 'handValues:clickAudit', 'handValues:drawAudit', 'synergy:ownAudit', 'valueModel:buildAudit'];
 
 /**
  * Every comparison with a card in runs.ts, runnerAI.ts and every file under runner/, that is a
@@ -623,7 +639,7 @@ describe('AI code health (audit guards)', () => {
     const { RUNNER_TERMS } = await import('../src/ai/runner/terms');
     const KEYS = [
       // tagRemovalResource and tagRemovalNoResource: the L-48 debt plan.runnerDebts.tag
-      'tagRemovalResource', 'tagRemovalNoResource', 'facedownTrojanHost',
+      'tagRemovalResource', 'tagRemovalNoResource',
     ];
     expect(Object.keys(RUNNER_TERMS)).toEqual(KEYS);
     expect(Object.isFrozen(RUNNER_TERMS)).toBe(true);
@@ -783,7 +799,6 @@ describe('AI code health (audit guards)', () => {
     'effectValues:clearDamageThreats': 'test and script cache reset',
     'iceValues:clearDeckShares': 'test and script cache reset',
     'evaluate:AGENDA_RUN': 'scripts only (a measured rate, logged)',
-    'evaluate:setAgendaClick': 'scripts only (scripts/human-agreement.ts sweeps AGENDA_CLICK)',
   };
   it('has a src reader for every valuation export but the listed ones (V-A; shrink only)', () => {
     const VALUATION = ['valueModel', 'handValues', 'effectValues', 'evaluate', 'cardValues', 'cardProfiles', 'counterValues', 'iceValues'];

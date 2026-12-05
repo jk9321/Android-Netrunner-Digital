@@ -49,8 +49,9 @@ const { hqTrashCardsLoss, runnerRigValue, tagLossPerTurn } = await import('../sr
 const { centralShare, onePool } = await import('../src/ai/hiddenPool');
 const { BAKER, KNICKKNACK, PRINCIPIA, principiaFuel } = await import('../src/ai/cardPlans');
 const { clearHandCaches } = await import('../src/ai/handValues');
-const { plan, pricing, withPricing } = await import('../src/ai/pricing');
-const { CLICK, creditsLessCost } = await import('../src/ai/valueModel');
+const { plan, pricing, withPricing, P } = await import('../src/ai/pricing');
+const { K } = await import('../src/ai/params');
+const { creditsLessCost } = await import('../src/ai/valueModel');
 const { clickPrice } = await import('../src/ai/handValues');
 const { cardSynergy } = await import('../src/ai/synergyTags');
 const { trashedCardCost } = await import('../src/ai/runs');
@@ -58,7 +59,7 @@ const { trashedCardCost } = await import('../src/ai/runs');
 /**
  * tagLoss as on beta fddc803 (arm 0 in, before BP): each resource priced by the whole rig less the rig without it. Its
  * owners follow tagLoss's since F114 + F110 (brief tag-clock-input rev 2, ruling 3): the trash's cost is the click's and
- * the credits' owners' price (part C, with N1's flat CLICK + 2 inside an open hold count), a punisher is the view's (part P).
+ * the credits' owners' price (part C, with N1's flat P(K.click) + 2 inside an open hold count), a punisher is the view's (part P).
  */
 function tagLossToday(state: GameState, viewer: SideCode, skip: number): number {
   return withPricing({ pricingTagLoss: true }, () => {
@@ -70,7 +71,7 @@ function tagLossToday(state: GameState, viewer: SideCode, skip: number): number 
       const resources = owned.map(r => rig - runnerRigValue({ ...state, runner: { ...state.runner, rig: { ...state.runner.rig, resources: owned.filter(c => c !== r) } } }));
       const extra = (r: CardInstance) => (plan().hqTrashCost ? hqTrashCardsLoss(state, r) : 0);
       const nets = resources.map((v, i) => v - extra(owned[i])).sort((a, b) => b - a);
-      const cost = pricing().countingHold ? CLICK + 2 : clickPrice(state, 'corp', viewer) + creditsLessCost(state, 'corp', viewer, 2);
+      const cost = pricing().countingHold ? P(K.click) + 2 : clickPrice(state, 'corp', viewer) + creditsLessCost(state, 'corp', viewer, 2);
       trash = Math.max(0, nets[skip] ?? 0) - cost;
     }
     const flagged = (c: CardInstance) => cardSynergy(cardDef(c)).when?.includes('ifTagged') ?? false;

@@ -1,6 +1,6 @@
 import { GameState, cardDef } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
-import { actingSide, plan, pricing, withPricing } from './pricing';
+import { actingSide, plan, pricing, rolesKey, withPricing } from './pricing';
 import { note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { fingerprint } from './valueModel';
@@ -45,6 +45,8 @@ interface RunnerTurn {
 
 /** Positions already played out for plan.oracle.safestRemote (a planner meets the same end state from several lines). */
 const playedOut = new Map<string, RunnerTurn | null>();
+/** Empties playedOut (between games of a training run: scripts/cache-clears.ts). */
+export const clearPlayedOut = (): void => playedOut.clear();
 const ORACLE_STEPS = 400;
 
 /**
@@ -76,7 +78,8 @@ function positionKey(state: GameState): string {
  * position (a look-ahead's hand-built board).
  */
 function runnerNextTurn(state: GameState): RunnerTurn | null {
-  const key = positionKey(state);
+  // Both sides' tables: the turn is played by AIs reading them (learned round 1 part 1)
+  const key = `${rolesKey()}|${positionKey(state)}`;
   if (!hooks.playout) return null;
   if (playedOut.has(key)) {
     tally('oracle', 'hits');

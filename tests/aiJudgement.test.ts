@@ -1,5 +1,5 @@
 import { damageWorth } from '../src/ai/effectValues';
-import { RATES } from '../src/ai/valueModel';
+
 import { describe, expect, it } from 'vitest';
 import { cardDef, createCardInstance, executeAction, getCardDefinition, getLegalActions } from '../src/core';
 import { serverValue, subroutineCost } from '../src/ai/runs';
@@ -9,10 +9,11 @@ import { inDecision } from './helpers/pricing';
 import { makeRoomInstalls } from '../src/ai/runnerAI';
 import { createAgent } from '../src/ai';
 import { evaluate } from '../src/ai/evaluate';
-import { asSide, plan, withPricing } from '../src/ai/pricing';
+import { asSide, plan, withPricing, P } from '../src/ai/pricing';
 import { clearHandCaches } from '../src/ai/handValues';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { installForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
+import { K } from '../src/ai/params';
 
 
 // Small fixed positions that check the AI's judgement directly, rather than through whole games
@@ -26,7 +27,7 @@ describe('AI judgement in fixed positions', () => {
     state = structuredClone(state); // asked boards are frozen (F3 askedFreeze): edit a copy
     state.runner.grip = state.runner.grip.slice(0, 5);
     expect(subroutineCost(state, 'Do 1 net damage.')).toBeCloseTo(damageWorth(state, 1)); // a card lost and a step on the damage clock (plan.subCosts)
-    expect(damageWorth(state, 1)).toBeGreaterThanOrEqual(RATES.drawnCard);
+    expect(damageWorth(state, 1)).toBeGreaterThanOrEqual(P(K.drawnCard));
     // Rule 10.4.4: flatlined by MORE damage than the cards in the grip: 1 damage on 1 card is survived, 2 is not
     state = structuredClone(state); // asked boards are frozen (F3 askedFreeze): edit a copy
     state.runner.grip = state.runner.grip.slice(0, 1);

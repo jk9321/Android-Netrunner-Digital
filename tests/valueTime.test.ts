@@ -4,12 +4,14 @@ import { CARDS, corpFormula } from '../src/ai/cards';
 import { agendaOdds, corpEffect } from '../src/ai/effectValues';
 import { tagsWorth } from '../src/ai/evaluate';
 import { assetRisk } from '../src/ai/cardProfiles';
-import { PAYOUT_RISK } from '../src/ai/payoutRisk';
+
 import { askedFreeze, cardRate, pointGain } from '../src/ai/valueModel';
 import { getCardDefinition } from '../src/data/cards';
 import { tagCost } from '../src/ai/runs';
 import { createCardInstance, GameState } from '../src/core';
 import { newGame, startRunnerTurn } from './helpers';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 /** tagCost as it was before step 1: the one-click-fewer copy priced on its own, nothing kept on the original. */
 function tagCostBefore(state: GameState): number {
@@ -65,7 +67,7 @@ describe('step 2: the tag input to the Corp formulas worked out on first read', 
     expect(codes.length).toBeGreaterThan(40);
     const readers = codes.filter(code => {
       let read = false;
-      const ctx = { cost: 0, agenda: 1, card: 1, risk: PAYOUT_RISK.corpBare, get tag() { read = true; return 1; } };
+      const ctx = { cost: 0, agenda: 1, card: 1, risk: P(K.payoutCorpBare), get tag() { read = true; return 1; } };
       try {
         corpFormula(board(false, 1), code, ctx);
       } catch {
@@ -86,7 +88,7 @@ describe('step 2: the tag input to the Corp formulas worked out on first read', 
             const agenda = pointGain(eager.corp.score, agendaOdds(eager).points);
             const card = cardRate(eager, 'corp', 'now');
             const tag = tagsWorth(eager, 'corp', 1);
-            const risk = getCardDefinition(code).type_code === 'asset' ? assetRisk(eager, false) : PAYOUT_RISK.corpBare;
+            const risk = getCardDefinition(code).type_code === 'asset' ? assetRisk(eager, false) : P(K.payoutCorpBare);
             expect(corpEffect(board(runnerTurn, tags), code, rezzed), code).toEqual(corpFormula(eager, code, { cost, agenda, card, tag, risk }));
           }
       });

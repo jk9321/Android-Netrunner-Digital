@@ -2,17 +2,19 @@ import { cardDef, CardInstance, GameState } from '../../core';
 import { counters, rezCost, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
 import { boostCostOf, breakerScript, isIcebreaker } from '../../core/engine/ice';
 import { assetRisk, inIcedServer, turnsLeft } from '../cardProfiles';
-import { PAYOUT_RISK } from '../payoutRisk';
-import { counterWorth, PAID_OUT, paidOneATurn, paidOut, trojanHostWorth } from '../counterValues';
-import { cardRate, CLICK, payoutClick, payoutSlide, RATES } from '../valueModel';
+
+import { counterWorth, paidOutRate, paidOneATurn, paidOut, trojanHostWorth } from '../counterValues';
+import { cardRate, payoutClick, payoutSlide } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
 import { bestBreakPlan, planCost, RunnerMemory, runFire } from '../runs';
-import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, runSuccess, VIRUS_WAIT, virusWait } from '../effectValues';
+import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { pricing } from '../pricing';
 import { runnerPorts } from '../runnerPorts';
 import { corpKnowsRd } from '../oracle';
+import { P } from '../pricing';
+import { K } from '../params';
 
 /**
  * What the AI knows about each System Gateway card's worth, one entry per card
@@ -23,13 +25,13 @@ import { corpKnowsRd } from '../oracle';
 function redTeamCredit(state: GameState): number {
   // A successful central run takes 3; a failed one waits for the next (as open as HQ and R&D are)
   const success = Math.max(runSuccess(state, 'hq'), runSuccess(state, 'rd'));
-  return success * (1 - CLICK / 3 / 2) + (1 - success) * PAYOUT_RISK.clickWait * (1 - CLICK / 6);
+  return success * (1 - P(K.click) / 3 / 2) + (1 - success) * P(K.payoutClickWait) * (1 - P(K.click) / 6);
 }
 
 /** Pennyshaver: all taken with a click that adds 1 more, about every few turns. */
 function pennyshaverCredit(card: CardInstance): number {
   const batch = Math.max(2, counters(card, 'credit'));
-  return PAYOUT_RISK.clickWait * (1 - Math.max(0, CLICK - 1) / batch);
+  return P(K.payoutClickWait) * (1 - Math.max(0, P(K.click) - 1) / batch);
 }
 
 /** Leech: -1 strength on an encounter, what boosting a breaker by 1 costs (cheapest in the rig). */
@@ -41,7 +43,7 @@ function leechVirus(state: GameState): number {
       return amount > 0 ? boostCostOf(state, b) / amount : Infinity;
     })
     .filter(Number.isFinite);
-  return PAYOUT_RISK.clickWait * (perStrength.length ? Math.min(2, Math.min(...perStrength)) : 0.5);
+  return P(K.payoutClickWait) * (perStrength.length ? Math.min(2, Math.min(...perStrength)) : 0.5);
 }
 
 // The cards the deciding Corp cannot know: those in R&D at the decision's root; the rest it knows.
@@ -157,7 +159,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     // A virus counter on each virus program installed later
     runner: state => {
       const viruses = [...state.runner.grip, ...state.runner.stack].filter(c => /virus/i.test(cardDef(c).keywords ?? '')).length;
-      return viruses * RATES.counters.virus;
+      return viruses * P(K.virusCounter);
     },
   },
   // Zahya
@@ -193,7 +195,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     runner: (state, code) => {
       return muWorth(state) + perTurn(state, PACE.runs * anySuccess(state) * counterWorthOf(state, code, 'credit'), 'runner', 0, Infinity, 1, lock());
     },
-    counters: { credit: () => PAID_OUT }, // All taken with a click, which adds 1 more
+    counters: { credit: () => paidOutRate() }, // All taken with a click, which adds 1 more
     counterFormulas: { credit: (_s, card) => pennyshaverCredit(card) },
   },
   // Carmen
@@ -255,7 +257,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     synergy: { gives: { install: 0.5, econ: 0.5 }, wants: { runs: 0.5 }, when: ['onScore'] },
     value: { rig: 2.5 },
     // +1 MU; 1 credit and a free install (when there is one to make, about half the time) each time an agenda is scored or stolen
-    runner: state => muWorth(state) + perTurn(state, PACE.agendaEvents * (1 + 0.5 * CLICK), 'runner'),
+    runner: state => muWorth(state) + perTurn(state, PACE.agendaEvents * (1 + 0.5 * P(K.click)), 'runner'),
   },
   // Conduit
   '30024': {
@@ -268,7 +270,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       for (let t = 1; t < turnsLeft(state); t++) {
         let later = 0;
         for (let u = t + 1; u <= turnsLeft(state); u++) later += success(u);
-        value += success(t) * accessWorth(state, 'rd') * Math.min(4, later) * VIRUS_WAIT ** t;
+        value += success(t) * accessWorth(state, 'rd') * Math.min(4, later) * virusWait() ** t;
       }
       return value;
     },
@@ -323,7 +325,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     synergy: { gives: { econ: 1 } },
     value: { rig: 2.5 },
     // A spare click turns into 3 credits paid out over 3 turns, about every other turn
-    runner: state => perTurn(state, 0.5 * Math.max(0, 3 * 0.9 - CLICK), 'runner'),
+    runner: state => perTurn(state, 0.5 * Math.max(0, 3 * 0.9 - P(K.click)), 'runner'),
     // 1 a turn, so the k-th hosted credit waits k turns (stacking more is worth less and less)
     counters: { credit: (_state, card) => paidOneATurn(counters(card, 'credit')) },
   },
@@ -344,7 +346,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     synergy: { gives: { econ: 2 } },
     value: { keep: 5, econ: 3.5, draws: 1 },
     profile: { load: 9, pay: 3, every: 'turn', perTurn: 1, drawAtEnd: 1 }, // Nico Campaign
-    counters: { credit: () => PAID_OUT }, // 3 a turn, no click
+    counters: { credit: () => paidOutRate() }, // 3 a turn, no click
     counterFormulas: { credit: (state, card) => paidOut(state, card) },
   },
   // Ansel 1.0
@@ -361,7 +363,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     value: { keep: 4, upgrade: [2.5, 2] },
     // Each run here costs the Runner 2 clicks or 5 credits
     corp: (state, _code, { cost }) => {
-      const tax = Math.min(2 * CLICK, 5);
+      const tax = Math.min(2 * P(K.click), 5);
       const remote = perTurn(state, PACE.runs * PACE.remoteShare * tax, 'corp') - cost;
       const central = perTurn(state, PACE.runs * PACE.rdShare * tax, 'corp') - cost;
       return { keep: remote, upgrade: [remote, central] };
@@ -496,7 +498,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     value: { keep: 2 }, // Meat damage once advanced
     // About 2 advances (a click and a credit each) for 2 meat damage, if it survives a turn
     corp: state => {
-      const advance = 2 * (CLICK + 1);
+      const advance = 2 * (P(K.click) + 1);
       return { keep: Math.max(0.5, 0.6 * damageWorth(state, 2) - 0.5 * advance) };
     },
     // 1 meat damage per counter when it fires

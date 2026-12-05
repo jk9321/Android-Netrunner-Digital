@@ -1,6 +1,7 @@
 import type { GameState, SideCode } from '../core';
 import type { Diagnostics } from './diagnostics';
 import { planWith, sideOff, tuning } from './synergy';
+import { compositeTable, hashValues, ROUND_0_TABLE, type Table } from './params';
 
 /**
  * The pricing context: what a
@@ -16,6 +17,11 @@ import { planWith, sideOff, tuning } from './synergy';
  * frame with another set is a new frame), the anchor object is never copied (its identity is a cache home, hold.ts).
  * What is not frozen and not part of any key: tuning.plan (tests and scripts flip its switches in place), the root
  * GameState, the diagnostics sink, and the anchor's deckValues (a cache the anchor holds, as the sink is one).
+ *
+ * Learned round 1 part 1 (part1-brief.md 2.2): every frame carries the TABLE of learnable settings it reads (P), chosen
+ * by who prices: a side pricing its own outcomes in its own decision (frame side = rootSide) reads `active[side]`; a
+ * side modelled inside the other side's decision reads `published[side]`; outside a decision the top frame's table
+ * (round-0 in play; a throw in training). In play every role holds the same table, so no frame is ever made for it.
  */
 export type Plan = typeof tuning.plan;
 
@@ -39,6 +45,18 @@ export interface Anchor {
 export interface Pricing {
   /** The side whose decision is being made (asSide), or null outside one. */
   readonly side: SideCode | null;
+  /**
+   * The side whose decision the outermost asSide makes (the decision being priced), or null outside one. Not in any key:
+   * it acts only through `table`.
+   */
+  readonly rootSide: SideCode | null;
+  /** The learnable settings this frame reads (P): the table's id is in every frame key (head). */
+  readonly table: Table;
+  /**
+   * The roles' tables (Tables): the top frame's, set by setTables (training) and withParams (tests), carried down so
+   * asSide and modelling pick `table` from them. Not in any key: it acts only through `table`.
+   */
+  readonly tables: Tables;
   /**
    * The deciding side's plan: tuning.plan with sideOff[side] off. Null
    * outside a decision: tuning.plan itself, as batch scripts and tests set
@@ -122,9 +140,41 @@ function checked(f: Pricing): Pricing {
   return Object.freeze(f);
 }
 
+/**
+ * The tables the process plays with, by role (part1-brief.md 2.2). In play (the site, the worker, tests, ordinary
+ * batches) all four roles and `none` are round-0's one table. Set only by setTables (training) and withParams (tests).
+ *   active    a side pricing its own outcomes in its own decision
+ *   published a side modelled inside the other side's decision (the reply, the rez model, prompt answers)
+ *   none      the top frame's: read outside any decision (round-0 in play; NO_TABLE in training, which throws)
+ */
+export interface Tables {
+  readonly active: Readonly<Record<SideCode, Table>>;
+  readonly published: Readonly<Record<SideCode, Table>>;
+  readonly none: Table;
+  /** The table a frame reads, by frame side then root side (params.ts compositeTable, review R2): tableFor's answer. */
+  readonly read: Readonly<Record<SideCode, Readonly<Record<SideCode, Table>>>>;
+}
+const playTables = (table: Table): Tables => ({
+  active: { corp: table, runner: table },
+  published: { corp: table, runner: table },
+  none: table,
+  read: { corp: { corp: table, runner: table }, runner: { corp: table, runner: table } },
+});
+/** Read outside every decision in training: a throw (part1-brief.md 2.2: a side-null read has no table to read). */
+export const NO_TABLE: Table = Object.freeze({
+  id: 'none',
+  values: new Proxy([] as number[], {
+    get(_t, key) {
+      throw new Error(`a learnable setting read outside a decision in training (key ${String(key)}): price it inside asSide`);
+    },
+  }),
+});
 /** The current frame: the one module-level variable of the context. */
 let current: Pricing = {
   side: null,
+  rootSide: null,
+  table: ROUND_0_TABLE,
+  tables: playTables(ROUND_0_TABLE),
   plan: null,
   basePlan: null,
   frozen: false,
@@ -147,6 +197,82 @@ let current: Pricing = {
 
 /** The current frame (read only: a frame is never written). */
 export const pricing = (): Pricing => current;
+
+/** A learnable setting's value in the current frame's table: `P(K.handCore)` (params.ts). The one read of a table. */
+export const P = (k: number): number => current.table.values[k];
+
+/** The roles' tables in force (read only): the current frame's. */
+export const tablesInForce = (): Tables => current.tables;
+
+/**
+ * The table a frame of `side` reads inside a decision of `rootSide` (null: outside every decision, the top frame's): per entry
+ * from the frame side's role, or its owner's for a one-sided entry (params.ts compositeTable, review R2).
+ */
+const tableFor = (side: SideCode, rootSide: SideCode | null, t: Tables = current.tables): Table => (rootSide === null ? t.none : t.read[side][rootSide]);
+
+/**
+ * The tables both sides read in the current frame's decision (each side's as tableFor gives it), for a cache whose value
+ * plays both sides (oracle.ts playedOut: a Runner turn played out with a Corp answering it).
+ */
+export function rolesKey(): string {
+  const root = current.rootSide;
+  return `${root ?? '-'}:${tableFor('corp', root).id}:${tableFor('runner', root).id}`;
+}
+
+/**
+ * Root frames made (asSide with no decision around it): `agent` by the agents' own entries (corpAI, runnerAI), `other`
+ * by anything else (a harness's own pricing: lossLog's opening audit, alarms). A training game must make no `other`
+ * (part1-brief.md 2.4, lean record): its tables would be filled from the harness's frames.
+ */
+export const rootFrames = { agent: 0, other: 0 };
+
+/**
+ * Sets the process's tables for training (scripts/corp-losses.ts): `none` is NO_TABLE (a side-null read throws). Only at
+ * the top level, outside every scope: a frame made under the old tables would outlive the change.
+ */
+export function setTables(next: { active: Record<SideCode, Table>; published: Record<SideCode, Table> } | null): void {
+  if (current.depth !== 0 || current.side !== null) throw new Error('setTables inside a pricing scope');
+  const read = (frame: SideCode) => (next ? { corp: compositeTable(frame, 'corp', next), runner: compositeTable(frame, 'runner', next) } : null);
+  const corp = read('corp');
+  const runner = read('runner');
+  const tables: Tables = next && corp && runner ? { active: { ...next.active }, published: { ...next.published }, none: NO_TABLE, read: { corp, runner } } : playTables(ROUND_0_TABLE);
+  current = framed(current, { tables, table: tables.none }, 0);
+}
+
+/**
+ * Runs `fn` in PLAY mode with `table` for every role, the top frame's included (tests and fitting scripts: red team M9),
+ * then puts the tables back. Only at the top level.
+ */
+export function withParams<T>(table: Table, fn: () => T): T {
+  if (current.depth !== 0 || current.side !== null) throw new Error('withParams inside a pricing scope');
+  const was = current;
+  current = framed(current, { tables: playTables(table), table }, 0);
+  try {
+    return fn();
+  } finally {
+    current = framed(current, { tables: was.tables, table: was.table }, 0);
+  }
+}
+
+/** Training mode is on (setTables with tables): `none` is NO_TABLE. The harness's lean record reads it (lossLog.ts). */
+export const inTraining = (): boolean => current.tables.none === NO_TABLE;
+
+/**
+ * A harness's own read of a price outside every decision (lossLog's steal fields, alarms' open-target cost), in an
+ * explicit round-0 play frame (part1-brief.md 2.4, lean record): never a side-null read of a training table, and not
+ * counted in rootFrames (it is named, and keyed by round-0's id, so it fills no trained table's cache). In play it is the
+ * table already in force. Only at the top level.
+ */
+export function roundZeroRead<T>(fn: () => T): T {
+  // In play the top frame reads round-0 already: no frame
+  if (current.table === ROUND_0_TABLE && current.tables.none === ROUND_0_TABLE) return fn();
+  const other = rootFrames.other;
+  try {
+    return withParams(ROUND_0_TABLE, fn);
+  } finally {
+    rootFrames.other = other;
+  }
+}
 
 /** The plan in force: the deciding side's, or tuning.plan outside a decision. Every switch read goes through here. */
 export const plan = (): Plan => current.plan ?? tuning.plan;
@@ -175,8 +301,16 @@ export function withPricing<T>(patch: Partial<Pricing>, fn: () => T): T {
   try {
     return fn();
   } finally {
+    // A table is never written (red team M3): under the checks, a frame that switched tables finds it as it was made
+    if (frameChecks.on && next.table !== was.table) checkTable(next.table);
     current = was;
   }
+}
+
+/** Throws if a table's values no longer hash to its id (a write in place: params.ts makeTable makes a new table). */
+function checkTable(t: Table): void {
+  if (t === NO_TABLE) return;
+  if (!t.id.endsWith(`.${hashValues(t.values)}`)) throw new TypeError(`table ${t.id} was written in place: make a new table (params.ts makeTable)`);
 }
 
 /**
@@ -194,9 +328,36 @@ export function installTop(patch: Partial<Pricing>): void {
  * plan (the frame's basePlan), so the Corp's Runner reply plays the Runner with the Runner's own plan.
  */
 export function asSide<T>(side: SideCode, fn: () => T): T {
-  if (current.side === side) return fn();
+  const rootSide = current.rootSide ?? side;
+  const table = tableFor(side, rootSide);
+  if (current.side === side) return current.table === table ? fn() : withPricing({ table }, fn);
+  if (current.rootSide === null) rootFrames.other++;
   const base = current.basePlan ?? plan();
-  return withPricing({ side, plan: sideOff[side].length ? planWith(base, sideOff[side]) : base, basePlan: base }, fn);
+  return withPricing({ side, plan: sideOff[side].length ? planWith(base, sideOff[side]) : base, basePlan: base, rootSide, table }, fn);
+}
+
+/** An agent's own decision (corpAI, runnerAI entries): asSide, counted as the agent's root frame when it is one. */
+export function agentDecision<T>(side: SideCode, fn: () => T): T {
+  if (current.rootSide === null && current.side !== side) {
+    rootFrames.agent++;
+    rootFrames.other--; // asSide counts it as other
+  }
+  return asSide(side, fn);
+}
+
+/**
+ * `side`'s choice modelled inside the current decision (red team S1): a table-only frame, reading `side`'s table as the
+ * decision's root sees it (tableFor: `published[side]` when `side` is not the root's, `active[side]` when it is, a
+ * one-sided entry from its owner's role) and changing
+ * nothing else (side, plan, keys other than the table's id). prompts.ts answerPrompt applies it to every answer (the
+ * Runner answering the Corp's prompt in a Runner decision, Wildcat Strike; the Corp's incomeLine answering the Runner's).
+ * Outside a decision it makes no frame. In play every role holds one table, so it never makes a frame.
+ */
+export function modelling<T>(side: SideCode, fn: () => T): T {
+  const rootSide = current.rootSide;
+  if (rootSide === null) return fn();
+  const table = tableFor(side, rootSide);
+  return current.table === table ? fn() : withPricing({ table }, fn);
 }
 
 /**
@@ -242,6 +403,7 @@ function buildKeys(c: Pricing): FrameKeys {
   // c is the current frame (frameKeys): leafHandByCard reads it
   const planSide = c.side && sideOff[c.side].length ? c.side : '';
   const head = [
+    c.table.id,
     planSide,
     c.side ?? '',
     leafHandByCard('corp') ? 'lc' : '',

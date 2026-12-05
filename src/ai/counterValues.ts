@@ -1,13 +1,15 @@
 import { CardInstance, GameState, cardDef } from '../core';
 import { findCardAnywhere, openInstalled } from '../core/engine/helpers';
 import { counters } from '../core/engine/cardEffects';
-import { RATES, logValue } from './valueModel';
-import { PAYOUT_RISK } from './payoutRisk';
+import { logValue } from './valueModel';
+
 import { assetRisk, inIcedServer } from './cardProfiles';
 import type { CounterType } from './cards';
 import { CARDS, COUNTER_FORMULAS, COUNTER_WORTH } from './cards';
 import { hostedTrojans, plannedSubroutines, unseenIcePool } from './runs';
 import { mean, memo } from './valueModel';
+import { P } from './pricing';
+import { K } from './params';
 
 /**
  * A counter is worth what it does on the card it sits on (Jeff's rule)
@@ -20,7 +22,7 @@ import { mean, memo } from './valueModel';
  */
 
 /** Credits paid out a few at a time on the Corp's turn: a little under face value, since the Runner can trash the asset first. */
-export const PAID_OUT = PAYOUT_RISK.wait;
+export const paidOutRate = (): number => P(K.payoutWait);
 
 /** By card code: built from the per-set card files (src/ai/cards/), entry `counters`. */
 export { COUNTER_WORTH } from './cards';
@@ -44,8 +46,8 @@ export const recurring = (uses: number): number => Math.min(1, uses / 2);
 /** Average worth of `n` hosted credits taken 1 a turn: each turn of waiting costs 15%. */
 export function paidOneATurn(n: number): number {
   let total = 0;
-  for (let k = 1; k <= n; k++) total += PAID_OUT ** k;
-  return n > 0 ? total / n : PAID_OUT;
+  for (let k = 1; k <= n; k++) total += paidOutRate() ** k;
+  return n > 0 ? total / n : paidOutRate();
 }
 
 /**
@@ -73,7 +75,7 @@ export function trojanHostWorth(state: GameState, card: CardInstance, worth: (ho
   }
   // Not installed yet (in hand): on the best rezzed ice it could go on
   const rezzed = Object.values(state.corp.servers).flatMap(s => s.ice).filter(i => i.isRezzed);
-  return rezzed.length ? Math.max(...rezzed.map(worth)) : 0.5;
+  return rezzed.length ? Math.max(...rezzed.map(worth)) : P(K.trojanHostFloor);
 }
 
 /**
@@ -123,13 +125,13 @@ function hostShare(state: GameState, card: CardInstance, host: CardInstance, sub
 export function defaultWorth(card: CardInstance, type: CounterType): number {
   switch (type) {
     case 'credit':
-      return RATES.counters.hostedCredit; // Smartware Distributor's own entry is read first (counterWorth)
+      return P(K.hostedCreditCounter); // Smartware Distributor's own entry is read first (counterWorth)
     case 'virus':
-      return RATES.counters.virus; // Fermenter's own entry is read first (counterWorth)
+      return P(K.virusCounter); // Fermenter's own entry is read first (counterWorth)
     case 'agenda':
-      return RATES.counters.scoredAgenda;
+      return P(K.scoredAgendaCounter);
     case 'power':
-      return cardDef(card).type_code === 'identity' ? RATES.counters.identityPower : 0;
+      return cardDef(card).type_code === 'identity' ? P(K.identityPowerCounter) : 0;
   }
 }
 

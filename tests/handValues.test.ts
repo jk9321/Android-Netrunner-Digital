@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { HAND_FLOOR, SOON, clickPrice, clickWorth, heldWorth, inDecision, ownHandValue, playedWorth } from '../src/ai/handValues';
+import { clickPrice, clickWorth, heldWorth, inDecision, ownHandValue, playedWorth } from '../src/ai/handValues';
 import { createCardInstance } from '../src/core/engine/gameState';
-import { CLICK } from '../src/ai/valueModel';
+
 import { installIceForTest, newGame } from './helpers';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 describe('cards in hand by what they do (Jeff, 2026-10-28; plan.handByCard)', () => {
   it('a card in hand holds part of its played worth, so playing a good card gains the rest', () => {
@@ -11,19 +13,19 @@ describe('cards in hand by what they do (Jeff, 2026-10-28; plan.handByCard)', ()
     const verbal = createCardInstance(s, '30034'); // Verbal Plasticity
     const played = playedWorth(s, verbal);
     expect(played).toBeGreaterThan(0);
-    expect(heldWorth(s, verbal, 'runner')).toBeCloseTo(SOON.now * played);
+    expect(heldWorth(s, verbal, 'runner')).toBeCloseTo(P(K.soonNow) * played);
     // Can't afford it yet: worth less while it waits (its played worth too is priced at 0 credits: the cards it draws
     // are worth less to a Runner who can't pay for them, plan.drawWorthCredits)
     s = structuredClone(s); // asked boards are frozen (F3 askedFreeze): edit a copy
     s.runner.credits = 0;
-    expect(heldWorth(s, verbal, 'runner')).toBeCloseTo(Math.max(HAND_FLOOR, SOON.later * playedWorth(s, verbal)));
+    expect(heldWorth(s, verbal, 'runner')).toBeCloseTo(Math.max(P(K.handFloor), P(K.soonLater) * playedWorth(s, verbal)));
   });
 
   it('a card not worth playing is still worth the floor (a card to discard to damage or the limit)', () => {
     const s = newGame();
     const conduit = createCardInstance(s, '30024');
     s.runner.credits = 0;
-    expect(heldWorth(s, conduit, 'runner')).toBeGreaterThanOrEqual(HAND_FLOOR);
+    expect(heldWorth(s, conduit, 'runner')).toBeGreaterThanOrEqual(P(K.handFloor));
   });
 
   it('a card drawn in a look-ahead is worth the deck average, not what it is', () => {
@@ -80,16 +82,16 @@ describe('a click priced by the best play in hand (Jeff, 2026-10-28; plan.clickB
     s.runner.grip = [carmen];
     s.runner.clicks = 1;
     expect(clickWorth(s, 'runner')).toBeGreaterThan(bare);
-    expect(clickWorth(s, 'runner')).toBeCloseTo(Math.min(3, Math.max(1, (1 - SOON.now) * (playedWorth(s, carmen) + CLICK))));
+    expect(clickWorth(s, 'runner')).toBeCloseTo(Math.min(3, Math.max(1, (1 - P(K.soonNow)) * (playedWorth(s, carmen) + P(K.click)))));
   });
 
   it('is capped at 3 credits and only used for the side’s own clicks', () => {
     const s = newGame();
     s.runner.credits = 50;
     expect(clickWorth(s, 'runner')).toBeLessThanOrEqual(3);
-    expect(clickPrice(s, 'corp', 'runner')).toBe(CLICK);
+    expect(clickPrice(s, 'corp', 'runner')).toBe(P(K.click));
     // plan.clickByPlay (folded 2026-12-03): the Corp prices its own clicks at the flat rate
-    expect(clickPrice(s, 'corp', 'corp')).toBe(CLICK);
+    expect(clickPrice(s, 'corp', 'corp')).toBe(P(K.click));
   });
 });
 
@@ -100,8 +102,8 @@ describe('discards by model worth (Jeff, 2026-10-28; plan.keepByModel)', () => {
     s.runner.credits = 10;
     const marjanah = createCardInstance(s, '30016');
     const leech = createCardInstance(s, '30008');
-    expect(keepValue(s, marjanah)).toBeCloseTo(Math.max(HAND_FLOOR, playedWorth(s, marjanah) + CLICK));
+    expect(keepValue(s, marjanah)).toBeCloseTo(Math.max(P(K.handFloor), playedWorth(s, marjanah) + P(K.click)));
     expect(keepValue(s, marjanah)).toBeGreaterThan(keepValue(s, leech));
-    expect(keepValue(s, leech)).toBeGreaterThanOrEqual(HAND_FLOOR);
+    expect(keepValue(s, leech)).toBeGreaterThanOrEqual(P(K.handFloor));
   });
 });

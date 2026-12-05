@@ -49,7 +49,7 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     expect(stealWins(scores(5, 0), 2)).toBe(true);
   });
 
-  it("stealWinWorth: 7 less the Runner's points plus the Corp's (50 at 6-4, 15 at 6-0), the same for both viewers at KNOBS 1", () => {
+  it("stealWinWorth: 7 less the Runner's points plus the Corp's (50 at 6-4, 15 at 6-0), the same for both viewers at corpPoints 1 (round-0)", () => {
     expect(stealWinWorth(scores(6, 4), 'runner')).toBe(50);
     expect(stealWinWorth(scores(6, 0), 'runner')).toBe(15);
     expect(stealWinWorth(scores(6, 4), 'corp')).toBe(50);

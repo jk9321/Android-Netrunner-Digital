@@ -11,7 +11,8 @@ import { corpPorts } from './corpPorts';
 import { iceWorth } from './iceValues';
 import { rezCost } from '../core/engine/cardEffects';
 import { isPsiStep } from '../core/scripts/effects';
-import { frameKeys, plan, pricing } from './pricing';
+import { frameKeys, modelling, P, plan, pricing } from './pricing';
+import { K } from './params';
 import { handByCard, ownHandValue, withKnownCards } from './handValues';
 import { SHRED_STEP } from '../core/engine/runEnd';
 import { ABILITY_ORDER_STEP } from '../core/engine/triggers';
@@ -69,7 +70,7 @@ export function scoreOutcome(before: GameState, after: GameState, side: SideCode
   else {
     // Cards that came from the deck are unknown until drawn: only the cards that left the hand count
     const drawn = (c: CardInstance) => !hand(before, side).some(b => b.instanceId === c.instanceId) && fromDeck(before, side, c);
-    score += 0.5 * (sumKeep(terms, hand(terms, side).filter(c => !drawn(c))) - sumKeep(before, hand(before, side)));
+    score += P(K.promptDrawnKeep) * (sumKeep(terms, hand(terms, side).filter(c => !drawn(c))) - sumKeep(before, hand(before, side)));
   }
   if (walk === undefined && side === 'runner' && before.activeRun) {
     // The breach begun (no walk term above): no ice is left (the Success Phase, rules 6.9.5b: the Runner breaches the
@@ -177,7 +178,7 @@ function arrivalTerms(before: GameState, after: GameState, side: SideCode, { fir
   // R-111's)
   const was = chosen.length ? withHand(before, side, hand(before, side).filter(c => !chosen.includes(c))) : before;
   const keepBoard = late.length ? toDeck(without(seen), side, late) : seen.length ? without(seen) : after;
-  return term + 0.5 * (sumKeep(keepBoard, hand(keepBoard, side).filter(c => had.has(c.instanceId))) - sumKeep(was, hand(was, side).filter(c => now.has(c.instanceId) || chance.includes(c))));
+  return term + P(K.promptArrivalKeep) * (sumKeep(keepBoard, hand(keepBoard, side).filter(c => had.has(c.instanceId))) - sumKeep(was, hand(was, side).filter(c => now.has(c.instanceId) || chance.includes(c))));
 }
 
 /**
@@ -362,7 +363,7 @@ function serverOptions(state: GameState, prompt: Prompt): string[] | null {
  * (rules 10.6), or the Corp derezzing ice instead (Kompromat), whichever is cheaper for it.
  */
 export function badPublicityWorth(state: GameState): number {
-  return Math.min(3, 0.8 * PACE.runs * turnsLeft(state));
+  return Math.min(P(K.badPubCap), P(K.badPubRunShare) * PACE.runs * turnsLeft(state));
 }
 
 /**
@@ -382,7 +383,8 @@ export function runEventOptions(cardCode: string, state?: GameState): RunOptions
  * (followChain); left out, the prompt is answered on its own, with a new budget of chained work (withChainWork).
  */
 export function answerPrompt(state: GameState, side: SideCode, memory?: RunnerMemory, at?: ChainAt): GameAction {
-  return at ? legalAnswer(state, side, memory, at) : withChainWork(state, w => legalAnswer(state, side, memory, w));
+  // The answering side's table (pricing.ts modelling): another side's answer inside a decision is that side modelled
+  return modelling(side, () => (at ? legalAnswer(state, side, memory, at) : withChainWork(state, w => legalAnswer(state, side, memory, w))));
 }
 
 /**

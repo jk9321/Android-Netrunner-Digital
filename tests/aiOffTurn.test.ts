@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, executeAction, findCardAnywhere } from '../src/core';
 import { GameRunner, HeuristicCorpAI, HeuristicRunnerAI } from '../src/ai';
-import { CLICK } from '../src/ai/valueModel';
-import { SOON, heldWorth } from '../src/ai/handValues';
+
+import { heldWorth } from '../src/ai/handValues';
 import { giveCard, newGame, passTurn, runnerInstall } from './helpers';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 const MADANI = '35028';
 const CLEAVER = '30006';
@@ -57,7 +59,7 @@ describe('Madani value', () => {
     findCardAnywhere(s, madani)!.hostedCards = [card];
     const saved = heldWorth(s, card, 'runner', true) - heldWorth(s, card, 'runner');
     expect(saved).toBeGreaterThan(0);
-    expect(saved).toBeLessThanOrEqual(SOON.now * CLICK + 1e-9);
+    expect(saved).toBeLessThanOrEqual(P(K.soonNow) * P(K.click) + 1e-9);
   });
 
   it('hosting programs on Madani is worth a click (it scored about 0 before plan.madaniClick)', () => {

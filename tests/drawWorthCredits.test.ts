@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
 import { cardDef } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
-import { HAND_FLOOR, SOON, clickWorth, heldWorth, playedWorth } from '../src/ai/handValues';
+import { clickWorth, heldWorth, playedWorth } from '../src/ai/handValues';
 import { cardRate } from '../src/ai/valueModel';
 import { knownIncome, nextTurn, runnerEarnings } from '../src/ai/nextTurnMoney';
 import { newGame } from './helpers';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 /**
  * plan.drawWorthCredits (code audit, 2026-11-06): the average card a draw brings is worth more when the side can pay
@@ -112,7 +114,7 @@ describe("a card that arrives on a later turn is tested against that turn's mone
     const s = runnerBoard(CHEAP, 1, 'r14h-c');
     const unity = createCardInstance(s, '30026'); // cost 3: within the new money, over the credits
     expect(cardDef(unity).cost).toBeLessThanOrEqual(runnerMoney(s));
-    expect(heldWorth(s, unity, 'runner')).toBe(Math.max(HAND_FLOOR, SOON.later * playedWorth(s, unity)));
+    expect(heldWorth(s, unity, 'runner')).toBe(Math.max(P(K.handFloor), P(K.soonLater) * playedWorth(s, unity)));
     const rich = runnerBoard(CHEAP, 3, 'r14h-c-3');
     expect(now(s)).toBeLessThan(now(rich));
     expect(later(s)).toBeGreaterThan(now(s));
@@ -137,6 +139,6 @@ describe("a card that arrives on a later turn is tested against that turn's mone
     for (let i = 0; i < 3; i++) expect(playedWorth(paid, paid.corp.rd[i])).toBe(playedWorth(dry, dry.corp.rd[i]));
     expect(cardRate(paid, 'corp', 'later')).toBe(cardRate(dry, 'corp', 'later'));
     expect(cardRate(paid, 'corp', 'later')).toBe(cardRate(paid, 'corp', 'now'));
-    for (const c of paid.corp.hq) expect(heldWorth(paid, c, 'corp')).toBe(Math.max(HAND_FLOOR, ((cardDef(c).cost ?? 0) <= paid.corp.credits ? SOON.now : SOON.later) * playedWorth(paid, c)));
+    for (const c of paid.corp.hq) expect(heldWorth(paid, c, 'corp')).toBe(Math.max(P(K.handFloor), ((cardDef(c).cost ?? 0) <= paid.corp.credits ? P(K.soonNow) : P(K.soonLater)) * playedWorth(paid, c)));
   });
 });

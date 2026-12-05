@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { AGENDA_CLICK, agendaWorth, archivedAgendaLoss, evaluate, keepValue } from '../src/ai/evaluate';
+import { agendaWorth, archivedAgendaLoss, evaluate, keepValue } from '../src/ai/evaluate';
 import { cardDef } from '../src/core';
-import { plan } from '../src/ai/pricing';
+import { plan, P } from '../src/ai/pricing';
 import { playedWorth } from '../src/ai/handValues';
 import { iceWorth } from '../src/ai/iceValues';
-import { CLICK, pointValue } from '../src/ai/valueModel';
+import { pointValue } from '../src/ai/valueModel';
 import { createCardInstance } from '../src/core';
 import { installIceForTest, newGame } from './helpers';
-import { STEAL, runSuccess, stealOdds } from '../src/ai/effectValues';
+import { runSuccess, stealOdds } from '../src/ai/effectValues';
+import { K } from '../src/ai/params';
 
 const PALISADE = '30072';
 
@@ -42,19 +43,19 @@ describe('agendas on the board (Jeff, 2026-10-28; plan.agendaBoard)', () => {
   it('each advancement brings it closer: the click (at what it could build) and credit it took come back', () => {
     const s = remotes();
     s.activePlayer = 'corp';
-    expect(agendaWorth(s, 1, 3, 2, 'remote-1') - agendaWorth(s, 0, 3, 2, 'remote-1')).toBeCloseTo(AGENDA_CLICK + 1);
+    expect(agendaWorth(s, 1, 3, 2, 'remote-1') - agendaWorth(s, 0, 3, 2, 'remote-1')).toBeCloseTo(P(K.agendaClick) + 1);
   });
 
   it('in HQ, an agenda is worth installing in the safest remote, as the board will value it', () => {
     const s = remotes();
     const agenda = createCardInstance(s, '30069'); // Send a Message
-    expect(playedWorth(s, agenda)).toBeCloseTo(agendaWorth(s, 0, 5, 3, 'remote-1') - CLICK);
+    expect(playedWorth(s, agenda)).toBeCloseTo(agendaWorth(s, 0, 5, 3, 'remote-1') - P(K.click));
   });
 
   it('ice in HQ is worth what it will be installed, less the click', () => {
     const s = remotes();
     const ice = createCardInstance(s, PALISADE);
-    expect(playedWorth(s, ice)).toBeCloseTo(iceWorth(s, { ...ice, isRezzed: false }, 'corp') - CLICK);
+    expect(playedWorth(s, ice)).toBeCloseTo(iceWorth(s, { ...ice, isRezzed: false }, 'corp') - P(K.click));
   });
 
   it('an agenda let go goes to Archives, where the Runner steals it: never the first card to discard (rule 7.3.2)', () => {
@@ -115,14 +116,14 @@ describe('steal odds as measured (Jeff, 2026-10-28; plan.stealOdds)', () => {
   });
 
   it('ice is judged against the credits the Runner can raise on its turn, not what it holds now', () => {
-    // STEAL.run's arithmetic (the Corp's threat model, which asked the Runner's scorer instead, was deleted 2026-11-16)
+    // P(K.stealRun)'s arithmetic (the Corp's threat model, which asked the Runner's scorer instead, was deleted 2026-11-16)
     const s = newGame();
     installIceForTest(s, PALISADE, 'remote-1');
     s.corp.servers['remote-1'].ice[0].isRezzed = true;
     s.activePlayer = 'corp';
     const broke = { ...s, runner: { ...s.runner, credits: 0 } };
-    expect(stealOdds(broke, 'remote-1', STEAL.run, 0)).toBeLessThanOrEqual(stealOdds(broke, 'remote-1', STEAL.run, 4));
-    expect(stealOdds(s, 'remote-1')).toBeGreaterThanOrEqual(STEAL.run * runSuccess(s, 'remote-1') - 1e-9);
+    expect(stealOdds(broke, 'remote-1', P(K.stealRun), 0)).toBeLessThanOrEqual(stealOdds(broke, 'remote-1', P(K.stealRun), 4));
+    expect(stealOdds(s, 'remote-1')).toBeGreaterThanOrEqual(P(K.stealRun) * runSuccess(s, 'remote-1') - 1e-9);
   });
 });
 
@@ -154,12 +155,12 @@ describe('ice that cannot end the run (Jeff, 2026-10-30; plan.tankIce)', () => {
   };
 
   it('Doomscroll stops little against a broke Runner with a full grip', () => {
-    // passOdds' tank arithmetic under STEAL.run
+    // passOdds' tank arithmetic under P(K.stealRun)
     const s = newGame();
     remote(s);
     s.runner.credits = 0;
     expect(s.runner.grip.length).toBeGreaterThanOrEqual(4);
-    expect(stealOdds(s, 'remote-1')).toBeGreaterThan(STEAL.run * 0.5);
+    expect(stealOdds(s, 'remote-1')).toBeGreaterThan(P(K.stealRun) * 0.5);
   });
 
   it('but holds off a Runner it would flatline', () => {
@@ -168,6 +169,6 @@ describe('ice that cannot end the run (Jeff, 2026-10-30; plan.tankIce)', () => {
     s.runner.credits = 0;
     s.runner.grip = s.runner.grip.slice(0, 1);
     s.runner.tags = 1; // the third subroutine's 2 net damage too
-    expect(stealOdds(s, 'remote-1')).toBeLessThan(STEAL.run * 0.2);
+    expect(stealOdds(s, 'remote-1')).toBeLessThan(P(K.stealRun) * 0.2);
   });
 });

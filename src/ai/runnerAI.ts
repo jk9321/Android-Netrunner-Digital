@@ -5,12 +5,11 @@ import { Agent, FreeActionGuard, ScoredAction } from './agent';
 import { digValue, evaluate } from './evaluate';
 import { answerPrompt, runEventOptions, simulate } from './prompts';
 import type { HeuristicOptions } from './corpAI';
-import { asSide } from './synergy';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
 import { NOTHING, RunnerMemory } from './runs';
 import { inDecision } from './handValues';
-import { plan } from './pricing';
+import { agentDecision, P, plan } from './pricing';
 import { CARDS } from './cards';
 import { RunnerContext, runnerDecide, runnerOffTurn } from './runner/core';
 import { RUNNER_TERMS } from './runner/terms';
@@ -19,6 +18,7 @@ import { type RunAsk, type RunRow, bestLine, rankRunRows, runOutcome, runRow } f
 import type { LineHolder } from './runner/inRun';
 // The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
 import './runner/ports';
+import { K } from './params';
 
 // Read when called, not built at load: this module is in the import cycle {corpAI, runnerAI, runnerReply, turnPlanner}
 // (tests/codeHealth.test.ts, tests/trojansLoad.test.ts), and a load-time read is unsafe here.
@@ -79,7 +79,7 @@ export class HeuristicRunnerAI implements Agent {
   }
 
   chooseAction(state: GameState): GameAction {
-    return asSide('runner', () => this.decide(state));
+    return agentDecision('runner', () => this.decide(state));
   }
 
   /**
@@ -87,7 +87,7 @@ export class HeuristicRunnerAI implements Agent {
    * judged like a free action on the Runner's own turn, or null.
    */
   chooseOffTurn(state: GameState): GameAction | null {
-    return asSide('runner', () => runnerOffTurn(state, this.runnerContext()));
+    return agentDecision('runner', () => runnerOffTurn(state, this.runnerContext()));
   }
 
   /** The off-turn question's scores, best first (runner/core.ts runnerOffTurn takes the first): not the ranking. */
@@ -327,7 +327,7 @@ export class HeuristicRunnerAI implements Agent {
       const host = Object.values(state.corp.servers).flatMap(s => s.ice).find(c => c.instanceId === action.hostInstanceId);
       // The host's worth is the board's own term (counterValues.ts trojanHostWorth), read through the outcome;
       // a facedown host keeps its named flat here, equal across facedown hosts, so it never picks among them
-      if (!host?.isRezzed) score += RUNNER_TERMS.facedownTrojanHost;
+      if (!host?.isRezzed) score += P(K.facedownTrojanHost);
     }
     // Money is priced by the board (evaluate's credits at the slide), as a run's cost is by the walk. A free action is
     // played only when it improves the board (the score is already the difference, evaluate(after) - before)

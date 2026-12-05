@@ -5,6 +5,8 @@
  * They are move scores and thresholds of the ranking, not prices of a quantity (docs/ai-priced-quantities.md, ruling 11),
  * so they are not in RATES. One key per site: the same number may stand for different terms,
  * and each key is read at exactly one place in src (tests/codeHealth.test.ts). The tag-removal keys are an L-48 debt.
+ * A trojan installed on a facedown host (scoreMain), equal across facedown hosts so it never picks among them, scores the
+ * settings entry facedownTrojanHost (params.ts; learned round 1 part 1): the host's worth itself is trojanHostWorth's.
  */
 const terms = {
   // Scores (added to a move's score, or the score itself)
@@ -13,9 +15,6 @@ const terms = {
   tagRemovalResource: 1.2,
   /** REMOVE_TAG's score with no resource installed (scoreMain), while plan.runnerDebts.tag is on. The same debt. */
   tagRemovalNoResource: 0.3,
-  /** A trojan installed on a facedown host (scoreMain), equal across facedown hosts, so it never picks among them; the
-   * host's worth itself is trojanHostWorth's. Hand-picked; the registry's debt row for R-D. */
-  facedownTrojanHost: -3,
 };
 /** The table, frozen; typed as plain numbers, so a reader holds a number, not the literal's type. */
 export const RUNNER_TERMS: Readonly<typeof terms> = Object.freeze(terms);
