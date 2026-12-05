@@ -379,7 +379,7 @@ const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st,
  * The let-in owner (learned round 1 part 2, RULE-ONE-OWNER): the Corp's value of letting the run under way on `state` in,
  * at the server it breaches (stakeServer, F169). Root agendas stolen (the turn handed on by `next`); a winning root set
  * the Runner may not be able to steal priced on the clock (stealPrice, F173); else the board with the run over and the
- * turn handed on (F184) less the run's loss (runLoss, the centrals by the odds). Read by every stopper use (leoUse). undefined: the run breaches nothing (Burner).
+ * turn handed on (F184) less the run's loss (runLoss, the centrals by the odds). Read by every stopper use (stopGain). undefined: the run breaches nothing (Burner).
  * The rez model's `gotIn` (rezModel.ts) is its own reader still (part 2 step 0: 93.8% agreement, not folded).
  */
 export function letInValue(state: GameState): number | undefined {
