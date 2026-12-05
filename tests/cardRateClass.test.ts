@@ -18,7 +18,7 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   'cards/elevation.ts': [
     ['later', 'Side Hustle credit counter: the card at 6 (#5)'],
     ['later', 'AU Co. power counters (#34)'],
-    ['later', 'Embedded Reporting: the next draw (#35)'],
+    // #35, Embedded Reporting's next draw: 0 until the board prices a known top card of R&D (tracker F211, Dividends brief rev 1)
     ['later', 'Off the Books (#36)'],
     ['later', 'Next Big Thing (#37)'],
     ['now', 'Cacophony: cards the Corp loses (#30)'],

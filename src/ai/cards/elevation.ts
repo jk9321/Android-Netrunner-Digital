@@ -3,11 +3,11 @@ import { counters } from '../../core/engine/cardEffects';
 import { isIcebreaker } from '../../core/engine/ice';
 
 import { corpKeepValue } from '../cardValues';
-import { mean, paidOutRate, paidOut, recurring } from '../counterValues';
+import { mean, paidOneATurn, paidOutRate, paidOut, recurring } from '../counterValues';
 import { actingSide } from '../synergy';
-import { cardRate, handFilter, pointValue, printedGain, sideCards } from '../valueModel';
+import { cardRate, handFilter, pointValue, sideCards } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
-import { accessWorth, anySuccess, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, pettyCashReplay } from '../effectValues';
+import { accessWorth, anySuccess, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { tagCost } from '../runs';
 import { CardAI } from './types';
@@ -63,17 +63,25 @@ function ingatanAgenda(state: GameState): number {
   return P(K.click) * (archived.length ? 1 : 0.5) + (worth.length ? Math.max(...worth) : 0);
 }
 
-/** Sericulture Expansion: 2 advancement counters, each a click and a credit. */
-const sericultureAgenda = (): number => 2 * (P(K.click) + 1);
-
-/** Embedded Reporting: the best money operation left in R&D as the next draw, over an average draw. */
-function embeddedAgenda(state: GameState): number {
-  const gains = state.corp.rd.map(c => {
-    const gain = printedGain(cardDef(c).stripped_text);
-    return cardDef(c).type_code === 'operation' && gain !== undefined ? gain - (cardDef(c).cost ?? 0) : 0;
-  });
-  return Math.max(0, Math.max(0, ...gains) - cardRate(state, 'corp', 'later'));
+/**
+ * Sericulture Expansion: 2 advancement counters on the root card they are worth most on (placedCounterWorth), 0 with none
+ * worth anything. Named residuals: a card installed on a later turn is not priced, and neither is advanceable ice (its
+ * price, corp/cardRules.ts iceAdvanceValue, can't be read from cards/: the corp/ import guard; Dividends hand-off).
+ */
+function sericultureAgenda(state: GameState): number {
+  const roots = Object.values(state.corp.servers).flatMap(s => s.root);
+  return Math.max(0, ...roots.map(c => placedCounterWorth(state, c, 2)));
 }
+
+/** A Dividends agenda's hosted counters are used one a discard phase (each card's text): each `worth` waits its turn. */
+const onePerTurn = (worth: number, card: CardInstance): number => worth * paidOneATurn(counters(card, 'agenda'));
+
+/**
+ * Embedded Reporting: 0 until the board can price a known top card of R&D (tracker F211). Its use puts a money
+ * operation on top, which the board doesn't hold, so a priced counter is bought and never cashed. F211 restores the
+ * formula (the best money operation left in R&D as the next draw, over an average draw; beta 24d852cc).
+ */
+const embeddedAgenda = (): number => 0;
 
 /** Off the Books: any card from R&D, installed for nothing: a card, a click, and the install it saves. */
 function offTheBooksAgenda(state: GameState): number {
@@ -384,7 +392,7 @@ export const ELEVATION: Record<string, CardAI> = {
     synergy: { wants: { advance: 1, discard: 0.5 }, when: ['onScore'] },
     // Agenda counters in the score area, by what spending one does
     counters: { agenda: () => 3 }, // Install a card from Archives for free
-    counterFormulas: { agenda: ingatanAgenda },
+    counterFormulas: { agenda: (state, card) => onePerTurn(ingatanAgenda(state), card) },
   },
   // Humanoid Resources
   '35039': {
@@ -445,7 +453,7 @@ export const ELEVATION: Record<string, CardAI> = {
     dividends: 1,
     synergy: { gives: { advance: 1 }, wants: { advance: 1 }, when: ['onScore'] },
     counters: { agenda: () => 4 }, // 2 advancement counters (2 clicks and 2 credits)
-    counterFormulas: { agenda: sericultureAgenda },
+    counterFormulas: { agenda: (state, card) => onePerTurn(sericultureAgenda(state), card) },
   },
   // Byte!
   '35050': {
@@ -512,7 +520,7 @@ export const ELEVATION: Record<string, CardAI> = {
     dividends: 2,
     synergy: { wants: { advance: 1.5, operations: 0.5 }, when: ['onScore'] },
     counters: { agenda: () => 1.5 }, // An operation to the top of R&D
-    counterFormulas: { agenda: embeddedAgenda },
+    counterFormulas: { agenda: (_state, card) => onePerTurn(embeddedAgenda(), card) },
   },
   // Next Big Thing
   '35060': {
@@ -599,7 +607,7 @@ export const ELEVATION: Record<string, CardAI> = {
     dividends: 1,
     synergy: { gives: { install: 0.5 }, wants: { advance: 1 }, when: ['onScore'] },
     counters: { agenda: () => 3.5 }, // Fetch any card, installed for free
-    counterFormulas: { agenda: offTheBooksAgenda },
+    counterFormulas: { agenda: (state, card) => onePerTurn(offTheBooksAgenda(state), card) },
   },
   // Anthill Excavation Contract
   '35072': {
