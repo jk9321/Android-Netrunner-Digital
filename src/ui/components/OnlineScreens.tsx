@@ -75,7 +75,7 @@ export function WaitingRoom({
     if (!canShare) return;
     try {
       await navigator.share({
-        title: 'STACK // HEAP — Netrunner Invite',
+        title: 'STACK // HEAP · Netrunner Invite',
         text: `Join my Netrunner game (${formattedCode})`,
         url: link,
       });

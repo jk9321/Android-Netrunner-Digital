@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Ban } from 'lucide-react';
-import { describeFormatStatuses, formatStatuses, getFormat, influenceCost, isBanned, isInCardPool } from '../../core';
+import { getFormat, influenceCost, isBanned, isInCardPool, isRestricted } from '../../core';
 import { CardDefinition } from '../../core/types/card';
 import { iceSubtypes } from '../../core/engine/ice';
 import { FACTION_COLOR } from '../cardLabels';
@@ -29,15 +29,16 @@ export const InfluencePips: React.FC<{ identity: CardDefinition; card: CardDefin
   return cost > 0 ? <span className={FACTION_COLOR[card.faction_code]} title={`${cost} influence`}>{'●'.repeat(cost)}</span> : null;
 };
 
-/** Small marker for cards banned or restricted in some format, explained on hover. */
-export const FormatMarker: React.FC<{ card: CardDefinition }> = ({ card }) => {
-  const statuses = formatStatuses(card);
-  if (statuses.length === 0) return null;
-  const banned = statuses.some(s => s.status === 'banned');
+/** Small marker for cards banned or restricted in the active format, explained on hover. */
+export const FormatMarker: React.FC<{ card: CardDefinition; format: ReturnType<typeof getFormat> }> = ({ card, format }) => {
+  const banned = isBanned(format, card);
+  const restricted = !banned && isRestricted(format, card);
+  if (!banned && !restricted) return null;
+  const banList = format.banList?.name ? ` (${format.banList.name})` : '';
   return (
     <span
       className={`inline-flex items-center gap-0.5 ${banned ? 'text-red-400' : 'text-amber-300'}`}
-      title={describeFormatStatuses(statuses)}
+      title={`${banned ? 'Banned' : 'Restricted'} in ${format.name}${banList}`}
       data-testid={`format-marker-${card.code}`}
     >
       <Ban className="w-3 h-3" />

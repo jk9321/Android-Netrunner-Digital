@@ -495,9 +495,11 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
           <p className="text-xs text-slate-400">Once found, you&apos;ll see the host&apos;s identity and format, and your legal decks for the other side will appear here.</p>
         </div>
       )}
-      <p className="mt-8 max-w-3xl text-center text-xs text-slate-400">
-        New to the game? Start with the Starter decks. Use <strong className="text-slate-200">New</strong> to build or import from NetrunnerDB, or copy any deck to tweak it.
-      </p>
+      {deckColumns.length > 0 && (
+        <p className="mt-8 max-w-3xl text-center text-xs text-slate-400">
+          New to the game? Start with the Starter decks. Use <strong className="text-slate-200">New</strong> to build or import from NetrunnerDB, or copy any deck to tweak it.
+        </p>
+      )}
       <p className="mt-3 max-w-3xl text-center text-[11px] text-slate-500">
         Game symbols by Null Signal Games,{' '}
         <a

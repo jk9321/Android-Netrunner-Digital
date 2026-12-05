@@ -10,7 +10,7 @@ interface UpdateItem {
 
 interface UpdateEntry {
   id: string;
-  date: string;
+  date?: string;
   title: string;
   items: UpdateItem[];
 }
@@ -35,7 +35,6 @@ export const UPDATES: UpdateEntry[] = [
   },
   {
     id: '2026-11-30-coming-soon',
-    date: 'Coming soon',
     title: 'Coming soon',
     items: [
       { text: 'Further AI improvements' },
