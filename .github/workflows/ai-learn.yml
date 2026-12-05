@@ -225,4 +225,6 @@ jobs:
           echo "Dispatched step $step ($kind) from ${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
       - name: Chain stopped
         if: steps.advance.outputs.next == 'stop'
-        run: echo "Chain stops: ${{ steps.advance.outputs.stop }}" | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          STOP: ${{ steps.advance.outputs.stop }}
+        run: echo "Chain stops - $STOP" | tee -a "$GITHUB_STEP_SUMMARY"
