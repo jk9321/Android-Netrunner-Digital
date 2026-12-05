@@ -18,8 +18,7 @@ import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { agendasUnseen } from '../src/ai/corp/pools';
-import { countedRez, spendsKept } from '../src/ai/corp/rez';
-import { runLoss } from '../src/ai/corp/pools';
+import { countedRez, letInValue, spendsKept } from '../src/ai/corp/rez';
 import { evaluate } from '../src/ai/evaluate';
 import { answerPrompt, simulate } from '../src/ai/prompts';
 import { installCorpForTest, installIceForTest, newGame, setIdentity, startRunnerTurn } from './helpers';
@@ -81,10 +80,10 @@ describe('A: LEO falls through to the other run stoppers when its trash is not w
     return out;
   };
   /**
-   * A COPY of leoGain (the original: src/ai/corp/rez.ts leoGain, STOPPER_POLICY's trashBioroid step), its no-agenda branch
-   * (HQ holds no agenda in its root here): the board after LEO less the board let in (the in-run board less runLoss). R-D
-   * 2c may not touch src/ai/corp (no test export there); a change to leoGain must be mirrored here. The tests'
-   * precondition: at most -1 (LEO not worth it, by a margin).
+   * LEO's margin by its owners (part 2 commit 3, pin 10: the copy of leoGain this file kept is replaced by the let-in
+   * owner, letInValue): the board after LEO (the Corp's turn next when the Runner has no click) less the board let in. The
+   * tests' precondition: LEO not worth it, at most -1 by the price, or kept by its rerun gate (F195: the Runner has a click
+   * left and HQ, Brân trashed, is open).
    */
   const leoMargin = (s: GameState) =>
     inCorp(s, () => {
@@ -92,9 +91,11 @@ describe('A: LEO falls through to the other run stoppers when its trash is not w
       let after = simulate(s, action);
       for (let i = 0; after && i < 3 && activePrompt(after)?.side === 'corp'; i++) after = simulate(after, answerPrompt(after, 'corp'));
       const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st, activePlayer: 'corp' });
-      return evaluate(next(after!), 'corp') - (evaluate(s, 'corp') - runLoss(s));
+      return evaluate(next(after!), 'corp') - letInValue(s)!;
     });
-  const notWorthIt = (s: GameState) => expect(leoMargin(structuredClone(s))).toBeLessThanOrEqual(-1);
+  const notWorthIt = (s: GameState) => (s.runner.clicks > 0 ? expect(s.corp.servers.hq.ice).toHaveLength(1) : expect(leoMargin(structuredClone(s))).toBeLessThanOrEqual(-1));
+  /** F184 (commit 3) turned the report's HQ at 0 clicks to LEO worth it (+0.59): the Runner keeps a click, so LEO is kept by its gate. */
+  const clickLeft = (s: GameState) => Object.assign(s, { runner: { ...s.runner, clicks: 1 } });
   /** A fresh copy with a rezzed Event Horizon added to HQ's ice, before anything is asked of the copy. */
   const withHorizon = (s0: GameState) => {
     const s = structuredClone(s0);
@@ -114,7 +115,7 @@ describe('A: LEO falls through to the other run stoppers when its trash is not w
   const LOW_HQ = [C.OFFWORLD, C.PALISADE, C.PALISADE, C.PALISADE, C.PALISADE, C.PALISADE];
 
   it('LEO not worth it and no other stopper legal: no stopper (today\'s answer)', { timeout: T }, () => {
-    const s = atHq(REPORT_HQ, { redRoom: false });
+    const s = clickLeft(atHq(REPORT_HQ, { redRoom: false }));
     notWorthIt(s);
     expect(usable(s)).toEqual([C.LEO]);
     expect(stopper(s)).toBe(null);
@@ -138,13 +139,13 @@ describe('A: LEO falls through to the other run stoppers when its trash is not w
     expect(stopper(s)).toBe(null);
   });
   it('LEO not worth it, importance 7, Proprionegation legal, no agenda in Archives: Proprionegation, by today\'s thresholds', { timeout: T }, () => {
-    const s = atHq(REPORT_HQ, { redRoom: false, proprionegation: true });
+    const s = clickLeft(atHq(REPORT_HQ, { redRoom: false, proprionegation: true }));
     notWorthIt(s);
     expect(usable(s)).toEqual([C.LEO, C.PROPRIONEGATION].sort());
     expect(stopper(s)).toBe(C.PROPRIONEGATION);
   });
   it("LEO not worth it, importance 7, Proprionegation legal, an agenda face down in Archives: not Proprionegation (its own guard holds after the fall-through)", { timeout: T }, () => {
-    const s = atHq(REPORT_HQ, { redRoom: false, proprionegation: true, archivesAgenda: true });
+    const s = clickLeft(atHq(REPORT_HQ, { redRoom: false, proprionegation: true, archivesAgenda: true }));
     notWorthIt(s);
     expect(usable(s)).toEqual([C.LEO, C.PROPRIONEGATION].sort());
     expect(stopper(s)).toBe(null);

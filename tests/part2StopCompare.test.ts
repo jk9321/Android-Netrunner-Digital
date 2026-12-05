@@ -18,7 +18,7 @@ import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
 
-const C = { SAM: '30069', HEDGE_FUND: '30075' };
+const C = { SAM: '30069', HEDGE_FUND: '30075', RED_ROOM: '36045' };
 const T = 60_000;
 
 /** The Corp's window at the approach to `target` (6.9.4e) on a bare turn-7 board (runStopperEntries.test.ts's atApproach). */
@@ -64,5 +64,20 @@ describe('part 2: the let-in owner (letInValue)', () => {
     const want = corpFrame(prot, () => evaluate(prot, 'corp') - runLoss(swapped));
     expect(shut).toBeCloseTo(want, 6);
     expect(prot.corp.hq.map(c => c.cardCode)).toEqual([C.SAM, C.HEDGE_FUND]); // the board itself is not touched
+  });
+
+  it('F184 (commit 3): a central run is valued with the run over and the turn handed on, as a stop after-board is', { timeout: T }, () => {
+    // A Red Room with a counter on another server gives the Corp a window at the approach (6.9.4e)
+    const s = atApproach('hq', st => {
+      st.corp.hq = [createCardInstance(st, C.SAM), createCardInstance(st, C.HEDGE_FUND)];
+      const id = installCorpForTest(st, C.RED_ROOM, 'remote2', true);
+      st.corp.servers.remote2.root.find(c => c.instanceId === id)!.tokens = { power: 1 };
+    });
+    for (const clicks of [0, 2]) {
+      const b = structuredClone(s);
+      b.runner.clicks = clicks;
+      const over = { ...b, activeRun: null, ...(clicks === 0 ? { activePlayer: 'corp' as const } : {}) };
+      expect(corpFrame(b, () => letInValue(b))).toBeCloseTo(corpFrame(b, () => evaluate(over, 'corp') - runLoss(b)), 6);
+    }
   });
 });
