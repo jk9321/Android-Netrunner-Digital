@@ -317,6 +317,9 @@ const ANSWER_CAP = 200;
  * Corp's trash-first ice answers (rules 8.5.6b), which the engine does not list.
  */
 export function promptAnswers(state: GameState, side: SideCode): GameAction[] {
+  // X-05: the order question has one answer to price, option 0 (abilityOrderAnswer)
+  const order = abilityOrderAnswer(state);
+  if (order) return [order];
   const legal = getLegalActions(state, side).filter(a => a.type === 'RESOLVE_PROMPT').slice(0, ANSWER_CAP);
   return [...legal, ...iceTrashAnswers(state)];
 }
@@ -416,7 +419,9 @@ function legalOrUnknown(state: GameState, action: GameAction, where: string): bo
 /**
  * X-05 (red team S7): the order of abilities that triggered together (rules 9.2.8d) is answered with option 0, the
  * engine's order, never scored or walked: the AI plays as it did before the question (tests/abilityOrderGames.test.ts).
- * Read first by every prompt path: answerAt and the Runner's in-run reader (runner/core.ts).
+ * Read first by answerAt, promptAnswers (so settledStand, runAnswer, the scored fallback and runner/prompt.ts price only
+ * option 0), the Runner's decision (runner/core.ts) and the in-run walk's answers (runner/inRun.ts rest). The one
+ * exception: winNow and scoreNow search every legal answer, both orders included, for a win or score this turn.
  */
 export function abilityOrderAnswer(state: GameState): GameAction | undefined {
   const p = activePrompt(state);
