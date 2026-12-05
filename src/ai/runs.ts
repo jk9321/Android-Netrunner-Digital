@@ -685,6 +685,9 @@ export interface PlanView {
  * breakableTogether: a blocker's 0, a limit's count), or Infinity where nothing stops it breaking them all.
  */
 export function breakRoom(state: GameState, ice: CardInstance, breaker: CardInstance | null): number {
+  // An ice with no break limit of its own: all of them, or none while the card is stopped (breakableTogether's own
+  // answer, read without listing the subroutines: this is on breakPlans' hot path)
+  if (!activeIceScript(state, ice)?.breakRestriction) return breakBlocker(state, ice, breaker) ? 0 : Infinity;
   const room = breakableTogether(state, ice, breaker).length;
   const enc = state.activeRun?.encounter?.iceId === ice.instanceId ? state.activeRun.encounter : null;
   const open = enc ? enc.broken.filter(b => !b).length : iceSubroutines(state, ice).length;
