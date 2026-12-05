@@ -76,7 +76,8 @@ async function main() {
         trace = { leoFirst: leoA ? t.leoUse(view, leoA).gain : null, partsFirst: parts(), L0: letIn(t, view, 'L0'), partsAgain: parts(), leoAgain: leoA ? t.leoUse(view, leoA).gain : null };
         if (leoA) {
           const after = afterBoard(t, view, leoA)!;
-          trace.after = { value: afterValue(t, after, 'L0'), runnerClicks: after.runner.clicks, activePlayer: after.activePlayer, run: !!after.activeRun, trashed: t.core.cardDef(t.core.findCardAnywhere(view, (leoA as any).cardInstanceId) ?? { cardCode: '' })?.title };
+          const pr: any = t.core.activePrompt(after);
+          trace.after = { value: afterValue(t, after, 'L0'), runnerClicks: after.runner.clicks, activePlayer: after.activePlayer, run: !!after.activeRun, phase: after.activeRun?.phase, ended: after.activeRun?.ended, prompt: pr ? { side: pr.side, kind: pr.kind, message: pr.message } : null, pending: after.pendingPrompts?.length, priority: after.priority?.holder, log: after.log.slice(view.log.length).map((l: any) => l.message ?? l.event), trashed: t.core.cardDef(t.core.findCardAnywhere(view, (leoA as any).cardInstanceId) ?? { cardCode: '' })?.title };
           trace.leoAfter = t.leoUse(view, leoA);
           trace.leoAfter = { gain: trace.leoAfter.gain, afterValue: trace.leoAfter.after ? t.evaluate(trace.leoAfter.after, 'corp') : null };
         }
