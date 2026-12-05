@@ -25,6 +25,7 @@ const SLOW_TESTS = [
   'tests/holdReentry.test.ts', // beta, about 12 s: the deal 2138 decision that used to hang (ai-hold-reentry)
   'tests/tagLossTimeSaved.test.ts', // beta, about 45 s: the seed-104 turn-18 decision's counts inside the tag clock (ai-tag-loss-time)
   'tests/abilityOrderGames.test.ts', // about 30 s: one self-play game twice, with and without the order question (X-05)
+  'tests/corpDividends.test.ts', // beta, about 14 s: Corp turns played by the planner on Dividends boards (ai-corp-dividends)
 ];
 
 const bin = (name) => `node_modules/.bin/${name}`;

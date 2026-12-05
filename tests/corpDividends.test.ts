@@ -108,7 +108,8 @@ describe('Corp Dividends: the counter (item 2)', () => {
   });
 });
 
-describe('Corp Dividends: the discard-phase answer (item 1)', () => {
+// Each test plays a Corp turn with the planner (1-4 s alone; slower on a loaded runner): a timeout with headroom
+describe('Corp Dividends: the discard-phase answer (item 1)', { timeout: 60_000 }, () => {
   it('pin 1b: with only ice it cannot use installed, the Corp keeps its Sericulture counters (answers "no", no counters on Palisade)', () => {
     const { s } = scoredWith({}, 3);
     const { steps, end } = corpTurn(s);
@@ -130,7 +131,8 @@ describe('Corp Dividends: the discard-phase answer (item 1)', () => {
   });
 });
 
-describe('Corp Dividends: score now or advance first (the root compare, no search change)', () => {
+// Each test plays a Corp turn with the planner (1-4 s alone; slower on a loaded runner): a timeout with headroom
+describe('Corp Dividends: score now or advance first (the root compare, no search change)', { timeout: 60_000 }, () => {
   // Probe board numbers on beta 24d852cc + items 1-2 (planner, 3 clicks): SCORE 39.11, ADVANCE 36.78
   it('pin 1: a Dividends agenda with no installed card to use its counters on is scored now', () => {
     const { steps } = corpTurn(probeBoard().s0);
