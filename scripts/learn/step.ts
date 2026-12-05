@@ -9,7 +9,7 @@ import { buildSpace, toValues } from './entries';
 import { keepRead, checkRead, type CheckRead, type KeepRead } from './keep';
 import { opponentFor } from './opponent';
 import { seedOf, signVector } from './rng';
-import { pilotRead, screenRead, SWING, signSeed, type PilotRead, type ScreenRead } from './screen';
+import { pilotRead, screenRead, SWING, signSeed, symmetricSwings, type PilotRead, type ScreenRead } from './screen';
 import { deltaSeed, spsaStep, type SpsaState } from './spsa';
 import { pairOutcome, STEP_FILE_VERSION, type PairRecord, type Perturb, type StepFile, type StepKind, type StepSettings } from './stepfile';
 
@@ -57,6 +57,7 @@ export function planStep(input: PlanInput): StepFile {
   }));
   const settings: StepSettings = { ...input.settings };
   if ((kind === 'pilot' || kind === 'screen') && settings.swing === undefined) settings.swing = SWING;
+  if (kind === 'pilot' || kind === 'screen') settings.swings = symmetricSwings(space, input.theta, settings.swing);
   if (kind === 'pilot') settings.vectors = input.vectors;
   return {
     version: STEP_FILE_VERSION,
@@ -135,6 +136,7 @@ export function summariseStep(file: StepFile): StepSummary {
         read.map(r => ({ signs: signVector(seedOfPair(r.pair), n), plus: r.plus, minus: r.minus })),
         names,
         file.settings.fdr ?? 0.1,
+        file.settings.swings,
       );
       break;
     case 'spsa': {

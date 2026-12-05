@@ -10,7 +10,7 @@ import { buildSpace, clip, ditherRound, linearUnit, parseEntries, sideEntries, t
 import { checkRead, keepRead } from '../scripts/learn/keep';
 import { FAMILY_SIGMA, opponentFor, opponentTable } from '../scripts/learn/opponent';
 import { Rng, seedOf, signVector } from '../scripts/learn/rng';
-import { pilotRead, pilotSigns, screenArms, screenRead, signSeed, SWING } from '../scripts/learn/screen';
+import { pilotRead, pilotSigns, screenArms, screenRead, signSeed, SWING, symmetricSwings } from '../scripts/learn/screen';
 import { deltaSeed, gainFor, gains, spsaArms, spsaSettings, spsaStart, spsaStep } from '../scripts/learn/spsa';
 import { benjaminiHochberg, twoSidedP } from '../scripts/learn/stats';
 import { planStep, summariseStep } from '../scripts/learn/step';
@@ -212,6 +212,42 @@ describe('learn screen (5a)', () => {
     // z about 2.9) only in about two seeds of three: the screen's resolution at 10,000 pairs (hand-off, gaps)
     for (const j of REAL.slice(1)) expect(missed.get(`n${j}`) ?? 0).toBeLessThanOrEqual(2);
     expect(missed.get(`n${REAL[0]}`) ?? 0).toBeLessThanOrEqual(25);
+  });
+  it('a bound nearer than ln 1.5 gets a symmetric swing of its own, recorded, and its effect read over it', () => {
+    const es: Entry[] = [
+      { id: 'near', placeholder: 2, bounds: [1, 2.2], scale: 'log' }, // upper bound x1.1 away
+      { id: 'atLo', placeholder: 2, bounds: [2, 6], scale: 'log' }, // sits on its lower bound
+      { id: 'free', placeholder: 2, bounds: [0.5, 8], scale: 'log' },
+      ...Array.from({ length: 5 }, (_, j) => ({ id: `pad${j}`, placeholder: 2, bounds: [0.5, 8] as [number, number], scale: 'log' as const })),
+    ];
+    const space = buildSpace(es);
+    const centre = toSearch(space);
+    const sw = symmetricSwings(space, centre);
+    expect(sw[0]).toBeCloseTo(Math.log(1.1), 12);
+    expect(sw[1]).toBe(0);
+    expect(sw[2]).toBeCloseTo(Math.log(1.5), 12);
+    const rng = new Rng(77);
+    const pairs = Array.from({ length: 6000 }, (_, p) => {
+      const signs = signVector(signSeed('bound', 0, p), es.length);
+      const arms = screenArms(centre, signs, sw);
+      // symmetric: neither arm leaves the bounds, so toValues clips nothing
+      for (const x of [arms.plus, arms.minus]) expect(clip(space, x)).toEqual(x);
+      expect(arms.plus[0] - centre[0]).toBeCloseTo(centre[0] - arms.minus[0], 12);
+      // win share rises 5 points per search unit of `near` (and would on atLo, which cannot move)
+      const win = (x: number[]) => 0.5 + 0.05 * ((x[0] - centre[0]) / Math.log(1.1)) + 0.05 * ((x[1] - centre[1]) / Math.log(1.1));
+      return { signs, plus: rng.bernoulli(win(arms.plus)), minus: rng.bernoulli(win(arms.minus)) };
+    });
+    const r = screenRead(pairs, es.map(e => e.id), 0.1, sw);
+    // -swing to +swing of `near` is 2 x 5 = 10 points
+    expect(r.effects[0].swing).toBeCloseTo(Math.log(1.1), 12);
+    expect(Math.abs(r.effects[0].beta - 10)).toBeLessThan(3 * r.effects[0].se);
+    expect(r.effects[0].pass).toBe(true);
+    expect(r.effects[1]).toMatchObject({ swing: 0, beta: 0, p: 1, pass: false });
+    // the screen's step file records every coordinate's swing, and rebuilds the arms with them
+    const f = planStep({ block: 'b', step: 1, kind: 'screen', sha: 'c'.repeat(40), side: 'runner', tuned: { entries: es, published: toValues(space, centre) }, opponent: { entries: es, published: toValues(space, centre) }, theta: centre, settings: {}, deals: [{ corp: 'x', runner: 'y', seed: 1 }] });
+    expect(f.settings.swings).toEqual(sw);
+    const signs = signVector(f.pairs[0].perturb.kind === 'sign' ? f.pairs[0].perturb.seed : 0, es.length);
+    expect(rebuildPair(f, 0).plus).toEqual(toValues(space, screenArms(centre, signs, sw).plus, f.pairs[0].dither, f.tuned.published));
   });
   it('the pilot read sees signal at +/-50% and none when nothing matters', () => {
     const space = syntheticSpace();

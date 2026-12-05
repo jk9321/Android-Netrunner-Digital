@@ -51,6 +51,8 @@ export interface PairRecord {
 export interface StepSettings {
   /** pilot, screen: the swing in search space (ln 1.5). */
   swing?: number;
+  /** pilot, screen: each coordinate's symmetric swing (min(swing, distance to the nearer bound)); the arms use these. */
+  swings?: number[];
   /** screen: the Benjamini-Hochberg false discovery rate. */
   fdr?: number;
   /** spsa: the state at the step's start (its theta equals the file's theta). */
@@ -136,7 +138,7 @@ export function pairPoints(file: StepFile, pair: PairRecord): { plus: number[]; 
     case 'pilot':
     case 'screen': {
       if (pair.perturb.kind !== 'sign') throw new Error('pairPoints: expected a sign seed');
-      return screenArms(file.theta.search, signVector(pair.perturb.seed, n), file.settings.swing ?? Math.log(1.5));
+      return screenArms(file.theta.search, signVector(pair.perturb.seed, n), file.settings.swings ?? file.settings.swing ?? Math.log(1.5));
     }
     case 'spsa': {
       if (pair.perturb.kind !== 'delta') throw new Error('pairPoints: expected a Delta seed');

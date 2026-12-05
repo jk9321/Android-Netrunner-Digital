@@ -210,9 +210,8 @@ export function planNext(settings: LearnSettings, prev: StepFile, summary: StepS
       if (names.length === 0) return { stop: 'the screen passed no coordinate (spec part 7: method T or a smaller round; tell Jeff)' };
       const active = names.map(n => space.coords.findIndex(c => c.name === n));
       const A = settings.spsa.A ?? Math.max(1, Math.round(0.1 * settings.spsa.steps));
-      // the screen's effect spans -swing..+swing: its gradient in win share per search unit is beta / (2 swing)
-      const swing = prev.settings.swing ?? Math.log(1.5);
-      const grads = active.map(j => Math.abs(s.effects[j].beta) / POINTS / (2 * swing)).sort((x, y) => x - y);
+      // each effect spans -swing_j..+swing_j (its own swing): its gradient in win share per search unit is beta / (2 swing_j)
+      const grads = active.map(j => (s.effects[j].swing > 0 ? Math.abs(s.effects[j].beta) / POINTS / (2 * s.effects[j].swing) : 0)).sort((x, y) => x - y);
       const median = grads[Math.floor((grads.length - 1) / 2)];
       const a = settings.spsa.a ?? (median > 0 ? gainFor(settings.spsa.firstMove ?? 0.1, median, A) : null);
       if (a === null) return { stop: 'spsa.a not set and the screened coordinates show no gradient to set it from' };
@@ -256,7 +255,7 @@ export function summaryText(file: StepFile, s: StepSummary, next: Next): string 
   if (s.pilot) body.push(`pilot: ${s.pilot.vectors} vectors; excess variance ${s.pilot.excess.toFixed(1)} +/- ${s.pilot.excessSe.toFixed(1)} points^2 (between ${s.pilot.between.toFixed(1)}, noise ${s.pilot.noise.toFixed(1)}); signal SD ${s.pilot.signalSd.toFixed(1)} points; pair SD ${s.pilot.pairSd.toFixed(3)}`);
   if (s.screen) {
     body.push(`screen: residual SD ${s.screen.residualSd.toFixed(3)}, mean diff ${s.screen.meanDiff.toFixed(2)} points, BH ${s.screen.fdr}: ${s.screen.passed.length} pass`);
-    for (const e of [...s.screen.effects].sort((a, b) => Math.abs(b.z) - Math.abs(a.z))) body.push(`  ${e.pass ? '*' : ' '} ${e.name.padEnd(28)} ${e.beta.toFixed(2).padStart(7)} +/- ${e.se.toFixed(2)}  z ${e.z.toFixed(2)}  p ${e.p.toFixed(4)}`);
+    for (const e of [...s.screen.effects].sort((a, b) => Math.abs(b.z) - Math.abs(a.z))) body.push(`  ${e.pass ? '*' : ' '} ${e.name.padEnd(28)} ${e.beta.toFixed(2).padStart(7)} +/- ${e.se.toFixed(2)}  swing ${e.swing < Math.log(1.5) - 1e-9 ? `x${Math.exp(e.swing).toFixed(3)} (bound)` : 'x1.5'}  z ${e.z.toFixed(2)}  p ${e.p.toFixed(4)}`);
   }
   if (s.spsa) body.push(`spsa: a_k ${s.spsa.ak.toFixed(4)}, c_k ${s.spsa.ck.toFixed(4)}, held ${s.spsa.held.join(' ') || 'none'}; gradient ${s.spsa.gradient.map(g => g.toFixed(3)).join(' ')}`);
   if (s.check) body.push(`check: ${s.check.mean.toFixed(2)} +/- ${s.check.se.toFixed(2)} points (n ${s.check.n}), stop ${s.check.stop}`);
