@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { actingSide, createInitialGameState, executeAction, findCardAnywhere, GameState, getLegalActions } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { fuzzEngineGame } from '../scripts/engine-fuzz-check';
+import { auditOrderQuestion, fuzzEngineGame, orderAuditFailures } from '../scripts/engine-fuzz-check';
 import { createCardInstance } from '../src/core/engine/gameState';
 import type { Prompt } from '../src/core/types/prompts';
 import { ABILITY_ORDER_STEP } from '../src/core/engine/triggers';
@@ -184,5 +184,35 @@ describe('X-05: report 25, AU Co. + Cohort Guidance Program as Jeff met them', (
     s = executeAction(s, r.moves[135]);
     expect(steps(s)).toEqual([`${COHORT}:hq`]);
     expect([...front(s).candidateIds!].sort()).toEqual(s.corp.hq.map(c => c.instanceId).sort());
+  });
+});
+
+const POETRI = '35036'; // Poétrï Luxury Brands: when an agenda is scored, looks at the top 3 of R&D, then asks
+
+// X-09 (engine review E1 of X-05): an ability that learned something before asking (Poétrï's look at R&D) cannot be put
+// back to resolve later, since the Corp would keep what it saw: it resolves first, as the engine orders it (9.2.8d).
+describe('X-09: an ability that changed the game before asking is not put back', () => {
+  it('Poétrï looks at R&D before asking: no order question with Malapert, Poétrï resolves first', () => {
+    const s = newGame();
+    setIdentity(s, 'corp', POETRI);
+    s.corp.rd.push(createCardInstance(s, OFFWORLD));
+    installCorpForTest(s, MALAPERT, 'remote-score', true);
+    const t = scoreForTest(s, OFFWORLD);
+    expect(t.corp.rdKnownToCorp?.length).toBe(3);
+    expect(steps(t)).toEqual([`${POETRI}:pick`]);
+  });
+
+  it('the fuzzer\'s audit fails an order question whose first ability changed more than prompts and the log', () => {
+    const before = newGame();
+    const after = structuredClone(before);
+    after.log.push({ ...after.log[0] } as never);
+    after.nextPromptId++;
+    const was = orderAuditFailures.length;
+    auditOrderQuestion(before, after, 'quiet');
+    expect(orderAuditFailures.length).toBe(was);
+    after.corp.rdKnownToCorp = [{ id: after.corp.rd[0].instanceId } as never];
+    auditOrderQuestion(before, after, 'looker');
+    expect(orderAuditFailures.slice(was)).toEqual(['looker changed corp.rdKnownToCorp before its order question']);
+    orderAuditFailures.splice(was);
   });
 });
