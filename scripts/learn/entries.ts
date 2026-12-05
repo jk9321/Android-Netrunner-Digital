@@ -12,9 +12,11 @@
  * - `linear`: x = value / unit with unit = (hi - lo) / (2 ln 3), so the bounds span the same search width as a default
  *   /3..x3 log entry and one search step means the same share of the range on every scale. (The brief gives "linear ->
  *   value"; a raw share would make a ln(1.5) swing 0.405 absolute. Hand-off deviation 1.)
- * - a **group**: x = ln(factor) against each member's placeholder (0 at the placeholders); every member is its
- *   placeholder times exp(x), so all move by the same factor. Members must be `log` or `int` (a common factor has no
- *   meaning on an additive scale; a linear member throws). The group's bounds are the intersection of the members'.
+ * - a **group**: x = one search-space step from the members' placeholders (0 at the placeholders), and every member
+ *   moves by that same step on its own scale (round coordinator's ruling, 2026-12-05): a `log`/`int` member is its
+ *   placeholder times exp(x), a `linear` member its placeholder plus x * unit. The group's bounds are the intersection
+ *   of the members' bounds in search units. A group's members can differ by side: a side's space holds only its own
+ *   members (`sideEntries` filters before `buildSpace`).
  * Clipping is to the bounds in search space.
  */
 import { Rng } from './rng';
@@ -75,7 +77,6 @@ export function parseEntries(json: unknown): Entry[] {
     if (e.scale === 'int' && (!Number.isInteger(lo) || !Number.isInteger(hi) || !Number.isInteger(e.placeholder)))
       throw new Error(`${where}: int entry needs integer bounds and placeholder`);
     if (e.group !== undefined && (typeof e.group !== 'string' || !e.group)) throw new Error(`${where}: group must be a name`);
-    if (e.group !== undefined && e.scale === 'linear') throw new Error(`${where}: a linear entry cannot be in a group`);
     return e;
   });
 }
@@ -92,8 +93,7 @@ export function buildSpace(entries: readonly Entry[]): Space {
   const groups = new Map<string, Coord>();
   for (const e of list) {
     if (e.group !== undefined) {
-      const lo = Math.log(e.bounds[0] / e.placeholder);
-      const hi = Math.log(e.bounds[1] / e.placeholder);
+      const [lo, hi] = groupBounds(e);
       const g = groups.get(e.group);
       if (g) {
         g.members.push(e.id);
@@ -111,13 +111,24 @@ export function buildSpace(entries: readonly Entry[]): Space {
       coords.push({ name: e.id, members: [e.id], kind: e.scale, lo: Math.log(e.bounds[0]), hi: Math.log(e.bounds[1]) });
     }
   }
-  for (const g of groups.values()) if (!(g.lo <= 0 && g.hi >= 0)) throw new Error(`${g.name}: members' bounds share no factor`);
+  for (const g of groups.values()) if (!(g.lo <= 0 && g.hi >= 0)) throw new Error(`${g.name}: members' bounds share no step`);
   return { entries: list, coords };
+}
+
+/** A member's search-space offset from its placeholder, and back. */
+function groupOffset(e: Entry, v: number): number {
+  return e.scale === 'linear' ? (v - e.placeholder) / linearUnit(e) : Math.log(v / e.placeholder);
+}
+function groupValue(e: Entry, x: number): number {
+  return e.scale === 'linear' ? e.placeholder + x * linearUnit(e) : e.placeholder * Math.exp(x);
+}
+function groupBounds(e: Entry): [number, number] {
+  return [groupOffset(e, e.bounds[0]), groupOffset(e, e.bounds[1])];
 }
 
 const byId = (space: Space) => new Map(space.entries.map(e => [e.id, e]));
 
-/** Search-space point of a table (default: the placeholders). A group reads the mean log factor of its members. */
+/** Search-space point of a table (default: the placeholders). A group reads the mean step of its members. */
 export function toSearch(space: Space, values?: Values): number[] {
   const ents = byId(space);
   const val = (id: string) => {
@@ -128,7 +139,7 @@ export function toSearch(space: Space, values?: Values): number[] {
   return space.coords.map(c => {
     if (c.kind === 'group') {
       let s = 0;
-      for (const id of c.members) s += Math.log(val(id) / ents.get(id)!.placeholder);
+      for (const id of c.members) s += groupOffset(ents.get(id)!, val(id));
       return s / c.members.length;
     }
     const e = ents.get(c.members[0])!;
@@ -160,7 +171,7 @@ export function toValues(space: Space, x: readonly number[], ditherSeed?: number
   space.coords.forEach((c, i) => {
     for (const id of c.members) {
       const e = ents.get(id)!;
-      raw.set(id, c.kind === 'group' ? e.placeholder * Math.exp(p[i]) : c.kind === 'linear' ? p[i] * linearUnit(e) : Math.exp(p[i]));
+      raw.set(id, c.kind === 'group' ? groupValue(e, p[i]) : c.kind === 'linear' ? p[i] * linearUnit(e) : Math.exp(p[i]));
     }
   });
   const out: Values = { ...(base ?? {}) };
@@ -168,6 +179,8 @@ export function toValues(space: Space, x: readonly number[], ditherSeed?: number
   for (const e of space.entries) {
     let v = raw.get(e.id)!;
     if (e.scale === 'int') {
+      // exp(ln 3) is 3 +/- 4e-16: snap to the integer first, so a placeholder never dithers down at u = 0
+      if (Math.abs(v - Math.round(v)) < 1e-9) v = Math.round(v);
       const u = rng ? rng.next() : 0.5;
       v = ditherRound(v, u);
     }

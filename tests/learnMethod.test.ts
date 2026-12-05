@@ -52,7 +52,6 @@ describe('learn entries and search space', () => {
     expect(() => parseEntries([{ id: 'x', placeholder: 1, bounds: [0, 2], scale: 'log' }])).toThrow(/lo > 0/);
     expect(() => parseEntries([{ id: 'x', placeholder: 5, bounds: [1, 2], scale: 'log' }])).toThrow(/outside/);
     expect(() => parseEntries([{ id: 'x', placeholder: 1.5, bounds: [1, 2], scale: 'int' }])).toThrow(/integer/);
-    expect(() => parseEntries([{ id: 'x', placeholder: 1, bounds: [0, 2], scale: 'linear', group: 'g' }])).toThrow(/linear/);
     expect(() => parseEntries([{ id: 'x', placeholder: 1, bounds: [1, 2], scale: 'cubic' }])).toThrow(/scale/);
     expect(() => parseEntries([mixed[0], mixed[0]])).toThrow(/duplicate/);
   });
@@ -78,6 +77,34 @@ describe('learn entries and search space', () => {
     expect(v.step2).toBeCloseTo(6);
     expect(v.step3).toBe(9); // int member: 6 * 1.5 rounds to 9
     expect(toSearch(space, v)[3]).toBeCloseTo(Math.log(1.5));
+  });
+  it('a group with linear members moves every member by the same search step, inside the shared bounds', () => {
+    const es: Entry[] = [
+      { id: 'slope', placeholder: 2, bounds: [1, 6], scale: 'log', group: 'slide', sides: ['corp', 'runner'] },
+      { id: 'share', placeholder: 0.3, bounds: [0, 1], scale: 'linear', group: 'slide', sides: ['corp', 'runner'] },
+      { id: 'cap', placeholder: 4, bounds: [1, 12], scale: 'int', group: 'slide', sides: ['corp', 'runner'] },
+      { id: 'brokeSlope', placeholder: 0.8, bounds: [0, 2], scale: 'linear', group: 'slide', sides: ['corp'] },
+    ];
+    const space = buildSpace(es);
+    expect(space.coords.map(c => c.name)).toEqual(['group:slide']);
+    const uShare = linearUnit(es[1]);
+    const uBroke = linearUnit(es[3]);
+    // intersection in search units: slope ln(1/2)..ln(3); share -0.3/u..0.7/u; cap ln(1/4)..ln(3); broke -0.8/u..1.2/u
+    expect(space.coords[0].lo).toBeCloseTo(Math.max(Math.log(0.5), -0.3 / uShare, Math.log(0.25), -0.8 / uBroke));
+    expect(space.coords[0].hi).toBeCloseTo(Math.min(Math.log(3), 0.7 / uShare, Math.log(3), 1.2 / uBroke));
+    const x = [0.2];
+    const v = toValues(space, x);
+    expect(v.slope).toBeCloseTo(2 * Math.exp(0.2));
+    expect(v.share).toBeCloseTo(0.3 + 0.2 * uShare);
+    expect(v.brokeSlope).toBeCloseTo(0.8 + 0.2 * uBroke);
+    expect(v.cap).toBe(Math.round(4 * Math.exp(0.2)));
+    expect(toSearch(space, toValues(space, [0.15]))[0]).toBeCloseTo(0.15, 1);
+    expect(toSearch(space)).toEqual([0]);
+    // a side's space holds only that side's members: the Runner's coordinate leaves brokeSlope out
+    const runner = buildSpace(sideEntries(es, 'runner'));
+    expect(runner.coords[0].members).toEqual(['slope', 'share', 'cap']);
+    expect(toValues(runner, [0.2]).brokeSlope).toBeUndefined();
+    expect(buildSpace(sideEntries(es, 'corp')).coords[0].members).toContain('brokeSlope');
   });
   it('clipping holds on every scale', () => {
     const space = buildSpace(mixed);
@@ -280,6 +307,10 @@ describe('learn opponent family (D4)', () => {
     const pick = opponentFor('r', 2, 5);
     expect(opponentTable(space, published, pick)).toEqual(opponentTable(space, published, pick));
     expect(opponentTable(space, published, pick)).not.toEqual(opponentTable(space, published, opponentFor('r', 2, 7)));
+    // the draw is a new played table; the published table it is drawn around is left as it was
+    const before = { ...published };
+    opponentTable(space, published, pick);
+    expect(published).toEqual(before);
   });
   it('about 95% of draws fall within +/-25% (log)', () => {
     let inside = 0;

@@ -18,7 +18,7 @@ import { GameRecord, playLogged } from './lossLog';
 import { askedFreeze, valueLoops } from '../src/ai/valueModel';
 import { freezeNamed } from './cache-keys/freeze-named';
 import { dealFallbacks } from '../src/ai/runnerReply';
-import { applyPlanOff } from '../src/ai/synergy';
+import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { batchTokens, placeOracleIce } from './oracle-ice';
 import { withOracleMoney } from './oracle-money';
 import { measuring, startMeasure, stage0bMeasure } from './score-ceiling-measure';
@@ -26,6 +26,10 @@ import { readFileSync } from 'node:fs';
 import { ENTRIES, makeTable } from '../src/ai/params';
 import { setTables } from '../src/ai/pricing';
 import { aiCacheClears } from './cache-clears';
+import type { Agent } from '../src/ai/agent';
+import type { DeckList } from '../src/data/decks';
+import { readStepFile } from './learn/stepfile';
+import { learnJobs, type LearnJob } from './learn/jobs';
 
 const [gamesArg, levelArg] = process.argv.slice(2).filter(a => a !== '--');
 const games = Number(gamesArg ?? 1);
@@ -41,6 +45,33 @@ const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 // +oracle.money (the money ceiling): +1 credit at the start of every Corp turn, read here too (scripts/oracle-money.ts)
 const { ice: iceOracle, money: moneyOracle, plan: planSwitches } = batchTokens(process.env.PLAN_OFF ?? '');
 applyPlanOff(planSwitches);
+// Learned round 1 part 3b: LEARN_STEP=<step file> LEARN_PAIRS=from-to plays pairs [from, to) of a training step
+// (scripts/learn/jobs.ts: game g is pair from + g/2, arm plus or minus, process SHARD i/n plays g % n = i), each game with
+// its own tables rebuilt from the file (part 1's order test: tables changed between games in one process, caches cleared).
+// The step's settings give the time cap and the debts; decks are named by id; the deck and seed flags below are unused.
+const learnFile = process.env.LEARN_STEP ? readStepFile(process.env.LEARN_STEP) : null;
+// DEBTS_OFF=1 (or a learn step's settings.debtsOff): every L-48 debt off (RULE-NUMBERS-SWITCHES, training runs with each
+// debt switched off). The names come from the plan's own debt objects in src/ai/synergy.ts (the one list), through
+// applyPlanOff, which throws on a name that is not a switch (RULE-PLAN-SWITCHES)
+const debtsOff = learnFile ? !!learnFile.settings.debtsOff : process.env.DEBTS_OFF === '1';
+if (debtsOff) applyPlanOff(['runnerDebts', 'corpDebts'].flatMap(o => Object.keys(tuning.plan[o as 'runnerDebts' | 'corpDebts']).map(k => `${o}.${k}`)).join(','));
+// GAME_CAP=seconds (or a learn step's settings.gameCapSeconds): a game still going after that many seconds stops at the
+// next AI decision and is recorded `capped` (learn: a loss for the arm that capped; both arms capped, the pair is dropped)
+const gameCap = Number(process.env.GAME_CAP ?? learnFile?.settings.gameCapSeconds ?? 0);
+class GameCapped extends Error {}
+const capped = (agent: Agent, deadline: number): Agent =>
+  !gameCap
+    ? agent
+    : new Proxy(agent, {
+        get(target, prop) {
+          const v = Reflect.get(target, prop, target) as unknown;
+          if (typeof v !== 'function') return v;
+          return (...args: unknown[]) => {
+            if (Date.now() > deadline) throw new GameCapped(`capped after ${gameCap} s`);
+            return (v as (...a: unknown[]) => unknown).apply(target, args);
+          };
+        },
+      });
 // R-115: FREEZE=1 freezes every board the AI is asked on, so a write to one throws (a crashed deal, its error named as the
 // freeze). Off by default: step 0 measured +17-21% of AI time (run 46151346616), over the brief's 15% bar
 askedFreeze.on = process.env.FREEZE === '1';
@@ -52,8 +83,9 @@ askedFreeze.on = process.env.FREEZE === '1';
 // Any of them on: training mode (a side-null read throws, the lean record) and every AI module cache cleared between games.
 // SEED_BASE=n: the first deal's seed base (default 1000).
 const json = (v: string): Record<string, unknown> => JSON.parse(v.trim().startsWith('{') ? v : readFileSync(v, 'utf8')) as Record<string, unknown>;
-const training = !!(process.env.PARAMS || process.env.PARAMS_PUBLISHED || process.env.PARAMS_OPPONENT);
-if (training) {
+if (learnFile && (process.env.PARAMS || process.env.PARAMS_PUBLISHED || process.env.PARAMS_OPPONENT)) throw new Error('LEARN_STEP takes its tables from the step file: no PARAMS*');
+const training = !!(learnFile || process.env.PARAMS || process.env.PARAMS_PUBLISHED || process.env.PARAMS_OPPONENT);
+if (training && !learnFile) {
   const published = process.env.PARAMS_PUBLISHED ? json(process.env.PARAMS_PUBLISHED) : {};
   for (const key of Object.keys(published)) if (key !== 'corp' && key !== 'runner') throw new Error(`PARAMS_PUBLISHED: no side "${key}"`);
   const pub = { corp: makeTable((published.corp ?? {}) as Record<string, number>), runner: makeTable((published.runner ?? {}) as Record<string, number>) };
@@ -92,51 +124,87 @@ const from = Number(process.env.GAME_FROM ?? 0);
 const stride = Math.max(10, games);
 // SEED=n plays only that deal (to look into one game)
 const onlySeed = Number(process.env.SEED ?? 0);
-let pairing = 0;
-let deal = 0;
-for (const c of corpDecks) {
-  for (const r of runnerDecks) {
-    pairing++;
-    for (let g = from; g < games; g++) {
-      const seed = seedBase + (pairing - 1) * stride + g + 1;
-      if (onlySeed && seed !== onlySeed) {
-        deal++;
-        continue;
+
+/** One deal, logged (a crash or the time cap is recorded, never thrown). */
+function playDeal(seed: number, c: DeckList, r: DeckList, learn?: LearnJob): GameRecord {
+  const agent = (side: 'corp' | 'runner') => createAgent(side, levelOf(side), levelOf(side) === 'hard' ? { samples: 6, candidates: 3, seed } : {});
+  const started = Date.now();
+  if (process.env.TRACE) console.error(`start deal ${seed} ${c.name} vs ${r.name}`);
+  valueLoops.clear();
+  if (training) for (const clear of Object.values(aiCacheClears)) clear();
+  // a learn game's own tables (whole tables by role, laid over round-0: every id checked)
+  if (learn)
+    setTables({
+      active: { corp: makeTable(learn.tables.active.corp), runner: makeTable(learn.tables.active.runner) },
+      published: { corp: makeTable(learn.tables.published.corp), runner: makeTable(learn.tables.published.runner) },
+    });
+  const tag = learn ? { pair: learn.pair, arm: learn.arm } : {};
+  const fallbacksBefore = dealFallbacks.count;
+  // The Runner's deals redone without its knowledge in this game (R-109's safety net, runnerReply.ts): each one is a
+  // knowledge bug that played on, so the game names its own count beside the value loops
+  const fallbacks = () => (dealFallbacks.count > fallbacksBefore ? { dealFallbacks: dealFallbacks.count - fallbacksBefore } : {});
+  let out: GameRecord;
+  try {
+    const start = createInitialGameState(deckGameSetup(seed, c, r));
+    const iced = iceOracle ? placeOracleIce(start, iceOracle) : undefined;
+    const deadline = started + gameCap * 1000;
+    const agents = { corp: capped(agent('corp'), deadline), runner: capped(agent('runner'), deadline) };
+    // Counted scoring (spec-counted-scoring.md): a batch naming plan.scoreNow or plan.scoreInTwo also records the moves
+    if (measuring) startMeasure(agents);
+    const record = playLogged(start, agents, { corp: c.name, runner: r.name }, moneyOracle ? s => withOracleMoney(s) : undefined);
+    // Value loops met in the game (valueModel.ts guardLoop): played on with flat values, listed in the summary to fix
+    // ORACLE_ICE: every game names the setup; one whose R&D held no ice played without it (counted in the summary)
+    // secs: the deal's wall seconds (learned round 1 part 1: training-mode time against play, per deal)
+    const secs = Math.round((Date.now() - started) / 100) / 10;
+    const tagged0 = iceOracle ? { ...record, seed, secs, oracleIce: iceOracle, oracleIceSkipped: iced === false } : { ...record, seed, secs };
+    const tagged = measuring ? { ...tagged0, stage0b: stage0bMeasure(seed, c, r) } : tagged0;
+    out = { ...(valueLoops.size ? { ...tagged, loops: Object.fromEntries(valueLoops) } : tagged), ...fallbacks(), ...tag };
+  } catch (err) {
+    const secs = Math.round((Date.now() - started) / 100) / 10;
+    if (err instanceof GameCapped) {
+      // a capped game: no winner (learn: a loss for this arm); listed in the summary like a crash, but apart from crashes
+      out = { capped: true, secs, seed, corpDeck: c.name, runnerDeck: r.name, ...fallbacks(), ...tag } as unknown as GameRecord;
+      console.error(`capped deal ${seed} ${c.name} vs ${r.name} after ${gameCap} s`);
+    } else {
+      // A crashed game is listed in the summary, not dropped silently
+      out = { crashed: freezeNamed(err).slice(0, 200), seed, corpDeck: c.name, runnerDeck: r.name, ...fallbacks(), ...tag } as unknown as GameRecord;
+      console.error(`deal ${seed} ${c.name} vs ${r.name}: ${freezeNamed(err)}`);
+      if (process.env.STACK) console.error((err as Error).stack?.split('\n').slice(0, 60).join('\n'));
+    }
+  }
+  // A game far slower than the rest holds up its whole shard: name it
+  const secs = (Date.now() - started) / 1000;
+  if (secs > 60) console.error(`slow deal ${seed} ${c.name} vs ${r.name}: ${secs.toFixed(0)} s`);
+  return out;
+}
+
+if (learnFile) {
+  // every deck the harness may name (training pool, Parhelion option, held-out decks), by id
+  const byId = new Map([...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS].map(d => [d.id, d]));
+  const deck = (id: string) => byId.get(id) ?? (() => { throw new Error(`LEARN_STEP: no deck ${id}`); })();
+  const [lo, hi] = (process.env.LEARN_PAIRS ?? '').split('-').map(Number);
+  if (!Number.isInteger(lo) || !Number.isInteger(hi)) throw new Error('LEARN_STEP needs LEARN_PAIRS=from-to');
+  // the lean learn record: what the step file keeps (scripts/learn/jobs.ts LearnRecord) and enough to find a game again
+  for (const job of learnJobs(learnFile, lo, hi, shard, shards)) {
+    const g = playDeal(job.seed, deck(job.corp), deck(job.runner), job) as GameRecord & { capped?: boolean; crashed?: string; secs?: number; seed: number };
+    const lean = { pair: job.pair, arm: job.arm, seed: g.seed, corpDeck: g.corpDeck, runnerDeck: g.runnerDeck, winner: g.winner, reason: g.reason, turns: g.turns, secs: g.secs };
+    records.push({ ...lean, ...(g.capped ? { capped: true } : {}), ...(g.crashed ? { crashed: g.crashed } : {}) } as unknown as GameRecord);
+  }
+} else {
+  let pairing = 0;
+  let deal = 0;
+  for (const c of corpDecks) {
+    for (const r of runnerDecks) {
+      pairing++;
+      for (let g = from; g < games; g++) {
+        const seed = seedBase + (pairing - 1) * stride + g + 1;
+        if (onlySeed && seed !== onlySeed) {
+          deal++;
+          continue;
+        }
+        if (deal++ % shards !== shard) continue;
+        records.push(playDeal(seed, c, r));
       }
-      if (deal++ % shards !== shard) continue;
-      const agent = (side: 'corp' | 'runner') =>
-        createAgent(side, levelOf(side), levelOf(side) === 'hard' ? { samples: 6, candidates: 3, seed } : {});
-      const started = Date.now();
-      if (process.env.TRACE) console.error(`start deal ${seed} ${c.name} vs ${r.name}`);
-      valueLoops.clear();
-      if (training) for (const clear of Object.values(aiCacheClears)) clear();
-      const fallbacksBefore = dealFallbacks.count;
-      // The Runner's deals redone without its knowledge in this game (R-109's safety net, runnerReply.ts): each one is a
-      // knowledge bug that played on, so the game names its own count beside the value loops
-      const fallbacks = () => (dealFallbacks.count > fallbacksBefore ? { dealFallbacks: dealFallbacks.count - fallbacksBefore } : {});
-      try {
-        const start = createInitialGameState(deckGameSetup(seed, c, r));
-        const iced = iceOracle ? placeOracleIce(start, iceOracle) : undefined;
-        const agents = { corp: agent('corp'), runner: agent('runner') };
-        // Counted scoring (spec-counted-scoring.md): a batch naming plan.scoreNow or plan.scoreInTwo also records the moves
-        if (measuring) startMeasure(agents);
-        const record = playLogged(start, agents, { corp: c.name, runner: r.name }, moneyOracle ? s => withOracleMoney(s) : undefined);
-        // Value loops met in the game (valueModel.ts guardLoop): played on with flat values, listed in the summary to fix
-        // ORACLE_ICE: every game names the setup; one whose R&D held no ice played without it (counted in the summary)
-        // secs: the deal's wall seconds (learned round 1 part 1: training-mode time against play, per deal)
-        const secs = Math.round((Date.now() - started) / 100) / 10;
-        const tagged0 = iceOracle ? { ...record, seed, secs, oracleIce: iceOracle, oracleIceSkipped: iced === false } : { ...record, seed, secs };
-        const tagged = measuring ? { ...tagged0, stage0b: stage0bMeasure(seed, c, r) } : tagged0;
-        records.push({ ...(valueLoops.size ? { ...tagged, loops: Object.fromEntries(valueLoops) } : tagged), ...fallbacks() });
-      } catch (err) {
-        // A crashed game is listed in the summary, not dropped silently
-        records.push({ crashed: freezeNamed(err).slice(0, 200), seed, corpDeck: c.name, runnerDeck: r.name, ...fallbacks() } as unknown as GameRecord);
-        console.error(`deal ${seed} ${c.name} vs ${r.name}: ${freezeNamed(err)}`);
-        if (process.env.STACK) console.error((err as Error).stack?.split('\n').slice(0, 60).join('\n'));
-      }
-      // A game far slower than the rest holds up its whole shard: name it
-      const secs = (Date.now() - started) / 1000;
-      if (secs > 60) console.error(`slow deal ${seed} ${c.name} vs ${r.name}: ${secs.toFixed(0)} s`);
     }
   }
 }

@@ -38,7 +38,8 @@ const GATE_VERSION = 2;
 // Matched by workflow file, never by run.name (isShort too: a waiting script's name is its expanded title, not "AI script"): the API's run.name is the run-name title ("AI batch g1 · ...").
 // Matching on name made every started batch invisible to this gate, and only a run still queued with no jobs
 // (its name not yet expanded, so plain "AI batch") was seen, and counted as 16 held jobs (2026-11-16 lockups).
-const HEAVY = ['.github/workflows/ai-batch.yml', '.github/workflows/ai-script.yml'];
+// ai-learn.yml (learned round training, one step part a run) holds runners like a batch and waits here like one; never short
+const HEAVY = ['.github/workflows/ai-batch.yml', '.github/workflows/ai-script.yml', '.github/workflows/ai-learn.yml'];
 const BUILD = ['.github/workflows/ci.yml', '.github/workflows/deploy.yml'];
 
 // the rule of gates before version 2, kept to order runs that still wait on an old gate

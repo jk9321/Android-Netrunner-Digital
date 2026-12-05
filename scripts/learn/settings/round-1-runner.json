@@ -1,0 +1,15 @@
+{
+  "round": "round-1",
+  "side": "runner",
+  "published": { "corp": {}, "runner": {} },
+  "pool": { "nrdb": true, "parhelion": true },
+  "heldOut": { "corp": ["nrdb-glacier-y-au-co", "nrdb-big-brain-thinking"], "runner": ["nrdb-baz-tax-evasion", "nrdb-read-write-dewi"] },
+  "gameCapSeconds": 600,
+  "maxGamesPerProcess": 40,
+  "trainingDebtsOff": true,
+  "pilot": { "vectors": 24, "deals": 192 },
+  "screen": { "pairs": 10000, "fdr": 0.1 },
+  "spsa": { "pairs": 1800, "steps": 12, "a": null, "A": null },
+  "check": { "pairs": 1500, "stopBelow": -2, "seMult": 2 },
+  "keep": { "pairs": 6500, "heldOutPairs": 3000, "floor": -1, "debtsOff": false }
+}
