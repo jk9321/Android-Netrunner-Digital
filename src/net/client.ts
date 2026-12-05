@@ -32,8 +32,8 @@ export const CLOSE_ROOM_GONE = 4001;
 export const CLOSE_TOO_MANY = 4002;
 
 /** Reconnect delays: 1, 2, 4, 8 s, then every 15 s. */
-export const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000];
-export const RECONNECT_EVERY_MS = 15_000;
+const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000];
+const RECONNECT_EVERY_MS = 15_000;
 export const KEEPALIVE_MS = 30_000;
 /**
  * Sockets refused before hello, in a row, while the lobby says the room is
@@ -96,7 +96,7 @@ export interface Timers {
   clearInterval(handle: unknown): void;
 }
 
-export interface OnlineTableOptions {
+interface OnlineTableOptions {
   /** Opens the seat's socket. */
   connect(session: OnlineSession): SocketLike;
   /** Shows a message to the person (an illegal action, a server error). */
@@ -107,7 +107,7 @@ export interface OnlineTableOptions {
 }
 
 /** What the player saw before and after a new state (their reconstructions), for sounds, fates and accesses. */
-export interface OnlineMove {
+interface OnlineMove {
   prev: GameState;
   next: GameState;
 }
@@ -499,7 +499,7 @@ function finalSeat(state: GameState): Seat {
 // --- The browser's socket ------------------------------------------------------------
 
 /** The seat's socket on this site's origin (the site forwards /api/games/* to the game Worker). */
-export function socketUrl(session: OnlineSession, origin: { protocol: string; host: string } = window.location): string {
+function socketUrl(session: OnlineSession, origin: { protocol: string; host: string } = window.location): string {
   const scheme = origin.protocol === 'https:' ? 'wss' : 'ws';
   return `${scheme}://${origin.host}/api/games/${session.code}/ws?token=${encodeURIComponent(session.token)}`;
 }
@@ -566,7 +566,7 @@ export function clearSession(): void {
 const ID_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 /** 22 URL-safe random characters. */
-export function newPlayerId(): string {
+function newPlayerId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(22));
   return [...bytes].map(b => ID_ALPHABET[b & 63]).join('');
 }

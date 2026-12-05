@@ -170,7 +170,7 @@ export function installCorpChoice(state: GameState, source: EffectSource, answer
 }
 
 /** The zone a Runner card is in, among those effects install from (grip, heap, stack, cards hosted faceup, set aside). */
-export function runnerZoneOf(state: GameState, instanceId: string): CardInstance[] | undefined {
+function runnerZoneOf(state: GameState, instanceId: string): CardInstance[] | undefined {
   const { grip, heap, stack, rig } = state.runner;
   const hosted = [...rig.programs, ...rig.hardware, ...rig.resources].flatMap(c => (c.hostedCards ? [c.hostedCards] : []));
   return [grip, heap, stack, ...hosted, state.setAside ?? []].find(z => z.some(c => c.instanceId === instanceId));

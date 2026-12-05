@@ -280,8 +280,8 @@ describe('AI code health (audit guards)', () => {
     // The guard bites: a code read of a missing switch, and of a missing debt, but not a patch's text
     expect(reads('x.ts', 'plan().tagFirst; plan().corpDebts.tagFrist; plan().corpDebts.tagFirst; const t = `plan().pettyCashFirst`;')).toEqual(['x.ts:1 plan().tagFirst', 'x.ts:1 plan().corpDebts.tagFrist']);
     const dir = new URL('../scripts/', import.meta.url);
-    // Live scripts only (scripts/archive/ is kept as it was, not maintained), and only a file that says `plan()` is parsed (F185)
-    const files = (readdirSync(dir, { recursive: true }) as string[]).map(f => f.replace(/\\/g, '/')).filter(f => /\.(ts|mts|js|mjs|cjs)$/.test(f) && !f.startsWith('archive/'));
+    // Only a file that says `plan()` is parsed (F185)
+    const files = (readdirSync(dir, { recursive: true }) as string[]).map(f => f.replace(/\\/g, '/')).filter(f => /\.(ts|mts|js|mjs|cjs)$/.test(f));
     expect(files.flatMap(f => {
       const text = readFileSync(new URL(f, dir), 'utf8');
       return /\bplan\s*\(\s*\)/.test(text) ? reads(f, text) : [];
@@ -692,6 +692,7 @@ describe('AI code health (audit guards)', () => {
       'runner/read.ts': "the run-credit card filter (walk/runCredits.ts, R-C1 CP1 fix round F3): the playout takes the line's spend off the cards the gathering counted",
       'runner/cardCredits.ts': "the run-credit card filter (walk/runCredits.ts) for the payers the walk's money part prices card by card and the playout writes (R-C1 CP2 R-146; read.ts reads it there now)",
       'turnPlanner.ts': "the work meter's walk counters (walkWork, untangle U1w): decisionWork reads them as differences, never a value",
+      'corp/rez.ts': "the stopper gather (walk/stoppers.ts serverStoppers, learned round 1 part 2 S3): stopGain's rerun gate asks whether another stopper use is left for the server this turn, facts only (its losses passed as 0)",
     };
     const found = Object.keys(graph).filter(f => !f.startsWith('walk/') && graph[f].some(d => d.startsWith('walk/')));
     expect(found.filter(f => !(f in READERS)), 'a new reader of the traversal: list it with its reason (both coordinators review src/ai/walk)').toEqual([]);

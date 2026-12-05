@@ -977,7 +977,7 @@ function keepHandKnowledge(prev: GameState, state: GameState, walk: RdWalk, skip
 
 // --- What the Runner knows of a facedown root card's kind (B4b, brief b4-hidden-zones ruling 9) ---------------------
 
-export type RootKind = 'agenda' | 'asset' | 'upgrade';
+type RootKind = 'agenda' | 'asset' | 'upgrade';
 const ROOT_KINDS: RootKind[] = ['agenda', 'asset', 'upgrade'];
 /** An agenda or asset in this root the Runner knows: rezzed, faceup or accessed (rules 10.2.3a, 7.3.1a). */
 const knownAgendaOrAsset = (root: CardInstance[]) => root.some(c => openInstalled(c) && ['agenda', 'asset'].includes(cardDef(c).type_code));

@@ -62,7 +62,7 @@
   }
  },
  "savedRemote2": {
-  "worth": -2.2309197840183357,
+  "worth": -1.7309197840183357,
   "endBoards": 335,
   "line": [
    {
@@ -70,17 +70,18 @@
     "ice": "inst-38",
     "broken": [
      0,
+     1,
      2
     ],
     "botulus": 0,
-    "clicks": 2,
+    "clicks": 3,
     "self": 0
    },
    {
     "kind": "corp",
     "what": "stop",
     "ice": "inst-1",
-    "choice": "inst-38"
+    "choice": "x"
    }
   ],
   "end": {
@@ -120,15 +121,9 @@
    "gone": [],
    "bounced": [],
    "noSteal": false,
-   "labels": [
-    "inst-38#1|corpSide|you may install 1 card from hq or archives"
-   ],
+   "labels": [],
    "corp": 9,
-   "up": [],
-   "stop": [
-    "0.0"
-   ],
-   "reran": true
+   "up": []
   }
  },
  "A1": {

@@ -138,7 +138,7 @@ const laserFlow = prompts({
   }),
 });
 
-export const laserPointer: CardScript = {
+const laserPointer: CardScript = {
   triggers: {
     encounter_ice: (ctx, e) => {
       if (!['ap', 'destroyer', 'observer'].some(k => hasKeyword(e.ice, k))) return;
@@ -178,7 +178,7 @@ export const shibboleth: CardScript = {
 // subroutine on a sentry protecting this server. 1 credit: +2 strength.
 const muralKey = (card: CardInstance) => `mural:${card.instanceId}`;
 
-export const livingMural: CardScript = {
+const livingMural: CardScript = {
   installsOnIce: true,
   breaker: {
     breaks: 'sentry',
@@ -231,7 +231,7 @@ export const pichacao: CardScript = {
 // subroutine on host ice. Use this ability only once per encounter.
 const SLAP_KEY = 'slap-vandal';
 
-export const slapVandal: CardScript = {
+const slapVandal: CardScript = {
   installsOnIce: true,
   breaker: {
     breaks: 'any',
@@ -286,7 +286,7 @@ export const umbrella: CardScript = {
 // 3 credits: +3 strength.
 const boiDiscount = (state: GameState) => (turnFlag(state, TurnFlag.runnerTrashedOwnInstalled) > 0 ? 1 : 0);
 
-export const boiTata: CardScript = {
+const boiTata: CardScript = {
   breaker: { breaks: 'sentry', breakMax: 2, breakCost: state => 2 - boiDiscount(state), boostCost: state => 3 - boiDiscount(state), boostAmount: () => 3 },
 };
 
@@ -305,7 +305,7 @@ const heliamphoraFlow = prompts({
   }),
 });
 
-export const heliamphora: CardScript = {
+const heliamphora: CardScript = {
   triggers: {
     breach_begins: (ctx, e) => {
       const { state } = ctx;
@@ -576,7 +576,7 @@ export const muse: CardScript = {
   ...museFlow.script,
 };
 
-export const pressureSpike: CardScript = {
+const pressureSpike: CardScript = {
   breaker: { breaks: 'barrier', breakMax: 1, breakCost: () => 1, boostCost: 2, boostAmount: () => 3 },
   abilities: [
     {

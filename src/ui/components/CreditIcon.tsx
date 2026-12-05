@@ -79,7 +79,7 @@ export function FiveCreditsIcon({ className = DEFAULT_CLASS, title = '5 credits'
   );
 }
 
-export function RecurringCreditIcon({ className = DEFAULT_CLASS, title = 'recurring credit' }: { className?: string; title?: string }) {
+function RecurringCreditIcon({ className = DEFAULT_CLASS, title = 'recurring credit' }: { className?: string; title?: string }) {
   return (
     <svg viewBox={RECURRING_CREDIT_VIEWBOX} fill="currentColor" fillRule="nonzero" className={className} role="img" aria-label={title}>
       <title>{title}</title>
@@ -106,7 +106,7 @@ export function ClickIcon({ className = DEFAULT_CLASS, title = 'click' }: { clas
   );
 }
 
-export function TrashSymbolIcon({ className = DEFAULT_CLASS, title = 'trash this card' }: { className?: string; title?: string }) {
+function TrashSymbolIcon({ className = DEFAULT_CLASS, title = 'trash this card' }: { className?: string; title?: string }) {
   return (
     <svg viewBox={SYMBOL_VIEWBOX} fill="currentColor" fillRule="nonzero" className={className} role="img" aria-label={title}>
       <title>{title}</title>
@@ -115,7 +115,7 @@ export function TrashSymbolIcon({ className = DEFAULT_CLASS, title = 'trash this
   );
 }
 
-export function LinkIcon({ className = DEFAULT_CLASS, title = 'link' }: { className?: string; title?: string }) {
+function LinkIcon({ className = DEFAULT_CLASS, title = 'link' }: { className?: string; title?: string }) {
   return (
     <svg viewBox={SYMBOL_VIEWBOX} fill="currentColor" fillRule="nonzero" className={className} role="img" aria-label={title}>
       <title>{title}</title>

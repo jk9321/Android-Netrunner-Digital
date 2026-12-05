@@ -46,7 +46,7 @@ const greasingFlow = prompts({
   }),
 });
 
-export const greasingThePalm: CardScript = {
+const greasingThePalm: CardScript = {
   onPlay: ctx => {
     const { state } = ctx;
     gainFromCard(state, 'corp', 5, ctx.card);
@@ -101,7 +101,7 @@ const oppoFlow = prompts({
   }),
 });
 
-export const oppoResearch: CardScript = {
+const oppoResearch: CardScript = {
   terminal: true,
   canPlay: ({ state }) => stoleOrTrashedLastTurn(state),
   onPlay: ctx => {
@@ -114,7 +114,7 @@ export const oppoResearch: CardScript = {
 };
 
 // Your Digital Life (Transaction): Gain 1 credit for each card in HQ.
-export const yourDigitalLife: CardScript = {
+const yourDigitalLife: CardScript = {
   liveValue: state => `${state.corp.hq.length - 1} [credit] (cards in HQ once it is played)`,
   onPlay: ({ state, card }) => {
     const n = state.corp.hq.length;
@@ -130,7 +130,7 @@ const aapGain = (state: GameState, self: CardInstance) => {
   return 3 + types.size + (types.has('agenda') ? 2 : 0);
 };
 
-export const armedAssetProtection: CardScript = {
+const armedAssetProtection: CardScript = {
   liveValue: (state, card) => `${aapGain(state, card)} [credit]`,
   onPlay: ({ state, card }) => {
     // While it resolves the operation itself is not yet in Archives (rules 8.6.4)
@@ -226,7 +226,7 @@ const activePolicingThreat = (ctx: EffectContext) => {
   }
 };
 
-export const activePolicing: CardScript = {
+const activePolicing: CardScript = {
   terminal: true,
   canPlay: ({ state }) => stoleOrTrashedLastTurn(state),
   onPlay: ctx => {
@@ -246,7 +246,7 @@ const hospitalityFlow = prompts({
   archives: cards(({ state }, a) => archivesToHQ(state, a.ids[0], 'Corporate Hospitality')),
 });
 
-export const corporateHospitality: CardScript = {
+const corporateHospitality: CardScript = {
   extraClicks: 1,
   onPlay: ctx => {
     const { state, card } = ctx;
@@ -277,7 +277,7 @@ const bringThemHomeFlow = prompts({
   }),
 });
 
-export const bringThemHome: CardScript = {
+const bringThemHome: CardScript = {
   terminal: true,
   canPlay: ({ state }) => stoleOrTrashedLastTurn(state),
   onPlay: ctx => {
@@ -320,7 +320,7 @@ const suddenThreat = (ctx: EffectContext) => {
   }
 };
 
-export const suddenCommandment: CardScript = {
+const suddenCommandment: CardScript = {
   onPlay: ctx => {
     const { state, card } = ctx;
     if (turnFlag(state, TurnFlag.mandatesPlayed) === 1) state.turnFlags[`sudden-first:${card.instanceId}`] = 1;
@@ -386,7 +386,7 @@ const bauNext = (ctx: EffectContext, next: string) => {
   else if (next === 'advance') bauAdvance(ctx, '');
 };
 
-export const businessAsUsual: CardScript = {
+const businessAsUsual: CardScript = {
   onPlay: ctx => {
     const both = threatLevel(ctx.state) >= 3;
     bauFlow.ask(

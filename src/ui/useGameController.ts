@@ -25,7 +25,7 @@ import { VIEW_MODE_KEY, startViewMode } from './gameStart';
 import { LocalTable, TableMove, newTableState } from './table';
 import type { OnlineInfo } from './useOnlineController';
 
-export type AiPlayedToast = OpponentPlayedToast;
+type AiPlayedToast = OpponentPlayedToast;
 
 /** Extracts the public Operation or Event card the AI just played (viewer-safe: reads only public zones/run state). */
 export function detectAiPlayedCard(

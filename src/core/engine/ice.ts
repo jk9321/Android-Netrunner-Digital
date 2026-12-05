@@ -36,7 +36,7 @@ export function boostCostOf(state: GameState, breaker: CardInstance): number {
   return typeof cost === 'function' ? cost(state, breaker) : cost;
 }
 
-export function isFracter(card: CardInstance): boolean {
+function isFracter(card: CardInstance): boolean {
   return /fracter/i.test(cardDef(card).keywords ?? '');
 }
 
@@ -341,7 +341,7 @@ export function passIce(state: GameState): void {
 }
 
 /** "Whenever an encounter with this ice ends" (Knowledge Seeker): when it is passed, or the run ends during it. */
-export function endEncounter(state: GameState, ice: CardInstance): void {
+function endEncounter(state: GameState, ice: CardInstance): void {
   activeIceScript(state, ice)?.onEncounterEnds?.({ state, card: ice, side: 'corp' });
 }
 

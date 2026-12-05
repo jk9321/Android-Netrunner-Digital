@@ -6,7 +6,7 @@ import { readStorage, writeStorage } from './storage';
  * Each tip shows once when its UI control first becomes relevant; dismissing it saves to
  * localStorage so it never shows again across desktop or mobile views.
  */
-export type TipId = 'creditHold' | 'stops' | 'corpRez' | 'runnerEncounter' | 'mobilePeek';
+type TipId = 'creditHold' | 'stops' | 'corpRez' | 'runnerEncounter' | 'mobilePeek';
 
 export const TIP_KEYS: Record<TipId, string> = {
   creditHold: 'netrunner.creditHoldTipSeen',
@@ -42,7 +42,7 @@ function subscribe(listener: () => void) {
 }
 
 /** Reactive hook: true once the player has dismissed this first-time tip. */
-export function useTipSeen(id: TipId): boolean {
+function useTipSeen(id: TipId): boolean {
   const get = () => isTipSeen(id);
   return useSyncExternalStore(subscribe, get, get);
 }

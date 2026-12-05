@@ -81,7 +81,7 @@ function appropriateSets(programs: CardInstance[], over: number): CardInstance[]
 }
 
 /** Trashes the chosen programs (the answer to the prompt above). */
-export function trashForMemory(state: GameState, set: CardInstance[]): void {
+function trashForMemory(state: GameState, set: CardInstance[]): void {
   for (const card of set) trashInstalledRunnerCard(state, card);
   addLog(state, 'runner', `Over the memory limit: the Runner trashed ${set.map(c => cardDef(c).title).join(', ')}.`);
 }

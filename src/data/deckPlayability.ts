@@ -16,7 +16,7 @@ export interface PackInfo {
 }
 
 /** Normalized card title -> pack codes it is printed in (every printing). */
-export type PrintingIndex = Map<string, Set<string>>;
+type PrintingIndex = Map<string, Set<string>>;
 
 /** Builds the printing index from NetrunnerDB's full card list. */
 export function buildPrintingIndex(cards: { title: string; pack_code: string }[]): PrintingIndex {
@@ -32,7 +32,7 @@ export function buildPrintingIndex(cards: { title: string; pack_code: string }[]
 /** Pack codes of the sets in our card pool. */
 export const IMPLEMENTED_PACKS = new Set(CARD_SETS.map(s => s.code));
 
-export interface MissingBySet {
+interface MissingBySet {
   /** Set name; "Unknown set" when neither the export nor the printing index says. */
   set: string;
   cards: ImportEntry[];
@@ -57,7 +57,7 @@ export interface DeckGap {
   missing: ImportEntry[];
 }
 
-export interface SetStep {
+interface SetStep {
   pack: string;
   /** Decks this set makes fully playable, on top of the sets before it. */
   unlocked: string[];
@@ -67,7 +67,7 @@ export interface SetStep {
   playableAfter: number;
 }
 
-export interface SetRanking {
+interface SetRanking {
   /** Decks already fully playable with our sets. */
   playableNow: string[];
   /** Per candidate set: decks it alone would make fully playable. */

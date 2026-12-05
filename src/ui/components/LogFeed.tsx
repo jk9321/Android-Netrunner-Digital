@@ -16,7 +16,7 @@ interface LogFeedProps {
   themeSide?: SideCode;
 }
 
-export type LogCategory = 'all' | 'run' | 'access' | 'damage';
+type LogCategory = 'all' | 'run' | 'access' | 'damage';
 
 const LOG_CATEGORIES: { id: LogCategory; label: string }[] = [
   { id: 'all', label: 'All' },

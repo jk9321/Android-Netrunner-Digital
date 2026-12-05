@@ -83,7 +83,7 @@ const hypeFlow = prompts({
   }),
 });
 
-export const hypeMachine: CardScript = {
+const hypeMachine: CardScript = {
   ownRezCostModifier: state => (turnFlag(state, TurnFlag.agendasScoredOrStolen) > 0 ? -6 : 0),
   abilities: [
     {

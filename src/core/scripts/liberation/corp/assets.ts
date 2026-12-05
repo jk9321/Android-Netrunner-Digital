@@ -150,7 +150,7 @@ const fundraisingFlow = prompts({
   }),
 });
 
-export const federalFundraising: CardScript = {
+const federalFundraising: CardScript = {
   triggers: {
     turn_begins: (ctx, e) => {
       if (e.side !== 'corp') return;
@@ -170,7 +170,7 @@ function fundraisingDraw(ctx: EffectContext): void {
 
 // Cybersand Harvester: Whenever you rez a piece of ice, place 2 credits on this asset. You can
 // spend hosted credits to pay install costs. [trash]: Take all credits from this asset.
-export const cybersandHarvester: CardScript = {
+const cybersandHarvester: CardScript = {
   triggers: {
     rezzed: (ctx, e) => {
       if (type(e.card) !== 'ice') return;
@@ -232,7 +232,7 @@ const warmFlow = prompts({
   }),
 });
 
-export const warmReception: CardScript = {
+const warmReception: CardScript = {
   triggers: {
     turn_begins: (ctx, e) => {
       if (e.side !== 'corp') return;
@@ -263,7 +263,7 @@ const prototypeFlow = prompts({
   }),
 });
 
-export const workingPrototype: CardScript = {
+const workingPrototype: CardScript = {
   triggers: {
     rezzed: (ctx, e) => {
       if (cardDef(e.card).side_code === 'corp') addCounters(ctx.card, 'power', 1);
@@ -360,7 +360,7 @@ const cohortFlow = prompts({
   place: cards<{ n: number }>(({ state }, a) => placeAdvancement(state, a.ids[0], 1, 'Cohort Guidance Program')),
 });
 
-export const cohortGuidance: CardScript = {
+const cohortGuidance: CardScript = {
   triggers: {
     turn_begins: (ctx, e) => {
       const { state } = ctx;
@@ -434,7 +434,7 @@ const heartsFlow = prompts({
   place: cards(({ state }, a) => placeAdvancement(state, a.ids[0], 1, 'Hearts and Minds')),
 });
 
-export const heartsAndMinds: CardScript = {
+const heartsAndMinds: CardScript = {
   triggers: {
     turn_begins: (ctx, e) => {
       if (e.side !== 'corp') return;
@@ -463,7 +463,7 @@ const powersFlow = prompts({
   server: choice<InstallData>((ctx, a, _d, source) => void installCorpChoice(ctx.state, source, a.raw, { ignoreCosts: true })),
 });
 
-export const powersThatBe: CardScript = {
+const powersThatBe: CardScript = {
   triggers: {
     agenda_scored: ctx => {
       const cards = installable(ctx.state, [...ctx.state.corp.hq, ...archivesCards(ctx.state)], { ignoreCosts: true });

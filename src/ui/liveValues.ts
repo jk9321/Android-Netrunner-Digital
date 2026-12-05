@@ -14,12 +14,12 @@ import { RunFlag, runFlagOf } from '../core/engine/flags';
 export const GameStateContext = createContext<GameState | null>(null);
 export const useLiveGameState = () => useContext(GameStateContext);
 
-export interface LiveCardModifiers {
+interface LiveCardModifiers {
   cost?: { current: number; printed: number; label: 'Install cost' | 'Play cost' | 'Rez cost' };
   strength?: { current: number; printed: number; onceInstalled?: boolean };
 }
 
-export interface RunPoolBreakdown {
+interface RunPoolBreakdown {
   total: number;
   pool: number;
   bonus: number;

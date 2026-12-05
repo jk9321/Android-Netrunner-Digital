@@ -120,5 +120,6 @@
   "facedownTrojanHost": -3.0,
   "synergyIdentity": 3.0,
   "synergyLive": 1.5,
-  "synergyDeck": 0.5
+  "synergyDeck": 0.5,
+  "stopCardKept": 1.3
 }

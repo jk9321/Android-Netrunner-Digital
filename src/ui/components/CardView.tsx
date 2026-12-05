@@ -31,7 +31,7 @@ function isTouchViewport(): boolean {
   );
 }
 
-export interface CardViewProps {
+interface CardViewProps {
   card: CardInstance;
   isFaceDown?: boolean;
   canPeek?: boolean;

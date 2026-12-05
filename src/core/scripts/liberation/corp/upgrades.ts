@@ -80,7 +80,7 @@ const adrianFlow = prompts({
   move: moveStep(),
 });
 
-export const adrianSeis: CardScript = {
+const adrianSeis: CardScript = {
   triggers: {
     successful_run: (ctx, e) => {
       if (serverOf(ctx.state, ctx.card)?.id === e.server) adrianFlow.psiGame(ctx, 'psi');

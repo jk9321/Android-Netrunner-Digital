@@ -127,7 +127,7 @@ export function initiationWindow(state: GameState): void {
 }
 
 /** After the initiation: approach the outermost ice, or with no ice go straight to the Movement Phase (rules 6.1.5b). */
-export function beginApproach(state: GameState): void {
+function beginApproach(state: GameState): void {
   const run = state.activeRun;
   if (!run || run.phase !== 'initiation') return;
   const iceCount = state.corp.servers[run.server]?.ice.length ?? 0;
@@ -352,7 +352,7 @@ function mayAccess(state: GameState, id: string): boolean {
 }
 
 /** The choices the Runner has for the next access of the breach (rules 7.3.4). */
-export function breachOptions(state: GameState): { id: string; label: string }[] {
+function breachOptions(state: GameState): { id: string; label: string }[] {
   const run = state.activeRun;
   const breach = run?.breach;
   if (!run || !breach) return [];
@@ -554,7 +554,7 @@ function canPayStealCost(state: GameState, cost: FullStealCost): boolean {
 }
 
 /** Mid-access abilities installed cards offer for this card. */
-export function accessAlternatives(state: GameState, accessed: CardInstance): { id: string; label: string }[] {
+function accessAlternatives(state: GameState, accessed: CardInstance): { id: string; label: string }[] {
   return [...activeCards(state, 'runner'), ...runEventCards(state)].flatMap(c => {
     const ability = getCardScript(c.cardCode)?.accessAbility;
     return ability && ability.canUse({ state, card: c, side: 'runner' }, accessed)
@@ -564,7 +564,7 @@ export function accessAlternatives(state: GameState, accessed: CardInstance): { 
 }
 
 /** Re-enters an access that paused for a "when accessed" decision. */
-export function resumePausedAccess(state: GameState, instanceId: string): void {
+function resumePausedAccess(state: GameState, instanceId: string): void {
   const found = locateCorpCard(state, instanceId);
   if (found) offerMidAccess(state, found.card, found.zone, found.inArchives);
 }
@@ -629,7 +629,7 @@ export function stealCost(state: GameState, agenda: CardInstance): FullStealCost
   return cost;
 }
 
-export interface FullStealCost {
+interface FullStealCost {
   clicks: number;
   credits: number;
   /** Cards from the grip, at random, to the bottom of the stack (Daniela Jorge Inácio). */

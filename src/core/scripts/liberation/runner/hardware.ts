@@ -42,7 +42,7 @@ const badgeFlow = prompts({
   }),
 });
 
-export const solidarityBadge: CardScript = {
+const solidarityBadge: CardScript = {
   firstEachTurn: { runner_trashed_corp_card: () => true },
   triggers: {
     runner_trashed_corp_card: ctx => {
@@ -233,7 +233,7 @@ const chestFlow = prompts({
   }),
 });
 
-export const wizardsChest: CardScript = {
+const wizardsChest: CardScript = {
   abilities: [
     {
       label: 'Set aside cards from the top of your stack until 2 of a chosen type; install 1 free.',

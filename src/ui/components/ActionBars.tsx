@@ -13,7 +13,7 @@ import { hostedCardActions } from '../legal';
 import { cardPositionLabel } from '../cardLabels';
 import { hoverPromptTarget } from '../promptHighlight';
 
-export type ActionBarSection = 'all' | 'dock' | 'sidebar';
+type ActionBarSection = 'all' | 'dock' | 'sidebar';
 
 export interface RunnerInstallFlow {
   makingRoom: string | null;

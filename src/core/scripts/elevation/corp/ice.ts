@@ -76,7 +76,7 @@ const scatterFlow = prompts({
   server: choice<InstallData>((ctx, a, _d, source) => void installCorpChoice(ctx.state, source, a.raw)),
 });
 
-export const scatterField: CardScript = {
+const scatterField: CardScript = {
   ice: {
     strengthModifier: (state, ice) => (serverOf(state, ice)?.ice.length === 1 ? 4 : 0),
     subroutines: [
@@ -232,7 +232,7 @@ const semakFlow = prompts({
   }),
 });
 
-export const semakSamun: CardScript = {
+const semakSamun: CardScript = {
   ice: {
     fracterOnly: true,
     subroutines: [

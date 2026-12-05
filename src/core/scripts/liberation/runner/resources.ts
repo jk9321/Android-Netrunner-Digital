@@ -85,7 +85,7 @@ const lagoFlow = prompts({
 const corpRootInstall = (state: GameState, e: { card: CardInstance }) =>
   cardDef(e.card).side_code === 'corp' && findInstalledCorpCard(state, e.card.instanceId)?.location === 'root';
 
-export const lagoParanoa: CardScript = {
+const lagoParanoa: CardScript = {
   firstEachTurn: { installed: corpRootInstall },
   triggers: {
     installed: (ctx, e) => {
@@ -219,7 +219,7 @@ export const arruaceiras: CardScript = {
 
 // Friend of a Friend: [click], [trash]: Gain 5 credits and remove 1 tag. / [click], [trash]: Gain 9
 // credits and take 1 tag. Use this ability only if you are not tagged.
-export const friendOfAFriend: CardScript = {
+const friendOfAFriend: CardScript = {
   abilities: [
     {
       label: 'Gain 5 [credit] and remove 1 tag.',
@@ -248,7 +248,7 @@ export const friendOfAFriend: CardScript = {
 // Manuel Lattes de Moura: Whenever you breach HQ or R&D while you are tagged, access 1 additional
 // card. Threat 3 -> As an additional cost to trash this resource with the basic action, the Corp must
 // trash 1 card from HQ.
-export const manuelLattes: CardScript = {
+const manuelLattes: CardScript = {
   modifiers: {
     breachAccesses: (state, _self, serverId) => ((serverId === 'hq' || serverId === 'rd') && state.runner.tags > 0 ? 1 : 0),
     resourceTrashHqCost: (state, self, resource) => (resource.instanceId === self.instanceId && threatLevel(state) >= 3 ? 1 : 0),
@@ -317,7 +317,7 @@ const maryFlow = prompts({
   }),
 });
 
-export const prettyMary: CardScript = {
+const prettyMary: CardScript = {
   triggers: {
     breach_begins: (ctx, e) => {
       const breach = ctx.state.activeRun?.breach;

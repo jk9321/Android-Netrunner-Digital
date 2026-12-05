@@ -8,7 +8,7 @@ import { X } from 'lucide-react';
 import { Viewer, canSeeRunnerSecrets } from '../viewer';
 import { useFocusTrap } from '../useFocusTrap';
 
-export interface ZoneGroup {
+interface ZoneGroup {
   label: string;
   cards: CardInstance[];
   /** Face-down cards (Archives): shown only when the viewer may peek. */
@@ -55,7 +55,7 @@ const knownCards = (state: GameState, owner: SideCode): CardInstance[] =>
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 
 /** Where in R&D the Runner thinks a seen card is, e.g. "Top card", "Somewhere in the top 3 · may have been drawn". */
-export function rdCaption(e: RdKnownCard, deckSize: number): string {
+function rdCaption(e: RdKnownCard, deckSize: number): string {
   const place =
     e.lo === e.hi
       ? e.lo === 0

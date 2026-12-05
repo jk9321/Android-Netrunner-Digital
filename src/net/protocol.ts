@@ -86,7 +86,7 @@ export interface LobbyInfo {
   protocol: number;
 }
 
-export type HttpErrorCode = 'bad_request' | 'not_found' | 'full' | 'illegal_deck' | 'rate_limited' | 'unauthorized' | 'server';
+type HttpErrorCode = 'bad_request' | 'not_found' | 'full' | 'illegal_deck' | 'rate_limited' | 'unauthorized' | 'server';
 
 export interface HttpError {
   error: HttpErrorCode;
@@ -150,7 +150,7 @@ export const PING = JSON.stringify({ type: 'ping' });
 export const PONG = JSON.stringify({ type: 'pong' });
 
 /** Largest client message accepted (an action is a few hundred bytes). */
-export const MAX_CLIENT_MESSAGE = 16_000;
+const MAX_CLIENT_MESSAGE = 16_000;
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const isSeq = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
