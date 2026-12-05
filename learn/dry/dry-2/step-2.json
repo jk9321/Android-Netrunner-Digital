@@ -3004,13 +3004,13 @@
    },
    "dither": 4238995013,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 34.3,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 0,
+    "seconds": 41.9,
     "capped": false
    }
   },
@@ -3031,13 +3031,13 @@
    },
    "dither": 2589557900,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 0,
+    "seconds": 49.6,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 45.1,
     "capped": false
    }
   },
@@ -3057,13 +3057,13 @@
    },
    "dither": 2998243355,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 54.7,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 101.9,
     "capped": false
    }
   },
@@ -3084,13 +3084,13 @@
    },
    "dither": 2604493826,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 60.6,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 32.5,
     "capped": false
    }
   },
@@ -3110,13 +3110,13 @@
    },
    "dither": 3631865449,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 41.2,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 41,
     "capped": false
    }
   },
@@ -3137,13 +3137,13 @@
    },
    "dither": 2369733776,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 0,
+    "seconds": 83.2,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 0,
+    "seconds": 100.8,
     "capped": false
    }
   },
@@ -3163,13 +3163,13 @@
    },
    "dither": 3077270207,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 68,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 0,
+    "seconds": 104.3,
     "capped": false
    }
   },
@@ -3190,13 +3190,13 @@
    },
    "dither": 758813510,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 15.3,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 180.2,
     "capped": false
    }
   },
@@ -3216,13 +3216,13 @@
    },
    "dither": 3167887981,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 37,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 29.4,
     "capped": false
    }
   },
@@ -3243,13 +3243,13 @@
    },
    "dither": 4144788948,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 0,
+    "seconds": 27.6,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 0,
+    "seconds": 21.4,
     "capped": false
    }
   },
@@ -3269,13 +3269,13 @@
    },
    "dither": 4007284396,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 0,
+    "seconds": 78.5,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 103,
     "capped": false
    }
   },
@@ -3296,13 +3296,13 @@
    },
    "dither": 232734821,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 0,
+    "seconds": 20.7,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 0,
+    "seconds": 22.8,
     "capped": false
    }
   },
@@ -3322,13 +3322,13 @@
    },
    "dither": 469583650,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 71.8,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 0,
+    "seconds": 66.9,
     "capped": false
    }
   },
@@ -3349,13 +3349,13 @@
    },
    "dither": 106266939,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 0,
+    "seconds": 54.3,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 55.9,
     "capped": false
    }
   },
@@ -3375,13 +3375,13 @@
    },
    "dither": 1242523056,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 0,
+    "seconds": 28.4,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 0,
+    "seconds": 35.3,
     "capped": false
    }
   },
@@ -3402,15 +3402,146 @@
    },
    "dither": 754727817,
    "plus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 8.7,
     "capped": false
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
+    "result": 1,
+    "seconds": 5.4,
     "capped": false
    }
   }
- ]
+ ],
+ "parts": [
+  {
+   "from": 0,
+   "to": 16,
+   "games": 32,
+   "missing": 0
+  }
+ ],
+ "summary": {
+  "kind": "spsa",
+  "pairs": 16,
+  "read": 16,
+  "dropped": 0,
+  "capped": {
+   "plus": 0,
+   "minus": 0,
+   "both": 0
+  },
+  "meanSeconds": 53.80312500000001,
+  "spsa": {
+   "next": {
+    "k": 1,
+    "theta": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     -0.031389563342605356,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1.6094379124341003,
+     1.3862943611198906,
+     0,
+     0,
+     0.03138956334260536,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.6591673732008657,
+     0,
+     -0.09416869002781608,
+     0,
+     -0.8239592165010822,
+     1.0986122886681096,
+     0.4054651081081644,
+     -0.6931471805599453
+    ],
+    "start": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1.6094379124341003,
+     1.3862943611198906,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.6591673732008657,
+     0,
+     0,
+     0,
+     -0.8239592165010822,
+     1.0986122886681096,
+     0.4054651081081644,
+     -0.6931471805599453
+    ],
+    "active": [
+     24,
+     34,
+     9
+    ],
+    "settings": {
+     "c0": 0.26236426446749106,
+     "cEnd": 0.09531017980432493,
+     "alpha": 0.602,
+     "cap": 0.4054651081081644,
+     "a": 0.2,
+     "A": 1,
+     "steps": 12
+    }
+   },
+   "gradient": [
+    0.2382184179192751,
+    -0.7146552537578252,
+    -0.23821841791927506
+   ],
+   "ak": 0.131767995173414,
+   "ck": 0.26236426446749106,
+   "held": []
+  }
+ }
 }

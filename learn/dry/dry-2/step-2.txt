@@ -1,0 +1,4 @@
+Learn dry-2 step 2 (spsa) at 171885deaef9c69517d8a07f7f1e22112660f5c1, side runner
+pairs 16, read 16, dropped 0; capped games plus 0, minus 0, both 0; mean game 53.8 s
+spsa: a_k 0.1318, c_k 0.2624, held none; gradient 0.238 -0.715 -0.238
+chain stops: stopAfterStep 2

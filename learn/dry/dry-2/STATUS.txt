@@ -1,1 +1,1 @@
-2026-12-05T04:52:57Z run 47480745142 step 2 (spsa): FAILED (slot success, plan success, shard failure, summary skipped); chain stopped. Re-run from the file: dispatch ai-learn.yml with the same block, step 2, kind spsa, ref 171885deaef9c69517d8a07f7f1e22112660f5c1, settings scripts/learn/settings/dry.json
+2026-12-05T05:00:36Z run 47481022722 step 2 (spsa) pairs 0-16: STOPPED - stopAfterStep 2
