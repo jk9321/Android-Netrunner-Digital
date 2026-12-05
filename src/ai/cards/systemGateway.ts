@@ -10,6 +10,7 @@ import { bestBreakPlan, planCost, RunnerMemory, runFire } from '../runs';
 import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
+import { allottedClicks } from '../nextTurnMoney';
 import { pricing } from '../pricing';
 import { runnerPorts } from '../runnerPorts';
 import { corpKnowsRd } from '../oracle';
@@ -61,7 +62,7 @@ export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
   runFire('tao'); // the lockstep's fire: a decision that read the swap
   const servers = Object.values(state.corp.servers).filter(s => s.ice.length > 0);
   const placed = servers.flatMap(s => s.ice.map(ice => ({ ice, server: s.id })));
-  const board: GameState = { ...state, activeRun: null, pendingPrompts: [], runner: { ...state.runner, clicks: Math.max(state.runner.clicks, state.runner.maxClicks) } };
+  const board: GameState = { ...state, activeRun: null, pendingPrompts: [], runner: { ...state.runner, clicks: Math.max(state.runner.clicks, allottedClicks(state, 'runner')) } };
   const options = { memory };
   const worth = (s: GameState, id: string) => Math.max(0, runnerPorts.runWorth(s, id, options));
   const before = new Map(servers.map(s => [s.id, worth(board, s.id)]));

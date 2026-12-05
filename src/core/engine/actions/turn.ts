@@ -100,6 +100,16 @@ function allottedClickChange(state: GameState, side: SideCode): number {
   return activeCards(state, side).reduce((n, c) => n + (getCardScript(c.cardCode)?.modifiers?.allottedClicks ?? 0), 0);
 }
 
+/**
+ * The clicks a side gains as its next turn begins (rules 1.11.2, 5.6.1a, 5.7.1a), in two parts: `allotted`, every
+ * turn's (maxClicks plus active cards' allotted clicks, Basilar Synthgland 2KVJ), and `bonus`, the next turn's only
+ * (bonusClicksNextTurn: Hypoxia, Caveat Emptor, Aggressive Trendsetting). The turn begins with max(0, allotted + bonus).
+ * Read before the turn is handed over: handOver and beginCorpTurn add the bonus into `clicks` and clear it.
+ */
+export function turnStartClicks(state: GameState, side: SideCode): { allotted: number; bonus: number } {
+  return { allotted: state[side].maxClicks + allottedClickChange(state, side), bonus: state[side].bonusClicksNextTurn ?? 0 };
+}
+
 /** Hands the turn to the other player. */
 function handOver(state: GameState, side: SideCode): void {
   if (side === 'runner') {
@@ -119,8 +129,8 @@ function handOver(state: GameState, side: SideCode): void {
     state.activePlayer = 'runner';
     state.phase = 'runner_turn';
     // Caveat Emptor: +1 or -1 allotted click for this turn
-    const bonus = (state.runner.bonusClicksNextTurn ?? 0) + allottedClickChange(state, 'runner');
-    state.runner.clicks = Math.max(0, state.runner.maxClicks + bonus);
+    const start = turnStartClicks(state, 'runner');
+    state.runner.clicks = Math.max(0, start.allotted + start.bonus);
     state.runner.bonusClicksNextTurn = 0;
     addLog(state, 'corp', `Corp ended turn. Runner turn begins (${state.runner.clicks} clicks).`);
     // The paid ability window before the Runner's turn formally begins (rules 5.7.1b)
@@ -141,8 +151,9 @@ function handOver(state: GameState, side: SideCode): void {
 export function beginCorpTurn(state: GameState): void {
   state.activePlayer = 'corp';
   state.phase = 'corp_turn';
-  const bonus = (state.corp.bonusClicksNextTurn ?? 0) + allottedClickChange(state, 'corp');
-  state.corp.clicks = Math.max(0, state.corp.maxClicks + bonus);
+  const start = turnStartClicks(state, 'corp');
+  const bonus = start.allotted + start.bonus - state.corp.maxClicks;
+  state.corp.clicks = Math.max(0, start.allotted + start.bonus);
   state.corp.bonusClicksNextTurn = 0;
   if (bonus > 0) addLog(state, 'corp', `Corp gets ${bonus} extra [click] this turn.`);
   state.turnStep = { kind: 'corp_turn_start' };
