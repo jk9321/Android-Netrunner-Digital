@@ -8,10 +8,12 @@ import { modelRezParts, rezEndPorts, rezReading, runBypassed } from '../rezModel
 import { agendasUnseen, certainWin, reachablePoints, runLoss, stake, stakeServer, stealPrice } from './pools';
 import { stealWins } from '../valueModel';
 import { serverHold } from './hold';
+import { serverStoppers } from '../walk/stoppers';
+import { K } from '../params';
 import { rezMoney } from './rezMoney';
 import { digValue, evaluate } from '../evaluate';
 import { answerPrompt, simulate } from '../prompts';
-import { plan, pricing, valueSet, withPricing } from '../pricing';
+import { P, plan, pricing, valueSet, withPricing } from '../pricing';
 import { CARD_PROFILES } from '../cardProfiles';
 import { isEconAsset, upgradeValue } from '../cardValues';
 
@@ -225,26 +227,29 @@ export function decideRez(state: GameState, cards: CardInstance[]): GameAction |
   return run.phase === 'approach_server' ? runStopper(state, importance) : null;
 }
 
-// The run-stopper thresholds every identity uses (registry debt)
+// The run-stopper thresholds the gated stoppers keep (registry debt; their retirement, F197/F198, waits on F212's re-price)
 const STOP_IMPORTANCE = 6;
 const SELF_TRASH_IMPORTANCE = 7;
 type StopperUse = { action: GameAction; stopper: StopperFacts };
+type StopStep = { cost: StopperCost['kind'] } & ({ priced: true } | { priced: false; fires: (state: GameState, use: StopperUse, importance: number) => boolean });
 
 /**
- * The run-stopper policy, keyed by the card entry's cost (CardAI.stopper), in order: each step takes the
- * first legal use of its cost, in the legal-action order, that fires; a `gated` step and every step after it need
- * STOP_IMPORTANCE. No step for `creditsAndHq` (Anoetic Void, a prompt: prompts.ts runAnswer). No card code: a new stopper
- * is a card entry. LEO first (Jeff's rule): worth it when the run would take more than the bioroid it trashes (leoGain above 0); then a
- * hosted counter; then a tag removed to end the run (B-1001, F111: the Runner's walk reads it as a stop, so the Corp uses
- * it), before a card trashed to end the run (Event Horizon), the tag being the cheaper cost; both only for a run that would take an agenda (SELF_TRASH_IMPORTANCE).
- * Below that (R&D, Archives, HQ under 7) neither fires: tracker F198, with the thresholds' retirement (F197) and F171's
- * priced stop compare in learned round 1.
+ * The run-stopper policy, keyed by the card entry's cost (CardAI.stopper; learned round 1 part 2, brief rev 2, the
+ * hybrid). Fire or not:
+ *  - `priced` (LEO's trashBioroid, Event Horizon's trashSelf): the use fires when its stopGain is above 0 (the stop
+ *    against letting the run in, less its cost; the rerun gate inside: S3).
+ *  - the others keep today's gate (`fires`): a hosted counter at STOP_IMPORTANCE (counterStopFires), a tag removed to
+ *    end the run (B-1001, F111) only for a run that would take an agenda (SELF_TRASH_IMPORTANCE). Their counter worth is
+ *    re-priced first (tracker F212), then they join the compare.
+ * Which one (Jeff's ruling, "price them, LEO wins ties"): every use that fires is priced by stopGain and the highest
+ * fires; LEO wins a tie (the array's order is otherwise the legal-action order). No step for `creditsAndHq` (Anoetic
+ * Void, a prompt: prompts.ts runAnswer). No card code: a new stopper is a card entry.
  */
-export const STOPPER_POLICY: { cost: StopperCost['kind']; gated: boolean; fires: (state: GameState, use: StopperUse, importance: number) => boolean }[] = [
-  { cost: 'trashBioroid', gated: false, fires: (state, use) => leoGain(state, use.action) > 0 },
-  { cost: 'counter', gated: true, fires: (state, use) => counterStopFires(state, use.stopper.effect) },
-  { cost: 'removeTag', gated: true, fires: (_state, use, importance) => importance >= SELF_TRASH_IMPORTANCE && use.stopper.effect.kind === 'endRun' },
-  { cost: 'trashSelf', gated: true, fires: (_state, use, importance) => importance >= SELF_TRASH_IMPORTANCE && use.stopper.effect.kind === 'endRun' },
+export const STOPPER_POLICY: StopStep[] = [
+  { cost: 'trashBioroid', priced: true },
+  { cost: 'counter', priced: false, fires: (state, use, importance) => importance >= STOP_IMPORTANCE && counterStopFires(state, use.stopper.effect) },
+  { cost: 'removeTag', priced: false, fires: (_state, use, importance) => importance >= SELF_TRASH_IMPORTANCE && use.stopper.effect.kind === 'endRun' },
+  { cost: 'trashSelf', priced: true },
 ];
 
 /**
@@ -263,47 +268,128 @@ function counterStopFires(state: GameState, effect: StopperEffect): boolean {
   return effect.to === 'archives' && !archivesAgenda(state) && state.activeRun?.server !== 'archives';
 }
 
-/** A run stopper, when the Runner is about to get into something that matters: the legal uses of cards with a stopper
- * entry, by STOPPER_POLICY. */
-function runStopper(state: GameState, importance: number): GameAction | null {
-  const uses = getLegalActions(state, 'corp').flatMap((action): StopperUse[] => {
+/** The legal uses of cards with a stopper entry on this board, with their entries. */
+function stopperUses(state: GameState): StopperUse[] {
+  return getLegalActions(state, 'corp').flatMap((action): StopperUse[] => {
     const stopper = action.type === 'USE_ABILITY' ? CARDS[findCardAnywhere(state, action.cardInstanceId)?.cardCode ?? '']?.stopper : undefined;
     return stopper ? [{ action, stopper }] : [];
   });
-  for (const step of STOPPER_POLICY) {
-    if (step.gated && importance < STOP_IMPORTANCE) return null;
-    for (const use of uses) if (use.stopper.cost.kind === step.cost && step.fires(state, use, importance)) return use.action;
-  }
-  return null;
 }
 
 /**
- * LEO against letting the Runner in: the board after trashing the bioroid the AI would pick and
- * ending the run, against the board after the run takes what it would (agendas in the root
- * stolen; HQ and R&D by the odds, runLoss).
+ * The stop the Corp makes on this board, by STOPPER_POLICY: each use that fires (priced: stopGain above 0; gated: its
+ * own gate), the highest stopGain, LEO on a tie. `value` is the stop's branch worth (its after-board less its cost), read
+ * by the rez model's end board (stopEnd). null: no use fires.
  */
-function leoGain(state: GameState, action: GameAction): number {
-  return leoUse(state, action).gain;
+function chooseStop(state: GameState, importance: number): { action: GameAction; value: number } | null {
+  let best: { use: StopperUse; gain: number; value: number } | null = null;
+  const fired: StopperUse[] = [];
+  const priced = new Map<StopperUse, { gain: number; value: number }>();
+  for (const use of stopperUses(state)) {
+    const step = STOPPER_POLICY.find(x => x.cost === use.stopper.cost.kind);
+    if (!step) continue;
+    if (step.priced) {
+      const g = stopGain(state, use, true);
+      if (!(g.gain > 0)) continue;
+      priced.set(use, g);
+    } else if (!step.fires(state, use, importance)) continue;
+    fired.push(use);
+  }
+  if (!fired.length) return null;
+  for (const use of fired) {
+    // A gated use is priced without the rerun gate (its own gate said fire); only to pick among those that fire
+    const g = priced.get(use) ?? stopGain(state, use, false);
+    const leo = use.stopper.cost.kind === 'trashBioroid';
+    if (!best || g.gain > best.gain || (g.gain === best.gain && leo && best.use.stopper.cost.kind !== 'trashBioroid')) best = { use, ...g };
+  }
+  return { action: best!.use.action, value: best!.value };
 }
 
-/** leoGain and the board LEO leaves (the bioroid trashed, the run ended), the Runner's turn on or the Corp's next (`next`). */
-function leoUse(state: GameState, action: GameAction): { gain: number; after?: GameState } {
-  let after = simulate(state, action);
+/**
+ * The pins' reading (tests): each legal stopper use on `state` (the Corp's window at the approach to the server), whether
+ * its own rule fires it (priced: stopGain above 0; gated: its gate at the breached server's importance) and its stopGain
+ * (priced with the rerun gate, gated without, as chooseStop reads them).
+ */
+export function stopReadings(state: GameState): { action: GameAction; cost: StopperCost['kind']; fires: boolean; gain: number }[] {
+  const at = state.activeRun ? stakeServer(state.activeRun) : null;
+  const importance = serverImportance(state, at ? state.corp.servers[at] : undefined);
+  return stopperUses(state).flatMap(use => {
+    const step = STOPPER_POLICY.find(x => x.cost === use.stopper.cost.kind);
+    if (!step) return [];
+    const gain = stopGain(state, use, step.priced).gain;
+    return [{ action: use.action, cost: use.stopper.cost.kind, fires: step.priced ? gain > 0 : step.fires(state, use, importance), gain }];
+  });
+}
+
+/** A run stopper, when the Runner is about to get into something that matters: the stop chooseStop makes. */
+function runStopper(state: GameState, importance: number): GameAction | null {
+  return chooseStop(state, importance)?.action ?? null;
+}
+
+/**
+ * What a stopper use costs beyond the board evaluate reads after it (part 2 rev 1 item 3, S1): a trashed stopper card
+ * its future stops (K.stopCardKept, Event Horizon); 0 for a counter (evaluate's counterWorth already charges it), a
+ * bioroid trashed and a tag removed (evaluate sees the bioroid gone and the tag removed).
+ */
+const stopCost = (use: StopperUse): number => (use.stopper.cost.kind === 'trashSelf' ? P(K.stopCardKept) : 0);
+
+/**
+ * A stopper use against letting the run in (part 2 rev 1 item 2): the board after the use (played in the engine, the
+ * Corp's own prompts answered, at most three) less its cost less the let-in (letInValue). The after-board: an end
+ * (`endRun`) is the run over, the turn handed on when the Runner has no click (`next`); a redirect (Proprionegation) or
+ * protected titles (Perfect Recall) leave the run going on, valued by the let-in on the after-board (rev 0 item 2; an
+ * Archives run read as a breach, M3's stated limit). `gate` (S3, the priced uses): with a Runner click left, the server
+ * open for the rest of the turn (serverHold restOfTurn) and no other stopper use left for this server this turn, the
+ * use only delays a breach that still comes: gain 0 (F195's gate, LEO's since corp-cp-fix). `value`: the after-board
+ * less the cost. A run that breaches nothing (Burner) takes nothing to stop: gain 0.
+ */
+function stopGain(state: GameState, use: StopperUse, gate: boolean): { gain: number; value: number } {
+  let after = simulate(state, use.action);
   for (let i = 0; after && i < 3 && activePrompt(after)?.side === 'corp'; i++) after = simulate(after, answerPrompt(after, 'corp'));
-  if (!after) return { gain: -Infinity };
-  // Out of clicks, the Runner can't come back this turn: the Corp moves next (protects or scores the agenda)
-  const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st, activePlayer: 'corp' });
-  const run = state.activeRun!;
-  // The server the run breaches (stakeServer, F169); a run that breaches nothing (Burner) takes nothing for LEO to save
-  const at = stakeServer(run);
+  if (!after) return { gain: -Infinity, value: -Infinity };
+  const at = stakeServer(state.activeRun!);
+  if (!at || !state.corp.servers[at]) return { gain: 0, value: -Infinity };
+  if (gate && after.runner.clicks > 0 && !serverHold(after, at, { when: 'restOfTurn' }).holds && !otherStopLeft(after, at)) return { gain: 0, value: -Infinity };
+  const letIn = letInValue(state)!;
+  const going = use.stopper.effect.kind !== 'endRun' ? letInValue(after) : undefined;
+  const value = (going ?? evaluate(next(after), 'corp')) - stopCost(use);
+  return { gain: value - letIn, value };
+}
+
+/**
+ * S3 (part 2 rev 1, the red team's option 2): another stopper use left for this run's server this turn on the
+ * after-board, the run over: an end the stopper gather reads (walk/stoppers.ts serverStoppers: the once-per-turn flags,
+ * the counters, LEO's targets), or a rezzed card or scored agenda with a redirect or titles counter still hosted.
+ */
+function otherStopLeft(after: GameState, server: string): boolean {
+  const board: GameState = { ...after, activeRun: null };
+  const facts = (c: CardInstance) => CARDS[c.cardCode]?.stopper;
+  if (serverStoppers(board, server, false, facts, () => 0, () => 0).length > 0) return true;
+  const hosted = [...Object.values(board.corp.servers).flatMap(v => v.root.filter(c => c.isRezzed)), ...board.corp.scoreArea];
+  return hosted.some(c => {
+    const f = facts(c);
+    return !!f && f.cost.kind === 'counter' && f.effect.kind !== 'endRun' && (c.tokens?.[f.cost.counter] ?? 0) >= f.cost.n;
+  });
+}
+
+/** Out of clicks, the Runner can't come back this turn: the Corp moves next (protects or scores the agenda). */
+const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st, activePlayer: 'corp' });
+
+/**
+ * The let-in owner (learned round 1 part 2, RULE-ONE-OWNER): the Corp's value of letting the run under way on `state` in,
+ * at the server it breaches (stakeServer, F169). Root agendas stolen (the turn handed on by `next`); a winning root set
+ * the Runner may not be able to steal priced on the clock (stealPrice, F173); else the board with the run over and the
+ * turn handed on (F184) less the run's loss (runLoss, the centrals by the odds). Read by every stopper use (leoUse). undefined: the run breaches nothing (Burner).
+ * The rez model's `gotIn` (rezModel.ts) is its own reader still (part 2 step 0: 93.8% agreement, not folded).
+ */
+export function letInValue(state: GameState): number | undefined {
+  const run = state.activeRun;
+  const at = run ? stakeServer(run) : null;
   const server = at ? state.corp.servers[at] : undefined;
-  if (!server) return { gain: 0 };
-  // F195: LEO's end is final only where the Runner can't get back in this turn: no click left, or
-  // the server holds for the rest of its turn (serverHold restOfTurn, corp/hold.ts). Otherwise the bioroid is trashed to
-  // delay a breach that still comes (the Runner reruns the opened HQ), and LEO is kept
-  if (after.runner.clicks > 0 && !serverHold(after, server.id, { when: 'restOfTurn' }).holds) return { gain: 0 };
-  const agendas = server.root.filter(c => type(c) === 'agenda');
-  let letIn: number;
+  if (!run || !server) return undefined;
+  // Perfect Recall's revealed titles: their copies can't be stolen this run (rules text; the engine's run flag)
+  const titles = new Set(run.protectedTitles ?? []);
+  const agendas = server.root.filter(c => type(c) === 'agenda' && !titles.has(cardDef(c).title));
   const rootPoints = agendas.reduce((n, a) => n + (cardDef(a).agenda_points ?? 0), 0);
   if (agendas.length > 0 && stealWins(state, rootPoints) && !certainWin(state, server.id, 1)) {
     // F173 (S2): a winning root set the Runner may not be able to steal: its price on the clock (stealPrice), off the
@@ -312,8 +398,9 @@ function leoUse(state: GameState, action: GameAction): { gain: number; after?: G
     const root = gone.corp.servers[server.id].root;
     for (const a of agendas) root.splice(root.findIndex(c => c.instanceId === a.instanceId), 1);
     gone.activeRun = null;
-    letIn = evaluate(next(gone), 'corp') - stealPrice(state, rootPoints);
-  } else if (agendas.length > 0) {
+    return evaluate(next(gone), 'corp') - stealPrice(state, rootPoints);
+  }
+  if (agendas.length > 0) {
     const stolen = structuredClone(state);
     const root = stolen.corp.servers[server.id].root;
     for (const a of agendas) {
@@ -324,31 +411,47 @@ function leoUse(state: GameState, action: GameAction): { gain: number; after?: G
     stolen.activeRun = null;
     // F173: a certain winning root set ends the game (10.3.1c): evaluate's sentinel
     if (stealWins(state, rootPoints)) stolen.winner = 'runner';
-    letIn = evaluate(next(stolen), 'corp');
-  } else letIn = evaluate(state, 'corp') - runLoss(state); // runLoss reads the breached server itself (stakeServer, F169)
-  const ended = next(after);
-  return { gain: evaluate(ended, 'corp') - letIn, after: ended };
+    return evaluate(next(stolen), 'corp');
+  }
+  // runLoss reads the breached server itself (stakeServer, F169), with the protected copies out of its pool (shielded).
+  // F184: the board is valued with the run over and the turn handed on as a stop's after-board is (`next`), so both sides
+  // of a stop's compare hand over the turn the same way
+  return evaluate(next({ ...state, activeRun: null }), 'corp') - runLoss(shielded(state, titles));
+}
+
+/** A non-agenda card (Hedge Fund, an operation) in place of a protected copy, so runLoss's pool keeps its size (part 2 rev 1 M4). */
+const NOT_AN_AGENDA = '30075';
+
+/**
+ * The board runLoss reads for a run with protected titles (Perfect Recall): every copy of a protected agenda, in HQ, R&D,
+ * Archives or a root, swapped for NOT_AN_AGENDA on a clone (pools.ts, runLoss's owner, stays as it is). `state` itself
+ * when no title is protected.
+ */
+function shielded(state: GameState, titles: Set<string>): GameState {
+  if (!titles.size) return state;
+  const board = structuredClone(state);
+  const swap = (cards: CardInstance[]) => {
+    for (const c of cards) if (type(c) === 'agenda' && titles.has(cardDef(c).title)) c.cardCode = NOT_AN_AGENDA;
+  };
+  const corp = board.corp;
+  for (const pile of [corp.hq, corp.rd, corp.archives.faceUp, corp.archives.faceDown, ...Object.values(corp.servers).map(v => v.root)]) swap(pile);
+  return board;
 }
 
 /**
- * F195: the Corp's own stopper on the rez model's end board (rezModel.ts branch, a line that breaches
- * the attacked server), the board at the approach to the server (6.9.4g). STOPPER_POLICY's trashBioroid step there: where
- * a legal LEO use fires (leoGain above 0, its rerun gate included), the branch is worth LEO's after-board; else undefined.
+ * F195, part 2 item 6: the Corp's own stop on the rez model's end board (rezModel.ts branch, a line that breaches the
+ * attacked server), the board at the approach to the server (6.9.4g): the stop chooseStop makes there (the window's own
+ * policy), the branch worth its after-board less its cost; undefined when none fires or no stopper card is out.
  * Read by the rez model through rezEndPorts (registered below: rezModel.ts can't import corp/, the import-cycle rule).
  */
-function leoEnd(board: GameState): number | undefined {
+function stopEnd(board: GameState): number | undefined {
   const corp = board.corp;
-  const has = (c: CardInstance) => CARDS[c.cardCode]?.stopper?.cost.kind === 'trashBioroid';
-  if (!has(corp.identity) && !Object.values(corp.servers).some(v => [...v.root, ...v.ice].some(has))) return undefined;
-  for (const action of getLegalActions(board, 'corp')) {
-    const card = action.type === 'USE_ABILITY' ? findCardAnywhere(board, action.cardInstanceId) : undefined;
-    if (!card || !has(card)) continue;
-    const use = leoUse(board, action);
-    if (use.gain > 0 && use.after) return evaluate(use.after, 'corp');
-  }
-  return undefined;
+  const has = (c: CardInstance) => !!CARDS[c.cardCode]?.stopper;
+  if (!has(corp.identity) && !corp.scoreArea.some(has) && !Object.values(corp.servers).some(v => [...v.root, ...v.ice].some(has))) return undefined;
+  const at = board.activeRun ? stakeServer(board.activeRun) : null;
+  return chooseStop(board, serverImportance(board, at ? corp.servers[at] : undefined))?.value;
 }
-rezEndPorts.leoEnd = leoEnd;
+rezEndPorts.stopEnd = stopEnd;
 
 /** An asset whose whole worth is what it does when rezzed (Spin Doctor), not a money asset that pays out. */
 export function onRezOnly(card: CardInstance): boolean {

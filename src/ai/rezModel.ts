@@ -172,10 +172,10 @@ function gotIn(state: GameState, spare: number, at: string | null | undefined): 
  * steal (Ansel's noSteal) or no breach (`noBreach`), and every other end, evaluate with the run over. The walk's own
  * refusal 'past' (no toll at the server, nothing to choose) is straight in. Any other refusal: undefined, today's reading
  * (tallied). Named debts: the Corp-side subroutine effects the line carries as labels (Ansel's, Brân's installs) are
- * not on the end board. F195: a line that breaches the attacked server meets the Corp's own stopper
- * there (LEO, corp/rez.ts leoEnd through rezEndPorts) on the board at the approach to the server; LEO's end is final only
- * where the server holds for the rest of the turn (leoGain); LEO kept for a later run this turn (once per turn) is not priced.
- * Not on it: Event Horizon and Red Room (importance-gated steps, F192), the 'past' refusal and a redirected breach.
+ * not on the end board. F195: a line that breaches the attacked server meets the Corp's own stop
+ * there (corp/rez.ts stopEnd through rezEndPorts: the window's policy, learned round 1 part 2) on the board at the
+ * approach to the server; a priced stop counts only where its end is final (stopGain's rerun gate); a stopper kept for a
+ * later run this turn is not priced. Not on it: the 'past' refusal and a redirected breach.
  * `bypass`: the rez branch's line bypasses this ice: free (no cost: countedRez's 'pass') or paid (a cost: priced through
  * the end board, F155's one owner). `stops`: the rez branch's run ends at this ice (the walk's own end). `stopper`: the rez
  * branch ends by the Corp's own stopper at the server (F195; countedRez sends a free bypass to the priced compare).
@@ -190,12 +190,13 @@ export interface RezReading {
 }
 
 /**
- * The Corp's own stopper on a branch's end board (F195): corp/rez.ts registers leoEnd as it loads (corp/ reads this file;
- * this file reaches corp/rez.ts only through here, as the valuation layer reaches corp/ through corpPorts).
+ * The Corp's own stop on a branch's end board (F195; learned round 1 part 2 item 6, any stopper the window's policy fires):
+ * corp/rez.ts registers stopEnd as it loads (corp/ reads this file; this file reaches corp/rez.ts only through here, as
+ * the valuation layer reaches corp/ through corpPorts).
  */
-export const rezEndPorts: { leoEnd: (board: GameState) => number | undefined } = {
-  leoEnd: () => {
-    throw new Error('rezEndPorts.leoEnd is not registered: src/ai/corp/rez.ts has not loaded; import src/ai, not one module alone');
+export const rezEndPorts: { stopEnd: (board: GameState) => number | undefined } = {
+  stopEnd: () => {
+    throw new Error('rezEndPorts.stopEnd is not registered: src/ai/corp/rez.ts has not loaded; import src/ai, not one module alone');
   },
 };
 
@@ -276,11 +277,11 @@ function branch(B: GameState, server: string): { value: number; end: string; lin
   const board = rezEnd(B, server, l, credits);
   const breach = E.kind === 'breach' && !E.noSteal && !l.noBreach;
   const at = l.breachAs ?? runDestination(B.activeRun);
-  // F195: the line reaches the attacked server; the Corp's own stopper there (LEO) on the board at its approach. `end`
-  // stays the walk's: only the value is the stopper's
-  const leo = breach && at === server ? rezEndPorts.leoEnd(rezEndBoard(board)) : undefined;
-  const value = leo ?? (breach ? gotIn(board, credits, at) : evaluate(ended(board), 'corp'));
-  return { value, end: E.kind, line: l.line, rig: l.rig, stopper: leo !== undefined };
+  // F195: the line reaches the attacked server; the Corp's own stop there (part 2: the window's policy, stopEnd) on the
+  // board at its approach. `end` stays the walk's: only the value is the stopper's
+  const stop = breach && at === server ? rezEndPorts.stopEnd(rezEndBoard(board)) : undefined;
+  const value = stop ?? (breach ? gotIn(board, credits, at) : evaluate(ended(board), 'corp'));
+  return { value, end: E.kind, line: l.line, rig: l.rig, stopper: stop !== undefined };
 }
 
 /** The end board at the approach to the server, a new object: the Corp's paid-ability window there (6.9.4g). Exported for its pin. */

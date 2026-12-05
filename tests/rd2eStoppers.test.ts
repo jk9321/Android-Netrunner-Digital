@@ -71,10 +71,26 @@ describe('the stopper facts the walk reads', () => {
   });
 });
 
+/**
+ * Learned round 1 part 2 (rev 1 S4 (i)): the walk prices LEO's trashed bioroid at its iceWorth in the Runner's view (Bumi
+ * 1.0 3.5, was corpCardValue's flat 1). On the fixtures as recorded (4 clicks) the Runner's rerun makes LEO's end the
+ * Corp's loss, so the Runner's worst case is LEO kept (as the Corp's own rerun gate keeps it, F195); the bait-and-rerun
+ * pins read the same boards with the clicks where LEO's end is still the worst case (125-T5 at 3, 210-T17 at 2).
+ */
+const withClicks = (b: Board, clicks: number): GameState => ({ ...b.state, runner: { ...b.state.runner, clicks } });
+
 describe('the bait and the rerun (C1, ruled 08:17Z; red team S1)', () => {
-  it('125-T5: the line on remote-4 breaks Bumi, LEO ends the run, the Runner runs again and steals; the turn opens on that run', () => {
+  it('125-T5 as recorded (4 clicks): LEO kept is the Runner\'s worst case, the line gets in with no stop (part 2)', () => {
     const b = fixture('leo-125-t5');
     const a = asRunner(b.state, () => runLine(b.state, 'remote-4', { memory: memoryOf(b) }));
+    expect(a.reaches).toBe(true);
+    expect(a.end?.stop).toBeUndefined();
+  }, 300_000);
+
+  it('125-T5 at 3 clicks: the line on remote-4 breaks Bumi, LEO ends the run, the Runner runs again and steals; the turn opens on that run', () => {
+    const b = fixture('leo-125-t5');
+    const s3 = withClicks(b, 3);
+    const a = asRunner(s3, () => runLine(s3, 'remote-4', { memory: memoryOf(b) }));
     expect(a.reaches).toBe(true);
     expect(a.end?.reran).toBe(true);
     expect(a.end?.stop).toEqual(['0.0']);
@@ -84,13 +100,14 @@ describe('the bait and the rerun (C1, ruled 08:17Z; red team S1)', () => {
     expect(a.line[a.line.length - 1]).toMatchObject({ kind: 'corp', what: 'stop', ice: b.state.corp.identity.instanceId });
     const agent = createAgent('runner', 'normal') as ReturnType<typeof createAgent> & { memory?: unknown };
     if (b.memory) agent.memory = memoryOf(b);
-    const first = agent.chooseAction(structuredClone(b.state)) as GameAction;
+    const first = agent.chooseAction(structuredClone(s3)) as GameAction;
     expect(first).toMatchObject({ type: 'INITIATE_RUN', targetServerId: 'remote-4' });
   }, 300_000);
 
-  it('210-T17: the line on remote-1 reaches through LEO\'s end and a rerun', () => {
+  it('210-T17 at 2 clicks: the line on remote-1 reaches through LEO\'s end and a rerun', () => {
     const b = fixture('leo-210-t17');
-    const a = asRunner(b.state, () => runLine(b.state, 'remote-1', { memory: memoryOf(b) }));
+    const s2 = withClicks(b, 2);
+    const a = asRunner(s2, () => runLine(s2, 'remote-1', { memory: memoryOf(b) }));
     expect(a.reaches).toBe(true);
     expect(a.end?.reran).toBe(true);
   }, 300_000);
@@ -119,8 +136,9 @@ describe('the bait and the rerun (C1, ruled 08:17Z; red team S1)', () => {
   // bad publicity's only (10.6.3b)
   it('a run card\'s run reruns as a plain run: the rerun\'s end and breach are the plain question\'s', () => {
     const b = fixture('leo-125-t5');
-    const a = asRunner(b.state, () => runLine(b.state, 'remote-4', { memory: memoryOf(b), bonusCredits: 2 }));
-    const plain = asRunner(b.state, () => runLine(b.state, 'remote-4', { memory: memoryOf(b) }));
+    const s3 = withClicks(b, 3);
+    const a = asRunner(s3, () => runLine(s3, 'remote-4', { memory: memoryOf(b), bonusCredits: 2 }));
+    const plain = asRunner(s3, () => runLine(s3, 'remote-4', { memory: memoryOf(b) }));
     expect(a.end?.reran).toBe(true);
     expect(a.end).toEqual(plain.end);
     expect(a.end?.fund).toBe(0);
@@ -140,7 +158,8 @@ describe('the bait and the rerun (C1, ruled 08:17Z; red team S1)', () => {
 
   it("the playout's after-board (red team S3): LEO's flag set, Bumi in Archives, two runs recorded (the first ended)", () => {
     const b = fixture('leo-125-t5');
-    const o = asRunner(b.state, () => runOutcome(b.state, 'remote-4', { memory: memoryOf(b) }))!;
+    const s3 = withClicks(b, 3);
+    const o = asRunner(s3, () => runOutcome(s3, 'remote-4', { memory: memoryOf(b) }))!;
     const bumi = b.state.corp.servers['remote-4'].ice.find(c => cardDef(c).title === 'Bumi 1.0')!;
     expect(o.after.turnFlags[LEO_FLAG]).toBe(1);
     expect(o.after.corp.servers['remote-4'].ice.some(c => c.instanceId === bumi.instanceId)).toBe(false);

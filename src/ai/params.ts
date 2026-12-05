@@ -403,6 +403,9 @@ export const ENTRIES = [
   { id: "synergyDeck", rows: [1955], sides: ["runner"], bounds: [0.1667, 1.5], scale: "log",
     owner: "A card's synergy (synergy.ts sat)",
     reason: "synergy weights: identity, live (hand or rig), deck; each its own number (their common scale is sat's 4, the anchor)" },
+  { id: "stopCardKept", rows: [], sides: ["corp"], bounds: [0.4333, 3.9], scale: "log", group: "stop",
+    owner: "A run stopper's cost (corp/rez.ts stopCost; the Runner's walk reads it at the stopper's loss, runner/walkView.ts)",
+    reason: "learned round 1 part 2: a stopper card trashed to end the run (Event Horizon) loses its later stops beyond the board worth evaluate takes off the after-board; no count gives them. Start 1.3 from part 2 step 0 (5 distinct later uses: thin), bounds /3..x3; on the evaluate scale (credits), as the walk's loss (rev 1 m5)" },
 ] as const satisfies readonly ParamEntry[];
 
 export type ParamId = (typeof ENTRIES)[number]['id'];

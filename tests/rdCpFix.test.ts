@@ -154,13 +154,19 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
   };
   const steps = (l: { line: { kind: string }[] }) => l.line.map(x => x.kind);
 
-  it('1. aln815-T14 (Brân alone on HQ): yes, and the line is bypass, the Corp\'s stop, then the rerun breaches', () => {
+  // Learned round 1 part 2 (rev 1 S4 (i)): the walk reads LEO's trashed bioroid at its iceWorth in the Runner's view (Brân
+  // 4.75, was a flat 1), so with the rerun to come LEO's end is the Corp's loss and its worst case for the Runner is to let
+  // the run go (as the Corp's own rerun gate keeps LEO, F195). The rerun after a card-begun run stays pinned by 6b and
+  // rdPart5Payoff P3, on boards where LEO's end is still the worst case
+  const letGo = (l: { line: { kind: string; what?: string; choice?: unknown }[] }) => l.line.some(x => x.kind === 'corp' && x.what === 'stop' && x.choice === 'x');
+  it('1. aln815-T14 (Brân alone on HQ): yes, and the line is bypass, the Corp lets the run go (part 2), the breach', () => {
     const f = load<Hunt>('aln815-T14-n');
     expect(answer(f)).toBe('yes');
     const l = yesLine(f.state);
     expect(l.reaches).toBe(true);
-    expect(l.end?.reran).toBe(true);
+    expect(l.end?.reran).toBeUndefined();
     expect(steps(l)).toEqual(['bypass', 'corp']);
+    expect(letGo(l)).toBe(true);
   }, 300_000);
 
   it('2. its twin with LEO spent: yes, and the line is the line with no stoppers read', () => {
@@ -191,7 +197,7 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
 
   // Red team R1: the Runner's half only, on the board the Corp's rez would make (Bumi rezzed). Whether the Corp rezzes there
   // is the Corp brief's question (its C1)
-  it('5. xn859-T4 with Bumi rezzed: yes, and the line is bypass Bumi, the Corp\'s stop, then the rerun breaches', () => {
+  it('5. xn859-T4 with Bumi rezzed: yes, and the line is bypass Bumi, the Corp lets the run go (part 2), the breach', () => {
     const f = load<Hunt>('xn859-T4-hq-alarm');
     const s = structuredClone(f.state);
     const bumi = s.corp.servers.hq.ice.find(c => getCardDefinition(c.cardCode).title === 'Bumi 1.0')!;
@@ -199,8 +205,9 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
     expect(answer({ ...f, state: s })).toBe('yes');
     const l = yesLine(s);
     expect(l.reaches).toBe(true);
-    expect(l.end?.reran).toBe(true);
+    expect(l.end?.reran).toBeUndefined();
     expect(steps(l)).toEqual(['bypass', 'corp']);
+    expect(letGo(l)).toBe(true);
   }, 300_000);
 
   // Red team R2: the rerun's breach is priced with none of the first run (its activeRun), on a live run of a card that puts
