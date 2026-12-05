@@ -58,8 +58,9 @@ function stopCredits(state: GameState): number {
  */
 export function laterTurns(state: GameState): GameState {
   const r = state.runner;
+  if (state.activePlayer !== 'runner') return state;
   const clicks = allottedClicks(state, 'runner'); // F204: a later turn's clicks, Basilar's included, no one-turn bonus
-  if (state.activePlayer !== 'runner' || (!state.runsThisTurn.length && !Object.keys(state.turnFlags).length && !state.activeRun && r.clicks === clicks)) return state;
+  if (!state.runsThisTurn.length && !Object.keys(state.turnFlags).length && !state.activeRun && r.clicks === clicks) return state;
   return memo(state, 'laterTurns', () => ({ ...state, activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...r, clicks } }));
 }
 

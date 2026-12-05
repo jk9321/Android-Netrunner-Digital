@@ -31,12 +31,21 @@ export const nextTurn = (s: GameState): TurnFrom => ({ rest: false, clicks: next
  */
 export function nextTurnClicks(s: GameState, side: SideCode): number {
   if (side === 'runner' && s.activePlayer === 'runner' && s.turnStep?.kind === 'runner_turn_start') return Math.max(0, s.runner.clicks);
-  const { allotted, bonus } = turnStartClicks(s, side);
+  const { allotted, bonus } = startClicks(s, side);
   return Math.max(0, allotted + bonus);
 }
 
 /** F204: a side's clicks on each of its turns, the one-turn bonus left out (turnStartClicks' `allotted`): for a reader over several turns. */
-export const allottedClicks = (s: GameState, side: SideCode): number => Math.max(0, turnStartClicks(s, side).allotted);
+export const allottedClicks = (s: GameState, side: SideCode): number => Math.max(0, startClicks(s, side).allotted);
+
+// turnStartClicks walks the active cards; asked on every board the walk and the ice worths price, so once per board and
+// side (a board is not changed once the AI reads it, as valueModel's memo assumes)
+const startCache = new WeakMap<GameState, Partial<Record<SideCode, { allotted: number; bonus: number }>>>();
+function startClicks(s: GameState, side: SideCode): { allotted: number; bonus: number } {
+  let byside = startCache.get(s);
+  if (!byside) startCache.set(s, (byside = {}));
+  return (byside[side] ??= turnStartClicks(s, side));
+}
 
 export const hosted = (c: CardInstance) => counters(c, 'credit');
 

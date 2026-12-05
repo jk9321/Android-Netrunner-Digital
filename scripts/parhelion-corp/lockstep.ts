@@ -11,6 +11,7 @@
  *   'clicksNext'   the Runner's next turn start differs from maxClicks: bonusClicksNextTurn set (Hypoxia, Caveat Emptor),
  *                  Basilar Synthgland active, or the 5.7.1b window with the clicks already off maxClicks;
  *   'trendsetting' the Corp's bonusClicksNextTurn set (Aggressive Trendsetting): the bar wants 0 moved picks here;
+ *   'clicksPlay'   (moved picks only) either tree's pick plays a next-turn click card (the tip now reads its effect);
  *   'sameTurn'     a 'clicksNext' board earlier this turn; else 'other' (the bar wants 0).
  * Pools: batch, nrdb (scripts/untangle deal records), parhelion (the beta picker's Thule and Issuaq decks against every
  * pool Runner deck, as learned round 1's pool; seeds 60001 + 10 i), human (the human-game files replayed move by move).
@@ -49,6 +50,7 @@ const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
 const PARHELION_DECKS = IDENTITY_TEST_DECKS.filter(d => ['nrdb-hb-sg-ph', 'nrdb-initialize-deck'].includes(d.id));
 if (PARHELION_DECKS.length !== 2) throw new Error('Parhelion decks not found');
 const DECK_POOL = [...ALL_DECKS, ...NRDB_TEST_DECKS, ...PARHELION_DECKS];
+const CLICK_CARDS = ['Hypoxia', 'Caveat Emptor', 'Active Policing']; // operations that set the Runner's bonusClicksNextTurn
 const BASILAR = '33086'; // Basilar Synthgland 2KVJ: +1 allotted click each turn (modifiers.allottedClicks)
 const elapsed = () => (Date.now() - started) / 60000;
 type Side = 'corp' | 'runner';
@@ -109,6 +111,17 @@ const aboutOf = (core: any, s: GameState, pick: string): string => {
     return JSON.parse(pick)?.type ?? '?';
   } catch {
     return '?';
+  }
+};
+
+/** The title of the card a pick names (its cardInstanceId), for reading a moved pick. */
+const titleOf = (core: any, s: GameState, pick: string): string | null => {
+  try {
+    const id = JSON.parse(pick)?.cardInstanceId;
+    const card = id ? core.findCardAnywhere(s, id) : null;
+    return card ? core.cardDef(card).title : null;
+  } catch {
+    return null;
   }
 };
 
@@ -234,13 +247,15 @@ async function main() {
         if (real !== undefined && res.parent.pick !== pickKey(JSON.parse(real))) copyDiff++;
         if (res.parent.pick === res.tip.pick) return;
         nDiff++;
-        const tag = `${k}:${cls || (classTurn === turnKey ? 'sameTurn' : 'other')}`;
+        // A pick that plays a next-turn click card (Hypoxia, Caveat Emptor, Active Policing): the card's own decision
+        const plays = [res.parent.pick, res.tip.pick].some(p => CLICK_CARDS.includes(titleOf(core, s, p) ?? ''));
+        const tag = `${k}:${cls || (plays ? 'clicksPlay' : classTurn === turnKey ? 'sameTurn' : 'other')}`;
         diffBy[tag] = (diffBy[tag] ?? 0) + 1;
         const about = `${tag}:${aboutOf(core, s, res.parent.pick)}`;
         otherBy[about] = (otherBy[about] ?? 0) + 1;
         if (diffs.length < KEEP) {
           const run = s.activeRun;
-          diffs.push({ step, T: s.turnNumber, k, cls, bonus: [s.corp.bonusClicksNextTurn ?? 0, s.runner.bonusClicksNextTurn ?? 0], clicks: s.runner.clicks, run: run ? `${run.server}/${run.phase}` : null, window: s.priority?.step, parent: res.parent.pick.slice(0, 200), tip: res.tip.pick.slice(0, 200) });
+          diffs.push({ step, T: s.turnNumber, k, cls, bonus: [s.corp.bonusClicksNextTurn ?? 0, s.runner.bonusClicksNextTurn ?? 0], clicks: s.runner.clicks, run: run ? `${run.server}/${run.phase}` : null, window: s.priority?.step, parent: res.parent.pick.slice(0, 200), tip: res.tip.pick.slice(0, 200), cards: [res.parent.pick, res.tip.pick].map(p => titleOf(core, s, p)), hq: s.corp.hq.map((c: any) => core.cardDef(c).title) });
         }
       };
 

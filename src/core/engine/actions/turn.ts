@@ -5,7 +5,7 @@ import { cardDef } from '../../cards';
 import { addLog } from '../log';
 import { requireActionPhase, illegal } from '../helpers';
 import { pushPrompt, sideName } from '../prompts';
-import { activeCards, fireTrigger } from '../triggers';
+import { eachActiveCard, fireTrigger } from '../triggers';
 import { getCardScript } from '../../scripts';
 import { maxHandSize, refillRecurringCredits, turnFlag, TurnFlag } from '../cardEffects';
 import { flatline } from '../damage';
@@ -97,7 +97,11 @@ export function finishDiscard(state: GameState): void {
 
 /** Allotted clicks active cards add for each of a side's turns (Basilar Synthgland 2KVJ; rules 1.11.2). */
 function allottedClickChange(state: GameState, side: SideCode): number {
-  return activeCards(state, side).reduce((n, c) => n + (getCardScript(c.cardCode)?.modifiers?.allottedClicks ?? 0), 0);
+  let n = 0;
+  eachActiveCard(state, side, c => {
+    n += getCardScript(c.cardCode)?.modifiers?.allottedClicks ?? 0;
+  });
+  return n;
 }
 
 /**
