@@ -300,8 +300,10 @@ export function letInValue(state: GameState): number | undefined {
   const run = state.activeRun;
   const at = run ? stakeServer(run) : null;
   const server = at ? state.corp.servers[at] : undefined;
-  if (!server) return undefined;
-  const agendas = server.root.filter(c => type(c) === 'agenda');
+  if (!run || !server) return undefined;
+  // Perfect Recall's revealed titles: their copies can't be stolen this run (rules text; the engine's run flag)
+  const titles = new Set(run.protectedTitles ?? []);
+  const agendas = server.root.filter(c => type(c) === 'agenda' && !titles.has(cardDef(c).title));
   const rootPoints = agendas.reduce((n, a) => n + (cardDef(a).agenda_points ?? 0), 0);
   if (agendas.length > 0 && stealWins(state, rootPoints) && !certainWin(state, server.id, 1)) {
     // F173 (S2): a winning root set the Runner may not be able to steal: its price on the clock (stealPrice), off the
@@ -325,7 +327,27 @@ export function letInValue(state: GameState): number | undefined {
     if (stealWins(state, rootPoints)) stolen.winner = 'runner';
     return evaluate(next(stolen), 'corp');
   }
-  return evaluate(state, 'corp') - runLoss(state); // runLoss reads the breached server itself (stakeServer, F169)
+  // runLoss reads the breached server itself (stakeServer, F169), with the protected copies out of its pool (shielded)
+  return evaluate(state, 'corp') - runLoss(shielded(state, titles));
+}
+
+/** A non-agenda card (Hedge Fund, an operation) in place of a protected copy, so runLoss's pool keeps its size (part 2 rev 1 M4). */
+const NOT_AN_AGENDA = '30075';
+
+/**
+ * The board runLoss reads for a run with protected titles (Perfect Recall): every copy of a protected agenda, in HQ, R&D,
+ * Archives or a root, swapped for NOT_AN_AGENDA on a clone (pools.ts, runLoss's owner, stays as it is). `state` itself
+ * when no title is protected.
+ */
+function shielded(state: GameState, titles: Set<string>): GameState {
+  if (!titles.size) return state;
+  const board = structuredClone(state);
+  const swap = (cards: CardInstance[]) => {
+    for (const c of cards) if (type(c) === 'agenda' && titles.has(cardDef(c).title)) c.cardCode = NOT_AN_AGENDA;
+  };
+  const corp = board.corp;
+  for (const pile of [corp.hq, corp.rd, corp.archives.faceUp, corp.archives.faceDown, ...Object.values(corp.servers).map(v => v.root)]) swap(pile);
+  return board;
 }
 
 /** leoGain and the board LEO leaves (the bioroid trashed, the run ended), the Runner's turn on or the Corp's next (`next`). */
