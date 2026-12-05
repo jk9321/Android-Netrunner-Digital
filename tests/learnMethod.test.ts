@@ -11,7 +11,7 @@ import { checkRead, keepRead } from '../scripts/learn/keep';
 import { FAMILY_SIGMA, opponentFor, opponentTable } from '../scripts/learn/opponent';
 import { Rng, seedOf, signVector } from '../scripts/learn/rng';
 import { pilotRead, pilotSigns, screenArms, screenRead, signSeed, SWING, symmetricSwings } from '../scripts/learn/screen';
-import { deltaSeed, gainFor, gains, spsaArms, spsaCks, spsaSettings, spsaStart, spsaStep } from '../scripts/learn/spsa';
+import { deltaSeed, gainFor, gains, spsaArms, spsaPerturb, spsaSettings, spsaStart, spsaStep } from '../scripts/learn/spsa';
 import { benjaminiHochberg, twoSidedP } from '../scripts/learn/stats';
 import { planStep, summariseStep } from '../scripts/learn/step';
 import { pairOutcome, parseStepFile, readStepFile, rebuildPair, stepPath, writeStepFile, type StepFile } from '../scripts/learn/stepfile';
@@ -297,7 +297,7 @@ describe('learn SPSA (5b)', () => {
       for (let k = 0; k < 12; k++) {
         const pairs = Array.from({ length: 1800 }, (_, p) => {
           const delta = signVector(deltaSeed(`syn${s}`, k, p), REAL.length);
-          const arms = spsaArms(st, delta, spsaCks(st, space));
+          const arms = spsaArms(st, delta, spsaPerturb(st, space));
           return { delta, ...playPair(rng, clip(space, arms.plus), clip(space, arms.minus)) };
         });
         const out = spsaStep(st, pairs, space);
@@ -320,34 +320,52 @@ describe('learn SPSA (5b)', () => {
     expect(closer / seeds).toBeGreaterThanOrEqual(0.9);
     expect(meanGain).toBeGreaterThan(0.6 * best);
   });
-  it('SPSA perturbs symmetrically: c_kj = min(c_k, distance to the nearer bound); a coordinate on its bound reads no gradient', () => {
+  it('SPSA arms centre at clip(theta, lo + c, hi - c) with the full c_k; a coordinate on its bound reads a gradient and steps back in', () => {
     const es: Entry[] = [
       { id: 'near', placeholder: 2, bounds: [1, 2.2], scale: 'log' }, // x1.1 from its upper bound, c_0 is ln 1.3
       { id: 'atHi', placeholder: 6, bounds: [2, 6], scale: 'log' }, // on its upper bound
       { id: 'free', placeholder: 2, bounds: [0.5, 8], scale: 'log' },
+      { id: 'tight', placeholder: 2, bounds: [1.8, 2.3], scale: 'log' }, // narrower than 2 c_0
     ];
     const space = buildSpace(es);
     const centre = toSearch(space);
-    const st = spsaStart(centre, [0, 1, 2], spsaSettings({ a: 0.5, A: 1, steps: 12 }));
-    const cks = spsaCks(st, space);
-    expect(cks[0]).toBeCloseTo(Math.log(1.1), 12);
-    expect(cks[1]).toBe(0);
-    expect(cks[2]).toBeCloseTo(Math.log(1.3), 12);
-    const arms = spsaArms(st, [1, 1, -1], cks);
-    for (const x of [arms.plus, arms.minus]) expect(clip(space, x)).toEqual(x);
-    expect(arms.plus[1]).toBe(centre[1]);
-    // y = 1 every pair with Delta +1 on all: g_j = 1 / (2 c_kj); the bound coordinate gets 0
-    const out = spsaStep(st, [{ delta: [1, 1, 1], plus: 1, minus: 0 }], space);
-    expect(out.gradient[0]).toBeCloseTo(1 / (2 * Math.log(1.1)), 10);
-    expect(out.gradient[1]).toBe(0);
-    expect(out.gradient[2]).toBeCloseTo(1 / (2 * Math.log(1.3)), 10);
-    expect(out.cks).toEqual(cks);
-    // the step file records the c_kj and rebuilds the arms with them
+    const c0 = Math.log(1.3);
+    const st = spsaStart(centre, [0, 1, 2, 3], spsaSettings({ a: 0.4, A: 1, steps: 12 }));
+    const p = spsaPerturb(st, space);
+    expect(p.cks.slice(0, 3)).toEqual([c0, c0, c0]);
+    expect(p.mids[0]).toBeCloseTo(Math.log(2.2) - c0, 12);
+    expect(p.mids[1]).toBeCloseTo(Math.log(6) - c0, 12);
+    expect(p.mids[2]).toBe(centre[2]);
+    expect(p.mids[3]).toBeCloseTo((Math.log(1.8) + Math.log(2.3)) / 2, 12);
+    expect(p.cks[3]).toBeCloseTo((Math.log(2.3) - Math.log(1.8)) / 2, 12);
+    for (const d of [[1, 1, -1, 1], [-1, -1, 1, -1]]) {
+      const arms = spsaArms(st, d, p);
+      for (const x of [arms.plus, arms.minus]) expect(clip(space, x)).toEqual(x);
+    }
+    // atHi sits on its upper bound with its optimum inside (wins fall with x): it reads a gradient and moves inward
+    const rng = new Rng(9);
+    let state = st;
+    for (let k = 0; k < 4; k++) {
+      const pk = spsaPerturb(state, space);
+      const pairs = Array.from({ length: 2000 }, (_, i) => {
+        const delta = signVector(deltaSeed('atHi', k, i), 4);
+        const arms = spsaArms(state, delta, pk);
+        const win = (x: number[]) => 0.5 - 0.3 * (x[1] - Math.log(4));
+        return { delta, plus: rng.bernoulli(win(arms.plus)), minus: rng.bernoulli(win(arms.minus)) };
+      });
+      const out = spsaStep(state, pairs, space, pk);
+      if (k === 0) expect(out.gradient[1]).toBeLessThan(0);
+      expect(out.perturb).toEqual(pk);
+      state = out.state;
+    }
+    expect(state.theta[1]).toBeLessThan(centre[1] - 0.05);
+    // the step file records m_j and c_kj and rebuilds the arms with them
     const pub = toValues(space, centre);
     const f = planStep({ block: 'b', step: 2, kind: 'spsa', sha: 'd'.repeat(40), side: 'runner', tuned: { entries: es, published: pub }, opponent: { entries: es, published: pub }, theta: centre, settings: { spsa: st }, deals: [{ corp: 'x', runner: 'y', seed: 1 }] });
-    expect(f.settings.spsaCk).toEqual(cks);
-    const d = signVector(deltaSeed('b', 2, 0), 3);
-    expect(rebuildPair(f, 0).plus).toEqual(toValues(space, spsaArms(st, d, cks).plus, f.pairs[0].dither, pub));
+    expect(f.settings.spsaMid).toEqual(p.mids);
+    expect(f.settings.spsaCk).toEqual(p.cks);
+    const d = signVector(deltaSeed('b', 2, 0), 4);
+    expect(rebuildPair(f, 0).plus).toEqual(toValues(space, spsaArms(st, d, p).plus, f.pairs[0].dither, pub));
   });
   it('the cap and the bounds hold back a big gradient', () => {
     const space = syntheticSpace();
@@ -459,7 +477,7 @@ describe('learn step files', () => {
         expect(r).toEqual(rebuildPair(file, i));
         // by hand: theta +/- c_0 Delta on the active coordinates, the pair's dither in both arms
         const delta = signVector(deltaSeed('runner', 4, i), 3);
-        const arms = spsaArms(st, delta, spsaCks(st, buildSpace(mixed)));
+        const arms = spsaArms(st, delta, spsaPerturb(st, buildSpace(mixed)));
         const space = buildSpace(mixed);
         expect(r.plus).toEqual(toValues(space, arms.plus, back.pairs[i].dither, tuned.published));
         expect(r.minus).toEqual(toValues(space, arms.minus, back.pairs[i].dither, tuned.published));

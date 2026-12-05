@@ -9,9 +9,10 @@
  * arm- = theta - c_k Delta_p. The step's gradient is g_j = mean_p((y+ - y-) / (2 c_k Delta_pj)); the tuned side's
  * wins are maximised: theta += a_k g. No coordinate moves more than `cap` (ln 1.5) from the phase's start, and theta
  * stays inside the bounds. `spsaStep(state, results) -> state` is pure, so any step re-runs from its file.
- * The perturbation is symmetric per coordinate (round coordinator, 2026-12-05): c_kj = min(c_k, the distance from theta_j
- * to its nearer bound), so neither arm clips; the gradient divides by each coordinate's own c_kj. A coordinate on a bound
- * (c_kj 0) reads no gradient that step. The step file records the c_kj (settings.spsaCk).
+ * The perturbation is symmetric per coordinate and never clips (round coordinator, 2026-12-05): the arms are centred at
+ * m_j = clip(theta_j, lo_j + c_k, hi_j - c_k) with the full c_k (a range narrower than 2 c_k: its midpoint, with
+ * c_kj = (hi - lo) / 2). The gradient divides by c_kj; the step moves theta itself, then clips. A coordinate on a bound
+ * still reads a gradient and can step back off. The step file records m_j and c_kj (settings.spsaMid, settings.spsaCk).
  */
 import { clip, type Space } from './entries';
 import { seedOf } from './rng';
@@ -83,21 +84,38 @@ export function deltaSeed(block: string, step: number, pair: number): number {
   return seedOf(block, step, pair, 'delta');
 }
 
-/** Each active coordinate's symmetric perturbation at the state's step: min(c_k, distance from theta_j to its nearer bound). */
-export function spsaCks(state: SpsaState, space: Space): number[] {
-  const { ck } = gains(state.settings, state.k);
-  return state.active.map(j => Math.max(0, Math.min(ck, space.coords[j].hi - state.theta[j], state.theta[j] - space.coords[j].lo)));
+/** Each active coordinate's arm centre m_j and perturbation c_kj at the state's step (see the header). */
+export interface SpsaPerturb {
+  mids: number[];
+  cks: number[];
 }
 
-/** Both arms of a pair (full search-space points): theta +/- c_kj Delta_j on the active coordinates (`cks` from spsaCks). */
-export function spsaArms(state: SpsaState, delta: readonly number[], cks: readonly number[]): { plus: number[]; minus: number[] } {
+export function spsaPerturb(state: SpsaState, space: Space): SpsaPerturb {
+  const { ck } = gains(state.settings, state.k);
+  const mids: number[] = [];
+  const cks: number[] = [];
+  for (const j of state.active) {
+    const { lo, hi } = space.coords[j];
+    if (hi - lo < 2 * ck) {
+      mids.push((lo + hi) / 2);
+      cks.push((hi - lo) / 2);
+    } else {
+      mids.push(Math.min(hi - ck, Math.max(lo + ck, state.theta[j])));
+      cks.push(ck);
+    }
+  }
+  return { mids, cks };
+}
+
+/** Both arms of a pair (full search-space points): m_j +/- c_kj Delta_j on the active coordinates, theta elsewhere. */
+export function spsaArms(state: SpsaState, delta: readonly number[], perturb: SpsaPerturb): { plus: number[]; minus: number[] } {
   if (delta.length !== state.active.length) throw new Error(`spsaArms: ${delta.length} deltas for ${state.active.length} active`);
-  if (cks.length !== state.active.length) throw new Error('spsaArms: cks length');
+  if (perturb.cks.length !== state.active.length || perturb.mids.length !== state.active.length) throw new Error('spsaArms: perturbation length');
   const plus = [...state.theta];
   const minus = [...state.theta];
   state.active.forEach((j, i) => {
-    plus[j] += cks[i] * delta[i];
-    minus[j] -= cks[i] * delta[i];
+    plus[j] = perturb.mids[i] + perturb.cks[i] * delta[i];
+    minus[j] = perturb.mids[i] - perturb.cks[i] * delta[i];
   });
   return { plus, minus };
 }
@@ -110,12 +128,13 @@ export interface SpsaStepOut {
   ck: number;
   /** Active coordinates the cap or the bounds held back this step. */
   held: number[];
-  /** Each active coordinate's perturbation this step (c_kj). */
-  cks: number[];
+  /** Each active coordinate's arm centre and perturbation this step. */
+  perturb: SpsaPerturb;
 }
 
-/** One SPSA step from the step's pairs (dropped pairs left out by the caller); `cks` as recorded (default spsaCks). */
-export function spsaStep(state: SpsaState, pairs: readonly SpsaPair[], space: Space, cks = spsaCks(state, space)): SpsaStepOut {
+/** One SPSA step from the step's pairs (dropped pairs left out by the caller); `perturb` as recorded (default spsaPerturb). */
+export function spsaStep(state: SpsaState, pairs: readonly SpsaPair[], space: Space, perturb = spsaPerturb(state, space)): SpsaStepOut {
+  const cks = perturb.cks;
   if (pairs.length === 0) throw new Error('spsaStep: no pairs');
   if (space.coords.length !== state.theta.length) throw new Error('spsaStep: space and theta differ in length');
   const { ak, ck } = gains(state.settings, state.k);
@@ -134,5 +153,5 @@ export function spsaStep(state: SpsaState, pairs: readonly SpsaPair[], space: Sp
   });
   const theta = clip(space, want);
   const held = state.active.filter((j, i) => Math.abs(theta[j] - (state.theta[j] + ak * g[i])) > 1e-12);
-  return { state: { ...state, k: state.k + 1, theta }, gradient: g, ak, ck, held, cks: [...cks] };
+  return { state: { ...state, k: state.k + 1, theta }, gradient: g, ak, ck, held, perturb: { mids: [...perturb.mids], cks: [...perturb.cks] } };
 }
