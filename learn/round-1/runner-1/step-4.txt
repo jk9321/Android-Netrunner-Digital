@@ -1,0 +1,4 @@
+Learn runner-1 step 4 (spsa) at 4679dddf07d937cad71ce9bb0f5aaa84c88cafdd, side runner
+pairs 1800, read 1798, dropped 2; capped games plus 9, minus 13, both 2; mean game 73.4 s
+spsa: a_k 2.3024, c_k 0.1677, held group:POINT_STEPS group:ice; gradient -0.056 0.046 0.066 -0.033 0.050
+next: step 5 (spsa)
