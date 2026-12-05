@@ -62,7 +62,7 @@ describe('F204: the engine export is the turn start formula', () => {
     expect(turnStartClicks(s, 'corp')).toEqual({ allotted: 3, bonus: 1 });
     expect(nextClicks(s)).toBe(4); // as before the owner: maxClicks + bonusClicksNextTurn
     expect(allottedClicks(s, 'corp')).toBe(3); // a reader over several turns leaves the one-turn bonus out
-    const corpTurn = passTurn(passTurn(s));
+    const corpTurn = passTurn(passTurn(structuredClone(s)));
     expect(corpTurn.corp.clicks).toBe(4);
   });
 });

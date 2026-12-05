@@ -2,6 +2,7 @@ import { CardInstance, GameState, SideCode } from '../core';
 import { counters } from '../core/engine/cardEffects';
 import { turnStartClicks } from '../core/engine/actions/turn';
 import { CARDS, clickMoneyOf, turnIncomeOf } from './cards';
+import { memo } from './valueModel';
 
 /**
  * The money a side has on its next turn (R-14h): the Runner's (TurnFrom, nextTurn, hosted, counterCredits,
@@ -38,14 +39,8 @@ export function nextTurnClicks(s: GameState, side: SideCode): number {
 /** F204: a side's clicks on each of its turns, the one-turn bonus left out (turnStartClicks' `allotted`): for a reader over several turns. */
 export const allottedClicks = (s: GameState, side: SideCode): number => Math.max(0, startClicks(s, side).allotted);
 
-// turnStartClicks walks the active cards; asked on every board the walk and the ice worths price, so once per board and
-// side (a board is not changed once the AI reads it, as valueModel's memo assumes)
-const startCache = new WeakMap<GameState, Partial<Record<SideCode, { allotted: number; bonus: number }>>>();
-function startClicks(s: GameState, side: SideCode): { allotted: number; bonus: number } {
-  let byside = startCache.get(s);
-  if (!byside) startCache.set(s, (byside = {}));
-  return (byside[side] ??= turnStartClicks(s, side));
-}
+// turnStartClicks walks the active cards; asked on every board the walk and the ice worths price, so once per board and side (memo)
+const startClicks = (s: GameState, side: SideCode): { allotted: number; bonus: number } => memo(s, `turnStartClicks:${side}`, () => turnStartClicks(s, side));
 
 export const hosted = (c: CardInstance) => counters(c, 'credit');
 
