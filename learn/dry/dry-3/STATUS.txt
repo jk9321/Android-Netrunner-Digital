@@ -1,1 +1,1 @@
-2026-12-05T22:43:37Z run 47572427300 step 2 (spsa): FAILED (slot success, plan success, shard failure, summary skipped); RETRY 1 of 1 - the same step re-dispatched from its file
+2026-12-05T22:56:44Z run 47578544227 step 2 (spsa): FAILED (slot success, plan success, shard failure, summary skipped); failed again after 1 retry, chain stopped. Re-run from the file: dispatch ai-learn.yml with the same block, step 2, kind spsa, ref e2cb2c00f8de99d975a89418408ab61de000f9ce, settings scripts/learn/settings/dry.json
