@@ -12,6 +12,7 @@ import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { buildSpace, toSearch } from './entries';
 import { Rng, seedOf } from './rng';
+import { vectorOf } from '../../src/ai/params';
 import { learnEntries, otherSide, wholeTable, type Side } from './registry';
 import { planStep, type StepSummary } from './step';
 import { gainFor, spsaSettings, spsaStart, SPSA_DEFAULTS, type SpsaState } from './spsa';
@@ -35,7 +36,13 @@ export interface LearnSettings {
   /** Training steps (pilot, screen, SPSA, check) run with every L-48 debt off (RULE-NUMBERS-SWITCHES). */
   trainingDebtsOff: boolean;
   /** then: 'screen' starts the screen on its own when the pilot passes (signal, no crash, capped games within maxCappedShare); 'stop' always stops. */
-  pilot: { vectors: number; deals: number; swing?: number; then?: 'screen' | 'stop'; maxCappedShare?: number };
+  /** Absent: the block has no pilot (it starts at the screen, dispatched by hand). */
+  pilot?: { vectors: number; deals: number; swing?: number; then?: 'screen' | 'stop'; maxCappedShare?: number };
+  /**
+   * Ids held out of the tuned side's vector: they stay at the tuned side's published value in every arm (e.g. the Corp
+   * block's copies of Runner quantities where R-D's copy wins). Each must be in the tuned side's vector.
+   */
+  fixed?: string[];
   screen: { pairs: number; fdr: number; swing?: number; /** dry runs only: carry the top N on to SPSA when fewer pass */ dryTopN?: number };
   /**
    * a and A: given, or null to set them from the screen (A = 10% of the steps, at least 1; a so that a coordinate with the
@@ -64,7 +71,10 @@ export function parseSettings(json: unknown): LearnSettings {
   need(Array.isArray(s.heldOut?.corp) && Array.isArray(s.heldOut?.runner), 'heldOut.corp and heldOut.runner');
   need(s.gameCapSeconds >= 0 && s.maxGamesPerProcess >= 1, 'gameCapSeconds and maxGamesPerProcess');
   need(typeof s.trainingDebtsOff === 'boolean', 'trainingDebtsOff');
-  need(s.pilot?.vectors >= 2 && s.pilot?.deals >= 2, 'pilot.vectors and pilot.deals');
+  need(s.pilot === undefined || (s.pilot.vectors >= 2 && s.pilot.deals >= 2), 'pilot.vectors and pilot.deals (or no pilot)');
+  need(s.fixed === undefined || (Array.isArray(s.fixed) && s.fixed.every(id => typeof id === 'string')), 'fixed must be a list of ids');
+  const vector = new Set<string>(vectorOf(s.side));
+  for (const id of s.fixed ?? []) need(vector.has(id), `fixed id ${id} is not in the ${s.side} vector`);
   need(s.screen?.pairs >= 1 && s.screen?.fdr > 0, 'screen.pairs and screen.fdr');
   need(s.spsa?.pairs >= 1 && s.spsa?.steps >= 1, 'spsa.pairs and spsa.steps');
   need(s.check?.pairs >= 2, 'check.pairs');
@@ -140,7 +150,7 @@ export function blockFrame(settings: LearnSettings) {
   const side = settings.side;
   const opp = otherSide(side);
   const published = { [side]: wholeTable(settings.published?.[side]), [opp]: wholeTable(settings.published?.[opp]) } as Record<Side, Record<string, number>>;
-  const tuned = { entries: learnEntries(side, published[side]), published: published[side] };
+  const tuned = { entries: learnEntries(side, published[side], settings.fixed), published: published[side] };
   const opponent = { entries: learnEntries(opp, published[opp]), published: published[opp] };
   const centre = toSearch(buildSpace(tuned.entries), published[side]);
   return { side, tuned, opponent, centre };
@@ -153,6 +163,7 @@ export function planFirst(settings: LearnSettings, block: string, step: number, 
   const f = blockFrame(settings);
   const base = { block, step, kind, sha, side: f.side, tuned: f.tuned, opponent: f.opponent, theta: f.centre };
   if (kind === 'pilot') {
+    if (!settings.pilot) throw new Error('planFirst: these settings have no pilot (start the block at the screen)');
     const n = settings.pilot.vectors * settings.pilot.deals;
     return planStep({ ...base, settings: { ...common(settings, settings.trainingDebtsOff), swing: settings.pilot.swing }, deals: trainingDeals(settings, block, step, n), vectors: settings.pilot.vectors });
   }
@@ -190,16 +201,17 @@ export function planNext(settings: LearnSettings, prev: StepFile, summary: StepS
   switch (prev.kind) {
     case 'pilot': {
       const p = summary.pilot!;
+      const pilot = settings.pilot ?? { vectors: 0, deals: 0 };
       const crashed = prev.pairs.filter(x => x.plus.crashed || x.minus.crashed).length;
       const games = 2 * prev.pairs.length;
       const cappedShare = (summary.capped.plus + summary.capped.minus) / games;
-      const maxCapped = settings.pilot.maxCappedShare ?? 0.02;
+      const maxCapped = pilot.maxCappedShare ?? 0.02;
       const why: string[] = [];
       if (crashed) why.push(`${crashed} pairs crashed`);
       if (cappedShare > maxCapped) why.push(`${(100 * cappedShare).toFixed(1)}% of games capped (bar ${100 * maxCapped}%)`);
       if (!(p.excess - 2 * p.excessSe > 0)) why.push(`no signal at 2 SE (excess ${p.excess.toFixed(1)} +/- ${p.excessSe.toFixed(1)} points^2)`);
       if (why.length) return { stop: `pilot fails its bar: ${why.join('; ')} (spec part 4: tell Jeff)` };
-      if ((settings.pilot.then ?? 'screen') === 'stop') return { stop: 'pilot passes; pilot.then is stop: start the screen by hand' };
+      if ((pilot.then ?? 'screen') === 'stop') return { stop: 'pilot passes; pilot.then is stop: start the screen by hand' };
       return { plan: planFirst(settings, prev.block, step, 'screen', prev.sha) };
     }
     case 'screen': {
