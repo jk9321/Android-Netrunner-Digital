@@ -15,7 +15,7 @@ import { installCorpForTest, installIceForTest, installProgramForTest, newGame, 
 
 const PALISADE = '30072', AGENDA = '30044', MATRYOSHKA = '33094', CAPACITOR = '34116';
 const HUSH = '33071', FUNHOUSE = '30054', NANUQ = '33088', BRAN = '30039', TREMOLO = '33080';
-const WAKE = '33078', RAINDROPS = '33068';
+const WAKE = '33078', RAINDROPS = '33068', LOBISOMEM = '34090';
 const VIAL = '33077', TSAREVNA = '33117', CARMEN = '30015', BOTULUS = '30004', HAFRUN = '33108', ANVIL = '33124', MAYFLY = '30032';
 
 const blankRig = (s: GameState) => { s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] }; s.runner.memoryUnitsUsed = 0; };
@@ -69,6 +69,29 @@ describe('R-261a item 1: Matryoshka', () => {
     const { s: after, log } = turn(s);
     expect(log.join('\n')).toMatch(/turned a hosted Matryoshka facedown to break 1 subroutine/);
     expect(after.runner.score).toBeGreaterThan(0);
+  });
+
+  // R-D 20:27Z: the translator answers the "targets" step keyed on the step, not the card (Lobisomem's, beta 7da9c72f).
+  // In the encounter (the Runner AI does not start this run on beta either: a valuation choice, not this item's). A guard,
+  // not a pin: beta's prompt fitting already answers it; it must still after R-261a's step answer (breakCount)
+  it('Lobisomem in the encounter: breaks only the End the run on Capacitor with 2 credits (the same targets step)', () => {
+    const s = newGame(3); blankRig(s); s.runner.credits = 2;
+    installIceForTest(s, CAPACITOR, 'remote1', true); installCorpForTest(s, AGENDA, 'remote1');
+    const id = installProgramForTest(s, LOBISOMEM);
+    const l = s.runner.rig.programs.find(c => c.instanceId === id)!;
+    l.tokens = { ...l.tokens, power: 1 };
+    let enc = runIntoFirstIce(s, 'remote1');
+    expect(enc.activeRun?.encounter).toBeTruthy();
+    const runner = createAgent('runner'), corp = createAgent('corp');
+    for (let i = 0; i < 20 && enc.activeRun?.encounter; i++) {
+      const p = activePrompt(enc);
+      const side = p ? p.side : (enc.priority?.holder ?? enc.activePlayer);
+      enc = executeAction(enc, (side === 'corp' ? corp : runner).chooseAction(structuredClone(enc)));
+    }
+    const log = enc.log.map(x => (x as { message?: string }).message ?? '').join('\n');
+    expect(log).toMatch(/to break 1 subroutine\(s\) with Lobisomem/);
+    expect(log).not.toMatch(/ended the run|run ends|Run ended/i);
+    expect(enc.activeRun, log).toBeTruthy();
   });
 
   it('gets through as many ice as it has hosted copies: 2 copies pass 2 Capacitors, not 3', () => {
