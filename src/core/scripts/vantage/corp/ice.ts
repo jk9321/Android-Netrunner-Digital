@@ -212,7 +212,7 @@ const seekerFlow = prompts({
   arrange: cards<ArrangeData>((ctx, a, data) => seekerFlow.arrangeNext(ctx, 'arrange', data, a.ids[0])),
 });
 
-export const knowledgeSeeker: CardScript = {
+const knowledgeSeeker: CardScript = {
   ice: {
     onEncounterEnds: ({ state, card }) => {
       if (counters(card, 'virus') < 3 || !card.isRezzed) return;

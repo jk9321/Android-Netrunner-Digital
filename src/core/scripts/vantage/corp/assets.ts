@@ -19,7 +19,7 @@ import { choice, choiceQuestion, prompts } from '../../steps';
 import { isSelf, keywords, type } from './helpers';
 
 // Synchrocyclotron (Facility): The first double operation you play each turn costs click less to play.
-export const synchrocyclotron: CardScript = {
+const synchrocyclotron: CardScript = {
   modifiers: {
     playClickDiscount: (state, _self, playing) =>
       type(playing) === 'operation' && /\bdouble\b/i.test(keywords(playing)) && turnFlag(state, TurnFlag.doublesPlayed) === 0 ? 1 : 0,
@@ -52,7 +52,7 @@ export const magistrate: CardScript = {
 // Nihilo Agent (Enforcer - Liability): When you rez this asset, load 3 power counters onto it.
 // When it is empty, trash it. When your turn begins, remove 1 tag and 1 bad publicity. When
 // your discard phase ends, give the Runner 1 tag, take 1 bad publicity, and remove 1 hosted power counter.
-export const nihiloAgent: CardScript = {
+const nihiloAgent: CardScript = {
   triggers: {
     rezzed: (ctx, e) => isSelf(ctx, e.card) && addCounters(ctx.card, 'power', 3),
     turn_begins: ({ state }, e) => {

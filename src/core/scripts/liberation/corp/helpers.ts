@@ -89,7 +89,7 @@ export function returnInstalledToHQ(state: GameState, card: CardInstance): boole
 }
 
 /** Nuvem SA: "The first time you trash a card from R&D during each of your turns, gain 2 credits." */
-export function corpTrashedFromRD(state: GameState): void {
+function corpTrashedFromRD(state: GameState): void {
   if (state.corp.identity.cardCode !== NUVEM || state.activePlayer !== 'corp') return;
   if (!useOncePerTurn(state, `nuvem:${state.corp.identity.instanceId}`)) return;
   gainFromCard(state, 'corp', 2, state.corp.identity);

@@ -25,7 +25,7 @@ export const byTitle = new Map(ALL_CARDS.map(c => [c.title, c]));
 /** Elevation cards whose abilities aren't in the engine yet (every System Gateway card is). */
 export const unscripted = (c: CardDefinition) => c.pack_code !== 'sg' && !!c.text && !getCardScript(c.code);
 
-export const typeRank = (c: CardDefinition) => TYPE_ORDER[c.side_code].indexOf(c.type_code);
+const typeRank = (c: CardDefinition) => TYPE_ORDER[c.side_code].indexOf(c.type_code);
 
 /** A faceup stand-in for a card in the pool, for the popout and the inspect window. */
 export const asInstance = (code: string): CardInstance => ({
@@ -72,7 +72,7 @@ export function exportDeckText(deck: DeckList): string {
   return `${lines.join('\n')}\n`;
 }
 
-export interface DeckComposition {
+interface DeckComposition {
   costCurve: { label: string; count: number }[];
   corpIce?: { barrier: number; codeGate: number; sentry: number; other: number; total: number };
   runnerRig?: { fracter: number; decoder: number; killer: number; ai: number; totalMu: number };

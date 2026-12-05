@@ -3,7 +3,7 @@ import { AUTO_FIT_EVENT, isAutoFitOn } from './cardSize';
 import { animationsEnabled } from './animations';
 
 /** Auto fit never shrinks cards below this share of their normal width, or below MIN_PX. */
-export const AUTO_FIT_FLOOR = 0.5;
+const AUTO_FIT_FLOOR = 0.5;
 const MIN_PX = 44;
 
 /** The smallest card width auto fit may pick for a given normal width. */

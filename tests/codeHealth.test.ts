@@ -278,8 +278,8 @@ describe('AI code health (audit guards)', () => {
     // The guard bites: a code read of a missing switch, and of a missing debt, but not a patch's text
     expect(reads('x.ts', 'plan().tagFirst; plan().corpDebts.tagFrist; plan().corpDebts.tagFirst; const t = `plan().pettyCashFirst`;')).toEqual(['x.ts:1 plan().tagFirst', 'x.ts:1 plan().corpDebts.tagFrist']);
     const dir = new URL('../scripts/', import.meta.url);
-    // Live scripts only (scripts/archive/ is kept as it was, not maintained), and only a file that says `plan()` is parsed (F185)
-    const files = (readdirSync(dir, { recursive: true }) as string[]).map(f => f.replace(/\\/g, '/')).filter(f => /\.(ts|mts|js|mjs|cjs)$/.test(f) && !f.startsWith('archive/'));
+    // Only a file that says `plan()` is parsed (F185)
+    const files = (readdirSync(dir, { recursive: true }) as string[]).map(f => f.replace(/\\/g, '/')).filter(f => /\.(ts|mts|js|mjs|cjs)$/.test(f));
     expect(files.flatMap(f => {
       const text = readFileSync(new URL(f, dir), 'utf8');
       return /\bplan\s*\(\s*\)/.test(text) ? reads(f, text) : [];

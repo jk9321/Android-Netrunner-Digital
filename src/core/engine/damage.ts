@@ -9,7 +9,7 @@ import { bumpTurnFlag, TurnFlag } from './cardEffects';
 import { fireTrigger } from './triggers';
 import { interruptPrompt } from './prompts';
 
-export type DamageType = 'net' | 'meat' | 'core';
+type DamageType = 'net' | 'meat' | 'core';
 
 /** The step and data of the question a damage-preventing card (AirbladeX) is asked as damage is dealt; its script answers it. */
 export const PREVENT_DAMAGE_STEP = 'prevent_damage';
@@ -22,7 +22,7 @@ export function registerDamageFollowUp(id: string, fn: DamageFollowUp): void {
   FOLLOW_UPS[id] = fn;
 }
 
-export interface DamageOptions {
+interface DamageOptions {
   /** A registered follow-up that needs the trashed cards (it runs even if the damage waits on a prevention prompt). */
   then?: string;
   /** The Runner already chose whether to prevent it. */

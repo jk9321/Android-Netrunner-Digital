@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
  * - tablet: medium screens (768px–1023px, e.g. iPad portrait)
  * - desktop: wide screens (1024px+, e.g. laptop/monitor/iPad landscape)
  */
-export type ViewportMode = 'mobile-portrait' | 'mobile-landscape' | 'tablet' | 'desktop';
+type ViewportMode = 'mobile-portrait' | 'mobile-landscape' | 'tablet' | 'desktop';
 
 const MOBILE_WIDTH_MQ = '(max-width: 767px)';
 const MOBILE_LANDSCAPE_MQ = '(max-height: 500px) and (max-width: 1023px) and (orientation: landscape)';

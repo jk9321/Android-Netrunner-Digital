@@ -36,7 +36,7 @@ const caveatFlow = prompts({
   }),
 });
 
-export const caveatEmptor: CardScript = {
+const caveatEmptor: CardScript = {
   onPlay: ctx =>
     caveatFlow.choice(ctx, 'mode', choiceQuestion('corp', 'Caveat Emptor: choose one.', [
       { id: 'six', label: 'Gain 6 [credit]; the Runner gets -1 [click] next turn' },
@@ -87,7 +87,7 @@ const retirementFlow = prompts({
   server: choice<InstallData>((ctx, a, _d, source) => void installCorpChoice(ctx.state, source, a.raw)),
 });
 
-export const retirementPlan: CardScript = {
+const retirementPlan: CardScript = {
   extraClicks: 1,
   canPlay: ({ state }) => (retirementTargets(state).length > 0 ? null : 'No agenda, asset or ice in Archives to install'),
   onPlay: ctx => retirementFlow.cards(ctx, 'pick', cardsQuestion('corp', 'Retirement Plan: install 1 agenda, asset or piece of ice from Archives.', ids(retirementTargets(ctx.state)), 1, 1)),
@@ -190,7 +190,7 @@ const floodFlow = prompts({
   }),
 });
 
-export const floodTheMarket: CardScript = {
+const floodTheMarket: CardScript = {
   extraClicks: 1,
   canPlay: ({ state }) => (advanceableInstalled(state).length > 0 ? null : 'No installed card you can advance'),
   liveValue: state => `${floodCount(state)} advancement counter(s) now`,
@@ -278,7 +278,7 @@ const reanimationFlow = prompts({
   }),
 });
 
-export const reanimationProtocol: CardScript = {
+const reanimationProtocol: CardScript = {
   canPlay: ({ state }) => (archivesCards(state).some(c => type(c) === 'ice') ? null : 'No ice in Archives'),
   onPlay: ctx => {
     const targets = reanimationTargets(ctx.state);
@@ -288,7 +288,7 @@ export const reanimationProtocol: CardScript = {
 };
 
 // Vulture Fund (Transaction - Liability): Gain 14 credits and take 1 bad publicity.
-export const vultureFund: CardScript = {
+const vultureFund: CardScript = {
   onPlay: ({ state, card }) => {
     gainFromCard(state, 'corp', 14, card);
     addLog(state, 'corp', 'Corp gained 14 [credit] (Vulture Fund).');

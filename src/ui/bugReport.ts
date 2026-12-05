@@ -12,7 +12,7 @@ import { GameConfig, SavedTable, loadSavedGame } from './savedGame';
 
 export const MAX_DESCRIPTION = 1000;
 export const MIN_DESCRIPTION = 10;
-export const BUG_REPORT_URL = '/api/bug-report';
+const BUG_REPORT_URL = '/api/bug-report';
 
 export type ReportScreen = 'game' | 'deck picker' | 'deck builder' | 'decklist' | 'crash screen';
 
@@ -22,7 +22,7 @@ export interface GameForReport {
   table?: SavedTable;
 }
 
-export interface ReportPayload {
+interface ReportPayload {
   description: string;
   screen: ReportScreen;
   version: string;
@@ -92,7 +92,7 @@ export function savedTableFor(seed: number): SavedTable | undefined {
   return saved && saved.config.seed === seed ? saved.table : undefined;
 }
 
-export const appVersion = (): string => (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev');
+const appVersion = (): string => (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev');
 
 const formatName = (deck: DeckList) => deck.format ?? 'casual';
 

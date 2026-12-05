@@ -28,7 +28,7 @@ export type StatCalloutTone =
   | 'draw'
   | 'score';
 
-export interface StatCallout {
+interface StatCallout {
   id: number;
   slot: StatCalloutSlot;
   label: string;
@@ -36,15 +36,15 @@ export interface StatCallout {
   side: SideCode;
 }
 
-export interface SubroutineToast {
+interface SubroutineToast {
   id: number;
   iceTitle: string;
   subs: string[];
 }
 
-export type LastActedLabel = 'Installed' | 'Advanced' | 'Rezzed' | 'Activated';
+type LastActedLabel = 'Installed' | 'Advanced' | 'Rezzed' | 'Activated';
 
-export interface LastActedEntry {
+interface LastActedEntry {
   cardId: string;
   side: SideCode;
   label: LastActedLabel;
@@ -53,26 +53,26 @@ export interface LastActedEntry {
   expiresAt: number;
 }
 
-export interface RunRedirectEvent {
+interface RunRedirectEvent {
   id: number;
   fromServer: string;
   toServer: string;
   toLabel: string;
 }
 
-export interface RunInitiatedEvent {
+interface RunInitiatedEvent {
   id: number;
   serverId: string;
 }
 
-export interface RunEndedEvent {
+interface RunEndedEvent {
   id: number;
   serverId: string;
   kind: 'jack_out' | 'etr';
 }
 
 /** Persistent run-conduit state supporting both direct runs and spliced backdoor redirects. */
-export interface RunConduitState {
+interface RunConduitState {
   activeServer: string;
   entryServer: string;
   backdoorFrom: string | null;
@@ -81,7 +81,7 @@ export interface RunConduitState {
   ending: RunEndedEvent | null;
 }
 
-export interface BrokenSubsEvent {
+interface BrokenSubsEvent {
   seq: number;
   iceId: string;
   indices: number[];
@@ -114,7 +114,7 @@ export type CardFlightAnchor =
   | `card:${string}`
   | `hand-card:${string}`;
 
-export type CardFlightKind = 'draw' | 'install' | 'trash' | 'play' | 'score' | 'return';
+type CardFlightKind = 'draw' | 'install' | 'trash' | 'play' | 'score' | 'return';
 
 export interface CardFlightEvent {
   id: number;
@@ -140,7 +140,7 @@ export interface CardFlightEvent {
   delayMs?: number;
 }
 
-export type DamageFxMode = 'backfeed' | 'packets';
+type DamageFxMode = 'backfeed' | 'packets';
 
 export interface DamageBoltEvent {
   id: number;
@@ -153,7 +153,7 @@ export interface DamageBoltEvent {
   amount: number;
 }
 
-export interface CreditStreamEvent {
+interface CreditStreamEvent {
   id: number;
   side: SideCode;
   from: CardFlightAnchor;
@@ -170,7 +170,7 @@ export interface TagBeamEvent {
   amount: number;
 }
 
-export interface TagPillFx {
+interface TagPillFx {
   id: number;
   kind: 'lock' | 'clear';
 }
@@ -184,27 +184,27 @@ export interface TokenHopEvent {
   fallbackTo?: CardFlightAnchor;
 }
 
-export interface VirusPurgeEvent {
+interface VirusPurgeEvent {
   id: number;
 }
 
-export interface MulliganFxEvent {
+interface MulliganFxEvent {
   id: number;
   side: SideCode;
   newHandCardIds: string[];
 }
 
-export interface RemoteCollapseEvent {
+interface RemoteCollapseEvent {
   id: number;
   serverId: string;
 }
 
-export interface DeckShuffleEvent {
+interface DeckShuffleEvent {
   id: number;
   side: SideCode;
 }
 
-export interface DetectedTableFx {
+interface DetectedTableFx {
   callouts: Omit<StatCallout, 'id'>[];
   subroutineToast: Omit<SubroutineToast, 'id'> | null;
   lastActed: { cardId: string; side: SideCode; label: LastActedLabel }[];
@@ -227,33 +227,33 @@ export interface DetectedTableFx {
 }
 
 // Phase 3C/3D: Tuned 1.0x balanced pacing for clear tabletop readability
-export const STAT_CALLOUT_MS = 1600;
-export const SCORE_CALLOUT_MS = 1850;
+const STAT_CALLOUT_MS = 1600;
+const SCORE_CALLOUT_MS = 1850;
 export const LAST_ACTED_MS = 1650;
-export const SUBROUTINE_TOAST_MS = 2300;
-export const RUN_REDIRECT_MS = 1800;
-export const RUN_INITIATED_MS = 650;
-export const RUN_ENDED_MS = 460;
-export const CONDUIT_PLUG_DELAY_MS = 220;
-export const BREAKER_BOOST_MS = 520;
-export const ICE_BROKEN_MS = 480;
-export const DAMAGE_BOLT_MS = 960;
+const SUBROUTINE_TOAST_MS = 2300;
+const RUN_REDIRECT_MS = 1800;
+const RUN_INITIATED_MS = 650;
+const RUN_ENDED_MS = 460;
+const CONDUIT_PLUG_DELAY_MS = 220;
+const BREAKER_BOOST_MS = 520;
+const ICE_BROKEN_MS = 480;
+const DAMAGE_BOLT_MS = 960;
 export const DAMAGE_PACKET_STAGGER_MS = 175;
-export const CREDIT_STREAM_MS = 920;
-export const CREDIT_PULSE_MS = 540;
-export const TAG_BEAM_MS = 920;
-export const TAG_PILL_LOCK_MS = 920;
-export const TAG_PILL_CLEAR_MS = 500;
-export const TOKEN_HOP_MS = 640;
-export const BADPUB_RING_MS = 840;
-export const CLICK_HALO_MS = 700;
-export const VIRUS_PURGE_MS = 680;
-export const MULLIGAN_FX_MS = 1520;
-export const REMOTE_COLLAPSE_MS = 480;
-export const DECK_SHUFFLE_MS = 520;
-export const SCORE_DOCK_DELAY_MS = 860;
-export const STAGED_TRASH_MS = 1380;
-export const CARD_FLIGHT_MS: Record<CardFlightKind, number> = {
+const CREDIT_STREAM_MS = 920;
+const CREDIT_PULSE_MS = 540;
+const TAG_BEAM_MS = 920;
+const TAG_PILL_LOCK_MS = 920;
+const TAG_PILL_CLEAR_MS = 500;
+const TOKEN_HOP_MS = 640;
+const BADPUB_RING_MS = 840;
+const CLICK_HALO_MS = 700;
+const VIRUS_PURGE_MS = 680;
+const MULLIGAN_FX_MS = 1520;
+const REMOTE_COLLAPSE_MS = 480;
+const DECK_SHUFFLE_MS = 520;
+const SCORE_DOCK_DELAY_MS = 860;
+const STAGED_TRASH_MS = 1380;
+const CARD_FLIGHT_MS: Record<CardFlightKind, number> = {
   draw: 460,
   install: 460,
   trash: 520,
@@ -1354,272 +1354,211 @@ export function detectTableFx(
 }
 
 // ---------------------------------------------------------------------------
-// Lightweight per-channel external store (useSyncExternalStore)
+// FX stores read with useSyncExternalStore. Three shapes cover every channel:
+// a slot (one value at a time), a keyed store (one value per card, side or
+// stat), and a list (several at once, newest kept). Each shown value expires
+// after its time unless something newer replaced it first.
 // ---------------------------------------------------------------------------
+
+type Timer = ReturnType<typeof setTimeout>;
+type Listener = () => void;
+
+/** One value at a time (a run arrow, the tag pill); `empty` while nothing shows. */
+function fxSlot<T>(empty: T) {
+  let value = empty;
+  let timer: Timer | null = null;
+  const listeners = new Set<Listener>();
+  const notify = () => {
+    for (const fn of listeners) fn();
+  };
+  const stopTimer = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+  };
+  return {
+    get: () => value,
+    subscribe: (cb: Listener) => {
+      listeners.add(cb);
+      return () => {
+        listeners.delete(cb);
+      };
+    },
+    /** Shows `v` with no expiry (and drops a pending one). */
+    set(v: T) {
+      stopTimer();
+      value = v;
+      notify();
+    },
+    /** Shows `v`, then clears it after `ms` unless a newer value replaced it. */
+    show(v: T, ms: number) {
+      stopTimer();
+      value = v;
+      timer = setTimeout(() => {
+        timer = null;
+        if (value === v) {
+          value = empty;
+          notify();
+        }
+      }, ms);
+      notify();
+    },
+    clear() {
+      stopTimer();
+      if (value !== empty) {
+        value = empty;
+        notify();
+      }
+    },
+  };
+}
+
+/** One value per key (a card, a side, a stat slot), each with its own expiry and listeners. */
+function fxKeyed<K extends string, V>() {
+  const values = new Map<K, V>();
+  const timers = new Map<K, Timer>();
+  const listeners = new Map<K, Set<Listener>>();
+  const notify = (key: K) => {
+    const set = listeners.get(key);
+    if (set) for (const fn of set) fn();
+  };
+  return {
+    get: (key: K) => values.get(key),
+    subscribe(key: K, cb: Listener) {
+      let set = listeners.get(key);
+      if (!set) {
+        set = new Set();
+        listeners.set(key, set);
+      }
+      set.add(cb);
+      return () => {
+        set!.delete(cb);
+        if (set!.size === 0) listeners.delete(key);
+      };
+    },
+    /** Shows `v` under `key`, then clears it after `ms` unless a newer value replaced it. */
+    show(key: K, v: V, ms: number) {
+      values.set(key, v);
+      const old = timers.get(key);
+      if (old) clearTimeout(old);
+      timers.set(
+        key,
+        setTimeout(() => {
+          if (values.get(key) === v) {
+            values.delete(key);
+            timers.delete(key);
+            notify(key);
+          }
+        }, ms),
+      );
+      notify(key);
+    },
+    clear() {
+      const dirty = Array.from(values.keys());
+      for (const t of timers.values()) clearTimeout(t);
+      timers.clear();
+      values.clear();
+      for (const key of dirty) notify(key);
+    },
+  };
+}
+
+/** Several at once (card flights, credit streams); keeps the newest `cap`, each cleared after its own time. */
+function fxList<T extends { id: number }>(cap: number) {
+  let items: readonly T[] = [];
+  const timers = new Map<number, Timer>();
+  const listeners = new Set<Listener>();
+  const notify = () => {
+    for (const fn of listeners) fn();
+  };
+  return {
+    get: () => items,
+    subscribe: (cb: Listener) => {
+      listeners.add(cb);
+      return () => {
+        listeners.delete(cb);
+      };
+    },
+    add(added: readonly T[], ms: (item: T) => number) {
+      for (const item of added) {
+        timers.set(
+          item.id,
+          setTimeout(() => {
+            timers.delete(item.id);
+            items = items.filter(x => x.id !== item.id);
+            notify();
+          }, ms(item)),
+        );
+      }
+      items = [...items, ...added].slice(-cap);
+      notify();
+    },
+    clear() {
+      for (const t of timers.values()) clearTimeout(t);
+      timers.clear();
+      if (items.length > 0) {
+        items = [];
+        notify();
+      }
+    },
+  };
+}
+
+/** Delays before an effect starts (a score callout waiting for its card to dock), by name. */
+const delays = new Map<string, Timer>();
+function later(key: string, ms: number, fn: () => void) {
+  cancelLater(key);
+  delays.set(
+    key,
+    setTimeout(() => {
+      delays.delete(key);
+      fn();
+    }, ms),
+  );
+}
+function cancelLater(key: string) {
+  const t = delays.get(key);
+  if (t) clearTimeout(t);
+  delays.delete(key);
+}
 
 let nextId = 1;
 
-const statCallouts = new Map<StatCalloutSlot, StatCallout>();
-const statTimers = new Map<StatCalloutSlot, ReturnType<typeof setTimeout>>();
-const statDelayTimers = new Map<StatCalloutSlot, ReturnType<typeof setTimeout>>();
-const statListeners = new Map<StatCalloutSlot, Set<() => void>>();
-
-const lastActedMap = new Map<string, LastActedEntry>();
-const lastActedTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const lastActedListeners = new Map<string, Set<() => void>>();
-
-let subToasts: SubroutineToast[] = [];
-const subToastTimers = new Map<number, ReturnType<typeof setTimeout>>();
-const subToastListeners = new Set<() => void>();
-
-let activeRedirect: RunRedirectEvent | null = null;
-let redirectTimer: ReturnType<typeof setTimeout> | null = null;
-const redirectListeners = new Set<() => void>();
-
-let activeRunInitiated: RunInitiatedEvent | null = null;
-let runInitiatedTimer: ReturnType<typeof setTimeout> | null = null;
-const runInitiatedListeners = new Set<() => void>();
-
-let activeRunEnded: RunEndedEvent | null = null;
-let runEndedTimer: ReturnType<typeof setTimeout> | null = null;
-const runEndedListeners = new Set<() => void>();
-
-let runConduit: RunConduitState | null = null;
-let runConduitClearTimer: ReturnType<typeof setTimeout> | null = null;
-const runConduitListeners = new Set<() => void>();
-
-let conduitPlugging = false;
-let conduitPlugTimer: ReturnType<typeof setTimeout> | null = null;
-const conduitPlugListeners = new Set<() => void>();
-
-const boostedBreakers = new Map<string, number>();
-const boostedTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const boostedListeners = new Map<string, Set<() => void>>();
-
-const brokenIceMap = new Map<string, BrokenSubsEvent>();
-const brokenIceTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const brokenIceListeners = new Map<string, Set<() => void>>();
-
-let activeCardFlights: CardFlightEvent[] = [];
-const cardFlightTimers = new Map<number, ReturnType<typeof setTimeout>>();
-const cardFlightListeners = new Set<() => void>();
-
-const incomingCards = new Map<string, number>();
-const incomingTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const incomingListeners = new Map<string, Set<() => void>>();
-
-let activeDamageBolts: DamageBoltEvent[] = [];
-const damageBoltTimers = new Map<number, ReturnType<typeof setTimeout>>();
-const damageBoltListeners = new Set<() => void>();
-
-let activeCreditStreams: CreditStreamEvent[] = [];
-const creditStreamTimers = new Map<number, ReturnType<typeof setTimeout>>();
-const creditStreamListeners = new Set<() => void>();
-
-const creditPulses = new Map<SideCode, number>();
-const creditPulseTimers = new Map<SideCode, ReturnType<typeof setTimeout>>();
-const creditPulseDelayTimers = new Map<SideCode, ReturnType<typeof setTimeout>>();
-const creditPulseListeners = new Map<SideCode, Set<() => void>>();
-
-let activeTagBeams: TagBeamEvent[] = [];
-const tagBeamTimers = new Map<number, ReturnType<typeof setTimeout>>();
-const tagBeamListeners = new Set<() => void>();
-
-let activeTagFx: TagPillFx | null = null;
-let tagFxTimer: ReturnType<typeof setTimeout> | null = null;
-let tagFxDelayTimer: ReturnType<typeof setTimeout> | null = null;
-const tagFxListeners = new Set<() => void>();
-
-let activeTokenHops: TokenHopEvent[] = [];
-const tokenHopTimers = new Map<number, ReturnType<typeof setTimeout>>();
-const tokenHopListeners = new Set<() => void>();
-
-let badPubPulseId = 0;
-let badPubPulseTimer: ReturnType<typeof setTimeout> | null = null;
-let badPubPulseDelayTimer: ReturnType<typeof setTimeout> | null = null;
-const badPubPulseListeners = new Set<() => void>();
-
-let activeVirusPurge: VirusPurgeEvent | null = null;
-let virusPurgeTimer: ReturnType<typeof setTimeout> | null = null;
-const virusPurgeListeners = new Set<() => void>();
-
-const clickPulseMap = new Map<SideCode, number>();
-const clickPulseTimers = new Map<SideCode, ReturnType<typeof setTimeout>>();
-const clickPulseListeners = new Map<SideCode, Set<() => void>>();
-
-let activeMulligan: MulliganFxEvent | null = null;
-let mulliganTimer: ReturnType<typeof setTimeout> | null = null;
-let mulliganRiffleTimer: ReturnType<typeof setTimeout> | null = null;
-const mulliganListeners = new Set<() => void>();
-
-let activeRemoteCollapses: RemoteCollapseEvent[] = [];
-const remoteCollapseTimers = new Map<number, ReturnType<typeof setTimeout>>();
-const remoteCollapseListeners = new Set<() => void>();
-
-const deckShuffles = new Map<SideCode, DeckShuffleEvent>();
-const deckShuffleTimers = new Map<SideCode, ReturnType<typeof setTimeout>>();
-const deckShuffleListeners = new Map<SideCode, Set<() => void>>();
-
-function notifySlot(slot: StatCalloutSlot) {
-  const set = statListeners.get(slot);
-  if (!set) return;
-  for (const fn of set) fn();
-}
-
-function notifyCard(cardId: string) {
-  const set = lastActedListeners.get(cardId);
-  if (!set) return;
-  for (const fn of set) fn();
-}
-
-function notifySubToasts() {
-  for (const fn of subToastListeners) fn();
-}
-
-function notifyRedirect() {
-  for (const fn of redirectListeners) fn();
-}
-
-function notifyRunInitiated() {
-  for (const fn of runInitiatedListeners) fn();
-}
-
-function notifyRunEnded() {
-  for (const fn of runEndedListeners) fn();
-}
-
-function notifyRunConduit() {
-  for (const fn of runConduitListeners) fn();
-}
-
-function notifyConduitPlug() {
-  for (const fn of conduitPlugListeners) fn();
-}
-
-function notifyBoosted(cardId: string) {
-  const set = boostedListeners.get(cardId);
-  if (!set) return;
-  for (const fn of set) fn();
-}
-
-function notifyBrokenIce(iceId: string) {
-  const set = brokenIceListeners.get(iceId);
-  if (!set) return;
-  for (const fn of set) fn();
-}
-
-function notifyCardFlights() {
-  for (const fn of cardFlightListeners) fn();
-}
-
-function notifyIncomingCard(cardId: string) {
-  const set = incomingListeners.get(cardId);
-  if (!set) return;
-  for (const fn of set) fn();
-}
-
-function notifyDamageBolts() {
-  for (const fn of damageBoltListeners) fn();
-}
-
-function notifyCreditStreams() {
-  for (const fn of creditStreamListeners) fn();
-}
-
-function notifyCreditPulse(side: SideCode) {
-  const set = creditPulseListeners.get(side);
-  if (!set) return;
-  for (const fn of set) fn();
-}
-
-function notifyTagBeams() {
-  for (const fn of tagBeamListeners) fn();
-}
-
-function notifyTagFx() {
-  for (const fn of tagFxListeners) fn();
-}
-
-function notifyTokenHops() {
-  for (const fn of tokenHopListeners) fn();
-}
-
-function notifyBadPubPulse() {
-  for (const fn of badPubPulseListeners) fn();
-}
-
-function notifyVirusPurge() {
-  for (const fn of virusPurgeListeners) fn();
-}
-
-function notifyClickPulse(side: SideCode) {
-  const set = clickPulseListeners.get(side);
-  if (!set) return;
-  for (const fn of set) fn();
-}
-
-function notifyMulligan() {
-  for (const fn of mulliganListeners) fn();
-}
-
-function notifyRemoteCollapses() {
-  for (const fn of remoteCollapseListeners) fn();
-}
-
-function notifyDeckShuffle(side: SideCode) {
-  const set = deckShuffleListeners.get(side);
-  if (!set) return;
-  for (const fn of set) fn();
-}
+const statCallouts = fxKeyed<StatCalloutSlot, StatCallout>();
+const lastActed = fxKeyed<string, LastActedEntry>();
+const subToasts = fxList<SubroutineToast>(3);
+const redirect = fxSlot<RunRedirectEvent | null>(null);
+const runInitiated = fxSlot<RunInitiatedEvent | null>(null);
+const runEnded = fxSlot<RunEndedEvent | null>(null);
+const runConduit = fxSlot<RunConduitState | null>(null);
+const conduitPlugging = fxSlot(false);
+const boostedBreakers = fxKeyed<string, number>();
+const brokenIce = fxKeyed<string, BrokenSubsEvent>();
+const cardFlights = fxList<CardFlightEvent>(8);
+const incomingCards = fxKeyed<string, number>();
+const damageBolts = fxList<DamageBoltEvent>(3);
+const creditStreams = fxList<CreditStreamEvent>(4);
+const creditPulses = fxKeyed<SideCode, number>();
+const tagBeams = fxList<TagBeamEvent>(2);
+const tagFx = fxSlot<TagPillFx | null>(null);
+const tokenHops = fxList<TokenHopEvent>(6);
+const badPubPulse = fxSlot(0);
+const virusPurge = fxSlot<VirusPurgeEvent | null>(null);
+const clickPulses = fxKeyed<SideCode, number>();
+const mulligan = fxSlot<MulliganFxEvent | null>(null);
+const remoteCollapses = fxList<RemoteCollapseEvent>(4);
+const deckShuffles = fxKeyed<SideCode, DeckShuffleEvent>();
 
 function triggerDeckShuffle(side: SideCode) {
-  const id = nextId++;
-  deckShuffles.set(side, { id, side });
-  const oldTimer = deckShuffleTimers.get(side);
-  if (oldTimer) clearTimeout(oldTimer);
-  deckShuffleTimers.set(
-    side,
-    setTimeout(() => {
-      if (deckShuffles.get(side)?.id === id) {
-        deckShuffles.delete(side);
-        deckShuffleTimers.delete(side);
-        notifyDeckShuffle(side);
-      }
-    }, DECK_SHUFFLE_MS),
-  );
-  notifyDeckShuffle(side);
+  deckShuffles.show(side, { id: nextId++, side }, DECK_SHUFFLE_MS);
 }
 
 function triggerConduitPlugDelay() {
   if (typeof window === 'undefined' || shouldReduceMotion()) return;
-  if (conduitPlugTimer) clearTimeout(conduitPlugTimer);
-  conduitPlugging = true;
-  notifyConduitPlug();
-  conduitPlugTimer = setTimeout(() => {
-    conduitPlugging = false;
-    conduitPlugTimer = null;
-    notifyConduitPlug();
-  }, CONDUIT_PLUG_DELAY_MS);
+  conduitPlugging.show(true, CONDUIT_PLUG_DELAY_MS);
 }
 
 function commitStatCallout(c: Omit<StatCallout, 'id'>) {
-  const id = nextId++;
-  const entry: StatCallout = { id, ...c };
-  statCallouts.set(c.slot, entry);
-  const oldTimer = statTimers.get(c.slot);
-  if (oldTimer) clearTimeout(oldTimer);
-  const ttl = c.tone === 'score' ? SCORE_CALLOUT_MS : STAT_CALLOUT_MS;
-  statTimers.set(
-    c.slot,
-    setTimeout(() => {
-      if (statCallouts.get(c.slot)?.id === id) {
-        statCallouts.delete(c.slot);
-        statTimers.delete(c.slot);
-        notifySlot(c.slot);
-      }
-    }, ttl),
-  );
-  notifySlot(c.slot);
+  statCallouts.show(c.slot, { id: nextId++, ...c }, c.tone === 'score' ? SCORE_CALLOUT_MS : STAT_CALLOUT_MS);
 }
 
 /** Commit detected table FX into the UI store; each channel manages its own expiry timers. */
@@ -1635,507 +1574,157 @@ export function emitTableFx(
   const hasRunnerScoreFlight = fx.cardFlights.some(f => f.kind === 'score' && f.side === 'runner');
 
   for (const c of fx.callouts) {
-    const oldDelay = statDelayTimers.get(c.slot);
-    if (oldDelay) {
-      clearTimeout(oldDelay);
-      statDelayTimers.delete(c.slot);
-    }
+    cancelLater(`stat:${c.slot}`);
     const shouldDelayScore =
       canAnimate &&
       c.tone === 'score' &&
       ((c.slot === 'corp-score' && hasCorpScoreFlight) || (c.slot === 'runner-score' && hasRunnerScoreFlight));
-    if (shouldDelayScore) {
-      statDelayTimers.set(
-        c.slot,
-        setTimeout(() => {
-          statDelayTimers.delete(c.slot);
-          commitStatCallout(c);
-        }, SCORE_DOCK_DELAY_MS),
-      );
-    } else {
-      commitStatCallout(c);
-    }
+    if (shouldDelayScore) later(`stat:${c.slot}`, SCORE_DOCK_DELAY_MS, () => commitStatCallout(c));
+    else commitStatCallout(c);
   }
 
   for (const item of fx.lastActed) {
-    const existing = lastActedMap.get(item.cardId);
+    const existing = lastActed.get(item.cardId);
     const sameLabel = existing && existing.label === item.label;
-    const seq = nextId++;
     const entry: LastActedEntry = {
       cardId: item.cardId,
       side: item.side,
       label: item.label,
       count: sameLabel ? existing.count + 1 : 1,
-      seq,
+      seq: nextId++,
       expiresAt: Date.now() + LAST_ACTED_MS,
     };
-    lastActedMap.set(item.cardId, entry);
-    const oldTimer = lastActedTimers.get(item.cardId);
-    if (oldTimer) clearTimeout(oldTimer);
-    lastActedTimers.set(
-      item.cardId,
-      setTimeout(() => {
-        if (lastActedMap.get(item.cardId)?.seq === seq) {
-          lastActedMap.delete(item.cardId);
-          lastActedTimers.delete(item.cardId);
-          notifyCard(item.cardId);
-        }
-      }, LAST_ACTED_MS),
-    );
-    notifyCard(item.cardId);
+    lastActed.show(item.cardId, entry, LAST_ACTED_MS);
   }
 
-  if (fx.subroutineToast) {
-    const id = nextId++;
-    const toast: SubroutineToast = { id, ...fx.subroutineToast };
-    subToasts = [...subToasts.slice(-2), toast];
-    subToastTimers.set(
-      id,
-      setTimeout(() => {
-        subToastTimers.delete(id);
-        subToasts = subToasts.filter(t => t.id !== id);
-        notifySubToasts();
-      }, SUBROUTINE_TOAST_MS),
-    );
-    notifySubToasts();
-  }
+  if (fx.subroutineToast) subToasts.add([{ id: nextId++, ...fx.subroutineToast }], () => SUBROUTINE_TOAST_MS);
 
   if (fx.runInitiated) {
     const id = nextId++;
-    activeRunInitiated = { id, ...fx.runInitiated };
-    if (runInitiatedTimer) clearTimeout(runInitiatedTimer);
-    runInitiatedTimer = setTimeout(() => {
-      if (activeRunInitiated?.id === id) {
-        activeRunInitiated = null;
-        runInitiatedTimer = null;
-        notifyRunInitiated();
-      }
-    }, RUN_INITIATED_MS);
-    notifyRunInitiated();
-
-    if (runConduitClearTimer) {
-      clearTimeout(runConduitClearTimer);
-      runConduitClearTimer = null;
-    }
-    runConduit = {
+    runInitiated.show({ id, ...fx.runInitiated }, RUN_INITIATED_MS);
+    runConduit.set({
       activeServer: fx.runInitiated.serverId,
       entryServer: fx.runInitiated.serverId,
       backdoorFrom: null,
       initSeq: id,
       redirectSeq: 0,
       ending: null,
-    };
-    notifyRunConduit();
+    });
     triggerConduitPlugDelay();
   }
 
   if (fx.redirect) {
     const id = nextId++;
-    activeRedirect = { id, ...fx.redirect };
-    if (redirectTimer) clearTimeout(redirectTimer);
-    redirectTimer = setTimeout(() => {
-      if (activeRedirect?.id === id) {
-        activeRedirect = null;
-        redirectTimer = null;
-        notifyRedirect();
-      }
-    }, RUN_REDIRECT_MS);
-    notifyRedirect();
-
-    if (runConduitClearTimer) {
-      clearTimeout(runConduitClearTimer);
-      runConduitClearTimer = null;
-    }
-    const entryServer = runConduit?.entryServer ?? fx.redirect.fromServer;
-    runConduit = {
+    redirect.show({ id, ...fx.redirect }, RUN_REDIRECT_MS);
+    const conduit = runConduit.get();
+    runConduit.set({
       activeServer: fx.redirect.toServer,
-      entryServer,
+      entryServer: conduit?.entryServer ?? fx.redirect.fromServer,
       backdoorFrom: fx.redirect.fromServer,
-      initSeq: runConduit?.initSeq ?? id,
+      initSeq: conduit?.initSeq ?? id,
       redirectSeq: id,
       ending: null,
-    };
-    notifyRunConduit();
+    });
     triggerConduitPlugDelay();
   }
 
   if (fx.runEnded) {
-    const id = nextId++;
-    const endedEvent: RunEndedEvent = { id, ...fx.runEnded };
-    activeRunEnded = endedEvent;
-    if (runEndedTimer) clearTimeout(runEndedTimer);
-    runEndedTimer = setTimeout(() => {
-      if (activeRunEnded?.id === id) {
-        activeRunEnded = null;
-        runEndedTimer = null;
-        notifyRunEnded();
-      }
-    }, RUN_ENDED_MS);
-    notifyRunEnded();
-
-    if (runConduit) {
-      const conduitSeq = id;
-      runConduit = { ...runConduit, ending: endedEvent };
-      notifyRunConduit();
-      if (runConduitClearTimer) clearTimeout(runConduitClearTimer);
-      runConduitClearTimer = setTimeout(() => {
-        if (runConduit?.ending?.id === conduitSeq) {
-          runConduit = null;
-          runConduitClearTimer = null;
-          notifyRunConduit();
-        }
-      }, RUN_ENDED_MS);
-    }
-  } else if (prev.activeRun && !next.activeRun && runConduit) {
-    if (runConduitClearTimer) {
-      clearTimeout(runConduitClearTimer);
-      runConduitClearTimer = null;
-    }
-    runConduit = null;
-    notifyRunConduit();
-  } else if (next.activeRun && !next.activeRun.accessOnly && !runConduit) {
-    runConduit = {
+    const endedEvent: RunEndedEvent = { id: nextId++, ...fx.runEnded };
+    runEnded.show(endedEvent, RUN_ENDED_MS);
+    const conduit = runConduit.get();
+    if (conduit) runConduit.show({ ...conduit, ending: endedEvent }, RUN_ENDED_MS);
+  } else if (prev.activeRun && !next.activeRun && runConduit.get()) {
+    runConduit.clear();
+  } else if (next.activeRun && !next.activeRun.accessOnly && !runConduit.get()) {
+    runConduit.set({
       activeServer: next.activeRun.server,
       entryServer: next.activeRun.server,
       backdoorFrom: null,
       initSeq: nextId++,
       redirectSeq: 0,
       ending: null,
-    };
-    notifyRunConduit();
+    });
   }
 
-  for (const breakerId of fx.boostedBreakerIds) {
-    const seq = nextId++;
-    boostedBreakers.set(breakerId, seq);
-    const oldTimer = boostedTimers.get(breakerId);
-    if (oldTimer) clearTimeout(oldTimer);
-    boostedTimers.set(
-      breakerId,
-      setTimeout(() => {
-        if (boostedBreakers.get(breakerId) === seq) {
-          boostedBreakers.delete(breakerId);
-          boostedTimers.delete(breakerId);
-          notifyBoosted(breakerId);
-        }
-      }, BREAKER_BOOST_MS),
-    );
-    notifyBoosted(breakerId);
-  }
+  for (const breakerId of fx.boostedBreakerIds) boostedBreakers.show(breakerId, nextId++, BREAKER_BOOST_MS);
 
-  if (fx.brokenSubs) {
-    const seq = nextId++;
-    const iceId = fx.brokenSubs.iceId;
-    brokenIceMap.set(iceId, { seq, ...fx.brokenSubs });
-    const oldTimer = brokenIceTimers.get(iceId);
-    if (oldTimer) clearTimeout(oldTimer);
-    brokenIceTimers.set(
-      iceId,
-      setTimeout(() => {
-        if (brokenIceMap.get(iceId)?.seq === seq) {
-          brokenIceMap.delete(iceId);
-          brokenIceTimers.delete(iceId);
-          notifyBrokenIce(iceId);
-        }
-      }, ICE_BROKEN_MS),
-    );
-    notifyBrokenIce(iceId);
-  }
+  if (fx.brokenSubs) brokenIce.show(fx.brokenSubs.iceId, { seq: nextId++, ...fx.brokenSubs }, ICE_BROKEN_MS);
 
   if (fx.cardFlights.length > 0) {
     const added: CardFlightEvent[] = [];
     for (const flight of fx.cardFlights.slice(0, 6)) {
       const id = nextId++;
-      const entry: CardFlightEvent = { id, ...flight };
-      added.push(entry);
-      const baseMs = flight.kind === 'trash' && flight.staged ? STAGED_TRASH_MS : CARD_FLIGHT_MS[flight.kind];
-      const ttl = baseMs + (flight.delayMs ?? 0);
-      cardFlightTimers.set(
-        id,
-        setTimeout(() => {
-          cardFlightTimers.delete(id);
-          activeCardFlights = activeCardFlights.filter(f => f.id !== id);
-          notifyCardFlights();
-        }, ttl),
-      );
-
+      added.push({ id, ...flight });
       if (canAnimate && flight.targetCardId && (flight.kind === 'draw' || flight.kind === 'install')) {
-        const cardId = flight.targetCardId;
         const handoffMs = Math.round(CARD_FLIGHT_MS[flight.kind] * 0.72) + (flight.delayMs ?? 0);
-        incomingCards.set(cardId, id);
-        const oldInTimer = incomingTimers.get(cardId);
-        if (oldInTimer) clearTimeout(oldInTimer);
-        incomingTimers.set(
-          cardId,
-          setTimeout(() => {
-            if (incomingCards.get(cardId) === id) {
-              incomingCards.delete(cardId);
-              incomingTimers.delete(cardId);
-              notifyIncomingCard(cardId);
-            }
-          }, handoffMs),
-        );
-        notifyIncomingCard(cardId);
+        incomingCards.show(flight.targetCardId, id, handoffMs);
       }
     }
-    activeCardFlights = [...activeCardFlights, ...added].slice(-8);
-    notifyCardFlights();
+    cardFlights.add(added, f => (f.kind === 'trash' && f.staged ? STAGED_TRASH_MS : CARD_FLIGHT_MS[f.kind]) + (f.delayMs ?? 0));
   }
 
   if (fx.damageBolt) {
-    const id = nextId++;
-    const bolt: DamageBoltEvent = { id, ...fx.damageBolt };
-    const packetCount = Math.min(5, Math.max(1, bolt.amount));
-    const ttlMs =
-      bolt.mode === 'packets' ? DAMAGE_BOLT_MS + packetCount * DAMAGE_PACKET_STAGGER_MS : DAMAGE_BOLT_MS;
-    activeDamageBolts = [...activeDamageBolts.slice(-2), bolt];
-    damageBoltTimers.set(
-      id,
-      setTimeout(() => {
-        damageBoltTimers.delete(id);
-        activeDamageBolts = activeDamageBolts.filter(b => b.id !== id);
-        notifyDamageBolts();
-      }, ttlMs),
-    );
-    notifyDamageBolts();
+    const packetCount = Math.min(5, Math.max(1, fx.damageBolt.amount));
+    const ttlMs = fx.damageBolt.mode === 'packets' ? DAMAGE_BOLT_MS + packetCount * DAMAGE_PACKET_STAGGER_MS : DAMAGE_BOLT_MS;
+    damageBolts.add([{ id: nextId++, ...fx.damageBolt }], () => ttlMs);
   }
 
   if (fx.creditStreams.length > 0) {
     const added: CreditStreamEvent[] = [];
     for (const stream of fx.creditStreams) {
-      const id = nextId++;
-      added.push({ id, ...stream });
-      creditStreamTimers.set(
-        id,
-        setTimeout(() => {
-          creditStreamTimers.delete(id);
-          activeCreditStreams = activeCreditStreams.filter(s => s.id !== id);
-          notifyCreditStreams();
-        }, CREDIT_STREAM_MS),
-      );
-
+      added.push({ id: nextId++, ...stream });
       // Pulse the target credit pill right as the converging NSG tokens dock
       const side = stream.side;
-      const fireCreditPulse = () => {
-        const pid = nextId++;
-        creditPulses.set(side, pid);
-        const oldT = creditPulseTimers.get(side);
-        if (oldT) clearTimeout(oldT);
-        creditPulseTimers.set(
-          side,
-          setTimeout(() => {
-            if (creditPulses.get(side) === pid) {
-              creditPulses.delete(side);
-              creditPulseTimers.delete(side);
-              notifyCreditPulse(side);
-            }
-          }, CREDIT_PULSE_MS),
-        );
-        notifyCreditPulse(side);
-      };
-      const oldDelay = creditPulseDelayTimers.get(side);
-      if (oldDelay) clearTimeout(oldDelay);
-      if (canAnimate) {
-        creditPulseDelayTimers.set(
-          side,
-          setTimeout(() => {
-            creditPulseDelayTimers.delete(side);
-            fireCreditPulse();
-          }, 420),
-        );
-      } else {
-        fireCreditPulse();
-      }
+      const fireCreditPulse = () => creditPulses.show(side, nextId++, CREDIT_PULSE_MS);
+      cancelLater(`credit:${side}`);
+      if (canAnimate) later(`credit:${side}`, 420, fireCreditPulse);
+      else fireCreditPulse();
     }
-    activeCreditStreams = [...activeCreditStreams, ...added].slice(-4);
-    notifyCreditStreams();
+    creditStreams.add(added, () => CREDIT_STREAM_MS);
   }
 
   if (fx.tagBeam) {
-    const id = nextId++;
-    const beam: TagBeamEvent = { id, ...fx.tagBeam };
-    activeTagBeams = [...activeTagBeams.slice(-1), beam];
-    tagBeamTimers.set(
-      id,
-      setTimeout(() => {
-        tagBeamTimers.delete(id);
-        activeTagBeams = activeTagBeams.filter(b => b.id !== id);
-        notifyTagBeams();
-      }, TAG_BEAM_MS),
-    );
-    notifyTagBeams();
-
-    const fireTagLock = () => {
-      const lid = nextId++;
-      activeTagFx = { id: lid, kind: 'lock' };
-      if (tagFxTimer) clearTimeout(tagFxTimer);
-      tagFxTimer = setTimeout(() => {
-        if (activeTagFx?.id === lid) {
-          activeTagFx = null;
-          tagFxTimer = null;
-          notifyTagFx();
-        }
-      }, TAG_PILL_LOCK_MS);
-      notifyTagFx();
-    };
-    if (tagFxDelayTimer) clearTimeout(tagFxDelayTimer);
-    if (canAnimate) {
-      tagFxDelayTimer = setTimeout(() => {
-        tagFxDelayTimer = null;
-        fireTagLock();
-      }, 260);
-    } else {
-      fireTagLock();
-    }
+    tagBeams.add([{ id: nextId++, ...fx.tagBeam }], () => TAG_BEAM_MS);
+    const fireTagLock = () => tagFx.show({ id: nextId++, kind: 'lock' }, TAG_PILL_LOCK_MS);
+    cancelLater('tagFx');
+    if (canAnimate) later('tagFx', 260, fireTagLock);
+    else fireTagLock();
   } else if (fx.tagCleared) {
-    if (tagFxDelayTimer) {
-      clearTimeout(tagFxDelayTimer);
-      tagFxDelayTimer = null;
-    }
-    const cid = nextId++;
-    activeTagFx = { id: cid, kind: 'clear' };
-    if (tagFxTimer) clearTimeout(tagFxTimer);
-    tagFxTimer = setTimeout(() => {
-      if (activeTagFx?.id === cid) {
-        activeTagFx = null;
-        tagFxTimer = null;
-        notifyTagFx();
-      }
-    }, TAG_PILL_CLEAR_MS);
-    notifyTagFx();
+    cancelLater('tagFx');
+    tagFx.show({ id: nextId++, kind: 'clear' }, TAG_PILL_CLEAR_MS);
   }
 
   if (fx.tokenHops.length > 0) {
     const added: TokenHopEvent[] = [];
     for (const hop of fx.tokenHops.slice(0, 4)) {
-      const id = nextId++;
-      added.push({ id, ...hop });
-      tokenHopTimers.set(
-        id,
-        setTimeout(() => {
-          tokenHopTimers.delete(id);
-          activeTokenHops = activeTokenHops.filter(h => h.id !== id);
-          notifyTokenHops();
-        }, TOKEN_HOP_MS),
-      );
-
+      added.push({ id: nextId++, ...hop });
       if (hop.kind === 'badpub') {
-        const fireBadPubRing = () => {
-          const rid = nextId++;
-          badPubPulseId = rid;
-          if (badPubPulseTimer) clearTimeout(badPubPulseTimer);
-          badPubPulseTimer = setTimeout(() => {
-            if (badPubPulseId === rid) {
-              badPubPulseId = 0;
-              badPubPulseTimer = null;
-              notifyBadPubPulse();
-            }
-          }, BADPUB_RING_MS);
-          notifyBadPubPulse();
-        };
-        if (badPubPulseDelayTimer) clearTimeout(badPubPulseDelayTimer);
-        if (canAnimate) {
-          badPubPulseDelayTimer = setTimeout(() => {
-            badPubPulseDelayTimer = null;
-            fireBadPubRing();
-          }, 480);
-        } else {
-          fireBadPubRing();
-        }
+        const fireBadPubRing = () => badPubPulse.show(nextId++, BADPUB_RING_MS);
+        cancelLater('badPub');
+        if (canAnimate) later('badPub', 480, fireBadPubRing);
+        else fireBadPubRing();
       }
     }
-    activeTokenHops = [...activeTokenHops, ...added].slice(-6);
-    notifyTokenHops();
+    tokenHops.add(added, () => TOKEN_HOP_MS);
   }
 
-  if (fx.virusPurged) {
-    const id = nextId++;
-    activeVirusPurge = { id };
-    if (virusPurgeTimer) clearTimeout(virusPurgeTimer);
-    virusPurgeTimer = setTimeout(() => {
-      if (activeVirusPurge?.id === id) {
-        activeVirusPurge = null;
-        virusPurgeTimer = null;
-        notifyVirusPurge();
-      }
-    }, VIRUS_PURGE_MS);
-    notifyVirusPurge();
-  }
+  if (fx.virusPurged) virusPurge.show({ id: nextId++ }, VIRUS_PURGE_MS);
 
-  for (const side of fx.clickPulses) {
-    const id = nextId++;
-    clickPulseMap.set(side, id);
-    const oldT = clickPulseTimers.get(side);
-    if (oldT) clearTimeout(oldT);
-    clickPulseTimers.set(
-      side,
-      setTimeout(() => {
-        if (clickPulseMap.get(side) === id) {
-          clickPulseMap.delete(side);
-          clickPulseTimers.delete(side);
-          notifyClickPulse(side);
-        }
-      }, CLICK_HALO_MS),
-    );
-    notifyClickPulse(side);
-  }
+  for (const side of fx.clickPulses) clickPulses.show(side, nextId++, CLICK_HALO_MS);
 
   if (fx.mulligan) {
     const id = nextId++;
     const mul: MulliganFxEvent = { id, ...fx.mulligan };
-    activeMulligan = mul;
-    if (mulliganTimer) clearTimeout(mulliganTimer);
-    if (mulliganRiffleTimer) clearTimeout(mulliganRiffleTimer);
-    mulliganTimer = setTimeout(() => {
-      if (activeMulligan?.id === id) {
-        activeMulligan = null;
-        mulliganTimer = null;
-        notifyMulligan();
-      }
-    }, MULLIGAN_FX_MS);
-    notifyMulligan();
-
+    cancelLater('mulliganRiffle');
+    mulligan.show(mul, MULLIGAN_FX_MS);
     if (canAnimate) {
-      mulliganRiffleTimer = setTimeout(() => {
-        mulliganRiffleTimer = null;
-        triggerDeckShuffle(mul.side);
-      }, 360);
-      mul.newHandCardIds.forEach((cardId, idx) => {
-        const handoffMs = 970 + idx * 65;
-        incomingCards.set(cardId, id);
-        const oldInTimer = incomingTimers.get(cardId);
-        if (oldInTimer) clearTimeout(oldInTimer);
-        incomingTimers.set(
-          cardId,
-          setTimeout(() => {
-            if (incomingCards.get(cardId) === id) {
-              incomingCards.delete(cardId);
-              incomingTimers.delete(cardId);
-              notifyIncomingCard(cardId);
-            }
-          }, handoffMs),
-        );
-        notifyIncomingCard(cardId);
-      });
+      later('mulliganRiffle', 360, () => triggerDeckShuffle(mul.side));
+      mul.newHandCardIds.forEach((cardId, idx) => incomingCards.show(cardId, id, 970 + idx * 65));
     }
   }
 
   if (fx.collapsedRemotes.length > 0) {
-    const added: RemoteCollapseEvent[] = [];
-    for (const serverId of fx.collapsedRemotes) {
-      const id = nextId++;
-      added.push({ id, serverId });
-      remoteCollapseTimers.set(
-        id,
-        setTimeout(() => {
-          remoteCollapseTimers.delete(id);
-          activeRemoteCollapses = activeRemoteCollapses.filter(r => r.id !== id);
-          notifyRemoteCollapses();
-        }, REMOTE_COLLAPSE_MS),
-      );
-    }
-    activeRemoteCollapses = [...activeRemoteCollapses, ...added].slice(-4);
-    notifyRemoteCollapses();
+    remoteCollapses.add(fx.collapsedRemotes.map(serverId => ({ id: nextId++, serverId })), () => REMOTE_COLLAPSE_MS);
   }
 
   for (const side of fx.shuffledDecks) {
@@ -2147,586 +1736,45 @@ export function emitTableFx(
 
 /** Clear all active table FX and pending timers (e.g., on viewer switch, handoff, or unmount). */
 export function clearTableFx(): void {
-  const dirtySlots = Array.from(statCallouts.keys());
-  for (const t of statTimers.values()) clearTimeout(t);
-  for (const t of statDelayTimers.values()) clearTimeout(t);
-  statTimers.clear();
-  statDelayTimers.clear();
-  statCallouts.clear();
-  for (const slot of dirtySlots) notifySlot(slot);
-
-  const dirtyCards = Array.from(lastActedMap.keys());
-  for (const t of lastActedTimers.values()) clearTimeout(t);
-  lastActedTimers.clear();
-  lastActedMap.clear();
-  for (const cardId of dirtyCards) notifyCard(cardId);
-
-  for (const t of subToastTimers.values()) clearTimeout(t);
-  subToastTimers.clear();
-  if (subToasts.length > 0) {
-    subToasts = [];
-    notifySubToasts();
+  for (const t of delays.values()) clearTimeout(t);
+  delays.clear();
+  for (const store of [statCallouts, lastActed, subToasts, redirect, runInitiated, runEnded, runConduit, conduitPlugging, boostedBreakers, brokenIce, cardFlights, incomingCards, damageBolts, creditStreams, creditPulses, tagBeams, tagFx, tokenHops, badPubPulse, virusPurge, clickPulses, mulligan, remoteCollapses, deckShuffles]) {
+    store.clear();
   }
-
-  if (redirectTimer) {
-    clearTimeout(redirectTimer);
-    redirectTimer = null;
-  }
-  if (activeRedirect) {
-    activeRedirect = null;
-    notifyRedirect();
-  }
-
-  if (runInitiatedTimer) {
-    clearTimeout(runInitiatedTimer);
-    runInitiatedTimer = null;
-  }
-  if (activeRunInitiated) {
-    activeRunInitiated = null;
-    notifyRunInitiated();
-  }
-
-  if (runEndedTimer) {
-    clearTimeout(runEndedTimer);
-    runEndedTimer = null;
-  }
-  if (activeRunEnded) {
-    activeRunEnded = null;
-    notifyRunEnded();
-  }
-
-  if (runConduitClearTimer) {
-    clearTimeout(runConduitClearTimer);
-    runConduitClearTimer = null;
-  }
-  if (runConduit) {
-    runConduit = null;
-    notifyRunConduit();
-  }
-
-  if (conduitPlugTimer) {
-    clearTimeout(conduitPlugTimer);
-    conduitPlugTimer = null;
-  }
-  if (conduitPlugging) {
-    conduitPlugging = false;
-    notifyConduitPlug();
-  }
-
-  const dirtyBoosts = Array.from(boostedBreakers.keys());
-  for (const t of boostedTimers.values()) clearTimeout(t);
-  boostedTimers.clear();
-  boostedBreakers.clear();
-  for (const id of dirtyBoosts) notifyBoosted(id);
-
-  const dirtyBroken = Array.from(brokenIceMap.keys());
-  for (const t of brokenIceTimers.values()) clearTimeout(t);
-  brokenIceTimers.clear();
-  brokenIceMap.clear();
-  for (const id of dirtyBroken) notifyBrokenIce(id);
-
-  for (const t of cardFlightTimers.values()) clearTimeout(t);
-  cardFlightTimers.clear();
-  if (activeCardFlights.length > 0) {
-    activeCardFlights = [];
-    notifyCardFlights();
-  }
-
-  const dirtyIncoming = Array.from(incomingCards.keys());
-  for (const t of incomingTimers.values()) clearTimeout(t);
-  incomingTimers.clear();
-  incomingCards.clear();
-  for (const id of dirtyIncoming) notifyIncomingCard(id);
-
-  for (const t of damageBoltTimers.values()) clearTimeout(t);
-  damageBoltTimers.clear();
-  if (activeDamageBolts.length > 0) {
-    activeDamageBolts = [];
-    notifyDamageBolts();
-  }
-
-  for (const t of creditStreamTimers.values()) clearTimeout(t);
-  creditStreamTimers.clear();
-  if (activeCreditStreams.length > 0) {
-    activeCreditStreams = [];
-    notifyCreditStreams();
-  }
-
-  const dirtyCreditPulses = Array.from(creditPulses.keys());
-  for (const t of creditPulseTimers.values()) clearTimeout(t);
-  for (const t of creditPulseDelayTimers.values()) clearTimeout(t);
-  creditPulseTimers.clear();
-  creditPulseDelayTimers.clear();
-  creditPulses.clear();
-  for (const side of dirtyCreditPulses) notifyCreditPulse(side);
-
-  for (const t of tagBeamTimers.values()) clearTimeout(t);
-  tagBeamTimers.clear();
-  if (activeTagBeams.length > 0) {
-    activeTagBeams = [];
-    notifyTagBeams();
-  }
-
-  if (tagFxTimer) {
-    clearTimeout(tagFxTimer);
-    tagFxTimer = null;
-  }
-  if (tagFxDelayTimer) {
-    clearTimeout(tagFxDelayTimer);
-    tagFxDelayTimer = null;
-  }
-  if (activeTagFx) {
-    activeTagFx = null;
-    notifyTagFx();
-  }
-
-  for (const t of tokenHopTimers.values()) clearTimeout(t);
-  tokenHopTimers.clear();
-  if (activeTokenHops.length > 0) {
-    activeTokenHops = [];
-    notifyTokenHops();
-  }
-
-  if (badPubPulseTimer) {
-    clearTimeout(badPubPulseTimer);
-    badPubPulseTimer = null;
-  }
-  if (badPubPulseDelayTimer) {
-    clearTimeout(badPubPulseDelayTimer);
-    badPubPulseDelayTimer = null;
-  }
-  if (badPubPulseId !== 0) {
-    badPubPulseId = 0;
-    notifyBadPubPulse();
-  }
-
-  if (virusPurgeTimer) {
-    clearTimeout(virusPurgeTimer);
-    virusPurgeTimer = null;
-  }
-  if (activeVirusPurge) {
-    activeVirusPurge = null;
-    notifyVirusPurge();
-  }
-
-  const dirtyClicks = Array.from(clickPulseMap.keys());
-  for (const t of clickPulseTimers.values()) clearTimeout(t);
-  clickPulseTimers.clear();
-  clickPulseMap.clear();
-  for (const side of dirtyClicks) notifyClickPulse(side);
-
-  if (mulliganTimer) {
-    clearTimeout(mulliganTimer);
-    mulliganTimer = null;
-  }
-  if (mulliganRiffleTimer) {
-    clearTimeout(mulliganRiffleTimer);
-    mulliganRiffleTimer = null;
-  }
-  if (activeMulligan) {
-    activeMulligan = null;
-    notifyMulligan();
-  }
-
-  for (const t of remoteCollapseTimers.values()) clearTimeout(t);
-  remoteCollapseTimers.clear();
-  if (activeRemoteCollapses.length > 0) {
-    activeRemoteCollapses = [];
-    notifyRemoteCollapses();
-  }
-
-  const dirtyShuffles = Array.from(deckShuffles.keys());
-  for (const t of deckShuffleTimers.values()) clearTimeout(t);
-  deckShuffleTimers.clear();
-  deckShuffles.clear();
-  for (const side of dirtyShuffles) notifyDeckShuffle(side);
 }
 
-export function useStatCallout(slot: StatCalloutSlot): StatCallout | null {
-  const getSnapshot = () => statCallouts.get(slot) ?? null;
-  return useSyncExternalStore(
-    cb => {
-      let set = statListeners.get(slot);
-      if (!set) {
-        set = new Set();
-        statListeners.set(slot, set);
-      }
-      set.add(cb);
-      return () => {
-        set!.delete(cb);
-        if (set!.size === 0) statListeners.delete(slot);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
+/** A slot or list store's current value. */
+function useFx<T>(store: { get: () => T; subscribe: (cb: Listener) => () => void }): T {
+  return useSyncExternalStore(store.subscribe, store.get, store.get);
 }
 
-export function useLastActed(cardId: string | null): LastActedEntry | null {
-  const getSnapshot = () => (cardId ? lastActedMap.get(cardId) ?? null : null);
-  return useSyncExternalStore(
-    cb => {
-      if (!cardId) return () => {};
-      let set = lastActedListeners.get(cardId);
-      if (!set) {
-        set = new Set();
-        lastActedListeners.set(cardId, set);
-      }
-      set.add(cb);
-      return () => {
-        set!.delete(cb);
-        if (set!.size === 0) lastActedListeners.delete(cardId);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
+/** A keyed store's value for `key` (undefined with no key or nothing showing). */
+function useFxKey<K extends string, V>(store: { get: (key: K) => V | undefined; subscribe: (key: K, cb: Listener) => () => void }, key: K | null): V | undefined {
+  const getSnapshot = () => (key ? store.get(key) : undefined);
+  return useSyncExternalStore(cb => (key ? store.subscribe(key, cb) : () => {}), getSnapshot, getSnapshot);
 }
 
-export function useSubroutineToasts(): readonly SubroutineToast[] {
-  const getSnapshot = () => subToasts;
-  return useSyncExternalStore(
-    cb => {
-      subToastListeners.add(cb);
-      return () => {
-        subToastListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useRunRedirect(): RunRedirectEvent | null {
-  const getSnapshot = () => activeRedirect;
-  return useSyncExternalStore(
-    cb => {
-      redirectListeners.add(cb);
-      return () => {
-        redirectListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useRunInitiated(): RunInitiatedEvent | null {
-  const getSnapshot = () => activeRunInitiated;
-  return useSyncExternalStore(
-    cb => {
-      runInitiatedListeners.add(cb);
-      return () => {
-        runInitiatedListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useRunEnded(): RunEndedEvent | null {
-  const getSnapshot = () => activeRunEnded;
-  return useSyncExternalStore(
-    cb => {
-      runEndedListeners.add(cb);
-      return () => {
-        runEndedListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useRunConduitState(): RunConduitState | null {
-  const getSnapshot = () => runConduit;
-  return useSyncExternalStore(
-    cb => {
-      runConduitListeners.add(cb);
-      return () => {
-        runConduitListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useConduitPlugging(): boolean {
-  const getSnapshot = () => conduitPlugging;
-  return useSyncExternalStore(
-    cb => {
-      conduitPlugListeners.add(cb);
-      return () => {
-        conduitPlugListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useBreakerBoosted(cardId: string | null): number {
-  const getSnapshot = () => (cardId ? boostedBreakers.get(cardId) ?? 0 : 0);
-  return useSyncExternalStore(
-    cb => {
-      if (!cardId) return () => {};
-      let set = boostedListeners.get(cardId);
-      if (!set) {
-        set = new Set();
-        boostedListeners.set(cardId, set);
-      }
-      set.add(cb);
-      return () => {
-        set!.delete(cb);
-        if (set!.size === 0) boostedListeners.delete(cardId);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useIceBroken(iceId: string | null): BrokenSubsEvent | null {
-  const getSnapshot = () => (iceId ? brokenIceMap.get(iceId) ?? null : null);
-  return useSyncExternalStore(
-    cb => {
-      if (!iceId) return () => {};
-      let set = brokenIceListeners.get(iceId);
-      if (!set) {
-        set = new Set();
-        brokenIceListeners.set(iceId, set);
-      }
-      set.add(cb);
-      return () => {
-        set!.delete(cb);
-        if (set!.size === 0) brokenIceListeners.delete(iceId);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useCardFlights(): readonly CardFlightEvent[] {
-  const getSnapshot = () => activeCardFlights;
-  return useSyncExternalStore(
-    cb => {
-      cardFlightListeners.add(cb);
-      return () => {
-        cardFlightListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useIncomingCard(cardId: string | null): boolean {
-  const getSnapshot = () => (cardId ? incomingCards.has(cardId) : false);
-  return useSyncExternalStore(
-    cb => {
-      if (!cardId) return () => {};
-      let set = incomingListeners.get(cardId);
-      if (!set) {
-        set = new Set();
-        incomingListeners.set(cardId, set);
-      }
-      set.add(cb);
-      return () => {
-        set!.delete(cb);
-        if (set!.size === 0) incomingListeners.delete(cardId);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useDamageBolts(): readonly DamageBoltEvent[] {
-  const getSnapshot = () => activeDamageBolts;
-  return useSyncExternalStore(
-    cb => {
-      damageBoltListeners.add(cb);
-      return () => {
-        damageBoltListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useCreditStreams(): readonly CreditStreamEvent[] {
-  const getSnapshot = () => activeCreditStreams;
-  return useSyncExternalStore(
-    cb => {
-      creditStreamListeners.add(cb);
-      return () => {
-        creditStreamListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useCreditPulse(side: SideCode): number {
-  const getSnapshot = () => creditPulses.get(side) ?? 0;
-  return useSyncExternalStore(
-    cb => {
-      let set = creditPulseListeners.get(side);
-      if (!set) {
-        set = new Set();
-        creditPulseListeners.set(side, set);
-      }
-      set.add(cb);
-      return () => {
-        set!.delete(cb);
-        if (set!.size === 0) creditPulseListeners.delete(side);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useTagBeams(): readonly TagBeamEvent[] {
-  const getSnapshot = () => activeTagBeams;
-  return useSyncExternalStore(
-    cb => {
-      tagBeamListeners.add(cb);
-      return () => {
-        tagBeamListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useTagFx(): TagPillFx | null {
-  const getSnapshot = () => activeTagFx;
-  return useSyncExternalStore(
-    cb => {
-      tagFxListeners.add(cb);
-      return () => {
-        tagFxListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useTokenHops(): readonly TokenHopEvent[] {
-  const getSnapshot = () => activeTokenHops;
-  return useSyncExternalStore(
-    cb => {
-      tokenHopListeners.add(cb);
-      return () => {
-        tokenHopListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useBadPubPulse(): number {
-  const getSnapshot = () => badPubPulseId;
-  return useSyncExternalStore(
-    cb => {
-      badPubPulseListeners.add(cb);
-      return () => {
-        badPubPulseListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useVirusPurge(): VirusPurgeEvent | null {
-  const getSnapshot = () => activeVirusPurge;
-  return useSyncExternalStore(
-    cb => {
-      virusPurgeListeners.add(cb);
-      return () => {
-        virusPurgeListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useClickPulse(side: SideCode): number {
-  const getSnapshot = () => clickPulseMap.get(side) ?? 0;
-  return useSyncExternalStore(
-    cb => {
-      let set = clickPulseListeners.get(side);
-      if (!set) {
-        set = new Set();
-        clickPulseListeners.set(side, set);
-      }
-      set.add(cb);
-      return () => {
-        set!.delete(cb);
-        if (set!.size === 0) clickPulseListeners.delete(side);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useMulliganFx(): MulliganFxEvent | null {
-  const getSnapshot = () => activeMulligan;
-  return useSyncExternalStore(
-    cb => {
-      mulliganListeners.add(cb);
-      return () => {
-        mulliganListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useRemoteCollapses(): readonly RemoteCollapseEvent[] {
-  const getSnapshot = () => activeRemoteCollapses;
-  return useSyncExternalStore(
-    cb => {
-      remoteCollapseListeners.add(cb);
-      return () => {
-        remoteCollapseListeners.delete(cb);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
-
-export function useDeckShuffle(side: SideCode | null): DeckShuffleEvent | null {
-  const getSnapshot = () => (side ? deckShuffles.get(side) ?? null : null);
-  return useSyncExternalStore(
-    cb => {
-      if (!side) return () => {};
-      let set = deckShuffleListeners.get(side);
-      if (!set) {
-        set = new Set();
-        deckShuffleListeners.set(side, set);
-      }
-      set.add(cb);
-      return () => {
-        set!.delete(cb);
-        if (set!.size === 0) deckShuffleListeners.delete(side);
-      };
-    },
-    getSnapshot,
-    getSnapshot,
-  );
-}
+export const useStatCallout = (slot: StatCalloutSlot): StatCallout | null => useFxKey(statCallouts, slot) ?? null;
+export const useLastActed = (cardId: string | null): LastActedEntry | null => useFxKey(lastActed, cardId) ?? null;
+export const useSubroutineToasts = (): readonly SubroutineToast[] => useFx(subToasts);
+export const useRunRedirect = (): RunRedirectEvent | null => useFx(redirect);
+export const useRunInitiated = (): RunInitiatedEvent | null => useFx(runInitiated);
+export const useRunEnded = (): RunEndedEvent | null => useFx(runEnded);
+export const useRunConduitState = (): RunConduitState | null => useFx(runConduit);
+export const useConduitPlugging = (): boolean => useFx(conduitPlugging);
+export const useBreakerBoosted = (cardId: string | null): number => useFxKey(boostedBreakers, cardId) ?? 0;
+export const useIceBroken = (iceId: string | null): BrokenSubsEvent | null => useFxKey(brokenIce, iceId) ?? null;
+export const useCardFlights = (): readonly CardFlightEvent[] => useFx(cardFlights);
+export const useIncomingCard = (cardId: string | null): boolean => useFxKey(incomingCards, cardId) !== undefined;
+export const useDamageBolts = (): readonly DamageBoltEvent[] => useFx(damageBolts);
+export const useCreditStreams = (): readonly CreditStreamEvent[] => useFx(creditStreams);
+export const useCreditPulse = (side: SideCode): number => useFxKey(creditPulses, side) ?? 0;
+export const useTagBeams = (): readonly TagBeamEvent[] => useFx(tagBeams);
+export const useTagFx = (): TagPillFx | null => useFx(tagFx);
+export const useTokenHops = (): readonly TokenHopEvent[] => useFx(tokenHops);
+export const useBadPubPulse = (): number => useFx(badPubPulse);
+export const useVirusPurge = (): VirusPurgeEvent | null => useFx(virusPurge);
+export const useClickPulse = (side: SideCode): number => useFxKey(clickPulses, side) ?? 0;
+export const useMulliganFx = (): MulliganFxEvent | null => useFx(mulligan);
+export const useRemoteCollapses = (): readonly RemoteCollapseEvent[] => useFx(remoteCollapses);
+export const useDeckShuffle = (side: SideCode | null): DeckShuffleEvent | null => useFxKey(deckShuffles, side) ?? null;

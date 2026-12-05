@@ -419,8 +419,3 @@ function delayedRunSources(state: GameState, type: TriggerEvent['type']): CardIn
     return card ? [card] : [];
   });
 }
-
-/** Looks up a card by id in any zone (used for run effects and persistent cards). */
-export function cardById(state: GameState, instanceId: string): CardInstance | undefined {
-  return findCardAnywhere(state, instanceId);
-}

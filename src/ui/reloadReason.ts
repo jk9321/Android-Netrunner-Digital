@@ -27,7 +27,7 @@ interface AliveMark {
   heapMb?: number;
 }
 
-export interface ReloadLogEntry {
+interface ReloadLogEntry {
   at: number;
   message: string;
 }

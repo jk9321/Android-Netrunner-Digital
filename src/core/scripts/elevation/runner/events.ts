@@ -37,7 +37,7 @@ const charmFlow = prompts({
   }),
 });
 
-export const charmOffensive: CardScript = {
+const charmOffensive: CardScript = {
   onPlay: ctx => startRun(ctx.state, 'archives', { source: runSource(ctx), eventCode: ctx.card.cardCode }),
   onRunEnds: (ctx, run) => {
     const titles = new Set(
@@ -160,7 +160,7 @@ export const lieLow: CardScript = {
 // Maintenance Access (Run, Double): As an additional cost to play this event,
 // spend click. Run Archives. When you would approach Archives (after passing all
 // ice), instead change the attacked server to HQ and approach HQ.
-export const maintenanceAccess: CardScript = {
+const maintenanceAccess: CardScript = {
   extraClicks: 1,
   onPlay: ctx => startRun(ctx.state, 'archives', { source: runSource(ctx), eventCode: ctx.card.cardCode, redirectToHq: true }),
 };

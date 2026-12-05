@@ -8,7 +8,7 @@ import { ViewMode } from './viewer';
 export const VIEW_MODE_KEY = 'netrunner.viewMode';
 
 /** The view mode last used in a two-player game (pass and play when none was saved). */
-export function savedViewMode(): ViewMode {
+function savedViewMode(): ViewMode {
   const v = readStorage(VIEW_MODE_KEY);
   if (v === 'open' || v === 'hotseat' || v === 'corp' || v === 'runner') return v;
   return 'hotseat';

@@ -30,7 +30,7 @@ const SETTING_KEYS = [
   'netrunner.difficulty',
 ];
 /** Everything the handoff carries. Reload diagnostics stay behind. */
-export const HANDOFF_KEYS = [CUSTOM_DECKS_KEY, ...LIST_KEYS, SAVED_GAME_KEY, ...SETTING_KEYS];
+const HANDOFF_KEYS = [CUSTOM_DECKS_KEY, ...LIST_KEYS, SAVED_GAME_KEY, ...SETTING_KEYS];
 
 // Browsers cap link length (Firefox at about 1 MB), so a game in progress
 // that would push the link past this is left behind. Decks are about 1 KB each.

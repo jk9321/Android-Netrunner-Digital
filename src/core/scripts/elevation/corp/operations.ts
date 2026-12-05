@@ -13,7 +13,7 @@ import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } fr
 import { askInstallFromHQ, ids, installFromHQ, installable,  safePlayBlockerFrom, type } from './helpers';
 
 // Nanomanagement: Gain click click.
-export const nanomanagement: CardScript = {
+const nanomanagement: CardScript = {
   onPlay: ({ state }) => {
     state.corp.clicks += 2;
     addLog(state, 'corp', 'Corp gained [click][click].');
@@ -21,7 +21,7 @@ export const nanomanagement: CardScript = {
 };
 
 // Top-Down Solutions: Draw 2 cards. Install up to 2 cards from HQ (one at a time).
-export const topDownSolutions: CardScript = {
+const topDownSolutions: CardScript = {
   onPlay: ctx => {
     drawForEffect(ctx.state, 'corp', 2, 'Top-Down Solutions');
     if (!ctx.state.winner) askInstallFromHQ(ctx, 2, '');
@@ -75,7 +75,7 @@ const biggerPictureFlow = prompts({
   }),
 });
 
-export const biggerPicture: CardScript = {
+const biggerPicture: CardScript = {
   canPlay: ({ state }) => (state.runner.tags > 0 ? null : 'The Runner must be tagged'),
   onPlay: ctx => {
     const tags = ctx.state.runner.tags;
@@ -119,7 +119,7 @@ const ipFlow = prompts({
   }),
 });
 
-export const ipEnforcement: CardScript = {
+const ipEnforcement: CardScript = {
   canPlay: ({ state }) => (ipTargets(state).length > 0 ? null : 'Needs an agenda in the Runner\'s score area worth no more than their tags'),
   // The Corp chooses X when paying (rule 1.16.6c). Only an X that matches an agenda's printed
   // points installs anything, so each option pairs an X with the agenda it takes back.
@@ -269,7 +269,7 @@ const measuredFlow = prompts({
   }),
 });
 
-export const measuredResponse: CardScript = {
+const measuredResponse: CardScript = {
   canPlay: ({ state }) => {
     if (threatLevel(state) < 4) return 'The threat level must be 4 or greater';
     return state.runnerLastTurnRuns.some(r => r.successful) ? null : 'The Runner did not make a successful run during their last turn';

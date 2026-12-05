@@ -182,7 +182,7 @@ export interface CardScript {
 }
 
 /** Additional costs to steal an agenda (rules 1.16.3a). */
-export interface StealCost {
+interface StealCost {
   clicks?: number;
   credits?: number;
   /** Cards from the grip, at random, to the bottom of the stack (Daniela Jorge Inácio). */
@@ -266,7 +266,7 @@ export type TriggerEvent =
 /** Where a card was accessed from. */
 export type AccessZone = 'installed' | 'hq' | 'rd' | 'archives';
 
-export type TriggerType = TriggerEvent['type'];
+type TriggerType = TriggerEvent['type'];
 
 /** Which occurrences of each event a "first time each turn" condition counts (CardScript.firstEachTurn). */
 export type TriggerMatchers = {
@@ -376,7 +376,7 @@ export interface CardModifiers {
  * `use` pays the cost (possibly via a prompt) and then trashes the accessed
  * card with trashAccessedCard().
  */
-export interface AccessAbility {
+interface AccessAbility {
   label: string;
   canUse(ctx: EffectContext, accessed: Card): boolean;
   use(ctx: EffectContext, accessed: Card): void;

@@ -33,13 +33,13 @@ interface NrdbCard {
   type_code: string;
 }
 
-export interface NrdbIndex {
+interface NrdbIndex {
   cards: Map<string, NrdbCard>;
   packs: Map<string, string>;
 }
 
 /** A published decklist (numeric id) or a shared private deck (uuid). */
-export interface DeckRef {
+interface DeckRef {
   kind: 'decklist' | 'deck';
   id: string;
 }
@@ -70,7 +70,7 @@ async function getJson<T>(fetchFn: FetchFn, path: string): Promise<T[]> {
 let indexPromise: Promise<NrdbIndex> | null = null;
 
 /** Every NetrunnerDB card and pack, fetched once and kept for the page's lifetime. */
-export function loadNrdbIndex(fetchFn: FetchFn = fetch): Promise<NrdbIndex> {
+function loadNrdbIndex(fetchFn: FetchFn = fetch): Promise<NrdbIndex> {
   indexPromise ??= Promise.all([getJson<NrdbCard>(fetchFn, 'cards'), getJson<{ code: string; name: string }>(fetchFn, 'packs')])
     .then(([cards, packs]) => ({ cards: new Map(cards.map(c => [c.code, c])), packs: new Map(packs.map(p => [p.code, p.name])) }))
     .catch(e => {
@@ -106,7 +106,7 @@ export function extractDeckRefs(text: string): DeckRef[] {
 }
 
 /** Turns NetrunnerDB's card codes into titles; cards we lack keep the set they come from. */
-export function nrdbToParsed(deck: NrdbDecklist, index: NrdbIndex): ParsedDeck {
+function nrdbToParsed(deck: NrdbDecklist, index: NrdbIndex): ParsedDeck {
   const parsed: ParsedDeck = { name: deck.name, entries: [] };
   for (const [code, count] of Object.entries(deck.cards ?? {})) {
     const card = index.cards.get(code);
@@ -123,11 +123,11 @@ export function nrdbToParsed(deck: NrdbDecklist, index: NrdbIndex): ParsedDeck {
   return parsed;
 }
 
-export function deckUrl(ref: DeckRef): string {
+function deckUrl(ref: DeckRef): string {
   return ref.kind === 'decklist' ? `https://netrunnerdb.com/en/decklist/${ref.id}` : `https://netrunnerdb.com/en/deck/view/${ref.id}`;
 }
 
-export function toCandidate(ref: DeckRef, deck: NrdbDecklist, index: NrdbIndex): BulkCandidate {
+function toCandidate(ref: DeckRef, deck: NrdbDecklist, index: NrdbIndex): BulkCandidate {
   const result = resolveImport(nrdbToParsed(deck, index));
   if (result.deck && deck.user_name) result.deck.credit = deck.user_name;
   return {

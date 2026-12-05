@@ -10,7 +10,7 @@ import { PAYMENT_MODE_LABELS, setPaymentMode, usePaymentMode } from '../paymentM
 import type { OnlineInfo } from '../useOnlineController';
 import { ViewMode } from '../viewer';
 
-export const SIZES: { size: CardSize; label: string; active: string }[] = [
+const SIZES: { size: CardSize; label: string; active: string }[] = [
   { size: 'normal', label: 'Normal', active: 'bg-slate-700' },
   { size: 'large', label: 'Large', active: 'bg-cyan-600' },
 ];

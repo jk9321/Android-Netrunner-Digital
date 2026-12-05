@@ -53,7 +53,7 @@ export const newTableState = (setup: GameSetup): GameState => createInitialGameS
 
 // --- The table ----------------------------------------------------------------------
 
-export interface TableHooks {
+interface TableHooks {
   /** Asks the person to confirm (the install-replacement dialog). */
   confirm(message: string, options: { title: string; confirmLabel: string; danger: boolean }): Promise<boolean>;
   alert(message: string, options: { title: string }): void;

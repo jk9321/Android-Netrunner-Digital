@@ -17,7 +17,7 @@ interface DialogRequest {
   resolve: (ok: boolean) => void;
 }
 
-export interface DialogOptions {
+interface DialogOptions {
   title?: string;
   confirmLabel?: string;
   cancelLabel?: string;

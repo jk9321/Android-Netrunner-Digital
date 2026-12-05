@@ -3,7 +3,7 @@
  * Definitions are short summaries of the NSG Comprehensive Rules (v26.03); section numbers point there.
  */
 
-export interface GlossaryEntry {
+interface GlossaryEntry {
   term: string;
   text: string;
   /** Regex sources (matched case-insensitively, whole words) that mark this term in card text. */

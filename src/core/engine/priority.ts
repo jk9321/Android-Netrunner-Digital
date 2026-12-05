@@ -222,7 +222,7 @@ function turnStartOptionsAI(state: GameState): boolean {
 }
 
 /** Can `side` use a paid ability (one that costs no click) right now? A cheap check, without carrying it out. */
-export function hasUsableAbility(state: GameState, side: SideCode): boolean {
+function hasUsableAbility(state: GameState, side: SideCode): boolean {
   return abilitySources(state, side).some(({ card, where }) =>
     (getCardScript(card.cardCode)?.abilities ?? []).some((ability, index) => {
       if (ability.clicks || !abilityUsableFrom(ability, where, cardDef(card).side_code === side)) return false;

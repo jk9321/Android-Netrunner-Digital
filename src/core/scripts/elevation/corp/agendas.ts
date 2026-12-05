@@ -80,7 +80,7 @@ const trendsettingFlow = prompts({
   }),
 });
 
-export const aggressiveTrendsetting: CardScript = {
+const aggressiveTrendsetting: CardScript = {
   triggers: {
     runner_trashed_corp_card: (ctx, e) => {
       const { state } = ctx;
@@ -113,7 +113,7 @@ const ingatanFlow = prompts({
   server: choice<InstallData>((ctx, a, _d, source) => void installCorpChoice(ctx.state, source, a.raw, { ignoreCosts: true })),
 });
 
-export const projectIngatan = dividendAgenda(1, 'install 1 card from Archives', state => ingatanTargets(state).length > 0, ingatanFlow);
+const projectIngatan = dividendAgenda(1, 'install 1 card from Archives', state => ingatanTargets(state).length > 0, ingatanFlow);
 
 // Proprionegation: When you score this agenda, place 1 agenda counter on it. Hosted agenda
 // counter: The Runner moves to the outermost position of Archives. Use only during a run.
@@ -162,7 +162,7 @@ const embeddedFlow = prompts({
   }),
 });
 
-export const embeddedReporting = dividendAgenda(2, 'search R&D for 1 operation and put it on top', state => rdOperations(state).length > 0, embeddedFlow);
+const embeddedReporting = dividendAgenda(2, 'search R&D for 1 operation and put it on top', state => rdOperations(state).length > 0, embeddedFlow);
 
 // Off the Books: Dividends 1. When your discard phase ends, you may remove 1 hosted agenda
 // counter to search R&D for 1 card and reveal it. (Shuffle R&D.) You may install that
@@ -205,7 +205,7 @@ function offTheBooksToHQ(state: GameState, card: CardInstance): void {
   revealInHand(state, 'corp', [card]);
 }
 
-export const offTheBooks = dividendAgenda(1, 'search R&D for 1 card', state => state.corp.rd.length > 0, offTheBooksFlow);
+const offTheBooks = dividendAgenda(1, 'search R&D for 1 card', state => state.corp.rd.length > 0, offTheBooksFlow);
 
 // Next Big Thing: When this agenda is scored or stolen, place 1 agenda counter on it.
 // click, hosted agenda counter: Draw 4 cards. Shuffle any number of cards from HQ into
@@ -224,7 +224,7 @@ const nextBigThingFlow = prompts({
   }),
 });
 
-export const nextBigThing: CardScript = {
+const nextBigThing: CardScript = {
   triggers: {
     agenda_scored: onScore(({ card }) => addCounters(card, 'agenda', 1)),
     agenda_stolen: onScore(({ card }) => addCounters(card, 'agenda', 1)),
