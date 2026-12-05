@@ -24,6 +24,9 @@
  *   the central tag punisher share with the facedown installed ice at the pool's ice share left over.
  *   R-D 2c c1b rewrote it again: 44 of 1,499 boards moved (by at most 77%; 14 reports), the rig cards' standing worths
  *   that read runSuccess (perTurn) now read the Runner's next turn, not the clicks left on a mid-turn board (red team S2).
+ *   R-253 (count first) rewrote it again: 13 of 1,499 boards moved (by at most 4.7%; report-23, -27, -36, -56), the
+ *   break plans' spends at their owners (counters at counterWorth, Audrey's discards at damageWorth, a bioroid's click
+ *   at clickRate) moving the ice prices the rig's run worths read.
  *   X-05 rewrote it again: 69 of 1,499 boards moved (12 reports) and 3 were added, not by pricing: abilities that trigger
  *   together now resolve one at a time (rules 9.2.8d) and the rewritten replays answer an order question as an extra
  *   move, so the every-sixth-move boards are other boards; in report-32, -33 and -34 (no move added) one board each moved,

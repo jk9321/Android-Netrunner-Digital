@@ -3,7 +3,7 @@ import '../src/ai';
 import { answerPrompt, psiBid } from '../src/ai/prompts';
 import { bestBreakPlan, knownSubroutineCost } from '../src/ai/runs';
 import { giveCard, installIceForTest, installProgramForTest, newGame, scoreForTest, startRunnerTurn } from './helpers';
-import { createCardInstance, GameState } from '../src/core';
+import { createCardInstance, findCardAnywhere, GameState } from '../src/core';
 
 const L = { airblade: '34022', audrey: '34004', banner: '34005', lobisomem: '34090', spike: '34092', slap: '34026', ablative: '34034', valentao: '34060', piranhas: '34117', capacitor: '34116' };
 const GRUBBER = '36050'; // barrier, strength 5, 2 subroutines
@@ -39,8 +39,10 @@ describe('Liberation AI', () => {
     const plan = bestBreakPlan(s, ice, 1)!;
     expect(plan.breaker.instanceId).toBe(audrey.instanceId);
     expect(plan.boostsNeeded).toBe(1);
-    s.runner.grip = [];
-    expect(bestBreakPlan(s, ice, 1)).toBeNull();
+    // A copy: the asked state is read only (its discard is priced by damageWorth since R-253, which freezes it in tests)
+    const t = structuredClone(s);
+    t.runner.grip = [];
+    expect(bestBreakPlan(t, findCardAnywhere(t, ice.instanceId)!, 1)).toBeNull();
   });
 
   it('Lobisomem: breaks barriers with its X ability while it has a power counter', () => {

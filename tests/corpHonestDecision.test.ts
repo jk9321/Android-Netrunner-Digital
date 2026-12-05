@@ -152,6 +152,17 @@ const REZ: [string, () => GameState][] = [
       return s;
     },
   ],
+  // R-253 item 5: a rezzed bioroid's click-break at clickRate (1.25 a click, was 1.5) moves the margin on the two boards
+  // above, where the real grip no longer moves the answer; with the Runner 2 credits richer it does again (real rez,
+  // view pass), so the test keeps a rez whose real-grip answer differs
+  [
+    '(d) deal 1841 #87, the Runner 2 credits more',
+    () => {
+      const s = read('honest-corp-rez-1841-87.json');
+      s.runner.credits += 2;
+      return s;
+    },
+  ],
 ];
 const MONEY: [string, () => GameState][] = [['(e) the money step with plays that draw (deal 1001 T10)', drawPlays]];
 

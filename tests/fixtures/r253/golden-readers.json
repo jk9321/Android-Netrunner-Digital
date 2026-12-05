@@ -1,0 +1,129 @@
+{
+ "Lobisomem / barrier, a counter": {
+  "readers": {
+   "breakPlans": [
+    {
+     "breaker": "34090",
+     "credits": 3,
+     "value": 1.5,
+     "boosts": 1,
+     "byAbility": true,
+     "spends": {
+      "counters": {
+       "kind": "power",
+       "n": 1
+      }
+     }
+    }
+   ],
+   "iceCost": 4.5
+  }
+ },
+ "Lobisomem / barrier, no counter": {
+  "twin": {
+   "breakPlans": [
+    {
+     "breaker": "34090",
+     "credits": 3,
+     "value": 1.5,
+     "boosts": 1,
+     "byAbility": true,
+     "spends": {
+      "counters": {
+       "kind": "power",
+       "n": 1
+      }
+     }
+    }
+   ],
+   "iceCost": 4.5
+  }
+ },
+ "Mayfly / an ice it does not break": {
+  "readers": {
+   "iceCost": 3.75
+  }
+ },
+ "Hantu / an ice it breaks": {
+  "readers": {
+   "breakPlans": [
+    {
+     "breaker": "35008",
+     "credits": 2,
+     "value": 1,
+     "boosts": 1,
+     "byAbility": true,
+     "spends": {
+      "counters": {
+       "kind": "virus",
+       "n": 1
+      }
+     }
+    }
+   ],
+   "iceCost": 3
+  }
+ },
+ "Hantu / an ice it does not break": {
+  "twin": {
+   "breakPlans": [
+    {
+     "breaker": "35008",
+     "credits": 2,
+     "value": 1,
+     "boosts": 1,
+     "byAbility": true,
+     "spends": {
+      "counters": {
+       "kind": "virus",
+       "n": 1
+      }
+     }
+    }
+   ],
+   "iceCost": 3
+  }
+ },
+ "Audrey v2 / an ice it breaks": {
+  "readers": {
+   "breakPlans": [
+    {
+     "breaker": "34004",
+     "credits": 0,
+     "value": 2.75,
+     "boosts": 1,
+     "byAbility": false,
+     "spends": {
+      "counters": {
+       "kind": "virus",
+       "n": 1
+      },
+      "gripCards": 1
+     }
+    }
+   ],
+   "iceCost": 2.75
+  }
+ },
+ "Audrey v2 / an ice it does not break": {
+  "twin": {
+   "breakPlans": [
+    {
+     "breaker": "34004",
+     "credits": 0,
+     "value": 2.75,
+     "boosts": 1,
+     "byAbility": false,
+     "spends": {
+      "counters": {
+       "kind": "virus",
+       "n": 1
+      },
+      "gripCards": 1
+     }
+    }
+   ],
+   "iceCost": 2.75
+  }
+ }
+}

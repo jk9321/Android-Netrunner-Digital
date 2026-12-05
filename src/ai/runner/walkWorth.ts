@@ -8,12 +8,13 @@
  *                    guessed credits in one call; a gain at the credit slide. R-146: the hosted and stealth credits
  *                    spent, each card's at its own counterWorth (cardCredits.ts), with the counters
  *   clicks           runClick a click (the run's own when planning, and each click the line spends)
- *   cards lost       damageWorth for the cards damage and a plan's discards take (one call on the total), and
+ *   cards lost       damageWorth for the cards damage and a plan's discards take (one call on the total; R-253: the
+ *                    discards' owner, which the plans' value reads too), and
  *                    coreDamageWorth for each core damage (its hand size; SUB_RULES' core rule's form)
  *   tags             tagCost a tag taken
  *   counters         counterWorth a counter spent, by rig card
  *   rig cards        runnerEffect for a card trashed (runBypasses' price of a card used up; trashedCardCost where the
- *                    entry has none), SUB_RULES' "to the grip" price for a card bounced (Lethe: a reinstall, not a loss)
+ *                    entry has none), bouncedCardPrice for a card bounced (Lethe: a reinstall, not a loss; SUB_ROWS' toGrip)
  *   labels           SUB_RULES' price of each effect the walk cannot carry (knownSubroutineCost, 2 when unknown)
  *   Corp credits     the Corp's credits the line moves (a rez paid, a gain), on every end, by the
  *                    credit's owner as the Runner prices the Corp's (sideCreditValue's marginal, creditsLessCost; the
@@ -23,17 +24,20 @@
  *                    rig's extra accesses less their cost (breachAccesses), the success credits and bonus (RunOptions)
  *   unknown ice      icePrice's credits and value and unrezzedDamageRisk for each unknown
  *                    unrezzed ice ahead (rezTax's share), the wasted-credit share (outsidePrice); a known one is walked
- * A flatline is the game lost (flatlineWorth). The no-steal breach (row 19) is worth no breach; the discards' owner and
- * the bounced card's are open questions. R-204: a noBreach or no-steal end prices the success riders (6.9.5a); a no-steal
- * end still prices no trap's downside (row 19, a known gap).
+ * A flatline is the game lost (flatlineWorth). The no-steal breach (row 19) is worth no breach; the discards' owner is
+ * damage (R-253 item 3) and the bounced card's bouncedCardPrice (item 7, the rig-wide card until R-257). R-204: a
+ * noBreach or no-steal end prices the success riders (6.9.5a); a no-steal end still prices no trap's downside (row 19,
+ * a known gap).
  */
 import { CardInstance, GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
-import { availableCredits } from '../../core/engine/cardEffects';
+import { availableCredits, counters } from '../../core/engine/cardEffects';
 import { coreDamageWorth, damageWorth, runnerEffect } from '../effectValues';
 import { counterWorth, countersWorth } from '../counterValues';
-import { cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
-import { breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
+import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
+import { runnerCardValue } from '../cardValues';
+import { profileOf } from '../cardProfiles';
+import { bouncedCardPrice, breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
 import type { BreachPurse, RunOptions } from '../runs';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
@@ -344,7 +348,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   }
   let lostCards = 0;
   for (const i of e.gone) {
-    if (e.bounced.includes(i)) lostCards += 0.5 * trashedCardCost(state) + 1;
+    if (e.bounced.includes(i)) lostCards += bouncedCardPrice(state);
     // The card as it leaves, its counters the end board's (AirbladeX "when it is empty, trash it": its spent counters
     // are priced above, so the card's own worth, which is its counters, is not priced again; RULE-ONE-OWNER). R-143: its
     // rig worth as the board loses it, the hook plus the counters it holds (countersWorth, as addRigCard sums)
@@ -407,14 +411,18 @@ export function rezzedOn(state: GameState, up: string[]): GameState['corp']['ser
 
 /**
  * One rig card's loss as the end board prices it (`endParts`' lostCards, its one owner; R-C2 Part 1d, R-143): the card as
- * it leaves, with `virus` and `power` counters, at its rig worth (the `runner` hook plus the counters it holds), or the
- * rig-wide `trashedCardCost` where it has no hook (every icebreaker). F199 reads it as the take's static price
- * (runLine.ts runnerReading's takePrice).
+ * it leaves, with `virus` and `power` counters, at its rig worth plus the counters it holds. Its rig worth is the
+ * `runner` hook; with no hook, a card with a payout profile (Telework Contract, Open Market) is addRigCard's term
+ * (evaluate.ts runnerRigValue: `RATES.rigCardScale * runnerCardValue` at its hosted credits, which count there and not
+ * again as a counter; R-254 rev 1); any other card with no hook (every icebreaker) is the rig-wide `trashedCardCost`
+ * until R-257 (a known breaker lost at its coverage delta). F199 reads it as the take's static price (runLine.ts
+ * runnerReading's takePrice).
  */
 export function lostCardPrice(state: GameState, card: CardInstance, virus: number, power: number): number {
   const gone = { ...card, tokens: { ...card.tokens, virus, power } };
   const fx = runnerEffect(state, gone.cardCode, gone);
-  return fx === undefined ? trashedCardCost(state) : fx + countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power');
+  const worth = fx ?? (profileOf(gone.cardCode) ? RATES.rigCardScale * runnerCardValue(gone.cardCode, state, gone, counters(gone, 'credit')) : trashedCardCost(state));
+  return worth + countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power');
 }
 
 /** A flatline (10.4.4): the game lost. */
