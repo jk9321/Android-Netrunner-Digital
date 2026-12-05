@@ -1,6 +1,6 @@
 # AI priced quantities: one owner each
 
-Rule (`docs/ai-process.md`, "One owner per quantity"): each quantity below has one owning function. A branch may not add another computation of it. The "known duplicates" column may only go down. Reviews check this file against the diff; every code audit recounts it. Source of the first counts: `/mnt/project-files/audits/2026-11-13-ai-corp/report.md` (beta ef644c0).
+Rule (`docs/ai/core.md`, `RULE-ONE-OWNER`): each quantity below has one owning function. A branch may not add another computation of it. The "known duplicates" column may only go down. Reviews check this file against the diff; every code audit recounts it. Source of the first counts: `/mnt/project-files/audits/2026-11-13-ai-corp/report.md` (beta ef644c0).
 
 Learned settings (learned round 1 part 1): a hand-set number ruled learnable in part 0 is an entry of `src/ai/params.ts`, named below as `K.<id>`; its value lives only in a table (`src/ai/params/round-0.json` in play) and is read as `P(K.<id>)` in the current pricing frame's table (`src/ai/pricing.ts`). Each entry names its owning quantity. Which table a frame reads: a two-sided entry the frame side's role (`active` for the decision's root side, `published` for the side it models), a one-sided entry its owner's role, an entry in no vector round-0 (`params.ts` `compositeTable`, one table per frame side and root side); a break plan's spends and a bioroid's break clicks are the Runner's, read in `modelling('runner')` in every frame (`runs.ts` `valueOnRead`, `selfBreakPrice`).
 

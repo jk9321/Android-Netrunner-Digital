@@ -8,7 +8,7 @@ Written for Gemini, working in `github.com/jk9321/Android-Netrunner-Digital` wit
 
 ## 0. Rules (read before starting)
 
-**Read first:** `CLAUDE.md` and `docs/ai-process.md` in the repo, whole. Where this file is stricter, this file wins.
+**Read first:** `CLAUDE.md` and `docs/ai/*.md` in the repo, whole. Where this file is stricter, this file wins.
 
 **Hard limits**
 1. Commit only to `gemini-issues-64-66`. Never push to `main` or `beta`, never merge anything into anything, never open a PR. A Claude thread (the Runner rework coordinator) reviews the branch and merges what passes.
