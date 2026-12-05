@@ -21,7 +21,7 @@ import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
 import '../src/ai'; // corpAI.ts fills the Corp ports decideRez's simulations read
 import { CARDS } from '../src/ai/cards';
-import { decideRez } from '../src/ai/corp/rez';
+import { decideRez, stopReadings } from '../src/ai/corp/rez';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { installCorpForTest, installIceForTest, newGame, setIdentity, startRunnerTurn } from './helpers';
@@ -61,6 +61,9 @@ function atApproach(target: string, before: (s: GameState) => void, after: (s: G
 const code = (s: GameState, a: GameAction | null) => (a?.type === 'USE_ABILITY' ? findCardAnywhere(s, a.cardInstanceId)?.cardCode ?? null : a?.type ?? null);
 /** The stoppers the engine lets the Corp use here (the policy's legal uses). */
 const usable = (s: GameState) => getLegalActions(s, 'corp').flatMap(a => (a.type === 'USE_ABILITY' ? [findCardAnywhere(s, a.cardInstanceId)?.cardCode] : [])).sort();
+/** Each legal stopper's reading on the board (corp/rez.ts stopReadings: fires by its own rule, stopGain), by card code. */
+const readings = (s: GameState) =>
+  Object.fromEntries(asSide('corp', () => inDecision(s, 'corp', () => stopReadings(s))).map(r => [r.action.type === 'USE_ABILITY' ? findCardAnywhere(s, r.action.cardInstanceId)?.cardCode : '?', r]));
 /** The Corp's rez decision at the window (no card to rez: the run stoppers answer). */
 const stop = (s: GameState) => code(s, asSide('corp', () => inDecision(s, 'corp', () => decideRez(s, []))));
 
@@ -91,27 +94,48 @@ describe('U8: the run stoppers as card entries', () => {
 
   it('runStopper and its policy hold no card code (a new stopper is a card entry)', () => {
     const text = readFileSync(new URL('../src/ai/corp/rez.ts', import.meta.url), 'utf8');
-    const path = text.slice(text.indexOf('const STOP_IMPORTANCE'), text.indexOf('function leoGain'));
+    // Part 2: the policy, the choice and stopGain, up to the let-in owner's placeholder card (a non-agenda, not a stopper)
+    const path = text.slice(text.indexOf('const STOP_IMPORTANCE'), text.indexOf('const NOT_AN_AGENDA'));
     expect(path).toContain('function runStopper');
+    expect(path).toContain('function stopGain');
     expect(path.match(/['"`]\d{5}['"`]/g) ?? []).toEqual([]);
   });
 
-  it('LEO: with leoGain above 0 (a bioroid protecting a remote whose agenda the run would steal) LEO fires, ahead of The Red Room', { timeout: T }, () => {
+  // Learned round 1 part 2 (brief rev 2, the hybrid; Jeff's ruling "price them, LEO wins ties"): LEO is priced (its
+  // stopGain above 0), The Red Room keeps its gate, and of the uses that fire the higher stopGain fires; LEO only wins a tie
+  it('LEO with The Red Room on a remote holding an agenda: both fire, the higher stopGain fires', { timeout: T }, () => {
     const s = atApproach('remote1', st => {
       setIdentity(st, 'corp', C.LEO);
       agendaIn(st, 'remote1');
       withCounter(st, C.RED_ROOM, 'hq', 'power');
     }, st => {
       installIceForTest(st, C.BRAN, 'remote1', true);
-      // corp-cp-fix rev 1 C1 (F195): LEO's end is final only where the Runner can't come back this turn: here no click left
       st.runner.clicks = 0;
     });
     expect(usable(s)).toEqual([C.LEO, C.RED_ROOM].sort());
-    expect(stop(s)).toBe(C.LEO);
-    // With clicks left the Runner reruns the remote LEO opened (Brân its only ice): LEO is kept (rev 1 C1, leoGain's gate)
+    const r = readings(s);
+    expect(r[C.LEO].fires && r[C.RED_ROOM].fires).toBe(true);
+    expect(stop(s)).toBe(r[C.LEO].gain >= r[C.RED_ROOM].gain ? C.LEO : C.RED_ROOM);
+    // S3 (rev 1, option 2): with clicks left the rerun gate does not zero LEO while The Red Room is still a use for the remote
     const open = structuredClone(s);
     open.runner.clicks = 3;
-    expect(stop(open)).not.toBe(C.LEO);
+    expect(readings(open)[C.LEO].gain).not.toBe(0);
+  });
+
+  it('LEO alone with clicks left on the remote it opens: kept by the rerun gate (F195; S3: no other stopper use left)', { timeout: T }, () => {
+    const s = atApproach('remote1', st => {
+      setIdentity(st, 'corp', C.LEO);
+      agendaIn(st, 'remote1');
+    }, st => {
+      installIceForTest(st, C.BRAN, 'remote1', true);
+      st.runner.clicks = 3;
+    });
+    expect(usable(s)).toEqual([C.LEO]);
+    expect(readings(s)[C.LEO]).toMatchObject({ fires: false, gain: 0 });
+    expect(stop(s)).toBe(null);
+    const last = structuredClone(s);
+    last.runner.clicks = 0;
+    expect(stop(last)).toBe(C.LEO);
   });
 
   it('The Red Room: fires at importance 6 (Archives with a facedown agenda), not below (Archives with none, 0.5)', { timeout: T }, () => {
@@ -126,22 +150,22 @@ describe('U8: the run stoppers as card entries', () => {
     expect(stop(low)).toBe(null);
   });
 
-  it('Event Horizon: kept at importance 6 (Archives with a facedown agenda), used at 7 or more (a remote holding an agenda)', { timeout: T }, () => {
+  // Part 2: Event Horizon is priced (stopGain less stopCardKept, the rerun gate inside), no longer SELF_TRASH_IMPORTANCE's
+  it('Event Horizon (priced): kept with Runner clicks left and the server open; fires on a remote holding an agenda with none', { timeout: T }, () => {
     // Rezzed from the start: the Runner ($10) pays 3 and 3 through its two subroutines
-    const six = atApproach('archives', st => {
-      archivesAgenda(st);
-      installIceForTest(st, C.EVENT_HORIZON, 'archives', true);
-      st.runner.credits = 10;
-    });
-    expect(usable(six)).toEqual([C.EVENT_HORIZON]);
-    expect(stop(six)).toBe(null);
-    const seven = atApproach('remote1', st => {
+    const remote = atApproach('remote1', st => {
       agendaIn(st, 'remote1');
       installIceForTest(st, C.EVENT_HORIZON, 'remote1', true);
       st.runner.credits = 10;
     });
-    expect(usable(seven)).toEqual([C.EVENT_HORIZON]);
-    expect(stop(seven)).toBe(C.EVENT_HORIZON);
+    expect(usable(remote)).toEqual([C.EVENT_HORIZON]);
+    expect(remote.runner.clicks).toBeGreaterThan(0);
+    expect(readings(remote)[C.EVENT_HORIZON]).toMatchObject({ fires: false, gain: 0 });
+    expect(stop(remote)).toBe(null);
+    const last = structuredClone(remote);
+    last.runner.clicks = 0;
+    expect(readings(last)[C.EVENT_HORIZON].gain).toBeGreaterThan(0);
+    expect(stop(last)).toBe(C.EVENT_HORIZON);
   });
 
   it('Perfect Recall: fires with a target (a copy in HQ of the agenda in the root), not without one', { timeout: T }, () => {

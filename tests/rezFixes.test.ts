@@ -18,7 +18,7 @@ import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { agendasUnseen } from '../src/ai/corp/pools';
-import { countedRez, letInValue, spendsKept } from '../src/ai/corp/rez';
+import { countedRez, letInValue, spendsKept, stopReadings } from '../src/ai/corp/rez';
 import { evaluate } from '../src/ai/evaluate';
 import { answerPrompt, simulate } from '../src/ai/prompts';
 import { installCorpForTest, installIceForTest, newGame, setIdentity, startRunnerTurn } from './helpers';
@@ -126,11 +126,15 @@ describe('A: LEO falls through to the other run stoppers when its trash is not w
     expect(usable(s)).toEqual([C.LEO, C.RED_ROOM].sort());
     expect(stopper(s)).toBe(null);
   });
-  it('LEO not worth it, Event Horizon legal, importance 7: Event Horizon, by today\'s thresholds', { timeout: T }, () => {
+  // Part 2 (brief rev 2): Event Horizon is priced, no longer SELF_TRASH_IMPORTANCE's: two Offworld Office in an HQ of 12
+  // are not worth Event Horizon and its later stops (stopGain at most 0 after stopCardKept)
+  it('LEO not worth it, Event Horizon legal, importance 7: Event Horizon kept by its price (part 2)', { timeout: T }, () => {
     const s = withHorizon(atHq(BIG_HQ, { redRoom: false }));
     notWorthIt(s);
     expect(usable(s)).toEqual([C.LEO, C.EVENT_HORIZON].sort());
-    expect(stopper(s)).toBe(C.EVENT_HORIZON);
+    const eh = inCorp(s, () => stopReadings(s)).find(r => r.cost === 'trashSelf')!;
+    expect(eh.gain).toBeLessThanOrEqual(0);
+    expect(stopper(s)).toBe(null);
   });
   it('LEO not worth it, Event Horizon legal, importance under 7: no stopper, by today\'s thresholds', { timeout: T }, () => {
     const s = withHorizon(atHq(LOW_HQ, { redRoom: false }));

@@ -143,12 +143,14 @@ describe('R-D Part 5: a money run event\'s payoff on the success end board', () 
   // Red team P3: the card's credits come only on its own run's success (cardSucceeded: `breach && !e.reran`, rules 6.9.5a,
   // 5.2.7f). LEO Construction (the Corp's identity) ends the Clean Getaway run by trashing Brân; the rerun is a new run that
   // is not Clean Getaway's, so its breach pays no 6. Board: the joint hunt's aln815-T14 (rd-cp fixture), Alarm Clock answered
-  // no, with clicks to click through Brân's subroutines so LEO's stop is the Corp's answer (rdCpFix E 6b).
+  // no, with clicks to click through Brân's subroutines so LEO's stop is the Corp's answer (rdCpFix E 6b). Learned round 1
+  // part 2: the walk reads Brân at its iceWorth (4.75, was 1), so with more clicks than 4 the rerun makes LEO's end the
+  // Corp's loss and the walk's worst case is LEO kept; the board keeps 4.
   it('P3: a Clean Getaway run into LEO that reruns pays out no payoff; with LEO spent, the same run pays it', () => {
     const f = JSON.parse(readFileSync('tests/fixtures/rd-cp/aln815-T14-n.json', 'utf8')) as { state: GameState };
     const p = activePrompt(f.state)!;
     const s = structuredClone(simulate(f.state, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_choice', optionId: 'no' } } as GameAction)!);
-    s.runner.clicks = 8;
+    s.runner.clicks = 4;
     const o = runEventOptions(CLEAN_GETAWAY, s);
     const l = inDecision(s, 'runner', () => runLine(s, 'hq', o));
     expect(l.reaches).toBe(true);
