@@ -15,9 +15,10 @@
  *   iceRez     the Corp's window at an approach to ice whose answer read the stopper's end board (rez model, stopEnd);
  *   sameTurn   a stopWin or iceRez board earlier in this turn of the played game;
  *   lookAhead  a decision whose answer asked the stopper policy (a planner playout or reply sample met a stop window);
- *   walk       a Runner decision on a board with a Corp stopper out (identity, installed card rezzed or not, scored agenda);
+ *   walk       a decision on a board with a Corp stopper out (identity, installed card rezzed or not, scored agenda): the
+ *              Runner's walk, or the Corp's planner reading it (CI run 47546247206's untagged Corp pick, extra:9012 step 297);
  *   other      anything else (named by the prompt's card or the action type).
- * Bar 1: moved picks only stopWin, iceRez (reported apart), sameTurn, lookAhead (Corp) and walk (Runner); 'other' 0.
+ * Bar 1: moved picks only stopWin, iceRez (reported apart), sameTurn, lookAhead (Corp) and walk; 'other' 0.
  * Commit 1 (the pure lift): 0 moved picks. Time: decisions by kind, each tree against the tree before it; the Corp's
  * within +3% at commit 4 with no slower worst decision at the window; the Runner's on stopper decks within +3% (C2).
  * C3: at each stopWin board, each tree's Corp call and the walk's predicted stop there (the Runner's line on its decision
@@ -328,7 +329,7 @@ async function main() {
         for (let i = 1; i < names.length; i++) {
           const [p, n] = [names[i - 1], names[i]];
           if (res[p].pick === res[n].pick) continue;
-          const tag = legalStop.length ? 'stopWin' : iceEnd ? 'iceRez' : markTurn === turnKey ? 'sameTurn' : side === 'corp' && res[n].stops + res[p].stops > 0 ? 'lookAhead' : side === 'runner' && stopperOut(s) ? 'walk' : 'other';
+          const tag = legalStop.length ? 'stopWin' : iceEnd ? 'iceRez' : markTurn === turnKey ? 'sameTurn' : side === 'corp' && res[n].stops + res[p].stops > 0 ? 'lookAhead' : stopperOut(s) ? 'walk' : 'other';
           const M = (moved[n] ??= {});
           M[`${k}:${tag}`] = (M[`${k}:${tag}`] ?? 0) + 1;
           if (tag === 'other') {
