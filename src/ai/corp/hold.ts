@@ -1,7 +1,7 @@
 import { CardInstance, GameState, activePrompt, cardDef, getCardScript, isLegalAction, rezCostOf, availableCredits } from '../../core';
 import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
 import { canBreakSubroutinesWith, iceScript, iceSubroutines, iceSubtypes, isBioroid } from '../../core/engine/ice';
-import { approachFacts, bioroidBreakClicks, breakPlans, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts } from '../runs';
+import { approachFacts, bioroidBreakClicks, breakPlans, breakRoom, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts } from '../runs';
 import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
 import { counters } from '../../core/engine/cardEffects';
@@ -252,7 +252,10 @@ export function walkStart(state: GameState, runnerTurn: boolean, fresh = runnerT
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
   const index = new Map(rig.map((c, i) => [c.instanceId, i]));
   const virus = rig.map(c => counters(c, 'virus'));
-  const power = rig.map(c => counters(c, 'power'));
+  // R-261a: a copy-breaker's faceup hosted copies ride in its power slot (BreakerFacts.breakByHostedCopy: Matryoshka holds
+  // no power counters); a turn's start turns every copy faceup (its "when your turn begins", rules 5.7.1d)
+  const copies = (c: CardInstance) => (c.hostedCards ?? []).filter(h => h.cardCode === c.cardCode && (runnerTurn && fresh ? true : !h.tokens?.facedown)).length;
+  const power = rig.map(c => (CARDS[c.cardCode]?.runFacts?.breaker?.breakByHostedCopy ? copies(c) : counters(c, 'power')));
   const derezzed = new Set<string>();
   if (runnerTurn && fresh) {
     // When a turn ends, Lycian Multi-Munition derezzes itself: by the Runner's next turn it is unrezzed
@@ -294,6 +297,8 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
     });
     const subs = plannedSubroutines(view, up).map(sub => subroutineFacts(sub.label));
     const bioroid = isBioroid(c);
+    // R-261a: the ice's break limit on a non-breaker's breaks this run (a turn's run is not the run under way)
+    const room = breakRoom(start.runnerTurn && view.activeRun ? { ...view, activeRun: null } : view, up, null);
     return {
       card: up,
       id: c.instanceId,
@@ -302,6 +307,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       inS: false,
       subs,
       types: iceSubtypes(up, state),
+      ...(room < Infinity ? { room } : {}),
       botulus: hostedHere(r => !!CARDS[r.cardCode]?.holdFacts?.breaksHostSubroutine),
       bypassers,
       selfCredits: iceScript(c)?.runnerBreakCost,
@@ -398,8 +404,9 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     grip: state.runner.grip.length,
     rig: start.rig.map(c => {
       const keywords = cardDef(c).keywords ?? '';
-      return { trojan: /\btrojan\b/i.test(keywords), purgeTrash: !!CARDS[c.cardCode]?.holdFacts?.trashedOnPurge, counted: !!CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine || /icebreaker/i.test(keywords) };
+      return { trojan: /\btrojan\b/i.test(keywords), purgeTrash: !!CARDS[c.cardCode]?.holdFacts?.trashedOnPurge, counted: !!CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine || !!CARDS[c.cardCode]?.runFacts?.breaksAfterFirst || /icebreaker/i.test(keywords) };
     }),
+    ...vialsOf(start),
     lenders: borrows ? lenders(state, targets, start.derezzed) : [],
     plans,
     types,
@@ -412,6 +419,15 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     ...(rigHosts ? { rigHosts } : {}),
     ...shred,
   };
+}
+
+/** R-261a: the rig's cards that break after a first break (WalkBoard.vials: Poison Vial), by rig index. */
+function vialsOf(start: WalkStart): Pick<WalkBoard, 'vials'> {
+  const vials = start.rig.flatMap((c, idx) => {
+    const f = CARDS[c.cardCode]?.runFacts?.breaksAfterFirst;
+    return f ? [{ idx, per: f.per }] : [];
+  });
+  return vials.length ? { vials } : {};
 }
 
 /** The rig's bypass cards (WalkBoard.bypasses): bypassModes on the board, by rig index. */
@@ -478,7 +494,11 @@ function runBegins(state: GameState, start: WalkStart): RunBegin[] {
 function planFor(board: GameState, start: WalkStart, card: CardInstance, z: number): WalkPlan[] {
   // R-232: the lowering cards' counters at the walk's start (Leech), spent by the walk as it goes (Walk.usable)
   const lowers = lowerView(start.rig, (_, i) => start.virus[i]);
-  return breakPlans(withIce(board, card), card, z, { gripCards: board.runner.grip.length + board.runner.stack.length, lowers }).flatMap(({ plan: p, spends }) => {
+  // R-261a: the copy-breakers' faceup copies at the walk's start (walkStart's power slot), and a turn's run is not the
+  // run under way (its break limits are that run's)
+  const copies = new Map(start.rig.flatMap((c, i) => (CARDS[c.cardCode]?.runFacts?.breaker?.breakByHostedCopy ? [[c.instanceId, start.power[i]] as const] : [])));
+  const view = { gripCards: board.runner.grip.length + board.runner.stack.length, lowers, ...(copies.size ? { copies } : {}), ...(start.runnerTurn ? { nextRun: true as const } : {}) };
+  return breakPlans(withIce(board, card), card, z, view).flatMap(({ plan: p, spends }) => {
     const breaker = start.index.get(p.breaker.instanceId);
     if (breaker === undefined) return [];
     const c = spends.counters;

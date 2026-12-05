@@ -109,6 +109,9 @@ export const PARHELION: Record<string, CardAI> = {
   // Poison Vial
   '33077': {
     synergy: { gives: { breakers: 0.5 } },
+    // "Hosted power counter: Break up to 2 subroutines. Use this ability only if you have already broken a subroutine
+    // during this encounter." (the walk's break source)
+    runFacts: { breaksAfterFirst: { per: 2 } },
     value: { rig: 1.5 },
     // Its counters are priced by countersWorth on the board and loadedWorth in the grip (R-143), so not here
     runner: () => 0,
@@ -202,7 +205,13 @@ export const PARHELION: Record<string, CardAI> = {
   '33093': { synergy: {} },
   // Matryoshka (icebreaker): its "X credits, turn 1 hosted copy facedown: break X" is no break plan yet (runs.ts
   // breakPlans skips a breaker with breakMax 0), so the AI prices it as a boost only
-  '33094': { synergy: { gives: { breakers: 1 } } },
+  '33094': {
+    synergy: { gives: { breakers: 1 } },
+    // "Interface -> X credits, turn 1 hosted copy of Matryoshka facedown: Break X subroutines" (its second ability)
+    runFacts: { breaker: { breakByHostedCopy: { creditsPerSubroutine: 1, abilityIndex: 1 } } },
+    // Its hosted copies are later breaks, worth what they were in the grip; with none it breaks nothing
+    hostsCopies: true,
+  },
 
   // Thule Subsea: Safety Below. "Whenever the Runner steals an agenda, do 1 core damage unless they spend [click] and
   // 2[credit]" (R-246: the Runner's steal price, runs.ts stealHit; its prompt, accessAnswer's tollPays)

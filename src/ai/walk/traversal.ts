@@ -50,6 +50,7 @@ export function rigReadsOf(board: WalkBoard, targets: SearchTarget[], counted: n
     }
   }
   for (const c of board.bypasses) out.add(c.idx);
+  for (const c of board.vials ?? []) out.add(c.idx);
   for (const b of board.runBegins) {
     out.add(b.idx);
     if (b.trashForCost) board.rig.forEach((_, i) => out.add(i));
@@ -105,6 +106,12 @@ export interface WalkIce {
   fits?: number;
   subs: SubFacts[];
   types: string[];
+  /**
+   * R-261a: the most of its subroutines a card ability that is not an icebreaker's may break in an encounter with it this
+   * run (the engine's breakableTogether: Unsmiling Tsarevna's 1, Hammer's 1), bounding the encounter's breaks when Botulus,
+   * the ice's own ability or Poison Vial takes a part (each breaker's own limit is in its plans). Absent: no limit.
+   */
+  room?: number;
   /** Rig indexes of the Botulus programs it hosts ("Hosted virus counter: Break 1 subroutine on host ice"). */
   botulus: number[];
   /** Hosted cards that bypass it for credits (Physarum Entangler): rig index, credits a subroutine, the subtype it can't bypass. */
@@ -235,6 +242,12 @@ export interface RigFacts {
  * subtypes are gathered for every number of subroutines and every set of the hosted cards that give subtypes gone.
  */
 export interface WalkBoard {
+  /**
+   * R-261a: the rig's cards that break after a first break this encounter (RunFacts.breaksAfterFirst: Poison Vial, "Hosted
+   * power counter: Break up to 2 subroutines. Use this ability only if you have already broken a subroutine during this
+   * encounter"), by rig index, `per` subroutines a power counter, in rig order (the order the walk spends them). Absent: none.
+   */
+  vials?: { idx: number; per: number }[];
   badPublicity: number;
   threat: number;
   hq: number;
@@ -513,7 +526,7 @@ export interface Reading<V, S extends WalkState = WalkState> {
 export type LineStep =
   | { kind: 'bypass'; ice: string; card: number | 'run'; mode: number }
   | { kind: 'toll'; ice: string; answer: 'toll' | 'tags' | 'net' | 'clicks' | 'credits' }
-  | { kind: 'break'; ice: string; broken: number[]; botulus: number; clicks: number; self: number; plan?: { key: string; i: number }; lowers?: number }
+  | { kind: 'break'; ice: string; broken: number[]; botulus: number; clicks: number; self: number; plan?: { key: string; i: number }; lowers?: number; vial?: number }
   | { kind: 'unless'; ice: string; sub: number; answer: 'pay' | 'net' | 'jack' | 'trash' | 'click'; idx?: number }
   | { kind: 'jack'; after: string }
   | { kind: 'trashForCost'; card: number | null }
@@ -1187,14 +1200,15 @@ export class Traversal<V, S extends WalkState = WalkState> {
       if (first !== undefined && ((this.r.cutsEnding && !this.retries) || open.some((i, k) => i > first && set & (1 << k)))) continue;
       const b = open.length - unbroken.length;
       const resolve = (w: S) => this.resolve(w, ice, types, unbroken, 0, next, at);
-      const as = (v: V, botulus: number, clicks: number, self: number, plan?: { key: string; i: number }, lowers = 0): V =>
-        this.st ? this.r.step!({ kind: 'break', ice: ice.id, broken: open.filter((_, k) => set & (1 << k)), botulus, clicks, self, ...(plan ? { plan } : {}), ...(lowers ? { lowers } : {}) }, v) : v;
+      const as = (v: V, botulus: number, clicks: number, self: number, plan?: { key: string; i: number }, lowers = 0, vial = 0): V =>
+        this.st ? this.r.step!({ kind: 'break', ice: ice.id, broken: open.filter((_, k) => set & (1 << k)), botulus, clicks, self, ...(plan ? { plan } : {}), ...(lowers ? { lowers } : {}), ...(vial ? { vial } : {}) }, v) : v;
       if (b === 0) {
         best = this.r.runner(best, as(resolve(ws), 0, 0, 0));
         continue;
       }
       const hosted = ice.anyBreaker ? ice.botulus.filter(i => !ws.gone.includes(i)) : [];
       const counters = hosted.reduce((n, i) => n + ws.virus[i], 0);
+      const vialHeld = this.vialBreaks(ws);
       for (let x = 0; x <= Math.min(b, counters); x++) {
         const w1 = x ? this.spendBotulus(ws, hosted, x) : ws;
         for (let y = 0; y <= b - x; y++) {
@@ -1203,22 +1217,53 @@ export class Traversal<V, S extends WalkState = WalkState> {
           if (clicks > w1.clicks) break;
           const w2 = clicks ? { ...w1, clicks: w1.clicks - clicks } : w1;
           const self = (w: S, then: (w: S) => V) => (ice.selfCredits !== undefined && y > 0 ? this.pay(w, y * ice.selfCredits, then) : then(w));
-          const z = b - x - y;
           const byClicks = ice.bioroid && y > 0 ? y : 0;
           const bySelf = ice.selfCredits !== undefined && y > 0 ? y : 0;
-          if (z === 0) {
-            best = this.r.runner(best, as(self(w2, resolve), x, byClicks, bySelf));
-            continue;
-          }
-          const list = this.planList(ice, z, w2);
-          for (let i = 0; i < list.length; i++) {
-            const p = list[i];
-            if (this.usable(w2, p)) best = this.r.runner(best, as(self(w2, w => this.payPlan(w, p, resolve)), x, byClicks, bySelf, this.st ? { key: this.planKey(ice, z, w2), i } : undefined, p.lower?.n));
+          // R-261a: Poison Vial's breaks (`v`), after a first break this encounter by any source: the encounter's own
+          // (ice.broken) or this choice's other parts; its counters spent in rig order, the last one trashing it
+          const vialMost = Math.min(b - x - y, vialHeld);
+          for (let v = 0; v <= vialMost; v++) {
+            const z = b - x - y - v;
+            if (v > 0 && x + y + z === 0 && !ice.broken?.some(Boolean)) break;
+            // A non-breaker part (Botulus, the ice's ability, the Vial) is bound by the ice's limit (WalkIce.room)
+            if (x + y + v > 0 && ice.room !== undefined && b > ice.room) continue;
+            const w3 = v ? this.spendVials(w2, v) : w2;
+            if (z === 0) {
+              best = this.r.runner(best, as(self(w3, resolve), x, byClicks, bySelf, undefined, 0, v));
+              continue;
+            }
+            const list = this.planList(ice, z, w3);
+            for (let i = 0; i < list.length; i++) {
+              const p = list[i];
+              if (this.usable(w3, p)) best = this.r.runner(best, as(self(w3, w => this.payPlan(w, p, resolve)), x, byClicks, bySelf, this.st ? { key: this.planKey(ice, z, w3), i } : undefined, p.lower?.n, v));
+            }
           }
         }
       }
     }
     return best;
+  }
+
+  /** R-261a: the breaks Poison Vial's counters still hold (WalkBoard.vials; a card gone holds none). */
+  private vialBreaks(ws: S): number {
+    let n = 0;
+    for (const c of this.board.vials ?? []) if (!ws.gone.includes(c.idx)) n += c.per * ws.power[c.idx];
+    return n;
+  }
+
+  /** R-261a: `v` subroutines broken by the Vials in rig order, a counter each `per`, an emptied Vial trashed (its text). */
+  private spendVials(ws: S, v: number): S {
+    const power = [...ws.power];
+    let gone = ws.gone;
+    let left = v;
+    for (const c of this.board.vials ?? []) {
+      if (left <= 0 || gone.includes(c.idx)) continue;
+      const k = Math.min(power[c.idx], Math.ceil(left / c.per));
+      power[c.idx] -= k;
+      left -= k * c.per;
+      if (power[c.idx] === 0 && k > 0) gone = this.taken(gone, [c.idx]);
+    }
+    return { ...ws, power, gone };
   }
 
   private spendBotulus(ws: S, hosted: number[], x: number): S {
