@@ -12,7 +12,7 @@ import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
-import { plan, pricing, withPricing } from './pricing';
+import { modelling, P, plan, pricing, withPricing } from './pricing';
 import { actingSide } from './synergy';
 import { CARDS, breachAccessOf } from './cards';
 import { counterWorth, countersWorth } from './counterValues';
@@ -20,7 +20,6 @@ import type { Subroutine } from '../core/scripts/types';
 import type { AccessToll, BoardWhen, FirstIceBypass, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
 import { serverApproachTolls } from './walk/tolls';
 import { isStealthCard } from './walk/runCredits';
-import { P } from './pricing';
 import { K } from './params';
 
 /**
@@ -524,7 +523,7 @@ export function tagCost(state: GameState): number {
 }
 
 /** One installed Runner card trashed by a subroutine: its install cost and the time to replace it, at most 8 (read by trashedCardCost and cheapestRigCard). */
-const rigCardTrashCost = (card: CardInstance): number => Math.min(P(K.trashedCardCap), (cardDef(card).cost ?? 0) + clickRate() + 1);
+const rigCardTrashCost = (card: CardInstance): number => Math.min(P(K.trashedCardCap), (cardDef(card).cost ?? 0) + clickRate() + P(K.trashedCardReplace));
 
 /**
  * An installed Runner card added to the grip (Lethe): a reinstall, not a loss, a share of the card the Corp would trash
@@ -563,12 +562,16 @@ export interface BreakPlan {
  * (corp/hold.ts planFor) spend the plan's quantities and never read its value, and damageWorth's card (cardRate) is
  * dear on every board the walk asks (R-253, co-read C3: the Corp's time on hold-heavy deals). It is priced as if
  * read when the plan was made: on that board (boards are not changed after: RULE-NO-MUTATE-AFTER-LEGALITY) and in
- * that pricing frame (the asker's view of the Runner's cards: a read outside the frame would price another view).
+ * that pricing frame (the asker's view of the Runner's cards: a read outside the frame would price another view). The
+ * spends are the Runner's choice (R-253 C1), so their worth reads the Runner's table as that frame's decision sees it
+ * (modelling: a Corp frame's plan choice reads published.runner, learned round 1 part 1 review R1); the credits stay the
+ * asker's.
  */
 const valueOnRead = (made: Omit<BreakPlan, 'value'>, worth: () => number): BreakPlan => {
   const frame = pricing();
   let v: number | undefined;
-  const read = (): number => (v ??= pricing() === frame ? worth() : withPricing(frame, worth));
+  const runners = (): number => modelling('runner', worth);
+  const read = (): number => (v ??= pricing() === frame ? runners() : withPricing(frame, runners));
   return Object.defineProperty(made, 'value', { get: read, enumerable: true }) as BreakPlan;
 };
 
@@ -1155,7 +1158,8 @@ function selfBreakPrice(state: GameState, ice: CardInstance, subCount: number): 
   if (!isBioroid(ice)) return BLOCKED;
   const clicks = bioroidBreakClicks(ice, subCount);
   if (state.activePlayer === 'runner' && clicks > (state.activeRun ? state.runner.clicks : state.runner.clicks - 1)) return BLOCKED;
-  return { credits: 0, value: clicks * clickRate() };
+  // The break clicks are the Runner's spend, at the Runner's table as this decision sees it (as a plan's value: valueOnRead)
+  return { credits: 0, value: modelling('runner', () => clicks * clickRate()) };
 }
 
 /** Cards the Runner has already accessed (instance id -> card code), so it doesn't keep checking them. */

@@ -10,14 +10,13 @@ import { breakerTypeWorth, iceTypeOdds, iceWorth } from './iceValues';
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth } from './handValues';
-import { RATES, cardRate, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
+import { RATES, cardRate, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, runSuccess, stealOdds } from './effectValues';
 import { remoteAgendaOdds, trapOdds, trashedCardCost } from './runs';
-import { plan, pricing, withPricing } from './pricing';
+import { P, plan, pricing, withPricing } from './pricing';
 import { centralShare, onePool, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
 import { CARDS } from './cards';
-import { P } from './pricing';
 import { K } from './params';
 
 
@@ -214,7 +213,8 @@ export function agendaWorth(
   stealChance?: number
 ): number {
   const at = progress(state, 'corp');
-  const gain = pointValue(at + points, P(K.corpPoints)) - pointValue(at, P(K.corpPoints));
+  const scale = corpPointScale();
+  const gain = pointValue(at + points, scale) - pointValue(at, scale);
   const need = Math.max(0, cost - counters);
   // Jeff's open-remote rule: an agenda going into a new remote with no ice (no server yet,
   // success 1: handValues' hand price) sits in an open remote the Runner can see, as good as stolen; the same rule for a
@@ -489,7 +489,7 @@ export function sideStrength(state: GameState, side: SideCode, viewer: SideCode 
     return (
       sideCreditValue(state, 'corp', viewer) +
       handAndClicks(state, 'corp', viewer) +
-      pointValue(progress(state, 'corp'), viewer === 'corp' ? P(K.corpPoints) : 1) +
+      pointValue(progress(state, 'corp'), corpPointScale(viewer)) +
       corpBoardValue(state, viewer) +
       // No tag line: the Runner's side holds the clock, once (F108)
       // Dividends and Next Big Thing counters, AU Co. power counters

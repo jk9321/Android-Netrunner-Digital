@@ -9,21 +9,24 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { createInitialGameState, GameState } from '../src/core';
+import { CardInstance, createInitialGameState, GameState } from '../src/core';
+import { createCardInstance } from '../src/core/engine/gameState';
+import { bestBreakPlan, icePrice } from '../src/ai/runs';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
-import { ENTRIES, K, makeTable, ROUND_0_TABLE, tableValues, vectorOf } from '../src/ai/params';
+import { ENTRIES, K, makeTable, ROUND_0_TABLE, tableValues, vectorOf, type ParamId, type Table } from '../src/ai/params';
 import ROUND_0 from '../src/ai/params/round-0.json';
 import { agentDecision, asSide, modelling, P, pricing, rootFrames, setTables, tablesInForce, withParams, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { nextTurn } from '../src/ai/nextTurnMoney';
 import { nextTurnBoard, questionKey, solveTurn, turnQuestion } from '../src/ai/corp/hold';
-import { creditSlide, pointValue } from '../src/ai/valueModel';
+import { corpPointScale, creditSlide, pointValue, sideCreditValue } from '../src/ai/valueModel';
 import { census } from '../scripts/learn/census/census';
 import { CENSUS_ACTIONS } from '../scripts/learn/census/actions';
-import { installIceForTest, newGame } from './helpers';
+import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
+import { inDecision as decision } from './helpers/pricing';
 
 /** Four tables with distinct ids and values (part1-brief.md proof 3's scales), every entry moved. */
 const scaled = (k: number) => makeTable(Object.fromEntries(ENTRIES.map((e, i) => [e.id, (ROUND_0 as Record<string, number>)[e.id] * (i % 2 ? k : 1 / k)])));
@@ -53,7 +56,10 @@ describe('the registry and round-0', () => {
       expect(ENTRIES.find(e => e.id === entry)?.rows as readonly number[], `row ${row}`).toContain(Number(row));
       covered.add(entry);
     }
-    expect(covered.size).toBe(ENTRIES.length);
+    // Entries with no row: literals part 0's script skipped, added by hand (part0/ruling-reconciled.md "rows the script missed")
+    const byHand = ENTRIES.filter(e => e.rows.length === 0).map(e => e.id);
+    expect(byHand).toEqual(['trashedCardReplace']);
+    expect(covered.size).toBe(ENTRIES.length - byHand.length);
   });
 
   it('the point steps are contiguous keys (pointValue reads K.pointStep1 + step - 1)', () => {
@@ -118,32 +124,63 @@ describe('which table a frame reads (part1-brief.md 2.2)', () => {
     });
   });
 
+  // One entry of each kind: in both vectors (click), Runner-only (unknownIceCreditsRich), Corp-only (brokeSlope), in
+  // neither (subToGrip). `reads(both, owner)`: the frame reads `both` for a two-sided entry and the owner's role for a
+  // one-sided one (review R2: active[owner] when the owner is the root side, else published[owner]); round-0 for none
+  const v = (t: Table, e: ParamId) => tableValues(t)[e];
+  function reads(both: Table, runnerOwner: Table, corpOwner: Table): void {
+    expect(P(K.click)).toBe(v(both, 'click'));
+    expect(P(K.unknownIceCreditsRich)).toBe(v(runnerOwner, 'unknownIceCreditsRich'));
+    expect(P(K.brokeSlope)).toBe(v(corpOwner, 'brokeSlope'));
+    expect(P(K.subToGrip)).toBe(v(ROUND_0_TABLE, 'subToGrip'));
+  }
+
   it('the root side prices its own outcomes with active, the other side modelled with published, both directions', () => {
     train();
     asSide('corp', () => {
-      expect(id()).toBe(activeCorp.id);
+      reads(activeCorp, publishedRunner, activeCorp);
+      const corpRoot = id();
       asSide('runner', () => {
-        expect(id()).toBe(publishedRunner.id);
+        reads(publishedRunner, publishedRunner, activeCorp);
         // The reply sample's own Corp moves: the Corp again, its own table
-        asSide('corp', () => expect(id()).toBe(activeCorp.id));
+        asSide('corp', () => expect(id()).toBe(corpRoot));
         // A Corp answer inside the reply (a prompt it answers): the Corp's own table
-        modelling('corp', () => expect(id()).toBe(activeCorp.id));
+        modelling('corp', () => expect(id()).toBe(corpRoot));
       });
       // incomeLine: a Runner prompt answered in the Corp's frame
       modelling('runner', () => {
-        expect(id()).toBe(publishedRunner.id);
+        reads(publishedRunner, publishedRunner, activeCorp);
         expect(pricing().side).toBe('corp');
       });
     });
     asSide('runner', () => {
-      expect(id()).toBe(activeRunner.id);
+      reads(activeRunner, activeRunner, publishedCorp);
       // Wildcat Strike: the Corp's answer to a Runner card's choice, in the Runner's frame
       modelling('corp', () => {
-        expect(id()).toBe(publishedCorp.id);
+        reads(publishedCorp, activeRunner, publishedCorp);
         expect(pricing().side).toBe('runner');
-        expect(P(K.click)).toBe(tableValues(publishedCorp).click);
       });
     });
+  });
+
+  it('one composite table per frame side and root side, each its own id; in play every one is round-0 (review R2)', () => {
+    train();
+    const seen = new Set<string>();
+    for (const root of ['corp', 'runner'] as const) asSide(root, () => {
+      seen.add(id());
+      modelling(root === 'corp' ? 'runner' : 'corp', () => seen.add(id()));
+    });
+    expect(seen.size).toBe(4);
+    for (const t of [activeCorp, activeRunner, publishedCorp, publishedRunner, ROUND_0_TABLE]) expect(seen.has(t.id)).toBe(false);
+    setTables(null);
+    asSide('corp', () => modelling('runner', () => expect(pricing().table).toBe(ROUND_0_TABLE)));
+  });
+
+  it('the Corp\'s points scale is the Corp\'s own view only: 1 in a Runner frame (review R2, corpPoints gated)', () => {
+    train();
+    expect(asSide('corp', () => corpPointScale())).toBe(v(activeCorp, 'corpPoints'));
+    expect(asSide('runner', () => corpPointScale())).toBe(1);
+    expect(asSide('corp', () => asSide('runner', () => corpPointScale()))).toBe(1);
   });
 
   it('training: a read outside a decision throws; inside one it reads the table; setTables refuses inside a scope', () => {
@@ -218,5 +255,104 @@ describe('the hold walk reads no table: its caches key on the question (red team
     asSide('runner', () => undefined);
     expect(rootFrames.agent - before.agent).toBe(1);
     expect(rootFrames.other - before.other).toBe(1);
+  });
+});
+
+describe('model sites read the modelled side\'s table (part 1 review R1, R2): pins', () => {
+  // Every entry scaled by `f` (int entries kept), inside its bounds
+  const by = (f: number) => makeTable(Object.fromEntries(ENTRIES.filter(e => e.scale !== 'int').map(e => [e.id, Math.min(e.bounds[1], Math.max(e.bounds[0], (ROUND_0 as Record<string, number>)[e.id] * f))])));
+  const round0 = () => makeTable();
+  /** Training tables with one role moved: `published.runner` or `active.corp` (the others round-0, distinct ids). */
+  const moved = (role: 'publishedRunner' | 'activeCorp' | 'publishedCorp' | 'activeRunner', t: Table) =>
+    setTables({
+      active: { corp: role === 'activeCorp' ? t : round0(), runner: role === 'activeRunner' ? t : round0() },
+      published: { corp: role === 'publishedCorp' ? t : round0(), runner: role === 'publishedRunner' ? t : round0() },
+    });
+  function board(turn: 'runner' | 'corp', ice: string, programs: { code: string; tokens?: Record<string, number> }[], grip: string[] = [], rezzed = true): { s: GameState; ice: CardInstance } {
+    const s = newGame(1);
+    if (turn === 'runner') startRunnerTurn(s);
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    s.runner.memoryUnitsUsed = 0;
+    for (const p of programs) {
+      const pid = installProgramForTest(s, p.code);
+      if (p.tokens) Object.assign(s.runner.rig.programs.find(c => c.instanceId === pid)!, { tokens: { ...p.tokens } });
+    }
+    s.corp.servers.hq = { ...s.corp.servers.hq, ice: [] };
+    const iceId = installIceForTest(s, ice, 'hq', rezzed);
+    if (grip.length) s.runner.grip = grip.map(code => createCardInstance(s, code));
+    s.runner.credits = 5;
+    s.corp.credits = 5;
+    return { s, ice: s.corp.servers.hq.ice.find(c => c.instanceId === iceId)! };
+  }
+  const KARUNA = '30047';
+  const AUDREY = '34004';
+  const CARMEN = '30015';
+  const OVERCLOCK = '30029';
+  const ANSEL = '30038';
+  const grip = [CARMEN, OVERCLOCK, CARMEN, OVERCLOCK, CARMEN];
+
+  // R1: Karunā with 2 credits, Audrey (2 virus counters) beside Carmen (rd253CountFirst's C1 board). The plan's spends
+  // are the Runner's (valueOnRead in modelling('runner')): in a Corp decision they read published.runner
+  it('R1 Audrey: the Corp\'s plan choice moves with published.runner, not with active.corp', () => {
+    const pick = (turn: 'corp' | 'runner') => {
+      const { s, ice } = board(turn, KARUNA, [{ code: AUDREY, tokens: { virus: 2 } }, { code: CARMEN }], grip);
+      s.runner.credits = 2;
+      return decision(s, 'corp', () => bestBreakPlan(s, ice, 2)?.breaker.cardCode);
+    };
+    expect(pick('corp')).toBe(CARMEN);
+    moved('activeCorp', by(0.4));
+    expect(pick('corp')).toBe(CARMEN);
+    moved('publishedRunner', by(0.4));
+    expect(pick('corp')).toBe(AUDREY);
+    setTables(null);
+    expect(pick('runner')).toBe(AUDREY);
+    moved('activeCorp', by(2.5));
+    expect(pick('runner')).toBe(AUDREY);
+    moved('publishedRunner', by(2.5));
+    expect(pick('runner')).toBe(CARMEN);
+  });
+
+  // R1, the self-break click: a rezzed Ansel and no breaker, 3 clicks at clickRate, the Runner's spend
+  it('R1 bioroid: a Corp frame\'s click-break price is 3 clicks at published.runner\'s click, not active.corp\'s', () => {
+    const price = () => {
+      const { s, ice } = board('corp', ANSEL, [], [OVERCLOCK, CARMEN, OVERCLOCK]);
+      return decision(s, 'corp', () => icePrice(s, ice).value);
+    };
+    const t = by(2);
+    moved('activeCorp', t);
+    expect(price()).toBeCloseTo(3 * tableValues(ROUND_0_TABLE).click, 9);
+    moved('publishedRunner', t);
+    expect(price()).toBeCloseTo(3 * tableValues(t).click, 9);
+  });
+
+  // R2: a Runner-only entry (unknownIceCreditsRich: an unrezzed ice's guessed price) read in a Corp frame is the Runner's
+  // table as the Corp models it; a Corp-only entry (brokeSlope, the Corp's own credits) read in a Runner frame is the Corp's
+  it('R2 one-sided entries: unknownIceCreditsRich in a Corp frame follows published.runner; brokeSlope in a Runner frame follows published.corp', () => {
+    const unknownIce = () => {
+      const { s, ice } = board('corp', ANSEL, [], [], false);
+      s.corp.credits = 9;
+      return decision(s, 'corp', () => icePrice(s, ice).credits);
+    };
+    const t = by(1.6);
+    moved('activeCorp', t);
+    expect(unknownIce()).toBe(tableValues(ROUND_0_TABLE).unknownIceCreditsRich);
+    moved('publishedRunner', t);
+    expect(unknownIce()).toBe(tableValues(t).unknownIceCreditsRich);
+
+    const corpCredits = () => {
+      const { s } = board('runner', ANSEL, []);
+      s.corp.credits = 1;
+      return decision(s, 'runner', () => sideCreditValue(s, 'corp', 'corp'));
+    };
+    // Only brokeSlope moved: the Runner's own table (a two-sided entry would read it here) must not move it
+    const slope = makeTable({ brokeSlope: 2 * tableValues(ROUND_0_TABLE).brokeSlope });
+    setTables(null);
+    const base = corpCredits();
+    for (const role of ['activeCorp', 'activeRunner', 'publishedRunner'] as const) {
+      moved(role, slope);
+      expect(corpCredits(), role).toBe(base);
+    }
+    moved('publishedCorp', slope);
+    expect(corpCredits()).toBeGreaterThan(base);
   });
 });

@@ -1,7 +1,7 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
 import { maxHandSize, rezCost } from '../core/engine/cardEffects';
 import { iceCost, isTrap } from './runs';
-import { guardLoop, logValue, memo, pointGain, pointValue, progress } from './valueModel';
+import { corpPointScale, guardLoop, logValue, memo, pointGain, pointValue, progress } from './valueModel';
 import { PACE } from './effectValues';
 import { archivedAgendaLoss } from './evaluate';
 import { corpKeepValue } from './cardValues';
@@ -126,7 +126,8 @@ function protectsIn(state: GameState, server: ServerState, extra?: CardInstance)
 
 /** What a breach of `server` would cost the Corp over the turns its ice stands, as the Corp sees it (plan.iceProtects). */
 export function serverStake(state: GameState, server: ServerState): number {
-  const swing = (points: number) => pointValue(progress(state, 'corp') + points, P(K.corpPoints)) - pointValue(progress(state, 'corp'), P(K.corpPoints)) + pointGain(progress(state, 'runner'), points);
+  const scale = corpPointScale();
+  const swing = (points: number) => pointValue(progress(state, 'corp') + points, scale) - pointValue(progress(state, 'corp'), scale) + pointGain(progress(state, 'runner'), points);
   const turns = turnsLeft(state);
   if (server.id === 'hq' || server.id === 'rd') {
     // One access each run (7.4.1b-c), at the agenda loss centralAccess prices one access at, on the runs the Runner
@@ -159,7 +160,8 @@ function plannedStake(state: GameState): number {
   const agendas = [...state.corp.hq, ...state.corp.rd].filter(c => cardDef(c).type_code === 'agenda');
   if (!agendas.length) return 0;
   const points = agendas.reduce((n, c) => n + (cardDef(c).agenda_points ?? 1), 0) / agendas.length;
-  return P(K.icePlanned) * (pointValue(progress(state, 'corp') + points, P(K.corpPoints)) - pointValue(progress(state, 'corp'), P(K.corpPoints)) + pointGain(progress(state, 'runner'), points));
+  const scale = corpPointScale();
+  return P(K.icePlanned) * (pointValue(progress(state, 'corp') + points, scale) - pointValue(progress(state, 'corp'), scale) + pointGain(progress(state, 'runner'), points));
 }
 
 /*

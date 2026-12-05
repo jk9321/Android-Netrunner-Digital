@@ -79,6 +79,7 @@
   "subGainN": 0.4,
   "subDraw": 0.5,
   "trashedCardCap": 8.0,
+  "trashedCardReplace": 1.0,
   "unknownIceRichAt": 3.0,
   "unknownIceCreditsRich": 1.5,
   "unknownIceCreditsBroke": 0.5,

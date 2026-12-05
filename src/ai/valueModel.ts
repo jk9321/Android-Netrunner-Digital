@@ -294,12 +294,19 @@ export const stealWins = (state: GameState, points: number): boolean => {
 };
 
 /**
+ * The Corp's points scale for `viewer` (default the frame's side): P(K.corpPoints) in the Corp's own view only, 1 in the
+ * Runner's (the entry is Corp-only; learned round 1 part 1 review R2 gated its last three ungated readers, play identical
+ * at round-0's 1).
+ */
+export const corpPointScale = (viewer: SideCode | null = actingSide()): number => (viewer === 'corp' ? P(K.corpPoints) : 1);
+
+/**
  * Worth of the Runner winning on a steal (R-209): its points settle to 7 and the Corp's to 0, the mirror of flatlineWorth
  * and what sampledEndWorth settles a Runner win to. P(K.corpPoints) scales the Corp's points for the Corp's own view only
  * (as sideStrength). Read by stealWorth (runs.ts, 'runner') and runLoss (corp/pools.ts, 'corp'). Owner of a game end (registry).
  */
 export function stealWinWorth(state: GameState, viewer: SideCode): number {
-  return logValue('gameEnd', 'stealWinWorth', state, pointValue(WINNING_SCORE) - pointValue(progress(state, 'runner')) + pointValue(progress(state, 'corp'), viewer === 'corp' ? P(K.corpPoints) : 1), viewer);
+  return logValue('gameEnd', 'stealWinWorth', state, pointValue(WINNING_SCORE) - pointValue(progress(state, 'runner')) + pointValue(progress(state, 'corp'), corpPointScale(viewer)), viewer);
 }
 
 /**

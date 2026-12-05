@@ -258,8 +258,6 @@ export function applyPlanOff(list: string) {
 // The deciding side and its plan live in the pricing context (pricing.ts)
 export { actingSide, asSide } from './pricing';
 
-/* The weights of a card in a side's profile: the entries synergyIdentity (the identity), synergyLive (in hand or installed), synergyDeck (still in the deck). */
-
 /** 0 for nothing, about 0.5 for a few cards' worth, approaching 1 for a deck built on it. */
 const sat = (x: number) => (x <= 0 ? 0 : x / (x + 4));
 
@@ -286,6 +284,10 @@ const runnerInstalled = (state: GameState) => {
   return [...rig, ...rig.flatMap(c => c.hostedCards ?? [])];
 };
 
+/**
+ * `side`'s own profile in this position: each card weighted by where it is, the entries synergyIdentity (the identity),
+ * synergyLive (in hand or installed) and synergyDeck (still in the deck).
+ */
 function buildOwn(state: GameState, side: SideCode): Profile {
   const p = blank();
   const [identity, hand, installed, deck] =

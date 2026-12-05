@@ -133,9 +133,9 @@ export const ENTRIES = [
   { id: "liquidityLift", rows: [54], sides: ["corp", "runner"], bounds: [1.0, 2.0], scale: "linear", group: "money",
     owner: "Credit owner: payoutSlide (LIQUIDITY_LIFT)",
     reason: "liquidity lift while short; at least 1" },
-  { id: "payoutWait", rows: [58], sides: [], bounds: [0.5, 1.0], scale: "linear", group: "payoutRisk",
+  { id: "payoutWait", rows: [58], sides: ["corp", "runner"], bounds: [0.5, 1.0], scale: "linear", group: "payoutRisk",
     owner: "PAYOUT_RISK",
-    reason: "a later credit's discount (a guess, not measured)" },
+    reason: "a later credit's discount (a guess, not measured); both vectors (part 1 review R4: part 0's 0 reads were a counter miss, proof 7 counts 6.6M Corp and 16.7M Runner own-frame reads)" },
   { id: "payoutClickWait", rows: [59], sides: ["corp", "runner"], bounds: [0.5, 1.0], scale: "linear", group: "payoutRisk",
     owner: "PAYOUT_RISK",
     reason: "a later credit's discount (a guess, not measured)" },
@@ -151,12 +151,12 @@ export const ENTRIES = [
   { id: "econScale", rows: [72], sides: ["corp"], bounds: [0.2, 1.8], scale: "log", group: "econ",
     owner: "Econ asset worth (cardProfiles ECON_SCALE)",
     reason: "share of an econ asset's payout counted as worth; no count gives it" },
-  { id: "tagReadyInHand", rows: [77], sides: ["corp", "runner"], bounds: [0.0, 1.0], scale: "linear", group: "tagReady",
+  { id: "tagReadyInHand", rows: [77], sides: ["corp"], bounds: [0.0, 1.0], scale: "linear", group: "tagReady",
     owner: "tagReady (cardPlans, F181)",
-    reason: "readiness shares for tag punishers without a tag" },
-  { id: "tagReadyNone", rows: [78], sides: ["corp", "runner"], bounds: [0.0, 1.0], scale: "linear", group: "tagReady",
+    reason: "readiness shares for tag punishers without a tag (Corp vector only: proof 7 counted 0 Runner own-frame reads, part 1 review ruling 1)" },
+  { id: "tagReadyNone", rows: [78], sides: ["corp"], bounds: [0.0, 1.0], scale: "linear", group: "tagReady",
     owner: "tagReady (cardPlans, F181)",
-    reason: "readiness shares for tag punishers without a tag" },
+    reason: "readiness shares for tag punishers without a tag (Corp vector only: proof 7 counted 0 Runner own-frame reads, part 1 review ruling 1)" },
   { id: "soonNow", rows: [119], sides: ["corp", "runner"], bounds: [0.0, 1.0], scale: "linear", group: "SOON",
     owner: "Hand: SOON",
     reason: "discount of a card played now / later" },
@@ -276,7 +276,10 @@ export const ENTRIES = [
     reason: "what a Corp gain from a subroutine (a credit, a draw, a selection, a heap removal) costs the Runner; one multiplier for all, keeping today's ratios (R-135's 0.3/0.4 inconsistency kept until a count)" },
   { id: "trashedCardCap", rows: [205], sides: ["corp", "runner"], bounds: [4.0, 16.0], scale: "int", group: "trashedCardCost",
     owner: "Cost to get past one ice (trashedCardCost / rigCardTrashCost)",
-    reason: "the cap on a trashed card's price (spec D1, trashedCardCost's shape). NOTE: its +1 (the replace time) is a learnable the script skips (literal 1): add it as a row in the same group" },
+    reason: "the cap on a trashed card's price (spec D1, trashedCardCost's shape); its +1 is trashedCardReplace" },
+  { id: "trashedCardReplace", rows: [], sides: ["corp", "runner"], bounds: [0.0, 3.0], scale: "linear", group: "trashedCardCost",
+    owner: "Cost to get past one ice (trashedCardCost / rigCardTrashCost)",
+    reason: "the time to find a trashed card again, beside its install cost and clickRate's reinstall click (R-D note on row 205; part0/ruling-reconciled.md 'rows the script missed': an inline 1 the part 0 script skips, so no row; part 1 review R3)" },
   { id: "unknownIceRichAt", rows: [210, 259], sides: ["runner"], bounds: [2.0, 6.0], scale: "int", group: "unknownIce.richAt",
     owner: "Cost to get past one ice (icePrice, unknown ice)",
     reason: "the Corp credits at which an unknown ice is guessed rezzable; one group with passOdds' 3 (row 252). Third copy of the idea: BROKE_CREDITS 4 (one owner later, tracker R-253 note)" },
@@ -376,9 +379,9 @@ export const ENTRIES = [
   { id: "outsideWasteRich", rows: [1378], sides: ["runner"], bounds: [0.03333, 0.3], scale: "log", group: "outside.waste",
     owner: "What a run is worth to the Runner (outsidePrice)",
     reason: "outsidePrice's waste share (D1), one multiplier for the three buckets" },
-  { id: "promptDrawnKeep", rows: [1657], sides: ["corp", "runner"], bounds: [0.0, 1.0], scale: "linear", group: "prompt",
+  { id: "promptDrawnKeep", rows: [1657], sides: ["corp"], bounds: [0.0, 1.0], scale: "linear", group: "prompt",
     owner: "scoreOutcome / arrivalTerms",
-    reason: "the generic prompt scorer's keep share" },
+    reason: "the generic prompt scorer's keep share (Corp vector only: proof 7 counted 0 Runner own-frame reads, part 1 review ruling 1)" },
   { id: "promptArrivalKeep", rows: [1658], sides: ["corp", "runner"], bounds: [0.0, 1.0], scale: "linear", group: "prompt",
     owner: "scoreOutcome / arrivalTerms",
     reason: "the generic prompt scorer's keep share" },
@@ -454,6 +457,27 @@ export function makeTable(changes: Readonly<Record<string, number>> = {}, base: 
 
 /** Today's values (round-0.json): the play table. */
 export const ROUND_0_TABLE: Table = makeTable();
+
+type Side = 'corp' | 'runner';
+/**
+ * The table a frame of side `frame` reads inside a decision of `root` (learned round 1 part 1 review R2): entry by entry,
+ * one in both vectors from the frame side's role (`active[frame]` when it is the root's, else `published[frame]`), one in
+ * exactly one side's vector from its owner's role the same way (a Runner-only entry the Corp's frames read is the
+ * Runner's table, as the Corp's model of the Runner), one in neither from round-0. Made once per (frame, root) by
+ * setTables (pricing.ts), so a read costs no more than before. When every entry picks one table, that table itself (play:
+ * round-0 in every role).
+ */
+export function compositeTable(frame: Side, root: Side, roles: { active: Readonly<Record<Side, Table>>; published: Readonly<Record<Side, Table>> }): Table {
+  const role = (side: Side): Table => (side === root ? roles.active[side] : roles.published[side]);
+  const picks = ENTRIES.map(e => {
+    const sides = e.sides as readonly string[];
+    if (sides.length === 0) return ROUND_0_TABLE;
+    return role(sides.length === 1 ? (sides[0] as Side) : frame);
+  });
+  if (picks.every(t => t === picks[0])) return picks[0];
+  const values = picks.map((t, i) => t.values[i]);
+  return Object.freeze({ id: `${made++}.${hashValues(values)}`, values: Object.freeze(values) });
+}
 
 /** A table's values by entry id (for logs and training files). */
 export const tableValues = (table: Table): Record<ParamId, number> =>

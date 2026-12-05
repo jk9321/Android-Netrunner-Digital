@@ -1,7 +1,7 @@
 import type { GameState, SideCode } from '../core';
 import type { Diagnostics } from './diagnostics';
 import { planWith, sideOff, tuning } from './synergy';
-import { hashValues, ROUND_0_TABLE, type Table } from './params';
+import { compositeTable, hashValues, ROUND_0_TABLE, type Table } from './params';
 
 /**
  * The pricing context: what a
@@ -151,8 +151,15 @@ export interface Tables {
   readonly active: Readonly<Record<SideCode, Table>>;
   readonly published: Readonly<Record<SideCode, Table>>;
   readonly none: Table;
+  /** The table a frame reads, by frame side then root side (params.ts compositeTable, review R2): tableFor's answer. */
+  readonly read: Readonly<Record<SideCode, Readonly<Record<SideCode, Table>>>>;
 }
-const playTables = (table: Table): Tables => ({ active: { corp: table, runner: table }, published: { corp: table, runner: table }, none: table });
+const playTables = (table: Table): Tables => ({
+  active: { corp: table, runner: table },
+  published: { corp: table, runner: table },
+  none: table,
+  read: { corp: { corp: table, runner: table }, runner: { corp: table, runner: table } },
+});
 /** Read outside every decision in training: a throw (part1-brief.md 2.2: a side-null read has no table to read). */
 export const NO_TABLE: Table = Object.freeze({
   id: 'none',
@@ -197,9 +204,11 @@ export const P = (k: number): number => current.table.values[k];
 /** The roles' tables in force (read only): the current frame's. */
 export const tablesInForce = (): Tables => current.tables;
 
-/** The table `side` reads inside a decision of `rootSide` (null: outside every decision, the top frame's). */
-const tableFor = (side: SideCode, rootSide: SideCode | null, t: Tables = current.tables): Table =>
-  rootSide === null ? t.none : side === rootSide ? t.active[side] : t.published[side];
+/**
+ * The table a frame of `side` reads inside a decision of `rootSide` (null: outside every decision, the top frame's): per entry
+ * from the frame side's role, or its owner's for a one-sided entry (params.ts compositeTable, review R2).
+ */
+const tableFor = (side: SideCode, rootSide: SideCode | null, t: Tables = current.tables): Table => (rootSide === null ? t.none : t.read[side][rootSide]);
 
 /**
  * The tables both sides read in the current frame's decision (each side's as tableFor gives it), for a cache whose value
@@ -223,7 +232,10 @@ export const rootFrames = { agent: 0, other: 0 };
  */
 export function setTables(next: { active: Record<SideCode, Table>; published: Record<SideCode, Table> } | null): void {
   if (current.depth !== 0 || current.side !== null) throw new Error('setTables inside a pricing scope');
-  const tables: Tables = next ? { active: { ...next.active }, published: { ...next.published }, none: NO_TABLE } : playTables(ROUND_0_TABLE);
+  const read = (frame: SideCode) => (next ? { corp: compositeTable(frame, 'corp', next), runner: compositeTable(frame, 'runner', next) } : null);
+  const corp = read('corp');
+  const runner = read('runner');
+  const tables: Tables = next && corp && runner ? { active: { ...next.active }, published: { ...next.published }, none: NO_TABLE, read: { corp, runner } } : playTables(ROUND_0_TABLE);
   current = framed(current, { tables, table: tables.none }, 0);
 }
 
@@ -335,7 +347,8 @@ export function agentDecision<T>(side: SideCode, fn: () => T): T {
 
 /**
  * `side`'s choice modelled inside the current decision (red team S1): a table-only frame, reading `side`'s table as the
- * decision's root sees it (`published[side]` when `side` is not the root's, `active[side]` when it is) and changing
+ * decision's root sees it (tableFor: `published[side]` when `side` is not the root's, `active[side]` when it is, a
+ * one-sided entry from its owner's role) and changing
  * nothing else (side, plan, keys other than the table's id). prompts.ts answerPrompt applies it to every answer (the
  * Runner answering the Corp's prompt in a Runner decision, Wildcat Strike; the Corp's incomeLine answering the Runner's).
  * Outside a decision it makes no frame. In play every role holds one table, so it never makes a frame.

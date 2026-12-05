@@ -5,12 +5,11 @@ import { Agent, FreeActionGuard, ScoredAction } from './agent';
 import { digValue, evaluate } from './evaluate';
 import { answerPrompt, runEventOptions, simulate } from './prompts';
 import type { HeuristicOptions } from './corpAI';
-import { agentDecision } from './pricing';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
 import { NOTHING, RunnerMemory } from './runs';
 import { inDecision } from './handValues';
-import { plan } from './pricing';
+import { agentDecision, P, plan } from './pricing';
 import { CARDS } from './cards';
 import { RunnerContext, runnerDecide, runnerOffTurn } from './runner/core';
 import { RUNNER_TERMS } from './runner/terms';
@@ -19,7 +18,6 @@ import { type RunAsk, type RunRow, bestLine, rankRunRows, runOutcome, runRow } f
 import type { LineHolder } from './runner/inRun';
 // The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
 import './runner/ports';
-import { P } from './pricing';
 import { K } from './params';
 
 // Read when called, not built at load: this module is in the import cycle {corpAI, runnerAI, runnerReply, turnPlanner}
