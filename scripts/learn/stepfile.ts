@@ -29,6 +29,8 @@ export interface ArmResult {
   seconds: number;
   /** The game hit the per-game time cap (a loss for the arm that capped). */
   capped: boolean;
+  /** The crash's first line, when the game crashed (result null). */
+  crashed?: string;
 }
 
 export type Perturb = { kind: 'sign'; seed: number } | { kind: 'delta'; seed: number } | { kind: 'none' };
@@ -80,6 +82,8 @@ export interface StepFile {
   start?: { search: number[]; values: Values };
   settings: StepSettings;
   pairs: PairRecord[];
+  /** The parts played so far (one per workflow run), in order: pairs [from, to), games recorded, games missing. */
+  parts?: { from: number; to: number; games: number; missing: number }[];
   /** What the step computed (summarise.ts); absent until the summary job runs. */
   summary?: unknown;
 }

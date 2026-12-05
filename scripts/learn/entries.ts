@@ -179,6 +179,8 @@ export function toValues(space: Space, x: readonly number[], ditherSeed?: number
   for (const e of space.entries) {
     let v = raw.get(e.id)!;
     if (e.scale === 'int') {
+      // exp(ln 3) is 3 +/- 4e-16: snap to the integer first, so a placeholder never dithers down at u = 0
+      if (Math.abs(v - Math.round(v)) < 1e-9) v = Math.round(v);
       const u = rng ? rng.next() : 0.5;
       v = ditherRound(v, u);
     }
