@@ -1,4 +1,4 @@
-import { PACE, accessWorth, damageWorth, perTurn } from '../src/ai/effectValues';
+import { PACE, accessWorth, damageWorth, perTurn, placedCounterWorth } from '../src/ai/effectValues';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
 import { DrawWhen, cardRate } from '../src/ai/valueModel';
 
@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { addCounters, rezCost } from '../src/core/engine/cardEffects';
-import { COUNTER_WORTH, counterWorth, countersWorth } from '../src/ai/counterValues';
-import { installIceForTest, newGame, runnerInstall } from './helpers';
+import { COUNTER_WORTH, counterWorth, countersWorth, paidOutRate } from '../src/ai/counterValues';
+import { installCorpForTest, installIceForTest, newGame, runnerInstall } from './helpers';
 import { P } from '../src/ai/pricing';
 import { K } from '../src/ai/params';
 
@@ -111,17 +111,29 @@ describe('the last hand-set counter rates from what each counter turns into (Jef
     expect(stocked).toBeGreaterThan(empty);
   });
 
-  it('Sericulture Expansion: 2 advancements, each a click and a credit', () => {
-    expect(on('35049', 'agenda')).toBeCloseTo(2 * (P(K.click) + 1));
+  // Dividends brief rev 1 (2026-12-05): a Dividends counter waits its turn (paidOneATurn: one use a discard phase, each
+  // card's text); with none hosted, one turn's wait (paidOutRate)
+  it("Sericulture Expansion: its best root card's 2 placed advancement counters, 0 with no root card", () => {
+    expect(on('35049', 'agenda')).toBe(0);
+    let target: CardInstance | undefined;
+    const withAgenda = on('35049', 'agenda', s => {
+      installCorpForTest(s, '30067', 'remote-1');
+      target = s.corp.servers['remote-1'].root[0];
+    });
+    const s = newGame();
+    installCorpForTest(s, '30067', 'remote-1');
+    expect(withAgenda).toBeCloseTo(placedCounterWorth(s, s.corp.servers['remote-1'].root[0], 2) * paidOutRate());
+    expect(target).toBeDefined();
+    expect(withAgenda).toBeGreaterThan(0);
   });
 
-  it('Embedded Reporting: the best money operation in R&D drawn next, over an average draw', () => {
+  it('Embedded Reporting: 0 until the board prices a known top card of R&D (tracker F211)', () => {
     expect(on('35059', 'agenda', s => (s.corp.rd = []))).toBe(0);
-    expect(on('35059', 'agenda', s => (s.corp.rd = [make(s, '30075')]))).toBeGreaterThan(0); // Hedge Fund
+    expect(on('35059', 'agenda', s => (s.corp.rd = [make(s, '30075')]))).toBe(0); // Hedge Fund
   });
 
-  it('Off the Books: a card, a click and the install saved', () => {
-    expect(on('35071', 'agenda')).toBeGreaterThan(corpCard('later') + P(K.click));
+  it('Off the Books: a card, a click and the install saved, a turn away', () => {
+    expect(on('35071', 'agenda')).toBeGreaterThan((corpCard('later') + P(K.click)) * paidOutRate());
   });
 
   it('Next Big Thing: 4 cards for a click, worth less into a full hand', () => {
