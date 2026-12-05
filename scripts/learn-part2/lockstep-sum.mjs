@@ -89,6 +89,13 @@ P('| cards legal | windows | moved calls (commit: before -> after) |');
 P('|---|--:|---|');
 for (const [k, r] of Object.entries(byCard).sort((a, b) => b[1].n - a[1].n)) P(`| ${k} | ${r.n} | ${Object.entries(r.moves).map(([t, v]) => `${t} ${v}`).join('; ')} |`);
 
+// LEO on R&D at the last tree (the step 0b ruling: priced LEO on R&D at importance under 7, by outcome). importance and
+// outcome (the played game's Runner points gained in the rest of that turn) are in rows from lockstep.ts after d0b936d5;
+// older rows print '?' (scripts/learn-part2/outcome.ts reads the outcome for them).
+const leoRd = W.filter(w => w.server === 'rd' && w.corp[last] === 'LEO');
+P(`\nLEO fires on R&D at ${last}: ${leoRd.length} (${base} fired too at ${leoRd.filter(w => w.corp[base] === 'LEO').length})`);
+for (const w of leoRd) P(`  ${w.src} step ${w.step} T${w.T} importance ${w.importance ?? '?'} ${base} ${w.corp[base] ?? 'keep'}; played game: Runner +${w.outcome?.stolenThisTurn ?? '?'} points that turn`);
+
 // ------------------------------------------------------------- C3
 P(`\n## C3: walk and Corp agreement at the stop windows (fire or not; same card), by card; ${base} and ${last}`);
 const agree = (w, n) => {

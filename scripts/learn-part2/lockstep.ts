@@ -15,7 +15,7 @@
  *   iceRez     the Corp's window at an approach to ice whose answer read the stopper's end board (rez model, stopEnd);
  *   sameTurn   a stopWin or iceRez board earlier in this turn of the played game;
  *   lookAhead  a decision whose answer asked the stopper policy (a planner playout or reply sample met a stop window);
- *   walk       a Runner decision on a board with a Corp stopper out (identity, rezzed card or scored agenda with an entry);
+ *   walk       a Runner decision on a board with a Corp stopper out (identity, installed card rezzed or not, scored agenda);
  *   other      anything else (named by the prompt's card or the action type).
  * Bar 1: moved picks only stopWin, iceRez (reported apart), sameTurn, lookAhead (Corp) and walk (Runner); 'other' 0.
  * Commit 1 (the pure lift): 0 moved picks. Time: decisions by kind, each tree against the tree before it; the Corp's
@@ -145,6 +145,9 @@ function trees(): Record<string, string> {
     };
     for (const [f, at] of COUNTERS) if (!patch(f, at)) throw new Error(`${name}: a counter patch does not match once in ${f}`);
     if (!END_READERS.some(at => patch('ai/corp/rez.ts', at))) throw new Error(`${name}: no end-board stopper reader in corp/rez.ts`);
+    // A read-only export for the stop-window rows: the window's server importance (the same function in every tree)
+    const rez = join(d, 'src', 'ai/corp/rez.ts');
+    writeFileSync(rez, `${readFileSync(rez, 'utf8')}\nexport const __p2Importance = (s: GameState): number => serverImportance(s, s.activeRun ? s.corp.servers[stakeServer(s.activeRun)] : undefined);\n`);
     dirs[name] = d;
   }
   // The play tree: the parent again, apart, so its caches are its own
@@ -155,7 +158,7 @@ function trees(): Record<string, string> {
   return dirs;
 }
 
-type Ext = Tree & { po: any; runLine: any; inRun: any; tp: any };
+type Ext = Tree & { po: any; runLine: any; inRun: any; tp: any; rez: any; fx: any };
 
 async function main() {
   const dirs = trees();
@@ -163,7 +166,7 @@ async function main() {
   for (const n of ['play', ...TREES.map(([n]) => n)]) {
     const t = await loadTree(n, dirs[n]);
     const m = (p: string) => import(/* @vite-ignore */ join(dirs[n], 'src', p));
-    T[n] = { ...t, po: await m('ai/playout.ts'), runLine: await m('ai/runner/runLine.ts'), inRun: await m('ai/runner/inRun.ts'), tp: await m('ai/turnPlanner.ts') };
+    T[n] = { ...t, po: await m('ai/playout.ts'), runLine: await m('ai/runner/runLine.ts'), inRun: await m('ai/runner/inRun.ts'), tp: await m('ai/turnPlanner.ts'), rez: await m('ai/corp/rez.ts'), fx: await m('core/engine/cardEffects.ts') };
   }
   const names = TREES.map(([n]) => n);
 
@@ -194,11 +197,15 @@ async function main() {
     const code = core.findCardAnywhere(s, (a as any).cardInstanceId)?.cardCode;
     return code && cards[code]?.stopper ? code : null;
   };
-  /** A Corp stopper the walk can gather: the identity, a rezzed installed card or a scored agenda with an entry. */
+  /**
+   * A Corp stopper the walk can gather: the identity, a scored agenda or an installed card with an entry, rezzed or not
+   * (the walk reads an unrezzed one the Runner knows, and the Runner's view deals its unknown cards from the deck list:
+   * CI run 47546247206's one untagged Runner pick, r1:5521 step 171, was a board with a known unrezzed Event Horizon).
+   */
   const stopperOut = (s: GameState): boolean => {
     const has = (c: any) => !!cards[c.cardCode]?.stopper;
     if (has(s.corp.identity) || s.corp.scoreArea.some(has)) return true;
-    return Object.values(s.corp.servers).some((v: any) => [...v.root, ...v.ice].some((c: any) => has(c) && c.isRezzed));
+    return Object.values(s.corp.servers).some((v: any) => [...v.root, ...v.ice].some(has));
   };
 
   for (const source of mine) {
@@ -207,7 +214,7 @@ async function main() {
       continue;
     }
     try {
-      const dec: Record<string, Record<string, { n: number; ms: number; max: number }>> = {};
+      const dec: Record<string, Record<string, { n: number; ms: number; max: number; at: number }>> = {};
       const moved: Record<string, Record<string, number>> = {};
       const otherBy: Record<string, Record<string, number>> = {};
       const diffs: Record<string, unknown>[] = [];
@@ -217,6 +224,17 @@ async function main() {
       let late = false;
       let markTurn = -1;
       const runnerOnStop = { n: 0, ms: {} as Record<string, number> };
+      /** Stop windows waiting for their outcome in the played game: the Runner's agenda points gained in the rest of that turn. */
+      let pending: { row: Record<string, unknown>; turnKey: number; points: number }[] = [];
+      const points = (s: GameState): number => s.runner.scoreArea.reduce((n, c) => n + T[names[0]].fx.agendaPoints(c), 0);
+      const settle = (s: GameState, all: boolean) => {
+        const key = s.turnNumber * 2 + (s.activePlayer === 'corp' ? 0 : 1);
+        pending = pending.filter(x => {
+          if (!all && !s.winner && key === x.turnKey) return true;
+          x.row.outcome = { stolenThisTurn: points(s) - x.points, ...(s.winner ? { endedBy: s.winner } : {}) };
+          return false;
+        });
+      };
 
       /** One tree's answer on a copy of the board, with a fresh agent carrying `fields`; `stops`: its stopper policy asked. */
       const askCounted = (n: string, s: GameState, side: Side, how: How, fields: Fields) => {
@@ -284,10 +302,10 @@ async function main() {
         for (const n of asked) res[n] = askCounted(n, s, side, how, fields);
         const D = (dec[k] ??= {});
         for (const n of names) {
-          const x = (D[n] ??= { n: 0, ms: 0, max: 0 });
+          const x = (D[n] ??= { n: 0, ms: 0, max: 0, at: -1 });
           x.n++;
           x.ms += res[n].ms;
-          x.max = Math.max(x.max, res[n].ms);
+          if (res[n].ms > x.max) [x.max, x.at] = [res[n].ms, step];
         }
         if (side === 'runner' && stopperOut(s)) {
           runnerOnStop.n++;
@@ -296,7 +314,7 @@ async function main() {
         if (real !== undefined && res[names[0]].pick !== pickKey(JSON.parse(real))) copyDiff++;
         const iceEnd = how === 'window' && side === 'corp' && w?.step === 'approach_ice' && names.some(n => res[n].stops > 0);
         if (legalStop.length) {
-          const row: Record<string, unknown> = { step, T: s.turnNumber, server: s.activeRun!.server, legal: [...new Set(legalStop.map(a => stopperCode(s, a)))].map(c => STOPPERS[c!] ?? c), corp: {}, walk: {} };
+          const row: Record<string, unknown> = { step, T: s.turnNumber, server: s.activeRun!.server, importance: T[names[names.length - 1]].rez.__p2Importance(s), legal: [...new Set(legalStop.map(a => stopperCode(s, a)))].map(c => STOPPERS[c!] ?? c), corp: {}, walk: {} };
           for (const n of names) {
             const c = stopperCode(s, res[n].a);
             (row.corp as any)[n] = c ? STOPPERS[c] ?? c : null;
@@ -304,6 +322,7 @@ async function main() {
             (row.walk as any)[n] = ws === null ? null : ws === 'x' ? 'x' : STOPPERS[ws] ?? ws;
           }
           stopWins.push(row);
+          pending.push({ row, turnKey, points: points(s) });
         }
         if (legalStop.length || iceEnd) markTurn = turnKey;
         for (let i = 1; i < names.length; i++) {
@@ -319,7 +338,7 @@ async function main() {
           }
           if (diffs.length < KEEP) {
             const run = s.activeRun;
-            diffs.push({ commit: n, step, T: s.turnNumber, k, tag, run: run ? `${run.server}/${run.phase}` : null, window: w?.step, before: res[p].pick.slice(0, 160), after: res[n].pick.slice(0, 160) });
+            diffs.push({ commit: n, step, T: s.turnNumber, k, tag, stops: [res[p].stops, res[n].stops], stopperOut: stopperOut(s), run: run ? `${run.server}/${run.phase}` : null, window: w?.step, before: res[p].pick.slice(0, 160), after: res[n].pick.slice(0, 160) });
           }
         }
       };
@@ -352,8 +371,10 @@ async function main() {
           const now = asked;
           asked = [];
           for (const x of now) decision(x.s, x.side, 'act', x.fields, x.real);
+          settle(g.state, false);
           if (!more || late) break;
         }
+        settle(g.state, true);
         turns = g.state.turnNumber;
         winner = g.state.winner ?? null;
       } else {
@@ -369,8 +390,10 @@ async function main() {
           const side = core.actingSide(s) as Side | null;
           if (side && !s.winner) decision(s, side, isWindow(s) ? 'window' : 'act', snapshot(live[side]));
           s = core.executeAction(s, move);
+          settle(s, false);
           step++;
         }
+        settle(s, true);
         turns = s.turnNumber;
         winner = s.winner ?? null;
       }
@@ -385,7 +408,7 @@ async function main() {
         T: turns,
         winner,
         late,
-        dec: Object.fromEntries(Object.entries(dec).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([n, x]) => [n, { n: x.n, ms: r1(x.ms), max: r1(x.max) }]))])),
+        dec: Object.fromEntries(Object.entries(dec).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([n, x]) => [n, { n: x.n, ms: r1(x.ms), max: r1(x.max), at: x.at }]))])),
         runnerOnStop: { n: runnerOnStop.n, ms: Object.fromEntries(Object.entries(runnerOnStop.ms).map(([n, x]) => [n, r1(x)])) },
         moved,
         otherBy,
