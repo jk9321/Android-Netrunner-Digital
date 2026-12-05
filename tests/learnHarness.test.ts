@@ -9,6 +9,7 @@ import { blockFrame, keepDeals, parseSettings, planFirst, planNext, trainingDeal
 import { learnJobs, mergeRecords, nextPart, partWidth, type LearnRecord } from '../scripts/learn/jobs';
 import { learnEntries, wholeTable } from '../scripts/learn/registry';
 import { summariseStep, type StepSummary } from '../scripts/learn/step';
+import { gainFor } from '../scripts/learn/spsa';
 import { rebuildPair, type StepFile } from '../scripts/learn/stepfile';
 
 const SHA = 'b'.repeat(40);
@@ -137,12 +138,23 @@ describe('learn jobs', () => {
 
 describe('learn chain', () => {
   const fakeScreen = (f: StepFile, passed: string[]): StepSummary => ({ ...summariseStep(playAll(f)), screen: { ...summariseStep(playAll(f)).screen!, passed } });
-  it('pilot plans vectors x deals and then stops for the sizes', () => {
+  it('pilot: vectors x deals; with no signal it stops, with signal (no crash, few capped) the screen follows on its own', () => {
     const p = planFirst(dry, 'dry-1', 0, 'pilot', SHA);
     expect(p.pairs.length).toBe(8);
     expect(p.settings.debtsOff).toBe(true);
-    const next = planNext(dry, playAll(p), summariseStep(playAll(p)));
-    expect('stop' in next && next.stop).toMatch(/pilot/);
+    const flat = playAll(p, () => true);
+    expect(planNext(dry, flat, summariseStep(flat))).toMatchObject({ stop: expect.stringMatching(/no signal/) });
+    const s = { ...dry, pilot: { vectors: 12, deals: 3 } };
+    const big = planFirst(s, 'b', 0, 'pilot', SHA);
+    // vector k (pair i plays i mod 12): arm plus wins on even vectors, arm minus on odd ones
+    const signal = playAll(big, (i, arm) => (i % 12) % 2 === 0 ? arm === 'plus' : arm === 'minus');
+    const next = planNext(s, signal, summariseStep(signal));
+    if (!('plan' in next)) throw new Error(JSON.stringify(next));
+    expect(next.plan).toMatchObject({ kind: 'screen', step: 1 });
+    expect(planNext({ ...s, pilot: { ...s.pilot, then: 'stop' } }, signal, summariseStep(signal))).toMatchObject({ stop: expect.stringMatching(/by hand/) });
+    const crashed = mergeRecords(big, 0, 1, [{ pair: 0, arm: 'plus', crashed: 'x' }, { pair: 0, arm: 'minus', winner: 'runner' }]);
+    const crashedAll = { ...signal, pairs: signal.pairs.map((q, i) => (i === 0 ? crashed.pairs[0] : q)) };
+    expect(planNext(s, crashedAll, summariseStep(crashedAll))).toMatchObject({ stop: expect.stringMatching(/crashed/) });
   });
   it('screen -> SPSA on the passed coordinates -> ... -> check -> keep -> stop', () => {
     const s = { ...dry, dry: false, stopAfterStep: undefined, screen: { ...dry.screen, dryTopN: undefined }, spsa: { ...dry.spsa, steps: 2 } } as LearnSettings;
@@ -184,7 +196,14 @@ describe('learn chain', () => {
     if (!('plan' in nDry)) throw new Error('expected a plan');
     expect(nDry.plan.settings.spsa!.active.length).toBe(3);
     expect(planNext({ ...dry, dry: false, screen: { ...dry.screen, dryTopN: undefined } }, done, fakeScreen(screen, []))).toMatchObject({ stop: expect.stringMatching(/no coordinate/) });
-    expect(planNext({ ...round1 }, done, fakeScreen(screen, ['group:hand']))).toMatchObject({ stop: expect.stringMatching(/spsa.a/) });
+    // spsa a and A unset: A = 10% of 12 steps, a from the screened coordinates' median gradient (first move 0.1)
+    const fs = fakeScreen(screen, ['group:hand', 'group:tags', 'group:click']);
+    const auto = planNext({ ...round1 }, done, fs);
+    if (!('plan' in auto)) throw new Error('expected a plan');
+    const sp = buildSpace(screen.tuned.entries);
+    const g = ['group:hand', 'group:tags', 'group:click'].map(n => Math.abs(fs.screen!.effects[sp.coords.findIndex(c => c.name === n)].beta) / 100 / (2 * Math.log(1.5))).sort((x, y) => x - y)[1];
+    expect(auto.plan.settings.spsa!.settings.A).toBe(1);
+    if (g > 0) expect(auto.plan.settings.spsa!.settings.a).toBeCloseTo(gainFor(0.1, g, 1), 10);
     const spsaDone = playAll(nDry.plan);
     expect(planNext(dry, spsaDone, summariseStep(spsaDone))).toMatchObject({ stop: 'stopAfterStep 2' });
   });

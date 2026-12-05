@@ -14,7 +14,8 @@ import { buildSpace, toSearch } from './entries';
 import { Rng, seedOf } from './rng';
 import { learnEntries, otherSide, wholeTable, type Side } from './registry';
 import { planStep, type StepSummary } from './step';
-import { spsaSettings, spsaStart, SPSA_DEFAULTS, type SpsaState } from './spsa';
+import { gainFor, spsaSettings, spsaStart, SPSA_DEFAULTS, type SpsaState } from './spsa';
+import { POINTS } from './stats';
 import type { StepFile, StepKind, StepSettings } from './stepfile';
 
 export interface LearnSettings {
@@ -33,10 +34,14 @@ export interface LearnSettings {
   maxGamesPerProcess: number;
   /** Training steps (pilot, screen, SPSA, check) run with every L-48 debt off (RULE-NUMBERS-SWITCHES). */
   trainingDebtsOff: boolean;
-  pilot: { vectors: number; deals: number; swing?: number };
+  /** then: 'screen' starts the screen on its own when the pilot passes (signal, no crash, capped games within maxCappedShare); 'stop' always stops. */
+  pilot: { vectors: number; deals: number; swing?: number; then?: 'screen' | 'stop'; maxCappedShare?: number };
   screen: { pairs: number; fdr: number; swing?: number; /** dry runs only: carry the top N on to SPSA when fewer pass */ dryTopN?: number };
-  /** a and A from the pilot (null until set: planning an SPSA step throws). */
-  spsa: { pairs: number; steps: number; a: number | null; A: number | null; c0?: number; cEnd?: number; gamma?: number; cap?: number };
+  /**
+   * a and A: given, or null to set them from the screen (A = 10% of the steps, at least 1; a so that a coordinate with the
+   * screened coordinates' median gradient moves `firstMove` in search space on the first step, Spall's calibration).
+   */
+  spsa: { pairs: number; steps: number; a: number | null; A: number | null; firstMove?: number; c0?: number; cEnd?: number; gamma?: number; cap?: number };
   check: { pairs: number; stopBelow: number; seMult: number };
   /** The keep test plays as shipped (debts on) unless debtsOff; heldOutPairs of its pairs put a held-out deck on one side. */
   keep: { pairs: number; heldOutPairs: number; floor: number; debtsOff: boolean };
@@ -183,17 +188,34 @@ export function planNext(settings: LearnSettings, prev: StepFile, summary: StepS
   if (settings.stopAfterStep !== undefined && step > settings.stopAfterStep) return { stop: `stopAfterStep ${settings.stopAfterStep}` };
   const space = buildSpace(prev.tuned.entries);
   switch (prev.kind) {
-    case 'pilot':
-      return { stop: 'pilot read done: set the sizes and spsa a/A from it; the screen starts by hand after Jeff’s go on CI time' };
+    case 'pilot': {
+      const p = summary.pilot!;
+      const crashed = prev.pairs.filter(x => x.plus.crashed || x.minus.crashed).length;
+      const games = 2 * prev.pairs.length;
+      const cappedShare = (summary.capped.plus + summary.capped.minus) / games;
+      const maxCapped = settings.pilot.maxCappedShare ?? 0.02;
+      const why: string[] = [];
+      if (crashed) why.push(`${crashed} pairs crashed`);
+      if (cappedShare > maxCapped) why.push(`${(100 * cappedShare).toFixed(1)}% of games capped (bar ${100 * maxCapped}%)`);
+      if (!(p.excess - 2 * p.excessSe > 0)) why.push(`no signal at 2 SE (excess ${p.excess.toFixed(1)} +/- ${p.excessSe.toFixed(1)} points^2)`);
+      if (why.length) return { stop: `pilot fails its bar: ${why.join('; ')} (spec part 4: tell Jeff)` };
+      if ((settings.pilot.then ?? 'screen') === 'stop') return { stop: 'pilot passes; pilot.then is stop: start the screen by hand' };
+      return { plan: planFirst(settings, prev.block, step, 'screen', prev.sha) };
+    }
     case 'screen': {
       const s = summary.screen!;
       let names = s.passed;
       if (settings.dry && settings.screen.dryTopN && names.length < settings.screen.dryTopN)
         names = [...s.effects].sort((a, b) => Math.abs(b.z) - Math.abs(a.z)).slice(0, settings.screen.dryTopN).map(e => e.name);
       if (names.length === 0) return { stop: 'the screen passed no coordinate (spec part 7: method T or a smaller round; tell Jeff)' };
-      const { a, A } = settings.spsa;
-      if (a === null || A === null) return { stop: 'spsa.a and spsa.A are not set (from the pilot read)' };
       const active = names.map(n => space.coords.findIndex(c => c.name === n));
+      const A = settings.spsa.A ?? Math.max(1, Math.round(0.1 * settings.spsa.steps));
+      // the screen's effect spans -swing..+swing: its gradient in win share per search unit is beta / (2 swing)
+      const swing = prev.settings.swing ?? Math.log(1.5);
+      const grads = active.map(j => Math.abs(s.effects[j].beta) / POINTS / (2 * swing)).sort((x, y) => x - y);
+      const median = grads[Math.floor((grads.length - 1) / 2)];
+      const a = settings.spsa.a ?? (median > 0 ? gainFor(settings.spsa.firstMove ?? 0.1, median, A) : null);
+      if (a === null) return { stop: 'spsa.a not set and the screened coordinates show no gradient to set it from' };
       const st = spsaStart(prev.theta.search, active, spsaSettings({ a, A, steps: settings.spsa.steps, c0: settings.spsa.c0 ?? SPSA_DEFAULTS.c0, cEnd: settings.spsa.cEnd ?? SPSA_DEFAULTS.cEnd, cap: settings.spsa.cap ?? SPSA_DEFAULTS.cap, ...(settings.spsa.gamma !== undefined ? { gamma: settings.spsa.gamma } : {}) }));
       return { plan: spsaStepFile(settings, prev, st) };
     }

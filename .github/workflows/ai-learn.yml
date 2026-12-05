@@ -41,9 +41,19 @@ on:
         description: Note for the run's title (optional)
         required: false
         default: ''
+      fail_test:
+        description: Dry settings only (settings.dry true) - step:N makes shard 0 fail at step N (passed down the chain), to test the stop and the re-run from the file
+        required: false
+        default: ''
 
 permissions:
   contents: read
+
+# One run of a block at a time: a second dispatch waits (GitHub keeps one pending run per block, so a block never queues
+# more than one run behind the one running: within RULE-SLOT-GATE's two)
+concurrency:
+  group: ai-learn-${{ inputs.block }}
+  cancel-in-progress: false
 
 jobs:
   # The slot gate, as in ai-batch.yml (.github/scripts/batch-slot.cjs counts this workflow's runs as heavy)
@@ -140,10 +150,16 @@ jobs:
       # 4 processes a runner; any process that fails fails the shard (and so stops the chain)
       - name: Play
         env:
+          FAIL_TEST: ${{ inputs.fail_test }}
+          SETTINGS: ${{ inputs.settings }}
           LEARN_STEP: step/step.json
           LEARN_PAIRS: ${{ needs.plan.outputs.from }}-${{ needs.plan.outputs.to }}
         run: |
           mkdir -p out
+          if [ "$FAIL_TEST" = "step:${{ inputs.step }}" ] && [ "${{ matrix.job }}" = 0 ]; then
+            node -e "process.exit(JSON.parse(require('fs').readFileSync(process.env.SETTINGS, 'utf8')).dry === true ? 0 : 1)" || { echo "fail_test is for dry settings only"; exit 1; }
+            echo "fail_test: shard 0 fails on purpose"; exit 1
+          fi
           pids=()
           for i in 0 1 2 3; do
             SHARD=$(( ${{ matrix.job }} * 4 + i ))/${{ needs.plan.outputs.shards }} npx vite-node scripts/corp-losses.ts -- 1 normal > out/${{ matrix.job }}-$i.json &
@@ -199,6 +215,7 @@ jobs:
         env:
           DIR: learn/${{ needs.plan.outputs.round }}/${{ inputs.block }}
           K: ${{ inputs.step }}
+          STOP: ${{ steps.advance.outputs.stop }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -208,6 +225,16 @@ jobs:
           cp /tmp/step/step.json "$DIR/step-$K.json"
           [ -f /tmp/step/step.txt ] && cp /tmp/step/step.txt "$DIR/step-$K.txt"
           for f in /tmp/next/*.json; do [ -f "$f" ] && cp "$f" "$DIR/"; done
+          # STATUS.txt: the block's one line to read (overwritten each run); log.txt keeps every run's line
+          line="$(date -u +%FT%TZ) run ${{ github.run_id }} step $K (${{ inputs.kind }}) pairs ${{ needs.plan.outputs.from }}-${{ needs.plan.outputs.to }}: "
+          case "${{ steps.advance.outputs.next }}" in
+            same) line+="part done, next part of step $K" ;;
+            stop) line+="STOPPED - $STOP" ;;
+            *) line+="step done, next step ${{ steps.advance.outputs.next }} (${{ steps.advance.outputs.kind }})" ;;
+          esac
+          [ "${{ inputs.chain }}" = yes ] || line+=" [chain=no: nothing dispatched]"
+          echo "$line" > "$DIR/STATUS.txt"
+          echo "$line" >> "$DIR/log.txt"
           git add "$DIR"
           git commit -qm "Learn ${{ inputs.block }} step $K (${{ inputs.kind }}), run ${{ github.run_id }}: ${{ steps.advance.outputs.next }}"
           for i in 1 2 3; do git push origin ai-batch-results && break; git pull --rebase origin ai-batch-results; done
@@ -221,10 +248,44 @@ jobs:
           if [ "$NEXT" = same ]; then step="${{ inputs.step }}"; kind="${{ inputs.kind }}"; else step="$NEXT"; kind="$NEXT_KIND"; fi
           gh api -X POST "repos/${{ github.repository }}/actions/workflows/ai-learn.yml/dispatches" -f ref="${{ github.ref_name }}" \
             -f "inputs[block]=${{ inputs.block }}" -f "inputs[step]=$step" -f "inputs[kind]=$kind" -f "inputs[ref]=${{ inputs.ref }}" \
-            -f "inputs[settings]=${{ inputs.settings }}" -f "inputs[chain]=yes" -f "inputs[label]=${{ inputs.label }}"
+            -f "inputs[settings]=${{ inputs.settings }}" -f "inputs[chain]=yes" -f "inputs[label]=${{ inputs.label }}" -f "inputs[fail_test]=${{ inputs.fail_test }}"
           echo "Dispatched step $step ($kind) from ${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
       - name: Chain stopped
         if: steps.advance.outputs.next == 'stop'
         env:
           STOP: ${{ steps.advance.outputs.stop }}
         run: echo "Chain stops - $STOP" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Any job failed or was cancelled: the chain stops (nothing above dispatched) and the block's STATUS.txt says FAILED with
+  # the run and how to re-run the step from its file (the file on ai-batch-results is as the last good run left it)
+  failed:
+    needs: [slot, plan, shard, summary]
+    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          sparse-checkout: ${{ inputs.settings }}
+          sparse-checkout-cone-mode: false
+      - name: Mark the block FAILED on ai-batch-results
+        env:
+          SETTINGS: ${{ inputs.settings }}
+          RESULTS: slot ${{ needs.slot.result }}, plan ${{ needs.plan.result }}, shard ${{ needs.shard.result }}, summary ${{ needs.summary.result }}
+        run: |
+          round=$(node -p "JSON.parse(require('fs').readFileSync(process.env.SETTINGS, 'utf8')).round")
+          dir="learn/$round/${{ inputs.block }}"
+          line="$(date -u +%FT%TZ) run ${{ github.run_id }} step ${{ inputs.step }} (${{ inputs.kind }}): FAILED ($RESULTS); chain stopped. Re-run from the file: dispatch ai-learn.yml with the same block, step ${{ inputs.step }}, kind ${{ inputs.kind }}, ref ${{ inputs.ref }}, settings $SETTINGS"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git sparse-checkout disable
+          if git fetch --depth=1 origin ai-batch-results; then git checkout -B ai-batch-results FETCH_HEAD; else git checkout --orphan ai-batch-results && git rm -rqf .; fi
+          mkdir -p "$dir"
+          echo "$line" > "$dir/STATUS.txt"
+          echo "$line" >> "$dir/log.txt"
+          git add "$dir"
+          git commit -qm "Learn ${{ inputs.block }} step ${{ inputs.step }}: FAILED, run ${{ github.run_id }}"
+          for i in 1 2 3; do git push origin ai-batch-results && break; git pull --rebase origin ai-batch-results; done
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
