@@ -281,8 +281,9 @@ export interface CardAI {
   corpTurnDamage?: number | ((state: GameState) => number);
   /** Runner rig card that may spend one of its counters, when the Runner breaches `server`, to access 1 more card
    * (Devadatta Drone on R&D): runs.ts breachAccesses counts the access on a run there while a counter is left, and charges the
-   * counter at its worth (counterValues.ts counterWorth). */
-  breachAccess?: { server: string; counter: CounterType };
+   * counter at its worth (counterValues.ts counterWorth). `most` (R-261a): up to that many counters a breach, an access each
+   * (WAKE Implant: "remove up to 3 hosted power counters to access that many additional cards"); left out, 1. */
+  breachAccess?: { server: string; counter: CounterType; most?: number };
   /** Agenda with Dividends N: agenda counters placed for each excess advancement counter when it is scored (the Corp
    * over-advances it: corpAI overAdvance; counted scoring leaves it to the Corp at its requirement: winNow.ts,
    * countedScore.ts). */

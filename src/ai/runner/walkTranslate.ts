@@ -16,11 +16,12 @@
  */
 import { GameAction, GameState, activePrompt, cardDef, paymentQuote } from '../../core';
 import { availableCredits, counters, EncounterFlag, encounterFlag } from '../../core/engine/cardEffects';
-import { encounteredIce, iceScript, iceSubroutines } from '../../core/engine/ice';
+import { encounteredIce, iceSubroutines } from '../../core/engine/ice';
+import { activeIceScript } from '../../core/engine/lostAbilities';
 import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
 import { simulate } from '../prompts';
-import { breakPlans, lowerView, onlyEndsTheRun, subroutineFacts } from '../runs';
+import { breakPlans, iceFacts, lowerView, onlyEndsTheRun, subroutineFacts } from '../runs';
 import type { LineStep, WalkPlan } from '../walk/traversal';
 
 /** What the translator reads of one ask: the line from where the run stands, the rig by the walk's index, the plans. */
@@ -141,7 +142,7 @@ function tollOf(state: GameState, s: Extract<LineStep, { kind: 'toll' }>): TollF
   if (s.ice.includes('^')) return prompt && 'source' in prompt ? CARDS[prompt.source.cardCode]?.holdFacts?.approach?.toll : undefined;
   const run = state.activeRun;
   const ice = run ? state.corp.servers[run.server]?.ice.find(c => c.instanceId === s.ice) : undefined;
-  return ice ? CARDS[ice.cardCode]?.holdFacts?.encounter?.toll : undefined;
+  return ice ? iceFacts(state, ice)?.encounter?.toll : undefined;
 }
 
 /**
@@ -329,7 +330,7 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
   }
   if (s.clicks > 0 || s.self > 0) {
     // Bioroids' clicks (Ansel 2.0's break up to `max` at once), N-Pot's credits: BIOROID_BREAK
-    const own = iceScript(ice)?.clickBreak;
+    const own = activeIceScript(state, ice)?.clickBreak;
     const n = Math.min(open.length, own ? own.max : 1, s.clicks || s.self);
     const targets = open.slice(0, n);
     const click =

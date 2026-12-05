@@ -55,14 +55,15 @@ export const PARHELION: Record<string, CardAI> = {
   '33068': {
     synergy: { gives: { runs: 1, econ: 1, draw: 0.5 } },
     counters: { power: state => cardRate(state, 'runner', 'now') }, // A card drawn when the run ends
-    // 3 credits when the run ends (and a card for each subroutine that resolved: its counters)
-    run: (): RunOptions => ({ successBonus: 3 }),
+    // R-261a: 3 credits when the run ends, successful or not (and a card for each subroutine that resolved: its counters)
+    run: (): RunOptions => ({ endCredits: 3 }),
   },
   // Time Bomb
   '33069': {
     synergy: { gives: { denial: 1 }, wants: { runs: 1 }, when: ['successfulRun'] },
     value: { rig: 2 },
-    // Sabotage 3 two turns after it is installed (the Corp trashes 3 cards of its choice: its least useful)
+    // R-261a: sabotage 3 as the Runner's 3rd turn after its install begins (1 counter at install, 1 more at each turn's start
+    // until 3; the Corp trashes 3 cards of its choice: its least useful)
     runner: state => 3 * 0.6 * cardRate(state, 'corp', 'now'),
     counters: { power: () => 0.5 }, // A turn closer to the sabotage
   },
@@ -119,7 +120,8 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // WAKE Implant v2A-JRJ
   '33078': {
-    breachAccess: { server: 'rd', counter: 'power' },
+    // R-261a: up to 3 counters a breach of R&D, an access each (its prompt stays with the generic scorer)
+    breachAccess: { server: 'rd', counter: 'power', most: 3 },
     synergy: { gives: { rd: 1.5 }, wants: { hq: 1 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
     // A counter on each successful HQ run, each an R&D card

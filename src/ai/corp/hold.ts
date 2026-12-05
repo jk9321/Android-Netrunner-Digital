@@ -1,7 +1,8 @@
 import { CardInstance, GameState, activePrompt, cardDef, getCardScript, isLegalAction, rezCostOf, availableCredits } from '../../core';
 import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
-import { canBreakSubroutinesWith, iceScript, iceSubroutines, iceSubtypes, isBioroid } from '../../core/engine/ice';
-import { approachFacts, bioroidBreakClicks, breakPlans, breakRoom, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts } from '../runs';
+import { breakBlocker, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
+import { activeIceScript, iceHushed } from '../../core/engine/lostAbilities';
+import { approachFacts, bioroidBreakClicks, breakPlans, breakRoom, clickBreaks, iceFacts, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts } from '../runs';
 import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
 import { counters } from '../../core/engine/cardEffects';
@@ -259,7 +260,7 @@ export function walkStart(state: GameState, runnerTurn: boolean, fresh = runnerT
   const derezzed = new Set<string>();
   if (runnerTurn && fresh) {
     // When a turn ends, Lycian Multi-Munition derezzes itself: by the Runner's next turn it is unrezzed
-    for (const sv of Object.values(state.corp.servers)) for (const c of sv.ice) if (c.isRezzed && CARDS[c.cardCode]?.holdFacts?.turnEndDerezSelf) derezzed.add(c.instanceId);
+    for (const sv of Object.values(state.corp.servers)) for (const c of sv.ice) if (c.isRezzed && iceFacts(state, c)?.turnEndDerezSelf) derezzed.add(c.instanceId);
     // 5.7.1d: the Runner's turn begins: Botulus and Tranquilizer place a counter, then Tranquilizer derezzes its host at 3
     rig.forEach((c, i) => {
       const t = CARDS[c.cardCode]?.holdFacts?.runnerTurnStart;
@@ -286,7 +287,9 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
   const locked = !start.runnerTurn && runFlag(state, RunFlag.poolLocked) > 0;
   return ice.map(c => {
     const rezzed = c.isRezzed && !start.derezzed.has(c.instanceId);
-    const choices = rezzed ? undefined : CARDS[c.cardCode]?.holdFacts?.rezChoosesSubtypes;
+    // R-261a (the Hush gate): a hushed ice's own abilities (its entry facts, its click break, its own break price) are none
+    const facts = iceFacts(state, c);
+    const choices = rezzed ? undefined : facts?.rezChoosesSubtypes;
     // An ice whose subtypes the Corp chooses at its rez is met without an earlier choice (the derez clears it)
     const up = choices ? { ...c, isRezzed: true, chosenSubtypes: undefined } : c.isRezzed ? c : { ...c, isRezzed: true };
     const view = withIce(state, up);
@@ -296,7 +299,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       return { idx: i, per: b.creditsPerSubroutine, unless: b.unlessSubtype };
     });
     const subs = plannedSubroutines(view, up).map(sub => subroutineFacts(sub.label));
-    const bioroid = isBioroid(c);
+    const bioroid = clickBreaks(state, c);
     // R-261a: the ice's break limit on a non-breaker's breaks this run (a turn's run is not the run under way)
     const room = breakRoom(start.runnerTurn && view.activeRun ? { ...view, activeRun: null } : view, up, null);
     return {
@@ -310,20 +313,20 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       ...(room < Infinity ? { room } : {}),
       botulus: hostedHere(r => !!CARDS[r.cardCode]?.holdFacts?.breaksHostSubroutine),
       bypassers,
-      selfCredits: iceScript(c)?.runnerBreakCost,
+      selfCredits: activeIceScript(state, c)?.runnerBreakCost,
       bioroid,
       breakClicks: bioroid ? Array.from({ length: subs.length + 2 }, (_, y) => bioroidBreakClicks(up, y)) : [],
-      anyBreaker: canBreakSubroutinesWith(c, null),
-      rezFacts: CARDS[c.cardCode]?.holdFacts?.rezDuringRun,
-      encounterFacts: CARDS[c.cardCode]?.holdFacts?.encounter,
-      noSpendFrom: CARDS[c.cardCode]?.holdFacts?.resolvingNoSpend?.threatAtLeast,
+      anyBreaker: !breakBlocker(state, c, null),
+      rezFacts: facts?.rezDuringRun,
+      encounterFacts: facts?.encounter,
+      noSpendFrom: facts?.resolvingNoSpend?.threatAtLeast,
       granters: hostedHere(r => !!getCardScript(r.cardCode)?.grantsIceSubtypes?.length),
       broken: encounter?.iceId === c.instanceId ? [...encounter.broken] : undefined,
       resolving: encounter?.iceId === c.instanceId && encounter.resolvingIndex !== null ? true : undefined,
       begun: encounter?.iceId === c.instanceId && (!encounter.onEncounterPending || encounter.resolvingIndex !== null) ? true : undefined,
       // AP and destroyer are printed subtypes only (iceSubtypes reads barrier, code gate and sentry, the ones a card grants)
-      rezGains: anyIce && (cardDef(c).keywords ?? '').toLowerCase().split(/\s*-\s*/).some(k => anyIce.subtypes.includes(k)) ? subroutineFacts(anyIce.gains) : undefined,
-      liability: !!CARDS[c.cardCode]?.holdFacts?.rezBadPublicityOrTag,
+      rezGains: anyIce && !iceHushed(state, c) && (cardDef(c).keywords ?? '').toLowerCase().split(/\s*-\s*/).some(k => anyIce.subtypes.includes(k)) ? subroutineFacts(anyIce.gains) : undefined,
+      liability: !!facts?.rezBadPublicityOrTag,
       // Saci's credits go to the pool, which a run that locks it cannot spend from (Aircheck: "you cannot lose or spend
       // credits from your credit pool"; the "cannot" wins, 1.2.2): under the lock they pay nothing (AI-HOLD-MINOR-GAPS 1)
       rezPays: locked ? [] : hostedHere(r => !!CARDS[r.cardCode]?.holdFacts?.hostRezPays).map(i => [i, CARDS[start.rig[i].cardCode].holdFacts!.hostRezPays!] as [number, number]),

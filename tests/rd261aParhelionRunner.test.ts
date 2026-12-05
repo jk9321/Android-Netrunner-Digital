@@ -4,13 +4,18 @@ import { createAgent } from '../src/ai';
 import { activePrompt, executeAction, GameState } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { asSide } from '../src/ai/pricing';
-import { breakPlans, icePrice } from '../src/ai/runs';
+import { breachAccesses, breakPlans, icePrice } from '../src/ai/runs';
+import { runRow } from '../src/ai/runner/read';
+import { runEventOptions } from '../src/ai/prompts';
+import { iceHushed } from '../src/core/engine/lostAbilities';
 import { turnReach } from '../src/ai/corp/hold';
 import { inDecision } from '../src/ai/handValues';
 import { cannotBreakKey, EncounterFlag, RunFlag, setEncounterFlag, setRunFlag } from '../src/core/engine/flags';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, run, runIntoFirstIce, runnerInstall, startRunnerTurn } from './helpers';
 
 const PALISADE = '30072', AGENDA = '30044', MATRYOSHKA = '33094', CAPACITOR = '34116';
+const HUSH = '33071', FUNHOUSE = '30054', NANUQ = '33088', BRAN = '30039', TREMOLO = '33080';
+const WAKE = '33078', RAINDROPS = '33068';
 const VIAL = '33077', TSAREVNA = '33117', CARMEN = '30015', BOTULUS = '30004', HAFRUN = '33108', ANVIL = '33124', MAYFLY = '30032';
 
 const blankRig = (s: GameState) => { s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] }; s.runner.memoryUnitsUsed = 0; };
@@ -182,5 +187,88 @@ describe('R-261a item 3: break limits read ahead of the encounter (breakableToge
     const flagged = structuredClone(enc);
     setEncounterFlag(flagged.activeRun!.encounter!, EncounterFlag.printedUnbreakable);
     asSide('runner', () => expect(breakPlans(flagged, ice, 2)).toEqual([]));
+  });
+});
+
+/** Hush hosted on the ice the engine's way: it stays in rig.programs with hostedOnId set (red team finding 1). */
+function hush(s: GameState, iceId: string): void {
+  const h = installProgramForTest(s, HUSH);
+  s.runner.rig.programs.find(c => c.instanceId === h)!.hostedOnId = iceId;
+  const ice = Object.values(s.corp.servers).flatMap(sv => sv.ice).find(c => c.instanceId === iceId)!;
+  ice.hostedCardIds = [...(ice.hostedCardIds ?? []), h];
+}
+
+const corpReaches = (s: GameState, server = 'remote1') => asSide('corp', () => inDecision(s, 'corp', () => turnReach(s, [server], [[]]).reaches));
+
+describe('R-261a item 4: the Hush gate on the AI\'s ice entry facts', () => {
+  it('a hushed Funhouse has no toll: its price drops by the tag (red team probe zzRT261b)', () => {
+    const price = (hushed: boolean) => {
+      const s = newGame(3); blankRig(s); s.runner.credits = 6;
+      const ice = installIceForTest(s, FUNHOUSE, 'remote1', true); installCorpForTest(s, AGENDA, 'remote1');
+      installProgramForTest(s, NANUQ);
+      if (hushed) hush(s, ice);
+      startRunnerTurn(s);
+      const card = s.corp.servers.remote1.ice[0];
+      expect(iceHushed(s, card)).toBe(hushed);
+      return asSide('runner', () => icePrice(s, card));
+    };
+    const [open, hushed] = [price(false), price(true)];
+    expect(hushed.credits).toBe(open.credits);
+    expect(hushed.value).toBeLessThan(open.value);
+  });
+
+  it('a hushed Bran has no click break: with no breaker and 0 credits the turn does not reach', () => {
+    const reaches = (hushed: boolean) => {
+      const s = newGame(3); blankRig(s); s.runner.credits = 0;
+      const ice = installIceForTest(s, BRAN, 'remote1', true); installCorpForTest(s, AGENDA, 'remote1');
+      if (hushed) hush(s, ice);
+      startRunnerTurn(s);
+      s.runner.credits = 0;
+      return corpReaches(s);
+    };
+    expect(reaches(false)).toBe(true);
+    expect(reaches(true)).toBe(false);
+  });
+
+  // Known gap (brief rev 2, Corp red team #2; tracker row): the walk never moves Hush ("[click]: Host this program on
+  // another installed piece of ice"). Hush on HQ's ice, Tremolo and 1 credit: remote1's Palisade at strength 4 costs 5
+  // (1 credit and 4 clicks for credits, with the run's click 5 clicks: no); moved onto it (a click), Palisade is strength 2
+  // and costs 3 (1 credit, 2 clicks for credits, the move and the run: 4 clicks). Fails until the walk offers the move.
+  it.fails('known gap: the walk moves Hush to the ice it must pass', () => {
+    const s = newGame(3); blankRig(s);
+    installIceForTest(s, PALISADE, 'remote1', true); installCorpForTest(s, AGENDA, 'remote1');
+    const hq = installIceForTest(s, PALISADE, 'hq', true);
+    installProgramForTest(s, TREMOLO);
+    hush(s, hq);
+    startRunnerTurn(s);
+    s.runner.credits = 1;
+    expect(corpReaches(s)).toBe(true);
+  });
+});
+
+describe('R-261a item 8: card nits', () => {
+  it('WAKE Implant adds up to 3 R&D accesses a breach, one per counter spent', () => {
+    for (const [n, want] of [[1, 1], [2, 2], [3, 3], [5, 3]]) {
+      const s = newGame(3); blankRig(s);
+      const w = createCardInstance(s, WAKE);
+      w.tokens = { ...w.tokens, power: n };
+      s.runner.rig.hardware.push(w);
+      startRunnerTurn(s);
+      const got = asSide('runner', () => breachAccesses(s, 'rd'));
+      expect(got.accesses, `${n} counters`).toBe(want);
+      expect(asSide('runner', () => breachAccesses(s, 'hq')).accesses).toBe(0);
+    }
+  });
+
+  it('Raindrops Cut Stone\'s 3 credits come when the run ends, success or not: a run the ice ends still pays them', () => {
+    const s = newGame(3); blankRig(s); s.runner.credits = 5;
+    installIceForTest(s, PALISADE, 'remote1', true); installCorpForTest(s, AGENDA, 'remote1');
+    startRunnerTurn(s);
+    const options = asSide('runner', () => inDecision(s, 'runner', () => runEventOptions(RAINDROPS, s)));
+    expect(options.endCredits).toBe(3);
+    expect(options.successBonus).toBeUndefined();
+    // no breaker: the run ends at Palisade; the end's credits are on its line
+    const [plain, paid] = [{}, { endCredits: 3 }].map(o => asSide('runner', () => inDecision(s, 'runner', () => runRow(s, 'remote1', o))));
+    expect(paid.worth).toBeGreaterThan(plain.worth);
   });
 });

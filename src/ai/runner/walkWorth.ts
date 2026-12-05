@@ -234,7 +234,8 @@ export interface EndParts {
    * at the credit owner's slide from the end's pool (creditCost: the walk's spend owner, so the line's credit effect is
    * slide(have - spent + gain) - slide(have)), less the counters it takes off its card (successFrom, at counterWorth). Raw:
    * endWorth weights it by 1 - win like the spends; runOutcome and the ranking's row give that back and carry the gain on
-   * their board. 0 on an end that is not the card's success (successful, not a rerun).
+   * their board. 0 on an end that is not the card's success (successful, not a rerun). R-261a: with its endCredits on
+   * every end (cardGain).
    */
   payoff: number;
   /**
@@ -367,8 +368,8 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     corpLoss += q.target.stoppers![si].uses[ui].loss;
   }
   const sure = win >= 1 && outside.credits === 0 && outside.lost === 0 && outside.waste === 0;
-  // The success credits at the owner's slide from the end's pool (the question's credits less the line's spend)
-  const g = successGain(options, e);
+  // The card's credits at the owner's slide from the end's pool (the question's credits less the line's spend)
+  const g = cardGain(options, e);
   let payoff = 0;
   if (g > 0) {
     payoff = creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent + g } }, g);
@@ -391,6 +392,13 @@ export function successGain(options: RunOptions, e: Pick<EndBoard, 'kind' | 'rer
   const take = options.successTake;
   return Math.max(0, options.successCredits ?? 0) + (take ? take.per * Math.min(take.upTo, Math.max(0, e.corp)) : 0);
 }
+
+/**
+ * R-261a: the credits the run card gains on this end, for the payoff, runOutcome's after board and the ranking's row:
+ * successGain, and its endCredits on every end of its run, successful or not (Raindrops Cut Stone; the run ends, 6.9.6),
+ * gained after any breach, so the access's purse holds only successGain.
+ */
+export const cardGain = (options: RunOptions, e: Pick<EndBoard, 'kind' | 'reran' | 'corp'>): number => successGain(options, e) + Math.max(0, options.endCredits ?? 0);
 
 /**
  * A run card's success riders (successBonus, the successDraws; the credits are EndParts.payoff), on every successful
