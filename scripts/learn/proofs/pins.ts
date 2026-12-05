@@ -2,7 +2,7 @@
  * Learned round 1 part 1, proof 5 (part1-brief.md section 3, red team M10): model pins, both directions. Boards from
  * played games (play mode, the pool's deals), each asked again (fresh agent with the agent's fields, caches cleared, as
  * scripts/untangle/f171-lockstep.ts asks) under three table sets in training mode:
- *   base       four tables holding round-0's values (distinct ids), each a proxy counting reads by role
+ *   base       four tables holding round-0's values (distinct ids); reads counted by role (countComposites)
  *   active     base with active[other] moved (x3 log to the bounds, signs mixed; FACTOR=x): the deciding side's pick must stay identical
  *   published  base with published[other] moved the same way: at least one pick over the side's boards must move
  * A Corp board: other = runner; a Runner board: other = corp. Base also counts the decision's reads of active[other]
@@ -21,8 +21,8 @@ import { deckGameSetup } from '../../../src/data/decks';
 import { createAgent, GameRunner } from '../../../src/ai';
 import { activePrompt, wantsStop, type GameAction } from '../../../src/core';
 import { rezCandidates } from '../../../src/ai/playout';
-import { setTables } from '../../../src/ai/pricing';
-import { makeTable, type Table } from '../../../src/ai/params';
+import { setTables, tablesInForce } from '../../../src/ai/pricing';
+import { ENTRIES, makeTable, type Table } from '../../../src/ai/params';
 import { holdCacheStats } from '../../../src/ai/corp/hold';
 import { rezWalkStats } from '../../../src/ai/rezModel';
 import { aiCacheClears } from '../../cache-clears';
@@ -35,22 +35,41 @@ const deals = dealArg ? dealArg.split(',').map(s => pool.find(d => d.seed === Nu
 const other = (s: SideCode): SideCode => (s === 'corp' ? 'runner' : 'corp');
 type Role = 'activeCorp' | 'activeRunner' | 'publishedCorp' | 'publishedRunner';
 const reads: Record<Role, number> = { activeCorp: 0, activeRunner: 0, publishedCorp: 0, publishedRunner: 0 };
-const counting = (role: Role, changes: Record<string, number> = {}): Table => {
-  const t = makeTable(changes);
-  return { id: t.id, values: new Proxy(t.values as number[], { get: (tg, k, r) => ((typeof k === 'string' && /^\d+$/.test(k) && reads[role]++), Reflect.get(tg, k, r)) }) };
-};
+const roleOf = (kind: 'active' | 'published', s: SideCode) => `${kind}${s === 'corp' ? 'Corp' : 'Runner'}` as Role;
+/**
+ * Counts reads by role. A frame reads a composite table (pricing.ts setTables, params.ts compositeTable: review R2), whose
+ * values are copied from the roles when the tables are set, so a proxy on a role table would count only the copy. Each
+ * composite is wrapped instead (same id, a proxy over its frozen values: the same value on every read), and a read of
+ * entry i is counted to the role compositeTable took it from (round-0 for an entry in no vector: not counted). A proof
+ * script's own write into the tables in force, after setTables and before any decision.
+ */
+function countComposites(): void {
+  const sides: SideCode[] = ['corp', 'runner'];
+  const read = (tablesInForce() as unknown as { read: Record<SideCode, Record<SideCode, Table>> }).read;
+  for (const frame of sides)
+    for (const root of sides) {
+      const from = ENTRIES.map(e => {
+        const own = e.sides as readonly SideCode[];
+        if (own.length === 0) return null;
+        const side = own.length === 1 ? own[0] : frame;
+        return roleOf(side === root ? 'active' : 'published', side);
+      });
+      const c = read[frame][root];
+      read[frame][root] = { id: c.id, values: new Proxy(c.values as number[], { get: (tg, k, r) => ((typeof k === 'string' && /^\d+$/.test(k) && from[Number(k)] && reads[from[Number(k)]!]++), Reflect.get(tg, k, r)) }) };
+    }
+}
 const strong = moved(Number(process.env.FACTOR ?? 3), 4242);
 type SetName = 'base' | 'active' | 'published';
 function tablesFor(name: SetName, side: SideCode) {
   const o = other(side);
-  const role = (kind: 'active' | 'published', s: SideCode) => `${kind}${s === 'corp' ? 'Corp' : 'Runner'}` as Role;
-  const t = (kind: 'active' | 'published', s: SideCode) => counting(role(kind, s), name === kind && s === o ? strong : {});
+  const t = (kind: 'active' | 'published', s: SideCode) => makeTable(name === kind && s === o ? strong : {});
   return { active: { corp: t('active', 'corp'), runner: t('active', 'runner') }, published: { corp: t('published', 'corp'), runner: t('published', 'runner') } };
 }
 function ask(b: Asked, name: SetName) {
   for (const clear of Object.values(aiCacheClears)) clear();
   valueLoops.clear();
   setTables(tablesFor(name, b.side));
+  countComposites();
   for (const k of Object.keys(reads) as Role[]) reads[k] = 0;
   const hold0 = holdCacheStats.asked;
   rezWalkStats.on = true;

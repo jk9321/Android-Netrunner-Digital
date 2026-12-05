@@ -7,6 +7,10 @@
  * side modelling it. Every entry in a side's vector needs reads in its active cell, else it leaves the vector (ruled in
  * the hand-off).
  *
+ * Run 47442838004 was taken before the composite tables (part 1 review R2): frames now read a composite copied from the
+ * roles when the tables are set, so a proxy on a role table counts only that copy. To run it again, count on the
+ * composites as pins.ts countComposites does.
+ *
  *   ai-script: script learn/proofs/live, split 256. Output: one JSON row a process, summed by sum.mjs live.
  */
 import { createInitialGameState } from '../../../src/core';
