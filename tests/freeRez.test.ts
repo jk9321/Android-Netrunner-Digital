@@ -6,8 +6,10 @@ import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { answerPrompt, freeRezSaving, simulate } from '../src/ai/prompts';
 import { iceWorth } from '../src/ai/iceValues';
 import { pendingFreeRezzes } from '../src/ai/freeRez';
-import { RATES } from '../src/ai/valueModel';
+
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, scoreForTest } from './helpers';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 const PALISADE = '30072'; // barrier, rez 3
 const WHITESPACE = '30074'; // code gate
@@ -55,10 +57,10 @@ describe('Corp AI cheats out expensive ice with a free rez (plan.freeRez)', () =
     s.corp.credits = 2;
     const id = installIceForTest(s, PHAROS, 'rd', false);
     const pharos = () => s.corp.servers.rd.ice.find(c => c.instanceId === id)!;
-    expect(iceWorth(s, pharos(), 'corp')).toBe(RATES.ice);
+    expect(iceWorth(s, pharos(), 'corp')).toBe(P(K.ice));
     s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     withSendAMessage(s, 0);
-    expect(iceWorth(s, pharos(), 'corp')).toBeGreaterThan(RATES.ice + 2);
+    expect(iceWorth(s, pharos(), 'corp')).toBeGreaterThan(P(K.ice) + 2);
   });
 
   it('installs Pharos it cannot pay for while Send a Message waits on the board (ice pacing)', () => {

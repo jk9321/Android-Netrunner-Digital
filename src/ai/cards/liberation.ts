@@ -1,13 +1,15 @@
 import { cardDef, GameState, getCardScript } from '../../core';
 import { counters, threatLevel } from '../../core/engine/cardEffects';
-import { PAID_OUT, paidOneATurn } from '../counterValues';
-import { cardRate, CLICK, RATES } from '../valueModel';
+import { paidOutRate, paidOneATurn } from '../counterValues';
+import { cardRate, RATES } from '../valueModel';
 import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, optionalTerm, PACE, perTurn, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { extraAccessWorth } from '../runs';
 import { tagCost } from '../runs';
 import { CardAI, TagUse } from './types';
 import { cardTag } from '../evaluate';
+import { P } from '../pricing';
+import { K } from '../params';
 
 /**
  * What the AI knows about each Liberation card's worth, one entry per card
@@ -93,7 +95,7 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { rig: 1.5 },
     // A free click-run on a remote once a turn (a tag if it fails), or 2 clicks and a tag gone when trashed (untagged, a later
     // tag gone: priced as one taken on this board, not as removing none)
-    runner: (state, code, card) => Math.max(2 * CLICK + 0.5 * cardTag(state, code, state.runner.tags > 0, card) * tagged(state), perTurn(state, optionalTerm(0.3 * (CLICK - (1 - PACE.success) * cardTag(state, code, false, card) * 0.5)), 'runner')),
+    runner: (state, code, card) => Math.max(2 * P(K.click) + 0.5 * cardTag(state, code, state.runner.tags > 0, card) * tagged(state), perTurn(state, optionalTerm(0.3 * (P(K.click) - (1 - PACE.success) * cardTag(state, code, false, card) * 0.5)), 'runner')),
     // Hannah: the click comes back, on the paid board (R-189); the failure tag is unpriced (tracker row)
     run: (): RunOptions => {
       return {};
@@ -166,7 +168,7 @@ export const LIBERATION: Record<string, CardAI> = {
       const events = Math.min(1, 3 * runnerShare(state, /\brun\b/i, 'event'));
       return (threat(state) >= 4 ? 2 * counterWorthOf(state, code, 'credit') : 0) + perTurn(state, events * counterWorthOf(state, code, 'credit'), 'runner');
     },
-    counters: { credit: () => PAID_OUT }, // Run credits, with a click-run
+    counters: { credit: () => paidOutRate() }, // Run credits, with a click-run
     // Its click-run can spend its hosted credits
     run: (state?: GameState): RunOptions => ({ bonusCredits: state?.runner.rig.resources.find(c => c.cardCode === '34019')?.tokens.credit ?? 0 }),
   },
@@ -202,7 +204,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { runs: 1 } },
     value: { rig: 1 },
     // A click back the first time each turn it passes its host
-    runner: state => perTurn(state, 0.4 * CLICK, 'runner', 0, Infinity, 1, lock()),
+    runner: state => perTurn(state, 0.4 * P(K.click), 'runner', 0, Infinity, 1, lock()),
   },
   // Slap Vandal
   // "Break 1 subroutine on host ice. Use this ability only once per encounter."
@@ -214,7 +216,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { runs: 1, rd: 1.5 } },
     value: { rig: 1.5 },
     // A click more for an R&D breach of 2 cards past HQ's ice, now and then
-    runner: state => perTurn(state, 0.3 * runSuccess(state, 'hq') * (2 * accessWorth(state, 'rd') - CLICK), 'runner'),
+    runner: state => perTurn(state, 0.3 * runSuccess(state, 'hq') * (2 * accessWorth(state, 'rd') - P(K.click)), 'runner'),
     // HQ breaches R&D with 1 more card; the extra click is on the paid board (R-189: rule 1.16.9)
     run: (): RunOptions => {
       return { breachAs: 'rd', extraAccesses: 1 };
@@ -226,7 +228,7 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { rig: 1 },
     // 2 install credits for each trojan picked back up
     runner: (state, code) => perTurn(state, Math.min(1, 4 * runnerShare(state, /trojan/i)) * 0.5 * 2 * counterWorthOf(state, code, 'credit'), 'runner'),
-    counters: { credit: () => PAID_OUT }, // Install credits
+    counters: { credit: () => paidOutRate() }, // Install credits
   },
   // Bahia Bands (event)
   '34030': {
@@ -247,7 +249,7 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { keep: 1.5, econ: 1 },
     // A click back on turns it takes one action 3 times
     corp: (state, _code, { cost, risk }) => {
-      const keep = Math.max(0.3, perTurn(state, 0.5 * CLICK, risk) - cost);
+      const keep = Math.max(0.3, perTurn(state, 0.5 * P(K.click), risk) - cost);
       return { keep, econ: keep };
     },
   },
@@ -415,7 +417,7 @@ export const LIBERATION: Record<string, CardAI> = {
       const keep = Math.max(0.3, perTurn(state, PACE.rezzes * 2 * counterWorthOf(state, code, 'credit'), risk) - cost);
       return { keep, econ: keep };
     },
-    counters: { credit: () => PAID_OUT }, // Install credits, or all taken when trashed
+    counters: { credit: () => paidOutRate() }, // Install credits, or all taken when trashed
   },
   // Tree Line
   '34059': { synergy: { gives: { ice: 1, advance: 1.5 } } },
@@ -525,7 +527,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { econ: 2 } },
     value: { rig: 2 },
     // A click for 5 credits and a tag gone, or 9 credits for a tag
-    runner: (state, code, card) => (state.runner.tags > 0 ? 5 + cardTag(state, code, true, card) - CLICK : optionalTerm(9 - cardTag(state, code, false, card) * 0.7 - CLICK)),
+    runner: (state, code, card) => (state.runner.tags > 0 ? 5 + cardTag(state, code, true, card) - P(K.click) : optionalTerm(9 - cardTag(state, code, false, card) * 0.7 - P(K.click))),
   },
   // Manuel Lattes de Moura
   '34075': {
@@ -615,7 +617,7 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { rig: 1.5 },
     // A click back on 4 turns it uses a resource. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
-    counters: { power: () => CLICK }, // A click back
+    counters: { power: () => P(K.click) }, // A click back
   },
   // Burner
   '34085': {
@@ -655,7 +657,7 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { rig: 1.5 },
     // 2 counters of 2 credits each, for a memory unit. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here: the memory unit is left
     runner: state => -0.3 * muWorth(state),
-    counters: { power: () => 2 * PAID_OUT }, // 2 credits, no click
+    counters: { power: () => 2 * paidOutRate() }, // 2 credits, no click
     // "Hosted power counter: Gain 2 credits. Use this ability only during your turn."
     holdFacts: { counterCredits: { counter: 'power', credits: 2 } },
   },
@@ -718,7 +720,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { install: 1 } },
     value: { keep: 2 },
     // A free install each turn
-    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, 0.6 * CLICK, risk) - cost) }),
+    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, 0.6 * P(K.click), risk) - cost) }),
   },
   // Working Prototype
   '34099': {
@@ -729,7 +731,7 @@ export const LIBERATION: Record<string, CardAI> = {
       const keep = Math.max(0.3, 1 * counterWorthOf(state, code, 'power') + perTurn(state, PACE.rezzes * counterWorthOf(state, code, 'power'), risk) - cost);
       return { keep, econ: keep };
     },
-    counters: { power: () => 3 - CLICK }, // 3 credits for a click
+    counters: { power: () => 3 - P(K.click) }, // 3 credits for a click
   },
   // Lycian Multi-Munition
   // Its subtypes come from the Corp's choice when it rezzes it (rules 2.16.5: abilities can add subtypes); it derezzes itself when a turn ends
@@ -769,7 +771,7 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { keep: 2, econ: 1.5, draws: 1 },
     // Each advancement counter is 4 credits and a card at the start of a turn
     corp: (_state, _code, { cost, card }) => {
-      const keep = Math.max(0.3, 0.6 * (4 + card - CLICK - 1) - cost);
+      const keep = Math.max(0.3, 0.6 * (4 + card - P(K.click) - 1) - cost);
       return { keep, econ: keep };
     },
   },
@@ -831,7 +833,7 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { keep: 2, upgrade: [3, 1] },
     // 2 advancement counters for a click and 4 credits; moves each turn
     corp: (_state, _code, { cost }) => {
-      const remote = Math.max(0.3, 2 * (CLICK + 1) - 4 + 2 - cost);
+      const remote = Math.max(0.3, 2 * (P(K.click) + 1) - 4 + 2 - cost);
       return { keep: remote, upgrade: [remote, 0.5] };
     },
   },
@@ -878,6 +880,6 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { install: 1 }, when: ['onScore'] },
     value: { keep: 2 },
     // A free install on each agenda scored
-    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, 0.17 * (CLICK + 2), risk) - cost) }),
+    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, 0.17 * (P(K.click) + 2), risk) - cost) }),
   },
 };

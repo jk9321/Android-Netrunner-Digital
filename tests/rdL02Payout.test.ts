@@ -8,11 +8,13 @@ import { CardInstance, GameState, cardDef, createCardInstance, createInitialGame
 import { counters } from '../src/core/engine/cardEffects';
 import { deckGameSetup } from '../src/data/decks';
 import { payoutWait, payoutWorth, profileOf, turnsLeft } from '../src/ai/cardProfiles';
-import { CLICK, RATES, cardRate, payoutSlide } from '../src/ai/valueModel';
+import { RATES, cardRate, payoutSlide } from '../src/ai/valueModel';
 import { runnerCardValue } from '../src/ai/cardValues';
 import { runnerRigValue } from '../src/ai/evaluate';
 import { playedWorth } from '../src/ai/handValues';
 import { inDecision } from './helpers/pricing';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 /** Today's (cbf99e00) price of a profiled Runner card with `n` hosted credits: addRigCard's and the grip's copy. */
 const before = (s: GameState, code: string, n: number) => {
@@ -60,7 +62,7 @@ describe('L-02 item 35: a profiled Runner rig card through its owner', () => {
     s.runner.grip.push(card);
     const cost = cardDef(card).cost ?? 0;
     const now = inDecision(s, 'runner', () => playedWorth(s, card));
-    const then = inDecision(s, 'runner', () => before(s, code, profileOf(code)!.load) - cost - CLICK);
+    const then = inDecision(s, 'runner', () => before(s, code, profileOf(code)!.load) - cost - P(K.click));
     expect(now).toBe(then);
   }, 60_000);
 

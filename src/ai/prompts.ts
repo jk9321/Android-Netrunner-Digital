@@ -11,9 +11,11 @@ import { corpPorts } from './corpPorts';
 import { iceWorth } from './iceValues';
 import { rezCost } from '../core/engine/cardEffects';
 import { isPsiStep } from '../core/scripts/effects';
-import { frameKeys, plan, pricing } from './pricing';
+import { frameKeys, modelling, P, plan, pricing } from './pricing';
+import { K } from './params';
 import { handByCard, ownHandValue, withKnownCards } from './handValues';
 import { SHRED_STEP } from '../core/engine/runEnd';
+import { ABILITY_ORDER_STEP } from '../core/engine/triggers';
 import { promptCardFaces, viewShownBeforePrompts } from '../core/view';
 import { knownToCorpInRd } from '../core/engine/rdKnowledge';
 import { memo } from './valueModel';
@@ -68,7 +70,7 @@ export function scoreOutcome(before: GameState, after: GameState, side: SideCode
   else {
     // Cards that came from the deck are unknown until drawn: only the cards that left the hand count
     const drawn = (c: CardInstance) => !hand(before, side).some(b => b.instanceId === c.instanceId) && fromDeck(before, side, c);
-    score += 0.5 * (sumKeep(terms, hand(terms, side).filter(c => !drawn(c))) - sumKeep(before, hand(before, side)));
+    score += P(K.promptDrawnKeep) * (sumKeep(terms, hand(terms, side).filter(c => !drawn(c))) - sumKeep(before, hand(before, side)));
   }
   if (walk === undefined && side === 'runner' && before.activeRun) {
     // The breach begun (no walk term above): no ice is left (the Success Phase, rules 6.9.5b: the Runner breaches the
@@ -176,7 +178,7 @@ function arrivalTerms(before: GameState, after: GameState, side: SideCode, { fir
   // R-111's)
   const was = chosen.length ? withHand(before, side, hand(before, side).filter(c => !chosen.includes(c))) : before;
   const keepBoard = late.length ? toDeck(without(seen), side, late) : seen.length ? without(seen) : after;
-  return term + 0.5 * (sumKeep(keepBoard, hand(keepBoard, side).filter(c => had.has(c.instanceId))) - sumKeep(was, hand(was, side).filter(c => now.has(c.instanceId) || chance.includes(c))));
+  return term + P(K.promptArrivalKeep) * (sumKeep(keepBoard, hand(keepBoard, side).filter(c => had.has(c.instanceId))) - sumKeep(was, hand(was, side).filter(c => now.has(c.instanceId) || chance.includes(c))));
 }
 
 /**
@@ -316,6 +318,9 @@ const ANSWER_CAP = 200;
  * Corp's trash-first ice answers (rules 8.5.6b), which the engine does not list.
  */
 export function promptAnswers(state: GameState, side: SideCode): GameAction[] {
+  // X-05: the order question has one answer to price, option 0 (abilityOrderAnswer)
+  const order = abilityOrderAnswer(state);
+  if (order) return [order];
   const legal = getLegalActions(state, side).filter(a => a.type === 'RESOLVE_PROMPT').slice(0, ANSWER_CAP);
   return [...legal, ...iceTrashAnswers(state)];
 }
@@ -358,7 +363,7 @@ function serverOptions(state: GameState, prompt: Prompt): string[] | null {
  * (rules 10.6), or the Corp derezzing ice instead (Kompromat), whichever is cheaper for it.
  */
 export function badPublicityWorth(state: GameState): number {
-  return Math.min(3, 0.8 * PACE.runs * turnsLeft(state));
+  return Math.min(P(K.badPubCap), P(K.badPubRunShare) * PACE.runs * turnsLeft(state));
 }
 
 /**
@@ -378,7 +383,8 @@ export function runEventOptions(cardCode: string, state?: GameState): RunOptions
  * (followChain); left out, the prompt is answered on its own, with a new budget of chained work (withChainWork).
  */
 export function answerPrompt(state: GameState, side: SideCode, memory?: RunnerMemory, at?: ChainAt): GameAction {
-  return at ? legalAnswer(state, side, memory, at) : withChainWork(state, w => legalAnswer(state, side, memory, w));
+  // The answering side's table (pricing.ts modelling): another side's answer inside a decision is that side modelled
+  return modelling(side, () => (at ? legalAnswer(state, side, memory, at) : withChainWork(state, w => legalAnswer(state, side, memory, w))));
 }
 
 /**
@@ -412,7 +418,22 @@ function legalOrUnknown(state: GameState, action: GameAction, where: string): bo
   }
 }
 
+/**
+ * X-05 (red team S7): the order of abilities that triggered together (rules 9.2.8d) is answered with option 0, the
+ * engine's order, never scored or walked: the AI plays as it did before the question (tests/abilityOrderGames.test.ts).
+ * Read first by answerAt, promptAnswers (so settledStand, runAnswer, the scored fallback and runner/prompt.ts price only
+ * option 0), the Runner's decision (runner/core.ts) and the in-run walk's answers (runner/inRun.ts rest). The one
+ * exception: winNow and scoreNow search every legal answer, both orders included, for a win or score this turn.
+ */
+export function abilityOrderAnswer(state: GameState): GameAction | undefined {
+  const p = activePrompt(state);
+  if (p?.kind !== 'effect_choice' || p.source.step !== ABILITY_ORDER_STEP) return undefined;
+  return { type: 'RESOLVE_PROMPT', player: p.side, promptId: p.id, choice: { kind: 'effect_choice', optionId: p.options[0].id } };
+}
+
 function answerAt(state: GameState, side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): GameAction {
+  const order = abilityOrderAnswer(state);
+  if (order) return order;
   // The run under way first (follow-up 3): when it separates the answers, it decides, ahead of the per-card blocks; a tie
   // goes to today's answer (a block's or the fallback's)
   const run = side === 'corp' ? runAnswer(state, memory, at) : null;

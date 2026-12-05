@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { CARD_PROFILES, payoutWait, payoutWorth, turnsLeft, unrezzedWorth } from '../src/ai/cardProfiles';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
 import { newGame } from './helpers';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 const sum = (...terms: number[]) => terms.reduce((a, b) => a + b, 0);
 
@@ -43,7 +45,7 @@ describe('payouts keep their worth less the risk of losing the card (plan.payout
   it('Open Market: 6 credits that arrive on their own beat its cost plus a click by far', () => {
     const s = newGame();
     const wait = payoutWait(s, CARD_PROFILES['35022'], 'runner');
-    expect(wait).toBeCloseTo(1 - PAYOUT_RISK.runnerUntagged);
+    expect(wait).toBeCloseTo(1 - P(K.payoutRunnerUntagged));
     const worth = payoutWorth(CARD_PROFILES['35022'], 8, 6, wait);
     expect(worth).toBeGreaterThan(5.5);
     // Install cost 2 and a click: still well ahead of clicking for 1 credit
@@ -53,14 +55,14 @@ describe('payouts keep their worth less the risk of losing the card (plan.payout
   it('tagged or not, a Runner card waits at the untagged rate (F108: a tag puts the card at risk in the tag clock only)', () => {
     const s = newGame();
     s.runner.tags = 1;
-    expect(payoutWait(s, CARD_PROFILES['35022'], 'runner')).toBeCloseTo(1 - PAYOUT_RISK.runnerUntagged);
+    expect(payoutWait(s, CARD_PROFILES['35022'], 'runner')).toBeCloseTo(1 - P(K.payoutRunnerUntagged));
   });
 
   it('Corp assets: safer behind ice; clicked payouts still wait so the AI cashes them', () => {
     const s = newGame();
     const nico = CARD_PROFILES['30037'];
     expect(payoutWait(s, nico, 'corp', true)).toBeGreaterThan(payoutWait(s, nico, 'corp', false));
-    expect(payoutWait(s, CARD_PROFILES['30071'], 'corp', true)).toBeCloseTo(PAYOUT_RISK.clickWait * (1 - PAYOUT_RISK.moneyIced)); // measured (plan.measuredAssetRisk)
+    expect(payoutWait(s, CARD_PROFILES['30071'], 'corp', true)).toBeCloseTo(P(K.payoutClickWait) * (1 - PAYOUT_RISK.moneyIced)); // measured (plan.measuredAssetRisk)
     // Nico now counts close to its 9 credits and a card
     expect(unrezzedWorth(s, '30037', true)!).toBeGreaterThan(9 - 2 - 1);
   });

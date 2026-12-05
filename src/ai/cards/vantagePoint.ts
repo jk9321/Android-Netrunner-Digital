@@ -1,6 +1,6 @@
 import { cardDef, getCardScript } from '../../core';
 import { stealthCredits, turnFlag } from '../../core/engine/cardEffects';
-import { cardRate, CLICK, RATES } from '../valueModel';
+import { cardRate } from '../valueModel';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
 import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, PACE, perTurn, priceIce, pricingIce, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
@@ -9,6 +9,8 @@ import { cardTag, onBoard } from '../evaluate';
 import { badPublicityWorth } from '../prompts';
 import type { GameState } from '../../core';
 import { CardAI } from './types';
+import { P } from '../pricing';
+import { K } from '../params';
 
 /** Virtual Intelligence, P.I.: "Once per turn → [click], 1[credit]: Draw 1 card and remove 1 tag." */
 const VIC = '36009';
@@ -84,12 +86,12 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36009': {
     synergy: { gives: { draw: 1 }, wants: { tags: 0.5 } },
     // Tags on Vic (Jeff's rule): her ability clears a tag for a click and a credit less the card it
-    // draws (RATES.drawnCard: the loop guard). The first tag costs that while she can use it this turn (the
+    // draws (P(K.drawnCard): the loop guard). The first tag costs that while she can use it this turn (the
     // Runner's turn, ability unused, a click and a credit left), else it sits through a Corp turn first; the second waits
     // a turn for her (two if the first waits too) or is cleared the usual way; the rest cost as usual.
     tagClear: (state, tags, turnLoss) => {
-      const clear = CLICK + 2;
-      const vic = Math.max(0.5, CLICK + 1 - RATES.drawnCard);
+      const clear = P(K.click) + 2;
+      const vic = Math.max(0.5, P(K.click) + 1 - P(K.drawnCard));
       const runner = state.runner;
       const ability = abilityUsedKey(runner.identity.instanceId, 0);
       const now = state.activePlayer === 'runner' && turnFlag(state, ability) === 0 && runner.clicks >= 1 && runner.credits >= 1;
@@ -242,7 +244,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     synergy: { wants: { operations: 1.5 } },
     value: { keep: 1.5 }, // A click back on the first double each turn
     // A click back on the first double each turn, as often as the deck holds doubles
-    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, Math.min(1, 4 * deckShare(state, 'corp', /double/i)) * CLICK, risk) - cost) }),
+    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, Math.min(1, 4 * deckShare(state, 'corp', /double/i)) * P(K.click), risk) - cost) }),
   },
   // Ansel 2.0
   '36028': { synergy: { gives: { ice: 1, bioroid: 1.5, install: 0.5 } } },
@@ -365,7 +367,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     value: { keep: 1.5, upgrade: [1.5, 0] }, // A free advancement counter after an agenda
     // Free to rez after an agenda; trash for an advancement counter in this root
     corp: () => {
-      const counter = CLICK + 1;
+      const counter = P(K.click) + 1;
       return { keep: 0.6 * counter, upgrade: [0.8 * counter, 0] };
     },
   },

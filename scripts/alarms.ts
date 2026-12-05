@@ -15,7 +15,7 @@ import { cardDef } from '../src/core/cards';
 import { iceCost, isTrap } from '../src/ai/runs';
 import { GameAction, actingSide } from '../src/core';
 import { evaluate } from '../src/ai/evaluate';
-import { asSide } from '../src/ai/pricing';
+import { asSide, roundZeroRead } from '../src/ai/pricing';
 import { resourceTrashHqCost } from '../src/core/engine/actions/basic';
 
 export type AlarmKind =
@@ -140,7 +140,14 @@ export class AlarmTracker {
   private toValue: { state: GameState; side: 'corp' | 'runner'; note: string; at: number }[] = [];
 
   /** `value` (tests): the board worth the 'valuation not a number' check reads; the acting side's evaluate by default. */
-  constructor(private value: (state: GameState, side: 'corp' | 'runner') => number = (state, side) => asSide(side, () => evaluate(state, side))) {}
+  /**
+   * `checkValue` false (a training game's lean record, part1-brief.md 2.4): the 'valuation not a number' check is skipped,
+   * so the harness makes no root frame of its own.
+   */
+  constructor(
+    private value: (state: GameState, side: 'corp' | 'runner') => number = (state, side) => asSide(side, () => evaluate(state, side)),
+    private checkValue = true
+  ) {}
 
   private fire(kind: AlarmKind, turn: number, side: 'corp' | 'runner', note: string, detail?: string) {
     this.alarms.push({ kind, turn, side, note, ...(detail ? { detail } : {}) });
@@ -149,7 +156,7 @@ export class AlarmTracker {
   step(before: GameState, after: GameState, action?: GameAction) {
     // 'valuation not a number': the board the acting side just decided from, checked after the game (checkValues)
     const side = actingSide(before);
-    if (action && side && action.player === side && !before.activeRun && !before.pendingPrompts.length) {
+    if (this.checkValue && action && side && action.player === side && !before.activeRun && !before.pendingPrompts.length) {
       this.toValue.push({ state: before, side, note: action.type, at: this.alarms.length });
     }
     const delta = after.corp.credits - before.corp.credits;
@@ -318,7 +325,7 @@ export class AlarmTracker {
         const target = sv.isRemote ? sv.root.find(c => c.advancementCounters > 0 && !c.isRezzed && isAgenda(c)) : undefined;
         if (!target) continue;
         if (sv.ice.some(i => !i.isRezzed)) continue;
-        const cost = sv.ice.reduce((n, i) => n + iceCost(start, i), 0);
+        const cost = roundZeroRead(() => sv.ice.reduce((n, i) => n + iceCost(start, i), 0));
         if (cost > start.runner.credits) continue;
         if (runs.some(r => r.server === sv.id)) continue;
         const what = isAgenda(target) ? 'agenda' : isTrap(target.cardCode) ? 'trap' : cardDef(target).type_code;

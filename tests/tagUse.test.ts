@@ -7,8 +7,10 @@ import { tagPunisher } from '../src/ai/evaluate';
 import { pendingFreeRezzes } from '../src/ai/freeRez';
 import { trashedCardCost } from '../src/ai/runs';
 import { cardSynergy } from '../src/ai/synergyTags';
-import { CLICK } from '../src/ai/valueModel';
+
 import { giveCard, installCorpForTest, installProgramForTest, newGame } from './helpers';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 /**
  * F119-S (addendum-structure.md to brief f119-punisher-field rev 1, Corp coordinator 2026-11-27): the per-card tag-use field
@@ -108,8 +110,8 @@ describe('F119-S: the readers give today\'s numbers (identities)', () => {
         const s = board(t, credits);
         const ret = createCardInstance(s, RETRIBUTION);
         const bp = createCardInstance(s, BIGGER_PICTURE);
-        const retToday = trashedCardCost(s) - (cardDef(ret).cost ?? 0) - CLICK;
-        const bpToday = 2 * Math.min(s.runner.credits, 5 * Math.max(1, s.runner.tags)) - (cardDef(bp).cost ?? 0) - CLICK;
+        const retToday = trashedCardCost(s) - (cardDef(ret).cost ?? 0) - P(K.click);
+        const bpToday = 2 * Math.min(s.runner.credits, 5 * Math.max(1, s.runner.tags)) - (cardDef(bp).cost ?? 0) - P(K.click);
         expect([t, credits, CARD_PLANS[RETRIBUTION].hand!.payoff(s, ret)]).toEqual([t, credits, retToday]);
         expect([t, credits, CARD_PLANS[BIGGER_PICTURE].hand!.payoff(s, bp)]).toEqual([t, credits, bpToday]);
       }

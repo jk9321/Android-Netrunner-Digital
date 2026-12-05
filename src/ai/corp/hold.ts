@@ -807,7 +807,7 @@ function setTarget(q: TurnQuestion, k: number): SearchTarget {
 }
 
 /** The search of a question (pure: it reads `q` alone), with the walk work it cost (charged back on a cache hit). */
-function solveTurn(q: TurnQuestion): TurnAnswer {
+export function solveTurn(q: TurnQuestion): TurnAnswer {
   const from = workMark();
   const a = searchTurn(q);
   return { ...a, work: workSince(from) };

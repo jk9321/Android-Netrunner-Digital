@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
 import { GameAction, GameState, actingSide, activePrompt, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
 import { TOLL_OPTIONS, accessSteal, accessTrash, serverValue, stealHit, type BreachPurse } from '../src/ai/runs';
+import { ABILITY_ORDER_STEP } from '../src/core/engine/triggers';
 import { installCorpForTest, newGame, setIdentity, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
@@ -63,7 +64,8 @@ function runTo(s0: GameState, server: string, stop: (s: GameState) => boolean): 
 }
 const thulePrompt = (s: GameState) => {
   const p = activePrompt(s);
-  return p?.kind === 'effect_choice' && p.source.cardCode === THULE;
+  // X-05: not the Corp's order question (Thule + Phật both ask on the steal, rules 9.2.8d); runTo answers it with option 0
+  return p?.kind === 'effect_choice' && p.source.cardCode === THULE && p.source.step !== ABILITY_ORDER_STEP;
 };
 const answer = (s: GameState) => (createAgent('runner', 'normal').chooseAction(structuredClone(s)) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>).choice;
 const value = (s: GameState, server: string, extra = 0) => inDecision(s, 'runner', () => serverValue(s, server, extra));

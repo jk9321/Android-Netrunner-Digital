@@ -1,6 +1,6 @@
 import { CardInstance, GameAction, GameState, getLegalActions, isLegalAction } from '../core';
 import { Agent, FreeActionGuard, ScoredAction } from './agent';
-import { asSide } from './synergy';
+import { agentDecision } from './pricing';
 import { inDecision } from './handValues';
 import { PlanMemory, corpDecisionView, dominated, planTurn, plannerOn, promptCardsInPlace } from './turnPlanner';
 import { type ReplyCall, replySampled } from './runnerReply';
@@ -37,7 +37,7 @@ export class HeuristicCorpAI implements Agent {
   }
 
   chooseAction(state: GameState): GameAction {
-    return asSide('corp', () => this.decide(state));
+    return agentDecision('corp', () => this.decide(state));
   }
 
   /** The pipeline (corp/core.ts corpDecide), the order at Q7 and the turn planner over it; the deciding Corp reads its own view for the whole decision (rule 10.2.2a). */
@@ -80,7 +80,7 @@ export class HeuristicCorpAI implements Agent {
 
   /** The rez window of a run (corp/rez.ts); the deciding Corp's on its own view under its own context, taken again on the real state if not legal there (rule 10.2.2a). */
   chooseRez(state: GameState, cards: CardInstance[]): GameAction | null {
-    return asSide('corp', () => {
+    return agentDecision('corp', () => {
       const view = this.planner ? corpDecisionView(state) : state;
       const action = this.planner ? inDecision(view, 'corp', () => decideRez(view, cards)) : decideRez(view, cards);
       if (view === state || !action || isLegalAction(state, action)) return action;

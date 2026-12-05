@@ -9,6 +9,8 @@ import { key, winNowAction, winNowBound } from '../src/ai/winNow';
 import { sideStrength } from '../src/ai/evaluate';
 import { answer, giveCard, installCorpForTest, newGame, scoreForTest, setIdentity } from './helpers';
 import { inDecision } from './helpers/pricing';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 /**
  * F201 + F202 pins (brief netrunner-ai/fixes/f201-f202/brief.md rev 0, from the Parhelion AI red team #4, #5, #7; probes
@@ -175,7 +177,7 @@ describe("F201: Issuaq's counters are priced once, as the points they are (RULE-
     // Score 0, so progress 0 -> 1 stays in every pressure band
     const zero = issuaq(0, 0);
     const one = issuaq(1, 0);
-    const step = valueModel.pointValue(1, valueModel.KNOBS.corpPoints) - valueModel.pointValue(0, valueModel.KNOBS.corpPoints);
+    const step = valueModel.pointValue(1, P(K.corpPoints)) - valueModel.pointValue(0, P(K.corpPoints));
     expect(sideStrength(one, 'corp', 'corp') - sideStrength(zero, 'corp', 'corp')).toBeCloseTo(step, 6);
   });
 });

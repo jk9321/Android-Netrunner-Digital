@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState, cardDef } from '../src/core';
-import { REZ_NEXT_SHARE, REZ_NOW_SHARE, iceWorth, rezBudget } from '../src/ai/iceValues';
+import { iceWorth, rezBudget } from '../src/ai/iceValues';
 import { asSide } from '../src/ai/synergy';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports (src/ai/corpPorts.ts) as it loads
 
 /**
@@ -39,7 +41,7 @@ describe('unrezzed ice shares one pool of rez money', () => {
   it('3 credits cover one 3-credit ice now; the other waits on next turn\'s income', () => {
     const s = position(3);
     const shares = unrezzed(s).map(c => rezBudget(s).get(c.instanceId));
-    expect(shares.sort()).toEqual([REZ_NEXT_SHARE, REZ_NOW_SHARE].sort());
+    expect(shares.sort()).toEqual([P(K.rezNextShare), P(K.rezNowShare)].sort());
   });
 
   it('spending the 3 credits costs each ice one step (now to next turn, next turn to nothing), not both their full shares', () => {
@@ -47,10 +49,10 @@ describe('unrezzed ice shares one pool of rez money', () => {
       const rich = position(3);
       const broke = position(0);
       const ice = unrezzed(rich);
-      const now = ice.find(c => rezBudget(rich).get(c.instanceId) === REZ_NOW_SHARE)!;
-      const next = ice.find(c => rezBudget(rich).get(c.instanceId) === REZ_NEXT_SHARE)!;
+      const now = ice.find(c => rezBudget(rich).get(c.instanceId) === P(K.rezNowShare))!;
+      const next = ice.find(c => rezBudget(rich).get(c.instanceId) === P(K.rezNextShare))!;
       // broke: the one the pool covered waits on next turn's income, the other gets nothing
-      expect(rezBudget(broke).get(now.instanceId)).toBe(REZ_NEXT_SHARE);
+      expect(rezBudget(broke).get(now.instanceId)).toBe(P(K.rezNextShare));
       expect(rezBudget(broke).get(next.instanceId)).toBeUndefined();
       expect(iceWorth(rich, now, 'corp')).toBeGreaterThan(iceWorth(broke, now, 'corp'));
     });

@@ -1,8 +1,10 @@
 import type { CardInstance, GameState } from '../../core';
 import { counters, creditSources } from '../../core/engine/cardEffects';
 import { counterWorth } from '../counterValues';
-import { RATES } from '../valueModel';
+
 import { isStealthCard, runCreditKind } from '../walk/runCredits';
+import { P } from '../pricing';
+import { K } from '../params';
 
 /**
  * R-146 (trace r-c1/cp2/r146/trace.md): the one owner of which card's credits a run's hosted and stealth spend comes
@@ -83,7 +85,7 @@ export function cardTakes(payers: CardPayer[], hosted: number, stealth: number):
  */
 export function takeRate(state: GameState, take: Pick<CardTake, 'card' | 'kept'>): number {
   if (!take.kept) return 0;
-  return take.card ? counterWorth(state, take.card, 'credit') : RATES.counters.hostedCredit;
+  return take.card ? counterWorth(state, take.card, 'credit') : P(K.hostedCreditCounter);
 }
 
 /** What `hosted` and `stealth` credits spent from the cards on `state` are worth (the walk's money part, endParts). */

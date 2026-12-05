@@ -1,16 +1,18 @@
 import { cardDef, CardInstance, GameState } from '../../core';
 import { counters } from '../../core/engine/cardEffects';
 import { isIcebreaker } from '../../core/engine/ice';
-import { PAYOUT_RISK } from '../payoutRisk';
+
 import { corpKeepValue } from '../cardValues';
-import { mean, PAID_OUT, paidOut, recurring } from '../counterValues';
+import { mean, paidOutRate, paidOut, recurring } from '../counterValues';
 import { actingSide } from '../synergy';
-import { cardRate, CLICK, handFilter, pointValue, printedGain, RATES, sideCards } from '../valueModel';
+import { cardRate, handFilter, pointValue, printedGain, sideCards } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
-import { accessWorth, anySuccess, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, PETTY_CASH_REPLAY } from '../effectValues';
+import { accessWorth, anySuccess, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, pettyCashReplay } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { tagCost } from '../runs';
 import { CardAI } from './types';
+import { P } from '../pricing';
+import { K } from '../params';
 
 /**
  * What the AI knows about each Elevation card's worth, one entry per card
@@ -35,7 +37,7 @@ function azimatCredit(state: GameState): number {
 /** Side Hustle: one a run until 6, then all taken with a card; each waits for the rest. */
 function sideHustleCredit(state: GameState, card: CardInstance): number {
   const turnsToFill = Math.max(0, 6 - counters(card, 'credit')) / PACE.runs;
-  return PAYOUT_RISK.clickWait ** turnsToFill + cardRate(state, 'runner', 'later') / 6;
+  return P(K.payoutClickWait) ** turnsToFill + cardRate(state, 'runner', 'later') / 6;
 }
 
 /** Hantu: +2 strength when a sentry is stronger than it, else spare. */
@@ -57,12 +59,12 @@ const corpArchivesHidden = (state: GameState): CardInstance[] => (actingSide() =
 /** Project Ingatan: install the best card in Archives for nothing (a click and its install cost saved). */
 function ingatanAgenda(state: GameState): number {
   const archived = [...state.corp.archives.faceUp, ...corpArchivesHidden(state)].filter(c => cardDef(c).type_code !== 'operation' && cardDef(c).type_code !== 'agenda');
-  const worth = archived.map(c => (cardDef(c).type_code === 'ice' ? RATES.ice : corpKeepValue(c.cardCode, state)));
-  return CLICK * (archived.length ? 1 : 0.5) + (worth.length ? Math.max(...worth) : 0);
+  const worth = archived.map(c => (cardDef(c).type_code === 'ice' ? P(K.ice) : corpKeepValue(c.cardCode, state)));
+  return P(K.click) * (archived.length ? 1 : 0.5) + (worth.length ? Math.max(...worth) : 0);
 }
 
 /** Sericulture Expansion: 2 advancement counters, each a click and a credit. */
-const sericultureAgenda = (): number => 2 * (CLICK + 1);
+const sericultureAgenda = (): number => 2 * (P(K.click) + 1);
 
 /** Embedded Reporting: the best money operation left in R&D as the next draw, over an average draw. */
 function embeddedAgenda(state: GameState): number {
@@ -76,14 +78,14 @@ function embeddedAgenda(state: GameState): number {
 /** Off the Books: any card from R&D, installed for nothing: a card, a click, and the install it saves. */
 function offTheBooksAgenda(state: GameState): number {
   const installs = state.corp.rd.filter(c => ['asset', 'upgrade', 'ice'].includes(cardDef(c).type_code ?? ''));
-  return cardRate(state, 'corp', 'later') + CLICK + mean(installs.map(c => (cardDef(c).type_code === 'ice' ? 1 : 0)), 0.5);
+  return cardRate(state, 'corp', 'later') + P(K.click) + mean(installs.map(c => (cardDef(c).type_code === 'ice' ? 1 : 0)), 0.5);
 }
 
 /** Next Big Thing: a click for 4 cards, any shuffled back: new cards in the hand's free space, the rest swapped for its worst cards. */
 function nextBigThingAgenda(state: GameState): number {
   const space = Math.min(4, Math.max(0, state.corp.handSizeLimit - state.corp.hq.length));
   const card = cardRate(state, 'corp', 'later');
-  return space * card + (4 - space) * 0.5 * card - CLICK;
+  return space * card + (4 - space) * 0.5 * card - P(K.click);
 }
 
 /** Proprionegation: once, a run on a scoring server sent to Archives: the steal it stops. */
@@ -194,7 +196,7 @@ export const ELEVATION: Record<string, CardAI> = {
     synergy: { gives: { econ: 1.5 } },
     value: { rig: 3 }, // 9 credits waiting
     // 3 clicks for 9 credits
-    runner: () => 9 - 3 * CLICK,
+    runner: () => 9 - 3 * P(K.click),
   },
   // Baz Wong
   '35012': { synergy: { gives: { install: 1.5 } } },
@@ -297,7 +299,7 @@ export const ELEVATION: Record<string, CardAI> = {
       // Turn and again on the Corp's (rules 9.5.2), so 2 a round; a click to host about every 3 installs.
       const hosted = card?.hostedCards ?? [];
       const programs = [...state.runner.grip, ...state.runner.stack, ...hosted].filter(c => cardDef(c).type_code === 'program').length;
-      return CLICK * (2 / 3) * 0.6 * perTurn(state, 2, 'runner', 0, Math.ceil(programs / 2));
+      return P(K.click) * (2 / 3) * 0.6 * perTurn(state, 2, 'runner', 0, Math.ceil(programs / 2));
     },
   },
   // Azimat
@@ -344,7 +346,7 @@ export const ELEVATION: Record<string, CardAI> = {
       const principia = [...state.runner.grip, ...state.runner.stack, ...state.runner.heap, ...state.runner.rig.programs].some(c => c.cardCode === PRINCIPIA);
       if (!principia) return perTurn(state, spent, 'runner');
       const breakers = state.runner.rig.programs.filter(c => isIcebreaker(c) && c.cardCode !== PRINCIPIA).length;
-      const loop = 4 + cardRate(state, 'runner', 'later') - Math.max(0, 4 - Math.max(1, breakers)) - CLICK;
+      const loop = 4 + cardRate(state, 'runner', 'later') - Math.max(0, 4 - Math.max(1, breakers)) - P(K.click);
       return perTurn(state, Math.max(spent, 0.6 * loop), 'runner');
     },
     // "The first time each turn a run begins, you may trash 1 of your other installed cards. If you do, gain credits
@@ -390,7 +392,7 @@ export const ELEVATION: Record<string, CardAI> = {
     value: { keep: 3, econ: 2, draws: 3 },
     // 3 clicks for 4 credits, 3 cards and 3 free actions (2 installs, 1 operation)
     corp: (_state, _code, { cost, card }) => {
-      const keep = 0.9 * (4 + 3 * card + 3 * CLICK - 3 * CLICK) - cost;
+      const keep = 0.9 * (4 + 3 * card + 3 * P(K.click) - 3 * P(K.click)) - cost;
       return { keep, econ: keep };
     },
   },
@@ -400,7 +402,7 @@ export const ELEVATION: Record<string, CardAI> = {
     synergy: { gives: { econ: 1.5 } },
     value: { keep: 4, econ: 3.5 },
     profile: { load: 6, pay: 2, every: 'turn', perTurn: 1, clicksAtEnd: 2 }, // Otto Campaign
-    counters: { credit: () => PAID_OUT }, // 2 a turn, no click
+    counters: { credit: () => paidOutRate() }, // 2 a turn, no click
     counterFormulas: { credit: (state, card) => paidOut(state, card) },
   },
   // Bumi 1.0
@@ -418,7 +420,7 @@ export const ELEVATION: Record<string, CardAI> = {
     value: { keep: 2, upgrade: [1, 1] },
     // One ice a turn installed for no click and 1 credit less
     corp: (state, _code, { cost }) => {
-      const value = perTurn(state, PACE.iceInHand * (CLICK + 1), 'corp', 3) * 0.5 - cost; // It moves with the ice, so it helps only while ice keeps coming
+      const value = perTurn(state, PACE.iceInHand * (P(K.click) + 1), 'corp', 3) * 0.5 - cost; // It moves with the ice, so it helps only while ice keeps coming
       return { keep: value, upgrade: [value, value] };
     },
   },
@@ -526,7 +528,7 @@ export const ELEVATION: Record<string, CardAI> = {
     value: { keep: 2.5 }, // 3 credits for the Corp and -2 for the Runner per counter
     placedCounter: () => 0.6 * 5, // A placed counter
     // Each advancement is 3 credits to the Corp and 2 off the Runner, for a click and a credit
-    corp: (_state, _code, { cost }) => ({ keep: 0.6 * 2 * (3 + 2 - (CLICK + 1)) - cost }),
+    corp: (_state, _code, { cost }) => ({ keep: 0.6 * 2 * (3 + 2 - (P(K.click) + 1)) - cost }),
     // Each counter is 3 credits and 2 off the Runner when it fires
     rezzed: (_state, card, rezCost) => card.advancementCounters * 5 - rezCost,
   },
@@ -605,7 +607,7 @@ export const ELEVATION: Record<string, CardAI> = {
     synergy: { gives: { econ: 2, draw: 0.5 } },
     value: { keep: 5, econ: 4 },
     profile: { load: 8, pay: 4, every: 'turn', perTurn: 1, drawEach: 1 }, // Anthill Excavation Contract
-    counters: { credit: () => PAID_OUT }, // 4 a turn and a card
+    counters: { credit: () => paidOutRate() }, // 4 a turn and a card
     counterFormulas: { credit: (state, card) => paidOut(state, card) },
   },
   // Plutus
@@ -626,7 +628,7 @@ export const ELEVATION: Record<string, CardAI> = {
   '35076': {
     synergy: { gives: { ice: 1, advance: 1, denial: 0.5, damage: 0.5 } },
     // At 3, each encounter places a counter (a click and a credit) on a card the Corp can advance
-    advanceCounter: (state, _card, left) => perTurn(state, 0.3 * (CLICK + 1), 'corp') / left,
+    advanceCounter: (state, _card, left) => perTurn(state, 0.3 * (P(K.click) + 1), 'corp') / left,
   },
   // Key Performance Indicators
   '35077': { synergy: { gives: { advance: 1, econ: 0.5, ice: 0.5 } } },
@@ -643,7 +645,7 @@ export const ELEVATION: Record<string, CardAI> = {
   },
   // Petty Cash
   // Petty Cash: from Archives, a click plays it again (net 2 credits and the click back), then it is removed from the game
-  '35081': { synergy: { gives: { econ: 1 } }, archived: () => PETTY_CASH_REPLAY },
+  '35081': { synergy: { gives: { econ: 1 } }, archived: () => pettyCashReplay() },
   // Mahkota Langit Grid
   '35082': {
     synergy: { gives: { econ: 1 } },

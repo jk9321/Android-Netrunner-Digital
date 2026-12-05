@@ -14,7 +14,7 @@ import { GameRunner } from '../src/ai/playout';
 import { CARDS } from '../src/ai/cards';
 import { deckGameSetup } from '../src/data/decks';
 import { accessDamage, damageWorth } from '../src/ai/effectValues';
-import { CLICK, cardRate, clickRate, creditsLessCost } from '../src/ai/valueModel';
+import { cardRate, clickRate, creditsLessCost } from '../src/ai/valueModel';
 import { scoreOutcome, simulate } from '../src/ai/prompts';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { asSide } from '../src/ai/synergy';
@@ -23,6 +23,8 @@ import { creditCost } from '../src/ai/runs';
 import { turnsLeft } from '../src/ai/cardProfiles';
 import { trashCost } from '../src/core/engine/cardEffects';
 import { answer, cont, installCorpForTest, installIceForTest, installProgramForTest, newGame, run, runIntoFirstIce, startRunnerTurn } from './helpers';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 
 const TITHE = '30073';
 const REGOLITH = '30071';
@@ -57,20 +59,20 @@ describe('R2 damage (rules 10.4.4, 5.2.7c)', () => {
     const s = inRun(1, 3);
     // 1 card left: without draw-back the damage empties the grip; with it, a click draws the card back
     expect(damageWorth(s, 1, true)).toBeLessThan(damageWorth(s, 1));
-    expect(damageWorth(s, 1, true)).toBeCloseTo(CLICK, 6);
+    expect(damageWorth(s, 1, true)).toBeCloseTo(P(K.click), 6);
     // No click left after the run: no draw-back, the flatline step counts again
     expect(damageWorth(inRun(1, 0), 1, true)).toBe(damageWorth(inRun(1, 0), 1));
   });
-  it('a full grip does not make damage free: the clicks that draw back are paid (CLICK each), or the card is lost', () => {
+  it('a full grip does not make damage free: the clicks that draw back are paid (P(K.click) each), or the card is lost', () => {
     const s = inRun(5, 3);
-    expect(damageWorth(s, 2, true)).toBeGreaterThanOrEqual(Math.min(2 * CLICK, 2 * cardRate(s, 'runner', 'now')) - 1e-9);
+    expect(damageWorth(s, 2, true)).toBeGreaterThanOrEqual(Math.min(2 * P(K.click), 2 * cardRate(s, 'runner', 'now')) - 1e-9);
     expect(damageWorth(s, 2, true)).toBeLessThanOrEqual(damageWorth(s, 2));
   });
   it("only the Runner's own pricing of its run reads the draw-back: the Corp's view of the same subroutine does not", () => {
     const s = inRun(1, 3);
     const runner = asSide('runner', () => subroutineCost(s, 'Do 1 net damage.'));
     const corp = asSide('corp', () => subroutineCost(s, 'Do 1 net damage.'));
-    expect(runner).toBeCloseTo(CLICK, 6);
+    expect(runner).toBeCloseTo(P(K.click), 6);
     expect(corp).toBe(damageWorth(s, 1));
     expect(corp).toBeGreaterThan(runner);
   });
@@ -104,7 +106,7 @@ describe('R2 damage (rules 10.4.4, 5.2.7c)', () => {
     for (const credits of [5, 20]) {
       const s = titheBoard(credits);
       const out = asSide('runner', () => ({ sub: subroutineCost(s, 'Do 1 net damage.'), parts: runLine(s, 'hq').parts }));
-      expect(out.sub).toBeCloseTo(CLICK, 6);
+      expect(out.sub).toBeCloseTo(P(K.click), 6);
       expect(out.parts?.damage).toBeCloseTo(1.25, 6);
     }
   });

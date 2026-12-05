@@ -1,4 +1,3 @@
-import { RATES } from '../src/ai/valueModel';
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, CardInstance, GameState, createCardInstance, actingSide, executeAction, getCardDefinition } from '../src/core';
 import { digValue, handValue, keepValue } from '../src/ai/evaluate';
@@ -127,7 +126,7 @@ describe('trap caution', () => {
     s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
     s.corp.rd.push(createCardInstance(s, '30045'));
     expect(trapOdds(s)).toBeGreaterThan(0);
-    expect(serverValue(s, 'remote-9', 0, new Map())).toBeLessThan(safe - trapOdds(s) * 4 * RATES.point * 0.9 /* the old flat FLATLINE, deleted in V-B B6 */);
+    expect(serverValue(s, 'remote-9', 0, new Map())).toBeLessThan(safe - trapOdds(s) * 4 * 8 * 0.9 /* the old flat FLATLINE, deleted in V-B B6 (RATES.point 8, deleted in learned round 1 part 1) */);
   });
 
   it('is warier of an undefended remote (Jeff: agenda odds rise with what the Corp has put into the server)', () => {

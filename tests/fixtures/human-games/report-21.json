@@ -3526,6 +3526,15 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "corp",
+      "promptId": "prompt-29",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-1"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
       "promptId": "prompt-28",
       "choice": {
         "kind": "effect_cards",
@@ -3535,7 +3544,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "corp",
-      "promptId": "prompt-29",
+      "promptId": "prompt-30",
       "choice": {
         "kind": "effect_choice",
         "optionId": "yes"
@@ -3559,7 +3568,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "corp",
-      "promptId": "prompt-30",
+      "promptId": "prompt-31",
       "choice": {
         "kind": "effect_cards",
         "cardInstanceIds": [
@@ -3570,7 +3579,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "corp",
-      "promptId": "prompt-31",
+      "promptId": "prompt-32",
       "choice": {
         "kind": "effect_choice",
         "optionId": "new"
@@ -3579,7 +3588,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "corp",
-      "promptId": "prompt-32",
+      "promptId": "prompt-33",
       "choice": {
         "kind": "effect_cards",
         "cardInstanceIds": [
@@ -3590,7 +3599,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "corp",
-      "promptId": "prompt-33",
+      "promptId": "prompt-34",
       "choice": {
         "kind": "effect_choice",
         "optionId": "rd"
@@ -3599,7 +3608,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "corp",
-      "promptId": "prompt-34",
+      "promptId": "prompt-35",
       "choice": {
         "kind": "effect_cards",
         "cardInstanceIds": [
@@ -3614,7 +3623,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "corp",
-      "promptId": "prompt-35",
+      "promptId": "prompt-36",
       "choice": {
         "kind": "effect_choice",
         "optionId": "no"
@@ -3632,7 +3641,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-36",
+      "promptId": "prompt-37",
       "choice": {
         "kind": "effect_cards",
         "cardInstanceIds": []
@@ -3662,7 +3671,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-37",
+      "promptId": "prompt-38",
       "choice": {
         "kind": "effect_choice",
         "optionId": "flip"
@@ -3671,7 +3680,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-38",
+      "promptId": "prompt-39",
       "choice": {
         "kind": "access_trash",
         "trash": false

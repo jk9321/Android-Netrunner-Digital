@@ -22,6 +22,10 @@ import { applyPlanOff } from '../src/ai/synergy';
 import { batchTokens, placeOracleIce } from './oracle-ice';
 import { withOracleMoney } from './oracle-money';
 import { measuring, startMeasure, stage0bMeasure } from './score-ceiling-measure';
+import { readFileSync } from 'node:fs';
+import { ENTRIES, makeTable } from '../src/ai/params';
+import { setTables } from '../src/ai/pricing';
+import { aiCacheClears } from './cache-clears';
 
 const [gamesArg, levelArg] = process.argv.slice(2).filter(a => a !== '--');
 const games = Number(gamesArg ?? 1);
@@ -40,6 +44,28 @@ applyPlanOff(planSwitches);
 // R-115: FREEZE=1 freezes every board the AI is asked on, so a write to one throws (a crashed deal, its error named as the
 // freeze). Off by default: step 0 measured +17-21% of AI time (run 46151346616), over the brief's 15% bar
 askedFreeze.on = process.env.FREEZE === '1';
+// Learned round 1 training (part1-brief.md 2.4; scripts only, play untouched when none is set). Each is inline JSON or a
+// path to a JSON file, entry id -> value, laid over round-0's values (an unknown id throws, params.ts checkIds):
+//   PARAMS_PUBLISHED {"corp": {...}, "runner": {...}}: each side's published table (the other side's model of it)
+//   PARAMS + PARAMS_SIDE=corp|runner: the tuned side's arm, the table it plays with (over its published one)
+//   PARAMS_OPPONENT: the other side's played table (over its published one; default its published)
+// Any of them on: training mode (a side-null read throws, the lean record) and every AI module cache cleared between games.
+// SEED_BASE=n: the first deal's seed base (default 1000).
+const json = (v: string): Record<string, unknown> => JSON.parse(v.trim().startsWith('{') ? v : readFileSync(v, 'utf8')) as Record<string, unknown>;
+const training = !!(process.env.PARAMS || process.env.PARAMS_PUBLISHED || process.env.PARAMS_OPPONENT);
+if (training) {
+  const published = process.env.PARAMS_PUBLISHED ? json(process.env.PARAMS_PUBLISHED) : {};
+  for (const key of Object.keys(published)) if (key !== 'corp' && key !== 'runner') throw new Error(`PARAMS_PUBLISHED: no side "${key}"`);
+  const pub = { corp: makeTable((published.corp ?? {}) as Record<string, number>), runner: makeTable((published.runner ?? {}) as Record<string, number>) };
+  const tuned = process.env.PARAMS_SIDE;
+  const tunedSet = tuned === 'corp' || tuned === 'runner';
+  if ((process.env.PARAMS || process.env.PARAMS_OPPONENT) && !tunedSet) throw new Error('PARAMS and PARAMS_OPPONENT need PARAMS_SIDE=corp|runner');
+  const over = (side: 'corp' | 'runner', v: string | undefined) => (v ? makeTable(json(v) as Record<string, number>, Object.fromEntries(ENTRIES.map((e, i) => [e.id, pub[side].values[i]]))) : pub[side]);
+  const played = (side: 'corp' | 'runner') => over(side, !tunedSet ? undefined : side === tuned ? process.env.PARAMS : process.env.PARAMS_OPPONENT);
+  const active = { corp: played('corp'), runner: played('runner') };
+  setTables({ active, published: pub });
+}
+const seedBase = Number(process.env.SEED_BASE ?? 1000);
 const only = (process.env.CORP_DECKS ?? '').split(',').filter(Boolean);
 // DECKS=vp-,core- plays only decks whose id starts with one of the prefixes; corp=x / runner=x narrow one side only
 // (DECKS=runner=vp-sourdough: one Runner deck against every Corp deck)
@@ -72,7 +98,7 @@ for (const c of corpDecks) {
   for (const r of runnerDecks) {
     pairing++;
     for (let g = from; g < games; g++) {
-      const seed = 1000 + (pairing - 1) * stride + g + 1;
+      const seed = seedBase + (pairing - 1) * stride + g + 1;
       if (onlySeed && seed !== onlySeed) {
         deal++;
         continue;
@@ -83,6 +109,7 @@ for (const c of corpDecks) {
       const started = Date.now();
       if (process.env.TRACE) console.error(`start deal ${seed} ${c.name} vs ${r.name}`);
       valueLoops.clear();
+      if (training) for (const clear of Object.values(aiCacheClears)) clear();
       const fallbacksBefore = dealFallbacks.count;
       // The Runner's deals redone without its knowledge in this game (R-109's safety net, runnerReply.ts): each one is a
       // knowledge bug that played on, so the game names its own count beside the value loops
@@ -96,7 +123,9 @@ for (const c of corpDecks) {
         const record = playLogged(start, agents, { corp: c.name, runner: r.name }, moneyOracle ? s => withOracleMoney(s) : undefined);
         // Value loops met in the game (valueModel.ts guardLoop): played on with flat values, listed in the summary to fix
         // ORACLE_ICE: every game names the setup; one whose R&D held no ice played without it (counted in the summary)
-        const tagged0 = iceOracle ? { ...record, seed, oracleIce: iceOracle, oracleIceSkipped: iced === false } : { ...record, seed };
+        // secs: the deal's wall seconds (learned round 1 part 1: training-mode time against play, per deal)
+        const secs = Math.round((Date.now() - started) / 100) / 10;
+        const tagged0 = iceOracle ? { ...record, seed, secs, oracleIce: iceOracle, oracleIceSkipped: iced === false } : { ...record, seed, secs };
         const tagged = measuring ? { ...tagged0, stage0b: stage0bMeasure(seed, c, r) } : tagged0;
         records.push({ ...(valueLoops.size ? { ...tagged, loops: Object.fromEntries(valueLoops) } : tagged), ...fallbacks() });
       } catch (err) {

@@ -43,17 +43,17 @@ function boardBefore(n: number, at: number): { state: GameState; runner: Agent; 
 
 // ------------------------------------------------------------------------------------------------ #68
 // Topan's ability installs Botulus from the grip and asks "Install Botulus on which ice?" (installRunnerChoice). At T5
-// (move 76) every ice is facedown and the HQ ice already hosts the Botulus installed by the same prompt at T3 (move 50);
+// (move 77) every ice is facedown and the HQ ice already hosts the Botulus installed by the same prompt at T3 (move 51);
 // the Runner hosts the second copy there too. The click action prices a second copy on the same ice below a first copy
 // elsewhere (runnerAI.ts trojanHostValue); the prompt's answer is the fall-through that keeps the first of equal scores.
 const BOTULUS = '30004';
-const HOST_PROMPT = 76;
+const HOST_PROMPT = 77; // move 76 before X-05's order question at move 11 (Read-Write Share + Bling)
 
-/** The host prompt at move 76: its options, which of them already host a Botulus, the recorded answer. */
+/** The host prompt at move 77: its options, which of them already host a Botulus, the recorded answer. */
 function hostBoard() {
   const { state, runner, move } = boardBefore(68, HOST_PROMPT);
   const p = activePrompt(state);
-  if (!p || p.kind !== 'effect_choice') throw new Error('issue 68: no effect_choice prompt at move 76');
+  if (!p || p.kind !== 'effect_choice') throw new Error('issue 68: no effect_choice prompt at move 77');
   const hosts = (id: string) => state.runner.rig.programs.filter(c => c.hostedOnId === id && c.cardCode === BOTULUS).length;
   const ice = Object.values(state.corp.servers).flatMap(v => v.ice);
   const options = p.options.map(o => ({ id: o.id, botulus: hosts(o.id), rezzed: !!ice.find(c => c.instanceId === o.id)?.isRezzed }));
@@ -62,7 +62,7 @@ function hostBoard() {
 
 describe('issue #68: a second Botulus hosted on the ice that already hosts one', () => {
   // Twin (the fixture's facts): three facedown hosts, the first already hosts a Botulus, and the person's game recorded the first
-  it('#68 twin: at move 76 the prompt offers three facedown ice, the first hosts a Botulus, and the recorded answer is the first', () => {
+  it('#68 twin: at move 77 the prompt offers three facedown ice, the first hosts a Botulus, and the recorded answer is the first', () => {
     const { prompt, options, recorded } = hostBoard();
     expect(prompt.message).toBe('Install Botulus on which ice?');
     expect(options.length).toBe(3);

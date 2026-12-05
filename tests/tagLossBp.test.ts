@@ -27,6 +27,10 @@
  *   R-253 (count first) rewrote it again: 13 of 1,499 boards moved (by at most 4.7%; report-23, -27, -36, -56), the
  *   break plans' spends at their owners (counters at counterWorth, Audrey's discards at damageWorth, a bioroid's click
  *   at clickRate) moving the ice prices the rig's run worths read.
+ *   X-05 rewrote it again: 69 of 1,499 boards moved (12 reports) and 3 were added, not by pricing: abilities that trigger
+ *   together now resolve one at a time (rules 9.2.8d) and the rewritten replays answer an order question as an extra
+ *   move, so the every-sixth-move boards are other boards; in report-32, -33 and -34 (no move added) one board each moved,
+ *   the parked abilities resolving after the question that used to come first.
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */
@@ -45,8 +49,9 @@ const { hqTrashCardsLoss, runnerRigValue, tagLossPerTurn } = await import('../sr
 const { centralShare, onePool } = await import('../src/ai/hiddenPool');
 const { BAKER, KNICKKNACK, PRINCIPIA, principiaFuel } = await import('../src/ai/cardPlans');
 const { clearHandCaches } = await import('../src/ai/handValues');
-const { plan, pricing, withPricing } = await import('../src/ai/pricing');
-const { CLICK, creditsLessCost } = await import('../src/ai/valueModel');
+const { plan, pricing, withPricing, P } = await import('../src/ai/pricing');
+const { K } = await import('../src/ai/params');
+const { creditsLessCost } = await import('../src/ai/valueModel');
 const { clickPrice } = await import('../src/ai/handValues');
 const { cardSynergy } = await import('../src/ai/synergyTags');
 const { trashedCardCost } = await import('../src/ai/runs');
@@ -54,7 +59,7 @@ const { trashedCardCost } = await import('../src/ai/runs');
 /**
  * tagLoss as on beta fddc803 (arm 0 in, before BP): each resource priced by the whole rig less the rig without it. Its
  * owners follow tagLoss's since F114 + F110 (brief tag-clock-input rev 2, ruling 3): the trash's cost is the click's and
- * the credits' owners' price (part C, with N1's flat CLICK + 2 inside an open hold count), a punisher is the view's (part P).
+ * the credits' owners' price (part C, with N1's flat P(K.click) + 2 inside an open hold count), a punisher is the view's (part P).
  */
 function tagLossToday(state: GameState, viewer: SideCode, skip: number): number {
   return withPricing({ pricingTagLoss: true }, () => {
@@ -66,7 +71,7 @@ function tagLossToday(state: GameState, viewer: SideCode, skip: number): number 
       const resources = owned.map(r => rig - runnerRigValue({ ...state, runner: { ...state.runner, rig: { ...state.runner.rig, resources: owned.filter(c => c !== r) } } }));
       const extra = (r: CardInstance) => (plan().hqTrashCost ? hqTrashCardsLoss(state, r) : 0);
       const nets = resources.map((v, i) => v - extra(owned[i])).sort((a, b) => b - a);
-      const cost = pricing().countingHold ? CLICK + 2 : clickPrice(state, 'corp', viewer) + creditsLessCost(state, 'corp', viewer, 2);
+      const cost = pricing().countingHold ? P(K.click) + 2 : clickPrice(state, 'corp', viewer) + creditsLessCost(state, 'corp', viewer, 2);
       trash = Math.max(0, nets[skip] ?? 0) - cost;
     }
     const flagged = (c: CardInstance) => cardSynergy(cardDef(c)).when?.includes('ifTagged') ?? false;

@@ -564,7 +564,9 @@ const CASES: [string, string, (level: StopLevel) => Case, boolean][] = [
   ['Chrysopoeian Skimming (the Corp asked)', '4.3.2', skimming, true],
   ['Barry "Baz" Wong', '4.3.2', baz, true],
   ['Sebastião Souza Pessoa', '4.3.2', sebastiao, true],
-  ['Malapert Data Vault', '4.2.2', malapert, false],
+  // X-05 (rules 9.2.8d): the scored Offworld Office's 7 credits wait behind Malapert's question, so at AUTO the wait
+  // shows in the credits (the same accepted tell: ALL asks every time)
+  ['Malapert Data Vault', '4.2.2', malapert, true],
   ['Top-Down Solutions', '4.3.2', topDown, false],
   ['Ablative Barrier', '4.3.2', ablative, false],
   ['A Teia', '4.3.2', aTeia, false],
