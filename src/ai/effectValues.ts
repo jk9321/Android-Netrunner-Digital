@@ -587,15 +587,26 @@ export function iceAdvanceWorth(state: GameState, card: CardInstance, iceCostAt:
  */
 export const knownTrap = (card: CardInstance): boolean => !!card.runnerKnows && isTrap(card.cardCode);
 
-/** Worth of an advancement counter placed by an effect (Sericulture, Syailendra) on this card. */
-export function placedCounterWorth(state: GameState, card: CardInstance): number {
+/**
+ * Worth of `count` advancement counters placed by an effect (Sericulture, Syailendra) on this card: an agenda's
+ * worth(n + count) - worth(n); any other card's one-counter worth taken a counter at a time.
+ */
+export function placedCounterWorth(state: GameState, card: CardInstance, count = 1): number {
   const def = cardDef(card);
   if (def.type_code === 'agenda') {
     // The owner's step on the board's own term (corpBoardValue's arguments): the steal by its server is in agendaWorth (V-B B6)
     const server = Object.values(state.corp.servers).find(s => s.root.some(c => c.instanceId === card.instanceId))?.id;
     const worth = (n: number) => agendaWorth(state, n, advancementRequirement(state, card), def.agenda_points ?? 1, server);
-    return logValue('agenda', 'placedCounterWorth', state, worth(card.advancementCounters + 1) - worth(card.advancementCounters), card);
+    return logValue('agenda', 'placedCounterWorth', state, worth(card.advancementCounters + count) - worth(card.advancementCounters), card);
   }
+  let total = 0;
+  for (let k = 0; k < count; k++) total += placedOneWorth(state, k ? { ...card, advancementCounters: card.advancementCounters + k } : card);
+  return total;
+}
+
+/** placedCounterWorth's one counter on a card that is not an agenda. */
+function placedOneWorth(state: GameState, card: CardInstance): number {
+  const def = cardDef(card);
   // Traps: an advanced card reads as an agenda and draws a run (about a third of the time, a click and 2 credits wasted)
   // A known trap (knownTrap: 7.1.2, 10.2.2b) draws no run: no bluff, and nothing from being accessed again (Urtica's
   // damage). A trap whose counters are its turn-start effect (advancePayload: Clearinghouse) keeps that effect.

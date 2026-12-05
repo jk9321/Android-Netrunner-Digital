@@ -1,7 +1,7 @@
 import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, advancementRequirement, cardDef, findCardAnywhere, getCardDefinition, getLegalActions, isLegalAction } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
 import { corpBoardValue, evaluate, handCount, keepValue } from './evaluate';
-import { CARDS, breachAccessOf } from './cards';
+import { CARDS, breachAccessOf, dividendsOf } from './cards';
 import { counterWorth } from './counterValues';
 import { PACE, placedCounterWorth } from './effectValues';
 import { turnsLeft } from './cardProfiles';
@@ -730,13 +730,20 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
       if (side === 'corp') s += freeRezSaving(state, after);
       return s;
     });
-    if (score > bestScore || (score === bestScore && deckTie(state, action, best))) {
+    if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action)))) {
       bestScore = score;
       best = action;
     }
   }
   return best;
 }
+
+/**
+ * A Dividends agenda's counter is spent only when its use is worth more than keeping it: on a tie (a target worth
+ * nothing now) the counter is kept, since a target installed on a later turn is not priced (Dividends brief rev 1).
+ */
+const keepsDividend = (prompt: Prompt, action: GameAction): boolean =>
+  'source' in prompt && dividendsOf(prompt.source.cardCode) > 0 && action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId === 'no';
 
 /**
  * F117 bar 7: a tie between two answers that each name a card of a deck (a search's candidates, listed in the deck's
@@ -845,6 +852,7 @@ function followChain(
   const out = (board: GameState, stop: 'other' | 'none' | 'depth' | 'one' | 'end') => ({ board, seen, named, stop });
   if (at.work.oneStep) return out(after, 'one');
   const identity = 'source' in prompt && getCardDefinition(prompt.source.cardCode).type_code === 'identity';
+  const dividends = 'source' in prompt && dividendsOf(prompt.source.cardCode) > 0;
   if (!('source' in prompt)) return out(after, 'end');
   let state = after;
   let last = action;
@@ -854,7 +862,9 @@ function followChain(
     if (next.side !== side || !('source' in next) || next.source.instanceId !== prompt.source.instanceId) return out(state, 'other');
     if (!identity) {
       const id = next.source.data?.cardId;
-      if (typeof id !== 'string' || !answerNames(undefined, last).has(id)) return out(state, 'end');
+      // A Dividends agenda's "use" names no card but opens its own target question: followed, so "use" is judged after
+      // that answer, on the same footing as "no" (the turn passed). The general yes/no case is tracker F210
+      if (!dividends && (typeof id !== 'string' || !answerNames(undefined, last).has(id))) return out(state, 'end');
       if (chainStats.on) bump(chainStats.widened, `${prompt.source.cardCode}:${next.source.step ?? ''}:${at.depth + depth + 1}`);
       if (chainStats.on && at.depth === 0 && depth === 0 && side === 'runner' && !pricing().frozen && pricing().anchor?.root === before) chainStats.rootRunner++;
     }
