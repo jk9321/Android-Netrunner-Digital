@@ -1,6 +1,6 @@
 import { CardInstance, GameState, activePrompt, cardDef, getCardScript, isLegalAction, rezCostOf, availableCredits } from '../../core';
 import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
-import { breakBlocker, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
+import { breakBlocker, iceScript, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
 import { activeIceScript, iceHushed } from '../../core/engine/lostAbilities';
 import { approachFacts, bioroidBreakClicks, breakPlans, breakRoom, clickBreaks, iceFacts, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts } from '../runs';
 import { CARDS } from '../cards';
@@ -313,10 +313,10 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       ...(room < Infinity ? { room } : {}),
       botulus: hostedHere(r => !!CARDS[r.cardCode]?.holdFacts?.breaksHostSubroutine),
       bypassers,
-      selfCredits: activeIceScript(state, c)?.runnerBreakCost,
+      selfCredits: iceScript(c)?.runnerBreakCost !== undefined ? activeIceScript(state, c)?.runnerBreakCost : undefined,
       bioroid,
       breakClicks: bioroid ? Array.from({ length: subs.length + 2 }, (_, y) => bioroidBreakClicks(up, y)) : [],
-      anyBreaker: !breakBlocker(state, c, null),
+      anyBreaker: !iceScript(c)?.fracterOnly || !breakBlocker(state, c, null),
       rezFacts: facts?.rezDuringRun,
       encounterFacts: facts?.encounter,
       noSpendFrom: facts?.resolvingNoSpend?.threatAtLeast,

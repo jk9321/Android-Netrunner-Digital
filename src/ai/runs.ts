@@ -686,8 +686,13 @@ export interface PlanView {
  */
 export function breakRoom(state: GameState, ice: CardInstance, breaker: CardInstance | null): number {
   // An ice with no break limit of its own: all of them, or none while the card is stopped (breakableTogether's own
-  // answer, read without listing the subroutines: this is on breakPlans' hot path)
-  if (!activeIceScript(state, ice)?.breakRestriction) return breakBlocker(state, ice, breaker) ? 0 : Infinity;
+  // answer, read without listing the subroutines: this is on breakPlans' hot path). Hush only takes abilities away, so
+  // the printed script answers first; breakBlocker is asked only where it can stop the card (a printed fracters-only
+  // ice, or a breaker's run flag, which needs a run)
+  const printed = iceScript(ice);
+  if (!printed?.breakRestriction || !activeIceScript(state, ice)?.breakRestriction) {
+    return (printed?.fracterOnly || (breaker && state.activeRun)) && breakBlocker(state, ice, breaker) ? 0 : Infinity;
+  }
   const room = breakableTogether(state, ice, breaker).length;
   const enc = state.activeRun?.encounter?.iceId === ice.instanceId ? state.activeRun.encounter : null;
   const open = enc ? enc.broken.filter(b => !b).length : iceSubroutines(state, ice).length;
@@ -1061,7 +1066,7 @@ function plainCreditNeed(state: GameState, ice: CardInstance, broken: boolean[] 
   const blocking = Math.max(0, subs.filter((s, i) => !broken[i] && subroutineBlocks(state, s.label, ice)).length - botulusBreaks(state, ice));
   if (blocking === 0) return 0;
   const plan = bestBreakPlan(state, ice, blocking);
-  const self = activeIceScript(state, ice)?.runnerBreakCost;
+  const self = iceScript(ice)?.runnerBreakCost === undefined ? undefined : activeIceScript(state, ice)?.runnerBreakCost;
   if (self !== undefined) return Math.min(plan?.credits ?? BLOCK, blocking * self);
   if (clickBreaks(state, ice) && state.runner.clicks >= bioroidBreakClicks(ice, blocking)) return 0;
   return plan ? plan.credits : BLOCK;
@@ -1161,7 +1166,10 @@ export const approachFacts = (card: CardInstance): TollFacts | undefined => CARD
  * its abilities but its printed subroutines (Hush; rules 9.1.9a: a lost ability is ignored). Every AI read of an ice's
  * entry facts goes through this one guard, as the engine's reads go through activeIceScript.
  */
-export const iceFacts = (state: GameState, ice: CardInstance): HoldFacts | undefined => (iceHushed(state, ice) ? undefined : CARDS[ice.cardCode]?.holdFacts);
+export const iceFacts = (state: GameState, ice: CardInstance): HoldFacts | undefined => {
+  const facts = CARDS[ice.cardCode]?.holdFacts;
+  return facts && !iceHushed(state, ice) ? facts : undefined;
+};
 
 /** R-261a (the Hush gate): a bioroid's "[Lose click]: Break 1 subroutine" is its ability too, gone while it is hushed. */
 export const clickBreaks = (state: GameState, ice: CardInstance): boolean => isBioroid(ice) && !iceHushed(state, ice);
@@ -1229,7 +1237,7 @@ export function bioroidBreakClicks(ice: CardInstance, subCount: number): number 
  * next turn is priced, so its clicks are not counted.
  */
 function selfBreakPrice(state: GameState, ice: CardInstance, subCount: number): IcePrice {
-  const credits = activeIceScript(state, ice)?.runnerBreakCost;
+  const credits = iceScript(ice)?.runnerBreakCost === undefined ? undefined : activeIceScript(state, ice)?.runnerBreakCost;
   if (credits !== undefined) return { credits: subCount * credits, value: 0 };
   if (!clickBreaks(state, ice)) return BLOCKED;
   const clicks = bioroidBreakClicks(ice, subCount);
