@@ -1,0 +1,4554 @@
+{
+ "version": 1,
+ "block": "dry-1",
+ "step": 1,
+ "kind": "screen",
+ "sha": "847ba64ef80aaa579ac64247d5fa11380ded6a25",
+ "side": "runner",
+ "tuned": {
+  "entries": [
+   {
+    "id": "handCore",
+    "placeholder": 2,
+    "bounds": [
+     0.67,
+     6
+    ],
+    "scale": "log",
+    "group": "hand",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "drawnCard",
+    "placeholder": 1.6,
+    "bounds": [
+     0.53,
+     4.8
+    ],
+    "scale": "log",
+    "group": "hand",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "tagAgainstRunner",
+    "placeholder": 3,
+    "bounds": [
+     1,
+     9
+    ],
+    "scale": "log",
+    "group": "tags",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "ice",
+    "placeholder": 1,
+    "bounds": [
+     0.3333,
+     3
+    ],
+    "scale": "log",
+    "group": "iceGuard",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "anyBreaker",
+    "placeholder": 2,
+    "bounds": [
+     0.67,
+     6
+    ],
+    "scale": "log",
+    "group": "rig",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "virusCounter",
+    "placeholder": 0.7,
+    "bounds": [
+     0.23,
+     2.1
+    ],
+    "scale": "log",
+    "group": "counters",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "cardDrawn",
+    "placeholder": 0.5,
+    "bounds": [
+     0.17,
+     1.5
+    ],
+    "scale": "log",
+    "group": "hand",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "defaultKeep",
+    "placeholder": 1,
+    "bounds": [
+     0.3333,
+     3
+    ],
+    "scale": "log",
+    "group": "rates",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "click",
+    "placeholder": 1.25,
+    "bounds": [
+     1,
+     3.75
+    ],
+    "scale": "log",
+    "group": "click",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "slideBelow",
+    "placeholder": 0.8,
+    "bounds": [
+     0.2667,
+     2.4
+    ],
+    "scale": "log",
+    "group": "creditSlide",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "slideOver",
+    "placeholder": 0.3,
+    "bounds": [
+     0.1,
+     0.9
+    ],
+    "scale": "log",
+    "group": "creditSlide",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "slideBank",
+    "placeholder": 3.5,
+    "bounds": [
+     1.167,
+     10.5
+    ],
+    "scale": "log",
+    "group": "creditSlide",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "slideBankSpan",
+    "placeholder": 5,
+    "bounds": [
+     1.667,
+     15
+    ],
+    "scale": "log",
+    "group": "creditSlide",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "brokeCredits",
+    "placeholder": 4,
+    "bounds": [
+     1.33,
+     12
+    ],
+    "scale": "log",
+    "group": "creditSlide",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "pointStep1",
+    "placeholder": 8,
+    "bounds": [
+     5.333,
+     12
+    ],
+    "scale": "log",
+    "group": "POINT_STEPS",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "pointStep2",
+    "placeholder": 8,
+    "bounds": [
+     5.333,
+     12
+    ],
+    "scale": "log",
+    "group": "POINT_STEPS",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "pointStep3",
+    "placeholder": 9,
+    "bounds": [
+     6,
+     13.5
+    ],
+    "scale": "log",
+    "group": "POINT_STEPS",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "pointStep4",
+    "placeholder": 10,
+    "bounds": [
+     6.667,
+     15
+    ],
+    "scale": "log",
+    "group": "POINT_STEPS",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "pointStep5",
+    "placeholder": 12,
+    "bounds": [
+     8,
+     18
+    ],
+    "scale": "log",
+    "group": "POINT_STEPS",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "pointStep6",
+    "placeholder": 15,
+    "bounds": [
+     10,
+     22.5
+    ],
+    "scale": "log",
+    "group": "POINT_STEPS",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "pointStep7",
+    "placeholder": 15,
+    "bounds": [
+     10,
+     22.5
+    ],
+    "scale": "log",
+    "group": "POINT_STEPS",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "handFilter",
+    "placeholder": 0.3,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "hand",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "moneyReach",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "money",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "liquidityLift",
+    "placeholder": 1.1,
+    "bounds": [
+     1,
+     2
+    ],
+    "scale": "linear",
+    "group": "money",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "payoutWait",
+    "placeholder": 0.85,
+    "bounds": [
+     0.5,
+     1
+    ],
+    "scale": "linear",
+    "group": "payoutRisk",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "payoutClickWait",
+    "placeholder": 0.93,
+    "bounds": [
+     0.5,
+     1
+    ],
+    "scale": "linear",
+    "group": "payoutRisk",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "payoutCorpBare",
+    "placeholder": 0.06,
+    "bounds": [
+     0,
+     0.5
+    ],
+    "scale": "linear",
+    "group": "payoutRisk",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "payoutRunnerUntagged",
+    "placeholder": 0.02,
+    "bounds": [
+     0,
+     0.5
+    ],
+    "scale": "linear",
+    "group": "payoutRisk",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "barePriorTurns",
+    "placeholder": 3,
+    "bounds": [
+     1,
+     9
+    ],
+    "scale": "log",
+    "group": "payoutRisk",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "soonNow",
+    "placeholder": 0.7,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "SOON",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "soonLater",
+    "placeholder": 0.45,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "SOON",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "handFloor",
+    "placeholder": 0.5,
+    "bounds": [
+     0.17,
+     1.5
+    ],
+    "scale": "log",
+    "group": "hand",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "anyBreakerExtra",
+    "placeholder": 4,
+    "bounds": [
+     1.33,
+     12
+    ],
+    "scale": "log",
+    "group": "rig",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "oneUseDivisor",
+    "placeholder": 3,
+    "bounds": [
+     1.5,
+     6
+    ],
+    "scale": "linear",
+    "group": "oneUse",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "clickWorthCap",
+    "placeholder": 3,
+    "bounds": [
+     1,
+     9
+    ],
+    "scale": "log",
+    "group": "click",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "iceStop",
+    "placeholder": 8,
+    "bounds": [
+     2.67,
+     24
+    ],
+    "scale": "log",
+    "group": "ice",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "rezNowShare",
+    "placeholder": 0.6,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "rezShare",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "rezNextShare",
+    "placeholder": 0.3,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "rezShare",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "breakerClockTurns",
+    "placeholder": 4,
+    "bounds": [
+     1.33,
+     12
+    ],
+    "scale": "log",
+    "group": "ice",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "deckPrior",
+    "placeholder": 3,
+    "bounds": [
+     1,
+     9
+    ],
+    "scale": "log",
+    "group": "ice",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "aiBreakerShare",
+    "placeholder": 0.6,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "rig",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "agendaClick",
+    "placeholder": 2,
+    "bounds": [
+     0.67,
+     6
+    ],
+    "scale": "log",
+    "group": "agenda",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "tagClockShare",
+    "placeholder": 1.5,
+    "bounds": [
+     0.5,
+     4.5
+    ],
+    "scale": "log",
+    "group": "tagClock",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "tagClockExtra",
+    "placeholder": 0.1,
+    "bounds": [
+     0.03333,
+     0.3
+    ],
+    "scale": "log",
+    "group": "tagClock",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subUnknown",
+    "placeholder": 2,
+    "bounds": [
+     0.6667,
+     6
+    ],
+    "scale": "log",
+    "group": "sub.unknown",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "subInstall",
+    "placeholder": 1.5,
+    "bounds": [
+     0.5,
+     4.5
+    ],
+    "scale": "log",
+    "group": "sub.install",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subRemoveFromHeap",
+    "placeholder": 0.3,
+    "bounds": [
+     0.1,
+     0.9
+    ],
+    "scale": "log",
+    "group": "sub.corpGain",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subSelection",
+    "placeholder": 0.4,
+    "bounds": [
+     0.1333,
+     1.2
+    ],
+    "scale": "log",
+    "group": "sub.corpGain",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subOrEndRun",
+    "placeholder": 5,
+    "bounds": [
+     1.667,
+     15
+    ],
+    "scale": "log",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subDiviner",
+    "placeholder": 4,
+    "bounds": [
+     1.333,
+     12
+    ],
+    "scale": "log",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subGain1",
+    "placeholder": 0.3,
+    "bounds": [
+     0.1,
+     0.9
+    ],
+    "scale": "log",
+    "group": "sub.corpGain",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subGain1Draw",
+    "placeholder": 0.8,
+    "bounds": [
+     0.2667,
+     2.4
+    ],
+    "scale": "log",
+    "group": "sub.corpGain",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subDraw",
+    "placeholder": 0.5,
+    "bounds": [
+     0.1667,
+     1.5
+    ],
+    "scale": "log",
+    "group": "sub.corpGain",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "trashedCardCap",
+    "placeholder": 8,
+    "bounds": [
+     4,
+     16
+    ],
+    "scale": "int",
+    "group": "trashedCardCost",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "trashedCardReplace",
+    "placeholder": 1,
+    "bounds": [
+     0,
+     3
+    ],
+    "scale": "linear",
+    "group": "trashedCardCost",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "unknownIceRichAt",
+    "placeholder": 3,
+    "bounds": [
+     2,
+     6
+    ],
+    "scale": "int",
+    "group": "unknownIce.richAt",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "unknownIceCreditsRich",
+    "placeholder": 1.5,
+    "bounds": [
+     0.5,
+     4.5
+    ],
+    "scale": "log",
+    "group": "unknownIce.credits",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "unknownIceCreditsBroke",
+    "placeholder": 0.5,
+    "bounds": [
+     0.1667,
+     1.5
+    ],
+    "scale": "log",
+    "group": "unknownIce.credits",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "denyRemote",
+    "placeholder": 0.6,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "deny",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "denyCentral",
+    "placeholder": 0.3,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "deny",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "iceBumpCap",
+    "placeholder": 0.9,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "iceBump",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "iceBumpMax",
+    "placeholder": 0.45,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "iceBump",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "iceBumpPerIce",
+    "placeholder": 0.15,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "iceBump",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "archivesChosenOdds",
+    "placeholder": 0.05,
+    "bounds": [
+     0,
+     0.5
+    ],
+    "scale": "linear",
+    "group": "archivesChosen",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "archivesChosenOddsIced",
+    "placeholder": 0.1,
+    "bounds": [
+     0,
+     0.5
+    ],
+    "scale": "linear",
+    "group": "archivesChosen",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "archivesUnseenCap",
+    "placeholder": 3,
+    "bounds": [
+     1,
+     6
+    ],
+    "scale": "int",
+    "group": "archives.unseenCap",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "trojanHostFloor",
+    "placeholder": 0.5,
+    "bounds": [
+     0.17,
+     1.5
+    ],
+    "scale": "log",
+    "group": "counters",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "virusWait",
+    "placeholder": 0.9,
+    "bounds": [
+     0.5,
+     1
+    ],
+    "scale": "linear",
+    "group": "counters",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "mu",
+    "placeholder": 1.5,
+    "bounds": [
+     0.5,
+     4.5
+    ],
+    "scale": "log",
+    "group": "rig",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "lockdown",
+    "placeholder": 0.9,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "runOdds",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "blockedPass",
+    "placeholder": 0.1,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "runOdds",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "tankedPass",
+    "placeholder": 0.85,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "runOdds",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "tankShare",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "runOdds",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "unrezzedPassRich",
+    "placeholder": 0.55,
+    "bounds": [
+     0.2,
+     0.98
+    ],
+    "scale": "linear",
+    "group": "unknownIce.pass",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "unrezzedPassBroke",
+    "placeholder": 0.9,
+    "bounds": [
+     0.2,
+     0.98
+    ],
+    "scale": "linear",
+    "group": "unknownIce.pass",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "passTrim",
+    "placeholder": 0.95,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "runOdds",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "stealRun",
+    "placeholder": 0.45,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "runOdds",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "flatlineLands",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "damage",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "flatlinePresence",
+    "placeholder": 4,
+    "bounds": [
+     2,
+     8
+    ],
+    "scale": "log",
+    "group": "damage",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "flatlineSpread",
+    "placeholder": 1.2,
+    "bounds": [
+     0.4,
+     3.6
+    ],
+    "scale": "log",
+    "group": "damage",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "coreSlotUse",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "damage",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "rezTaxShare",
+    "placeholder": 0.3,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "outsideWasteBroke",
+    "placeholder": 0.5,
+    "bounds": [
+     0.1667,
+     1.5
+    ],
+    "scale": "log",
+    "group": "outside.waste",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "outsideWasteShort",
+    "placeholder": 0.25,
+    "bounds": [
+     0.08333,
+     0.75
+    ],
+    "scale": "log",
+    "group": "outside.waste",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "outsideWasteRich",
+    "placeholder": 0.1,
+    "bounds": [
+     0.03333,
+     0.3
+    ],
+    "scale": "log",
+    "group": "outside.waste",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "promptArrivalKeep",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "prompt",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "badPubCap",
+    "placeholder": 3,
+    "bounds": [
+     1,
+     6
+    ],
+    "scale": "linear",
+    "group": "badPub",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "badPubRunShare",
+    "placeholder": 0.8,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "badPub",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "facedownTrojanHost",
+    "placeholder": -3,
+    "bounds": [
+     -9,
+     -1
+    ],
+    "scale": "linear",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "synergyIdentity",
+    "placeholder": 3,
+    "bounds": [
+     1,
+     9
+    ],
+    "scale": "log",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "synergyLive",
+    "placeholder": 1.5,
+    "bounds": [
+     0.5,
+     4.5
+    ],
+    "scale": "log",
+    "sides": [
+     "runner"
+    ]
+   },
+   {
+    "id": "synergyDeck",
+    "placeholder": 0.5,
+    "bounds": [
+     0.1667,
+     1.5
+    ],
+    "scale": "log",
+    "sides": [
+     "runner"
+    ]
+   }
+  ],
+  "published": {
+   "handCore": 2,
+   "drawnCard": 1.6,
+   "tagAgainstRunner": 3,
+   "ice": 1,
+   "rezzedIceCostShare": 0.6,
+   "anyBreaker": 2,
+   "hostedCreditCounter": 0.6,
+   "virusCounter": 0.7,
+   "scoredAgendaCounter": 1.5,
+   "identityPowerCounter": 0.8,
+   "cardDrawn": 0.5,
+   "defaultKeep": 1,
+   "defaultRig": 2,
+   "click": 1.25,
+   "slideBelow": 0.8,
+   "slideOver": 0.3,
+   "slideBank": 3.5,
+   "slideBankSpan": 5,
+   "brokeCredits": 4,
+   "pointStep1": 8,
+   "pointStep2": 8,
+   "pointStep3": 9,
+   "pointStep4": 10,
+   "pointStep5": 12,
+   "pointStep6": 15,
+   "pointStep7": 15,
+   "corpPoints": 1,
+   "handFilter": 0.3,
+   "buildLayers": 2.5,
+   "moneyReach": 0.5,
+   "brokeSlope": 1,
+   "liquidityLift": 1.1,
+   "payoutWait": 0.85,
+   "payoutClickWait": 0.93,
+   "payoutCorpBare": 0.06,
+   "payoutRunnerUntagged": 0.02,
+   "barePriorTurns": 3,
+   "econScale": 0.6,
+   "tagReadyInHand": 0.5,
+   "tagReadyNone": 0.2,
+   "soonNow": 0.7,
+   "soonLater": 0.45,
+   "handFloor": 0.5,
+   "anyBreakerExtra": 4,
+   "oneUseDivisor": 3,
+   "clickWorthCap": 3,
+   "iceStop": 8,
+   "iceUnguarded": 0.2,
+   "icePlanned": 0.5,
+   "rezNowShare": 0.6,
+   "rezNextShare": 0.3,
+   "breakerClockTurns": 4,
+   "deckPrior": 3,
+   "aiBreakerShare": 0.6,
+   "digPressureMid": 0.5,
+   "digIceCap": 1.2,
+   "digIceSlope": 3,
+   "digMoneyCap": 1.2,
+   "digMoneySlope": 3,
+   "agendaClick": 2,
+   "tagClockTaggedShare": 0.5,
+   "tagClockTaggedExtra": 0.1,
+   "tagClockShare": 1.5,
+   "tagClockExtra": 0.1,
+   "subUnknown": 2,
+   "subInstall": 1.5,
+   "subIceStrength1": 1.5,
+   "subIceStrength2": 2.5,
+   "subToGrip": 0.5,
+   "subRemoveFromHeap": 0.3,
+   "subSelection": 0.4,
+   "subGainLoses": 0.3,
+   "subOrEndRun": 5,
+   "subDiviner": 4,
+   "subGainPerTag": 0.3,
+   "subGain1": 0.3,
+   "subGain1Draw": 0.8,
+   "subGainN": 0.4,
+   "subDraw": 0.5,
+   "trashedCardCap": 8,
+   "trashedCardReplace": 1,
+   "unknownIceRichAt": 3,
+   "unknownIceCreditsRich": 1.5,
+   "unknownIceCreditsBroke": 0.5,
+   "denyRemote": 0.6,
+   "denyCentral": 0.3,
+   "iceBumpCap": 0.9,
+   "iceBumpMax": 0.45,
+   "iceBumpPerIce": 0.15,
+   "archivesChosenOdds": 0.05,
+   "archivesChosenOddsIced": 0.1,
+   "archivesUnseenCap": 3,
+   "weakIce": 2,
+   "trojanHostFloor": 0.5,
+   "virusWait": 0.9,
+   "mu": 1.5,
+   "lockdown": 0.9,
+   "blockedPass": 0.1,
+   "tankedPass": 0.85,
+   "tankShare": 0.5,
+   "unrezzedPassRich": 0.55,
+   "unrezzedPassBroke": 0.9,
+   "passTrim": 0.95,
+   "stealRun": 0.45,
+   "flatlineLands": 0.5,
+   "flatlinePresence": 4,
+   "flatlineSpread": 1.2,
+   "coreSlotUse": 0.5,
+   "bluffShare": 0.3,
+   "bluffFloor": 0.3,
+   "rezTaxShare": 0.3,
+   "outsideWasteBroke": 0.5,
+   "outsideWasteShort": 0.25,
+   "outsideWasteRich": 0.1,
+   "promptDrawnKeep": 0.5,
+   "promptArrivalKeep": 0.5,
+   "badPubCap": 3,
+   "badPubRunShare": 0.8,
+   "facedownTrojanHost": -3,
+   "synergyIdentity": 3,
+   "synergyLive": 1.5,
+   "synergyDeck": 0.5
+  }
+ },
+ "opponent": {
+  "entries": [
+   {
+    "id": "handCore",
+    "placeholder": 2,
+    "bounds": [
+     0.67,
+     6
+    ],
+    "scale": "log",
+    "group": "hand",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "drawnCard",
+    "placeholder": 1.6,
+    "bounds": [
+     0.53,
+     4.8
+    ],
+    "scale": "log",
+    "group": "hand",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "tagAgainstRunner",
+    "placeholder": 3,
+    "bounds": [
+     1,
+     9
+    ],
+    "scale": "log",
+    "group": "tags",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "ice",
+    "placeholder": 1,
+    "bounds": [
+     0.3333,
+     3
+    ],
+    "scale": "log",
+    "group": "iceGuard",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "anyBreaker",
+    "placeholder": 2,
+    "bounds": [
+     0.67,
+     6
+    ],
+    "scale": "log",
+    "group": "rig",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "virusCounter",
+    "placeholder": 0.7,
+    "bounds": [
+     0.23,
+     2.1
+    ],
+    "scale": "log",
+    "group": "counters",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "cardDrawn",
+    "placeholder": 0.5,
+    "bounds": [
+     0.17,
+     1.5
+    ],
+    "scale": "log",
+    "group": "hand",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "defaultKeep",
+    "placeholder": 1,
+    "bounds": [
+     0.3333,
+     3
+    ],
+    "scale": "log",
+    "group": "rates",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "click",
+    "placeholder": 1.25,
+    "bounds": [
+     1,
+     3.75
+    ],
+    "scale": "log",
+    "group": "click",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "slideBelow",
+    "placeholder": 0.8,
+    "bounds": [
+     0.2667,
+     2.4
+    ],
+    "scale": "log",
+    "group": "creditSlide",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "slideOver",
+    "placeholder": 0.3,
+    "bounds": [
+     0.1,
+     0.9
+    ],
+    "scale": "log",
+    "group": "creditSlide",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "slideBank",
+    "placeholder": 3.5,
+    "bounds": [
+     1.167,
+     10.5
+    ],
+    "scale": "log",
+    "group": "creditSlide",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "slideBankSpan",
+    "placeholder": 5,
+    "bounds": [
+     1.667,
+     15
+    ],
+    "scale": "log",
+    "group": "creditSlide",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "brokeCredits",
+    "placeholder": 4,
+    "bounds": [
+     1.33,
+     12
+    ],
+    "scale": "log",
+    "group": "creditSlide",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "pointStep1",
+    "placeholder": 8,
+    "bounds": [
+     5.333,
+     12
+    ],
+    "scale": "log",
+    "group": "POINT_STEPS",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "pointStep2",
+    "placeholder": 8,
+    "bounds": [
+     5.333,
+     12
+    ],
+    "scale": "log",
+    "group": "POINT_STEPS",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "pointStep3",
+    "placeholder": 9,
+    "bounds": [
+     6,
+     13.5
+    ],
+    "scale": "log",
+    "group": "POINT_STEPS",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "pointStep4",
+    "placeholder": 10,
+    "bounds": [
+     6.667,
+     15
+    ],
+    "scale": "log",
+    "group": "POINT_STEPS",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "pointStep5",
+    "placeholder": 12,
+    "bounds": [
+     8,
+     18
+    ],
+    "scale": "log",
+    "group": "POINT_STEPS",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "pointStep6",
+    "placeholder": 15,
+    "bounds": [
+     10,
+     22.5
+    ],
+    "scale": "log",
+    "group": "POINT_STEPS",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "pointStep7",
+    "placeholder": 15,
+    "bounds": [
+     10,
+     22.5
+    ],
+    "scale": "log",
+    "group": "POINT_STEPS",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "corpPoints",
+    "placeholder": 1,
+    "bounds": [
+     0.33,
+     3
+    ],
+    "scale": "log",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "handFilter",
+    "placeholder": 0.3,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "hand",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "buildLayers",
+    "placeholder": 2.5,
+    "bounds": [
+     0.83,
+     7.5
+    ],
+    "scale": "log",
+    "group": "buildTarget",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "moneyReach",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "money",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "brokeSlope",
+    "placeholder": 1,
+    "bounds": [
+     0.3333,
+     3
+    ],
+    "scale": "log",
+    "group": "creditSlide",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "liquidityLift",
+    "placeholder": 1.1,
+    "bounds": [
+     1,
+     2
+    ],
+    "scale": "linear",
+    "group": "money",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "payoutWait",
+    "placeholder": 0.85,
+    "bounds": [
+     0.5,
+     1
+    ],
+    "scale": "linear",
+    "group": "payoutRisk",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "payoutClickWait",
+    "placeholder": 0.93,
+    "bounds": [
+     0.5,
+     1
+    ],
+    "scale": "linear",
+    "group": "payoutRisk",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "payoutCorpBare",
+    "placeholder": 0.06,
+    "bounds": [
+     0,
+     0.5
+    ],
+    "scale": "linear",
+    "group": "payoutRisk",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "payoutRunnerUntagged",
+    "placeholder": 0.02,
+    "bounds": [
+     0,
+     0.5
+    ],
+    "scale": "linear",
+    "group": "payoutRisk",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "barePriorTurns",
+    "placeholder": 3,
+    "bounds": [
+     1,
+     9
+    ],
+    "scale": "log",
+    "group": "payoutRisk",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "econScale",
+    "placeholder": 0.6,
+    "bounds": [
+     0.2,
+     1.8
+    ],
+    "scale": "log",
+    "group": "econ",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "tagReadyInHand",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "tagReady",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "tagReadyNone",
+    "placeholder": 0.2,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "tagReady",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "soonNow",
+    "placeholder": 0.7,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "SOON",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "soonLater",
+    "placeholder": 0.45,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "SOON",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "handFloor",
+    "placeholder": 0.5,
+    "bounds": [
+     0.17,
+     1.5
+    ],
+    "scale": "log",
+    "group": "hand",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "anyBreakerExtra",
+    "placeholder": 4,
+    "bounds": [
+     1.33,
+     12
+    ],
+    "scale": "log",
+    "group": "rig",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "oneUseDivisor",
+    "placeholder": 3,
+    "bounds": [
+     1.5,
+     6
+    ],
+    "scale": "linear",
+    "group": "oneUse",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "clickWorthCap",
+    "placeholder": 3,
+    "bounds": [
+     1,
+     9
+    ],
+    "scale": "log",
+    "group": "click",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "iceStop",
+    "placeholder": 8,
+    "bounds": [
+     2.67,
+     24
+    ],
+    "scale": "log",
+    "group": "ice",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "iceUnguarded",
+    "placeholder": 0.2,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "iceGuard",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "icePlanned",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "iceGuard",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "rezNowShare",
+    "placeholder": 0.6,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "rezShare",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "rezNextShare",
+    "placeholder": 0.3,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "rezShare",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "breakerClockTurns",
+    "placeholder": 4,
+    "bounds": [
+     1.33,
+     12
+    ],
+    "scale": "log",
+    "group": "ice",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "deckPrior",
+    "placeholder": 3,
+    "bounds": [
+     1,
+     9
+    ],
+    "scale": "log",
+    "group": "ice",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "aiBreakerShare",
+    "placeholder": 0.6,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "rig",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "digPressureMid",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "digValue",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "digIceCap",
+    "placeholder": 1.2,
+    "bounds": [
+     0.4,
+     3.6
+    ],
+    "scale": "log",
+    "group": "digValue",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "digIceSlope",
+    "placeholder": 3,
+    "bounds": [
+     1,
+     9
+    ],
+    "scale": "log",
+    "group": "digValue",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "digMoneyCap",
+    "placeholder": 1.2,
+    "bounds": [
+     0.4,
+     3.6
+    ],
+    "scale": "log",
+    "group": "digValue",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "digMoneySlope",
+    "placeholder": 3,
+    "bounds": [
+     1,
+     9
+    ],
+    "scale": "log",
+    "group": "digValue",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "agendaClick",
+    "placeholder": 2,
+    "bounds": [
+     0.67,
+     6
+    ],
+    "scale": "log",
+    "group": "agenda",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "tagClockTaggedShare",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "tagClock",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "tagClockTaggedExtra",
+    "placeholder": 0.1,
+    "bounds": [
+     0.033,
+     0.3
+    ],
+    "scale": "log",
+    "group": "tagClock",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "tagClockShare",
+    "placeholder": 1.5,
+    "bounds": [
+     0.5,
+     4.5
+    ],
+    "scale": "log",
+    "group": "tagClock",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "tagClockExtra",
+    "placeholder": 0.1,
+    "bounds": [
+     0.03333,
+     0.3
+    ],
+    "scale": "log",
+    "group": "tagClock",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subInstall",
+    "placeholder": 1.5,
+    "bounds": [
+     0.5,
+     4.5
+    ],
+    "scale": "log",
+    "group": "sub.install",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subRemoveFromHeap",
+    "placeholder": 0.3,
+    "bounds": [
+     0.1,
+     0.9
+    ],
+    "scale": "log",
+    "group": "sub.corpGain",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subSelection",
+    "placeholder": 0.4,
+    "bounds": [
+     0.1333,
+     1.2
+    ],
+    "scale": "log",
+    "group": "sub.corpGain",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subOrEndRun",
+    "placeholder": 5,
+    "bounds": [
+     1.667,
+     15
+    ],
+    "scale": "log",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subDiviner",
+    "placeholder": 4,
+    "bounds": [
+     1.333,
+     12
+    ],
+    "scale": "log",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subGain1",
+    "placeholder": 0.3,
+    "bounds": [
+     0.1,
+     0.9
+    ],
+    "scale": "log",
+    "group": "sub.corpGain",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subGain1Draw",
+    "placeholder": 0.8,
+    "bounds": [
+     0.2667,
+     2.4
+    ],
+    "scale": "log",
+    "group": "sub.corpGain",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "subDraw",
+    "placeholder": 0.5,
+    "bounds": [
+     0.1667,
+     1.5
+    ],
+    "scale": "log",
+    "group": "sub.corpGain",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "trashedCardCap",
+    "placeholder": 8,
+    "bounds": [
+     4,
+     16
+    ],
+    "scale": "int",
+    "group": "trashedCardCost",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "trashedCardReplace",
+    "placeholder": 1,
+    "bounds": [
+     0,
+     3
+    ],
+    "scale": "linear",
+    "group": "trashedCardCost",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "weakIce",
+    "placeholder": 2,
+    "bounds": [
+     1,
+     4
+    ],
+    "scale": "int",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "trojanHostFloor",
+    "placeholder": 0.5,
+    "bounds": [
+     0.17,
+     1.5
+    ],
+    "scale": "log",
+    "group": "counters",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "virusWait",
+    "placeholder": 0.9,
+    "bounds": [
+     0.5,
+     1
+    ],
+    "scale": "linear",
+    "group": "counters",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "mu",
+    "placeholder": 1.5,
+    "bounds": [
+     0.5,
+     4.5
+    ],
+    "scale": "log",
+    "group": "rig",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "lockdown",
+    "placeholder": 0.9,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "runOdds",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "blockedPass",
+    "placeholder": 0.1,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "runOdds",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "tankedPass",
+    "placeholder": 0.85,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "runOdds",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "tankShare",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "runOdds",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "passTrim",
+    "placeholder": 0.95,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "runOdds",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "stealRun",
+    "placeholder": 0.45,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "runOdds",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "flatlineLands",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "damage",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "flatlinePresence",
+    "placeholder": 4,
+    "bounds": [
+     2,
+     8
+    ],
+    "scale": "log",
+    "group": "damage",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "flatlineSpread",
+    "placeholder": 1.2,
+    "bounds": [
+     0.4,
+     3.6
+    ],
+    "scale": "log",
+    "group": "damage",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "coreSlotUse",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "damage",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   },
+   {
+    "id": "bluffShare",
+    "placeholder": 0.3,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "bluff",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "bluffFloor",
+    "placeholder": 0.3,
+    "bounds": [
+     0.1,
+     0.9
+    ],
+    "scale": "log",
+    "group": "bluff",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "promptDrawnKeep",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "prompt",
+    "sides": [
+     "corp"
+    ]
+   },
+   {
+    "id": "promptArrivalKeep",
+    "placeholder": 0.5,
+    "bounds": [
+     0,
+     1
+    ],
+    "scale": "linear",
+    "group": "prompt",
+    "sides": [
+     "corp",
+     "runner"
+    ]
+   }
+  ],
+  "published": {
+   "handCore": 2,
+   "drawnCard": 1.6,
+   "tagAgainstRunner": 3,
+   "ice": 1,
+   "rezzedIceCostShare": 0.6,
+   "anyBreaker": 2,
+   "hostedCreditCounter": 0.6,
+   "virusCounter": 0.7,
+   "scoredAgendaCounter": 1.5,
+   "identityPowerCounter": 0.8,
+   "cardDrawn": 0.5,
+   "defaultKeep": 1,
+   "defaultRig": 2,
+   "click": 1.25,
+   "slideBelow": 0.8,
+   "slideOver": 0.3,
+   "slideBank": 3.5,
+   "slideBankSpan": 5,
+   "brokeCredits": 4,
+   "pointStep1": 8,
+   "pointStep2": 8,
+   "pointStep3": 9,
+   "pointStep4": 10,
+   "pointStep5": 12,
+   "pointStep6": 15,
+   "pointStep7": 15,
+   "corpPoints": 1,
+   "handFilter": 0.3,
+   "buildLayers": 2.5,
+   "moneyReach": 0.5,
+   "brokeSlope": 1,
+   "liquidityLift": 1.1,
+   "payoutWait": 0.85,
+   "payoutClickWait": 0.93,
+   "payoutCorpBare": 0.06,
+   "payoutRunnerUntagged": 0.02,
+   "barePriorTurns": 3,
+   "econScale": 0.6,
+   "tagReadyInHand": 0.5,
+   "tagReadyNone": 0.2,
+   "soonNow": 0.7,
+   "soonLater": 0.45,
+   "handFloor": 0.5,
+   "anyBreakerExtra": 4,
+   "oneUseDivisor": 3,
+   "clickWorthCap": 3,
+   "iceStop": 8,
+   "iceUnguarded": 0.2,
+   "icePlanned": 0.5,
+   "rezNowShare": 0.6,
+   "rezNextShare": 0.3,
+   "breakerClockTurns": 4,
+   "deckPrior": 3,
+   "aiBreakerShare": 0.6,
+   "digPressureMid": 0.5,
+   "digIceCap": 1.2,
+   "digIceSlope": 3,
+   "digMoneyCap": 1.2,
+   "digMoneySlope": 3,
+   "agendaClick": 2,
+   "tagClockTaggedShare": 0.5,
+   "tagClockTaggedExtra": 0.1,
+   "tagClockShare": 1.5,
+   "tagClockExtra": 0.1,
+   "subUnknown": 2,
+   "subInstall": 1.5,
+   "subIceStrength1": 1.5,
+   "subIceStrength2": 2.5,
+   "subToGrip": 0.5,
+   "subRemoveFromHeap": 0.3,
+   "subSelection": 0.4,
+   "subGainLoses": 0.3,
+   "subOrEndRun": 5,
+   "subDiviner": 4,
+   "subGainPerTag": 0.3,
+   "subGain1": 0.3,
+   "subGain1Draw": 0.8,
+   "subGainN": 0.4,
+   "subDraw": 0.5,
+   "trashedCardCap": 8,
+   "trashedCardReplace": 1,
+   "unknownIceRichAt": 3,
+   "unknownIceCreditsRich": 1.5,
+   "unknownIceCreditsBroke": 0.5,
+   "denyRemote": 0.6,
+   "denyCentral": 0.3,
+   "iceBumpCap": 0.9,
+   "iceBumpMax": 0.45,
+   "iceBumpPerIce": 0.15,
+   "archivesChosenOdds": 0.05,
+   "archivesChosenOddsIced": 0.1,
+   "archivesUnseenCap": 3,
+   "weakIce": 2,
+   "trojanHostFloor": 0.5,
+   "virusWait": 0.9,
+   "mu": 1.5,
+   "lockdown": 0.9,
+   "blockedPass": 0.1,
+   "tankedPass": 0.85,
+   "tankShare": 0.5,
+   "unrezzedPassRich": 0.55,
+   "unrezzedPassBroke": 0.9,
+   "passTrim": 0.95,
+   "stealRun": 0.45,
+   "flatlineLands": 0.5,
+   "flatlinePresence": 4,
+   "flatlineSpread": 1.2,
+   "coreSlotUse": 0.5,
+   "bluffShare": 0.3,
+   "bluffFloor": 0.3,
+   "rezTaxShare": 0.3,
+   "outsideWasteBroke": 0.5,
+   "outsideWasteShort": 0.25,
+   "outsideWasteRich": 0.1,
+   "promptDrawnKeep": 0.5,
+   "promptArrivalKeep": 0.5,
+   "badPubCap": 3,
+   "badPubRunShare": 0.8,
+   "facedownTrojanHost": -3,
+   "synergyIdentity": 3,
+   "synergyLive": 1.5,
+   "synergyDeck": 0.5
+  }
+ },
+ "theta": {
+  "search": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1.6094379124341003,
+   1.3862943611198906,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0.6591673732008657,
+   0,
+   0,
+   0,
+   -0.8239592165010822,
+   1.0986122886681096,
+   0.4054651081081644,
+   -0.6931471805599453
+  ],
+  "values": {
+   "handCore": 2,
+   "drawnCard": 1.6,
+   "tagAgainstRunner": 3,
+   "ice": 1,
+   "rezzedIceCostShare": 0.6,
+   "anyBreaker": 2,
+   "hostedCreditCounter": 0.6,
+   "virusCounter": 0.7,
+   "scoredAgendaCounter": 1.5,
+   "identityPowerCounter": 0.8,
+   "cardDrawn": 0.5,
+   "defaultKeep": 1,
+   "defaultRig": 2,
+   "click": 1.25,
+   "slideBelow": 0.8,
+   "slideOver": 0.3,
+   "slideBank": 3.5,
+   "slideBankSpan": 5,
+   "brokeCredits": 4,
+   "pointStep1": 8,
+   "pointStep2": 8,
+   "pointStep3": 9,
+   "pointStep4": 10,
+   "pointStep5": 12,
+   "pointStep6": 15,
+   "pointStep7": 15,
+   "corpPoints": 1,
+   "handFilter": 0.3,
+   "buildLayers": 2.5,
+   "moneyReach": 0.5,
+   "brokeSlope": 1,
+   "liquidityLift": 1.1,
+   "payoutWait": 0.85,
+   "payoutClickWait": 0.93,
+   "payoutCorpBare": 0.06,
+   "payoutRunnerUntagged": 0.02,
+   "barePriorTurns": 3,
+   "econScale": 0.6,
+   "tagReadyInHand": 0.5,
+   "tagReadyNone": 0.2,
+   "soonNow": 0.7,
+   "soonLater": 0.45,
+   "handFloor": 0.5,
+   "anyBreakerExtra": 4,
+   "oneUseDivisor": 3,
+   "clickWorthCap": 3,
+   "iceStop": 8,
+   "iceUnguarded": 0.2,
+   "icePlanned": 0.5,
+   "rezNowShare": 0.6,
+   "rezNextShare": 0.3,
+   "breakerClockTurns": 4,
+   "deckPrior": 3,
+   "aiBreakerShare": 0.6,
+   "digPressureMid": 0.5,
+   "digIceCap": 1.2,
+   "digIceSlope": 3,
+   "digMoneyCap": 1.2,
+   "digMoneySlope": 3,
+   "agendaClick": 2,
+   "tagClockTaggedShare": 0.5,
+   "tagClockTaggedExtra": 0.1,
+   "tagClockShare": 1.5,
+   "tagClockExtra": 0.1,
+   "subUnknown": 2,
+   "subInstall": 1.5,
+   "subIceStrength1": 1.5,
+   "subIceStrength2": 2.5,
+   "subToGrip": 0.5,
+   "subRemoveFromHeap": 0.3,
+   "subSelection": 0.4,
+   "subGainLoses": 0.3,
+   "subOrEndRun": 5,
+   "subDiviner": 4,
+   "subGainPerTag": 0.3,
+   "subGain1": 0.3,
+   "subGain1Draw": 0.8,
+   "subGainN": 0.4,
+   "subDraw": 0.5,
+   "trashedCardCap": 8,
+   "trashedCardReplace": 1,
+   "unknownIceRichAt": 3,
+   "unknownIceCreditsRich": 1.5,
+   "unknownIceCreditsBroke": 0.5,
+   "denyRemote": 0.6,
+   "denyCentral": 0.3,
+   "iceBumpCap": 0.9,
+   "iceBumpMax": 0.45,
+   "iceBumpPerIce": 0.15,
+   "archivesChosenOdds": 0.05,
+   "archivesChosenOddsIced": 0.1,
+   "archivesUnseenCap": 3,
+   "weakIce": 2,
+   "trojanHostFloor": 0.5,
+   "virusWait": 0.9,
+   "mu": 1.5,
+   "lockdown": 0.9,
+   "blockedPass": 0.1,
+   "tankedPass": 0.85,
+   "tankShare": 0.5,
+   "unrezzedPassRich": 0.55,
+   "unrezzedPassBroke": 0.9,
+   "passTrim": 0.95,
+   "stealRun": 0.45,
+   "flatlineLands": 0.5,
+   "flatlinePresence": 4,
+   "flatlineSpread": 1.2,
+   "coreSlotUse": 0.5,
+   "bluffShare": 0.3,
+   "bluffFloor": 0.3,
+   "rezTaxShare": 0.3,
+   "outsideWasteBroke": 0.5,
+   "outsideWasteShort": 0.25,
+   "outsideWasteRich": 0.1,
+   "promptDrawnKeep": 0.5,
+   "promptArrivalKeep": 0.5,
+   "badPubCap": 3,
+   "badPubRunShare": 0.8,
+   "facedownTrojanHost": -3,
+   "synergyIdentity": 2.9999999999999996,
+   "synergyLive": 1.5,
+   "synergyDeck": 0.5
+  }
+ },
+ "settings": {
+  "gameCapSeconds": 300,
+  "maxGamesPerProcess": 2,
+  "debtsOff": true,
+  "swing": 0.4054651081081644,
+  "fdr": 0.1
+ },
+ "pairs": [
+  {
+   "index": 0,
+   "deal": {
+    "corp": "core-glyph-of-warding",
+    "runner": "rene-arcemont",
+    "seed": 1000185048
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 1621992188
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 3809092925,
+   "plus": {
+    "result": 0,
+    "seconds": 76.3,
+    "capped": false
+   },
+   "minus": {
+    "result": 0,
+    "seconds": 108.8,
+    "capped": false
+   }
+  },
+  {
+   "index": 1,
+   "deal": {
+    "corp": "core-brutal-efficiency",
+    "runner": "lib-bright-eyes",
+    "seed": 1998409189
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3907759221
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 88971033
+   },
+   "dither": 1479390820,
+   "plus": {
+    "result": 0,
+    "seconds": 143.2,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 48.4,
+    "capped": false
+   }
+  },
+  {
+   "index": 2,
+   "deal": {
+    "corp": "core-peculiarity",
+    "runner": "vp-vic",
+    "seed": 1114887158
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3172543162
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 2343722547,
+   "plus": {
+    "result": 1,
+    "seconds": 74.8,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 30.3,
+    "capped": false
+   }
+  },
+  {
+   "index": 3,
+   "deal": {
+    "corp": "nrdb-hb-sg-ph",
+    "runner": "vp-vic",
+    "seed": 262673211
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 2444226587
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 3949217971
+   },
+   "dither": 272564282,
+   "plus": {
+    "result": 0,
+    "seconds": 71.7,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 162.2,
+    "capped": false
+   }
+  },
+  {
+   "index": 4,
+   "deal": {
+    "corp": "jinteki-restoring-humanity",
+    "runner": "core-sabbatical",
+    "seed": 351556468
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 28316392
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 2659621441,
+   "plus": {
+    "result": 0,
+    "seconds": 41.6,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 76.7,
+    "capped": false
+   }
+  },
+  {
+   "index": 5,
+   "deal": {
+    "corp": "vp-de-profundis",
+    "runner": "core-shootin-n-lootin",
+    "seed": 629720753
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3169176321
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 101388725
+   },
+   "dither": 2140808104,
+   "plus": {
+    "result": 1,
+    "seconds": 18.3,
+    "capped": false
+   },
+   "minus": {
+    "result": 0,
+    "seconds": 47.8,
+    "capped": false
+   }
+  },
+  {
+   "index": 6,
+   "deal": {
+    "corp": "lib-click-thief",
+    "runner": "vp-negative-marketing-campaign",
+    "seed": 1659125442
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 398264614
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 2896369975,
+   "plus": {
+    "result": 1,
+    "seconds": 56.1,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 29.1,
+    "capped": false
+   }
+  },
+  {
+   "index": 7,
+   "deal": {
+    "corp": "vp-tempo-ed",
+    "runner": "lib-seb",
+    "seed": 372111431
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3931121367
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 102908431
+   },
+   "dither": 529887838,
+   "plus": {
+    "result": 1,
+    "seconds": 51.9,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 24.2,
+    "capped": false
+   }
+  },
+  {
+   "index": 8,
+   "deal": {
+    "corp": "core-fine-print",
+    "runner": "vp-rats-and-cigarettes",
+    "seed": 1814712480
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3314681428
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 771037205,
+   "plus": {
+    "result": 1,
+    "seconds": 78,
+    "capped": false
+   },
+   "minus": {
+    "result": 0,
+    "seconds": 114.6,
+    "capped": false
+   }
+  },
+  {
+   "index": 9,
+   "deal": {
+    "corp": "weyland-built-to-last",
+    "runner": "lib-a-job-well-done",
+    "seed": 1626794253
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 1243144461
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 3225319601
+   },
+   "dither": 206880604,
+   "plus": {
+    "result": 1,
+    "seconds": 134.5,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 97.1,
+    "capped": false
+   }
+  },
+  {
+   "index": 10,
+   "deal": {
+    "corp": "vp-de-profundis",
+    "runner": "lib-a-job-well-done",
+    "seed": 129192203
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 808981797
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 295451124,
+   "plus": {
+    "result": 1,
+    "seconds": 25.2,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 32.9,
+    "capped": false
+   }
+  },
+  {
+   "index": 11,
+   "deal": {
+    "corp": "core-fashion-lab",
+    "runner": "core-tickets-please",
+    "seed": 1980216134
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 2766262764
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 1069236716
+   },
+   "dither": 2446729357,
+   "plus": {
+    "result": 1,
+    "seconds": 49.4,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 44.3,
+    "capped": false
+   }
+  },
+  {
+   "index": 12,
+   "deal": {
+    "corp": "lib-response-rush-nuvem",
+    "runner": "core-bowel-movements",
+    "seed": 1460569141
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3598839755
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 4118728074,
+   "plus": {
+    "result": 1,
+    "seconds": 28,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 49.8,
+    "capped": false
+   }
+  },
+  {
+   "index": 13,
+   "deal": {
+    "corp": "vp-totes-undefeated-leo",
+    "runner": "lib-seb",
+    "seed": 43796840
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 21846442
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 4117881150
+   },
+   "dither": 139630659,
+   "plus": {
+    "result": 1,
+    "seconds": 63.7,
+    "capped": false
+   },
+   "minus": {
+    "result": 0,
+    "seconds": 84.5,
+    "capped": false
+   }
+  },
+  {
+   "index": 14,
+   "deal": {
+    "corp": "core-glyph-of-warding",
+    "runner": "zahya-sadeghi",
+    "seed": 1854878103
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 2942098737
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 778444536,
+   "plus": {
+    "result": 1,
+    "seconds": 57.5,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 146.5,
+    "capped": false
+   }
+  },
+  {
+   "index": 15,
+   "deal": {
+    "corp": "weyland-built-to-last",
+    "runner": "vp-vic",
+    "seed": 601081938
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 2607633688
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 357834840
+   },
+   "dither": 2953043921,
+   "plus": {
+    "result": 1,
+    "seconds": 111.6,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 81.4,
+    "capped": false
+   }
+  },
+  {
+   "index": 16,
+   "deal": {
+    "corp": "core-peculiarity",
+    "runner": "core-bowel-movements",
+    "seed": 1570007361
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 164970951
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 1815712366,
+   "plus": {
+    "result": 0,
+    "seconds": 67.9,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 32.2,
+    "capped": false
+   }
+  },
+  {
+   "index": 17,
+   "deal": {
+    "corp": "core-hidden-funds",
+    "runner": "core-professional-opportunities",
+    "seed": 1446905924
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 895847382
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 2327523946
+   },
+   "dither": 2014988103,
+   "plus": {
+    "result": 1,
+    "seconds": 57,
+    "capped": false
+   },
+   "minus": {
+    "result": 0,
+    "seconds": 39.4,
+    "capped": false
+   }
+  },
+  {
+   "index": 18,
+   "deal": {
+    "corp": "nbn-reality-plus",
+    "runner": "core-prick-thyself",
+    "seed": 412483667
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 1655427005
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 2292856748,
+   "plus": {
+    "result": 1,
+    "seconds": 96.6,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 28.2,
+    "capped": false
+   }
+  },
+  {
+   "index": 19,
+   "deal": {
+    "corp": "core-quick-returns",
+    "runner": "vp-negative-marketing-campaign",
+    "seed": 120028782
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 2780073284
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 3771209476
+   },
+   "dither": 2813274469,
+   "plus": {
+    "result": 1,
+    "seconds": 19,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 31.1,
+    "capped": false
+   }
+  },
+  {
+   "index": 20,
+   "deal": {
+    "corp": "core-quick-returns",
+    "runner": "core-flow-and-ebb",
+    "seed": 946241838
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 1477241812
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 2663135637,
+   "plus": {
+    "result": 1,
+    "seconds": 49.7,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 11.6,
+    "capped": false
+   }
+  },
+  {
+   "index": 21,
+   "deal": {
+    "corp": "jinteki-restoring-humanity",
+    "runner": "core-tickets-please",
+    "seed": 1704627731
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3700672141
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 719468081
+   },
+   "dither": 2098979036,
+   "plus": {
+    "result": 1,
+    "seconds": 56.5,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 107.3,
+    "capped": false
+   }
+  },
+  {
+   "index": 22,
+   "deal": {
+    "corp": "nrdb-hb-sg-ph",
+    "runner": "tao-salonga",
+    "seed": 949772208
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3836731538
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 4285379371,
+   "plus": {
+    "result": 0,
+    "seconds": 82.2,
+    "capped": false
+   },
+   "minus": {
+    "result": 0,
+    "seconds": 94.2,
+    "capped": false
+   }
+  },
+  {
+   "index": 23,
+   "deal": {
+    "corp": "vp-zwift-deth",
+    "runner": "vp-rats-and-cigarettes",
+    "seed": 1829763869
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3850642419
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 3674015115
+   },
+   "dither": 1977621650,
+   "plus": {
+    "result": 0,
+    "seconds": 73.4,
+    "capped": false
+   },
+   "minus": {
+    "result": 0,
+    "seconds": 78.1,
+    "capped": false
+   }
+  },
+  {
+   "index": 24,
+   "deal": {
+    "corp": "core-quick-returns",
+    "runner": "core-tickets-please",
+    "seed": 321018106
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 432724832
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 613691577,
+   "plus": {
+    "result": 1,
+    "seconds": 14.7,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 10,
+    "capped": false
+   }
+  },
+  {
+   "index": 25,
+   "deal": {
+    "corp": "core-hidden-funds",
+    "runner": "core-enthusiasm",
+    "seed": 325596703
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 1423301209
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 3173078989
+   },
+   "dither": 2710725664,
+   "plus": {
+    "result": null,
+    "seconds": 300.5,
+    "capped": true
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 140,
+    "capped": false
+   }
+  },
+  {
+   "index": 26,
+   "deal": {
+    "corp": "vp-totes-undefeated-leo",
+    "runner": "zahya-sadeghi",
+    "seed": 2033977228
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3252586750
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 1326052047,
+   "plus": {
+    "result": 1,
+    "seconds": 22.4,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 22.1,
+    "capped": false
+   }
+  },
+  {
+   "index": 27,
+   "deal": {
+    "corp": "core-peculiarity",
+    "runner": "vp-sourdough-starter",
+    "seed": 987616649
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3068833551
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 859674951
+   },
+   "dither": 2132420054,
+   "plus": {
+    "result": 0,
+    "seconds": 66.4,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 40.1,
+    "capped": false
+   }
+  },
+  {
+   "index": 28,
+   "deal": {
+    "corp": "hb-precision-design",
+    "runner": "vp-rats-and-cigarettes",
+    "seed": 999983622
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 4079519868
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 1406224061,
+   "plus": {
+    "result": 1,
+    "seconds": 50.9,
+    "capped": false
+   },
+   "minus": {
+    "result": 0,
+    "seconds": 25.1,
+    "capped": false
+   }
+  },
+  {
+   "index": 29,
+   "deal": {
+    "corp": "nrdb-hb-sg-ph",
+    "runner": "lib-seb",
+    "seed": 872089035
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 2070319605
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 1878086809
+   },
+   "dither": 3371489252,
+   "plus": {
+    "result": 1,
+    "seconds": 24.8,
+    "capped": false
+   },
+   "minus": {
+    "result": 0,
+    "seconds": 38.4,
+    "capped": false
+   }
+  },
+  {
+   "index": 30,
+   "deal": {
+    "corp": "core-quick-returns",
+    "runner": "catalyst-starter",
+    "seed": 1400173933
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 2642812263
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 3112482062,
+   "plus": {
+    "result": 0,
+    "seconds": 43.1,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 44.3,
+    "capped": false
+   }
+  },
+  {
+   "index": 31,
+   "deal": {
+    "corp": "lib-click-thief",
+    "runner": "core-flow-and-ebb",
+    "seed": 2054023168
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3373791862
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 430608906
+   },
+   "dither": 3777688807,
+   "plus": {
+    "result": 0,
+    "seconds": 25.8,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 26.1,
+    "capped": false
+   }
+  },
+  {
+   "index": 32,
+   "deal": {
+    "corp": "core-gimbatul",
+    "runner": "vp-sourdough-starter",
+    "seed": 115918371
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3147563473
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 1000941720,
+   "plus": {
+    "result": 1,
+    "seconds": 148.6,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 247.9,
+    "capped": false
+   }
+  },
+  {
+   "index": 33,
+   "deal": {
+    "corp": "nrdb-hb-sg-ph",
+    "runner": "zahya-sadeghi",
+    "seed": 849796670
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 6703544
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 3550458104
+   },
+   "dither": 2807499121,
+   "plus": {
+    "result": 0,
+    "seconds": 124.2,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 153.7,
+    "capped": false
+   }
+  },
+  {
+   "index": 34,
+   "deal": {
+    "corp": "core-fashion-lab",
+    "runner": "vp-sourdough-starter",
+    "seed": 482965913
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 997806443
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 144250154,
+   "plus": {
+    "result": 1,
+    "seconds": 43.9,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 46.2,
+    "capped": false
+   }
+  },
+  {
+   "index": 35,
+   "deal": {
+    "corp": "lib-steal-a-stoke",
+    "runner": "catalyst-starter",
+    "seed": 204801628
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 268887882
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 1808049630
+   },
+   "dither": 4232740835,
+   "plus": {
+    "result": 1,
+    "seconds": 35.6,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 40.9,
+    "capped": false
+   }
+  },
+  {
+   "index": 36,
+   "deal": {
+    "corp": "core-brutal-efficiency",
+    "runner": "core-prick-thyself",
+    "seed": 225356591
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 2078458309
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 149803156,
+   "plus": {
+    "result": 1,
+    "seconds": 96.3,
+    "capped": false
+   },
+   "minus": {
+    "result": 0,
+    "seconds": 33.4,
+    "capped": false
+   }
+  },
+  {
+   "index": 37,
+   "deal": {
+    "corp": "hb-precision-design",
+    "runner": "core-tickets-please",
+    "seed": 969577482
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 4077315980
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 2565837708
+   },
+   "dither": 1237069613,
+   "plus": {
+    "result": 1,
+    "seconds": 107,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 27.7,
+    "capped": false
+   }
+  },
+  {
+   "index": 38,
+   "deal": {
+    "corp": "core-hidden-funds",
+    "runner": "tao-salonga",
+    "seed": 1029458245
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3449510431
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 3588996614,
+   "plus": {
+    "result": 1,
+    "seconds": 211.5,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 49.3,
+    "capped": false
+   }
+  },
+  {
+   "index": 39,
+   "deal": {
+    "corp": "core-not-so-subtle",
+    "runner": "vp-they-are-huge-with-it",
+    "seed": 72810808
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 4292916366
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 3018808994
+   },
+   "dither": 2676600959,
+   "plus": {
+    "result": 0,
+    "seconds": 55.6,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 16.8,
+    "capped": false
+   }
+  },
+  {
+   "index": 40,
+   "deal": {
+    "corp": "core-glyph-of-warding",
+    "runner": "vp-vic",
+    "seed": 1047159944
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3800906014
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 2977109743,
+   "plus": {
+    "result": 0,
+    "seconds": 18.3,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 58.9,
+    "capped": false
+   }
+  },
+  {
+   "index": 41,
+   "deal": {
+    "corp": "lib-a-teia-startup",
+    "runner": "vp-rats-and-cigarettes",
+    "seed": 1998001237
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 489076783
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 1684406631
+   },
+   "dither": 3695849462,
+   "plus": {
+    "result": 1,
+    "seconds": 38.2,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 12.2,
+    "capped": false
+   }
+  },
+  {
+   "index": 42,
+   "deal": {
+    "corp": "syndicate-starter",
+    "runner": "core-prick-thyself",
+    "seed": 1453533286
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 2147832192
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 3665590233,
+   "plus": {
+    "result": 1,
+    "seconds": 42.1,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 64.8,
+    "capped": false
+   }
+  },
+  {
+   "index": 43,
+   "deal": {
+    "corp": "core-gimbatul",
+    "runner": "vp-rats-and-cigarettes",
+    "seed": 1325535531
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 3138408569
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 2565756909
+   },
+   "dither": 721415232,
+   "plus": {
+    "result": 1,
+    "seconds": 64.8,
+    "capped": false
+   },
+   "minus": {
+    "result": 0,
+    "seconds": 51.8,
+    "capped": false
+   }
+  },
+  {
+   "index": 44,
+   "deal": {
+    "corp": "lib-steal-a-stoke",
+    "runner": "vp-vic",
+    "seed": 261208676
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 4063369650
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 2985998411,
+   "plus": {
+    "result": 1,
+    "seconds": 77.4,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 44.6,
+    "capped": false
+   }
+  },
+  {
+   "index": 45,
+   "deal": {
+    "corp": "core-brutal-efficiency",
+    "runner": "tao-salonga",
+    "seed": 384310113
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 528451859
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 3299737515
+   },
+   "dither": 76042674,
+   "plus": {
+    "result": 1,
+    "seconds": 15.5,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 5.2,
+    "capped": false
+   }
+  },
+  {
+   "index": 46,
+   "deal": {
+    "corp": "core-pork-chops",
+    "runner": "lib-a-job-well-done",
+    "seed": 1562868338
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 2450018548
+   },
+   "opponent": {
+    "kind": "published"
+   },
+   "dither": 2359689909,
+   "plus": {
+    "result": 0,
+    "seconds": 72,
+    "capped": false
+   },
+   "minus": {
+    "result": 0,
+    "seconds": 69.1,
+    "capped": false
+   }
+  },
+  {
+   "index": 47,
+   "deal": {
+    "corp": "core-gimbatul",
+    "runner": "core-prick-thyself",
+    "seed": 710757559
+   },
+   "perturb": {
+    "kind": "sign",
+    "seed": 4248991405
+   },
+   "opponent": {
+    "kind": "draw",
+    "seed": 3239419985
+   },
+   "dither": 3708460028,
+   "plus": {
+    "result": 1,
+    "seconds": 132.6,
+    "capped": false
+   },
+   "minus": {
+    "result": 1,
+    "seconds": 78.8,
+    "capped": false
+   }
+  }
+ ],
+ "parts": [
+  {
+   "from": 0,
+   "to": 48,
+   "games": 96,
+   "missing": 0
+  }
+ ],
+ "summary": {
+  "kind": "screen",
+  "pairs": 48,
+  "read": 48,
+  "dropped": 0,
+  "capped": {
+   "plus": 1,
+   "minus": 0,
+   "both": 0
+  },
+  "meanSeconds": 66.29583333333333,
+  "screen": {
+   "pairs": 48,
+   "meanDiff": -6.25,
+   "residualSd": 1.748156625506304,
+   "effects": [
+    {
+     "coord": 0,
+     "name": "group:hand",
+     "beta": -2.083333333333333,
+     "se": 25.23246745804231,
+     "z": -0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    },
+    {
+     "coord": 1,
+     "name": "group:tags",
+     "beta": 27.083333333333332,
+     "se": 25.23246745804231,
+     "z": 1.0733525517616826,
+     "p": 0.2831130371443519,
+     "pass": false
+    },
+    {
+     "coord": 2,
+     "name": "group:iceGuard",
+     "beta": -2.083333333333333,
+     "se": 25.23246745804231,
+     "z": -0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    },
+    {
+     "coord": 3,
+     "name": "group:rig",
+     "beta": 2.083333333333333,
+     "se": 25.23246745804231,
+     "z": 0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    },
+    {
+     "coord": 4,
+     "name": "group:counters",
+     "beta": -10.416666666666668,
+     "se": 25.23246745804231,
+     "z": -0.4128279045237241,
+     "p": 0.6797327927914446,
+     "pass": false
+    },
+    {
+     "coord": 5,
+     "name": "group:rates",
+     "beta": 14.583333333333334,
+     "se": 25.23246745804231,
+     "z": 0.5779590663332137,
+     "p": 0.5632916766202333,
+     "pass": false
+    },
+    {
+     "coord": 6,
+     "name": "group:click",
+     "beta": -18.75,
+     "se": 25.23246745804231,
+     "z": -0.7430902281427033,
+     "p": 0.4574269184484878,
+     "pass": false
+    },
+    {
+     "coord": 7,
+     "name": "group:creditSlide",
+     "beta": -18.75,
+     "se": 25.23246745804231,
+     "z": -0.7430902281427033,
+     "p": 0.4574269184484878,
+     "pass": false
+    },
+    {
+     "coord": 8,
+     "name": "group:POINT_STEPS",
+     "beta": -2.083333333333333,
+     "se": 25.23246745804231,
+     "z": -0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    },
+    {
+     "coord": 9,
+     "name": "group:money",
+     "beta": -6.25,
+     "se": 25.23246745804231,
+     "z": -0.24769674271423445,
+     "p": 0.80436916022274,
+     "pass": false
+    },
+    {
+     "coord": 10,
+     "name": "group:payoutRisk",
+     "beta": 2.083333333333333,
+     "se": 25.23246745804231,
+     "z": 0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    },
+    {
+     "coord": 11,
+     "name": "group:SOON",
+     "beta": 14.583333333333334,
+     "se": 25.23246745804231,
+     "z": 0.5779590663332137,
+     "p": 0.5632916766202333,
+     "pass": false
+    },
+    {
+     "coord": 12,
+     "name": "group:oneUse",
+     "beta": 2.083333333333333,
+     "se": 25.23246745804231,
+     "z": 0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    },
+    {
+     "coord": 13,
+     "name": "group:ice",
+     "beta": 6.25,
+     "se": 25.23246745804231,
+     "z": 0.24769674271423445,
+     "p": 0.80436916022274,
+     "pass": false
+    },
+    {
+     "coord": 14,
+     "name": "group:rezShare",
+     "beta": -10.416666666666668,
+     "se": 25.23246745804231,
+     "z": -0.4128279045237241,
+     "p": 0.6797327927914446,
+     "pass": false
+    },
+    {
+     "coord": 15,
+     "name": "group:agenda",
+     "beta": -14.583333333333334,
+     "se": 25.23246745804231,
+     "z": -0.5779590663332137,
+     "p": 0.5632916766202333,
+     "pass": false
+    },
+    {
+     "coord": 16,
+     "name": "group:tagClock",
+     "beta": -18.75,
+     "se": 25.23246745804231,
+     "z": -0.7430902281427033,
+     "p": 0.4574269184484878,
+     "pass": false
+    },
+    {
+     "coord": 17,
+     "name": "group:sub.unknown",
+     "beta": 10.416666666666668,
+     "se": 25.23246745804231,
+     "z": 0.4128279045237241,
+     "p": 0.6797327927914446,
+     "pass": false
+    },
+    {
+     "coord": 18,
+     "name": "group:sub.install",
+     "beta": -6.25,
+     "se": 25.23246745804231,
+     "z": -0.24769674271423445,
+     "p": 0.80436916022274,
+     "pass": false
+    },
+    {
+     "coord": 19,
+     "name": "group:sub.corpGain",
+     "beta": 2.083333333333333,
+     "se": 25.23246745804231,
+     "z": 0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    },
+    {
+     "coord": 20,
+     "name": "subOrEndRun",
+     "beta": -2.083333333333333,
+     "se": 25.23246745804231,
+     "z": -0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    },
+    {
+     "coord": 21,
+     "name": "subDiviner",
+     "beta": -2.083333333333333,
+     "se": 25.23246745804231,
+     "z": -0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    },
+    {
+     "coord": 22,
+     "name": "group:trashedCardCost",
+     "beta": 2.083333333333333,
+     "se": 25.23246745804231,
+     "z": 0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    },
+    {
+     "coord": 23,
+     "name": "group:unknownIce.richAt",
+     "beta": 2.083333333333333,
+     "se": 25.23246745804231,
+     "z": 0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    },
+    {
+     "coord": 24,
+     "name": "group:unknownIce.credits",
+     "beta": -2.083333333333333,
+     "se": 25.23246745804231,
+     "z": -0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    },
+    {
+     "coord": 25,
+     "name": "group:deny",
+     "beta": 6.25,
+     "se": 25.23246745804231,
+     "z": 0.24769674271423445,
+     "p": 0.80436916022274,
+     "pass": false
+    },
+    {
+     "coord": 26,
+     "name": "group:iceBump",
+     "beta": 6.25,
+     "se": 25.23246745804231,
+     "z": 0.24769674271423445,
+     "p": 0.80436916022274,
+     "pass": false
+    },
+    {
+     "coord": 27,
+     "name": "group:archivesChosen",
+     "beta": -10.416666666666668,
+     "se": 25.23246745804231,
+     "z": -0.4128279045237241,
+     "p": 0.6797327927914446,
+     "pass": false
+    },
+    {
+     "coord": 28,
+     "name": "group:archives.unseenCap",
+     "beta": -2.083333333333333,
+     "se": 25.23246745804231,
+     "z": -0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    },
+    {
+     "coord": 29,
+     "name": "group:runOdds",
+     "beta": 18.75,
+     "se": 25.23246745804231,
+     "z": 0.7430902281427033,
+     "p": 0.4574269184484878,
+     "pass": false
+    },
+    {
+     "coord": 30,
+     "name": "group:unknownIce.pass",
+     "beta": 14.583333333333334,
+     "se": 25.23246745804231,
+     "z": 0.5779590663332137,
+     "p": 0.5632916766202333,
+     "pass": false
+    },
+    {
+     "coord": 31,
+     "name": "group:damage",
+     "beta": -10.416666666666668,
+     "se": 25.23246745804231,
+     "z": -0.4128279045237241,
+     "p": 0.6797327927914446,
+     "pass": false
+    },
+    {
+     "coord": 32,
+     "name": "rezTaxShare",
+     "beta": 6.25,
+     "se": 25.23246745804231,
+     "z": 0.24769674271423445,
+     "p": 0.80436916022274,
+     "pass": false
+    },
+    {
+     "coord": 33,
+     "name": "group:outside.waste",
+     "beta": 14.583333333333334,
+     "se": 25.23246745804231,
+     "z": 0.5779590663332137,
+     "p": 0.5632916766202333,
+     "pass": false
+    },
+    {
+     "coord": 34,
+     "name": "group:prompt",
+     "beta": 2.083333333333333,
+     "se": 25.23246745804231,
+     "z": 0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    },
+    {
+     "coord": 35,
+     "name": "group:badPub",
+     "beta": 6.25,
+     "se": 25.23246745804231,
+     "z": 0.24769674271423445,
+     "p": 0.80436916022274,
+     "pass": false
+    },
+    {
+     "coord": 36,
+     "name": "facedownTrojanHost",
+     "beta": 10.416666666666668,
+     "se": 25.23246745804231,
+     "z": 0.4128279045237241,
+     "p": 0.6797327927914446,
+     "pass": false
+    },
+    {
+     "coord": 37,
+     "name": "synergyIdentity",
+     "beta": 10.416666666666668,
+     "se": 25.23246745804231,
+     "z": 0.4128279045237241,
+     "p": 0.6797327927914446,
+     "pass": false
+    },
+    {
+     "coord": 38,
+     "name": "synergyLive",
+     "beta": -10.416666666666668,
+     "se": 25.23246745804231,
+     "z": -0.4128279045237241,
+     "p": 0.6797327927914446,
+     "pass": false
+    },
+    {
+     "coord": 39,
+     "name": "synergyDeck",
+     "beta": -2.083333333333333,
+     "se": 25.23246745804231,
+     "z": -0.0825655809047448,
+     "p": 0.9341968383548604,
+     "pass": false
+    }
+   ],
+   "passed": [],
+   "fdr": 0.1
+  }
+ }
+}
