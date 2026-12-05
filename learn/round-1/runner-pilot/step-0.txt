@@ -1,0 +1,4 @@
+Learn runner-pilot step 0 (pilot) at 3ad0186fa69b077055e0b1b66b28185c05b26b66, side runner
+pairs 4608, read 4607, dropped 1; capped games plus 12, minus 18, both 1; mean game 57.9 s
+pilot: 24 vectors; excess variance 37.3 +/- 17.0 points^2 (between 57.5, noise 20.2); signal SD 6.1 points; pair SD 0.623
+next: step 1 (screen)
