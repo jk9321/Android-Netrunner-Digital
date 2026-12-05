@@ -6,6 +6,8 @@ import { addLog } from '../../../engine/log';
 import { findCardAnywhere, findInstalledCorpCard, illegal, removeCard } from '../../../engine/helpers';
 import { answerBoostDiscard, BOOST_DISCARD_STEP } from '../../../engine/actions/breaking';
 import { trashInstalledRunnerCard, uninstallRunnerCard } from '../../../engine/damage';
+import { combinationsOf } from '../../../engine/actions/install';
+import { activeIceScript } from '../../../engine/lostAbilities';
 import {
   availableCredits,
   corpTrashFromHQ,
@@ -457,14 +459,37 @@ export const coalescence: CardScript = {
 // X credits, hosted power counter: Break X barrier subroutines. 1 credit: +2 strength.
 const unbrokenIndices = (state: GameState) => (state.activeRun?.encounter?.broken ?? []).flatMap((b, i) => (b ? [] : [i]));
 
+/** The sets of X unbroken subroutines Lobisomem may break together (the ice's own limits on the whole set, rules 1.2.2). */
+function lobisomemSets(state: GameState, self: CardInstance, x: number): number[][] {
+  const ice = encounteredIce(state);
+  if (!ice || breakBlocker(state, ice, self) || availableCredits(state, 'runner') < x) return [];
+  const restrict = activeIceScript(state, ice)?.breakRestriction;
+  return [...combinationsOf(unbrokenIndices(state), x)].filter(set => !restrict?.(state, ice, self, set));
+}
+
+function lobisomemBreak(state: GameState, self: CardInstance, chosen: number[]): void {
+  spendCredits(state, 'runner', chosen.length);
+  addLog(state, 'runner', `Runner paid ${chosen.length} [credit] to break ${chosen.length} subroutine(s) with Lobisomem.`);
+  markSubroutinesBroken(state, chosen, self);
+}
+
+// X (rules 1.15.1b: a number is chosen as the ability resolves), then which X subroutines: they are the Runner's
+// targets (rules 1.15.1, Cleaver's example; 9.8.6: unbroken ones only). Asked only when there is a choice. Every
+// subroutine of the encountered barrier is a barrier subroutine (canUse checks the subtype).
 const lobisomemFlow = prompts({
-  x: choice(({ state, card }, a) => {
-    const ice = encounteredIce(state);
-    const indices = unbrokenIndices(state).slice(0, Number(a.optionId));
-    if (!ice || breakBlocker(state, ice, card) || indices.length === 0 || availableCredits(state, 'runner') < indices.length) return;
-    spendCredits(state, 'runner', indices.length);
-    addLog(state, 'runner', `Runner paid ${indices.length} [credit] to break ${indices.length} subroutine(s) with Lobisomem.`);
-    markSubroutinesBroken(state, indices, card);
+  x: choice((ctx, a) => {
+    const sets = lobisomemSets(ctx.state, ctx.card, Number(a.optionId));
+    if (sets.length === 0) return;
+    if (sets.length === 1) return lobisomemBreak(ctx.state, ctx.card, sets[0]);
+    const subs = iceSubroutines(ctx.state, encounteredIce(ctx.state)!);
+    const label = (set: number[]) => set.map(i => `${i + 1}: ${subs[i]?.label ?? ''}`).join('; ');
+    const x = sets[0].length;
+    lobisomemFlow.choice(ctx, 'targets', choiceQuestion('runner', `Lobisomem: break which ${x} subroutine${x > 1 ? 's' : ''}?`, sets.map(set => ({ id: set.join(','), label: label(set) }))));
+  }),
+  targets: choice(({ state, card }, a) => {
+    const chosen = a.optionId.split(',').map(Number);
+    if (!lobisomemSets(state, card, chosen.length).some(set => set.join(',') === a.optionId)) return;
+    lobisomemBreak(state, card, chosen);
   }),
 });
 
@@ -493,7 +518,9 @@ export const lobisomem: CardScript = {
       resolve: ctx => {
         const { state } = ctx;
         const max = Math.min(unbrokenIndices(state).length, availableCredits(state, 'runner'));
-        const options = Array.from({ length: max }, (_, i) => ({ id: String(max - i), label: `Pay ${max - i} [credit]: break ${max - i}` }));
+        const options = Array.from({ length: max }, (_, i) => max - i)
+          .filter(x => lobisomemSets(state, ctx.card, x).length > 0)
+          .map(x => ({ id: String(x), label: `Pay ${x} [credit]: break ${x}` }));
         lobisomemFlow.ask(ctx, 'x', choiceQuestion('runner', 'Lobisomem: break how many barrier subroutines?', options));
       },
     },
