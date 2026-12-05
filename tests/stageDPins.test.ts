@@ -120,7 +120,7 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
   // where it goes, not as a card leaving HQ for nothing (#49: Project Ingatan, #50: Scatter Field)
   for (const [n, m, source] of [
     [49, 219, 'Humanoid Resources'],
-    [50, 253, 'Top-Down Solutions'], // move 252 before X-05's order question at 49
+    [50, 252, 'Top-Down Solutions'], // move 252 again: X-09 drops X-05's order question at 49 (Poétrï looked at R&D first)
   ] as const) {
     it(`D3 #${n} #${m}: the ${source} install prompt is not declined`, { timeout: T }, () => {
       const { s } = at(n, m);

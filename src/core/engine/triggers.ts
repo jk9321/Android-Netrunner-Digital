@@ -256,6 +256,7 @@ function runHandlers(
         continue;
       }
       const mark = ordering ? fingerprint(state) : undefined;
+      const snap = mark !== undefined && abilityOrderHook.audit ? structuredClone(state) : undefined;
       const logAt = state.log.length;
       handler({ state, card, side: cardDef(card).side_code }, event);
       if (chosen) ordering = !abilityOrderHook.off;
@@ -264,6 +265,7 @@ function runHandlers(
       const rest = cards.slice(i + 1);
       if (mark !== undefined && mark === fingerprint(state, before)) {
         const others = whoAsks(state, event, rest, forced, card);
+        if (others.length && snap) abilityOrderHook.audit?.(snap, state, cardDef(card).title);
         if (others.length) askOrder(state, card, others, before, logAt);
       }
       return rest;
@@ -282,16 +284,18 @@ const handlerOf = (card: CardInstance, event: TriggerEvent) =>
 export const ABILITY_ORDER_STEP = 'ability-order';
 
 /**
- * The identical-games test's switch (tests/abilityOrderGames.test.ts): on, the order question is never asked, as before
- * X-05 part b. An object so the test can lift it; play never writes it.
+ * The identical-games test's switch (tests/abilityOrderGames.test.ts): `off`, the order question is never asked, as before
+ * X-05 part b. `audit` (the engine fuzzer's checked mode, X-09): given the game before the first ability ran and after it
+ * asked, each time an order question is offered, to check the ability changed nothing but prompts and the log. An object
+ * so tests and the fuzzer can set it; play never writes it.
  */
-export const abilityOrderHook = { off: false };
+export const abilityOrderHook: { off: boolean; audit?: (before: GameState, after: GameState, card: string) => void } = { off: false };
 
 /**
  * What a trigger's run can change before it asks, counted (`asked`: the prompts before it, so its own questions are
- * left out). An ability that changed none of it before asking has done nothing but ask (and log, and look: Poétrï looks
- * at R&D, which it does again when it resolves later), so it can be put back to resolve later; one that did (paid, moved
- * a card, drew) is resolved first, as the engine orders it (a known gap, tracker X-08).
+ * left out). An ability that changed none of it before asking has done nothing but ask (and log), so it can be put back
+ * to resolve later; one that did (paid, moved a card, drew, put a counter, or looked: Poétrï's look at R&D teaches the
+ * Corp the top cards, X-09) is resolved first, as the engine orders it (a known gap, tracker X-08).
  */
 function fingerprint(state: GameState, asked = state.pendingPrompts.length): string {
   const { corp: c, runner: r } = state;
@@ -299,7 +303,22 @@ function fingerprint(state: GameState, asked = state.pendingPrompts.length): str
     asked, state.whenSettled?.length ?? 0, Object.keys(state.turnFlags).length, state.rng.state,
     c.credits, c.clicks, c.badPublicity, c.hq.length, c.rd.length, c.archives.faceUp.length, c.archives.faceDown.length, c.scoreArea.length,
     r.credits, r.clicks, r.tags, r.grip.length, r.stack.length, r.heap.length, r.scoreArea.length, state.removedFromGame.length, state.setAside?.length ?? 0,
+    // X-09 (engine review E1): what a look learns (Poétrï's top 3 of R&D) and what an ability does to the board
+    JSON.stringify([state.turnFlags, c.rdKnownToCorp, c.rdNotes, c.rdKnownToRunner]), boardMarks(state),
   ].join(',');
+}
+
+/** Each installed card's rez state, advancement and counters (the board an ability can change without moving a card). */
+function boardMarks(state: GameState): string {
+  const { programs, hardware, resources } = state.runner.rig;
+  const cards = [...Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]), ...programs, ...hardware, ...resources, state.corp.identity, state.runner.identity];
+  let out = '';
+  for (const k of cards) {
+    out += `${k.instanceId}:${k.isRezzed ? 1 : 0}:${k.advancementCounters}`;
+    for (const t in k.tokens) out += `:${t}=${k.tokens[t]}`;
+    out += ';';
+  }
+  return out;
 }
 
 /**

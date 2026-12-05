@@ -35,7 +35,7 @@ import { NOTHING_QUALIFIES_STEP } from '../src/core/scripts/types';
 import { STEAL_COST_STEP } from '../src/core/engine/actions/run';
 import { RESOURCE_TRASH_STEP } from '../src/core/engine/actions/basic';
 import { MEMORY_LIMIT_STEP } from '../src/core/engine/checkpoint';
-import { ABILITY_ORDER_STEP } from '../src/core/engine/triggers';
+import { ABILITY_ORDER_STEP, abilityOrderHook } from '../src/core/engine/triggers';
 import type { DeckList } from '../src/data/decks';
 import { ALL_DECKS } from './nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
@@ -502,6 +502,27 @@ export function sureSoundness(state: GameState): string[] {
   return out;
 }
 
+/** Order questions offered after their first ability changed more than prompts and the log (X-09), as found. */
+export const orderAuditFailures: string[] = [];
+
+/**
+ * X-09 (engine review E1, rules 9.2.8d): an ability put back behind another on the player's pick must have changed
+ * nothing but asking (prompts, the prompt counter, the log): anything else (a look at R&D, a counter, a payment) would
+ * stay done though the ability resolves later. The first differing top-level field is recorded.
+ */
+export function auditOrderQuestion(before: GameState, after: GameState, card: string): void {
+  const skip = new Set(['pendingPrompts', 'nextPromptId', 'log']);
+  const strip = (s: GameState, k: string) => JSON.stringify((s as unknown as Record<string, unknown>)[k]);
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)].filter(k => !skip.has(k)));
+  for (const k of keys) {
+    if (strip(before, k) === strip(after, k)) continue;
+    const sub = (s: GameState) => ((s as unknown as Record<string, Record<string, unknown> | undefined>)[k] ?? {});
+    const inner = typeof sub(after) === 'object' ? [...new Set([...Object.keys(sub(before)), ...Object.keys(sub(after))])].find(f => JSON.stringify(sub(before)[f]) !== JSON.stringify(sub(after)[f])) : undefined;
+    orderAuditFailures.push(`${card} changed ${k}${inner ? `.${inner}` : ''} before its order question`);
+    return;
+  }
+}
+
 /**
  * Plays one game with every invariant checked after every action. The upkeep skip's checked walk (R-105,
  * handUpkeepCheck) is on for the game, the AI's look-ahead included: a skip the walk disagrees with is a failure
@@ -509,11 +530,14 @@ export function sureSoundness(state: GameState): string[] {
  */
 export function fuzzEngineGame(seed: number, corp: DeckList, runner: DeckList, opts: FuzzOptions = {}): EngineFuzzResult {
   const was = handUpkeepCheck.on;
+  const audit = abilityOrderHook.audit;
   handUpkeepCheck.on = true;
+  abilityOrderHook.audit = auditOrderQuestion;
   try {
     return fuzzOneGame(seed, corp, runner, opts);
   } finally {
     handUpkeepCheck.on = was;
+    abilityOrderHook.audit = audit;
   }
 }
 
@@ -585,6 +609,7 @@ export function relabelledCopy(state: GameState): GameState | null {
 
 function fuzzOneGame(seed: number, corp: DeckList, runner: DeckList, opts: FuzzOptions): EngineFuzzResult {
   let upkeepSeen = handUpkeepCheck.failures.length;
+  let orderSeen = orderAuditFailures.length;
   let dealSeen = dealTripwire.failures.length;
   let swallowSeen = swallowed.failures.length;
   const maxSteps = opts.maxSteps ?? 1500;
@@ -695,6 +720,10 @@ function fuzzOneGame(seed: number, corp: DeckList, runner: DeckList, opts: FuzzO
       const fs = handUpkeepCheck.failures.slice(upkeepSeen).map(f => ({ check: 'hand-upkeep-skip', rule: '1.12.3, 10.2.2 (R-105: the skip and the walk disagree)', detail: `skips ${f.skips}, ${f.field}: skipped ${f.skipped.slice(0, 120)} / walked ${f.walked.slice(0, 120)}` }));
       upkeepSeen = handUpkeepCheck.failures.length;
       record(step, action, fs);
+    }
+    if (orderAuditFailures.length > orderSeen) {
+      record(step, action, orderAuditFailures.slice(orderSeen).map(detail => ({ check: 'order-question-did-nothing', rule: '9.2.8d (X-09)', detail })));
+      orderSeen = orderAuditFailures.length;
     }
     state = next;
   }
