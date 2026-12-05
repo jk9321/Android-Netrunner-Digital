@@ -1,0 +1,44 @@
+Learn dry-3 step 1 (screen) at e2cb2c00f8de99d975a89418408ab61de000f9ce, side runner
+pairs 48, read 48, dropped 0; capped games plus 0, minus 1, both 0; mean game 58.4 s
+screen: residual SD 1.380, mean diff 20.83 points, BH 0.1: 0 pass
+    group:tagClock                -16.67 +/- 19.92  swing x1.5  z -0.84  p 0.4028
+    group:sub.install             -16.67 +/- 19.92  swing x1.5  z -0.84  p 0.4028
+    group:outside.waste            16.67 +/- 19.92  swing x1.5  z 0.84  p 0.4028
+    synergyIdentity                16.67 +/- 19.92  swing x1.5  z 0.84  p 0.4028
+    group:hand                     12.50 +/- 19.92  swing x1.5  z 0.63  p 0.5303
+    group:SOON                    -12.50 +/- 19.92  swing x1.5  z -0.63  p 0.5303
+    group:agenda                   12.50 +/- 19.92  swing x1.5  z 0.63  p 0.5303
+    group:sub.corpGain             12.50 +/- 19.92  swing x1.5  z 0.63  p 0.5303
+    subDiviner                     12.50 +/- 19.92  swing x1.5  z 0.63  p 0.5303
+    group:deny                    -12.50 +/- 19.92  swing x1.5  z -0.63  p 0.5303
+    group:prompt                   12.50 +/- 19.92  swing x1.5  z 0.63  p 0.5303
+    synergyLive                   -12.50 +/- 19.92  swing x1.5  z -0.63  p 0.5303
+    group:tags                      8.33 +/- 19.92  swing x1.5  z 0.42  p 0.6757
+    group:rig                      -8.33 +/- 19.92  swing x1.5  z -0.42  p 0.6757
+    group:money                     8.33 +/- 19.92  swing x1.246 (bound)  z 0.42  p 0.6757
+    group:oneUse                    8.33 +/- 19.92  swing x1.5  z 0.42  p 0.6757
+    group:rezShare                  8.33 +/- 19.92  swing x1.5  z 0.42  p 0.6757
+    subOrEndRun                    -8.33 +/- 19.92  swing x1.5  z -0.42  p 0.6757
+    group:iceBump                   8.33 +/- 19.92  swing x1.246 (bound)  z 0.42  p 0.6757
+    group:badPub                   -8.33 +/- 19.92  swing x1.5  z -0.42  p 0.6757
+    group:iceGuard                  4.17 +/- 19.92  swing x1.5  z 0.21  p 0.8343
+    group:counters                 -4.17 +/- 19.92  swing x1.5  z -0.21  p 0.8343
+    group:rates                     4.17 +/- 19.92  swing x1.5  z 0.21  p 0.8343
+    group:click                    -4.17 +/- 19.92  swing x1.250 (bound)  z -0.21  p 0.8343
+    group:payoutRisk                4.17 +/- 19.92  swing x1.092 (bound)  z 0.21  p 0.8343
+    group:sub.unknown               4.17 +/- 19.92  swing x1.5  z 0.21  p 0.8343
+    group:unknownIce.credits       -4.17 +/- 19.92  swing x1.5  z -0.21  p 0.8343
+    group:archivesChosen           -4.17 +/- 19.92  swing x1.246 (bound)  z -0.21  p 0.8343
+    group:archives.unseenCap       -4.17 +/- 19.92  swing x1.5  z -0.21  p 0.8343
+    rezTaxShare                     4.17 +/- 19.92  swing x1.5  z 0.21  p 0.8343
+    group:creditSlide               0.00 +/- 19.92  swing x1.5  z 0.00  p 1.0000
+    group:POINT_STEPS               0.00 +/- 19.92  swing x1.500 (bound)  z 0.00  p 1.0000
+    group:ice                       0.00 +/- 19.92  swing x1.5  z 0.00  p 1.0000
+    group:trashedCardCost           0.00 +/- 19.92  swing x1.5  z 0.00  p 1.0000
+    group:unknownIce.richAt         0.00 +/- 19.92  swing x1.5  z 0.00  p 1.0000
+    group:runOdds                   0.00 +/- 19.92  swing x1.116 (bound)  z 0.00  p 1.0000
+    group:unknownIce.pass           0.00 +/- 19.92  swing x1.253 (bound)  z 0.00  p 1.0000
+    group:damage                    0.00 +/- 19.92  swing x1.5  z 0.00  p 1.0000
+    facedownTrojanHost              0.00 +/- 19.92  swing x1.5  z 0.00  p 1.0000
+    synergyDeck                     0.00 +/- 19.92  swing x1.5  z 0.00  p 1.0000
+next: step 2 (spsa)
