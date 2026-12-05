@@ -9,6 +9,9 @@
  * arm- = theta - c_k Delta_p. The step's gradient is g_j = mean_p((y+ - y-) / (2 c_k Delta_pj)); the tuned side's
  * wins are maximised: theta += a_k g. No coordinate moves more than `cap` (ln 1.5) from the phase's start, and theta
  * stays inside the bounds. `spsaStep(state, results) -> state` is pure, so any step re-runs from its file.
+ * The perturbation is symmetric per coordinate (round coordinator, 2026-12-05): c_kj = min(c_k, the distance from theta_j
+ * to its nearer bound), so neither arm clips; the gradient divides by each coordinate's own c_kj. A coordinate on a bound
+ * (c_kj 0) reads no gradient that step. The step file records the c_kj (settings.spsaCk).
  */
 import { clip, type Space } from './entries';
 import { seedOf } from './rng';
@@ -80,15 +83,21 @@ export function deltaSeed(block: string, step: number, pair: number): number {
   return seedOf(block, step, pair, 'delta');
 }
 
-/** Both arms of a pair at the state's step (full search-space points; `toValues` clips them to the bounds). */
-export function spsaArms(state: SpsaState, delta: readonly number[]): { plus: number[]; minus: number[] } {
-  if (delta.length !== state.active.length) throw new Error(`spsaArms: ${delta.length} deltas for ${state.active.length} active`);
+/** Each active coordinate's symmetric perturbation at the state's step: min(c_k, distance from theta_j to its nearer bound). */
+export function spsaCks(state: SpsaState, space: Space): number[] {
   const { ck } = gains(state.settings, state.k);
+  return state.active.map(j => Math.max(0, Math.min(ck, space.coords[j].hi - state.theta[j], state.theta[j] - space.coords[j].lo)));
+}
+
+/** Both arms of a pair (full search-space points): theta +/- c_kj Delta_j on the active coordinates (`cks` from spsaCks). */
+export function spsaArms(state: SpsaState, delta: readonly number[], cks: readonly number[]): { plus: number[]; minus: number[] } {
+  if (delta.length !== state.active.length) throw new Error(`spsaArms: ${delta.length} deltas for ${state.active.length} active`);
+  if (cks.length !== state.active.length) throw new Error('spsaArms: cks length');
   const plus = [...state.theta];
   const minus = [...state.theta];
   state.active.forEach((j, i) => {
-    plus[j] += ck * delta[i];
-    minus[j] -= ck * delta[i];
+    plus[j] += cks[i] * delta[i];
+    minus[j] -= cks[i] * delta[i];
   });
   return { plus, minus };
 }
@@ -101,10 +110,12 @@ export interface SpsaStepOut {
   ck: number;
   /** Active coordinates the cap or the bounds held back this step. */
   held: number[];
+  /** Each active coordinate's perturbation this step (c_kj). */
+  cks: number[];
 }
 
-/** One SPSA step from the step's pairs (dropped pairs left out by the caller). */
-export function spsaStep(state: SpsaState, pairs: readonly SpsaPair[], space: Space): SpsaStepOut {
+/** One SPSA step from the step's pairs (dropped pairs left out by the caller); `cks` as recorded (default spsaCks). */
+export function spsaStep(state: SpsaState, pairs: readonly SpsaPair[], space: Space, cks = spsaCks(state, space)): SpsaStepOut {
   if (pairs.length === 0) throw new Error('spsaStep: no pairs');
   if (space.coords.length !== state.theta.length) throw new Error('spsaStep: space and theta differ in length');
   const { ak, ck } = gains(state.settings, state.k);
@@ -112,7 +123,7 @@ export function spsaStep(state: SpsaState, pairs: readonly SpsaPair[], space: Sp
   for (const p of pairs) {
     if (p.delta.length !== state.active.length) throw new Error('spsaStep: a pair has the wrong Delta length');
     const y = p.plus - p.minus;
-    p.delta.forEach((dj, i) => (g[i] += y / (2 * ck * dj)));
+    p.delta.forEach((dj, i) => (g[i] += cks[i] > 0 ? y / (2 * cks[i] * dj) : 0));
   }
   for (let i = 0; i < g.length; i++) g[i] /= pairs.length;
   const want = [...state.theta];
@@ -123,5 +134,5 @@ export function spsaStep(state: SpsaState, pairs: readonly SpsaPair[], space: Sp
   });
   const theta = clip(space, want);
   const held = state.active.filter((j, i) => Math.abs(theta[j] - (state.theta[j] + ak * g[i])) > 1e-12);
-  return { state: { ...state, k: state.k + 1, theta }, gradient: g, ak, ck, held };
+  return { state: { ...state, k: state.k + 1, theta }, gradient: g, ak, ck, held, cks: [...cks] };
 }

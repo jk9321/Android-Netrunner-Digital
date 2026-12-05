@@ -10,7 +10,7 @@ import { keepRead, checkRead, type CheckRead, type KeepRead } from './keep';
 import { opponentFor } from './opponent';
 import { seedOf, signVector } from './rng';
 import { pilotRead, screenRead, SWING, signSeed, symmetricSwings, type PilotRead, type ScreenRead } from './screen';
-import { deltaSeed, spsaStep, type SpsaState } from './spsa';
+import { deltaSeed, spsaCks, spsaStep, type SpsaState } from './spsa';
 import { pairOutcome, STEP_FILE_VERSION, type PairRecord, type Perturb, type StepFile, type StepKind, type StepSettings } from './stepfile';
 
 export interface PlanInput {
@@ -58,6 +58,7 @@ export function planStep(input: PlanInput): StepFile {
   const settings: StepSettings = { ...input.settings };
   if ((kind === 'pilot' || kind === 'screen') && settings.swing === undefined) settings.swing = SWING;
   if (kind === 'pilot' || kind === 'screen') settings.swings = symmetricSwings(space, input.theta, settings.swing);
+  if (kind === 'spsa') settings.spsaCk = spsaCks({ ...input.settings.spsa!, theta: input.theta }, space);
   if (kind === 'pilot') settings.vectors = input.vectors;
   return {
     version: STEP_FILE_VERSION,
@@ -145,6 +146,7 @@ export function summariseStep(file: StepFile): StepSummary {
         st,
         read.map(r => ({ delta: signVector(seedOfPair(r.pair), st.active.length), plus: r.plus, minus: r.minus })),
         space,
+        file.settings.spsaCk ?? spsaCks(st, space),
       );
       out.spsa = { next: step.state, gradient: step.gradient, ak: step.ak, ck: step.ck, held: step.held.map(j => names[j]) };
       break;

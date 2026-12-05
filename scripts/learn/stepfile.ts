@@ -16,7 +16,7 @@ import { buildSpace, parseEntries, toValues, type Entry, type Values } from './e
 import { opponentTable, type OpponentPick } from './opponent';
 import { signVector } from './rng';
 import { screenArms } from './screen';
-import { spsaArms, type SpsaState } from './spsa';
+import { spsaArms, spsaCks, type SpsaState } from './spsa';
 
 export const STEP_FILE_VERSION = 1;
 
@@ -57,6 +57,8 @@ export interface StepSettings {
   fdr?: number;
   /** spsa: the state at the step's start (its theta equals the file's theta). */
   spsa?: SpsaState;
+  /** spsa: each active coordinate's symmetric perturbation c_kj = min(c_k, distance to its nearer bound). */
+  spsaCk?: number[];
   /** check: stop rule. */
   stopBelow?: number;
   seMult?: number;
@@ -143,7 +145,8 @@ export function pairPoints(file: StepFile, pair: PairRecord): { plus: number[]; 
     case 'spsa': {
       if (pair.perturb.kind !== 'delta') throw new Error('pairPoints: expected a Delta seed');
       const st = file.settings.spsa!;
-      return spsaArms({ ...st, theta: file.theta.search }, signVector(pair.perturb.seed, st.active.length));
+      const state = { ...st, theta: file.theta.search };
+      return spsaArms(state, signVector(pair.perturb.seed, st.active.length), file.settings.spsaCk ?? spsaCks(state, buildSpace(file.tuned.entries)));
     }
     case 'check':
     case 'keep':
