@@ -277,6 +277,11 @@ export interface CardAI {
    * over-advances it: corpAI overAdvance; counted scoring leaves it to the Corp at its requirement: winNow.ts,
    * countedScore.ts). */
   dividends?: number;
+  /** Card whose yes/no "use" prompt opens its own next question that names no card (Gaslight: "trash this asset" then
+   * "search R&D for an operation"): prompts.ts followChain follows it like a Dividends agenda's, so "use" is judged
+   * after that answer (its seen arrival priced by the chain's owner) on the same footing as "no". F210 keeps the general
+   * yes/no case. */
+  chainUse?: true;
   /** Card that pays its owner credits when its turn begins (a rezzed Corp card, an installed Runner card): the credits,
    * and whether they are taken from the credits hosted on it (a campaign, Smartware Distributor: no more than it holds).
    * Counted scoring reads it as the Corp's next-turn income (countedScore.ts knownIncome) and as the Runner's turn-start
