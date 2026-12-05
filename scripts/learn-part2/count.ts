@@ -68,6 +68,19 @@ async function main() {
       const run = view.activeRun!;
       const at = t.stakeServer(run);
       const importance = t.serverImportance(view, at ? view.corp.servers[at] : undefined);
+      // TRACE=<src>:<step>: leoUse read first, then the forms, then leoUse again (order and cache dependence), with the parts
+      let trace: any;
+      if (process.env.TRACE === `${cur.src}:${cur.step}`) {
+        const leoA = stoppers.find(a => codeOf(t, view, a) === '35035');
+        const parts = () => ({ evaluate: t.evaluate(view, 'corp'), runLoss: t.runLoss(view), stake: at, root: (at ? view.corp.servers[at].root : []).map((c: any) => [t.core.cardDef(c).title, c.isRezzed, c.advancementCounters]) });
+        trace = { leoFirst: leoA ? t.leoUse(view, leoA).gain : null, partsFirst: parts(), L0: letIn(t, view, 'L0'), partsAgain: parts(), leoAgain: leoA ? t.leoUse(view, leoA).gain : null };
+        if (leoA) {
+          const after = afterBoard(t, view, leoA)!;
+          trace.after = { value: afterValue(t, after, 'L0'), runnerClicks: after.runner.clicks, activePlayer: after.activePlayer, run: !!after.activeRun, trashed: t.core.cardDef(t.core.findCardAnywhere(view, (leoA as any).cardInstanceId) ?? { cardCode: '' })?.title };
+          trace.leoAfter = t.leoUse(view, leoA);
+          trace.leoAfter = { gain: trace.leoAfter.gain, afterValue: trace.leoAfter.after ? t.evaluate(trace.leoAfter.after, 'corp') : null };
+        }
+      }
       const lets: Record<string, number> = {};
       const formMs: Record<string, number> = {};
       for (const f of FORMS) {
@@ -147,6 +160,7 @@ async function main() {
         todayStop: isStopperAction(t, view, today) ? name(t, view, today) : null,
         pre: pre ? (t.core.cardDef(t.core.findCardAnywhere(view, pre) ?? { cardCode: '' })?.title ?? pre) : null,
         lets: Object.fromEntries(FORMS.map(f => [f, r2(lets[f])])),
+        ...(trace ? { trace } : {}),
         ms: { today: pt(ms), afterBoards: pt(afterMs), gate: pt(gateMs), ...Object.fromEntries(FORMS.map(f => [f, pt(formMs[f])])), compareL2: pt(formMs.L2 + afterMs + gateMs) },
       });
     } catch (e) {

@@ -82,6 +82,14 @@ async function main() {
         const run = s.activeRun!;
         const at = t.stakeServer(run);
         const lets = Object.fromEntries(FORMS.map(f => [f, letIn(t, s, f)]));
+        const importance = t.serverImportance(s, at ? s.corp.servers[at] : undefined);
+        const archivesAgenda = [...s.corp.archives.faceDown, ...s.corp.archives.faceUp].some((c: any) => t.core.cardDef(c).type_code === 'agenda');
+        // Today's own gate for a gated card (rev 2's hybrid: counter and removeTag keep it)
+        const gate = (f: any): boolean | null => {
+          if (f?.cost.kind === 'counter') return importance >= 6 && (f.effect.kind === 'endRun' || (f.effect.kind === 'protectedTitles' ? !!t.perfectRecallTarget(s) : !archivesAgenda && run.server !== 'archives'));
+          if (f?.cost.kind === 'removeTag') return importance >= 7 && f.effect.kind === 'endRun';
+          return null;
+        };
         return legalStoppers(t, s).map(a => {
           const code = codeOf(t, s, a)!;
           const after = afterBoard(t, s, a)!;
@@ -89,7 +97,7 @@ async function main() {
           const clicksLeft = after.runner.clicks > 0;
           const hold = clicksLeft ? !!t.serverHold({ ...after, activeRun: null }, at, { when: 'restOfTurn' }).holds : null;
           const other = otherUseLeft(t, after, at);
-          return { card: STOPPERS[code], cost: t.CARDS[code]?.stopper?.cost.kind, gain, clicksLeft, hold, other, lets: Object.fromEntries(FORMS.map(f => [f, r2(lets[f])])) };
+          return { card: STOPPERS[code], cost: t.CARDS[code]?.stopper?.cost.kind, importance, gate: gate(t.CARDS[code]?.stopper), gain, clicksLeft, hold, other, lets: Object.fromEntries(FORMS.map(f => [f, r2(lets[f])])) };
         });
       }),
     );
@@ -99,9 +107,16 @@ async function main() {
       if (u.clicksLeft && u.hold === false && !u.other) g = 0;
       if (g > 1e-9 && (!best || g > best.g + 1e-9 || (Math.abs(g - best.g) <= 1e-9 && u.card === 'LEO'))) best = { card: u.card, g };
     }
-    console.log(`\n${name}: Runner clicks ${s.runner.clicks}; today ${today}; compare (L2, S3, k ${K}) ${best ? `${best.card} (+${best.g.toFixed(2)})` : 'keep'}`);
+    // Rev 2's hybrid: LEO and Event Horizon by the price, the rest by today's gate; the highest L2 gain among those that fire
+    let hy: { card: string; g: number } | null = null;
+    for (const u of rows) {
+      const g = Number(u.gain.L2) - (u.cost === 'trashSelf' ? K : 0);
+      const fires = u.gate === null ? !(u.clicksLeft && u.hold === false && !u.other) && g > 1e-9 : u.gate;
+      if (fires && (!hy || g > hy.g + 1e-9 || (Math.abs(g - hy.g) <= 1e-9 && u.card === 'LEO'))) hy = { card: u.card, g };
+    }
+    console.log(`\n${name}: Runner clicks ${s.runner.clicks}; importance ${rows[0]?.importance}; today ${today}; compare (L2, S3, k ${K}) ${best ? `${best.card} (+${best.g.toFixed(2)})` : 'keep'}; hybrid ${hy ? `${hy.card} (${hy.g.toFixed(2)})` : 'keep'}`);
     console.log(`  letIn ${JSON.stringify(rows[0]?.lets)}`);
-    for (const u of rows) console.log(`  ${u.card} (${u.cost}): gains ${JSON.stringify(u.gain)}; clicks left ${u.clicksLeft}, hold ${u.hold}, other use left ${u.other}`);
+    for (const u of rows) console.log(`  ${u.card} (${u.cost}${u.gate === null ? ', priced' : `, today's gate ${u.gate ? 'fires' : 'holds'}`}): gains ${JSON.stringify(u.gain)}; clicks left ${u.clicksLeft}, hold ${u.hold}, other use left ${u.other}`);
   }
 }
 
