@@ -15,6 +15,7 @@ import { frameKeys, modelling, P, plan, pricing } from './pricing';
 import { K } from './params';
 import { handByCard, ownHandValue, withKnownCards } from './handValues';
 import { SHRED_STEP } from '../core/engine/runEnd';
+import { ABILITY_ORDER_STEP } from '../core/engine/triggers';
 import { promptCardFaces, viewShownBeforePrompts } from '../core/view';
 import { knownToCorpInRd } from '../core/engine/rdKnowledge';
 import { memo } from './valueModel';
@@ -317,6 +318,9 @@ const ANSWER_CAP = 200;
  * Corp's trash-first ice answers (rules 8.5.6b), which the engine does not list.
  */
 export function promptAnswers(state: GameState, side: SideCode): GameAction[] {
+  // X-05: the order question has one answer to price, option 0 (abilityOrderAnswer)
+  const order = abilityOrderAnswer(state);
+  if (order) return [order];
   const legal = getLegalActions(state, side).filter(a => a.type === 'RESOLVE_PROMPT').slice(0, ANSWER_CAP);
   return [...legal, ...iceTrashAnswers(state)];
 }
@@ -414,7 +418,22 @@ function legalOrUnknown(state: GameState, action: GameAction, where: string): bo
   }
 }
 
+/**
+ * X-05 (red team S7): the order of abilities that triggered together (rules 9.2.8d) is answered with option 0, the
+ * engine's order, never scored or walked: the AI plays as it did before the question (tests/abilityOrderGames.test.ts).
+ * Read first by answerAt, promptAnswers (so settledStand, runAnswer, the scored fallback and runner/prompt.ts price only
+ * option 0), the Runner's decision (runner/core.ts) and the in-run walk's answers (runner/inRun.ts rest). The one
+ * exception: winNow and scoreNow search every legal answer, both orders included, for a win or score this turn.
+ */
+export function abilityOrderAnswer(state: GameState): GameAction | undefined {
+  const p = activePrompt(state);
+  if (p?.kind !== 'effect_choice' || p.source.step !== ABILITY_ORDER_STEP) return undefined;
+  return { type: 'RESOLVE_PROMPT', player: p.side, promptId: p.id, choice: { kind: 'effect_choice', optionId: p.options[0].id } };
+}
+
 function answerAt(state: GameState, side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): GameAction {
+  const order = abilityOrderAnswer(state);
+  if (order) return order;
   // The run under way first (follow-up 3): when it separates the answers, it decides, ahead of the per-card blocks; a tie
   // goes to today's answer (a block's or the fallback's)
   const run = side === 'corp' ? runAnswer(state, memory, at) : null;

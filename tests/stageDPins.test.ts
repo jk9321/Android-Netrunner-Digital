@@ -89,7 +89,7 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
   // Item 5 (2026-11-18, counted, not built): rule 2 and HQ-first put Descent on HQ only with the look-ahead off (HQ is
   // still open then, need 3 of 10); with the look-ahead on the Corp draws. item5-placement/design-note.md section 8
   it('#53 #191 guard: Descent is not installed on remote-1 (R&D since centralIce; D4 decides R&D or HQ)', { timeout: T }, () => {
-    const { s, recorded } = at(53, 191);
+    const { s, recorded } = at(53, 195); // move 191 before X-05's order questions (four earlier in report 53)
     const id = (recorded as Install).cardInstanceId!;
     expect(cardDef(findCardAnywhere(s, id)!).title).toBe('Descent');
     const a = decide(s) as Install;
@@ -120,7 +120,7 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
   // where it goes, not as a card leaving HQ for nothing (#49: Project Ingatan, #50: Scatter Field)
   for (const [n, m, source] of [
     [49, 219, 'Humanoid Resources'],
-    [50, 252, 'Top-Down Solutions'],
+    [50, 253, 'Top-Down Solutions'], // move 252 before X-05's order question at 49
   ] as const) {
     it(`D3 #${n} #${m}: the ${source} install prompt is not declined`, { timeout: T }, () => {
       const { s } = at(n, m);

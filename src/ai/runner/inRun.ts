@@ -1,5 +1,5 @@
 import { GameAction, GameState, activePrompt, getLegalActions } from '../../core';
-import { runEventOptions, simulate, walkStepTerms } from '../prompts';
+import { abilityOrderAnswer, runEventOptions, simulate, walkStepTerms } from '../prompts';
 import { runRestWorth, type RunOptions, type RunnerMemory } from '../runs';
 import { CARDS } from '../cards';
 import { runLine } from './runLine';
@@ -173,7 +173,8 @@ function rest(state: GameState, memory: RunnerMemory | undefined, depth: number,
   // bound (DEPTH, MAX_ANSWERS), with no prompt to follow or no answer simulated, the run goes on unasked: `past`, counted
   const prompt = activePrompt(state);
   if (!prompt || depth >= DEPTH) return deep(past());
-  const answers = getLegalActions(state, prompt.side).filter(x => x.type === 'RESOLVE_PROMPT');
+  const order = abilityOrderAnswer(state);
+  const answers = order ? [order] : getLegalActions(state, prompt.side).filter(x => x.type === 'RESOLVE_PROMPT');
   if (!answers.length || answers.length > MAX_ANSWERS) return deep(past());
   let best: number | undefined;
   for (const x of answers) {

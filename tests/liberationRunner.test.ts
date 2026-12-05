@@ -856,7 +856,8 @@ describe('Rebellion Without Rehearsal: Criminal', () => {
   });
 
   // Rules 1.16.1: "If a player cannot pay the full cost ... they cannot use the effect associated with that cost."
-  // Two Cupellations ask on the same HQ breach; with 1 credit only the first can be paid (deep fuzz seed 1000022624)
+  // Two Cupellations on the same HQ breach; with 1 credit only the first can be paid (deep fuzz seed 1000022624). X-05
+  // (rules 9.2.8d): the second asks only after the first has resolved, and with 0 credits it has nothing to ask
   it('Two Cupellations on one breach with 1 credit: only the first is paid, never below 0 credits', () => {
     let s = newGame();
     emptyHQ(s);
@@ -867,9 +868,10 @@ describe('Rebellion Without Rehearsal: Criminal', () => {
     startRunnerTurn(s);
     s.runner.credits = 1;
     s = cont(run(s, 'hq'));
-    s = choose(s, 'yes');
+    expect(s.pendingPrompts).toHaveLength(1);
     s = choose(s, 'yes');
     expect(s.runner.credits).toBe(0);
+    expect(s.pendingPrompts.some(p => 'source' in p && p.source.cardCode === L.cupellation)).toBe(false);
     expect([inHeap(s, cu1), inHeap(s, cu2)].filter(Boolean)).toHaveLength(1);
   });
 

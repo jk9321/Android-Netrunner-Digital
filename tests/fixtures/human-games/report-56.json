@@ -2642,6 +2642,15 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "corp",
+      "promptId": "prompt-9",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-1"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
       "promptId": "prompt-8",
       "choice": {
         "kind": "effect_cards",
@@ -2653,7 +2662,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "corp",
-      "promptId": "prompt-9",
+      "promptId": "prompt-10",
       "choice": {
         "kind": "effect_choice",
         "optionId": "yes"
@@ -2774,7 +2783,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-10",
+      "promptId": "prompt-11",
       "choice": {
         "kind": "effect_cards",
         "cardInstanceIds": [
@@ -2813,7 +2822,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "corp",
-      "promptId": "prompt-11",
+      "promptId": "prompt-12",
       "choice": {
         "kind": "effect_cards",
         "cardInstanceIds": []
@@ -2840,7 +2849,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-12",
+      "promptId": "prompt-13",
       "choice": {
         "kind": "effect_cards",
         "cardInstanceIds": [
@@ -2861,7 +2870,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-13",
+      "promptId": "prompt-14",
       "choice": {
         "kind": "effect_choice",
         "optionId": "hq"
@@ -2878,7 +2887,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-14",
+      "promptId": "prompt-15",
       "choice": {
         "kind": "access_trash",
         "trash": false
@@ -2926,7 +2935,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-15",
+      "promptId": "prompt-16",
       "choice": {
         "kind": "effect_cards",
         "cardInstanceIds": [
@@ -2942,7 +2951,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-16",
+      "promptId": "prompt-17",
       "choice": {
         "kind": "effect_choice",
         "optionId": "rd"
@@ -2990,7 +2999,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-17",
+      "promptId": "prompt-18",
       "choice": {
         "kind": "access_trash",
         "trash": true
@@ -2999,7 +3008,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-18",
+      "promptId": "prompt-19",
       "choice": {
         "kind": "effect_choice",
         "optionId": "remote-1"
@@ -3049,7 +3058,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-19",
+      "promptId": "prompt-20",
       "choice": {
         "kind": "effect_choice",
         "optionId": "pay"
@@ -3058,7 +3067,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-20",
+      "promptId": "prompt-21",
       "choice": {
         "kind": "access_order",
         "optionId": "root:inst-38"
@@ -3067,7 +3076,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-21",
+      "promptId": "prompt-22",
       "choice": {
         "kind": "access_trash",
         "trash": true
@@ -3104,7 +3113,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-22",
+      "promptId": "prompt-23",
       "choice": {
         "kind": "effect_cards",
         "cardInstanceIds": [
@@ -3144,7 +3153,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-23",
+      "promptId": "prompt-24",
       "choice": {
         "kind": "effect_choice",
         "optionId": "hq"
@@ -3199,7 +3208,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-24",
+      "promptId": "prompt-25",
       "choice": {
         "kind": "effect_choice",
         "optionId": "hq"
@@ -3208,7 +3217,7 @@
     {
       "type": "RESOLVE_PROMPT",
       "player": "runner",
-      "promptId": "prompt-25",
+      "promptId": "prompt-26",
       "choice": {
         "kind": "access_trash",
         "trash": false

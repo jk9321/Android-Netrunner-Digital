@@ -14,7 +14,7 @@ import { beginCorpTurn, finishDiscard, resumeTurn } from './turn';
 import { initiationWindow, chooseBreachCandidate, continueAccess, finishAccess, gripToBottomOfStack, resolveStealCost, STEAL_COST_STEP, succeedRun, trashAccessedCard } from './run';
 import { availableCredits, optionPayable, spendCredits } from '../cardEffects';
 import { resumeEncounter, resumeOnEncounter } from '../ice';
-import { fireTrigger, resumeTriggers } from '../triggers';
+import { ABILITY_ORDER_STEP, answerAbilityOrder, fireTrigger, resumeTriggers } from '../triggers';
 import { finishResourceTrash, RESOURCE_TRASH_STEP } from './basic';
 import { answerMemoryLimit, MEMORY_LIMIT_STEP } from '../checkpoint';
 
@@ -171,6 +171,11 @@ function runScriptAnswer(
   if (source.step === NOTHING_QUALIFIES_STEP) return;
   // Trashing programs over the memory limit (rules 3.9.3c, 10.3.1e) is the game's, not a card's
   if (source.step === MEMORY_LIMIT_STEP && answer.kind === 'effect_choice') return answerMemoryLimit(state, answer.optionId);
+  // The order of abilities that triggered together (rules 9.2.8d) is the game's, not a card's
+  if (source.step === ABILITY_ORDER_STEP && answer.kind === 'effect_choice') {
+    const d = source.data as { ids: string[]; withdraw: string[]; logAt: number; logged: number };
+    return answerAbilityOrder(state, d.ids, d.withdraw, { at: d.logAt, n: d.logged }, answer.optionId);
+  }
   const card = findCardAnywhere(state, source.instanceId);
   const script = getCardScript(source.cardCode);
   if (!card || !script?.onPromptAnswer) illegal('The effect waiting on this prompt is gone');

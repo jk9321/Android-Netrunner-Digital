@@ -4,6 +4,7 @@ import type { RunnerMemory } from '../runs';
 import { inDecision } from '../handValues';
 import { runAction } from './run';
 import { type LineHolder, holdRunLine, walkPromptStep, walkRunAction } from './inRun';
+import { abilityOrderAnswer } from '../prompts';
 
 /**
  * The Runner's order of questions, one function for every caller, as
@@ -75,7 +76,7 @@ function decide(state: GameState, ctx: RunnerContext): GameAction {
   ctx.remember(state);
   // Reader 3: a prompt in a run, the walk's step for it (runner/inRun.ts), else the prompt's answer (prompts.ts,
   // which prices each answer's board by the walk there)
-  if (activePrompt(state)) return walkPromptStep(state, ctx.memory, ctx.walkLine) ?? ctx.prompt(state);
+  if (activePrompt(state)) return abilityOrderAnswer(state) ?? walkPromptStep(state, ctx.memory, ctx.walkLine) ?? ctx.prompt(state);
   const legal = getLegalActions(state, 'runner');
   // Reader 2: the walk's next step (runner/inRun.ts), else, where the walk refuses or has no step, today's
   // in-run path (runner/run.ts runAction: both Runners' fallback, tracker F142)

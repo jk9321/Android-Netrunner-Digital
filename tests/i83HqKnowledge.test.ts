@@ -188,7 +188,9 @@ describe('I83 the per-code readers (Corp coordinator pin 1: certainHandCards on 
   it('certainHandCards is beta\'s on every human-game board, both hands, but for the nine HQ boards where the hand grew back', () => {
     // tests/fixtures/i83/certain-hand-base.json: beta 9be4230's certainHandCards at the same boards
     // (scripts/runner-rework/i83/hand-base.ts). With the cut gone, an entry the cut took comes back into the newest
-    // entries when HQ grows again: nine boards, all HQ, each a superset (more sure cards, still sure: Hall per code)
+    // entries when HQ grows again: nine boards, all HQ, each a superset (more sure cards, still sure: Hall per code).
+    // X-05: keys moved with their boards in the rewritten replays (an order question adds a move, report-45 lost one the
+    // closed window no longer asks; scripts/x05/rewrite-move-fixtures.ts)
     const base: Record<string, string> = JSON.parse(readFileSync('tests/fixtures/i83/certain-hand-base.json', 'utf8'));
     const grew = new Set(['report-17.json@180:corp', 'report-17.json@202:corp', 'report-17.json@210:corp', 'report-17.json@215:corp', 'report-18.json@323:corp', 'report-48.json@58:corp', 'report-48.json@76:corp', 'report-48.json@80:corp', 'report-48.json@92:corp']);
     let n = 0;

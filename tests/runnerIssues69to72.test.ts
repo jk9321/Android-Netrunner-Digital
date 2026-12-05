@@ -221,7 +221,7 @@ describe('issue #72: a run into a known Karunā, the first damage taken, then a 
 
 // ------------------------------------------------------------------------------------------------ #79
 // T8 (move 137, the start of the Runner's turn): HQ is behind a rezzed Lamplighter (rezzed T1 by Send a Message), the
-// Runner is untagged with 5 credits, Echelon in the grip. Saved game: tests/fixtures/runner-issues/issue-79.json (from
+// Runner is untagged with 5 credits once MuslihaT's question is answered, Echelon in the grip. Saved game: tests/fixtures/runner-issues/issue-79.json (from
 // issue #79's first comment, seed 666556471, main a6f2585; replays move for move with 0 errors, see its endLogNote).
 // The Runner installs Echelon, runs HQ and pays 1 credit for each of Lamplighter's two subroutines. Once "Give the
 // Runner 1 tag unless they pay 3 credits" is broken, no tag can be given before "End the run if the Runner is tagged"
@@ -248,7 +248,10 @@ describe('issue #79: an untagged Runner breaks both Lamplighter subroutines', ()
   it('#79 setup: at T8 HQ is behind a rezzed Lamplighter, the Runner is untagged with 5 credits, and the recorded turn installs Echelon and breaks both', () => {
     const { state, move } = boardBefore(79, I79_AT);
     expect([state.turnNumber, state.activePlayer, state.runner.clicks, state.runner.tags]).toEqual([8, 'runner', 4, 0]);
-    expect(state.runner.credits).toBe(5);
+    // X-05 (rules 9.2.8d): Smartware Distributor's and Open Market's credits wait behind MuslihaT's question (the
+    // identity first), so the board holds 3 and the Runner has 5 once it is answered
+    expect(state.runner.credits).toBe(3);
+    expect(boardBefore(79, I79_AT + 1).state.runner.credits).toBe(5);
     expect(titles(state.corp.servers.hq.ice)).toEqual([['Lamplighter', true]]);
     expect(state.runner.rig.programs.map(c => cardDef(c).title)).toEqual(['Mayfly', 'Buzzsaw']);
     const r = saved(79);
