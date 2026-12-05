@@ -15,6 +15,10 @@ name: AI learn
 #     -f 'inputs[settings]=scripts/learn/settings/round-1-runner.json' -f 'inputs[chain]=yes'
 run-name: AI learn ${{ inputs.block }} step ${{ inputs.step }} ${{ inputs.kind }} · learn, over 60 minutes${{ inputs.label && format(' · {0}', inputs.label) || '' }}
 on:
+  # TEMPORARY (registers the workflow so it can be dispatched before it is on main): removed in the next commit
+  push:
+    branches: [learn-harness]
+    paths: [.github/workflows/ai-learn.yml]
   workflow_dispatch:
     inputs:
       block:
@@ -48,6 +52,7 @@ permissions:
 jobs:
   # The slot gate, as in ai-batch.yml (.github/scripts/batch-slot.cjs counts this workflow's runs as heavy)
   slot:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 345
     permissions:
