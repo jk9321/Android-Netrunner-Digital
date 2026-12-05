@@ -57,6 +57,14 @@ export interface StepSettings {
   fdr?: number;
   /** spsa: the state at the step's start (its theta equals the file's theta). */
   spsa?: SpsaState;
+  /**
+   * The tuned side's published table follows each arm's played table (the other side models the arm's own numbers): true
+   * for check and keep (R-D H3, 2026-12-05: a gain against a stale model of the tuned side would not survive the next block
+   * or ship), absent or false for pilot, screen and SPSA (the block's fixed published table).
+   */
+  publishArms?: boolean;
+  /** A step re-planned onto a new SHA before any game was played: the SHA it was first planned on. */
+  rebasedFrom?: string;
   /** spsa: each active coordinate's arm centre m_j = clip(theta_j, lo + c_k, hi - c_k) and perturbation c_kj (spsa.ts). */
   spsaMid?: number[];
   spsaCk?: number[];
@@ -156,17 +164,39 @@ export function pairPoints(file: StepFile, pair: PairRecord): { plus: number[]; 
   }
 }
 
-/** Both arms' tables of the tuned side and the opponent's played table for pair `i`, from the file alone. */
-export function rebuildPair(file: StepFile, i: number): { plus: Values; minus: Values; opponent: Values } {
+/** Whether a step's arms publish their own tuned table (settings.publishArms; check and keep files planned before it existed: yes). */
+export const publishesArms = (file: StepFile): boolean => file.settings.publishArms ?? (file.kind === 'check' || file.kind === 'keep');
+
+/**
+ * Pair `i`'s tables from the file alone: both arms' tuned tables, the opponent's played table, and the tuned side's
+ * published table in each arm (the block's published table, or with publishArms the arm's own played table).
+ */
+export function rebuildPair(file: StepFile, i: number): { plus: Values; minus: Values; opponent: Values; published: { plus: Values; minus: Values } } {
   const pair = file.pairs[i];
   if (!pair) throw new Error(`rebuildPair: no pair ${i}`);
   const space = buildSpace(file.tuned.entries);
   const pts = pairPoints(file, pair);
+  const plus = toValues(space, pts.plus, pair.dither, file.tuned.published);
+  const minus = toValues(space, pts.minus, pair.dither, file.tuned.published);
+  const own = publishesArms(file);
   return {
-    plus: toValues(space, pts.plus, pair.dither, file.tuned.published),
-    minus: toValues(space, pts.minus, pair.dither, file.tuned.published),
+    plus,
+    minus,
     opponent: opponentTable(buildSpace(file.opponent.entries), file.opponent.published, pair.opponent),
+    published: { plus: own ? plus : file.tuned.published, minus: own ? minus : file.tuned.published },
   };
+}
+
+/**
+ * A planned step moved onto a new SHA (the same block, step and kind) while none of its games has been played: the code
+ * changed under a waiting step (e.g. a fix the step must play with). A step with a played part throws: its pairs would mix
+ * two versions of the code. Check and keep take publishArms as today's code plans them.
+ */
+export function rebaseStep(file: StepFile, sha: string): StepFile {
+  if ((file.parts ?? []).length) throw new Error(`step ${file.step} already has played parts at ${file.sha}: it cannot move to ${sha}`);
+  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('rebaseStep: a full SHA');
+  const settings = file.kind === 'check' || file.kind === 'keep' ? { ...file.settings, publishArms: true } : file.settings;
+  return { ...file, sha, settings: { ...settings, rebasedFrom: file.settings.rebasedFrom ?? file.sha } };
 }
 
 /**

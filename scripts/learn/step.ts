@@ -58,6 +58,7 @@ export function planStep(input: PlanInput): StepFile {
   const settings: StepSettings = { ...input.settings };
   if ((kind === 'pilot' || kind === 'screen') && settings.swing === undefined) settings.swing = SWING;
   if (kind === 'pilot' || kind === 'screen') settings.swings = symmetricSwings(space, input.theta, settings.swing);
+  if (kind === 'check' || kind === 'keep') settings.publishArms = true;
   if (kind === 'spsa') {
     const p = spsaPerturb({ ...input.settings.spsa!, theta: input.theta }, space);
     settings.spsaMid = p.mids;

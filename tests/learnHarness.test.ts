@@ -10,7 +10,7 @@ import { learnJobs, mergeRecords, nextPart, partWidth, type LearnRecord } from '
 import { learnEntries, wholeTable } from '../scripts/learn/registry';
 import { summariseStep, type StepSummary } from '../scripts/learn/step';
 import { gainFor } from '../scripts/learn/spsa';
-import { rebuildPair, type StepFile } from '../scripts/learn/stepfile';
+import { publishesArms, rebaseStep, rebuildPair, type StepFile } from '../scripts/learn/stepfile';
 
 const SHA = 'b'.repeat(40);
 const settingsFile = (name: string) => parseSettings(JSON.parse(readFileSync(`scripts/learn/settings/${name}.json`, 'utf8')));
@@ -103,6 +103,42 @@ describe('learn jobs', () => {
       if (p % 2 === 0) expect(plus.tables.active.corp).toEqual(f.opponent.published);
       else expect(plus.tables.active.corp).not.toEqual(f.opponent.published);
     }
+  });
+  it('check and keep: each arm publishes its own tuned table (the opponent models the arm\u2019s numbers); screen and SPSA keep the block\u2019s', () => {
+    const s = { ...dry, dry: false, stopAfterStep: undefined, screen: { ...dry.screen, dryTopN: undefined } } as LearnSettings;
+    const screen = planFirst(s, 'b', 1, 'screen', SHA);
+    const names = buildSpace(screen.tuned.entries).coords.map(c => c.name);
+    const n1 = planNext(s, playAll(screen), { ...summariseStep(playAll(screen)), screen: { ...summariseStep(playAll(screen)).screen!, passed: [names[0], names[2]] } });
+    if (!('plan' in n1)) throw new Error('expected a plan');
+    const spsa = n1.plan;
+    expect(spsa.settings.publishArms).toBeUndefined();
+    expect(learnJobs(spsa, 0, 1, 0, 1)[0].tables.published.runner).toEqual(spsa.tuned.published);
+    // jump to a check and a keep file at a moved theta
+    const moved = [...spsa.theta.search];
+    moved[0] += 0.2;
+    for (const kind of ['check', 'keep'] as const) {
+      const f = planNext(s, { ...playAll(spsa), kind: kind === 'check' ? 'spsa' : 'check', settings: { ...spsa.settings, spsa: { ...spsa.settings.spsa!, k: s.spsa.steps - 1 } }, theta: { ...spsa.theta, search: moved }, start: { search: blockFrame(s).centre, values: spsa.tuned.published } } as StepFile, kind === 'check' ? { ...summariseStep(playAll(spsa)), spsa: { ...summariseStep(playAll(spsa)).spsa!, next: { ...spsa.settings.spsa!, k: s.spsa.steps, theta: moved } } } : { ...summariseStep(playAll(spsa)), check: { n: 8, mean: 5, se: 1, low: 3, stop: false } });
+      if (!('plan' in f)) throw new Error(JSON.stringify(f));
+      expect(f.plan.kind).toBe(kind);
+      expect(f.plan.settings.publishArms).toBe(true);
+      const jobs = [0, 1].flatMap(sh => learnJobs(f.plan, 0, 2, sh, 2));
+      for (const j of jobs) expect(j.tables.published.runner).toEqual(j.tables.active.runner);
+      const plus = jobs.find(j => j.arm === 'plus')!;
+      const minus = jobs.find(j => j.arm === 'minus' && j.pair === plus.pair)!;
+      expect(plus.tables.published.runner).not.toEqual(minus.tables.published.runner);
+      // the start arm is the block's start table (to rounding through search space)
+      for (const [id, v] of Object.entries(f.plan.tuned.published)) expect(minus.tables.published.runner[id]).toBeCloseTo(v, 9);
+      expect(plus.tables.published.corp).toEqual(f.plan.opponent.published);
+    }
+  });
+  it('a waiting step moves onto a new SHA (check and keep publish their arms); a played one cannot', () => {
+    const k = planFirst(dry, 'x', 1, 'screen', SHA);
+    const keepOld = { ...k, kind: 'keep', settings: { floor: -1 }, start: k.theta, pairs: k.pairs.map(p => ({ ...p, perturb: { kind: 'none' } })) } as StepFile;
+    expect(publishesArms(keepOld)).toBe(true);
+    const moved = rebaseStep(keepOld, 'e'.repeat(40));
+    expect(moved).toMatchObject({ sha: 'e'.repeat(40), settings: { publishArms: true, rebasedFrom: SHA } });
+    expect(rebaseStep(k, 'e'.repeat(40)).settings.publishArms).toBeUndefined();
+    expect(() => rebaseStep(mergeRecords(k, 0, 1, [{ pair: 0, arm: 'plus', winner: 'runner' }, { pair: 0, arm: 'minus', winner: 'corp' }]), 'e'.repeat(40))).toThrow(/played parts/);
   });
   it('merge: results by the tuned side, capped and crashed games, duplicates and strays throw', () => {
     const recs: LearnRecord[] = [

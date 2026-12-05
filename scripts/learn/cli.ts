@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { parseSettings, planFirst, planNext, summaryText } from './chain';
 import { mergeRecords, nextPart, partWidth, type LearnRecord } from './jobs';
 import { summariseStep } from './step';
-import { readStepFile, writeStepFile, type StepKind } from './stepfile';
+import { readStepFile, rebaseStep, writeStepFile, type StepKind } from './stepfile';
 
 const out = (pairs: Record<string, string | number>) => {
   const text = Object.entries(pairs).map(([k, v]) => `${k}=${String(v).replace(/\n/g, ' ')}`).join('\n') + '\n';
@@ -31,7 +31,13 @@ switch (cmd) {
     const [settings, block, step, kind, sha, file] = args;
     if (existsSync(file)) {
       const f = readStepFile(file);
-      if (f.block !== block || f.step !== Number(step) || f.kind !== kind || f.sha !== sha) throw new Error(`${file} is ${f.block} step ${f.step} ${f.kind} at ${f.sha}, not the run's inputs`);
+      if (f.block !== block || f.step !== Number(step) || f.kind !== kind) throw new Error(`${file} is ${f.block} step ${f.step} ${f.kind}, not the run's inputs`);
+      if (f.sha !== sha) {
+        // a waiting step dispatched on a new SHA by hand: moved onto it if no game was played (rebaseStep throws otherwise)
+        writeStepFile(file, rebaseStep(f, sha));
+        out({ planned: 0, rebased: f.sha });
+        break;
+      }
       out({ planned: 0 });
       break;
     }

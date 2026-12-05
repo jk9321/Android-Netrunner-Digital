@@ -42,7 +42,7 @@ export function learnJobs(file: StepFile, from: number, to: number, shard: numbe
       runner: rec.deal.runner,
       tables: {
         active: { [side]: t[arm], [opp]: t.opponent } as Record<Side, Values>,
-        published: { [side]: file.tuned.published, [opp]: file.opponent.published } as Record<Side, Values>,
+        published: { [side]: t.published[arm], [opp]: file.opponent.published } as Record<Side, Values>,
       },
     });
   }
