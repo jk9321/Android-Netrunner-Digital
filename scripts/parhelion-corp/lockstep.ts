@@ -23,12 +23,12 @@
 import { execSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { GameAction, GameState } from '../../../src/core';
-import { ALL_DECKS } from '../../nsg-sample-decks';
-import { NRDB_TEST_DECKS } from '../../nrdb-test-decks';
-import { IDENTITY_TEST_DECKS } from '../../../src/data/testDecks/identityDecks';
-import { loadTree, type Tree } from '../facts-trees';
-import { dealsOf, readArgs } from '../../untangle/trees';
+import type { GameAction, GameState } from '../../src/core';
+import { ALL_DECKS } from '../nsg-sample-decks';
+import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
+import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
+import { loadTree, type Tree } from '../runner-rework/facts-trees';
+import { dealsOf, readArgs } from '../untangle/trees';
 
 readArgs();
 const BASE = process.env.BASE ?? '';
