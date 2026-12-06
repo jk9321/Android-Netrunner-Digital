@@ -1,5 +1,6 @@
-import { CardInstance, GameState } from '../core';
+import { CardInstance, GameState, SideCode } from '../core';
 import { counters } from '../core/engine/cardEffects';
+import { turnStartClicks } from '../core/engine/actions/turn';
 import { CARDS, clickMoneyOf, turnIncomeOf } from './cards';
 
 /**
@@ -10,7 +11,7 @@ import { CARDS, clickMoneyOf, turnIncomeOf } from './cards';
 
 /**
  * Where a turn's walk starts (F1). The Runner's next turn (`rest` false): its turn begins (5.7.1: the
- * turn-start money and counters), every click (maxClicks), its credits now. The rest of the turn under way once its run
+ * turn-start money and counters), every click (nextTurnClicks), its credits now. The rest of the turn under way once its run
  * is over (`rest` true): the clicks it has left, the credits it is left with (`credits`), nothing of the turn's start
  * again; a once-per-turn click ability already used this turn is counted again (toward a richer Runner).
  */
@@ -19,7 +20,23 @@ export interface TurnFrom {
   clicks: number;
   credits: number;
 }
-export const nextTurn = (s: GameState): TurnFrom => ({ rest: false, clicks: Math.max(0, s.runner.maxClicks), credits: s.runner.credits });
+export const nextTurn = (s: GameState): TurnFrom => ({ rest: false, clicks: nextTurnClicks(s, 'runner'), credits: s.runner.credits });
+
+/**
+ * F204: the clicks a side has at its next turn start, the one owner (rules 1.11.2, 5.6.1a, 5.7.1a). From the engine's
+ * formula (turnStartClicks: allotted, Basilar's +1, and the next turn's bonus, Hypoxia's -1 or Caveat Emptor's +1),
+ * never a copy. The Runner's turn handed over but not yet begun (the 5.7.1b window before 5.7.1d, `runner_turn_start`):
+ * the engine has already added the bonus into its clicks, so they are read as they stand (corp/hold.ts turnStartOf
+ * treats that window as the turn not begun).
+ */
+export function nextTurnClicks(s: GameState, side: SideCode): number {
+  if (side === 'runner' && s.activePlayer === 'runner' && s.turnStep?.kind === 'runner_turn_start') return Math.max(0, s.runner.clicks);
+  const { allotted, bonus } = turnStartClicks(s, side);
+  return Math.max(0, allotted + bonus);
+}
+
+/** F204: a side's clicks on each of its turns, the one-turn bonus left out (turnStartClicks' `allotted`): for a reader over several turns. */
+export const allottedClicks = (s: GameState, side: SideCode): number => Math.max(0, turnStartClicks(s, side).allotted);
 
 export const hosted = (c: CardInstance) => counters(c, 'credit');
 
@@ -34,7 +51,7 @@ export const counterCredits = (c: CardInstance): number => {
 };
 
 /**
- * What k earning clicks make on the Runner's next turn, for k = 0 .. maxClicks (runnerMoney is k = maxClicks - 1): each
+ * What k earning clicks make on the Runner's next turn, for k = 0 .. its clicks (runnerMoney is k = clicks - 1): each
  * installed card's turn-start payment (no more than it holds), then the best set of its paying click abilities within
  * the k clicks (one use each), the other clicks 1 credit each (5.2.7a). The hold walk splits the turn's clicks between
  * earning and the rest and reads this for both. From the rest of a turn (`from.rest`): k = 0 .. its clicks left,
@@ -89,8 +106,8 @@ export function knownIncome(state: GameState): number {
   return n;
 }
 
-/** The clicks the Corp has on its next turn (5.2.6; bonus clicks given for it). */
-export const nextClicks = (state: GameState) => state.corp.maxClicks + (state.corp.bonusClicksNextTurn ?? 0);
+/** The clicks the Corp has on its next turn (5.2.6; bonus clicks given for it): nextTurnClicks, the one owner. */
+export const nextClicks = (state: GameState) => nextTurnClicks(state, 'corp');
 
 /**
  * A two-turn line's money on its next turn: what the Corp ends this turn on, less the rez spend that holds the server

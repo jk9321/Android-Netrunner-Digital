@@ -105,7 +105,7 @@ export const restOfTurn = (s: GameState, credits = s.runner.credits): TurnFrom =
  * other clicks 1 credit each (5.2.7a).
  */
 export function runnerMoney(s: GameState): number {
-  return runnerEarnings(s)[Math.max(0, s.runner.maxClicks - 1)];
+  return runnerEarnings(s)[Math.max(0, nextTurn(s).clicks - 1)];
 }
 
 /** Does the server hold, and by how much (see the file comment)? */

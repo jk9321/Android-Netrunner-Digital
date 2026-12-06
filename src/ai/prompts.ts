@@ -836,6 +836,9 @@ export function untaianPick(state: GameState, candidateIds: string[]): string[] 
  * `stop`: why the chain ended (for the set-aside count): 'other' a prompt of another source or side waits (a cut),
  * 'none' no prompt, 'depth' the limit, 'one' one step (past the budget), 'end' the next prompt names no answered card.
  */
+/** A card whose yes/no "use" followChain follows into its own next question (Dividends agendas; CardAI.chainUse: Gaslight). */
+const followsUse = (code: string): boolean => dividendsOf(code) > 0 || !!CARDS[code]?.chainUse;
+
 function followChain(
   prompt: Prompt,
   before: GameState,
@@ -852,7 +855,7 @@ function followChain(
   const out = (board: GameState, stop: 'other' | 'none' | 'depth' | 'one' | 'end') => ({ board, seen, named, stop });
   if (at.work.oneStep) return out(after, 'one');
   const identity = 'source' in prompt && getCardDefinition(prompt.source.cardCode).type_code === 'identity';
-  const dividends = 'source' in prompt && dividendsOf(prompt.source.cardCode) > 0;
+  const uses = 'source' in prompt && followsUse(prompt.source.cardCode);
   if (!('source' in prompt)) return out(after, 'end');
   let state = after;
   let last = action;
@@ -862,9 +865,10 @@ function followChain(
     if (next.side !== side || !('source' in next) || next.source.instanceId !== prompt.source.instanceId) return out(state, 'other');
     if (!identity) {
       const id = next.source.data?.cardId;
-      // A Dividends agenda's "use" names no card but opens its own target question: followed, so "use" is judged after
-      // that answer, on the same footing as "no" (the turn passed). The general yes/no case is tracker F210
-      if (!dividends && (typeof id !== 'string' || !answerNames(undefined, last).has(id))) return out(state, 'end');
+      // A Dividends agenda's "use" (or a chainUse card's, Gaslight's) names no card but opens its own next question:
+      // followed, so "use" is judged after that answer, on the same footing as "no" (the turn passed). The general yes/no
+      // case is tracker F210
+      if (!uses && (typeof id !== 'string' || !answerNames(undefined, last).has(id))) return out(state, 'end');
       if (chainStats.on) bump(chainStats.widened, `${prompt.source.cardCode}:${next.source.step ?? ''}:${at.depth + depth + 1}`);
       if (chainStats.on && at.depth === 0 && depth === 0 && side === 'runner' && !pricing().frozen && pricing().anchor?.root === before) chainStats.rootRunner++;
     }

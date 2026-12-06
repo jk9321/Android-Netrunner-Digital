@@ -210,7 +210,7 @@ function drawMoney(state: GameState, side: SideCode, when: DrawWhen): number {
   if (side === 'corp') return state.corp.credits;
   if (when === 'now') return state.runner.credits;
   // Once per position (valueModel memo: kept on the state, frozen once asked)
-  return memo(state, 'laterMoney', () => state.runner.credits + runnerEarnings(state, nextTurn(state))[Math.max(0, state.runner.maxClicks - 2)]);
+  return memo(state, 'laterMoney', () => state.runner.credits + runnerEarnings(state, nextTurn(state))[Math.max(0, nextTurn(state).clicks - 2)]);
 }
 
 /** Average held worth of the cards left in a side's deck (what a draw is expected to bring), each card tested against the money it is played with (drawMoney). */

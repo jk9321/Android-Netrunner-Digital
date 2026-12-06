@@ -13,6 +13,7 @@ import { archivesWantsIce, rezAllowed } from './rez';
 import { iceAdvanceValue } from './cardRules';
 import { placedCounterWorth } from '../effectValues';
 import { tally } from '../diagnostics';
+import { allottedClicks } from '../nextTurnMoney';
 
 
 /**
@@ -94,7 +95,7 @@ function turnsToScore(state: GameState, agenda: CardInstance, clicksUsed: number
   const short = Math.max(0, advancementRequirement(state, agenda) - agenda.advancementCounters);
   const now = Math.max(0, Math.min(state.corp.clicks - clicksUsed, state.corp.credits));
   if (short <= now) return 0;
-  return Math.ceil((short - now) / Math.max(1, state.corp.maxClicks));
+  return Math.ceil((short - now) / Math.max(1, allottedClicks(state, 'corp')));
 }
 
 const legalOr = (state: GameState, a: Install, otherwise: Install): Install => (isLegalAction(state, a) ? a : otherwise);
