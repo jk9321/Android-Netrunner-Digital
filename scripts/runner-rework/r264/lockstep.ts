@@ -17,7 +17,7 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { execSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { GameAction, GameState } from '../../../src/core';
 import { ALL_DECKS } from '../../nsg-sample-decks';
@@ -256,6 +256,8 @@ async function main() {
           cls.push('fired');
           walkQ.fired += tipRes.fired ?? 0;
           walkQ.jack += tipRes.jack ?? 0;
+          // DUMP=<dir>: the fired ask's board, for the off-CI accuracy probe (exact vs bounded worth, bar 3)
+          if (process.env.DUMP) writeFileSync(join(process.env.DUMP, `fired-${source.pool}-${source.seed}-${step}.json`), JSON.stringify({ side, how, fields, state: s }));
           if (fired.length < 200) fired.push({ step, T: s.turnNumber, side, k, fired: tipRes.fired, jack: tipRes.jack, moved: res.base.pick !== tipRes.pick, base: res.base.pick.slice(0, 160), tip: tipRes.pick.slice(0, 160), tipMs: Math.round(tipRes.ms), baseMs: Math.round(res.base.ms) });
         }
         for (const c of cls) classBoards[c] = (classBoards[c] ?? 0) + 1;
