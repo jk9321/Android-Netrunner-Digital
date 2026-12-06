@@ -208,6 +208,8 @@ async function main() {
       /** The Runner's planner decisions (act asks with a Runner onWork on either tree) and the capped ones; the work on each. */
       const capR = { look: 0, base: 0, tip: 0, either: 0 };
       const rw: { tip: number[]; base: number[] } = { tip: [], base: [] };
+      /** Every ask's ms (whole ms) by tree and side: the per-decision p99 and max per side (P3's restated bar). */
+      const ms: Record<'base' | 'tip', Record<Side, number[]>> = { base: { corp: [], runner: [] }, tip: { corp: [], runner: [] } };
       /** First differences by side and class (Hammer first; bar: 0 outside 'hammer'); Corp cap moves apart. */
       const firstDiff: Record<string, number> = {};
       const bumpFirst = (k: string) => (firstDiff[k] = (firstDiff[k] ?? 0) + 1);
@@ -281,6 +283,8 @@ async function main() {
         }
         for (const c of cls) classBoards[c] = (classBoards[c] ?? 0) + 1;
         if (cls.length) tagTurn = turnKey;
+        ms.base[side].push(Math.round(res.base.ms));
+        ms.tip[side].push(Math.round(res[tipName].ms));
         const D = (dec[k] ??= { n: 0, baseMs: 0, tipMs: 0, baseMax: 0, tipMax: 0 });
         D.n++;
         D.baseMs += res.base.ms;
@@ -449,6 +453,7 @@ async function main() {
         cap,
         capR,
         rw,
+        ms,
         firstDiff,
         capMoves,
         walkQ,

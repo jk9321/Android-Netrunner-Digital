@@ -139,6 +139,35 @@ for (const p of [...pools, ...Object.keys(groups)]) {
       x.tip += d.capR?.tip ?? 0;
       if (capAt !== null) x.at += (d.rw?.tip ?? []).filter(w => w >= capAt).length;
     }
+    // P3's restated bar: each side's time per decision by deck (Runner deck, then Corp deck), base and tip
+    for (const [label, key] of [['Runner deck', 'runnerDeck'], ['Corp deck', 'corpDeck']]) {
+      const t = {};
+      for (const d of ds) {
+        const x = (t[d[key] ?? '?'] ??= { deals: 0, rn: 0, rb: 0, rt: 0, cn: 0, cb: 0, ct: 0 });
+        x.deals++;
+        for (const [k, v] of Object.entries(d.dec ?? {})) {
+          const c = k.startsWith('c');
+          x[c ? 'cn' : 'rn'] += v.n;
+          x[c ? 'cb' : 'rb'] += v.baseMs;
+          x[c ? 'ct' : 'rt'] += v.tipMs;
+        }
+      }
+      lines.push(`| ${label} | deals | Runner ms/dec base | tip | change | Corp ms/dec base | tip | change |`);
+      lines.push('|---|--:|--:|--:|--:|--:|--:|--:|');
+      for (const [deck, x] of Object.entries(t).sort((a, b) => b[1].rb / (b[1].rn || 1) - a[1].rb / (a[1].rn || 1)))
+        lines.push(`| ${deck} | ${x.deals} | ${f2(x.rb / x.rn)} | ${f2(x.rt / x.rn)} | ${f2(100 * (x.rt / x.rb - 1))}% | ${f2(x.cb / x.cn)} | ${f2(x.ct / x.cn)} | ${f2(100 * (x.ct / x.cb - 1))}% |`);
+    }
+    // A game's Runner time alone (P3: none over 600 s), the five worst deals by the tip's
+    const rTime = d => Object.entries(d.dec ?? {}).filter(([k]) => !k.startsWith('c')).reduce((a, [, v]) => ({ b: a.b + v.baseMs, t: a.t + v.tipMs }), { b: 0, t: 0 });
+    const worstR = ds.map(d => ({ d, ...rTime(d) })).sort((a, b) => b.t - a.t).slice(0, 5);
+    lines.push(`worst games by Runner time (tip s / base s): ${worstR.map(x => `${x.d.pool}:${x.d.seed ?? x.d.file} ${x.d.runnerDeck} ${Math.round(x.t / 1000)}/${Math.round(x.b / 1000)}`).join('; ')}`);
+    for (const tree of ['base', 'tip'])
+      for (const side of ['runner', 'corp']) {
+        const w = ds.flatMap(d => d.ms?.[tree]?.[side] ?? []).sort((a, b) => a - b);
+        if (!w.length) continue;
+        const q = f => w[Math.min(w.length - 1, Math.ceil(f * w.length) - 1)];
+        lines.push(`per-decision ms (${tree}, ${side}, ${w.length} asks): mean ${f2(w.reduce((a, b) => a + b, 0) / w.length)}, p99 ${q(0.99)}, p99.9 ${q(0.999)}, max ${w[w.length - 1]}`);
+      }
     const tot = Object.values(byDeck).reduce((a, x) => ({ main: a.main + x.main, look: a.look + x.look, tip: a.tip + x.tip, at: a.at + x.at }), { main: 0, look: 0, tip: 0, at: 0 });
     lines.push(`Runner capped (tip) of main decisions: ${pct(tot.tip, tot.main)} (${tot.tip} of ${tot.main}; planner decisions ${tot.look})${capAt !== null ? `; at a cap of ${capAt}: ${pct(tot.at, tot.main)} (${tot.at})` : ''}`);
     lines.push(`| Runner deck | deals | main decisions | planner decisions | tip capped | of main |${capAt !== null ? ` at ${capAt} | of main |` : ''}`);

@@ -41,9 +41,12 @@ export const PLANNER = {
    * The work cap on one look-ahead decision, per side, in decisionWork's unit, a structural bound on runaways
    * (docs/ai-priced-quantities.md): the p99 over that side's look-ahead decisions counted by the meter, rounded up,
    * touching about 1% of them. The Corp's is the reply budget's `over` (Jeff's ruling; changes go through the Corp
-   * coordinator). The Runner's (R-270) stops its playouts: a line stopped is not eligible (planTurn).
+   * coordinator). The Runner's (R-270) stops its playouts: a line stopped is not eligible (planTurn). It is 8,000, not
+   * the rule's 6,000 (round 0 p99 5,663, lockstep of the whole pool): R-D's ruling, the smallest cap that keeps the
+   * capped share of Runner main decisions under the kept Runner table at most 2% of the pool (0.68%) and 10% of any one
+   * deck (Topan "They Are Huge With It" 9.01%; 11.24% at 6,000); about the round 0 p99.3 (runner-rework/r270/sizing.md).
    */
-  workCap: { corp: 85000, runner: Infinity } as Record<SideCode, number>,
+  workCap: { corp: 85000, runner: 8000 } as Record<SideCode, number>,
 };
 
 /**

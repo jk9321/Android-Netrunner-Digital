@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, executeAction, isLegalAction } from '../src/core';
 import { HeuristicCorpAI, HeuristicRunnerAI } from '../src/ai';
 import { asSide, withPricing } from '../src/ai/pricing';
@@ -177,6 +177,7 @@ describe("one decision's meter (U1w rev 1 item 1's test)", () => {
   }, 240_000);
 
   it("the Runner's planner opens the meter too (R-270): its decision reports its work, side runner, uncapped at Infinity", () => {
+    PLANNER.workCap.runner = Infinity;
     const d = newDiagnostics();
     const reports: [number, boolean, string][] = [];
     d.onWork = (w, c, side) => reports.push([w, c, side]);
@@ -333,6 +334,10 @@ function runnerDecision(nested = false) {
 }
 
 describe("the Runner's work cap (R-270: the Corp cap's shape)", () => {
+  // Each test sets its own cap; uncapped unless it does
+  beforeEach(() => {
+    PLANNER.workCap.runner = Infinity;
+  });
   it('uncapped: every candidate is played and the line is kept', () => {
     const open = runnerDecision();
     expect(open.work?.[1]).toBe(false);
