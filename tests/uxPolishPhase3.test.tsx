@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { GameState } from '../src/core';
 import { HIDDEN_CORP, createCardInstance, executeAction } from '../src/core';
 import { renderAs } from './seatHelpers';
+import { emitSignal } from '../src/core/engine/signals';
 import { installIceForTest, newGame, runIntoFirstIce } from './helpers';
 import {
   LAST_ACTED_MS,
@@ -92,7 +93,7 @@ describe('UX Polish Phase 3 — detectTableFx (prose-free, viewer-safe)', () => 
 
     // Damage + core damage + tag + bad pub + credit spend + Corp draw + score
     const next = cloneState(prev);
-    next.log.push({ id: 'dmg-1', turnNumber: 2, player: 'corp', message: 'opaque', event: 'damage' });
+    emitSignal(next, { type: 'damage', damageType: 'net', amount: 2, byCorp: true });
     next.runner.grip.splice(0, 2);
     next.runner.coreDamage = 1;
     next.runner.tags = 2;
@@ -119,7 +120,7 @@ describe('UX Polish Phase 3 — detectTableFx (prose-free, viewer-safe)', () => 
 
     // Flatline overrides numeric DMG label
     const flat = cloneState(prev);
-    flat.log.push({ id: 'dmg-flat', turnNumber: 2, player: 'corp', message: 'opaque', event: 'damage' });
+    emitSignal(flat, { type: 'damage', damageType: 'net', amount: 1, byCorp: true });
     flat.winner = 'corp';
     const flatFx = detectTableFx(prev, flat, null);
     expect(flatFx.callouts).toContainEqual({ slot: 'runner-hand', label: 'Flatline', tone: 'damage', side: 'runner' });
@@ -595,7 +596,7 @@ describe('UX Polish Phase 3B — Circuit Conduit Jack-In, Run End, Break Slash, 
     });
 
     const sRunDmg = cloneState(sRunPrev);
-    sRunDmg.log.push({ id: 'dmg-f', turnNumber: 2, player: 'corp', message: 'dmg', event: 'damage' });
+    emitSignal(sRunDmg, { type: 'damage', damageType: 'net', amount: 1, byCorp: true });
     const lost = sRunDmg.runner.grip.pop()!;
     sRunDmg.runner.heap.push(lost);
     const dmgFx = detectTableFx(sRunPrev, sRunDmg, null);
@@ -674,6 +675,7 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
       const sAccess = cloneState(sEru);
       sAccess.activeRun!.phase = 'access';
       sAccess.activeRun!.breached = true;
+      emitSignal(sAccess, { type: 'breach_replace', from: 'archives', to: 'rd' });
       const multiFx = emitTableFx(sEru, sAccess, 'runner');
       expect(multiFx.redirect).toEqual({ fromServer: 'archives', toServer: 'rd', toLabel: 'R&D' });
       expect(renderHookValue(() => useRunConduitState())).toMatchObject({
@@ -688,7 +690,7 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
       emitTableFx(s0, sEru, 'runner');
       const sOneStep = cloneState(sEru);
       sOneStep.activeRun = null;
-      sOneStep.log.push({ id: 'eru-acc-1', turnNumber: 2, player: 'runner', message: 'Runner accessed card.', event: 'access' });
+      emitSignal(sOneStep, { type: 'breach_replace', from: 'archives', to: 'rd' });
       const oneStepFx = emitTableFx(sEru, sOneStep, 'runner');
       expect(oneStepFx.redirect).toEqual({ fromServer: 'archives', toServer: 'rd', toLabel: 'R&D' });
       expect(renderHookValue(() => useRunConduitState())).toMatchObject({
@@ -700,7 +702,7 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
       vi.advanceTimersByTime(900);
       expect(renderHookValue(() => useRunConduitState())).toBeNull();
 
-      // 4. Unsuccessful Eru run (stopped at approach_server with no access) -> NO backdoor redirect
+      // 4. Unsuccessful Eru run (stopped at approach_server with no access: no breach_replace signal) -> NO backdoor redirect
       clearTableFx();
       const sStopped = cloneState(sEru);
       sStopped.activeRun = null;
@@ -767,7 +769,7 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
     sIce = runIntoFirstIce(sIce, 'hq');
     const iceId = sIce.corp.servers.hq.ice[0].instanceId;
     const sNet = cloneState(sIce);
-    sNet.log.push({ id: 'net-1', turnNumber: 2, player: 'corp', message: 'net', event: 'damage' });
+    emitSignal(sNet, { type: 'damage', damageType: 'net', amount: 1, byCorp: true });
     sNet.runner.grip.pop();
     const netFx = emitTableFx(sIce, sNet, 'corp');
     expect(netFx.damageBolt).toMatchObject({
@@ -781,7 +783,7 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
     // 4. Core damage -> violet bolt
     clearTableFx();
     const sCore = cloneState(sIce);
-    sCore.log.push({ id: 'core-1', turnNumber: 2, player: 'corp', message: 'core', event: 'damage' });
+    emitSignal(sCore, { type: 'damage', damageType: 'core', amount: 1, byCorp: true });
     sCore.runner.coreDamage += 1;
     sCore.runner.grip.pop();
     const coreFx = detectTableFx(sIce, sCore, 'corp');
@@ -1035,6 +1037,7 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     const sPurged = cloneState(s0);
     sPurged.corp.clicks = 0;
     sPurged.runner.rig.programs[0].tokens = { virus: 0 };
+    emitSignal(sPurged, { type: 'purge', removed: 3 });
     const purgeFx = emitTableFx(s0, sPurged, 'corp');
     expect(purgeFx.virusPurged).toBe(true);
     expect(renderHookValue(() => useVirusPurge())).not.toBeNull();
@@ -1046,8 +1049,8 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     expect(rigHtml).toContain('data-testid="virus-purge-sweep"');
     expect(rigHtml).toContain('fx-purge-sweep');
 
-    // 1b. Flyswatter ('35079') rezzed during a run against its server fires virusPurged even with 0 virus counters;
-    //     rezzing Flyswatter outside a run, or Runner spending their own virus counter, does not false-trigger.
+    // 1b. Flyswatter ('35079') rezzed during a run purges: the engine's purge signal fires virusPurged even with 0 virus
+    //     counters; a rez with no purge signal, or the Runner spending their own virus counter, does not false-trigger.
     clearTableFx();
     const sFly = newGame();
     sFly.turnNumber = 2;
@@ -1059,6 +1062,7 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     const sFlyRun = executeAction(sFly, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
     const sFlyRez = cloneState(sFlyRun);
     sFlyRez.corp.servers.hq.ice[0].isRezzed = true;
+    emitSignal(sFlyRez, { type: 'purge', removed: 0 });
     expect(detectTableFx(sFlyRun, sFlyRez, 'corp').virusPurged).toBe(true);
 
     const sFlyNoRunRez = cloneState(sFly);
@@ -1104,12 +1108,13 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     const oldHand = sMulled.runner.grip.splice(0);
     sMulled.runner.stack.push(...oldHand);
     sMulled.runner.grip = sMulled.runner.stack.splice(0, 5);
+    emitSignal(sMulled, { type: 'mulligan', side: 'runner' });
     const mulFx = emitTableFx(sMulPrev, sMulled, null);
     expect(mulFx.mulligan).toMatchObject({ side: 'runner' });
     expect(mulFx.mulligan?.newHandCardIds).toHaveLength(5);
     expect(renderHookValue(() => useMulliganFx())).toMatchObject({ side: 'runner' });
 
-    // Opponent hidden-hand mulligan (e.g. Corp AI mulligans when playing Runner) fires; Keep does not
+    // Opponent hidden-hand mulligan (e.g. Corp AI mulligans when playing Runner) fires from the signal alone; Keep does not
     clearTableFx();
     const sOppMulPrev = newGame();
     sOppMulPrev.turnNumber = 0;
@@ -1130,7 +1135,7 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
 
     const sOppMulled = cloneState(sOppMulPrev);
     sOppMulled.pendingPrompts = [];
-    sOppMulled.log.push({ id: 'log-mul-corp', turnNumber: 0, player: 'corp', message: 'Corp took a mulligan and drew a new hand of 5.' });
+    emitSignal(sOppMulled, { type: 'mulligan', side: 'corp' });
     expect(detectTableFx(sOppMulPrev, sOppMulled, 'corp').mulligan).toEqual({ side: 'corp', newHandCardIds: [] });
   });
 
@@ -1142,7 +1147,7 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     sIce = runIntoFirstIce(sIce, 'hq');
     const iceId = sIce.corp.servers.hq.ice[0].instanceId;
     const sIceDmg = cloneState(sIce);
-    sIceDmg.log.push({ id: 'optd-1', turnNumber: 2, player: 'corp', message: 'net', event: 'damage' });
+    emitSignal(sIceDmg, { type: 'damage', damageType: 'net', amount: 1, byCorp: true });
     sIceDmg.runner.grip.pop();
     const iceFx = detectTableFx(sIce, sIceDmg, 'corp');
     expect(iceFx.damageBolt).toMatchObject({
@@ -1163,7 +1168,7 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     sAgScore.corp.servers.remote1.root = [];
     sAgScore.corp.scoreArea.push(ag);
     sAgScore.corp.score += 2;
-    sAgScore.log.push({ id: 'optd-2', turnNumber: 2, player: 'corp', message: 'net', event: 'damage' });
+    emitSignal(sAgScore, { type: 'damage', damageType: 'net', amount: 2, byCorp: true });
     sAgScore.runner.grip.pop();
     sAgScore.runner.grip.pop();
     const scoreDmgFx = detectTableFx(s0, sAgScore, 'corp');
@@ -1184,7 +1189,7 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     const stolenAg = createCardInstance(sStealDmg, '30068');
     sStealDmg.runner.scoreArea.push(stolenAg);
     sStealDmg.runner.score += 2;
-    sStealDmg.log.push({ id: 'optd-3', turnNumber: 2, player: 'corp', message: 'net', event: 'damage' });
+    emitSignal(sStealDmg, { type: 'damage', damageType: 'net', amount: 1, byCorp: true });
     sStealDmg.runner.grip.pop();
     const stealDmgFx = detectTableFx(sAccess, sStealDmg, 'corp');
     expect(stealDmgFx.damageBolt).toMatchObject({
@@ -1199,7 +1204,7 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     const sOpDmg = cloneState(s0);
     const op = createCardInstance(sOpDmg, HEDGE_FUND);
     sOpDmg.corp.archives.faceUp.push(op);
-    sOpDmg.log.push({ id: 'optd-4', turnNumber: 2, player: 'corp', message: 'core', event: 'damage' });
+    emitSignal(sOpDmg, { type: 'damage', damageType: 'core', amount: 2, byCorp: true });
     sOpDmg.runner.coreDamage += 2;
     sOpDmg.runner.grip.pop();
     sOpDmg.runner.grip.pop();
@@ -1219,7 +1224,7 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     sScoredBase.corp.scoreArea.push(scoredKnife);
     const sKnifeFire = cloneState(sScoredBase);
     sKnifeFire.corp.scoreArea[0].tokens = { agenda: 2 };
-    sKnifeFire.log.push({ id: 'optd-5', turnNumber: 2, player: 'corp', message: 'net', event: 'damage' });
+    emitSignal(sKnifeFire, { type: 'damage', damageType: 'net', amount: 1, byCorp: true });
     sKnifeFire.runner.grip.pop();
     expect(detectTableFx(sScoredBase, sKnifeFire, 'corp').damageBolt).toMatchObject({
       mode: 'packets',
@@ -1228,12 +1233,27 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
 
     // 6. Off-board Corp Identity trigger -> packets from corp-identity (not hand-corp)
     const sIdDmg = cloneState(s0);
-    sIdDmg.log.push({ id: 'optd-6', turnNumber: 2, player: 'corp', message: 'net', event: 'damage' });
+    emitSignal(sIdDmg, { type: 'damage', damageType: 'net', amount: 1, byCorp: true });
     sIdDmg.runner.grip.pop();
     expect(detectTableFx(s0, sIdDmg, 'corp').damageBolt).toMatchObject({
       mode: 'packets',
       from: 'corp-identity',
       fallbackFrom: 'server:hq',
+    });
+
+    // 7. The engine names the source (signal sourceId): packets from that card, wherever it sits, over any guess
+    const sSrcBase = cloneState(s0);
+    const asset = createCardInstance(sSrcBase, '30037');
+    asset.isRezzed = true;
+    sSrcBase.corp.servers.remote2 = { id: 'remote2', name: 'Remote Server 2', isRemote: true, ice: [], root: [asset] };
+    const sSrcDmg = cloneState(sSrcBase);
+    emitSignal(sSrcDmg, { type: 'damage', damageType: 'net', amount: 3, byCorp: true, sourceId: asset.instanceId, sourceCode: '30037' });
+    sSrcDmg.runner.grip.splice(0, 3);
+    expect(detectTableFx(sSrcBase, sSrcDmg, 'corp').damageBolt).toMatchObject({
+      mode: 'packets',
+      from: `card:${asset.instanceId}`,
+      fallbackFrom: 'server:remote2',
+      amount: 3,
     });
   });
 

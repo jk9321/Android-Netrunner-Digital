@@ -15,7 +15,12 @@ const NICO = '30037';
 const BURNER = '34085';
 const BEATRIZ = '34028';
 
-const signalsAfter = (prev: GameState, next: GameState) => newSignals(prev, next).map(({ seq: _seq, ...rest }) => rest);
+const signalsAfter = (prev: GameState, next: GameState) =>
+  newSignals(prev, next).map(sg => {
+    const rest: Partial<SignalEntry> = { ...sg };
+    delete rest.seq;
+    return rest;
+  });
 
 describe('engine signals', () => {
   it('purge is signalled even when no virus counter was removed (Flyswatter, an empty purge animate too)', () => {

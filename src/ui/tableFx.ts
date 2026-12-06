@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { CardInstance, GameState, SideCode } from '../core';
-import { cardDef, encounteredIce, getCardDefinition, iceSubroutines, isHidden } from '../core';
+import { cardDef, encounteredIce, getCardDefinition, iceSubroutines, isHidden, newSignals } from '../core';
 import { shouldReduceMotion } from './animations';
 
 /** Anchor slots for board-matched Slim HUD Tags on SideStrip, HandRow, and ScoreBoard. */
@@ -319,38 +319,21 @@ export function detectTableFx(
   const clickPulses: SideCode[] = [];
   const collapsedRemotes: string[] = [];
   const shuffledDecks: SideCode[] = [];
-  const seenLog = new Set(prev.log.map(e => e.id));
-  const newLogs = next.log.filter(e => !seenLog.has(e.id));
-  const hadDamage = newLogs.some(e => e.event === 'damage');
+  // The engine's typed signals for discrete events (purge, mulligan, damage, breach replacement, removed from game)
+  const signals = newSignals(prev, next);
+  const damageSignals = signals.flatMap(sg => (sg.type === 'damage' ? [sg] : []));
+  const hadDamage = damageSignals.length > 0;
+  const damageDealt = damageSignals.reduce((n, sg) => n + sg.amount, 0);
   const isSetup = prev.turnNumber === 0 || next.turnNumber === 0;
 
   // 0. Turn 0 Mulligan Sweep (hand -> deck -> riffle -> 5 fresh cards)
   let mulligan: Omit<MulliganFxEvent, 'id'> | null = null;
-  if (prev.turnNumber === 0 && prev.pendingPrompts[0]?.kind === 'mulligan') {
-    const prompt = prev.pendingPrompts[0];
-    if (!next.pendingPrompts.some(p => p.id === prompt.id)) {
-      const side = prompt.side;
-      const prevHand = side === 'corp' ? prev.corp.hq : prev.runner.grip;
-      const nextHand = side === 'corp' ? next.corp.hq : next.runner.grip;
-      const visibleHand = prevHand.length > 0 && !prevHand.every(isHidden);
-      if (visibleHand) {
-        const nextHandIds = new Set(nextHand.map(c => c.instanceId));
-        if (prevHand.some(c => !nextHandIds.has(c.instanceId))) {
-          mulligan = {
-            side,
-            newHandCardIds: nextHand.slice(0, 5).map(c => c.instanceId),
-          };
-        }
-      } else if (
-        prevHand.length > 0 &&
-        newLogs.some(e => e.player === side && /\bmulligan\b/i.test(e.message))
-      ) {
-        mulligan = {
-          side,
-          newHandCardIds: [],
-        };
-      }
-    }
+  const mulliganSignal = signals.find(sg => sg.type === 'mulligan');
+  if (mulliganSignal) {
+    const side = mulliganSignal.side;
+    const nextHand = side === 'corp' ? next.corp.hq : next.runner.grip;
+    const visibleHand = nextHand.length > 0 && !nextHand.every(isHidden);
+    mulligan = { side, newHandCardIds: visibleHand ? nextHand.slice(0, 5).map(c => c.instanceId) : [] };
   }
 
   // 1. Damage, Core Damage & Flatline
@@ -376,7 +359,7 @@ export function detectTableFx(
       });
       runnerHandClaimed = true;
     } else if (gripDelta < 0 || coreDelta === 0) {
-      const amt = Math.max(1, -gripDelta);
+      const amt = Math.max(1, damageDealt);
       callouts.push({
         slot: 'runner-hand',
         label: `−${amt} DMG`,
@@ -563,33 +546,21 @@ export function detectTableFx(
   const prevRunnerCards = installedRunnerMap(prev);
   const nextRunnerCards = installedRunnerMap(next);
 
-  const FLYSWATTER_CODE = '35079';
   const lastActed: { cardId: string; side: SideCode; label: LastActedLabel }[] = [];
   let corpCreditCardSource: { cardId: string; serverId: string } | null = null;
   let runnerCreditCardSource: { cardId: string; bucket: RigBucket } | null = null;
   let corpRezzedCardSource: { cardId: string; serverId: string } | null = null;
-  let corpDerezzedCard = false;
-  let flyswatterRezzedOnRun = false;
-  let purgedVirusCount = 0;
-  let remainingVirusCount = 0;
 
   for (const [id, { card, serverId }] of nextCorpCards) {
     const before = prevCorpCards.get(id)?.card;
-    const nextVirus = card.tokens?.virus ?? 0;
-    if (nextVirus > 0) remainingVirusCount += nextVirus;
     if (!before) {
       if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Installed' });
     } else {
-      const prevVirus = before.tokens?.virus ?? 0;
-      if (prevVirus > 0 && nextVirus === 0) purgedVirusCount += 1;
       if (!before.isRezzed && card.isRezzed) {
         corpRezzedCardSource = { cardId: id, serverId };
-        if (card.cardCode === FLYSWATTER_CODE && prev.activeRun?.server === serverId) {
-          flyswatterRezzedOnRun = true;
-        }
         if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Rezzed' });
       } else if (before.isRezzed && !card.isRezzed) {
-        corpDerezzedCard = true;
+        // derezzed: no cue
       } else if (card.advancementCounters > before.advancementCounters) {
         if (!isSetup) {
           tokenHops.push({
@@ -609,32 +580,18 @@ export function detectTableFx(
 
   for (const [id, { card, bucket }] of nextRunnerCards) {
     const before = prevRunnerCards.get(id)?.card;
-    const nextVirus = card.tokens?.virus ?? 0;
-    if (nextVirus > 0) remainingVirusCount += nextVirus;
     if (!before) {
       if (opponentSide === 'runner') lastActed.push({ cardId: id, side: 'runner', label: 'Installed' });
     } else {
+      const nextVirus = card.tokens?.virus ?? 0;
       const prevVirus = before.tokens?.virus ?? 0;
-      if (prevVirus > 0 && nextVirus === 0) purgedVirusCount += 1;
       if (countersSignature(card) !== countersSignature(before)) {
         if (nextVirus === prevVirus) runnerCreditCardSource = { cardId: id, bucket };
         if (opponentSide === 'runner') lastActed.push({ cardId: id, side: 'runner', label: 'Activated' });
       }
     }
   }
-  const corpBasicPurge =
-    prev.activePlayer === 'corp' &&
-    prev.corp.clicks - next.corp.clicks >= 3 &&
-    next.corp.archives.faceUp.length === prev.corp.archives.faceUp.length &&
-    next.corp.score === prev.corp.score;
-  const virusPurged =
-    !isSetup &&
-    (flyswatterRezzedOnRun ||
-      corpBasicPurge ||
-      purgedVirusCount >= 2 ||
-      (purgedVirusCount >= 1 &&
-        remainingVirusCount === 0 &&
-        (corpRezzedCardSource !== null || corpDerezzedCard)));
+  const virusPurged = !isSetup && signals.some(sg => sg.type === 'purge');
 
   // 7. Run Lifecycle: Initiation (Circuit Conduit Jack-In), Redirect, and End (Jack-Out vs ETR)
   let runInitiated: Omit<RunInitiatedEvent, 'id'> | null = null;
@@ -649,38 +606,13 @@ export function detectTableFx(
       toServer: next.activeRun.server,
       toLabel: formatServerShort(next, next.activeRun.server),
     };
-  } else if (
-    next.activeRun &&
-    !next.activeRun.accessOnly &&
-    next.activeRun.phase === 'access' &&
-    next.activeRun.breachInstead &&
-    next.activeRun.breachInstead !== 'none' &&
-    next.activeRun.breachInstead !== next.activeRun.server &&
-    !(prev.activeRun?.phase === 'access' && prev.activeRun.breachInstead === next.activeRun.breachInstead)
-  ) {
-    // Breach-replacement backdoor (e.g. Eru Ayase-Pessoa: Archives -> R&D, Beatriz: HQ -> R&D)
-    redirect = {
-      fromServer: next.activeRun.server,
-      toServer: next.activeRun.breachInstead,
-      toLabel: formatServerShort(next, next.activeRun.breachInstead),
-    };
-  } else if (
-    prev.activeRun &&
-    !prev.activeRun.accessOnly &&
-    !next.activeRun &&
-    prev.activeRun.phase !== 'access' &&
-    !prev.activeRun.breached &&
-    prev.activeRun.breachInstead &&
-    prev.activeRun.breachInstead !== 'none' &&
-    prev.activeRun.breachInstead !== prev.activeRun.server &&
-    (newLogs.some(e => e.event === 'access') || next.runner.score > prev.runner.score)
-  ) {
-    // 1-step breach-replacement access that resolved and ended the run in a single commit
-    redirect = {
-      fromServer: prev.activeRun.server,
-      toServer: prev.activeRun.breachInstead,
-      toLabel: formatServerShort(next, prev.activeRun.breachInstead),
-    };
+  } else {
+    // Breach-replacement backdoor (Eru Ayase-Pessoa: Archives -> R&D, Beatriz: HQ -> R&D), also when the breach
+    // resolved and ended the run in the same step; breaching no server ('none': Burner) draws no arc
+    const breach = signals.find(sg => sg.type === 'breach_replace' && sg.to !== 'none' && sg.to !== sg.from);
+    if (breach?.type === 'breach_replace') {
+      redirect = { fromServer: breach.from, toServer: breach.to, toLabel: formatServerShort(next, breach.to) };
+    }
   }
 
   let runEnded: Omit<RunEndedEvent, 'id'> | null = null;
@@ -1051,11 +983,24 @@ export function detectTableFx(
       }
 
       const installedCorpSource = corpRezzedCardSource ?? corpCreditCardSource ?? corpSelfTrashedSource;
+      // The card the engine says dealt it (a signal's sourceId, when the viewer sees it), if it is on the table
+      const sourceId = damageSignals.find(sg => sg.sourceId)?.sourceId;
+      const sourceCorp = sourceId ? (nextCorpCards.get(sourceId) ?? prevCorpCards.get(sourceId)) : undefined;
+      const sourceRunner = sourceId ? (nextRunnerCards.get(sourceId) ?? prevRunnerCards.get(sourceId)) : undefined;
       let mode: DamageFxMode;
       let from: CardFlightAnchor;
       let fallbackFrom: CardFlightAnchor | undefined;
 
-      if (encounteredIceId) {
+      if (sourceId && sourceCorp) {
+        const onRunServer = inRunConduit && sourceCorp.serverId === prev.activeRun?.server;
+        mode = onRunServer ? 'backfeed' : 'packets';
+        from = `card:${sourceId}`;
+        fallbackFrom = `server:${sourceCorp.serverId}`;
+      } else if (sourceId && sourceRunner) {
+        mode = 'packets';
+        from = `card:${sourceId}`;
+        fallbackFrom = `rig-${sourceRunner.bucket}`;
+      } else if (encounteredIceId) {
         mode = 'backfeed';
         from = `card:${encounteredIceId}`;
         fallbackFrom = `server:${prev.activeRun!.server}`;
@@ -1097,7 +1042,7 @@ export function detectTableFx(
         from,
         fallbackFrom,
         to: 'hand-runner',
-        amount: Math.max(1, coreDelta > 0 ? coreDelta : -gripDelta),
+        amount: Math.max(1, damageDealt),
       };
     }
 
@@ -1245,7 +1190,8 @@ export function detectTableFx(
       }
     }
 
-    // 10g. Removed From Game (RFG) flights -> relevant side's Removed pill
+    // 10g. Removed From Game (RFG) flights -> relevant side's Removed pill (the engine's rfg signal names owner and origin)
+    const rfgSignals = new Map(signals.flatMap(sg => (sg.type === 'rfg' ? [[sg.cardId, sg] as const] : [])));
     let rfgCount = 0;
     for (const c of next.removedFromGame) {
       if (prevRfgIds.has(c.instanceId) || playedIds.has(c.instanceId)) continue;
@@ -1254,7 +1200,8 @@ export function detectTableFx(
       const runnerLoc = prevRunnerCards.get(c.instanceId);
       const fromCorpScore = prevCorpScoreIds.has(c.instanceId);
       const fromRunnerScore = prevRunnerScoreIds.has(c.instanceId);
-      const side: SideCode = isHidden(c) ? (runnerLoc || fromRunnerScore ? 'runner' : 'corp') : cardDef(c).side_code;
+      const rfg = rfgSignals.get(c.instanceId);
+      const side: SideCode = rfg?.side ?? (isHidden(c) ? (runnerLoc || fromRunnerScore ? 'runner' : 'corp') : cardDef(c).side_code);
       const from: CardFlightAnchor = corpLoc
         ? `server:${corpLoc.serverId}`
         : runnerLoc
@@ -1267,9 +1214,13 @@ export function detectTableFx(
                 ? 'pile-archives'
                 : prevHeapOnlyIds.has(c.instanceId)
                   ? 'pile-heap'
-                  : side === 'corp'
-                    ? 'hand-corp'
-                    : 'hand-runner';
+                  : rfg?.from === 'deck'
+                    ? side === 'corp'
+                      ? 'pile-rd'
+                      : 'pile-stack'
+                    : side === 'corp'
+                      ? 'hand-corp'
+                      : 'hand-runner';
       cardFlights.push({
         kind: 'return',
         side,
