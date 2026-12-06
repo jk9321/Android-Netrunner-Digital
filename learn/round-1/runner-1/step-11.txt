@@ -1,0 +1,4 @@
+Learn runner-1 step 11 (spsa) at 4679dddf07d937cad71ce9bb0f5aaa84c88cafdd, side runner
+pairs 1800, read 1800, dropped 0; capped games plus 15, minus 10, both 0; mean game 74.0 s
+spsa: a_k 1.2523, c_k 0.1027, held group:POINT_STEPS group:payoutRisk; gradient -0.111 -0.003 0.095 -0.068 0.127
+next: step 12 (spsa)
