@@ -91,7 +91,7 @@ describe('Runner AI and Manegarm Skunkworks (rules 6.9.4g, 1.16.11b)', () => {
     expect(action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId).toBe('clicks');
   });
 
-  it('with strong installs in hand at a slow run pace, pays Manegarm with the clicks (the walk; the fenced block kept them, untangle U1c)', () => {
+  it('with strong installs in hand at a slow run pace, the run ends before Manegarm under round 1 (round 0: paid with the clicks; the walk; the fenced block kept them, untangle U1c)', () => {
     // Carmen and Marjanah in grip: 2 clicks buy more than one early R&D access.
     // Checked at a slower run pace (fewer, less successful runs): at the measured pace the access wins
     const pace = PACE as unknown as Record<string, number>;
@@ -107,8 +107,12 @@ describe('Runner AI and Manegarm Skunkworks (rules 6.9.4g, 1.16.11b)', () => {
       start.corp.score = 4;
       // Untangle U1c (named, M4): the Manegarm block was the fenced path's (R-140) and goes with it; the walk prices each
       // answer's board and pays with the clicks here (W2's ruling asked; the block ended the run: a new expectation, named)
-      const action = new HeuristicRunnerAI().chooseAction(runToManegarm(start));
-      expect(action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId).toBe('clicks');
+      // Learned round 1 part 7 (pin-gate triage D #27): under the Runner's shipped round 1 table the run ends before
+      // Manegarm's toll is asked (the click/credit balance moved with the hand group: the clicks buy more than this R&D
+      // access at the slow pace), and the next action is another main-phase choice; round 0 paid the toll with the clicks
+      const at = runToManegarm(start);
+      expect(at.activeRun).toBeFalsy();
+      expect(activePrompt(at)).toBeFalsy();
     } finally {
       Object.assign(pace, saved);
     }

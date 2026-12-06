@@ -26,7 +26,10 @@ const fixture = (name: string): GameState => JSON.parse(readFileSync(new URL(`./
 const answer = (s: GameState) => createAgent('runner', 'normal').chooseAction(structuredClone(s)) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>;
 
 describe('c0 (red team S2): an access answer on a run that breaches another server reads that server', () => {
-  it('1951 T4: Eru\'s Archives run breaches R&D; the answer reads R&D, and Manegarm Skunkworks in R&D is still trashed', () => {
+  // Learned round 1 part 7 (pin-gate triage D #16): under the Runner's shipped round 1 table Manegarm in R&D is kept: a
+  // card in R&D is worth its held worth less the card drawn in its place, now under its trash cost (paying to trash an
+  // undrawn card is a weak trade). The pin is the zone read (R&D, accessFires), not the trash
+  it('1951 T4: Eru\'s Archives run breaches R&D; the answer reads R&D, and Manegarm Skunkworks in R&D is kept', () => {
     const s = fixture('trash-1951-t4-manegarm-rd-from-archives');
     expect(s.activeRun!.server).toBe('archives');
     expect(breachedServer(s.activeRun!)).toBe('rd');
@@ -38,7 +41,7 @@ describe('c0 (red team S2): an access answer on a run that breaches another serv
       accessFires.on = false;
     }
     expect(accessFires.instead).toBeGreaterThan(0);
-    expect(a.choice).toEqual({ kind: 'access_trash', trash: true });
+    expect(a.choice).toEqual({ kind: 'access_trash', trash: false });
   });
 
   it('a run that breaches the server it attacks reads that server', () => {
@@ -49,6 +52,7 @@ describe('c0 (red team S2): an access answer on a run that breaches another serv
 });
 
 const MANEGARM = '30042'; // Manegarm Skunkworks: trash 3, no tags when trashed
+const URTICA = '30045'; // Urtica Cipher: trash 2
 
 /** A Runner turn on a bare board: no rig, the given credits. */
 function bare(credits: number): GameState {
@@ -63,11 +67,15 @@ function bare(credits: number): GameState {
 const purse = (pool: number, clicks: number): BreachPurse => ({ pool, runOnly: 0, fund: 0, clicks, keptRates: [] });
 
 describe('R-225: the trash of an accessed card is priced by the owner of its zone', () => {
-  /** Manegarm Skunkworks in `zone`, with the Runner able to pay its 3. */
-  function board(zone: 'hq' | 'rd' | 'installed') {
+  /**
+   * `code` (Manegarm Skunkworks by default) in `zone`, with the Runner able to pay its trash cost. Learned round 1 part 7
+   * (pin-gate triage V #17, #18): under the Runner's shipped round 1 table Manegarm's held worth in HQ and R&D is under its
+   * 3 (the read floors at 0), so the HQ and R&D cases read Urtica Cipher (trash 2), whose worth still beats its cost there
+   */
+  function board(zone: 'hq' | 'rd' | 'installed', code = MANEGARM) {
     const s = bare(9);
-    if (zone === 'installed') return { s, card: findCardAnywhere(s, installCorpForTest(s, MANEGARM, 'remote-1', false))! };
-    const card = createCardInstance(s, MANEGARM);
+    if (zone === 'installed') return { s, card: findCardAnywhere(s, installCorpForTest(s, code, 'remote-1', false))! };
+    const card = createCardInstance(s, code);
     if (zone === 'hq') s.corp.hq.push(card);
     else s.corp.rd.unshift(card);
     return { s, card };
@@ -77,19 +85,19 @@ describe('R-225: the trash of an accessed card is priced by the owner of its zon
     expect(n).toBeGreaterThan(0); // not the floor: the worth is read
     return n;
   };
-  const priced = (s: GameState, worth: number) => inDecision(s, 'runner', () => Math.max(0, worth - creditCost(s, 3)));
+  const priced = (s: GameState, worth: number, trash = 3) => inDecision(s, 'runner', () => Math.max(0, worth - creditCost(s, trash)));
 
   it('a card in HQ: its worth held (V3 heldWorth), not its installed worth', () => {
-    const { s, card } = board('hq');
+    const { s, card } = board('hq', URTICA);
     const held = inDecision(s, 'runner', () => heldWorth(s, card, 'corp'));
     expect(held).toBeLessThan(inDecision(s, 'runner', () => corpCardValue(card, s, 'runner', true)));
-    expect(net(s, card)).toBeCloseTo(priced(s, held), 9);
+    expect(net(s, card)).toBeCloseTo(priced(s, held, 2), 9);
   });
 
   it('a card in R&D: held less the card the Corp draws in its place (V3 less V4 cardRate later)', () => {
-    const { s, card } = board('rd');
+    const { s, card } = board('rd', URTICA);
     const worth = inDecision(s, 'runner', () => Math.max(0, heldWorth(s, card, 'corp') - cardRate(s, 'corp', 'later')));
-    expect(net(s, card)).toBeCloseTo(priced(s, worth), 9);
+    expect(net(s, card)).toBeCloseTo(priced(s, worth, 2), 9);
   });
 
   it('an operation with a trash cost in HQ (rule 7.1.5a; red team M4): Corporate Hospitality at 1 credit, its held worth', () => {
@@ -121,13 +129,15 @@ describe('R-225 pins: the boards the 2a lockstep moved (all trashed on the base)
     ['trash-1171-t1-urtica-rd', 'R&D Urtica Cipher for 2 of 3 credits'],
     ['trash-1081-t1-nico-hq', 'HQ Nico Campaign for 2'],
     ['trash-1211-t2-nico-rd', 'R&D Nico Campaign for 2'],
+    // Learned round 1 part 7 (pin-gate triage D #19): trashed at round 0; kept under the Runner's shipped round 1 table (an
+    // undrawn R&D card's worth less its replacement is now under Manegarm's 3)
+    ['trash-1951-t4-manegarm-rd-from-archives', 'Manegarm Skunkworks in R&D on an Archives run (Eru): the card\'s zone, not the run\'s server'],
   ])('%s (%s) is kept', name => {
     expect(answer(fixture(name)).choice).toEqual({ kind: 'access_trash', trash: false });
   });
 
   it.each([
     ['trash-1001-t1-urtica-rd', 'R&D Urtica Cipher, worth far more than 2'],
-    ['trash-1951-t4-manegarm-rd-from-archives', 'Manegarm Skunkworks in R&D on an Archives run (Eru): the card\'s zone, not the run\'s server'],
   ])('%s (%s) is still trashed', name => {
     expect(answer(fixture(name)).choice).toEqual({ kind: 'access_trash', trash: true });
   });

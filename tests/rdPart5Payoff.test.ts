@@ -146,11 +146,16 @@ describe('R-D Part 5: a money run event\'s payoff on the success end board', () 
   // no, with clicks to click through Brân's subroutines so LEO's stop is the Corp's answer (rdCpFix E 6b). Learned round 1
   // part 2: the walk reads Brân at its iceWorth (4.75, was 1), so with more clicks than 4 the rerun makes LEO's end the
   // Corp's loss and the walk's worst case is LEO kept; the board keeps 4.
+  // Learned round 1 part 7 (pin-gate triage D #25): under the Runner's shipped round 1 table the walk predicts no Corp stop at
+  // 4 clicks and 19 credits (consistent with the Corp's own read), so the board is re-picked where the walk still predicts
+  // LEO's end and the rerun: 5 clicks, 16 credits (a scan of 2-8 clicks and 16/19/22 credits; 3 clicks at 22 also reruns)
   it('P3: a Clean Getaway run into LEO that reruns pays out no payoff; with LEO spent, the same run pays it', () => {
     const f = JSON.parse(readFileSync('tests/fixtures/rd-cp/aln815-T14-n.json', 'utf8')) as { state: GameState };
     const p = activePrompt(f.state)!;
     const s = structuredClone(simulate(f.state, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_choice', optionId: 'no' } } as GameAction)!);
-    s.runner.clicks = 4;
+    expect(s.runner.credits).toBe(19);
+    s.runner.clicks = 5;
+    s.runner.credits = 16;
     const o = runEventOptions(CLEAN_GETAWAY, s);
     const l = inDecision(s, 'runner', () => runLine(s, 'hq', o));
     expect(l.reaches).toBe(true);

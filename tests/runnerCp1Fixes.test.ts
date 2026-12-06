@@ -89,10 +89,14 @@ describe('F1, a paid answer never takes a toll as itself (AI-W2-TOLL-STEP-PAYS)'
     }
   });
 
-  it('twin: at 10 credits paying leaves 5 and Regolith (15 loaded) is worth its trash: the walk pays and so does the agent', () => {
+  // Learned round 1 part 7 (pin-gate triage D #36): under the Runner's shipped round 1 table the Runner will not spend half
+  // its money on the toll to trash Regolith at 10 credits (payoutRisk is up, so the Corp's hosted credits are discounted
+  // more: defensible at this purse, watch it in human games). The pin is the agreement: the walk takes the toll's end and
+  // so does the agent (round 0: both paid)
+  it('twin: at 10 credits paying leaves 5 and Regolith (15 loaded): the walk and the agent agree (both end under round 1)', () => {
     const s = toToll(10, 15, true);
-    expect(inDecision(s, 'runner', () => runLine(s, 'remote-9')).line).toEqual([{ kind: 'toll', ice: 'remote-9^0', answer: 'credits' }]);
-    expect(agentAnswer(s)).toBe('pay');
+    expect(inDecision(s, 'runner', () => runLine(s, 'remote-9')).line).toEqual([{ kind: 'toll', ice: 'remote-9^0', answer: 'toll' }]);
+    expect(agentAnswer(s)).toBe('end');
   });
 });
 

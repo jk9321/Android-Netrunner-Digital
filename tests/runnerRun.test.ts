@@ -141,12 +141,14 @@ describe('bar 2: each planted fault changes its input on a unit state', () => {
     const install = () => asSide('runner', () => new HeuristicRunnerAI().rankMainActions(s).find(x => isIt(x.action))!.score);
     // The term is the settings entry facedownTrojanHost (learned round 1 part 1): a table with it moved
     const was = withParams(ROUND_0_TABLE, () => P(K.facedownTrojanHost));
-    const before = install();
+    // Learned round 1 part 7 (pin-gate triage V #69): the moved table is round 0's plus 1e-9, so the base is read on round 0
+    // too (play reads the Runner's shipped round 1 table)
+    const before = withParams(ROUND_0_TABLE, install);
     const moved = makeTable({ facedownTrojanHost: was + 1e-9 });
     withParams(moved, () => {
       expect(install()).not.toBe(before);
       expect(install() - before).toBeCloseTo(1e-9, 12);
     });
-    expect(install()).toBe(before);
+    expect(withParams(ROUND_0_TABLE, install)).toBe(before);
   });
 });

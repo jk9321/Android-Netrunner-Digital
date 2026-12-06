@@ -83,7 +83,9 @@ const PRICING_DECLARATIONS: Record<string, string> = {
   'function buildKeys': "the key method's builder",
   // Learned round 1 part 1 (part1-brief.md 2.2): the tables live in the frame (`table`, `tables`); these read or set it
   'interface Tables': 'a type',
-  'const playTables': 'makes the play roles (one table for every role)',
+  'const oneTable': 'makes the roles for withParams (one table for every role)',
+  'function playTables': "makes play's roles from the shipped tables (part 7)",
+  'const PLAY': "a constant: play's roles, made once at load from params.ts PLAY_TABLES (frozen tables)",
   'const NO_TABLE': 'a constant: the training top frame\'s table, which throws when read',
   'const P': 'reads the pointer (the frame\'s table)',
   'const tablesInForce': 'reads the pointer',

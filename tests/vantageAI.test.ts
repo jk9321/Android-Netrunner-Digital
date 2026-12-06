@@ -90,9 +90,14 @@ describe('AI with Vantage Point cards', () => {
     expect(runRank(dry, 'archives', runEventOptions(V.baker, dry))).toBe(runRank(dry, 'archives'));
   });
 
+  // Learned round 1 part 7 (pin-gate triage D #76): on the bare board (no installed Runner card) the Runner lets Ansel
+  // 2.0's subroutines resolve under the shipped round 1 table (round 0 clicked through); with a breaker installed (Cleaver,
+  // which Ansel's trash subroutine can take) it still spends its 2 clicks on the two worst together, so the board is
+  // re-picked with Cleaver
   it('Ansel 2.0: spends its 2 clicks on the two worst subroutines together', () => {
     let s = newGame();
     installIceForTest(s, V.ansel2, 'hq');
+    installProgramForTest(s, '30006'); // Cleaver
     s = runIntoFirstIce(s, 'hq');
     s.runner.clicks = 3;
     expect(s.activeRun?.encounter).toBeTruthy();

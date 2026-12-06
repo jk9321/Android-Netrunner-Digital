@@ -20,12 +20,16 @@ const shown = (s: GameState, a: GameAction) => {
 const corpPick = (s: GameState) => shown(s, createAgent('corp', 'normal').chooseAction(structuredClone(s)));
 
 describe('F157 board a510-T15-k1 (U4a: answers recorded as found)', () => {
-  it('placementRules on: Superconducting Hub in a new remote; off: in remote-3', () => {
-    expect(corpPick(board())).toBe('INSTALL_CARD:Superconducting Hub:new');
+  // Learned round 1 part 7 (Corp triage D, recorded as found): with the Corp's model of the Runner reading the Runner's
+  // shipped round 1 table, the Corp installs Manegarm Skunkworks into remote-3 (4 rezzed ice) with the debt on or off; round
+  // 0's answers (Superconducting Hub in a new, unprotected remote with the Runner on 4 points and 6 credits, debt on; in
+  // remote-3, debt off) were the naked agenda, the worse answer
+  it('placementRules on: Manegarm Skunkworks in remote-3; off: the same (round 0: Superconducting Hub in a new remote / in remote-3)', () => {
+    expect(corpPick(board())).toBe('INSTALL_CARD:Manegarm Skunkworks:remote-3');
     const was = tuning.plan;
     try {
       applyPlanOff('corpDebts.placementRules');
-      expect(corpPick(board())).toBe('INSTALL_CARD:Superconducting Hub:remote-3');
+      expect(corpPick(board())).toBe('INSTALL_CARD:Manegarm Skunkworks:remote-3');
     } finally {
       tuning.plan = was;
     }

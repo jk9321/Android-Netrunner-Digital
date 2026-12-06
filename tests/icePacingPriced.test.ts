@@ -74,7 +74,7 @@ describe('game 11 (bug report #43): the Corp with money ices HQ and rezzes its i
     expect(ranked.some(r => Number.isFinite(r.score))).toBe(true);
   });
 
-  it('turn 6: the Attini in front of Fujii Asset Retrieval (2 counters) is rezzed with plan.ownIceKnown; passed without it', { timeout: 60_000 }, () => {
+  it('turn 6: the Attini in front of Fujii Asset Retrieval (2 counters) is passed under round 1, with plan.ownIceKnown or without (round 0: rezzed)', { timeout: 60_000 }, () => {
     const pick = (on: boolean) =>
       withSwitch('ownIceKnown', on, () => {
         const s = attini();
@@ -84,9 +84,13 @@ describe('game 11 (bug report #43): the Corp with money ices HQ and rezzes its i
         const rez = new HeuristicCorpAI({ }).chooseRez(s, cands);
         return rez ? cardDef(findCardAnywhere(s, (rez as { cardInstanceId: string }).cardInstanceId)!).title : 'pass';
       });
-    expect(pick(true)).toBe('Attini');
+    // Learned round 1 part 7 (Corp triage D): with its model of the Runner reading the Runner's shipped round 1 table the
+    // Corp passes the Attini (round 0 rezzed it). Played on from the board 3x each way under the shipped tables, the Runner
+    // (Unity, 12 credits) breaks Attini and steals either way (Runner 5 both); the rez only spends 6 (Corp 14 against 20):
+    // pass is the better answer. Both switch settings pass
+    expect(pick(true)).toBe('pass');
     // Untangle U7b: the outermost ice with no unrezzed ice further in is read by the walk (rezModel.ts rezReading), which
     // reads the board, not plan.ownIceKnown: the switch's rez reader is out of the walk's scope (hand-off, moved pins)
-    expect(pick(false)).toBe('Attini');
+    expect(pick(false)).toBe('pass');
   });
 });

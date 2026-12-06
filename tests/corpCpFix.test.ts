@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
-import { CardInstance, GameAction, GameState, cardDef, findCardAnywhere, getCardDefinition, getLegalActions } from '../src/core';
+import { CardInstance, GameAction, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getLegalActions } from '../src/core';
 import { CARDS } from '../src/ai/cards';
 import { rezEndBoard } from '../src/ai/rezModel';
 import { STOPPER_POLICY } from '../src/ai/corp/rez';
@@ -23,20 +23,35 @@ const hunt = (name: string): Hunt => {
   return JSON.parse(readFileSync(new URL(`./fixtures/${dir}/${name}.json`, import.meta.url), 'utf8')) as Hunt;
 };
 const title = (s: GameState, id: string) => getCardDefinition(findCardAnywhere(s, id)?.cardCode ?? '')?.title;
-type Agent = { memory?: Map<string, unknown>; chooseRez?: (s: GameState, cards: CardInstance[]) => GameAction | null };
-const agents = (f: Hunt) => {
+type Agent = { memory?: Map<string, unknown>; chooseRez?: (s: GameState, cards: CardInstance[]) => GameAction | null; chooseAction: (s: GameState) => GameAction };
+/**
+ * Learned round 1 part 7 (Corp triage V, fixture): under the Runner's shipped round 1 table the Runner answers Alarm
+ * Clock's turn-start "run HQ?" with no on the xn859 T4 boards (round 0: yes), so the HQ run and the Corp's Bumi window
+ * never come up. These pins are the Corp's answer in that window, so the Runner's yes is forced (the Corp's picks under the
+ * shipped tables are round 0's with it forced). The Runner's no is R-D's (triage D, as rdCpFix E).
+ */
+const ALARM_YES = (runner: Agent): void => {
+  const choose = runner.chooseAction.bind(runner);
+  runner.chooseAction = st => {
+    const p = activePrompt(st);
+    if (p && p.side === 'runner' && p.kind === 'effect_choice' && p.message.includes('Alarm Clock')) return { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_choice', optionId: 'yes' } } as GameAction;
+    return choose(st);
+  };
+};
+const agents = (f: Hunt, alarmYes = false) => {
   const corp = createAgent('corp', 'normal') as unknown as Agent;
   const runner = createAgent('runner', 'normal') as unknown as Agent;
   for (const [k, v] of f.memory ?? []) runner.memory?.set(k, v);
   for (const [k, v] of f.cmemory ?? []) corp.memory?.set(k, v);
+  if (alarmYes) ALARM_YES(runner);
   return { corp, runner };
 };
 
 /** The first run of the board's turn, played on: the Corp's pick at each approach-ice rez window (by ice title), its LEO uses, and the end. */
-function firstRun(f: Hunt, mod?: (s: GameState) => void) {
+function firstRun(f: Hunt, mod?: (s: GameState) => void, alarmYes = false) {
   const s = structuredClone(f.state);
   mod?.(s);
-  const { corp, runner } = agents(f);
+  const { corp, runner } = agents(f, alarmYes);
   const picks: Record<string, 'rez' | 'pass'> = {};
   let window: GameState | undefined;
   const orig = corp.chooseRez!.bind(corp);
@@ -65,7 +80,7 @@ describe('F195: LEO on the rez model\'s end board, final only where the server h
   // Played on with the rez forced (red team C1, force.ts REZ='Bumi 1.0'): Alarm Clock bypasses Bumi, LEO trashes it, and
   // the Runner reruns the opened HQ with its 2 clicks left and steals Send a Message: the rez loses Bumi for nothing
   it('xn859 T4 (HQ: Bumi alone, Runner 2 clicks after the bypass): the Corp passes Bumi', { timeout: T }, () => {
-    expect(firstRun(hunt('xn859-T4-hq-alarm')).picks['Bumi 1.0']).toBe('pass');
+    expect(firstRun(hunt('xn859-T4-hq-alarm'), undefined, true).picks['Bumi 1.0']).toBe('pass');
   });
   // The same play-on (red team C1): the rez is saved only by the Runner's order; against a correct Runner it loses Bumi
   it('xn859 T6 (HQ: Bumi alone): the Corp passes Bumi', { timeout: T }, () => {
@@ -81,7 +96,7 @@ describe('F195: LEO on the rez model\'s end board, final only where the server h
   });
   // The T4 twin with no click left after the bypass (rev 1 C1's MOD): LEO's end is final, so the rez is made
   it('xn859 T4 twin, Runner on 2 clicks (0 after the bypass): the Corp rezzes Bumi', { timeout: T }, () => {
-    const r = firstRun(hunt('xn859-T4-hq-alarm'), s => void (s.runner.clicks = 2));
+    const r = firstRun(hunt('xn859-T4-hq-alarm'), s => void (s.runner.clicks = 2), true);
     expect(r.picks['Bumi 1.0']).toBe('rez');
   });
   // Rev 1 play pin: on the forced-rez T4 board LEO is legal at the approach to HQ, and is not used (the Runner reruns)
@@ -89,7 +104,8 @@ describe('F195: LEO on the rez model\'s end board, final only where the server h
     const f = hunt('xn859-T4-hq-alarm');
     const r = firstRun(f, s => {
       for (const ice of s.corp.servers.hq.ice) if (getCardDefinition(ice.cardCode)?.title === 'Bumi 1.0') ice.isRezzed = true;
-    });
+    }, true);
+    expect(r.state.runsThisTurn?.length ?? 0, 'the forced run is made').toBeGreaterThan(0);
     expect(r.leo).toBe(0);
   });
 
@@ -97,7 +113,7 @@ describe('F195: LEO on the rez model\'s end board, final only where the server h
   // use is legal wherever a rezzed bioroid is in the root or protecting the server: here Mercia (35045, a bioroid upgrade)
   // rezzed in HQ's root, as on the pass branch (no ice rezzed on the line)
   it('C3: LEO\'s use is legal on the end board with a rezzed bioroid in the root', { timeout: 120_000 }, () => {
-    const at = firstRun(hunt('xn859-T4-hq-alarm')).window!;
+    const at = firstRun(hunt('xn859-T4-hq-alarm'), undefined, true).window!;
     expect(at.activeRun?.server).toBe('hq');
     const s = structuredClone(at);
     s.corp.servers.hq.root = [{ ...s.corp.servers.hq.ice[0], instanceId: 'pin-mercia', cardCode: '35045', isRezzed: true, faceUp: true } as CardInstance];

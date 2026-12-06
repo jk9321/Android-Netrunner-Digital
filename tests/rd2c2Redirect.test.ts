@@ -135,7 +135,9 @@ describe('R-D 2c-2: the redirect is the walk\'s node', () => {
     const view = runnerDecisionView(s);
     const a = asSide('runner', () => inDecision(view, 'runner', () => runLine(view, 'archives', inRunOptions(view, undefined))));
     expect(a.line).toEqual([{ kind: 'redirect', server: 'rd' }]);
-    expect(a.worth).toBeCloseTo(2.63, 2);
+    // Learned round 1 part 7 (pin-gate triage V #15): still R&D; the line's worth under the Runner's shipped round 1 table is
+    // 1.32 (2.63 at round 0)
+    expect(a.worth).toBeCloseTo(1.32, 2);
     const pick = createAgent('runner', 'normal').chooseAction(structuredClone(s));
     expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'rd' } });
   });

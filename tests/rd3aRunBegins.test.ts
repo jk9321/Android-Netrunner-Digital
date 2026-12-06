@@ -222,9 +222,11 @@ describe('R-171: an answer that begins a run is priced with that run', () => {
 
   // S3: the yes and no boards differ only by the run under way; with the board's terms read with no run under way, the
   // difference is the walk's rest of the run, to rounding (1771 T2 had read -0.97 of lifeGrip noise and no run at all)
+  // Learned round 1 part 7 (pin-gate triage D #20): under the Runner's shipped round 1 table the walk does not offer the run
+  // behind one rezzed Palisade that Alarm Clock bypasses (its rest is 0, yes not offered: clicks and access are now worth
+  // less than draws), so the identity is read on HQ open, where the run is still taken; that board's answer is pinned below
   it("Alarm Clock's ask: yes - no is the walk's rest of the run begun", () => {
     const s = alarmAsk(b => {
-      installIceForTest(b, PALISADE, 'hq', true);
       b.corp.hq = [createCardInstance(b, AGENDA)];
     });
     const yes = resolve(s, c => c.includes('"yes"'));
@@ -233,6 +235,15 @@ describe('R-171: an answer that begins a run is priced with that run', () => {
     expect(rest).toBeGreaterThan(0);
     expect(Math.abs(y - n - rest)).toBeLessThan(1e-9);
     expect(answerOf(s)).toBe('yes');
+  });
+
+  it("Alarm Clock's ask: HQ behind one rezzed Palisade (bypassed), no breaker: no under the shipped round 1 table (yes at round 0)", () => {
+    const s = alarmAsk(b => {
+      installIceForTest(b, PALISADE, 'hq', true);
+      b.corp.hq = [createCardInstance(b, AGENDA)];
+    });
+    expect(asRunner(s, () => runRest(resolve(s, c => c.includes('"yes"')), undefined))).toBe(0);
+    expect(answerOf(s)).toBe('no');
   });
 
   it("Alarm Clock's ask: HQ behind two rezzed Palisades, no breaker (the bypass passes one): no", () => {

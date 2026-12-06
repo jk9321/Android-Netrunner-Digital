@@ -235,7 +235,9 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // left at the access steals nothing (R-154, rules 1.16.10b)
   // R-D 2b (R-209, 10.3.1c) re-recorded 19, each on a board whose Runner's unseen pool holds a code whose steal wins: the
   // winning steal at the game's worth (stealWinWorth), not the point clock's steps past 7
-  it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e)", () => {
+  // Learned round 1 part 7 (pin-gate triage V #70): the golden values re-recorded under the Runner's shipped round 1 table
+  // (82 of 127 move; recorded at beta e1efe7e on round 0)
+  it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e, re-recorded at part 7)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);
     for (const [f, row] of Object.entries(golden)) {
@@ -309,21 +311,27 @@ describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-
     return st && st.kind === 'break' ? { broken: st.broken, botulus: st.botulus, clicks: st.clicks, plan: st.plan?.key.split('|')[1] } : null;
   };
 
-  it("Bumi 1.0 on HQ (deal 1951): at the encounter's start the line clicks sub 0 and pays Hantu for sub 1; after the click it still pays Hantu", () => {
+  // Learned round 1 part 7 (pin-gate triage D #71): under the Runner's shipped round 1 table the line at the encounter's
+  // start pays Hantu for both subroutines (plan 2, no click; round 0 clicked sub 0); asked again after the click it still
+  // pays Hantu for sub 1: the re-ask keeps its way past
+  it("Bumi 1.0 on HQ (deal 1951): at the encounter's start the line pays Hantu for both (round 0: clicks sub 0); after the click it still pays Hantu", () => {
     const b = boards('reask-1951-bumi.json');
     expect(b['0'].runner.clicks).toBe(1);
     expect(b['1'].runner.clicks).toBe(0);
-    expect(first(b['0'], 'hq')).toEqual({ broken: [0, 1], botulus: 0, clicks: 1, plan: '1' });
+    expect(first(b['0'], 'hq')).toEqual({ broken: [0, 1], botulus: 0, clicks: 0, plan: '2' });
     expect(first(b['1'], 'hq')).toEqual({ broken: [1], botulus: 0, clicks: 0, plan: '1' });
   });
 
-  it("Brân 1.0 on the remote (deal 1141): at the encounter's start Rising Tide breaks all three; after its three boosts it still does (no Botulus counter)", () => {
+  it("Brân 1.0 on the remote (deal 1141): at the encounter's start nothing is broken under round 1 (round 0: Rising Tide breaks all three); after its three boosts all three (no Botulus counter)", () => {
     const b = boards('reask-1141-bran.json');
     // R-D 2e: the Corp is LEO Construction, its end unused (trash Brân 1.0: end the run); the walk would read the run as
     // ended at the server and break nothing. Spent here (its turn flag), so the pin keeps reading the re-ask class
     for (const k of ['0', '3']) b[k].turnFlags = { ...b[k].turnFlags, [abilityUsedKey(b[k].corp.identity.instanceId, 0)]: 1 };
     expect(b['3'].runner.credits).toBe(b['0'].runner.credits - 3);
-    expect(first(b['0'], 'remote-5')).toEqual({ broken: [0, 1, 2], botulus: 0, clicks: 0, plan: '3' });
+    // Learned round 1 part 7 (pin-gate triage D #72): under the Runner's shipped round 1 table the line at the encounter's
+    // start breaks nothing (the three boosts not yet paid: Brân lets the run end); after the boosts are paid it breaks all
+    // three (the boosts are sunk: consistent)
+    expect(first(b['0'], 'remote-5')).toEqual({ broken: [], botulus: 0, clicks: 0 });
     expect(first(b['3'], 'remote-5')).toEqual({ broken: [0, 1, 2], botulus: 0, clicks: 0, plan: '3' });
   });
 

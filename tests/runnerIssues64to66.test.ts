@@ -139,13 +139,14 @@ describe('issue #64: run priced as tanking Semak-samun damage, then ended at the
 
   // Twin: the same T4 board with 3 extra cards in grip (6 cards, so taking 3 net damage leaves 3 cards
   // instead of an empty grip): the Runner runs remote-2, takes the 3 net damage and gets in.
-  it('#64 twin: with a 6-card grip the Runner runs remote-2, tanks Semak-samun and gets in', { timeout: 15_000 }, () => {
+  // Learned round 1 part 7 (pin-gate triage D #59): under the Runner's shipped round 1 table the Runner no longer tanks 3 net
+  // damage into remote-2's unadvanced facedown card (round 0 took it and found an asset it did not trash); it plays Sure
+  // Gamble, installs, draws and runs R&D. No remote-2 run, so none is ended by Semak-samun
+  it('#64 twin: with a 6-card grip the Runner does not run remote-2 under round 1 (round 0: ran, tanked Semak-samun, got in)', { timeout: 15_000 }, () => {
     const runs = semakRuns(s => {
       s.runner.grip.push(...s.runner.stack.splice(0, 3));
     });
-    expect(runs.length).toBeGreaterThan(0);
-    expect(runs.some(r => r.successful)).toBe(true);
-    expect(runs.some(r => r.endedBySemak)).toBe(false);
+    expect(runs).toEqual([]);
   });
 });
 
@@ -310,7 +311,9 @@ describe('issue #66a: a run priced past two rezzed Brân 1.0s by more clicks tha
       s.corp.servers[REMOTE_3].ice[3].isRezzed = false;
     });
     expect(runs.filter(r => r.breaks > 0 && r.ended === 'jackedOut')).toEqual([]);
-    expect(runs.map(r => r.breaks)).toEqual([3]);
+    // Learned round 1 part 7 (pin-gate triage D #60): the run is made and breaks 2 of Brân's subroutines under the shipped
+    // round 1 table (3 at round 0): it lets the install fire and keeps a click
+    expect(runs.map(r => r.breaks)).toEqual([2]);
   });
 });
 

@@ -23,6 +23,7 @@ import { gatherRun } from '../src/ai/runner/walkView';
 import { endParts, outsidePrice, type EndBoard } from '../src/ai/runner/walkWorth';
 import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
+import { modelling } from '../src/ai/pricing';
 import '../src/ai';
 
 const ANSEL = '30038';
@@ -160,8 +161,10 @@ describe('R-253 item 3: Audrey v2\'s counters and discards at the walk\'s prices
     expect(s.activeRun).toBeFalsy();
     for (const side of ['runner', 'corp'] as const) {
       const value = planOf(s, ice, AUDREY, side).plan.value;
-      const counter = inDecision(s, side, () => counterWorth(s, s.runner.rig.programs[0], 'virus'));
-      const [withFlag, without] = inDecision(s, side, () => [damageWorth(s, 1, true), damageWorth(s, 1, false)]);
+      // Learned round 1 part 7 (Corp triage V): a break plan's spends are the Runner's, priced in modelling('runner') (part 1
+      // R1), so the parts are read there too: the Corp's frame reads the Runner's published table, as the plan does
+      const counter = inDecision(s, side, () => modelling('runner', () => counterWorth(s, s.runner.rig.programs[0], 'virus')));
+      const [withFlag, without] = inDecision(s, side, () => modelling('runner', () => [damageWorth(s, 1, true), damageWorth(s, 1, false)]));
       expect(withFlag).toBe(without);
       expect(value).toBeCloseTo(counter + without, 9);
       expect(value).toBeGreaterThan(5);
