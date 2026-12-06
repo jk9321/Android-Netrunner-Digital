@@ -258,6 +258,13 @@ export interface WalkBoard {
    */
   swapFirst?: { ice: string[]; sub: SubFacts };
   /**
+   * R-261b: as the Runner approaches `server` (6.9.4g), the Corp turns a facedown Archives ice faceup and resolves 1 of
+   * its subroutines (Nanisivik Grid): the run ends with chance `p`, else `net` net damage with chance `net.p`. Each
+   * reader's own view (the Runner's walkView: the public facedown count and its unseen pool; never from walkBoard, the
+   * shared gather). Read through Reading.odds (absent: certain at p 1, else not). Absent: none.
+   */
+  archivesSub?: { server: string; p: number; net?: { p: number; n: number } };
+  /**
    * R-261a: the rig's cards that break after a first break this encounter (RunFacts.breaksAfterFirst: Poison Vial, "Hosted
    * power counter: Break up to 2 subroutines. Use this ability only if you have already broken a subroutine during this
    * encounter"), by rig index, `per` subroutines a power counter, in rig order (the order the walk spends them). Absent: none.
@@ -523,6 +530,8 @@ export interface Reading<V, S extends WalkState = WalkState> {
    * read, the trashed card already gone from the grip (the subroutine's damage before it; R-142, the bounced cards).
    */
   chance(p: number | undefined, yes: () => V, no: () => V, ws: S): V;
+  /** R-261b: `yes` with chance `p`, else `no` (WalkBoard.archivesSub). Absent: `yes` only at p 1 (a reader that knows). */
+  odds?(p: number, yes: () => V, no: () => V): V;
   /** The end board's records (BoardMark); the Corp's reading keeps none. Needed with leavesOut or noStealEnds off. */
   mark?(ws: S, m: BoardMark): S;
   /** Row 5: the clicks always in the memo keys (else only where the run reads them). */
@@ -875,8 +884,18 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private serverTolls(ws: S, j: number, k: number): V {
     const t = this.targets[j];
     const list = ws.dest === undefined ? t.approach : t.redirect?.to.find(d => d.server === ws.dest)?.approach;
-    if (!list || k >= list.length) return this.stops(ws, j, 'trigger', w => this.breach(w, j));
+    if (!list || k >= list.length) return this.archivesSub(ws, j, w => this.stops(w, j, 'trigger', x => this.breach(x, j)));
     return this.meets(ws, list[k], w => this.serverTolls(w, j, k + 1), { key: '', j }, `${ws.dest ?? t.server}^${k}`);
+  }
+
+  /** R-261b: Nanisivik Grid's subroutine from a facedown Archives ice as the run approaches its server (WalkBoard.archivesSub). */
+  private archivesSub(ws: S, j: number, then: (w: S) => V): V {
+    const a = this.board.archivesSub;
+    if (!a || (ws.dest ?? this.targets[j].server) !== a.server) return then(ws);
+    const odds = (p: number, yes: () => V, no: () => V): V => (this.r.odds ? this.r.odds(p, yes, no) : p >= 1 ? yes() : no());
+    const net = a.net;
+    const rest = () => (net ? odds(net.p, () => then(this.damaged(ws, net.n, 'net')), () => then(ws)) : then(ws));
+    return odds(a.p, () => this.ended(ws, j, then), rest);
   }
 
   /**

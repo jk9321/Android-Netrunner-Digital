@@ -18,12 +18,13 @@
  * fills, so runner/ imports nothing of corp/); nothing else here is cached on the board (tests/runnerWalkHidden.test.ts
  * checks the Corp's answers on a board the Runner's question was asked on).
  */
-import { CardInstance, GameState, RunFlag, activePrompt, cardDef, runFlagOf } from '../../core';
+import { CardInstance, GameState, RunFlag, activePrompt, cardDef, getCardScript, runFlagOf } from '../../core';
+import { onePool, poolIce } from '../hiddenPool';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { gathering } from '../walk/gathering';
 import { CARDS } from '../cards';
 import type { RunOptions } from '../runs';
-import { runFire, runFirstIceUses } from '../runs';
+import { runFire, runFirstIceUses, subroutineFacts } from '../runs';
 import { searchIce } from '../walk/traversal';
 import { serverStoppers } from '../walk/stoppers';
 import { corpCardValue } from '../evaluate';
@@ -97,6 +98,32 @@ function oddCost(state: GameState): number | undefined {
   const cards = state.runner.grip.length ? state.runner.grip : state.runner.stack;
   if (!cards.length) return undefined;
   return cards.filter(c => (cardDef(c).cost ?? 0) % 2 === 1).length / cards.length;
+}
+
+/**
+ * R-261b: Nanisivik Grid's approach subroutine as the Runner sees it (WalkBoard.archivesSub; RULE-HIDDEN-INFO): a grid
+ * rezzed in the server's root, or one the Runner knows unrezzed that the Corp can pay to rez, and facedown cards in
+ * Archives. Which of those are ice the Runner cannot know: each is an unseen Corp card (its pool, onePool), an ice of it
+ * with an "End the run" the Corp picks first, else one that does net damage. `p`: the chance one of the facedown count
+ * is an ice that ends the run; `net`: else one that does damage (its mean amount, at least 1).
+ */
+function archivesSubOf(state: GameState, server: string): WalkBoard['archivesSub'] {
+  const facedown = state.corp.archives.faceDown.length;
+  const root = state.corp.servers[server]?.root ?? [];
+  const grid = root.some(c => CARDS[c.cardCode]?.holdFacts?.approachArchivesSub && (c.isRezzed || (!hiddenFromRunner(c) && state.corp.credits >= (cardDef(c).cost ?? 0))));
+  if (!facedown || !grid) return undefined;
+  const pool = onePool(state, 'runner');
+  if (!pool.codes.length) return undefined;
+  const facts = (code: string) => (getCardScript(code)?.ice?.subroutines ?? []).flatMap(sub => subroutineFacts(sub.label).does);
+  const ends = (code: string) => facts(code).some(e => e.kind === 'endRun' && !e.if);
+  const damage = (code: string) => Math.max(0, ...facts(code).map(e => (e.kind === 'damage' && typeof e.n === 'number' ? e.n : 0)));
+  const ice = poolIce(pool).map(c => c.cardCode);
+  const share = (n: number) => n / pool.codes.length;
+  const p = 1 - (1 - share(ice.filter(ends).length)) ** facedown;
+  const hurt = ice.filter(c => !ends(c) && damage(c) > 0);
+  if (!hurt.length) return { server, p };
+  const n = Math.max(1, Math.round(hurt.reduce((t, c) => t + damage(c), 0) / hurt.length));
+  return { server, p, net: { p: 1 - (1 - share(hurt.length)) ** facedown, n } };
 }
 
 /**
@@ -242,6 +269,8 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   }
   const odd = oddCost(state);
   if (odd !== undefined) board.oddCost = odd;
+  const archives = archivesSubOf(state, server);
+  if (archives) board.archivesSub = archives;
   // A run begun (R-174): the run-begin cards have acted but the one whose prompt is open (the engine placed Side
   // Hustle's credit, the board holds it), so the walk's run start acts that one only, as the turn's first run
   if (entry.kind === 'begin') {

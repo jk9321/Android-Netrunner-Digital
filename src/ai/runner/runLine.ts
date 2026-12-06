@@ -197,6 +197,7 @@ export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked'
     noStealEnds: false,
     trashForCostBound: false,
     chance: (p, yes, no, ws) => A.chance(trashedOdd(p, q.board.rigOdd ?? [], ws), yes(), no()),
+    odds: (p, yes, no) => A.chance(p, yes(), no()),
     mark: markOf,
     ...(A.step ? { step: A.step } : {}),
   };

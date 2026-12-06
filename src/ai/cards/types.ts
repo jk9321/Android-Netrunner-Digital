@@ -101,6 +101,12 @@ export interface HoldFacts {
    */
   serverIceEncounter?: { resolve?: true };
   /**
+   * R-261b: as the Runner approaches this card's server (6.9.4g), the Corp may turn 1 facedown ice in Archives faceup and
+   * resolve 1 of its subroutines (Nanisivik Grid). Which facedown cards are ice is hidden from the Runner (RULE-HIDDEN-INFO):
+   * each reader prices its own view (WalkBoard.archivesSub: the Runner's walkView from the public count and its pool).
+   */
+  approachArchivesSub?: true;
+  /**
    * R-10d: when the Runner approaches this card's server (6.9.4g; also with no ice, 6.9.1 "the run moves
    * directly to the Movement Phase"), on a rezzed root card: the same shape as `encounter` (Manegarm Skunkworks: the run
    * ends unless the Runner spends 2 clicks or pays 5 credits). The Runner's readers (runs.ts approachTolls) read only an

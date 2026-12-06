@@ -335,6 +335,8 @@ export const PARHELION: Record<string, CardAI> = {
   '33111': {
     synergy: { wants: { ice: 1, discard: 0.5 } },
     value: { keep: 1.5, upgrade: [1.5, 1.5] },
+    // R-261b: the approach's subroutine from a facedown ice in Archives, each walk reader's own view (WalkBoard.archivesSub)
+    holdFacts: { approachArchivesSub: true },
     // A subroutine from a facedown ice in Archives on approaches here, while Archives holds facedown cards (their count
     // is public; which are ice is not read, RULE-HIDDEN-INFO)
     corp: (state, _code, { cost }) => {

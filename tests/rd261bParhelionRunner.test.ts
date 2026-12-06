@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { createAgent } from '../src/ai';
-import { activePrompt, executeAction, GameState } from '../src/core';
+import { activePrompt, executeAction, GameState, getCardScript } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { tsakhiaChosenKey, tsakhiaUsedKey } from '../src/core/engine/flags';
 import { plannedSubroutines } from '../src/ai/runs';
@@ -159,5 +159,37 @@ describe('R-261b item 7: the Corp\'s choice as the Runner encounters the ice (ZA
     const s = anvilBoard();
     const a = asSide('runner', () => inDecision(s, 'runner', () => runLine(s, 'remote1', {})));
     expect(a.end?.labels.some(l => l.includes('runnerTrashesInstalled')), JSON.stringify(a.end?.labels)).toBe(true);
+  });
+});
+
+describe('R-261b item 7b: Nanisivik Grid on the approach, as the Runner can know it (RULE-HIDDEN-INFO)', () => {
+  const NANISIVIK = '33111';
+  const isIce = (c: { cardCode: string }) => (getCardScript(c.cardCode)?.ice?.subroutines ?? []).some(x => /^End the run\.?$/i.test(x.label));
+  /**
+   * An agenda and Nanisivik (rezzed or not) in remote1 with no ice; `facedown` R&D cards moved facedown to Archives (each
+   * an ice with "End the run" or not), so the unseen pool is the same on every board.
+   */
+  function board(rezzed: boolean, facedown: boolean[]): GameState {
+    const s = newGame(3); blankRig(s); s.runner.credits = 3;
+    installCorpForTest(s, AGENDA, 'remote1'); installCorpForTest(s, NANISIVIK, 'remote1', rezzed);
+    for (const ice of facedown) {
+      const i = s.corp.rd.findIndex(c => isIce(c) === ice);
+      if (i < 0) throw new Error('no such card in R&D');
+      s.corp.archives.faceDown.push(...s.corp.rd.splice(i, 1));
+    }
+    startRunnerTurn(s);
+    return s;
+  }
+
+  it('rezzed with facedown cards in Archives: the approach may end the run, so the run is worth less', () => {
+    expect(worth(board(true, [false, false, false]), 'remote1')).toBeLessThan(worth(board(true, []), 'remote1'));
+  });
+
+  it('guard: an unrezzed grid the Runner has not seen is no risk it can price', () => {
+    expect(worth(board(false, [false, false, false]), 'remote1')).toBe(worth(board(false, []), 'remote1'));
+  });
+
+  it('guard: the same answer whether the facedown card is an End the run ice or not (the Runner cannot see which)', () => {
+    expect(worth(board(true, [true]), 'remote1')).toBe(worth(board(true, [false]), 'remote1'));
   });
 });
