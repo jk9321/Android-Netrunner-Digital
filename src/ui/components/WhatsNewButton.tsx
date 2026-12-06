@@ -115,7 +115,7 @@ function WhatsNewModal({ onClose }: { onClose: () => void }) {
             <section key={entry.id} className="space-y-2">
               <div className="flex items-baseline justify-between gap-2 border-b border-slate-800/80 pb-1">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-300">{entry.title}</h3>
-                <span className="text-[11px] text-slate-500">{entry.date}</span>
+                {entry.date && <span className="text-[11px] text-slate-500">{entry.date}</span>}
               </div>
               <ul className="space-y-2 text-xs text-slate-300 leading-relaxed">
                 {entry.items.map((item, idx) => (

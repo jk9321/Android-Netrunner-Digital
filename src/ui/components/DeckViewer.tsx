@@ -162,7 +162,7 @@ export const DeckViewer: React.FC<DeckViewerProps> = ({ deck, onClose, onSelect,
                         <div className="flex items-center justify-between text-[11px]">
                           <span className={`truncate ${FACTION_COLOR[c.faction_code]}`}>{FACTION_LABEL[c.faction_code]}</span>
                           <span className="flex items-center gap-1 shrink-0">
-                            <FormatMarker card={c} />
+                            <FormatMarker card={c} format={format} />
                             <InfluencePips identity={identity} card={c} />
                           </span>
                         </div>

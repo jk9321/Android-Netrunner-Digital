@@ -225,7 +225,7 @@ export const DeckBuilder: React.FC<DeckBuilderProps> = ({ initial, onSave, onCan
   const accentText = side === 'corp' ? 'text-cyan-400' : 'text-pink-400';
 
   const influencePips = (c: CardDefinition) => <InfluencePips identity={identity} card={c} />;
-  const formatMarker = (c: CardDefinition) => <FormatMarker card={c} />;
+  const formatMarker = (c: CardDefinition) => <FormatMarker card={c} format={format} />;
   // Deck cards (and the identity) that some format bans or restricts
   const limited = [identity, ...inDeck]
     .map(c => ({ card: c, text: describeFormatStatuses(formatStatuses(c)) }))

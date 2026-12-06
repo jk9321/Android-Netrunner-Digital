@@ -105,7 +105,7 @@ export const ImportDeckModal: React.FC<ImportDeckModalProps> = ({ onSave, onEdit
         <p className="text-xs text-slate-400 mb-3 pr-10">
           Paste a NetrunnerDB export (Download → Text file, or a Markdown or BBCode copy), a jinteki.net list, or a NetrunnerDB
           decklist link. You can also load a .txt or OCTGN .o8d file. Cards are matched by title against{' '}
-          {CARD_SETS.map(c => c.name).join(', ')}; the check below says whether the deck is fully playable.
+          {CARD_SETS.map(c => c.name).join(', ')}; once pasted, a check below will show whether the deck is fully playable.
         </p>
         <textarea
           value={text}
