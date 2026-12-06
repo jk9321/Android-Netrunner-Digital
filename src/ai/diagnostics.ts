@@ -32,16 +32,16 @@ export interface Diagnostics {
   oracle: { turns: number; hits: number; ms: number };
   /**
    * turnPlanner.ts / corpAI.ts: decisions, added candidates and their wins; F136 passIn / passPicked: the pass put in a
-   * dead purge's intake place, and picked; `capped`: Corp look-ahead decisions the work cap stopped.
+   * dead purge's intake place, and picked; `capped`: Corp look-ahead decisions the work cap stopped; `runnerCapped`: the Runner's (R-270).
    */
-  planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; buildSlot: number; buildSlotWins: number; passIn: number; passPicked: number; capped: number };
+  planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; buildSlot: number; buildSlotWins: number; passIn: number; passPicked: number; capped: number; runnerCapped: number };
   /** A Runner reply is being sampled (runnerReply.ts; scripts/value-owners/log.ts tags values inside it). Set with inReply. */
   replying: boolean;
   /** Hooks, called with what the site saw. */
   onReplySamples?: (values: number[]) => void;
   onCandidates?: (side: SideCode, values: number[], actions: GameAction[]) => void;
-  /** A Corp look-ahead decision's work (turnPlanner.ts decisionWork's unit) and whether the work cap stopped it. */
-  onWork?: (work: number, capped: boolean) => void;
+  /** A look-ahead decision's work (turnPlanner.ts decisionWork's unit), whether the work cap stopped it, and its side (the Runner's since R-270). */
+  onWork?: (work: number, capped: boolean, side: SideCode) => void;
   /** corp/core.ts playoutLine (A1, measurement): a playout step where the line played `played` instead of the order's `pick`. */
   onPlayoutLine?: (pick: GameAction | null, played: GameAction, why: string) => void;
   /** Spec-search S1 (measurement only): every Corp decision's continuations (scripts/search-audit.ts, lossLog.ts). */
@@ -69,7 +69,7 @@ export const newDiagnostics = (): Diagnostics => ({
   scoreNow: { searches: 0, found: 0, choices: 0, nodes: 0 },
   reply: { nakedAgendaTurns: 0, nakedAgendaRuns: 0 },
   oracle: { turns: 0, hits: 0, ms: 0 },
-  planner: { decisions: 0, agendaSlot: 0, agendaSlotWins: 0, buildSlot: 0, buildSlotWins: 0, passIn: 0, passPicked: 0, capped: 0 },
+  planner: { decisions: 0, agendaSlot: 0, agendaSlotWins: 0, buildSlot: 0, buildSlotWins: 0, passIn: 0, passPicked: 0, capped: 0, runnerCapped: 0 },
   replying: false,
 });
 
