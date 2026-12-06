@@ -1,0 +1,4 @@
+Learn runner-1 step 13 (spsa) at e2cb2c00f8de99d975a89418408ab61de000f9ce, side runner
+pairs 1800, read 1798, dropped 2; capped games plus 16, minus 17, both 1; mean game 77.6 s
+spsa: a_k 1.1325, c_k 0.0953, held group:POINT_STEPS group:payoutRisk; gradient -0.015 -0.108 -0.003 0.096 0.044
+next: step 14 (check)
