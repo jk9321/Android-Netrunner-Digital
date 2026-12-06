@@ -48,6 +48,7 @@ function sum(ds) {
   const capMoves = [];
   const games = [];
   const walkQ = { base: 0, tip: 0, fired: 0, jack: 0 };
+  const tao = { n: 0, baseMs: 0, tipMs: 0, baseMax: 0, tipMax: 0, fired: 0, corp: 0 };
   const firedAsks = [];
   const capByClass = {};
   let copy = 0;
@@ -82,6 +83,7 @@ function sum(ds) {
     add((capByDeck[d.corpDeck ?? '?'] ??= {}), d.cap);
     for (const m of d.capMoves ?? []) capMoves.push({ pool: d.pool, seed: d.seed ?? d.file, ...m });
     add(walkQ, d.walkQ);
+    if (d.tao) for (const k of Object.keys(tao)) tao[k] = k.endsWith('Max') ? Math.max(tao[k], d.tao[k]) : tao[k] + d.tao[k];
     for (const x of d.fired ?? []) firedAsks.push({ pool: d.pool, seed: d.seed ?? d.file, corp: d.corpDeck, ...x });
     for (const [c, v] of Object.entries(d.capByClass ?? {})) add((capByClass[c] ??= {}), v);
     copy += d.copyDiff ?? 0;
@@ -97,13 +99,13 @@ function sum(ds) {
   const n = perDeal.length;
   const resid = perDeal.map(x => x.t - r * x.p);
   const se = n > 1 ? Math.sqrt((n / (n - 1)) * resid.reduce((a, e) => a + e * e, 0)) / P : NaN;
-  return { walkQ, firedAsks, capByClass, by, byCommit, otherBy, traced, classBoards, rezDir, firstDiff, cap, capByDeck, capMoves, games, copy, checked, cancels, moved, timeBySide, time: { ratio: r, se, deals: n } };
+  return { walkQ, tao, firedAsks, capByClass, by, byCommit, otherBy, traced, classBoards, rezDir, firstDiff, cap, capByDeck, capMoves, games, copy, checked, cancels, moved, timeBySide, time: { ratio: r, se, deals: n } };
 }
 
 const pools = [...new Set(deals.map(d => d.pool))].sort();
 const report = { deals: deals.length, errors: errors.length, cuts: cuts.length, late: deals.filter(d => d.late).length, pools: {}, all: null };
 const lines = [];
-const groups = { all: () => true, ...Object.fromEntries(['fired', 'stop'].map(c => [c, d => (d.classBoards?.[c] ?? 0) > 0])) };
+const groups = { all: () => true, ...Object.fromEntries(['fired', 'stop', 'tao'].map(c => [c, d => (d.classBoards?.[c] ?? 0) > 0])) };
 const pct = (n, of) => (of ? `${f2((100 * n) / of)}%` : '-');
 for (const p of [...pools, ...Object.keys(groups)]) {
   const ds = groups[p] ? deals.filter(groups[p]) : deals.filter(d => d.pool === p);
@@ -113,6 +115,7 @@ for (const p of [...pools, ...Object.keys(groups)]) {
   if (!ds.length) continue;
   lines.push(`\n## ${p}: ${ds.length} deals; moved picks ${s.moved} (games ${s.games.length}); copy check ${s.copy}; checked equal boards ${s.checked}, moves that cancel ${s.cancels}`);
   lines.push(`boards by class: ${JSON.stringify(s.classBoards)}`);
+  lines.push(`Tāo's swap (item C): ${s.tao.n} asks (Corp ${s.tao.corp}), fired ${s.tao.fired} (${pct(s.tao.fired, s.tao.n)}); ms base ${Math.round(s.tao.baseMs)} tip ${Math.round(s.tao.tipMs)}, worst base ${Math.round(s.tao.baseMax)} tip ${Math.round(s.tao.tipMax)}`);
   const fd = k => s.firstDiff[k] ?? 0;
   lines.push(`first differences (side:class): Runner fired ${fd('runner:fired')}, stop ${fd('runner:stop')}, other ${fd('runner:other')}; Corp fired ${fd('corp:fired')}, stop ${fd('corp:stop')}, other ${fd('corp:other')}, Corp cap moves ${fd('corp:cap')}`);
   lines.push(`walk questions (tip ${s.walkQ.tip}, base ${s.walkQ.base}): fired no rerun ${s.walkQ.fired}, jack-out line ${s.walkQ.jack} (${pct(s.walkQ.fired + s.walkQ.jack, s.walkQ.tip)}); fired asks ${s.firedAsks.length} (Runner ${s.firedAsks.filter(x => x.side === 'runner').length}, Corp ${s.firedAsks.filter(x => x.side === 'corp').length}), picks moved there ${s.firedAsks.filter(x => x.moved).length}`);

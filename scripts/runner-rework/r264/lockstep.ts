@@ -9,7 +9,8 @@
  * Classes of an ask: 'fired' the tip's walk answered a question of this ask at a coarser grain (runs.ts accessFires
  * walkCoarse / walkJack, item B); 'stop' a card with a Corp run stopper entry is on the board (CARDS[code].stopper:
  * LEO's rerun and item 0). Per deal: the tip's walk questions (traversal walkWork.q) and fired questions, every fired ask
- * listed (side, kind, both picks), the Corp cap by class (F199b: the stop boards' cap share).
+ * listed (side, kind, both picks), the Corp cap by class (F199b: the stop boards' cap share); class 'tao' an ask that read
+ * Tāo's swap (item C: its time and fired share, Corp asks apart).
  *
  *   ARGS="BASE=<full sha> COMMITS=i0:<sha>,tip:<sha> POOL=batch,nrdb,human" npx vite-node scripts/runner-rework/r264/lockstep.ts
  * Summed by scripts/runner-rework/r264/lockstep-sum.mjs.
@@ -194,11 +195,13 @@ async function main() {
       const capMoves: Record<string, unknown>[] = [];
       /** The tip's walk questions and its fired ones (item B), and every fired ask (bar 3, the Corp's report 6). */
       const walkQ = { base: 0, tip: 0, fired: 0, jack: 0 };
+      /** Item C: asks that read Tāo's swap (runs.ts accessFires tao), their time on each tree, and the fired ones. */
+      const tao = { n: 0, baseMs: 0, tipMs: 0, baseMax: 0, tipMax: 0, fired: 0, corp: 0 };
       const fired: Record<string, unknown>[] = [];
       const capByClass: Record<string, { look: number; base: number; tip: number }> = {};
       const core = T.base.core;
 
-      const ask = (n: string, s: GameState, side: Side, how: How, fields: Fields): { pick: string; ms: number; work?: { work: number; capped: boolean } | null; fired?: number; jack?: number; q?: number } => {
+      const ask = (n: string, s: GameState, side: Side, how: How, fields: Fields): { pick: string; ms: number; work?: { work: number; capped: boolean } | null; fired?: number; jack?: number; q?: number; tao?: number } => {
         const t = T[n];
         t.clear();
         const agent = copyFields(fields, t.createAgent(side, 'normal'));
@@ -206,7 +209,7 @@ async function main() {
         t.work.last = null;
         const f = t.fires;
         const had = f && 'walkCoarse' in f;
-        if (had) Object.assign(f, { on: true, walkCoarse: 0, walkJack: 0 });
+        if (had) Object.assign(f, { on: true, walkCoarse: 0, walkJack: 0, tao: 0 });
         const q0 = t.walk.q;
         const t0 = performance.now();
         let a: GameAction | null;
@@ -222,7 +225,7 @@ async function main() {
         const fired = had ? f.walkCoarse : 0;
         const jack = had ? f.walkJack : 0;
         if (had) f.on = false;
-        return { pick: pickKey(a), ms, work: how === 'act' && side === 'corp' ? t.work.last : null, fired, jack, q: t.walk.q - q0 };
+        return { pick: pickKey(a), ms, tao: had ? f.tao : 0, work: how === 'act' && side === 'corp' ? t.work.last : null, fired, jack, q: t.walk.q - q0 };
       };
 
       const decision = (s: GameState, side: Side, how: How, fields: Fields, real?: string) => {
@@ -234,11 +237,21 @@ async function main() {
         const cls = classesOf(core, s);
         const turnKey = s.turnNumber * 2 + (s.activePlayer === 'corp' ? 0 : 1);
         const order = (source.seed * 31 + step * 131) % 2 ? ['base', tipName] : [tipName, 'base'];
-        const res: Record<string, { pick: string; ms: number; work?: { work: number; capped: boolean } | null; fired?: number; jack?: number; q?: number }> = {};
+        const res: Record<string, { pick: string; ms: number; work?: { work: number; capped: boolean } | null; fired?: number; jack?: number; q?: number; tao?: number }> = {};
         for (const n of order) res[n] = ask(n, s, side, how, fields);
         const tipRes = res[tipName];
         walkQ.tip += tipRes.q ?? 0;
         walkQ.base += res.base.q ?? 0;
+        if (tipRes.tao) {
+          cls.push('tao');
+          tao.n++;
+          tao.baseMs += res.base.ms;
+          tao.tipMs += tipRes.ms;
+          tao.baseMax = Math.max(tao.baseMax, res.base.ms);
+          tao.tipMax = Math.max(tao.tipMax, tipRes.ms);
+          if (tipRes.fired || tipRes.jack) tao.fired++;
+          if (side === 'corp') tao.corp++;
+        }
         if (tipRes.fired || tipRes.jack) {
           cls.push('fired');
           walkQ.fired += tipRes.fired ?? 0;
@@ -397,6 +410,7 @@ async function main() {
         firstDiff,
         capMoves,
         walkQ,
+        tao,
         fired,
         capByClass,
         tracedBy,
