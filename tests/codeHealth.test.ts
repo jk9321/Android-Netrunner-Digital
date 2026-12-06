@@ -96,6 +96,7 @@ const PRICING_DECLARATIONS: Record<string, string> = {
   'function withParams': 'a top-level scope for tests and scripts (throws inside a scope)',
   'const inTraining': 'reads the pointer',
   'function roundZeroRead': "a harness's round-0 scope (top level)",
+  'function allRoundZero': 'roundZeroRead: every table a frame can read is round-0 (part 7 review R1)',
   'function checkTable': 'frameChecks helper: a table written in place throws',
   'function agentDecision': 'a side scope (asSide), counted in rootFrames',
   'function modelling': 'a table-only scope (a frame through withPricing)',

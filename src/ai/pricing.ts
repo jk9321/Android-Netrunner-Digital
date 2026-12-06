@@ -277,18 +277,26 @@ export const inTraining = (): boolean => current.tables.none === NO_TABLE;
 /**
  * A harness's own read of a price outside every decision (lossLog's steal fields, alarms' open-target cost), in an
  * explicit round-0 play frame (part1-brief.md 2.4, lean record): never a side-null read of a training table, and not
- * counted in rootFrames (it is named, and keyed by round-0's id, so it fills no trained table's cache). In play it is the
- * table already in force. Only at the top level.
+ * counted in rootFrames (it is named, and keyed by round-0's id, so it fills no trained table's cache). Where every role
+ * already reads round-0 it opens no frame. Only at the top level.
  */
 export function roundZeroRead<T>(fn: () => T): T {
-  // In play the top frame reads round-0 already: no frame
-  if (current.table === ROUND_0_TABLE && current.tables.none === ROUND_0_TABLE) return fn();
+  // No frame only when every role already reads round-0 (play before part 7); with the shipped per-side tables a frame
+  // inside fn would read their composites (part 7 review R1), so it gets the explicit round-0 frame
+  if (allRoundZero(current)) return fn();
   const other = rootFrames.other;
   try {
     return withParams(ROUND_0_TABLE, fn);
   } finally {
     rootFrames.other = other;
   }
+}
+
+/** Every table `frame` can read is round-0's: its own, `none`, and each role's and composite's per side. */
+function allRoundZero(frame: Pricing): boolean {
+  const t = frame.tables;
+  const sides = (r: Readonly<Record<SideCode, Table>>) => r.corp === ROUND_0_TABLE && r.runner === ROUND_0_TABLE;
+  return frame.table === ROUND_0_TABLE && t.none === ROUND_0_TABLE && sides(t.active) && sides(t.published) && sides(t.read.corp) && sides(t.read.runner);
 }
 
 /** The plan in force: the deciding side's, or tuning.plan outside a decision. Every switch read goes through here. */

@@ -20,7 +20,7 @@ import { GameRunner } from '../src/ai/playout';
 import { compositeTable, ENTRIES, K, makeTable, PLAY_TABLES, ROUND_0_TABLE, tableValues, vectorOf, type ParamId, type Table } from '../src/ai/params';
 import ROUND_0 from '../src/ai/params/round-0.json';
 import ROUND_1 from '../src/ai/params/round-1.json';
-import { agentDecision, asSide, modelling, P, pricing, rootFrames, setTables, tablesInForce, withParams, withPricing } from '../src/ai/pricing';
+import { agentDecision, asSide, modelling, P, pricing, rootFrames, roundZeroRead, setTables, tablesInForce, withParams, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { nextTurn } from '../src/ai/nextTurnMoney';
 import { nextTurnBoard, questionKey, solveTurn, turnQuestion } from '../src/ai/corp/hold';
@@ -276,6 +276,28 @@ describe('a training game makes no root frame of its own and reads no table outs
     expect(rootFrames.other - before.other, 'harness root frames in training').toBe(0);
     expect(rootFrames.agent - before.agent).toBeGreaterThan(0);
   }, 300_000);
+});
+
+describe('roundZeroRead reads round-0 in every frame inside it (part 7 review R1)', () => {
+  it('under the shipped per-side tables a side frame inside it reads round-0, not the composite', () => {
+    expect(ROUND_1.runner.pointStep1).toBeDefined();
+    expect(ROUND_1.runner.pointStep1).not.toBe(ROUND_0.pointStep1);
+    // play's tables are in force here: a Runner frame outside reads the shipped composite
+    expect(asSide('runner', () => P(K.pointStep1))).toBe(ROUND_1.runner.pointStep1);
+    expect(roundZeroRead(() => asSide('runner', () => P(K.pointStep1)))).toBe(ROUND_0.pointStep1);
+    expect(roundZeroRead(() => asSide('corp', () => P(K.pointStep1)))).toBe(ROUND_0.pointStep1);
+    // and it is a harness read: no root frame counted
+    const other = rootFrames.other;
+    roundZeroRead(() => asSide('runner', () => P(K.pointStep1)));
+    expect(rootFrames.other).toBe(other);
+  });
+
+  it('where every role already reads round-0 it opens no frame', () => {
+    withParams(ROUND_0_TABLE, () => {
+      const before = pricing();
+      expect(roundZeroRead(() => pricing())).toBe(before);
+    });
+  });
 });
 
 describe('the census (red team S3)', () => {
