@@ -13,7 +13,7 @@ import { rezCost } from '../core/engine/cardEffects';
 import { isPsiStep } from '../core/scripts/effects';
 import { frameKeys, modelling, P, plan, pricing } from './pricing';
 import { K } from './params';
-import { handByCard, ownHandValue, withKnownCards } from './handValues';
+import { handByCard, ownHandValue, playedWorth, withKnownCards } from './handValues';
 import { SHRED_STEP } from '../core/engine/runEnd';
 import { ABILITY_ORDER_STEP } from '../core/engine/triggers';
 import { promptCardFaces, viewShownBeforePrompts } from '../core/view';
@@ -1092,6 +1092,30 @@ function hqChanceLoss(state: GameState, x: number): number {
 export function shufflesArchivesIntoRD(state: GameState, prompt: Extract<Prompt, { kind: 'effect_cards' }>): boolean {
   const archived = new Set([...state.corp.archives.faceUp, ...state.corp.archives.faceDown].map(c => c.instanceId));
   return prompt.side === 'corp' && prompt.source.shuffle?.to === 'rd' && prompt.source.shuffle.from.endsWith('archives') && prompt.candidateIds.length > 0 && prompt.candidateIds.every(id => archived.has(id));
+}
+
+/**
+ * R-272 (brief runner-rework/briefs/rd-272-ranking-prompt-cost.md, rulings S1 and 2): the answer to a side's own pick of
+ * one card that a ranking inside a look-ahead follows (runnerAI.ts scoreMain), by the hand term's owner (keep) instead of
+ * the scorer. An install pick (the engine's askRunnerInstall: source.data.install) installs the candidate the side
+ * most wants (keep's best), or declines, if it may, when that card is worth nothing played (keepValue before its floor,
+ * playedWorth and a click, at or below 0: an effect's install spends no click). A pick from the side's own hand for an
+ * effect (Read-Write Share's host) gives the card it least wants. Undefined for any other prompt, or when the plain
+ * answer is not legal (an install that needs room made): answerPrompt answers those.
+ */
+export function followedAnswer(state: GameState, side: SideCode): GameAction | undefined {
+  const prompt = activePrompt(state);
+  if (prompt?.kind !== 'effect_cards' || prompt.side !== side || prompt.max !== 1) return undefined;
+  const cards = prompt.candidateIds.map(id => findCardAnywhere(state, id)).filter((c): c is CardInstance => !!c);
+  if (cards.length === 0 || cards.length < prompt.candidateIds.length) return undefined;
+  const install = !!prompt.source.data?.install;
+  const own = new Set(hand(state, side).map(c => c.instanceId));
+  if (!install && !cards.every(c => own.has(c.instanceId))) return undefined;
+  const worth = new Map(cards.map(c => [c.instanceId, keep(state, c)]));
+  const pick = cards.reduce((best, c) => ((install ? worth.get(c.instanceId)! > worth.get(best.instanceId)! : worth.get(c.instanceId)! < worth.get(best.instanceId)!) ? c : best));
+  const declines = install && prompt.min === 0 && playedWorth(state, pick) + P(K.click) <= 0;
+  const action: GameAction = { type: 'RESOLVE_PROMPT', player: side, promptId: prompt.id, choice: { kind: 'effect_cards', cardInstanceIds: declines ? [] : [pick.instanceId] } };
+  return isLegalAction(state, action) ? action : undefined;
 }
 
 /** Adds the card that helps most until no card helps (and at least `min` are chosen). */

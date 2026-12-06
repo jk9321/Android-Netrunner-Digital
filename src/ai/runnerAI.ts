@@ -3,13 +3,13 @@ import { runnerInstallBlocker } from '../core/engine/actions/install';
 import { openInstalled } from '../core/engine/helpers';
 import { Agent, FreeActionGuard, ScoredAction } from './agent';
 import { digValue, evaluate } from './evaluate';
-import { answerPrompt, runEventOptions, simulate } from './prompts';
+import { answerPrompt, followedAnswer, runEventOptions, simulate } from './prompts';
 import type { HeuristicOptions } from './corpAI';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
 import { NOTHING, RunnerMemory } from './runs';
 import { inDecision } from './handValues';
-import { agentDecision, P, plan } from './pricing';
+import { agentDecision, P, plan, pricing } from './pricing';
 import { CARDS } from './cards';
 import { RunnerContext, runnerDecide, runnerOffTurn } from './runner/core';
 import { RUNNER_TERMS } from './runner/terms';
@@ -308,11 +308,14 @@ export class HeuristicRunnerAI implements Agent {
 
     // Follow our own prompts (Lie Low, Scrounge, Madani) a few steps
     let resolved = after;
-    // Also the Corp's answer to the card's choice (Wildcat Strike: the Corp picks 6 credits or 4 cards)
+    // Also the Corp's answer to the card's choice (Wildcat Strike: the Corp picks 6 credits or 4 cards).
+    // R-272: inside a look-ahead (a planner playout or a reply sample: a frozen frame) the Runner's own one-card picks
+    // take the keep owner's answer (prompts.ts followedAnswer); the root ranking, real answers and the Corp's prompts keep the chain
+    const lookahead = pricing().frozen;
     for (let i = 0; i < 3; i++) {
       const side = activePrompt(resolved)?.side;
       if (!side) break;
-      const next = simulate(resolved, answerPrompt(resolved, side, this.memory));
+      const next = simulate(resolved, (lookahead && side === 'runner' && followedAnswer(resolved, side)) || answerPrompt(resolved, side, this.memory));
       if (!next) break;
       resolved = next;
     }
