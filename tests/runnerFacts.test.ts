@@ -5,6 +5,10 @@
  * twin; the L11 checks (entry against engine) must read as they did. Then every moved fact is read back from its entry.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Learned round 1 part 7: the golden boards were recorded at round 0 and the file is not edited, so the whole file reads
+// round 0 in every role (a structure guard: facts moved change no reader). FIRST import: the boards are read as
+// facts-golden-lib loads.
+import "./helpers/roundZeroFile";
 import { readFileSync, writeFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { L11, golden, stops } from "../scripts/runner-rework/facts-golden-lib";

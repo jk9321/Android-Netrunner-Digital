@@ -28,6 +28,12 @@ const scores = (runner: number, corp: number): GameState => {
 const fixture = (path: string): GameState => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as GameState;
 const n633 = (T: 12 | 13) => fixture(`./fixtures/f171/av-n633-T${T}.json`);
 const value = (s: GameState, id: string) => inDecision(s, 'runner', () => serverValue(s, id, 0));
+/**
+ * Learned round 1 part 7 (pin-gate triage V #7-#14): the Runner's worths are read in its own decision, so the game's worth
+ * they are compared with is read there too (the Runner's shipped table: the point steps x0.667), not outside a decision.
+ */
+const runnerWin = (s: GameState) => inDecision(s, 'runner', () => stealWinWorth(s, 'runner'));
+const runnerPoint = (s: GameState, n: number) => inDecision(s, 'runner', () => pointValue(n));
 /** report-83 (issue #83) at move 182, the Runner's T10 with Pharos on R&D. */
 const report = JSON.parse(readFileSync('tests/fixtures/human-games/report-83.json', 'utf8'));
 let report83: GameState | undefined;
@@ -61,19 +67,23 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     expect(s.runner.score).toBe(0);
     // R-D 2e (red team S2): remote-2 ended a run this turn (runsThisTurn: remote-2 and HQ, both failed); beta priced it 0
     // ("it stopped us once already"), 2e deleted that zero (a failed run accessed nothing, so it is no repeat either)
-    const beta: Record<string, number> = { hq: 7.055695275787623, rd: 5.2, archives: 1.6, 'remote-1': 1.0757522123893812, 'remote-2': 13.177 };
+    // Learned round 1 part 7 (triage V #7): re-recorded under the Runner's shipped round 1 table (beta's round-0 values: hq
+    // 7.055695275787623, rd 5.2, archives 1.6, remote-1 1.0757522123893812, remote-2 13.177)
+    const beta: Record<string, number> = { hq: 3.46684, rd: 3.46684, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 8.913426399999999 };
     for (const [id, v] of Object.entries(beta)) expect(value(structuredClone(s), id), id).toBe(v);
   });
 
-  it('a known 2-point agenda in a remote (deny 0.6) is the game once it wins: n633 T13 remote-2 at 6-4 reads 50, at 6-0 15', () => {
+  it('a known 2-point agenda in a remote (deny 0.6) is the game once it wins: n633 T13 remote-2 at 6-4 reads 50, at 6-0 15 (round-0; the Runner\'s table\'s game worth)', () => {
     const at = (r: number, c: number) => {
       const s = n633(13);
       s.runner.score = r;
       s.corp.score = c;
-      return value(s, 'remote-2');
+      return [value(s, 'remote-2'), runnerWin(s)];
     };
-    expect(at(6, 4)).toBeCloseTo(50, 9);
-    expect(at(6, 0)).toBeCloseTo(15, 9);
+    for (const [r, c] of [[6, 4], [6, 0]]) {
+      const [got, win] = at(r, c);
+      expect(got).toBeCloseTo(win, 9);
+    }
   });
 
   // R-D cp fix B: setSteals is folded into stealSet (one owner), the same worths on a set with no cost or damage
@@ -86,11 +96,11 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     const set = cards(['30067', '30067', '30070']); // Offworld Office, 2 points
     const short = inDecision(s, 'runner', () => stealSet(s, 'archives', one, undefined, 5));
     expect(short.won).toBe(false);
-    expect(short.steps.map(x => x.worth)).toEqual([pointValue(5) - pointValue(4), pointValue(5) - pointValue(4)]);
+    expect(short.steps.map(x => x.worth)).toEqual([runnerPoint(s, 5) - runnerPoint(s, 4), runnerPoint(s, 5) - runnerPoint(s, 4)]);
     const won = inDecision(s, 'runner', () => stealSet(s, 'archives', set, undefined, 5));
     expect(won.won).toBe(true);
     expect(won.steps.length).toBe(2);
-    expect(won.steps[0].worth + won.steps[1].worth).toBeCloseTo(stealWinWorth(s, 'runner'), 9);
+    expect(won.steps[0].worth + won.steps[1].worth).toBeCloseTo(runnerWin(s), 9);
   });
 
   it("Archives: two faceup 2-point agendas from Runner 4 are one win, not two steals' sum", () => {
@@ -104,7 +114,7 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     s.corp.archives.faceUp = [a, b];
     s.corp.archives.faceDown = [];
     s.corp.servers.archives.root = [];
-    expect(value(s, 'archives')).toBeCloseTo(stealWinWorth(s, 'runner'), 9);
+    expect(value(s, 'archives')).toBeCloseTo(runnerWin(s), 9);
   });
 
   it("unseen agendas by whole points (1.17.1): from 4, the pool's 3s win and its 2s don't", () => {
@@ -133,7 +143,7 @@ describe('R-D 2b rev 1 S2 (red team): a winning steal takes no "when stolen" dam
     const ag = createCardInstance(s, '34040');
     ag.runnerKnows = true;
     s.corp.servers['remote-99'] = { id: 'remote-99', name: 'Server 99', isRemote: true, ice: [], root: [ag] };
-    expect(value(s, 'remote-99')).toBeCloseTo(stealWinWorth(s, 'runner'), 9);
+    expect(value(s, 'remote-99')).toBeCloseTo(runnerWin(s), 9);
   });
 });
 
@@ -147,7 +157,8 @@ describe("R-D 2b item 6: a winning line's spends buy nothing in the share that w
     for (let n = 0; n < 20 && s.activeRun && actingSide(s) !== 'runner'; n++) s = executeAction(s, corp.chooseAction(s));
     const r = inDecision(s, 'runner', () => runLine(s, 'hq', inRunOptions(s, undefined)));
     expect(r.end?.kind).toBe('breach');
-    expect(r.parts?.breach).toBeCloseTo(12.5, 6);
+    // Learned round 1 part 7 (triage V #14): the breach is the win at the Runner's shipped point steps (x0.667): 12.5 to 8.33375
+    expect(r.parts?.breach).toBeCloseTo(8.33375, 6);
     // The parts are raw (the playout's leaf prices the board's whole spend); endWorth weights them by 1 - win
     const q = r.parts!;
     expect(q.counters).toBeCloseTo(6, 6);

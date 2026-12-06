@@ -10,6 +10,8 @@
  * R-253 (count first): the break plans' spends read their owners (Hantu's, Lobisomem's and Audrey's counters at
  * counterWorth, Audrey's discards at damageWorth, a bioroid's click at clickRate), and every row hashes every icebreaker's
  * plan, so all 55 rows but the faults' move; re-recorded on the branch (the fault rows kept as they were).
+ * Learned round 1 part 7: play reads the Runner's kept round 1 table (params/round-1.json); rows move with its
+ * values (pin-gate triage V #73: 50 of 58 rows); re-recorded under the shipped tables (the fault rows kept as they were).
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

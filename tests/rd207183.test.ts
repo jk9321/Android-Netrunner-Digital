@@ -84,19 +84,22 @@ describe('R-207 (a): the walk owns the run until the approach', () => {
     const q = asRunner(v, () => gatherRun(v, 'archives', inRunOptions(v, undefined)));
     expect(typeof q !== 'string' && q.entry).toEqual({ kind: 'server', pos: -1 });
     const walk = asRunner(v, () => runLine(v, 'archives', inRunOptions(v, undefined)));
-    expect(walk.end?.dest).toBe('rd');
+    // Learned round 1 part 7 (pin-gate triage D #2): under the Runner's shipped round 1 table the redirect goes to HQ, not
+    // R&D (both open; cards cost more against clicks and the HQ read rises with them). The pin is the walk's ownership
+    expect(walk.end?.dest).toBe('hq');
     const rest = asRunner(v, () => runRest(v, undefined));
     expect(rest).toBeGreaterThan(1);
     expect(rest).toBeCloseTo(walk.worth, 6);
   });
 
-  it('reader 2 at 6.9.4e still continues (M1); the Baker prompt that follows is answered by the walk (R&D)', () => {
+  // Learned round 1 part 7 (pin-gate triage D #3): the walk's answer is HQ under the shipped round 1 table (R&D at round 0)
+  it('reader 2 at 6.9.4e still continues (M1); the Baker prompt that follows is answered by the walk (HQ)', () => {
     let s = bakerAt94e();
     const act = createAgent('runner', 'normal').chooseAction(structuredClone(s));
     expect(act.type).toBe('CONTINUE_RUN');
     s = until(executeAction(s, act), redirectPrompt);
     expect(redirectPrompt(s)).toBe(true);
-    expect(createAgent('runner', 'normal').chooseAction(s)).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'rd' } });
+    expect(createAgent('runner', 'normal').chooseAction(s)).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'hq' } });
   });
 
   it("Maintenance Access at 6.9.4e: the rest is the walk's HQ breach", () => {
@@ -156,7 +159,9 @@ describe("R-183: Angelique Garza Correa's worth is her later threat, at the Runn
   });
 
   it("this access's flatline is still the access's own price: at grip 1 with Corp 6 HQ stays far below 0", () => {
-    expect(hq(angelique(1, 6))).toBeLessThan(-50);
+    // Learned round 1 part 7 (pin-gate triage V #4): the flatline is priced on the Runner's shipped point steps (x0.667):
+    // -48.6 under round 1 (below -50 at round 0); the bar keeps "far below 0"
+    expect(hq(angelique(1, 6))).toBeLessThan(-40);
   });
 
   it('her card worth at grip 1 is not a flatline (beta: 37.50, the grip of the moment)', () => {

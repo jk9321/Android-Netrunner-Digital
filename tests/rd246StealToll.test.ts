@@ -140,7 +140,9 @@ describe('R-246: Phật Gioan Baotixita, and Thule with it (red team F1)', () =>
     const s = board(2, 1, 8);
     installCorpForTest(s, AGENDA, 'remote1');
     phat(s, 2);
-    expect(value(s, 'remote1')).toBeLessThan(-20);
+    // Learned round 1 part 7 (pin-gate triage V #5): -18.0 under the Runner's shipped point steps (x0.667; below -20 at
+    // round 0); the decision (no steal) is unchanged
+    expect(value(s, 'remote1')).toBeLessThan(-15);
     expect(playTurn(s).winner).not.toBe('corp');
   });
 
