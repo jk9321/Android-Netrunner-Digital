@@ -1,7 +1,7 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
 import { maxHandSize, rezCost } from '../core/engine/cardEffects';
 import { iceCost, isTrap } from './runs';
-import { corpPointScale, guardLoop, logValue, memo, pointGain, pointValue, progress } from './valueModel';
+import { corpPointScale, freezeAsked, guardLoop, logValue, memo, pointGain, pointValue, progress } from './valueModel';
 import { PACE } from './effectValues';
 import { archivedAgendaLoss } from './evaluate';
 import { corpKeepValue } from './cardValues';
@@ -251,14 +251,25 @@ const ICE_TYPES = ['barrier', 'code gate', 'sentry'] as const;
  */
 export const clearDeckShares = (): void => undefined;
 
+/** deckIceShare's counts, by the Corp's state object: a board copied with its Corp untouched ({ ...state, runner }) shares it. */
+const sharesByCorp = new WeakMap<object, Record<string, number>>();
+
 /**
  * Share of each ice type in the Corp's decklist (public, so the Normal AI
- * stays fair): the Corp's cards on this board, counted once per position (R-267: a map by game id let one board's shares
- * serve every later board with that id, such as every newGame() board of a test file, and two decklists with one seed
- * and identity). Ice with two types counts for both.
+ * stays fair): the Corp's cards on this board, counted once per Corp state (R-267: a map by game id let one board's
+ * shares serve every later board with that id, such as every newGame() board of a test file, and two decklists with one
+ * seed and identity). Keyed by the Corp object rather than the position: a per-position memo counted again on 44% of
+ * asks (every runner-only copy), +1.4% decision time in the lockstep; the Corp object misses 8%. Exact while no code
+ * writes to an asked board (freezeAsked, the tests' tripwire). Ice with two types counts for both.
  */
 export function deckIceShare(state: GameState): Record<string, number> {
-  return memo(state, 'deckIceShare', () => countIceShare(state));
+  let share = sharesByCorp.get(state.corp);
+  if (!share) {
+    share = countIceShare(state);
+    sharesByCorp.set(state.corp, share);
+    freezeAsked(state);
+  }
+  return share;
 }
 function countIceShare(state: GameState): Record<string, number> {
   const corp = state.corp;

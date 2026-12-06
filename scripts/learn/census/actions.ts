@@ -63,6 +63,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'hiddenPool:pools': 'NONE: the hidden card pools (facts of what each side has seen)',
   'iceValues:ICE_TYPES': STATIC,
   'iceValues:typeFlags': 'NONE: a card\'s printed ice types (facts)',
+  'iceValues:sharesByCorp': 'NONE: the decklist\'s ice type shares by the Corp\'s state object (printed keywords of the cards on it: facts; a WeakMap, dies with its board)',
   'oracle:hooks': PORT,
   'oracle:playedOut': 'KEY + CLEAR: by both sides\' tables in the decision (pricing.ts rolesKey) and the position; clearPlayedOut between training games (oracles are off in training)',
   'oracle:THINK': STATIC,
