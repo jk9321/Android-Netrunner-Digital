@@ -19,6 +19,10 @@ const WAKE = '33078', RAINDROPS = '33068', LOBISOMEM = '34090';
 const VIAL = '33077', TSAREVNA = '33117', CARMEN = '30015', BOTULUS = '30004', HAFRUN = '33108', ANVIL = '33124', MAYFLY = '30032';
 
 const blankRig = (s: GameState) => { s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] }; s.runner.memoryUnitsUsed = 0; };
+/** The Runner starts a run on remote1 (one click). Learned round 1 part 7: under the shipped Runner table the turn's
+ *  own pick skips the Poison Vial remote runs (draws and takes money; a valuation choice, flagged for triage), so those
+ *  item tests start the run and let the AI play the walk they are about. */
+const remoteRun = (s: GameState) => executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote1' });
 
 /** Plays the side to move until the turn passes; returns the board and the log lines it added. */
 function turn(s0: GameState, max = 80): { s: GameState; log: string[] } {
@@ -145,7 +149,7 @@ describe('R-261a item 2: Poison Vial breaks in the walk after a first break', ()
     installProgramForTest(s, CARMEN);
     vial(s);
     startRunnerTurn(s);
-    const { s: after, log } = turn(s);
+    const { s: after, log } = turn(remoteRun(s)); // part 7: the run starts here (remoteRun)
     expect(log.join('\n')).toMatch(/power counter on Poison Vial to break 2 subroutine/);
     expect(after.runner.tags, log.join('\n')).toBe(0);
     expect(after.runner.score).toBeGreaterThan(0);
@@ -158,7 +162,7 @@ describe('R-261a item 2: Poison Vial breaks in the walk after a first break', ()
     [s] = runnerInstall(s, BOTULUS, ice);
     vial(s);
     s.runner.credits = 0;
-    const { s: after, log } = turn(s);
+    const { s: after, log } = turn(remoteRun(s)); // part 7: the run starts here, as above
     expect(log.join('\n')).toMatch(/power counter on Poison Vial to break 2 subroutine/);
     expect(after.runner.score, log.join('\n')).toBeGreaterThan(0);
   });
