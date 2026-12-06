@@ -1046,6 +1046,31 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     expect(rigHtml).toContain('data-testid="virus-purge-sweep"');
     expect(rigHtml).toContain('fx-purge-sweep');
 
+    // 1b. Flyswatter ('35079') rezzed during a run against its server fires virusPurged even with 0 virus counters;
+    //     rezzing Flyswatter outside a run, or Runner spending their own virus counter, does not false-trigger.
+    clearTableFx();
+    const sFly = newGame();
+    sFly.turnNumber = 2;
+    sFly.activePlayer = 'runner';
+    sFly.runner.clicks = 4;
+    const fly = createCardInstance(sFly, '35079');
+    fly.isRezzed = false;
+    sFly.corp.servers.hq.ice.push(fly);
+    const sFlyRun = executeAction(sFly, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
+    const sFlyRez = cloneState(sFlyRun);
+    sFlyRez.corp.servers.hq.ice[0].isRezzed = true;
+    expect(detectTableFx(sFlyRun, sFlyRez, 'corp').virusPurged).toBe(true);
+
+    const sFlyNoRunRez = cloneState(sFly);
+    sFlyNoRunRez.corp.servers.hq.ice[0].isRezzed = true;
+    expect(detectTableFx(sFly, sFlyNoRunRez, 'corp').virusPurged).toBe(false);
+
+    const sRunnerSpendPrev = cloneState(s0);
+    sRunnerSpendPrev.activePlayer = 'runner';
+    const sRunnerSpendNext = cloneState(sRunnerSpendPrev);
+    sRunnerSpendNext.runner.rig.programs[0].tokens = { virus: 0 };
+    expect(detectTableFx(sRunnerSpendPrev, sRunnerSpendNext, 'runner').virusPurged).toBe(false);
+
     // 2. Bonus clicks gained mid-turn -> SideStrip renders fx-click-halo + click callout
     clearTableFx();
     const sClkPrev = newGame();

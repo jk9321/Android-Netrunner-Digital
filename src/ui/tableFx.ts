@@ -563,42 +563,58 @@ export function detectTableFx(
   const prevRunnerCards = installedRunnerMap(prev);
   const nextRunnerCards = installedRunnerMap(next);
 
+  const FLYSWATTER_CODE = '35079';
   const lastActed: { cardId: string; side: SideCode; label: LastActedLabel }[] = [];
   let corpCreditCardSource: { cardId: string; serverId: string } | null = null;
   let runnerCreditCardSource: { cardId: string; bucket: RigBucket } | null = null;
   let corpRezzedCardSource: { cardId: string; serverId: string } | null = null;
+  let corpDerezzedCard = false;
+  let flyswatterRezzedOnRun = false;
+  let purgedVirusCount = 0;
+  let remainingVirusCount = 0;
 
   for (const [id, { card, serverId }] of nextCorpCards) {
     const before = prevCorpCards.get(id)?.card;
+    const nextVirus = card.tokens?.virus ?? 0;
+    if (nextVirus > 0) remainingVirusCount += nextVirus;
     if (!before) {
       if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Installed' });
-    } else if (!before.isRezzed && card.isRezzed) {
-      corpRezzedCardSource = { cardId: id, serverId };
-      if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Rezzed' });
-    } else if (card.advancementCounters > before.advancementCounters) {
-      if (!isSetup) {
-        tokenHops.push({
-          kind: 'advance',
-          from: 'corp-clicks-pill',
-          to: `card:${id}`,
-          fallbackTo: `server:${serverId}`,
-        });
+    } else {
+      const prevVirus = before.tokens?.virus ?? 0;
+      if (prevVirus > 0 && nextVirus === 0) purgedVirusCount += 1;
+      if (!before.isRezzed && card.isRezzed) {
+        corpRezzedCardSource = { cardId: id, serverId };
+        if (card.cardCode === FLYSWATTER_CODE && prev.activeRun?.server === serverId) {
+          flyswatterRezzedOnRun = true;
+        }
+        if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Rezzed' });
+      } else if (before.isRezzed && !card.isRezzed) {
+        corpDerezzedCard = true;
+      } else if (card.advancementCounters > before.advancementCounters) {
+        if (!isSetup) {
+          tokenHops.push({
+            kind: 'advance',
+            from: 'corp-clicks-pill',
+            to: `card:${id}`,
+            fallbackTo: `server:${serverId}`,
+          });
+        }
+        if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Advanced' });
+      } else if (card.isRezzed && countersSignature(card) !== countersSignature(before)) {
+        corpCreditCardSource = { cardId: id, serverId };
+        if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Activated' });
       }
-      if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Advanced' });
-    } else if (card.isRezzed && countersSignature(card) !== countersSignature(before)) {
-      corpCreditCardSource = { cardId: id, serverId };
-      if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Activated' });
     }
   }
 
-  let purgedVirusCount = 0;
   for (const [id, { card, bucket }] of nextRunnerCards) {
     const before = prevRunnerCards.get(id)?.card;
+    const nextVirus = card.tokens?.virus ?? 0;
+    if (nextVirus > 0) remainingVirusCount += nextVirus;
     if (!before) {
       if (opponentSide === 'runner') lastActed.push({ cardId: id, side: 'runner', label: 'Installed' });
     } else {
       const prevVirus = before.tokens?.virus ?? 0;
-      const nextVirus = card.tokens?.virus ?? 0;
       if (prevVirus > 0 && nextVirus === 0) purgedVirusCount += 1;
       if (countersSignature(card) !== countersSignature(before)) {
         if (nextVirus === prevVirus) runnerCreditCardSource = { cardId: id, bucket };
@@ -606,10 +622,19 @@ export function detectTableFx(
       }
     }
   }
+  const corpBasicPurge =
+    prev.activePlayer === 'corp' &&
+    prev.corp.clicks - next.corp.clicks >= 3 &&
+    next.corp.archives.faceUp.length === prev.corp.archives.faceUp.length &&
+    next.corp.score === prev.corp.score;
   const virusPurged =
     !isSetup &&
-    prev.activePlayer === 'corp' &&
-    ((prev.corp.clicks - next.corp.clicks >= 3 && purgedVirusCount >= 1) || purgedVirusCount >= 2);
+    (flyswatterRezzedOnRun ||
+      corpBasicPurge ||
+      purgedVirusCount >= 2 ||
+      (purgedVirusCount >= 1 &&
+        remainingVirusCount === 0 &&
+        (corpRezzedCardSource !== null || corpDerezzedCard)));
 
   // 7. Run Lifecycle: Initiation (Circuit Conduit Jack-In), Redirect, and End (Jack-Out vs ETR)
   let runInitiated: Omit<RunInitiatedEvent, 'id'> | null = null;
