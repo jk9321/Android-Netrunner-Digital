@@ -24,13 +24,15 @@ After the Runner rework, SET - ROUND - SET - ROUND until all wanted cards are in
 ### RULE-SET-STEP-4
 4. AI data: one entry per card in `src/ai/cards/<set>.ts`; re-tag older cards that interact. Ice that gains subroutines when encountered (Starlit Knight) needs a `gainsOnEncounter` entry, or the Runner AI prices the run against the printed subroutines only.
    A Corp card that uses, needs or spends the Runner's tags gets a `tagUse` entry (`src/ai/cards/types.ts` TagUse, F119); the tag clock reads only that, never the `ifTagged` flag (`tests/tagUse.test.ts` pins today's set).
-   Shared facts (Jeff 2026-12-04, after the Parhelion AI red team): mark each card against the game facts the AI reads elsewhere: points to win, an agenda's advancement requirement, clicks per turn, damage or costs added to a steal, access or trash, whether ice or a card stops or changes a run, and a cost or rez modifier. Each mark needs its AI reader fixed (grep the readers, `RULE-SEAM-READERS`), not only the card's entry, and one danger-board test per marked card: a set-up position where ignoring the card loses, asserting the AI's right call. Before the set merges to beta, a fresh thread red-teams its AI entries and readers read-only (`RULE-ADVERSARIAL`).
+   Shared facts (Jeff 2026-12-04, after the Parhelion AI red team): mark each card against the game facts the AI reads elsewhere: points to win, an agenda's advancement requirement, clicks per turn, damage or costs added to a steal, access or trash, whether ice or a card stops or changes a run, and a cost or rez modifier. Each mark needs its AI reader fixed (grep the readers, `RULE-SEAM-READERS`), not only the card's entry, and one danger-board test per marked card: a set-up position where ignoring the card loses, asserting the AI's right call. Choice cards (Jeff 2026-12-06): one pinned-board test per card that gives the AI a choice (an optional prompt, a paid or triggered ability: Tsakhia, Poison Vial), a position where the use is clearly right, asserting the AI takes it.
+   AI red team inside the set process (Jeff 2026-12-04, made a gate 12-06): before the set merges to beta, a fresh thread red-teams its AI entries and readers read-only (`RULE-ADVERSARIAL`), with step 6's usage count in hand; its serious findings are fixed or pinned before the merge, not after (the Parhelion one ran after beta: `/mnt/project-files/adversarial/2026-12-04-parhelion-ai/findings.md`).
 
 ### RULE-SET-STEP-5
 5. Startup/Standard legality and ban lists.
 
 ### RULE-SET-STEP-6
 6. Make the AI use the new cards and identities: sample real NetrunnerDB decks (test-only), run `scripts/deck-playability.ts`, add one beta picker deck per new identity. Check optional "you may X now for Y later" prompts.
+   Usage count (Jeff 2026-12-06): the set's stress games report, per new card, how often the AI played or used it and how often its trigger came up (`scripts/card-usage.ts` counts plays, installs and rezzes only; add ability uses and the trigger for the new cards). Flag every card at zero with that trigger count: zero with the trigger common is an AI gap for step 4's red team; zero with the trigger rare (Poison Vial: the Runner seldom met rezzed ice) needs a pinned board instead.
 
 ### RULE-SET-STEP-7
 7. Balance with AI self-play, read in the final rounds with every set in: Corp 50 ± 5%.
