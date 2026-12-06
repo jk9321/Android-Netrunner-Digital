@@ -43,23 +43,54 @@ if (kind === 'audit') {
   const se = Math.sqrt(d.reduce((a, b) => a + (b - mean) ** 2, 0) / (d.length - 1) / d.length);
   print({ deals: r.length, playSecs: +(play / r.length).toFixed(2), trainingSecs: +(training / r.length).toFixed(2), costPct: +((100 * (training - play)) / play).toFixed(2), pairedDiffSecs: +mean.toFixed(2), se: +se.toFixed(2), differentGames: r.filter(x => x.play.key !== x.training.key).map(x => x.seed) });
 } else if (kind === 'ship-time') {
-  // Part 7 P3 (ship-time.ts): null against base is the bar (same games); shipped is per decision, for the record
-  const r = rows().filter(x => x.kind === 'ship-time');
-  const tot = (arm, f) => r.reduce((n, x) => n + x[arm][f], 0);
-  const d = r.map(x => x.null.secs - x.base.secs);
-  const mean = d.reduce((a, b) => a + b, 0) / d.length;
-  const se = Math.sqrt(d.reduce((a, b) => a + (b - mean) ** 2, 0) / (d.length - 1) / d.length);
-  const perDecision = arm => +((1000 * tot(arm, 'secs')) / tot(arm, 'decisions')).toFixed(2);
+  // Part 7 P3 (ship-time.ts). Rev 2 (coordinator 12-06): GATE the Runner's own decision time (mean ms per decision within
+  // +25% of base; no game over 600 s of Runner time); REPORT Corp time by deck, game time, per-decision quantiles per side
+  // and the five worst seeds per side, each with and without the Topan and Tadpole deals (EXCLUDE env, comma deck ids).
+  const all = rows().filter(x => x.kind === 'ship-time');
+  const arms = ['base', 'null', 'shipped'].filter(a => all.every(x => x[a]));
+  const excluded = (process.env.EXCLUDE ?? 'vp-they-are-huge-with-it,nrdb-tadpole-of-wealth').split(',');
+  const q = (v, p) => v[Math.min(v.length - 1, Math.floor(p * v.length))];
+  const r2 = x => +x.toFixed(2);
+  const sideStats = (r, arm, side) => {
+    const list = r.flatMap(x => x[arm][side].list).sort((a, b) => a - b);
+    const ms = r.reduce((n, x) => n + x[arm][side].ms, 0), n = r.reduce((k, x) => k + x[arm][side].n, 0);
+    return { decisions: n, meanMs: r2(ms / n), median: q(list, 0.5), p90: q(list, 0.9), p99: q(list, 0.99), max: list[list.length - 1] };
+  };
+  const report = r => {
+    const out = { deals: r.length, gameSecs: {}, perDecision: {} };
+    for (const arm of arms) {
+      out.gameSecs[arm] = r2(r.reduce((n, x) => n + x[arm].secs, 0) / r.length);
+      out.perDecision[arm] = { runner: sideStats(r, arm, 'runner'), corp: sideStats(r, arm, 'corp') };
+    }
+    if (arms.includes('shipped')) {
+      const pct = side => r2((100 * (out.perDecision.shipped[side].meanMs - out.perDecision.base[side].meanMs)) / out.perDecision.base[side].meanMs);
+      out.runnerMeanPct = pct('runner');
+      out.corpMeanPct = pct('corp');
+      out.gamePct = r2((100 * (out.gameSecs.shipped - out.gameSecs.base)) / out.gameSecs.base);
+    }
+    return out;
+  };
+  const withAll = report(all);
+  const without = report(all.filter(x => !excluded.includes(x.runnerDeck) && !excluded.includes(x.corpDeck)));
+  const sideSecs = (x, arm, side) => x[arm][side].ms / 1000;
+  const worst = side => [...all].sort((a, b) => sideSecs(b, 'shipped', side) - sideSecs(a, 'shipped', side)).slice(0, 5)
+    .map(x => ({ seed: x.seed, corp: x.corpDeck, runner: x.runnerDeck, baseSecs: r2(sideSecs(x, 'base', side)), shippedSecs: r2(sideSecs(x, 'shipped', side)), decisions: [x.base[side].n, x.shipped[side].n], maxMs: Math.max(...x.shipped[side].list) }));
+  const corpByDeck = {};
+  for (const x of all) for (const arm of ['base', 'shipped']) {
+    const d = (corpByDeck[x.corpDeck] ??= { deals: 0, base: { ms: 0, n: 0 }, shipped: { ms: 0, n: 0 } });
+    if (arm === 'base') d.deals++;
+    d[arm].ms += x[arm].corp.ms;
+    d[arm].n += x[arm].corp.n;
+  }
+  const runnerOver600 = all.filter(x => sideSecs(x, 'shipped', 'runner') > 600).map(x => ({ seed: x.seed, secs: r2(sideSecs(x, 'shipped', 'runner')) }));
   print({
-    deals: r.length,
-    secs: { base: +(tot('base', 'secs') / r.length).toFixed(2), null: +(tot('null', 'secs') / r.length).toFixed(2), shipped: +(tot('shipped', 'secs') / r.length).toFixed(2) },
-    msPerDecision: { base: perDecision('base'), null: perDecision('null'), shipped: perDecision('shipped') },
-    nullCostPct: +((100 * (tot('null', 'secs') - tot('base', 'secs'))) / tot('base', 'secs')).toFixed(2),
-    nullPairedDiffSecs: +mean.toFixed(3),
-    se: +se.toFixed(3),
-    shippedPerDecisionPct: +((100 * (perDecision('shipped') - perDecision('base'))) / perDecision('base')).toFixed(2),
-    nullDifferentGames: r.filter(x => x.null.key !== x.base.key || x.null.decisions !== x.base.decisions).map(x => x.seed),
-    shippedDifferentGames: r.filter(x => x.shipped.key !== x.base.key).length,
+    gate: { runnerMeanPct: withAll.runnerMeanPct, runnerMeanPass: withAll.runnerMeanPct <= 25, runnerOver600, pass: withAll.runnerMeanPct <= 25 && runnerOver600.length === 0 },
+    all: withAll,
+    [`without ${excluded.join('+')}`]: without,
+    worstRunner: worst('runner'),
+    worstCorp: worst('corp'),
+    corpByDeck: Object.fromEntries(Object.entries(corpByDeck).map(([k, d]) => [k, { deals: d.deals, baseMs: r2(d.base.ms / d.base.n), shippedMs: r2(d.shipped.ms / d.shipped.n), baseSecsPerGame: r2(d.base.ms / 1000 / d.deals), shippedSecsPerGame: r2(d.shipped.ms / 1000 / d.deals) }])),
+    shippedDifferentGames: all.filter(x => x.shipped.key !== x.base.key).length,
   });
 } else if (kind === 'live') {
   const r = rows().filter(x => x.kind === 'live');
