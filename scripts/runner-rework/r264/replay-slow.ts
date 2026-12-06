@@ -60,6 +60,8 @@ const BIG = Number(process.env.BIG ?? 200000);
 let stepNo = 0, turn = 0;
 const big: unknown[] = [];
 const sizes: number[] = [];
+const dumped = new Set<number>();
+let stepState: unknown = null;
 for (const entry of ['fromIce', 'fromRunStart', 'fromServer', 'fromRedirect', 'fromMovement']) {
   const f = P[entry];
   P[entry] = function (...args: unknown[]) {
@@ -87,6 +89,10 @@ for (const entry of ['fromIce', 'fromRunStart', 'fromServer', 'fromRedirect', 'f
           labels: [...labels].slice(0, 20),
         };
         big.push(rec);
+        if (process.env.DUMP_DIR && !dumped.has(stepNo)) {
+          dumped.add(stepNo);
+          writeFileSync(`${process.env.DUMP_DIR}/${process.env.SEED}-big-step${stepNo}.json`, JSON.stringify(stepState));
+        }
         console.log(JSON.stringify(rec));
       }
     }
@@ -99,6 +105,7 @@ const g = new GameRunner(createInitialGameState(deckGameSetup(d.seed, d.corp, d.
 const t0 = performance.now();
 for (stepNo = 0; stepNo < Number(process.env.MAX_STEPS ?? 4000); stepNo++) {
   const s = g.state;
+  stepState = s;
   turn = s.turnNumber;
   const a = performance.now();
   if (process.env.DUMP_STEPS && process.env.DUMP_STEPS.split(',').map(Number).includes(stepNo)) writeFileSync(`${process.env.DUMP_DIR ?? '.'}/${process.env.SEED}-step${stepNo}.json`, JSON.stringify(s));
