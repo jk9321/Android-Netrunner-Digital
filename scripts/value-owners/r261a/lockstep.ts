@@ -12,7 +12,7 @@
  *
  * Classes of a board (what R-261a can move): 'hammer' an installed Hammer (its break limit, read by breakableTogether);
  * 'r261' a card R-261a reads anywhere in view (Matryoshka, Poison Vial, WAKE, Raindrops, Time Bomb, Hush, Hafrun,
- * Unsmiling Tsarevna, Anvil; a hushed ice has Hush in the rig). Moved picks are reported by class, Hammer first, each first difference located
+ * Unsmiling Tsarevna, Anvil; R-261b's Tsakhia, Nanisivik Grid, ZATO City Grid; a hushed ice has Hush in the rig). Moved picks are reported by class, Hammer first, each first difference located
  * (deal, step, turn, side, kind, run, what was asked).
  *
  *   ARGS="BASE=<full sha> COMMITS=tip:<sha> POOL=batch,nrdb,human" npx vite-node scripts/value-owners/r261a/lockstep.ts
@@ -57,8 +57,8 @@ type Side = 'corp' | 'runner';
 type How = 'act' | 'window';
 
 const HAMMER = '34126';
-/** Matryoshka, Poison Vial, WAKE, Raindrops, Time Bomb, Hush, Hafrun, Unsmiling Tsarevna, Anvil. */
-const R261 = new Set(['33094', '33077', '33078', '33068', '33069', '33071', '33108', '33117', '33124']);
+/** Matryoshka, Poison Vial, WAKE, Raindrops, Time Bomb, Hush, Hafrun, Unsmiling Tsarevna, Anvil; R-261b: Tsakhia, Nanisivik Grid, ZATO City Grid. */
+const R261 = new Set(['33094', '33077', '33078', '33068', '33069', '33071', '33108', '33117', '33124', '33074', '33111', '33127']);
 
 const pickKey = (a: unknown): string => {
   if (!a || typeof a !== 'object') return JSON.stringify(a ?? null);
