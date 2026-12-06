@@ -1,0 +1,8 @@
+Learn runner-1 step 15 (keep) at e2cb2c00f8de99d975a89418408ab61de000f9ce, side runner
+pairs 6500, read 6492, dropped 8; capped games plus 80, minus 29, both 8; mean game 74.5 s
+keep combined: 2.90 +/- 0.76 points (n 6492), mean - 2 SE 1.37
+keep published: 2.77 +/- 1.06 points (n 3245), mean - 2 SE 0.65
+keep family: 3.02 +/- 1.10 points (n 3247), mean - 2 SE 0.83
+keep heldOut: 2.07 +/- 1.13 points (n 2997), mean - 2 SE -0.18
+keep verdict: KEEP 
+chain stops: keep test: KEEP; the pin gate is a local test
