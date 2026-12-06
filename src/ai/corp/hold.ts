@@ -1,9 +1,10 @@
 import { CardInstance, GameState, activePrompt, cardDef, getCardScript, isLegalAction, rezCostOf, availableCredits } from '../../core';
 import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
-import { canBreakSubroutinesWith, iceScript, iceSubroutines, iceSubtypes, isBioroid } from '../../core/engine/ice';
-import { approachFacts, bioroidBreakClicks, breakPlans, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts } from '../runs';
+import { breakBlocker, iceScript, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
+import { activeIceScript, iceHushed } from '../../core/engine/lostAbilities';
+import { approachFacts, bioroidBreakClicks, breakPlans, breakRoom, clickBreaks, iceFacts, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts, SWAP_LABEL } from '../runs';
 import { CARDS } from '../cards';
-import type { TollFacts } from '../cards/types';
+import type { HoldFacts, TollFacts } from '../cards/types';
 import { counters } from '../../core/engine/cardEffects';
 import { pricing, withPricing } from '../pricing';
 import { memo } from '../valueModel';
@@ -216,6 +217,12 @@ export interface WalkStart {
   fresh: boolean;
   /** The ice the turn's end derezzes by the Corp's pick (turnEndDerezPicks; a fresh start only). */
   picked: string[];
+  /**
+   * R-261b: the server whose first encounter this turn has its subroutines resolve as "Do 1 net damage" (HoldFacts
+   * firstEncounterSwap: Tsakhia "Bankhar" Gantulga's chosen server, not yet met), from the board on a turn under way
+   * or a run; a fresh start's choice is not made yet, so a caller that assumes one sets it (the Corp's question).
+   */
+  swap?: string;
 }
 
 /** Every way of taking `k` of `list`, in list order. */
@@ -252,11 +259,14 @@ export function walkStart(state: GameState, runnerTurn: boolean, fresh = runnerT
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
   const index = new Map(rig.map((c, i) => [c.instanceId, i]));
   const virus = rig.map(c => counters(c, 'virus'));
-  const power = rig.map(c => counters(c, 'power'));
+  // R-261a: a copy-breaker's faceup hosted copies ride in its power slot (BreakerFacts.breakByHostedCopy: Matryoshka holds
+  // no power counters); a turn's start turns every copy faceup (its "when your turn begins", rules 5.7.1d)
+  const copies = (c: CardInstance) => (c.hostedCards ?? []).filter(h => h.cardCode === c.cardCode && (runnerTurn && fresh ? true : !h.tokens?.facedown)).length;
+  const power = rig.map(c => (CARDS[c.cardCode]?.runFacts?.breaker?.breakByHostedCopy ? copies(c) : counters(c, 'power')));
   const derezzed = new Set<string>();
   if (runnerTurn && fresh) {
     // When a turn ends, Lycian Multi-Munition derezzes itself: by the Runner's next turn it is unrezzed
-    for (const sv of Object.values(state.corp.servers)) for (const c of sv.ice) if (c.isRezzed && CARDS[c.cardCode]?.holdFacts?.turnEndDerezSelf) derezzed.add(c.instanceId);
+    for (const sv of Object.values(state.corp.servers)) for (const c of sv.ice) if (c.isRezzed && iceFacts(state, c)?.turnEndDerezSelf) derezzed.add(c.instanceId);
     // 5.7.1d: the Runner's turn begins: Botulus and Tranquilizer place a counter, then Tranquilizer derezzes its host at 3
     rig.forEach((c, i) => {
       const t = CARDS[c.cardCode]?.holdFacts?.runnerTurnStart;
@@ -269,7 +279,17 @@ export function walkStart(state: GameState, runnerTurn: boolean, fresh = runnerT
   // When the Runner's turn ends, Lightning Laboratory derezzes the ice of the Corp's pick: by its next turn it is unrezzed
   const pick = runnerTurn && fresh ? (picked ?? turnEndDerezPicks(state)[0]) : [];
   for (const id of pick) derezzed.add(id);
-  return { rig, index, virus, power, derezzed, runnerTurn, fresh: runnerTurn && fresh, picked: pick };
+  const swap = runnerTurn && fresh ? undefined : swapPending(state, rig);
+  return { rig, index, virus, power, derezzed, runnerTurn, fresh: runnerTurn && fresh, picked: pick, ...(swap ? { swap } : {}) };
+}
+
+/** R-261b: the server a rig card's first-encounter swap still waits for this turn (WalkStart.swap), or undefined. */
+function swapPending(state: GameState, rig: CardInstance[]): string | undefined {
+  for (const c of rig) {
+    const server = CARDS[c.cardCode]?.holdFacts?.firstEncounterSwap?.(state, c);
+    if (server) return server;
+  }
+  return undefined;
 }
 
 /** The server's ice as the walk meets it, innermost first; inS and bypassed are set per rez set. */
@@ -283,7 +303,9 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
   const locked = !start.runnerTurn && runFlag(state, RunFlag.poolLocked) > 0;
   return ice.map(c => {
     const rezzed = c.isRezzed && !start.derezzed.has(c.instanceId);
-    const choices = rezzed ? undefined : CARDS[c.cardCode]?.holdFacts?.rezChoosesSubtypes;
+    // R-261a (the Hush gate): a hushed ice's own abilities (its entry facts, its click break, its own break price) are none
+    const facts = iceFacts(state, c);
+    const choices = rezzed ? undefined : facts?.rezChoosesSubtypes;
     // An ice whose subtypes the Corp chooses at its rez is met without an earlier choice (the derez clears it)
     const up = choices ? { ...c, isRezzed: true, chosenSubtypes: undefined } : c.isRezzed ? c : { ...c, isRezzed: true };
     const view = withIce(state, up);
@@ -292,8 +314,11 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       const b = CARDS[start.rig[i].cardCode].holdFacts!.hostBypass!;
       return { idx: i, per: b.creditsPerSubroutine, unless: b.unlessSubtype };
     });
-    const subs = plannedSubroutines(view, up).map(sub => subroutineFacts(sub.label));
-    const bioroid = isBioroid(c);
+    // A turn ahead meets every ice in an encounter of its own (6.9.3): the encounter under way's switches are not read
+    const subs = plannedSubroutines(start.runnerTurn ? outsideEncounter(view) : view, up).map(sub => subroutineFacts(sub.label));
+    const bioroid = clickBreaks(state, c);
+    // R-261a: the ice's break limit on a non-breaker's breaks this run (a turn's run is not the run under way)
+    const room = breakRoom(start.runnerTurn && view.activeRun ? { ...view, activeRun: null } : view, up, null);
     return {
       card: up,
       id: c.instanceId,
@@ -302,28 +327,42 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       inS: false,
       subs,
       types: iceSubtypes(up, state),
+      ...(room < Infinity ? { room } : {}),
       botulus: hostedHere(r => !!CARDS[r.cardCode]?.holdFacts?.breaksHostSubroutine),
       bypassers,
-      selfCredits: iceScript(c)?.runnerBreakCost,
+      selfCredits: iceScript(c)?.runnerBreakCost !== undefined ? activeIceScript(state, c)?.runnerBreakCost : undefined,
       bioroid,
       breakClicks: bioroid ? Array.from({ length: subs.length + 2 }, (_, y) => bioroidBreakClicks(up, y)) : [],
-      anyBreaker: canBreakSubroutinesWith(c, null),
-      rezFacts: CARDS[c.cardCode]?.holdFacts?.rezDuringRun,
-      encounterFacts: CARDS[c.cardCode]?.holdFacts?.encounter,
-      noSpendFrom: CARDS[c.cardCode]?.holdFacts?.resolvingNoSpend?.threatAtLeast,
+      anyBreaker: !iceScript(c)?.fracterOnly || !breakBlocker(state, c, null),
+      rezFacts: facts?.rezDuringRun,
+      encounterFacts: facts?.encounter,
+      ...encounterChoiceOf(state, c, facts),
+      noSpendFrom: facts?.resolvingNoSpend?.threatAtLeast,
       granters: hostedHere(r => !!getCardScript(r.cardCode)?.grantsIceSubtypes?.length),
       broken: encounter?.iceId === c.instanceId ? [...encounter.broken] : undefined,
       resolving: encounter?.iceId === c.instanceId && encounter.resolvingIndex !== null ? true : undefined,
       begun: encounter?.iceId === c.instanceId && (!encounter.onEncounterPending || encounter.resolvingIndex !== null) ? true : undefined,
       // AP and destroyer are printed subtypes only (iceSubtypes reads barrier, code gate and sentry, the ones a card grants)
-      rezGains: anyIce && (cardDef(c).keywords ?? '').toLowerCase().split(/\s*-\s*/).some(k => anyIce.subtypes.includes(k)) ? subroutineFacts(anyIce.gains) : undefined,
-      liability: !!CARDS[c.cardCode]?.holdFacts?.rezBadPublicityOrTag,
+      rezGains: anyIce && !iceHushed(state, c) && (cardDef(c).keywords ?? '').toLowerCase().split(/\s*-\s*/).some(k => anyIce.subtypes.includes(k)) ? subroutineFacts(anyIce.gains) : undefined,
+      liability: !!facts?.rezBadPublicityOrTag,
       // Saci's credits go to the pool, which a run that locks it cannot spend from (Aircheck: "you cannot lose or spend
       // credits from your credit pool"; the "cannot" wins, 1.2.2): under the lock they pay nothing (AI-HOLD-MINOR-GAPS 1)
       rezPays: locked ? [] : hostedHere(r => !!CARDS[r.cardCode]?.holdFacts?.hostRezPays).map(i => [i, CARDS[start.rig[i].cardCode].holdFacts!.hostRezPays!] as [number, number]),
       choices,
     };
   });
+}
+
+/**
+ * R-261b: the Corp's choice as the Runner encounters `ice` (WalkIce.encounterChoice): its own (`facts`, already empty
+ * on a hushed ice: Anvil's, while the Corp has another installed card to trash) and a rezzed root card's of its server
+ * that the ice gains (ZATO City Grid's; a hushed ice cannot gain it).
+ */
+function encounterChoiceOf(state: GameState, ice: CardInstance, facts: HoldFacts | undefined): Pick<WalkIce, 'encounterChoice'> {
+  const sv = Object.values(state.corp.servers).find(v => v.ice.some(c => c.instanceId === ice.instanceId));
+  const resolve = !!sv && !iceHushed(state, ice) && sv.root.some(c => c.isRezzed && CARDS[c.cardCode]?.holdFacts?.serverIceEncounter?.resolve);
+  const unbreakable = !!facts?.encounterChoice?.unbreakable && Object.values(state.corp.servers).some(v => [...v.ice, ...v.root].some(c => c.instanceId !== ice.instanceId));
+  return resolve || unbreakable ? { encounterChoice: { ...(resolve ? { resolve: true as const } : {}), ...(unbreakable ? { unbreakable: true as const } : {}) } } : {};
 }
 
 /**
@@ -398,20 +437,31 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     grip: state.runner.grip.length,
     rig: start.rig.map(c => {
       const keywords = cardDef(c).keywords ?? '';
-      return { trojan: /\btrojan\b/i.test(keywords), purgeTrash: !!CARDS[c.cardCode]?.holdFacts?.trashedOnPurge, counted: !!CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine || /icebreaker/i.test(keywords) };
+      return { trojan: /\btrojan\b/i.test(keywords), purgeTrash: !!CARDS[c.cardCode]?.holdFacts?.trashedOnPurge, counted: !!CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine || !!CARDS[c.cardCode]?.runFacts?.breaksAfterFirst || /icebreaker/i.test(keywords) };
     }),
+    ...vialsOf(start),
     lenders: borrows ? lenders(state, targets, start.derezzed) : [],
     plans,
     types,
     bypasses: bypassCards(state, start),
     ...firstIceOf(state, start),
     ...turnStartOf(state, start),
+    ...swapOf(state, start),
     firstDraw: [...start.rig, state.runner.identity].reduce((n, c) => Math.max(n, (c && getCardScript(c.cardCode)?.modifiers?.firstBasicDraw) || 1), 1),
     runBegins: runBegins(state, start),
     // R-210 (rules 1.13.13): a rig card taken from the rig takes the cards installed on it, for both readings
     ...(rigHosts ? { rigHosts } : {}),
     ...shred,
   };
+}
+
+/** R-261a: the rig's cards that break after a first break (WalkBoard.vials: Poison Vial), by rig index. */
+function vialsOf(start: WalkStart): Pick<WalkBoard, 'vials'> {
+  const vials = start.rig.flatMap((c, idx) => {
+    const f = CARDS[c.cardCode]?.runFacts?.breaksAfterFirst;
+    return f ? [{ idx, per: f.per }] : [];
+  });
+  return vials.length ? { vials } : {};
 }
 
 /** The rig's bypass cards (WalkBoard.bypasses): bypassModes on the board, by rig index. */
@@ -424,6 +474,12 @@ function bypassCards(state: GameState, start: WalkStart): BypassCard[] {
     card.modes.push({ met: m.met, counter: m.cost.counter, once: m.cost.once?.per, free: m.free, spent: !!(m.cost.trashed || m.cost.removed) });
   }
   return out;
+}
+
+/** R-261b: the ice of WalkStart.swap's server and the subroutine each of its subroutines resolves as (WalkBoard.swapFirst). */
+function swapOf(state: GameState, start: WalkStart): Pick<WalkBoard, 'swapFirst'> {
+  const ice = start.swap ? (state.corp.servers[start.swap]?.ice ?? []) : [];
+  return ice.length ? { swapFirst: { ice: ice.map(c => c.instanceId), sub: subroutineFacts(SWAP_LABEL) } } : {};
 }
 
 /** The run under way's first-ice uses (WalkBoard.firstIce), 'thisRun' only; the count keyed up to one past the last use's. */
@@ -478,7 +534,11 @@ function runBegins(state: GameState, start: WalkStart): RunBegin[] {
 function planFor(board: GameState, start: WalkStart, card: CardInstance, z: number): WalkPlan[] {
   // R-232: the lowering cards' counters at the walk's start (Leech), spent by the walk as it goes (Walk.usable)
   const lowers = lowerView(start.rig, (_, i) => start.virus[i]);
-  return breakPlans(withIce(board, card), card, z, { gripCards: board.runner.grip.length + board.runner.stack.length, lowers }).flatMap(({ plan: p, spends }) => {
+  // R-261a: the copy-breakers' faceup copies at the walk's start (walkStart's power slot), and a turn's run is not the
+  // run under way (its break limits are that run's)
+  const copies = new Map(start.rig.flatMap((c, i) => (CARDS[c.cardCode]?.runFacts?.breaker?.breakByHostedCopy ? [[c.instanceId, start.power[i]] as const] : [])));
+  const view = { gripCards: board.runner.grip.length + board.runner.stack.length, lowers, ...(copies.size ? { copies } : {}), ...(start.runnerTurn ? { nextRun: true as const } : {}) };
+  return breakPlans(withIce(board, card), card, z, view).flatMap(({ plan: p, spends }) => {
     const breaker = start.index.get(p.breaker.instanceId);
     if (breaker === undefined) return [];
     const c = spends.counters;
@@ -617,6 +677,7 @@ export function firstState(state: GameState, start: WalkStart, clicks: number, c
     used: [],
     usedRun: [],
     enc: 0,
+    ...(start.swap ? { swap: true as const } : {}),
   };
 }
 

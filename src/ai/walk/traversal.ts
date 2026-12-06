@@ -50,6 +50,7 @@ export function rigReadsOf(board: WalkBoard, targets: SearchTarget[], counted: n
     }
   }
   for (const c of board.bypasses) out.add(c.idx);
+  for (const c of board.vials ?? []) out.add(c.idx);
   for (const b of board.runBegins) {
     out.add(b.idx);
     if (b.trashForCost) board.rig.forEach((_, i) => out.add(i));
@@ -67,6 +68,20 @@ export function rigReadsOf(board: WalkBoard, targets: SearchTarget[], counted: n
   });
   return out;
 }
+
+/**
+ * R-264 (brief rd-264-walk-size.md rev 1, item B): a walk over its reading's budget (Reading.budget: memo entries of one
+ * Traversal) stops with this, and the reader answers the question again at a coarser grain (Reading.grain).
+ */
+export class WalkBudget extends Error {}
+
+/**
+ * R-264: a coarser walk, each a lower bound on the Runner's worth (only the Runner's options are cut; every Corp choice
+ * stays), so it can turn a run into no run, never the reverse. 'noRerun': no rerun after a stopper's end (the stopped
+ * line ends as the stop leaves it). 'jack': no rerun, and after the first ice it meets the Runner jacks out at the
+ * Movement Phase (6.9.4c), so the walk meets at most one ice before the server: bounded on any board, a legal line.
+ */
+export type WalkGrain = 'noRerun' | 'jack';
 
 /** The walk work a cross-question memo's answer cost: the counters when it began (workMark) against now. */
 export interface WalkWork { q: number; w: number }
@@ -105,6 +120,12 @@ export interface WalkIce {
   fits?: number;
   subs: SubFacts[];
   types: string[];
+  /**
+   * R-261a: the most of its subroutines a card ability that is not an icebreaker's may break in an encounter with it this
+   * run (the engine's breakableTogether: Unsmiling Tsarevna's 1, Hammer's 1), bounding the encounter's breaks when Botulus,
+   * the ice's own ability or Poison Vial takes a part (each breaker's own limit is in its plans). Absent: no limit.
+   */
+  room?: number;
   /** Rig indexes of the Botulus programs it hosts ("Hosted virus counter: Break 1 subroutine on host ice"). */
   botulus: number[];
   /** Hosted cards that bypass it for credits (Physarum Entangler): rig index, credits a subroutine, the subtype it can't bypass. */
@@ -119,6 +140,16 @@ export interface WalkIce {
   rezFacts?: HoldFacts['rezDuringRun'];
   /** What the Runner meets as the encounter begins (6.9.3a: Funhouse, Seraph, Jaguarundi; Paywall). */
   encounterFacts?: HoldFacts['encounter'];
+  /**
+   * R-261b: the Corp's choice as the encounter begins (Traversal.corpEncounter): `resolve` (ZATO City Grid's gained
+   * ability: the ice trashed to resolve 1 subroutine of the Corp's choice, the encounter over), `unbreakable` (Anvil: another
+   * installed card trashed, no printed subroutine broken this encounter). The Corp's cards lost are each reader's price
+   * (SearchIce.trashLoss, anvilLoss; WalkState.lost). Absent: none.
+   */
+  encounterChoice?: { resolve?: true; unbreakable?: true };
+  /** R-261b: the reader's price of the Corp's cards lost to encounterChoice: this ice (`resolve`), its cheapest other card (`unbreakable`). */
+  trashLoss?: number;
+  anvilLoss?: number;
   /** R-141: from this threat level on, no credit is spent while its subroutines resolve (Attini; HoldFacts.resolvingNoSpend). */
   noSpendFrom?: number;
   /** Rig indexes of the hosted cards that give it subtypes (Chromatophores): a Corp trash of one changes them. */
@@ -235,6 +266,24 @@ export interface RigFacts {
  * subtypes are gathered for every number of subroutines and every set of the hosted cards that give subtypes gone.
  */
 export interface WalkBoard {
+  /**
+   * R-261b: the ice of the server whose first encounter this turn resolves each subroutine as `sub` (Tsakhia "Bankhar"
+   * Gantulga's "Do 1 net damage"; corp/hold.ts swapOf, from WalkStart.swap), while WalkState.swap holds. Absent: none.
+   */
+  swapFirst?: { ice: string[]; sub: SubFacts };
+  /**
+   * R-261b: as the Runner approaches `server` (6.9.4g), the Corp turns a facedown Archives ice faceup and resolves 1 of
+   * its subroutines (Nanisivik Grid): the run ends with chance `p`, else `net` net damage with chance `net.p`. Each
+   * reader's own view (the Runner's walkView: the public facedown count and its unseen pool; never from walkBoard, the
+   * shared gather). Read through Reading.odds (absent: certain at p 1, else not). Absent: none.
+   */
+  archivesSub?: { server: string; p: number; net?: { p: number; n: number } };
+  /**
+   * R-261a: the rig's cards that break after a first break this encounter (RunFacts.breaksAfterFirst: Poison Vial, "Hosted
+   * power counter: Break up to 2 subroutines. Use this ability only if you have already broken a subroutine during this
+   * encounter"), by rig index, `per` subroutines a power counter, in rig order (the order the walk spends them). Absent: none.
+   */
+  vials?: { idx: number; per: number }[];
   badPublicity: number;
   threat: number;
   hq: number;
@@ -364,6 +413,13 @@ export interface WalkState {
   reran?: boolean;
   /** R-211: the server the run approaches and breaches after a redirect (WalkRedirect), this run only; absent, the target's. */
   dest?: string;
+  /** R-261b: the Corp's cards lost to its encounter choices, `${ice id}:z` (ZATO: the ice) or `${ice id}:a` (Anvil: its other card), sorted. */
+  lost?: string[];
+  /**
+   * R-261b: WalkBoard.swapFirst still waits for its first encounter (once a turn, across the turn's runs and retries:
+   * cleared as the walk first encounters an ice of that server, bypassed or not). Absent: met, or none.
+   */
+  swap?: true;
 }
 
 /** A break plan as the walk spends it: breakPlans' credits and its spends, by rig index. */
@@ -488,6 +544,21 @@ export interface Reading<V, S extends WalkState = WalkState> {
    * read, the trashed card already gone from the grip (the subroutine's damage before it; R-142, the bounced cards).
    */
   chance(p: number | undefined, yes: () => V, no: () => V, ws: S): V;
+  /** R-261b: `yes` with chance `p`, else `no` (WalkBoard.archivesSub). Absent: `yes` only at p 1 (a reader that knows). */
+  odds?(p: number, yes: () => V, no: () => V): V;
+  /**
+   * R-264: the most memo entries one Traversal under this reading may make; past it the walk throws WalkBudget (a
+   * question's own size, the same in every algebra, so the line pass, the search and a NotDyadic re-walk stop at the same
+   * node). Absent: no bound (the Corp's hold walk: no stoppers, so no rerun; its reply cap bounds it).
+   */
+  readonly budget?: number;
+  /** R-264: the coarser walk (WalkGrain) a reader asks after a WalkBudget; absent, the full walk. */
+  readonly grain?: WalkGrain;
+  /**
+   * R-265: a new run begins (5.2.7f: the rerun after a stopper's end, a later run): the reading's marks that last until
+   * the end of a run are gone, expired at 6.9.6d (CR 6.8.5). Absent: the reading carries no such mark.
+   */
+  newRun?(ws: S): S;
   /** The end board's records (BoardMark); the Corp's reading keeps none. Needed with leavesOut or noStealEnds off. */
   mark?(ws: S, m: BoardMark): S;
   /** Row 5: the clicks always in the memo keys (else only where the run reads them). */
@@ -513,14 +584,14 @@ export interface Reading<V, S extends WalkState = WalkState> {
 export type LineStep =
   | { kind: 'bypass'; ice: string; card: number | 'run'; mode: number }
   | { kind: 'toll'; ice: string; answer: 'toll' | 'tags' | 'net' | 'clicks' | 'credits' }
-  | { kind: 'break'; ice: string; broken: number[]; botulus: number; clicks: number; self: number; plan?: { key: string; i: number }; lowers?: number }
+  | { kind: 'break'; ice: string; broken: number[]; botulus: number; clicks: number; self: number; plan?: { key: string; i: number }; lowers?: number; vial?: number }
   | { kind: 'unless'; ice: string; sub: number; answer: 'pay' | 'net' | 'jack' | 'trash' | 'click'; idx?: number }
   | { kind: 'jack'; after: string }
   | { kind: 'trashForCost'; card: number | null }
   /** The run is made again after a stopper's end; the steps after it are the new run's (the readers cut the line here). */
   | { kind: 'rerun'; server: string }
   | { kind: 'redirect'; server: string | null }
-  | { kind: 'corp'; what: 'liability' | 'subtypes' | 'bumi' | 'borrow' | 'takes' | 'orEnd' | 'rez' | 'stop'; ice: string; choice: string | number };
+  | { kind: 'corp'; what: 'liability' | 'subtypes' | 'bumi' | 'borrow' | 'takes' | 'orEnd' | 'rez' | 'stop' | 'encounter'; ice: string; choice: string | number };
 
 /** The walk's traversal under a reading; the Corp's is Walk (below). */
 export class Traversal<V, S extends WalkState = WalkState> {
@@ -546,6 +617,10 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private readonly tagUseful: boolean;
   /** The reading keeps the line (Reading.step): each fold's ways are handed to it with their steps. */
   private readonly st: boolean;
+  /** R-264: memo entries this walk made (Reading.budget). */
+  private entries = 0;
+  /** R-261b: each swapped ice (swappedIce), made once per walk. */
+  private readonly swaps = new Map<string, SearchIce>();
   /** R-33a: the first target is WalkBoard.turnStart's server, so the walk's turn may begin with that run (fromTurnStart). */
   readonly startsTurn: boolean;
 
@@ -631,14 +706,20 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const gripMost = sum(facts.map(gripOf)) + sum(encounters.map(e => e.unless?.netDamage ?? 0)) + borrows * most(lent.map(gripOf));
     const doubling = allEffects.some(e => e.kind === 'tags' && e.n === 'runnerTags');
     // With retries a run may be made again, so any damage can add up past the grip
-    this.drawUseful = doubling || allEffects.some(e => e.kind === 'endRun' && e.if?.kind === 'hqMoreThanGrip') || Object.values(board.plans).some(list => list.some(p => p.grip > 0)) || gripMost > board.grip || (retries && gripMost > 0);
+    this.drawUseful = doubling || allEffects.some(e => e.kind === 'endRun' && e.if?.kind === 'hqMoreThanGrip') || Object.values(board.plans).some(list => list.some(p => p.grip > 0)) || gripMost > board.grip || (retries && gripMost > 0) || !!board.swapFirst;
     // A toll reads no tags (TollFacts has no tag condition), so the approach facts add nothing here: they join tagGains
     this.tagUseful = all.some(f => f.when?.kind === 'runnerTagsAtLeast') || allEffects.some(e => (e.kind === 'endRun' && e.if?.kind === 'runnerTagsAtLeast') || ((e.kind === 'damage' || e.kind === 'tags') && e.n === 'runnerTags') || (e.kind === 'corpGainsCredits' && e.n === 'perRunnerTag'));
   }
 
+  /** A memo entry made, counted against the reading's budget (R-264: WalkBudget past it). */
+  private remember(key: string, v: V): void {
+    this.memo.set(key, v);
+    if (this.r.budget !== undefined && ++this.entries > this.r.budget) throw new WalkBudget();
+  }
+
   /** The walk state in a memo key (run j: the clicks only where they are read, the stack where a run may follow). */
   private wsKey(ws: S, j: number): string {
-    return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.board.firstEnd ? (ws.endUsed ? '|E' : '|e') : ''}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${ws.startRun ? '|S' : ''}${ws.owed ? `|o${ws.owed}` : ''}${this.r.keyTail(ws)}`;
+    return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.board.firstEnd ? (ws.endUsed ? '|E' : '|e') : ''}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${ws.startRun ? '|S' : ''}${ws.owed ? `|o${ws.owed}` : ''}${ws.swap ? '|W' : ''}${ws.lost ? `|l${ws.lost}` : ''}${this.r.keyTail(ws)}`;
   }
 
   /** The bypass uses spent, for a memo key, where read (`run`: the once-per-run flags and the run's encounters too). */
@@ -720,6 +801,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * (6.9.4c) where the reading jacks out, else it moves on to the ice at `pos` (or the server, -1).
    */
   fromMovement(ws: S, pos: number, after: string): V {
+    if (this.r.jackOut && this.r.grain === 'jack') return this.jacked(ws, after);
     const on = this.approach(ws, 0, pos);
     return this.r.jackOut ? this.r.runner(on, this.jacked(ws, after)) : on;
   }
@@ -732,6 +814,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private beforeRun(ws: S, j: number): V {
     // R-33a: after the turn-start run, the earning clicks' credits come to the pool before the next action
     if (ws.owed) return this.r.gain({ ...ws, owed: 0, startRun: false }, ws.owed, w => this.beforeRun(w, j));
+    // R-265: the run before this one has ended (6.9.6d): its run-long marks are gone (CR 6.8.5)
+    if (this.r.newRun) ws = this.r.newRun(ws);
     const runs = this.targets.length - j;
     if (ws.clicks < runs) return this.r.fail;
     const key = `b|${this.inner[j][this.targets[j].ice.length - 1] ?? this.targets[j].server}|${this.later[j]}|${ws.clicks}|${ws.tags}|${ws.grip}|${ws.stack}|${ws.corp}|${ws.hosted}|${ws.stealth}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.useKey(ws, false)}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${this.r.keyTail(ws)}`;
@@ -754,7 +838,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       // 5.2.7g: a click and 2 credits from the pool (row 1)
       if (this.tagUseful && ws.tags > 0) best = this.r.runner(best, this.r.payPool({ ...ws, clicks: ws.clicks - 1, tags: ws.tags - 1 }, 2, w => this.beforeRun(w, j)));
     }
-    this.memo.set(key, best);
+    this.remember(key, best);
     return best;
   }
 
@@ -838,8 +922,18 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private serverTolls(ws: S, j: number, k: number): V {
     const t = this.targets[j];
     const list = ws.dest === undefined ? t.approach : t.redirect?.to.find(d => d.server === ws.dest)?.approach;
-    if (!list || k >= list.length) return this.stops(ws, j, 'trigger', w => this.breach(w, j));
+    if (!list || k >= list.length) return this.archivesSub(ws, j, w => this.stops(w, j, 'trigger', x => this.breach(x, j)));
     return this.meets(ws, list[k], w => this.serverTolls(w, j, k + 1), { key: '', j }, `${ws.dest ?? t.server}^${k}`);
+  }
+
+  /** R-261b: Nanisivik Grid's subroutine from a facedown Archives ice as the run approaches its server (WalkBoard.archivesSub). */
+  private archivesSub(ws: S, j: number, then: (w: S) => V): V {
+    const a = this.board.archivesSub;
+    if (!a || (ws.dest ?? this.targets[j].server) !== a.server) return then(ws);
+    const odds = (p: number, yes: () => V, no: () => V): V => (this.r.odds ? this.r.odds(p, yes, no) : p >= 1 ? yes() : no());
+    const net = a.net;
+    const rest = () => (net ? odds(net.p, () => then(this.damaged(ws, net.n, 'net')), () => then(ws)) : then(ws));
+    return odds(a.p, () => this.ended(ws, j, then), rest);
   }
 
   /**
@@ -942,7 +1036,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
       const out = this.r.end(this.runEnds(ws), 'out');
       // After a stopper's end the Runner may run the same target again, once, the stopper spent (`stop`): a bait run's
       // worth is the run it opens
-      if (!ws.reopen || ws.clicks < 1) return out;
+      // R-264: no rerun at a coarse grain (WalkGrain)
+      if (!ws.reopen || ws.clicks < 1 || this.r.grain) return out;
       const again = this.beforeRun({ ...ws, reopen: false, reran: true, fund: 0, gone: this.taken(ws.gone, ws.mayfly), mayfly: [], dest: undefined }, j);
       return this.r.runner(out, this.st ? this.r.step!({ kind: 'rerun', server: this.targets[j].server }, again) : again);
     }
@@ -984,7 +1079,9 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const ice = this.targets[j].ice[pos];
     // Row 14: the Movement Phase after the ice, rezzed, unrezzed or bypassed (6.9.4a-c): the Runner may jack out before
     // it moves inward or approaches the server (6.1.5a; before the server's approach tolls, 6.9.4g)
-    const next = this.r.jackOut ? (w: S) => this.r.runner(this.approach(w, j, pos - 1), this.jacked(w, ice.id)) : (w: S) => this.approach(w, j, pos - 1);
+    // R-264: at the 'jack' grain the Runner jacks out after the first ice it meets (WalkGrain)
+    const jackOnly = this.r.jackOut && this.r.grain === 'jack';
+    const next = jackOnly ? (w: S) => this.jacked(w, ice.id) : this.r.jackOut ? (w: S) => this.r.runner(this.approach(w, j, pos - 1), this.jacked(w, ice.id)) : (w: S) => this.approach(w, j, pos - 1);
     let v: V;
     // An ice that trashed itself on an earlier run of the turn is not there (passed as if it were not installed, so with
     // no Movement Phase of its own)
@@ -999,7 +1096,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       v = ice.inS && paid >= 0 ? this.liability({ ...ws, corp: paid, up: [...ws.up, ice.id].sort(), moved: true }, ice, w => this.r.gain(w, pays(w), x => this.rezzed(x, ice, next, { key: at, j }))) : next(ws);
     } else v = this.encounter(ws, ice, next, { key: at, j });
     // Row 13: a bypass is an option of the encounter, for every reading
-    this.memo.set(key, v);
+    this.remember(key, v);
     return v;
   }
 
@@ -1078,7 +1175,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * as the engine counts it (beginEncounter: an ice rezzed on approach and a bypassed encounter count; the encounter under
    * way when a 'thisRun' question is asked is counted already, in the first state's `enc`).
    */
-  private encounter(ws0: S, ice: SearchIce, next: (w: S) => V, at: Step): V {
+  private encounter(ws00: S, ice0: SearchIce, next: (w: S) => V, at: Step): V {
+    // R-261b: the first encounter with the swap's server this turn: each subroutine resolves as the swap's (rules 9.8.9:
+    // still this ice's), the swap spent as the encounter begins
+    const swapped = !!ws00.swap && !!this.board.swapFirst?.ice.includes(ice0.id);
+    const ws0: S = swapped ? { ...ws00, swap: undefined } : ws00;
+    const ice = swapped ? this.swappedIce(ice0) : ice0;
     const subs = ice.subs;
     const types = this.typesOf(ice, ws0);
     const f = this.firstUses(ws0);
@@ -1104,7 +1206,41 @@ export class Traversal<V, S extends WalkState = WalkState> {
         }
       }
     }
-    return this.r.runner(best, this.tolls(ws, ice, w => this.breaks(w, ice, types, next, at), at));
+    return this.r.runner(best, this.corpEncounter(ws, ice, types, w => this.tolls(w, ice, x => this.breaks(x, ice, types, next, at), at), next, at));
+  }
+
+  /**
+   * R-261b: the Corp's choice as the encounter begins (WalkIce.encounterChoice), after the Runner's own bypasses (the
+   * active player's abilities first): none (`then`, the encounter goes on); ZATO's, the ice trashed (gone for the turn,
+   * as a stopper's) and 1 open subroutine of the Corp's choice resolved, the encounter over (`next`); Anvil's, its other
+   * card lost and every open subroutine resolved after the toll (its subroutines are all printed).
+   */
+  private corpEncounter(ws: S, ice: SearchIce, types: string[], then: (w: S) => V, next: (w: S) => V, at: Step): V {
+    const c = ice.encounterChoice;
+    if (!c || ice.begun) return then(ws);
+    const as = (v: V, choice: string | number): V => (this.st ? this.r.step!({ kind: 'corp', what: 'encounter', ice: ice.id, choice }, v) : v);
+    const lose = (k: string) => [...(ws.lost ?? []), `${ice.id}:${k}`].sort();
+    const open = ice.subs.map((_, i) => i).filter(i => !ice.broken?.[i]);
+    let v = as(then(ws), 'x');
+    if (c.resolve) {
+      const w: S = { ...ws, trashed: [...ws.trashed, ice.id].sort(), lost: lose('z') };
+      for (const i of open) v = this.r.corp(v, as(this.subroutine(w, ice.id, types, ice.subs[i], i, next, at), i));
+    }
+    if (c.unbreakable) {
+      const w: S = { ...ws, lost: lose('a') };
+      v = this.r.corp(v, as(this.tolls(w, ice, x => this.resolve(x, ice, types, open, 0, next, at), at), 'a'));
+    }
+    return v;
+  }
+
+  /** R-261b: the ice with each subroutine the swap's (WalkBoard.swapFirst), one copy per ice. */
+  private swappedIce(ice: SearchIce): SearchIce {
+    let out = this.swaps.get(ice.id);
+    if (!out) {
+      const sub = this.board.swapFirst!.sub;
+      this.swaps.set(ice.id, (out = { ...ice, subs: ice.subs.map(() => sub), ...(ice.rezGains ? { rezGains: sub } : {}) }));
+    }
+    return out;
   }
 
   /** A rig bypass use's spends, moves of the carried state (never a price): its counters, the card gone, its once flag. */
@@ -1187,14 +1323,15 @@ export class Traversal<V, S extends WalkState = WalkState> {
       if (first !== undefined && ((this.r.cutsEnding && !this.retries) || open.some((i, k) => i > first && set & (1 << k)))) continue;
       const b = open.length - unbroken.length;
       const resolve = (w: S) => this.resolve(w, ice, types, unbroken, 0, next, at);
-      const as = (v: V, botulus: number, clicks: number, self: number, plan?: { key: string; i: number }, lowers = 0): V =>
-        this.st ? this.r.step!({ kind: 'break', ice: ice.id, broken: open.filter((_, k) => set & (1 << k)), botulus, clicks, self, ...(plan ? { plan } : {}), ...(lowers ? { lowers } : {}) }, v) : v;
+      const as = (v: V, botulus: number, clicks: number, self: number, plan?: { key: string; i: number }, lowers = 0, vial = 0): V =>
+        this.st ? this.r.step!({ kind: 'break', ice: ice.id, broken: open.filter((_, k) => set & (1 << k)), botulus, clicks, self, ...(plan ? { plan } : {}), ...(lowers ? { lowers } : {}), ...(vial ? { vial } : {}) }, v) : v;
       if (b === 0) {
         best = this.r.runner(best, as(resolve(ws), 0, 0, 0));
         continue;
       }
       const hosted = ice.anyBreaker ? ice.botulus.filter(i => !ws.gone.includes(i)) : [];
       const counters = hosted.reduce((n, i) => n + ws.virus[i], 0);
+      const vialHeld = this.vialBreaks(ws);
       for (let x = 0; x <= Math.min(b, counters); x++) {
         const w1 = x ? this.spendBotulus(ws, hosted, x) : ws;
         for (let y = 0; y <= b - x; y++) {
@@ -1203,22 +1340,53 @@ export class Traversal<V, S extends WalkState = WalkState> {
           if (clicks > w1.clicks) break;
           const w2 = clicks ? { ...w1, clicks: w1.clicks - clicks } : w1;
           const self = (w: S, then: (w: S) => V) => (ice.selfCredits !== undefined && y > 0 ? this.pay(w, y * ice.selfCredits, then) : then(w));
-          const z = b - x - y;
           const byClicks = ice.bioroid && y > 0 ? y : 0;
           const bySelf = ice.selfCredits !== undefined && y > 0 ? y : 0;
-          if (z === 0) {
-            best = this.r.runner(best, as(self(w2, resolve), x, byClicks, bySelf));
-            continue;
-          }
-          const list = this.planList(ice, z, w2);
-          for (let i = 0; i < list.length; i++) {
-            const p = list[i];
-            if (this.usable(w2, p)) best = this.r.runner(best, as(self(w2, w => this.payPlan(w, p, resolve)), x, byClicks, bySelf, this.st ? { key: this.planKey(ice, z, w2), i } : undefined, p.lower?.n));
+          // R-261a: Poison Vial's breaks (`v`), after a first break this encounter by any source: the encounter's own
+          // (ice.broken) or this choice's other parts; its counters spent in rig order, the last one trashing it
+          const vialMost = Math.min(b - x - y, vialHeld);
+          for (let v = 0; v <= vialMost; v++) {
+            const z = b - x - y - v;
+            if (v > 0 && x + y + z === 0 && !ice.broken?.some(Boolean)) break;
+            // A non-breaker part (Botulus, the ice's ability, the Vial) is bound by the ice's limit (WalkIce.room)
+            if (x + y + v > 0 && ice.room !== undefined && b > ice.room) continue;
+            const w3 = v ? this.spendVials(w2, v) : w2;
+            if (z === 0) {
+              best = this.r.runner(best, as(self(w3, resolve), x, byClicks, bySelf, undefined, 0, v));
+              continue;
+            }
+            const list = this.planList(ice, z, w3);
+            for (let i = 0; i < list.length; i++) {
+              const p = list[i];
+              if (this.usable(w3, p)) best = this.r.runner(best, as(self(w3, w => this.payPlan(w, p, resolve)), x, byClicks, bySelf, this.st ? { key: this.planKey(ice, z, w3), i } : undefined, p.lower?.n, v));
+            }
           }
         }
       }
     }
     return best;
+  }
+
+  /** R-261a: the breaks Poison Vial's counters still hold (WalkBoard.vials; a card gone holds none). */
+  private vialBreaks(ws: S): number {
+    let n = 0;
+    for (const c of this.board.vials ?? []) if (!ws.gone.includes(c.idx)) n += c.per * ws.power[c.idx];
+    return n;
+  }
+
+  /** R-261a: `v` subroutines broken by the Vials in rig order, a counter each `per`, an emptied Vial trashed (its text). */
+  private spendVials(ws: S, v: number): S {
+    const power = [...ws.power];
+    let gone = ws.gone;
+    let left = v;
+    for (const c of this.board.vials ?? []) {
+      if (left <= 0 || gone.includes(c.idx)) continue;
+      const k = Math.min(power[c.idx], Math.ceil(left / c.per));
+      power[c.idx] -= k;
+      left -= k * c.per;
+      if (power[c.idx] === 0 && k > 0) gone = this.taken(gone, [c.idx]);
+    }
+    return { ...ws, power, gone };
   }
 
   private spendBotulus(ws: S, hosted: number[], x: number): S {
@@ -1346,7 +1514,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const hit = this.memo.get(key);
     if (hit !== undefined) return hit;
     const v = go();
-    this.memo.set(key, v);
+    this.remember(key, v);
     return v;
   }
 

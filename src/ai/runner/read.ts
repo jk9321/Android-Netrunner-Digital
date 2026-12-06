@@ -4,7 +4,7 @@ import { WINNING_SCORE } from '../../core/engine/helpers';
 import { NOTHING, runClick, type RunOptions } from '../runs';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
-import { rezzedOn, successGain } from './walkWorth';
+import { cardGain, rezzedOn } from './walkWorth';
 import type { WalkStopper } from '../walk/traversal';
 
 /**
@@ -47,8 +47,8 @@ export interface RunRow {
   clicks: number;
   n: number;
   /**
-   * R-193: the line's success credits (successGain: 0 unless the card's run
-   * succeeded on its end), the card they leave (successFrom), and what W1 holds of them ((1 - win) x EndParts.payoff): the
+   * R-193: the line's success credits (successGain: 0 unless the card's run succeeded on its end; R-261a cardGain adds
+   * the card's endCredits on every end), the card they leave (successFrom), and what W1 holds of them ((1 - win) x EndParts.payoff): the
    * ranking's row gives that back and carries the gain on its board.
    */
   gain?: number;
@@ -59,7 +59,7 @@ export function runRow(state: GameState, server: string, options: RunOptions = {
   const a = runLine(state, server, options);
   if (a.refused) return { worth: -Infinity, clicks: 0, n: 0 };
   if (!a.parts || !a.end || a.startClicks === undefined) return { worth: a.worth, clicks: 0, n: 0 };
-  const gain = successGain(options, a.end);
+  const gain = cardGain(options, a.end);
   const row: RunRow = { worth: a.worth, clicks: a.parts.clicks, n: 1 + a.startClicks - a.end.clicks };
   return gain > 0 ? { ...row, gain, ...(options.successFrom ? { from: options.successFrom } : {}), payoff: (1 - a.parts.win) * a.parts.payoff } : row;
 }
@@ -146,7 +146,7 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   // The Corp's cards a stopper cost it are on the board (stopsOn, below), so their worth is given back
   // R-193: the card's success credits are on the after board (below), so the worth gives back what
   // W1 holds of them ((1 - win) x payoff; endWorth's weight), and the leaf prices the gain once, with every term that reads the pool
-  const gain = successGain(options, e);
+  const gain = cardGain(options, e);
   const worth = a.worth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + p.corpMoney - p.corpLoss - (1 - p.win) * p.payoff;
   const [programs, hardware, resources] = cards.rig;
   const r = { ...r0, rig: { ...r0.rig, programs, hardware, resources } };
