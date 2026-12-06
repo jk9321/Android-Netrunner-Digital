@@ -11,7 +11,6 @@ import { decideRez } from '../src/ai/corp/rez';
 import { corpSeenGrip } from '../src/ai/oracle';
 import { knownRdSlots } from '../src/ai/runnerReply';
 import { clearDamageThreats } from '../src/ai/effectValues';
-import { clearDeckShares } from '../src/ai/iceValues';
 import { clearBuildTargets } from '../src/ai/valueModel';
 // Namespace imports, so that on a tree without this branch (beta 8fbc771) only the tests that read the new exports fail
 import * as planner from '../src/ai/turnPlanner';
@@ -34,7 +33,6 @@ const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraw
 const reset = () => {
   clearHandCaches();
   clearDamageThreats();
-  clearDeckShares();
   clearBuildTargets();
 };
 const key = (a: GameAction | null) => (a ? JSON.stringify(Object.fromEntries(Object.entries(a).sort())) : 'null');

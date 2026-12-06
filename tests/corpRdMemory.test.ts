@@ -6,7 +6,6 @@ import { HeuristicCorpAI, HeuristicRunnerAI } from '../src/ai';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { clearHandCaches } from '../src/ai/handValues';
 import { clearDamageThreats } from '../src/ai/effectValues';
-import { clearDeckShares } from '../src/ai/iceValues';
 import { clearBuildTargets } from '../src/ai/valueModel';
 import { corpKnownRdSlots, guessHidden, guessRunnerView } from '../src/ai/runnerReply';
 import { corpDecisionView } from '../src/ai/turnPlanner';
@@ -305,7 +304,6 @@ const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraw
 const reset = () => {
   clearHandCaches();
   clearDamageThreats();
-  clearDeckShares();
   clearBuildTargets();
 };
 const key = (a: GameAction | null) => (a ? JSON.stringify(Object.fromEntries(Object.entries(a).sort())) : 'null');

@@ -11,7 +11,6 @@ import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { runRank } from './helpers/pricing';
 import { clearHandCaches } from '../src/ai/handValues';
 import { clearDamageThreats } from '../src/ai/effectValues';
-import { clearDeckShares } from '../src/ai/iceValues';
 import { clearBuildTargets } from '../src/ai/valueModel';
 import { serverHold, walkBoard, walkIce, walkStart, type Hold } from '../src/ai/corp/hold';
 import * as planner from '../src/ai/turnPlanner';
@@ -36,7 +35,6 @@ const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraw
 const reset = () => {
   clearHandCaches();
   clearDamageThreats();
-  clearDeckShares();
   clearBuildTargets();
 };
 /** Deal 1001 T6, the Runner's turn: facedown Palisade on HQ, Tithe on R&D, Regolith in remote 1 (runnerHonestView.test.ts). */

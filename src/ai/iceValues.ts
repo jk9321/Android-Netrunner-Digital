@@ -1,7 +1,7 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
 import { maxHandSize, rezCost } from '../core/engine/cardEffects';
 import { iceCost, isTrap } from './runs';
-import { corpPointScale, guardLoop, logValue, memo, pointGain, pointValue, progress } from './valueModel';
+import { corpPointScale, freezeAsked, guardLoop, logValue, memo, pointGain, pointValue, progress } from './valueModel';
 import { PACE } from './effectValues';
 import { archivedAgendaLoss } from './evaluate';
 import { corpKeepValue } from './cardValues';
@@ -245,18 +245,33 @@ export const flatIceWorth = (ice: CardInstance): number =>
   logValue('ice', 'flatIceWorth', undefined, ice.isRezzed ? P(K.ice) + P(K.rezzedIceCostShare) * (cardDef(ice).cost ?? 0) : P(K.ice), ice);
 
 const ICE_TYPES = ['barrier', 'code gate', 'sentry'] as const;
-const deckShares = new Map<string, Record<string, number>>();
-/** Empties deckIceShare's map (test-only: scripts/cache-bisect.ts). */
-export const clearDeckShares = (): void => deckShares.clear();
+/**
+ * Kept for the scripts that call it between games (scripts/cache-clears.ts aiCacheClears, read by every training game,
+ * and about 30 measurement scripts; scripts/ is outside tsc): deckIceShare has no map left to empty (R-267).
+ */
+export const clearDeckShares = (): void => undefined;
+
+/** deckIceShare's counts, by the Corp's state object: a board copied with its Corp untouched ({ ...state, runner }) shares it. */
+const sharesByCorp = new WeakMap<object, Record<string, number>>();
 
 /**
  * Share of each ice type in the Corp's decklist (public, so the Normal AI
- * stays fair), worked out once per game. Ice with two types counts for both.
+ * stays fair): the Corp's cards on this board, counted once per Corp state (R-267: a map by game id let one board's
+ * shares serve every later board with that id, such as every newGame() board of a test file, and two decklists with one
+ * seed and identity). Keyed by the Corp object rather than the position: a per-position memo counted again on 44% of
+ * asks (every runner-only copy), +1.4% decision time in the lockstep; the Corp object misses 8%. Exact while no code
+ * writes to an asked board (freezeAsked, the tests' tripwire). Ice with two types counts for both.
  */
 export function deckIceShare(state: GameState): Record<string, number> {
-  const key = `${state.id}:${state.corp.identity.cardCode}`;
-  const cached = deckShares.get(key);
-  if (cached) return cached;
+  let share = sharesByCorp.get(state.corp);
+  if (!share) {
+    share = countIceShare(state);
+    sharesByCorp.set(state.corp, share);
+    freezeAsked(state);
+  }
+  return share;
+}
+function countIceShare(state: GameState): Record<string, number> {
   const corp = state.corp;
   const cards = [
     ...corp.hq, ...corp.rd, ...corp.archives.faceUp, ...corp.archives.faceDown,
@@ -270,9 +285,7 @@ export function deckIceShare(state: GameState): Record<string, number> {
     for (const t of ICE_TYPES) if (keywords.includes(t)) count[t]++;
   }
   const total = ICE_TYPES.reduce((n, t) => n + count[t], 0);
-  const share = Object.fromEntries(ICE_TYPES.map(t => [t, total > 0 ? count[t] / total : 1 / 3]));
-  deckShares.set(key, share);
-  return share;
+  return Object.fromEntries(ICE_TYPES.map(t => [t, total > 0 ? count[t] / total : 1 / 3]));
 }
 
 /**

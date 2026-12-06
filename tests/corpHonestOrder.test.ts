@@ -10,7 +10,6 @@ import { isCorpMain } from '../src/ai/corp/lines';
 import { corpSeenGrip } from '../src/ai/oracle';
 import { guessHidden } from '../src/ai/runnerReply';
 import { clearDamageThreats } from '../src/ai/effectValues';
-import { clearDeckShares } from '../src/ai/iceValues';
 import { clearBuildTargets } from '../src/ai/valueModel';
 // A namespace import, so that on a tree without the view (beta decad444) only the tests that read it fail
 import * as planner from '../src/ai/turnPlanner';
@@ -32,7 +31,6 @@ const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraw
 const reset = () => {
   clearHandCaches();
   clearDamageThreats();
-  clearDeckShares();
   clearBuildTargets();
 };
 const key = (a: GameAction) => JSON.stringify(Object.fromEntries(Object.entries(a).sort()));

@@ -405,10 +405,12 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30050': {
     synergy: { gives: { discard: 1, ice: 0.5 } },
     value: { keep: 3, upgrade: [1.5, 0.8] },
-    // Pay 2 and 2 cards from HQ to end a run; worth it on a server holding an agenda
+    // Pay 2 and 2 cards from HQ to end a run; worth it on a server holding an agenda. R-268: its use is optional and it
+    // costs nothing to keep (rez 0), so it is never worth less than 0 to the Corp (a negative worth read the Runner's
+    // trash as a loss); its worth as an option on later runs is tracker R-269
     corp: (state, _code, { agenda, card }) => {
       const use = 2 + 2 * card;
-      return { keep: 0.5 * agenda - use, upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state, 'any', 'corp') - use)] };
+      return { keep: Math.max(0, 0.5 * agenda - use), upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state, 'any', 'corp') - use)] };
     },
     // "Whenever the Runner approaches this server, you may pay 2 credits and trash 2 cards from HQ. If you do, end the run."
     // A prompt, not a paid ability: its decision stays in prompts.ts runAnswer; the cost is for F171's compare
