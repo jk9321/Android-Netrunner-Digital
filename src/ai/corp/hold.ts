@@ -283,6 +283,23 @@ export function walkStart(state: GameState, runnerTurn: boolean, fresh = runnerT
   return { rig, index, virus, power, derezzed, runnerTurn, fresh: runnerTurn && fresh, picked: pick, ...(swap ? { swap } : {}) };
 }
 
+/**
+ * Parhelion Corp gaps item 2 (brief REV 1): the servers a fresh Runner turn may still pick for a first-encounter swap
+ * (Tsakhia "Bankhar" Gantulga: "When your turn begins, you may choose a server", rules 5.7.1d), no pick first. Gated as
+ * turnStartOf: only asked before 5.7.1d, on the Corp's turn or in the 5.7.1b window; later the pick is the engine's turn
+ * flag (walkStart's swapPending). A pick only changes a run on its server, so the picks are the servers asked with ice:
+ * the Runner chooses, so a server holds only if it holds for every pick (n + 1 walks, only with such a card installed).
+ */
+function swapPicks(state: GameState, servers: string[], fresh: boolean): (string | undefined)[] {
+  if (!fresh || (state.activePlayer !== 'corp' && state.turnStep?.kind !== 'runner_turn_start')) return [undefined];
+  const r = state.runner.rig;
+  if (![...r.programs, ...r.hardware, ...r.resources].some(c => CARDS[c.cardCode]?.holdFacts?.firstEncounterSwap)) return [undefined];
+  return [undefined, ...new Set(servers.filter(id => state.corp.servers[id]?.ice.length))];
+}
+
+/** A fresh start with the Runner's swap pick assumed (WalkStart.swap; walkBoard and firstState read it). */
+const withSwap = (start: WalkStart, swap: string | undefined): WalkStart => (swap ? { ...start, swap } : start);
+
 /** R-261b: the server a rig card's first-encounter swap still waits for this turn (WalkStart.swap), or undefined. */
 function swapPending(state: GameState, rig: CardInstance[]): string | undefined {
   for (const c of rig) {
@@ -828,9 +845,9 @@ export function questionKey(q: unknown): string {
 }
 
 /** walkPick's question (exported for tests/f146HoldQuestion.test.ts: byte-equal to the parent's, F146). */
-export function turnQuestion(state: GameState, server: string, corpCredits: number, from: TurnFrom, picked?: string[]): TurnQuestion {
+export function turnQuestion(state: GameState, server: string, corpCredits: number, from: TurnFrom, picked?: string[], swap?: string): TurnQuestion {
   const all = state.corp.servers[server]?.ice ?? [];
-  const start = walkStart(state, true, !from.rest, picked);
+  const start = withSwap(walkStart(state, true, !from.rest, picked), swap);
   const base = turnIce(state, start, server);
   const n = Math.min(all.length, 10);
   const sets: TurnQuestion['sets'] = [];
@@ -912,23 +929,26 @@ function sequenceEntries(q: TurnQuestion, a: TurnAnswer): number {
  */
 function walkRunnerTurn(state: GameState, server: string, corpCredits: number, from: TurnFrom = nextTurn(state)): Hold {
   const picks = from.rest ? [undefined] : turnEndDerezPicks(state, [server]);
-  if (picks.length === 1) return walkPick(state, server, corpCredits, from, picks[0]);
+  // The Runner's own pick as its turn begins (swapPicks: Tsakhia's server): it gets in if any pick gets it in, as with the derez
+  const swaps = swapPicks(state, [server], !from.rest);
+  if (picks.length === 1 && swaps.length === 1) return walkPick(state, server, corpCredits, from, picks[0], swaps[0]);
   // The picks that take the most rez money back first (the likeliest to let the Runner in: the answer stops there)
   const ice = state.corp.servers[server]?.ice ?? [];
   const back = (p: string[]) => ice.reduce((n, c) => n + (p.includes(c.instanceId) ? rezCostOf(state, c) : 0), 0);
-  picks.sort((a, b) => back(b!) - back(a!));
+  if (picks.length > 1) picks.sort((a, b) => back(b!) - back(a!));
   let worst: Hold | undefined;
-  for (const picked of picks) {
-    const h = walkPick(state, server, corpCredits, from, picked);
-    if (!h.holds) return h;
-    if (!worst || h.rezCost > worst.rezCost || (h.rezCost === worst.rezCost && h.margin < worst.margin)) worst = h;
-  }
+  for (const picked of picks)
+    for (const swap of swaps) {
+      const h = walkPick(state, server, corpCredits, from, picked, swap);
+      if (!h.holds) return h;
+      if (!worst || h.rezCost > worst.rezCost || (h.rezCost === worst.rezCost && h.margin < worst.margin)) worst = h;
+    }
   return worst!;
 }
 
-/** walkRunnerTurn for one start (one pick of the turn's end derez). */
-function walkPick(state: GameState, server: string, corpCredits: number, from: TurnFrom, picked: string[] | undefined): Hold {
-  const q = turnQuestion(state, server, corpCredits, from, picked);
+/** walkRunnerTurn for one start (one pick of the turn's end derez, one of the Runner's swapPicks). */
+function walkPick(state: GameState, server: string, corpCredits: number, from: TurnFrom, picked: string[] | undefined, swap?: string): Hold {
+  const q = turnQuestion(state, server, corpCredits, from, picked, swap);
   holdCacheStats.asked++;
   const anchor = pricing().anchor;
   let cache = anchor ? turnAnswers.get(anchor) : undefined;
@@ -977,16 +997,18 @@ function walkPick(state: GameState, server: string, corpCredits: number, from: T
  */
 export function turnReach(state: GameState, servers: string[], rezSets: string[][], corpCredits = state.corp.credits): { reaches: boolean; need: number; budget: number } {
   // The turn's end derez of the Corp's pick (ruling 8 (a)): reached if some pick lets the Runner in; `need` the least
-  const ways = turnEndDerezPicks(state, servers).map(picked => reachPick(state, servers, rezSets, corpCredits, picked));
+  // and the Runner's pick as its turn begins (swapPicks): reached if some pair of picks lets it in
+  const swaps = swapPicks(state, servers, true);
+  const ways = turnEndDerezPicks(state, servers).flatMap(picked => swaps.map(swap => reachPick(state, servers, rezSets, corpCredits, picked, swap)));
   return ways.reduce((a, b) => ({ reaches: a.reaches || b.reaches, need: Math.min(a.need, b.need), budget: a.budget }));
 }
 
-/** turnReach for one pick of the turn's end derez. */
-function reachPick(state: GameState, servers: string[], rezSets: string[][], corpCredits: number, picked: string[]): { reaches: boolean; need: number; budget: number } {
+/** turnReach for one pick of the turn's end derez and one of the Runner's swapPicks. */
+function reachPick(state: GameState, servers: string[], rezSets: string[][], corpCredits: number, picked: string[], swap: string | undefined): { reaches: boolean; need: number; budget: number } {
   return counted(() => {
     const budget = runnerBudget(state);
     if (!servers.length) return { reaches: true, need: 0, budget };
-    const start = walkStart(state, true, true, picked);
+    const start = withSwap(walkStart(state, true, true, picked), swap);
     const bases = new Map<string, WalkIce[]>();
     const baseOf = (id: string) => bases.get(id) ?? bases.set(id, turnIce(state, start, id)).get(id)!;
     const runs = servers.map((id, i) => runTarget(state, baseOf(id), id, new Set(rezSets[i] ?? [])));
@@ -1019,15 +1041,17 @@ export interface ReachQuestion extends TurnInput {
 
 /** The question for `servers` (the Corp's credits as they are; corpStart with a finite budget is that budget), from `from` (TurnFrom; the rest of a turn asks it of afterRun's board). */
 export function reachQuestion(state: GameState, servers: string[], from: TurnFrom = nextTurn(state)): ReachQuestion {
-  const [first, ...rest] = from.rest ? [undefined] : turnEndDerezPicks(state, servers);
-  const q = reachPickQuestion(state, servers, from, first);
-  return rest.length ? { ...q, others: rest.map(picked => reachPickQuestion(state, servers, from, picked)) } : q;
+  // Each pick of the turn's end derez with each of the Runner's swapPicks (Tsakhia's server)
+  const swaps = swapPicks(state, servers, !from.rest);
+  const [first, ...rest] = (from.rest ? [undefined] : turnEndDerezPicks(state, servers)).flatMap(picked => swaps.map(swap => [picked, swap] as const));
+  const q = reachPickQuestion(state, servers, from, ...first);
+  return rest.length ? { ...q, others: rest.map(pair => reachPickQuestion(state, servers, from, ...pair)) } : q;
 }
 
-/** reachQuestion for one pick of the turn's end derez. */
-function reachPickQuestion(state: GameState, servers: string[], from: TurnFrom, picked: string[] | undefined): ReachQuestion {
+/** reachQuestion for one pick of the turn's end derez and one of the Runner's swapPicks. */
+function reachPickQuestion(state: GameState, servers: string[], from: TurnFrom, picked: string[] | undefined, swap: string | undefined): ReachQuestion {
   return counted(() => {
-    const start = walkStart(state, true, !from.rest, picked);
+    const start = withSwap(walkStart(state, true, !from.rest, picked), swap);
     const targets = servers.map(id => runTarget(state, turnIce(state, start, id), id, new Set()));
     const input = turnInput(state, start, targets, state.corp.credits, from);
     const walked = new Map(targets.flatMap(t => t.ice.map(x => [x.id, x] as const)));
