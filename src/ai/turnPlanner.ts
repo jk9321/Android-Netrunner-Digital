@@ -47,6 +47,12 @@ export const PLANNER = {
 };
 
 /**
+ * Over `side`'s work cap (PLANNER.workCap): the one test of the cap, read by the Corp's reply budget (its `over`,
+ * runnerReply.ts replyBudget, which may be built with another cap) and the Runner's playout stop (planTurn).
+ */
+export const overWorkCap = (side: SideCode, work: number, cap = PLANNER.workCap[side]): boolean => work >= cap;
+
+/**
  * The work meter's unit, 10 x evaluate entries + walk questions + end-board worth computes / 3 (evaluate.ts evalCalls,
  * walk/traversal.ts walkWork). Round weights that rank decisions as their ms do, a guard's unit, not a fitted value. Counts, never ms, so a decision plays the
  * same on every machine.
@@ -632,11 +638,13 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   }
   memory.line = [];
   // The look-ahead opens the work meter here (after the plan-memory step): the Corp's with a reply, and the Runner's (R-270)
-  const meter = (side === 'corp' && ai.reply) || side === 'runner' ? decisionWork() : null;
-  // The Runner's cap (PLANNER.workCap.runner), asked before each candidate and after every step of its playout; once
-  // over, it stays over. The Corp's is its reply budget's `over` (replyRounds)
+  // at a Runner-rooted decision only (a Runner planner nested in a Corp decision, plan.oracle.safestRemote's playout,
+  // adds to the Corp's meter and opens nothing)
+  const meter = (side === 'corp' && ai.reply) || (side === 'runner' && pricing().rootSide === 'runner') ? decisionWork() : null;
+  // The Runner's cap, asked before each candidate and after every step of its playout; once over, it stays over. The
+  // Corp's is its reply budget's `over` (replyRounds)
   let runnerCapped = false;
-  const runnerStop = side === 'runner' && meter ? () => runnerCapped || (runnerCapped = meter() >= PLANNER.workCap.runner) : undefined;
+  const runnerStop = side === 'runner' && meter ? () => runnerCapped || (runnerCapped = overWorkCap('runner', meter())) : undefined;
   // A3 on the Runner's side only, while the L-48 debt plan.runnerDebts.dominated is on (R-184); the Corp's look-ahead tries its basic credit click too
   const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && !(side === 'runner' && plan().runnerDebts.dominated && dominated(state, r.action, ranked)));
   // The Corp: the first K of the order under the two caps, with the two candidates always in

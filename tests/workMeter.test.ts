@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, executeAction, isLegalAction } from '../src/core';
 import { HeuristicCorpAI, HeuristicRunnerAI } from '../src/ai';
-import { withPricing } from '../src/ai/pricing';
+import { asSide, withPricing } from '../src/ai/pricing';
 import { type Diagnostics, newDiagnostics } from '../src/ai/diagnostics';
 import { evalCalls } from '../src/ai/evaluate';
 import { clearHandCaches } from '../src/ai/handValues';
@@ -311,7 +311,7 @@ describe('a capped decision plays the lines it finished (U1w rev 1 item 4: S4, S
 });
 
 /** One Runner planner decision on a turn start (newGame(1)): its candidates' values and actions, the work report, the pick, its kept line. */
-function runnerDecision() {
+function runnerDecision(nested = false) {
   const s: GameState = structuredClone(newGame(1));
   startRunnerTurn(s);
   const rollout = new HeuristicRunnerAI({ planner: false });
@@ -326,7 +326,9 @@ function runnerDecision() {
   };
   d.onWork = (w, c) => (work = [w, c]);
   const memory = { line: [] as { key: string; action: GameAction }[] };
-  const pick = withPricing({ diagnostics: d }, () => inDecision(s, 'runner', () => planTurn(s, 'runner', ranked, { ...ai, memory })));
+  // A Runner-rooted decision (agentDecision's frame), or one nested in a Corp decision (`nested`)
+  const decide = () => asSide('runner', () => inDecision(s, 'runner', () => planTurn(s, 'runner', ranked, { ...ai, memory })));
+  const pick = withPricing({ diagnostics: d }, () => (nested ? asSide('corp', decide) : decide()));
   return { s, pick, values, actions, work: work as [number, boolean] | null, memory, ranked, tallied: d.planner.runnerCapped, corpTallied: d.planner.capped };
 }
 
@@ -383,6 +385,16 @@ describe("the Runner's work cap (R-270: the Corp cap's shape)", () => {
     const planned = new HeuristicRunnerAI({ }).chooseAction(s);
     const ranked = new HeuristicRunnerAI({ planner: false }).chooseAction(structuredClone(s));
     expect(planned).toEqual(ranked);
+  }, 120_000);
+
+  it('a Runner planner nested in a Corp decision (plan.oracle.safestRemote) opens no meter: a Runner cap of 0 leaves it as it was', () => {
+    const open = runnerDecision(true);
+    PLANNER.workCap.runner = 0;
+    const nested = runnerDecision(true);
+    expect(nested.work).toBeNull();
+    expect(nested.tallied).toBe(0);
+    expect(nested.pick).toEqual(open.pick);
+    expect(nested.values).toEqual(open.values);
   }, 120_000);
 
   it("the Corp's cap is the Corp's alone: a Runner cap of 0 leaves a Corp look-ahead decision as it was", () => {

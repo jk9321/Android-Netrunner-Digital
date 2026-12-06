@@ -8,6 +8,8 @@ import { join } from 'node:path';
 const args = process.argv.slice(2);
 const dir = args[0];
 const jsonOut = args.includes('--json') ? args[args.indexOf('--json') + 1] : null;
+// --cap X: the capped share a Runner cap of X would give, read off the tip's uncapped work (a decision whose work reaches X)
+const capAt = args.includes('--cap') ? Number(args[args.indexOf('--cap') + 1]) : null;
 const files = [];
 const walk = d => {
   for (const f of readdirSync(d)) {
@@ -126,6 +128,24 @@ for (const p of [...pools, ...Object.keys(groups)]) {
   lines.push(`cap share by class: ${Object.entries(s.capByClass).map(([c, v]) => `${c} ${v.look} decisions, base ${pct(v.base, v.look)}, tip ${pct(v.tip, v.look)}`).join('; ')}`);
   lines.push(`Corp rez windows moved (tip rezzes where base passed / tip passes where base rezzed / other): ${JSON.stringify(s.rezDir)}`);
   lines.push(`cap share (Corp look-ahead decisions ${s.cap.look}): base ${pct(s.cap.base, s.cap.look)}, tip ${pct(s.cap.tip, s.cap.look)}`);
+  if (p === 'all') {
+    // S1 (rev 1 red team): the Runner's capped rate per Runner deck, of its main decisions and of its planner decisions
+    const byDeck = {};
+    for (const d of ds) {
+      const x = (byDeck[d.runnerDeck ?? '?'] ??= { deals: 0, main: 0, look: 0, tip: 0, at: 0 });
+      x.deals++;
+      x.main += d.dec?.rMain?.n ?? 0;
+      x.look += d.capR?.look ?? 0;
+      x.tip += d.capR?.tip ?? 0;
+      if (capAt !== null) x.at += (d.rw?.tip ?? []).filter(w => w >= capAt).length;
+    }
+    const tot = Object.values(byDeck).reduce((a, x) => ({ main: a.main + x.main, look: a.look + x.look, tip: a.tip + x.tip, at: a.at + x.at }), { main: 0, look: 0, tip: 0, at: 0 });
+    lines.push(`Runner capped (tip) of main decisions: ${pct(tot.tip, tot.main)} (${tot.tip} of ${tot.main}; planner decisions ${tot.look})${capAt !== null ? `; at a cap of ${capAt}: ${pct(tot.at, tot.main)} (${tot.at})` : ''}`);
+    lines.push(`| Runner deck | deals | main decisions | planner decisions | tip capped | of main |${capAt !== null ? ` at ${capAt} | of main |` : ''}`);
+    lines.push(`|---|--:|--:|--:|--:|--:|${capAt !== null ? '--:|--:|' : ''}`);
+    for (const [deck, x] of Object.entries(byDeck).sort((a, b) => (capAt !== null ? b[1].at / (b[1].main || 1) - a[1].at / (a[1].main || 1) : b[1].tip / (b[1].main || 1) - a[1].tip / (a[1].main || 1))))
+      lines.push(`| ${deck} | ${x.deals} | ${x.main} | ${x.look} | ${x.tip} | ${pct(x.tip, x.main)} |${capAt !== null ? ` ${x.at} | ${pct(x.at, x.main)} |` : ''}`);
+  }
   lines.push(`Runner planner decisions ${s.capR.look}: capped base ${pct(s.capR.base, s.capR.look)}, tip ${pct(s.capR.tip, s.capR.look)}; Runner cap moves ${fd('runner:cap')}`);
   for (const tree of ['tip', 'base']) {
     const w = [...s.rw[tree]].sort((a, b) => a - b);

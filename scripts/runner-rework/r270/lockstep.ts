@@ -9,6 +9,11 @@
  * moved Runner pick on a decision the tip's cap stopped is first-differenced as 'runner:cap' and kept in `capMoves`.
  *
  *   ARGS="BASE=<full sha> COMMITS=a:<sha>,tip:<sha> POOL=batch,nrdb,human" npx vite-node scripts/runner-rework/r270/lockstep.ts
+ *
+ * The kept Runner table (S1 of the rev 1 red team) without committing it here: BASE the part 7 ship branch's commit (its
+ * src/ai/params/round-1.json plays the kept table), and a commit given as `name:<sha>@<over>-<from>`: <sha>'s src with
+ * every src file <over> changed since <from> taken from <over> (a file both changed since <from> is refused). So
+ * `tip:<R-270 sha>@<ship sha>-<beta sha the ship merged>` is R-270 on the ship branch's tables.
  * Summed by scripts/runner-rework/r270/lockstep-sum.mjs.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -26,9 +31,12 @@ readArgs();
 const BASE = process.env.BASE ?? '';
 if (!/^[0-9a-f]{40}$/.test(BASE)) throw new Error('BASE=<full sha> is required');
 const COMMITS = (process.env.COMMITS ?? '').split(',').filter(Boolean).map(x => {
-  const [name, sha] = x.split(':');
+  const [name, spec] = x.split(':');
+  const [sha, overlay] = (spec ?? '').split('@');
+  const [over, from] = (overlay ?? '').split('-');
   if (!/^[0-9a-f]{40}$/.test(sha ?? '')) throw new Error(`COMMITS: ${x} needs name:<full sha>`);
-  return { name, sha };
+  if (overlay !== undefined && !(/^[0-9a-f]{40}$/.test(over ?? '') && /^[0-9a-f]{40}$/.test(from ?? ''))) throw new Error(`COMMITS: ${x}: the overlay is @<full sha>-<full sha>`);
+  return { name, sha, over: overlay === undefined ? undefined : { over, from } };
 });
 if (COMMITS.length < 1) throw new Error('COMMITS=c1:<sha>,...,tip:<sha> is required');
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
@@ -135,6 +143,16 @@ async function main() {
     const d = join(root, n);
     mkdirSync(d, { recursive: true });
     execSync(`git archive ${shas[n]} src | tar -x -C ${d}`);
+    const over = COMMITS.find(c => c.name === n)?.over;
+    if (over) {
+      fetchSha(over.over);
+      fetchSha(over.from);
+      const files = execSync(`git diff --name-only ${over.from} ${over.over} -- src`, { encoding: 'utf8' }).split('\n').filter(Boolean);
+      const both = execSync(`git diff --name-only ${over.from} ${shas[n]} -- ${files.join(' ')}`, { encoding: 'utf8' }).trim();
+      if (both) throw new Error(`overlay on ${n}: changed on both sides: ${both}`);
+      execSync(`git archive ${over.over} ${files.join(' ')} | tar -x -C ${d}`);
+      out({ kind: 'overlay', tree: n, files });
+    }
     const t = await loadTree(n, d);
     // The cap read (co-read C2): a sink on base and the tips, its onWork the Corp look-ahead decision's work and cap
     const work: { last: Work | null } = { last: null };
@@ -314,6 +332,9 @@ async function main() {
           return;
         }
         nDiff++;
+        // DUMP_MOVED=1: every moved Runner pick's board and agent fields under OUT_DIR, to read the moved picks (S1)
+        if (process.env.DUMP_MOVED && process.env.OUT_DIR && side === 'runner')
+          writeFileSync(join(process.env.OUT_DIR, `moved-${source.pool}-${source.seed}-${step}.json`), JSON.stringify({ pool: source.pool, seed: source.seed, step, T: s.turnNumber, side, how, k, runnerDeck: source.runnerDeck, base: res.base.pick, tip: res[tipName].pick, baseWork: rb?.work, tipWork: rt?.work, tipCapped: !!rt?.capped, fields, state: s }));
         const where = cls.includes('fired') ? 'fired' : cls.includes('stop') ? 'stop' : 'other';
         if (side === 'corp' && where === 'other' && capped) {
           bumpFirst('corp:cap');

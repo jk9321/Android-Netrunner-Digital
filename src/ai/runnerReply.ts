@@ -9,7 +9,7 @@ import { pointValue, pointsTerm, sampledEndWorth, progress } from './valueModel'
 import { turnSeed } from './threatModel';
 import { inReply, note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
-import { PLANNER, currentDecisionSeed } from './turnPlanner';
+import { PLANNER, currentDecisionSeed, overWorkCap } from './turnPlanner';
 import { frameChecks, plan } from './pricing';
 import { promptInPlaceIds, promptShownIds } from './runner/prompt';
 import { corpKnowsRd, corpSeenGrip, replySamples, setOraclePlayout } from './oracle';
@@ -91,7 +91,7 @@ export function replyBudget(perLine = replySamples(REPLY.samples), cap = PLANNER
       if (low >= perLine || (open && low > 0)) return null;
       return lines.flatMap((l, line) => (l.n === low ? [{ line, from: low, count: 1 }] : []));
     },
-    over: meter => meter >= cap,
+    over: meter => overWorkCap('corp', meter, cap),
   };
 }
 
