@@ -62,7 +62,6 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'handValues:clickCache': FRAME,
   'hiddenPool:pools': 'NONE: the hidden card pools (facts of what each side has seen)',
   'iceValues:ICE_TYPES': STATIC,
-  'iceValues:deckShares': 'NONE: the decklist\'s ice type shares by game id (printed keywords: facts)',
   'iceValues:typeFlags': 'NONE: a card\'s printed ice types (facts)',
   'oracle:hooks': PORT,
   'oracle:playedOut': 'KEY + CLEAR: by both sides\' tables in the decision (pricing.ts rolesKey) and the position; clearPlayedOut between training games (oracles are off in training)',

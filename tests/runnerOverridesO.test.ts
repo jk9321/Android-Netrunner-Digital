@@ -111,9 +111,11 @@ describe('R-C1 CP2 O: hosted Runner cards count only on a host that plays them',
     const id = createCardInstance(s, MADANI);
     id.isRezzed = true;
     s.runner.rig.hardware.push(id);
+    // The hosted copy is made on a copy of the board: a priced board is not edited (R-267's share is kept on the position)
+    const hosting = structuredClone(s);
+    hosting.runner.rig.hardware.find(c => c.instanceId === id.instanceId)!.hostedCards = [createCardInstance(hosting, LEECH)];
     const bare = runnerRigValue(s);
-    id.hostedCards = [createCardInstance(s, LEECH)];
-    expect(runnerRigValue(s)).toBeGreaterThan(bare);
+    expect(runnerRigValue(hosting)).toBeGreaterThan(bare);
   });
 
   it('Bling: a hosted card still counts at its held worth', () => {
@@ -122,9 +124,10 @@ describe('R-C1 CP2 O: hosted Runner cards count only on a host that plays them',
     const b = createCardInstance(s, BLING);
     b.isRezzed = true;
     s.runner.rig.hardware.push(b);
+    const hosting = structuredClone(s);
+    hosting.runner.rig.hardware.find(c => c.instanceId === b.instanceId)!.hostedCards = [createCardInstance(hosting, SURE_GAMBLE)];
     const bare = runnerRigValue(s);
-    b.hostedCards = [createCardInstance(s, SURE_GAMBLE)];
-    expect(runnerRigValue(s)).toBeGreaterThan(bare);
+    expect(runnerRigValue(hosting)).toBeGreaterThan(bare);
   });
 });
 

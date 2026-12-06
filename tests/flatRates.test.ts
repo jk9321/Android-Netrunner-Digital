@@ -55,8 +55,8 @@ describe('the last flat rates from the model (Jeff, 2026-10-28; plan.flatRates)'
     const s = newGame();
     s.runner.rig.programs = [createCardInstance(s, '30006')]; // Cleaver installed
     const second = createCardInstance(s, '30006');
+    const buzzsaw = createCardInstance(s, '30005'); // Buzzsaw, a decoder: a new type (made before the board is priced)
     expect(playedWorth(s, second)).toBeCloseTo(-(cardDef(second).cost ?? 0) - P(K.click));
-    const buzzsaw = createCardInstance(s, '30005'); // Buzzsaw, a decoder: a new type
     expect(playedWorth(s, buzzsaw)).toBeGreaterThan(playedWorth(s, second));
   });
 
