@@ -32,7 +32,7 @@ export function endRun(state: GameState): void {
   if (run.accessOnly) return; // Detente: accessing outside a run
   // The encounter in progress ends with the run (Knowledge Seeker)
   const encountered = run.encounter && state.corp.servers[run.server]?.ice.find(c => c.instanceId === run.encounter!.iceId);
-  if (encountered?.isRezzed) activeIceScript(state, encountered)?.onEncounterEnds?.({ state, card: encountered, side: 'corp' }); // Hush (9.1.9a)
+  if (encountered?.isRezzed) withSource(encountered, () => activeIceScript(state, encountered)?.onEncounterEnds?.({ state, card: encountered, side: 'corp' })); // Hush (9.1.9a)
   for (const source of run.runEffects) {
     const card = findCardAnywhere(state, source.instanceId);
     if (card) withSource(card, () => getCardScript(source.cardCode)?.onRunEnds?.({ state, card, side: 'runner' }, run));

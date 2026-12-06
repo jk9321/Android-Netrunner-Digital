@@ -1255,6 +1255,23 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
       fallbackFrom: 'server:remote2',
       amount: 3,
     });
+
+    // 8. A scored agenda named as the source still starts at the centerline showcase, not its old server
+    const sSrcScore = cloneState(s0);
+    sSrcScore.corp.servers.remote1.root = [];
+    sSrcScore.corp.scoreArea.push(ag);
+    sSrcScore.corp.score += 2;
+    emitSignal(sSrcScore, { type: 'damage', damageType: 'net', amount: 1, byCorp: true, sourceId: ag.instanceId, sourceCode: ag.cardCode });
+    sSrcScore.runner.grip.pop();
+    expect(detectTableFx(s0, sSrcScore, 'corp').damageBolt).toMatchObject({ mode: 'packets', from: 'centerline', fallbackFrom: 'score-corp' });
+
+    // 9. Runner self-damage with no source on the table -> packets from runner-identity, even during a prompt
+    const sSelfBase = cloneState(s0);
+    sSelfBase.pendingPrompts = [{ id: 'p-x', kind: 'discard', side: 'runner', message: 'x', count: 1 } as never];
+    const sSelf = cloneState(sSelfBase);
+    emitSignal(sSelf, { type: 'damage', damageType: 'core', amount: 1, byCorp: false });
+    sSelf.runner.grip.pop();
+    expect(detectTableFx(sSelfBase, sSelf, 'runner').damageBolt).toMatchObject({ kind: 'core', mode: 'packets', from: 'runner-identity' });
   });
 
   it('exposes corp-identity and board header tab mask anchors and symmetric reverse conduit geometry', () => {

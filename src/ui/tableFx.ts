@@ -985,7 +985,9 @@ export function detectTableFx(
       const installedCorpSource = corpRezzedCardSource ?? corpCreditCardSource ?? corpSelfTrashedSource;
       // The card the engine says dealt it (a signal's sourceId, when the viewer sees it), if it is on the table
       const sourceId = damageSignals.find(sg => sg.sourceId)?.sourceId;
-      const sourceCorp = sourceId ? (nextCorpCards.get(sourceId) ?? prevCorpCards.get(sourceId)) : undefined;
+      // An agenda scored or stolen this step is showcased at the centerline: its damage starts there, not from its old server
+      const sourceScored = !!sourceId && [...next.corp.scoreArea, ...next.runner.scoreArea].some(c => c.instanceId === sourceId);
+      const sourceCorp = sourceId && !sourceScored ? (nextCorpCards.get(sourceId) ?? prevCorpCards.get(sourceId)) : undefined;
       const sourceRunner = sourceId ? (nextRunnerCards.get(sourceId) ?? prevRunnerCards.get(sourceId)) : undefined;
       let mode: DamageFxMode;
       let from: CardFlightAnchor;
@@ -1027,6 +1029,10 @@ export function detectTableFx(
       } else if (inRunConduit && prev.activeRun) {
         mode = 'backfeed';
         from = `server:${prev.activeRun.server}`;
+      } else if (damageSignals.every(sg => !sg.byCorp)) {
+        // The Runner's own card hurt them (Topan, a Parhelion install)
+        mode = 'packets';
+        from = 'runner-identity';
       } else if (prev.activePlayer === 'runner' && prev.pendingPrompts.length === 0) {
         mode = 'packets';
         from = 'runner-identity';
@@ -1037,7 +1043,7 @@ export function detectTableFx(
       }
 
       damageBolt = {
-        kind: coreDelta > 0 ? 'core' : 'damage',
+        kind: coreDelta > 0 || damageSignals.some(sg => sg.damageType === 'core') ? 'core' : 'damage',
         mode,
         from,
         fallbackFrom,
@@ -1214,7 +1220,9 @@ export function detectTableFx(
                 ? 'pile-archives'
                 : prevHeapOnlyIds.has(c.instanceId)
                   ? 'pile-heap'
-                  : rfg?.from === 'deck'
+                  : rfg?.from === 'access' && prev.activeRun
+                    ? `server:${prev.activeRun.breachInstead && prev.activeRun.breachInstead !== 'none' ? prev.activeRun.breachInstead : prev.activeRun.server}`
+                    : rfg?.from === 'deck'
                     ? side === 'corp'
                       ? 'pile-rd'
                       : 'pile-stack'
