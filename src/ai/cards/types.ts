@@ -43,6 +43,11 @@ export interface CorpEffectContext {
  * Jaguarundi's, Seraph's and Paywall's `encounter`), so reading them would be a new reading.
  */
 export interface HoldFacts {
+  /**
+   * R-261b: the server whose first encounter with its ice this turn has every subroutine resolve as "Do 1 net damage"
+   * (Tsakhia "Bankhar" Gantulga's chosen server, its first encounter there not yet come), or null: corp/hold.ts walkStart.
+   */
+  firstEncounterSwap?: (state: GameState, card: CardInstance) => string | null;
   /** When the Runner's turn begins (rule 5.7.1): counters it places on itself, then a derez of its host ice once it holds this many (Tranquilizer). */
   runnerTurnStart?: { counters: { kind: CounterType; n: number }; derezHostAt?: number };
   /**

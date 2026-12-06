@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { createAgent } from '../src/ai';
+import { activePrompt, executeAction, GameState } from '../src/core';
+import { createCardInstance } from '../src/core/engine/gameState';
+import { tsakhiaChosenKey, tsakhiaUsedKey } from '../src/core/engine/flags';
+import { plannedSubroutines } from '../src/ai/runs';
+import { installCorpForTest, installIceForTest, newGame, passTurn, runIntoFirstIce, startRunnerTurn } from './helpers';
+
+// R-261b (brief runner-rework/briefs/rd-261-parhelion-runner.md rev 1 items 5 and 7, rev 2): the Runner walk's states and
+// the Corp's choice nodes for Tsakhia "Bankhar" Gantulga, ZATO City Grid, Anvil and Nanisivik Grid. Each board fails on
+// beta unless it says it is a guard.
+
+const PALISADE = '30072', AGENDA = '30044', TSAKHIA = '33074';
+
+const blankRig = (s: GameState) => { s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] }; s.runner.memoryUnitsUsed = 0; };
+
+/** Plays the side to move until the turn passes; returns the board and the log lines it added. */
+function turn(s0: GameState, max = 80): { s: GameState; log: string[] } {
+  const corp = createAgent('corp'), runner = createAgent('runner');
+  let s = s0;
+  const t0 = s0.turnNumber, side0 = s0.activePlayer;
+  for (let i = 0; i < max && !s.winner && s.turnNumber === t0 && s.activePlayer === side0; i++) {
+    const p = activePrompt(s);
+    const side = p ? p.side : (s.priority?.holder ?? s.activePlayer);
+    s = executeAction(s, (side === 'corp' ? corp : runner).chooseAction(structuredClone(s)));
+  }
+  return { s, log: s.log.slice(s0.log.length).map(l => (l as { message?: string }).message ?? '') };
+}
+
+/** Tsakhia in the rig, no breakers; `chosen` its server this turn (the engine's turn flag), `used` its encounter come. */
+function tsakhia(s: GameState, chosen?: string, used = false): string {
+  const c = createCardInstance(s, TSAKHIA);
+  c.isRezzed = true;
+  s.runner.rig.resources.push(c);
+  if (chosen) s.turnFlags[tsakhiaChosenKey(c.instanceId) + chosen] = 1;
+  if (used) s.turnFlags[tsakhiaUsedKey(c.instanceId)] = 1;
+  return c.instanceId;
+}
+
+/** An agenda behind one rezzed Palisade ("End the run.") in remote1; every central behind a Palisade too. */
+function palisadeBoard(): GameState {
+  const s = newGame(3); blankRig(s); s.runner.credits = 3;
+  installIceForTest(s, PALISADE, 'remote1', true); installCorpForTest(s, AGENDA, 'remote1');
+  for (const sv of ['hq', 'rd', 'archives']) installIceForTest(s, PALISADE, sv, true);
+  return s;
+}
+
+describe('R-261b item 5: Tsakhia "Bankhar" Gantulga', () => {
+  it('the encounter under way: every subroutine reads as "Do 1 net damage" (the engine\'s switch)', () => {
+    const s0 = palisadeBoard();
+    tsakhia(s0, 'remote1');
+    const s = runIntoFirstIce(s0, 'remote1');
+    const ice = s.corp.servers.remote1.ice[0];
+    expect(s.activeRun?.encounter?.iceId).toBe(ice.instanceId);
+    expect(plannedSubroutines(s, ice).map(x => x.label)).toEqual(['Do 1 net damage.']);
+  });
+
+  it('a turn under way with remote1 chosen: no breaker, 1 net damage through Palisade, and steals', () => {
+    const s = palisadeBoard();
+    tsakhia(s, 'remote1');
+    startRunnerTurn(s);
+    const { s: after, log } = turn(s);
+    expect(after.runner.score, log.join('\n')).toBeGreaterThan(0);
+  });
+
+  it('guard: its first encounter there already come this turn, no swap, so no run gets in', () => {
+    const s = palisadeBoard();
+    tsakhia(s, 'remote1', true);
+    startRunnerTurn(s);
+    const { s: after, log } = turn(s);
+    expect(after.runner.score, log.join('\n')).toBe(0);
+  });
+
+  it('guard: only the first encounter there is swapped: a second Palisade inside still ends the run', () => {
+    const s = palisadeBoard();
+    installIceForTest(s, PALISADE, 'remote1', true);
+    tsakhia(s, 'remote1');
+    startRunnerTurn(s);
+    const { s: after, log } = turn(s);
+    expect(after.runner.score, log.join('\n')).toBe(0);
+  });
+
+  it('as the turn begins it chooses remote1, the server the swap gets it into, not HQ by board order', () => {
+    let s = palisadeBoard();
+    tsakhia(s);
+    s.activePlayer = 'corp';
+    s.phase = 'corp_turn';
+    s.turnStep = null;
+    s = passTurn(s);
+    const p = activePrompt(s);
+    expect(p && 'source' in p ? p.source.cardCode : undefined).toBe(TSAKHIA);
+    const a = createAgent('runner').chooseAction(structuredClone(s));
+    expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : a.type).toBe('remote1');
+  });
+});

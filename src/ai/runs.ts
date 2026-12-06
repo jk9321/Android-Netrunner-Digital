@@ -3,6 +3,7 @@ import { runDestination } from '../core/engine/priority';
 import type { PromptChoice } from '../core/types/prompts';
 import { boostCostOf, breakableTogether, breakBlocker, breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, encounteredIce } from '../core/engine/ice';
 import { activeIceScript, iceHushed } from '../core/engine/lostAbilities';
+import { encounterFlag, EncounterFlag } from '../core/engine/flags';
 import { availableCredits, counters, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
 import { STEAL_COST_STEP, cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
 import { certainInArchives, hiddenFromRunner, iceAtPosition, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
@@ -41,8 +42,15 @@ export function plannedSubroutines(state: GameState, ice: CardInstance): Subrout
   const subs = iceSubroutines(state, ice);
   if (!ice.isRezzed) return subs;
   const gains = CARDS[ice.cardCode]?.gainsOnEncounter?.(state, ice) ?? [];
-  return gains.length ? [...subs, ...gains] : subs;
+  const all = gains.length ? [...subs, ...gains] : subs;
+  // R-261b: Tsakhia's swap on the encounter under way (the engine's encounter switch, rules 9.8.9): each resolves as
+  // "Do 1 net damage"; an encounter ahead reads it through the walk (WalkBoard.swapFirst)
+  const enc = state.activeRun?.encounter;
+  return enc?.iceId === ice.instanceId && encounterFlag(enc, EncounterFlag.subroutinesAsNetDamage) > 0 ? all.map(() => SWAPPED_SUB) : all;
 }
+/** The subroutine Tsakhia "Bankhar" Gantulga's swap resolves instead ("instead they resolve "[subroutine] Do 1 net damage.""). */
+export const SWAP_LABEL = 'Do 1 net damage.';
+const SWAPPED_SUB: Subroutine = { label: SWAP_LABEL, resolve: () => undefined };
 // The run model reads a card's facts from its entry (cards/types.ts RunFacts), never by its number; these
 // read the vocabulary's conditions, and every price stays where its reader is
 const runFactsOf = (code: string | null | undefined) => (code ? CARDS[code]?.runFacts : undefined);

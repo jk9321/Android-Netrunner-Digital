@@ -1,5 +1,7 @@
 import { GameState } from '../../core';
 import { turnKey } from '../../core/engine/helpers';
+import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
+import { runnerPorts } from '../runnerPorts';
 import { cardRate, flatlineWorth } from '../valueModel';
 import { accessWorth, coreDamageWorth, coreSlotWorth, counterWorthOf, damageWorth, lock, PACE, perTurn, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
@@ -37,6 +39,25 @@ const HYPOXIA_USE: TagUse = { from: 'hq', needs: 1, spends: () => 0, does: () =>
 const SHIPMENT_USE: TagUse = { from: 'hq', needs: 2, spends: () => 0, does: () => ({ advance: 4 }) };
 /** End of the Line's tag use (F119): "As an additional cost to play this operation, remove 1 tag. Do 4 meat damage." */
 const END_OF_THE_LINE_USE: TagUse = { from: 'hq', needs: 1, spends: () => 1, does: () => ({ damage: 4 }) };
+
+/**
+ * R-261b: Tsakhia "Bankhar" Gantulga's server as its turn begins: each option's turn flag set on the board, the turn's
+ * best run read through the walk (runnerPorts.runWorth; the walk's first encounter there resolves as "Do 1 net damage",
+ * WalkBoard.swapFirst), the option that raises it most; "Don't choose" (`no`) when none does.
+ */
+function tsakhiaPick(state: GameState, instanceId: string, options: string[]): string {
+  const board: GameState = { ...state, activeRun: null, pendingPrompts: [] };
+  const servers = Object.keys(state.corp.servers);
+  const best = (s: GameState) => Math.max(0, ...servers.map(id => runnerPorts.runWorth(s, id, {})));
+  let pick = 'no';
+  let top = best(board);
+  for (const id of options) {
+    if (!state.corp.servers[id]) continue;
+    const v = best({ ...board, turnFlags: { ...board.turnFlags, [tsakhiaChosenKey(instanceId) + id]: 1 } });
+    if (v > top) [pick, top] = [id, v];
+  }
+  return pick;
+}
 
 export const PARHELION: Record<string, CardAI> = {
   // Finality
@@ -91,8 +112,15 @@ export const PARHELION: Record<string, CardAI> = {
     synergy: { gives: { runs: 1, damage: 0.5 } },
     value: { rig: 2 },
     // The first encounter each turn on the chosen server resolves "Do 1 net damage" for each subroutine: a breaker's cost
-    // saved on about half the turns (the run model does not read the swap)
+    // saved on about half the turns (the card's worth; the walk reads the swap on the server chosen, holdFacts)
     runner: state => perTurn(state, 0.5 * 2, 'runner'),
+    // R-261b: the chosen server whose first encounter this turn has not come (the engine's turn flags)
+    holdFacts: { firstEncounterSwap: (state, card) => tsakhiaPending(state, card.instanceId) },
+    // R-261b (rev 1 item 5c): the server whose swap makes the turn's best run worth most, tried through the walk
+    promptAnswer: ({ state, side, prompt }) =>
+      side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'server'
+        ? { kind: 'effect_choice', optionId: tsakhiaPick(state, prompt.source.instanceId, prompt.options.map(o => o.id)) }
+        : undefined,
   },
   // Concerto
   '33075': {

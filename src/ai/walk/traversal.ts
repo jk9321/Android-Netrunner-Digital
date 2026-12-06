@@ -243,6 +243,11 @@ export interface RigFacts {
  */
 export interface WalkBoard {
   /**
+   * R-261b: the ice of the server whose first encounter this turn resolves each subroutine as `sub` (Tsakhia "Bankhar"
+   * Gantulga's "Do 1 net damage"; corp/hold.ts swapOf, from WalkStart.swap), while WalkState.swap holds. Absent: none.
+   */
+  swapFirst?: { ice: string[]; sub: SubFacts };
+  /**
    * R-261a: the rig's cards that break after a first break this encounter (RunFacts.breaksAfterFirst: Poison Vial, "Hosted
    * power counter: Break up to 2 subroutines. Use this ability only if you have already broken a subroutine during this
    * encounter"), by rig index, `per` subroutines a power counter, in rig order (the order the walk spends them). Absent: none.
@@ -377,6 +382,11 @@ export interface WalkState {
   reran?: boolean;
   /** R-211: the server the run approaches and breaches after a redirect (WalkRedirect), this run only; absent, the target's. */
   dest?: string;
+  /**
+   * R-261b: WalkBoard.swapFirst still waits for its first encounter (once a turn, across the turn's runs and retries:
+   * cleared as the walk first encounters an ice of that server, bypassed or not). Absent: met, or none.
+   */
+  swap?: true;
 }
 
 /** A break plan as the walk spends it: breakPlans' credits and its spends, by rig index. */
@@ -559,6 +569,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private readonly tagUseful: boolean;
   /** The reading keeps the line (Reading.step): each fold's ways are handed to it with their steps. */
   private readonly st: boolean;
+  /** R-261b: each swapped ice (swappedIce), made once per walk. */
+  private readonly swaps = new Map<string, SearchIce>();
   /** R-33a: the first target is WalkBoard.turnStart's server, so the walk's turn may begin with that run (fromTurnStart). */
   readonly startsTurn: boolean;
 
@@ -644,14 +656,14 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const gripMost = sum(facts.map(gripOf)) + sum(encounters.map(e => e.unless?.netDamage ?? 0)) + borrows * most(lent.map(gripOf));
     const doubling = allEffects.some(e => e.kind === 'tags' && e.n === 'runnerTags');
     // With retries a run may be made again, so any damage can add up past the grip
-    this.drawUseful = doubling || allEffects.some(e => e.kind === 'endRun' && e.if?.kind === 'hqMoreThanGrip') || Object.values(board.plans).some(list => list.some(p => p.grip > 0)) || gripMost > board.grip || (retries && gripMost > 0);
+    this.drawUseful = doubling || allEffects.some(e => e.kind === 'endRun' && e.if?.kind === 'hqMoreThanGrip') || Object.values(board.plans).some(list => list.some(p => p.grip > 0)) || gripMost > board.grip || (retries && gripMost > 0) || !!board.swapFirst;
     // A toll reads no tags (TollFacts has no tag condition), so the approach facts add nothing here: they join tagGains
     this.tagUseful = all.some(f => f.when?.kind === 'runnerTagsAtLeast') || allEffects.some(e => (e.kind === 'endRun' && e.if?.kind === 'runnerTagsAtLeast') || ((e.kind === 'damage' || e.kind === 'tags') && e.n === 'runnerTags') || (e.kind === 'corpGainsCredits' && e.n === 'perRunnerTag'));
   }
 
   /** The walk state in a memo key (run j: the clicks only where they are read, the stack where a run may follow). */
   private wsKey(ws: S, j: number): string {
-    return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.board.firstEnd ? (ws.endUsed ? '|E' : '|e') : ''}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${ws.startRun ? '|S' : ''}${ws.owed ? `|o${ws.owed}` : ''}${this.r.keyTail(ws)}`;
+    return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.board.firstEnd ? (ws.endUsed ? '|E' : '|e') : ''}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${ws.startRun ? '|S' : ''}${ws.owed ? `|o${ws.owed}` : ''}${ws.swap ? '|W' : ''}${this.r.keyTail(ws)}`;
   }
 
   /** The bypass uses spent, for a memo key, where read (`run`: the once-per-run flags and the run's encounters too). */
@@ -1091,7 +1103,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * as the engine counts it (beginEncounter: an ice rezzed on approach and a bypassed encounter count; the encounter under
    * way when a 'thisRun' question is asked is counted already, in the first state's `enc`).
    */
-  private encounter(ws0: S, ice: SearchIce, next: (w: S) => V, at: Step): V {
+  private encounter(ws00: S, ice0: SearchIce, next: (w: S) => V, at: Step): V {
+    // R-261b: the first encounter with the swap's server this turn: each subroutine resolves as the swap's (rules 9.8.9:
+    // still this ice's), the swap spent as the encounter begins
+    const swapped = !!ws00.swap && !!this.board.swapFirst?.ice.includes(ice0.id);
+    const ws0: S = swapped ? { ...ws00, swap: undefined } : ws00;
+    const ice = swapped ? this.swappedIce(ice0) : ice0;
     const subs = ice.subs;
     const types = this.typesOf(ice, ws0);
     const f = this.firstUses(ws0);
@@ -1118,6 +1135,16 @@ export class Traversal<V, S extends WalkState = WalkState> {
       }
     }
     return this.r.runner(best, this.tolls(ws, ice, w => this.breaks(w, ice, types, next, at), at));
+  }
+
+  /** R-261b: the ice with each subroutine the swap's (WalkBoard.swapFirst), one copy per ice. */
+  private swappedIce(ice: SearchIce): SearchIce {
+    let out = this.swaps.get(ice.id);
+    if (!out) {
+      const sub = this.board.swapFirst!.sub;
+      this.swaps.set(ice.id, (out = { ...ice, subs: ice.subs.map(() => sub), ...(ice.rezGains ? { rezGains: sub } : {}) }));
+    }
+    return out;
   }
 
   /** A rig bypass use's spends, moves of the carried state (never a price): its counters, the card gone, its once flag. */

@@ -46,6 +46,24 @@ export const RunFlag = {
 /** The run flag that stops one card's abilities breaking subroutines for the rest of the run (Hafrún). */
 export const cannotBreakKey = (instanceId: string) => `${RunFlag.cannotBreakPrefix}${instanceId}`;
 
+/**
+ * Tsakhia "Bankhar" Gantulga's turn flags (GameState.turnFlags, gone as the turn ends): the server its Runner chose this
+ * turn (`tsakhiaChosenKey(card) + server id`) and its first encounter with that server's ice come (`tsakhiaUsedKey`).
+ */
+export const tsakhiaChosenKey = (instanceId: string) => `tsakhia:${instanceId}:`;
+export const tsakhiaUsedKey = (instanceId: string) => `tsakhia-used:${instanceId}`;
+/** The server Tsakhia chose this turn, or null. */
+export function tsakhiaChosen(state: GameState, instanceId: string): string | null {
+  const prefix = tsakhiaChosenKey(instanceId);
+  const key = Object.keys(state.turnFlags).find(k => k.startsWith(prefix));
+  return key ? key.slice(prefix.length) : null;
+}
+/** The server whose first encounter Tsakhia's swap still waits for this turn (chosen, still in play, not yet met), or null. */
+export function tsakhiaPending(state: GameState, instanceId: string): string | null {
+  const server = tsakhiaChosen(state, instanceId);
+  return server && state.corp.servers[server] && !state.turnFlags[tsakhiaUsedKey(instanceId)] ? server : null;
+}
+
 /** Keys of EncounterState.flags kept by the engine and the cards. All end with the encounter. */
 export const EncounterFlag = {
   /** Switch. Subroutines on this ice cannot end the run this encounter (Banner). */

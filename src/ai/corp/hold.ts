@@ -2,7 +2,7 @@ import { CardInstance, GameState, activePrompt, cardDef, getCardScript, isLegalA
 import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
 import { breakBlocker, iceScript, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
 import { activeIceScript, iceHushed } from '../../core/engine/lostAbilities';
-import { approachFacts, bioroidBreakClicks, breakPlans, breakRoom, clickBreaks, iceFacts, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts } from '../runs';
+import { approachFacts, bioroidBreakClicks, breakPlans, breakRoom, clickBreaks, iceFacts, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts, SWAP_LABEL } from '../runs';
 import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
 import { counters } from '../../core/engine/cardEffects';
@@ -217,6 +217,12 @@ export interface WalkStart {
   fresh: boolean;
   /** The ice the turn's end derezzes by the Corp's pick (turnEndDerezPicks; a fresh start only). */
   picked: string[];
+  /**
+   * R-261b: the server whose first encounter this turn has its subroutines resolve as "Do 1 net damage" (HoldFacts
+   * firstEncounterSwap: Tsakhia "Bankhar" Gantulga's chosen server, not yet met), from the board on a turn under way
+   * or a run; a fresh start's choice is not made yet, so a caller that assumes one sets it (the Corp's question).
+   */
+  swap?: string;
 }
 
 /** Every way of taking `k` of `list`, in list order. */
@@ -273,7 +279,17 @@ export function walkStart(state: GameState, runnerTurn: boolean, fresh = runnerT
   // When the Runner's turn ends, Lightning Laboratory derezzes the ice of the Corp's pick: by its next turn it is unrezzed
   const pick = runnerTurn && fresh ? (picked ?? turnEndDerezPicks(state)[0]) : [];
   for (const id of pick) derezzed.add(id);
-  return { rig, index, virus, power, derezzed, runnerTurn, fresh: runnerTurn && fresh, picked: pick };
+  const swap = runnerTurn && fresh ? undefined : swapPending(state, rig);
+  return { rig, index, virus, power, derezzed, runnerTurn, fresh: runnerTurn && fresh, picked: pick, ...(swap ? { swap } : {}) };
+}
+
+/** R-261b: the server a rig card's first-encounter swap still waits for this turn (WalkStart.swap), or undefined. */
+function swapPending(state: GameState, rig: CardInstance[]): string | undefined {
+  for (const c of rig) {
+    const server = CARDS[c.cardCode]?.holdFacts?.firstEncounterSwap?.(state, c);
+    if (server) return server;
+  }
+  return undefined;
 }
 
 /** The server's ice as the walk meets it, innermost first; inS and bypassed are set per rez set. */
@@ -298,7 +314,8 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       const b = CARDS[start.rig[i].cardCode].holdFacts!.hostBypass!;
       return { idx: i, per: b.creditsPerSubroutine, unless: b.unlessSubtype };
     });
-    const subs = plannedSubroutines(view, up).map(sub => subroutineFacts(sub.label));
+    // A turn ahead meets every ice in an encounter of its own (6.9.3): the encounter under way's switches are not read
+    const subs = plannedSubroutines(start.runnerTurn ? outsideEncounter(view) : view, up).map(sub => subroutineFacts(sub.label));
     const bioroid = clickBreaks(state, c);
     // R-261a: the ice's break limit on a non-breaker's breaks this run (a turn's run is not the run under way)
     const room = breakRoom(start.runnerTurn && view.activeRun ? { ...view, activeRun: null } : view, up, null);
@@ -416,6 +433,7 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     bypasses: bypassCards(state, start),
     ...firstIceOf(state, start),
     ...turnStartOf(state, start),
+    ...swapOf(state, start),
     firstDraw: [...start.rig, state.runner.identity].reduce((n, c) => Math.max(n, (c && getCardScript(c.cardCode)?.modifiers?.firstBasicDraw) || 1), 1),
     runBegins: runBegins(state, start),
     // R-210 (rules 1.13.13): a rig card taken from the rig takes the cards installed on it, for both readings
@@ -443,6 +461,12 @@ function bypassCards(state: GameState, start: WalkStart): BypassCard[] {
     card.modes.push({ met: m.met, counter: m.cost.counter, once: m.cost.once?.per, free: m.free, spent: !!(m.cost.trashed || m.cost.removed) });
   }
   return out;
+}
+
+/** R-261b: the ice of WalkStart.swap's server and the subroutine each of its subroutines resolves as (WalkBoard.swapFirst). */
+function swapOf(state: GameState, start: WalkStart): Pick<WalkBoard, 'swapFirst'> {
+  const ice = start.swap ? (state.corp.servers[start.swap]?.ice ?? []) : [];
+  return ice.length ? { swapFirst: { ice: ice.map(c => c.instanceId), sub: subroutineFacts(SWAP_LABEL) } } : {};
 }
 
 /** The run under way's first-ice uses (WalkBoard.firstIce), 'thisRun' only; the count keyed up to one past the last use's. */
@@ -640,6 +664,7 @@ export function firstState(state: GameState, start: WalkStart, clicks: number, c
     used: [],
     usedRun: [],
     enc: 0,
+    ...(start.swap ? { swap: true as const } : {}),
   };
 }
 

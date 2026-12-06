@@ -4,7 +4,7 @@ import { removeCard } from '../../../engine/helpers';
 import { trashInstalledRunnerCard } from '../../../engine/damage';
 import { firstThisTurn } from '../../../engine/triggers';
 import { bumpTurnFlag, counters, currentMark, drawForEffect, identifyMark, turnFlag } from '../../../engine/cardEffects';
-import { EncounterFlag, setEncounterFlag } from '../../../engine/flags';
+import { EncounterFlag, setEncounterFlag, tsakhiaChosen, tsakhiaChosenKey, tsakhiaUsedKey } from '../../../engine/flags';
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
@@ -20,18 +20,12 @@ const runnerTurnBegins = (fn: (ctx: EffectContext) => void) => (ctx: EffectConte
 // would resolve a subroutine, instead they resolve "[subroutine] Do 1 net damage.".
 // The chosen server is a turn flag; the first encounter with its ice sets an encounter switch that the engine's
 // subroutine resolution reads (rules 9.8.9).
-const tsakhiaKey = (id: string) => `tsakhia:${id}:`;
-const tsakhiaUsedKey = (id: string) => `tsakhia-used:${id}`;
-const tsakhiaServer = (ctx: EffectContext) => {
-  const prefix = tsakhiaKey(ctx.card.instanceId);
-  const key = Object.keys(ctx.state.turnFlags).find(k => k.startsWith(prefix));
-  return key ? key.slice(prefix.length) : null;
-};
+const tsakhiaServer = (ctx: EffectContext) => tsakhiaChosen(ctx.state, ctx.card.instanceId);
 
 const tsakhiaFlow = prompts({
   server: choice(({ state, card }, a) => {
     if (a.optionId === 'no' || !state.corp.servers[a.optionId]) return;
-    state.turnFlags[tsakhiaKey(card.instanceId) + a.optionId] = 1;
+    state.turnFlags[tsakhiaChosenKey(card.instanceId) + a.optionId] = 1;
     addLog(state, 'runner', `Runner chose ${state.corp.servers[a.optionId].name} (Tsakhia "Bankhar" Gantulga).`);
   }),
 });
