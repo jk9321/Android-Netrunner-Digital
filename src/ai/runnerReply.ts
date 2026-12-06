@@ -9,7 +9,7 @@ import { pointValue, pointsTerm, sampledEndWorth, progress } from './valueModel'
 import { turnSeed } from './threatModel';
 import { inReply, note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
-import { PLANNER, currentDecisionSeed } from './turnPlanner';
+import { PLANNER, currentDecisionSeed, overWorkCap } from './turnPlanner';
 import { frameChecks, plan } from './pricing';
 import { promptInPlaceIds, promptShownIds } from './runner/prompt';
 import { corpKnowsRd, corpSeenGrip, replySamples, setOraclePlayout } from './oracle';
@@ -82,16 +82,16 @@ export interface ReplyBudget {
  * (set at run time by head-to-head's REPLY_SAMPLES), THINK.samples under plan.oracle.think.
  * Sample-major, so a cap starves no line: while lines come, each new line plays its sample 0; once all are
  * in, every line plays sample 1, then sample 2, and so on (a sample's deal is keyed by its index alone, dealFor, so the
- * order changes no value). The work cap `cap` (turnPlanner.ts PLANNER.workCap) is its `over`.
+ * order changes no value). The work cap `cap` (turnPlanner.ts PLANNER.workCap.corp) is its `over`.
  */
-export function replyBudget(perLine = replySamples(REPLY.samples), cap = PLANNER.workCap): ReplyBudget {
+export function replyBudget(perLine = replySamples(REPLY.samples), cap = PLANNER.workCap.corp): ReplyBudget {
   return {
     next: (lines, _spent, open) => {
       const low = lines.reduce((m, l) => Math.min(m, l.n), Infinity);
       if (low >= perLine || (open && low > 0)) return null;
       return lines.flatMap((l, line) => (l.n === low ? [{ line, from: low, count: 1 }] : []));
     },
-    over: meter => meter >= cap,
+    over: meter => overWorkCap('corp', meter, cap),
   };
 }
 

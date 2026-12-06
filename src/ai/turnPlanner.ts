@@ -38,12 +38,22 @@ export const PLANNER = {
   /** Steps in one playout (a safety net: a turn has at most 4 clicks and a few free actions). */
   maxSteps: 12,
   /**
-   * The work cap on one Corp look-ahead decision, in decisionWork's unit, a structural bound on runaways
-   * (docs/ai-priced-quantities.md), the reply budget's `over`: the p99 over look-ahead decisions counted by the meter,
-   * rounded up, touching about 1% of them.
+   * The work cap on one look-ahead decision, per side, in decisionWork's unit, a structural bound on runaways
+   * (docs/ai-priced-quantities.md): the p99 over that side's look-ahead decisions counted by the meter, rounded up,
+   * touching about 1% of them. The Corp's is the reply budget's `over` (Jeff's ruling; changes go through the Corp
+   * coordinator). The Runner's (R-270) stops its playouts: a line stopped is not eligible (planTurn). It is 8,000, not
+   * the rule's 6,000 (round 0 p99 5,663, lockstep of the whole pool): R-D's ruling, the smallest cap that keeps the
+   * capped share of Runner main decisions under the kept Runner table at most 2% of the pool (0.68%) and 10% of any one
+   * deck (Topan "They Are Huge With It" 9.01%; 11.24% at 6,000); about the round 0 p99.3 (runner-rework/r270/sizing.md).
    */
-  workCap: 85000,
+  workCap: { corp: 85000, runner: 8000 } as Record<SideCode, number>,
 };
+
+/**
+ * Over `side`'s work cap (PLANNER.workCap): the one test of the cap, read by the Corp's reply budget (its `over`,
+ * runnerReply.ts replyBudget, which may be built with another cap) and the Runner's playout stop (planTurn).
+ */
+export const overWorkCap = (side: SideCode, work: number, cap = PLANNER.workCap[side]): boolean => work >= cap;
 
 /**
  * The work meter's unit, 10 x evaluate entries + walk questions + end-board worth computes / 3 (evaluate.ts evalCalls,
@@ -57,7 +67,7 @@ const THIRDS = 3;
 const IN_THIRDS = { evaluate: THIRDS * WORK_UNIT.evaluate, question: THIRDS * WORK_UNIT.question, worth: THIRDS * WORK_UNIT.worth };
 const workNow = (): number => IN_THIRDS.evaluate * evalCalls.n + IN_THIRDS.question * walkWork.q + IN_THIRDS.worth * walkWork.w;
 /**
- * The work meter of one Corp look-ahead decision: the work counted since it was opened, read as a difference of the
+ * The work meter of one look-ahead decision (the Corp's, and the Runner's since R-270): the work counted since it was opened, read as a difference of the
  * always-on counters (so a planner nested in the frame, plan.oracle.safestRemote's playout, adds to it and opens nothing).
  * The one reader of the counters; the reply budget reads it through replyRounds.
  */
@@ -234,8 +244,12 @@ export function playout(start: GameState, side: SideCode, first: GameAction, ai:
 /** A line played to the end of the turn, before its reply: its end, what it added on the way and its leaf; null when its first action failed. */
 type Played = { state: GameState; bonus: number; leaf: (state: GameState) => number } | null;
 
-/** playout's line: `side`'s turn played on from `start` after `first`, up to (not including) the reply. */
-function playLine(start: GameState, side: SideCode, first: GameAction, ai: PlannerAI, line: Line, ends: Ends | undefined, mode: LineMode): Played {
+/**
+ * playout's line: `side`'s turn played on from `start` after `first`, up to (not including) the reply. `stop`: the
+ * decision's work cap (the Runner's, R-270), asked after every step: once true the line stops and is null, as a line whose
+ * first action failed (not eligible), so a pick is never read off a line cut short.
+ */
+function playLine(start: GameState, side: SideCode, first: GameAction, ai: PlannerAI, line: Line, ends: Ends | undefined, mode: LineMode, stop?: () => boolean): Played {
   const hold = mode === 'hold';
   // A1: the Corp's own held line for this playout, on the rule line only ('hold' and 'finish' are S1's measurement as it was)
   const corpLine = side === 'corp' && mode === 'rule' ? ai.line?.() : undefined;
@@ -314,6 +328,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
   if (!opened) return null;
   let state: GameState = opened;
   for (let i = 0; i < PLANNER.maxSteps && !state.winner; i++) {
+    if (stop?.()) return null;
     if (state.activePlayer !== side || state.activeRun) break;
     if (activePrompt(state)) {
       let answer: GameAction | undefined;
@@ -350,6 +365,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     if (!next) break;
     state = next;
   }
+  if (stop?.()) return null;
   if (!state.winner) {
     const at = state;
     state = withKnownCards(side, seen, () => discardStep(at, side, ai));
@@ -624,8 +640,14 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     return next.action;
   }
   memory.line = [];
-  // The Corp's look-ahead opens the work meter here (after the plan-memory step; the Runner's planner reads none)
-  const meter = side === 'corp' && ai.reply ? decisionWork() : null;
+  // The look-ahead opens the work meter here (after the plan-memory step): the Corp's with a reply, and the Runner's (R-270)
+  // at a Runner-rooted decision only (a Runner planner nested in a Corp decision, plan.oracle.safestRemote's playout,
+  // adds to the Corp's meter and opens nothing)
+  const meter = (side === 'corp' && ai.reply) || (side === 'runner' && pricing().rootSide === 'runner') ? decisionWork() : null;
+  // The Runner's cap, asked before each candidate and after every step of its playout; once over, it stays over. The
+  // Corp's is its reply budget's `over` (replyRounds)
+  let runnerCapped = false;
+  const runnerStop = side === 'runner' && meter ? () => runnerCapped || (runnerCapped = overWorkCap('runner', meter())) : undefined;
   // A3 on the Runner's side only, while the L-48 debt plan.runnerDebts.dominated is on (R-184); the Corp's look-ahead tries its basic credit click too
   const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && !(side === 'runner' && plan().runnerDebts.dominated && dominated(state, r.action, ranked)));
   // The Corp: the first K of the order under the two caps, with the two candidates always in
@@ -651,10 +673,10 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     const toReply: { at: number; index: number; state: GameState; leaf: (state: GameState) => number; bonus: number }[] = [];
     for (const c of candidates) {
       // Once the cap has stopped the decision, the candidates left are not played out
-      if (rounds?.capped) break;
+      if (rounds?.capped || runnerStop?.()) break;
       const line: Line = [];
       const ends: Ends = {};
-      const played = playLine(root, side, c.action, ai, line, ends, 'rule');
+      const played = playLine(root, side, c.action, ai, line, ends, 'rule', runnerStop);
       // A line the reply scores is valued once the budget is done; any other now (a failed first action: -Infinity)
       const redeal = played && rounds && !played.state.winner ? redealOf(root, played.state, ends.seen) : undefined;
       if (played && rounds && !played.state.winner) toReply.push({ at: scored.length, index: rounds.add(played.state, played.leaf, redeal), ...played });
@@ -662,7 +684,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       scored.push({ action: c.action, value, line, ends, redeal });
     }
     const replied = rounds ? rounds.close() : [];
-    const capped = !!rounds?.capped;
+    const capped = !!rounds?.capped || runnerCapped;
     // On a capped decision the lines that needed a reply are compared on the samples every one of
     // them finished (their common deals), and one with none is not eligible; a line that needed no reply keeps its leaf
     const common = capped ? toReply.reduce((m, r) => (replied[r.index].n ? Math.min(m, replied[r.index].n) : m), Infinity) : Infinity;
@@ -682,9 +704,9 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     });
     // The decision's work, read before the audit (measurement, uncapped: its replies get no stop) so its work is left out
     const work = meter ? meter() : 0;
-    if (capped) tally('planner', 'capped');
+    if (capped) tally('planner', side === 'corp' ? 'capped' : 'runnerCapped');
     note(d => {
-      if (meter) d.onWork?.(work, capped);
+      if (meter) d.onWork?.(work, capped, side);
     });
     note(d => {
       if (side === 'corp' && d.onSearch) auditSearch(d.onSearch, state, side, candidates, scored, best, ai, performance.now() - started, searchClock.replyMs - replyBefore);
