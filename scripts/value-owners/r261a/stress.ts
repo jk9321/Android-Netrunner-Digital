@@ -51,7 +51,7 @@ for (const seed of seeds) {
       steps++;
       const a = g.last as GameAction;
       if (p && 'source' in p && PH(p.source.cardCode)) {
-        answers.push(`T${s.turnNumber} ${cardDef({ cardCode: p.source.cardCode } as never).title}:${p.source.step} ${p.side} -> ${JSON.stringify((a as { choice?: unknown }).choice ?? a.type)} | ${(p as { message?: string }).message ?? ''}`);
+        answers.push(`T${s.turnNumber} ${cardDef({ cardCode: p.source.cardCode } as never).title}:${p.source.step} ${p.side} -> ${JSON.stringify((a as { choice?: unknown }).choice ?? a.type)} | ${dt}ms | ${(p as { message?: string }).message ?? ''}`);
       }
       if (dt > 20000) slow.push(`T${s.turnNumber} ${dt}ms ${p ? p.kind + ':' + ('source' in p ? p.source.cardCode + ':' + p.source.step : '') : a.type}`);
       const key = JSON.stringify(a) + g.state.log.length;
