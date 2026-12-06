@@ -7,7 +7,6 @@ import { evaluate } from '../src/ai/evaluate';
 import { boardNeed, clearBuildTargets } from '../src/ai/valueModel';
 import { clearHandCaches } from '../src/ai/handValues';
 import { clearDamageThreats } from '../src/ai/effectValues';
-import { clearDeckShares } from '../src/ai/iceValues';
 import { dealRunnerUnknowns, guessRunnerView } from '../src/ai/runnerReply';
 import { getCardDefinition } from '../src/core';
 import { isAdvanceable } from '../src/core/engine/helpers';
@@ -32,7 +31,6 @@ const honest = <T>(f: () => T, hiddenDraws = true): T => withPricing({ plan: { .
 const reset = () => {
   clearHandCaches();
   clearDamageThreats();
-  clearDeckShares();
   clearBuildTargets();
 };
 const key = (a: GameAction) => JSON.stringify(Object.fromEntries(Object.entries(a).sort()));

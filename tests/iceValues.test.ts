@@ -45,9 +45,11 @@ describe('breakers are worth the stops they save (value model step 5b)', () => {
     expect(share.barrier + share['code gate'] + share.sentry).toBeCloseTo(1);
     const total = ['barrier', 'code gate', 'sentry'].reduce((n, t) => n + breakerTypeWorth(s, t), 0);
     expect(total).toBeCloseTo(24);
-    s.corp.score = 6;
+    // A priced board is not edited (RULE-NO-MUTATE-AFTER-LEGALITY; R-267's share is kept on the position): a copy
+    const at6 = structuredClone(s);
+    at6.corp.score = 6;
     // Under 4 turns left (iceValues.ts clock): with the measured turns left (plan.measuredTurnsLeft) 4 remain at 6 points
-    const late = () => ['barrier', 'code gate', 'sentry'].reduce((n, t) => n + breakerTypeWorth(s, t), 0);
+    const late = () => ['barrier', 'code gate', 'sentry'].reduce((n, t) => n + breakerTypeWorth(at6, t), 0);
     expect(late()).toBeCloseTo(24);
   });
 });

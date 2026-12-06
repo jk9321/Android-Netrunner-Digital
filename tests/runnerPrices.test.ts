@@ -546,6 +546,14 @@ describe('the rest of the run once the breach has begun (rules 7.3.4, 7.3.5)', (
     const pick = createAgent('runner').chooseAction(structuredClone(s));
     expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'access_trash', trash: true } });
   });
+  it('R-268: Anoetic Void is never worth less than 0 to the Corp (an optional use, rez 0), however small the point gain', () => {
+    const s = anoetic();
+    const keep = (agenda: number) => CARDS['30050'].corp!(s, '30050', { cost: 0, agenda, card: cardRate(s, 'corp', 'now'), risk: 0, tag: 0 }).keep;
+    // Under the kept round 1 Runner table this board's own agenda term (13.67) leaves it at 1.06; at no point gain the
+    // use (2 credits and 2 HQ cards) would make it negative, which read the Runner's 1-credit trash as a loss
+    expect(keep(0)).toBe(0);
+    expect(keep(20.5)).toBeCloseTo(0.5 * 20.5 - (2 + 2 * cardRate(s, 'corp', 'now')), 9);
+  });
   it('the card a trash prompt is about is not in the rest of the run, trashed or not', () => {
     const s = anoetic();
     const prompt = activePrompt(s)!;
