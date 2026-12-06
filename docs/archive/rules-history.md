@@ -299,3 +299,4 @@ From project memory (2026-11-26). UI work builds on Gemini's light UI.
 - RULE-ADVERSARIAL: "fixed in its Stage D item" became "fixed through its tracker row" (Stage D closed).
 - RULE-TUNING-LADDER: applies to the Runner now; names the Runner's files.
 - RULE-ONE-OWNER: the line-cap sentence (main 13fedd6) came in as "No line cap on `src/ai` (Jeff 2026-12-03): ..."; the date moved here at the merge.
+- RULE-SET-STEP-4 (2026-12-06, Jeff go): added a pinned-board test per choice card; the AI red team before beta became a gate whose serious findings are fixed or pinned before the merge. RULE-SET-STEP-6: added the per-card usage count with trigger counts.
