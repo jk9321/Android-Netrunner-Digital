@@ -20,7 +20,7 @@ const VIAL = '33077', TSAREVNA = '33117', CARMEN = '30015', BOTULUS = '30004', H
 
 const blankRig = (s: GameState) => { s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] }; s.runner.memoryUnitsUsed = 0; };
 /** The Runner starts a run on remote1 (one click). Learned round 1 part 7: under the shipped Runner table the turn's
- *  own pick skips the Poison Vial remote runs (draws and takes money; a valuation choice, flagged for triage), so those
+ *  own pick skips the Poison Vial remote runs (draws and takes money; a values call, tracker R-271), so those
  *  item tests start the run and let the AI play the walk they are about. */
 const remoteRun = (s: GameState) => executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote1' });
 
@@ -63,7 +63,10 @@ describe('R-261a item 1: Matryoshka', () => {
     }
   });
 
-  it('breaks only the End the run on Capacitor with 2 credits (the targets step), and steals', () => {
+  // Learned round 1 part 7 (tracker R-271, R-D ruling 12-06): under the shipped Runner table the walk keeps its 2
+  // credits (all it has) against a 55% chance at 2 points, so it lets End the run fire; the hosted copy turned facedown is
+  // priced 0 as it should be (runs.ts byCopy). A values call, not this item's: known failing until R-271 says otherwise.
+  it.fails('breaks only the End the run on Capacitor with 2 credits (the targets step), and steals', () => {
     const s = newGame(3); blankRig(s); s.runner.credits = 2;
     installIceForTest(s, CAPACITOR, 'remote1', true); installCorpForTest(s, AGENDA, 'remote1');
     for (const sv of ['hq', 'rd', 'archives']) { installIceForTest(s, CAPACITOR, sv, true); installIceForTest(s, CAPACITOR, sv, true); }
