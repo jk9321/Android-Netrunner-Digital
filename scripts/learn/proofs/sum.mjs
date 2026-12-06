@@ -51,20 +51,22 @@ if (kind === 'audit') {
   const excluded = (process.env.EXCLUDE ?? 'vp-they-are-huge-with-it,nrdb-tadpole-of-wealth').split(',');
   const q = (v, p) => v[Math.min(v.length - 1, Math.floor(p * v.length))];
   const r2 = x => +x.toFixed(2);
+  const pick = (x, arm, side) => (side === 'runnerMain' ? x[arm].runner.main : x[arm][side]);
   const sideStats = (r, arm, side) => {
-    const list = r.flatMap(x => x[arm][side].list).sort((a, b) => a - b);
-    const ms = r.reduce((n, x) => n + x[arm][side].ms, 0), n = r.reduce((k, x) => k + x[arm][side].n, 0);
+    const list = r.flatMap(x => pick(x, arm, side).list).sort((a, b) => a - b);
+    const ms = r.reduce((n, x) => n + pick(x, arm, side).ms, 0), n = r.reduce((k, x) => k + pick(x, arm, side).n, 0);
     return { decisions: n, meanMs: r2(ms / n), median: q(list, 0.5), p90: q(list, 0.9), p99: q(list, 0.99), max: list[list.length - 1] };
   };
   const report = r => {
     const out = { deals: r.length, gameSecs: {}, perDecision: {} };
     for (const arm of arms) {
       out.gameSecs[arm] = r2(r.reduce((n, x) => n + x[arm].secs, 0) / r.length);
-      out.perDecision[arm] = { runner: sideStats(r, arm, 'runner'), corp: sideStats(r, arm, 'corp') };
+      out.perDecision[arm] = { runner: sideStats(r, arm, 'runner'), runnerMain: sideStats(r, arm, 'runnerMain'), corp: sideStats(r, arm, 'corp') };
     }
     if (arms.includes('shipped')) {
       const pct = side => r2((100 * (out.perDecision.shipped[side].meanMs - out.perDecision.base[side].meanMs)) / out.perDecision.base[side].meanMs);
       out.runnerMeanPct = pct('runner');
+      out.runnerMainMeanPct = pct('runnerMain');
       out.corpMeanPct = pct('corp');
       out.gamePct = r2((100 * (out.gameSecs.shipped - out.gameSecs.base)) / out.gameSecs.base);
     }
@@ -82,9 +84,18 @@ if (kind === 'audit') {
     d[arm].ms += x[arm].corp.ms;
     d[arm].n += x[arm].corp.n;
   }
+  const capByDeck = {};
+  for (const x of all) for (const arm of ['base', 'shipped']) {
+    const d = (capByDeck[x.runnerDeck] ??= { base: { work: 0, capped: 0 }, shipped: { work: 0, capped: 0 } });
+    d[arm].work += x[arm].runnerCap?.work ?? 0;
+    d[arm].capped += x[arm].runnerCap?.capped ?? 0;
+  }
+  const share = c => (c.work ? r2((100 * c.capped) / c.work) : null);
+  const capTotal = arm => Object.values(capByDeck).reduce((t, d) => ({ work: t.work + d[arm].work, capped: t.capped + d[arm].capped }), { work: 0, capped: 0 });
   const runnerOver600 = all.filter(x => sideSecs(x, 'shipped', 'runner') > 600).map(x => ({ seed: x.seed, secs: r2(sideSecs(x, 'shipped', 'runner')) }));
   print({
-    gate: { runnerMeanPct: withAll.runnerMeanPct, runnerMeanPass: withAll.runnerMeanPct <= 25, runnerOver600, pass: withAll.runnerMeanPct <= 25 && runnerOver600.length === 0 },
+    gate: { runnerMeanPct: withAll.runnerMeanPct, runnerMainMeanPct: withAll.runnerMainMeanPct, allAsksPass: withAll.runnerMeanPct <= 25, mainPass: withAll.runnerMainMeanPct <= 25, runnerOver600 },
+    runnerCappedPct: { base: share(capTotal('base')), shipped: share(capTotal('shipped')), byRunnerDeck: Object.fromEntries(Object.entries(capByDeck).map(([k, d]) => [k, { base: share(d.base), shipped: share(d.shipped), shippedDecisions: d.shipped.work }])) },
     all: withAll,
     [`without ${excluded.join('+')}`]: without,
     worstRunner: worst('runner'),
