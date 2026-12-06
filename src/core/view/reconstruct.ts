@@ -239,6 +239,7 @@ export function stateFromView(view: GameView): GameState {
     winner: view.winner,
     winReason: view.winReason,
     log,
+    ...(view.signals && { signals: view.signals.map(sg => ({ ...sg })) }),
   };
 
   // Cards the viewer's prompts show from hidden zones: in place of a placeholder where they most likely are.

@@ -1,3 +1,4 @@
+import { pushRemovedFromGame, replaceBreach } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { nextInt, shuffleInPlace } from '../../../rng';
@@ -264,7 +265,7 @@ const privilegedAccess: CardScript = {
   canPlay: ({ state }) => (state.runner.tags > 0 ? 'You are tagged' : null),
   onPlay: ctx => {
     startRun(ctx.state, 'archives', { source: runSource(ctx), eventCode: ctx.card.cardCode });
-    if (ctx.state.activeRun) ctx.state.activeRun.breachInstead = 'none';
+    replaceBreach(ctx.state, 'none');
   },
   onRunSuccessful: ctx => {
     giveTags(ctx.state, 1);
@@ -436,7 +437,7 @@ const burnerFlow = prompts({
 export const burner: CardScript = {
   onPlay: ctx => {
     startRun(ctx.state, 'hq', { source: runSource(ctx), eventCode: ctx.card.cardCode });
-    if (ctx.state.activeRun) ctx.state.activeRun.breachInstead = 'none';
+    replaceBreach(ctx.state, 'none');
   },
   onRunSuccessful: ctx => {
     const { state } = ctx;
@@ -550,11 +551,11 @@ const ashenEpilogue: CardScript = {
     runner.stack.push(...runner.grip.splice(0), ...runner.heap.splice(0).filter(c => c.instanceId !== card.instanceId));
     shuffleInPlace(state.rng, runner.stack);
     const removed = runner.stack.splice(0, 5);
-    state.removedFromGame.push(...removed);
+    pushRemovedFromGame(state, 'deck', ...removed);
     addLog(state, 'runner', `Runner shuffled their grip and heap into their stack and removed ${removed.map(title).join(', ')} from the game (Ashen Epilogue).`);
     drawForEffect(state, 'runner', 5, 'Ashen Epilogue');
     // It was in the heap, so the shuffle took it out: it goes straight to the removed-from-game zone
-    state.removedFromGame.push(card);
+    pushRemovedFromGame(state, 'discard', card);
   },
 };
 

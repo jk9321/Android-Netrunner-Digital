@@ -12,6 +12,7 @@ import { gainCredits, installRunnerHostChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, ChoiceQuestion, prompts, RunnerHostData } from '../../steps';
 import { ids, keywords } from './helpers';
 import { RunFlag, runFlag } from '../../../engine/flags';
+import { pushRemovedFromGame } from '../../../engine/signals';
 
 const runSource = (ctx: EffectContext) => ({ cardCode: ctx.card.cardCode, instanceId: ctx.card.instanceId });
 
@@ -21,7 +22,7 @@ const installedCorpCards = (state: GameState) => Object.values(state.corp.server
 function removeEventFromGame(state: GameState, card: CardInstance): void {
   if (!removeCard(state.runner.heap, card)) return;
   card.tokens = {};
-  state.removedFromGame.push(card);
+  pushRemovedFromGame(state, 'discard', card);
   addLog(state, 'runner', `${cardDef(card).title} was removed from the game.`);
 }
 

@@ -10,6 +10,7 @@ import { findCardAnywhere, iceAtPosition } from './helpers';
 import { bumpRunFlag, cannotBreakKey, clearRunFlag, EncounterFlag, encounterFlag, RunFlag, runFlagOf } from './flags';
 import { dealDamage } from './damage';
 import { activeIceScript, iceHushed } from './lostAbilities';
+import { withSource } from './signals';
 
 export function iceScript(ice: CardInstance): IceScript | undefined {
   return getCardScript(ice.cardCode)?.ice;
@@ -289,11 +290,11 @@ export function resolveSubroutine(state: GameState, ice: CardInstance, sub: Subr
   bumpRunFlag(state, RunFlag.subroutineResolved);
   if (encounterFlag(state.activeRun?.encounter, EncounterFlag.subroutinesAsNetDamage) > 0) {
     addLog(state, 'corp', `${cardDef(ice).title} subroutine resolves as "Do 1 net damage." instead (Tsakhia "Bankhar" Gantulga).`);
-    dealDamage(state, 'net', 1);
+    dealDamage(state, 'net', 1, true, { source: ice });
     return;
   }
   addLog(state, 'corp', source ? `${source} resolves ${cardDef(ice).title}'s subroutine: ${sub.label}` : `${cardDef(ice).title} subroutine fires: ${sub.label}`);
-  sub.resolve({ state, card: ice, side: 'corp' });
+  withSource(ice, () => sub.resolve({ state, card: ice, side: 'corp' }));
 }
 
 function continueSubroutines(state: GameState): void {

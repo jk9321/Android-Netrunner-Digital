@@ -17,6 +17,7 @@ import { resumeEncounter, resumeOnEncounter } from '../ice';
 import { ABILITY_ORDER_STEP, answerAbilityOrder, fireTrigger, resumeTriggers } from '../triggers';
 import { finishResourceTrash, RESOURCE_TRASH_STEP } from './basic';
 import { answerMemoryLimit, MEMORY_LIMIT_STEP } from '../checkpoint';
+import { emitSignal, withSource } from '../signals';
 
 export function resolvePrompt(state: GameState, action: ResolvePromptAction): void {
   answerPrompt(state, action);
@@ -141,7 +142,7 @@ function answerPrompt(state: GameState, action: ResolvePromptAction): void {
         const source = alt && findCardAnywhere(state, alt.id);
         const ability = source && getCardScript(source.cardCode)?.accessAbility;
         if (!source || !ability) illegal('That ability is not available');
-        ability.use({ state, card: source, side: 'runner' }, found.card);
+        withSource(source, () => ability.use({ state, card: source, side: 'runner' }, found.card));
         return;
       }
       if (choice.trash) {
@@ -181,7 +182,7 @@ function runScriptAnswer(
   if (!card || !script?.onPromptAnswer) illegal('The effect waiting on this prompt is gone');
   // The card's controller resolves the effect even when the other side answers.
   const controller = cardDef(card).side_code;
-  script.onPromptAnswer({ state, card, side: controller }, source, answer);
+  withSource(card, () => script.onPromptAnswer!({ state, card, side: controller }, source, answer));
 }
 
 /** Shuffles the hand back into the deck and draws 5 new cards. */
@@ -196,4 +197,5 @@ function mulligan(state: GameState, side: SideCode): void {
     state.runner.grip = state.runner.stack.splice(0, 5);
   }
   addLog(state, side, `${sideName(side)} took a mulligan and drew a new hand of 5.`);
+  emitSignal(state, { type: 'mulligan', side });
 }
