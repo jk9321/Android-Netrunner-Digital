@@ -195,6 +195,10 @@ export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked'
     jackOut: true,
     orEndTakesEnd: false,
     noStealEnds: false,
+    // R-265: Ansel 1.0's "cannot steal or trash Corp cards for the remainder of this run" ends with that run (CR 6.8.5,
+    // 6.9.6d), so a rerun (a new run) may steal. The other marks stay: damage, discards, bounced cards and the Corp-side
+    // labels are what the first run did, and the end board prices them once
+    newRun: ws => (ws.noSteal ? { ...ws, noSteal: false } : ws),
     trashForCostBound: false,
     chance: (p, yes, no, ws) => A.chance(trashedOdd(p, q.board.rigOdd ?? [], ws), yes(), no()),
     odds: (p, yes, no) => A.chance(p, yes(), no()),

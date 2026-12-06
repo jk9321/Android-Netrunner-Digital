@@ -532,6 +532,11 @@ export interface Reading<V, S extends WalkState = WalkState> {
   chance(p: number | undefined, yes: () => V, no: () => V, ws: S): V;
   /** R-261b: `yes` with chance `p`, else `no` (WalkBoard.archivesSub). Absent: `yes` only at p 1 (a reader that knows). */
   odds?(p: number, yes: () => V, no: () => V): V;
+  /**
+   * R-265: a new run begins (5.2.7f: the rerun after a stopper's end, a later run): the reading's marks that last until
+   * the end of a run are gone, expired at 6.9.6d (CR 6.8.5). Absent: the reading carries no such mark.
+   */
+  newRun?(ws: S): S;
   /** The end board's records (BoardMark); the Corp's reading keeps none. Needed with leavesOut or noStealEnds off. */
   mark?(ws: S, m: BoardMark): S;
   /** Row 5: the clicks always in the memo keys (else only where the run reads them). */
@@ -778,6 +783,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private beforeRun(ws: S, j: number): V {
     // R-33a: after the turn-start run, the earning clicks' credits come to the pool before the next action
     if (ws.owed) return this.r.gain({ ...ws, owed: 0, startRun: false }, ws.owed, w => this.beforeRun(w, j));
+    // R-265: the run before this one has ended (6.9.6d): its run-long marks are gone (CR 6.8.5)
+    if (this.r.newRun) ws = this.r.newRun(ws);
     const runs = this.targets.length - j;
     if (ws.clicks < runs) return this.r.fail;
     const key = `b|${this.inner[j][this.targets[j].ice.length - 1] ?? this.targets[j].server}|${this.later[j]}|${ws.clicks}|${ws.tags}|${ws.grip}|${ws.stack}|${ws.corp}|${ws.hosted}|${ws.stealth}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.useKey(ws, false)}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${this.r.keyTail(ws)}`;
