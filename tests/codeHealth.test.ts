@@ -135,6 +135,8 @@ const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'effectValues:threatsAudit',
  */
 // Manegarm's toll is the card's entry's holdFacts.approach, read through runs.ts approachTolls (tracker R-10d)
 const CARD_COMPARISONS: Record<string, string> = {
+  'runs.ts: const faceupCopies = (breaker: CardInstance): number => (breaker.hostedCards ?? []).filter(h => h.cardCode === breaker.cardCode && !h.tokens?.facedown).length;':
+    'faceupCopies (R-261a): generic, a card\'s hosted copies of itself (BreakerFacts.breakByHostedCopy names the card: Matryoshka)',
   'runs.ts: return state.runner.rig.programs.filter(c => c.cardCode === code && c.hostedOnId === ice.instanceId);':
     'hostedTrojans: generic, the code its caller passes (counterValues.ts hostShare since B3b: the first copy of an idle trojan on a host)',
   "runnerAI.ts: if (cardCode === WINDOW_OF_OPPORTUNITY && prompt?.side === 'runner' && !state.activeRun) {":

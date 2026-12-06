@@ -16,11 +16,12 @@
  */
 import { GameAction, GameState, activePrompt, cardDef, paymentQuote } from '../../core';
 import { availableCredits, counters, EncounterFlag, encounterFlag } from '../../core/engine/cardEffects';
-import { encounteredIce, iceScript, iceSubroutines } from '../../core/engine/ice';
+import { encounteredIce, iceSubroutines } from '../../core/engine/ice';
+import { activeIceScript } from '../../core/engine/lostAbilities';
 import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
 import { simulate } from '../prompts';
-import { breakPlans, lowerView, onlyEndsTheRun, subroutineFacts } from '../runs';
+import { breakPlans, iceFacts, lowerView, onlyEndsTheRun, subroutineFacts } from '../runs';
 import type { LineStep, WalkPlan } from '../walk/traversal';
 
 /** What the translator reads of one ask: the line from where the run stands, the rig by the walk's index, the plans. */
@@ -141,7 +142,7 @@ function tollOf(state: GameState, s: Extract<LineStep, { kind: 'toll' }>): TollF
   if (s.ice.includes('^')) return prompt && 'source' in prompt ? CARDS[prompt.source.cardCode]?.holdFacts?.approach?.toll : undefined;
   const run = state.activeRun;
   const ice = run ? state.corp.servers[run.server]?.ice.find(c => c.instanceId === s.ice) : undefined;
-  return ice ? CARDS[ice.cardCode]?.holdFacts?.encounter?.toll : undefined;
+  return ice ? iceFacts(state, ice)?.encounter?.toll : undefined;
 }
 
 /**
@@ -273,7 +274,25 @@ function promptStep(state: GameState, at: LineAt, list: { a: GameAction; d: Did 
     const hit = list.find(x => fits(state, s, x.d, at.rig) && (!offer || s.kind === 'bypass' || !x.d.passed));
     if (hit) return { action: hit.a, step: s };
   }
-  return undefined;
+  return breakCount(state, at, list);
+}
+
+/**
+ * R-261a: a break ability's "break how many" (Matryoshka's X) whose answer asks next which subroutines (its targets step,
+ * rules 1.15.1): no answer breaks yet, so none fits the break step; the answer is the count of the step's subroutines
+ * still unbroken, whose next question the step's own set then fits (the step, not the card: Lobisomem's will ask the same).
+ */
+function breakCount(state: GameState, at: LineAt, list: { a: GameAction; d: Did }[]): Translated | undefined {
+  const ice = encounteredIce(state);
+  const enc = state.activeRun?.encounter;
+  const s = ice && enc && at.line.find(x => x.kind === 'break' && x.ice === ice.instanceId);
+  if (!s || s.kind !== 'break' || !s.plan) return undefined;
+  // The question is the step's breaker's own
+  const wp = at.plans[s.plan.key]?.[s.plan.i];
+  if (!wp || sourceOf(state)?.instanceId !== at.rig[wp.breaker]) return undefined;
+  const n = s.broken.filter(i => !enc!.broken[i]).length - (s.vial ?? 0);
+  const hit = list.find(x => x.a.type === 'RESOLVE_PROMPT' && x.a.choice.kind === 'effect_choice' && x.a.choice.optionId === String(n) && !x.d.broke.length && !x.d.ended);
+  return hit && { action: hit.a, step: s };
 }
 
 /** The plan a break step names, on the board as it stands (breakPlans' BreakPlan), by its breaker and Spike mark. */
@@ -311,7 +330,7 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
   }
   if (s.clicks > 0 || s.self > 0) {
     // Bioroids' clicks (Ansel 2.0's break up to `max` at once), N-Pot's credits: BIOROID_BREAK
-    const own = iceScript(ice)?.clickBreak;
+    const own = activeIceScript(state, ice)?.clickBreak;
     const n = Math.min(open.length, own ? own.max : 1, s.clicks || s.self);
     const targets = open.slice(0, n);
     const click =
@@ -330,6 +349,14 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
     const use = card && legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === card.instanceId);
     return use ? { action: use, uses: { lowers: 1 } } : undefined;
   }
+  // R-261a: Poison Vial's part once the other parts are done (the walk, asked again, names no plan then): its ability,
+  // the first Vial in rig order holding a counter (the walk's spend order); its question is answered by the step's set
+  const vial = s.vial ?? 0;
+  if (!s.plan && vial > 0) {
+    const card = rigOf(state).find(c => !!CARDS[c.cardCode]?.runFacts?.breaksAfterFirst && counters(c, 'power') > 0);
+    const use = card && legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === card.instanceId);
+    return use ? { action: use } : undefined;
+  }
   const plan = planOf(state, at, s);
   if (!plan) return undefined;
   const breakerId = plan.breaker.instanceId;
@@ -337,11 +364,12 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
     if (plan.boostByAbility) return only(legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === breakerId));
     return only(legal.find(a => a.type === 'BOOST_BREAKER' && a.breakerInstanceId === breakerId));
   }
-  // Lobisomem on barriers, Banner: the card's own ability
-  if (plan.breakByAbility) return only(legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === breakerId));
+  // Lobisomem on barriers, Banner, Matryoshka: the card's own ability (R-261a: the one its plan names, where it has two)
+  if (plan.breakByAbility) return only(legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === breakerId && (plan.abilityIndex === undefined || a.abilityIndex === plan.abilityIndex)));
   const wanted = new Set(open);
   const breaks = legal.filter((a): a is Extract<GameAction, { type: 'BREAK_SUBROUTINE' }> => a.type === 'BREAK_SUBROUTINE' && a.breakerInstanceId === breakerId);
-  const fitting = breaks.filter(a => a.subroutineIndices.every(i => wanted.has(i)));
+  // The breaker breaks its own part only, the Vial's left for it (R-261a: the plan's count, not the most it can)
+  const fitting = breaks.filter(a => a.subroutineIndices.every(i => wanted.has(i)) && a.subroutineIndices.length <= open.length - vial);
   const pool = fitting.length > 0 ? fitting : breaks;
   return only(pool.sort((a, b) => b.subroutineIndices.length - a.subroutineIndices.length)[0]);
 }

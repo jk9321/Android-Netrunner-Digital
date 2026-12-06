@@ -1,7 +1,9 @@
 import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript, locateCorpCard } from '../core';
 import { runDestination } from '../core/engine/priority';
 import type { PromptChoice } from '../core/types/prompts';
-import { boostCostOf, breakerScript, breakerStrength, canBreakSubroutinesWith, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, encounteredIce } from '../core/engine/ice';
+import { boostCostOf, breakableTogether, breakBlocker, breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, encounteredIce } from '../core/engine/ice';
+import { activeIceScript, iceHushed } from '../core/engine/lostAbilities';
+import { encounterFlag, EncounterFlag } from '../core/engine/flags';
 import { availableCredits, counters, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
 import { STEAL_COST_STEP, cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
 import { certainInArchives, hiddenFromRunner, iceAtPosition, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
@@ -17,7 +19,7 @@ import { actingSide } from './synergy';
 import { CARDS, breachAccessOf } from './cards';
 import { counterWorth, countersWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
-import type { AccessToll, BoardWhen, FirstIceBypass, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
+import type { AccessToll, BoardWhen, FirstIceBypass, HoldFacts, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
 import { serverApproachTolls } from './walk/tolls';
 import { isStealthCard } from './walk/runCredits';
 import { K } from './params';
@@ -40,8 +42,15 @@ export function plannedSubroutines(state: GameState, ice: CardInstance): Subrout
   const subs = iceSubroutines(state, ice);
   if (!ice.isRezzed) return subs;
   const gains = CARDS[ice.cardCode]?.gainsOnEncounter?.(state, ice) ?? [];
-  return gains.length ? [...subs, ...gains] : subs;
+  const all = gains.length ? [...subs, ...gains] : subs;
+  // R-261b: Tsakhia's swap on the encounter under way (the engine's encounter switch, rules 9.8.9): each resolves as
+  // "Do 1 net damage"; an encounter ahead reads it through the walk (WalkBoard.swapFirst)
+  const enc = state.activeRun?.encounter;
+  return enc?.iceId === ice.instanceId && encounterFlag(enc, EncounterFlag.subroutinesAsNetDamage) > 0 ? all.map(() => SWAPPED_SUB) : all;
 }
+/** The subroutine Tsakhia "Bankhar" Gantulga's swap resolves instead ("instead they resolve "[subroutine] Do 1 net damage.""). */
+export const SWAP_LABEL = 'Do 1 net damage.';
+const SWAPPED_SUB: Subroutine = { label: SWAP_LABEL, resolve: () => undefined };
 // The run model reads a card's facts from its entry (cards/types.ts RunFacts), never by its number; these
 // read the vocabulary's conditions, and every price stays where its reader is
 const runFactsOf = (code: string | null | undefined) => (code ? CARDS[code]?.runFacts : undefined);
@@ -82,7 +91,7 @@ export function hostedTrojans(state: GameState, ice: CardInstance, code: string)
  */
 export function botulusBreaks(state: GameState, ice: CardInstance): number {
   return state.runner.rig.programs.reduce((n, c) => {
-    const breaks = c.hostedOnId === ice.instanceId && canBreakSubroutinesWith(ice, c) ? CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine : undefined;
+    const breaks = c.hostedOnId === ice.instanceId && !breakBlocker(state, ice, c) ? CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine : undefined;
     return breaks ? n + counters(c, breaks.counter) : n;
   }, 0);
 }
@@ -555,6 +564,8 @@ export interface BreakPlan {
   boostByAbility?: boolean;
   /** Break with the card's ability instead of BREAK_SUBROUTINE (Lobisomem on barriers, Banner). */
   breakByAbility?: boolean;
+  /** R-261a: which of the card's abilities breaks, when it has another (Matryoshka's second; its first hosts a copy). */
+  abilityIndex?: number;
 }
 
 /**
@@ -665,7 +676,39 @@ export interface PlanView {
    * counters and the breaker's shortfall, each variant kept unless another of the same breaker and kind dominates it.
    */
   lowers?: { cards: string[]; counters: number; strength: number };
+  /**
+   * R-261a: the faceup hosted copies each copy-breaker holds (BreakerFacts.breakByHostedCopy: Matryoshka), by instance
+   * id, as the asker counts them: the walk's start (a fresh turn turns them all faceup, rules 5.7.1). Left out, the board's.
+   */
+  copies?: Map<string, number>;
+  /**
+   * R-261a: the plans are for a run not yet begun (the walk's next turn, or the rest of this one), so the run under way's
+   * break limits (Hafrún's flag, Unsmiling Tsarevna's) are not read; left out, the board's run is.
+   */
+  nextRun?: true;
 }
+
+/**
+ * R-261a: how many of the ice's open subroutines `breaker` may break in an encounter with it in this run (the engine's
+ * breakableTogether: a blocker's 0, a limit's count), or Infinity where nothing stops it breaking them all.
+ */
+export function breakRoom(state: GameState, ice: CardInstance, breaker: CardInstance | null): number {
+  // An ice with no break limit of its own: all of them, or none while the card is stopped (breakableTogether's own
+  // answer, read without listing the subroutines: this is on breakPlans' hot path). Hush only takes abilities away, so
+  // the printed script answers first; breakBlocker is asked only where it can stop the card (a printed fracters-only
+  // ice, or a breaker's run flag, which needs a run)
+  const printed = iceScript(ice);
+  if (!printed?.breakRestriction || !activeIceScript(state, ice)?.breakRestriction) {
+    return (printed?.fracterOnly || (breaker && state.activeRun)) && breakBlocker(state, ice, breaker) ? 0 : Infinity;
+  }
+  const room = breakableTogether(state, ice, breaker).length;
+  const enc = state.activeRun?.encounter?.iceId === ice.instanceId ? state.activeRun.encounter : null;
+  const open = enc ? enc.broken.filter(b => !b).length : iceSubroutines(state, ice).length;
+  return room < open ? room : Infinity;
+}
+
+/** A copy-breaker's faceup hosted copies on the board (the engine turns a used one facedown, its `facedown` token). */
+const faceupCopies = (breaker: CardInstance): number => (breaker.hostedCards ?? []).filter(h => h.cardCode === breaker.cardCode && !h.tokens?.facedown).length;
 
 /**
  * PlanView.lowers for a rig (in the walk's order: programs, hardware, resources) with each card's virus counters
@@ -695,7 +738,12 @@ export function breakPlans(state: GameState, ice: CardInstance, subCount: number
   const iceStr = iceStrength(state, ice);
   const plans: { plan: BreakPlan; spends: PlanSpends }[] = [];
   const low = view.lowers;
+  // R-261a: the engine's break limits for an encounter with this ice in this run (breakableTogether: Hafrún's, Unsmiling
+  // Tsarevna's, Hammer's), read ahead of the encounter; a run not yet begun has none of this run's
+  const limits = view.nextRun && state.activeRun ? { ...state, activeRun: null } : state;
   for (const breaker of installedIcebreakers(state)) {
+    // Banner's use breaks nothing (its subroutines cannot end the run), so no break limit applies to it
+    if (subCount > breakRoom(limits, ice, breaker) && !runFactsOf(breaker.cardCode)?.breaker?.noEndRun) continue;
     const base = plansAt(state, ice, breaker, types, iceStr, subCount, view);
     const per = low && low.counters > 0 && low.strength > 0 ? low.strength : 0;
     const most = per ? Math.min(low!.counters, Math.ceil((iceStr - breakerStrength(state, breaker)) / per)) : 0;
@@ -746,7 +794,7 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
   }
   // Lobisomem on a barrier: X credits and a power counter break X subroutines (rules: its second interface ability)
   const byCounter = facts?.breakByCounter;
-  if (byCounter?.creditsPerSubroutine !== undefined && script && fitsIce(state, ice, byCounter.fits, types) && counters(breaker, byCounter.kind) > 0 && canBreakSubroutinesWith(ice, breaker)) {
+  if (byCounter?.creditsPerSubroutine !== undefined && script && fitsIce(state, ice, byCounter.fits, types) && counters(breaker, byCounter.kind) > 0) {
     const boosts = Math.max(0, Math.ceil((iceStr - strength) / Math.max(1, script.boostAmount(state, breaker))));
     const credits = boostCredits(state, breaker, boosts) + subCount * byCounter.creditsPerSubroutine;
     const plan = valueOnRead({ breaker, credits, boostsNeeded: boosts, breakByAbility: true }, () => counterWorth(state, breaker, byCounter.kind));
@@ -754,11 +802,22 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
     return plans;
   }
   if (!script || (script.breaks !== 'any' && !types.includes(script.breaks))) return plans;
-  // A breaker whose breaks are a card ability, not its breaker entry (Matryoshka: "X credits, turn 1 hosted copy
-  // facedown: Break X subroutines", breakMax 0): no plan here until its entry states the ability (a ceil over 0 made
-  // every plan NaN)
+  // R-261a: Matryoshka: X credits and a faceup hosted copy turned facedown break X subroutines, any X of them (the copy
+  // a spend the walk carries in the card's power slot, priced 0: it turns faceup next turn); its +1 strength for 1 credit
+  const byCopy = facts?.breakByHostedCopy;
+  if (byCopy) {
+    if ((view.copies?.get(breaker.instanceId) ?? faceupCopies(breaker)) < 1) return plans;
+    const amount = script.boostAmount(state, breaker);
+    if (strength < iceStr && amount <= 0) return plans;
+    const boosts = Math.max(0, Math.ceil((iceStr - strength) / Math.max(amount, 1)));
+    const credits = boostCredits(state, breaker, boosts) + subCount * byCopy.creditsPerSubroutine;
+    plans.push({ plan: { breaker, credits, value: 0, boostsNeeded: boosts, breakByAbility: true, abilityIndex: byCopy.abilityIndex }, spends: { counters: { cardId: breaker.instanceId, kind: 'power', n: 1 } } });
+    return plans;
+  }
+  // A breaker whose breaks are a card ability its entry does not state (breakMax 0): no plan (a ceil over 0 made every
+  // plan NaN)
   if (script.breakMax <= 0) return plans;
-  if (!canBreakSubroutinesWith(ice, breaker)) return plans; // Semak-samun: fracters only
+  // (Semak-samun's fracters only, Hafrún's flag and the ice's own limits: breakableTogether in breakPlans)
   if (script.canInterface?.(state, breaker, ice)) return plans; // Slap Vandal, Living Mural, Umbrella
   // Slap Vandal: "Interface -> 1 credit: Break 1 subroutine on host ice. Use this ability only once per encounter." One
   // subroutine is all it breaks; a plan for more is another breaker's (the Runner tanks the rest, iceCreditNeed BLOCKs)
@@ -958,7 +1017,7 @@ function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
   const kept = priced.slice(botulusBreaks(state, ice));
   const subs = kept.map(p => p.cost);
   // Funhouse: take a tag or the run ends. Its entry's holdFacts.encounter (the walk reads it too), in this shape only: the run ends unless N tags, no threat line
-  const toll = CARDS[ice.cardCode]?.holdFacts?.encounter;
+  const toll = iceFacts(state, ice)?.encounter;
   const funhouse = toll?.toll?.endRun && toll.unless?.tags && toll.threatAtLeast === undefined ? toll.unless.tags * tagCost(state) : 0;
   if (subs.length === 0) return { credits: 0, value: funhouse };
   // The damage the tank lets through, subroutine by subroutine in printed order (rule 9.8.7b: they resolve 1 at a time in order),
@@ -972,8 +1031,27 @@ function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
   const plan = bestBreakPlan(state, ice, subs.length);
   const broken: IcePrice = plan ? { credits: plan.credits, value: plan.value + funhouse } : BLOCKED;
   const noDamage = cheaper(broken, selfBreakPrice(state, ice, subs.length));
-  const best = cheaper(tank, noDamage);
-  return best === tank && damage > 0 && total(noDamage) < BLOCK ? { ...tank, noDamage } : best;
+  // R-261a: under a break limit, part broken and the rest let through is a tank of the rest (its damage the rest's)
+  const through = plan ? tank : cheaper(tank, limitedBreak(state, ice, kept, funhouse));
+  const best = cheaper(through, noDamage);
+  return best === through && (through.damage ?? 0) > 0 && total(noDamage) < BLOCK ? { ...through, noDamage } : best;
+}
+
+/**
+ * R-261a: the way past an ice whose break limit (breakableTogether: Unsmiling Tsarevna's 1, Hammer's 1 but for killers)
+ * stops every breaker short of all of `kept` (dearest first): the dearest the best breaker may break, broken, and the rest
+ * let through at their subroutine price, in printed order (tankDamage; BLOCK where one ends the run or the damage is more
+ * than the grip). BLOCKED where no limit is the reason (no breaker at all, or one that breaks none).
+ */
+function limitedBreak(state: GameState, ice: CardInstance, kept: { cost: number; label: string; i: number }[], funhouse: number): IcePrice {
+  const room = Math.max(0, ...installedIcebreakers(state).map(b => breakRoom(state, ice, b)));
+  if (room <= 0 || room >= kept.length) return BLOCKED;
+  const plan = bestBreakPlan(state, ice, room);
+  if (!plan) return BLOCKED;
+  const rest = kept.slice(room);
+  const value = rest.reduce((n, p) => n + p.cost, 0);
+  const { damage, lethal } = tankDamage(state, rest);
+  return value === BLOCK || lethal !== undefined ? BLOCKED : { credits: plan.credits, value: plan.value + value + funhouse, damage };
 }
 
 /**
@@ -996,9 +1074,9 @@ function plainCreditNeed(state: GameState, ice: CardInstance, broken: boolean[] 
   const blocking = Math.max(0, subs.filter((s, i) => !broken[i] && subroutineBlocks(state, s.label, ice)).length - botulusBreaks(state, ice));
   if (blocking === 0) return 0;
   const plan = bestBreakPlan(state, ice, blocking);
-  const self = iceScript(ice)?.runnerBreakCost;
+  const self = iceScript(ice)?.runnerBreakCost === undefined ? undefined : activeIceScript(state, ice)?.runnerBreakCost;
   if (self !== undefined) return Math.min(plan?.credits ?? BLOCK, blocking * self);
-  if (isBioroid(ice) && state.runner.clicks >= bioroidBreakClicks(ice, blocking)) return 0;
+  if (clickBreaks(state, ice) && state.runner.clicks >= bioroidBreakClicks(ice, blocking)) return 0;
   return plan ? plan.credits : BLOCK;
 }
 
@@ -1091,6 +1169,20 @@ export function runFirstIceUses(state: GameState, begun?: RunBegun): { at: numbe
 export const approachFacts = (card: CardInstance): TollFacts | undefined => CARDS[card.cardCode]?.holdFacts?.approach;
 
 /**
+ * R-261a (the Hush gate): the AI entry's facts about an ice's own abilities (holdFacts: its encounter toll, its rez
+ * effects, its turn's-end derez, the subtypes chosen as it is rezzed, its threat lines), or none while the ice has lost
+ * its abilities but its printed subroutines (Hush; rules 9.1.9a: a lost ability is ignored). Every AI read of an ice's
+ * entry facts goes through this one guard, as the engine's reads go through activeIceScript.
+ */
+export const iceFacts = (state: GameState, ice: CardInstance): HoldFacts | undefined => {
+  const facts = CARDS[ice.cardCode]?.holdFacts;
+  return facts && !iceHushed(state, ice) ? facts : undefined;
+};
+
+/** R-261a (the Hush gate): a bioroid's "[Lose click]: Break 1 subroutine" is its ability too, gone while it is hushed. */
+export const clickBreaks = (state: GameState, ice: CardInstance): boolean => isBioroid(ice) && !iceHushed(state, ice);
+
+/**
  * The approach tolls of this server's rezzed root cards (rules 6.9.4g), from the one collector (walk/tolls.ts
  * serverApproachTolls, R-139: `thisRun`, the run under way, drops a toll already paid), as the clicks and credits of each
  * `unless` (alternatives, the Runner's choice, 1.16.11b). The shape these readers can express (the run ends unless the
@@ -1129,7 +1221,7 @@ export function approachCost(state: GameState, serverId: string, clicks: number,
 export function bioroidClicks(state: GameState, ice: CardInstance[]): number {
   let clicks = 0;
   for (const card of ice) {
-    if (!card.isRezzed || !isBioroid(card)) continue;
+    if (!card.isRezzed || !clickBreaks(state, card)) continue;
     const blocking = plannedSubroutines(state, card).filter(s => subroutineBlocks(state, s.label, card)).length - botulusBreaks(state, card);
     if (blocking > 0 && !bestBreakPlan(state, card, blocking)) clicks += bioroidBreakClicks(card, blocking);
   }
@@ -1153,9 +1245,9 @@ export function bioroidBreakClicks(ice: CardInstance, subCount: number): number 
  * next turn is priced, so its clicks are not counted.
  */
 function selfBreakPrice(state: GameState, ice: CardInstance, subCount: number): IcePrice {
-  const credits = iceScript(ice)?.runnerBreakCost;
+  const credits = iceScript(ice)?.runnerBreakCost === undefined ? undefined : activeIceScript(state, ice)?.runnerBreakCost;
   if (credits !== undefined) return { credits: subCount * credits, value: 0 };
-  if (!isBioroid(ice)) return BLOCKED;
+  if (!clickBreaks(state, ice)) return BLOCKED;
   const clicks = bioroidBreakClicks(ice, subCount);
   if (state.activePlayer === 'runner' && clicks > (state.activeRun ? state.runner.clicks : state.runner.clicks - 1)) return BLOCKED;
   // The break clicks are the Runner's spend, at the Runner's table as this decision sees it (as a plan's value: valueOnRead)
@@ -2185,15 +2277,17 @@ export function serverValueWin(state: GameState, serverId: string, extraAccesses
 }
 
 /** The lockstep scripts' tags (scripts/runner-rework/rd2a/lockstep.ts, rd2g/lockstep.ts): what fired in one decision; counted only while a script turns it on. `instead`, an access answer on a run that breaches another server; `zone`, an accessed HQ or R&D card's trash priced by its zone (trashedWorth). */
-export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0, winSteal: 0, instead: 0, zone: 0, stopper: 0, failed: 0, rerun: 0, tao: 0, toll: 0 };
-const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'winSteal' | 'instead' | 'zone' | 'stopper' | 'failed' | 'rerun' | 'tao' | 'toll') => void (accessFires.on && accessFires[k]++);
+export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0, winSteal: 0, instead: 0, zone: 0, stopper: 0, failed: 0, rerun: 0, tao: 0, toll: 0, walkCoarse: 0, walkJack: 0 };
+const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'winSteal' | 'instead' | 'zone' | 'stopper' | 'failed' | 'rerun' | 'tao' | 'toll' | 'walkCoarse' | 'walkJack') => void (accessFires.on && accessFires[k]++);
 /**
  * The run-stopper branches, for the lockstep: `stopper`, a Runner question gathered with a Corp run stopper
  * (runner/walkView.ts); `failed`, a server priced after a failed run there this turn (priceServer);
  * `rerun`, a line that ran the server again after a stopper's end (the walk's rerun, traversal.ts `ended`; runner/runLine.ts);
- * `tao`, Tāo Salonga's swap read (cards/systemGateway.ts taoSwap: the swap reads the walk's worth).
+ * `tao`, Tāo Salonga's swap read (cards/systemGateway.ts taoSwap: the swap reads the walk's worth);
+ * R-264: `walkCoarse`, a Runner question over its memo budget answered with no rerun after a stop, `walkJack` by the
+ * jack-out line after that (runner/runLine.ts WALK_BUDGET).
  */
-export const runFire = (k: 'stopper' | 'failed' | 'rerun' | 'tao') => fire(k);
+export const runFire = (k: 'stopper' | 'failed' | 'rerun' | 'tao' | 'walkCoarse' | 'walkJack') => fire(k);
 
 /**
  * R-188, R-153: the Runner's answer at an access,
@@ -2329,6 +2423,11 @@ export interface RunOptions {
    * success end's pool (EndParts.payoff) and carried on the success end board by runOutcome and the ranking's row.
    */
   successCredits?: number;
+  /**
+   * R-261a: credits the Runner gains when the run ends, successful or not (Raindrops Cut Stone: "When that run ends ... gain
+   * 3"): walkWorth.ts cardGain, on every end of the card's run, after any breach (so not in the access's purse).
+   */
+  endCredits?: number;
   /** Credits gained per credit the Corp loses on success, up to `upTo`, sized at the end's Corp credits (Transfer of Wealth: 3, 2 each). */
   successTake?: { upTo: number; per: number };
   /** The installed card the success credits leave (Red Team's hosted credits), by instance id. */
@@ -2466,8 +2565,8 @@ export function bypassModes(state: GameState, ice: CardInstance[]): BypassMode[]
 }
 
 /**
- * The accesses the Runner's rig can add when it breaches `serverId`, and what they spend: one per card whose entry has a
- * breachAccess for that server and a counter left to spend (rules 7.3.5b: an ability that lets the Runner access
+ * The accesses the Runner's rig can add when it breaches `serverId`, and what they spend: one per counter spent (up to the
+ * entry's `most`, else 1) on each card whose entry has a breachAccess for that server (rules 7.3.5b: an ability that lets the Runner access
  * additional cards raises the breach's access limit; R&D is accessed from the top down, 7.4.7), the counter priced at its worth.
  */
 export function breachAccesses(state: GameState, serverId: string): { accesses: number; cost: number } {
@@ -2475,9 +2574,10 @@ export function breachAccesses(state: GameState, serverId: string): { accesses: 
   let cost = 0;
   for (const card of [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources]) {
     const use = breachAccessOf(card.cardCode);
-    if (!use || use.server !== serverId || counters(card, use.counter) <= 0) continue;
-    accesses++;
-    cost += counterWorth(state, card, use.counter);
+    const n = use && use.server === serverId ? Math.min(use.most ?? 1, counters(card, use.counter)) : 0;
+    if (!use || n <= 0) continue;
+    accesses += n;
+    cost += n * counterWorth(state, card, use.counter);
   }
   return { accesses, cost };
 }

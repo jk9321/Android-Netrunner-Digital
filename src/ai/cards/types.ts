@@ -43,6 +43,11 @@ export interface CorpEffectContext {
  * Jaguarundi's, Seraph's and Paywall's `encounter`), so reading them would be a new reading.
  */
 export interface HoldFacts {
+  /**
+   * R-261b: the server whose first encounter with its ice this turn has every subroutine resolve as "Do 1 net damage"
+   * (Tsakhia "Bankhar" Gantulga's chosen server, its first encounter there not yet come), or null: corp/hold.ts walkStart.
+   */
+  firstEncounterSwap?: (state: GameState, card: CardInstance) => string | null;
   /** When the Runner's turn begins (rule 5.7.1): counters it places on itself, then a derez of its host ice once it holds this many (Tranquilizer). */
   runnerTurnStart?: { counters: { kind: CounterType; n: number }; derezHostAt?: number };
   /**
@@ -83,6 +88,24 @@ export interface HoldFacts {
    * suffers 2 net damage or takes 1 tag; Jaguarundi: a tag unless it spends a click), active from `threatAtLeast`.
    */
   encounter?: TollFacts;
+  /**
+   * R-261b: the Corp's choice as the Runner encounters this ice (6.9.3a), its own text: `unbreakable` (Anvil: "you may
+   * trash 1 of your other installed cards. If you do, the Runner cannot break this ice's printed subroutines for the
+   * remainder of this encounter"). corp/hold.ts walkIce (WalkIce.encounterChoice); lost with the ice's abilities (Hush).
+   */
+  encounterChoice?: { unbreakable?: true };
+  /**
+   * R-261b: what each ice protecting this card's server gains while this card is rezzed (a root card's): `resolve` (ZATO
+   * City Grid: "When the Runner encounters this ice, choose 1 subroutine on it. You may trash this ice to resolve that
+   * subroutine"). A gained ability, so a hushed ice has none (Hush: it cannot gain abilities). corp/hold.ts walkIce.
+   */
+  serverIceEncounter?: { resolve?: true };
+  /**
+   * R-261b: as the Runner approaches this card's server (6.9.4g), the Corp may turn 1 facedown ice in Archives faceup and
+   * resolve 1 of its subroutines (Nanisivik Grid). Which facedown cards are ice is hidden from the Runner (RULE-HIDDEN-INFO):
+   * each reader prices its own view (WalkBoard.archivesSub: the Runner's walkView from the public count and its pool).
+   */
+  approachArchivesSub?: true;
   /**
    * R-10d: when the Runner approaches this card's server (6.9.4g; also with no ice, 6.9.1 "the run moves
    * directly to the Movement Phase"), on a rezzed root card: the same shape as `encounter` (Manegarm Skunkworks: the run
@@ -175,6 +198,13 @@ export interface BreakerFacts {
   boostOnce?: { strength: number; credits: number; when: BoardWhen; once: { per: 'run'; flag: string } }; // Pressure Spike: +9 for 2 at threat 4
   lowerPerStealthCredit?: { strength: number }; // Corsair: -3 a stealth credit
   noEndRun?: { credits: number; fits: IceFits }; // Banner: the subroutines of an ice that fits cannot end the run
+  /**
+   * R-261a: a hosted faceup copy of this card, turned facedown, breaks any number of subroutines (the Runner's choice of
+   * which, rules 1.15.1) for `creditsPerSubroutine` each, by the card ability at `abilityIndex` (Matryoshka: "Interface ->
+   * X credits, turn 1 hosted copy of Matryoshka facedown: Break X subroutines"); the copies turn faceup as the Runner's
+   * turn begins. The walk carries the faceup copies in the card's `power` slot (the card holds no power counters).
+   */
+  breakByHostedCopy?: { creditsPerSubroutine: number; abilityIndex: number };
 }
 /** A run whose first encountered ice is bypassed for `clicks` (S-Dobrado's run, Alarm Clock's), `option` the RunOptions
  * flag that turns it on (one entry each); `next`: while `when` holds, the second ice for `clicks` more (S-Dobrado). */
@@ -208,6 +238,9 @@ export interface RunFacts {
    * the counter, 1.16.9, used in the encounter's paid ability window, 6.9.3b). Read by breakPlans under PlanView.lowers.
    */
   lowerPerCounter?: { kind: 'virus'; strength: number };
+  /** R-261a: a hosted power counter breaks up to `per` subroutines, only after a subroutine was broken this encounter
+   * (Poison Vial; "When it is empty, trash it"). Read by the walk as a break source (WalkBoard.vials). */
+  breaksAfterFirst?: { per: number };
   trojan?: { second: 'adds' | 'idle' }; // a trojan: what a second copy on its host does (counterValues.ts trojanHostWorth, input 2)
   faceupAgendaAccess?: { meatDamage: number; tags: number }; // identity: accessing a faceup installed agenda (BANGUN)
   /** R-246: what the Runner suffers when it steals an agenda while this Corp card is active (Thule Subsea, Phật Gioan
@@ -271,8 +304,9 @@ export interface CardAI {
   corpTurnDamage?: number | ((state: GameState) => number);
   /** Runner rig card that may spend one of its counters, when the Runner breaches `server`, to access 1 more card
    * (Devadatta Drone on R&D): runs.ts breachAccesses counts the access on a run there while a counter is left, and charges the
-   * counter at its worth (counterValues.ts counterWorth). */
-  breachAccess?: { server: string; counter: CounterType };
+   * counter at its worth (counterValues.ts counterWorth). `most` (R-261a): up to that many counters a breach, an access each
+   * (WAKE Implant: "remove up to 3 hosted power counters to access that many additional cards"); left out, 1. */
+  breachAccess?: { server: string; counter: CounterType; most?: number };
   /** Agenda with Dividends N: agenda counters placed for each excess advancement counter when it is scored (the Corp
    * over-advances it: corpAI overAdvance; counted scoring leaves it to the Corp at its requirement: winNow.ts,
    * countedScore.ts). */
@@ -334,6 +368,9 @@ export interface CardAI {
   /** Its hosted Runner cards are played or installed from it later, as from the grip (Bling, Madani): addRigCard counts each at
    * its held worth; another host's are worth nothing there, its entry prices them (Read-Write Share). */
   playsHosted?: true;
+  /** R-261a: its hosted copies of itself are worth what each would be in the grip (Matryoshka's, each a later break), and
+   * it covers ice (rigCoverage) only while it hosts one: its breaks spend a copy. */
+  hostsCopies?: true;
   /** An identity that clears tags: `tags` tags' worth with it, `turnLoss` a Corp turn's loss; tagsWorth takes the lower. */
   tagClear?: (state: GameState, tags: number, turnLoss: number) => number;
   /** What the Corp does with this card against a Runner holding tags (TagUse; F119). Every Corp card that uses, needs or

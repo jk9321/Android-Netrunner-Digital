@@ -60,6 +60,33 @@ export function breakBlocker(state: GameState, ice: CardInstance, breaker: CardI
   return null;
 }
 
+/**
+ * The subroutines of `ice` (of `candidates`, by index; default every one) that `breaker` (null: a card ability that is not
+ * an icebreaker's: Botulus, Poison Vial) may break together in an encounter with it during this run, taken greedily in
+ * printed order: none while breakBlocker stops the card (Hafrún's run flag, Semak-samun's fracters); else what the ice's
+ * breakRestriction allows of that encounter, the indices already broken left out. The encounter with this ice under way
+ * is asked as it stands; else an encounter that begins now with nothing broken (rules 6.9.3: each encounter is new), so a
+ * run flag set as the ice was rezzed (Unsmiling Tsarevna's: "during each encounter with this ice for the remainder of that
+ * run") reads ahead of the encounter, and an encounter's own flag (Anvil's, set as it is encountered) does not.
+ * breakRestriction answers only inside an encounter; the AI reads this ahead of one (its break plans, rules 1.2.2).
+ */
+export function breakableTogether(state: GameState, ice: CardInstance, breaker: CardInstance | null, candidates?: number[]): number[] {
+  if (breakBlocker(state, ice, breaker)) return [];
+  const run = state.activeRun;
+  const live = run?.encounter?.iceId === ice.instanceId;
+  const subs = live ? run!.encounter!.broken.length : iceSubroutines(state, ice).length;
+  const list = candidates ?? Array.from({ length: subs }, (_, i) => i);
+  const restrict = activeIceScript(state, ice)?.breakRestriction;
+  if (!run || !restrict) return live ? list.filter(i => !run!.encounter!.broken[i]) : list;
+  const asked: GameState = live
+    ? state
+    : { ...state, activeRun: { ...run, encounter: { iceId: ice.instanceId, broken: Array.from({ length: subs }, () => false), boosts: {}, resolvingIndex: null, iceStrengthModifier: 0 } } };
+  const broken = asked.activeRun!.encounter!.broken;
+  const chosen: number[] = [];
+  for (const i of list) if (!broken[i] && !restrict(asked, ice, breaker, [...chosen, i])) chosen.push(i);
+  return chosen;
+}
+
 export function isBioroid(ice: CardInstance): boolean {
   return /bioroid/i.test(cardDef(ice).keywords ?? '');
 }
