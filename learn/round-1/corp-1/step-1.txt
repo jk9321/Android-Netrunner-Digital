@@ -1,0 +1,33 @@
+Learn corp-1 step 1 (screen) at 2c0b342d6c3140a03a1e7d7385dc298ece3d49e8, side corp
+pairs 10000, read 9992, dropped 8; capped games plus 66, minus 75, both 8; mean game 75.6 s
+screen: residual SD 0.546, mean diff -0.33 points, BH 0.1: 3 pass
+  * group:hand                     -2.29 +/- 0.55  swing x1.5  z -4.20  p 0.0000
+  * corpPoints                      1.93 +/- 0.55  swing x1.5  z 3.54  p 0.0004
+  * group:creditSlide               1.91 +/- 0.55  swing x1.5  z 3.50  p 0.0005
+    group:buildTarget               1.05 +/- 0.55  swing x1.5  z 1.92  p 0.0544
+    group:SOON                     -0.89 +/- 0.55  swing x1.5  z -1.63  p 0.1030
+    group:agenda                   -0.87 +/- 0.55  swing x1.5  z -1.59  p 0.1110
+    group:prompt                   -0.87 +/- 0.55  swing x1.5  z -1.59  p 0.1110
+    group:tagReady                  0.77 +/- 0.55  swing x1.5  z 1.41  p 0.1583
+    group:sub.corpGain             -0.77 +/- 0.55  swing x1.5  z -1.41  p 0.1583
+    group:digValue                  0.69 +/- 0.55  swing x1.5  z 1.26  p 0.2062
+    group:ice                       0.61 +/- 0.55  swing x1.5  z 1.12  p 0.2638
+    subDiviner                      0.61 +/- 0.55  swing x1.5  z 1.12  p 0.2638
+    group:click                     0.53 +/- 0.55  swing x1.250 (bound)  z 0.97  p 0.3316
+    group:tags                     -0.51 +/- 0.55  swing x1.5  z -0.93  p 0.3501
+    group:sub.install              -0.49 +/- 0.55  swing x1.5  z -0.90  p 0.3694
+    subOrEndRun                    -0.43 +/- 0.55  swing x1.5  z -0.79  p 0.4308
+    group:POINT_STEPS               0.41 +/- 0.55  swing x1.500 (bound)  z 0.75  p 0.4526
+    group:iceGuard                  0.39 +/- 0.55  swing x1.5  z 0.71  p 0.4749
+    group:tagClock                 -0.39 +/- 0.55  swing x1.5  z -0.71  p 0.4749
+    weakIce                        -0.35 +/- 0.55  swing x1.5  z -0.64  p 0.5214
+    group:stop                      0.33 +/- 0.55  swing x1.5  z 0.60  p 0.5455
+    group:payoutRisk                0.25 +/- 0.55  swing x1.092 (bound)  z 0.46  p 0.6470
+    group:rezShare                 -0.21 +/- 0.55  swing x1.5  z -0.38  p 0.7004
+    group:econ                      0.17 +/- 0.55  swing x1.5  z 0.31  p 0.7555
+    group:money                     0.13 +/- 0.55  swing x1.246 (bound)  z 0.24  p 0.8118
+    group:trashedCardCost           0.13 +/- 0.55  swing x1.5  z 0.24  p 0.8118
+    group:damage                    0.07 +/- 0.55  swing x1.5  z 0.13  p 0.8980
+    group:runOdds                  -0.03 +/- 0.55  swing x1.116 (bound)  z -0.05  p 0.9562
+    group:bluff                     0.03 +/- 0.55  swing x1.5  z 0.05  p 0.9562
+next: step 2 (spsa)
