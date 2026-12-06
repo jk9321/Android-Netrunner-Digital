@@ -1,0 +1,4 @@
+Learn corp-1 step 2 (spsa) at 2c0b342d6c3140a03a1e7d7385dc298ece3d49e8, side corp
+pairs 1800, read 1798, dropped 2; capped games plus 13, minus 12, both 2; mean game 80.3 s
+spsa: a_k 4.1983, c_k 0.2624, held none; gradient 0.028 -0.011 -0.002
+next: step 3 (spsa)
