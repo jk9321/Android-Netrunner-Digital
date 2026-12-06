@@ -69,6 +69,20 @@ export function rigReadsOf(board: WalkBoard, targets: SearchTarget[], counted: n
   return out;
 }
 
+/**
+ * R-264 (brief rd-264-walk-size.md rev 1, item B): a walk over its reading's budget (Reading.budget: memo entries of one
+ * Traversal) stops with this, and the reader answers the question again at a coarser grain (Reading.grain).
+ */
+export class WalkBudget extends Error {}
+
+/**
+ * R-264: a coarser walk, each a lower bound on the Runner's worth (only the Runner's options are cut; every Corp choice
+ * stays), so it can turn a run into no run, never the reverse. 'noRerun': no rerun after a stopper's end (the stopped
+ * line ends as the stop leaves it). 'jack': no rerun, and after the first ice it meets the Runner jacks out at the
+ * Movement Phase (6.9.4c), so the walk meets at most one ice before the server: bounded on any board, a legal line.
+ */
+export type WalkGrain = 'noRerun' | 'jack';
+
 /** The walk work a cross-question memo's answer cost: the counters when it began (workMark) against now. */
 export interface WalkWork { q: number; w: number }
 export const workMark = (): WalkWork => ({ q: walkWork.q, w: walkWork.w });
@@ -533,6 +547,14 @@ export interface Reading<V, S extends WalkState = WalkState> {
   /** R-261b: `yes` with chance `p`, else `no` (WalkBoard.archivesSub). Absent: `yes` only at p 1 (a reader that knows). */
   odds?(p: number, yes: () => V, no: () => V): V;
   /**
+   * R-264: the most memo entries one Traversal under this reading may make; past it the walk throws WalkBudget (a
+   * question's own size, the same in every algebra, so the line pass, the search and a NotDyadic re-walk stop at the same
+   * node). Absent: no bound (the Corp's hold walk: no stoppers, so no rerun; its reply cap bounds it).
+   */
+  readonly budget?: number;
+  /** R-264: the coarser walk (WalkGrain) a reader asks after a WalkBudget; absent, the full walk. */
+  readonly grain?: WalkGrain;
+  /**
    * R-265: a new run begins (5.2.7f: the rerun after a stopper's end, a later run): the reading's marks that last until
    * the end of a run are gone, expired at 6.9.6d (CR 6.8.5). Absent: the reading carries no such mark.
    */
@@ -595,6 +617,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private readonly tagUseful: boolean;
   /** The reading keeps the line (Reading.step): each fold's ways are handed to it with their steps. */
   private readonly st: boolean;
+  /** R-264: memo entries this walk made (Reading.budget). */
+  private entries = 0;
   /** R-261b: each swapped ice (swappedIce), made once per walk. */
   private readonly swaps = new Map<string, SearchIce>();
   /** R-33a: the first target is WalkBoard.turnStart's server, so the walk's turn may begin with that run (fromTurnStart). */
@@ -687,6 +711,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
     this.tagUseful = all.some(f => f.when?.kind === 'runnerTagsAtLeast') || allEffects.some(e => (e.kind === 'endRun' && e.if?.kind === 'runnerTagsAtLeast') || ((e.kind === 'damage' || e.kind === 'tags') && e.n === 'runnerTags') || (e.kind === 'corpGainsCredits' && e.n === 'perRunnerTag'));
   }
 
+  /** A memo entry made, counted against the reading's budget (R-264: WalkBudget past it). */
+  private remember(key: string, v: V): void {
+    this.memo.set(key, v);
+    if (this.r.budget !== undefined && ++this.entries > this.r.budget) throw new WalkBudget();
+  }
+
   /** The walk state in a memo key (run j: the clicks only where they are read, the stack where a run may follow). */
   private wsKey(ws: S, j: number): string {
     return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.board.firstEnd ? (ws.endUsed ? '|E' : '|e') : ''}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${ws.startRun ? '|S' : ''}${ws.owed ? `|o${ws.owed}` : ''}${ws.swap ? '|W' : ''}${ws.lost ? `|l${ws.lost}` : ''}${this.r.keyTail(ws)}`;
@@ -771,6 +801,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * (6.9.4c) where the reading jacks out, else it moves on to the ice at `pos` (or the server, -1).
    */
   fromMovement(ws: S, pos: number, after: string): V {
+    if (this.r.jackOut && this.r.grain === 'jack') return this.jacked(ws, after);
     const on = this.approach(ws, 0, pos);
     return this.r.jackOut ? this.r.runner(on, this.jacked(ws, after)) : on;
   }
@@ -807,7 +838,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       // 5.2.7g: a click and 2 credits from the pool (row 1)
       if (this.tagUseful && ws.tags > 0) best = this.r.runner(best, this.r.payPool({ ...ws, clicks: ws.clicks - 1, tags: ws.tags - 1 }, 2, w => this.beforeRun(w, j)));
     }
-    this.memo.set(key, best);
+    this.remember(key, best);
     return best;
   }
 
@@ -1005,7 +1036,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
       const out = this.r.end(this.runEnds(ws), 'out');
       // After a stopper's end the Runner may run the same target again, once, the stopper spent (`stop`): a bait run's
       // worth is the run it opens
-      if (!ws.reopen || ws.clicks < 1) return out;
+      // R-264: no rerun at a coarse grain (WalkGrain)
+      if (!ws.reopen || ws.clicks < 1 || this.r.grain) return out;
       const again = this.beforeRun({ ...ws, reopen: false, reran: true, fund: 0, gone: this.taken(ws.gone, ws.mayfly), mayfly: [], dest: undefined }, j);
       return this.r.runner(out, this.st ? this.r.step!({ kind: 'rerun', server: this.targets[j].server }, again) : again);
     }
@@ -1047,7 +1079,9 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const ice = this.targets[j].ice[pos];
     // Row 14: the Movement Phase after the ice, rezzed, unrezzed or bypassed (6.9.4a-c): the Runner may jack out before
     // it moves inward or approaches the server (6.1.5a; before the server's approach tolls, 6.9.4g)
-    const next = this.r.jackOut ? (w: S) => this.r.runner(this.approach(w, j, pos - 1), this.jacked(w, ice.id)) : (w: S) => this.approach(w, j, pos - 1);
+    // R-264: at the 'jack' grain the Runner jacks out after the first ice it meets (WalkGrain)
+    const jackOnly = this.r.jackOut && this.r.grain === 'jack';
+    const next = jackOnly ? (w: S) => this.jacked(w, ice.id) : this.r.jackOut ? (w: S) => this.r.runner(this.approach(w, j, pos - 1), this.jacked(w, ice.id)) : (w: S) => this.approach(w, j, pos - 1);
     let v: V;
     // An ice that trashed itself on an earlier run of the turn is not there (passed as if it were not installed, so with
     // no Movement Phase of its own)
@@ -1062,7 +1096,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       v = ice.inS && paid >= 0 ? this.liability({ ...ws, corp: paid, up: [...ws.up, ice.id].sort(), moved: true }, ice, w => this.r.gain(w, pays(w), x => this.rezzed(x, ice, next, { key: at, j }))) : next(ws);
     } else v = this.encounter(ws, ice, next, { key: at, j });
     // Row 13: a bypass is an option of the encounter, for every reading
-    this.memo.set(key, v);
+    this.remember(key, v);
     return v;
   }
 
@@ -1480,7 +1514,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const hit = this.memo.get(key);
     if (hit !== undefined) return hit;
     const v = go();
-    this.memo.set(key, v);
+    this.remember(key, v);
     return v;
   }
 

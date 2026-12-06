@@ -23,7 +23,7 @@ import { pendingAbilitySources } from '../../core/engine/triggers';
 import type { RunOptions } from '../runs';
 import { runFire } from '../runs';
 import { frameChecks } from '../pricing';
-import { Traversal, walkWork, workMark } from '../walk/traversal';
+import { Traversal, WalkBudget, walkWork, workMark, type WalkGrain } from '../walk/traversal';
 import type { BoardMark, LineStep, Reading, WalkPlan, WalkState, WalkStopper } from '../walk/traversal';
 import { beginCard, gatherRun } from './walkView';
 import type { Refusal, RunnerQuestion } from './walkView';
@@ -126,6 +126,16 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
 export const endKey = (e: EndBoard): string =>
   `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
 
+/**
+ * R-264 (brief rd-264-walk-size.md rev 1, item B): the most memo entries one Runner walk question makes before it is
+ * answered at a coarser grain (Reading.budget, WalkGrain). A crash guard, not a learned number and not a share of the
+ * Corp's work cap (R-D ruling, brief rev 1 end). Source (scripts/runner-rework/r264/pool-hist.ts, trace.ts): on the
+ * pool deals a Runner question makes at most 55 entries (p99.9 29, 174k questions), so it never fires there; the step-12
+ * board's HQ question (tests/fixtures/r264) makes 301k at 2 clicks (33 s, out of memory at 3-4 in training), and at
+ * 10,000 it fires and every click count 0-4 answers in under 4.5 s, searched or lined, under 600 MB (bar 1: 5 s, 1 GB).
+ */
+export const WALK_BUDGET = 10_000;
+
 /** The memo key's tail of the marks: all of them, the damage, the no-steal mark and the labels each as they are. */
 export const marksTail = (ws: RunnerWalkState): string => `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|${ws.labels}`;
 
@@ -160,7 +170,7 @@ export function labelTotal(state: GameState): (ws: RunnerWalkState) => string {
  * `tail` the memo key's part for the marks (marksTail unless the worth reads less of them).
  * Exported for the tests (the comparable, rule 1; the members' Runner values).
  */
-export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked' | 'trashable' | 'board'>, worth: (e: EndBoard) => number, loss: number, ends = new Map<string, number>(), tail = marksTail, takePrice?: () => number[]): Reading<V, RunnerWalkState> {
+export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked' | 'trashable' | 'board'>, worth: (e: EndBoard) => number, loss: number, ends = new Map<string, number>(), tail = marksTail, takePrice?: () => number[], grain?: WalkGrain): Reading<V, RunnerWalkState> {
   const fail = A.of(-Infinity, null);
   const priced = (ws: RunnerWalkState, kind: EndBoard['kind']): V => {
     const e = endBoard(ws, kind);
@@ -199,6 +209,9 @@ export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked'
     // 6.9.6d), so a rerun (a new run) may steal. The other marks stay: damage, discards, bounced cards and the Corp-side
     // labels are what the first run did, and the end board prices them once
     newRun: ws => (ws.noSteal ? { ...ws, noSteal: false } : ws),
+    // R-264: the question's memo-entry budget (WALK_BUDGET), then the coarser grains; the last ('jack') has none
+    ...(grain !== 'jack' ? { budget: WALK_BUDGET } : {}),
+    ...(grain ? { grain } : {}),
     trashForCostBound: false,
     chance: (p, yes, no, ws) => A.chance(trashedOdd(p, q.board.rigOdd ?? [], ws), yes(), no()),
     odds: (p, yes, no) => A.chance(p, yes(), no()),
@@ -264,8 +277,8 @@ function startOf(q: RunnerQuestion, outside: Outside): RunnerWalkState {
   return { ...q.first, pool, damage: 0, core: 0, discard: 0, bounced: [], noSteal: false, labels: [] };
 }
 
-function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>, tail?: (ws: RunnerWalkState) => string, takePrice?: () => number[]): V {
-  const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss, ends, tail, takePrice), q.board, [q.target]);
+function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>, tail?: (ws: RunnerWalkState) => string, takePrice?: () => number[], grain?: WalkGrain): V {
+  const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss, ends, tail, takePrice, grain), q.board, [q.target]);
   const e = q.entry;
   return e.kind === 'start' || e.kind === 'begin' ? walk.fromRunStart(start) : e.kind === 'movement' ? walk.fromMovement(start, e.pos, e.after) : e.kind === 'server' ? walk.fromServer(start) : e.kind === 'redirect' ? walk.fromRedirect(start) : walk.fromIce(start, e.pos);
 }
@@ -322,14 +335,29 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   // price as the owners' end board prices them (a free card holds no counters when taken); a caller's own worth walks all
   let prices: number[] | undefined;
   const takePrice = !own ? () => (prices ??= q.rig.map(c => lostCardPrice(state, c, 0, 0))) : undefined;
-  const walked = <V>(A: Algebra<V>): V => {
-    if (tail === marksTail) return ask(q, A, worth, loss, start, ends, tail, takePrice);
+  // R-264 (item B): the grain the question is walked at, kept for its later passes (the line pass, the frame checks'
+  // search) as `tail` is: a walk over WALK_BUDGET is answered again with no rerun after a stop, and one over it again by
+  // the jack-out line; each a lower bound on the worth, counted (runFire), never a refusal
+  let grain: WalkGrain | undefined;
+  const keyed = <V>(A: Algebra<V>): V => {
+    if (tail === marksTail) return ask(q, A, worth, loss, start, ends, tail, takePrice, grain);
     try {
-      return ask(q, A, worth, loss, start, ends, tail, takePrice);
+      return ask(q, A, worth, loss, start, ends, tail, takePrice, grain);
     } catch (e) {
       if (!(e instanceof NotDyadic)) throw e;
       tail = marksTail;
-      return ask(q, A, worth, loss, start, ends, tail, takePrice);
+      return ask(q, A, worth, loss, start, ends, tail, takePrice, grain);
+    }
+  };
+  const walked = <V>(A: Algebra<V>): V => {
+    for (;;) {
+      try {
+        return keyed(A);
+      } catch (e) {
+        if (!(e instanceof WalkBudget) || grain === 'jack') throw e;
+        grain = grain ? 'jack' : 'noRerun';
+        runFire(grain === 'jack' ? 'walkJack' : 'walkCoarse');
+      }
     }
   };
   if (opts.line === false) {
