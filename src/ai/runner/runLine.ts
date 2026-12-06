@@ -129,12 +129,13 @@ export const endKey = (e: EndBoard): string =>
 /**
  * R-264 (brief rd-264-walk-size.md rev 1, item B): the most memo entries one Runner walk question makes before it is
  * answered at a coarser grain (Reading.budget, WalkGrain). A crash guard, not a learned number and not a share of the
- * Corp's work cap (R-D ruling, brief rev 1 end). Source (scripts/runner-rework/r264/pool-hist.ts, trace.ts): on the
- * pool deals a Runner question makes at most 1,321 entries (117 batch and nrdb deals, 1.0M questions, p99.9 195), so it never fires there; the step-12
- * board's HQ question (tests/fixtures/r264) makes 301k at 2 clicks (33 s, out of memory at 3-4 in training), and at
- * 10,000 it fires and every click count 0-4 answers in under 4.5 s, searched or lined, under 600 MB (bar 1: 5 s, 1 GB).
+ * Corp's work cap (R-D ruling, brief rev 1 end). Source: the lockstep pool (369 batch, nrdb and human deals, 23.5M walk
+ * questions, both sides' searches, at 10,000) has 2 questions over 10,000 entries, both 19,288 (one
+ * Corp ask on LEO, nrdb 1111 step 504: 1 s exact, and 10,000 cut a winning rerun); the step-12 board's HQ question
+ * (tests/fixtures/r264) makes 301k at 2 clicks (33 s, out of memory at 3-4 in training), and at 25,000 it fires and
+ * every click count 0-4 answers in under 3.5 s, searched or lined, under 620 MB (bar 1: 5 s, 1 GB).
  */
-export const WALK_BUDGET = 10_000;
+export const WALK_BUDGET = 25_000;
 
 /** The memo key's tail of the marks: all of them, the damage, the no-steal mark and the labels each as they are. */
 export const marksTail = (ws: RunnerWalkState): string => `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|${ws.labels}`;

@@ -88,7 +88,7 @@ describe('R-264 item B: one Runner walk question is bounded (a memo-entry budget
     expect(accessFires.walkCoarse - f0.coarse).toBe(2);
     expect(accessFires.walkJack - f0.jack).toBe(0);
     // the two questions together: the end boards worked out stay far under the full walk's 645k for one
-    expect(walkWork.w - w0).toBeLessThan(200_000);
+    expect(walkWork.w - w0).toBeLessThan(300_000);
     // the coarse line never runs again
     expect(lined.end?.reran).toBeUndefined();
   }, 120_000);
