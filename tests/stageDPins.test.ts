@@ -216,7 +216,9 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
   // Thing; a remote's root holds one asset or agenda (CR 4.6.6e), so the next agenda there trashes the asset (CR 8.5.6a)
   // or goes to a bare remote, while a second Balanced Coverage gains 2 only on a right guess. Known-failing again; owner:
   // the Corp's placement (untangle U4, tracker F50/F2/F52; the reservation D4 owed)
-  it.fails('Stage C, D4 #53 #76: no asset is installed in remote-5 under the new core (known-failing again since R-C2 Part 3 F6)', { timeout: T }, () => {
+  // Learned round 1 part 7 (pin-gate triage D #74): passes under the Runner's shipped round 1 table (the Corp's model of
+  // the Runner reads the shipped table), so it is no longer known-failing
+  it('Stage C, D4 #53 #76: no asset is installed in remote-5 under the new core (known-failing since R-C2 Part 3 F6 until part 7)', { timeout: T }, () => {
     const { s } = at(53, 76);
     const a = decide(s) as Install;
     const card = a.cardInstanceId ? s.corp.hq.find(c => c.instanceId === a.cardInstanceId) : undefined;

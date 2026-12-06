@@ -10,13 +10,17 @@
  * fixtures/rdF199/beta-answers.json: worth, line, end board and the walk's end boards per board. savedRemote2 recorded again at
  * learned round 1 part 2 (the walk reads LEO's trashed bioroid at iceWorth, not a flat 1: the line breaks all three
  * subroutines and the Corp lets the run go, worth -2.23 to -1.73); its end boards as before.
+ * Learned round 1 part 7 (pin-gate triage V; Corp triage, R-D's file): every board's worth recorded again under the Runner's
+ * shipped round 1 table (the grain's walk; its line and end board are the fixture's on every board, so only the worths move:
+ * savedHq -3.08 to -3.76, savedRemote2 -1.73 to -2.63, A1, C1, D1, ballista1/2, M1); lines, ends and end boards as before.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cardDef, createCardInstance, type GameState } from '../src/core';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
-import { asSide } from '../src/ai/pricing';
+import { asSide, withParams } from '../src/ai/pricing';
+import { ROUND_0_TABLE } from '../src/ai/params';
 import { runLine } from '../src/ai/runner/runLine';
 import { walkTakes, walkWork } from '../src/ai/walk/traversal';
 import { installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
@@ -79,7 +83,7 @@ function same(name: string, s: GameState, server = 'remote-9'): number {
 describe('F199 option 3c: the Corp take walks the free cards at a coarser grain', () => {
   it('the saved board (deal 1142 T13): HQ keeps worth and line to the bit, 10,311 end boards against 26,968', () => {
     expect(BETA.savedHq.endBoards).toBe(26968);
-    expect(BETA.savedHq.worth).toBe(-3.0794398380137507);
+    expect(BETA.savedHq.worth).toBe(-3.75626687164932);
     const on = ask(saved(), 'hq');
     expect(on.w).toBeLessThanOrEqual(11000);
     expect(on.dropped).toBeGreaterThan(0);
@@ -121,17 +125,28 @@ describe('F199 option 3c: the Corp take walks the free cards at a coarser grain'
       sv.ice[1].runnerKnows = false;
       for (const id of ['hq', 'rd']) st.corp.servers[id].ice.push(...[0, 1].map(k => ({ ...structuredClone(sv.ice[0]), instanceId: `${sv.ice[0].instanceId}-${id}${k}` })));
     });
-    const d0 = walkTakes.dropped;
-    const g = new GameRunner(structuredClone(s), { runner: createAgent('runner', 'normal'), corp: createAgent('corp', 'normal') });
-    const log: string[] = [];
-    for (let k = 0; k < 3000 && g.state.turnNumber === s.turnNumber && !g.state.winner; k++) {
-      const before = g.state;
-      if (!g.step()) break;
-      if (before.corp.credits !== g.state.corp.credits || before.runner.score !== g.state.runner.score) log.push(`${g.state.corp.credits}/${g.state.runner.score}`);
-    }
-    // beta's turn (every card walked): the Corp rezzes Ansel (10 -> 4), the Runner steals nothing and keeps its programs
-    expect(log).toEqual(['4/0']);
-    expect(g.state.runner.rig.programs.map(c => c.cardCode)).toEqual([UNITY, CLEAVER, GOURMAND, LEECH]);
-    expect(walkTakes.dropped - d0).toBeGreaterThan(0);
-  }, 60_000); // a whole Runner and Corp turn
+    const turn = () => {
+      const d0 = walkTakes.dropped;
+      const g = new GameRunner(structuredClone(s), { runner: createAgent('runner', 'normal'), corp: createAgent('corp', 'normal') });
+      const log: string[] = [];
+      for (let k = 0; k < 3000 && g.state.turnNumber === s.turnNumber && !g.state.winner; k++) {
+        const before = g.state;
+        if (!g.step()) break;
+        if (before.corp.credits !== g.state.corp.credits || before.runner.score !== g.state.runner.score) log.push(`${g.state.corp.credits}/${g.state.runner.score}`);
+      }
+      return { log, programs: g.state.runner.rig.programs.map(c => c.cardCode), dropped: walkTakes.dropped - d0 };
+    };
+    // beta's turn (every card walked), at round 0: the Corp rezzes Ansel (10 -> 4), the Runner steals nothing and keeps its
+    // programs. Learned round 1 part 7: read at round 0 (withParams), where the run is made and the grain fires
+    const r0 = withParams(ROUND_0_TABLE, turn);
+    expect(r0.log).toEqual(['4/0']);
+    expect(r0.programs).toEqual([UNITY, CLEAVER, GOURMAND, LEECH]);
+    expect(r0.dropped).toBeGreaterThan(0);
+    // Learned round 1 part 7 (pin-gate triage D, the Corp triage's Runner note): under the Runner's shipped round 1 table
+    // the Runner does not run remote-9 (draws, gains, ends: as played on round 0 that run stole nothing), so the Corp's
+    // Ansel rez never comes up; it keeps its programs
+    const r1 = turn();
+    expect(r1.log).toEqual([]);
+    expect(r1.programs).toEqual([UNITY, CLEAVER, GOURMAND, LEECH]);
+  }, 120_000); // two whole Runner and Corp turns
 });

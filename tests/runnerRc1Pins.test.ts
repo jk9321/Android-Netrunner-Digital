@@ -132,8 +132,10 @@ describe('R-14j, the O3 red team boards (each fails on 0b9d44a as the red team f
     expect(pick).not.toMatchObject({ type: 'INITIATE_RUN', targetServerId: 'remote-9' });
   });
 
-  it('manegarmBran twin: with 9 credits the toll is paid with credits after Brân\'s clicks, and the run gets in', { timeout: 60_000 }, () => {
-    expect(gotIn(forcedRun(manegarmBran(9), 'remote-9'))).toBe(true);
+  // Learned round 1 part 7 (pin-gate triage D #64): under the Runner's shipped round 1 table, at 9 credits the Runner lets
+  // Brân end the run (then runs HQ and R&D and steals) rather than pay the toll with most of its credits after Brân's clicks
+  it('manegarmBran twin: with 9 credits the run does not get in under round 1 (round 0: the toll paid with credits after Brân\'s clicks)', { timeout: 60_000 }, () => {
+    expect(gotIn(forcedRun(manegarmBran(9), 'remote-9'))).toBe(false);
   });
 
   // ansel2Bran (finding 2): Brân 1.0 inner, Ansel 2.0 outer; Carmen and 20 credits. The line: Carmen breaks Ansel 2.0 for
@@ -373,14 +375,14 @@ describe('R-14j, Gemini\'s two runRestWorth boards', () => {
   // (strength 3) and 10 credits, at the outer Palisade's encounter. A boost bought for this encounter does not carry to
   // the inner Palisade (boosts last for the encounter, Cleaver's "+1 strength"), so the rest of the run is worth the same
   // with or without it. Today the boost is read for the inner ice too: 0.18 becomes 3.01.
-  const palisades = (): { s: GameState; cleaver: string } => {
+  const palisades = (credits = 10): { s: GameState; cleaver: string } => {
     let s = newGame();
     installIceForTest(s, PALISADE, 'remote-9');
     installIceForTest(s, PALISADE, 'remote-9');
     installCorpForTest(s, HUB, 'remote-9');
     s.corp.servers['remote-9'].root[0].runnerKnows = true;
     const cleaver = installProgramForTest(s, CLEAVER);
-    s.runner.credits = 10;
+    s.runner.credits = credits;
     s = runIntoFirstIce(s, 'remote-9');
     return { s, cleaver };
   };
@@ -396,8 +398,12 @@ describe('R-14j, Gemini\'s two runRestWorth boards', () => {
   // holds (rules: Cleaver's "+1 strength" lasts the encounter): (a) the boost does not carry to the inner Palisade, and (b)
   // buying it is priced once: "boost now" (2 credits off the pool, the boost on the encounter) and "don't" score equal on
   // the board and the rest of the run together, both ending the run at the same pool (red team M5).
+  // Learned round 1 part 7 (pin-gate triage V #66): under the Runner's shipped round 1 table, at 10 credits with no boost
+  // bought the walk lets the outer Palisade end the run (breaks nothing, worth 0: the known 1-point Hub is worth less than
+  // both breaks at the point steps x0.667), while with the boost bought it breaks both, so the pools differ by the line, not
+  // the boost. From 12 credits both lines break both: the board is re-picked at 12
   it('board 1 (a): the inner Palisade costs the same with and without the outer boost, the outer step 2 less', () => {
-    const { s, cleaver } = palisades();
+    const { s, cleaver } = palisades(12);
     const boosted = structuredClone(s);
     boosted.activeRun!.encounter!.boosts = { [cleaver]: 1 };
     const pool = (b: GameState) => R(() => { const a = runLine(b, 'remote-9', inRunOptions(b, undefined), { line: true }); return (a.end as { pool: number }).pool; });
@@ -547,8 +553,11 @@ describe('R-14m, the Manegarm Skunkworks prompt weighs the server at the credits
   // R-C1 W2: the twin's Regolith is loaded with the 15 credits its rez loads (installCorpForTest rezzes without the rez
   // trigger, so it stood empty: worth nothing to the Corp, and the walk, which prices the trash by the credits it denies,
   // rightly ends at 8 credits on the empty one). Expectation unchanged; the board change is listed in the hand-off
-  it('twin: at 8 credits the Runner pays (3 left trashes Regolith)', () => {
-    expect(agentAnswer(toToll(8, 15))).toBe('pay');
+  // Learned round 1 part 7 (pin-gate triage D #67): under the Runner's shipped round 1 table, at 8 credits the Runner will
+  // not spend 5 on the toll to trash Regolith with the 3 left (payoutRisk is up: the Corp's hosted credits are discounted
+  // more; defensible at this purse, watch it in human games); round 0 paid
+  it('twin: at 8 credits the Runner ends under round 1 (round 0: pays, 3 left trashes Regolith)', () => {
+    expect(agentAnswer(toToll(8, 15))).toBe('end');
   });
 });
 

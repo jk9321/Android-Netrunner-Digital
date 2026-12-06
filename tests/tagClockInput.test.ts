@@ -64,10 +64,14 @@ const flatPerTurn = (s: GameState, viewer: View, skip = 0) => inDecision(s, view
 /** The trash's cost as the clock reads it: inside the tag-pricing frame, in `viewer`'s decision. */
 const cost = (s: GameState, viewer: View) => inDecision(s, viewer, () => withPricing({ pricingTagLoss: true }, () => clickPrice(s, 'corp', viewer) + creditsLessCost(s, 'corp', viewer, 2)));
 const cardCost = (s: GameState, viewer: View) => inDecision(s, viewer, () => withPricing({ pricingTagLoss: true }, () => trashedCardCost(s)));
-/** A resource's net in the clock (its term, nothing from HQ), read at the flat cost on a board where it pays. */
-function flatNet(code: string): number {
+/**
+ * A resource's net in the clock (its term, nothing from HQ), read at the flat cost on a board where it pays, in `viewer`'s
+ * decision (learned round 1 part 7, Corp triage V: each view reads its own side's table, so the net is read in the view
+ * it is compared in; the Corp's, as before, by default).
+ */
+function flatNet(code: string, viewer: View = 'corp'): number {
   const s = board([code], 12);
-  return flatPerTurn(s, 'corp') + P(K.click) + 2;
+  return flatPerTurn(s, viewer) + inDecision(s, viewer, () => P(K.click)) + 2;
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -158,9 +162,10 @@ describe('part P: in the Corp’s view a punisher is a flagged operation', () =>
     const net = flatNet(ARRUACEIRAS);
     // The Corp's view: the trash part alone, at the Corp's owners' cost
     expect(perTurn(s, 'corp')).toBeCloseTo(net - cost(s, 'corp'), 9);
-    // The Runner's view: the trash part at the Runner view's cost, plus the deck's odds of a flagged card, as before P
+    // The Runner's view: the trash part at the Runner view's cost, plus the deck's odds of a flagged card, as before P (the
+    // net read in the Runner's view: its shipped table prices the resource)
     const held = 1 - (1 - share) ** s.corp.hq.length;
-    expect(perTurn(s, 'runner')).toBeCloseTo(net - cost(s, 'runner') + held * cardCost(s, 'runner'), 9);
+    expect(perTurn(s, 'runner')).toBeCloseTo(flatNet(ARRUACEIRAS, 'runner') - cost(s, 'runner') + held * cardCost(s, 'runner'), 9);
     for (const viewer of ['corp', 'runner'] as const) expect(Math.abs(cost(s, viewer) - (P(K.click) + 2))).toBeGreaterThan(0.1);
   });
 });
