@@ -552,7 +552,17 @@ export const TabletopFxStage: React.FC<{
       setConduit(null);
       return;
     }
-    const targetServer = conduitState?.activeServer ?? (activeRun && !activeRun.accessOnly ? activeRun.server : null);
+    const runBreachRedirect =
+      activeRun &&
+      !activeRun.accessOnly &&
+      activeRun.phase === 'access' &&
+      activeRun.breachInstead &&
+      activeRun.breachInstead !== 'none' &&
+      activeRun.breachInstead !== activeRun.server
+        ? activeRun.breachInstead
+        : null;
+    const targetServer =
+      conduitState?.activeServer ?? (runBreachRedirect ?? (activeRun && !activeRun.accessOnly ? activeRun.server : null));
     if (!targetServer) {
       conduitRef.current = null;
       setConduit(null);
@@ -560,8 +570,8 @@ export const TabletopFxStage: React.FC<{
     }
     const container = containerRef.current;
     if (!container) return;
-    const entryServer = conduitState?.entryServer ?? targetServer;
-    const backdoorFrom = conduitState?.backdoorFrom ?? null;
+    const entryServer = conduitState?.entryServer ?? (runBreachRedirect && activeRun ? activeRun.server : targetServer);
+    const backdoorFrom = conduitState?.backdoorFrom ?? (runBreachRedirect && activeRun ? activeRun.server : null);
 
     const entryEl = container.querySelector<HTMLElement>(`[data-server-id="${escapeAttr(entryServer)}"]`);
     const originEl =

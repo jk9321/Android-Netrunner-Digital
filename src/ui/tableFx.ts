@@ -624,10 +624,42 @@ export function detectTableFx(
       toServer: next.activeRun.server,
       toLabel: formatServerShort(next, next.activeRun.server),
     };
+  } else if (
+    next.activeRun &&
+    !next.activeRun.accessOnly &&
+    next.activeRun.phase === 'access' &&
+    next.activeRun.breachInstead &&
+    next.activeRun.breachInstead !== 'none' &&
+    next.activeRun.breachInstead !== next.activeRun.server &&
+    !(prev.activeRun?.phase === 'access' && prev.activeRun.breachInstead === next.activeRun.breachInstead)
+  ) {
+    // Breach-replacement backdoor (e.g. Eru Ayase-Pessoa: Archives -> R&D, Beatriz: HQ -> R&D)
+    redirect = {
+      fromServer: next.activeRun.server,
+      toServer: next.activeRun.breachInstead,
+      toLabel: formatServerShort(next, next.activeRun.breachInstead),
+    };
+  } else if (
+    prev.activeRun &&
+    !prev.activeRun.accessOnly &&
+    !next.activeRun &&
+    prev.activeRun.phase !== 'access' &&
+    !prev.activeRun.breached &&
+    prev.activeRun.breachInstead &&
+    prev.activeRun.breachInstead !== 'none' &&
+    prev.activeRun.breachInstead !== prev.activeRun.server &&
+    (newLogs.some(e => e.event === 'access') || next.runner.score > prev.runner.score)
+  ) {
+    // 1-step breach-replacement access that resolved and ended the run in a single commit
+    redirect = {
+      fromServer: prev.activeRun.server,
+      toServer: prev.activeRun.breachInstead,
+      toLabel: formatServerShort(next, prev.activeRun.breachInstead),
+    };
   }
 
   let runEnded: Omit<RunEndedEvent, 'id'> | null = null;
-  if (prev.activeRun && !next.activeRun && !prev.activeRun.accessOnly) {
+  if (prev.activeRun && !next.activeRun && !prev.activeRun.accessOnly && !redirect) {
     if (prev.activeRun.phase === 'movement') {
       runEnded = { serverId: prev.activeRun.server, kind: 'jack_out' };
     } else if (prev.activeRun.phase === 'encounter_ice' || prev.activeRun.encounter !== null) {
@@ -1617,14 +1649,20 @@ export function emitTableFx(
     const id = nextId++;
     redirect.show({ id, ...fx.redirect }, RUN_REDIRECT_MS);
     const conduit = runConduit.get();
-    runConduit.set({
+    const nextConduit: RunConduitState = {
       activeServer: fx.redirect.toServer,
       entryServer: conduit?.entryServer ?? fx.redirect.fromServer,
       backdoorFrom: fx.redirect.fromServer,
       initSeq: conduit?.initSeq ?? id,
       redirectSeq: id,
       ending: null,
-    });
+    };
+    if (!next.activeRun) {
+      // 1-step breachInstead access (e.g. Eru/Beatriz hitting a single non-prompt R&D card): hold spliced backdoor arc briefly before clearing
+      runConduit.show(nextConduit, 850);
+    } else {
+      runConduit.set(nextConduit);
+    }
     triggerConduitPlugDelay();
   }
 
@@ -1633,15 +1671,22 @@ export function emitTableFx(
     runEnded.show(endedEvent, RUN_ENDED_MS);
     const conduit = runConduit.get();
     if (conduit) runConduit.show({ ...conduit, ending: endedEvent }, RUN_ENDED_MS);
-  } else if (prev.activeRun && !next.activeRun && runConduit.get()) {
+  } else if (prev.activeRun && !next.activeRun && runConduit.get() && !fx.redirect) {
     runConduit.clear();
   } else if (next.activeRun && !next.activeRun.accessOnly && !runConduit.get()) {
+    const breachRedir =
+      next.activeRun.phase === 'access' &&
+      next.activeRun.breachInstead &&
+      next.activeRun.breachInstead !== 'none' &&
+      next.activeRun.breachInstead !== next.activeRun.server
+        ? next.activeRun.breachInstead
+        : null;
     runConduit.set({
-      activeServer: next.activeRun.server,
+      activeServer: breachRedir ?? next.activeRun.server,
       entryServer: next.activeRun.server,
-      backdoorFrom: null,
+      backdoorFrom: breachRedir ? next.activeRun.server : null,
       initSeq: nextId++,
-      redirectSeq: 0,
+      redirectSeq: breachRedir ? nextId++ : 0,
       ending: null,
     });
   }

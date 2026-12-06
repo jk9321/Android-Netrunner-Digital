@@ -33,6 +33,7 @@ import {
   useVirusPurge,
 } from '../src/ui/tableFx';
 import { detectOpponentPlayedCard } from '../src/ui/controllerShared';
+import { runDestinationLabel } from '../src/ui/cardLabels';
 import {
   StatCalloutTag,
   SubroutineToastStack,
@@ -648,6 +649,65 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
       activeServer: 'hq',
       ending: { kind: 'etr' },
     });
+  });
+
+  it('triggers spliced backdoor redirect conduit for Eru Ayase-Pessoa (breachInstead: rd) on both multi-step and 1-step breaches', () => {
+    vi.useFakeTimers();
+    try {
+      const s0 = newGame();
+      s0.turnNumber = 2;
+      s0.activePlayer = 'runner';
+      s0.runner.clicks = 4;
+
+      // 1. Eru starts run on Archives with breachInstead='rd' (approach_server) -> conduit plugs into Archives; label reads Archives -> R&D
+      const sEru = executeAction(s0, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'archives' });
+      sEru.activeRun!.breachInstead = 'rd';
+      emitTableFx(s0, sEru, 'runner');
+      expect(runDestinationLabel(sEru)).toBe('Archives → R&D');
+      expect(renderHookValue(() => useRunConduitState())).toMatchObject({
+        entryServer: 'archives',
+        activeServer: 'archives',
+        backdoorFrom: null,
+      });
+
+      // 2. Multi-step breach: enters phase='access' -> fires Archives -> R&D backdoor jump & shifts CorpBoard breach wave onto R&D
+      const sAccess = cloneState(sEru);
+      sAccess.activeRun!.phase = 'access';
+      sAccess.activeRun!.breached = true;
+      const multiFx = emitTableFx(sEru, sAccess, 'runner');
+      expect(multiFx.redirect).toEqual({ fromServer: 'archives', toServer: 'rd', toLabel: 'R&D' });
+      expect(renderHookValue(() => useRunConduitState())).toMatchObject({
+        entryServer: 'archives',
+        backdoorFrom: 'archives',
+        activeServer: 'rd',
+        ending: null,
+      });
+
+      // 3. 1-step breach-and-end (single non-prompt R&D card) -> still fires Archives -> R&D backdoor arc and holds conduit briefly
+      clearTableFx();
+      emitTableFx(s0, sEru, 'runner');
+      const sOneStep = cloneState(sEru);
+      sOneStep.activeRun = null;
+      sOneStep.log.push({ id: 'eru-acc-1', turnNumber: 2, player: 'runner', message: 'Runner accessed card.', event: 'access' });
+      const oneStepFx = emitTableFx(sEru, sOneStep, 'runner');
+      expect(oneStepFx.redirect).toEqual({ fromServer: 'archives', toServer: 'rd', toLabel: 'R&D' });
+      expect(renderHookValue(() => useRunConduitState())).toMatchObject({
+        entryServer: 'archives',
+        backdoorFrom: 'archives',
+        activeServer: 'rd',
+        ending: null,
+      });
+      vi.advanceTimersByTime(900);
+      expect(renderHookValue(() => useRunConduitState())).toBeNull();
+
+      // 4. Unsuccessful Eru run (stopped at approach_server with no access) -> NO backdoor redirect
+      clearTableFx();
+      const sStopped = cloneState(sEru);
+      sStopped.activeRun = null;
+      expect(detectTableFx(sEru, sStopped, 'corp').redirect).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('positions desktop SubroutineToastStack over the tabletop, clear of the Activity Log sidebar', () => {

@@ -81,5 +81,10 @@ export function runDestinationLabel(state: GameState, opts?: { compact?: boolean
   const name = opts?.compact ? raw.replace('Remote Server', 'Remote') : raw;
   if (runFlagOf(run, RunFlag.redirectToHq) > 0 && run.server === 'archives') return `${name} → HQ`;
   if (runFlagOf(run, RunFlag.bakerRedirect) > 0 && run.server === 'archives') return opts?.compact ? `${name} → HQ/R&D?` : `${name} → HQ / R&D?`;
+  if (run.breachInstead && run.breachInstead !== 'none' && run.breachInstead !== run.server) {
+    const destRaw = state.corp.servers[run.breachInstead]?.name ?? run.breachInstead;
+    const dest = opts?.compact ? destRaw.replace('Remote Server', 'Remote') : destRaw;
+    return `${name} → ${dest}`;
+  }
   return name;
 }

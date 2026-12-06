@@ -171,6 +171,11 @@ export function CorpBoard({
       );
     };
 
+    const visualRunServer =
+      activeRun && activeRun.phase === 'access' && activeRun.breachInstead && activeRun.breachInstead !== 'none'
+        ? activeRun.breachInstead
+        : activeRun?.server ?? null;
+
     return (
       <>
         {sortedServers.map(server => (
@@ -180,7 +185,7 @@ export function CorpBoard({
               activePlayer={activePlayer}
               perspective={viewer}
               mirrored={mirrored}
-              run={activeRun?.server === server.id ? activeRun : null}
+              run={visualRunServer === server.id ? activeRun : null}
               onInitiateRun={
                 runnerCanAct
                   ? (sId) => onAction({ type: 'INITIATE_RUN', player: 'runner', targetServerId: sId })
