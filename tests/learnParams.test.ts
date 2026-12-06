@@ -239,6 +239,23 @@ describe('which table a frame reads (part1-brief.md 2.2)', () => {
     expect(pricing().table).toBe(ROUND_0_TABLE);
   });
 
+  it('withParams with one table per side plays them as play ships them: each side its own, side-null round-0 (part 7)', () => {
+    const [corp, runner] = [scaled(1.5), scaled(0.7)];
+    withParams({ corp, runner }, () => {
+      expect(pricing().table).toBe(ROUND_0_TABLE);
+      expect(tablesInForce().published).toEqual({ corp, runner });
+      expect(asSide('corp', () => P(K.click))).toBe(v(corp, 'click'));
+      expect(asSide('runner', () => P(K.click))).toBe(v(runner, 'click'));
+      // the Corp's model of the Runner reads the Runner's table, and back
+      expect(asSide('corp', () => modelling('runner', () => P(K.click)))).toBe(v(runner, 'click'));
+      expect(asSide('runner', () => asSide('corp', () => P(K.click)))).toBe(v(corp, 'click'));
+      // one-sided entries from their owner's table in either side's frames
+      expect(asSide('corp', () => P(K.unknownIceCreditsRich))).toBe(v(runner, 'unknownIceCreditsRich'));
+      expect(asSide('runner', () => P(K.brokeSlope))).toBe(v(corp, 'brokeSlope'));
+    });
+    expect(tablesInForce().active).toEqual(PLAY_TABLES);
+  });
+
   it('liveness: an entry moved in a table made after import moves a direct reader (S5 local check)', () => {
     const twice = makeTable({ pointStep1: 16, slideOver: 0.6 });
     const base = [pointValue(1), creditSlide(20, 5)];

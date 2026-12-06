@@ -1,6 +1,6 @@
 // Learned round 1 part 1 proofs: sums the ai-script outputs (one JSON row a line) of audit.ts, order.ts, cold.ts and
 // live.ts, and compares two deals.json files (proofs 1 and 2: the turn records cr/sc, RULE-BASELINES).
-//   node scripts/learn/proofs/sum.mjs audit|order|cold|time <out dir or files...>
+//   node scripts/learn/proofs/sum.mjs audit|order|cold|time|ship-time <out dir or files...>
 //   node scripts/learn/proofs/sum.mjs live <out dir or files...>     (reads src/ai/params.ts's sides through the rows' ids)
 //   node scripts/learn/proofs/sum.mjs deals <a.deals.json> <b.deals.json>
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -42,6 +42,25 @@ if (kind === 'audit') {
   const mean = d.reduce((a, b) => a + b, 0) / d.length;
   const se = Math.sqrt(d.reduce((a, b) => a + (b - mean) ** 2, 0) / (d.length - 1) / d.length);
   print({ deals: r.length, playSecs: +(play / r.length).toFixed(2), trainingSecs: +(training / r.length).toFixed(2), costPct: +((100 * (training - play)) / play).toFixed(2), pairedDiffSecs: +mean.toFixed(2), se: +se.toFixed(2), differentGames: r.filter(x => x.play.key !== x.training.key).map(x => x.seed) });
+} else if (kind === 'ship-time') {
+  // Part 7 P3 (ship-time.ts): null against base is the bar (same games); shipped is per decision, for the record
+  const r = rows().filter(x => x.kind === 'ship-time');
+  const tot = (arm, f) => r.reduce((n, x) => n + x[arm][f], 0);
+  const d = r.map(x => x.null.secs - x.base.secs);
+  const mean = d.reduce((a, b) => a + b, 0) / d.length;
+  const se = Math.sqrt(d.reduce((a, b) => a + (b - mean) ** 2, 0) / (d.length - 1) / d.length);
+  const perDecision = arm => +((1000 * tot(arm, 'secs')) / tot(arm, 'decisions')).toFixed(2);
+  print({
+    deals: r.length,
+    secs: { base: +(tot('base', 'secs') / r.length).toFixed(2), null: +(tot('null', 'secs') / r.length).toFixed(2), shipped: +(tot('shipped', 'secs') / r.length).toFixed(2) },
+    msPerDecision: { base: perDecision('base'), null: perDecision('null'), shipped: perDecision('shipped') },
+    nullCostPct: +((100 * (tot('null', 'secs') - tot('base', 'secs'))) / tot('base', 'secs')).toFixed(2),
+    nullPairedDiffSecs: +mean.toFixed(3),
+    se: +se.toFixed(3),
+    shippedPerDecisionPct: +((100 * (perDecision('shipped') - perDecision('base'))) / perDecision('base')).toFixed(2),
+    nullDifferentGames: r.filter(x => x.null.key !== x.base.key || x.null.decisions !== x.base.decisions).map(x => x.seed),
+    shippedDifferentGames: r.filter(x => x.shipped.key !== x.base.key).length,
+  });
 } else if (kind === 'live') {
   const r = rows().filter(x => x.kind === 'live');
   const ids = r[0].ids;
@@ -70,4 +89,4 @@ if (kind === 'audit') {
     else differ.push(d.seed);
   }
   print({ a: list(a).length, b: list(b).length, same, differ, missing, crashedA: list(a).filter(d => d.crashed).length, crashedB: list(b).filter(d => d.crashed).length });
-} else throw new Error('sum.mjs: audit | order | cold | time | live | deals');
+} else throw new Error('sum.mjs: audit | order | cold | time | ship-time | live | deals');

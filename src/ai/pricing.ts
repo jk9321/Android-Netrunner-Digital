@@ -256,12 +256,14 @@ export function setTables(next: { active: Record<SideCode, Table>; published: Re
 
 /**
  * Runs `fn` in PLAY mode with `table` for every role, the top frame's included (tests and fitting scripts: red team M9),
- * then puts the tables back. Only at the top level.
+ * or with one table per side as play ships them (part 7: `{ corp, runner }`, active = published, side-null reads
+ * round-0), then puts the tables back. Only at the top level.
  */
-export function withParams<T>(table: Table, fn: () => T): T {
+export function withParams<T>(table: Table | Readonly<Record<SideCode, Table>>, fn: () => T): T {
   if (current.depth !== 0 || current.side !== null) throw new Error('withParams inside a pricing scope');
   const was = current;
-  current = framed(current, { tables: oneTable(table), table }, 0);
+  const tables = 'values' in table ? oneTable(table) : playTables(table);
+  current = framed(current, { tables, table: tables.none }, 0);
   try {
     return fn();
   } finally {
