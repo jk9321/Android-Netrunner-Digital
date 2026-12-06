@@ -1,1 +1,1 @@
-2026-12-06T02:28:52Z run 47593263448 step 11 (spsa) pairs 0-1800: step done, next step 12 (spsa)
+2026-12-06T03:12:21Z run 47598435299 step 12 (spsa): FAILED (slot success, plan success, shard failure, summary skipped); RETRY 1 of 1 - the same step re-dispatched from its file
