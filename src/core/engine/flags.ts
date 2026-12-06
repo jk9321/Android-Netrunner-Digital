@@ -58,7 +58,11 @@ export function tsakhiaChosen(state: GameState, instanceId: string): string | nu
   const key = Object.keys(state.turnFlags).find(k => k.startsWith(prefix));
   return key ? key.slice(prefix.length) : null;
 }
-/** The server whose first encounter Tsakhia's swap still waits for this turn (chosen, still in play, not yet met), or null. */
+/**
+ * The server whose first encounter Tsakhia's swap still waits for this turn (chosen, the server still there, not yet met),
+ * or null. It does not check that the card is still installed: the caller passes an installed Tsakhia (the card script
+ * checks it itself).
+ */
 export function tsakhiaPending(state: GameState, instanceId: string): string | null {
   const server = tsakhiaChosen(state, instanceId);
   return server && state.corp.servers[server] && !state.turnFlags[tsakhiaUsedKey(instanceId)] ? server : null;
