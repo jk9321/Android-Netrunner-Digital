@@ -14,6 +14,7 @@
  * 2 stay fixed constants; they hold the scale the entries are measured in.
  */
 import ROUND_0 from './params/round-0.json';
+import ROUND_1 from './params/round-1.json';
 
 export type ParamScale = 'log' | 'linear' | 'int';
 
@@ -458,10 +459,21 @@ export function makeTable(changes: Readonly<Record<string, number>> = {}, base: 
   return Object.freeze({ id: `${made++}.${hash}`, values: Object.freeze(values) });
 }
 
-/** Today's values (round-0.json): the play table. */
+/** The placeholder values (round-0.json): the base every round's changes are laid over, and the table side-null reads read in play. */
 export const ROUND_0_TABLE: Table = makeTable();
 
 type Side = 'corp' | 'runner';
+
+/**
+ * The tables play reads, by side (learned round 1 part 7): each side's kept changes over round 0 (round-1.json, one
+ * record per side). A side with no changes plays round-0's own table, so with both halves empty play is round 0 itself
+ * (same objects, same ids). pricing.ts makes the play composites from these (each side's frames read its own table, a
+ * one-sided entry its owner's).
+ */
+export const PLAY_TABLES: Readonly<Record<Side, Table>> = Object.freeze({
+  corp: Object.keys(ROUND_1.corp).length ? makeTable(ROUND_1.corp) : ROUND_0_TABLE,
+  runner: Object.keys(ROUND_1.runner).length ? makeTable(ROUND_1.runner) : ROUND_0_TABLE,
+});
 /**
  * The table a frame of side `frame` reads inside a decision of `root` (learned round 1 part 1 review R2): entry by entry,
  * one in both vectors from the frame side's role (`active[frame]` when it is the root's, else `published[frame]`), one in
