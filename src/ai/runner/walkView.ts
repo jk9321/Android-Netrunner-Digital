@@ -264,7 +264,19 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   // after the plan) has no run yet, so its increase is added here, from the run's facts (RunOptions.rezTax: the amount
   // the card's entry gives, cards/systemGateway.ts 30012)
   const tax = planning ? (options.rezTax ?? 0) : 0;
-  const asMet = (w: WalkIce, i: number): SearchIce => searchIce({ ...w, ...(fits ? { fits: fits[i] } : {}), ...(w.rezzed ? {} : { corpMay: true, rezCost: w.rezCost + tax }) });
+  // R-261b: the Corp's cards an encounter choice loses (WalkIce.encounterChoice), at the Runner's worth of each, as a
+  // stopper's: ZATO's trashed ice at its iceWorth, Anvil's other card the Corp's cheapest to lose (corpCardValue's `left`)
+  const choiceLoss = (w: WalkIce): Partial<SearchIce> => {
+    const c = w.encounterChoice;
+    if (!c) return {};
+    const installed = Object.values(state.corp.servers).flatMap(v => [...v.ice, ...v.root]);
+    const iceIds = new Set(Object.values(state.corp.servers).flatMap(v => v.ice.map(x => x.instanceId)));
+    const worthOf = (x: CardInstance) => (iceIds.has(x.instanceId) ? iceWorth(state, x, 'runner') : corpCardValue(x, state, 'runner', true));
+    const self = installed.find(x => x.instanceId === w.id);
+    const rest = c.unbreakable ? installed.filter(x => x.instanceId !== w.id).map(worthOf) : [];
+    return { ...(c.resolve && self ? { trashLoss: worthOf(self) } : {}), ...(rest.length ? { anvilLoss: Math.min(...rest) } : {}) };
+  };
+  const asMet = (w: WalkIce, i: number): SearchIce => searchIce({ ...w, ...choiceLoss(w), ...(fits ? { fits: fits[i] } : {}), ...(w.rezzed ? {} : { corpMay: true, rezCost: w.rezCost + tax }) });
   const redirect = redirectOf(state, server, options, entry);
   // The run's rez tax (Tread Lightly), in each known ice's rezCost (added above, or the engine's in a run under
   // way), which the rerun after a stopper's end, a new run (5.2.7f), does not pay

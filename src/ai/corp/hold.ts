@@ -4,7 +4,7 @@ import { breakBlocker, iceScript, iceSubroutines, iceSubtypes } from '../../core
 import { activeIceScript, iceHushed } from '../../core/engine/lostAbilities';
 import { approachFacts, bioroidBreakClicks, breakPlans, breakRoom, clickBreaks, iceFacts, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts, SWAP_LABEL } from '../runs';
 import { CARDS } from '../cards';
-import type { TollFacts } from '../cards/types';
+import type { HoldFacts, TollFacts } from '../cards/types';
 import { counters } from '../../core/engine/cardEffects';
 import { pricing, withPricing } from '../pricing';
 import { memo } from '../valueModel';
@@ -336,6 +336,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       anyBreaker: !iceScript(c)?.fracterOnly || !breakBlocker(state, c, null),
       rezFacts: facts?.rezDuringRun,
       encounterFacts: facts?.encounter,
+      ...encounterChoiceOf(state, c, facts),
       noSpendFrom: facts?.resolvingNoSpend?.threatAtLeast,
       granters: hostedHere(r => !!getCardScript(r.cardCode)?.grantsIceSubtypes?.length),
       broken: encounter?.iceId === c.instanceId ? [...encounter.broken] : undefined,
@@ -350,6 +351,18 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       choices,
     };
   });
+}
+
+/**
+ * R-261b: the Corp's choice as the Runner encounters `ice` (WalkIce.encounterChoice): its own (`facts`, already empty
+ * on a hushed ice: Anvil's, while the Corp has another installed card to trash) and a rezzed root card's of its server
+ * that the ice gains (ZATO City Grid's; a hushed ice cannot gain it).
+ */
+function encounterChoiceOf(state: GameState, ice: CardInstance, facts: HoldFacts | undefined): Pick<WalkIce, 'encounterChoice'> {
+  const sv = Object.values(state.corp.servers).find(v => v.ice.some(c => c.instanceId === ice.instanceId));
+  const resolve = !!sv && !iceHushed(state, ice) && sv.root.some(c => c.isRezzed && CARDS[c.cardCode]?.holdFacts?.serverIceEncounter?.resolve);
+  const unbreakable = !!facts?.encounterChoice?.unbreakable && Object.values(state.corp.servers).some(v => [...v.ice, ...v.root].some(c => c.instanceId !== ice.instanceId));
+  return resolve || unbreakable ? { encounterChoice: { ...(resolve ? { resolve: true as const } : {}), ...(unbreakable ? { unbreakable: true as const } : {}) } } : {};
 }
 
 /**

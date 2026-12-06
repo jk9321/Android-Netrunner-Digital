@@ -73,6 +73,8 @@ export interface EndBoard {
   up: string[];
   /** The Corp's run stoppers used on the line (WalkState.stop: `${stopper}.${use}` into the target's stoppers). */
   stop?: string[];
+  /** R-261b: the Corp's cards its encounter choices lost on the line (WalkState.lost). */
+  lost?: string[];
   /** The line ran the server again after a stopper's end (WalkState.reran): two runs, the first ended. */
   reran?: boolean;
   /** R-211: the server the line's redirect took the run to (WalkState.dest; Traversal.arrive), breached in place of the target. */
@@ -366,6 +368,11 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   for (const u of e.stop ?? []) {
     const [si, ui] = u.split('.').map(Number);
     corpLoss += q.target.stoppers![si].uses[ui].loss;
+  }
+  // R-261b: ZATO's trashed ice and Anvil's other card, at the reader's price (SearchIce.trashLoss, anvilLoss)
+  for (const l of e.lost ?? []) {
+    const ice = q.target.ice.find(i => l.startsWith(`${i.id}:`));
+    corpLoss += (l.endsWith(':z') ? ice?.trashLoss : ice?.anvilLoss) ?? 0;
   }
   const sure = win >= 1 && outside.credits === 0 && outside.lost === 0 && outside.waste === 0;
   // The card's credits at the owner's slide from the end's pool (the question's credits less the line's spend)

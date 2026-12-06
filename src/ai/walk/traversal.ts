@@ -126,6 +126,16 @@ export interface WalkIce {
   rezFacts?: HoldFacts['rezDuringRun'];
   /** What the Runner meets as the encounter begins (6.9.3a: Funhouse, Seraph, Jaguarundi; Paywall). */
   encounterFacts?: HoldFacts['encounter'];
+  /**
+   * R-261b: the Corp's choice as the encounter begins (Traversal.corpEncounter): `resolve` (ZATO City Grid's gained
+   * ability: the ice trashed to resolve 1 subroutine of the Corp's choice, the encounter over), `unbreakable` (Anvil: another
+   * installed card trashed, no printed subroutine broken this encounter). The Corp's cards lost are each reader's price
+   * (SearchIce.trashLoss, anvilLoss; WalkState.lost). Absent: none.
+   */
+  encounterChoice?: { resolve?: true; unbreakable?: true };
+  /** R-261b: the reader's price of the Corp's cards lost to encounterChoice: this ice (`resolve`), its cheapest other card (`unbreakable`). */
+  trashLoss?: number;
+  anvilLoss?: number;
   /** R-141: from this threat level on, no credit is spent while its subroutines resolve (Attini; HoldFacts.resolvingNoSpend). */
   noSpendFrom?: number;
   /** Rig indexes of the hosted cards that give it subtypes (Chromatophores): a Corp trash of one changes them. */
@@ -382,6 +392,8 @@ export interface WalkState {
   reran?: boolean;
   /** R-211: the server the run approaches and breaches after a redirect (WalkRedirect), this run only; absent, the target's. */
   dest?: string;
+  /** R-261b: the Corp's cards lost to its encounter choices, `${ice id}:z` (ZATO: the ice) or `${ice id}:a` (Anvil: its other card), sorted. */
+  lost?: string[];
   /**
    * R-261b: WalkBoard.swapFirst still waits for its first encounter (once a turn, across the turn's runs and retries:
    * cleared as the walk first encounters an ice of that server, bypassed or not). Absent: met, or none.
@@ -543,7 +555,7 @@ export type LineStep =
   /** The run is made again after a stopper's end; the steps after it are the new run's (the readers cut the line here). */
   | { kind: 'rerun'; server: string }
   | { kind: 'redirect'; server: string | null }
-  | { kind: 'corp'; what: 'liability' | 'subtypes' | 'bumi' | 'borrow' | 'takes' | 'orEnd' | 'rez' | 'stop'; ice: string; choice: string | number };
+  | { kind: 'corp'; what: 'liability' | 'subtypes' | 'bumi' | 'borrow' | 'takes' | 'orEnd' | 'rez' | 'stop' | 'encounter'; ice: string; choice: string | number };
 
 /** The walk's traversal under a reading; the Corp's is Walk (below). */
 export class Traversal<V, S extends WalkState = WalkState> {
@@ -663,7 +675,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
 
   /** The walk state in a memo key (run j: the clicks only where they are read, the stack where a run may follow). */
   private wsKey(ws: S, j: number): string {
-    return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.board.firstEnd ? (ws.endUsed ? '|E' : '|e') : ''}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${ws.startRun ? '|S' : ''}${ws.owed ? `|o${ws.owed}` : ''}${ws.swap ? '|W' : ''}${this.r.keyTail(ws)}`;
+    return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.board.firstEnd ? (ws.endUsed ? '|E' : '|e') : ''}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${ws.startRun ? '|S' : ''}${ws.owed ? `|o${ws.owed}` : ''}${ws.swap ? '|W' : ''}${ws.lost ? `|l${ws.lost}` : ''}${this.r.keyTail(ws)}`;
   }
 
   /** The bypass uses spent, for a memo key, where read (`run`: the once-per-run flags and the run's encounters too). */
@@ -1134,7 +1146,31 @@ export class Traversal<V, S extends WalkState = WalkState> {
         }
       }
     }
-    return this.r.runner(best, this.tolls(ws, ice, w => this.breaks(w, ice, types, next, at), at));
+    return this.r.runner(best, this.corpEncounter(ws, ice, types, w => this.tolls(w, ice, x => this.breaks(x, ice, types, next, at), at), next, at));
+  }
+
+  /**
+   * R-261b: the Corp's choice as the encounter begins (WalkIce.encounterChoice), after the Runner's own bypasses (the
+   * active player's abilities first): none (`then`, the encounter goes on); ZATO's, the ice trashed (gone for the turn,
+   * as a stopper's) and 1 open subroutine of the Corp's choice resolved, the encounter over (`next`); Anvil's, its other
+   * card lost and every open subroutine resolved after the toll (its subroutines are all printed).
+   */
+  private corpEncounter(ws: S, ice: SearchIce, types: string[], then: (w: S) => V, next: (w: S) => V, at: Step): V {
+    const c = ice.encounterChoice;
+    if (!c || ice.begun) return then(ws);
+    const as = (v: V, choice: string | number): V => (this.st ? this.r.step!({ kind: 'corp', what: 'encounter', ice: ice.id, choice }, v) : v);
+    const lose = (k: string) => [...(ws.lost ?? []), `${ice.id}:${k}`].sort();
+    const open = ice.subs.map((_, i) => i).filter(i => !ice.broken?.[i]);
+    let v = as(then(ws), 'x');
+    if (c.resolve) {
+      const w: S = { ...ws, trashed: [...ws.trashed, ice.id].sort(), lost: lose('z') };
+      for (const i of open) v = this.r.corp(v, as(this.subroutine(w, ice.id, types, ice.subs[i], i, next, at), i));
+    }
+    if (c.unbreakable) {
+      const w: S = { ...ws, lost: lose('a') };
+      v = this.r.corp(v, as(this.tolls(w, ice, x => this.resolve(x, ice, types, open, 0, next, at), at), 'a'));
+    }
+    return v;
   }
 
   /** R-261b: the ice with each subroutine the swap's (WalkBoard.swapFirst), one copy per ice. */

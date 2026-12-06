@@ -405,7 +405,11 @@ export const PARHELION: Record<string, CardAI> = {
     spent: (state, _viewer, card) => boreholeWorth(state, card.tokens[BOREHOLE_BP] ?? BOREHOLE_LOAD),
   },
   // Anvil
-  '33124': { synergy: { gives: { ice: 1, econ: 0.5, denial: 1 } } },
+  '33124': {
+    synergy: { gives: { ice: 1, econ: 0.5, denial: 1 } },
+    // R-261b: as the Runner encounters it, another installed card trashed for its printed subroutines unbreakable
+    holdFacts: { encounterChoice: { unbreakable: true } },
+  },
   // End of the Line
   '33125': {
     synergy: { gives: { damage: 2 }, wants: { tags: 1 }, when: ['ifTagged'] },
@@ -426,6 +430,8 @@ export const PARHELION: Record<string, CardAI> = {
   '33127': {
     synergy: { gives: { ice: 0.5, denial: 0.5 } },
     value: { keep: 1.5, upgrade: [2, 0] },
+    // R-261b: each ice protecting its server gains "trash this ice to resolve 1 subroutine of your choice" at encounter
+    holdFacts: { serverIceEncounter: { resolve: true } },
     // Remote only: each ice here may be trashed to resolve a chosen subroutine
     corp: (_state, _code, { cost }) => {
       const remote = Math.max(0.3, 4 - cost);

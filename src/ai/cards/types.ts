@@ -89,6 +89,18 @@ export interface HoldFacts {
    */
   encounter?: TollFacts;
   /**
+   * R-261b: the Corp's choice as the Runner encounters this ice (6.9.3a), its own text: `unbreakable` (Anvil: "you may
+   * trash 1 of your other installed cards. If you do, the Runner cannot break this ice's printed subroutines for the
+   * remainder of this encounter"). corp/hold.ts walkIce (WalkIce.encounterChoice); lost with the ice's abilities (Hush).
+   */
+  encounterChoice?: { unbreakable?: true };
+  /**
+   * R-261b: what each ice protecting this card's server gains while this card is rezzed (a root card's): `resolve` (ZATO
+   * City Grid: "When the Runner encounters this ice, choose 1 subroutine on it. You may trash this ice to resolve that
+   * subroutine"). A gained ability, so a hushed ice has none (Hush: it cannot gain abilities). corp/hold.ts walkIce.
+   */
+  serverIceEncounter?: { resolve?: true };
+  /**
    * R-10d: when the Runner approaches this card's server (6.9.4g; also with no ice, 6.9.1 "the run moves
    * directly to the Movement Phase"), on a rezzed root card: the same shape as `encounter` (Manegarm Skunkworks: the run
    * ends unless the Runner spends 2 clicks or pays 5 credits). The Runner's readers (runs.ts approachTolls) read only an

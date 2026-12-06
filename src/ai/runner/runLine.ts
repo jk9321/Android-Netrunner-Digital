@@ -117,6 +117,7 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
   corp: ws.corp,
   up: ws.up,
   ...(ws.stop ? { stop: ws.stop } : {}),
+  ...(ws.lost ? { lost: ws.lost } : {}),
   ...(ws.reran ? { reran: true } : {}),
   ...(ws.dest !== undefined ? { dest: ws.dest } : {}),
 });
