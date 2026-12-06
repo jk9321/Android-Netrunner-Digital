@@ -41,19 +41,18 @@ const SHIPMENT_USE: TagUse = { from: 'hq', needs: 2, spends: () => 0, does: () =
 const END_OF_THE_LINE_USE: TagUse = { from: 'hq', needs: 1, spends: () => 1, does: () => ({ damage: 4 }) };
 
 /**
- * R-261b: Tsakhia "Bankhar" Gantulga's server as its turn begins: each option's turn flag set on the board, the turn's
- * best run read through the walk (runnerPorts.runWorth; the walk's first encounter there resolves as "Do 1 net damage",
- * WalkBoard.swapFirst), the option that raises it most; "Don't choose" (`no`) when none does.
+ * R-261b: Tsakhia "Bankhar" Gantulga's server as its turn begins. The swap (the walk's first encounter there resolves as
+ * "Do 1 net damage", WalkBoard.swapFirst) changes only a run on its own server, so the turn's best run is read once
+ * (runnerPorts.bestServer) and each option's flagged run on its server against it; the option that beats it most, or
+ * "Don't choose" (`no`) when none does.
  */
 function tsakhiaPick(state: GameState, instanceId: string, options: string[]): string {
   const board: GameState = { ...state, activeRun: null, pendingPrompts: [] };
-  const servers = Object.keys(state.corp.servers);
-  const best = (s: GameState) => Math.max(0, ...servers.map(id => runnerPorts.runWorth(s, id, {})));
   let pick = 'no';
-  let top = best(board);
+  let top = Math.max(0, runnerPorts.bestServer(board, Object.keys(state.corp.servers), {}).worth);
   for (const id of options) {
     if (!state.corp.servers[id]) continue;
-    const v = best({ ...board, turnFlags: { ...board.turnFlags, [tsakhiaChosenKey(instanceId) + id]: 1 } });
+    const v = runnerPorts.runWorth({ ...board, turnFlags: { ...board.turnFlags, [tsakhiaChosenKey(instanceId) + id]: 1 } }, id, {});
     if (v > top) [pick, top] = [id, v];
   }
   return pick;
