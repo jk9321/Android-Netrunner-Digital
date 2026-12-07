@@ -193,10 +193,12 @@ interface VirusPurgeEvent {
   id: number;
 }
 
-interface MulliganFxEvent {
+export interface MulliganFxEvent {
   id: number;
   side: SideCode;
   newHandCardIds: string[];
+  oldHandCardCodes?: (string | null)[];
+  newHandCardCodes?: (string | null)[];
 }
 
 interface RemoteCollapseEvent {
@@ -229,7 +231,7 @@ export interface CardMoveEvent {
   side: SideCode;
 }
 
-export interface CounterDeltaEvent {
+interface CounterDeltaEvent {
   id: number;
   cardId: string;
   counter: string;
@@ -319,7 +321,6 @@ const SCORE_CALLOUT_MS = 1850;
 export const LAST_ACTED_MS = 1650;
 const SUBROUTINE_TOAST_MS = 2300;
 const RUN_REDIRECT_MS = 1800;
-const RUN_INITIATED_MS = 650;
 const RUN_ENDED_MS = 460;
 const CONDUIT_PLUG_DELAY_MS = 220;
 const BREAKER_BOOST_MS = 520;
@@ -335,7 +336,12 @@ const TOKEN_HOP_MS = 640;
 const BADPUB_RING_MS = 840;
 const CLICK_HALO_MS = 700;
 const VIRUS_PURGE_MS = 680;
-const MULLIGAN_FX_MS = 1520;
+const MULLIGAN_FX_MS = 1280;
+const MULLIGAN_RIFFLE_DELAY_MS = 310;
+export const MULLIGAN_DEAL_MEASURE_MS = 500;
+export const MULLIGAN_DEAL_START_MS = 540;
+export const MULLIGAN_DEAL_STAGGER_MS = 55;
+const MULLIGAN_DEAL_LAND_OFFSET_MS = 295; // 82% of 360ms fx-mulligan-in
 const REMOTE_COLLAPSE_MS = 480;
 const DECK_SHUFFLE_MS = 520;
 const SCORE_DOCK_DELAY_MS = 860;
@@ -369,11 +375,13 @@ function formatServerShort(state: GameState, serverId: string): string {
   return serverId;
 }
 
-function installedCorpMap(state: GameState): Map<string, { card: CardInstance; serverId: string }> {
-  const map = new Map<string, { card: CardInstance; serverId: string }>();
+type InstalledCorpEntry = { card: CardInstance; serverId: string; location: 'ice' | 'root' };
+
+function installedCorpMap(state: GameState): Map<string, InstalledCorpEntry> {
+  const map = new Map<string, InstalledCorpEntry>();
   for (const server of Object.values(state.corp.servers)) {
-    for (const c of server.root) map.set(c.instanceId, { card: c, serverId: server.id });
-    for (const c of server.ice) map.set(c.instanceId, { card: c, serverId: server.id });
+    for (const c of server.root) map.set(c.instanceId, { card: c, serverId: server.id, location: 'root' });
+    for (const c of server.ice) map.set(c.instanceId, { card: c, serverId: server.id, location: 'ice' });
   }
   return map;
 }
@@ -403,24 +411,25 @@ function countersSignature(card: CardInstance): string {
 function movedCorpCards(
   prev: GameState,
   next: GameState,
-  prevCards: Map<string, { card: CardInstance; serverId: string }>,
-  nextCards: Map<string, { card: CardInstance; serverId: string }>,
+  prevCards: Map<string, InstalledCorpEntry>,
+  nextCards: Map<string, InstalledCorpEntry>,
 ): TableHooks['moved'] {
   const out: TableHooks['moved'] = [];
-  const place = (state: GameState, serverId: string, id: string, location: 'ice' | 'root', shared: (cid: string) => boolean) => {
-    const server = state.corp.servers[serverId];
-    return (location === 'ice' ? server.ice : server.root).filter(c => shared(c.instanceId)).findIndex(c => c.instanceId === id);
+  const place = (state: GameState, serverId: string, id: string, location: 'ice' | 'root') => {
+    const list = location === 'ice' ? state.corp.servers[serverId].ice : state.corp.servers[serverId].root;
+    let idx = 0;
+    for (const c of list) {
+      if (c.instanceId === id) return idx;
+      if (prevCards.has(c.instanceId) && nextCards.has(c.instanceId)) idx++;
+    }
+    return -1;
   };
-  const inBoth = (cid: string) => prevCards.has(cid) && nextCards.has(cid);
-  for (const [id, { serverId: toServer }] of nextCards) {
+  for (const [id, { serverId: toServer, location }] of nextCards) {
     const before = prevCards.get(id);
-    if (!before) continue;
+    if (!before || before.location !== location) continue;
     const fromServer = before.serverId;
-    const location = next.corp.servers[toServer].ice.some(c => c.instanceId === id) ? 'ice' : 'root';
-    const wasIce = prev.corp.servers[fromServer].ice.some(c => c.instanceId === id);
-    if (wasIce !== (location === 'ice')) continue;
-    const fromIndex = place(prev, fromServer, id, location, inBoth);
-    const toIndex = place(next, toServer, id, location, inBoth);
+    const fromIndex = place(prev, fromServer, id, location);
+    const toIndex = place(next, toServer, id, location);
     // Within a server, only ice order counts (root cards have no order the rules use)
     if (fromServer !== toServer || (location === 'ice' && fromIndex !== toIndex)) {
       out.push({ cardId: id, location, fromServer, toServer, fromIndex, toIndex });
@@ -445,11 +454,13 @@ function countedCards(state: GameState): Map<string, CardInstance> {
 }
 
 /** Counter changes (advancement counters aside) on cards in view before and after. */
-function counterChanges(prev: GameState, next: GameState): TableHooks['counters'] {
-  const before = countedCards(prev);
+function counterChanges(
+  prevCounted: Map<string, CardInstance>,
+  nextCounted: Map<string, CardInstance>,
+): TableHooks['counters'] {
   const out: TableHooks['counters'] = [];
-  for (const [id, card] of countedCards(next)) {
-    const was = before.get(id);
+  for (const [id, card] of nextCounted) {
+    const was = prevCounted.get(id);
     if (!was) continue;
     const kinds = new Set([...Object.keys(was.tokens ?? {}), ...Object.keys(card.tokens ?? {})]);
     for (const counter of [...kinds].sort()) {
@@ -480,17 +491,20 @@ function hostsOf(state: GameState): Map<string, string> {
  * Cards put on a host or taken off one. A card leaving play with its host's link (trashed, returned to hand) is left
  * out: the card flights show it leaving.
  */
-function hostingChanges(prev: GameState, next: GameState): TableHooks['hosting'] {
+function hostingChanges(
+  prev: GameState,
+  next: GameState,
+  nextCounted: Map<string, CardInstance>,
+): TableHooks['hosting'] {
   const before = hostsOf(prev);
   const after = hostsOf(next);
-  const inView = countedCards(next);
   const out: TableHooks['hosting'] = [];
   for (const [id, to] of after) {
     const from = before.get(id) ?? null;
     if (from !== to) out.push({ cardId: id, from, to });
   }
   for (const [id, from] of before) {
-    if (!after.has(id) && inView.has(id)) out.push({ cardId: id, from, to: null });
+    if (!after.has(id) && nextCounted.has(id)) out.push({ cardId: id, from, to: null });
   }
   return out;
 }
@@ -558,9 +572,17 @@ export function detectTableFx(
   const mulliganSignal = signals.find(sg => sg.type === 'mulligan');
   if (mulliganSignal) {
     const side = mulliganSignal.side;
+    const prevHand = side === 'corp' ? prev.corp.hq : prev.runner.grip;
     const nextHand = side === 'corp' ? next.corp.hq : next.runner.grip;
     const visibleHand = nextHand.length > 0 && !nextHand.every(isHidden);
-    mulligan = { side, newHandCardIds: visibleHand ? nextHand.slice(0, 5).map(c => c.instanceId) : [] };
+    mulligan = visibleHand
+      ? {
+          side,
+          newHandCardIds: nextHand.slice(0, 5).map(c => c.instanceId),
+          oldHandCardCodes: prevHand.slice(0, 5).map(c => (isHidden(c) ? null : c.cardCode)),
+          newHandCardCodes: nextHand.slice(0, 5).map(c => (isHidden(c) ? null : c.cardCode)),
+        }
+      : { side, newHandCardIds: [] };
   }
 
   // 1. Damage, Core Damage & Flatline
@@ -1479,13 +1501,14 @@ export function detectTableFx(
   }
 
   // 11. Table hooks & derived animation payloads (viewer-safe)
+  const nextCounted = isSetup ? null : countedCards(next);
   const hooks: TableHooks = {
     identityFired: signals.flatMap(sg => (sg.type === 'id_fired' ? [{ side: sg.side, ...(sg.cardId && { cardId: sg.cardId }), cardCode: sg.cardCode }] : [])),
     reveals: signals.flatMap(sg => (sg.type === 'reveal' ? [{ side: sg.side, cards: sg.cards.map(c => ({ ...c })) }] : [])),
     derezzed: isSetup ? [] : derezzed,
     moved: isSetup ? [] : movedCorpCards(prev, next, prevCorpCards, nextCorpCards),
-    counters: isSetup ? [] : counterChanges(prev, next),
-    hosting: isSetup ? [] : hostingChanges(prev, next),
+    counters: nextCounted ? counterChanges(countedCards(prev), nextCounted) : [],
+    hosting: nextCounted ? hostingChanges(prev, next, nextCounted) : [],
     subroutines: subroutineChanges(prev, next),
     memoryDelta: isSetup ? 0 : next.runner.memoryUnitsTotal - prev.runner.memoryUnitsTotal,
     handSize: isSetup
@@ -1796,7 +1819,6 @@ const statCallouts = fxKeyed<StatCalloutSlot, StatCallout>();
 const lastActed = fxKeyed<string, LastActedEntry>();
 const subToasts = fxList<SubroutineToast>(3);
 const redirect = fxSlot<RunRedirectEvent | null>(null);
-const runInitiated = fxSlot<RunInitiatedEvent | null>(null);
 const runEnded = fxSlot<RunEndedEvent | null>(null);
 const runConduit = fxSlot<RunConduitState | null>(null);
 const conduitPlugging = fxSlot(false);
@@ -1813,7 +1835,8 @@ const tokenHops = fxList<TokenHopEvent>(6);
 const badPubPulse = fxSlot(0);
 const virusPurge = fxSlot<VirusPurgeEvent | null>(null);
 const clickPulses = fxKeyed<SideCode, number>();
-const mulligan = fxSlot<MulliganFxEvent | null>(null);
+const mulliganBySide = fxKeyed<SideCode, MulliganFxEvent>();
+const mulliganCard5At: Partial<Record<SideCode, number>> = {};
 const remoteCollapses = fxList<RemoteCollapseEvent>(4);
 const deckShuffles = fxKeyed<SideCode, DeckShuffleEvent>();
 const identityPulses = fxKeyed<SideCode, number>();
@@ -1879,7 +1902,6 @@ export function emitTableFx(
 
   if (fx.runInitiated) {
     const id = nextId++;
-    runInitiated.show({ id, ...fx.runInitiated }, RUN_INITIATED_MS);
     runConduit.set({
       activeServer: fx.runInitiated.serverId,
       entryServer: fx.runInitiated.serverId,
@@ -2006,11 +2028,50 @@ export function emitTableFx(
   if (fx.mulligan) {
     const id = nextId++;
     const mul: MulliganFxEvent = { id, ...fx.mulligan };
-    cancelLater('mulliganRiffle');
-    mulligan.show(mul, MULLIGAN_FX_MS);
+    cancelLater(`mulliganRiffle:${mul.side}`);
+    mulliganBySide.show(mul.side, mul, MULLIGAN_FX_MS);
+    const lastIdx = Math.max(0, mul.newHandCardIds.length - 1);
+    mulliganCard5At[mul.side] =
+      Date.now() + MULLIGAN_DEAL_START_MS + lastIdx * MULLIGAN_DEAL_STAGGER_MS + MULLIGAN_DEAL_LAND_OFFSET_MS;
     if (canAnimate) {
-      later('mulliganRiffle', 360, () => triggerDeckShuffle(mul.side));
-      mul.newHandCardIds.forEach((cardId, idx) => incomingCards.show(cardId, id, 970 + idx * 65));
+      later(`mulliganRiffle:${mul.side}`, MULLIGAN_RIFFLE_DELAY_MS, () => triggerDeckShuffle(mul.side));
+      mul.newHandCardIds.forEach((cardId, idx) =>
+        incomingCards.show(cardId, id, MULLIGAN_DEAL_START_MS + idx * MULLIGAN_DEAL_STAGGER_MS + MULLIGAN_DEAL_LAND_OFFSET_MS),
+      );
+    }
+  }
+
+  if (
+    prev.turnNumber === 0 &&
+    next.turnNumber === 1 &&
+    fx.mulligan?.side !== 'corp' &&
+    mulliganBySide.get('corp') &&
+    next.corp.hq.length > prev.corp.hq.length
+  ) {
+    // Corp's Turn 1 mandatory draw arrived while Corp's mulligan deal is still mid-flight (after Runner Keep or Mulligan):
+    // hold the 6th card and deal it neatly right behind card #5 instead of popping it into an empty dock.
+    const prevIds = new Set(prev.corp.hq.map(c => c.instanceId));
+    const addedCorp = next.corp.hq.filter(c => !prevIds.has(c.instanceId) && !isHidden(c));
+    const remaining = Math.max(0, (mulliganCard5At.corp ?? 0) - Date.now());
+    if (addedCorp.length > 0 && remaining > 80) {
+      const dealDelay = Math.max(0, remaining - 220);
+      const addedFlights: CardFlightEvent[] = addedCorp.slice(0, 2).map((c, idx) => {
+        const flightId = nextId++;
+        const d = dealDelay + idx * 65;
+        if (canAnimate) incomingCards.show(c.instanceId, flightId, d + 340);
+        return {
+          id: flightId,
+          kind: 'draw',
+          side: 'corp',
+          from: 'pile-rd',
+          to: `hand-card:${c.instanceId}`,
+          fallbackTo: 'hand-corp',
+          targetCardId: c.instanceId,
+          cardCode: c.cardCode,
+          delayMs: d,
+        };
+      });
+      cardFlights.add(addedFlights, f => CARD_FLIGHT_MS.draw + (f.delayMs ?? 0));
     }
   }
 
@@ -2095,12 +2156,13 @@ export function emitTableFx(
 export function clearTableFx(): void {
   for (const t of delays.values()) clearTimeout(t);
   delays.clear();
+  delete mulliganCard5At.corp;
+  delete mulliganCard5At.runner;
   for (const store of [
     statCallouts,
     lastActed,
     subToasts,
     redirect,
-    runInitiated,
     runEnded,
     runConduit,
     conduitPlugging,
@@ -2117,7 +2179,7 @@ export function clearTableFx(): void {
     badPubPulse,
     virusPurge,
     clickPulses,
-    mulligan,
+    mulliganBySide,
     remoteCollapses,
     deckShuffles,
     identityPulses,
@@ -2149,7 +2211,6 @@ export const useStatCallout = (slot: StatCalloutSlot): StatCallout | null => use
 export const useLastActed = (cardId: string | null): LastActedEntry | null => useFxKey(lastActed, cardId) ?? null;
 export const useSubroutineToasts = (): readonly SubroutineToast[] => useFx(subToasts);
 export const useRunRedirect = (): RunRedirectEvent | null => useFx(redirect);
-export const useRunInitiated = (): RunInitiatedEvent | null => useFx(runInitiated);
 export const useRunEnded = (): RunEndedEvent | null => useFx(runEnded);
 export const useRunConduitState = (): RunConduitState | null => useFx(runConduit);
 export const useConduitPlugging = (): boolean => useFx(conduitPlugging);
@@ -2166,7 +2227,7 @@ export const useTokenHops = (): readonly TokenHopEvent[] => useFx(tokenHops);
 export const useBadPubPulse = (): number => useFx(badPubPulse);
 export const useVirusPurge = (): VirusPurgeEvent | null => useFx(virusPurge);
 export const useClickPulse = (side: SideCode): number => useFxKey(clickPulses, side) ?? 0;
-export const useMulliganFx = (): MulliganFxEvent | null => useFx(mulligan);
+export const useSideMulliganFx = (side: SideCode): MulliganFxEvent | null => useFxKey(mulliganBySide, side) ?? null;
 export const useRemoteCollapses = (): readonly RemoteCollapseEvent[] => useFx(remoteCollapses);
 export const useDeckShuffle = (side: SideCode | null): DeckShuffleEvent | null => useFxKey(deckShuffles, side) ?? null;
 export const useIdentityPulse = (side: SideCode): number => useFxKey(identityPulses, side) ?? 0;

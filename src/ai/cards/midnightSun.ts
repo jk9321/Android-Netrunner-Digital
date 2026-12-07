@@ -3,6 +3,7 @@ import { isBioroid } from '../../core/engine/ice';
 import { cardRate } from '../valueModel';
 import { accessWorth, coreDamageWorth, coreSlotWorth, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
 import { tagCost, type RunOptions } from '../runs';
+import { turnsLeft } from '../cardProfiles';
 import { CardAI, TagUse } from './types';
 
 /**
@@ -122,8 +123,13 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     synergy: { gives: { runs: 1 } },
     runFacts: { bypass: [{ fits: { onMark: true }, cost: { trashed: true } }] },
     value: { rig: 1.5 },
-    // One ice bypassed on a run on the mark, about once
-    runner: state => MARK_TURNS * 2 * cardRate(state, 'runner', 'now'),
+    // One ice bypassed on a run on the mark, once: the outermost rezzed ice of a central at its printed rez cost (public; a
+    // named stand-in for what passing it costs, finite where the Runner has no breaker), over the three centrals (the
+    // mark is a random central unless identified)
+    runner: state => {
+      const central = (['hq', 'rd', 'archives'] as const).map(z => state.corp.servers[z]?.ice.filter(i => i.isRezzed).at(-1));
+      return central.reduce((n, ice) => n + (ice ? (cardDef(ice).cost ?? 0) : 0), 0) / central.length;
+    },
   },
   // No Free Lunch: trash for 3 credits, or to remove a tag
   '33020': {
@@ -177,8 +183,13 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33029': {
     synergy: { gives: { econ: 2 }, wants: { install: 1 } },
     value: { rig: 2 },
-    // Its counters are priced by countersWorth on the board and loadedWorth in the grip (R-143), so not here
-    runner: () => 0,
+    // The counters still to come, at the same quarter of the 9 credits, while the game lasts that many turns (turnsLeft).
+    // No read of the grip or stack: this formula is also read in the Corp's frames, where those cards are hidden. The
+    // counters already placed are priced by countersWorth, so the two add up to 9 at most
+    runner: (state, _code, card) => {
+      const need = Math.max(0, 4 - (card?.tokens?.power ?? 0));
+      return turnsLeft(state) >= need ? (need * 9) / 4 : 0;
+    },
     counters: { power: () => 9 / 4 }, // A quarter of the 9 credits
   },
   // Stoneship Chart Room: trash to draw 2, or to charge

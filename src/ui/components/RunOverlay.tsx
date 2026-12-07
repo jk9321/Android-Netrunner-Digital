@@ -5,6 +5,7 @@ import { CardView } from './CardView';
 import { cardDef } from '../../data/cards';
 import {
   GameAction,
+  breakerScript,
   encounteredIce,
   findCardAnywhere,
   getCardScript,
@@ -136,12 +137,14 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
     const iceTypes = iceSubtypes(ice, state);
     const runnerLegal = legalFor(seat, 'runner');
     for (const breaker of installedIcebreakers(state)) {
-      const hasAction = runnerLegal.some(
-        a =>
-          (a.type === 'BREAK_SUBROUTINE' || a.type === 'BOOST_BREAKER') &&
-          a.breakerInstanceId === breaker.instanceId,
+      const script = breakerScript(breaker);
+      const bTypes = breakerTypes(breaker);
+      const matchesType =
+        script?.breaks === 'any' || bTypes.length === 0 || bTypes.some(t => iceTypes.includes(t));
+      const hasBreak = runnerLegal.some(
+        a => a.type === 'BREAK_SUBROUTINE' && a.breakerInstanceId === breaker.instanceId,
       );
-      if (hasAction || breakerTypes(breaker).some(t => iceTypes.includes(t))) {
+      if (matchesType || hasBreak) {
         ids.add(`breaker-${breaker.instanceId}`);
       }
     }
@@ -346,12 +349,13 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
 
   const iceInspectable =
     currentIce && (currentIce.isRezzed || currentIce.faceUp || canPeekCorp || currentIce.runnerKnows);
-  // In docked encounter_ice, EncounterPanel already displays strength + numbered subroutines, so keep the top card compact
-  const compactDockedEncounter = docked && activeRun.phase === 'encounter_ice' && !!currentIce?.isRezzed && !!activeRun.encounter;
+  // In docked encounter_ice, EncounterPanel renders a single merged pinned header (ice + subroutines) above the scrollable breakers
+  const compactDockedEncounter =
+    docked && activeRun.phase === 'encounter_ice' && !!currentIce?.isRezzed && !!activeRun.encounter && !!encounteredIce(state);
 
   const iceSummaryText = currentIce ? (
     <div className="flex-1 min-w-0">
-      <div className={`flex items-center gap-2 ${compactDockedEncounter ? '' : 'mb-1'}`}>
+      <div className="flex items-center gap-2 mb-1">
         <ShieldAlert className="w-4 h-4 text-pink-400 shrink-0" />
         <span className="text-xs sm:text-sm font-bold text-slate-100 font-cyber truncate flex-1 min-w-0">
           {currentIce.isRezzed ? cardDef(currentIce).title : 'Unrezzed Ice Encounter'}
@@ -367,25 +371,23 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
           </button>
         )}
       </div>
-      {!compactDockedEncounter && (
-        <div className="text-xs text-slate-400 font-mono leading-relaxed">
-          {currentIce.isRezzed ? (
-            <>
-              <div className="text-cyan-300 font-bold">
-                <Keyword id="strength">Strength</Keyword>: {iceStrength(state, currentIce)} • {cardDef(currentIce).keywords}
-              </div>
-              <div
-                className="text-[12px] text-slate-300 mt-1 max-h-24 sm:max-h-28 overflow-y-auto"
-                dangerouslySetInnerHTML={{ __html: cardTextHtml(cardDef(currentIce).text ?? '') }}
-              />
-            </>
-          ) : activeRun.phase === 'movement' ? (
-            'Passed. Jack out now, or keep going inward.'
-          ) : (
-            'Ice is unrezzed. Corporation has a rez window before the Runner encounters subroutines.'
-          )}
-        </div>
-      )}
+      <div className="text-xs text-slate-400 font-mono leading-relaxed">
+        {currentIce.isRezzed ? (
+          <>
+            <div className="text-cyan-300 font-bold">
+              <Keyword id="strength">Strength</Keyword>: {iceStrength(state, currentIce)} • {cardDef(currentIce).keywords}
+            </div>
+            <div
+              className="text-[12px] text-slate-300 mt-1 max-h-24 sm:max-h-28 overflow-y-auto"
+              dangerouslySetInnerHTML={{ __html: cardTextHtml(cardDef(currentIce).text ?? '') }}
+            />
+          </>
+        ) : activeRun.phase === 'movement' ? (
+          'Passed. Jack out now, or keep going inward.'
+        ) : (
+          'Ice is unrezzed. Corporation has a rez window before the Runner encounters subroutines.'
+        )}
+      </div>
     </div>
   ) : (
     <div className="flex items-center gap-3 text-xs sm:text-sm font-mono text-emerald-400 bg-emerald-950/40 border border-emerald-800 p-3 rounded-[2px] flex-1">
@@ -493,30 +495,58 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
           </div>
         )}
 
-        <ScrollEdgeContainer
-          axis="y"
-          tone="runner"
-          itemSignatures={EMPTY_SCROLL_SIGNATURES}
-          highlightOffscreenIds={matchingBreakerIds}
-          className="flex-1"
-          scrollClassName="overflow-x-hidden overflow-y-auto overscroll-y-contain p-2.5 space-y-2"
-          testId="run-overlay-scroll"
-        >
-          {runTips}
-          {currentIce ? (
-            <div
-              className={`${compactDockedEncounter ? 'px-2.5 py-1.5' : 'p-2.5'} border ${
-                isCorpTheme ? 'bg-white/[0.03] rounded-[8px] border-sky-300/15' : 'bg-[#080d14] rounded-[2px] border-slate-800'
-              }`}
-            >
-              {iceSummaryText}
-            </div>
-          ) : (
-            iceSummaryText
-          )}
+        {compactDockedEncounter ? (
+          <>
+            <div className="px-2.5 pt-2 shrink-0 space-y-1.5 empty:hidden">{runTips}</div>
+            <EncounterPanel
+              state={state}
+              onAction={handleRunAction}
+              readOnly={!runnerControls}
+              compact
+              pinnedSubroutines
+              corpTheme={isCorpTheme}
+              onInspectIce={iceInspectable && onInspectCard && currentIce ? () => onInspectCard(currentIce) : undefined}
+              renderScrollBody={body => (
+                <ScrollEdgeContainer
+                  axis="y"
+                  tone="runner"
+                  itemSignatures={EMPTY_SCROLL_SIGNATURES}
+                  highlightOffscreenIds={matchingBreakerIds}
+                  className="flex-1"
+                  scrollClassName="overflow-x-hidden overflow-y-auto overscroll-y-contain px-2.5 py-2 space-y-2"
+                  testId="run-overlay-scroll"
+                >
+                  {body}
+                </ScrollEdgeContainer>
+              )}
+            />
+          </>
+        ) : (
+          <ScrollEdgeContainer
+            axis="y"
+            tone="runner"
+            itemSignatures={EMPTY_SCROLL_SIGNATURES}
+            highlightOffscreenIds={matchingBreakerIds}
+            className="flex-1"
+            scrollClassName="overflow-x-hidden overflow-y-auto overscroll-y-contain p-2.5 space-y-2"
+            testId="run-overlay-scroll"
+          >
+            {runTips}
+            {currentIce ? (
+              <div
+                className={`p-2.5 border ${
+                  isCorpTheme ? 'bg-white/[0.03] rounded-[8px] border-sky-300/15' : 'bg-[#080d14] rounded-[2px] border-slate-800'
+                }`}
+              >
+                {iceSummaryText}
+              </div>
+            ) : (
+              iceSummaryText
+            )}
 
-          <EncounterPanel state={state} onAction={handleRunAction} readOnly={!runnerControls} compact />
-        </ScrollEdgeContainer>
+            <EncounterPanel state={state} onAction={handleRunAction} readOnly={!runnerControls} compact corpTheme={isCorpTheme} />
+          </ScrollEdgeContainer>
+        )}
 
         <div
           className={`p-2 border-t flex flex-wrap items-center gap-1.5 shrink-0 ${
@@ -598,7 +628,7 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
         </div>
       </div>
 
-      <EncounterPanel state={state} onAction={handleRunAction} readOnly={!runnerControls} />
+      <EncounterPanel state={state} onAction={handleRunAction} readOnly={!runnerControls} corpTheme={isCorpTheme} />
     </FloatingPanel>
   );
 };
