@@ -75,6 +75,8 @@ export const breachAccessOf = (code: string): CardAI['breachAccess'] => CARDS[co
 export const advancePayloadOf = (code: string): boolean => !!CARDS[code]?.advancePayload;
 /** Points an operation adds as it goes to the Corp's score area as an agenda (CardAI asAgenda), 0 for any other card. */
 export const asAgendaPointsOf = (code: string): number => CARDS[code]?.asAgenda?.points ?? 0;
+/** Does scoring this agenda also take a facedown agenda from Archives (CardAI scoresArchivedAgenda: Regenesis)? */
+export const scoresArchivedAgendaOf = (code: string): boolean => !!CARDS[code]?.scoresArchivedAgenda;
 /** Ice with an effect of its own when it is rezzed (CardAI rezEffect; rezModel countedRez). */
 export const rezEffectOf = (code: string): boolean => !!CARDS[code]?.rezEffect;
 export const runnerFormula = (state: GameState, code: string, card?: CardInstance): number | undefined => CARDS[code]?.runner?.(state, code, card);

@@ -1,9 +1,8 @@
 import { GameState, cardDef } from '../../core';
 import { isBioroid } from '../../core/engine/ice';
 import { cardRate } from '../valueModel';
-import { accessWorth, coreDamageWorth, coreSlotWorth, damageWorth, PACE, perTurn } from '../effectValues';
+import { accessWorth, coreDamageWorth, coreSlotWorth, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
 import { tagCost, type RunOptions } from '../runs';
-import { sabotageWorth } from './parhelion';
 import { CardAI, TagUse } from './types';
 
 /**
@@ -224,7 +223,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Blood in the Water: its advancement requirement is the Runner's grip (the engine's advancementRequirement)
   '33039': { synergy: { wants: { damage: 1 } } },
   // Regenesis: a facedown agenda in Archives scored as it is scored, if no Corp card went to Archives this turn
-  '33040': { synergy: { wants: { discard: 1 }, when: ['onScore'] } },
+  '33040': { synergy: { wants: { discard: 1 }, when: ['onScore'] }, scoresArchivedAgenda: true },
   // Bladderwort: 1 credit as a turn begins, then 1 net damage at 4 credits or less
   '33041': {
     turnIncome: { credits: 1 }, // When your turn begins, gain 1 credit
@@ -267,7 +266,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     },
   },
   // Pravdivost Consulting: Political Solutions (an advancement counter on the Runner's first successful run each turn)
-  '33048': { synergy: { gives: { advance: 1 }, when: ['successfulRun'] } },
+  '33048': { synergy: { gives: { advance: 1 }, when: ['successfulRun'] }, placesAdvancement: { when: 'firstSuccessfulRun' } },
   // Artificial Cryptocrash: the Runner loses 7 as it is scored
   '33049': { synergy: { gives: { denial: 2 }, when: ['onScore'] } },
   // Chekist Scion: a tag, and one more for each advancement counter, when accessed installed (effectValues accessHit)
@@ -300,6 +299,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33054': {
     synergy: { gives: { ice: 1, tags: 1, advance: 0.5 } },
     chainUse: true, // "Pay 1?" opens the card to advance: judged after it (prompts.ts followChain)
+    placesAdvancement: { when: 'encounter', credits: 1 }, // "you may pay 1. If you do, place 1 advancement counter"
   },
   // Backroom Machinations: a tag removed for 1 agenda point (its card plan, cardPlans.ts)
   '33055': {

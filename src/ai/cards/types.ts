@@ -351,6 +351,13 @@ export interface CardAI {
   /** An operation added to the Corp's score area as an agenda worth `points` (rules 1.17.1; Myōshu, Backroom Machinations):
    * read by winNow.ts's count of what this turn can still score, its play conditions the search's. */
   asAgenda?: { points: number };
+  /** An agenda that, as it is scored, may add a facedown agenda from Archives to the score area while no Corp card went
+   * to Archives this turn (Regenesis): read by winNow.ts's count of what this turn can still score. */
+  scoresArchivedAgenda?: true;
+  /** An advancement counter the Corp may place on an installed card it can advance before the Runner accesses it
+   * (Pravdivost: the Runner's first successful run of the turn; Vasilisa: each encounter, for `credits`): read once per
+   * server by effectValues.ts placedBeforeAccess, so the Runner's access price (trapHit, trapCost) sees the counter. */
+  placesAdvancement?: { when: 'firstSuccessfulRun' } | { when: 'encounter'; credits: number };
   /** Clicks one use gives beyond the click it costs (Nanomanagement: gain 2, 1 to play it), read by winNow.ts's count of what this turn can still score. */
   clicksGiven?: number;
   /** The most advancement counters one use can place when the card's text counts something on the board (Flood the Market:
