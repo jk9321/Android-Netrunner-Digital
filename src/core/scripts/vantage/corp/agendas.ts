@@ -1,3 +1,4 @@
+import { signalReveal } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { shuffleRD } from '../../../engine/rdKnowledge';
@@ -142,6 +143,7 @@ const ltdFlow = prompts({
     if (data.zone === 'rd') shuffleRD(state);
     addLog(state, 'corp', `Corp revealed ${title(card)} (Let Them Dream).`);
     noteRevealed(state, 'corp', [card]);
+    signalReveal(state, 'corp', [card]);
     // Set aside while its place is chosen (rules 8.7.2, 4.8.4), not in HQ
     setAside(state, card, data.zone === 'hq' ? 'hq' : data.zone === 'rd' ? 'rd' : 'archives');
     ltdFlow.choice(ctx, 'where', choiceQuestion('corp', `Let Them Dream: add ${title(card)} to HQ or the bottom of R&D?`, [

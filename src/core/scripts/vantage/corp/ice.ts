@@ -11,7 +11,7 @@ import { corpInstallOptions, answerUnlessPays, installCorpChoice, unlessPaysQues
 import { ArrangeData, cards, cardsQuestion, choice, choiceQuestion, CardsQuestion, InstallData, prompts } from '../../steps';
 import { archivesCards, ids, isCentral, isSelf, keywords, runOnServerOf, serverOf, takeFromCorpZone, title, type } from './helpers';
 import { RunFlag, runFlagOf, setRunFlag } from '../../../engine/flags';
-import { pushRemovedFromGame } from '../../../engine/signals';
+import { pushRemovedFromGame, signalReveal } from '../../../engine/signals';
 
 const endTheRunSub: Subroutine = { label: 'End the run.', resolve: ({ state }) => endTheRun(state) };
 
@@ -492,6 +492,7 @@ const tocsinFound = (ctx: EffectContext, picked: string[], after: 'sentry' | 'do
     fromSetAside(state, found);
     state.corp.hq.push(found);
     revealInHand(state, 'corp', [found]);
+    signalReveal(state, 'corp', [found]);
     addLog(state, 'corp', `Corp revealed ${title(found)} and added it to HQ (Tocsin).`);
     noteRevealed(state, 'corp', [found]);
   }

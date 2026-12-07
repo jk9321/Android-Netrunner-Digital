@@ -42,10 +42,17 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   ],
   // Parhelion (rough new-set values, 2026-12-02), classed by the step 0.1 rule: a card in hand or lost by the run or play
   // now is 'now' (as Joy Ride, Cacophony, Daniela), a card drawn on a later turn 'later'
+  'cards/midnightSun.ts': [
+    ['now', 'Light the Fire!: a card the Corp loses at the run’s end'],
+    ['now', 'Pinhole Threading: a card the Corp loses at the run’s end'],
+    ['now', 'Backstitching: 2 cards while the mark lasts'],
+    ['now', 'Into the Depths: a card at the run’s end'],
+    ['later', 'Stoneship Chart Room: 2 cards on a later turn'],
+    ['now', 'Moon Pool: a card from Archives'],
+  ],
   'cards/parhelion.ts': [
     ['now', 'Katorga Breakout: a heap card to the grip at the run’s end'],
     ['now', 'Raindrops Cut Stone power counter: a card at the run’s end'],
-    ['now', 'Time Bomb: 3 cards the Corp loses'],
     ['now', 'Nga power counter: a card the Corp loses'],
     ['later', 'Zenit Chip JZ-2MJ: a card on a later run'],
     ['later', 'Asmund Pudlat: hosted cards to the grip on later turns'],
@@ -70,6 +77,7 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   'effectValues.ts': [
     ['now', 'damageWorth: a card lost to damage (#20)'],
     ['now', 'coreSlotWorth: a hand slot lost (#21)'],
+    ['now', 'sabotageWorth: cards the Corp loses to sabotage (Time Bomb, Chastushka)'],
     ['now', "corpEffect's ctx.card (#31; R-14p splits it)"],
   ],
   // L-02 item 35: #15 (addRigCard) and #16 (playedWorth's rig payout) are one call in the owner, still 'later'

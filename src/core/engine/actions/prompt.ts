@@ -16,7 +16,7 @@ import { resumeEncounter, resumeOnEncounter } from '../ice';
 import { ABILITY_ORDER_STEP, answerAbilityOrder, fireTrigger, resumeTriggers } from '../triggers';
 import { finishResourceTrash, RESOURCE_TRASH_STEP } from './basic';
 import { answerMemoryLimit, MEMORY_LIMIT_STEP } from '../checkpoint';
-import { emitSignal, withSource, shuffleRunnerStack } from '../signals';
+import { emitSignal, resolveFrom, withSource, shuffleRunnerStack } from '../signals';
 
 export function resolvePrompt(state: GameState, action: ResolvePromptAction): void {
   answerPrompt(state, action);
@@ -194,7 +194,7 @@ function runScriptAnswer(
   if (!card || !script?.onPromptAnswer) illegal('The effect waiting on this prompt is gone');
   // The card's controller resolves the effect even when the other side answers.
   const controller = cardDef(card).side_code;
-  withSource(card, () => script.onPromptAnswer!({ state, card, side: controller }, source, answer));
+  resolveFrom(state, card, () => script.onPromptAnswer!({ state, card, side: controller }, source, answer));
 }
 
 /** Shuffles the hand back into the deck and draws 5 new cards. */

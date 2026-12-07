@@ -6,7 +6,7 @@ import { TriggerEvent, TriggerHandlers, TriggerMatchers } from '../scripts/types
 import { findCardAnywhere } from './helpers';
 import { pushPrompt } from './prompts';
 import { abilitiesLost, hushedIce } from './lostAbilities';
-import { withSource } from './signals';
+import { resolveFrom, withSource } from './signals';
 
 /**
  * Cards whose abilities are active: identities, rezzed Corp cards in
@@ -261,7 +261,7 @@ function runHandlers(
       const mark = ordering ? fingerprint(state) : undefined;
       const snap = mark !== undefined && abilityOrderHook.audit ? structuredClone(state) : undefined;
       const logAt = state.log.length;
-      withSource(card, () => handler({ state, card, side: cardDef(card).side_code }, event));
+      resolveFrom(state, card, () => handler({ state, card, side: cardDef(card).side_code }, event));
       if (chosen) ordering = !abilityOrderHook.off;
       if (state.pendingPrompts.length === before) continue;
       // It asked: the rest wait. If another card's ability would ask too, the player picks which resolves first

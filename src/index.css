@@ -455,7 +455,8 @@
 .fx-breach-wave,
 .fx-pill-credit-up,
 .fx-badpub-ring,
-.fx-click-halo {
+.fx-click-halo,
+.fx-mu-pulse {
   position: relative;
 }
 .fx-score-cue::after,
@@ -463,7 +464,8 @@
 .fx-breach-wave::after,
 .fx-pill-credit-up::after,
 .fx-badpub-ring::after,
-.fx-click-halo::after {
+.fx-click-halo::after,
+.fx-mu-pulse::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -985,6 +987,101 @@
   animation: fx-mulligan-fly 380ms cubic-bezier(0.22, 0.9, 0.3, 1) both;
 }
 
+@keyframes fx-id-pulse {
+  0% { transform: scale(0.95); opacity: 0.95; }
+  100% { transform: scale(1.18); opacity: 0; }
+}
+.fx-id-pulse-corp {
+  border: 2px solid rgba(0, 232, 255, 0.92);
+  box-shadow: 0 0 18px rgba(0, 232, 255, 0.55);
+  animation: fx-id-pulse 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-id-pulse-runner {
+  border: 2px solid rgba(255, 61, 104, 0.92);
+  box-shadow: 0 0 18px rgba(255, 61, 104, 0.55);
+  animation: fx-id-pulse 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-counter-delta {
+  0% { transform: translateY(4px) scale(0.82); opacity: 0; }
+  20% { transform: translateY(-4px) scale(1.06); opacity: 1; }
+  74% { transform: translateY(-14px) scale(1); opacity: 1; }
+  100% { transform: translateY(-22px) scale(0.94); opacity: 0; }
+}
+.fx-counter-delta {
+  animation: fx-counter-delta 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-sub-gained {
+  0% { transform: translateX(-12px); opacity: 0; border-color: rgba(252, 238, 10, 0.85); background-color: rgba(252, 238, 10, 0.22); }
+  45% { transform: translateX(0); opacity: 1; border-color: rgba(252, 238, 10, 0.65); background-color: rgba(252, 238, 10, 0.14); }
+  100% { transform: translateX(0); opacity: 1; }
+}
+.fx-sub-gained {
+  animation: fx-sub-gained 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-sub-delta-badge {
+  animation: fx-hud-tag-inline 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.fx-mu-pulse::after {
+  --ring-sx: 1.16;
+  --ring-sy: 1.7;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.9), inset 0 0 10px rgba(34, 211, 238, 0.35);
+  animation: fx-ring-out 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-card-reveal {
+  0% { transform: translateY(10px) scale(0.76); opacity: 0; }
+  16% { transform: translateY(0) scale(1.04); opacity: 1; }
+  82% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-6px) scale(0.88); opacity: 0; }
+}
+.fx-card-reveal {
+  animation: fx-card-reveal 1460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fx-card-move {
+  0% { transform: translate(var(--fx), var(--fy)) scale(1); opacity: 0.98; }
+  48% { transform: translate(var(--mx), var(--my)) scale(1.06); opacity: 1; }
+  86% { transform: translate(var(--tx), var(--ty)) scale(1); opacity: 0.98; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(1); opacity: 0; }
+}
+.fx-card-move {
+  animation: fx-card-move 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fx-host-link-chip {
+  0% { transform: translate(-50%, -50%) scale(0.55); opacity: 0; }
+  26% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+  74% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(0.86); opacity: 0; }
+}
+.fx-host-link-chip {
+  animation: fx-host-link-chip 800ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fx-host-unlink-chip {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  30% { transform: translate(-50%, -56%) scale(1.08) rotate(-4deg); opacity: 1; }
+  100% { transform: translate(-50%, -80%) scale(0.82) rotate(6deg); opacity: 0; }
+}
+.fx-host-unlink-chip {
+  animation: fx-host-unlink-chip 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fx-host-detach-line {
+  0% { opacity: 0.92; }
+  40% { opacity: 0.7; }
+  100% { opacity: 0; }
+}
+.fx-host-detach-line {
+  animation: fx-host-detach-line 520ms ease-out forwards;
+}
+.fx-host-endpoint {
+  animation: fx-fade-out 760ms ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .run-target,
   .run-ice,
@@ -1040,6 +1137,18 @@
   .fx-click-halo,
   .fx-purge-sweep,
   .fx-mulligan-fly,
+  .fx-id-pulse-corp,
+  .fx-id-pulse-runner,
+  .fx-counter-delta,
+  .fx-sub-gained,
+  .fx-sub-delta-badge,
+  .fx-mu-pulse,
+  .fx-card-reveal,
+  .fx-card-move,
+  .fx-host-link-chip,
+  .fx-host-unlink-chip,
+  .fx-host-detach-line,
+  .fx-host-endpoint,
   .animate-pulse,
   .animate-ping,
   .run-target::after,
@@ -1050,6 +1159,7 @@
   .fx-pill-credit-up::after,
   .fx-badpub-ring::after,
   .fx-click-halo::after,
+  .fx-mu-pulse::after,
   .fx-trash-staged::before,
   .fx-trash-staged::after,
   .animate-spin {
@@ -1112,6 +1222,18 @@
 :root[data-animations='off'] .fx-click-halo,
 :root[data-animations='off'] .fx-purge-sweep,
 :root[data-animations='off'] .fx-mulligan-fly,
+:root[data-animations='off'] .fx-id-pulse-corp,
+:root[data-animations='off'] .fx-id-pulse-runner,
+:root[data-animations='off'] .fx-counter-delta,
+:root[data-animations='off'] .fx-sub-gained,
+:root[data-animations='off'] .fx-sub-delta-badge,
+:root[data-animations='off'] .fx-mu-pulse,
+:root[data-animations='off'] .fx-card-reveal,
+:root[data-animations='off'] .fx-card-move,
+:root[data-animations='off'] .fx-host-link-chip,
+:root[data-animations='off'] .fx-host-unlink-chip,
+:root[data-animations='off'] .fx-host-detach-line,
+:root[data-animations='off'] .fx-host-endpoint,
 :root[data-animations='off'] .animate-pulse,
 :root[data-animations='off'] .animate-ping,
 :root[data-animations='off'] .run-target::after,
@@ -1122,6 +1244,7 @@
 :root[data-animations='off'] .fx-pill-credit-up::after,
 :root[data-animations='off'] .fx-badpub-ring::after,
 :root[data-animations='off'] .fx-click-halo::after,
+:root[data-animations='off'] .fx-mu-pulse::after,
 :root[data-animations='off'] .fx-trash-staged::before,
 :root[data-animations='off'] .fx-trash-staged::after,
 :root[data-animations='off'] .animate-spin {

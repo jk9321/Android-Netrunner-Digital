@@ -332,7 +332,7 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   const run = state.activeRun;
   const locked = planning ? !!options.poolLocked : runFlagOf(run, RunFlag.poolLocked) > 0;
   const clicks = planning ? Math.max(0, state.runner.clicks - 1) : state.runner.clicks;
-  const first = gathering.firstState(state, start, clicks, state.corp.credits);
+  const first = gathering.firstState(state, start, clicks, state.corp.credits, [server]);
   // The fund (10.6.3a): bad publicity plus a run event's bonus as the run begins; on a run under way, what is left of it
   first.fund = planning ? state.corp.badPublicity + (options.bonusCredits ?? 0) : (run?.bonusCredits ?? 0) + (run?.badPublicityCredits ?? 0);
   const from = entry.kind === 'start' || entry.kind === 'begin' ? sv.ice.length - 1 : entry.pos;

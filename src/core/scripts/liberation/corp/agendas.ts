@@ -1,3 +1,4 @@
+import { signalReveal } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
@@ -333,6 +334,7 @@ const stokeFlow = prompts({
     ctx.card.runnerKnows = true;
     addLog(state, 'corp', 'Corp revealed Stoke the Embers as it was installed.', ctx.card.cardCode);
     noteRevealed(state, 'corp', [ctx.card]);
+    signalReveal(state, 'corp', [ctx.card]);
     gainFromCard(state, 'corp', 2, ctx.card);
     stokeFlow.askIf(ctx, 'place', placeAdvancementQuestion(ctx, 1, false), { n: 1 });
   }),

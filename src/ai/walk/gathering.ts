@@ -18,7 +18,7 @@ export interface Gathering {
   walkStart(state: GameState, runnerTurn: boolean, fresh?: boolean, picked?: string[]): WalkStart;
   walkIce(state: GameState, start: WalkStart, ice: CardInstance[]): WalkIce[];
   walkBoard(state: GameState, start: WalkStart, targets: WalkTarget[]): WalkBoard;
-  firstState(state: GameState, start: WalkStart, clicks: number, corp: number): WalkState;
+  firstState(state: GameState, start: WalkStart, clicks: number, corp: number, servers?: string[]): WalkState;
   fitMasks(board: GameState, serverId: string): number[] | undefined;
   serverTolls(state: GameState, server: string, thisRun: boolean): TollFacts[];
   subroutineChoice(state: GameState): boolean;

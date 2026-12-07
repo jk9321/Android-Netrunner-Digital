@@ -12,7 +12,7 @@ import { TurnFrom, counterCredits, hosted, nextTurn, runnerEarnings } from '../n
 import { FAIL, Traversal, chargeWork, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkWork } from '../walk/traversal';
 import { registerGathering } from '../walk/gathering';
 import { serverApproachTolls } from '../walk/tolls';
-import { runCreditKind } from '../walk/runCredits';
+import { isCentral, runCreditKind } from '../walk/runCredits';
 import { rigHostsOf } from '../walk/hosts';
 import type { BypassCard, Lender, LineStep, Reading, RigFacts, RunBegin, SearchIce, SearchTarget, WalkBoard, WalkIce, WalkPlan, WalkState, WalkTarget } from '../walk/traversal';
 // The walk's state and search types, its lender rule and searchTarget live in src/ai/walk/traversal.ts; re-exported for
@@ -335,7 +335,8 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       breakClicks: bioroid ? Array.from({ length: subs.length + 2 }, (_, y) => bioroidBreakClicks(up, y)) : [],
       anyBreaker: !iceScript(c)?.fracterOnly || !breakBlocker(state, c, null),
       rezFacts: facts?.rezDuringRun,
-      encounterFacts: facts?.encounter,
+      // Mestnichestvo's loss needs a hosted advancement counter to remove (TollFacts.whileAdvanced)
+      encounterFacts: facts?.encounter?.whileAdvanced && !(c.advancementCounters > 0) ? undefined : facts?.encounter,
       ...encounterChoiceOf(state, c, facts),
       noSpendFrom: facts?.resolvingNoSpend?.threatAtLeast,
       granters: hostedHere(r => !!getCardScript(r.cardCode)?.grantsIceSubtypes?.length),
@@ -634,14 +635,17 @@ function lenderViews(state: GameState, walked: Map<string, WalkIce>, derezzed: S
  * (availableCredits less the pool it counts, none with the pool locked, and the fund; Trick Shot's and Aircheck's
  * hosted credits too) and its stealth credits. Read by the turn's first state and the run under way alike.
  */
-function runCredits(state: GameState, start: WalkStart): { hosted: number; stealth: number } {
+function runCredits(state: GameState, start: WalkStart, servers?: string[]): { hosted: number; stealth: number } {
   const run = state.activeRun;
   if (run && !start.runnerTurn) {
     const stealth = stealthCredits(state);
     const pool = runFlagOf(run, RunFlag.poolLocked) > 0 ? 0 : state.runner.credits;
     return { hosted: availableCredits(state, 'runner') - pool - run.bonusCredits - (run.badPublicityCredits ?? 0) - stealth, stealth };
   }
-  const sum = (kind: 'hosted' | 'stealth') => start.rig.filter(c => runCreditKind(c) === kind).reduce((n, c) => n + counters(c, 'credit'), 0);
+  // Cezve's credits count where a run of the turn is on a central server (all of them, whichever run spends them: an
+  // over-count for a turn that runs a remote and a central, a declared approximation)
+  const central = !servers || servers.some(isCentral);
+  const sum = (kind: 'hosted' | 'stealth') => start.rig.filter(c => runCreditKind(c, central) === kind).reduce((n, c) => n + counters(c, 'credit'), 0);
   return { hosted: sum('hosted'), stealth: sum('stealth') };
 }
 
@@ -653,7 +657,7 @@ const runMayfly = (state: GameState, start: WalkStart): number[] =>
  * The walk's first state on the Runner's turn: `clicks` for the turn, the rest from the board at its start. From the rest
  * of a turn (a start not `fresh`), the turn's first basic draw is taken if it was (5.2.7c; WalkBoard.firstDraw).
  */
-export function firstState(state: GameState, start: WalkStart, clicks: number, corp: number): WalkState {
+export function firstState(state: GameState, start: WalkStart, clicks: number, corp: number, servers?: string[]): WalkState {
   return {
     clicks,
     tags: state.runner.tags,
@@ -663,7 +667,7 @@ export function firstState(state: GameState, start: WalkStart, clicks: number, c
     chose: [],
     corp,
     fund: 0,
-    ...runCredits(state, start),
+    ...runCredits(state, start, servers),
     virus: start.virus,
     power: start.power,
     gone: [],
@@ -693,7 +697,7 @@ interface TurnInput {
 
 /** The turn's input from the board (gathering: the only part of a question that reads `state`). */
 function turnInput(state: GameState, start: WalkStart, targets: WalkTarget[], corp: number, from: TurnFrom = nextTurn(state)): TurnInput {
-  return { board: walkBoard(state, start, targets), earn: runnerEarnings(state, from), maxClicks: from.clicks, first: firstState(state, start, from.clicks, corp) };
+  return { board: walkBoard(state, start, targets), earn: runnerEarnings(state, from), maxClicks: from.clicks, first: firstState(state, start, from.clicks, corp, targets.map(t => t.server)) };
 }
 
 /**

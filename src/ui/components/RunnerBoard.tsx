@@ -8,6 +8,7 @@ import { Pile } from './Pile';
 import { RigView } from './RigView';
 import { SectorRimTrace } from './SectorRimTrace';
 import { SideStrip } from './SideStrip';
+import { IdentityPulseRing } from './TableFxOverlay';
 import type { ZoneId } from './ZoneViewer';
 
 interface RunnerBoardProps {
@@ -63,8 +64,9 @@ export function RunnerBoard({
         mirrored={mirrored}
         aside={
           <>
-            <div data-testid="runner-identity" className="shrink-0">
+            <div data-testid="runner-identity" className="relative shrink-0">
               <CardView card={runner.identity} size="fit" notInstalled onInspect={onInspectCard} />
+              <IdentityPulseRing side="runner" />
             </div>
             <div className="flex items-start gap-1.5">
               <Pile

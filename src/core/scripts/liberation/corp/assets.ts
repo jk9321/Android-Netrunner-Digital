@@ -1,3 +1,4 @@
+import { signalReveal } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
@@ -81,6 +82,7 @@ const balancedFlow = prompts({
     gainFromCard(state, 'corp', 2, ctx.card);
     addLog(state, 'corp', `Corp revealed ${title(top)} from the top of R&D and gained 2 [credit] (Balanced Coverage).`, top.cardCode);
     noteRevealed(state, 'corp', [top]);
+    signalReveal(state, 'corp', [top]);
   }),
 });
 
