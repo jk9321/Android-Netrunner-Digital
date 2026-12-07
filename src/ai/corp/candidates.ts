@@ -7,7 +7,7 @@ import { ScoredAction } from '../agent';
 import { answerPrompt, simulate } from '../prompts';
 import { serverHold } from './hold';
 import { rezMoney } from './rezMoney';
-import { HeldLine } from './lines';
+import { HeldLine, isCorpMain } from './lines';
 import { Placement, PlacementReason, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf } from './placement';
 import { archivesWantsIce, rezAllowed } from './rez';
 import { iceAdvanceValue } from './cardRules';
@@ -134,6 +134,22 @@ function placedInstalls(state: GameState, card: CardInstance, installs: Install[
     else if (MOVERS.includes(placement.reason)) offer(from, placementOf(from, 'pick'));
   }
   return counted ? [counted] : [...seen.values()];
+}
+
+/**
+ * The servers the order offers an install of the ice `card` at (placedInstalls over its legal installs; 'new' for a new
+ * remote), read by the price of an ice not installed (corpPorts.iceServers, handValues.ts placedIce). A deck card is
+ * asked as if drawn into HQ; a board off the main phase (a prompt or run open, the Runner's turn) as the main phase the
+ * Corp next acts in, with a click. Empty when no install is offered (a counted line takes the click, or none is legal).
+ */
+export function offeredIceServers(state: GameState, card: CardInstance): string[] {
+  const corp = state.corp;
+  let view = corp.hq.some(c => c.instanceId === card.instanceId) ? state : { ...state, corp: { ...corp, hq: [...corp.hq, card], rd: corp.rd.filter(c => c.instanceId !== card.instanceId) } };
+  if (!isCorpMain(view) || view.corp.clicks <= 0) {
+    view = { ...view, activePlayer: 'corp', phase: 'corp_turn', activeRun: null, pendingPrompts: [], turnStep: null, priority: null, corp: { ...view.corp, clicks: Math.max(1, view.corp.clicks) } } as GameState;
+  }
+  const installs = getLegalActions(view, 'corp').filter((a): a is Install => isInstall(a) && a.cardInstanceId === card.instanceId);
+  return [...new Set(placedInstalls(view, card, installs, null).map(p => p.placement.server))];
 }
 
 /**

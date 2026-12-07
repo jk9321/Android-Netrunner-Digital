@@ -582,6 +582,7 @@ describe('AI code health (audit guards)', () => {
         'corp/cardRules.ts#iceAdvanceValue': CORP,
         'iceValues.ts#countRezBudget': CORP,
         'iceValues.ts#iceWorthOf': `${CORP}; its Runner view (iceValues.ts:65) listed`,
+        'iceValues.ts#placedIceWorth': `${CORP}: an ice not installed, priced installed (V3's placedIce, Corp view only)`,
         'iceValues.ts#protects': CORP,
         'iceValues.ts#protectsIn': CORP,
         'rezModel.ts#throughIce': "the Corp's rez model",
@@ -767,10 +768,11 @@ describe('AI code health (audit guards)', () => {
   });
 
   // prompts.ts's run term reads the hold owner's run stand (its walk key with it, not a third port) and the let-in loss,
-  // runLoss, and may not import corp/
-  it('keeps the Corp ports to exactly these four (corpPorts.ts)', async () => {
+  // runLoss, and may not import corp/. iceServers: where the order offers an ice's install, for the price of an ice not
+  // installed (handValues.ts placedIce)
+  it('keeps the Corp ports to exactly these five (corpPorts.ts)', async () => {
     const { corpPorts } = await import('../src/ai/corpPorts');
-    expect(Object.keys(corpPorts).sort()).toEqual(['holdingRezIds', 'keep', 'runLoss', 'runStands']);
+    expect(Object.keys(corpPorts).sort()).toEqual(['holdingRezIds', 'iceServers', 'keep', 'runLoss', 'runStands']);
     expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpAI.ts']);
   });
 

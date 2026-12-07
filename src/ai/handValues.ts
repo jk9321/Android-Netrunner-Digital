@@ -2,7 +2,7 @@ import { CardInstance, GameState, SideCode, advancementRequirement, cardDef } fr
 import { breakerScript, isIcebreaker } from '../core/engine/ice';
 import { CARD_PROFILES } from './cardProfiles';
 import { corpKeepValue, runnerCardValue } from './cardValues';
-import { breakerTypeWorth, iceWorth } from './iceValues';
+import { breakerTypeWorth, iceWorth, placedIceWorth } from './iceValues';
 import { agendaWorth, isOneUse, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
@@ -11,6 +11,7 @@ import { Anchor, actingSide, frameKeys, leafHandByCard, pricing, valueSet, withP
 import { corpDrawPool, corpKnowsRd } from './oracle';
 import { nextTurn, runnerEarnings } from './nextTurnMoney';
 import { boardsTop } from './boards';
+import { corpPorts } from './corpPorts';
 import { P } from './pricing';
 import { K } from './params';
 
@@ -56,8 +57,11 @@ export function playedWorth(state: GameState, card: CardInstance): number {
       return best - P(K.click);
     }
     case 'ice':
-      // Installed unrezzed, as the board values it (the same check of what the Corp can rez)
-      return iceWorth(state, { ...card, isRezzed: false }, 'corp') - P(K.click);
+      // The Corp's own price: installed unrezzed where it is worth most (placedIce), as the board values it there, less
+      // the click. The Runner, which knows neither the installed unrezzed ice nor what the Corp's money is kept for
+      // (RULE-HIDDEN-INFO), prices it as installed with no share of the money: the flat ice worth
+      if (actingSide() === 'runner') return iceWorth(state, { ...card, isRezzed: false }, 'corp') - P(K.click);
+      return placedIce(state, card).worth - P(K.click);
     case 'asset':
     case 'upgrade':
       return corpKeepValue(card.cardCode, state) - P(K.click);
@@ -85,6 +89,43 @@ export function playedWorth(state: GameState, card: CardInstance): number {
   return RATES.rigCardScale * runnerCardValue(card.cardCode, state, card, profile?.load) + (profile ? 0 : loadedWorth(state, card)) - cost - P(K.click);
 }
 
+/**
+ * An ice not installed (in HQ, or a deck card), priced as installed unrezzed where the Corp's order would install it
+ * (corpPorts.iceServers: the servers it offers, the best of them if several), by the ice's owner (iceValues.ts
+ * placedIceWorth): its share of the Corp's money for the rez once the install is paid (1 credit per ice already
+ * protecting the server, rule 8.5.11a) and what it would protect there, less the install. `install` is the credits that
+ * install costs, which the soon test adds to the rez (heldFromPlayed). With no install offered or payable, the ice as
+ * installed with no share of the money. Once per board and ice card (memo): copies of a card price alike.
+ */
+function placedIce(state: GameState, card: CardInstance): { worth: number; install: number } {
+  return memo(state, `placedIce:${card.cardCode}`, () => {
+    const corp = state.corp;
+    let best = { worth: iceWorth(state, { ...card, isRezzed: false }, 'corp'), install: 0 };
+    let placed = false;
+    for (const id of iceServers(state, card)) {
+      const server = id === 'new' ? null : corp.servers[id];
+      if (server === undefined) continue;
+      const install = server?.ice.length ?? 0;
+      if (install > corp.credits) continue;
+      const worth = placedIceWorth(state, card, server, install);
+      if (!placed || worth > best.worth) best = { worth, install };
+      placed = true;
+    }
+    return best;
+  });
+}
+
+/**
+ * Where the order would install the ice `card` (corpPorts.iceServers), asked once per decision on its root board (the
+ * anchor inDecision made) and read on every board the decision prices, as the deck's average card prices its cards
+ * (rootDeckAverage): the placement rules run hold counts and line searches, too slow to ask on every look-ahead board.
+ * A server the asking board no longer has is skipped. Outside a decision, the asking board's own.
+ */
+function iceServers(state: GameState, card: CardInstance): string[] {
+  const root = pricing().anchor?.root ?? state;
+  return memo(root, `iceServers:${card.cardCode}`, () => corpPorts.iceServers(root, card));
+}
+
 /** Counters a card puts on itself when installed (Red Team's 12 credits, Devadatta's 2 power counters...), at their worth. */
 function loadedWorth(state: GameState, card: CardInstance): number {
   const text = cardDef(card).stripped_text ?? '';
@@ -97,15 +138,20 @@ function loadedWorth(state: GameState, card: CardInstance): number {
 /** Worth of one card waiting in hand: the card-level input of a hand's owner, ownHandValue (registry, valuation table). */
 export function heldWorth(state: GameState, card: CardInstance, side: SideCode, freeInstall = false): number {
   // Installed later without spending a click (a program hosted on Madani): the click playedWorth charges is saved
-  return heldFromPlayed(card, playedWorth(state, card) + (freeInstall ? P(K.click) : 0), side === 'corp' ? state.corp.credits : state.runner.credits);
+  return heldFromPlayed(card, playedWorth(state, card) + (freeInstall ? P(K.click) : 0), side === 'corp' ? state.corp.credits : state.runner.credits, installCredits(state, card));
+}
+
+/** Credits an install of `card` costs before it is played: an ice's at the server placedIce puts it on, 0 for any other card. */
+function installCredits(state: GameState, card: CardInstance): number {
+  return cardDef(card).type_code === 'ice' && actingSide() !== 'runner' ? placedIce(state, card).install : 0;
 }
 
 /**
- * A card's worth held in hand, from its worth played: soon if `credits` pay for it, never under the floor. A held card
+ * A card's worth held in hand, from its worth played: soon if `credits` pay for it (an ice's rez and its `install`), never under the floor. A held card
  * is tested against the board's credits (heldWorth); a deck card against the money it would be played with (drawMoney).
  */
-function heldFromPlayed(card: CardInstance, played: number, credits: number): number {
-  const soon = (cardDef(card).cost ?? 0) <= credits ? P(K.soonNow) : P(K.soonLater);
+function heldFromPlayed(card: CardInstance, played: number, credits: number, install: number): number {
+  const soon = (cardDef(card).cost ?? 0) + install <= credits ? P(K.soonNow) : P(K.soonLater);
   return Math.max(P(K.handFloor), soon * played);
 }
 
@@ -235,7 +281,7 @@ function drawWorth(state: GameState, side: SideCode, when: DrawWhen): number {
   if (cached !== undefined && !drawAudit.on) return cached;
   // While the average is worked out, a card's worth that needs the average card (cardRate) gets the flat rate:
   // the deck's average card can't depend on itself (a value loop otherwise, valueModel.ts guardLoop)
-  const value = withPricing({ averaging: true }, () => (deck.length ? deck.reduce((n, c) => n + heldFromPlayed(c, playedWorth(state, c), money), 0) / deck.length : P(K.drawnCard)));
+  const value = withPricing({ averaging: true }, () => (deck.length ? deck.reduce((n, c) => n + heldFromPlayed(c, playedWorth(state, c), money, installCredits(state, c)), 0) / deck.length : P(K.drawnCard)));
   if (cached !== undefined) {
     // The audit (test-only): a value served from the map, worked out again on the asking board
     drawAudit.checked++;
@@ -287,9 +333,11 @@ function rootDeckAverage(state: GameState, side: SideCode, deck: CardInstance[],
     if (played === undefined) {
       played = priceAtRoot(root, c);
       values.set(c.instanceId, played);
+      // An ice's install credits, from the same root placement (installCredits)
+      values.set(`${c.instanceId}:install`, priceAtRoot(root, c, installCredits));
       deckAvgStats.priced++;
     }
-    sum += heldFromPlayed(c, played, money);
+    sum += heldFromPlayed(c, played, money, values.get(`${c.instanceId}:install`) ?? 0);
   }
   return sum / deck.length;
 }
@@ -300,8 +348,8 @@ function rootDeckAverage(state: GameState, side: SideCode, deck: CardInstance[],
  * keeps one price per card whatever card was being priced when the average was first asked for (a card pricing its
  * own effects otherwise met itself: a value loop, and its flat value kept all decision).
  */
-function priceAtRoot(root: GameState, card: CardInstance): number {
-  return pricingApart(() => withPricing({ averaging: true, pricingRootDeck: true }, () => playedWorth(root, card)));
+function priceAtRoot(root: GameState, card: CardInstance, price: (state: GameState, card: CardInstance) => number = playedWorth): number {
+  return pricingApart(() => withPricing({ averaging: true, pricingRootDeck: true }, () => price(root, card)));
 }
 
 /** The deck's average card for valueModel's cardRate; the flat rate while it is being worked out. */

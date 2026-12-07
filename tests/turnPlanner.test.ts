@@ -26,7 +26,9 @@ describe('the whole-turn planner (Jeff, 2026-10-28; plan.turnPlanner)', () => {
     let played: string[] = [];
     const choice = withDiagnostics(d => {
       d.onCandidates = (_side, _values, actions) => { played = actions.map(a => JSON.stringify(a)); };
-      return planTurn(s, 'corp', ranked, { rank: x => ai.rankMainActions(x), answer: x => ai.chooseAction(x) });
+      // In the Corp's decision, as the agent asks it (corp/core.ts): the look-ahead's boards read the decision's root
+      // (an ice's install servers are asked there once: handValues.ts iceServers)
+      return inDecision(s, 'corp', () => planTurn(s, 'corp', ranked, { rank: x => ai.rankMainActions(x), answer: x => ai.chooseAction(x) }));
     });
     const top = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN').slice(0, PLANNER.candidates).map(r => JSON.stringify(r.action));
     // The top few are always played; without an intake (passed by the Corp agent, corp/candidates.ts plannerIntake) nothing
@@ -34,7 +36,7 @@ describe('the whole-turn planner (Jeff, 2026-10-28; plan.turnPlanner)', () => {
     for (const t of top) expect(played).toContain(t);
     expect(played.length).toBeLessThanOrEqual(PLANNER.candidates);
     expect(played).toContain(JSON.stringify(choice));
-    expect(planTurn(s, 'corp', ranked.slice(0, 1), { rank: x => ai.rankMainActions(x), answer: x => ai.chooseAction(x) })).toBeNull();
+    expect(inDecision(s, 'corp', () => planTurn(s, 'corp', ranked.slice(0, 1), { rank: x => ai.rankMainActions(x), answer: x => ai.chooseAction(x) }))).toBeNull();
   });
 
   it('never learns a card it would draw in a playout', () => {

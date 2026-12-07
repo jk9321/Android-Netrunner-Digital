@@ -501,7 +501,9 @@ const RECORDED: Record<string, unknown> = {
   hardRun: {"answer": "{\"type\":\"CONTINUE_RUN\",\"player\":\"runner\"}", "live": 2, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
   hardShare: {"answer": "{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":0}", "live": 1, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
   hardOff: {"answer": "{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":1}", "live": 1, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 0, "start": 1, "played": 1}}},
-  hardCorp: {"answer": "{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"corp\",\"cardInstanceId\":\"inst-14\"}", "live": 54, "frozen": 0, "byRole": {"playout": {"instances": 2, "remember": 28, "rank": 10, "start": 10, "played": 10}}},
+  // F229 (an ice not installed priced where the order offers its install, with its share of the money): the Hard Corp's
+  // answer is the same; its playouts' Runners remember fewer boards (28 -> 22, live 54 -> 48)
+  hardCorp: {"answer":"{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"corp\",\"cardInstanceId\":\"inst-14\"}","live":48,"frozen":0,"byRole":{"playout":{"instances":2,"remember":22,"rank":10,"start":10,"played":10}}},
   // Untangle U1c commit 1 (arm C): the reply's later rankings and runs read the walk; the answer is the same, frozen 229 to 230, remember 123 to 124
   // Untangle U-M commit 2 (placement proposals kept) moved frozen 230 to 228; back to 230 with plan.corpDebts.placementRules on
   // R-C2 Part 2a (run rows on the board's scale): the reply Runners' run rows move, so the Normal Corp's answer on this board
@@ -522,7 +524,8 @@ const RECORDED: Record<string, unknown> = {
   // start and played 50 to 49, remember 131 to 123, frozen 226 to 217; the answer is the same
   // Under the shipped Corp table the deciding Corp's answer moves (a new remote for inst-27 to inst-13 on R&D): frozen
   // 217 to 234, remember 123 to 136, rank, start and played 49 to 50
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}","live":2,"frozen":234,"byRole":{"reply.plannerOff":{"instances":10,"remember":136,"rank":50,"start":50,"played":50}}},
+  // F229: the same answer; the reply Runners remember fewer boards (136 -> 103, frozen 234 -> 193)
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}","live":2,"frozen":193,"byRole":{"reply.plannerOff":{"instances":10,"remember":103,"rank":50,"start":50,"played":50}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
@@ -537,7 +540,9 @@ const RECORDED: Record<string, unknown> = {
   // Learned round 1 part 7 (triage V): the oracle's playout Runners read the shipped round 1 table: plannerOff rank and start
   // 100 to 105, played 49 to 50, remember 131 to 125, plannerOn remember 34 to 31, live 58 to 55, frozen 261 to 260; the answer is the same
   // Under the shipped Corp table: frozen 260 to 264, plannerOff remember 125 to 127; the answer is the same
-  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}","live":55,"frozen":264,"byRole":{"nested.plannerOff":{"instances":17,"remember":127,"rank":105,"start":105,"played":50},"nested.plannerOn":{"instances":3,"remember":31,"rank":15,"start":15,"played":15}}},
+  // F229: with an agenda in HQ and one click, Karunā is held (priced on R&D with its share of the 5 credits) and Spin
+  // Doctor goes to a new remote; the oracle is still asked (counts within one of the base's)
+  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-18\",\"asNewRemote\":true}","live":54,"frozen":261,"byRole":{"nested.plannerOff":{"instances":17,"remember":126,"rank":105,"start":105,"played":50},"nested.plannerOn":{"instances":3,"remember":30,"rank":15,"start":15,"played":15}}},
   // R-C1 W2: the rollout's Archives run reads the walk's worth (-Inf before, runScore's); every other score is the same
   // W2 bar 9 (the ruling of 2026-11-30 00:14Z): the empty Archives run buys nothing over its click and is not offered (-Inf again)
   // Learned round 1 part 7 (triage V): every score re-recorded under the Runner's shipped round 1 table (the install leads

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
 import { clickPrice, clickWorth, heldWorth, inDecision, ownHandValue, playedWorth } from '../src/ai/handValues';
 import { createCardInstance } from '../src/core/engine/gameState';
+import { cardDef } from '../src/core';
 
 import { installIceForTest, newGame } from './helpers';
 import { P } from '../src/ai/pricing';
@@ -51,8 +53,12 @@ describe('cards in hand by what they do (Jeff, 2026-10-28; plan.handByCard)', ()
     let s = newGame();
     s.corp.hq = s.corp.hq.slice(0, s.corp.handSizeLimit);
     const full = inDecision(s, 'corp', () => ownHandValue(s, 'corp'));
-    // Two more copies of the weakest card: only the first adds the filter
-    const worst = [...s.corp.hq].sort((a, b) => heldWorth(s, a, 'corp') - heldWorth(s, b, 'corp'))[0];
+    // Two more copies of an operation held at the floor (Public Trail, the Runner untagged), as weak as the weakest card
+    // the hand prices: only the first adds the filter. (Not the weakest card by heldWorth: the money operation moneyReach
+    // prices sits at the floor in the hand, below it. Nor an agenda or an ice: an agenda in HQ moves where the order
+    // installs ice, and with it the price of the hand's ice.)
+    const worst = s.corp.rd.find(c => cardDef(c).type_code === 'operation' && heldWorth(s, c, 'corp') === P(K.handFloor))!;
+    expect(heldWorth(s, worst, 'corp')).toBe(P(K.handFloor));
     s = structuredClone(s); // asked boards are frozen (F3 askedFreeze): edit a copy
     s.corp.hq.push({ ...worst, instanceId: 'w1' }, { ...worst, instanceId: 'w2' });
     const more = s;

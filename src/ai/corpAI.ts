@@ -11,7 +11,7 @@ import { runLoss } from './corp/pools';
 import { registerCorpPorts } from './corpPorts';
 import { plan } from './pricing';
 import { CorpMemory, corpDecide, countHonest, playoutLine } from './corp/core';
-import { asRanked, corpCandidates, plannerIntake, purgePass } from './corp/candidates';
+import { asRanked, corpCandidates, offeredIceServers, plannerIntake, purgePass } from './corp/candidates';
 
 /**
  * The Corp agent: a shell over the pipeline (corp/core.ts corpDecide), the
@@ -97,4 +97,6 @@ registerCorpPorts({
   // The run term in prompts.ts (the hold owner's run stand with its key; the let-in loss)
   runStands,
   runLoss,
+  // The price of an ice not installed (handValues.ts placedIce): where the order offers its install
+  iceServers: offeredIceServers,
 });
