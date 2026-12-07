@@ -41,14 +41,16 @@ describe('executeAction state copy', () => {
     }
   });
 
-  it('shares no object with the state before it, apart from log entries', () => {
+  it('shares no object with the state before it, apart from log and signal entries', () => {
     for (let i = 1; i < states.length; i++) {
       const before = new Set<object>();
-      const { log: oldLog, ...oldRest } = states[i - 1];
+      const { log: oldLog, signals: oldSignals, ...oldRest } = states[i - 1];
       walk(oldRest, 'prev', o => before.add(o));
-      const { log, ...rest } = states[i];
+      const { log, signals, ...rest } = states[i];
       walk(rest, 'next', (o, path) => expect(before.has(o), path).toBe(false));
       expect(log).not.toBe(oldLog);
+      if (oldSignals) expect(signals).not.toBe(oldSignals);
+      for (const sg of signals ?? []) expect(Object.isFrozen(sg)).toBe(true);
     }
   });
 });

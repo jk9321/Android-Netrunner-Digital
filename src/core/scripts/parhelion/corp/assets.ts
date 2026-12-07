@@ -10,6 +10,7 @@ import { CardScript, EffectContext } from '../../types';
 import { takeFromRD } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
 import { ids, isSelf, title, type, yesNo } from '../../liberation/corp/helpers';
+import { pushRemovedFromGame } from '../../../engine/signals';
 
 const isInstalled = (state: GameState, card: CardInstance) => Object.values(state.corp.servers).some(s => s.root.includes(card));
 
@@ -45,7 +46,7 @@ const nightmareFlow = prompts({
       addLog(state, 'runner', `Nightmare Archive was added to the Runner's score area as an agenda worth -1 point. Total: ${state.runner.score}`);
       return;
     }
-    state.removedFromGame.push(card);
+    pushRemovedFromGame(state, 'access', card);
     addLog(state, 'corp', 'Nightmare Archive was removed from the game.');
     dealDamage(state, 'core', 1);
   }),

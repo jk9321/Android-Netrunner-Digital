@@ -10,6 +10,7 @@ import { runnerHandZone } from './install';
 import { bumpTurnFlag, TurnFlag, whenSettled } from '../cardEffects';
 import { activeCards, fireTrigger } from '../triggers';
 import { effectResolved, effectResolving } from '../uncommitted';
+import { emitSignal, pushRemovedFromGame, withSource } from '../signals';
 
 /**
  * Basic action: spend a click and the play cost, move the card to the
@@ -87,6 +88,7 @@ export function playCardFrom(state: GameState, side: SideCode, card: CardInstanc
 
   const clicks = options.clicksSpent ? `${'[click]'.repeat(options.clicksSpent)} and ` : '';
   addLog(state, side, `${side === 'corp' ? 'Corp' : 'Runner'} spent ${clicks}${cost} [credit] to play ${def.title}.`, card.cardCode);
+  emitSignal(state, { type: 'play', side, cardId: card.instanceId, cardCode: card.cardCode, fromHand: options.fromHand });
   if (side === 'corp') {
     bumpTurnFlag(state, TurnFlag.operationsPlayed);
     if (/\bdouble\b/i.test(def.keywords ?? '')) bumpTurnFlag(state, TurnFlag.doublesPlayed);
@@ -96,7 +98,7 @@ export function playCardFrom(state: GameState, side: SideCode, card: CardInstanc
     fireTrigger(state, { type: 'event_played', card });
   }
   effectResolving(state);
-  script.onPlay!({ state, card, side, playedFromHand: options.fromHand });
+  withSource(card, () => script.onPlay!({ state, card, side, playedFromHand: options.fromHand }));
   effectResolved(state);
   // Nuvem SA: "whenever you finish resolving an operation", once its decisions are made
   if (side === 'corp') whenSettled(state, { type: 'operation_finished', cardId: card.instanceId });
@@ -104,7 +106,7 @@ export function playCardFrom(state: GameState, side: SideCode, card: CardInstanc
   if (options.removeAfter) {
     const pile = side === 'corp' ? state.corp.archives.faceUp : state.runner.heap;
     if (removeCard(pile, card)) {
-      state.removedFromGame.push(card);
+      pushRemovedFromGame(state, 'discard', card);
       addLog(state, side, `${def.title} was removed from the game.`);
     }
   }

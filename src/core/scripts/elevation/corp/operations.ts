@@ -1,6 +1,6 @@
+import { shuffleRunnerStack } from '../../../engine/signals';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
-import { shuffleInPlace } from '../../../rng';
 import { shuffleRD } from '../../../engine/rdKnowledge';
 import { addLog } from '../../../engine/log';
 import { drawCards, forgetInHand, removeCard, revealInHand } from '../../../engine/helpers';
@@ -167,7 +167,7 @@ const touchUpsFlow = prompts({
       forgetInHand(state, 'runner', [card]);
       state.runner.stack.push(card);
     }
-    shuffleInPlace(state.rng, state.runner.stack);
+    shuffleRunnerStack(state);
     addLog(state, 'runner', `The Runner shuffled ${a.ids.length} card(s) into their stack (Touch-ups).`);
   }),
 });

@@ -1,7 +1,7 @@
+import { shuffleRunnerStack } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
-import { shuffleInPlace } from '../../../rng';
 import { addLog } from '../../../engine/log';
 import { findInstalledCorpCard, removeCard } from '../../../engine/helpers';
 import { startRun, trashAccessedCard, cannotStealOrTrash } from '../../../engine/actions/run';
@@ -150,7 +150,7 @@ const readWriteShare: CardScript = {
         const hosted = card.hostedCards ?? [];
         state.runner.stack.push(...hosted);
         card.hostedCards = [];
-        shuffleInPlace(state.rng, state.runner.stack);
+        shuffleRunnerStack(state);
         addLog(state, 'runner', `Runner shuffled ${hosted.length} hosted card(s) into their stack (Read-Write Share).`);
       },
     },

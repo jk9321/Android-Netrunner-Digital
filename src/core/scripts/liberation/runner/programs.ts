@@ -1,7 +1,8 @@
+import { shuffleRunnerStack } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
-import { nextInt, shuffleInPlace } from '../../../rng';
+import { nextInt } from '../../../rng';
 import { addLog } from '../../../engine/log';
 import { findCardAnywhere, findInstalledCorpCard, illegal, removeCard } from '../../../engine/helpers';
 import { answerBoostDiscard, BOOST_DISCARD_STEP } from '../../../engine/actions/breaking';
@@ -556,7 +557,7 @@ const museFlow = prompts({
         muse.hostedCardIds.push(card.instanceId);
       }
     }
-    shuffleInPlace(state.rng, state.runner.stack);
+    shuffleRunnerStack(state);
   }),
   host: choice<RunnerHostData & { hostId: string }>((ctx, a, _d, source) => void installRunnerHostChoice(ctx.state, source, a.raw)),
 });
@@ -570,7 +571,7 @@ export const muse: CardScript = {
       if (options.length > 0) {
         museFlow.runnerInstall(ctx, 'install', { message: 'Muse: search your stack, heap or grip for 1 non-daemon program to install.', candidateIds: ids(options), min: 0, max: 1 }, { hostId });
       }
-      else shuffleInPlace(ctx.state.rng, ctx.state.runner.stack);
+      else shuffleRunnerStack(ctx.state);
     },
   },
   ...museFlow.script,

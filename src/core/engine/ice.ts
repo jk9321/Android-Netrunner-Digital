@@ -10,6 +10,7 @@ import { findCardAnywhere, iceAtPosition } from './helpers';
 import { bumpRunFlag, cannotBreakKey, clearRunFlag, EncounterFlag, encounterFlag, RunFlag, runFlagOf } from './flags';
 import { dealDamage } from './damage';
 import { activeIceScript, iceHushed } from './lostAbilities';
+import { emitSignal, withSource } from './signals';
 
 export function iceScript(ice: CardInstance): IceScript | undefined {
   return getCardScript(ice.cardCode)?.ice;
@@ -249,7 +250,7 @@ export function resumeOnEncounter(state: GameState): void {
   if (!encounter?.onEncounterPending || state.pendingPrompts.length > 0 || state.winner) return;
   encounter.onEncounterPending = false;
   const ice = encounteredIce(state);
-  if (ice) activeIceScript(state, ice)?.onEncounter?.({ state, card: ice, side: 'corp' });
+  if (ice) withSource(ice, () => activeIceScript(state, ice)?.onEncounter?.({ state, card: ice, side: 'corp' }));
 }
 
 /** Bypass the encountered ice: pass it with no subroutines or further "when encountered" abilities. */
@@ -289,11 +290,13 @@ export function resolveSubroutine(state: GameState, ice: CardInstance, sub: Subr
   bumpRunFlag(state, RunFlag.subroutineResolved);
   if (encounterFlag(state.activeRun?.encounter, EncounterFlag.subroutinesAsNetDamage) > 0) {
     addLog(state, 'corp', `${cardDef(ice).title} subroutine resolves as "Do 1 net damage." instead (Tsakhia "Bankhar" Gantulga).`);
-    dealDamage(state, 'net', 1);
+    emitSignal(state, { type: 'sub_fired', iceId: ice.instanceId, label: 'Do 1 net damage.' });
+    dealDamage(state, 'net', 1, true, { source: ice });
     return;
   }
   addLog(state, 'corp', source ? `${source} resolves ${cardDef(ice).title}'s subroutine: ${sub.label}` : `${cardDef(ice).title} subroutine fires: ${sub.label}`);
-  sub.resolve({ state, card: ice, side: 'corp' });
+  emitSignal(state, { type: 'sub_fired', iceId: ice.instanceId, label: sub.label });
+  withSource(ice, () => sub.resolve({ state, card: ice, side: 'corp' }));
 }
 
 function continueSubroutines(state: GameState): void {
@@ -334,7 +337,7 @@ export function passIce(state: GameState): void {
   if (encounter) endEncounter(state, ice);
   if (state.activeRun !== run || state.winner) return;
   // "When the Runner passes this ice" (Vertigo), then cards that care (Sipa)
-  if (ice.isRezzed) activeIceScript(state, ice)?.onPass?.({ state, card: ice, side: 'corp' }, encounter);
+  if (ice.isRezzed) withSource(ice, () => activeIceScript(state, ice)?.onPass?.({ state, card: ice, side: 'corp' }, encounter));
   if (state.activeRun !== run || state.winner) return;
   const outermost = server.ice[server.ice.length - 1]?.instanceId === ice.instanceId;
   fireTrigger(state, { type: 'ice_passed', ice, server: run.server, fullyBroken: !!encounter?.fullyBroken, outermost });
@@ -342,7 +345,7 @@ export function passIce(state: GameState): void {
 
 /** "Whenever an encounter with this ice ends" (Knowledge Seeker): when it is passed, or the run ends during it. */
 function endEncounter(state: GameState, ice: CardInstance): void {
-  activeIceScript(state, ice)?.onEncounterEnds?.({ state, card: ice, side: 'corp' });
+  withSource(ice, () => activeIceScript(state, ice)?.onEncounterEnds?.({ state, card: ice, side: 'corp' }));
 }
 
 /** The Movement Phase: the Runner chooses to jack out or go on (CONTINUE_RUN). */

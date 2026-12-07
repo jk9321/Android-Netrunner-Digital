@@ -1,7 +1,7 @@
+import { shuffleRunnerStack } from '../engine/signals';
 import { cardDef } from '../cards';
 import { addLog } from '../engine/log';
 import { drawCards, fromSetAside, madeSuccessfulRunThisTurn, revealInHand, setAside, setAsideZone } from '../engine/helpers';
-import { shuffleInPlace } from '../rng';
 import { CardScript, EffectContext } from './types';
 import { runBlocked, startRun } from '../engine/actions/run';
 import { runnerInstallCost } from '../engine/actions/install';
@@ -69,7 +69,7 @@ const wildcatStrike: CardScript = {
 // may install that program. If you do not, add it to your grip.
 /** Mutual Favor finding nothing, whether or not the Stack had an icebreaker (rules 8.7.2e); the Stack is still shuffled (8.7.3). */
 function foundNone({ state }: EffectContext): void {
-  shuffleInPlace(state.rng, state.runner.stack);
+  shuffleRunnerStack(state);
   addLog(state, 'runner', 'Runner searched their Stack and found no icebreaker.');
 }
 
@@ -85,7 +85,7 @@ const mutualFavorFlow = prompts({
     const card = state.runner.stack.find(c => c.instanceId === id)!;
     // The found card is set aside while the stack is shuffled and the install is decided (rules 8.7.2, 4.8.4, 8.7.3)
     state.runner.stack = state.runner.stack.filter(c => c.instanceId !== id);
-    shuffleInPlace(state.rng, state.runner.stack);
+    shuffleRunnerStack(state);
     setAside(state, card, 'stack');
     addLog(state, 'runner', `Runner revealed ${cardDef(card).title} and shuffled their Stack.`);
 

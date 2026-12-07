@@ -63,7 +63,7 @@ const handlers: ActionHandlers = {
 /**
  * A deep copy of plain game data (objects, arrays, primitives), about twice as fast as structuredClone, which was a
  * quarter of AI self-play time. Expects plain data only: no Maps, Sets, Dates or cycles, and shared sub-objects come out
- * as separate copies (the log, whose entries are shared, is copied separately).
+ * as separate copies (the log and the signals, whose entries are shared, are copied separately).
  */
 function copyPlain(v: unknown): unknown {
   if (typeof v !== 'object' || v === null) return v;
@@ -90,8 +90,9 @@ export function executeAction(prevState: GameState, action: GameAction): GameSta
   // its entries are never changed (addLog freezes them), so the new state gets
   // a new array holding the same entries instead of a deep copy of a log that
   // is most of the state late in a game.
-  const { log, ...rest } = prevState;
-  const state: GameState = { ...(copyPlain(rest) as typeof rest), log: log.slice() };
+  // The signals are shared the same way (frozen, never changed).
+  const { log, signals, ...rest } = prevState;
+  const state: GameState = { ...(copyPlain(rest) as typeof rest), log: log.slice(), ...(signals && { signals: signals.slice() }) };
   const raw = handlers[action.type] as ((state: GameState, action: GameAction) => void) | undefined;
   // The player's own split of the action's payment goes with the handler (manual payment, rules 1.10.3c)
   const handler = raw && ((st: GameState, a: GameAction) => withPaymentPlan(a, () => raw(st, a)));

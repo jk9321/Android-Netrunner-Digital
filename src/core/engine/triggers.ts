@@ -6,6 +6,7 @@ import { TriggerEvent, TriggerHandlers, TriggerMatchers } from '../scripts/types
 import { findCardAnywhere } from './helpers';
 import { pushPrompt } from './prompts';
 import { abilitiesLost, hushedIce } from './lostAbilities';
+import { withSource } from './signals';
 
 /**
  * Cards whose abilities are active: identities, rezzed Corp cards in
@@ -258,7 +259,7 @@ function runHandlers(
       const mark = ordering ? fingerprint(state) : undefined;
       const snap = mark !== undefined && abilityOrderHook.audit ? structuredClone(state) : undefined;
       const logAt = state.log.length;
-      handler({ state, card, side: cardDef(card).side_code }, event);
+      withSource(card, () => handler({ state, card, side: cardDef(card).side_code }, event));
       if (chosen) ordering = !abilityOrderHook.off;
       if (state.pendingPrompts.length === before) continue;
       // It asked: the rest wait. If another card's ability would ask too, the player picks which resolves first
@@ -358,7 +359,7 @@ function askOrder(state: GameState, first: CardInstance, others: CardInstance[],
   pushPrompt(state, {
     kind: 'effect_choice',
     side: cardDef(first).side_code,
-    message: 'These abilities triggered together: choose the one to resolve first (rules 9.2.8d).',
+    message: 'These abilities triggered together: choose the one to resolve first.',
     options: askers.map(c => ({ id: c.instanceId, label: cardDef(c).title })),
     source: { cardCode: first.cardCode, instanceId: first.instanceId, step: ABILITY_ORDER_STEP, data: { ids: askers.map(c => c.instanceId), withdraw, logAt, logged } },
   });
@@ -391,7 +392,7 @@ function runHeapHandlers(state: GameState, event: TriggerEvent): void {
     const handler = (getCardScript(card.cardCode)?.heapTriggers as TriggerHandlers | undefined)?.[event.type] as
       | ((ctx: { state: GameState; card: CardInstance; side: SideCode }, e: TriggerEvent) => void)
       | undefined;
-    if (handler && state.runner.heap.includes(card)) handler({ state, card, side: 'runner' }, event);
+    if (handler && state.runner.heap.includes(card)) withSource(card, () => handler({ state, card, side: 'runner' }, event));
   }
 }
 

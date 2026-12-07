@@ -59,6 +59,7 @@ export const TurnFlag = {
 export { RunFlag, runFlag, runFlagOf, bumpRunFlag, withoutRunFlag, EncounterFlag, encounterFlag } from './flags';
 import { bumpRunFlag, RunFlag, runFlagOf } from './flags';
 import { iceHushed } from './lostAbilities';
+import { emitSignal, pushRemovedFromGame } from './signals';
 
 // --- Events fired once settled ---------------------------------------------------------
 
@@ -174,6 +175,8 @@ export function purgeVirusCounters(state: GameState): number {
     removed += counters(card, 'virus');
     if (card.tokens.virus) card.tokens.virus = 0;
   }
+  // Signalled even when nothing was removed, so every purge animates (Flyswatter)
+  emitSignal(state, { type: 'purge', removed });
   // "When the Corp purges virus counters" (Heliamphora, Physarum Entangler)
   fireTrigger(state, { type: 'virus_purged' });
   return removed;
@@ -576,7 +579,7 @@ export function flipIdentity(state: GameState, side: SideCode): void {
 export function forfeitAgenda(state: GameState, card: CardInstance): void {
   if (!removeCard(state.corp.scoreArea, card)) return;
   state.corp.score -= agendaPoints(card);
-  state.removedFromGame.push(card);
+  pushRemovedFromGame(state, 'score', card);
   addLog(state, 'corp', `Corp forfeited ${cardDef(card).title}.`);
   fireTrigger(state, { type: 'agenda_forfeited', card }, [card]);
 }
@@ -695,7 +698,7 @@ export function removeFromGame(state: GameState, card: CardInstance): void {
   }
   card.tokens = {};
   card.advancementCounters = 0;
-  state.removedFromGame.push(card);
+  pushRemovedFromGame(state, 'installed', card);
 }
 
 /** Draws cards and logs it (for card effects). */

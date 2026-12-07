@@ -8,12 +8,13 @@ import { getCardScript } from '../scripts';
 import { bumpTurnFlag, TurnFlag } from './cardEffects';
 import { fireTrigger } from './triggers';
 import { interruptPrompt } from './prompts';
+import { currentSource, emitSignal, pushRemovedFromGame } from './signals';
 
 type DamageType = 'net' | 'meat' | 'core';
 
 /** The step and data of the question a damage-preventing card (AirbladeX) is asked as damage is dealt; its script answers it. */
 export const PREVENT_DAMAGE_STEP = 'prevent_damage';
-export type PreventDamageData = { damageType: DamageType; amount: number; byCorp: boolean; then: string };
+export type PreventDamageData = { damageType: DamageType; amount: number; byCorp: boolean; then: string; sourceId?: string; sourceCode?: string };
 
 /** What happens to the cards a damage trashed, once it resolves (Diviner). */
 type DamageFollowUp = (state: GameState, trashed: CardInstance[]) => void;
@@ -22,11 +23,16 @@ export function registerDamageFollowUp(id: string, fn: DamageFollowUp): void {
   FOLLOW_UPS[id] = fn;
 }
 
+/** The card a damage comes from, for the damage signal; null for none. */
+type DamageSource = Pick<CardInstance, 'instanceId' | 'cardCode'> | null;
+
 interface DamageOptions {
   /** A registered follow-up that needs the trashed cards (it runs even if the damage waits on a prevention prompt). */
   then?: string;
   /** The Runner already chose whether to prevent it. */
   preventionAsked?: boolean;
+  /** The card whose effect deals it, for the UI; by default the card whose script is resolving (signals.ts withSource). */
+  source?: DamageSource;
 }
 
 /**
@@ -40,6 +46,8 @@ interface DamageOptions {
  * resolves once they answer, and this returns no cards.
  */
 export function dealDamage(state: GameState, type: DamageType, amount: number, byCorp = true, options: DamageOptions = {}): CardInstance[] {
+  const src = options.source !== undefined ? options.source : currentSource();
+  const source: DamageSource = src ? { instanceId: src.instanceId, cardCode: src.cardCode } : null;
   if (amount > 0 && !options.preventionAsked && !state.winner) {
     for (const card of installedRunnerCards(state)) {
       const max = getCardScript(card.cardCode)?.canPreventDamage?.(state, card, type, amount) ?? 0;
@@ -50,12 +58,13 @@ export function dealDamage(state: GameState, type: DamageType, amount: number, b
         side: 'runner',
         message: `${cardDef(card).title}: prevent how much of ${amount} ${type} damage?`,
         options: choices.map(n => ({ id: String(n), label: n === 0 ? 'Prevent none' : `Prevent ${n}` })),
-        source: { cardCode: card.cardCode, instanceId: card.instanceId, step: PREVENT_DAMAGE_STEP, data: { damageType: type, amount, byCorp, then: options.then ?? '' } satisfies PreventDamageData },
+        source: { cardCode: card.cardCode, instanceId: card.instanceId, step: PREVENT_DAMAGE_STEP, data: { damageType: type, amount, byCorp, then: options.then ?? '', ...(source && { sourceId: source.instanceId, sourceCode: source.cardCode }) } satisfies PreventDamageData },
       });
       return [];
     }
   }
   const trashed: CardInstance[] = [];
+  if (amount > 0) emitSignal(state, { type: 'damage', damageType: type, amount, byCorp, ...(source && { sourceId: source.instanceId, sourceCode: source.cardCode }) });
   if (type === 'core') state.runner.coreDamage += amount;
   for (let i = 0; i < amount; i++) {
     if (state.runner.grip.length === 0) {
@@ -134,7 +143,7 @@ export function uninstallRunnerCard(state: GameState, card: CardInstance, to: 'h
   if (to === 'heap') state.runner.heap.push(card);
   else if (to === 'grip') state.runner.grip.push(card);
   else if (to === 'stackTop') state.runner.stack.unshift(card);
-  else if (to === 'removed') state.removedFromGame.push(card);
+  else if (to === 'removed') pushRemovedFromGame(state, 'installed', card);
   else state.runner.stack.push(card);
   // Cards hosted faceup on it (Bling, Madani, Detente) go to their owners' discard piles
   for (const hosted of card.hostedCards ?? []) {
