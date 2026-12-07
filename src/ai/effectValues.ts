@@ -311,7 +311,10 @@ export function accessHit(state: GameState, code: string, advancements: number, 
   const untagged = /if they are tagged, do/i.test(clause) && state.runner.tags === 0;
   // Mavirus: "If this upgrade is rezzed, do 1 net damage"
   const unrezzed = /if this (?:upgrade|asset) is rezzed, do/i.test(clause) && zone !== 'rezzed';
-  const damage = m && !untagged && !unrezzed ? Number(m[1]) + (/plus 1 net damage for each hosted advancement counter/i.test(clause) ? advancements : 0) : 0;
+  // Cerebral Overwriter: "do X core damage. X is equal to the number of hosted advancement counters" (counted as damage:
+  // the card it takes and the flatline, rule 10.4.4; its hand-size loss is not read here)
+  const x = /do x core damage/i.test(clause) && /x is equal to the number of hosted advancement counters/i.test(text) ? advancements : 0;
+  const damage = (m && !untagged && !unrezzed ? Number(m[1]) + (/plus 1 net damage for each hosted advancement counter/i.test(clause) ? advancements : 0) : 0) + x;
   // Chekist Scion: "give them 1 tag plus 1 tag for each hosted advancement counter"
   const tags = Number(clause.match(/give (?:the runner|them) (\d+) tags?/i)?.[1] ?? 0) + (/plus 1 tag for each hosted advancement counter/i.test(clause) ? advancements : 0);
   const credits = Number(clause.match(/(?:they|the runner) loses? (\d+) credits?/i)?.[1] ?? 0);

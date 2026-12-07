@@ -1,7 +1,7 @@
 import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript, locateCorpCard } from '../core';
 import { runDestination } from '../core/engine/priority';
 import type { PromptChoice } from '../core/types/prompts';
-import { boostCostOf, breakableTogether, breakBlocker, breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, isIcebreaker, encounteredIce } from '../core/engine/ice';
+import { boostCostOf, breakableTogether, breakBlocker, breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, isIcebreaker, encounteredIce, onlyIcebreakersBlocker } from '../core/engine/ice';
 import { activeIceScript, iceHushed } from '../core/engine/lostAbilities';
 import { BIOROID_PAID_LOCKED, encounterFlag, EncounterFlag } from '../core/engine/flags';
 import { availableCredits, counters, currentMark, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
@@ -1262,8 +1262,12 @@ export const iceFacts = (state: GameState, ice: CardInstance): HoldFacts | undef
  * not usable for the rest of a turn Hákarl 1.0 locked bioroid paid abilities (the engine's BIOROID_PAID_LOCKED turn flag).
  */
 export const clickBreaks = (state: GameState, ice: CardInstance): boolean => isBioroid(ice) && !iceHushed(state, ice) && !state.turnFlags[BIOROID_PAID_LOCKED] && !ownBreakBlocked(state, ice);
-/** Why the ice's own break ability (the bioroid click break, runnerBreakCost) can't be used now (F2P: only while untagged), as the engine asks it. */
-const ownBreakBlocked = (state: GameState, ice: CardInstance): boolean => !!activeIceScript(state, ice)?.ownBreakBlocked?.(state, ice);
+/**
+ * The ice's own break ability (the bioroid click break, runnerBreakCost) can't be used now, as the engine's bioroidBreak
+ * asks it: the ice's own limit (F2P: only while untagged), or an active card that lets only icebreakers break (NEXT
+ * Activation Command, a lockdown, so asked only while one is active: the ice's ability is not an icebreaker's).
+ */
+const ownBreakBlocked = (state: GameState, ice: CardInstance): boolean => !!activeIceScript(state, ice)?.ownBreakBlocked?.(state, ice) || (!!state.corp.lockdown && !!onlyIcebreakersBlocker(state));
 /** Credits the Runner pays a subroutine through the ice's own break ability (F2P), or undefined: none, or blocked now. */
 export const selfBreakCredits = (state: GameState, ice: CardInstance): number | undefined =>
   iceScript(ice)?.runnerBreakCost === undefined || ownBreakBlocked(state, ice) ? undefined : activeIceScript(state, ice)?.runnerBreakCost;
