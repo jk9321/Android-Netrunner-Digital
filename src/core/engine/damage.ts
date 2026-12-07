@@ -14,7 +14,7 @@ type DamageType = 'net' | 'meat' | 'core';
 
 /** The step and data of the question a damage-preventing card (AirbladeX) is asked as damage is dealt; its script answers it. */
 export const PREVENT_DAMAGE_STEP = 'prevent_damage';
-export type PreventDamageData = { damageType: DamageType; amount: number; byCorp: boolean; then: string; sourceId?: string; sourceCode?: string };
+export type PreventDamageData = { damageType: DamageType; amount: number; byCorp: boolean; then: string; sourceId?: string; sourceCode?: string; asked?: string[] };
 
 /** What happens to the cards a damage trashed, once it resolves (Diviner). */
 type DamageFollowUp = (state: GameState, trashed: CardInstance[]) => void;
@@ -29,8 +29,10 @@ type DamageSource = Pick<CardInstance, 'instanceId' | 'cardCode'> | null;
 interface DamageOptions {
   /** A registered follow-up that needs the trashed cards (it runs even if the damage waits on a prevention prompt). */
   then?: string;
-  /** The Runner already chose whether to prevent it. */
+  /** No card is asked whether to prevent it (already asked, or it can't be prevented). */
   preventionAsked?: boolean;
+  /** Cards already asked whether to prevent this damage (each preventer is asked once, in turn). */
+  asked?: string[];
   /** The card whose effect deals it, for the UI; by default the card whose script is resolving (signals.ts withSource). */
   source?: DamageSource;
 }
@@ -52,14 +54,14 @@ export function dealDamage(state: GameState, type: DamageType, amount: number, b
     // The Runner's installed cards, and the Corp's active cards for damage the Corp would do (Prāna Condenser)
     for (const card of [...installedRunnerCards(state), ...(byCorp ? activeCards(state, 'corp') : [])]) {
       const max = getCardScript(card.cardCode)?.canPreventDamage?.(state, card, type, amount) ?? 0;
-      if (max <= 0) continue;
+      if (max <= 0 || options.asked?.includes(card.instanceId)) continue;
       const choices = Array.from({ length: max + 1 }, (_, i) => max - i);
       interruptPrompt(state, {
         kind: 'effect_choice',
         side: cardDef(card).side_code === 'corp' ? 'corp' : 'runner',
         message: `${cardDef(card).title}: prevent how much of ${amount} ${type} damage?`,
         options: choices.map(n => ({ id: String(n), label: n === 0 ? 'Prevent none' : `Prevent ${n}` })),
-        source: { cardCode: card.cardCode, instanceId: card.instanceId, step: PREVENT_DAMAGE_STEP, data: { damageType: type, amount, byCorp, then: options.then ?? '', ...(source && { sourceId: source.instanceId, sourceCode: source.cardCode }) } satisfies PreventDamageData },
+        source: { cardCode: card.cardCode, instanceId: card.instanceId, step: PREVENT_DAMAGE_STEP, data: { damageType: type, amount, byCorp, then: options.then ?? '', asked: [...(options.asked ?? []), card.instanceId], ...(source && { sourceId: source.instanceId, sourceCode: source.cardCode }) } satisfies PreventDamageData },
       });
       return [];
     }
@@ -85,6 +87,13 @@ export function dealDamage(state: GameState, type: DamageType, amount: number, b
   if (amount > 0 && !state.winner) fireTrigger(state, { type: 'damage_dealt', damage: type, amount, byCorp });
   if (options.then) FOLLOW_UPS[options.then]?.(state, trashed);
   return trashed;
+}
+
+/** Deals the rest of a damage after a preventer answered (PREVENT_DAMAGE_STEP); the other preventers are still asked. */
+export function resumeDamage(state: GameState, d: PreventDamageData, prevented: number): void {
+  // A prompt saved before `asked` existed: no further card is asked, as then
+  const asked = d.asked ? { asked: d.asked } : { preventionAsked: true };
+  dealDamage(state, d.damageType, d.amount - prevented, d.byCorp, { ...asked, then: d.then || undefined, source: d.sourceId && d.sourceCode ? { instanceId: d.sourceId, cardCode: d.sourceCode } : null });
 }
 
 export const dealNetDamage = (state: GameState, amount: number) => dealDamage(state, 'net', amount);

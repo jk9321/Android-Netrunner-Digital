@@ -99,6 +99,15 @@ describe('Uprising: Corp agendas', () => {
     expect(s.corp.score).toBe(before + 2);
   });
 
+  it('26096 Megaprix Qualifier: its extra point can win the game (rules 1.17.2)', () => {
+    let s = newGame();
+    s.corp.scoreArea.push(createCardInstance(s, U.megaprix));
+    s.corp.score = 5; // Megaprix prints 1 point: 5 + 1 + 1
+    s = scoreForTest(s, U.megaprix);
+    expect(s.corp.score).toBe(7);
+    expect(s.winner).toBe('corp');
+  });
+
   it('26097 Project Vacheron: stolen with 4 agenda counters, worth 0 until the Runner removes them, 1 per turn', () => {
     let s = newGame();
     emptyHQ(s);
@@ -114,6 +123,36 @@ describe('Uprising: Corp agendas', () => {
     }
     expect(counters(card(s, id), 'agenda')).toBe(0);
     expect(s.runner.score).toBe(3);
+  });
+
+  it('26097 Project Vacheron: the points it gains as its last counter comes off can win the game (rules 10.3.1c)', () => {
+    let s = newGame();
+    const v = createCardInstance(s, U.vacheron);
+    v.tokens = { agenda: 1 };
+    v.asAgendaPoints = 0;
+    s.runner.scoreArea.push(v);
+    s.runner.score = 4; // + Vacheron's 3 printed = 7
+    s = toCorpTurn(s);
+    s = keepGoing(passTurn(s));
+    if (s.turnStep?.kind === 'runner_turn_start') s = keepGoing(executeAction(s, { type: 'START_TURN', player: 'runner' }));
+    expect(s.runner.score).toBe(7);
+    expect(s.winner).toBe('runner');
+  });
+
+  it('26097 Project Vacheron sent back to HQ (Divested Trust) loses its counters: a new object (rules 1.12.1)', () => {
+    let s = newGame();
+    emptyHQ(s);
+    const trust = createCardInstance(s, '26055');
+    s.corp.scoreArea.push(trust);
+    s.corp.score = 1;
+    const id = installCorpForTest(s, U.vacheron, 'remote-1');
+    s = cont(run(s, 'remote-1'));
+    s = choose(s, 'yes');
+    const v = card(s, id);
+    expect(s.corp.hq).toContain(v);
+    expect(v.tokens).toEqual({});
+    expect(v.asAgendaPoints).toBeUndefined();
+    expect(s.runner.score).toBe(0);
   });
 
   it('26106 Flower Sermon: hosted agenda counter reveals the top of R&D, draws 2 and puts 1 HQ card on top', () => {
@@ -244,6 +283,22 @@ describe('Uprising: Corp assets', () => {
     expect(s.runner.grip.length).toBe(grip - 1);
     s = useAbility(s, 'corp', id);
     expect(s.runner.grip.length).toBe(grip - 2);
+  });
+
+  it('26107 Prāna Condenser is still asked after the Runner\'s AirbladeX answers (each preventer in turn)', () => {
+    let s = newGame();
+    installCorpForTest(s, U.prana, 'remote-1', true);
+    const air = rig(s, '34022', 'hardware'); // AirbladeX
+    card(s, air).tokens.power = 3;
+    startRunnerTurn(s);
+    s = run(s, 'hq');
+    dealDamage(s, 'net', 2);
+    expect(source(s)).toMatchObject({ cardCode: '34022', step: 'prevent_damage' });
+    s = choose(s, '0');
+    expect(source(s)).toMatchObject({ cardCode: U.prana, step: 'prevent_damage' });
+    const grip = s.runner.grip.length;
+    s = choose(s, '1');
+    expect(s.runner.grip.length).toBe(grip - 1);
   });
 
   it('26122 Wall to Wall resolves up to 3 options as the Corp turn begins (1 with another rezzed asset)', () => {
