@@ -210,6 +210,8 @@ function oldBreakerStrength(state: GameState, breaker: CardInstance): number {
 /** Labels of cards that came after the replaced code (Parhelion): their rows are new, the old regexes never priced them. */
 const NEWER_LABELS = new Set([
   'The Runner loses 1 [credit] for each rezzed piece of harmonic ice.',
+  'Gain 1 [credit] for each rezzed piece of harmonic ice.', // Midnight Sun: Wave
+  'Trash this ice.', // Midnight Sun: Envelopment
   'End the run unless the Runner spends [click].',
   'You may draw 1 or 2 cards.',
   'You may draw 2 cards.',

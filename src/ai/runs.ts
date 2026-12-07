@@ -3,10 +3,10 @@ import { runDestination } from '../core/engine/priority';
 import type { PromptChoice } from '../core/types/prompts';
 import { boostCostOf, breakableTogether, breakBlocker, breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, encounteredIce } from '../core/engine/ice';
 import { activeIceScript, iceHushed } from '../core/engine/lostAbilities';
-import { encounterFlag, EncounterFlag } from '../core/engine/flags';
-import { availableCredits, counters, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
+import { BIOROID_PAID_LOCKED, encounterFlag, EncounterFlag } from '../core/engine/flags';
+import { availableCredits, counters, currentMark, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
 import { STEAL_COST_STEP, cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
-import { certainInArchives, hiddenFromRunner, iceAtPosition, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
+import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, iceAtPosition, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes } from './hiddenPool';
@@ -21,7 +21,7 @@ import { counterWorth, countersWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
 import type { AccessToll, BoardWhen, FirstIceBypass, HoldFacts, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
 import { serverApproachTolls } from './walk/tolls';
-import { isStealthCard } from './walk/runCredits';
+import { isCentral, isStealthCard } from './walk/runCredits';
 import { K } from './params';
 
 /**
@@ -68,6 +68,11 @@ function fitsIce(state: GameState, ice: CardInstance, fits: IceFits | undefined,
   if (fits.allSubsEndTheRun) {
     const subs = plannedSubroutines(state, ice);
     if (!(subs.length > 0 && subs.every(sub => onlyEndsTheRun(sub.label)))) return false;
+  }
+  if (fits.onMark) {
+    // The mark is a turn flag (10.11.1); a turn with none yet identifies a random central (10.11.2): not counted on
+    const mark = currentMark(state);
+    if (!mark || findInstalledCorpCard(state, ice.instanceId)?.server.id !== mark) return false;
   }
   return true;
 }
@@ -261,9 +266,18 @@ const SUB_ROWS: Record<string, SubRow> = {
   tagUnlessPay4: { for: ['Give the Runner 1 tag unless they pay 4 credits.'], fits: f => tagUnless(f, 4), price: state => tagCost(state), blocks: never }, // Funhouse: the tag, the payment not read (kept: tracker R-131)
   trashCard: { for: ['Trash 1 installed Runner card.'], fits: f => plain(f, 'trashInstalled') && first(f, 'trashInstalled').what === 'card', price: state => trashedCardCost(state), blocks: never },
   // kept: "Gain 1 credit." 0.3 and Flywheel's "Gain 1 [credit]. You may draw 1 card." 0.8 (a credit and maybe a card) differ by wording alone (tracker R-135)
-  gain1: { for: ['Gain 1 credit.'], fits: f => plain(f, 'corpGainsCredits') && nOf(f, 'corpGainsCredits') === 1, price: () => P(K.subGain1), blocks: never },
+  gain1: { for: ['Gain 1 credit.'], fits: f => plain(f, 'corpGainsCredits') && nOf(f, 'corpGainsCredits') === 1 && !first(f, 'corpGainsCredits').per, price: () => P(K.subGain1), blocks: never },
   gain1Draw: { for: ['Gain 1 [credit]. You may draw 1 card.'], fits: f => plain(f, 'corpGainsCredits', 'corpSide') && nOf(f, 'corpGainsCredits') === 1 && DRAWS.has(first(f, 'corpSide').text), price: () => P(K.subGain1Draw), blocks: never },
-  gainN: { for: ['Gain 2 [credit].'], fits: f => plain(f, 'corpGainsCredits') && numeric(nOf(f, 'corpGainsCredits')) && nOf(f, 'corpGainsCredits') !== 1, price: (_state, sel) => P(K.subGainN) * (nOf(sel.facts, 'corpGainsCredits') as number), blocks: never }, // Valentão: Corp credits
+  gainN: { for: ['Gain 2 [credit].'], fits: f => plain(f, 'corpGainsCredits') && numeric(nOf(f, 'corpGainsCredits')) && nOf(f, 'corpGainsCredits') !== 1 && !first(f, 'corpGainsCredits').per, price: (_state, sel) => P(K.subGainN) * (nOf(sel.facts, 'corpGainsCredits') as number), blocks: never }, // Valentão: Corp credits
+  // Wave: n for each rezzed harmonic ice, its host at least (it is rezzed when the subroutine resolves), at gainN's rate
+  gainPerHarmonic: {
+    for: ['Gain 1 [credit] for each rezzed piece of harmonic ice.'],
+    fits: f => plain(f, 'corpGainsCredits') && first(f, 'corpGainsCredits').per === 'rezzedHarmonic',
+    price: (state, sel) => P(K.subGainN) * (nOf(sel.facts, 'corpGainsCredits') as number) * Math.max(1, rezzedOfSubtype(state, 'harmonic')),
+    blocks: never,
+  },
+  // Envelopment: the ice trashes itself; the Runner loses nothing
+  trashSelf: { for: ['Trash this ice.'], fits: f => plain(f, 'trashThisIce'), price: () => 0, blocks: never },
   // Sorocaban Blade, Hammer, Lycian: a rig card lost, when there is one of that type
   trashType: {
     for: ['Trash 1 installed program.', 'Trash 1 installed program', 'Trash 1 installed resource.', 'Trash 1 installed piece of hardware.', 'Trash 1 installed resource or piece of hardware.', 'Trash 1 installed program that is not a decoder, fracter, or killer.', 'If this ice is a sentry, trash 1 installed program.'],
@@ -362,7 +376,8 @@ export type SubEffect =
   /** n: a number, or 'runnerTags' (Vicsek's X). */
   | { kind: 'tags'; n: number | 'runnerTags' }
   | { kind: 'damage'; type: 'net' | 'meat' | 'core'; n: number | 'runnerTags' }
-  | { kind: 'corpGainsCredits'; n: number | 'perRunnerTag' }
+  /** per: n for each rezzed ice of that subtype (Wave; the walk gains n, its host only, as Pulse's loss). */
+  | { kind: 'corpGainsCredits'; n: number | 'perRunnerTag'; per?: 'rezzedHarmonic' }
   | { kind: 'trashInstalled'; what: 'card' | 'program' | 'resource' | 'hardware' | 'resourceOrHardware' | 'nonBreakerProgram' }
   | { kind: 'toGrip' }
   | { kind: 'cannotStealOrTrash' }
@@ -428,6 +443,7 @@ function clauseEffects(c: string): SubEffect[] {
   if (c === 'the runner trashes 1 of their installed cards') return [{ kind: 'runnerTrashesInstalled' }];
   if (c === 'the runner loses [click]') return [{ kind: 'runnerLosesClicks', n: 1 }];
   if (c === 'gain 1 [credit] for each tag the runner has') return [{ kind: 'corpGainsCredits', n: 'perRunnerTag' }];
+  if ((m = c.match(/^gain (\d+) \[credit\] for each rezzed piece of harmonic ice$/))) return [{ kind: 'corpGainsCredits', n: Number(m[1]), per: 'rezzedHarmonic' }];
   if ((m = c.match(/^gain (\d+) (?:credits?|\[credit\])$/))) return [{ kind: 'corpGainsCredits', n: Number(m[1]) }];
   if ((m = c.match(/^trash 1 installed (.+)$/)) && TRASH_WHAT[m[1]]) return [{ kind: 'trashInstalled', what: TRASH_WHAT[m[1]] }];
   if (c === 'trash this ice') return [{ kind: 'trashThisIce' }];
@@ -610,13 +626,18 @@ function boostCredits(state: GameState, breaker: CardInstance, boosts: number): 
 /**
  * Credits the Runner can spend on a run it is planning: what it can spend
  * now, plus, before the run starts, the credits on cards that pay only
- * during runs (Methuselah, Touchstone), which availableCredits leaves out then.
+ * during runs (Methuselah, Touchstone), which availableCredits leaves out then: on a run on `server` (when given) not
+ * a central, not those that pay only during runs on central servers (Cezve; runCreditKind's rule).
  */
-export function runBudget(state: GameState): number {
+export function runBudget(state: GameState, server?: string): number {
   const now = availableCredits(state, 'runner');
   if (state.activeRun) return now;
   const rig = [...state.runner.rig.hardware, ...state.runner.rig.programs, ...state.runner.rig.resources];
-  return now + rig.filter(c => getCardScript(c.cardCode)?.paysDuringRuns).reduce((n, c) => n + counters(c, 'credit'), 0);
+  const central = server === undefined || isCentral(server);
+  return now + rig.filter(c => {
+    const script = getCardScript(c.cardCode);
+    return script?.paysDuringRuns && (central || !script.paysDuringCentralRunsOnly);
+  }).reduce((n, c) => n + counters(c, 'credit'), 0);
 }
 
 /** Credits from stealth cards the Runner can spend on a run: now, during one, or what its stealth cards hold before it starts. */
@@ -696,10 +717,11 @@ export function breakRoom(state: GameState, ice: CardInstance, breaker: CardInst
   // An ice with no break limit of its own: all of them, or none while the card is stopped (breakableTogether's own
   // answer, read without listing the subroutines: this is on breakPlans' hot path). Hush only takes abilities away, so
   // the printed script answers first; breakBlocker is asked only where it can stop the card (a printed fracters-only
-  // ice, or a breaker's run flag, which needs a run)
+  // ice, a breaker's run flag, which needs a run, or a Corp card's lock on a bioroid, which holds outside a run too:
+  // Trieste Model Bioroids' chosen ice)
   const printed = iceScript(ice);
   if (!printed?.breakRestriction || !activeIceScript(state, ice)?.breakRestriction) {
-    return (printed?.fracterOnly || (breaker && state.activeRun)) && breakBlocker(state, ice, breaker) ? 0 : Infinity;
+    return (printed?.fracterOnly || (breaker && (state.activeRun || isBioroid(ice)))) && breakBlocker(state, ice, breaker) ? 0 : Infinity;
   }
   const room = breakableTogether(state, ice, breaker).length;
   const enc = state.activeRun?.encounter?.iceId === ice.instanceId ? state.activeRun.encounter : null;
@@ -823,15 +845,19 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
   // subroutine is all it breaks; a plan for more is another breaker's (the Runner tanks the rest, iceCreditNeed BLOCKs)
   if (facts?.breaksPerEncounter !== undefined && subCount > facts.breaksPerEncounter) return plans;
   if (byCounter && byCounter.creditsPerSubroutine === undefined) {
-    // Audrey v2: a virus counter breaks up to 2; a card from the grip is +3 strength
+    // Audrey v2: a virus counter breaks up to 2; a card from the grip is +3 strength. Revolver: a power counter breaks 1;
+    // its boost is the script's, in credits
     const uses = Math.ceil(subCount / script.breakMax);
-    // R-17: an entry with no per-card boost cannot raise its strength (no assertion: the plan is left out)
+    // R-17: an entry with no per-card boost raises its strength by its script's credit boost, or not at all (no
+    // assertion: the plan is left out)
     const perCard = facts?.boostPerGripCard?.strength;
-    const boosts = iceStr <= strength ? 0 : perCard ? Math.ceil((iceStr - strength) / perCard) : Infinity;
-    if (uses > counters(breaker, byCounter.kind) || boosts > (view.gripCards ?? state.runner.grip.length)) return plans;
-    // Counters and discards, no credits
-    const plan = valueOnRead({ breaker, credits: 0, boostsNeeded: boosts }, () => uses * counterWorth(state, breaker, byCounter.kind) + (boosts > 0 ? damageWorth(state, boosts, discardDrawBack(state)) : 0));
-    plans.push({ plan, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: uses }, gripCards: boosts } });
+    const amount = perCard ? 0 : script.boostAmount(state, breaker);
+    const boosts = iceStr <= strength ? 0 : perCard ? Math.ceil((iceStr - strength) / perCard) : amount > 0 ? Math.ceil((iceStr - strength) / amount) : Infinity;
+    const discards = perCard ? boosts : 0;
+    if (uses > counters(breaker, byCounter.kind) || discards > (view.gripCards ?? state.runner.grip.length)) return plans;
+    // Counters and discards (or the script's boost credits)
+    const plan = valueOnRead({ breaker, credits: perCard ? 0 : boostCredits(state, breaker, boosts), boostsNeeded: boosts }, () => uses * counterWorth(state, breaker, byCounter.kind) + (discards > 0 ? damageWorth(state, discards, discardDrawBack(state)) : 0));
+    plans.push({ plan, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: uses }, gripCards: discards } });
     return plans;
   }
   const boostOnce = facts?.boostOnce;
@@ -852,6 +878,14 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
     const credits = Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
     const plan = valueOnRead({ breaker, credits, boostsNeeded: boosts, boostByAbility: true }, () => (boosts > 0 ? boosts * counterWorth(state, breaker, perCounter.kind) : 0));
     plans.push({ plan, spends: { counters: { cardId: breaker.instanceId, kind: perCounter.kind, n: boosts } } });
+    return plans;
+  }
+  const ownBoost = facts?.boostByOwnAbility;
+  if (ownBoost) {
+    // Hyperbaric: its own ability buys strength (2 credits a power counter, +1 each, kept), its breaks credits
+    const boosts = Math.max(0, Math.ceil((iceStr - strength) / ownBoost.strength));
+    const credits = boosts * ownBoost.credits + Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
+    plans.push({ plan: { breaker, credits, value: 0, boostsNeeded: boosts, boostByAbility: true }, spends: {} });
     return plans;
   }
   if (facts?.lowerPerStealthCredit) {
@@ -952,7 +986,7 @@ export function physarumCost(state: GameState, ice: CardInstance): number | unde
   const bypass = state.runner.rig.programs.map(p => (p.hostedOnId === ice.instanceId ? CARDS[p.cardCode]?.holdFacts?.hostBypass : undefined)).find(b => b);
   if (!bypass || iceSubtypes(ice, state).includes(bypass.unlessSubtype)) return undefined;
   const credits = plannedSubroutines(state, ice).length * bypass.creditsPerSubroutine;
-  return credits <= runBudget(state) ? credits : undefined;
+  return credits <= runBudget(state, findInstalledCorpCard(state, ice.instanceId)?.server.id) ? credits : undefined;
 }
 
 /**
@@ -1179,8 +1213,11 @@ export const iceFacts = (state: GameState, ice: CardInstance): HoldFacts | undef
   return facts && !iceHushed(state, ice) ? facts : undefined;
 };
 
-/** R-261a (the Hush gate): a bioroid's "[Lose click]: Break 1 subroutine" is its ability too, gone while it is hushed. */
-export const clickBreaks = (state: GameState, ice: CardInstance): boolean => isBioroid(ice) && !iceHushed(state, ice);
+/**
+ * R-261a (the Hush gate): a bioroid's "[Lose click]: Break 1 subroutine" is its ability too, gone while it is hushed, and
+ * not usable for the rest of a turn Hákarl 1.0 locked bioroid paid abilities (the engine's BIOROID_PAID_LOCKED turn flag).
+ */
+export const clickBreaks = (state: GameState, ice: CardInstance): boolean => isBioroid(ice) && !iceHushed(state, ice) && !state.turnFlags[BIOROID_PAID_LOCKED];
 
 /**
  * The approach tolls of this server's rezzed root cards (rules 6.9.4g), from the one collector (walk/tolls.ts
@@ -1600,9 +1637,9 @@ function accessCredits(state: GameState, serverId: string, trash?: CardInstance)
     spend = creditsAhead(state) + current;
   } else if (server) {
     const ice = server.ice.reduce((n, c) => n + (c.isRezzed ? icePrice(state, c).credits : 0), 0);
-    spend = ice + (approachCost(state, serverId, accessClicks(state, serverId), runBudget(state) - ice)?.credits ?? 0);
+    spend = ice + (approachCost(state, serverId, accessClicks(state, serverId), runBudget(state, serverId) - ice)?.credits ?? 0);
   }
-  const budget = runBudget(state);
+  const budget = runBudget(state, serverId);
   const only = trash ? availableCredits(state, 'runner', { kind: 'trash', card: trash }) - availableCredits(state, 'runner') : 0;
   const pool = state.runner.credits - Math.max(0, spend - Math.max(0, budget - state.runner.credits));
   return { left: Math.max(0, budget - spend) + only, pool: Math.max(0, pool) };

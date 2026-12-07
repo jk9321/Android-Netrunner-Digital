@@ -55,6 +55,8 @@ export const COUNTERS_PRICED_ELSEWHERE: Record<string, string> = {
   '36018': 'Aircheck: its 4 credits last only for the run it starts, priced by playing it out',
   '36040': "Knowledge Seeker: virus counters on the Corp's own ice count down to its derez, priced as ice",
   '36049': 'Nihilo Agent: its power counters count the turns it has left, priced by its effect formula',
+  '33035': 'Echo: its power counters are its "End the run." subroutines (IceScript.ownGains), priced as ice',
+  '33060': 'Envelopment: its power counters are its "End the run." subroutines (IceScript.ownGains), priced as ice',
 };
 
 export function valueSources(def: CardDefinition): ValueSource[] {

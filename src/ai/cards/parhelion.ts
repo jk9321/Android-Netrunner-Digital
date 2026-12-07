@@ -31,6 +31,11 @@ const BOREHOLE_TURN_KEPT = 0.75;
 /** Superdeep Borehole's worth with `left` counters: the game end, less a share for each turn the Runner has to trash it. */
 const boreholeWorth = (state: GameState, left: number): number => flatlineWorth(state) * BOREHOLE_TURN_KEPT ** Math.max(0, left - 1);
 
+/** Share of a card's rate one card the Corp trashes to sabotage is worth (it trashes its least useful: a rough guess, new-set rule). */
+const SABOTAGE_SHARE = 0.6;
+/** Sabotage n (rules 10.12): the Corp trashes n cards of its choice from HQ and/or the top of R&D. Read by Time Bomb and the Midnight Sun saboteurs. */
+export const sabotageWorth = (state: GameState, n: number): number => n * SABOTAGE_SHARE * cardRate(state, 'corp', 'now');
+
 /** Hypoxia's tag use (F119): "Play only if the Runner is tagged. Do 1 core damage. The Runner gets -1 allotted click for
  * their next turn." (the click is no kind yet). */
 const HYPOXIA_USE: TagUse = { from: 'hq', needs: 1, spends: () => 0, does: () => ({ coreDamage: 1 }) };
@@ -84,7 +89,7 @@ export const PARHELION: Record<string, CardAI> = {
     value: { rig: 2 },
     // R-261a: sabotage 3 as the Runner's 3rd turn after its install begins (1 counter at install, 1 more at each turn's start
     // until 3; the Corp trashes 3 cards of its choice: its least useful)
-    runner: state => 3 * 0.6 * cardRate(state, 'corp', 'now'),
+    runner: state => sabotageWorth(state, 3),
     counters: { power: () => 0.5 }, // A turn closer to the sabotage
   },
   // Abaasy (icebreaker)

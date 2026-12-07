@@ -38,6 +38,10 @@ export const PRICED_ELSEWHERE: Record<string, string> = {
   // Parhelion (rough new-set values, docs/new-card-set.md RULE-SET-STEP-4): what a later count may teach the run logic is
   // in the set's hand-off
   '33083': "Info Bounty: its 2 credits after a breach on the mark are its effect formula's per-turn income; the run choice does not read the mark",
+  // Midnight Sun
+  '33015': 'Virtuoso: its extra HQ access (or HQ breach) after a successful run on the mark is its effect formula\'s per-turn worth; the run choice does not read the mark',
+  '33017': "Cezve: its hosted credits are read by the run credit readers (runs.ts runBudget, walk/runCredits.ts runCreditKind) through the engine's paysDuringRuns and paysDuringCentralRunsOnly",
+  '33031': "Élivágar Bifurcation: its derez is as the Corp scores it, not in a run: its prompt is answered by the chain (each answer simulated and priced)",
   '33111': "Nanisivik Grid: its approach prompt (a facedown Archives ice's subroutine) is the Corp's, answered by the chain (each answer simulated and priced); the Runner's run price does not read it",
 };
 
