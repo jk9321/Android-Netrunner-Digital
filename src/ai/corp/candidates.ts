@@ -138,7 +138,7 @@ function placedInstalls(state: GameState, card: CardInstance, installs: Install[
 
 /**
  * The servers the order offers an install of the ice `card` at (placedInstalls over its legal installs; 'new' for a new
- * remote), read by the price of an ice not installed (corpPorts.iceServers, handValues.ts placedIce). A deck card is
+ * remote), read by the price of an ice in R&D (corpPorts.iceServers, handValues.ts placedIce). A deck card is
  * asked as if drawn into HQ; a board off the main phase (a prompt or run open, the Runner's turn) as the main phase the
  * Corp next acts in, with a click. Empty when no install is offered (a counted line takes the click, or none is legal).
  */

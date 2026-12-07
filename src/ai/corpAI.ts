@@ -97,6 +97,6 @@ registerCorpPorts({
   // The run term in prompts.ts (the hold owner's run stand with its key; the let-in loss)
   runStands,
   runLoss,
-  // The price of an ice not installed (handValues.ts placedIce): where the order offers its install
+  // The price of an ice in R&D (handValues.ts placedIce): where the order offers its install
   iceServers: offeredIceServers,
 });

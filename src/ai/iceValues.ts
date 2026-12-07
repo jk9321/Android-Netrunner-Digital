@@ -91,7 +91,7 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
 }
 
 /**
- * An ice not installed (in HQ, or a deck card), as the Corp would value it installed unrezzed on `server` (null: a new
+ * An ice in R&D (handValues.ts deckPlayedWorth), as the Corp would value it installed unrezzed on `server` (null: a new
  * remote) for `install` credits: iceWorth's unrezzed Corp view on the same footing, its rez drawing on the budget beside
  * the installed unrezzed ice once the install is paid (rezBudget's `placed`), and what it would protect there with it
  * added (protectsIn), less the install. Read by handValues.ts placedIce, which picks the server.

@@ -7,7 +7,7 @@ import type { CardInstance, GameState } from '../core';
  * runStands: where the Runner stands in a run and the hold owner's verdict from there (corp/hold.ts, its walk key with
  * it); runLoss: what letting the Runner in takes (corp/pools.ts). Both for prompts.ts's run term.
  * iceServers: the servers the Corp's order offers an ice's install at (corp/candidates.ts offeredIceServers), for the
- * price of an ice not installed (handValues.ts placedIce).
+ * price of an ice in R&D (handValues.ts placedIce).
  */
 export interface CorpPorts {
   keep(state: GameState): number;
