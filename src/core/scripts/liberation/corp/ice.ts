@@ -2,7 +2,7 @@ import { CardInstance } from '../../../types/card';
 import { EncounterState, GameState } from '../../../types/state';
 import { shuffleRD } from '../../../engine/rdKnowledge';
 import { addLog } from '../../../engine/log';
-import { findInstalledCorpCard, iceInsertedAt, removeCard, turnKey } from '../../../engine/helpers';
+import { removeCard } from '../../../engine/helpers';
 import { completeRez } from '../../../engine/actions/corp';
 import { dealCoreDamage, dealNetDamage, giveTags, installedRunnerCards, trashInstalledRunnerCard } from '../../../engine/damage';
 import { endTheRun } from '../../../engine/runEnd';
@@ -38,6 +38,7 @@ import {
   returnInstalledToHQ,
   runOnServerOf,
   serverOf,
+  swapInstalledWithHQ,
   takeFromCorpZone,
   title,
   type,
@@ -240,17 +241,7 @@ export const phoneutria: CardScript = {
 const tatuBolaFlow = prompts({
   swap: cards(({ state, card }, a) => {
     const incoming = state.corp.hq.find(c => c.instanceId === a.ids[0]);
-    const found = findInstalledCorpCard(state, card.instanceId);
-    if (!incoming || !found) return;
-    const index = found.server.ice.indexOf(card);
-    removeCard(state.corp.hq, incoming);
-    returnInstalledToHQ(state, card);
-    incoming.isRezzed = false;
-    incoming.advancementCounters = 0;
-    incoming.tokens = {};
-    incoming.installedTurn = turnKey(state);
-    found.server.ice.splice(index, 0, incoming);
-    iceInsertedAt(state, found.server, index);
+    if (!incoming || !swapInstalledWithHQ(state, card, incoming)) return;
     gainFromCard(state, 'corp', 4, card);
     addLog(state, 'corp', `Corp swapped Tatu-Bola with a piece of ice from HQ and gained 4 [credit].`, undefined, 'install');
   }),

@@ -333,7 +333,7 @@ export interface RunState {
 export type SettledEvent =
   | { type: 'operation_finished'; cardId: string }
   | { type: 'expendable_action_finished'; cardId: string }
-  | { type: 'action_finished'; side: SideCode; count: number }
+  | { type: 'action_finished'; side: SideCode; count: number; /** Which action (MirrorMorph): a basic action type or ability:<card>:<index>. */ key?: string; /** Its place among the actions finished this turn, from 1. */ index?: number }
   /** The inactive player's reactions to an event, waiting while the active player's resolve (rules 9.2.8b, 9.2.8d). */
   | {
       type: 'trigger_rest';

@@ -9,6 +9,7 @@ import { beforeCorpCardUninstalled, checkAgendaVictory, findCardAnywhere, findIn
 import { pushPrompt } from '../prompts';
 import { approachIce, approachServer, beginEncounter, enterMovement, moveInward, passIce, startSubroutineResolution } from '../ice';
 import { endRun } from '../runEnd';
+import { trashInstalledRunnerCard } from '../damage';
 import { activeCards, fireTrigger, runEventCards } from '../triggers';
 import { AccessZone } from '../../scripts/types';
 import { agendaPoints, availableCredits, bumpTurnFlag, spendCredits, trashCost, TurnFlag } from '../cardEffects';
@@ -44,6 +45,8 @@ export interface RunOptions {
   poolLocked?: boolean;
   /** At Archives, the Runner may pay to approach HQ or R&D instead (Baker). */
   bakerRedirect?: boolean;
+  /** "Ignoring any additional costs to run" (Always Have a Backup Plan). */
+  ignoreAdditionalCosts?: boolean;
 }
 
 function newRunState(serverId: string, options: RunOptions): RunState {
@@ -87,22 +90,48 @@ function startFlags(options: RunOptions): Record<string, number> | undefined {
   return Object.keys(flags).length > 0 ? flags : undefined;
 }
 
-/** Why the Runner can't run this server now (Front Company), or null if it can. */
-export function runBlocked(state: GameState, serverId: string): string | null {
+/**
+ * Why the Runner can't run this server now (Front Company), or null if it can. `clicksFirst`: clicks the Runner spends
+ * before the additional costs to run it (1 for the basic run action), which must still leave those costs payable (rules 6.9.1a).
+ */
+export function runBlocked(state: GameState, serverId: string, clicksFirst = 0, ignoreAdditionalCosts = false): string | null {
   for (const card of activeCards(state)) {
     const blocked = getCardScript(card.cardCode)?.modifiers?.runBlocker?.(state, card, serverId);
     if (blocked) return blocked;
   }
+  if (ignoreAdditionalCosts) return null;
+  const cost = additionalRunCost(state, serverId);
+  if (cost.clicks > 0 && state.runner.clicks - clicksFirst < cost.clicks) return `Running this server costs ${cost.clicks} more [click]`;
+  if (cost.credits > 0 && availableCredits(state, 'runner') < cost.credits) return `Running this server costs ${cost.credits} more [credit]`;
   return null;
+}
+
+/** The additional cost to run a server, from active cards (Cold Site Server, Reduced Service; rules 6.9.1a). */
+export function additionalRunCost(state: GameState, serverId: string): { clicks: number; credits: number } {
+  const cost = { clicks: 0, credits: 0 };
+  for (const card of activeCards(state)) {
+    const extra = getCardScript(card.cardCode)?.modifiers?.runCost?.(state, card, serverId);
+    cost.clicks += extra?.clicks ?? 0;
+    cost.credits += extra?.credits ?? 0;
+  }
+  return cost;
 }
 
 /** Starts a run (no click spent here; the basic action or the card effect pays for it). */
 export function startRun(state: GameState, serverId: string, options: RunOptions = {}): void {
   const targetServer = state.corp.servers[serverId];
   if (!targetServer) illegal('Invalid target server');
-  // Restrictions on where the Runner can run (Front Company)
-  const blocked = runBlocked(state, serverId);
+  // Restrictions on where the Runner can run (Front Company) and additional costs to run it (Cold Site Server)
+  const blocked = runBlocked(state, serverId, 0, options.ignoreAdditionalCosts);
   if (blocked) illegal(blocked);
+  if (!options.ignoreAdditionalCosts) {
+    const cost = additionalRunCost(state, serverId);
+    if (cost.clicks || cost.credits) {
+      state.runner.clicks -= cost.clicks;
+      spendCredits(state, 'runner', cost.credits);
+      addLog(state, 'runner', `Runner paid ${[cost.clicks ? '[click]'.repeat(cost.clicks) : '', cost.credits ? `${cost.credits} [credit]` : ''].filter(Boolean).join(' and ')} to run ${targetServer.name}.`);
+    }
+  }
 
   addLog(state, 'runner', `Runner initiated a run on ${targetServer.name}!`);
 
@@ -288,13 +317,15 @@ export function jackOut(state: GameState, action: JackOutAction): void {
   endRun(state);
 }
 
-/** Extra accesses for this breach: from the run (Jailbreak, Conduit) and installed cards (Docklands Pass). */
+/** Extra accesses for this breach: from the run (Jailbreak, Conduit), installed cards (Docklands Pass) and this turn's first HQ or R&D breach (Climactic Showdown). */
 function breachBonus(state: GameState, serverId: string): number {
   const fromCards = activeCards(state, 'runner').reduce(
     (n, c) => n + (getCardScript(c.cardCode)?.modifiers?.breachAccesses?.(state, c, serverId) ?? 0),
     0
   );
-  return state.activeRun!.extraAccesses + fromCards;
+  const firstBreach = state.turnFlags[TurnFlag.firstCentralBreachBonus] ?? 0;
+  if (firstBreach) delete state.turnFlags[TurnFlag.firstCentralBreachBonus];
+  return state.activeRun!.extraAccesses + fromCards + firstBreach;
 }
 
 /**
@@ -480,6 +511,8 @@ function accessCard(state: GameState, card: CardInstance, zone: CardInstance[], 
   if (state.winner || !state.activeRun) return;
   fireTrigger(state, { type: 'card_accessed', card, where });
   if (state.winner || !state.activeRun) return;
+  // A reaction took the card (Whistleblower stole it): the Runner is no longer accessing it
+  if (!locateCorpCard(state, card.instanceId)) return;
   if (state.pendingPrompts.length > 0) {
     // Let the "when accessed" decision resolve first; this card's access resumes afterwards.
     run.accessQueue.unshift(RESUME + card.instanceId);
@@ -552,11 +585,16 @@ function stealCostPromptFollows(state: GameState, card: CardInstance): boolean {
   return hasStealCost(cost) && canPayStealCost(state, cost);
 }
 
-const hasStealCost = (cost: FullStealCost) => !!(cost.clicks || cost.credits || cost.gripToBottom);
+const hasStealCost = (cost: FullStealCost) => !!(cost.clicks || cost.credits || cost.gripToBottom || cost.programs);
 
 /** Can the Runner pay this additional cost to steal (rules 1.16.3a)? */
 function canPayStealCost(state: GameState, cost: FullStealCost): boolean {
-  return state.runner.clicks >= cost.clicks && availableCredits(state, 'runner') >= cost.credits && state.runner.grip.length >= cost.gripToBottom;
+  return (
+    state.runner.clicks >= cost.clicks &&
+    availableCredits(state, 'runner') >= cost.credits &&
+    state.runner.grip.length >= cost.gripToBottom &&
+    state.runner.rig.programs.length >= (cost.programs ?? 0)
+  );
 }
 
 /** Mid-access abilities installed cards offer for this card. */
@@ -608,7 +646,7 @@ export function finishAccess(state: GameState, card: CardInstance, zone: CardIns
         { id: 'steal', label: `Pay ${what} and steal it` },
         { id: 'no', label: 'Do not steal it' },
       ],
-      source: { cardCode: card.cardCode, instanceId: card.instanceId, step: STEAL_COST_STEP, data: { clicks: cost.clicks, credits: cost.credits, gripToBottom: cost.gripToBottom } },
+      source: { cardCode: card.cardCode, instanceId: card.instanceId, step: STEAL_COST_STEP, data: { clicks: cost.clicks, credits: cost.credits, gripToBottom: cost.gripToBottom, programs: cost.programs ?? 0 } },
     });
     return;
   }
@@ -620,7 +658,7 @@ export const STEAL_COST_STEP = 'steal-cost';
 
 /** Every additional cost to steal this agenda: its own (Méliès City Luxury Line) and active cards' (Magistrate Revontulet). */
 export function stealCost(state: GameState, agenda: CardInstance): FullStealCost {
-  const cost = { clicks: 0, credits: 0, gripToBottom: 0 };
+  const cost = { clicks: 0, credits: 0, gripToBottom: 0, programs: 0 };
   // Persistent cards trashed during this run still add theirs (Daniela Jorge Inácio, rules 9.12.5)
   const persistent = (state.activeRun?.persistentIds ?? []).flatMap(id => findCardAnywhere(state, id) ?? []);
   const seen = new Set<string>();
@@ -628,6 +666,7 @@ export function stealCost(state: GameState, agenda: CardInstance): FullStealCost
     if (seen.has(c.instanceId) || (c !== agenda && c.instanceId === agenda.instanceId)) continue;
     seen.add(c.instanceId);
     const extra = getCardScript(c.cardCode)?.stealCost?.(state, c, agenda);
+    cost.programs += extra?.programs ?? 0;
     cost.clicks += extra?.clicks ?? 0;
     cost.credits += extra?.credits ?? 0;
     cost.gripToBottom += extra?.gripToBottom ?? 0;
@@ -635,11 +674,13 @@ export function stealCost(state: GameState, agenda: CardInstance): FullStealCost
   return cost;
 }
 
-interface FullStealCost {
+export interface FullStealCost {
   clicks: number;
   credits: number;
   /** Cards from the grip, at random, to the bottom of the stack (Daniela Jorge Inácio). */
   gripToBottom: number;
+  /** Installed programs to trash, chosen by the Runner in a STEAL_PROGRAMS_STEP prompt (SDS Drone Deployment). Absent: none. */
+  programs?: number;
 }
 
 const stealCostLabel = (cost: FullStealCost) =>
@@ -647,6 +688,7 @@ const stealCostLabel = (cost: FullStealCost) =>
     cost.clicks ? '[click]'.repeat(cost.clicks) : '',
     cost.credits ? `${cost.credits} [credit]` : '',
     cost.gripToBottom ? `${cost.gripToBottom} random card(s) from your grip to the bottom of your stack` : '',
+    cost.programs ? `trash ${cost.programs} installed program(s)` : '',
   ]
     .filter(Boolean)
     .join(' and ');
@@ -672,10 +714,51 @@ export function resolveStealCost(state: GameState, agendaId: string, pay: boolea
   if (!canPayStealCost(state, cost)) {
     illegal('Cannot pay the cost to steal');
   }
+  if (cost.programs) {
+    // The Runner chooses which programs to trash; the rest of the cost is paid with them (STEAL_PROGRAMS_STEP)
+    pushPrompt(state, {
+      kind: 'effect_cards',
+      side: 'runner',
+      message: `Runner: trash ${cost.programs} installed program(s) to steal ${cardDef(found.card).title}.`,
+      candidateIds: state.runner.rig.programs.map(c => c.instanceId),
+      min: cost.programs,
+      max: cost.programs,
+      source: { cardCode: found.card.cardCode, instanceId: found.card.instanceId, step: STEAL_PROGRAMS_STEP, data: { clicks: cost.clicks, credits: cost.credits, gripToBottom: cost.gripToBottom } },
+    });
+    return;
+  }
+  payStealCostAndSteal(state, found.card, found.zone, cost, []);
+}
+
+/** The step of the engine's "which programs do you trash to steal?" prompt, after the Runner agreed to pay (SDS Drone Deployment). */
+export const STEAL_PROGRAMS_STEP = 'steal-programs';
+
+/** The Runner chose the programs to trash for an additional cost to steal (STEAL_PROGRAMS_STEP). */
+export function resolveStealPrograms(state: GameState, agendaId: string, programIds: string[], cost: FullStealCost): void {
+  const found = locateCorpCard(state, agendaId);
+  if (!found) return;
+  payStealCostAndSteal(state, found.card, found.zone, cost, programIds);
+}
+
+function payStealCostAndSteal(state: GameState, card: CardInstance, zone: CardInstance[], cost: FullStealCost, programIds: string[]): void {
   state.runner.clicks -= cost.clicks;
   spendCredits(state, 'runner', cost.credits);
   gripToBottomOfStack(state, cost.gripToBottom);
+  for (const id of programIds) {
+    const program = state.runner.rig.programs.find(c => c.instanceId === id);
+    if (!program) continue;
+    trashInstalledRunnerCard(state, program);
+    addLog(state, 'runner', `Runner trashed ${cardDef(program).title} to steal ${cardDef(card).title}.`);
+  }
+  stealAgenda(state, card, zone);
+}
+
+/** Steals an accessed agenda ignoring all costs (Whistleblower), unless the Runner cannot steal it this run. */
+export function stealIgnoringCosts(state: GameState, card: CardInstance): boolean {
+  const found = locateCorpCard(state, card.instanceId);
+  if (!found || cardDef(card).type_code !== 'agenda' || cannotStealOrTrash(state, card)) return false;
   stealAgenda(state, found.card, found.zone);
+  return true;
 }
 
 function stealAgenda(state: GameState, card: CardInstance, zone: CardInstance[]): void {
@@ -750,14 +833,14 @@ function runnerTrashCorpCard(state: GameState, card: CardInstance): void {
   noteArchived(state);
 }
 
-/** The Runner trashes an installed Corp card with a card ability (`source` names it in the log: Charm Offensive). */
+/** The Runner trashes a Corp card with a card ability: an installed one (`source` names it in the log: Charm Offensive) or one in R&D or HQ (Stargate). */
 export function runnerTrashInstalledCorpCard(state: GameState, card: CardInstance, source?: string): void {
   const wasRezzed = card.isRezzed;
   const serverId = findInstalledCorpCard(state, card.instanceId)?.server.id;
   runnerTrashCorpCard(state, card);
   bumpTurnFlag(state, TurnFlag.runnerTrashedCorpCards);
   addLog(state, 'runner', `Runner trashed ${cardDef(card).title}${source ? ` (${source})` : ''}.`);
-  fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: true, wasRezzed }, [card]);
+  fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: !!serverId, wasRezzed }, [card]);
   if (serverId && !state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId, wasRezzed, byRunner: true }, [card]);
 }
 

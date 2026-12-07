@@ -150,7 +150,7 @@ function candidateActions(state: GameState, side: SideCode): GameAction[] {
       }
     }
     for (const server of servers) {
-      if (!runBlocked(state, server.id)) candidates.push({ type: 'INITIATE_RUN', player: 'runner', targetServerId: server.id });
+      if (!runBlocked(state, server.id, 1)) candidates.push({ type: 'INITIATE_RUN', player: 'runner', targetServerId: server.id });
     }
   }
 

@@ -89,8 +89,9 @@ export function breakSubroutine(state: GameState, action: BreakSubroutineAction)
     return;
   }
   const cost = script.breakCost(state, breaker);
-  if (availableCredits(state, 'runner') < cost) illegal(`Need ${cost} credits`);
-  spendCredits(state, 'runner', cost);
+  const purpose = { kind: 'program', card: breaker } as const;
+  if (availableCredits(state, 'runner', purpose) < cost) illegal(`Need ${cost} credits`);
+  spendCredits(state, 'runner', cost, purpose);
   addLog(state, 'runner', `Runner paid ${cost} [credit] to break ${indices.length} subroutine(s) on ${cardDef(ice).title} with ${name}.`);
   script.onBreakUsed?.(state, breaker);
   markSubroutinesBroken(state, indices, breaker);
@@ -124,10 +125,11 @@ export function boostBreaker(state: GameState, action: BoostBreakerAction): void
     return;
   }
   const cost = boostCostOf(state, breaker);
-  if (availableCredits(state, 'runner') < cost) illegal(`Need ${cost} credits`);
+  const purpose = { kind: 'program', card: breaker } as const;
+  if (availableCredits(state, 'runner', purpose) < cost) illegal(`Need ${cost} credits`);
   const amount = script.boostAmount(state, breaker);
   if (amount <= 0) illegal(`${cardDef(breaker).title} has no strength ability`);
-  spendCredits(state, 'runner', cost);
+  spendCredits(state, 'runner', cost, purpose);
   addBreakerStrength(state, breaker, amount);
   addLog(state, 'runner', `Runner paid ${cost} [credit]: ${cardDef(breaker).title} +${amount} strength (now ${breakerStrength(state, breaker)}).`);
 }

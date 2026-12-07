@@ -54,6 +54,8 @@ export const TurnFlag = {
   mandatesPlayed: 'mandates_played',
   /** Switch: the active player skips their discard step this turn (Midnight-3 Arcology). */
   skipDiscard: 'skip_discard',
+  /** Extra accesses the first time this turn the Runner breaches HQ or R&D, then gone (Climactic Showdown). */
+  firstCentralBreachBonus: 'first_central_breach_bonus',
   /** Corp cards added to Archives this turn, from anywhere (Regenesis; bumped by noteArchived in helpers.ts). */
   corpCardsArchived: CORP_CARDS_ARCHIVED,
 } as const;
@@ -205,7 +207,7 @@ function runPayers(state: GameState, side: SideCode): CardInstance[] {
   const central = ['hq', 'rd', 'archives'].includes(run.server);
   const during = activeCards(state, 'runner').filter(c => {
     const script = getCardScript(c.cardCode);
-    return script?.paysDuringRuns && (central || !script.paysDuringCentralRunsOnly);
+    return script?.paysDuringRuns && (central || !script.paysDuringCentralRunsOnly) && (run.isSuccessful || !script.paysAfterSuccessOnly);
   });
   return [...hosts, ...during].filter(c => counters(c, 'credit') > 0);
 }
@@ -554,7 +556,7 @@ export function rezCost(state: GameState, card: CardInstance): number {
   return Math.max(0, cost);
 }
 
-/** The trash cost of a Corp card right now (Mahkota Langit Grid), or null if it has none. */
+/** The trash cost of a Corp card right now (Mahkota Langit Grid; Demolisher), or null if it has none. */
 export function trashCost(state: GameState, card: CardInstance): number | null {
   const printed = cardDef(card).trash_cost;
   if (printed == null) return null;
@@ -562,7 +564,7 @@ export function trashCost(state: GameState, card: CardInstance): number | null {
   const run = state.activeRun;
   const persistent = (run?.persistentIds ?? []).flatMap(id => findCardAnywhere(state, id) ?? []);
   let cost = printed;
-  for (const c of [...activeCards(state, 'corp'), ...persistent]) {
+  for (const c of [...activeCards(state), ...persistent]) {
     const mod = getCardScript(c.cardCode)?.modifiers?.trashCost;
     if (!mod) continue;
     // A persistent card trashed this run still counts for the server it was in
@@ -715,9 +717,20 @@ export function removeFromGame(state: GameState, card: CardInstance): void {
   pushRemovedFromGame(state, 'installed', card);
 }
 
+/** Draws cards and fires cards_drawn ("whenever you draw": The Class Act). Returns how many were drawn. */
+export function drawCardsAndNotify(state: GameState, side: SideCode, count: number): number {
+  const before = side === 'runner' ? state.runner.grip.length : state.corp.hq.length;
+  const drawn = drawCards(state, side, count);
+  if (drawn > 0 && !state.winner) {
+    const hand = side === 'runner' ? state.runner.grip : state.corp.hq;
+    fireTrigger(state, { type: 'cards_drawn', side, ids: hand.slice(before, before + drawn).map(c => c.instanceId) });
+  }
+  return drawn;
+}
+
 /** Draws cards and logs it (for card effects). */
 export function drawForEffect(state: GameState, side: SideCode, count: number, sourceTitle: string): void {
-  const drawn = drawCards(state, side, count);
+  const drawn = drawCardsAndNotify(state, side, count);
   // Name the source first: "Runner drew 1 card (Stick and Poke)" read as the card drawn (issue #62)
   addLog(state, side, `${sourceTitle}: ${side === 'corp' ? 'Corp' : 'Runner'} drew ${drawn} ${drawn === 1 ? 'card' : 'cards'}.`);
 }
@@ -825,4 +838,9 @@ export function charge(state: GameState, card: CardInstance, sourceTitle: string
   addCounters(card, 'power', 1);
   addLog(state, 'runner', `${sourceTitle}: Runner charged ${cardDef(card).title}.`);
   return true;
+}
+
+/** A player revealed cards (rules 1.21.3): fires cards_revealed, which Hyoubu Institute counts. */
+export function noteRevealed(state: GameState, side: SideCode, cards: CardInstance[]): void {
+  if (cards.length > 0) fireTrigger(state, { type: 'cards_revealed', side, count: cards.length });
 }

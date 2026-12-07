@@ -2,10 +2,10 @@ import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
-import { drawCards, findInstalledCorpCard, removeCard } from '../../../engine/helpers';
+import { findInstalledCorpCard, removeCard } from '../../../engine/helpers';
 import { runnerTrashInstalledCorpCard, runBlocked, startRun } from '../../../engine/actions/run';
 import { installedRunnerCards, trashInstalledRunnerCard, uninstallRunnerCard } from '../../../engine/damage';
-import { takeBadPublicity } from '../../../engine/cardEffects';
+import { drawCardsAndNotify, takeBadPublicity } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits, installRunnerHostChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, ChoiceQuestion, prompts, RunnerHostData } from '../../steps';
@@ -134,7 +134,7 @@ const sellOutFlow = prompts({
     if (!resource) return;
     trashInstalledRunnerCard(state, resource);
     gainCredits(state, 'runner', 4);
-    const drawn = drawCards(state, 'runner', 2);
+    const drawn = drawCardsAndNotify(state, 'runner', 2);
     addLog(state, 'runner', `Runner trashed ${cardDef(resource).title}, gained 4 [credit] and drew ${drawn} card(s) (Sell Out).`);
   }),
 });

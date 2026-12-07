@@ -76,7 +76,8 @@ export function useAbility(state: GameState, action: UseAbilityAction): void {
   const key = abilityUsedKey(card.instanceId, action.abilityIndex);
   if (ability.oncePerTurn && turnFlag(state, key) > 0) illegal(`${title}: once per turn`);
   const credits = ability.credits ?? 0;
-  const purpose = ability.stealthOnly ? ({ kind: 'stealth' } as const) : undefined;
+  const isProgram = side === 'runner' && cardDef(card).type_code === 'program';
+  const purpose = ability.stealthOnly ? ({ kind: 'stealth' } as const) : isProgram ? ({ kind: 'program', card } as const) : undefined;
   if (availableCredits(state, side, purpose) < credits) illegal(ability.stealthOnly ? `Need ${credits} credits from stealth cards` : `Need ${credits} credits`);
   if (ability.counters && counters(card, ability.counters.type) < ability.counters.count) {
     illegal(`${title} needs ${ability.counters.count} ${ability.counters.type} counter(s)`);

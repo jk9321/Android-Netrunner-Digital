@@ -77,6 +77,7 @@ export function dealDamage(state: GameState, type: DamageType, amount: number, b
     trashed.push(card);
   }
   for (const card of trashed) if (cardDef(card).type_code === 'hardware') fireTrigger(state, { type: 'hardware_trashed', card });
+  for (const card of trashed) fireTrigger(state, { type: 'runner_card_trashed', card, byCorp });
   noteTrashedFromHand(state, trashed);
   const what = trashed.length > 0 ? `, trashing ${trashed.map(c => cardDef(c).title).join(', ')}` : '';
   addLog(state, byCorp ? 'corp' : 'runner', byCorp ? `Corp did ${amount} ${type} damage${what}.` : `Runner suffered ${amount} ${type} damage${what}.`, undefined, amount > 0 ? 'damage' : undefined);
@@ -116,6 +117,13 @@ export function installedRunnerCards(state: GameState): CardInstance[] {
 export function trashInstalledRunnerCard(state: GameState, card: CardInstance): void {
   uninstallRunnerCard(state, card, 'heap');
   if (cardDef(card).type_code === 'hardware') fireTrigger(state, { type: 'hardware_trashed', card });
+  fireTrigger(state, { type: 'runner_card_trashed', card, byCorp: trashedByCorp(state) });
+}
+
+/** Whether the Corp is trashing now: a Corp card's ability is resolving, or, with no card resolving, it is the Corp's turn (a basic action). */
+function trashedByCorp(state: GameState): boolean {
+  const src = currentSource();
+  return src ? cardDef(src).side_code === 'corp' : state.activePlayer === 'corp';
 }
 
 /**

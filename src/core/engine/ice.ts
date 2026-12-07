@@ -8,7 +8,7 @@ import { addLog } from './log';
 import { endRun } from './runEnd';
 import { eachActiveCard, fireTrigger } from './triggers';
 import { findCardAnywhere, iceAtPosition } from './helpers';
-import { bumpRunFlag, cannotBreakKey, clearRunFlag, EncounterFlag, encounterFlag, RunFlag, runFlagOf } from './flags';
+import { bumpRunFlag, cannotBreakKey, clearRunFlag, EncounterFlag, encounterFlag, encounterGainedSubtypes, RunFlag, runFlagOf, turnStrengthKey } from './flags';
 import { dealDamage } from './damage';
 import { activeIceScript, iceHushed } from './lostAbilities';
 import { emitSignal, withSource } from './signals';
@@ -29,6 +29,9 @@ export function iceSubtypes(ice: CardInstance, state?: GameState): IceSubtype[] 
     : [];
   // Subtypes chosen as it was rezzed, while it stays rezzed (Lycian Multi-Munition)
   if (ice.isRezzed && ice.chosenSubtypes) granted.push(...ice.chosenSubtypes);
+  // Subtypes it gained for the encounter in progress (Pelangi)
+  const encounter = state?.activeRun?.encounter;
+  if (encounter?.iceId === ice.instanceId) granted.push(...encounterGainedSubtypes(encounter));
   return (['barrier', 'code gate', 'sentry'] as const).filter(t => keywords.includes(t) || granted.includes(t));
 }
 
@@ -216,7 +219,9 @@ export function breakerStrength(state: GameState, breaker: CardInstance): number
     .filter(h => h.hostedOnId === breaker.instanceId)
     .reduce((n, h) => n + (getCardScript(h.cardCode)?.modifiers?.hostStrength ?? 0), 0);
   const run = state.activeRun;
-  return base + hosted + (run?.encounter?.boosts[breaker.instanceId] ?? 0) + (run?.runBoosts?.[breaker.instanceId] ?? 0);
+  // Strength for the remainder of the turn (Gauss, Cybertrooper Talut)
+  const forTurn = state.turnFlags[turnStrengthKey(breaker.instanceId)] ?? 0;
+  return base + hosted + forTurn + (run?.encounter?.boosts[breaker.instanceId] ?? 0) + (run?.runBoosts?.[breaker.instanceId] ?? 0);
 }
 
 /**
