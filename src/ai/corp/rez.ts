@@ -388,12 +388,12 @@ export function letInValue(state: GameState): number | undefined {
   const at = run ? stakeServer(run) : null;
   const server = at ? state.corp.servers[at] : undefined;
   if (!run || !server) return undefined;
-  // Nothing can be stolen or trashed for the rest of this run (the engine's RunFlag.cannotStealOrTrash: Trebuchet's
-  // trace): the run takes nothing, the board with it over and the turn handed on
-  if (runFlagOf(run, RunFlag.cannotStealOrTrash) > 0) return evaluate(next({ ...state, activeRun: null }), 'corp');
+  // The access still happens with nothing stolen or trashed for the rest of this run (the engine's
+  // RunFlag.cannotStealOrTrash: Trebuchet's trace): no agenda leaves and runLoss takes nothing
+  const blocked = runFlagOf(run, RunFlag.cannotStealOrTrash) > 0;
   // Perfect Recall's revealed titles: their copies can't be stolen this run (rules text; the engine's run flag)
   const titles = new Set(run.protectedTitles ?? []);
-  const agendas = server.root.filter(c => type(c) === 'agenda' && !titles.has(cardDef(c).title));
+  const agendas = blocked ? [] : server.root.filter(c => type(c) === 'agenda' && !titles.has(cardDef(c).title));
   const rootPoints = agendas.reduce((n, a) => n + (cardDef(a).agenda_points ?? 0), 0);
   if (agendas.length > 0 && stealWins(state, rootPoints) && !certainWin(state, server.id, 1)) {
     // F173 (S2): a winning root set the Runner may not be able to steal: its price on the clock (stealPrice), off the
@@ -420,7 +420,7 @@ export function letInValue(state: GameState): number | undefined {
   // runLoss reads the breached server itself (stakeServer, F169), with the protected copies out of its pool (shielded).
   // F184: the board is valued with the run over and the turn handed on as a stop's after-board is (`next`), so both sides
   // of a stop's compare hand over the turn the same way
-  return evaluate(next({ ...state, activeRun: null }), 'corp') - runLoss(shielded(state, titles));
+  return evaluate(next({ ...state, activeRun: null }), 'corp') - (blocked ? 0 : runLoss(shielded(state, titles)));
 }
 
 /** A non-agenda card (Hedge Fund, an operation) in place of a protected copy, so runLoss's pool keeps its size (part 2 rev 1 M4). */
