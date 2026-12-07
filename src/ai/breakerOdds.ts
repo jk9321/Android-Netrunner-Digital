@@ -8,8 +8,9 @@ import { nextTurnClicks, runnerEarnings } from './nextTurnMoney';
 /**
  * The Runner's breaker odds: the chance that on its next turn it has icebreakers that break every subtype of an ice line,
  * from its rig, else from its deck list less what is public (RULE-HIDDEN-INFO: the Corp may know the list, not the grip).
- * A pure find chance, no Corp policy: the level-up search is to deal hidden cards with it, and a belief model may replace
- * it. Today's one policy reader is the agenda line's stopgap (corp/candidates.ts, plan.listOddsStopgap).
+ * A pure find chance, no Corp policy, and no reader in play yet: Jeff asked for it as a reusable piece for the level-up
+ * search, which is to deal the Runner's hidden cards with it; a belief model may replace it. Its pins are
+ * tests/breakerOdds.test.ts.
  *
  * The model (`rig`: the rig alone covers the line):
  *  - A subtype an installed icebreaker breaks (its script's `breaks`; 'any' breaks all) is covered: a line the rig covers

@@ -14,8 +14,6 @@ import { iceAdvanceValue } from './cardRules';
 import { placedCounterWorth } from '../effectValues';
 import { tally } from '../diagnostics';
 import { allottedClicks } from '../nextTurnMoney';
-import { breakerOdds } from '../breakerOdds';
-import { stealPrice } from './pools';
 
 
 /**
@@ -453,29 +451,7 @@ function agendaMove(state: GameState, a: GameAction, card: CardInstance, keep: n
   const placed = findInstalled(after, card.instanceId) ?? card;
   const turns = turnsToScore(after, placed, 0);
   const below = after.corp.credits < keep && after.corp.credits < state.corp.credits;
-  const held = !!hold?.holds && !(server && a.type === 'INSTALL_CARD' && listRiskOver(state, after, server, card));
-  add({ action: a, line: held ? 3 : 9, behind: below, keys: [turns, -(hold?.margin ?? 0), -(cardDef(card).agenda_points ?? 0), shown, idNum(card.instanceId)], card: card.instanceId });
-}
-
-/**
- * plan.listOddsStopgap: an agenda going from HQ to a server the rig walk holds is priced against staying in HQ, by the
- * Runner's deck list, both places by the same odds. In the server: the chance the Runner finds breakers for the ice
- * subtypes its rig does not break (breakerOdds.ts) times the agenda's steal price (pools.ts stealPrice). In HQ: the chance
- * it gets into HQ next turn (1 where the walk does not hold HQ; where it does, HQ's own breaker odds, 0 if the rig covers
- * HQ's ice) times the chance one of its entries accesses the agenda (serverHold 'runnerTurn' on HQ, at least one entry;
- * each entry one random card of HQ, 7.3.5a), times the same price. True when the server's risk is the larger: the install is then ordered as one into a server that
- * does not hold (line 9, still offered). The hold count itself reads the rig alone.
- */
-function listRiskOver(state: GameState, after: GameState, server: string, card: CardInstance): boolean {
-  if (!plan().listOddsStopgap) return false;
-  const odds = breakerOdds(after, after.corp.servers[server]?.ice ?? []);
-  if (odds.rig) return false;
-  const price = stealPrice(after, cardDef(card).agenda_points ?? 0);
-  const hq = serverHold(state, 'hq', { when: 'runnerTurn', corpCredits: after.corp.credits });
-  const hqOdds = breakerOdds(state, state.corp.servers.hq?.ice ?? []);
-  const gets = hq.holds ? (hqOdds.rig ? 0 : hqOdds.chance) : 1;
-  const taken = gets * (1 - (1 - 1 / Math.max(1, state.corp.hq.length)) ** Math.max(1, hq.entries));
-  return odds.chance * price > taken * price;
+  add({ action: a, line: hold?.holds ? 3 : 9, behind: below, keys: [turns, -(hold?.margin ?? 0), -(cardDef(card).agenda_points ?? 0), shown, idNum(card.instanceId)], card: card.instanceId });
 }
 
 /**

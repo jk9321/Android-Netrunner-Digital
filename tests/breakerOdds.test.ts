@@ -1,28 +1,25 @@
 /**
- * The Runner's breaker odds (src/ai/breakerOdds.ts; RULE-HIDDEN-INFO: the Corp may know the deck list, never the grip) and
- * the agenda line's stopgap that reads them (corp/candidates.ts listRiskOver, plan.listOddsStopgap).
- * Rules (Comprehensive Rules v26.03): 5.2.7c (draw), 5.2.7d (install from the grip), 5.2.7f (run), 7.3.5a (one random
- * card of HQ an access), 8.5 (install cost), 10.2.2a (the grip and the stack's order are hidden), 10.2.2b (a card seen in a
+ * The Runner's breaker odds (src/ai/breakerOdds.ts; RULE-HIDDEN-INFO: the Corp may know the deck list, never the grip),
+ * kept for the level-up search with no reader in play.
+ * Rules (Comprehensive Rules v26.03): 5.2.7c (draw), 5.2.7d (install from the grip), 5.2.7f (run), 8.5 (install cost),
+ * 10.2.2a (the grip and the stack's order are hidden), 10.2.2b (a card seen in a
  * hidden zone is known while surely there).
  * Loss-review boards (netrunner-ai/fixes/pre-round2-corp/f227-boards/): the Runner's turn start before a steal from a
  * server the rig-only read called held; the Runner then installed an icebreaker the rig lacked and got in.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameState, getCardDefinition, getLegalActions } from '../src/core';
+import { GameState, getCardDefinition } from '../src/core';
 import '../src/ai';
 import { isIcebreaker } from '../src/core/engine/ice';
 import { revealInHand } from '../src/core/engine/helpers';
 import { breakerOdds } from '../src/ai/breakerOdds';
 import { serverHold } from '../src/ai/corp/hold';
-import { corpCandidates } from '../src/ai/corp/candidates';
 import { inDecision } from '../src/ai/handValues';
-import { asSide, plan, withPricing } from '../src/ai/pricing';
-import { giveCard, installIceForTest, installProgramForTest, newGame } from './helpers';
+import { installIceForTest, installProgramForTest, newGame } from './helpers';
 
 const CLEAVER = '30006'; // fracter (barrier), install 3
 const PALISADE = '30072'; // barrier, rez 3
-const OFFWORLD_OFFICE = '30067'; // agenda 4/2
 
 const board = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/f227/board-${name}.json`, import.meta.url), 'utf8')) as GameState;
 const odds = (s: GameState, server = 'remote-1') => inDecision(s, 'corp', () => breakerOdds(s, s.corp.servers[server].ice));
@@ -78,43 +75,5 @@ describe('the loss-review boards: the hold stays the rig walk, the odds name the
     const card = s.runner.grip.find(c => getCardDefinition(c.cardCode)?.title === 'Curupira')!;
     revealInHand(s, 'runner', [card]);
     expect(odds(s).chance).toBe(1);
-  });
-});
-
-describe('plan.listOddsStopgap: an agenda from HQ to a held server, weighed against staying in HQ', () => {
-  /**
-   * Corp turn 1, Palisade rezzed on remote-1, Offworld Office in HQ; the Runner's starter list (Cleaver, Marjanah, Mayfly)
-   * and no rig. hqIced: Palisade on HQ too and 4 more cards in HQ, so the same odds get the Runner in and one access in 5
-   * takes the agenda.
-   */
-  function corpTurn(hqIced: boolean): GameState {
-    const s = structuredClone(newGame(1));
-    s.corp.rd.push(...s.corp.hq.splice(0));
-    s.corp.credits = 5;
-    s.corp.clicks = 3;
-    installIceForTest(s, PALISADE, 'remote-1', true);
-    if (hqIced) {
-      installIceForTest(s, PALISADE, 'hq', true);
-      s.corp.hq.push(...s.corp.rd.filter(c => getCardDefinition(c.cardCode)?.type_code !== 'agenda').slice(0, 4));
-      s.corp.rd = s.corp.rd.filter(c => !s.corp.hq.includes(c));
-    }
-    giveCard(s, 'corp', OFFWORLD_OFFICE);
-    return s;
-  }
-  const lineOf = (s: GameState, on: boolean) => {
-    const list = withPricing({ plan: { ...plan(), listOddsStopgap: on } }, () =>
-      asSide('corp', () => inDecision(s, 'corp', () => corpCandidates(s, getLegalActions(s, 'corp'), { held: null, freeExhausted: false }))));
-    return list.find(c => c.action.type === 'INSTALL_CARD' && (c.action as { targetServerId?: string }).targetServerId === 'remote-1' && c.card === s.corp.hq.find(h => h.cardCode === OFFWORLD_OFFICE)!.instanceId)?.line;
-  };
-
-  it('HQ open (the agenda its one card): the server is the safer place, line 3', { timeout: 60_000 }, () => {
-    expect(lineOf(corpTurn(false), true)).toBe(3);
-  });
-
-  it('HQ behind the same ice with 5 cards: the remote is the riskier place, line 9; off, the walk alone, line 3', { timeout: 60_000 }, () => {
-    const s = corpTurn(true);
-    expect(odds(s).chance).toBeGreaterThan(0);
-    expect(lineOf(s, true)).toBe(9);
-    expect(lineOf(structuredClone(s), false)).toBe(3);
   });
 });
