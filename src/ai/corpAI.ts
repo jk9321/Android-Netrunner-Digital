@@ -98,5 +98,5 @@ registerCorpPorts({
   runStands,
   runLoss,
   // The trace bid in prompts.ts (a trace that stops the run's steals and trashes)
-  letIn: letInValue,
+  letIn: state => letInValue(state),
 });
