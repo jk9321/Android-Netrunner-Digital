@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
 import { getCardDefinition } from '../src/core';
 import { RATES, cardRate } from '../src/ai/valueModel';
 import { PACE, accessWorth, corpEffect, damageWorth, runSuccess, runnerEffect } from '../src/ai/effectValues';

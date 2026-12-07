@@ -86,7 +86,9 @@ describe('AI judgement in fixed positions', () => {
     const remote = swapped.corp.servers.remote1.root.find(c => c.instanceId === id)!;
     const inRd = swapped.corp.rd.find(c => c.instanceId === asset.instanceId)!;
     [remote.cardCode, inRd.cardCode] = [inRd.cardCode, remote.cardCode];
-    expect(evaluate(swapped, 'runner')).toBeCloseTo(evaluate(state, 'runner'));
+    // To 3 places: the leak moves the evaluate by about 0.005 (-13.5593 v -13.5548 since ice not installed is priced with
+    // its share of the money), at the edge of the default 2 places
+    expect(evaluate(swapped, 'runner')).toBeCloseTo(evaluate(state, 'runner'), 3);
     // The Corp knows its own cards
     expect(evaluate(swapped, 'corp')).not.toBeCloseTo(evaluate(state, 'corp'));
   });

@@ -31,6 +31,7 @@ describe('module load order', () => {
     const reads = (loadReads() as Read[]).filter(r => CYCLE.some(f => r.at.startsWith(`${f}:`))).map(r => `${r.at.replace(/:\d+$/, '')} ${r.name} from ${r.provider}`);
     expect(reads.sort()).toEqual([
       'src/ai/corpAI.ts holdingRezIds from src/ai/corp/rezMoney.ts',
+      'src/ai/corpAI.ts offeredIceServers from src/ai/corp/candidates.ts',
       'src/ai/corpAI.ts registerCorpPorts from src/ai/corpPorts.ts',
       'src/ai/corpAI.ts runLoss from src/ai/corp/pools.ts',
       'src/ai/corpAI.ts runStands from src/ai/corp/hold.ts',

@@ -1,5 +1,6 @@
 // ai-value-time (brief-value-time.md): time-only changes to the valuation code give the same numbers as before.
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
 import { CARDS, corpFormula } from '../src/ai/cards';
 import { agendaOdds, corpEffect } from '../src/ai/effectValues';
 import { tagsWorth } from '../src/ai/evaluate';

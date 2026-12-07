@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
 import { GameState } from '../src/core';
 import { cardDef } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';

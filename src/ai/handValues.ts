@@ -57,10 +57,11 @@ export function playedWorth(state: GameState, card: CardInstance): number {
       return best - P(K.click);
     }
     case 'ice':
-      // The Corp's own price: installed unrezzed where it is worth most (placedIce), as the board values it there, less
-      // the click. The Runner, which knows neither the installed unrezzed ice nor what the Corp's money is kept for
-      // (RULE-HIDDEN-INFO), prices it as installed with no share of the money: the flat ice worth
-      if (actingSide() === 'runner') return iceWorth(state, { ...card, isRezzed: false }, 'corp') - P(K.click);
+      // In the Corp's own decisions: installed unrezzed where its order would install it, with its share of the money
+      // (placedIce), less the click. The Runner, which knows neither the installed unrezzed ice nor what the Corp's money
+      // is kept for (RULE-HIDDEN-INFO), and a price asked outside any decision, read it as installed with no share of
+      // the money
+      if (actingSide() !== 'corp') return iceWorth(state, { ...card, isRezzed: false }, 'corp') - P(K.click);
       return placedIce(state, card).worth - P(K.click);
     case 'asset':
     case 'upgrade':
@@ -98,7 +99,9 @@ export function playedWorth(state: GameState, card: CardInstance): number {
  * installed with no share of the money. Once per board and ice card (memo): copies of a card price alike.
  */
 function placedIce(state: GameState, card: CardInstance): { worth: number; install: number } {
-  return memo(state, `placedIce:${card.cardCode}`, () => {
+  // The pricing context's other fields too (frameKeys().context: the known hands, the decision), as drawWorth's map: the
+  // placement's look at lines and the prices it reads see the hands the decision knows
+  return memo(state, `placedIce:${card.cardCode}:${frameKeys().context}`, () => {
     const corp = state.corp;
     let best = { worth: iceWorth(state, { ...card, isRezzed: false }, 'corp'), install: 0 };
     let placed = false;
@@ -123,7 +126,7 @@ function placedIce(state: GameState, card: CardInstance): { worth: number; insta
  */
 function iceServers(state: GameState, card: CardInstance): string[] {
   const root = pricing().anchor?.root ?? state;
-  return memo(root, `iceServers:${card.cardCode}`, () => corpPorts.iceServers(root, card));
+  return memo(root, `iceServers:${card.cardCode}:${frameKeys().context}`, () => corpPorts.iceServers(root, card));
 }
 
 /** Counters a card puts on itself when installed (Red Team's 12 credits, Devadatta's 2 power counters...), at their worth. */
@@ -143,7 +146,7 @@ export function heldWorth(state: GameState, card: CardInstance, side: SideCode, 
 
 /** Credits an install of `card` costs before it is played: an ice's at the server placedIce puts it on, 0 for any other card. */
 function installCredits(state: GameState, card: CardInstance): number {
-  return cardDef(card).type_code === 'ice' && actingSide() !== 'runner' ? placedIce(state, card).install : 0;
+  return cardDef(card).type_code === 'ice' && actingSide() === 'corp' ? placedIce(state, card).install : 0;
 }
 
 /**

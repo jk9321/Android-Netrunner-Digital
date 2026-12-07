@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
 import { CARD_PLANS, boardPlansWorth, handPlanWorth } from '../src/ai/cardPlans';
 import { corpCardValue, evaluate } from '../src/ai/evaluate';
 import { heldWorth } from '../src/ai/handValues';

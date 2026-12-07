@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { agendaWorth, archivedAgendaLoss, evaluate, keepValue } from '../src/ai/evaluate';
 import { cardDef } from '../src/core';
-import { plan, P } from '../src/ai/pricing';
+import { asSide, plan, P } from '../src/ai/pricing';
 import { playedWorth } from '../src/ai/handValues';
 import { iceWorth, placedIceWorth } from '../src/ai/iceValues';
 import { offeredIceServers } from '../src/ai/corp/candidates';
@@ -60,15 +60,19 @@ describe('agendas on the board (Jeff, 2026-10-28; plan.agendaBoard)', () => {
     // Where the Corp's order offers its install, as the ice's owner prices it there (its share of the money for the rez
     // beside the installed ice once the install is paid, what it would protect), less the install's credits (rule
     // 8.5.11a: 1 a piece of ice already there) and the click
-    const servers = offeredIceServers(s, ice);
-    expect(servers.length).toBeGreaterThan(0);
-    const priced = servers.map(id => {
-      const server = id === 'new' ? null : s.corp.servers[id];
-      return placedIceWorth(s, ice, server, server?.ice.length ?? 0);
+    // (the Corp's own price, in its decision; the Runner and a price outside a decision read no share of the money)
+    asSide('corp', () => {
+      const servers = offeredIceServers(s, ice);
+      expect(servers.length).toBeGreaterThan(0);
+      const priced = servers.map(id => {
+        const server = id === 'new' ? null : s.corp.servers[id];
+        return placedIceWorth(s, ice, server, server?.ice.length ?? 0);
+      });
+      expect(playedWorth(s, ice)).toBeCloseTo(Math.max(...priced) - P(K.click));
+      // More than the ice with no share of the money (what it was priced at while not installed)
+      expect(playedWorth(s, ice)).toBeGreaterThan(iceWorth(s, { ...ice, isRezzed: false }, 'corp') - P(K.click));
     });
-    expect(playedWorth(s, ice)).toBeCloseTo(Math.max(...priced) - P(K.click));
-    // More than the ice with no share of the money (what it was priced at while not installed)
-    expect(playedWorth(s, ice)).toBeGreaterThan(iceWorth(s, { ...ice, isRezzed: false }, 'corp') - P(K.click));
+    asSide('runner', () => expect(playedWorth(s, ice)).toBeCloseTo(iceWorth(s, { ...ice, isRezzed: false }, 'corp') - P(K.click)));
   });
 
   it('an agenda let go goes to Archives, where the Runner steals it: never the first card to discard (rule 7.3.2)', () => {

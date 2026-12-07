@@ -46,6 +46,8 @@ vi.mock('../src/ai/cardPlans', async importOriginal => {
   return { ...orig, boardPlansWorth: (s: GameState, side: SideCode) => (side === 'runner' && probe.plans++, orig.boardPlansWorth(s, side)) };
 });
 const { hqTrashCardsLoss, runnerRigValue, tagLossPerTurn } = await import('../src/ai/evaluate');
+// The Corp's ports (corpPorts.ts) are filled as src/ai loads: after evaluate.ts, so its imports are the mocks
+await import('../src/ai');
 const { centralShare, onePool } = await import('../src/ai/hiddenPool');
 const { BAKER, KNICKKNACK, PRINCIPIA, principiaFuel } = await import('../src/ai/cardPlans');
 const { clearHandCaches } = await import('../src/ai/handValues');
