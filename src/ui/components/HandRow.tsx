@@ -7,7 +7,7 @@ import { Keyword } from './Keyword';
 import { animationsEnabled, useAnimationsEnabled } from '../animations';
 import { holdHover } from '../hoverHold';
 import { StatCalloutTag } from './TableFxOverlay';
-import { useIncomingCard, useMulliganFx } from '../tableFx';
+import { useIncomingCard, useSideMulliganFx } from '../tableFx';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -15,6 +15,7 @@ interface HandCardSlotProps {
   card: CardInstance;
   side: SideCode;
   layoutReady: boolean;
+  isMulliganing: boolean;
   exitCustom: ExitCustom;
   liftClass?: string;
   isSelected: boolean;
@@ -22,53 +23,67 @@ interface HandCardSlotProps {
   children: React.ReactNode;
 }
 
-const HandCardSlot: React.FC<HandCardSlotProps> = ({
-  card,
-  side,
-  layoutReady,
-  exitCustom,
-  liftClass,
-  isSelected,
-  glow,
-  children,
-}) => {
+const HandCardSlot = React.forwardRef<HTMLDivElement, HandCardSlotProps>(function HandCardSlot(
+  { card, side, layoutReady, isMulliganing, exitCustom, liftClass, isSelected, glow, children },
+  ref,
+) {
   const isIncoming = useIncomingCard(card.instanceId);
   return (
     <motion.div
-      layout={layoutReady}
+      ref={ref}
+      layout={layoutReady && !isMulliganing}
       data-hand-card
       data-hand-card-id={card.instanceId}
       custom={exitCustom}
       // isolate: a card's type icons stay in its own layer, under the next card in the fan until hovered
       className={`relative isolate shrink-0 rounded-[2px] ${liftClass ? (isSelected ? 'z-10' : 'hover:z-10') : ''}`}
-      initial={isIncoming ? { opacity: 0, scale: 0.96 } : { opacity: 0, scale: 0.94, boxShadow: `0 0 0px ${glow}` }}
+      initial={
+        isIncoming
+          ? { opacity: 0, scale: isMulliganing ? 1 : 0.96 }
+          : { opacity: 0, scale: 0.94, boxShadow: `0 0 0px ${glow}` }
+      }
       animate={
         isIncoming
-          ? { opacity: 0, scale: 0.96 }
-          : {
-              opacity: 1,
-              x: 0,
-              y: 0,
-              scale: 1,
-              rotate: 0,
-              boxShadow: [`0 0 14px ${glow}`, '0 0 0px rgba(0,0,0,0)'],
-            }
+          ? { opacity: 0, scale: isMulliganing ? 1 : 0.96 }
+          : isMulliganing
+            ? {
+                opacity: 1,
+                x: 0,
+                y: 0,
+                scale: 1,
+                rotate: 0,
+                boxShadow: '0 0 0px rgba(0,0,0,0)',
+              }
+            : {
+                opacity: 1,
+                x: 0,
+                y: 0,
+                scale: 1,
+                rotate: 0,
+                boxShadow: [`0 0 14px ${glow}`, '0 0 0px rgba(0,0,0,0)'],
+              }
       }
       variants={{
         leave: (ctx: ExitCustom) =>
           ctx.mulliganing
-            ? { opacity: 0, transition: { duration: 0.01 } }
+            ? // Keep a non-zero 1-frame duration: duration: 0 completes synchronously before AnimatePresence's
+              // layout effect registers the exiting key, trapping exiting nodes in renderedChildren forever (#86).
+              { opacity: 0, transition: { duration: 0.016 } }
             : ctx.discarded.has(card.instanceId)
               ? { opacity: 0, y: 24, rotate: side === 'corp' ? -6 : 6, scale: 0.88, transition: { duration: 0.24, ease: 'easeIn' } }
               : { opacity: 0, y: -22, scale: 1.03, transition: { duration: 0.22, ease: 'easeOut' } },
       }}
       exit="leave"
-      transition={{ duration: 0.18, ease: 'easeOut', layout: { duration: 0.24 }, boxShadow: { duration: 0.55 } }}
+      transition={
+        isMulliganing
+          ? { duration: 0.016 }
+          : { duration: 0.18, ease: 'easeOut', layout: { duration: 0.24 }, boxShadow: { duration: 0.55 } }
+      }
     >
       {liftClass ? <div className={liftClass}>{children}</div> : children}
     </motion.div>
   );
-};
+});
 
 interface HandRowProps {
   cards: CardInstance[];
@@ -258,8 +273,9 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
     />
   );
 
-  const mulliganFx = useMulliganFx();
-  const exitCustom: ExitCustom = { discarded: discardedIds, mulliganing: mulliganFx?.side === side };
+  const mulliganFx = useSideMulliganFx(side);
+  const isMulliganing = Boolean(mulliganFx);
+  const exitCustom: ExitCustom = { discarded: discardedIds, mulliganing: isMulliganing };
   const duration = animationsOn ? SPREAD_SECONDS : 0;
   const flatDockCards = docked && canSee && !canSpread;
   // Don't let Framer Motion record a pre-measurement overlap=0 FLIP snapshot on mount.
@@ -302,6 +318,7 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
                 card={card}
                 side={side}
                 layoutReady={layoutReady}
+                isMulliganing={isMulliganing}
                 exitCustom={exitCustom}
                 liftClass={liftClass}
                 isSelected={isSelected}

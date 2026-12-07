@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CardInstance, GameAction, GameState, LogEntry, SideCode, cardDef, getCardDefinition, isHidden } from '../core';
+import { CardInstance, GameAction, GameState, LogEntry, SideCode, cardDef, getCardDefinition, isHidden, newSignals } from '../core';
 import { runDestination } from '../core/engine/priority';
 import type { AccessedCard } from './savedGame';
 import type { Seat } from './seatLegality';
@@ -30,8 +30,7 @@ export interface OpponentPlayedToast {
 
 /**
  * Extracts the public Operation or Event card the opponent just played (viewer-safe:
- * reads only public zones/run state). Works with or without `action`, so both local AI
- * and online opponent plays trigger the toast without false positives on discards or damage.
+ * reads the engine's `play` signal, falling back to public zones only on legacy states without signals).
  */
 export function detectOpponentPlayedCard(
   prev: GameState,
@@ -40,6 +39,12 @@ export function detectOpponentPlayedCard(
   action?: GameAction,
 ): Omit<OpponentPlayedToast, 'id'> | null {
   if (action && (action.type !== 'PLAY_OPERATION_OR_EVENT' || action.player !== opponentSide)) return null;
+  if (next.signals !== undefined) {
+    const played = newSignals(prev, next).find(sg => sg.type === 'play' && sg.side === opponentSide);
+    if (!played || played.type !== 'play') return null;
+    const def = getCardDefinition(played.cardCode);
+    return { side: opponentSide, cardCode: def.code, title: def.title, ...(played.cardId && { instanceId: played.cardId }) };
+  }
   if (opponentSide === 'runner' && next.activeRun?.eventCode && next.activeRun.eventCode !== prev.activeRun?.eventCode) {
     const def = getCardDefinition(next.activeRun.eventCode);
     return { side: 'runner', cardCode: def.code, title: def.title };
