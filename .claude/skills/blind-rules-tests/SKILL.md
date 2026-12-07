@@ -24,6 +24,8 @@ thread tests what the card text and the rules say. It only works if you have **n
 
 ## 1. Pick the cards (20-30 per set)
 
+Going past 30 is fine (Jeff 12-07), but don't double up: skip a check that the card's own unit test already makes. You can find that out after writing, during triage.
+
 Choose from the text alone. Good picks have wording where an implementation is easy to get subtly wrong:
 
 - replacement and prevention: "instead", "prevent", "would" (9.9.5, 9.9.8)

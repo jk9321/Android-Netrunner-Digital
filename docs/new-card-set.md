@@ -19,7 +19,7 @@ After the Runner rework, SET - ROUND - SET - ROUND until all wanted cards are in
 ### RULE-SET-STEP-3
 3. Implement every card with its own unit test (plus liveValue/revealInHand); check errata.
    Start from `npx vite-node scripts/new-set.ts` (stubs, test todos, unknown keywords). Card scripts live in `src/core/scripts/<set>/{corp,runner}/<type>.ts`; a card with prompts declares its steps with `prompts()` (`src/core/scripts/steps.ts`) and asks only through that flow (`tests/steps.test.ts` fails on a hand-written `onPromptAnswer` or a raw step string).
-3b. In a separate thread, blind rules tests with the `blind-rules-tests` skill (`.claude/skills/blind-rules-tests/SKILL.md`): 20-30 tricky cards tested from card text and the rules only, without reading the card code; real bugs go to the rules-bugs thread.
+3b. In a separate thread, blind rules tests with the `blind-rules-tests` skill (`.claude/skills/blind-rules-tests/SKILL.md`): 20-30 tricky cards (more is fine, Jeff 12-07, but skip a check the card's own unit test already makes) tested from card text and the rules only, without reading the card code; real bugs go to the rules-bugs thread.
 
 ### RULE-SET-STEP-4
 4. AI data: one entry per card in `src/ai/cards/<set>.ts`; re-tag older cards that interact. Ice that gains subroutines when encountered (Starlit Knight) needs a `gainsOnEncounter` entry, or the Runner AI prices the run against the printed subroutines only.
