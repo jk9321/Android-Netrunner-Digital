@@ -183,13 +183,12 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33029': {
     synergy: { gives: { econ: 2 }, wants: { install: 1 } },
     value: { rig: 2 },
-    // The counters still to come, at the same quarter of the 9 credits: while the Runner's own grip and stack hold that
-    // many programs or hardware and the game lasts that many turns (turnsLeft). The counters already placed are priced
-    // by countersWorth, so the two add up to 9 at most
+    // The counters still to come, at the same quarter of the 9 credits, while the game lasts that many turns (turnsLeft).
+    // No read of the grip or stack: this formula is also read in the Corp's frames, where those cards are hidden. The
+    // counters already placed are priced by countersWorth, so the two add up to 9 at most
     runner: (state, _code, card) => {
       const need = Math.max(0, 4 - (card?.tokens?.power ?? 0));
-      const own = [...state.runner.grip, ...state.runner.stack].filter(c => ['program', 'hardware'].includes(cardDef(c).type_code)).length;
-      return own >= need && turnsLeft(state) >= need ? (need * 9) / 4 : 0;
+      return turnsLeft(state) >= need ? (need * 9) / 4 : 0;
     },
     counters: { power: () => 9 / 4 }, // A quarter of the 9 credits
   },

@@ -416,7 +416,7 @@ describe('Midnight Sun red-team boards', () => {
  * did (Backstitching 133 held card-turns, Environmental Testing 360) are worth installing on a plain board.
  */
 describe('Midnight Sun usage-count boards', () => {
-  it('Environmental Testing is worth its install with four programs or hardware still to come', () => {
+  it('Environmental Testing is worth its install with the game still long', () => {
     const s = newGame(5);
     startRunnerTurn(s);
     s.runner.credits = 6;
