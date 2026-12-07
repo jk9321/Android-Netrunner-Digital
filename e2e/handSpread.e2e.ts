@@ -157,3 +157,22 @@ test('clicking a card in the spread hand keeps the spread', async ({ page }) => 
   await expect(spread).toBeVisible();
   expect(await spread.locator('> *').last().evaluate(el => el.getBoundingClientRect().right)).toBeCloseTo(before, 0);
 });
+
+// Regression (#86): mulliganing must cleanly unmount exiting cards from AnimatePresence so no invisible ghost slots stay in hand
+test('mulliganing unmounts old cards cleanly with no ghost slots left in hand (#86)', async ({ page }) => {
+  await page.route(/^https?:\/\/(?!localhost)/, route => route.abort());
+  await page.goto('/');
+  await page.getByTestId('mode-computer').click();
+  await page.getByTestId('opponent-ai-corp').click();
+  await page.getByTestId('start-game').click();
+  await page.getByRole('button', { name: /mulligan/i }).click({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: '+1 Credit' })).toBeEnabled({ timeout: 60_000 });
+
+  // Exactly 5 visible cards in DOM (no stuck opacity-0 mulliganed slots)
+  const cards = page.getByTestId('hand-runner').locator('[data-hand-card]');
+  await expect(cards).toHaveCount(5);
+  const firstLeft = (await cards.first().boundingBox())!.x;
+  const handLeft = (await page.getByTestId('hand-runner').boundingBox())!.x;
+  expect(firstLeft - handLeft).toBeLessThan(20);
+});
+

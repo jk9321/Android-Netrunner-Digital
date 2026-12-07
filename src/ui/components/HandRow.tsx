@@ -23,20 +23,14 @@ interface HandCardSlotProps {
   children: React.ReactNode;
 }
 
-const HandCardSlot: React.FC<HandCardSlotProps> = ({
-  card,
-  side,
-  layoutReady,
-  isMulliganing,
-  exitCustom,
-  liftClass,
-  isSelected,
-  glow,
-  children,
-}) => {
+const HandCardSlot = React.forwardRef<HTMLDivElement, HandCardSlotProps>(function HandCardSlot(
+  { card, side, layoutReady, isMulliganing, exitCustom, liftClass, isSelected, glow, children },
+  ref,
+) {
   const isIncoming = useIncomingCard(card.instanceId);
   return (
     <motion.div
+      ref={ref}
       layout={layoutReady && !isMulliganing}
       data-hand-card
       data-hand-card-id={card.instanceId}
@@ -72,7 +66,9 @@ const HandCardSlot: React.FC<HandCardSlotProps> = ({
       variants={{
         leave: (ctx: ExitCustom) =>
           ctx.mulliganing
-            ? { opacity: 0, transition: { duration: 0 } }
+            ? // Keep a non-zero 1-frame duration: duration: 0 completes synchronously before AnimatePresence's
+              // layout effect registers the exiting key, trapping exiting nodes in renderedChildren forever (#86).
+              { opacity: 0, transition: { duration: 0.016 } }
             : ctx.discarded.has(card.instanceId)
               ? { opacity: 0, y: 24, rotate: side === 'corp' ? -6 : 6, scale: 0.88, transition: { duration: 0.24, ease: 'easeIn' } }
               : { opacity: 0, y: -22, scale: 1.03, transition: { duration: 0.22, ease: 'easeOut' } },
@@ -80,14 +76,14 @@ const HandCardSlot: React.FC<HandCardSlotProps> = ({
       exit="leave"
       transition={
         isMulliganing
-          ? { duration: 0 }
+          ? { duration: 0.016 }
           : { duration: 0.18, ease: 'easeOut', layout: { duration: 0.24 }, boxShadow: { duration: 0.55 } }
       }
     >
       {liftClass ? <div className={liftClass}>{children}</div> : children}
     </motion.div>
   );
-};
+});
 
 interface HandRowProps {
   cards: CardInstance[];
