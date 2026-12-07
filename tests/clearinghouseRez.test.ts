@@ -65,7 +65,7 @@ describe('Clearinghouse is rezzed before the Corp turn begins (plan.clearinghous
     }
     expect(gr.state.corp.servers['remote-1']).toBeUndefined();
     expect(gr.state.runner.grip.length).toBe(Math.max(0, grip - 3));
-  });
+  }, 30_000); // plays up to two full AI turns: about 2 s locally, past 5 s on loaded CI runners
 
   it('switched off, the old rule left it unrezzed', () => {
     const { s } = corpTurnStart(3);

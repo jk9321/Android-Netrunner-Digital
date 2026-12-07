@@ -87,10 +87,9 @@ describe('F136: no dead purge', () => {
     expect(pick.type).not.toBe('PURGE_VIRUS');
   }, 120000);
 
-  // Known failing under the shipped Corp table: the order's one-step credit test puts the live purge behind at the new
-  // credit price, though the look-ahead still picks it with K=20 (+8.1, as round 0's +8.2); a live purge's worth is not one
-  // step, so the cause is the order's code, not the table
-  it.fails('nrdb:1961 T8 (Physarum Entangler on the Corp\'s ice): the purge is live and stays a candidate', () => {
+  // A live purge's worth is not one step, so the order's credit test does not put it behind (corp/candidates.ts
+  // PURGE_VIRUS); the look-ahead prices it (with K=20, purge then draw by +8.1 under the shipped Corp table)
+  it('nrdb:1961 T8 (Physarum Entangler on the Corp\'s ice): the purge is live and stays a candidate', () => {
     const { cands, passIn } = decide(board('nrdb-1961-t8'));
     expect(passIn).toBe(0);
     expect(cands.some(a => a.type === 'PURGE_VIRUS')).toBe(true);

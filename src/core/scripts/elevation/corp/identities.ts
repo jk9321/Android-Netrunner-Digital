@@ -1,3 +1,4 @@
+import { signalReveal } from '../../../engine/signals';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
@@ -193,8 +194,11 @@ const synapseFlow = prompts({
   pick: cards((ctx, a) => {
     if (a.ids.length === 0) return;
     const card = ctx.state.corp.hq.find(c => c.instanceId === a.ids[0]);
-    if (card) addLog(ctx.state, 'corp', `Corp revealed ${cardDef(card).title} (Synapse Global).`);
-    if (card) noteRevealed(ctx.state, 'corp', [card]);
+    if (card) {
+      addLog(ctx.state, 'corp', `Corp revealed ${cardDef(card).title} (Synapse Global).`);
+      signalReveal(ctx.state, 'corp', [card]);
+      noteRevealed(ctx.state, 'corp', [card]);
+    }
     synapseFlow.corpInstall(ctx, a.ids[0], 'server', { ignoreCosts: true, revealed: true });
   }),
   server: choice<InstallData>((ctx, a, _d, source) => void installCorpChoice(ctx.state, source, a.raw, { ignoreCosts: true, revealed: true })),

@@ -1,3 +1,4 @@
+import { signalReveal } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
@@ -108,6 +109,7 @@ const muslihatFlow = prompts({
     removeCard(state.runner.stack, card);
     state.runner.grip.push(card);
     revealInHand(state, 'runner', [card]);
+    signalReveal(state, 'runner', [card]);
     addLog(state, 'runner', `Runner revealed ${cardDef(card).title} and added it to their grip (MuslihaT).`);
   }),
 });

@@ -9,7 +9,7 @@ import { CardInstance, SideCode } from '../../types/card';
 import { CardAbility } from '../../scripts/types';
 import { effectResolved, effectResolving } from '../uncommitted';
 import { availableCredits, bumpTurnFlag, counters, removeCounters, removeFromGame, spendCredits, trashInstalledCard, turnFlag, TurnFlag, whenSettled } from '../cardEffects';
-import { withSource } from '../signals';
+import { signalIdentity, withSource } from '../signals';
 
 /** Turn-flag key for a "once per turn" ability. */
 export function abilityUsedKey(instanceId: string, index: number): string {
@@ -89,10 +89,12 @@ export function useAbility(state: GameState, action: UseAbilityAction): void {
   spendCredits(state, side, credits, purpose);
   if (ability.counters) removeCounters(card, ability.counters.type, ability.counters.count);
   if (ability.oncePerTurn) state.turnFlags[key] = 1;
+  const logAt = state.log.length;
   addLog(state, side, `${side === 'corp' ? 'Corp' : 'Runner'} used ${title}: ${ability.label}`, card.cardCode);
 
   effectResolving(state);
   withSource(card, () => ability.resolve(ctx));
+  signalIdentity(state, card, logAt);
   effectResolved(state);
   if (ability.trashSelf) {
     trashInstalledCard(state, card);

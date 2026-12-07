@@ -552,7 +552,8 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
  * Whether a root card may be rezzed now on the Corp's own turn (its worth is the candidate's play value): not outside
  * its window (rezTimingBlocked); a click-only asset only when using it is then the Corp's next move
  * (`next` is the first candidate after the rez); never an agenda or an access trap (it waits for the access), a card
- * timed to a run (runTimed: rezzed when the Runner comes, decideRez); an upgrade in a remote with no agenda only while
+ * timed to a run (runTimed: rezzed when the Runner comes, decideRez; a card that fires on an ice approach is not, and is
+ * rezzed here); an upgrade in a remote with no agenda only while
  * the rez leaves keep (Jeff's rule: set up in advance, never out of the ice's rez money).
  */
 export function rezAllowed(state: GameState, card: CardInstance, keep: number, next: (after: GameState) => GameAction | undefined): boolean {

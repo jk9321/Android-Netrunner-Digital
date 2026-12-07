@@ -10,7 +10,7 @@ import { CardScript, EffectContext } from '../../types';
 import { takeFromRD } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
 import { ids, isSelf, title, type, yesNo } from '../../liberation/corp/helpers';
-import { pushRemovedFromGame } from '../../../engine/signals';
+import { pushRemovedFromGame, signalReveal } from '../../../engine/signals';
 
 const isInstalled = (state: GameState, card: CardInstance) => Object.values(state.corp.servers).some(s => s.root.includes(card));
 
@@ -134,6 +134,7 @@ const veraFlow = prompts({
     const { state } = ctx;
     if (a.optionId !== 'yes' || state.runner.grip.length === 0) return;
     revealInHand(state, 'runner', [...state.runner.grip]);
+    signalReveal(state, 'runner', state.runner.grip);
     addLog(state, 'corp', `Corp revealed the grip (Vera Ivanovna Shuyskaya).`);
     noteRevealed(state, 'corp', state.runner.grip);
     veraFlow.cards(ctx, 'trash', cardsQuestion('corp', 'Vera Ivanovna Shuyskaya: trash 1 card revealed this way.', ids(state.runner.grip), 1, 1));
