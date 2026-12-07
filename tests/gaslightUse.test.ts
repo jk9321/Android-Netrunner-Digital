@@ -38,10 +38,14 @@ function gaslightAnswer(ops: string[]): { use?: PromptChoice; search?: string[] 
 }
 
 describe('Gaslight: the use is judged after its search', () => {
-  it('R&D with Hedge Fund: use, and the search finds an operation', () => {
+  it('R&D with Hedge Fund (and 7 ice): no, the draws the deck already brings are worth more than the fetch', () => {
+    // Triage V (value-caused): the Corp prices an ice in R&D installed where its order would put it, with its share of the
+    // money (handValues.ts deckPlayedWorth), so a draw from this R&D is worth about 2.01 (1.19 when R&D ice sat at the
+    // floor). Hedge Fund fetched to HQ (held 2.80) then adds less than trashing Gaslight costs, and the use is declined.
+    // The use is still judged after its search (the no-operation case below)
     const got = gaslightAnswer([HEDGE_FUND]);
-    expect(got.use).toEqual({ kind: 'effect_choice', optionId: 'yes' });
-    expect(got.search).toEqual(['Hedge Fund']);
+    expect(got.use).toEqual({ kind: 'effect_choice', optionId: 'no' });
+    expect(got.search).toBeUndefined();
   });
 
   it('R&D with no operation: no', () => {

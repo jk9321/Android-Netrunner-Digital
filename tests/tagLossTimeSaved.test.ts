@@ -84,4 +84,7 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
 // the clock counts 13,793 prices (11,127 on beta b744f03), 5,448 rez budgets (2,234) and 11,732 hold counts (4,790);
 // rig values 6,217 (6,215), 0 inside. The decision's wall time about +25% (10.4-12.1 s to 13.0-14.8 s in a container).
 // The three that moved take the hold cap's old headroom (1,150 / 1,080): 14,700, 5,800 and 12,500; rig stays
-const PIN = { prices: 14_700, rigIn: 0, rig: 7_750, rez: 5_800, hold: 12_500 };
+// An ice in R&D priced where the Corp's order would install it (handValues.ts deckPlayedWorth; time accepted by the Corp
+// coordinator 2026-12-07): the 36 placement asks for the deck's ice (corpPorts.iceServers, once per decision root and ice
+// card) start 3,240 hold counts, the whole move from 11,478 to 14,718; prices (12,828) and rez budgets (5,302) unchanged
+const PIN = { prices: 14_700, rigIn: 0, rig: 7_750, rez: 5_800, hold: 14_718 };
