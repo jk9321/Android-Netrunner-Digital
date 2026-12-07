@@ -1,5 +1,18 @@
 {
-  "corp": {},
+  "corp": {
+    "handCore": 1.801264929802454,
+    "drawnCard": 1.4410119438419633,
+    "cardDrawn": 0.4503162324506135,
+    "slideBelow": 0.993462916758844,
+    "slideOver": 0.3725485937845665,
+    "slideBank": 4.346400260819943,
+    "slideBankSpan": 6.209143229742775,
+    "brokeCredits": 4.96731458379422,
+    "corpPoints": 1.1674066043297484,
+    "handFilter": 0.25236808073080885,
+    "brokeSlope": 1.241828645948555,
+    "handFloor": 0.4503162324506135
+  },
   "runner": {
     "handCore": 2.81745306045963,
     "drawnCard": 2.2539624483677043,
