@@ -471,9 +471,9 @@ describe('Uprising: Runner resources', () => {
   it('26095 DreamNet draws 1 on the first successful run each turn, and gains 1 with 2 link', () => {
     let s = newGame();
     emptyHQ(s);
+    setIdentity(s, 'runner', '26019'); // Lat: 1 link
     rig(s, U.dreamNet, 'resources');
-    rig(s, U.talut, 'resources');
-    rig(s, U.talut, 'resources');
+    rig(s, U.talut, 'resources'); // unique: 1 link more
     startRunnerTurn(s);
     const grip = s.runner.grip.length;
     const credits = s.runner.credits;
