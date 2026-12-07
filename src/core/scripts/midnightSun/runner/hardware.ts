@@ -2,7 +2,7 @@ import { addLog } from '../../../engine/log';
 import { breachOutsideRun } from '../../../engine/actions/run';
 import { dealDamage } from '../../../engine/damage';
 import { firstThisTurn } from '../../../engine/triggers';
-import { breakBlocker, encounteredIce, markSubroutinesBroken } from '../../../engine/ice';
+import { breakUpToTwoOptions, encounteredIce, markSubroutinesBroken, subroutinesCardCanBreak } from '../../../engine/ice';
 import { activeIceScript } from '../../../engine/lostAbilities';
 import { addCounters, counters, currentMark, identifyMark, loseCredits, removeCounters } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
@@ -88,14 +88,6 @@ const virtuoso: CardScript = {
 // Endurance (Console - Vehicle): +2[mu] When you install this hardware, place 3 power counters on
 // it. The first time each turn you make a successful run, place 1 power counter on this hardware. 2
 // hosted power counters: Break up to 2 subroutines. Limit 1 console per player.
-const enduranceBreakable = (ctx: EffectContext): number[] => {
-  const { state, card } = ctx;
-  const ice = encounteredIce(state);
-  const encounter = state.activeRun?.encounter;
-  if (!ice || !encounter || breakBlocker(state, ice, card)) return [];
-  return encounter.broken.flatMap((b, i) => (b || activeIceScript(state, ice)?.breakRestriction?.(state, ice, card, [i]) ? [] : [i]));
-};
-
 const enduranceFlow = prompts({
   break: choice(({ state, card }, a) => {
     const ice = encounteredIce(state);
@@ -126,15 +118,10 @@ const endurance: CardScript = {
         const encounter = ctx.state.activeRun?.encounter;
         if (!encounter || ctx.state.activeRun?.phase !== 'encounter_ice' || encounter.resolvingIndex !== null) return 'Only while encountering ice, before subroutines fire';
         if (counters(ctx.card, 'power') < 2) return 'Needs 2 hosted power counters';
-        return enduranceBreakable(ctx).length > 0 ? null : 'No subroutine Endurance can break';
+        return subroutinesCardCanBreak(ctx.state, ctx.card).length > 0 ? null : 'No subroutine Endurance can break';
       },
       resolve: ctx => {
-        const open = enduranceBreakable(ctx);
-        const ice = encounteredIce(ctx.state)!;
-        const pairs: number[][] = [];
-        for (let i = 0; i < open.length; i++) for (let j = i + 1; j < open.length; j++) pairs.push([open[i], open[j]]);
-        const allowed = [...pairs.filter(p => !activeIceScript(ctx.state, ice)?.breakRestriction?.(ctx.state, ice, ctx.card, p)), ...open.map(i => [i])];
-        enduranceFlow.choice(ctx, 'break', choiceQuestion('runner', 'Endurance: break which subroutines?', allowed.map(p => ({ id: p.join(','), label: `Subroutine${p.length > 1 ? 's' : ''} ${p.map(i => i + 1).join(' and ')}` }))));
+        enduranceFlow.choice(ctx, 'break', choiceQuestion('runner', 'Endurance: break which subroutines?', breakUpToTwoOptions(ctx.state, ctx.card)));
       },
     },
   ],

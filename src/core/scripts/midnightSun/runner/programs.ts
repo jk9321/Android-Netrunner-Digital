@@ -37,10 +37,8 @@ const catSCradle: CardScript = {
 // hosted credits.) You can spend hosted credits during runs on central servers.
 const cezve: CardScript = {
   recurringCredits: 2,
-  paysFor: state => {
-    const run = state.activeRun;
-    return !!run && !run.accessOnly && ['hq', 'rd', 'archives'].includes(run.server);
-  },
+  paysDuringRuns: true,
+  paysDuringCentralRunsOnly: true,
   liveValue: (_state, self) => `${counters(self, 'credit')} hosted [credit]`,
 };
 

@@ -202,7 +202,11 @@ function runPayers(state: GameState, side: SideCode): CardInstance[] {
   const run = runnerRun(state, side);
   if (!run) return [];
   const hosts = (run.creditHosts ?? []).flatMap(id => findCardAnywhere(state, id) ?? []);
-  const during = activeCards(state, 'runner').filter(c => getCardScript(c.cardCode)?.paysDuringRuns);
+  const central = ['hq', 'rd', 'archives'].includes(run.server);
+  const during = activeCards(state, 'runner').filter(c => {
+    const script = getCardScript(c.cardCode);
+    return script?.paysDuringRuns && (central || !script.paysDuringCentralRunsOnly);
+  });
   return [...hosts, ...during].filter(c => counters(c, 'credit') > 0);
 }
 

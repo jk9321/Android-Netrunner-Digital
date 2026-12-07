@@ -177,6 +177,8 @@ export interface CardScript {
   hostedFaceDown?: boolean;
   /** Hosted credits on this card can be spent during runs, on anything (Methuselah, Touchstone). */
   paysDuringRuns?: boolean;
+  /** With paysDuringRuns: only during runs on central servers (Cezve). */
+  paysDuringCentralRunsOnly?: boolean;
   /** "When this card would be uninstalled": runs before an installed Corp card leaves play (Luana Campos). */
   onUninstall?(ctx: EffectContext): void;
   /** While this card is rezzed, runs against its server cannot be declared successful (Flagship, rules 6.8.4a). */

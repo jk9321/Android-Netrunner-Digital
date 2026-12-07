@@ -3,7 +3,7 @@ import { addLog } from '../../../engine/log';
 import { dealDamage, trashInstalledRunnerCard } from '../../../engine/damage';
 import { firstThisTurn } from '../../../engine/triggers';
 import { counters, drawForEffect, removeCounters } from '../../../engine/cardEffects';
-import { breakBlocker, encounteredIce, markSubroutinesBroken } from '../../../engine/ice';
+import { breakUpToTwoOptions, encounteredIce, markSubroutinesBroken, subroutinesCardCanBreak } from '../../../engine/ice';
 import { activeIceScript } from '../../../engine/lostAbilities';
 import { CardScript, EffectContext } from '../../types';
 import { resolveSabotage, sabotageQuestion, SabotageData } from '../../effects';
@@ -45,14 +45,6 @@ const timeBomb: CardScript = {
 // Poison Vial (Weapon): When you install this hardware, load 3 power counters onto it. When it is
 // empty, trash it. Hosted power counter: Break up to 2 subroutines. Use this ability only if you have
 // already broken a subroutine during this encounter.
-const vialBreakable = (ctx: EffectContext): number[] => {
-  const { state, card } = ctx;
-  const ice = encounteredIce(state);
-  const encounter = state.activeRun?.encounter;
-  if (!ice || !encounter || breakBlocker(state, ice, card)) return [];
-  return encounter.broken.flatMap((b, i) => (b || activeIceScript(state, ice)?.breakRestriction?.(state, ice, card, [i]) ? [] : [i]));
-};
-
 const vialFlow = prompts({
   break: choice(({ state, card }, a) => {
     const ice = encounteredIce(state);
@@ -76,15 +68,10 @@ const poisonVial: CardScript = {
         if (!encounter || ctx.state.activeRun?.phase !== 'encounter_ice' || encounter.resolvingIndex !== null) return 'Only while encountering ice, before subroutines fire';
         if (!encounter.broken.some(Boolean)) return 'Use this only if you have already broken a subroutine this encounter';
         if (counters(ctx.card, 'power') === 0) return 'No hosted power counter';
-        return vialBreakable(ctx).length > 0 ? null : 'No subroutine Poison Vial can break';
+        return subroutinesCardCanBreak(ctx.state, ctx.card).length > 0 ? null : 'No subroutine Poison Vial can break';
       },
       resolve: ctx => {
-        const open = vialBreakable(ctx);
-        const ice = encounteredIce(ctx.state)!;
-        const pairs: number[][] = [];
-        for (let i = 0; i < open.length; i++) for (let j = i + 1; j < open.length; j++) pairs.push([open[i], open[j]]);
-        const allowed = [...pairs.filter(p => !activeIceScript(ctx.state, ice)?.breakRestriction?.(ctx.state, ice, ctx.card, p)), ...open.map(i => [i])];
-        vialFlow.choice(ctx, 'break', choiceQuestion('runner', 'Poison Vial: break which subroutines?', allowed.map(p => ({ id: p.join(','), label: `Subroutine${p.length > 1 ? 's' : ''} ${p.map(i => i + 1).join(' and ')}` }))));
+        vialFlow.choice(ctx, 'break', choiceQuestion('runner', 'Poison Vial: break which subroutines?', breakUpToTwoOptions(ctx.state, ctx.card)));
       },
     },
   ],

@@ -1,5 +1,6 @@
 import { CardInstance } from '../types/card';
 import { GameState } from '../types/state';
+import type { ChoiceOption } from '../types/prompts';
 import { cardDef } from '../cards';
 import { getCardScript } from '../scripts';
 import { BreakerScript, IceScript, IceSubtype, Subroutine } from '../scripts/types';
@@ -453,3 +454,22 @@ export function approachServer(state: GameState): void {
 }
 
 export { endRun };
+
+/** Unbroken subroutines of the encountered ice that `card` may break one at a time (none when the ice blocks it). */
+export function subroutinesCardCanBreak(state: GameState, card: CardInstance): number[] {
+  const ice = encounteredIce(state);
+  const encounter = state.activeRun?.encounter;
+  if (!ice || !encounter || breakBlocker(state, ice, card)) return [];
+  return encounter.broken.flatMap((b, i) => (b || activeIceScript(state, ice)?.breakRestriction?.(state, ice, card, [i]) ? [] : [i]));
+}
+
+/** "Break up to 2 subroutines" choices for `card`: every allowed pair, then every single one; ids are comma lists of indexes. */
+export function breakUpToTwoOptions(state: GameState, card: CardInstance): ChoiceOption[] {
+  const open = subroutinesCardCanBreak(state, card);
+  const ice = encounteredIce(state);
+  if (!ice) return [];
+  const pairs: number[][] = [];
+  for (let i = 0; i < open.length; i++) for (let j = i + 1; j < open.length; j++) pairs.push([open[i], open[j]]);
+  const allowed = [...pairs.filter(p => !activeIceScript(state, ice)?.breakRestriction?.(state, ice, card, p)), ...open.map(i => [i])];
+  return allowed.map(p => ({ id: p.join(','), label: `Subroutine${p.length > 1 ? 's' : ''} ${p.map(i => i + 1).join(' and ')}` }));
+}
