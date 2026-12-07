@@ -5,6 +5,8 @@ import { answerPrompt, sabotagePick } from '../src/ai/prompts';
 import { breakPlans, breakRoom, clickBreaks, runBudget } from '../src/ai/runs';
 import { accessHit, placedBeforeAccess } from '../src/ai/effectValues';
 import { winNowAction } from '../src/ai/winNow';
+import { corpDecksOut } from '../src/ai/valueModel';
+import { evaluate } from '../src/ai/evaluate';
 import { inDecision } from './helpers/pricing';
 import { BIOROID_PAID_LOCKED } from '../src/core/engine/flags';
 import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoing, newGame, play, rezForTest, run, scoreForTest, setIdentity, startRunnerTurn } from './helpers';
@@ -353,12 +355,12 @@ describe('Midnight Sun red-team boards', () => {
     expect(placedBeforeAccess(s, 'hq')).toBe(0);
   });
 
-  it('Sabotage 4 with R&D 4 and HQ 6: the Corp keeps a card in R&D and does not lose at its next draw', () => {
+  for (const rdSize of [4, 5]) it(`Sabotage 4 with R&D ${rdSize} and HQ 6: the Corp trashes from HQ and keeps R&D for its next two draws`, () => {
     const s = newGame(5);
     s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
     s.runner.memoryUnitsUsed = 0;
     s.runner.grip = [];
-    s.corp.archives.faceDown.push(...s.corp.rd.splice(4));
+    s.corp.archives.faceDown.push(...s.corp.rd.splice(rdSize));
     startRunnerTurn(s);
     s.runner.credits = 5;
     s.runner.clicks = 1;
@@ -372,14 +374,15 @@ describe('Midnight Sun red-team boards', () => {
     }
     expect(u.log.some(l => /Corp trashed [1-9]\d* card\(s\) from HQ/.test((l as { message?: string }).message ?? ''))).toBe(true);
     expect(u.winner).not.toBe('runner');
+    expect(u.corp.rd.length).toBeGreaterThanOrEqual(1); // still a card for the draw after the Corp's next one
   });
 
-  it('sabotagePick: enough HQ cards to leave one in R&D, never more than asked', () => {
+  it('sabotagePick: enough HQ cards that R&D still covers the draw after the next, never more than asked', () => {
     const s = newGame(5);
     s.corp.archives.faceDown.push(...s.corp.rd.splice(2));
     const ids = s.corp.hq.map(c => c.instanceId);
     const pick = inDecision(s, 'corp', () => sabotagePick(s, ids, 4, 2, 4));
-    expect(pick.length).toBeGreaterThanOrEqual(3);
+    expect(pick.length).toBeGreaterThanOrEqual(4);
     expect(pick.length).toBeLessThanOrEqual(4);
   });
 
@@ -395,5 +398,14 @@ describe('Midnight Sun red-team boards', () => {
     s.corp.score = 4;
     s.corp.credits = 5;
     expect(inDecision(s, 'corp', () => winNowAction(structuredClone(s)))).not.toBeNull();
+  });
+  it("The Corp's R&D floor: an empty R&D is the lost game in evaluate (rules 5.6.1e, 1.7.2c)", () => {
+    const s = newGame(5);
+    startRunnerTurn(s);
+    expect(corpDecksOut(s)).toBe(false);
+    s.corp.archives.faceDown.push(...s.corp.rd.splice(0));
+    expect(corpDecksOut(s)).toBe(true);
+    expect(evaluate(s, 'corp')).toBe(-1000);
+    expect(evaluate(s, 'runner')).toBe(1000);
   });
 });
