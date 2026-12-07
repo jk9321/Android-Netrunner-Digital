@@ -9,8 +9,8 @@ import { NOTHING, RunOptions, RunnerMemory, accessAnswer, breachedServer, extraA
 import { keepBonus } from './synergy';
 import { corpPorts } from './corpPorts';
 import { iceWorth } from './iceValues';
-import { rezCost } from '../core/engine/cardEffects';
-import { isPsiStep } from '../core/scripts/effects';
+import { availableCredits, rezCost } from '../core/engine/cardEffects';
+import { TRACE_FLIP_STEP, isPsiStep, isTraceStep, linkValue } from '../core/scripts/effects';
 import { frameKeys, modelling, P, plan, pricing } from './pricing';
 import { K } from './params';
 import { handByCard, ownHandValue, withKnownCards } from './handValues';
@@ -558,6 +558,10 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   if (prompt.kind === 'mulligan' && (side === 'corp' || plan().runnerDebts.mulliganRule)) {
     return { ...base, choice: { kind: 'mulligan', mulligan: mulligan(state, prompt) } };
   }
+  // A trace (10.8.6): Flip Switch's interrupt, the Corp's credits, the Runner's (traceAnswer)
+  if (prompt.kind === 'effect_choice' && isTraceStep(prompt.source.step)) {
+    return { ...base, choice: { kind: 'effect_choice', optionId: traceAnswer(state, side, prompt, memory) } };
+  }
   // Psi Game (Liberation): a secret bid from a mixed strategy, never from the other side's bid
   if (prompt.kind === 'effect_choice' && isPsiStep(prompt.source.step)) {
     return { ...base, choice: { kind: 'effect_choice', optionId: psiBid(state, side, prompt.options.map(o => o.id)) } };
@@ -772,6 +776,50 @@ function deckTie(state: GameState, action: GameAction, best: GameAction): boolea
  * more often (0: 45%, 1: 35%, 2: 20%), spread by the game, turn and side so
  * a human can't read it, and never more than the side can pay.
  */
+
+/**
+ * A trace's answer (10.8.6): the Runner's Flip Switch interrupt (its base strength to 0, 10.8.6b), the Corp's credits
+ * (10.8.6c, spent openly first), the Runner's (10.8.6d). Few answers make sense, each played to the trace's end with the
+ * other side's later answers its own (traceEnd): the Runner spends 0 or the least that beats the trace (10.8.6e: it fails
+ * at a link strength equal to the trace strength); the Corp 0 or the least the Runner cannot beat with all it holds. Each
+ * side keeps the answer whose end it prices best, the first on a tie: the Runner by scoreOutcome (its run term reads the
+ * trace's run flag), the Corp by the let-in owner during a run (corpPorts.letIn: a trace that stops steals and trashes),
+ * else its board.
+ */
+function traceAnswer(state: GameState, side: SideCode, prompt: Extract<Prompt, { kind: 'effect_choice' }>, memory: RunnerMemory | undefined): string {
+  const ids = prompt.options.map(o => o.id);
+  const data = prompt.source.data ?? {};
+  const link = linkValue(state);
+  const tried = prompt.source.step.startsWith(TRACE_FLIP_STEP)
+    ? ['no', ...ids.filter(id => id !== 'no')]
+    : side === 'corp'
+      ? ['0', String(Math.max(0, link + availableCredits(state, 'runner') + 1 - Number(data.traceBase ?? 0)))]
+      : ['0', String(Math.max(0, Number(data.traceCorp ?? 0) - link))];
+  const candidates = [...new Set(tried)].filter(id => ids.includes(id));
+  if (candidates.length <= 1) return candidates[0] ?? ids[0];
+  let best = candidates[0];
+  let bestValue = -Infinity;
+  for (const id of candidates) {
+    const end = traceEnd(simulate(state, { type: 'RESOLVE_PROMPT', player: side, promptId: prompt.id, choice: { kind: 'effect_choice', optionId: id } }), memory);
+    if (!end) continue;
+    const value = side === 'runner' ? scoreOutcome(state, end, 'runner', memory) : ((end.activeRun ? corpPorts.letIn(end) : undefined) ?? evaluate(end, 'corp'));
+    if (value > bestValue) {
+      bestValue = value;
+      best = id;
+    }
+  }
+  return best;
+}
+
+/** The board once the trace under way has resolved: its later trace prompts answered by each side's own rule (at most 3). */
+function traceEnd(after: GameState | null, memory: RunnerMemory | undefined): GameState | null {
+  for (let i = 0; after && i < 3; i++) {
+    const next = activePrompt(after);
+    if (!next || next.kind !== 'effect_choice' || !isTraceStep(next.source.step)) break;
+    after = simulate(after, answerPrompt(after, next.side, next.side === 'runner' ? memory : undefined));
+  }
+  return after;
+}
 
 export function psiBid(state: GameState, side: SideCode, options: string[]): string {
   const weights: [string, number][] = (

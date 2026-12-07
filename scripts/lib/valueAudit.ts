@@ -60,6 +60,7 @@ export const COUNTERS_PRICED_ELSEWHERE: Record<string, string> = {
   '26121': 'Transport Monopoly: its agenda counters are its run stopper uses (StopperFacts counter cost), priced by corp/rez.ts STOPPER_POLICY',
   '33035': 'Echo: its power counters are its "End the run." subroutines (IceScript.ownGains), priced as ice',
   '33060': 'Envelopment: its power counters are its "End the run." subroutines (IceScript.ownGains), priced as ice',
+  '26059': "Sandstone: virus counters on the Corp's own ice lower its strength (the engine's strength), priced as ice",
 };
 
 export function valueSources(def: CardDefinition): ValueSource[] {

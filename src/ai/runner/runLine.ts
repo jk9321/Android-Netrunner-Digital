@@ -20,6 +20,7 @@
  */
 import { GameState } from '../../core';
 import { pendingAbilitySources } from '../../core/engine/triggers';
+import { RunFlag, runFlagOf } from '../../core/engine/flags';
 import type { RunOptions } from '../runs';
 import { runFire } from '../runs';
 import { frameChecks } from '../pricing';
@@ -271,11 +272,17 @@ export interface LineOptions {
   lost?: number;
 }
 
-/** The question's start state: the gathered first state, the pool (less what is kept back for unknown ice), no marks. */
-function startOf(q: RunnerQuestion, outside: Outside): RunnerWalkState {
+/**
+ * The question's start state: the gathered first state, the pool (less what is kept back for unknown ice), no marks but
+ * the run under way's own "cannot steal or trash" (the engine's RunFlag.cannotStealOrTrash: Trebuchet's trace, row 19's
+ * noSteal mark from the start).
+ */
+function startOf(state: GameState, server: string, q: RunnerQuestion, outside: Outside): RunnerWalkState {
   // "Reaches" is judged on the pool less the credits kept back for the unknown ice ahead (S7); none under the lock
   const pool = q.locked ? q.pool : Math.max(0, q.pool - outside.credits);
-  return { ...q.first, pool, damage: 0, core: 0, discard: 0, bounced: [], noSteal: false, labels: [] };
+  const run = state.activeRun;
+  const noSteal = !!run && run.server === server && runFlagOf(run, RunFlag.cannotStealOrTrash) > 0;
+  return { ...q.first, pool, damage: 0, core: 0, discard: 0, bounced: [], noSteal, labels: [] };
 }
 
 function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>, tail?: (ws: RunnerWalkState) => string, takePrice?: () => number[], grain?: WalkGrain): V {
@@ -321,7 +328,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const rig = q.rig.map(c => c.instanceId);
   const own = opts.worth;
   const outside = own ? { credits: 0, lost: 0, waste: 0 } : outsidePrice(state, q, options);
-  const start = startOf(q, outside);
+  const start = startOf(state, server, q, outside);
   // One question's memos: the end boards' worths, shared by the search and the line pass,
   // and the breach's worth by the fields it reads (walkWorth.ts endParts, BreachMemo). Each is a number of the question's
   // constants and its key's fields only, so a memo hit is the same number: play identical

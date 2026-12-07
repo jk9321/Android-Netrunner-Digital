@@ -3,7 +3,7 @@ import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, Turn
 import { breakBlocker, iceScript, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
 import { iceHushed } from '../../core/engine/lostAbilities';
 import { approachFacts, bioroidBreakClicks, breakPlans, selfBreakCredits, breakRoom, clickBreaks, iceFacts, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts, SWAP_LABEL } from '../runs';
-import { CARDS } from '../cards';
+import { CARDS, programRunCreditsOf } from '../cards';
 import type { HoldFacts, TollFacts } from '../cards/types';
 import { counters } from '../../core/engine/cardEffects';
 import { pricing, withPricing } from '../pricing';
@@ -11,6 +11,8 @@ import { memo } from '../valueModel';
 import { TurnFrom, counterCredits, hosted, nextTurn, runnerEarnings } from '../nextTurnMoney';
 import { FAIL, Traversal, chargeWork, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkWork } from '../walk/traversal';
 import { registerGathering } from '../walk/gathering';
+import { linkValue } from '../../core/scripts/effects';
+import { additionalRunCost } from '../../core/engine/actions/run';
 import { serverApproachTolls } from '../walk/tolls';
 import { isCentral, runCreditKind } from '../walk/runCredits';
 import { rigHostsOf } from '../walk/hosts';
@@ -430,6 +432,7 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
   // public), for both readings; X, the cards in the attacked server's root
   const run = start.runnerTurn ? undefined : state.activeRun;
   const shred = run && runFlagOf(run, RunFlag.shredArmed) > 0 ? { firstEnd: { x: state.corp.servers[run.server]?.root.length ?? 0 } } : {};
+  const link = linkValue(state);
   return {
     badPublicity: state.corp.badPublicity,
     threat: threatLevel(state),
@@ -453,7 +456,29 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     // R-210 (rules 1.13.13): a rig card taken from the rig takes the cards installed on it, for both readings
     ...(rigHosts ? { rigHosts } : {}),
     ...shred,
+    // Lucky Charm: the Runner may prevent a Corp card ending the run (WalkBoard.firstEnd.prevent), where Shred's is not armed
+    ...(shred.firstEnd ? {} : preventerOf(state, start)),
+    // The Runner's link, for a trace subroutine (WalkBoard.link)
+    ...(link ? { link } : {}),
+    // The additional cost to run each target (Cold Site Server, Reduced Service: the engine's additionalRunCost)
+    ...runCostsOf(state, targets),
   };
+}
+
+/** A rig card that may prevent a Corp card ending the run now (the engine's preventsEndRun: Lucky Charm), by rig index. */
+function preventerOf(state: GameState, start: WalkStart): Pick<WalkBoard, 'firstEnd'> {
+  const idx = start.rig.findIndex(c => getCardScript(c.cardCode)?.preventsEndRun?.(state, c));
+  return idx >= 0 ? { firstEnd: { x: 0, prevent: idx } } : {};
+}
+
+/** The additional cost to run each target server (6.9.1a; WalkBoard.runCosts), the servers with one only. */
+function runCostsOf(state: GameState, targets: WalkTarget[]): Pick<WalkBoard, 'runCosts'> {
+  const costs: Record<string, { clicks: number; credits: number }> = {};
+  for (const t of targets) {
+    const cost = additionalRunCost(state, t.server);
+    if (cost.clicks || cost.credits) costs[t.server] = cost;
+  }
+  return Object.keys(costs).length ? { runCosts: costs } : {};
 }
 
 /** R-261a: the rig's cards that break after a first break (WalkBoard.vials: Poison Vial), by rig index. */
@@ -640,12 +665,14 @@ function runCredits(state: GameState, start: WalkStart, servers?: string[]): { h
   if (run && !start.runnerTurn) {
     const stealth = stealthCredits(state);
     const pool = runFlagOf(run, RunFlag.poolLocked) > 0 ? 0 : state.runner.credits;
-    return { hosted: availableCredits(state, 'runner') - pool - run.bonusCredits - (run.badPublicityCredits ?? 0) - stealth, stealth };
+    // Credits that pay only programs' costs (Trickster Taka: the engine's paysFor, purpose 'program') join the hosted sum
+    const programs = start.rig.filter(c => programRunCreditsOf(c.cardCode) && getCardScript(c.cardCode)?.paysFor?.(state, c, { kind: 'program', card: c })).reduce((n, c) => n + counters(c, 'credit'), 0);
+    return { hosted: availableCredits(state, 'runner') - pool - run.bonusCredits - (run.badPublicityCredits ?? 0) - stealth + programs, stealth };
   }
   // Cezve's credits count where a run of the turn is on a central server (all of them, whichever run spends them: an
   // over-count for a turn that runs a remote and a central, a declared approximation)
   const central = !servers || servers.some(isCentral);
-  const sum = (kind: 'hosted' | 'stealth') => start.rig.filter(c => runCreditKind(c, central) === kind).reduce((n, c) => n + counters(c, 'credit'), 0);
+  const sum = (kind: 'hosted' | 'stealth') => start.rig.filter(c => runCreditKind(c, central, programRunCreditsOf(c.cardCode)) === kind).reduce((n, c) => n + counters(c, 'credit'), 0);
   return { hosted: sum('hosted'), stealth: sum('stealth') };
 }
 

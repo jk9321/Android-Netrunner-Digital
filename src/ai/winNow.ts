@@ -1,10 +1,10 @@
 import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, getCardScript, executeAction, findCardAnywhere, getLegalActions, isLegalAction } from '../core';
 import { agendaPoints, TurnFlag, turnFlag } from '../core/engine/cardEffects';
-import { certainHandCards, pointsToWin } from '../core/engine/helpers';
+import { certainHandCards, pointsToWin, turnKey } from '../core/engine/helpers';
 import { plan } from './pricing';
 import { tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
-import { CARDS, asAgendaPointsOf, clicksGivenOf, dividendsOf, placesCountersOf, scoredPointsOf, stolenPointsOf } from './cards';
+import { CARDS, asAgendaPointsOf, clicksGivenOf, dividendsOf, noScoreInstallTurnOf, placesCountersOf, scoredPointsOf, stolenPointsOf } from './cards';
 import { ownTurnDamage } from './effectValues';
 import { stealWins } from './valueModel';
 import { serverHold } from './corp/hold';
@@ -135,8 +135,11 @@ function canStillWin(state: GameState, need?: number): boolean {
     ? { ...state, corp: { ...corp, badPublicity: Infinity }, runner: { ...state.runner, tags: Infinity, coreDamage: Infinity } }
     : state;
   // An agenda scored can't also be spent as a source (Slash and Burn Agriculture trashes itself): its own share comes off
+  // Not scorable this turn: one installed this turn that says so (the engine's cannotScoreTurn), or an HQ copy of one
+  // that cannot be scored the turn it is installed (CardAI noScoreInstallTurn: Vulnerability Audit)
+  const turn = turnKey(state);
   const agendas = [...corp.hq, ...installed]
-    .filter(c => cardDef(c).type_code === 'agenda')
+    .filter(c => cardDef(c).type_code === 'agenda' && c.cannotScoreTurn !== turn && !(hq.has(c.instanceId) && noScoreInstallTurnOf(c.cardCode)))
     .map(c => ({
       card: c,
       points: scoredPointsOf(state, c) + (need === undefined && !hq.has(c.instanceId) ? scoreProgress(state, c) : 0),

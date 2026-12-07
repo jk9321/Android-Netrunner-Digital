@@ -179,9 +179,7 @@ describe('Uprising shared facts: points', () => {
     expect(scoredPointsOf(s, card(s, id))).toBe(2);
   });
 
-  // Known failing: the engine adds Megaprix Qualifier's extra point after its win check (score 7, no winner), so the
-  // search the win-now count plays never ends the game there (reported to the Ashes set thread)
-  it.fails('Megaprix Qualifier: the Corp at 5 plays the advance and the score that win', () => {
+  it('Megaprix Qualifier: the Corp at 5 plays the advance and the score that win', () => {
     const [s, id] = megaprixBoard();
     const pick = inDecision(s, 'corp', () => winNowAction(s));
     expect(pick).toMatchObject({ cardInstanceId: id });

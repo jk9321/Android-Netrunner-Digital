@@ -395,6 +395,16 @@ export interface CardAI {
    * its points. A fact, never a price (progress, valueModel.ts, prices the counters). Read by winNow.ts's win bound and its
    * search key. */
   scoreProgress?: (state: GameState, agenda: CardInstance) => number;
+  /** Runner card whose hosted credits pay only programs' costs during runs (Trickster Taka: the engine's paysFor, purpose
+   * 'program'): the walk counts them as run credits (walk/runCredits.ts runCreditKind, through its callers), for breaks and
+   * boosts and, a stated overcount, the run's other costs too (the walk keeps one hosted sum). */
+  programRunCredits?: true;
+  /** Agenda whose own "when stolen" damage the text pattern of effectValues.ts stealDamage does not read (Sting!: X net
+   * damage, X from the score areas): the net damage a steal does now. */
+  stealDamage?: (state: GameState) => number;
+  /** Agenda that cannot be scored the turn it is installed (Vulnerability Audit; the engine's cannotScoreTurn, set as it is
+   * installed): winNow.ts leaves an HQ copy out of what this turn can still score. */
+  noScoreInstallTurn?: true;
   /** A Corp card that can stop a run at its approach (StopperFacts): its cost and effect, read by corp/rez.ts runStopper. */
   stopper?: StopperFacts;
   /** An agenda worth other than its printed points as the Corp scores it now (Megaprix Qualifier: 1 more with another copy in

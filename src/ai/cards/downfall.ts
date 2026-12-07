@@ -1,0 +1,351 @@
+import { GameState } from '../../core';
+import { clickRate, cardRate } from '../valueModel';
+import { accessWorth, coreSlotWorth, damageWorth, muWorth, PACE, perTurn } from '../effectValues';
+import { tagCost, type RunOptions } from '../runs';
+import { CardAI } from './types';
+
+/**
+ * What the AI knows about each Downfall card's worth, one entry per card (see ./types.ts; docs/new-card-set.md
+ * RULE-SET-STEP-4). New-set cards get rough values in the shape of the older sets' entries (named guesses, owned by the
+ * learned rounds, RULE-NUMBERS-SWITCHES); the card's facts (what it pays, gives, gains) are stated where a reader takes
+ * them. A basic action click gains 1 credit or draws 1 card (rules 5.2.7a, 5.2.7b, 5.2.10a, 5.2.10b): a click ability
+ * is priced by what it gives beyond that.
+ */
+
+/** Copies of Sting! (26041) in a score area: its X is 1 plus the copies in the other player's. */
+const stings = (area: { cardCode: string }[]): number => area.filter(c => c.cardCode === '26041').length;
+/** Share of the Runner's runs that meet a given piece of ice (a rough guess, new-set rule). */
+const ICE_MET = 0.3;
+/** Share of turns an install or once-a-turn trigger comes up (a rough guess, new-set rule). */
+const SOME_TURNS = 0.5;
+
+export const DOWNFALL: Record<string, CardAI> = {
+  // ---- Runner ----
+  // Isolation: an installed resource trashed for 7 credits (the simulated play)
+  '26001': { synergy: { gives: { econ: 2 } } },
+  // Demolisher: +1 MU; each Corp trash cost 1 lower (the engine's trashCost); 1 credit on the first trash each turn
+  '26002': {
+    synergy: { gives: { trash: 1, econ: 0.5 } },
+    value: { rig: 2 },
+    runner: state => muWorth(state) + perTurn(state, PACE.paidTrashes * 2, 'runner'),
+  },
+  // Chisel: host ice -1 strength a hosted virus counter (the engine's strength), trashed at 0 or less as it is met
+  '26003': {
+    synergy: { gives: { virus: 1, trash: 1 } },
+    value: { rig: 1.5 },
+    runner: state => perTurn(state, PACE.runs * ICE_MET, 'runner'),
+    counters: { virus: () => 1 }, // A strength the breakers need not buy
+  },
+  // Stargate: once a turn, [click]: run R&D; on success, 1 of the top 3 trashed instead of a breach
+  '26004': {
+    synergy: { gives: { runs: 1, rd: 1, denial: 1 }, when: ['successfulRun'] },
+    value: { rig: 2 },
+    runner: state => perTurn(state, PACE.rdShare * accessWorth(state, 'rd'), 'runner'),
+    run: (state?: GameState): RunOptions => ({ noBreach: true, successBonus: state ? accessWorth(state, 'rd') : 1 }),
+  },
+  // Utae (icebreaker): its breaks are the engine's (a 1-credit break and an X-credit break once a run)
+  '26005': { synergy: { gives: { breakers: 1 } } },
+  // Climactic Showdown: removed as a turn begins; the Corp trashes an ice from the chosen server or the first HQ or R&D
+  // breach this turn accesses 2 more (the Corp picks the lesser for the Runner)
+  '26006': {
+    synergy: { gives: { hq: 1, rd: 1, denial: 0.5 } },
+    value: { rig: 1.5 },
+    runner: state => 2 * accessWorth(state, 'any') * PACE.success,
+  },
+  // Fencer Fueno: a credit as a turn begins and on each steal, spent after a successful run (the engine's
+  // paysAfterSuccessOnly); 3 or more at turn end cost 1 or the card
+  '26007': {
+    synergy: { gives: { econ: 1, trash: 0.5 }, when: ['successfulRun'] },
+    value: { rig: 1.5 },
+    runner: state => perTurn(state, PACE.runs * PACE.success, 'runner'),
+    counters: { credit: () => 0.9 }, // Run credits
+  },
+  // The Nihilist: 2 virus counters on the first virus install each turn; 2 counters spent as a turn begins draw 2 unless
+  // the Corp trashes its top card of R&D
+  '26008': {
+    synergy: { gives: { draw: 1, denial: 0.5 }, wants: { virus: 1.5 } },
+    value: { rig: 1.5 },
+    runner: state => perTurn(state, SOME_TURNS * cardRate(state, 'runner', 'later'), 'runner'),
+    counters: { virus: state => cardRate(state, 'runner', 'later') }, // Half of 2 cards drawn
+  },
+  // Trickster Taka: a credit as a turn begins and on each steal, spent on programs during runs (the engine's paysFor,
+  // purpose 'program'); 3 or more at turn end cost a tag or the card
+  '26009': {
+    synergy: { gives: { econ: 1, breakers: 0.5 } },
+    value: { rig: 1.5 },
+    runner: state => perTurn(state, 1, 'runner'),
+    counters: { credit: () => 0.9 }, // Run credits for breakers
+    programRunCredits: true,
+  },
+  // Az McCaffrey: Mechanical Prodigy (the first job, connection or hardware install each turn 1 cheaper)
+  '26010': { synergy: { gives: { install: 1, econ: 0.5 } } },
+  // Always Have a Backup Plan: run any server, and again if it fails (the second run is not priced: a plain run)
+  '26011': { synergy: { gives: { runs: 1.5 } }, run: (): RunOptions => ({}) },
+  // Blueberry!™ Diesel: draw 2, a look at the top 2
+  '26012': { synergy: { gives: { draw: 2 } } },
+  // Flip Switch: trash to jack out, to remove a tag, or to set a trace's base strength to 0 (the trace answer, prompts.ts)
+  '26013': {
+    synergy: { gives: { denial: 0.5 } },
+    value: { rig: 1 },
+    runner: state => (state.runner.tags > 0 ? tagCost(state) : clickRate()),
+  },
+  // Lucky Charm: removed from the game to prevent a Corp card ending the run, after a successful HQ run this turn (the
+  // engine's preventsEndRun, read by the walk's WalkBoard.firstEnd)
+  '26014': {
+    synergy: { gives: { runs: 0.5 }, wants: { hq: 1 }, when: ['successfulRun'] },
+    value: { rig: 1 },
+    runner: () => PACE.hqShare * PACE.success * clickRate(),
+  },
+  // Masterwork (v37): +1 MU; a draw on the first hardware install each turn; a hardware install as a run begins, 1 more
+  '26015': {
+    synergy: { gives: { draw: 0.5, install: 1 } },
+    value: { rig: 2 },
+    runner: state => muWorth(state) + perTurn(state, SOME_TURNS * PACE.drawTurns * cardRate(state, 'runner', 'later'), 'runner'),
+  },
+  // Bukhgalter (icebreaker): 2 credits the first time each turn it fully breaks an ice
+  '26016': { synergy: { gives: { breakers: 1, econ: 0.5 } } },
+  // "Baklan" Bochkin: a power counter on the first encounter each run; trashed with X counters to derez the encountered ice
+  // of strength X or less, for a tag (not walked: the hand-off's follow-up)
+  '26017': {
+    synergy: { gives: { denial: 1 }, wants: { runs: 1 } },
+    value: { rig: 1 },
+    runner: state => perTurn(state, SOME_TURNS * PACE.runs, 'runner') - tagCost(state) / Math.max(1, PACE.runs * 4),
+    counters: { power: () => 0.5 }, // A strength of the ice it can derez
+  },
+  // The Class Act: draw 4 at the end of the discard phase of the turn it is installed; a look at more cards on each
+  // turn's first draw
+  '26018': {
+    synergy: { gives: { draw: 2 } },
+    value: { rig: 2, draws: 4 },
+    runner: state => 4 * cardRate(state, 'runner', 'later') + perTurn(state, SOME_TURNS * cardRate(state, 'runner', 'later'), 'runner'),
+  },
+  // Lat: Ethical Freelancer (a draw at the end of the discard phase when the grip matches HQ)
+  '26019': { synergy: { gives: { draw: 0.5 } } },
+  // In the Groove: a card or a credit for each install this turn
+  '26020': { synergy: { gives: { draw: 1, econ: 0.5 }, wants: { install: 1 } } },
+  // Khusyuk: run R&D; on success, 1 card accessed from those set aside instead of a breach
+  '26021': {
+    synergy: { gives: { runs: 1, rd: 1.5 } },
+    run: (state?: GameState): RunOptions => ({ noBreach: true, successBonus: state ? accessWorth(state, 'rd') : 1 }),
+  },
+  // Spec Work: an installed program trashed for 4 credits and 2 cards
+  '26022': { synergy: { gives: { econ: 1.5, draw: 1 } } },
+  // Supercorridor: +2 MU, +1 maximum hand size, 2 credits at turn end on equal credits
+  '26023': {
+    synergy: { gives: { econ: 0.5 } },
+    value: { rig: 2.5 },
+    runner: state => 2 * muWorth(state) + coreSlotWorth(state) + perTurn(state, 0.1 * 2, 'runner'),
+  },
+  // Gauss (icebreaker): +3 strength the turn it is installed (the engine's turnStrengthKey)
+  '26024': { synergy: { gives: { breakers: 1 } } },
+  // Pelangi: 2 virus counters; once a turn a counter gives the encountered ice a subtype (not walked: the hand-off's
+  // follow-up)
+  '26025': {
+    synergy: { gives: { breakers: 0.5 }, wants: { virus: 0.5 } },
+    value: { rig: 1 },
+    runner: state => perTurn(state, 0.5, 'runner', 0, 2),
+    counters: { virus: () => 1 }, // A break by a breaker of another type
+  },
+  // Rezeki: a credit as a turn begins
+  '26026': {
+    turnIncome: { credits: 1 }, // When your turn begins, gain 1 credit
+    synergy: { gives: { econ: 1 } },
+    value: { rig: 1.5 },
+    runner: state => perTurn(state, 1, 'runner'),
+  },
+  // The Artist: once a turn, [click]: 2 credits; once a turn, [click]: an install from the grip 1 cheaper
+  '26027': {
+    clickMoney: { clicks: 1, credits: 2, once: true }, // Once per turn, [click]: gain 2
+    synergy: { gives: { econ: 1, install: 0.5 } },
+    value: { rig: 2 },
+    runner: state => perTurn(state, 1 + SOME_TURNS, 'runner'),
+  },
+  // Direct Access: run any server with both identities blank; shuffled back into the stack after
+  '26028': { synergy: { gives: { runs: 1 } }, run: (): RunOptions => ({}) },
+  // Rejig: an installed program or hardware back to the grip for a cheaper install
+  '26029': { synergy: { gives: { install: 1 } } },
+  // Whistleblower: on a successful run, trashed to name an agenda; the next copy accessed this run is stolen, no costs
+  '26030': {
+    synergy: { gives: { hq: 0.5, rd: 0.5 }, when: ['successfulRun'] },
+    value: { rig: 1 },
+    runner: state => perTurn(state, 0.1 * accessWorth(state, 'any'), 'runner', 0, 3),
+  },
+
+  // ---- Corp ----
+  // MirrorMorph: Endless Iteration (a credit or a fourth action after three different ones)
+  '26031': { synergy: { gives: { econ: 0.5 } } },
+  // Architect Deployment Test: one of the top 5 of R&D installed and rezzed free as it is scored
+  '26032': { synergy: { gives: { install: 1, ice: 0.5 }, when: ['onScore'] } },
+  // Calvin B4L3Y: once a turn, [click]: draw 2; may draw 2 when the Runner trashes it
+  '26033': {
+    synergy: { gives: { draw: 1.5 } },
+    value: { keep: 2, draws: 2 },
+    corp: (state, _code, { cost, risk, card }) => ({ keep: Math.max(0.3, perTurn(state, card, risk) + 2 * card * risk - cost) }),
+  },
+  // Nanoetching Matrix: once a turn, [click]: 2 credits; may gain 2 when the Runner trashes it
+  '26034': {
+    synergy: { gives: { econ: 1.5 } },
+    value: { keep: 2, econ: 2 },
+    corp: (state, _code, { cost, risk }) => {
+      const keep = Math.max(0.3, perTurn(state, 1, risk) + 2 * risk - cost);
+      return { keep, econ: keep };
+    },
+  },
+  // Hagen (-1 strength for each installed icebreaker: the engine's strength)
+  '26035': { synergy: { gives: { ice: 1 } } },
+  // Fully Operational: 2 credits or 2 cards, again for each iced remote with a root card
+  '26036': { synergy: { gives: { econ: 1.5, draw: 1 } } },
+  // Red Level Clearance: 2 of draw 2, gain 2, an install, gain a click
+  '26037': { synergy: { gives: { econ: 1, draw: 1, install: 0.5 } } },
+  // Cold Site Server: [click]: a power counter; each is an additional [click] and 1 credit to run this server (the engine's
+  // runCost, read by the walk); all removed as the Corp's turn begins
+  '26038': {
+    synergy: { gives: { denial: 1 } },
+    value: { keep: 1.5, upgrade: [1.5, 1] },
+    corp: (_state, _code, { cost }) => {
+      // A counter makes each run on its server cost a click and a credit more until the Corp's next turn
+      const tax = PACE.runs * (clickRate() + 1);
+      const remote = Math.max(0.3, PACE.remoteShare * tax - clickRate() - cost);
+      const central = Math.max(0.3, (PACE.hqShare + PACE.rdShare) * 0.5 * tax - clickRate() - cost);
+      return { keep: remote, upgrade: [remote, central] };
+    },
+    counters: { power: () => clickRate() + 1 }, // A click and a credit on the Runner's next run here
+  },
+  // Hyoubu Institute: Absolute Clarity (a credit on the first reveal each turn; [click]: reveal a grip or stack card)
+  '26039': { synergy: { gives: { econ: 0.5 } } },
+  // Project Yagi-Uda: an agenda counter for each advancement past 3; a counter swaps an HQ card with one in the attacked
+  // server during a run (a Corp paid ability, played by the generic chain)
+  '26040': {
+    synergy: { wants: { advance: 1 }, when: ['onScore'] },
+    counters: { agenda: () => clickRate() }, // A swap in a run: about a click of the Runner's lost (a rough guess)
+  },
+  // Sting!: X net damage as it is scored or stolen, X = 1 + the copies in the other player's score area
+  '26041': {
+    synergy: { gives: { damage: 1 }, when: ['onScore'] },
+    corpTurnDamage: state => 1 + stings(state.runner.scoreArea),
+    stealDamage: state => 1 + stings(state.corp.scoreArea),
+  },
+  // Public Health Portal: the top card of R&D revealed and 2 credits as a turn begins
+  '26042': {
+    turnIncome: { credits: 2 }, // When your turn begins, gain 2 credits
+    synergy: { gives: { econ: 1.5 } },
+    value: { keep: 2.5, econ: 2.5 },
+    corp: (state, _code, { cost, risk }) => {
+      const keep = Math.max(0.3, perTurn(state, 2, risk) - cost);
+      return { keep, econ: keep };
+    },
+  },
+  // Storgotic Resonator: a power counter on the first trash of a card of the Runner's faction each turn; [click] and a
+  // counter: 1 net damage
+  '26043': {
+    synergy: { gives: { damage: 1 } },
+    value: { keep: 1.5 },
+    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, SOME_TURNS * (damageWorth(state, 1) - clickRate()), risk) - cost) }),
+    counters: { power: state => damageWorth(state, 1) }, // A net damage
+  },
+  // Saisentan
+  '26044': { synergy: { gives: { ice: 1, damage: 1.5 } } },
+  // Complete Image: a card named and 1 net damage, repeated while the named card is hit (after a successful run)
+  '26045': { synergy: { gives: { damage: 1.5 }, when: ['successfulRun'] } },
+  // Letheia Nisei: a psi game as the Runner first approaches its server each run; bids that differ may trash it to send the
+  // Runner back to the outermost position (not walked: the hand-off's follow-up)
+  '26046': {
+    synergy: { gives: { denial: 1 } },
+    value: { keep: 1.5, upgrade: [2, 1.5] },
+    corp: (_state, _code, { cost }) => {
+      // About half the runs here meet the server's ice again, once
+      const once = 0.5 * PACE.runs * clickRate();
+      const value = Math.max(0.3, once - cost);
+      return { keep: value, upgrade: [value, value] };
+    },
+  },
+  // Remastered Edition: an agenda counter as it is scored, spent for an advancement counter
+  '26047': {
+    synergy: { gives: { advance: 1 }, when: ['onScore'] },
+    counters: { agenda: () => clickRate() + 1 }, // An advancement counter: the click and the credit it saves
+  },
+  // Daily Quest: 3 credits as a turn begins unless the Runner ran it successfully last turn; the Runner gains 2 on each
+  // successful run on it
+  '26048': {
+    synergy: { gives: { econ: 1.5 }, when: ['successfulRun'] },
+    value: { keep: 2.5, econ: 2.5 },
+    corp: (state, _code, { cost, risk }) => {
+      const keep = Math.max(0.3, perTurn(state, 3 * (1 - PACE.remoteShare * PACE.runs * PACE.success), risk) - cost);
+      return { keep, econ: keep };
+    },
+  },
+  // Tiered Subscription: a credit the first time each turn a run begins
+  '26049': {
+    synergy: { gives: { econ: 1 } },
+    value: { keep: 1.5, econ: 1.5 },
+    corp: (state, _code, { cost, risk }) => {
+      const keep = Math.max(0.3, perTurn(state, Math.min(1, PACE.runs), risk) - cost);
+      return { keep, econ: keep };
+    },
+  },
+  // Congratulations! (a credit to the Corp as the Runner passes it)
+  '26050': { synergy: { gives: { ice: 1, econ: 1 } } },
+  // Loot Box
+  '26051': { synergy: { gives: { ice: 1, econ: 0.5 } } },
+  // Focus Group: advancement counters paid for, by the grip's cards of a type (after a successful run)
+  '26052': { synergy: { gives: { advance: 1 }, when: ['successfulRun'] } },
+  // Game Over: the Runner's installed non-icebreakers of a type trashed, 3 credits each to keep one (after a steal)
+  '26053': { synergy: { gives: { denial: 2 } } },
+  // Increased Drop Rates: revealed in R&D; a bad publicity removed on access unless the Runner takes a tag
+  '26054': {
+    synergy: { gives: { tags: 0.5 } },
+    value: { keep: 1, upgrade: [1, 1] },
+    corp: (state, _code, { cost }) => {
+      const value = Math.max(0.3, (state.corp.badPublicity > 0 ? 1 : 0.5) * Math.min(1, tagCost(state)) - cost);
+      return { keep: value, upgrade: [value, value] };
+    },
+  },
+  // Divested Trust: forfeited on a steal of another agenda for 5 credits and that agenda back to HQ
+  '26055': { synergy: { gives: { econ: 1, denial: 1 } } },
+  // SDS Drone Deployment: an installed program trashed to steal it (the engine's stealCost programs, read by runs.ts
+  // stealTax); a program trashed as it is scored
+  '26056': { synergy: { gives: { denial: 1.5 }, when: ['onScore'] } },
+  // Roughneck Repair Squad: [click][click][click]: 6 credits, a bad publicity removed
+  '26057': {
+    synergy: { gives: { econ: 1.5 } },
+    value: { keep: 2, econ: 2 },
+    corp: (state, _code, { cost, risk }) => {
+      // 6 credits for the 3 a turn of basic clicks pays, on the turns it is used
+      const keep = Math.max(0.3, perTurn(state, SOME_TURNS * 3, risk) - cost);
+      return { keep, econ: keep };
+    },
+  },
+  // Afshar (on HQ only 1 of its printed subroutines may be broken each encounter: the engine's breakRestriction, read by
+  // the break plans)
+  '26058': { synergy: { gives: { ice: 1, denial: 1 } } },
+  // Sandstone (a virus counter on each encounter, -1 strength each: the engine's strength)
+  '26059': { synergy: { gives: { ice: 1 } } },
+  // Trebuchet: a bad publicity as it is rezzed; its Trace[6] stops steals and trashes for the run (the trace answers,
+  // prompts.ts; the walk's trace price, walk/traversal.ts)
+  '26060': { synergy: { gives: { ice: 1, denial: 1 } }, rezEffect: true },
+  // Secure and Protect: an ice found and installed on a central, 3 cheaper
+  '26061': { synergy: { gives: { ice: 1.5, econ: 0.5 } } },
+  // Reduced Service: up to 4 power counters bought as it is rezzed; each is 2 credits more to run this server (the
+  // engine's runCost, read by the walk); one removed on each successful central run
+  '26062': {
+    synergy: { gives: { denial: 1.5 }, when: ['successfulRun'] },
+    value: { keep: 1.5, upgrade: [2, 1] },
+    corp: (_state, _code, { cost }) => {
+      // Its counters are priced by countersWorth on the board, so only what holding it gives before they are bought
+      const remote = Math.max(0.3, 1 - cost);
+      return { keep: remote, upgrade: [remote, remote] };
+    },
+    counters: { power: () => 2 * PACE.runs * PACE.remoteShare }, // 2 credits on each run here
+  },
+  // Vulnerability Audit: not scored the turn it is installed (the engine's cannotScoreTurn, read by winNow.ts)
+  '26063': { synergy: { gives: {} }, noScoreInstallTurn: true },
+  // CSR Campaign: may draw 1 as a turn begins
+  '26064': {
+    synergy: { gives: { draw: 1 } },
+    value: { keep: 2, draws: 1 },
+    corp: (state, _code, { cost, risk, card }) => ({ keep: Math.max(0.3, perTurn(state, card, risk) - cost) }),
+  },
+  // Rime (rezzed like a non-ice card during runs here: the engine's rezzesLikeNonIce; +1 strength to the server's ice)
+  '26065': { synergy: { gives: { ice: 1, denial: 0.5 } } },
+};
+

@@ -50,20 +50,22 @@ const P3_GAPS: Record<string, number> = {
  * both scores, Mavirus at score 4.
  */
 /*
+ * Downfall (rough new-set values, 2026-12-07): its 12 Corp formula cards take their cost off once, and one sits on the
+ * same floor unrezzed on this board: Letheia Nisei (its one replayed approach is worth less than its cost) at both scores.
  * Uprising (rough new-set values, 2026-12-07): its 9 Corp formula cards take their cost off once, and three sit on the
  * same floor unrezzed on this board, at both scores: Bass CH1R180G4, La Costa Grid and Cayambe Grid (each worth less than
  * its rez cost here).
  */
 const FLOORED: Record<number, Record<string, number>> = {
-  0: { 'Vovô Ozetti': 0.23, 'Wage Workers': 0.61, 'Cybersand Harvester': 0.51, 'Hearts and Minds': 0.09, 'Nanisivik Grid': 1.52, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 2.16, 'Vladisibirsk City Grid': 0.8, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
-  4: { 'Wage Workers': 0.79, 'Cybersand Harvester': 0.69, 'Hearts and Minds': 0.21, 'Magistrate Revontulet': 0.05, 'Nanisivik Grid': 1.52, 'Vera Ivanovna Shuyskaya': 0.89, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 2.17, 'Vladisibirsk City Grid': 0.8, Mavirus: 0.97, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
+  0: { 'Vovô Ozetti': 0.23, 'Wage Workers': 0.61, 'Cybersand Harvester': 0.51, 'Hearts and Minds': 0.09, 'Nanisivik Grid': 1.52, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 2.16, 'Vladisibirsk City Grid': 0.8, 'Letheia Nisei': 0.67, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
+  4: { 'Wage Workers': 0.79, 'Cybersand Harvester': 0.69, 'Hearts and Minds': 0.21, 'Magistrate Revontulet': 0.05, 'Nanisivik Grid': 1.52, 'Vera Ivanovna Shuyskaya': 0.89, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 2.17, 'Vladisibirsk City Grid': 0.8, Mavirus: 0.97, 'Letheia Nisei': 0.67, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
 };
 
 describe('valuation V-A known answers', () => {
   const corpCodes = EFFECT_CODES.filter(c => getCardDefinition(c).side_code === 'corp');
 
-  it('has the 48 Corp formula cards the audit measured, Parhelion\'s 12, Midnight Sun\'s 10 and Uprising\'s 9', () => {
-    expect(corpCodes.length).toBe(48 + 12 + 10 + 9);
+  it('has the 48 Corp formula cards the audit measured, Parhelion\'s 12, Midnight Sun\'s 10, Downfall\'s 12 and Uprising\'s 9', () => {
+    expect(corpCodes.length).toBe(48 + 12 + 10 + 12 + 9);
     const titles = new Set(corpCodes.map(c => getCardDefinition(c).title));
     for (const t of Object.keys(P3_GAPS)) expect(titles, t).toContain(t);
   });
@@ -90,9 +92,10 @@ describe('valuation V-A known answers', () => {
   // V-B B2 (ruling 3): econValue's readers only asked whether it was defined. isEconAsset gives the same answer on every
   // Corp card with an AI entry: these 15, the set econValue was defined for on 15 boards of deals 1001, 2181 and 1641
   // (never 0, never varying by board), measured before econValue was deleted
-  // Midnight Sun: Refuge Campaign (an `econ` entry) is the 16th
-  it('isEconAsset is true for exactly the 15 cards econValue priced, and Refuge Campaign', () => {
+  // Midnight Sun: Refuge Campaign (an `econ` entry) is the 16th. Downfall: Nanoetching Matrix, Public Health Portal,
+  // Daily Quest, Tiered Subscription and Roughneck Repair Squad (`econ` entries)
+  it('isEconAsset is true for exactly the 15 cards econValue priced, Refuge Campaign and five Downfall assets', () => {
     const codes = [...new Set([...Object.keys(CARDS), ...Object.keys(CARD_VALUES)])].filter(c => getCardDefinition(c)?.side_code === 'corp');
-    expect(codes.filter(isEconAsset).sort()).toEqual(['30037', '30053', '30071', '33033', '34033', '34050', '34058', '34099', '34107', '34108', '34115', '35039', '35040', '35062', '35072', '36057']);
+    expect(codes.filter(isEconAsset).sort()).toEqual(['26034', '26042', '26048', '26049', '26057', '30037', '30053', '30071', '33033', '34033', '34050', '34058', '34099', '34107', '34108', '34115', '35039', '35040', '35062', '35072', '36057']);
   });
 });

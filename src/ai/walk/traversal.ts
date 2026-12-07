@@ -314,8 +314,15 @@ export interface WalkBoard {
    * attacked server's root. The first end of the first target's run is the Corp's choice of the end and the run going
    * on, the run going on only with fewer than X cards in HQ (`hq`, constant in the walk); the X cards are priced 0 (the
    * Corp pays whenever the end is worse for the Runner, the safe side).
+   * `prevent` (Lucky Charm, the engine's preventsEndRun: "Prevent a Corp card ability from ending the run", an interrupt
+   * the Runner may use once, removing the card): the rig index of the card; the first end of any run of the walk while it
+   * is in the rig is the Runner's choice of the end and the run going on, the card gone (X unread).
    */
-  firstEnd?: { x: number };
+  firstEnd?: { x: number; prevent?: number };
+  /** The additional cost to run each target server (6.9.1a; the engine's additionalRunCost), by server id; none when absent. */
+  runCosts?: Record<string, { clicks: number; credits: number }>;
+  /** The Runner's link (rules 10.7.1; the engine's linkValue), read by a trace subroutine (SubFacts.trace); 0 when absent. */
+  link?: number;
   /** The cards the turn's first basic draw gives (Verbal Plasticity: "The first time each turn you take the basic action to draw 1 card, instead draw 2 cards"; the engine's firstBasicDraw); 1 without one. */
   firstDraw: number;
   /** What the Runner's cards do as each run begins (6.9.1c): RunBegin, by rig index, in rig order. */
@@ -762,7 +769,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
   fromTurnStart(ws: S, later: number): V {
     if (!this.startsTurn || ws.clicks < this.targets.length - 1) return this.r.fail;
     const fund = this.board.badPublicity + ws.bp;
-    const fresh = this.board.firstEnd ? { endUsed: true } : {};
+    const fresh = this.board.firstEnd && this.board.firstEnd.prevent === undefined ? { endUsed: true } : {};
     return this.r.lose(ws, later, w => this.runBegins({ ...w, spike: false, usedRun: [], enc: 0, fund, moved: false, startRun: true, owed: later, ...fresh }, x => this.approach(x, 0, this.targets[0].ice.length - 1)));
   }
 
@@ -817,7 +824,10 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // R-265: the run before this one has ended (6.9.6d): its run-long marks are gone (CR 6.8.5)
     if (this.r.newRun) ws = this.r.newRun(ws);
     const runs = this.targets.length - j;
-    if (ws.clicks < runs) return this.r.fail;
+    // The additional cost to run this server (6.9.1a; WalkBoard.runCosts: Cold Site Server's clicks and credits, Reduced
+    // Service's credits), paid as the run is initiated, from the pool, before the fund is filled (6.9.1b)
+    const cost = this.board.runCosts?.[this.targets[j].server];
+    if (ws.clicks < runs + (cost?.clicks ?? 0)) return this.r.fail;
     const key = `b|${this.inner[j][this.targets[j].ice.length - 1] ?? this.targets[j].server}|${this.later[j]}|${ws.clicks}|${ws.tags}|${ws.grip}|${ws.stack}|${ws.corp}|${ws.hosted}|${ws.stealth}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.useKey(ws, false)}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${this.r.keyTail(ws)}`;
     const hit = this.memo.get(key);
     if (hit !== undefined) return hit;
@@ -825,10 +835,11 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const fund = this.board.badPublicity + ws.bp;
     // Once-a-run uses and the run's encounters start again with each run, as Pressure Spike's use does
     // A run the walk begins is not Shred's (WalkBoard.firstEnd: the first target's run, from its start or under way)
-    const fresh = this.board.firstEnd ? { endUsed: true } : {};
+    const fresh = this.board.firstEnd && this.board.firstEnd.prevent === undefined ? { endUsed: true } : {};
     // A run the walk begins is not the turn-start run (R-33a: its first-ice uses are that run's only)
     const own = this.board.turnStart ? { startRun: false } : {};
-    let best = this.runBegins({ ...ws, clicks: ws.clicks - 1, spike: false, usedRun: [], enc: 0, fund, moved: false, ...fresh, ...own }, w => this.approach(w, j, this.targets[j].ice.length - 1));
+    const begin = (w: S) => this.runBegins({ ...w, clicks: w.clicks - 1 - (cost?.clicks ?? 0), spike: false, usedRun: [], enc: 0, fund, moved: false, ...fresh, ...own }, x => this.approach(x, j, this.targets[j].ice.length - 1));
+    let best = cost?.credits ? this.r.payPool(ws, cost.credits, begin) : begin(ws);
     if (ws.clicks > runs) {
       if (this.drawUseful && ws.stack > 0) {
         // 5.2.7c; the turn's first draw may give more (WalkBoard.firstDraw), at most the stack
@@ -1027,6 +1038,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // R-180 (WalkBoard.firstEnd): Shred's first end, the run going on (`on`, the way on from where the end came) or the
     // Corp's choice of the end and the run going on
     const f = this.board.firstEnd;
+    // Lucky Charm (WalkBoard.firstEnd.prevent): while it is in the rig, the Runner's choice of the end (the card kept for
+    // a later end) and the run going on, the card gone
+    if (f && on && !ws.endUsed && f.prevent !== undefined) {
+      if (ws.gone.includes(f.prevent)) return this.ended(ws, j);
+      return this.r.runner(this.ended(ws, j), on({ ...ws, endUsed: true, gone: this.taken(ws.gone, [f.prevent]) }));
+    }
     if (f && on && !ws.endUsed) {
       const w = { ...ws, endUsed: true };
       if (this.board.hq < f.x) return on(w);
@@ -1530,6 +1547,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // "X or end the run": the Corp chooses (ruling 6); row 9, the reading's: the end taken, or the Corp's choice of the two
     if (f.orEndRun && this.r.orEndTakesEnd) return this.ended(ws, at.j, then);
     let best = this.effects(ws, card, f.does, sub, 0, then, at);
+    // A trace (10.8.6): the Runner beats it by raising its link to the trace strength, the Corp spending all it holds
+    // first (ruling 6; runs.ts traceNeed, the price's count), else the effects resolve
+    if (f.trace && !noSpend) {
+      const need = Math.max(0, f.trace.base + ws.corp - (this.board.link ?? 0));
+      best = this.r.runner(best, need === 0 ? then(ws) : this.pay(ws, need, then));
+    }
     // "unless the Runner pays N" (1.16.11b): paid as it resolves, run-only credits first (10.6.3a: the fund pays any cost
     // during the run)
     const as = (v: V, answer: 'pay' | 'net' | 'jack' | 'trash' | 'click', idx?: number): V => (this.st ? this.r.step!({ kind: 'unless', ice: card, sub, answer, ...(idx !== undefined ? { idx } : {}) }, v) : v);
@@ -1575,6 +1598,9 @@ export class Traversal<V, S extends WalkState = WalkState> {
         return this.r.lose(ws, e.n, next);
       case 'corpGainsCredits':
         return next({ ...ws, corp: ws.corp + (e.n === 'perRunnerTag' ? ws.tags : e.n), moved: true });
+      case 'runnerGainsCredits':
+        // Congratulations!: the credits come to the Runner's pool as it resolves (the pool needed before them, less them)
+        return this.r.gain(ws, e.n, next);
       case 'damage': {
         // 10.4.4: more damage than the cards in the grip is a flatline; each point takes a card (10.4.2)
         const n = e.n === 'runnerTags' ? ws.tags : e.n;
