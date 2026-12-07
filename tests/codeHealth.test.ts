@@ -499,13 +499,14 @@ describe('AI code health (audit guards)', () => {
   // prompts, runs, threatModel; a copy of the money in handValues would break one owner per quantity. freeRez.ts's
   // pendingFreeRezzes reads the free-rez tag use from the card entries (cards/, in the cycle), so freeRez.ts is in it too
   // (F119); a code list in freeRez.ts would leave a new set's free-rez card out. A new set's card file joins the cycle as
-  // the other set files do (cards/index.ts imports it; it reads effectValues and valueModel, which read cards/): 19.
-  it('keeps corp/ and runner/ out of every import cycle, and the largest cycle in src/ai at or under 19 modules (29 before R8, ai-runner-rd-2c)', () => {
+  // the other set files do (cards/index.ts imports it; it reads effectValues and valueModel, which read cards/): 19, and 20
+  // with Midnight Sun's.
+  it('keeps corp/ and runner/ out of every import cycle, and the largest cycle in src/ai at or under 20 modules (29 before R8, ai-runner-rd-2c)', () => {
     const found = cycles(importGraph());
     expect(found.filter(c => c.some(f => f.startsWith('corp/'))), 'corp/ reads the valuation layer; the layer reads corp/ only through corpPorts.ts').toEqual([]);
     // runner/ holds the order only (tracker R-28)
     expect(found.filter(c => c.some(f => f.startsWith('runner/'))), 'runner/ reads the agent only through its context (runner/core.ts RunnerContext)').toEqual([]);
-    expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(19);
+    expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(20);
   });
 
   // Tracker R-28 (parked): the cycle that holds the Runner agent is these four and does not grow; ending it needs a

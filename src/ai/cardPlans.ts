@@ -93,6 +93,32 @@ export const CARD_PLANS: Record<string, CardPlan> = {
       ready: tagReady,
     },
   },
+  // Backroom Machinations: a tag removed for 1 agenda point (its tag use, F119); the tag's worth to the Corp given up
+  '33055': {
+    side: 'corp',
+    hand: {
+      payoff: (state, card) => {
+        const tags = Math.max(1, state.runner.tags);
+        const tag = tagsWorth(state, 'corp', tags) - tagsWorth(state, 'corp', tags - 1);
+        return net(state, card, pointGain(progress(state, 'corp'), tagUseEffect(state, card).corpPoints ?? 0) - tag);
+      },
+      ready: tagReady,
+    },
+  },
+  // Trust Operation: play only if the Runner is tagged; a resource trashed (at the rig's trash price, as Retribution's) and a
+  // card from Archives installed and rezzed free, while Archives holds one
+  '33065': {
+    side: 'corp',
+    hand: {
+      payoff: (state, card) => {
+        const e = tagUseEffect(state, card);
+        const archived = state.corp.archives.faceUp.length + state.corp.archives.faceDown.length > 0 ? cardRate(state, 'corp', 'now') : 0;
+        const resource = state.runner.rig.resources.length > 0 ? trashedCardCost(state) : 0;
+        return net(state, card, (e.trashRig ?? 0) * resource + (e.install ?? 0) * archived);
+      },
+      ready: tagReady,
+    },
+  },
   // Public Trail: play only if the Runner made a successful run last turn; a tag unless they pay 8
   '30057': {
     side: 'corp',

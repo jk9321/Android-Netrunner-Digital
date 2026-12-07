@@ -289,7 +289,8 @@ const NO_HIT: AccessHit = { damage: 0, tags: 0, credits: 0 };
  * damage" in the text (Angelique's Threat ability does 1 meat; her access does 2). Where it springs is the sentence's own
  * (Urtica "while it is installed", Angelique "while it is rezzed", Byte! and Behold! "anywhere except in Archives"). Byte!: a tag and 3 net if the Corp pays
  * 4; Behold!: 2 tags if the Corp pays 4; Urtica Cipher: 2 net plus 1 per advancement counter while installed; Esca: 1
- * credit lost, and 1 net if the Runner is tagged; Angelique: 2 meat while rezzed if the Corp pays 2. Nothing where the
+ * credit lost, and 1 net if the Runner is tagged; Angelique: 2 meat while rezzed if the Corp pays 2; Chekist Scion: a tag plus 1 per advancement counter while installed;
+ * Mavirus: 1 net while rezzed. Nothing where the
  * card's text keeps it from springing in `zone`, or when the Corp can't pay. Credits lost come from the credit pool (the
  * engine's loseCredits). Read on the board the access happens on (the Corp's credits, the Runner's tags).
  */
@@ -308,8 +309,11 @@ export function accessHit(state: GameState, code: string, advancements: number, 
   if (pay && state.corp.credits < Number(pay[1])) return NO_HIT;
   const m = clause.match(/do (\d+) (?:net|meat) damage/i);
   const untagged = /if they are tagged, do/i.test(clause) && state.runner.tags === 0;
-  const damage = m && !untagged ? Number(m[1]) + (/plus 1 net damage for each hosted advancement counter/i.test(clause) ? advancements : 0) : 0;
-  const tags = Number(clause.match(/give (?:the runner|them) (\d+) tags?/i)?.[1] ?? 0);
+  // Mavirus: "If this upgrade is rezzed, do 1 net damage"
+  const unrezzed = /if this (?:upgrade|asset) is rezzed, do/i.test(clause) && zone !== 'rezzed';
+  const damage = m && !untagged && !unrezzed ? Number(m[1]) + (/plus 1 net damage for each hosted advancement counter/i.test(clause) ? advancements : 0) : 0;
+  // Chekist Scion: "give them 1 tag plus 1 tag for each hosted advancement counter"
+  const tags = Number(clause.match(/give (?:the runner|them) (\d+) tags?/i)?.[1] ?? 0) + (/plus 1 tag for each hosted advancement counter/i.test(clause) ? advancements : 0);
   const credits = Number(clause.match(/(?:they|the runner) loses? (\d+) credits?/i)?.[1] ?? 0);
   return { damage, tags, credits };
 }

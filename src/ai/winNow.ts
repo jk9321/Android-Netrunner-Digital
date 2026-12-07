@@ -4,7 +4,7 @@ import { certainHandCards, pointsToWin } from '../core/engine/helpers';
 import { plan } from './pricing';
 import { tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
-import { CARDS, clicksGivenOf, dividendsOf, placesCountersOf } from './cards';
+import { CARDS, asAgendaPointsOf, clicksGivenOf, dividendsOf, placesCountersOf } from './cards';
 import { ownTurnDamage } from './effectValues';
 import { stealWins } from './valueModel';
 import { serverHold } from './corp/hold';
@@ -141,7 +141,10 @@ function canStillWin(state: GameState, need?: number): boolean {
       card: c,
       points: (cardDef(c).agenda_points ?? 0) + (need === undefined && !hq.has(c.instanceId) ? scoreProgress(state, c) : 0),
       cost: Math.max(0, advancementRequirement(atMost, c) - (c.advancementCounters ?? 0)) + (hq.has(c.instanceId) ? 1 : 0) + (own.get(c.instanceId) ?? 0),
-    }));
+    }))
+    // An operation that goes to the score area as an agenda (CardAI asAgenda: Myōshu, Backroom Machinations): its points
+    // for the click that plays it (its play condition and cost are the search's)
+    .concat(corp.hq.filter(c => asAgendaPointsOf(c.cardCode) > 0).map(c => ({ card: c, points: asAgendaPointsOf(c.cardCode), cost: 1 + (own.get(c.instanceId) ?? 0) })));
   // Smallest total cost reaching the points needed (a handful of agendas: every subset); and the most points a set
   // that fits can score (the kill side's Neurospike)
   let best = Infinity;

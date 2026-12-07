@@ -788,6 +788,22 @@
    }
   ]
  },
+ "Gain 1 [credit] for each rezzed piece of harmonic ice.": {
+  "does": [
+   {
+    "kind": "corpGainsCredits",
+    "n": 1,
+    "per": "rezzedHarmonic"
+   }
+  ]
+ },
+ "Trash this ice.": {
+  "does": [
+   {
+    "kind": "trashThisIce"
+   }
+  ]
+ },
  "Do 2 net damage": {
   "does": [
    {
