@@ -1,0 +1,4 @@
+Learn corp-1 step 8 (spsa) at 2c0b342d6c3140a03a1e7d7385dc298ece3d49e8, side corp
+pairs 1800, read 1794, dropped 6; capped games plus 15, minus 16, both 6; mean game 73.5 s
+spsa: a_k 1.8224, c_k 0.1187, held group:creditSlide; gradient -0.019 0.056 0.131
+next: step 9 (spsa)
