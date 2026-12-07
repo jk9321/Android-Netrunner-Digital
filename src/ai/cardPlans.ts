@@ -105,14 +105,14 @@ export const CARD_PLANS: Record<string, CardPlan> = {
       ready: tagReady,
     },
   },
-  // Trust Operation: play only if the Runner is tagged; a resource trashed (at the rig's trash price, as Retribution's) and a
-  // card from Archives installed and rezzed free, while Archives holds one
+  // Trust Operation: play only if the Runner is tagged; a resource trashed (at the rig's trash price, as Retribution's) and the
+  // best card the Corp knows in its Archives installed and rezzed free (its worth as a rezzed card, no rez cost paid)
   '33065': {
     side: 'corp',
     hand: {
       payoff: (state, card) => {
         const e = tagUseEffect(state, card);
-        const archived = state.corp.archives.faceUp.length + state.corp.archives.faceDown.length > 0 ? cardRate(state, 'corp', 'now') : 0;
+        const archived = Math.max(0, ...archivedInstallables(state).map(c => corpCardValue({ ...c, isRezzed: true, faceUp: true }, state)));
         const resource = state.runner.rig.resources.length > 0 ? trashedCardCost(state) : 0;
         return net(state, card, (e.trashRig ?? 0) * resource + (e.install ?? 0) * archived);
       },
@@ -215,3 +215,10 @@ export const hasBoardPlan = (state: GameState, side: SideCode): boolean => board
 /** Baker installed and no stealth credit to run it on: worth feeding Methuselah for. */
 export const bakerWantsFuel = (state: GameState): boolean => state.runner.rig.programs.some(c => c.cardCode === BAKER) && runStealthCredits(state) < 1;
 
+/** The Archives cards an "install from Archives" can put on the board: everything but operations and agendas (the Corp sees all of Archives). */
+function archivedInstallables(state: GameState): CardInstance[] {
+  return [...state.corp.archives.faceUp, ...state.corp.archives.faceDown].filter(c => {
+    const type = cardDef(c).type_code;
+    return type !== 'operation' && type !== 'agenda';
+  });
+}

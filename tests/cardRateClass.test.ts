@@ -11,7 +11,6 @@ import { describe, expect, it } from 'vitest';
  */
 const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   'cardPlans.ts': [
-    ['now', 'Trust Operation: a card installed from Archives'],
     ['now', 'Sell Out: 2 cards with the play (#24)'],
     ['now', 'principiaFuel: Knickknack fuel (#23)'],
   ],
@@ -52,7 +51,6 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
     ['now', 'Moon Pool: a card from Archives'],
   ],
   'cards/parhelion.ts': [
-    ['now', 'sabotageWorth: cards the Corp loses to sabotage (Time Bomb, Chastushka)'],
     ['now', 'Katorga Breakout: a heap card to the grip at the run’s end'],
     ['now', 'Raindrops Cut Stone power counter: a card at the run’s end'],
     ['now', 'Nga power counter: a card the Corp loses'],
@@ -79,6 +77,7 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   'effectValues.ts': [
     ['now', 'damageWorth: a card lost to damage (#20)'],
     ['now', 'coreSlotWorth: a hand slot lost (#21)'],
+    ['now', 'sabotageWorth: cards the Corp loses to sabotage (Time Bomb, Chastushka)'],
     ['now', "corpEffect's ctx.card (#31; R-14p splits it)"],
   ],
   // L-02 item 35: #15 (addRigCard) and #16 (playedWorth's rig payout) are one call in the owner, still 'later'

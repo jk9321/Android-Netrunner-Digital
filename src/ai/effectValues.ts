@@ -504,6 +504,13 @@ export function coreDamageWorth(state: GameState): number {
   return coreSlotWorth(state) + flatlineWorth(state) * clock;
 }
 
+/** Share of a card's rate one card the Corp trashes to sabotage is worth (it trashes its least useful: a rough guess, new-set rule). */
+const SABOTAGE_SHARE = 0.6;
+/** Sabotage n (rules 10.12): the Corp trashes n cards of its choice from HQ and/or the top of R&D. Read by Time Bomb and the Midnight Sun saboteurs. */
+export function sabotageWorth(state: GameState, n: number): number {
+  return n * SABOTAGE_SHARE * cardRate(state, 'corp', 'now');
+}
+
 export interface CorpEffect {
   /** Worth to the Corp once installed (and the Runner's gain from trashing it). */
   keep: number;

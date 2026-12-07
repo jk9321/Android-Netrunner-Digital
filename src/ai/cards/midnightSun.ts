@@ -1,9 +1,8 @@
 import { GameState, cardDef } from '../../core';
 import { isBioroid } from '../../core/engine/ice';
 import { cardRate } from '../valueModel';
-import { accessWorth, coreDamageWorth, coreSlotWorth, damageWorth, PACE, perTurn } from '../effectValues';
+import { accessWorth, coreDamageWorth, coreSlotWorth, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
 import { tagCost, type RunOptions } from '../runs';
-import { sabotageWorth } from './parhelion';
 import { CardAI, TagUse } from './types';
 
 /**

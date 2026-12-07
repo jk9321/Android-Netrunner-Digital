@@ -3,7 +3,7 @@ import { turnKey } from '../../core/engine/helpers';
 import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
 import { runnerPorts } from '../runnerPorts';
 import { cardRate, flatlineWorth } from '../valueModel';
-import { accessWorth, coreDamageWorth, coreSlotWorth, counterWorthOf, damageWorth, lock, PACE, perTurn, runSuccess } from '../effectValues';
+import { accessWorth, coreDamageWorth, coreSlotWorth, counterWorthOf, damageWorth, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { P } from '../pricing';
@@ -31,10 +31,6 @@ const BOREHOLE_TURN_KEPT = 0.75;
 /** Superdeep Borehole's worth with `left` counters: the game end, less a share for each turn the Runner has to trash it. */
 const boreholeWorth = (state: GameState, left: number): number => flatlineWorth(state) * BOREHOLE_TURN_KEPT ** Math.max(0, left - 1);
 
-/** Share of a card's rate one card the Corp trashes to sabotage is worth (it trashes its least useful: a rough guess, new-set rule). */
-const SABOTAGE_SHARE = 0.6;
-/** Sabotage n (rules 10.12): the Corp trashes n cards of its choice from HQ and/or the top of R&D. Read by Time Bomb and the Midnight Sun saboteurs. */
-export const sabotageWorth = (state: GameState, n: number): number => n * SABOTAGE_SHARE * cardRate(state, 'corp', 'now');
 
 /** Hypoxia's tag use (F119): "Play only if the Runner is tagged. Do 1 core damage. The Runner gets -1 allotted click for
  * their next turn." (the click is no kind yet). */
