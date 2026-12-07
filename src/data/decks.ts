@@ -93,6 +93,10 @@ export const BETA_DEFAULT_DECK_IDS: string[] = [
   'nrdb-initialize-deck', // Issuaq Adaptics (Parhelion)
   'nrdb-ban-tags-in-nbn', // Pravdivost Consulting (Midnight Sun)
   'nrdb-nautical-rush', // Ob Superheavy Logistics (Midnight Sun)
+  'nrdb-mirages', // MirrorMorph: Endless Iteration (Downfall)
+  'nrdb-only-hyoubu', // Hyoubu Institute (Downfall)
+  'nrdb-live-service', // GameNET (Uprising)
+  'nrdb-space-prison', // Earth Station (Uprising)
   // Runner
   'catalyst-starter',
   'nrdb-cooking-conduit', // René "Loup" Arcemont
@@ -112,6 +116,11 @@ export const BETA_DEFAULT_DECK_IDS: string[] = [
   'nrdb-sleazy-way', // Esâ Afontov (Midnight Sun)
   'nrdb-florian-sable', // Nyusha "Sable" Sintashta (Midnight Sun)
   'nrdb-powercharges', // Captain Padma Isbister (Midnight Sun)
+  'nrdb-real-reg-crim', // Az McCaffrey (Downfall)
+  'nrdb-just-touch-cards', // Lat (Downfall)
+  'nrdb-vampire', // Hoshiko Shiro (Uprising)
+  'nrdb-gimme-that-pin', // Ampère
+  'nrdb-learning-to-adapt', // Nova Initiumia
 ];
 
 /** The decks of BETA_DEFAULT_DECK_IDS. A function, so main builds (which never call it) drop the test decks. */

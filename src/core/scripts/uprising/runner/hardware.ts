@@ -6,7 +6,7 @@ import { fromSetAside, removeCard, setAside } from '../../../engine/helpers';
 import { pushRemovedFromGame, shuffleRunnerStack } from '../../../engine/signals';
 import { breakUpToTwoOptions, encounteredIce, markSubroutinesBroken, subroutinesCardCanBreak } from '../../../engine/ice';
 import { activeIceScript } from '../../../engine/lostAbilities';
-import { drawForEffect, removeFromGame, spendCredits, stealthCredits, turnFlag, TurnFlag, useOncePerTurn } from '../../../engine/cardEffects';
+import { drawForEffect, removeFromGame, spendCredits, stealthCredits, turnFlag, TurnFlag } from '../../../engine/cardEffects';
 import { trashInstalledRunnerCard } from '../../../engine/damage';
 import { firstThisTurn } from '../../../engine/triggers';
 import { CardScript, EffectContext } from '../../types';
@@ -101,13 +101,17 @@ const gachapon: CardScript = {
 // Keiko (Console - Companion): +2[mu] The first time each turn you install a companion card or
 // spend credits from an installed companion card, gain 1[credit]. Limit 1 console per player.
 function keikoGain(ctx: EffectContext): void {
-  if (!useOncePerTurn(ctx.state, ownKey('keiko', ctx.card))) return;
+  if (!firstThisTurn(ctx.state, ctx.card)) return;
   gainCredits(ctx.state, 'runner', 1);
   addLog(ctx.state, 'runner', 'Runner gained 1 [credit] (Keiko).');
 }
 
 const keiko: CardScript = {
   modifiers: { memory: 2 },
+  firstEachTurn: {
+    installed: (_state, e) => hasKeyword(e.card, 'companion'),
+    credits_spent_from_card: (_state, e) => e.side === 'runner' && hasKeyword(e.card, 'companion'),
+  },
   triggers: {
     installed: (ctx, e) => {
       if (hasKeyword(e.card, 'companion') && e.card.instanceId !== ctx.card.instanceId) keikoGain(ctx);
@@ -268,12 +272,17 @@ const swift: CardScript = {
 // Aniccam (Console): +1[mu] The first time each turn an event is trashed (from any location), draw
 // 1 card. Limit 1 console per player.
 function aniccamDraw(ctx: EffectContext, trashed: CardInstance[]): void {
-  if (!trashed.some(c => type(c) === 'event') || !useOncePerTurn(ctx.state, ownKey('aniccam', ctx.card))) return;
+  if (!trashed.some(c => type(c) === 'event') || !firstThisTurn(ctx.state, ctx.card)) return;
   drawForEffect(ctx.state, 'runner', 1, 'Aniccam');
 }
 
 const aniccam: CardScript = {
   modifiers: { memory: 1 },
+  firstEachTurn: {
+    event_played: () => true,
+    runner_card_trashed: (_state, e) => type(e.card) === 'event',
+    discarded_to_hand_size: (_state, e) => e.cards.some(c => type(c) === 'event'),
+  },
   triggers: {
     // A played event is trashed as it resolves (rules 8.3.1)
     event_played: (ctx, e) => aniccamDraw(ctx, [e.card]),
@@ -350,11 +359,15 @@ const bufferFlow = prompts({
 
 function bufferTrashed(ctx: EffectContext, trashed: CardInstance[]): void {
   const inHeap = trashed.filter(c => ctx.state.runner.heap.includes(c));
-  if (inHeap.length === 0 || !useOncePerTurn(ctx.state, ownKey('buffer-drive', ctx.card))) return;
+  if (inHeap.length === 0 || !firstThisTurn(ctx.state, ctx.card)) return;
   bufferFlow.cards(ctx, 'bottom', cardsQuestion('runner', 'Buffer Drive: you may add 1 of the trashed cards to the bottom of your stack.', ids(inHeap), 0, 1));
 }
 
 const bufferDrive: CardScript = {
+  firstEachTurn: {
+    runner_card_trashed: (_state, e) => !!e.fromGrip,
+    discarded_to_hand_size: (_state, e) => e.side === 'runner',
+  },
   triggers: {
     runner_card_trashed: (ctx, e) => {
       if (e.fromGrip) bufferTrashed(ctx, [e.card]);

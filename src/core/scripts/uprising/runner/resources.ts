@@ -8,7 +8,7 @@ import { shuffleRunnerStack } from '../../../engine/signals';
 import { installedRunnerCards, trashInstalledRunnerCard } from '../../../engine/damage';
 import { isIcebreaker } from '../../../engine/ice';
 import { turnStrengthKey } from '../../../engine/flags';
-import { addCounters, counters, drawForEffect, loadCredits, takeHostedCredits, useOncePerTurn } from '../../../engine/cardEffects';
+import { addCounters, counters, drawForEffect, loadCredits, takeHostedCredits } from '../../../engine/cardEffects';
 import { firstThisTurn } from '../../../engine/triggers';
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits, installableRunnerCards, installRunnerHostChoice, linkValue } from '../../effects';
@@ -97,10 +97,11 @@ const theBackFlow = prompts({
 });
 
 const theBack: CardScript = {
+  firstEachTurn: { ability_used: (state, e) => !!state.activeRun && type(e.card) === 'hardware' },
   liveValue: (_state, card) => `${counters(card, 'power')} power counters`,
   triggers: {
     ability_used: ({ state, card }, e) => {
-      if (!state.activeRun || type(e.card) !== 'hardware' || !useOncePerTurn(state, ownKey('the-back', card))) return;
+      if (!state.activeRun || type(e.card) !== 'hardware' || !firstThisTurn(state, card)) return;
       addCounters(card, 'power', 1);
       addLog(state, 'runner', 'The Back: 1 power counter placed on it.');
     },
