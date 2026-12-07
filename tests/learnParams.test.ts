@@ -422,7 +422,8 @@ describe('model sites read the modelled side\'s table (part 1 review R1, R2): pi
     };
     // Only brokeSlope moved: the Runner's own table (a two-sided entry would read it here) must not move it
     const slope = makeTable({ brokeSlope: 2 * tableValues(ROUND_0_TABLE).brokeSlope });
-    setTables(null);
+    // the base reads round-0 in every role (play's tables ship the Corp's own brokeSlope since part 7's Corp half)
+    moved('activeCorp', round0());
     const base = corpCredits();
     for (const role of ['activeCorp', 'activeRunner', 'publishedRunner'] as const) {
       moved(role, slope);
