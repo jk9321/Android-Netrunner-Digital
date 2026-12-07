@@ -273,6 +273,7 @@ function payFromCard(state: GameState, side: SideCode, source: CardInstance, amo
   if (used === 0) return 0;
   removeCounters(source, 'credit', used);
   addLog(state, side, `${used} [credit] paid from ${cardDef(source).title}.`);
+  fireTrigger(state, { type: 'credits_spent_from_card', side, card: source });
   const script = getCardScript(source.cardCode);
   if (counters(source, 'credit') === 0 && script?.trashWhenEmpty) {
     trashInstalledCard(state, source);

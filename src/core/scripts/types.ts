@@ -235,6 +235,8 @@ export type TriggerEvent =
   | { type: 'hq_trashed'; count: number }
   /** A player gained credits through an ability on `source` (The Zwicky Group). */
   | { type: 'credits_gained'; side: SideCode; amount: number; source: Card }
+  /** A player spent hosted credits from one of their installed cards (The Twinning). */
+  | { type: 'credits_spent_from_card'; side: SideCode; card: Card }
   | { type: 'agenda_forfeited'; card: Card }
   | { type: 'bad_publicity_taken'; count: number }
   /** The Runner broke subroutines on `ice` with `breaker` (null: an ability on the ice, like a bioroid's). */
@@ -344,6 +346,8 @@ export interface CardModifiers {
   memory?: number;
   /** +maximum hand size for the controller while active (a function when it depends on the game: Hackerspace). */
   handSize?: number | ((state: GameState, self: Card) => number);
+  /** Change to the play cost of an operation or event while active (Ghosttongue: -1 for each event). Negative = cheaper. */
+  playCost?(state: GameState, self: Card, playing: Card): number;
   /** Change to the install cost of a Runner card (DZMZ Optimizer). Negative = cheaper. */
   runnerInstallCost?(state: GameState, self: Card, installing: Card): number;
   /** Cards drawn by the first basic draw action each turn, instead of 1 (Verbal Plasticity). */
@@ -446,6 +450,10 @@ export interface BreakerScript {
   canInterface?(state: GameState, breaker: Card, ice: Card): string | null;
   /** The break ability costs 1 hosted counter of this type instead of credits (Audrey v2). */
   breakCounter?: CounterType;
+  /** With breakCounter: the break ability may be paid by trashing this program instead (Revolver: "[trash] or hosted power counter"); used once no counter is left. */
+  breakOrTrashSelf?: boolean;
+  /** The strength ability costs 1 hosted counter of this type instead of credits (Propeller). */
+  boostCounter?: CounterType;
   /** The strength ability costs trashing 1 card from the grip instead of credits (Audrey v2): the Runner picks it in a prompt. */
   boostDiscard?: boolean;
 }

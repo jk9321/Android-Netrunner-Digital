@@ -39,6 +39,8 @@ export const RunFlag = {
   bakerRedirect: 'baker_redirect',
   /** Prefix, one switch per card: that card's abilities cannot break subroutines for the rest of the run (Hafrún). Key: cannotBreakKey(). */
   cannotBreakPrefix: 'cannot_break:',
+  /** Switch. Cards in the root of the attacked server lose all abilities during this run (Light the Fire!). */
+  rootLosesAbilities: 'root_loses_abilities',
   /** Prefix, one switch per ice: during each encounter with it this run, at most 1 of its printed subroutines can be broken (Unsmiling Tsarevna). */
   breakOnePrintedPrefix: 'break_one_printed:',
 } as const;

@@ -36,7 +36,8 @@ function playClickDiscount(state: GameState, side: SideCode, card: CardInstance)
 
 /** An operation's or event's play cost right now (Tailgate: 1 less for each ice protecting HQ). */
 export function playCost(state: GameState, card: CardInstance): number {
-  const cost = (cardDef(card).cost || 0) + (getCardScript(card.cardCode)?.playCostModifier?.(state, card) ?? 0);
+  let cost = (cardDef(card).cost || 0) + (getCardScript(card.cardCode)?.playCostModifier?.(state, card) ?? 0);
+  for (const c of activeCards(state)) cost += getCardScript(c.cardCode)?.modifiers?.playCost?.(state, c, card) ?? 0;
   return Math.max(0, cost);
 }
 

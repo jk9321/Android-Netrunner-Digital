@@ -10,6 +10,7 @@ import { pushPrompt } from '../prompts';
 export const BOOST_DISCARD_STEP = 'boost-discard';
 import { illegal, noteTrashedFromHand } from '../helpers';
 import { activeIceScript, iceHushed } from '../lostAbilities';
+import { trashInstalledRunnerCard } from '../damage';
 import { BIOROID_PAID_LOCKED } from '../flags';
 import {
   addBreakerStrength,
@@ -71,6 +72,13 @@ export function breakSubroutine(state: GameState, action: BreakSubroutineAction)
   const restricted = activeIceScript(state, ice)?.breakRestriction?.(state, ice, breaker, indices);
   if (restricted) illegal(restricted);
 
+  if (script.breakCounter && script.breakOrTrashSelf && counters(breaker, script.breakCounter) < 1) {
+    // Revolver: "[trash] or hosted power counter": with no counter left, it trashes itself to break
+    addLog(state, 'runner', `Runner trashed ${name} to break ${indices.length} subroutine(s) on ${cardDef(ice).title}.`);
+    markSubroutinesBroken(state, indices, breaker);
+    trashInstalledRunnerCard(state, breaker);
+    return;
+  }
   if (script.breakCounter) {
     // Audrey v2: "Hosted virus counter: Break up to 2 subroutines"
     if (counters(breaker, script.breakCounter) < 1) illegal(`${name} needs a hosted ${script.breakCounter} counter`);
@@ -104,6 +112,15 @@ export function boostBreaker(state: GameState, action: BoostBreakerAction): void
       max: 1,
       source: { cardCode: breaker.cardCode, instanceId: breaker.instanceId, step: BOOST_DISCARD_STEP },
     });
+    return;
+  }
+  if (script.boostCounter) {
+    // Propeller: "Hosted power counter: +2 strength"
+    if (counters(breaker, script.boostCounter) < 1) illegal(`${cardDef(breaker).title} needs a hosted ${script.boostCounter} counter`);
+    const gained = script.boostAmount(state, breaker);
+    removeCounters(breaker, script.boostCounter, 1);
+    addBreakerStrength(state, breaker, gained);
+    addLog(state, 'runner', `Runner spent a hosted ${script.boostCounter} counter: ${cardDef(breaker).title} +${gained} strength (now ${breakerStrength(state, breaker)}).`);
     return;
   }
   const cost = boostCostOf(state, breaker);
