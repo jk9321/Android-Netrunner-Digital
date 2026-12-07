@@ -2,7 +2,7 @@ import { CardInstance } from '../types/card';
 import { GameState } from '../types/state';
 import { getCardScript } from '../scripts';
 import { IceScript } from '../scripts/types';
-import { RunFlag } from './flags';
+import { IDENTITIES_BLANK_RESOLVING, RunFlag } from './flags';
 
 /**
  * Cards that lose all their abilities (rules 9.1.9a: a lost ability is completely ignored):
@@ -38,9 +38,9 @@ export function abilitiesLost(state: GameState, card: CardInstance, hushed: Set<
   return lostThroughNow(state, card) || !!hushed?.has(card.instanceId) || inDousedRoot(state, card) || blankIdentity(state, card);
 }
 
-/** An identity during a run whose identities lose all abilities (Direct Access, RunFlag.identitiesLoseAbilities). */
+/** An identity during a run whose identities lose all abilities, or while the event making it resolves (Direct Access). */
 function blankIdentity(state: GameState, card: CardInstance): boolean {
-  if (!state.activeRun?.runFlags?.[RunFlag.identitiesLoseAbilities]) return false;
+  if (!state.activeRun?.runFlags?.[RunFlag.identitiesLoseAbilities] && !state.turnFlags[IDENTITIES_BLANK_RESOLVING]) return false;
   return card.instanceId === state.corp.identity.instanceId || card.instanceId === state.runner.identity.instanceId;
 }
 

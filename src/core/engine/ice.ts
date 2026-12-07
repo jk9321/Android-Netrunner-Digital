@@ -349,8 +349,10 @@ export function passIce(state: GameState): void {
   if (!run) return;
   const encounter = run.encounter;
   const server = state.corp.servers[run.server];
-  // An uninstalled ice is not passed: the Runner passes its position (rules 8.5.10)
-  const ice = iceAtPosition(state);
+  // An uninstalled ice is not passed: the Runner passes its position (rules 8.5.10). Nor is ice that took the
+  // encountered ice's place during the encounter (Project Yagi-Uda; rules 6.2.7c, the 6.2.7e example)
+  const atPosition = iceAtPosition(state);
+  const ice = atPosition && (!encounter || encounter.iceId === atPosition.instanceId) ? atPosition : undefined;
   run.encounter = null;
   run.icePassed += 1;
   enterMovement(state);

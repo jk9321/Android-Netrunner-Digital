@@ -7,19 +7,7 @@ import { completeRez } from '../../../engine/actions/corp';
 import { dealCoreDamage, dealNetDamage, giveTags, installedRunnerCards, trashInstalledRunnerCard } from '../../../engine/damage';
 import { endTheRun } from '../../../engine/runEnd';
 import { grantedBefore, grantRunSubroutines } from '../../../engine/ice';
-import {
-  corpTrashFromHQ,
-  derez,
-  drawForEffect,
-  gainFromCard,
-  installedIce,
-  loseCredits,
-  removeTags,
-  spendCredits,
-  takeBadPublicity,
-  threatLevel,
-  turnFlag,
-} from '../../../engine/cardEffects';
+import { corpTrashFromHQ, derez, drawForEffect, gainFromCard, installedIce, loseCredits, noteRevealed, removeTags, spendCredits, takeBadPublicity, threatLevel, turnFlag } from '../../../engine/cardEffects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
 import { CardScript, EffectContext, Subroutine } from '../../types';
 import { answerUnlessPays, corpInstallOptions, installCorpChoice, unlessPaysQuestion } from '../../effects';
@@ -690,6 +678,7 @@ const descentFlow = prompts({
       takeFromCorpZone(state, agenda);
       state.corp.rd.push(agenda);
       addLog(state, 'corp', `Corp revealed ${title(agenda)} and shuffled it into R&D (Descent).`, agenda.cardCode);
+      noteRevealed(state, 'corp', [agenda]);
     }
     shuffleRD(state);
   }),

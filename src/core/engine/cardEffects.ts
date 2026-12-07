@@ -640,6 +640,7 @@ export function corpTrashFromHQ(state: GameState, ids: string[], revealed = fals
     noteArchived(state);
     trashed.push(card);
   }
+  if (revealed) noteRevealed(state, 'corp', trashed);
   if (trashed.length > 0) fireTrigger(state, { type: 'hq_trashed', count: trashed.length });
   return trashed;
 }
@@ -801,7 +802,7 @@ export function swapIce(state: GameState, aId: string, bId: string): boolean {
 }
 
 /** Can this upgrade be in the root of that server (rules 8.5.12; 3.6.5e: 1 region per server)? */
-export function upgradeAllowedIn(state: GameState, upgrade: CardInstance, serverId: string): boolean {
+export function upgradeAllowedIn(state: GameState, upgrade: CardInstance, serverId: string, leaving?: CardInstance): boolean {
   const server = state.corp.servers[serverId];
   if (!server) return false;
   const only = getCardScript(upgrade.cardCode)?.installOnly;
@@ -809,7 +810,8 @@ export function upgradeAllowedIn(state: GameState, upgrade: CardInstance, server
   if (only === 'remote' && !server.isRemote) return false;
   if (only === 'hq-rd' && serverId !== 'hq' && serverId !== 'rd') return false;
   const isRegion = (c: CardInstance) => /\bregion\b/i.test(cardDef(c).keywords ?? '');
-  return !(isRegion(upgrade) && server.root.some(c => c.instanceId !== upgrade.instanceId && isRegion(c)));
+  // `leaving`: a card swapped out of that root as this one comes in (Project Yagi-Uda) does not count
+  return !(isRegion(upgrade) && server.root.some(c => c.instanceId !== upgrade.instanceId && c !== leaving && isRegion(c)));
 }
 
 /** Moves an installed upgrade to the root of another server (Lotus Haze). It stays installed and rezzed. */
