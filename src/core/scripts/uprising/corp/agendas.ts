@@ -53,6 +53,7 @@ const projectVacheron: CardScript = {
       delete card.asAgendaPoints;
       state.runner.score += agendaPoints(card);
       addLog(state, 'runner', `Project Vacheron is now worth ${agendaPoints(card)} agenda points to the Runner.`);
+      checkAgendaVictory(state); // rules 10.3.1c
     },
   },
   liveValue: (state, card) => (state.runner.scoreArea.includes(card) ? `${counters(card, 'agenda')} agenda counter(s)` : 'Stolen: 4 agenda counters, 0 points until they are gone'),

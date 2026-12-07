@@ -6,7 +6,7 @@ import { addLog } from '../../../engine/log';
 import { drawCards, forgetInHand, removeCard, revealInHand } from '../../../engine/helpers';
 import { playCardFrom } from '../../../engine/actions/play';
 import { dealMeatDamage, giveTags } from '../../../engine/damage';
-import { agendaPoints, drawForEffect, gainFromCard, loseCredits, noteRevealed, removeTags, threatLevel, turnFlag, TurnFlag } from '../../../engine/cardEffects';
+import { drawForEffect, gainFromCard, loseCredits, noteRevealed, removeTags, threatLevel, turnFlag, TurnFlag, leaveRunnerScoreArea } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { advanceableInstalled, installCorpChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
@@ -112,9 +112,7 @@ const ipFlow = prompts({
   server: choice<InstallData>(({ state }, a, data, source) => {
     const agenda = state.runner.scoreArea.find(c => c.instanceId === data.cardId);
     if (!agenda) return;
-    state.runner.score -= agendaPoints(agenda);
-    delete agenda.asAgendaPoints;
-    agenda.isRezzed = false;
+    leaveRunnerScoreArea(state, agenda);
     installCorpChoice(state, source, a.raw);
     if (state.runner.tags > 0) agenda.advancementCounters += 1;
     addLog(state, 'corp', `Corp installed ${cardDef(agenda).title} from the Runner's score area (IP Enforcement).`, undefined, 'install');

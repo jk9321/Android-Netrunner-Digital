@@ -1,5 +1,5 @@
 import { addLog } from '../../../engine/log';
-import { dealDamage, PREVENT_DAMAGE_STEP, PreventDamageData } from '../../../engine/damage';
+import { dealDamage, PREVENT_DAMAGE_STEP, PreventDamageData, resumeDamage } from '../../../engine/damage';
 import { addCounters, availableCredits, counters, drawForEffect, spendCredits } from '../../../engine/cardEffects';
 import { removeCard } from '../../../engine/helpers';
 import { CardScript, EffectContext } from '../../types';
@@ -94,7 +94,7 @@ const pranaFlow = prompts({
       gainCredits(state, 'corp', 3);
       addLog(state, 'corp', 'Corp prevented 1 net damage, placed 1 power counter on Prāna Condenser and gained 3 [credit].');
     }
-    dealDamage(state, d.damageType, d.amount - n, d.byCorp, { preventionAsked: true, then: d.then || undefined, source: d.sourceId && d.sourceCode ? { instanceId: d.sourceId, cardCode: d.sourceCode } : null });
+    resumeDamage(state, d, n);
   }),
 });
 const pranaCondenser: CardScript = {
@@ -107,7 +107,8 @@ const pranaCondenser: CardScript = {
       trashSelf: true,
       resolve: ({ state, card }) => {
         const n = counters(card, 'power');
-        if (n > 0) dealDamage(state, 'net', n, true, { preventionAsked: true });
+        // [trash] is a cost: Prāna is gone as this damage is done (the engine moves it after), so it is not asked
+        if (n > 0) dealDamage(state, 'net', n, true, { asked: [card.instanceId] });
       },
     },
   ],

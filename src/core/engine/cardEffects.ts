@@ -558,6 +558,19 @@ export function agendaPoints(card: CardInstance): number {
   return card.asAgendaPoints ?? cardDef(card).agenda_points ?? 0;
 }
 
+/**
+ * A stolen agenda leaving the Runner's score area for another zone (Oracle Thinktank, Divested Trust, IP Enforcement):
+ * the Runner loses its points and it becomes a new object, without counters or point changes (rules 1.12.1).
+ * The caller moves it.
+ */
+export function leaveRunnerScoreArea(state: GameState, card: CardInstance): void {
+  state.runner.score -= agendaPoints(card);
+  delete card.asAgendaPoints;
+  card.isRezzed = false;
+  card.tokens = {};
+  card.advancementCounters = 0;
+}
+
 /** Refills recurring credits on a side's active cards ("before your turn begins"). */
 export function refillRecurringCredits(state: GameState, side: SideCode): void {
   for (const card of activeCards(state, side)) refillRecurring(card);
