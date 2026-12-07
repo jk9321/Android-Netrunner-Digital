@@ -167,9 +167,13 @@ const LOOT_BOX = new Set(['reveal the top 3 cards of the stack', 'add 1 to the g
 const SELECTIONS = new Set(['look at the top card of r&d', 'look at the top 4 cards of r&d and arrange them in any order', 'you may add 1 card from archives to the top or bottom of r&d', 'you may shuffle 1 card from hq or archives into r&d']);
 
 const SUB_ROWS: Record<string, SubRow> = {
-  // Trebuchet: the "if successful" effects unless the Runner beats the trace (traceNeed: the Corp spending all it has)
+  // Trebuchet, Winchester: the "if successful" effects unless the Runner beats the trace (traceNeed: the Corp spending all it has)
   trace: {
-    for: ['Trace[6]. If successful, the Runner cannot steal or trash Corp cards for the remainder of this run.'],
+    for: [
+      'Trace[6]. If successful, the Runner cannot steal or trash Corp cards for the remainder of this run.',
+      'Trace[4]. If successful, trash 1 installed program.',
+      'Trace[3]. If successful, trash 1 installed piece of hardware.',
+    ],
     fits: f => !!f.trace && !f.when && !f.unless && !f.orEndRun,
     price: (state, sel) => {
       const rest = innerPrice(state, sel) ?? P(K.subUnknown);
@@ -245,7 +249,7 @@ const SUB_ROWS: Record<string, SubRow> = {
   // "If the Runner is tagged" is priced as if tagged: an earlier subroutine may tag it first (Jaguarundi), which a price
   // per subroutine can't see; tankDamage, which walks them in order, can (kept: tracker R-127)
   coreDamage: {
-    for: ['Do 1 core damage.', 'If the Runner is tagged, do 1 core damage.'],
+    for: ['Do 1 core damage.', 'If the Runner is tagged, do 1 core damage.', 'Do 2 core damage.'],
     fits: f => (!f.when || f.when.kind === 'runnerTagsAtLeast') && !f.unless && !f.orEndRun && f.does.length === 1 && f.does[0].kind === 'damage' && f.does[0].type === 'core' && numeric(f.does[0].n),
     price: (state, sel) => {
       const n = nOf(sel.facts, 'damage') as number;

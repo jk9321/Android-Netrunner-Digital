@@ -855,6 +855,100 @@
    "base": 6
   }
  },
+ "You may add 1 card from Archives to HQ.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "you may add 1 card from archives to hq"
+   }
+  ]
+ },
+ "You may install 1 card from Archives or HQ, ignoring all costs.": {
+  "does": [
+   {
+    "kind": "corpSide",
+    "text": "you may install 1 card from archives or hq, ignoring all costs"
+   }
+  ]
+ },
+ "Do 2 core damage.": {
+  "does": [
+   {
+    "kind": "damage",
+    "type": "core",
+    "n": 2
+   }
+  ]
+ },
+ "Trash 1 installed Runner card. Gain 3 [credit].": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "card"
+   },
+   {
+    "kind": "corpGainsCredits",
+    "n": 3
+   }
+  ]
+ },
+ "Reveal the grip.": {
+  "does": [
+   {
+    "kind": "revealGrip"
+   }
+  ]
+ },
+ "Gain 1 [credit]. Place 1 advancement counter on an installed card.": {
+  "does": [
+   {
+    "kind": "corpGainsCredits",
+    "n": 1
+   },
+   {
+    "kind": "corpSide",
+    "text": "place 1 advancement counter on an installed card"
+   }
+  ]
+ },
+ "Give the Runner 1 tag (2 tags with 3 or more hosted advancement counters).": {
+  "does": [
+   {
+    "kind": "tags",
+    "n": 1
+   }
+  ]
+ },
+ "Trash 1 installed program (and 1 installed resource with 3 or more hosted advancement counters).": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "program"
+   }
+  ]
+ },
+ "Trace[4]. If successful, trash 1 installed program.": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "program"
+   }
+  ],
+  "trace": {
+   "base": 4
+  }
+ },
+ "Trace[3]. If successful, trash 1 installed piece of hardware.": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "hardware"
+   }
+  ],
+  "trace": {
+   "base": 3
+  }
+ },
  "Do 2 net damage": {
   "does": [
    {
