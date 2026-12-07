@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { createCardInstance, findCardAnywhere, GameState, PromptChoice } from '../src/core';
 import { turnKey } from '../src/core/engine/helpers';
 import { dealDamage } from '../src/core/engine/damage';
@@ -12,6 +12,7 @@ import { winNowAction } from '../src/ai/winNow';
 import { serverStoppers } from '../src/ai/walk/stoppers';
 import { CARDS } from '../src/ai/cards';
 import { abilityUsedKey } from '../src/core/engine/actions/ability';
+import { clearBuildTargets } from '../src/ai/valueModel';
 import { inDecision } from './helpers/pricing';
 import { cont, giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, run, scoreForTest, startRunnerTurn } from './helpers';
 import { createAgent } from '../src/ai';
@@ -23,6 +24,9 @@ import { GameRunner } from '../src/ai/playout';
  * use is clearly right, asserting the AI takes it. The prompts are the engine's (tests/uprisingCorp.test.ts,
  * tests/uprisingRunner.test.ts set them up the same way); the answer is the AI's (prompts.ts answerPrompt).
  */
+
+// Boards built on newGame() share one game id, so the build-target cache would carry over between card pools
+beforeEach(() => clearBuildTargets());
 
 const U = {
   odore: '26071', afterimage: '26079', euler: '26087', penrose: '26089', mantle: '26088', devilCharm: '26068', buffer: '26093',
