@@ -82,6 +82,8 @@ export const scoredPointsOf = (state: GameState, card: CardInstance): number => 
 /** Points an agenda adds to the Runner's score as it is stolen from `serverId` (CardAI stolenPoints, never from Archives), else its printed points. */
 export const stolenPointsOf = (code: string, serverId: string): number =>
   (serverId !== 'archives' ? CARDS[code]?.stolenPoints : undefined) ?? getCardDefinition(code).agenda_points ?? 0;
+/** Does scoring this agenda also take a facedown agenda from Archives (CardAI scoresArchivedAgenda: Regenesis)? */
+export const scoresArchivedAgendaOf = (code: string): boolean => !!CARDS[code]?.scoresArchivedAgenda;
 /** Ice with an effect of its own when it is rezzed (CardAI rezEffect; rezModel countedRez). */
 export const rezEffectOf = (code: string): boolean => !!CARDS[code]?.rezEffect;
 export const runnerFormula = (state: GameState, code: string, card?: CardInstance): number | undefined => CARDS[code]?.runner?.(state, code, card);

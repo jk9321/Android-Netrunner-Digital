@@ -7,12 +7,12 @@ import { BIOROID_PAID_LOCKED, encounterFlag, EncounterFlag, RunFlag, runFlagOf }
 import { availableCredits, counters, currentMark, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
 import { STEAL_COST_STEP, additionalRunCost, cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
 import { linkValue } from '../core/scripts/effects';
-import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, iceAtPosition, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
+import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, iceAtPosition, isAdvanceable, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes } from './hiddenPool';
 import { corpCardValue, tagTaken } from './evaluate';
-import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, runnerEffect, stealDamage } from './effectValues';
+import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
@@ -22,6 +22,7 @@ import { counterWorth, countersWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
 import type { AccessToll, BoardWhen, FirstIceBypass, HoldFacts, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
 import { serverApproachTolls } from './walk/tolls';
+import { traceMatch } from './walk/traversal';
 import { isCentral, isStealthCard } from './walk/runCredits';
 import { K } from './params';
 
@@ -47,7 +48,33 @@ export function plannedSubroutines(state: GameState, ice: CardInstance): Subrout
   // R-261b: Tsakhia's swap on the encounter under way (the engine's encounter switch, rules 9.8.9): each resolves as
   // "Do 1 net damage"; an encounter ahead reads it through the walk (WalkBoard.swapFirst)
   const enc = state.activeRun?.encounter;
-  return enc?.iceId === ice.instanceId && encounterFlag(enc, EncounterFlag.subroutinesAsNetDamage) > 0 ? all.map(() => SWAPPED_SUB) : all;
+  const met = enc?.iceId === ice.instanceId && encounterFlag(enc, EncounterFlag.subroutinesAsNetDamage) > 0 ? all.map(() => SWAPPED_SUB) : all;
+  return runFactsOf(ice.cardCode)?.damageByGripType ? typedDamage(met, gripTypeMost(state)) : met;
+}
+const NET_DAMAGE = /^Do (\d+) net damage\.$/;
+/**
+ * RunFacts.damageByGripType (Saisentan): each "Do N net damage" does up to N more, one for each card of the chosen type it
+ * trashes, while `left` such cards remain in the grip (the worst case: every card trashed is of that type; 10.4.4).
+ */
+function typedDamage(subs: Subroutine[], left: number): Subroutine[] {
+  return subs.map(sub => {
+    const n = Number(NET_DAMAGE.exec(sub.label)?.[1] ?? 0);
+    const extra = Math.min(n, left);
+    if (extra === 0) return sub;
+    left -= extra;
+    return { ...sub, label: `Do ${n + extra} net damage.` };
+  });
+}
+const GRIP_TYPES = ['event', 'hardware', 'program', 'resource'];
+/**
+ * The most cards of one type in the Runner's grip, as the asker knows it: the Runner its own grip; the Corp only the
+ * cards it surely knows are there (sureInHand; RULE-HIDDEN-INFO).
+ */
+function gripTypeMost(state: GameState): number {
+  const counts = actingSide() === 'corp'
+    ? GRIP_TYPES.map(t => sureInHand(state, 'runner', code => getCardDefinition(code).type_code === t))
+    : GRIP_TYPES.map(t => state.runner.grip.filter(c => cardDef(c).type_code === t).length);
+  return Math.max(0, ...counts);
 }
 /** The subroutine Tsakhia "Bankhar" Gantulga's swap resolves instead ("instead they resolve "[subroutine] Do 1 net damage.""). */
 export const SWAP_LABEL = 'Do 1 net damage.';
@@ -602,13 +629,8 @@ export function creditCost(state: GameState, credits: number): number {
   return creditSlide(have, need) - creditSlide(have - credits, need);
 }
 
-/**
- * The credits the Runner spends to beat a trace of base strength `base` (10.8.6): the Corp spends first, so at worst all
- * it can (the walk's ruling 6, the Corp's choice worse for the Runner), and the trace fails once the link strength is at
- * least the trace strength (10.8.6e). The one count of it: the subroutine price (SUB_ROWS trace) reads it, the walk the same
- * sum on its own state (walk/traversal.ts subroutine).
- */
-export const traceNeed = (state: GameState, base: number): number => Math.max(0, base + availableCredits(state, 'corp') - linkValue(state));
+/** traceMatch (walk/traversal.ts) on this board: the Corp's credits and the Runner's link now. */
+export const traceNeed = (state: GameState, base: number): number => traceMatch(base, availableCredits(state, 'corp'), linkValue(state));
 
 /** Credits spent on a run, in the run prices' units (the credit slide). */
 export const spendCost = (state: GameState, credits: number): number => creditCost(state, credits);
@@ -1440,10 +1462,10 @@ const unseenTraps = (state: GameState): { traps: string[]; agendas: number } => 
  * that can be advanced fit. Rules 10.4.4 (more damage than the grip flatlines). Replaces the flat 2 + advancements guess
  * (Byte! does 3, ai-runner-fixes round 2).
  */
-export function trapHit(state: GameState, advancements: number, grip: number, purse?: BreachPurse): number {
+export function trapHit(state: GameState, advancements: number, grip: number, purse?: BreachPurse, placed = 0): number {
   const pool = fittingTraps(state, advancements);
   if (pool.length === 0) return 0;
-  return pool.reduce((n, c) => n + trapCost(state, c, advancements, 'remote', grip, purse), 0) / pool.length;
+  return pool.reduce((n, c) => n + trapCost(state, c, advancements + (placed > 0 && canAdvanceCode(c) ? placed : 0), 'remote', grip, purse), 0) / pool.length;
 }
 
 /**
@@ -1513,8 +1535,11 @@ const sureHqTraps = (state: GameState): string[] =>
     .sort((a, b) => accessDamage(state, a, 0, 'hq') - accessDamage(state, b, 0, 'hq'))
     .slice(0, sureInHand(state, 'corp', isTrap));
 
+/** A trap the Corp can advance (its text: "You can advance this"; the engine's isAdvanceable for a card not in hand). */
+const canAdvanceCode = (code: string): boolean => /you can advance this/i.test(getCardDefinition(code).stripped_text ?? '');
+
 const fittingTraps = (state: GameState, advancements: number): string[] =>
-  unseenTraps(state).traps.filter(c => advancements === 0 || /you can advance this/i.test(getCardDefinition(c).stripped_text ?? ''));
+  unseenTraps(state).traps.filter(c => advancements === 0 || canAdvanceCode(c));
 
 
 /**
@@ -2324,6 +2349,9 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   }
   if (repeat > 0 && server.isRemote) return 0;
   const trap = trapOdds(state);
+  // Counters the Corp may still place on an advanceable root card before the access (Pravdivost, Vasilisa)
+  const placed = placedBeforeAccess(state, serverId);
+  const placedOn = (card: CardInstance) => card.advancementCounters + (placed > 0 && isAdvanceable(card) ? placed : 0);
   // On the walk's purse, one purse spent once over the root. A known steal's additional cost is paid
   // first, because the steal is forced unless the Runner declines that cost (rules 1.17.3d, 1.16.10a); the trashes are
   // priced after the loop on what the steals leave (purseTrashes). `at` and `board`: the purse left and its board.
@@ -2372,7 +2400,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       // or trash the access is already made, so the trap is priced by what it does
       if (accessTrap(card.cardCode)) {
         if (!noSteal) return 0;
-        value -= trapCost(state, card.cardCode, card.advancementCounters, 'remote', grip, purse);
+        value -= trapCost(state, card.cardCode, placedOn(card), 'remote', grip, purse);
         continue;
       }
       // An agenda left behind (its additional cost to steal unpaid, Méliès City Luxury Line): back for it when it can pay
@@ -2390,13 +2418,13 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       const trapShare = runnerRootKinds(state, card)?.upgradeOnly ? 0 : Math.min(1 - agenda, trap);
       if (!noSteal) miss *= 1 - Math.min(1, agenda * fw);
       const steal = noSteal ? 0 : unseenSteal(state, serverId, card.advancementCounters > 0 ? P(K.denyRemote) : P(K.denyCentral), purse, grip, { tolled: rootTolled });
-      value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse) + (noSteal ? 0 : 1 - agenda - trapShare);
+      value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse, placed) + (noSteal ? 0 : 1 - agenda - trapShare);
     } else {
       // R-181: a rezzed card that hurts on access (Angelique Garza Correa: 2 meat if the Corp pays 2) costs
       // what it does (trapCost; it is public). Its trash is offered only after its damage (7.3.4), so none after a flatline
       // (10.4.4)
-      value -= trapCost(state, card.cardCode, card.advancementCounters, 'rezzed', grip, purse);
-      if (accessDamage(state, card.cardCode, card.advancementCounters, 'rezzed') > grip || noSteal) continue;
+      value -= trapCost(state, card.cardCode, placedOn(card), 'rezzed', grip, purse);
+      if (accessDamage(state, card.cardCode, placedOn(card), 'rezzed') > grip || noSteal) continue;
       if (purse) trashes.push(card);
       else value += trashNet(state, card, serverId, undefined, grip, tolled);
     }

@@ -501,7 +501,9 @@ describe('AI code health (audit guards)', () => {
   // (F119); a code list in freeRez.ts would leave a new set's free-rez card out. A new set's card file joins the cycle as
   // the other set files do (cards/index.ts imports it; it reads effectValues and valueModel, which read cards/): one module
   // more per set file (19 with five sets, 20 with Midnight Sun's, 21 with Downfall's, 22 with Uprising's), whatever the file
-  // imports from the layer.
+  // imports from the layer: cardPlans, cardProfiles, cardValues, cards/{downfall, elevation, index, liberation, midnightSun,
+  // parhelion, systemGateway, uprising, vantagePoint}, counterValues, effectValues, evaluate, freeRez, handValues, iceValues,
+  // nextTurnMoney, prompts, runs, threatModel. Tracker R-275 takes the set files out of it.
   it('keeps corp/ and runner/ out of every import cycle, and the largest cycle in src/ai at or under 22 modules (29 before R8, ai-runner-rd-2c)', () => {
     const found = cycles(importGraph());
     expect(found.filter(c => c.some(f => f.startsWith('corp/'))), 'corp/ reads the valuation layer; the layer reads corp/ only through corpPorts.ts').toEqual([]);

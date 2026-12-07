@@ -114,6 +114,7 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   'runner/walkView.ts': [['now', "gatherRun: an HQ card Anoetic Void's use trashes"]],
   'runner/walkWorth.ts': [['now', "successRiders: a run card's success draws (Jailbreak)"]],
   // R-D 2g (tracker R-225): the card the Corp draws in place of an accessed R&D card the Runner trashes, on a later turn
+  'prompts.ts': [['now', 'sabotagePick: a card off the top of R&D the Corp trashes instead of an HQ card']],
   'runs.ts': [['later', "trashedWorth: an accessed R&D card's trash, the next card drawn in its place"]],
 };
 

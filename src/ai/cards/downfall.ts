@@ -1,4 +1,4 @@
-import { GameState } from '../../core';
+import type { CardInstance, GameState } from '../../core';
 import { clickRate, cardRate } from '../valueModel';
 import { accessWorth, coreSlotWorth, damageWorth, muWorth, PACE, perTurn } from '../effectValues';
 import { tagCost, type RunOptions } from '../runs';
@@ -18,6 +18,19 @@ const stings = (area: { cardCode: string }[]): number => area.filter(c => c.card
 const ICE_MET = 0.3;
 /** Share of turns an install or once-a-turn trigger comes up (a rough guess, new-set rule). */
 const SOME_TURNS = 0.5;
+
+/** The share of the Runner's runs on the server whose root holds `card`: 0 there with nothing else to protect. */
+function runShareOf(state: GameState, card: CardInstance): number {
+  const servers = Object.values(state.corp.servers);
+  const server = servers.find(s => s.root.some(c => c.instanceId === card.instanceId));
+  if (!server) return 0;
+  if (server.id === 'hq') return PACE.hqShare;
+  if (server.id === 'rd') return PACE.rdShare;
+  const guarded = (root: CardInstance[]) => root.some(c => c.instanceId !== card.instanceId);
+  if (server.id === 'archives') return state.corp.archives.faceUp.length + state.corp.archives.faceDown.length > 0 || guarded(server.root) ? PACE.archivesShare : 0;
+  if (!guarded(server.root)) return 0;
+  return PACE.remoteShare / servers.filter(s => s.isRemote && s.root.length > 0).length;
+}
 
 export const DOWNFALL: Record<string, CardAI> = {
   // ---- Runner ----
@@ -209,7 +222,9 @@ export const DOWNFALL: Record<string, CardAI> = {
       const central = Math.max(0.3, (PACE.hqShare + PACE.rdShare) * 0.5 * tax - clickRate() - cost);
       return { keep: remote, upgrade: [remote, central] };
     },
-    counters: { power: () => clickRate() + 1 }, // A click and a credit on the Runner's next run here
+    // A click and a credit on each Runner run here before the Corp's next turn: the runs that server draws (the measured
+    // shares; a remote's split over the remotes with a card to protect), none with nothing else in its root
+    counters: { power: (state, card) => PACE.runs * runShareOf(state, card) * (clickRate() + 1) },
   },
   // Hyoubu Institute: Absolute Clarity (a credit on the first reveal each turn; [click]: reveal a grip or stack card)
   '26039': { synergy: { gives: { econ: 0.5 } } },
@@ -243,8 +258,8 @@ export const DOWNFALL: Record<string, CardAI> = {
     corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, SOME_TURNS * (damageWorth(state, 1) - clickRate()), risk) - cost) }),
     counters: { power: state => damageWorth(state, 1) }, // A net damage
   },
-  // Saisentan
-  '26044': { synergy: { gives: { ice: 1, damage: 1.5 } } },
+  // Saisentan: 1 more net damage for each trashed card of the type the Corp chooses (runFacts.damageByGripType)
+  '26044': { synergy: { gives: { ice: 1, damage: 1.5 } }, runFacts: { damageByGripType: true } },
   // Complete Image: a card named and 1 net damage, repeated while the named card is hit (after a successful run)
   '26045': { synergy: { gives: { damage: 1.5 }, when: ['successfulRun'] } },
   // Letheia Nisei: a psi game as the Runner first approaches its server each run; bids that differ may trash it to send the

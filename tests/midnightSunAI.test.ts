@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createCardInstance, executeAction, findCardAnywhere, GameState, PromptChoice } from '../src/core';
-import '../src/ai';
-import { answerPrompt } from '../src/ai/prompts';
+import { actingSide, createCardInstance, executeAction, findCardAnywhere, GameState, PromptChoice } from '../src/core';
+import { createAgent } from '../src/ai';
+import { answerPrompt, sabotagePick } from '../src/ai/prompts';
 import { breakPlans, breakRoom, clickBreaks, runBudget } from '../src/ai/runs';
-import { accessHit } from '../src/ai/effectValues';
+import { accessHit, placedBeforeAccess } from '../src/ai/effectValues';
 import { winNowAction } from '../src/ai/winNow';
 import { inDecision } from './helpers/pricing';
 import { BIOROID_PAID_LOCKED } from '../src/core/engine/flags';
@@ -20,7 +20,7 @@ const M = {
   esa: '33001', runningHot: '33003', steelskin: '33004', backstitching: '33019', padma: '33021', propeller: '33027', daeg: '33028',
   elivagar: '33031', wave: '33037', bigDeal: '33038', regenesis: '33040', anemone: '33043', mavirus: '33047', pravdivost: '33048',
   mestnichestvo: '33053', vasilisa: '33054', maskirovka: '33061', trieste: '33034', cezve: '33017', revolver: '33018',
-  hyperbaric: '33026', chekist: '33050', backroom: '33055',
+  hyperbaric: '33026', chekist: '33050', backroom: '33055', chastushka: '33002',
 };
 const SG = { offworld: '30067', palisade: '30072', sureGamble: '30030', cleaver: '30006' };
 const ANSEL = '30038'; // Ansel 1.0, a bioroid
@@ -291,5 +291,109 @@ describe('Midnight Sun shared facts: the readers', () => {
     const id = giveCard(s, 'corp', M.backroom);
     const pick = inDecision(s, 'corp', () => winNowAction(s));
     expect(pick).toMatchObject({ type: 'PLAY_OPERATION_OR_EVENT', cardInstanceId: id });
+  });
+});
+
+/**
+ * Red-team boards (adversarial/2026-12-07-midnight-sun-ai/findings.md #1, #2, #4): the Runner's flatline guard sees the
+ * counters the Corp can still place before the access, the Corp never decks itself on a sabotage (rule 1.7.2c), and
+ * win-now counts Regenesis' Archives agenda.
+ */
+describe('Midnight Sun red-team boards', () => {
+  const URTICA = '30045'; // "2 net damage plus 1 net damage for each hosted advancement counter"; can be advanced
+  const trapBoard = (grip: number): GameState => {
+    const s = newGame(5);
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    s.runner.memoryUnitsUsed = 0;
+    s.runner.grip = [];
+    s.runner.stack = [];
+    for (let i = 0; i < grip; i++) giveCard(s, 'runner', SG.sureGamble);
+    for (const z of ['hq', 'rd', 'archives']) installIceForTest(s, SG.palisade, z, true);
+    installCorpForTest(s, URTICA, 'remote1', false);
+    return s;
+  };
+  const runnerTurn = (s0: GameState): GameState => {
+    const corp = createAgent('corp');
+    const runner = createAgent('runner');
+    let s = s0;
+    for (let i = 0; i < 80 && !s.winner && s.turnNumber === s0.turnNumber && s.activePlayer === 'runner'; i++) {
+      const side = actingSide(s)!;
+      s = executeAction(s, (side === 'corp' ? corp : runner).chooseAction(structuredClone(s)));
+    }
+    return s;
+  };
+
+  it("Pravdivost's first-run counter is in the access price: a facedown advanceable trap at grip 2 is not run into", () => {
+    const s = trapBoard(2);
+    setIdentity(s, 'corp', M.pravdivost);
+    startRunnerTurn(s);
+    s.runner.credits = 5;
+    s.runner.clicks = 2;
+    expect(placedBeforeAccess(s, 'remote1')).toBe(1);
+    const end = runnerTurn(s);
+    expect(end.winner).not.toBe('corp');
+  });
+
+  it('Pravdivost places no counter once a run this turn has succeeded', () => {
+    const s = trapBoard(2);
+    setIdentity(s, 'corp', M.pravdivost);
+    startRunnerTurn(s);
+    s.runsThisTurn = [{ server: 'hq', successful: true }];
+    expect(placedBeforeAccess(s, 'remote1')).toBe(0);
+  });
+
+  it("Vasilisa's paid counter is in the access price while the Corp can pay", () => {
+    const s = trapBoard(2);
+    installIceForTest(s, M.vasilisa, 'remote1', true);
+    startRunnerTurn(s);
+    s.corp.credits = 5;
+    expect(placedBeforeAccess(s, 'remote1')).toBe(1);
+    s.corp.credits = 0;
+    expect(placedBeforeAccess(s, 'remote1')).toBe(0);
+    expect(placedBeforeAccess(s, 'hq')).toBe(0);
+  });
+
+  it('Sabotage 4 with R&D 4 and HQ 6: the Corp keeps a card in R&D and does not lose at its next draw', () => {
+    const s = newGame(5);
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    s.runner.memoryUnitsUsed = 0;
+    s.runner.grip = [];
+    s.corp.archives.faceDown.push(...s.corp.rd.splice(4));
+    startRunnerTurn(s);
+    s.runner.credits = 5;
+    s.runner.clicks = 1;
+    const t = play(s, 'runner', giveCard(s, 'runner', M.chastushka));
+    const corp = createAgent('corp');
+    const runner = createAgent('runner');
+    let u = t;
+    for (let i = 0; i < 120 && !u.winner && u.turnNumber <= t.turnNumber + 1; i++) {
+      const side = actingSide(u)!;
+      u = executeAction(u, (side === 'corp' ? corp : runner).chooseAction(structuredClone(u)));
+    }
+    expect(u.log.some(l => /Corp trashed [1-9]\d* card\(s\) from HQ/.test((l as { message?: string }).message ?? ''))).toBe(true);
+    expect(u.winner).not.toBe('runner');
+  });
+
+  it('sabotagePick: enough HQ cards to leave one in R&D, never more than asked', () => {
+    const s = newGame(5);
+    s.corp.archives.faceDown.push(...s.corp.rd.splice(2));
+    const ids = s.corp.hq.map(c => c.instanceId);
+    const pick = inDecision(s, 'corp', () => sabotagePick(s, ids, 4, 2, 4));
+    expect(pick.length).toBeGreaterThanOrEqual(3);
+    expect(pick.length).toBeLessThanOrEqual(4);
+  });
+
+  it('Regenesis with a facedown agenda in Archives: win-now finds the score that takes it (4 points + 1 + 2)', () => {
+    const s = newGame(3);
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    s.runner.memoryUnitsUsed = 0;
+    installCorpForTest(s, M.regenesis, 'remote1');
+    s.corp.servers.remote1.root[0].advancementCounters = 2;
+    const agenda = createCardInstance(s, '30044');
+    s.corp.archives.faceDown.push(agenda);
+    corpTurn(s, 1);
+    s.corp.score = 4;
+    s.corp.credits = 5;
+    expect(inDecision(s, 'corp', () => winNowAction(structuredClone(s)))).not.toBeNull();
   });
 });

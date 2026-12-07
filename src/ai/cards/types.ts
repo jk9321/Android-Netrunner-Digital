@@ -249,6 +249,12 @@ export interface RunFacts {
    * the counter, 1.16.9, used in the encounter's paid ability window, 6.9.3b). Read by breakPlans under PlanView.lowers.
    */
   lowerPerCounter?: { kind: 'virus'; strength: number };
+  /**
+   * Ice: each card of a type the Corp chooses as the encounter begins, trashed by net damage from this ice's subroutines,
+   * does 1 more net damage (Saisentan). Read by runs.ts plannedSubroutines as each "Do N net damage" doing up to N more
+   * while the grip holds cards of its largest type (the worst case, 10.4.4).
+   */
+  damageByGripType?: true;
   /** R-261a: a hosted power counter breaks up to `per` subroutines, only after a subroutine was broken this encounter
    * (Poison Vial; "When it is empty, trash it"). Read by the walk as a break source (WalkBoard.vials). */
   breaksAfterFirst?: { per: number };
@@ -356,6 +362,13 @@ export interface CardAI {
   /** An operation added to the Corp's score area as an agenda worth `points` (rules 1.17.1; Myōshu, Backroom Machinations):
    * read by winNow.ts's count of what this turn can still score, its play conditions the search's. */
   asAgenda?: { points: number };
+  /** An agenda that, as it is scored, may add a facedown agenda from Archives to the score area while no Corp card went
+   * to Archives this turn (Regenesis): read by winNow.ts's count of what this turn can still score. */
+  scoresArchivedAgenda?: true;
+  /** An advancement counter the Corp may place on an installed card it can advance before the Runner accesses it
+   * (Pravdivost: the Runner's first successful run of the turn; Vasilisa: each encounter, for `credits`): read once per
+   * server by effectValues.ts placedBeforeAccess, so the Runner's access price (trapHit, trapCost) sees the counter. */
+  placesAdvancement?: { when: 'firstSuccessfulRun' } | { when: 'encounter'; credits: number };
   /** Clicks one use gives beyond the click it costs (Nanomanagement: gain 2, 1 to play it), read by winNow.ts's count of what this turn can still score. */
   clicksGiven?: number;
   /** The most advancement counters one use can place when the card's text counts something on the board (Flood the Market:

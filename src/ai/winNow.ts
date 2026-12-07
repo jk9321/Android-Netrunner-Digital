@@ -4,7 +4,7 @@ import { certainHandCards, pointsToWin, turnKey } from '../core/engine/helpers';
 import { plan } from './pricing';
 import { tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
-import { CARDS, asAgendaPointsOf, clicksGivenOf, dividendsOf, noScoreInstallTurnOf, placesCountersOf, scoredPointsOf, stolenPointsOf } from './cards';
+import { CARDS, asAgendaPointsOf, clicksGivenOf, dividendsOf, noScoreInstallTurnOf, placesCountersOf, scoredPointsOf, scoresArchivedAgendaOf, stolenPointsOf } from './cards';
 import { ownTurnDamage } from './effectValues';
 import { stealWins } from './valueModel';
 import { serverHold } from './corp/hold';
@@ -138,11 +138,14 @@ function canStillWin(state: GameState, need?: number): boolean {
   // Not scorable this turn: one installed this turn that says so (the engine's cannotScoreTurn), or an HQ copy of one
   // that cannot be scored the turn it is installed (CardAI noScoreInstallTurn: Vulnerability Audit)
   const turn = turnKey(state);
+  // Regenesis: the best facedown agenda in Archives rides along while no Corp card went to Archives this turn (an upper
+  // bound: the score itself may archive a card first)
+  const archived = turnFlag(state, TurnFlag.corpCardsArchived) ? 0 : Math.max(0, ...corp.archives.faceDown.filter(c => cardDef(c).type_code === 'agenda').map(c => cardDef(c).agenda_points ?? 0));
   const agendas = [...corp.hq, ...installed]
     .filter(c => cardDef(c).type_code === 'agenda' && c.cannotScoreTurn !== turn && !(hq.has(c.instanceId) && noScoreInstallTurnOf(c.cardCode)))
     .map(c => ({
       card: c,
-      points: scoredPointsOf(state, c) + (need === undefined && !hq.has(c.instanceId) ? scoreProgress(state, c) : 0),
+      points: scoredPointsOf(state, c) + (scoresArchivedAgendaOf(c.cardCode) ? archived : 0) + (need === undefined && !hq.has(c.instanceId) ? scoreProgress(state, c) : 0),
       cost: Math.max(0, advancementRequirement(atMost, c) - (c.advancementCounters ?? 0)) + (hq.has(c.instanceId) ? 1 : 0) + (own.get(c.instanceId) ?? 0),
     }))
     // An operation that goes to the score area as an agenda (CardAI asAgenda: Myōshu, Backroom Machinations): its points
