@@ -14,6 +14,14 @@ import type { CardInstance } from '../../core';
 import type { SubEffect, SubFacts } from '../runs';
 import type { HoldFacts, TollFacts } from '../cards/types';
 
+/**
+ * The credits the Runner spends to beat a trace of base strength `base` (10.8.6): the Corp spends first, so at worst all
+ * it holds (the walk's ruling 6, the Corp's choice worse for the Runner), and the trace fails once the link strength is at
+ * least the trace strength (10.8.6e). The one count of it: the subroutine price (runs.ts traceNeed, SUB_ROWS trace) and
+ * the walk (subroutine below) read it, each on its own state.
+ */
+export const traceMatch = (base: number, corpCredits: number, link: number): number => Math.max(0, base + corpCredits - link);
+
 /** No way through. */
 export const FAIL = Infinity;
 
@@ -1548,9 +1556,9 @@ export class Traversal<V, S extends WalkState = WalkState> {
     if (f.orEndRun && this.r.orEndTakesEnd) return this.ended(ws, at.j, then);
     let best = this.effects(ws, card, f.does, sub, 0, then, at);
     // A trace (10.8.6): the Runner beats it by raising its link to the trace strength, the Corp spending all it holds
-    // first (ruling 6; runs.ts traceNeed, the price's count), else the effects resolve
+    // first (ruling 6; traceMatch, the price's count too), else the effects resolve
     if (f.trace && !noSpend) {
-      const need = Math.max(0, f.trace.base + ws.corp - (this.board.link ?? 0));
+      const need = traceMatch(f.trace.base, ws.corp, this.board.link ?? 0);
       best = this.r.runner(best, need === 0 ? then(ws) : this.pay(ws, need, then));
     }
     // "unless the Runner pays N" (1.16.11b): paid as it resolves, run-only credits first (10.6.3a: the fund pays any cost

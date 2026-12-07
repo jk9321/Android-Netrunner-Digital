@@ -22,6 +22,7 @@ import { counterWorth, countersWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
 import type { AccessToll, BoardWhen, FirstIceBypass, HoldFacts, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
 import { serverApproachTolls } from './walk/tolls';
+import { traceMatch } from './walk/traversal';
 import { isCentral, isStealthCard } from './walk/runCredits';
 import { K } from './params';
 
@@ -575,13 +576,8 @@ export function creditCost(state: GameState, credits: number): number {
   return creditSlide(have, need) - creditSlide(have - credits, need);
 }
 
-/**
- * The credits the Runner spends to beat a trace of base strength `base` (10.8.6): the Corp spends first, so at worst all
- * it can (the walk's ruling 6, the Corp's choice worse for the Runner), and the trace fails once the link strength is at
- * least the trace strength (10.8.6e). The one count of it: the subroutine price (SUB_ROWS trace) reads it, the walk the same
- * sum on its own state (walk/traversal.ts subroutine).
- */
-export const traceNeed = (state: GameState, base: number): number => Math.max(0, base + availableCredits(state, 'corp') - linkValue(state));
+/** traceMatch (walk/traversal.ts) on this board: the Corp's credits and the Runner's link now. */
+export const traceNeed = (state: GameState, base: number): number => traceMatch(base, availableCredits(state, 'corp'), linkValue(state));
 
 /** Credits spent on a run, in the run prices' units (the credit slide). */
 export const spendCost = (state: GameState, credits: number): number => creditCost(state, credits);
