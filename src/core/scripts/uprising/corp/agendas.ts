@@ -1,3 +1,4 @@
+import { checkAgendaVictory } from '../../../engine/helpers';
 import { CardInstance } from '../../../types/card';
 import { signalReveal } from '../../../engine/signals';
 import { addLog } from '../../../engine/log';
@@ -25,6 +26,7 @@ const megaprixQualifier: CardScript = {
       card.asAgendaPoints = agendaPoints(card) + 1;
       state.corp.score += 1;
       addLog(state, 'corp', 'Megaprix Qualifier: 1 agenda counter placed on it; it is worth 1 more agenda point.');
+      checkAgendaVictory(state); // 7 points wins at once (rules 1.17.2)
     }),
   },
 };

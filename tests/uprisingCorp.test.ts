@@ -99,6 +99,15 @@ describe('Uprising: Corp agendas', () => {
     expect(s.corp.score).toBe(before + 2);
   });
 
+  it('26096 Megaprix Qualifier: its extra point can win the game (rules 1.17.2)', () => {
+    let s = newGame();
+    s.corp.scoreArea.push(createCardInstance(s, U.megaprix));
+    s.corp.score = 5; // Megaprix prints 1 point: 5 + 1 + 1
+    s = scoreForTest(s, U.megaprix);
+    expect(s.corp.score).toBe(7);
+    expect(s.winner).toBe('corp');
+  });
+
   it('26097 Project Vacheron: stolen with 4 agenda counters, worth 0 until the Runner removes them, 1 per turn', () => {
     let s = newGame();
     emptyHQ(s);
