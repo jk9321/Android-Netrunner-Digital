@@ -11,7 +11,7 @@ import { StatTumbler } from './StatTumbler';
 import { runCreditPools } from '../liveValues';
 import { StatCalloutTag } from './TableFxOverlay';
 import { shouldReduceMotion } from '../animations';
-import { useBadPubPulse, useClickPulse, useCreditPulse, useTagFx } from '../tableFx';
+import { useBadPubPulse, useClickPulse, useCreditPulse, useMuPulse, useTagFx } from '../tableFx';
 
 const MELIES_U = '36036';
 const MELIES_SIDES = { hq: 'HQ', rd: 'R&D', archives: 'Archives' } as const;
@@ -145,6 +145,7 @@ export function SideStrip({
   const clickPulse = useClickPulse(side);
   const badPubPulse = useBadPubPulse();
   const tagFx = useTagFx();
+  const muPulse = useMuPulse();
   const pools = runCreditPools(state);
   const nonBpRunnerSources = pools.runner?.sources.filter(s => s.label !== 'bad publicity') ?? [];
   const nonBpBonus = nonBpRunnerSources.reduce((n, s) => n + s.amount, 0);
@@ -286,13 +287,13 @@ export function SideStrip({
           <>
             <div
               data-testid="runner-mu-pill"
-              className={`${pillBase} ${
+              className={`relative ${pillBase} ${
                 runner.memoryUnitsUsed > runner.memoryUnitsTotal
                   ? 'bg-red-950 border-red-700 text-red-300 font-bold'
                   : runner.memoryUnitsUsed === runner.memoryUnitsTotal && runner.memoryUnitsTotal > 0
                     ? 'bg-amber-950 border-amber-700 text-amber-300 font-bold'
                     : 'bg-slate-900 border-slate-800 text-slate-300'
-              }`}
+              } ${muPulse > 0 && !reduced ? 'fx-mu-pulse' : ''}`}
               title={
                 runner.memoryUnitsUsed > runner.memoryUnitsTotal
                   ? 'Over memory limit — trash programs to get back within MU'
@@ -310,7 +311,10 @@ export function SideStrip({
                       : 'text-cyan-400'
                 }`}
               />
-              <span><Keyword id="mu">MU</Keyword>: <StatTumbler value={runner.memoryUnitsUsed} /> / {runner.memoryUnitsTotal}</span>
+              <span>
+                <Keyword id="mu">MU</Keyword>: <StatTumbler value={runner.memoryUnitsUsed} /> / <StatTumbler value={runner.memoryUnitsTotal} />
+              </span>
+              <StatCalloutTag slot="runner-mu" boardSide="runner" position={calloutPos} />
             </div>
             {zoneButton('runner-score', 'Stolen', runner.scoreArea.length, <AgendaDiamondIcon className="w-3.5 h-3.5 text-pink-400" />)}
             <div

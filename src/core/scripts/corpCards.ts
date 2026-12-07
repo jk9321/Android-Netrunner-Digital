@@ -1,3 +1,4 @@
+import { signalReveal } from '../engine/signals';
 import { CardInstance } from '../types/card';
 import { GameState } from '../types/state';
 import { cardDef } from '../cards';
@@ -441,6 +442,7 @@ const malapertFlow = prompts({
     removeCard(state.corp.rd, card);
     state.corp.hq.push(card);
     revealInHand(state, 'corp', [card]);
+    signalReveal(state, 'corp', [card]);
     shuffleRD(state);
     addLog(state, 'corp', `Corp revealed ${cardDef(card).title}, added it to HQ and shuffled R&D (Malapert Data Vault).`);
     noteRevealed(state, 'corp', [card]);

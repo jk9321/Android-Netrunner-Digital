@@ -438,7 +438,8 @@ describe('Virtuoso ("first successful run on your mark, if HQ, access 1 addition
     const acc = accessedSince(s, log);
     expect(acc).toHaveLength(2);
     expect(acc[0]).toBe(rdTop);
-    expect(hqTitles).toContain(acc[1]);
+    expect(acc[1]).toMatch(/ \(Virtuoso\)$/); // the breach is Virtuoso's: its line names it
+    expect(hqTitles).toContain(acc[1].replace(/ \(Virtuoso\)$/, ''));
   });
 
   it('a second successful run on the mark that turn: no bonus', () => {

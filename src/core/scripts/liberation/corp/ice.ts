@@ -1,3 +1,4 @@
+import { signalReveal } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { EncounterState, GameState } from '../../../types/state';
 import { shuffleRD } from '../../../engine/rdKnowledge';
@@ -678,6 +679,7 @@ const descentFlow = prompts({
       takeFromCorpZone(state, agenda);
       state.corp.rd.push(agenda);
       addLog(state, 'corp', `Corp revealed ${title(agenda)} and shuffled it into R&D (Descent).`, agenda.cardCode);
+      signalReveal(state, 'corp', [agenda]);
       noteRevealed(state, 'corp', [agenda]);
     }
     shuffleRD(state);

@@ -543,6 +543,14 @@ export type GameSignal =
   /** A trace started (`base`: its base strength after any reduction) or resolved (strengths and result; rules 10.8). The tracing card's code is public; `sourceId` only while the viewer sees it. */
   | { type: 'trace'; stage: 'start' | 'resolve'; sourceCode: string; sourceId?: string; base: number; strength?: number; link?: number; success?: boolean }
   /** An operation or event was played (revealed: its code is public, 1.12). */
-  | { type: 'play'; side: SideCode; cardId?: string; cardCode: string; fromHand: boolean };
+  | { type: 'play'; side: SideCode; cardId?: string; cardCode: string; fromHand: boolean }
+  /**
+   * Cards revealed (rules 1.21.3: shown to both players), whether they stay where they are (a hand, the top of R&D, an
+   * installed card) or move on (a search). `side`: their owner. Each card's code is public; `id` only in a view that
+   * sees the card's face.
+   */
+  | { type: 'reveal'; side: SideCode; cards: { id?: string; code: string }[] }
+  /** An identity's ability resolved and did something the log shows both sides (identities are faceup, 1.12). */
+  | { type: 'id_fired'; side: SideCode; cardId?: string; cardCode: string };
 
 export type SignalEntry = GameSignal & { seq: number };

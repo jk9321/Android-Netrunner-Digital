@@ -1,4 +1,4 @@
-import { shuffleRunnerStack } from '../../../engine/signals';
+import { shuffleRunnerStack, signalReveal } from '../../../engine/signals';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
@@ -90,6 +90,7 @@ const concerto: CardScript = {
       if (cost > 0) place(card, 'credit', cost);
       state.runner.grip.push(top);
       addLog(state, 'runner', `Runner revealed ${title(top)} from the top of their stack, placed ${cost} [credit] on Concerto and added it to their grip.`, top.cardCode);
+      signalReveal(state, 'runner', [top]);
     }
     concertoFlow.askIf(ctx, 'run', runQuestion(ctx, 'Concerto', allServers(state)));
   },
