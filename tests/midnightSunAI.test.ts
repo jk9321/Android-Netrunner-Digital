@@ -7,6 +7,7 @@ import { accessHit, placedBeforeAccess } from '../src/ai/effectValues';
 import { winNowAction } from '../src/ai/winNow';
 import { corpDecksOut } from '../src/ai/valueModel';
 import { evaluate } from '../src/ai/evaluate';
+import { playedWorth } from '../src/ai/handValues';
 import { inDecision } from './helpers/pricing';
 import { BIOROID_PAID_LOCKED } from '../src/core/engine/flags';
 import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoing, newGame, play, rezForTest, run, scoreForTest, setIdentity, startRunnerTurn } from './helpers';
@@ -407,5 +408,30 @@ describe('Midnight Sun red-team boards', () => {
     expect(corpDecksOut(s)).toBe(true);
     expect(evaluate(s, 'corp')).toBe(-1000);
     expect(evaluate(s, 'runner')).toBe(1000);
+  });
+});
+
+/**
+ * Usage count boards (RULE-SET-STEP-6, run 47918543341): the two cards the AI held while it could install them and never
+ * did (Backstitching 133 held card-turns, Environmental Testing 360) are worth installing on a plain board.
+ */
+describe('Midnight Sun usage-count boards', () => {
+  it('Environmental Testing is worth its install with four programs or hardware still to come', () => {
+    const s = newGame(5);
+    startRunnerTurn(s);
+    s.runner.credits = 6;
+    const id = giveCard(s, 'runner', '33029');
+    const worth = inDecision(s, 'runner', () => playedWorth(s, card(s, id)));
+    expect(worth).toBeGreaterThan(0);
+  });
+
+  it('Backstitching is worth its install when the centrals hold costly rezzed ice (Ballista, rez 5)', () => {
+    const s = newGame(5);
+    for (const z of ['hq', 'rd', 'archives']) installIceForTest(s, '30062', z, true);
+    startRunnerTurn(s);
+    s.runner.credits = 6;
+    const id = giveCard(s, 'runner', M.backstitching);
+    const worth = inDecision(s, 'runner', () => playedWorth(s, card(s, id)));
+    expect(worth).toBeGreaterThan(0);
   });
 });

@@ -45,7 +45,6 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   'cards/midnightSun.ts': [
     ['now', 'Light the Fire!: a card the Corp loses at the run’s end'],
     ['now', 'Pinhole Threading: a card the Corp loses at the run’s end'],
-    ['now', 'Backstitching: 2 cards while the mark lasts'],
     ['now', 'Into the Depths: a card at the run’s end'],
     ['later', 'Stoneship Chart Room: 2 cards on a later turn'],
     ['now', 'Moon Pool: a card from Archives'],
