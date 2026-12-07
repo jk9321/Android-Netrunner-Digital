@@ -1,4 +1,4 @@
-import { CardInstance } from '../types/card';
+import { CardInstance, SideCode } from '../types/card';
 import { GameSignal, GameState, RemovedFrom, SignalEntry } from '../types/state';
 import { cardDef } from '../cards';
 import { shuffleInPlace } from '../rng';
@@ -44,6 +44,32 @@ export function withSource<T>(card: CardInstance, fn: () => T): T {
 
 /** The card whose script is resolving now, if any. */
 export const currentSource = (): CardInstance | undefined => sources[sources.length - 1];
+
+/**
+ * Runs a card's script as withSource does. When the card is an identity and the script wrote a log line both sides see
+ * (its own words, or a public stand-in for a secret one), signals id_fired.
+ */
+export function resolveFrom<T>(state: GameState, card: CardInstance, fn: () => T): T {
+  const logAt = state.log.length;
+  const out = withSource(card, fn);
+  signalIdentity(state, card, logAt);
+  return out;
+}
+
+/** Signals id_fired if `card` is an identity and a log line both sides see was added after `logAt`. */
+export function signalIdentity(state: GameState, card: CardInstance, logAt: number): void {
+  if (state.log.length <= logAt) return;
+  const def = cardDef(card);
+  if (def.type_code !== 'identity') return;
+  const shown = state.log.slice(logAt).some(e => !e.secret || e.secret.publicMessage);
+  if (shown) emitSignal(state, { type: 'id_fired', side: def.side_code, cardId: card.instanceId, cardCode: card.cardCode });
+}
+
+/** Signals cards revealed to both players (rules 1.21.3); `side` is their owner. Writes no log line. */
+export function signalReveal(state: GameState, side: SideCode, cards: readonly CardInstance[]): void {
+  if (cards.length === 0) return;
+  emitSignal(state, { type: 'reveal', side, cards: cards.map(c => ({ id: c.instanceId, code: c.cardCode })) });
+}
 
 /**
  * Puts a card in the removed-from-game zone (rules 4.9.6) and signals it. The caller has already taken it out of

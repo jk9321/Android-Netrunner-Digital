@@ -1,4 +1,4 @@
-import { shuffleRunnerStack } from '../engine/signals';
+import { shuffleRunnerStack, signalReveal } from '../engine/signals';
 import { cardDef } from '../cards';
 import { addLog } from '../engine/log';
 import { drawCards, fromSetAside, madeSuccessfulRunThisTurn, revealInHand, setAside, setAsideZone } from '../engine/helpers';
@@ -88,6 +88,7 @@ const mutualFavorFlow = prompts({
     shuffleRunnerStack(state);
     setAside(state, card, 'stack');
     addLog(state, 'runner', `Runner revealed ${cardDef(card).title} and shuffled their Stack.`);
+    signalReveal(state, 'runner', [card]);
 
     if (madeSuccessfulRunThisTurn(state) && installableRunnerCards(state, [card]).length > 0) {
       mutualFavorFlow.choice(

@@ -1,3 +1,4 @@
+import { signalReveal } from '../../../engine/signals';
 import { GameState } from '../../../types/state';
 import { addLog } from '../../../engine/log';
 import { revealInHand } from '../../../engine/helpers';
@@ -20,6 +21,7 @@ const recallFlow = prompts({
     const run = state.activeRun;
     if (!card || !run) return;
     revealInHand(state, 'corp', [card]);
+    signalReveal(state, 'corp', [card]);
     run.protectedTitles = [...(run.protectedTitles ?? []), title(card)];
     addLog(state, 'corp', `Corp revealed ${title(card)}: the Runner cannot steal or trash copies of it this run (Perfect Recall).`);
   }),

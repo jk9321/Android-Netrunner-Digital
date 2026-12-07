@@ -1,4 +1,4 @@
-import { CardInstance, GameState, SideCode, advancementRequirement, cardDef, getCardDefinition } from '../core';
+import { CardInstance, GameState, SideCode, advancementRequirement, cardDef, getCardDefinition, getCardScript } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
 import { assetRisk, turnsLeft } from './cardProfiles';
 
@@ -561,13 +561,25 @@ export function rezzedWorth(state: GameState, card: CardInstance, rezCost: numbe
 }
 
 /**
- * Cards that do their work during a run (Manegarm, Anoetic Void, AMAZE, Mitra
- * Aman): the Corp can rez them in a paid ability window of the run itself
- * (rules 3.3.2, 3.6.3; paid ability windows of the run, 6.9.2–6.9.4), so rezzing them sooner only spends the money
- * and shows them to the Runner.
+ * Cards that do their work during a run (Manegarm, Anoetic Void, AMAZE): the Corp can rez them in a paid ability
+ * window of the run itself (rules 3.3.2, 3.6.3; paid ability windows of the run, 6.9.2–6.9.4), so rezzing them sooner
+ * only spends the money and shows them to the Runner. The computer Corp is asked for root cards at the server (6.9.4e
+ * past the last ice, before 6.9.4g's approach), which is in time for those; not for a card that fires on an ice approach
+ * (firesOnIceApproach), which is not held back for a run.
  */
 export function runTimed(card: CardInstance): boolean {
+  if (firesOnIceApproach(card)) return false;
   return /Whenever (?:the Runner (?:approaches|passes|encounters|steals|accesses|breaches)|a run on this server)|When the Runner (?:approaches|breaches|accesses)/i.test(cardDef(card).stripped_text ?? '');
+}
+
+/**
+ * A root card that fires as the Runner approaches a piece of ice protecting its server (Mitra Aman: its script's
+ * approach_ice trigger). That condition is met at 6.9.2a, before the approached ice's own window (6.9.2b), so a rez at
+ * the server comes after every ice approach of the run: it is rezzed on the Corp's own turn (rezAllowed), and a rez
+ * during a run is not offered for it (decideRez reads runTimed).
+ */
+export function firesOnIceApproach(card: CardInstance): boolean {
+  return cardDef(card).type_code !== 'ice' && !!getCardScript(card.cardCode)?.triggers?.approach_ice;
 }
 
 /** Worth of one more advancement counter on a piece of ice that grows with them (Pharos, Syailendra). */
