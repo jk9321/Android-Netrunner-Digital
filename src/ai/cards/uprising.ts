@@ -240,6 +240,7 @@ export const UPRISING: Record<string, CardAI> = {
     counters: { power: state => damageWorth(state, 1) }, // A net damage on its trash
     // "[click][click], [trash]: Do 1 net damage for each hosted power counter": the most hosted on one installed copy
     corpTurnDamage: state => Math.max(0, ...Object.values(state.corp.servers).flatMap(s => s.root).filter(c => c.cardCode === '26107').map(c => c.tokens.power ?? 0)),
+    boardDamage: true,
   },
   // Engram Flush
   '26108': { synergy: { gives: { ice: 1, denial: 1 } } },
@@ -309,6 +310,7 @@ export const UPRISING: Record<string, CardAI> = {
     synergy: { gives: { damage: 1.5 }, when: ['successfulRun'] },
     // On the Runner's successful runs only: none on the Corp's turn
     corpTurnDamage: 0,
+    successRunDamage: { n: 2, type: 'meat' },
   },
   // Cayambe Grid: an advancement counter on its server's ice as each Corp turn begins; the approach ends the run unless the
   // Runner pays 2 for each advanced ice there

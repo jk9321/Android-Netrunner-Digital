@@ -462,7 +462,19 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     ...(link ? { link } : {}),
     // The additional cost to run each target (Cold Site Server, Reduced Service: the engine's additionalRunCost)
     ...runCostsOf(state, targets),
+    // Argus Crackdown: damage on each successful run on a server protected by ice
+    ...successDamageOf(state),
   };
+}
+
+/** The damage on each successful run, by server (WalkBoard.successDamage): the active Corp cards' successRunDamage on each server protected by ice. */
+function successDamageOf(state: GameState): Pick<WalkBoard, 'successDamage'> {
+  const facts = [state.corp.lockdown, state.corp.identity].flatMap(c => (c && CARDS[c.cardCode]?.successRunDamage ? [CARDS[c.cardCode]!.successRunDamage!] : []));
+  if (!facts.length) return {};
+  const n = facts.reduce((x, f) => x + f.n, 0);
+  const out: Record<string, { n: number; type: 'net' | 'meat' | 'core' }> = {};
+  for (const [id, sv] of Object.entries(state.corp.servers)) if (sv.ice.length) out[id] = { n, type: facts[0].type };
+  return { successDamage: out };
 }
 
 /** A rig card that may prevent a Corp card ending the run now (the engine's preventsEndRun: Lucky Charm), by rig index. */

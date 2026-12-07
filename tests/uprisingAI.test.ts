@@ -13,7 +13,9 @@ import { serverStoppers } from '../src/ai/walk/stoppers';
 import { CARDS } from '../src/ai/cards';
 import { abilityUsedKey } from '../src/core/engine/actions/ability';
 import { inDecision } from './helpers/pricing';
-import { cont, giveCard, installCorpForTest, installIceForTest, newGame, run, scoreForTest } from './helpers';
+import { cont, giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, run, scoreForTest, startRunnerTurn } from './helpers';
+import { createAgent } from '../src/ai';
+import { GameRunner } from '../src/ai/playout';
 
 /**
  * Uprising pinned boards (docs/new-card-set.md RULE-SET-STEP-4): the shared-fact readers the set's cards needed (break
@@ -25,7 +27,7 @@ import { cont, giveCard, installCorpForTest, installIceForTest, newGame, run, sc
 const U = {
   odore: '26071', afterimage: '26079', euler: '26087', penrose: '26089', mantle: '26088', devilCharm: '26068', buffer: '26093',
   megaprix: '26096', vacheron: '26097', overwriter: '26099', tyr: '26102', next: '26103', f2p: '26115', goldFarmer: '26116',
-  sandbox: '26128', transport: '26121',
+  sandbox: '26128', transport: '26121', argus: '26126', prana: '26107',
 };
 const SG = { palisade: '30072', pharos: '30063', whitespace: '30074', funhouse: '30054', tithe: '30073', cleaver: '30006', fermenter: '30007', sureGamble: '30030' };
 const BOTULUS = '30004';
@@ -207,6 +209,60 @@ describe('Uprising shared facts: run stoppers', () => {
     expect(stops(s).map(x => x.id)).toEqual([tm.instanceId]);
     s.turnFlags[abilityUsedKey(tm.instanceId, 0)] = 1;
     expect(stops(s)).toEqual([]);
+  });
+});
+
+/** A Runner with no rig, grip or stack: `grip` Sure Gambles in hand, Palisade on each central. */
+function bareRunner(grip: number): GameState {
+  const s = newGame(5);
+  s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+  s.runner.memoryUnitsUsed = 0;
+  s.runner.grip = [];
+  s.runner.stack = [];
+  for (let i = 0; i < grip; i++) giveCard(s, 'runner', SG.sureGamble);
+  for (const z of ['hq', 'rd', 'archives']) installIceForTest(s, SG.palisade, z, true);
+  return s;
+}
+
+/** The board played on by both real agents through GameRunner (the Corp's rez windows as in games) until the turn after `turns`. */
+function play(s0: GameState, turns = 0): GameState {
+  const g = new GameRunner(structuredClone(s0), { corp: createAgent('corp'), runner: createAgent('runner') });
+  for (let i = 0; i < 400 && !g.state.winner && g.state.turnNumber <= s0.turnNumber + turns; i++) if (!g.step()) break;
+  return g.state;
+}
+
+describe('Uprising danger boards (red team 2026-12-07)', () => {
+  it('Argus Crackdown active, Runner grip 2 with Cleaver: it does not run into the 2 meat damage on an iced central', () => {
+    const s = bareRunner(2);
+    installProgramForTest(s, SG.cleaver);
+    lockdown(s, U.argus);
+    startRunnerTurn(s);
+    s.runner.credits = 8;
+    const after = play(s);
+    expect(after.winner).toBeNull();
+  });
+
+  it('Argus Crackdown: a successful run on an iced server is the walk\'s 2 meat damage (WalkBoard.successDamage)', () => {
+    const s = bareRunner(3);
+    installProgramForTest(s, SG.cleaver);
+    lockdown(s, U.argus);
+    startRunnerTurn(s);
+    s.runner.credits = 8;
+    const after = play(s);
+    expect(after.winner).toBeNull();
+  });
+
+  it('Prāna Condenser rezzed with 3 counters, Runner grip 2 and 1 click: the Runner draws out of the flatline', () => {
+    const s = bareRunner(2);
+    s.runner.stack = [0, 1, 2, 3].map(() => createCardInstance(s, SG.sureGamble));
+    installIceForTest(s, SG.palisade, 'remote1', true);
+    const id = installCorpForTest(s, U.prana, 'remote1', true);
+    card(s, id).tokens = { ...card(s, id).tokens, power: 3 };
+    startRunnerTurn(s);
+    s.runner.credits = 3;
+    s.runner.clicks = 1;
+    const after = play(s, 1);
+    expect(after.winner).not.toBe('corp');
   });
 });
 

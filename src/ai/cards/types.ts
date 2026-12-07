@@ -319,6 +319,12 @@ export interface CardAI {
   /** Corp card whose damage can't all land on the Corp's own turn (effectValues.ts damageThreat):
    * the most it can deal there, by the state now. Unset: what its text says (on access, during a run, if tagged: 0). */
   corpTurnDamage?: number | ((state: GameState) => number);
+  /** Corp card that, while active, does `n` damage of `type` on each successful run on a server protected by ice (Argus
+   * Crackdown, a lockdown): the walk takes it as the run is declared successful (WalkBoard.successDamage, 10.4.4). */
+  successRunDamage?: { n: number; type: 'net' | 'meat' | 'core' };
+  /** Corp card whose own-turn damage (corpTurnDamage) is public and needs no draw while it is rezzed and installed
+   * (Prāna Condenser's counters): a certain hit in the flatline odds (effectValues.ts flatlineOdds). */
+  boardDamage?: boolean;
   /** Runner rig card that may spend one of its counters, when the Runner breaches `server`, to access 1 more card
    * (Devadatta Drone on R&D): runs.ts breachAccesses counts the access on a run there while a counter is left, and charges the
    * counter at its worth (counterValues.ts counterWorth). `most` (R-261a): up to that many counters a breach, an access each

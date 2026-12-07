@@ -329,6 +329,10 @@ export interface WalkBoard {
   firstEnd?: { x: number; prevent?: number };
   /** The additional cost to run each target server (6.9.1a; the engine's additionalRunCost), by server id; none when absent. */
   runCosts?: Record<string, { clicks: number; credits: number }>;
+  /** Damage on each successful run on a server, by server id (Argus Crackdown: servers protected by ice; CardAI
+   * successRunDamage), taken as the run is declared successful (6.9.5a), before the breach; more than the grip is a
+   * flatline (10.4.4). None when absent. */
+  successDamage?: Record<string, { n: number; type: 'net' | 'meat' | 'core' }>;
   /** The Runner's link (rules 10.7.1; the engine's linkValue), read by a trace subroutine (SubFacts.trace); 0 when absent. */
   link?: number;
   /** The cards the turn's first basic draw gives (Verbal Plasticity: "The first time each turn you take the basic action to draw 1 card, instead draw 2 cards"; the engine's firstBasicDraw); 1 without one. */
@@ -1021,8 +1025,13 @@ export class Traversal<V, S extends WalkState = WalkState> {
     return this.stops(ws, j, 'paid', choose);
   }
 
-  /** The breach of run j (6.9.5): the turn goes on to the next target, Mayfly trashed as the run ends. */
+  /** The breach of run j (6.9.5), after the damage of its success (WalkBoard.successDamage): the turn goes on to the next target, Mayfly trashed as the run ends. */
   private breach(ws: S, j: number): V {
+    const hit = this.board.successDamage?.[ws.dest ?? this.targets[j].server];
+    if (hit) {
+      if (hit.n > ws.grip) return this.r.flatline;
+      ws = this.damaged(ws, hit.n, hit.type);
+    }
     if (j + 1 >= this.targets.length) return this.r.breach(this.runEnds(ws));
     // 6.9.6b, 10.6.3b: what is left in the bad publicity fund goes back to the bank
     return this.beforeRun({ ...ws, fund: 0, gone: this.taken(ws.gone, ws.mayfly), mayfly: [], dest: undefined }, j + 1);

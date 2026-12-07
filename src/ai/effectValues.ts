@@ -509,11 +509,20 @@ export function ownTurnDamage(state: GameState, code: string): number {
 /* Share of damage threats the Corp gets to land: the entry flatlineLands. */
 
 export function flatlineOdds(state: GameState, grip: number, corpTurn = false): number { // Owner, with flatlineWorth, of the Runner's standing flatline exposure (registry V18)
+  // A rezzed card whose own-turn damage is on the board (CardAI boardDamage: Prāna Condenser's counters) needs no draw
+  if (corpTurn && boardHit(state) > grip) return 1;
   const { burst, share } = damageThreat(state, corpTurn);
   if (burst === 0) return 0;
   // The Corp has to draw the card and land the hit (the Runner has to access or encounter it): about half the time when it holds one
   const presence = Math.min(1, P(K.flatlinePresence) * share) * P(K.flatlineLands);
   return presence / (1 + Math.exp((grip + 0.5 - burst) / P(K.flatlineSpread)));
+}
+
+/** The most own-turn damage a rezzed installed Corp card with CardAI boardDamage can deal on the Corp's next turn (public). */
+function boardHit(state: GameState): number {
+  let most = 0;
+  for (const sv of Object.values(state.corp.servers)) for (const c of sv.root) if (c.isRezzed && CARDS[c.cardCode]?.boardDamage) most = Math.max(most, ownTurnDamage(state, c.cardCode));
+  return most;
 }
 
 /* Share of turns a hand slot lost to core damage holds a card the Runner would have kept (a named guess): the entry coreSlotUse. */
