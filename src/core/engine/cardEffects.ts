@@ -7,7 +7,7 @@ import { getCardScript } from '../scripts';
 import { CounterType, PaymentPurpose } from '../scripts/types';
 import { nextInt } from '../rng';
 import { addLog } from './log';
-import { beforeCorpCardUninstalled, drawCards, findCardAnywhere, findInstalledCorpCard, removeCard, trashInstalledCorpCard, noteArchived, CORP_CARDS_ARCHIVED } from './helpers';
+import { beforeCorpCardUninstalled, drawCards, findCardAnywhere, findInstalledCorpCard, removeCard, trashInstalledCorpCard, noteArchived } from './helpers';
 import { activeCards, fireTrigger, resumeTrigger } from './triggers';
 import { IllegalActionError } from './errors';
 import { trashInstalledRunnerCard, uninstallRunnerCard } from './damage';
@@ -64,7 +64,7 @@ export const cannotRezKey = (instanceId: string) => `cannot_rez:${instanceId}`;
 // --- Run flags: see flags.ts (re-exported for existing importers) ----------------
 
 export { RunFlag, runFlag, runFlagOf, bumpRunFlag, withoutRunFlag, EncounterFlag, encounterFlag } from './flags';
-import { bumpRunFlag, RunFlag, runFlagOf } from './flags';
+import { bumpRunFlag, CORP_CARDS_ARCHIVED, RunFlag, runFlagOf } from './flags';
 import { iceHushed } from './lostAbilities';
 import { emitSignal, pushRemovedFromGame } from './signals';
 

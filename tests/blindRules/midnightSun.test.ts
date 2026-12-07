@@ -781,10 +781,7 @@ describe('Regenesis ("if no Corp cards have been added to Archives this turn, yo
     expect(s.corp.scoreArea.map(c => c.instanceId)).toContain(ag);
   });
 
-  // KNOWN BUG (found 2026-12-07): TurnFlag.corpCardsArchived is undefined at runtime (engine/cardEffects.ts imports
-  // CORP_CARDS_ARCHIVED from engine/helpers.ts, which imports cardEffects back: a circular import), so Regenesis reads
-  // turnFlags[undefined] and never sees the archived Hedge Fund. When fixed, change it.fails back to it.
-  it.fails('after Hedge Fund was played (trashed to Archives) this turn: no agenda is added', () => {
+  it('after Hedge Fund was played (trashed to Archives) this turn: no agenda is added', () => {
     let { s, ag } = withArchivedAgenda();
     s.corp.credits = 10;
     const hf = giveCard(s, 'corp', HEDGE_FUND);
