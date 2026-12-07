@@ -9,6 +9,9 @@ import { accessHit } from '../src/ai/effectValues';
 import { scoredPointsOf, stolenPointsOf } from '../src/ai/cards';
 import { reachablePoints } from '../src/ai/corp/pools';
 import { winNowAction } from '../src/ai/winNow';
+import { serverStoppers } from '../src/ai/walk/stoppers';
+import { CARDS } from '../src/ai/cards';
+import { abilityUsedKey } from '../src/core/engine/actions/ability';
 import { inDecision } from './helpers/pricing';
 import { cont, giveCard, installCorpForTest, installIceForTest, newGame, run, scoreForTest } from './helpers';
 
@@ -22,7 +25,7 @@ import { cont, giveCard, installCorpForTest, installIceForTest, newGame, run, sc
 const U = {
   odore: '26071', afterimage: '26079', euler: '26087', penrose: '26089', mantle: '26088', devilCharm: '26068', buffer: '26093',
   megaprix: '26096', vacheron: '26097', overwriter: '26099', tyr: '26102', next: '26103', f2p: '26115', goldFarmer: '26116',
-  sandbox: '26128',
+  sandbox: '26128', transport: '26121',
 };
 const SG = { palisade: '30072', pharos: '30063', whitespace: '30074', funhouse: '30054', tithe: '30073', cleaver: '30006', fermenter: '30007', sureGamble: '30030' };
 const BOTULUS = '30004';
@@ -191,6 +194,19 @@ describe('Uprising shared facts: points', () => {
     expect(accessHit(s, U.overwriter, 3).damage).toBe(3);
     s.corp.credits = 2;
     expect(accessHit(s, U.overwriter, 3).damage).toBe(0); // it can't pay the 3
+  });
+});
+
+describe('Uprising shared facts: run stoppers', () => {
+  it('Transport Monopoly: scored with its counters, the Runner\'s walk sees its stop at any server, once a turn', () => {
+    let s = structuredClone(newGame(1));
+    s = scoreForTest(s, U.transport);
+    const tm = s.corp.scoreArea.find(c => c.cardCode === U.transport)!;
+    expect(tm.tokens?.agenda).toBe(2);
+    const stops = (b: GameState) => serverStoppers(b, 'hq', false, c => CARDS[c.cardCode]?.stopper, () => 0, () => 0);
+    expect(stops(s).map(x => x.id)).toEqual([tm.instanceId]);
+    s.turnFlags[abilityUsedKey(tm.instanceId, 0)] = 1;
+    expect(stops(s)).toEqual([]);
   });
 });
 

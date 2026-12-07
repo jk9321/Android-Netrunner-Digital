@@ -21,6 +21,7 @@ const FRIEND_OF_A_FRIEND = '34074'; // a connection
 const HANNAH = '34008'; // a connection
 const SURE_GAMBLE = '30030';
 const READ_WRITE_SHARE = '36022';
+const PAULES_CAFE = '26092';
 const BLING = '35006';
 const MADANI = '35028';
 const LEECH = '30008'; // a program
@@ -69,7 +70,7 @@ describe('R-C1 CP2 O: deleted card answers, read through the prompt chain', () =
 });
 
 // The hosted-card term (evaluate.ts addRigCard; brief rev 1b, the Corp side's conditions, corp-answer-step1.md item 2): only a
-// host whose entry says its cards are played from it (playsHosted: Bling, Madani) counts them at their held worth
+// host whose entry says its cards are played from it (playsHosted: Bling, Madani, Paule's Café) counts them at their held worth
 describe('R-C1 CP2 O: hosted Runner cards count only on a host that plays them', () => {
   function shareWith(codes: string[]): GameState {
     const s = newGame();
@@ -86,7 +87,7 @@ describe('R-C1 CP2 O: hosted Runner cards count only on a host that plays them',
     const hosting = files.filter(f => /hostedCards = \[\.\.\.\(card\.hostedCards/.test(readFileSync(f, 'utf8')));
     expect(hosting.length).toBeGreaterThan(0);
     const flagged = Object.entries(CARDS).filter(([, ai]) => ai.playsHosted).map(([code]) => code).sort();
-    expect(flagged).toEqual([BLING, MADANI]);
+    expect(flagged).toEqual([PAULES_CAFE, BLING, MADANI]);
   });
 
   it('Read-Write Share: its facedown cards add nothing to the rig, only their count (hosts left of 4; the Runner viewer)', () => {

@@ -220,6 +220,17 @@ const NEWER_LABELS = new Set([
   'You may draw 2 cards.',
   'Gain 1 [credit]. The Runner loses 1 [credit].',
   'The Runner trashes 1 of their installed cards.',
+  // Uprising: Drafter, Týr, Engram Flush, Akhet, Colossus, Winchester
+  'You may add 1 card from Archives to HQ.',
+  'You may install 1 card from Archives or HQ, ignoring all costs.',
+  'Do 2 core damage.',
+  'Trash 1 installed Runner card. Gain 3 [credit].',
+  'Reveal the grip.',
+  'Gain 1 [credit]. Place 1 advancement counter on an installed card.',
+  'Give the Runner 1 tag (2 tags with 3 or more hosted advancement counters).',
+  'Trash 1 installed program (and 1 installed resource with 3 or more hosted advancement counters).',
+  'Trace[4]. If successful, trash 1 installed program.',
+  'Trace[3]. If successful, trash 1 installed piece of hardware.',
 ]);
 
 describe('planner speed 3+4: same values as the code replaced', () => {
