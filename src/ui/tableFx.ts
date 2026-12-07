@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { CardInstance, GameState, SideCode } from '../core';
-import { cardDef, findCardAnywhere, getCardDefinition, isHidden, newSignals } from '../core';
+import { cardDef, findCardAnywhere, getCardDefinition, grantedBefore, iceSubroutines, isHidden, newSignals } from '../core';
 import { shouldReduceMotion } from './animations';
 
 /** Anchor slots for board-matched Slim HUD Tags on SideStrip, HandRow, and ScoreBoard. */
@@ -11,6 +11,7 @@ export type StatCalloutSlot =
   | 'runner-clicks'
   | 'corp-hand'
   | 'runner-hand'
+  | 'runner-mu'
   | 'runner-tags'
   | 'runner-core'
   | 'corp-badpub'
@@ -26,6 +27,7 @@ export type StatCalloutTone =
   | 'credit-down'
   | 'click'
   | 'draw'
+  | 'mu'
   | 'score';
 
 interface StatCallout {
@@ -94,6 +96,8 @@ export type CardFlightAnchor =
   | 'pile-heap'
   | 'hand-corp'
   | 'hand-runner'
+  | 'hand-count-corp'
+  | 'hand-count-runner'
   | 'rig-programs'
   | 'rig-hardware'
   | 'rig-resources'
@@ -105,6 +109,7 @@ export type CardFlightAnchor =
   | 'runner-clicks-pill'
   | 'corp-bad-publicity'
   | 'runner-tags'
+  | 'runner-mu-pill'
   | 'corp-identity'
   | 'runner-identity'
   | 'zone-corp-removed'
@@ -204,7 +209,86 @@ interface DeckShuffleEvent {
   side: SideCode;
 }
 
+export interface RevealFxEvent {
+  id: number;
+  side: SideCode;
+  from: CardFlightAnchor;
+  fallbackFrom?: CardFlightAnchor;
+  cards: { id?: string; code: string }[];
+}
+
+export interface CardMoveEvent {
+  id: number;
+  cardId: string;
+  location: 'ice' | 'root';
+  fromServer: string;
+  toServer: string;
+  fromIndex: number;
+  toIndex: number;
+  cardCode: string | null;
+  side: SideCode;
+}
+
+export interface CounterDeltaEvent {
+  id: number;
+  cardId: string;
+  counter: string;
+  delta: number;
+}
+
+export interface HostTetherEvent {
+  id: number;
+  cardId: string;
+  hostId: string;
+  kind: 'attach' | 'detach';
+}
+
+export interface SubroutineDeltaEvent {
+  seq: number;
+  iceId: string;
+  delta: number;
+}
+
+export interface LimitBeamEvent {
+  id: number;
+  kind: 'mu' | 'handSize';
+  side: SideCode;
+  delta: number;
+  from: CardFlightAnchor;
+  fallbackFrom?: CardFlightAnchor;
+  to: CardFlightAnchor;
+  fallbackTo?: CardFlightAnchor;
+}
+
+/**
+ * Table events found for table animations (section 11 of detectTableFx): each list is empty when nothing
+ * happened. Viewer-safe like the rest: ids are the viewer's, and a code only where the viewer may see the card.
+ */
+export interface TableHooks {
+  /** An identity's ability resolved and did something (the engine's id_fired signal). */
+  identityFired: { side: SideCode; cardId?: string; cardCode: string }[];
+  /** Cards revealed to both players, whether they stayed put or moved on (the engine's reveal signal). */
+  reveals: { side: SideCode; cards: { id?: string; code: string }[] }[];
+  /** Installed Corp cards turned facedown in place. */
+  derezzed: { cardId: string; serverId: string }[];
+  /** Installed Corp cards that changed server or place in their server's ice without leaving play (swaps, moves). */
+  moved: { cardId: string; location: 'ice' | 'root'; fromServer: string; toServer: string; fromIndex: number; toIndex: number }[];
+  /** Counters other than advancement counters added or removed on a card that stayed in view (power, virus, agenda, credits on cards). */
+  counters: { cardId: string; counter: string; delta: number }[];
+  /** A card put on or taken off a host (`from`/`to`: the host's id, null for no host). */
+  hosting: { cardId: string; from: string | null; to: string | null }[];
+  /** Subroutines an ice gained or lost during a run (granted for the encounter or the run, or lost to Hush). */
+  subroutines: { iceId: string; delta: number }[];
+  /** Change in the Runner's memory units. */
+  memoryDelta: number;
+  /** Changes in a side's maximum hand size. */
+  handSize: { side: SideCode; delta: number }[];
+  /** Run-only credit pools changing during a run: `bonus` (Overclock's), `badpub` (bad publicity credits, rules 10.6.2). */
+  runCredits: { pool: 'bonus' | 'badpub'; delta: number }[];
+}
+
 interface DetectedTableFx {
+  hooks: TableHooks;
   callouts: Omit<StatCallout, 'id'>[];
   subroutineToast: Omit<SubroutineToast, 'id'> | null;
   lastActed: { cardId: string; side: SideCode; label: LastActedLabel }[];
@@ -224,6 +308,9 @@ interface DetectedTableFx {
   mulligan: Omit<MulliganFxEvent, 'id'> | null;
   collapsedRemotes: string[];
   shuffledDecks: SideCode[];
+  reveals: Omit<RevealFxEvent, 'id'>[];
+  cardMoves: Omit<CardMoveEvent, 'id'>[];
+  limitBeams: Omit<LimitBeamEvent, 'id'>[];
 }
 
 // Phase 3C/3D: Tuned 1.0x balanced pacing for clear tabletop readability
@@ -253,6 +340,15 @@ const REMOTE_COLLAPSE_MS = 480;
 const DECK_SHUFFLE_MS = 520;
 const SCORE_DOCK_DELAY_MS = 860;
 const STAGED_TRASH_MS = 1380;
+const IDENTITY_PULSE_MS = 680;
+const DEREZ_FX_MS = 420;
+const REVEAL_FX_MS = 1480;
+const CARD_MOVE_MS = 560;
+const COUNTER_DELTA_MS = 780;
+const HOST_TETHER_MS = 820;
+const SUB_DELTA_MS = 760;
+const LIMIT_BEAM_MS = 780;
+const MU_PULSE_MS = 560;
 const CARD_FLIGHT_MS: Record<CardFlightKind, number> = {
   draw: 460,
   install: 460,
@@ -301,6 +397,137 @@ function countersSignature(card: CardInstance): string {
         .join(',')
     : '';
   return `${card.advancementCounters}|${tokens}`;
+}
+
+/** Installed Corp cards that are in play before and after but sit somewhere else: another server, or another place among the ice both states share. */
+function movedCorpCards(
+  prev: GameState,
+  next: GameState,
+  prevCards: Map<string, { card: CardInstance; serverId: string }>,
+  nextCards: Map<string, { card: CardInstance; serverId: string }>,
+): TableHooks['moved'] {
+  const out: TableHooks['moved'] = [];
+  const place = (state: GameState, serverId: string, id: string, location: 'ice' | 'root', shared: (cid: string) => boolean) => {
+    const server = state.corp.servers[serverId];
+    return (location === 'ice' ? server.ice : server.root).filter(c => shared(c.instanceId)).findIndex(c => c.instanceId === id);
+  };
+  const inBoth = (cid: string) => prevCards.has(cid) && nextCards.has(cid);
+  for (const [id, { serverId: toServer }] of nextCards) {
+    const before = prevCards.get(id);
+    if (!before) continue;
+    const fromServer = before.serverId;
+    const location = next.corp.servers[toServer].ice.some(c => c.instanceId === id) ? 'ice' : 'root';
+    const wasIce = prev.corp.servers[fromServer].ice.some(c => c.instanceId === id);
+    if (wasIce !== (location === 'ice')) continue;
+    const fromIndex = place(prev, fromServer, id, location, inBoth);
+    const toIndex = place(next, toServer, id, location, inBoth);
+    // Within a server, only ice order counts (root cards have no order the rules use)
+    if (fromServer !== toServer || (location === 'ice' && fromIndex !== toIndex)) {
+      out.push({ cardId: id, location, fromServer, toServer, fromIndex, toIndex });
+    }
+  }
+  return out;
+}
+
+/** Every card both states show on the table or in a score area, identities and hosted cards included. */
+function countedCards(state: GameState): Map<string, CardInstance> {
+  const map = new Map<string, CardInstance>();
+  const add = (c: CardInstance) => {
+    map.set(c.instanceId, c);
+    for (const h of c.hostedCards ?? []) add(h);
+  };
+  add(state.corp.identity);
+  add(state.runner.identity);
+  for (const server of Object.values(state.corp.servers)) [...server.ice, ...server.root].forEach(add);
+  const { programs, hardware, resources } = state.runner.rig;
+  [...programs, ...hardware, ...resources, ...state.corp.scoreArea, ...state.runner.scoreArea].forEach(add);
+  return map;
+}
+
+/** Counter changes (advancement counters aside) on cards in view before and after. */
+function counterChanges(prev: GameState, next: GameState): TableHooks['counters'] {
+  const before = countedCards(prev);
+  const out: TableHooks['counters'] = [];
+  for (const [id, card] of countedCards(next)) {
+    const was = before.get(id);
+    if (!was) continue;
+    const kinds = new Set([...Object.keys(was.tokens ?? {}), ...Object.keys(card.tokens ?? {})]);
+    for (const counter of [...kinds].sort()) {
+      const delta = (card.tokens?.[counter] ?? 0) - (was.tokens?.[counter] ?? 0);
+      if (delta !== 0) out.push({ cardId: id, counter, delta });
+    }
+  }
+  return out;
+}
+
+/** Each card's host: installed cards by hostedOnId, cards hosted without being installed (Bling, Detente) by their host's list. */
+function hostsOf(state: GameState): Map<string, string> {
+  const map = new Map<string, string>();
+  const walk = (c: CardInstance) => {
+    if (c.hostedOnId) map.set(c.instanceId, c.hostedOnId);
+    for (const h of c.hostedCards ?? []) {
+      map.set(h.instanceId, c.instanceId);
+      walk(h);
+    }
+  };
+  for (const server of Object.values(state.corp.servers)) [...server.ice, ...server.root].forEach(walk);
+  const { programs, hardware, resources } = state.runner.rig;
+  [...programs, ...hardware, ...resources, state.corp.identity, state.runner.identity].forEach(walk);
+  return map;
+}
+
+/**
+ * Cards put on a host or taken off one. A card leaving play with its host's link (trashed, returned to hand) is left
+ * out: the card flights show it leaving.
+ */
+function hostingChanges(prev: GameState, next: GameState): TableHooks['hosting'] {
+  const before = hostsOf(prev);
+  const after = hostsOf(next);
+  const inView = countedCards(next);
+  const out: TableHooks['hosting'] = [];
+  for (const [id, to] of after) {
+    const from = before.get(id) ?? null;
+    if (from !== to) out.push({ cardId: id, from, to });
+  }
+  for (const [id, from] of before) {
+    if (!after.has(id) && inView.has(id)) out.push({ cardId: id, from, to: null });
+  }
+  return out;
+}
+
+/**
+ * Subroutine count changes on rezzed ice the viewer sees, while a run goes on in both states (a run's gains end with
+ * it). Subroutines gained for one encounter count only while that encounter goes on in both states, so an encounter's
+ * end is not a loss.
+ */
+function subroutineChanges(prev: GameState, next: GameState): TableHooks['subroutines'] {
+  if (!prev.activeRun || !next.activeRun) return [];
+  const count = (state: GameState, ice: CardInstance, withEncounter: boolean) =>
+    iceSubroutines(state, ice).length - (withEncounter ? 0 : grantedBefore(state, ice));
+  const prevIce = new Map(Object.values(prev.corp.servers).flatMap(s => s.ice.map(c => [c.instanceId, c] as const)));
+  const out: TableHooks['subroutines'] = [];
+  for (const server of Object.values(next.corp.servers)) {
+    for (const ice of server.ice) {
+      const was = prevIce.get(ice.instanceId);
+      if (!was || !was.isRezzed || !ice.isRezzed || isHidden(ice)) continue;
+      const sameEncounter = prev.activeRun.encounter?.iceId === ice.instanceId && next.activeRun.encounter?.iceId === ice.instanceId;
+      const delta = count(next, ice, sameEncounter) - count(prev, was, sameEncounter);
+      if (delta !== 0) out.push({ iceId: ice.instanceId, delta });
+    }
+  }
+  return out;
+}
+
+/** Run-only credit pools that changed while the run goes on (a pool ending with its run is not a change). */
+function runCreditChanges(prev: GameState, next: GameState): TableHooks['runCredits'] {
+  const run = next.activeRun;
+  if (!run) return [];
+  const out: TableHooks['runCredits'] = [];
+  const bonus = run.bonusCredits - (prev.activeRun?.bonusCredits ?? 0);
+  if (bonus !== 0) out.push({ pool: 'bonus', delta: bonus });
+  const badpub = (run.badPublicityCredits ?? 0) - (prev.activeRun?.badPublicityCredits ?? 0);
+  if (badpub !== 0) out.push({ pool: 'badpub', delta: badpub });
+  return out;
 }
 
 /**
@@ -523,6 +750,7 @@ export function detectTableFx(
   const nextRunnerCards = installedRunnerMap(next);
 
   const lastActed: { cardId: string; side: SideCode; label: LastActedLabel }[] = [];
+  const derezzed: TableHooks['derezzed'] = [];
   let corpCreditCardSource: { cardId: string; serverId: string } | null = null;
   let runnerCreditCardSource: { cardId: string; bucket: RigBucket } | null = null;
   let corpRezzedCardSource: { cardId: string; serverId: string } | null = null;
@@ -536,7 +764,7 @@ export function detectTableFx(
         corpRezzedCardSource = { cardId: id, serverId };
         if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Rezzed' });
       } else if (before.isRezzed && !card.isRezzed) {
-        // derezzed: no cue
+        derezzed.push({ cardId: id, serverId });
       } else if (card.advancementCounters > before.advancementCounters) {
         if (!isSetup) {
           tokenHops.push({
@@ -1155,6 +1383,9 @@ export function detectTableFx(
       rfgCount += 1;
     }
 
+    const corpIdFired = signals.some(sg => sg.type === 'id_fired' && sg.side === 'corp');
+    const runnerIdFired = signals.some(sg => sg.type === 'id_fired' && sg.side === 'runner');
+
     // 10h. Gain-Only Official NSG Credit Streams (Source -> Credit Pool)
     if (corpCredDelta > 0) {
       const from: CardFlightAnchor = playedCorpOperation
@@ -1163,7 +1394,9 @@ export function detectTableFx(
           ? corpScoredFrom
           : corpCreditCardSource
             ? `card:${corpCreditCardSource.cardId}`
-            : 'corp-clicks-pill';
+            : corpIdFired
+              ? 'corp-identity'
+              : 'corp-clicks-pill';
       const fallbackFrom: CardFlightAnchor | undefined = corpCreditCardSource
         ? `server:${corpCreditCardSource.serverId}`
         : undefined;
@@ -1182,7 +1415,9 @@ export function detectTableFx(
           ? `card:${runnerCreditCardSource.cardId}`
           : prev.activeRun
             ? `server:${prev.activeRun.server}`
-            : 'runner-clicks-pill';
+            : runnerIdFired
+              ? 'runner-identity'
+              : 'runner-clicks-pill';
       const fallbackFrom: CardFlightAnchor | undefined = runnerCreditCardSource
         ? `rig-${runnerCreditCardSource.bucket}`
         : undefined;
@@ -1203,7 +1438,9 @@ export function detectTableFx(
           ? `server:${prev.activeRun.server}`
           : playedCorpOperation
             ? 'centerline'
-            : 'hand-corp';
+            : corpIdFired
+              ? 'corp-identity'
+              : 'hand-corp';
       const fallbackFrom: CardFlightAnchor | undefined = prev.activeRun?.encounter?.iceId
         ? `server:${prev.activeRun.server}`
         : undefined;
@@ -1241,7 +1478,125 @@ export function detectTableFx(
     }
   }
 
+  // 11. Table hooks & derived animation payloads (viewer-safe)
+  const hooks: TableHooks = {
+    identityFired: signals.flatMap(sg => (sg.type === 'id_fired' ? [{ side: sg.side, ...(sg.cardId && { cardId: sg.cardId }), cardCode: sg.cardCode }] : [])),
+    reveals: signals.flatMap(sg => (sg.type === 'reveal' ? [{ side: sg.side, cards: sg.cards.map(c => ({ ...c })) }] : [])),
+    derezzed: isSetup ? [] : derezzed,
+    moved: isSetup ? [] : movedCorpCards(prev, next, prevCorpCards, nextCorpCards),
+    counters: isSetup ? [] : counterChanges(prev, next),
+    hosting: isSetup ? [] : hostingChanges(prev, next),
+    subroutines: subroutineChanges(prev, next),
+    memoryDelta: isSetup ? 0 : next.runner.memoryUnitsTotal - prev.runner.memoryUnitsTotal,
+    handSize: isSetup
+      ? []
+      : (['corp', 'runner'] as const).flatMap(side => {
+          const delta = next[side].handSizeLimit - prev[side].handSizeLimit;
+          return delta !== 0 ? [{ side, delta }] : [];
+        }),
+    runCredits: runCreditChanges(prev, next),
+  };
+
+  // In-place & search card reveals: pick the viewer-safe origin anchor for each reveal signal
+  const reveals: Omit<RevealFxEvent, 'id'>[] = [];
+  for (const rev of hooks.reveals) {
+    if (rev.cards.length === 0) continue;
+    const cards = rev.cards.slice(0, 3);
+    const firstId = cards.find(c => c.id)?.id;
+    let from: CardFlightAnchor;
+    let fallbackFrom: CardFlightAnchor | undefined;
+    if (firstId && (nextCorpCards.has(firstId) || nextRunnerCards.has(firstId))) {
+      from = `card:${firstId}`;
+      fallbackFrom = rev.side === 'corp' ? 'hand-corp' : 'hand-runner';
+    } else if (firstId && (rev.side === 'corp' ? next.corp.hq : next.runner.grip).some(c => c.instanceId === firstId)) {
+      from = `hand-card:${firstId}`;
+      fallbackFrom = rev.side === 'corp' ? 'hand-corp' : 'hand-runner';
+    } else if (firstId && (rev.side === 'corp' ? next.corp.rd : next.runner.stack).some(c => c.instanceId === firstId)) {
+      from = rev.side === 'corp' ? 'pile-rd' : 'pile-stack';
+      fallbackFrom = rev.side === 'corp' ? 'hand-corp' : 'hand-runner';
+    } else if (rev.side === 'corp') {
+      const hqUnchanged = prev.corp.hq.length === next.corp.hq.length;
+      const rdChanged = prev.corp.rd.length !== next.corp.rd.length;
+      from = rdChanged || (hqUnchanged && next.corp.rd.length > 0 && !firstId) ? 'pile-rd' : 'hand-corp';
+      fallbackFrom = from === 'pile-rd' ? 'hand-corp' : 'pile-rd';
+    } else {
+      const stackChanged = prev.runner.stack.length !== next.runner.stack.length;
+      from = stackChanged ? 'pile-stack' : 'hand-runner';
+      fallbackFrom = from === 'pile-stack' ? 'hand-runner' : 'pile-stack';
+    }
+    reveals.push({ side: rev.side, from, fallbackFrom, cards });
+  }
+
+  // Installed ice/root swaps & relocations (viewer-safe face visibility)
+  const cardMoves: Omit<CardMoveEvent, 'id'>[] = hooks.moved.map(m => {
+    const entry = nextCorpCards.get(m.cardId);
+    const card = entry?.card;
+    const visibleFace = card && !isHidden(card) && (card.isRezzed || card.faceUp);
+    return {
+      ...m,
+      cardCode: visibleFace ? card.cardCode : null,
+      side: 'corp',
+    };
+  });
+
+  // MU & Max Hand Size shift beams + stat callouts (core damage keeps its existing damage bolt)
+  const limitBeams: Omit<LimitBeamEvent, 'id'>[] = [];
+  if (!isSetup) {
+    const firstNewRunner = [...nextRunnerCards.entries()].find(([id]) => !prevRunnerCards.has(id));
+    const firstNewCorp = [...nextCorpCards.entries()].find(([id]) => !prevCorpCards.has(id));
+    if (hooks.memoryDelta !== 0) {
+      callouts.push({
+        slot: 'runner-mu',
+        label: `${hooks.memoryDelta > 0 ? '+' : '−'}${Math.abs(hooks.memoryDelta)} MU`,
+        tone: 'mu',
+        side: 'runner',
+      });
+      limitBeams.push({
+        kind: 'mu',
+        side: 'runner',
+        delta: hooks.memoryDelta,
+        from: firstNewRunner ? `card:${firstNewRunner[0]}` : 'runner-identity',
+        fallbackFrom: firstNewRunner ? `rig-${firstNewRunner[1].bucket}` : 'runner-identity',
+        to: 'runner-mu-pill',
+      });
+    }
+    for (const { side, delta } of hooks.handSize) {
+      if (side === 'runner' && delta < 0 && coreDelta > 0) continue;
+      const slot: StatCalloutSlot = side === 'corp' ? 'corp-hand' : 'runner-hand';
+      if (!callouts.some(c => c.slot === slot)) {
+        callouts.push({
+          slot,
+          label: `${delta > 0 ? '+' : '−'}${Math.abs(delta)} Max`,
+          tone: 'mu',
+          side,
+        });
+      }
+      const newCard = side === 'corp' ? firstNewCorp : firstNewRunner;
+      limitBeams.push({
+        kind: 'handSize',
+        side,
+        delta,
+        from: newCard ? `card:${newCard[0]}` : side === 'corp' ? 'corp-identity' : 'runner-identity',
+        fallbackFrom: side === 'corp' ? 'corp-identity' : 'runner-identity',
+        to: side === 'corp' ? 'hand-count-corp' : 'hand-count-runner',
+        fallbackTo: side === 'corp' ? 'hand-corp' : 'hand-runner',
+      });
+    }
+    if (hooks.runCredits.length > 0 && runnerCredDelta === 0) {
+      const totalRunDelta = hooks.runCredits.reduce((n, r) => n + r.delta, 0);
+      if (totalRunDelta !== 0) {
+        callouts.push({
+          slot: 'runner-credits',
+          label: `${totalRunDelta > 0 ? '+' : '−'}${Math.abs(totalRunDelta)} Run`,
+          tone: totalRunDelta > 0 ? 'credit-up' : 'credit-down',
+          side: 'runner',
+        });
+      }
+    }
+  }
+
   return {
+    hooks,
     callouts,
     subroutineToast,
     lastActed,
@@ -1261,6 +1616,9 @@ export function detectTableFx(
     mulligan,
     collapsedRemotes,
     shuffledDecks,
+    reveals,
+    cardMoves,
+    limitBeams,
   };
 }
 
@@ -1458,6 +1816,15 @@ const clickPulses = fxKeyed<SideCode, number>();
 const mulligan = fxSlot<MulliganFxEvent | null>(null);
 const remoteCollapses = fxList<RemoteCollapseEvent>(4);
 const deckShuffles = fxKeyed<SideCode, DeckShuffleEvent>();
+const identityPulses = fxKeyed<SideCode, number>();
+const derezzedCards = fxKeyed<string, number>();
+const cardReveals = fxList<RevealFxEvent>(3);
+const cardMoves = fxList<CardMoveEvent>(6);
+const counterDeltas = fxKeyed<string, readonly CounterDeltaEvent[]>();
+const hostTethers = fxList<HostTetherEvent>(4);
+const subroutineDeltas = fxKeyed<string, SubroutineDeltaEvent>();
+const limitBeams = fxList<LimitBeamEvent>(3);
+const muPulse = fxSlot(0);
 
 function triggerDeckShuffle(side: SideCode) {
   deckShuffles.show(side, { id: nextId++, side }, DECK_SHUFFLE_MS);
@@ -1655,6 +2022,72 @@ export function emitTableFx(
     triggerDeckShuffle(side);
   }
 
+  // Wired TableHooks animations
+  for (const fired of fx.hooks.identityFired) {
+    identityPulses.show(fired.side, nextId++, IDENTITY_PULSE_MS);
+  }
+
+  for (const d of fx.hooks.derezzed) {
+    derezzedCards.show(d.cardId, nextId++, DEREZ_FX_MS);
+  }
+
+  if (fx.reveals.length > 0) {
+    cardReveals.add(
+      fx.reveals.slice(0, 3).map(rev => ({ id: nextId++, ...rev })),
+      () => REVEAL_FX_MS,
+    );
+  }
+
+  if (fx.cardMoves.length > 0) {
+    const added: CardMoveEvent[] = [];
+    for (const move of fx.cardMoves.slice(0, 6)) {
+      const id = nextId++;
+      added.push({ id, ...move });
+      if (canAnimate) incomingCards.show(move.cardId, id, Math.round(CARD_MOVE_MS * 0.78));
+    }
+    cardMoves.add(added, () => CARD_MOVE_MS);
+  }
+
+  if (fx.hooks.counters.length > 0) {
+    const byCard = new Map<string, CounterDeltaEvent[]>();
+    for (const c of fx.hooks.counters) {
+      if (fx.virusPurged && c.counter === 'virus' && c.delta < 0) continue;
+      const list = byCard.get(c.cardId) ?? [];
+      list.push({ id: nextId++, ...c });
+      byCard.set(c.cardId, list);
+    }
+    for (const [cardId, items] of byCard) {
+      counterDeltas.show(cardId, items, COUNTER_DELTA_MS);
+    }
+  }
+
+  if (fx.hooks.hosting.length > 0) {
+    const added: HostTetherEvent[] = [];
+    for (const h of fx.hooks.hosting.slice(0, 4)) {
+      if (h.to) added.push({ id: nextId++, cardId: h.cardId, hostId: h.to, kind: 'attach' });
+      else if (h.from) added.push({ id: nextId++, cardId: h.cardId, hostId: h.from, kind: 'detach' });
+    }
+    if (added.length > 0) hostTethers.add(added, () => HOST_TETHER_MS);
+  }
+
+  for (const sub of fx.hooks.subroutines) {
+    subroutineDeltas.show(sub.iceId, { seq: nextId++, ...sub }, SUB_DELTA_MS);
+  }
+
+  if (fx.limitBeams.length > 0) {
+    limitBeams.add(
+      fx.limitBeams.slice(0, 3).map(b => ({ id: nextId++, ...b })),
+      () => LIMIT_BEAM_MS,
+    );
+  }
+
+  if (fx.hooks.memoryDelta !== 0) {
+    const fireMuPulse = () => muPulse.show(nextId++, MU_PULSE_MS);
+    cancelLater('muPulse');
+    if (canAnimate) later('muPulse', 260, fireMuPulse);
+    else fireMuPulse();
+  }
+
   return fx;
 }
 
@@ -1662,7 +2095,41 @@ export function emitTableFx(
 export function clearTableFx(): void {
   for (const t of delays.values()) clearTimeout(t);
   delays.clear();
-  for (const store of [statCallouts, lastActed, subToasts, redirect, runInitiated, runEnded, runConduit, conduitPlugging, boostedBreakers, brokenIce, cardFlights, incomingCards, damageBolts, creditStreams, creditPulses, tagBeams, tagFx, tokenHops, badPubPulse, virusPurge, clickPulses, mulligan, remoteCollapses, deckShuffles]) {
+  for (const store of [
+    statCallouts,
+    lastActed,
+    subToasts,
+    redirect,
+    runInitiated,
+    runEnded,
+    runConduit,
+    conduitPlugging,
+    boostedBreakers,
+    brokenIce,
+    cardFlights,
+    incomingCards,
+    damageBolts,
+    creditStreams,
+    creditPulses,
+    tagBeams,
+    tagFx,
+    tokenHops,
+    badPubPulse,
+    virusPurge,
+    clickPulses,
+    mulligan,
+    remoteCollapses,
+    deckShuffles,
+    identityPulses,
+    derezzedCards,
+    cardReveals,
+    cardMoves,
+    counterDeltas,
+    hostTethers,
+    subroutineDeltas,
+    limitBeams,
+    muPulse,
+  ]) {
     store.clear();
   }
 }
@@ -1702,3 +2169,12 @@ export const useClickPulse = (side: SideCode): number => useFxKey(clickPulses, s
 export const useMulliganFx = (): MulliganFxEvent | null => useFx(mulligan);
 export const useRemoteCollapses = (): readonly RemoteCollapseEvent[] => useFx(remoteCollapses);
 export const useDeckShuffle = (side: SideCode | null): DeckShuffleEvent | null => useFxKey(deckShuffles, side) ?? null;
+export const useIdentityPulse = (side: SideCode): number => useFxKey(identityPulses, side) ?? 0;
+export const useCardDerezzed = (cardId: string | null): number => useFxKey(derezzedCards, cardId) ?? 0;
+export const useCardReveals = (): readonly RevealFxEvent[] => useFx(cardReveals);
+export const useCardMoves = (): readonly CardMoveEvent[] => useFx(cardMoves);
+export const useCounterDeltas = (cardId: string | null): readonly CounterDeltaEvent[] | null => useFxKey(counterDeltas, cardId) ?? null;
+export const useHostTethers = (): readonly HostTetherEvent[] => useFx(hostTethers);
+export const useSubroutineDelta = (iceId: string | null): SubroutineDeltaEvent | null => useFxKey(subroutineDeltas, iceId) ?? null;
+export const useLimitBeams = (): readonly LimitBeamEvent[] => useFx(limitBeams);
+export const useMuPulse = (): number => useFx(muPulse);

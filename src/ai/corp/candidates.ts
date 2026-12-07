@@ -36,7 +36,7 @@ import { allottedClicks } from '../nextTurnMoney';
  *
  * Behind all nine and ending the turn, in the same order among themselves: a move that leaves fewer credits than
  * rezMoney's keep (1.5), ice the Corp could not also rez (its install cost, rule 8.5.11a, and its rez cost leave less
- * than keep), and a play whose whole value is on the board (an operation, ability, trash or purge) that the model values
+ * than keep), and a play whose whole value is on the board (an operation, ability, trash or dead purge) that the model values
  * at or below the credits its clicks would take instead (addendum 03:58Z, P3 b). These are order keys, not filters: the
  * look-ahead still sees them; with no look-ahead they are never played, since a credit is always there.
  *
@@ -158,7 +158,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   /**
    * A play: lines 1, 4, 5. Behind when it leaves less than keep, or (`creditTest`) its value is not above the credits its
    * clicks would take. The credit test is for plays whose whole value is on the board once played (operations,
-   * abilities, trashes, a purge); an asset or upgrade install, or a rez, pays later and is ordered by its play value
+   * abilities, trashes, a dead purge); an asset or upgrade install, or a rez, pays later and is ordered by its play value
    * without it.
    */
   const play = (a: GameAction, line: number, creditTest = true, extra = 0) => {
@@ -216,7 +216,9 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
         play(a, 4);
         break;
       case 'PURGE_VIRUS':
-        play(a, 5);
+        // A live purge (purgeLive) pays off past this step: the Entangler's trash, counters a virus would spend later
+        // (rule 10.1.2), so it is ordered by its play value without the credit test; a dead purge keeps it
+        play(a, 5, !purgeLive(state));
         break;
       case 'REZ_CARD': {
         if (state.activeRun) break;

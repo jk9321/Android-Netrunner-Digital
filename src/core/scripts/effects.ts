@@ -1,3 +1,4 @@
+import { signalReveal } from '../engine/signals';
 import { CardInstance, SideCode } from '../types/card';
 import { ChoiceOption, EffectSource, ShuffleIntent } from '../types/prompts';
 import { GameState } from '../types/state';
@@ -382,6 +383,7 @@ export function takeFromRD(state: GameState, instanceId: string): CardInstance |
   removeCard(state.corp.rd, card);
   shuffleRD(state);
   addLog(state, 'corp', `Corp revealed ${cardDef(card).title} and shuffled R&D.`);
+  signalReveal(state, 'corp', [card]);
   return card;
 }
 

@@ -1,0 +1,243 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createCardInstance, executeAction } from '../src/core';
+import { derez, swapIce, syncDerivedStats } from '../src/core/engine/cardEffects';
+import { grantRunSubroutines } from '../src/core/engine/ice';
+import { signalReveal } from '../src/core/engine/signals';
+import {
+  clearTableFx,
+  detectTableFx,
+  emitTableFx,
+  useCardDerezzed,
+  useCardMoves,
+  useCardReveals,
+  useCounterDeltas,
+  useHostTethers,
+  useIdentityPulse,
+  useLimitBeams,
+  useMuPulse,
+  useStatCallout,
+  useSubroutineDelta,
+} from '../src/ui/tableFx';
+import { CardView } from '../src/ui/components/CardView';
+import { EncounterPanel } from '../src/ui/components/EncounterPanel';
+import { SideStrip } from '../src/ui/components/SideStrip';
+import { IdentityPulseRing } from '../src/ui/components/TableFxOverlay';
+import { GameStateContext } from '../src/ui/liveValues';
+import { TabletopHoverContext } from '../src/ui/tabletopHover';
+import { renderAs } from './seatHelpers';
+import { installCorpForTest, installIceForTest, newGame, runIntoFirstIce, setIdentity } from './helpers';
+
+const PALISADE = '30072';
+const NICO = '30037';
+const OFFWORLD = '30067';
+const BUILT_TO_LAST = '30059';
+const THUNDERBOLT = '34096';
+const TELEWORK = '30027';
+
+function readHook<T>(hook: () => T): T {
+  let out!: T;
+  const Probe = () => {
+    out = hook();
+    return null;
+  };
+  renderToStaticMarkup(<Probe />);
+  return out;
+}
+
+afterEach(() => {
+  clearTableFx();
+  vi.useRealTimers();
+});
+
+describe('Wired TableHooks animations', () => {
+  it('1. Identity trigger pulses identity ring and routes unattributed credit gains from the ID anchor', () => {
+    vi.useFakeTimers();
+    let s = newGame();
+    s.turnNumber = 2;
+    setIdentity(s, 'corp', BUILT_TO_LAST);
+    const id = installCorpForTest(s, OFFWORLD, 'remote-1');
+    const prev = structuredClone(s);
+    s = executeAction(s, { type: 'ADVANCE_CARD', player: 'corp', cardInstanceId: id, serverId: 'remote-1' });
+
+    const fx = emitTableFx(prev, s, null);
+    expect(fx.hooks.identityFired).toHaveLength(1);
+    expect(fx.creditStreams).toContainEqual(expect.objectContaining({ side: 'corp', from: 'corp-identity', to: 'corp-credits' }));
+    expect(readHook(() => useIdentityPulse('corp'))).toBeGreaterThan(0);
+
+    const html = renderToStaticMarkup(<IdentityPulseRing side="corp" />);
+    expect(html).toContain('data-testid="identity-pulse-corp"');
+    expect(html).toContain('fx-id-pulse-corp');
+
+    vi.advanceTimersByTime(800);
+    expect(readHook(() => useIdentityPulse('corp'))).toBe(0);
+  });
+
+  it('2. Derez sets the card derez hook for plain flip-down without a scan overlay', () => {
+    const s = newGame();
+    s.turnNumber = 2;
+    const iceId = installIceForTest(s, PALISADE, 'hq', true);
+    const prev = structuredClone(s);
+    const ice = s.corp.servers.hq.ice[0];
+    derez(s, ice);
+
+    emitTableFx(prev, s, null);
+    expect(readHook(() => useCardDerezzed(iceId))).toBeGreaterThan(0);
+
+    const html = renderToStaticMarkup(
+      <GameStateContext.Provider value={s}>
+        <TabletopHoverContext.Provider value={true}>
+          <CardView card={ice} size="fit" isFaceDown canPeek />
+        </TabletopHoverContext.Provider>
+      </GameStateContext.Provider>,
+    );
+    expect(html).toContain('data-derezzed="true"');
+  });
+
+  it('3. In-place card reveals emit a RevealFxEvent anchored to the revealed card pile/hand', () => {
+    const s = newGame();
+    s.turnNumber = 2;
+    const prev = structuredClone(s);
+    const topRd = s.corp.rd[0];
+    signalReveal(s, 'corp', [topRd]);
+
+    emitTableFx(prev, s, null);
+    const reveals = readHook(() => useCardReveals());
+    expect(reveals).toHaveLength(1);
+    expect(reveals[0]).toMatchObject({
+      side: 'corp',
+      from: 'pile-rd',
+      cards: [{ id: topRd.instanceId, code: topRd.cardCode }],
+    });
+  });
+
+  it('4. Swapped ice emits CardMoveEvent entries with viewer-safe face visibility', () => {
+    const s = newGame();
+    s.turnNumber = 2;
+    const a = installIceForTest(s, PALISADE, 'hq', true);
+    const b = installIceForTest(s, PALISADE, 'rd', false);
+    const prev = structuredClone(s);
+    swapIce(s, a, b);
+
+    emitTableFx(prev, s, null);
+    const moves = readHook(() => useCardMoves());
+    expect(moves).toHaveLength(2);
+    expect(moves.find(m => m.cardId === a)).toMatchObject({ fromServer: 'hq', toServer: 'rd', cardCode: PALISADE });
+    // Unrezzed moved ice keeps cardCode null so unrezzed faces never flash during the glide
+    expect(moves.find(m => m.cardId === b)).toMatchObject({ fromServer: 'rd', toServer: 'hq', cardCode: null });
+  });
+
+  it('5. Counter & hosted-credit deltas render on-card chips (including dropping hosted credits to 0)', () => {
+    const s = newGame();
+    s.turnNumber = 2;
+    const card = createCardInstance(s, TELEWORK);
+    card.tokens = { credit: 1 };
+    s.runner.rig.resources.push(card);
+    const prev = structuredClone(s);
+    card.tokens = { credit: 0 };
+
+    emitTableFx(prev, s, null);
+    const deltas = readHook(() => useCounterDeltas(card.instanceId));
+    expect(deltas).toEqual([expect.objectContaining({ cardId: card.instanceId, counter: 'credit', delta: -1 })]);
+
+    const html = renderToStaticMarkup(
+      <GameStateContext.Provider value={s}>
+        <TabletopHoverContext.Provider value={true}>
+          <CardView card={card} size="fit" />
+        </TabletopHoverContext.Provider>
+      </GameStateContext.Provider>,
+    );
+    expect(html).toContain(`data-testid="counter-delta-${card.instanceId}"`);
+    expect(html).toContain('data-counter-kind="credit"');
+    expect(html).toContain('fx-counter-delta');
+  });
+
+  it('6. Hosting changes emit chainlink attach/detach HostTetherEvents', () => {
+    const s = newGame();
+    s.turnNumber = 2;
+    const iceId = installIceForTest(s, PALISADE, 'hq', true);
+    const trojan = createCardInstance(s, '30004');
+    s.runner.rig.programs.push(trojan);
+
+    const prevAttach = structuredClone(s);
+    trojan.hostedOnId = iceId;
+    emitTableFx(prevAttach, s, null);
+    expect(readHook(() => useHostTethers())).toEqual([
+      expect.objectContaining({ cardId: trojan.instanceId, hostId: iceId, kind: 'attach' }),
+    ]);
+
+    clearTableFx();
+    const prevDetach = structuredClone(s);
+    trojan.hostedOnId = undefined;
+    emitTableFx(prevDetach, s, null);
+    expect(readHook(() => useHostTethers())).toEqual([
+      expect.objectContaining({ cardId: trojan.instanceId, hostId: iceId, kind: 'detach' }),
+    ]);
+  });
+
+  it('7. Dynamic subroutine gains emit SubroutineDeltaEvent and highlight newly added rows in EncounterPanel', () => {
+    let s = newGame();
+    s.turnNumber = 2;
+    installIceForTest(s, PALISADE, 'hq', true);
+    s = runIntoFirstIce(s, 'hq');
+    const prev = structuredClone(s);
+    const ice = s.corp.servers.hq.ice[0];
+    grantRunSubroutines(s, ice, THUNDERBOLT, 0, 2);
+
+    emitTableFx(prev, s, null);
+    expect(readHook(() => useSubroutineDelta(ice.instanceId))).toMatchObject({ iceId: ice.instanceId, delta: 2 });
+
+    const html = renderAs(s, 'runner', () => <EncounterPanel state={s} onAction={() => {}} />);
+    expect(html).toContain('data-testid="subroutine-delta-badge"');
+    expect(html).toContain('+2 Subs');
+    expect(html).toContain('data-sub-gained="true"');
+    expect(html).toContain('fx-sub-gained');
+  });
+
+  it('8. MU & non-core Hand Size shifts emit limit beams, MU pulse, and callouts (core damage skips duplicate hand beam)', () => {
+    const s = newGame();
+    s.turnNumber = 2;
+    const prev = structuredClone(s);
+    s.runner.memoryUnitsTotal += 1;
+    s.corp.handSizeLimit += 1;
+
+    emitTableFx(prev, s, null);
+    expect(readHook(() => useMuPulse())).toBeGreaterThan(0);
+    expect(readHook(() => useStatCallout('runner-mu'))).toMatchObject({ label: '+1 MU', tone: 'mu' });
+    expect(readHook(() => useStatCallout('corp-hand'))).toMatchObject({ label: '+1 Max', tone: 'mu' });
+    expect(readHook(() => useLimitBeams())).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'mu', side: 'runner', delta: 1, to: 'runner-mu-pill' }),
+        expect.objectContaining({ kind: 'handSize', side: 'corp', delta: 1, to: 'hand-count-corp' }),
+      ]),
+    );
+
+    const html = renderAs(
+      s,
+      'runner',
+      () => <SideStrip side="runner" state={s} viewer="runner" edge="bottom" onInspect={() => {}} onOpenZone={() => {}} />,
+    );
+    expect(html).toContain('data-testid="stat-callout-runner-mu"');
+    expect(html).toContain('fx-mu-pulse');
+
+    // Core damage shrinking Runner hand size keeps the existing damage bolt rather than adding a duplicate hand-size beam
+    const prevCore = structuredClone(s);
+    s.runner.coreDamage += 1;
+    syncDerivedStats(s);
+    const coreFx = detectTableFx(prevCore, s, null);
+    expect(coreFx.limitBeams.filter(b => b.kind === 'handSize' && b.side === 'runner')).toEqual([]);
+  });
+
+  it('run-only credit pool changes surface a Run callout when main credits are unchanged', () => {
+    let s = newGame();
+    s.turnNumber = 2;
+    installCorpForTest(s, NICO, 'remote-1', true);
+    installIceForTest(s, PALISADE, 'hq', true);
+    s = runIntoFirstIce(s, 'hq');
+    const prev = structuredClone(s);
+    s.activeRun!.bonusCredits += 3;
+
+    const fx = detectTableFx(prev, s, null);
+    expect(fx.callouts).toContainEqual({ slot: 'runner-credits', label: '+3 Run', tone: 'credit-up', side: 'runner' });
+  });
+});

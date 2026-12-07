@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Link2 } from 'lucide-react';
 import { type CardInstance, type RunState, type SideCode, getCardDefinition } from '../../core';
 import { getCardBackUrl, getCardImageUrl } from '../../data/cards';
 import { shouldReduceMotion } from '../animations';
@@ -17,15 +18,24 @@ import {
 import {
   type CardFlightAnchor,
   type CardFlightEvent,
+  type CardMoveEvent,
   DAMAGE_PACKET_STAGGER_MS,
   type DamageBoltEvent,
+  type HostTetherEvent,
+  type LimitBeamEvent,
+  type RevealFxEvent,
   type StatCalloutSlot,
   type StatCalloutTone,
   type TagBeamEvent,
   type TokenHopEvent,
   useCardFlights,
+  useCardMoves,
+  useCardReveals,
   useCreditStreams,
   useDamageBolts,
+  useHostTethers,
+  useIdentityPulse,
+  useLimitBeams,
   useMulliganFx,
   useRunConduitState,
   useStatCallout,
@@ -47,6 +57,7 @@ const RUNNER_TONE: Record<StatCalloutTone, string> = {
   'credit-down': 'border-l-amber-300/80 text-amber-200/90',
   click: 'border-l-cyan-400 text-cyan-200',
   draw: 'border-l-cyan-400 text-cyan-200',
+  mu: 'border-l-cyan-400 text-cyan-200',
   score: 'border-l-amber-400 text-amber-200',
 };
 
@@ -59,7 +70,24 @@ const CORP_TONE: Record<StatCalloutTone, { frame: string; dot: string }> = {
   'credit-down': { frame: 'border-sky-300/35 text-slate-200', dot: 'bg-amber-300 shadow-[0_0_5px_rgba(252,211,77,0.7)]' },
   click: { frame: 'border-cyan-400/55 text-cyan-200', dot: 'bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.85)]' },
   draw: { frame: 'border-sky-400/50 text-sky-200', dot: 'bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.8)]' },
+  mu: { frame: 'border-cyan-400/55 text-cyan-200', dot: 'bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.85)]' },
   score: { frame: 'border-amber-400/60 text-amber-200', dot: 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.85)]' },
+};
+
+/** Brief perimeter ring on an identity card when its ability triggers (routes into the effect's own FX). */
+export const IdentityPulseRing: React.FC<{ side: SideCode }> = ({ side }) => {
+  const seq = useIdentityPulse(side);
+  if (seq <= 0 || shouldReduceMotion()) return null;
+  return (
+    <div
+      key={`id-pulse-${side}-${seq}`}
+      data-testid={`identity-pulse-${side}`}
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-0 rounded-[3px] z-20 ${
+        side === 'corp' ? 'fx-id-pulse-corp' : 'fx-id-pulse-runner'
+      }`}
+    />
+  );
 };
 
 /** Breaks a credit gain into physical-tabletop denominations (official 5-credit clusters + 1-credit coins, capped cleanly). */
@@ -453,14 +481,50 @@ interface MeasuredFlight {
   rot: number;
 }
 
+interface MeasuredReveal {
+  reveal: RevealFxEvent;
+  x: number;
+  y: number;
+  cardW: number;
+  cardH: number;
+}
+
+interface MeasuredMove {
+  move: CardMoveEvent;
+  w: number;
+  h: number;
+  fx: number;
+  fy: number;
+  mx: number;
+  my: number;
+  tx: number;
+  ty: number;
+}
+
+interface MeasuredHostTether {
+  tether: HostTetherEvent;
+  d: string;
+  mx: number;
+  my: number;
+  r1: RelativeRect;
+  r2: RelativeRect;
+}
+
+interface MeasuredLimitBeam {
+  beam: LimitBeamEvent;
+  d: string;
+  x2: number;
+  y2: number;
+}
+
 /**
  * Full-tabletop FX layer spanning both Corp and Runner boards inside `<main>`:
  * 1. Persistent Spliced Circuit Conduit (Runner Identity -> Entry Server + lateral Backdoor Jump Arc on redirects)
- * 2. Damage Bolts (Source -> Runner Grip) & Amber Tag Target-Lock Lasers (Source -> Runner Tags)
+ * 2. Damage Bolts, Amber Tag Target-Lock Lasers, Host Chainlink Tethers, & MU/Hand-Size Limit Beams
  * 3. Gain-Only Official NSG Credit Streams (5-credit clusters + 1-credit coins -> Credit pool)
  * 4. Floating Bad Publicity newspaper & Advancement token hops
  * 5. Collapsing Remote Server dissolves (from cached server rects) & Turn 0 Mulligan Sweep
- * 6. Viewer-safe Card Flights (Seamless Draw/Install, Unified Staged Trash, Direct Trash/Mill/Recursion/RFG, Large Clickable Op/Event Spotlight, Agenda -> ScoreBoard)
+ * 6. Viewer-safe Card Flights, Swapped/Moved Ice Glides, and In-Place Card Reveals
  */
 export const TabletopFxStage: React.FC<{
   containerRef: React.RefObject<HTMLElement | null>;
@@ -474,9 +538,14 @@ export const TabletopFxStage: React.FC<{
   const tagBeams = useTagBeams();
   const tokenHops = useTokenHops();
   const mulliganFx = useMulliganFx();
+  const reveals = useCardReveals();
+  const cardMoves = useCardMoves();
+  const hostTethers = useHostTethers();
+  const limitBeams = useLimitBeams();
 
   const conduitMaskId = useId();
   const cachedServersRef = useRef<Map<string, RelativeRect>>(new Map());
+  const cachedCardsRef = useRef<Map<string, RelativeRect>>(new Map());
   const conduitRef = useRef<PersistentConduitGeometry | null>(null);
   const [layoutTick, setLayoutTick] = useState(0);
   const [conduit, setConduit] = useState<PersistentConduitGeometry | null>(null);
@@ -486,36 +555,11 @@ export const TabletopFxStage: React.FC<{
   const [measuredCoins, setMeasuredCoins] = useState<MeasuredCreditCoin[]>(EMPTY);
   const [measuredHops, setMeasuredHops] = useState<MeasuredTokenHop[]>(EMPTY);
   const [measuredMulligan, setMeasuredMulligan] = useState<MeasuredMulliganCard[]>(EMPTY);
-
-  // Cache live server rects every commit so collapsing Remotes still supply origin coordinates.
-  // Commits that cascade from this stage's own measurements in the same task only move the overlay,
-  // so the servers are measured once per task, not once per cascaded commit.
+  const [measuredReveals, setMeasuredReveals] = useState<MeasuredReveal[]>(EMPTY);
+  const [measuredMoves, setMeasuredMoves] = useState<MeasuredMove[]>(EMPTY);
+  const [measuredHostTethers, setMeasuredHostTethers] = useState<MeasuredHostTether[]>(EMPTY);
+  const [measuredLimitBeams, setMeasuredLimitBeams] = useState<MeasuredLimitBeam[]>(EMPTY);
   const cachedThisTaskRef = useRef(false);
-  useIsoLayoutEffect(() => {
-    if (cachedThisTaskRef.current) return;
-    const container = containerRef.current;
-    if (!container) return;
-    cachedThisTaskRef.current = true;
-    queueMicrotask(() => {
-      cachedThisTaskRef.current = false;
-    });
-    const box = container.getBoundingClientRect();
-    if (box.width === 0 || box.height === 0) return;
-    const els = container.querySelectorAll<HTMLElement>('[data-server-id]');
-    els.forEach(el => {
-      const id = el.dataset.serverId;
-      if (!id) return;
-      const r = el.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) {
-        cachedServersRef.current.set(id, {
-          left: r.left - box.left,
-          top: r.top - box.top,
-          width: r.width,
-          height: r.height,
-        });
-      }
-    });
-  });
 
   // Re-measure persistent conduit when container resizes or Corp server strip scrolls during a run
   const hasConduit = Boolean(conduitState || (activeRun && !activeRun.accessOnly));
@@ -1047,6 +1091,180 @@ export const TabletopFxStage: React.FC<{
     setMeasuredMulligan(cards);
   }, [mulliganFx, containerRef]);
 
+  // Measure In-Place & Search Card Reveals
+  useIsoLayoutEffect(() => {
+    if (reveals.length === 0 || shouldReduceMotion()) {
+      setMeasuredReveals(EMPTY);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setMeasuredReveals(EMPTY);
+      return;
+    }
+    const next: MeasuredReveal[] = [];
+    for (const reveal of reveals) {
+      const f =
+        measureAnchorRect(container, box, reveal.from, cachedServersRef.current) ??
+        (reveal.fallbackFrom ? measureAnchorRect(container, box, reveal.fallbackFrom, cachedServersRef.current) : null) ??
+        measureAnchorRect(container, box, 'centerline', cachedServersRef.current);
+      if (!f) continue;
+      const cardW = reveal.cards.length > 1 ? 104 : 124;
+      const cardH = Math.round(cardW * 1.4);
+      const groupW = reveal.cards.length * cardW + Math.max(0, reveal.cards.length - 1) * 8;
+      const x = Math.max(12, Math.min(box.width - groupW - 12, f.left + f.width * 0.5 - groupW * 0.5));
+      const y = Math.max(12, Math.min(box.height - cardH - 12, f.top + f.height * 0.5 - cardH * 0.5));
+      next.push({ reveal, x, y, cardW, cardH });
+    }
+    setMeasuredReveals(next);
+  }, [reveals, containerRef]);
+
+  // Measure Installed Ice / Root Swaps & Relocations (reads pre-move card rects from cachedCardsRef)
+  useIsoLayoutEffect(() => {
+    if (cardMoves.length === 0 || shouldReduceMotion()) {
+      setMeasuredMoves(EMPTY);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setMeasuredMoves(EMPTY);
+      return;
+    }
+    const next: MeasuredMove[] = [];
+    cardMoves.forEach((move, idx) => {
+      const f =
+        cachedCardsRef.current.get(move.cardId) ??
+        measureAnchorRect(container, box, `server:${move.fromServer}`, cachedServersRef.current);
+      const t =
+        measureAnchorRect(container, box, `card:${move.cardId}`, cachedServersRef.current) ??
+        measureAnchorRect(container, box, `server:${move.toServer}`, cachedServersRef.current);
+      if (!f || !t) return;
+      const w = Math.max(48, Math.min(180, Math.round(t.width)));
+      const h = Math.max(48, Math.min(180, Math.round(t.height)));
+      const fx = f.left + f.width * 0.5 - w * 0.5;
+      const fy = f.top + f.height * 0.5 - h * 0.5;
+      const tx = t.left + t.width * 0.5 - w * 0.5;
+      const ty = t.top + t.height * 0.5 - h * 0.5;
+      const arc = idx % 2 === 0 ? -28 : 28;
+      next.push({ move, w, h, fx, fy, mx: (fx + tx) * 0.5, my: (fy + ty) * 0.5 + arc, tx, ty });
+    });
+    setMeasuredMoves(next);
+  }, [cardMoves, containerRef]);
+
+  // Measure Chainlink Host Tethers (hosted rig/board card <-> host ice/card)
+  useIsoLayoutEffect(() => {
+    if (hostTethers.length === 0 || shouldReduceMotion()) {
+      setMeasuredHostTethers(EMPTY);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setMeasuredHostTethers(EMPTY);
+      return;
+    }
+    const next: MeasuredHostTether[] = [];
+    for (const tether of hostTethers) {
+      const r1 =
+        measureAnchorRect(container, box, `card:${tether.cardId}`, cachedServersRef.current) ??
+        cachedCardsRef.current.get(tether.cardId) ??
+        null;
+      const r2 =
+        measureAnchorRect(container, box, `card:${tether.hostId}`, cachedServersRef.current) ??
+        cachedCardsRef.current.get(tether.hostId) ??
+        null;
+      if (!r1 || !r2) continue;
+      const x1 = r1.left + r1.width * 0.5;
+      const y1 = r1.top + r1.height * 0.5;
+      const x2 = r2.left + r2.width * 0.5;
+      const y2 = r2.top + r2.height * 0.5;
+      const cx = (x1 + x2) * 0.5 + (x1 < x2 ? -20 : 20);
+      const cy = (y1 + y2) * 0.5;
+      const mx = 0.25 * x1 + 0.5 * cx + 0.25 * x2;
+      const my = 0.25 * y1 + 0.5 * cy + 0.25 * y2;
+      next.push({ tether, d: `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`, mx, my, r1, r2 });
+    }
+    setMeasuredHostTethers(next);
+  }, [hostTethers, containerRef]);
+
+  // Measure MU & Max Hand Size Limit Beams (default SVG beam style)
+  useIsoLayoutEffect(() => {
+    if (limitBeams.length === 0 || shouldReduceMotion()) {
+      setMeasuredLimitBeams(EMPTY);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setMeasuredLimitBeams(EMPTY);
+      return;
+    }
+    const next: MeasuredLimitBeam[] = [];
+    for (const beam of limitBeams) {
+      const f =
+        measureAnchorRect(container, box, beam.from, cachedServersRef.current) ??
+        (beam.fallbackFrom ? measureAnchorRect(container, box, beam.fallbackFrom, cachedServersRef.current) : null);
+      const t =
+        measureAnchorRect(container, box, beam.to, cachedServersRef.current) ??
+        (beam.fallbackTo ? measureAnchorRect(container, box, beam.fallbackTo, cachedServersRef.current) : null);
+      if (!f || !t) continue;
+      const x1 = f.left + f.width * 0.5;
+      const y1 = f.top + f.height * 0.5;
+      const x2 = t.left + t.width * 0.5;
+      const y2 = t.top + t.height * 0.5;
+      const cx = (x1 + x2) * 0.5 + (x1 < x2 ? -22 : 22);
+      const cy = (y1 + y2) * 0.5;
+      next.push({ beam, d: `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`, x2, y2 });
+    }
+    setMeasuredLimitBeams(next);
+  }, [limitBeams, containerRef]);
+
+  // Cache live server and card rects AFTER move/tether effects read the previous commit's positions,
+  // so collapsing Remotes, swapped ice, and detached hosted cards keep their pre-transition coordinates.
+  useIsoLayoutEffect(() => {
+    if (cachedThisTaskRef.current) return;
+    const container = containerRef.current;
+    if (!container) return;
+    cachedThisTaskRef.current = true;
+    queueMicrotask(() => {
+      cachedThisTaskRef.current = false;
+    });
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return;
+    container.querySelectorAll<HTMLElement>('[data-server-id]').forEach(el => {
+      const id = el.dataset.serverId;
+      if (!id) return;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        cachedServersRef.current.set(id, {
+          left: r.left - box.left,
+          top: r.top - box.top,
+          width: r.width,
+          height: r.height,
+        });
+      }
+    });
+    container.querySelectorAll<HTMLElement>('[data-card-id]').forEach(el => {
+      const id = el.dataset.cardId;
+      if (!id) return;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        cachedCardsRef.current.set(id, {
+          left: r.left - box.left,
+          top: r.top - box.top,
+          width: r.width,
+          height: r.height,
+        });
+      }
+    });
+  });
+
   if (
     !conduit &&
     measuredFlights.length === 0 &&
@@ -1054,7 +1272,11 @@ export const TabletopFxStage: React.FC<{
     measuredTagBeams.length === 0 &&
     measuredCoins.length === 0 &&
     measuredHops.length === 0 &&
-    measuredMulligan.length === 0
+    measuredMulligan.length === 0 &&
+    measuredReveals.length === 0 &&
+    measuredMoves.length === 0 &&
+    measuredHostTethers.length === 0 &&
+    measuredLimitBeams.length === 0
   ) {
     return null;
   }
@@ -1062,17 +1284,22 @@ export const TabletopFxStage: React.FC<{
   const backfeedList = measuredDamage.filter(d => d.bolt.mode === 'backfeed');
   const packetList = measuredDamage.filter(d => d.bolt.mode === 'packets');
 
-  const handleInspectPlay = (flight: CardFlightEvent) => {
-    if (!onInspectCard || !flight.cardCode) return;
+  const inspectByCode = (key: string, cardCode: string) => {
+    if (!onInspectCard) return;
     onInspectCard({
-      instanceId: `flight-${flight.id}-${flight.cardCode}`,
-      cardCode: flight.cardCode,
+      instanceId: `${key}-${cardCode}`,
+      cardCode,
       isRezzed: true,
       faceUp: true,
       advancementCounters: 0,
       tokens: {},
       hostedCardIds: [],
     });
+  };
+
+  const handleInspectPlay = (flight: CardFlightEvent) => {
+    if (!flight.cardCode) return;
+    inspectByCode(`flight-${flight.id}`, flight.cardCode);
   };
 
   return (
@@ -1218,8 +1445,8 @@ export const TabletopFxStage: React.FC<{
         </svg>
       )}
 
-      {/* 2. Damage Backfeed Surges & Amber Tag Target-Lock Lasers */}
-      {(backfeedList.length > 0 || measuredTagBeams.length > 0) && (
+      {/* 2. Damage Backfeed Surges, Amber Tag Lasers, Chainlink Host Tethers & Limit Beams */}
+      {(backfeedList.length > 0 || measuredTagBeams.length > 0 || measuredHostTethers.length > 0 || measuredLimitBeams.length > 0) && (
         <svg
           data-testid="beam-fx-layer"
           className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
@@ -1311,6 +1538,88 @@ export const TabletopFxStage: React.FC<{
               />
             </g>
           ))}
+          {measuredHostTethers.map(({ tether, d, r1, r2 }) => {
+            const isAttach = tether.kind === 'attach';
+            return (
+              <g key={`host-${tether.id}`} data-testid="host-tether-fx" data-host-kind={tether.kind}>
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="rgba(255, 61, 104, 0.3)"
+                  strokeWidth={7}
+                  strokeLinecap="round"
+                  className={isAttach ? 'fx-conduit-glow' : 'fx-host-detach-line'}
+                />
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="#ff3d68"
+                  strokeWidth={2.25}
+                  strokeLinecap="round"
+                  strokeDasharray={isAttach ? undefined : '6 4'}
+                  pathLength={isAttach ? 100 : undefined}
+                  className={isAttach ? 'fx-tag-laser' : 'fx-host-detach-line'}
+                />
+                <rect
+                  x={r1.left - 2}
+                  y={r1.top - 2}
+                  width={r1.width + 4}
+                  height={r1.height + 4}
+                  rx={4}
+                  fill="none"
+                  stroke="#ff3d68"
+                  strokeWidth={2}
+                  className="fx-host-endpoint"
+                />
+                <rect
+                  x={r2.left - 2}
+                  y={r2.top - 2}
+                  width={r2.width + 4}
+                  height={r2.height + 4}
+                  rx={4}
+                  fill="none"
+                  stroke="#ff3d68"
+                  strokeWidth={2}
+                  className="fx-host-endpoint"
+                />
+              </g>
+            );
+          })}
+          {measuredLimitBeams.map(({ beam, d, x2, y2 }) => {
+            const positive = beam.delta > 0;
+            const stroke = positive ? '#22d3ee' : '#fbbf24';
+            const glow = positive ? 'rgba(34, 211, 238, 0.32)' : 'rgba(251, 191, 36, 0.32)';
+            return (
+              <g key={`limit-${beam.id}`} data-testid="limit-beam-fx" data-limit-kind={beam.kind}>
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={glow}
+                  strokeWidth={7}
+                  strokeLinecap="round"
+                  className="fx-conduit-glow"
+                />
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={2.25}
+                  strokeLinecap="round"
+                  pathLength={100}
+                  className="fx-tag-laser"
+                />
+                <circle
+                  cx={x2}
+                  cy={y2}
+                  r={11}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={1.75}
+                  className="fx-tag-lock"
+                />
+              </g>
+            );
+          })}
         </svg>
       )}
 
@@ -1648,6 +1957,137 @@ export const TabletopFxStage: React.FC<{
                 {flight.badge}
               </div>
             )}
+          </div>
+        );
+      })}
+
+      {/* 8. Chainlink Host Tether Midpoint Badge */}
+      {measuredHostTethers.map(({ tether, mx, my }) => (
+        <div
+          key={`host-chip-${tether.id}`}
+          data-testid="host-tether-chip"
+          data-host-kind={tether.kind}
+          aria-hidden="true"
+          style={{ left: `${mx}px`, top: `${my}px` }}
+          className={`${
+            tether.kind === 'attach' ? 'fx-host-link-chip' : 'fx-host-unlink-chip'
+          } pointer-events-none absolute z-30 inline-flex items-center gap-1 rounded-full border border-pink-400 bg-[#0b1116]/95 px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-pink-200 shadow-[0_0_16px_rgba(255,61,104,0.5)] whitespace-nowrap`}
+        >
+          <Link2 className="w-3 h-3 text-pink-400 shrink-0" />
+          <span>{tether.kind === 'attach' ? 'Linked' : 'Unlinked'}</span>
+        </div>
+      ))}
+
+      {/* 9. Installed Ice / Root Swaps & Relocations */}
+      {measuredMoves.map(({ move, w, h, fx, fy, mx, my, tx, ty }) => {
+        const isIce = move.location === 'ice';
+        const def = move.cardCode ? getCardDefinition(move.cardCode) : null;
+        return (
+          <div
+            key={`move-${move.id}`}
+            data-testid="card-move-fx"
+            data-move-location={move.location}
+            aria-hidden="true"
+            style={{
+              width: `${w}px`,
+              height: `${h}px`,
+              ['--fx' as string]: `${fx}px`,
+              ['--fy' as string]: `${fy}px`,
+              ['--mx' as string]: `${mx}px`,
+              ['--my' as string]: `${my}px`,
+              ['--tx' as string]: `${tx}px`,
+              ['--ty' as string]: `${ty}px`,
+            }}
+            className="fx-card-move pointer-events-none absolute top-0 left-0 overflow-hidden rounded-[3px] border-2 border-cyan-400/90 bg-slate-950 shadow-[0_0_20px_rgba(0,232,255,0.4)]"
+          >
+            {isIce ? (
+              <div
+                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90 overflow-hidden"
+                style={{ width: `${h}px`, height: `${w}px` }}
+              >
+                {def && move.cardCode ? (
+                  <CardArtImage
+                    src={getCardImageUrl(move.cardCode)}
+                    alt={def.title}
+                    def={def}
+                    compact
+                    loading="eager"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <img src={getCardBackUrl('corp')} alt="" className="w-full h-full object-cover" />
+                )}
+              </div>
+            ) : def && move.cardCode ? (
+              <CardArtImage
+                src={getCardImageUrl(move.cardCode)}
+                alt={def.title}
+                def={def}
+                compact
+                loading="eager"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <img src={getCardBackUrl('corp')} alt="" className="w-full h-full object-cover" />
+            )}
+          </div>
+        );
+      })}
+
+      {/* 10. In-Place & Search Card Reveals */}
+      {measuredReveals.map(({ reveal, x, y, cardW, cardH }) => {
+        const isCorp = reveal.side === 'corp';
+        return (
+          <div
+            key={`reveal-${reveal.id}`}
+            data-testid="card-reveal-fx"
+            data-reveal-side={reveal.side}
+            style={{ left: `${x}px`, top: `${y}px` }}
+            className="fx-card-reveal pointer-events-none absolute z-30 flex items-center gap-2"
+          >
+            {reveal.cards.map((c, idx) => {
+              const def = getCardDefinition(c.code);
+              return (
+                <button
+                  key={`${reveal.id}-${c.code}-${idx}`}
+                  type="button"
+                  onClick={() => inspectByCode(`reveal-${reveal.id}-${idx}`, c.code)}
+                  title={`Inspect ${def.title}`}
+                  style={{ width: `${cardW}px`, height: `${cardH}px` }}
+                  className={`pointer-events-auto cursor-pointer relative overflow-hidden border-2 shadow-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                    isCorp
+                      ? 'rounded-[7px] border-cyan-400/95 bg-[#09131c] shadow-[0_12px_32px_rgba(0,0,0,0.8),0_0_18px_rgba(0,232,255,0.4)]'
+                      : 'rounded-[4px] border-pink-400/95 bg-[#180812] shadow-[0_12px_32px_rgba(0,0,0,0.8),0_0_18px_rgba(255,61,104,0.4)]'
+                  }`}
+                >
+                  <CardArtImage
+                    src={getCardImageUrl(c.code)}
+                    alt={def.title}
+                    def={def}
+                    loading="eager"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-x-0 top-1 flex justify-center">
+                    <span
+                      className={`px-1.5 py-px rounded-[2px] border text-[9px] font-mono font-bold uppercase tracking-wider shadow ${
+                        isCorp
+                          ? 'bg-cyan-950/95 border-cyan-400 text-cyan-200'
+                          : 'bg-pink-950/95 border-pink-400 text-pink-200'
+                      }`}
+                    >
+                      Revealed
+                    </span>
+                  </div>
+                  <div
+                    className={`absolute inset-x-0 bottom-0 px-1.5 py-0.5 bg-black/85 border-t ${
+                      isCorp ? 'border-cyan-400/40' : 'border-pink-400/40'
+                    }`}
+                  >
+                    <span className="block text-[10px] font-bold text-slate-100 truncate">{def.title}</span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         );
       })}

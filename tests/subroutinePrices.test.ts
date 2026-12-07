@@ -72,5 +72,5 @@ describe("the facts and the prices are the base's (S bar 3, step 0's grid)", () 
     expect(moved.filter(l => !FAULT_LABELS[l])).toEqual([]);
     // A fault label that no longer moves is a fault that no longer fires on the grid: say so here
     expect(Object.keys(FAULT_LABELS).filter(l => !moved.includes(l))).toEqual([]);
-  });
+  }, 30_000); // hashes every grid cell three ways: about 3 s locally, past 5 s on loaded CI runners
 });
