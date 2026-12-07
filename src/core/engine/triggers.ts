@@ -359,7 +359,7 @@ function askOrder(state: GameState, first: CardInstance, others: CardInstance[],
   pushPrompt(state, {
     kind: 'effect_choice',
     side: cardDef(first).side_code,
-    message: 'These abilities triggered together: choose the one to resolve first (rules 9.2.8d).',
+    message: 'These abilities triggered together: choose the one to resolve first.',
     options: askers.map(c => ({ id: c.instanceId, label: cardDef(c).title })),
     source: { cardCode: first.cardCode, instanceId: first.instanceId, step: ABILITY_ORDER_STEP, data: { ids: askers.map(c => c.instanceId), withdraw, logAt, logged } },
   });
