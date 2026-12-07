@@ -16,6 +16,7 @@ import { bumpRunFlag, runFlag, RunFlag, runFlagOf, setRunFlag } from '../flags';
 import { RunState } from '../../types/state';
 import { runnerSeesRd } from '../rdKnowledge';
 import { onWindowClose, openWindow, stopLevel } from '../priority';
+import { emitSignal, withSource } from '../signals';
 
 export function initiateRun(state: GameState, action: InitiateRunAction): void {
   if (action.player !== 'runner') illegal('Only Runner can initiate runs');
@@ -223,7 +224,7 @@ export function succeedRun(state: GameState): void {
     fireTrigger(state, { type: 'successful_run', server: server.id });
     for (const source of run.runEffects) {
       const card = findCardAnywhere(state, source.instanceId);
-      if (card) getCardScript(source.cardCode)?.onRunSuccessful?.({ state, card, side: 'runner' });
+      if (card) withSource(card, () => getCardScript(source.cardCode)?.onRunSuccessful?.({ state, card, side: 'runner' }));
     }
   }
   if (state.winner || !state.activeRun) return;
@@ -283,6 +284,7 @@ export function jackOut(state: GameState, action: JackOutAction): void {
     illegal('You can only jack out after passing a piece of ice, or before approaching a server with no ice');
   }
   addLog(state, 'runner', 'Runner jacked out. Run ended unsuccessfully.');
+  emitSignal(state, { type: 'run_end', server: run.server, kind: 'jack_out' });
   endRun(state);
 }
 
@@ -409,6 +411,10 @@ export function continueAccess(state: GameState): void {
   if (run && !run.breached) {
     if (state.pendingPrompts.length > 0 || state.winner) return;
     const server = breachedServer(state);
+    // Rules 6.9.5: an effect replaced the breach (Eru Ayase-Pessoa, Beatriz, Burner); signalled once, as it happens
+    if (run.breachInstead && run.breachInstead !== run.server && !runFlag(state, RunFlag.breachFired)) {
+      emitSignal(state, { type: 'breach_replace', from: run.server, to: run.breachInstead });
+    }
     if (!server) {
       // "Instead of breaching": nothing is accessed (Privileged Access, Burner)
       run.breached = true;
@@ -470,7 +476,7 @@ function accessCard(state: GameState, card: CardInstance, zone: CardInstance[], 
   // Rules 7.1.2: the Corp may look at accessed cards, except those accessed from R&D (unless revealed, Byte!)
   const secret = getCardScript(card.cardCode)?.revealedOnRdAccess ? undefined : rdSecret(where, 'Runner accessed a card in R&D.');
   addLog(state, 'runner', `Runner accessed ${def.title}.`, card.cardCode, 'access', secret);
-  getCardScript(card.cardCode)?.onAccessed?.({ state, card, side: 'corp' }, where);
+  withSource(card, () => getCardScript(card.cardCode)?.onAccessed?.({ state, card, side: 'corp' }, where));
   if (state.winner || !state.activeRun) return;
   fireTrigger(state, { type: 'card_accessed', card, where });
   if (state.winner || !state.activeRun) return;

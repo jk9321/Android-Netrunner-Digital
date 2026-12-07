@@ -503,4 +503,35 @@ export interface GameState {
   winner: SideCode | null;
   winReason: string | null;
   log: LogEntry[];
+  /**
+   * The latest discrete events (purge, mulligan, damage, breach replacement, removed from game) as typed records, for
+   * the UI's animations and sounds: no log lines, no game effect. The last SIGNALS_KEPT only (engine/signals.ts);
+   * `seq` counts up, so a client takes those past the last seq it saw. Missing in states saved before they existed.
+   */
+  signals?: SignalEntry[];
 }
+
+/** Where a card removed from the game came from. */
+export type RemovedFrom = 'installed' | 'score' | 'hand' | 'deck' | 'discard' | 'access';
+
+/** A discrete event the engine reports for animation (GameState.signals). Card ids are instance ids. */
+export type GameSignal =
+  /** Virus counters purged; sent even when none were removed (Flyswatter, an empty purge). */
+  | { type: 'purge'; removed: number }
+  | { type: 'mulligan'; side: SideCode }
+  /** Damage dealt to the Runner after prevention; `sourceId`/`sourceCode`, the card whose effect dealt it, when known. */
+  | { type: 'damage'; damageType: 'net' | 'meat' | 'core'; amount: number; byCorp: boolean; sourceId?: string; sourceCode?: string }
+  /** The Runner breaches another server instead of the attacked one, or none (rules 6.9.5: Eru, Beatriz, Burner). */
+  | { type: 'breach_replace'; from: string; to: 'hq' | 'rd' | 'archives' | 'none' }
+  /** A card removed from the game; `side` is its owner. */
+  | { type: 'rfg'; side: SideCode; cardId: string; from: RemovedFrom }
+  /** R&D or the stack was shuffled. */
+  | { type: 'shuffle'; side: SideCode }
+  /** The run ended by jacking out or by "end the run" (a successful run's end is not signalled). */
+  | { type: 'run_end'; server: string; kind: 'jack_out' | 'etr' }
+  /** A subroutine resolved (`iceId`: the ice it is on; left out with `label` in a view that can't see the ice). */
+  | { type: 'sub_fired'; iceId?: string; label?: string }
+  /** An operation or event was played (revealed: its code is public, 1.12). */
+  | { type: 'play'; side: SideCode; cardId?: string; cardCode: string; fromHand: boolean };
+
+export type SignalEntry = GameSignal & { seq: number };

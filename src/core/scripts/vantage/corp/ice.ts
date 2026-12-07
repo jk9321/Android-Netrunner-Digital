@@ -23,6 +23,7 @@ import { corpInstallOptions, answerUnlessPays, installCorpChoice, unlessPaysQues
 import { ArrangeData, cards, cardsQuestion, choice, choiceQuestion, CardsQuestion, InstallData, prompts } from '../../steps';
 import { archivesCards, ids, isCentral, isSelf, keywords, runOnServerOf, serverOf, takeFromCorpZone, title, type } from './helpers';
 import { RunFlag, runFlagOf, setRunFlag } from '../../../engine/flags';
+import { pushRemovedFromGame } from '../../../engine/signals';
 
 const endTheRunSub: Subroutine = { label: 'End the run.', resolve: ({ state }) => endTheRun(state) };
 
@@ -45,7 +46,7 @@ const anselFlow = prompts({
     const card = state.runner.heap.find(c => c.instanceId === a.ids[0]);
     if (!card) return;
     removeCard(state.runner.heap, card);
-    state.removedFromGame.push(card);
+    pushRemovedFromGame(state, 'discard', card);
     addLog(state, 'corp', `Corp removed ${title(card)} in the heap from the game (Ansel 2.0).`);
   }),
   install: cards((ctx, a) => {

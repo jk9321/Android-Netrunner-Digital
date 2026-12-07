@@ -1,6 +1,7 @@
+import { shuffleRunnerStack } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
-import { nextInt, shuffleInPlace } from '../../../rng';
+import { nextInt } from '../../../rng';
 import { shuffleRD } from '../../../engine/rdKnowledge';
 import { addLog } from '../../../engine/log';
 import { findInstalledCorpCard, removeCard, revealInHand } from '../../../engine/helpers';
@@ -272,7 +273,7 @@ const bringThemHomeFlow = prompts({
     const card = randomGripCard(state);
     removeCard(state.runner.grip, card);
     state.runner.stack.push(card);
-    shuffleInPlace(state.rng, state.runner.stack);
+    shuffleRunnerStack(state);
     addLog(state, 'corp', `Corp revealed ${title(card)} from the grip; the Runner shuffled it into the stack (Bring Them Home).`, card.cardCode);
   }),
 });

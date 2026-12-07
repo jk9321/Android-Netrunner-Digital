@@ -27,6 +27,7 @@ import type {
   CorpState,
   GameState,
   LogEntry,
+  SignalEntry,
   PriorityWindow,
   RunState,
   RunnerState,
@@ -288,6 +289,8 @@ export interface GameView {
   winner: SideCode | null;
   winReason: string | null;
   log: LogEntryView[];
+  /** GameState.signals, seq kept; card ids remapped, and left out (with any card code) unless the viewer sees the card's face. */
+  signals?: SignalEntry[];
 }
 
 // --- Classification ---------------------------------------------------------------
@@ -327,6 +330,7 @@ export const GAME_STATE_FIELDS = {
   winner: 'public',
   winReason: 'public',
   log: 'redacted', // LogEntry.secret; view-local ids (4.2.2, 7.1.2)
+  signals: 'redacted', // card ids remapped; a card the viewer can't see the face of is left out (4.6.3)
 } as const satisfies Record<keyof GameState, Vis>;
 
 /**
@@ -842,8 +846,37 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
     winner: state.winner,
     winReason: state.winReason,
     log,
+    ...(state.signals && { signals: state.signals.map(sg => signalView(sg, id => (faced.has(id) ? ref(id) : undefined))) }),
   };
   return { view, ids: out };
+}
+
+/** A signal as a viewer sees it: `seen` gives the viewer id of a card whose face the viewer sees, else undefined. */
+function signalView(sg: SignalEntry, seen: (realId: string) => string | undefined): SignalEntry {
+  switch (sg.type) {
+    case 'damage': {
+      const { sourceId, sourceCode, ...rest } = sg;
+      const id = sourceId === undefined ? undefined : seen(sourceId);
+      return id ? { ...rest, sourceId: id, ...(sourceCode !== undefined && { sourceCode }) } : rest;
+    }
+    case 'rfg':
+      // The removed-from-game zone is open (4.9.6), so the card is normally seen; '?' if not
+      return { ...sg, cardId: seen(sg.cardId) ?? '?' };
+    case 'sub_fired': {
+      // Only a viewer who sees the ice gets which ice and which subroutine (a resolving ice is rezzed, so normally both)
+      const { iceId, label, ...rest } = sg;
+      const id = iceId === undefined ? undefined : seen(iceId);
+      return id ? { ...rest, iceId: id, ...(label !== undefined && { label }) } : rest;
+    }
+    case 'play': {
+      // A played card is revealed (its code is public); its id only while the viewer sees it
+      const { cardId, ...rest } = sg;
+      const id = cardId === undefined ? undefined : seen(cardId);
+      return id ? { ...rest, cardId: id } : rest;
+    }
+    default:
+      return { ...sg };
+  }
 }
 
 function runView(

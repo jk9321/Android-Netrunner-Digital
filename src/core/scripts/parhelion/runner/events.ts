@@ -1,6 +1,6 @@
+import { shuffleRunnerStack } from '../../../engine/signals';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
-import { shuffleInPlace } from '../../../rng';
 import { addLog } from '../../../engine/log';
 import { removeCard } from '../../../engine/helpers';
 import { startRun } from '../../../engine/actions/run';
@@ -129,7 +129,7 @@ const reprise: CardScript = {
 const sparkFlow = prompts({
   install: cards((ctx, a) => {
     if (a.ids.length > 0) sparkFlow.installRunner(ctx, a.ids[0], 'host', 10, a.trashFirst);
-    shuffleInPlace(ctx.state.rng, ctx.state.runner.stack);
+    shuffleRunnerStack(ctx.state);
   }),
   host: choice<RunnerHostData>((ctx, a, _d, source) => void installRunnerHostChoice(ctx.state, source, a.raw)),
 });
@@ -142,7 +142,7 @@ const sparkOfInspiration: CardScript = {
     addLog(state, 'runner', `Runner set aside ${setAside.map(title).join(', ') || 'nothing'} (Spark of Inspiration).`);
     const program = at < 0 ? undefined : state.runner.stack[at];
     const options = program ? installableRunnerCards(state, [program], 10) : [];
-    if (options.length === 0) return void shuffleInPlace(state.rng, state.runner.stack);
+    if (options.length === 0) return void shuffleRunnerStack(state);
     sparkFlow.runnerInstall(ctx, 'install', { message: `Spark of Inspiration: you may install ${title(program!)}, paying 10 [credit] less.`, candidateIds: ids(options), min: 0, max: 1 });
   },
   ...sparkFlow.script,

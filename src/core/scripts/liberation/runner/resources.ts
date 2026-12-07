@@ -12,6 +12,7 @@ import { gainCredits } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
 import { allServers, hasKeyword, ids, isInstalled, isSelf, place, remoteServers, runQuestion, runSource, runnerTurn, spendLoad, title, type, yesNo } from './helpers';
 import { firstThisTurn } from '../../../engine/triggers';
+import { replaceBreach } from '../../../engine/signals';
 
 // Eru Ayase-Pessoa: Once per turn -> [click], take 1 tag: Run Archives. If successful, instead of
 // breaching Archives, breach R&D. Threat 3 -> Whenever you breach R&D during a run on Archives,
@@ -25,7 +26,7 @@ export const eru: CardScript = {
       resolve: ({ state, card }) => {
         giveTags(state, 1);
         startRun(state, 'archives', { source: { cardCode: card.cardCode, instanceId: card.instanceId } });
-        if (state.activeRun) state.activeRun.breachInstead = 'rd';
+        replaceBreach(state, 'rd');
       },
     },
   ],
@@ -131,7 +132,7 @@ export const beatriz: CardScript = {
       resolve: ({ state, card }) => {
         startRun(state, 'hq', { source: { cardCode: card.cardCode, instanceId: card.instanceId } });
         if (state.activeRun) {
-          state.activeRun.breachInstead = 'rd';
+          replaceBreach(state, 'rd');
           state.activeRun.extraAccesses += 1;
         }
       },
