@@ -20,3 +20,4 @@
 2026-12-07T09:26:33Z coordinator: step 14 (check) skipped by hand (Jeff's Monday timeline; the keep is the gate; the FAILED line above is my cancel); keep planned as step 15 from step 14's theta
 2026-12-07T11:18:07Z run 47790003815 step 15 (keep) pairs 0-2880: part done, next part of step 15
 2026-12-07T12:46:49Z run 47808724538 step 15 (keep) pairs 2880-5760: part done, next part of step 15
+2026-12-07T13:44:31Z run 47823610994 step 15 (keep) pairs 5760-6500: STOPPED - keep test: FAIL (old numbers stay); the pin gate is a local test
