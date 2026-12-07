@@ -18,3 +18,4 @@
 2026-12-07T09:23:46Z run 47779538824 step 13 (spsa) pairs 0-1800: step done, next step 14 (check)
 2026-12-07T09:24:12Z run 47789516973 step 14 (check): FAILED (slot success, plan cancelled, shard cancelled, summary cancelled); cancelled, chain stopped (no retry). Re-run from the file: dispatch ai-learn.yml with the same block, step 14, kind check, ref 2c0b342d6c3140a03a1e7d7385dc298ece3d49e8, settings scripts/learn/settings/round-1-corp.json
 2026-12-07T09:26:33Z coordinator: step 14 (check) skipped by hand (Jeff's Monday timeline; the keep is the gate; the FAILED line above is my cancel); keep planned as step 15 from step 14's theta
+2026-12-07T11:18:07Z run 47790003815 step 15 (keep) pairs 0-2880: part done, next part of step 15
