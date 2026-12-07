@@ -196,7 +196,6 @@ const synapseFlow = prompts({
     const card = ctx.state.corp.hq.find(c => c.instanceId === a.ids[0]);
     if (card) {
       addLog(ctx.state, 'corp', `Corp revealed ${cardDef(card).title} (Synapse Global).`);
-      noteRevealed(ctx.state, 'corp', [card]);
       signalReveal(ctx.state, 'corp', [card]);
       noteRevealed(ctx.state, 'corp', [card]);
     }
