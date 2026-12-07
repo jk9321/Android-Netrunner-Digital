@@ -45,8 +45,10 @@ describe('money step M1: a netting econ operation is the counted pick', () => {
     const t = turn(new HeuristicCorpAI({ }));
     expect(t.picks.slice(0, 3)).toEqual(['PLAY_OPERATION_OR_EVENT:Hedge Fund', 'INSTALL_CARD:Tithe', 'INSTALL_CARD:Whitespace']);
   });
+  // Its later picks are the time-boxed search's (search.ts samples until a wall-clock deadline): under a loaded suite
+  // the second was a credit, alone Whitespace, so only the first is pinned
   it('the Hard Corp plays Hedge Fund first too', { timeout: 120_000 }, () => {
-    expect(turn(createAgent('corp', 'hard')).picks.slice(0, 2)).toEqual(['PLAY_OPERATION_OR_EVENT:Hedge Fund', 'INSTALL_CARD:Whitespace']);
+    expect(turn(createAgent('corp', 'hard')).picks[0]).toBe('PLAY_OPERATION_OR_EVENT:Hedge Fund');
   });
 });
 
