@@ -1,4 +1,4 @@
-import { pushRemovedFromGame, replaceBreach, shuffleRunnerStack } from '../../../engine/signals';
+import { pushRemovedFromGame, replaceBreach, shuffleRunnerStack, signalReveal } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { nextInt } from '../../../rng';
@@ -76,6 +76,7 @@ const skimFlow = prompts({
     const agenda = state.corp.hq.find(c => c.instanceId === a.ids[0]);
     if (!agenda) return skimLook(state);
     revealInHand(state, 'corp', [agenda]);
+    signalReveal(state, 'corp', [agenda]);
     addLog(state, 'corp', `Corp revealed ${title(agenda)} from HQ (Chrysopoeian Skimming).`, agenda.cardCode);
     state.runner.clicks += 1;
     drawForEffect(state, 'runner', 1, 'Chrysopoeian Skimming');
@@ -307,6 +308,7 @@ const meetingFlow = prompts({
       removeCard(state.runner.stack, card);
       state.runner.grip.push(card);
       addLog(state, 'runner', `Runner revealed ${title(card)} and added it to their grip (Meeting of Minds).`, card.cardCode);
+      signalReveal(state, 'runner', [card]);
     }
     shuffleRunnerStack(state);
     meetingReveal(ctx, String(data.kind));
@@ -315,6 +317,7 @@ const meetingFlow = prompts({
     const cards = state.runner.grip.filter(c => a.ids.includes(c.instanceId));
     if (cards.length === 0) return;
     revealInHand(state, 'runner', cards);
+    signalReveal(state, 'runner', cards);
     gainCredits(state, 'runner', cards.length);
     addLog(state, 'runner', `Runner revealed ${cards.map(title).join(', ')} and gained ${cards.length} [credit] (Meeting of Minds).`);
   }),
@@ -446,6 +449,7 @@ export const burner: CardScript = {
     for (let i = 0; i < 3 && pool.length > 0; i++) revealed.push(pool.splice(nextInt(state.rng, pool.length), 1)[0]);
     if (revealed.length === 0) return;
     revealInHand(state, 'corp', revealed);
+    signalReveal(state, 'corp', revealed);
     addLog(state, 'runner', `Runner revealed ${revealed.map(title).join(', ')} from HQ (Burner).`);
     burnerFlow.ask(ctx, 'pick', cardsQuestion('runner', 'Burner: choose 2 of the revealed cards to add to R&D.', ids(revealed), Math.min(2, revealed.length), 2));
   },
