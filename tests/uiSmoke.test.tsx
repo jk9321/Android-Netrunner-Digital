@@ -884,13 +884,13 @@ describe('UI component smoke renders', () => {
     expect(onlineBlockedHtml).toMatch(/disabled=""[^>]*data-testid="random-corp-deck"|data-testid="random-corp-deck"[^>]*disabled=""/);
   });
 
-  it('RunOverlay formats phase labels, flags Let N Subroutines Fire with warning styling, and trims docked encounter text', () => {
+  it('RunOverlay formats phase labels, flags Let N Subroutines Fire with warning styling, pins subroutines, and collapses wrong-type breakers', () => {
     const base = newGame();
     startRunnerTurn(base);
-    // Palisade (Barrier, str 2, 1 subroutine) on HQ + Cleaver (Fracter, str 3) and Unity (Decoder, str 1)
+    // Palisade (Barrier, str 2, 1 subroutine) on HQ + Unity (Decoder, str 1) installed BEFORE Cleaver (Fracter, str 3)
     const iceId = installIceForTest(base, '30072', 'hq', true);
-    const cleaverId = installProgramForTest(base, '30006');
     const unityId = installProgramForTest(base, '30026');
+    const cleaverId = installProgramForTest(base, '30006');
     const s = executeAction(base, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
     s.runner.credits = 0;
     const runState = s.activeRun!;
@@ -907,6 +907,7 @@ describe('UI component smoke renders', () => {
           onJackOut={() => {}}
           runnerControls
           canPeekCorp={false}
+          onInspectCard={() => {}}
           onAction={() => {}}
           docked
         />
@@ -916,14 +917,33 @@ describe('UI component smoke renders', () => {
     expect(dockedHtml).not.toContain('ENCOUNTER_ICE');
     expect(dockedHtml).toContain('Let 1 Subroutine Fire');
     expect(dockedHtml).toContain('data-warning="true"');
-    // EncounterPanel shows colorblind-safe strength markers + concise diagnostics instead of "no legal use"
+    // Merged header: Palisade appears once inside the pinned header (with Details) above the scrollable breaker list
+    expect(dockedHtml).toContain('data-testid="encounter-pinned-header"');
+    expect(dockedHtml).toContain('data-testid="encounter-ice-details"');
+    expect(dockedHtml.indexOf('data-testid="encounter-subroutines"')).toBeLessThan(
+      dockedHtml.indexOf('data-testid="run-overlay-scroll"'),
+    );
+    expect(dockedHtml.match(/>Palisade</g)?.length).toBe(1);
+    // Matching Cleaver stays expanded with concise diagnostics; wrong-type Unity collapses into a single compact toggle
     expect(dockedHtml).not.toContain('no legal use');
-    expect(dockedHtml).toContain(`data-testid="breaker-status-${unityId}"`);
-    expect(dockedHtml).toContain('Wrong type');
     expect(dockedHtml).toContain(`data-testid="breaker-status-${cleaverId}"`);
     expect(dockedHtml).toContain('Need 1c to break');
     expect(dockedHtml).toContain('✓');
-    expect(dockedHtml).toContain('(-1)');
+    expect(dockedHtml).not.toContain(`data-testid="breaker-status-${unityId}"`);
+    expect(dockedHtml).toContain('data-testid="wrong-type-breakers-toggle"');
+    expect(dockedHtml).toContain('1 other breaker (wrong type)');
+    expect(dockedHtml).toContain('Unity');
+
+    // When a matching breaker is below ice strength, it still shows the colorblind-safe (-N) strength gap
+    runState.encounter.iceStrengthModifier = 2; // Palisade str 4 vs Cleaver str 3
+    const lowStrHtml = renderToStaticMarkup(
+      <SeatContext.Provider value={seat}>
+        <EncounterPanel state={s} onAction={() => {}} />
+      </SeatContext.Provider>,
+    );
+    expect(lowStrHtml).toContain('(-1)');
+    expect(lowStrHtml).toContain('Needs +1 str');
+    runState.encounter.iceStrengthModifier = 0;
 
     // When all subroutines are broken, Pass Ice drops warning styling and breakers report All broken
     runState.encounter.broken = [true];

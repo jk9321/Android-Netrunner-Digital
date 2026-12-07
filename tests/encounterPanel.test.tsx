@@ -57,9 +57,9 @@ describe('Encounter panel: counter-spending breakers', () => {
 
   it('labels Unity’s boost with the strength it gives (+X, X = installed icebreakers)', () => {
     const UNITY = '30026';
-    const PHAROS = '30063';
+    const DIVINER = '30046'; // Code Gate, strength 3
     let s = newGame();
-    installIceForTest(s, PHAROS, 'hq');
+    installIceForTest(s, DIVINER, 'hq');
     installProgramForTest(s, UNITY);
     installProgramForTest(s, '30006'); // Cleaver
     installProgramForTest(s, '30015'); // Carmen
@@ -116,3 +116,89 @@ describe('Encounter panel: the ice’s own break ability shows its real cost', (
     expect(breaks.every(b => b.html.includes('aria-label="click"') && !b.text.includes('credit'))).toBe(true);
   });
 });
+
+describe('Encounter panel: breaker sorting, wrong-type collapse, and pinned subroutines', () => {
+  const PALISADE = '30072'; // Barrier, str 2
+  const CLEAVER = '30006'; // Fracter (2 MU)
+  const UNITY = '30026'; // Decoder (1 MU)
+  const ECHELON = '30025'; // Killer (1 MU)
+  const HANTU = '35008'; // Killer with virus-counter paid ability
+
+  it('sorts exact-subtype breakers ahead of AI breakers and collapses pure wrong-type breakers', () => {
+    let s = newGame();
+    const consoleCard = createCardInstance(s, '30023'); // Pantograph (+1 MU -> 5 MU total)
+    consoleCard.isRezzed = true;
+    s.runner.rig.hardware.push(consoleCard);
+    installIceForTest(s, PALISADE, 'hq');
+    // Install wrong-type and AI breakers BEFORE the exact Barrier breaker (Cleaver, 2 MU) — 5 MU total
+    installProgramForTest(s, UNITY);
+    installProgramForTest(s, ECHELON);
+    installProgramForTest(s, MAYFLY);
+    installProgramForTest(s, CLEAVER);
+    s.runner.credits = 10;
+    s = runIntoFirstIce(s, 'hq');
+
+    const idsByCode: Record<string, string> = {};
+    const html = renderAs(s, 'runner', seat => {
+      for (const p of seat.state.runner.rig.programs) idsByCode[p.cardCode] = p.instanceId;
+      return <EncounterPanel state={seat.state} onAction={() => {}} />;
+    });
+    // Cleaver (exact Barrier match) sorts ahead of Mayfly (AI / any-type)
+    const cleaverIdx = html.indexOf(`data-scroll-item-id="breaker-${idsByCode[CLEAVER]}"`);
+    const mayflyIdx = html.indexOf(`data-scroll-item-id="breaker-${idsByCode[MAYFLY]}"`);
+    expect(cleaverIdx).toBeGreaterThan(-1);
+    expect(mayflyIdx).toBeGreaterThan(-1);
+    expect(cleaverIdx).toBeLessThan(mayflyIdx);
+    // Pure wrong-type breakers (Unity, Echelon) collapse into a single compact toggle row
+    expect(html).not.toContain(`data-scroll-item-id="breaker-${idsByCode[UNITY]}"`);
+    expect(html).not.toContain(`data-scroll-item-id="breaker-${idsByCode[ECHELON]}"`);
+    expect(html).toContain('data-testid="wrong-type-breakers-toggle"');
+    expect(html).toContain('2 other breakers (wrong type)');
+    expect(html).toContain('Unity, Echelon');
+  });
+
+  it('uses "breakers (wrong type)" without "other" when no installed breaker matches the ice', () => {
+    let s = newGame();
+    installIceForTest(s, PALISADE, 'hq');
+    installProgramForTest(s, UNITY);
+    installProgramForTest(s, ECHELON);
+    s.runner.credits = 10;
+    s = runIntoFirstIce(s, 'hq');
+
+    const html = renderAs(s, 'runner', seat => <EncounterPanel state={seat.state} onAction={() => {}} />);
+    expect(html).toContain('2 breakers (wrong type)');
+    expect(html).not.toContain('other breakers');
+  });
+
+  it('keeps an off-type breaker expanded when it has a usable paid ability during the encounter', () => {
+    let s = newGame();
+    installIceForTest(s, PALISADE, 'hq');
+    installProgramForTest(s, HANTU);
+    s.runner.rig.programs[0].tokens.virus = 1;
+    s.runner.credits = 5;
+    s = runIntoFirstIce(s, 'hq');
+
+    let viewHantuId = '';
+    const html = renderAs(s, 'runner', seat => {
+      viewHantuId = seat.state.runner.rig.programs[0].instanceId;
+      return <EncounterPanel state={seat.state} onAction={() => {}} />;
+    });
+    // Hantu is a Killer facing a Barrier, but its virus-counter ability is legal so it must NOT be hidden
+    expect(html).toContain(`data-scroll-item-id="breaker-${viewHantuId}"`);
+    expect(html).not.toContain('data-testid="wrong-type-breakers-toggle"');
+  });
+
+  it('pinnedSubroutines omits the 46% cap when the Runner has no breakers or encounter actions', () => {
+    let s = newGame();
+    installIceForTest(s, PALISADE, 'hq');
+    s = runIntoFirstIce(s, 'hq');
+
+    const html = renderAs(s, 'runner', seat => (
+      <EncounterPanel state={seat.state} onAction={() => {}} compact pinnedSubroutines />
+    ));
+    expect(html).toContain('data-testid="encounter-pinned-header"');
+    expect(html).toContain('data-testid="encounter-subroutines"');
+    expect(html).not.toContain('max-h-[46%]');
+  });
+});
+
