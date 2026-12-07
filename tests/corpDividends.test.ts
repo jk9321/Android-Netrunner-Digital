@@ -161,7 +161,8 @@ describe('Corp Dividends: score now or advance first (the root compare, no searc
   // first half: with a money operation in R&D, it advances first)
   it('pin 5: Embedded Reporting scores now, with or without a money operation in R&D (F211)', () => {
     expect(mainSteps(corpTurn(probeBoard({ code: EMBEDDED }).s0).steps)[0]).toMatchObject({ action: 'SCORE_AGENDA', card: EMBEDDED });
-    expect(mainSteps(corpTurn(probeBoard({ code: EMBEDDED, noOps: true }).s0).steps)[0]).toMatchObject({ action: 'SCORE_AGENDA', card: EMBEDDED });
+    // With no money operation in R&D the shipped Corp table takes a credit first, then scores it the same turn unadvanced
+    expect(advancesBeforeScore(corpTurn(probeBoard({ code: EMBEDDED, noOps: true }).s0).steps, EMBEDDED)).toBe(0);
   });
 
   it('pin 6: a Dividends score that wins the game is taken now', () => {

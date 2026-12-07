@@ -192,8 +192,8 @@ describe("the Corp's rez model reads the line without stoppers (co-read E1)", ()
     // Recorded on beta 62ac046 (scripts/runner-rework/rd2e/make-fixtures.ts), the build reads the same bit for bit; R-253
     // item 5: a rezzed bioroid on the line breaks at clickRate (1.25 a click, was 1.5), 0.25 a click cheaper to the
     // Runner: pass reads 0.75 lower (was -20.646556179529924), and rez, whose line breaks the rezzed Bumi too, 0.757
-    // lower (was -19.69814413515777)
-    expect(inDecision(t, 'corp', () => modelRezParts(t, bumi))).toEqual({ pass: -21.396556179529924, rez: -20.455147521405195, stops: false });
+    // lower (was -19.69814413515777). Under the shipped Corp table: pass -21.397 -> -18.052, rez -20.455 -> -18.165
+    expect(inDecision(t, 'corp', () => modelRezParts(t, bumi))).toEqual({ pass: -18.05202093000439, rez: -18.164864882720394, stops: false });
   }, 300_000);
 });
 

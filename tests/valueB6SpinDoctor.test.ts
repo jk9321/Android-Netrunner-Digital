@@ -93,7 +93,8 @@ describe('V-B B6 M1b: a spent Spin Doctor inside a decision', () => {
     const junk = s.corp.hq.filter(c => cardDef(c).type_code !== 'agenda').slice(0, 2);
     s.corp.hq = s.corp.hq.filter(c => !junk.includes(c));
     s.corp.archives.faceDown.push(...junk, createCardInstance(s, '30069'));
-    const want = 0.3 + (1 - assetRisk(s, false)) * top2(s.corp.archives.faceDown.map(c => known(s, c)));
+    // the want is read in the same Corp decision: the shipped Corp table prices it there
+    const want = inDecision(s, 'corp', () => 0.3 + (1 - assetRisk(s, false)) * top2(s.corp.archives.faceDown.map(c => known(s, c))));
     expect(inDecision(s, 'corp', () => spent(s, 'corp', spin))).toBeCloseTo(want, 12);
   });
 
@@ -102,7 +103,7 @@ describe('V-B B6 M1b: a spent Spin Doctor inside a decision', () => {
     const child = structuredClone(root);
     const milled = child.corp.rd.shift()!;
     child.corp.archives.faceDown.push(milled);
-    const want = 0.3 + (1 - assetRisk(child, false)) * odds(child);
+    const want = inDecision(root, 'corp', () => 0.3 + (1 - assetRisk(child, false)) * odds(child));
     expect(inDecision(root, 'corp', () => spent(child, 'corp', spin))).toBeCloseTo(want, 12);
   });
 
@@ -111,7 +112,7 @@ describe('V-B B6 M1b: a spent Spin Doctor inside a decision', () => {
     const child = structuredClone(root);
     const card = child.corp.hq.shift()!;
     child.corp.archives.faceDown.push(card);
-    const want = 0.3 + (1 - assetRisk(child, false)) * known(child, card);
+    const want = inDecision(root, 'corp', () => 0.3 + (1 - assetRisk(child, false)) * known(child, card));
     expect(inDecision(root, 'corp', () => spent(child, 'corp', spin))).toBeCloseTo(want, 12);
   });
 

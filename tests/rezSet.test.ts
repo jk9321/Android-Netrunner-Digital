@@ -203,15 +203,17 @@ describe('R3 and R4 are unchanged for a free ice the count says stops the run (f
     expect(ask(s)).toMatchObject({ counted: null, further: true, need: 0 });
     expect(rezzes(s)).toBe(false);
   });
-  it('R4, Corp 8: no counted opinion; the value model rezzes, as before', { timeout: T }, () => {
+  // Under the shipped Corp table the value model passes Ballista at Corp 8 too: the money stays kept for remote-1's
+  // unrezzed Palisades (money promised to a held line is kept, Jeff's rez rule)
+  it('R4, Corp 8: no counted opinion; the value model passes, keeping the money for remote-1', { timeout: T }, () => {
     const s = central('rd', 2, 8);
     expect(ask(s)).toMatchObject({ counted: null, further: true, need: 0 });
-    expect(rezzes(s)).toBe(true);
+    expect(rezzes(s)).toBe(false);
   });
-  it('R3 (HQ with an agenda), Corp 8: no counted opinion; the value model decides, as before', { timeout: T }, () => {
+  it('R3 (HQ with an agenda), Corp 8: no counted opinion; the value model decides (passes, keeping the money for remote-1)', { timeout: T }, () => {
     const s = central('hq', 2, 8);
     expect(ask(s)).toMatchObject({ counted: null, further: true, need: 0 });
-    expect(rezzes(s)).toBe(true);
+    expect(rezzes(s)).toBe(false);
   });
 });
 

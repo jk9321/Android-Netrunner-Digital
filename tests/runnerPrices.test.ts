@@ -73,7 +73,8 @@ describe('R2 damage (rules 10.4.4, 5.2.7c)', () => {
     const runner = asSide('runner', () => subroutineCost(s, 'Do 1 net damage.'));
     const corp = asSide('corp', () => subroutineCost(s, 'Do 1 net damage.'));
     expect(runner).toBeCloseTo(P(K.click), 6);
-    expect(corp).toBe(damageWorth(s, 1));
+    // read in the Corp's frame: since the Corp's table ships, a side-null read (round 0) is not the Corp's view
+    expect(corp).toBe(asSide('corp', () => damageWorth(s, 1)));
     expect(corp).toBeGreaterThan(runner);
   });
   it('a 6-card HQ behind a rezzed Tithe is worth running at ordinary credits (the audit probe: -Infinity at 0-5 credits)', () => {

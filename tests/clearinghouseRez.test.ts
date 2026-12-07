@@ -53,11 +53,16 @@ describe('Clearinghouse is rezzed before the Corp turn begins (plan.clearinghous
     expect(top(s).type).toBe('START_TURN');
   });
 
-  it('then the Corp trashes it for the meat damage', () => {
+  // Under the shipped Corp table the Corp rezzes it and may hold the fire on this turn (the Runner keeps 5 cards and does
+  // not run it), then fires at the next turn start: holding costs nothing and keeps the threat
+  it('then the Corp trashes it for the meat damage, by its next turn start', () => {
     const { s } = corpTurnStart(3);
-    const grip = s.runner.grip.length;
     const gr = new GameRunner(s, { corp: createAgent('corp'), runner: createAgent('runner') });
-    for (let i = 0; i < 10 && gr.state.corp.servers['remote-1']; i++) gr.step();
+    let grip = gr.state.runner.grip.length;
+    for (let i = 0; i < 200 && gr.state.corp.servers['remote-1'] && gr.state.turnNumber <= s.turnNumber + 2; i++) {
+      grip = gr.state.runner.grip.length;
+      gr.step();
+    }
     expect(gr.state.corp.servers['remote-1']).toBeUndefined();
     expect(gr.state.runner.grip.length).toBe(Math.max(0, grip - 3));
   });
