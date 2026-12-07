@@ -12,6 +12,14 @@ export function illegal(message: string): never {
 }
 
 /** Identifies the current turn, e.g. "3-corp". */
+/** Turn flag: Corp cards added to Archives this turn (Regenesis). Listed in TurnFlag (cardEffects.ts) as corpCardsArchived. */
+export const CORP_CARDS_ARCHIVED = 'corp_cards_archived';
+
+/** Counts Corp cards added to Archives this turn, from anywhere (Regenesis); call beside every push into Archives. */
+export function noteArchived(state: GameState, count = 1): void {
+  if (count > 0) state.turnFlags[CORP_CARDS_ARCHIVED] = (state.turnFlags[CORP_CARDS_ARCHIVED] ?? 0) + count;
+}
+
 export function turnKey(state: GameState): string {
   return `${state.turnNumber}-${state.activePlayer}`;
 }
@@ -197,6 +205,7 @@ export function trashInstalledCorpCard(state: GameState, server: ServerState, ca
   card.isRezzed = false;
   delete card.faceUp;
   card.advancementCounters = 0;
+  noteArchived(state);
   if (visible) {
     state.corp.archives.faceUp.push(card);
   } else {

@@ -3,7 +3,7 @@ import { GameState } from '../types/state';
 import { cardDef } from '../cards';
 import { shuffleRD } from '../engine/rdKnowledge';
 import { addLog } from '../engine/log';
-import { findInstalledCorpCard, removeCard, revealInHand } from '../engine/helpers';
+import { findInstalledCorpCard, removeCard, revealInHand, noteArchived } from '../engine/helpers';
 import { rezForFree } from '../engine/actions/corp';
 import { dealMeatDamage, dealNetDamage, giveTags } from '../engine/damage';
 import { endTheRun } from '../engine/runEnd';
@@ -47,6 +47,7 @@ function trashFromHQ(state: GameState, ids: string[]): void {
     if (!card) continue;
     removeCard(state.corp.hq, card);
     state.corp.archives.faceDown.push(card);
+    noteArchived(state);
   }
 }
 

@@ -3,7 +3,7 @@ import { addLog } from '../engine/log';
 import { cardDef } from '../cards';
 import { dealNetDamage, giveTags, trashInstalledRunnerCard } from '../engine/damage';
 import { turnFlag, TurnFlag } from '../engine/cardEffects';
-import { drawCards, removeCard, turnKey } from '../engine/helpers';
+import { drawCards, removeCard, turnKey, noteArchived } from '../engine/helpers';
 import { shuffleRD } from '../engine/rdKnowledge';
 import { CardScript } from './types';
 import { gainCredits } from './effects';
@@ -31,6 +31,7 @@ const hanseiFlow = prompts({
       const card = state.corp.hq.find(c => c.instanceId === id)!;
       removeCard(state.corp.hq, card);
       state.corp.archives.faceDown.push(card);
+      noteArchived(state);
     }
     addLog(state, 'corp', 'Corp trashed 1 card from HQ.');
   }),

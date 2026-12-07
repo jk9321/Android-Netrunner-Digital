@@ -3,7 +3,7 @@ import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
-import { checkAgendaVictory, findInstalledCorpCard, removeCard } from '../../../engine/helpers';
+import { checkAgendaVictory, findInstalledCorpCard, removeCard, noteArchived } from '../../../engine/helpers';
 import { corpSeesRd, noteRdPrivate } from '../../../engine/rdKnowledge';
 import { completeRez, rezForFree } from '../../../engine/actions/corp';
 import { installCorpCardFrom } from '../../../engine/actions/install';
@@ -104,6 +104,7 @@ const cultivateFlow = prompts({
     if (card) {
       removeCard(state.corp.rd, card);
       state.corp.archives.faceDown.push(card);
+      noteArchived(state);
       noteRdPrivate(state, set.length); // which of them is not declared (rules 8.3.3b)
     }
     const rest = set.filter(id => id !== a.ids[0] && state.corp.rd.some(c => c.instanceId === id));

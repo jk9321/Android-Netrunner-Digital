@@ -58,7 +58,8 @@ export function resumeTurn(state: GameState): void {
           flatline(state);
           return;
         }
-        const excess = handSize(state, side) - Math.max(0, limit);
+        // Skipping the discard step (Midnight-3 Arcology) skips its hand-size check too (rules 5.5.4d)
+        const excess = turnFlag(state, TurnFlag.skipDiscard) ? 0 : handSize(state, side) - Math.max(0, limit);
         if (excess > 0) {
           step.stage = 'discarding';
           pushPrompt(state, {

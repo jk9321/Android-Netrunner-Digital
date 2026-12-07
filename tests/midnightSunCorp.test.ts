@@ -1,0 +1,40 @@
+import { describe, it } from 'vitest';
+
+// One test per card (new-set process step 3): replace each todo with a test that names the card by its code.
+describe('midnightSun: corp', () => {
+  it.todo("33031 Élivágar Bifurcation");
+  it.todo("33032 Midnight-3 Arcology");
+  it.todo("33033 Refuge Campaign");
+  it.todo("33034 Trieste Model Bioroids");
+  it.todo("33035 Echo");
+  it.todo("33036 Hákarl 1.0");
+  it.todo("33037 Wave");
+  it.todo("33038 Big Deal");
+  it.todo("33039 Blood in the Water");
+  it.todo("33040 Regenesis");
+  it.todo("33041 Bladderwort");
+  it.todo("33042 Moon Pool");
+  it.todo("33043 Anemone");
+  it.todo("33044 Bathynomus");
+  it.todo("33045 Ivik");
+  it.todo("33046 Mitosis");
+  it.todo("33047 Mavirus");
+  it.todo("33048 Pravdivost Consulting: Political Solutions");
+  it.todo("33049 Artificial Cryptocrash");
+  it.todo("33050 Chekist Scion");
+  it.todo("33051 Drago Ivanov");
+  it.todo("33052 Ubiquitous Vig");
+  it.todo("33053 Mestnichestvo");
+  it.todo("33054 Vasilisa");
+  it.todo("33055 Backroom Machinations");
+  it.todo("33056 Vladisibirsk City Grid");
+  it.todo("33057 Ob Superheavy Logistics: Extract. Export. Excel.");
+  it.todo("33058 Azef Protocol");
+  it.todo("33059 Svyatogor Excavator");
+  it.todo("33060 Envelopment");
+  it.todo("33061 Maskirovka");
+  it.todo("33062 Stavka");
+  it.todo("33063 Extract");
+  it.todo("33064 Mutually Assured Destruction");
+  it.todo("33065 Trust Operation");
+});

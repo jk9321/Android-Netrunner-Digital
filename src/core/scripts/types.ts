@@ -84,6 +84,10 @@ export interface CardScript {
    * approachServer() itself. Returns true if it paused the approach.
    */
   onWouldApproachServer?(ctx: EffectContext): boolean;
+  /** Why this agenda's own additional cost to score can't be paid now (Azef Protocol: no other installed card), or null. */
+  scoreCostBlocker?(state: GameState, self: Card): string | null;
+  /** Pays this agenda's own additional cost to score, maybe after a prompt, then calls completeScore (engine/actions/corp.ts). */
+  payOwnScoreCost?(ctx: EffectContext): void;
   /** An additional cost the Corp pays to score `agenda` while this card is active (Word on the Street). */
   payScoreCost?(ctx: EffectContext, agenda: Card): void;
   /** A run started by this card ends (Charm Offensive). */
@@ -222,7 +226,7 @@ export type TriggerEvent =
    * A player trashed an installed Corp card, not as part of an install (Yakov Erikovich Avdakov): where it was, and
    * whether it was rezzed. The card itself also reacts (rules 9.1.8g).
    */
-  | { type: 'corp_card_trashed'; card: Card; serverId: string; wasRezzed: boolean }
+  | { type: 'corp_card_trashed'; card: Card; serverId: string; wasRezzed: boolean; /** The Runner trashed it (on access or by a card ability); else the Corp did (Ob Superheavy Logistics). */ byRunner?: true }
   /** The Runner trashed a Corp card (on access or by a card ability). */
   | { type: 'runner_trashed_corp_card'; card: Card; wasInstalled: boolean; wasRezzed: boolean }
   | { type: 'operation_played'; card: Card }
@@ -362,6 +366,8 @@ export interface CardModifiers {
   playClickDiscount?(state: GameState, self: Card, playing: Card): number;
   /** Change to the strength of each installed icebreaker (Stegodon MK IV: -2 once ice was derezzed this run). */
   breakerStrength?(state: GameState, self: Card, breaker: Card): number;
+  /** Runner card abilities cannot break subroutines on `ice` while this card is active (Trieste Model Bioroids). */
+  unbreakableByRunnerCards?(state: GameState, self: Card, ice: Card): boolean;
   /** Why the Runner can't run this server now (Front Company), or null. */
   runBlocker?(state: GameState, self: Card, serverId: string): string | null;
   /**
@@ -391,6 +397,12 @@ export interface Subroutine {
 
 export interface IceScript {
   subroutines: Subroutine[];
+  /**
+   * Subroutines this ice gains from its own constant ability, by its current state (Echo, Envelopment: "End the run."
+   * for each hosted power counter): `count` copies of `subroutine`, before its printed ones or after them (rules 9.8.3).
+   * Lost with its other abilities (Hush).
+   */
+  ownGains?(state: GameState, ice: Card): { subroutine: Subroutine; count: number; before: boolean } | null;
   /** Change to printed strength (e.g. Palisade on remotes). */
   strengthModifier?(state: GameState, ice: Card): number;
   /** "When the Runner encounters this ice" (Funhouse). */

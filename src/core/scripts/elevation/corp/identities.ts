@@ -20,6 +20,7 @@ import { CardScript, EffectContext } from '../../types';
 import { advanceableInstalled, gainCredits, installCorpChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
 import { ids, installable, keywords, onceKey, type } from './helpers';
+import { noteArchived } from '../../../engine/helpers';
 
 // LEO Construction: Once per turn -> Trash 1 rezzed bioroid card in the root of or
 // protecting the attacked server: End the run.
@@ -112,8 +113,10 @@ const auCoFlow = prompts({
     const top = state.corp.rd.splice(0, 3);
     noteRdPrivate(state, top.length); // which one was trashed is not declared
     for (const card of top) {
-      if (card.instanceId === a.ids[0]) state.corp.archives.faceDown.push(card);
-      else state.corp.hq.push(card);
+      if (card.instanceId === a.ids[0]) {
+        state.corp.archives.faceDown.push(card);
+        noteArchived(state);
+      } else state.corp.hq.push(card);
     }
     addLog(state, 'corp', `Corp trashed 1 card and added ${top.length - 1} to HQ (AU Co.).`);
   }),

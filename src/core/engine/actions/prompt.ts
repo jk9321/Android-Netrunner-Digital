@@ -5,7 +5,7 @@ import { SideCode } from '../../types/card';
 import { cardDef } from '../../cards';
 import { shuffleRD } from '../rdKnowledge';
 import { addLog } from '../log';
-import { findCardAnywhere, illegal, locateCorpCard, noteTrashedFromHand, offeredCandidates, removeCard } from '../helpers';
+import { findCardAnywhere, illegal, locateCorpCard, noteTrashedFromHand, offeredCandidates, removeCard, noteArchived } from '../helpers';
 import { getCardScript } from '../../scripts';
 import { NOTHING_QUALIFIES_STEP } from '../../scripts/types';
 import { activePrompt, sideName } from '../prompts';
@@ -71,8 +71,10 @@ function answerPrompt(state: GameState, action: ResolvePromptAction): void {
       }
       for (const card of chosen) {
         removeCard(hand, card);
-        if (prompt.side === 'corp') state.corp.archives.faceDown.push(card);
-        else state.runner.heap.push(card);
+        if (prompt.side === 'corp') {
+          state.corp.archives.faceDown.push(card);
+          noteArchived(state);
+        } else state.runner.heap.push(card);
       }
       addLog(
         state,

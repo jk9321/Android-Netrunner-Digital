@@ -5,7 +5,7 @@ import { cardDef } from '../../cards';
 import { getCardScript } from '../../scripts';
 import { nextInt } from '../../rng';
 import { addLog } from '../log';
-import { beforeCorpCardUninstalled, checkAgendaVictory, findCardAnywhere, findInstalledCorpCard, iceAtPosition, illegal, locateCorpCard, removeCard, requireActionPhase, requireClicks, revealInHand } from '../helpers';
+import { beforeCorpCardUninstalled, checkAgendaVictory, findCardAnywhere, findInstalledCorpCard, iceAtPosition, illegal, locateCorpCard, removeCard, requireActionPhase, requireClicks, revealInHand, noteArchived } from '../helpers';
 import { pushPrompt } from '../prompts';
 import { approachIce, approachServer, beginEncounter, enterMovement, moveInward, passIce, startSubroutineResolution } from '../ice';
 import { endRun } from '../runEnd';
@@ -719,7 +719,7 @@ export function trashAccessedCard(state: GameState, card: CardInstance): void {
   bumpTurnFlag(state, TurnFlag.runnerTrashedCorpCards);
   fireTrigger(state, { type: 'trashed_on_access', card });
   fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: !!server, wasRezzed }, [card]);
-  if (server && !state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId: server.id, wasRezzed }, [card]);
+  if (server && !state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId: server.id, wasRezzed, byRunner: true }, [card]);
 }
 
 /**
@@ -747,6 +747,7 @@ function runnerTrashCorpCard(state: GameState, card: CardInstance): void {
   card.advancementCounters = 0;
   card.tokens = {};
   state.corp.archives.faceUp.push(card);
+  noteArchived(state);
 }
 
 /** The Runner trashes an installed Corp card with a card ability (`source` names it in the log: Charm Offensive). */
@@ -757,7 +758,7 @@ export function runnerTrashInstalledCorpCard(state: GameState, card: CardInstanc
   bumpTurnFlag(state, TurnFlag.runnerTrashedCorpCards);
   addLog(state, 'runner', `Runner trashed ${cardDef(card).title}${source ? ` (${source})` : ''}.`);
   fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: true, wasRezzed }, [card]);
-  if (serverId && !state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId, wasRezzed }, [card]);
+  if (serverId && !state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId, wasRezzed, byRunner: true }, [card]);
 }
 
 /**

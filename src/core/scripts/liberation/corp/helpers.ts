@@ -2,7 +2,7 @@ import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
-import { beforeCorpCardUninstalled, findInstalledCorpCard, removeCard, revealInHand } from '../../../engine/helpers';
+import { beforeCorpCardUninstalled, findInstalledCorpCard, removeCard, revealInHand, noteArchived } from '../../../engine/helpers';
 import { rezForFree } from '../../../engine/actions/corp';
 import { corpInstallCost, installCorpCardFrom } from '../../../engine/actions/install';
 import { trashInstalledRunnerCard } from '../../../engine/damage';
@@ -103,6 +103,7 @@ export function trashTopOfRD(state: GameState, source: string): CardInstance | u
   const top = state.corp.rd.shift();
   if (!top) return undefined;
   state.corp.archives.faceDown.push(top);
+  noteArchived(state);
   addLog(state, 'corp', `Corp trashed the top card of R&D (${source}).`);
   corpTrashedFromRD(state);
   return top;

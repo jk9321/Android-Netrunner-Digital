@@ -7,7 +7,7 @@ import { getCardScript } from '../scripts';
 import { CounterType, PaymentPurpose } from '../scripts/types';
 import { nextInt } from '../rng';
 import { addLog } from './log';
-import { beforeCorpCardUninstalled, drawCards, findCardAnywhere, findInstalledCorpCard, removeCard, trashInstalledCorpCard } from './helpers';
+import { beforeCorpCardUninstalled, drawCards, findCardAnywhere, findInstalledCorpCard, removeCard, trashInstalledCorpCard, noteArchived, CORP_CARDS_ARCHIVED } from './helpers';
 import { activeCards, fireTrigger, resumeTrigger } from './triggers';
 import { IllegalActionError } from './errors';
 import { trashInstalledRunnerCard, uninstallRunnerCard } from './damage';
@@ -52,7 +52,14 @@ export const TurnFlag = {
   installedFromHQ: 'installed_from_hq',
   /** Mandate operations played this turn (Sudden Commandment). */
   mandatesPlayed: 'mandates_played',
+  /** Switch: the active player skips their discard step this turn (Midnight-3 Arcology). */
+  skipDiscard: 'skip_discard',
+  /** Corp cards added to Archives this turn, from anywhere (Regenesis; bumped by noteArchived in helpers.ts). */
+  corpCardsArchived: CORP_CARDS_ARCHIVED,
 } as const;
+
+/** Turn flag: the Corp cannot rez this card this turn (Mitosis). */
+export const cannotRezKey = (instanceId: string) => `cannot_rez:${instanceId}`;
 
 // --- Run flags: see flags.ts (re-exported for existing importers) ----------------
 
@@ -606,6 +613,7 @@ export function corpTrashFromHQ(state: GameState, ids: string[], revealed = fals
     if (!card) continue;
     removeCard(state.corp.hq, card);
     (revealed ? state.corp.archives.faceUp : state.corp.archives.faceDown).push(card);
+    noteArchived(state);
     trashed.push(card);
   }
   if (trashed.length > 0) fireTrigger(state, { type: 'hq_trashed', count: trashed.length });
@@ -616,6 +624,7 @@ export function corpTrashFromHQ(state: GameState, ids: string[], revealed = fals
 export function corpTrashFromRD(state: GameState, count: number): number {
   const trashed = state.corp.rd.splice(0, count);
   state.corp.archives.faceDown.push(...trashed);
+  noteArchived(state, trashed.length);
   return trashed.length;
 }
 

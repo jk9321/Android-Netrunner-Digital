@@ -10,6 +10,7 @@ import { pushPrompt } from '../prompts';
 export const BOOST_DISCARD_STEP = 'boost-discard';
 import { illegal, noteTrashedFromHand } from '../helpers';
 import { activeIceScript, iceHushed } from '../lostAbilities';
+import { BIOROID_PAID_LOCKED } from '../flags';
 import {
   addBreakerStrength,
   boostCostOf,
@@ -124,6 +125,7 @@ export function bioroidBreak(state: GameState, action: BioroidBreakAction): void
   const credits = script?.runnerBreakCost;
   // A bioroid's "[Lose click]: Break 1 subroutine" is its ability too: gone while it has lost its abilities (Hush)
   if (credits === undefined && (!isBioroid(ice) || iceHushed(state, ice))) illegal('This ice has no ability to break its subroutines');
+  if (isBioroid(ice) && state.turnFlags[BIOROID_PAID_LOCKED]) illegal('The Runner cannot use paid abilities on bioroid ice this turn (Hákarl 1.0)');
   // "[Lose click]: Break 1 subroutine", or the ice's own version (Ansel 2.0: lose 2 clicks, break up to 2)
   const clickBreak = script?.clickBreak ?? { clicks: 1, max: 1 };
   const indices = action.subroutineIndices ?? [action.subroutineIndex];

@@ -68,6 +68,12 @@ export function tsakhiaPending(state: GameState, instanceId: string): string | n
   return server && state.corp.servers[server] && !state.turnFlags[tsakhiaUsedKey(instanceId)] ? server : null;
 }
 
+/**
+ * Turn flag (GameState.turnFlags, gone as the turn ends): the Runner cannot use paid abilities printed on bioroid ice
+ * this turn (Hákarl 1.0), so neither a bioroid's click break nor any other ability it prints for the Runner.
+ */
+export const BIOROID_PAID_LOCKED = 'bioroid-paid-locked';
+
 /** Keys of EncounterState.flags kept by the engine and the cards. All end with the encounter. */
 export const EncounterFlag = {
   /** Switch. Subroutines on this ice cannot end the run this encounter (Banner). */

@@ -58,6 +58,13 @@ export function canBreakSubroutinesWith(ice: CardInstance, breaker: CardInstance
 export function breakBlocker(state: GameState, ice: CardInstance, breaker: CardInstance | null): string | null {
   if (activeIceScript(state, ice)?.fracterOnly && !(breaker && isFracter(breaker))) return `Only a fracter can break ${cardDef(ice).title}`;
   if (breaker && runFlagOf(state.activeRun, cannotBreakKey(breaker.instanceId))) return `${cardDef(breaker).title} cannot break subroutines for the rest of this run`;
+  if (breaker) {
+    let locked: string | null = null;
+    eachActiveCard(state, 'corp', c => {
+      if (!locked && getCardScript(c.cardCode)?.modifiers?.unbreakableByRunnerCards?.(state, c, ice)) locked = cardDef(c).title;
+    });
+    if (locked) return `Runner card abilities cannot break subroutines on ${cardDef(ice).title} (${locked})`;
+  }
   return null;
 }
 
@@ -121,7 +128,8 @@ export function iceStrength(state: GameState, ice: CardInstance): number {
  * Outside an encounter with it, just the printed ones.
  */
 export function iceSubroutines(state: GameState, ice: CardInstance): Subroutine[] {
-  const printed = iceScript(ice)?.subroutines ?? [];
+  const own = ownGains(state, ice);
+  const printed = own.before.length || own.after.length ? [...own.before, ...(iceScript(ice)?.subroutines ?? []), ...own.after] : iceScript(ice)?.subroutines ?? [];
   const grantedSub = (g: { cardCode: string; index: number }) => getCardScript(g.cardCode)?.grantedSubroutines?.[g.index] ?? [];
   // Gained for the rest of the run, after its other subroutines (Starlit Knight, Thunderbolt Armaments)
   const after = (state.activeRun?.iceGains?.[ice.instanceId] ?? []).flatMap(grantedSub);
@@ -131,10 +139,18 @@ export function iceSubroutines(state: GameState, ice: CardInstance): Subroutine[
   return [...granted, ...printed, ...after];
 }
 
-/** How many subroutines at the start of the list the ice gained for this encounter (before its printed ones). */
+/** The subroutines the ice gains from its own constant ability now (IceScript.ownGains), before and after its printed ones. */
+function ownGains(state: GameState, ice: CardInstance): { before: Subroutine[]; after: Subroutine[] } {
+  const gain = activeIceScript(state, ice)?.ownGains?.(state, ice);
+  const subs = gain && gain.count > 0 ? Array<Subroutine>(gain.count).fill(gain.subroutine) : [];
+  return gain?.before ? { before: subs, after: [] } : { before: [], after: subs };
+}
+
+/** How many subroutines at the start of the list come before its printed ones: gained for this encounter, then its own gains placed before them. */
 export function grantedBefore(state: GameState, ice: CardInstance): number {
   const encounter = state.activeRun?.encounter;
-  return encounter?.iceId === ice.instanceId ? encounter.grantedSubs?.length ?? 0 : 0;
+  const forEncounter = encounter?.iceId === ice.instanceId ? encounter.grantedSubs?.length ?? 0 : 0;
+  return forEncounter + ownGains(state, ice).before.length;
 }
 
 /**
