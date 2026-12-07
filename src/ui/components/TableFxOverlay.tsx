@@ -1401,11 +1401,6 @@ export const TabletopFxStage: React.FC<{
     });
   };
 
-  const handleInspectPlay = (flight: CardFlightEvent) => {
-    if (!flight.cardCode) return;
-    inspectByCode(`flight-${flight.id}`, flight.cardCode);
-  };
-
   return (
     <div
       data-testid="tabletop-fx-stage"
@@ -1941,7 +1936,7 @@ export const TabletopFxStage: React.FC<{
               key={flight.id}
               type="button"
               data-testid="card-flight-play"
-              onClick={() => handleInspectPlay(flight)}
+              onClick={() => flight.cardCode && inspectByCode(`flight-${flight.id}`, flight.cardCode)}
               title={`Inspect ${def.title}`}
               style={style}
               className={`${animClass} pointer-events-auto cursor-pointer absolute top-0 left-0 overflow-hidden border-2 shadow-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${

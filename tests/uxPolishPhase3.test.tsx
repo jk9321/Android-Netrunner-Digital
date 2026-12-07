@@ -20,11 +20,9 @@ import {
   useDeckShuffle,
   useIceBroken,
   useLastActed,
-  useMulliganFx,
   useRemoteCollapses,
   useRunConduitState,
   useRunEnded,
-  useRunInitiated,
   useRunRedirect,
   useSideMulliganFx,
   useStatCallout,
@@ -320,6 +318,17 @@ describe('UX Polish Phase 3 — detectOpponentPlayedCard (local AI + online with
     const eotNext = cloneState(eotPrev);
     eotNext.runner.heap.push(createCardInstance(eotNext, SURE_GAMBLE));
     expect(detectOpponentPlayedCard(eotPrev, eotNext, 'runner')).toBeNull();
+
+    // Signal-backed play triggers reliably even when damage happens on the same move
+    const sigNext = cloneState(prevRun);
+    emitSignal(sigNext, { type: 'play', side: 'runner', cardId: 'inst-sg', cardCode: SURE_GAMBLE, fromHand: true });
+    emitSignal(sigNext, { type: 'damage', damageType: 'core', amount: 1, byCorp: false });
+    expect(detectOpponentPlayedCard(prevRun, sigNext, 'runner')).toMatchObject({
+      side: 'runner',
+      cardCode: SURE_GAMBLE,
+      title: 'Sure Gamble',
+      instanceId: 'inst-sg',
+    });
   });
 });
 
@@ -462,10 +471,11 @@ describe('UX Polish Phase 3B — Circuit Conduit Jack-In, Run End, Break Slash, 
     s0.activePlayer = 'runner';
     installIceForTest(s0, PALISADE, 'hq');
 
-    // Run initiation -> runInitiated fires
+    // Run initiation -> runInitiated fires and arms runConduit
     const sRun = runIntoFirstIce(s0, 'hq');
-    emitTableFx(s0, sRun, 'runner');
-    expect(renderHookValue(() => useRunInitiated())).toMatchObject({ serverId: 'hq' });
+    const runFx = emitTableFx(s0, sRun, 'runner');
+    expect(runFx.runInitiated).toEqual({ serverId: 'hq' });
+    expect(renderHookValue(() => useRunConduitState())).toMatchObject({ activeServer: 'hq', entryServer: 'hq' });
 
     // ETR ends run from encounter_ice -> runEnded kind = 'etr'
     const sEtr = executeAction(sRun, { type: 'CONTINUE_RUN', player: 'runner' });
@@ -1123,7 +1133,6 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     expect(mulFx.mulligan?.newHandCardIds).toHaveLength(5);
     expect(mulFx.mulligan?.oldHandCardCodes).toHaveLength(5);
     expect(mulFx.mulligan?.newHandCardCodes).toHaveLength(5);
-    expect(renderHookValue(() => useMulliganFx())).toMatchObject({ side: 'runner' });
     expect(renderHookValue(() => useSideMulliganFx('runner'))).toMatchObject({ side: 'runner' });
 
     // Opponent hidden-hand mulligan (e.g. Corp AI mulligans when playing Runner) fires from the signal alone; Keep does not
