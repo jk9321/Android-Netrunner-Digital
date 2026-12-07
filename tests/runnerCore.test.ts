@@ -361,7 +361,7 @@ describe('the context each caller hands the order (table (a))', () => {
     } finally {
       tuning.plan = was;
     }
-  });
+  }, 30_000); // plays oracle playouts: about 4.8 s locally, past 5 s on loaded CI runners
 });
 
 /**
