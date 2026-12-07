@@ -11,6 +11,7 @@ export type { GameSetup } from './engine/gameState';
 export { executeAction, isLegalAction, paymentQuote, addLog } from './engine/gameEngine';
 export type { PaymentQuote, PaymentSource } from './engine/cardEffects';
 export { getLegalActions } from './engine/legalActions';
+export { newSignals } from './engine/signals';
 export { activePrompt } from './engine/prompts';
 export { actingSide, currentStep, priorityHolder, wantsStop, isRunStep, isActionStep } from './engine/priority';
 export { uncommittedChoice } from './engine/uncommitted';

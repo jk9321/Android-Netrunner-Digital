@@ -1,3 +1,4 @@
+import { emitSignal } from './signals';
 import { CardInstance } from '../types/card';
 import { GameState, RdCorpKnownCard, RdKnownCard, RdNotes } from '../types/state';
 import { shuffleInPlace } from '../rng';
@@ -39,6 +40,7 @@ export const rdShuffleProbe = { shuffles: 0, corpSeenSince: new Set<string>(), t
  */
 export function shuffleRD(state: GameState): void {
   shuffleInPlace(state.rng, state.corp.rd);
+  emitSignal(state, { type: 'shuffle', side: 'corp' });
   const seenBefore = notes(state).seen ?? [];
   notes(state).shuffled = true;
   notes(state).seen = [];

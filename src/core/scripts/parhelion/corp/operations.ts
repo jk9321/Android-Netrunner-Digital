@@ -10,11 +10,12 @@ import { CardScript, EffectContext } from '../../types';
 import { advanceableInstalled, gainCredits } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
 import { archivesCards, ids, takeFromCorpZone, yesNo } from '../../liberation/corp/helpers';
+import { pushRemovedFromGame } from '../../../engine/signals';
 
 /** "Remove this operation from the game": it was put in Archives as it was played (engine/actions/play.ts). */
 function removeOperationFromGame(state: GameState, card: CardInstance): void {
   if (!removeCard(state.corp.archives.faceUp, card)) return;
-  state.removedFromGame.push(card);
+  pushRemovedFromGame(state, 'discard', card);
   addLog(state, 'corp', `${cardDef(card).title} was removed from the game.`);
 }
 

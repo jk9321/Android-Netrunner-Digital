@@ -1,7 +1,7 @@
+import { shuffleRunnerStack } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
-import { shuffleInPlace } from '../../../rng';
 import { addLog } from '../../../engine/log';
 import { checkAgendaVictory, findInstalledCorpCard, removeCard } from '../../../engine/helpers';
 import { corpSeesRd, noteRdPrivate } from '../../../engine/rdKnowledge';
@@ -214,7 +214,7 @@ const scapegoatFlow = prompts({
     const card = installedRunnerCards(state).find(c => c.instanceId === a.ids[0]);
     if (!card) return;
     uninstallRunnerCard(state, card, 'stack');
-    shuffleInPlace(state.rng, state.runner.stack);
+    shuffleRunnerStack(state);
     addLog(state, 'corp', `The Runner shuffled ${title(card)} into the stack (Scapegoat).`);
   }),
 });

@@ -1,7 +1,6 @@
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
-import { shuffleInPlace } from '../../../rng';
 import { addLog } from '../../../engine/log';
 import { fromSetAside, removeCard, setAside as setAsideCard } from '../../../engine/helpers';
 import { breachOutsideRun, startRun } from '../../../engine/actions/run';
@@ -25,6 +24,7 @@ import { installableRunnerCards, installRunnerHostChoice } from '../../effects';
 import { returnInstalledToHQ } from '../corp/helpers';
 import { bypassIfStill, centralServers, ids, isInstalled, isSelf, place, runSource, spendLoad, title, type, yesNo } from './helpers';
 import { firstThisTurn } from '../../../engine/triggers';
+import { replaceBreach, shuffleRunnerStack } from '../../../engine/signals';
 
 /** Successful runs on HQ, R&D and Archives this turn (The Wizard's Chest, Jeitinho). */
 const ranAllCentrals = (state: GameState) => centralServers.every(id => state.runsThisTurn.some(r => r.server === id && r.successful));
@@ -117,7 +117,7 @@ const airbladeFlow = prompts({
       addLog(state, 'runner', `Runner prevented ${n} net damage (AirbladeX).`);
       spendLoad(state, card, n);
     }
-    dealDamage(state, d.damageType, d.amount - n, d.byCorp, { preventionAsked: true, then: d.then || undefined });
+    dealDamage(state, d.damageType, d.amount - n, d.byCorp, { preventionAsked: true, then: d.then || undefined, source: d.sourceId && d.sourceCode ? { instanceId: d.sourceId, cardCode: d.sourceCode } : null });
   }),
   prevent: choice<{ iceId: string }>(({ state, card }, a, d) => {
     const encounter = state.activeRun?.encounter;
@@ -195,7 +195,7 @@ function chestShuffleRest(state: GameState, held: string): void {
     const card = state.setAside?.find(c => c.instanceId === id);
     if (card && fromSetAside(state, card)) state.runner.stack.push(card);
   }
-  shuffleInPlace(state.rng, state.runner.stack);
+  shuffleRunnerStack(state);
 }
 
 const chestFlow = prompts({
@@ -336,7 +336,7 @@ const cataloguerFlow = prompts({
   instead: choice((ctx, a) => {
     const { state, card } = ctx;
     if (a.optionId !== 'yes' || !state.activeRun) return;
-    state.activeRun.breachInstead = 'none';
+    replaceBreach(state, 'none');
     const top = ids(state.corp.rd.slice(0, 4));
     spendLoad(state, card);
     addLog(state, 'runner', 'Runner looked at the top 4 cards of R&D (Cataloguer).');

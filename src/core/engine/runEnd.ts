@@ -1,3 +1,4 @@
+import { emitSignal } from './signals';
 import { GameState } from '../types/state';
 import { cardDef } from '../cards';
 import { getCardScript } from '../scripts';
@@ -9,6 +10,7 @@ import { activeIceScript } from './lostAbilities';
 import { pushPrompt } from './prompts';
 import { closeRunWindows } from './priority';
 import { clearRunFlag, EncounterFlag, encounterFlag, RunFlag, runFlagOf } from './flags';
+import { withSource } from './signals';
 
 /** The step of the engine's Shred question to the Corp (asked as the run would end); Shred's script answers it. */
 export const SHRED_STEP = 'shred';
@@ -31,10 +33,10 @@ export function endRun(state: GameState): void {
   if (run.accessOnly) return; // Detente: accessing outside a run
   // The encounter in progress ends with the run (Knowledge Seeker)
   const encountered = run.encounter && state.corp.servers[run.server]?.ice.find(c => c.instanceId === run.encounter!.iceId);
-  if (encountered?.isRezzed) activeIceScript(state, encountered)?.onEncounterEnds?.({ state, card: encountered, side: 'corp' }); // Hush (9.1.9a)
+  if (encountered?.isRezzed) withSource(encountered, () => activeIceScript(state, encountered)?.onEncounterEnds?.({ state, card: encountered, side: 'corp' })); // Hush (9.1.9a)
   for (const source of run.runEffects) {
     const card = findCardAnywhere(state, source.instanceId);
-    if (card) getCardScript(source.cardCode)?.onRunEnds?.({ state, card, side: 'runner' }, run);
+    if (card) withSource(card, () => getCardScript(source.cardCode)?.onRunEnds?.({ state, card, side: 'runner' }, run));
   }
   const persistent = run.persistentIds.flatMap(id => findCardAnywhere(state, id) ?? []);
   fireTrigger(
@@ -90,5 +92,6 @@ export function endTheRun(state: GameState): void {
     return;
   }
   addLog(state, 'corp', 'The run was ended.');
+  emitSignal(state, { type: 'run_end', server: run.server, kind: 'etr' });
   endRun(state);
 }
