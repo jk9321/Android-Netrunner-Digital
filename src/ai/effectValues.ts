@@ -270,7 +270,10 @@ export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odd
 }
 
 /** Net or meat damage an agenda does to the Runner when stolen ("When this agenda is scored or stolen, do 2 net damage": Fujii Asset Retrieval). */
-export function stealDamage(code: string): number {
+export function stealDamage(code: string, state?: GameState): number {
+  // An agenda whose damage the pattern below does not read states it in its entry (CardAI stealDamage: Sting!)
+  const own = CARDS[code]?.stealDamage;
+  if (own && state) return own(state);
   const m = (getCardDefinition(code).stripped_text ?? '').match(/when this agenda is (?:scored or )?stolen, do (\d+) (?:net|meat) damage/i);
   return m ? Number(m[1]) : 0;
 }

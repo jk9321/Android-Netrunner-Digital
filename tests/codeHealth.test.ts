@@ -499,14 +499,14 @@ describe('AI code health (audit guards)', () => {
   // prompts, runs, threatModel; a copy of the money in handValues would break one owner per quantity. freeRez.ts's
   // pendingFreeRezzes reads the free-rez tag use from the card entries (cards/, in the cycle), so freeRez.ts is in it too
   // (F119); a code list in freeRez.ts would leave a new set's free-rez card out. A new set's card file joins the cycle as
-  // the other set files do (cards/index.ts imports it; it reads effectValues and valueModel, which read cards/): 19, and 20
-  // with Midnight Sun's.
-  it('keeps corp/ and runner/ out of every import cycle, and the largest cycle in src/ai at or under 20 modules (29 before R8, ai-runner-rd-2c)', () => {
+  // the other set files do (cards/index.ts imports it; it reads effectValues and valueModel, which read cards/): 19, 20
+  // with Midnight Sun's, and 21 with Downfall's.
+  it('keeps corp/ and runner/ out of every import cycle, and the largest cycle in src/ai at or under 21 modules (29 before R8, ai-runner-rd-2c)', () => {
     const found = cycles(importGraph());
     expect(found.filter(c => c.some(f => f.startsWith('corp/'))), 'corp/ reads the valuation layer; the layer reads corp/ only through corpPorts.ts').toEqual([]);
     // runner/ holds the order only (tracker R-28)
     expect(found.filter(c => c.some(f => f.startsWith('runner/'))), 'runner/ reads the agent only through its context (runner/core.ts RunnerContext)').toEqual([]);
-    expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(20);
+    expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(21);
   });
 
   // Tracker R-28 (parked): the cycle that holds the Runner agent is these four and does not grow; ending it needs a
@@ -769,9 +769,10 @@ describe('AI code health (audit guards)', () => {
 
   // prompts.ts's run term reads the hold owner's run stand (its walk key with it, not a third port) and the let-in loss,
   // runLoss, and may not import corp/
-  it('keeps the Corp ports to exactly these four (corpPorts.ts)', async () => {
+  // letIn (Downfall): the trace bid in prompts.ts reads the let-in owner, corp/rez.ts letInValue
+  it('keeps the Corp ports to exactly these five (corpPorts.ts)', async () => {
     const { corpPorts } = await import('../src/ai/corpPorts');
-    expect(Object.keys(corpPorts).sort()).toEqual(['holdingRezIds', 'keep', 'runLoss', 'runStands']);
+    expect(Object.keys(corpPorts).sort()).toEqual(['holdingRezIds', 'keep', 'letIn', 'runLoss', 'runStands']);
     expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpAI.ts']);
   });
 

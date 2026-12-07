@@ -212,6 +212,9 @@ const NEWER_LABELS = new Set([
   'The Runner loses 1 [credit] for each rezzed piece of harmonic ice.',
   'Gain 1 [credit] for each rezzed piece of harmonic ice.', // Midnight Sun: Wave
   'Trash this ice.', // Midnight Sun: Envelopment
+  'Gain 2 [credit]. The Runner gains 1 [credit].', // Downfall: Congratulations!
+  'Reveal the top 3 cards of the stack. Add 1 to the grip and gain its cost. The Runner shuffles the stack. Trash this ice.', // Downfall: Loot Box
+  'Trace[6]. If successful, the Runner cannot steal or trash Corp cards for the remainder of this run.', // Downfall: Trebuchet
   'End the run unless the Runner spends [click].',
   'You may draw 1 or 2 cards.',
   'You may draw 2 cards.',

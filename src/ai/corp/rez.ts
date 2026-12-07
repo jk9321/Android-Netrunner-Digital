@@ -1,6 +1,7 @@
 import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef, findCardAnywhere, getCardScript, getLegalActions, isLegalAction } from '../../core';
 import { accessTrap, iceCreditNeed, isTrap } from '../runs';
 import { rezCost } from '../../core/engine/cardEffects';
+import { RunFlag, runFlagOf } from '../../core/engine/flags';
 import { deckCount, rezzedWorth, runTimed } from '../effectValues';
 import { CARDS, archivesPayoffOf, rezEffectOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
@@ -387,6 +388,9 @@ export function letInValue(state: GameState): number | undefined {
   const at = run ? stakeServer(run) : null;
   const server = at ? state.corp.servers[at] : undefined;
   if (!run || !server) return undefined;
+  // Nothing can be stolen or trashed for the rest of this run (the engine's RunFlag.cannotStealOrTrash: Trebuchet's
+  // trace): the run takes nothing, the board with it over and the turn handed on
+  if (runFlagOf(run, RunFlag.cannotStealOrTrash) > 0) return evaluate(next({ ...state, activeRun: null }), 'corp');
   // Perfect Recall's revealed titles: their copies can't be stolen this run (rules text; the engine's run flag)
   const titles = new Set(run.protectedTitles ?? []);
   const agendas = server.root.filter(c => type(c) === 'agenda' && !titles.has(cardDef(c).title));

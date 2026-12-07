@@ -486,6 +486,8 @@ export function answerPsiGame(
 
 /** Steps of a trace's prompts (rules 10.8.6); the card's own step follows the colon. */
 const TRACE_FLIP = 'trace-flip:';
+/** The step prefix of the Runner's Flip Switch question (read by the AI's trace answer). */
+export const TRACE_FLIP_STEP = TRACE_FLIP;
 const TRACE_CORP = 'trace-corp:';
 const TRACE_RUNNER = 'trace-runner:';
 

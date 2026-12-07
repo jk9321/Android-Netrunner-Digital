@@ -3,6 +3,7 @@ import type { CardProfile } from '../cardProfiles';
 import type { CardValue } from '../cardValues';
 import type { CorpEffect } from '../effectValues';
 import { CardSynergy, setSynergy } from '../synergyTags';
+import { DOWNFALL } from './downfall';
 import { ELEVATION } from './elevation';
 import { LIBERATION } from './liberation';
 import { MIDNIGHT_SUN } from './midnightSun';
@@ -18,7 +19,7 @@ export type { CardAI, CorpEffectContext, CounterType, CounterWorth, RunFacts } f
  * Adding a set: a new file beside these, listed here. The per-file tables
  * (SYNERGY, CARD_VALUES, CARD_PROFILES, COUNTER_WORTH, EFFECT_CODES) are built from it.
  */
-const SETS: Record<string, CardAI>[] = [SYSTEM_GATEWAY, ELEVATION, VANTAGE_POINT, LIBERATION, PARHELION, MIDNIGHT_SUN];
+const SETS: Record<string, CardAI>[] = [SYSTEM_GATEWAY, ELEVATION, VANTAGE_POINT, LIBERATION, PARHELION, MIDNIGHT_SUN, DOWNFALL];
 
 function join(sets: Record<string, CardAI>[]): Record<string, CardAI> {
   const all: Record<string, CardAI> = {};
@@ -77,3 +78,7 @@ export const asAgendaPointsOf = (code: string): number => CARDS[code]?.asAgenda?
 /** Ice with an effect of its own when it is rezzed (CardAI rezEffect; rezModel countedRez). */
 export const rezEffectOf = (code: string): boolean => !!CARDS[code]?.rezEffect;
 export const runnerFormula = (state: GameState, code: string, card?: CardInstance): number | undefined => CARDS[code]?.runner?.(state, code, card);
+/** A Downfall-style agenda that cannot be scored the turn it is installed (CardAI noScoreInstallTurn). */
+export const noScoreInstallTurnOf = (code: string): boolean => !!CARDS[code]?.noScoreInstallTurn;
+/** Hosted credits that pay only programs' costs during runs (CardAI programRunCredits, Trickster Taka). */
+export const programRunCreditsOf = (code: string): boolean => !!CARDS[code]?.programRunCredits;
