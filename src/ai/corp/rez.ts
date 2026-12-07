@@ -2,7 +2,7 @@ import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef
 import { accessTrap, iceCreditNeed, isTrap } from '../runs';
 import { rezCost } from '../../core/engine/cardEffects';
 import { deckCount, rezzedWorth, runTimed } from '../effectValues';
-import { CARDS, archivesPayoffOf, rezEffectOf } from '../cards';
+import { CARDS, archivesPayoffOf, rezEffectOf, stolenPointsOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
 import { modelRezParts, rezEndPorts, rezReading, runBypassed } from '../rezModel';
 import { agendasUnseen, certainWin, reachablePoints, runLoss, stake, stakeServer, stealPrice } from './pools';
@@ -390,7 +390,7 @@ export function letInValue(state: GameState): number | undefined {
   // Perfect Recall's revealed titles: their copies can't be stolen this run (rules text; the engine's run flag)
   const titles = new Set(run.protectedTitles ?? []);
   const agendas = server.root.filter(c => type(c) === 'agenda' && !titles.has(cardDef(c).title));
-  const rootPoints = agendas.reduce((n, a) => n + (cardDef(a).agenda_points ?? 0), 0);
+  const rootPoints = agendas.reduce((n, a) => n + stolenPointsOf(a.cardCode, server.id), 0);
   if (agendas.length > 0 && stealWins(state, rootPoints) && !certainWin(state, server.id, 1)) {
     // F173 (S2): a winning root set the Runner may not be able to steal: its price on the clock (stealPrice), off the
     // board with the agendas gone and the score unchanged
@@ -406,7 +406,7 @@ export function letInValue(state: GameState): number | undefined {
     for (const a of agendas) {
       const i = root.findIndex(c => c.instanceId === a.instanceId);
       stolen.runner.scoreArea.push(...root.splice(i, 1));
-      stolen.runner.score += cardDef(a).agenda_points ?? 0;
+      stolen.runner.score += stolenPointsOf(a.cardCode, server.id);
     }
     stolen.activeRun = null;
     // F173: a certain winning root set ends the game (10.3.1c): evaluate's sentinel

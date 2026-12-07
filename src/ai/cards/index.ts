@@ -1,4 +1,5 @@
 import type { CardInstance, GameState } from '../../core';
+import { getCardDefinition } from '../../core/cards';
 import type { CardProfile } from '../cardProfiles';
 import type { CardValue } from '../cardValues';
 import type { CorpEffect } from '../effectValues';
@@ -8,6 +9,7 @@ import { LIBERATION } from './liberation';
 import { MIDNIGHT_SUN } from './midnightSun';
 import { PARHELION } from './parhelion';
 import { SYSTEM_GATEWAY } from './systemGateway';
+import { UPRISING } from './uprising';
 import type { CardAI, CorpEffectContext, CounterType, CounterWorth } from './types';
 import { VANTAGE_POINT } from './vantagePoint';
 
@@ -18,7 +20,7 @@ export type { CardAI, CorpEffectContext, CounterType, CounterWorth, RunFacts } f
  * Adding a set: a new file beside these, listed here. The per-file tables
  * (SYNERGY, CARD_VALUES, CARD_PROFILES, COUNTER_WORTH, EFFECT_CODES) are built from it.
  */
-const SETS: Record<string, CardAI>[] = [SYSTEM_GATEWAY, ELEVATION, VANTAGE_POINT, LIBERATION, PARHELION, MIDNIGHT_SUN];
+const SETS: Record<string, CardAI>[] = [SYSTEM_GATEWAY, ELEVATION, VANTAGE_POINT, LIBERATION, PARHELION, MIDNIGHT_SUN, UPRISING];
 
 function join(sets: Record<string, CardAI>[]): Record<string, CardAI> {
   const all: Record<string, CardAI> = {};
@@ -74,6 +76,11 @@ export const breachAccessOf = (code: string): CardAI['breachAccess'] => CARDS[co
 export const advancePayloadOf = (code: string): boolean => !!CARDS[code]?.advancePayload;
 /** Points an operation adds as it goes to the Corp's score area as an agenda (CardAI asAgenda), 0 for any other card. */
 export const asAgendaPointsOf = (code: string): number => CARDS[code]?.asAgenda?.points ?? 0;
+/** Points an agenda adds to the Corp's score as it is scored now (CardAI scoredPoints), else its printed points. */
+export const scoredPointsOf = (state: GameState, card: CardInstance): number => CARDS[card.cardCode]?.scoredPoints?.(state, card) ?? getCardDefinition(card.cardCode).agenda_points ?? 0;
+/** Points an agenda adds to the Runner's score as it is stolen from `serverId` (CardAI stolenPoints, never from Archives), else its printed points. */
+export const stolenPointsOf = (code: string, serverId: string): number =>
+  (serverId !== 'archives' ? CARDS[code]?.stolenPoints : undefined) ?? getCardDefinition(code).agenda_points ?? 0;
 /** Ice with an effect of its own when it is rezzed (CardAI rezEffect; rezModel countedRez). */
 export const rezEffectOf = (code: string): boolean => !!CARDS[code]?.rezEffect;
 export const runnerFormula = (state: GameState, code: string, card?: CardInstance): number | undefined => CARDS[code]?.runner?.(state, code, card);

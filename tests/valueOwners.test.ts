@@ -49,16 +49,21 @@ const P3_GAPS: Record<string, number> = {
  * same floor unrezzed on this board: Trieste Model Bioroids with no rezzed bioroid, Moon Pool and Vladisibirsk City Grid at
  * both scores, Mavirus at score 4.
  */
+/*
+ * Uprising (rough new-set values, 2026-12-07): its 9 Corp formula cards take their cost off once, and three sit on the
+ * same floor unrezzed on this board, at both scores: Bass CH1R180G4, La Costa Grid and Cayambe Grid (each worth less than
+ * its rez cost here).
+ */
 const FLOORED: Record<number, Record<string, number>> = {
-  0: { 'Vovô Ozetti': 0.23, 'Wage Workers': 0.61, 'Cybersand Harvester': 0.51, 'Hearts and Minds': 0.09, 'Nanisivik Grid': 1.52, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 2.16, 'Vladisibirsk City Grid': 0.8 },
-  4: { 'Wage Workers': 0.79, 'Cybersand Harvester': 0.69, 'Hearts and Minds': 0.21, 'Magistrate Revontulet': 0.05, 'Nanisivik Grid': 1.52, 'Vera Ivanovna Shuyskaya': 0.89, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 2.17, 'Vladisibirsk City Grid': 0.8, Mavirus: 0.97 },
+  0: { 'Vovô Ozetti': 0.23, 'Wage Workers': 0.61, 'Cybersand Harvester': 0.51, 'Hearts and Minds': 0.09, 'Nanisivik Grid': 1.52, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 2.16, 'Vladisibirsk City Grid': 0.8, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
+  4: { 'Wage Workers': 0.79, 'Cybersand Harvester': 0.69, 'Hearts and Minds': 0.21, 'Magistrate Revontulet': 0.05, 'Nanisivik Grid': 1.52, 'Vera Ivanovna Shuyskaya': 0.89, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 2.17, 'Vladisibirsk City Grid': 0.8, Mavirus: 0.97, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
 };
 
 describe('valuation V-A known answers', () => {
   const corpCodes = EFFECT_CODES.filter(c => getCardDefinition(c).side_code === 'corp');
 
-  it('has the 48 Corp formula cards the audit measured, Parhelion\'s 12 and Midnight Sun\'s 10', () => {
-    expect(corpCodes.length).toBe(48 + 12 + 10);
+  it('has the 48 Corp formula cards the audit measured, Parhelion\'s 12, Midnight Sun\'s 10 and Uprising\'s 9', () => {
+    expect(corpCodes.length).toBe(48 + 12 + 10 + 9);
     const titles = new Set(corpCodes.map(c => getCardDefinition(c).title));
     for (const t of Object.keys(P3_GAPS)) expect(titles, t).toContain(t);
   });

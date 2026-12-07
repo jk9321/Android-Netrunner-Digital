@@ -127,6 +127,11 @@ export interface HoldFacts {
    * be paid (1.16.11, 1.2.2: "cannot" wins), from the pool, the fund or a card's credits alike.
    */
   resolvingNoSpend?: { threatAtLeast: number };
+  /**
+   * Ice: credits the Runner loses for each printed subroutine on it that it breaks (Gold Farmer: "Whenever the Runner
+   * breaks a printed subroutine on this ice, they lose 1 [credit]"): runs.ts breakPlans adds them to each plan's credits.
+   */
+  breakLoses?: number;
   /** Trashed when the Corp purges virus counters (Physarum Entangler). */
   trashedOnPurge?: true;
   /** A program hosted on ice: a hosted counter of this kind breaks 1 subroutine on its host (Botulus). */
@@ -392,6 +397,13 @@ export interface CardAI {
   scoreProgress?: (state: GameState, agenda: CardInstance) => number;
   /** A Corp card that can stop a run at its approach (StopperFacts): its cost and effect, read by corp/rez.ts runStopper. */
   stopper?: StopperFacts;
+  /** An agenda worth other than its printed points as the Corp scores it now (Megaprix Qualifier: 1 more with another copy in
+   * a score area): cards/index.ts scoredPointsOf, read by winNow.ts's score lines. */
+  scoredPoints?: (state: GameState, card: CardInstance) => number;
+  /** An agenda worth this many points to the Runner as it is stolen from anywhere but Archives (Project Vacheron: 0 while
+   * its 4 counters last, rule 10.3.1 counts the score area as it stands): cards/index.ts stolenPointsOf, read where a
+   * steal's points are counted (runs.ts, corp/rez.ts, winNow.ts). */
+  stolenPoints?: number;
 }
 
 /**

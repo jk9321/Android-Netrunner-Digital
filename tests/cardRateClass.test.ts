@@ -50,6 +50,16 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
     ['later', 'Stoneship Chart Room: 2 cards on a later turn'],
     ['now', 'Moon Pool: a card from Archives'],
   ],
+  'cards/uprising.ts': [
+    ['now', 'Gachapon: a card installed from the top 6'],
+    ['later', 'Prognostic Q-Loop: a card seen on a later turn'],
+    ['later', 'The Back power counter: heap cards back on later turns'],
+    ['later', 'Aniccam: a card on a later turn'],
+    ['now', 'Self-modifying Code: a program found now'],
+    ['later', 'Buffer Drive: a card kept for a later turn'],
+    ['later', 'DreamNet: a card on a later run'],
+    ['later', 'Flower Sermon agenda counter: a card sculpted on a later turn'],
+  ],
   'cards/parhelion.ts': [
     ['now', 'Katorga Breakout: a heap card to the grip at the run’s end'],
     ['now', 'Raindrops Cut Stone power counter: a card at the run’s end'],

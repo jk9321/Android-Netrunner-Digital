@@ -1,7 +1,7 @@
 import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript, locateCorpCard } from '../core';
 import { runDestination } from '../core/engine/priority';
 import type { PromptChoice } from '../core/types/prompts';
-import { boostCostOf, breakableTogether, breakBlocker, breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, encounteredIce } from '../core/engine/ice';
+import { boostCostOf, breakableTogether, breakBlocker, breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, isIcebreaker, encounteredIce } from '../core/engine/ice';
 import { activeIceScript, iceHushed } from '../core/engine/lostAbilities';
 import { BIOROID_PAID_LOCKED, encounterFlag, EncounterFlag } from '../core/engine/flags';
 import { availableCredits, counters, currentMark, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
@@ -16,7 +16,7 @@ import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
 import { actingSide } from './synergy';
-import { CARDS, breachAccessOf } from './cards';
+import { CARDS, breachAccessOf, stolenPointsOf } from './cards';
 import { counterWorth, countersWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
 import type { AccessToll, BoardWhen, FirstIceBypass, HoldFacts, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
@@ -159,8 +159,8 @@ const TRASH_ZONE: Partial<Record<Effect<'trashInstalled'>['what'], 'programs' | 
 /** An install's price, and row trashType's with no card of the type (the old chain's NEXT to its "install" pattern, which "installed" met; kept: R-125). */
 const install = (): number => P(K.subInstall);
 // The Corp's own effects the rows price, by their text (the facts' corpSide). kept (R-125): a rez and an advancement counter priced as installs
-const INSTALLS = new Set(['you may install 1 card from hq or archives', 'you may install 1 piece of ice from hq or archives directly inward from this ice, ignoring all costs', 'you may install 1 card from hq', 'you may install 1 piece of ice from archives, ignoring all costs', 'you may rez 1 installed piece of ice, paying 2 credits less', 'you may place 1 advancement counter on an installed card you can advance']);
-const DRAWS = new Set(['draw 1 card', 'you may draw 1 card']);
+const INSTALLS = new Set(['you may install 1 card from hq or archives', 'you may install 1 card from archives or hq, ignoring all costs', 'you may install 1 piece of ice from hq or archives directly inward from this ice, ignoring all costs', 'you may install 1 card from hq', 'you may install 1 piece of ice from archives, ignoring all costs', 'you may rez 1 installed piece of ice, paying 2 credits less', 'you may place 1 advancement counter on an installed card you can advance']);
+const DRAWS = new Set(['draw 1 card', 'you may draw 1 card', 'you may add 1 card from archives to hq']);
 const DRAWS_2 = new Set(['you may draw 1 or 2 cards', 'you may draw 2 cards']);
 const SELECTIONS = new Set(['look at the top card of r&d', 'look at the top 4 cards of r&d and arrange them in any order', 'you may add 1 card from archives to the top or bottom of r&d', 'you may shuffle 1 card from hq or archives into r&d']);
 
@@ -262,9 +262,26 @@ const SUB_ROWS: Record<string, SubRow> = {
     blocks: (state, sel) => lethal(state, nOf(sel.facts, 'damage') as number),
   },
   gainPerTag: { for: ['Gain 1 [credit] for each tag the Runner has.'], fits: f => plain(f, 'corpGainsCredits') && nOf(f, 'corpGainsCredits') === 'perRunnerTag', price: state => P(K.subGainPerTag) * state.runner.tags, blocks: never }, // Capacitor: Corp credits
-  tags: { for: ['Give the Runner 1 tag.', 'Give the Runner 2 tags.', 'Give the Runner 1 tag. Trash this ice.'], fits: f => (plain(f, 'tags') || plain(f, 'tags', 'trashThisIce')) && numeric(nOf(f, 'tags')), price: state => tagCost(state), blocks: never },
+  tags: { for: ['Give the Runner 1 tag.', 'Give the Runner 2 tags.', 'Give the Runner 1 tag. Trash this ice.', 'Give the Runner 1 tag (2 tags with 3 or more hosted advancement counters).'], fits: f => (plain(f, 'tags') || plain(f, 'tags', 'trashThisIce')) && numeric(nOf(f, 'tags')), price: state => tagCost(state), blocks: never },
   tagUnlessPay4: { for: ['Give the Runner 1 tag unless they pay 4 credits.'], fits: f => tagUnless(f, 4), price: state => tagCost(state), blocks: never }, // Funhouse: the tag, the payment not read (kept: tracker R-131)
   trashCard: { for: ['Trash 1 installed Runner card.'], fits: f => plain(f, 'trashInstalled') && first(f, 'trashInstalled').what === 'card', price: state => trashedCardCost(state), blocks: never },
+  // Týr: the trashed card and the Corp's credits (gainN's price a credit)
+  trashCardGain: {
+    for: ['Trash 1 installed Runner card. Gain 3 [credit].'],
+    fits: f => plain(f, 'trashInstalled', 'corpGainsCredits') && first(f, 'trashInstalled').what === 'card' && numeric(nOf(f, 'corpGainsCredits')) && !first(f, 'corpGainsCredits').per,
+    price: (state, sel) => trashedCardCost(state) + P(K.subGainN) * (nOf(sel.facts, 'corpGainsCredits') as number),
+    blocks: never,
+  },
+  // Engram Flush: the grip revealed, and the Corp may trash 1 revealed card of the type it chose as the ice was encountered:
+  // at most a card, priced as 1 card's damage (a reveal never flatlines: never a block)
+  revealGrip: { for: ['Reveal the grip.'], fits: f => plain(f, 'revealGrip'), price: state => (state.runner.grip.length > 0 ? damageWorth(state, 1, ownRun(state)) : 0), blocks: never },
+  // Akhet: a credit and an advancement counter on an installed card (gain1's and install's prices)
+  gainAdvance: {
+    for: ['Gain 1 [credit]. Place 1 advancement counter on an installed card.'],
+    fits: f => plain(f, 'corpGainsCredits', 'corpSide') && nOf(f, 'corpGainsCredits') === 1 && first(f, 'corpSide').text === 'place 1 advancement counter on an installed card',
+    price: () => P(K.subGain1) + install(),
+    blocks: never,
+  },
   // kept: "Gain 1 credit." 0.3 and Flywheel's "Gain 1 [credit]. You may draw 1 card." 0.8 (a credit and maybe a card) differ by wording alone (tracker R-135)
   gain1: { for: ['Gain 1 credit.'], fits: f => plain(f, 'corpGainsCredits') && nOf(f, 'corpGainsCredits') === 1 && !first(f, 'corpGainsCredits').per, price: () => P(K.subGain1), blocks: never },
   gain1Draw: { for: ['Gain 1 [credit]. You may draw 1 card.'], fits: f => plain(f, 'corpGainsCredits', 'corpSide') && nOf(f, 'corpGainsCredits') === 1 && DRAWS.has(first(f, 'corpSide').text), price: () => P(K.subGain1Draw), blocks: never },
@@ -280,14 +297,14 @@ const SUB_ROWS: Record<string, SubRow> = {
   trashSelf: { for: ['Trash this ice.'], fits: f => plain(f, 'trashThisIce'), price: () => 0, blocks: never },
   // Sorocaban Blade, Hammer, Lycian: a rig card lost, when there is one of that type
   trashType: {
-    for: ['Trash 1 installed program.', 'Trash 1 installed program', 'Trash 1 installed resource.', 'Trash 1 installed piece of hardware.', 'Trash 1 installed resource or piece of hardware.', 'Trash 1 installed program that is not a decoder, fracter, or killer.', 'If this ice is a sentry, trash 1 installed program.'],
+    for: ['Trash 1 installed program.', 'Trash 1 installed program', 'Trash 1 installed program (and 1 installed resource with 3 or more hosted advancement counters).', 'Trash 1 installed resource.', 'Trash 1 installed piece of hardware.', 'Trash 1 installed resource or piece of hardware.', 'Trash 1 installed program that is not a decoder, fracter, or killer.', 'If this ice is a sentry, trash 1 installed program.'],
     fits: f => iceWhen(f) && f.does.length === 1 && f.does[0].kind === 'trashInstalled' && !!TRASH_ZONE[f.does[0].what],
     price: (state, sel) => (state.runner.rig[TRASH_ZONE[first(sel.facts, 'trashInstalled').what]!].length > 0 ? trashedCardCost(state) : install()),
     blocks: never,
   },
   draw2: { for: ['You may draw 1 or 2 cards.', 'You may draw 2 cards.'], fits: f => corpSide(f, DRAWS_2), price: () => 0.8, blocks: never }, // Vampyronassa, Unsmiling Tsarevna: two of draw's cards, rough (new-set rule)
-  draw: { for: ['Draw 1 card. You may add 1 card from HQ to the top of R&D.', 'You may draw 1 card.', 'You may draw 1 card. You may install 1 piece of ice from HQ protecting another server, ignoring all costs.'], fits: f => corpSide(f, DRAWS), price: () => P(K.subDraw), blocks: never }, // Empiricist: helps the Corp a little
-  install: { for: ['You may install 1 card from HQ or Archives.', 'You may install 1 piece of ice from HQ or Archives directly inward from this ice, ignoring all costs.', 'You may install 1 card from HQ.', 'You may install 1 piece of ice from Archives, ignoring all costs.', 'You may rez 1 installed piece of ice, paying 2 credits less.', 'You may place 1 advancement counter on an installed card you can advance.'], fits: f => corpSide(f, INSTALLS), price: () => install(), blocks: never },
+  draw: { for: ['Draw 1 card. You may add 1 card from HQ to the top of R&D.', 'You may draw 1 card.', 'You may add 1 card from Archives to HQ.', 'You may draw 1 card. You may install 1 piece of ice from HQ protecting another server, ignoring all costs.'], fits: f => corpSide(f, DRAWS), price: () => P(K.subDraw), blocks: never }, // Empiricist: helps the Corp a little
+  install: { for: ['You may install 1 card from HQ or Archives.', 'You may install 1 card from Archives or HQ, ignoring all costs.', 'You may install 1 piece of ice from HQ or Archives directly inward from this ice, ignoring all costs.', 'You may install 1 card from HQ.', 'You may install 1 piece of ice from Archives, ignoring all costs.', 'You may rez 1 installed piece of ice, paying 2 credits less.', 'You may place 1 advancement counter on an installed card you can advance.'], fits: f => corpSide(f, INSTALLS), price: () => install(), blocks: never },
 };
 /** Rezzed Corp ice with this printed subtype on the board (a keyword, as hold.ts reads an anyIce grant's: not iceSubtypes' three). */
 const rezzedOfSubtype = (state: GameState, subtype: string) =>
@@ -393,6 +410,8 @@ export type SubEffect =
   | { kind: 'corpSide'; text: string }
   /** Anvil: the Runner trashes 1 of its installed cards, its own choice (the walk does not carry it: priced as a label). */
   | { kind: 'runnerTrashesInstalled' }
+  /** Engram Flush: the grip revealed; the Corp may trash 1 revealed card of the type it chose. */
+  | { kind: 'revealGrip' }
   | { kind: 'unknown'; text: string };
 
 export interface SubFacts {
@@ -438,6 +457,10 @@ function clauseEffects(c: string): SubEffect[] {
     return [{ kind: 'damage', type: 'net', n: 'runnerTags' }, { kind: 'tags', n: 'runnerTags' }];
   }
   if ((m = c.match(/^give the runner (\d+) tags?$/))) return [{ kind: 'tags', n: Number(m[1]) }];
+  // Colossus: its printed count; the count with 3 or more hosted advancement counters is not read (the label is per card)
+  if ((m = c.match(/^give the runner (\d+) tags? \(\d+ tags with 3 or more hosted advancement counters\)$/))) return [{ kind: 'tags', n: Number(m[1]) }];
+  if ((m = c.match(/^trash 1 installed (\w+) \(and 1 installed \w+ with 3 or more hosted advancement counters\)$/)) && TRASH_WHAT[m[1]]) return [{ kind: 'trashInstalled', what: TRASH_WHAT[m[1]] }];
+  if (c === 'reveal the grip') return [{ kind: 'revealGrip' }];
   if ((m = c.match(/^the runner loses (\d+) (?:credits?|\[credit\])$/))) return [{ kind: 'runnerLosesCredits', n: Number(m[1]) }];
   if ((m = c.match(/^the runner loses (\d+) \[credit\] for each rezzed piece of harmonic ice$/))) return [{ kind: 'runnerLosesCredits', n: Number(m[1]), per: 'rezzedHarmonic' }];
   if (c === 'the runner trashes 1 of their installed cards') return [{ kind: 'runnerTrashesInstalled' }];
@@ -718,10 +741,12 @@ export function breakRoom(state: GameState, ice: CardInstance, breaker: CardInst
   // answer, read without listing the subroutines: this is on breakPlans' hot path). Hush only takes abilities away, so
   // the printed script answers first; breakBlocker is asked only where it can stop the card (a printed fracters-only
   // ice, a breaker's run flag, which needs a run, or a Corp card's lock on a bioroid, which holds outside a run too:
-  // Trieste Model Bioroids' chosen ice)
+  // Trieste Model Bioroids' chosen ice, or a lockdown's that only icebreakers break, which holds until the Corp's next
+  // turn begins: NEXT Activation Command, rules 3.5.1c)
   const printed = iceScript(ice);
   if (!printed?.breakRestriction || !activeIceScript(state, ice)?.breakRestriction) {
-    return (printed?.fracterOnly || (breaker && (state.activeRun || isBioroid(ice)))) && breakBlocker(state, ice, breaker) ? 0 : Infinity;
+    const asked = printed?.fracterOnly || (breaker && (state.activeRun || isBioroid(ice))) || (state.corp.lockdown && !(breaker && isIcebreaker(breaker)));
+    return asked && breakBlocker(state, ice, breaker) ? 0 : Infinity;
   }
   const room = breakableTogether(state, ice, breaker).length;
   const enc = state.activeRun?.encounter?.iceId === ice.instanceId ? state.activeRun.encounter : null;
@@ -780,7 +805,10 @@ export function breakPlans(state: GameState, ice: CardInstance, subCount: number
     }
     for (const v of all) if (v.k === 0 || !all.some(u => u !== v && dominates(u, v))) plans.push({ plan: v.plan, spends: v.spends });
   }
-  return plans;
+  // Gold Farmer: the credits lost for each printed subroutine broken (the plans break printed ones: plannedSubroutines'
+  // gains come after them and are left to the ice's own facts)
+  const loses = iceFacts(state, ice)?.breakLoses;
+  return loses ? plans.map(p => ({ plan: { ...p.plan, credits: p.plan.credits + loses * Math.min(subCount, iceScript(ice)?.subroutines.length ?? subCount) }, spends: p.spends })) : plans;
 }
 
 /** A plan's spends besides the lowering, compared one by one (every one, Pressure Spike's once-per-run too). */
@@ -823,7 +851,8 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
     plans.push({ plan, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: 1 } } });
     return plans;
   }
-  if (!script || (script.breaks !== 'any' && !types.includes(script.breaks))) return plans;
+  // Penrose: a second subtype it interfaces with now (alsoBreaks: barriers the turn it was installed)
+  if (!script || (script.breaks !== 'any' && !types.includes(script.breaks) && !types.includes(script.alsoBreaks?.(state, breaker) ?? ''))) return plans;
   // R-261a: Matryoshka: X credits and a faceup hosted copy turned facedown break X subroutines, any X of them (the copy
   // a spend the walk carries in the card's power slot, priced 0: it turns faceup next turn); its +1 strength for 1 credit
   const byCopy = facts?.breakByHostedCopy;
@@ -899,10 +928,25 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
   const amount = script.boostAmount(state, breaker);
   if (strength < iceStr && amount <= 0) return plans;
   const boostsNeeded = Math.max(0, Math.ceil((iceStr - strength) / Math.max(amount, 1)));
-  const credits = boostCredits(state, breaker, boostsNeeded) + Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
+  const boost = boostCredits(state, breaker, boostsNeeded);
+  // Afterimage, Penrose: strength bought only with stealth credits (boostStealthOnly), a spend the walk shares
+  if (script.boostStealthOnly && boost > runStealthCredits(state)) return plans;
+  const credits = boost + breakCredits(state, script, breaker, subCount);
   const value = facts?.trashedWhenRunEnds ? 2 : 0; // Mayfly is trashed after the run (2: a price; a named split until R-257 prices the known card, R-253 item 4)
-  plans.push({ plan: { breaker, credits, value, boostsNeeded }, spends: facts?.trashedWhenRunEnds ? { trashesBreaker: true } : {} });
+  const spends: PlanSpends = { ...(facts?.trashedWhenRunEnds && { trashesBreaker: true as const }), ...(script.boostStealthOnly && boost > 0 && { stealthCredits: boost }) };
+  plans.push({ plan: { breaker, credits, value, boostsNeeded }, spends });
   return plans;
+}
+
+/**
+ * Credits a breaker's break abilities take for `subCount` subroutines: its printed ability's uses, or its cheaper second
+ * ability where the script offers one now (altBreak: Euler's 0 the turn it is installed, Odore's 0 with 3 virtual
+ * resources), whichever costs less.
+ */
+function breakCredits(state: GameState, script: NonNullable<ReturnType<typeof breakerScript>>, breaker: CardInstance, subCount: number): number {
+  const printed = Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
+  const alt = script.altBreak?.(state, breaker);
+  return alt && alt.max > 0 ? Math.min(printed, Math.ceil(subCount / alt.max) * alt.cost) : printed;
 }
 
 /**
@@ -1108,7 +1152,7 @@ function plainCreditNeed(state: GameState, ice: CardInstance, broken: boolean[] 
   const blocking = Math.max(0, subs.filter((s, i) => !broken[i] && subroutineBlocks(state, s.label, ice)).length - botulusBreaks(state, ice));
   if (blocking === 0) return 0;
   const plan = bestBreakPlan(state, ice, blocking);
-  const self = iceScript(ice)?.runnerBreakCost === undefined ? undefined : activeIceScript(state, ice)?.runnerBreakCost;
+  const self = selfBreakCredits(state, ice);
   if (self !== undefined) return Math.min(plan?.credits ?? BLOCK, blocking * self);
   if (clickBreaks(state, ice) && state.runner.clicks >= bioroidBreakClicks(ice, blocking)) return 0;
   return plan ? plan.credits : BLOCK;
@@ -1217,7 +1261,12 @@ export const iceFacts = (state: GameState, ice: CardInstance): HoldFacts | undef
  * R-261a (the Hush gate): a bioroid's "[Lose click]: Break 1 subroutine" is its ability too, gone while it is hushed, and
  * not usable for the rest of a turn Hákarl 1.0 locked bioroid paid abilities (the engine's BIOROID_PAID_LOCKED turn flag).
  */
-export const clickBreaks = (state: GameState, ice: CardInstance): boolean => isBioroid(ice) && !iceHushed(state, ice) && !state.turnFlags[BIOROID_PAID_LOCKED];
+export const clickBreaks = (state: GameState, ice: CardInstance): boolean => isBioroid(ice) && !iceHushed(state, ice) && !state.turnFlags[BIOROID_PAID_LOCKED] && !ownBreakBlocked(state, ice);
+/** Why the ice's own break ability (the bioroid click break, runnerBreakCost) can't be used now (F2P: only while untagged), as the engine asks it. */
+const ownBreakBlocked = (state: GameState, ice: CardInstance): boolean => !!activeIceScript(state, ice)?.ownBreakBlocked?.(state, ice);
+/** Credits the Runner pays a subroutine through the ice's own break ability (F2P), or undefined: none, or blocked now. */
+export const selfBreakCredits = (state: GameState, ice: CardInstance): number | undefined =>
+  iceScript(ice)?.runnerBreakCost === undefined || ownBreakBlocked(state, ice) ? undefined : activeIceScript(state, ice)?.runnerBreakCost;
 
 /**
  * The approach tolls of this server's rezzed root cards (rules 6.9.4g), from the one collector (walk/tolls.ts
@@ -1282,7 +1331,7 @@ export function bioroidBreakClicks(ice: CardInstance, subCount: number): number 
  * next turn is priced, so its clicks are not counted.
  */
 function selfBreakPrice(state: GameState, ice: CardInstance, subCount: number): IcePrice {
-  const credits = iceScript(ice)?.runnerBreakCost === undefined ? undefined : activeIceScript(state, ice)?.runnerBreakCost;
+  const credits = selfBreakCredits(state, ice);
   if (credits !== undefined) return { credits: subCount * credits, value: 0 };
   if (!clickBreaks(state, ice)) return BLOCKED;
   const clicks = bioroidBreakClicks(ice, subCount);
@@ -1414,14 +1463,15 @@ const fittingTraps = (state: GameState, advancements: number): string[] =>
  * worth what they add to the Runner's score on the point clock, plus a share
  * of what they would have added to the Corp's (an agenda stolen is one the
  * Corp doesn't score). The share is larger in a remote, where the Corp is
- * about to score it. The shares: the entries denyRemote and denyCentral.
+ * about to score it. The shares: the entries denyRemote and denyCentral. `taken`: the points the steal adds to the
+ * Runner's score now (stolenPointsOf: Project Vacheron's 0), `points` the printed ones the Corp is denied.
  */
 
-function stealWorth(state: GameState, points: number, deny: number): number {
-  if (stealWins(state, points)) return stealWinWorth(state, 'runner');
+function stealWorth(state: GameState, points: number, deny: number, taken = points): number {
+  if (stealWins(state, taken)) return stealWinWorth(state, 'runner');
   const runnerAt = progress(state, 'runner');
   const corpAt = progress(state, 'corp');
-  const runner = pointValue(runnerAt + points) - pointValue(runnerAt);
+  const runner = pointValue(runnerAt + taken) - pointValue(runnerAt);
   const corp = pointValue(corpAt + points) - pointValue(corpAt);
   return runner + deny * corp;
 }
@@ -1445,7 +1495,7 @@ const STEAL_SET_SEARCH = 5;
  */
 export function stealSet(state: GameState, serverId: string, cards: CardInstance[], purse0: BreachPurse | undefined, grip0: number, from = 0, tolled0?: ReadonlySet<string>): StealSet {
   const purse: BreachPurse = purse0 ?? accessPurseOf(state, serverId);
-  const points = (c: CardInstance) => cardDef(c).agenda_points ?? 1;
+  const points = (c: CardInstance) => stolenPointsOf(c.cardCode, serverId);
   // R-246: a step's purse after its additional cost and the `unless` toll it pays (stealHit's spend)
   const pay = (at: BreachPurse, c: CardInstance, hit: StealHit): BreachPurse => {
     const cost = stealCost(state, c);
@@ -1486,7 +1536,7 @@ export function stealSet(state: GameState, serverId: string, cards: CardInstance
     const wins = stealWins(state, taken + p);
     const hit = stealHit(state, serverId, c, grip, at, { tolled });
     const d = wins ? 0 : hit.damage;
-    const worth = wins ? stealWinWorth(state, 'runner') - before : stealWorth(state, p, 0);
+    const worth = wins ? stealWinWorth(state, 'runner') - before : stealWorth(state, cardDef(c).agenda_points ?? 1, 0, p);
     const { net } = accessSteal(state, serverId, c, worth, hit, at, wins);
     const cost = stealCost(state, c);
     if (!winning && !wins && net <= 0 && (cost.clicks || cost.credits)) continue; // declined (1.16.10a)
@@ -1541,7 +1591,7 @@ function rdWorth(state: GameState, accesses: number, odds: number, central: numb
       // that wins pays it at no price and takes no 'when stolen' damage (10.3.1a, c)
       // R-246 (red team F2): an access after others of this breach reads a steal toll on what they may have spent (prior)
       const agenda = { instanceId: e.id ?? '', cardCode: e.code } as CardInstance;
-      if (def.type_code === 'agenda') value += noSteal ? 0 : share * accessSteal(state, 'rd', agenda, stealWorth(state, def.agenda_points ?? 1, P(K.denyCentral)), stealHit(state, 'rd', agenda, grip, purse, { tolled, prior: i - from }), purse, stealWins(state, def.agenda_points ?? 1)).net;
+      if (def.type_code === 'agenda') value += noSteal ? 0 : share * accessSteal(state, 'rd', agenda, stealWorth(state, def.agenda_points ?? 1, P(K.denyCentral), stolenPointsOf(e.code, 'rd')), stealHit(state, 'rd', agenda, grip, purse, { tolled, prior: i - from }), purse, stealWins(state, stolenPointsOf(e.code, 'rd'))).net;
       // R-181: a remembered trap at this place costs its share of what it does here (Byte! seen on top)
       else if (traps) value -= share * traps.known(e.code);
     }
@@ -1863,7 +1913,7 @@ function unseenStealHit(state: GameState, serverId: string, grip: number, purse:
 }
 /** A known agenda (by code) in a central whose steal wins and whose additional cost the breach can pay (1.16.10b). */
 const knownWins = (state: GameState, serverId: string, code: string, purse?: BreachPurse): boolean =>
-  stealWins(state, getCardDefinition(code).agenda_points ?? 1) && stealTax(state, serverId, { instanceId: '', cardCode: code } as CardInstance, purse) !== null;
+  stealWins(state, stolenPointsOf(code, serverId)) && stealTax(state, serverId, { instanceId: '', cardCode: code } as CardInstance, purse) !== null;
 /**
  * The agendas still in the Runner's hidden-card pool (hiddenPool.ts; the decklist less
  * what is public and what the engine's marks hold certain): their mean points (the decklist's mean, agendaOdds' `points`,
@@ -1898,7 +1948,7 @@ function hqAgendaWorth(state: GameState, odds: number, central: number, grip: nu
   // R-205: each sure agenda through the steal's owner, its additional cost on the purse (rules 1.16.10a-b)
   const worth = sure.reduce((n, c) => {
     const agenda = { instanceId: '', cardCode: c } as CardInstance;
-    return n + accessSteal(state, 'hq', agenda, stealWorth(state, getCardDefinition(c).agenda_points ?? 1, P(K.denyCentral)), stealHit(state, 'hq', agenda, grip, purse, at), purse, stealWins(state, getCardDefinition(c).agenda_points ?? 1)).net;
+    return n + accessSteal(state, 'hq', agenda, stealWorth(state, getCardDefinition(c).agenda_points ?? 1, P(K.denyCentral), stolenPointsOf(c, 'hq')), stealHit(state, 'hq', agenda, grip, purse, at), purse, stealWins(state, stolenPointsOf(c, 'hq'))).net;
   }, 0);
   return (worth + (size - known) * odds * central) / size;
 }
@@ -2216,7 +2266,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   let rootTolled = tolled;
   const steal = (card: CardInstance, worth: number): { net: number } => {
     if (noSteal) return { net: 0 };
-    const wins = stealWins(state, cardDef(card).agenda_points ?? 1);
+    const wins = stealWins(state, stolenPointsOf(card.cardCode, serverId));
     const hit = stealHit(state, serverId, card, grip, at, { tolled: rootTolled });
     const taken = accessSteal(at ? board : state, serverId, card, worth, hit, at, wins);
     if (!wins && hit.used?.length) {
@@ -2237,7 +2287,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       // installed faceup by its own text (Sacrifice Zone Expansion, rules 3.2.3a) it costs nothing extra
       const bangun = runFactsOf(state.corp.identity.cardCode)?.faceupAgendaAccess;
       if (bangun && grip < bangun.meatDamage) return 0; // the grip after the ice's damage, as below (rule 10.4.4)
-      const stolen = steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, P(K.denyRemote)));
+      const stolen = steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, P(K.denyRemote), stolenPointsOf(card.cardCode, serverId)));
       // On the purse, BANGUN's tag is priced at the access's clicks and the credits the steal left. BANGUN hits on the access, so whether the steal is taken, declined or can't be paid
       const tag = bangun ? (at ? accessTag(board, at, at.pool) : tagCost(state)) : 0;
       value += stolen.net - (bangun ? damageWorth(state, bangun.meatDamage, false, grip) + bangun.tags * tag : 0);
@@ -2256,7 +2306,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       }
       // An agenda left behind (its additional cost to steal unpaid, Méliès City Luxury Line): back for it when it can pay
       if (cardDef(card).type_code === 'agenda') {
-        value += steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, P(K.denyRemote))).net;
+        value += steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, P(K.denyRemote), stolenPointsOf(card.cardCode, serverId))).net;
         continue;
       }
       if (noSteal) continue;
@@ -2361,8 +2411,9 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
     if (!agenda) return undefined;
     const deny = breached === 'archives' ? 0 : state.corp.servers[breached]?.isRemote ? P(K.denyRemote) : P(K.denyCentral);
     const points = cardDef(agenda).agenda_points ?? 1;
+    const taken = stolenPointsOf(agenda.cardCode, breached);
     const hit = stealHit(state, run.server, agenda, state.runner.grip.length, purse);
-    const steal = accessSteal(state, run.server, agenda, stealWorth(state, points, deny), hit, purse, stealWins(state, points));
+    const steal = accessSteal(state, run.server, agenda, stealWorth(state, points, deny, taken), hit, purse, stealWins(state, taken));
     return { kind: 'effect_choice', optionId: takes(steal.net, steal.after ?? purse, hit.used) ? 'steal' : 'no' };
   }
   if (tollAsk && toll?.unless && prompt.kind === 'effect_choice') {

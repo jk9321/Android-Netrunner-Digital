@@ -14,7 +14,7 @@ const ALLOWED: Record<string, string> = {
   // The card tables joined at load (cards/index.ts join). Under every entry the set files load first; under an order
   // that reached a set file before the index, join's Object.entries(undefined) throws at load: loud, never a silent
   // change in play. Listed rather than restructured (src/ai/cards is the Step 4 owner's to change).
-  'src/ai/cards/index.ts:21': 'card table join', // :19 until Parhelion's import line (2026-12-02), :20 until Midnight Sun's (2026-12-07)
+  'src/ai/cards/index.ts:23': 'card table join', // :19 until Parhelion's import line (2026-12-02), :20 until Midnight Sun's (2026-12-07), :21 until Uprising's and getCardDefinition's
 };
 
 describe('module load order', () => {
