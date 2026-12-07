@@ -48,8 +48,8 @@ function hosted(s: GameState, code: string, host: string, virus: number) {
 const counters = (s: GameState, id: string, virus: number) => (s.runner.rig.programs.find(c => c.instanceId === id)!.tokens = { virus });
 const inCorp = <T>(s: GameState, f: () => T): T => asSide('corp', () => inDecision(s, 'corp', () => f()));
 
-/** The walk's answer for remote1 on the Runner's next turn, the Corp's rezzes limited to `corp` credits. */
-const walk = (s: GameState, corp = s.corp.credits) => inCorp(s, () => serverHold(s, 'remote1', { when: 'runnerTurn', corpCredits: corp }));
+/** The walk's answer for remote1 on the Runner's next turn, the Corp's rezzes limited to `corp` credits (the installed rig alone, as the oracle plays it). */
+const walk = (s: GameState, corp = s.corp.credits) => inCorp(s, () => serverHold(s, 'remote1', { when: 'runnerTurn', rigOnly: true, corpCredits: corp }));
 /** The oracle's answer for the rez set the walk names (none when it does not hold: the cheapest set, nothing rezzed). */
 // The walk is judged against the turn's whole truth: a run that fails may be followed by another (the 10:10Z ruling)
 const oracleOn = (s: GameState, rez: string[], cap?: number) => oracleGetsIn(s, 'remote1', 'runnerTurn', rez, undefined, cap, true).answer;
@@ -472,7 +472,7 @@ describe('hold walk, commit 5: what an ice takes besides breaks', () => {
   it('R2, human game 49 turn 1 (Thunderbolt Armaments, Diviner on R&D, nothing installed): the walk agrees with the oracle', () => {
     const f = JSON.parse(readFileSync(new URL('./fixtures/hold-walk/thunderbolt-49-t1-rd.json', import.meta.url), 'utf8'));
     const s: GameState = f.state;
-    const h = inCorp(s, () => serverHold(s, f.server, { when: 'runnerTurn', corpCredits: Infinity }));
+    const h = inCorp(s, () => serverHold(s, f.server, { when: 'runnerTurn', rigOnly: true, corpCredits: Infinity }));
     expect(h.holds).toBe(false);
     const all = s.corp.servers[f.server].ice.map(c => c.instanceId);
     expect(oracleGetsIn(s, f.server, 'runnerTurn', all, Infinity, undefined, true).answer).toBe('getsIn');
@@ -837,9 +837,9 @@ describe('hold walk: break plans kept with the board they were worked out on (re
     askedFreeze.on = false; // the in-place path is this test's subject: the freeze off (tests/setup.ts), the check is frameChecks' (R-115)
     try {
       const s = board(st => { ice(st, C.PALISADE); st.runner.credits = 5; });
-      expect(serverHold(s, 'remote1', { when: 'runnerTurn' }).holds).toBe(true);
+      expect(serverHold(s, 'remote1', { when: 'runnerTurn', rigOnly: true }).holds).toBe(true);
       installProgramForTest(s, C.CLEAVER);
-      expect(serverHold(s, 'remote1', { when: 'runnerTurn' }).holds).toBe(false);
+      expect(serverHold(s, 'remote1', { when: 'runnerTurn', rigOnly: true }).holds).toBe(false);
     } finally {
       askedFreeze.on = true;
     }
@@ -1169,7 +1169,7 @@ describe('hold walk: the money a rez pays the Runner (Saci, ai-rez-set)', () => 
     const s = saciBoard(false, true);
     const pal = s.corp.servers.remote1.ice[0].instanceId;
     expect(agrees(s).holds).toBe(false);
-    expect(inCorp(s, () => serverHold(s, 'remote1', { when: 'runnerTurn', mustRez: [pal] })).holds).toBe(false);
+    expect(inCorp(s, () => serverHold(s, 'remote1', { when: 'runnerTurn', rigOnly: true, mustRez: [pal] })).holds).toBe(false);
     expect(oracleOn(s, [pal])).toBe('getsIn');
   });
   it('mirror: no Saci, the rez holds', () => {

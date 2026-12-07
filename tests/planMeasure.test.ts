@@ -14,7 +14,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, executeAction } from '../src/core';
-import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame } from './helpers';
+import { giveCard, heapBreakers, installCorpForTest, installIceForTest, installProgramForTest, newGame } from './helpers';
 import { CorpTurn, commitments, continues, blocked, holdCost, labelTurn, scoreInTwo, scoreThisTurn } from '../scripts/plan-measure-lib';
 
 const ABOVE_THE_LAW = '30060'; // agenda 3/2
@@ -83,6 +83,7 @@ describe('M2 score this turn (exact search, rules 1.17.3a-c, 5.2.6f)', () => {
 describe('M2 score in two turns (counting, rules 3.4.3a, 6.9.2b, 8.5.11a)', () => {
   it('ice and agenda from HQ into a new remote, finish next turn: the Runner has no barrier breaker', () => {
     const s = corpMain(8, 3);
+    heapBreakers(s);
     giveCard(s, 'corp', OFFWORLD_OFFICE);
     giveCard(s, 'corp', PALISADE);
     const line = scoreInTwo(s);
@@ -118,6 +119,7 @@ describe('M2 score in two turns (counting, rules 3.4.3a, 6.9.2b, 8.5.11a)', () =
 
   it('an iced remote already standing: install there, nothing to rez', () => {
     const s = corpMain(4, 3);
+    heapBreakers(s);
     installIceForTest(s, PALISADE, 'remote-1', true);
     giveCard(s, 'corp', OFFWORLD_OFFICE);
     const line = scoreInTwo(s);

@@ -75,12 +75,16 @@ describe('the Corp candidate order (Stage C)', () => {
 
   // What this checks is narrower than "reads no hidden card": the order given the same HQ and board, on these fixtures.
   // The list reads whatever state it is given; the deciding Corp's own view is pinned in corpHonestOrder.test.ts
-  it("gives the same order on these fixtures with R&D reversed and the Runner's grip replaced (the same HQ and board)", () => {
+  // The grip is dealt again from the Runner's own grip and stack: the Corp knows the deck list (corp/hold.ts reads it),
+  // so what stays hidden is which of those cards are in the grip, not what the deck holds
+  it("gives the same order on these fixtures with R&D reversed and the Runner's grip dealt again (the same HQ and board)", () => {
     for (const name of FIXTURES) {
       const s = read(name);
       const hidden = structuredClone(s);
       hidden.corp.rd.reverse();
-      hidden.runner.grip = hidden.runner.stack.slice(0, hidden.runner.grip.length);
+      const pool = [...hidden.runner.grip, ...hidden.runner.stack].reverse();
+      hidden.runner.grip = pool.slice(0, hidden.runner.grip.length);
+      hidden.runner.stack = pool.slice(hidden.runner.grip.length);
       expect(candidates(hidden).map(c => key(c.action)), name).toEqual(candidates(s).map(c => key(c.action)));
     }
   });

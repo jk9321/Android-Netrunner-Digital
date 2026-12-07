@@ -23,7 +23,7 @@ import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { place, scoreInTwoPick } from '../src/ai/corp/placement';
 import { scoreInTwo } from '../src/ai/corp/lines';
 import { knownIncome } from '../src/ai/nextTurnMoney';
-import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame } from './helpers';
+import { giveCard, heapBreakers, installCorpForTest, installIceForTest, installProgramForTest, newGame } from './helpers';
 import { inDecision } from './helpers/pricing';
 
 const SEND_A_MESSAGE = '30069'; // agenda 5/3
@@ -99,9 +99,11 @@ describe('plan.scoreInTwo: the Corp scores over two turns when the count holds (
   }, 60000);
 
   it('deal 1681 turn 6 shape: the line keeps its steps, and a third ice (8.5.11a) is the pick as picked', () => {
-    // 4 credits; Send a Message +1 in remote-1 behind Bumi 1.0 and Kessleroid (rezzed); Flyswatter in HQ
+    // 4 credits; Send a Message +1 in remote-1 behind Bumi 1.0 and Kessleroid (rezzed); Flyswatter in HQ. The Runner's
+    // breakers are in its heap: with Cleaver, Marjanah and Mayfly in its deck it more likely than not gets in next turn
     tuning.plan.scoreInTwo = true;
     let s = corpMain(4);
+    heapBreakers(s);
     const agenda = installCorpForTest(s, SEND_A_MESSAGE, 'remote-1');
     s.corp.servers['remote-1'].root[0].advancementCounters = 1;
     installIceForTest(s, BUMI, 'remote-1', true);
