@@ -1,7 +1,7 @@
-import { pushRemovedFromGame, replaceBreach } from '../../../engine/signals';
+import { pushRemovedFromGame, replaceBreach, shuffleRunnerStack } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
-import { nextInt, shuffleInPlace } from '../../../rng';
+import { nextInt } from '../../../rng';
 import { addLog } from '../../../engine/log';
 import { findCardAnywhere, noteTrashedFromHand, removeCard, revealInHand } from '../../../engine/helpers';
 import { runnerSeesRd } from '../../../engine/rdKnowledge';
@@ -308,7 +308,7 @@ const meetingFlow = prompts({
       state.runner.grip.push(card);
       addLog(state, 'runner', `Runner revealed ${title(card)} and added it to their grip (Meeting of Minds).`, card.cardCode);
     }
-    shuffleInPlace(state.rng, state.runner.stack);
+    shuffleRunnerStack(state);
     meetingReveal(ctx, String(data.kind));
   }),
   reveal: cards(({ state }, a) => {
@@ -549,7 +549,7 @@ const ashenEpilogue: CardScript = {
   onPlay: ({ state, card }) => {
     const { runner } = state;
     runner.stack.push(...runner.grip.splice(0), ...runner.heap.splice(0).filter(c => c.instanceId !== card.instanceId));
-    shuffleInPlace(state.rng, runner.stack);
+    shuffleRunnerStack(state);
     const removed = runner.stack.splice(0, 5);
     pushRemovedFromGame(state, 'deck', ...removed);
     addLog(state, 'runner', `Runner shuffled their grip and heap into their stack and removed ${removed.map(title).join(', ')} from the game (Ashen Epilogue).`);

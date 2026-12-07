@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, SignalEntry, createCardInstance, executeAction, newViewIds, viewFor } from '../src/core';
 import { stateFromView } from '../src/core/view/reconstruct';
-import { emitSignal, newSignals, SIGNALS_KEPT } from '../src/core/engine/signals';
+import { emitSignal, newSignals, shuffleRunnerStack, SIGNALS_KEPT } from '../src/core/engine/signals';
 import { removeFromGame } from '../src/core/engine/cardEffects';
 import { dealNetDamage } from '../src/core/engine/damage';
 import { resolveSubroutine } from '../src/core/engine/ice';
@@ -14,6 +14,7 @@ const PALISADE = '30072';
 const NICO = '30037';
 const BURNER = '34085';
 const BEATRIZ = '34028';
+const SURE_GAMBLE = '30030';
 
 const signalsAfter = (prev: GameState, next: GameState) =>
   newSignals(prev, next).map(sg => {
@@ -33,7 +34,7 @@ describe('engine signals', () => {
     const s = newGameAtSetup(3);
     const side = s.pendingPrompts[0].side;
     const took = answer(s, { kind: 'mulligan', mulligan: true });
-    expect(signalsAfter(s, took)).toEqual([{ type: 'mulligan', side }]);
+    expect(signalsAfter(s, took)).toEqual([{ type: 'shuffle', side }, { type: 'mulligan', side }]);
     const kept = answer(took, { kind: 'mulligan', mulligan: false });
     expect(signalsAfter(took, kept)).toEqual([]);
   });
@@ -44,7 +45,10 @@ describe('engine signals', () => {
     const iceCard = s.corp.servers.hq.ice.find(c => c.instanceId === ice)!;
     const before = structuredClone(s);
     resolveSubroutine(s, iceCard, { label: 'Do 1 net damage.', resolve: ({ state }) => void dealNetDamage(state, 1) });
-    expect(signalsAfter(before, s)).toEqual([{ type: 'damage', damageType: 'net', amount: 1, byCorp: true, sourceId: ice, sourceCode: PALISADE }]);
+    expect(signalsAfter(before, s)).toEqual([
+      { type: 'sub_fired', iceId: ice, label: 'Do 1 net damage.' },
+      { type: 'damage', damageType: 'net', amount: 1, byCorp: true, sourceId: ice, sourceCode: PALISADE },
+    ]);
     const mid = structuredClone(s);
     dealNetDamage(s, 1);
     expect(signalsAfter(mid, s)).toEqual([{ type: 'damage', damageType: 'net', amount: 1, byCorp: true }]);
@@ -87,6 +91,23 @@ describe('engine signals', () => {
     expect(signalsAfter(before, s)).toEqual([{ type: 'rfg', side: 'corp', cardId: nico, from: 'installed' }]);
   });
 
+  it('a played card, a jack out and a stack shuffle are signalled', () => {
+    let s = newGame();
+    startRunnerTurn(s);
+    const id = giveCard(s, 'runner', SURE_GAMBLE);
+    const t0 = structuredClone(s);
+    s = play(s, 'runner', id);
+    expect(signalsAfter(t0, s)).toContainEqual({ type: 'play', side: 'runner', cardId: id, cardCode: SURE_GAMBLE, fromHand: true });
+    const t1 = structuredClone(s);
+    shuffleRunnerStack(s);
+    expect(signalsAfter(t1, s)).toEqual([{ type: 'shuffle', side: 'runner' }]);
+    s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'archives' });
+    expect(s.activeRun?.phase).toBe('movement'); // no ice on Archives: the Runner may jack out before approaching
+    const t2 = s;
+    s = executeAction(s, { type: 'JACK_OUT', player: 'runner' });
+    expect(signalsAfter(t2, s)).toEqual([{ type: 'run_end', server: 'archives', kind: 'jack_out' }]);
+  });
+
   it('keeps only the latest signals, seq counting on; newSignals reads past the last seq seen', () => {
     const s = newGame();
     const before = structuredClone(s);
@@ -126,6 +147,11 @@ describe('signals in each side\'s view (multiplayer hidden information)', () => 
     const dmgC = sig(corp.view.signals, 'damage') as Extract<SignalEntry, { type: 'damage' }>;
     expect(dmgC.sourceCode).toBe(NICO);
     expect(corp.ids.real[dmgC.sourceId!]).toBe(hidden);
+
+    // A subroutine on ice the Runner can't see: which ice and which subroutine are left out for the Runner only
+    emitSignal(s, { type: 'sub_fired', iceId: hidden, label: 'secret' });
+    expect(viewFor(s, 'runner', newViewIds(), 'g').view.signals!.at(-1)).toEqual({ type: 'sub_fired', seq: s.signals!.at(-1)!.seq });
+    expect(viewFor(s, 'corp', newViewIds(), 'g').view.signals!.at(-1)).toMatchObject({ type: 'sub_fired', label: 'secret' });
 
     // The removed card is open to both (4.9.6), under each viewer's own id
     for (const v of [runner, corp]) {

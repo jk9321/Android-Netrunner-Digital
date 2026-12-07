@@ -1,4 +1,4 @@
-import { shuffleInPlace } from '../../../rng';
+import { shuffleRunnerStack } from '../../../engine/signals';
 import { addLog } from '../../../engine/log';
 import { removeCard } from '../../../engine/helpers';
 import { trashInstalledRunnerCard } from '../../../engine/damage';
@@ -71,7 +71,7 @@ const asmundFlow = prompts({
     const distinct = picked.filter((c, i) => picked.findIndex(o => title(o) === title(c)) === i);
     for (const c of distinct) removeCard(state.runner.stack, c);
     card.hostedCards = [...(card.hostedCards ?? []), ...distinct];
-    shuffleInPlace(state.rng, state.runner.stack);
+    shuffleRunnerStack(state);
     addLog(state, 'runner', `Runner hosted ${distinct.map(title).join(' and ') || 'nothing'} on Asmund Pudlat and shuffled their stack.`);
   }),
   take: cards(({ state, card }, a) => {
@@ -97,7 +97,7 @@ const asmundPudlat: CardScript = {
       if (!isSelf(ctx, e.card)) return;
       const options = ctx.state.runner.stack.filter(c => hasKeyword(c, 'virus') || hasKeyword(c, 'weapon'));
       if (options.length === 0) {
-        shuffleInPlace(ctx.state.rng, ctx.state.runner.stack);
+        shuffleRunnerStack(ctx.state);
         return void addLog(ctx.state, 'runner', 'Asmund Pudlat: no virus or weapon card in the stack.');
       }
       asmundFlow.cards(ctx, 'search', cardsQuestion('runner', 'Asmund Pudlat: search your stack for up to 2 virus or weapon cards with different names.', ids(options), 0, 2));

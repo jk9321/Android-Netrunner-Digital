@@ -1,7 +1,6 @@
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
-import { shuffleInPlace } from '../../../rng';
 import { addLog } from '../../../engine/log';
 import { drawCards, findInstalledCorpCard, removeCard } from '../../../engine/helpers';
 import { runnerTrashInstalledCorpCard, runBlocked, startRun } from '../../../engine/actions/run';
@@ -12,7 +11,7 @@ import { gainCredits, installRunnerHostChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, ChoiceQuestion, prompts, RunnerHostData } from '../../steps';
 import { ids, keywords } from './helpers';
 import { RunFlag, runFlag } from '../../../engine/flags';
-import { pushRemovedFromGame } from '../../../engine/signals';
+import { pushRemovedFromGame, shuffleRunnerStack } from '../../../engine/signals';
 
 const runSource = (ctx: EffectContext) => ({ cardCode: ctx.card.cardCode, instanceId: ctx.card.instanceId });
 
@@ -207,12 +206,12 @@ const betaBuildFlow = prompts({
     const id = a.ids[0];
     card.hostedCardIds = [id];
     const installed = betaBuildFlow.installRunner(ctx, id, 'host', 99, a.trashFirst);
-    shuffleInPlace(state.rng, state.runner.stack);
+    shuffleRunnerStack(state);
     if (installed || !state.pendingPrompts.length) betaBuildRun(ctx);
   }),
   host: choice<RunnerHostData>((ctx, a, _d, source) => {
     installRunnerHostChoice(ctx.state, source, a.raw);
-    shuffleInPlace(ctx.state.rng, ctx.state.runner.stack);
+    shuffleRunnerStack(ctx.state);
     betaBuildRun(ctx);
   }),
   run: choice((ctx, a) => void startRun(ctx.state, a.optionId, { source: runSource(ctx), eventCode: ctx.card.cardCode })),
@@ -223,7 +222,7 @@ export const betaBuild: CardScript = {
     const { state } = ctx;
     const programs = state.runner.stack.filter(c => cardDef(c).type_code === 'program' && !/\bvirus\b/i.test(keywords(c)));
     if (programs.length === 0) {
-      shuffleInPlace(state.rng, state.runner.stack);
+      shuffleRunnerStack(state);
       addLog(state, 'runner', 'Runner searched their stack but found no non-virus program (Beta Build).');
       betaBuildRun(ctx);
       return;

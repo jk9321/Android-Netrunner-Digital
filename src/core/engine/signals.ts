@@ -1,6 +1,7 @@
 import { CardInstance } from '../types/card';
 import { GameSignal, GameState, RemovedFrom, SignalEntry } from '../types/state';
 import { cardDef } from '../cards';
+import { shuffleInPlace } from '../rng';
 
 /** How many signals a state keeps: enough for every action between two views a client gets; small, as the AI copies states. */
 export const SIGNALS_KEPT = 24;
@@ -61,4 +62,10 @@ export function pushRemovedFromGame(state: GameState, from: RemovedFrom, ...card
  */
 export function replaceBreach(state: GameState, to: 'hq' | 'rd' | 'archives' | 'none'): void {
   if (state.activeRun) state.activeRun.breachInstead = to;
+}
+
+/** Shuffles the stack (signalled). R&D's shuffle is rdKnowledge.ts shuffleRD, which signals too. */
+export function shuffleRunnerStack(state: GameState): void {
+  shuffleInPlace(state.rng, state.runner.stack);
+  emitSignal(state, { type: 'shuffle', side: 'runner' });
 }

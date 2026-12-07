@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { CardInstance, GameState, SideCode } from '../core';
-import { cardDef, encounteredIce, getCardDefinition, iceSubroutines, isHidden, newSignals } from '../core';
+import { cardDef, findCardAnywhere, getCardDefinition, isHidden, newSignals } from '../core';
 import { shouldReduceMotion } from './animations';
 
 /** Anchor slots for board-matched Slim HUD Tags on SideStrip, HandRow, and ScoreBoard. */
@@ -504,39 +504,15 @@ export function detectTableFx(
     }
   }
 
-  // 5. Unbroken Subroutines Fired
+  // 5. Subroutines Fired (the engine's sub_fired signals: only subroutines that resolved, on ice the viewer sees)
   let subroutineToast: Omit<SubroutineToast, 'id'> | null = null;
   const prevEnc = prev.activeRun?.encounter;
-  if (prevEnc && prevEnc.resolvingIndex === null && !prevEnc.onEncounterPending) {
-    const prevIce = encounteredIce(prev);
-    if (prevIce && !isHidden(prevIce)) {
-      const unbroken = iceSubroutines(prev, prevIce)
-        .filter((_, idx) => !prevEnc.broken[idx])
-        .map(s => s.label);
-      if (unbroken.length > 0) {
-        const startedPromptSub =
-          next.activeRun?.encounter?.iceId === prevEnc.iceId &&
-          next.activeRun.encounter.resolvingIndex !== null;
-        const encounterEnded = next.activeRun?.encounter?.iceId !== prevEnc.iceId;
-        const iceUninstalled = Boolean(next.activeRun && next.activeRun.positionEmpty && !prev.activeRun?.positionEmpty);
-        const bypassedOnFirstIce =
-          next.activeRun !== null &&
-          !prev.activeRun?.runFlags?.subroutineResolved &&
-          !next.activeRun.runFlags?.subroutineResolved;
-        const endedCleanly =
-          encounterEnded &&
-          !iceUninstalled &&
-          !next.activeRun?.isJackedOut &&
-          !bypassedOnFirstIce &&
-          (!next.winner || hadDamage);
-
-        if (startedPromptSub || endedCleanly) {
-          subroutineToast = {
-            iceTitle: cardDef(prevIce).title,
-            subs: unbroken,
-          };
-        }
-      }
+  const fired = signals.flatMap(sg => (sg.type === 'sub_fired' && sg.iceId && sg.label ? [{ iceId: sg.iceId, label: sg.label }] : []));
+  if (fired.length > 0) {
+    const iceId = fired[0].iceId;
+    const ice = findCardAnywhere(next, iceId) ?? findCardAnywhere(prev, iceId);
+    if (ice && !isHidden(ice)) {
+      subroutineToast = { iceTitle: cardDef(ice).title, subs: fired.filter(f => f.iceId === iceId).map(f => f.label) };
     }
   }
 
@@ -615,14 +591,10 @@ export function detectTableFx(
     }
   }
 
+  // Jack out or "end the run" (the engine's run_end signal); a successful run's end has no cue
   let runEnded: Omit<RunEndedEvent, 'id'> | null = null;
-  if (prev.activeRun && !next.activeRun && !prev.activeRun.accessOnly && !redirect) {
-    if (prev.activeRun.phase === 'movement') {
-      runEnded = { serverId: prev.activeRun.server, kind: 'jack_out' };
-    } else if (prev.activeRun.phase === 'encounter_ice' || prev.activeRun.encounter !== null) {
-      runEnded = { serverId: prev.activeRun.server, kind: 'etr' };
-    }
-  }
+  const runEnd = signals.find(sg => sg.type === 'run_end');
+  if (runEnd?.type === 'run_end' && !redirect) runEnded = { serverId: runEnd.server, kind: runEnd.kind };
 
   // 8. Encounter Combat Cues: Breaker Boost & Subroutine Break Slash
   const boostedSet = new Set<string>();
@@ -670,86 +642,27 @@ export function detectTableFx(
 
   if (!isSetup) {
     const playedIds = new Set<string>();
-    const setAsideIds = new Set((prev.setAside ?? []).map(c => c.instanceId));
 
-    // 10a. Played Operation / Event (Hand -> Large Center Spotlight -> Archives/Heap or Removed pill)
+    // 10a. Played Operation / Event (Hand -> Large Center Spotlight -> Archives/Heap or Removed pill), from the play signal
     const nextRfgIdSet = new Set(next.removedFromGame.map(c => c.instanceId));
-    const prevArchFaceUpIds = new Set([...prev.corp.archives.faceUp, ...prev.removedFromGame].map(c => c.instanceId));
-    const nextArchFaceUp = [...next.corp.archives.faceUp, ...next.removedFromGame];
-    if (
-      prev.activePlayer === 'corp' &&
-      prev.turnStep?.kind !== 'end_turn' &&
-      prev.activeRun?.phase !== 'access' &&
-      prev.pendingPrompts[0]?.kind !== 'discard'
-    ) {
-      for (let i = nextArchFaceUp.length - 1; i >= 0; i--) {
-        const c = nextArchFaceUp[i];
-        if (prevArchFaceUpIds.has(c.instanceId) || isHidden(c)) continue;
-        if (prev.pendingPrompts.length > 0 && !setAsideIds.has(c.instanceId)) continue;
-        const def = cardDef(c);
-        if (def.type_code === 'operation') {
-          playedIds.add(c.instanceId);
-          playedCorpOperation = true;
-          const isRfg = nextRfgIdSet.has(c.instanceId);
-          cardFlights.push({
-            kind: 'play',
-            side: 'corp',
-            from: 'hand-corp',
-            to: isRfg ? 'zone-corp-removed' : 'pile-archives',
-            ...(isRfg ? { fallbackTo: 'pile-archives' as const, badge: 'Removed' } : {}),
-            cardCode: def.code,
-            title: def.title,
-          });
-          break;
-        }
-      }
-    }
-
-    let runnerRunEventPlayed = false;
-    if (next.activeRun?.eventCode && next.activeRun.eventCode !== prev.activeRun?.eventCode) {
-      const def = getCardDefinition(next.activeRun.eventCode);
-      runnerRunEventPlayed = true;
-      playedRunnerEvent = true;
+    for (const sg of signals) {
+      if (sg.type !== 'play') continue;
+      const def = getCardDefinition(sg.cardCode);
+      const corp = sg.side === 'corp';
+      const isRfg = sg.cardId !== undefined && nextRfgIdSet.has(sg.cardId);
+      if (sg.cardId) playedIds.add(sg.cardId);
+      if (corp) playedCorpOperation = true;
+      else playedRunnerEvent = true;
+      const pile = corp ? 'pile-archives' : 'pile-heap';
       cardFlights.push({
         kind: 'play',
-        side: 'runner',
-        from: 'hand-runner',
-        to: 'pile-heap',
+        side: sg.side,
+        from: sg.fromHand ? (corp ? 'hand-corp' : 'hand-runner') : pile,
+        to: isRfg ? (corp ? 'zone-corp-removed' : 'zone-runner-removed') : pile,
+        ...(isRfg ? { fallbackTo: pile, badge: 'Removed' } : {}),
         cardCode: def.code,
         title: def.title,
       });
-    }
-
-    const prevHeapIds = new Set([...prev.runner.heap, ...prev.removedFromGame].map(c => c.instanceId));
-    const nextHeapAll = [...next.runner.heap, ...next.removedFromGame];
-    if (
-      !runnerRunEventPlayed &&
-      prev.activePlayer === 'runner' &&
-      prev.turnStep?.kind !== 'end_turn' &&
-      !hadDamage &&
-      prev.pendingPrompts[0]?.kind !== 'discard'
-    ) {
-      for (let i = nextHeapAll.length - 1; i >= 0; i--) {
-        const c = nextHeapAll[i];
-        if (prevHeapIds.has(c.instanceId) || isHidden(c)) continue;
-        if (prev.pendingPrompts.length > 0 && !setAsideIds.has(c.instanceId)) continue;
-        const def = cardDef(c);
-        if (def.type_code === 'event') {
-          playedIds.add(c.instanceId);
-          playedRunnerEvent = true;
-          const isRfg = nextRfgIdSet.has(c.instanceId);
-          cardFlights.push({
-            kind: 'play',
-            side: 'runner',
-            from: 'hand-runner',
-            to: isRfg ? 'zone-runner-removed' : 'pile-heap',
-            ...(isRfg ? { fallbackTo: 'pile-heap' as const, badge: 'Removed' } : {}),
-            cardCode: def.code,
-            title: def.title,
-          });
-          break;
-        }
-      }
     }
 
     // 10b. Scored / Stolen Agenda -> Center Spotlight -> Center ScoreBoard Pill
@@ -1322,27 +1235,9 @@ export function detectTableFx(
       });
     }
 
-    // 10l. Viewer-safe Deck Shuffle Riffle (R&D / Stack)
-    const rdShuffledByKnowledge =
-      ((prev.corp.rdKnownToCorp?.length ?? 0) > 0 && (next.corp.rdKnownToCorp?.length ?? 0) === 0) ||
-      Boolean(
-        prev.corp.rdKnownToRunner?.some(m => m.n0 === undefined) &&
-          next.corp.rdKnownToRunner &&
-          next.corp.rdKnownToRunner.length > 0 &&
-          next.corp.rdKnownToRunner.every(m => m.n0 !== undefined),
-      );
-    if (corpRdGain > 0 || rdShuffledByKnowledge) {
-      shuffledDecks.push('corp');
-    }
-
-    const runnerTutorShuffle =
-      prev.pendingPrompts[0]?.kind === 'effect_cards' &&
-      prev.pendingPrompts[0]?.side === 'runner' &&
-      next.runner.stack.length < prev.runner.stack.length &&
-      runnerDrawnCount === 0 &&
-      !hadDamage;
-    if (runnerStackGain > 0 || runnerTutorShuffle) {
-      shuffledDecks.push('runner');
+    // 10l. Deck Shuffle Riffle (R&D / Stack), from the shuffle signal
+    for (const side of ['corp', 'runner'] as const) {
+      if (signals.some(sg => sg.type === 'shuffle' && sg.side === side)) shuffledDecks.push(side);
     }
   }
 

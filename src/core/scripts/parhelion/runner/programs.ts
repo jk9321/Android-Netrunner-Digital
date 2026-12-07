@@ -1,7 +1,7 @@
+import { shuffleRunnerStack } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
-import { shuffleInPlace } from '../../../rng';
 import { addLog } from '../../../engine/log';
 import { findCardAnywhere, noteTrashedFromHand, removeCard } from '../../../engine/helpers';
 import { installedRunnerCards, trashInstalledRunnerCard, uninstallRunnerCard } from '../../../engine/damage';
@@ -252,7 +252,7 @@ const k2cpTurbine: CardScript = {
 // World Tree (Deep Net): The first time each turn you make a successful run, you may trash 1 of
 // your other installed cards to search your stack for 1 card of the same type. (Shuffle your stack
 // after searching it.) Install the card you found, paying 3[credit] less.
-const shuffleStack = (state: GameState) => shuffleInPlace(state.rng, state.runner.stack);
+const shuffleStack = shuffleRunnerStack;
 
 const worldTreeFlow = prompts({
   trash: cards((ctx, a) => {

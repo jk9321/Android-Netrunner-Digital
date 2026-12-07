@@ -524,6 +524,14 @@ export type GameSignal =
   /** The Runner breaches another server instead of the attacked one, or none (rules 6.9.5: Eru, Beatriz, Burner). */
   | { type: 'breach_replace'; from: string; to: 'hq' | 'rd' | 'archives' | 'none' }
   /** A card removed from the game; `side` is its owner. */
-  | { type: 'rfg'; side: SideCode; cardId: string; from: RemovedFrom };
+  | { type: 'rfg'; side: SideCode; cardId: string; from: RemovedFrom }
+  /** R&D or the stack was shuffled. */
+  | { type: 'shuffle'; side: SideCode }
+  /** The run ended by jacking out or by "end the run" (a successful run's end is not signalled). */
+  | { type: 'run_end'; server: string; kind: 'jack_out' | 'etr' }
+  /** A subroutine resolved (`iceId`: the ice it is on; left out with `label` in a view that can't see the ice). */
+  | { type: 'sub_fired'; iceId?: string; label?: string }
+  /** An operation or event was played (revealed: its code is public, 1.12). */
+  | { type: 'play'; side: SideCode; cardId?: string; cardCode: string; fromHand: boolean };
 
 export type SignalEntry = GameSignal & { seq: number };

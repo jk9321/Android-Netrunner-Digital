@@ -1,3 +1,4 @@
+import { emitSignal } from './signals';
 import { GameState } from '../types/state';
 import { cardDef } from '../cards';
 import { getCardScript } from '../scripts';
@@ -91,5 +92,6 @@ export function endTheRun(state: GameState): void {
     return;
   }
   addLog(state, 'corp', 'The run was ended.');
+  emitSignal(state, { type: 'run_end', server: run.server, kind: 'etr' });
   endRun(state);
 }

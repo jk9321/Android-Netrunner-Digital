@@ -284,6 +284,7 @@ export function jackOut(state: GameState, action: JackOutAction): void {
     illegal('You can only jack out after passing a piece of ice, or before approaching a server with no ice');
   }
   addLog(state, 'runner', 'Runner jacked out. Run ended unsuccessfully.');
+  emitSignal(state, { type: 'run_end', server: run.server, kind: 'jack_out' });
   endRun(state);
 }
 

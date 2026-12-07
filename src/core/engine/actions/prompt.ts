@@ -3,7 +3,6 @@ import { EffectSource, PromptChoice } from '../../types/prompts';
 import { GameState } from '../../types/state';
 import { SideCode } from '../../types/card';
 import { cardDef } from '../../cards';
-import { shuffleInPlace } from '../../rng';
 import { shuffleRD } from '../rdKnowledge';
 import { addLog } from '../log';
 import { findCardAnywhere, illegal, locateCorpCard, noteTrashedFromHand, offeredCandidates, removeCard } from '../helpers';
@@ -17,7 +16,7 @@ import { resumeEncounter, resumeOnEncounter } from '../ice';
 import { ABILITY_ORDER_STEP, answerAbilityOrder, fireTrigger, resumeTriggers } from '../triggers';
 import { finishResourceTrash, RESOURCE_TRASH_STEP } from './basic';
 import { answerMemoryLimit, MEMORY_LIMIT_STEP } from '../checkpoint';
-import { emitSignal, withSource } from '../signals';
+import { emitSignal, withSource, shuffleRunnerStack } from '../signals';
 
 export function resolvePrompt(state: GameState, action: ResolvePromptAction): void {
   answerPrompt(state, action);
@@ -193,7 +192,7 @@ function mulligan(state: GameState, side: SideCode): void {
     state.corp.hq = state.corp.rd.splice(0, 5);
   } else {
     state.runner.stack.push(...state.runner.grip.splice(0));
-    shuffleInPlace(state.rng, state.runner.stack);
+    shuffleRunnerStack(state);
     state.runner.grip = state.runner.stack.splice(0, 5);
   }
   addLog(state, side, `${sideName(side)} took a mulligan and drew a new hand of 5.`);

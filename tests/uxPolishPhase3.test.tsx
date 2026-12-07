@@ -483,6 +483,7 @@ describe('UX Polish Phase 3B — Circuit Conduit Jack-In, Run End, Break Slash, 
     sMove.activeRun!.encounter = null;
     const sJacked = cloneState(sMove);
     sJacked.activeRun = null;
+    emitSignal(sJacked, { type: 'run_end', server: 'hq', kind: 'jack_out' });
     emitTableFx(sMove, sJacked, 'runner');
     expect(renderHookValue(() => useRunEnded())).toMatchObject({ serverId: 'hq', kind: 'jack_out' });
 
@@ -528,6 +529,7 @@ describe('UX Polish Phase 3B — Circuit Conduit Jack-In, Run End, Break Slash, 
     const sOp = cloneState(s0);
     const hf = createCardInstance(sOp, HEDGE_FUND);
     sOp.corp.archives.faceUp.push(hf);
+    emitSignal(sOp, { type: 'play', side: 'corp', cardId: hf.instanceId, cardCode: HEDGE_FUND, fromHand: true });
     const opFx = emitTableFx(s0, sOp, 'corp');
     expect(opFx.cardFlights).toContainEqual({
       kind: 'play',
@@ -643,6 +645,7 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
     // 3. ETR marks ending='etr' so both entry wire and backdoor splice sever cleanly
     const sEnd = cloneState(sRedir);
     sEnd.activeRun = null;
+    emitSignal(sEnd, { type: 'run_end', server: 'hq', kind: 'etr' });
     emitTableFx(sRedir, sEnd, 'corp');
     expect(renderHookValue(() => useRunConduitState())).toMatchObject({
       entryServer: 'archives',
@@ -829,6 +832,7 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
     const sRecNext = cloneState(sRecPrev);
     sRecNext.corp.archives.faceUp = [];
     sRecNext.corp.rd.push(archived);
+    emitSignal(sRecNext, { type: 'shuffle', side: 'corp' });
     const recFx = emitTableFx(sRecPrev, sRecNext, null);
     expect(recFx.cardFlights).toContainEqual(
       expect.objectContaining({
@@ -884,6 +888,7 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
     const sOpRfgNext = cloneState(sOpRfgPrev);
     const rfgOp = createCardInstance(sOpRfgNext, HEDGE_FUND);
     sOpRfgNext.removedFromGame.push(rfgOp);
+    emitSignal(sOpRfgNext, { type: 'play', side: 'corp', cardId: rfgOp.instanceId, cardCode: HEDGE_FUND, fromHand: true });
     expect(detectTableFx(sOpRfgPrev, sOpRfgNext, 'corp').cardFlights).toContainEqual(
       expect.objectContaining({
         kind: 'play',
@@ -949,7 +954,9 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     s0.activePlayer = 'corp';
     const sGain = cloneState(s0);
     sGain.corp.credits += 9;
-    sGain.corp.archives.faceUp.push(createCardInstance(sGain, HEDGE_FUND));
+    const hfGain = createCardInstance(sGain, HEDGE_FUND);
+    sGain.corp.archives.faceUp.push(hfGain);
+    emitSignal(sGain, { type: 'play', side: 'corp', cardId: hfGain.instanceId, cardCode: HEDGE_FUND, fromHand: true });
     const gainFx = emitTableFx(s0, sGain, 'corp');
     expect(gainFx.creditStreams).toEqual([
       expect.objectContaining({ side: 'corp', from: 'centerline', to: 'corp-credits', amount: 9 }),
@@ -1204,6 +1211,7 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     const sOpDmg = cloneState(s0);
     const op = createCardInstance(sOpDmg, HEDGE_FUND);
     sOpDmg.corp.archives.faceUp.push(op);
+    emitSignal(sOpDmg, { type: 'play', side: 'corp', cardId: op.instanceId, cardCode: HEDGE_FUND, fromHand: true });
     emitSignal(sOpDmg, { type: 'damage', damageType: 'core', amount: 2, byCorp: true });
     sOpDmg.runner.coreDamage += 2;
     sOpDmg.runner.grip.pop();

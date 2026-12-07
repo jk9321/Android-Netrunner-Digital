@@ -862,6 +862,18 @@ function signalView(sg: SignalEntry, seen: (realId: string) => string | undefine
     case 'rfg':
       // The removed-from-game zone is open (4.9.6), so the card is normally seen; '?' if not
       return { ...sg, cardId: seen(sg.cardId) ?? '?' };
+    case 'sub_fired': {
+      // Only a viewer who sees the ice gets which ice and which subroutine (a resolving ice is rezzed, so normally both)
+      const { iceId, label, ...rest } = sg;
+      const id = iceId === undefined ? undefined : seen(iceId);
+      return id ? { ...rest, iceId: id, ...(label !== undefined && { label }) } : rest;
+    }
+    case 'play': {
+      // A played card is revealed (its code is public); its id only while the viewer sees it
+      const { cardId, ...rest } = sg;
+      const id = cardId === undefined ? undefined : seen(cardId);
+      return id ? { ...rest, cardId: id } : rest;
+    }
     default:
       return { ...sg };
   }

@@ -1,7 +1,6 @@
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
-import { shuffleInPlace } from '../../../rng';
 import { addLog } from '../../../engine/log';
 import { fromSetAside, removeCard, setAside as setAsideCard } from '../../../engine/helpers';
 import { breachOutsideRun, startRun } from '../../../engine/actions/run';
@@ -25,7 +24,7 @@ import { installableRunnerCards, installRunnerHostChoice } from '../../effects';
 import { returnInstalledToHQ } from '../corp/helpers';
 import { bypassIfStill, centralServers, ids, isInstalled, isSelf, place, runSource, spendLoad, title, type, yesNo } from './helpers';
 import { firstThisTurn } from '../../../engine/triggers';
-import { replaceBreach } from '../../../engine/signals';
+import { replaceBreach, shuffleRunnerStack } from '../../../engine/signals';
 
 /** Successful runs on HQ, R&D and Archives this turn (The Wizard's Chest, Jeitinho). */
 const ranAllCentrals = (state: GameState) => centralServers.every(id => state.runsThisTurn.some(r => r.server === id && r.successful));
@@ -196,7 +195,7 @@ function chestShuffleRest(state: GameState, held: string): void {
     const card = state.setAside?.find(c => c.instanceId === id);
     if (card && fromSetAside(state, card)) state.runner.stack.push(card);
   }
-  shuffleInPlace(state.rng, state.runner.stack);
+  shuffleRunnerStack(state);
 }
 
 const chestFlow = prompts({
