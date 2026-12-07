@@ -23,6 +23,10 @@ import {
   type DamageBoltEvent,
   type HostTetherEvent,
   type LimitBeamEvent,
+  MULLIGAN_DEAL_MEASURE_MS,
+  MULLIGAN_DEAL_STAGGER_MS,
+  MULLIGAN_DEAL_START_MS,
+  type MulliganFxEvent,
   type RevealFxEvent,
   type StatCalloutSlot,
   type StatCalloutTone,
@@ -36,8 +40,8 @@ import {
   useHostTethers,
   useIdentityPulse,
   useLimitBeams,
-  useMulliganFx,
   useRunConduitState,
+  useSideMulliganFx,
   useStatCallout,
   useSubroutineToasts,
   useTagBeams,
@@ -153,7 +157,9 @@ export const StatCalloutTag: React.FC<{
         aria-live="polite"
         className={`fx-hud-tag pointer-events-none select-none ${posClass} inline-flex items-center gap-1 rounded-full bg-[#0d1829]/95 border px-2 py-[3px] text-[10.5px] leading-none font-corp font-semibold whitespace-nowrap shadow-lg ${tone.frame} ${className}`}
       >
-        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${tone.dot}`} aria-hidden="true" />
+        {callout.tone !== 'score' && (
+          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${tone.dot}`} aria-hidden="true" />
+        )}
         {content}
       </span>
     );
@@ -302,6 +308,8 @@ interface MeasuredTokenHop {
 interface MeasuredMulliganCard {
   key: string;
   side: SideCode;
+  phase: 'out' | 'in';
+  cardCode: string | null;
   w: number;
   h: number;
   fx: number;
@@ -517,6 +525,170 @@ interface MeasuredLimitBeam {
   y2: number;
 }
 
+function measureMulliganSlots(
+  container: HTMLElement,
+  box: DOMRect,
+  side: SideCode,
+  cardIds: readonly string[],
+  handRect: RelativeRect,
+  cachedServers: Map<string, RelativeRect>,
+  cachedHandSlots: Map<SideCode, RelativeRect[]>,
+  preferCache: boolean,
+): RelativeRect[] {
+  const w = 52;
+  const h = 72;
+  const fallbackSlots = (count: number): RelativeRect[] =>
+    Array.from({ length: count }, (_, i) => ({
+      left: handRect.left + (handRect.width * (i + 0.5)) / count - w * 0.5,
+      top: handRect.top + handRect.height * 0.5 - h * 0.5,
+      width: w,
+      height: h,
+    }));
+
+  if (preferCache) {
+    const cached = cachedHandSlots.get(side);
+    if (cached && cached.length > 0) return cached.slice(0, 5);
+  }
+
+  if (cardIds.length > 0) {
+    const ids = cardIds.slice(0, 5);
+    const measured = ids.map((cardId, i) => {
+      const rect = measureAnchorRect(container, box, `hand-card:${cardId}`, cachedServers);
+      if (rect) return rect;
+      return {
+        left: handRect.left + (handRect.width * (i + 0.5)) / ids.length - w * 0.5,
+        top: handRect.top + handRect.height * 0.5 - h * 0.5,
+        width: w,
+        height: h,
+      };
+    });
+    return measured;
+  }
+
+  const liveEls = Array.from(container.querySelectorAll<HTMLElement>(`[data-testid="hand-${side}"] [data-hand-card]`));
+  const liveSlots: RelativeRect[] = [];
+  for (const el of liveEls.slice(0, 5)) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      liveSlots.push({ left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height });
+    }
+  }
+  return liveSlots.length > 0 ? liveSlots : fallbackSlots(5);
+}
+
+function useMeasuredSideMulligan(
+  mulliganFx: MulliganFxEvent | null,
+  containerRef: React.RefObject<HTMLElement | null>,
+  cachedServersRef: React.RefObject<Map<string, RelativeRect>>,
+  cachedHandSlotsRef: React.RefObject<Map<SideCode, RelativeRect[]>>,
+): MeasuredMulliganCard[] {
+  const [cards, setCards] = useState<MeasuredMulliganCard[]>(EMPTY);
+
+  useIsoLayoutEffect(() => {
+    if (!mulliganFx || shouldReduceMotion()) {
+      setCards(EMPTY);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setCards(EMPTY);
+      return;
+    }
+    const deckAnchor: CardFlightAnchor = mulliganFx.side === 'corp' ? 'pile-rd' : 'pile-stack';
+    const handAnchor: CardFlightAnchor = mulliganFx.side === 'corp' ? 'hand-corp' : 'hand-runner';
+    const deckRect = measureAnchorRect(container, box, deckAnchor, cachedServersRef.current);
+    const handRect = measureAnchorRect(container, box, handAnchor, cachedServersRef.current);
+    if (!deckRect || !handRect) {
+      setCards(EMPTY);
+      return;
+    }
+
+    const dcx = deckRect.left + deckRect.width * 0.5;
+    const dcy = deckRect.top + deckRect.height * 0.5;
+
+    // Phase 1: Peel 5 cards directly from their cached pre-mulligan hand slots into the deck
+    const outSlots = measureMulliganSlots(
+      container,
+      box,
+      mulliganFx.side,
+      mulliganFx.newHandCardIds,
+      handRect,
+      cachedServersRef.current,
+      cachedHandSlotsRef.current,
+      true,
+    );
+    const phase1: MeasuredMulliganCard[] = outSlots.map((slot, i) => {
+      const cw = Math.max(32, Math.round(slot.width));
+      const ch = Math.max(44, Math.round(slot.height));
+      return {
+        key: `mul-out-${mulliganFx.id}-${i}`,
+        side: mulliganFx.side,
+        phase: 'out',
+        cardCode: mulliganFx.oldHandCardCodes?.[i] ?? null,
+        w: cw,
+        h: ch,
+        fx: slot.left,
+        fy: slot.top,
+        tx: dcx - cw * 0.5,
+        ty: dcy - ch * 0.5,
+        rot: (i - 2) * 3,
+        delayMs: i * 28,
+      };
+    });
+    setCards(phase1);
+
+    // Phase 2: Re-measure the settled live hand slots right before dealing back so cards always
+    // land directly over their exact final DOM slots (even after AnimatePresence cleanup or Turn 1 dock resize).
+    const dealTimer = window.setTimeout(() => {
+      const liveContainer = containerRef.current;
+      if (!liveContainer) return;
+      const liveBox = liveContainer.getBoundingClientRect();
+      if (liveBox.width === 0 || liveBox.height === 0) return;
+      const liveDeck = measureAnchorRect(liveContainer, liveBox, deckAnchor, cachedServersRef.current);
+      const liveHand = measureAnchorRect(liveContainer, liveBox, handAnchor, cachedServersRef.current);
+      if (!liveDeck || !liveHand) return;
+      const ldcx = liveDeck.left + liveDeck.width * 0.5;
+      const ldcy = liveDeck.top + liveDeck.height * 0.5;
+      const inSlots = measureMulliganSlots(
+        liveContainer,
+        liveBox,
+        mulliganFx.side,
+        mulliganFx.newHandCardIds,
+        liveHand,
+        cachedServersRef.current,
+        cachedHandSlotsRef.current,
+        false,
+      );
+      const baseDelay = Math.max(0, MULLIGAN_DEAL_START_MS - MULLIGAN_DEAL_MEASURE_MS);
+      const phase2: MeasuredMulliganCard[] = inSlots.map((slot, i) => {
+        const cw = Math.max(32, Math.round(slot.width));
+        const ch = Math.max(44, Math.round(slot.height));
+        return {
+          key: `mul-in-${mulliganFx.id}-${i}`,
+          side: mulliganFx.side,
+          phase: 'in',
+          cardCode: mulliganFx.newHandCardCodes?.[i] ?? null,
+          w: cw,
+          h: ch,
+          fx: ldcx - cw * 0.5,
+          fy: ldcy - ch * 0.5,
+          tx: slot.left,
+          ty: slot.top,
+          rot: -5,
+          delayMs: baseDelay + i * MULLIGAN_DEAL_STAGGER_MS,
+        };
+      });
+      setCards(phase2);
+    }, MULLIGAN_DEAL_MEASURE_MS);
+
+    return () => window.clearTimeout(dealTimer);
+  }, [mulliganFx, containerRef, cachedServersRef, cachedHandSlotsRef]);
+
+  return cards;
+}
+
 /**
  * Full-tabletop FX layer spanning both Corp and Runner boards inside `<main>`:
  * 1. Persistent Spliced Circuit Conduit (Runner Identity -> Entry Server + lateral Backdoor Jump Arc on redirects)
@@ -537,7 +709,8 @@ export const TabletopFxStage: React.FC<{
   const creditStreams = useCreditStreams();
   const tagBeams = useTagBeams();
   const tokenHops = useTokenHops();
-  const mulliganFx = useMulliganFx();
+  const corpMulliganFx = useSideMulliganFx('corp');
+  const runnerMulliganFx = useSideMulliganFx('runner');
   const reveals = useCardReveals();
   const cardMoves = useCardMoves();
   const hostTethers = useHostTethers();
@@ -546,6 +719,7 @@ export const TabletopFxStage: React.FC<{
   const conduitMaskId = useId();
   const cachedServersRef = useRef<Map<string, RelativeRect>>(new Map());
   const cachedCardsRef = useRef<Map<string, RelativeRect>>(new Map());
+  const cachedHandSlotsRef = useRef<Map<SideCode, RelativeRect[]>>(new Map());
   const conduitRef = useRef<PersistentConduitGeometry | null>(null);
   const [layoutTick, setLayoutTick] = useState(0);
   const [conduit, setConduit] = useState<PersistentConduitGeometry | null>(null);
@@ -554,7 +728,8 @@ export const TabletopFxStage: React.FC<{
   const [measuredTagBeams, setMeasuredTagBeams] = useState<MeasuredTagBeam[]>(EMPTY);
   const [measuredCoins, setMeasuredCoins] = useState<MeasuredCreditCoin[]>(EMPTY);
   const [measuredHops, setMeasuredHops] = useState<MeasuredTokenHop[]>(EMPTY);
-  const [measuredMulligan, setMeasuredMulligan] = useState<MeasuredMulliganCard[]>(EMPTY);
+  const measuredCorpMulligan = useMeasuredSideMulligan(corpMulliganFx, containerRef, cachedServersRef, cachedHandSlotsRef);
+  const measuredRunnerMulligan = useMeasuredSideMulligan(runnerMulliganFx, containerRef, cachedServersRef, cachedHandSlotsRef);
   const [measuredReveals, setMeasuredReveals] = useState<MeasuredReveal[]>(EMPTY);
   const [measuredMoves, setMeasuredMoves] = useState<MeasuredMove[]>(EMPTY);
   const [measuredHostTethers, setMeasuredHostTethers] = useState<MeasuredHostTether[]>(EMPTY);
@@ -999,98 +1174,6 @@ export const TabletopFxStage: React.FC<{
     setMeasuredHops(next);
   }, [tokenHops, containerRef]);
 
-  // Measure Turn 0 Mulligan Sweep (hand -> deck -> 5-card deal)
-  useIsoLayoutEffect(() => {
-    if (!mulliganFx || shouldReduceMotion()) {
-      setMeasuredMulligan(EMPTY);
-      return;
-    }
-    const container = containerRef.current;
-    if (!container) return;
-    const box = container.getBoundingClientRect();
-    if (box.width === 0 || box.height === 0) {
-      setMeasuredMulligan(EMPTY);
-      return;
-    }
-    const deckRect = measureAnchorRect(
-      container,
-      box,
-      mulliganFx.side === 'corp' ? 'pile-rd' : 'pile-stack',
-      cachedServersRef.current,
-    );
-    const handRect = measureAnchorRect(
-      container,
-      box,
-      mulliganFx.side === 'corp' ? 'hand-corp' : 'hand-runner',
-      cachedServersRef.current,
-    );
-    if (!deckRect || !handRect) {
-      setMeasuredMulligan(EMPTY);
-      return;
-    }
-
-    const cards: MeasuredMulliganCard[] = [];
-    const w = 52;
-    const h = 72;
-    const dcx = deckRect.left + deckRect.width * 0.5;
-    const dcy = deckRect.top + deckRect.height * 0.5;
-    const ownSlots = mulliganFx.newHandCardIds.slice(0, 5).map((cardId, i) => {
-      const measured = measureAnchorRect(container, box, `hand-card:${cardId}`, cachedServersRef.current);
-      if (measured) return measured;
-      return {
-        left: handRect.left + (handRect.width * (i + 0.5)) / 5 - w * 0.5,
-        top: handRect.top + handRect.height * 0.5 - h * 0.5,
-        width: w,
-        height: h,
-      };
-    });
-    const slots =
-      ownSlots.length > 0
-        ? ownSlots
-        : Array.from({ length: 5 }, (_, i) => ({
-            left: handRect.left + (handRect.width * (i + 0.5)) / 5 - w * 0.5,
-            top: handRect.top + handRect.height * 0.5 - h * 0.5,
-            width: w,
-            height: h,
-          }));
-
-    // Phase 1: Sweep 5 cards from hand back into deck
-    slots.forEach((slot, i) => {
-      const cw = Math.max(46, Math.min(120, Math.round(slot.width)));
-      const ch = Math.max(64, Math.min(168, Math.round(slot.height)));
-      cards.push({
-        key: `mul-in-${mulliganFx.id}-${i}`,
-        side: mulliganFx.side,
-        w: cw,
-        h: ch,
-        fx: slot.left,
-        fy: slot.top,
-        tx: dcx - cw * 0.5,
-        ty: dcy - ch * 0.5,
-        rot: (i - 2) * 3,
-        delayMs: i * 40,
-      });
-    });
-    // Phase 2: Deal 5 fresh cards back into exact hand slots (after deck riffle)
-    slots.forEach((slot, i) => {
-      const cw = Math.max(46, Math.min(120, Math.round(slot.width)));
-      const ch = Math.max(64, Math.min(168, Math.round(slot.height)));
-      cards.push({
-        key: `mul-out-${mulliganFx.id}-${i}`,
-        side: mulliganFx.side,
-        w: cw,
-        h: ch,
-        fx: dcx - cw * 0.5,
-        fy: dcy - ch * 0.5,
-        tx: slot.left,
-        ty: slot.top,
-        rot: -6,
-        delayMs: 680 + i * 65,
-      });
-    });
-    setMeasuredMulligan(cards);
-  }, [mulliganFx, containerRef]);
-
   // Measure In-Place & Search Card Reveals
   useIsoLayoutEffect(() => {
     if (reveals.length === 0 || shouldReduceMotion()) {
@@ -1263,7 +1346,28 @@ export const TabletopFxStage: React.FC<{
         });
       }
     });
+    for (const [side, active] of [
+      ['corp', corpMulliganFx],
+      ['runner', runnerMulliganFx],
+    ] as const) {
+      if (active) continue;
+      const slots: RelativeRect[] = [];
+      container.querySelectorAll<HTMLElement>(`[data-testid="hand-${side}"] [data-hand-card]`).forEach(el => {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          slots.push({ left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height });
+        }
+      });
+      if (slots.length > 0) cachedHandSlotsRef.current.set(side, slots);
+    }
   });
+
+  const measuredMulligan =
+    measuredCorpMulligan.length === 0
+      ? measuredRunnerMulligan
+      : measuredRunnerMulligan.length === 0
+        ? measuredCorpMulligan
+        : [...measuredCorpMulligan, ...measuredRunnerMulligan];
 
   if (
     !conduit &&
@@ -1295,11 +1399,6 @@ export const TabletopFxStage: React.FC<{
       tokens: {},
       hostedCardIds: [],
     });
-  };
-
-  const handleInspectPlay = (flight: CardFlightEvent) => {
-    if (!flight.cardCode) return;
-    inspectByCode(`flight-${flight.id}`, flight.cardCode);
   };
 
   return (
@@ -1748,28 +1847,51 @@ export const TabletopFxStage: React.FC<{
       })}
 
       {/* 5. Turn 0 Mulligan Sweep Cards */}
-      {measuredMulligan.map(card => (
-        <div
-          key={card.key}
-          data-testid="mulligan-flight-card"
-          aria-hidden="true"
-          style={{
-            width: `${card.w}px`,
-            height: `${card.h}px`,
-            ['--fx' as string]: `${card.fx}px`,
-            ['--fy' as string]: `${card.fy}px`,
-            ['--tx' as string]: `${card.tx}px`,
-            ['--ty' as string]: `${card.ty}px`,
-            ['--r0' as string]: `${card.rot}deg`,
-            animationDelay: `${card.delayMs}ms`,
-          }}
-          className={`fx-mulligan-fly pointer-events-none absolute top-0 left-0 overflow-hidden rounded-[3px] border shadow-xl ${
-            card.side === 'corp' ? 'border-sky-400/80 bg-slate-900' : 'border-pink-400/80 bg-slate-900'
-          }`}
-        >
-          <img src={getCardBackUrl(card.side)} alt="" className="w-full h-full object-cover" />
-        </div>
-      ))}
+      {measuredMulligan.map(card => {
+        const def = card.cardCode ? getCardDefinition(card.cardCode) : null;
+        return (
+          <div
+            key={card.key}
+            data-testid="mulligan-flight-card"
+            data-mulligan-phase={card.phase}
+            aria-hidden="true"
+            style={{
+              width: `${card.w}px`,
+              height: `${card.h}px`,
+              ['--fx' as string]: `${card.fx}px`,
+              ['--fy' as string]: `${card.fy}px`,
+              ['--tx' as string]: `${card.tx}px`,
+              ['--ty' as string]: `${card.ty}px`,
+              ['--r0' as string]: `${card.rot}deg`,
+              animationDelay: `${card.delayMs}ms`,
+            }}
+            className={`${card.phase === 'out' ? 'fx-mulligan-out' : 'fx-mulligan-in'} pointer-events-none absolute top-0 left-0 overflow-hidden rounded-[3px] border shadow-xl ${
+              card.side === 'corp' ? 'border-sky-400/80 bg-slate-900' : 'border-pink-400/80 bg-slate-900'
+            }`}
+          >
+            {def && card.cardCode ? (
+              <>
+                <CardArtImage
+                  src={getCardImageUrl(card.cardCode)}
+                  alt={def.title}
+                  def={def}
+                  compact
+                  loading="eager"
+                  className="w-full h-full object-cover"
+                />
+                <img
+                  src={getCardBackUrl(card.side)}
+                  alt=""
+                  style={{ animationDelay: `${card.delayMs}ms` }}
+                  className={`${card.phase === 'out' ? 'fx-mulligan-back-in' : 'fx-mulligan-back-out'} absolute inset-0 w-full h-full object-cover`}
+                />
+              </>
+            ) : (
+              <img src={getCardBackUrl(card.side)} alt="" className="w-full h-full object-cover" />
+            )}
+          </div>
+        );
+      })}
 
       {/* 7. Tabletop Card Flights */}
       {measuredFlights.map(({ flight, w, h, fx, fy, mx, my, tx, ty, rot }) => {
@@ -1814,7 +1936,7 @@ export const TabletopFxStage: React.FC<{
               key={flight.id}
               type="button"
               data-testid="card-flight-play"
-              onClick={() => handleInspectPlay(flight)}
+              onClick={() => flight.cardCode && inspectByCode(`flight-${flight.id}`, flight.cardCode)}
               title={`Inspect ${def.title}`}
               style={style}
               className={`${animClass} pointer-events-auto cursor-pointer absolute top-0 left-0 overflow-hidden border-2 shadow-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${

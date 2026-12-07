@@ -5,6 +5,7 @@ import type { CorpEffect } from '../effectValues';
 import { CardSynergy, setSynergy } from '../synergyTags';
 import { ELEVATION } from './elevation';
 import { LIBERATION } from './liberation';
+import { MIDNIGHT_SUN } from './midnightSun';
 import { PARHELION } from './parhelion';
 import { SYSTEM_GATEWAY } from './systemGateway';
 import type { CardAI, CorpEffectContext, CounterType, CounterWorth } from './types';
@@ -17,7 +18,7 @@ export type { CardAI, CorpEffectContext, CounterType, CounterWorth, RunFacts } f
  * Adding a set: a new file beside these, listed here. The per-file tables
  * (SYNERGY, CARD_VALUES, CARD_PROFILES, COUNTER_WORTH, EFFECT_CODES) are built from it.
  */
-const SETS: Record<string, CardAI>[] = [SYSTEM_GATEWAY, ELEVATION, VANTAGE_POINT, LIBERATION, PARHELION];
+const SETS: Record<string, CardAI>[] = [SYSTEM_GATEWAY, ELEVATION, VANTAGE_POINT, LIBERATION, PARHELION, MIDNIGHT_SUN];
 
 function join(sets: Record<string, CardAI>[]): Record<string, CardAI> {
   const all: Record<string, CardAI> = {};
@@ -71,6 +72,10 @@ export const dividendsOf = (code: string): number => CARDS[code]?.dividends ?? 0
 export const breachAccessOf = (code: string): CardAI['breachAccess'] => CARDS[code]?.breachAccess;
 /** A trap whose advancement counters are its effect (CardAI advancePayload; effectValues knownTrap readers). */
 export const advancePayloadOf = (code: string): boolean => !!CARDS[code]?.advancePayload;
+/** Points an operation adds as it goes to the Corp's score area as an agenda (CardAI asAgenda), 0 for any other card. */
+export const asAgendaPointsOf = (code: string): number => CARDS[code]?.asAgenda?.points ?? 0;
+/** Does scoring this agenda also take a facedown agenda from Archives (CardAI scoresArchivedAgenda: Regenesis)? */
+export const scoresArchivedAgendaOf = (code: string): boolean => !!CARDS[code]?.scoresArchivedAgenda;
 /** Ice with an effect of its own when it is rezzed (CardAI rezEffect; rezModel countedRez). */
 export const rezEffectOf = (code: string): boolean => !!CARDS[code]?.rezEffect;
 export const runnerFormula = (state: GameState, code: string, card?: CardInstance): number | undefined => CARDS[code]?.runner?.(state, code, card);

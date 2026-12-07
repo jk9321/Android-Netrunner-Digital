@@ -3,7 +3,7 @@ import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
-import { checkAgendaVictory, findInstalledCorpCard, removeCard } from '../../../engine/helpers';
+import { checkAgendaVictory, findInstalledCorpCard, removeCard, noteArchived } from '../../../engine/helpers';
 import { corpSeesRd, noteRdPrivate } from '../../../engine/rdKnowledge';
 import { completeRez, rezForFree } from '../../../engine/actions/corp';
 import { installCorpCardFrom } from '../../../engine/actions/install';
@@ -18,6 +18,7 @@ import {
   takeBadPublicity,
   turnFlag,
   TurnFlag,
+  mayRez,
 } from '../../../engine/cardEffects';
 import { corpInstallCost } from '../../../engine/actions/install';
 import { CardScript } from '../../types';
@@ -104,6 +105,7 @@ const cultivateFlow = prompts({
     if (card) {
       removeCard(state.corp.rd, card);
       state.corp.archives.faceDown.push(card);
+      noteArchived(state);
       noteRdPrivate(state, set.length); // which of them is not declared (rules 8.3.3b)
     }
     const rest = set.filter(id => id !== a.ids[0] && state.corp.rd.some(c => c.instanceId === id));
@@ -136,7 +138,7 @@ export const cultivate: CardScript = {
 
 // Unleash (Gray Ops): As an additional cost to play this operation, remove 1 tag. Rez 1
 // installed piece of ice, ignoring all costs. You may resolve 1 subroutine on that ice.
-const unrezzedIce = (state: GameState) => installedIce(state).filter(c => !c.isRezzed);
+const unrezzedIce = (state: GameState) => installedIce(state).filter(c => !c.isRezzed && mayRez(state, c));
 
 const unleashFlow = prompts({
   rez: cards((ctx, a) => {

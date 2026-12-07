@@ -480,66 +480,6 @@
   animation: fx-ring-out 1200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-@keyframes fx-redirect-beam {
-  0% {
-    stroke-dasharray: 28 100;
-    stroke-dashoffset: 100;
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  75% {
-    stroke-dasharray: 34 100;
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-  100% {
-    stroke-dasharray: 100 100;
-    stroke-dashoffset: -100;
-    opacity: 0;
-  }
-}
-@keyframes fx-redirect-glow {
-  0% {
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.7;
-  }
-  75% {
-    opacity: 0.45;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes fx-redirect-dot {
-  0%, 35% {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-  55% {
-    opacity: 1;
-    transform: scale(1.25);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.6);
-  }
-}
-.fx-redirect-beam {
-  animation: fx-redirect-beam 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-.fx-redirect-beam-glow {
-  animation: fx-redirect-glow 820ms ease-out forwards;
-}
-.fx-redirect-dot {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: fx-redirect-dot 840ms ease-out forwards;
-}
-
 /* Phase 3B/3C: Persistent Spliced Circuit Conduit, Jack-Out/ETR, Breach Wave, Combat, Flights, Bolts & Riffle */
 @keyframes fx-conduit-wire {
   0% {
@@ -976,15 +916,43 @@
   animation: fx-purge-sweep 640ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@keyframes fx-mulligan-fly {
-  0% { transform: translate(var(--fx), var(--fy)) scale(0.84) rotate(var(--r0, -4deg)); opacity: 0; }
-  8% { transform: translate(var(--fx), var(--fy)) scale(0.9) rotate(var(--r0, -4deg)); opacity: 0.96; }
-  78% { transform: translate(var(--tx), var(--ty)) scale(1) rotate(0deg); opacity: 0.98; }
-  100% { transform: translate(var(--tx), var(--ty)) scale(0.96) rotate(0deg); opacity: 0; }
+@keyframes fx-mulligan-out {
+  0% { transform: translate(var(--fx), var(--fy)) scale(1) rotate(0deg); opacity: 1; }
+  80% { transform: translate(var(--tx), var(--ty)) scale(0.8) rotate(var(--r0, 4deg)); opacity: 0.96; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.74) rotate(var(--r0, 4deg)); opacity: 0; }
 }
-.fx-mulligan-fly {
+.fx-mulligan-out {
+  animation: fx-mulligan-out 300ms cubic-bezier(0.32, 0.04, 0.28, 1) both;
+}
+
+@keyframes fx-mulligan-in {
+  0% { transform: translate(var(--fx), var(--fy)) scale(0.8) rotate(var(--r0, -5deg)); opacity: 0; }
+  10% { transform: translate(var(--fx), var(--fy)) scale(0.86) rotate(var(--r0, -5deg)); opacity: 0.98; }
+  82% { transform: translate(var(--tx), var(--ty)) scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(1) rotate(0deg); opacity: 0; }
+}
+.fx-mulligan-in {
   opacity: 0;
-  animation: fx-mulligan-fly 380ms cubic-bezier(0.22, 0.9, 0.3, 1) both;
+  animation: fx-mulligan-in 360ms cubic-bezier(0.18, 0.9, 0.28, 1) both;
+}
+
+@keyframes fx-mulligan-back-in {
+  0% { opacity: 0; }
+  45% { opacity: 1; }
+  100% { opacity: 1; }
+}
+.fx-mulligan-back-in {
+  animation: fx-mulligan-back-in 300ms ease-out both;
+}
+
+@keyframes fx-mulligan-back-out {
+  0% { opacity: 1; }
+  32% { opacity: 1; }
+  62% { opacity: 0; }
+  100% { opacity: 0; }
+}
+.fx-mulligan-back-out {
+  animation: fx-mulligan-back-out 360ms ease-out both;
 }
 
 @keyframes fx-id-pulse {
@@ -1095,9 +1063,6 @@
   .fx-sub-toast,
   .fx-last-acted-badge,
   .fx-score-cue,
-  .fx-redirect-beam,
-  .fx-redirect-beam-glow,
-  .fx-redirect-dot,
   .fx-conduit-wire,
   .fx-conduit-retract,
   .fx-conduit-sever,
@@ -1136,7 +1101,10 @@
   .fx-badpub-ring,
   .fx-click-halo,
   .fx-purge-sweep,
-  .fx-mulligan-fly,
+  .fx-mulligan-out,
+  .fx-mulligan-in,
+  .fx-mulligan-back-in,
+  .fx-mulligan-back-out,
   .fx-id-pulse-corp,
   .fx-id-pulse-runner,
   .fx-counter-delta,
@@ -1180,9 +1148,6 @@
 :root[data-animations='off'] .fx-sub-toast,
 :root[data-animations='off'] .fx-last-acted-badge,
 :root[data-animations='off'] .fx-score-cue,
-:root[data-animations='off'] .fx-redirect-beam,
-:root[data-animations='off'] .fx-redirect-beam-glow,
-:root[data-animations='off'] .fx-redirect-dot,
 :root[data-animations='off'] .fx-conduit-wire,
 :root[data-animations='off'] .fx-conduit-retract,
 :root[data-animations='off'] .fx-conduit-sever,
@@ -1221,7 +1186,10 @@
 :root[data-animations='off'] .fx-badpub-ring,
 :root[data-animations='off'] .fx-click-halo,
 :root[data-animations='off'] .fx-purge-sweep,
-:root[data-animations='off'] .fx-mulligan-fly,
+:root[data-animations='off'] .fx-mulligan-out,
+:root[data-animations='off'] .fx-mulligan-in,
+:root[data-animations='off'] .fx-mulligan-back-in,
+:root[data-animations='off'] .fx-mulligan-back-out,
 :root[data-animations='off'] .fx-id-pulse-corp,
 :root[data-animations='off'] .fx-id-pulse-runner,
 :root[data-animations='off'] .fx-counter-delta,

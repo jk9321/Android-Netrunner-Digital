@@ -7,10 +7,10 @@ import { getCardScript } from '../scripts';
 import { CounterType, PaymentPurpose } from '../scripts/types';
 import { nextInt } from '../rng';
 import { addLog } from './log';
-import { beforeCorpCardUninstalled, drawCards, findCardAnywhere, findInstalledCorpCard, removeCard, trashInstalledCorpCard } from './helpers';
+import { beforeCorpCardUninstalled, drawCards, findCardAnywhere, findInstalledCorpCard, removeCard, trashInstalledCorpCard, noteArchived } from './helpers';
 import { activeCards, fireTrigger, resumeTrigger } from './triggers';
 import { IllegalActionError } from './errors';
-import { trashInstalledRunnerCard, uninstallRunnerCard } from './damage';
+import { installedRunnerCards, trashInstalledRunnerCard, uninstallRunnerCard } from './damage';
 
 /**
  * Shared building blocks for card abilities: turn flags, counters, hosted
@@ -52,13 +52,22 @@ export const TurnFlag = {
   installedFromHQ: 'installed_from_hq',
   /** Mandate operations played this turn (Sudden Commandment). */
   mandatesPlayed: 'mandates_played',
+  /** Switch: the active player skips their discard step this turn (Midnight-3 Arcology). */
+  skipDiscard: 'skip_discard',
+  /** Corp cards added to Archives this turn, from anywhere (Regenesis; bumped by noteArchived in helpers.ts). */
+  corpCardsArchived: CORP_CARDS_ARCHIVED,
 } as const;
+
+/** Turn flag: the Corp cannot rez this card this turn (Mitosis). */
+export const cannotRezKey = (instanceId: string) => `cannot_rez:${instanceId}`;
+/** Whether a card may be rezzed now, by the rez action or by an effect that rezzes it (Mitosis: "cannot rez", rules 1.2.2). */
+export const mayRez = (state: GameState, card: CardInstance): boolean => !state.turnFlags[cannotRezKey(card.instanceId)];
 
 // --- Run flags: see flags.ts (re-exported for existing importers) ----------------
 
 export { RunFlag, runFlag, runFlagOf, bumpRunFlag, withoutRunFlag, EncounterFlag, encounterFlag } from './flags';
-import { bumpRunFlag, RunFlag, runFlagOf } from './flags';
-import { iceHushed } from './lostAbilities';
+import { bumpRunFlag, CORP_CARDS_ARCHIVED, RunFlag, runFlagOf } from './flags';
+import { abilitiesLost, iceHushed } from './lostAbilities';
 import { emitSignal, pushRemovedFromGame } from './signals';
 
 // --- Events fired once settled ---------------------------------------------------------
@@ -71,6 +80,15 @@ export function whenSettled(state: GameState, event: SettledEvent): void {
   (state.whenSettled ??= []).push(event);
 }
 
+/**
+ * actions/corp.ts hands over completeScore for 'complete_score' (it imports this module, so no import back). Kept on a
+ * function declaration, which exists before either module runs, so the import loop order does not matter.
+ */
+export function registerSettledScore(fn: SettledScore): void {
+  (registerSettledScore as { score?: SettledScore }).score = fn;
+}
+type SettledScore = (state: GameState, cardId: string) => void;
+
 /** Fires queued events while no decision is pending (called after every action). */
 export function fireSettled(state: GameState): void {
   while (state.whenSettled?.length && state.pendingPrompts.length === 0 && !state.winner) {
@@ -81,6 +99,10 @@ export function fireSettled(state: GameState): void {
     }
     if (event.type === 'trigger_rest') {
       resumeTrigger(state, event);
+      continue;
+    }
+    if (event.type === 'complete_score') {
+      (registerSettledScore as { score?: SettledScore }).score?.(state, event.cardId);
       continue;
     }
     const card = findCardAnywhere(state, event.cardId);
@@ -195,7 +217,11 @@ function runPayers(state: GameState, side: SideCode): CardInstance[] {
   const run = runnerRun(state, side);
   if (!run) return [];
   const hosts = (run.creditHosts ?? []).flatMap(id => findCardAnywhere(state, id) ?? []);
-  const during = activeCards(state, 'runner').filter(c => getCardScript(c.cardCode)?.paysDuringRuns);
+  const central = ['hq', 'rd', 'archives'].includes(run.server);
+  const during = activeCards(state, 'runner').filter(c => {
+    const script = getCardScript(c.cardCode);
+    return script?.paysDuringRuns && (central || !script.paysDuringCentralRunsOnly);
+  });
   return [...hosts, ...during].filter(c => counters(c, 'credit') > 0);
 }
 
@@ -266,6 +292,9 @@ function payFromCard(state: GameState, side: SideCode, source: CardInstance, amo
   if (used === 0) return 0;
   removeCounters(source, 'credit', used);
   addLog(state, side, `${used} [credit] paid from ${cardDef(source).title}.`);
+  // "Spend credits from an installed card" (The Twinning): hosted credits on an event (Trick Shot) do not count
+  const installed = installedRunnerCards(state).includes(source) || !!findInstalledCorpCard(state, source.instanceId);
+  if (installed) fireTrigger(state, { type: 'credits_spent_from_card', side, card: source });
   const script = getCardScript(source.cardCode);
   if (counters(source, 'credit') === 0 && script?.trashWhenEmpty) {
     trashInstalledCard(state, source);
@@ -606,6 +635,7 @@ export function corpTrashFromHQ(state: GameState, ids: string[], revealed = fals
     if (!card) continue;
     removeCard(state.corp.hq, card);
     (revealed ? state.corp.archives.faceUp : state.corp.archives.faceDown).push(card);
+    noteArchived(state);
     trashed.push(card);
   }
   if (trashed.length > 0) fireTrigger(state, { type: 'hq_trashed', count: trashed.length });
@@ -616,6 +646,7 @@ export function corpTrashFromHQ(state: GameState, ids: string[], revealed = fals
 export function corpTrashFromRD(state: GameState, count: number): number {
   const trashed = state.corp.rd.splice(0, count);
   state.corp.archives.faceDown.push(...trashed);
+  noteArchived(state, trashed.length);
   return trashed.length;
 }
 
@@ -660,13 +691,22 @@ export function installedIce(state: GameState): CardInstance[] {
   return Object.values(state.corp.servers).flatMap(s => s.ice);
 }
 
+/**
+ * The trashed card itself, to react to its own trash from Archives (rules 9.1.8g), unless it had lost its abilities
+ * while installed (Light the Fire!, Hush: 9.1.9a). Call before the card moves.
+ */
+export function ownTrashReactors(state: GameState, card: CardInstance): CardInstance[] {
+  return abilitiesLost(state, card) ? [] : [card];
+}
+
 /** Trashes any installed card (Corp cards go to Archives, Runner cards to the heap). */
 export function trashInstalledCard(state: GameState, card: CardInstance): void {
   const corp = findInstalledCorpCard(state, card.instanceId);
   if (corp) {
     const wasRezzed = card.isRezzed;
+    const reacting = ownTrashReactors(state, card);
     trashInstalledCorpCard(state, corp.server, card);
-    if (!state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId: corp.server.id, wasRezzed }, [card]);
+    if (!state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId: corp.server.id, wasRezzed }, reacting);
   } else {
     trashInstalledRunnerCard(state, card);
   }
@@ -678,6 +718,7 @@ export function derez(state: GameState, card: CardInstance): void {
   card.isRezzed = false;
   // Subtypes it gained when rezzed last only while it stays rezzed (Lycian Multi-Munition)
   delete card.chosenSubtypes;
+  delete card.chosenCardId;
   addLog(state, 'runner', `${cardDef(card).title} was derezzed.`);
   if (cardDef(card).type_code === 'ice') bumpRunFlag(state, RunFlag.iceDerezzed);
   fireTrigger(state, { type: 'derezzed', card });

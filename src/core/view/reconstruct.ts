@@ -56,6 +56,7 @@ function fromCard(v: CardView, side: SideCode): CardInstance {
     ...(v.asAgendaPoints !== undefined && { asAgendaPoints: v.asAgendaPoints }),
     ...(v.scoredTurn !== undefined && { scoredTurn: v.scoredTurn }),
     ...(v.chosenSubtypes && { chosenSubtypes: [...v.chosenSubtypes] }),
+    ...(v.chosenCardId !== undefined && { chosenCardId: v.chosenCardId }),
     ...(v.cannotScoreTurn !== undefined && { cannotScoreTurn: v.cannotScoreTurn }),
     ...(v.holdCredits && { holdCredits: true }),
     ...(v.losesAbilitiesThroughCorpTurn !== undefined && { losesAbilitiesThroughCorpTurn: v.losesAbilitiesThroughCorpTurn }),

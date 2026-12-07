@@ -17,6 +17,7 @@ import { runEventOptions } from "../src/ai/prompts";
 import { counterWorthOf } from "../src/ai/effectValues";
 import { runBypasses } from "../src/ai/runs";
 import { createCardInstance } from "../src/core/engine/gameState";
+import { getCardScript } from "../src/core";
 import {
   onceKey,
   spikeKey,
@@ -380,26 +381,28 @@ describe("the facts read from the card entries (R-A A-move)", () => {
       );
     expect(breaker("trashedWhenRunEnds")).toEqual(["30032"]); // Mayfly
     expect(breaker("breaksPerEncounter")).toEqual(["34026"]); // Slap Vandal
-    expect(breaker("boostPerCounter")).toEqual(["35008"]); // Hantu
+    expect(breaker("boostPerCounter")).toEqual(["33027", "35008"]); // Propeller, Hantu
     expect(breaker("boostPerGripCard")).toEqual(["34004"]); // Audrey v2
-    expect(breaker("breakByCounter")).toEqual(["34004", "34090"]); // Audrey v2, Lobisomem
+    expect(breaker("breakByCounter")).toEqual(["33018", "34004", "34090"]); // Revolver, Audrey v2, Lobisomem
     expect(breaker("boostOnce")).toEqual(["34092"]); // Pressure Spike
     expect(breaker("lowerPerStealthCredit")).toEqual(["36004"]); // Corsair
     expect(breaker("noEndRun")).toEqual(["34005"]); // Banner
     expect(carrying((e) => e.runFacts?.bypass)).toEqual([
+      "33019",
       "34015",
       "34016",
       "34081",
       "35021",
-    ]); // Curupira, Laser Pointer, Malandragem, Fransofia Ward
+    ]); // Backstitching, Curupira, Laser Pointer, Malandragem, Fransofia Ward
     expect(carrying((e) => e.runFacts?.firstIce)).toEqual(["34012", "34078"]); // S-Dobrado, Alarm Clock
     expect(carrying((e) => e.runFacts?.lowerPerCounter)).toEqual(["30008"]); // Leech (R-D 2d-2)
     expect(carrying((e) => e.runFacts?.trojan)).toEqual(["30004", "30017"]); // Botulus, Tranquilizer
     expect(carrying((e) => e.runFacts?.faceupAgendaAccess)).toEqual(["35068"]); // BANGUN
-    expect(carrying((e) => e.runFacts?.hostileNotTrap)).toEqual(["35061"]); // Idiosyncresis
+    expect(carrying((e) => e.runFacts?.hostileNotTrap)).toEqual(["33041", "35061"]); // Bladderwort, Idiosyncresis
     expect(carrying((e) => e.runFacts?.playsAfterSuccessfulRuns)).toEqual([
+      "33022",
       "36001",
-    ]); // Chain Reaction
+    ]); // Deep Dive, Chain Reaction
     expect(carrying((e) => e.run?.().successDraws)).toEqual(["30028"]); // Jailbreak
   });
 
@@ -512,7 +515,8 @@ describe("the facts read from the card entries (R-A A-move)", () => {
         b?.breakByCounter &&
         b.breakByCounter.creditsPerSubroutine === undefined
       )
-        expect(b.boostPerGripCard, `${code}: Audrey's plan`).toBeDefined();
+        // Audrey's plan (a grip card a boost), or the script's credit boost (Revolver: 2 credits, +3)
+        expect(!!b.boostPerGripCard || (getCardScript(code)?.breaker?.boostAmount({} as never, {} as never) ?? 0) > 0, `${code}: Audrey's plan or a credit boost`).toBe(true);
     }
   });
 

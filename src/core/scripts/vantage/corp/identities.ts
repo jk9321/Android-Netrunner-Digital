@@ -1,7 +1,7 @@
 import { GameState } from '../../../types/state';
 import { corpSeesRd, shuffleRD } from '../../../engine/rdKnowledge';
 import { addLog } from '../../../engine/log';
-import { revealInHand } from '../../../engine/helpers';
+import { revealInHand, noteArchived } from '../../../engine/helpers';
 import { flipIdentity, gainFromCard, useOncePerTurn } from '../../../engine/cardEffects';
 import { CardScript } from '../../types';
 import { takeFromRD } from '../../effects';
@@ -28,6 +28,7 @@ const meliesFlow = prompts({
     const top = state.corp.rd.shift();
     if (!top) return;
     state.corp.archives.faceDown.push(top);
+    noteArchived(state);
     addLog(state, 'corp', 'Corp trashed the top card of R&D (Méliès U).');
     meliesFlow.cards(ctx, 'archives', cardsQuestion('corp', 'Méliès U: add 1 card from Archives to HQ.', ids(archivesCards(state)), 1, 1));
   }),

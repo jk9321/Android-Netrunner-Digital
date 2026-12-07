@@ -52,7 +52,8 @@ describe('F181: the tag setup reads card entries', () => {
       .sort();
     // Parhelion adds Distributed Tracing (33100, "Give the Runner 1 tag"; playable only after a steal, counted like
     // the other conditional taggers)
-    expect(set).toEqual(['30052', '30057', '30068', '33100', '34055', '34105', '36047']);
+    // Midnight Sun adds Mutually Assured Destruction (33064, a tag for each rezzed card it trashes)
+    expect(set).toEqual(['30052', '30057', '30068', '33064', '33100', '34055', '34105', '36047']);
   });
 });
 

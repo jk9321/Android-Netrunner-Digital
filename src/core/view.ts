@@ -80,6 +80,7 @@ export interface CardView {
   asAgendaPoints?: number;
   scoredTurn?: string;
   chosenSubtypes?: string[];
+  chosenCardId?: string;
   cannotScoreTurn?: string;
   holdCredits?: boolean;
   /** Klevetnik: this card has no abilities through the Corp turn of this number (rules 9.1.9; an open choice). */
@@ -413,6 +414,7 @@ export const CARD_FIELDS = {
   asAgendaPoints: 'own',
   scoredTurn: 'own',
   chosenSubtypes: 'own',
+  chosenCardId: 'own', // with the face: Trieste Model Bioroids chooses as it is rezzed, openly
   cannotScoreTurn: 'own',
   losesAbilitiesThroughCorpTurn: 'public', // Klevetnik's choice is made openly (rules 9.1.9)
   holdCredits: 'own', // owner only, not "with the face": the viewer's own active cards (chunk 2i, rules 10.2.2a-b)
@@ -644,6 +646,8 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
       v.hostedCardIds = refs(c.hostedCardIds);
       const on = ref(c.hostedOnId);
       if (on) v.hostedOnId = on;
+      const chosen = face ? ref(c.chosenCardId) : undefined;
+      if (chosen) v.chosenCardId = chosen;
     });
     return v;
   };

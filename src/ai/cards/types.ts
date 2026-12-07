@@ -79,6 +79,8 @@ export interface HoldFacts {
     purgeVirus?: true;
     tags?: number;
     corpMayTrashInstalled?: 'trojan';
+    /** Net damage the Corp may do as it rezzes the ice (Anemone: for a card trashed from HQ; the walk takes it, ruling 6). */
+    netDamage?: number;
     /** Identity: the rezzed ice of these printed subtypes gains this subroutine after its others, for the run (9.8.3e; its +1 strength is not modelled). */
     anyIce?: { subtypes: string[]; gains: string };
   };
@@ -168,6 +170,8 @@ export interface TollFacts {
   toll?: { endRun?: true; loses?: number; tags?: number };
   unless?: { tags?: number; netDamage?: number; clicks?: number; credits?: number };
   threatAtLeast?: number;
+  /** Only while the ice hosts an advancement counter (Mestnichestvo: "you may remove 1 hosted advancement counter. If you do, ..."). */
+  whileAdvanced?: true;
 }
 
 /**
@@ -177,8 +181,9 @@ export interface TollFacts {
  * through breakPlans, runBypasses, bypassesAhead, iceCost and isTrap, the Corp too.
  */
 /** Checked on each ice. `keywordAny`: one of these words, whole and in any case, in the ice's printed keywords;
- * `allSubsEndTheRun`: it has subroutines (plannedSubroutines) and each is exactly "End the run". */
-export interface IceFits { subtype?: 'barrier' | 'code gate' | 'sentry'; strengthAtMost?: number; keywordAny?: string[]; allSubsEndTheRun?: true }
+ * `allSubsEndTheRun`: it has subroutines (plannedSubroutines) and each is exactly "End the run"; `onMark`: it protects the
+ * Runner's mark this turn (rules 10.11; Backstitching: "during a run on your mark"). */
+export interface IceFits { subtype?: 'barrier' | 'code gate' | 'sentry'; strengthAtMost?: number; keywordAny?: string[]; allSubsEndTheRun?: true; onMark?: true }
 /** Checked once on the board: the threat level (the higher agenda score), the Corp's credits. */
 export interface BoardWhen { threatAtLeast?: number; corpCreditsAtLeast?: number }
 /** What one use spends or what limits its uses: `n` hosted counters a use (usable while it holds `n`); once a run or a
@@ -190,7 +195,8 @@ export interface Bypass { when?: BoardWhen; fits?: IceFits; cost: UseCost }
 export interface BreakerFacts {
   trashedWhenRunEnds?: true; // Mayfly
   breaksPerEncounter?: number; // Slap Vandal: 1
-  boostPerCounter?: { kind: 'virus'; strength: number }; // Hantu: a hosted virus counter, +2
+  boostPerCounter?: { kind: 'virus' | 'power'; strength: number }; // Hantu: a hosted virus counter, +2; Propeller: a power counter, +2
+  boostByOwnAbility?: { credits: number; strength: number }; // Hyperbaric: 2 credits place a power counter, +1 strength that stays
   boostPerGripCard?: { strength: number }; // Audrey v2: a grip card trashed, +3
   /** A hosted counter breaks: its script's breakMax a counter (Audrey v2), or, with `creditsPerSubroutine`, any number on
    * an ice that `fits` for that many credits each (Lobisomem on a barrier). */
@@ -342,6 +348,16 @@ export interface CardAI {
   /** Ice with an effect of its own when it is rezzed (its text: "When you rez this ice", Ping's tag): the counted rez
    * leaves a run-bypassed one to modelRez, which prices the rez with the ice passed (rezModel.ts countedRez). */
   rezEffect?: true;
+  /** An operation added to the Corp's score area as an agenda worth `points` (rules 1.17.1; Myōshu, Backroom Machinations):
+   * read by winNow.ts's count of what this turn can still score, its play conditions the search's. */
+  asAgenda?: { points: number };
+  /** An agenda that, as it is scored, may add a facedown agenda from Archives to the score area while no Corp card went
+   * to Archives this turn (Regenesis): read by winNow.ts's count of what this turn can still score. */
+  scoresArchivedAgenda?: true;
+  /** An advancement counter the Corp may place on an installed card it can advance before the Runner accesses it
+   * (Pravdivost: the Runner's first successful run of the turn; Vasilisa: each encounter, for `credits`): read once per
+   * server by effectValues.ts placedBeforeAccess, so the Runner's access price (trapHit, trapCost) sees the counter. */
+  placesAdvancement?: { when: 'firstSuccessfulRun' } | { when: 'encounter'; credits: number };
   /** Clicks one use gives beyond the click it costs (Nanomanagement: gain 2, 1 to play it), read by winNow.ts's count of what this turn can still score. */
   clicksGiven?: number;
   /** The most advancement counters one use can place when the card's text counts something on the board (Flood the Market:
@@ -429,6 +445,7 @@ export interface TagUseEffect {
   corpCredits?: number; // credits the Corp gains
   corpCards?: number; // net cards the Corp gains in HQ
   runnerPoints?: number; // agenda points taken from the Runner's score area
+  corpPoints?: number; // the card added to the Corp's score area as an agenda worth this (Backroom Machinations)
   /** an agenda the Corp installs from the Runner's score area (IP Enforcement): its advancement counters, printed
    * advancement requirement and printed points, all public */
   corpAgenda?: { counters: number; cost: number; points: number };

@@ -1149,6 +1149,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
       w = { ...w, virus: w.virus.map(() => 0), gone: this.taken(w.gone, purged.filter(i => !w.gone.includes(i))) };
     }
     if (ice.rezFacts?.tags) w = { ...w, tags: w.tags + ice.rezFacts.tags };
+    // Anemone: the Corp may trash a card from HQ to do the damage (taken, ruling 6); more than the grip is a flatline (10.4.4)
+    const rezDamage = ice.rezFacts?.netDamage ?? 0;
+    if (rezDamage > 0 && this.board.hq > 0) {
+      if (rezDamage > w.grip) return this.r.flatline;
+      w = this.damaged(w, rezDamage, 'net');
+    }
     // Thunderbolt Armaments: the ice gains its subroutine after its others for the rest of the run (9.8.3e)
     const met = ice.rezGains ? { ...ice, subs: [...ice.subs, ice.rezGains] } : ice;
     const go = (x: S) => this.encounter(x, met, next, at);

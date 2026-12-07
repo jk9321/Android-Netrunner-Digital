@@ -61,8 +61,8 @@ describe('deck import', () => {
 
   it('reports cards and identities outside the pool and still builds the deck', () => {
     const text = [
-      'Esa Test Deck',
-      'Esâ Afontov: Eco-Insurrectionist (Midnight Sun)',
+      'Hoshiko Test Deck',
+      'Hoshiko Shiro: Untold Protagonist (Downfall)',
       'Event (2)',
       '3x Sure Gamble (System Gateway)',
       '2x Dirty Laundry (Uprising Booster Pack)',
@@ -71,7 +71,7 @@ describe('deck import', () => {
     ].join('\n');
     const result = importDeckText(text);
     expect(result.missing).toEqual([
-      { title: 'Esâ Afontov: Eco-Insurrectionist', count: 1, set: 'Midnight Sun' },
+      { title: 'Hoshiko Shiro: Untold Protagonist', count: 1, set: 'Downfall' },
       { title: 'Dirty Laundry', count: 2, set: 'Uprising Booster Pack' },
     ]);
     expect(result.deck?.side).toBe('runner');

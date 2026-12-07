@@ -84,6 +84,10 @@ export interface CardScript {
    * approachServer() itself. Returns true if it paused the approach.
    */
   onWouldApproachServer?(ctx: EffectContext): boolean;
+  /** Why this agenda's own additional cost to score can't be paid now (Azef Protocol: no other installed card), or null. */
+  scoreCostBlocker?(state: GameState, self: Card): string | null;
+  /** Pays this agenda's own additional cost to score, maybe after a prompt, then calls completeScore (engine/actions/corp.ts). */
+  payOwnScoreCost?(ctx: EffectContext): void;
   /** An additional cost the Corp pays to score `agenda` while this card is active (Word on the Street). */
   payScoreCost?(ctx: EffectContext, agenda: Card): void;
   /** A run started by this card ends (Charm Offensive). */
@@ -173,6 +177,8 @@ export interface CardScript {
   hostedFaceDown?: boolean;
   /** Hosted credits on this card can be spent during runs, on anything (Methuselah, Touchstone). */
   paysDuringRuns?: boolean;
+  /** With paysDuringRuns: only during runs on central servers (Cezve). */
+  paysDuringCentralRunsOnly?: boolean;
   /** "When this card would be uninstalled": runs before an installed Corp card leaves play (Luana Campos). */
   onUninstall?(ctx: EffectContext): void;
   /** While this card is rezzed, runs against its server cannot be declared successful (Flagship, rules 6.8.4a). */
@@ -222,7 +228,7 @@ export type TriggerEvent =
    * A player trashed an installed Corp card, not as part of an install (Yakov Erikovich Avdakov): where it was, and
    * whether it was rezzed. The card itself also reacts (rules 9.1.8g).
    */
-  | { type: 'corp_card_trashed'; card: Card; serverId: string; wasRezzed: boolean }
+  | { type: 'corp_card_trashed'; card: Card; serverId: string; wasRezzed: boolean; /** The Runner trashed it (on access or by a card ability); else the Corp did (Ob Superheavy Logistics). */ byRunner?: true }
   /** The Runner trashed a Corp card (on access or by a card ability). */
   | { type: 'runner_trashed_corp_card'; card: Card; wasInstalled: boolean; wasRezzed: boolean }
   | { type: 'operation_played'; card: Card }
@@ -231,6 +237,9 @@ export type TriggerEvent =
   | { type: 'hq_trashed'; count: number }
   /** A player gained credits through an ability on `source` (The Zwicky Group). */
   | { type: 'credits_gained'; side: SideCode; amount: number; source: Card }
+  /** A player spent hosted credits from one of their installed cards (The Twinning). */
+  /** Credits paid from hosted credits on an installed card (The Twinning); not fired for other hosts (Trick Shot). */
+  | { type: 'credits_spent_from_card'; side: SideCode; card: Card }
   | { type: 'agenda_forfeited'; card: Card }
   | { type: 'bad_publicity_taken'; count: number }
   /** The Runner broke subroutines on `ice` with `breaker` (null: an ability on the ice, like a bioroid's). */
@@ -340,6 +349,8 @@ export interface CardModifiers {
   memory?: number;
   /** +maximum hand size for the controller while active (a function when it depends on the game: Hackerspace). */
   handSize?: number | ((state: GameState, self: Card) => number);
+  /** Change to the play cost of an operation or event while active (Ghosttongue: -1 for each event). Negative = cheaper. */
+  playCost?(state: GameState, self: Card, playing: Card): number;
   /** Change to the install cost of a Runner card (DZMZ Optimizer). Negative = cheaper. */
   runnerInstallCost?(state: GameState, self: Card, installing: Card): number;
   /** Cards drawn by the first basic draw action each turn, instead of 1 (Verbal Plasticity). */
@@ -362,6 +373,8 @@ export interface CardModifiers {
   playClickDiscount?(state: GameState, self: Card, playing: Card): number;
   /** Change to the strength of each installed icebreaker (Stegodon MK IV: -2 once ice was derezzed this run). */
   breakerStrength?(state: GameState, self: Card, breaker: Card): number;
+  /** Runner card abilities cannot break subroutines on `ice` while this card is active (Trieste Model Bioroids). */
+  unbreakableByRunnerCards?(state: GameState, self: Card, ice: Card): boolean;
   /** Why the Runner can't run this server now (Front Company), or null. */
   runBlocker?(state: GameState, self: Card, serverId: string): string | null;
   /**
@@ -391,6 +404,12 @@ export interface Subroutine {
 
 export interface IceScript {
   subroutines: Subroutine[];
+  /**
+   * Subroutines this ice gains from its own constant ability, by its current state (Echo, Envelopment: "End the run."
+   * for each hosted power counter): `count` copies of `subroutine`, before its printed ones or after them (rules 9.8.3).
+   * Lost with its other abilities (Hush).
+   */
+  ownGains?(state: GameState, ice: Card): { subroutine: Subroutine; count: number; before: boolean } | null;
   /** Change to printed strength (e.g. Palisade on remotes). */
   strengthModifier?(state: GameState, ice: Card): number;
   /** "When the Runner encounters this ice" (Funhouse). */
@@ -434,6 +453,10 @@ export interface BreakerScript {
   canInterface?(state: GameState, breaker: Card, ice: Card): string | null;
   /** The break ability costs 1 hosted counter of this type instead of credits (Audrey v2). */
   breakCounter?: CounterType;
+  /** With breakCounter: the break ability may be paid by trashing this program instead (Revolver: "[trash] or hosted power counter"); used once no counter is left. */
+  breakOrTrashSelf?: boolean;
+  /** The strength ability costs 1 hosted counter of this type instead of credits (Propeller). */
+  boostCounter?: CounterType;
   /** The strength ability costs trashing 1 card from the grip instead of credits (Audrey v2): the Runner picks it in a prompt. */
   boostDiscard?: boolean;
 }
