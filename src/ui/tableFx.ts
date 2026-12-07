@@ -193,10 +193,12 @@ interface VirusPurgeEvent {
   id: number;
 }
 
-interface MulliganFxEvent {
+export interface MulliganFxEvent {
   id: number;
   side: SideCode;
   newHandCardIds: string[];
+  oldHandCardCodes?: (string | null)[];
+  newHandCardCodes?: (string | null)[];
 }
 
 interface RemoteCollapseEvent {
@@ -335,7 +337,12 @@ const TOKEN_HOP_MS = 640;
 const BADPUB_RING_MS = 840;
 const CLICK_HALO_MS = 700;
 const VIRUS_PURGE_MS = 680;
-const MULLIGAN_FX_MS = 1520;
+const MULLIGAN_FX_MS = 1280;
+export const MULLIGAN_RIFFLE_DELAY_MS = 310;
+export const MULLIGAN_DEAL_MEASURE_MS = 500;
+export const MULLIGAN_DEAL_START_MS = 540;
+export const MULLIGAN_DEAL_STAGGER_MS = 55;
+export const MULLIGAN_DEAL_LAND_OFFSET_MS = 295; // 82% of 360ms fx-mulligan-in
 const REMOTE_COLLAPSE_MS = 480;
 const DECK_SHUFFLE_MS = 520;
 const SCORE_DOCK_DELAY_MS = 860;
@@ -558,9 +565,17 @@ export function detectTableFx(
   const mulliganSignal = signals.find(sg => sg.type === 'mulligan');
   if (mulliganSignal) {
     const side = mulliganSignal.side;
+    const prevHand = side === 'corp' ? prev.corp.hq : prev.runner.grip;
     const nextHand = side === 'corp' ? next.corp.hq : next.runner.grip;
     const visibleHand = nextHand.length > 0 && !nextHand.every(isHidden);
-    mulligan = { side, newHandCardIds: visibleHand ? nextHand.slice(0, 5).map(c => c.instanceId) : [] };
+    mulligan = visibleHand
+      ? {
+          side,
+          newHandCardIds: nextHand.slice(0, 5).map(c => c.instanceId),
+          oldHandCardCodes: prevHand.slice(0, 5).map(c => (isHidden(c) ? null : c.cardCode)),
+          newHandCardCodes: nextHand.slice(0, 5).map(c => (isHidden(c) ? null : c.cardCode)),
+        }
+      : { side, newHandCardIds: [] };
   }
 
   // 1. Damage, Core Damage & Flatline
@@ -1814,6 +1829,8 @@ const badPubPulse = fxSlot(0);
 const virusPurge = fxSlot<VirusPurgeEvent | null>(null);
 const clickPulses = fxKeyed<SideCode, number>();
 const mulligan = fxSlot<MulliganFxEvent | null>(null);
+const mulliganBySide = fxKeyed<SideCode, MulliganFxEvent>();
+const mulliganCard5At: Partial<Record<SideCode, number>> = {};
 const remoteCollapses = fxList<RemoteCollapseEvent>(4);
 const deckShuffles = fxKeyed<SideCode, DeckShuffleEvent>();
 const identityPulses = fxKeyed<SideCode, number>();
@@ -2006,11 +2023,49 @@ export function emitTableFx(
   if (fx.mulligan) {
     const id = nextId++;
     const mul: MulliganFxEvent = { id, ...fx.mulligan };
-    cancelLater('mulliganRiffle');
+    cancelLater(`mulliganRiffle:${mul.side}`);
     mulligan.show(mul, MULLIGAN_FX_MS);
+    mulliganBySide.show(mul.side, mul, MULLIGAN_FX_MS);
     if (canAnimate) {
-      later('mulliganRiffle', 360, () => triggerDeckShuffle(mul.side));
-      mul.newHandCardIds.forEach((cardId, idx) => incomingCards.show(cardId, id, 970 + idx * 65));
+      later(`mulliganRiffle:${mul.side}`, MULLIGAN_RIFFLE_DELAY_MS, () => triggerDeckShuffle(mul.side));
+      mul.newHandCardIds.forEach((cardId, idx) =>
+        incomingCards.show(cardId, id, MULLIGAN_DEAL_START_MS + idx * MULLIGAN_DEAL_STAGGER_MS + MULLIGAN_DEAL_LAND_OFFSET_MS),
+      );
+      const lastIdx = Math.max(0, mul.newHandCardIds.length - 1);
+      mulliganCard5At[mul.side] =
+        Date.now() + MULLIGAN_DEAL_START_MS + lastIdx * MULLIGAN_DEAL_STAGGER_MS + MULLIGAN_DEAL_LAND_OFFSET_MS;
+    }
+  } else if (
+    canAnimate &&
+    prev.turnNumber === 0 &&
+    next.turnNumber === 1 &&
+    mulliganBySide.get('corp') &&
+    next.corp.hq.length > prev.corp.hq.length
+  ) {
+    // Corp's Turn 1 mandatory draw arrived while Corp's mulligan deal is still mid-flight:
+    // hold the 6th card and deal it neatly right behind card #5 instead of popping it into an empty dock.
+    const prevIds = new Set(prev.corp.hq.map(c => c.instanceId));
+    const addedCorp = next.corp.hq.filter(c => !prevIds.has(c.instanceId) && !isHidden(c));
+    const remaining = Math.max(0, (mulliganCard5At.corp ?? 0) - Date.now());
+    if (addedCorp.length > 0 && remaining > 80) {
+      const dealDelay = Math.max(0, remaining - 220);
+      const addedFlights: CardFlightEvent[] = addedCorp.slice(0, 2).map((c, idx) => {
+        const flightId = nextId++;
+        const d = dealDelay + idx * 65;
+        incomingCards.show(c.instanceId, flightId, d + 340);
+        return {
+          id: flightId,
+          kind: 'draw',
+          side: 'corp',
+          from: 'pile-rd',
+          to: `hand-card:${c.instanceId}`,
+          fallbackTo: 'hand-corp',
+          targetCardId: c.instanceId,
+          cardCode: c.cardCode,
+          delayMs: d,
+        };
+      });
+      cardFlights.add(addedFlights, f => CARD_FLIGHT_MS.draw + (f.delayMs ?? 0));
     }
   }
 
@@ -2095,6 +2150,8 @@ export function emitTableFx(
 export function clearTableFx(): void {
   for (const t of delays.values()) clearTimeout(t);
   delays.clear();
+  delete mulliganCard5At.corp;
+  delete mulliganCard5At.runner;
   for (const store of [
     statCallouts,
     lastActed,
@@ -2118,6 +2175,7 @@ export function clearTableFx(): void {
     virusPurge,
     clickPulses,
     mulligan,
+    mulliganBySide,
     remoteCollapses,
     deckShuffles,
     identityPulses,
@@ -2167,6 +2225,7 @@ export const useBadPubPulse = (): number => useFx(badPubPulse);
 export const useVirusPurge = (): VirusPurgeEvent | null => useFx(virusPurge);
 export const useClickPulse = (side: SideCode): number => useFxKey(clickPulses, side) ?? 0;
 export const useMulliganFx = (): MulliganFxEvent | null => useFx(mulligan);
+export const useSideMulliganFx = (side: SideCode): MulliganFxEvent | null => useFxKey(mulliganBySide, side) ?? null;
 export const useRemoteCollapses = (): readonly RemoteCollapseEvent[] => useFx(remoteCollapses);
 export const useDeckShuffle = (side: SideCode | null): DeckShuffleEvent | null => useFxKey(deckShuffles, side) ?? null;
 export const useIdentityPulse = (side: SideCode): number => useFxKey(identityPulses, side) ?? 0;

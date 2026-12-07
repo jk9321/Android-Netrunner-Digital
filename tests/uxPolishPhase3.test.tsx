@@ -26,6 +26,7 @@ import {
   useRunEnded,
   useRunInitiated,
   useRunRedirect,
+  useSideMulliganFx,
   useStatCallout,
   useSubroutineToasts,
   useTagBeams,
@@ -1119,10 +1120,12 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     const mulFx = emitTableFx(sMulPrev, sMulled, null);
     expect(mulFx.mulligan).toMatchObject({ side: 'runner' });
     expect(mulFx.mulligan?.newHandCardIds).toHaveLength(5);
+    expect(mulFx.mulligan?.oldHandCardCodes).toHaveLength(5);
+    expect(mulFx.mulligan?.newHandCardCodes).toHaveLength(5);
     expect(renderHookValue(() => useMulliganFx())).toMatchObject({ side: 'runner' });
+    expect(renderHookValue(() => useSideMulliganFx('runner'))).toMatchObject({ side: 'runner' });
 
     // Opponent hidden-hand mulligan (e.g. Corp AI mulligans when playing Runner) fires from the signal alone; Keep does not
-    clearTableFx();
     const sOppMulPrev = newGame();
     sOppMulPrev.turnNumber = 0;
     sOppMulPrev.pendingPrompts = [{ id: 'p-mul-corp', kind: 'mulligan' as const, side: 'corp' as const, message: 'Keep or mulligan?' }];
@@ -1143,7 +1146,10 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     const sOppMulled = cloneState(sOppMulPrev);
     sOppMulled.pendingPrompts = [];
     emitSignal(sOppMulled, { type: 'mulligan', side: 'corp' });
-    expect(detectTableFx(sOppMulPrev, sOppMulled, 'corp').mulligan).toEqual({ side: 'corp', newHandCardIds: [] });
+    expect(emitTableFx(sOppMulPrev, sOppMulled, 'corp').mulligan).toEqual({ side: 'corp', newHandCardIds: [] });
+    // Corp mulligan must not clobber an active Runner mulligan on its own side channel
+    expect(renderHookValue(() => useSideMulliganFx('corp'))).toMatchObject({ side: 'corp' });
+    expect(renderHookValue(() => useSideMulliganFx('runner'))).toMatchObject({ side: 'runner' });
   });
 
   it('routes Option D damage FX as Backfeed during ice encounters and Hazard Packets from exact origins outside encounters', () => {
