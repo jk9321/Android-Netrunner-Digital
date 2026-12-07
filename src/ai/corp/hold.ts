@@ -13,6 +13,7 @@ import { FAIL, Traversal, chargeWork, lends, lose, searchIce, searchTarget, work
 import { registerGathering } from '../walk/gathering';
 import { linkValue } from '../../core/scripts/effects';
 import { additionalRunCost } from '../../core/engine/actions/run';
+import { activeCards } from '../../core/engine/triggers';
 import { serverApproachTolls } from '../walk/tolls';
 import { isCentral, runCreditKind } from '../walk/runCredits';
 import { rigHostsOf } from '../walk/hosts';
@@ -473,6 +474,8 @@ function preventerOf(state: GameState, start: WalkStart): Pick<WalkBoard, 'first
 
 /** The additional cost to run each target server (6.9.1a; WalkBoard.runCosts), the servers with one only. */
 function runCostsOf(state: GameState, targets: WalkTarget[]): Pick<WalkBoard, 'runCosts'> {
+  // One scan first: most boards hold no card with an additional run cost (the engine's modifiers.runCost)
+  if (!activeCards(state).some(c => getCardScript(c.cardCode)?.modifiers?.runCost)) return {};
   const costs: Record<string, { clicks: number; credits: number }> = {};
   for (const t of targets) {
     const cost = additionalRunCost(state, t.server);
