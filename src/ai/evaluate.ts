@@ -10,7 +10,7 @@ import { breakerTypeWorth, iceTypeOdds, iceWorth } from './iceValues';
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth } from './handValues';
-import { RATES, cardRate, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
+import { RATES, cardRate, corpDecksOut, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, runSuccess, stealOdds } from './effectValues';
 import { remoteAgendaOdds, trapOdds, trashedCardCost } from './runs';
 import { P, plan, pricing, withPricing } from './pricing';
@@ -529,6 +529,8 @@ export const evalCalls = { n: 0 };
 export function evaluate(state: GameState, side: SideCode): number {
   evalCalls.n++;
   if (state.winner) return logValue('gameEnd', 'evaluate', state, state.winner === side ? 1000 : -1000, side);
+  // R&D below the Corp's floor: the Runner wins at the Corp's next draw (valueModel.ts corpDecksOut)
+  if (corpDecksOut(state)) return logValue('gameEnd', 'evaluate deck-out', state, side === 'runner' ? 1000 : -1000, side);
   const other: SideCode = side === 'corp' ? 'runner' : 'corp';
   return sideStrength(state, side, side) - sideStrength(state, other, side);
 }
