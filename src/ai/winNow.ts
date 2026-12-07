@@ -4,7 +4,7 @@ import { certainHandCards, pointsToWin } from '../core/engine/helpers';
 import { plan } from './pricing';
 import { tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
-import { CARDS, clicksGivenOf, dividendsOf, placesCountersOf } from './cards';
+import { CARDS, asAgendaPointsOf, clicksGivenOf, dividendsOf, placesCountersOf, scoresArchivedAgendaOf } from './cards';
 import { ownTurnDamage } from './effectValues';
 import { stealWins } from './valueModel';
 import { serverHold } from './corp/hold';
@@ -135,13 +135,19 @@ function canStillWin(state: GameState, need?: number): boolean {
     ? { ...state, corp: { ...corp, badPublicity: Infinity }, runner: { ...state.runner, tags: Infinity, coreDamage: Infinity } }
     : state;
   // An agenda scored can't also be spent as a source (Slash and Burn Agriculture trashes itself): its own share comes off
+  // Regenesis: the best facedown agenda in Archives rides along while no Corp card went to Archives this turn (an upper
+  // bound: the score itself may archive a card first)
+  const archived = turnFlag(state, TurnFlag.corpCardsArchived) ? 0 : Math.max(0, ...corp.archives.faceDown.filter(c => cardDef(c).type_code === 'agenda').map(c => cardDef(c).agenda_points ?? 0));
   const agendas = [...corp.hq, ...installed]
     .filter(c => cardDef(c).type_code === 'agenda')
     .map(c => ({
       card: c,
-      points: (cardDef(c).agenda_points ?? 0) + (need === undefined && !hq.has(c.instanceId) ? scoreProgress(state, c) : 0),
+      points: (cardDef(c).agenda_points ?? 0) + (scoresArchivedAgendaOf(c.cardCode) ? archived : 0) + (need === undefined && !hq.has(c.instanceId) ? scoreProgress(state, c) : 0),
       cost: Math.max(0, advancementRequirement(atMost, c) - (c.advancementCounters ?? 0)) + (hq.has(c.instanceId) ? 1 : 0) + (own.get(c.instanceId) ?? 0),
-    }));
+    }))
+    // An operation that goes to the score area as an agenda (CardAI asAgenda: Myōshu, Backroom Machinations): its points
+    // for the click that plays it (its play condition and cost are the search's)
+    .concat(corp.hq.filter(c => asAgendaPointsOf(c.cardCode) > 0).map(c => ({ card: c, points: asAgendaPointsOf(c.cardCode), cost: 1 + (own.get(c.instanceId) ?? 0) })));
   // Smallest total cost reaching the points needed (a handful of agendas: every subset); and the most points a set
   // that fits can score (the kill side's Neurospike)
   let best = Infinity;

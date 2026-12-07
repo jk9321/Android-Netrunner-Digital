@@ -289,7 +289,8 @@ const NO_HIT: AccessHit = { damage: 0, tags: 0, credits: 0 };
  * damage" in the text (Angelique's Threat ability does 1 meat; her access does 2). Where it springs is the sentence's own
  * (Urtica "while it is installed", Angelique "while it is rezzed", Byte! and Behold! "anywhere except in Archives"). Byte!: a tag and 3 net if the Corp pays
  * 4; Behold!: 2 tags if the Corp pays 4; Urtica Cipher: 2 net plus 1 per advancement counter while installed; Esca: 1
- * credit lost, and 1 net if the Runner is tagged; Angelique: 2 meat while rezzed if the Corp pays 2. Nothing where the
+ * credit lost, and 1 net if the Runner is tagged; Angelique: 2 meat while rezzed if the Corp pays 2; Chekist Scion: a tag plus 1 per advancement counter while installed;
+ * Mavirus: 1 net while rezzed. Nothing where the
  * card's text keeps it from springing in `zone`, or when the Corp can't pay. Credits lost come from the credit pool (the
  * engine's loseCredits). Read on the board the access happens on (the Corp's credits, the Runner's tags).
  */
@@ -308,10 +309,37 @@ export function accessHit(state: GameState, code: string, advancements: number, 
   if (pay && state.corp.credits < Number(pay[1])) return NO_HIT;
   const m = clause.match(/do (\d+) (?:net|meat) damage/i);
   const untagged = /if they are tagged, do/i.test(clause) && state.runner.tags === 0;
-  const damage = m && !untagged ? Number(m[1]) + (/plus 1 net damage for each hosted advancement counter/i.test(clause) ? advancements : 0) : 0;
-  const tags = Number(clause.match(/give (?:the runner|them) (\d+) tags?/i)?.[1] ?? 0);
+  // Mavirus: "If this upgrade is rezzed, do 1 net damage"
+  const unrezzed = /if this (?:upgrade|asset) is rezzed, do/i.test(clause) && zone !== 'rezzed';
+  const damage = m && !untagged && !unrezzed ? Number(m[1]) + (/plus 1 net damage for each hosted advancement counter/i.test(clause) ? advancements : 0) : 0;
+  // Chekist Scion: "give them 1 tag plus 1 tag for each hosted advancement counter"
+  const tags = Number(clause.match(/give (?:the runner|them) (\d+) tags?/i)?.[1] ?? 0) + (/plus 1 tag for each hosted advancement counter/i.test(clause) ? advancements : 0);
   const credits = Number(clause.match(/(?:they|the runner) loses? (\d+) credits?/i)?.[1] ?? 0);
   return { damage, tags, credits };
+}
+
+/**
+ * Advancement counters the Corp may still place on an installed card it can advance before the Runner accesses `serverId`
+ * (CardAI placesAdvancement): the Corp identity's counter on the turn's first successful run (none once a run this turn
+ * has succeeded, the current one included: its counter is on the board already), and one per rezzed encounter ice still
+ * ahead on the server while the Corp can pay. The Corp is taken to place them all on the accessed card (the Runner's worst
+ * case, as the flatline guard needs). Named approximations: ice the Corp could still rez in the run is not counted; the
+ * Corp's credits are read once, not per encounter's other costs. Read by runs.ts priceServer for trapHit and trapCost.
+ */
+export function placedBeforeAccess(state: GameState, serverId: string): number {
+  const identity = CARDS[state.corp.identity.cardCode]?.placesAdvancement;
+  let placed = identity?.when === 'firstSuccessfulRun' && !state.runsThisTurn.some(r => r.successful) ? 1 : 0;
+  const ice = state.corp.servers[serverId]?.ice ?? [];
+  const run = state.activeRun && state.activeRun.server === serverId ? state.activeRun : undefined;
+  const ahead = run ? ice.slice(0, Math.max(0, ice.length - run.icePassed)) : ice;
+  let credits = state.corp.credits;
+  for (const card of ahead) {
+    const fact = card.isRezzed ? CARDS[card.cardCode]?.placesAdvancement : undefined;
+    if (fact?.when !== 'encounter' || credits < fact.credits) continue;
+    credits -= fact.credits;
+    placed++;
+  }
+  return placed;
 }
 
 /** Net or meat damage a card does when accessed in `zone` (accessHit's damage; 0 for Clearinghouse, Behold!). */
@@ -498,6 +526,13 @@ export function coreDamageWorth(state: GameState): number {
   const limit = state.runner.handSizeLimit ?? 5;
   const clock = Math.max(0, flatlineOdds(state, limit - 1, true) - flatlineOdds(state, limit, true));
   return coreSlotWorth(state) + flatlineWorth(state) * clock;
+}
+
+/** Share of a card's rate one card the Corp trashes to sabotage is worth (it trashes its least useful: a rough guess, new-set rule). */
+const SABOTAGE_SHARE = 0.6;
+/** Sabotage n (rules 10.12): the Corp trashes n cards of its choice from HQ and/or the top of R&D. Read by Time Bomb and the Midnight Sun saboteurs. */
+export function sabotageWorth(state: GameState, n: number): number {
+  return n * SABOTAGE_SHARE * cardRate(state, 'corp', 'now');
 }
 
 export interface CorpEffect {

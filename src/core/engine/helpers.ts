@@ -4,11 +4,17 @@ import { cardDef, getCardDefinition } from '../cards';
 import { IllegalActionError } from './errors';
 import { addLog } from './log';
 import { getCardScript } from '../scripts';
+import { CORP_CARDS_ARCHIVED } from './flags';
 
 export const WINNING_SCORE = 7;
 
 export function illegal(message: string): never {
   throw new IllegalActionError(message);
+}
+
+/** Counts Corp cards added to Archives this turn, from anywhere (Regenesis); call beside every push into Archives. */
+export function noteArchived(state: GameState, count = 1): void {
+  if (count > 0) state.turnFlags[CORP_CARDS_ARCHIVED] = (state.turnFlags[CORP_CARDS_ARCHIVED] ?? 0) + count;
 }
 
 /** Identifies the current turn, e.g. "3-corp". */
@@ -197,6 +203,7 @@ export function trashInstalledCorpCard(state: GameState, server: ServerState, ca
   card.isRezzed = false;
   delete card.faceUp;
   card.advancementCounters = 0;
+  noteArchived(state);
   if (visible) {
     state.corp.archives.faceUp.push(card);
   } else {

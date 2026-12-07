@@ -13,12 +13,12 @@ import { rezCost } from '../core/engine/cardEffects';
 import { isPsiStep } from '../core/scripts/effects';
 import { frameKeys, modelling, P, plan, pricing } from './pricing';
 import { K } from './params';
-import { handByCard, ownHandValue, withKnownCards } from './handValues';
+import { handByCard, heldWorth, ownHandValue, withKnownCards } from './handValues';
 import { SHRED_STEP } from '../core/engine/runEnd';
 import { ABILITY_ORDER_STEP } from '../core/engine/triggers';
 import { promptCardFaces, viewShownBeforePrompts } from '../core/view';
 import { knownToCorpInRd } from '../core/engine/rdKnowledge';
-import { memo } from './valueModel';
+import { cardRate, corpDecksOut, memo } from './valueModel';
 import { builtBoard } from './boards';
 import { runnerPorts } from './runnerPorts';
 import { chainStats, noteSwallowed, runTermStats, runnerOtherKinds } from './stepCounts';
@@ -676,6 +676,11 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     return { ...base, choice: { kind: 'effect_choice', optionId: 'use' } };
   }
 
+  // Sabotage (rules 10.12): the Corp's own pick of HQ cards, the rest off the top of R&D
+  if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.step === 'sabotage') {
+    return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: sabotagePick(state, prompt.candidateIds, Number(prompt.source.data?.x ?? prompt.max), prompt.min, prompt.max) } };
+  }
+
   // Deck-aware AI: PT Untaian's paid advancement goes where it does the most. An L-48 debt (plan.corpDebts.untaianPick,
   // a placed trap counter's worth (placedCounterWorth), which the board value does not hold
   if (plan().corpDebts.untaianPick && side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === '35047') {
@@ -807,6 +812,29 @@ export function meliesSide(state: GameState): 'hq' | 'rd' | 'archives' {
  * agenda behind ice gets closer to scoring, a trap hits harder (Urtica
  * Cipher) or reads as an agenda; nothing worth it, or no spare credit: skip.
  */
+/**
+ * The Corp's sabotage answer: never takes R&D below the Corp's floor, counted after its next draw, while HQ can cover
+ * (valueModel.ts corpDecksOut: a mandatory draw from an empty R&D loses the game, rule 1.7.2c); beyond that, cheapest
+ * first: an HQ card
+ * (heldWorth) goes before an unknown R&D card (the deck's card rate) only when it is worth less.
+ */
+export function sabotagePick(state: GameState, candidateIds: string[], x: number, min: number, max: number): string[] {
+  // The fewest HQ cards that keep R&D above the Corp's floor (corpDecksOut) after its next draw too, where HQ can cover:
+  // R&D 1 after a sabotage leaves the Corp one turn before it loses at the draw after (rule 1.7.2c)
+  const rd = state.corp.rd.length;
+  let must = Math.max(min, 0);
+  while (must < max && corpDecksOut(state, rd - (x - must) - 1)) must++;
+  const deckCard = cardRate(state, 'corp', 'now');
+  const hq = candidateIds
+    .map(id => state.corp.hq.find(c => c.instanceId === id))
+    .filter((c): c is CardInstance => !!c)
+    .map(c => ({ id: c.instanceId, worth: heldWorth(state, c, 'corp') }))
+    .sort((a, b) => a.worth - b.worth);
+  const picked = hq.slice(0, must);
+  for (const c of hq.slice(must)) if (picked.length < max && c.worth < deckCard) picked.push(c);
+  return picked.map(c => c.id);
+}
+
 export function untaianPick(state: GameState, candidateIds: string[]): string[] {
   if (state.corp.credits < 2) return [];
   let best: { id: string; value: number } | null = null;

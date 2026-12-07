@@ -6,13 +6,17 @@ import { isStealth } from '../../core/engine/cardEffects';
  * credits the walk counts as run-time credits on the Runner's turn, and in which sum (corp/hold.ts runCredits, the first
  * state's `hosted` and `stealth`): a stealth card's credits are `stealth` (they pay a plan's stealth part and, during a
  * run, any other cost: Methuselah, Touchstone); another card's whose hosted credits pay during runs are `hosted`; any
- * other card's are neither. Read by the gathering (runCredits) and by the planner's playout, which takes the line's spend
+ * other card's are neither. `central`: the run is on a central server (false: Cezve's credits are neither). Read by the gathering (runCredits) and by the planner's playout, which takes the line's spend
  * off these cards (runner/read.ts runOutcome), so the two never disagree on which cards they are. Here, not in
  * corp/hold.ts: runner/ imports nothing of corp/ (tests/codeHealth.test.ts), and the walk's directory may hold a
  * card fact read from src/core (it imports no value of the rest of src/ai).
  */
-export function runCreditKind(card: CardInstance): 'hosted' | 'stealth' | undefined {
+export function runCreditKind(card: CardInstance, central = true): 'hosted' | 'stealth' | undefined {
   if (isStealthCard(card)) return 'stealth';
-  return getCardScript(card.cardCode)?.paysDuringRuns ? 'hosted' : undefined;
+  const script = getCardScript(card.cardCode);
+  // Cezve's credits pay only during runs on central servers (the engine's paysDuringCentralRunsOnly, cardEffects.ts runPayers)
+  return script?.paysDuringRuns && (central || !script.paysDuringCentralRunsOnly) ? 'hosted' : undefined;
 }
+/** A central server (HQ, R&D, Archives): where a run's paysDuringCentralRunsOnly credits pay. */
+export const isCentral = (server: string): boolean => server === 'hq' || server === 'rd' || server === 'archives';
 export const isStealthCard = isStealth; // the engine's own Stealth test, read by the walk's sums and runner/cardCredits.ts runPayers (R-146: one copy)

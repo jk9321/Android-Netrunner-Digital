@@ -39,6 +39,8 @@ export const RunFlag = {
   bakerRedirect: 'baker_redirect',
   /** Prefix, one switch per card: that card's abilities cannot break subroutines for the rest of the run (Hafrún). Key: cannotBreakKey(). */
   cannotBreakPrefix: 'cannot_break:',
+  /** Switch. Cards in the root of the attacked server lose all abilities during this run (Light the Fire!). */
+  rootLosesAbilities: 'root_loses_abilities',
   /** Prefix, one switch per ice: during each encounter with it this run, at most 1 of its printed subroutines can be broken (Unsmiling Tsarevna). */
   breakOnePrintedPrefix: 'break_one_printed:',
 } as const;
@@ -67,6 +69,15 @@ export function tsakhiaPending(state: GameState, instanceId: string): string | n
   const server = tsakhiaChosen(state, instanceId);
   return server && state.corp.servers[server] && !state.turnFlags[tsakhiaUsedKey(instanceId)] ? server : null;
 }
+
+/**
+ * Turn flag (GameState.turnFlags, gone as the turn ends): the Runner cannot use paid abilities printed on bioroid ice
+ * this turn (Hákarl 1.0), so neither a bioroid's click break nor any other ability it prints for the Runner.
+ */
+export const BIOROID_PAID_LOCKED = 'bioroid-paid-locked';
+
+/** Turn flag: Corp cards added to Archives this turn (Regenesis, rule 9.3.2c). Listed in TurnFlag (cardEffects.ts) as corpCardsArchived. */
+export const CORP_CARDS_ARCHIVED = 'corp_cards_archived';
 
 /** Keys of EncounterState.flags kept by the engine and the cards. All end with the encounter. */
 export const EncounterFlag = {

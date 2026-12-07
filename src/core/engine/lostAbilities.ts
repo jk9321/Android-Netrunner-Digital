@@ -2,13 +2,15 @@ import { CardInstance } from '../types/card';
 import { GameState } from '../types/state';
 import { getCardScript } from '../scripts';
 import { IceScript } from '../scripts/types';
+import { RunFlag } from './flags';
 
 /**
  * Cards that lose all their abilities (rules 9.1.9a: a lost ability is completely ignored):
  * - ice hosting a program whose script says `hostLosesAbilities` (Hush: "Host ice cannot gain abilities and loses all
  *   abilities except its printed subroutines");
  * - a card marked `losesAbilitiesThroughCorpTurn` (Klevetnik: "That resource loses all abilities until your next turn
- *   ends"), until the Corp turn of that number ends.
+ *   ends"), until the Corp turn of that number ends;
+ * - a card in the root of the attacked server during a run with RunFlag.rootLosesAbilities (Light the Fire!).
  *
  * eachActiveCard (triggers.ts) leaves such a card out, so its triggers, constant effects and paid abilities do
  * nothing; activeIceScript() strips a hushed ice's script down to its printed subroutines.
@@ -32,7 +34,14 @@ function lostThroughNow(state: GameState, card: CardInstance): boolean {
 
 /** Does this card have no abilities now? `hushed` is hushedIce(state), when the caller already has it. */
 export function abilitiesLost(state: GameState, card: CardInstance, hushed: Set<string> | null = hushedIce(state)): boolean {
-  return lostThroughNow(state, card) || !!hushed?.has(card.instanceId);
+  return lostThroughNow(state, card) || !!hushed?.has(card.instanceId) || inDousedRoot(state, card);
+}
+
+/** A card in the root of the server attacked by a run whose root cards lose all abilities (Light the Fire!, RunFlag.rootLosesAbilities). */
+function inDousedRoot(state: GameState, card: CardInstance): boolean {
+  const run = state.activeRun;
+  if (!run?.runFlags?.[RunFlag.rootLosesAbilities]) return false;
+  return !!state.corp.servers[run.server]?.root.some(c => c.instanceId === card.instanceId);
 }
 
 /** The ice's script as it applies now: only its printed subroutines while it has lost its other abilities (Hush). */

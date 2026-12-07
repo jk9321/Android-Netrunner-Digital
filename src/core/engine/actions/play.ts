@@ -5,7 +5,7 @@ import { cardDef } from '../../cards';
 import { getCardScript } from '../../scripts';
 import { NotImplementedError } from '../errors';
 import { addLog } from '../log';
-import { illegal, removeCard, requireActionPhase, requireClicks } from '../helpers';
+import { illegal, removeCard, requireActionPhase, requireClicks, noteArchived } from '../helpers';
 import { runnerHandZone } from './install';
 import { bumpTurnFlag, TurnFlag, whenSettled } from '../cardEffects';
 import { activeCards, fireTrigger } from '../triggers';
@@ -36,7 +36,8 @@ function playClickDiscount(state: GameState, side: SideCode, card: CardInstance)
 
 /** An operation's or event's play cost right now (Tailgate: 1 less for each ice protecting HQ). */
 export function playCost(state: GameState, card: CardInstance): number {
-  const cost = (cardDef(card).cost || 0) + (getCardScript(card.cardCode)?.playCostModifier?.(state, card) ?? 0);
+  let cost = (cardDef(card).cost || 0) + (getCardScript(card.cardCode)?.playCostModifier?.(state, card) ?? 0);
+  for (const c of activeCards(state)) cost += getCardScript(c.cardCode)?.modifiers?.playCost?.(state, c, card) ?? 0;
   return Math.max(0, cost);
 }
 
@@ -83,8 +84,10 @@ export function playCardFrom(state: GameState, side: SideCode, card: CardInstanc
   state[side].credits -= cost;
   removeCard(zone, card);
   card.isRezzed = true;
-  if (side === 'corp') state.corp.archives.faceUp.push(card);
-  else state.runner.heap.push(card);
+  if (side === 'corp') {
+    state.corp.archives.faceUp.push(card);
+    noteArchived(state);
+  } else state.runner.heap.push(card);
 
   const clicks = options.clicksSpent ? `${'[click]'.repeat(options.clicksSpent)} and ` : '';
   addLog(state, side, `${side === 'corp' ? 'Corp' : 'Runner'} spent ${clicks}${cost} [credit] to play ${def.title}.`, card.cardCode);

@@ -3,7 +3,7 @@ import { GameState } from '../types/state';
 import { cardDef } from '../cards';
 import { nextInt } from '../rng';
 import { addLog } from './log';
-import { findCardAnywhere, noteTrashedFromHand, removeCard } from './helpers';
+import { findCardAnywhere, noteTrashedFromHand, removeCard, noteArchived } from './helpers';
 import { getCardScript } from '../scripts';
 import { bumpTurnFlag, TurnFlag } from './cardEffects';
 import { fireTrigger } from './triggers';
@@ -147,7 +147,10 @@ export function uninstallRunnerCard(state: GameState, card: CardInstance, to: 'h
   else state.runner.stack.push(card);
   // Cards hosted faceup on it (Bling, Madani, Detente) go to their owners' discard piles
   for (const hosted of card.hostedCards ?? []) {
-    if (cardDef(hosted).side_code === 'corp') state.corp.archives.faceUp.push(hosted);
+    if (cardDef(hosted).side_code === 'corp') {
+      state.corp.archives.faceUp.push(hosted);
+      noteArchived(state);
+    }
     else state.runner.heap.push(hosted);
   }
   card.hostedCards = [];
