@@ -175,7 +175,7 @@ describe('the hold walk against a brute force of the same model (brief section 6
         if (holds === null) continue;
         holdsAsked++;
         if (holds) held++;
-        const h = inCorp(s, () => serverHold(s, 'remote1', { when: 'runnerTurn', rigOnly: true }));
+        const h = inCorp(s, () => serverHold(s, 'remote1', { when: 'runnerTurn' }));
         if (h.holds !== holds) misses.push(`#${n} holds: walk ${h.holds}, brute ${holds}`);
       }
     }
@@ -340,7 +340,7 @@ describe('the hold walk against a brute force of the same model (brief section 6
         const holds = inCorp(s, () => bruteHolds(nextTurnBoard(s), 'hq'));
         if (holds === null) continue;
         holdsAsked++;
-        const h = inCorp(s, () => serverHold(s, 'hq', { when: 'runnerTurn', rigOnly: true }));
+        const h = inCorp(s, () => serverHold(s, 'hq', { when: 'runnerTurn' }));
         if (h.holds !== holds) misses.push(`#${n} holds: walk ${h.holds}, brute ${holds}`);
       }
     }
@@ -388,7 +388,7 @@ describe('the hold walk against a brute force of the same model (brief section 6
         const holds = inCorp(s, () => bruteHolds(nextTurnBoard(s), 'remote1'));
         if (holds === null) continue;
         holdsAsked++;
-        const h = inCorp(s, () => serverHold(s, 'remote1', { when: 'runnerTurn', rigOnly: true }));
+        const h = inCorp(s, () => serverHold(s, 'remote1', { when: 'runnerTurn' }));
         if (h.holds !== holds) misses.push(`#${n} holds: walk ${h.holds}, brute ${holds}`);
       }
     }
@@ -599,7 +599,7 @@ describe('the hold walk with the money a run brings as it begins (run-begin star
         if (holds === null) continue;
         holdsAsked++;
         if (holds) held++;
-        const h = inCorp(s, () => serverHold(s, 'remote1', { when: 'runnerTurn', rigOnly: true }));
+        const h = inCorp(s, () => serverHold(s, 'remote1', { when: 'runnerTurn' }));
         if (h.holds !== holds) misses.push(`#${n} holds: walk ${h.holds}, brute ${holds}`);
       }
     }
@@ -667,7 +667,7 @@ describe('the hold walk with the money a run brings as it begins (run-begin star
       asked++;
       const holds = each.every(Boolean);
       if (holds) held++;
-      const h = inCorp(s, () => serverHold(s, 'remote1', { when: 'runnerTurn', rigOnly: true }));
+      const h = inCorp(s, () => serverHold(s, 'remote1', { when: 'runnerTurn' }));
       if (h.holds !== holds) misses.push(`#${n}: walk ${h.holds}, brute ${holds} (${each})`);
     }
     expect(asked).toBeGreaterThan(400);

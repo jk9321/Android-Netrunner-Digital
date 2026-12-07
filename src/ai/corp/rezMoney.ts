@@ -116,9 +116,7 @@ function holdingRez(
   const unholdable: string[] = [];
   for (const id of stakedServers(state, without)) {
     if (id === except) continue;
-    // The rig alone (rigOnly): the money is kept for the rez that holds against what the Runner has; where it finds a
-    // breaker from its list the money is moot, and where it does not, that rez is what holds (hold.ts listHold)
-    const h = from?.rest ? serverHold(state, id, { when: 'restOfTurn', corpCredits: Infinity, runnerCredits: from.credits }) : serverHold(state, id, { when: 'runnerTurn', corpCredits: Infinity, rigOnly: true });
+    const h = from?.rest ? serverHold(state, id, { when: 'restOfTurn', corpCredits: Infinity, runnerCredits: from.credits }) : serverHold(state, id, { when: 'runnerTurn', corpCredits: Infinity });
     if (h.holds) {
       byServer[id] = h.rezCost;
       rezIds[id] = h.rez ?? [];

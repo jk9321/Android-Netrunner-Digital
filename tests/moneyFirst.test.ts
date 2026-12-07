@@ -37,18 +37,14 @@ function turn(ai: Agent): { picks: string[]; credits: number } {
 // Untangle U1d commit 3 (F138): on the spare click the planner's draw line drew Tithe in its one deal and every reply
 // sample kept it in HQ (-12.56, under the advance's -9.68); dealt again with R&D in each sample it reads -3.77, the
 // planner picks the draw, and M1 then takes the click for Hedge Fund (gain 9). A behaviour change named in the U1d hand-off.
-// The hold read on the Runner's deck list (corp/hold.ts): Cleaver, Marjanah and Mayfly in the starter deck make the Runner
-// more likely than not to get past a lone Palisade next turn, so no two-turn line holds and Hub stays in HQ; Hedge Fund
-// is the first pick.
 describe('money step M1: a netting econ operation is the counted pick', () => {
-  it('the Normal Corp plays Hedge Fund first, then installs Tithe and Whitespace (no held line)', { timeout: 120_000 }, () => {
+  it('the Normal Corp installs the held line, then M1 takes the spare click for Hedge Fund', { timeout: 120_000 }, () => {
     const t = turn(new HeuristicCorpAI({ }));
-    expect(t.picks.slice(0, 3)).toEqual(['PLAY_OPERATION_OR_EVENT:Hedge Fund', 'INSTALL_CARD:Tithe', 'INSTALL_CARD:Whitespace']);
+    expect(t.picks.slice(0, 3)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub', 'PLAY_OPERATION_OR_EVENT:Hedge Fund']);
   });
-  // Its later picks are the time-boxed search's (search.ts samples until a wall-clock deadline): under a loaded suite
-  // the second was a credit, alone Whitespace, so only the first is pinned
-  it('the Hard Corp plays Hedge Fund first too', { timeout: 120_000 }, () => {
-    expect(turn(createAgent('corp', 'hard')).picks[0]).toBe('PLAY_OPERATION_OR_EVENT:Hedge Fund');
+  // The Hard Corp's search (off in play) picks Hedge Fund on the spare click, over the order's advance
+  it('the Hard Corp installs the same two cards first', { timeout: 120_000 }, () => {
+    expect(turn(createAgent('corp', 'hard')).picks.slice(0, 2)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub']);
   });
 });
 

@@ -1,6 +1,5 @@
 import { actingSide, createInitialGameState, createCardInstance, cardDef, currentStep, executeAction, getLegalActions, priorityHolder, GameAction, GameState, CardTypeCode, SideCode } from '../src/core';
 import { GameSetup } from '../src/core/engine/gameState';
-import { isIcebreaker } from '../src/core/engine/ice';
 import { sampleGameSetup } from './sampleDecks';
 
 /** A starter-deck game still waiting on both mulligan decisions. */
@@ -98,16 +97,6 @@ export function installProgramForTest(state: GameState, code: string): string {
   state.runner.rig.programs.push(card);
   state.runner.memoryUnitsUsed += cardDef(card).memory_cost || 0;
   return card.instanceId;
-}
-
-/**
- * The Runner's icebreakers out of its grip and stack, into the heap (a public zone): a board where the Runner has no
- * breaker to find, so a Corp read of its deck list (corp/hold.ts) finds none either.
- */
-export function heapBreakers(state: GameState): void {
-  state.runner.heap.push(...state.runner.grip.filter(isIcebreaker), ...state.runner.stack.filter(isIcebreaker));
-  state.runner.grip = state.runner.grip.filter(c => !isIcebreaker(c));
-  state.runner.stack = state.runner.stack.filter(c => !isIcebreaker(c));
 }
 
 /** Starts the Runner's turn, runs the server and continues once (into the first encounter). */

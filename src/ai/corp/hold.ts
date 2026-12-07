@@ -1,8 +1,6 @@
 import { CardInstance, GameState, activePrompt, cardDef, getCardScript, isLegalAction, rezCostOf, availableCredits } from '../../core';
 import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
-import { breakBlocker, breakerScript, iceScript, iceSubroutines, iceSubtypes, installedIcebreakers, isIcebreaker } from '../../core/engine/ice';
-import { runnerInstallCost } from '../../core/engine/actions/install';
-import { runnerHidden } from '../hiddenPool';
+import { breakBlocker, iceScript, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
 import { activeIceScript, iceHushed } from '../../core/engine/lostAbilities';
 import { approachFacts, bioroidBreakClicks, breakPlans, breakRoom, clickBreaks, iceFacts, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts, SWAP_LABEL } from '../runs';
 import { CARDS } from '../cards';
@@ -58,8 +56,6 @@ export interface HoldOptions {
   mustRez?: string[];
   /** 'thisRun': whether the unrezzed ice further in may be rezzed too (stopCost's `further`; default true). */
   further?: boolean;
-  /** 'runnerTurn': the walk of the installed rig alone, without the deck list's breakers (listHold not asked). */
-  rigOnly?: boolean;
 }
 
 export interface Hold {
@@ -124,90 +120,7 @@ export function serverHold(state: GameState, server: string, opts: HoldOptions):
     const board = afterRun(state);
     return counted(() => walkRunnerTurn(board, server, opts.corpCredits ?? state.corp.credits, restOfTurn(board, opts.runnerCredits)));
   }
-  const board = nextTurnBoard(state);
-  const credits = opts.corpCredits ?? state.corp.credits;
-  return counted(() => {
-    const held = walkRunnerTurn(board, server, credits);
-    return held.holds && !opts.rigOnly ? listHold(board, server, credits, held) : held;
-  });
-}
-
-/**
- * 'runnerTurn' on a server the walk holds, with the Runner's deck list (RULE-HIDDEN-INFO: the Corp may know both lists).
- * The walk reads the installed rig. Where some ice of the server has a subtype no installed icebreaker breaks, an
- * icebreaker of the list that breaks it (its script's `breaks`) may be found this turn: each such card is walked
- * installed as the turn begins, its click and install cost (runnerInstallCost) taken from the turn (rules 5.2.7d, 8.5;
- * 8.5.6c: a program may be trashed to make room, so memory is not read), then with a click less for each card drawn
- * first (5.2.7c) while it still gets in: the card is found in the grip or in those draws. The server holds unless the
- * Runner more likely than not finds one that gets in: the grip's unseen cards and the stack are dealt as the Corp's
- * guesses deal them (hiddenPool.ts runnerHidden), so the chance is that deal's (noneFound); certain where a grip card the
- * Corp has seen is one. The answer then is a card's walk (`holds` false, its need and budget). A kept answer charges
- * back the walk work it cost, as turnAnswers' do. Once per board, server and credits, on valueModel's memo.
- */
-function listHold(board: GameState, server: string, corpCredits: number, held: Hold): Hold {
-  const ice = board.corp.servers[server]?.ice ?? [];
-  if (!ice.length) return held;
-  let fresh = false;
-  const kept = memo(board, `listHold:${server}:${corpCredits}`, () => {
-    fresh = true;
-    const mark = workMark();
-    const hold = listWalk(board, server, corpCredits, ice);
-    return { hold, work: workSince(mark) };
-  });
-  if (!fresh) chargeWork(kept.work);
-  return kept.hold ?? held;
-}
-
-/** listHold's walks: the walk of the list card the Runner more likely than not finds and gets in with, else null. */
-function listWalk(board: GameState, server: string, corpCredits: number, ice: CardInstance[]): Hold | null {
-  const breaks = installedIcebreakers(board).map(c => breakerScript(c)?.breaks);
-  if (breaks.includes('any')) return null;
-  const open = new Set(ice.flatMap(c => iceSubtypes(c, board)).filter(t => !breaks.includes(t)));
-  if (!open.size) return null;
-  const { seen, unseen, grip } = runnerHidden(board);
-  const opens = (code: string): boolean => {
-    const card = { instanceId: '', cardCode: code } as CardInstance;
-    const b = isIcebreaker(card) ? breakerScript(card)?.breaks : undefined;
-    return b === 'any' || (!!b && open.has(b));
-  };
-  const codes = [...new Set([...seen, ...unseen].map(c => c.cardCode))].filter(opens).sort();
-  // A click to install and one to run (5.2.7d, 5.2.7f)
-  const from = nextTurn(board);
-  if (!codes.length || from.clicks < 2) return null;
-  // Each card that gets in: its walk, and the most cards the Runner may draw first and still get in with it
-  const gets = new Map<string, { hold: Hold; draws: number }>();
-  for (const code of codes) {
-    const card: CardInstance = { instanceId: `list:${code}`, cardCode: code, isRezzed: false, advancementCounters: 0, tokens: {}, hostedCardIds: [] };
-    const withCard: GameState = { ...board, runner: { ...board.runner, rig: { ...board.runner.rig, programs: [...board.runner.rig.programs, card] } } };
-    const credits = from.credits - runnerInstallCost(board, card);
-    const walk = (draws: number) => walkRunnerTurn(withCard, server, corpCredits, { ...from, clicks: from.clicks - 1 - draws, credits });
-    const hold = walk(0);
-    if (hold.holds) continue;
-    let draws = 0;
-    while (draws < from.clicks - 2 && !walk(draws + 1).holds) draws++;
-    gets.set(code, { hold, draws });
-  }
-  if (!gets.size) return null;
-  const known = [...gets.keys()].find(code => seen.some(c => c.cardCode === code));
-  if (known) return gets.get(known)!.hold;
-  // Each unseen copy is found if dealt into the grip or the draws its card allows; the walk kept is the card's most
-  // likely found (the first by card code among equals), so the verdict reads the deck list and not its order
-  const places = (code: string) => unseen.flatMap(c => (c.cardCode === code ? [grip + gets.get(code)!.draws] : []));
-  if (noneFound(unseen.length, [...gets.keys()].flatMap(places)) >= 1 / 2) return null;
-  const likeliest = [...gets.keys()].reduce((a, b) => (noneFound(unseen.length, places(b)) < noneFound(unseen.length, places(a)) ? b : a));
-  return gets.get(likeliest)!.hold;
-}
-
-/**
- * The chance a random order of `n` cards puts none of the marked ones among the first places each is found in (`places`,
- * one entry per marked card: the grip and the draws its card allows). With none found in the first i places, every marked
- * card is among the n - i left, so place i is clear of those still found there with chance (n - i - m) / (n - i).
- */
-function noneFound(n: number, places: number[]): number {
-  let p = 1;
-  const last = Math.max(0, ...places);
-  for (let i = 0; i < last && p > 0; i++) p *= Math.max(0, n - i - places.filter(k => k > i).length) / (n - i);
-  return p;
+  return counted(() => walkRunnerTurn(nextTurnBoard(state), server, opts.corpCredits ?? state.corp.credits));
 }
 
 /**

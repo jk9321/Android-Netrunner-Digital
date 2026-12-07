@@ -71,6 +71,13 @@ export const tuning = {
      */
     hiddenDraws: true,
     /**
+     * STOPGAP, removed when the level-up search lands (it deals the Runner's hidden cards and prices the risk itself;
+     * RULE-NUMBERS-SWITCHES): an agenda going from HQ to a server the hold walk holds is weighed against staying in HQ by
+     * the Runner's deck list, the chance it finds breakers the rig lacks (breakerOdds.ts) against the chance it takes the
+     * agenda from HQ (corp/candidates.ts listRiskOver). Off: the walk's verdict alone. Corp only.
+     */
+    listOddsStopgap: true,
+    /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
      * lives in oracle.ts. Never a default (codeHealth test); off for the Runner (sideOff.runner). grip: the Runner's whole
@@ -134,7 +141,7 @@ export const tuning = {
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
-  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
+  runner: ['scoreNow', 'scoreInTwo', 'listOddsStopgap', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
 };
 
 /**
