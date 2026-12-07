@@ -1,4 +1,4 @@
-import { shuffleRunnerStack } from '../../../engine/signals';
+import { shuffleRunnerStack, signalReveal } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { nextInt } from '../../../rng';
@@ -265,6 +265,7 @@ const bringThemHomeFlow = prompts({
     state.runner.stack.push(card);
     shuffleRunnerStack(state);
     addLog(state, 'corp', `Corp revealed ${title(card)} from the grip; the Runner shuffled it into the stack (Bring Them Home).`, card.cardCode);
+    signalReveal(state, 'runner', [card]);
     noteRevealed(state, 'corp', [card]);
   }),
 });
@@ -279,6 +280,7 @@ const bringThemHome: CardScript = {
       removeCard(state.runner.grip, card);
       state.runner.stack.unshift(card);
       addLog(state, 'corp', `Corp revealed ${title(card)} from the grip and added it to the top of the stack (Bring Them Home).`, card.cardCode);
+      signalReveal(state, 'runner', [card]);
       noteRevealed(state, 'corp', [card]);
     }
     if (threatLevel(state) >= 3 && state.runner.grip.length > 0 && availableCredits(state, 'corp') >= 2) {

@@ -21,6 +21,24 @@ interface UpdateEntry {
  */
 export const UPDATES: UpdateEntry[] = [
   {
+    id: '2026-12-07-parhelion-ai-ui',
+    date: 'December 7, 2026',
+    title: 'Parhelion, smarter AI and livelier animations',
+    items: [
+      { text: 'New cards: the Parhelion set is now available' },
+      { text: 'AI: Both AIs have been trained against thousands of practice games and play stronger' },
+      { text: 'UI/UX: Smoother animations for purges, mulligans, damage, breach replacements, cards removed from the game, shuffles, run ends and subroutines, plus a spotlight on each card you play' },
+    ],
+  },
+  {
+    id: '2026-11-30-coming-soon',
+    title: 'Coming soon',
+    items: [
+      { text: 'Further AI improvements' },
+      { text: 'Midnight Sun, the next set' },
+    ],
+  },
+  {
     id: '2026-11-30-runner-ai-ui',
     date: 'November 30, 2026',
     title: 'Runner AI fixes and a new look',
@@ -31,14 +49,6 @@ export const UPDATES: UpdateEntry[] = [
       { text: "AI: The Runner AI now accounts for Manegarm's toll at the approach before it runs" },
       { text: 'UI/UX: The board now looks different for each side, with a Corp theme and a Runner theme' },
       { text: 'UI/UX: Faction-themed background music, with a track for each Corp and Runner faction' },
-    ],
-  },
-  {
-    id: '2026-11-30-coming-soon',
-    title: 'Coming soon',
-    items: [
-      { text: 'Further AI improvements' },
-      { text: 'The next set: the Borealis cycle' },
     ],
   },
   {

@@ -884,6 +884,21 @@ function signalView(sg: SignalEntry, seen: (realId: string) => string | undefine
       const id = cardId === undefined ? undefined : seen(cardId);
       return id ? { ...rest, cardId: id } : rest;
     }
+    case 'reveal':
+      // A revealed card's code is public (1.21.3); its id only while the viewer sees its face (not in a hidden hand)
+      return {
+        ...sg,
+        cards: sg.cards.map(c => {
+          const id = c.id === undefined ? undefined : seen(c.id);
+          return id ? { id, code: c.code } : { code: c.code };
+        }),
+      };
+    case 'id_fired': {
+      // Identities are faceup to both sides, so the id is normally seen
+      const { cardId, ...rest } = sg;
+      const id = cardId === undefined ? undefined : seen(cardId);
+      return id ? { ...rest, cardId: id } : rest;
+    }
     default:
       return { ...sg };
   }

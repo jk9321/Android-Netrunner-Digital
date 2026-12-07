@@ -11,6 +11,7 @@ import { ScrollEdgeContainer } from './ScrollEdgeCue';
 import { buildCorpScurvePaths, SectorRimTrace } from './SectorRimTrace';
 import { ServerColumn } from './ServerColumn';
 import { SideStrip } from './SideStrip';
+import { IdentityPulseRing } from './TableFxOverlay';
 import type { ZoneId } from './ZoneViewer';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -213,8 +214,9 @@ export function CorpBoard({
               iceTypes={(ice) => iceSubtypes(ice, gameState)}
               anchor={
                 server.id === 'hq' ? (
-                  <div data-testid="corp-identity" className="shrink-0">
+                  <div data-testid="corp-identity" className="relative shrink-0">
                     <CardView card={corp.identity} size="fit" notInstalled onInspect={onInspectCard} />
+                    <IdentityPulseRing side="corp" />
                   </div>
                 ) : server.id === 'rd' ? (
                   <Pile

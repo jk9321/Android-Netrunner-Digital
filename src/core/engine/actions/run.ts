@@ -17,7 +17,7 @@ import { bumpRunFlag, runFlag, RunFlag, runFlagOf, setRunFlag } from '../flags';
 import { RunState } from '../../types/state';
 import { runnerSeesRd } from '../rdKnowledge';
 import { onWindowClose, openWindow, stopLevel } from '../priority';
-import { emitSignal, withSource } from '../signals';
+import { emitSignal, resolveFrom, withSource } from '../signals';
 
 export function initiateRun(state: GameState, action: InitiateRunAction): void {
   if (action.player !== 'runner') illegal('Only Runner can initiate runs');
@@ -256,7 +256,7 @@ export function succeedRun(state: GameState): void {
     fireTrigger(state, { type: 'successful_run', server: server.id });
     for (const source of run.runEffects) {
       const card = findCardAnywhere(state, source.instanceId);
-      if (card) withSource(card, () => getCardScript(source.cardCode)?.onRunSuccessful?.({ state, card, side: 'runner' }));
+      if (card) resolveFrom(state, card, () => getCardScript(source.cardCode)?.onRunSuccessful?.({ state, card, side: 'runner' }));
     }
   }
   if (state.winner || !state.activeRun) return;
