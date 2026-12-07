@@ -18,7 +18,14 @@ import { iceSubtypes } from '../../core/engine/ice';
 import type { IceSubtype } from '../../core/scripts/types';
 import { shouldReduceMotion } from '../animations';
 import { liveCardModifiers, useLiveGameState } from '../liveValues';
-import { useBreakerBoosted, useIceBroken, useIncomingCard, useLastActed } from '../tableFx';
+import {
+  useBreakerBoosted,
+  useCardDerezzed,
+  useCounterDeltas,
+  useIceBroken,
+  useIncomingCard,
+  useLastActed,
+} from '../tableFx';
 
 /** Dwell delay before a tabletop card opens its floating hover popout, so passing across a busy board stays calm. */
 export const BOARD_HOVER_DWELL_MS = 220;
@@ -490,6 +497,8 @@ const FlippingCard: React.FC<CardViewProps> = props => {
   const boostSeq = useBreakerBoosted(isInstalledOnTable ? props.card.instanceId : null);
   const brokenFx = useIceBroken(isInstalledOnTable ? props.card.instanceId : null);
   const isIncoming = useIncomingCard(isInstalledOnTable ? props.card.instanceId : null);
+  const derezSeq = useCardDerezzed(isInstalledOnTable ? props.card.instanceId : null);
+  const counterDeltas = useCounterDeltas(onTable ? props.card.instanceId : null);
   const lastActedRing =
     !markClass && lastActed
       ? lastActed.side === 'corp'
@@ -499,6 +508,7 @@ const FlippingCard: React.FC<CardViewProps> = props => {
 
   const controls = useAnimationControls();
   const prevFace = useRef(face);
+  const prevDerezSeq = useRef(derezSeq);
   const [rezFlashSeq, setRezFlashSeq] = useState(0);
   const prefersReduced = shouldReduceMotion();
 
@@ -518,21 +528,24 @@ const FlippingCard: React.FC<CardViewProps> = props => {
     });
   }, [isIncoming, isInstalledOnTable, prefersReduced, controls]);
 
-  // Face flip (rez / reveal / double-sided identity): Blade Snap without remounting CardFace / <img>
+  // Face flip (rez / derez / reveal / double-sided identity): Blade Snap without remounting CardFace / <img>
   useEffect(() => {
-    if (prevFace.current === face) return;
+    const faceChanged = prevFace.current !== face;
+    const derezFired = derezSeq > 0 && prevDerezSeq.current !== derezSeq;
     prevFace.current = face;
-    if (props.card.isRezzed && face === 'rezzed') {
+    prevDerezSeq.current = derezSeq;
+    if (!faceChanged && !derezFired) return;
+    if (faceChanged && props.card.isRezzed && face === 'rezzed') {
       setRezFlashSeq(n => n + 1);
     }
     if (shouldReduceMotion()) return;
-    controls.set({ rotateY: -90, opacity: 0.85 });
+    controls.set({ rotateY: derezFired ? 90 : -90, opacity: 0.85 });
     void controls.start({
       rotateY: 0,
       opacity: 1,
       transition: { duration: 0.16, ease: [0.2, 1.25, 0.4, 1] },
     });
-  }, [face, props.card.isRezzed, controls]);
+  }, [face, derezSeq, props.card.isRezzed, controls]);
 
   const lastActedText = lastActed ? (lastActed.count > 1 ? `${lastActed.label} ×${lastActed.count}` : lastActed.label) : null;
 
@@ -542,6 +555,7 @@ const FlippingCard: React.FC<CardViewProps> = props => {
       data-card-id={isInstalledOnTable ? props.card.instanceId : undefined}
       data-board-target={tableTarget ? 'true' : undefined}
       data-last-acted={lastActed ? lastActed.label : undefined}
+      data-derezzed={derezSeq > 0 ? 'true' : undefined}
       className={`relative shrink-0 rounded-[3px] ${markClass || lastActedRing}`}
       initial={
         prefersReduced || !isInstalledOnTable
@@ -586,6 +600,50 @@ const FlippingCard: React.FC<CardViewProps> = props => {
           animate={{ opacity: [0, 1, 0] }}
           transition={{ duration: 0.5, times: [0, 0.2, 1], ease: 'easeOut' }}
         />
+      )}
+      {counterDeltas && counterDeltas.length > 0 && !prefersReduced && (
+        <div
+          data-testid={`counter-delta-${props.card.instanceId}`}
+          aria-hidden="true"
+          className={`pointer-events-none select-none absolute z-30 flex flex-col items-end gap-0.5 ${
+            props.sideways
+              ? 'right-1 top-1/2 -translate-y-1/2 -rotate-90'
+              : 'bottom-1 right-1'
+          }`}
+        >
+          {counterDeltas.slice(0, 2).map(c => {
+            const sign = c.delta > 0 ? '+' : '−';
+            const abs = Math.abs(c.delta);
+            const tone =
+              c.counter === 'credit'
+                ? 'bg-amber-950/95 border-amber-400 text-amber-200'
+                : c.counter === 'virus'
+                  ? 'bg-lime-950/95 border-lime-400 text-lime-200'
+                  : c.counter === 'power'
+                    ? 'bg-violet-950/95 border-violet-400 text-violet-200'
+                    : c.counter === 'agenda'
+                      ? 'bg-teal-950/95 border-teal-400 text-teal-200'
+                      : 'bg-cyan-950/95 border-cyan-400 text-cyan-200';
+            return (
+              <span
+                key={c.id}
+                data-counter-kind={c.counter}
+                className={`fx-counter-delta inline-flex items-center gap-0.5 rounded-full border px-1.5 py-[2px] text-[10px] leading-none font-mono font-extrabold whitespace-nowrap shadow-lg ${tone}`}
+              >
+                {c.counter === 'credit' ? (
+                  <Credits amount={`${sign}${abs}`} />
+                ) : (
+                  <>
+                    <span>{sign}{abs}</span>
+                    {c.counter === 'virus' && <VirusIcon className="w-[1.15em] h-[1.15em]" />}
+                    {c.counter === 'power' && <PowerIcon className="w-[1.05em] h-[1.05em]" />}
+                    {c.counter === 'agenda' && <AgendaIcon className="w-[1.05em] h-[1.05em]" />}
+                  </>
+                )}
+              </span>
+            );
+          })}
+        </div>
       )}
       {lastActed && lastActedText && lastActed.label !== 'Advanced' && (
         <div
