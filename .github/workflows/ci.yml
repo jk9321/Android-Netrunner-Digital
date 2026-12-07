@@ -10,8 +10,15 @@ permissions:
   contents: read
 
 jobs:
+  # The unit tests are CPU-bound on a 4-core runner, so they are split across machines
+  # (2026-12-07: one job had grown to ~17 min). The heaviest files run in slow-tests by
+  # name; the rest are split in two by vitest --shard (by file count, not duration).
   checks:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,16 +26,23 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      # The slowest files run in the slow-tests job beside this one (CPU-bound: one 4-core
-      # runner took ~9.5 min for the whole suite on beta, 2026-11-13)
-      - run: npx vitest run $(printf -- '--exclude %s ' $SLOW_TESTS)
+      - if: matrix.shard == 1
+        run: npm run typecheck
+      - if: matrix.shard == 1
+        run: npm run lint
+      - run: npx vitest run --shard=${{ matrix.shard }}/2 $(printf -- '--exclude %s ' $SLOW_TESTS)
         env:
-          SLOW_TESTS: tests/aiGames.part1.test.ts tests/aiGames.part2.test.ts tests/brokeCorp.test.ts tests/f117View.test.ts
+          # Keep this list the same as the files of the slow-tests groups below
+          SLOW_TESTS: tests/aiGames.part1.test.ts tests/aiGames.part2.test.ts tests/brokeCorp.test.ts tests/f117View.test.ts tests/aiGames.part3.test.ts tests/aiGames.part4.test.ts
 
   slow-tests:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        files:
+          - tests/aiGames.part1.test.ts tests/aiGames.part2.test.ts tests/brokeCorp.test.ts tests/f117View.test.ts
+          - tests/aiGames.part3.test.ts tests/aiGames.part4.test.ts
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,8 +50,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Keep this list the same as SLOW_TESTS in the checks job
-      - run: npx vitest run --passWithNoTests tests/aiGames.part1.test.ts tests/aiGames.part2.test.ts tests/brokeCorp.test.ts tests/f117View.test.ts
+      - run: npx vitest run --passWithNoTests ${{ matrix.files }}
 
   browser:
     runs-on: ubuntu-latest
