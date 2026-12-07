@@ -412,6 +412,15 @@ describe('Uprising: Corp operations', () => {
     expect(s.corp.archives.faceUp.some(c => c.instanceId === id)).toBe(true);
   });
 
+  it('26103 NEXT Activation Command: a bioroid\'s own click break is not an icebreaker, so it cannot break (NSG ruling)', () => {
+    let s = newGame();
+    installIceForTest(s, U.tyr, 'hq');
+    [s] = playCorp(s, U.next);
+    startRunnerTurn(s);
+    s = cont(run(s, 'hq'));
+    expect(isLegalAction(structuredClone(s), { type: 'BIOROID_BREAK', player: 'runner', subroutineIndex: 0 })).toBe(false);
+  });
+
   it('26104 Scapenet: after a successful run last turn, Trace[7] removes a chip or virtual card from the game', () => {
     let s = newGame();
     const chip = rig(s, U.devilCharm, 'hardware');

@@ -19,11 +19,11 @@ import {
   breakerStrength,
   breakBlocker,
   encounteredIce,
-
   iceStrength,
   iceSubtypes,
   isBioroid,
   markSubroutinesBroken,
+  onlyIcebreakersBlocker,
 } from '../ice';
 
 /** The encounter in its break window (before subroutines start resolving). */
@@ -158,7 +158,8 @@ export function bioroidBreak(state: GameState, action: BioroidBreakAction): void
     if (i < 0 || i >= encounter.broken.length) illegal('No such subroutine');
     if (encounter.broken[i]) illegal('Subroutine already broken');
   }
-  const restricted = script?.breakRestriction?.(state, ice, null, indices) ?? script?.ownBreakBlocked?.(state, ice);
+  // The ice's own break ability is not an icebreaker's (NSG ruling on NEXT Activation Command)
+  const restricted = script?.breakRestriction?.(state, ice, null, indices) ?? script?.ownBreakBlocked?.(state, ice) ?? onlyIcebreakersBlocker(state);
   if (restricted) illegal(restricted);
   if (credits !== undefined) {
     if (availableCredits(state, 'runner') < credits) illegal(`Need ${credits} credits`);

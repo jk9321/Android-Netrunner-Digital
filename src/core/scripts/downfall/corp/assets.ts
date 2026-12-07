@@ -1,6 +1,7 @@
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
+import { signalReveal } from '../../../engine/signals';
 import { addLog } from '../../../engine/log';
 import { dealDamage } from '../../../engine/damage';
 import { runnerSeesRd } from '../../../engine/rdKnowledge';
@@ -63,6 +64,7 @@ const publicHealthPortal: CardScript = {
         runnerSeesRd(state, top);
         addLog(state, 'corp', `Public Health Portal: Corp revealed ${title(top)} from the top of R&D.`);
         noteRevealed(state, 'corp', [top]);
+        signalReveal(state, 'corp', [top]);
       }
       gainCredits(state, 'corp', 2);
       addLog(state, 'corp', 'Corp gained 2 [credit] (Public Health Portal).');

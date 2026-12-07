@@ -1,6 +1,7 @@
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
+import { signalReveal } from '../../../engine/signals';
 import { addLog } from '../../../engine/log';
 import { dealDamage, giveTags, installedRunnerCards, trashInstalledRunnerCard, uninstallRunnerCard } from '../../../engine/damage';
 import { endTheRun } from '../../../engine/runEnd';
@@ -125,6 +126,7 @@ const engramReveal: Subroutine = {
     revealInHand(state, 'runner', grip);
     addLog(state, 'corp', `Engram Flush: Corp revealed the grip: ${grip.length ? grip.map(title).join(', ') : 'empty'}.`);
     noteRevealed(state, 'corp', grip);
+    signalReveal(state, 'runner', grip);
     const chosen = engramChosen(state);
     const targets = grip.filter(c => type(c) === chosen);
     if (targets.length > 0) engramFlow.cards(ctx, 'trash', cardsQuestion('corp', `Engram Flush: you may trash 1 revealed ${chosen}.`, ids(targets), 0, 1));

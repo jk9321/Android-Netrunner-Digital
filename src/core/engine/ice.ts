@@ -70,14 +70,16 @@ export function breakBlocker(state: GameState, ice: CardInstance, breaker: CardI
     });
     if (locked) return `Runner card abilities cannot break subroutines on ${cardDef(ice).title} (${locked})`;
   }
-  if (!breaker || !isIcebreaker(breaker)) {
-    let only: string | null = null;
-    eachActiveCard(state, 'corp', c => {
-      if (!only && getCardScript(c.cardCode)?.modifiers?.onlyIcebreakersBreak) only = cardDef(c).title;
-    });
-    if (only) return `Only icebreakers can break subroutines (${only})`;
-  }
-  return null;
+  return !breaker || !isIcebreaker(breaker) ? onlyIcebreakersBlocker(state) : null;
+}
+
+/** Why a non-icebreaker (a card ability, or the ice's own break ability) cannot break subroutines now (NEXT Activation Command), or null. */
+export function onlyIcebreakersBlocker(state: GameState): string | null {
+  let only: string | null = null;
+  eachActiveCard(state, 'corp', c => {
+    if (!only && getCardScript(c.cardCode)?.modifiers?.onlyIcebreakersBreak) only = cardDef(c).title;
+  });
+  return only ? `Only icebreakers can break subroutines (${only})` : null;
 }
 
 /**
