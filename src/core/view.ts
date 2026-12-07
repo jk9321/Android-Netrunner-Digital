@@ -81,6 +81,7 @@ export interface CardView {
   scoredTurn?: string;
   chosenSubtypes?: string[];
   chosenCardId?: string;
+  chosenServerId?: string;
   cannotScoreTurn?: string;
   holdCredits?: boolean;
   /** Klevetnik: this card has no abilities through the Corp turn of this number (rules 9.1.9; an open choice). */
@@ -123,6 +124,8 @@ export interface CorpView {
   rd: DeckView;
   archives: { faceUp: CardView[]; faceDown: { count: number; cards: CardView[] } };
   servers: Record<string, ServerView>;
+  /** The active lockdown operation (rules 3.5.1c). */
+  lockdown?: CardView;
   remoteCounter: number;
   bonusClicksNextTurn?: number;
   /** The Corp's secret choices this viewer may see, key by key (CORP_SECRETS). */
@@ -216,6 +219,8 @@ export interface RunView {
   /** Cards still to be accessed in this breach (their ids are hidden: they may be R&D cards). */
   accessQueueCount: number;
   encounter: EncounterView | null;
+  /** Encounters interrupted by an encounter with other ice (Konjin, Ganked!), with the run phase each returns to. */
+  encounterStack?: { encounter: EncounterView | null; phase: RunState['phase'] }[];
   icePassed: number;
   trashAtRunEnd: string[];
   runEffects: { cardCode: string; instanceId?: string }[];
@@ -368,6 +373,7 @@ export const CORP_STATE_FIELDS = {
   servers: 'redacted', // 4.6.2, 4.6.3
   remoteCounter: 'public',
   bonusClicksNextTurn: 'public',
+  lockdown: 'public', // 3.5.1c: a played operation, faceup in the play area
   secrets: 'redacted', // per key: CORP_SECRETS
   knownToRunner: 'redacted', // shown as hq.known, codes only
   archKnownToRunner: 'dropped', // the Runner's memory of facedown Archives (4.4.6b, c): the AI's; B4a keeps the screen as it was (bar 4)
@@ -415,6 +421,7 @@ export const CARD_FIELDS = {
   scoredTurn: 'own',
   chosenSubtypes: 'own',
   chosenCardId: 'own', // with the face: Trieste Model Bioroids chooses as it is rezzed, openly
+  chosenServerId: 'own', // with the face: Hyoubu Precog Manifold chooses as it is played, openly
   cannotScoreTurn: 'own',
   losesAbilitiesThroughCorpTurn: 'public', // Klevetnik's choice is made openly (rules 9.1.9)
   holdCredits: 'own', // owner only, not "with the face": the viewer's own active cards (chunk 2i, rules 10.2.2a-b)
@@ -429,6 +436,7 @@ export const RUN_STATE_FIELDS = {
   isJackedOut: 'public',
   accessQueue: 'redacted', // a count: queued R&D cards are hidden
   encounter: 'redacted',
+  encounterStack: 'redacted', // each encounter as `encounter`
   icePassed: 'public',
   trashAtRunEnd: 'redacted',
   runEffects: 'redacted',
@@ -544,6 +552,7 @@ export function viewShownBeforePrompts(state: GameState, side: SideCode): { face
   for (const s of Object.values(c.servers)) for (const x of [...s.ice, ...s.root]) show(x, side === 'corp' || openInstalled(x));
   const open = (list: CardInstance[]) => list.forEach(x => show(x, true));
   open(c.scoreArea);
+  if (c.lockdown) show(c.lockdown, true);
   open(c.archives.faceUp);
   if (side === 'corp') open(c.archives.faceDown);
   if (side === 'corp') open(c.hq);
@@ -639,6 +648,7 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
       if (c.asAgendaPoints !== undefined) v.asAgendaPoints = c.asAgendaPoints;
       if (c.scoredTurn !== undefined) v.scoredTurn = c.scoredTurn;
       if (c.chosenSubtypes) v.chosenSubtypes = [...c.chosenSubtypes];
+      if (c.chosenServerId !== undefined) v.chosenServerId = c.chosenServerId;
       if (c.cannotScoreTurn !== undefined) v.cannotScoreTurn = c.cannotScoreTurn;
       if (c.holdCredits && ownsActive(c.instanceId)) v.holdCredits = true;
     }
@@ -666,7 +676,7 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
   for (const list of [
     [c.identity, r.identity],
     ...Object.values(c.servers).flatMap(s => [s.ice, s.root]),
-    c.hq, c.rd, c.archives.faceUp, c.archives.faceDown, c.scoreArea,
+    c.hq, c.rd, c.archives.faceUp, c.archives.faceDown, c.scoreArea, c.lockdown ? [c.lockdown] : [],
     r.grip, r.stack, r.heap, r.rig.programs, r.rig.hardware, r.rig.resources, r.scoreArea,
     state.removedFromGame,
     state.setAside ?? [],
@@ -679,6 +689,7 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
     servers[key] = { id: s.id, name: s.name, isRemote: s.isRemote, ice: s.ice.map(corpInstalled), root: s.root.map(corpInstalled) };
   }
   const corpScore = open(c.scoreArea);
+  const lockdown = c.lockdown && card(c.lockdown, true);
   const faceUpArchives = open(c.archives.faceUp);
   const faceDownArchives = side === 'corp' ? open(c.archives.faceDown) : [];
   const hqCards = side === 'corp' ? open(c.hq) : [];
@@ -731,6 +742,7 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
     servers,
     remoteCounter: c.remoteCounter,
     ...(c.bonusClicksNextTurn !== undefined && { bonusClicksNextTurn: c.bonusClicksNextTurn }),
+    ...(lockdown && { lockdown }),
     // 1.5.2b: the Runner learns the side when the identity flips
     ...corpSecretsFor(state, side),
   };
@@ -896,8 +908,7 @@ function runView(
   refKeys: <T>(rec: Record<string, T> | undefined) => Record<string, T>,
   flagKeys: (rec: Record<string, number>) => Record<string, number>,
 ): RunView {
-  const e = run.encounter;
-  const encounter: EncounterView | null = e && {
+  const encounterView = (e: RunState['encounter']): EncounterView | null => e && {
     ...(ref(e.iceId) && { iceId: ref(e.iceId) }),
     broken: [...e.broken],
     boosts: refKeys(e.boosts),
@@ -911,6 +922,7 @@ function runView(
     }),
     ...(e.flags && { flags: flagKeys(e.flags) }),
   };
+  const encounter = encounterView(run.encounter);
   const opt = <K extends keyof RunState>(k: K) => (run[k] !== undefined ? { [k]: run[k] } : {});
   return {
     server: run.server,
@@ -921,6 +933,7 @@ function runView(
     isJackedOut: run.isJackedOut,
     accessQueueCount: run.accessQueue.length,
     encounter,
+    ...(run.encounterStack && { encounterStack: run.encounterStack.map(x => ({ encounter: encounterView(x.encounter), phase: x.phase })) }),
     icePassed: run.icePassed,
     trashAtRunEnd: refs(run.trashAtRunEnd),
     runEffects: run.runEffects.map(x => ({ cardCode: x.cardCode, ...(ref(x.instanceId) && { instanceId: ref(x.instanceId) }) })),

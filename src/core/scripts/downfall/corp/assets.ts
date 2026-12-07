@@ -14,7 +14,7 @@ import { isSelf, serverOf, title, yesNo } from '../../liberation/corp/helpers';
 const isInstalled = (state: GameState, card: CardInstance) => !!serverOf(state, card);
 
 /** "When your turn begins" on an installed card. */
-const corpTurnBegins = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext, e: { side: string }) => {
+export const corpTurnBegins = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext, e: { side: string }) => {
   if (e.side === 'corp' && isInstalled(ctx.state, ctx.card)) fn(ctx);
 };
 

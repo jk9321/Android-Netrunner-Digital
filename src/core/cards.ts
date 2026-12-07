@@ -5,6 +5,7 @@ import liberationCards from '../data/liberation-cards.json';
 import parhelionCards from '../data/parhelion-cards.json';
 import midnightSunCards from '../data/midnight-sun-cards.json';
 import downfallCards from '../data/downfall-cards.json';
+import uprisingCards from '../data/uprising-cards.json';
 import { CardDefinition, CardInstance } from './types/card';
 
 /**
@@ -12,7 +13,7 @@ import { CardDefinition, CardInstance } from './types/card';
  * instances; definitions are looked up here so state stays small and
  * hidden cards can be scrubbed by code alone.
  */
-export const ALL_CARDS: CardDefinition[] = [...gatewayCards, ...elevationCards, ...vantagePointCards, ...liberationCards, ...parhelionCards, ...midnightSunCards, ...downfallCards] as unknown as CardDefinition[];
+export const ALL_CARDS: CardDefinition[] = [...gatewayCards, ...elevationCards, ...vantagePointCards, ...liberationCards, ...parhelionCards, ...midnightSunCards, ...downfallCards, ...uprisingCards] as unknown as CardDefinition[];
 
 /** The sets in the card pool, by pack code. */
 export const CARD_SETS: { code: string; name: string }[] = [
@@ -24,6 +25,7 @@ export const CARD_SETS: { code: string; name: string }[] = [
   { code: 'ph', name: 'Parhelion' },
   { code: 'ms', name: 'Midnight Sun' },
   { code: 'df', name: 'Downfall' },
+  { code: 'ur', name: 'Uprising' },
 ];
 
 /**

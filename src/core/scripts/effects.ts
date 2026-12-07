@@ -106,6 +106,8 @@ export interface CorpInstallChoice {
   discount?: number;
   /** Only the root of a remote server (Peer Review, IP Enforcement). */
   remoteRootOnly?: boolean;
+  /** Not in the root of this server (Vaporframe Fabricator). */
+  notRootOf?: string;
   /** The card was revealed to the Runner just before, so they know it once installed (Synapse Global, Off the Books). */
   revealed?: boolean;
 }
@@ -123,6 +125,7 @@ export function corpInstallOptions(state: GameState, card: CardInstance, opts: C
   if (!corpInstallBlocker(state, card, null, ignore, opts.discount)) options.push({ id: 'new', label: 'New remote server' });
   for (const server of Object.values(state.corp.servers)) {
     if (opts.remoteRootOnly && !server.isRemote) continue;
+    if (opts.notRootOf === server.id && cardDef(card).type_code !== 'ice') continue;
     const cost = corpInstallCost(state, card, server.id, ignore, opts.discount);
     if (corpInstallBlocker(state, card, server.id, ignore, opts.discount)) {
       // Trashing ice there first (rules 8.5.6b) may bring the cost within reach

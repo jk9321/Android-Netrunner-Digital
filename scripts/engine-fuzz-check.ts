@@ -149,6 +149,7 @@ export function cardsByZone(state: GameState): { zone: string; card: CardInstanc
     ['Archives faceup', c.archives.faceUp],
     ['Archives facedown', c.archives.faceDown],
     ['Corp score area', c.scoreArea],
+    ['lockdown', c.lockdown ? [c.lockdown] : []],
     ...Object.values(c.servers).flatMap((s): [string, CardInstance[]][] => [
       [`${s.id} ice`, s.ice],
       [`${s.id} root`, s.root],

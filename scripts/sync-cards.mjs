@@ -17,6 +17,7 @@ const SETS = {
   'parhelion-cards.json': ['ph'],
   'midnight-sun-cards.json': ['ms'],
   'downfall-cards.json': ['df'],
+  'uprising-cards.json': ['ur'],
 };
 
 console.log('Fetching card data from NetrunnerDB...');

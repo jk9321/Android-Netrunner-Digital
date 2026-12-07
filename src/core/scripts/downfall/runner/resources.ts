@@ -26,10 +26,10 @@ import { cardNameOptions, gainCredits, installableRunnerCards, installRunnerHost
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
 import { hasKeyword, ids, isInstalled, title, type, yesNo } from '../../liberation/runner/helpers';
 
-const runnerTurnBegins = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext, e: { side: string }) => {
+export const runnerTurnBegins = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext, e: { side: string }) => {
   if (e.side === 'runner' && isInstalled(ctx.state, ctx.card)) fn(ctx);
 };
-const onSteal = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext) => {
+export const onSteal = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext) => {
   if (isInstalled(ctx.state, ctx.card)) fn(ctx);
 };
 
@@ -69,7 +69,7 @@ const climacticShowdown: CardScript = {
 };
 
 /** Companion upkeep (Fencer Fueno, Trickster Taka): when your turn ends with 3 or more hosted credits, pay or suffer `otherwise`. */
-function companionUpkeep(label: string, pay: { id: string; label: string; can: (s: GameState) => boolean; resolve: (ctx: EffectContext) => void }) {
+export function companionUpkeep(label: string, pay: { id: string; label: string; can: (s: GameState) => boolean; resolve: (ctx: EffectContext) => void }) {
   const flow = prompts({
     upkeep: choice((ctx, a) => {
       if (a.optionId === pay.id && pay.can(ctx.state)) return pay.resolve(ctx);
@@ -84,7 +84,7 @@ function companionUpkeep(label: string, pay: { id: string; label: string; can: (
   };
   return { trigger, script: flow.script };
 }
-const placeCredit = (label: string) => ({ state, card }: EffectContext) => {
+export const placeCredit = (label: string) => ({ state, card }: EffectContext) => {
   loadCredits(state, card, 1);
   addLog(state, 'runner', `${label}: 1 [credit] placed on it.`);
 };

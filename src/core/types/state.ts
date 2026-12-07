@@ -131,6 +131,8 @@ export interface CorpState {
   remoteCounter: number;
   /** Extra clicks for the Corp's next turn (Aggressive Trendsetting). */
   bonusClicksNextTurn?: number;
+  /** The active lockdown operation, faceup in the play area until the Corp's next turn begins (rules 3.5.1c). Missing: none. */
+  lockdown?: CardInstance;
   /**
    * Choices the Corp made in secret (set-prep run/turn flags): one typed key per card, each with its own rule for
    * when the Runner may see it (CORP_SECRETS in core/view.ts). A new secret choice adds a key here and a rule there.
@@ -257,6 +259,11 @@ export interface RunState {
   accessQueue: string[];
   /** The encounter in progress, if the Runner is encountering ice. */
   encounter: EncounterState | null;
+  /**
+   * Where the run was when an effect made the Runner encounter another piece of ice (Konjin, Ganked!): the interrupted
+   * encounter (or none, during access) and the run phase, restored when that encounter ends. Missing: no such encounter.
+   */
+  encounterStack?: { encounter: EncounterState | null; phase: RunPhase }[];
   /** Number of pieces of ice the Runner has passed (jacking out needs at least 1). */
   icePassed: number;
   /** Programs to trash when the run ends (e.g. Mayfly after using its ability). */

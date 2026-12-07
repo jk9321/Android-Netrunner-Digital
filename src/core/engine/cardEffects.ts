@@ -58,6 +58,10 @@ export const TurnFlag = {
   firstCentralBreachBonus: 'first_central_breach_bonus',
   /** Corp cards added to Archives this turn, from anywhere (Regenesis; bumped by noteArchived in helpers.ts). */
   corpCardsArchived: CORP_CARDS_ARCHIVED,
+  /** Cards the Runner accessed this turn (Hoshiko Shiro). */
+  cardsAccessed: 'cards_accessed',
+  /** Installed programs trashed this turn (Simulchip). */
+  programsTrashed: 'programs_trashed',
 } as const;
 
 /** Turn flag: the Corp cannot rez this card this turn (Mitosis). */
@@ -70,7 +74,7 @@ export const mayRez = (state: GameState, card: CardInstance): boolean => !state.
 export { RunFlag, runFlag, runFlagOf, bumpRunFlag, withoutRunFlag, EncounterFlag, encounterFlag } from './flags';
 import { bumpRunFlag, CORP_CARDS_ARCHIVED, RunFlag, runFlagOf } from './flags';
 import { abilitiesLost, iceHushed } from './lostAbilities';
-import { emitSignal, pushRemovedFromGame } from './signals';
+import { currentSource, emitSignal, pushRemovedFromGame } from './signals';
 
 // --- Events fired once settled ---------------------------------------------------------
 
@@ -234,7 +238,12 @@ function runPayers(state: GameState, side: SideCode): CardInstance[] {
  * For 'stealth' only credits hosted on stealth cards count.
  */
 export function creditSources(state: GameState, side: SideCode, purpose: PaymentPurpose): CardInstance[] {
-  if (purpose.kind === 'stealth') return runPayers(state, side).filter(isStealth);
+  if (purpose.kind === 'stealth') {
+    const forThis = purpose.for;
+    const restrictedStealth = forThis ? activeCards(state, side).filter(c => isStealth(c) && counters(c, 'credit') > 0 && getCardScript(c.cardCode)?.paysFor?.(state, c, forThis)) : [];
+    const seen = new Set<string>();
+    return [...restrictedStealth, ...runPayers(state, side).filter(isStealth)].filter(c => !seen.has(c.instanceId) && seen.add(c.instanceId));
+  }
   const restricted =
     purpose.kind === 'other' ? [] : activeCards(state, side).filter(c => counters(c, 'credit') > 0 && getCardScript(c.cardCode)?.paysFor?.(state, c, purpose));
   // Inactive cards whose credits pay trash costs during this run (Bahia Bands)
@@ -315,6 +324,7 @@ function payFromCard(state: GameState, side: SideCode, source: CardInstance, amo
  * pay after the pool. Callers check availableCredits beforehand.
  */
 export function spendCredits(state: GameState, side: SideCode, amount: number, purpose: PaymentPurpose = { kind: 'other' }): void {
+  if (side === 'runner') noteRunnerCreditsTaken(state, amount);
   // The player's own split, for the action's first payment of theirs (manual payment, rules 1.10.3c)
   const ctx = planContext;
   if (ctx && !ctx.done && ctx.side === side && amount > 0) {
@@ -513,7 +523,14 @@ export function loseCredits(state: GameState, side: SideCode, amount: number): n
   if (side === 'runner' && runFlagOf(runnerRun(state, side), RunFlag.poolLocked) > 0) return 0;
   const lost = Math.max(0, Math.min(amount, state[side].credits));
   state[side].credits -= lost;
+  if (side === 'runner') noteRunnerCreditsTaken(state, lost);
   return lost;
+}
+
+/** "Whenever a Corp card ability causes the Runner to spend or lose credits during a run" (GameNET): fired as it happens. */
+function noteRunnerCreditsTaken(state: GameState, amount: number): void {
+  const source = currentSource();
+  if (amount > 0 && state.activeRun && source && cardDef(source).side_code === 'corp') fireTrigger(state, { type: 'runner_credits_taken_by_corp', amount });
 }
 
 // --- Bad publicity ----------------------------------------------------------------

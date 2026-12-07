@@ -141,7 +141,7 @@ export function findCardAnywhere(state: GameState, instanceId: string): CardInst
   const corp = locateCorpCard(state, instanceId);
   if (corp) return corp.card;
   const r = state.runner;
-  const zones = [r.grip, r.stack, r.heap, r.rig.programs, r.rig.hardware, r.rig.resources, r.scoreArea, state.corp.scoreArea, state.removedFromGame, state.setAside ?? [], [r.identity, state.corp.identity]];
+  const zones = [r.grip, r.stack, r.heap, r.rig.programs, r.rig.hardware, r.rig.resources, r.scoreArea, state.corp.scoreArea, state.removedFromGame, state.setAside ?? [], [r.identity, state.corp.identity], state.corp.lockdown ? [state.corp.lockdown] : []];
   const hosted = [...r.rig.programs, ...r.rig.hardware, ...r.rig.resources].flatMap(c => c.hostedCards ?? []);
   return [...zones.flat(), ...hosted].find(c => c.instanceId === instanceId);
 }

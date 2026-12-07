@@ -6,7 +6,7 @@ import { addLog } from './log';
 import { findCardAnywhere, noteTrashedFromHand, removeCard, noteArchived } from './helpers';
 import { getCardScript } from '../scripts';
 import { bumpTurnFlag, TurnFlag } from './cardEffects';
-import { fireTrigger } from './triggers';
+import { activeCards, fireTrigger } from './triggers';
 import { interruptPrompt } from './prompts';
 import { currentSource, emitSignal, pushRemovedFromGame } from './signals';
 
@@ -49,13 +49,14 @@ export function dealDamage(state: GameState, type: DamageType, amount: number, b
   const src = options.source !== undefined ? options.source : currentSource();
   const source: DamageSource = src ? { instanceId: src.instanceId, cardCode: src.cardCode } : null;
   if (amount > 0 && !options.preventionAsked && !state.winner) {
-    for (const card of installedRunnerCards(state)) {
+    // The Runner's installed cards, and the Corp's active cards for damage the Corp would do (Prāna Condenser)
+    for (const card of [...installedRunnerCards(state), ...(byCorp ? activeCards(state, 'corp') : [])]) {
       const max = getCardScript(card.cardCode)?.canPreventDamage?.(state, card, type, amount) ?? 0;
       if (max <= 0) continue;
       const choices = Array.from({ length: max + 1 }, (_, i) => max - i);
       interruptPrompt(state, {
         kind: 'effect_choice',
-        side: 'runner',
+        side: cardDef(card).side_code === 'corp' ? 'corp' : 'runner',
         message: `${cardDef(card).title}: prevent how much of ${amount} ${type} damage?`,
         options: choices.map(n => ({ id: String(n), label: n === 0 ? 'Prevent none' : `Prevent ${n}` })),
         source: { cardCode: card.cardCode, instanceId: card.instanceId, step: PREVENT_DAMAGE_STEP, data: { damageType: type, amount, byCorp, then: options.then ?? '', ...(source && { sourceId: source.instanceId, sourceCode: source.cardCode }) } satisfies PreventDamageData },
@@ -77,7 +78,7 @@ export function dealDamage(state: GameState, type: DamageType, amount: number, b
     trashed.push(card);
   }
   for (const card of trashed) if (cardDef(card).type_code === 'hardware') fireTrigger(state, { type: 'hardware_trashed', card });
-  for (const card of trashed) fireTrigger(state, { type: 'runner_card_trashed', card, byCorp });
+  for (const card of trashed) fireTrigger(state, { type: 'runner_card_trashed', card, byCorp, fromGrip: true });
   noteTrashedFromHand(state, trashed);
   const what = trashed.length > 0 ? `, trashing ${trashed.map(c => cardDef(c).title).join(', ')}` : '';
   addLog(state, byCorp ? 'corp' : 'runner', byCorp ? `Corp did ${amount} ${type} damage${what}.` : `Runner suffered ${amount} ${type} damage${what}.`, undefined, amount > 0 ? 'damage' : undefined);
@@ -116,6 +117,7 @@ export function installedRunnerCards(state: GameState): CardInstance[] {
 /** Trashes an installed Runner card to the heap, freeing its memory if it is a program. */
 export function trashInstalledRunnerCard(state: GameState, card: CardInstance): void {
   uninstallRunnerCard(state, card, 'heap');
+  if (cardDef(card).type_code === 'program') bumpTurnFlag(state, TurnFlag.programsTrashed);
   if (cardDef(card).type_code === 'hardware') fireTrigger(state, { type: 'hardware_trashed', card });
   fireTrigger(state, { type: 'runner_card_trashed', card, byCorp: trashedByCorp(state) });
 }

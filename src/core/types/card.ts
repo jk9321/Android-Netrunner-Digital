@@ -93,6 +93,8 @@ export interface CardInstance {
   chosenSubtypes?: string[];
   /** The card this one chose when it was rezzed, kept while it stays rezzed (Trieste Model Bioroids: a piece of bioroid ice). */
   chosenCardId?: string;
+  /** The server this card chose as it was played, kept while it stays active (Hyoubu Precog Manifold). */
+  chosenServerId?: string;
   /** Turn key (see turnKey()) of a turn in which the Corp cannot score this card (A Teia, Warm Reception). */
   cannotScoreTurn?: string;
   /** This card loses all abilities until the end of the Corp turn of this number (Klevetnik; engine/lostAbilities.ts). */

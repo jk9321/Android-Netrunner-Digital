@@ -17,6 +17,8 @@ export const RunFlag = {
   iceDerezzed: 'ice_derezzed',
   /** The breach's "whenever you breach" abilities have fired. */
   breachFired: 'breach_fired',
+  /** Switch. This run cannot be declared successful (Transport Monopoly; rules 6.8.4a). */
+  cannotBeSuccessful: 'cannot_be_successful',
   /** Switch. The Runner cannot steal or trash Corp cards this run (Ansel 1.0, Vertigo). */
   cannotStealOrTrash: 'cannot_steal_or_trash',
   /** Switch. The Runner stole an agenda this run (AMAZE Amusements). */
@@ -97,6 +99,8 @@ export const EncounterFlag = {
   gainedSubtypePrefix: 'gained_subtype:',
   /** Number. The card type Saisentan's Corp chose this encounter, as 1 + its index in SAISENTAN_TYPES (downfall/corp/ice.ts). */
   saisentanType: 'saisentan_type',
+  /** The card type the Corp chose (1-based index into Engram Flush's list) for this encounter. */
+  engramFlushType: 'engram_flush_type',
 } as const;
 
 /** A run flag of the given run (also one that has ended: runEnd reads the run after activeRun is cleared). */
