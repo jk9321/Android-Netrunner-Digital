@@ -318,6 +318,30 @@ export function accessHit(state: GameState, code: string, advancements: number, 
   return { damage, tags, credits };
 }
 
+/**
+ * Advancement counters the Corp may still place on an installed card it can advance before the Runner accesses `serverId`
+ * (CardAI placesAdvancement): the Corp identity's counter on the turn's first successful run (none once a run this turn
+ * has succeeded, the current one included: its counter is on the board already), and one per rezzed encounter ice still
+ * ahead on the server while the Corp can pay. The Corp is taken to place them all on the accessed card (the Runner's worst
+ * case, as the flatline guard needs). Named approximations: ice the Corp could still rez in the run is not counted; the
+ * Corp's credits are read once, not per encounter's other costs. Read by runs.ts priceServer for trapHit and trapCost.
+ */
+export function placedBeforeAccess(state: GameState, serverId: string): number {
+  const identity = CARDS[state.corp.identity.cardCode]?.placesAdvancement;
+  let placed = identity?.when === 'firstSuccessfulRun' && !state.runsThisTurn.some(r => r.successful) ? 1 : 0;
+  const ice = state.corp.servers[serverId]?.ice ?? [];
+  const run = state.activeRun && state.activeRun.server === serverId ? state.activeRun : undefined;
+  const ahead = run ? ice.slice(0, Math.max(0, ice.length - run.icePassed)) : ice;
+  let credits = state.corp.credits;
+  for (const card of ahead) {
+    const fact = card.isRezzed ? CARDS[card.cardCode]?.placesAdvancement : undefined;
+    if (fact?.when !== 'encounter' || credits < fact.credits) continue;
+    credits -= fact.credits;
+    placed++;
+  }
+  return placed;
+}
+
 /** Net or meat damage a card does when accessed in `zone` (accessHit's damage; 0 for Clearinghouse, Behold!). */
 export function accessDamage(state: GameState, code: string, advancements: number, zone: AccessZone = 'remote'): number {
   return accessHit(state, code, advancements, zone).damage;
