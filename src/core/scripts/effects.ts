@@ -7,7 +7,7 @@ import { corpLosesRd, corpSeesRd, noteRdPrivate, runnerSeesRd, shuffleRD } from 
 import { pushPrompt } from '../engine/prompts';
 import { addLog } from '../engine/log';
 import { findCardAnywhere, illegal, isAdvanceable, removeCard } from '../engine/helpers';
-import { availableCredits, corpTrashFromHQ, corpTrashFromRD, installedIce, spendCredits } from '../engine/cardEffects';
+import { availableCredits, corpTrashFromHQ, corpTrashFromRD, installedIce, noteRevealed, spendCredits } from '../engine/cardEffects';
 import {
   canInstallMakingRoom,
   chosenToTrashFirst,
@@ -389,6 +389,7 @@ export function takeFromRD(state: GameState, instanceId: string): CardInstance |
   removeCard(state.corp.rd, card);
   shuffleRD(state);
   addLog(state, 'corp', `Corp revealed ${cardDef(card).title} and shuffled R&D.`);
+  noteRevealed(state, 'corp', [card]);
   return card;
 }
 

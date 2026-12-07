@@ -87,6 +87,13 @@ export const BIOROID_PAID_LOCKED = 'bioroid-paid-locked';
 /** Turn flag: Corp cards added to Archives this turn (Regenesis, rule 9.3.2c). Listed in TurnFlag (cardEffects.ts) as corpCardsArchived. */
 export const CORP_CARDS_ARCHIVED = 'corp_cards_archived';
 
+/**
+ * Turn flag, a switch: each player's identity loses all abilities while a run event that says so is resolving, before
+ * its run exists (Direct Access: its additional costs to run and "when a run begins" abilities, rules 8.6.5); the run
+ * then carries RunFlag.identitiesLoseAbilities.
+ */
+export const IDENTITIES_BLANK_RESOLVING = 'identities_blank_resolving';
+
 /** Keys of EncounterState.flags kept by the engine and the cards. All end with the encounter. */
 export const EncounterFlag = {
   /** Switch. Subroutines on this ice cannot end the run this encounter (Banner). */

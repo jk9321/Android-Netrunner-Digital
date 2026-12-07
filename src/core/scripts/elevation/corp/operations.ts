@@ -6,7 +6,7 @@ import { addLog } from '../../../engine/log';
 import { drawCards, forgetInHand, removeCard, revealInHand } from '../../../engine/helpers';
 import { playCardFrom } from '../../../engine/actions/play';
 import { dealMeatDamage, giveTags } from '../../../engine/damage';
-import { agendaPoints, drawForEffect, gainFromCard, loseCredits, removeTags, threatLevel, turnFlag, TurnFlag } from '../../../engine/cardEffects';
+import { agendaPoints, drawForEffect, gainFromCard, loseCredits, noteRevealed, removeTags, threatLevel, turnFlag, TurnFlag } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { advanceableInstalled, installCorpChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
@@ -46,6 +46,7 @@ function peerReviewResolve(ctx: EffectContext, hiddenId: string | undefined): vo
   const { state, card } = ctx;
   const shown = state.corp.hq.filter(c => c.instanceId !== hiddenId);
   if (shown.length > 0) addLog(state, 'corp', `Corp revealed ${shown.map(c => cardDef(c).title).join(', ')} (Peer Review).`);
+  noteRevealed(state, 'corp', shown);
   revealInHand(state, 'corp', shown);
   gainFromCard(state, 'corp', 7, card);
   const targets = peerReviewTargets(state);

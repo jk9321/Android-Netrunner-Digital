@@ -3,7 +3,7 @@ import { addLog } from '../../../engine/log';
 import { jackOutByEffect } from '../../../engine/runEnd';
 import { dealDamage, trashInstalledRunnerCard } from '../../../engine/damage';
 import { removeCard, turnKey } from '../../../engine/helpers';
-import { addCounters, agendaPoints, counters, forfeitAgenda, gainFromCard } from '../../../engine/cardEffects';
+import { addCounters, agendaPoints, counters, forfeitAgenda, gainFromCard, upgradeAllowedIn } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { cards, cardsQuestion, choice, InstallData, prompts } from '../../steps';
 import {
@@ -61,7 +61,7 @@ function yagiSwaps(ctx: EffectContext): { installed: CardInstance; incoming: Car
   const rootIn = (out: CardInstance) =>
     ctx.state.corp.hq.filter(c => {
       const t = type(c);
-      if (t === 'upgrade') return true;
+      if (t === 'upgrade') return upgradeAllowedIn(ctx.state, c, server.id, out);
       if (t !== 'asset' && t !== 'agenda') return false;
       // Rules 8.8.2: a remote's root holds at most 1 agenda or asset, central roots hold neither
       if (!server.isRemote) return false;

@@ -47,6 +47,8 @@ export interface RunOptions {
   bakerRedirect?: boolean;
   /** "Ignoring any additional costs to run" (Always Have a Backup Plan). */
   ignoreAdditionalCosts?: boolean;
+  /** Each player's identity loses all abilities during this run (Direct Access): RunFlag.identitiesLoseAbilities from the start. */
+  identitiesLoseAbilities?: boolean;
 }
 
 function newRunState(serverId: string, options: RunOptions): RunState {
@@ -87,6 +89,7 @@ function startFlags(options: RunOptions): Record<string, number> | undefined {
   if (options.redirectToHq) flags[RunFlag.redirectToHq] = 1;
   if (options.poolLocked) flags[RunFlag.poolLocked] = 1;
   if (options.bakerRedirect) flags[RunFlag.bakerRedirect] = 1;
+  if (options.identitiesLoseAbilities) flags[RunFlag.identitiesLoseAbilities] = 1;
   return Object.keys(flags).length > 0 ? flags : undefined;
 }
 

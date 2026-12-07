@@ -224,7 +224,6 @@ const secureFlow = prompts({
     const ice = a.ids.length ? takeFromRD(state, a.ids[0]) : undefined;
     if (!ice) return shuffleRD(state);
     addLog(state, 'corp', `Secure and Protect: Corp revealed ${title(ice)}.`);
-    noteRevealed(state, 'corp', [ice]);
     // Set aside while the server is chosen (rules 8.7.2, 4.8.4)
     setAside(state, ice, 'rd');
     shuffleRD(state);

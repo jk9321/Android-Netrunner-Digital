@@ -3,7 +3,7 @@ import { addLog } from '../../../engine/log';
 import { revealInHand } from '../../../engine/helpers';
 import { dealMeatDamage } from '../../../engine/damage';
 import { endTheRun } from '../../../engine/runEnd';
-import { addCounters, turnFlag, TurnFlag, useOncePerTurn } from '../../../engine/cardEffects';
+import { addCounters, noteRevealed, turnFlag, TurnFlag, useOncePerTurn } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { advanceableInstalled } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
@@ -22,6 +22,7 @@ const recallFlow = prompts({
     revealInHand(state, 'corp', [card]);
     run.protectedTitles = [...(run.protectedTitles ?? []), title(card)];
     addLog(state, 'corp', `Corp revealed ${title(card)}: the Runner cannot steal or trash copies of it this run (Perfect Recall).`);
+    noteRevealed(state, 'corp', [card]);
   }),
 });
 

@@ -5,7 +5,7 @@ import { beforeCorpCardUninstalled, locateCorpCard, noteTrashedFromHand, removeC
 import { shuffleRD } from '../../../engine/rdKnowledge';
 import { dealDamage } from '../../../engine/damage';
 import { firstThisTurn } from '../../../engine/triggers';
-import { addCounters, counters, takeBadPublicity, trashInstalledCard } from '../../../engine/cardEffects';
+import { addCounters, counters, noteRevealed, takeBadPublicity, trashInstalledCard } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { takeFromRD } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
@@ -135,6 +135,7 @@ const veraFlow = prompts({
     if (a.optionId !== 'yes' || state.runner.grip.length === 0) return;
     revealInHand(state, 'runner', [...state.runner.grip]);
     addLog(state, 'corp', `Corp revealed the grip (Vera Ivanovna Shuyskaya).`);
+    noteRevealed(state, 'corp', state.runner.grip);
     veraFlow.cards(ctx, 'trash', cardsQuestion('corp', 'Vera Ivanovna Shuyskaya: trash 1 card revealed this way.', ids(state.runner.grip), 1, 1));
   }),
   trash: cards(({ state }, a) => {
