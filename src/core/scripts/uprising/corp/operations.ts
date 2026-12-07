@@ -5,7 +5,7 @@ import { removeCard, revealInHand } from '../../../engine/helpers';
 import { shuffleRD } from '../../../engine/rdKnowledge';
 import { dealDamage, giveTags, installedRunnerCards } from '../../../engine/damage';
 import { endTheRun } from '../../../engine/runEnd';
-import { corpTrashFromHQ, noteRevealed, removeFromGame, TurnFlag } from '../../../engine/cardEffects';
+import { corpTrashFromHQ, removeFromGame, TurnFlag } from '../../../engine/cardEffects';
 import { pushRemovedFromGame } from '../../../engine/signals';
 import { CardScript, EffectContext } from '../../types';
 import { answerUnlessPays, installCorpChoice, takeFromRD, unlessPaysQuestion } from '../../effects';
@@ -156,10 +156,8 @@ const drmFlow = prompts({
     if (agenda) {
       state.corp.hq.push(agenda);
       revealInHand(state, 'corp', [agenda]);
-      addLog(state, 'corp', `Digital Rights Management: Corp revealed ${title(agenda)} and added it to HQ.`);
-      noteRevealed(state, 'corp', [agenda]);
-    }
-    shuffleRD(state);
+      addLog(state, 'corp', `Digital Rights Management: Corp added ${title(agenda)} to HQ.`);
+    } else shuffleRD(state);
     const options = rootInstallable(state, state.corp.hq);
     if (options.length > 0) drmFlow.cards(ctx, 'pick', cardsQuestion('corp', 'Digital Rights Management: you may install 1 card from HQ in the root of a remote server.', ids(options), 0, 1));
   }),
