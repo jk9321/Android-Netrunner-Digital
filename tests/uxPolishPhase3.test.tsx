@@ -349,6 +349,7 @@ describe('UX Polish Phase 3 — UI components (Slim HUD Tags, Trace Rail, 5-dot 
     const scoreHtml = renderToStaticMarkup(<ScoreBoard corpScore={2} runnerScore={0} centerline />);
     expect(scoreHtml).toContain('fx-score-cue');
     expect(scoreHtml).toContain('+2 PTS');
+    expect(scoreHtml).not.toContain('w-1.5 h-1.5 rounded-full');
   });
 
   it('renders non-overlapping left-edge trace rail on active server and redirect HUD tag on redirect target', () => {
