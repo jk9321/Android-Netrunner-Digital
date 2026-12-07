@@ -601,6 +601,8 @@ export type LineStep =
   | { kind: 'toll'; ice: string; answer: 'toll' | 'tags' | 'net' | 'clicks' | 'credits' }
   | { kind: 'break'; ice: string; broken: number[]; botulus: number; clicks: number; self: number; plan?: { key: string; i: number }; lowers?: number; vial?: number }
   | { kind: 'unless'; ice: string; sub: number; answer: 'pay' | 'net' | 'jack' | 'trash' | 'click'; idx?: number }
+  /** A trace subroutine's answer (10.8.6d): `pay`, the least that beats the trace; else nothing spent. */
+  | { kind: 'trace'; ice: string; sub: number; pay: boolean }
   | { kind: 'jack'; after: string }
   | { kind: 'trashForCost'; card: number | null }
   /** The run is made again after a stopper's end; the steps after it are the new run's (the readers cut the line here). */
@@ -1556,10 +1558,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
     if (f.orEndRun && this.r.orEndTakesEnd) return this.ended(ws, at.j, then);
     let best = this.effects(ws, card, f.does, sub, 0, then, at);
     // A trace (10.8.6): the Runner beats it by raising its link to the trace strength, the Corp spending all it holds
-    // first (ruling 6; traceMatch, the price's count too), else the effects resolve
+    // first (ruling 6; traceMatch, the price's count too), else the effects resolve. Both answers are line steps, so
+    // the trace prompt in play is answered as the line priced it (runner/walkTranslate.ts)
     if (f.trace && !noSpend) {
       const need = traceMatch(f.trace.base, ws.corp, this.board.link ?? 0);
-      best = this.r.runner(best, need === 0 ? then(ws) : this.pay(ws, need, then));
+      const traced = (v: V, pay: boolean): V => (this.st ? this.r.step!({ kind: 'trace', ice: card, sub, pay }, v) : v);
+      best = this.r.runner(traced(best, false), traced(need === 0 ? then(ws) : this.pay(ws, need, then), true));
     }
     // "unless the Runner pays N" (1.16.11b): paid as it resolves, run-only credits first (10.6.3a: the fund pays any cost
     // during the run)

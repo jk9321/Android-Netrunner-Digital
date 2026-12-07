@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { createCardInstance, executeAction, findCardAnywhere, GameState, PromptChoice } from '../src/core';
 import '../src/ai';
 import { createAgent } from '../src/ai';
@@ -7,6 +7,7 @@ import { answerPrompt } from '../src/ai/prompts';
 import { stealTax, subroutineCost, traceNeed } from '../src/ai/runs';
 import { stealDamage } from '../src/ai/effectValues';
 import { counterWorth } from '../src/ai/counterValues';
+import { clearBuildTargets } from '../src/ai/valueModel';
 import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoing, newGame, run, startRunnerTurn, useAbility } from './helpers';
 
 /**
@@ -15,6 +16,10 @@ import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoin
  * steal cost, Sting! steal damage). The prompts are the engine's (tests/downfallCorp.test.ts, tests/downfallRunner.test.ts
  * set them up the same way); the answer is the AI's (prompts.ts answerPrompt).
  */
+
+// The decklist reads (valueModel buildTarget, corpIceMean) are kept per game id, and every board here is newGame()'s
+// one id with a different card pool (the loop boards strip the rig, grip and stack): each board starts clean
+beforeEach(() => clearBuildTargets());
 
 const D = {
   nihilist: '26008', coldSite: '26038', saisentan: '26044', stargate: '26004', flip: '26013', lucky: '26014', calvin: '26033', nano: '26034', sting: '26041', sds: '26056', trebuchet: '26060',
@@ -39,6 +44,11 @@ function aiChoice(s: GameState): PromptChoice | undefined {
 const said = (s: GameState) => {
   const c = aiChoice(s);
   return c?.kind === 'effect_choice' ? c.optionId : undefined;
+};
+/** The Runner agent's answer to the prompt open now, on its own decision view (rule 10.2.2a), as in games. */
+const agentSaid = (s: GameState) => {
+  const a = createAgent('runner').chooseAction(structuredClone(s));
+  return a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : a.type;
 };
 const picked = (s: GameState) => {
   const c = aiChoice(s);
@@ -80,6 +90,27 @@ function trebuchetTrace(runnerCredits: number, corpCredits: number, opts: { agen
   return { s, flip };
 }
 
+/**
+ * The red team's loop board (adversarial/2026-12-07-uprising-ai #3): a bare rig, the centrals behind Palisade, Trebuchet
+ * before a facedown Longevity Serum with 3 advancements; the Runner's turn with 10 credits, the Corp's 0.
+ */
+function trebuchetBoard(score: number): GameState {
+  const s = newGame();
+  s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+  s.runner.memoryUnitsUsed = 0;
+  s.runner.grip = [];
+  s.runner.stack = [];
+  for (const z of ['hq', 'rd', 'archives']) installIceForTest(s, SG.palisade, z);
+  installIceForTest(s, D.trebuchet, 'remote-1');
+  const agenda = installCorpForTest(s, SG.agenda2, 'remote-1');
+  card(s, agenda).advancementCounters = 3;
+  startRunnerTurn(s);
+  s.runner.credits = 10;
+  s.runner.score = score;
+  s.corp.credits = 0;
+  return s;
+}
+
 describe('Downfall pinned boards: the Runner takes the use', () => {
   it('Trebuchet trace, an agenda behind it at match point, credits to match: the Runner agent pays to beat the trace (rule 10.8.6)', () => {
     let { s } = trebuchetTrace(10, 0);
@@ -87,9 +118,40 @@ describe('Downfall pinned boards: the Runner takes the use', () => {
     expect(source(s)?.step).toBe('trace-corp:trace');
     s = choose(s, '0');
     expect(source(s)?.step).toBe('trace-runner:trace');
-    // The agent's own path (its honest view, rule 10.2.2a), as in games
-    const a = createAgent('runner').chooseAction(structuredClone(s));
-    expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : a.type).toBe('6');
+    expect(agentSaid(s)).toBe('6');
+  });
+
+  it('Trebuchet before a facedown 3-advanced card, the Runner at 0 points, a run the test begins: the agent answers the trace as its line does (no pay, then jack out; rule 10.8.6d)', () => {
+    // On its decision view the card is unknown (rule 10.2.2a): at 0 points 6 credits for it is not worth it, so the
+    // line held at the encounter spends nothing and jacks out after the ice; the answer is that line's, not a second price
+    let s = trebuchetBoard(0);
+    s = run(s, 'remote-1');
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
+    for (let i = 0; i < 60 && g.state.activeRun; i++) if (!g.step()) break;
+    const log = g.state.log.slice(s.log.length).map(l => (l as { message?: string }).message ?? '');
+    expect(log.some(m => /Runner spent 0 \[credit\]: link strength 0/.test(m))).toBe(true);
+    expect(log.some(m => /jacked out/.test(m))).toBe(true);
+    expect(log.some(m => /accessed/.test(m))).toBe(false);
+  });
+
+  it('Trebuchet before a facedown 3-advanced card, the Runner at 3 points: one run, the trace paid as the line priced it, the card stolen', () => {
+    const s = trebuchetBoard(3);
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
+    for (let i = 0; i < 200 && !g.state.winner && g.state.turnNumber === s.turnNumber; i++) if (!g.step()) break;
+    const log = g.state.log.slice(s.log.length).map(l => (l as { message?: string }).message ?? '');
+    expect(log.filter(m => /initiated a run on remote-1/.test(m))).toHaveLength(1);
+    expect(log.some(m => /Runner spent 6 \[credit\]: link strength 6/.test(m))).toBe(true);
+    expect(g.state.runner.score).toBe(5);
+  });
+
+  it('Trebuchet before a facedown 3-advanced agenda, the Runner at match point: one run, the trace paid, the agenda stolen (no run, pay 0, jack out loop)', () => {
+    const s = trebuchetBoard(5);
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
+    for (let i = 0; i < 200 && !g.state.winner && g.state.turnNumber === s.turnNumber; i++) if (!g.step()) break;
+    const log = g.state.log.slice(s.log.length).map(l => (l as { message?: string }).message ?? '');
+    expect(log.filter(m => /initiated a run on remote-1/.test(m))).toHaveLength(1);
+    expect(log.some(m => /Runner spent 6 \[credit\]: link strength 6/.test(m))).toBe(true);
+    expect(g.state.winner).toBe('runner');
   });
 
   it('Trebuchet trace lost with ice still ahead: nothing can be stolen or trashed, so the Runner jacks out at the next ice', () => {
@@ -115,13 +177,13 @@ describe('Downfall pinned boards: the Runner takes the use', () => {
     let { s } = trebuchetTrace(10, 0, { agenda: false });
     s = choose(s, '0');
     expect(source(s)?.step).toBe('trace-runner:trace');
-    expect(said(s)).toBe('0');
+    expect(agentSaid(s)).toBe('0');
   });
 
   it('Flip Switch on the Trebuchet trace with an agenda behind it and too few credits to match: trash it to reduce the base to 0', () => {
     const { s, flip } = trebuchetTrace(2, 0, { flip: true });
     expect(source(s)?.step).toBe('trace-flip:trace');
-    expect(said(s)).toBe(flip);
+    expect(agentSaid(s)).toBe(flip);
   });
 
   it('Lucky Charm: Palisade ends an R&D run after a successful HQ run this turn: remove it to keep the run going', () => {
