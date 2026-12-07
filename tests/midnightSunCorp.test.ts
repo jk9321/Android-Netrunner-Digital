@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createCardInstance, executeAction, findCardAnywhere, GameState, isLegalAction } from '../src/core';
+import { createCardInstance, executeAction, findCardAnywhere, GameState, isLegalAction, newViewIds, viewFor } from '../src/core';
+import { stateFromView } from '../src/core/view/reconstruct';
 import { advancementRequirement, counters, rezCost, turnFlag, TurnFlag } from '../src/core/engine/cardEffects';
+import { noteArchived } from '../src/core/engine/helpers';
 import { breakBlocker, iceStrength, iceSubroutines } from '../src/core/engine/ice';
 import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoing, newGame, passTurn, play, rezForTest, run, scoreForTest, setIdentity, startRunnerTurn, useAbility } from './helpers';
 
@@ -107,7 +109,8 @@ describe('Midnight Sun: Corp agendas', () => {
     const hqCard = u.corp.hq[0].instanceId;
     u = keepGoing(executeAction(u, { type: 'DRAW_CARD', player: 'corp' }));
     u.corp.archives.faceDown.push(...u.corp.hq.splice(u.corp.hq.findIndex(c => c.instanceId === hqCard), 1));
-    u.turnFlags[TurnFlag.corpCardsArchived] = 1;
+    noteArchived(u);
+    expect(u.turnFlags.corp_cards_archived).toBe(1);
     u = scoreForTest(u, M.regenesis);
     expect(u.pendingPrompts.length).toBe(0);
   });
@@ -157,6 +160,23 @@ describe('Midnight Sun: Corp assets', () => {
     const breaker = createCardInstance(s, SG.cleaver);
     expect(breakBlocker(s, card(s, ansel), breaker)).toMatch(/cannot break/);
     expect(breakBlocker(s, card(s, ansel), null)).toBeNull(); // the bioroid's own click break is the ice's ability
+  });
+
+  it('33034 Trieste Model Bioroids: both seats see the chosen ice, and a Runner rebuilt from its view cannot break it with a card', () => {
+    let s = newGame();
+    const ansel = installIceForTest(s, VP_ANSEL, 'hq');
+    const trieste = installCorpForTest(s, M.trieste, 'remote-1');
+    corpTurn(s);
+    s = rezForTest(s, trieste);
+    s = pick(s, [ansel]);
+    for (const side of ['corp', 'runner'] as const) {
+      const { view } = viewFor(s, side, newViewIds(), 'g');
+      const triesteView = view.corp.servers['remote-1'].root.find(c => c.cardCode === M.trieste)!;
+      expect(triesteView.chosenCardId, side).toBe(view.corp.servers.hq.ice[0].instanceId);
+      const rebuilt = stateFromView(view);
+      const breaker = createCardInstance(rebuilt, SG.cleaver);
+      expect(breakBlocker(rebuilt, rebuilt.corp.servers.hq.ice[0], breaker), side).toMatch(/cannot break/);
+    }
   });
 
   it('33041 Bladderwort gains 1 [credit] and does 1 net damage while the Corp has 4 [credit] or less', () => {

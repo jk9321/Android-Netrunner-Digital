@@ -91,6 +91,8 @@ export const BETA_DEFAULT_DECK_IDS: string[] = [
   'nrdb-startup-regards', // Nuvem SA
   'nrdb-hb-sg-ph', // Thule Subsea (Parhelion)
   'nrdb-initialize-deck', // Issuaq Adaptics (Parhelion)
+  'nrdb-ban-tags-in-nbn', // Pravdivost Consulting (Midnight Sun)
+  'nrdb-nautical-rush', // Ob Superheavy Logistics (Midnight Sun)
   // Runner
   'catalyst-starter',
   'nrdb-cooking-conduit', // René "Loup" Arcemont
@@ -107,6 +109,9 @@ export const BETA_DEFAULT_DECK_IDS: string[] = [
   'nrdb-bag-mags', // Magdalene Keino-Chemutai
   'vp-sourdough-starter', // Hiram "0mission" Svensson
   'nrdb-tadpole-of-wealth', // Arissana Rocha Nahu
+  'nrdb-sleazy-way', // Esâ Afontov (Midnight Sun)
+  'nrdb-florian-sable', // Nyusha "Sable" Sintashta (Midnight Sun)
+  'nrdb-powercharges', // Captain Padma Isbister (Midnight Sun)
 ];
 
 /** The decks of BETA_DEFAULT_DECK_IDS. A function, so main builds (which never call it) drop the test decks. */

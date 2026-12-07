@@ -238,6 +238,7 @@ export type TriggerEvent =
   /** A player gained credits through an ability on `source` (The Zwicky Group). */
   | { type: 'credits_gained'; side: SideCode; amount: number; source: Card }
   /** A player spent hosted credits from one of their installed cards (The Twinning). */
+  /** Credits paid from hosted credits on an installed card (The Twinning); not fired for other hosts (Trick Shot). */
   | { type: 'credits_spent_from_card'; side: SideCode; card: Card }
   | { type: 'agenda_forfeited'; card: Card }
   | { type: 'bad_publicity_taken'; count: number }

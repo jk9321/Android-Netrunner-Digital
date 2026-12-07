@@ -76,6 +76,9 @@ export function tsakhiaPending(state: GameState, instanceId: string): string | n
  */
 export const BIOROID_PAID_LOCKED = 'bioroid-paid-locked';
 
+/** Turn flag: Corp cards added to Archives this turn (Regenesis, rule 9.3.2c). Listed in TurnFlag (cardEffects.ts) as corpCardsArchived. */
+export const CORP_CARDS_ARCHIVED = 'corp_cards_archived';
+
 /** Keys of EncounterState.flags kept by the engine and the cards. All end with the encounter. */
 export const EncounterFlag = {
   /** Switch. Subroutines on this ice cannot end the run this encounter (Banner). */

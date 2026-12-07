@@ -12,8 +12,11 @@
  * On GitHub Actions: AI batch, script card-usage (games 1 is about 1,300 games).
  * Decks: the sample and starter decks, the beta picker's one deck per identity and the test-only
  * NetrunnerDB decks (every set). DECKS=<prefixes> narrows them; PLAN_OFF as in corp-losses.ts.
+ * USAGE_SET=<pack codes> (a new set's step 6, RULE-SET-STEP-6) also counts, for each card of those packs, its uses
+ * (plays, installs, rezzes; ability uses and answers to its prompts), the turns it started in play (installed; rezzed for the Corp: how often its
+ * trigger could come up) and the log lines that name it (how often an effect of it resolved). card-usage-sum.mjs prints them.
  */
-import { createInitialGameState, cardDef, getLegalActions, GameState } from '../src/core';
+import { ALL_CARDS, createInitialGameState, cardDef, getLegalActions, GameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from './nsg-sample-decks';
 import { IDENTITY_TEST_DECKS } from '../src/data/testDecks/identityDecks';
@@ -44,6 +47,17 @@ type Side = 'corp' | 'runner';
  * 2026-11-05: "sometimes the runner holding a card for later instead of spending it is fine"); a copy never played at all is the miss.
  */
 const held: Record<string, number[]> = {};
+/** USAGE_SET cards by code: [plays/installs/rezzes, ability uses and answers to its prompts, turns started in play, log lines naming it]. */
+const usage: Record<string, number[]> = {};
+const usageSet = new Set((process.env.USAGE_SET ?? '').split(',').filter(Boolean));
+const usageCards = ALL_CARDS.filter(c => usageSet.has(c.pack_code));
+const usageCodes = new Set(usageCards.map(c => c.code));
+for (const code of usageCodes) usage[code] = [0, 0, 0, 0];
+const bump = (code: string, i: number) => usageCodes.has(code) && usage[code][i]++;
+const inPlayCodes = (s: GameState): string[] => [
+  ...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources, s.runner.identity,
+  ...Object.values(s.corp.servers).flatMap(sv => [...sv.ice, ...sv.root]).filter(c => c.isRezzed), s.corp.identity,
+].filter(Boolean).map(c => c.cardCode);
 let played = 0, corpWins = 0, crashed = 0;
 
 const PLAYS = new Set(['PLAY_OPERATION_OR_EVENT', 'INSTALL_CARD', 'REZ_CARD']);
@@ -54,6 +68,10 @@ const candidates = (s: GameState, side: Side) =>
   side === 'runner'
     ? s.runner.grip
     : [...s.corp.hq.filter(c => cardDef(c).type_code === 'operation'), ...Object.values(s.corp.servers).flatMap(sv => sv.root).filter(c => !c.isRezzed)];
+const inPlayInstances = (s: GameState) => [
+  ...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources,
+  ...Object.values(s.corp.servers).flatMap(sv => [...sv.ice, ...sv.root]),
+];
 const stillUnplayed = (s: GameState, side: Side, id: string) =>
   side === 'runner' ? s.runner.grip.some(c => c.instanceId === id) : s.corp.hq.some(c => c.instanceId === id) || Object.values(s.corp.servers).some(sv => sv.root.some(c => c.instanceId === id && !c.isRezzed));
 
@@ -83,9 +101,22 @@ for (const c of pool.filter(d => d.side === 'corp')) for (const r of pool.filter
         start = new Map(candidates(before, active).filter(x => ok.has(x.instanceId) && cardDef(x).type_code !== 'agenda').map(x => [x.instanceId, x.cardCode]));
         for (const [id, code] of start) everPlayable.set(id, code);
       }
+      const turnBefore = `${before.turnNumber}-${before.activePlayer}`;
       if (!gr.step()) break;
       const after = gr.state;
       if (gr.last && PLAYS.has(gr.last.type)) usedIds.add((gr.last as { cardInstanceId: string }).cardInstanceId);
+      if (usageCodes.size) {
+        const last = gr.last as { type: string; cardInstanceId?: string } | null;
+        const usedCard = last?.cardInstanceId ? [...before.runner.grip, ...before.corp.hq, ...inPlayInstances(before)].find(c => c.instanceId === last.cardInstanceId) : undefined;
+        if (usedCard && last && PLAYS.has(last.type)) bump(usedCard.cardCode, 0);
+        if (usedCard && last?.type === 'USE_ABILITY') bump(usedCard.cardCode, 1);
+        const asked = (before.pendingPrompts[0] as { source?: { cardCode?: string } } | undefined)?.source?.cardCode;
+        if (last?.type === 'RESOLVE_PROMPT' && asked) bump(asked, 1);
+        if (`${after.turnNumber}-${after.activePlayer}` !== turnBefore) for (const code of inPlayCodes(after)) bump(code, 2);
+        const lastId = before.log.at(-1)?.id;
+        const from = lastId ? after.log.findIndex(e => e.id === lastId) + 1 : 0;
+        for (const e of after.log.slice(from)) for (const c of usageCards) if (e.cardCode === c.code || e.message.includes(c.title.split(':')[0])) bump(c.code, 3);
+      }
       const handSize = gr.last?.type === 'RESOLVE_PROMPT' && (before.pendingPrompts[0] as { kind?: string } | undefined)?.kind === 'discard';
       for (const id of everPlayable.keys()) if (!usedIds.has(id) && !fate.has(id) && inHand(before, id) && !inHand(after, id)) fate.set(id, handSize ? 'size' : 'lost');
       if (before.activePlayer === side && !before.activeRun && after[side].credits - before[side].credits === 1 && before[side].clicks - after[side].clicks === 1) creditClick = true;
@@ -120,4 +151,4 @@ for (const c of pool.filter(d => d.side === 'corp')) for (const r of pool.filter
   played++;
   if (gr.state.winner === 'corp') corpWins++;
 }
-console.log(JSON.stringify({ games: played, corpWins, crashed, held }));
+console.log(JSON.stringify({ games: played, corpWins, crashed, held, ...(usageCodes.size ? { usage } : {}) }));
