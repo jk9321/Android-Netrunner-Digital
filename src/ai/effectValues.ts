@@ -509,8 +509,12 @@ export function ownTurnDamage(state: GameState, code: string): number {
 /* Share of damage threats the Corp gets to land: the entry flatlineLands. */
 
 export function flatlineOdds(state: GameState, grip: number, corpTurn = false): number { // Owner, with flatlineWorth, of the Runner's standing flatline exposure (registry V18)
-  // A rezzed card whose own-turn damage is on the board (CardAI boardDamage: Prāna Condenser's counters) needs no draw
-  if (corpTurn && boardHit(state) > grip) return 1;
+  // A rezzed card whose own-turn damage is on the board (CardAI boardDamage: Prāna Condenser's counters) needs no draw.
+  // `grip` can be below 0 (lifeGrip less damage to come), so a board with no such card (hit 0) keeps the odds below
+  if (corpTurn) {
+    const hit = boardHit(state);
+    if (hit > 0 && hit > grip) return 1;
+  }
   const { burst, share } = damageThreat(state, corpTurn);
   if (burst === 0) return 0;
   // The Corp has to draw the card and land the hit (the Runner has to access or encounter it): about half the time when it holds one
