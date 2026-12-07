@@ -42,6 +42,15 @@ Ivanov, Vladisibirsk City Grid, Trieste Model Bioroids, Echo, Wave, Hákarl 1.0,
 Envelopment, Stavka, Élivágar Bifurcation, Artificial Cryptocrash, Pravdivost Consulting, Vasilisa, Svyatogor
 Excavator.
 
+Downfall (2026-12-07, `downfall.test.ts`, 25 tests on branch set-downfall, all matched the engine): the builder's 22
+picks were all tested (44 tests); 19 that repeated `tests/downfallCorp|Runner.test.ts` were then dropped
+(`RULE-SET-STEP-3`). Kept: Trebuchet, Rime, Saisentan, Cold Site Server, Reduced Service, Letheia Nisei, SDS Drone
+Deployment, Divested Trust, Project Yagi-Uda, Complete Image, Game Over, Flip Switch, Lucky Charm, Always Have a
+Backup Plan, Whistleblower (with SDS), Climactic Showdown. Matched and dropped as duplicates: Red Level Clearance,
+Secure and Protect, MirrorMorph, Khusyuk, Utae, Pelangi.
+
+`drivers.ts` holds the turn, setup and action shortcuts shared by midnightSun and downfall.
+
 `it.fails` marks a test that pins a known engine bug: it passes while the bug
 is there. When the bug is fixed the test fails; change `it.fails` back to `it`.
 Known bugs: Regenesis never sees Corp cards added to Archives this turn (TurnFlag.corpCardsArchived is

@@ -3,7 +3,7 @@ import { GameState } from '../../../types/state';
 import { addLog } from '../../../engine/log';
 import { dealDamage, giveTags } from '../../../engine/damage';
 import { isBioroid } from '../../../engine/ice';
-import { corpTrashFromHQ, installedIce, trashInstalledCard } from '../../../engine/cardEffects';
+import { corpTrashFromHQ, installedIce, noteRevealed, trashInstalledCard } from '../../../engine/cardEffects';
 import { removeCard } from '../../../engine/helpers';
 import { shuffleRD } from '../../../engine/rdKnowledge';
 import { CardScript, EffectContext } from '../../types';
@@ -93,6 +93,7 @@ const moonPoolFlow = prompts({
     }
     shuffleRD(state);
     addLog(state, 'corp', `Moon Pool: Corp revealed ${chosen.map(title).join(', ')} and shuffled them into R&D.`);
+    noteRevealed(state, 'corp', chosen);
     const agendas = chosen.filter(c => type(c) === 'agenda').length;
     if (agendas > 0) moonPoolFlow.askIf(ctx, 'place', placeAdvancementQuestionOptional(ctx), { left: agendas });
   }),

@@ -94,6 +94,17 @@ describe('Downfall: Corp identities', () => {
     s = choose(useAbility(s, 'corp', id), 'grip');
     expect(s.corp.credits).toBe(credits + 1);
   });
+
+  it('26039 Hyoubu Institute also gains on a reveal by an older Corp card (Peer Review)', () => {
+    let s = newGame();
+    setIdentity(s, 'corp', D.hyoubu);
+    const hidden = createCardInstance(s, SG.hedgeFund);
+    s.corp.hq = [hidden, createCardInstance(s, SG.hedgeFund)];
+    const credits = s.corp.credits + 20;
+    [s] = playCorp(s, '35055', 1);
+    s = pick(s, [hidden.instanceId]);
+    expect(s.corp.credits).toBe(credits - 4 + 7 + 1);
+  });
 });
 
 describe('Downfall: Corp agendas', () => {
@@ -131,6 +142,52 @@ describe('Downfall: Corp agendas', () => {
     s = choose(s, 'yes');
     expect(s.activeRun).toBeNull();
     expect(counters(card(s, id), 'agenda')).toBe(1);
+  });
+
+  it('26040 Project Yagi-Uda swapping out the encountered ice: the incoming ice is not passed (rules 6.2.7c, 8.5.10)', () => {
+    let s = newGame();
+    corpTurn(s);
+    const id = installCorpForTest(s, D.yagi, 'remote-1');
+    card(s, id).advancementCounters = 5;
+    s = executeAction(s, { type: 'SCORE_AGENDA', player: 'corp', cardInstanceId: id });
+    const outer = installIceForTest(s, SG.palisade, 'hq');
+    installIceForTest(s, SG.palisade, 'rd');
+    const incoming = giveCard(s, 'corp', SG.palisade);
+    rig(s, '36023'); // Sipa: may act the first time each turn the Runner passes an ice
+    s = run(s, 'hq');
+    for (let i = 0; i < 4 && s.activeRun?.phase !== 'encounter_ice'; i++) s = cont(s);
+    s = structuredClone(s);
+    const enc = s.activeRun!.encounter!;
+    enc.fullyBroken = true;
+    enc.broken = enc.broken.map(() => true);
+    s = useAbility(s, 'corp', id);
+    s = pick(s, [outer]);
+    s = pick(s, [incoming]);
+    s = choose(s, 'no');
+    for (let i = 0; i < 4 && s.activeRun; i++) {
+      expect(source(s)).not.toMatchObject({ cardCode: '36023' });
+      s = cont(s);
+    }
+  });
+
+  it('26040 Project Yagi-Uda only offers upgrades the root may hold (rules 8.5.12; 3.6.5e: 1 region per server)', () => {
+    let s = newGame();
+    corpTurn(s);
+    const id = installCorpForTest(s, D.yagi, 'remote-1');
+    card(s, id).advancementCounters = 5;
+    s = executeAction(s, { type: 'SCORE_AGENDA', player: 'corp', cardInstanceId: id });
+    emptyHQ(s);
+    const region = installCorpForTest(s, '33102', 'remote-2', true); // Djupstad Grid (region)
+    const asset = installCorpForTest(s, SG.nico, 'remote-2', true);
+    const otherRegion = giveCard(s, 'corp', '33111'); // Nanisivik Grid (region)
+    giveCard(s, 'corp', '36045'); // The Red Room: central servers only
+    s = run(s, 'remote-2');
+    s = useAbility(s, 'corp', id);
+    // Nothing in HQ may replace the asset: a second region is not allowed beside Djupstad Grid
+    expect(candidates(s)).toEqual([region]);
+    expect(candidates(s)).not.toContain(asset);
+    s = pick(s, [region]);
+    expect(candidates(s)).toEqual([otherRegion]);
   });
 
   it('26041 Sting! does 1 net damage plus 1 per Sting! in the other score area', () => {

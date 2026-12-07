@@ -439,6 +439,16 @@ describe('Downfall: Runner events', () => {
     expect(s.runner.stack.some(c => c.instanceId === id)).toBe(true);
   });
 
+  it('26028 Direct Access: identities are already blank as the run begins (Captain Padma does not trigger; rules 6.1.2a)', () => {
+    let s = newGame();
+    setIdentity(s, 'runner', '33021');
+    card(s, rig(s, '33027', 'programs')).tokens.power = 2;
+    [s] = playRunner(s, D.directAccess);
+    s = answer(s, { kind: 'effect_choice', optionId: 'rd' });
+    expect(source(s)).not.toMatchObject({ cardCode: '33021' });
+    expect(abilitiesLost(s, s.runner.identity)).toBe(true);
+  });
+
   it('26029 Rejig returns an installed program or hardware to the grip, then installs one paying its printed cost less', () => {
     let s = newGame();
     const old = rig(s, SG.dzmz, 'hardware');

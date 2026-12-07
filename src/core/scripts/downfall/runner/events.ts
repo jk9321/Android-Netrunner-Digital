@@ -7,7 +7,7 @@ import { replaceBreach, shuffleRunnerStack } from '../../../engine/signals';
 import { runnerSeesRd, shuffleRD } from '../../../engine/rdKnowledge';
 import { bypassIce } from '../../../engine/ice';
 import { installedRunnerCards, trashInstalledRunnerCard, uninstallRunnerCard } from '../../../engine/damage';
-import { RunFlag, runFlag, setRunFlag } from '../../../engine/flags';
+import { IDENTITIES_BLANK_RESOLVING, RunFlag, runFlag, setRunFlag } from '../../../engine/flags';
 import { drawForEffect, turnFlag, TurnFlag } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits, installableRunnerCards, installRunnerHostChoice } from '../../effects';
@@ -183,8 +183,16 @@ const specWork: CardScript = {
 // abilities. Run any server. When that run ends, you may shuffle this event into your stack.
 const directFlow = prompts({
   run: choice((ctx, a) => {
-    runAnswer(ctx, a.optionId);
-    if (ctx.state.activeRun) setRunFlag(ctx.state.activeRun, RunFlag.identitiesLoseAbilities);
+    const { state } = ctx;
+    // The identities are blank from the run's initiation (its costs and run-begin abilities, rules 8.6.5) and the
+    // run carries it on; set here, not at play, so the server choice stays cancellable
+    state.turnFlags[IDENTITIES_BLANK_RESOLVING] = 1;
+    try {
+      if (a.optionId !== 'no' && !state.activeRun && state.corp.servers[a.optionId])
+        startRun(state, a.optionId, { source: runSource(ctx), eventCode: ctx.card.cardCode, identitiesLoseAbilities: true });
+    } finally {
+      delete state.turnFlags[IDENTITIES_BLANK_RESOLVING];
+    }
   }),
   shuffle: choice(({ state, card }, a) => {
     if (a.optionId !== 'yes' || !state.runner.heap.includes(card)) return;

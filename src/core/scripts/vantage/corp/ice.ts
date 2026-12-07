@@ -5,19 +5,7 @@ import { addLog } from '../../../engine/log';
 import { findInstalledCorpCard, fromSetAside, removeCard, revealInHand, setAside } from '../../../engine/helpers';
 import { dealNetDamage, giveTags, installedRunnerCards, trashInstalledRunnerCard, uninstallRunnerCard } from '../../../engine/damage';
 import { endRun, endTheRun } from '../../../engine/runEnd';
-import {
-  addCounters,
-  corpTrashFromHQ,
-  counters,
-  drawForEffect,
-  gainFromCard,
-  installedIce,
-  loseCredits,
-  purgeVirusCounters,
-  swapIce,
-  takeBadPublicity,
-  trashInstalledCard,
-} from '../../../engine/cardEffects';
+import { addCounters, corpTrashFromHQ, counters, drawForEffect, gainFromCard, installedIce, loseCredits, noteRevealed, purgeVirusCounters, swapIce, takeBadPublicity, trashInstalledCard } from '../../../engine/cardEffects';
 import { CardScript, EffectContext, Subroutine } from '../../types';
 import { corpInstallOptions, answerUnlessPays, installCorpChoice, unlessPaysQuestion } from '../../effects';
 import { ArrangeData, cards, cardsQuestion, choice, choiceQuestion, CardsQuestion, InstallData, prompts } from '../../steps';
@@ -505,6 +493,7 @@ const tocsinFound = (ctx: EffectContext, picked: string[], after: 'sentry' | 'do
     state.corp.hq.push(found);
     revealInHand(state, 'corp', [found]);
     addLog(state, 'corp', `Corp revealed ${title(found)} and added it to HQ (Tocsin).`);
+    noteRevealed(state, 'corp', [found]);
   }
 };
 
