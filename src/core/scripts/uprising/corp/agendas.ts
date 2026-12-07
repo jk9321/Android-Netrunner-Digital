@@ -1,4 +1,5 @@
 import { CardInstance } from '../../../types/card';
+import { signalReveal } from '../../../engine/signals';
 import { addLog } from '../../../engine/log';
 import { runnerSeesRd } from '../../../engine/rdKnowledge';
 import { RunFlag, setRunFlag } from '../../../engine/flags';
@@ -80,6 +81,7 @@ const flowerSermon: CardScript = {
           runnerSeesRd(state, top);
           addLog(state, 'corp', `Flower Sermon: Corp revealed ${title(top)} from the top of R&D.`);
           noteRevealed(state, 'corp', [top]);
+          signalReveal(state, 'corp', [top]);
         }
         drawForEffect(state, 'corp', 2, 'Flower Sermon');
         if (state.corp.hq.length > 0) flowerFlow.cards(ctx, 'top', cardsQuestion('corp', 'Flower Sermon: add 1 card from HQ to the top of R&D.', ids(state.corp.hq), 1, 1));

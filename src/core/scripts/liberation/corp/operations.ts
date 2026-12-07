@@ -265,8 +265,8 @@ const bringThemHomeFlow = prompts({
     state.runner.stack.push(card);
     shuffleRunnerStack(state);
     addLog(state, 'corp', `Corp revealed ${title(card)} from the grip; the Runner shuffled it into the stack (Bring Them Home).`, card.cardCode);
-    noteRevealed(state, 'corp', [card]);
     signalReveal(state, 'runner', [card]);
+    noteRevealed(state, 'corp', [card]);
   }),
 });
 
@@ -280,8 +280,8 @@ const bringThemHome: CardScript = {
       removeCard(state.runner.grip, card);
       state.runner.stack.unshift(card);
       addLog(state, 'corp', `Corp revealed ${title(card)} from the grip and added it to the top of the stack (Bring Them Home).`, card.cardCode);
-      noteRevealed(state, 'corp', [card]);
       signalReveal(state, 'runner', [card]);
+      noteRevealed(state, 'corp', [card]);
     }
     if (threatLevel(state) >= 3 && state.runner.grip.length > 0 && availableCredits(state, 'corp') >= 2) {
       bringThemHomeFlow.ask(ctx, 'threat', choiceQuestion('corp', 'Bring Them Home: pay 2 [credit] to shuffle 1 random card from the grip into the stack?', yesNo('Pay 2 [credit]')));

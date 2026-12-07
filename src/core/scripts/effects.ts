@@ -390,8 +390,8 @@ export function takeFromRD(state: GameState, instanceId: string): CardInstance |
   removeCard(state.corp.rd, card);
   shuffleRD(state);
   addLog(state, 'corp', `Corp revealed ${cardDef(card).title} and shuffled R&D.`);
-  noteRevealed(state, 'corp', [card]);
   signalReveal(state, 'corp', [card]);
+  noteRevealed(state, 'corp', [card]);
   return card;
 }
 

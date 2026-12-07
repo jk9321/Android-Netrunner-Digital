@@ -11,23 +11,23 @@ describe('deck playability', () => {
 
   it('lists missing cards with their set and keeps them on the saved deck', () => {
     const r = importDeckText(
-      'Deck\n\nThe Catalyst: Convention Breaker (System Gateway)\n\n3x Sure Gamble (System Gateway)\n2x Bravado (Downfall)\n1x Mystery Card'
+      'Deck\n\nThe Catalyst: Convention Breaker (System Gateway)\n\n3x Sure Gamble (System Gateway)\n2x Paperclip (System Update 2021)\n1x Mystery Card'
     );
     expect(r.playable).toBe(false);
     expect(r.missing).toEqual([
-      { title: 'Bravado', count: 2, set: 'Downfall' },
+      { title: 'Paperclip', count: 2, set: 'System Update 2021' },
       { title: 'Mystery Card', count: 1 },
     ]);
     expect(r.deck?.missing).toEqual(r.missing);
     expect(groupMissingBySet(r.missing).map(g => [g.set, g.copies])).toEqual([
-      ['Downfall', 2],
+      ['System Update 2021', 2],
       ['Unknown set', 1],
     ]);
   });
 
   it('reports a missing identity with its set', () => {
-    const r = importDeckText('Deck\n\nHoshiko Shiro: Untold Protagonist (Downfall)\n\n3x Sure Gamble (System Gateway)');
-    expect(r.missing).toEqual([{ title: 'Hoshiko Shiro: Untold Protagonist', count: 1, set: 'Downfall' }]);
+    const r = importDeckText('Deck\n\nHayley Kaplan: Universal Scholar (System Update 2021)\n\n3x Sure Gamble (System Gateway)');
+    expect(r.missing).toEqual([{ title: 'Hayley Kaplan: Universal Scholar', count: 1, set: 'System Update 2021' }]);
     expect(r.playable).toBe(false);
   });
 

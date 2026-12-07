@@ -94,6 +94,7 @@ describe('"the first time each turn" counts the turn, not the card (rules 9.3.2b
       '35058', // Synapse Global (identity)
       '35069', // The Zwicky Group (identity)
       '36046', // Editorial Division (identity)
+      '26105', // Tranquility Home Grid: "the root of this server", per copy; counted by its own turn flag
       '36056', // Sacrifice Zone Expansion: "you advance this agenda", an occurrence of this card only
     ]);
     const missing = scriptedCardCodes().filter(code => {

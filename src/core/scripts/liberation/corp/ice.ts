@@ -679,8 +679,8 @@ const descentFlow = prompts({
       takeFromCorpZone(state, agenda);
       state.corp.rd.push(agenda);
       addLog(state, 'corp', `Corp revealed ${title(agenda)} and shuffled it into R&D (Descent).`, agenda.cardCode);
-      noteRevealed(state, 'corp', [agenda]);
       signalReveal(state, 'corp', [agenda]);
+      noteRevealed(state, 'corp', [agenda]);
     }
     shuffleRD(state);
   }),

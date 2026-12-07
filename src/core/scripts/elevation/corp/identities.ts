@@ -198,6 +198,7 @@ const synapseFlow = prompts({
       addLog(ctx.state, 'corp', `Corp revealed ${cardDef(card).title} (Synapse Global).`);
       noteRevealed(ctx.state, 'corp', [card]);
       signalReveal(ctx.state, 'corp', [card]);
+      noteRevealed(ctx.state, 'corp', [card]);
     }
     synapseFlow.corpInstall(ctx, a.ids[0], 'server', { ignoreCosts: true, revealed: true });
   }),
