@@ -184,7 +184,9 @@ const specWork: CardScript = {
 const directFlow = prompts({
   run: choice((ctx, a) => {
     const { state } = ctx;
-    // The identities are blank while the event resolves, from before the run is made (rules 8.6.5); the run carries it on
+    // The identities are blank from the run's initiation (its costs and run-begin abilities, rules 8.6.5) and the
+    // run carries it on; set here, not at play, so the server choice stays cancellable
+    state.turnFlags[IDENTITIES_BLANK_RESOLVING] = 1;
     try {
       if (a.optionId !== 'no' && !state.activeRun && state.corp.servers[a.optionId])
         startRun(state, a.optionId, { source: runSource(ctx), eventCode: ctx.card.cardCode, identitiesLoseAbilities: true });
@@ -201,10 +203,7 @@ const directFlow = prompts({
   }),
 });
 const directAccess: CardScript = {
-  onPlay: ctx => {
-    ctx.state.turnFlags[IDENTITIES_BLANK_RESOLVING] = 1;
-    if (!directFlow.askIf(ctx, 'run', runQuestion(ctx, 'Direct Access', allServers(ctx.state)))) delete ctx.state.turnFlags[IDENTITIES_BLANK_RESOLVING];
-  },
+  onPlay: ctx => void directFlow.askIf(ctx, 'run', runQuestion(ctx, 'Direct Access', allServers(ctx.state))),
   onRunEnds: ctx => {
     if (ctx.state.runner.heap.includes(ctx.card)) directFlow.choice(ctx, 'shuffle', choiceQuestion('runner', 'Direct Access: shuffle it into your stack?', yesNo('Shuffle it into the stack')));
   },
