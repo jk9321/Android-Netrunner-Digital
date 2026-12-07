@@ -57,7 +57,8 @@ export function canBreakSubroutinesWith(ice: CardInstance, breaker: CardInstance
 /**
  * Why `breaker` (null: a card ability that is not an icebreaker's) can't break subroutines on this ice now, or null:
  * the ice's own limit while it still has it (Semak-samun: fracters only; lost under Hush, rules 9.1.9a), or the
- * breaker's abilities were stopped for the run (Hafrún, RunFlag.cannotBreakPrefix).
+ * breaker's abilities were stopped for the run (Hafrún, RunFlag.cannotBreakPrefix), or an active Corp card lets only
+ * icebreakers break (NEXT Activation Command).
  */
 export function breakBlocker(state: GameState, ice: CardInstance, breaker: CardInstance | null): string | null {
   if (activeIceScript(state, ice)?.fracterOnly && !(breaker && isFracter(breaker))) return `Only a fracter can break ${cardDef(ice).title}`;
@@ -69,7 +70,16 @@ export function breakBlocker(state: GameState, ice: CardInstance, breaker: CardI
     });
     if (locked) return `Runner card abilities cannot break subroutines on ${cardDef(ice).title} (${locked})`;
   }
-  return null;
+  return !breaker || !isIcebreaker(breaker) ? onlyIcebreakersBlocker(state) : null;
+}
+
+/** Why a non-icebreaker (a card ability, or the ice's own break ability) cannot break subroutines now (NEXT Activation Command), or null. */
+export function onlyIcebreakersBlocker(state: GameState): string | null {
+  let only: string | null = null;
+  eachActiveCard(state, 'corp', c => {
+    if (!only && getCardScript(c.cardCode)?.modifiers?.onlyIcebreakersBreak) only = cardDef(c).title;
+  });
+  return only ? `Only icebreakers can break subroutines (${only})` : null;
 }
 
 /**
@@ -200,7 +210,7 @@ export function markSubroutinesBroken(state: GameState, indices: number[], break
     encounter.brokenBy[i] = breaker?.instanceId ?? 'other';
   }
   bumpRunFlag(state, RunFlag.subsBroken, indices.length);
-  fireTrigger(state, { type: 'subroutines_broken', ice, breaker, count: indices.length });
+  fireTrigger(state, { type: 'subroutines_broken', ice, breaker, count: indices.length, indices });
   if (!encounter.fullyBroken && state.activeRun?.encounter === encounter && encounter.broken.every(Boolean)) {
     encounter.fullyBroken = true;
     fireTrigger(state, { type: 'ice_fully_broken', ice });
@@ -241,8 +251,41 @@ export function addBreakerStrength(state: GameState, breaker: CardInstance, amou
 /** The ice being encountered, if any. */
 export function encounteredIce(state: GameState): CardInstance | undefined {
   const run = state.activeRun;
-  if (!run?.encounter || run.icePosition === null) return undefined;
-  return state.corp.servers[run.server].ice.find(c => c.instanceId === run.encounter!.iceId);
+  if (!run?.encounter) return undefined;
+  const id = run.encounter.iceId;
+  // An encounter another effect began (Konjin, Ganked!) can be with ice anywhere
+  if (run.encounterStack?.length) return Object.values(state.corp.servers).flatMap(s => s.ice).find(c => c.instanceId === id);
+  if (run.icePosition === null) return undefined;
+  return state.corp.servers[run.server].ice.find(c => c.instanceId === id);
+}
+
+/**
+ * "The Runner encounters that ice" (Konjin, Ganked!): an encounter with a piece of ice not at the Runner's position.
+ * When it ends, the Runner finishes what was interrupted: the encounter in progress, or accessing cards (rules 6.9.3).
+ */
+export function encounterOtherIce(state: GameState, ice: CardInstance): void {
+  const run = state.activeRun;
+  if (!run || !ice.isRezzed) return;
+  (run.encounterStack ??= []).push({ encounter: run.encounter, phase: run.phase });
+  beginEncounter(state, ice);
+}
+
+/** Picks up the access an encounter with other ice interrupted (set by engine/actions/run.ts, which this file can't import). */
+export const resumeAccessAfterEncounter: { resume?: (state: GameState) => void } = {};
+
+/** An encounter encounterOtherIce() began ends: the run goes back to what it interrupted. */
+function endOtherEncounter(state: GameState): void {
+  const run = state.activeRun!;
+  const ice = encounteredIce(state);
+  const back = run.encounterStack!.pop()!;
+  if (run.encounterStack!.length === 0) delete run.encounterStack;
+  run.encounter = back.encounter;
+  run.phase = back.phase;
+  if (ice) {
+    addLog(state, 'runner', `The encounter with ${cardDef(ice).title} ends.`, ice.cardCode);
+    endEncounter(state, ice);
+  }
+  if (state.activeRun === run && !state.winner && run.phase === 'access' && state.pendingPrompts.length === 0) resumeAccessAfterEncounter.resume?.(state);
 }
 
 /** Starts an encounter with the approached (rezzed) ice and fires "when encountered" effects. */
@@ -347,6 +390,7 @@ function continueSubroutines(state: GameState): void {
 export function passIce(state: GameState): void {
   const run = state.activeRun;
   if (!run) return;
+  if (run.encounterStack?.length) return endOtherEncounter(state);
   const encounter = run.encounter;
   const server = state.corp.servers[run.server];
   // An uninstalled ice is not passed: the Runner passes its position (rules 8.5.10). Nor is ice that took the

@@ -19,11 +19,11 @@ import {
   breakerStrength,
   breakBlocker,
   encounteredIce,
-
   iceStrength,
   iceSubtypes,
   isBioroid,
   markSubroutinesBroken,
+  onlyIcebreakersBlocker,
 } from '../ice';
 
 /** The encounter in its break window (before subroutines start resolving). */
@@ -48,7 +48,8 @@ export function breakSubroutine(state: GameState, action: BreakSubroutineAction)
   const script = breakerScript(breaker)!;
   const name = cardDef(breaker).title;
 
-  if (script.breaks !== 'any' && !iceSubtypes(ice, state).includes(script.breaks)) {
+  const also = script.alsoBreaks?.(state, breaker);
+  if (script.breaks !== 'any' && !iceSubtypes(ice, state).includes(script.breaks) && !(also && iceSubtypes(ice, state).includes(also))) {
     illegal(`${name} can only interface with ${script.breaks} ice`);
   }
   const blocked = breakBlocker(state, ice, breaker);
@@ -88,7 +89,8 @@ export function breakSubroutine(state: GameState, action: BreakSubroutineAction)
     markSubroutinesBroken(state, indices, breaker);
     return;
   }
-  const cost = script.breakCost(state, breaker);
+  const alt = script.altBreak?.(state, breaker);
+  const cost = alt && indices.length <= alt.max ? Math.min(alt.cost, script.breakCost(state, breaker)) : script.breakCost(state, breaker);
   const purpose = { kind: 'program', card: breaker } as const;
   if (availableCredits(state, 'runner', purpose) < cost) illegal(`Need ${cost} credits`);
   spendCredits(state, 'runner', cost, purpose);
@@ -125,7 +127,8 @@ export function boostBreaker(state: GameState, action: BoostBreakerAction): void
     return;
   }
   const cost = boostCostOf(state, breaker);
-  const purpose = { kind: 'program', card: breaker } as const;
+  const own = { kind: 'program', card: breaker } as const;
+  const purpose = script.boostStealthOnly ? ({ kind: 'stealth', for: own } as const) : own;
   if (availableCredits(state, 'runner', purpose) < cost) illegal(`Need ${cost} credits`);
   const amount = script.boostAmount(state, breaker);
   if (amount <= 0) illegal(`${cardDef(breaker).title} has no strength ability`);
@@ -155,7 +158,8 @@ export function bioroidBreak(state: GameState, action: BioroidBreakAction): void
     if (i < 0 || i >= encounter.broken.length) illegal('No such subroutine');
     if (encounter.broken[i]) illegal('Subroutine already broken');
   }
-  const restricted = script?.breakRestriction?.(state, ice, null, indices);
+  // The ice's own break ability is not an icebreaker's (NSG ruling on NEXT Activation Command)
+  const restricted = script?.breakRestriction?.(state, ice, null, indices) ?? script?.ownBreakBlocked?.(state, ice) ?? onlyIcebreakersBlocker(state);
   if (restricted) illegal(restricted);
   if (credits !== undefined) {
     if (availableCredits(state, 'runner') < credits) illegal(`Need ${credits} credits`);
@@ -167,6 +171,7 @@ export function bioroidBreak(state: GameState, action: BioroidBreakAction): void
     addLog(state, 'runner', `Runner lost ${'[click]'.repeat(clickBreak.clicks)} to break ${indices.length} subroutine(s) on ${cardDef(ice).title}.`);
   }
   markSubroutinesBroken(state, indices, null);
+  script?.onOwnBreak?.(state, ice);
 }
 
 /** Finishes a boostDiscard strength ability: trashes the chosen grip card and adds the strength. */

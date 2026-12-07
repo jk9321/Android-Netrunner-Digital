@@ -61,18 +61,18 @@ describe('deck import', () => {
 
   it('reports cards and identities outside the pool and still builds the deck', () => {
     const text = [
-      'Hoshiko Test Deck',
-      'Hoshiko Shiro: Untold Protagonist (Downfall)',
+      'Hayley Test Deck',
+      'Hayley Kaplan: Universal Scholar (System Update 2021)',
       'Event (2)',
       '3x Sure Gamble (System Gateway)',
-      '2x Dirty Laundry (Uprising Booster Pack)',
+      '2x Paperclip (System Update 2021)',
       'Program (1)',
       '1x Unity (System Gateway) ●●',
     ].join('\n');
     const result = importDeckText(text);
     expect(result.missing).toEqual([
-      { title: 'Hoshiko Shiro: Untold Protagonist', count: 1, set: 'Downfall' },
-      { title: 'Dirty Laundry', count: 2, set: 'Uprising Booster Pack' },
+      { title: 'Hayley Kaplan: Universal Scholar', count: 1, set: 'System Update 2021' },
+      { title: 'Paperclip', count: 2, set: 'System Update 2021' },
     ]);
     expect(result.deck?.side).toBe('runner');
     expect(result.deck?.cards).toEqual({ 'Sure Gamble': 3, Unity: 1 });

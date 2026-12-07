@@ -8,7 +8,7 @@ import { checkAgendaVictory, fromSetAside, removeCard, setAside, turnKey } from 
 import { rezForFree } from '../../../engine/actions/corp';
 import { dealCoreDamage, dealNetDamage, giveTags } from '../../../engine/damage';
 import { beginEncounter, isIcebreaker } from '../../../engine/ice';
-import { addCounters, agendaPoints, availableCredits, corpTrashFromHQ, counters, derez, drawForEffect, gainFromCard, installedIce, noteRevealed, removeCounters, removeTags, runFlag, RunFlag, spendCredits, turnFlag, useOncePerTurn } from '../../../engine/cardEffects';
+import { addCounters, agendaPoints, availableCredits, corpTrashFromHQ, counters, derez, drawForEffect, gainFromCard, installedIce, noteRevealed, removeCounters, removeTags, runFlag, RunFlag, spendCredits, turnFlag, useOncePerTurn, leaveRunnerScoreArea } from '../../../engine/cardEffects';
 import { cards, choice, InstallData, prompts, psi } from '../../steps';
 import { CardScript, EffectContext } from '../../types';
 import { advanceableInstalled, takeFromRD } from '../../effects';
@@ -108,9 +108,7 @@ const oracleThinktank: CardScript = {
       resolve: ({ state, card }) => {
         removeTags(state, 1);
         if (!removeCard(state.runner.scoreArea, card)) return;
-        state.runner.score -= agendaPoints(card);
-        delete card.asAgendaPoints;
-        card.isRezzed = false;
+        leaveRunnerScoreArea(state, card);
         state.corp.rd.push(card);
         shuffleRD(state);
         addLog(state, 'corp', 'Corp removed 1 tag and shuffled Oracle Thinktank into R&D.');

@@ -1,3 +1,4 @@
+import { signalReveal } from '../../../engine/signals';
 import { addLog } from '../../../engine/log';
 import { firstThisTurn } from '../../../engine/triggers';
 import { revealInHand } from '../../../engine/helpers';
@@ -61,6 +62,7 @@ const hyoubuFlow = prompts({
     if (a.optionId === 'grip') revealInHand(state, 'runner', [card]);
     addLog(state, 'corp', `Hyoubu Institute: Corp revealed ${title(card)} from the Runner's ${a.optionId === 'grip' ? 'grip at random' : 'stack'}.`);
     noteRevealed(state, 'corp', [card]);
+    signalReveal(state, 'runner', [card]);
   }),
 });
 
