@@ -24,6 +24,7 @@ import {
 import { getCardScript } from './index';
 import { activeCards } from '../engine/triggers';
 import { trashInstalledRunnerCard } from '../engine/damage';
+import { emitSignal } from '../engine/signals';
 import type { CardsQuestion, ChoiceQuestion } from './steps';
 import { EffectAnswer, EffectContext, NOTHING_QUALIFIES_STEP } from './types';
 
@@ -507,6 +508,7 @@ const traceReducer = (state: GameState) =>
 /** Asks the Corp to spend credits for the trace (rules 10.8.6c). */
 function askTraceCorp(ctx: EffectContext, step: string, base: number, data: EffectSource['data']): void {
   addLog(ctx.state, 'corp', `${cardDef(ctx.card).title}: Trace[${base}].`);
+  emitSignal(ctx.state, { type: 'trace', stage: 'start', sourceCode: ctx.card.cardCode, sourceId: ctx.card.instanceId, base });
   askChoice(ctx, 'corp', `${cardDef(ctx.card).title}: Trace[${base}]. Spend credits to increase the trace strength (Runner's link: ${linkValue(ctx.state)}).`, spendOptions(ctx.state, 'corp', 'trace'), TRACE_CORP + step, {
     ...(data ?? {}),
     traceBase: base,
@@ -579,6 +581,7 @@ export function answerTrace(
   const strength = Number(traceCorp ?? 0);
   const success = strength > link;
   addLog(state, 'runner', `Runner spent ${spent} [credit]: link strength ${link}. The trace is ${success ? 'successful' : 'unsuccessful'}.`);
+  emitSignal(state, { type: 'trace', stage: 'resolve', sourceCode: ctx.card.cardCode, sourceId: ctx.card.instanceId, base: Number(traceBase ?? 0), strength, link, success });
   done(success, step, data);
   return true;
 }

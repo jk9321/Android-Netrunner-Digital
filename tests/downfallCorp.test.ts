@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createCardInstance, executeAction, findCardAnywhere, GameState, isLegalAction } from '../src/core';
+import { createCardInstance, executeAction, findCardAnywhere, GameState, isLegalAction, newViewIds, viewFor } from '../src/core';
 import { getCardScript } from '../src/core/scripts';
 import { counters } from '../src/core/engine/cardEffects';
 import { trashInstalledRunnerCard } from '../src/core/engine/damage';
@@ -465,6 +465,17 @@ describe('Downfall: Corp ice', () => {
     expect(source(s)?.step).toBe('trace-runner:trace');
     s = answer(s, { kind: 'effect_choice', optionId: '0' });
     expect(runFlagOf(s.activeRun!, RunFlag.cannotStealOrTrash)).toBeTruthy();
+    const traces = (s.signals ?? []).filter(sg => sg.type === 'trace');
+    expect(traces).toMatchObject([
+      { stage: 'start', sourceCode: D.trebuchet, sourceId: id, base: 6 },
+      { stage: 'resolve', sourceCode: D.trebuchet, sourceId: id, base: 6, strength: 6, link: 0, success: true },
+    ]);
+    // Both seats see the trace on rezzed ice, with the ice's id in their own view ids
+    for (const side of ['corp', 'runner'] as const) {
+      const { view } = viewFor(s, side, newViewIds(), 'g');
+      const seen = view.signals!.filter(sg => sg.type === 'trace');
+      expect(seen.map(sg => sg.type === 'trace' && sg.sourceId), side).toEqual([view.corp.servers.hq.ice[0].instanceId, view.corp.servers.hq.ice[0].instanceId]);
+    }
   });
 
   it('26065 Rime gives +1 strength to ice on its server and can be rezzed during runs on it when non-ice cards could be', () => {

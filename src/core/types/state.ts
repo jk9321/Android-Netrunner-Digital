@@ -533,6 +533,8 @@ export type GameSignal =
   | { type: 'run_end'; server: string; kind: 'jack_out' | 'etr' }
   /** A subroutine resolved (`iceId`: the ice it is on; left out with `label` in a view that can't see the ice). */
   | { type: 'sub_fired'; iceId?: string; label?: string }
+  /** A trace started (`base`: its base strength after any reduction) or resolved (strengths and result; rules 10.8). The tracing card's code is public; `sourceId` only while the viewer sees it. */
+  | { type: 'trace'; stage: 'start' | 'resolve'; sourceCode: string; sourceId?: string; base: number; strength?: number; link?: number; success?: boolean }
   /** An operation or event was played (revealed: its code is public, 1.12). */
   | { type: 'play'; side: SideCode; cardId?: string; cardCode: string; fromHand: boolean };
 
