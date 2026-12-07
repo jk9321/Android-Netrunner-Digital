@@ -30,6 +30,7 @@ import type { Agent } from '../src/ai/agent';
 import type { DeckList } from '../src/data/decks';
 import { readStepFile } from './learn/stepfile';
 import { learnJobs, type LearnJob } from './learn/jobs';
+import { makeObserver } from './corp-loss-observe';
 
 const [gamesArg, levelArg] = process.argv.slice(2).filter(a => a !== '--');
 const games = Number(gamesArg ?? 1);
@@ -148,7 +149,10 @@ function playDeal(seed: number, c: DeckList, r: DeckList, learn?: LearnJob): Gam
     const start = createInitialGameState(deckGameSetup(seed, c, r));
     const iced = iceOracle ? placeOracleIce(start, iceOracle) : undefined;
     const deadline = started + gameCap * 1000;
-    const agents = { corp: capped(agent('corp'), deadline), runner: capped(agent('runner'), deadline) };
+    // CLR=1 (corp loss review, scripts/corp-loss-observe.ts): each game's hold reads, steals and Corp card use, in `clr`
+    const obs = process.env.CLR ? makeObserver() : null;
+    const agents0 = { corp: capped(agent('corp'), deadline), runner: capped(agent('runner'), deadline) };
+    const agents = obs ? { corp: obs.wrap(agents0.corp), runner: obs.wrap(agents0.runner) } : agents0;
     // Counted scoring (spec-counted-scoring.md): a batch naming plan.scoreNow or plan.scoreInTwo also records the moves
     if (measuring) startMeasure(agents);
     const record = playLogged(start, agents, { corp: c.name, runner: r.name }, moneyOracle ? s => withOracleMoney(s) : undefined);
@@ -158,7 +162,7 @@ function playDeal(seed: number, c: DeckList, r: DeckList, learn?: LearnJob): Gam
     const secs = Math.round((Date.now() - started) / 100) / 10;
     const tagged0 = iceOracle ? { ...record, seed, secs, oracleIce: iceOracle, oracleIceSkipped: iced === false } : { ...record, seed, secs };
     const tagged = measuring ? { ...tagged0, stage0b: stage0bMeasure(seed, c, r) } : tagged0;
-    out = { ...(valueLoops.size ? { ...tagged, loops: Object.fromEntries(valueLoops) } : tagged), ...fallbacks(), ...tag };
+    out = { ...(valueLoops.size ? { ...tagged, loops: Object.fromEntries(valueLoops) } : tagged), ...fallbacks(), ...tag, ...(obs ? { clr: obs.result() } : {}) };
   } catch (err) {
     const secs = Math.round((Date.now() - started) / 100) / 10;
     if (err instanceof GameCapped) {
@@ -197,12 +201,15 @@ if (learnFile) {
       records.push(r as unknown as GameRecord);
     }
   // the lean learn record: what the step file keeps (scripts/learn/jobs.ts LearnRecord) and enough to find a game again
+  // LEARN_PICK=a,b,c (corp loss review): only those pairs of the range
+  const pick = new Set((process.env.LEARN_PICK ?? '').split(',').filter(Boolean).map(Number));
   for (const job of learnJobs(learnFile, lo, hi, shard, shards)) {
+    if (pick.size && !pick.has(job.pair)) continue;
     if (done.has(`${job.pair}/${job.arm}`)) continue;
     if (progress) writeFileSync(progress, JSON.stringify({ pair: job.pair, arm: job.arm, seed: job.seed, corpDeck: job.corp, runnerDeck: job.runner, started: Date.now() }));
     const g = playDeal(job.seed, deck(job.corp), deck(job.runner), job) as GameRecord & { capped?: boolean; crashed?: string; secs?: number; seed: number };
     const lean = { pair: job.pair, arm: job.arm, seed: g.seed, corpDeck: g.corpDeck, runnerDeck: g.runnerDeck, winner: g.winner, reason: g.reason, turns: g.turns, secs: g.secs };
-    const rec = { ...lean, ...(g.capped ? { capped: true } : {}), ...(g.crashed ? { crashed: g.crashed } : {}) };
+    const rec = process.env.CLR ? g : { ...lean, ...(g.capped ? { capped: true } : {}), ...(g.crashed ? { crashed: g.crashed } : {}) };
     if (outFile) appendFileSync(outFile, JSON.stringify(rec) + '\n');
     records.push(rec as unknown as GameRecord);
   }
