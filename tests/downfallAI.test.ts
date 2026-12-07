@@ -17,7 +17,7 @@ import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoin
  */
 
 const D = {
-  coldSite: '26038', saisentan: '26044', stargate: '26004', flip: '26013', lucky: '26014', calvin: '26033', nano: '26034', sting: '26041', sds: '26056', trebuchet: '26060',
+  nihilist: '26008', coldSite: '26038', saisentan: '26044', stargate: '26004', flip: '26013', lucky: '26014', calvin: '26033', nano: '26034', sting: '26041', sds: '26056', trebuchet: '26060',
 };
 const SG = { offworld: '30067', palisade: '30072', sureGamble: '30030', agenda2: '30044', t400: '30031', cleaver: '30006', fermenter: '30007', telework: '30027' };
 const TREBUCHET_TRACE = 'Trace[6]. If successful, the Runner cannot steal or trash Corp cards for the remainder of this run.';
@@ -230,6 +230,27 @@ describe('Downfall pinned boards: the Corp takes the use', () => {
       expect(a.type === 'USE_ABILITY' && a.cardInstanceId === id, JSON.stringify(a)).toBe(false);
       t = keepGoing(executeAction(t, a));
     }
+  });
+  it('The Nihilist with R&D at 1 card: the Corp lets the Runner draw 2 rather than trash its last R&D card (rules 1.7.2c)', () => {
+    const s = newGame(5);
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    s.runner.memoryUnitsUsed = 0;
+    s.runner.grip = [];
+    const nihilist = createCardInstance(s, D.nihilist);
+    nihilist.isRezzed = true;
+    nihilist.tokens = { ...nihilist.tokens, virus: 2 };
+    s.runner.rig.resources.push(nihilist);
+    s.corp.archives.faceDown.push(...s.corp.rd.splice(1));
+    s.activePlayer = 'corp';
+    s.phase = 'corp_turn';
+    s.corp.clicks = 0;
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
+    // Through the Runner's turn (The Nihilist's choice at its start) to the Corp's next turn
+    for (let i = 0; i < 400 && !g.state.winner && g.state.turnNumber === s.turnNumber; i++) if (!g.step()) break;
+    const log = g.state.log.slice(s.log.length).map(l => (l as { message?: string }).message ?? '');
+    expect(log.some(m => /The Nihilist: Runner removed 2 virus counters/.test(m)), log.join('\n')).toBe(true);
+    expect(log.some(m => /trashed the top card of R&D/.test(m)), log.join('\n')).toBe(false);
+    expect(g.state.winner, log.join('\n')).toBeNull();
   });
 });
 
