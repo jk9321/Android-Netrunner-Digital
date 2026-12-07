@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { createCardInstance, findCardAnywhere, GameState, PromptChoice } from '../src/core';
+import { createCardInstance, executeAction, findCardAnywhere, GameState, PromptChoice } from '../src/core';
 import '../src/ai';
+import { createAgent } from '../src/ai';
+import { GameRunner } from '../src/ai/playout';
 import { answerPrompt } from '../src/ai/prompts';
 import { stealTax, subroutineCost, traceNeed } from '../src/ai/runs';
 import { stealDamage } from '../src/ai/effectValues';
-import { answer, cont, installCorpForTest, installIceForTest, keepGoing, newGame, run, startRunnerTurn, useAbility } from './helpers';
+import { counterWorth } from '../src/ai/counterValues';
+import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoing, newGame, run, startRunnerTurn, useAbility } from './helpers';
 
 /**
  * Downfall pinned boards (docs/new-card-set.md RULE-SET-STEP-4): a board per card that gives the AI a choice, in a position
@@ -14,9 +17,9 @@ import { answer, cont, installCorpForTest, installIceForTest, keepGoing, newGame
  */
 
 const D = {
-  stargate: '26004', flip: '26013', lucky: '26014', calvin: '26033', nano: '26034', sting: '26041', sds: '26056', trebuchet: '26060',
+  coldSite: '26038', saisentan: '26044', stargate: '26004', flip: '26013', lucky: '26014', calvin: '26033', nano: '26034', sting: '26041', sds: '26056', trebuchet: '26060',
 };
-const SG = { offworld: '30067', palisade: '30072', cleaver: '30006', fermenter: '30007', telework: '30027' };
+const SG = { offworld: '30067', palisade: '30072', sureGamble: '30030', agenda2: '30044', t400: '30031', cleaver: '30006', fermenter: '30007', telework: '30027' };
 const TREBUCHET_TRACE = 'Trace[6]. If successful, the Runner cannot steal or trash Corp cards for the remainder of this run.';
 
 const card = (s: GameState, id: string) => findCardAnywhere(s, id)!;
@@ -78,12 +81,34 @@ function trebuchetTrace(runnerCredits: number, corpCredits: number, opts: { agen
 }
 
 describe('Downfall pinned boards: the Runner takes the use', () => {
-  it('Trebuchet trace, an agenda behind it, credits to match: the Runner pays to beat the trace (rule 10.8.6)', () => {
+  it('Trebuchet trace, an agenda behind it at match point, credits to match: the Runner agent pays to beat the trace (rule 10.8.6)', () => {
     let { s } = trebuchetTrace(10, 0);
+    s.runner.score = 5;
     expect(source(s)?.step).toBe('trace-corp:trace');
     s = choose(s, '0');
     expect(source(s)?.step).toBe('trace-runner:trace');
-    expect(said(s)).toBe('6');
+    // The agent's own path (its honest view, rule 10.2.2a), as in games
+    const a = createAgent('runner').chooseAction(structuredClone(s));
+    expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : a.type).toBe('6');
+  });
+
+  it('Trebuchet trace lost with ice still ahead: nothing can be stolen or trashed, so the Runner jacks out at the next ice', () => {
+    let s = newGame();
+    emptyHQ(s);
+    startRunnerTurn(s);
+    const agenda = installCorpForTest(s, SG.offworld, 'remote-1');
+    card(s, agenda).advancementCounters = 3;
+    installIceForTest(s, SG.palisade, 'remote-1', false);
+    installIceForTest(s, D.trebuchet, 'remote-1');
+    rig(s, SG.telework, 'resources');
+    s.runner.credits = 3;
+    s.corp.credits = 0;
+    s = run(s, 'remote-1');
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
+    for (let i = 0; i < 60 && g.state.activeRun; i++) if (!g.step()) break;
+    const log = g.state.log.slice(s.log.length).map(l => (l as { message?: string }).message ?? '');
+    expect(log.some(m => /cannot steal or trash/.test(m))).toBe(true);
+    expect(log.some(m => /jacked out/.test(m))).toBe(true);
   });
 
   it('Trebuchet trace on an empty remote: nothing to steal or trash, the Runner keeps its credits', () => {
@@ -133,6 +158,28 @@ describe('Downfall pinned boards: the Runner takes the use', () => {
     // Which one: the evaluator's pick of the two (stealTax prices the cheaper by printed cost: the hand-off's note)
     expect(programs).toContain(picked(s)?.[0]);
   });
+  it('Saisentan rezzed on a remote at match point, no killer: a grip of 5 events does not run (up to 6 net damage, 10.4.4); 8 mixed cards run and win', () => {
+    for (const grip of [5, 8]) {
+      const s = newGame(5);
+      s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+      s.runner.memoryUnitsUsed = 0;
+      s.runner.grip = [];
+      s.runner.stack = [];
+      for (let i = 0; i < grip; i++) giveCard(s, 'runner', grip === 5 ? SG.sureGamble : [SG.sureGamble, SG.cleaver, SG.telework, SG.t400][i % 4]);
+      for (const z of ['hq', 'rd', 'archives']) installIceForTest(s, SG.palisade, z, true);
+      installIceForTest(s, D.saisentan, 'remote1', true);
+      installCorpForTest(s, SG.agenda2, 'remote1');
+      startRunnerTurn(s);
+      s.runner.credits = 0;
+      s.runner.clicks = 1;
+      s.corp.credits = 10;
+      s.runner.score = 5;
+      const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
+      for (let i = 0; i < 200 && !g.state.winner && g.state.turnNumber === s.turnNumber; i++) if (!g.step()) break;
+      // 5 events: the worst case (3 subroutines, each trashing an event) is 6, a flatline; 8 cards of four types: 5 at most
+      expect(g.state.winner, `grip ${grip}`).toBe(grip === 5 ? null : 'runner');
+    }
+  });
 });
 
 describe('Downfall pinned boards: the Corp takes the use', () => {
@@ -165,6 +212,24 @@ describe('Downfall pinned boards: the Corp takes the use', () => {
     s = keepGoing(answer(s, { kind: 'access_trash', trash: true }));
     expect(source(s)).toMatchObject({ cardCode: D.nano });
     expect(said(s)).toBe('yes');
+  });
+  it('Cold Site Server alone in a remote: its counter guards nothing, worth 0, and the Corp does not spend clicks on it', () => {
+    const s = newGame();
+    const id = installCorpForTest(s, D.coldSite, 'remote-1', true);
+    s.activePlayer = 'corp';
+    s.phase = 'corp_turn';
+    s.turnStep = null;
+    s.corp.clicks = 3;
+    s.corp.credits = 5;
+    const site = card(s, id);
+    expect(counterWorth(s, site, 'power')).toBe(0);
+    const corp = createAgent('corp');
+    let t = s;
+    for (let i = 0; i < 3 && t.activePlayer === 'corp' && t.corp.clicks > 0; i++) {
+      const a = corp.chooseAction(structuredClone(t));
+      expect(a.type === 'USE_ABILITY' && a.cardInstanceId === id, JSON.stringify(a)).toBe(false);
+      t = keepGoing(executeAction(t, a));
+    }
   });
 });
 

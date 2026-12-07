@@ -48,7 +48,33 @@ export function plannedSubroutines(state: GameState, ice: CardInstance): Subrout
   // R-261b: Tsakhia's swap on the encounter under way (the engine's encounter switch, rules 9.8.9): each resolves as
   // "Do 1 net damage"; an encounter ahead reads it through the walk (WalkBoard.swapFirst)
   const enc = state.activeRun?.encounter;
-  return enc?.iceId === ice.instanceId && encounterFlag(enc, EncounterFlag.subroutinesAsNetDamage) > 0 ? all.map(() => SWAPPED_SUB) : all;
+  const met = enc?.iceId === ice.instanceId && encounterFlag(enc, EncounterFlag.subroutinesAsNetDamage) > 0 ? all.map(() => SWAPPED_SUB) : all;
+  return runFactsOf(ice.cardCode)?.damageByGripType ? typedDamage(met, gripTypeMost(state)) : met;
+}
+const NET_DAMAGE = /^Do (\d+) net damage\.$/;
+/**
+ * RunFacts.damageByGripType (Saisentan): each "Do N net damage" does up to N more, one for each card of the chosen type it
+ * trashes, while `left` such cards remain in the grip (the worst case: every card trashed is of that type; 10.4.4).
+ */
+function typedDamage(subs: Subroutine[], left: number): Subroutine[] {
+  return subs.map(sub => {
+    const n = Number(NET_DAMAGE.exec(sub.label)?.[1] ?? 0);
+    const extra = Math.min(n, left);
+    if (extra === 0) return sub;
+    left -= extra;
+    return { ...sub, label: `Do ${n + extra} net damage.` };
+  });
+}
+const GRIP_TYPES = ['event', 'hardware', 'program', 'resource'];
+/**
+ * The most cards of one type in the Runner's grip, as the asker knows it: the Runner its own grip; the Corp only the
+ * cards it surely knows are there (sureInHand; RULE-HIDDEN-INFO).
+ */
+function gripTypeMost(state: GameState): number {
+  const counts = actingSide() === 'corp'
+    ? GRIP_TYPES.map(t => sureInHand(state, 'runner', code => getCardDefinition(code).type_code === t))
+    : GRIP_TYPES.map(t => state.runner.grip.filter(c => cardDef(c).type_code === t).length);
+  return Math.max(0, ...counts);
 }
 /** The subroutine Tsakhia "Bankhar" Gantulga's swap resolves instead ("instead they resolve "[subroutine] Do 1 net damage.""). */
 export const SWAP_LABEL = 'Do 1 net damage.';

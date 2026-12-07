@@ -244,6 +244,12 @@ export interface RunFacts {
    * the counter, 1.16.9, used in the encounter's paid ability window, 6.9.3b). Read by breakPlans under PlanView.lowers.
    */
   lowerPerCounter?: { kind: 'virus'; strength: number };
+  /**
+   * Ice: each card of a type the Corp chooses as the encounter begins, trashed by net damage from this ice's subroutines,
+   * does 1 more net damage (Saisentan). Read by runs.ts plannedSubroutines as each "Do N net damage" doing up to N more
+   * while the grip holds cards of its largest type (the worst case, 10.4.4).
+   */
+  damageByGripType?: true;
   /** R-261a: a hosted power counter breaks up to `per` subroutines, only after a subroutine was broken this encounter
    * (Poison Vial; "When it is empty, trash it"). Read by the walk as a break source (WalkBoard.vials). */
   breaksAfterFirst?: { per: number };

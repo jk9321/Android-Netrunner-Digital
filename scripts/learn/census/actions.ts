@@ -113,6 +113,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'runs:labelRows': 'NONE: which row fits a label (facts; the row\'s price is worked out when called, labelPrice reads the entries then)',
   'runs:TRASH_WHAT': STATIC,
   'runs:LOOT_BOX': STATIC,
+  'runs:GRIP_TYPES': STATIC,
   'runs:factsCache': 'NONE: a subroutine text\'s parsed facts',
   'runs:BLOCKED': STATIC,
   'runs:SWAPPED_SUB': STATIC,
