@@ -12,7 +12,7 @@ import { endRun } from '../runEnd';
 import { trashInstalledRunnerCard } from '../damage';
 import { activeCards, fireTrigger, runEventCards } from '../triggers';
 import { AccessZone } from '../../scripts/types';
-import { agendaPoints, availableCredits, bumpTurnFlag, spendCredits, trashCost, TurnFlag } from '../cardEffects';
+import { agendaPoints, availableCredits, bumpTurnFlag, ownTrashReactors, spendCredits, trashCost, TurnFlag } from '../cardEffects';
 import { bumpRunFlag, runFlag, RunFlag, runFlagOf, setRunFlag } from '../flags';
 import { RunState } from '../../types/state';
 import { runnerSeesRd } from '../rdKnowledge';
@@ -791,6 +791,7 @@ export function trashAccessedCard(state: GameState, card: CardInstance): void {
   if (!found) return;
   const server = Object.values(state.corp.servers).find(s => s.root.includes(card) || s.ice.includes(card));
   const wasRezzed = card.isRezzed;
+  const reacting = ownTrashReactors(state, card);
   if (server?.isRemote && server.ice.length === 0 && cardDef(card).type_code === 'asset') (state.bareAssets ??= { exposed: 0, trashed: 0 }).trashed++;
   runnerTrashCorpCard(state, card);
   const run = state.activeRun;
@@ -801,8 +802,8 @@ export function trashAccessedCard(state: GameState, card: CardInstance): void {
   bumpTurnFlag(state, TurnFlag.accessTrashes);
   bumpTurnFlag(state, TurnFlag.runnerTrashedCorpCards);
   fireTrigger(state, { type: 'trashed_on_access', card });
-  fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: !!server, wasRezzed }, [card]);
-  if (server && !state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId: server.id, wasRezzed, byRunner: true }, [card]);
+  fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: !!server, wasRezzed }, reacting);
+  if (server && !state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId: server.id, wasRezzed, byRunner: true }, reacting);
 }
 
 /**
@@ -837,11 +838,12 @@ function runnerTrashCorpCard(state: GameState, card: CardInstance): void {
 export function runnerTrashInstalledCorpCard(state: GameState, card: CardInstance, source?: string): void {
   const wasRezzed = card.isRezzed;
   const serverId = findInstalledCorpCard(state, card.instanceId)?.server.id;
+  const reacting = ownTrashReactors(state, card);
   runnerTrashCorpCard(state, card);
   bumpTurnFlag(state, TurnFlag.runnerTrashedCorpCards);
   addLog(state, 'runner', `Runner trashed ${cardDef(card).title}${source ? ` (${source})` : ''}.`);
-  fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: !!serverId, wasRezzed }, [card]);
-  if (serverId && !state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId, wasRezzed, byRunner: true }, [card]);
+  fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: !!serverId, wasRezzed }, reacting);
+  if (serverId && !state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId, wasRezzed, byRunner: true }, reacting);
 }
 
 /**

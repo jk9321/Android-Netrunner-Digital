@@ -1,3 +1,4 @@
+import { CORP_CARDS_ARCHIVED } from '../../../engine/flags';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { addLog } from '../../../engine/log';
@@ -38,6 +39,10 @@ const bigDeal: CardScript = {
     bigDealFlow.cards(ctx, 'target', cardsQuestion('corp', 'Big Deal: place 4 advancement counters on 1 installed card.', ids(installedCorpCards(ctx.state)), 1, 1));
     const { state, card } = ctx;
     if (removeCard(state.corp.archives.faceUp, card)) {
+      // Never trashed (rules 8.6.6a, 8.6.7): the play-time count for Regenesis is taken back
+      const archived = (state.turnFlags[CORP_CARDS_ARCHIVED] ?? 1) - 1;
+      if (archived > 0) state.turnFlags[CORP_CARDS_ARCHIVED] = archived;
+      else delete state.turnFlags[CORP_CARDS_ARCHIVED];
       pushRemovedFromGame(state, 'discard', card);
       addLog(state, 'corp', 'Big Deal was removed from the game.');
     }

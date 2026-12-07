@@ -71,9 +71,13 @@ export const FUZZ_DECKS: DeckList[] = [...new Map([...ALL_DECKS, ...NRDB_TEST_DE
 export const FUZZ_CORPS = FUZZ_DECKS.filter(d => d.side === 'corp');
 export const FUZZ_RUNNERS = FUZZ_DECKS.filter(d => d.side === 'runner');
 
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+/** 7, or the next number sharing no factor with the Runner deck count, so the first games reach every Runner deck. */
+const RUNNER_STEP = [7, 11, 13, 17, 19].find(k => gcd(k, FUZZ_RUNNERS.length) === 1) ?? 1;
+
 /** Game g of a sweep: walks the pairings so every deck is played on both sides of the table often. */
 export function pairing(g: number): { corp: DeckList; runner: DeckList } {
-  return { corp: FUZZ_CORPS[g % FUZZ_CORPS.length], runner: FUZZ_RUNNERS[(g * 7 + Math.floor(g / FUZZ_CORPS.length)) % FUZZ_RUNNERS.length] };
+  return { corp: FUZZ_CORPS[g % FUZZ_CORPS.length], runner: FUZZ_RUNNERS[(g * RUNNER_STEP + Math.floor(g / FUZZ_CORPS.length)) % FUZZ_RUNNERS.length] };
 }
 
 /** A deck by id: the tier 1 pool (FUZZ_DECKS) or a fuzz-only stress deck (scripts/fuzz-stress-decks.ts). */

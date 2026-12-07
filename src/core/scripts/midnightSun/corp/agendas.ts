@@ -2,7 +2,7 @@ import { CardInstance } from '../../../types/card';
 import { addLog } from '../../../engine/log';
 import { dealDamage } from '../../../engine/damage';
 import { checkAgendaVictory, removeCard } from '../../../engine/helpers';
-import { completeScore } from '../../../engine/actions/corp';
+import { scoreAfterCost } from '../../../engine/actions/corp';
 import { agendaPoints, derez, drawForEffect, loseCredits, trashInstalledCard, turnFlag, TurnFlag } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { cards, cardsQuestion, prompts } from '../../steps';
@@ -98,7 +98,7 @@ const azefFlow = prompts({
     const name = target.isRezzed ? title(target) : 'an installed card';
     trashInstalledCard(ctx.state, target);
     addLog(ctx.state, 'corp', `Corp trashed ${name} to score Azef Protocol.`);
-    completeScore(ctx.state, ctx.card.instanceId);
+    scoreAfterCost(ctx.state, ctx.card.instanceId);
   }),
 });
 

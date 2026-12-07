@@ -45,6 +45,7 @@ const cezve: CardScript = {
 // Revolver (Icebreaker - Killer - Weapon): When you install this program, place 6 power counters on
 // it. Interface → [trash] or hosted power counter: Break 1 sentry subroutine. 2[credit]: +3
 // strength.
+// The [trash] cost is offered only once no counter is left: trashing with counters left is never better than paying one.
 const revolver: CardScript = {
   triggers: { installed: onInstall(({ card }) => place(card, 'power', 6)) },
   breaker: { breaks: 'sentry', breakMax: 1, breakCost: () => 0, breakCounter: 'power', breakOrTrashSelf: true, boostCost: 2, boostAmount: () => 3 },

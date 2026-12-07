@@ -18,6 +18,7 @@ import {
   takeBadPublicity,
   turnFlag,
   TurnFlag,
+  mayRez,
 } from '../../../engine/cardEffects';
 import { corpInstallCost } from '../../../engine/actions/install';
 import { CardScript } from '../../types';
@@ -137,7 +138,7 @@ export const cultivate: CardScript = {
 
 // Unleash (Gray Ops): As an additional cost to play this operation, remove 1 tag. Rez 1
 // installed piece of ice, ignoring all costs. You may resolve 1 subroutine on that ice.
-const unrezzedIce = (state: GameState) => installedIce(state).filter(c => !c.isRezzed);
+const unrezzedIce = (state: GameState) => installedIce(state).filter(c => !c.isRezzed && mayRez(state, c));
 
 const unleashFlow = prompts({
   rez: cards((ctx, a) => {
