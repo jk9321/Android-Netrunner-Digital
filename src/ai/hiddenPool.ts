@@ -2,6 +2,7 @@ import { CardInstance, GameState, SideCode, getCardDefinition } from '../core';
 import { certainInArchives, hiddenFromRunner, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { stateEntries } from './valueModel';
+import { corpSeenGrip } from './oracle';
 
 /**
  * Owner of the Corp's hidden-card pool, per viewer (registry row "The Corp's hidden-card
@@ -78,6 +79,20 @@ function build(state: GameState, viewer: SideCode): HiddenPool {
   for (const code of sureHqCodes(state)) out(code);
   for (const e of certainRdMarks(state)) out(e.code);
   return { codes, hiddenIce: ice.length, removed, viewer };
+}
+
+/**
+ * The Runner's cards hidden from the Corp, as the Corp's guesses deal them (runnerReply.ts guessHidden, the reply's and
+ * the decision view's deal): `seen`, the grip cards the Corp surely knows are there (corpSeenGrip, rules 10.2.2b,
+ * 1.12.3); `unseen`, the rest of the grip then the stack, each in its zone's order (as a multiset the Runner's deck list
+ * less its public cards and the seen ones, 10.2.2a: one board's answer is its decision view's); `grip`, how many of
+ * `unseen` are in the grip (a public count).
+ */
+export function runnerHidden(state: GameState, channel: 'threat' | 'reply' = 'reply'): { seen: CardInstance[]; unseen: CardInstance[]; grip: number } {
+  const known = corpSeenGrip(state, channel);
+  const seen = state.runner.grip.filter(c => known.has(c.instanceId));
+  const unseen = [...state.runner.grip.filter(c => !known.has(c.instanceId)), ...state.runner.stack];
+  return { seen, unseen, grip: state.runner.grip.length - seen.length };
 }
 
 // ------------------------------------------------------------------------------------------------ readings

@@ -23,7 +23,7 @@ import { Keyword } from './Keyword';
 import { IceTypeIcons, breakerTypes } from './IceTypeIcons';
 import { StatTumbler } from './StatTumbler';
 import { planBreakerEncounter } from '../encounterPlan';
-import { useIceBroken } from '../tableFx';
+import { useIceBroken, useSubroutineDelta } from '../tableFx';
 
 /** Crisp up-arrow icon for icebreaker strength boosts. */
 function BoostIcon({ className = 'inline w-3 h-3 mr-1 -mt-0.5' }: { className?: string }) {
@@ -97,6 +97,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
   const encounter = state.activeRun?.encounter;
   const ice = encounteredIce(state);
   const brokenFx = useIceBroken(ice?.instanceId ?? null);
+  const subDeltaFx = useSubroutineDelta(ice?.instanceId ?? null);
   const encounterKey = encounter && ice ? `${state.turnNumber}:${ice.instanceId}:${state.activeRun?.icePassed ?? 0}` : '';
   // Rows that have offered break buttons during this encounter keep every
   // button slot afterwards (greyed out once used), so nothing slides under the cursor.
@@ -219,18 +220,34 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({ state, onAction,
         <Keyword id="strength">strength</Keyword>{' '}
         <span className="text-cyan-300 font-bold">{iceStrength(state, ice)}</span>
         {encounter.resolvingIndex !== null && <span className="text-amber-300"> • <Keyword id="subroutine">subroutines</Keyword> resolving</span>}
+        {subDeltaFx && (
+          <span
+            key={`sub-delta-${subDeltaFx.seq}`}
+            data-testid="subroutine-delta-badge"
+            data-sub-delta={subDeltaFx.delta}
+            className={`fx-sub-delta-badge ml-1 inline-flex items-center px-1.5 py-px rounded-[2px] border text-[10px] font-mono font-bold uppercase tracking-wider ${
+              subDeltaFx.delta > 0
+                ? 'bg-amber-950/90 border-amber-400/70 text-amber-300'
+                : 'bg-rose-950/90 border-rose-400/70 text-rose-300'
+            }`}
+          >
+            {subDeltaFx.delta > 0 ? `+${subDeltaFx.delta}` : `−${Math.abs(subDeltaFx.delta)}`} Sub{Math.abs(subDeltaFx.delta) === 1 ? '' : 's'}
+          </span>
+        )}
       </div>
 
       <ol className="space-y-1">
         {subs.map((sub, i) => {
           const justBroke = Boolean(brokenFx?.indices.includes(i));
+          const justGained = Boolean(subDeltaFx && subDeltaFx.delta > 0 && i >= subs.length - subDeltaFx.delta);
           return (
             <li
-              key={i}
+              key={justGained && subDeltaFx ? `sub-${i}-gained-${subDeltaFx.seq}` : i}
+              data-sub-gained={justGained ? 'true' : undefined}
               className={`relative overflow-hidden text-xs font-mono px-2 py-1 rounded-[2px] border ${
                 encounter.broken[i]
                   ? `border-emerald-800 bg-emerald-950/40 text-emerald-400 line-through ${justBroke ? 'fx-sub-broken-flash' : ''}`
-                  : 'border-slate-700 bg-black/40 text-slate-200'
+                  : `border-slate-700 bg-black/40 text-slate-200 ${justGained ? 'fx-sub-gained' : ''}`
               }`}
             >
               <SubroutineIcon className={`inline w-3 h-3 mr-1.5 -mt-0.5 shrink-0 ${encounter.broken[i] ? 'text-emerald-500/70' : 'text-cyan-400'}`} />
