@@ -6,13 +6,14 @@ import { HeuristicCorpAI } from './corpAI';
 import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
 import { pointValue, pointsTerm, sampledEndWorth, progress } from './valueModel';
+import { runnerHidden } from './hiddenPool';
 import { turnSeed } from './threatModel';
 import { inReply, note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { PLANNER, currentDecisionSeed, overWorkCap } from './turnPlanner';
 import { frameChecks, plan } from './pricing';
 import { promptInPlaceIds, promptShownIds } from './runner/prompt';
-import { corpKnowsRd, corpSeenGrip, replySamples, setOraclePlayout } from './oracle';
+import { corpKnowsRd, replySamples, setOraclePlayout } from './oracle';
 
 // plan.oracle.safestRemote's play-out: the batch Runner (HeuristicRunnerAI, its planner on) against the rule-based Corp
 setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({}) }, true));
@@ -172,10 +173,10 @@ function dealFor(state: GameState, k: number) {
  */
 export function guessHidden(state: GameState, k: number, redeal?: ReadonlySet<string>): GameState {
   const { rng, order } = dealFor(state, k);
-  // Grip cards the Corp has seen (MuslihaT, Mutual Favor) stay where they are
-  const known = corpSeenGrip(state, 'reply'); // plan.oracle.grip: the whole grip
-  const seen = state.runner.grip.filter(c => known.has(c.instanceId));
-  const unseen = shuffleInPlace(rng, order([...state.runner.grip.filter(c => !known.has(c.instanceId)), ...state.runner.stack]));
+  // Grip cards the Corp has seen (MuslihaT, Mutual Favor) stay where they are (runnerHidden; plan.oracle.grip: the whole grip)
+  const hidden = runnerHidden(state, 'reply');
+  const seen = hidden.seen;
+  const unseen = shuffleInPlace(rng, order(hidden.unseen));
   const grip = [...seen, ...unseen.slice(0, state.runner.grip.length - seen.length)];
   const stack = unseen.slice(state.runner.grip.length - seen.length);
   // plan.oracle.rd: the Corp knows its R&D order, so its guess keeps it; otherwise the places the Corp knows stay put
