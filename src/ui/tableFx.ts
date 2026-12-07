@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { CardInstance, GameState, SideCode } from '../core';
-import { cardDef, findCardAnywhere, getCardDefinition, isHidden, newSignals } from '../core';
+import { cardDef, findCardAnywhere, getCardDefinition, grantedBefore, iceSubroutines, isHidden, newSignals } from '../core';
 import { shouldReduceMotion } from './animations';
 
 /** Anchor slots for board-matched Slim HUD Tags on SideStrip, HandRow, and ScoreBoard. */
@@ -204,7 +204,35 @@ interface DeckShuffleEvent {
   side: SideCode;
 }
 
+/**
+ * Table events found for animations not built yet (section 11 of detectTableFx): each list is empty when nothing
+ * happened. Viewer-safe like the rest: ids are the viewer's, and a code only where the viewer may see the card.
+ */
+export interface TableHooks {
+  /** An identity's ability resolved and did something (the engine's id_fired signal). */
+  identityFired: { side: SideCode; cardId?: string; cardCode: string }[];
+  /** Cards revealed to both players, whether they stayed put or moved on (the engine's reveal signal). */
+  reveals: { side: SideCode; cards: { id?: string; code: string }[] }[];
+  /** Installed Corp cards turned facedown in place. */
+  derezzed: { cardId: string; serverId: string }[];
+  /** Installed Corp cards that changed server or place in their server's ice without leaving play (swaps, moves). */
+  moved: { cardId: string; location: 'ice' | 'root'; fromServer: string; toServer: string; fromIndex: number; toIndex: number }[];
+  /** Counters other than advancement counters added or removed on a card that stayed in view (power, virus, agenda, credits on cards). */
+  counters: { cardId: string; counter: string; delta: number }[];
+  /** A card put on or taken off a host (`from`/`to`: the host's id, null for no host). */
+  hosting: { cardId: string; from: string | null; to: string | null }[];
+  /** Subroutines an ice gained or lost during a run (granted for the encounter or the run, or lost to Hush). */
+  subroutines: { iceId: string; delta: number }[];
+  /** Change in the Runner's memory units. */
+  memoryDelta: number;
+  /** Changes in a side's maximum hand size. */
+  handSize: { side: SideCode; delta: number }[];
+  /** Run-only credit pools changing during a run: `bonus` (Overclock's), `badpub` (bad publicity credits, rules 10.6.2). */
+  runCredits: { pool: 'bonus' | 'badpub'; delta: number }[];
+}
+
 interface DetectedTableFx {
+  hooks: TableHooks;
   callouts: Omit<StatCallout, 'id'>[];
   subroutineToast: Omit<SubroutineToast, 'id'> | null;
   lastActed: { cardId: string; side: SideCode; label: LastActedLabel }[];
@@ -301,6 +329,137 @@ function countersSignature(card: CardInstance): string {
         .join(',')
     : '';
   return `${card.advancementCounters}|${tokens}`;
+}
+
+/** Installed Corp cards that are in play before and after but sit somewhere else: another server, or another place among the ice both states share. */
+function movedCorpCards(
+  prev: GameState,
+  next: GameState,
+  prevCards: Map<string, { card: CardInstance; serverId: string }>,
+  nextCards: Map<string, { card: CardInstance; serverId: string }>,
+): TableHooks['moved'] {
+  const out: TableHooks['moved'] = [];
+  const place = (state: GameState, serverId: string, id: string, location: 'ice' | 'root', shared: (cid: string) => boolean) => {
+    const server = state.corp.servers[serverId];
+    return (location === 'ice' ? server.ice : server.root).filter(c => shared(c.instanceId)).findIndex(c => c.instanceId === id);
+  };
+  const inBoth = (cid: string) => prevCards.has(cid) && nextCards.has(cid);
+  for (const [id, { serverId: toServer }] of nextCards) {
+    const before = prevCards.get(id);
+    if (!before) continue;
+    const fromServer = before.serverId;
+    const location = next.corp.servers[toServer].ice.some(c => c.instanceId === id) ? 'ice' : 'root';
+    const wasIce = prev.corp.servers[fromServer].ice.some(c => c.instanceId === id);
+    if (wasIce !== (location === 'ice')) continue;
+    const fromIndex = place(prev, fromServer, id, location, inBoth);
+    const toIndex = place(next, toServer, id, location, inBoth);
+    // Within a server, only ice order counts (root cards have no order the rules use)
+    if (fromServer !== toServer || (location === 'ice' && fromIndex !== toIndex)) {
+      out.push({ cardId: id, location, fromServer, toServer, fromIndex, toIndex });
+    }
+  }
+  return out;
+}
+
+/** Every card both states show on the table or in a score area, identities and hosted cards included. */
+function countedCards(state: GameState): Map<string, CardInstance> {
+  const map = new Map<string, CardInstance>();
+  const add = (c: CardInstance) => {
+    map.set(c.instanceId, c);
+    for (const h of c.hostedCards ?? []) add(h);
+  };
+  add(state.corp.identity);
+  add(state.runner.identity);
+  for (const server of Object.values(state.corp.servers)) [...server.ice, ...server.root].forEach(add);
+  const { programs, hardware, resources } = state.runner.rig;
+  [...programs, ...hardware, ...resources, ...state.corp.scoreArea, ...state.runner.scoreArea].forEach(add);
+  return map;
+}
+
+/** Counter changes (advancement counters aside) on cards in view before and after. */
+function counterChanges(prev: GameState, next: GameState): TableHooks['counters'] {
+  const before = countedCards(prev);
+  const out: TableHooks['counters'] = [];
+  for (const [id, card] of countedCards(next)) {
+    const was = before.get(id);
+    if (!was) continue;
+    const kinds = new Set([...Object.keys(was.tokens ?? {}), ...Object.keys(card.tokens ?? {})]);
+    for (const counter of [...kinds].sort()) {
+      const delta = (card.tokens?.[counter] ?? 0) - (was.tokens?.[counter] ?? 0);
+      if (delta !== 0) out.push({ cardId: id, counter, delta });
+    }
+  }
+  return out;
+}
+
+/** Each card's host: installed cards by hostedOnId, cards hosted without being installed (Bling, Detente) by their host's list. */
+function hostsOf(state: GameState): Map<string, string> {
+  const map = new Map<string, string>();
+  const walk = (c: CardInstance) => {
+    if (c.hostedOnId) map.set(c.instanceId, c.hostedOnId);
+    for (const h of c.hostedCards ?? []) {
+      map.set(h.instanceId, c.instanceId);
+      walk(h);
+    }
+  };
+  for (const server of Object.values(state.corp.servers)) [...server.ice, ...server.root].forEach(walk);
+  const { programs, hardware, resources } = state.runner.rig;
+  [...programs, ...hardware, ...resources, state.corp.identity, state.runner.identity].forEach(walk);
+  return map;
+}
+
+/**
+ * Cards put on a host or taken off one. A card leaving play with its host's link (trashed, returned to hand) is left
+ * out: the card flights show it leaving.
+ */
+function hostingChanges(prev: GameState, next: GameState): TableHooks['hosting'] {
+  const before = hostsOf(prev);
+  const after = hostsOf(next);
+  const inView = countedCards(next);
+  const out: TableHooks['hosting'] = [];
+  for (const [id, to] of after) {
+    const from = before.get(id) ?? null;
+    if (from !== to) out.push({ cardId: id, from, to });
+  }
+  for (const [id, from] of before) {
+    if (!after.has(id) && inView.has(id)) out.push({ cardId: id, from, to: null });
+  }
+  return out;
+}
+
+/**
+ * Subroutine count changes on rezzed ice the viewer sees, while a run goes on in both states (a run's gains end with
+ * it). Subroutines gained for one encounter count only while that encounter goes on in both states, so an encounter's
+ * end is not a loss.
+ */
+function subroutineChanges(prev: GameState, next: GameState): TableHooks['subroutines'] {
+  if (!prev.activeRun || !next.activeRun) return [];
+  const count = (state: GameState, ice: CardInstance, withEncounter: boolean) =>
+    iceSubroutines(state, ice).length - (withEncounter ? 0 : grantedBefore(state, ice));
+  const prevIce = new Map(Object.values(prev.corp.servers).flatMap(s => s.ice.map(c => [c.instanceId, c] as const)));
+  const out: TableHooks['subroutines'] = [];
+  for (const server of Object.values(next.corp.servers)) {
+    for (const ice of server.ice) {
+      const was = prevIce.get(ice.instanceId);
+      if (!was || !was.isRezzed || !ice.isRezzed || isHidden(ice)) continue;
+      const sameEncounter = prev.activeRun.encounter?.iceId === ice.instanceId && next.activeRun.encounter?.iceId === ice.instanceId;
+      const delta = count(next, ice, sameEncounter) - count(prev, was, sameEncounter);
+      if (delta !== 0) out.push({ iceId: ice.instanceId, delta });
+    }
+  }
+  return out;
+}
+
+/** Run-only credit pools that changed while the run goes on (a pool ending with its run is not a change). */
+function runCreditChanges(prev: GameState, next: GameState): TableHooks['runCredits'] {
+  const run = next.activeRun;
+  if (!run) return [];
+  const out: TableHooks['runCredits'] = [];
+  const bonus = run.bonusCredits - (prev.activeRun?.bonusCredits ?? 0);
+  if (bonus !== 0) out.push({ pool: 'bonus', delta: bonus });
+  const badpub = (run.badPublicityCredits ?? 0) - (prev.activeRun?.badPublicityCredits ?? 0);
+  if (badpub !== 0) out.push({ pool: 'badpub', delta: badpub });
+  return out;
 }
 
 /**
@@ -523,6 +682,7 @@ export function detectTableFx(
   const nextRunnerCards = installedRunnerMap(next);
 
   const lastActed: { cardId: string; side: SideCode; label: LastActedLabel }[] = [];
+  const derezzed: TableHooks['derezzed'] = [];
   let corpCreditCardSource: { cardId: string; serverId: string } | null = null;
   let runnerCreditCardSource: { cardId: string; bucket: RigBucket } | null = null;
   let corpRezzedCardSource: { cardId: string; serverId: string } | null = null;
@@ -536,7 +696,7 @@ export function detectTableFx(
         corpRezzedCardSource = { cardId: id, serverId };
         if (opponentSide === 'corp') lastActed.push({ cardId: id, side: 'corp', label: 'Rezzed' });
       } else if (before.isRezzed && !card.isRezzed) {
-        // derezzed: no cue
+        derezzed.push({ cardId: id, serverId });
       } else if (card.advancementCounters > before.advancementCounters) {
         if (!isSetup) {
           tokenHops.push({
@@ -1241,7 +1401,27 @@ export function detectTableFx(
     }
   }
 
+  // 11. Hooks for animations not built yet (TableHooks)
+  const hooks: TableHooks = {
+    identityFired: signals.flatMap(sg => (sg.type === 'id_fired' ? [{ side: sg.side, ...(sg.cardId && { cardId: sg.cardId }), cardCode: sg.cardCode }] : [])),
+    reveals: signals.flatMap(sg => (sg.type === 'reveal' ? [{ side: sg.side, cards: sg.cards.map(c => ({ ...c })) }] : [])),
+    derezzed: isSetup ? [] : derezzed,
+    moved: isSetup ? [] : movedCorpCards(prev, next, prevCorpCards, nextCorpCards),
+    counters: isSetup ? [] : counterChanges(prev, next),
+    hosting: isSetup ? [] : hostingChanges(prev, next),
+    subroutines: subroutineChanges(prev, next),
+    memoryDelta: isSetup ? 0 : next.runner.memoryUnitsTotal - prev.runner.memoryUnitsTotal,
+    handSize: isSetup
+      ? []
+      : (['corp', 'runner'] as const).flatMap(side => {
+          const delta = next[side].handSizeLimit - prev[side].handSizeLimit;
+          return delta !== 0 ? [{ side, delta }] : [];
+        }),
+    runCredits: runCreditChanges(prev, next),
+  };
+
   return {
+    hooks,
     callouts,
     subroutineToast,
     lastActed,
