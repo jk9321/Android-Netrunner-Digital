@@ -333,6 +333,8 @@ export interface RunState {
 export type SettledEvent =
   | { type: 'operation_finished'; cardId: string }
   | { type: 'expendable_action_finished'; cardId: string }
+  /** An agenda whose additional score cost was paid, scored once that payment's reactions resolved (rules 1.16.10c). */
+  | { type: 'complete_score'; cardId: string }
   | { type: 'action_finished'; side: SideCode; count: number }
   /** The inactive player's reactions to an event, waiting while the active player's resolve (rules 9.2.8b, 9.2.8d). */
   | {

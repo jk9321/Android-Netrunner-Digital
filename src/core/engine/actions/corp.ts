@@ -13,8 +13,10 @@ import {
   rezCost,
   spendCredits,
   turnFlag,
-  cannotRezKey,
+  mayRez,
   TurnFlag,
+  registerSettledScore,
+  whenSettled,
 } from '../cardEffects';
 import { cardDef } from '../../cards';
 import { activeIceScript } from '../lostAbilities';
@@ -83,8 +85,19 @@ export function payAndScore(state: GameState, card: CardInstance): void {
   for (const c of activeCards(state, 'runner')) getCardScript(c.cardCode)?.payScoreCost?.({ state, card: c, side: 'runner' }, card);
   const own = getCardScript(card.cardCode);
   if (own?.payOwnScoreCost) return own.payOwnScoreCost({ state, card, side: 'corp' });
-  completeScore(state, card.instanceId);
+  scoreAfterCost(state, card.instanceId);
 }
+
+/**
+ * Scores an agenda once its additional cost is paid: at once, or after the reactions to paying it resolve (Ob
+ * Superheavy Logistics searching after Azef Protocol's trash: rules 1.16.10c), when paying asked a question.
+ */
+export function scoreAfterCost(state: GameState, cardInstanceId: string): void {
+  if (state.pendingPrompts.length) whenSettled(state, { type: 'complete_score', cardId: cardInstanceId });
+  else completeScore(state, cardInstanceId);
+}
+
+registerSettledScore((state, id) => completeScore(state, id));
 
 /** Scores an agenda whose costs are paid: moves it to the score area and fires "when scored" (scoreAgenda, CardScript.payOwnScoreCost). */
 export function completeScore(state: GameState, cardInstanceId: string): void {
@@ -122,7 +135,7 @@ export function rezCard(state: GameState, action: RezCardAction): void {
 
   const def = cardDef(card);
   if (def.type_code === 'agenda') illegal('Agendas cannot be rezzed');
-  if (turnFlag(state, cannotRezKey(card.instanceId))) illegal('You cannot rez this card this turn');
+  if (!mayRez(state, card)) illegal('You cannot rez this card this turn');
 
   // During an encounter players may only use paid abilities (rules 6.9.3b)
   if (state.activeRun?.phase === 'encounter_ice') illegal('Cards cannot be rezzed during an encounter');

@@ -17,6 +17,7 @@ import {
   trashInstalledCard,
   turnFlag,
   TurnFlag,
+  mayRez,
 } from '../engine/cardEffects';
 import { CardScript, EffectContext } from './types';
 import { gainCredits } from './effects';
@@ -219,7 +220,7 @@ const offworldOffice: CardScript = {
 // Send a Message: When this agenda is scored or stolen, you may rez 1 installed
 // piece of ice, ignoring all costs.
 const sendAMessageTrigger = (ctx: EffectContext, e: { card: CardInstance }) => {
-  const unrezzed = installedIce(ctx.state).filter(c => !c.isRezzed);
+  const unrezzed = installedIce(ctx.state).filter(c => !c.isRezzed && mayRez(ctx.state, c));
   if (!isSelf(ctx, e.card) || unrezzed.length === 0) return;
   sendAMessageFlow.cards(ctx, 'rez', cardsQuestion('corp', 'Send a Message: you may rez 1 installed piece of ice, ignoring all costs.', unrezzed.map(c => c.instanceId), 0, 1));
 };
@@ -228,7 +229,7 @@ const sendAMessageFlow = prompts({
     if (a.ids.length === 0) return;
     // The chosen ice may have left play (or been rezzed) before the answer: then nothing happens
     const ice = installedIce(state).find(c => c.instanceId === a.ids[0]);
-    if (!ice || ice.isRezzed) return;
+    if (!ice || ice.isRezzed || !mayRez(state, ice)) return;
     addLog(state, 'corp', `Corp rezzed ${cardDef(ice).title}, ignoring all costs (Send a Message).`, undefined, 'rez');
     rezForFree(state, ice);
   }),
