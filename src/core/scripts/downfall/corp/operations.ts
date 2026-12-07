@@ -1,6 +1,7 @@
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
+import { signalReveal } from '../../../engine/signals';
 import { addLog } from '../../../engine/log';
 import { dealDamage, installedRunnerCards, registerDamageFollowUp, trashInstalledRunnerCard } from '../../../engine/damage';
 import { findCardAnywhere, fromSetAside, revealInHand, setAside } from '../../../engine/helpers';
@@ -142,6 +143,7 @@ const focusFlow = prompts({
     revealInHand(state, 'runner', grip);
     addLog(state, 'corp', `Focus Group: Corp chose ${a.optionId}; the Runner revealed ${grip.length ? grip.map(title).join(', ') : 'an empty grip'}.`);
     noteRevealed(state, 'runner', grip);
+    signalReveal(state, 'runner', grip);
     const max = Math.min(grip.filter(c => type(c) === a.optionId).length, availableCredits(state, 'corp'));
     if (max === 0 || installedCorpCards(state).length === 0) return;
     focusFlow.choice(

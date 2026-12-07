@@ -7,7 +7,7 @@ import { nextInt } from '../../rng';
 import { addLog } from '../log';
 import { beforeCorpCardUninstalled, checkAgendaVictory, findCardAnywhere, findInstalledCorpCard, iceAtPosition, illegal, locateCorpCard, removeCard, requireActionPhase, requireClicks, revealInHand, noteArchived } from '../helpers';
 import { pushPrompt } from '../prompts';
-import { approachIce, approachServer, beginEncounter, enterMovement, moveInward, passIce, startSubroutineResolution } from '../ice';
+import { approachIce, approachServer, beginEncounter, enterMovement, moveInward, passIce, resumeAccessAfterEncounter, startSubroutineResolution } from '../ice';
 import { endRun } from '../runEnd';
 import { trashInstalledRunnerCard } from '../damage';
 import { activeCards, fireTrigger, runEventCards } from '../triggers';
@@ -286,6 +286,7 @@ function serverRule(state: GameState, has: (script: NonNullable<ReturnType<typeo
 /** "Runs against this server cannot be declared successful" (Flagship). */
 function successBlocked(state: GameState): boolean {
   // Not persistent: only while it is rezzed in the root
+  if (runFlag(state, RunFlag.cannotBeSuccessful)) return true;
   return serverRule(state, s => s.blocksSuccess).some(c => c.isRezzed);
 }
 
@@ -440,6 +441,9 @@ const RESUME = 'resume:';
  * Runner chooses each breach candidate when there is more than one to
  * choose from; queued cards (a paused access, Detente) go first.
  */
+// Access goes on once an encounter with other ice (Ganked!) ends
+resumeAccessAfterEncounter.resume = state => continueAccess(state);
+
 export function continueAccess(state: GameState): void {
   const run = state.activeRun;
   if (run && !run.breached) {
@@ -498,6 +502,7 @@ function accessCard(state: GameState, card: CardInstance, zone: CardInstance[], 
   const def = cardDef(card);
   const run = state.activeRun!;
   run.accessedCount += 1;
+  bumpTurnFlag(state, TurnFlag.cardsAccessed);
   run.accessed.push({ id: card.instanceId, inArchives });
   const installed = Object.values(state.corp.servers).some(s => s.root.includes(card) || s.ice.includes(card));
   const where: AccessZone = installed ? 'installed' : inArchives ? 'archives' : zone === state.corp.hq ? 'hq' : 'rd';
@@ -773,6 +778,7 @@ function stealAgenda(state: GameState, card: CardInstance, zone: CardInstance[])
   // Let Them Dream: worth 1 less while in the Runner's score area
   const reduction = /while this agenda is in the runner['’]s score area, it is worth 1 less/i.test(def.stripped_text ?? def.text ?? '') ? 1 : 0;
   if (reduction) card.asAgendaPoints = (def.agenda_points ?? 0) - reduction;
+  getCardScript(card.cardCode)?.onStolenInterrupt?.(state, card, zone === state.corp.archives.faceUp || zone === state.corp.archives.faceDown);
   state.runner.scoreArea.push(card);
   const pts = agendaPoints(card);
   state.runner.score += pts;
@@ -805,7 +811,7 @@ export function trashAccessedCard(state: GameState, card: CardInstance): void {
   bumpTurnFlag(state, TurnFlag.accessTrashes);
   bumpTurnFlag(state, TurnFlag.runnerTrashedCorpCards);
   fireTrigger(state, { type: 'trashed_on_access', card });
-  fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: !!server, wasRezzed }, reacting);
+  fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: !!server, wasRezzed, ...(server && { serverId: server.id }) }, reacting);
   if (server && !state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId: server.id, wasRezzed, byRunner: true }, reacting);
 }
 
@@ -845,7 +851,7 @@ export function runnerTrashInstalledCorpCard(state: GameState, card: CardInstanc
   runnerTrashCorpCard(state, card);
   bumpTurnFlag(state, TurnFlag.runnerTrashedCorpCards);
   addLog(state, 'runner', `Runner trashed ${cardDef(card).title}${source ? ` (${source})` : ''}.`);
-  fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: !!serverId, wasRezzed }, reacting);
+  fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: !!serverId, wasRezzed, ...(serverId && { serverId }) }, reacting);
   if (serverId && !state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId, wasRezzed, byRunner: true }, reacting);
 }
 

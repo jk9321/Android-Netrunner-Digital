@@ -49,6 +49,14 @@ Deployment, Divested Trust, Project Yagi-Uda, Complete Image, Game Over, Flip Sw
 Backup Plan, Whistleblower (with SDS), Climactic Showdown. Matched and dropped as duplicates: Red Level Clearance,
 Secure and Protect, MirrorMorph, Khusyuk, Utae, Pelangi.
 
+Uprising (2026-12-07, `uprising.test.ts`, 27 tests on branch set-uprising, all matched the engine): 41 written,
+14 that repeated `tests/uprisingCorp|Runner.test.ts` dropped. Kept: NEXT Activation Command, SYNC Rerouting, Argus
+Crackdown, NAPD Cordon, Hyoubu Precog Manifold, Konjin, Ganked!, Project Vacheron, Bellona, Megaprix Qualifier,
+Transport Monopoly, Winchester, Akhet, Scapenet, Cayambe Grid, Devil Charm, Cybertrooper Talut, DreamNet, Aniccam,
+Mantle with Penrose, Afterimage. Matched and dropped as duplicates: F2P, Týr, Gold Farmer, False Lead, Earth Station,
+Buffer Drive. Test mistake worth knowing: "cannot be declared successful" (Transport Monopoly) still breaches
+(rules 6.9.5, 6.8.4a).
+
 `drivers.ts` holds the turn, setup and action shortcuts shared by midnightSun and downfall.
 
 `it.fails` marks a test that pins a known engine bug: it passes while the bug

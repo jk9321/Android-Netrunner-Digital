@@ -3,7 +3,7 @@ import { addLog } from '../../../engine/log';
 import { jackOutByEffect } from '../../../engine/runEnd';
 import { dealDamage, trashInstalledRunnerCard } from '../../../engine/damage';
 import { removeCard, turnKey } from '../../../engine/helpers';
-import { addCounters, agendaPoints, counters, forfeitAgenda, gainFromCard, upgradeAllowedIn } from '../../../engine/cardEffects';
+import { addCounters, counters, forfeitAgenda, gainFromCard, upgradeAllowedIn, leaveRunnerScoreArea } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { cards, cardsQuestion, choice, InstallData, prompts } from '../../steps';
 import {
@@ -170,9 +170,7 @@ const divestedFlow = prompts({
     const stolen = state.runner.scoreArea.find(c => c.instanceId === data.stolenId);
     if (stolen) {
       removeCard(state.runner.scoreArea, stolen);
-      state.runner.score -= agendaPoints(stolen);
-      delete stolen.asAgendaPoints;
-      stolen.isRezzed = false;
+      leaveRunnerScoreArea(state, stolen);
       state.corp.hq.push(stolen);
     }
     addLog(state, 'corp', `Corp forfeited Divested Trust to gain 5 [credit]${stolen ? ` and added ${title(stolen)} to HQ` : ''}.`);

@@ -14,6 +14,7 @@ import { liberationRunnerScriptGroups } from './liberation/runner';
 import { parhelionScriptGroups } from './parhelion';
 import { midnightSunScriptGroups } from './midnightSun';
 import { downfallScriptGroups } from './downfall';
+import { uprisingScriptGroups } from './uprising';
 
 export type { CardScript, EffectContext, EffectAnswer } from './types';
 
@@ -34,6 +35,7 @@ export const SCRIPT_GROUPS: Record<string, Record<string, CardScript>> = {
   ...parhelionScriptGroups,
   ...midnightSunScriptGroups,
   ...downfallScriptGroups,
+  ...uprisingScriptGroups,
 };
 
 /**
