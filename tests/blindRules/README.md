@@ -32,9 +32,20 @@ interactions (Nightmare Archive "as an agenda" is not a steal for Thule, Nanuq
 and Distributed Tracing; Shipment counters are not advancing for Issuaq; Anvil
 trashing Hostile Architecture or a card under Yakov).
 
+Midnight Sun (2026-12-07, `midnightSun.test.ts`, 84 tests on branch set-midnight-sun, 83 matched the engine):
+Esâ Afontov, Running Hot, Chastushka, Steelskin Scarring, Ghosttongue, Marrow, Begemot, Avgustina Ivanovskaya,
+Light the Fire!, Pinhole Threading, PAN-Weave, Virtuoso, Cat's Cradle, Cezve, Revolver, Backstitching, Deep Dive,
+Rigging Up, Hyperbaric, Propeller, Environmental Testing, Nyusha "Sable" Sintashta, Carpe Diem, Into the Depths,
+Endurance, The Twinning, Daeg, Midnight-3 Arcology, Blood in the Water, Regenesis, Azef Protocol, Backroom
+Machinations, Big Deal, Mitosis, Mutually Assured Destruction, Trust Operation, Bladderwort, Chekist Scion, Drago
+Ivanov, Vladisibirsk City Grid, Trieste Model Bioroids, Echo, Wave, Hákarl 1.0, Bathynomus, Ivik, Mestnichestvo,
+Envelopment, Stavka, Élivágar Bifurcation, Artificial Cryptocrash, Pravdivost Consulting, Vasilisa, Svyatogor
+Excavator.
+
 `it.fails` marks a test that pins a known engine bug: it passes while the bug
 is there. When the bug is fixed the test fails; change `it.fails` back to `it`.
-Known bugs: none open. Fixed 2026-11-08 (main 61abd52): Urtica Cipher did its
+Known bugs: Regenesis never sees Corp cards added to Archives this turn (TurnFlag.corpCardsArchived is
+undefined at runtime through a circular import; found 2026-12-07). Fixed 2026-11-08 (main 61abd52): Urtica Cipher did its
 damage when accessed in HQ or R&D (rules 9.3.2c), and "when you rez this ice
 during a run against this server" skipped free rezzes (rules 8.1.2b).
 
