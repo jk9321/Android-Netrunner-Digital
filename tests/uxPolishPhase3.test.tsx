@@ -1150,6 +1150,27 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     // Corp mulligan must not clobber an active Runner mulligan on its own side channel
     expect(renderHookValue(() => useSideMulliganFx('corp'))).toMatchObject({ side: 'corp' });
     expect(renderHookValue(() => useSideMulliganFx('runner'))).toMatchObject({ side: 'runner' });
+
+    // Corp Turn 1 mandatory draw arriving mid-mulligan defers card #6 behind card #5 as a delayed draw flight
+    clearTableFx();
+    const sCorpMulPrev = newGame();
+    sCorpMulPrev.turnNumber = 0;
+    sCorpMulPrev.pendingPrompts = [{ id: 'p-mul-c1', kind: 'mulligan' as const, side: 'corp' as const, message: 'Keep or mulligan?' }];
+    const sCorpMulled = cloneState(sCorpMulPrev);
+    sCorpMulled.pendingPrompts = [{ id: 'p-mul-r1', kind: 'mulligan' as const, side: 'runner' as const, message: 'Keep or mulligan?' }];
+    const oldCorpHand = sCorpMulled.corp.hq.splice(0);
+    sCorpMulled.corp.rd.push(...oldCorpHand);
+    sCorpMulled.corp.hq = sCorpMulled.corp.rd.splice(0, 5);
+    emitSignal(sCorpMulled, { type: 'mulligan', side: 'corp' });
+    emitTableFx(sCorpMulPrev, sCorpMulled, 'runner');
+
+    const sTurn1 = cloneState(sCorpMulled);
+    sTurn1.turnNumber = 1;
+    sTurn1.pendingPrompts = [];
+    const mandatoryCard = sTurn1.corp.rd.shift()!;
+    sTurn1.corp.hq.push(mandatoryCard);
+    emitTableFx(sCorpMulled, sTurn1, 'runner');
+    expect(renderHookValue(() => useCardFlights()).some(f => f.kind === 'draw' && f.targetCardId === mandatoryCard.instanceId)).toBe(true);
   });
 
   it('routes Option D damage FX as Backfeed during ice encounters and Hazard Packets from exact origins outside encounters', () => {

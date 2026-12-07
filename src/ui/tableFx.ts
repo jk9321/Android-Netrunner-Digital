@@ -2026,23 +2026,25 @@ export function emitTableFx(
     cancelLater(`mulliganRiffle:${mul.side}`);
     mulligan.show(mul, MULLIGAN_FX_MS);
     mulliganBySide.show(mul.side, mul, MULLIGAN_FX_MS);
+    const lastIdx = Math.max(0, mul.newHandCardIds.length - 1);
+    mulliganCard5At[mul.side] =
+      Date.now() + MULLIGAN_DEAL_START_MS + lastIdx * MULLIGAN_DEAL_STAGGER_MS + MULLIGAN_DEAL_LAND_OFFSET_MS;
     if (canAnimate) {
       later(`mulliganRiffle:${mul.side}`, MULLIGAN_RIFFLE_DELAY_MS, () => triggerDeckShuffle(mul.side));
       mul.newHandCardIds.forEach((cardId, idx) =>
         incomingCards.show(cardId, id, MULLIGAN_DEAL_START_MS + idx * MULLIGAN_DEAL_STAGGER_MS + MULLIGAN_DEAL_LAND_OFFSET_MS),
       );
-      const lastIdx = Math.max(0, mul.newHandCardIds.length - 1);
-      mulliganCard5At[mul.side] =
-        Date.now() + MULLIGAN_DEAL_START_MS + lastIdx * MULLIGAN_DEAL_STAGGER_MS + MULLIGAN_DEAL_LAND_OFFSET_MS;
     }
-  } else if (
-    canAnimate &&
+  }
+
+  if (
     prev.turnNumber === 0 &&
     next.turnNumber === 1 &&
+    fx.mulligan?.side !== 'corp' &&
     mulliganBySide.get('corp') &&
     next.corp.hq.length > prev.corp.hq.length
   ) {
-    // Corp's Turn 1 mandatory draw arrived while Corp's mulligan deal is still mid-flight:
+    // Corp's Turn 1 mandatory draw arrived while Corp's mulligan deal is still mid-flight (after Runner Keep or Mulligan):
     // hold the 6th card and deal it neatly right behind card #5 instead of popping it into an empty dock.
     const prevIds = new Set(prev.corp.hq.map(c => c.instanceId));
     const addedCorp = next.corp.hq.filter(c => !prevIds.has(c.instanceId) && !isHidden(c));
@@ -2052,7 +2054,7 @@ export function emitTableFx(
       const addedFlights: CardFlightEvent[] = addedCorp.slice(0, 2).map((c, idx) => {
         const flightId = nextId++;
         const d = dealDelay + idx * 65;
-        incomingCards.show(c.instanceId, flightId, d + 340);
+        if (canAnimate) incomingCards.show(c.instanceId, flightId, d + 340);
         return {
           id: flightId,
           kind: 'draw',
