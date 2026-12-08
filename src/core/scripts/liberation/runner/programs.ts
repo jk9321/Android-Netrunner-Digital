@@ -10,6 +10,7 @@ import { trashInstalledRunnerCard, uninstallRunnerCard } from '../../../engine/d
 import { combinationsOf } from '../../../engine/actions/install';
 import { activeIceScript } from '../../../engine/lostAbilities';
 import {
+  abilityPurpose,
   availableCredits,
   corpTrashFromHQ,
   counters,
@@ -333,11 +334,11 @@ const cupellationFlow = prompts({
   breach: choice(({ state, card }, a) => {
     if (a.optionId !== 'yes' || !state.activeRun || !isInstalled(state, card)) return;
     // Two copies both ask on the same breach; the second may no longer be affordable: no cost paid, no effect (rules 1.16.1)
-    if (availableCredits(state, 'runner') < 1) {
+    if (availableCredits(state, 'runner', abilityPurpose(card)) < 1) {
       addLog(state, 'runner', 'Cupellation: the Runner cannot pay 1 [credit] now.');
       return;
     }
-    spendCredits(state, 'runner', 1);
+    spendCredits(state, 'runner', 1, abilityPurpose(card));
     trashInstalledRunnerCard(state, card);
     state.activeRun.extraAccesses += 2;
     addLog(state, 'runner', 'Runner trashed Cupellation to access 2 additional cards.');
@@ -347,9 +348,9 @@ const cupellationFlow = prompts({
 export const cupellation: CardScript = {
   accessAbility: {
     label: 'pay 1 [credit] to host this card on Cupellation',
-    canUse: ({ state, card }, accessed) => type(accessed) !== 'agenda' && (card.hostedCards ?? []).length === 0 && availableCredits(state, 'runner') >= 1,
+    canUse: ({ state, card }, accessed) => type(accessed) !== 'agenda' && (card.hostedCards ?? []).length === 0 && availableCredits(state, 'runner', abilityPurpose(card)) >= 1,
     use: ({ state, card }, accessed) => {
-      spendCredits(state, 'runner', 1);
+      spendCredits(state, 'runner', 1, abilityPurpose(card));
       const found = findInstalledCorpCard(state, accessed.instanceId);
       if (found) {
         returnInstalledToHQ(state, accessed);
@@ -366,7 +367,7 @@ export const cupellation: CardScript = {
   triggers: {
     breach_server: (ctx, e) => {
       const { state, card } = ctx;
-      if (e.server !== 'hq' || !(card.hostedCards ?? []).some(c => cardDef(c).side_code === 'corp') || availableCredits(state, 'runner') < 1) return;
+      if (e.server !== 'hq' || !(card.hostedCards ?? []).some(c => cardDef(c).side_code === 'corp') || availableCredits(state, 'runner', abilityPurpose(card)) < 1) return;
       cupellationFlow.ask(ctx, 'breach', choiceQuestion('runner', 'Cupellation: pay 1 [credit] and trash it to access 2 additional cards?', yesNo('Pay and trash')));
     },
   },
@@ -409,10 +410,10 @@ export const malandragem: CardScript = {
 // ice, if it is not a barrier, you may pay 1 credit for each subroutine it has. If you do, bypass
 // that ice. When the Corp purges virus counters, trash this program.
 const physarumFlow = prompts({
-  bypass: choice<{ iceId: string; cost: number }>(({ state }, a, data) => {
+  bypass: choice<{ iceId: string; cost: number }>(({ state, card }, a, data) => {
     const cost = Number(data.cost ?? 0);
-    if (a.optionId !== 'yes' || availableCredits(state, 'runner') < cost) return;
-    spendCredits(state, 'runner', cost);
+    if (a.optionId !== 'yes' || availableCredits(state, 'runner', abilityPurpose(card)) < cost) return;
+    spendCredits(state, 'runner', cost, abilityPurpose(card));
     addLog(state, 'runner', `Runner paid ${cost} [credit] to bypass the ice (Physarum Entangler).`);
     bypassIfStill(state, data.iceId);
   }),
@@ -425,7 +426,7 @@ export const physarum: CardScript = {
       const { state, card } = ctx;
       if (card.hostedOnId !== e.ice.instanceId || iceSubtypes(e.ice, state).includes('barrier')) return;
       const cost = iceSubroutines(state, e.ice).length;
-      if (availableCredits(state, 'runner') < cost) return;
+      if (availableCredits(state, 'runner', abilityPurpose(card)) < cost) return;
       physarumFlow.ask(ctx, 'bypass', choiceQuestion('runner', `Physarum Entangler: pay ${cost} [credit] to bypass ${title(e.ice)}?`, yesNo(`Pay ${cost} [credit] and bypass`)), {
         iceId: e.ice.instanceId,
         cost,
@@ -463,13 +464,13 @@ const unbrokenIndices = (state: GameState) => (state.activeRun?.encounter?.broke
 /** The sets of X unbroken subroutines Lobisomem may break together (the ice's own limits on the whole set, rules 1.2.2). */
 function lobisomemSets(state: GameState, self: CardInstance, x: number): number[][] {
   const ice = encounteredIce(state);
-  if (!ice || breakBlocker(state, ice, self) || availableCredits(state, 'runner') < x) return [];
+  if (!ice || breakBlocker(state, ice, self) || availableCredits(state, 'runner', abilityPurpose(self)) < x) return [];
   const restrict = activeIceScript(state, ice)?.breakRestriction;
   return [...combinationsOf(unbrokenIndices(state), x)].filter(set => !restrict?.(state, ice, self, set));
 }
 
 function lobisomemBreak(state: GameState, self: CardInstance, chosen: number[]): void {
-  spendCredits(state, 'runner', chosen.length);
+  spendCredits(state, 'runner', chosen.length, abilityPurpose(self));
   addLog(state, 'runner', `Runner paid ${chosen.length} [credit] to break ${chosen.length} subroutine(s) with Lobisomem.`);
   markSubroutinesBroken(state, chosen, self);
 }
@@ -514,11 +515,11 @@ export const lobisomem: CardScript = {
         if (blocked) return blocked;
         if (breakerStrength(state, card) < iceStrength(state, ice)) return `Lobisomem needs strength ${iceStrength(state, ice)}`;
         if (unbrokenIndices(state).length === 0) return 'No subroutine left to break';
-        return availableCredits(state, 'runner') >= 1 ? null : 'Not enough credits';
+        return availableCredits(state, 'runner', abilityPurpose(card)) >= 1 ? null : 'Not enough credits';
       },
       resolve: ctx => {
         const { state } = ctx;
-        const max = Math.min(unbrokenIndices(state).length, availableCredits(state, 'runner'));
+        const max = Math.min(unbrokenIndices(state).length, availableCredits(state, 'runner', abilityPurpose(ctx.card)));
         const options = Array.from({ length: max }, (_, i) => max - i)
           .filter(x => lobisomemSets(state, ctx.card, x).length > 0)
           .map(x => ({ id: String(x), label: `Pay ${x} [credit]: break ${x}` }));

@@ -6,7 +6,7 @@ import { getCardScript } from '../scripts';
 import { iceAtPosition, illegal } from './helpers';
 import { sideName } from './prompts';
 import { abilitySources, abilityUsableFrom, abilityUsedKey } from './actions/ability';
-import { advancementRequirement, availableCredits, counters, turnFlag } from './cardEffects';
+import { abilityPurpose, advancementRequirement, availableCredits, counters, turnFlag } from './cardEffects';
 import { getLegalActions } from './legalActions';
 import { RunFlag, runFlagOf } from './flags';
 
@@ -227,7 +227,7 @@ function hasUsableAbility(state: GameState, side: SideCode): boolean {
     (getCardScript(card.cardCode)?.abilities ?? []).some((ability, index) => {
       if (ability.clicks || !abilityUsableFrom(ability, where, cardDef(card).side_code === side)) return false;
       if (ability.oncePerTurn && turnFlag(state, abilityUsedKey(card.instanceId, index)) > 0) return false;
-      const purpose = ability.stealthOnly ? ({ kind: 'stealth' } as const) : undefined;
+      const purpose = abilityPurpose(card, ability.stealthOnly);
       if (availableCredits(state, side, purpose) < (ability.credits ?? 0)) return false;
       if (ability.counters && counters(card, ability.counters.type) < ability.counters.count) return false;
       try {

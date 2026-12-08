@@ -6,9 +6,9 @@ import { addLog } from '../log';
 import { illegal, requireActionPhase, requireClicks } from '../helpers';
 import { activeCards, fireTrigger, runEventCards } from '../triggers';
 import { CardInstance, SideCode } from '../../types/card';
-import { CardAbility, PaymentPurpose } from '../../scripts/types';
+import { CardAbility } from '../../scripts/types';
 import { effectResolved, effectResolving } from '../uncommitted';
-import { availableCredits, bumpTurnFlag, counters, removeCounters, removeFromGame, spendCredits, trashInstalledCard, turnFlag, TurnFlag, whenSettled } from '../cardEffects';
+import { abilityPurpose, availableCredits, bumpTurnFlag, counters, removeCounters, removeFromGame, spendCredits, trashInstalledCard, turnFlag, TurnFlag, whenSettled } from '../cardEffects';
 import { signalIdentity, withSource } from '../signals';
 
 /** Turn-flag key for a "once per turn" ability. */
@@ -76,9 +76,7 @@ export function useAbility(state: GameState, action: UseAbilityAction): void {
   const key = abilityUsedKey(card.instanceId, action.abilityIndex);
   if (ability.oncePerTurn && turnFlag(state, key) > 0) illegal(`${title}: once per turn`);
   const credits = ability.credits ?? 0;
-  const kind = side === 'runner' ? cardDef(card).type_code : undefined;
-  const own: PaymentPurpose | undefined = kind === 'program' ? { kind: 'program', card } : kind === 'hardware' ? { kind: 'hardware', card } : undefined;
-  const purpose: PaymentPurpose | undefined = ability.stealthOnly ? { kind: 'stealth', for: own } : own;
+  const purpose = abilityPurpose(card, ability.stealthOnly);
   if (availableCredits(state, side, purpose) < credits) illegal(ability.stealthOnly ? `Need ${credits} credits from stealth cards` : `Need ${credits} credits`);
   if (ability.counters && counters(card, ability.counters.type) < ability.counters.count) {
     illegal(`${title} needs ${ability.counters.count} ${ability.counters.type} counter(s)`);

@@ -4,7 +4,7 @@ import { addLog } from '../../../engine/log';
 import { turnKey } from '../../../engine/helpers';
 import { shuffleRunnerStack } from '../../../engine/signals';
 import { iceSubtypes } from '../../../engine/ice';
-import { addCounters, counters, removeCounters, spendCredits, stealthCredits, swapIce, useOncePerTurn } from '../../../engine/cardEffects';
+import { abilityPurpose, addCounters, counters, removeCounters, spendCredits, stealthCredits, swapIce, useOncePerTurn } from '../../../engine/cardEffects';
 import { firstThisTurn } from '../../../engine/triggers';
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits, installableRunnerCards, installRunnerHostChoice } from '../../effects';
@@ -40,8 +40,8 @@ const odore: CardScript = {
 const afterimageKey = (card: CardInstance) => `afterimage:${card.instanceId}`;
 const afterimageFlow = prompts({
   bypass: choice<{ iceId: string }>(({ state, card }, a, d) => {
-    if (a.optionId !== 'yes' || stealthCredits(state) < 2 || !useOncePerTurn(state, afterimageKey(card))) return;
-    spendCredits(state, 'runner', 2, { kind: 'stealth', for: { kind: 'program', card } });
+    if (a.optionId !== 'yes' || stealthCredits(state, card) < 2 || !useOncePerTurn(state, afterimageKey(card))) return;
+    spendCredits(state, 'runner', 2, abilityPurpose(card, true));
     addLog(state, 'runner', 'Runner paid 2 [credit] from stealth cards to bypass with Afterimage.');
     bypassIfStill(state, d.iceId);
   }),
@@ -51,7 +51,7 @@ const afterimage: CardScript = {
   breaker: { breaks: 'sentry', breakMax: 2, breakCost: () => 1, boostCost: 1, boostAmount: () => 2, boostStealthOnly: true },
   triggers: {
     encounter_ice: (ctx, e) => {
-      if (!iceSubtypes(e.ice, ctx.state).includes('sentry') || ctx.state.turnFlags[afterimageKey(ctx.card)] || stealthCredits(ctx.state) < 2) return;
+      if (!iceSubtypes(e.ice, ctx.state).includes('sentry') || ctx.state.turnFlags[afterimageKey(ctx.card)] || stealthCredits(ctx.state, ctx.card) < 2) return;
       afterimageFlow.choice(ctx, 'bypass', choiceQuestion('runner', `Afterimage: pay 2 [credit] from stealth cards to bypass ${title(e.ice)}?`, yesNo('Pay 2 [credit] and bypass')), { iceId: e.ice.instanceId });
     },
   },

@@ -255,9 +255,21 @@ export function creditSources(state: GameState, side: SideCode, purpose: Payment
   return [...restricted, ...forTrash, ...runPayers(state, side)].filter(c => !seen.has(c.instanceId) && seen.add(c.instanceId));
 }
 
-/** Credits from stealth cards the Runner can spend right now ("Spend credits only from stealth cards"). */
-export function stealthCredits(state: GameState): number {
-  return availableCredits(state, 'runner', { kind: 'stealth' });
+/**
+ * What paying a cost of a Runner card's own ability is for. Paying it uses that card (rules 1.10.4d, 9.1.6), so
+ * credits that may be spent to use programs or hardware (Trickster Taka, Mantle; rules 1.10.4b) can help.
+ * `stealthOnly`: "Spend credits only from stealth cards to use this" (Afterimage, Baker, Lampades, Mu Safecracker).
+ */
+export function abilityPurpose(card: CardInstance, stealthOnly = false): PaymentPurpose | undefined {
+  const def = cardDef(card);
+  const kind = def.side_code === 'runner' ? def.type_code : undefined;
+  const own: PaymentPurpose | undefined = kind === 'program' ? { kind: 'program', card } : kind === 'hardware' ? { kind: 'hardware', card } : undefined;
+  return stealthOnly ? { kind: 'stealth', for: own } : own;
+}
+
+/** Credits from stealth cards the Runner can spend right now, to use `card` when given ("Spend credits only from stealth cards"). */
+export function stealthCredits(state: GameState, card?: CardInstance): number {
+  return availableCredits(state, 'runner', card ? abilityPurpose(card, true) : { kind: 'stealth' });
 }
 
 /** Run-only credits: Overclock's and the bad publicity fund (rules 10.6.2). */

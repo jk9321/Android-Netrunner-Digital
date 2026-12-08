@@ -6,7 +6,7 @@ import { fromSetAside, removeCard, setAside } from '../../../engine/helpers';
 import { pushRemovedFromGame, shuffleRunnerStack } from '../../../engine/signals';
 import { breakUpToTwoOptions, encounteredIce, markSubroutinesBroken, subroutinesCardCanBreak } from '../../../engine/ice';
 import { activeIceScript } from '../../../engine/lostAbilities';
-import { drawForEffect, removeFromGame, spendCredits, stealthCredits, turnFlag, TurnFlag } from '../../../engine/cardEffects';
+import { abilityPurpose, drawForEffect, removeFromGame, spendCredits, stealthCredits, turnFlag, TurnFlag } from '../../../engine/cardEffects';
 import { trashInstalledRunnerCard } from '../../../engine/damage';
 import { firstThisTurn } from '../../../engine/triggers';
 import { CardScript, EffectContext } from '../../types';
@@ -195,8 +195,8 @@ const boomerang: CardScript = {
 // you breach R&D.
 const muFlow = prompts({
   pay: choice<{ cost: number }>(({ state, card }, a, d) => {
-    if (a.optionId !== 'yes' || !state.activeRun || stealthCredits(state) < d.cost) return;
-    spendCredits(state, 'runner', d.cost, { kind: 'stealth', for: { kind: 'hardware', card } });
+    if (a.optionId !== 'yes' || !state.activeRun || stealthCredits(state, card) < d.cost) return;
+    spendCredits(state, 'runner', d.cost, abilityPurpose(card, true));
     state.activeRun.extraAccesses += 1;
     addLog(state, 'runner', `Runner paid ${d.cost} [credit] from stealth cards: access 1 additional card (Mu Safecracker).`);
   }),
@@ -206,7 +206,7 @@ const muSafecracker: CardScript = {
   triggers: {
     successful_run: (ctx, e) => {
       const cost = e.server === 'hq' ? 1 : e.server === 'rd' ? 2 : 0;
-      if (cost === 0 || stealthCredits(ctx.state) < cost) return;
+      if (cost === 0 || stealthCredits(ctx.state, ctx.card) < cost) return;
       muFlow.choice(ctx, 'pay', choiceQuestion('runner', `Mu Safecracker: pay ${cost} [credit] from stealth cards to access 1 additional card?`, yesNo(`Pay ${cost} [credit]`)), { cost });
     },
   },
