@@ -563,6 +563,19 @@ describe('Downfall: Corp operations', () => {
     expect(s.pendingPrompts.length).toBe(0);
   });
 
+  it('26036 Fully Operational counts only remotes with both ice and a root card, plus the base resolution (issue #87)', () => {
+    // Issue #87 board: one iced remote with a card, two unprotected remotes: 2 resolutions, not 0 or 3.
+    const s = newGame();
+    const live = () => getCardScript(D.fully)!.liveValue!(s, createCardInstance(s, D.fully));
+    expect(live()).toBe('1 time: once + 0 remotes with ice and a card in its root');
+    installCorpForTest(s, SG.nico, 'remote-1');
+    installIceForTest(s, SG.palisade, 'remote-1');
+    installCorpForTest(s, SG.offworld, 'remote-2');
+    installCorpForTest(s, SG.hedgeFund, 'remote-3');
+    installIceForTest(s, SG.palisade, 'remote-4');
+    expect(live()).toBe('2 times: once + 1 remote with ice and a card in its root');
+  });
+
   it('26037 Red Level Clearance resolves 2 different options', () => {
     let s = newGame();
     [s] = playCorp(s, D.rlc);

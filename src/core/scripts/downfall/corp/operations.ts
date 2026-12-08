@@ -17,7 +17,14 @@ const ranSuccessfullyLastTurn = (state: GameState) => state.runnerLastTurnRuns.s
 
 // Fully Operational: Gain 2[credit] or draw 2 cards. Repeat this process for each remote server
 // that has a card in its root and is protected by ice.
-const fullyOperationalTimes = (state: GameState) => 1 + Object.values(state.corp.servers).filter(s => s.isRemote && s.root.length > 0 && s.ice.length > 0).length;
+const fullyOperationalRemotes = (state: GameState) => Object.values(state.corp.servers).filter(s => s.isRemote && s.root.length > 0 && s.ice.length > 0).length;
+const fullyOperationalTimes = (state: GameState) => 1 + fullyOperationalRemotes(state);
+// Spells out the base resolution, so "2 times" with one iced remote doesn't read as "one per remote".
+const fullyOperationalLive = (state: GameState) => {
+  const remotes = fullyOperationalRemotes(state);
+  const times = 1 + remotes;
+  return `${times} time${times === 1 ? '' : 's'}: once + ${remotes} remote${remotes === 1 ? '' : 's'} with ice and a card in its root`;
+};
 
 const fullyFlow = prompts({
   pick: choice<{ left: number }>((ctx, a, data) => {
@@ -41,7 +48,7 @@ const askFully = (ctx: EffectContext, left: number) =>
   );
 
 const fullyOperational: CardScript = {
-  liveValue: state => `${fullyOperationalTimes(state)} time(s)`,
+  liveValue: fullyOperationalLive,
   onPlay: ctx => askFully(ctx, fullyOperationalTimes(ctx.state)),
   ...fullyFlow.script,
 };
