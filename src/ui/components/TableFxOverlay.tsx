@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Link2 } from 'lucide-react';
+import { Crosshair, Link2 } from 'lucide-react';
 import { type CardInstance, type RunState, type SideCode, getCardDefinition } from '../../core';
 import { getCardBackUrl, getCardImageUrl } from '../../data/cards';
 import { shouldReduceMotion } from '../animations';
@@ -1639,25 +1639,29 @@ export const TabletopFxStage: React.FC<{
           ))}
           {measuredHostTethers.map(({ tether, d, r1, r2 }) => {
             const isAttach = tether.kind === 'attach';
+            const isTarget = tether.kind === 'target';
+            const stroke = isTarget ? '#f59e0b' : '#ff3d68';
+            const glow = isTarget ? 'rgba(245, 158, 11, 0.32)' : 'rgba(255, 61, 104, 0.3)';
+            const solidBeam = isAttach || isTarget;
             return (
               <g key={`host-${tether.id}`} data-testid="host-tether-fx" data-host-kind={tether.kind}>
                 <path
                   d={d}
                   fill="none"
-                  stroke="rgba(255, 61, 104, 0.3)"
+                  stroke={glow}
                   strokeWidth={7}
                   strokeLinecap="round"
-                  className={isAttach ? 'fx-conduit-glow' : 'fx-host-detach-line'}
+                  className={solidBeam ? 'fx-conduit-glow' : 'fx-host-detach-line'}
                 />
                 <path
                   d={d}
                   fill="none"
-                  stroke="#ff3d68"
+                  stroke={stroke}
                   strokeWidth={2.25}
                   strokeLinecap="round"
-                  strokeDasharray={isAttach ? undefined : '6 4'}
-                  pathLength={isAttach ? 100 : undefined}
-                  className={isAttach ? 'fx-tag-laser' : 'fx-host-detach-line'}
+                  strokeDasharray={solidBeam ? undefined : '6 4'}
+                  pathLength={solidBeam ? 100 : undefined}
+                  className={solidBeam ? 'fx-tag-laser' : 'fx-host-detach-line'}
                 />
                 <rect
                   x={r1.left - 2}
@@ -1666,7 +1670,7 @@ export const TabletopFxStage: React.FC<{
                   height={r1.height + 4}
                   rx={4}
                   fill="none"
-                  stroke="#ff3d68"
+                  stroke={stroke}
                   strokeWidth={2}
                   className="fx-host-endpoint"
                 />
@@ -1677,7 +1681,7 @@ export const TabletopFxStage: React.FC<{
                   height={r2.height + 4}
                   rx={4}
                   fill="none"
-                  stroke="#ff3d68"
+                  stroke={stroke}
                   strokeWidth={2}
                   className="fx-host-endpoint"
                 />
@@ -2083,22 +2087,34 @@ export const TabletopFxStage: React.FC<{
         );
       })}
 
-      {/* 8. Chainlink Host Tether Midpoint Badge */}
-      {measuredHostTethers.map(({ tether, mx, my }) => (
-        <div
-          key={`host-chip-${tether.id}`}
-          data-testid="host-tether-chip"
-          data-host-kind={tether.kind}
-          aria-hidden="true"
-          style={{ left: `${mx}px`, top: `${my}px` }}
-          className={`${
-            tether.kind === 'attach' ? 'fx-host-link-chip' : 'fx-host-unlink-chip'
-          } pointer-events-none absolute z-30 inline-flex items-center gap-1 rounded-full border border-pink-400 bg-[#0b1116]/95 px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-pink-200 shadow-[0_0_16px_rgba(255,61,104,0.5)] whitespace-nowrap`}
-        >
-          <Link2 className="w-3 h-3 text-pink-400 shrink-0" />
-          <span>{tether.kind === 'attach' ? 'Linked' : 'Unlinked'}</span>
-        </div>
-      ))}
+      {/* 8. Chainlink Host & Target Tether Midpoint Badge */}
+      {measuredHostTethers.map(({ tether, mx, my }) => {
+        const isTarget = tether.kind === 'target';
+        const isAttach = tether.kind === 'attach';
+        return (
+          <div
+            key={`host-chip-${tether.id}`}
+            data-testid="host-tether-chip"
+            data-host-kind={tether.kind}
+            aria-hidden="true"
+            style={{ left: `${mx}px`, top: `${my}px` }}
+            className={`${
+              isAttach || isTarget ? 'fx-host-link-chip' : 'fx-host-unlink-chip'
+            } pointer-events-none absolute z-30 inline-flex items-center gap-1 rounded-full border bg-[#0b1116]/95 px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider whitespace-nowrap ${
+              isTarget
+                ? 'border-amber-400 text-amber-200 shadow-[0_0_16px_rgba(245,158,11,0.5)]'
+                : 'border-pink-400 text-pink-200 shadow-[0_0_16px_rgba(255,61,104,0.5)]'
+            }`}
+          >
+            {isTarget ? (
+              <Crosshair className="w-3 h-3 text-amber-400 shrink-0" />
+            ) : (
+              <Link2 className="w-3 h-3 text-pink-400 shrink-0" />
+            )}
+            <span>{isTarget ? 'Targeted' : isAttach ? 'Linked' : 'Unlinked'}</span>
+          </div>
+        );
+      })}
 
       {/* 9. Installed Ice / Root Swaps & Relocations */}
       {measuredMoves.map(({ move, w, h, fx, fy, mx, my, tx, ty }) => {

@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CardInstance, GameAction, GameState, iceSubtypes, knownInRd } from '../../core';
+import { CardInstance, GameAction, GameState, cardDef, iceSubtypes, knownInRd } from '../../core';
 import { shouldReduceMotion } from '../animations';
 import type { Seat } from '../seatLegality';
 import { useRemoteCollapses } from '../tableFx';
-import { canSeeRunnerSecrets, Viewer } from '../viewer';
+import { canSeeCorpSecrets, canSeeRunnerSecrets, Viewer } from '../viewer';
 import { useAutoFit } from '../useAutoFit';
 import { CardView } from './CardView';
 import { Pile } from './Pile';
@@ -128,7 +128,20 @@ export function CorpBoard({
   }, [sortedServers, activeRun]);
 
   // Runner cards installed on Corp ice (trojans), for ServerColumn host badges
-  const onIce = [...runner.rig.programs, ...runner.rig.hardware, ...runner.rig.resources].filter(c => c.hostedOnId);
+  const allRunnerRig = [...runner.rig.programs, ...runner.rig.hardware, ...runner.rig.resources];
+  const onIce = allRunnerRig.filter(c => c.hostedOnId);
+  // Installed cards targeting a specific piece of ice via chosenCardId (Boomerang, Trieste Model Bioroids)
+  const allCorpRoot = Object.values(corp.servers).flatMap(s => s.root);
+  const chosenOnIce = [...allRunnerRig, ...allCorpRoot].filter(c => c.chosenCardId);
+  const chosenIceLabel = (card: CardInstance): string | undefined => {
+    if (!card.chosenCardId) return undefined;
+    const server = Object.values(corp.servers).find(s => s.ice.some(i => i.instanceId === card.chosenCardId));
+    const index = server ? server.ice.findIndex(i => i.instanceId === card.chosenCardId) : -1;
+    if (!server || index < 0) return undefined;
+    const ice = server.ice[index];
+    const name = ice.isRezzed || canSeeCorpSecrets(viewer) ? cardDef(ice).title : 'unrezzed ice';
+    return `${server.name} ice ${index + 1} · ${name}`;
+  };
   const rezAction = (card: CardInstance): GameAction => ({ type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId });
 
   // The servers only change with the game state or who is looking, so selecting a
@@ -211,6 +224,8 @@ export function CorpBoard({
               }
               onInspectCard={(card) => onInspectCard(card)}
               hostedOnIce={(ice) => onIce.filter(c => c.hostedOnId === ice.instanceId)}
+              chosenForIce={(ice) => chosenOnIce.filter(c => c.chosenCardId === ice.instanceId)}
+              chosenLabel={chosenIceLabel}
               iceTypes={(ice) => iceSubtypes(ice, gameState)}
               anchor={
                 server.id === 'hq' ? (

@@ -14,7 +14,7 @@ import { useLiveGameState } from '../liveValues';
 import { AgendaDiamondIcon, Credits } from './CreditIcon';
 import { serverRunPreview } from '../encounterPlan';
 import { useAnimationsEnabled } from '../animations';
-import { markedServerOf, useConduitPlugging, useMarkIdentified, useMarkScanServer, useRunEnded, useRunRedirect } from '../tableFx';
+import { markedServerOf, useConduitPlugging, useMarkCleared, useMarkIdentified, useMarkScanServer, useRunEnded, useRunRedirect } from '../tableFx';
 
 /** Card-flip icon representing rezzing (flipping a Corp card faceup). */
 export function RezIcon({ className = 'w-[1.1em] h-[1.1em] shrink-0' }: { className?: string }) {
@@ -47,6 +47,10 @@ interface ServerColumnProps {
   anchor?: React.ReactNode;
   /** Runner cards installed on a piece of this server's ice (Botulus, Tranquilizer). */
   hostedOnIce?: (ice: CardInstance) => CardInstance[];
+  /** Installed cards targeting a piece of this server's ice via chosenCardId (Boomerang, Trieste Model Bioroids). */
+  chosenForIce?: (ice: CardInstance) => CardInstance[];
+  /** What a Corp root card chose via chosenCardId (e.g. Trieste Model Bioroids -> "HQ ice 1 · Biawak"). */
+  chosenLabel?: (card: CardInstance) => string | undefined;
   /** The ice's subtypes (barrier, code gate, sentry), shown as icons when the viewer can see the ice. */
   iceTypes?: (ice: CardInstance) => IceSubtype[];
   /** True when the Corp board sits on the bottom half: ice grows upward toward the Runner and the root/header sit along the bottom. */
@@ -55,19 +59,21 @@ interface ServerColumnProps {
 
 
 /**
- * A piece of ice lying sideways. Trojans on it are named in a tag, and hovering
- * the ice outlines it with them (hover the trojan in the rig for the reverse).
+ * A piece of ice lying sideways. Trojans hosted on it and cards targeting it (Boomerang, Trieste)
+ * are named in tags, and hovering the ice outlines it with all linked cards (and vice versa).
  */
 const IceSlot: React.FC<{
   ice: CardInstance;
   hosted: CardInstance[];
+  chosen: CardInstance[];
   atRunner: boolean;
   /** Share of the card's width this ice tucks under the one before it (a long ice stack takes less height). */
   overlap?: number;
   children: React.ReactNode;
-}> = ({ ice, hosted, atRunner, overlap = 0, children }) => {
+}> = ({ ice, hosted, chosen, atRunner, overlap = 0, children }) => {
   const lit = useHostLinkLit(ice.instanceId);
-  const link = hosted.length > 0 ? [ice.instanceId, ...hosted.map(h => h.instanceId)] : null;
+  const linkedIds = [...hosted.map(h => h.instanceId), ...chosen.map(c => c.instanceId)];
+  const link = linkedIds.length > 0 ? [ice.instanceId, ...linkedIds] : null;
   return (
     <div
       data-run-ice={atRunner || undefined}
@@ -76,6 +82,21 @@ const IceSlot: React.FC<{
       style={overlap > 0 ? { marginTop: `calc(var(--card-w) * ${-overlap})` } : undefined}
       // Overlapped ice comes forward while hovered or at the run, so its whole face can be read
       className={`relative card-sideways rounded-[2px] hover:z-20 ${atRunner ? 'run-ice z-20' : ''} ${lit ? 'host-link-lit' : ''}`}
+    >
+      {children}
+    </div>
+  );
+};
+
+/** Root card wrapper that lights up alongside its chosen ice when hovered (e.g. Trieste Model Bioroids). */
+const RootCardSlot: React.FC<{ card: CardInstance; children: React.ReactNode }> = ({ card, children }) => {
+  const lit = useHostLinkLit(card.instanceId);
+  const link = card.chosenCardId ? [card.instanceId, card.chosenCardId] : null;
+  return (
+    <div
+      className={`relative rounded-[2px] ${lit ? 'host-link-lit' : ''}`}
+      onMouseEnter={link ? () => lightHostLink(link) : undefined}
+      onMouseLeave={link ? clearHostLink : undefined}
     >
       {children}
     </div>
@@ -91,6 +112,18 @@ const HostedTag: React.FC<{ ice: CardInstance; hosted: CardInstance[] }> = ({ ic
   >
     <Link2 className="w-[1.1em] h-[1.1em] shrink-0" />
     <span className="truncate">{hosted.map(h => cardDef(h).title).join(', ')}</span>
+  </div>
+);
+
+/** Cards targeting this piece of ice via chosenCardId (Boomerang, Trieste Model Bioroids). */
+const ChosenTag: React.FC<{ ice: CardInstance; chosen: CardInstance[] }> = ({ ice, chosen }) => (
+  <div
+    data-tip={`Targeted by: ${chosen.map(c => cardDef(c).title).join(', ')}`}
+    className="pointer-events-auto max-w-full min-w-0 flex items-center gap-[0.2em] rounded bg-amber-950/95 border border-amber-400 px-[0.2em] text-[0.8em] leading-[1.3em] font-bold text-amber-100"
+    data-testid={`chosen-by-${ice.instanceId}`}
+  >
+    <Crosshair className="w-[1.1em] h-[1.1em] shrink-0 text-amber-300" />
+    <span className="truncate">{chosen.map(c => cardDef(c).title).join(', ')}</span>
   </div>
 );
 
@@ -142,6 +175,8 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
   onInspectCard,
   anchor,
   hostedOnIce = () => [],
+  chosenForIce = () => [],
+  chosenLabel,
   iceTypes = () => [],
   mirrored = false,
 }) => {
@@ -153,10 +188,12 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
   const conduitPlugging = useConduitPlugging();
   const markScanServer = useMarkScanServer();
   const markLocked = useMarkIdentified();
+  const markCleared = useMarkCleared();
   const isMarked = (gameState ? markedServerOf(gameState) : null) === server.id;
   const isMarkScanning = animationsOn && markScanServer === server.id;
   const showMarkBrackets = isMarked && (!animationsOn || markScanServer === null);
   const showMarkLockFx = animationsOn && markLocked?.serverId === server.id;
+  const isMarkClearing = animationsOn && !isMarked && markCleared?.serverId === server.id;
   const isRedirectTarget = redirect?.toServer === server.id;
   const isRunEndTarget = !run && runEnded?.serverId === server.id;
   const delayRail = animationsOn && conduitPlugging;
@@ -255,8 +292,20 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
           Empty
         </div>
       ) : (
-        server.root.map((card) => (
-          <div key={card.instanceId} className="relative">
+        server.root.map((card) => {
+          const rootChosen = chosenLabel?.(card);
+          const rootTag = card.chosenCardId ? (
+            <div
+              data-testid={`chosen-target-${card.instanceId}`}
+              data-tip={`Chosen ice: ${rootChosen ?? 'installed ice'}`}
+              className="pointer-events-auto max-w-full min-w-0 flex items-center gap-[0.2em] rounded bg-amber-950/95 border border-amber-400 px-[0.2em] text-[0.8em] leading-[1.3em] font-bold text-amber-100"
+            >
+              <Crosshair className="w-[1.1em] h-[1.1em] shrink-0 text-amber-300" />
+              <span className="truncate">{rootChosen ?? 'Chosen ice'}</span>
+            </div>
+          ) : undefined;
+          return (
+          <RootCardSlot key={card.instanceId} card={card}>
             <CardView
               card={card}
               isFaceDown={!card.isRezzed && !card.faceUp}
@@ -264,6 +313,7 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
               seen={!canCorpPeek && !!card.runnerKnows && !card.isRezzed && !card.faceUp}
               size="fit"
               onInspect={onInspectCard}
+              tag={rootTag}
               actions={<>
               {canRez(card) && onRezCard && (
                 <button
@@ -301,8 +351,9 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
               )}
               </>}
             />
-          </div>
-        ))
+          </RootCardSlot>
+          );
+        })
       )}
     </div>
   );
@@ -311,12 +362,26 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
     <div className="flex flex-col gap-1 items-center" title={`${orderedIce.length} ice`}>
       {orderedIce.map((iceCard, i) => {
         const isAtThisIce = runIceId === iceCard.instanceId;
+        const hosted = hostedOnIce(iceCard);
+        const chosen = chosenForIce(iceCard);
+        const iceTag =
+          hosted.length > 0 && chosen.length > 0 ? (
+            <div className="flex flex-col gap-[0.2em] max-w-full min-w-0">
+              <HostedTag ice={iceCard} hosted={hosted} />
+              <ChosenTag ice={iceCard} chosen={chosen} />
+            </div>
+          ) : hosted.length > 0 ? (
+            <HostedTag ice={iceCard} hosted={hosted} />
+          ) : chosen.length > 0 ? (
+            <ChosenTag ice={iceCard} chosen={chosen} />
+          ) : undefined;
         return (
           <IceSlot
             key={iceCard.instanceId}
             overlap={i > 0 ? iceOverlap(orderedIce.length) : 0}
             ice={iceCard}
-            hosted={hostedOnIce(iceCard)}
+            hosted={hosted}
+            chosen={chosen}
             atRunner={isAtThisIce}
           >
             {isAtThisIce && <RunnerTraceIndicator animated={animationsOn} plugging={delayRail} />}
@@ -334,7 +399,7 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
                 onInspect={onInspectCard}
                 // Unrezzed ice keeps its type secret from the Runner
                 typeIcons={iceCard.isRezzed || iceCard.faceUp || canCorpPeek || iceCard.runnerKnows ? iceTypes(iceCard) : []}
-                tag={hostedOnIce(iceCard).length > 0 ? <HostedTag ice={iceCard} hosted={hostedOnIce(iceCard)} /> : undefined}
+                tag={iceTag}
                 actions={<>
               {canRez(iceCard) && onRezCard && (
                 <button
@@ -404,6 +469,21 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
         <svg
           data-testid="mark-brackets"
           className="fx-mark-brackets pointer-events-none absolute inset-0 w-full h-full z-10"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path d="M 1 11 L 1 1 L 11 1" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 89 1 L 99 1 L 99 11" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 1 89 L 1 99 L 11 99" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 89 99 L 99 99 L 99 89" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+        </svg>
+      )}
+      {isMarkClearing && markCleared && !isRunTarget && !isHighlighted && (
+        <svg
+          key={`mark-clear-${markCleared.id}`}
+          data-testid="mark-brackets-out"
+          className="fx-mark-brackets-out pointer-events-none absolute inset-0 w-full h-full z-10"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           aria-hidden="true"

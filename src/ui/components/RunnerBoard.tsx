@@ -37,14 +37,14 @@ export function RunnerBoard({
   const runnerChassisRef = useRef<HTMLElement>(null);
   const { corp, runner, activePlayer, winner } = gameState;
 
-  // Runner cards installed on Corp ice (trojans), and where each one sits, for the host tags
-  const iceHostLabel = (card: CardInstance): string | undefined => {
-    if (!card.hostedOnId) return undefined;
-    const server = Object.values(corp.servers).find(s => s.ice.some(i => i.instanceId === card.hostedOnId));
-    const index = server ? server.ice.findIndex(i => i.instanceId === card.hostedOnId) : -1;
+  // Resolve a Corp ice (or rig card) label for hosted trojans and chosen-ice hardware like Boomerang
+  const linkedCardLabel = (targetId: string | undefined): string | undefined => {
+    if (!targetId) return undefined;
+    const server = Object.values(corp.servers).find(s => s.ice.some(i => i.instanceId === targetId));
+    const index = server ? server.ice.findIndex(i => i.instanceId === targetId) : -1;
     if (!server || index < 0) {
       // Hosted on one of the Runner's own cards (Gamdragon Pro on an icebreaker)
-      const host = findCardAnywhere(gameState, card.hostedOnId);
+      const host = findCardAnywhere(gameState, targetId);
       return host ? cardDef(host).title : undefined;
     }
     const ice = server.ice[index];
@@ -52,6 +52,8 @@ export function RunnerBoard({
     // Several unrezzed ice in one server look alike, so say which one (ice 1 is innermost)
     return `${server.name} ice ${index + 1} · ${name}`;
   };
+  const iceHostLabel = (card: CardInstance): string | undefined => linkedCardLabel(card.hostedOnId);
+  const iceChosenLabel = (card: CardInstance): string | undefined => linkedCardLabel(card.chosenCardId);
 
   const rigView = useMemo(
     () => (
@@ -59,6 +61,7 @@ export function RunnerBoard({
         rig={runner.rig}
         onInspectCard={onInspectCard}
         hostLabel={iceHostLabel}
+        chosenLabel={iceChosenLabel}
         breaks={breakerTypes}
         canSeeSecrets={canSeeRunnerSecrets(viewer)}
         mirrored={mirrored}

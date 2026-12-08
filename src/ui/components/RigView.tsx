@@ -3,7 +3,7 @@ import { RunnerRig } from '../../core/types/state';
 import { CardInstance } from '../../core/types/card';
 import { CardView } from './CardView';
 import { getCardScript } from '../../core';
-import { Cpu, HardDrive, Link2, Users } from 'lucide-react';
+import { Cpu, Crosshair, HardDrive, Link2, Users } from 'lucide-react';
 import { clearHostLink, lightHostLink, useHostLinkLit } from '../hostLinks';
 import type { IceSubtype } from '../../core/scripts/types';
 import { ScrollEdgeContainer } from './ScrollEdgeCue';
@@ -17,6 +17,8 @@ interface RigViewProps {
   aside?: React.ReactNode;
   /** What a hosted card sits on: Corp ice (Botulus, "R&D ice 1 · Ice Wall") or a rig card (Gamdragon Pro on a breaker). */
   hostLabel?: (card: CardInstance) => string | undefined;
+  /** What a targeting card chose on install (Boomerang, "R&D ice 1 · Biawak"). */
+  chosenLabel?: (card: CardInstance) => string | undefined;
   /** The ice types an icebreaker breaks, shown as icons on it. */
   breaks?: (card: CardInstance) => IceSubtype[];
   /** May the viewer see cards hosted facedown (Read-Write Share)? */
@@ -30,35 +32,63 @@ const RigCard: React.FC<{
   card: CardInstance;
   onInspect?: (card: CardInstance) => void;
   hostLabel?: string;
+  chosenLabel?: string;
   breaks?: IceSubtype[];
   canSeeSecrets?: boolean;
-}> = ({ card, onInspect, hostLabel, breaks = [], canSeeSecrets = true }) => {
+}> = ({ card, onInspect, hostLabel, chosenLabel, breaks = [], canSeeSecrets = true }) => {
   const hosted = card.hostedCards ?? [];
   const faceDown = !!getCardScript(card.cardCode)?.hostedFaceDown;
   const lit = useHostLinkLit(card.instanceId);
-  // Hover a hosted card or its host and both outline: Corp ice, or a rig card hosting another (Gamdragon Pro)
-  const link = card.hostedOnId ? [card.instanceId, card.hostedOnId] : card.hostedCardIds.length > 0 ? [card.instanceId, ...card.hostedCardIds] : null;
+  // Hover a hosted card, its host, or a targeting card (Boomerang) and both outline together
+  const linkedIds = [
+    ...(card.hostedOnId ? [card.hostedOnId] : []),
+    ...(card.chosenCardId ? [card.chosenCardId] : []),
+    ...card.hostedCardIds,
+  ];
+  const link = linkedIds.length > 0 ? [card.instanceId, ...linkedIds] : null;
   const linkProps = link
     ? { onMouseEnter: () => lightHostLink(link), onMouseLeave: clearHostLink }
     : {};
+  const hostBadge = card.hostedOnId ? (
+    <div
+      data-tip={`Hosted on ${hostLabel ?? 'another card'}`}
+      className="pointer-events-auto max-w-full min-w-0 flex items-center gap-[0.2em] rounded bg-pink-950/95 border border-pink-500 px-[0.2em] text-[0.8em] leading-[1.3em] font-bold text-pink-100"
+    >
+      <Link2 className="w-[1.1em] h-[1.1em] shrink-0" />
+      <span className="truncate">{hostLabel ? `On ${hostLabel}` : 'Hosted'}</span>
+    </div>
+  ) : null;
+  const chosenBadge = card.chosenCardId ? (
+    <div
+      data-testid={`chosen-target-${card.instanceId}`}
+      data-tip={`Chosen ice: ${chosenLabel ?? 'installed ice'}`}
+      className="pointer-events-auto max-w-full min-w-0 flex items-center gap-[0.2em] rounded bg-amber-950/95 border border-amber-400 px-[0.2em] text-[0.8em] leading-[1.3em] font-bold text-amber-100"
+    >
+      <Crosshair className="w-[1.1em] h-[1.1em] shrink-0 text-amber-300" />
+      <span className="truncate">{chosenLabel ?? 'Chosen ice'}</span>
+    </div>
+  ) : null;
+  const tag =
+    hostBadge && chosenBadge ? (
+      <div className="flex flex-col gap-[0.2em] max-w-full min-w-0">
+        {hostBadge}
+        {chosenBadge}
+      </div>
+    ) : (
+      hostBadge ?? chosenBadge ?? undefined
+    );
   const face = (
-    <div className={`relative rounded-[2px] ${lit ? 'host-link-lit' : ''}`} {...linkProps} data-testid={card.hostedOnId ? `on-host-${card.instanceId}` : undefined}>
+    <div
+      className={`relative rounded-[2px] ${lit ? 'host-link-lit' : ''}`}
+      {...linkProps}
+      data-testid={card.hostedOnId ? `on-host-${card.instanceId}` : undefined}
+    >
       <CardView
         card={card}
         size="fit"
         onInspect={onInspect}
         typeIcons={breaks}
-        tag={
-          card.hostedOnId ? (
-            <div
-              data-tip={`Hosted on ${hostLabel ?? 'another card'}`}
-              className="pointer-events-auto max-w-full min-w-0 flex items-center gap-[0.2em] rounded bg-pink-950/95 border border-pink-500 px-[0.2em] text-[0.8em] leading-[1.3em] font-bold text-pink-100"
-            >
-              <Link2 className="w-[1.1em] h-[1.1em] shrink-0" />
-              <span className="truncate">{hostLabel ? `On ${hostLabel}` : 'Hosted'}</span>
-            </div>
-          ) : undefined
-        }
+        tag={tag}
       />
     </div>
   );
@@ -105,19 +135,20 @@ const Row: React.FC<{
   cards: CardInstance[];
   onInspect?: (card: CardInstance) => void;
   hostLabel?: (card: CardInstance) => string | undefined;
+  chosenLabel?: (card: CardInstance) => string | undefined;
   breaks?: (card: CardInstance) => IceSubtype[];
   className?: string;
   style?: React.CSSProperties;
   /** Compact inline chip for an empty bucket: 'always' when a sibling on the same row has cards, 'wide' when only a bucket on the 1400px+ single row has cards. */
   compactEmpty?: false | 'always' | 'wide';
   canSeeSecrets?: boolean;
-}> = ({ icon, label, color, cards, onInspect, hostLabel, breaks, className = '', style, compactEmpty = false, canSeeSecrets }) => {
+}> = ({ icon, label, color, cards, onInspect, hostLabel, chosenLabel, breaks, className = '', style, compactEmpty = false, canSeeSecrets }) => {
   const empty = cards.length === 0;
   const itemSignatures = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of cards) {
       const tok = Object.entries(c.tokens ?? {}).map(([k, v]) => `${k}:${v}`).join(',');
-      map.set(c.instanceId, `${c.cardCode}:${c.hostedCards?.length ?? 0}:${tok}`);
+      map.set(c.instanceId, `${c.cardCode}:${c.hostedCards?.length ?? 0}:${c.chosenCardId ?? ''}:${tok}`);
     }
     return map;
   }, [cards]);
@@ -167,7 +198,7 @@ const Row: React.FC<{
         >
           {cards.map(card => (
             <div key={card.instanceId} data-scroll-item-id={card.instanceId} className="shrink-0">
-              <RigCard card={card} onInspect={onInspect} hostLabel={hostLabel?.(card)} breaks={breaks?.(card)} canSeeSecrets={canSeeSecrets} />
+              <RigCard card={card} onInspect={onInspect} hostLabel={hostLabel?.(card)} chosenLabel={chosenLabel?.(card)} breaks={breaks?.(card)} canSeeSecrets={canSeeSecrets} />
             </div>
           ))}
         </ScrollEdgeContainer>
@@ -176,7 +207,7 @@ const Row: React.FC<{
   );
 };
 
-export const RigView: React.FC<RigViewProps> = ({ rig, onInspectCard, aside, hostLabel, breaks, canSeeSecrets, mirrored = false }) => {
+export const RigView: React.FC<RigViewProps> = ({ rig, onInspectCard, aside, hostLabel, chosenLabel, breaks, canSeeSecrets, mirrored = false }) => {
   const progCount = rig.programs.length;
   const hwCount = rig.hardware.length;
   const resCount = rig.resources.length;
@@ -233,6 +264,7 @@ export const RigView: React.FC<RigViewProps> = ({ rig, onInspectCard, aside, hos
       cards={rig.programs}
       onInspect={onInspectCard}
       hostLabel={hostLabel}
+      chosenLabel={chosenLabel}
       breaks={breaks}
       canSeeSecrets={canSeeSecrets}
       compactEmpty={progCount === 0 && anyPopulated ? 'wide' : false}
@@ -249,6 +281,7 @@ export const RigView: React.FC<RigViewProps> = ({ rig, onInspectCard, aside, hos
         cards={rig.hardware}
         onInspect={onInspectCard}
         hostLabel={hostLabel}
+        chosenLabel={chosenLabel}
         canSeeSecrets={canSeeSecrets}
         compactEmpty={resCount > 0 ? 'always' : progCount > 0 ? 'wide' : false}
         className={hwClass}
@@ -261,6 +294,7 @@ export const RigView: React.FC<RigViewProps> = ({ rig, onInspectCard, aside, hos
         cards={rig.resources}
         onInspect={onInspectCard}
         hostLabel={hostLabel}
+        chosenLabel={chosenLabel}
         canSeeSecrets={canSeeSecrets}
         compactEmpty={hwCount > 0 ? 'always' : progCount > 0 ? 'wide' : false}
         className={resClass}

@@ -242,7 +242,7 @@ export interface HostTetherEvent {
   id: number;
   cardId: string;
   hostId: string;
-  kind: 'attach' | 'detach';
+  kind: 'attach' | 'detach' | 'target';
 }
 
 export interface SubroutineDeltaEvent {
@@ -314,6 +314,8 @@ interface DetectedTableFx {
   runInitiated: Omit<RunInitiatedEvent, 'id'> | null;
   runEnded: Omit<RunEndedEvent, 'id'> | null;
   markIdentified: Omit<MarkIdentifiedEvent, 'id'> | null;
+  markCleared: Omit<MarkIdentifiedEvent, 'id'> | null;
+  chosenTargets: { cardId: string; targetId: string }[];
   boostedBreakerIds: string[];
   brokenSubs: Omit<BrokenSubsEvent, 'seq'> | null;
   cardFlights: Omit<CardFlightEvent, 'id'>[];
@@ -341,6 +343,7 @@ const RUN_REDIRECT_MS = 1800;
 const RUN_ENDED_MS = 460;
 const MARK_ROULETTE_STEP_MS = 65;
 const MARK_LOCK_MS = 1650;
+const MARK_CLEAR_MS = 320;
 const CONDUIT_PLUG_DELAY_MS = 220;
 const BREAKER_BOOST_MS = 520;
 const ICE_BROKEN_MS = 480;
@@ -1640,6 +1643,23 @@ export function detectTableFx(
   const prevMark = markedServerOf(prev);
   const nextMark = markedServerOf(next);
   const markIdentified = nextMark && nextMark !== prevMark ? { serverId: nextMark } : null;
+  const markCleared = prevMark && !nextMark ? { serverId: prevMark } : null;
+
+  // Newly assigned chosenCardId targets (e.g. Boomerang or Trieste Model Bioroids choosing a piece of ice)
+  const chosenTargets: { cardId: string; targetId: string }[] = [];
+  if (!isSetup) {
+    const prevChosen = new Map<string, string>();
+    for (const c of prevRunnerCards.values()) if (c.card.chosenCardId) prevChosen.set(c.card.instanceId, c.card.chosenCardId);
+    for (const c of prevCorpCards.values()) if (c.card.chosenCardId) prevChosen.set(c.card.instanceId, c.card.chosenCardId);
+    for (const c of nextRunnerCards.values()) {
+      const targetId = c.card.chosenCardId;
+      if (targetId && prevChosen.get(c.card.instanceId) !== targetId) chosenTargets.push({ cardId: c.card.instanceId, targetId });
+    }
+    for (const c of nextCorpCards.values()) {
+      const targetId = c.card.chosenCardId;
+      if (targetId && prevChosen.get(c.card.instanceId) !== targetId) chosenTargets.push({ cardId: c.card.instanceId, targetId });
+    }
+  }
 
   return {
     hooks,
@@ -1650,6 +1670,8 @@ export function detectTableFx(
     runInitiated,
     runEnded,
     markIdentified,
+    markCleared,
+    chosenTargets,
     boostedBreakerIds,
     brokenSubs,
     cardFlights,
@@ -1874,6 +1896,7 @@ const limitBeams = fxList<LimitBeamEvent>(3);
 const muPulse = fxSlot(0);
 const markScan = fxSlot<string | null>(null);
 const markLocked = fxSlot<MarkIdentifiedEvent | null>(null);
+const markCleared = fxSlot<MarkIdentifiedEvent | null>(null);
 
 function triggerDeckShuffle(side: SideCode) {
   deckShuffles.show(side, { id: nextId++, side }, DECK_SHUFFLE_MS);
@@ -2148,11 +2171,14 @@ export function emitTableFx(
     }
   }
 
-  if (fx.hooks.hosting.length > 0) {
+  if (fx.hooks.hosting.length > 0 || fx.chosenTargets.length > 0) {
     const added: HostTetherEvent[] = [];
     for (const h of fx.hooks.hosting.slice(0, 4)) {
       if (h.to) added.push({ id: nextId++, cardId: h.cardId, hostId: h.to, kind: 'attach' });
       else if (h.from) added.push({ id: nextId++, cardId: h.cardId, hostId: h.from, kind: 'detach' });
+    }
+    for (const t of fx.chosenTargets.slice(0, 4)) {
+      added.push({ id: nextId++, cardId: t.cardId, hostId: t.targetId, kind: 'target' });
     }
     if (added.length > 0) hostTethers.add(added, () => HOST_TETHER_MS);
   }
@@ -2179,6 +2205,7 @@ export function emitTableFx(
     const { serverId } = fx.markIdentified;
     for (let i = 0; i < 6; i++) cancelLater(`mark:step-${i}`);
     cancelLater('mark:lock');
+    markCleared.clear();
     const commitLock = () => {
       markScan.clear();
       markLocked.show({ id: nextId++, serverId }, MARK_LOCK_MS);
@@ -2202,11 +2229,16 @@ export function emitTableFx(
     } else {
       commitLock();
     }
-  } else if (markedServerOf(prev) !== null && markedServerOf(next) === null) {
+  } else if (fx.markCleared) {
     for (let i = 0; i < 6; i++) cancelLater(`mark:step-${i}`);
     cancelLater('mark:lock');
     markScan.clear();
     markLocked.clear();
+    if (canAnimate) {
+      markCleared.show({ id: nextId++, serverId: fx.markCleared.serverId }, MARK_CLEAR_MS);
+    } else {
+      markCleared.clear();
+    }
   }
 
   return fx;
@@ -2253,6 +2285,7 @@ export function clearTableFx(): void {
     muPulse,
     markScan,
     markLocked,
+    markCleared,
   ]) {
     store.clear();
   }
@@ -2303,3 +2336,4 @@ export const useLimitBeams = (): readonly LimitBeamEvent[] => useFx(limitBeams);
 export const useMuPulse = (): number => useFx(muPulse);
 export const useMarkScanServer = (): string | null => useFx(markScan);
 export const useMarkIdentified = (): MarkIdentifiedEvent | null => useFx(markLocked);
+export const useMarkCleared = (): MarkIdentifiedEvent | null => useFx(markCleared);

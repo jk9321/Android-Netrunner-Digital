@@ -18,6 +18,7 @@ import {
   useHostTethers,
   useIdentityPulse,
   useLimitBeams,
+  useMarkCleared,
   useMarkIdentified,
   useMarkScanServer,
   useMuPulse,
@@ -29,6 +30,7 @@ import { CardView } from '../src/ui/components/CardView';
 import { EncounterPanel } from '../src/ui/components/EncounterPanel';
 import { DockedHandBar } from '../src/ui/components/HandRow';
 import { Pile } from '../src/ui/components/Pile';
+import { RunnerBoard } from '../src/ui/components/RunnerBoard';
 import { ServerColumn } from '../src/ui/components/ServerColumn';
 import { SideStrip } from '../src/ui/components/SideStrip';
 import { IdentityPulseRing } from '../src/ui/components/TableFxOverlay';
@@ -253,7 +255,7 @@ describe('Wired TableHooks animations', () => {
   it('keeps in-board FX, card flips, piles, and hand dock layout-stable during animations (issue #88)', () => {
     const css = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
     // Extract keyframes that run inside overflow-auto AutoFit containers and ensure none scale > 1
-    for (const name of ['fx-id-pulse', 'fx-card-pulse', 'fx-counter-delta', 'fx-mark-brackets']) {
+    for (const name of ['fx-id-pulse', 'fx-card-pulse', 'fx-counter-delta', 'fx-mark-brackets', 'fx-mark-brackets-out']) {
       const m = css.match(new RegExp(`@keyframes ${name}\\s*\\{([\\s\\S]*?)\\n\\}`));
       expect(m, `missing @keyframes ${name}`).not.toBeNull();
       const scales = [...m![1].matchAll(/scale\(([^)]+)\)/g)].flatMap(match =>
@@ -305,7 +307,7 @@ describe('Wired TableHooks animations', () => {
     expect(fatesHtml).toContain('[contain:layout_style]');
   });
 
-  it('9. Runner mark identification plays 3-central roulette scan, locks brackets + fading Marked toast, and clears on turn end', () => {
+  it('9. Runner mark identification plays 3-central roulette scan, locks brackets + fading Marked toast, and plays drop-off animation at turn end', () => {
     vi.useFakeTimers();
     vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
     try {
@@ -348,14 +350,63 @@ describe('Wired TableHooks animations', () => {
       expect(hqHtml).not.toContain('data-marked-server="true"');
       expect(hqHtml).not.toContain('data-testid="mark-brackets"');
 
-      // When the turn ends and turnFlags clear, mark lock FX clears immediately
+      // When the turn ends and turnFlags clear, mark plays the drop-off bracket animation then clears
       const prevEnd = structuredClone(s);
       delete s.turnFlags['mark:archives'];
-      emitTableFx(prevEnd, s, null);
+      const clearFx = emitTableFx(prevEnd, s, null);
+      expect(clearFx.markCleared).toEqual({ serverId: 'archives' });
       expect(readHook(() => useMarkIdentified())).toBeNull();
+      expect(readHook(() => useMarkCleared())).toMatchObject({ serverId: 'archives' });
       expect(markedServerOf(s)).toBeNull();
+
+      const clearingHtml = renderToStaticMarkup(
+        <GameStateContext.Provider value={s}>
+          <ServerColumn server={s.corp.servers.archives} activePlayer="corp" perspective="runner" />
+        </GameStateContext.Provider>,
+      );
+      expect(clearingHtml).toContain('data-testid="mark-brackets-out"');
+      expect(clearingHtml).toContain('fx-mark-brackets-out');
+
+      vi.advanceTimersByTime(340);
+      expect(readHook(() => useMarkCleared())).toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('10. Boomerang chosenCardId renders target badges on both cards and emits an amber target tether', () => {
+    const s = newGame();
+    s.turnNumber = 2;
+    const iceId = installIceForTest(s, PALISADE, 'hq', true);
+    const boomerang = createCardInstance(s, '26075');
+    s.runner.rig.hardware.push(boomerang);
+
+    const prev = structuredClone(s);
+    boomerang.chosenCardId = iceId;
+    emitTableFx(prev, s, null);
+
+    expect(readHook(() => useHostTethers())).toEqual([
+      expect.objectContaining({ cardId: boomerang.instanceId, hostId: iceId, kind: 'target' }),
+    ]);
+
+    const runnerHtml = renderAs(s, 'runner', () => (
+      <RunnerBoard gameState={s} viewer="runner" onInspectCard={() => {}} onOpenZone={() => {}} isShiftActive={false} />
+    ));
+    expect(runnerHtml).toContain(`data-testid="chosen-target-${boomerang.instanceId}"`);
+    expect(runnerHtml).toContain('HQ ice 1 · Palisade');
+
+    const ice = s.corp.servers.hq.ice[0];
+    const corpHtml = renderToStaticMarkup(
+      <GameStateContext.Provider value={s}>
+        <ServerColumn
+          server={s.corp.servers.hq}
+          activePlayer="runner"
+          perspective="runner"
+          chosenForIce={c => (c.instanceId === ice.instanceId ? [boomerang] : [])}
+        />
+      </GameStateContext.Provider>,
+    );
+    expect(corpHtml).toContain(`data-testid="chosen-by-${iceId}"`);
+    expect(corpHtml).toContain('Boomerang');
   });
 });

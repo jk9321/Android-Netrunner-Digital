@@ -99,8 +99,9 @@ const MobileIceStrip: React.FC<{
   isActiveEncounter: boolean;
   isActionable: boolean;
   hostedCount: number;
+  chosenCount: number;
   onTap: () => void;
-}> = ({ ice, state, viewer, isActiveEncounter, isActionable, hostedCount, onTap }) => {
+}> = ({ ice, state, viewer, isActiveEncounter, isActionable, hostedCount, chosenCount, onTap }) => {
   const boardTarget = useBoardCardTarget(ice.instanceId);
   const highlight = usePromptHighlight(ice.instanceId);
   const corpVisible = canSeeCorpSecrets(viewer);
@@ -174,6 +175,15 @@ const MobileIceStrip: React.FC<{
         {hostedCount > 0 && (
           <span className="px-1 rounded bg-pink-950/90 border border-pink-600/70 text-pink-200">
             +{hostedCount}
+          </span>
+        )}
+        {chosenCount > 0 && (
+          <span
+            data-testid={`mobile-chosen-by-${ice.instanceId}`}
+            className="px-1 rounded bg-amber-950/90 border border-amber-500/80 text-amber-200"
+            title="Targeted by a card (e.g. Boomerang)"
+          >
+            ⌖{chosenCount > 1 ? chosenCount : ''}
           </span>
         )}
         {liveStr !== null && (
@@ -284,9 +294,10 @@ const MobileServerColumn: React.FC<{
   actionableCardIds: ReadonlySet<string>;
   mirrored: boolean;
   hostedByIceId: Map<string, number>;
+  chosenByIceId: Map<string, number>;
   onTapCard: (card: CardInstance) => void;
   onTapServer: (serverId: string) => void;
-}> = ({ server, state, viewer, canRun, actionableCardIds, mirrored, hostedByIceId, onTapCard, onTapServer }) => {
+}> = ({ server, state, viewer, canRun, actionableCardIds, mirrored, hostedByIceId, chosenByIceId, onTapCard, onTapServer }) => {
   const serverTarget = useBoardServerTarget(server.id);
   const serverHovered = usePromptServerHighlight(server.id);
   const { corp, activeRun } = state;
@@ -382,6 +393,7 @@ const MobileServerColumn: React.FC<{
       isActiveEncounter={runIceId === ice.instanceId}
       isActionable={actionableCardIds.has(ice.instanceId)}
       hostedCount={hostedByIceId.get(ice.instanceId) ?? 0}
+      chosenCount={chosenByIceId.get(ice.instanceId) ?? 0}
       onTap={() => onTapCard(ice)}
     />
   ));
@@ -491,10 +503,17 @@ export const MobileCorpBoard: React.FC<MobileCorpBoardProps> = ({
     return map;
   }, [servers]);
 
-  // Count Runner trojans/hosted cards sitting on each piece of Corp ice
+  // Count Runner trojans/hosted cards and targeting cards (Boomerang, Trieste) per piece of Corp ice
   const hostedByIceId = new Map<string, number>();
+  const chosenByIceId = new Map<string, number>();
   for (const c of [...runner.rig.programs, ...runner.rig.hardware, ...runner.rig.resources]) {
     if (c.hostedOnId) hostedByIceId.set(c.hostedOnId, (hostedByIceId.get(c.hostedOnId) ?? 0) + 1);
+    if (c.chosenCardId) chosenByIceId.set(c.chosenCardId, (chosenByIceId.get(c.chosenCardId) ?? 0) + 1);
+  }
+  for (const s of Object.values(corp.servers)) {
+    for (const c of s.root) {
+      if (c.chosenCardId) chosenByIceId.set(c.chosenCardId, (chosenByIceId.get(c.chosenCardId) ?? 0) + 1);
+    }
   }
 
   const statusBar = (
@@ -537,6 +556,7 @@ export const MobileCorpBoard: React.FC<MobileCorpBoardProps> = ({
             actionableCardIds={actionableCardIds}
             mirrored={mirrored}
             hostedByIceId={hostedByIceId}
+            chosenByIceId={chosenByIceId}
             onTapCard={onTapCard}
             onTapServer={onTapServer}
           />

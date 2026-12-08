@@ -615,8 +615,15 @@
   0% { transform: scale(0.94); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }
 }
+@keyframes fx-mark-brackets-out {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.92); opacity: 0; }
+}
 .fx-mark-brackets {
   animation: fx-mark-brackets 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-mark-brackets-out {
+  animation: fx-mark-brackets-out 300ms cubic-bezier(0.32, 0, 0.28, 1) forwards;
 }
 .fx-mark-pulse {
   border: 2px solid rgba(251, 146, 60, 0.95);
@@ -1096,6 +1103,7 @@
   .fx-breach-wave,
   .fx-boost-pulse,
   .fx-mark-brackets,
+  .fx-mark-brackets-out,
   .fx-mark-pulse,
   .fx-ice-crack,
   .fx-sub-slash,
@@ -1183,6 +1191,7 @@
 :root[data-animations='off'] .fx-breach-wave,
 :root[data-animations='off'] .fx-boost-pulse,
 :root[data-animations='off'] .fx-mark-brackets,
+:root[data-animations='off'] .fx-mark-brackets-out,
 :root[data-animations='off'] .fx-mark-pulse,
 :root[data-animations='off'] .fx-ice-crack,
 :root[data-animations='off'] .fx-sub-slash,
