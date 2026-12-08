@@ -10,6 +10,7 @@ import {
   clearTableFx,
   detectTableFx,
   emitTableFx,
+  markedServerOf,
   useCardDerezzed,
   useCardMoves,
   useCardReveals,
@@ -17,6 +18,8 @@ import {
   useHostTethers,
   useIdentityPulse,
   useLimitBeams,
+  useMarkIdentified,
+  useMarkScanServer,
   useMuPulse,
   useStatCallout,
   useSubroutineDelta,
@@ -26,6 +29,7 @@ import { CardView } from '../src/ui/components/CardView';
 import { EncounterPanel } from '../src/ui/components/EncounterPanel';
 import { DockedHandBar } from '../src/ui/components/HandRow';
 import { Pile } from '../src/ui/components/Pile';
+import { ServerColumn } from '../src/ui/components/ServerColumn';
 import { SideStrip } from '../src/ui/components/SideStrip';
 import { IdentityPulseRing } from '../src/ui/components/TableFxOverlay';
 import { GameStateContext } from '../src/ui/liveValues';
@@ -249,7 +253,7 @@ describe('Wired TableHooks animations', () => {
   it('keeps in-board FX, card flips, piles, and hand dock layout-stable during animations (issue #88)', () => {
     const css = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
     // Extract keyframes that run inside overflow-auto AutoFit containers and ensure none scale > 1
-    for (const name of ['fx-id-pulse', 'fx-card-pulse', 'fx-counter-delta']) {
+    for (const name of ['fx-id-pulse', 'fx-card-pulse', 'fx-counter-delta', 'fx-mark-brackets']) {
       const m = css.match(new RegExp(`@keyframes ${name}\\s*\\{([\\s\\S]*?)\\n\\}`));
       expect(m, `missing @keyframes ${name}`).not.toBeNull();
       const scales = [...m![1].matchAll(/scale\(([^)]+)\)/g)].flatMap(match =>
@@ -261,6 +265,7 @@ describe('Wired TableHooks animations', () => {
     }
     expect(css).toMatch(/\.fx-boost-pulse\s*\{[^}]*animation:\s*fx-card-pulse/);
     expect(css).toMatch(/\.fx-breach-wave::after\s*\{[^}]*animation:\s*fx-card-pulse/);
+    expect(css).toMatch(/\.fx-mark-pulse\s*\{[^}]*animation:\s*fx-card-pulse/);
 
     // CardView uses 2D horizontal flip (no transformPerspective) and clips face-down counter pops
     const s = newGame();
@@ -298,5 +303,59 @@ describe('Wired TableHooks animations', () => {
     const fatesHtml = renderToStaticMarkup(<CardFates fates={[]} />);
     expect(fatesHtml).toContain('overflow-hidden');
     expect(fatesHtml).toContain('[contain:layout_style]');
+  });
+
+  it('9. Runner mark identification plays 3-central roulette scan, locks brackets + fading Marked toast, and clears on turn end', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+    try {
+      const s = newGame();
+      s.turnNumber = 2;
+      s.activePlayer = 'runner';
+      expect(markedServerOf(s)).toBeNull();
+
+      const prev = structuredClone(s);
+      s.turnFlags['mark:archives'] = 1;
+      expect(markedServerOf(s)).toBe('archives');
+
+      const fx = emitTableFx(prev, s, null);
+      expect(fx.markIdentified).toEqual({ serverId: 'archives' });
+      // During the 3-central scan, a central server is highlighted before locking onto Archives
+      expect(readHook(() => useMarkScanServer())).toBe('hq');
+      expect(readHook(() => useMarkIdentified())).toBeNull();
+
+      // After roulette completes (~325ms), lock-in pulse + fading Marked toast engage on Archives
+      vi.advanceTimersByTime(360);
+      expect(readHook(() => useMarkScanServer())).toBeNull();
+      expect(readHook(() => useMarkIdentified())).toMatchObject({ serverId: 'archives' });
+
+      const archivesHtml = renderToStaticMarkup(
+        <GameStateContext.Provider value={s}>
+          <ServerColumn server={s.corp.servers.archives} activePlayer="runner" perspective="runner" />
+        </GameStateContext.Provider>,
+      );
+      expect(archivesHtml).toContain('data-marked-server="true"');
+      expect(archivesHtml).toContain('data-testid="mark-brackets"');
+      expect(archivesHtml).toContain('data-testid="mark-lock-pulse"');
+      expect(archivesHtml).toContain('data-testid="mark-hud-tag"');
+      expect(archivesHtml).toContain('Marked');
+
+      const hqHtml = renderToStaticMarkup(
+        <GameStateContext.Provider value={s}>
+          <ServerColumn server={s.corp.servers.hq} activePlayer="runner" perspective="runner" />
+        </GameStateContext.Provider>,
+      );
+      expect(hqHtml).not.toContain('data-marked-server="true"');
+      expect(hqHtml).not.toContain('data-testid="mark-brackets"');
+
+      // When the turn ends and turnFlags clear, mark lock FX clears immediately
+      const prevEnd = structuredClone(s);
+      delete s.turnFlags['mark:archives'];
+      emitTableFx(prevEnd, s, null);
+      expect(readHook(() => useMarkIdentified())).toBeNull();
+      expect(markedServerOf(s)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

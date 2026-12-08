@@ -14,7 +14,7 @@ import { useLiveGameState } from '../liveValues';
 import { AgendaDiamondIcon, Credits } from './CreditIcon';
 import { serverRunPreview } from '../encounterPlan';
 import { useAnimationsEnabled } from '../animations';
-import { useConduitPlugging, useRunEnded, useRunRedirect } from '../tableFx';
+import { markedServerOf, useConduitPlugging, useMarkIdentified, useMarkScanServer, useRunEnded, useRunRedirect } from '../tableFx';
 
 /** Card-flip icon representing rezzing (flipping a Corp card faceup). */
 export function RezIcon({ className = 'w-[1.1em] h-[1.1em] shrink-0' }: { className?: string }) {
@@ -151,6 +151,12 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
   const redirect = useRunRedirect();
   const runEnded = useRunEnded();
   const conduitPlugging = useConduitPlugging();
+  const markScanServer = useMarkScanServer();
+  const markLocked = useMarkIdentified();
+  const isMarked = (gameState ? markedServerOf(gameState) : null) === server.id;
+  const isMarkScanning = animationsOn && markScanServer === server.id;
+  const showMarkBrackets = isMarked && (!animationsOn || markScanServer === null);
+  const showMarkLockFx = animationsOn && markLocked?.serverId === server.id;
   const isRedirectTarget = redirect?.toServer === server.id;
   const isRunEndTarget = !run && runEnded?.serverId === server.id;
   const delayRail = animationsOn && conduitPlugging;
@@ -190,7 +196,10 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
 
   const headerEl = (
     <div className="flex items-center justify-between gap-1 w-full min-w-0 text-[12px] font-corp">
-      <span className="font-semibold text-slate-200 flex items-center gap-1 min-w-0" title={server.name}>
+      <span
+        className="font-semibold text-slate-200 flex items-center gap-1 min-w-0"
+        title={isMarked ? `${server.name} — Runner's mark this turn` : server.name}
+      >
         <Database className="w-3 h-3 text-sky-400/90 shrink-0" />
         <span className="truncate">{displayName}</span>
       </span>
@@ -373,6 +382,7 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
       data-server-id={server.id}
       data-scroll-item-id={server.id}
       data-run-target={isRunTarget || undefined}
+      data-marked-server={isMarked ? 'true' : undefined}
       data-server-highlighted={isHighlighted || undefined}
       data-server-target={serverTarget ? 'true' : undefined}
       title={serverTarget?.title}
@@ -384,9 +394,34 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
             ? 'prompt-server-eligible cursor-pointer corp-server-card'
             : isRunTarget
               ? 'border-cyber-neonPink ring-2 ring-cyber-neonPink/60 bg-pink-950/30 run-target shadow-lg'
-              : 'corp-server-card'
-      }`}
+              : showMarkBrackets
+                ? 'corp-server-card border-orange-400/75 shadow-[inset_0_0_0_1px_rgba(251,146,60,0.2),0_0_14px_rgba(249,115,22,0.2)]'
+                : 'corp-server-card'
+      } ${isMarkScanning ? 'fx-mark-roulette' : ''}`}
     >
+      {/* Amber corner targeting brackets for the Runner's mark (rules 10.11) — zero header crowding & AutoFit-safe */}
+      {showMarkBrackets && !isRunTarget && !isHighlighted && (
+        <svg
+          data-testid="mark-brackets"
+          className="fx-mark-brackets pointer-events-none absolute inset-0 w-full h-full z-10"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path d="M 1 11 L 1 1 L 11 1" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 89 1 L 99 1 L 99 11" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 1 89 L 1 99 L 11 99" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 89 99 L 99 99 L 99 89" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+        </svg>
+      )}
+      {showMarkLockFx && markLocked && (
+        <div
+          key={`mark-pulse-${markLocked.id}`}
+          data-testid="mark-lock-pulse"
+          aria-hidden="true"
+          className="fx-mark-pulse pointer-events-none absolute inset-0 rounded-[9px] z-20"
+        />
+      )}
       {/* Subtle non-overlapping left-edge trace rail during active run */}
       {isRunTarget && (
         <div
@@ -416,6 +451,16 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
           className="fx-hud-tag pointer-events-none select-none absolute -top-1.5 left-1/2 -translate-x-1/2 z-40 inline-flex items-center rounded-[2px] bg-[#080d14]/95 border border-slate-700/80 border-l-2 border-l-pink-400 px-1.5 py-[3px] text-[10px] leading-none font-mono font-bold uppercase tracking-wider text-pink-200 whitespace-nowrap shadow-lg"
         >
           Redirected → {redirect.toLabel}
+        </div>
+      )}
+      {showMarkLockFx && markLocked && !isRedirectTarget && (
+        <div
+          key={`mark-tag-${markLocked.id}`}
+          data-testid="mark-hud-tag"
+          aria-hidden="true"
+          className="fx-hud-tag pointer-events-none select-none absolute -top-1.5 left-1/2 -translate-x-1/2 z-40 inline-flex items-center rounded-[2px] bg-[#140b06]/95 border border-orange-400/85 border-l-2 border-l-orange-400 px-1.5 py-[3px] text-[10px] leading-none font-mono font-bold uppercase tracking-wider text-orange-200 whitespace-nowrap shadow-lg"
+        >
+          Marked
         </div>
       )}
       {mirrored ? (

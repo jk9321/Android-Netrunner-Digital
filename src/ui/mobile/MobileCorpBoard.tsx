@@ -25,6 +25,7 @@ import { MobileSideStatus } from './MobileHud';
 import { useLiveGameState } from '../liveValues';
 import { advancementRequirement } from '../../core';
 import { ScrollEdgeContainer } from '../components/ScrollEdgeCue';
+import { markedServerOf } from '../tableFx';
 
 const CENTRAL_ORDER = ['hq', 'rd', 'archives'];
 
@@ -392,18 +393,37 @@ const MobileServerColumn: React.FC<{
     return map;
   }, [server.ice, server.root]);
 
+  const isMarked = markedServerOf(state) === server.id;
+
   return (
     <div
       data-testid={`server-${server.id}`}
       data-scroll-item-id={server.id}
-      className={`h-full min-h-0 overflow-hidden flex-1 min-w-[82px] flex flex-col gap-1 p-1 rounded-[3px] border bg-[#080f18]/90 ${
+      data-marked-server={isMarked ? 'true' : undefined}
+      className={`relative h-full min-h-0 overflow-hidden flex-1 min-w-[82px] flex flex-col gap-1 p-1 rounded-[3px] border bg-[#080f18]/90 ${
         serverTarget || serverHovered
           ? 'border-amber-400 ring-1 ring-amber-400/70'
           : isRunTarget
             ? 'border-pink-500/90 shadow-[0_0_12px_rgba(236,72,153,0.22)]'
-            : 'border-cyan-950/90'
+            : isMarked
+              ? 'border-orange-400/80 shadow-[inset_0_0_0_1px_rgba(251,146,60,0.22)]'
+              : 'border-cyan-950/90'
       }`}
     >
+      {isMarked && !isRunTarget && !serverTarget && !serverHovered && (
+        <svg
+          data-testid="mark-brackets"
+          className="fx-mark-brackets pointer-events-none absolute inset-0 w-full h-full z-20"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path d="M 1 10 L 1 1 L 12 1" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 88 1 L 99 1 L 99 10" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 1 90 L 1 99 L 12 99" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 88 99 L 99 99 L 99 90" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+        </svg>
+      )}
       {!mirrored && serverHeader}
       {/* Note: never put justify-end on an overflow-y-auto flex column — it overflows above scrollTop=0 unreachably.
           Putting mt-auto on the inner stack anchors to bottom when it fits and scrolls cleanly from 0 when taller.

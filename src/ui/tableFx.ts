@@ -289,6 +289,22 @@ export interface TableHooks {
   runCredits: { pool: 'bonus' | 'badpub'; delta: number }[];
 }
 
+export interface MarkIdentifiedEvent {
+  id: number;
+  serverId: string;
+}
+
+const MARK_PREFIX = 'mark:';
+const CENTRAL_SERVERS = ['hq', 'rd', 'archives'] as const;
+
+/** The central server currently designated as the Runner's mark (rules 10.11.1), or null. */
+export function markedServerOf(state: GameState): string | null {
+  for (const key of Object.keys(state.turnFlags)) {
+    if (key.startsWith(MARK_PREFIX)) return key.slice(MARK_PREFIX.length);
+  }
+  return null;
+}
+
 interface DetectedTableFx {
   hooks: TableHooks;
   callouts: Omit<StatCallout, 'id'>[];
@@ -297,6 +313,7 @@ interface DetectedTableFx {
   redirect: Omit<RunRedirectEvent, 'id'> | null;
   runInitiated: Omit<RunInitiatedEvent, 'id'> | null;
   runEnded: Omit<RunEndedEvent, 'id'> | null;
+  markIdentified: Omit<MarkIdentifiedEvent, 'id'> | null;
   boostedBreakerIds: string[];
   brokenSubs: Omit<BrokenSubsEvent, 'seq'> | null;
   cardFlights: Omit<CardFlightEvent, 'id'>[];
@@ -322,6 +339,8 @@ export const LAST_ACTED_MS = 1650;
 const SUBROUTINE_TOAST_MS = 2300;
 const RUN_REDIRECT_MS = 1800;
 const RUN_ENDED_MS = 460;
+const MARK_ROULETTE_STEP_MS = 65;
+const MARK_LOCK_MS = 1650;
 const CONDUIT_PLUG_DELAY_MS = 220;
 const BREAKER_BOOST_MS = 520;
 const ICE_BROKEN_MS = 480;
@@ -1618,6 +1637,10 @@ export function detectTableFx(
     }
   }
 
+  const prevMark = markedServerOf(prev);
+  const nextMark = markedServerOf(next);
+  const markIdentified = nextMark && nextMark !== prevMark ? { serverId: nextMark } : null;
+
   return {
     hooks,
     callouts,
@@ -1626,6 +1649,7 @@ export function detectTableFx(
     redirect,
     runInitiated,
     runEnded,
+    markIdentified,
     boostedBreakerIds,
     brokenSubs,
     cardFlights,
@@ -1848,6 +1872,8 @@ const hostTethers = fxList<HostTetherEvent>(4);
 const subroutineDeltas = fxKeyed<string, SubroutineDeltaEvent>();
 const limitBeams = fxList<LimitBeamEvent>(3);
 const muPulse = fxSlot(0);
+const markScan = fxSlot<string | null>(null);
+const markLocked = fxSlot<MarkIdentifiedEvent | null>(null);
 
 function triggerDeckShuffle(side: SideCode) {
   deckShuffles.show(side, { id: nextId++, side }, DECK_SHUFFLE_MS);
@@ -2149,6 +2175,40 @@ export function emitTableFx(
     else fireMuPulse();
   }
 
+  if (fx.markIdentified) {
+    const { serverId } = fx.markIdentified;
+    for (let i = 0; i < 6; i++) cancelLater(`mark:step-${i}`);
+    cancelLater('mark:lock');
+    const commitLock = () => {
+      markScan.clear();
+      markLocked.show({ id: nextId++, serverId }, MARK_LOCK_MS);
+    };
+    const idx = CENTRAL_SERVERS.indexOf(serverId as (typeof CENTRAL_SERVERS)[number]);
+    if (canAnimate && idx >= 0) {
+      const seq = [
+        CENTRAL_SERVERS[(idx + 1) % 3],
+        CENTRAL_SERVERS[(idx + 2) % 3],
+        CENTRAL_SERVERS[idx],
+        CENTRAL_SERVERS[(idx + 1) % 3],
+        CENTRAL_SERVERS[(idx + 2) % 3],
+      ];
+      markLocked.clear();
+      markScan.show(seq[0], MARK_ROULETTE_STEP_MS + 40);
+      for (let i = 1; i < seq.length; i++) {
+        const srv = seq[i];
+        later(`mark:step-${i}`, i * MARK_ROULETTE_STEP_MS, () => markScan.show(srv, MARK_ROULETTE_STEP_MS + 40));
+      }
+      later('mark:lock', seq.length * MARK_ROULETTE_STEP_MS, commitLock);
+    } else {
+      commitLock();
+    }
+  } else if (markedServerOf(prev) !== null && markedServerOf(next) === null) {
+    for (let i = 0; i < 6; i++) cancelLater(`mark:step-${i}`);
+    cancelLater('mark:lock');
+    markScan.clear();
+    markLocked.clear();
+  }
+
   return fx;
 }
 
@@ -2191,6 +2251,8 @@ export function clearTableFx(): void {
     subroutineDeltas,
     limitBeams,
     muPulse,
+    markScan,
+    markLocked,
   ]) {
     store.clear();
   }
@@ -2239,3 +2301,5 @@ export const useHostTethers = (): readonly HostTetherEvent[] => useFx(hostTether
 export const useSubroutineDelta = (iceId: string | null): SubroutineDeltaEvent | null => useFxKey(subroutineDeltas, iceId) ?? null;
 export const useLimitBeams = (): readonly LimitBeamEvent[] => useFx(limitBeams);
 export const useMuPulse = (): number => useFx(muPulse);
+export const useMarkScanServer = (): string | null => useFx(markScan);
+export const useMarkIdentified = (): MarkIdentifiedEvent | null => useFx(markLocked);
