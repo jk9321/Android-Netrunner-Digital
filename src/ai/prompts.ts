@@ -581,7 +581,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     }
   }
   // The Corp's turn-start draws (turnStartDraw: Cohort Guidance Program's mode, its 'trash' followed past the HQ pick to the
-  // 2 credits and the draw by CardAI.chainUse) are the chain's, with no answer that leaves R&D below the floor of the turn's
+  // 2 credits and the draw by CardAI.chainUse; AU Co.'s look, an identity's, followed to its trash pick) are the chain's, with no answer that leaves R&D below the floor of the turn's
   // mandatory draw, which comes after the turn-begins triggers (a certain loss, not a forecast: valueModel.ts corpDecksOut;
   // rules 5.6.1d-e, 1.7.2c)
   const draws = side === 'corp' && prompt.kind === 'effect_choice' ? turnStartDraw(prompt) : undefined;
@@ -674,13 +674,6 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     };
     const best = [...prompt.options].sort((a, b) => worth(b.id) - worth(a.id))[0];
     return { ...base, choice: { kind: 'effect_choice', optionId: best.id } };
-  }
-
-  // AU Co.: the power counters do nothing else, so 2 cards now beat 2 cards later. (Scored as an outcome
-  // the cards drawn count for nothing: cards from R&D stay hidden.) Never when the 3 cards leave R&D below the floor of
-  // the turn's mandatory draw, which comes after the turn-begins triggers (valueModel.ts corpDecksOut; rules 5.6.1d-e, 1.7.2c)
-  if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '35046' && prompt.source.step === 'use') {
-    return { ...base, choice: { kind: 'effect_choice', optionId: corpDecksOut(state, state.corp.rd.length - 3) ? 'no' : 'use' } };
   }
 
   // Sabotage (rules 10.12): the Corp's own pick of HQ cards, the rest off the top of R&D
@@ -919,9 +912,10 @@ export function untaianPick(state: GameState, candidateIds: string[]): string[] 
 const followsUse = (code: string): boolean => dividendsOf(code) > 0 || !!CARDS[code]?.chainUse;
 
 /** The Corp's optional turn-start draws the chain answers: the option that draws and how many cards it takes from R&D
- *  (Cohort Guidance Program's 'trash' draws 1). */
+ *  (Cohort Guidance Program's 'trash' draws 1; AU Co.'s 'use' takes the top 3). */
 function turnStartDraw(prompt: Extract<Prompt, { kind: 'effect_choice' }>): { option: string; cards: number } | undefined {
   if (prompt.source.cardCode === '34108' && prompt.source.step === 'mode') return { option: 'trash', cards: 1 };
+  if (prompt.source.cardCode === '35046' && prompt.source.step === 'use') return { option: 'use', cards: 3 };
   return undefined;
 }
 

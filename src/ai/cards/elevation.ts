@@ -5,7 +5,7 @@ import { isIcebreaker } from '../../core/engine/ice';
 import { corpKeepValue } from '../cardValues';
 import { mean, paidOneATurn, paidOutRate, paidOut, recurring } from '../counterValues';
 import { actingSide } from '../synergy';
-import { cardRate, handFilter, pointValue, sideCards } from '../valueModel';
+import { cardRate, pointValue, sideCards } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
 import { accessWorth, anySuccess, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
 import type { RunOptions } from '../runs';
@@ -50,8 +50,12 @@ function hantuVirus(state: GameState, card: CardInstance): number {
 /** Phật Gioan Baotixita: a net damage when an agenda is scored or stolen, most turns. */
 const gioanPower = (state: GameState): number => Math.min(1, 2 * PACE.agendaEvents) * damageWorth(state, 1);
 
-/** AU Co.: 2 counters look at 3 cards, keep 2: two cards drawn and a filter. */
-const auCoPower = (state: GameState): number => (2 * cardRate(state, 'corp', 'later') + handFilter()) / 2;
+/**
+ * AU Co.: 2 counters look at 3 cards and keep 2: a counter is worth the card it brings later. The look's filter is left out:
+ * its cards are unseen when the use is asked (RULE-HIDDEN-INFO), so the use's board can never show it, and a counter
+ * holding it would outprice every use (prompts.ts: the look is the chain's).
+ */
+const auCoPower = (state: GameState): number => cardRate(state, 'corp', 'later');
 
 /** Facedown Archives as the pricing side sees it: the Runner can't see those cards. */
 const corpArchivesHidden = (state: GameState): CardInstance[] => (actingSide() === 'runner' ? [] : state.corp.archives.faceDown);
