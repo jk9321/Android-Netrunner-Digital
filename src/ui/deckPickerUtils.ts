@@ -1,4 +1,4 @@
-import { FormatId, SideCode, getCardDefinition, influenceCost, validateDeck } from '../core';
+import { FormatId, SideCode, getCardDefinition, getFormat, influenceCost, validateDeck } from '../core';
 import { ALL_CARDS } from '../data/cards';
 import { newCustomDeckId } from '../data/customDecks';
 import { DeckList, deckCodes } from '../data/decks';
@@ -102,12 +102,35 @@ export interface DeckSummary {
   influence: number;
   influenceLimit: number | null;
   problems: string[];
+  /** Live format badges to show in the deck picker: competitive formats the deck is legal in, or Casual. */
+  displayFormats: FormatId[];
+  /** Tooltip explaining why a legal deck is Casual-only (e.g. banned card or starter-only identity). */
+  casualReason?: string;
 }
 
 export function summarize(deck: DeckList): DeckSummary {
   const codes = deckCodes(deck);
   const identity = getCardDefinition(codes.identity);
   const defs = codes.cards.map(getCardDefinition);
+  const problems = validateDeck(codes);
+  let displayFormats: FormatId[];
+  let casualReason: string | undefined;
+  if (problems.length > 0) {
+    // Keep the deck's target format visible alongside its validation error(s).
+    displayFormats = [deck.format ?? 'casual'];
+  } else {
+    const startupProblems = validateDeck({ ...codes, format: 'startup' });
+    const standardProblems = validateDeck({ ...codes, format: 'standard' });
+    const legalCompetitive: FormatId[] = [];
+    if (startupProblems.length === 0) legalCompetitive.push('startup');
+    if (standardProblems.length === 0) legalCompetitive.push('standard');
+    if (legalCompetitive.length > 0) {
+      displayFormats = legalCompetitive;
+    } else {
+      displayFormats = ['casual'];
+      casualReason = standardProblems[0] ?? startupProblems[0];
+    }
+  }
   return {
     deck,
     identityCode: codes.identity,
@@ -115,7 +138,9 @@ export function summarize(deck: DeckList): DeckSummary {
     agendaPoints: defs.reduce((n, d) => n + (d.agenda_points ?? 0), 0),
     influence: defs.reduce((n, d) => n + influenceCost(identity, d), 0),
     influenceLimit: identity.influence_limit ?? null,
-    problems: validateDeck(codes),
+    problems,
+    displayFormats,
+    casualReason,
   };
 }
 
@@ -160,9 +185,14 @@ export function deckFullyVisible(side: SideCode, deckId: string): boolean {
   return r.top >= l.top && r.bottom <= l.bottom;
 }
 
-/** Case-insensitive match against a deck's title or identity name. */
-export function matchesDeckQuery(deck: Pick<DeckList, 'name' | 'identity'>, query: string): boolean {
+/** Case-insensitive match against a deck's title, identity name, or format label(s). */
+export function matchesDeckQuery(
+  deck: Pick<DeckList, 'name' | 'identity'>,
+  query: string,
+  formats?: readonly FormatId[],
+): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return deck.name.toLowerCase().includes(q) || deck.identity.toLowerCase().includes(q);
+  if (deck.name.toLowerCase().includes(q) || deck.identity.toLowerCase().includes(q)) return true;
+  return Boolean(formats?.some(f => getFormat(f).name.toLowerCase().includes(q)));
 }
