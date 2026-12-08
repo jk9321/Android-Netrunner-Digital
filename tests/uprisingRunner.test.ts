@@ -234,7 +234,10 @@ describe('Uprising: Runner hardware', () => {
     expect(s.activeRun).toBeTruthy();
     expect(s.runner.grip.length).toBe(grip);
     s = finish(s);
-    for (let i = 0; i < 4 && s.pendingPrompts.length > 0; i++) s = keepGoing(answer(s, s.pendingPrompts[0].kind === 'access' ? { kind: 'access_trash', trash: false } as never : { kind: 'effect_choice', optionId: (s.pendingPrompts[0] as { options: { id: string }[] }).options[0].id }));
+    for (let i = 0; i < 4 && s.pendingPrompts.length > 0; i++) {
+      const p = s.pendingPrompts[0];
+      s = keepGoing(answer(s, p.kind === 'access_trash' ? { kind: 'access_trash', trash: false } : { kind: 'effect_choice', optionId: (p as { options: { id: string }[] }).options[0].id }));
+    }
     expect(s.activeRun).toBeNull();
     expect(s.runner.grip.length).toBe(grip + 1);
   });
