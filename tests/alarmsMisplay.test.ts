@@ -144,6 +144,33 @@ describe('Corp draw and HQ alarms', () => {
     expect(of('Corp trashed own card from HQ')).toEqual([]);
   });
 
+  it('a hand-size discard: agendas past the non-agendas HQ held are forced (no alarm); an agenda chosen over a non-agenda fires', () => {
+    const discard = (hq: string[], out: number[]) => {
+      const { w, of } = watch();
+      const s = corpBoard(7, hq);
+      s.pendingPrompts = [{ id: 'd1', side: 'corp', message: '', kind: 'discard', count: out.length } as Prompt];
+      const ids = out.map(i => s.corp.hq[i].instanceId);
+      const after = next(s, n => {
+        n.corp.archives.faceDown.push(...n.corp.hq.filter(c => ids.includes(c.instanceId)));
+        n.corp.hq = n.corp.hq.filter(c => !ids.includes(c.instanceId));
+        n.pendingPrompts = [];
+      });
+      w.step(s, after, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: 'd1', choice: { kind: 'discard', cardInstanceIds: ids } });
+      return of('Corp agenda thrown away');
+    };
+    // 3 agendas, 1 Hedge Fund, discard 2: Hedge Fund and one agenda is the best; 1 agenda forced
+    expect(discard([LUMINAL, LUMINAL, LUMINAL, HEDGE], [0, 3])).toEqual([]);
+    const two = discard([LUMINAL, LUMINAL, LUMINAL, HEDGE], [0, 1]);
+    expect(two.map(a => a.note)).toEqual(['Luminal Transubstantiation, Luminal Transubstantiation to Archives by hand-size discard: 2 card(s) left HQ with 1 non-agenda(s) in it, 1 agenda(s) forced']);
+  });
+
+  it('a card trashing itself from HQ as its cost (the acting card) is neither thrown away nor trashed by the Corp', () => {
+    const { w, fired } = watch();
+    const s = corpBoard(5, [LUMINAL, HEDGE]);
+    w.step(s, next(s, n => n.corp.archives.faceUp.push(n.corp.hq.shift()!)), { type: 'USE_ABILITY', player: 'corp', cardInstanceId: s.corp.hq[0].instanceId, abilityIndex: 0 });
+    expect(fired).toEqual([]);
+  });
+
   it("'Corp decked': at the end, the last turns' R&D sizes and draws, detail the biggest source past the turn-start draw", () => {
     const { w, of } = watch();
     let s = corpBoard(3, [LUMINAL]);

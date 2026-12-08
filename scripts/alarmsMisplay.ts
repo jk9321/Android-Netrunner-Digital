@@ -133,22 +133,28 @@ export class MisplayWatch {
         }
       }
     }
-    // Corp cards leaving HQ for Archives on the Corp's own say: not a played operation, not in a run, not a Runner action
+    // Corp cards leaving HQ for Archives on the Corp's own say: not in a run, not a Runner action, and not the acting
+    // card itself (a played operation, or a card whose ability trashes itself from HQ as its cost: Slash and Burn)
     if (after.corp.hq.length < before.corp.hq.length && !before.activeRun && player !== 'runner') {
       const inArchives = new Set(archived(after).map(c => c.instanceId));
-      const played = action?.type === 'PLAY_OPERATION_OR_EVENT' ? action.cardInstanceId : undefined;
       const prompt = action?.type === 'RESOLVE_PROMPT' ? before.pendingPrompts.find(p => p.id === action.promptId) : undefined;
+      const self = action && 'cardInstanceId' in action ? action.cardInstanceId : prompt && 'source' in prompt ? prompt.source.instanceId : undefined;
       const handSize = prompt?.kind === 'discard';
-      const gone = before.corp.hq.filter(c => c.instanceId !== played && inArchives.has(c.instanceId) && !after.corp.hq.some(h => h.instanceId === c.instanceId));
+      const gone = before.corp.hq.filter(c => c.instanceId !== self && inArchives.has(c.instanceId));
       const source = handSize ? 'hand-size discard' : sourceOf(before, after, action);
       if (handSize) this.corpDiscards += gone.length;
-      for (const c of gone) {
-        const others = before.corp.hq.some(h => h.instanceId !== c.instanceId && !isAgenda(h));
-        if (isAgenda(c) && others) this.fire('Corp agenda thrown away', before.turnNumber, 'corp', `${title(c)} to Archives by ${source} with a non-agenda in HQ`, source);
-        if (handSize) continue;
-        const kind = typeOf(c) === 'ice' ? (icedRemote(before) ? 'ice' : 'ice, no iced remote') : isAgenda(c) ? 'agenda' : 'other';
-        this.fire('Corp trashed own card from HQ', before.turnNumber, 'corp', `${title(c)} by ${source}`, kind);
-      }
+      // Jeff's rule (never discard an agenda while a non-agenda could go) is about choice: of the cards that left, only
+      // those past the non-agendas HQ held are forced to be agendas
+      const agendas = gone.filter(isAgenda);
+      const nonAgendas = before.corp.hq.filter(h => h.instanceId !== self && !isAgenda(h)).length;
+      const forced = Math.max(0, gone.length - nonAgendas);
+      if (agendas.length > forced)
+        this.fire('Corp agenda thrown away', before.turnNumber, 'corp', `${agendas.map(title).join(', ')} to Archives by ${source}: ${gone.length} card(s) left HQ with ${nonAgendas} non-agenda(s) in it, ${forced} agenda(s) forced`, source);
+      if (!handSize)
+        for (const c of gone) {
+          const kind = typeOf(c) === 'ice' ? (icedRemote(before) ? 'ice' : 'ice, no iced remote') : isAgenda(c) ? 'agenda' : 'other';
+          this.fire('Corp trashed own card from HQ', before.turnNumber, 'corp', `${title(c)} by ${source}`, kind);
+        }
     }
     // Corp building: install, advance or score
     if (before.activePlayer === 'corp' && player === 'corp' && ['INSTALL_CARD', 'ADVANCE_CARD', 'SCORE_AGENDA'].includes(action!.type)) this.corpBuilt = true;
