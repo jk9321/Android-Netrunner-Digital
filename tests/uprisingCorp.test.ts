@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { checkInvariants } from '../scripts/engine-fuzz-check';
 import { createCardInstance, executeAction, findCardAnywhere, GameState, isLegalAction, newViewIds, viewFor } from '../src/core';
 import { counters } from '../src/core/engine/cardEffects';
 import { dealDamage } from '../src/core/engine/damage';
@@ -442,6 +443,17 @@ describe('Uprising: Corp ice', () => {
     s = trace(s, 0, 0);
     s = trace(s, 0, 0);
     expect(s.activeRun).toBeNull();
+  });
+
+  // Fuzz finding 12-08: a trace's prompts carry the card's own step after their prefix (rules 10.8.6), and the fuzzer's
+  // prompt-step-declared invariant reads past it
+  it("26125 Winchester's trace asks under 'trace-corp:programTrace', a step the fuzz invariant accepts", () => {
+    let s = newGame();
+    installIceForTest(s, U.winchester, 'hq');
+    rig(s, SG.fermenter);
+    s = fire(cont(run(s, 'hq')));
+    expect(s.pendingPrompts[0]).toMatchObject({ source: { cardCode: U.winchester, step: 'trace-corp:programTrace' } });
+    expect(checkInvariants(s, null, new Set()).failures.filter(f => f.check === 'prompt-step-declared')).toEqual([]);
   });
 });
 

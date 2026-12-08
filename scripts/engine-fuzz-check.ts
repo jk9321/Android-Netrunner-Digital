@@ -311,7 +311,8 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
     if (p.kind !== 'effect_choice' && p.kind !== 'effect_cards') continue;
     const declared = getCardScript(p.source.cardCode)?.promptSteps;
     if (!declared || ENGINE_STEPS.has(p.source.step)) continue;
-    const step = p.source.step.replace(/^psi-(corp|runner):/, '');
+    // A psi game's or trace's prompts carry the card's own step after their prefix (effects.ts, rules 10.8.6)
+    const step = p.source.step.replace(/^(psi-(corp|runner)|trace-(flip|corp|runner)):/, '');
     check(declared.includes(step), 'prompt-step-declared', '-', () => `${p.source.cardCode} asked under step '${p.source.step}', not one of ${declared.join(', ')}`);
   }
 
