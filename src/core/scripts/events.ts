@@ -1,11 +1,11 @@
 import { shuffleRunnerStack, signalReveal } from '../engine/signals';
 import { cardDef } from '../cards';
 import { addLog } from '../engine/log';
-import { drawCards, fromSetAside, madeSuccessfulRunThisTurn, revealInHand, setAside, setAsideZone } from '../engine/helpers';
+import { fromSetAside, madeSuccessfulRunThisTurn, revealInHand, setAside, setAsideZone } from '../engine/helpers';
 import { CardScript, EffectContext } from './types';
 import { runBlocked, startRun } from '../engine/actions/run';
 import { runnerInstallCost } from '../engine/actions/install';
-import { drawForEffect } from '../engine/cardEffects';
+import { drawCardsAndNotify, drawForEffect } from '../engine/cardEffects';
 import { gainCredits, installRunnerTrashing, installableRunnerCards, loseClickIfAny } from './effects';
 import { cards, cardsQuestion, choice, choiceQuestion, ChoiceQuestion, InstallData, prompts } from './steps';
 
@@ -31,7 +31,7 @@ const creativeCommission: CardScript = {
 // VRcation: Draw 4 cards. If you have any click remaining, lose click.
 const vrcation: CardScript = {
   onPlay: ({ state }) => {
-    const drawn = drawCards(state, 'runner', 4);
+    const drawn = drawCardsAndNotify(state, 'runner', 4);
     loseClickIfAny(state, 'runner');
     addLog(state, 'runner', `Runner drew ${drawn} card(s).`);
   },
@@ -45,7 +45,7 @@ const wildcatFlow = prompts({
       gainCredits(state, 'runner', 6);
       addLog(state, 'runner', 'Corp chose: Runner gains 6 [credit].');
     } else {
-      const drawn = drawCards(state, 'runner', 4);
+      const drawn = drawCardsAndNotify(state, 'runner', 4);
       addLog(state, 'runner', `Corp chose: Runner draws ${drawn} card(s).`);
     }
   }),

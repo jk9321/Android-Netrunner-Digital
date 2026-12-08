@@ -18,7 +18,7 @@ const isHarmonic = (card: CardInstance) => hasKeyword(card, 'harmonic');
 const rezzedHarmonicIce = (state: GameState) => installedIce(state).filter(c => c.isRezzed && isHarmonic(c));
 
 /** Printed subroutine indices of `ice` in the current encounter (after any it gained before them, rules 9.8.3a). */
-function printedIndex(state: GameState, ice: CardInstance, printedCount: number): (i: number) => boolean {
+export function printedIndex(state: GameState, ice: CardInstance, printedCount: number): (i: number) => boolean {
   const first = grantedBefore(state, ice);
   return i => i >= first && i < first + printedCount;
 }

@@ -3,7 +3,7 @@ import { addLog } from '../../../engine/log';
 import { dealDamage } from '../../../engine/damage';
 import { checkAgendaVictory, removeCard } from '../../../engine/helpers';
 import { scoreAfterCost } from '../../../engine/actions/corp';
-import { agendaPoints, derez, drawForEffect, loseCredits, trashInstalledCard, turnFlag, TurnFlag } from '../../../engine/cardEffects';
+import { agendaPoints, derez, drawForEffect, loseCredits, noteRevealed, trashInstalledCard, turnFlag, TurnFlag } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { cards, cardsQuestion, prompts } from '../../steps';
 import { ids, installedCorpCards, isSelf, title, type } from '../../liberation/corp/helpers';
@@ -61,6 +61,7 @@ const regenesisFlow = prompts({
     state.corp.scoreArea.push(agenda);
     state.corp.score += agendaPoints(agenda);
     addLog(state, 'corp', `Regenesis: Corp revealed ${title(agenda)} in Archives and added it to their score area. Total: ${state.corp.score}`);
+    noteRevealed(state, 'corp', [agenda]);
     checkAgendaVictory(state);
   }),
 });

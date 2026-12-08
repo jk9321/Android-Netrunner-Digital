@@ -65,7 +65,7 @@ describe('click money facts: every click-for-credits ability is counted', () => 
   });
 
   it('the pattern finds every card that has an entry today, and every named exception (or it is too narrow, or a reason is stale)', () => {
-    expect(withEntry).toEqual(['30007', '30014', '30027', '34074', '35011']);
+    expect(withEntry).toEqual(['26027', '30007', '30014', '30027', '34074', '35011']);
     expect(withEntry.filter(code => !flagged.includes(code))).toEqual([]);
     expect(Object.keys(EXCEPTIONS).filter(code => !flagged.includes(code) || CARDS[code]?.clickMoney)).toEqual([]);
     expect(flagged).toEqual([...withEntry, ...Object.keys(EXCEPTIONS)].sort());
@@ -109,6 +109,7 @@ describe('click money facts: every entry pays what the engine pays', () => {
     ['30027', [{ credit: 9 }, { credit: 2 }]], // Telework Contract: 3, capped by what it holds
     ['30014', [{ credit: 2 }, { credit: 0 }]], // Pennyshaver: 1 plus what it holds
     ['30007', [{ virus: 2 }, { virus: 0 }]], // Fermenter: 2 a counter, plus the turn-start counter
+    ['26027', [{}]], // The Artist: 2 for 1 click, once a turn
   ];
 
   it('has a stated case for every clickMoney entry', () => {
@@ -125,9 +126,9 @@ describe('click money facts: every entry pays what the engine pays', () => {
     });
   }
 
-  it('the stated numbers: Friend of a Friend 9, Rent Rioters 9, Telework 3 then 2, Pennyshaver 3 then 1, Fermenter 6 then 2', () => {
+  it('the stated numbers: Friend of a Friend 9, Rent Rioters 9, Telework 3 then 2, Pennyshaver 3 then 1, Fermenter 6 then 2, The Artist 2', () => {
     const got = CASES.flatMap(([code, setups]) => setups.map(t => runnerEarnings(rigWith(code, t).s)[CARDS[code]!.clickMoney!.clicks]));
-    expect(got).toEqual([9, 9, 3, 2, 3, 1, 6, 2]);
+    expect(got).toEqual([9, 9, 3, 2, 3, 1, 6, 2, 2]);
   });
 });
 

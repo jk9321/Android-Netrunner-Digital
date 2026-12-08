@@ -19,6 +19,8 @@ interface FlipCard {
 }
 
 export const FLIP_CARDS: Readonly<Record<string, FlipCard>> = {
+  '26066': { backs: ['Hoshiko Shiro: Mahou Shoujo'], backKeywords: 'Digital', frontFlavor: true },
+  '26120': { backs: ['Earth Station: Ascending to Orbit'], frontFlavor: true },
   '35023': { backs: ['Dewi Subrotoputri: Shadow Guide'], frontFlavor: true },
   '35057': { backs: ['Nebula Talent Management: Gemilang Arena'], frontFlavor: true },
   // Side 1 = HQ, side 2 = R&D, side 3 = Archives (state.corp.secrets.meliesServer)

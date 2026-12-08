@@ -8,18 +8,7 @@ import { findInstalledCorpCard, removeCard, revealInHand, noteArchived } from '.
 import { rezForFree } from '../engine/actions/corp';
 import { dealMeatDamage, dealNetDamage, giveTags } from '../engine/damage';
 import { endTheRun } from '../engine/runEnd';
-import {
-  availableCredits,
-  drawForEffect,
-  installedIce,
-  loadCredits,
-  spendCredits,
-  takeHostedCredits,
-  trashInstalledCard,
-  turnFlag,
-  TurnFlag,
-  mayRez,
-} from '../engine/cardEffects';
+import { availableCredits, drawForEffect, installedIce, loadCredits, mayRez, noteRevealed, spendCredits, takeHostedCredits, trashInstalledCard, turnFlag, TurnFlag } from '../engine/cardEffects';
 import { CardScript, EffectContext } from './types';
 import { gainCredits } from './effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from './steps';
@@ -456,6 +445,7 @@ const malapertFlow = prompts({
     signalReveal(state, 'corp', [card]);
     shuffleRD(state);
     addLog(state, 'corp', `Corp revealed ${cardDef(card).title}, added it to HQ and shuffled R&D (Malapert Data Vault).`);
+    noteRevealed(state, 'corp', [card]);
   }),
 });
 

@@ -1,10 +1,10 @@
 import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, getCardScript, executeAction, findCardAnywhere, getLegalActions, isLegalAction } from '../core';
-import { TurnFlag, turnFlag } from '../core/engine/cardEffects';
-import { certainHandCards, pointsToWin } from '../core/engine/helpers';
+import { agendaPoints, TurnFlag, turnFlag } from '../core/engine/cardEffects';
+import { certainHandCards, pointsToWin, turnKey } from '../core/engine/helpers';
 import { plan } from './pricing';
 import { tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
-import { CARDS, asAgendaPointsOf, clicksGivenOf, dividendsOf, placesCountersOf, scoresArchivedAgendaOf } from './cards';
+import { CARDS, asAgendaPointsOf, clicksGivenOf, dividendsOf, noScoreInstallTurnOf, placesCountersOf, scoredPointsOf, scoresArchivedAgendaOf, stolenPointsOf } from './cards';
 import { ownTurnDamage } from './effectValues';
 import { stealWins } from './valueModel';
 import { serverHold } from './corp/hold';
@@ -135,14 +135,17 @@ function canStillWin(state: GameState, need?: number): boolean {
     ? { ...state, corp: { ...corp, badPublicity: Infinity }, runner: { ...state.runner, tags: Infinity, coreDamage: Infinity } }
     : state;
   // An agenda scored can't also be spent as a source (Slash and Burn Agriculture trashes itself): its own share comes off
+  // Not scorable this turn: one installed this turn that says so (the engine's cannotScoreTurn), or an HQ copy of one
+  // that cannot be scored the turn it is installed (CardAI noScoreInstallTurn: Vulnerability Audit)
+  const turn = turnKey(state);
   // Regenesis: the best facedown agenda in Archives rides along while no Corp card went to Archives this turn (an upper
   // bound: the score itself may archive a card first)
   const archived = turnFlag(state, TurnFlag.corpCardsArchived) ? 0 : Math.max(0, ...corp.archives.faceDown.filter(c => cardDef(c).type_code === 'agenda').map(c => cardDef(c).agenda_points ?? 0));
   const agendas = [...corp.hq, ...installed]
-    .filter(c => cardDef(c).type_code === 'agenda')
+    .filter(c => cardDef(c).type_code === 'agenda' && c.cannotScoreTurn !== turn && !(hq.has(c.instanceId) && noScoreInstallTurnOf(c.cardCode)))
     .map(c => ({
       card: c,
-      points: (cardDef(c).agenda_points ?? 0) + (scoresArchivedAgendaOf(c.cardCode) ? archived : 0) + (need === undefined && !hq.has(c.instanceId) ? scoreProgress(state, c) : 0),
+      points: scoredPointsOf(state, c) + (scoresArchivedAgendaOf(c.cardCode) ? archived : 0) + (need === undefined && !hq.has(c.instanceId) ? scoreProgress(state, c) : 0),
       cost: Math.max(0, advancementRequirement(atMost, c) - (c.advancementCounters ?? 0)) + (hq.has(c.instanceId) ? 1 : 0) + (own.get(c.instanceId) ?? 0),
     }))
     // An operation that goes to the score area as an agenda (CardAI asAgenda: Myōshu, Backroom Machinations): its points
@@ -422,7 +425,7 @@ export function keepsScore(state: GameState, pick: GameAction, line: ScoreLine):
   if (next.corp.rd.map(c => c.instanceId).join() !== state.corp.rd.map(c => c.instanceId).join()) return false;
   const scored = next.corp.scoreArea
     .filter(c => cardDef(c).type_code === 'agenda' && !state.corp.scoreArea.some(x => x.instanceId === c.instanceId))
-    .reduce((n, c) => n + (cardDef(c).agenda_points ?? 0), 0);
+    .reduce((n, c) => n + agendaPoints(c), 0);
   if (scored >= line.points) return true;
   if (next.activePlayer !== 'corp' || next.winner) return false;
   return scored + (bestScoreLine(next, false)?.points ?? 0) >= line.points;
@@ -438,7 +441,7 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
   const points = (a: GameAction) => {
     const id = (a as { cardInstanceId?: string }).cardInstanceId;
     const card = id ? findCardAnywhere(state, id) : undefined;
-    return card ? (cardDef(card).agenda_points ?? 0) : 0;
+    return card ? scoredPointsOf(state, card) : 0;
   };
   // A Dividends agenda already at its requirement is the Corp's to over-advance (its excess counters become agenda
   // counters when scored): left to its judgement, here and in the search
@@ -464,7 +467,7 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
   const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';
   const start = new Set(Object.values(state.corp.servers).flatMap(v => v.root.filter(isAgenda).map(c => c.instanceId)));
   const leavesNaked = (s: GameState) =>
-    Object.values(s.corp.servers).some(v => v.root.some(c => isAgenda(c) && !start.has(c.instanceId) && stealWins(s, cardDef(c).agenda_points ?? 0)) && !serverHold(s, v.id, { when: 'runnerTurn' }).holds);
+    Object.values(s.corp.servers).some(v => v.root.some(c => isAgenda(c) && !start.has(c.instanceId) && stealWins(s, stolenPointsOf(c.cardCode, v.id))) && !serverHold(s, v.id, { when: 'runnerTurn' }).holds);
   const best = { points: 0, credits: -Infinity, steps: Infinity, first: null as GameAction | null, agendas: new Set<string>() };
   const better = (now: number, credits: number, steps: number) =>
     now > best.points || (now === best.points && (credits > best.credits || (credits === best.credits && steps < best.steps)));
@@ -489,7 +492,7 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
       // Nothing hidden is read: R&D as it was (no draw, shuffle or mill)
       if (next.corp.rd.map(c => c.instanceId).join() !== rd) continue;
       const scored = scoredAt(next);
-      const now = scored.reduce((sum, c) => sum + (cardDef(c).agenda_points ?? 0), 0);
+      const now = scored.reduce((sum, c) => sum + agendaPoints(c), 0);
       if (scored.length && now > points && !leavesNaked(next)) {
         for (const c of scored) best.agendas.add(c.instanceId);
         if (better(now, next.corp.credits, depth + 1)) Object.assign(best, { points: now, credits: next.corp.credits, steps: depth + 1, first });
@@ -510,7 +513,7 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
     }
     if (next.corp.rd.map(c => c.instanceId).join() !== rd) continue;
     const scored = scoredAt(next);
-    const now = scored.reduce((sum, c) => sum + (cardDef(c).agenda_points ?? 0), 0);
+    const now = scored.reduce((sum, c) => sum + agendaPoints(c), 0);
     if (scored.length && !leavesNaked(next)) {
       for (const c of scored) best.agendas.add(c.instanceId);
       if (better(now, next.corp.credits, 1)) Object.assign(best, { points: now, credits: next.corp.credits, steps: 1, first: action });

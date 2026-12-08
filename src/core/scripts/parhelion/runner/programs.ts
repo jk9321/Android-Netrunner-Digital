@@ -36,13 +36,13 @@ function inBreakWindow(state: GameState): boolean {
 const unbrokenIndices = (state: GameState) => (state.activeRun?.encounter?.broken ?? []).flatMap((b, i) => (b ? [] : [i]));
 
 /** All of the encountered ice's subroutines were broken with this one card's abilities (rules 6.5.7b). */
-function brokeAllWith(state: GameState, breaker: CardInstance): boolean {
+export function brokeAllWith(state: GameState, breaker: CardInstance): boolean {
   const encounter = state.activeRun?.encounter;
   return !!encounter && encounter.broken.every(Boolean) && Object.values(encounter.brokenBy ?? {}).every(id => id === breaker.instanceId);
 }
 
 /** "The first time each turn this program fully breaks a piece of ice" (rules 6.5.7b, 9.3.2b): counted by card name. */
-const fullyBrokeByCode = (code: string) => (state: GameState) => {
+export const fullyBrokeByCode = (code: string) => (state: GameState) => {
   const encounter = state.activeRun?.encounter;
   const by = Object.values(encounter?.brokenBy ?? {});
   return !!encounter && by.length > 0 && by.every(id => id === by[0] && findCardAnywhere(state, id)?.cardCode === code);

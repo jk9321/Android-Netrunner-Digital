@@ -2,7 +2,7 @@ import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
-import { beforeCorpCardUninstalled, findInstalledCorpCard, removeCard, revealInHand, noteArchived } from '../../../engine/helpers';
+import { beforeCorpCardUninstalled, findInstalledCorpCard, iceInsertedAt, noteArchived, removeCard, revealInHand, turnKey } from '../../../engine/helpers';
 import { rezForFree } from '../../../engine/actions/corp';
 import { corpInstallCost, installCorpCardFrom } from '../../../engine/actions/install';
 import { trashInstalledRunnerCard } from '../../../engine/damage';
@@ -85,6 +85,26 @@ export function returnInstalledToHQ(state: GameState, card: CardInstance): boole
   delete card.chosenSubtypes;
   delete card.runnerKnows;
   state.corp.hq.push(card);
+  return true;
+}
+
+/**
+ * Swaps an installed Corp card with a card from HQ (rules 8.8.4b: Tatu-Bola, Project Yagi-Uda): the installed card goes
+ * to HQ (hosted cards and counters trashed), the HQ card is installed unrezzed in its exact position without an install.
+ */
+export function swapInstalledWithHQ(state: GameState, installed: CardInstance, incoming: CardInstance): boolean {
+  const found = findInstalledCorpCard(state, installed.instanceId);
+  if (!found || !state.corp.hq.includes(incoming)) return false;
+  const zone = found.location === 'ice' ? found.server.ice : found.server.root;
+  const index = zone.indexOf(installed);
+  removeCard(state.corp.hq, incoming);
+  returnInstalledToHQ(state, installed);
+  incoming.isRezzed = false;
+  incoming.advancementCounters = 0;
+  incoming.tokens = {};
+  incoming.installedTurn = turnKey(state);
+  zone.splice(index, 0, incoming);
+  if (found.location === 'ice') iceInsertedAt(state, found.server, index);
   return true;
 }
 

@@ -133,10 +133,11 @@ export function executeAction(prevState: GameState, action: GameAction): GameSta
   updateKnowledge(prevState, state);
   // Petty Cash: "Play only if you have not finished an action yet this turn"
   if (taken && isClickAction(prevState, taken) && state.activePlayer === prevState.activePlayer) {
-    bumpTurnFlag(state, TurnFlag.actionsFinished);
+    const index = bumpTurnFlag(state, TurnFlag.actionsFinished);
     // Wage Workers: "if you have taken that action exactly 3 times this turn"
-    const count = bumpTurnFlag(state, `action:${actionKey(taken)}`);
-    whenSettled(state, { type: 'action_finished', side: taken.player, count });
+    const key = actionKey(taken);
+    const count = bumpTurnFlag(state, `action:${key}`);
+    whenSettled(state, { type: 'action_finished', side: taken.player, count, key, index });
   }
   fireSettled(state);
   refreshActivePrompt(state);

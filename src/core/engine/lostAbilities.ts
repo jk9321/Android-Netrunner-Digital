@@ -2,7 +2,7 @@ import { CardInstance } from '../types/card';
 import { GameState } from '../types/state';
 import { getCardScript } from '../scripts';
 import { IceScript } from '../scripts/types';
-import { RunFlag } from './flags';
+import { IDENTITIES_BLANK_RESOLVING, RunFlag } from './flags';
 
 /**
  * Cards that lose all their abilities (rules 9.1.9a: a lost ability is completely ignored):
@@ -10,7 +10,8 @@ import { RunFlag } from './flags';
  *   abilities except its printed subroutines");
  * - a card marked `losesAbilitiesThroughCorpTurn` (Klevetnik: "That resource loses all abilities until your next turn
  *   ends"), until the Corp turn of that number ends;
- * - a card in the root of the attacked server during a run with RunFlag.rootLosesAbilities (Light the Fire!).
+ * - a card in the root of the attacked server during a run with RunFlag.rootLosesAbilities (Light the Fire!);
+ * - each player's identity during a run with RunFlag.identitiesLoseAbilities (Direct Access).
  *
  * eachActiveCard (triggers.ts) leaves such a card out, so its triggers, constant effects and paid abilities do
  * nothing; activeIceScript() strips a hushed ice's script down to its printed subroutines.
@@ -34,7 +35,13 @@ function lostThroughNow(state: GameState, card: CardInstance): boolean {
 
 /** Does this card have no abilities now? `hushed` is hushedIce(state), when the caller already has it. */
 export function abilitiesLost(state: GameState, card: CardInstance, hushed: Set<string> | null = hushedIce(state)): boolean {
-  return lostThroughNow(state, card) || !!hushed?.has(card.instanceId) || inDousedRoot(state, card);
+  return lostThroughNow(state, card) || !!hushed?.has(card.instanceId) || inDousedRoot(state, card) || blankIdentity(state, card);
+}
+
+/** An identity during a run whose identities lose all abilities, or while the event making it resolves (Direct Access). */
+function blankIdentity(state: GameState, card: CardInstance): boolean {
+  if (!state.activeRun?.runFlags?.[RunFlag.identitiesLoseAbilities] && !state.turnFlags[IDENTITIES_BLANK_RESOLVING]) return false;
+  return card.instanceId === state.corp.identity.instanceId || card.instanceId === state.runner.identity.instanceId;
 }
 
 /** A card in the root of the server attacked by a run whose root cards lose all abilities (Light the Fire!, RunFlag.rootLosesAbilities). */

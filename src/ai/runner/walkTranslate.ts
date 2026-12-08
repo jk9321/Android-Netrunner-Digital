@@ -9,7 +9,7 @@
  * at every decision, so a step of several actions (boosts, then breaks) gives only its next one: breakPlans already
  * counts the boosts bought this encounter (3.9.5b).
  *
- * A prompt (a toll's answer, an "unless" answer, a bypass offer, Botulus's pick, Knickknack's card) is answered by what
+ * A prompt (a toll's answer, an "unless" answer, a trace's spend, a bypass offer, Botulus's pick, Knickknack's card) is answered by what
  * each legal answer does to the board (`simulate`, the engine's own resolution): the answer whose board fits the step,
  * or, with no step for it on the line, the answer that pays, loses and skips nothing (the walk let the effect happen).
  * Nothing here reads a card the Runner cannot see: the encountered ice is rezzed, the rest are the Runner's own cards.
@@ -21,6 +21,7 @@ import { activeIceScript } from '../../core/engine/lostAbilities';
 import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
 import { simulate } from '../prompts';
+import { TRACE_FLIP_STEP, isTraceStep, linkValue } from '../../core/scripts/effects';
 import { breakPlans, iceFacts, lowerView, onlyEndsTheRun, subroutineFacts } from '../runs';
 import type { LineStep, WalkPlan } from '../walk/traversal';
 
@@ -202,9 +203,24 @@ function bypassFits(state: GameState, s: Extract<LineStep, { kind: 'bypass' }>, 
   return true;
 }
 
+/**
+ * A trace step's answer (10.8.6d), by option id: what the Runner spends, the least that beats the trace strength the
+ * Corp's spend set (10.8.6e: it fails at a link strength equal to it), or nothing. Only the Runner's spend question
+ * (Flip Switch's interrupt is not on the line).
+ */
+function traceFits(state: GameState, s: Extract<LineStep, { kind: 'trace' }>, a: GameAction): boolean {
+  const prompt = activePrompt(state);
+  if (!prompt || prompt.kind !== 'effect_choice' || prompt.side !== 'runner' || !isTraceStep(prompt.source.step) || prompt.source.step.startsWith(TRACE_FLIP_STEP)) return false;
+  if (a.type !== 'RESOLVE_PROMPT' || a.choice.kind !== 'effect_choice') return false;
+  const spend = s.pay ? Math.max(0, Number(prompt.source.data?.traceCorp ?? 0) - linkValue(state)) : 0;
+  return a.choice.optionId === String(spend);
+}
+
 /** The answer whose board fits the step, if one does. */
-function fits(state: GameState, s: LineStep, d: Did, rig: string[]): boolean {
+function fits(state: GameState, s: LineStep, d: Did, rig: string[], a: GameAction): boolean {
   switch (s.kind) {
+    case 'trace':
+      return traceFits(state, s, a);
     case 'unless':
       // (what resolves after the answer may end the run all the same: Event Horizon's second subroutine)
       if (s.answer === 'pay') return d.paid;
@@ -244,6 +260,7 @@ function promptStep(state: GameState, at: LineAt, list: { a: GameAction; d: Did 
   const here = (s: LineStep): boolean => {
     switch (s.kind) {
       case 'unless':
+      case 'trace':
         return s.ice === ice && s.sub === resolving;
       case 'jack':
         return s.after === `${ice}#${resolving}`;
@@ -271,7 +288,7 @@ function promptStep(state: GameState, at: LineAt, list: { a: GameAction; d: Did 
   const offer = isOffer(state, list);
   for (const s of at.line) {
     if (!here(s)) continue;
-    const hit = list.find(x => fits(state, s, x.d, at.rig) && (!offer || s.kind === 'bypass' || !x.d.passed));
+    const hit = list.find(x => fits(state, s, x.d, at.rig, x.a) && (!offer || s.kind === 'bypass' || !x.d.passed));
     if (hit) return { action: hit.a, step: s };
   }
   return breakCount(state, at, list);

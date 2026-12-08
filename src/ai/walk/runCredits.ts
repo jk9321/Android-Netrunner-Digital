@@ -11,11 +11,15 @@ import { isStealth } from '../../core/engine/cardEffects';
  * corp/hold.ts: runner/ imports nothing of corp/ (tests/codeHealth.test.ts), and the walk's directory may hold a
  * card fact read from src/core (it imports no value of the rest of src/ai).
  */
-export function runCreditKind(card: CardInstance, central = true): 'hosted' | 'stealth' | undefined {
+export function runCreditKind(card: CardInstance, central = true, programs = false): 'hosted' | 'stealth' | undefined {
   if (isStealthCard(card)) return 'stealth';
+  // `programs`: the card's credits pay programs' costs during runs (the caller reads CardAI programRunCredits: Trickster
+  // Taka, the engine's paysFor with purpose 'program'): the walk's breaks and boosts, counted in the one hosted sum
+  if (programs) return 'hosted';
   const script = getCardScript(card.cardCode);
-  // Cezve's credits pay only during runs on central servers (the engine's paysDuringCentralRunsOnly, cardEffects.ts runPayers)
-  return script?.paysDuringRuns && (central || !script.paysDuringCentralRunsOnly) ? 'hosted' : undefined;
+  // Cezve's credits pay only during runs on central servers (the engine's paysDuringCentralRunsOnly, cardEffects.ts
+  // runPayers); Fencer Fueno's only once the run is successful (paysAfterSuccessOnly): never the ice's
+  return script?.paysDuringRuns && (central || !script.paysDuringCentralRunsOnly) && !script.paysAfterSuccessOnly ? 'hosted' : undefined;
 }
 /** A central server (HQ, R&D, Archives): where a run's paysDuringCentralRunsOnly credits pay. */
 export const isCentral = (server: string): boolean => server === 'hq' || server === 'rd' || server === 'archives';

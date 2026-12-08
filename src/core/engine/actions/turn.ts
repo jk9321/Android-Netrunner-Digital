@@ -3,7 +3,7 @@ import { SideCode } from '../../types/card';
 import { GameState } from '../../types/state';
 import { cardDef } from '../../cards';
 import { addLog } from '../log';
-import { requireActionPhase, illegal } from '../helpers';
+import { requireActionPhase, illegal, noteArchived } from '../helpers';
 import { pushPrompt, sideName } from '../prompts';
 import { eachActiveCard, fireTrigger } from '../triggers';
 import { getCardScript } from '../../scripts';
@@ -196,6 +196,15 @@ for (const step of ['corp_discard', 'runner_discard'] as const) {
 }
 
 function continueCorpTurnStart(state: GameState): void {
+  // The active lockdown expires as the turn begins and is trashed before "when your turn begins" (rules 3.5.1c)
+  const lockdown = state.corp.lockdown;
+  if (lockdown) {
+    delete state.corp.lockdown;
+    delete lockdown.chosenServerId;
+    state.corp.archives.faceUp.push(lockdown);
+    noteArchived(state);
+    addLog(state, 'corp', `${cardDef(lockdown).title} (lockdown) was trashed.`);
+  }
   refillRecurringCredits(state, 'corp');
   fireTrigger(state, { type: 'turn_begins', side: 'corp' });
   if (state.winner) return;

@@ -1,6 +1,7 @@
-import type { CardInstance, GameState } from '../../core';
+import { type CardInstance, type GameState, getCardScript } from '../../core';
 import { counters, creditSources } from '../../core/engine/cardEffects';
 import { counterWorth } from '../counterValues';
+import { programRunCreditsOf } from '../cards';
 
 import { isStealthCard, runCreditKind } from '../walk/runCredits';
 import { P } from '../pricing';
@@ -43,10 +44,14 @@ export function runPayers(state: GameState): CardPayer[] {
   const run = state.activeRun;
   if (run && !run.accessOnly) {
     const rig = new Set(rigOf(state).map(c => c.instanceId));
-    return creditSources(state, 'runner', { kind: 'other' }).map(card => ({ card, kind: isStealthCard(card) ? 'stealth' : 'hosted', n: counters(card, 'credit'), kept: rig.has(card.instanceId) }));
+    // Credits that pay only programs' costs (Trickster Taka: the engine's paysFor, purpose 'program') are the walk's hosted
+    // too (corp/hold.ts runCredits), after the engine's general payers
+    const general = creditSources(state, 'runner', { kind: 'other' });
+    const programs = rigOf(state).filter(c => programRunCreditsOf(c.cardCode) && counters(c, 'credit') > 0 && getCardScript(c.cardCode)?.paysFor?.(state, c, { kind: 'program', card: c }) && !general.includes(c));
+    return [...general, ...programs].map(card => ({ card, kind: isStealthCard(card) ? 'stealth' : 'hosted', n: counters(card, 'credit'), kept: rig.has(card.instanceId) }));
   }
   return rigOf(state).flatMap(card => {
-    const kind = runCreditKind(card);
+    const kind = runCreditKind(card, true, programRunCreditsOf(card.cardCode));
     const n = counters(card, 'credit');
     return kind && n > 0 ? [{ card, kind, n, kept: true }] : [];
   });

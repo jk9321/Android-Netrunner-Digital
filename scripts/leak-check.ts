@@ -68,7 +68,7 @@ export function visibility(state: GameState, side: SideCode): { hidden: CardInst
   const c = state.corp;
   const r = state.runner;
   const hidden: CardInstance[] = [...c.rd, ...r.stack, ...(state.setAside ?? [])]; // set-aside cards: facedown (4.8.4), shown only through a prompt
-  const open: CardInstance[] = [c.identity, r.identity, ...c.archives.faceUp, ...c.scoreArea, ...r.scoreArea, ...r.heap, ...r.rig.programs, ...r.rig.hardware, ...r.rig.resources, ...state.removedFromGame];
+  const open: CardInstance[] = [c.identity, r.identity, ...c.archives.faceUp, ...c.scoreArea, ...r.scoreArea, ...r.heap, ...r.rig.programs, ...r.rig.hardware, ...r.rig.resources, ...state.removedFromGame, ...(c.lockdown ? [c.lockdown] : [])];
   const installed = Object.values(c.servers).flatMap(s => [...s.ice, ...s.root]);
   if (side === 'corp') {
     open.push(...c.hq, ...c.archives.faceDown, ...installed);

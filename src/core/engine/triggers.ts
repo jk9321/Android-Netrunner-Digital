@@ -43,6 +43,7 @@ export function eachActiveCard(state: GameState, side: SideCode | undefined, see
     }
     // Runner cards added to the Corp's score area as agendas (Word on the Street) are not the Corp's to use
     for (const c of state.corp.scoreArea) if (cardDef(c).side_code === 'corp') visit(c);
+    if (state.corp.lockdown) visit(state.corp.lockdown);
   }
   if (side !== 'corp') {
     const { programs, hardware, resources } = state.runner.rig;
@@ -50,6 +51,7 @@ export function eachActiveCard(state: GameState, side: SideCode | undefined, see
     for (const c of programs) visit(c);
     for (const c of hardware) visit(c);
     for (const c of resources) visit(c);
+    for (const c of state.runner.scoreArea) if (getCardScript(c.cardCode)?.activeInRunnerScoreArea?.(state, c)) visit(c);
   }
 }
 

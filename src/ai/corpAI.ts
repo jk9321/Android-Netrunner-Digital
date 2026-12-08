@@ -4,7 +4,7 @@ import { agentDecision } from './pricing';
 import { inDecision } from './handValues';
 import { PlanMemory, corpDecisionView, dominated, planTurn, plannerOn, promptCardsInPlace } from './turnPlanner';
 import { type ReplyCall, replySampled } from './runnerReply';
-import { decideRez } from './corp/rez';
+import { decideRez, letInValue } from './corp/rez';
 import { holdingRezIds, rezMoney } from './corp/rezMoney';
 import { runStands } from './corp/hold';
 import { runLoss } from './corp/pools';
@@ -97,6 +97,8 @@ registerCorpPorts({
   // The run term in prompts.ts (the hold owner's run stand with its key; the let-in loss)
   runStands,
   runLoss,
+  // The trace bid in prompts.ts (a trace that stops the run's steals and trashes)
+  letIn: state => letInValue(state),
   // The price of an ice in R&D (handValues.ts placedIce): where the order offers its install
   iceServers: offeredIceServers,
 });
