@@ -142,14 +142,18 @@ describe('X-05: the Runner orders its own abilities too (red team M9)', () => {
 });
 
 // Red team M7: the engine fuzzer's invariant (no parked ability with no question pending) on random games of decks that
-// order abilities: Jeff's AU Co. + Cohort game (report 25) and deal 1681 (Tāo Salonga + Pantograph, Manegarm + Anoetic)
+// order abilities: Jeff's AU Co. + Cohort game (report 25) and deal 1681 (Tāo Salonga + Pantograph, Manegarm + Anoetic).
+// Each deck pair has its own window of 12 fuzz seeds, one where the question comes up and is answered out of order.
 describe('X-05: random play through the order question keeps every invariant', () => {
   const decks = (f: string) => JSON.parse(readFileSync(`tests/fixtures/${f}`, 'utf8')).config;
-  it.each(['human-games/report-25.json', 'counted-scoring/deal-1681.json'])('%s decks, 12 random games', { timeout: 60_000 }, f => {
+  it.each([
+    ['human-games/report-25.json', 25],
+    ['counted-scoring/deal-1681.json', 0],
+  ] as const)('%s decks, 12 random games', { timeout: 60_000 }, (f, from) => {
     const { corpDeck, runnerDeck } = decks(f);
     let asked = 0;
     let reordered = 0;
-    for (let seed = 1; seed <= 12; seed++) {
+    for (let seed = from + 1; seed <= from + 12; seed++) {
       const res = fuzzEngineGame(4100 + seed, corpDeck, runnerDeck, { maxSteps: 1500 });
       expect(JSON.stringify(res.failures.slice(0, 1)).slice(0, 900), `seed ${4100 + seed}`).toBe("[]");
       let st: GameState = { ...createInitialGameState(deckGameSetup(4100 + seed, corpDeck, runnerDeck)), stops: res.stops };
@@ -169,19 +173,19 @@ describe('X-05: random play through the order question keeps every invariant', (
 });
 
 // Red team S6: Jeff's own beta game (bug report 25), the turn X-05 was found on. Rewritten for X-05
-// (scripts/x05/rewrite-move-fixtures.ts): move 132 answers the order question with AU Co. (the engine's order, as Jeff's
+// (scripts/x05/rewrite-move-fixtures.ts): move 134 answers the order question with AU Co. (the engine's order, as Jeff's
 // game played it), then AU Co.'s two questions, then Cohort's, whose HQ list now holds the cards AU Co. added.
 describe('X-05: report 25, AU Co. + Cohort Guidance Program as Jeff met them', () => {
-  it('moves 132-136: the order question, AU Co. resolved fully, then Cohort offers every HQ card', () => {
+  it('moves 134-138: the order question, AU Co. resolved fully, then Cohort offers every HQ card', () => {
     const r = JSON.parse(readFileSync('tests/fixtures/human-games/report-25.json', 'utf8'));
     let s: GameState = createInitialGameState(deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck));
     if (r.startStops) s = { ...s, stops: r.startStops };
-    for (let i = 0; i < 132; i++) s = executeAction(s, r.moves[i]);
+    for (let i = 0; i < 134; i++) s = executeAction(s, r.moves[i]);
     expect(steps(s)).toEqual([`${AU_CO}:${ABILITY_ORDER_STEP}`, `${AU_CO}:use`]);
     expect(options(s).map(o => o.label)).toEqual(['AU Co.: The Gold Standard in Clones', 'Cohort Guidance Program']);
-    for (let i = 132; i < 135; i++) s = executeAction(s, r.moves[i]);
+    for (let i = 134; i < 137; i++) s = executeAction(s, r.moves[i]);
     expect(steps(s)).toEqual([`${COHORT}:mode`]);
-    s = executeAction(s, r.moves[135]);
+    s = executeAction(s, r.moves[137]);
     expect(steps(s)).toEqual([`${COHORT}:hq`]);
     expect([...front(s).candidateIds!].sort()).toEqual(s.corp.hq.map(c => c.instanceId).sort());
   });
