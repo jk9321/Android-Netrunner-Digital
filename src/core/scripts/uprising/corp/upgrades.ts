@@ -3,8 +3,9 @@ import { GameState } from '../../../types/state';
 import { addLog } from '../../../engine/log';
 import { endTheRun } from '../../../engine/runEnd';
 import { encounterOtherIce } from '../../../engine/ice';
-import { locateCorpCard, noteArchived, removeCard } from '../../../engine/helpers';
-import { bumpTurnFlag, drawForEffect, trashInstalledCard } from '../../../engine/cardEffects';
+import { findInstalledCorpCard, locateCorpCard, noteArchived, removeCard } from '../../../engine/helpers';
+import { firstThisTurn } from '../../../engine/triggers';
+import { drawForEffect, trashInstalledCard } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { answerUnlessPays, gainCredits, unlessPaysQuestion } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
@@ -15,23 +16,30 @@ const ownServer = (ctx: EffectContext) => serverOf(ctx.state, ctx.card);
 
 // Tranquility Home Grid (Region): Remote server only. The first time each turn you install a card
 // in the root of this server, gain 2[credit] or draw 1 card. Limit 1 region per server.
-const tranquilityKey = (card: CardInstance) => `tranquility:${card.instanceId}`;
+// "The first time" counts every install in that server's root this turn, Tranquility rezzed or not, installed yet or
+// not (rules 9.3.2b, 9.6.5b): one count per server (the bucket). Its own install into the root is not counted.
+const TRANQUILITY = '26105';
+const rootServerOf = (state: GameState, card: CardInstance): string | undefined => {
+  const at = findInstalledCorpCard(state, card.instanceId);
+  return at?.location === 'root' ? at.server.id : undefined;
+};
 
 const tranquilityFlow = prompts({
-  pick: choice(({ state }, a) => {
+  pick: choice(({ state, card }, a) => {
     if (a.optionId === 'draw') return void drawForEffect(state, 'corp', 1, 'Tranquility Home Grid');
-    gainCredits(state, 'corp', 2);
+    gainCredits(state, 'corp', 2, card);
     addLog(state, 'corp', 'Corp gained 2 [credit] (Tranquility Home Grid).');
   }),
 });
 
 const tranquilityHomeGrid: CardScript = {
   installOnly: 'remote',
+  firstEachTurn: { installed: (state, e) => (e.card.cardCode === TRANQUILITY ? false : (rootServerOf(state, e.card) ?? false)) },
   triggers: {
     installed: (ctx, e) => {
       const server = ownServer(ctx);
       if (!server?.root.includes(e.card) || e.card.instanceId === ctx.card.instanceId) return;
-      if (bumpTurnFlag(ctx.state, tranquilityKey(ctx.card)) !== 1) return;
+      if (!firstThisTurn(ctx.state, ctx.card, server.id)) return;
       tranquilityFlow.choice(
         ctx,
         'pick',

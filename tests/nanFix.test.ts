@@ -41,16 +41,16 @@ const title = (c: CardInstance | undefined) => (c ? cardDef(c).title : '');
 const iceById = (s: GameState, id: string) => Object.values(s.corp.servers).flatMap(v => v.ice).find(c => c.instanceId === id);
 
 describe('issue #47: no NaN board value with Slap Vandal installed', () => {
-  // Moves 175-199: Slap Vandal installed on Event Horizon (180-181), then the turn-11 run on remote-5 and the steal
-  const game = states(175, 199);
-  const at = (i: number) => game[i - 175];
+  // Moves 176-200: Slap Vandal installed on Event Horizon (181-182), then the turn-11 run on remote-5 and the steal
+  const game = states(176, 200);
+  const at = (i: number) => game[i - 176];
 
   it('evaluate is finite for both sides from the Slap Vandal install through the turn-11 steal', () => {
     expect(game.filter(s => !finite(s)).length).toBe(0);
   }, 120_000);
 
   it('Slap Vandal prices one subroutine on its host for 1 credit, never two (its card text: once per encounter)', () => {
-    const s = at(195);
+    const s = at(196);
     const host = s.corp.servers.rd.ice.find(c => title(c) === 'Event Horizon')!;
     const one = bestBreakPlan(s, host, 1);
     expect(title(one?.breaker)).toBe('Slap Vandal');
@@ -62,8 +62,8 @@ describe('issue #47: no NaN board value with Slap Vandal installed', () => {
   it('turn-11 run on remote-5 (Send a Message behind Pharos and Bumi 1.0, Corp 18 credits): the Corp rezzes both (6.9.2b)', () => {
     const corp = createAgent('corp', 'normal');
     for (const [i, ice] of [
-      [192, 'Bumi 1.0'],
-      [195, 'Pharos'],
+      [193, 'Bumi 1.0'],
+      [196, 'Pharos'],
     ] as const) {
       const s = at(i);
       const approached = s.corp.servers['remote-5'].ice[s.activeRun!.icePosition!];
@@ -76,7 +76,7 @@ describe('issue #47: no NaN board value with Slap Vandal installed', () => {
   }, 60_000);
 
   it("Send a Message stolen: the Corp uses its free rez on Pharos (it declined it with the NaN)", () => {
-    const s = at(199);
+    const s = at(200);
     const pick = createAgent('corp', 'normal').chooseAction(s) as { type: string; choice?: { cardInstanceIds?: string[] } };
     expect(pick.type).toBe('RESOLVE_PROMPT');
     expect((pick.choice?.cardInstanceIds ?? []).map(id => title(iceById(s, id)))).toEqual(['Pharos']);

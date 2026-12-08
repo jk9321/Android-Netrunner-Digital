@@ -23,7 +23,7 @@ const fullyFlow = prompts({
   pick: choice<{ left: number }>((ctx, a, data) => {
     if (a.optionId === 'draw') drawForEffect(ctx.state, 'corp', 2, 'Fully Operational');
     else {
-      gainCredits(ctx.state, 'corp', 2);
+      gainCredits(ctx.state, 'corp', 2, ctx.card);
       addLog(ctx.state, 'corp', 'Corp gained 2 [credit] (Fully Operational).');
     }
     if (data.left > 1) askFully(ctx, data.left - 1);
@@ -63,7 +63,7 @@ const rlcFlow = prompts({
     const { state } = ctx;
     if (a.optionId === 'draw') drawForEffect(state, 'corp', 2, 'Red Level Clearance');
     else if (a.optionId === 'credits') {
-      gainCredits(state, 'corp', 2);
+      gainCredits(state, 'corp', 2, ctx.card);
       addLog(state, 'corp', 'Corp gained 2 [credit] (Red Level Clearance).');
     } else if (a.optionId === 'click') {
       state.corp.clicks += 1;

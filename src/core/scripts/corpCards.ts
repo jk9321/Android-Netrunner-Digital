@@ -4,11 +4,11 @@ import { GameState } from '../types/state';
 import { cardDef } from '../cards';
 import { shuffleRD } from '../engine/rdKnowledge';
 import { addLog } from '../engine/log';
-import { findInstalledCorpCard, removeCard, revealInHand, noteArchived } from '../engine/helpers';
+import { findInstalledCorpCard, removeCard, revealInHand } from '../engine/helpers';
 import { rezForFree } from '../engine/actions/corp';
 import { dealMeatDamage, dealNetDamage, giveTags } from '../engine/damage';
 import { endTheRun } from '../engine/runEnd';
-import { availableCredits, drawForEffect, installedIce, loadCredits, mayRez, noteRevealed, spendCredits, takeHostedCredits, trashInstalledCard, turnFlag, TurnFlag } from '../engine/cardEffects';
+import { availableCredits, corpTrashFromHQ, drawForEffect, installedIce, loadCredits, mayRez, noteRevealed, spendCredits, takeHostedCredits, trashInstalledCard, turnFlag, TurnFlag } from '../engine/cardEffects';
 import { CardScript, EffectContext } from './types';
 import { gainCredits } from './effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from './steps';
@@ -29,17 +29,6 @@ function shuffleArchivesIntoRD(state: GameState, ids: string[]): void {
   }
   shuffleRD(state);
   addLog(state, 'corp', `Corp shuffled ${ids.length} card(s) from Archives into R&D.`);
-}
-
-/** Trashes cards from HQ (facedown into Archives). */
-function trashFromHQ(state: GameState, ids: string[]): void {
-  for (const id of ids) {
-    const card = state.corp.hq.find(c => c.instanceId === id);
-    if (!card) continue;
-    removeCard(state.corp.hq, card);
-    state.corp.archives.faceDown.push(card);
-    noteArchived(state);
-  }
 }
 
 /** The server a Corp card is installed in, if it is installed. */
@@ -88,9 +77,9 @@ const restoringHumanity: CardScript = {
 
 // NBN: Reality Plus: The first time each turn the Runner takes a tag, gain 2 credits or draw 2 cards.
 const realityFlow = prompts({
-  choice: choice(({ state }, a) => {
+  choice: choice(({ state, card }, a) => {
     if (a.optionId === 'credits') {
-      gainCredits(state, 'corp', 2);
+      gainCredits(state, 'corp', 2, card);
       addLog(state, 'corp', 'Corp gained 2 [credit] (Reality Plus).');
     } else {
       drawForEffect(state, 'corp', 2, 'Reality Plus');
@@ -147,7 +136,7 @@ const askLongevityShuffle = (ctx: EffectContext) => {
 };
 const longevityFlow = prompts({
   trash: cards((ctx, a) => {
-    trashFromHQ(ctx.state, a.ids);
+    corpTrashFromHQ(ctx.state, a.ids);
     addLog(ctx.state, 'corp', `Corp trashed ${a.ids.length} card(s) from HQ.`);
     askLongevityShuffle(ctx);
   }),
@@ -201,7 +190,7 @@ const offworldOffice: CardScript = {
   triggers: {
     agenda_scored: (ctx, e) => {
       if (!isSelf(ctx, e.card)) return;
-      gainCredits(ctx.state, 'corp', 7);
+      gainCredits(ctx.state, 'corp', 7, ctx.card);
       addLog(ctx.state, 'corp', 'Corp gained 7 [credit] (Offworld Office).');
     },
   },
@@ -396,7 +385,7 @@ const anoeticFlow = prompts({
       return;
     }
     state.corp.credits -= 2;
-    trashFromHQ(state, a.ids);
+    corpTrashFromHQ(state, a.ids);
     addLog(state, 'corp', 'Corp paid 2 [credit] and trashed 2 cards from HQ (Anoetic Void).');
     endTheRun(state);
   }),
