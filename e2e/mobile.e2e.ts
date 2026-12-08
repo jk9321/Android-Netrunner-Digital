@@ -291,7 +291,17 @@ test('mobile run sheet highlights bottom edge when a matching icebreaker sits of
   await expect(page.getByTestId('encounter-pinned-header')).toBeVisible();
   await expect(page.getByTestId('wrong-type-breakers-toggle')).toContainText('2 other breakers (wrong type)');
 
-  const headerTopBefore = (await page.getByTestId('encounter-pinned-header').boundingBox())!.y;
+  // The run sheet's open animation can still be settling by a few px; measure only once two reads agree
+  const headerTop = async () => (await page.getByTestId('encounter-pinned-header').boundingBox())!.y;
+  let lastTop = Number.NaN;
+  await expect
+    .poll(async () => {
+      const prev = lastTop;
+      lastTop = await headerTop();
+      return Math.abs(lastTop - prev) < 0.5;
+    }, { intervals: [100] })
+    .toBe(true);
+  const headerTopBefore = lastTop;
 
   const bottomEdge = page.getByTestId('run-overlay-scroll-edge-end');
   await expect(bottomEdge).toBeVisible();
@@ -306,7 +316,7 @@ test('mobile run sheet highlights bottom edge when a matching icebreaker sits of
     }
   });
   await expect(bottomEdge).toHaveCount(0);
-  const headerTopAfter = (await page.getByTestId('encounter-pinned-header').boundingBox())!.y;
+  const headerTopAfter = await headerTop();
   expect(Math.abs(headerTopAfter - headerTopBefore)).toBeLessThanOrEqual(1);
 
   expect(errors).toEqual([]);
