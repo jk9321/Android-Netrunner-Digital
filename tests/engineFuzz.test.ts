@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { FUZZ_CORPS, FUZZ_DECKS, FUZZ_RUNNERS, checkInvariants, cardsByZone, fuzzEngineGame, pairing, summaryLine } from '../scripts/engine-fuzz-check';
-import { createInitialGameState, executeAction, getLegalActions } from '../src/core';
+import { actingSide, createInitialGameState, executeAction, getLegalActions } from '../src/core';
 import { rdShuffleProbe } from '../src/core/engine/rdKnowledge';
 import { handUpkeepCheck } from '../src/core/engine/helpers';
 import { deckGameSetup } from '../src/data/decks';
-import { newGame } from './helpers';
+import { newGame, startRunnerTurn } from './helpers';
+import { createCardInstance } from '../src/core/engine/gameState';
+import { turnKey } from '../src/core/engine/helpers';
+import { discardStepCheck } from '../src/core/engine/actions/turn';
 
 // Engine-invariant fuzzer, tier 1 (tiers 2 and 3 are scripts/engine-fuzz.ts on GitHub Actions: nightly, and the deep
 // run before each new set and before beta merges to main). Fixed seeds, so it is deterministic and gates CI. Random
@@ -116,6 +119,38 @@ describe('Engine fuzzer, seeds that reach a drawn R&D card installed unseen (R-1
     const res = fuzzEngineGame(seed, deck(corp), deck(runner), { maxSteps: steps });
     expect(res.failures.length ? summaryLine(res) : '').toBe('');
   }, 30_000);
+});
+
+// Rules 5.7.2: the Runner's discard step (a) comes before the paid ability window (b) and the turn's formal end (d), where
+// "conditions related to the turn or discard phase ending are met". The Class Act draws 4 there ("When a discard phase
+// ends, if you installed this resource this turn"), so the Runner may legally end its turn over its hand size. Found by
+// tier 1 when the beta picker's Standard lists moved the pairings (core-fashion-lab v nrdb-real-reg-crim, seed 8).
+describe('Engine fuzzer: the hand is checked at the discard step, not after the discard phase ends (5.5.4, 5.7.2)', () => {
+  it('The Class Act draws 4 as the discard phase ends: the Runner ends its turn with 6, and no check fails', () => {
+    const s = newGame();
+    startRunnerTurn(s);
+    s.runner.grip.splice(2);
+    s.runner.clicks = 0;
+    const ca = createCardInstance(s, '26018');
+    ca.installedTurn = turnKey(s);
+    s.runner.rig.resources.push(ca);
+    const ids = new Set(cardsByZone(s).map(x => x.card.instanceId));
+    discardStepCheck.on = true;
+    try {
+      let next = executeAction(s, { type: 'END_TURN', player: 'runner' });
+      // The window after discarding, then the draw of 4 (its first-draw look puts 1 card at the bottom: a draw still of 4)
+      for (let i = 0; i < 10 && next.turnStep?.kind === 'end_turn'; i++) {
+        const legal = getLegalActions(next, actingSide(next)!);
+        next = executeAction(next, legal.find(a => a.type === 'PASS') ?? legal.find(a => a.type === 'RESOLVE_PROMPT')!);
+      }
+      expect(discardStepCheck.last).toEqual({ side: 'runner', hand: 2, limit: 5, skipped: false });
+      expect(next.runner.grip).toHaveLength(6);
+      expect(checkInvariants(next, s, ids).failures.map(f => f.check)).not.toContain('hand-size-at-discard-step');
+    } finally {
+      discardStepCheck.on = false;
+      discardStepCheck.last = null;
+    }
+  });
 });
 
 // The checks must be able to fail: break a copy of a real state and each one fires.

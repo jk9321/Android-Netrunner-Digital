@@ -36,6 +36,7 @@ import { STEAL_COST_STEP } from '../src/core/engine/actions/run';
 import { RESOURCE_TRASH_STEP } from '../src/core/engine/actions/basic';
 import { MEMORY_LIMIT_STEP } from '../src/core/engine/checkpoint';
 import { ABILITY_ORDER_STEP, abilityOrderHook } from '../src/core/engine/triggers';
+import { discardStepCheck } from '../src/core/engine/actions/turn';
 import type { DeckList } from '../src/data/decks';
 import { ALL_DECKS } from './nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
@@ -294,12 +295,14 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
   const turnPassed = !!prev && prev.activePlayer !== state.activePlayer;
   if (prev && !over && settled && !pastDiscard(prevStage) && (pastDiscard(stage) || turnPassed)) {
     const ended = prev.activePlayer;
-    const hand = ended === 'corp' ? state.corp.hq : state.runner.grip;
-    // When the turn passes in the same action, the next turn has already begun and its "when your turn begins"
-    // abilities have resolved (5.6.1d: Dr. Vientiane Keeling adds a counter, -1 Runner hand size). The limit the
-    // discard step used is the one before that, so read it on the state the action started from (5.5.4, 5.6.1d)
-    const limit = maxHandSize(turnPassed ? prev : state, ended);
-    check(hand.length <= Math.max(0, limit), 'hand-size-at-discard-step', '5.5.4, 5.5.4c', () => `${ended} finished its discard step with ${hand.length} cards, max hand size ${limit}`);
+    // The engine's record of the discard step as it finished (fuzzEngineGame turns it on): when the turn passes in the
+    // same action, abilities as the discard phase ends (5.7.2d: The Class Act draws 4) and as the next turn begins
+    // (5.6.1d: Dr. Vientiane Keeling, -1 Runner hand size) have already changed the hand and the limit since the step
+    const seen = discardStepCheck.last?.side === ended ? discardStepCheck.last : null;
+    // Without a record (a hand-made state): the hand now, the limit on the state the action started from (5.5.4, 5.6.1d)
+    const hand = seen ? seen.hand : (ended === 'corp' ? state.corp.hq : state.runner.grip).length;
+    const limit = seen ? seen.limit : maxHandSize(turnPassed ? prev : state, ended);
+    check(!!seen?.skipped || hand <= Math.max(0, limit), 'hand-size-at-discard-step', '5.5.4, 5.5.4c', () => `${ended} finished its discard step with ${hand} cards, max hand size ${limit}`);
     if (ended === 'runner') check(limit >= 0, 'flatline-negative-hand-size', '1.7.2b, 5.5.4a', () => `the Runner reached its discard step with max hand size ${limit} and was not flatlined`);
   }
 
@@ -536,13 +539,17 @@ export function auditOrderQuestion(before: GameState, after: GameState, card: st
 export function fuzzEngineGame(seed: number, corp: DeckList, runner: DeckList, opts: FuzzOptions = {}): EngineFuzzResult {
   const was = handUpkeepCheck.on;
   const audit = abilityOrderHook.audit;
+  const discard = discardStepCheck.on;
   handUpkeepCheck.on = true;
+  discardStepCheck.on = true;
   abilityOrderHook.audit = auditOrderQuestion;
   try {
     return fuzzOneGame(seed, corp, runner, opts);
   } finally {
     handUpkeepCheck.on = was;
     abilityOrderHook.audit = audit;
+    discardStepCheck.on = discard;
+    discardStepCheck.last = null;
   }
 }
 
@@ -663,11 +670,15 @@ function fuzzOneGame(seed: number, corp: DeckList, runner: DeckList, opts: FuzzO
       action = game.last;
       rdShuffleProbe.shuffles = probeBefore!.shuffles;
       rdShuffleProbe.corpSeenSince = new Set(probeBefore!.seen);
-      if (next && action) executeAction(state, action); // same move, same shuffles; the copy is not kept
+      // same move, same shuffles; the copy is not kept. It also leaves the real move's discard step record, not the
+      // look-ahead's (discardStepCheck)
+      discardStepCheck.last = null;
+      if (next && action) executeAction(state, action);
     } else action = opts.actions ? opts.actions[step] : pickAction(getLegalActions(state, side), rng);
     if (!action) break; // no legal action: already reported by the invariants
     step++;
     actions.push(action);
+    if (!next) discardStepCheck.last = null;
     try {
       next ??= executeAction(state, action);
     } catch (e) {
