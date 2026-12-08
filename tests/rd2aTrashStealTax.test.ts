@@ -334,7 +334,7 @@ describe('R-204 F4, red team S4: a walk end that cannot steal or trash (BreachRe
       inDecision(s, 'runner', () => {
         const q = gatherRun(s, 'remote-1', {});
         if (typeof q === 'string') throw new Error(q);
-        const e: EndBoard = { kind: 'breach', pool: 5, clicks: 3, fund: 0, hosted: 0, stealth: 0, grip: s.runner.grip.length, damage: 0, core: 0, discard: 0, tags: 0, virus: [], power: [], gone: [], bounced: [], noSteal, labels: [], corp: s.corp.credits, up: [] };
+        const e: EndBoard = { kind: 'breach', pool: 5, clicks: 3, fund: 0, hosted: 0, stealth: 0, programs: 0, grip: s.runner.grip.length, damage: 0, core: 0, discard: 0, tags: 0, virus: [], power: [], gone: [], bounced: [], noSteal, labels: [], corp: s.corp.credits, up: [] };
         return endParts(s, q, {}, outsidePrice(s, q, {}), 5, e).breach;
       });
     expect(breachOf(true)).toBeLessThan(0);

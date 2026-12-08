@@ -15,7 +15,7 @@ import { linkValue } from '../../core/scripts/effects';
 import { additionalRunCost } from '../../core/engine/actions/run';
 import { activeCards } from '../../core/engine/triggers';
 import { serverApproachTolls } from '../walk/tolls';
-import { isCentral, runCreditKind } from '../walk/runCredits';
+import { isCentral, runCreditKind, type RunCreditKind } from '../walk/runCredits';
 import { rigHostsOf } from '../walk/hosts';
 import type { BypassCard, Lender, LineStep, Reading, RigFacts, RunBegin, SearchIce, SearchTarget, WalkBoard, WalkIce, WalkPlan, WalkState, WalkTarget } from '../walk/traversal';
 // The walk's state and search types, its lender rule and searchTarget live in src/ai/walk/traversal.ts; re-exported for
@@ -315,7 +315,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
     const hostedHere = (f: (x: CardInstance) => boolean) => start.rig.flatMap((r, i) => (r.hostedOnId === c.instanceId && f(r) ? [i] : []));
     const bypassers = hostedHere(r => !!CARDS[r.cardCode]?.holdFacts?.hostBypass).map(i => {
       const b = CARDS[start.rig[i].cardCode].holdFacts!.hostBypass!;
-      return { idx: i, per: b.creditsPerSubroutine, unless: b.unlessSubtype };
+      return { idx: i, per: b.creditsPerSubroutine, unless: b.unlessSubtype, program: cardDef(start.rig[i]).type_code === 'program' };
     });
     // A turn ahead meets every ice in an encounter of its own (6.9.3): the encounter under way's switches are not read
     const subs = plannedSubroutines(start.runnerTurn ? outsideEncounter(view) : view, up).map(sub => subroutineFacts(sub.label));
@@ -673,22 +673,25 @@ function lenderViews(state: GameState, walked: Map<string, WalkIce>, derezzed: S
  * too; `hosted`, the credits on the other cards that pay during runs, any cost but a stealth part. On the Runner's turn,
  * the rig's (runStealthCredits' stealth cards; Methuselah, Touchstone); during the run under way, the engine's: its run payers
  * (availableCredits less the pool it counts, none with the pool locked, and the fund; Trick Shot's and Aircheck's
- * hosted credits too) and its stealth credits. Read by the turn's first state and the run under way alike.
+ * hosted credits too) and its stealth credits. R-284 `programs`: the credits on cards that pay only programs' costs
+ * (Trickster Taka, Mantle; rules 1.10.4b), in neither of the others. Read by the turn's first state and the run under way alike.
  */
-function runCredits(state: GameState, start: WalkStart, servers?: string[]): { hosted: number; stealth: number } {
+function runCredits(state: GameState, start: WalkStart, servers?: string[]): { hosted: number; stealth: number; programs: number } {
   const run = state.activeRun;
+  // Cezve's credits count where a run of the turn is on a central server (all of them, whichever run spends them: an
+  // over-count for a turn that runs a remote and a central, a declared approximation)
+  const central = run && !start.runnerTurn ? isCentral(run.server) : !servers || servers.some(isCentral);
+  const kindOf = (c: CardInstance) => runCreditKind(c, central, programRunCreditsOf(c.cardCode));
   if (run && !start.runnerTurn) {
     const stealth = stealthCredits(state);
     const pool = runFlagOf(run, RunFlag.poolLocked) > 0 ? 0 : state.runner.credits;
-    // Credits that pay only programs' costs (Trickster Taka: the engine's paysFor, purpose 'program') join the hosted sum
-    const programs = start.rig.filter(c => programRunCreditsOf(c.cardCode) && getCardScript(c.cardCode)?.paysFor?.(state, c, { kind: 'program', card: c })).reduce((n, c) => n + counters(c, 'credit'), 0);
-    return { hosted: availableCredits(state, 'runner') - pool - run.bonusCredits - (run.badPublicityCredits ?? 0) - stealth + programs, stealth };
+    // R-284: the credits that pay only programs' costs (runCreditKind's `programs`, as the engine's paysFor lets them pay
+    // a program now: Taka during a run, Mantle) are their own sum; the engine's general and stealth sums hold none of them
+    const programs = start.rig.filter(c => kindOf(c) === 'programs' && getCardScript(c.cardCode)?.paysFor?.(state, c, { kind: 'program', card: c })).reduce((n, c) => n + counters(c, 'credit'), 0);
+    return { hosted: availableCredits(state, 'runner') - pool - run.bonusCredits - (run.badPublicityCredits ?? 0) - stealth, stealth, programs };
   }
-  // Cezve's credits count where a run of the turn is on a central server (all of them, whichever run spends them: an
-  // over-count for a turn that runs a remote and a central, a declared approximation)
-  const central = !servers || servers.some(isCentral);
-  const sum = (kind: 'hosted' | 'stealth') => start.rig.filter(c => runCreditKind(c, central, programRunCreditsOf(c.cardCode)) === kind).reduce((n, c) => n + counters(c, 'credit'), 0);
-  return { hosted: sum('hosted'), stealth: sum('stealth') };
+  const sum = (kind: RunCreditKind) => start.rig.filter(c => kindOf(c) === kind).reduce((n, c) => n + counters(c, 'credit'), 0);
+  return { hosted: sum('hosted'), stealth: sum('stealth'), programs: sum('programs') };
 }
 
 /** The rig indexes the run under way trashes as it ends (trashAtRunEnd: Mayfly used, "When this run ends, trash this program"): a later use costs no second trash. */

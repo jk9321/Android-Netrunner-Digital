@@ -54,6 +54,8 @@ export interface EndBoard {
   fund: number;
   hosted: number;
   stealth: number;
+  /** R-284: credits left on the cards that pay only programs' costs (no access money; their spend is priced in counters). */
+  programs: number;
   grip: number;
   /** Cards damage took (net, meat and core), and of them the core damage. */
   damage: number;
@@ -182,7 +184,8 @@ export function accessPurse(state: GameState): BreachPurse {
   const run = state.activeRun;
   const total = availableCredits(state, 'runner');
   if (!run || run.accessOnly) return { pool: total, runOnly: 0, fund: 0, clicks: state.runner.clicks, keptRates: [] };
-  const payers = payersOf(state);
+  // R-284: the program-only payers' credits pay no access cost (rules 1.10.4b), and the engine's total holds none of them
+  const payers = payersOf(state).filter(p => p.kind !== 'programs');
   const hosted = payers.reduce((n, p) => n + p.n, 0);
   const fund = run.bonusCredits + (run.badPublicityCredits ?? 0);
   const left = leftAfter(state, payers, 0, 0);
@@ -293,7 +296,7 @@ export type BreachMemo = Map<string, { breach: number; win: number }>;
  * purse's parts apart, since the purse prices the fund apart from the hosted and stealth credits, runs.ts purseSpend).
  * And `reran`, since the purse holds the card's success credits only on its own run's success (successGain).
  */
-export const breachMemoKey = (e: EndBoard): string => `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund}|${e.hosted}|${e.stealth}|${e.up}|${e.dest ?? ''}${e.reran ? '|r' : ''}`;
+export const breachMemoKey = (e: EndBoard): string => `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.up}|${e.dest ?? ''}${e.reran ? '|r' : ''}`;
 
 /**
  * endWorth's parts (EndParts). `lost`: grip cards the asked board lost by chance before the walk (LineOptions.lost).
@@ -360,7 +363,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   const cards = e.damage + e.discard;
   const damage = damageMark(state, cards, e.clicks, lost) + (e.core > 0 ? e.core * coreDamageWorth(state) : 0);
   const tags = e.tags > first.tags ? (e.tags - first.tags) * tagCost(state) : 0;
-  let counters = cardSpendWorth(afterEncounter(state), payersOf(state), first.hosted - e.hosted, first.stealth - e.stealth);
+  let counters = cardSpendWorth(afterEncounter(state), payersOf(state), first.hosted - e.hosted, first.stealth - e.stealth, first.programs - e.programs);
   for (let i = 0; i < rig.length; i++) {
     const v = first.virus[i] - e.virus[i];
     const p = first.power[i] - e.power[i];

@@ -136,8 +136,12 @@ export interface WalkIce {
   room?: number;
   /** Rig indexes of the Botulus programs it hosts ("Hosted virus counter: Break 1 subroutine on host ice"). */
   botulus: number[];
-  /** Hosted cards that bypass it for credits (Physarum Entangler): rig index, credits a subroutine, the subtype it can't bypass. */
-  bypassers: { idx: number; per: number; unless: string }[];
+  /**
+   * Hosted cards that bypass it for credits (Physarum Entangler): rig index, credits a subroutine, the subtype it can't
+   * bypass; `program`: the card is a program, so its cost is a program's own (the engine's abilityPurpose; R-284: the
+   * program-only payers help, ownPay).
+   */
+  bypassers: { idx: number; per: number; unless: string; program: boolean }[];
   /** Its own break ability for credits ("3 credits: Break 1 subroutine on this ice", N-Pot). */
   selfCredits?: number;
   /** A bioroid: the Runner may break its subroutines with clicks (bioroidBreakClicks, by the number broken). */
@@ -199,6 +203,8 @@ export interface WalkTarget {
 export interface WalkRedirect {
   forced: boolean;
   stealth: number;
+  /** R-284: the redirect's card is a program, so its stealth cost is its own ability's (Baker; the engine's abilityPurpose): the program-only payers help. */
+  program: boolean;
   to: { server: string; approach?: TollFacts[] }[];
 }
 
@@ -394,6 +400,11 @@ export interface WalkState {
   hosted: number;
   /** Credits on stealth cards (runCredits): a plan's stealth part, and any other cost during a run too. */
   stealth: number;
+  /**
+   * R-284: credits on cards that pay only programs' costs during runs (runCreditKind's `programs`: Trickster Taka, Mantle;
+   * rules 1.10.4b): a break plan's breaks, boosts and stealth part (payPlan), never another cost (pay).
+   */
+  programs: number;
   /** Counters on each rig card (by rig index). */
   virus: number[];
   power: number[];
@@ -671,7 +682,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // 'thisRun' question past the approach has only the tolls whose prompt is open, serverTolls)
     // A redirect names its destinations and their tolls (R-211: a node past the last ice)
     const tolled = (server: string, list?: TollFacts[]) => (list?.length ? `${server}^${list.length}` : server);
-    const redirected = (t: SearchTarget) => (t.redirect ? `>${t.redirect.forced ? '!' : `$${t.redirect.stealth}`}${t.redirect.to.map(d => tolled(d.server, d.approach)).join(',')}` : '');
+    const redirected = (t: SearchTarget) => (t.redirect ? `>${t.redirect.forced ? '!' : `$${t.redirect.stealth}${t.redirect.program ? 'p' : ''}`}${t.redirect.to.map(d => tolled(d.server, d.approach)).join(',')}` : '');
     const name = (t: SearchTarget) => `${tolled(t.server, t.approach)}${redirected(t)}`;
     this.inner = targets.map(t => t.ice.map((_, pos) => `${name(t)}:${t.ice.slice(0, retries ? t.ice.length : pos + 1).map(flags).join('')}`));
     this.later = targets.map((_, j) => targets.slice(j + 1).map(t => `${name(t)}:${t.ice.map(flags).join('')}`).join('/'));
@@ -740,7 +751,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
 
   /** The walk state in a memo key (run j: the clicks only where they are read, the stack where a run may follow). */
   private wsKey(ws: S, j: number): string {
-    return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.board.firstEnd ? (ws.endUsed ? '|E' : '|e') : ''}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${ws.startRun ? '|S' : ''}${ws.owed ? `|o${ws.owed}` : ''}${ws.swap ? '|W' : ''}${ws.lost ? `|l${ws.lost}` : ''}${this.r.keyTail(ws)}`;
+    return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${ws.programs}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.board.firstEnd ? (ws.endUsed ? '|E' : '|e') : ''}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${ws.startRun ? '|S' : ''}${ws.owed ? `|o${ws.owed}` : ''}${ws.swap ? '|W' : ''}${ws.lost ? `|l${ws.lost}` : ''}${this.r.keyTail(ws)}`;
   }
 
   /** The bypass uses spent, for a memo key, where read (`run`: the once-per-run flags and the run's encounters too). */
@@ -842,7 +853,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // Service's credits), paid as the run is initiated, from the pool, before the fund is filled (6.9.1b)
     const cost = this.board.runCosts?.[this.targets[j].server];
     if (ws.clicks < runs + (cost?.clicks ?? 0)) return this.r.fail;
-    const key = `b|${this.inner[j][this.targets[j].ice.length - 1] ?? this.targets[j].server}|${this.later[j]}|${ws.clicks}|${ws.tags}|${ws.grip}|${ws.stack}|${ws.corp}|${ws.hosted}|${ws.stealth}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.useKey(ws, false)}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${this.r.keyTail(ws)}`;
+    const key = `b|${this.inner[j][this.targets[j].ice.length - 1] ?? this.targets[j].server}|${this.later[j]}|${ws.clicks}|${ws.tags}|${ws.grip}|${ws.stack}|${ws.corp}|${ws.hosted}|${ws.stealth}|${ws.programs}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.useKey(ws, false)}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${this.r.keyTail(ws)}`;
     const hit = this.memo.get(key);
     if (hit !== undefined) return hit;
     // 6.9.1b, 10.6.3a: the bad publicity fund is filled as each run begins, with what the Corp took on earlier runs
@@ -1019,7 +1030,9 @@ export class Traversal<V, S extends WalkState = WalkState> {
       };
       if (r.forced) return go(w0, r.to[0].server);
       let best = go(w0, null);
-      if (w0.stealth >= r.stealth) for (const d of r.to) best = this.r.runner(best, go({ ...w0, stealth: w0.stealth - r.stealth }, d.server));
+      // R-284: a program's stealth cost (Baker's): the program-only payers' credits first, as the engine's creditSources
+      const own = r.program ? Math.min(r.stealth, w0.programs) : 0;
+      if (w0.stealth + own >= r.stealth) for (const d of r.to) best = this.r.runner(best, go({ ...w0, programs: w0.programs - own, stealth: w0.stealth - (r.stealth - own) }, d.server));
       return best;
     };
     if (!paid) return choose(ws);
@@ -1234,7 +1247,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       // Alarm Clock's use is a delayed conditional ability: trashing the card during the run leaves it (9.6.13, 9.10.1)
       const uses = f ? f.uses.filter(u => u.at === ws.enc) : [];
       if (!ice.broken && uses.some(u => u.forced)) return note(next(ws), 'run', 0);
-      for (const b of ice.bypassers) if (!ws.gone.includes(b.idx) && !types.includes(b.unless)) best = this.r.runner(best, note(this.pay(ws, b.per * subs.length, next), b.idx, 0));
+      for (const b of ice.bypassers) if (!ws.gone.includes(b.idx) && !types.includes(b.unless)) best = this.r.runner(best, note(this.ownPay(ws, b.per * subs.length, b.program, next), b.idx, 0));
       for (const u of uses) if (u.clicks <= ws.clicks) best = this.r.runner(best, note(next({ ...ws, clicks: ws.clicks - u.clicks }), 'run', u.at));
       if (ice.fits) {
         let k = 0;
@@ -1452,13 +1465,21 @@ export class Traversal<V, S extends WalkState = WalkState> {
   }
 
   private usable(ws: S, p: WalkPlan): boolean {
-    if (ws.gone.includes(p.breaker) || (p.spike && ws.spike) || p.stealth > ws.stealth || p.grip > ws.grip) return false;
+    // R-284: a plan's stealth part may come from the program-only payers too (all Stealth cards, tests/r284ProgramCredits)
+    if (ws.gone.includes(p.breaker) || (p.spike && ws.spike) || p.stealth > ws.stealth + ws.programs || p.grip > ws.grip) return false;
     if (p.lower && lowerable(ws, p.lower) < p.lower.n) return false;
     return !p.counter || (p.counter.kind === 'virus' ? ws.virus : ws.power)[p.counter.idx] >= p.counter.n;
   }
 
+  /**
+   * A break plan's costs, a program's (the engine pays breaks and boosts with purpose 'program', a stealth-only boost with
+   * 'stealth' for the program): R-284, the program-only payers (`programs`; rules 1.10.4b) pay first, as the engine's
+   * autoSpendCredits spends the sources that do not pay during runs before the fund; the stealth part from them, then from
+   * the other stealth cards (creditSources: the restricted stealth cards first); the rest through `pay`'s order.
+   */
   private payPlan(ws: S, p: WalkPlan, then: (w: S) => V): V {
-    const w: S = { ...ws, stealth: ws.stealth - p.stealth, spike: ws.spike || p.spike, grip: ws.grip - p.grip };
+    const stealthPart = Math.min(p.stealth, ws.programs);
+    const w: S = { ...ws, programs: ws.programs - stealthPart, stealth: ws.stealth - (p.stealth - stealthPart), spike: ws.spike || p.spike, grip: ws.grip - p.grip };
     if (p.counter) {
       const list = [...(p.counter.kind === 'virus' ? w.virus : w.power)];
       list[p.counter.idx] -= p.counter.n;
@@ -1468,7 +1489,17 @@ export class Traversal<V, S extends WalkState = WalkState> {
     if (p.lower) w.virus = spendLower(w, p.lower);
     if (p.mayfly && !w.mayfly.includes(p.breaker)) w.mayfly = [...w.mayfly, p.breaker].sort((a, b) => a - b);
     // A plan's grip discards are a cost, not damage (S4)
-    return this.pay(p.grip && this.r.mark ? this.r.mark(w, { kind: 'discard', n: p.grip }) : w, p.credits - p.stealth, then);
+    return this.ownPay(p.grip && this.r.mark ? this.r.mark(w, { kind: 'discard', n: p.grip }) : w, p.credits - p.stealth, true, then);
+  }
+
+  /**
+   * R-284: `n` credits of a cost of a card's own ability (the engine's abilityPurpose; rules 1.10.4b, d): a `program`'s, the
+   * program-only payers (`programs`: Taka, Mantle) pay first, as autoSpendCredits spends the sources that do not pay during
+   * runs before the fund; the rest, and any other card's cost, through `pay`.
+   */
+  private ownPay(ws: S, n: number, program: boolean, then: (w: S) => V): V {
+    const own = program ? Math.min(n, ws.programs) : 0;
+    return this.pay(own ? { ...ws, programs: ws.programs - own } : ws, n - own, then);
   }
 
   /** `n` damage of `type` taken from a grip that holds it (10.4.2), marked for the end board (S4). */
@@ -1533,7 +1564,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * traversal's, the pool part the reading's). Rule 1.10.3c lets the Runner divide a payment among the allowed sources;
    * the engine does not yet (found-list row 49), and the walk follows the engine: when it gives the choice, a kept stealth
    * credit can beat a pool credit (a later stealth part, a later loss) and pay must try the splits (registry, the hold
-   * row's debt).
+   * row's debt). Never the program-only payers' (`programs`, R-284): a program's own cost goes through ownPay; a
+   * subroutine's, a toll's, a trace's and an ice's own break are no program's (rules 1.10.4b).
    */
   private pay(ws: S, n: number, then: (w: S) => V): V {
     const fund = Math.min(n, ws.fund);

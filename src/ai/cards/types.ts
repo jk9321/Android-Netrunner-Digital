@@ -285,6 +285,8 @@ export interface RedirectFacts {
   to: string[];
   forced: boolean;
   stealth?: number;
+  /** Not written in an entry: runEventOptions sets it when the card is a program (R-284: its stealth cost is its own ability's). */
+  program?: true;
 }
 
 /**
@@ -417,9 +419,12 @@ export interface CardAI {
    * its points. A fact, never a price (progress, valueModel.ts, prices the counters). Read by winNow.ts's win bound and its
    * search key. */
   scoreProgress?: (state: GameState, agenda: CardInstance) => number;
-  /** Runner card whose hosted credits pay only programs' costs during runs (Trickster Taka: the engine's paysFor, purpose
-   * 'program'): the walk counts them as run credits (walk/runCredits.ts runCreditKind, through its callers), for breaks and
-   * boosts and, a stated overcount, the run's other costs too (the walk keeps one hosted sum). */
+  /** Runner card whose hosted credits pay programs' costs during runs and no general cost (the engine's paysFor takes purpose
+   * 'program' and not an install, play or trash: Trickster Taka, Mantle; rules 1.10.4b). Not "pays programs only, ever": a
+   * card may pay other named costs outside runs (Mantle: hardware), which the run sums do not read. The walk counts them in
+   * their own sum, `programs` (walk/runCredits.ts runCreditKind, through its callers), spent by a break plan only (breaks,
+   * boosts, a stealth part: both cards are Stealth). The engine owns the membership: tests/r284ProgramCredits.test.ts sweeps
+   * every Runner script's paysFor on a live run against this flag. */
   programRunCredits?: true;
   /** Agenda whose own "when stolen" damage the text pattern of effectValues.ts stealDamage does not read (Sting!: X net
    * damage, X from the score areas): the net damage a steal does now. */

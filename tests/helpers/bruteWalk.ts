@@ -198,7 +198,13 @@ export function bruteWith(factsOf: FactsOf) {
       if (!ice.begun) {
         const uses = f ? f.uses.filter(u => u.at === ws.enc) : [];
         if (!ice.broken && uses.some(u => u.forced)) return next(ws);
-        for (const b of ice.bypassers) if (!ws.gone.includes(b.idx) && !types.includes(b.unless) && this.pay(ws, b.per * ice.subs.length, next)) return true;
+        // R-284: a program's bypass (Physarum) is its own ability's cost: the program-only payers first
+        for (const b of ice.bypassers) {
+          if (ws.gone.includes(b.idx) || types.includes(b.unless)) continue;
+          const n = b.per * ice.subs.length;
+          const own = b.program ? Math.min(n, ws.programs) : 0;
+          if (this.pay({ ...ws, programs: ws.programs - own }, n - own, next)) return true;
+        }
         if (uses.some(u => u.clicks <= ws.clicks && next({ ...ws, clicks: ws.clicks - u.clicks }))) return true;
         let k = 0;
         for (const c of board.bypasses) {
@@ -277,14 +283,18 @@ export function bruteWith(factsOf: FactsOf) {
     }
 
     private usable(ws: S, p: WalkPlan): boolean {
-      if (ws.gone.includes(p.breaker) || (p.spike && ws.spike) || p.stealth > ws.stealth || p.grip > ws.grip) return false;
+      // R-284: a program's stealth part may come from the program-only payers (Taka, Mantle: Stealth cards)
+      if (ws.gone.includes(p.breaker) || (p.spike && ws.spike) || p.stealth > ws.stealth + ws.programs || p.grip > ws.grip) return false;
       // R-D 2d-2: the lowering cards' counters (Leech), pooled, a card gone holding none
       if (p.lower && p.lower.idxs.filter(i => !ws.gone.includes(i)).reduce((n, i) => n + ws.virus[i], 0) < p.lower.n) return false;
       return !p.counter || (p.counter.kind === 'virus' ? ws.virus : ws.power)[p.counter.idx] >= p.counter.n;
     }
 
     private payPlan(ws: S, p: WalkPlan, then: Next): boolean {
-      const w: S = { ...ws, stealth: ws.stealth - p.stealth, spike: ws.spike || p.spike, grip: ws.grip - p.grip };
+      // R-284 (rules 1.10.4b): the stealth part from the program-only payers first (the engine's creditSources puts the
+      // restricted stealth cards first), then the other stealth cards
+      const fromPrograms = Math.min(p.stealth, ws.programs);
+      const w: S = { ...ws, programs: ws.programs - fromPrograms, stealth: ws.stealth - (p.stealth - fromPrograms), spike: ws.spike || p.spike, grip: ws.grip - p.grip };
       if (p.counter) {
         const list = [...(p.counter.kind === 'virus' ? w.virus : w.power)];
         list[p.counter.idx] -= p.counter.n;
@@ -302,10 +312,17 @@ export function bruteWith(factsOf: FactsOf) {
         w.virus = virus;
       }
       if (p.mayfly && !w.mayfly.includes(p.breaker)) w.mayfly = sorted([...w.mayfly, p.breaker]);
-      return this.pay(w, p.credits - p.stealth, then);
+      // R-284: a break or boost is a program's cost: the program-only payers pay first, before the fund (the engine's
+      // autoSpendCredits: sources that do not pay during runs, then the fund), then the plain order
+      const rest = p.credits - p.stealth;
+      const own = Math.min(rest, w.programs);
+      return this.pay({ ...w, programs: w.programs - own }, rest - own, then);
     }
 
-    /** The engine's order (spendCredits): the fund, then the credits on cards that pay during runs, the stealth cards' last of them, then the pool. */
+    /**
+     * The engine's order (spendCredits): the fund, then the credits on cards that pay during runs, the stealth cards' last of
+     * them, then the pool. Never the program-only payers' (R-284): no cost paid here is a program's.
+     */
     private pay(ws: S, n: number, then: Next): boolean {
       const fund = Math.min(n, ws.fund);
       const hosted = Math.min(n - fund, ws.hosted);

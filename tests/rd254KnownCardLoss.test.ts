@@ -136,7 +136,7 @@ describe('R-254 rev 2: the bounced card\'s reinstall click at clickRate', () => 
       if (typeof q === 'string') throw new Error(q);
       const i = q.rig.findIndex(c => c.cardCode === CARMEN);
       const base: EndBoard = {
-        kind: 'out', pool: s.runner.credits, clicks: s.runner.clicks - 1, fund: 0, hosted: q.first.hosted, stealth: q.first.stealth, grip: s.runner.grip.length,
+        kind: 'out', pool: s.runner.credits, clicks: s.runner.clicks - 1, fund: 0, hosted: q.first.hosted, stealth: q.first.stealth, programs: q.first.programs, grip: s.runner.grip.length,
         damage: 0, core: 0, discard: 0, tags: 0, virus: [...q.first.virus], power: [...q.first.power], gone: [i], bounced: [i], noSteal: false, labels: [], corp: s.corp.credits, up: [],
       };
       return endParts(s, q, {}, outsidePrice(s, q, {}), s.runner.credits, base, 0).lostCards;
