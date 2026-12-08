@@ -388772,6 +388772,14 @@
      "p": 0.5302388655140536,
      "pass": false
     }
+   ],
+   "passed": [
+    "group:SOON",
+    "group:deny",
+    "group:damage",
+    "group:tagClock",
+    "group:unknownIce.credits",
+    "subDiviner"
    ]
   }
  }

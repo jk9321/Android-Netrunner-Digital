@@ -1,1 +1,1 @@
-2026-12-08T12:43:22Z run 48051663710 step 1 (screen) pairs 8640-10000: STOPPED - the screen passed no coordinate (spec part 7: method T or a smaller round; tell Jeff)
+2026-12-08T14:02:24Z run 48076077462 step 1 (screen) pairs 0-0: step done, next step 2 (spsa)

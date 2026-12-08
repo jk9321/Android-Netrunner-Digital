@@ -42,11 +42,12 @@ screen: residual SD 0.584, mean diff -0.09 points, BH 0.1: 0 pass
     group:POINT_STEPS               0.00 +/- 0.58  swing x1.000 (bound)  z 0.00  p 1.0000
     group:payoutRisk                0.00 +/- 0.58  swing x1.000 (bound)  z 0.00  p 1.0000
 screen margin read (9980 pairs with end states): correlation of win and margin differences 0.919
-    group:SOON                   margin   -3.15 +/- 0.91  z -3.48
-    group:deny                   margin    3.11 +/- 0.91  z 3.43
-    group:damage                 margin    2.69 +/- 0.91  z 2.96
-    group:tagClock               margin   -2.66 +/- 0.91  z -2.93
-    group:unknownIce.credits     margin   -2.66 +/- 0.91  z -2.93
-    subDiviner                   margin    2.55 +/- 0.91  z 2.81
-    synergyIdentity              margin    1.88 +/- 0.91  z 2.07
-chain stops: the screen passed no coordinate (spec part 7: method T or a smaller round; tell Jeff)
+margin read, BH 0.1 with the win read's sign: 6 pass: group:SOON group:deny group:damage group:tagClock group:unknownIce.credits subDiviner
+  * group:SOON                   margin   -3.15 +/- 0.91  z -3.48  p 0.0005
+  * group:deny                   margin    3.11 +/- 0.91  z 3.43  p 0.0006
+  * group:damage                 margin    2.69 +/- 0.91  z 2.96  p 0.0031
+  * group:tagClock               margin   -2.66 +/- 0.91  z -2.93  p 0.0034
+  * group:unknownIce.credits     margin   -2.66 +/- 0.91  z -2.93  p 0.0034
+  * subDiviner                   margin    2.55 +/- 0.91  z 2.81  p 0.0050
+    synergyIdentity              margin    1.88 +/- 0.91  z 2.07  p 0.0385
+next: step 2 (spsa)
