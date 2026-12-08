@@ -107,9 +107,11 @@ export function fireTrigger(state: GameState, event: TriggerEvent, extra: CardIn
 /** The "first time each turn" counts of these cards' codes as the event fires (rules 9.6.5b: counted at the event). */
 function firstsOf(state: GameState, cards: CardInstance[]): Record<string, number> | undefined {
   let out: Record<string, number> | undefined;
-  for (const c of cards) {
-    const n = state.turnFlags[firstKey(c.cardCode)];
-    if (n !== undefined) (out ??= {})[c.cardCode] = n;
+  const codes = new Set(cards.map(c => c.cardCode));
+  for (const [key, n] of Object.entries(state.turnFlags)) {
+    if (!key.startsWith('first:')) continue;
+    const code = key.slice(6).split('@')[0];
+    if (codes.has(code)) (out ??= {})[key] = n;
   }
   return out;
 }
@@ -153,7 +155,8 @@ export function parkedAbilities(state: GameState): { instanceId: string; event: 
 }
 
 let firstWatchers: [string, TriggerMatchers][] | undefined;
-const firstKey = (cardCode: string) => `first:${cardCode}`;
+/** The count's key: one per code, or one per code and bucket (a matcher that names its bucket: "this server"). */
+const firstKey = (cardCode: string, bucket?: string) => (bucket === undefined ? `first:${cardCode}` : `first:${cardCode}@${bucket}`);
 
 /**
  * Counts this turn's occurrences of every "first time each turn" condition (CardScript.firstEachTurn), in play or not:
@@ -165,8 +168,11 @@ function countFirsts(state: GameState, event: TriggerEvent): void {
     return matchers ? [[code, matchers] as [string, TriggerMatchers]] : [];
   });
   for (const [code, matchers] of firstWatchers) {
-    const matches = matchers[event.type] as ((s: GameState, e: TriggerEvent) => boolean) | undefined;
-    if (matches?.(state, event)) state.turnFlags[firstKey(code)] = (state.turnFlags[firstKey(code)] ?? 0) + 1;
+    const matches = matchers[event.type] as ((s: GameState, e: TriggerEvent) => boolean | string) | undefined;
+    const hit = matches?.(state, event);
+    if (hit === false || hit === undefined) continue;
+    const key = firstKey(code, typeof hit === 'string' ? hit : undefined);
+    state.turnFlags[key] = (state.turnFlags[key] ?? 0) + 1;
   }
 }
 
@@ -175,11 +181,15 @@ export function firstsThisTurn(state: GameState, code: string): number {
   return state.turnFlags[firstKey(code)] ?? 0;
 }
 
-/** True while the event being handled is the turn's first occurrence of `card`'s "first time each turn" condition. */
-export function firstThisTurn(state: GameState, card: CardInstance): boolean {
+/**
+ * True while the event being handled is the turn's first occurrence of `card`'s "first time each turn" condition; with
+ * `bucket`, of the occurrences its matcher put in that bucket ("the root of this server": the server's id).
+ */
+export function firstThisTurn(state: GameState, card: CardInstance, bucket?: string): boolean {
   // While a parked ability triggers, the count as its event fired (a resolution before it may have repeated the event)
-  const at = firstsAt?.[card.cardCode];
-  return (at ?? state.turnFlags[firstKey(card.cardCode)]) === 1;
+  const key = firstKey(card.cardCode, bucket);
+  const at = firstsAt ? firstsAt[key] : undefined;
+  return (at ?? state.turnFlags[key]) === 1;
 }
 
 /** The event's first-each-turn counts while its handlers run (runHandlers), so later repeats don't hide a first. */

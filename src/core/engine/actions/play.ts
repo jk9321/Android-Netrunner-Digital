@@ -5,7 +5,7 @@ import { cardDef } from '../../cards';
 import { getCardScript } from '../../scripts';
 import { NotImplementedError } from '../errors';
 import { addLog } from '../log';
-import { illegal, removeCard, requireActionPhase, requireClicks, noteArchived } from '../helpers';
+import { illegal, removeCard, requireActionPhase, requireClicks } from '../helpers';
 import { runnerHandZone } from './install';
 import { availableCredits, bumpTurnFlag, spendCredits, TurnFlag, whenSettled } from '../cardEffects';
 import { activeCards, fireTrigger } from '../triggers';
@@ -89,12 +89,12 @@ export function playCardFrom(state: GameState, side: SideCode, card: CardInstanc
   spendCredits(state, side, cost, { kind: 'play', card });
   removeCard(zone, card);
   card.isRezzed = true;
-  // A lockdown stays in the play area, active, until the Corp's next turn begins (rules 3.5.1c)
+  // A lockdown stays in the play area, active, until the Corp's next turn begins (rules 3.5.1c). Other cards wait in
+  // the discard pile while they resolve; an operation counts as added to Archives only once it has resolved and is
+  // still there (rules 8.6.1, 8.6.7g: fireSettled's operation_finished), not if it was removed from the game or moved
   if (side === 'corp' && isLockdown(card)) state.corp.lockdown = card;
-  else if (side === 'corp') {
-    state.corp.archives.faceUp.push(card);
-    noteArchived(state);
-  } else state.runner.heap.push(card);
+  else if (side === 'corp') state.corp.archives.faceUp.push(card);
+  else state.runner.heap.push(card);
 
   const clicks = options.clicksSpent ? `${'[click]'.repeat(options.clicksSpent)} and ` : '';
   addLog(state, side, `${side === 'corp' ? 'Corp' : 'Runner'} spent ${clicks}${cost} [credit] to play ${def.title}.`, card.cardCode);

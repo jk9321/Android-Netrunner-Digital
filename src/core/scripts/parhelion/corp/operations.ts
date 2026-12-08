@@ -84,9 +84,9 @@ const simulationReset: CardScript = {
 
 // Nonequivalent Exchange (Transaction): Gain 5[credit]. You may have each player gain 2[credit].
 const exchangeFlow = prompts({
-  both: choice(({ state }, a) => {
+  both: choice(({ state, card }, a) => {
     if (a.optionId !== 'yes') return;
-    gainCredits(state, 'corp', 2);
+    gainCredits(state, 'corp', 2, card);
     gainCredits(state, 'runner', 2);
     addLog(state, 'corp', 'Each player gained 2 [credit] (Nonequivalent Exchange).');
   }),
@@ -94,7 +94,7 @@ const exchangeFlow = prompts({
 
 const nonequivalentExchange: CardScript = {
   onPlay: ctx => {
-    gainCredits(ctx.state, 'corp', 5);
+    gainCredits(ctx.state, 'corp', 5, ctx.card);
     addLog(ctx.state, 'corp', 'Corp gained 5 [credit] (Nonequivalent Exchange).');
     exchangeFlow.choice(ctx, 'both', choiceQuestion('corp', 'Nonequivalent Exchange: have each player gain 2 [credit]?', yesNo('Each player gains 2 [credit]')));
   },

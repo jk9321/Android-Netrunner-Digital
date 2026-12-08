@@ -112,6 +112,8 @@ export function fireSettled(state: GameState): void {
       continue;
     }
     const card = findCardAnywhere(state, event.cardId);
+    // The operation has resolved and is trashed (rules 8.6.1, 8.6.7g): added to Archives now, if it is still there
+    if (event.type === 'operation_finished' && card && state.corp.archives.faceUp.includes(card)) noteArchived(state);
     if (card) fireTrigger(state, { type: event.type, card });
   }
   if (state.whenSettled?.length === 0) delete state.whenSettled;

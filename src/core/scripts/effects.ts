@@ -8,7 +8,7 @@ import { corpLosesRd, corpSeesRd, noteRdPrivate, runnerSeesRd, shuffleRD } from 
 import { pushPrompt } from '../engine/prompts';
 import { addLog } from '../engine/log';
 import { findCardAnywhere, illegal, isAdvanceable, removeCard } from '../engine/helpers';
-import { availableCredits, corpTrashFromHQ, corpTrashFromRD, installedIce, noteRevealed, spendCredits } from '../engine/cardEffects';
+import { availableCredits, corpTrashFromHQ, gainFromCard, corpTrashFromRD, installedIce, noteRevealed, spendCredits } from '../engine/cardEffects';
 import {
   canInstallMakingRoom,
   chosenToTrashFirst,
@@ -31,7 +31,13 @@ import { EffectAnswer, EffectContext, NOTHING_QUALIFIES_STEP } from './types';
 
 /** Helpers shared by card scripts. */
 
-export function gainCredits(state: GameState, side: SideCode, amount: number): void {
+/**
+ * A player gains credits. With `source`, the gain is through an ability on that card ("gain credits through an ability
+ * on an agenda or operation": The Zwicky Group): it goes through gainFromCard, which fires credits_gained. Every gain a
+ * card gives its player passes its card.
+ */
+export function gainCredits(state: GameState, side: SideCode, amount: number, source?: CardInstance): void {
+  if (source) return gainFromCard(state, side, amount, source);
   state[side].credits += amount;
 }
 

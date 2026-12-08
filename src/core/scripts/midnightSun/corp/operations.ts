@@ -1,4 +1,3 @@
-import { CORP_CARDS_ARCHIVED } from '../../../engine/flags';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { addLog } from '../../../engine/log';
@@ -39,10 +38,7 @@ const bigDeal: CardScript = {
     bigDealFlow.cards(ctx, 'target', cardsQuestion('corp', 'Big Deal: place 4 advancement counters on 1 installed card.', ids(installedCorpCards(ctx.state)), 1, 1));
     const { state, card } = ctx;
     if (removeCard(state.corp.archives.faceUp, card)) {
-      // Never trashed (rules 8.6.6a, 8.6.7): the play-time count for Regenesis is taken back
-      const archived = (state.turnFlags[CORP_CARDS_ARCHIVED] ?? 1) - 1;
-      if (archived > 0) state.turnFlags[CORP_CARDS_ARCHIVED] = archived;
-      else delete state.turnFlags[CORP_CARDS_ARCHIVED];
+      // Never trashed (rules 8.6.6a, 8.6.7): not counted as added to Archives (play.ts)
       pushRemovedFromGame(state, 'discard', card);
       addLog(state, 'corp', 'Big Deal was removed from the game.');
     }
@@ -96,19 +92,19 @@ const backroomMachinations: CardScript = {
 
 // Extract (Transaction): Gain 6[credit]. You may trash 1 of your installed cards to gain 3[credit].
 const extractFlow = prompts({
-  trash: cards(({ state }, a) => {
+  trash: cards(({ state, card }, a) => {
     const target = installedCorpCards(state).find(c => c.instanceId === a.ids[0]);
     if (!target) return;
     const name = target.isRezzed ? title(target) : 'an installed card';
     trashInstalledCard(state, target);
-    gainCredits(state, 'corp', 3);
+    gainCredits(state, 'corp', 3, card);
     addLog(state, 'corp', `Corp trashed ${name} and gained 3 [credit] (Extract).`);
   }),
 });
 
 const extract: CardScript = {
   onPlay: ctx => {
-    gainCredits(ctx.state, 'corp', 6);
+    gainCredits(ctx.state, 'corp', 6, ctx.card);
     addLog(ctx.state, 'corp', 'Corp gained 6 [credit] (Extract).');
     const installed = installedCorpCards(ctx.state);
     if (installed.length > 0) extractFlow.cards(ctx, 'trash', cardsQuestion('corp', 'Extract: you may trash 1 of your installed cards to gain 3 [credit].', ids(installed), 0, 1));

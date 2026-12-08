@@ -44,4 +44,10 @@ describe('keyword glossary', () => {
       expect(GLOSSARY[labelKeyword(label)]).toBeDefined();
     }
   });
+
+  it('does not include exact rule number references in tooltip text', () => {
+    for (const [id, entry] of Object.entries(GLOSSARY)) {
+      expect(entry.text, `glossary entry "${id}" should not cite rule numbers`).not.toMatch(/\brules?\s+\d/i);
+    }
+  });
 });

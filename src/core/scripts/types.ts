@@ -301,7 +301,8 @@ type TriggerType = TriggerEvent['type'];
 
 /** Which occurrences of each event a "first time each turn" condition counts (CardScript.firstEachTurn). */
 export type TriggerMatchers = {
-  [K in TriggerType]?: (state: GameState, event: Extract<TriggerEvent, { type: K }>) => boolean;
+  /** true: an occurrence; a string: an occurrence counted in that bucket alone (firstThisTurn's `bucket`); false: none. */
+  [K in TriggerType]?: (state: GameState, event: Extract<TriggerEvent, { type: K }>) => boolean | string;
 };
 
 export type TriggerHandlers = {

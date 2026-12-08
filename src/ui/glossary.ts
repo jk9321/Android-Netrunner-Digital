@@ -1,6 +1,6 @@
 /**
  * Plain-language rules glossary for the keyword hover tooltips.
- * Definitions are short summaries of the NSG Comprehensive Rules (v26.03); section numbers point there.
+ * Definitions are short summaries of the NSG Comprehensive Rules (v26.03).
  */
 
 interface GlossaryEntry {
@@ -283,7 +283,7 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
   },
   swap: {
     term: 'Swap',
-    text: 'Two cards change places at the same time. Swapped ice keeps whatever is hosted on it; a Runner between encounters stays where they are (rules 8.8, 6.2.7).',
+    text: 'Two cards change places at the same time. Swapped ice keeps whatever is hosted on it; a Runner between encounters stays where they are.',
     match: ['swap(?:s|ped)?'],
   },
   allotted: {
@@ -297,7 +297,7 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
   },
   'fully-break': {
     term: 'Fully break',
-    text: 'The Runner fully breaks a piece of ice the first time all its subroutines are broken during an encounter (rules 6.5.7).',
+    text: 'The Runner fully breaks a piece of ice the first time all its subroutines are broken during an encounter.',
     match: ['fully break(?:s|ing)?', 'fully broke'],
   },
   observer: { term: 'Observer', text: 'An ice subtype. Observer ice give tags.', match: ['observer'] },
@@ -318,12 +318,12 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
   },
   'install-faceup': {
     term: 'Install only faceup',
-    text: 'This agenda is installed faceup (neither rezzed nor unrezzed), so the Runner sees it, and its abilities work while it is installed (rules 3.2.3a).',
+    text: 'This agenda is installed faceup (neither rezzed nor unrezzed), so the Runner sees it, and its abilities work while it is installed.',
     match: ['Install only faceup'],
   },
   'secretly-set': {
     term: 'Secretly set',
-    text: 'Méliès U: the Corp secretly picks which copy of the identity is in play. Each copy\'s back names HQ, R&D or Archives; the Runner only learns which when it flips (rules 1.5.2b).',
+    text: 'Méliès U: the Corp secretly picks which copy of the identity is in play. Each copy\'s back names HQ, R&D or Archives; the Runner only learns which when it flips.',
     match: ['secretly set'],
   },
   flip: {
@@ -389,19 +389,19 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
   },
   psi: {
     term: 'Psi Game',
-    text: 'Both players secretly bid 0, 1 or 2 credits, then reveal and spend their bids. The card says what happens if the bids match or differ (rules 10.14.6).',
+    text: 'Both players secretly bid 0, 1 or 2 credits, then reveal and spend their bids. The card says what happens if the bids match or differ.',
     match: ['psi games?'],
   },
   terminal: {
     term: 'Terminal',
-    text: 'After you resolve this operation or event, your action phase ends, even with clicks left (rules 5.4.3). You go straight to your discard phase.',
+    text: 'After you resolve this operation or event, your action phase ends, even with clicks left. You go straight to your discard phase.',
     match: ['terminal'],
   },
   mandate: { term: 'Mandate', text: 'An operation subtype. Some cards care whether it is the first mandate you played this turn.', match: ['mandates?'] },
   mythic: { term: 'Mythic', text: 'An ice subtype with no rules of its own; some cards refer to it.', match: ['mythic'] },
   'set-aside': {
     term: 'Set aside',
-    text: 'Cards moved out of play for a moment while an effect resolves (rules 4.8). They belong to no zone until the effect says where they go.',
+    text: 'Cards moved out of play for a moment while an effect resolves. They belong to no zone until the effect says where they go.',
     match: ['set aside'],
   },
   assassination: {
@@ -422,12 +422,12 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
   },
   charge: {
     term: 'Charge',
-    text: 'Place 1 power counter on a card that already has at least 1 power counter. A card with none cannot be charged (rules 10.10).',
+    text: 'Place 1 power counter on a card that already has at least 1 power counter. A card with none cannot be charged.',
     match: ['charge'],
   },
   mark: {
     term: 'Mark',
-    text: 'A server named for this turn. "Identify your mark": if you have none yet, a random central server becomes your mark until the turn ends (rules 10.11).',
+    text: 'A server named for this turn. "Identify your mark": if you have none yet, a random central server becomes your mark until the turn ends.',
     match: ['mark', 'your mark'],
   },
   harmonic: { term: 'Harmonic', text: 'An ice subtype. Harmonic ice get stronger with other rezzed harmonic ice (Pulse, Bloop).', match: ['harmonic'] },
