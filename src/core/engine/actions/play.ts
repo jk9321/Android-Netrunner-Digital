@@ -107,11 +107,13 @@ export function playCardFrom(state: GameState, side: SideCode, card: CardInstanc
   } else {
     fireTrigger(state, { type: 'event_played', card });
   }
+  const outsideRun = !state.activeRun;
   effectResolving(state);
   withSource(card, () => script.onPlay!({ state, card, side, playedFromHand: options.fromHand }));
   effectResolved(state);
   // Nuvem SA: "whenever you finish resolving an operation", once its decisions are made
   if (side === 'corp') whenSettled(state, { type: 'operation_finished', cardId: card.instanceId });
+  else whenSettled(state, { type: 'event_finished', cardId: card.instanceId, outsideRun });
   if (script.terminal) endActionPhase(state, side, def.title);
   if (options.removeAfter) {
     const pile = side === 'corp' ? state.corp.archives.faceUp : state.runner.heap;

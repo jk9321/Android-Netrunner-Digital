@@ -300,6 +300,8 @@ export interface RunState {
   };
   /** The run event that started this run, if any (Sang Kancil). */
   eventCode: string | null;
+  /** The played event that initiated this run: it finishes resolving, and is trashed, as the run ends (rules 8.6.5, 8.6.7g). */
+  finishesEvent?: string;
   /** Strength added to icebreakers for the rest of the run, by instance id (GAMEDRAGON™ Pro). */
   runBoosts: Record<string, number>;
   /** Not a run: the Runner is only accessing cards (Detente). No run abilities apply. */
@@ -339,6 +341,8 @@ export interface RunState {
 /** An event fired once nothing is pending (GameState.whenSettled). */
 export type SettledEvent =
   | { type: 'operation_finished'; cardId: string }
+  /** The Runner finished resolving an event; played outside a run, a run active now is one it initiated (rules 8.6.5). */
+  | { type: 'event_finished'; cardId: string; outsideRun: boolean }
   | { type: 'expendable_action_finished'; cardId: string }
   /** An agenda whose additional score cost was paid, scored once that payment's reactions resolved (rules 1.16.10c). */
   | { type: 'complete_score'; cardId: string }

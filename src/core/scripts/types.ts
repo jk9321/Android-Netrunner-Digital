@@ -292,6 +292,8 @@ export type TriggerEvent =
   | { type: 'ability_used'; card: Card; clicks: number }
   /** The Corp finished resolving an operation (Nuvem SA), once its decisions are made. */
   | { type: 'operation_finished'; card: Card }
+  /** A played event was trashed as it finished resolving (rules 8.6.7g), not one that left the heap first (8.6.6: Aniccam). */
+  | { type: 'event_trashed'; card: Card }
   /** The Corp finished resolving an ability on an expendable card (Nuvem SA). */
   | { type: 'expendable_action_finished'; card: Card }
   /** A player finished an action they have now taken `count` times this turn (Wage Workers). */
