@@ -31,7 +31,7 @@ describe('R-146: a card credit spent in a run, priced at its card (bar 1)', () =
     const s = fixture('aircheck-1101');
     const a = ask(s);
     // The walk's stealth sum on a live run: Aircheck's 4 (a Stealth event, the run's credit host) and Touchstone's 2
-    expect(a.startCards).toEqual({ hosted: 0, stealth: 6 });
+    expect(a.startCards).toEqual({ hosted: 0, stealth: 6, programs: 0 });
     expect(a.line[0]).toMatchObject({ kind: 'break', broken: [0] });
     expect(a.end).toMatchObject({ kind: 'breach', stealth: 5 });
     // The engine pays the credit host first (autoSpendCredits; the trace's table 2): Aircheck's credit, worth nothing
@@ -48,7 +48,7 @@ describe('R-146: a card credit spent in a run, priced at its card (bar 1)', () =
   it('Touchstone board (NRDB 1101 T12, HQ, Flyswatter): the break is paid from Touchstone, priced at its counterWorth, the pool untouched', () => {
     const s = fixture('touchstone-1101');
     const a = ask(s);
-    expect(a.startCards).toEqual({ hosted: 0, stealth: 2 });
+    expect(a.startCards).toEqual({ hosted: 0, stealth: 2, programs: 0 });
     expect(a.line[0]).toMatchObject({ kind: 'break', broken: [0] });
     expect(a.end).toMatchObject({ kind: 'breach', stealth: 1, pool: s.runner.credits });
     expect(a.parts!.money).toBe(0);
@@ -62,7 +62,7 @@ describe('R-146: a card credit spent in a run, priced at its card (bar 1)', () =
     // The second run (trickShotFlow.remote: a remote server), Trick Shot's credits carried (4 placed, 2 more as R&D succeeded)
     expect(s.activeRun!.server).toBe('remote-1');
     expect(host.tokens.credit).toBe(6);
-    expect(ask(s).startCards).toEqual({ hosted: 6, stealth: 0 });
+    expect(ask(s).startCards).toEqual({ hosted: 6, stealth: 0, programs: 0 });
     const payers = inDecision(s, 'runner', () => runPayers(s));
     expect(payers.map(p => [p.card.instanceId, p.kind, p.n, p.kept])).toEqual([[host.instanceId, 'hosted', 6, false]]);
     expect(inDecision(s, 'runner', () => cardSpendWorth(s, payers, 3, 0))).toBe(0);
@@ -94,7 +94,7 @@ describe('R-146: a card credit spent in a run, priced at its card (bar 1)', () =
     const t = worthOf(s, TOUCHSTONE);
     const m = worthOf(s, METHUSELAH);
     const a = inDecision(s, 'runner', () => runLine(s, 'remote-9'));
-    expect(a.startCards).toEqual({ hosted: 0, stealth: 6 });
+    expect(a.startCards).toEqual({ hosted: 0, stealth: 6, programs: 0 });
     const spent = a.startCards!.stealth - a.end!.stealth;
     expect(spent).toBeGreaterThan(1);
     expect(a.end!.pool).toBe(3);

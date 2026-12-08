@@ -374,8 +374,11 @@ export function badPublicityWorth(state: GameState): number {
 export function runEventOptions(cardCode: string, state?: GameState, serverId?: string): RunOptions {
   const e = CARDS[cardCode];
   const options = e?.run?.(state, serverId) ?? {};
-  // R-211: the card's redirect at the approach, a fact of its entry
-  return e?.runFacts?.redirect ? { ...options, redirect: e.runFacts.redirect } : options;
+  // R-211: the card's redirect at the approach, a fact of its entry; R-284: a program's (Baker) stealth cost is its own
+  // ability's (the engine's abilityPurpose), which the program-only payers help pay
+  if (!e?.runFacts?.redirect) return options;
+  const program = getCardDefinition(cardCode).type_code === 'program';
+  return { ...options, redirect: { ...e.runFacts.redirect, ...(program ? { program } : {}) } };
 }
 
 /**

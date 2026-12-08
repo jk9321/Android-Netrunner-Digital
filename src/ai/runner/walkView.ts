@@ -244,7 +244,7 @@ function redirectOf(state: GameState, server: string, options: RunOptions, entry
     const tolls = gathering.serverTolls(state, d, false);
     return { server: d, ...(tolls.length ? { approach: tolls } : {}) };
   });
-  return to.length ? { forced: r.forced, stealth: r.stealth ?? 0, to } : undefined;
+  return to.length ? { forced: r.forced, stealth: r.stealth ?? 0, program: !!r.program, to } : undefined;
 }
 
 /** The Runner's question on `server`, gathered from the Runner's view (`state`: its dealt view), or why it is not asked. */

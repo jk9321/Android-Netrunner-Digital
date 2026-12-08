@@ -58,6 +58,7 @@ function endOf(after: GameState, rig: string[], kind: Judged['actual']['kind']):
     clicks: after.runner.clicks,
     hosted: credits.hosted,
     stealth: credits.stealth,
+    programs: credits.programs,
     grip: after.runner.grip.length,
     tags: after.runner.tags,
     virus: rig.map(id => (live.has(id) ? counters(live.get(id)!, 'virus') : 0)),

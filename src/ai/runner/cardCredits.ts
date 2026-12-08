@@ -3,7 +3,7 @@ import { counters, creditSources } from '../../core/engine/cardEffects';
 import { counterWorth } from '../counterValues';
 import { programRunCreditsOf } from '../cards';
 
-import { isStealthCard, runCreditKind } from '../walk/runCredits';
+import { isStealthCard, runCreditKind, type RunCreditKind } from '../walk/runCredits';
 import { P } from '../pricing';
 import { K } from '../params';
 
@@ -25,7 +25,7 @@ import { K } from '../params';
  */
 export interface CardPayer {
   card: CardInstance;
-  kind: 'hosted' | 'stealth';
+  kind: RunCreditKind;
   /** The credits on it now. */
   n: number;
   /** Its credits stay after the run (a rig card), else they vanish (an event's). */
@@ -38,17 +38,21 @@ const rigOf = (s: GameState): CardInstance[] => [...s.runner.rig.programs, ...s.
  * The cards whose credits a run's hosted and stealth sums are, in the engine's order. On a run under way: the engine's
  * payers (creditSources, the hosts and the cards that pay during runs), each by its Stealth keyword, as the walk's first
  * state counts them on a live run (corp/hold.ts runCredits: stealthCredits, and the rest as hosted). Planning (no run under
- * way): the rig cards the walk's first state sums (walk/runCredits.ts runCreditKind).
+ * way): the rig cards the walk's first state sums (walk/runCredits.ts runCreditKind). R-284: the cards that pay only
+ * programs' costs are kind `programs` in both, by runCreditKind, as the walk's first state sums them.
  */
 export function runPayers(state: GameState): CardPayer[] {
   const run = state.activeRun;
   if (run && !run.accessOnly) {
     const rig = new Set(rigOf(state).map(c => c.instanceId));
-    // Credits that pay only programs' costs (Trickster Taka: the engine's paysFor, purpose 'program') are the walk's hosted
-    // too (corp/hold.ts runCredits), after the engine's general payers
+    // R-284: the credits that pay only programs' costs (runCreditKind's `programs`, as the engine's paysFor lets them pay a
+    // program now: Taka, Mantle) are the walk's `programs` (corp/hold.ts runCredits), after the engine's general payers
     const general = creditSources(state, 'runner', { kind: 'other' });
-    const programs = rigOf(state).filter(c => programRunCreditsOf(c.cardCode) && counters(c, 'credit') > 0 && getCardScript(c.cardCode)?.paysFor?.(state, c, { kind: 'program', card: c }) && !general.includes(c));
-    return [...general, ...programs].map(card => ({ card, kind: isStealthCard(card) ? 'stealth' : 'hosted', n: counters(card, 'credit'), kept: rig.has(card.instanceId) }));
+    const programs = rigOf(state).filter(c => runCreditKind(c, true, programRunCreditsOf(c.cardCode)) === 'programs' && counters(c, 'credit') > 0 && getCardScript(c.cardCode)?.paysFor?.(state, c, { kind: 'program', card: c }) && !general.includes(c));
+    return [
+      ...general.map(card => ({ card, kind: (isStealthCard(card) ? 'stealth' : 'hosted') as RunCreditKind })),
+      ...programs.map(card => ({ card, kind: 'programs' as const })),
+    ].map(({ card, kind }) => ({ card, kind, n: counters(card, 'credit'), kept: rig.has(card.instanceId) }));
   }
   return rigOf(state).flatMap(card => {
     const kind = runCreditKind(card, true, programRunCreditsOf(card.cardCode));
@@ -65,12 +69,13 @@ export interface CardTake {
 }
 
 /**
- * `hosted` and `stealth` credits spent, as the cards they come off in the engine's order (`payers`: runPayers). A part the
- * payers do not hold (a sum the walk counted that no card here holds) is a take of no card, priced at the default rate.
+ * `hosted`, `stealth` and `programs` credits spent, as the cards they come off in the engine's order (`payers`: runPayers).
+ * A part the payers do not hold (a sum the walk counted that no card here holds) is a take of no card, priced at the
+ * default rate.
  */
-export function cardTakes(payers: CardPayer[], hosted: number, stealth: number): CardTake[] {
+export function cardTakes(payers: CardPayer[], hosted: number, stealth: number, programs = 0): CardTake[] {
   const out: CardTake[] = [];
-  for (const [kind, total] of [['hosted', hosted], ['stealth', stealth]] as const) {
+  for (const [kind, total] of [['hosted', hosted], ['stealth', stealth], ['programs', programs]] as const) {
     let left = Math.max(0, total);
     for (const p of payers) {
       if (left <= 0) break;
@@ -93,14 +98,15 @@ export function takeRate(state: GameState, take: Pick<CardTake, 'card' | 'kept'>
   return take.card ? counterWorth(state, take.card, 'credit') : P(K.hostedCreditCounter);
 }
 
-/** What `hosted` and `stealth` credits spent from the cards on `state` are worth (the walk's money part, endParts). */
-export function cardSpendWorth(state: GameState, payers: CardPayer[], hosted: number, stealth: number): number {
-  return cardTakes(payers, hosted, stealth).reduce((n, t) => n + t.n * takeRate(state, t), 0);
+/** What `hosted`, `stealth` and `programs` credits spent from the cards on `state` are worth (the walk's money part, endParts). */
+export function cardSpendWorth(state: GameState, payers: CardPayer[], hosted: number, stealth: number, programs = 0): number {
+  return cardTakes(payers, hosted, stealth, programs).reduce((n, t) => n + t.n * takeRate(state, t), 0);
 }
 
 /**
  * The credits left on the payers after `hosted` and `stealth` were spent, one entry per credit in the engine's order, as
  * the access's purse spends them (runs.ts purseSpend): the worth of each kept credit, and how many vanish with the run.
+ * R-284: not the `programs` payers': an access cost is no program's (rules 1.10.4b), so their credits are no purse money.
  */
 export function leftAfter(state: GameState, payers: CardPayer[], hosted: number, stealth: number): { rates: number[]; vanishing: number } {
   const taken = new Map<string, number>();
@@ -108,6 +114,7 @@ export function leftAfter(state: GameState, payers: CardPayer[], hosted: number,
   const rates: number[] = [];
   let vanishing = 0;
   for (const p of payers) {
+    if (p.kind === 'programs') continue;
     const n = p.n - (taken.get(p.card.instanceId) ?? 0);
     if (n <= 0) continue;
     if (!p.kept) vanishing += n;
