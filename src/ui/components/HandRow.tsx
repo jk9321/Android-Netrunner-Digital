@@ -423,7 +423,8 @@ export function DockedHandBar({
 
   const handLabel = (
     <div
-      className={`flex items-center gap-1.5 text-[12px] leading-none ${
+      data-testid={`hand-label-${side}`}
+      className={`h-[20px] flex items-center gap-1.5 text-[12px] leading-none ${
         isCorp
           ? 'font-corp font-semibold tabular-nums text-sky-300'
           : 'font-mono font-bold uppercase tracking-wider text-pink-400'
@@ -462,7 +463,7 @@ export function DockedHandBar({
     >
       <div ref={handSlotRef} className="w-full md:w-auto md:flex-1 min-w-0 flex flex-col items-start gap-0.5">
         {handLabel}
-        <div className="min-w-0 max-w-full flex items-center justify-start">
+        <div className="min-w-0 max-w-full min-h-[calc(var(--card-h)+4px)] flex items-center justify-start">
           {cards.length === 0 ? (
             <div className={`text-[11px] text-slate-400 italic px-2 py-1 ${isCorp ? 'font-corp' : 'font-mono'}`} data-testid={`hand-${side}`}>
               No cards in hand

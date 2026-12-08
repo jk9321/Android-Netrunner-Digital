@@ -1404,7 +1404,7 @@ export const TabletopFxStage: React.FC<{
   return (
     <div
       data-testid="tabletop-fx-stage"
-      className="pointer-events-none absolute inset-0 z-40 overflow-hidden"
+      className="pointer-events-none absolute inset-0 z-40 overflow-hidden [contain:layout_style]"
     >
       {/* 1. Persistent Spliced Circuit Conduit (seam-routed + masked behind board tabs & centerline HUD) */}
       {conduit && (

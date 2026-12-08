@@ -128,10 +128,23 @@ export function useAutoFit(ref: RefObject<HTMLElement | null>): void {
         schedule();
       }
     };
-    // Only nodes in the normal flow can change the board's size. Effect badges, glows and toasts are
-    // absolutely positioned, so adding or removing them must not start a refit (each one costs up to
-    // ten full-board layouts and can start a card-size glide)
+    // Only nodes in the normal flow can change the board's size. Effect badges, glows, toasts, and
+    // mutations inside absolutely-positioned overlays or fixed-size pile boxes cannot change layout,
+    // so they must not start a refit (each one costs up to ten full-board layouts and can start a glide).
     const outOfFlow = new WeakSet<Node>();
+    const isInsideIgnoredSubtree = (node: Node | null): boolean => {
+      let cur: Element | null = node instanceof Element ? node : node?.parentElement ?? null;
+      while (cur && cur !== el) {
+        if (outOfFlow.has(cur) || cur.hasAttribute('data-auto-fit-ignore')) return true;
+        const position = getComputedStyle(cur).position;
+        if (position === 'absolute' || position === 'fixed') {
+          outOfFlow.add(cur);
+          return true;
+        }
+        cur = cur.parentElement;
+      }
+      return false;
+    };
     const changesLayout = (n: Node, added: boolean): boolean => {
       if (n instanceof HTMLElement && n.dataset.autoFitProbe !== undefined) return false;
       if (n instanceof Element) {
@@ -153,7 +166,9 @@ export function useAutoFit(ref: RefObject<HTMLElement | null>): void {
     const mutation = new MutationObserver(records => {
       if (
         records.some(
-          r => [...r.addedNodes].some(n => changesLayout(n, true)) || [...r.removedNodes].some(n => changesLayout(n, false)),
+          r =>
+            !isInsideIgnoredSubtree(r.target) &&
+            ([...r.addedNodes].some(n => changesLayout(n, true)) || [...r.removedNodes].some(n => changesLayout(n, false))),
         )
       ) {
         request();

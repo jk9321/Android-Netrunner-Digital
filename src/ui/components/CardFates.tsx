@@ -48,7 +48,7 @@ export const CardFates: React.FC<{ fates: ShownFate[]; corpOnBottom?: boolean }>
     <MotionConfig reducedMotion={animationsOn ? 'user' : 'always'}>
       <div
         data-testid="card-fates"
-        className="fixed inset-0 z-[60] pointer-events-none flex items-center justify-center gap-6"
+        className="fixed inset-0 z-[60] pointer-events-none overflow-hidden [contain:layout_style] flex items-center justify-center gap-6"
       >
         <AnimatePresence>
           {fates.map(fate => {

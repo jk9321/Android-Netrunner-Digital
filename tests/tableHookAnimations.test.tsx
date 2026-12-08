@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createCardInstance, executeAction } from '../src/core';
@@ -19,8 +21,11 @@ import {
   useStatCallout,
   useSubroutineDelta,
 } from '../src/ui/tableFx';
+import { CardFates } from '../src/ui/components/CardFates';
 import { CardView } from '../src/ui/components/CardView';
 import { EncounterPanel } from '../src/ui/components/EncounterPanel';
+import { DockedHandBar } from '../src/ui/components/HandRow';
+import { Pile } from '../src/ui/components/Pile';
 import { SideStrip } from '../src/ui/components/SideStrip';
 import { IdentityPulseRing } from '../src/ui/components/TableFxOverlay';
 import { GameStateContext } from '../src/ui/liveValues';
@@ -239,5 +244,59 @@ describe('Wired TableHooks animations', () => {
 
     const fx = detectTableFx(prev, s, null);
     expect(fx.callouts).toContainEqual({ slot: 'runner-credits', label: '+3 Run', tone: 'credit-up', side: 'runner' });
+  });
+
+  it('keeps in-board FX, card flips, piles, and hand dock layout-stable during animations (issue #88)', () => {
+    const css = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
+    // Extract keyframes that run inside overflow-auto AutoFit containers and ensure none scale > 1
+    for (const name of ['fx-id-pulse', 'fx-card-pulse', 'fx-counter-delta']) {
+      const m = css.match(new RegExp(`@keyframes ${name}\\s*\\{([\\s\\S]*?)\\n\\}`));
+      expect(m, `missing @keyframes ${name}`).not.toBeNull();
+      const scales = [...m![1].matchAll(/scale\(([^)]+)\)/g)].flatMap(match =>
+        match[1].split(',').map(v => parseFloat(v.trim())),
+      );
+      for (const sVal of scales) {
+        expect(sVal, `${name} scale(${sVal}) overflows AutoFit containers`).toBeLessThanOrEqual(1);
+      }
+    }
+    expect(css).toMatch(/\.fx-boost-pulse\s*\{[^}]*animation:\s*fx-card-pulse/);
+    expect(css).toMatch(/\.fx-breach-wave::after\s*\{[^}]*animation:\s*fx-card-pulse/);
+
+    // CardView uses 2D horizontal flip (no transformPerspective) and clips face-down counter pops
+    const s = newGame();
+    const faceDown = createCardInstance(s, PALISADE);
+    const cardHtml = renderToStaticMarkup(
+      <GameStateContext.Provider value={s}>
+        <CardView card={faceDown} isFaceDown canPeek={false} size="fit" />
+      </GameStateContext.Provider>,
+    );
+    expect(cardHtml).not.toContain('perspective(');
+    expect(cardHtml).toContain('overflow-hidden');
+
+    // Fixed-size Pile box is marked data-auto-fit-ignore so topCard/count swaps don't trigger spurious AutoFit passes
+    const pileHtml = renderToStaticMarkup(<Pile label="Heap" count={1} side="runner" size="fit-sm" testId="pile-heap" />);
+    expect(pileHtml).toContain('data-auto-fit-ignore=""');
+
+    // DockedHandBar locks label height (20px) and empty-hand height so inline callouts & empty hands never jump the boards
+    const dockHtml = renderToStaticMarkup(
+      <DockedHandBar
+        side="runner"
+        position="bottom"
+        cards={[]}
+        handSizeLimit={5}
+        isSelectable={false}
+        selectedCardId={null}
+        onSelect={() => {}}
+        discardedIds={new Set()}
+      />,
+    );
+    expect(dockHtml).toContain('data-testid="hand-label-runner"');
+    expect(dockHtml).toContain('h-[20px]');
+    expect(dockHtml).toContain('min-h-[calc(var(--card-h)+4px)]');
+
+    // CardFates overlay isolates layout and clips overflow
+    const fatesHtml = renderToStaticMarkup(<CardFates fates={[]} />);
+    expect(fatesHtml).toContain('overflow-hidden');
+    expect(fatesHtml).toContain('[contain:layout_style]');
   });
 });

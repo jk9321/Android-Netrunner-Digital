@@ -56,6 +56,7 @@ export const Pile: React.FC<PileProps> = ({ label, count, side, topCard, size = 
         }
       }}
       data-testid={testId}
+      data-auto-fit-ignore=""
       title={onClick ? `Browse ${label}` : label}
       className={`relative ${SIZE[size]} rounded-[2px] ${onClick ? 'cursor-pointer hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400' : 'cursor-default'} transition-transform`}
     >
