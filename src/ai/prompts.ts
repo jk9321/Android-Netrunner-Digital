@@ -677,9 +677,10 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   }
 
   // AU Co.: the power counters do nothing else, so 2 cards now beat 2 cards later. (Scored as an outcome
-  // the cards drawn count for nothing: cards from R&D stay hidden.)
+  // the cards drawn count for nothing: cards from R&D stay hidden.) Never when the 3 cards leave R&D below the floor of
+  // the turn's mandatory draw, which comes after the turn-begins triggers (valueModel.ts corpDecksOut; rules 5.6.1d-e, 1.7.2c)
   if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '35046' && prompt.source.step === 'use') {
-    return { ...base, choice: { kind: 'effect_choice', optionId: 'use' } };
+    return { ...base, choice: { kind: 'effect_choice', optionId: corpDecksOut(state, state.corp.rd.length - 3) ? 'no' : 'use' } };
   }
 
   // Sabotage (rules 10.12): the Corp's own pick of HQ cards, the rest off the top of R&D
