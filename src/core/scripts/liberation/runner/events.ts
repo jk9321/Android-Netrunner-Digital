@@ -7,7 +7,7 @@ import { findCardAnywhere, noteTrashedFromHand, removeCard, revealInHand } from 
 import { runnerSeesRd } from '../../../engine/rdKnowledge';
 import { startRun, trashAccessedCard } from '../../../engine/actions/run';
 import { giveTags } from '../../../engine/damage';
-import { counters, derez, drawForEffect, installedIce, removeTags, runFlag, RunFlag, threatLevel, turnFlag } from '../../../engine/cardEffects';
+import { counters, derez, drawForEffect, installedIce, noteRevealed, removeTags, runFlag, RunFlag, threatLevel, turnFlag } from '../../../engine/cardEffects';
 import { bypassIce } from '../../../engine/ice';
 import { rezForFree } from '../../../engine/actions/corp';
 import { CardScript, EffectContext } from '../../types';
@@ -78,6 +78,7 @@ const skimFlow = prompts({
     revealInHand(state, 'corp', [agenda]);
     signalReveal(state, 'corp', [agenda]);
     addLog(state, 'corp', `Corp revealed ${title(agenda)} from HQ (Chrysopoeian Skimming).`, agenda.cardCode);
+    noteRevealed(state, 'corp', [agenda]);
     state.runner.clicks += 1;
     drawForEffect(state, 'runner', 1, 'Chrysopoeian Skimming');
   }),

@@ -3,6 +3,7 @@ import { pointGain, stealWinWorth, stealWins, progress } from '../valueModel';
 import { corpRd } from '../hiddenPool';
 import { evaluate } from '../evaluate';
 import { breachedServer, canPaySteal, stealSet } from '../runs';
+import { stolenPointsOf } from '../cards';
 
 /**
  * Owner: the Corp's view of the agenda pools, and what one access to a server stakes (registry row
@@ -92,9 +93,11 @@ function points(state: GameState, id: string, accesses: number): number {
   const server = state.corp.servers[id];
   if (!server) return 0;
   const best = (each: number[], n: number) => each.sort((a, b) => b - a).slice(0, n).reduce((a, b) => a + b, 0);
-  let points = server.root.filter(isAgenda).reduce((n, c) => n + pts(c), 0);
-  if (server.id === 'hq') points += best(state.corp.hq.filter(isAgenda).map(pts), accesses);
-  else if (server.id === 'rd') points += best(rdAgendas(state).map(c => getCardDefinition(c).agenda_points ?? 0), Math.min(accesses, state.corp.rd.length));
+  // The points a steal adds to the Runner's score now (stolenPointsOf: Project Vacheron's 0 outside Archives)
+  const taken = (code: string) => stolenPointsOf(code, id);
+  let points = server.root.filter(isAgenda).reduce((n, c) => n + taken(c.cardCode), 0);
+  if (server.id === 'hq') points += best(state.corp.hq.filter(isAgenda).map(c => taken(c.cardCode)), accesses);
+  else if (server.id === 'rd') points += best(rdAgendas(state).map(taken), Math.min(accesses, state.corp.rd.length));
   else if (server.id === 'archives') points += [...state.corp.archives.faceUp, ...state.corp.archives.faceDown].filter(isAgenda).reduce((n, c) => n + pts(c), 0);
   return points;
 }

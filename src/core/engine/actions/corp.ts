@@ -145,7 +145,9 @@ export function rezCard(state: GameState, action: RezCardAction): void {
     const run = state.activeRun;
     const approached =
       run && run.phase === 'approach_ice' && run.server === server.id ? iceAtPosition(state) ?? null : null;
-    if (!approached || approached.instanceId !== card.instanceId) {
+    // Rime: rezzed like a non-ice card during runs against its server
+    const likeNonIce = !!run && !run.accessOnly && run.server === server.id && !!getCardScript(card.cardCode)?.rezzesLikeNonIce;
+    if (!likeNonIce && (!approached || approached.instanceId !== card.instanceId)) {
       illegal('Ice can only be rezzed while the Runner is approaching it');
     }
   }

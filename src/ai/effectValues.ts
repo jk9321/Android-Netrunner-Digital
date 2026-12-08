@@ -270,7 +270,10 @@ export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odd
 }
 
 /** Net or meat damage an agenda does to the Runner when stolen ("When this agenda is scored or stolen, do 2 net damage": Fujii Asset Retrieval). */
-export function stealDamage(code: string): number {
+export function stealDamage(code: string, state?: GameState): number {
+  // An agenda whose damage the pattern below does not read states it in its entry (CardAI stealDamage: Sting!)
+  const own = CARDS[code]?.stealDamage;
+  if (own && state) return own(state);
   const m = (getCardDefinition(code).stripped_text ?? '').match(/when this agenda is (?:scored or )?stolen, do (\d+) (?:net|meat) damage/i);
   return m ? Number(m[1]) : 0;
 }
@@ -311,7 +314,10 @@ export function accessHit(state: GameState, code: string, advancements: number, 
   const untagged = /if they are tagged, do/i.test(clause) && state.runner.tags === 0;
   // Mavirus: "If this upgrade is rezzed, do 1 net damage"
   const unrezzed = /if this (?:upgrade|asset) is rezzed, do/i.test(clause) && zone !== 'rezzed';
-  const damage = m && !untagged && !unrezzed ? Number(m[1]) + (/plus 1 net damage for each hosted advancement counter/i.test(clause) ? advancements : 0) : 0;
+  // Cerebral Overwriter: "do X core damage. X is equal to the number of hosted advancement counters" (counted as damage:
+  // the card it takes and the flatline, rule 10.4.4; its hand-size loss is not read here)
+  const x = /do x core damage/i.test(clause) && /x is equal to the number of hosted advancement counters/i.test(text) ? advancements : 0;
+  const damage = (m && !untagged && !unrezzed ? Number(m[1]) + (/plus 1 net damage for each hosted advancement counter/i.test(clause) ? advancements : 0) : 0) + x;
   // Chekist Scion: "give them 1 tag plus 1 tag for each hosted advancement counter"
   const tags = Number(clause.match(/give (?:the runner|them) (\d+) tags?/i)?.[1] ?? 0) + (/plus 1 tag for each hosted advancement counter/i.test(clause) ? advancements : 0);
   const credits = Number(clause.match(/(?:they|the runner) loses? (\d+) credits?/i)?.[1] ?? 0);
@@ -503,11 +509,24 @@ export function ownTurnDamage(state: GameState, code: string): number {
 /* Share of damage threats the Corp gets to land: the entry flatlineLands. */
 
 export function flatlineOdds(state: GameState, grip: number, corpTurn = false): number { // Owner, with flatlineWorth, of the Runner's standing flatline exposure (registry V18)
+  // A rezzed card whose own-turn damage is on the board (CardAI boardDamage: Prāna Condenser's counters) needs no draw.
+  // `grip` can be below 0 (lifeGrip less damage to come), so a board with no such card (hit 0) keeps the odds below
+  if (corpTurn) {
+    const hit = boardHit(state);
+    if (hit > 0 && hit > grip) return 1;
+  }
   const { burst, share } = damageThreat(state, corpTurn);
   if (burst === 0) return 0;
   // The Corp has to draw the card and land the hit (the Runner has to access or encounter it): about half the time when it holds one
   const presence = Math.min(1, P(K.flatlinePresence) * share) * P(K.flatlineLands);
   return presence / (1 + Math.exp((grip + 0.5 - burst) / P(K.flatlineSpread)));
+}
+
+/** The most own-turn damage a rezzed installed Corp card with CardAI boardDamage can deal on the Corp's next turn (public). */
+function boardHit(state: GameState): number {
+  let most = 0;
+  for (const sv of Object.values(state.corp.servers)) for (const c of sv.root) if (c.isRezzed && CARDS[c.cardCode]?.boardDamage) most = Math.max(most, ownTurnDamage(state, c.cardCode));
+  return most;
 }
 
 /* Share of turns a hand slot lost to core damage holds a card the Runner would have kept (a named guess): the entry coreSlotUse. */

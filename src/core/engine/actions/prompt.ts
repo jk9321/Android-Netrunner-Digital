@@ -10,7 +10,7 @@ import { getCardScript } from '../../scripts';
 import { NOTHING_QUALIFIES_STEP } from '../../scripts/types';
 import { activePrompt, sideName } from '../prompts';
 import { beginCorpTurn, finishDiscard, resumeTurn } from './turn';
-import { initiationWindow, chooseBreachCandidate, continueAccess, finishAccess, gripToBottomOfStack, resolveStealCost, STEAL_COST_STEP, succeedRun, trashAccessedCard } from './run';
+import { initiationWindow, chooseBreachCandidate, continueAccess, finishAccess, gripToBottomOfStack, resolveStealCost, resolveStealPrograms, STEAL_COST_STEP, STEAL_PROGRAMS_STEP, succeedRun, trashAccessedCard } from './run';
 import { availableCredits, optionPayable, spendCredits } from '../cardEffects';
 import { resumeEncounter, resumeOnEncounter } from '../ice';
 import { ABILITY_ORDER_STEP, answerAbilityOrder, fireTrigger, resumeTriggers } from '../triggers';
@@ -102,6 +102,7 @@ function answerPrompt(state: GameState, action: ResolvePromptAction): void {
           clicks: Number(data.clicks ?? 0),
           credits: Number(data.credits ?? 0),
           gripToBottom: Number(data.gripToBottom ?? 0),
+          programs: Number(data.programs ?? 0),
         });
         return;
       }
@@ -119,6 +120,16 @@ function answerPrompt(state: GameState, action: ResolvePromptAction): void {
       if (choice.trashFirst?.length && !prompt.source.data?.install) illegal('This choice does not install a card');
       if (ids.length < prompt.min || ids.length > prompt.max) {
         illegal(prompt.min === prompt.max ? `Choose exactly ${prompt.min} card(s)` : `Choose ${prompt.min}-${prompt.max} card(s)`);
+      }
+      if (prompt.source.step === STEAL_PROGRAMS_STEP) {
+        const data = prompt.source.data ?? {};
+        resolveStealPrograms(state, prompt.source.instanceId, ids, {
+          clicks: Number(data.clicks ?? 0),
+          credits: Number(data.credits ?? 0),
+          gripToBottom: Number(data.gripToBottom ?? 0),
+          programs: 0,
+        });
+        return;
       }
       if (prompt.source.step === RESOURCE_TRASH_STEP) {
         finishResourceTrash(state, String(prompt.source.data?.resourceId ?? ''), ids);

@@ -42,6 +42,17 @@ export const PRICED_ELSEWHERE: Record<string, string> = {
   '33015': 'Virtuoso: its extra HQ access (or HQ breach) after a successful run on the mark is its effect formula\'s per-turn worth; the run choice does not read the mark',
   '33017': "Cezve: its hosted credits are read by the run credit readers (runs.ts runBudget, walk/runCredits.ts runCreditKind) through the engine's paysDuringRuns and paysDuringCentralRunsOnly",
   '33031': "Élivágar Bifurcation: its derez is as the Corp scores it, not in a run: its prompt is answered by the chain (each answer simulated and priced)",
+  // Downfall
+  '26003': "Chisel: its strength loss is the engine's ice strength, which the break plans read; its trash of a host met at 0 strength or less is not walked (the hand-off's follow-up)",
+  '26013': "Flip Switch: its trace interrupt is answered by the trace answer (prompts.ts traceAnswer, the engine's reducesTraceBase); its jack out and tag removal are paid abilities the generic chain prices",
+  '26017': '"Baklan" Bochkin: its derez of the encountered ice is a paid ability in the encounter, priced only as a rig card (its effect formula); the walk does not read it (the hand-off\'s follow-up)',
+  '26040': "Project Yagi-Uda: its swap in a run is the Corp's paid ability, its counters priced by counterWorth; the Runner's walk does not read it (the hand-off's follow-up)",
+  '26046': "Letheia Nisei: its psi game at the approach is answered by psiBid (prompts.ts); its move to the outermost position is not walked (the hand-off's follow-up)",
+  // Uprising
+  '26068': 'Devil Charm: its -6 strength on an encountered ice is its effect formula\'s one use; the break plans do not read it (hand-off follow-up)',
+  '26081': "Penumbral Toolkit: its hosted stealth credits are read by the run credit readers (runs.ts runBudget, runStealthCredits) through the engine's paysDuringRuns",
+  '26082': 'The Back: its power counter on a hardware use in a run is priced by its counter worth; the run choice does not read it',
+  '26127': "Cayambe Grid: its approach payment (2 for each advanced ice) is not an approach toll the run prices read (HoldFacts.approach's one shape is the Manegarm prompt's; hand-off follow-up)",
   '33111': "Nanisivik Grid: its approach prompt (a facedown Archives ice's subroutine) is the Corp's, answered by the chain (each answer simulated and priced); the Runner's run price does not read it",
 };
 

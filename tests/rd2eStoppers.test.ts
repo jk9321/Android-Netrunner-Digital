@@ -31,11 +31,11 @@ const asRunner = <T>(s: GameState, f: () => T): T => inDecision(s, 'runner', f);
 const LEO_FLAG = 'ability:inst-1:0';
 
 describe('the stopper facts the walk reads', () => {
-  it('every card with a stopper entry has at most one ability, and only LEO Construction\'s is once per turn (M5)', () => {
+  it('every card with a stopper entry has at most one ability, and only LEO Construction\'s and Transport Monopoly\'s are once per turn (M5)', () => {
     const rows = Object.entries(CARDS).flatMap(([code, e]) => (e.stopper ? [[code, getCardScript(code)?.abilities ?? []] as const] : []));
     expect(rows.length).toBeGreaterThan(0);
     for (const [code, abilities] of rows) expect(abilities.length, code).toBeLessThanOrEqual(1);
-    expect(rows.filter(([, a]) => a.some(x => x.oncePerTurn)).map(([c]) => c)).toEqual(['35035']);
+    expect(rows.filter(([, a]) => a.some(x => x.oncePerTurn)).map(([c]) => c).sort()).toEqual(['26121', '35035']);
   });
 
   it('125-T5: LEO Construction with Bumi 1.0 rezzed on remote-4 is a paid stopper whose use trashes Bumi', () => {

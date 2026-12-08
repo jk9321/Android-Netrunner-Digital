@@ -54,8 +54,14 @@ export const TurnFlag = {
   mandatesPlayed: 'mandates_played',
   /** Switch: the active player skips their discard step this turn (Midnight-3 Arcology). */
   skipDiscard: 'skip_discard',
+  /** Extra accesses the first time this turn the Runner breaches HQ or R&D, then gone (Climactic Showdown). */
+  firstCentralBreachBonus: 'first_central_breach_bonus',
   /** Corp cards added to Archives this turn, from anywhere (Regenesis; bumped by noteArchived in helpers.ts). */
   corpCardsArchived: CORP_CARDS_ARCHIVED,
+  /** Cards the Runner accessed this turn (Hoshiko Shiro). */
+  cardsAccessed: 'cards_accessed',
+  /** Installed programs trashed this turn (Simulchip). */
+  programsTrashed: 'programs_trashed',
 } as const;
 
 /** Turn flag: the Corp cannot rez this card this turn (Mitosis). */
@@ -68,7 +74,7 @@ export const mayRez = (state: GameState, card: CardInstance): boolean => !state.
 export { RunFlag, runFlag, runFlagOf, bumpRunFlag, withoutRunFlag, EncounterFlag, encounterFlag } from './flags';
 import { bumpRunFlag, CORP_CARDS_ARCHIVED, RunFlag, runFlagOf } from './flags';
 import { abilitiesLost, iceHushed } from './lostAbilities';
-import { emitSignal, pushRemovedFromGame } from './signals';
+import { currentSource, emitSignal, pushRemovedFromGame } from './signals';
 
 // --- Events fired once settled ---------------------------------------------------------
 
@@ -220,7 +226,7 @@ function runPayers(state: GameState, side: SideCode): CardInstance[] {
   const central = ['hq', 'rd', 'archives'].includes(run.server);
   const during = activeCards(state, 'runner').filter(c => {
     const script = getCardScript(c.cardCode);
-    return script?.paysDuringRuns && (central || !script.paysDuringCentralRunsOnly);
+    return script?.paysDuringRuns && (central || !script.paysDuringCentralRunsOnly) && (run.isSuccessful || !script.paysAfterSuccessOnly);
   });
   return [...hosts, ...during].filter(c => counters(c, 'credit') > 0);
 }
@@ -232,7 +238,12 @@ function runPayers(state: GameState, side: SideCode): CardInstance[] {
  * For 'stealth' only credits hosted on stealth cards count.
  */
 export function creditSources(state: GameState, side: SideCode, purpose: PaymentPurpose): CardInstance[] {
-  if (purpose.kind === 'stealth') return runPayers(state, side).filter(isStealth);
+  if (purpose.kind === 'stealth') {
+    const forThis = purpose.for;
+    const restrictedStealth = forThis ? activeCards(state, side).filter(c => isStealth(c) && counters(c, 'credit') > 0 && getCardScript(c.cardCode)?.paysFor?.(state, c, forThis)) : [];
+    const seen = new Set<string>();
+    return [...restrictedStealth, ...runPayers(state, side).filter(isStealth)].filter(c => !seen.has(c.instanceId) && seen.add(c.instanceId));
+  }
   const restricted =
     purpose.kind === 'other' ? [] : activeCards(state, side).filter(c => counters(c, 'credit') > 0 && getCardScript(c.cardCode)?.paysFor?.(state, c, purpose));
   // Inactive cards whose credits pay trash costs during this run (Bahia Bands)
@@ -313,6 +324,7 @@ function payFromCard(state: GameState, side: SideCode, source: CardInstance, amo
  * pay after the pool. Callers check availableCredits beforehand.
  */
 export function spendCredits(state: GameState, side: SideCode, amount: number, purpose: PaymentPurpose = { kind: 'other' }): void {
+  if (side === 'runner') noteRunnerCreditsTaken(state, amount);
   // The player's own split, for the action's first payment of theirs (manual payment, rules 1.10.3c)
   const ctx = planContext;
   if (ctx && !ctx.done && ctx.side === side && amount > 0) {
@@ -511,7 +523,14 @@ export function loseCredits(state: GameState, side: SideCode, amount: number): n
   if (side === 'runner' && runFlagOf(runnerRun(state, side), RunFlag.poolLocked) > 0) return 0;
   const lost = Math.max(0, Math.min(amount, state[side].credits));
   state[side].credits -= lost;
+  if (side === 'runner') noteRunnerCreditsTaken(state, lost);
   return lost;
+}
+
+/** "Whenever a Corp card ability causes the Runner to spend or lose credits during a run" (GameNET): fired as it happens. */
+function noteRunnerCreditsTaken(state: GameState, amount: number): void {
+  const source = currentSource();
+  if (amount > 0 && state.activeRun && source && cardDef(source).side_code === 'corp') fireTrigger(state, { type: 'runner_credits_taken_by_corp', amount });
 }
 
 // --- Bad publicity ----------------------------------------------------------------
@@ -537,6 +556,19 @@ export function removeBadPublicity(state: GameState, count: number): number {
 /** The agenda points a card in a score area is worth (Myōshu, Word on the Street, Let Them Dream). */
 export function agendaPoints(card: CardInstance): number {
   return card.asAgendaPoints ?? cardDef(card).agenda_points ?? 0;
+}
+
+/**
+ * A stolen agenda leaving the Runner's score area for another zone (Oracle Thinktank, Divested Trust, IP Enforcement):
+ * the Runner loses its points and it becomes a new object, without counters or point changes (rules 1.12.1).
+ * The caller moves it.
+ */
+export function leaveRunnerScoreArea(state: GameState, card: CardInstance): void {
+  state.runner.score -= agendaPoints(card);
+  delete card.asAgendaPoints;
+  card.isRezzed = false;
+  card.tokens = {};
+  card.advancementCounters = 0;
 }
 
 /** Refills recurring credits on a side's active cards ("before your turn begins"). */
@@ -571,7 +603,7 @@ export function rezCost(state: GameState, card: CardInstance): number {
   return Math.max(0, cost);
 }
 
-/** The trash cost of a Corp card right now (Mahkota Langit Grid), or null if it has none. */
+/** The trash cost of a Corp card right now (Mahkota Langit Grid; Demolisher), or null if it has none. */
 export function trashCost(state: GameState, card: CardInstance): number | null {
   const printed = cardDef(card).trash_cost;
   if (printed == null) return null;
@@ -579,7 +611,7 @@ export function trashCost(state: GameState, card: CardInstance): number | null {
   const run = state.activeRun;
   const persistent = (run?.persistentIds ?? []).flatMap(id => findCardAnywhere(state, id) ?? []);
   let cost = printed;
-  for (const c of [...activeCards(state, 'corp'), ...persistent]) {
+  for (const c of [...activeCards(state), ...persistent]) {
     const mod = getCardScript(c.cardCode)?.modifiers?.trashCost;
     if (!mod) continue;
     // A persistent card trashed this run still counts for the server it was in
@@ -638,6 +670,7 @@ export function corpTrashFromHQ(state: GameState, ids: string[], revealed = fals
     noteArchived(state);
     trashed.push(card);
   }
+  if (revealed) noteRevealed(state, 'corp', trashed);
   if (trashed.length > 0) fireTrigger(state, { type: 'hq_trashed', count: trashed.length });
   return trashed;
 }
@@ -742,9 +775,20 @@ export function removeFromGame(state: GameState, card: CardInstance): void {
   pushRemovedFromGame(state, 'installed', card);
 }
 
+/** Draws cards and fires cards_drawn ("whenever you draw": The Class Act). Returns how many were drawn. */
+export function drawCardsAndNotify(state: GameState, side: SideCode, count: number): number {
+  const before = side === 'runner' ? state.runner.grip.length : state.corp.hq.length;
+  const drawn = drawCards(state, side, count);
+  if (drawn > 0 && !state.winner) {
+    const hand = side === 'runner' ? state.runner.grip : state.corp.hq;
+    fireTrigger(state, { type: 'cards_drawn', side, ids: hand.slice(before, before + drawn).map(c => c.instanceId) });
+  }
+  return drawn;
+}
+
 /** Draws cards and logs it (for card effects). */
 export function drawForEffect(state: GameState, side: SideCode, count: number, sourceTitle: string): void {
-  const drawn = drawCards(state, side, count);
+  const drawn = drawCardsAndNotify(state, side, count);
   // Name the source first: "Runner drew 1 card (Stick and Poke)" read as the card drawn (issue #62)
   addLog(state, side, `${sourceTitle}: ${side === 'corp' ? 'Corp' : 'Runner'} drew ${drawn} ${drawn === 1 ? 'card' : 'cards'}.`);
 }
@@ -788,7 +832,7 @@ export function swapIce(state: GameState, aId: string, bId: string): boolean {
 }
 
 /** Can this upgrade be in the root of that server (rules 8.5.12; 3.6.5e: 1 region per server)? */
-export function upgradeAllowedIn(state: GameState, upgrade: CardInstance, serverId: string): boolean {
+export function upgradeAllowedIn(state: GameState, upgrade: CardInstance, serverId: string, leaving?: CardInstance): boolean {
   const server = state.corp.servers[serverId];
   if (!server) return false;
   const only = getCardScript(upgrade.cardCode)?.installOnly;
@@ -796,7 +840,8 @@ export function upgradeAllowedIn(state: GameState, upgrade: CardInstance, server
   if (only === 'remote' && !server.isRemote) return false;
   if (only === 'hq-rd' && serverId !== 'hq' && serverId !== 'rd') return false;
   const isRegion = (c: CardInstance) => /\bregion\b/i.test(cardDef(c).keywords ?? '');
-  return !(isRegion(upgrade) && server.root.some(c => c.instanceId !== upgrade.instanceId && isRegion(c)));
+  // `leaving`: a card swapped out of that root as this one comes in (Project Yagi-Uda) does not count
+  return !(isRegion(upgrade) && server.root.some(c => c.instanceId !== upgrade.instanceId && c !== leaving && isRegion(c)));
 }
 
 /** Moves an installed upgrade to the root of another server (Lotus Haze). It stays installed and rezzed. */
@@ -852,4 +897,9 @@ export function charge(state: GameState, card: CardInstance, sourceTitle: string
   addCounters(card, 'power', 1);
   addLog(state, 'runner', `${sourceTitle}: Runner charged ${cardDef(card).title}.`);
   return true;
+}
+
+/** A player revealed cards (rules 1.21.3): fires cards_revealed, which Hyoubu Institute counts. */
+export function noteRevealed(state: GameState, side: SideCode, cards: CardInstance[]): void {
+  if (cards.length > 0) fireTrigger(state, { type: 'cards_revealed', side, count: cards.length });
 }

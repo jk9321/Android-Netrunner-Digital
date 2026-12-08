@@ -4,6 +4,7 @@ import type { GameState } from '../core';
  * The one seam where the valuation layer and prompts.ts read Corp owners: readers of the owners, not
  * copies. corpAI.ts fills it once as it loads, so corp/ sits in no import cycle. An unset port throws; no fallback.
  * keep and holdingRezIds: corp/rezMoney.ts.
+ * letIn: the let-in owner (corp/rez.ts letInValue), for prompts.ts's trace bid.
  * runStands: where the Runner stands in a run and the hold owner's verdict from there (corp/hold.ts, its walk key with
  * it); runLoss: what letting the Runner in takes (corp/pools.ts). Both for prompts.ts's run term.
  */
@@ -12,9 +13,11 @@ export interface CorpPorts {
   holdingRezIds(state: GameState): Record<string, string[]>;
   runStands(state: GameState, server: string): { key: string; verdict(): 'in' | 'out' } | null;
   runLoss(state: GameState): number;
+  /** The let-in owner (corp/rez.ts letInValue): the Corp's value of letting the run under way in; undefined with none. */
+  letIn(state: GameState): number | undefined;
 }
 const unset = (name: string) => (): never => {
   throw new Error(`corpPorts.${name} is not registered: src/ai/corpAI.ts (which fills it from corp/) has not loaded; import src/ai, not one module alone`);
 };
-export const corpPorts: CorpPorts = { keep: unset('keep'), holdingRezIds: unset('holdingRezIds'), runStands: unset('runStands'), runLoss: unset('runLoss') };
+export const corpPorts: CorpPorts = { keep: unset('keep'), holdingRezIds: unset('holdingRezIds'), runStands: unset('runStands'), runLoss: unset('runLoss'), letIn: unset('letIn') };
 export const registerCorpPorts = (ports: CorpPorts): void => void Object.assign(corpPorts, ports);

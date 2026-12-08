@@ -156,6 +156,9 @@ describe("the kill side's cards", () => {
       .map(c => `${c.code} ${c.title}: ${ownTurnDamage(s, c.code)}`)
       .sort();
     expect(found).toEqual([
+      '26041 Sting!: 1', // as it is scored, once a score: 1 plus its copies in the Runner's score area (none here)
+      '26043 Storgotic Resonator: 1', // [click] and a hosted counter, one counter placed a turn
+      '26045 Complete Image: 1', // an operation, played once; its repeat (only while the named card is hit) not counted
       '30049 Neurospike: 7',
       '30061 Clearinghouse: 1',
       '30068 Orbital Superiority: 4',

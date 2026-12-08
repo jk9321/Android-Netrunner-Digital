@@ -5,18 +5,7 @@ import { addLog } from '../../../engine/log';
 import { corpSeesRd, noteRdPrivate } from '../../../engine/rdKnowledge';
 import { dealMeatDamage, giveTags } from '../../../engine/damage';
 import { endTheRun } from '../../../engine/runEnd';
-import {
-  addCounters,
-  counters,
-  drawForEffect,
-  flipIdentity,
-  removeCounters,
-  removeTags,
-  trashInstalledCard,
-  turnFlag,
-  TurnFlag,
-  useOncePerTurn,
-} from '../../../engine/cardEffects';
+import { addCounters, counters, drawForEffect, flipIdentity, noteRevealed, removeCounters, removeTags, trashInstalledCard, turnFlag, TurnFlag, useOncePerTurn } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { advanceableInstalled, gainCredits, installCorpChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
@@ -208,6 +197,7 @@ const synapseFlow = prompts({
     if (card) {
       addLog(ctx.state, 'corp', `Corp revealed ${cardDef(card).title} (Synapse Global).`);
       signalReveal(ctx.state, 'corp', [card]);
+      noteRevealed(ctx.state, 'corp', [card]);
     }
     synapseFlow.corpInstall(ctx, a.ids[0], 'server', { ignoreCosts: true, revealed: true });
   }),

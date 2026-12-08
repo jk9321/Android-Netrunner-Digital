@@ -4,7 +4,7 @@ import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
 import { fromSetAside, removeCard, setAside as setAsideCard } from '../../../engine/helpers';
 import { breachOutsideRun, startRun } from '../../../engine/actions/run';
-import { dealDamage, PREVENT_DAMAGE_STEP, PreventDamageData } from '../../../engine/damage';
+import { PREVENT_DAMAGE_STEP, PreventDamageData, resumeDamage } from '../../../engine/damage';
 import {
   counters,
   derez,
@@ -117,7 +117,7 @@ const airbladeFlow = prompts({
       addLog(state, 'runner', `Runner prevented ${n} net damage (AirbladeX).`);
       spendLoad(state, card, n);
     }
-    dealDamage(state, d.damageType, d.amount - n, d.byCorp, { preventionAsked: true, then: d.then || undefined, source: d.sourceId && d.sourceCode ? { instanceId: d.sourceId, cardCode: d.sourceCode } : null });
+    resumeDamage(state, d, n);
   }),
   prevent: choice<{ iceId: string }>(({ state, card }, a, d) => {
     const encounter = state.activeRun?.encounter;

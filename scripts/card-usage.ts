@@ -12,7 +12,7 @@
  * On GitHub Actions: AI batch, script card-usage (games 1 is about 1,300 games).
  * Decks: the sample and starter decks, the beta picker's one deck per identity and the test-only
  * NetrunnerDB decks (every set). DECKS=<prefixes> narrows them; PLAN_OFF as in corp-losses.ts.
- * USAGE_SET=<pack codes> (a new set's step 6, RULE-SET-STEP-6) also counts, for each card of those packs, its uses
+ * USAGE_SET=<pack codes> (an env variable or a KEY=VALUE argument; a new set's step 6, RULE-SET-STEP-6) also counts, for each card of those packs, its uses
  * (plays, installs, rezzes; ability uses and answers to its prompts), the turns it started in play (installed; rezzed for the Corp: how often its
  * trigger could come up) and the log lines that name it (how often an effect of it resolved). card-usage-sum.mjs prints them.
  */
@@ -24,6 +24,10 @@ import { NRDB_TEST_DECKS } from './nrdb-test-decks';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { tuning } from '../src/ai/synergy';
+import { readArgs } from './untangle/trees';
+
+// KEY=VALUE arguments (ai-script passes ARGS only): USAGE_SET=ms,df,ur, DECKS=..., PLAN_OFF=...
+readArgs();
 
 for (const key of (process.env.PLAN_OFF ?? '').split(',').filter(Boolean)) {
   const [name, side] = key.split('.');
@@ -31,7 +35,7 @@ for (const key of (process.env.PLAN_OFF ?? '').split(',').filter(Boolean)) {
   if (side) plan[name] = { ...(plan[name] as object), [side]: false };
   else plan[name] = false;
 }
-const [gamesArg, levelArg] = process.argv.slice(2).filter(a => a !== '--');
+const [gamesArg, levelArg] = process.argv.slice(2).filter(a => a !== '--' && !a.includes('='));
 const games = Number(gamesArg ?? 1);
 const level = (levelArg ?? 'normal') as 'normal' | 'hard';
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
