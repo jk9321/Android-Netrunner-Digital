@@ -70804,14 +70804,26 @@
    },
    "dither": 2157309739,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 87.4,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 12
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 131.1,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 11
+    }
    }
   },
   {
@@ -70831,14 +70843,26 @@
    },
    "dither": 4144519314,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 161.7,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 9,
+     "reason": "runner points",
+     "turns": 16
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 119.9,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 9,
+     "reason": "runner points",
+     "turns": 13
+    }
    }
   },
   {
@@ -70857,14 +70881,26 @@
    },
    "dither": 535066005,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 71,
+    "capped": false,
+    "end": {
+     "corp": 5,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 12
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 60.4,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 10
+    }
    }
   },
   {
@@ -70884,14 +70920,26 @@
    },
    "dither": 4265876700,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 47.9,
+    "capped": false,
+    "end": {
+     "corp": 9,
+     "runner": 0,
+     "reason": "corp points",
+     "turns": 12
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 81.9,
+    "capped": false,
+    "end": {
+     "corp": 9,
+     "runner": 0,
+     "reason": "corp points",
+     "turns": 11
+    }
    }
   },
   {
@@ -70910,14 +70958,26 @@
    },
    "dither": 3492949711,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 59.7,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 10
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 36.9,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 10
+    }
    }
   },
   {
@@ -70938,13 +70998,25 @@
    "dither": 4350422,
    "plus": {
     "result": null,
-    "seconds": 0,
-    "capped": false
+    "seconds": 601.5,
+    "capped": true,
+    "end": {
+     "corp": 2,
+     "runner": 5,
+     "reason": "cap",
+     "turns": 21
+    }
    },
    "minus": {
     "result": null,
-    "seconds": 0,
-    "capped": false
+    "seconds": 603.9,
+    "capped": true,
+    "end": {
+     "corp": 0,
+     "runner": 3,
+     "reason": "cap",
+     "turns": 22
+    }
    }
   },
   {
@@ -70963,14 +71035,26 @@
    },
    "dither": 2780589241,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 146.2,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 9,
+     "reason": "runner points",
+     "turns": 13
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 347.7,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 6,
+     "reason": "corp decked",
+     "turns": 20
+    }
    }
   },
   {
@@ -70990,14 +71074,26 @@
    },
    "dither": 582656032,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 175.4,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 13
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 69.8,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 8
+    }
    }
   },
   {
@@ -71016,14 +71112,26 @@
    },
    "dither": 2107751347,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 77.7,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 15
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 115.6,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 19
+    }
    }
   },
   {
@@ -71043,14 +71151,26 @@
    },
    "dither": 36593082,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 163,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 17
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 82.3,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 0,
+     "reason": "corp points",
+     "turns": 14
+    }
    }
   },
   {
@@ -71069,14 +71189,26 @@
    },
    "dither": 60715852,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 45.3,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 13
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 18.9,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 7
+    }
    }
   },
   {
@@ -71096,14 +71228,26 @@
    },
    "dither": 2406328837,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 98.4,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 13
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 95.7,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 5,
+     "reason": "flatline",
+     "turns": 13
+    }
    }
   },
   {
@@ -71122,14 +71266,26 @@
    },
    "dither": 2250242498,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 38,
+    "capped": false,
+    "end": {
+     "corp": 1,
+     "runner": 9,
+     "reason": "runner points",
+     "turns": 13
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 27.5,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 11
+    }
    }
   },
   {
@@ -71149,14 +71305,26 @@
    },
    "dither": 837546459,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 92.1,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 16
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 109.7,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 14
+    }
    }
   },
   {
@@ -71175,14 +71343,26 @@
    },
    "dither": 1973905744,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 41.3,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 2,
+     "reason": "corp points",
+     "turns": 11
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 30.5,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 4,
+     "reason": "corp points",
+     "turns": 10
+    }
    }
   },
   {
@@ -71202,14 +71382,26 @@
    },
    "dither": 2269914665,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 33.5,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 9
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 44.3,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 6,
+     "reason": "corp decked",
+     "turns": 11
+    }
    }
   },
   {
@@ -71228,14 +71420,26 @@
    },
    "dither": 1460926982,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 159.3,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 6,
+     "reason": "corp points",
+     "turns": 19
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 44.5,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 10
+    }
    }
   },
   {
@@ -71255,14 +71459,26 @@
    },
    "dither": 548531327,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 431.8,
+    "capped": false,
+    "end": {
+     "corp": 8,
+     "runner": 5,
+     "reason": "corp points",
+     "turns": 26
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 12.7,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 3
+    }
    }
   },
   {
@@ -71281,14 +71497,26 @@
    },
    "dither": 2316700820,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 204.1,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 6,
+     "reason": "corp decked",
+     "turns": 22
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 152.2,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 6,
+     "reason": "corp decked",
+     "turns": 23
+    }
    }
   },
   {
@@ -71308,14 +71536,26 @@
    },
    "dither": 3403967277,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 21.5,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 4,
+     "reason": "flatline",
+     "turns": 5
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 130.2,
+    "capped": false,
+    "end": {
+     "corp": 9,
+     "runner": 6,
+     "reason": "corp points",
+     "turns": 19
+    }
    }
   },
   {
@@ -71334,14 +71574,26 @@
    },
    "dither": 1402510113,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 54.3,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 2,
+     "reason": "corp points",
+     "turns": 10
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 31.5,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 6
+    }
    }
   },
   {
@@ -71361,14 +71613,26 @@
    },
    "dither": 1626027400,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 28.8,
+    "capped": false,
+    "end": {
+     "corp": 8,
+     "runner": 6,
+     "reason": "corp points",
+     "turns": 11
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 29.5,
+    "capped": false,
+    "end": {
+     "corp": 8,
+     "runner": 6,
+     "reason": "corp points",
+     "turns": 11
+    }
    }
   },
   {
@@ -71387,14 +71651,26 @@
    },
    "dither": 939274775,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 12.2,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 5
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 39.8,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 9
+    }
    }
   },
   {
@@ -71414,14 +71690,26 @@
    },
    "dither": 2559941182,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 136.2,
+    "capped": false,
+    "end": {
+     "corp": 8,
+     "runner": 4,
+     "reason": "corp points",
+     "turns": 26
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 334.7,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 1,
+     "reason": "corp decked",
+     "turns": 31
+    }
    }
   },
   {
@@ -71440,14 +71728,26 @@
    },
    "dither": 2551878429,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 74.4,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 15
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 52,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 1,
+     "reason": "corp points",
+     "turns": 11
+    }
    }
   },
   {
@@ -71467,14 +71767,26 @@
    },
    "dither": 2877536836,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 77.5,
+    "capped": false,
+    "end": {
+     "corp": 9,
+     "runner": 3,
+     "reason": "corp points",
+     "turns": 18
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 132.4,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 3,
+     "reason": "corp decked",
+     "turns": 24
+    }
    }
   },
   {
@@ -71493,14 +71805,26 @@
    },
    "dither": 1828838675,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 141.2,
+    "capped": false,
+    "end": {
+     "corp": 9,
+     "runner": 6,
+     "reason": "corp points",
+     "turns": 14
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 337,
+    "capped": false,
+    "end": {
+     "corp": 9,
+     "runner": 6,
+     "reason": "corp points",
+     "turns": 17
+    }
    }
   },
   {
@@ -71520,14 +71844,26 @@
    },
    "dither": 1204676122,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 45.9,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 16
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 37.2,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 6,
+     "reason": "flatline",
+     "turns": 9
+    }
    }
   },
   {
@@ -71546,14 +71882,26 @@
    },
    "dither": 2198642201,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 43.9,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 4,
+     "reason": "corp points",
+     "turns": 9
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 41.2,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 8
+    }
    }
   },
   {
@@ -71573,14 +71921,26 @@
    },
    "dither": 3124977024,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 21.7,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 6
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 69.1,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 12
+    }
    }
   },
   {
@@ -71599,14 +71959,26 @@
    },
    "dither": 1990658442,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 246.7,
+    "capped": false,
+    "end": {
+     "corp": 8,
+     "runner": 2,
+     "reason": "corp points",
+     "turns": 15
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 188,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 3,
+     "reason": "corp points",
+     "turns": 14
+    }
    }
   },
   {
@@ -71626,14 +71998,26 @@
    },
    "dither": 2306528323,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 106.9,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 4,
+     "reason": "corp decked",
+     "turns": 19
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 97,
+    "capped": false,
+    "end": {
+     "corp": 1,
+     "runner": 3,
+     "reason": "corp decked",
+     "turns": 16
+    }
    }
   },
   {
@@ -71652,14 +72036,26 @@
    },
    "dither": 2462348788,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 104,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 13
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 165.8,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 9,
+     "reason": "runner points",
+     "turns": 17
+    }
    }
   },
   {
@@ -71679,14 +72075,26 @@
    },
    "dither": 318659725,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 39.7,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 2,
+     "reason": "corp points",
+     "turns": 11
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 27.7,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 1,
+     "reason": "corp points",
+     "turns": 8
+    }
    }
   },
   {
@@ -71705,14 +72113,26 @@
    },
    "dither": 3982610030,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 133.6,
+    "capped": false,
+    "end": {
+     "corp": 9,
+     "runner": 5,
+     "reason": "corp points",
+     "turns": 25
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 249.3,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 9,
+     "reason": "runner points",
+     "turns": 21
+    }
    }
   },
   {
@@ -71732,14 +72152,26 @@
    },
    "dither": 4181885767,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 23.5,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 9,
+     "reason": "runner points",
+     "turns": 9
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 130.5,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 9,
+     "reason": "runner points",
+     "turns": 16
+    }
    }
   },
   {
@@ -71758,14 +72190,26 @@
    },
    "dither": 2945342200,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 67,
+    "capped": false,
+    "end": {
+     "corp": 5,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 14
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 27.6,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 10
+    }
    }
   },
   {
@@ -71785,14 +72229,26 @@
    },
    "dither": 824974289,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 22.2,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 7
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 64.7,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 9,
+     "reason": "runner points",
+     "turns": 14
+    }
    }
   },
   {
@@ -71811,14 +72267,26 @@
    },
    "dither": 922053666,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 88.2,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 11
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 115.1,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 4,
+     "reason": "corp decked",
+     "turns": 18
+    }
    }
   },
   {
@@ -71838,14 +72306,26 @@
    },
    "dither": 558736955,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 30.1,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 1,
+     "reason": "corp points",
+     "turns": 10
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 56.9,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 6,
+     "reason": "corp points",
+     "turns": 14
+    }
    }
   }
  ],
@@ -71855,6 +72335,145 @@
    "to": 1760,
    "games": 3520,
    "missing": 0
+  },
+  {
+   "from": 1760,
+   "to": 1800,
+   "games": 80,
+   "missing": 0
   }
- ]
+ ],
+ "summary": {
+  "kind": "spsa",
+  "pairs": 1800,
+  "read": 1797,
+  "dropped": 3,
+  "capped": {
+   "plus": 13,
+   "minus": 6,
+   "both": 3
+  },
+  "meanSeconds": 85.10977777777775,
+  "spsa": {
+   "next": {
+    "k": 3,
+    "theta": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     -0.4054651081081644,
+     0,
+     0,
+     0,
+     0,
+     0.15424795630519025,
+     0,
+     0,
+     0,
+     1.6094379124341003,
+     1.2472257487316805,
+     0,
+     0,
+     -0.08614540351250027,
+     0.09537429670890735,
+     0,
+     0,
+     0,
+     0,
+     0,
+     -0.039719672007778706,
+     0.6591673732008657,
+     0,
+     0,
+     0,
+     -0.8239592165010822,
+     1.0986122886681096,
+     0.4054651081081644,
+     -0.6931471805599453
+    ],
+    "start": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1.6094379124341003,
+     1.3862943611198906,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.6591673732008657,
+     0,
+     0,
+     0,
+     -0.8239592165010822,
+     1.0986122886681096,
+     0.4054651081081644,
+     -0.6931471805599453
+    ],
+    "active": [
+     11,
+     25,
+     31,
+     16,
+     24,
+     21
+    ],
+    "settings": {
+     "c0": 0.26236426446749106,
+     "cEnd": 0.09531017980432493,
+     "alpha": 0.602,
+     "cap": 0.4054651081081644,
+     "a": 8.969000420803434,
+     "A": 1,
+     "steps": 12
+    }
+   },
+   "gradient": [
+    -0.06542666333771689,
+    -0.0796498510198292,
+    -0.08925050270525504,
+    0.04148429740616108,
+    0.08202038230018142,
+    -0.017897511166658095
+   ],
+   "ak": 3.8931750333350714,
+   "ck": 0.16767881525728268,
+   "held": [
+    "group:SOON"
+   ],
+   "marginEps": 0.25,
+   "scored": 1797
+  }
+ }
 }
