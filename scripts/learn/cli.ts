@@ -38,7 +38,8 @@ switch (cmd) {
         // an SPSA step takes spsa.marginEps from the settings at the new SHA (set after the screen's margin read)
         const moved = rebaseStep(f, sha);
         if (f.kind === 'spsa') {
-          const { marginEps: _old, ...rest } = moved.settings;
+          const rest = { ...moved.settings };
+          delete rest.marginEps;
           moved.settings = { ...rest, ...marginSettings(settingsAt(settings)) };
         }
         writeStepFile(file, moved);
