@@ -6,7 +6,7 @@
  * of its leading alarm's turn is dumped too (lossLog.ts DUMP_TURN), for a triage thread to load.
  *
  *   SHARD=k/n OUT_DIR=<dir> npx vite-node scripts/scan/replay.ts -- --learn <block dir> [--learn ...] [--kinds decked,fast]
- *     [--per-kind 150] [--ref origin/ai-batch-results] [--no-dump]
+ *     [--per-kind 150] [--ref origin/ai-batch-results] [--no-dump] [--done <earlier run id> ...]
  *   then: node scripts/scan/replay-sum.mjs <dir with the pieces' files> <out dir>
  *
  * How a game at an older SHA is played: a git worktree of that SHA (node_modules linked when its package-lock.json is
@@ -16,7 +16,7 @@
  * whose corp-losses.ts lacks that line, or whose tree fails to load the overlay, is reported, not replayed.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { markBothArms, pickSuspects, readGames } from './games.mjs';
 
@@ -65,6 +65,29 @@ function once(name: string, fn: () => void) {
   }
 }
 
+/**
+ * Runs `fn` holding this runner's git lock (a mkdir lock, waited on): two processes fetching into one shallow clone at
+ * once fail on its shallow file, so every git write here goes through it.
+ */
+function withGitLock<T>(fn: () => T): T {
+  const dir = '/tmp/scan-locks/git';
+  mkdirSync('/tmp/scan-locks', { recursive: true });
+  for (let i = 0; ; i++) {
+    try {
+      mkdirSync(dir);
+      break;
+    } catch {
+      if (i > 1800) throw new Error('git lock: waited 30 minutes');
+      spawnSync('sleep', ['1']);
+    }
+  }
+  try {
+    return fn();
+  } finally {
+    rmdirSync(dir);
+  }
+}
+
 /** The step files read from the ref (the learn shards' files are not in this tree). */
 function stepFile(path: string): string {
   const local = join('/tmp/scan-steps', path);
@@ -79,14 +102,26 @@ function stepFile(path: string): string {
 function tree(sha: string): string {
   const wt = `/tmp/scan-wt/${sha}`;
   once(`wt-${sha}`, () => {
-    try {
-      git(here, 'cat-file', '-e', `${sha}^{commit}`);
-    } catch {
-      git(here, 'fetch', '-q', '--depth=1', 'origin', sha);
-    }
-    git(here, 'worktree', 'add', '-f', '--detach', wt, sha);
+    withGitLock(() => {
+      try {
+        git(here, 'cat-file', '-e', `${sha}^{commit}`);
+      } catch {
+        git(here, 'fetch', '-q', '--depth=1', 'origin', sha);
+      }
+      // a worktree left by an earlier run in this container is reused when it holds the SHA
+      const holds = () => {
+        try {
+          return existsSync(wt) && git(wt, 'rev-parse', 'HEAD').trim() === sha;
+        } catch {
+          return false;
+        }
+      };
+      if (!holds()) git(here, 'worktree', 'add', '-f', '--detach', wt, sha);
+    });
     const sameLock = existsSync(join(wt, 'package-lock.json')) && readFileSync(join(wt, 'package-lock.json'), 'utf8') === readFileSync(join(here, 'package-lock.json'), 'utf8');
-    if (sameLock) symlinkSync(join(here, 'node_modules'), join(wt, 'node_modules'));
+    if (existsSync(join(wt, 'node_modules'))) {
+      // linked or installed by an earlier run
+    } else if (sameLock) symlinkSync(join(here, 'node_modules'), join(wt, 'node_modules'));
     else execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: wt, stdio: 'ignore' });
     for (const f of OVERLAY) copyFileSync(join(here, f), join(wt, f));
     const cl = readFileSync(join(wt, 'scripts/corp-losses.ts'), 'utf8');
@@ -117,17 +152,26 @@ function play(g: Game, dumpAt?: { turn: number; side: string; file: string }): {
   // the step files live on the results branch, which a CI checkout of this ref does not have
   if (ref.startsWith('origin/'))
     once('fetch-results', () => {
-      try {
-        git(here, 'rev-parse', '--verify', '-q', ref);
-      } catch {
-        git(here, 'fetch', '-q', '--depth=1', 'origin', `${ref.slice(7)}:refs/remotes/${ref}`);
-      }
+      withGitLock(() => {
+        try {
+          git(here, 'rev-parse', '--verify', '-q', ref);
+        } catch {
+          git(here, 'fetch', '-q', '--depth=1', 'origin', `${ref.slice(7)}:refs/remotes/${ref}`);
+        }
+      });
     });
   const games = markBothArms(readGames({ learn: opt('learn'), ref })) as Game[];
   const suspects = pickSuspects(games, kinds, perKind) as (Game & { why: string })[];
+  // --done <run id> ...: skip the suspects an earlier ai-script run of the same picks already replayed (its
+  // scripts/<run>.tar.gz on the results branch), so a run that lost pieces is finished without replaying the rest
+  const done = new Set<number>();
+  for (const run of opt('done'))
+    for (const name of execFileSync('tar', ['tz'], { input: execFileSync('git', ['show', `${ref}:scripts/${run}.tar.gz`], { maxBuffer: 1 << 30 }), encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n'))
+      if (/\/game-\d+\.json$/.test(name)) done.add(Number(name.match(/game-(\d+)\.json$/)![1]));
   mkdirSync(outDir, { recursive: true });
-  suspects.forEach((g, i) => {
-    if (i % shards !== shard) return;
+  const todo = suspects.map((g, i) => ({ g, i })).filter(({ i }) => !done.has(i));
+  todo.forEach(({ g, i }, j) => {
+    if (j % shards !== shard) return;
     const t0 = Date.now();
     const { record, error } = play(g);
     const end = g.end;
