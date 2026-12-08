@@ -2438,6 +2438,29 @@ export function serverValue(state: GameState, serverId: string, extraAccesses = 
   return priceServer(state, serverId, extraAccesses, memory, rest, grip);
 }
 
+/**
+ * What accessing one root card of `serverId` is worth to the Runner outside a breach of that server, where an agenda can be
+ * neither stolen nor trashed (Pinhole Threading: "access 1 card in the root of another server"). serverWorth's root-card
+ * reads, priced per card with no purse: a seen trap or a rezzed card at what it does (trapCost); a seen non-agenda at its
+ * trash net (trashNet) on the credits left after the ice of `runServer`, the server actually run; an unseen card at its
+ * shares (remoteAgendaOdds, trapOdds): an agenda adds nothing, a trap costs trapHit, the rest is an asset to trash.
+ */
+export function rootCardAccess(state: GameState, serverId: string, card: CardInstance, runServer: string, grip = state.runner.grip.length): number {
+  const server = state.corp.servers[serverId];
+  if (!server || (cardDef(card).type_code === 'agenda' && (card.faceUp || card.isRezzed || !hiddenFromRunner(card)))) return 0;
+  if (card.isRezzed) {
+    const hit = trapCost(state, card.cardCode, card.advancementCounters, 'rezzed', grip);
+    return accessDamage(state, card.cardCode, card.advancementCounters, 'rezzed') > grip ? -hit : trashNet(state, card, runServer, undefined, grip) - hit;
+  }
+  if (!hiddenFromRunner(card)) {
+    return accessTrap(card.cardCode) ? -trapCost(state, card.cardCode, card.advancementCounters, 'remote', grip) : trashNet(state, card, runServer, undefined, grip);
+  }
+  const trap = trapOdds(state);
+  const agenda = remoteAgendaOdds(state, server, card, trap);
+  const trapShare = runnerRootKinds(state, card)?.upgradeOnly ? 0 : Math.min(1 - agenda, trap);
+  return 1 - agenda - trapShare - trapShare * trapHit(state, card.advancementCounters, grip);
+}
+
 function priceServer(state: GameState, serverId: string, extraAccesses: number, memory: RunnerMemory | undefined, rest: BreachRest | undefined, grip: number | undefined, out?: BreachWin): number {
   const server = state.corp.servers[serverId];
   if (!server) return 0;

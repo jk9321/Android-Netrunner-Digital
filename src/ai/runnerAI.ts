@@ -159,7 +159,7 @@ export class HeuristicRunnerAI implements Agent {
       state,
       'runner',
       ranked,
-      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s), ...options } : options, onto), memory: this.planMemory, known: this.memory },
+      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s, id), ...options } : options, onto), memory: this.planMemory, known: this.memory },
     );
   }
 
@@ -279,8 +279,7 @@ export class HeuristicRunnerAI implements Agent {
     // the walk's rounding tolerance NOTHING, as the basic run's cut reads it (runner/read.ts rankRunRows)
     const freeRunCut = (s: number): number => (!spendsClick && s <= NOTHING ? -Infinity : s);
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
-      const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory };
-      const best = bestLine(paidView, prompt.options.map(o => o.id), () => options); // reader 1, the best alone
+      const best = bestLine(paidView, prompt.options.map(o => o.id), id => ({ ...runEventOptions(prompt.source.cardCode, state, id), memory: this.memory })); // reader 1, the best alone
       // Jailbreak's draw on success is a success rider in the walk (walkWorth.ts successRiders)
       return freeRunCut(this.onBoard(best, paidView, before));
     }
@@ -303,7 +302,7 @@ export class HeuristicRunnerAI implements Agent {
       }
     }
     if (!state.activeRun && after.activeRun) {
-      return freeRunCut(this.onBoard(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state), memory: this.memory }), paidView, before));
+      return freeRunCut(this.onBoard(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state, after.activeRun.server), memory: this.memory }), paidView, before));
     }
 
     // Follow our own prompts (Lie Low, Scrounge, Madani) a few steps

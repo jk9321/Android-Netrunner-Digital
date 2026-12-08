@@ -2,7 +2,7 @@ import { GameState, cardDef } from '../../core';
 import { isBioroid } from '../../core/engine/ice';
 import { cardRate } from '../valueModel';
 import { accessWorth, coreDamageWorth, coreSlotWorth, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
-import { tagCost, type RunOptions } from '../runs';
+import { rootCardAccess, tagCost, type RunOptions } from '../runs';
 import { turnsLeft } from '../cardProfiles';
 import { CardAI, TagUse } from './types';
 
@@ -29,6 +29,19 @@ const BACKROOM_USE: TagUse = { from: 'hq', needs: 1, spends: () => 1, does: () =
  * from Archives, ignoring all costs." */
 const TRUST_OPERATION_USE: TagUse = { from: 'hq', needs: 1, spends: () => 0, does: () => ({ trashRig: 1, install: 1 }) };
 
+
+/**
+ * Pinhole Threading's access: the best root card in a server other than the one run (`serverId`; every server where the
+ * caller names none, each read as if run itself), 0 with none to access.
+ */
+function bestRootElsewhere(state: GameState, serverId?: string): number {
+  let best = -Infinity;
+  for (const [id, server] of Object.entries(state.corp.servers)) {
+    if (id === serverId) continue;
+    for (const card of server.root) best = Math.max(best, rootCardAccess(state, id, card, serverId ?? id));
+  }
+  return best === -Infinity ? 0 : best;
+}
 export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // ---- Runner ----
   // Esâ Afontov: Eco-Insurrectionist (the first core damage each turn: a card and sabotage 2, its prompt the generic chain's)
@@ -84,10 +97,11 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33011': { synergy: { gives: { runs: 1, hq: 0.5, rd: 0.5 }, when: ['successfulRun'] } },
   // Carpe Diem: 4 credits and a run on the mark
   '33012': { synergy: { gives: { econ: 1.5, runs: 0.5 } } },
-  // Pinhole Threading: run any server; on success, 1 card in another server's root accessed instead of a breach
+  // Pinhole Threading: run any server; on success, 1 card in another server's root accessed instead of a breach (an
+  // agenda there can't be stolen or trashed): the Runner picks the best such card (runs.ts rootCardAccess)
   '33013': {
     synergy: { gives: { runs: 1, trash: 0.5 } },
-    run: (state?: GameState): RunOptions => ({ noBreach: true, successBonus: state ? 0.5 * cardRate(state, 'corp', 'now') : 1 }),
+    run: (state?: GameState, serverId?: string): RunOptions => ({ noBreach: true, successBonus: state ? bestRootElsewhere(state, serverId) : 1 }),
   },
   // PAN-Weave: the first successful HQ run each turn takes a credit from the Corp (its meat damage is paid as it installs)
   '33014': {

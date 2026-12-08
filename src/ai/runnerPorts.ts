@@ -26,7 +26,7 @@ export type RezLine =
   | { refused?: undefined; line: LineStep[]; end: EndBoard; rig: string[]; kept: number; breachAs?: string; noBreach: boolean };
 export interface RunnerPorts {
   runWorth(state: GameState, server: string, options: RunOptions): number;
-  bestServer(state: GameState, servers: string[], options: RunOptions): { server: string | null; worth: number };
+  bestServer(state: GameState, servers: string[], options: (server: string) => RunOptions): { server: string | null; worth: number };
   /** `lost`: grip cards the board lost by chance before it (prompts.ts walkDamage), priced by the walk's damage mark. */
   runRest(state: GameState, memory: RunnerMemory | undefined, lost?: number): number;
   /** The Runner's line through the run under way, for the Corp's rez model only. */
