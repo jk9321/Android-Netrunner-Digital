@@ -1,5 +1,8 @@
+import { cardDef, type CardInstance, type GameState } from '../../core';
+import { certainHandCards } from '../../core/engine/helpers';
 import { cardRate } from '../valueModel';
-import { accessWorth, coreDamageWorth, damageWorth, perTurn } from '../effectValues';
+import { actingSide } from '../synergy';
+import { accessWorth, coreDamageWorth, damageWorth, muWorth, perTurn } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI } from './types';
 
@@ -16,6 +19,18 @@ const COMPANION_SPEND = 0.8;
 const SOME_TURNS = 0.4;
 /** Credits' worth of an ice encountered once more (Ganked!: a rough guess, new-set rule). */
 const REENCOUNTER = 2;
+
+/**
+ * A companion other than Keiko installed or in the grip (Keiko's credit), the grip as the deciding side knows it: the Corp reads only
+ * the grip cards it surely knows (certainHandCards; rules 10.2.2a).
+ */
+function otherCompanion(state: GameState): boolean {
+  const companion = (c: CardInstance) => c.cardCode !== '26070' && /\bcompanion\b/i.test(cardDef(c).keywords ?? '');
+  const { programs, hardware, resources } = state.runner.rig;
+  if ([...programs, ...hardware, ...resources].some(companion)) return true;
+  const grip = actingSide() === 'corp' ? certainHandCards(state, 'runner') : state.runner.grip;
+  return grip.some(companion);
+}
 
 export const UPRISING: Record<string, CardAI> = {
   // ---- Runner ----
@@ -37,11 +52,12 @@ export const UPRISING: Record<string, CardAI> = {
     value: { rig: 1 },
     runner: state => cardRate(state, 'runner', 'now') + 1,
   },
-  // Keiko: +2 MU; a credit the first time each turn a companion is installed or spends its credits
+  // Keiko: +2 MU; a credit the first time each turn another companion is installed or spends its credits (a companion's
+  // turn, COMPANION_SPEND, while one is installed or held)
   '26070': {
     synergy: { gives: { econ: 0.5 } },
     value: { rig: 2.5 },
-    runner: state => perTurn(state, SOME_TURNS, 'runner'),
+    runner: state => 2 * muWorth(state) + (otherCompanion(state) ? perTurn(state, COMPANION_SPEND, 'runner') : 0),
   },
   // Odore (icebreaker): 2 credits break any number of sentry subroutines; 0 credits break 1 with 3 virtual resources
   // installed (the script's altBreak, read by the break plans)

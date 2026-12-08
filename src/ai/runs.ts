@@ -1686,9 +1686,10 @@ function rdWorth(state: GameState, accesses: number, odds: number, central: numb
 
 /**
  * The chance an R&D breach's accesses steal a winning agenda, place by place as rdWorth prices them: 1 less
- * the chance no place does. A known agenda counts only where its additional cost is payable (1.16.10b).
+ * the chance no place does. A known agenda counts only where its additional cost is payable (1.16.10b). `counts`: which
+ * known agendas count (bestOfRdWorth counts every agenda, unseenWin then the unseen agenda odds).
  */
-function rdWin(state: GameState, accesses: number, unseenWin: number, from = 0, purse?: BreachPurse): number {
+function rdWin(state: GameState, accesses: number, unseenWin: number, from = 0, purse?: BreachPurse, counts = (code: string) => knownWins(state, 'rd', code, purse)): number {
   const marks = rdOddsMarks(state);
   const exact = new Set(marks.filter(e => !e.n0 && e.lo === e.hi).map(e => e.lo));
   let miss = 1;
@@ -1700,11 +1701,23 @@ function rdWin(state: GameState, accesses: number, unseenWin: number, from = 0, 
       const share = 1 / (e.n0 ?? e.hi - e.lo + 1);
       seen += share;
       const def = getCardDefinition(e.code);
-      if (def.type_code === 'agenda' && knownWins(state, 'rd', e.code, purse)) win += share;
+      if (def.type_code === 'agenda' && counts(e.code)) win += share;
     }
     miss *= 1 - Math.min(1, win + Math.max(0, 1 - seen) * unseenWin);
   }
   return 1 - miss;
+}
+
+/**
+ * Worth of one access chosen from the top `seen` cards of R&D, all seen first (Khusyuk sets them aside faceup): an unseen
+ * agenda's steal as a central access prices it (unseenSteal) at the chance some place holds an agenda, place by place as
+ * rdWin reads them (a marked agenda at its share). The Runner takes the agenda where there is one, so the other cards'
+ * traps cost nothing; 0 seen is no access.
+ */
+export function bestOfRdWorth(state: GameState, seen: number): number {
+  if (seen <= 0 || state.corp.rd.length === 0) return 0;
+  const any = rdWin(state, seen, agendaOdds(state).odds, 0, undefined, () => true);
+  return any * Math.max(0, unseenSteal(state, 'rd', P(K.denyCentral), undefined, state.runner.grip.length));
 }
 
 /**
