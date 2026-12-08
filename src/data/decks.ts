@@ -7,6 +7,7 @@ import { FormatId } from '../core/formats';
 import { NSG_SAMPLE_DECKS } from './testDecks/nsgSamples';
 import { NRDB_TEST_DECKS } from './testDecks/nrdb';
 import { IDENTITY_TEST_DECKS } from './testDecks/identityDecks';
+import { STANDARD_POOL_DECKS } from './testDecks/standardPool';
 
 /**
  * Premade decks that ship with the game: only the two official System Gateway
@@ -71,48 +72,48 @@ export const STARTER_DECKS: DeckList[] = [
 export const BETA_DEFAULT_DECK_IDS: string[] = [
   // Corp
   'syndicate-starter',
-  'nrdb-you-may-fire-when-ready', // Haas-Bioroid: Precision Design
-  'vp-totes-undefeated-leo', // LEO Construction
+  'std-butts-in-seats', // Haas-Bioroid: Precision Design
+  'std-myoshued-leogards', // LEO Construction
   'nrdb-wage-working', // Poétrï Luxury Brands
   'nrdb-oof', // Thunderbolt Armaments
-  'nrdb-advanced-yomi', // Jinteki: Restoring Humanity
-  'nrdb-glacier-y-au-co', // AU Co.
-  'lib-untaian-bluff', // PT Untaian
-  'vp-reflections-on-the-past', // Méliès U
+  'std-flower-in-a-hurricane', // Jinteki: Restoring Humanity
+  'std-ca-phe-trung', // AU Co.
+  'nrdb-honest-pt', // PT Untaian
+  'vp-reflections-on-the-past', // Méliès U (banned in Standard: its Startup list stays)
   'nrdb-lizard-enforcement', // A Teia
   'nrdb-il-y-aura-du-sang', // NBN: Reality Plus
   'nrdb-warpdrive-nebula', // Nebula Talent Management
-  'nrdb-big-brain-thinking', // Synapse Global
-  'vp-tempo-ed', // Editorial Division
+  'nrdb-dark-fate-but-its', // Synapse Global
+  'nrdb-pride-final', // Editorial Division
   'nrdb-big-hands', // Epiphany Analytica (Steal a Stoke's IP Enforcement loop was too hard for the AI)
-  'vp-de-profundis', // Weyland Consortium: Built to Last
-  'nrdb-disintegration', // BANGUN
+  'std-no-docs-allowed', // Weyland Consortium: Built to Last
+  'nrdb-improved-handgun', // BANGUN
   'vp-zwift-deth', // The Zwicky Group
   'nrdb-startup-regards', // Nuvem SA
-  'nrdb-hb-sg-ph', // Thule Subsea (Parhelion)
-  'nrdb-initialize-deck', // Issuaq Adaptics (Parhelion)
-  'nrdb-ban-tags-in-nbn', // Pravdivost Consulting (Midnight Sun)
-  'nrdb-nautical-rush', // Ob Superheavy Logistics (Midnight Sun)
+  'std-nobody-has-to-drown', // Thule Subsea (Parhelion)
+  'nrdb-absolution-is-denied-for', // Issuaq Adaptics (Parhelion)
+  'nrdb-hmrc-cordon', // Pravdivost Consulting (Midnight Sun)
+  'std-efficiency-ob', // Ob Superheavy Logistics (Midnight Sun)
   'nrdb-mirages', // MirrorMorph: Endless Iteration (Downfall)
   'nrdb-only-hyoubu', // Hyoubu Institute (Downfall)
   'nrdb-live-service', // GameNET (Uprising)
   'nrdb-space-prison', // Earth Station (Uprising)
   // Runner
   'catalyst-starter',
-  'nrdb-cooking-conduit', // René "Loup" Arcemont
-  'vp-rats-and-cigarettes', // Ryō "Phoenix" Ōno
+  'std-i-love-hate', // René "Loup" Arcemont
+  'nrdb-new-bananas', // Ryō "Phoenix" Ōno
   'vp-they-are-huge-with-it', // Topan
   'nrdb-kessleroid-isnt-real', // Sebastião Souza Pessoa
-  'lib-trick-shot-zahya', // Zahya Sadeghi
+  'std-cemmodeluxe-s-ma-zahya', // Zahya Sadeghi
   'nrdb-baz-tax-evasion', // Barry "Baz" Wong
-  'nrdb-clean-getaway-zipline', // MuslihaT
-  'vp-vic', // Virtual Intelligence, P.I.
+  'std-goodstuff-muslihat', // MuslihaT
+  'std-ribbon-factory', // Virtual Intelligence, P.I.
   'nrdb-bypass-orris-bypass', // Mercury
-  'nrdb-rising-tide', // Tāo Salonga
+  'std-up-in-arms', // Tāo Salonga
   'nrdb-read-write-dewi', // Dewi Subrotoputri
-  'nrdb-bag-mags', // Magdalene Keino-Chemutai
-  'vp-sourdough-starter', // Hiram "0mission" Svensson
-  'nrdb-tadpole-of-wealth', // Arissana Rocha Nahu
+  'std-the-emerald-tablet', // Magdalene Keino-Chemutai
+  'nrdb-hiram-made-me-want', // Hiram "0mission" Svensson
+  'std-umbrella-supremacy', // Arissana Rocha Nahu
   'nrdb-sleazy-way', // Esâ Afontov (Midnight Sun)
   'nrdb-florian-sable', // Nyusha "Sable" Sintashta (Midnight Sun)
   'nrdb-powercharges', // Captain Padma Isbister (Midnight Sun)
@@ -125,7 +126,7 @@ export const BETA_DEFAULT_DECK_IDS: string[] = [
 
 /** The decks of BETA_DEFAULT_DECK_IDS. A function, so main builds (which never call it) drop the test decks. */
 export function betaDefaultDecks(): DeckList[] {
-  const pool = [...STARTER_DECKS, ...NSG_SAMPLE_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS];
+  const pool = [...STARTER_DECKS, ...NSG_SAMPLE_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
   return BETA_DEFAULT_DECK_IDS.map(id => {
     const deck = pool.find(d => d.id === id);
     if (!deck) throw new Error(`Unknown beta default deck ${id}`);
