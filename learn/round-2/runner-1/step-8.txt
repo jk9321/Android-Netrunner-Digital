@@ -1,0 +1,5 @@
+Learn runner-1 step 8 (spsa) at c82e215fc6531069acdb363fa7eac496ba0d244d, side runner
+pairs 1800, read 1799, dropped 1; capped games plus 9, minus 11, both 1; mean game 89.3 s
+spsa objective: result + 0.25 * margin, 1798 pairs scored
+spsa: a_k 2.5650, c_k 0.1187, held none; gradient 0.117 0.098 -0.018 0.048 0.018 -0.054
+next: step 9 (spsa)
