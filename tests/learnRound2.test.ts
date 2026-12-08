@@ -12,6 +12,7 @@ import { mergeRecords, type LearnRecord } from '../scripts/learn/jobs';
 import { armMargin, correlation, pairScores } from '../scripts/learn/margin';
 import { baseTable, roundZero, wholeTable } from '../scripts/learn/registry';
 import { summariseStep } from '../scripts/learn/step';
+import { signVector } from '../scripts/learn/rng';
 import type { ArmResult, PairRecord, StepFile } from '../scripts/learn/stepfile';
 
 const SHA = 'c'.repeat(40);
@@ -46,13 +47,12 @@ describe('each side starts from its base round', () => {
     expect(wholeTable()).toEqual(roundZero());
     expect(() => parseSettings({ ...round1, base: { corp: 'round-9' } })).toThrow(/base.corp/);
   });
-  it('the round-2 settings: both sides on round 1, the Standard pool, STANDARD_HELD_OUT, margin off', () => {
+  it('the round-2 settings: both sides on round 1, the Standard pool, STANDARD_HELD_OUT', () => {
     for (const name of ['round-2-runner', 'round-2-corp'] as const) {
       const s = settingsFile(name);
       expect(s.base).toEqual({ corp: 'round-1', runner: 'round-1' });
       expect(s.pool).toEqual({ nrdb: false, parhelion: false, standard: true, samples: false });
       expect(s.heldOut).toEqual(STANDARD_HELD_OUT);
-      expect(s.spsa.marginEps ?? 0).toBe(0);
       const f = blockFrame(s);
       expect(f.tuned.published).toEqual({ ...roundZero(), ...r1[s.side] });
       expect(f.opponent.published).toEqual({ ...roundZero(), ...r1[s.side === 'corp' ? 'runner' : 'corp'] });
@@ -189,5 +189,61 @@ describe('the SPSA objective and the screen’s margin read', () => {
     expect(text).toMatch(/chain stops \(next file planned\)/);
     // an old screen (no end states) has no margin read
     expect(summariseStep({ ...done, pairs: done.pairs.map(p => ({ ...p, plus: { ...p.plus, end: undefined }, minus: { ...p.minus, end: undefined } })) }).screenMargin).toBeUndefined();
+  });
+});
+
+describe('the screen passes on the margin read (screen.passOn)', () => {
+  const s = { ...dry, dry: false, stopAfterStep: undefined, screen: { ...dry.screen, dryTopN: undefined, pairs: 400 } } as LearnSettings;
+  /** A screen where coordinate 0 moves the margin (not the win) up, coordinate 1 moves the margin up but the win down. */
+  const played = () => {
+    const screen = planFirst(s, 'p', 1, 'screen', SHA);
+    const opp = screen.side === 'corp' ? 'runner' : 'corp';
+    const recs: LearnRecord[] = screen.pairs.flatMap(p => {
+      if (p.perturb.kind !== 'sign') throw new Error('sign');
+      const n = buildSpace(screen.tuned.entries).coords.length;
+      const signs = signVector(p.perturb.seed, n);
+      return (['plus', 'minus'] as const).map(a => {
+        const x = a === 'plus' ? 1 : -1;
+        const own = 3 + 2 * x * signs[0] + 2 * x * signs[1];
+        // the win follows coordinate 1 against its margin sign, weakly
+        const win = x * signs[1] < 0 && p.index % 3 === 0;
+        return { pair: p.index, arm: a, winner: win ? screen.side : opp, secs: 50, reason: 'points', turns: 20, corpScore: screen.side === 'corp' ? own : 4, runnerScore: screen.side === 'corp' ? 4 : own };
+      });
+    });
+    return mergeRecords(screen, 0, screen.pairs.length, recs);
+  };
+  it('margin passes need BH on the margin read and the win read’s sign; win stays the default', () => {
+    const done = played();
+    const sum = summariseStep(done);
+    const names = buildSpace(done.tuned.entries).coords.map(c => c.name);
+    const m = sum.screenMargin!;
+    const pass = new Set(m.effects.filter(e => e.pass).map(e => e.name));
+    expect(pass.has(names[0]) && pass.has(names[1])).toBe(true);
+    const win = new Map(sum.screen!.effects.map(e => [e.name, e.beta]));
+    // coordinate 1 passes BH on margin but its win effect has the other sign: kept out
+    expect(Math.sign(win.get(names[1])!)).toBe(-1);
+    expect(m.passed).not.toContain(names[1]);
+    for (const n of m.passed) expect(Math.sign(win.get(n)!)).toBe(Math.sign(m.effects.find(e => e.name === n)!.beta));
+    const onMargin = planNext({ ...s, screen: { ...s.screen, passOn: 'margin' } } as LearnSettings, done, sum);
+    const onWin = planNext(s, done, sum);
+    if (!('plan' in onMargin)) throw new Error(`expected a plan: ${'stop' in onMargin ? onMargin.stop : ''}`);
+    expect(onMargin.plan.settings.spsa!.active.map(j => names[j])).toEqual(m.passed);
+    if ('plan' in onWin) expect(onWin.plan.settings.spsa!.active.map(j => names[j])).toEqual(sum.screen!.passed);
+    else expect(sum.screen!.passed).toEqual([]);
+    expect(summaryText(done, sum, onMargin)).toMatch(/margin read, BH 0.1 with the win read's sign: \d+ pass/);
+    expect(() => parseSettings({ ...round1, screen: { ...round1.screen, passOn: 'points' } })).toThrow(/passOn/);
+  });
+  it('passOn margin with no end states stops the chain', () => {
+    const done = played();
+    const bare = { ...done, pairs: done.pairs.map(p => ({ ...p, plus: { ...p.plus, end: undefined }, minus: { ...p.minus, end: undefined } })) };
+    const next = planNext({ ...s, screen: { ...s.screen, passOn: 'margin' } } as LearnSettings, bare, summariseStep(bare));
+    expect('stop' in next && next.stop).toMatch(/no margin read/);
+  });
+  it('the round 2 settings pass on margin with eps at its cap', () => {
+    for (const name of ['round-2-runner', 'round-2-corp']) {
+      const r = settingsFile(name);
+      expect(r.screen.passOn).toBe('margin');
+      expect(r.spsa.marginEps).toBe(0.25);
+    }
   });
 });

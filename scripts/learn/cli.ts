@@ -33,6 +33,12 @@ switch (cmd) {
     if (existsSync(file)) {
       const f = readStepFile(file);
       if (f.block !== block || f.step !== Number(step) || f.kind !== kind) throw new Error(`${file} is ${f.block} step ${f.step} ${f.kind}, not the run's inputs`);
+      if (f.sha !== sha && !nextPart(f, 1) && f.summary) {
+        // a finished step dispatched again on a new SHA: no games; the summary job re-summarises it and re-plans the next
+        // step with the new settings (the next file is planned on this step's SHA and moves to the run's SHA when dispatched)
+        out({ planned: 0, replan: 1 });
+        break;
+      }
       if (f.sha !== sha) {
         // a waiting step dispatched on a new SHA by hand: moved onto it if no game was played (rebaseStep throws otherwise)
         // an SPSA step takes spsa.marginEps from the settings at the new SHA (set after the screen's margin read)

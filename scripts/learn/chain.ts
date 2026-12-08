@@ -64,6 +64,12 @@ export interface LearnSettings {
      * settings' marginEps (cli plan, rebase).
      */
     then?: 'spsa' | 'stop';
+    /**
+     * Which read passes coordinates on to SPSA. 'win' (default): Benjamini-Hochberg on the win read. 'margin': the same test
+     * on the margin read, keeping only coordinates whose win-read effect has the same sign; SPSA's a is still set from the
+     * win-read effects of the passed coordinates.
+     */
+    passOn?: 'win' | 'margin';
   };
   /**
    * a and A: given, or null to set them from the screen (A = 10% of the steps, at least 1; a so that a coordinate with the
@@ -116,6 +122,7 @@ export function parseSettings(json: unknown): LearnSettings {
   need(s.screen?.pairs >= 1 && s.screen?.fdr > 0, 'screen.pairs and screen.fdr');
   need(s.spsa?.pairs >= 1 && s.spsa?.steps >= 1, 'spsa.pairs and spsa.steps');
   need(s.spsa.marginEps === undefined || (s.spsa.marginEps >= 0 && s.spsa.marginEps <= 0.25), 'spsa.marginEps must be in [0, 0.25]');
+  need(s.screen.passOn === undefined || s.screen.passOn === 'win' || s.screen.passOn === 'margin', 'screen.passOn must be win or margin');
   need(s.screen.then === undefined || s.screen.then === 'spsa' || s.screen.then === 'stop', 'screen.then must be spsa or stop');
   need(s.check?.pairs >= 2, 'check.pairs');
   need(s.keep?.pairs >= 2 && s.keep.heldOutPairs >= 0 && s.keep.heldOutPairs <= s.keep.pairs, 'keep.pairs and keep.heldOutPairs');
@@ -268,10 +275,12 @@ export function planNext(settings: LearnSettings, prev: StepFile, summary: StepS
     }
     case 'screen': {
       const s = summary.screen!;
-      let names = s.passed;
+      const onMargin = settings.screen.passOn === 'margin';
+      if (onMargin && !summary.screenMargin) return { stop: 'screen.passOn is margin but the screen has no margin read (no end states)' };
+      let names = onMargin ? summary.screenMargin!.passed : s.passed;
       if (settings.dry && settings.screen.dryTopN && names.length < settings.screen.dryTopN)
         names = [...s.effects].sort((a, b) => Math.abs(b.z) - Math.abs(a.z)).slice(0, settings.screen.dryTopN).map(e => e.name);
-      if (names.length === 0) return { stop: 'the screen passed no coordinate (spec part 7: method T or a smaller round; tell Jeff)' };
+      if (names.length === 0) return { stop: `the screen passed no coordinate on the ${onMargin ? 'margin' : 'win'} read (spec part 7: method T or a smaller round; tell Jeff)` };
       const active = names.map(n => space.coords.findIndex(c => c.name === n));
       const A = settings.spsa.A ?? Math.max(1, Math.round(0.1 * settings.spsa.steps));
       // each effect spans -swing_j..+swing_j (its own swing): its gradient in win share per search unit is beta / (2 swing_j)
@@ -326,9 +335,10 @@ export function summaryText(file: StepFile, s: StepSummary, next: Next): string 
   if (s.screenMargin) {
     const m = s.screenMargin;
     body.push(`screen margin read (${m.pairs} pairs with end states): correlation of win and margin differences ${m.correlation.toFixed(3)}`);
-    const passed = new Set(s.screen?.passed ?? []);
+    body.push(`margin read, BH ${s.screen?.fdr} with the win read's sign: ${m.passed.length} pass${m.passed.length ? ': ' + m.passed.join(' ') : ''}`);
+    const passed = new Set([...(s.screen?.passed ?? []), ...m.passed]);
     for (const e of [...m.effects].sort((a, b) => Math.abs(b.z) - Math.abs(a.z)).filter(e => passed.has(e.name) || Math.abs(e.z) >= 2))
-      body.push(`  ${passed.has(e.name) ? '*' : ' '} ${e.name.padEnd(28)} margin ${e.beta.toFixed(2).padStart(7)} +/- ${e.se.toFixed(2)}  z ${e.z.toFixed(2)}`);
+      body.push(`  ${m.passed.includes(e.name) ? '*' : ' '} ${e.name.padEnd(28)} margin ${e.beta.toFixed(2).padStart(7)} +/- ${e.se.toFixed(2)}  z ${e.z.toFixed(2)}  p ${e.p.toFixed(4)}`);
   }
   if (s.spsa?.marginEps) body.push(`spsa objective: result + ${s.spsa.marginEps} * margin, ${s.spsa.scored} pairs scored`);
   if (s.spsa) body.push(`spsa: a_k ${s.spsa.ak.toFixed(4)}, c_k ${s.spsa.ck.toFixed(4)}, held ${s.spsa.held.join(' ') || 'none'}; gradient ${s.spsa.gradient.map(g => g.toFixed(3)).join(' ')}`);

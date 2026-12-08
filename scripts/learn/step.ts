@@ -97,7 +97,13 @@ export interface StepSummary {
    * screen: the margin read over its pairs with both arms' end states: the correlation of the pairs' win difference and
    * margin difference, and each coordinate's effect read on margin alone (in margin points: 100 = a full margin unit).
    */
-  screenMargin?: { pairs: number; correlation: number; effects: ScreenRead['effects'] };
+  screenMargin?: {
+    pairs: number;
+    correlation: number;
+    effects: ScreenRead['effects'];
+    /** Coordinates passing Benjamini-Hochberg at the screen's fdr on the margin read (over every coordinate) whose win-read effect has the same sign. */
+    passed: string[];
+  };
   spsa?: { next: SpsaState; gradient: number[]; ak: number; ck: number; held: string[]; marginEps?: number; scored?: number };
   check?: CheckRead;
   keep?: KeepRead;
@@ -155,12 +161,19 @@ export function summariseStep(file: StepFile): StepSummary {
         const mm = armMargin(r.pair.minus, file.side);
         return mp === null || mm === null ? [] : [{ r, mp, mm }];
       });
-      if (withEnd.length > n + 1)
+      if (withEnd.length > n + 1) {
+        const margin = screenRead(withEnd.map(x => ({ signs: signVector(seedOfPair(x.r.pair), n), plus: x.mp, minus: x.mm })), names, file.settings.fdr ?? 0.1, file.settings.swings);
+        const win = new Map(out.screen.effects.map(e => [e.name, e]));
         out.screenMargin = {
           pairs: withEnd.length,
           correlation: correlation(withEnd.map(x => x.r.plus - x.r.minus), withEnd.map(x => x.mp - x.mm)),
-          effects: screenRead(withEnd.map(x => ({ signs: signVector(seedOfPair(x.r.pair), n), plus: x.mp, minus: x.mm })), names, file.settings.fdr ?? 0.1, file.settings.swings).effects,
+          effects: margin.effects,
+          passed: margin.effects
+            .filter(e => e.pass && Math.sign(e.beta) !== 0 && Math.sign(e.beta) === Math.sign(win.get(e.name)!.beta))
+            .sort((a, b) => Math.abs(b.z) - Math.abs(a.z))
+            .map(e => e.name),
         };
+      }
       break;
     }
     case 'spsa': {
