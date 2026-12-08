@@ -50,7 +50,7 @@ describe('each side starts from its base round', () => {
     for (const name of ['round-2-runner', 'round-2-corp'] as const) {
       const s = settingsFile(name);
       expect(s.base).toEqual({ corp: 'round-1', runner: 'round-1' });
-      expect(s.pool).toEqual({ nrdb: false, parhelion: false, standard: true });
+      expect(s.pool).toEqual({ nrdb: false, parhelion: false, standard: true, samples: false });
       expect(s.heldOut).toEqual(STANDARD_HELD_OUT);
       expect(s.spsa.marginEps ?? 0).toBe(0);
       const f = blockFrame(s);
@@ -61,9 +61,15 @@ describe('each side starts from its base round', () => {
         for (const id of [...STANDARD_HELD_OUT.corp, ...STANDARD_HELD_OUT.runner]) expect(pool).not.toContain(id);
         expect(pool.filter(id => id.startsWith('std-')).length).toBe(STANDARD_POOL_DECKS.filter(d => d.side === side).length - 2);
         expect(pool.some(id => id.startsWith('vp-') || id.startsWith('nrdb-'))).toBe(false);
+        // 13 tournament lists and one System Gateway starter per side
+        expect(pool.length).toBe(14);
+        expect(pool.filter(id => !id.startsWith('std-'))).toEqual([side === 'corp' ? 'syndicate-starter' : 'catalyst-starter']);
       }
     }
     expect(settingsFile('round-2-corp').fixed).toEqual(settingsFile('round-1-corp').fixed);
+    // samples absent (round 1): every NSG sample deck, as before
+    expect(trainingPool(round1, 'corp')).toEqual(trainingPool({ ...round1, pool: { ...round1.pool, samples: true } }, 'corp'));
+    expect(trainingPool({ ...round1, pool: { ...round1.pool, samples: false } }, 'corp').length).toBeLessThan(trainingPool(round1, 'corp').length);
   });
   it('a planned step records its base and centres on it; a settings file with no base plans as before', () => {
     const s = { ...dry, base: { corp: 'round-1', runner: 'round-1' }, screen: { ...dry.screen, pairs: 40 } } as LearnSettings;

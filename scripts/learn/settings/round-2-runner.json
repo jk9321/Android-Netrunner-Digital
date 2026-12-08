@@ -12,7 +12,8 @@
   "pool": {
     "nrdb": false,
     "parhelion": false,
-    "standard": true
+    "standard": true,
+    "samples": false
   },
   "heldOut": {
     "corp": ["std-no-docs-allowed", "std-a-perfect-flag"],

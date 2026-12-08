@@ -35,7 +35,7 @@ export interface LearnSettings {
    * Training pool: the shipped decks, plus the NRDB test decks (vp-, lib-) and the two Parhelion decks when set; with
    * standard, the full-Standard pool (testDecks/standardPool.ts); extra names more decks by id (any test deck).
    */
-  pool: { nrdb: boolean; parhelion: boolean; standard?: boolean; extra?: string[] };
+  pool: { nrdb: boolean; parhelion: boolean; standard?: boolean; extra?: string[]; /** default true: every NSG sample deck; false: only the two System Gateway starters */ samples?: boolean };
   /** Two NRDB decks per side (ids), never in training pairs; read alone in the keep test. */
   heldOut: { corp: string[]; runner: string[] };
   /** Per-game time cap in seconds (0: none). Set from the pilot. */
@@ -92,6 +92,8 @@ export interface LearnSettings {
 }
 
 const PARHELION_DECKS = ['nrdb-hb-sg-ph', 'nrdb-initialize-deck'];
+/** The System Gateway starters, the only sample decks a pool with samples false keeps. */
+const STARTER_DECKS = ['syndicate-starter', 'catalyst-starter'];
 
 export function parseSettings(json: unknown): LearnSettings {
   const s = json as LearnSettings;
@@ -102,6 +104,7 @@ export function parseSettings(json: unknown): LearnSettings {
   need(s.side === 'corp' || s.side === 'runner', 'side must be corp or runner');
   need(!!s.pool && typeof s.pool.nrdb === 'boolean' && typeof s.pool.parhelion === 'boolean', 'pool.nrdb and pool.parhelion');
   need(s.pool.standard === undefined || typeof s.pool.standard === 'boolean', 'pool.standard must be a boolean');
+  need(s.pool.samples === undefined || typeof s.pool.samples === 'boolean', 'pool.samples must be a boolean');
   for (const id of s.pool.extra ?? []) need(ALL_TEST_DECKS.some(d => d.id === id), `pool.extra deck ${id} is not a deck`);
   need(Array.isArray(s.heldOut?.corp) && Array.isArray(s.heldOut?.runner), 'heldOut.corp and heldOut.runner');
   need(s.gameCapSeconds >= 0 && s.maxGamesPerProcess >= 1, 'gameCapSeconds and maxGamesPerProcess');
@@ -132,7 +135,7 @@ const decksOf = (side: Side) => ALL_TEST_DECKS.filter(d => d.side === side);
 export function trainingPool(settings: LearnSettings, side: Side): string[] {
   const held = new Set([...settings.heldOut.corp, ...settings.heldOut.runner]);
   const ids = [
-    ...SHIPPED_DECKS.filter(d => d.side === side).map(d => d.id),
+    ...SHIPPED_DECKS.filter(d => d.side === side && (settings.pool.samples !== false || STARTER_DECKS.includes(d.id))).map(d => d.id),
     ...(settings.pool.nrdb ? NRDB_TEST_DECKS.filter(d => d.side === side).map(d => d.id) : []),
     ...(settings.pool.parhelion ? IDENTITY_TEST_DECKS.filter(d => d.side === side && PARHELION_DECKS.includes(d.id)).map(d => d.id) : []),
     ...(settings.pool.standard ? STANDARD_POOL_DECKS.filter(d => d.side === side).map(d => d.id) : []),
