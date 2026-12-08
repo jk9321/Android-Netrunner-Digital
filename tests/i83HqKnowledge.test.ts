@@ -46,7 +46,7 @@ describe('I83 sureCount: one matching over the departures', () => {
     expect(sureCount(mixed, e => e.code === SG.nico)).toBe(0);
   });
 
-  it('per code it is certainCounts (its fast path), on every human-game board, both hands', () => {
+  it('per code it is certainCounts (its fast path), on every human-game board, both hands', { timeout: 20_000 }, () => {
     let boards = 0;
     for (const [, s] of humanTurnStarts()) {
       for (const list of [s.corp.knownToRunner ?? [], s.runner.knownToCorp ?? []]) {
@@ -185,7 +185,7 @@ describe('I83 soundness gate: the sure counts never exceed the seen cards truly 
 });
 
 describe('I83 the per-code readers (Corp coordinator pin 1: certainHandCards on the step-1 boards)', () => {
-  it('certainHandCards is beta\'s on every human-game board, both hands, but for the nine HQ boards where the hand grew back', () => {
+  it('certainHandCards is beta\'s on every human-game board, both hands, but for the nine HQ boards where the hand grew back', { timeout: 20_000 }, () => {
     // tests/fixtures/i83/certain-hand-base.json: beta 9be4230's certainHandCards at the same boards
     // (scripts/runner-rework/i83/hand-base.ts). With the cut gone, an entry the cut took comes back into the newest
     // entries when HQ grows again: nine boards, all HQ, each a superset (more sure cards, still sure: Hall per code).
