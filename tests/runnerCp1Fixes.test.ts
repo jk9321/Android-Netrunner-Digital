@@ -185,7 +185,7 @@ describe('F3, the playout takes the credits a run spends from cards off those ca
     const a = inDecision(s, 'runner', () => runLine(s, 'remote-9'));
     expect(a.line).toEqual([{ kind: 'toll', ice: 'remote-9^0', answer: 'credits' }]);
     expect(a.end).toMatchObject({ kind: 'breach', pool: 3, stealth: 0 });
-    expect(a.startCards).toEqual({ hosted: 0, stealth: 5 });
+    expect(a.startCards).toEqual({ hosted: 0, stealth: 5, programs: 0 });
   });
 
   it('runOutcome\'s board holds Methuselah 5 credits fewer, so the leaf prices them once; the worth gives back the money the board carries', () => {
