@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_CARDS } from '../src/data/cards';
 import { BETA_DEFAULT_DECK_IDS, betaDefaultDecks, deckCodes } from '../src/data/decks';
 import { IDENTITY_TEST_DECKS } from '../src/data/testDecks/identityDecks';
+import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { validateDeck } from '../src/core';
 
 describe('beta default decks', () => {
@@ -20,7 +21,7 @@ describe('beta default decks', () => {
     expect(decks.filter(d => d.source !== 'netrunnerdb').map(d => d.id).sort()).toEqual(['catalyst-starter', 'syndicate-starter']);
   });
 
-  for (const deck of IDENTITY_TEST_DECKS) {
+  for (const deck of [...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS]) {
     it(`${deck.name} is legal in its format and credits its NetrunnerDB list`, () => {
       expect(validateDeck(deckCodes(deck))).toEqual([]);
       expect(deck.credit).toMatch(/^By .+ on NetrunnerDB: .+ \(netrunnerdb\.com\/en\/decklist\/\d+\)$/);
