@@ -31,9 +31,9 @@ beforeEach(() => clearBuildTargets());
 const U = {
   odore: '26071', afterimage: '26079', euler: '26087', penrose: '26089', mantle: '26088', devilCharm: '26068', buffer: '26093',
   megaprix: '26096', vacheron: '26097', overwriter: '26099', tyr: '26102', next: '26103', f2p: '26115', goldFarmer: '26116',
-  sandbox: '26128', transport: '26121', argus: '26126', prana: '26107',
+  sandbox: '26128', transport: '26121', argus: '26126', prana: '26107', keiko: '26070', fencer: '26007',
 };
-const SG = { palisade: '30072', pharos: '30063', whitespace: '30074', funhouse: '30054', tithe: '30073', cleaver: '30006', fermenter: '30007', sureGamble: '30030' };
+const SG = { palisade: '30072', pharos: '30063', whitespace: '30074', funhouse: '30054', tithe: '30073', cleaver: '30006', fermenter: '30007', sureGamble: '30030', echelon: '30025', unity: '30026' };
 const BOTULUS = '30004';
 
 const card = (s: GameState, id: string) => findCardAnywhere(s, id)!;
@@ -271,6 +271,21 @@ describe('Uprising danger boards (red team 2026-12-07)', () => {
 });
 
 describe('Uprising pinned boards: the AI takes the use', () => {
+  it('Keiko with Fencer Fueno installed, all 4 MU used and Botulus held: the Runner installs Keiko this turn (+2 MU, the companion credit)', () => {
+    const s = newGame();
+    startRunnerTurn(s);
+    s.runner.credits = 8;
+    s.runner.grip.splice(0);
+    rig(s, U.fencer, 'resources');
+    for (const p of [SG.cleaver, SG.echelon, SG.unity, SG.fermenter]) installProgramForTest(s, p);
+    const keiko = giveCard(s, 'runner', U.keiko);
+    giveCard(s, 'runner', BOTULUS);
+    giveCard(s, 'runner', SG.sureGamble);
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
+    for (let i = 0; i < 80 && !g.state.winner && g.state.activePlayer === 'runner'; i++) if (!g.step()) break;
+    expect(g.state.runner.rig.hardware.some(c => c.instanceId === keiko)).toBe(true);
+  });
+
   it('Cerebral Overwriter: 2 counters, the Runner holding 1 card: the Corp pays 3 for the flatline', () => {
     let s = newGame();
     emptyHQ(s);

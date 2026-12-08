@@ -22,9 +22,9 @@ import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoin
 beforeEach(() => clearBuildTargets());
 
 const D = {
-  nihilist: '26008', coldSite: '26038', saisentan: '26044', stargate: '26004', flip: '26013', lucky: '26014', calvin: '26033', nano: '26034', sting: '26041', sds: '26056', trebuchet: '26060',
+  khusyuk: '26021', nihilist: '26008', coldSite: '26038', saisentan: '26044', stargate: '26004', flip: '26013', lucky: '26014', calvin: '26033', nano: '26034', sting: '26041', sds: '26056', trebuchet: '26060',
 };
-const SG = { offworld: '30067', palisade: '30072', sureGamble: '30030', agenda2: '30044', t400: '30031', cleaver: '30006', fermenter: '30007', telework: '30027' };
+const SG = { leech: '30008', cookbook: '30009', mayfly: '30032', echelon: '30025', unity: '30026', offworld: '30067', palisade: '30072', sureGamble: '30030', agenda2: '30044', t400: '30031', cleaver: '30006', fermenter: '30007', telework: '30027' };
 const TREBUCHET_TRACE = 'Trace[6]. If successful, the Runner cannot steal or trash Corp cards for the remainder of this run.';
 
 const card = (s: GameState, id: string) => findCardAnywhere(s, id)!;
@@ -111,7 +111,50 @@ function trebuchetBoard(score: number): GameState {
   return s;
 }
 
+/**
+ * A Runner turn on an unprotected R&D (HQ's cards moved into it), 6 credits, Khusyuk and Sure Gamble in the grip; `rigged`
+ * installed. Khusyuk's X counts the installed cards of the cost the Runner names.
+ */
+function khusyukBoard(rigged: [string, 'programs' | 'resources'][]): { s: GameState; khusyuk: string } {
+  const s = newGame();
+  emptyHQ(s);
+  startRunnerTurn(s);
+  s.runner.credits = 6;
+  s.runner.grip.splice(0);
+  for (const [code, kind] of rigged) rig(s, code, kind);
+  const khusyuk = giveCard(s, 'runner', D.khusyuk);
+  giveCard(s, 'runner', SG.sureGamble);
+  return { s, khusyuk };
+}
+/** Five installed cards of printed install cost 1: Khusyuk's X is 5. */
+const FIVE_ONES: [string, 'programs' | 'resources'][] = [[SG.fermenter, 'programs'], [SG.leech, 'programs'], [SG.mayfly, 'programs'], [SG.cookbook, 'resources'], [SG.telework, 'resources']];
+
 describe('Downfall pinned boards: the Runner takes the use', () => {
+  it('Khusyuk with 5 installed cards of cost 1: the Runner plays it this turn, names cost 1 and takes the agenda set aside', () => {
+    const { s } = khusyukBoard(FIVE_ONES);
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
+    for (let i = 0; i < 80 && !g.state.winner && g.state.activePlayer === 'runner'; i++) if (!g.step()) break;
+    const log = g.state.log.slice(s.log.length).map(l => (l as { message?: string }).message ?? '');
+    expect(log.some(m => /to play Khusyuk/.test(m))).toBe(true);
+    expect(log.some(m => /Khusyuk: Runner chose install cost 1\./.test(m))).toBe(true);
+    // R&D's top 5 hold Orbital Superiority (seed 1): the access is the agenda
+    expect(log.some(m => /stole Orbital Superiority/.test(m))).toBe(true);
+  });
+
+  it('Khusyuk with 1 installed card of cost 1: one card set aside is a plain access for 3 credits more, so it is held', () => {
+    const { s, khusyuk } = khusyukBoard(FIVE_ONES.slice(0, 1));
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
+    for (let i = 0; i < 80 && !g.state.winner && g.state.activePlayer === 'runner'; i++) if (!g.step()) break;
+    expect(g.state.runner.grip.some(c => c.instanceId === khusyuk)).toBe(true);
+  });
+
+  it('Khusyuk at its cost choice, 1 installed card of cost 1 and 2 of cost 3: the agent names 3 (X = 2, the most set aside)', () => {
+    let { s, khusyuk } = khusyukBoard([[SG.fermenter, 'programs'], [SG.echelon, 'programs'], [SG.unity, 'programs']]);
+    s = cont(keepGoing(executeAction(s, { type: 'PLAY_OPERATION_OR_EVENT', player: 'runner', cardInstanceId: khusyuk })));
+    expect(source(s)).toMatchObject({ cardCode: D.khusyuk, step: 'cost' });
+    expect(agentSaid(s)).toBe('3');
+  });
+
   it('Trebuchet trace, an agenda behind it at match point, credits to match: the Runner agent pays to beat the trace (rule 10.8.6)', () => {
     let { s } = trebuchetTrace(10, 0);
     s.runner.score = 5;

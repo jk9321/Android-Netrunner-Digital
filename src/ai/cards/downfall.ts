@@ -1,7 +1,8 @@
-import type { CardInstance, GameState } from '../../core';
+import { cardDef, type CardInstance, type GameState } from '../../core';
+import { installedRunnerCards } from '../../core/engine/damage';
 import { clickRate, cardRate } from '../valueModel';
 import { accessWorth, coreSlotWorth, damageWorth, muWorth, PACE, perTurn } from '../effectValues';
-import { tagCost, type RunOptions } from '../runs';
+import { bestOfRdWorth, tagCost, type RunOptions } from '../runs';
 import { CardAI } from './types';
 
 /**
@@ -32,6 +33,18 @@ function runShareOf(state: GameState, card: CardInstance): number {
   return PACE.remoteShare / servers.filter(s => s.isRemote && s.root.length > 0).length;
 }
 
+
+/** Khusyuk's X (its text): the installed Runner cards sharing a printed install cost above 0, up to 6; the cost with most. */
+function khusyukCost(state: GameState): { cost: number; x: number } {
+  const counts = new Map<number, number>();
+  for (const c of installedRunnerCards(state)) {
+    const cost = cardDef(c).cost ?? 0;
+    if (cost > 0) counts.set(cost, (counts.get(cost) ?? 0) + 1);
+  }
+  let best = { cost: 1, x: 0 };
+  for (const [cost, n] of counts) if (Math.min(6, n) > best.x) best = { cost, x: Math.min(6, n) };
+  return best;
+}
 export const DOWNFALL: Record<string, CardAI> = {
   // ---- Runner ----
   // Isolation: an installed resource trashed for 7 credits (the simulated play)
@@ -136,10 +149,16 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26019': { synergy: { gives: { draw: 0.5 } } },
   // In the Groove: a card or a credit for each install this turn
   '26020': { synergy: { gives: { draw: 1, econ: 0.5 }, wants: { install: 1 } } },
-  // Khusyuk: run R&D; on success, 1 card accessed from those set aside instead of a breach
+  // Khusyuk: run R&D; on success, instead of a breach, the top X cards of R&D set aside faceup and 1 of them accessed, X
+  // the installed cards with the install cost the Runner names (above 0, up to 6). The Runner names the cost that sets
+  // most aside (khusyukCost); the success is the best of those X cards (bestOfRdWorth)
   '26021': {
     synergy: { gives: { runs: 1, rd: 1.5 } },
-    run: (state?: GameState): RunOptions => ({ noBreach: true, successBonus: state ? accessWorth(state, 'rd') : 1 }),
+    run: (state?: GameState): RunOptions => ({ noBreach: true, successBonus: state ? bestOfRdWorth(state, khusyukCost(state).x) : 1 }),
+    promptAnswer: ({ state, side, prompt }) =>
+      side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'cost' && prompt.options.some(o => o.id === String(khusyukCost(state).cost))
+        ? { kind: 'effect_choice', optionId: String(khusyukCost(state).cost) }
+        : undefined,
   },
   // Spec Work: an installed program trashed for 4 credits and 2 cards
   '26022': { synergy: { gives: { econ: 1.5, draw: 1 } } },
