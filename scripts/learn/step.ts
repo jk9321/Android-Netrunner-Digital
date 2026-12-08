@@ -11,6 +11,7 @@ import { opponentFor } from './opponent';
 import { seedOf, signVector } from './rng';
 import { pilotRead, screenRead, SWING, signSeed, symmetricSwings, type PilotRead, type ScreenRead } from './screen';
 import { deltaSeed, spsaPerturb, spsaStep, type SpsaState } from './spsa';
+import { armMargin, correlation, pairScores } from './margin';
 import { pairOutcome, STEP_FILE_VERSION, type PairRecord, type Perturb, type StepFile, type StepKind, type StepSettings } from './stepfile';
 
 export interface PlanInput {
@@ -92,7 +93,12 @@ export interface StepSummary {
   meanSeconds: number;
   pilot?: PilotRead;
   screen?: ScreenRead;
-  spsa?: { next: SpsaState; gradient: number[]; ak: number; ck: number; held: string[] };
+  /**
+   * screen: the margin read over its pairs with both arms' end states: the correlation of the pairs' win difference and
+   * margin difference, and each coordinate's effect read on margin alone (in margin points: 100 = a full margin unit).
+   */
+  screenMargin?: { pairs: number; correlation: number; effects: ScreenRead['effects'] };
+  spsa?: { next: SpsaState; gradient: number[]; ak: number; ck: number; held: string[]; marginEps?: number; scored?: number };
   check?: CheckRead;
   keep?: KeepRead;
 }
@@ -137,23 +143,41 @@ export function summariseStep(file: StepFile): StepSummary {
       out.pilot = pilotRead([...byVector.values()]);
       break;
     }
-    case 'screen':
+    case 'screen': {
       out.screen = screenRead(
         read.map(r => ({ signs: signVector(seedOfPair(r.pair), n), plus: r.plus, minus: r.minus })),
         names,
         file.settings.fdr ?? 0.1,
         file.settings.swings,
       );
+      const withEnd = read.flatMap(r => {
+        const mp = armMargin(r.pair.plus, file.side);
+        const mm = armMargin(r.pair.minus, file.side);
+        return mp === null || mm === null ? [] : [{ r, mp, mm }];
+      });
+      if (withEnd.length > n + 1)
+        out.screenMargin = {
+          pairs: withEnd.length,
+          correlation: correlation(withEnd.map(x => x.r.plus - x.r.minus), withEnd.map(x => x.mp - x.mm)),
+          effects: screenRead(withEnd.map(x => ({ signs: signVector(seedOfPair(x.r.pair), n), plus: x.mp, minus: x.mm })), names, file.settings.fdr ?? 0.1, file.settings.swings).effects,
+        };
       break;
+    }
     case 'spsa': {
       const st: SpsaState = { ...file.settings.spsa!, theta: file.theta.search };
+      // marginEps 0 or absent: each arm's 0/1 (pairOutcome) exactly; above 0: result + eps * margin, a pair with no end state dropped
+      const eps = file.settings.marginEps ?? 0;
+      const scored = eps === 0 ? read : file.pairs.flatMap(pair => {
+        const sc = pairScores(pair, file.side, eps);
+        return sc ? [{ pair, ...sc }] : [];
+      });
       const step = spsaStep(
         st,
-        read.map(r => ({ delta: signVector(seedOfPair(r.pair), st.active.length), plus: r.plus, minus: r.minus })),
+        scored.map(r => ({ delta: signVector(seedOfPair(r.pair), st.active.length), plus: r.plus, minus: r.minus })),
         space,
         file.settings.spsaCk && file.settings.spsaMid ? { mids: file.settings.spsaMid, cks: file.settings.spsaCk } : spsaPerturb(st, space),
       );
-      out.spsa = { next: step.state, gradient: step.gradient, ak: step.ak, ck: step.ck, held: step.held.map(j => names[j]) };
+      out.spsa = { next: step.state, gradient: step.gradient, ak: step.ak, ck: step.ck, held: step.held.map(j => names[j]), ...(eps ? { marginEps: eps, scored: scored.length } : {}) };
       break;
     }
     case 'check':

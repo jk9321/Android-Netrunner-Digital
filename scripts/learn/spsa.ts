@@ -49,8 +49,9 @@ export interface SpsaState {
 export interface SpsaPair {
   /** Delta over the active coordinates (each +1 or -1). */
   delta: readonly number[];
-  plus: 0 | 1;
-  minus: 0 | 1;
+  /** The arm's score: 1 or 0, plus marginEps * margin under the margin objective. */
+  plus: number;
+  minus: number;
 }
 
 export function spsaSettings(s: Partial<SpsaSettings> & { a: number; A: number; steps: number }): SpsaSettings {

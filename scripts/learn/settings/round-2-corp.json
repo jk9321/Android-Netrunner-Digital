@@ -1,0 +1,49 @@
+{
+  "round": "round-2",
+  "side": "corp",
+  "base": {
+    "corp": "round-1",
+    "runner": "round-1"
+  },
+  "published": {
+    "corp": {},
+    "runner": {}
+  },
+  "fixed": ["defaultKeep", "promptDrawnKeep", "anyBreaker", "anyBreakerExtra", "aiBreakerShare", "mu", "virusCounter", "virusWait", "trojanHostFloor", "clickWorthCap", "oneUseDivisor"],
+  "pool": {
+    "nrdb": false,
+    "parhelion": false,
+    "standard": true,
+    "samples": false
+  },
+  "heldOut": {
+    "corp": ["std-no-docs-allowed", "std-a-perfect-flag"],
+    "runner": ["std-retrograded-abomination", "std-up-in-arms"]
+  },
+  "gameCapSeconds": 600,
+  "maxGamesPerProcess": 40,
+  "trainingDebtsOff": true,
+  "screen": {
+    "pairs": 10000,
+    "fdr": 0.1,
+    "then": "stop"
+  },
+  "spsa": {
+    "pairs": 1800,
+    "steps": 12,
+    "a": null,
+    "A": null,
+    "marginEps": 0
+  },
+  "check": {
+    "pairs": 1500,
+    "stopBelow": -2,
+    "seMult": 2
+  },
+  "keep": {
+    "pairs": 6500,
+    "heldOutPairs": 3000,
+    "floor": -1,
+    "debtsOff": false
+  }
+}

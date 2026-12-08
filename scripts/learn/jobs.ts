@@ -57,6 +57,13 @@ export interface LearnRecord {
   secs?: number;
   capped?: boolean;
   crashed?: string;
+  /** The end state (absent in older records and for a game the supervisor killed or a crash). */
+  corpScore?: number;
+  runnerScore?: number;
+  reason?: string;
+  turns?: number;
+  /** A game the supervisor killed (shard.mjs): no end state, whatever else the record holds. */
+  killed?: string;
 }
 
 /**
@@ -77,6 +84,9 @@ export function mergeRecords(file: StepFile, from: number, to: number, records: 
       seconds: r.secs ?? 0,
       capped: !!r.capped,
       ...(r.crashed ? { crashed: r.crashed.slice(0, 200) } : {}),
+      ...(!r.crashed && !r.killed && typeof r.corpScore === 'number' && typeof r.runnerScore === 'number' && typeof r.reason === 'string'
+        ? { end: { corp: r.corpScore, runner: r.runnerScore, reason: r.reason, turns: r.turns ?? 0 } }
+        : {}),
     };
     out.pairs[r.pair] = { ...out.pairs[r.pair], [r.arm]: arm };
   }

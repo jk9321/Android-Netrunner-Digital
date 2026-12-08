@@ -20,8 +20,9 @@ export const SWING = Math.log(1.5);
 /** One played pair: the tuned side's result in each arm (1 win, 0 loss); a dropped pair is left out by the caller. */
 export interface SignedPair {
   signs: readonly number[];
-  plus: 0 | 1;
-  minus: 0 | 1;
+  /** The arm's score: a win (1) or loss (0), or any number (the margin read). */
+  plus: number;
+  minus: number;
 }
 
 export interface Effect {
