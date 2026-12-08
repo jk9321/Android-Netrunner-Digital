@@ -110,8 +110,6 @@ export const tuning = {
      *   tagFirst   with the Runner tagged, a resource trash first in the order is played over the look-ahead's pick,
      *              covering for the tag's price (a tag the Runner clears on its turn); off is its deletion arm (tagged
      *              trashes lost)
-     *   cohortTrash  Cohort Guidance's 'trash' with 2+ cards in HQ (prompts.ts), covering for the chain stopping at the HQ
-     *              pick before the 2 credits and the draw; off: the chain answers
      *   untaianPick  PT Untaian's advancement by its own pick (prompts.ts untaianPick), covering for a placed trap counter's
      *              worth (placedCounterWorth), which the board value does not hold; off: the chain answers
      *   placementRules  the placement rules as deciders (corp/candidates.ts placedInstalls, corp/placement.ts place):
@@ -123,7 +121,7 @@ export const tuning = {
      *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it (kept by Jeff's call); off: the
      *              pick stands
      */
-    corpDebts: { moneyStep: true, tagFirst: true, cohortTrash: true, untaianPick: true, placementRules: true, assetCover: true },
+    corpDebts: { moneyStep: true, tagFirst: true, untaianPick: true, placementRules: true, assetCover: true },
   },
 };
 
@@ -197,7 +195,7 @@ export const DELETED: readonly string[] = [
 export const DELETED_ON: readonly string[] = ['threatModel', 'threatValues', 'alarmClockThreat', 'threatKey', 'threatKeyPricing', 'runRecord'];
 
 /** Parts of an object switch deleted with the code they switched (runnerDebts.taoFloor, with entryCost's floor). */
-export const DELETED_PARTS: readonly string[] = ['runnerDebts.taoFloor'];
+export const DELETED_PARTS: readonly string[] = ['runnerDebts.taoFloor', 'corpDebts.cohortTrash'];
 
 /** Throws on a name that isn't a plan switch (a typo, a switch folded into the code, or one deleted), and on a part that
  *  isn't its object switch's own key (F162, F194: else a debt could stay on). */
