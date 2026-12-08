@@ -42,7 +42,8 @@ const level = (levelArg ?? 'normal') as 'normal' | 'hard';
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const prefixes = (process.env.DECKS ?? '').split(',').filter(Boolean);
 const seen = new Set<string>();
-const pool = [...ALL_DECKS, ...IDENTITY_TEST_DECKS, ...NRDB_TEST_DECKS, ...STANDARD_POOL_DECKS].filter(d => !seen.has(d.id) && seen.add(d.id) && (prefixes.length === 0 || prefixes.some(p => d.id.startsWith(p))));
+// the full-Standard pool (std-) plays only when DECKS names it, so a default count keeps its old deals and seeds
+const pool = [...ALL_DECKS, ...IDENTITY_TEST_DECKS, ...NRDB_TEST_DECKS, ...(prefixes.includes('std-') ? STANDARD_POOL_DECKS : [])].filter(d => !seen.has(d.id) && seen.add(d.id) && (prefixes.length === 0 || prefixes.some(p => d.id.startsWith(p))));
 
 type Side = 'corp' | 'runner';
 /**
