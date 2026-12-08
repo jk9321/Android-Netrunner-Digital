@@ -96,8 +96,6 @@ export type CardFlightAnchor =
   | 'pile-heap'
   | 'hand-corp'
   | 'hand-runner'
-  | 'hand-count-corp'
-  | 'hand-count-runner'
   | 'rig-programs'
   | 'rig-hardware'
   | 'rig-resources'
@@ -109,7 +107,6 @@ export type CardFlightAnchor =
   | 'runner-clicks-pill'
   | 'corp-bad-publicity'
   | 'runner-tags'
-  | 'runner-mu-pill'
   | 'corp-identity'
   | 'runner-identity'
   | 'zone-corp-removed'
@@ -251,17 +248,6 @@ export interface SubroutineDeltaEvent {
   delta: number;
 }
 
-export interface LimitBeamEvent {
-  id: number;
-  kind: 'mu' | 'handSize';
-  side: SideCode;
-  delta: number;
-  from: CardFlightAnchor;
-  fallbackFrom?: CardFlightAnchor;
-  to: CardFlightAnchor;
-  fallbackTo?: CardFlightAnchor;
-}
-
 /**
  * Table events found for table animations (section 11 of detectTableFx): each list is empty when nothing
  * happened. Viewer-safe like the rest: ids are the viewer's, and a code only where the viewer may see the card.
@@ -331,7 +317,6 @@ interface DetectedTableFx {
   shuffledDecks: SideCode[];
   reveals: Omit<RevealFxEvent, 'id'>[];
   cardMoves: Omit<CardMoveEvent, 'id'>[];
-  limitBeams: Omit<LimitBeamEvent, 'id'>[];
 }
 
 // Phase 3C/3D: Tuned 1.0x balanced pacing for clear tabletop readability
@@ -375,7 +360,6 @@ const CARD_MOVE_MS = 560;
 const COUNTER_DELTA_MS = 780;
 const HOST_TETHER_MS = 820;
 const SUB_DELTA_MS = 760;
-const LIMIT_BEAM_MS = 780;
 const MU_PULSE_MS = 560;
 const CARD_FLIGHT_MS: Record<CardFlightKind, number> = {
   draw: 460,
@@ -1761,25 +1745,14 @@ export function detectTableFx(
     };
   });
 
-  // MU & Max Hand Size shift beams + stat callouts (core damage keeps its existing damage bolt)
-  const limitBeams: Omit<LimitBeamEvent, 'id'>[] = [];
+  // MU & Max Hand Size stat callouts (core damage keeps its existing damage callout)
   if (!isSetup) {
-    const firstNewRunner = [...nextRunnerCards.entries()].find(([id]) => !prevRunnerCards.has(id));
-    const firstNewCorp = [...nextCorpCards.entries()].find(([id]) => !prevCorpCards.has(id));
     if (hooks.memoryDelta !== 0) {
       callouts.push({
         slot: 'runner-mu',
         label: `${hooks.memoryDelta > 0 ? '+' : '−'}${Math.abs(hooks.memoryDelta)} MU`,
         tone: 'mu',
         side: 'runner',
-      });
-      limitBeams.push({
-        kind: 'mu',
-        side: 'runner',
-        delta: hooks.memoryDelta,
-        from: firstNewRunner ? `card:${firstNewRunner[0]}` : 'runner-identity',
-        fallbackFrom: firstNewRunner ? `rig-${firstNewRunner[1].bucket}` : 'runner-identity',
-        to: 'runner-mu-pill',
       });
     }
     for (const { side, delta } of hooks.handSize) {
@@ -1793,16 +1766,6 @@ export function detectTableFx(
           side,
         });
       }
-      const newCard = side === 'corp' ? firstNewCorp : firstNewRunner;
-      limitBeams.push({
-        kind: 'handSize',
-        side,
-        delta,
-        from: newCard ? `card:${newCard[0]}` : side === 'corp' ? 'corp-identity' : 'runner-identity',
-        fallbackFrom: side === 'corp' ? 'corp-identity' : 'runner-identity',
-        to: side === 'corp' ? 'hand-count-corp' : 'hand-count-runner',
-        fallbackTo: side === 'corp' ? 'hand-corp' : 'hand-runner',
-      });
     }
     if (hooks.runCredits.length > 0 && runnerCredDelta === 0) {
       const totalRunDelta = hooks.runCredits.reduce((n, r) => n + r.delta, 0);
@@ -1864,7 +1827,6 @@ export function detectTableFx(
     shuffledDecks,
     reveals,
     cardMoves,
-    limitBeams,
   };
 }
 
@@ -2069,7 +2031,6 @@ const cardMoves = fxList<CardMoveEvent>(6);
 const counterDeltas = fxKeyed<string, readonly CounterDeltaEvent[]>();
 const hostTethers = fxList<HostTetherEvent>(4);
 const subroutineDeltas = fxKeyed<string, SubroutineDeltaEvent>();
-const limitBeams = fxList<LimitBeamEvent>(3);
 const muPulse = fxSlot(0);
 const markScan = fxSlot<string | null>(null);
 const markLocked = fxSlot<MarkIdentifiedEvent | null>(null);
@@ -2364,18 +2325,8 @@ export function emitTableFx(
     subroutineDeltas.show(sub.iceId, { seq: nextId++, ...sub }, SUB_DELTA_MS);
   }
 
-  if (fx.limitBeams.length > 0) {
-    limitBeams.add(
-      fx.limitBeams.slice(0, 3).map(b => ({ id: nextId++, ...b })),
-      () => LIMIT_BEAM_MS,
-    );
-  }
-
   if (fx.hooks.memoryDelta !== 0) {
-    const fireMuPulse = () => muPulse.show(nextId++, MU_PULSE_MS);
-    cancelLater('muPulse');
-    if (canAnimate) later('muPulse', 260, fireMuPulse);
-    else fireMuPulse();
+    muPulse.show(nextId++, MU_PULSE_MS);
   }
 
   if (fx.markIdentified) {
@@ -2458,7 +2409,6 @@ export function clearTableFx(): void {
     counterDeltas,
     hostTethers,
     subroutineDeltas,
-    limitBeams,
     muPulse,
     markScan,
     markLocked,
@@ -2509,7 +2459,6 @@ export const useCardMoves = (): readonly CardMoveEvent[] => useFx(cardMoves);
 export const useCounterDeltas = (cardId: string | null): readonly CounterDeltaEvent[] | null => useFxKey(counterDeltas, cardId) ?? null;
 export const useHostTethers = (): readonly HostTetherEvent[] => useFx(hostTethers);
 export const useSubroutineDelta = (iceId: string | null): SubroutineDeltaEvent | null => useFxKey(subroutineDeltas, iceId) ?? null;
-export const useLimitBeams = (): readonly LimitBeamEvent[] => useFx(limitBeams);
 export const useMuPulse = (): number => useFx(muPulse);
 export const useMarkScanServer = (): string | null => useFx(markScan);
 export const useMarkIdentified = (): MarkIdentifiedEvent | null => useFx(markLocked);
