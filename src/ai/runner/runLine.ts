@@ -104,6 +104,7 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
   fund: ws.fund,
   hosted: ws.hosted,
   stealth: ws.stealth,
+  programs: ws.programs,
   grip: ws.grip,
   damage: ws.damage,
   core: ws.core,
@@ -125,7 +126,7 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
 
 /** The end board's memo key: every field the worth reads (the fund too, the purse prices it apart; the ice rezzed; R-211: the redirect's destination). */
 export const endKey = (e: EndBoard): string =>
-  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
+  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
 
 /**
  * R-264 (brief rd-264-walk-size.md rev 1, item B): the most memo entries one Runner walk question makes before it is
@@ -256,9 +257,10 @@ export interface Asked {
   startClicks?: number;
   /**
    * The credits on cards the run had at its start (the question's first state: `hosted`, on the cards that pay during
-   * runs; `stealth`, on stealth cards): with the end board's, what the line spent from cards.
+   * runs; `stealth`, on stealth cards; `programs`, on cards that pay only programs' costs, R-284): with the end board's,
+   * what the line spent from cards.
    */
-  startCards?: { hosted: number; stealth: number };
+  startCards?: { hosted: number; stealth: number; programs: number };
   /** The question's Corp run stoppers (SearchTarget.stoppers), which the end board's `stop` names: the playout's after-board reads them. */
   stoppers?: WalkStopper[];
 }
@@ -389,5 +391,5 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const cut = lined.line.findIndex(x => x.kind === 'rerun');
   const line = cut < 0 ? lined.line : lined.line.slice(0, cut);
   if (lined.end?.reran) runFire('rerun');
-  return { worth: value, reaches: lined.end?.kind === 'breach', first: line.length ? JSON.stringify(line[0]) : null, line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, startCards: { hosted: q.first.hosted, stealth: q.first.stealth }, ...(parts ? { parts } : {}), ...(q.target.stoppers ? { stoppers: q.target.stoppers } : {}) };
+  return { worth: value, reaches: lined.end?.kind === 'breach', first: line.length ? JSON.stringify(line[0]) : null, line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, startCards: { hosted: q.first.hosted, stealth: q.first.stealth, programs: q.first.programs }, ...(parts ? { parts } : {}), ...(q.target.stoppers ? { stoppers: q.target.stoppers } : {}) };
 }

@@ -144,9 +144,11 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   // The money part is the pool's and the unknown ice's credits (walkWorth.ts endParts), the cards' credits are priced with
   // the counters, each at its card's counterWorth (R-146); the board carries the pool's and the cards' (F3), so the worth
   // gives both back, less the cards' part the board could not carry
-  const fromCards = a.startCards ? { hosted: a.startCards.hosted - a.end.hosted, stealth: a.startCards.stealth - a.end.stealth } : { hosted: 0, stealth: 0 };
+  const fromCards = a.startCards
+    ? { hosted: a.startCards.hosted - a.end.hosted, stealth: a.startCards.stealth - a.end.stealth, programs: a.startCards.programs - a.end.programs }
+    : { hosted: 0, stealth: 0, programs: 0 };
   const r0 = onto.runner;
-  const cards = spendFromCards([r0.rig.programs, r0.rig.hardware, r0.rig.resources], cardTakes(runPayers(state), fromCards.hosted, fromCards.stealth));
+  const cards = spendFromCards([r0.rig.programs, r0.rig.hardware, r0.rig.resources], cardTakes(runPayers(state), fromCards.hosted, fromCards.stealth, fromCards.programs));
   const unwritten = cards.unwritten.reduce((n, t) => n + t.n * takeRate(state, t), 0);
   // The Corp's credits are on the board too (below), priced by the leaf's sideCreditValue.
   // The worth weights these spends by 1 - win (endWorth); the leaf prices the board's whole spend, so the
