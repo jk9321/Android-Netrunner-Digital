@@ -22,7 +22,6 @@ import {
   DAMAGE_PACKET_STAGGER_MS,
   type DamageBoltEvent,
   type HostTetherEvent,
-  type LimitBeamEvent,
   MULLIGAN_DEAL_MEASURE_MS,
   MULLIGAN_DEAL_STAGGER_MS,
   MULLIGAN_DEAL_START_MS,
@@ -39,7 +38,6 @@ import {
   useDamageBolts,
   useHostTethers,
   useIdentityPulse,
-  useLimitBeams,
   useRunConduitState,
   useSideMulliganFx,
   useStatCallout,
@@ -518,13 +516,6 @@ interface MeasuredHostTether {
   r2: RelativeRect;
 }
 
-interface MeasuredLimitBeam {
-  beam: LimitBeamEvent;
-  d: string;
-  x2: number;
-  y2: number;
-}
-
 function measureMulliganSlots(
   container: HTMLElement,
   box: DOMRect,
@@ -714,7 +705,6 @@ export const TabletopFxStage: React.FC<{
   const reveals = useCardReveals();
   const cardMoves = useCardMoves();
   const hostTethers = useHostTethers();
-  const limitBeams = useLimitBeams();
 
   const conduitMaskId = useId();
   const cachedServersRef = useRef<Map<string, RelativeRect>>(new Map());
@@ -733,7 +723,6 @@ export const TabletopFxStage: React.FC<{
   const [measuredReveals, setMeasuredReveals] = useState<MeasuredReveal[]>(EMPTY);
   const [measuredMoves, setMeasuredMoves] = useState<MeasuredMove[]>(EMPTY);
   const [measuredHostTethers, setMeasuredHostTethers] = useState<MeasuredHostTether[]>(EMPTY);
-  const [measuredLimitBeams, setMeasuredLimitBeams] = useState<MeasuredLimitBeam[]>(EMPTY);
   const cachedThisTaskRef = useRef(false);
 
   // Re-measure persistent conduit when container resizes or Corp server strip scrolls during a run
@@ -1275,39 +1264,6 @@ export const TabletopFxStage: React.FC<{
     setMeasuredHostTethers(next);
   }, [hostTethers, containerRef]);
 
-  // Measure MU & Max Hand Size Limit Beams (default SVG beam style)
-  useIsoLayoutEffect(() => {
-    if (limitBeams.length === 0 || shouldReduceMotion()) {
-      setMeasuredLimitBeams(EMPTY);
-      return;
-    }
-    const container = containerRef.current;
-    if (!container) return;
-    const box = container.getBoundingClientRect();
-    if (box.width === 0 || box.height === 0) {
-      setMeasuredLimitBeams(EMPTY);
-      return;
-    }
-    const next: MeasuredLimitBeam[] = [];
-    for (const beam of limitBeams) {
-      const f =
-        measureAnchorRect(container, box, beam.from, cachedServersRef.current) ??
-        (beam.fallbackFrom ? measureAnchorRect(container, box, beam.fallbackFrom, cachedServersRef.current) : null);
-      const t =
-        measureAnchorRect(container, box, beam.to, cachedServersRef.current) ??
-        (beam.fallbackTo ? measureAnchorRect(container, box, beam.fallbackTo, cachedServersRef.current) : null);
-      if (!f || !t) continue;
-      const x1 = f.left + f.width * 0.5;
-      const y1 = f.top + f.height * 0.5;
-      const x2 = t.left + t.width * 0.5;
-      const y2 = t.top + t.height * 0.5;
-      const cx = (x1 + x2) * 0.5 + (x1 < x2 ? -22 : 22);
-      const cy = (y1 + y2) * 0.5;
-      next.push({ beam, d: `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`, x2, y2 });
-    }
-    setMeasuredLimitBeams(next);
-  }, [limitBeams, containerRef]);
-
   // Cache live server and card rects AFTER move/tether effects read the previous commit's positions,
   // so collapsing Remotes, swapped ice, and detached hosted cards keep their pre-transition coordinates.
   useIsoLayoutEffect(() => {
@@ -1379,8 +1335,7 @@ export const TabletopFxStage: React.FC<{
     measuredMulligan.length === 0 &&
     measuredReveals.length === 0 &&
     measuredMoves.length === 0 &&
-    measuredHostTethers.length === 0 &&
-    measuredLimitBeams.length === 0
+    measuredHostTethers.length === 0
   ) {
     return null;
   }
@@ -1545,7 +1500,7 @@ export const TabletopFxStage: React.FC<{
       )}
 
       {/* 2. Damage Backfeed Surges, Amber Tag Lasers, Chainlink Host Tethers & Limit Beams */}
-      {(backfeedList.length > 0 || measuredTagBeams.length > 0 || measuredHostTethers.length > 0 || measuredLimitBeams.length > 0) && (
+      {(backfeedList.length > 0 || measuredTagBeams.length > 0 || measuredHostTethers.length > 0) && (
         <svg
           data-testid="beam-fx-layer"
           className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
@@ -1684,41 +1639,6 @@ export const TabletopFxStage: React.FC<{
                   stroke={stroke}
                   strokeWidth={2}
                   className="fx-host-endpoint"
-                />
-              </g>
-            );
-          })}
-          {measuredLimitBeams.map(({ beam, d, x2, y2 }) => {
-            const positive = beam.delta > 0;
-            const stroke = positive ? '#22d3ee' : '#fbbf24';
-            const glow = positive ? 'rgba(34, 211, 238, 0.32)' : 'rgba(251, 191, 36, 0.32)';
-            return (
-              <g key={`limit-${beam.id}`} data-testid="limit-beam-fx" data-limit-kind={beam.kind}>
-                <path
-                  d={d}
-                  fill="none"
-                  stroke={glow}
-                  strokeWidth={7}
-                  strokeLinecap="round"
-                  className="fx-conduit-glow"
-                />
-                <path
-                  d={d}
-                  fill="none"
-                  stroke={stroke}
-                  strokeWidth={2.25}
-                  strokeLinecap="round"
-                  pathLength={100}
-                  className="fx-tag-laser"
-                />
-                <circle
-                  cx={x2}
-                  cy={y2}
-                  r={11}
-                  fill="none"
-                  stroke={stroke}
-                  strokeWidth={1.75}
-                  className="fx-tag-lock"
                 />
               </g>
             );

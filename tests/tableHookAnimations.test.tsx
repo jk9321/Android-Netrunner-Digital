@@ -20,7 +20,6 @@ import {
   useCounterDeltas,
   useHostTethers,
   useIdentityPulse,
-  useLimitBeams,
   useMarkCleared,
   useMarkIdentified,
   useMarkScanServer,
@@ -208,38 +207,39 @@ describe('Wired TableHooks animations', () => {
     expect(html).toContain('fx-sub-gained');
   });
 
-  it('8. MU & non-core Hand Size shifts emit limit beams, MU pulse, and callouts (core damage skips duplicate hand beam)', () => {
-    const s = newGame();
-    s.turnNumber = 2;
-    const prev = structuredClone(s);
-    s.runner.memoryUnitsTotal += 1;
-    s.corp.handSizeLimit += 1;
+  it('8. MU & non-core Hand Size shifts fire immediate MU pill pulse and stat callouts without beams (core damage skips duplicate hand callout)', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+    try {
+      const s = newGame();
+      s.turnNumber = 2;
+      const prev = structuredClone(s);
+      s.runner.memoryUnitsTotal += 1;
+      s.corp.handSizeLimit += 1;
 
-    emitTableFx(prev, s, null);
-    expect(readHook(() => useMuPulse())).toBeGreaterThan(0);
-    expect(readHook(() => useStatCallout('runner-mu'))).toMatchObject({ label: '+1 MU', tone: 'mu' });
-    expect(readHook(() => useStatCallout('corp-hand'))).toMatchObject({ label: '+1 Max', tone: 'mu' });
-    expect(readHook(() => useLimitBeams())).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ kind: 'mu', side: 'runner', delta: 1, to: 'runner-mu-pill' }),
-        expect.objectContaining({ kind: 'handSize', side: 'corp', delta: 1, to: 'hand-count-corp' }),
-      ]),
-    );
+      emitTableFx(prev, s, null);
+      // Fires immediately on the MU pill without waiting for a beam to arrive
+      expect(readHook(() => useMuPulse())).toBeGreaterThan(0);
+      expect(readHook(() => useStatCallout('runner-mu'))).toMatchObject({ label: '+1 MU', tone: 'mu' });
+      expect(readHook(() => useStatCallout('corp-hand'))).toMatchObject({ label: '+1 Max', tone: 'mu' });
 
-    const html = renderAs(
-      s,
-      'runner',
-      () => <SideStrip side="runner" state={s} viewer="runner" edge="bottom" onInspect={() => {}} onOpenZone={() => {}} />,
-    );
-    expect(html).toContain('data-testid="stat-callout-runner-mu"');
-    expect(html).toContain('fx-mu-pulse');
+      const html = renderAs(
+        s,
+        'runner',
+        () => <SideStrip side="runner" state={s} viewer="runner" edge="bottom" onInspect={() => {}} onOpenZone={() => {}} />,
+      );
+      expect(html).toContain('data-testid="stat-callout-runner-mu"');
+      expect(html).toContain('fx-mu-pulse');
 
-    // Core damage shrinking Runner hand size keeps the existing damage bolt rather than adding a duplicate hand-size beam
-    const prevCore = structuredClone(s);
-    s.runner.coreDamage += 1;
-    syncDerivedStats(s);
-    const coreFx = detectTableFx(prevCore, s, null);
-    expect(coreFx.limitBeams.filter(b => b.kind === 'handSize' && b.side === 'runner')).toEqual([]);
+      // Core damage shrinking Runner hand size keeps the core damage callout rather than adding a "+/- Max" hand-size callout
+      const prevCore = structuredClone(s);
+      s.runner.coreDamage += 1;
+      syncDerivedStats(s);
+      const coreFx = detectTableFx(prevCore, s, null);
+      expect(coreFx.callouts.filter(c => c.slot === 'runner-hand' && c.tone === 'mu')).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('run-only credit pool changes surface a Run callout when main credits are unchanged', () => {
