@@ -266,6 +266,22 @@ export function endWorth(state: GameState, q: RunnerQuestion, options: RunOption
 }
 
 /**
+ * R-281: the run's start-of-run surcharge on its spend, the one owner of the learnable K.runSpend (w): (w - 1) x the
+ * Runner's own spend on the line, weighted like endWorth's spends by 1 - win, plus the outside price once. The Runner's
+ * own spend: the credits it pays (money while the line spends, not a net gain), the clicks, the cards damage takes, the
+ * tags, the counters, the rig cards lost, the labels; never the Corp's credits or the gains. Read where a run is started,
+ * on top of the walk's worth: the ranking's row (runner/read.ts runRow) and the planner's playout (runOutcome). The walk
+ * itself (its line choice, the in-run readers, prompts' runRest, the Corp's rezLine) prices at w = 1. At w = 1 it is 0,
+ * returned before any product (a part may be infinite), so play at 1 is today's bit for bit.
+ */
+export function runSpendSurcharge(p: EndParts): number {
+  const w = P(K.runSpend);
+  if (w === 1) return 0;
+  const own = Math.max(0, p.money) + p.clicks + p.damage + p.tags + p.counters + p.lostCards + p.labels;
+  return (w - 1) * ((1 - p.win) * own + p.outside);
+}
+
+/**
  * One question's breach worths (runLine.ts askRun's): the breach part reads only the end board's pool, tags, clicks, rig
  * cards gone, Corp credits, grip and the purse's parts (the fund, hosted and stealth credits apart), with the question's
  * constants, so it is kept by those fields (breachMemoKey), with its chance to win the game (EndParts.win).
