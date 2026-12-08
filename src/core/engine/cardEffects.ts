@@ -107,6 +107,17 @@ export function fireSettled(state: GameState): void {
       resumeTrigger(state, event);
       continue;
     }
+    if (event.type === 'event_finished') {
+      // A run event stays in the play area until its run ends (rules 8.6.5); then it is trashed (8.6.7g) if it is
+      // still there: not if it removed itself from the game or was hosted (8.6.6)
+      const run = state.activeRun;
+      if (run && event.outsideRun && !run.finishesEvent) run.finishesEvent = event.cardId;
+      else {
+        const played = state.runner.heap.find(c => c.instanceId === event.cardId);
+        if (played) fireTrigger(state, { type: 'event_trashed', card: played });
+      }
+      continue;
+    }
     if (event.type === 'complete_score') {
       (registerSettledScore as { score?: SettledScore }).score?.(state, event.cardId);
       continue;

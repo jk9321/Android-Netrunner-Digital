@@ -222,6 +222,34 @@ describe('Uprising: Runner hardware', () => {
     expect(s.runner.grip.length).toBe(grip + 1);
   });
 
+  // Rules 8.6.7f-g: a played event is trashed after its play abilities resolve; 8.6.5: a run event stays in the play
+  // area until its run ends; 8.6.6a: one that removed itself from the game is not trashed (NSG Aniccam rulings)
+  it('26084 Aniccam: a run event is trashed, and Aniccam draws, only once its run has ended', () => {
+    let s = newGame();
+    rig(s, U.aniccam, 'hardware');
+    startRunnerTurn(s);
+    const grip = s.runner.grip.length;
+    [s] = playRunner(s, '30012'); // Tread Lightly: run any server
+    if (!s.activeRun) s = choose(s, 'archives');
+    expect(s.activeRun).toBeTruthy();
+    expect(s.runner.grip.length).toBe(grip);
+    s = finish(s);
+    for (let i = 0; i < 4 && s.pendingPrompts.length > 0; i++) {
+      const p = s.pendingPrompts[0];
+      s = keepGoing(answer(s, p.kind === 'access_trash' ? { kind: 'access_trash', trash: false } : { kind: 'effect_choice', optionId: (p as { options: { id: string }[] }).options[0].id }));
+    }
+    expect(s.activeRun).toBeNull();
+    expect(s.runner.grip.length).toBe(grip + 1);
+  });
+
+  it('26084 Aniccam: an event that removes itself from the game is not trashed, so no draw (Ashen Epilogue)', () => {
+    let s = newGame();
+    rig(s, U.aniccam, 'hardware');
+    startRunnerTurn(s);
+    [s] = playRunner(s, '34094');
+    expect(s.log.some(l => l.message.includes('Aniccam'))).toBe(false);
+  });
+
   it('26085 Simulchip, trashing a program as its extra cost, installs a program from the heap 3 cheaper', () => {
     let s = newGame();
     startRunnerTurn(s);

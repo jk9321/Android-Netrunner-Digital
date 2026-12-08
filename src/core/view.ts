@@ -450,6 +450,7 @@ export const RUN_STATE_FIELDS = {
   breached: 'public',
   breach: 'redacted',
   eventCode: 'public',
+  finishesEvent: 'public', // a played event, faceup in the heap
   runBoosts: 'redacted',
   accessOnly: 'public',
   serverApproached: 'public',

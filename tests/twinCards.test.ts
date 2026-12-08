@@ -576,7 +576,9 @@ const CASES: [string, string, (level: StopLevel) => Case, boolean][] = [
   ['Sudden Commandment', '4.3.2', sudden, true],
   ['Eminent Domain', '4.3.2', eminent, false],
   ['Descent', '4.3.2', descent, false],
-  ['Meeting of Minds, reveal from the grip', '4.3.2', l => meeting(l, 'reveal'), false],
+  // Rules 8.6.7g: the event is trashed after it resolves, so while its question waits at AUTO the twin (no question)
+  // has already set off Aniccam's first trash this turn (the same accepted tell)
+  ['Meeting of Minds, reveal from the grip', '4.3.2', l => meeting(l, 'reveal'), true],
   ['Meeting of Minds, search the stack', '4.2.2', l => meeting(l, 'search'), false],
   ['Window of Opportunity', '4.3.2', windowOf, false],
 ];

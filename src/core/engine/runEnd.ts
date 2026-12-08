@@ -5,6 +5,7 @@ import { getCardScript } from '../scripts';
 import { addLog } from './log';
 import { trashInstalledRunnerCard } from './damage';
 import { activeCards, fireTrigger } from './triggers';
+import { whenSettled } from './cardEffects';
 import { findCardAnywhere } from './helpers';
 import { activeIceScript } from './lostAbilities';
 import { pushPrompt } from './prompts';
@@ -29,6 +30,8 @@ export function endRun(state: GameState): void {
   }
   state.activeRun = null;
   closeRunWindows(state);
+  // outsideRun: a run active once this one's reactions settle is the event's own next run (Trick Shot's remote run)
+  if (run.finishesEvent) whenSettled(state, { type: 'event_finished', cardId: run.finishesEvent, outsideRun: true });
   state.phase = state.activePlayer === 'corp' ? 'corp_turn' : 'runner_turn';
   if (run.accessOnly) return; // Detente: accessing outside a run
   // The encounter in progress ends with the run (Knowledge Seeker)

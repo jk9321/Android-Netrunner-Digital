@@ -42,6 +42,17 @@ jobs:
             gh issue comment "$NUMBER" --body "Could not save this playtest game: $(cat "$RUNNER_TEMP/err.txt")"
             exit 1
           fi
+      - name: Add the game's boards to the i83 certain-hand pin
+        # tests/i83HqKnowledge.test.ts pins certainHandCards at every turn start of every human game; a new game joins it
+        # here instead of being skipped. A failure here does not stop the game being saved.
+        run: |
+          if [ -f scripts/runner-rework/i83/hand-base.ts ] && npm ci --no-audit --no-fund \
+            && NEW=1 OUT=tests/fixtures/i83/certain-hand-base.json npx vite-node scripts/runner-rework/i83/hand-base.ts; then
+            git add tests/fixtures/i83/certain-hand-base.json
+          else
+            git checkout -- tests/fixtures/i83/certain-hand-base.json 2>/dev/null || true
+            echo "::warning::i83 base not updated; run NEW=1 OUT=tests/fixtures/i83/certain-hand-base.json npx vite-node scripts/runner-rework/i83/hand-base.ts on beta"
+          fi
       - name: Commit to beta
         run: |
           git config user.name "github-actions[bot]"

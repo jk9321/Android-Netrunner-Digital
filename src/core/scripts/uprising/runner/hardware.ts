@@ -279,13 +279,13 @@ function aniccamDraw(ctx: EffectContext, trashed: CardInstance[]): void {
 const aniccam: CardScript = {
   modifiers: { memory: 1 },
   firstEachTurn: {
-    event_played: () => true,
+    event_trashed: () => true,
     runner_card_trashed: (_state, e) => type(e.card) === 'event',
     discarded_to_hand_size: (_state, e) => e.cards.some(c => type(c) === 'event'),
   },
   triggers: {
-    // A played event is trashed as it resolves (rules 8.3.1)
-    event_played: (ctx, e) => aniccamDraw(ctx, [e.card]),
+    // A played event is trashed after its play abilities resolve, a run event after its run (rules 8.6.5, 8.6.7g)
+    event_trashed: (ctx, e) => aniccamDraw(ctx, [e.card]),
     runner_card_trashed: (ctx, e) => aniccamDraw(ctx, [e.card]),
     discarded_to_hand_size: (ctx, e) => {
       if (e.side === 'runner') aniccamDraw(ctx, e.cards);

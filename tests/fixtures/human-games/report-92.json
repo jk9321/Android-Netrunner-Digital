@@ -1,0 +1,6128 @@
+{
+  "config": {
+    "seed": 3430007027,
+    "corpDeck": {
+      "id": "nrdb-wage-working",
+      "name": "Wage Working 9 to 5",
+      "side": "corp",
+      "identity": "Poétrï Luxury Brands: All the Rage",
+      "source": "netrunnerdb",
+      "credit": "By DungeonMxter on NetrunnerDB: Wage Working 9 to 5 (STARTUP) (netrunnerdb.com/en/decklist/88163)",
+      "cards": {
+        "Luminal Transubstantiation": 1,
+        "Spin Doctor": 3,
+        "Send a Message": 3,
+        "Hedge Fund": 3,
+        "Wage Workers": 2,
+        "Ablative Barrier": 3,
+        "M.I.C.": 2,
+        "Warm Reception": 2,
+        "Working Prototype": 3,
+        "Cohort Guidance Program": 2,
+        "The Holo Man": 2,
+        "The Powers That Be": 2,
+        "Aggressive Trendsetting": 3,
+        "Project Ingatan": 3,
+        "Humanoid Resources": 2,
+        "Otto Campaign": 3,
+        "Bumi 1.0": 1,
+        "Scatter Field": 3,
+        "Nanomanagement": 1,
+        "Top-Down Solutions": 3,
+        "Mahkota Langit Grid": 2
+      }
+    },
+    "runnerDeck": {
+      "id": "nrdb-hiram-made-me-want",
+      "name": "Hiram made me want to paint",
+      "side": "runner",
+      "identity": "Hiram “0mission” Svensson: Shadow of the Past",
+      "source": "netrunnerdb",
+      "format": "standard",
+      "credit": "By sticktant on NetrunnerDB: Hiram made me want to paint (netrunnerdb.com/en/decklist/98007)",
+      "cards": {
+        "Aniccam": 3,
+        "Simulchip": 3,
+        "Self-modifying Code": 3,
+        "Buffer Drive": 1,
+        "Creative Commission": 3,
+        "DZMZ Optimizer": 2,
+        "Echelon": 1,
+        "Unity": 1,
+        "Overclock": 3,
+        "Sure Gamble": 3,
+        "Steelskin Scarring": 3,
+        "Pinhole Threading": 2,
+        "Deep Dive": 1,
+        "Rigging Up": 3,
+        "Propeller": 1,
+        "Dr. Nuka Vrolyck": 1,
+        "Strike Fund": 3,
+        "Audrey v2": 1,
+        "Pichação": 1,
+        "Burner": 1,
+        "Pressure Spike": 1,
+        "Ritual": 2,
+        "Azimat": 1,
+        "Touchstone": 1
+      }
+    },
+    "ai": "corp",
+    "difficulty": "normal"
+  },
+  "state": {
+    "id": "game-3430007027",
+    "rng": {
+      "seed": 3430007027,
+      "state": 3911231403
+    },
+    "nextInstanceId": 97,
+    "pendingPrompts": [],
+    "nextPromptId": 120,
+    "runsThisTurn": [],
+    "runnerLastTurnRuns": [
+      {
+        "server": "remote-4",
+        "successful": true
+      },
+      {
+        "server": "rd",
+        "successful": true
+      }
+    ],
+    "turnFlags": {
+      "installed_from_hq": 1,
+      "first:26105@remote-15": 1,
+      "first:34009": 1,
+      "corp_cards_archived": 2
+    },
+    "removedFromGame": [
+      {
+        "instanceId": "inst-5",
+        "cardCode": "30053",
+        "isRezzed": true,
+        "advancementCounters": 0,
+        "tokens": {},
+        "hostedCardIds": [],
+        "installedTurn": "7-corp",
+        "runnerKnows": true
+      },
+      {
+        "instanceId": "inst-6",
+        "cardCode": "30053",
+        "isRezzed": true,
+        "advancementCounters": 0,
+        "tokens": {},
+        "hostedCardIds": [],
+        "installedTurn": "11-corp",
+        "runnerKnows": true
+      }
+    ],
+    "turnStep": {
+      "kind": "corp_draw"
+    },
+    "turnNumber": 16,
+    "activePlayer": "corp",
+    "phase": "corp_turn",
+    "corp": {
+      "credits": 24,
+      "clicks": 3,
+      "maxClicks": 3,
+      "badPublicity": 0,
+      "handSizeLimit": 5,
+      "scoreArea": [
+        {
+          "instanceId": "inst-34",
+          "cardCode": "35038",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": [],
+          "installedTurn": "2-corp",
+          "scoredTurn": "3-corp"
+        },
+        {
+          "instanceId": "inst-3",
+          "cardCode": "30036",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": [],
+          "installedTurn": "14-corp",
+          "cannotScoreTurn": "14-corp",
+          "scoredTurn": "15-corp"
+        }
+      ],
+      "score": 4,
+      "identity": {
+        "instanceId": "inst-1",
+        "cardCode": "35036",
+        "isRezzed": true,
+        "advancementCounters": 0,
+        "tokens": {},
+        "hostedCardIds": []
+      },
+      "hq": [
+        {
+          "instanceId": "inst-7",
+          "cardCode": "30069",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-8",
+          "cardCode": "30069",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        }
+      ],
+      "rd": [],
+      "archives": {
+        "faceUp": [
+          {
+            "instanceId": "inst-28",
+            "cardCode": "34120",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": [],
+            "installedTurn": "4-corp",
+            "faceUp": false
+          },
+          {
+            "instanceId": "inst-47",
+            "cardCode": "35044",
+            "isRezzed": true,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-22",
+            "cardCode": "34099",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": [],
+            "installedTurn": "11-corp",
+            "faceUp": false
+          },
+          {
+            "instanceId": "inst-48",
+            "cardCode": "35044",
+            "isRezzed": true,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-41",
+            "cardCode": "35040",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": [],
+            "installedTurn": "12-corp",
+            "faceUp": false
+          },
+          {
+            "instanceId": "inst-24",
+            "cardCode": "34099",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": [],
+            "installedTurn": "13-corp",
+            "cannotScoreTurn": "13-corp",
+            "faceUp": false
+          },
+          {
+            "instanceId": "inst-10",
+            "cardCode": "30075",
+            "isRezzed": true,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-23",
+            "cardCode": "34099",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": [],
+            "installedTurn": "15-corp",
+            "cannotScoreTurn": "15-corp",
+            "faceUp": false
+          },
+          {
+            "instanceId": "inst-39",
+            "cardCode": "35040",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": [],
+            "faceUp": false
+          }
+        ],
+        "faceDown": [
+          {
+            "instanceId": "inst-13",
+            "cardCode": "34033",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-44",
+            "cardCode": "35042",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-17",
+            "cardCode": "34034",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-46",
+            "cardCode": "35043",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-45",
+            "cardCode": "35042",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-30",
+            "cardCode": "34130",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-49",
+            "cardCode": "35044",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-4",
+            "cardCode": "30053",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-31",
+            "cardCode": "35037",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-12",
+            "cardCode": "30075",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-33",
+            "cardCode": "35037",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-36",
+            "cardCode": "35038",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-11",
+            "cardCode": "30075",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          },
+          {
+            "instanceId": "inst-37",
+            "cardCode": "35039",
+            "isRezzed": false,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": []
+          }
+        ]
+      },
+      "servers": {
+        "hq": {
+          "id": "hq",
+          "name": "HQ",
+          "isRemote": false,
+          "ice": [
+            {
+              "instanceId": "inst-19",
+              "cardCode": "34036",
+              "isRezzed": true,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "1-corp",
+              "runnerKnows": true
+            }
+          ],
+          "root": []
+        },
+        "rd": {
+          "id": "rd",
+          "name": "R&D",
+          "isRemote": false,
+          "ice": [
+            {
+              "instanceId": "inst-43",
+              "cardCode": "35042",
+              "isRezzed": false,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "5-runner"
+            },
+            {
+              "instanceId": "inst-15",
+              "cardCode": "34034",
+              "isRezzed": true,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "8-corp",
+              "runnerKnows": true
+            }
+          ],
+          "root": []
+        },
+        "archives": {
+          "id": "archives",
+          "name": "Archives",
+          "isRemote": false,
+          "ice": [],
+          "root": []
+        },
+        "remote-2": {
+          "id": "remote-2",
+          "name": "Remote Server 2",
+          "isRemote": true,
+          "ice": [
+            {
+              "instanceId": "inst-18",
+              "cardCode": "34036",
+              "isRezzed": true,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "2-corp",
+              "runnerKnows": true
+            }
+          ],
+          "root": [
+            {
+              "instanceId": "inst-21",
+              "cardCode": "34098",
+              "isRezzed": true,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "13-corp",
+              "runnerKnows": true
+            }
+          ]
+        },
+        "remote-3": {
+          "id": "remote-3",
+          "name": "Remote Server 3",
+          "isRemote": true,
+          "ice": [],
+          "root": [
+            {
+              "instanceId": "inst-26",
+              "cardCode": "34108",
+              "isRezzed": true,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "3-corp",
+              "runnerKnows": true
+            }
+          ]
+        },
+        "remote-4": {
+          "id": "remote-4",
+          "name": "Remote Server 4",
+          "isRemote": true,
+          "ice": [],
+          "root": [
+            {
+              "instanceId": "inst-50",
+              "cardCode": "35082",
+              "isRezzed": true,
+              "advancementCounters": 0,
+              "tokens": {
+                "credit": 2
+              },
+              "hostedCardIds": [],
+              "installedTurn": "5-corp",
+              "runnerKnows": true
+            },
+            {
+              "instanceId": "inst-38",
+              "cardCode": "35039",
+              "isRezzed": false,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "15-runner",
+              "runnerKnows": true
+            }
+          ]
+        },
+        "remote-7": {
+          "id": "remote-7",
+          "name": "Remote Server 7",
+          "isRemote": true,
+          "ice": [],
+          "root": [
+            {
+              "instanceId": "inst-14",
+              "cardCode": "34033",
+              "isRezzed": true,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "9-corp",
+              "runnerKnows": true
+            }
+          ]
+        },
+        "remote-8": {
+          "id": "remote-8",
+          "name": "Remote Server 8",
+          "isRemote": true,
+          "ice": [
+            {
+              "instanceId": "inst-16",
+              "cardCode": "34034",
+              "isRezzed": false,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "12-corp",
+              "cannotScoreTurn": "12-corp"
+            }
+          ],
+          "root": [
+            {
+              "instanceId": "inst-51",
+              "cardCode": "35082",
+              "isRezzed": true,
+              "advancementCounters": 0,
+              "tokens": {
+                "credit": 2
+              },
+              "hostedCardIds": [],
+              "installedTurn": "9-corp",
+              "runnerKnows": true
+            },
+            {
+              "instanceId": "inst-20",
+              "cardCode": "34098",
+              "isRezzed": true,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "11-corp",
+              "runnerKnows": true
+            }
+          ]
+        },
+        "remote-9": {
+          "id": "remote-9",
+          "name": "Remote Server 9",
+          "isRemote": true,
+          "ice": [],
+          "root": [
+            {
+              "instanceId": "inst-25",
+              "cardCode": "34108",
+              "isRezzed": true,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "12-corp",
+              "runnerKnows": true
+            }
+          ]
+        },
+        "remote-11": {
+          "id": "remote-11",
+          "name": "Remote Server 11",
+          "isRemote": true,
+          "ice": [],
+          "root": [
+            {
+              "instanceId": "inst-27",
+              "cardCode": "34120",
+              "isRezzed": true,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "14-runner",
+              "runnerKnows": true
+            }
+          ]
+        },
+        "remote-12": {
+          "id": "remote-12",
+          "name": "Remote Server 12",
+          "isRemote": true,
+          "ice": [
+            {
+              "instanceId": "inst-42",
+              "cardCode": "35041",
+              "isRezzed": false,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "15-corp"
+            }
+          ],
+          "root": []
+        },
+        "remote-13": {
+          "id": "remote-13",
+          "name": "Remote Server 13",
+          "isRemote": true,
+          "ice": [],
+          "root": [
+            {
+              "instanceId": "inst-40",
+              "cardCode": "35040",
+              "isRezzed": true,
+              "advancementCounters": 0,
+              "tokens": {
+                "credit": 6
+              },
+              "hostedCardIds": [],
+              "installedTurn": "15-corp",
+              "runnerKnows": true
+            }
+          ]
+        },
+        "remote-14": {
+          "id": "remote-14",
+          "name": "Remote Server 14",
+          "isRemote": true,
+          "ice": [],
+          "root": [
+            {
+              "instanceId": "inst-29",
+              "cardCode": "34130",
+              "isRezzed": true,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "15-corp",
+              "runnerKnows": true
+            }
+          ]
+        },
+        "remote-15": {
+          "id": "remote-15",
+          "name": "Remote Server 15",
+          "isRemote": true,
+          "ice": [],
+          "root": [
+            {
+              "instanceId": "inst-32",
+              "cardCode": "35037",
+              "isRezzed": false,
+              "advancementCounters": 0,
+              "tokens": {},
+              "hostedCardIds": [],
+              "installedTurn": "16-corp",
+              "cannotScoreTurn": "16-corp"
+            }
+          ]
+        }
+      },
+      "remoteCounter": 15,
+      "rdKnownToRunner": [],
+      "rdKnownToCorp": [],
+      "bonusClicksNextTurn": 0,
+      "knownToRunner": [
+        {
+          "id": "inst-43",
+          "code": "35042",
+          "lost": {
+            "root": 21,
+            "ice": 3,
+            "any": 14
+          }
+        },
+        {
+          "id": "inst-33",
+          "code": "35037",
+          "lost": {
+            "any": 8,
+            "root": 8
+          }
+        },
+        {
+          "id": "inst-37",
+          "code": "35039",
+          "lost": {
+            "any": 2
+          }
+        }
+      ]
+    },
+    "runner": {
+      "credits": 9,
+      "clicks": 0,
+      "maxClicks": 4,
+      "tags": 0,
+      "coreDamage": 0,
+      "memoryUnitsTotal": 6,
+      "memoryUnitsUsed": 5,
+      "handSizeLimit": 5,
+      "scoreArea": [
+        {
+          "instanceId": "inst-35",
+          "cardCode": "35038",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-9",
+          "cardCode": "30069",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        }
+      ],
+      "score": 5,
+      "identity": {
+        "instanceId": "inst-2",
+        "cardCode": "36017",
+        "isRezzed": true,
+        "advancementCounters": 0,
+        "tokens": {},
+        "hostedCardIds": []
+      },
+      "grip": [
+        {
+          "instanceId": "inst-57",
+          "cardCode": "26085",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-56",
+          "cardCode": "26085",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-80",
+          "cardCode": "33022",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-77",
+          "cardCode": "33004",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-61",
+          "cardCode": "26093",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        }
+      ],
+      "stack": [
+        {
+          "instanceId": "inst-71",
+          "cardCode": "30029",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-88",
+          "cardCode": "34001",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-63",
+          "cardCode": "30020",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-89",
+          "cardCode": "34004",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-53",
+          "cardCode": "26084",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-90",
+          "cardCode": "34025",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-66",
+          "cardCode": "30022",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-84",
+          "cardCode": "33027",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-69",
+          "cardCode": "30029",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        }
+      ],
+      "heap": [
+        {
+          "instanceId": "inst-72",
+          "cardCode": "30030",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-73",
+          "cardCode": "30030",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-86",
+          "cardCode": "34001",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-76",
+          "cardCode": "33004",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-78",
+          "cardCode": "33013",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-79",
+          "cardCode": "33013",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-93",
+          "cardCode": "35026",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-74",
+          "cardCode": "30030",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-91",
+          "cardCode": "34085",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-87",
+          "cardCode": "34001",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-59",
+          "cardCode": "26090",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": [],
+          "installedTurn": "3-runner",
+          "hostedCards": []
+        },
+        {
+          "instanceId": "inst-82",
+          "cardCode": "33024",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-55",
+          "cardCode": "26085",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-81",
+          "cardCode": "33024",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-85",
+          "cardCode": "33092",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": [],
+          "installedTurn": "4-runner",
+          "hostedCards": []
+        },
+        {
+          "instanceId": "inst-58",
+          "cardCode": "26090",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-60",
+          "cardCode": "26090",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-75",
+          "cardCode": "33004",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-83",
+          "cardCode": "33024",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-62",
+          "cardCode": "30020",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-94",
+          "cardCode": "35026",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-70",
+          "cardCode": "30029",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-64",
+          "cardCode": "30020",
+          "isRezzed": true,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        },
+        {
+          "instanceId": "inst-52",
+          "cardCode": "26084",
+          "isRezzed": false,
+          "advancementCounters": 0,
+          "tokens": {},
+          "hostedCardIds": []
+        }
+      ],
+      "rig": {
+        "programs": [
+          {
+            "instanceId": "inst-68",
+            "cardCode": "30026",
+            "isRezzed": true,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": [],
+            "installedTurn": "5-runner"
+          },
+          {
+            "instanceId": "inst-95",
+            "cardCode": "35029",
+            "isRezzed": true,
+            "advancementCounters": 0,
+            "tokens": {
+              "credit": 0
+            },
+            "hostedCardIds": [],
+            "installedTurn": "6-runner"
+          },
+          {
+            "instanceId": "inst-92",
+            "cardCode": "34092",
+            "isRezzed": true,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": [],
+            "installedTurn": "9-runner"
+          },
+          {
+            "instanceId": "inst-67",
+            "cardCode": "30025",
+            "isRezzed": true,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": [],
+            "installedTurn": "12-runner"
+          }
+        ],
+        "hardware": [
+          {
+            "instanceId": "inst-54",
+            "cardCode": "26084",
+            "isRezzed": true,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": [],
+            "installedTurn": "1-runner"
+          },
+          {
+            "instanceId": "inst-96",
+            "cardCode": "36021",
+            "isRezzed": true,
+            "advancementCounters": 0,
+            "tokens": {
+              "credit": 1
+            },
+            "hostedCardIds": [],
+            "installedTurn": "3-runner",
+            "holdCredits": true
+          },
+          {
+            "instanceId": "inst-65",
+            "cardCode": "30022",
+            "isRezzed": true,
+            "advancementCounters": 0,
+            "tokens": {},
+            "hostedCardIds": [],
+            "installedTurn": "12-runner"
+          }
+        ],
+        "resources": []
+      },
+      "bonusClicksNextTurn": 0
+    },
+    "activeRun": null,
+    "winner": "runner",
+    "winReason": "Corp decked out (R&D is empty)",
+    "stops": {
+      "corp": "ai",
+      "runner": "auto"
+    },
+    "priority": null,
+    "runnerLastTurnStoleOrTrashed": true,
+    "bareAssets": {
+      "exposed": 40,
+      "trashed": 4
+    },
+    "whenSettled": [
+      {
+        "type": "trigger_rest",
+        "event": {
+          "type": "turn_begins",
+          "side": "corp"
+        },
+        "cardIds": [
+          "inst-27",
+          "inst-40",
+          "inst-29",
+          "inst-34",
+          "inst-3"
+        ],
+        "forced": [],
+        "heap": false
+      },
+      {
+        "type": "trigger_rest",
+        "event": {
+          "type": "turn_begins",
+          "side": "corp"
+        },
+        "cardIds": [
+          "inst-2",
+          "inst-68",
+          "inst-95",
+          "inst-92",
+          "inst-67",
+          "inst-54",
+          "inst-96",
+          "inst-65"
+        ],
+        "forced": [],
+        "heap": true
+      }
+    ],
+    "log": [
+      {
+        "id": "log-0",
+        "turnNumber": 1,
+        "player": "system",
+        "message": "Game started. Both players may mulligan, then the Corp takes the first turn."
+      },
+      {
+        "id": "log-1",
+        "turnNumber": 1,
+        "player": "corp",
+        "message": "Corp took a mulligan and drew a new hand of 5."
+      },
+      {
+        "id": "log-2",
+        "turnNumber": 1,
+        "player": "runner",
+        "message": "Runner kept their opening hand."
+      },
+      {
+        "id": "log-3",
+        "turnNumber": 1,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-4",
+        "turnNumber": 1,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-5",
+        "turnNumber": 1,
+        "player": "corp",
+        "message": "Corp installed Ice protecting HQ (cost: 0 [credit]).",
+        "event": "install"
+      },
+      {
+        "id": "log-6",
+        "turnNumber": 1,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 1.",
+        "event": "install"
+      },
+      {
+        "id": "log-7",
+        "turnNumber": 1,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-8",
+        "turnNumber": 1,
+        "player": "runner",
+        "message": "Runner spent [click] and 5 [credit] to play Sure Gamble.",
+        "cardCode": "30030"
+      },
+      {
+        "id": "log-9",
+        "turnNumber": 1,
+        "player": "runner",
+        "message": "Runner gained 9 [credit] (Sure Gamble)."
+      },
+      {
+        "id": "log-10",
+        "turnNumber": 1,
+        "player": "runner",
+        "message": "Runner paid 3 [credit] to install Aniccam.",
+        "event": "install"
+      },
+      {
+        "id": "log-11",
+        "turnNumber": 1,
+        "player": "runner",
+        "message": "Runner looked at the top card of R&D: M.I.C. (Hiram \"0mission\" Svensson) (Hiram “0mission” Svensson: Shadow of the Past).",
+        "cardCode": "34036",
+        "secret": {
+          "from": "corp",
+          "publicMessage": "Runner looked at the top card of R&D (Hiram \"0mission\" Svensson) (Hiram “0mission” Svensson: Shadow of the Past)."
+        }
+      },
+      {
+        "id": "log-12",
+        "turnNumber": 1,
+        "player": "runner",
+        "message": "Runner spent [click] to draw 1 card(s)."
+      },
+      {
+        "id": "log-13",
+        "turnNumber": 1,
+        "player": "runner",
+        "message": "Runner spent [click] and 5 [credit] to play Sure Gamble.",
+        "cardCode": "30030"
+      },
+      {
+        "id": "log-14",
+        "turnNumber": 1,
+        "player": "runner",
+        "message": "Runner gained 9 [credit] (Sure Gamble)."
+      },
+      {
+        "id": "log-15",
+        "turnNumber": 2,
+        "player": "system",
+        "message": "--- Turn 2 ---"
+      },
+      {
+        "id": "log-16",
+        "turnNumber": 2,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-17",
+        "turnNumber": 2,
+        "player": "corp",
+        "message": "Corp installed Ice protecting Remote Server 2 (cost: 0 [credit]).",
+        "event": "install"
+      },
+      {
+        "id": "log-18",
+        "turnNumber": 2,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 2.",
+        "event": "install"
+      },
+      {
+        "id": "log-19",
+        "turnNumber": 2,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-20",
+        "turnNumber": 2,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-21",
+        "turnNumber": 2,
+        "player": "runner",
+        "message": "Runner spent [click] to draw 1 card(s)."
+      },
+      {
+        "id": "log-22",
+        "turnNumber": 2,
+        "player": "runner",
+        "message": "Runner initiated a run on R&D!"
+      },
+      {
+        "id": "log-23",
+        "turnNumber": 2,
+        "player": "runner",
+        "message": "Run successful on R&D! Accessing cards."
+      },
+      {
+        "id": "log-24",
+        "turnNumber": 2,
+        "player": "runner",
+        "message": "Runner accessed Scatter Field.",
+        "cardCode": "35042",
+        "event": "access",
+        "secret": {
+          "from": "corp",
+          "publicMessage": "Runner accessed a card in R&D."
+        }
+      },
+      {
+        "id": "log-25",
+        "turnNumber": 2,
+        "player": "runner",
+        "message": "Runner spent [click] and 1 [credit] to play Strike Fund.",
+        "cardCode": "34001"
+      },
+      {
+        "id": "log-26",
+        "turnNumber": 2,
+        "player": "runner",
+        "message": "Aniccam: Runner drew 1 card."
+      },
+      {
+        "id": "log-27",
+        "turnNumber": 2,
+        "player": "runner",
+        "message": "Runner gained 4 [credit] (Strike Fund)."
+      },
+      {
+        "id": "log-28",
+        "turnNumber": 2,
+        "player": "runner",
+        "message": "Runner spent [click] to draw 1 card(s)."
+      },
+      {
+        "id": "log-29",
+        "turnNumber": 3,
+        "player": "system",
+        "message": "--- Turn 3 ---"
+      },
+      {
+        "id": "log-30",
+        "turnNumber": 3,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-31",
+        "turnNumber": 3,
+        "player": "corp",
+        "message": "Corp spent [click] and 1 [credit] to advance a card in Remote Server 2 (now 1 counters)."
+      },
+      {
+        "id": "log-32",
+        "turnNumber": 3,
+        "player": "corp",
+        "message": "Corp spent [click] and 1 [credit] to advance a card in Remote Server 2 (now 2 counters)."
+      },
+      {
+        "id": "log-33",
+        "turnNumber": 3,
+        "player": "corp",
+        "message": "Corp spent [click] and 1 [credit] to advance a card in Remote Server 2 (now 3 counters)."
+      },
+      {
+        "id": "log-34",
+        "turnNumber": 3,
+        "player": "corp",
+        "message": "Corp scored Project Ingatan for 2 agenda point(s)! Total: 2"
+      },
+      {
+        "id": "log-35",
+        "turnNumber": 3,
+        "player": "corp",
+        "message": "Corp looked at the top 3 cards of R&D (Poétrï Luxury Brands) (Poétrï Luxury Brands: All the Rage)."
+      },
+      {
+        "id": "log-36",
+        "turnNumber": 3,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 3 (Poétrï Luxury Brands: All the Rage).",
+        "event": "install"
+      },
+      {
+        "id": "log-37",
+        "turnNumber": 3,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-38",
+        "turnNumber": 3,
+        "player": "runner",
+        "message": "Runner spent [click] and 1 [credit] to play Steelskin Scarring.",
+        "cardCode": "33004"
+      },
+      {
+        "id": "log-39",
+        "turnNumber": 3,
+        "player": "runner",
+        "message": "Aniccam: Runner drew 1 card."
+      },
+      {
+        "id": "log-40",
+        "turnNumber": 3,
+        "player": "runner",
+        "message": "Steelskin Scarring: Runner drew 3 cards."
+      },
+      {
+        "id": "log-41",
+        "turnNumber": 3,
+        "player": "runner",
+        "message": "Runner paid 2 [credit] to install Touchstone.",
+        "event": "install"
+      },
+      {
+        "id": "log-42",
+        "turnNumber": 3,
+        "player": "runner",
+        "message": "Runner looked at the top card of R&D: The Holo Man (Hiram \"0mission\" Svensson) (Hiram “0mission” Svensson: Shadow of the Past).",
+        "cardCode": "34120",
+        "secret": {
+          "from": "corp",
+          "publicMessage": "Runner looked at the top card of R&D (Hiram \"0mission\" Svensson) (Hiram “0mission” Svensson: Shadow of the Past)."
+        }
+      },
+      {
+        "id": "log-43",
+        "turnNumber": 3,
+        "player": "runner",
+        "message": "Runner paid 0 [credit] to install Self-modifying Code.",
+        "event": "install"
+      },
+      {
+        "id": "log-44",
+        "turnNumber": 3,
+        "player": "runner",
+        "message": "Runner initiated a run on Remote Server 1!"
+      },
+      {
+        "id": "log-45",
+        "turnNumber": 3,
+        "player": "runner",
+        "message": "Run successful on Remote Server 1! Accessing cards."
+      },
+      {
+        "id": "log-46",
+        "turnNumber": 3,
+        "player": "runner",
+        "message": "Runner accessed The Holo Man.",
+        "cardCode": "34120",
+        "event": "access"
+      },
+      {
+        "id": "log-47",
+        "turnNumber": 3,
+        "player": "runner",
+        "message": "Runner paid 2 [credit] to trash The Holo Man."
+      },
+      {
+        "id": "log-48",
+        "turnNumber": 3,
+        "player": "corp",
+        "message": "Remote Server 1 no longer exists."
+      },
+      {
+        "id": "log-49",
+        "turnNumber": 3,
+        "player": "runner",
+        "message": "Runner discarded Pinhole Threading."
+      },
+      {
+        "id": "log-50",
+        "turnNumber": 4,
+        "player": "system",
+        "message": "--- Turn 4 ---"
+      },
+      {
+        "id": "log-51",
+        "turnNumber": 4,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-52",
+        "turnNumber": 4,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-53",
+        "turnNumber": 4,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 2.",
+        "event": "install"
+      },
+      {
+        "id": "log-54",
+        "turnNumber": 4,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-55",
+        "turnNumber": 4,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-56",
+        "turnNumber": 4,
+        "player": "runner",
+        "message": "Runner spent [click] and 1 [credit] to play Pinhole Threading.",
+        "cardCode": "33013"
+      },
+      {
+        "id": "log-57",
+        "turnNumber": 4,
+        "player": "runner",
+        "message": "Aniccam: Runner drew 1 card."
+      },
+      {
+        "id": "log-58",
+        "turnNumber": 4,
+        "player": "runner",
+        "message": "Touchstone: 1 [credit] placed on it."
+      },
+      {
+        "id": "log-59",
+        "turnNumber": 4,
+        "player": "runner",
+        "message": "Runner initiated a run on Remote Server 3 (Pinhole Threading)!"
+      },
+      {
+        "id": "log-60",
+        "turnNumber": 4,
+        "player": "runner",
+        "message": "Run successful on Remote Server 3! Accessing cards."
+      },
+      {
+        "id": "log-61",
+        "turnNumber": 4,
+        "player": "runner",
+        "message": "Runner accessed The Holo Man.",
+        "cardCode": "34120",
+        "event": "access"
+      },
+      {
+        "id": "log-62",
+        "turnNumber": 4,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-63",
+        "turnNumber": 4,
+        "player": "runner",
+        "message": "Runner spent [click] to draw 1 card(s)."
+      },
+      {
+        "id": "log-64",
+        "turnNumber": 4,
+        "player": "runner",
+        "message": "Runner paid 1 [credit] to install Dr. Nuka Vrolyck.",
+        "event": "install"
+      },
+      {
+        "id": "log-65",
+        "turnNumber": 5,
+        "player": "system",
+        "message": "--- Turn 5 ---"
+      },
+      {
+        "id": "log-66",
+        "turnNumber": 5,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-67",
+        "turnNumber": 5,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 2.",
+        "event": "install"
+      },
+      {
+        "id": "log-68",
+        "turnNumber": 5,
+        "player": "corp",
+        "message": "Corp spent [click] to draw 1 card."
+      },
+      {
+        "id": "log-69",
+        "turnNumber": 5,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 4.",
+        "event": "install"
+      },
+      {
+        "id": "log-70",
+        "turnNumber": 5,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-71",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner spent [click] and 0 [credit] to play Ritual.",
+        "cardCode": "35026"
+      },
+      {
+        "id": "log-72",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Aniccam: Runner drew 1 card."
+      },
+      {
+        "id": "log-73",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Touchstone: 1 [credit] placed on it."
+      },
+      {
+        "id": "log-74",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Ritual: Runner drew 3 cards."
+      },
+      {
+        "id": "log-75",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner spent [click] and 5 [credit] to play Sure Gamble.",
+        "cardCode": "30030"
+      },
+      {
+        "id": "log-76",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner gained 9 [credit] (Sure Gamble)."
+      },
+      {
+        "id": "log-77",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner paid 3 [credit] to install Unity.",
+        "event": "install"
+      },
+      {
+        "id": "log-78",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner initiated a run on HQ!"
+      },
+      {
+        "id": "log-79",
+        "turnNumber": 5,
+        "player": "corp",
+        "message": "Corp spent 6 [credit] to rez M.I.C..",
+        "event": "rez"
+      },
+      {
+        "id": "log-80",
+        "turnNumber": 5,
+        "player": "system",
+        "message": "Runner encounters M.I.C. (strength 4)."
+      },
+      {
+        "id": "log-81",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner paid 1 [credit]: Unity +1 strength (now 2)."
+      },
+      {
+        "id": "log-82",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner paid 1 [credit]: Unity +1 strength (now 3)."
+      },
+      {
+        "id": "log-83",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner paid 1 [credit]: Unity +1 strength (now 4)."
+      },
+      {
+        "id": "log-84",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner paid 1 [credit] to break 1 subroutine(s) on M.I.C. with Unity."
+      },
+      {
+        "id": "log-85",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner paid 1 [credit] to break 1 subroutine(s) on M.I.C. with Unity."
+      },
+      {
+        "id": "log-86",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner paid 1 [credit] to break 1 subroutine(s) on M.I.C. with Unity."
+      },
+      {
+        "id": "log-87",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner passed M.I.C..",
+        "cardCode": "34036"
+      },
+      {
+        "id": "log-88",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Run successful on HQ! Accessing cards."
+      },
+      {
+        "id": "log-89",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner accessed Project Ingatan.",
+        "cardCode": "35038",
+        "event": "access"
+      },
+      {
+        "id": "log-90",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner accessed and stole Project Ingatan for 2 agenda point(s)! Total: 2"
+      },
+      {
+        "id": "log-91",
+        "turnNumber": 5,
+        "player": "corp",
+        "message": "Corp installed Ice protecting R&D (cost: 0 [credit]) (Poétrï Luxury Brands: All the Rage).",
+        "event": "install"
+      },
+      {
+        "id": "log-92",
+        "turnNumber": 5,
+        "player": "runner",
+        "message": "Runner discarded Burner."
+      },
+      {
+        "id": "log-93",
+        "turnNumber": 6,
+        "player": "system",
+        "message": "--- Turn 6 ---"
+      },
+      {
+        "id": "log-94",
+        "turnNumber": 6,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-95",
+        "turnNumber": 6,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-96",
+        "turnNumber": 6,
+        "player": "corp",
+        "message": "Corp trashed a card in Remote Server 2 to make room."
+      },
+      {
+        "id": "log-97",
+        "turnNumber": 6,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 2.",
+        "event": "install"
+      },
+      {
+        "id": "log-98",
+        "turnNumber": 6,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-99",
+        "turnNumber": 6,
+        "player": "corp",
+        "message": "Corp spent 2 [credit] to rez The Holo Man.",
+        "event": "rez"
+      },
+      {
+        "id": "log-100",
+        "turnNumber": 6,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-101",
+        "turnNumber": 6,
+        "player": "runner",
+        "message": "Runner spent [click] to draw 1 card(s)."
+      },
+      {
+        "id": "log-102",
+        "turnNumber": 6,
+        "player": "runner",
+        "message": "Runner paid 1 [credit] to install Azimat.",
+        "event": "install"
+      },
+      {
+        "id": "log-103",
+        "turnNumber": 6,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-104",
+        "turnNumber": 6,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-105",
+        "turnNumber": 7,
+        "player": "system",
+        "message": "--- Turn 7 ---"
+      },
+      {
+        "id": "log-106",
+        "turnNumber": 7,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-107",
+        "turnNumber": 7,
+        "player": "corp",
+        "message": "Corp spent [click] to draw 1 card."
+      },
+      {
+        "id": "log-108",
+        "turnNumber": 7,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 5.",
+        "event": "install"
+      },
+      {
+        "id": "log-109",
+        "turnNumber": 7,
+        "player": "corp",
+        "message": "Corp spent 0 [credit] to rez Spin Doctor.",
+        "event": "rez"
+      },
+      {
+        "id": "log-110",
+        "turnNumber": 7,
+        "player": "corp",
+        "message": "Spin Doctor: Corp drew 2 cards."
+      },
+      {
+        "id": "log-111",
+        "turnNumber": 7,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-112",
+        "turnNumber": 7,
+        "player": "corp",
+        "message": "Corp used Spin Doctor: Remove from the game: shuffle up to 2 cards from Archives into R&D.",
+        "cardCode": "30053"
+      },
+      {
+        "id": "log-113",
+        "turnNumber": 7,
+        "player": "corp",
+        "message": "Corp shuffled 2 card(s) from Archives into R&D (Spin Doctor)."
+      },
+      {
+        "id": "log-114",
+        "turnNumber": 7,
+        "player": "corp",
+        "message": "Remote Server 5 no longer exists."
+      },
+      {
+        "id": "log-115",
+        "turnNumber": 7,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-116",
+        "turnNumber": 7,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-117",
+        "turnNumber": 7,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-118",
+        "turnNumber": 7,
+        "player": "runner",
+        "message": "Runner initiated a run on HQ!"
+      },
+      {
+        "id": "log-119",
+        "turnNumber": 7,
+        "player": "system",
+        "message": "Runner encounters M.I.C. (strength 4)."
+      },
+      {
+        "id": "log-120",
+        "turnNumber": 7,
+        "player": "runner",
+        "message": "Runner paid 1 [credit]: Unity +1 strength (now 2)."
+      },
+      {
+        "id": "log-121",
+        "turnNumber": 7,
+        "player": "runner",
+        "message": "Runner paid 1 [credit]: Unity +1 strength (now 3)."
+      },
+      {
+        "id": "log-122",
+        "turnNumber": 7,
+        "player": "runner",
+        "message": "Runner paid 1 [credit]: Unity +1 strength (now 4)."
+      },
+      {
+        "id": "log-123",
+        "turnNumber": 7,
+        "player": "runner",
+        "message": "Runner paid 1 [credit] to break 1 subroutine(s) on M.I.C. with Unity."
+      },
+      {
+        "id": "log-124",
+        "turnNumber": 7,
+        "player": "corp",
+        "message": "M.I.C. subroutine fires: The Runner loses [click]."
+      },
+      {
+        "id": "log-125",
+        "turnNumber": 7,
+        "player": "corp",
+        "message": "M.I.C. subroutine fires: The Runner loses [click]."
+      },
+      {
+        "id": "log-126",
+        "turnNumber": 7,
+        "player": "runner",
+        "message": "Runner passed M.I.C..",
+        "cardCode": "34036"
+      },
+      {
+        "id": "log-127",
+        "turnNumber": 7,
+        "player": "runner",
+        "message": "Run successful on HQ! Accessing cards."
+      },
+      {
+        "id": "log-128",
+        "turnNumber": 7,
+        "player": "runner",
+        "message": "Runner accessed Top-Down Solutions.",
+        "cardCode": "35044",
+        "event": "access"
+      },
+      {
+        "id": "log-129",
+        "turnNumber": 8,
+        "player": "system",
+        "message": "--- Turn 8 ---"
+      },
+      {
+        "id": "log-130",
+        "turnNumber": 8,
+        "player": "corp",
+        "message": "Corp spent 1 [credit] to rez Cohort Guidance Program.",
+        "event": "rez"
+      },
+      {
+        "id": "log-131",
+        "turnNumber": 8,
+        "player": "corp",
+        "message": "Corp gained 2 [credit] (Cohort Guidance Program)."
+      },
+      {
+        "id": "log-132",
+        "turnNumber": 8,
+        "player": "corp",
+        "message": "Cohort Guidance Program: Corp drew 1 card."
+      },
+      {
+        "id": "log-133",
+        "turnNumber": 8,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-134",
+        "turnNumber": 8,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-135",
+        "turnNumber": 8,
+        "player": "corp",
+        "message": "Corp installed Ice protecting R&D (cost: 1 [credit]).",
+        "event": "install"
+      },
+      {
+        "id": "log-136",
+        "turnNumber": 8,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 6.",
+        "event": "install"
+      },
+      {
+        "id": "log-137",
+        "turnNumber": 8,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-138",
+        "turnNumber": 8,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-139",
+        "turnNumber": 8,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-140",
+        "turnNumber": 8,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-141",
+        "turnNumber": 8,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-142",
+        "turnNumber": 9,
+        "player": "system",
+        "message": "--- Turn 9 ---"
+      },
+      {
+        "id": "log-143",
+        "turnNumber": 9,
+        "player": "corp",
+        "message": "Corp gained 2 [credit] (Cohort Guidance Program)."
+      },
+      {
+        "id": "log-144",
+        "turnNumber": 9,
+        "player": "corp",
+        "message": "Cohort Guidance Program: Corp drew 1 card."
+      },
+      {
+        "id": "log-145",
+        "turnNumber": 9,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-146",
+        "turnNumber": 9,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 7.",
+        "event": "install"
+      },
+      {
+        "id": "log-147",
+        "turnNumber": 9,
+        "player": "corp",
+        "message": "Corp spent 2 [credit] to rez Wage Workers.",
+        "event": "rez"
+      },
+      {
+        "id": "log-148",
+        "turnNumber": 9,
+        "player": "corp",
+        "message": "Corp spent [click] to draw 1 card."
+      },
+      {
+        "id": "log-149",
+        "turnNumber": 9,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 8.",
+        "event": "install"
+      },
+      {
+        "id": "log-150",
+        "turnNumber": 9,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-151",
+        "turnNumber": 9,
+        "player": "runner",
+        "message": "Runner used Dr. Nuka Vrolyck: [click], hosted power counter: Draw 3 cards.",
+        "cardCode": "33092"
+      },
+      {
+        "id": "log-152",
+        "turnNumber": 9,
+        "player": "runner",
+        "message": "Dr. Nuka Vrolyck: Runner drew 3 cards."
+      },
+      {
+        "id": "log-153",
+        "turnNumber": 9,
+        "player": "runner",
+        "message": "Runner spent [click] and 1 [credit] to play Strike Fund.",
+        "cardCode": "34001"
+      },
+      {
+        "id": "log-154",
+        "turnNumber": 9,
+        "player": "runner",
+        "message": "Aniccam: Runner drew 1 card."
+      },
+      {
+        "id": "log-155",
+        "turnNumber": 9,
+        "player": "runner",
+        "message": "Touchstone: 1 [credit] placed on it."
+      },
+      {
+        "id": "log-156",
+        "turnNumber": 9,
+        "player": "runner",
+        "message": "Runner gained 4 [credit] (Strike Fund)."
+      },
+      {
+        "id": "log-157",
+        "turnNumber": 9,
+        "player": "runner",
+        "message": "Runner used Self-modifying Code: Search your stack for 1 program and install it",
+        "cardCode": "26090"
+      },
+      {
+        "id": "log-158",
+        "turnNumber": 9,
+        "player": "runner",
+        "message": "Runner paid 4 [credit] to install Pressure Spike (Self-modifying Code).",
+        "event": "install"
+      },
+      {
+        "id": "log-159",
+        "turnNumber": 9,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-160",
+        "turnNumber": 9,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-161",
+        "turnNumber": 9,
+        "player": "runner",
+        "message": "Runner discarded Rigging Up, Simulchip, Rigging Up."
+      },
+      {
+        "id": "log-162",
+        "turnNumber": 9,
+        "player": "runner",
+        "message": "Runner looked at the top card of R&D: Working Prototype (Hiram \"0mission\" Svensson) (Hiram “0mission” Svensson: Shadow of the Past).",
+        "cardCode": "34099",
+        "secret": {
+          "from": "corp",
+          "publicMessage": "Runner looked at the top card of R&D (Hiram \"0mission\" Svensson) (Hiram “0mission” Svensson: Shadow of the Past)."
+        }
+      },
+      {
+        "id": "log-163",
+        "turnNumber": 10,
+        "player": "system",
+        "message": "--- Turn 10 ---"
+      },
+      {
+        "id": "log-164",
+        "turnNumber": 10,
+        "player": "corp",
+        "message": "Corp spent 2 [credit] to rez Otto Campaign.",
+        "event": "rez"
+      },
+      {
+        "id": "log-165",
+        "turnNumber": 10,
+        "player": "corp",
+        "message": "Otto Campaign was loaded with 6 [credit]."
+      },
+      {
+        "id": "log-166",
+        "turnNumber": 10,
+        "player": "corp",
+        "message": "Corp took 2 [credit] from Otto Campaign."
+      },
+      {
+        "id": "log-167",
+        "turnNumber": 10,
+        "player": "corp",
+        "message": "Corp gained 2 [credit] (Cohort Guidance Program)."
+      },
+      {
+        "id": "log-168",
+        "turnNumber": 10,
+        "player": "corp",
+        "message": "Cohort Guidance Program: Corp drew 1 card."
+      },
+      {
+        "id": "log-169",
+        "turnNumber": 10,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-170",
+        "turnNumber": 10,
+        "player": "corp",
+        "message": "Corp spent [click] to draw 1 card."
+      },
+      {
+        "id": "log-171",
+        "turnNumber": 10,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-172",
+        "turnNumber": 10,
+        "player": "corp",
+        "message": "Corp spent [click] and 5 [credit] to play Hedge Fund.",
+        "cardCode": "30075"
+      },
+      {
+        "id": "log-173",
+        "turnNumber": 10,
+        "player": "corp",
+        "message": "Corp gained 9 [credit] (Hedge Fund)."
+      },
+      {
+        "id": "log-174",
+        "turnNumber": 10,
+        "player": "corp",
+        "message": "Corp spent 2 [credit] to rez Mahkota Langit Grid.",
+        "event": "rez"
+      },
+      {
+        "id": "log-175",
+        "turnNumber": 10,
+        "player": "corp",
+        "message": "Corp spent 2 [credit] to rez Mahkota Langit Grid.",
+        "event": "rez"
+      },
+      {
+        "id": "log-176",
+        "turnNumber": 10,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-177",
+        "turnNumber": 10,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-178",
+        "turnNumber": 10,
+        "player": "runner",
+        "message": "Runner initiated a run on Remote Server 2!"
+      },
+      {
+        "id": "log-179",
+        "turnNumber": 10,
+        "player": "runner",
+        "message": "Passed unrezzed Ice position 1."
+      },
+      {
+        "id": "log-180",
+        "turnNumber": 10,
+        "player": "runner",
+        "message": "Runner jacked out. Run ended unsuccessfully."
+      },
+      {
+        "id": "log-181",
+        "turnNumber": 10,
+        "player": "runner",
+        "message": "Runner initiated a run on Remote Server 2!"
+      },
+      {
+        "id": "log-182",
+        "turnNumber": 10,
+        "player": "runner",
+        "message": "Passed unrezzed Ice position 1."
+      },
+      {
+        "id": "log-183",
+        "turnNumber": 10,
+        "player": "runner",
+        "message": "Run successful on Remote Server 2! Accessing cards."
+      },
+      {
+        "id": "log-184",
+        "turnNumber": 10,
+        "player": "runner",
+        "message": "Runner accessed Otto Campaign.",
+        "cardCode": "35040",
+        "event": "access"
+      },
+      {
+        "id": "log-185",
+        "turnNumber": 10,
+        "player": "runner",
+        "message": "2 [credit] paid from Azimat."
+      },
+      {
+        "id": "log-186",
+        "turnNumber": 10,
+        "player": "runner",
+        "message": "Runner paid 2 [credit] to trash Otto Campaign."
+      },
+      {
+        "id": "log-187",
+        "turnNumber": 10,
+        "player": "runner",
+        "message": "Runner accessed The Holo Man.",
+        "cardCode": "34120",
+        "event": "access"
+      },
+      {
+        "id": "log-188",
+        "turnNumber": 10,
+        "player": "runner",
+        "message": "Runner paid 2 [credit] to trash The Holo Man."
+      },
+      {
+        "id": "log-189",
+        "turnNumber": 10,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-190",
+        "turnNumber": 11,
+        "player": "system",
+        "message": "--- Turn 11 ---"
+      },
+      {
+        "id": "log-191",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Corp gained 2 [credit] (Cohort Guidance Program)."
+      },
+      {
+        "id": "log-192",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Cohort Guidance Program: Corp drew 1 card."
+      },
+      {
+        "id": "log-193",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-194",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Corp spent [click] and 2 [credit] to play Top-Down Solutions.",
+        "cardCode": "35044"
+      },
+      {
+        "id": "log-195",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Top-Down Solutions: Corp drew 2 cards."
+      },
+      {
+        "id": "log-196",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 4 (Top-Down Solutions).",
+        "event": "install"
+      },
+      {
+        "id": "log-197",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 8 (Top-Down Solutions).",
+        "event": "install"
+      },
+      {
+        "id": "log-198",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "1 [credit] paid from Mahkota Langit Grid."
+      },
+      {
+        "id": "log-199",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Corp spent 1 [credit] to rez Working Prototype.",
+        "event": "rez"
+      },
+      {
+        "id": "log-200",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Corp used Working Prototype: Gain 3 [credit].",
+        "cardCode": "34099"
+      },
+      {
+        "id": "log-201",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Corp gained 3 [credit] (Working Prototype)."
+      },
+      {
+        "id": "log-202",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 2.",
+        "event": "install"
+      },
+      {
+        "id": "log-203",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Corp spent 0 [credit] to rez Spin Doctor.",
+        "event": "rez"
+      },
+      {
+        "id": "log-204",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Spin Doctor: Corp drew 2 cards."
+      },
+      {
+        "id": "log-205",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Corp used Spin Doctor: Remove from the game: shuffle up to 2 cards from Archives into R&D.",
+        "cardCode": "30053"
+      },
+      {
+        "id": "log-206",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Corp shuffled 2 card(s) from Archives into R&D (Spin Doctor)."
+      },
+      {
+        "id": "log-207",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Corp discarded 1 card(s) to Archives."
+      },
+      {
+        "id": "log-208",
+        "turnNumber": 11,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-209",
+        "turnNumber": 11,
+        "player": "runner",
+        "message": "Runner used Dr. Nuka Vrolyck: [click], hosted power counter: Draw 3 cards.",
+        "cardCode": "33092"
+      },
+      {
+        "id": "log-210",
+        "turnNumber": 11,
+        "player": "runner",
+        "message": "Dr. Nuka Vrolyck is empty and was trashed."
+      },
+      {
+        "id": "log-211",
+        "turnNumber": 11,
+        "player": "runner",
+        "message": "Dr. Nuka Vrolyck: Runner drew 3 cards."
+      },
+      {
+        "id": "log-212",
+        "turnNumber": 11,
+        "player": "runner",
+        "message": "Runner initiated a run on Remote Server 4!"
+      },
+      {
+        "id": "log-213",
+        "turnNumber": 11,
+        "player": "runner",
+        "message": "Run successful on Remote Server 4! Accessing cards."
+      },
+      {
+        "id": "log-214",
+        "turnNumber": 11,
+        "player": "runner",
+        "message": "Runner accessed Working Prototype.",
+        "cardCode": "34099",
+        "event": "access"
+      },
+      {
+        "id": "log-215",
+        "turnNumber": 11,
+        "player": "runner",
+        "message": "2 [credit] paid from Azimat."
+      },
+      {
+        "id": "log-216",
+        "turnNumber": 11,
+        "player": "runner",
+        "message": "Runner paid 4 [credit] to trash Working Prototype."
+      },
+      {
+        "id": "log-217",
+        "turnNumber": 11,
+        "player": "runner",
+        "message": "Runner accessed Mahkota Langit Grid.",
+        "cardCode": "35082",
+        "event": "access"
+      },
+      {
+        "id": "log-218",
+        "turnNumber": 11,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-219",
+        "turnNumber": 11,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-220",
+        "turnNumber": 11,
+        "player": "runner",
+        "message": "Runner discarded Self-modifying Code, Self-modifying Code, Steelskin Scarring."
+      },
+      {
+        "id": "log-221",
+        "turnNumber": 11,
+        "player": "runner",
+        "message": "Aniccam: Runner drew 1 card."
+      },
+      {
+        "id": "log-222",
+        "turnNumber": 11,
+        "player": "runner",
+        "message": "Steelskin Scarring: Runner drew 2 cards."
+      },
+      {
+        "id": "log-223",
+        "turnNumber": 12,
+        "player": "system",
+        "message": "--- Turn 12 ---"
+      },
+      {
+        "id": "log-224",
+        "turnNumber": 12,
+        "player": "corp",
+        "message": "1 [credit] paid from Mahkota Langit Grid."
+      },
+      {
+        "id": "log-225",
+        "turnNumber": 12,
+        "player": "corp",
+        "message": "Corp spent 1 [credit] to rez Warm Reception.",
+        "event": "rez"
+      },
+      {
+        "id": "log-226",
+        "turnNumber": 12,
+        "player": "corp",
+        "message": "Corp gained 2 [credit] (Cohort Guidance Program)."
+      },
+      {
+        "id": "log-227",
+        "turnNumber": 12,
+        "player": "corp",
+        "message": "Cohort Guidance Program: Corp drew 1 card."
+      },
+      {
+        "id": "log-228",
+        "turnNumber": 12,
+        "player": "corp",
+        "message": "Corp installed Ice protecting Remote Server 8 (cost: 0 [credit]) (Warm Reception).",
+        "event": "install"
+      },
+      {
+        "id": "log-229",
+        "turnNumber": 12,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-230",
+        "turnNumber": 12,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-231",
+        "turnNumber": 12,
+        "player": "corp",
+        "message": "Corp spent [click] to draw 1 card."
+      },
+      {
+        "id": "log-232",
+        "turnNumber": 12,
+        "player": "corp",
+        "message": "Corp spent [click] and 2 [credit] to play Top-Down Solutions.",
+        "cardCode": "35044"
+      },
+      {
+        "id": "log-233",
+        "turnNumber": 12,
+        "player": "corp",
+        "message": "Top-Down Solutions: Corp drew 2 cards."
+      },
+      {
+        "id": "log-234",
+        "turnNumber": 12,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 4 (Top-Down Solutions).",
+        "event": "install"
+      },
+      {
+        "id": "log-235",
+        "turnNumber": 12,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 9 (Top-Down Solutions).",
+        "event": "install"
+      },
+      {
+        "id": "log-236",
+        "turnNumber": 12,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-237",
+        "turnNumber": 12,
+        "player": "runner",
+        "message": "Runner spent [click] and 0 [credit] to play Rigging Up.",
+        "cardCode": "33024"
+      },
+      {
+        "id": "log-238",
+        "turnNumber": 12,
+        "player": "runner",
+        "message": "Aniccam: Runner drew 1 card."
+      },
+      {
+        "id": "log-239",
+        "turnNumber": 12,
+        "player": "runner",
+        "message": "Touchstone: 1 [credit] placed on it."
+      },
+      {
+        "id": "log-240",
+        "turnNumber": 12,
+        "player": "runner",
+        "message": "Runner paid 0 [credit] to install Echelon (Rigging Up).",
+        "event": "install"
+      },
+      {
+        "id": "log-241",
+        "turnNumber": 12,
+        "player": "runner",
+        "message": "Runner paid 2 [credit] to install DZMZ Optimizer.",
+        "event": "install"
+      },
+      {
+        "id": "log-242",
+        "turnNumber": 12,
+        "player": "runner",
+        "message": "Runner looked at the top card of R&D: Aggressive Trendsetting (Hiram \"0mission\" Svensson) (Hiram “0mission” Svensson: Shadow of the Past).",
+        "cardCode": "35037",
+        "secret": {
+          "from": "corp",
+          "publicMessage": "Runner looked at the top card of R&D (Hiram \"0mission\" Svensson) (Hiram “0mission” Svensson: Shadow of the Past)."
+        }
+      },
+      {
+        "id": "log-243",
+        "turnNumber": 12,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-244",
+        "turnNumber": 12,
+        "player": "runner",
+        "message": "Runner spent [click] and 1 [credit] to play Creative Commission.",
+        "cardCode": "30020"
+      },
+      {
+        "id": "log-245",
+        "turnNumber": 12,
+        "player": "runner",
+        "message": "Runner gained 5 [credit] (Creative Commission)."
+      },
+      {
+        "id": "log-246",
+        "turnNumber": 13,
+        "player": "system",
+        "message": "--- Turn 13 ---"
+      },
+      {
+        "id": "log-247",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "2 [credit] paid from Mahkota Langit Grid."
+      },
+      {
+        "id": "log-248",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Corp spent 2 [credit] to rez Otto Campaign.",
+        "event": "rez"
+      },
+      {
+        "id": "log-249",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Otto Campaign was loaded with 6 [credit]."
+      },
+      {
+        "id": "log-250",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Corp spent 1 [credit] to rez Cohort Guidance Program.",
+        "event": "rez"
+      },
+      {
+        "id": "log-251",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Corp gained 2 [credit] (Cohort Guidance Program)."
+      },
+      {
+        "id": "log-252",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Cohort Guidance Program: Corp drew 1 card."
+      },
+      {
+        "id": "log-253",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Corp took 2 [credit] from Otto Campaign."
+      },
+      {
+        "id": "log-254",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 10 (Warm Reception).",
+        "event": "install"
+      },
+      {
+        "id": "log-255",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Corp gained 2 [credit] (Cohort Guidance Program)."
+      },
+      {
+        "id": "log-256",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Cohort Guidance Program: Corp drew 1 card."
+      },
+      {
+        "id": "log-257",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-258",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Corp spent [click] to draw 1 card."
+      },
+      {
+        "id": "log-259",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Corp spent 1 [credit] to rez Working Prototype.",
+        "event": "rez"
+      },
+      {
+        "id": "log-260",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 2.",
+        "event": "install"
+      },
+      {
+        "id": "log-261",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-262",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-263",
+        "turnNumber": 13,
+        "player": "runner",
+        "message": "Runner initiated a run on Remote Server 4!"
+      },
+      {
+        "id": "log-264",
+        "turnNumber": 13,
+        "player": "runner",
+        "message": "Run successful on Remote Server 4! Accessing cards."
+      },
+      {
+        "id": "log-265",
+        "turnNumber": 13,
+        "player": "runner",
+        "message": "Runner accessed Otto Campaign.",
+        "cardCode": "35040",
+        "event": "access"
+      },
+      {
+        "id": "log-266",
+        "turnNumber": 13,
+        "player": "runner",
+        "message": "2 [credit] paid from Azimat."
+      },
+      {
+        "id": "log-267",
+        "turnNumber": 13,
+        "player": "runner",
+        "message": "2 [credit] paid from Touchstone."
+      },
+      {
+        "id": "log-268",
+        "turnNumber": 13,
+        "player": "runner",
+        "message": "Runner paid 4 [credit] to trash Otto Campaign."
+      },
+      {
+        "id": "log-269",
+        "turnNumber": 13,
+        "player": "runner",
+        "message": "Runner accessed Mahkota Langit Grid.",
+        "cardCode": "35082",
+        "event": "access"
+      },
+      {
+        "id": "log-270",
+        "turnNumber": 13,
+        "player": "runner",
+        "message": "Runner initiated a run on HQ!"
+      },
+      {
+        "id": "log-271",
+        "turnNumber": 13,
+        "player": "system",
+        "message": "Runner encounters M.I.C. (strength 4)."
+      },
+      {
+        "id": "log-272",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "M.I.C. subroutine fires: The Runner loses [click]."
+      },
+      {
+        "id": "log-273",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "M.I.C. subroutine fires: The Runner loses [click]."
+      },
+      {
+        "id": "log-274",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "M.I.C. subroutine fires: End the run."
+      },
+      {
+        "id": "log-275",
+        "turnNumber": 13,
+        "player": "corp",
+        "message": "The run was ended (M.I.C.)."
+      },
+      {
+        "id": "log-276",
+        "turnNumber": 14,
+        "player": "system",
+        "message": "--- Turn 14 ---"
+      },
+      {
+        "id": "log-277",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Corp spent 1 [credit] to rez Warm Reception.",
+        "event": "rez"
+      },
+      {
+        "id": "log-278",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 11 (Warm Reception).",
+        "event": "install"
+      },
+      {
+        "id": "log-279",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Corp gained 2 [credit] (Cohort Guidance Program)."
+      },
+      {
+        "id": "log-280",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Cohort Guidance Program: Corp drew 1 card."
+      },
+      {
+        "id": "log-281",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Corp gained 2 [credit] (Cohort Guidance Program)."
+      },
+      {
+        "id": "log-282",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Cohort Guidance Program: Corp drew 1 card."
+      },
+      {
+        "id": "log-283",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-284",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-285",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-286",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-287",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Corp gained [click] (Wage Workers)."
+      },
+      {
+        "id": "log-288",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Corp spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-289",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-290",
+        "turnNumber": 14,
+        "player": "runner",
+        "message": "Runner initiated a run on Remote Server 10!"
+      },
+      {
+        "id": "log-291",
+        "turnNumber": 14,
+        "player": "runner",
+        "message": "Run successful on Remote Server 10! Accessing cards."
+      },
+      {
+        "id": "log-292",
+        "turnNumber": 14,
+        "player": "runner",
+        "message": "Runner accessed Working Prototype.",
+        "cardCode": "34099",
+        "event": "access"
+      },
+      {
+        "id": "log-293",
+        "turnNumber": 14,
+        "player": "runner",
+        "message": "2 [credit] paid from Azimat."
+      },
+      {
+        "id": "log-294",
+        "turnNumber": 14,
+        "player": "runner",
+        "message": "Runner paid 2 [credit] to trash Working Prototype."
+      },
+      {
+        "id": "log-295",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Remote Server 10 no longer exists."
+      },
+      {
+        "id": "log-296",
+        "turnNumber": 14,
+        "player": "runner",
+        "message": "Runner spent [click] to gain 1 credit."
+      },
+      {
+        "id": "log-297",
+        "turnNumber": 14,
+        "player": "runner",
+        "message": "Runner initiated a run on HQ!"
+      },
+      {
+        "id": "log-298",
+        "turnNumber": 14,
+        "player": "system",
+        "message": "Runner encounters M.I.C. (strength 4)."
+      },
+      {
+        "id": "log-299",
+        "turnNumber": 14,
+        "player": "runner",
+        "message": "Runner paid 1 [credit]: Unity +3 strength (now 4)."
+      },
+      {
+        "id": "log-300",
+        "turnNumber": 14,
+        "player": "runner",
+        "message": "Runner paid 1 [credit] to break 1 subroutine(s) on M.I.C. with Unity."
+      },
+      {
+        "id": "log-301",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "M.I.C. subroutine fires: The Runner loses [click]."
+      },
+      {
+        "id": "log-302",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "M.I.C. subroutine fires: The Runner loses [click]."
+      },
+      {
+        "id": "log-303",
+        "turnNumber": 14,
+        "player": "runner",
+        "message": "Runner passed M.I.C..",
+        "cardCode": "34036"
+      },
+      {
+        "id": "log-304",
+        "turnNumber": 14,
+        "player": "runner",
+        "message": "Run successful on HQ! Accessing cards."
+      },
+      {
+        "id": "log-305",
+        "turnNumber": 14,
+        "player": "runner",
+        "message": "Runner accessed Send a Message.",
+        "cardCode": "30069",
+        "event": "access"
+      },
+      {
+        "id": "log-306",
+        "turnNumber": 14,
+        "player": "runner",
+        "message": "Runner accessed and stole Send a Message for 3 agenda point(s)! Total: 5"
+      },
+      {
+        "id": "log-307",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 4 (Poétrï Luxury Brands: All the Rage).",
+        "event": "install"
+      },
+      {
+        "id": "log-308",
+        "turnNumber": 14,
+        "player": "corp",
+        "message": "Corp rezzed M.I.C., ignoring all costs (Send a Message).",
+        "event": "rez"
+      },
+      {
+        "id": "log-309",
+        "turnNumber": 15,
+        "player": "system",
+        "message": "--- Turn 15 ---"
+      },
+      {
+        "id": "log-310",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp spent 2 [credit] to rez The Holo Man.",
+        "event": "rez"
+      },
+      {
+        "id": "log-311",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp gained 2 [credit] (Cohort Guidance Program)."
+      },
+      {
+        "id": "log-312",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Cohort Guidance Program: Corp drew 1 card."
+      },
+      {
+        "id": "log-313",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "The Holo Man moved from Remote Server 4 to Remote Server 11."
+      },
+      {
+        "id": "log-314",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 4 (Warm Reception).",
+        "event": "install"
+      },
+      {
+        "id": "log-315",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp gained 2 [credit] (Cohort Guidance Program)."
+      },
+      {
+        "id": "log-316",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Cohort Guidance Program: Corp drew 1 card."
+      },
+      {
+        "id": "log-317",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp gained 3 clicks and drew 1 card (Mandatory Draw)."
+      },
+      {
+        "id": "log-318",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp used The Holo Man: Place 2 advancement counters on 1 card in or protecting this server (3 if you installed no card from HQ this turn).",
+        "cardCode": "34120"
+      },
+      {
+        "id": "log-319",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp placed 2 advancement counter(s) on a card in Remote Server 11 (The Holo Man)."
+      },
+      {
+        "id": "log-320",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "1 [credit] paid from Mahkota Langit Grid."
+      },
+      {
+        "id": "log-321",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp spent 1 [credit] to rez Working Prototype.",
+        "event": "rez"
+      },
+      {
+        "id": "log-322",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp spent [click] and 1 [credit] to advance a card in Remote Server 11 (now 3 counters)."
+      },
+      {
+        "id": "log-323",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp scored Luminal Transubstantiation for 2 agenda point(s)! Total: 4"
+      },
+      {
+        "id": "log-324",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp looked at the top 3 cards of R&D (Poétrï Luxury Brands) (Poétrï Luxury Brands: All the Rage)."
+      },
+      {
+        "id": "log-325",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp installed Ice protecting Remote Server 12 (cost: 0 [credit]) (Poétrï Luxury Brands: All the Rage).",
+        "event": "install"
+      },
+      {
+        "id": "log-326",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp gained 3 [click] and cannot score agendas for the rest of the turn (Luminal Transubstantiation)."
+      },
+      {
+        "id": "log-327",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp spent 1 [credit] to rez Humanoid Resources.",
+        "event": "rez"
+      },
+      {
+        "id": "log-328",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp used Humanoid Resources: Gain 4 credits and draw 3 cards; install up to 2 cards from HQ; you may play 1 operation.",
+        "cardCode": "35039"
+      },
+      {
+        "id": "log-329",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Humanoid Resources: Corp drew 3 cards."
+      },
+      {
+        "id": "log-330",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 13 (Humanoid Resources).",
+        "event": "install"
+      },
+      {
+        "id": "log-331",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 14 (Humanoid Resources).",
+        "event": "install"
+      },
+      {
+        "id": "log-332",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp spent 5 [credit] to play Hedge Fund (Humanoid Resources).",
+        "cardCode": "30075"
+      },
+      {
+        "id": "log-333",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp gained 9 [credit] (Hedge Fund)."
+      },
+      {
+        "id": "log-334",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Remote Server 6 no longer exists."
+      },
+      {
+        "id": "log-335",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp spent [click] to draw 1 card."
+      },
+      {
+        "id": "log-336",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp spent 1 [credit] to rez The Powers That Be.",
+        "event": "rez"
+      },
+      {
+        "id": "log-337",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp ended turn. Runner turn begins (4 clicks)."
+      },
+      {
+        "id": "log-338",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner spent [click] and 0 [credit] to play Ritual.",
+        "cardCode": "35026"
+      },
+      {
+        "id": "log-339",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Aniccam: Runner drew 1 card."
+      },
+      {
+        "id": "log-340",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Touchstone: 1 [credit] placed on it."
+      },
+      {
+        "id": "log-341",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Ritual: Runner drew 3 cards."
+      },
+      {
+        "id": "log-342",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner initiated a run on Remote Server 4!"
+      },
+      {
+        "id": "log-343",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Run successful on Remote Server 4! Accessing cards."
+      },
+      {
+        "id": "log-344",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner accessed Working Prototype.",
+        "cardCode": "34099",
+        "event": "access"
+      },
+      {
+        "id": "log-345",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "2 [credit] paid from Azimat."
+      },
+      {
+        "id": "log-346",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "2 [credit] paid from Touchstone."
+      },
+      {
+        "id": "log-347",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner paid 4 [credit] to trash Working Prototype."
+      },
+      {
+        "id": "log-348",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner accessed Mahkota Langit Grid.",
+        "cardCode": "35082",
+        "event": "access"
+      },
+      {
+        "id": "log-349",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner spent [click] and 1 [credit] to play Overclock.",
+        "cardCode": "30029"
+      },
+      {
+        "id": "log-350",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner initiated a run on R&D (Overclock)!"
+      },
+      {
+        "id": "log-351",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp spent 2 [credit] to rez Ablative Barrier.",
+        "event": "rez"
+      },
+      {
+        "id": "log-352",
+        "turnNumber": 15,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 4 (Ablative Barrier).",
+        "event": "install"
+      },
+      {
+        "id": "log-353",
+        "turnNumber": 15,
+        "player": "system",
+        "message": "Runner encounters Ablative Barrier (strength 1)."
+      },
+      {
+        "id": "log-354",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner paid 1 [credit] to break 1 subroutine(s) on Ablative Barrier with Pressure Spike."
+      },
+      {
+        "id": "log-355",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner passed Ablative Barrier.",
+        "cardCode": "34034"
+      },
+      {
+        "id": "log-356",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Passed unrezzed Ice position 1."
+      },
+      {
+        "id": "log-357",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Run successful on R&D! Accessing cards."
+      },
+      {
+        "id": "log-358",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner accessed Otto Campaign.",
+        "cardCode": "35040",
+        "event": "access",
+        "secret": {
+          "from": "corp",
+          "publicMessage": "Runner accessed a card in R&D."
+        }
+      },
+      {
+        "id": "log-359",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner paid 2 [credit] to trash Otto Campaign."
+      },
+      {
+        "id": "log-360",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner spent [click] and 1 [credit] to play Creative Commission.",
+        "cardCode": "30020"
+      },
+      {
+        "id": "log-361",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner gained 5 [credit] (Creative Commission)."
+      },
+      {
+        "id": "log-362",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner discarded Aniccam."
+      },
+      {
+        "id": "log-363",
+        "turnNumber": 15,
+        "player": "runner",
+        "message": "Runner looked at the top card of R&D: Humanoid Resources (Hiram \"0mission\" Svensson) (Hiram “0mission” Svensson: Shadow of the Past).",
+        "cardCode": "35039",
+        "secret": {
+          "from": "corp",
+          "publicMessage": "Runner looked at the top card of R&D (Hiram \"0mission\" Svensson) (Hiram “0mission” Svensson: Shadow of the Past)."
+        }
+      },
+      {
+        "id": "log-364",
+        "turnNumber": 16,
+        "player": "system",
+        "message": "--- Turn 16 ---"
+      },
+      {
+        "id": "log-365",
+        "turnNumber": 16,
+        "player": "corp",
+        "message": "Corp spent 2 [credit] to rez Otto Campaign.",
+        "event": "rez"
+      },
+      {
+        "id": "log-366",
+        "turnNumber": 16,
+        "player": "corp",
+        "message": "Otto Campaign was loaded with 6 [credit]."
+      },
+      {
+        "id": "log-367",
+        "turnNumber": 16,
+        "player": "corp",
+        "message": "Corp installed a card into Remote Server 15 (Warm Reception).",
+        "event": "install"
+      },
+      {
+        "id": "log-368",
+        "turnNumber": 16,
+        "player": "corp",
+        "message": "Corp gained 2 [credit] (Cohort Guidance Program)."
+      },
+      {
+        "id": "log-369",
+        "turnNumber": 16,
+        "player": "corp",
+        "message": "Cohort Guidance Program: Corp drew 1 card."
+      },
+      {
+        "id": "log-370",
+        "turnNumber": 16,
+        "player": "corp",
+        "message": "Corp gained 2 [credit] (Cohort Guidance Program)."
+      },
+      {
+        "id": "log-371",
+        "turnNumber": 16,
+        "player": "system",
+        "message": "Runner wins: Corp had to draw from an empty R&D (Cohort Guidance Program)."
+      },
+      {
+        "id": "log-372",
+        "turnNumber": 16,
+        "player": "corp",
+        "message": "Cohort Guidance Program: Corp drew 0 cards."
+      }
+    ],
+    "signals": [
+      {
+        "type": "id_fired",
+        "side": "runner",
+        "cardId": "inst-2",
+        "cardCode": "36017",
+        "seq": 21
+      },
+      {
+        "type": "play",
+        "side": "corp",
+        "cardId": "inst-12",
+        "cardCode": "30075",
+        "fromHand": true,
+        "seq": 22
+      },
+      {
+        "type": "run_end",
+        "server": "remote-2",
+        "kind": "jack_out",
+        "seq": 23
+      },
+      {
+        "type": "play",
+        "side": "corp",
+        "cardId": "inst-47",
+        "cardCode": "35044",
+        "fromHand": true,
+        "seq": 24
+      },
+      {
+        "type": "rfg",
+        "side": "corp",
+        "cardId": "inst-6",
+        "from": "installed",
+        "seq": 25
+      },
+      {
+        "type": "shuffle",
+        "side": "corp",
+        "seq": 26
+      },
+      {
+        "type": "play",
+        "side": "corp",
+        "cardId": "inst-48",
+        "cardCode": "35044",
+        "fromHand": true,
+        "seq": 27
+      },
+      {
+        "type": "play",
+        "side": "runner",
+        "cardId": "inst-83",
+        "cardCode": "33024",
+        "fromHand": true,
+        "seq": 28
+      },
+      {
+        "type": "id_fired",
+        "side": "runner",
+        "cardId": "inst-2",
+        "cardCode": "36017",
+        "seq": 29
+      },
+      {
+        "type": "play",
+        "side": "runner",
+        "cardId": "inst-62",
+        "cardCode": "30020",
+        "fromHand": true,
+        "seq": 30
+      },
+      {
+        "type": "sub_fired",
+        "iceId": "inst-19",
+        "label": "The Runner loses [click].",
+        "seq": 31
+      },
+      {
+        "type": "sub_fired",
+        "iceId": "inst-19",
+        "label": "The Runner loses [click].",
+        "seq": 32
+      },
+      {
+        "type": "sub_fired",
+        "iceId": "inst-19",
+        "label": "End the run.",
+        "seq": 33
+      },
+      {
+        "type": "run_end",
+        "server": "hq",
+        "kind": "etr",
+        "seq": 34
+      },
+      {
+        "type": "sub_fired",
+        "iceId": "inst-19",
+        "label": "The Runner loses [click].",
+        "seq": 35
+      },
+      {
+        "type": "sub_fired",
+        "iceId": "inst-19",
+        "label": "The Runner loses [click].",
+        "seq": 36
+      },
+      {
+        "type": "id_fired",
+        "side": "corp",
+        "cardId": "inst-1",
+        "cardCode": "35036",
+        "seq": 37
+      },
+      {
+        "type": "id_fired",
+        "side": "corp",
+        "cardId": "inst-1",
+        "cardCode": "35036",
+        "seq": 38
+      },
+      {
+        "type": "id_fired",
+        "side": "corp",
+        "cardId": "inst-1",
+        "cardCode": "35036",
+        "seq": 39
+      },
+      {
+        "type": "play",
+        "side": "corp",
+        "cardId": "inst-10",
+        "cardCode": "30075",
+        "fromHand": true,
+        "seq": 40
+      },
+      {
+        "type": "play",
+        "side": "runner",
+        "cardId": "inst-94",
+        "cardCode": "35026",
+        "fromHand": true,
+        "seq": 41
+      },
+      {
+        "type": "play",
+        "side": "runner",
+        "cardId": "inst-70",
+        "cardCode": "30029",
+        "fromHand": true,
+        "seq": 42
+      },
+      {
+        "type": "play",
+        "side": "runner",
+        "cardId": "inst-64",
+        "cardCode": "30020",
+        "fromHand": true,
+        "seq": 43
+      },
+      {
+        "type": "id_fired",
+        "side": "runner",
+        "cardId": "inst-2",
+        "cardCode": "36017",
+        "seq": 44
+      }
+    ]
+  },
+  "moves": [
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-1",
+      "choice": {
+        "kind": "mulligan",
+        "mulligan": true
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-2",
+      "choice": {
+        "kind": "mulligan",
+        "mulligan": false
+      }
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-19",
+      "targetServerId": "hq"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-27",
+      "asNewRemote": true
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "runner",
+      "cardInstanceId": "inst-72"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "runner",
+      "cardInstanceId": "inst-54"
+    },
+    {
+      "type": "DRAW_CARD",
+      "player": "runner"
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "runner",
+      "cardInstanceId": "inst-73"
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-18",
+      "asNewRemote": true
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-34",
+      "targetServerId": "remote-2"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "DRAW_CARD",
+      "player": "runner"
+    },
+    {
+      "type": "INITIATE_RUN",
+      "player": "runner",
+      "targetServerId": "rd"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "runner",
+      "cardInstanceId": "inst-86"
+    },
+    {
+      "type": "DRAW_CARD",
+      "player": "runner"
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "ADVANCE_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-34",
+      "serverId": "remote-2"
+    },
+    {
+      "type": "ADVANCE_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-34",
+      "serverId": "remote-2"
+    },
+    {
+      "type": "ADVANCE_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-34",
+      "serverId": "remote-2"
+    },
+    {
+      "type": "SCORE_AGENDA",
+      "player": "corp",
+      "cardInstanceId": "inst-34"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-3",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-26"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-4",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "new"
+      }
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "runner",
+      "cardInstanceId": "inst-76"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "runner",
+      "cardInstanceId": "inst-96"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "runner",
+      "cardInstanceId": "inst-59"
+    },
+    {
+      "type": "INITIATE_RUN",
+      "player": "runner",
+      "targetServerId": "remote-1"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "PASS",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-5",
+      "choice": {
+        "kind": "access_trash",
+        "trash": true
+      }
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-6",
+      "choice": {
+        "kind": "discard",
+        "cardInstanceIds": [
+          "inst-78"
+        ]
+      }
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-28",
+      "targetServerId": "remote-2"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "PASS",
+      "player": "runner"
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "runner",
+      "cardInstanceId": "inst-79"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-7",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "remote-3"
+      }
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "PASS",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-8",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-28"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-9",
+      "choice": {
+        "kind": "access_trash",
+        "trash": false
+      }
+    },
+    {
+      "type": "SET_CREDIT_HOLD",
+      "player": "runner",
+      "cardInstanceId": "inst-96",
+      "hold": true
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "DRAW_CARD",
+      "player": "runner"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "runner",
+      "cardInstanceId": "inst-85"
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-32",
+      "targetServerId": "remote-2"
+    },
+    {
+      "type": "DRAW_CARD",
+      "player": "corp"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-50",
+      "asNewRemote": true
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "PASS",
+      "player": "runner"
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "runner",
+      "cardInstanceId": "inst-93"
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "runner",
+      "cardInstanceId": "inst-74"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "runner",
+      "cardInstanceId": "inst-68"
+    },
+    {
+      "type": "INITIATE_RUN",
+      "player": "runner",
+      "targetServerId": "hq"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-19"
+    },
+    {
+      "type": "PASS",
+      "player": "corp"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "BOOST_BREAKER",
+      "player": "runner",
+      "breakerInstanceId": "inst-68"
+    },
+    {
+      "type": "BOOST_BREAKER",
+      "player": "runner",
+      "breakerInstanceId": "inst-68"
+    },
+    {
+      "type": "BOOST_BREAKER",
+      "player": "runner",
+      "breakerInstanceId": "inst-68"
+    },
+    {
+      "type": "BREAK_SUBROUTINE",
+      "player": "runner",
+      "breakerInstanceId": "inst-68",
+      "subroutineIndices": [
+        0
+      ]
+    },
+    {
+      "type": "BREAK_SUBROUTINE",
+      "player": "runner",
+      "breakerInstanceId": "inst-68",
+      "subroutineIndices": [
+        1
+      ]
+    },
+    {
+      "type": "BREAK_SUBROUTINE",
+      "player": "runner",
+      "breakerInstanceId": "inst-68",
+      "subroutineIndices": [
+        2
+      ]
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "PASS",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-10",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-43"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-11",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "rd"
+      }
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-12",
+      "choice": {
+        "kind": "discard",
+        "cardInstanceIds": [
+          "inst-91"
+        ]
+      }
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-40",
+      "targetServerId": "remote-2"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-28"
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "PASS",
+      "player": "runner"
+    },
+    {
+      "type": "DRAW_CARD",
+      "player": "runner"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "runner",
+      "cardInstanceId": "inst-95"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-13",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "no"
+      }
+    },
+    {
+      "type": "DRAW_CARD",
+      "player": "corp"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-5",
+      "asNewRemote": true
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-5"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "USE_ABILITY",
+      "player": "corp",
+      "cardInstanceId": "inst-5",
+      "abilityIndex": 0
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-14",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-32",
+          "inst-27"
+        ]
+      }
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "PASS",
+      "player": "runner"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "INITIATE_RUN",
+      "player": "runner",
+      "targetServerId": "hq"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "BOOST_BREAKER",
+      "player": "runner",
+      "breakerInstanceId": "inst-68"
+    },
+    {
+      "type": "BOOST_BREAKER",
+      "player": "runner",
+      "breakerInstanceId": "inst-68"
+    },
+    {
+      "type": "BOOST_BREAKER",
+      "player": "runner",
+      "breakerInstanceId": "inst-68"
+    },
+    {
+      "type": "BREAK_SUBROUTINE",
+      "player": "runner",
+      "breakerInstanceId": "inst-68",
+      "subroutineIndices": [
+        2
+      ]
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "PASS",
+      "player": "corp"
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-26"
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-16",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-28"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-15",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "no"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-17",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "trash"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-18",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-13"
+        ]
+      }
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-15",
+      "targetServerId": "rd"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-38",
+      "asNewRemote": true
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-20",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-28"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-19",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "no"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-21",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "trash"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-22",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-44"
+        ]
+      }
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-14",
+      "asNewRemote": true
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-14"
+    },
+    {
+      "type": "DRAW_CARD",
+      "player": "corp"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-51",
+      "asNewRemote": true
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "PASS",
+      "player": "runner"
+    },
+    {
+      "type": "USE_ABILITY",
+      "player": "runner",
+      "cardInstanceId": "inst-85",
+      "abilityIndex": 0
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "runner",
+      "cardInstanceId": "inst-87"
+    },
+    {
+      "type": "USE_ABILITY",
+      "player": "runner",
+      "cardInstanceId": "inst-59",
+      "abilityIndex": 0
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-23",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-92"
+        ]
+      }
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-24",
+      "choice": {
+        "kind": "discard",
+        "cardInstanceIds": [
+          "inst-81",
+          "inst-55",
+          "inst-82"
+        ]
+      }
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-40"
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-26",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-28"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-25",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "no"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-27",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "trash"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-28",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-17"
+        ]
+      }
+    },
+    {
+      "type": "DRAW_CARD",
+      "player": "corp"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "corp",
+      "cardInstanceId": "inst-12"
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-50"
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-51"
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "INITIATE_RUN",
+      "player": "runner",
+      "targetServerId": "remote-2"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "PASS",
+      "player": "corp"
+    },
+    {
+      "type": "JACK_OUT",
+      "player": "runner"
+    },
+    {
+      "type": "INITIATE_RUN",
+      "player": "runner",
+      "targetServerId": "remote-2"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "PASS",
+      "player": "corp"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-29",
+      "choice": {
+        "kind": "access_order",
+        "optionId": "root:inst-40"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-30",
+      "choice": {
+        "kind": "access_trash",
+        "trash": true
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-31",
+      "choice": {
+        "kind": "access_trash",
+        "trash": true
+      }
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-32",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "trash"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-33",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-46"
+        ]
+      }
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "corp",
+      "cardInstanceId": "inst-47"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-34",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-22"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-35",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "remote-4"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-36",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-20"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-37",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "remote-8"
+      }
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-22"
+    },
+    {
+      "type": "USE_ABILITY",
+      "player": "corp",
+      "cardInstanceId": "inst-22",
+      "abilityIndex": 0
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-6",
+      "targetServerId": "remote-2"
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-6"
+    },
+    {
+      "type": "USE_ABILITY",
+      "player": "corp",
+      "cardInstanceId": "inst-6",
+      "abilityIndex": 0
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-38",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-40",
+          "inst-12"
+        ]
+      }
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-39",
+      "choice": {
+        "kind": "discard",
+        "cardInstanceIds": [
+          "inst-45"
+        ]
+      }
+    },
+    {
+      "type": "USE_ABILITY",
+      "player": "runner",
+      "cardInstanceId": "inst-85",
+      "abilityIndex": 0
+    },
+    {
+      "type": "INITIATE_RUN",
+      "player": "runner",
+      "targetServerId": "remote-4"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-40",
+      "choice": {
+        "kind": "access_order",
+        "optionId": "root:inst-22"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-41",
+      "choice": {
+        "kind": "access_trash",
+        "trash": true
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-42",
+      "choice": {
+        "kind": "access_trash",
+        "trash": false
+      }
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-43",
+      "choice": {
+        "kind": "discard",
+        "cardInstanceIds": [
+          "inst-75",
+          "inst-58",
+          "inst-60"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-44",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "yes"
+      }
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-20"
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-46",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-26"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-45",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "trash"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-47",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-30"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-48",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-16"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-49",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "remote-8"
+      }
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "DRAW_CARD",
+      "player": "corp"
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "corp",
+      "cardInstanceId": "inst-48"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-50",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-41"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-51",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "remote-4"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-52",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-25"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-53",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "new"
+      }
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "runner",
+      "cardInstanceId": "inst-83"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-54",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-67"
+        ]
+      }
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "runner",
+      "cardInstanceId": "inst-65"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "runner",
+      "cardInstanceId": "inst-62"
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-41"
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-25"
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-56",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-26"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-55",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "trash"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-57",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-49"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-59",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-20"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-58",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-24"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-60",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "new"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-61",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "trash"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-62",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-4"
+        ]
+      }
+    },
+    {
+      "type": "DRAW_CARD",
+      "player": "corp"
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-24"
+    },
+    {
+      "type": "INSTALL_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-21",
+      "targetServerId": "remote-2"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "INITIATE_RUN",
+      "player": "runner",
+      "targetServerId": "remote-4"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-63",
+      "choice": {
+        "kind": "access_order",
+        "optionId": "root:inst-41"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-64",
+      "choice": {
+        "kind": "access_trash",
+        "trash": true
+      },
+      "payment": {
+        "pool": 0,
+        "cards": [
+          {
+            "cardInstanceId": "inst-95",
+            "credits": 2
+          },
+          {
+            "cardInstanceId": "inst-96",
+            "credits": 2
+          }
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-65",
+      "choice": {
+        "kind": "access_trash",
+        "trash": false
+      }
+    },
+    {
+      "type": "INITIATE_RUN",
+      "player": "runner",
+      "targetServerId": "hq"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-21"
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-67",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-21"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-66",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-3"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-68",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "new"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-70",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-26"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-69",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "trash"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-71",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-31"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-73",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-20"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-72",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": []
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-74",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "trash"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-75",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-12"
+        ]
+      }
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "corp"
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "INITIATE_RUN",
+      "player": "runner",
+      "targetServerId": "remote-10"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-76",
+      "choice": {
+        "kind": "access_trash",
+        "trash": true
+      },
+      "payment": {
+        "pool": 0,
+        "cards": [
+          {
+            "cardInstanceId": "inst-95",
+            "credits": 2
+          },
+          {
+            "cardInstanceId": "inst-96",
+            "credits": 0
+          }
+        ]
+      }
+    },
+    {
+      "type": "GAIN_CREDIT",
+      "player": "runner"
+    },
+    {
+      "type": "INITIATE_RUN",
+      "player": "runner",
+      "targetServerId": "hq"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "BOOST_BREAKER",
+      "player": "runner",
+      "breakerInstanceId": "inst-68",
+      "payment": {
+        "pool": 1,
+        "cards": [
+          {
+            "cardInstanceId": "inst-96",
+            "credits": 0
+          }
+        ]
+      }
+    },
+    {
+      "type": "BREAK_SUBROUTINE",
+      "player": "runner",
+      "breakerInstanceId": "inst-68",
+      "subroutineIndices": [
+        2
+      ],
+      "payment": {
+        "pool": 1,
+        "cards": [
+          {
+            "cardInstanceId": "inst-96",
+            "credits": 0
+          }
+        ]
+      }
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "PASS",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-78",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-1"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-77",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-27"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-79",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "remote-4"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-80",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-18"
+        ]
+      }
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-27"
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-82",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-21"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-81",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": []
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-84",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-26"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-83",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "trash"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-85",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-33"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-87",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-27"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-86",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "remote-11"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-89",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-20"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-88",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-23"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-90",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "remote-4"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-91",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "trash"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-92",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-36"
+        ]
+      }
+    },
+    {
+      "type": "USE_ABILITY",
+      "player": "corp",
+      "cardInstanceId": "inst-27",
+      "abilityIndex": 0
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-93",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-3"
+        ]
+      }
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-23"
+    },
+    {
+      "type": "ADVANCE_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-3",
+      "serverId": "remote-11"
+    },
+    {
+      "type": "SCORE_AGENDA",
+      "player": "corp",
+      "cardInstanceId": "inst-3"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-94",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-42"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-95",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "new"
+      }
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-38"
+    },
+    {
+      "type": "USE_ABILITY",
+      "player": "corp",
+      "cardInstanceId": "inst-38",
+      "abilityIndex": 0
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-96",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-40"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-97",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "new"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-98",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-29"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-99",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "new"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-100",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-10"
+        ]
+      }
+    },
+    {
+      "type": "DRAW_CARD",
+      "player": "corp"
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-29"
+    },
+    {
+      "type": "END_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "runner",
+      "cardInstanceId": "inst-94"
+    },
+    {
+      "type": "INITIATE_RUN",
+      "player": "runner",
+      "targetServerId": "remote-4"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-101",
+      "choice": {
+        "kind": "access_order",
+        "optionId": "root:inst-23"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-102",
+      "choice": {
+        "kind": "access_trash",
+        "trash": true
+      },
+      "payment": {
+        "pool": 0,
+        "cards": [
+          {
+            "cardInstanceId": "inst-95",
+            "credits": 2
+          },
+          {
+            "cardInstanceId": "inst-96",
+            "credits": 2
+          }
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-103",
+      "choice": {
+        "kind": "access_trash",
+        "trash": false
+      }
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "runner",
+      "cardInstanceId": "inst-70"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-104",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "rd"
+      }
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-15"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-105",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-38"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-106",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "remote-4"
+      }
+    },
+    {
+      "type": "PASS",
+      "player": "corp"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "BREAK_SUBROUTINE",
+      "player": "runner",
+      "breakerInstanceId": "inst-92",
+      "subroutineIndices": [
+        0
+      ],
+      "payment": {
+        "pool": 0,
+        "run": 1,
+        "cards": [
+          {
+            "cardInstanceId": "inst-96",
+            "credits": 0
+          }
+        ]
+      }
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "PASS",
+      "player": "corp"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "CONTINUE_RUN",
+      "player": "runner"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-107",
+      "choice": {
+        "kind": "access_trash",
+        "trash": true
+      },
+      "payment": {
+        "pool": 0,
+        "run": 2,
+        "cards": [
+          {
+            "cardInstanceId": "inst-96",
+            "credits": 0
+          }
+        ]
+      }
+    },
+    {
+      "type": "PLAY_OPERATION_OR_EVENT",
+      "player": "runner",
+      "cardInstanceId": "inst-64"
+    },
+    {
+      "type": "END_TURN",
+      "player": "runner"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "runner",
+      "promptId": "prompt-108",
+      "choice": {
+        "kind": "discard",
+        "cardInstanceIds": [
+          "inst-52"
+        ]
+      }
+    },
+    {
+      "type": "REZ_CARD",
+      "player": "corp",
+      "cardInstanceId": "inst-40"
+    },
+    {
+      "type": "START_TURN",
+      "player": "corp"
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-110",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-21"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-109",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-32"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-111",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "new"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-113",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-26"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-112",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "trash"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-114",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-11"
+        ]
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-116",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-20"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-115",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": []
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-118",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "inst-25"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-117",
+      "choice": {
+        "kind": "effect_choice",
+        "optionId": "trash"
+      }
+    },
+    {
+      "type": "RESOLVE_PROMPT",
+      "player": "corp",
+      "promptId": "prompt-119",
+      "choice": {
+        "kind": "effect_cards",
+        "cardInstanceIds": [
+          "inst-37"
+        ]
+      }
+    }
+  ],
+  "startStops": {
+    "corp": "ai",
+    "runner": "auto"
+  }
+}

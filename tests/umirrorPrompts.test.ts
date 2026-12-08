@@ -49,6 +49,19 @@ describe('U-M D6: Cohort Guidance Program, an L-48 debt (plan.corpDebts.cohortTr
   });
   it('off, the chain answers: no (the misprice the debt covers)', () => {
     expect(offWith('corpDebts.cohortTrash', () => choiceOf(corpAnswer(board())))).toEqual({ kind: 'effect_choice', optionId: 'no' });
+  });  // Issue #92 (Corp turn 16, R&D 1, two Cohort Guidance Programs): the first draw took the last card and the second
+  // drew from an empty R&D. The draw must leave a card for the mandatory draw (rules 5.6.1d-e, 1.7.2c)
+  const withRd = (n: number) => {
+    const s = board();
+    s.corp.archives.faceUp.push(...s.corp.rd.splice(n));
+    return s;
+  };
+  it('R&D 1: no (the mandatory draw takes the last card)', () => {
+    expect(choiceOf(corpAnswer(withRd(1)))).toEqual({ kind: 'effect_choice', optionId: 'no' });
+    expect(choiceOf(corpAnswer(withRd(0)))).toEqual({ kind: 'effect_choice', optionId: 'no' });
+  });
+  it('R&D 2: trash', () => {
+    expect(choiceOf(corpAnswer(withRd(2)))).toEqual({ kind: 'effect_choice', optionId: 'trash' });
   });
 });
 
