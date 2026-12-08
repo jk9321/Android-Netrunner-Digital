@@ -582,9 +582,11 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   }
   // Cohort Guidance Program: with 2 or more cards in HQ, swap the least useful for 2 credits and a draw. An L-48 debt
   // (plan.corpDebts.cohortTrash): the chain stops at the HQ pick, before the credits and the draw
-  // (followChain's 'end'), so the scored 'trash' misses its payoff (umirror/d6-trace.md: NRDB 1681 T8, 1601 T17)
+  // (followChain's 'end'), so the scored 'trash' misses its payoff (umirror/d6-trace.md: NRDB 1681 T8, 1601 T17).
+  // Never when the draw leaves R&D below the floor of the turn's mandatory draw, which comes after the turn-begins
+  // triggers (valueModel.ts corpDecksOut; rules 5.6.1d-e, 1.7.2c)
   if (plan().corpDebts.cohortTrash && side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '34108' && prompt.source.step === 'mode') {
-    const trash = state.corp.hq.length >= 2 && prompt.options.some(o => o.id === 'trash');
+    const trash = state.corp.hq.length >= 2 && !corpDecksOut(state, state.corp.rd.length - 1) && prompt.options.some(o => o.id === 'trash');
     return { ...base, choice: { kind: 'effect_choice', optionId: trash ? 'trash' : 'no' } };
   }
   // Synapse Global's pick: the chain's, with the agendas left out before scoring. The reveal's price is
