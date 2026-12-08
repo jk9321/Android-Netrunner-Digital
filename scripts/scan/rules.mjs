@@ -1,0 +1,25 @@
+/**
+ * The misplay scanner's reading rules, in one place (design step0-design.md 3D: thresholds are reading rules for the
+ * scanner, never numbers the AI plays by). scan.mjs reads READING; the alarms it reads come from scripts/alarms.ts.
+ */
+export const READING = {
+  /** A Runner win on points by this engine turnNumber (one Corp + one Runner turn) is a 'fast Corp loss'. */
+  fastLossTurn: 4,
+  /** Per-deck rates flagged at this many standard errors over the pool rate. */
+  z: 2,
+  /** Ranked suspects listed. */
+  top: 300,
+  /** At most this many suspects per (Corp deck, Runner deck, leading signal), so one matchup can't fill the list. */
+  perPairing: 2,
+};
+
+/**
+ * Signals that are already tracked (`RULE-ONE-TRACKER`): a suspect carrying only these ranks after the unknown ones, and
+ * its line names the row so triage doesn't redo it. `detail` narrows the match to a substring of the signal's detail.
+ */
+export const KNOWN = [
+  { kind: 'Corp decked', id: 'F236/F237' },
+  { kind: 'Corp trashed own card from HQ', detail: 'ice', id: 'F229' },
+  { kind: 'tag kept', detail: 'Trickster Taka', id: 'R-285' },
+  { kind: 'tag churn', detail: 'Trickster Taka', id: 'R-285' },
+];

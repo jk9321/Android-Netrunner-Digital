@@ -211,7 +211,12 @@ if (learnFile) {
     const g = playDeal(job.seed, deck(job.corp), deck(job.runner), job) as GameRecord & { capped?: boolean; crashed?: string; secs?: number; seed: number };
     // corpScore and runnerScore with reason and turns: the end state (scripts/learn/jobs.ts mergeRecords)
     const lean = { pair: job.pair, arm: job.arm, seed: g.seed, corpDeck: g.corpDeck, runnerDeck: g.runnerDeck, winner: g.winner, reason: g.reason, turns: g.turns, corpScore: g.corpScore, runnerScore: g.runnerScore, secs: g.secs };
-    const rec = { ...lean, ...(g.capped ? { capped: true } : {}), ...(g.crashed ? { crashed: g.crashed } : {}) };
+    // scan: the game's alarms (scripts/alarms.ts, computed in play anyway) as [kind, turn, side, detail], for the misplay
+    // scanner (scripts/scan/scan.mjs); LEARN_FULL=1 (the scanner's replay of one game) writes the whole record instead
+    const alarms = (g.alarms ?? []).map(a => [a.kind, a.turn, a.side, a.detail ?? null]);
+    const rec = process.env.LEARN_FULL === '1'
+      ? { ...g, pair: job.pair, arm: job.arm }
+      : { ...lean, ...(alarms.length ? { scan: { alarms } } : {}), ...(g.capped ? { capped: true } : {}), ...(g.crashed ? { crashed: g.crashed } : {}) };
     if (outFile) appendFileSync(outFile, JSON.stringify(rec) + '\n');
     records.push(rec as unknown as GameRecord);
   }

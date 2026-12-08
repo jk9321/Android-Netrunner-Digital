@@ -37,7 +37,14 @@ export interface ArmResult {
    * state an agent saw) and turns. Absent in files from before it, and for a game the supervisor killed or a crash.
    */
   end?: { corp: number; runner: number; reason: string; turns: number };
+  /**
+   * The misplay scanner's read of the game (scripts/scan/scan.mjs): its alarms (scripts/alarms.ts) as [kind, turn, side,
+   * detail]. Optional: absent in files from before it and for a game with no alarm; nothing in the harness reads it.
+   */
+  scan?: { alarms: ScanAlarm[] };
 }
+
+export type ScanAlarm = [kind: string, turn: number, side: string, detail: string | null];
 
 export type Perturb = { kind: 'sign'; seed: number } | { kind: 'delta'; seed: number } | { kind: 'none' };
 

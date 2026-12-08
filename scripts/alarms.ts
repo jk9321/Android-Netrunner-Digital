@@ -17,6 +17,7 @@ import { GameAction, actingSide } from '../src/core';
 import { evaluate } from '../src/ai/evaluate';
 import { asSide, roundZeroRead } from '../src/ai/pricing';
 import { resourceTrashHqCost } from '../src/core/engine/actions/basic';
+import { MisplayWatch } from './alarmsMisplay';
 
 export type AlarmKind =
   /** Corp: an agenda sat in HQ 4+ Corp turns while the Runner got into HQ on 2+ of the Runner's turns in between */
@@ -60,7 +61,29 @@ export type AlarmKind =
    * (NaN or infinite) on the board it decided from. Every rez and every ranked action then compares against NaN, so the
    * AI plays at random. Must read 0 in every batch; the note names the action, the turn and side say where to dump.
    */
-  | 'valuation not a number';
+  | 'valuation not a number'
+  /*
+   * The misplay scanner's alarms (alarmsMisplay.ts MisplayWatch; misplay-scan/step0-design.md 3D rev 1), each read from
+   * the engine state only. Corp: lost to an empty R&D; an optional draw leaving R&D thin; an agenda to Archives from HQ
+   * while HQ held a non-agenda; its own card trashed from HQ (detail ice / 'ice, no iced remote' / agenda / other);
+   * optional draws in a turn ending with a hand-size discard; turns with no install, advance or score on idle money;
+   * no iced remote from a set turn with an agenda in HQ. Runner: turns with no run or install, credits not falling; a
+   * tag kept though it could be cleared; tags taken by choice and removed the next turn; hosted credits unspent; an
+   * 'unless pays' subroutine paid and the same ice then ending the run. Either side: credits floating, score unchanged.
+   */
+  | 'Corp decked'
+  | 'Corp drew from thin R&D'
+  | 'Corp agenda thrown away'
+  | 'Corp trashed own card from HQ'
+  | 'Corp drew into discard'
+  | 'Corp idle'
+  | 'no iced remote'
+  | 'Runner idle'
+  | 'tag kept'
+  | 'tag churn'
+  | 'hosted credits idle'
+  | 'paid then ended'
+  | 'credits floating';
 
 export interface Alarm {
   kind: AlarmKind;
@@ -149,9 +172,14 @@ export class AlarmTracker {
     private checkValue = true
   ) {}
 
-  private fire(kind: AlarmKind, turn: number, side: 'corp' | 'runner', note: string, detail?: string) {
-    this.alarms.push({ kind, turn, side, note, ...(detail ? { detail } : {}) });
+  private fire(kind: AlarmKind, turn: number, side: 'corp' | 'runner', note: string, detail?: string): Alarm {
+    const alarm: Alarm = { kind, turn, side, note, ...(detail ? { detail } : {}) };
+    this.alarms.push(alarm);
+    return alarm;
   }
+
+  /** The misplay scanner's alarms, fired into this list */
+  private misplay = new MisplayWatch((kind, turn, side, note, detail) => this.fire(kind, turn, side, note, detail));
 
   step(before: GameState, after: GameState, action?: GameAction) {
     // 'valuation not a number': the board the acting side just decided from, checked after the game (checkValues)
@@ -204,6 +232,7 @@ export class AlarmTracker {
       const run = after.runsThisTurn[after.runsThisTurn.length - 1];
       if (run?.server === 'archives' && run.successful && corpCardsGone(before) === 0) this.fire('empty Archives run', after.turnNumber, 'runner', 'Archives held no cards');
     }
+    this.misplay.step(before, after, action);
   }
 
   /** 'Corp stayed broke': opens, extends or closes the stretch of turn starts under 3 credits. */
@@ -232,6 +261,7 @@ export class AlarmTracker {
   /** At the game's end: a 'Corp stayed broke' stretch still open never recovered (its detail already says so). */
   done(end: GameState) {
     this.checkValues();
+    this.misplay.done(end);
     const stretch = this.brokeStretch;
     if (stretch?.alarm) stretch.alarm.note += `; the game ended on turn ${end.turnNumber} still under 3`;
   }
