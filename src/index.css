@@ -593,18 +593,22 @@
   animation: fx-trace-sever 420ms ease-out forwards;
 }
 
+/* In-board pulses stay within scale(1) and express their halo via static box-shadow, so they never expand
+   scrollWidth/scrollHeight inside overflow-auto AutoFit areas (issue #88). */
+@keyframes fx-card-pulse {
+  0% { transform: scale(0.95); opacity: 0.95; }
+  22% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
 .fx-breach-wave::after {
-  --ring-sx: 1.1;
-  --ring-sy: 1.06;
-  box-shadow: inset 0 0 0 1px rgba(244, 114, 182, 0.95), inset 0 0 16px 2px rgba(244, 114, 182, 0.32), 0 0 0 2px rgba(244, 114, 182, 0.5);
-  animation: fx-ring-out 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  box-shadow: inset 0 0 0 1px rgba(244, 114, 182, 0.95), inset 0 0 16px 2px rgba(244, 114, 182, 0.32), 0 0 0 2px rgba(244, 114, 182, 0.55), 0 0 18px 2px rgba(244, 114, 182, 0.42);
+  animation: fx-card-pulse 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .fx-boost-pulse {
-  --ring-sx: 1.16;
-  --ring-sy: 1.12;
-  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.85), inset 0 0 14px rgba(34, 211, 238, 0.42);
-  animation: fx-ring-out 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.9), 0 0 18px 3px rgba(34, 211, 238, 0.48), inset 0 0 14px rgba(34, 211, 238, 0.42);
+  animation: fx-card-pulse 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes fx-fade-out {
@@ -762,16 +766,16 @@
 }
 
 @keyframes fx-riffle-l {
-  0%, 100% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
-  20% { transform: translate(-10px, -3px) rotate(-5deg); opacity: 0.9; }
-  55% { transform: translate(-6px, -2px) rotate(-3deg); opacity: 0.85; }
-  85% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  0%, 100% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0; }
+  20% { transform: translate(-5px, -1px) scale(0.95) rotate(-3deg); opacity: 0.9; }
+  55% { transform: translate(-3px, -1px) scale(0.96) rotate(-2deg); opacity: 0.85; }
+  85% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0; }
 }
 @keyframes fx-riffle-r {
-  0%, 100% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
-  25% { transform: translate(10px, 2px) rotate(5deg); opacity: 0.9; }
-  60% { transform: translate(5px, 1px) rotate(3deg); opacity: 0.85; }
-  85% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  0%, 100% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0; }
+  25% { transform: translate(5px, 1px) scale(0.95) rotate(3deg); opacity: 0.9; }
+  60% { transform: translate(3px, 1px) scale(0.96) rotate(2deg); opacity: 0.85; }
+  85% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0; }
 }
 .fx-riffle-l {
   animation: fx-riffle-l 480ms ease-in-out forwards;
@@ -956,23 +960,24 @@
 }
 
 @keyframes fx-id-pulse {
-  0% { transform: scale(0.95); opacity: 0.95; }
-  100% { transform: scale(1.18); opacity: 0; }
+  0% { transform: scale(0.94); opacity: 0.95; }
+  22% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
 }
 .fx-id-pulse-corp {
-  border: 2px solid rgba(0, 232, 255, 0.92);
-  box-shadow: 0 0 18px rgba(0, 232, 255, 0.55);
+  border: 2px solid rgba(0, 232, 255, 0.95);
+  box-shadow: 0 0 0 2px rgba(0, 232, 255, 0.45), 0 0 22px 4px rgba(0, 232, 255, 0.55), inset 0 0 14px rgba(0, 232, 255, 0.35);
   animation: fx-id-pulse 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .fx-id-pulse-runner {
-  border: 2px solid rgba(255, 61, 104, 0.92);
-  box-shadow: 0 0 18px rgba(255, 61, 104, 0.55);
+  border: 2px solid rgba(255, 61, 104, 0.95);
+  box-shadow: 0 0 0 2px rgba(255, 61, 104, 0.45), 0 0 22px 4px rgba(255, 61, 104, 0.55), inset 0 0 14px rgba(255, 61, 104, 0.35);
   animation: fx-id-pulse 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes fx-counter-delta {
-  0% { transform: translateY(4px) scale(0.82); opacity: 0; }
-  20% { transform: translateY(-4px) scale(1.06); opacity: 1; }
+  0% { transform: translateY(0) scale(0.84); opacity: 0; }
+  20% { transform: translateY(-4px) scale(1); opacity: 1; }
   74% { transform: translateY(-14px) scale(1); opacity: 1; }
   100% { transform: translateY(-22px) scale(0.94); opacity: 0; }
 }

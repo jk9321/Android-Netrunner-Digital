@@ -165,7 +165,7 @@ const CardFace: React.FC<
         onClick={isSelectable ? onClick : undefined}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className={`relative ${sizeClasses} [container-type:inline-size] rounded-[3px] border-2 transition-all duration-200 select-none flex flex-col items-center justify-center p-2 shadow-lg ${
+        className={`relative ${sizeClasses} [container-type:inline-size] rounded-[3px] border-2 transition-all duration-200 select-none overflow-hidden flex flex-col items-center justify-center p-2 shadow-lg ${
           isSelected
             ? 'border-cyber-neonCyan ring-2 ring-cyber-neonCyan scale-105'
             : 'border-slate-800 bg-gradient-to-b from-slate-900 to-black hover:border-slate-600'
@@ -528,7 +528,9 @@ const FlippingCard: React.FC<CardViewProps> = props => {
     });
   }, [isIncoming, isInstalledOnTable, prefersReduced, controls]);
 
-  // Face flip (rez / derez / reveal / double-sided identity): Blade Snap without remounting CardFace / <img>
+  // Face flip (rez / derez / reveal / double-sided identity): 2D horizontal snap without remounting CardFace / <img>.
+  // Uses scaleX instead of 3D perspective rotateY so the near edge never projects outside the card's height
+  // and expands scrollHeight inside overflow-auto AutoFit areas (issue #88).
   useEffect(() => {
     const faceChanged = prevFace.current !== face;
     const derezFired = derezSeq > 0 && prevDerezSeq.current !== derezSeq;
@@ -539,11 +541,11 @@ const FlippingCard: React.FC<CardViewProps> = props => {
       setRezFlashSeq(n => n + 1);
     }
     if (shouldReduceMotion()) return;
-    controls.set({ rotateY: derezFired ? 90 : -90, opacity: 0.85 });
+    controls.set({ scaleX: 0.04, opacity: 0.85 });
     void controls.start({
-      rotateY: 0,
+      scaleX: 1,
       opacity: 1,
-      transition: { duration: 0.16, ease: [0.2, 1.25, 0.4, 1] },
+      transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] },
     });
   }, [face, derezSeq, props.card.isRezzed, controls]);
 
@@ -565,7 +567,6 @@ const FlippingCard: React.FC<CardViewProps> = props => {
             : { y: -6, opacity: 0.82 }
       }
       animate={controls}
-      style={{ transformPerspective: 700 }}
     >
       <CardFace
         {...props}
