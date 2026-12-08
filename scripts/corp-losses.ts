@@ -13,6 +13,7 @@ import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS as SHIPPED_DECKS } from './nsg-sample-decks';
 import { NRDB_TEST_DECKS } from './nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../src/data/testDecks/identityDecks';
+import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { createAgent } from '../src/ai';
 import { GameRecord, playLogged } from './lossLog';
 import { askedFreeze, valueLoops } from '../src/ai/valueModel';
@@ -180,7 +181,7 @@ function playDeal(seed: number, c: DeckList, r: DeckList, learn?: LearnJob): Gam
 
 if (learnFile) {
   // every deck the harness may name (training pool, Parhelion option, held-out decks), by id
-  const byId = new Map([...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS].map(d => [d.id, d]));
+  const byId = new Map([...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS].map(d => [d.id, d]));
   const deck = (id: string) => byId.get(id) ?? (() => { throw new Error(`LEARN_STEP: no deck ${id}`); })();
   const [lo, hi] = (process.env.LEARN_PAIRS ?? '').split('-').map(Number);
   if (!Number.isInteger(lo) || !Number.isInteger(hi)) throw new Error('LEARN_STEP needs LEARN_PAIRS=from-to');

@@ -21,6 +21,7 @@ import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from './nsg-sample-decks';
 import { IDENTITY_TEST_DECKS } from '../src/data/testDecks/identityDecks';
 import { NRDB_TEST_DECKS } from './nrdb-test-decks';
+import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { tuning } from '../src/ai/synergy';
@@ -41,7 +42,7 @@ const level = (levelArg ?? 'normal') as 'normal' | 'hard';
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const prefixes = (process.env.DECKS ?? '').split(',').filter(Boolean);
 const seen = new Set<string>();
-const pool = [...ALL_DECKS, ...IDENTITY_TEST_DECKS, ...NRDB_TEST_DECKS].filter(d => !seen.has(d.id) && seen.add(d.id) && (prefixes.length === 0 || prefixes.some(p => d.id.startsWith(p))));
+const pool = [...ALL_DECKS, ...IDENTITY_TEST_DECKS, ...NRDB_TEST_DECKS, ...STANDARD_POOL_DECKS].filter(d => !seen.has(d.id) && seen.add(d.id) && (prefixes.length === 0 || prefixes.some(p => d.id.startsWith(p))));
 
 type Side = 'corp' | 'runner';
 /**

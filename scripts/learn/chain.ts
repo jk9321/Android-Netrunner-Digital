@@ -10,6 +10,7 @@
 import { ALL_DECKS as SHIPPED_DECKS } from '../nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
+import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { buildSpace, toSearch } from './entries';
 import { Rng, seedOf } from './rng';
 import { vectorOf } from '../../src/ai/params';
@@ -25,8 +26,11 @@ export interface LearnSettings {
   side: Side;
   /** Overrides on round-0 per side: each side's published table at the block's start. */
   published?: { corp?: Record<string, number>; runner?: Record<string, number> };
-  /** Training pool: the shipped decks, plus the NRDB test decks (vp-, lib-) and the two Parhelion decks when set. */
-  pool: { nrdb: boolean; parhelion: boolean };
+  /**
+   * Training pool: the shipped decks, plus the NRDB test decks (vp-, lib-) and the two Parhelion decks when set; with
+   * standard, the full-Standard pool (testDecks/standardPool.ts); extra names more decks by id (any test deck).
+   */
+  pool: { nrdb: boolean; parhelion: boolean; standard?: boolean; extra?: string[] };
   /** Two NRDB decks per side (ids), never in training pairs; read alone in the keep test. */
   heldOut: { corp: string[]; runner: string[] };
   /** Per-game time cap in seconds (0: none). Set from the pilot. */
@@ -68,6 +72,8 @@ export function parseSettings(json: unknown): LearnSettings {
   need(!!s && typeof s.round === 'string' && !!s.round, 'round');
   need(s.side === 'corp' || s.side === 'runner', 'side must be corp or runner');
   need(!!s.pool && typeof s.pool.nrdb === 'boolean' && typeof s.pool.parhelion === 'boolean', 'pool.nrdb and pool.parhelion');
+  need(s.pool.standard === undefined || typeof s.pool.standard === 'boolean', 'pool.standard must be a boolean');
+  for (const id of s.pool.extra ?? []) need(ALL_TEST_DECKS.some(d => d.id === id), `pool.extra deck ${id} is not a deck`);
   need(Array.isArray(s.heldOut?.corp) && Array.isArray(s.heldOut?.runner), 'heldOut.corp and heldOut.runner');
   need(s.gameCapSeconds >= 0 && s.maxGamesPerProcess >= 1, 'gameCapSeconds and maxGamesPerProcess');
   need(typeof s.trainingDebtsOff === 'boolean', 'trainingDebtsOff');
@@ -87,7 +93,8 @@ export function parseSettings(json: unknown): LearnSettings {
   return s;
 }
 
-const decksOf = (side: Side) => [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS].filter(d => d.side === side);
+const ALL_TEST_DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
+const decksOf = (side: Side) => ALL_TEST_DECKS.filter(d => d.side === side);
 
 /** A side's training decks (ids): pool minus every held-out deck. */
 export function trainingPool(settings: LearnSettings, side: Side): string[] {
@@ -96,6 +103,8 @@ export function trainingPool(settings: LearnSettings, side: Side): string[] {
     ...SHIPPED_DECKS.filter(d => d.side === side).map(d => d.id),
     ...(settings.pool.nrdb ? NRDB_TEST_DECKS.filter(d => d.side === side).map(d => d.id) : []),
     ...(settings.pool.parhelion ? IDENTITY_TEST_DECKS.filter(d => d.side === side && PARHELION_DECKS.includes(d.id)).map(d => d.id) : []),
+    ...(settings.pool.standard ? STANDARD_POOL_DECKS.filter(d => d.side === side).map(d => d.id) : []),
+    ...decksOf(side).filter(d => settings.pool.extra?.includes(d.id)).map(d => d.id),
   ];
   return [...new Set(ids)].filter(id => !held.has(id));
 }
