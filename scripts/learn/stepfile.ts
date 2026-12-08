@@ -31,6 +31,12 @@ export interface ArmResult {
   capped: boolean;
   /** The crash's first line, when the game crashed (result null). */
   crashed?: string;
+  /**
+   * The game's end state: agenda points each side, the end reason (lossLog reasonOf: 'corp points',
+   * 'runner points', 'flatline', 'corp decked', 'conceded', 'unfinished'; 'cap' for an in-process time cap, from the last
+   * state an agent saw) and turns. Absent in files from before it, and for a game the supervisor killed or a crash.
+   */
+  end?: { corp: number; runner: number; reason: string; turns: number };
 }
 
 export type Perturb = { kind: 'sign'; seed: number } | { kind: 'delta'; seed: number } | { kind: 'none' };
@@ -73,6 +79,10 @@ export interface StepSettings {
   seMult?: number;
   /** keep: floor for each read (points). */
   floor?: number;
+  /** Each side's base round: the tables in this file are that base with the settings' overrides. */
+  base?: { corp: string; runner: string };
+  /** spsa: the margin objective's eps(absent: win/loss alone). */
+  marginEps?: number;
   /** Per-game time cap in seconds (from the pilot), and any other harness setting worth keeping. */
   gameCapSeconds?: number;
   [other: string]: unknown;

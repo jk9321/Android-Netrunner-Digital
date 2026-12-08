@@ -14,7 +14,7 @@ import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { buildSpace, toSearch } from './entries';
 import { Rng, seedOf } from './rng';
 import { vectorOf } from '../../src/ai/params';
-import { learnEntries, otherSide, wholeTable, type Side } from './registry';
+import { BASE_ROUNDS, learnEntries, otherSide, wholeTable, type BaseRound, type Side } from './registry';
 import { planStep, type StepSummary } from './step';
 import { gainFor, spsaSettings, spsaStart, SPSA_DEFAULTS, type SpsaState } from './spsa';
 import { POINTS } from './stats';
@@ -24,7 +24,12 @@ export interface LearnSettings {
   /** The round's name (the step files' folder: learn/<round>/<block>/). */
   round: string;
   side: Side;
-  /** Overrides on round-0 per side: each side's published table at the block's start. */
+  /**
+   * Each side's base round (default round-0): round-1 starts the side from its shipped round 1 table (round-1.json over
+   * round 0, the table play reads). The step file records the base and holds the whole tables, so a re-run rebuilds them.
+   */
+  base?: { corp?: BaseRound; runner?: BaseRound };
+  /** Overrides on each side's base: each side's published table at the block's start. */
   published?: { corp?: Record<string, number>; runner?: Record<string, number> };
   /**
    * Training pool: the shipped decks, plus the NRDB test decks (vp-, lib-) and the two Parhelion decks when set; with
@@ -47,12 +52,36 @@ export interface LearnSettings {
    * block's copies of Runner quantities where R-D's copy wins). Each must be in the tuned side's vector.
    */
   fixed?: string[];
-  screen: { pairs: number; fdr: number; swing?: number; /** dry runs only: carry the top N on to SPSA when fewer pass */ dryTopN?: number };
+  screen: {
+    pairs: number;
+    fdr: number;
+    swing?: number;
+    /** dry runs only: carry the top N on to SPSA when fewer pass */
+    dryTopN?: number;
+    /**
+     * 'spsa' (default): the chain goes on into SPSA step 1. 'stop': the screen plans the first SPSA step's file and stops,
+     * so spsa.marginEps can be set from the screen's win/margin read; dispatching that step on a new SHA takes the new
+     * settings' marginEps (cli plan, rebase).
+     */
+    then?: 'spsa' | 'stop';
+  };
   /**
    * a and A: given, or null to set them from the screen (A = 10% of the steps, at least 1; a so that a coordinate with the
    * screened coordinates' median gradient moves `firstMove` in search space on the first step, Spall's calibration).
    */
-  spsa: { pairs: number; steps: number; a: number | null; A: number | null; firstMove?: number; c0?: number; cEnd?: number; gamma?: number; cap?: number };
+  spsa: {
+    pairs: number;
+    steps: number;
+    a: number | null;
+    A: number | null;
+    firstMove?: number;
+    c0?: number;
+    cEnd?: number;
+    gamma?: number;
+    cap?: number;
+    /** The margin objective: each arm scores result + marginEps * margin; 0 or absent is win/loss alone. At most 0.25. */
+    marginEps?: number;
+  };
   check: { pairs: number; stopBelow: number; seMult: number };
   /** The keep test plays as shipped (debts on) unless debtsOff; heldOutPairs of its pairs put a held-out deck on one side. */
   keep: { pairs: number; heldOutPairs: number; floor: number; debtsOff: boolean };
@@ -83,11 +112,14 @@ export function parseSettings(json: unknown): LearnSettings {
   for (const id of s.fixed ?? []) need(vector.has(id), `fixed id ${id} is not in the ${s.side} vector`);
   need(s.screen?.pairs >= 1 && s.screen?.fdr > 0, 'screen.pairs and screen.fdr');
   need(s.spsa?.pairs >= 1 && s.spsa?.steps >= 1, 'spsa.pairs and spsa.steps');
+  need(s.spsa.marginEps === undefined || (s.spsa.marginEps >= 0 && s.spsa.marginEps <= 0.25), 'spsa.marginEps must be in [0, 0.25]');
+  need(s.screen.then === undefined || s.screen.then === 'spsa' || s.screen.then === 'stop', 'screen.then must be spsa or stop');
   need(s.check?.pairs >= 2, 'check.pairs');
   need(s.keep?.pairs >= 2 && s.keep.heldOutPairs >= 0 && s.keep.heldOutPairs <= s.keep.pairs, 'keep.pairs and keep.heldOutPairs');
   need(s.screen.dryTopN === undefined || s.dry === true, 'screen.dryTopN is for dry runs only');
   for (const side of ['corp', 'runner'] as const) {
-    wholeTable(s.published?.[side] ?? {});
+    need(s.base?.[side] === undefined || BASE_ROUNDS.includes(s.base[side]!), `base.${side} must be one of ${BASE_ROUNDS.join(', ')}`);
+    wholeTable(s.published?.[side] ?? {}, side, s.base?.[side]);
     for (const id of s.heldOut[side]) need(decksOf(side).some(d => d.id === id), `held-out deck ${id} is not a ${side} deck`);
   }
   return s;
@@ -158,14 +190,21 @@ export function keepDeals(settings: LearnSettings, block: string, step: number):
 export function blockFrame(settings: LearnSettings) {
   const side = settings.side;
   const opp = otherSide(side);
-  const published = { [side]: wholeTable(settings.published?.[side]), [opp]: wholeTable(settings.published?.[opp]) } as Record<Side, Record<string, number>>;
+  const published = { [side]: wholeTable(settings.published?.[side], side, settings.base?.[side]), [opp]: wholeTable(settings.published?.[opp], opp, settings.base?.[opp]) } as Record<Side, Record<string, number>>;
   const tuned = { entries: learnEntries(side, published[side], settings.fixed), published: published[side] };
   const opponent = { entries: learnEntries(opp, published[opp]), published: published[opp] };
   const centre = toSearch(buildSpace(tuned.entries), published[side]);
   return { side, tuned, opponent, centre };
 }
 
-const common = (settings: LearnSettings, debtsOff: boolean): StepSettings => ({ gameCapSeconds: settings.gameCapSeconds, maxGamesPerProcess: settings.maxGamesPerProcess, debtsOff });
+const common = (settings: LearnSettings, debtsOff: boolean): StepSettings => ({
+  gameCapSeconds: settings.gameCapSeconds,
+  maxGamesPerProcess: settings.maxGamesPerProcess,
+  debtsOff,
+  ...(settings.base ? { base: { corp: settings.base.corp ?? 'round-0', runner: settings.base.runner ?? 'round-0' } } : {}),
+});
+/** spsa.marginEps for an SPSA step's settings (absent at 0: today's objective, bit-exact). */
+export const marginSettings = (settings: LearnSettings): StepSettings => (settings.spsa.marginEps ? { marginEps: settings.spsa.marginEps } : {});
 
 /** A step started by hand: the pilot or the screen, at the block's centre. */
 export function planFirst(settings: LearnSettings, block: string, step: number, kind: StepKind, sha: string): StepFile {
@@ -192,7 +231,7 @@ function spsaStepFile(settings: LearnSettings, prev: StepFile, state: SpsaState)
     tuned: prev.tuned,
     opponent: prev.opponent,
     theta: state.theta,
-    settings: { ...common(settings, settings.trainingDebtsOff), spsa: state },
+    settings: { ...common(settings, settings.trainingDebtsOff), ...marginSettings(settings), spsa: state },
     deals: trainingDeals(settings, prev.block, step, settings.spsa.pairs),
   });
 }
@@ -200,7 +239,8 @@ function spsaStepFile(settings: LearnSettings, prev: StepFile, state: SpsaState)
 /** The block's start in search space (the published table): check and keep compare against it. */
 const startOf = (file: StepFile) => toSearch(buildSpace(file.tuned.entries), file.tuned.published);
 
-export type Next = { plan: StepFile } | { stop: string };
+/** The next step's file, or why the chain stops; `hold`: the next file is planned but the chain stops before it. */
+export type Next = { plan: StepFile; hold?: string } | { stop: string };
 
 /** The step after a finished one (its summary computed), or why the chain stops. */
 export function planNext(settings: LearnSettings, prev: StepFile, summary: StepSummary): Next {
@@ -237,7 +277,9 @@ export function planNext(settings: LearnSettings, prev: StepFile, summary: StepS
       const a = settings.spsa.a ?? (median > 0 ? gainFor(settings.spsa.firstMove ?? 0.1, median, A) : null);
       if (a === null) return { stop: 'spsa.a not set and the screened coordinates show no gradient to set it from' };
       const st = spsaStart(prev.theta.search, active, spsaSettings({ a, A, steps: settings.spsa.steps, c0: settings.spsa.c0 ?? SPSA_DEFAULTS.c0, cEnd: settings.spsa.cEnd ?? SPSA_DEFAULTS.cEnd, cap: settings.spsa.cap ?? SPSA_DEFAULTS.cap, ...(settings.spsa.gamma !== undefined ? { gamma: settings.spsa.gamma } : {}) }));
-      return { plan: spsaStepFile(settings, prev, st) };
+      const plan = spsaStepFile(settings, prev, st);
+      if (settings.screen.then === 'stop') return { plan, hold: `screen.then is stop: step ${plan.step} (spsa) is planned; set spsa.marginEps from the screen's margin read, then dispatch step ${plan.step} (on a new SHA to take new settings)` };
+      return { plan };
     }
     case 'spsa': {
       const nextState = summary.spsa!.next;
@@ -278,12 +320,20 @@ export function summaryText(file: StepFile, s: StepSummary, next: Next): string 
     body.push(`screen: residual SD ${s.screen.residualSd.toFixed(3)}, mean diff ${s.screen.meanDiff.toFixed(2)} points, BH ${s.screen.fdr}: ${s.screen.passed.length} pass`);
     for (const e of [...s.screen.effects].sort((a, b) => Math.abs(b.z) - Math.abs(a.z))) body.push(`  ${e.pass ? '*' : ' '} ${e.name.padEnd(28)} ${e.beta.toFixed(2).padStart(7)} +/- ${e.se.toFixed(2)}  swing ${e.swing < Math.log(1.5) - 1e-9 ? `x${Math.exp(e.swing).toFixed(3)} (bound)` : 'x1.5'}  z ${e.z.toFixed(2)}  p ${e.p.toFixed(4)}`);
   }
+  if (s.screenMargin) {
+    const m = s.screenMargin;
+    body.push(`screen margin read (${m.pairs} pairs with end states): correlation of win and margin differences ${m.correlation.toFixed(3)}`);
+    const passed = new Set(s.screen?.passed ?? []);
+    for (const e of [...m.effects].sort((a, b) => Math.abs(b.z) - Math.abs(a.z)).filter(e => passed.has(e.name) || Math.abs(e.z) >= 2))
+      body.push(`  ${passed.has(e.name) ? '*' : ' '} ${e.name.padEnd(28)} margin ${e.beta.toFixed(2).padStart(7)} +/- ${e.se.toFixed(2)}  z ${e.z.toFixed(2)}`);
+  }
+  if (s.spsa?.marginEps) body.push(`spsa objective: result + ${s.spsa.marginEps} * margin, ${s.spsa.scored} pairs scored`);
   if (s.spsa) body.push(`spsa: a_k ${s.spsa.ak.toFixed(4)}, c_k ${s.spsa.ck.toFixed(4)}, held ${s.spsa.held.join(' ') || 'none'}; gradient ${s.spsa.gradient.map(g => g.toFixed(3)).join(' ')}`);
   if (s.check) body.push(`check: ${s.check.mean.toFixed(2)} +/- ${s.check.se.toFixed(2)} points (n ${s.check.n}), stop ${s.check.stop}`);
   if (s.keep)
     for (const [name, r] of Object.entries({ combined: s.keep.combined, published: s.keep.published, family: s.keep.family, heldOut: s.keep.heldOut }))
       body.push(`keep ${name}: ${r.mean.toFixed(2)} +/- ${r.se.toFixed(2)} points (n ${r.n}), mean - 2 SE ${r.low.toFixed(2)}`);
   if (s.keep) body.push(`keep verdict: ${s.keep.keep ? 'KEEP' : 'FAIL'} ${s.keep.reasons.join('; ')}`);
-  const tail = 'plan' in next ? `next: step ${next.plan.step} (${next.plan.kind})` : `chain stops: ${next.stop}`;
+  const tail = 'plan' in next ? (next.hold ? `chain stops (next file planned): ${next.hold}` : `next: step ${next.plan.step} (${next.plan.kind})`) : `chain stops: ${next.stop}`;
   return [...head, ...body, tail, ''].join('\n');
 }
