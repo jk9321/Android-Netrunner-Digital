@@ -1045,37 +1045,145 @@ export function detectTableFx(
       }
     }
 
-    // 10e. Trash, Discard & Mill Flights
-    // Installed server/rig trashes and accessed HQ/R&D trashes stage in center with TRASHED stamp (`staged: true`)
+    // 10e. Trash, Discard, Mill & Return-from-Board Flights
+    // Installed server/rig trashes and accessed HQ/R&D trashes stage in center with TRASHED stamp (`staged: true`),
+    // while installed cards returned to HQ/Grip or R&D/Stack (e.g. Hermes, Descent, Tatu-Bola, Test Run) fly back as `return`.
     const scoreIds = new Set([...next.corp.scoreArea, ...next.runner.scoreArea].map(c => c.instanceId));
     const rfgIds = new Set(next.removedFromGame.map(c => c.instanceId));
     const prevRfgIds = new Set(prev.removedFromGame.map(c => c.instanceId));
     const nextArchFaceUpMap = new Map(next.corp.archives.faceUp.map(c => [c.instanceId, c]));
-    let corpServerTrashes = 0;
-    for (const [id, { serverId }] of prevCorpCards) {
-      if (nextCorpCards.has(id) || scoreIds.has(id)) continue;
-      if (rfgIds.has(id) && !prevRfgIds.has(id)) continue;
-      corpServerTrashes += 1;
-      const inFaceUp = nextArchFaceUpMap.get(id);
-      const visibleCode = inFaceUp && !isHidden(inFaceUp) ? inFaceUp.cardCode : null;
-      cardFlights.push({
-        kind: 'trash',
-        side: 'corp',
-        from: `server:${serverId}`,
-        to: 'pile-archives',
-        cardCode: visibleCode,
-        title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
-        badge: 'Trashed',
-        staged: true,
-      });
-    }
-
-    // Corp HQ discard / HQ access-trash
+    const nextArchFaceDownMap = new Map(next.corp.archives.faceDown.map(c => [c.instanceId, c]));
+    const nextHqMap = new Map(next.corp.hq.map(c => [c.instanceId, c]));
+    const nextRdMap = new Map(next.corp.rd.map(c => [c.instanceId, c]));
     const prevArchTotal = prev.corp.archives.faceUp.length + prev.corp.archives.faceDown.length;
     const nextArchTotal = next.corp.archives.faceUp.length + next.corp.archives.faceDown.length;
     const hqShrink = prev.corp.hq.length - next.corp.hq.length;
     const archGain = nextArchTotal - prevArchTotal;
-    const remainingArchGainAfterServer = Math.max(0, archGain - corpServerTrashes - playedIds.size);
+    const archFaceDownGain = next.corp.archives.faceDown.length - prev.corp.archives.faceDown.length;
+    const corpRdGain = next.corp.rd.length - prev.corp.rd.length;
+    const corpNewInstallCount = [...nextCorpCards.keys()].filter(id => !prevCorpCards.has(id)).length;
+    let playedCorpArchCount = 0;
+    let playedCorpFromHandCount = 0;
+    let playedRunnerHeapCount = 0;
+    let playedRunnerFromHandCount = 0;
+    for (const sg of signals) {
+      if (sg.type !== 'play') continue;
+      const isRfg = sg.cardId !== undefined && nextRfgIdSet.has(sg.cardId);
+      if (sg.side === 'corp') {
+        if (sg.fromHand) playedCorpFromHandCount += 1;
+        if (!isRfg) playedCorpArchCount += 1;
+      } else {
+        if (sg.fromHand) playedRunnerFromHandCount += 1;
+        if (!isRfg) playedRunnerHeapCount += 1;
+      }
+    }
+
+    let corpServerTrashes = 0;
+    let corpServerReturnedToHq = 0;
+    let corpServerReturnedToRd = 0;
+    const unmatchedDepartedCorp: { id: string; card: CardInstance; serverId: string }[] = [];
+    for (const [id, { card, serverId }] of prevCorpCards) {
+      if (nextCorpCards.has(id) || scoreIds.has(id)) continue;
+      if (rfgIds.has(id) && !prevRfgIds.has(id)) continue;
+      const inFaceUp = nextArchFaceUpMap.get(id);
+      const inFaceDown = nextArchFaceDownMap.get(id);
+      if (inFaceUp || inFaceDown) {
+        corpServerTrashes += 1;
+        const visibleCode = inFaceUp && !isHidden(inFaceUp) ? inFaceUp.cardCode : null;
+        cardFlights.push({
+          kind: 'trash',
+          side: 'corp',
+          from: `server:${serverId}`,
+          to: 'pile-archives',
+          cardCode: visibleCode,
+          title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
+          badge: 'Trashed',
+          staged: true,
+        });
+      } else if (nextHqMap.has(id)) {
+        corpServerReturnedToHq += 1;
+        const visibleCode = !isHidden(card) && (card.isRezzed || card.faceUp) ? card.cardCode : null;
+        cardFlights.push({
+          kind: 'return',
+          side: 'corp',
+          from: `server:${serverId}`,
+          to: 'hand-corp',
+          cardCode: visibleCode,
+          title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
+          badge: 'Returned',
+        });
+      } else if (nextRdMap.has(id)) {
+        corpServerReturnedToRd += 1;
+        const visibleCode = !isHidden(card) && (card.isRezzed || card.faceUp) ? card.cardCode : null;
+        cardFlights.push({
+          kind: 'return',
+          side: 'corp',
+          from: `server:${serverId}`,
+          to: 'pile-rd',
+          cardCode: visibleCode,
+          title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
+          badge: 'Returned',
+        });
+      } else {
+        unmatchedDepartedCorp.push({ id, card, serverId });
+      }
+    }
+
+    // Pass 2: masked/hidden destinations (Runner view of HQ / facedown Archives, or either view of R&D)
+    let remainingArchHidden = Math.max(0, Math.max(archGain - playedCorpArchCount, archFaceDownGain) - corpServerTrashes);
+    let remainingRdHidden = Math.max(0, corpRdGain - corpServerReturnedToRd);
+    let remainingHqHidden = Math.max(
+      0,
+      next.corp.hq.length -
+        prev.corp.hq.length -
+        corpDrawnCount +
+        corpNewInstallCount +
+        playedCorpFromHandCount -
+        corpServerReturnedToHq,
+    );
+    for (const { card, serverId } of unmatchedDepartedCorp) {
+      const visibleCode = !isHidden(card) && (card.isRezzed || card.faceUp) ? card.cardCode : null;
+      if (remainingArchHidden > 0) {
+        remainingArchHidden -= 1;
+        corpServerTrashes += 1;
+        cardFlights.push({
+          kind: 'trash',
+          side: 'corp',
+          from: `server:${serverId}`,
+          to: 'pile-archives',
+          cardCode: null,
+          badge: 'Trashed',
+          staged: true,
+        });
+      } else if (remainingHqHidden > 0) {
+        remainingHqHidden -= 1;
+        corpServerReturnedToHq += 1;
+        cardFlights.push({
+          kind: 'return',
+          side: 'corp',
+          from: `server:${serverId}`,
+          to: 'hand-corp',
+          cardCode: visibleCode,
+          title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
+          badge: 'Returned',
+        });
+      } else if (remainingRdHidden > 0) {
+        remainingRdHidden -= 1;
+        corpServerReturnedToRd += 1;
+        cardFlights.push({
+          kind: 'return',
+          side: 'corp',
+          from: `server:${serverId}`,
+          to: 'pile-rd',
+          cardCode: visibleCode,
+          title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
+          badge: 'Returned',
+        });
+      }
+    }
+
+    // Corp HQ discard / HQ access-trash
+    const remainingArchGainAfterServer = Math.max(0, archGain - corpServerTrashes - playedCorpArchCount);
     const corpHandDiscards =
       hqShrink > 0 && remainingArchGainAfterServer > 0
         ? Math.min(2, hqShrink, remainingArchGainAfterServer)
@@ -1123,11 +1231,17 @@ export function detectTableFx(
       });
     }
 
-    // Runner Rig trashes (unified center TRASHED stamp -> Heap)
+    // Runner Rig trashes (unified center TRASHED stamp -> Heap) & returns to Grip / Stack
     const nextHeapMap = new Map(next.runner.heap.map(c => [c.instanceId, c]));
+    const nextGripMap = new Map(next.runner.grip.map(c => [c.instanceId, c]));
+    const nextStackMap = new Map(next.runner.stack.map(c => [c.instanceId, c]));
     const runnerRigTrashedIds = new Set<string>();
-    for (const [id, { bucket }] of prevRunnerCards) {
+    let runnerRigReturnedToGrip = 0;
+    let runnerRigReturnedToStack = 0;
+    const unmatchedDepartedRunner: { card: CardInstance; bucket: RigBucket }[] = [];
+    for (const [id, { card, bucket }] of prevRunnerCards) {
       if (nextRunnerCards.has(id)) continue;
+      if (rfgIds.has(id) && !prevRfgIds.has(id)) continue;
       const inHeap = nextHeapMap.get(id);
       if (inHeap) {
         runnerRigTrashedIds.add(id);
@@ -1141,6 +1255,67 @@ export function detectTableFx(
           title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
           badge: 'Trashed',
           staged: true,
+        });
+      } else if (nextGripMap.has(id)) {
+        runnerRigReturnedToGrip += 1;
+        const visibleCode = isHidden(card) ? null : card.cardCode;
+        cardFlights.push({
+          kind: 'return',
+          side: 'runner',
+          from: `rig-${bucket}`,
+          to: 'hand-runner',
+          cardCode: visibleCode,
+          title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
+          badge: 'Returned',
+        });
+      } else if (nextStackMap.has(id)) {
+        runnerRigReturnedToStack += 1;
+        const visibleCode = isHidden(card) ? null : card.cardCode;
+        cardFlights.push({
+          kind: 'return',
+          side: 'runner',
+          from: `rig-${bucket}`,
+          to: 'pile-stack',
+          cardCode: visibleCode,
+          title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
+          badge: 'Returned',
+        });
+      } else {
+        unmatchedDepartedRunner.push({ card, bucket });
+      }
+    }
+    const runnerStackGain = next.runner.stack.length - prev.runner.stack.length;
+    const runnerNewInstallCount = [...nextRunnerCards.keys()].filter(id => !prevRunnerCards.has(id)).length;
+    let remainingRunnerStackHidden = Math.max(0, runnerStackGain - runnerRigReturnedToStack);
+    let remainingGripHidden = Math.max(
+      0,
+      gripDelta - runnerDrawnCount + runnerNewInstallCount + playedRunnerFromHandCount - runnerRigReturnedToGrip,
+    );
+    for (const { card, bucket } of unmatchedDepartedRunner) {
+      const visibleCode = isHidden(card) ? null : card.cardCode;
+      if (remainingRunnerStackHidden > 0) {
+        remainingRunnerStackHidden -= 1;
+        runnerRigReturnedToStack += 1;
+        cardFlights.push({
+          kind: 'return',
+          side: 'runner',
+          from: `rig-${bucket}`,
+          to: 'pile-stack',
+          cardCode: visibleCode,
+          title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
+          badge: 'Returned',
+        });
+      } else if (remainingGripHidden > 0) {
+        remainingGripHidden -= 1;
+        runnerRigReturnedToGrip += 1;
+        cardFlights.push({
+          kind: 'return',
+          side: 'runner',
+          from: `rig-${bucket}`,
+          to: 'hand-runner',
+          cardCode: visibleCode,
+          title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
+          badge: 'Returned',
         });
       }
     }
@@ -1267,7 +1442,7 @@ export function detectTableFx(
     // Runner Stack mill -> Heap
     const stackShrink = prev.runner.stack.length - next.runner.stack.length;
     const heapGain = next.runner.heap.length - prev.runner.heap.length;
-    const accountedHeap = runnerRigTrashedIds.size + runnerGripDiscards + playedIds.size;
+    const accountedHeap = runnerRigTrashedIds.size + runnerGripDiscards + playedRunnerHeapCount;
     const stackMillCount =
       stackShrink > runnerDrawnCount && heapGain > accountedHeap
         ? Math.min(3, stackShrink - runnerDrawnCount, heapGain - accountedHeap)
@@ -1291,11 +1466,12 @@ export function detectTableFx(
     }
 
     // 10f. Recursion & Shuffle-Back Flights
-    const corpRdGain = next.corp.rd.length - prev.corp.rd.length;
-    if (corpRdGain > 0) {
+    const remainingCorpRdGain = Math.max(0, corpRdGain - corpServerReturnedToRd);
+    const remainingCorpHqGain = Math.max(0, next.corp.hq.length - prev.corp.hq.length - corpDrawnCount - corpServerReturnedToHq);
+    if (remainingCorpRdGain > 0) {
       const archShrink = prevArchTotal - nextArchTotal;
       if (archShrink > 0) {
-        const count = Math.min(2, corpRdGain, archShrink);
+        const count = Math.min(2, remainingCorpRdGain, archShrink);
         for (let i = 0; i < count; i++) {
           cardFlights.push({
             kind: 'return',
@@ -1308,7 +1484,7 @@ export function detectTableFx(
           });
         }
       } else if (hqShrink > 0) {
-        const count = Math.min(2, corpRdGain, hqShrink);
+        const count = Math.min(2, remainingCorpRdGain, hqShrink);
         for (let i = 0; i < count; i++) {
           cardFlights.push({
             kind: 'return',
@@ -1321,8 +1497,8 @@ export function detectTableFx(
           });
         }
       }
-    } else if (prevArchTotal > nextArchTotal && next.corp.hq.length > prev.corp.hq.length) {
-      const count = Math.min(2, prevArchTotal - nextArchTotal, next.corp.hq.length - prev.corp.hq.length);
+    } else if (prevArchTotal > nextArchTotal && remainingCorpHqGain > 0) {
+      const count = Math.min(2, prevArchTotal - nextArchTotal, remainingCorpHqGain);
       for (let i = 0; i < count; i++) {
         cardFlights.push({
           kind: 'return',
@@ -1336,11 +1512,12 @@ export function detectTableFx(
       }
     }
 
-    const runnerStackGain = next.runner.stack.length - prev.runner.stack.length;
+    const remainingRunnerStackGain = Math.max(0, runnerStackGain - runnerRigReturnedToStack);
+    const remainingRunnerGripGain = Math.max(0, gripDelta - runnerDrawnCount - runnerRigReturnedToGrip);
     const heapShrink = prev.runner.heap.length - next.runner.heap.length;
-    if (runnerStackGain > 0) {
+    if (remainingRunnerStackGain > 0) {
       if (heapShrink > 0) {
-        const count = Math.min(2, runnerStackGain, heapShrink);
+        const count = Math.min(2, remainingRunnerStackGain, heapShrink);
         for (let i = 0; i < count; i++) {
           cardFlights.push({
             kind: 'return',
@@ -1353,7 +1530,7 @@ export function detectTableFx(
           });
         }
       } else if (gripDelta < 0) {
-        const count = Math.min(2, runnerStackGain, -gripDelta);
+        const count = Math.min(2, remainingRunnerStackGain, -gripDelta);
         for (let i = 0; i < count; i++) {
           cardFlights.push({
             kind: 'return',
@@ -1366,8 +1543,8 @@ export function detectTableFx(
           });
         }
       }
-    } else if (heapShrink > 0 && gripDelta > 0) {
-      const count = Math.min(2, heapShrink, gripDelta);
+    } else if (heapShrink > 0 && remainingRunnerGripGain > 0) {
+      const count = Math.min(2, heapShrink, remainingRunnerGripGain);
       for (let i = 0; i < count; i++) {
         cardFlights.push({
           kind: 'return',

@@ -6,6 +6,9 @@ import { createCardInstance, executeAction } from '../src/core';
 import { derez, swapIce, syncDerivedStats } from '../src/core/engine/cardEffects';
 import { grantRunSubroutines } from '../src/core/engine/ice';
 import { signalReveal } from '../src/core/engine/signals';
+import { returnInstalledToHQ, swapInstalledWithHQ } from '../src/core/scripts/liberation/corp/helpers';
+import { newViewIds, viewFor } from '../src/core/view';
+import { stateFromView } from '../src/core/view/reconstruct';
 import {
   clearTableFx,
   detectTableFx,
@@ -408,5 +411,144 @@ describe('Wired TableHooks animations', () => {
     );
     expect(corpHtml).toContain(`data-testid="chosen-by-${iceId}"`);
     expect(corpHtml).toContain('Boomerang');
+  });
+
+  it('11. Returning an installed Corp card to HQ (Hermes / swap) emits a return flight, never a staged Trashed animation', () => {
+    const s = newGame();
+    s.turnNumber = 2;
+    const cardId = installCorpForTest(s, OFFWORLD, 'remote-1', false);
+    const installed = s.corp.servers['remote-1'].root.find(c => c.instanceId === cardId)!;
+
+    // Build masked Runner views before & after Hermes bounces the unrezzed card to HQ
+    let runnerIds = newViewIds();
+    const prevRunnerView = viewFor(s, 'runner', runnerIds, 'g1');
+    runnerIds = prevRunnerView.ids;
+    const prevRunnerState = stateFromView(prevRunnerView.view);
+    const prevCorpState = structuredClone(s);
+
+    expect(returnInstalledToHQ(s, installed)).toBe(true);
+
+    const nextRunnerView = viewFor(s, 'runner', runnerIds, 'g1');
+    const nextRunnerState = stateFromView(nextRunnerView.view);
+
+    // Runner masked view: HQ holds hidden placeholders, yet Hermes must emit `return` -> hand-corp and zero `trash` flights
+    const runnerFx = detectTableFx(prevRunnerState, nextRunnerState, 'corp');
+    expect(runnerFx.cardFlights.filter(f => f.kind === 'trash')).toEqual([]);
+    expect(runnerFx.cardFlights).toContainEqual(
+      expect.objectContaining({
+        kind: 'return',
+        side: 'corp',
+        from: 'server:remote-1',
+        to: 'hand-corp',
+        cardCode: null,
+        badge: 'Returned',
+      }),
+    );
+
+    // Corp view: exact instanceId lands in HQ -> also emits `return` -> hand-corp and zero `trash` flights
+    const corpFx = detectTableFx(prevCorpState, s, 'runner');
+    expect(corpFx.cardFlights.filter(f => f.kind === 'trash')).toEqual([]);
+    expect(corpFx.cardFlights).toContainEqual(
+      expect.objectContaining({
+        kind: 'return',
+        side: 'corp',
+        from: 'server:remote-1',
+        to: 'hand-corp',
+        cardCode: null,
+        badge: 'Returned',
+      }),
+    );
+
+    // Tatu-Bola / Project Yagi-Uda swap in masked Runner view (net HQ count delta is 0): still emits `return`, never `trash`
+    const sSwap = newGame();
+    sSwap.turnNumber = 2;
+    const swapTargetId = installCorpForTest(sSwap, OFFWORLD, 'remote-1', false);
+    const swapTarget = sSwap.corp.servers['remote-1'].root.find(c => c.instanceId === swapTargetId)!;
+    const incoming = sSwap.corp.hq[0];
+    let swapIds = newViewIds();
+    const prevSwapView = viewFor(sSwap, 'runner', swapIds, 'g2');
+    swapIds = prevSwapView.ids;
+    expect(swapInstalledWithHQ(sSwap, swapTarget, incoming)).toBe(true);
+    const nextSwapView = viewFor(sSwap, 'runner', swapIds, 'g2');
+    const swapFx = detectTableFx(stateFromView(prevSwapView.view), stateFromView(nextSwapView.view), 'corp');
+    expect(swapFx.cardFlights.filter(f => f.kind === 'trash')).toEqual([]);
+    expect(swapFx.cardFlights).toContainEqual(
+      expect.objectContaining({ kind: 'return', side: 'corp', from: 'server:remote-1', to: 'hand-corp', badge: 'Returned' }),
+    );
+  });
+
+  it('12. Facedown Corp server trash still stages TRASHED, while R&D and Runner rig returns emit return flights', () => {
+    // Unrezzed Corp card trashed facedown into Archives in masked Runner view -> still staged `trash`
+    const sTrash = newGame();
+    sTrash.turnNumber = 2;
+    const trashedId = installCorpForTest(sTrash, OFFWORLD, 'remote-1', false);
+    let trashIds = newViewIds();
+    const prevTrashView = viewFor(sTrash, 'runner', trashIds, 'g3');
+    trashIds = prevTrashView.ids;
+    const [removed] = sTrash.corp.servers['remote-1'].root.splice(
+      sTrash.corp.servers['remote-1'].root.findIndex(c => c.instanceId === trashedId),
+      1,
+    );
+    sTrash.corp.archives.faceDown.push(removed);
+    const nextTrashView = viewFor(sTrash, 'runner', trashIds, 'g3');
+    const trashFx = detectTableFx(stateFromView(prevTrashView.view), stateFromView(nextTrashView.view), 'corp');
+    expect(trashFx.cardFlights).toContainEqual(
+      expect.objectContaining({
+        kind: 'trash',
+        side: 'corp',
+        from: 'server:remote-1',
+        to: 'pile-archives',
+        cardCode: null,
+        badge: 'Trashed',
+        staged: true,
+      }),
+    );
+
+    // Installed Corp card returned to R&D in masked Runner view -> `return` to pile-rd, no `trash`
+    const sRd = newGame();
+    sRd.turnNumber = 2;
+    const rdIceId = installIceForTest(sRd, PALISADE, 'hq', true);
+    let rdIds = newViewIds();
+    const prevRdView = viewFor(sRd, 'runner', rdIds, 'g4');
+    rdIds = prevRdView.ids;
+    const [bouncedIce] = sRd.corp.servers.hq.ice.splice(
+      sRd.corp.servers.hq.ice.findIndex(c => c.instanceId === rdIceId),
+      1,
+    );
+    sRd.corp.rd.push(bouncedIce);
+    const nextRdView = viewFor(sRd, 'runner', rdIds, 'g4');
+    const rdFx = detectTableFx(stateFromView(prevRdView.view), stateFromView(nextRdView.view), 'corp');
+    expect(rdFx.cardFlights.filter(f => f.kind === 'trash')).toEqual([]);
+    expect(rdFx.cardFlights).toContainEqual(
+      expect.objectContaining({
+        kind: 'return',
+        side: 'corp',
+        from: 'server:hq',
+        to: 'pile-rd',
+        cardCode: PALISADE,
+        badge: 'Returned',
+      }),
+    );
+
+    // Runner rig card returned to Grip and Stack -> `return` flights, no `trash`
+    const sRig = newGame();
+    sRig.turnNumber = 2;
+    const hw = createCardInstance(sRig, TELEWORK);
+    sRig.runner.rig.resources.push(hw);
+    const prevRig = structuredClone(sRig);
+    sRig.runner.rig.resources.pop();
+    sRig.runner.grip.push(hw);
+    const gripFx = detectTableFx(prevRig, sRig, 'corp');
+    expect(gripFx.cardFlights.filter(f => f.kind === 'trash')).toEqual([]);
+    expect(gripFx.cardFlights).toContainEqual(
+      expect.objectContaining({
+        kind: 'return',
+        side: 'runner',
+        from: 'rig-resources',
+        to: 'hand-runner',
+        cardCode: TELEWORK,
+        badge: 'Returned',
+      }),
+    );
   });
 });
