@@ -240,9 +240,10 @@ function rehydrate(state: GameState, value: unknown): unknown {
  * another is triggered (rules 9.2.8d): the cards not reached yet are returned, for the caller to park.
  *
  * The player chooses the order (9.2.8d): when the first ability to ask has asked and another card's would ask too, the
- * order question goes in front of its question (askOrder). Only abilities that ask are ordered: the order of the others
- * changes nothing a player decides (the 9.6.10 Aesop's Pawnshop + Drug Dealer case, where it does, is a known gap:
- * tracker X-08). `picked`: the card the player chose, resolved before the rest are ordered again.
+ * order question goes in front of its question (askOrder). A card marked ordersWithAskers, whose ability resolves
+ * without asking ahead of one that would ask, is ordered too, before either triggers (unaskedFirst: Chisel and Devil
+ * Charm on one encounter). Other non-asking abilities are not ordered (the 9.6.10 Aesop's Pawnshop + Drug Dealer case,
+ * a known gap). `picked`: the card the player chose, resolved before the rest are ordered again.
  */
 function runHandlers(
   state: GameState,
@@ -268,6 +269,9 @@ function runHandlers(
         if (chosen) ordering = !abilityOrderHook.off;
         continue;
       }
+      // A card whose ability would only change the game (no question) goes first in the engine's order; when a later
+      // card's would ask, the player picks the order before either is triggered (9.2.8d: Devil Charm before Chisel)
+      if (ordering && unaskedFirst(state, event, card, cards.slice(i + 1), forced)) return cards.slice(i);
       const mark = ordering ? fingerprint(state) : undefined;
       const snap = mark !== undefined && abilityOrderHook.audit ? structuredClone(state) : undefined;
       const logAt = state.log.length;
@@ -287,6 +291,29 @@ function runHandlers(
   } finally {
     firstsAt = outer;
   }
+}
+
+/**
+ * Whether `card`'s ability (a card marked ordersWithAskers), triggered now, would change the game without asking while a
+ * later card's would ask; if so the order question is asked with neither triggered (askOrder, `unrun`). Tried on a copy
+ * only for a marked card with a later card of another code handling the event.
+ */
+function unaskedFirst(state: GameState, event: TriggerEvent, card: CardInstance, rest: CardInstance[], forced: Set<string>): boolean {
+  if (!getCardScript(card.cardCode)?.ordersWithAskers || !rest.some(c => c.cardCode !== card.cardCode && handlerOf(c, event))) return false;
+  const copy = structuredClone(state);
+  const mine = findCardAnywhere(copy, card.instanceId);
+  if (!mine) return false;
+  const n = copy.pendingPrompts.length;
+  try {
+    handlerOf(card, event)!({ state: copy, card: mine, side: cardDef(card).side_code }, rehydrate(copy, structuredClone(event)) as TriggerEvent);
+  } catch {
+    return false; // it throws when run: as today, it throws when it runs for real
+  }
+  if (copy.pendingPrompts.length > n || fingerprint(copy) === fingerprint(state)) return false;
+  const others = whoAsks(state, event, rest, forced, card);
+  if (!others.length) return false;
+  askOrder(state, card, others, state.pendingPrompts.length, state.log.length, true);
+  return true;
 }
 
 type Handler = (ctx: { state: GameState; card: CardInstance; side: SideCode }, e: TriggerEvent) => void;
@@ -364,7 +391,7 @@ function whoAsks(state: GameState, event: TriggerEvent, cards: CardInstance[], f
  * Asks the cards' controller which of these abilities resolves first (rules 9.2.8d), in front of the first one's
  * questions (`asked`: the prompts before them). Option 0, the one that asked, is the engine's order.
  */
-function askOrder(state: GameState, first: CardInstance, others: CardInstance[], asked: number, logAt: number): void {
+function askOrder(state: GameState, first: CardInstance, others: CardInstance[], asked: number, logAt: number, unrun = false): void {
   const askers = [first, ...others];
   const withdraw = state.pendingPrompts.slice(asked).map(p => p.id);
   const logged = state.log.length - logAt;
@@ -373,7 +400,7 @@ function askOrder(state: GameState, first: CardInstance, others: CardInstance[],
     side: cardDef(first).side_code,
     message: 'These abilities triggered together: choose the one to resolve first.',
     options: askers.map(c => ({ id: c.instanceId, label: cardDef(c).title })),
-    source: { cardCode: first.cardCode, instanceId: first.instanceId, step: ABILITY_ORDER_STEP, data: { ids: askers.map(c => c.instanceId), withdraw, logAt, logged } },
+    source: { cardCode: first.cardCode, instanceId: first.instanceId, step: ABILITY_ORDER_STEP, data: { ids: askers.map(c => c.instanceId), withdraw, logAt, logged, ...(unrun ? { unrun } : {}) } },
   });
   state.pendingPrompts.splice(asked, 0, state.pendingPrompts.pop()!);
 }
@@ -381,15 +408,22 @@ function askOrder(state: GameState, first: CardInstance, others: CardInstance[],
 /**
  * The answer to the order question. The first card (option 0): its questions stand, nothing moves. Another card: the
  * first card's questions and log lines are withdrawn (it had done nothing else, fingerprint) and it goes back into the parked record
- * behind the chosen card, which is marked as picked and resolves next.
+ * behind the chosen card, which is marked as picked and resolves next. `unrun` (asked before any of them triggered,
+ * unaskedFirst): whichever is chosen, it is marked as picked and goes first.
  */
-export function answerAbilityOrder(state: GameState, ids: string[], withdraw: string[], log: { at: number; n: number }, chosen: string): void {
-  const [first, ...others] = ids;
-  if (chosen === first || !others.includes(chosen)) return;
+export function answerAbilityOrder(state: GameState, ids: string[], withdraw: string[], log: { at: number; n: number }, chosen: string, unrun = false): void {
+  const first = ids[0];
+  if (!ids.includes(chosen) || (chosen === first && !unrun)) return;
   const rec = (state.whenSettled ?? []).find(
-    (r): r is Extract<SettledEvent, { type: 'trigger_rest' }> => r.type === 'trigger_rest' && others.every(id => r.cardIds.includes(id))
+    (r): r is Extract<SettledEvent, { type: 'trigger_rest' }> => r.type === 'trigger_rest' && ids.slice(unrun ? 0 : 1).every(id => r.cardIds.includes(id))
   );
   if (!rec) return;
+  // Asked before any of them triggered (unaskedFirst): the chosen card goes first, the rest keep their order
+  if (unrun) {
+    rec.cardIds = [chosen, ...rec.cardIds.filter(id => id !== chosen)];
+    rec.picked = chosen;
+    return;
+  }
   state.pendingPrompts = state.pendingPrompts.filter(p => !withdraw.includes(p.id));
   // Its lines come again when it resolves; taken out only when nothing was logged after them (log ids are positions)
   if (state.log.length === log.at + log.n) state.log.splice(log.at, log.n);

@@ -186,8 +186,8 @@ function runScriptAnswer(
   if (source.step === MEMORY_LIMIT_STEP && answer.kind === 'effect_choice') return answerMemoryLimit(state, answer.optionId);
   // The order of abilities that triggered together (rules 9.2.8d) is the game's, not a card's
   if (source.step === ABILITY_ORDER_STEP && answer.kind === 'effect_choice') {
-    const d = source.data as { ids: string[]; withdraw: string[]; logAt: number; logged: number };
-    return answerAbilityOrder(state, d.ids, d.withdraw, { at: d.logAt, n: d.logged }, answer.optionId);
+    const d = source.data as { ids: string[]; withdraw: string[]; logAt: number; logged: number; unrun?: boolean };
+    return answerAbilityOrder(state, d.ids, d.withdraw, { at: d.logAt, n: d.logged }, answer.optionId, d.unrun);
   }
   const card = findCardAnywhere(state, source.instanceId);
   const script = getCardScript(source.cardCode);

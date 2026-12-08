@@ -21,6 +21,8 @@ const onInstall = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext, e: 
 // Otherwise, place 1 virus counter on this program.
 const chisel: CardScript = {
   installsOnIce: true,
+  // Devil Charm (or any strength cut that asks) triggering on the same encounter can resolve first (rules 9.2.8d)
+  ordersWithAskers: true,
   liveValue: (_state, card) => `Host ice −${counters(card, 'virus')} strength`,
   modifiers: { iceStrength: (_state, self, ice) => (ice.instanceId === self.hostedOnId ? -counters(self, 'virus') : 0) },
   triggers: {

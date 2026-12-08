@@ -36,6 +36,13 @@ export interface CardScript {
    * while the card is inactive (rules 9.1.8e). Read through advancementRequirement() (engine/cardEffects.ts).
    */
   advancementRequirement?(state: GameState, self: Card): number;
+  /**
+   * Its triggered ability resolves without asking, but what it does reads what another ability triggered with it can
+   * change (Chisel reads the ice's strength, which Devil Charm lowers). When a later ability that asks triggers with it,
+   * the player orders them before either resolves (rules 9.2.8d, triggers.ts unaskedFirst). Opt-in: an order question
+   * for every non-asking ability would mostly ask about orders that change nothing.
+   */
+  ordersWithAskers?: true;
   /** A stub the set scaffold wrote (scripts/new-set.ts): tests/cardCoverage.test.ts fails while any remain. */
   unfinished?: true;
   /**

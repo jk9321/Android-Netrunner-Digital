@@ -99,6 +99,34 @@ describe('Downfall: Runner programs', () => {
     expect(u.corp.servers.hq.ice.some(c => c.instanceId === ice)).toBe(false);
   });
 
+  // Issue #89 (Jeff's beta game): Chisel and Devil Charm both trigger as the Runner encounters Chisel's host. Rules 9.2.8d:
+  // "The player with priority during a reaction window may trigger their pending abilities in any order". Chisel resolves
+  // without a question, so before it triggers the Runner is asked which goes first.
+  it('26003 Chisel with Devil Charm (rules 9.2.8d): the Runner picks the order; Devil Charm first lets Chisel trash the ice', () => {
+    let s = newGame();
+    const ice = installIceForTest(s, SG.palisade, 'hq');
+    let chisel: string;
+    [s, chisel] = runnerInstall(s, D.chisel, ice);
+    const charm = rig(s, '26068', 'hardware');
+    s = cont(run(s, 'hq'));
+    expect(source(s)).toMatchObject({ cardCode: D.chisel, step: 'ability-order' });
+    expect((prompt(s) as { options: { id: string }[] }).options.map(o => o.id)).toEqual([chisel, charm]);
+    expect(counters(card(s, chisel), 'virus')).toBe(0);
+    const t = structuredClone(s);
+    // Devil Charm first: Palisade 2 - 6 = -4, so Chisel trashes it
+    s = choose(s, charm);
+    expect(source(s)).toMatchObject({ cardCode: '26068', step: 'use' });
+    s = choose(s, 'yes');
+    expect(s.corp.servers.hq.ice.some(c => c.instanceId === ice)).toBe(false);
+    // Chisel first (option 0, the engine's order): a counter at strength 2, then Devil Charm; Palisade stays
+    let u = choose(t, chisel);
+    expect(counters(card(u, chisel), 'virus')).toBe(1);
+    expect(source(u)).toMatchObject({ cardCode: '26068', step: 'use' });
+    u = choose(u, 'yes');
+    expect(u.corp.servers.hq.ice.some(c => c.instanceId === ice)).toBe(true);
+    expect(iceStrength(u, card(u, ice))).toBe(2 - 1 - 6);
+  });
+
   it('26004 Stargate runs R&D once per turn and, instead of breaching, trashes 1 of the top 3 cards', () => {
     let s = newGame();
     startRunnerTurn(s);
