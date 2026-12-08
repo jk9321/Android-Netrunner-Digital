@@ -192,13 +192,15 @@ describe('I83 the per-code readers (Corp coordinator pin 1: certainHandCards on 
     // X-05: keys moved with their boards in the rewritten replays (an order question adds a move, report-45 lost one the
     // closed window no longer asks; scripts/x05/rewrite-move-fixtures.ts). X-09: report-23 after 269 and report-50 after 49
     // moved back one (Poétrï's order question no longer offered; scripts/x05/rewrite-x09.ts)
-    // A human game added later (report-90) has its boards' values as recorded when it was added.
+    // A human game added later is not pinned unless its boards are added to the base (report-90 was).
     const base: Record<string, string> = JSON.parse(readFileSync('tests/fixtures/i83/certain-hand-base.json', 'utf8'));
     const grew = new Set(['report-17.json@180:corp', 'report-17.json@202:corp', 'report-17.json@210:corp', 'report-17.json@215:corp', 'report-18.json@323:corp', 'report-48.json@58:corp', 'report-48.json@76:corp', 'report-48.json@80:corp', 'report-48.json@92:corp']);
+    const pinnedFiles = new Set(Object.keys(base).map(k => k.split('@')[0]));
     let n = 0;
     for (const [key, s] of humanTurnStarts()) {
       for (const owner of ['corp', 'runner'] as const) {
         const k = `${key}:${owner}`;
+        if (!(k in base) && !pinnedFiles.has(key.split('@')[0])) continue; // a human game added after the base was made
         const now = certainHandCards(s, owner).map(c => c.instanceId);
         const was = base[k].split(',').filter(Boolean);
         if (grew.has(k)) {
