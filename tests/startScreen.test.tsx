@@ -11,6 +11,7 @@ import { DeckPicker } from '../src/ui/components/DeckPicker';
 import type { OnlineRole, PlayMode } from '../src/ui/components/DeckPicker';
 import { matchesDeckQuery, summarize } from '../src/ui/deckPickerUtils';
 import { STARTER_DECKS, DeckList, betaDefaultDecks } from '../src/data/decks';
+import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { LOBBY_ERROR_TEXT, codeFromPath, createGame, inviteLink, joinGame, lookupGame, onlineDeckProblems, roomPresence, submission } from '../src/net/lobby';
 import { PROTOCOL_VERSION } from '../src/net/protocol';
 import type { LobbyInfo } from '../src/net/protocol';
@@ -253,15 +254,15 @@ describe('Deck picker format badges', () => {
     expect(byId.get('syndicate-starter')!.displayFormats).toEqual(['casual']);
     expect(byId.get('syndicate-starter')!.casualReason).toMatch(/starter-only identity/);
     expect(byId.get('catalyst-starter')!.displayFormats).toEqual(['casual']);
-    // Decks with cards banned in Standard & rotated/banned from Startup -> Casual with ban reason
-    expect(byId.get('nrdb-baz-tax-evasion')!.displayFormats).toEqual(['casual']);
-    expect(byId.get('nrdb-baz-tax-evasion')!.casualReason).toMatch(/Trick Shot is banned in Standard/);
+    // A Standard-banned identity that Startup doesn't hold either -> Casual with ban reason
+    expect(byId.get('nrdb-florian-sable')!.displayFormats).toEqual(['casual']);
+    expect(byId.get('nrdb-florian-sable')!.casualReason).toMatch(/Sintashta: Symphonic Prodigy is banned in Standard/);
     // Startup-legal deck with a Standard-banned identity -> Startup only
     expect(byId.get('vp-reflections-on-the-past')!.displayFormats).toEqual(['startup']);
     // Standard-only deck -> Standard
     expect(byId.get('nrdb-lizard-enforcement')!.displayFormats).toEqual(['standard']);
-    // Legal in both Startup and Standard -> both badges
-    expect(byId.get('vp-zwift-deth')!.displayFormats).toEqual(['startup', 'standard']);
+    // Legal in both Startup and Standard -> both badges (no beta default is any more: a test deck)
+    expect(summarize(NRDB_TEST_DECKS.find(d => d.id === 'vp-zwift-deth')!).displayFormats).toEqual(['startup', 'standard']);
     // Every deck gets at least one badge
     for (const s of byId.values()) {
       expect(s.displayFormats.length).toBeGreaterThan(0);

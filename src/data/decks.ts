@@ -74,8 +74,8 @@ export const BETA_DEFAULT_DECK_IDS: string[] = [
   'syndicate-starter',
   'std-butts-in-seats', // Haas-Bioroid: Precision Design
   'std-myoshued-leogards', // LEO Construction
-  'nrdb-wage-working', // Poétrï Luxury Brands
-  'nrdb-oof', // Thunderbolt Armaments
+  'nrdb-nightmare-of-the-moon', // Poétrï Luxury Brands
+  'nrdb-brasilia-df', // Thunderbolt Armaments
   'std-flower-in-a-hurricane', // Jinteki: Restoring Humanity
   'std-ca-phe-trung', // AU Co.
   'nrdb-honest-pt', // PT Untaian
@@ -88,13 +88,13 @@ export const BETA_DEFAULT_DECK_IDS: string[] = [
   'nrdb-big-hands', // Epiphany Analytica (Steal a Stoke's IP Enforcement loop was too hard for the AI)
   'std-no-docs-allowed', // Weyland Consortium: Built to Last
   'nrdb-improved-handgun', // BANGUN
-  'vp-zwift-deth', // The Zwicky Group
+  'nrdb-standard-corp-mundial-2026', // The Zwicky Group
   'nrdb-startup-regards', // Nuvem SA
   'std-nobody-has-to-drown', // Thule Subsea (Parhelion)
   'nrdb-absolution-is-denied-for', // Issuaq Adaptics (Parhelion)
   'nrdb-hmrc-cordon', // Pravdivost Consulting (Midnight Sun)
   'std-efficiency-ob', // Ob Superheavy Logistics (Midnight Sun)
-  'nrdb-mirages', // MirrorMorph: Endless Iteration (Downfall)
+  'nrdb-purple-snake-fa-mirrormorph', // MirrorMorph: Endless Iteration (Downfall)
   'nrdb-only-hyoubu', // Hyoubu Institute (Downfall)
   'nrdb-live-service', // GameNET (Uprising)
   'nrdb-space-prison', // Earth Station (Uprising)
@@ -102,15 +102,15 @@ export const BETA_DEFAULT_DECK_IDS: string[] = [
   'catalyst-starter',
   'std-i-love-hate', // René "Loup" Arcemont
   'nrdb-new-bananas', // Ryō "Phoenix" Ōno
-  'vp-they-are-huge-with-it', // Topan
+  'nrdb-crash-box', // Topan
   'nrdb-kessleroid-isnt-real', // Sebastião Souza Pessoa
   'std-cemmodeluxe-s-ma-zahya', // Zahya Sadeghi
-  'nrdb-baz-tax-evasion', // Barry "Baz" Wong
+  'nrdb-tranq-deck', // Barry "Baz" Wong
   'std-goodstuff-muslihat', // MuslihaT
   'std-ribbon-factory', // Virtual Intelligence, P.I.
   'nrdb-bypass-orris-bypass', // Mercury
   'std-up-in-arms', // Tāo Salonga
-  'nrdb-read-write-dewi', // Dewi Subrotoputri
+  'nrdb-dewi-and-the-drones', // Dewi Subrotoputri
   'std-the-emerald-tablet', // Magdalene Keino-Chemutai
   'nrdb-hiram-made-me-want', // Hiram "0mission" Svensson
   'std-umbrella-supremacy', // Arissana Rocha Nahu
