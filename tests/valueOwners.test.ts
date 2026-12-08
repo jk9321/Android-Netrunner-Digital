@@ -47,11 +47,13 @@ const P3_GAPS: Record<string, number> = {
 /*
  * Midnight Sun (rough new-set values, 2026-12-07): its 10 Corp formula cards take their cost off once, and four sit on the
  * same floor unrezzed on this board: Trieste Model Bioroids with no rezzed bioroid, Moon Pool and Vladisibirsk City Grid at
- * both scores, Mavirus at score 4.
+ * both scores, Mavirus at score 4. Moon Pool rezzed is a card's worth (cardRate) less its cost, and the Corp prices an ice in
+ * R&D installed where its order would put it, with its share of the money (handValues.ts deckPlayedWorth): on this board
+ * the draw is worth 0.60 more at score 0 and 0.28 at score 4, so the gap is 1.56 and 1.89 (triage V).
  */
 const FLOORED: Record<number, Record<string, number>> = {
-  0: { 'Vovô Ozetti': 0.23, 'Wage Workers': 0.61, 'Cybersand Harvester': 0.51, 'Hearts and Minds': 0.09, 'Nanisivik Grid': 1.52, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 2.16, 'Vladisibirsk City Grid': 0.8 },
-  4: { 'Wage Workers': 0.79, 'Cybersand Harvester': 0.69, 'Hearts and Minds': 0.21, 'Magistrate Revontulet': 0.05, 'Nanisivik Grid': 1.52, 'Vera Ivanovna Shuyskaya': 0.89, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 2.17, 'Vladisibirsk City Grid': 0.8, Mavirus: 0.97 },
+  0: { 'Vovô Ozetti': 0.23, 'Wage Workers': 0.61, 'Cybersand Harvester': 0.51, 'Hearts and Minds': 0.09, 'Nanisivik Grid': 1.52, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 1.56, 'Vladisibirsk City Grid': 0.8 },
+  4: { 'Wage Workers': 0.79, 'Cybersand Harvester': 0.69, 'Hearts and Minds': 0.21, 'Magistrate Revontulet': 0.05, 'Nanisivik Grid': 1.52, 'Vera Ivanovna Shuyskaya': 0.89, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 1.89, 'Vladisibirsk City Grid': 0.8, Mavirus: 0.97 },
 };
 
 describe('valuation V-A known answers', () => {
