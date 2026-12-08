@@ -304,8 +304,11 @@ export interface CardAI {
   runner?: (state: GameState, code: string, card?: CardInstance) => number;
   /** Corp root card: its worth once rezzed, less the rez cost, where corp() doesn't say (effectValues.ts rezzedWorth). */
   rezzed?: (state: GameState, card: CardInstance, rezCost: number) => number;
-  /** A run it starts (run event, run ability): what the card adds to that run (prompts.ts runEventOptions; runs.ts RunOptions). */
-  run?: (state?: GameState) => RunOptions;
+  /**
+   * A run it starts (run event, run ability): what the card adds to that run (prompts.ts runEventOptions; runs.ts RunOptions).
+   * `serverId`: the server run, where the caller knows it (Pinhole Threading reads the other servers' roots).
+   */
+  run?: (state?: GameState, serverId?: string) => RunOptions;
   /** One counter on it, by type (counterValues.ts COUNTER_WORTH). */
   counters?: Partial<Record<CounterType, CounterWorth>>;
   /** One counter on it worked out from what it turns into. */

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { actingSide, createCardInstance, executeAction, findCardAnywhere, GameState, PromptChoice } from '../src/core';
 import { createAgent } from '../src/ai';
-import { answerPrompt, sabotagePick } from '../src/ai/prompts';
-import { breakPlans, breakRoom, clickBreaks, runBudget } from '../src/ai/runs';
+import { answerPrompt, runEventOptions, sabotagePick } from '../src/ai/prompts';
+import { breakPlans, breakRoom, clickBreaks, rootCardAccess, runBudget } from '../src/ai/runs';
 import { accessHit, placedBeforeAccess } from '../src/ai/effectValues';
 import { winNowAction } from '../src/ai/winNow';
 import { corpDecksOut } from '../src/ai/valueModel';
@@ -433,5 +433,54 @@ describe('Midnight Sun usage-count boards', () => {
     const id = giveCard(s, 'runner', M.backstitching);
     const worth = inDecision(s, 'runner', () => playedWorth(s, card(s, id)));
     expect(worth).toBeGreaterThan(0);
+  });
+});
+
+describe('Pinhole Threading reads the root it can reach', () => {
+  const PINHOLE = '33013';
+  /** A rezzed Nico Campaign holding 9 credits (trash 2) behind Palisade in remote 1, the Runner on 6 credits with 3 clicks. */
+  function nicoBoard(): { s: GameState; nico: string } {
+    const s = newGame(5);
+    emptyHQ(s);
+    const nico = installCorpForTest(s, '30037', 'remote-1', true);
+    card(s, nico).tokens.credit = 9;
+    installIceForTest(s, SG.palisade, 'remote-1', true);
+    startRunnerTurn(s);
+    s.runner.credits = 6;
+    return { s, nico };
+  }
+
+  it('an Archives run is priced by the trash of the rezzed asset in another server', () => {
+    const { s, nico } = nicoBoard();
+    const bonus = inDecision(s, 'runner', () => runEventOptions(PINHOLE, s, 'archives').successBonus ?? 0);
+    expect(bonus).toBeGreaterThan(0);
+    expect(bonus).toBeCloseTo(inDecision(s, 'runner', () => rootCardAccess(s, 'remote-1', card(s, nico), 'archives')));
+  });
+
+  it('the server run is not "another server": a run on remote 1 reaches nothing', () => {
+    const { s } = nicoBoard();
+    expect(inDecision(s, 'runner', () => runEventOptions(PINHOLE, s, 'remote-1').successBonus)).toBe(0);
+  });
+
+  it('an agenda reached this way adds nothing (it cannot be stolen or trashed)', () => {
+    const s = newGame(5);
+    emptyHQ(s);
+    const agenda = installCorpForTest(s, SG.offworld, 'remote-1');
+    card(s, agenda).faceUp = true;
+    startRunnerTurn(s);
+    expect(inDecision(s, 'runner', () => rootCardAccess(s, 'remote-1', card(s, agenda), 'archives'))).toBe(0);
+  });
+
+  it('played: the run goes to an open central, not the iced remote, and the access takes the asset over a known agenda', () => {
+    let { s, nico } = nicoBoard();
+    const agenda = installCorpForTest(s, SG.offworld, 'remote-2');
+    card(s, agenda).runnerKnows = true;
+    const id = giveCard(s, 'runner', PINHOLE);
+    s = play(s, 'runner', id);
+    expect(source(s)).toMatchObject({ cardCode: PINHOLE, step: 'run' });
+    expect(['hq', 'rd', 'archives']).toContain(said(s));
+    s = cont(keepGoing(answer(s, { kind: 'effect_choice', optionId: 'archives' })));
+    expect(source(s)).toMatchObject({ cardCode: PINHOLE, step: 'access' });
+    expect(picked(s)).toEqual([nico]);
   });
 });

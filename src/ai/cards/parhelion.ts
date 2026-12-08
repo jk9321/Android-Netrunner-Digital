@@ -50,7 +50,7 @@ const END_OF_THE_LINE_USE: TagUse = { from: 'hq', needs: 1, spends: () => 1, doe
 function tsakhiaPick(state: GameState, instanceId: string, options: string[]): string {
   const board: GameState = { ...state, activeRun: null, pendingPrompts: [] };
   let pick = 'no';
-  let top = Math.max(0, runnerPorts.bestServer(board, Object.keys(state.corp.servers), {}).worth);
+  let top = Math.max(0, runnerPorts.bestServer(board, Object.keys(state.corp.servers), () => ({})).worth);
   for (const id of options) {
     if (!state.corp.servers[id]) continue;
     const v = runnerPorts.runWorth({ ...board, turnFlags: { ...board.turnFlags, [tsakhiaChosenKey(instanceId) + id]: 1 } }, id, {});

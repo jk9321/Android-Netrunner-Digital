@@ -371,9 +371,9 @@ export function badPublicityWorth(state: GameState): number {
  * Baker, Eru...): each card's `run` entry in src/ai/cards/ (so a card's worth
  * and its run live in one place; tests/useAudit.test.ts checks every run card has one).
  */
-export function runEventOptions(cardCode: string, state?: GameState): RunOptions {
+export function runEventOptions(cardCode: string, state?: GameState, serverId?: string): RunOptions {
   const e = CARDS[cardCode];
-  const options = e?.run?.(state) ?? {};
+  const options = e?.run?.(state, serverId) ?? {};
   // R-211: the card's redirect at the approach, a fact of its entry
   return e?.runFacts?.redirect ? { ...options, redirect: e.runFacts.redirect } : options;
 }
@@ -604,7 +604,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   const servers = side === 'runner' ? serverOptions(state, prompt) : null;
   if (servers && prompt.kind === 'effect_choice') {
     const board = state.activeRun ? state : { ...state, runner: { ...state.runner, clicks: state.runner.clicks + 1 } };
-    const best = runnerPorts.bestServer(board, servers, { ...runEventOptions(prompt.source.cardCode, state), memory });
+    const best = runnerPorts.bestServer(board, servers, id => ({ ...runEventOptions(prompt.source.cardCode, state, id), memory }));
     return { ...base, choice: { kind: 'effect_choice', optionId: best.server ?? servers[0] } };
   }
 
