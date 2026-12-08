@@ -1,0 +1,52 @@
+Learn runner-1 step 1 (screen) at 82f583df528ce9234073471b4223fe153a0e178a, side runner
+pairs 10000, read 9983, dropped 17; capped games plus 90, minus 88, both 17; mean game 95.1 s
+screen: residual SD 0.584, mean diff -0.09 points, BH 0.1: 0 pass
+    group:tagClock                 -1.63 +/- 0.58  swing x1.5  z -2.79  p 0.0052
+    subDiviner                      1.61 +/- 0.58  swing x1.5  z 2.76  p 0.0058
+    group:damage                    1.53 +/- 0.58  swing x1.5  z 2.62  p 0.0088
+    group:deny                      1.37 +/- 0.58  swing x1.5  z 2.35  p 0.0189
+    group:SOON                     -1.35 +/- 0.58  swing x1.5  z -2.31  p 0.0207
+    group:unknownIce.credits       -1.25 +/- 0.58  swing x1.5  z -2.14  p 0.0322
+    group:creditSlide              -1.13 +/- 0.58  swing x1.5  z -1.94  p 0.0529
+    group:ice                       1.05 +/- 0.58  swing x1.5  z 1.80  p 0.0721
+    group:iceBump                  -0.89 +/- 0.58  swing x1.246 (bound)  z -1.52  p 0.1273
+    synergyIdentity                 0.81 +/- 0.58  swing x1.5  z 1.39  p 0.1653
+    group:trashedCardCost          -0.63 +/- 0.58  swing x1.5  z -1.08  p 0.2805
+    group:badPub                    0.59 +/- 0.58  swing x1.5  z 1.01  p 0.3121
+    synergyLive                    -0.55 +/- 0.58  swing x1.5  z -0.94  p 0.3461
+    group:tags                      0.51 +/- 0.58  swing x1.5  z 0.87  p 0.3823
+    group:counters                 -0.47 +/- 0.58  swing x1.5  z -0.81  p 0.4207
+    group:runOdds                   0.47 +/- 0.58  swing x1.116 (bound)  z 0.81  p 0.4207
+    group:rig                      -0.45 +/- 0.58  swing x1.5  z -0.77  p 0.4408
+    rezTaxShare                    -0.45 +/- 0.58  swing x1.5  z -0.77  p 0.4408
+    facedownTrojanHost             -0.45 +/- 0.58  swing x1.5  z -0.77  p 0.4408
+    group:rates                     0.43 +/- 0.58  swing x1.5  z 0.74  p 0.4613
+    group:archivesChosen            0.43 +/- 0.58  swing x1.246 (bound)  z 0.74  p 0.4613
+    group:unknownIce.richAt         0.41 +/- 0.58  swing x1.5  z 0.70  p 0.4824
+    group:hand                      0.35 +/- 0.58  swing x1.5  z 0.60  p 0.5488
+    group:oneUse                    0.35 +/- 0.58  swing x1.5  z 0.60  p 0.5488
+    group:sub.unknown              -0.35 +/- 0.58  swing x1.5  z -0.60  p 0.5488
+    group:rezShare                 -0.29 +/- 0.58  swing x1.5  z -0.50  p 0.6193
+    group:iceGuard                  0.27 +/- 0.58  swing x1.5  z 0.46  p 0.6437
+    group:archives.unseenCap       -0.25 +/- 0.58  swing x1.5  z -0.43  p 0.6685
+    group:unknownIce.pass          -0.25 +/- 0.58  swing x1.253 (bound)  z -0.43  p 0.6685
+    group:outside.waste             0.25 +/- 0.58  swing x1.5  z 0.43  p 0.6685
+    group:money                    -0.21 +/- 0.58  swing x1.246 (bound)  z -0.36  p 0.7190
+    group:sub.install               0.21 +/- 0.58  swing x1.5  z 0.36  p 0.7190
+    group:sub.corpGain              0.19 +/- 0.58  swing x1.5  z 0.33  p 0.7448
+    group:prompt                    0.15 +/- 0.58  swing x1.5  z 0.26  p 0.7972
+    subOrEndRun                    -0.13 +/- 0.58  swing x1.5  z -0.22  p 0.8238
+    synergyDeck                    -0.07 +/- 0.58  swing x1.5  z -0.12  p 0.9045
+    group:click                    -0.03 +/- 0.58  swing x1.250 (bound)  z -0.05  p 0.9590
+    group:agenda                    0.01 +/- 0.58  swing x1.5  z 0.02  p 0.9863
+    group:POINT_STEPS               0.00 +/- 0.58  swing x1.000 (bound)  z 0.00  p 1.0000
+    group:payoutRisk                0.00 +/- 0.58  swing x1.000 (bound)  z 0.00  p 1.0000
+screen margin read (9980 pairs with end states): correlation of win and margin differences 0.919
+    group:SOON                   margin   -3.15 +/- 0.91  z -3.48
+    group:deny                   margin    3.11 +/- 0.91  z 3.43
+    group:damage                 margin    2.69 +/- 0.91  z 2.96
+    group:tagClock               margin   -2.66 +/- 0.91  z -2.93
+    group:unknownIce.credits     margin   -2.66 +/- 0.91  z -2.93
+    subDiviner                   margin    2.55 +/- 0.91  z 2.81
+    synergyIdentity              margin    1.88 +/- 0.91  z 2.07
+chain stops: the screen passed no coordinate (spec part 7: method T or a smaller round; tell Jeff)
