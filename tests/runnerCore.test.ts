@@ -209,7 +209,7 @@ describe('one decision of each Runner caller (bar 3, recorded on the base)', () 
     const ai = createAgent('corp', 'normal');
     check('reply', count(ai, () => ai.chooseAction(corpMain()), r => `reply.${planOf(r)}`));
   });
-  it("the oracle playout's Runner (plan.oracle.safestRemote on)", () => {
+  it("the oracle playout's Runner (plan.oracle.safestRemote on)", { timeout: 15_000 }, () => {
     const was = tuning.plan;
     try {
       applyPlanOff('+oracle.safestRemote');

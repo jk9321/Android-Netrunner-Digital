@@ -61,7 +61,7 @@ export const DeckListColumn: React.FC<DeckListColumnProps> = ({
   const hiddenCount = summaries.filter(s => s.deck.side === side && hidden.includes(s.deck.id)).length;
   const listed = listedDecks(side, selected, showHidden);
   const trimmedQuery = query.trim();
-  const filtered = trimmedQuery ? listed.filter(s => matchesDeckQuery(s.deck, trimmedQuery)) : listed;
+  const filtered = trimmedQuery ? listed.filter(s => matchesDeckQuery(s.deck, trimmedQuery, s.displayFormats)) : listed;
   const canRandomize = randomDeckPool(allDecks, side).some(d => d.id !== selected);
 
   const iconButton = (label: string, icon: React.ReactNode, onClick: () => void, testId: string, active = false) => (
@@ -219,15 +219,32 @@ export const DeckListColumn: React.FC<DeckListColumnProps> = ({
                       {isHidden && (
                         <span className="text-[11px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">Hidden</span>
                       )}
-                      {s.deck.format && s.deck.format !== 'casual' && (
-                        <span
-                          className="text-[11px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-slate-800 text-sky-300"
-                          title={getFormat(s.deck.format).banList?.name}
-                          data-testid={`format-${s.deck.id}`}
-                        >
-                          {getFormat(s.deck.format).name}
-                        </span>
-                      )}
+                      {s.displayFormats.map((fmt, idx) => {
+                        const format = getFormat(fmt);
+                        const tone =
+                          fmt === 'startup'
+                            ? 'text-teal-300'
+                            : fmt === 'standard'
+                              ? 'text-sky-300'
+                              : 'text-amber-200/90';
+                        const tip =
+                          fmt === 'casual'
+                            ? s.casualReason
+                              ? `Casual only: ${s.casualReason}`
+                              : format.description
+                            : format.banList?.name ?? format.description;
+                        return (
+                          <span
+                            key={fmt}
+                            className={`text-[11px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-slate-800 ${tone}`}
+                            title={tip}
+                            data-testid={idx === 0 ? `format-${s.deck.id}` : `format-${s.deck.id}-${fmt}`}
+                            data-format={fmt}
+                          >
+                            {format.name}
+                          </span>
+                        );
+                      })}
                       {opts.online ? (
                         blocked ? (
                           <span className="text-[12px] text-amber-400 flex items-center gap-1" data-testid={`online-illegal-${s.deck.id}`}>
