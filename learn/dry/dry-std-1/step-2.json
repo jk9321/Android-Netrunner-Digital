@@ -3035,14 +3035,26 @@
    },
    "dither": 3703589930,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 110.1,
+    "capped": false,
+    "end": {
+     "corp": 5,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 16
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 111.5,
+    "capped": false,
+    "end": {
+     "corp": 5,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 16
+    }
    }
   },
   {
@@ -3062,14 +3074,26 @@
    },
    "dither": 3497113315,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 89.8,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 20
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 89.6,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 20
+    }
    }
   },
   {
@@ -3088,14 +3112,26 @@
    },
    "dither": 3709142932,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 264.9,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 18
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 184.6,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 20
+    }
    }
   },
   {
@@ -3115,14 +3151,26 @@
    },
    "dither": 501442093,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 56.4,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 14
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 57.3,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 14
+    }
    }
   },
   {
@@ -3141,14 +3189,26 @@
    },
    "dither": 2376854542,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 62,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 4,
+     "reason": "flatline",
+     "turns": 10
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 63.1,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 4,
+     "reason": "flatline",
+     "turns": 10
+    }
    }
   },
   {
@@ -3168,14 +3228,26 @@
    },
    "dither": 3042061287,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 98.6,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 12
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 97.6,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 12
+    }
    }
   },
   {
@@ -3194,14 +3266,26 @@
    },
    "dither": 265314200,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 38.3,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 8
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 38.4,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 8
+    }
    }
   },
   {
@@ -3221,14 +3305,26 @@
    },
    "dither": 2071871601,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 73,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 14
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 71.7,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 14
+    }
    }
   },
   {
@@ -3247,14 +3343,26 @@
    },
    "dither": 3642684610,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 84.6,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 15
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 84.9,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 15
+    }
    }
   },
   {
@@ -3274,14 +3382,26 @@
    },
    "dither": 2229988571,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 104.7,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 9,
+     "reason": "runner points",
+     "turns": 15
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 106.3,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 9,
+     "reason": "runner points",
+     "turns": 15
+    }
    }
   },
   {
@@ -3300,14 +3420,26 @@
    },
    "dither": 4033023045,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 83.6,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 21
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 111.4,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 20
+    }
    }
   },
   {
@@ -3327,14 +3459,26 @@
    },
    "dither": 2383585932,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 51.9,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 12
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 51.1,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 12
+    }
    }
   },
   {
@@ -3353,14 +3497,26 @@
    },
    "dither": 2792271387,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 147.3,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 18
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 146.7,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 18
+    }
    }
   },
   {
@@ -3380,14 +3536,26 @@
    },
    "dither": 2398521858,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 80.7,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 0,
+     "reason": "corp points",
+     "turns": 12
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 80.2,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 0,
+     "reason": "corp points",
+     "turns": 12
+    }
    }
   },
   {
@@ -3406,14 +3574,26 @@
    },
    "dither": 3425893481,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 106.1,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 22
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 106.5,
+    "capped": false,
+    "end": {
+     "corp": 6,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 22
+    }
    }
   },
   {
@@ -3433,15 +3613,160 @@
    },
    "dither": 2163761808,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 145.7,
+    "capped": false,
+    "end": {
+     "corp": 9,
+     "runner": 6,
+     "reason": "corp points",
+     "turns": 18
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 146.3,
+    "capped": false,
+    "end": {
+     "corp": 9,
+     "runner": 6,
+     "reason": "corp points",
+     "turns": 18
+    }
    }
   }
- ]
+ ],
+ "parts": [
+  {
+   "from": 0,
+   "to": 16,
+   "games": 32,
+   "missing": 0
+  }
+ ],
+ "summary": {
+  "kind": "spsa",
+  "pairs": 16,
+  "read": 16,
+  "dropped": 0,
+  "capped": {
+   "plus": 0,
+   "minus": 0,
+   "both": 0
+  },
+  "meanSeconds": 98.27812499999997,
+  "spsa": {
+   "next": {
+    "k": 1,
+    "theta": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1.6094379124341003,
+     1.3862943611198906,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.6591673732008657,
+     0,
+     0,
+     0,
+     -0.8239592165010822,
+     1.0986122886681096,
+     0.4054651081081644,
+     -0.6931471805599453
+    ],
+    "start": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1.6094379124341003,
+     1.3862943611198906,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.6591673732008657,
+     0,
+     0,
+     0,
+     -0.8239592165010822,
+     1.0986122886681096,
+     0.4054651081081644,
+     -0.6931471805599453
+    ],
+    "active": [
+     14,
+     22,
+     35
+    ],
+    "settings": {
+     "c0": 0.26236426446749106,
+     "cEnd": 0.09531017980432493,
+     "alpha": 0.602,
+     "cap": 0.4054651081081644,
+     "a": 0.2,
+     "A": 1,
+     "steps": 12
+    }
+   },
+   "gradient": [
+    0,
+    0,
+    0
+   ],
+   "ak": 0.131767995173414,
+   "ck": 0.26236426446749106,
+   "held": [],
+   "marginEps": 0.1,
+   "scored": 16
+  }
+ }
 }
