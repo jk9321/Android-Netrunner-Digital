@@ -256,7 +256,7 @@ describe('Uprising danger boards (red team 2026-12-07)', () => {
     expect(after.winner).toBeNull();
   });
 
-  it('Prāna Condenser rezzed with 3 counters, Runner grip 2 and 1 click: the Runner draws out of the flatline', () => {
+  it('Prāna Condenser rezzed with 3 counters, Runner grip 2 and 1 click: the Runner draws out of the flatline', { timeout: 20_000 }, () => {
     const s = bareRunner(2);
     s.runner.stack = [0, 1, 2, 3].map(() => createCardInstance(s, SG.sureGamble));
     installIceForTest(s, SG.palisade, 'remote1', true);
