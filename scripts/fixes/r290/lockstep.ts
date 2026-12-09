@@ -17,7 +17,7 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { execSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { GameAction, GameState } from '../../../src/core';
 import { ALL_DECKS } from '../../nsg-sample-decks';
@@ -96,11 +96,11 @@ const aboutOf = (core: any, s: GameState, pick: string): string => {
 const HQ_READERS = new Set(['34109', '34117', '33043', '30050']);
 const HQ_CHANGERS = new Set(['34117', '33043', '35052', '34111', '36030', '36059', '33117', '33109', '34109', '30050']);
 /**
- * The board's HQ tag: 'rc' when the Corp's installed cards hold both a reader and a changer (R-290's moved picks belong
+ * The board's HQ tag: 'rc' when the Corp's installed cards and HQ (an install pick asks of the ice in HQ) hold both a reader and a changer (R-290's moved picks belong
  * there: Boto and Anoetic Void change HQ as their end costs), 'r' or 'c' one of them, '-' neither.
  */
 const hqTag = (s: GameState): string => {
-  const codes = Object.values(s.corp.servers).flatMap((sv: any) => [...sv.ice, ...(sv.root ?? [])].map((c: any) => c.cardCode));
+  const codes = [...Object.values(s.corp.servers).flatMap((sv: any) => [...sv.ice, ...(sv.root ?? [])]), ...s.corp.hq].map((c: any) => c.cardCode);
   const r = codes.some(c => HQ_READERS.has(c));
   const c = codes.some(c => HQ_CHANGERS.has(c));
   return r && c ? 'rc' : r ? 'r' : c ? 'c' : '-';
@@ -142,6 +142,12 @@ function trees(): Record<TreeName, string> {
 }
 
 const STD_SEEDS = Number(process.env.STD_SEEDS ?? 1);
+/** Only the standard pairings whose Corp and Runner deck names hold these (CORP_DECK, RUNNER_DECK). */
+const CORP_DECK = process.env.CORP_DECK ?? '';
+const RUNNER_DECK = process.env.RUNNER_DECK ?? '';
+/** SLOW_DIR: each decision the tip takes 3x the parent's time and over SLOW_MS (default 2000) on, its board saved there. */
+const SLOW_DIR = process.env.SLOW_DIR ?? '';
+const SLOW_MS = Number(process.env.SLOW_MS ?? 2000);
 
 async function main() {
   const dirs = trees();
@@ -156,7 +162,7 @@ async function main() {
     for (const c of STANDARD_POOL_DECKS.filter(x => x.side === 'corp'))
       for (const r of STANDARD_POOL_DECKS.filter(x => x.side === 'runner'))
         for (let seed = 1; seed <= STD_SEEDS; seed++)
-          if (!DEALS.length || DEALS.includes(String(seed))) sources.push({ pool: 'standard', seed, corpDeck: c.name, runnerDeck: r.name });
+          if (c.name.includes(CORP_DECK) && r.name.includes(RUNNER_DECK) && (!DEALS.length || DEALS.includes(String(seed)))) sources.push({ pool: 'standard', seed, corpDeck: c.name, runnerDeck: r.name });
   if (POOLS.includes('human'))
     for (const f of readdirSync(HUMAN_DIR).filter(f => f.endsWith('.json')).sort()) {
       const seed = Number(f.replace(/\D+/g, '')) || 0;
@@ -220,6 +226,13 @@ async function main() {
         D.tipMax = Math.max(D.tipMax, res.tip.ms);
         if (real !== undefined && res.parent.pick !== pickKey(JSON.parse(real))) copyDiff++;
         const hq = hqTag(s);
+        if (res.tip.ms > SLOW_MS && res.tip.ms > 3 * res.parent.ms) {
+          out({ kind: 'slow', step, T: s.turnNumber, k, side, how, hq, parentMs: Math.round(res.parent.ms), tipMs: Math.round(res.tip.ms) });
+          if (SLOW_DIR) {
+            mkdirSync(SLOW_DIR, { recursive: true });
+            writeFileSync(join(SLOW_DIR, `slow-${source.seed}-${step}-${k}.json`), JSON.stringify({ side, how, fields, state: s }));
+          }
+        }
         hqSeen[hq] = (hqSeen[hq] ?? 0) + 1;
         if (res.parent.pick === res.tip.pick) return;
         nDiff++;
