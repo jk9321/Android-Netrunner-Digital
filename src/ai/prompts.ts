@@ -870,7 +870,8 @@ export function meliesSide(state: GameState): 'hq' | 'rd' | 'archives' {
  * The Corp's sabotage answer: never takes R&D below the Corp's floor, counted after its next draw, while HQ can cover
  * (valueModel.ts corpDecksOut: a mandatory draw from an empty R&D loses the game, rule 1.7.2c); beyond that, cheapest
  * first: an HQ card
- * (heldWorth) goes before an unknown R&D card (the deck's card rate) only when it is worth less.
+ * (heldWorth) goes before an unknown R&D card (the deck's card rate) only when it is worth less, and an agenda only when the
+ * floor needs it (Jeff's Archives rule).
  */
 export function sabotagePick(state: GameState, candidateIds: string[], x: number, min: number, max: number): string[] {
   // The fewest HQ cards that keep R&D above the Corp's floor (corpDecksOut) after its next draw too, where HQ can cover:
@@ -879,13 +880,15 @@ export function sabotagePick(state: GameState, candidateIds: string[], x: number
   let must = Math.max(min, 0);
   while (must < max && corpDecksOut(state, rd - (x - must) - 1)) must++;
   const deckCard = cardRate(state, 'corp', 'now');
+  // Jeff's Archives rule: an agenda never goes to Archives while another card can: agendas only to meet the floor's
+  // count, after every non-agenda
   const hq = candidateIds
     .map(id => state.corp.hq.find(c => c.instanceId === id))
     .filter((c): c is CardInstance => !!c)
-    .map(c => ({ id: c.instanceId, worth: heldWorth(state, c, 'corp') }))
-    .sort((a, b) => a.worth - b.worth);
+    .map(c => ({ id: c.instanceId, agenda: cardDef(c).type_code === 'agenda', worth: heldWorth(state, c, 'corp') }))
+    .sort((a, b) => Number(a.agenda) - Number(b.agenda) || a.worth - b.worth);
   const picked = hq.slice(0, must);
-  for (const c of hq.slice(must)) if (picked.length < max && c.worth < deckCard) picked.push(c);
+  for (const c of hq.slice(must)) if (picked.length < max && !c.agenda && c.worth < deckCard) picked.push(c);
   return picked.map(c => c.id);
 }
 
