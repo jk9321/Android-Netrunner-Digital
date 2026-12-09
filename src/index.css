@@ -789,6 +789,24 @@
   animation: fx-remote-collapse-slot 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes fx-remote-open {
+  0% { opacity: 0.12; clip-path: inset(0 86% 0 0 round 9px); }
+  55% { opacity: 0.94; clip-path: inset(0 0% 0 0 round 9px); }
+  100% { opacity: 1; clip-path: inset(0 0% 0 0 round 9px); }
+}
+@keyframes fx-remote-open-shell {
+  0% { opacity: 0.95; transform: scaleX(0.14) scaleY(0.88); }
+  55% { opacity: 0.72; transform: scaleX(1) scaleY(0.98); }
+  100% { opacity: 0; transform: scaleX(1) scaleY(1); }
+}
+.fx-remote-open {
+  animation: fx-remote-open 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-remote-open-shell {
+  transform-origin: left center;
+  animation: fx-remote-open-shell 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @keyframes fx-riffle-l {
   0%, 100% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0; }
   20% { transform: translate(-5px, -1px) scale(0.95) rotate(-3deg); opacity: 0.9; }
@@ -1172,6 +1190,8 @@
   .fx-damage-packet,
   .fx-damage-impact-ring,
   .fx-remote-collapse-slot,
+  .fx-remote-open,
+  .fx-remote-open-shell,
   .fx-riffle-l,
   .fx-riffle-r,
   .fx-trash-staged,
@@ -1263,6 +1283,8 @@
 :root[data-animations='off'] .fx-damage-packet,
 :root[data-animations='off'] .fx-damage-impact-ring,
 :root[data-animations='off'] .fx-remote-collapse-slot,
+:root[data-animations='off'] .fx-remote-open,
+:root[data-animations='off'] .fx-remote-open-shell,
 :root[data-animations='off'] .fx-riffle-l,
 :root[data-animations='off'] .fx-riffle-r,
 :root[data-animations='off'] .fx-trash-staged,

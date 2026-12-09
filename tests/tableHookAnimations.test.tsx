@@ -25,6 +25,7 @@ import {
   useMarkIdentified,
   useMarkScanServer,
   useMuPulse,
+  useRemoteOpened,
   useStatCallout,
   useSubroutineDelta,
 } from '../src/ui/tableFx';
@@ -259,7 +260,7 @@ describe('Wired TableHooks animations', () => {
   it('keeps in-board FX, card flips, piles, and hand dock layout-stable during animations (issue #88)', () => {
     const css = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
     // Extract keyframes that run inside overflow-auto AutoFit containers and ensure none scale > 1
-    for (const name of ['fx-id-pulse', 'fx-card-pulse', 'fx-counter-delta', 'fx-charge-ring', 'fx-mark-brackets', 'fx-mark-brackets-out']) {
+    for (const name of ['fx-id-pulse', 'fx-card-pulse', 'fx-counter-delta', 'fx-charge-ring', 'fx-remote-open-shell', 'fx-mark-brackets', 'fx-mark-brackets-out']) {
       const m = css.match(new RegExp(`@keyframes ${name}\\s*\\{([\\s\\S]*?)\\n\\}`));
       expect(m, `missing @keyframes ${name}`).not.toBeNull();
       const scales = [...m![1].matchAll(/scale\(([^)]+)\)/g)].flatMap(match =>
@@ -604,6 +605,47 @@ describe('Wired TableHooks animations', () => {
       expect(readHook(() => useCounterDeltas(card.instanceId))).toEqual([
         expect.objectContaining({ cardId: card.instanceId, counter: 'power', delta: -1 }),
       ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('14. Creating a new remote server plays the Mirror Unfold animation on that ServerColumn and clears after completion', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {
+      matchMedia: () => ({ matches: false }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    try {
+      const s = newGame();
+      s.turnNumber = 2;
+      const prev = structuredClone(s);
+      installCorpForTest(s, OFFWORLD, 'remote-1', false);
+
+      const fx = emitTableFx(prev, s, null);
+      expect(fx.openedRemotes).toEqual(['remote-1']);
+      expect(readHook(() => useRemoteOpened('remote-1'))).toBeGreaterThan(0);
+      expect(readHook(() => useRemoteOpened('hq'))).toBe(0);
+
+      const remoteHtml = renderToStaticMarkup(
+        <GameStateContext.Provider value={s}>
+          <ServerColumn server={s.corp.servers['remote-1']} activePlayer="corp" perspective="corp" />
+        </GameStateContext.Provider>,
+      );
+      expect(remoteHtml).toContain('fx-remote-open');
+      expect(remoteHtml).toContain('data-testid="remote-open-remote-1"');
+      expect(remoteHtml).toContain('fx-remote-open-shell');
+
+      const hqHtml = renderToStaticMarkup(
+        <GameStateContext.Provider value={s}>
+          <ServerColumn server={s.corp.servers.hq} activePlayer="corp" perspective="corp" />
+        </GameStateContext.Provider>,
+      );
+      expect(hqHtml).not.toContain('fx-remote-open');
+
+      vi.advanceTimersByTime(500);
+      expect(readHook(() => useRemoteOpened('remote-1'))).toBe(0);
     } finally {
       vi.unstubAllGlobals();
     }

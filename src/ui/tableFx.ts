@@ -314,6 +314,7 @@ interface DetectedTableFx {
   clickPulses: SideCode[];
   mulligan: Omit<MulliganFxEvent, 'id'> | null;
   collapsedRemotes: string[];
+  openedRemotes: string[];
   shuffledDecks: SideCode[];
   reveals: Omit<RevealFxEvent, 'id'>[];
   cardMoves: Omit<CardMoveEvent, 'id'>[];
@@ -350,6 +351,7 @@ export const MULLIGAN_DEAL_START_MS = 540;
 export const MULLIGAN_DEAL_STAGGER_MS = 55;
 const MULLIGAN_DEAL_LAND_OFFSET_MS = 295; // 82% of 360ms fx-mulligan-in
 const REMOTE_COLLAPSE_MS = 480;
+const REMOTE_OPEN_MS = 460;
 const DECK_SHUFFLE_MS = 520;
 const SCORE_DOCK_DELAY_MS = 860;
 const STAGED_TRASH_MS = 1380;
@@ -567,6 +569,7 @@ export function detectTableFx(
   const tokenHops: Omit<TokenHopEvent, 'id'>[] = [];
   const clickPulses: SideCode[] = [];
   const collapsedRemotes: string[] = [];
+  const openedRemotes: string[] = [];
   const shuffledDecks: SideCode[] = [];
   // The engine's typed signals for discrete events (purge, mulligan, damage, breach replacement, removed from game)
   const signals = newSignals(prev, next);
@@ -882,11 +885,16 @@ export function detectTableFx(
     }
   }
 
-  // 9. Collapsing Remote Servers (cached rect dissolve in TabletopFxStage)
+  // 9. Opening & Collapsing Remote Servers
   if (!isSetup) {
     for (const serverId of Object.keys(prev.corp.servers)) {
       if (!CENTRAL_SERVER_IDS.has(serverId) && !next.corp.servers[serverId]) {
         collapsedRemotes.push(serverId);
+      }
+    }
+    for (const serverId of Object.keys(next.corp.servers)) {
+      if (!CENTRAL_SERVER_IDS.has(serverId) && !prev.corp.servers[serverId]) {
+        openedRemotes.push(serverId);
       }
     }
   }
@@ -1826,6 +1834,7 @@ export function detectTableFx(
     clickPulses,
     mulligan,
     collapsedRemotes,
+    openedRemotes,
     shuffledDecks,
     reveals,
     cardMoves,
@@ -2025,6 +2034,7 @@ const clickPulses = fxKeyed<SideCode, number>();
 const mulliganBySide = fxKeyed<SideCode, MulliganFxEvent>();
 const mulliganCard5At: Partial<Record<SideCode, number>> = {};
 const remoteCollapses = fxList<RemoteCollapseEvent>(4);
+const openedRemotes = fxKeyed<string, number>();
 const deckShuffles = fxKeyed<SideCode, DeckShuffleEvent>();
 const identityPulses = fxKeyed<SideCode, number>();
 const derezzedCards = fxKeyed<string, number>();
@@ -2269,6 +2279,10 @@ export function emitTableFx(
     remoteCollapses.add(fx.collapsedRemotes.map(serverId => ({ id: nextId++, serverId })), () => REMOTE_COLLAPSE_MS);
   }
 
+  for (const serverId of fx.openedRemotes) {
+    openedRemotes.show(serverId, nextId++, REMOTE_OPEN_MS);
+  }
+
   for (const side of fx.shuffledDecks) {
     triggerDeckShuffle(side);
   }
@@ -2419,6 +2433,7 @@ export function clearTableFx(): void {
     clickPulses,
     mulliganBySide,
     remoteCollapses,
+    openedRemotes,
     deckShuffles,
     identityPulses,
     derezzedCards,
@@ -2470,6 +2485,7 @@ export const useVirusPurge = (): VirusPurgeEvent | null => useFx(virusPurge);
 export const useClickPulse = (side: SideCode): number => useFxKey(clickPulses, side) ?? 0;
 export const useSideMulliganFx = (side: SideCode): MulliganFxEvent | null => useFxKey(mulliganBySide, side) ?? null;
 export const useRemoteCollapses = (): readonly RemoteCollapseEvent[] => useFx(remoteCollapses);
+export const useRemoteOpened = (serverId: string | null): number => useFxKey(openedRemotes, serverId) ?? 0;
 export const useDeckShuffle = (side: SideCode | null): DeckShuffleEvent | null => useFxKey(deckShuffles, side) ?? null;
 export const useIdentityPulse = (side: SideCode): number => useFxKey(identityPulses, side) ?? 0;
 export const useCardDerezzed = (cardId: string | null): number => useFxKey(derezzedCards, cardId) ?? 0;
