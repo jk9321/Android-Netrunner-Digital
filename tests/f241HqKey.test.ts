@@ -16,72 +16,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type GameAction, type GameState, createInitialGameState, executeAction } from '../src/core';
-import { createCardInstance } from '../src/core/engine/gameState';
 import { deckGameSetup } from '../src/data/decks';
-import { type Hold, type ReachQuestion, type TurnQuestion, afterRun, answerHold, hqAsRead, nextTurnBoard, orders, reachOrder, reachQuestion, restOfTurn, turnEndDerezPicks, turnQuestion } from '../src/ai/corp/hold';
-import { type TurnFrom, nextTurn } from '../src/ai/nextTurnMoney';
-import { asSide, withPricing } from '../src/ai/pricing';
-import { installIceForTest, installProgramForTest, newGame } from './helpers';
+import { hqAsRead, reachOrder, reachQuestion } from '../src/ai/corp/hold';
+import { counted, holdAt, iced, made, mismatches, questions, withHq } from './helpers/holdHq';
 
 const T = 600_000;
-const HEDGE_FUND = '30060';
 const C = { ANEMONE: '33043', BOTO: '34109', PIRANHAS: '34117', PALISADE: '30072', CLEAVER: '30005' };
-const counted = <X>(f: () => X): X => asSide('corp', () => withPricing({ countingHold: true }, f));
-
-/** The board with `n` cards in HQ (cards cut from the end, or Hedge Funds added). */
-function withHq(s0: GameState, n: number): GameState {
-  const s = structuredClone(s0);
-  s.corp.hq = s.corp.hq.slice(0, n);
-  while (s.corp.hq.length < n) s.corp.hq.push(createCardInstance(s, HEDGE_FUND));
-  return s;
-}
-
-/** A Hold as plain data, `entries` read. */
-const plain = (h: Hold) => ({ holds: h.holds, rez: h.rez, rezCost: h.rezCost, need: h.need, budget: h.budget, margin: h.margin, entries: h.entries });
-const atHq = <Q extends { board: { hq: number } }>(q: Q, hq: number): Q => ({ ...q, board: { ...q.board, hq } });
-
-/** The turn questions serverHold asks of a server: the next turn (each pick of the turn's end derez) and, on the Runner's turn, the rest of it. */
-function questions(s: GameState, server: string): TurnQuestion[] {
-  const out: TurnQuestion[] = [];
-  const next = nextTurnBoard(s);
-  for (const picked of turnEndDerezPicks(next, [server])) out.push(turnQuestion(next, server, s.corp.credits, nextTurn(next), picked));
-  if (s.activePlayer === 'runner') {
-    const rest = afterRun(s);
-    out.push(turnQuestion(rest, server, s.corp.credits, restOfTurn(rest)));
-  }
-  return out;
-}
-
-const iced = (s: GameState) => Object.keys(s.corp.servers).filter(id => s.corp.servers[id].ice.length > 0);
-
-/** Every difference between a question's answers with its HQ key and with the full HQ size, on one board. */
-function mismatches(s: GameState, name: string): { asked: number; found: string[] } {
-  const found: string[] = [];
-  let asked = 0;
-  const full = s.corp.hq.length;
-  counted(() => {
-    for (const server of iced(s)) {
-      for (const q of questions(s, server)) {
-        asked++;
-        const keyed = plain(answerHold(q));
-        const whole = plain(answerHold(atHq(q, full)));
-        if (JSON.stringify(keyed) !== JSON.stringify(whole)) found.push(`${name} ${server} hq ${full} (key ${q.board.hq}): ${JSON.stringify(keyed)} vs ${JSON.stringify(whole)}`);
-      }
-    }
-    const ids = iced(s);
-    for (const servers of [...ids.map(id => [id]), ...ids.flatMap((a, i) => ids.slice(i + 1).map(b => [a, b]))]) {
-      const from: TurnFrom = nextTurn(s);
-      const rq: ReachQuestion = reachQuestion(s, servers, from);
-      for (const order of orders(servers)) {
-        asked++;
-        const keyed = reachOrder(rq, order);
-        const whole = reachOrder(atHq(rq, full), order);
-        if (keyed !== whole) found.push(`${name} reach ${order} hq ${full} (key ${rq.board.hq}): ${keyed} vs ${whole}`);
-      }
-    }
-  });
-  return { asked, found };
-}
 
 /** The human games present at F241 (named, so a playtest added later does not change the count). */
 const HUMAN_FILES = [17, 20, 23, 26, 29, 33, 36, 39, 42, 45, 48, 51, 54].map(n => `report-${n}.json`);
@@ -122,23 +62,6 @@ describe('F241 B: a hold question keys HQ size only as its walk reads it', () =>
     expect(boards).toBeGreaterThan(200);
     expect(asked).toBeGreaterThan(2000);
   });
-
-  /** A remote of the given ice (first innermost), an empty rig but the given programs, the Runner's grip and clicks. */
-  function made(ice: [string, boolean][], opts: { grip: number; clicks: number; credits?: number; programs?: string[]; hq: number }): GameState {
-    const s = newGame(7);
-    s.turnNumber = 8;
-    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
-    for (const p of opts.programs ?? []) installProgramForTest(s, p);
-    for (const [code, rezzed] of ice) installIceForTest(s, code, 'remote1', rezzed);
-    s.runner.grip = s.runner.grip.slice(0, opts.grip);
-    s.runner.maxClicks = opts.clicks;
-    s.runner.credits = opts.credits ?? 5;
-    s.corp.credits = 10;
-    return withHq(s, opts.hq);
-  }
-
-  /** The made board's first next-turn question, answered with HQ size `hq` in its key. */
-  const holdAt = (s: GameState, hq: number) => counted(() => plain(answerHold(atHq(questions(s, 'remote1')[0], hq))));
 
   // One board per reader, at HQ sizes around its threshold K: keyed and full answer the same at each, and the key a wrong
   // helper would give (the reader dropped: 0; for Piranhas also the starting grip + 1, red team finding 2) answers

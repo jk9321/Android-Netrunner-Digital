@@ -1,0 +1,85 @@
+/**
+ * R-290 (GitHub issue #96; brief runner-rework/briefs/rd-290-corp-draw-hq.md, ruling r290/ruling-step0.md and its
+ * Corp co-read addendum). Piranhas: "[sub] You may draw 1 card. [sub] Do 1 net damage. [sub] End the run if there are
+ * more cards in HQ than in the grip." Subroutines resolve one at a time in order (CR v26.03 6.9.3c, 9.8.2), so the third
+ * reads HQ after the first's draw and the grip after the second's damage. The walk read HQ as the board's fixed size, so
+ * in Jeff's game (T12) the Runner drew to a grip of 6 against an HQ of 5 and ran: it read 5 > 5 false, but the Corp drew
+ * to 6 and the run ended. The Corp's hold read the same line, so it under-read Piranhas too. A Corp draw is capped at
+ * R&D's size (drawing from an empty R&D loses the game, 1.7.2c, so the Corp never takes that draw). Anemone's rez use
+ * ("you may trash 1 card from HQ to do 2 net damage") takes a card out of HQ for the rest of the run.
+ * Move numbers index the fixture's moves (the board before that move).
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { type GameAction, type GameState, createInitialGameState, executeAction } from '../src/core';
+import { deckGameSetup } from '../src/data/decks';
+import { createAgent } from '../src/ai';
+import { holdAt, made, mismatches } from './helpers/holdHq';
+
+const T = 600_000;
+const C = { ANEMONE: '33043', PIRANHAS: '34117' };
+
+interface Saved {
+  config: { seed: number; corpDeck: never; runnerDeck: never };
+  startStops?: GameState['stops'];
+  moves: GameAction[];
+}
+const saved: Saved = JSON.parse(readFileSync(new URL('./fixtures/r290/report-96.json', import.meta.url), 'utf8'));
+
+function replayTo(at: number): GameState {
+  let s = createInitialGameState(deckGameSetup(saved.config.seed, saved.config.corpDeck, saved.config.runnerDeck));
+  if (saved.startStops) s = { ...s, stops: saved.startStops };
+  for (let i = 0; i < at; i++) s = executeAction(s, saved.moves[i]);
+  return s;
+}
+
+/** The board with its first `n` HQ cards taken out (the Runner sees only the count). */
+const fewerInHq = (s: GameState, n: number): GameState => structuredClone({ ...s, corp: { ...s.corp, hq: s.corp.hq.slice(n) } });
+
+describe('R-290: the Corp draws during a run (Piranhas, issue #96)', () => {
+  // T12, move 192: HQ 5, grip 6 (drawn from 4), 0 credits, 2 clicks; remote 4 is Ping (unrezzed, inner) and Piranhas
+  // (rezzed, outer), no breaker the Runner can pay for. Every subroutine fires: HQ 6, grip 5, the run ends
+  // Fails until the walk carries the Corp's draw (R-290 build): it.fails, flipped by the build commit
+  it.fails('#96 T12: the Runner does not run into Piranhas when the Corp\'s draw makes HQ bigger than the grip', { timeout: T }, () => {
+    const s = replayTo(192);
+    expect([s.corp.hq.length, s.runner.grip.length, s.runner.clicks, s.runner.credits]).toEqual([5, 6, 2, 0]);
+    const a = createAgent('runner', 'normal').chooseAction(s);
+    expect(a).not.toEqual({ type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-4' });
+  });
+
+  it('#96 T12 with one card fewer in HQ: the grip still beats HQ after the draw (5 against 5), and the Runner runs', { timeout: T }, () => {
+    const a = createAgent('runner', 'normal').chooseAction(fewerInHq(replayTo(192), 1));
+    expect(a).toEqual({ type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-4' });
+  });
+
+  it("#96 T12: the Corp AI answers Piranhas' draw with the draw (what the hold's reading assumes)", { timeout: T }, () => {
+    const s = replayTo(195);
+    expect(s.pendingPrompts[0]?.source?.cardCode).toBe(C.PIRANHAS);
+    const a = createAgent('corp', 'normal').chooseAction(s);
+    expect(a).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'yes' } });
+  });
+
+  // Piranhas alone, rezzed, nothing to break it with, one click (the run). Grip g, HQ h: the run ends when h + 1 > g - 1
+  it.fails('the Corp hold: Piranhas holds when the draw makes HQ bigger than the grip after the damage (HQ 4, grip 5)', { timeout: T }, () => {
+    expect(holdAt(made([[C.PIRANHAS, true]], { grip: 5, clicks: 1, hq: 4 })).holds).toBe(true);
+    expect(holdAt(made([[C.PIRANHAS, true]], { grip: 5, clicks: 1, hq: 3 })).holds).toBe(false);
+  });
+
+  it('the Corp hold: no draw from an empty R&D (1.7.2c), so Piranhas does not hold at HQ 4, grip 5', { timeout: T }, () => {
+    const s = made([[C.PIRANHAS, true]], { grip: 5, clicks: 1, hq: 4 });
+    s.corp.rd = [];
+    expect(holdAt(s).holds).toBe(false);
+  });
+
+  // Anemone (unrezzed, outer) then Piranhas (rezzed, inner), grip 6, one click. The Corp rezzes Anemone and trashes a
+  // card from HQ for 2 net damage (grip 4), Anemone's subroutine does 1 (grip 3), then Piranhas: HQ h - 1 + 1, grip 2
+  const anemoneThenPiranhas = (hq: number) => made([[C.PIRANHAS, true], [C.ANEMONE, false]], { grip: 6, clicks: 1, hq });
+  it("Anemone then Piranhas: Anemone's trash leaves HQ a card smaller for Piranhas (HQ 2 gets in, HQ 3 holds)", { timeout: T }, () => {
+    expect(holdAt(anemoneThenPiranhas(2)).holds).toBe(false);
+    expect(holdAt(anemoneThenPiranhas(3)).holds).toBe(true);
+  });
+
+  it('Anemone then Piranhas: the HQ key answers as the full HQ size, the whole Hold and every reach order, at HQ 0 to 5', { timeout: T }, () => {
+    for (const hq of [0, 1, 2, 3, 4, 5]) expect(mismatches(anemoneThenPiranhas(hq), `anemone-piranhas hq ${hq}`).found).toEqual([]);
+  });
+});
