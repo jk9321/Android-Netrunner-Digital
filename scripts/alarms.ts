@@ -67,7 +67,8 @@ export type AlarmKind =
    * the engine state only. Corp: lost to an empty R&D; an optional draw leaving R&D thin; an agenda to Archives from HQ
    * while HQ held a non-agenda; its own card trashed from HQ (detail ice / 'ice, no iced remote' / agenda / other);
    * optional draws in a turn ending with a hand-size discard; turns with no install, advance or score on idle money;
-   * no iced remote from a set turn with an agenda in HQ. Runner: turns with no run or install, credits not falling; a
+   * no iced remote from a set turn with an agenda in HQ; turns begun with an agenda in HQ, an iced remote and money
+   * that installed or advanced no agenda (deckLedger.ts isStall). Runner: turns with no run or install, credits not falling; a
    * tag kept though it could be cleared; tags taken by choice and removed the next turn; hosted credits unspent; an
    * 'unless pays' subroutine paid and the same ice then ending the run. Either side: credits floating, score unchanged.
    */
@@ -78,6 +79,7 @@ export type AlarmKind =
   | 'Corp drew into discard'
   | 'Corp idle'
   | 'no iced remote'
+  | 'Corp held agendas'
   | 'Runner idle'
   | 'tag kept'
   | 'tag churn'

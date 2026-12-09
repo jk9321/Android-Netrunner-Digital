@@ -25,4 +25,6 @@ export const KNOWN = [
   { kind: 'Corp agenda thrown away', detail: 'Esâ Afontov', id: 'sabotagePick fix bd982178' },
   { kind: 'tag kept', detail: 'Trickster Taka', id: 'R-285' },
   { kind: 'tag churn', detail: 'Trickster Taka', id: 'R-285' },
+  // the agenda-stuck class (decked-games study cause 1); the hold's level-up work, no tracker row (Corp coordinator 2026-12-09)
+  { kind: 'Corp held agendas', id: 'agenda-stuck class' },
 ];

@@ -13,6 +13,13 @@ import { sourceOf } from './alarmsMisplay';
 export const CLOCK_TURNS = 3;
 /** Reading rule: the drain is averaged over at most this many previous Corp turns. */
 export const DRAIN_WINDOW = 3;
+/** Reading rule: a "stall turn" starts with an agenda in HQ, a remote holding ice and at least this many credits, and
+ * spends no click installing an agenda or advancing. It does not ask whether that remote is safe against the Runner's rig. */
+export const STALL_CREDITS = 5;
+
+/** A finished Corp turn's row is a stall turn (STALL_CREDITS). */
+export const isStall = (r: LedgerRow) =>
+  r.agendasInHq > 0 && r.icedRemotes > 0 && r.credits >= STALL_CREDITS && !r.clicks['install agenda'] && !r.clicks.advance;
 
 export interface LedgerRow {
   turn: number;
@@ -51,6 +58,8 @@ export interface LedgerSummary {
   /** Corp turns with an agenda in HQ and no remote holding ice */
   turnsAgendaNoIcedRemote: number;
   maxIcedRemotes: number;
+  /** Corp turns that were stall turns (isStall) */
+  stallTurns: number;
 }
 
 const typeOf = (c: CardInstance) => cardDef(c).type_code;
@@ -99,6 +108,11 @@ export class DeckLedger {
       out: {},
       clicks: {},
     });
+  }
+
+  /** The current Corp turn's row (finished once that turn ends), or undefined before the first Corp turn */
+  last(): LedgerRow | undefined {
+    return this.rows[this.rows.length - 1];
   }
 
   step(before: GameState, after: GameState, action?: GameAction) {
@@ -150,6 +164,7 @@ export class DeckLedger {
       pointsInHqAtEnd: hqAgendas.reduce((n, c) => n + (cardDef(c).agenda_points ?? 0), 0),
       turnsAgendaNoIcedRemote: this.rows.filter(r => r.agendasInHq > 0 && r.icedRemotes === 0).length,
       maxIcedRemotes: this.rows.reduce((m, r) => Math.max(m, r.icedRemotes), 0),
+      stallTurns: this.rows.filter(isStall).length,
     };
   }
 }

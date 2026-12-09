@@ -210,6 +210,24 @@ describe('Corp draw and HQ alarms', () => {
     expect(of('no iced remote').map(a => [a.turn, a.detail])).toEqual([[MISPLAY_READING.icedRemoteTurn, 'ice in HQ']]);
   });
 
+  it("'Corp held agendas': once, at the reading rule's count of turns begun with an agenda, an iced remote and money that advanced no agenda", () => {
+    const { w, of } = watch();
+    let s = corpBoard(2, [LUMINAL]);
+    s.corp.credits = 9;
+    installIceForTest(s, PALISADE, 'remote-1');
+    w.step(s, s, undefined);
+    for (let t = 0; t < MISPLAY_READING.stallTurns + 2; t++) {
+      // the second turn advances a card: not a stall turn
+      if (t === 1) {
+        const adv = next(s, n => n.corp.clicks--);
+        w.step(s, adv, { type: 'ADVANCE_CARD', player: 'corp', cardInstanceId: 'x' } as GameAction);
+        s = adv;
+      }
+      s = roundTrip(w, s);
+    }
+    expect(of('Corp held agendas').map(a => a.turn)).toEqual([2 + MISPLAY_READING.stallTurns]);
+  });
+
   it("'Corp idle' after the reading rule's turns with no install, advance or score on idle money; 'credits floating' after its turns", () => {
     const { w, of } = watch();
     let s = corpBoard(2);

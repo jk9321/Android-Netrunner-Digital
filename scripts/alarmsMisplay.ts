@@ -10,7 +10,7 @@
  */
 import { CardInstance, GameAction, GameState, cardDef, findCardAnywhere } from '../src/core';
 import type { Alarm, AlarmKind } from './alarms';
-import { DeckLedger } from './deckLedger';
+import { DeckLedger, STALL_CREDITS, isStall } from './deckLedger';
 
 export const MISPLAY_READING = {
   /** 'Corp drew from thin R&D': an optional Corp draw that leaves R&D under this many cards. */
@@ -31,6 +31,8 @@ export const MISPLAY_READING = {
   /** 'hosted credits idle': at least hostedCredits on Runner cards at the end of hostedTurns Runner turns in a row, none spent. */
   hostedCredits: 5,
   hostedTurns: 3,
+  /** 'Corp held agendas': fires once, at this many stall turns in a game (deckLedger.ts isStall). */
+  stallTurns: 3,
   /** 'Corp decked': how many of the last Corp turns the note lists (R&D size, draws by source). */
   deckedLookback: 5,
 } as const;
@@ -102,6 +104,7 @@ export class MisplayWatch {
   private corpStart: GameState | null = null;
   /** The whole game's R&D outflow and Corp clicks, for 'Corp decked' */
   private ledger = new DeckLedger();
+  private stalls = 0;
   /** The encounter whose 'unless pays' subroutine the Runner paid: ice id and what it paid */
   private paid: { iceId: string; credits: number; had: number } | null = null;
   private floating: Record<Side, Stretch | null> = { corp: null, runner: null };
@@ -224,6 +227,9 @@ export class MisplayWatch {
     if (this.corpIdle === MISPLAY_READING.idleTurns)
       this.fire('Corp idle', start.turnNumber - MISPLAY_READING.idleTurns + 1, 'corp', `${MISPLAY_READING.idleTurns} turns with no install, advance or score, ${after.corp.credits} credits`);
     this.float('corp', start.turnNumber, after.corp.credits, after.corp.score);
+    const row = this.ledger.last();
+    if (row && isStall(row) && ++this.stalls === MISPLAY_READING.stallTurns)
+      this.fire('Corp held agendas', start.turnNumber, 'corp', `${this.stalls} Corp turns began with an agenda in HQ, an iced remote and ${STALL_CREDITS}+ credits, and installed or advanced no agenda; this one ended on ${after.corp.credits} credits, ${row.agendasInHq} agenda(s) in HQ, score ${after.corp.score}-${after.runner.score}`);
   }
 
   private startRunnerTurn(s: GameState) {

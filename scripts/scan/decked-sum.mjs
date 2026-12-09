@@ -71,7 +71,7 @@ function block(title, list) {
   const iceTrashed = sum(list, g => (g.alarms ?? []).filter(a => a.kind === 'Corp trashed own card from HQ' && /^ice/.test(a.detail ?? '')).length);
   const thrown = sum(list, g => (g.alarms ?? []).filter(a => a.kind === 'Corp agenda thrown away').length);
   lines.push(
-    `Board: agendas in HQ at the end mean ${(sum(list, g => g.ledger.agendasInHqAtEnd) / list.length).toFixed(1)} (${(sum(list, g => g.ledger.pointsInHqAtEnd) / list.length).toFixed(1)} points); Corp turns with an agenda in HQ and no iced remote mean ${(sum(list, g => g.ledger.turnsAgendaNoIcedRemote) / list.length).toFixed(1)}; never an iced remote ${list.filter(g => g.ledger.maxIcedRemotes === 0).length}; ice trashed from HQ ${iceTrashed}; unforced agendas thrown away ${thrown}.`,
+    `Board: agendas in HQ at the end mean ${(sum(list, g => g.ledger.agendasInHqAtEnd) / list.length).toFixed(1)} (${(sum(list, g => g.ledger.pointsInHqAtEnd) / list.length).toFixed(1)} points); Corp turns with an agenda in HQ and no iced remote mean ${(sum(list, g => g.ledger.turnsAgendaNoIcedRemote) / list.length).toFixed(1)}; never an iced remote ${list.filter(g => g.ledger.maxIcedRemotes === 0).length}; stall turns (deckLedger.ts isStall) mean ${(sum(list, g => g.ledger.stallTurns ?? 0) / list.length).toFixed(1)}, games with 3+ ${list.filter(g => (g.ledger.stallTurns ?? 0) >= 3).length}; ice trashed from HQ ${iceTrashed}; unforced agendas thrown away ${thrown}.`,
     '',
   );
   return lines;
