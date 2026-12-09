@@ -10,7 +10,7 @@ import { counters } from '../../core/engine/cardEffects';
 import { pricing, withPricing } from '../pricing';
 import { memo } from '../valueModel';
 import { TurnFrom, counterCredits, hosted, nextTurn, runnerEarnings } from '../nextTurnMoney';
-import { FAIL, Traversal, chargeWork, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkWork } from '../walk/traversal';
+import { FAIL, Traversal, chargeWork, hqScan, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkWork } from '../walk/traversal';
 import { registerGathering } from '../walk/gathering';
 import { linkValue } from '../../core/scripts/effects';
 import { additionalRunCost } from '../../core/engine/actions/run';
@@ -440,6 +440,7 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     badPublicity: state.corp.badPublicity,
     threat: threatLevel(state),
     hq: state.corp.hq.length,
+    rd: state.corp.rd.length,
     tags: state.runner.tags,
     grip: state.runner.grip.length,
     rig: start.rig.map(c => {
@@ -754,32 +755,18 @@ function turnInput(state: GameState, start: WalkStart, targets: WalkTarget[], co
 }
 
 /**
- * F241: the Corp's HQ size as a walk of `targets` reads it (WalkBoard.hq, constant through the walk), so that boards
- * differing in HQ size alone ask the same question: the size, no more than the largest threshold a reader asks. The
- * walk's readers (src/ai/walk/traversal.ts `board.hq`; tests/f241HqKey.test.ts counts the sites and pins each threshold):
- *  - a rez that trashes a card from HQ to do damage (WalkIce.rezFacts.netDamage, Anemone): hq > 0. Read whether or not
- *    the question's runs rez (a reach question's never do: it shares a little less, never wrongly);
- *  - "you may trash 1 card from HQ to end the run" (corpMayTrashHqToEndRun, Boto): hq > 0;
- *  - "end the run if there are more cards in HQ than in the grip" (hqMoreThanGrip, Piranhas): hq > the grip, which the
- *    walk raises only by draws from the stack (the Corp's reading bounces no card to the grip): the grip and the stack, + 1;
- *  - a stopper's HQ cost (SearchTarget.stoppers, Anoetic Void; the Runner's gathering only): its cost;
- *  - Shred's first end (WalkBoard.firstEnd.x, a run under way only): x.
- * The subroutines read are every target ice's, its rezGains, the lenders' (`lent`: what a borrow may meet) and the
- * swap's (WalkBoard.swapFirst).
+ * F241: the Corp's HQ size as a walk of `targets` reads it, so that boards differing in HQ size alone ask the same
+ * question: the size, no more than the largest threshold a reader asks (walk/traversal.ts hqScan names the readers and
+ * the changers; tests/f241HqKey.test.ts and tests/r290CorpHqDraw.test.ts pin each), plus, where HQ can shrink before a
+ * later read (R-290: Anemone's trash), the most cards that can leave it, so that a
+ * board at or above the key reads every threshold alike on every line. Piranhas' threshold is the grip and the stack + 1
+ * (the walk raises the grip only by draws from the stack: the Corp's reading bounces no card to the grip). The runs are
+ * the Runner's clicks for the turn (`clicks`: each run takes one) and the turn-start run. A Corp draw only grows HQ, so it needs no more.
  */
-export function hqAsRead(board: WalkBoard, targets: (WalkTarget | SearchTarget)[], first: WalkState, lent: SubFacts[]): number {
-  const ice = targets.flatMap(t => t.ice);
-  const facts = [...ice.flatMap(i => (i.rezGains ? [...i.subs, i.rezGains] : i.subs)), ...lent, ...(board.swapFirst ? [board.swapFirst.sub] : [])];
-  const effects = facts.flatMap(f => f.does);
-  const reads = (kind: string) => effects.some(e => e.kind === kind || (e.kind === 'endRun' && e.if?.kind === kind));
-  const most = Math.max(
-    0,
-    ice.some(i => (i.rezFacts?.netDamage ?? 0) > 0) || reads('corpMayTrashHqToEndRun') ? 1 : 0,
-    reads('hqMoreThanGrip') ? first.grip + first.stack + 1 : 0,
-    ...targets.flatMap(t => ('stoppers' in t ? (t.stoppers ?? []).map(x => x.hq) : [])),
-    board.firstEnd?.x ?? 0,
-  );
-  return Math.min(board.hq, most);
+export function hqAsRead(board: WalkBoard, targets: (WalkTarget | SearchTarget)[], first: WalkState, lent: SubFacts[], clicks: number): number {
+  const scan = hqScan(board, targets, lent, Math.max(1, clicks + (board.turnStart ? 1 : 0)));
+  const most = Math.max(scan.fixed, scan.grip ? first.grip + first.stack + 1 : 0);
+  return Math.min(board.hq, most + (scan.useful ? scan.drops : 0));
 }
 
 /**
@@ -940,7 +927,7 @@ export function turnQuestion(state: GameState, server: string, corpCredits: numb
   const input = turnInput(state, start, [{ server, ice: base }], corpStart(state, base, corpCredits), from);
   return {
     ...input,
-    board: { ...input.board, hq: hqAsRead(input.board, [{ server, ice: base }], input.first, input.board.lenders.flatMap(l => l.facts)) },
+    board: { ...input.board, hq: hqAsRead(input.board, [{ server, ice: base }], input.first, input.board.lenders.flatMap(l => l.facts), input.maxClicks) },
     server,
     budget: runnerBudget(state, from),
     ice: base.map(searchIce),
@@ -1142,7 +1129,7 @@ function reachPickQuestion(state: GameState, servers: string[], from: TurnFrom, 
     return {
       ...input,
       first: corpRead ? input.first : { ...input.first, corp: 0 },
-      board: { ...input.board, lenders: [], hq: hqAsRead(input.board, targets, input.first, lent) },
+      board: { ...input.board, lenders: [], hq: hqAsRead(input.board, targets, input.first, lent, input.maxClicks) },
       budget: runnerBudget(state, from),
       targets: Object.fromEntries(targets.map(t => [t.server, searchTarget(t)])),
       borrows,

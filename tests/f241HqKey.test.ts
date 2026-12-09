@@ -71,16 +71,17 @@ describe('F241 B: a hold question keys HQ size only as its walk reads it', () =>
     ['Anemone (rez damage, hq > 0)', (hq: number) => made([[C.ANEMONE, false]], { grip: 1, clicks: 1, hq }), 1, [0]],
     // Boto rezzed, nothing breaks it: "you may trash 1 card from HQ to end the run"; K = 1
     ['Boto (corpMayTrashHqToEndRun, hq > 0)', (hq: number) => made([[C.BOTO, true]], { grip: 5, clicks: 2, hq }), 1, [0]],
-    // Piranhas rezzed, nothing breaks it: 1 net damage, then the end if HQ holds more than the grip. A grip of 1 must
-    // draw to 4 (3 clicks) to get in past an HQ of 3; with 3 clicks it cannot, keyed at the starting grip + 1 (2) it can
-    ['Piranhas (hqMoreThanGrip, a grip that grows by draws)', (hq: number) => made([[C.PIRANHAS, true]], { grip: 1, clicks: 3, hq }), 3, [0, 2]],
+    // Piranhas rezzed, nothing breaks it: the Corp draws 1 (R-290), 1 net damage, then the end if HQ holds more than the
+    // grip. A grip of 1 draws to 4 with 3 of 4 clicks: after the damage 3, against HQ 3 + 1 it does not get in; keyed at
+    // the starting grip + 1 (2, so 3 after the draw) it does
+    ['Piranhas (hqMoreThanGrip, a grip that grows by draws)', (hq: number) => made([[C.PIRANHAS, true]], { grip: 1, clicks: 4, hq }), 3, [0, 2]],
   ])('%s: keyed and full answer the same at HQ 0, 1, K and K + 1, and a wrong key answers differently', (name, board, k, wrongs) => {
     for (const hq of [0, 1, k, k + 1]) expect(mismatches(board(hq), `${name} hq ${hq}`).found).toEqual([]);
     const s = board(k);
     for (const wrong of wrongs) expect(holdAt(s, wrong)).not.toEqual(holdAt(s, k));
   });
 
-  it("names each reader's threshold: 1 for Anemone and Boto, the grip and the stack + 1 for Piranhas, a stopper's cost, Shred's x", () => {
+  it("names each reader's threshold: 1 for Anemone and Boto, the grip and the stack + 1 for Piranhas, a stopper's cost, Shred's x; plus the cards that can leave HQ before a later read (R-290)", () => {
     const keyOf = (s: GameState) => counted(() => questions(s, 'remote1')[0].board.hq);
     expect(keyOf(made([[C.ANEMONE, false]], { grip: 1, clicks: 1, hq: 6 }))).toBe(1);
     expect(keyOf(made([[C.BOTO, true]], { grip: 5, clicks: 2, hq: 6 }))).toBe(1);
@@ -91,13 +92,17 @@ describe('F241 B: a hold question keys HQ size only as its walk reads it', () =>
     // named by the helper all the same, so a later Corp board with them keys them
     const q = counted(() => questions(made([[C.PALISADE, true]], { grip: 5, clicks: 2, hq: 6 }), 'remote1')[0]);
     const target = { server: 'remote1', ice: q.ice };
-    expect(hqAsRead({ ...q.board, hq: 6 }, [{ ...target, stoppers: [{ id: 'x', window: 'trigger', uses: [], credits: 2, hq: 2, tags: 0 }] }], q.first, [])).toBe(2);
-    expect(hqAsRead({ ...q.board, hq: 6, firstEnd: { x: 3 } }, [target], q.first, [])).toBe(3);
+    expect(hqAsRead({ ...q.board, hq: 6 }, [{ ...target, stoppers: [{ id: 'x', window: 'trigger', uses: [], credits: 2, hq: 2, tags: 0 }] }], q.first, [], q.maxClicks)).toBe(2);
+    expect(hqAsRead({ ...q.board, hq: 6, firstEnd: { x: 3 } }, [target], q.first, [], q.maxClicks)).toBe(3);
   });
 
-  it('the walk reads WalkBoard.hq at five sites (a new reader must join hqAsRead and this file)', () => {
+  it('the walk reads HQ at five sites and moves it at five (a new reader or changer must join hqScan and this file)', () => {
     const src = readFileSync(new URL('../src/ai/walk/traversal.ts', import.meta.url), 'utf8');
-    expect(src.match(/board\.hq\b/g)?.length).toBe(5);
+    // R-290: the line's HQ (hqNow) is the one read of WalkBoard.hq; readers: a stopper, Shred, Anemone, Piranhas, Boto;
+    // changers (hqMoves): Anemone's trash, the Corp's draw
+    expect(src.match(/board\.hq\b/g)?.length).toBe(1);
+    expect(src.match(/this\.hqNow\(/g)?.length).toBe(5);
+    expect(src.match(/this\.hqMoves\(/g)?.length).toBe(2);
   });
 
   it('a reach question (no rez on its runs) does not read the rez damage: Anemone unrezzed, any HQ size, the same reach', () => {

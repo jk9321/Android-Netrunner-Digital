@@ -108,7 +108,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'runs:TRASH_ZONE': STATIC,
   'runs:INSTALLS': STATIC,
   'runs:DRAWS': STATIC,
-  'runs:DRAWS_2': STATIC,
+  'walk/hq:DRAWS_2': STATIC,
   'runs:SELECTIONS': STATIC,
   'runs:SUB_ROWS': 'NONE: the subroutine rows (functions; their prices read the entries when called)',
   'runs:labelRows': 'NONE: which row fits a label (facts; the row\'s price is worked out when called, labelPrice reads the entries then)',

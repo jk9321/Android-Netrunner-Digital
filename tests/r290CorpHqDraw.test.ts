@@ -14,10 +14,12 @@ import { describe, expect, it } from 'vitest';
 import { type GameAction, type GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { createAgent } from '../src/ai';
+import { subroutineBlocks } from '../src/ai/runs';
+import { iceSubroutines } from '../src/core/engine/ice';
 import { holdAt, made, mismatches } from './helpers/holdHq';
 
 const T = 600_000;
-const C = { ANEMONE: '33043', PIRANHAS: '34117' };
+const C = { ANEMONE: '33043', BOTO: '34109', PIRANHAS: '34117' };
 
 interface Saved {
   config: { seed: number; corpDeck: never; runnerDeck: never };
@@ -39,8 +41,7 @@ const fewerInHq = (s: GameState, n: number): GameState => structuredClone({ ...s
 describe('R-290: the Corp draws during a run (Piranhas, issue #96)', () => {
   // T12, move 192: HQ 5, grip 6 (drawn from 4), 0 credits, 2 clicks; remote 4 is Ping (unrezzed, inner) and Piranhas
   // (rezzed, outer), no breaker the Runner can pay for. Every subroutine fires: HQ 6, grip 5, the run ends
-  // Fails until the walk carries the Corp's draw (R-290 build): it.fails, flipped by the build commit
-  it.fails('#96 T12: the Runner does not run into Piranhas when the Corp\'s draw makes HQ bigger than the grip', { timeout: T }, () => {
+  it('#96 T12: the Runner does not run into Piranhas when the Corp\'s draw makes HQ bigger than the grip', { timeout: T }, () => {
     const s = replayTo(192);
     expect([s.corp.hq.length, s.runner.grip.length, s.runner.clicks, s.runner.credits]).toEqual([5, 6, 2, 0]);
     const a = createAgent('runner', 'normal').chooseAction(s);
@@ -61,7 +62,7 @@ describe('R-290: the Corp draws during a run (Piranhas, issue #96)', () => {
   });
 
   // Piranhas alone, rezzed, nothing to break it with, one click (the run). Grip g, HQ h: the run ends when h + 1 > g - 1
-  it.fails('the Corp hold: Piranhas holds when the draw makes HQ bigger than the grip after the damage (HQ 4, grip 5)', { timeout: T }, () => {
+  it('the Corp hold: Piranhas holds when the draw makes HQ bigger than the grip after the damage (HQ 4, grip 5)', { timeout: T }, () => {
     expect(holdAt(made([[C.PIRANHAS, true]], { grip: 5, clicks: 1, hq: 4 })).holds).toBe(true);
     expect(holdAt(made([[C.PIRANHAS, true]], { grip: 5, clicks: 1, hq: 3 })).holds).toBe(false);
   });
@@ -82,5 +83,22 @@ describe('R-290: the Corp draws during a run (Piranhas, issue #96)', () => {
 
   it('Anemone then Piranhas: the HQ key answers as the full HQ size, the whole Hold and every reach order, at HQ 0 to 5', { timeout: T }, () => {
     for (const hq of [0, 1, 2, 3, 4, 5]) expect(mismatches(anemoneThenPiranhas(hq), `anemone-piranhas hq ${hq}`).found).toEqual([]);
+  });
+
+  // Red team S1: Anemone (outer, unrezzed) then Boto (inner, rezzed), HQ 1, grip 5, one click. Taking Anemone's use
+  // empties HQ, and Boto's "trash 1 card from HQ to end the run" can no longer end it; the Corp declines it and Boto ends
+  // the run. The use is the Corp's choice where HQ is read after it
+  it('Anemone then Boto at HQ 1: the Corp keeps its card for Boto (declines Anemone\'s use), and the server holds', { timeout: T }, () => {
+    expect(holdAt(made([[C.BOTO, true], [C.ANEMONE, false]], { grip: 5, clicks: 1, hq: 1 })).holds).toBe(true);
+  });
+
+  it("endRunIfHqBigger's price reads Piranhas' draw and damage before it (#96 T12: blocks at HQ 5, grip 6; not at HQ 4)", { timeout: T }, () => {
+    const s = replayTo(192);
+    const ice = s.corp.servers['remote-4'].ice.find(c => c.cardCode === C.PIRANHAS)!;
+    const label = iceSubroutines(s, ice)[2].label;
+    expect(subroutineBlocks(s, label, ice)).toBe(true);
+    expect(subroutineBlocks(fewerInHq(s, 1), label, ice)).toBe(false);
+    // With no host (a label priced alone), the counts as they are: 5 > 6 is false
+    expect(subroutineBlocks(s, label)).toBe(false);
   });
 });

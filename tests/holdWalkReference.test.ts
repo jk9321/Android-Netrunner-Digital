@@ -1178,7 +1178,8 @@ describe("keepFor's run sequence, gathered once and cached per decision", () => 
     }
     expect(misses).toEqual([]);
     expect(positive).toBeGreaterThan(60);
-    // 6 of 400 on this seed: each is a board where the next turn's clicks or money reach a set the rest of the turn does not
-    expect(differs).toBeGreaterThan(3);
+    // 3 of 400 on this seed: each is a board where the next turn's clicks or money reach a set the rest of the turn does not
+    // (board 342 no longer counts: its remote's outer Piranhas draws HQ past a grip of 1, so no line reaches the ice behind it)
+    expect(differs).toBeGreaterThan(2);
   }, 900_000);
 });
