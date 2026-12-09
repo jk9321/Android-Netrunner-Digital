@@ -14,15 +14,15 @@ import { deckGameSetup } from '../src/data/decks';
  * swap, whose own HQ pick was trashing agendas there. And no ask runs past the chain's budget, whose one-step rescore ties
  * the options and took 'trash' by list order (the flip pick is not followed into its placement: followChain's `uses`).
  */
-/** The boards of the Cohort mode asks on turns 14-16 of #92, as the game reached them. */
-const cohortBoards = (): GameState[] => {
-  const report = JSON.parse(readFileSync(new URL('./fixtures/human-games/report-92.json', import.meta.url), 'utf8'));
+/** The boards of a report's Cohort asks at `step` from turn `from` on (default: #92's mode on turns 14-16), as the game reached them. */
+const cohortBoards = (from = 14, step = 'mode', game = 92): GameState[] => {
+  const report = JSON.parse(readFileSync(new URL(`./fixtures/human-games/report-${game}.json`, import.meta.url), 'utf8'));
   let s: GameState = createInitialGameState(deckGameSetup(report.config.seed, report.config.corpDeck, report.config.runnerDeck));
   if (report.startStops) s = { ...s, stops: report.startStops };
   const out: GameState[] = [];
   for (const m of report.moves as GameAction[]) {
     const p = s.pendingPrompts[0];
-    if (s.turnNumber >= 14 && p?.kind === 'effect_choice' && p.source.cardCode === '34108' && p.source.step === 'mode') out.push(structuredClone(s));
+    if (s.turnNumber >= from && p && 'source' in p && p.source.cardCode === '34108' && p.source.step === step) out.push(structuredClone(s));
     s = executeAction(s, m);
   }
   return out;
@@ -92,5 +92,33 @@ describe('Cohort Guidance stops drawing as R&D runs out (issue #92, F237)', () =
     const empty = boards.filter(s => s.corp.rd.length === 0);
     expect(empty.length).toBe(1);
     expect(optionOf(answerPrompt(structuredClone(empty[0]), 'corp'))).toBe('no');
+  });
+
+  it("HQ of agendas only: no 'trash' (Jeff's Archives rule)", () => {
+    // HQ cut to its agendas, the other cards to the bottom of R&D: #23 T11 (one agenda left) swapped it for the draw
+    // before the rule; #92 T12-T13, where the priced mode swaps
+    const asks = [...cohortBoards(11, 'mode', 23).filter(s => s.turnNumber === 11), ...cohortBoards(12).filter(s => s.turnNumber < 14)].filter(s => s.corp.hq.some(agenda));
+    expect(asks.length).toBe(4);
+    for (const s of asks) {
+      const v = structuredClone(s);
+      v.corp.rd.push(...v.corp.hq.filter(c => !agenda(c)));
+      v.corp.hq = v.corp.hq.filter(agenda);
+      expect(optionOf(answerPrompt(v, 'corp'))).not.toBe('trash');
+    }
+  });
+
+  // A guard: the score already keeps agendas here (40 picks over #23, #25, #92, #93 kept them, listed first or not)
+  it('the HQ pick trashes no agenda while another card can go, agendas listed first (Jeff\'s Archives rule)', () => {
+    const asks = cohortBoards(12, 'hq').filter(s => s.corp.hq.some(agenda) && s.corp.hq.some(c => !agenda(c)));
+    expect(asks.length).toBeGreaterThan(0);
+    for (const s of asks) {
+      const v = structuredClone(s);
+      v.corp.hq.sort((a, b) => Number(agenda(b)) - Number(agenda(a)));
+      const p = v.pendingPrompts[0];
+      if (p.kind === 'effect_cards') p.candidateIds = v.corp.hq.map(c => c.instanceId);
+      const a = answerPrompt(v, 'corp');
+      const ids = a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' ? a.choice.cardInstanceIds : [];
+      expect(ids.map(id => v.corp.hq.find(c => c.instanceId === id)!).filter(agenda).map(c => c.cardCode)).toEqual([]);
+    }
   });
 });

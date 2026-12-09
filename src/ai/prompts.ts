@@ -587,16 +587,18 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // 2 credits and the draw by CardAI.chainUse) are the chain's, with no answer that leaves R&D below the floor of the turn's
   // mandatory draw, which comes after the turn-begins triggers (a certain loss, not a forecast: valueModel.ts corpDecksOut;
   // rules 5.6.1d-e, 1.7.2c)
-  // Its 'flip' is offered only while a facedown card that is not an agenda can go faceup, and its flip pick leaves the
-  // agendas out while another card can go: the score prices a faceup agenda in Archives as a facedown one, not at the
-  // Runner's odds of stealing it (Jeff's Archives rule, until the board prices it); a flip only ties 'no' (keepsFacedown)
+  // Jeff's Archives rule: its 'trash' is offered only while HQ holds a card that is not an agenda, its 'flip' only while a
+  // facedown card that is not an agenda can go faceup, and each pick (the HQ card, the Archives card) leaves the agendas
+  // out while another card can go (the score prices a faceup agenda in Archives as a facedown one, not at the Runner's
+  // odds of stealing it, until the board prices it); a flip only ties 'no' (keepsFacedown)
   const draws = side === 'corp' && prompt.kind === 'effect_choice' ? turnStartDraw(prompt) : undefined;
   if (draws) {
     const decks = corpDecksOut(state, state.corp.rd.length - draws.cards);
-    const agendasOnly = state.corp.archives.faceDown.every(c => cardDef(c).type_code === 'agenda');
-    return scoredAnswer(state, side, prompt, memory, at, a => !(decks && optionOf(a) === draws.option) && !(agendasOnly && optionOf(a) === 'flip')) ?? { ...base, choice: { kind: 'effect_choice', optionId: 'no' } };
+    const agendasOnly = (cards: CardInstance[]) => cards.every(c => cardDef(c).type_code === 'agenda');
+    const barred = new Set([...(decks || agendasOnly(state.corp.hq) ? [draws.option] : []), ...(agendasOnly(state.corp.archives.faceDown) ? ['flip'] : [])]);
+    return scoredAnswer(state, side, prompt, memory, at, a => !barred.has(optionOf(a) ?? '')) ?? { ...base, choice: { kind: 'effect_choice', optionId: 'no' } };
   }
-  if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === COHORT && prompt.source.step === 'flip') {
+  if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === COHORT && (prompt.source.step === 'flip' || prompt.source.step === 'hq')) {
     const agenda = (id: string) => { const c = findCardAnywhere(state, id); return !!c && cardDef(c).type_code === 'agenda'; };
     const keep = prompt.candidateIds.some(id => !agenda(id));
     return scoredAnswer(state, side, prompt, memory, at, a => !keep || ![...answerNames(prompt, a)].some(agenda)) ?? promptAnswers(state, side)[0];
