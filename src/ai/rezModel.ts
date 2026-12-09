@@ -1,7 +1,7 @@
 import { CardInstance, GameState, activePrompt, cardDef } from '../core';
 import { evaluate } from './evaluate';
 import { answerPrompt, simulate } from './prompts';
-import { BLOCK, bypassesAhead, iceCost, iceCreditNeed } from './runs';
+import { BLOCK, bypassesAhead, iceCost, iceCreditNeed, rezzableAside } from './runs';
 import { rezCost } from '../core/engine/cardEffects';
 import { runDestination } from '../core/engine/priority';
 import { iceStop } from './iceValues';
@@ -86,7 +86,7 @@ function restOfRun(state: GameState, position: number): number {
   if (!ice.isRezzed) {
     const pass = restOfRun(state, position - 1);
     const cost = rezCost(state, ice);
-    if (cost > state.corp.credits) return pass;
+    if (cost > state.corp.credits || !rezzableAside(state, ice)) return pass;
     const rezzed = { ...ice, isRezzed: true };
     const after: GameState = {
       ...state,

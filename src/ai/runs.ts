@@ -1210,6 +1210,20 @@ function limitedBreak(state: GameState, ice: CardInstance, kept: { cost: number;
 }
 
 /**
+ * Can the Corp rez this installed card on this board, money aside: the engine's own extra rez requirement
+ * (`CardScript.rezBlocker`, which the rez action reads in place of "enough credits") asked at a cost of 0. Bloop's
+ * additional cost, derezzing another rezzed piece of harmonic ice (rules 1.16.10), is the one such ice requirement
+ * today. A rez "ignoring all costs" waives additional costs too (rules 1.16.5c), so free rezzes (freeRez.ts) do not
+ * read this. The one owner of the question for the AI's counts (docs/ai-priced-quantities.md): the hold walk's rez
+ * sets, the Runner's reading of a known ice's rez, the priced rez's inner ice, the rez budget, placement's bare and
+ * thin centrals and evaluate's iced centrals. The board, not a rez set: a set that rezzes an outer harmonic ice first
+ * and then derezzes it to pay for Bloop is not seen.
+ */
+export function rezzableAside(state: GameState, card: CardInstance): boolean {
+  return !getCardScript(card.cardCode)?.rezBlocker?.(state, card, 0);
+}
+
+/**
  * Credits the Runner must spend to get past this rezzed ice without the
  * run ending: breaking its run-ending subroutines (0 when it has none, or
  * when a bioroid can be broken with the clicks left). Subroutines already

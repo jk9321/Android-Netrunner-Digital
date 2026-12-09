@@ -2,7 +2,7 @@ import { CardInstance, GameState, activePrompt, cardDef, getCardScript, isLegalA
 import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
 import { breakBlocker, iceScript, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
 import { iceHushed } from '../../core/engine/lostAbilities';
-import { approachFacts, bioroidBreakClicks, breakPlans, selfBreakCredits, breakRoom, clickBreaks, iceFacts, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts, SWAP_LABEL } from '../runs';
+import { approachFacts, bioroidBreakClicks, breakPlans, selfBreakCredits, breakRoom, clickBreaks, iceFacts, bypassModes, lowerView, plannedSubroutines, rezzableAside, runFirstIceUses, subroutineFacts, SWAP_LABEL } from '../runs';
 import { CARDS, programRunCreditsOf } from '../cards';
 import type { HoldFacts, TollFacts } from '../cards/types';
 import type { SubFacts } from '../runs';
@@ -328,6 +328,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       id: c.instanceId,
       rezzed,
       rezCost: rezCostOf(state, c),
+      ...(rezzed || rezzableAside(state, c) ? {} : { unrezzable: true as const }),
       inS: false,
       subs,
       types: iceSubtypes(up, state),
@@ -827,7 +828,7 @@ function walkNeed(input: TurnInput, walk: Walk, runs: number): number {
 
 /** The Corp's credits through the walk: the rez budget asked, or its credits and every rez it could make (as the oracle). */
 export function corpStart(state: GameState, ice: WalkIce[], corpCredits: number): number {
-  return Number.isFinite(corpCredits) ? corpCredits : state.corp.credits + ice.filter(c => !c.rezzed).reduce((n, c) => n + c.rezCost, 0);
+  return Number.isFinite(corpCredits) ? corpCredits : state.corp.credits + ice.filter(c => !c.rezzed && !c.unrezzable).reduce((n, c) => n + c.rezCost, 0);
 }
 
 /** The board a rez set's bypass fit reads: the ice rezzed at the walk's start and the set's (as runBypasses read it). */
@@ -924,7 +925,7 @@ export function turnQuestion(state: GameState, server: string, corpCredits: numb
   const fitting = base.length > 0 && bypassModes(state, []).length > 0;
   for (let mask = 0; mask < 1 << n; mask++) {
     let rez = 0;
-    for (let i = 0; i < n; i++) if (mask & (1 << i)) rez = base[i].rezzed ? Infinity : rez + base[i].rezCost;
+    for (let i = 0; i < n; i++) if (mask & (1 << i)) rez = base[i].rezzed || base[i].unrezzable ? Infinity : rez + base[i].rezCost;
     // A set with an ice rezzed already is the set without it (its rez cost is no rez's; with the rez budget asked
     // as unlimited, by holdingRez, it was walked again for nothing)
     const affordable = rez < Infinity && rez <= corpCredits;
@@ -1303,12 +1304,14 @@ function runQuestion(state: GameState, server: string, opts: HoldOptions): RunQu
   if (!run || !sv || pos === null) return none;
   const credits = opts.corpCredits ?? state.corp.credits;
   const must = sv.ice.filter(c => opts.mustRez?.includes(c.instanceId));
+  // An ice the Corp cannot rez on this board whatever its money (rezzableAside) is in no set
+  if (must.some(c => !c.isRezzed && !rezzableAside(state, c))) return none;
   const base = must.reduce((n, c) => n + rezCost(state, c), 0);
   // The approached ice may be rezzable for less than its printed cost (Biawak's forfeit)
   const paidAnotherWay = base > credits && must.length > 0 && must.every(c => c.instanceId === sv.ice[run.icePosition ?? -1]?.instanceId && isLegalAction(state, { type: 'REZ_CARD', player: 'corp', cardInstanceId: c.instanceId }));
   if (base > credits && !paidAnotherWay) return none;
   const spare = paidAnotherWay ? 0 : credits - base;
-  const open = (opts.further ?? true) && pos > 0 ? sv.ice.slice(0, pos).filter(c => !c.isRezzed).slice(0, 10) : [];
+  const open = (opts.further ?? true) && pos > 0 ? sv.ice.slice(0, pos).filter(c => !c.isRezzed && rezzableAside(state, c)).slice(0, 10) : [];
   const start = walkStart(state, false);
   const ice0 = walkIce(state, start, sv.ice);
   const board = walkBoard(state, start, [{ server, ice: ice0 }]);
