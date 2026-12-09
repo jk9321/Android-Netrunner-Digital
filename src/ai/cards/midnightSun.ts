@@ -1,4 +1,4 @@
-import { CardInstance, GameState, cardDef } from '../../core';
+import { GameState, cardDef } from '../../core';
 import { isBioroid } from '../../core/engine/ice';
 import { cardRate } from '../valueModel';
 import { accessWorth, coreDamageWorth, coreSlotWorth, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
@@ -32,20 +32,15 @@ const TRUST_OPERATION_USE: TagUse = { from: 'hq', needs: 1, spends: () => 0, doe
 
 /**
  * Pinhole Threading's access: the best root card in a server other than the one run (`serverId`; every server where the
- * caller names none, each read as if run itself), priced by rootCardAccess, and its worth (0 with none to access); ties
- * go to the first card. One owner for the run's price (successBonus) and the access pick (promptAnswer), so the card
- * the run is bought for is the card accessed.
+ * caller names none, each read as if run itself), 0 with none to access.
  */
-function bestRootElsewhere(state: GameState, serverId?: string): { value: number; card?: CardInstance } {
-  let best: { value: number; card?: CardInstance } = { value: -Infinity };
+function bestRootElsewhere(state: GameState, serverId?: string): number {
+  let best = -Infinity;
   for (const [id, server] of Object.entries(state.corp.servers)) {
     if (id === serverId) continue;
-    for (const card of server.root) {
-      const value = rootCardAccess(state, id, card, serverId ?? id);
-      if (value > best.value) best = { value, card };
-    }
+    for (const card of server.root) best = Math.max(best, rootCardAccess(state, id, card, serverId ?? id));
   }
-  return best.card ? best : { value: 0 };
+  return best === -Infinity ? 0 : best;
 }
 export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // ---- Runner ----
@@ -106,14 +101,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // agenda there can't be stolen or trashed): the Runner picks the best such card (runs.ts rootCardAccess)
   '33013': {
     synergy: { gives: { runs: 1, trash: 0.5 } },
-    run: (state?: GameState, serverId?: string): RunOptions => ({ noBreach: true, successBonus: state ? bestRootElsewhere(state, serverId).value : 1 }),
-    // The access pick: the card the run was priced on (bestRootElsewhere, read on the run's server; the ice is behind the
-    // Runner by then, runs.ts accessCredits)
-    promptAnswer: ({ state, side, prompt }) => {
-      if (side !== 'runner' || prompt.kind !== 'effect_cards' || prompt.source.step !== 'access' || !state.activeRun) return undefined;
-      const card = bestRootElsewhere(state, state.activeRun.server).card;
-      return card && prompt.candidateIds.includes(card.instanceId) ? { kind: 'effect_cards', cardInstanceIds: [card.instanceId] } : undefined;
-    },
+    run: (state?: GameState, serverId?: string): RunOptions => ({ noBreach: true, successBonus: state ? bestRootElsewhere(state, serverId) : 1 }),
   },
   // PAN-Weave: the first successful HQ run each turn takes a credit from the Corp (its meat damage is paid as it installs)
   '33014': {
