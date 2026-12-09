@@ -1,0 +1,48 @@
+Learn dry-std-scan step 1 (screen) at 5367b569d9b86dce5868b7e813797a796f9de131, side runner
+pairs 48, read 48, dropped 0; capped games plus 2, minus 1, both 0; mean game 86.0 s
+screen: residual SD 2.385, mean diff -16.67 points, BH 0.1: 0 pass
+    group:iceGuard                 25.00 +/- 34.43  swing x1.5  z 0.73  p 0.4677
+    rezTaxShare                   -25.00 +/- 34.43  swing x1.5  z -0.73  p 0.4677
+    group:iceBump                 -20.83 +/- 34.43  swing x1.246 (bound)  z -0.61  p 0.5451
+    group:prompt                   20.83 +/- 34.43  swing x1.5  z 0.61  p 0.5451
+    group:creditSlide              16.67 +/- 34.43  swing x1.5  z 0.48  p 0.6283
+    group:ice                      16.67 +/- 34.43  swing x1.5  z 0.48  p 0.6283
+    subOrEndRun                    16.67 +/- 34.43  swing x1.5  z 0.48  p 0.6283
+    group:unknownIce.richAt        16.67 +/- 34.43  swing x1.5  z 0.48  p 0.6283
+    group:click                    12.50 +/- 34.43  swing x1.250 (bound)  z 0.36  p 0.7165
+    group:rates                     8.33 +/- 34.43  swing x1.5  z 0.24  p 0.8087
+    group:POINT_STEPS               8.33 +/- 34.43  swing x1.5  z 0.24  p 0.8087
+    group:oneUse                    8.33 +/- 34.43  swing x1.5  z 0.24  p 0.8087
+    group:rezShare                  8.33 +/- 34.43  swing x1.5  z 0.24  p 0.8087
+    group:tagClock                 -8.33 +/- 34.43  swing x1.5  z -0.24  p 0.8087
+    group:sub.unknown              -8.33 +/- 34.43  swing x1.5  z -0.24  p 0.8087
+    group:sub.install              -8.33 +/- 34.43  swing x1.5  z -0.24  p 0.8087
+    group:sub.corpGain              8.33 +/- 34.43  swing x1.5  z 0.24  p 0.8087
+    group:trashedCardCost           8.33 +/- 34.43  swing x1.5  z 0.24  p 0.8087
+    group:archivesChosen            8.33 +/- 34.43  swing x1.246 (bound)  z 0.24  p 0.8087
+    group:archives.unseenCap        8.33 +/- 34.43  swing x1.5  z 0.24  p 0.8087
+    group:runOdds                   8.33 +/- 34.43  swing x1.116 (bound)  z 0.24  p 0.8087
+    group:unknownIce.pass          -8.33 +/- 34.43  swing x1.253 (bound)  z -0.24  p 0.8087
+    group:outside.waste            -8.33 +/- 34.43  swing x1.5  z -0.24  p 0.8087
+    group:badPub                    8.33 +/- 34.43  swing x1.5  z 0.24  p 0.8087
+    facedownTrojanHost              8.33 +/- 34.43  swing x1.5  z 0.24  p 0.8087
+    synergyLive                    -8.33 +/- 34.43  swing x1.5  z -0.24  p 0.8087
+    synergyDeck                     8.33 +/- 34.43  swing x1.5  z 0.24  p 0.8087
+    group:tags                     -4.17 +/- 34.43  swing x1.5  z -0.12  p 0.9037
+    group:rig                      -4.17 +/- 34.43  swing x1.5  z -0.12  p 0.9037
+    group:counters                 -4.17 +/- 34.43  swing x1.5  z -0.12  p 0.9037
+    group:money                    -4.17 +/- 34.43  swing x1.246 (bound)  z -0.12  p 0.9037
+    group:payoutRisk               -4.17 +/- 34.43  swing x1.421 (bound)  z -0.12  p 0.9037
+    group:SOON                     -4.17 +/- 34.43  swing x1.5  z -0.12  p 0.9037
+    group:agenda                    4.17 +/- 34.43  swing x1.5  z 0.12  p 0.9037
+    subDiviner                      4.17 +/- 34.43  swing x1.5  z 0.12  p 0.9037
+    group:unknownIce.credits        4.17 +/- 34.43  swing x1.5  z 0.12  p 0.9037
+    group:deny                      4.17 +/- 34.43  swing x1.5  z 0.12  p 0.9037
+    group:damage                   -4.17 +/- 34.43  swing x1.5  z -0.12  p 0.9037
+    synergyIdentity                -4.17 +/- 34.43  swing x1.5  z -0.12  p 0.9037
+    runSpend                        4.17 +/- 34.43  swing x1.5  z 0.12  p 0.9037
+    group:hand                      0.00 +/- 34.43  swing x1.5  z 0.00  p 1.0000
+    payoutClickWait                 0.00 +/- 34.43  swing x1.000 (bound)  z 0.00  p 1.0000
+screen margin read (48 pairs with end states): correlation of win and margin differences 0.895
+margin read, BH 0.1 with the win read's sign: 0 pass
+next: step 2 (spsa)
