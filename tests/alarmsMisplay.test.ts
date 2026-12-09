@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AlarmTracker, type Alarm, type AlarmKind } from '../scripts/alarms';
 import { MISPLAY_READING, MisplayWatch } from '../scripts/alarmsMisplay';
+import type { LedgerSummary } from '../scripts/deckLedger';
 import { GameAction, GameState, Prompt, createCardInstance } from '../src/core';
 import { installIceForTest, newGame } from './helpers';
 
@@ -17,8 +18,8 @@ const RED_TEAM = '30018'; // a Runner resource (any card naming a prompt source 
 
 function watch() {
   const fired: Alarm[] = [];
-  const w = new MisplayWatch((kind, turn, side, note, detail) => {
-    const a: Alarm = { kind, turn, side, note, ...(detail ? { detail } : {}) };
+  const w = new MisplayWatch((kind, turn, side, note, detail, data) => {
+    const a: Alarm = { kind, turn, side, note, ...(detail ? { detail } : {}), ...(data ? { data } : {}) };
     fired.push(a);
     return a;
   });
@@ -176,7 +177,10 @@ describe('Corp draw and HQ alarms', () => {
     let s = corpBoard(3, [LUMINAL]);
     s.corp.rd = s.corp.rd.slice(0, 4);
     for (let t = 0; t < 2; t++) {
-      const drawn = next(s, n => n.corp.hq.push(n.corp.rd.shift()!));
+      const drawn = next(s, n => {
+        n.corp.hq.push(n.corp.rd.shift()!);
+        n.corp.clicks--;
+      });
       w.step(s, drawn, { type: 'DRAW_CARD', player: 'corp' });
       s = roundTrip(w, drawn);
     }
@@ -188,7 +192,13 @@ describe('Corp draw and HQ alarms', () => {
     w.done(end);
     const [a] = of('Corp decked');
     expect(a.detail).toBe('click draw');
-    expect(a.note).toMatch(/^1 agenda\(s\) in HQ; R&D at turn start: T3 4, T4 3, T5 2; draws in those turns: click draw 2$/);
+    expect(a.note).toBe('1 agenda(s) in HQ; on the clock from T4 at 0-0; R&D at turn start: T3 4, T4 3, T5 2; draws in those turns: click draw 2');
+    // the whole game's ledger: R&D 4 -> 3 is a drain of 1 a turn, so T4's 3 cards are CLOCK_TURNS turns: on the clock
+    const ledger = a.data as LedgerSummary;
+    expect(ledger.out).toEqual({ 'drawn: click draw': 2 });
+    expect(ledger.rounds.map(r => [r.turn, r.rd, r.clicks])).toEqual([[3, 4, { draw: 1 }], [4, 3, { draw: 1 }], [5, 2, {}]]);
+    expect([ledger.clockTurn, ledger.clicksAfterClock, ledger.agendasInHqAtEnd, ledger.turnsAgendaNoIcedRemote]).toEqual([4, { draw: 1 }, 1, 3]);
+    expect([ledger.halfTurn, ledger.halfScore]).toEqual([5, [0, 0]]);
   });
 
   it("'no iced remote': from the reading rule's turn with an agenda in HQ, once a game; detail says if ice was in HQ", () => {

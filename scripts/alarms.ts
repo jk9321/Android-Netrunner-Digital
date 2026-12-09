@@ -93,6 +93,8 @@ export interface Alarm {
   note: string;
   /** A short category to count by (what the skipped card really was, ...) */
   detail?: string;
+  /** Structured detail for a reader (the 'Corp decked' alarm's whole-game ledger, deckLedger.ts) */
+  data?: object;
 }
 
 const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';
@@ -172,14 +174,14 @@ export class AlarmTracker {
     private checkValue = true
   ) {}
 
-  private fire(kind: AlarmKind, turn: number, side: 'corp' | 'runner', note: string, detail?: string): Alarm {
-    const alarm: Alarm = { kind, turn, side, note, ...(detail ? { detail } : {}) };
+  private fire(kind: AlarmKind, turn: number, side: 'corp' | 'runner', note: string, detail?: string, data?: object): Alarm {
+    const alarm: Alarm = { kind, turn, side, note, ...(detail ? { detail } : {}), ...(data ? { data } : {}) };
     this.alarms.push(alarm);
     return alarm;
   }
 
   /** The misplay scanner's alarms, fired into this list */
-  private misplay = new MisplayWatch((kind, turn, side, note, detail) => this.fire(kind, turn, side, note, detail));
+  private misplay = new MisplayWatch((kind, turn, side, note, detail, data) => this.fire(kind, turn, side, note, detail, data));
 
   step(before: GameState, after: GameState, action?: GameAction) {
     // 'valuation not a number': the board the acting side just decided from, checked after the game (checkValues)

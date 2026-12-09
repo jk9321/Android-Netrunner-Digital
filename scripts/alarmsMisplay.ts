@@ -10,6 +10,7 @@
  */
 import { CardInstance, GameAction, GameState, cardDef, findCardAnywhere } from '../src/core';
 import type { Alarm, AlarmKind } from './alarms';
+import { DeckLedger } from './deckLedger';
 
 export const MISPLAY_READING = {
   /** 'Corp drew from thin R&D': an optional Corp draw that leaves R&D under this many cards. */
@@ -36,7 +37,7 @@ export const MISPLAY_READING = {
 
 type Side = 'corp' | 'runner';
 /** Fires an alarm through AlarmTracker and returns it (a running count updates its note). */
-type Fire = (kind: AlarmKind, turn: number, side: Side, note: string, detail?: string) => Alarm;
+type Fire = (kind: AlarmKind, turn: number, side: Side, note: string, detail?: string, data?: object) => Alarm;
 
 const title = (c: CardInstance) => cardDef(c).title;
 const titleOf = (code: string) => cardDef({ cardCode: code } as CardInstance).title;
@@ -99,6 +100,8 @@ export class MisplayWatch {
   private choiceTags = new Set<number>();
   private churn: { times: number; sources: Map<string, number>; alarm?: Alarm } = { times: 0, sources: new Map() };
   private corpStart: GameState | null = null;
+  /** The whole game's R&D outflow and Corp clicks, for 'Corp decked' */
+  private ledger = new DeckLedger();
   /** The encounter whose 'unless pays' subroutine the Runner paid: ice id and what it paid */
   private paid: { iceId: string; credits: number; had: number } | null = null;
   private floating: Record<Side, Stretch | null> = { corp: null, runner: null };
@@ -156,6 +159,7 @@ export class MisplayWatch {
           this.fire('Corp trashed own card from HQ', before.turnNumber, 'corp', `${title(c)} by ${source}`, kind);
         }
     }
+    this.ledger.step(before, after, action);
     // Corp building: install, advance or score
     if (before.activePlayer === 'corp' && player === 'corp' && ['INSTALL_CARD', 'ADVANCE_CARD', 'SCORE_AGENDA'].includes(action!.type)) this.corpBuilt = true;
     if (after.corp.score > before.corp.score) this.corpBuilt = true;
@@ -198,6 +202,7 @@ export class MisplayWatch {
 
   private startCorpTurn(s: GameState) {
     this.corpStart = s;
+    this.ledger.startCorpTurn(s);
     this.corpTurns.push({ turn: s.turnNumber, rd: s.corp.rd.length, draws: new Map() });
     if (this.corpTurns.length > MISPLAY_READING.deckedLookback) this.corpTurns.shift();
     this.corpBuilt = false;
@@ -272,7 +277,7 @@ export class MisplayWatch {
     }
   }
 
-  /** At the game's end: 'Corp decked', with the last Corp turns' R&D sizes and draws by source. */
+  /** At the game's end: 'Corp decked', with the last Corp turns' R&D sizes and draws by source, and the whole game's ledger as its data. */
   done(end: GameState) {
     if (!/decked/i.test(end.winReason ?? '')) return;
     const draws = new Map<string, number>();
@@ -280,6 +285,8 @@ export class MisplayWatch {
     const agendas = end.corp.hq.filter(isAgenda).length;
     const rd = this.corpTurns.map(t => `T${t.turn} ${t.rd}`).join(', ');
     const extra = top(draws).find(([k]) => k !== 'Corp turn start')?.[0] ?? 'turn-start draws only';
-    this.fire('Corp decked', end.turnNumber, 'corp', `${agendas} agenda(s) in HQ; R&D at turn start: ${rd}; draws in those turns: ${list(draws)}`, extra);
+    const ledger = this.ledger.summary(end);
+    const clock = ledger.clockTurn === null ? 'never on a clock' : `on the clock from T${ledger.clockTurn} at ${ledger.clockScore!.join('-')}`;
+    this.fire('Corp decked', end.turnNumber, 'corp', `${agendas} agenda(s) in HQ; ${clock}; R&D at turn start: ${rd}; draws in those turns: ${list(draws)}`, extra, ledger);
   }
 }

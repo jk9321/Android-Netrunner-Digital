@@ -10,7 +10,7 @@
  *   then: node scripts/scan/replay-sum.mjs <dir with the pieces' files> <out dir>
  *
  * How a game at an older SHA is played: a git worktree of that SHA (node_modules linked when its package-lock.json is
- * this tree's, else installed), with scripts/alarms.ts and alarmsMisplay.ts laid over from this tree and one line of the
+ * this tree's, else installed), with scripts/alarms.ts, alarmsMisplay.ts and deckLedger.ts laid over from this tree and one line of the
  * SHA's corp-losses.ts switched to the full record (the line this tree's LEARN_FULL reads). Nothing under src/ changes, so
  * the game plays as it did in training (`RULE-SCRIPT-RULES`: the replay never asks the AI anything beside the game). A SHA
  * whose corp-losses.ts lacks that line, or whose tree fails to load the overlay, is reported, not replayed.
@@ -29,7 +29,7 @@ const KIND_KEYS: Record<string, string> = {
 /** The line of corp-losses.ts the overlay switches, and what it becomes (this tree's LEARN_FULL record). */
 const LEAN_LINE = 'const rec = { ...lean, ...(g.capped ? { capped: true } : {}), ...(g.crashed ? { crashed: g.crashed } : {}) };';
 const FULL_LINE = "const rec = process.env.LEARN_FULL === '1' ? { ...g, pair: job.pair, arm: job.arm } : { ...lean, ...(g.capped ? { capped: true } : {}), ...(g.crashed ? { crashed: g.crashed } : {}) };";
-const OVERLAY = ['scripts/alarms.ts', 'scripts/alarmsMisplay.ts'];
+const OVERLAY = ['scripts/alarms.ts', 'scripts/alarmsMisplay.ts', 'scripts/deckLedger.ts'];
 
 type Game = { file: string; sha: string; step: number; pair: number; arm: 'plus' | 'minus'; corp: string; runner: string; seconds: number; end?: { corp: number; runner: number; reason: string; turns: number }; signals: { kind: string }[]; bothArms?: string[] };
 
