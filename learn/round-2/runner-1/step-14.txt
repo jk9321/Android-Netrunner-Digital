@@ -1,0 +1,4 @@
+Learn runner-1 step 14 (check) at c82e215fc6531069acdb363fa7eac496ba0d244d, side runner
+pairs 1500, read 1496, dropped 4; capped games plus 19, minus 12, both 4; mean game 94.5 s
+check: 1.67 +/- 1.48 points (n 1496), stop false
+next: step 15 (keep)
