@@ -1103,11 +1103,12 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     const sClkNext = cloneState(sClkPrev);
     sClkNext.corp.clicks = 4;
     emitTableFx(sClkPrev, sClkNext, null);
-    expect(renderHookValue(() => useClickPulse('corp'))).toBeGreaterThan(0);
+    expect(renderHookValue(() => useClickPulse('corp'))).toMatchObject({ kind: 'gain' });
     const clkStrip = renderToStaticMarkup(
       <SideStrip side="corp" state={sClkNext} viewer="corp" onInspect={() => {}} onOpenZone={() => {}} />,
     );
     expect(clkStrip).toContain('fx-click-halo');
+    expect(clkStrip).toContain('fx-click-gain-fill');
     expect(clkStrip).toContain('data-testid="stat-callout-corp-clicks"');
 
     // 3. Turn 0 Mulligan (only when hand changes — never on Keep)

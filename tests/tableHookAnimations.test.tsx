@@ -4,8 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createCardInstance, executeAction } from '../src/core';
 import { charge, derez, swapIce, syncDerivedStats } from '../src/core/engine/cardEffects';
+import { dealDamage } from '../src/core/engine/damage';
 import { grantRunSubroutines } from '../src/core/engine/ice';
-import { signalReveal } from '../src/core/engine/signals';
+import { emitSignal, signalReveal } from '../src/core/engine/signals';
 import { returnInstalledToHQ, swapInstalledWithHQ } from '../src/core/scripts/liberation/corp/helpers';
 import { newViewIds, viewFor } from '../src/core/view';
 import { stateFromView } from '../src/core/view/reconstruct';
@@ -18,7 +19,10 @@ import {
   useCardDerezzed,
   useCardMoves,
   useCardReveals,
+  useClickPulse,
+  useCoreHit,
   useCounterDeltas,
+  useHandHit,
   useHostTethers,
   useIdentityPulse,
   useMarkCleared,
@@ -646,6 +650,98 @@ describe('Wired TableHooks animations', () => {
 
       vi.advanceTimersByTime(500);
       expect(readHook(() => useRemoteOpened('remote-1'))).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('15. Effect click losses, hand damage, and core damage trigger unified hit-shake while standard click spends stay quiet', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {
+      matchMedia: () => ({ matches: false }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    try {
+      // Standard action click spend (-1 click outside run/prompt/window) stays completely quiet
+      const sQuiet = newGame();
+      sQuiet.turnNumber = 2;
+      sQuiet.activePlayer = 'runner';
+      sQuiet.runner.clicks = 4;
+      const prevQuiet = structuredClone(sQuiet);
+      sQuiet.runner.clicks = 3;
+      const quietFx = emitTableFx(prevQuiet, sQuiet, null);
+      expect(quietFx.clickPulses).toEqual([]);
+      expect(readHook(() => useClickPulse('runner'))).toBeNull();
+
+      // Mid-run effect click loss (e.g. lose-click subroutine / bioroid) pulses crimson + shakes click pill
+      clearTableFx();
+      let sRun = newGame();
+      sRun.turnNumber = 2;
+      sRun.activePlayer = 'runner';
+      sRun.runner.clicks = 4;
+      installIceForTest(sRun, PALISADE, 'hq', true);
+      sRun = runIntoFirstIce(sRun, 'hq');
+      const prevRunLoss = structuredClone(sRun);
+      sRun.runner.clicks -= 1;
+      const runLossFx = emitTableFx(prevRunLoss, sRun, null);
+      expect(runLossFx.clickPulses).toEqual([{ side: 'runner', kind: 'loss' }]);
+      expect(readHook(() => useClickPulse('runner'))).toMatchObject({ kind: 'loss' });
+      expect(readHook(() => useStatCallout('runner-clicks'))).toMatchObject({ label: '−1', tone: 'damage' });
+      const lossStrip = renderAs(sRun, 'runner', () => (
+        <SideStrip side="runner" state={sRun} viewer="runner" edge="bottom" onInspect={() => {}} onOpenZone={() => {}} />
+      ));
+      expect(lossStrip).toContain('fx-hit-shake');
+      expect(lossStrip).toContain('fx-click-loss-fill');
+      expect(lossStrip).toContain('fx-click-loss-ring');
+
+      // Creative Commission (costs 1 click to play + loses 1 click via effect -> -2 total, effectLost = 1)
+      clearTableFx();
+      const sCC = newGame();
+      sCC.turnNumber = 2;
+      sCC.activePlayer = 'runner';
+      sCC.runner.clicks = 4;
+      const prevCC = structuredClone(sCC);
+      emitSignal(sCC, { type: 'play', side: 'runner', cardCode: '30020', fromHand: true });
+      sCC.runner.clicks = 2;
+      const ccFx = detectTableFx(prevCC, sCC, null);
+      expect(ccFx.clickPulses).toEqual([{ side: 'runner', kind: 'loss' }]);
+      expect(ccFx.callouts).toContainEqual(expect.objectContaining({ slot: 'runner-clicks', label: '−1' }));
+
+      // Core + hand damage triggers timed hand-hit shake/flash on DockedHandBar and core-damage pill shake/flash
+      clearTableFx();
+      const sDmg = newGame();
+      sDmg.turnNumber = 2;
+      sDmg.activePlayer = 'corp';
+      const prevDmg = structuredClone(sDmg);
+      dealDamage(sDmg, 'core', 1);
+      emitTableFx(prevDmg, sDmg, null);
+      vi.advanceTimersByTime(500);
+      expect(readHook(() => useHandHit('runner'))).toBeGreaterThan(0);
+      expect(readHook(() => useCoreHit())).toBeGreaterThan(0);
+
+      const dockHtml = renderToStaticMarkup(
+        <DockedHandBar
+          side="runner"
+          position="bottom"
+          cards={sDmg.runner.grip}
+          handSizeLimit={sDmg.runner.handSizeLimit}
+          isSelectable={false}
+          selectedCardId={null}
+          onSelect={() => {}}
+          discardedIds={new Set()}
+        />,
+      );
+      expect(dockHtml).toContain('data-testid="hand-damage-flash"');
+      expect(dockHtml).toContain('fx-hand-hit-flash');
+      expect(dockHtml).toContain('fx-hit-shake');
+
+      const coreStrip = renderAs(sDmg, 'runner', () => (
+        <SideStrip side="runner" state={sDmg} viewer="runner" edge="bottom" onInspect={() => {}} onOpenZone={() => {}} />
+      ));
+      expect(coreStrip).toContain('data-testid="runner-core-damage"');
+      expect(coreStrip).toContain('fx-hit-shake');
+      expect(coreStrip).toContain('fx-click-loss-fill');
     } finally {
       vi.unstubAllGlobals();
     }

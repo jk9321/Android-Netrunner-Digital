@@ -7,9 +7,35 @@
   },
   "published": {
     "corp": {},
-    "runner": {}
+    "runner": {
+      "soonNow": 0.5154648767857286,
+      "soonLater": 0.2654648767857287,
+      "tagClockShare": 1.245202450106299,
+      "tagClockExtra": 0.08301349667375328,
+      "subDiviner": 6,
+      "unknownIceCreditsRich": 1.1020137939036747,
+      "unknownIceCreditsBroke": 0.3673379313012249,
+      "denyRemote": 0.5763344816897823,
+      "denyCentral": 0.2763344816897823,
+      "flatlineLands": 0.46862730534365576,
+      "flatlinePresence": 3.7335573987851896,
+      "flatlineSpread": 1.1200672196355568,
+      "coreSlotUse": 0.46862730534365576
+    }
   },
-  "fixed": ["defaultKeep", "promptDrawnKeep", "anyBreaker", "anyBreakerExtra", "aiBreakerShare", "mu", "virusCounter", "virusWait", "trojanHostFloor", "clickWorthCap", "oneUseDivisor"],
+  "fixed": [
+    "defaultKeep",
+    "promptDrawnKeep",
+    "anyBreaker",
+    "anyBreakerExtra",
+    "aiBreakerShare",
+    "mu",
+    "virusCounter",
+    "virusWait",
+    "trojanHostFloor",
+    "clickWorthCap",
+    "oneUseDivisor"
+  ],
   "pool": {
     "nrdb": false,
     "parhelion": false,
@@ -17,8 +43,14 @@
     "samples": false
   },
   "heldOut": {
-    "corp": ["std-no-docs-allowed", "std-a-perfect-flag"],
-    "runner": ["std-retrograded-abomination", "std-up-in-arms"]
+    "corp": [
+      "std-no-docs-allowed",
+      "std-a-perfect-flag"
+    ],
+    "runner": [
+      "std-retrograded-abomination",
+      "std-up-in-arms"
+    ]
   },
   "gameCapSeconds": 600,
   "maxGamesPerProcess": 40,
@@ -48,5 +80,6 @@
     "heldOutPairs": 3000,
     "floor": -1,
     "debtsOff": false
-  }
+  },
+  "publishedWhy": "runner: round-2 runner-1 keep step 15 KEEP (+1.66 +/- 0.73), its 13 changes over round 1"
 }
