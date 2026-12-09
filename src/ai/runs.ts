@@ -1004,12 +1004,14 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
   }
   const perCounter = facts?.boostPerCounter;
   if (perCounter) {
-    // Hantu: boosts by spending hosted virus counters (+2 each), not credits
+    // Hantu, Propeller: boosts by spending hosted counters (+2 each), not credits
     const boosts = Math.max(0, Math.ceil((iceStr - strength) / perCounter.strength));
     if (boosts > counters(breaker, perCounter.kind)) return plans;
-    // Its boosts spend virus counters (each at counterWorth: hantuVirus), its breaks credits
+    // Its boosts spend counters (each at counterWorth), its breaks credits. The boost is a card ability (USE_ABILITY:
+    // Hantu) unless the engine script boosts by a hosted counter itself (boostCounter: Propeller, played as BOOST_BREAKER)
     const credits = Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
-    const plan = valueOnRead({ breaker, credits, boostsNeeded: boosts, boostByAbility: true }, () => (boosts > 0 ? boosts * counterWorth(state, breaker, perCounter.kind) : 0));
+    const byAbility = !script.boostCounter;
+    const plan = valueOnRead({ breaker, credits, boostsNeeded: boosts, ...(byAbility && { boostByAbility: true }) }, () => (boosts > 0 ? boosts * counterWorth(state, breaker, perCounter.kind) : 0));
     plans.push({ plan, spends: { counters: { cardId: breaker.instanceId, kind: perCounter.kind, n: boosts } } });
     return plans;
   }

@@ -3,9 +3,10 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createCardInstance, executeAction } from '../src/core';
-import { derez, swapIce, syncDerivedStats } from '../src/core/engine/cardEffects';
+import { charge, derez, swapIce, syncDerivedStats } from '../src/core/engine/cardEffects';
+import { dealDamage } from '../src/core/engine/damage';
 import { grantRunSubroutines } from '../src/core/engine/ice';
-import { signalReveal } from '../src/core/engine/signals';
+import { emitSignal, signalReveal } from '../src/core/engine/signals';
 import { returnInstalledToHQ, swapInstalledWithHQ } from '../src/core/scripts/liberation/corp/helpers';
 import { newViewIds, viewFor } from '../src/core/view';
 import { stateFromView } from '../src/core/view/reconstruct';
@@ -14,16 +15,21 @@ import {
   detectTableFx,
   emitTableFx,
   markedServerOf,
+  useCardCharged,
   useCardDerezzed,
   useCardMoves,
   useCardReveals,
+  useClickPulse,
+  useCoreHit,
   useCounterDeltas,
+  useHandHit,
   useHostTethers,
   useIdentityPulse,
   useMarkCleared,
   useMarkIdentified,
   useMarkScanServer,
   useMuPulse,
+  useRemoteOpened,
   useStatCallout,
   useSubroutineDelta,
 } from '../src/ui/tableFx';
@@ -258,7 +264,7 @@ describe('Wired TableHooks animations', () => {
   it('keeps in-board FX, card flips, piles, and hand dock layout-stable during animations (issue #88)', () => {
     const css = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
     // Extract keyframes that run inside overflow-auto AutoFit containers and ensure none scale > 1
-    for (const name of ['fx-id-pulse', 'fx-card-pulse', 'fx-counter-delta', 'fx-mark-brackets', 'fx-mark-brackets-out']) {
+    for (const name of ['fx-id-pulse', 'fx-card-pulse', 'fx-counter-delta', 'fx-charge-ring', 'fx-remote-open-shell', 'fx-mark-brackets', 'fx-mark-brackets-out']) {
       const m = css.match(new RegExp(`@keyframes ${name}\\s*\\{([\\s\\S]*?)\\n\\}`));
       expect(m, `missing @keyframes ${name}`).not.toBeNull();
       const scales = [...m![1].matchAll(/scale\(([^)]+)\)/g)].flatMap(match =>
@@ -550,5 +556,194 @@ describe('Wired TableHooks animations', () => {
         badge: 'Returned',
       }),
     );
+  });
+
+  it('13. Charging a card plays the Capacitor Implosion glow/ring converging on the power counter before showing +1', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {
+      matchMedia: () => ({ matches: false }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    try {
+      const s = newGame();
+      s.turnNumber = 2;
+      const card = createCardInstance(s, TELEWORK);
+      card.tokens = { power: 2 };
+      s.runner.rig.resources.push(card);
+
+      const prev = structuredClone(s);
+      expect(charge(s, card, 'Flux Capacitor')).toBe(true);
+      expect(card.tokens.power).toBe(3);
+
+      emitTableFx(prev, s, null);
+
+      // Immediately: Capacitor Implosion glow + dual ring engage, while +1 delta waits for convergence (~320ms)
+      expect(readHook(() => useCardCharged(card.instanceId))).toBeGreaterThan(0);
+      expect(readHook(() => useCounterDeltas(card.instanceId))).toBeNull();
+
+      const chargingHtml = renderToStaticMarkup(
+        <GameStateContext.Provider value={s}>
+          <TabletopHoverContext.Provider value={true}>
+            <CardView card={card} size="fit" />
+          </TabletopHoverContext.Provider>
+        </GameStateContext.Provider>,
+      );
+      expect(chargingHtml).toContain(`data-testid="charge-fx-${card.instanceId}"`);
+      expect(chargingHtml).toContain('fx-charge-glow');
+      expect(chargingHtml).toContain('fx-charge-ring');
+      expect(chargingHtml).toContain('fx-charge-badge-impact');
+
+      // Right as the ring converges onto the power badge (~320ms), +1 power counter delta pops
+      vi.advanceTimersByTime(340);
+      expect(readHook(() => useCounterDeltas(card.instanceId))).toEqual([
+        expect.objectContaining({ cardId: card.instanceId, counter: 'power', delta: 1 }),
+      ]);
+
+      // Spending a power counter should show -1 immediately without playing the charge implosion
+      clearTableFx();
+      const prevSpend = structuredClone(s);
+      card.tokens.power = 2;
+      emitTableFx(prevSpend, s, null);
+      expect(readHook(() => useCardCharged(card.instanceId))).toBe(0);
+      expect(readHook(() => useCounterDeltas(card.instanceId))).toEqual([
+        expect.objectContaining({ cardId: card.instanceId, counter: 'power', delta: -1 }),
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('14. Creating a new remote server plays the Mirror Unfold animation on that ServerColumn and clears after completion', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {
+      matchMedia: () => ({ matches: false }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    try {
+      const s = newGame();
+      s.turnNumber = 2;
+      const prev = structuredClone(s);
+      installCorpForTest(s, OFFWORLD, 'remote-1', false);
+
+      const fx = emitTableFx(prev, s, null);
+      expect(fx.openedRemotes).toEqual(['remote-1']);
+      expect(readHook(() => useRemoteOpened('remote-1'))).toBeGreaterThan(0);
+      expect(readHook(() => useRemoteOpened('hq'))).toBe(0);
+
+      const remoteHtml = renderToStaticMarkup(
+        <GameStateContext.Provider value={s}>
+          <ServerColumn server={s.corp.servers['remote-1']} activePlayer="corp" perspective="corp" />
+        </GameStateContext.Provider>,
+      );
+      expect(remoteHtml).toContain('fx-remote-open');
+      expect(remoteHtml).toContain('data-testid="remote-open-remote-1"');
+      expect(remoteHtml).toContain('fx-remote-open-shell');
+
+      const hqHtml = renderToStaticMarkup(
+        <GameStateContext.Provider value={s}>
+          <ServerColumn server={s.corp.servers.hq} activePlayer="corp" perspective="corp" />
+        </GameStateContext.Provider>,
+      );
+      expect(hqHtml).not.toContain('fx-remote-open');
+
+      vi.advanceTimersByTime(500);
+      expect(readHook(() => useRemoteOpened('remote-1'))).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('15. Effect click losses, hand damage, and core damage trigger unified hit-shake while standard click spends stay quiet', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {
+      matchMedia: () => ({ matches: false }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    try {
+      // Standard action click spend (-1 click outside run/prompt/window) stays completely quiet
+      const sQuiet = newGame();
+      sQuiet.turnNumber = 2;
+      sQuiet.activePlayer = 'runner';
+      sQuiet.runner.clicks = 4;
+      const prevQuiet = structuredClone(sQuiet);
+      sQuiet.runner.clicks = 3;
+      const quietFx = emitTableFx(prevQuiet, sQuiet, null);
+      expect(quietFx.clickPulses).toEqual([]);
+      expect(readHook(() => useClickPulse('runner'))).toBeNull();
+
+      // Mid-run effect click loss (e.g. lose-click subroutine / bioroid) pulses crimson + shakes click pill
+      clearTableFx();
+      let sRun = newGame();
+      sRun.turnNumber = 2;
+      sRun.activePlayer = 'runner';
+      sRun.runner.clicks = 4;
+      installIceForTest(sRun, PALISADE, 'hq', true);
+      sRun = runIntoFirstIce(sRun, 'hq');
+      const prevRunLoss = structuredClone(sRun);
+      sRun.runner.clicks -= 1;
+      const runLossFx = emitTableFx(prevRunLoss, sRun, null);
+      expect(runLossFx.clickPulses).toEqual([{ side: 'runner', kind: 'loss' }]);
+      expect(readHook(() => useClickPulse('runner'))).toMatchObject({ kind: 'loss' });
+      expect(readHook(() => useStatCallout('runner-clicks'))).toMatchObject({ label: '−1', tone: 'damage' });
+      const lossStrip = renderAs(sRun, 'runner', () => (
+        <SideStrip side="runner" state={sRun} viewer="runner" edge="bottom" onInspect={() => {}} onOpenZone={() => {}} />
+      ));
+      expect(lossStrip).toContain('fx-hit-shake');
+      expect(lossStrip).toContain('fx-click-loss-fill');
+      expect(lossStrip).toContain('fx-click-loss-ring');
+
+      // Creative Commission (costs 1 click to play + loses 1 click via effect -> -2 total, effectLost = 1)
+      clearTableFx();
+      const sCC = newGame();
+      sCC.turnNumber = 2;
+      sCC.activePlayer = 'runner';
+      sCC.runner.clicks = 4;
+      const prevCC = structuredClone(sCC);
+      emitSignal(sCC, { type: 'play', side: 'runner', cardCode: '30020', fromHand: true });
+      sCC.runner.clicks = 2;
+      const ccFx = detectTableFx(prevCC, sCC, null);
+      expect(ccFx.clickPulses).toEqual([{ side: 'runner', kind: 'loss' }]);
+      expect(ccFx.callouts).toContainEqual(expect.objectContaining({ slot: 'runner-clicks', label: '−1' }));
+
+      // Core + hand damage triggers timed hand-hit shake/flash on DockedHandBar and core-damage pill shake/flash
+      clearTableFx();
+      const sDmg = newGame();
+      sDmg.turnNumber = 2;
+      sDmg.activePlayer = 'corp';
+      const prevDmg = structuredClone(sDmg);
+      dealDamage(sDmg, 'core', 1);
+      emitTableFx(prevDmg, sDmg, null);
+      vi.advanceTimersByTime(500);
+      expect(readHook(() => useHandHit('runner'))).toBeGreaterThan(0);
+      expect(readHook(() => useCoreHit())).toBeGreaterThan(0);
+
+      const dockHtml = renderToStaticMarkup(
+        <DockedHandBar
+          side="runner"
+          position="bottom"
+          cards={sDmg.runner.grip}
+          handSizeLimit={sDmg.runner.handSizeLimit}
+          isSelectable={false}
+          selectedCardId={null}
+          onSelect={() => {}}
+          discardedIds={new Set()}
+        />,
+      );
+      expect(dockHtml).toContain('data-testid="hand-damage-flash"');
+      expect(dockHtml).toContain('fx-hand-hit-flash');
+      expect(dockHtml).toContain('fx-hit-shake');
+
+      const coreStrip = renderAs(sDmg, 'runner', () => (
+        <SideStrip side="runner" state={sDmg} viewer="runner" edge="bottom" onInspect={() => {}} onOpenZone={() => {}} />
+      ));
+      expect(coreStrip).toContain('data-testid="runner-core-damage"');
+      expect(coreStrip).toContain('fx-hit-shake');
+      expect(coreStrip).toContain('fx-click-loss-fill');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

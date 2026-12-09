@@ -54,8 +54,10 @@ describe('each side starts from its base round', () => {
       expect(s.pool).toEqual({ nrdb: false, parhelion: false, standard: true, samples: false });
       expect(s.heldOut).toEqual(STANDARD_HELD_OUT);
       const f = blockFrame(s);
-      expect(f.tuned.published).toEqual({ ...roundZero(), ...r1[s.side] });
-      expect(f.opponent.published).toEqual({ ...roundZero(), ...r1[s.side === 'corp' ? 'runner' : 'corp'] });
+      const opp = s.side === 'corp' ? 'runner' : 'corp';
+      // published: each side's kept changes over its base (the Corp block plays the Runner's round-2 keep)
+      expect(f.tuned.published).toEqual({ ...roundZero(), ...r1[s.side], ...(s.published?.[s.side] ?? {}) });
+      expect(f.opponent.published).toEqual({ ...roundZero(), ...r1[opp], ...(s.published?.[opp] ?? {}) });
       for (const side of ['corp', 'runner'] as const) {
         const pool = trainingPool(s, side);
         for (const id of [...STANDARD_HELD_OUT.corp, ...STANDARD_HELD_OUT.runner]) expect(pool).not.toContain(id);

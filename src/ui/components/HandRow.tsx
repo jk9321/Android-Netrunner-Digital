@@ -7,7 +7,7 @@ import { Keyword } from './Keyword';
 import { animationsEnabled, useAnimationsEnabled } from '../animations';
 import { holdHover } from '../hoverHold';
 import { StatCalloutTag } from './TableFxOverlay';
-import { useIncomingCard, useSideMulliganFx } from '../tableFx';
+import { useHandHit, useIncomingCard, useSideMulliganFx } from '../tableFx';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -429,6 +429,9 @@ export function DockedHandBar({
   const isCorp = side === 'corp';
   const overLimit = cards.length > handSizeLimit;
   const lowDanger = !isCorp && cards.length <= 1;
+  const animationsOn = useAnimationsEnabled();
+  const handHit = useHandHit(side);
+  const isHandHit = animationsOn && handHit > 0;
   const handSlotRef = useRef<HTMLDivElement>(null);
   const [handAvail, setHandAvail] = useState<number | undefined>(undefined);
 
@@ -480,7 +483,7 @@ export function DockedHandBar({
   return (
     <div
       data-testid={`hand-dock-${side}`}
-      className={`hand-dock shrink-0 w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 border shadow-lg ${
+      className={`relative hand-dock shrink-0 w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 border shadow-lg ${
         lowDanger
           ? 'rounded-[2px] bg-gradient-to-r from-[#220a0f] to-[#0e0508] border-red-700/80'
           : isCorp
@@ -488,7 +491,15 @@ export function DockedHandBar({
             : 'rounded-[2px] bg-gradient-to-r from-[#140a10] to-[#0a0609] border-pink-900/70'
       }`}
     >
-      <div ref={handSlotRef} className="w-full md:w-auto md:flex-1 min-w-0 flex flex-col items-start gap-0.5">
+      {isHandHit && (
+        <div
+          key={`hand-hit-${handHit}`}
+          data-testid="hand-damage-flash"
+          aria-hidden="true"
+          className="fx-hand-hit-flash pointer-events-none absolute inset-0 rounded-[inherit] z-20"
+        />
+      )}
+      <div ref={handSlotRef} className={`w-full md:w-auto md:flex-1 min-w-0 flex flex-col items-start gap-0.5 ${isHandHit ? 'fx-hit-shake' : ''}`}>
         {handLabel}
         <div className="min-w-0 max-w-full min-h-[calc(var(--card-h)+4px)] flex items-center justify-start">
           {cards.length === 0 ? (

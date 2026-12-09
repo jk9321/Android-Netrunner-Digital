@@ -11,7 +11,7 @@ import { StatTumbler } from './StatTumbler';
 import { runCreditPools } from '../liveValues';
 import { StatCalloutTag } from './TableFxOverlay';
 import { shouldReduceMotion } from '../animations';
-import { useBadPubPulse, useClickPulse, useCreditPulse, useMuPulse, useTagFx } from '../tableFx';
+import { useBadPubPulse, useClickPulse, useCoreHit, useCreditPulse, useHandHit, useMuPulse, useTagFx } from '../tableFx';
 
 const MELIES_U = '36036';
 const MELIES_SIDES = { hq: 'HQ', rd: 'R&D', archives: 'Archives' } as const;
@@ -58,6 +58,8 @@ function OpponentHandBadge({
   const shown = Math.min(count, 8);
   const lowDanger = !isCorp && count <= 1;
   const overLimit = count > limit;
+  const reduced = shouldReduceMotion();
+  const handHit = useHandHit(side);
   const frameClass = lowDanger
     ? 'bg-red-950/70 border-red-600/90 text-red-200'
     : overLimit
@@ -74,9 +76,17 @@ function OpponentHandBadge({
       <div
         data-testid={`hand-${side}`}
         data-opponent-hand="true"
-        className={`relative ${STYLE[side].pill} ${frameClass}`}
+        className={`relative ${STYLE[side].pill} ${frameClass} ${handHit > 0 && !reduced ? 'fx-hit-shake' : ''}`}
         title={`${isCorp ? 'Corp HQ Hand' : 'Runner Grip'}: ${count} / ${limit} cards`}
       >
+        {handHit > 0 && !reduced && (
+          <span
+            key={`opp-hand-hit-${handHit}`}
+            data-testid="hand-damage-flash"
+            aria-hidden="true"
+            className="fx-hand-hit-flash pointer-events-none absolute inset-0 rounded-[inherit]"
+          />
+        )}
         <Keyword id={isCorp ? 'hq' : 'grip'} className={`${isCorp ? 'font-semibold text-[11px] opacity-85' : 'font-bold uppercase text-[11px] opacity-90'}`}>
           {isCorp ? 'HQ' : 'Grip'}
         </Keyword>
@@ -146,6 +156,7 @@ export function SideStrip({
   const badPubPulse = useBadPubPulse();
   const tagFx = useTagFx();
   const muPulse = useMuPulse();
+  const coreHit = useCoreHit();
   const pools = runCreditPools(state);
   const nonBpRunnerSources = pools.runner?.sources.filter(s => s.label !== 'bad publicity') ?? [];
   const nonBpBonus = nonBpRunnerSources.reduce((n, s) => n + s.amount, 0);
@@ -241,9 +252,37 @@ export function SideStrip({
         <div
           className={`relative ${pillBase} ${
             state.activePlayer === side && !state.winner ? style.stat : `${style.idle} opacity-75`
-          } ${clickPulse > 0 && !reduced ? 'fx-click-halo' : ''}`}
+          } ${clickPulse?.kind === 'loss' && !reduced ? 'fx-hit-shake' : ''}`}
           data-testid={`${side}-clicks-pill`}
         >
+          {clickPulse && !reduced && clickPulse.kind === 'gain' && (
+            <>
+              <span
+                key={`click-gain-fill-${clickPulse.id}`}
+                aria-hidden="true"
+                className="fx-click-gain-fill pointer-events-none absolute inset-0 rounded-[inherit]"
+              />
+              <span
+                key={`click-gain-ring-${clickPulse.id}`}
+                aria-hidden="true"
+                className="fx-click-halo pointer-events-none absolute inset-0 rounded-[inherit]"
+              />
+            </>
+          )}
+          {clickPulse && !reduced && clickPulse.kind === 'loss' && (
+            <>
+              <span
+                key={`click-loss-fill-${clickPulse.id}`}
+                aria-hidden="true"
+                className="fx-click-loss-fill pointer-events-none absolute inset-0 rounded-[inherit]"
+              />
+              <span
+                key={`click-loss-ring-${clickPulse.id}`}
+                aria-hidden="true"
+                className="fx-click-loss-ring pointer-events-none absolute inset-0 rounded-[inherit]"
+              />
+            </>
+          )}
           <ClickIcon className={`w-3.5 h-3.5 ${state.activePlayer === side && !state.winner ? (isCorp ? 'text-sky-300' : 'text-red-400') : 'text-slate-500'}`} />
           <span>
             <StatTumbler value={player.clicks} className="font-bold" /> / {player.maxClicks} <Keyword id="click">Clicks</Keyword>
@@ -346,7 +385,17 @@ export function SideStrip({
               <StatCalloutTag slot="runner-tags" boardSide="runner" position={calloutPos} />
             </div>
             {runner.coreDamage > 0 && (
-              <div className={`relative ${pillBase} bg-red-950 border-red-800 text-red-300`} data-testid="runner-core-damage">
+              <div
+                className={`relative ${pillBase} bg-red-950 border-red-800 text-red-300 ${coreHit > 0 && !reduced ? 'fx-hit-shake' : ''}`}
+                data-testid="runner-core-damage"
+              >
+                {coreHit > 0 && !reduced && (
+                  <span
+                    key={`core-hit-${coreHit}`}
+                    aria-hidden="true"
+                    className="fx-click-loss-fill pointer-events-none absolute inset-0 rounded-[inherit]"
+                  />
+                )}
                 <CoreDamageIcon className="w-[18px] h-[18px] text-red-400 shrink-0" />
                 <span>
                   <StatTumbler value={runner.coreDamage} className="font-bold" /> <Keyword id="core-damage">Core damage</Keyword>

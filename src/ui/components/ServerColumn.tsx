@@ -14,7 +14,7 @@ import { useLiveGameState } from '../liveValues';
 import { AgendaDiamondIcon, Credits } from './CreditIcon';
 import { serverRunPreview } from '../encounterPlan';
 import { useAnimationsEnabled } from '../animations';
-import { markedServerOf, useConduitPlugging, useMarkCleared, useMarkIdentified, useMarkScanServer, useRunEnded, useRunRedirect } from '../tableFx';
+import { markedServerOf, useConduitPlugging, useMarkCleared, useMarkIdentified, useMarkScanServer, useRemoteOpened, useRunEnded, useRunRedirect } from '../tableFx';
 
 /** Card-flip icon representing rezzing (flipping a Corp card faceup). */
 export function RezIcon({ className = 'w-[1.1em] h-[1.1em] shrink-0' }: { className?: string }) {
@@ -189,6 +189,8 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
   const markScanServer = useMarkScanServer();
   const markLocked = useMarkIdentified();
   const markCleared = useMarkCleared();
+  const remoteOpenSeq = useRemoteOpened(server.isRemote ? server.id : null);
+  const isOpeningRemote = animationsOn && remoteOpenSeq > 0;
   const isMarked = (gameState ? markedServerOf(gameState) : null) === server.id;
   const isMarkScanning = animationsOn && markScanServer === server.id;
   const showMarkBrackets = isMarked && (!animationsOn || markScanServer === null);
@@ -462,8 +464,17 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
               : showMarkBrackets
                 ? 'corp-server-card border-orange-400/75 shadow-[inset_0_0_0_1px_rgba(251,146,60,0.2),0_0_14px_rgba(249,115,22,0.2)]'
                 : 'corp-server-card'
-      } ${isMarkScanning ? 'fx-mark-roulette' : ''}`}
+      } ${isMarkScanning ? 'fx-mark-roulette' : ''} ${isOpeningRemote ? 'fx-remote-open' : ''}`}
     >
+      {/* Mirror Unfold shell for newly created remote servers — direct inverse of fx-remote-collapse-slot */}
+      {isOpeningRemote && (
+        <div
+          key={`remote-open-${remoteOpenSeq}`}
+          data-testid={`remote-open-${server.id}`}
+          aria-hidden="true"
+          className="fx-remote-open-shell pointer-events-none absolute inset-0 rounded-[9px] border-2 border-dashed border-sky-400/80 bg-sky-500/15 z-20"
+        />
+      )}
       {/* Amber corner targeting brackets for the Runner's mark (rules 10.11) — zero header crowding & AutoFit-safe */}
       {showMarkBrackets && !isRunTarget && !isHighlighted && (
         <svg
