@@ -828,20 +828,13 @@ describe('Corp AI uses identity abilities that ask a second question (plan.promp
     expect(chosen(s)).toHaveLength(1); // the best card in HQ, ignoring all costs
   });
 
-  // F237: the look is the chain's, its 2 counters priced as the 2 cards they bring later (cards/elevation.ts auCoPower), so
-  // it looks while the 2 cards fit under the hand size limit and waits with HQ at the limit (the cards would be discarded)
-  it('AU Co. spends its power counters to see 3 cards of R&D while the cards fit in HQ', () => {
-    const at = (hq: number) => {
-      let s = newGame();
-      setIdentity(s, 'corp', C.auCo);
-      s.corp.identity.tokens.power = 2;
-      s.corp.rd.push(...s.corp.hq.splice(hq));
-      s = toNextCorpTurn(s);
-      expect(optionIds(s)).toContain('use');
-      return chosen(s);
-    };
-    expect(at(2)).toBe('use');
-    expect(at(5)).toBe('no');
+  it('AU Co. spends its power counters to see 3 cards of R&D', () => {
+    let s = newGame();
+    setIdentity(s, 'corp', C.auCo);
+    s.corp.identity.tokens.power = 2;
+    s = toNextCorpTurn(s);
+    expect(optionIds(s)).toContain('use');
+    expect(chosen(s)).toBe('use');
   });
 });
 

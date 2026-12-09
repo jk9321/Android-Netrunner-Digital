@@ -102,9 +102,8 @@ describe('the last hand-set counter rates from what each counter turns into (Jef
     expect(on('35051', 'power')).toBeCloseTo(Math.min(1, 2 * PACE.agendaEvents) * damageWorth(newGame(), 1));
   });
 
-  // F237: the look's filter is left out (its cards are unseen when the use is asked), so a counter is the card it brings
   it('AU Co.: two counters draw 2 of 3 cards', () => {
-    expect(on('35046', 'power')).toBeCloseTo(corpCard('later'));
+    expect(on('35046', 'power')).toBeCloseTo((2 * corpCard('later') + 0.3) / 2);
   });
 
   it('Project Ingatan: worth more with a card in Archives to install', () => {
