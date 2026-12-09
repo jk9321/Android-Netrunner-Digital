@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 import { type GameAction, type GameState, createInitialGameState, executeAction } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { deckGameSetup } from '../src/data/decks';
-import { type Hold, type ReachQuestion, type TurnQuestion, afterRun, answerHold, nextTurnBoard, orders, reachOrder, reachQuestion, restOfTurn, turnEndDerezPicks, turnQuestion } from '../src/ai/corp/hold';
+import { type Hold, type ReachQuestion, type TurnQuestion, afterRun, answerHold, hqAsRead, nextTurnBoard, orders, reachOrder, reachQuestion, restOfTurn, turnEndDerezPicks, turnQuestion } from '../src/ai/corp/hold';
 import { type TurnFrom, nextTurn } from '../src/ai/nextTurnMoney';
 import { asSide, withPricing } from '../src/ai/pricing';
 import { installIceForTest, installProgramForTest, newGame } from './helpers';
@@ -140,18 +140,41 @@ describe('F241 B: a hold question keys HQ size only as its walk reads it', () =>
   /** The made board's first next-turn question, answered with HQ size `hq` in its key. */
   const holdAt = (s: GameState, hq: number) => counted(() => plain(answerHold(atHq(questions(s, 'remote1')[0], hq))));
 
+  // One board per reader, at HQ sizes around its threshold K: keyed and full answer the same at each, and the key a wrong
+  // helper would give (the reader dropped: 0; for Piranhas also the starting grip + 1, red team finding 2) answers
+  // differently, so a helper that missed the reader or lowered its threshold fails the first check
   it.each([
-    // Anemone unrezzed: its rez trashes a card from HQ for 2 net damage, a flatline on a grip of 1 (10.4.4)
-    ['Anemone (rez damage, hq > 0)', made([[C.ANEMONE, false]], { grip: 1, clicks: 1, hq: 2 }), 0],
-    // Boto rezzed, nothing breaks it: "you may trash 1 card from HQ to end the run"
-    ['Boto (corpMayTrashHqToEndRun, hq > 0)', made([[C.BOTO, true]], { grip: 5, clicks: 2, hq: 2 }), 0],
+    // Anemone unrezzed: its rez trashes a card from HQ for 2 net damage, a flatline on a grip of 1 (10.4.4); K = 1
+    ['Anemone (rez damage, hq > 0)', (hq: number) => made([[C.ANEMONE, false]], { grip: 1, clicks: 1, hq }), 1, [0]],
+    // Boto rezzed, nothing breaks it: "you may trash 1 card from HQ to end the run"; K = 1
+    ['Boto (corpMayTrashHqToEndRun, hq > 0)', (hq: number) => made([[C.BOTO, true]], { grip: 5, clicks: 2, hq }), 1, [0]],
     // Piranhas rezzed, nothing breaks it: 1 net damage, then the end if HQ holds more than the grip. A grip of 1 must
     // draw to 4 (3 clicks) to get in past an HQ of 3; with 3 clicks it cannot, keyed at the starting grip + 1 (2) it can
-    ['Piranhas (hqMoreThanGrip, a grip that grows by draws)', made([[C.PIRANHAS, true]], { grip: 1, clicks: 3, hq: 3 }), 2],
-  ])('%s: the made board answers the same keyed and full, and its reader moves the answer', (_name, s, wrong) => {
-    expect(mismatches(s, String(_name)).found).toEqual([]);
-    // The reader is read: a key below its threshold answers differently (a helper that missed it fails above)
-    expect(holdAt(s, wrong)).not.toEqual(holdAt(s, s.corp.hq.length));
+    ['Piranhas (hqMoreThanGrip, a grip that grows by draws)', (hq: number) => made([[C.PIRANHAS, true]], { grip: 1, clicks: 3, hq }), 3, [0, 2]],
+  ])('%s: keyed and full answer the same at HQ 0, 1, K and K + 1, and a wrong key answers differently', (name, board, k, wrongs) => {
+    for (const hq of [0, 1, k, k + 1]) expect(mismatches(board(hq), `${name} hq ${hq}`).found).toEqual([]);
+    const s = board(k);
+    for (const wrong of wrongs) expect(holdAt(s, wrong)).not.toEqual(holdAt(s, k));
+  });
+
+  it("names each reader's threshold: 1 for Anemone and Boto, the grip and the stack + 1 for Piranhas, a stopper's cost, Shred's x", () => {
+    const keyOf = (s: GameState) => counted(() => questions(s, 'remote1')[0].board.hq);
+    expect(keyOf(made([[C.ANEMONE, false]], { grip: 1, clicks: 1, hq: 6 }))).toBe(1);
+    expect(keyOf(made([[C.BOTO, true]], { grip: 5, clicks: 2, hq: 6 }))).toBe(1);
+    expect(keyOf(made([[C.PALISADE, true]], { grip: 5, clicks: 2, hq: 6 }))).toBe(0);
+    const p = made([[C.PIRANHAS, true]], { grip: 1, clicks: 3, hq: 40 });
+    expect(keyOf(p)).toBe(1 + p.runner.stack.length + 1);
+    // The two readers no Corp turn question meets today (a Corp target has no stoppers; Shred's is a run under way):
+    // named by the helper all the same, so a later Corp board with them keys them
+    const q = counted(() => questions(made([[C.PALISADE, true]], { grip: 5, clicks: 2, hq: 6 }), 'remote1')[0]);
+    const target = { server: 'remote1', ice: q.ice };
+    expect(hqAsRead({ ...q.board, hq: 6 }, [{ ...target, stoppers: [{ id: 'x', window: 'trigger', uses: [], credits: 2, hq: 2, tags: 0 }] }], q.first, [])).toBe(2);
+    expect(hqAsRead({ ...q.board, hq: 6, firstEnd: { x: 3 } }, [target], q.first, [])).toBe(3);
+  });
+
+  it('the walk reads WalkBoard.hq at five sites (a new reader must join hqAsRead and this file)', () => {
+    const src = readFileSync(new URL('../src/ai/walk/traversal.ts', import.meta.url), 'utf8');
+    expect(src.match(/board\.hq\b/g)?.length).toBe(5);
   });
 
   it('a reach question (no rez on its runs) does not read the rez damage: Anemone unrezzed, any HQ size, the same reach', () => {

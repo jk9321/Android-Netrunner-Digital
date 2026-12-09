@@ -582,6 +582,13 @@ export interface Reading<V, S extends WalkState = WalkState> {
    * node). Absent: no bound (the Corp's hold walk: no stoppers, so no rerun; its reply cap bounds it).
    */
   readonly budget?: number;
+  /**
+   * F241: no way's value is below this (the Corp's reading: 0). A Runner's choice whose best is already at the floor
+   * walks none of its other ways (none can be less), so the walk stays exact and its memo holds exact values. Refused with
+   * `step` (a line reader's kept way would hang on runner()'s tie rule) and with `budget` (R-264's budget counts the
+   * memo entries a walk makes, the same in every algebra; the cut changes that count). Absent: every way is walked.
+   */
+  readonly floor?: V extends number ? number : never;
   /** R-264: the coarser walk (WalkGrain) a reader asks after a WalkBudget; absent, the full walk. */
   readonly grain?: WalkGrain;
   /**
@@ -651,6 +658,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private readonly st: boolean;
   /** R-264: memo entries this walk made (Reading.budget). */
   private entries = 0;
+  /** F241: the reading's floor (Reading.floor), read once. */
+  private readonly floor: number | undefined;
   /** R-261b: each swapped ice (swappedIce), made once per walk. */
   private readonly swaps = new Map<string, SearchIce>();
   /** R-33a: the first target is WalkBoard.turnStart's server, so the walk's turn may begin with that run (fromTurnStart). */
@@ -672,6 +681,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
   ) {
     walkWork.q++;
     this.st = !!r.step;
+    if (r.floor !== undefined && (r.step || r.budget !== undefined)) throw new Error('walk: a reading with a floor keeps no line and no budget (Reading.floor)');
+    this.floor = r.floor;
     if ((!r.leavesOut && !r.trashable) || ((!r.leavesOut || !r.noStealEnds) && !r.mark)) throw new Error('walk: a reading that walks row 2 or 19 keeps an end board (trashable, mark)');
     // Keys name the server and the runs still to make, not the run's index: the last run of a sequence and a single run
     // on the same server share their nodes (sequenceEntries, turnReach)
@@ -741,6 +752,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
     this.drawUseful = doubling || allEffects.some(e => e.kind === 'endRun' && e.if?.kind === 'hqMoreThanGrip') || Object.values(board.plans).some(list => list.some(p => p.grip > 0)) || gripMost > board.grip || (retries && gripMost > 0) || !!board.swapFirst;
     // A toll reads no tags (TollFacts has no tag condition), so the approach facts add nothing here: they join tagGains
     this.tagUseful = all.some(f => f.when?.kind === 'runnerTagsAtLeast') || allEffects.some(e => (e.kind === 'endRun' && e.if?.kind === 'runnerTagsAtLeast') || ((e.kind === 'damage' || e.kind === 'tags') && e.n === 'runnerTags') || (e.kind === 'corpGainsCredits' && e.n === 'perRunnerTag'));
+  }
+
+  /** F241: the Runner's best so far is at the reading's floor, so no other way can be less (Reading.floor). */
+  private atFloor(v: V): boolean {
+    // Only a number-valued reading has a floor (Reading.floor's type)
+    return this.floor !== undefined && (v as unknown as number) <= this.floor;
   }
 
   /** A memo entry made, counted against the reading's budget (R-264: WalkBudget past it). */
@@ -869,10 +886,10 @@ export class Traversal<V, S extends WalkState = WalkState> {
       if (this.drawUseful && ws.stack > 0) {
         // 5.2.7c; the turn's first draw may give more (WalkBoard.firstDraw), at most the stack
         const n = Math.min(ws.stack, ws.drew ? 1 : this.board.firstDraw);
-        best = this.r.runner(best, this.beforeRun({ ...ws, clicks: ws.clicks - 1, grip: ws.grip + n, stack: ws.stack - n, drew: true }, j));
+        best = this.atFloor(best) ? best : this.r.runner(best, this.beforeRun({ ...ws, clicks: ws.clicks - 1, grip: ws.grip + n, stack: ws.stack - n, drew: true }, j));
       }
       // 5.2.7g: a click and 2 credits from the pool (row 1)
-      if (this.tagUseful && ws.tags > 0) best = this.r.runner(best, this.r.payPool({ ...ws, clicks: ws.clicks - 1, tags: ws.tags - 1 }, 2, w => this.beforeRun(w, j)));
+      if (this.tagUseful && ws.tags > 0) best = this.atFloor(best) ? best : this.r.runner(best, this.r.payPool({ ...ws, clicks: ws.clicks - 1, tags: ws.tags - 1 }, 2, w => this.beforeRun(w, j)));
     }
     this.remember(key, best);
     return best;
@@ -920,7 +937,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
           t.costs.forEach((c, i) => {
             if (i === b.idx || at.gone.includes(i)) return;
             const v = this.begins({ ...draw({ ...at, gone: this.taken(at.gone, [i]) }, t.draw), moved: true }, k + 1, gain + c, first, then);
-            best = this.r.runner(best, this.st ? this.r.step!({ kind: 'trashForCost', card: i }, v) : v);
+            best = this.atFloor(best) ? best : this.r.runner(best, this.st ? this.r.step!({ kind: 'trashForCost', card: i }, v) : v);
           });
           return best;
         }
@@ -1032,7 +1049,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       let best = go(w0, null);
       // R-284: a program's stealth cost (Baker's): the program-only payers' credits first, as the engine's creditSources
       const own = r.program ? Math.min(r.stealth, w0.programs) : 0;
-      if (w0.stealth + own >= r.stealth) for (const d of r.to) best = this.r.runner(best, go({ ...w0, programs: w0.programs - own, stealth: w0.stealth - (r.stealth - own) }, d.server));
+      if (w0.stealth + own >= r.stealth) for (const d of r.to) best = this.atFloor(best) ? best : this.r.runner(best, go({ ...w0, programs: w0.programs - own, stealth: w0.stealth - (r.stealth - own) }, d.server));
       return best;
     };
     if (!paid) return choose(ws);
@@ -1247,8 +1264,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
       // Alarm Clock's use is a delayed conditional ability: trashing the card during the run leaves it (9.6.13, 9.10.1)
       const uses = f ? f.uses.filter(u => u.at === ws.enc) : [];
       if (!ice.broken && uses.some(u => u.forced)) return note(next(ws), 'run', 0);
-      for (const b of ice.bypassers) if (!ws.gone.includes(b.idx) && !types.includes(b.unless)) best = this.r.runner(best, note(this.ownPay(ws, b.per * subs.length, b.program, next), b.idx, 0));
-      for (const u of uses) if (u.clicks <= ws.clicks) best = this.r.runner(best, note(next({ ...ws, clicks: ws.clicks - u.clicks }), 'run', u.at));
+      for (const b of ice.bypassers) if (!ws.gone.includes(b.idx) && !types.includes(b.unless)) best = this.atFloor(best) ? best : this.r.runner(best, note(this.ownPay(ws, b.per * subs.length, b.program, next), b.idx, 0));
+      for (const u of uses) if (u.clicks <= ws.clicks) best = this.atFloor(best) ? best : this.r.runner(best, note(next({ ...ws, clicks: ws.clicks - u.clicks }), 'run', u.at));
       if (ice.fits) {
         let k = 0;
         for (const c of this.board.bypasses) {
@@ -1257,11 +1274,11 @@ export class Traversal<V, S extends WalkState = WalkState> {
           if (ws.gone.includes(c.idx)) continue;
           // The card's uses: each mode whose condition and cost apply on the carried state and that fits this ice, its own option (the Runner chooses; R-24)
           const usable = (x: BypassCard['modes'][number], i: number) => x.met && (!x.counter || (x.counter.kind === 'virus' ? ws.virus : ws.power)[c.idx] >= x.counter.n) && (!x.once || (x.free && !(x.once === 'turn' ? ws.used : ws.usedRun).includes(base + i)));
-          c.modes.forEach((x, m) => void (usable(x, m) && (ice.fits ?? 0) & (1 << (base + m)) && (best = this.r.runner(best, note(next(this.spendUse(ws, c, m, base + m)), c.idx, m)))));
+          c.modes.forEach((x, m) => void (usable(x, m) && (ice.fits ?? 0) & (1 << (base + m)) && (best = this.atFloor(best) ? best : this.r.runner(best, note(next(this.spendUse(ws, c, m, base + m)), c.idx, m)))));
         }
       }
     }
-    return this.r.runner(best, this.corpEncounter(ws, ice, types, w => this.tolls(w, ice, x => this.breaks(x, ice, types, next, at), at), next, at));
+    return this.atFloor(best) ? best : this.r.runner(best, this.corpEncounter(ws, ice, types, w => this.tolls(w, ice, x => this.breaks(x, ice, types, next, at), at), next, at));
   }
 
   /**
@@ -1353,11 +1370,11 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const as = (v: V, answer: 'toll' | 'tags' | 'net' | 'clicks' | 'credits'): V => (this.st ? this.r.step!({ kind: 'toll', ice: src, answer }, v) : v);
     let best = as(t.endRun ? this.ended(ws, at.j, then) : t.loses ? this.r.lose(ws, t.loses, then) : then({ ...ws, tags: ws.tags + (t.tags ?? 0) }), 'toll');
     const u = e.unless ?? {};
-    if (u.tags) best = this.r.runner(best, as(then({ ...ws, tags: ws.tags + u.tags }), 'tags'));
-    if (u.netDamage !== undefined && u.netDamage <= ws.grip) best = this.r.runner(best, as(then(this.damaged(ws, u.netDamage, 'net')), 'net'));
-    if (u.clicks !== undefined && u.clicks <= ws.clicks) best = this.r.runner(best, as(then({ ...ws, clicks: ws.clicks - u.clicks }), 'clicks'));
+    if (u.tags) best = this.atFloor(best) ? best : this.r.runner(best, as(then({ ...ws, tags: ws.tags + u.tags }), 'tags'));
+    if (u.netDamage !== undefined && u.netDamage <= ws.grip) best = this.atFloor(best) ? best : this.r.runner(best, as(then(this.damaged(ws, u.netDamage, 'net')), 'net'));
+    if (u.clicks !== undefined && u.clicks <= ws.clicks) best = this.atFloor(best) ? best : this.r.runner(best, as(then({ ...ws, clicks: ws.clicks - u.clicks }), 'clicks'));
     // An alternative paid in credits, through the traversal's source order (row 1)
-    if (u.credits !== undefined) best = this.r.runner(best, as(this.pay(ws, u.credits, then), 'credits'));
+    if (u.credits !== undefined) best = this.atFloor(best) ? best : this.r.runner(best, as(this.pay(ws, u.credits, then), 'credits'));
     return best;
   }
 
@@ -1381,7 +1398,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       const as = (v: V, botulus: number, clicks: number, self: number, plan?: { key: string; i: number }, lowers = 0, vial = 0): V =>
         this.st ? this.r.step!({ kind: 'break', ice: ice.id, broken: open.filter((_, k) => set & (1 << k)), botulus, clicks, self, ...(plan ? { plan } : {}), ...(lowers ? { lowers } : {}), ...(vial ? { vial } : {}) }, v) : v;
       if (b === 0) {
-        best = this.r.runner(best, as(resolve(ws), 0, 0, 0));
+        best = this.atFloor(best) ? best : this.r.runner(best, as(resolve(ws), 0, 0, 0));
         continue;
       }
       const hosted = ice.anyBreaker ? ice.botulus.filter(i => !ws.gone.includes(i)) : [];
@@ -1407,13 +1424,13 @@ export class Traversal<V, S extends WalkState = WalkState> {
             if (x + y + v > 0 && ice.room !== undefined && b > ice.room) continue;
             const w3 = v ? this.spendVials(w2, v) : w2;
             if (z === 0) {
-              best = this.r.runner(best, as(self(w3, resolve), x, byClicks, bySelf, undefined, 0, v));
+              best = this.atFloor(best) ? best : this.r.runner(best, as(self(w3, resolve), x, byClicks, bySelf, undefined, 0, v));
               continue;
             }
             const list = this.planList(ice, z, w3);
             for (let i = 0; i < list.length; i++) {
               const p = list[i];
-              if (this.usable(w3, p)) best = this.r.runner(best, as(self(w3, w => this.payPlan(w, p, resolve)), x, byClicks, bySelf, this.st ? { key: this.planKey(ice, z, w3), i } : undefined, p.lower?.n, v));
+              if (this.usable(w3, p)) best = this.atFloor(best) ? best : this.r.runner(best, as(self(w3, w => this.payPlan(w, p, resolve)), x, byClicks, bySelf, this.st ? { key: this.planKey(ice, z, w3), i } : undefined, p.lower?.n, v));
             }
           }
         }
@@ -1609,18 +1626,18 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // "unless the Runner pays N" (1.16.11b): paid as it resolves, run-only credits first (10.6.3a: the fund pays any cost
     // during the run)
     const as = (v: V, answer: 'pay' | 'net' | 'jack' | 'trash' | 'click', idx?: number): V => (this.st ? this.r.step!({ kind: 'unless', ice: card, sub, answer, ...(idx !== undefined ? { idx } : {}) }, v) : v);
-    if (f.unless?.credits !== undefined && !noSpend) best = this.r.runner(best, as(this.pay(ws, f.unless.credits, then), 'pay'));
+    if (f.unless?.credits !== undefined && !noSpend) best = this.atFloor(best) ? best : this.r.runner(best, as(this.pay(ws, f.unless.credits, then), 'pay'));
     // "unless the Runner trashes 1 of their installed cards" (Thunderbolt Armaments): the card it can best spare
     if (f.unless?.trashInstalled) {
       this.board.rig.forEach((_, i) => {
-        if (!ws.gone.includes(i)) best = this.r.runner(best, as(then({ ...ws, gone: this.taken(ws.gone, [i]) }), 'trash', i));
+        if (!ws.gone.includes(i)) best = this.atFloor(best) ? best : this.r.runner(best, as(then({ ...ws, gone: this.taken(ws.gone, [i]) }), 'trash', i));
       });
     }
     // "unless the Runner spends [click]" (Pulse): while it has the clicks
-    if (f.unless?.clicks !== undefined && f.unless.clicks <= ws.clicks) best = this.r.runner(best, as(then({ ...ws, clicks: ws.clicks - f.unless.clicks }), 'click'));
-    if (f.unless?.netDamage !== undefined && f.unless.netDamage <= ws.grip) best = this.r.runner(best, as(then(this.damaged(ws, f.unless.netDamage, 'net')), 'net'));
+    if (f.unless?.clicks !== undefined && f.unless.clicks <= ws.clicks) best = this.atFloor(best) ? best : this.r.runner(best, as(then({ ...ws, clicks: ws.clicks - f.unless.clicks }), 'click'));
+    if (f.unless?.netDamage !== undefined && f.unless.netDamage <= ws.grip) best = this.atFloor(best) ? best : this.r.runner(best, as(then(this.damaged(ws, f.unless.netDamage, 'net')), 'net'));
     // Row 14b: "unless the Runner jacks out" (never a way in for the least pool: read where the reading jacks out)
-    if (f.unless?.jackOut && this.r.jackOut) best = this.r.runner(best, this.jacked(ws, `${card}#${sub}`));
+    if (f.unless?.jackOut && this.r.jackOut) best = this.atFloor(best) ? best : this.r.runner(best, this.jacked(ws, `${card}#${sub}`));
     if (!f.orEndRun) return best;
     const end = this.ended(ws, at.j, then);
     return this.st ? this.r.corp(this.r.step!({ kind: 'corp', what: 'orEnd', ice: card, choice: 'end' }, end), this.r.step!({ kind: 'corp', what: 'orEnd', ice: card, choice: 'x' }, best)) : this.r.corp(end, best);

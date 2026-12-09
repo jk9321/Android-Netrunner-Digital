@@ -37,6 +37,8 @@ export function installCorpFloorCheck(): () => void {
     r[k] = (...args: unknown[]) => {
       // The folds' options are values: each checked as it comes in, and what the fold keeps
       if (k === 'runner' || k === 'corp') args.forEach(a => check(`${k} option`, a));
+      // The amounts a pool term moves (red team #6: the guarantee where it can break, on boards no test builds too)
+      if (k === 'payPool' || k === 'lose' || k === 'gain') check(`${k} amount`, args[1]);
       const v = (f as (...a: unknown[]) => unknown)(...args);
       check(k, v);
       return v;

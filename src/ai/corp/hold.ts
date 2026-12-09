@@ -5,6 +5,7 @@ import { iceHushed } from '../../core/engine/lostAbilities';
 import { approachFacts, bioroidBreakClicks, breakPlans, selfBreakCredits, breakRoom, clickBreaks, iceFacts, bypassModes, lowerView, plannedSubroutines, runFirstIceUses, subroutineFacts, SWAP_LABEL } from '../runs';
 import { CARDS, programRunCreditsOf } from '../cards';
 import type { HoldFacts, TollFacts } from '../cards/types';
+import type { SubFacts } from '../runs';
 import { counters } from '../../core/engine/cardEffects';
 import { pricing, withPricing } from '../pricing';
 import { memo } from '../valueModel';
@@ -628,6 +629,12 @@ const corpReading: Reading<number> = {
   noStealEnds: true,
   trashForCostBound: true,
   chance: (_p, _yes, no) => no(),
+  // F241 (Reading.floor): no value is below 0. breach is 0 and fail, flatline and end are FAIL (+Infinity); gain keeps
+  // max(0, ..); creditsAtMost and corpRicher take a min of a max over values already >= 0 (n + 1 and ws.corp >= 0);
+  // payPool adds n >= 0 (a run's extra cost, 2 for a tag, pay()'s remainder) and lose adds n >= 0 (parsed counts,
+  // tolls, and `later`, earn[e] - earn[0], with runnerEarnings nondecreasing in clicks); chance reads `no` alone. Pinned
+  // by tests/helpers/corpFloor.ts over the hold walk tests' boards.
+  floor: 0,
 };
 
 /** The walk (exported with its parts for tests/holdWalkReference.test.ts, the brute-force reference): the traversal under the Corp's reading. */
@@ -743,6 +750,35 @@ interface TurnInput {
 /** The turn's input from the board (gathering: the only part of a question that reads `state`). */
 function turnInput(state: GameState, start: WalkStart, targets: WalkTarget[], corp: number, from: TurnFrom = nextTurn(state)): TurnInput {
   return { board: walkBoard(state, start, targets), earn: runnerEarnings(state, from), maxClicks: from.clicks, first: firstState(state, start, from.clicks, corp, targets.map(t => t.server)) };
+}
+
+/**
+ * F241: the Corp's HQ size as a walk of `targets` reads it (WalkBoard.hq, constant through the walk), so that boards
+ * differing in HQ size alone ask the same question: the size, no more than the largest threshold a reader asks. The
+ * walk's readers (src/ai/walk/traversal.ts `board.hq`; tests/f241HqKey.test.ts counts the sites and pins each threshold):
+ *  - a rez that trashes a card from HQ to do damage (WalkIce.rezFacts.netDamage, Anemone): hq > 0. Read whether or not
+ *    the question's runs rez (a reach question's never do: it shares a little less, never wrongly);
+ *  - "you may trash 1 card from HQ to end the run" (corpMayTrashHqToEndRun, Boto): hq > 0;
+ *  - "end the run if there are more cards in HQ than in the grip" (hqMoreThanGrip, Piranhas): hq > the grip, which the
+ *    walk raises only by draws from the stack (the Corp's reading bounces no card to the grip): the grip and the stack, + 1;
+ *  - a stopper's HQ cost (SearchTarget.stoppers, Anoetic Void; the Runner's gathering only): its cost;
+ *  - Shred's first end (WalkBoard.firstEnd.x, a run under way only): x.
+ * The subroutines read are every target ice's, its rezGains, the lenders' (`lent`: what a borrow may meet) and the
+ * swap's (WalkBoard.swapFirst).
+ */
+export function hqAsRead(board: WalkBoard, targets: (WalkTarget | SearchTarget)[], first: WalkState, lent: SubFacts[]): number {
+  const ice = targets.flatMap(t => t.ice);
+  const facts = [...ice.flatMap(i => (i.rezGains ? [...i.subs, i.rezGains] : i.subs)), ...lent, ...(board.swapFirst ? [board.swapFirst.sub] : [])];
+  const effects = facts.flatMap(f => f.does);
+  const reads = (kind: string) => effects.some(e => e.kind === kind || (e.kind === 'endRun' && e.if?.kind === kind));
+  const most = Math.max(
+    0,
+    ice.some(i => (i.rezFacts?.netDamage ?? 0) > 0) || reads('corpMayTrashHqToEndRun') ? 1 : 0,
+    reads('hqMoreThanGrip') ? first.grip + first.stack + 1 : 0,
+    ...targets.flatMap(t => ('stoppers' in t ? (t.stoppers ?? []).map(x => x.hq) : [])),
+    board.firstEnd?.x ?? 0,
+  );
+  return Math.min(board.hq, most);
 }
 
 /**
@@ -900,8 +936,10 @@ export function turnQuestion(state: GameState, server: string, corpCredits: numb
   // Cheapest first, ties in mask order: the first that holds is the answer
   sets.sort((a, b) => a.rez - b.rez || a.mask - b.mask);
   const approach = serverTolls(state, server, false);
+  const input = turnInput(state, start, [{ server, ice: base }], corpStart(state, base, corpCredits), from);
   return {
-    ...turnInput(state, start, [{ server, ice: base }], corpStart(state, base, corpCredits), from),
+    ...input,
+    board: { ...input.board, hq: hqAsRead(input.board, [{ server, ice: base }], input.first, input.board.lenders.flatMap(l => l.facts)) },
     server,
     budget: runnerBudget(state, from),
     ice: base.map(searchIce),
@@ -1093,17 +1131,17 @@ function reachPickQuestion(state: GameState, servers: string[], from: TurnFrom, 
     // The lenders are read only by a borrow (setInput, walkBoard's rule)
     const views = Object.values(borrows).some(Boolean) ? lenderViews(state, walked, start.derezzed) : [];
     // Nothing is rezzed on these runs (6.4.3: only a rez set's ice is rezzed as approached), so the Corp's credits are
-    // read only by a subroutine's "more credits than the Runner", and HQ's size only by "more cards in HQ than in the
-    // grip" and "trash 1 card from HQ to end the run": where no subroutine of these servers or of a lender says so, they
-    // are left out of the question (0), so that boards differing in them alone ask the same
-    const facts = [...targets.flatMap(t => t.ice.flatMap(i => (i.rezGains ? [...i.subs, i.rezGains] : i.subs))), ...views.flatMap(v => [...(v.walked?.facts ?? []), ...(v.unwalked?.facts ?? [])])];
+    // read only by a subroutine's "more credits than the Runner": where no subroutine of these servers or of a lender
+    // says so, they are left out of the question (0), and HQ's size is keyed as the walk reads it (hqAsRead), so that
+    // boards differing in them alone ask the same
+    const lent = views.flatMap(v => [...(v.walked?.facts ?? []), ...(v.unwalked?.facts ?? [])]);
+    const facts = [...targets.flatMap(t => t.ice.flatMap(i => (i.rezGains ? [...i.subs, i.rezGains] : i.subs))), ...lent];
     const ifs = facts.flatMap(f => f.does.map(e => (e.kind === 'endRun' ? e.if?.kind : e.kind)));
     const corpRead = ifs.includes('corpCreditsMoreThanRunner');
-    const hqRead = ifs.includes('hqMoreThanGrip') || ifs.includes('corpMayTrashHqToEndRun');
     return {
       ...input,
       first: corpRead ? input.first : { ...input.first, corp: 0 },
-      board: { ...input.board, lenders: [], hq: hqRead ? input.board.hq : 0 },
+      board: { ...input.board, lenders: [], hq: hqAsRead(input.board, targets, input.first, lent) },
       budget: runnerBudget(state, from),
       targets: Object.fromEntries(targets.map(t => [t.server, searchTarget(t)])),
       borrows,
