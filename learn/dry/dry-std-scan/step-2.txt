@@ -1,0 +1,5 @@
+Learn dry-std-scan step 2 (spsa) at 5367b569d9b86dce5868b7e813797a796f9de131, side runner
+pairs 16, read 16, dropped 0; capped games plus 0, minus 0, both 0; mean game 77.7 s
+spsa objective: result + 0.1 * margin, 16 pairs scored
+spsa: a_k 0.1318, c_k 0.2624, held none; gradient 0.148 -0.141 -0.134
+chain stops: stopAfterStep 2

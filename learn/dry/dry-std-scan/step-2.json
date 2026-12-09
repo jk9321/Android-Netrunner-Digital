@@ -3054,14 +3054,124 @@
    },
    "dither": 77581150,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 142.7,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 0,
+     "reason": "corp decked",
+     "turns": 23
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp trashed own card from HQ",
+       2,
+       "corp",
+       "ice"
+      ],
+      [
+       "credits floating",
+       3,
+       "corp",
+       null
+      ],
+      [
+       "Corp trashed own card from HQ",
+       11,
+       "corp",
+       "other"
+      ],
+      [
+       "Corp trashed own card from HQ",
+       15,
+       "corp",
+       "agenda"
+      ],
+      [
+       "credits floating",
+       18,
+       "corp",
+       null
+      ],
+      [
+       "Corp drew from thin R&D",
+       22,
+       "corp",
+       "click draw"
+      ],
+      [
+       "Corp drew from thin R&D",
+       23,
+       "corp",
+       "Spin Doctor"
+      ],
+      [
+       "Corp decked",
+       23,
+       "corp",
+       "click draw"
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 129,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 3,
+     "reason": "corp decked",
+     "turns": 22
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp trashed own card from HQ",
+       2,
+       "corp",
+       "ice"
+      ],
+      [
+       "credits floating",
+       3,
+       "corp",
+       null
+      ],
+      [
+       "Corp trashed own card from HQ",
+       8,
+       "corp",
+       "other"
+      ],
+      [
+       "Corp trashed own card from HQ",
+       15,
+       "corp",
+       "other"
+      ],
+      [
+       "credits floating",
+       17,
+       "runner",
+       null
+      ],
+      [
+       "Corp drew from thin R&D",
+       21,
+       "corp",
+       "click draw"
+      ],
+      [
+       "Corp decked",
+       22,
+       "corp",
+       "Spin Doctor"
+      ]
+     ]
+    }
    }
   },
   {
@@ -3081,14 +3191,130 @@
    },
    "dither": 2444063287,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 47.4,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 5,
+     "reason": "corp points",
+     "turns": 16
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp stayed broke",
+       4,
+       "corp",
+       "recovered"
+      ],
+      [
+       "tag not used",
+       5,
+       "corp",
+       null
+      ],
+      [
+       "payable tag not used",
+       5,
+       "corp",
+       null
+      ],
+      [
+       "tag kept",
+       4,
+       "runner",
+       "continue_run"
+      ],
+      [
+       "tag not used",
+       6,
+       "corp",
+       null
+      ],
+      [
+       "payable tag not used",
+       6,
+       "corp",
+       null
+      ],
+      [
+       "Corp trashed own card from HQ",
+       9,
+       "corp",
+       "ice"
+      ],
+      [
+       "fruitless runs",
+       13,
+       "runner",
+       null
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 45.9,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 5,
+     "reason": "corp points",
+     "turns": 16
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp stayed broke",
+       4,
+       "corp",
+       "recovered"
+      ],
+      [
+       "tag not used",
+       5,
+       "corp",
+       null
+      ],
+      [
+       "payable tag not used",
+       5,
+       "corp",
+       null
+      ],
+      [
+       "tag kept",
+       4,
+       "runner",
+       "continue_run"
+      ],
+      [
+       "tag not used",
+       6,
+       "corp",
+       null
+      ],
+      [
+       "payable tag not used",
+       6,
+       "corp",
+       null
+      ],
+      [
+       "Corp trashed own card from HQ",
+       9,
+       "corp",
+       "ice"
+      ],
+      [
+       "fruitless runs",
+       13,
+       "runner",
+       null
+      ]
+     ]
+    }
    }
   },
   {
@@ -3107,14 +3333,82 @@
    },
    "dither": 1688501416,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 97,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 18
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp went broke",
+       5,
+       "corp",
+       "advance"
+      ],
+      [
+       "Corp went broke",
+       11,
+       "corp",
+       "operation/install"
+      ],
+      [
+       "Corp stayed broke",
+       12,
+       "corp",
+       "never recovered"
+      ],
+      [
+       "credits floating",
+       12,
+       "runner",
+       null
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 83.7,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 17
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp went broke",
+       5,
+       "corp",
+       "advance"
+      ],
+      [
+       "Corp went broke",
+       11,
+       "corp",
+       "operation/install"
+      ],
+      [
+       "Corp stayed broke",
+       12,
+       "corp",
+       "recovered"
+      ],
+      [
+       "credits floating",
+       12,
+       "runner",
+       null
+      ]
+     ]
+    }
    }
   },
   {
@@ -3134,14 +3428,58 @@
    },
    "dither": 2207314753,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 56.9,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 15
+    },
+    "scan": {
+     "alarms": [
+      [
+       "tag kept",
+       8,
+       "runner",
+       "Orbital Superiority"
+      ],
+      [
+       "credits floating",
+       12,
+       "corp",
+       null
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 59.7,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 15
+    },
+    "scan": {
+     "alarms": [
+      [
+       "tag kept",
+       8,
+       "runner",
+       "Orbital Superiority"
+      ],
+      [
+       "credits floating",
+       12,
+       "corp",
+       null
+      ]
+     ]
+    }
    }
   },
   {
@@ -3160,14 +3498,84 @@
    },
    "dither": 4115224890,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 78.7,
+    "capped": false,
+    "end": {
+     "corp": 5,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 17
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp went broke",
+       4,
+       "corp",
+       "advance"
+      ],
+      [
+       "tag not used",
+       4,
+       "corp",
+       null
+      ],
+      [
+       "payable tag not used",
+       4,
+       "corp",
+       null
+      ],
+      [
+       "tag kept",
+       3,
+       "runner",
+       "end_turn"
+      ],
+      [
+       "tag kept",
+       8,
+       "runner",
+       "end_turn"
+      ],
+      [
+       "tag kept",
+       12,
+       "runner",
+       "continue_run"
+      ],
+      [
+       "Corp idle",
+       12,
+       "corp",
+       null
+      ],
+      [
+       "credits floating",
+       13,
+       "corp",
+       null
+      ],
+      [
+       "Corp drew from thin R&D",
+       17,
+       "corp",
+       "The Holo Man (answer)"
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 16.8,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 0,
+     "reason": "flatline",
+     "turns": 5
+    }
    }
   },
   {
@@ -3187,14 +3595,142 @@
    },
    "dither": 1891415859,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 254.1,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 5,
+     "reason": "corp points",
+     "turns": 19
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp went broke",
+       5,
+       "corp",
+       "runner's turn"
+      ],
+      [
+       "Corp stayed broke",
+       6,
+       "corp",
+       "recovered"
+      ],
+      [
+       "agenda stuck in HQ",
+       6,
+       "corp",
+       "broke (under 3 credits)"
+      ],
+      [
+       "tag kept",
+       4,
+       "runner",
+       "pass"
+      ],
+      [
+       "tag not used",
+       7,
+       "corp",
+       null
+      ],
+      [
+       "payable tag not used",
+       7,
+       "corp",
+       null
+      ],
+      [
+       "credits floating",
+       10,
+       "runner",
+       null
+      ],
+      [
+       "Corp went broke",
+       17,
+       "corp",
+       "advance"
+      ],
+      [
+       "Corp went broke",
+       19,
+       "corp",
+       "advance"
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 252.9,
+    "capped": false,
+    "end": {
+     "corp": 7,
+     "runner": 5,
+     "reason": "corp points",
+     "turns": 19
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp went broke",
+       5,
+       "corp",
+       "runner's turn"
+      ],
+      [
+       "Corp stayed broke",
+       6,
+       "corp",
+       "recovered"
+      ],
+      [
+       "agenda stuck in HQ",
+       6,
+       "corp",
+       "broke (under 3 credits)"
+      ],
+      [
+       "tag kept",
+       4,
+       "runner",
+       "pass"
+      ],
+      [
+       "tag not used",
+       7,
+       "corp",
+       null
+      ],
+      [
+       "payable tag not used",
+       7,
+       "corp",
+       null
+      ],
+      [
+       "credits floating",
+       10,
+       "runner",
+       null
+      ],
+      [
+       "Corp went broke",
+       17,
+       "corp",
+       "advance"
+      ],
+      [
+       "Corp went broke",
+       19,
+       "corp",
+       "advance"
+      ]
+     ]
+    }
    }
   },
   {
@@ -3213,14 +3749,94 @@
    },
    "dither": 1027084132,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 95.3,
+    "capped": false,
+    "end": {
+     "corp": 9,
+     "runner": 6,
+     "reason": "corp points",
+     "turns": 13
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp went broke",
+       4,
+       "corp",
+       "operation/install"
+      ],
+      [
+       "credits floating",
+       3,
+       "runner",
+       null
+      ],
+      [
+       "Corp went broke",
+       10,
+       "corp",
+       "advance"
+      ],
+      [
+       "Corp went broke",
+       12,
+       "corp",
+       "rez ice in a run"
+      ],
+      [
+       "credits floating",
+       8,
+       "runner",
+       null
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 95.2,
+    "capped": false,
+    "end": {
+     "corp": 9,
+     "runner": 6,
+     "reason": "corp points",
+     "turns": 13
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp went broke",
+       4,
+       "corp",
+       "operation/install"
+      ],
+      [
+       "credits floating",
+       3,
+       "runner",
+       null
+      ],
+      [
+       "Corp went broke",
+       10,
+       "corp",
+       "advance"
+      ],
+      [
+       "Corp went broke",
+       12,
+       "corp",
+       "rez ice in a run"
+      ],
+      [
+       "credits floating",
+       8,
+       "runner",
+       null
+      ]
+     ]
+    }
    }
   },
   {
@@ -3240,14 +3856,88 @@
    },
    "dither": 3356786237,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 40.2,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 16
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp drew into discard",
+       6,
+       "corp",
+       "Spin Doctor"
+      ],
+      [
+       "Runner idle",
+       4,
+       "runner",
+       "HQ and R&D have no rezzed ice"
+      ],
+      [
+       "known remote run for nothing",
+       8,
+       "runner",
+       "known root"
+      ],
+      [
+       "tag kept",
+       7,
+       "runner",
+       "NBN: Reality Plus (answer)"
+      ],
+      [
+       "known remote run for nothing",
+       14,
+       "runner",
+       "known root"
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 49.5,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 19
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp went broke",
+       4,
+       "corp",
+       "rez asset/upgrade"
+      ],
+      [
+       "tag kept",
+       3,
+       "runner",
+       "Bigger Picture (answer)"
+      ],
+      [
+       "tag kept",
+       13,
+       "runner",
+       "continue_run"
+      ],
+      [
+       "credits floating",
+       13,
+       "corp",
+       null
+      ]
+     ]
+    }
    }
   },
   {
@@ -3266,14 +3956,82 @@
    },
    "dither": 4082982230,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 17.3,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 9
+    },
+    "scan": {
+     "alarms": [
+      [
+       "credits floating",
+       5,
+       "corp",
+       null
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 221.4,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 17
+    },
+    "scan": {
+     "alarms": [
+      [
+       "known remote run for nothing",
+       8,
+       "runner",
+       "known root"
+      ],
+      [
+       "known remote run for nothing",
+       11,
+       "runner",
+       "known root"
+      ],
+      [
+       "credits floating",
+       8,
+       "runner",
+       null
+      ],
+      [
+       "known remote run for nothing",
+       12,
+       "runner",
+       "known root"
+      ],
+      [
+       "known remote run for nothing",
+       12,
+       "runner",
+       "known root"
+      ],
+      [
+       "known remote run for nothing",
+       13,
+       "runner",
+       "known root"
+      ],
+      [
+       "known remote run for nothing",
+       13,
+       "runner",
+       "known root"
+      ]
+     ]
+    }
    }
   },
   {
@@ -3293,14 +4051,94 @@
    },
    "dither": 3276614223,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 40.7,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 16
+    },
+    "scan": {
+     "alarms": [
+      [
+       "hosted credits idle",
+       5,
+       "runner",
+       "Fencer Fueno"
+      ],
+      [
+       "Corp went broke",
+       10,
+       "corp",
+       "other"
+      ],
+      [
+       "Corp stayed broke",
+       11,
+       "corp",
+       "recovered"
+      ],
+      [
+       "Corp went broke",
+       13,
+       "corp",
+       "install ice"
+      ],
+      [
+       "Corp stayed broke",
+       14,
+       "corp",
+       "recovered"
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 40.4,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 16
+    },
+    "scan": {
+     "alarms": [
+      [
+       "hosted credits idle",
+       5,
+       "runner",
+       "Fencer Fueno"
+      ],
+      [
+       "Corp went broke",
+       10,
+       "corp",
+       "other"
+      ],
+      [
+       "Corp stayed broke",
+       11,
+       "corp",
+       "recovered"
+      ],
+      [
+       "Corp went broke",
+       13,
+       "corp",
+       "install ice"
+      ],
+      [
+       "Corp stayed broke",
+       14,
+       "corp",
+       "recovered"
+      ]
+     ]
+    }
    }
   },
   {
@@ -3319,14 +4157,70 @@
    },
    "dither": 1432643025,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 16.1,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 6
+    },
+    "scan": {
+     "alarms": [
+      [
+       "tag kept",
+       1,
+       "runner",
+       "continue_run"
+      ],
+      [
+       "Corp went broke",
+       5,
+       "corp",
+       "rez ice in a run"
+      ],
+      [
+       "Corp stayed broke",
+       6,
+       "corp",
+       "never recovered"
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 18.4,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 6
+    },
+    "scan": {
+     "alarms": [
+      [
+       "tag kept",
+       1,
+       "runner",
+       "continue_run"
+      ],
+      [
+       "Corp went broke",
+       5,
+       "corp",
+       "rez ice in a run"
+      ],
+      [
+       "Corp stayed broke",
+       6,
+       "corp",
+       "never recovered"
+      ]
+     ]
+    }
    }
   },
   {
@@ -3346,14 +4240,118 @@
    },
    "dither": 3553010936,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 62,
+    "capped": false,
+    "end": {
+     "corp": 8,
+     "runner": 5,
+     "reason": "corp points",
+     "turns": 13
+    },
+    "scan": {
+     "alarms": [
+      [
+       "tag kept",
+       1,
+       "runner",
+       "continue_run"
+      ],
+      [
+       "tag not used",
+       4,
+       "corp",
+       null
+      ],
+      [
+       "payable tag not used",
+       4,
+       "corp",
+       null
+      ],
+      [
+       "Corp went broke",
+       5,
+       "corp",
+       "rez ice in a run"
+      ],
+      [
+       "Corp stayed broke",
+       6,
+       "corp",
+       "recovered"
+      ],
+      [
+       "Corp trashed own card from HQ",
+       7,
+       "corp",
+       "ice"
+      ],
+      [
+       "credits floating",
+       7,
+       "runner",
+       null
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 0,
+    "seconds": 60.4,
+    "capped": false,
+    "end": {
+     "corp": 8,
+     "runner": 5,
+     "reason": "corp points",
+     "turns": 13
+    },
+    "scan": {
+     "alarms": [
+      [
+       "tag kept",
+       1,
+       "runner",
+       "continue_run"
+      ],
+      [
+       "tag not used",
+       4,
+       "corp",
+       null
+      ],
+      [
+       "payable tag not used",
+       4,
+       "corp",
+       null
+      ],
+      [
+       "Corp went broke",
+       5,
+       "corp",
+       "rez ice in a run"
+      ],
+      [
+       "Corp stayed broke",
+       6,
+       "corp",
+       "recovered"
+      ],
+      [
+       "Corp trashed own card from HQ",
+       7,
+       "corp",
+       "ice"
+      ],
+      [
+       "credits floating",
+       7,
+       "runner",
+       null
+      ]
+     ]
+    }
    }
   },
   {
@@ -3372,14 +4370,82 @@
    },
    "dither": 494587207,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 83.8,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 8
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp trashed own card from HQ",
+       4,
+       "corp",
+       "other"
+      ],
+      [
+       "agenda stuck in HQ",
+       5,
+       "corp",
+       "no iced remote"
+      ],
+      [
+       "credits floating",
+       5,
+       "corp",
+       null
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 146.4,
+    "capped": false,
+    "end": {
+     "corp": 3,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 14
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp trashed own card from HQ",
+       4,
+       "corp",
+       "other"
+      ],
+      [
+       "agenda stuck in HQ",
+       5,
+       "corp",
+       "no iced remote"
+      ],
+      [
+       "Corp trashed own card from HQ",
+       6,
+       "corp",
+       "other"
+      ],
+      [
+       "credits floating",
+       5,
+       "corp",
+       null
+      ],
+      [
+       "credits floating",
+       9,
+       "runner",
+       null
+      ]
+     ]
+    }
    }
   },
   {
@@ -3399,14 +4465,76 @@
    },
    "dither": 295311470,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 33.4,
+    "capped": false,
+    "end": {
+     "corp": 2,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 10
+    },
+    "scan": {
+     "alarms": [
+      [
+       "credits floating",
+       5,
+       "corp",
+       null
+      ],
+      [
+       "tag not used",
+       9,
+       "corp",
+       null
+      ],
+      [
+       "payable tag not used",
+       9,
+       "corp",
+       null
+      ],
+      [
+       "tag kept",
+       8,
+       "runner",
+       "continue_run"
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 33.1,
+    "capped": false,
+    "end": {
+     "corp": 0,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 9
+    },
+    "scan": {
+     "alarms": [
+      [
+       "credits floating",
+       5,
+       "corp",
+       null
+      ],
+      [
+       "tag not used",
+       9,
+       "corp",
+       null
+      ],
+      [
+       "payable tag not used",
+       9,
+       "corp",
+       null
+      ]
+     ]
+    }
    }
   },
   {
@@ -3425,14 +4553,118 @@
    },
    "dither": 926328461,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 33.4,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 7,
+     "reason": "runner points",
+     "turns": 12
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp went broke",
+       3,
+       "corp",
+       "advance"
+      ],
+      [
+       "Corp stayed broke",
+       4,
+       "corp",
+       "never recovered"
+      ],
+      [
+       "tag kept",
+       6,
+       "runner",
+       "Corp turn start"
+      ],
+      [
+       "credits floating",
+       5,
+       "runner",
+       null
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 30.7,
+    "capped": false,
+    "end": {
+     "corp": 4,
+     "runner": 8,
+     "reason": "runner points",
+     "turns": 13
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp went broke",
+       3,
+       "corp",
+       "advance"
+      ],
+      [
+       "Corp stayed broke",
+       4,
+       "corp",
+       "recovered"
+      ],
+      [
+       "tag not used",
+       8,
+       "corp",
+       null
+      ],
+      [
+       "payable tag not used",
+       8,
+       "corp",
+       null
+      ],
+      [
+       "tag kept",
+       8,
+       "runner",
+       "Corp turn start"
+      ],
+      [
+       "tag not used",
+       10,
+       "corp",
+       null
+      ],
+      [
+       "payable tag not used",
+       10,
+       "corp",
+       null
+      ],
+      [
+       "credits floating",
+       7,
+       "runner",
+       null
+      ],
+      [
+       "Corp went broke",
+       12,
+       "corp",
+       "rez ice in a run"
+      ],
+      [
+       "Corp stayed broke",
+       13,
+       "corp",
+       "never recovered"
+      ]
+     ]
+    }
    }
   },
   {
@@ -3452,15 +4684,232 @@
    },
    "dither": 3070017524,
    "plus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 54.5,
+    "capped": false,
+    "end": {
+     "corp": 5,
+     "runner": 9,
+     "reason": "runner points",
+     "turns": 18
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp went broke",
+       5,
+       "corp",
+       "rez ice in a run"
+      ],
+      [
+       "Corp stayed broke",
+       6,
+       "corp",
+       "recovered"
+      ],
+      [
+       "Corp went broke",
+       11,
+       "corp",
+       "advance"
+      ],
+      [
+       "Corp stayed broke",
+       12,
+       "corp",
+       "recovered"
+      ],
+      [
+       "agenda stuck in HQ",
+       15,
+       "corp",
+       "broke (under 3 credits)"
+      ]
+     ]
+    }
    },
    "minus": {
-    "result": null,
-    "seconds": 0,
-    "capped": false
+    "result": 1,
+    "seconds": 50.8,
+    "capped": false,
+    "end": {
+     "corp": 5,
+     "runner": 9,
+     "reason": "runner points",
+     "turns": 18
+    },
+    "scan": {
+     "alarms": [
+      [
+       "Corp went broke",
+       5,
+       "corp",
+       "rez ice in a run"
+      ],
+      [
+       "Corp stayed broke",
+       6,
+       "corp",
+       "recovered"
+      ],
+      [
+       "Corp went broke",
+       11,
+       "corp",
+       "advance"
+      ],
+      [
+       "Corp stayed broke",
+       12,
+       "corp",
+       "recovered"
+      ],
+      [
+       "agenda stuck in HQ",
+       15,
+       "corp",
+       "broke (under 3 credits)"
+      ]
+     ]
+    }
    }
   }
- ]
+ ],
+ "parts": [
+  {
+   "from": 0,
+   "to": 16,
+   "games": 32,
+   "missing": 0
+  }
+ ],
+ "summary": {
+  "kind": "spsa",
+  "pairs": 16,
+  "read": 16,
+  "dropped": 0,
+  "capped": {
+   "plus": 0,
+   "minus": 0,
+   "both": 0
+  },
+  "meanSeconds": 77.74375000000002,
+  "spsa": {
+   "next": {
+    "k": 1,
+    "theta": [
+     0,
+     0,
+     0.019506371505761906,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     4.394449154672438,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1.6094379124341003,
+     1.3862943611198906,
+     0,
+     0,
+     0,
+     0,
+     -0.017712682171898742,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.6405578463620354,
+     0,
+     0,
+     0,
+     -0.8239592165010822,
+     1.0986122886681096,
+     0.4054651081081644,
+     -0.6931471805599453,
+     0
+    ],
+    "start": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     4.394449154672438,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1.6094379124341003,
+     1.3862943611198906,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.6591673732008657,
+     0,
+     0,
+     0,
+     -0.8239592165010822,
+     1.0986122886681096,
+     0.4054651081081644,
+     -0.6931471805599453,
+     0
+    ],
+    "active": [
+     2,
+     33,
+     27
+    ],
+    "settings": {
+     "c0": 0.26236426446749106,
+     "cEnd": 0.09531017980432493,
+     "alpha": 0.602,
+     "cap": 0.4054651081081644,
+     "a": 0.2,
+     "A": 1,
+     "steps": 12
+    }
+   },
+   "gradient": [
+    0.14803573113554955,
+    -0.1412294906235703,
+    -0.13442325011159098
+   ],
+   "ak": 0.131767995173414,
+   "ck": 0.26236426446749106,
+   "held": [],
+   "marginEps": 0.1,
+   "scored": 16
+  }
+ }
 }
