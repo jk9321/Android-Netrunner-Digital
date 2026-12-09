@@ -89,7 +89,7 @@ for (let i = lo; i < Math.min(hi, pairs.length); i++) {
         }
       }
       if (open && !after.activeRun) {
-        picks[picks.length - 1].trashed = after.corp.archives.some(x => x.instanceId === open!.id);
+        picks[picks.length - 1].trashed = [...after.corp.archives.faceUp, ...after.corp.archives.faceDown].some(x => x.instanceId === open!.id);
         open = undefined;
       }
     }
