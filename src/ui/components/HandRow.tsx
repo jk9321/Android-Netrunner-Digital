@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion, useIsPresent } from 'framer-motion';
 import { CardInstance, SideCode } from '../../core/types/card';
 import { CardView } from './CardView';
 import { Keyword } from './Keyword';
@@ -20,23 +20,43 @@ interface HandCardSlotProps {
   liftClass?: string;
   isSelected: boolean;
   glow: string;
+  /** Called when this slot is still on screen well after its exit should have ended (see EXIT_STUCK_MS). */
+  onExitStuck: () => void;
   children: React.ReactNode;
 }
 
+/**
+ * Longest hand exit is 0.24 s. A slot still mounted this long after it left the hand is stuck: AnimatePresence
+ * never got its exit-complete call, and once one slot is stuck it holds every later exit too, so played cards pile
+ * up as invisible slots over the real ones (#95: hover shows the wrong card, some cards can't be clicked).
+ */
+const EXIT_STUCK_MS = 1500;
+
 const HandCardSlot = React.forwardRef<HTMLDivElement, HandCardSlotProps>(function HandCardSlot(
-  { card, side, layoutReady, isMulliganing, exitCustom, liftClass, isSelected, glow, children },
+  { card, side, layoutReady, isMulliganing, exitCustom, liftClass, isSelected, glow, onExitStuck, children },
   ref,
 ) {
   const isIncoming = useIncomingCard(card.instanceId);
+  // A leaving card is no longer in the hand: it takes no pointer (no hover popout, no click) and is not counted
+  // as a hand card, so even a slot whose exit never finishes can't cover the real cards
+  const isPresent = useIsPresent();
+  useEffect(() => {
+    if (isPresent) return;
+    const timer = window.setTimeout(onExitStuck, EXIT_STUCK_MS);
+    return () => window.clearTimeout(timer);
+  }, [isPresent, onExitStuck]);
   return (
     <motion.div
       ref={ref}
       layout={layoutReady && !isMulliganing}
-      data-hand-card
-      data-hand-card-id={card.instanceId}
+      data-hand-card={isPresent ? '' : undefined}
+      data-hand-card-id={isPresent ? card.instanceId : undefined}
+      data-hand-card-leaving={isPresent ? undefined : card.instanceId}
       custom={exitCustom}
       // isolate: a card's type icons stay in its own layer, under the next card in the fan until hovered
-      className={`relative isolate shrink-0 rounded-[2px] ${liftClass ? (isSelected ? 'z-10' : 'hover:z-10') : ''}`}
+      className={`relative isolate shrink-0 rounded-[2px] ${isPresent ? '' : 'pointer-events-none'} ${
+        liftClass ? (isSelected ? 'z-10' : 'hover:z-10') : ''
+      }`}
       initial={
         isIncoming
           ? { opacity: 0, scale: isMulliganing ? 1 : 0.96 }
@@ -170,6 +190,12 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
   const closeTimer = useRef<number | undefined>(undefined);
   const [spread, setSpread] = useState<{ left: number; top: number; shift: number; overlap: number } | null>(null);
   const [measuredCardPx, setMeasuredCardPx] = useState(0);
+  // Bumped to remount the hand's AnimatePresence when a leaving slot is stuck, which drops every stuck slot at once
+  const [presenceEpoch, setPresenceEpoch] = useState(0);
+  const onExitStuck = useCallback(() => {
+    console.warn('HandRow: a card stayed mounted after leaving the hand; remounting the hand (#95)');
+    setPresenceEpoch(n => n + 1);
+  }, []);
 
   // Track rendered card width (responds to viewport height & Normal/Large card size toggles) without reading overlap.
   useIsoLayoutEffect(() => {
@@ -304,7 +330,7 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
             : undefined
         }
       >
-        <AnimatePresence initial={false} mode="popLayout" custom={exitCustom}>
+        <AnimatePresence key={presenceEpoch} initial={false} mode="popLayout" custom={exitCustom}>
           {cards.map(card => {
             const isSelected = selectedCardId === card.instanceId;
             const liftClass = flatDockCards
@@ -323,6 +349,7 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
                 liftClass={liftClass}
                 isSelected={isSelected}
                 glow={glow}
+                onExitStuck={onExitStuck}
               >
                 {cardView(card)}
               </HandCardSlot>
