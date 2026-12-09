@@ -60,9 +60,17 @@ describe('I83 sureCount: one matching over the departures', () => {
   });
 });
 
-/** Every turn start (the active side to act, no run, no prompt) of every human-game file that replays, keyed file@move. */
-function humanTurnStarts(): [string, GameState][] {
-  const out: [string, GameState][] = [];
+/**
+ * One replay of every human-game file that replays, shared by the three human-game tests (each replay of all the games
+ * costs ~4 s and grows with every saved game): every turn start (the active side to act, no run, no prompt) keyed
+ * file@move, and the sureSoundness breaks after every step keyed file@step.
+ */
+let humanReplay: { turnStarts: [string, GameState][]; unsound: [string, unknown[]][]; steps: number } | undefined;
+function replayHumanGames(): NonNullable<typeof humanReplay> {
+  if (humanReplay) return humanReplay;
+  const turnStarts: [string, GameState][] = [];
+  const unsound: [string, unknown[]][] = [];
+  let steps = 0;
   const dir = 'tests/fixtures/human-games';
   for (const f of readdirSync(dir).filter(f => f.endsWith('.json')).sort()) {
     const report = JSON.parse(readFileSync(`${dir}/${f}`, 'utf8'));
@@ -73,17 +81,22 @@ function humanTurnStarts(): [string, GameState][] {
       const key = `${s.activePlayer}${s.turnNumber}`;
       if (!seen.has(key) && !s.activeRun && s.pendingPrompts.length === 0 && actingSide(s) === s.activePlayer) {
         seen.add(key);
-        out.push([`${f}@${i}`, s]);
+        turnStarts.push([`${f}@${i}`, s]);
       }
       try {
         s = executeAction(s, move);
       } catch {
         break;
       }
+      const breaks = sureSoundness(s);
+      if (breaks.length) unsound.push([`${f}@${i + 1}`, breaks]);
+      steps++;
     }
   }
-  return out;
+  return (humanReplay = { turnStarts, unsound, steps });
 }
+
+const humanTurnStarts = () => replayHumanGames().turnStarts;
 
 describe('I83 the walk: departures by kind, and the list kept whole (red team finding 3)', () => {
   function act(s: GameState, change: (next: GameState) => void): GameState {
@@ -148,21 +161,8 @@ describe('I83 the walk: departures by kind, and the list kept whole (red team fi
 
 describe('I83 soundness gate: the sure counts never exceed the seen cards truly there (coordinator rulings 11-30)', () => {
   it('every step of every human-game file, both hands: per code, all, agendas, non-agendas, each type', { timeout: 20_000 }, () => {
-    let steps = 0;
-    for (const f of readdirSync('tests/fixtures/human-games').filter(f => f.endsWith('.json')).sort()) {
-      const report = JSON.parse(readFileSync(`tests/fixtures/human-games/${f}`, 'utf8'));
-      let s: GameState = createInitialGameState(deckGameSetup(report.config.seed, report.config.corpDeck, report.config.runnerDeck));
-      if (report.startStops) s = { ...s, stops: report.startStops };
-      for (const [i, move] of (report.moves as GameAction[]).entries()) {
-        try {
-          s = executeAction(s, move);
-        } catch {
-          break;
-        }
-        expect(sureSoundness(s), `${f}@${i + 1}`).toEqual([]);
-        steps++;
-      }
-    }
+    const { unsound, steps } = replayHumanGames();
+    expect(unsound).toEqual([]);
     expect(steps).toBeGreaterThan(9000);
   });
 
