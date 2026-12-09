@@ -733,8 +733,30 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     if (access) return { ...base, choice: access };
   }
 
-  // Everything else: try each answer and keep the best outcome.
+  // Everything else: try each answer and keep the best outcome. A Corp pick of cards keeps Jeff's Archives rule
+  // (archivesRuleAnswers)
+  const kept = side === 'corp' ? archivesRuleAnswers(state) : undefined;
+  if (kept) return scoredAnswer(state, side, prompt, memory, at, a => kept.has(JSON.stringify(a))) ?? promptAnswers(state, side)[0];
   return scoredAnswer(state, side, prompt, memory, at) ?? promptAnswers(state, side)[0];
+}
+
+/**
+ * Jeff's Archives rule ("never discard an agenda while a non-agenda is available", rez rules memo): the Corp's answers to
+ * a pick of cards that lists an agenda in HQ (Hansei Review's, Plutus's) that send no more agendas to Archives than the
+ * fewest any answer sends, as answer keys (JSON); undefined for any other prompt. A stopgap until the board value prices
+ * an archived agenda as the Runner reads it (archivedAgendasValue); read by the generic answer and by the score-now pick
+ * (corp/core.ts). Cohort Guidance's and the sabotage picks keep their own filters.
+ */
+export function archivesRuleAnswers(state: GameState): Set<string> | undefined {
+  const prompt = activePrompt(state);
+  if (prompt?.side !== 'corp' || prompt.kind !== 'effect_cards') return undefined;
+  if (!prompt.candidateIds.some(id => state.corp.hq.some(c => c.instanceId === id && cardDef(c).type_code === 'agenda'))) return undefined;
+  const archived = promptAnswers(state, 'corp').map(a => {
+    const after = simulate(state, a);
+    return { key: JSON.stringify(a), n: after ? [...after.corp.archives.faceUp, ...after.corp.archives.faceDown].filter(c => cardDef(c).type_code === 'agenda').length : Infinity };
+  });
+  const fewest = Math.min(...archived.map(x => x.n));
+  return new Set(archived.filter(x => x.n <= fewest).map(x => x.key));
 }
 
 /**
