@@ -9,7 +9,11 @@ import { inDecision } from '../src/ai/handValues';
 import { rezBudget } from '../src/ai/iceValues';
 import { simulate } from '../src/ai/prompts';
 import { rezzableAside } from '../src/ai/runs';
-import { corpDecisionView } from '../src/ai/turnPlanner';
+import { corpDecisionView, runnerDecisionView } from '../src/ai/turnPlanner';
+import { runLine } from '../src/ai/runner/runLine';
+import { asSide, plan, withPricing } from '../src/ai/pricing';
+import { inDecision as inSideDecision } from './helpers/pricing';
+import { installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 
 /**
  * F240 (GitHub issue #94, netrunner-ai/bug-reports/issue-94-f240-step0.md). Jeff's game: HQ's only ice from turn 1 was
@@ -109,5 +113,45 @@ describe('F240: ice the engine cannot rez is not counted as ice (#94)', () => {
     expect(title(anemone)).toBe('Anemone');
     expect(s.corp.hq.some(c => cardDef(c).type_code === 'agenda')).toBe(true);
     expect(new HeuristicCorpAI().chooseRez(s, [anemone])).toEqual({ type: 'REZ_CARD', player: 'corp', cardInstanceId: anemone.instanceId });
+  });
+});
+
+/**
+ * The Runner's side of the read (runner/walkView.ts asMet): a known unrezzed ice is walked with the Corp's rez choice at
+ * its approach (6.9.2b) only when the Corp can rez it on this board. A Bloop with no other rezzed harmonic ice cannot be
+ * rezzed (1.16.10), so the Runner's line passes it (6.9.2c) with no Corp rez branch; a rezzed harmonic ice elsewhere
+ * (Echo on R&D) brings the branch back.
+ */
+describe('F240: the Runner reads a known Bloop the Corp cannot rez as passed', () => {
+  const BLOOP = '33098', REGOLITH = '30071';
+  function board(harmonicElsewhere: boolean): { s: GameState; bloop: string } {
+    const s = newGame(5);
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    const bloop = installIceForTest(s, BLOOP, 'remote-9', false);
+    s.corp.servers['remote-9'].ice[0].runnerKnows = true;
+    installCorpForTest(s, REGOLITH, 'remote-9');
+    if (harmonicElsewhere) installIceForTest(s, ECHO, 'rd', true);
+    startRunnerTurn(s);
+    s.corp.credits = 10;
+    s.runner.credits = 6;
+    s.id = `f240-runner-bloop-${harmonicElsewhere ? 'echo' : 'alone'}`;
+    return { s, bloop };
+  }
+  const ask = (s: GameState) =>
+    withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', () => inSideDecision(s, 'runner', () => runLine(runnerDecisionView(s), 'remote-9'))));
+  const rezSteps = (line: { kind: string; what?: string; ice?: string }[], ice: string) => line.filter(x => x.kind === 'corp' && x.what === 'rez' && x.ice === ice);
+
+  it('no other rezzed harmonic ice: the line passes Bloop with no Corp rez step', () => {
+    const { s, bloop } = board(false);
+    expect(rezzableAside(s, s.corp.servers['remote-9'].ice[0])).toBe(false);
+    const a = ask(s);
+    expect(rezSteps(a.line, bloop)).toHaveLength(0);
+    expect(a.reaches).toBe(true);
+  });
+
+  it('Echo rezzed on R&D: the Corp may rez Bloop, the line names its choice there', () => {
+    const { s, bloop } = board(true);
+    expect(rezzableAside(s, s.corp.servers['remote-9'].ice[0])).toBe(true);
+    expect(rezSteps(ask(s).line, bloop)).toHaveLength(1);
   });
 });
