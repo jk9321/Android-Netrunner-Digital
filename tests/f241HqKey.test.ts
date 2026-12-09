@@ -84,7 +84,9 @@ describe('F241 B: a hold question keys HQ size only as its walk reads it', () =>
   it("names each reader's threshold: 1 for Anemone and Boto, the grip and the stack + 1 for Piranhas, a stopper's cost, Shred's x; plus the cards that can leave HQ before a later read (R-290)", () => {
     const keyOf = (s: GameState) => counted(() => questions(s, 'remote1')[0].board.hq);
     expect(keyOf(made([[C.ANEMONE, false]], { grip: 1, clicks: 1, hq: 6 }))).toBe(1);
-    expect(keyOf(made([[C.BOTO, true]], { grip: 5, clicks: 2, hq: 6 }))).toBe(1);
+    // Boto on two runs: the first run's end trashes a card, so the second's "hq > 0" needs 1 more (R-290)
+    expect(keyOf(made([[C.BOTO, true]], { grip: 5, clicks: 2, hq: 6 }))).toBe(2);
+    expect(keyOf(made([[C.BOTO, true]], { grip: 5, clicks: 1, hq: 6 }))).toBe(1);
     expect(keyOf(made([[C.PALISADE, true]], { grip: 5, clicks: 2, hq: 6 }))).toBe(0);
     const p = made([[C.PIRANHAS, true]], { grip: 1, clicks: 3, hq: 40 });
     expect(keyOf(p)).toBe(1 + p.runner.stack.length + 1);
@@ -99,10 +101,10 @@ describe('F241 B: a hold question keys HQ size only as its walk reads it', () =>
   it('the walk reads HQ at five sites and moves it at five (a new reader or changer must join hqScan and this file)', () => {
     const src = readFileSync(new URL('../src/ai/walk/traversal.ts', import.meta.url), 'utf8');
     // R-290: the line's HQ (hqNow) is the one read of WalkBoard.hq; readers: a stopper, Shred, Anemone, Piranhas, Boto;
-    // changers (hqMoves): Anemone's trash, the Corp's draw
+    // changers (hqMoves): a stopper's, Shred's, Anemone's and Boto's trash, the Corp's draw
     expect(src.match(/board\.hq\b/g)?.length).toBe(1);
     expect(src.match(/this\.hqNow\(/g)?.length).toBe(5);
-    expect(src.match(/this\.hqMoves\(/g)?.length).toBe(2);
+    expect(src.match(/this\.hqMoves\(/g)?.length).toBe(5);
   });
 
   it('a reach question (no rez on its runs) does not read the rez damage: Anemone unrezzed, any HQ size, the same reach', () => {

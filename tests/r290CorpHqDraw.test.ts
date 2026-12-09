@@ -102,3 +102,18 @@ describe('R-290: the Corp draws during a run (Piranhas, issue #96)', () => {
     expect(subroutineBlocks(s, label)).toBe(false);
   });
 });
+
+describe("R-290: an end's HQ trash carries to the turn's later runs (red team S2)", () => {
+  // Boto alone, rezzed, the Runner with 0 credits. HQ 1, grip 3, four clicks: run 1 takes 2 net damage and Boto ends it
+  // by trashing HQ's last card; a draw (grip 2); run 2 takes 2 net damage and Boto can no longer end it (HQ empty), so
+  // the Runner gets in for 0. At HQ 2 run 2 ends too, and a third run's damage is a flatline (10.4.4)
+  it('Boto at HQ 1: holds against one run, not against a turn of four clicks (its trash leaves HQ empty)', { timeout: T }, () => {
+    expect(holdAt(made([[C.BOTO, true]], { grip: 3, clicks: 1, credits: 0, hq: 1 })).holds).toBe(true);
+    expect(holdAt(made([[C.BOTO, true]], { grip: 3, clicks: 4, credits: 0, hq: 1 })).holds).toBe(false);
+    expect(holdAt(made([[C.BOTO, true]], { grip: 3, clicks: 4, credits: 0, hq: 2 })).holds).toBe(true);
+  });
+
+  it('Boto over several runs: the HQ key answers as the full HQ size at HQ 0 to 4', { timeout: T }, () => {
+    for (const hq of [0, 1, 2, 3, 4]) expect(mismatches(made([[C.BOTO, true]], { grip: 3, clicks: 4, credits: 0, hq }), `boto hq ${hq}`).found).toEqual([]);
+  });
+});

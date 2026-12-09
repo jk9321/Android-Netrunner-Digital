@@ -505,16 +505,16 @@ const inert = (f: SubFacts) => !f.orEndRun && f.does.every(e => INERT.has(e.kind
  * R-290: what a walk of `targets` reads and changes of the Corp's HQ size (one scan, read by the Traversal's `hqKeyed`
  * and by corp/hold.ts hqAsRead, F241's question key). Readers, each "HQ at least t" (a bigger HQ never helps the Runner):
  *  - Anemone's rez use (WalkIce.rezFacts.netDamage: trash 1 card from HQ to do the damage): hq > 0, and HQ one smaller;
- *  - "you may trash 1 card from HQ to end the run" (corpMayTrashHqToEndRun, Boto): hq > 0;
+ *  - "you may trash 1 card from HQ to end the run" (corpMayTrashHqToEndRun, Boto): hq > 0, and HQ one smaller at that end;
  *  - "end the run if there are more cards in HQ than in the grip" (hqMoreThanGrip, Piranhas): hq > the grip (`grip`:
  *    its threshold, the grip and the stack + 1, is the caller's);
- *  - a stopper's HQ cost (SearchTarget.stoppers, Anoetic Void): hq >= its cost;
- *  - Shred's first end (WalkBoard.firstEnd.x): hq >= x.
+ *  - a stopper's HQ cost (SearchTarget.stoppers, Anoetic Void): hq >= its cost, and HQ that much smaller at its end;
+ *  - Shred's first end (WalkBoard.firstEnd.x): hq >= x, and HQ x smaller where the Corp pays it.
  * Changers that grow HQ: the Corp's draws (corpDraws: Piranhas, Flywheel, Tributary, Sleipnir, Empiricist, Vampyronassa,
  * Unsmiling Tsarevna). `useful`: a change can come before a read on one run (the targets' ice outermost first, each
  * ice's rez use then its subroutines in order, then the stoppers; Shred's end and a borrow's lent subroutines anywhere),
- * or the walk makes more than one run (`runs`) and has both. `drops`: the most cards that can leave HQ (Anemone's, once a
- * walk each). `grows`: the most a run's draws add.
+ * or the walk makes more than one run (`runs`) and has both. `drops`: the most cards that can leave HQ over `runs` runs
+ * (Anemone once a walk each, Boto once a run, a stopper and Shred once a walk). `grows`: the most a run's draws add.
  */
 export interface HqScan {
   fixed: number;
@@ -526,26 +526,31 @@ export interface HqScan {
 type ScanIce = Pick<WalkIce, 'subs' | 'rezGains' | 'rezFacts'>;
 export function hqScan(board: WalkBoard, targets: { ice: ScanIce[]; stoppers?: WalkStopper[] }[], lent: SubFacts[], runs: number): HqScan {
   /**
-   * One reader or changer as a run meets it: `changes`, HQ moves with the run going on (a draw, Anemone's trash);
-   * `again`, it reads on every run (Boto, Piranhas), else once a walk.
+   * One reader or changer as a run meets it: `changes`, HQ moves with the run going on (a draw, Anemone's trash); `ends`,
+   * HQ shrinks as the run ends (Boto's, a stopper's trash: a change for later runs only); `again`, it reads on every
+   * run (Boto, Piranhas), else once a walk.
    */
   interface Item {
     reads: boolean;
     changes: boolean;
+    ends: boolean;
     again: boolean;
   }
   const drawsOf = (f: SubFacts) => f.does.reduce((n, e) => n + (corpDraws(e)?.n ?? 0), 0);
   const botoOf = (f: SubFacts) => f.does.some(e => e.kind === 'corpMayTrashHqToEndRun');
   const gripOf = (f: SubFacts) => f.does.some(e => e.kind === 'endRun' && e.if?.kind === 'hqMoreThanGrip');
   // A borrow may resolve any lent subroutine: it reads and grows HQ as the most of them does
-  const lentItem: Item = { reads: lent.some(f => botoOf(f) || gripOf(f)), changes: lent.some(f => drawsOf(f) > 0), again: true };
+  const lentItem: Item = { reads: lent.some(f => botoOf(f) || gripOf(f)), changes: lent.some(f => drawsOf(f) > 0), ends: lent.some(botoOf), again: true };
   // The swap's subroutine (WalkBoard.swapFirst) may stand for any subroutine of its server's ice: met first and last
   const swap = board.swapFirst?.sub;
-  const swapItem: Item | undefined = swap && (botoOf(swap) || gripOf(swap) || drawsOf(swap) > 0) ? { reads: botoOf(swap) || gripOf(swap), changes: drawsOf(swap) > 0, again: true } : undefined;
+  const swapItem: Item | undefined =
+    swap && (botoOf(swap) || gripOf(swap) || drawsOf(swap) > 0) ? { reads: botoOf(swap) || gripOf(swap), changes: drawsOf(swap) > 0, ends: botoOf(swap), again: true } : undefined;
   let fixed = swap && botoOf(swap) ? 1 : 0;
   let grip = gripOf(swap ?? { does: [] });
   let anemones = 0;
+  let boto = !!swap && botoOf(swap);
   let grows = 0;
+  let stopHq = 0;
   // Each run's items in the order it meets them (the target's ice outermost first, a rez use before the subroutines)
   const order: Item[][] = [];
   for (const t of targets) {
@@ -555,20 +560,21 @@ export function hqScan(board: WalkBoard, targets: { ice: ScanIce[]; stoppers?: W
       if ((i.rezFacts?.netDamage ?? 0) > 0) {
         anemones++;
         fixed = Math.max(fixed, 1);
-        items.push({ reads: true, changes: true, again: false });
+        items.push({ reads: true, changes: true, ends: false, again: false });
       }
       for (const f of i.rezGains ? [...i.subs, i.rezGains] : i.subs) {
         for (const e of f.does) {
           if (e.kind === 'corpMayTrashHqToEndRun') {
+            boto = true;
             fixed = Math.max(fixed, 1);
-            items.push({ reads: true, changes: false, again: true });
+            items.push({ reads: true, changes: false, ends: true, again: true });
           } else if (e.kind === 'endRun' && e.if?.kind === 'hqMoreThanGrip') {
             grip = true;
-            items.push({ reads: true, changes: false, again: true });
+            items.push({ reads: true, changes: false, ends: false, again: true });
           } else if (corpDraws(e)) {
             grows += corpDraws(e)!.n;
-            items.push({ reads: false, changes: true, again: true });
-          } else if (e.kind === 'borrow' && (lentItem.reads || lentItem.changes)) {
+            items.push({ reads: false, changes: true, ends: false, again: true });
+          } else if (e.kind === 'borrow' && (lentItem.reads || lentItem.changes || lentItem.ends)) {
             items.push(lentItem);
           }
         }
@@ -576,12 +582,14 @@ export function hqScan(board: WalkBoard, targets: { ice: ScanIce[]; stoppers?: W
     }
     for (const x of t.stoppers ?? []) {
       fixed = Math.max(fixed, x.hq);
-      if (x.hq > 0) items.push({ reads: true, changes: false, again: false });
+      stopHq += x.hq;
+      if (x.hq > 0) items.push({ reads: true, changes: false, ends: true, again: false });
     }
     if (swapItem) items.push(swapItem);
     order.push(items);
   }
   grip ||= lent.some(gripOf);
+  boto ||= lent.some(botoOf);
   if (lent.some(botoOf)) fixed = Math.max(fixed, 1);
   grows += Math.max(0, ...lent.map(drawsOf), swap ? drawsOf(swap) : 0);
   const x = board.firstEnd?.x ?? 0;
@@ -589,10 +597,10 @@ export function hqScan(board: WalkBoard, targets: { ice: ScanIce[]; stoppers?: W
   // On one run: a change met before a read (Shred's end may come after any change on its run)
   const before = order.some(items => items.some((c, k) => c.changes && (x > 0 || items.slice(k + 1).some(r => r.reads))));
   // Over several runs: a change on one run, read on a later one by another reader or by one that reads every run (Shred's
-  // end reads once a walk)
-  const all = [...order.flat(), ...(x > 0 ? [{ reads: true, changes: false, again: false }] : [])];
-  const later = runs > 1 && all.some(c => c.changes && all.some(r => r.reads && (r !== c || r.again)));
-  return { fixed, grip, drops: anemones, grows, useful: before || later };
+  // end reads and trashes once a walk)
+  const all = [...order.flat(), ...(x > 0 ? [{ reads: true, changes: false, ends: true, again: false }] : [])];
+  const later = runs > 1 && all.some(c => (c.changes || c.ends) && all.some(r => r.reads && (r !== c || r.again)));
+  return { fixed, grip, drops: anemones + (boto ? Math.max(0, runs - 1) : 0) + stopHq + x, grows, useful: before || later };
 }
 
 /**
@@ -1153,7 +1161,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
         if (u.card && (gone.has(u.card) || (u.ice && (ws.trashed.includes(u.card) || !(u.rezzed || ws.up.includes(u.card)))))) return;
         // An ice the use trashes is gone for the rest of the turn (`trashed`, as an ice that trashed itself)
         const trashed = u.card && u.ice ? [...ws.trashed, u.card].sort() : ws.trashed;
-        const w: S = { ...ws, corp: ws.corp - s.credits, tags: ws.tags - s.tags, trashed, stop: [...used, `${si}.${ui}`].sort(), reopen: !ws.reran };
+        const w: S = { ...this.hqMoves(ws, -s.hq), corp: ws.corp - s.credits, tags: ws.tags - s.tags, trashed, stop: [...used, `${si}.${ui}`].sort(), reopen: !ws.reran };
         const v0 = this.ended(w, j, x => this.stops({ ...x, reopen: false }, j, window, next));
         const v = this.st ? this.r.step!({ kind: 'corp', what: 'stop', ice: s.id, choice: u.card ?? 'end' }, v0) : v0;
         end = end === undefined ? v : this.r.corp(end, v);
@@ -1231,7 +1239,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
     if (f && on && !ws.endUsed) {
       const w = { ...ws, endUsed: true };
       if (this.hqNow(w) < f.x) return on(w);
-      return this.r.corp(this.ended(w, j), on(w));
+      // The Corp reveals and trashes x cards from HQ for the end
+      return this.r.corp(this.ended(this.hqMoves(w, -f.x), j), on(w));
     }
     if (!this.retries || !ws.moved) {
       const out = this.r.end(this.runEnds(ws), 'out');
@@ -1833,7 +1842,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
         // Row 18: the end taken, as row 9, or the Corp's choice of the two
         if (this.hqNow(ws) === 0) return next(ws);
         {
-          const trash = () => this.ended(ws, at.j, next);
+          // The card trashed from HQ for the end (R-290)
+          const trash = () => this.ended(this.hqMoves(ws, -1), at.j, next);
           if (this.r.orEndTakesEnd) return trash();
           return this.st ? this.r.corp(this.r.step!({ kind: 'corp', what: 'orEnd', ice: card, choice: 'end' }, trash()), this.r.step!({ kind: 'corp', what: 'orEnd', ice: card, choice: 'x' }, next(ws))) : this.r.corp(trash(), next(ws));
         }

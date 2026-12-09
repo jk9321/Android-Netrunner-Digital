@@ -758,7 +758,7 @@ function turnInput(state: GameState, start: WalkStart, targets: WalkTarget[], co
  * F241: the Corp's HQ size as a walk of `targets` reads it, so that boards differing in HQ size alone ask the same
  * question: the size, no more than the largest threshold a reader asks (walk/traversal.ts hqScan names the readers and
  * the changers; tests/f241HqKey.test.ts and tests/r290CorpHqDraw.test.ts pin each), plus, where HQ can shrink before a
- * later read (R-290: Anemone's trash), the most cards that can leave it, so that a
+ * later read (R-290: Anemone's, Boto's, a stopper's or Shred's trash), the most cards that can leave it, so that a
  * board at or above the key reads every threshold alike on every line. Piranhas' threshold is the grip and the stack + 1
  * (the walk raises the grip only by draws from the stack: the Corp's reading bounces no card to the grip). The runs are
  * the Runner's clicks for the turn (`clicks`: each run takes one) and the turn-start run. A Corp draw only grows HQ, so it needs no more.

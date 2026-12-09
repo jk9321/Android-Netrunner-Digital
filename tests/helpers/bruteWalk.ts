@@ -349,7 +349,7 @@ export function bruteWith(factsOf: FactsOf) {
       return !!f.unless?.trashInstalled && this.start.rig.some((_, i) => !ws.gone.includes(i) && then({ ...ws, gone: sorted([...ws.gone, i]) }));
     }
 
-    /** R-290: HQ's size on this line: the board's, moved by the Corp's draws (WalkState.hqd). */
+    /** R-290: HQ's size on this line: the board's, moved by the Corp's draws and Boto's trash (WalkState.hqd). */
     private hq(ws: S): number {
       return this.state.corp.hq.length + (ws.hqd ?? 0);
     }
@@ -388,7 +388,8 @@ export function bruteWith(factsOf: FactsOf) {
         case 'trashThisIce':
           return next({ ...ws, trashed: [...ws.trashed, card.instanceId].sort() });
         case 'corpMayTrashHqToEndRun':
-          return ends(this.hq(ws) > 0);
+          // The Corp trashes a card from HQ to end the run (R-290: HQ a card smaller for the turn's later runs)
+          return this.hq(ws) > 0 ? end({ ...ws, hqd: (ws.hqd ?? 0) - 1 }) : next(ws);
         case 'corpSide': {
           // R-290, from the card text: the Corp draws (no more than R&D holds, 1.7.2c); a "may" draw is the Corp's
           // choice, so the Runner gets through only if it gets through whether or not the Corp draws
