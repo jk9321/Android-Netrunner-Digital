@@ -387,6 +387,22 @@ describe('Midnight Sun red-team boards', () => {
     expect(pick.length).toBeLessThanOrEqual(4);
   });
 
+  it("sabotagePick keeps agendas while another card can go (Jeff's Archives rule; misplay scan, Esa boards 24 and 65)", () => {
+    // Myoshued's turn-1 HQ (scan board 24): Meliès City Luxury Line went to Archives with two non-agendas left in HQ
+    const board = (rd: number) => {
+      const s = newGame(5);
+      s.corp.rd.push(...s.corp.hq.splice(0));
+      s.corp.archives.faceDown.push(...s.corp.rd.splice(rd));
+      return { s, ids: ['36026', '30075', '35081'].map(code => giveCard(s, 'corp', code)) };
+    };
+    const open = board(40);
+    expect(inDecision(open.s, 'corp', () => sabotagePick(open.s, open.ids, 2, 0, 2))).not.toContain(open.ids[0]);
+    // The floor needs every HQ card: the agenda goes too, last
+    const thin = board(1);
+    const forced = inDecision(thin.s, 'corp', () => sabotagePick(thin.s, thin.ids, 3, 3, 3));
+    expect(forced).toHaveLength(3);
+  });
+
   it('Regenesis with a facedown agenda in Archives: win-now finds the score that takes it (4 points + 1 + 2)', () => {
     const s = newGame(3);
     s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
