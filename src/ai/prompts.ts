@@ -587,10 +587,19 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // 2 credits and the draw by CardAI.chainUse) are the chain's, with no answer that leaves R&D below the floor of the turn's
   // mandatory draw, which comes after the turn-begins triggers (a certain loss, not a forecast: valueModel.ts corpDecksOut;
   // rules 5.6.1d-e, 1.7.2c)
+  // Its 'flip' is offered only while a facedown card that is not an agenda can go faceup, and its flip pick leaves the
+  // agendas out while another card can go: the score prices a faceup agenda in Archives as a facedown one, not at the
+  // Runner's odds of stealing it (Jeff's Archives rule, until the board prices it); a flip only ties 'no' (keepsFacedown)
   const draws = side === 'corp' && prompt.kind === 'effect_choice' ? turnStartDraw(prompt) : undefined;
   if (draws) {
     const decks = corpDecksOut(state, state.corp.rd.length - draws.cards);
-    return scoredAnswer(state, side, prompt, memory, at, a => !decks || a.type !== 'RESOLVE_PROMPT' || a.choice.kind !== 'effect_choice' || a.choice.optionId !== draws.option) ?? { ...base, choice: { kind: 'effect_choice', optionId: 'no' } };
+    const agendasOnly = state.corp.archives.faceDown.every(c => cardDef(c).type_code === 'agenda');
+    return scoredAnswer(state, side, prompt, memory, at, a => !(decks && optionOf(a) === draws.option) && !(agendasOnly && optionOf(a) === 'flip')) ?? { ...base, choice: { kind: 'effect_choice', optionId: 'no' } };
+  }
+  if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === COHORT && prompt.source.step === 'flip') {
+    const agenda = (id: string) => { const c = findCardAnywhere(state, id); return !!c && cardDef(c).type_code === 'agenda'; };
+    const keep = prompt.candidateIds.some(id => !agenda(id));
+    return scoredAnswer(state, side, prompt, memory, at, a => !keep || ![...answerNames(prompt, a)].some(agenda)) ?? promptAnswers(state, side)[0];
   }
   // Synapse Global's pick: the chain's, with the agendas left out before scoring. The reveal's price is
   // hidden information the score cannot see (L-48, Blind: the Runner knowing an installed agenda's identity and server). The server step that follows is the chain's too.
@@ -745,7 +754,7 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
       if (side === 'corp') s += freeRezSaving(state, after);
       return s;
     });
-    if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action)))) {
+    if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action) || keepsFacedown(prompt, action, best)))) {
       bestScore = score;
       best = action;
     }
@@ -759,6 +768,15 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
  */
 const keepsDividend = (prompt: Prompt, action: GameAction): boolean =>
   'source' in prompt && dividendsOf(prompt.source.cardCode) > 0 && action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId === 'no';
+
+/**
+ * Cohort Guidance Program's 'no' wins a tie with its 'flip': a card turned faceup is never turned back, and a flip worth
+ * nothing more than 'no' (no counter that the score sees) only shows the Runner a card.
+ */
+const keepsFacedown = (prompt: Prompt, action: GameAction, best: GameAction | undefined): boolean =>
+  'source' in prompt && prompt.source.cardCode === COHORT && prompt.source.step === 'mode' && optionOf(action) === 'no' && !!best && optionOf(best) === 'flip';
+
+const optionOf = (a: GameAction): string | undefined => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : undefined;
 
 /**
  * F117 bar 7: a tie between two answers that each name a card of a deck (a search's candidates, listed in the deck's
@@ -927,7 +945,7 @@ const followsUse = (code: string): boolean => dividendsOf(code) > 0 || !!CARDS[c
 /** The Corp's optional turn-start draws the chain answers: the option that draws and how many cards it takes from R&D
  *  (Cohort Guidance Program's 'trash' draws 1). */
 function turnStartDraw(prompt: Extract<Prompt, { kind: 'effect_choice' }>): { option: string; cards: number } | undefined {
-  if (prompt.source.cardCode === '34108' && prompt.source.step === 'mode') return { option: 'trash', cards: 1 };
+  if (prompt.source.cardCode === COHORT && prompt.source.step === 'mode') return { option: 'trash', cards: 1 };
   return undefined;
 }
 
@@ -1269,6 +1287,7 @@ function greedyDiscard(
 
 const PEER_REVIEW = '35055';
 const SYNAPSE = '35058';
+const COHORT = '34108';
 
 /**
  * An answer that rezzes ice ignoring all costs (Send a Message,
