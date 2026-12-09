@@ -617,6 +617,9 @@ const alwaysEnds = (f: SubFacts, orEnd: boolean) => !f.when && !f.unless && ((or
 /** How a run ends before its breach: 'out', ended by a subroutine or a toll (6.1.4); 'jack', the Runner jacked out (6.1.5). */
 export type EndKind = 'out' | 'jack';
 
+/** R-290: how a walk takes the Corp's draws (Traversal's `draws`). */
+export type WalkDraws = 'exact' | 'grow' | 'none';
+
 /** What "trash 1 installed X" may take (SubFacts' trashInstalled). */
 export type TrashWhat = Extract<SubEffect, { kind: 'trashInstalled' }>['what'];
 
@@ -774,6 +777,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private readonly tagUseful: boolean;
   /** R-290: the walk's HQ size moves before a reader reads it (hqScan's `useful`): `hqd` in the key, the Corp's draws carried. */
   private readonly hqKeyed: boolean;
+  /** R-290: the Corp's draws move HQ before a read on this walk: the three `draws` modes may answer differently. */
+  readonly drawsRead: boolean;
   /** R-290: the Corp's draws can empty R&D on this walk: `cd` in the key. */
   private readonly rdKeyed: boolean;
   /** The reading keeps the line (Reading.step): each fold's ways are handed to it with their steps. */
@@ -800,6 +805,14 @@ export class Traversal<V, S extends WalkState = WalkState> {
      * run is not this run). The two kinds never share a memo (WalkMemos).
      */
     private readonly retries = false,
+    /**
+     * R-290: the Corp's draws as the walk takes them. 'exact' (default): a draw grows HQ and the Runner may break it.
+     * 'grow': a draw grows HQ and is never broken (the Runner has fewer ways: the value is at least the exact one).
+     * 'none': a draw changes nothing and is never broken, as before R-290 (every exact way, its draws broken for free:
+     * the value is at most the exact one, as a smaller HQ never helps the Corp). corp/hold.ts needAtMost brackets the
+     * exact walk with the two.
+     */
+    private readonly draws: WalkDraws = 'exact',
   ) {
     walkWork.q++;
     this.st = !!r.step;
@@ -879,6 +892,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const runs = retries || targets.length > 1 || this.startsTurn || targets.some(t => t.stoppers?.length) ? 2 : 1;
     const hq = hqScan(board, targets, lent, runs);
     this.hqKeyed = hq.useful;
+    this.drawsRead = hq.useful && hq.grows > 0;
     this.rdKeyed = hq.useful && hq.grows > 0 && board.rd !== undefined && (runs > 1 || board.rd < hq.grows);
   }
 
@@ -1537,9 +1551,14 @@ export class Traversal<V, S extends WalkState = WalkState> {
     let best = this.r.fail;
     // An inert subroutine resolves to nothing (breaking it never helps): left out of the choice and of the resolution
     // (row 2, the reading's cut)
-    const open = subs.map((_, i) => i).filter(i => !ice.broken?.[i] && !(this.r.leavesOut && inert(subs[i]) && !(this.hqKeyed && subs[i].does.some(e => corpDraws(e)))));
+    // R-290: a Corp draw that moves HQ before a read resolves (it is open), and is the Runner's to break unless the walk
+    // takes draws unbroken (`draws` 'grow': `kept`)
+    const draw = (i: number) => this.hqKeyed && this.draws !== 'none' && subs[i].does.some(e => corpDraws(e));
+    const open = subs.map((_, i) => i).filter(i => !ice.broken?.[i] && !(this.r.leavesOut && inert(subs[i]) && !draw(i)));
+    const kept = this.draws === 'grow' ? open.reduce((m, i, k) => (draw(i) ? m | (1 << k) : m), 0) : 0;
     // Resolving: the break window is over (6.9.3c), every open subroutine resolves
     for (let set = 0; set < (ice.resolving ? 1 : 1 << open.length); set++) {
+      if (set & kept) continue;
       const unbroken = open.filter((_, k) => !(set & (1 << k)));
       // A subroutine left unbroken that always ends the run ends it there: without retries the way fails; with them it is
       // a way to end the run (row 3, the reading's cut), and breaking a subroutine after it buys nothing (row 3b). Not on
@@ -1860,7 +1879,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       case 'corpSide': {
         // R-290: the Corp's draw grows HQ (its "may" taken: a bigger HQ never helps the Runner, ruling 6), no more than R&D
         // holds (1.7.2c); a forced draw counts in full
-        const d = this.hqKeyed ? corpDraws(e) : undefined;
+        const d = this.hqKeyed && this.draws !== 'none' ? corpDraws(e) : undefined;
         if (d) {
           const n = d.may && this.board.rd !== undefined ? Math.min(d.n, this.board.rd - (ws.cd ?? 0)) : d.n;
           const w = { ...this.hqMoves(ws, n), cd: (ws.cd ?? 0) + n };

@@ -142,9 +142,9 @@ function trees(): Record<TreeName, string> {
 }
 
 const STD_SEEDS = Number(process.env.STD_SEEDS ?? 1);
-/** Only the standard pairings whose Corp and Runner deck names hold these (CORP_DECK, RUNNER_DECK). */
-const CORP_DECK = process.env.CORP_DECK ?? '';
-const RUNNER_DECK = process.env.RUNNER_DECK ?? '';
+/** Only the standard pairings whose Corp and Runner deck names hold one of these (CORP_DECK, RUNNER_DECK: comma-separated). */
+const CORP_DECK = (process.env.CORP_DECK ?? '').split(',');
+const RUNNER_DECK = (process.env.RUNNER_DECK ?? '').split(',');
 /** SLOW_DIR: each decision the tip takes 3x the parent's time and over SLOW_MS (default 2000) on, its board saved there. */
 const SLOW_DIR = process.env.SLOW_DIR ?? '';
 const SLOW_MS = Number(process.env.SLOW_MS ?? 2000);
@@ -162,7 +162,7 @@ async function main() {
     for (const c of STANDARD_POOL_DECKS.filter(x => x.side === 'corp'))
       for (const r of STANDARD_POOL_DECKS.filter(x => x.side === 'runner'))
         for (let seed = 1; seed <= STD_SEEDS; seed++)
-          if (c.name.includes(CORP_DECK) && r.name.includes(RUNNER_DECK) && (!DEALS.length || DEALS.includes(String(seed)))) sources.push({ pool: 'standard', seed, corpDeck: c.name, runnerDeck: r.name });
+          if (CORP_DECK.some(x => c.name.includes(x)) && RUNNER_DECK.some(x => r.name.includes(x)) && (!DEALS.length || DEALS.includes(String(seed)))) sources.push({ pool: 'standard', seed, corpDeck: c.name, runnerDeck: r.name });
   if (POOLS.includes('human'))
     for (const f of readdirSync(HUMAN_DIR).filter(f => f.endsWith('.json')).sort()) {
       const seed = Number(f.replace(/\D+/g, '')) || 0;

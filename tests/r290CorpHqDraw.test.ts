@@ -16,7 +16,10 @@ import { deckGameSetup } from '../src/data/decks';
 import { createAgent } from '../src/ai';
 import { subroutineBlocks } from '../src/ai/runs';
 import { iceSubroutines } from '../src/core/engine/ice';
-import { holdAt, made, mismatches } from './helpers/holdHq';
+import { holdAt, made, mismatches, questions } from './helpers/holdHq';
+import { Walk } from '../src/ai/corp/hold';
+import { asSide } from '../src/ai/pricing';
+import { breakerCodes } from '../scripts/stage-d/golden-prices';
 
 const T = 600_000;
 const C = { ANEMONE: '33043', BOTO: '34109', PIRANHAS: '34117' };
@@ -115,5 +118,40 @@ describe("R-290: an end's HQ trash carries to the turn's later runs (red team S2
 
   it('Boto over several runs: the HQ key answers as the full HQ size at HQ 0 to 4', { timeout: T }, () => {
     for (const hq of [0, 1, 2, 3, 4]) expect(mismatches(made([[C.BOTO, true]], { grip: 3, clicks: 4, credits: 0, hq }), `boto hq ${hq}`).found).toEqual([]);
+  });
+});
+
+describe("R-290: the gate's bracketing walks bound the exact one (corp/hold.ts needAtMost)", () => {
+  const T = 600_000;
+  // A decoder (Piranhas is a code gate) or any breaker in turn, and the money to use it, so the Runner can break the
+  // draw on some boards and the bracket is not trivial
+  const DECODERS = ['35020', '26005', '34090', '33070'];
+  const BREAKERS = [...DECODERS, ...breakerCodes()];
+  const boards = (hq: number, k: number) => [
+    made([[C.PIRANHAS, true]], { grip: 5, clicks: 1 + (k % 4), credits: k % 7, programs: [DECODERS[k % DECODERS.length]], hq }),
+    made([[C.PIRANHAS, true], [C.ANEMONE, false]], { grip: 6, clicks: 1 + (k % 3), credits: k % 8, programs: [DECODERS[(k + 1) % DECODERS.length]], hq }),
+    made([[C.BOTO, true], [C.PIRANHAS, true]], { grip: 4, clicks: 1 + (k % 4), credits: k % 9, programs: [DECODERS[(k + 2) % DECODERS.length], BREAKERS[(k * 7) % BREAKERS.length]], hq }),
+  ];
+  it("the walk that never grows HQ needs no more than the exact walk, and the one that never breaks a draw no less, on one run and a turn's", { timeout: T }, () => {
+    let apart = 0;
+    let read = 0;
+    for (let k = 0; k < 24; k++)
+      for (const hq of [3, 4, 5, 6])
+        for (const s of boards(hq, k))
+          for (const q of asSide('corp', () => questions(s, 'remote1')))
+            for (const retries of [false, true]) {
+              const target = [{ server: q.server, ice: q.ice }];
+              const need = (mode?: 'none' | 'grow') => asSide('corp', () => new Walk(q.board, target, undefined, retries, mode).turn({ ...q.first, clicks: q.maxClicks }));
+              const exact = new Walk(q.board, target, undefined, retries);
+              if (!exact.drawsRead) continue;
+              read++;
+              const [none, mid, grow] = [need('none'), need(), need('grow')];
+              expect(none, `board ${k} hq ${hq}`).toBeLessThanOrEqual(mid);
+              expect(mid, `board ${k} hq ${hq}`).toBeLessThanOrEqual(grow);
+              if (none < grow) apart++;
+            }
+    // Some boards read the draw, and on some the two bounds differ (the exact walk is asked between them)
+    expect(read).toBeGreaterThan(50);
+    expect(apart).toBeGreaterThan(5);
   });
 });

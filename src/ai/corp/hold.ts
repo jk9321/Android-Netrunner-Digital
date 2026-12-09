@@ -10,7 +10,7 @@ import { counters } from '../../core/engine/cardEffects';
 import { pricing, withPricing } from '../pricing';
 import { memo } from '../valueModel';
 import { TurnFrom, counterCredits, hosted, nextTurn, runnerEarnings } from '../nextTurnMoney';
-import { FAIL, Traversal, chargeWork, hqScan, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkWork } from '../walk/traversal';
+import { FAIL, Traversal, chargeWork, hqScan, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkDraws, type WalkWork } from '../walk/traversal';
 import { registerGathering } from '../walk/gathering';
 import { linkValue } from '../../core/scripts/effects';
 import { additionalRunCost } from '../../core/engine/actions/run';
@@ -641,8 +641,8 @@ const corpReading: Reading<number> = {
 
 /** The walk (exported with its parts for tests/holdWalkReference.test.ts, the brute-force reference): the traversal under the Corp's reading. */
 export class Walk extends Traversal<number> {
-  constructor(board: WalkBoard, targets: SearchTarget[], memo?: Map<string, number>, retries?: boolean) {
-    super(corpReading, board, targets, memo, retries);
+  constructor(board: WalkBoard, targets: SearchTarget[], memo?: Map<string, number>, retries?: boolean, draws?: WalkDraws) {
+    super(corpReading, board, targets, memo, retries, draws);
   }
 }
 
@@ -785,8 +785,27 @@ function turnNeed(input: TurnInput, targets: SearchTarget[], memo?: Map<string, 
 interface WalkMemos {
   one: Map<string, number>;
   turn: Map<string, number>;
+  /** R-290: the bracketing walks' (needAtMost), per draws mode and kind. */
+  bounds: Record<'none' | 'grow', { one: Map<string, number>; turn: Map<string, number> }>;
 }
-const walkMemos = (): WalkMemos => ({ one: new Map(), turn: new Map() });
+const walkMemos = (): WalkMemos => ({ one: new Map(), turn: new Map(), bounds: { none: { one: new Map(), turn: new Map() }, grow: { one: new Map(), turn: new Map() } } });
+
+/**
+ * Whether one turn's walk of `targets` needs at most `budget` (the gate's question). R-290: where the Corp's draws move
+ * HQ before a read (Traversal.drawsRead), the exact walk, in which the Runner may break a draw, can cost many times the
+ * walk without it; it is bracketed first by the walk that never grows HQ (at most the exact need) and the one that
+ * grows it with no break (at least the exact need), and asked only where the budget falls between them. The verdict is
+ * the exact walk's.
+ */
+function needAtMost(input: TurnInput, targets: SearchTarget[], budget: number, memos: WalkMemos, retries: boolean): boolean {
+  const kind = retries ? 'turn' : 'one';
+  const exact = new Walk(input.board, targets, memos[kind], retries);
+  if (exact.drawsRead) {
+    if (walkNeed(input, new Walk(input.board, targets, memos.bounds.none[kind], retries, 'none'), targets.length) > budget) return false;
+    if (walkNeed(input, new Walk(input.board, targets, memos.bounds.grow[kind], retries, 'grow'), targets.length) <= budget) return true;
+  }
+  return walkNeed(input, exact, targets.length) <= budget;
+}
 
 /**
  * The gate: whether one Runner turn gets through `targets` within `budget`. A single run per target
@@ -795,7 +814,7 @@ const walkMemos = (): WalkMemos => ({ one: new Map(), turn: new Map() });
  * is an option of the walk with its spends).
  */
 function passes(input: TurnInput, targets: SearchTarget[], budget: number, memos: WalkMemos): boolean {
-  return turnNeed(input, targets, memos.one) <= budget || turnNeed(input, targets, memos.turn, true) <= budget;
+  return needAtMost(input, targets, budget, memos, false) || needAtMost(input, targets, budget, memos, true);
 }
 
 /** turnNeed with its walk made (reachOrders shares a walk's memo with the walks that read the same). */
@@ -960,7 +979,7 @@ function searchTurn(q: TurnQuestion): Omit<TurnAnswer, 'work'> {
     // `need` is the single run's; the set holds when no line over the turn gets in within the budget:
     // the gate, then the retry walk only where a single run falls short
     const need = turnNeed(q, target, memos.one);
-    if (need > q.budget && turnNeed(q, target, memos.turn, true) > q.budget) return { holds: true, set: k, need };
+    if (need > q.budget && !needAtMost(q, target, q.budget, memos, true)) return { holds: true, set: k, need };
     if (need > most) [most, mostSet] = [need, k];
   }
   return { holds: false, set: mostSet < 0 ? q.sets.findIndex(x => x.mask === 0) : mostSet, need: most === -Infinity ? 0 : most, memos };
