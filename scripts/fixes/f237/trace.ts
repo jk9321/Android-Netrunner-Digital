@@ -1,14 +1,14 @@
 /**
  * F237 step 0: replay a human-game report and, at each Corp turn-start draw prompt (Cohort Guidance's mode, AU Co.'s
  * use), print the answer the game took (and the card its next pick named) and the AI's answer on the branch.
- * Run: npx vite-node scripts/f237/trace.ts -- 93
+ * Run: npx vite-node scripts/fixes/f237/trace.ts -- 93
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import '../../src/ai';
-import { answerPrompt, chainStats } from '../../src/ai/prompts';
-import { GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../../src/core';
-import { deckGameSetup } from '../../src/data/decks';
+import '../../../src/ai';
+import { answerPrompt, chainStats } from '../../../src/ai/prompts';
+import { GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../../../src/core';
+import { deckGameSetup } from '../../../src/data/decks';
 
 const n = process.argv.at(-1);
 const report = JSON.parse(readFileSync(resolve(`tests/fixtures/human-games/report-${n}.json`), 'utf8'));

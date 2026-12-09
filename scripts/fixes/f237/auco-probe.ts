@@ -1,15 +1,15 @@
 /** F237 step 0: AU Co.'s 'use' vs 'no' on #93's boards, decomposed (counter worth, card rates, hand values). */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import '../../src/ai';
-import { answerPrompt, simulate } from '../../src/ai/prompts';
-import { corpBoardValue, evaluate, handAndClicks, handCount, sideStrength } from '../../src/ai/evaluate';
-import { countersWorth } from '../../src/ai/counterValues';
-import { counterWorth } from '../../src/ai/counterValues';
-import { cardRate, handFilter } from '../../src/ai/valueModel';
-import { ownHandValue } from '../../src/ai/handValues';
-import { GameAction, GameState, createInitialGameState, executeAction } from '../../src/core';
-import { deckGameSetup } from '../../src/data/decks';
+import '../../../src/ai';
+import { answerPrompt, simulate } from '../../../src/ai/prompts';
+import { corpBoardValue, evaluate, handAndClicks, handCount, sideStrength } from '../../../src/ai/evaluate';
+import { countersWorth } from '../../../src/ai/counterValues';
+import { counterWorth } from '../../../src/ai/counterValues';
+import { cardRate, handFilter } from '../../../src/ai/valueModel';
+import { ownHandValue } from '../../../src/ai/handValues';
+import { GameAction, GameState, createInitialGameState, executeAction } from '../../../src/core';
+import { deckGameSetup } from '../../../src/data/decks';
 
 const n = process.argv.at(-1);
 const report = JSON.parse(readFileSync(resolve(`tests/fixtures/human-games/report-${n}.json`), 'utf8'));
