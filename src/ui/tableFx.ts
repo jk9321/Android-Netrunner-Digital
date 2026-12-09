@@ -248,6 +248,11 @@ export interface SubroutineDeltaEvent {
   delta: number;
 }
 
+export interface ClickPulseEvent {
+  id: number;
+  kind: 'gain' | 'loss';
+}
+
 /**
  * Table events found for table animations (section 11 of detectTableFx): each list is empty when nothing
  * happened. Viewer-safe like the rest: ids are the viewer's, and a code only where the viewer may see the card.
@@ -306,12 +311,13 @@ interface DetectedTableFx {
   brokenSubs: Omit<BrokenSubsEvent, 'seq'> | null;
   cardFlights: Omit<CardFlightEvent, 'id'>[];
   damageBolt: Omit<DamageBoltEvent, 'id'> | null;
+  coreHit: boolean;
   creditStreams: Omit<CreditStreamEvent, 'id'>[];
   tagBeam: Omit<TagBeamEvent, 'id'> | null;
   tagCleared: boolean;
   tokenHops: Omit<TokenHopEvent, 'id'>[];
   virusPurged: boolean;
-  clickPulses: SideCode[];
+  clickPulses: { side: SideCode; kind: 'gain' | 'loss' }[];
   mulligan: Omit<MulliganFxEvent, 'id'> | null;
   collapsedRemotes: string[];
   openedRemotes: string[];
@@ -335,6 +341,8 @@ const BREAKER_BOOST_MS = 520;
 const ICE_BROKEN_MS = 480;
 const DAMAGE_BOLT_MS = 960;
 export const DAMAGE_PACKET_STAGGER_MS = 175;
+const HAND_HIT_MS = 560;
+const CORE_HIT_MS = 680;
 const CREDIT_STREAM_MS = 920;
 const CREDIT_PULSE_MS = 540;
 const TAG_BEAM_MS = 920;
@@ -567,7 +575,7 @@ export function detectTableFx(
   const cardFlights: Omit<CardFlightEvent, 'id'>[] = [];
   const creditStreams: Omit<CreditStreamEvent, 'id'>[] = [];
   const tokenHops: Omit<TokenHopEvent, 'id'>[] = [];
-  const clickPulses: SideCode[] = [];
+  const clickPulses: { side: SideCode; kind: 'gain' | 'loss' }[] = [];
   const collapsedRemotes: string[] = [];
   const openedRemotes: string[] = [];
   const shuffledDecks: SideCode[] = [];
@@ -712,27 +720,59 @@ export function detectTableFx(
       });
     }
 
-    // Bonus clicks gained mid-turn (same active player, same turn)
-    if (prev.activePlayer === next.activePlayer && prev.turnNumber === next.turnNumber) {
-      const corpClickGain = next.corp.clicks - prev.corp.clicks;
-      if (corpClickGain > 0 && prev.activePlayer === 'corp') {
-        callouts.push({
-          slot: 'corp-clicks',
-          label: `+${corpClickGain}`,
-          tone: 'click',
-          side: 'corp',
-        });
-        clickPulses.push('corp');
+    // Click gains & effect-driven click losses (standard action click spends stay quiet)
+    const sameTurn = prev.activePlayer === next.activePlayer && prev.turnNumber === next.turnNumber;
+    if (sameTurn) {
+      const isEffectContext =
+        Boolean(prev.activeRun) ||
+        prev.pendingPrompts.length > 0 ||
+        Boolean(prev.priority);
+      for (const side of ['corp', 'runner'] as const) {
+        const clickDelta = next[side].clicks - prev[side].clicks;
+        if (clickDelta > 0 && prev.activePlayer === side) {
+          callouts.push({
+            slot: side === 'corp' ? 'corp-clicks' : 'runner-clicks',
+            label: `+${clickDelta}`,
+            tone: 'click',
+            side,
+          });
+          clickPulses.push({ side, kind: 'gain' });
+        } else if (clickDelta < 0) {
+          const lost = -clickDelta;
+          let effectLost = 0;
+          if (isEffectContext || prev.activePlayer !== side) {
+            effectLost = lost;
+          } else {
+            const playSig = signals.find(sg => sg.type === 'play' && sg.side === side);
+            if (playSig && playSig.type === 'play') {
+              const kw = getCardDefinition(playSig.cardCode).keywords ?? '';
+              const expectedCost = /\bTriple\b/i.test(kw) ? 3 : /\bDouble\b/i.test(kw) ? 2 : 1;
+              if (lost > expectedCost) effectLost = lost - expectedCost;
+            }
+          }
+          if (effectLost > 0) {
+            callouts.push({
+              slot: side === 'corp' ? 'corp-clicks' : 'runner-clicks',
+              label: `−${effectLost}`,
+              tone: 'damage',
+              side,
+            });
+            clickPulses.push({ side, kind: 'loss' });
+          }
+        }
       }
-      const runnerClickGain = next.runner.clicks - prev.runner.clicks;
-      if (runnerClickGain > 0 && prev.activePlayer === 'runner') {
+    } else {
+      // Turn start with bonus allotted clicks above maxClicks (e.g. Aggressive Trendsetting)
+      const active = next.activePlayer;
+      const bonus = next[active].clicks - next[active].maxClicks;
+      if (bonus > 0) {
         callouts.push({
-          slot: 'runner-clicks',
-          label: `+${runnerClickGain}`,
+          slot: active === 'corp' ? 'corp-clicks' : 'runner-clicks',
+          label: `+${bonus}`,
           tone: 'click',
-          side: 'runner',
+          side: active,
         });
-        clickPulses.push('runner');
+        clickPulses.push({ side: active, kind: 'gain' });
       }
     }
 
@@ -1826,6 +1866,7 @@ export function detectTableFx(
     brokenSubs,
     cardFlights,
     damageBolt,
+    coreHit: !isSetup && coreDelta > 0,
     creditStreams,
     tagBeam,
     tagCleared,
@@ -2030,7 +2071,9 @@ const tagFx = fxSlot<TagPillFx | null>(null);
 const tokenHops = fxList<TokenHopEvent>(6);
 const badPubPulse = fxSlot(0);
 const virusPurge = fxSlot<VirusPurgeEvent | null>(null);
-const clickPulses = fxKeyed<SideCode, number>();
+const clickPulses = fxKeyed<SideCode, ClickPulseEvent>();
+const handHits = fxKeyed<SideCode, number>();
+const coreHit = fxSlot(0);
 const mulliganBySide = fxKeyed<SideCode, MulliganFxEvent>();
 const mulliganCard5At: Partial<Record<SideCode, number>> = {};
 const remoteCollapses = fxList<RemoteCollapseEvent>(4);
@@ -2180,6 +2223,18 @@ export function emitTableFx(
     const packetCount = Math.min(5, Math.max(1, fx.damageBolt.amount));
     const ttlMs = fx.damageBolt.mode === 'packets' ? DAMAGE_BOLT_MS + packetCount * DAMAGE_PACKET_STAGGER_MS : DAMAGE_BOLT_MS;
     damageBolts.add([{ id: nextId++, ...fx.damageBolt }], () => ttlMs);
+    const impactDelayMs = fx.damageBolt.mode === 'packets' ? 480 : 340;
+    const fireHandHit = () => handHits.show('runner', nextId++, HAND_HIT_MS);
+    cancelLater('handHit:runner');
+    if (canAnimate) later('handHit:runner', impactDelayMs, fireHandHit);
+    else fireHandHit();
+  }
+
+  if (fx.coreHit) {
+    const fireCoreHit = () => coreHit.show(nextId++, CORE_HIT_MS);
+    cancelLater('coreHit');
+    if (canAnimate && fx.damageBolt) later('coreHit', fx.damageBolt.mode === 'packets' ? 480 : 340, fireCoreHit);
+    else fireCoreHit();
   }
 
   if (fx.creditStreams.length > 0) {
@@ -2223,7 +2278,7 @@ export function emitTableFx(
 
   if (fx.virusPurged) virusPurge.show({ id: nextId++ }, VIRUS_PURGE_MS);
 
-  for (const side of fx.clickPulses) clickPulses.show(side, nextId++, CLICK_HALO_MS);
+  for (const p of fx.clickPulses) clickPulses.show(p.side, { id: nextId++, kind: p.kind }, CLICK_HALO_MS);
 
   if (fx.mulligan) {
     const id = nextId++;
@@ -2431,6 +2486,8 @@ export function clearTableFx(): void {
     badPubPulse,
     virusPurge,
     clickPulses,
+    handHits,
+    coreHit,
     mulliganBySide,
     remoteCollapses,
     openedRemotes,
@@ -2482,7 +2539,9 @@ export const useTagFx = (): TagPillFx | null => useFx(tagFx);
 export const useTokenHops = (): readonly TokenHopEvent[] => useFx(tokenHops);
 export const useBadPubPulse = (): number => useFx(badPubPulse);
 export const useVirusPurge = (): VirusPurgeEvent | null => useFx(virusPurge);
-export const useClickPulse = (side: SideCode): number => useFxKey(clickPulses, side) ?? 0;
+export const useClickPulse = (side: SideCode): ClickPulseEvent | null => useFxKey(clickPulses, side) ?? null;
+export const useHandHit = (side: SideCode): number => useFxKey(handHits, side) ?? 0;
+export const useCoreHit = (): number => useFx(coreHit);
 export const useSideMulliganFx = (side: SideCode): MulliganFxEvent | null => useFxKey(mulliganBySide, side) ?? null;
 export const useRemoteCollapses = (): readonly RemoteCollapseEvent[] => useFx(remoteCollapses);
 export const useRemoteOpened = (serverId: string | null): number => useFxKey(openedRemotes, serverId) ?? 0;
