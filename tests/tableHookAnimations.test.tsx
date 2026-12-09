@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createCardInstance, executeAction } from '../src/core';
-import { derez, swapIce, syncDerivedStats } from '../src/core/engine/cardEffects';
+import { charge, derez, swapIce, syncDerivedStats } from '../src/core/engine/cardEffects';
 import { grantRunSubroutines } from '../src/core/engine/ice';
 import { signalReveal } from '../src/core/engine/signals';
 import { returnInstalledToHQ, swapInstalledWithHQ } from '../src/core/scripts/liberation/corp/helpers';
@@ -14,6 +14,7 @@ import {
   detectTableFx,
   emitTableFx,
   markedServerOf,
+  useCardCharged,
   useCardDerezzed,
   useCardMoves,
   useCardReveals,
@@ -258,7 +259,7 @@ describe('Wired TableHooks animations', () => {
   it('keeps in-board FX, card flips, piles, and hand dock layout-stable during animations (issue #88)', () => {
     const css = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
     // Extract keyframes that run inside overflow-auto AutoFit containers and ensure none scale > 1
-    for (const name of ['fx-id-pulse', 'fx-card-pulse', 'fx-counter-delta', 'fx-mark-brackets', 'fx-mark-brackets-out']) {
+    for (const name of ['fx-id-pulse', 'fx-card-pulse', 'fx-counter-delta', 'fx-charge-ring', 'fx-mark-brackets', 'fx-mark-brackets-out']) {
       const m = css.match(new RegExp(`@keyframes ${name}\\s*\\{([\\s\\S]*?)\\n\\}`));
       expect(m, `missing @keyframes ${name}`).not.toBeNull();
       const scales = [...m![1].matchAll(/scale\(([^)]+)\)/g)].flatMap(match =>
@@ -550,5 +551,61 @@ describe('Wired TableHooks animations', () => {
         badge: 'Returned',
       }),
     );
+  });
+
+  it('13. Charging a card plays the Capacitor Implosion glow/ring converging on the power counter before showing +1', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {
+      matchMedia: () => ({ matches: false }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    try {
+      const s = newGame();
+      s.turnNumber = 2;
+      const card = createCardInstance(s, TELEWORK);
+      card.tokens = { power: 2 };
+      s.runner.rig.resources.push(card);
+
+      const prev = structuredClone(s);
+      expect(charge(s, card, 'Flux Capacitor')).toBe(true);
+      expect(card.tokens.power).toBe(3);
+
+      emitTableFx(prev, s, null);
+
+      // Immediately: Capacitor Implosion glow + dual ring engage, while +1 delta waits for convergence (~320ms)
+      expect(readHook(() => useCardCharged(card.instanceId))).toBeGreaterThan(0);
+      expect(readHook(() => useCounterDeltas(card.instanceId))).toBeNull();
+
+      const chargingHtml = renderToStaticMarkup(
+        <GameStateContext.Provider value={s}>
+          <TabletopHoverContext.Provider value={true}>
+            <CardView card={card} size="fit" />
+          </TabletopHoverContext.Provider>
+        </GameStateContext.Provider>,
+      );
+      expect(chargingHtml).toContain(`data-testid="charge-fx-${card.instanceId}"`);
+      expect(chargingHtml).toContain('fx-charge-glow');
+      expect(chargingHtml).toContain('fx-charge-ring');
+      expect(chargingHtml).toContain('fx-charge-badge-impact');
+
+      // Right as the ring converges onto the power badge (~320ms), +1 power counter delta pops
+      vi.advanceTimersByTime(340);
+      expect(readHook(() => useCounterDeltas(card.instanceId))).toEqual([
+        expect.objectContaining({ cardId: card.instanceId, counter: 'power', delta: 1 }),
+      ]);
+
+      // Spending a power counter should show -1 immediately without playing the charge implosion
+      clearTableFx();
+      const prevSpend = structuredClone(s);
+      card.tokens.power = 2;
+      emitTableFx(prevSpend, s, null);
+      expect(readHook(() => useCardCharged(card.instanceId))).toBe(0);
+      expect(readHook(() => useCounterDeltas(card.instanceId))).toEqual([
+        expect.objectContaining({ cardId: card.instanceId, counter: 'power', delta: -1 }),
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

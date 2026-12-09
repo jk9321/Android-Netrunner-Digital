@@ -20,6 +20,7 @@ import { shouldReduceMotion } from '../animations';
 import { liveCardModifiers, useLiveGameState } from '../liveValues';
 import {
   useBreakerBoosted,
+  useCardCharged,
   useCardDerezzed,
   useCounterDeltas,
   useIceBroken,
@@ -75,7 +76,7 @@ interface CardViewProps {
 }
 
 const CardFace: React.FC<
-  CardViewProps & { showTooltip: boolean; setShowTooltip: (show: boolean) => void; stopClickPropagation?: boolean }
+  CardViewProps & { showTooltip: boolean; setShowTooltip: (show: boolean) => void; stopClickPropagation?: boolean; chargeSeq?: number }
 > = ({
   card,
   isFaceDown = false,
@@ -96,6 +97,7 @@ const CardFace: React.FC<
   showTooltip,
   setShowTooltip,
   stopClickPropagation = false,
+  chargeSeq = 0,
 }) => {
   const [imageError, setImageError] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -269,6 +271,7 @@ const CardFace: React.FC<
         onInspect={onInspect}
         coveredBottom={coveredBottom}
         notInstalled={notInstalled}
+        chargeSeq={chargeSeq}
       />
 
       {/* Hover Card Detail Popout (Rendered via Portal to Document Body) */}
@@ -307,7 +310,8 @@ const CardOverlays: React.FC<{
   onInspect?: (card: CardInstance) => void;
   coveredBottom?: number;
   notInstalled?: boolean;
-}> = ({ card, sideways, tag, actions, status, hidden = false, types = [], typeSide = 'ice', onInspect, coveredBottom = 0, notInstalled = false }) => {
+  chargeSeq?: number;
+}> = ({ card, sideways, tag, actions, status, hidden = false, types = [], typeSide = 'ice', onInspect, coveredBottom = 0, notInstalled = false, chargeSeq = 0 }) => {
   const gameState = useLiveGameState();
   const mods = gameState && !hidden && status !== 'seen' ? liveCardModifiers(gameState, card) : undefined;
   const def = !hidden ? cardDef(card) : null;
@@ -444,7 +448,11 @@ const CardOverlays: React.FC<{
               </span>
             )}
             {(t.power ?? 0) > 0 && (
-              <span key={`pw-${t.power}`} className={`${badge} ${!notInstalled ? 'fx-counter-pop' : ''} bg-violet-500 text-white border-violet-200 inline-flex items-center gap-[0.2em]`} title="Power counters">
+              <span
+                key={chargeSeq > 0 ? `pw-${t.power}-c${chargeSeq}` : `pw-${t.power}`}
+                className={`${badge} ${!notInstalled ? (chargeSeq > 0 ? 'fx-charge-badge-impact' : 'fx-counter-pop') : ''} bg-violet-500 text-white border-violet-200 inline-flex items-center gap-[0.2em]`}
+                title="Power counters"
+              >
                 <PowerIcon className="w-[1.25em] h-[1.25em]" />
                 <StatTumbler value={t.power!} />
               </span>
@@ -498,6 +506,7 @@ const FlippingCard: React.FC<CardViewProps> = props => {
   const brokenFx = useIceBroken(isInstalledOnTable ? props.card.instanceId : null);
   const isIncoming = useIncomingCard(isInstalledOnTable ? props.card.instanceId : null);
   const derezSeq = useCardDerezzed(isInstalledOnTable ? props.card.instanceId : null);
+  const chargeSeq = useCardCharged(isInstalledOnTable ? props.card.instanceId : null);
   const counterDeltas = useCounterDeltas(onTable ? props.card.instanceId : null);
   const lastActedRing =
     !markClass && lastActed
@@ -575,7 +584,20 @@ const FlippingCard: React.FC<CardViewProps> = props => {
         stopClickPropagation={Boolean(tableTarget)}
         showTooltip={showTooltip}
         setShowTooltip={setShowTooltip}
+        chargeSeq={prefersReduced ? 0 : chargeSeq}
       />
+      {chargeSeq > 0 && !prefersReduced && (
+        <div
+          key={`charge-${chargeSeq}`}
+          data-testid={`charge-fx-${props.card.instanceId}`}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-[3px] z-20"
+        >
+          <div className="fx-charge-glow" />
+          <div className={`fx-charge-ring ${props.sideways ? 'fx-charge-ring-sideways' : ''}`} />
+          <div className={`fx-charge-ring fx-charge-ring-2 ${props.sideways ? 'fx-charge-ring-sideways' : ''}`} />
+        </div>
+      )}
       {boostSeq > 0 && !prefersReduced && (
         <div
           key={`boost-${boostSeq}`}
