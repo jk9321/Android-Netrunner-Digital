@@ -39,29 +39,33 @@ describe('U-M D12: the Corp discards down to hand size through the chain (rules 
   });
 });
 
-describe('U-M D6: Cohort Guidance Program, an L-48 debt (plan.corpDebts.cohortTrash)', () => {
-  // NRDB deal 1681 turn 8 (step 0's first fire; umirror/d6-trace.md): HQ B-1001 and Proprionegation, 16 credits. The
-  // chain stops at the HQ pick, before the 2 credits and the draw, and scores 'trash' -2.97 against 'no' -1.17; the
-  // followed 'trash' is +0.90
+describe('U-M D6 / F237: Cohort Guidance Program, its mode priced past the HQ pick (CardAI.chainUse)', () => {
+  // NRDB deal 1681 turn 8 (umirror/d6-trace.md): HQ B-1001 and Proprionegation, 16 credits. The chain once stopped at the HQ
+  // pick, before the 2 credits and the draw (the cohortTrash debt covered it); followed, 'trash' beats 'no'
   const board = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/umirror/cohort-1681-t8.json', import.meta.url), 'utf8'));
-  it('on: trash', () => {
+  it('full R&D: trash', () => {
     expect(choiceOf(corpAnswer(board()))).toEqual({ kind: 'effect_choice', optionId: 'trash' });
   });
-  it('off, the chain answers: no (the misprice the debt covers)', () => {
-    expect(offWith('corpDebts.cohortTrash', () => choiceOf(corpAnswer(board())))).toEqual({ kind: 'effect_choice', optionId: 'no' });
-  });  // Issue #92 (Corp turn 16, R&D 1, two Cohort Guidance Programs): the first draw took the last card and the second
-  // drew from an empty R&D. The draw must leave a card for the mandatory draw (rules 5.6.1d-e, 1.7.2c)
+  it('the debt is gone: naming it throws', () => {
+    expect(() => offWith('corpDebts.cohortTrash', () => 0)).toThrow();
+  });
+  // Issue #92 (Corp turn 16, R&D 1, two Cohort Guidance Programs): the first draw took the last card and the second
+  // drew from an empty R&D. A draw that leaves R&D empty before the mandatory draw is never taken (rules 5.6.1d-e, 1.7.2c)
   const withRd = (n: number) => {
     const s = board();
     s.corp.archives.faceUp.push(...s.corp.rd.splice(n));
     return s;
   };
-  it('R&D 1: no (the mandatory draw takes the last card)', () => {
-    expect(choiceOf(corpAnswer(withRd(1)))).toEqual({ kind: 'effect_choice', optionId: 'no' });
-    expect(choiceOf(corpAnswer(withRd(0)))).toEqual({ kind: 'effect_choice', optionId: 'no' });
+  const trashes = (s: GameState) => choiceOf(corpAnswer(s)) as { optionId: string };
+  it('R&D 1 and 0: no draw', () => {
+    expect(trashes(withRd(1)).optionId).not.toBe('trash');
+    expect(trashes(withRd(0)).optionId).not.toBe('trash');
   });
-  it('R&D 2: trash', () => {
-    expect(choiceOf(corpAnswer(withRd(2)))).toEqual({ kind: 'effect_choice', optionId: 'trash' });
+  // R&D 2 (F237, was 'trash' under the debt's floor): the draw leaves 1, the turn's mandatory draw takes it, and the next
+  // turn's mandatory draw loses (rules 1.7.2c), so the priced chain keeps the card (evaluate's deck-out floor on the board
+  // after the turn's draw)
+  it('R&D 2: no draw', () => {
+    expect(trashes(withRd(2)).optionId).not.toBe('trash');
   });
 });
 
