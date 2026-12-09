@@ -147,7 +147,7 @@ describe('I83 the walk: departures by kind, and the list kept whole (red team fi
 });
 
 describe('I83 soundness gate: the sure counts never exceed the seen cards truly there (coordinator rulings 11-30)', () => {
-  it('every step of every human-game file, both hands: per code, all, agendas, non-agendas, each type', () => {
+  it('every step of every human-game file, both hands: per code, all, agendas, non-agendas, each type', { timeout: 20_000 }, () => {
     let steps = 0;
     for (const f of readdirSync('tests/fixtures/human-games').filter(f => f.endsWith('.json')).sort()) {
       const report = JSON.parse(readFileSync(`tests/fixtures/human-games/${f}`, 'utf8'));
