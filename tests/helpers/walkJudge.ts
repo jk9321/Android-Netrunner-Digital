@@ -136,6 +136,10 @@ function corpAnswer(state: GameState, legal: GameAction[], steps: LineStep[], ri
     gaps.push(`corp prompt ${promptName(state)} (step ${s.what} ${s.choice} unmatched)`);
     return legal[0];
   }
+  // R-290: a subroutine's Corp draw, which the walk carries as taken (HQ only grows, so the draw is the worst case for
+  // the Runner): the draw
+  const draw = 'source' in p && p.source.step === 'draw' ? legal.find(a => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && a.choice.optionId === 'yes') : undefined;
+  if (draw) return draw;
   // The Corp's own side, which the walk does not carry (an install, a search, a swap): the answer that changes the least
   // the walk reads (the server's ice, the rig, the run)
   outside.push(promptName(state));

@@ -349,6 +349,11 @@ export function bruteWith(factsOf: FactsOf) {
       return !!f.unless?.trashInstalled && this.start.rig.some((_, i) => !ws.gone.includes(i) && then({ ...ws, gone: sorted([...ws.gone, i]) }));
     }
 
+    /** R-290: HQ's size on this line: the board's, moved by the Corp's draws and Boto's trash (WalkState.hqd). */
+    private hq(ws: S): number {
+      return this.state.corp.hq.length + (ws.hqd ?? 0);
+    }
+
     private effects(ws: S, card: CardInstance, does: SubEffect[], i: number, then: Next, end: Next): boolean {
       if (i >= does.length) return then(ws);
       const e = does[i];
@@ -363,7 +368,7 @@ export function bruteWith(factsOf: FactsOf) {
           if (c.kind === 'corpCreditsMoreThanRunner') return ends(ws.corp > ws.pool);
           if (c.kind === 'runnerTagsAtLeast') return ends(ws.tags >= c.n);
           if (c.kind === 'threatAtLeast') return ends(threatLevel(this.state) >= c.n);
-          if (c.kind === 'hqMoreThanGrip') return ends(this.state.corp.hq.length > ws.grip);
+          if (c.kind === 'hqMoreThanGrip') return ends(this.hq(ws) > ws.grip);
           return next(ws);
         }
         case 'runnerLosesClicks':
@@ -383,7 +388,22 @@ export function bruteWith(factsOf: FactsOf) {
         case 'trashThisIce':
           return next({ ...ws, trashed: [...ws.trashed, card.instanceId].sort() });
         case 'corpMayTrashHqToEndRun':
-          return ends(this.state.corp.hq.length > 0);
+          // The Corp trashes a card from HQ to end the run (R-290: HQ a card smaller for the turn's later runs)
+          return this.hq(ws) > 0 ? end({ ...ws, hqd: (ws.hqd ?? 0) - 1 }) : next(ws);
+        case 'corpSide': {
+          // R-290, from the card text: the Corp draws (no more than R&D holds, 1.7.2c); a "may" draw is the Corp's
+          // choice, so the Runner gets through only if it gets through whether or not the Corp draws
+          const draws: Record<string, [number, boolean]> = { 'draw 1 card': [1, false], 'you may draw 1 card': [1, true], 'you may draw 1 or 2 cards': [2, true], 'you may draw 2 cards': [2, true] };
+          const d = draws[e.text];
+          if (!d) return next(ws);
+          const [n0, may] = d;
+          const left = this.state.corp.rd.length - (ws.cd ?? 0);
+          const drawn = (n: number): S => ({ ...ws, hqd: (ws.hqd ?? 0) + n, cd: (ws.cd ?? 0) + n });
+          if (!may) return next(drawn(n0));
+          // Every count the Corp may draw, none to the most R&D gives
+          for (let n = 0; n <= Math.min(n0, left); n++) if (!next(drawn(n))) return false;
+          return true;
+        }
         case 'borrow': {
           // The Corp picks the subroutine: the Runner gets through only if it gets through each one
           const walked = new Map(this.targets.flatMap(t => t.ice.map(x => [x.card.instanceId, x] as const)));

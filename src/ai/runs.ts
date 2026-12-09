@@ -14,7 +14,7 @@ import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes }
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
-import { cardRate, clickRate, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
+import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
 import { actingSide } from './synergy';
 import { CARDS, breachAccessOf, stolenPointsOf } from './cards';
@@ -23,6 +23,7 @@ import type { Subroutine } from '../core/scripts/types';
 import type { AccessToll, BoardWhen, FirstIceBypass, HoldFacts, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
 import { serverApproachTolls } from './walk/tolls';
 import { traceMatch } from './walk/traversal';
+import { DRAWS_2, corpDraws, hqEndsRun } from './walk/hq';
 import { isCentral, isStealthCard } from './walk/runCredits';
 import { K } from './params';
 
@@ -189,7 +190,33 @@ const install = (): number => P(K.subInstall);
 // The Corp's own effects the rows price, by their text (the facts' corpSide). kept (R-125): a rez and an advancement counter priced as installs
 const INSTALLS = new Set(['you may install 1 card from hq or archives', 'you may install 1 card from archives or hq, ignoring all costs', 'you may install 1 piece of ice from hq or archives directly inward from this ice, ignoring all costs', 'you may install 1 card from hq', 'you may install 1 piece of ice from archives, ignoring all costs', 'you may rez 1 installed piece of ice, paying 2 credits less', 'you may place 1 advancement counter on an installed card you can advance']);
 const DRAWS = new Set(['draw 1 card', 'you may draw 1 card', 'you may add 1 card from archives to hq']);
-const DRAWS_2 = new Set(['you may draw 1 or 2 cards', 'you may draw 2 cards']);
+/**
+ * HQ and the grip as `facts` resolves on `host` (endRunIfHqBigger's row): its subroutines before it all fire, so the Corp's
+ * draws (no more than it may draw before its next turn's draw, corpDrawRoom) add to HQ and their net damage takes from the grip (6.9.3c, 9.8.2: in order).
+ */
+function hqAndGripAt(state: GameState, facts: SubFacts, host?: CardInstance): { hq: number; grip: number } {
+  let hq = state.corp.hq.length;
+  let grip = state.runner.grip.length;
+  let rd = corpDrawRoom(state);
+  for (const sub of host ? iceSubroutines(state, host) : []) {
+    const f = subroutineFacts(sub.label);
+    if (f === facts || f.does.some(e => e.kind === 'endRun' && e.if?.kind === 'hqMoreThanGrip')) break;
+    for (const e of f.does) {
+      const d = corpDraws(e);
+      if (d) {
+        const n = d.may ? Math.min(d.n, rd) : d.n;
+        hq += n;
+        rd -= n;
+      }
+      if (e.kind === 'damage' && typeof e.n === 'number') grip = Math.max(0, grip - e.n);
+    }
+  }
+  return { hq, grip };
+}
+const hqBigger = (state: GameState, sel: SubSelection, host?: CardInstance): boolean => {
+  const at = hqAndGripAt(state, sel.facts, host);
+  return hqEndsRun(at.hq, at.grip);
+};
 const LOOT_BOX = new Set(['reveal the top 3 cards of the stack', 'add 1 to the grip and gain its cost', 'the runner shuffles the stack']);
 const SELECTIONS = new Set(['look at the top card of r&d', 'look at the top 4 cards of r&d and arrange them in any order', 'you may add 1 card from archives to the top or bottom of r&d', 'you may shuffle 1 card from hq or archives into r&d']);
 
@@ -307,7 +334,7 @@ const SUB_ROWS: Record<string, SubRow> = {
   endRunIfPoor: { for: ['If the Runner has 6 credits or less, end the run.'], fits: f => endRunIf(f, 'runnerCreditsAtMost'), price: (state, sel) => (state.runner.credits - 3 <= condOf<'runnerCreditsAtMost'>(sel).n ? BLOCK : 0), blocks: (state, sel) => state.runner.credits - 3 <= condOf<'runnerCreditsAtMost'>(sel).n },
   // Liberation conditions
   endRunIfCorpRicher: { for: ['End the run if you have more credits than the Runner.'], fits: f => endRunIf(f, 'corpCreditsMoreThanRunner'), price: state => (state.corp.credits > state.runner.credits ? BLOCK : 1), blocks: state => state.corp.credits > state.runner.credits }, // Valentão
-  endRunIfHqBigger: { for: ['End the run if there are more cards in HQ than in the grip.'], fits: f => endRunIf(f, 'hqMoreThanGrip'), price: state => (state.corp.hq.length > state.runner.grip.length ? BLOCK : 0), blocks: state => state.corp.hq.length > state.runner.grip.length }, // Piranhas
+  endRunIfHqBigger: { for: ['End the run if there are more cards in HQ than in the grip.'], fits: f => endRunIf(f, 'hqMoreThanGrip'), price: (state, sel, host) => (hqBigger(state, sel, host) ? BLOCK : 0), blocks: (state, sel, host) => hqBigger(state, sel, host) }, // Piranhas
   boto: { for: ['You may trash 1 card from HQ to end the run.'], fits: f => plain(f, 'corpMayTrashHqToEndRun'), price: state => (state.corp.hq.length > 0 ? BLOCK : 0), blocks: state => state.corp.hq.length > 0 },
   endRun: { for: ['End the run.', 'End the run', 'Gain 1 [credit]. End the run.', 'Gain 2 [credit]. End the run.', 'If this ice is a barrier, gain 1 [credit] and end the run.'], fits: f => iceWhen(f) && f.does.some(e => e.kind === 'endRun' && !e.if) && f.does.every(e => (e.kind === 'endRun' && !e.if) || e.kind === 'corpGainsCredits'), price: () => BLOCK, blocks: always },
   // Thunderbolt Armaments' granted subroutine (kept: the Runner's trash not read, tracker R-132)

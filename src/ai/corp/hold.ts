@@ -8,9 +8,9 @@ import type { HoldFacts, TollFacts } from '../cards/types';
 import type { SubFacts } from '../runs';
 import { counters } from '../../core/engine/cardEffects';
 import { pricing, withPricing } from '../pricing';
-import { memo } from '../valueModel';
+import { corpDrawRoom, memo } from '../valueModel';
 import { TurnFrom, counterCredits, hosted, nextTurn, runnerEarnings } from '../nextTurnMoney';
-import { FAIL, Traversal, chargeWork, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkWork } from '../walk/traversal';
+import { FAIL, Traversal, chargeWork, hqScan, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkDraws, type WalkWork } from '../walk/traversal';
 import { registerGathering } from '../walk/gathering';
 import { linkValue } from '../../core/scripts/effects';
 import { additionalRunCost } from '../../core/engine/actions/run';
@@ -440,6 +440,7 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     badPublicity: state.corp.badPublicity,
     threat: threatLevel(state),
     hq: state.corp.hq.length,
+    rd: corpDrawRoom(state),
     tags: state.runner.tags,
     grip: state.runner.grip.length,
     rig: start.rig.map(c => {
@@ -640,8 +641,8 @@ const corpReading: Reading<number> = {
 
 /** The walk (exported with its parts for tests/holdWalkReference.test.ts, the brute-force reference): the traversal under the Corp's reading. */
 export class Walk extends Traversal<number> {
-  constructor(board: WalkBoard, targets: SearchTarget[], memo?: Map<string, number>, retries?: boolean) {
-    super(corpReading, board, targets, memo, retries);
+  constructor(board: WalkBoard, targets: SearchTarget[], memo?: Map<string, number>, retries?: boolean, draws?: WalkDraws) {
+    super(corpReading, board, targets, memo, retries, draws);
   }
 }
 
@@ -754,32 +755,18 @@ function turnInput(state: GameState, start: WalkStart, targets: WalkTarget[], co
 }
 
 /**
- * F241: the Corp's HQ size as a walk of `targets` reads it (WalkBoard.hq, constant through the walk), so that boards
- * differing in HQ size alone ask the same question: the size, no more than the largest threshold a reader asks. The
- * walk's readers (src/ai/walk/traversal.ts `board.hq`; tests/f241HqKey.test.ts counts the sites and pins each threshold):
- *  - a rez that trashes a card from HQ to do damage (WalkIce.rezFacts.netDamage, Anemone): hq > 0. Read whether or not
- *    the question's runs rez (a reach question's never do: it shares a little less, never wrongly);
- *  - "you may trash 1 card from HQ to end the run" (corpMayTrashHqToEndRun, Boto): hq > 0;
- *  - "end the run if there are more cards in HQ than in the grip" (hqMoreThanGrip, Piranhas): hq > the grip, which the
- *    walk raises only by draws from the stack (the Corp's reading bounces no card to the grip): the grip and the stack, + 1;
- *  - a stopper's HQ cost (SearchTarget.stoppers, Anoetic Void; the Runner's gathering only): its cost;
- *  - Shred's first end (WalkBoard.firstEnd.x, a run under way only): x.
- * The subroutines read are every target ice's, its rezGains, the lenders' (`lent`: what a borrow may meet) and the
- * swap's (WalkBoard.swapFirst).
+ * F241: the Corp's HQ size as a walk of `targets` reads it, so that boards differing in HQ size alone ask the same
+ * question: the size, no more than the largest threshold a reader asks (walk/traversal.ts hqScan names the readers and
+ * the changers; tests/f241HqKey.test.ts and tests/r290CorpHqDraw.test.ts pin each), plus, where HQ can shrink before a
+ * later read (R-290: Anemone's, Boto's, a stopper's or Shred's trash), the most cards that can leave it, so that a
+ * board at or above the key reads every threshold alike on every line. Piranhas' threshold is the grip and the stack + 1
+ * (the walk raises the grip only by draws from the stack: the Corp's reading bounces no card to the grip). The runs are
+ * the Runner's clicks for the turn (`clicks`: each run takes one) and the turn-start run. A Corp draw only grows HQ, so it needs no more.
  */
-export function hqAsRead(board: WalkBoard, targets: (WalkTarget | SearchTarget)[], first: WalkState, lent: SubFacts[]): number {
-  const ice = targets.flatMap(t => t.ice);
-  const facts = [...ice.flatMap(i => (i.rezGains ? [...i.subs, i.rezGains] : i.subs)), ...lent, ...(board.swapFirst ? [board.swapFirst.sub] : [])];
-  const effects = facts.flatMap(f => f.does);
-  const reads = (kind: string) => effects.some(e => e.kind === kind || (e.kind === 'endRun' && e.if?.kind === kind));
-  const most = Math.max(
-    0,
-    ice.some(i => (i.rezFacts?.netDamage ?? 0) > 0) || reads('corpMayTrashHqToEndRun') ? 1 : 0,
-    reads('hqMoreThanGrip') ? first.grip + first.stack + 1 : 0,
-    ...targets.flatMap(t => ('stoppers' in t ? (t.stoppers ?? []).map(x => x.hq) : [])),
-    board.firstEnd?.x ?? 0,
-  );
-  return Math.min(board.hq, most);
+export function hqAsRead(board: WalkBoard, targets: (WalkTarget | SearchTarget)[], first: WalkState, lent: SubFacts[], clicks: number): number {
+  const scan = hqScan(board, targets, lent, Math.max(1, clicks + (board.turnStart ? 1 : 0)));
+  const most = Math.max(scan.fixed, scan.grip ? first.grip + first.stack + 1 : 0);
+  return Math.min(board.hq, most + (scan.useful ? scan.drops : 0));
 }
 
 /**
@@ -798,8 +785,27 @@ function turnNeed(input: TurnInput, targets: SearchTarget[], memo?: Map<string, 
 interface WalkMemos {
   one: Map<string, number>;
   turn: Map<string, number>;
+  /** R-290: the bracketing walks' (needAtMost), per draws mode and kind. */
+  bounds: Record<'none' | 'grow', { one: Map<string, number>; turn: Map<string, number> }>;
 }
-const walkMemos = (): WalkMemos => ({ one: new Map(), turn: new Map() });
+const walkMemos = (): WalkMemos => ({ one: new Map(), turn: new Map(), bounds: { none: { one: new Map(), turn: new Map() }, grow: { one: new Map(), turn: new Map() } } });
+
+/**
+ * Whether one turn's walk of `targets` needs at most `budget` (the gate's question). R-290: where the Corp's draws move
+ * HQ before a read (Traversal.drawsRead), the exact walk, in which the Runner may break a draw, can cost many times the
+ * walk without it; it is bracketed first by the walk that never grows HQ (at most the exact need) and the one that
+ * grows it with no break (at least the exact need), and asked only where the budget falls between them. The verdict is
+ * the exact walk's.
+ */
+function needAtMost(input: TurnInput, targets: SearchTarget[], budget: number, memos: WalkMemos, retries: boolean): boolean {
+  const kind = retries ? 'turn' : 'one';
+  const exact = new Walk(input.board, targets, memos[kind], retries);
+  if (exact.drawsRead) {
+    if (walkNeed(input, new Walk(input.board, targets, memos.bounds.none[kind], retries, 'none'), targets.length) > budget) return false;
+    if (walkNeed(input, new Walk(input.board, targets, memos.bounds.grow[kind], retries, 'grow'), targets.length) <= budget) return true;
+  }
+  return walkNeed(input, exact, targets.length) <= budget;
+}
 
 /**
  * The gate: whether one Runner turn gets through `targets` within `budget`. A single run per target
@@ -808,7 +814,7 @@ const walkMemos = (): WalkMemos => ({ one: new Map(), turn: new Map() });
  * is an option of the walk with its spends).
  */
 function passes(input: TurnInput, targets: SearchTarget[], budget: number, memos: WalkMemos): boolean {
-  return turnNeed(input, targets, memos.one) <= budget || turnNeed(input, targets, memos.turn, true) <= budget;
+  return needAtMost(input, targets, budget, memos, false) || needAtMost(input, targets, budget, memos, true);
 }
 
 /** turnNeed with its walk made (reachOrders shares a walk's memo with the walks that read the same). */
@@ -940,7 +946,7 @@ export function turnQuestion(state: GameState, server: string, corpCredits: numb
   const input = turnInput(state, start, [{ server, ice: base }], corpStart(state, base, corpCredits), from);
   return {
     ...input,
-    board: { ...input.board, hq: hqAsRead(input.board, [{ server, ice: base }], input.first, input.board.lenders.flatMap(l => l.facts)) },
+    board: { ...input.board, hq: hqAsRead(input.board, [{ server, ice: base }], input.first, input.board.lenders.flatMap(l => l.facts), input.maxClicks) },
     server,
     budget: runnerBudget(state, from),
     ice: base.map(searchIce),
@@ -973,7 +979,7 @@ function searchTurn(q: TurnQuestion): Omit<TurnAnswer, 'work'> {
     // `need` is the single run's; the set holds when no line over the turn gets in within the budget:
     // the gate, then the retry walk only where a single run falls short
     const need = turnNeed(q, target, memos.one);
-    if (need > q.budget && turnNeed(q, target, memos.turn, true) > q.budget) return { holds: true, set: k, need };
+    if (need > q.budget && !needAtMost(q, target, q.budget, memos, true)) return { holds: true, set: k, need };
     if (need > most) [most, mostSet] = [need, k];
   }
   return { holds: false, set: mostSet < 0 ? q.sets.findIndex(x => x.mask === 0) : mostSet, need: most === -Infinity ? 0 : most, memos };
@@ -1142,7 +1148,7 @@ function reachPickQuestion(state: GameState, servers: string[], from: TurnFrom, 
     return {
       ...input,
       first: corpRead ? input.first : { ...input.first, corp: 0 },
-      board: { ...input.board, lenders: [], hq: hqAsRead(input.board, targets, input.first, lent) },
+      board: { ...input.board, lenders: [], hq: hqAsRead(input.board, targets, input.first, lent, input.maxClicks) },
       budget: runnerBudget(state, from),
       targets: Object.fromEntries(targets.map(t => [t.server, searchTarget(t)])),
       borrows,
