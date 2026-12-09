@@ -18,3 +18,4 @@
 2026-12-09T09:26:40Z run 48252496754 step 11 (spsa) pairs 0-1280: part done, next part of step 11
 2026-12-09T10:33:28Z run 48270782506 step 11 (spsa) pairs 1280-1800: step done, next step 12 (spsa)
 2026-12-09T11:36:57Z run 48282361604 step 12 (spsa) pairs 0-1800: step done, next step 13 (spsa)
+2026-12-09T13:06:47Z run 48293184152 step 13 (spsa) pairs 0-1800: step done, next step 14 (check)
