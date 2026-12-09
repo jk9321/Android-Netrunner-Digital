@@ -1,7 +1,7 @@
 import { GameAction, GameState, activePrompt, getLegalActions, isLegalAction } from '../../core';
 import { ScoredAction } from '../agent';
 import { keepsScore, scoreNowPlan, winNowAction } from '../winNow';
-import { answerPrompt } from '../prompts';
+import { answerPrompt, archivesRuleAnswers, promptAnswers } from '../prompts';
 import { inDecision } from '../handValues';
 import { note, tally, unsunk } from '../diagnostics';
 import { HeldLine, heldLaterStep } from './lines';
@@ -98,7 +98,13 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
   // Q3. plan.scoreNow (counted scoring C1): a line that scores an agenda this turn, the same search (winNow.ts); the
   // Corp's own pick stands while it keeps the score (keepsScore), the line's action is played otherwise
   const score = ctx.counted ? scoreNowPlan(view) : null;
-  if (score && activePrompt(view)) return { action: score.first, note: true };
+  // A pick of cards inside the line keeps Jeff's Archives rule where an answer that keeps it also keeps the score
+  // (archivesRuleAnswers, keepsScore); the line's answer otherwise
+  if (score && activePrompt(view)) {
+    const kept = archivesRuleAnswers(view);
+    const first = !kept || kept.has(JSON.stringify(score.first)) ? score.first : (promptAnswers(view, 'corp').find(a => kept.has(JSON.stringify(a)) && keepsScore(view, a, score)) ?? score.first);
+    return { action: first, note: true };
+  }
   // Q0. A prompt
   if (activePrompt(view)) return { action: answerPrompt(view, 'corp'), note: false };
   const legal = getLegalActions(state, 'corp');
