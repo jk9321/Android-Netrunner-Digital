@@ -107,11 +107,14 @@ export class MisplayWatch {
   private stalls = 0;
   /** The encounter whose 'unless pays' subroutine the Runner paid: ice id and what it paid */
   private paid: { iceId: string; credits: number; had: number } | null = null;
+  /** Unforced agendas sent from HQ to Archives this Corp turn, read when the Runner's turn begins (readThrown) */
+  private thrown: { turn: number; ids: string[]; unforced: number; source: string; note: string }[] = [];
   private floating: Record<Side, Stretch | null> = { corp: null, runner: null };
 
   constructor(private fire: Fire) {}
 
   step(before: GameState, after: GameState, action?: GameAction) {
+    if (this.thrown.length && before.activePlayer === 'runner') this.readThrown(before);
     const player = action?.player;
     if (!this.corpStart && before.activePlayer === 'corp') this.startCorpTurn(before);
     if (before.activePlayer === 'corp' && after.activePlayer === 'runner') {
@@ -154,8 +157,10 @@ export class MisplayWatch {
       const agendas = gone.filter(isAgenda);
       const nonAgendas = before.corp.hq.filter(h => h.instanceId !== self && !isAgenda(h)).length;
       const forced = Math.max(0, gone.length - nonAgendas);
+      // read when the Runner's turn begins: an agenda the Corp moves out of Archives again first (Spin Doctor shuffling
+      // it back into R&D in the same window) was never exposed
       if (agendas.length > forced)
-        this.fire('Corp agenda thrown away', before.turnNumber, 'corp', `${agendas.map(title).join(', ')} to Archives by ${source}: ${gone.length} card(s) left HQ with ${nonAgendas} non-agenda(s) in it, ${forced} agenda(s) forced`, source);
+        this.thrown.push({ turn: before.turnNumber, ids: agendas.map(c => c.instanceId), unforced: agendas.length - forced, source, note: `${agendas.map(title).join(', ')} to Archives by ${source}: ${gone.length} card(s) left HQ with ${nonAgendas} non-agenda(s) in it, ${forced} agenda(s) forced` });
       if (!handSize)
         for (const c of gone) {
           const kind = typeOf(c) === 'ice' ? (icedRemote(before) ? 'ice' : 'ice, no iced remote') : isAgenda(c) ? 'agenda' : 'other';
@@ -284,7 +289,20 @@ export class MisplayWatch {
   }
 
   /** At the game's end: 'Corp decked', with the last Corp turns' R&D sizes and draws by source, and the whole game's ledger as its data. */
+  /** 'Corp agenda thrown away': the unforced agendas still in Archives as the Runner's turn begins (or the game ends). */
+  private readThrown(s: GameState) {
+    const inArchives = new Set(archived(s).map(c => c.instanceId));
+    for (const t of this.thrown) {
+      const still = t.ids.filter(id => inArchives.has(id)).length;
+      if (Math.min(t.unforced, still) === 0) continue;
+      const back = t.ids.length - still;
+      this.fire('Corp agenda thrown away', t.turn, 'corp', t.note + (back ? `; ${back} left Archives again before the Runner's turn` : ''), t.source);
+    }
+    this.thrown = [];
+  }
+
   done(end: GameState) {
+    if (this.thrown.length) this.readThrown(end);
     if (!/decked/i.test(end.winReason ?? '')) return;
     const draws = new Map<string, number>();
     for (const t of this.corpTurns) for (const [k, n] of t.draws) draws.set(k, (draws.get(k) ?? 0) + n);
