@@ -989,6 +989,14 @@ function walkPick(state: GameState, server: string, corpCredits: number, from: T
     a = solveTurn(q);
     cache?.set(key, a);
   }
+  return questionHold(q, a);
+}
+
+/** A question's whole Hold searched afresh (tests/f241HqKey.test.ts compares questions by it, `entries` read). */
+export const answerHold = (q: TurnQuestion): Hold => questionHold(q, solveTurn(q));
+
+/** The Hold of a question from its answer. */
+function questionHold(q: TurnQuestion, a: TurnAnswer): Hold {
   const { budget } = q;
   const { need } = a;
   const ids = (k: number) => q.ice.slice(0, 10).filter((_, i) => q.sets[k].mask & (1 << i)).map(c => c.id);
