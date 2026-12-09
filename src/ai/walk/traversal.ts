@@ -308,7 +308,7 @@ export interface WalkBoard {
   badPublicity: number;
   threat: number;
   hq: number;
-  /** R-290: the cards in R&D (the Corp's draws during the walk take no more: 1.7.2c). Absent: no limit. */
+  /** R-290: the cards the Corp may draw during the walk (valueModel.ts corpDrawRoom: R&D less its next turn's draw). Absent: no limit. */
   rd?: number;
   tags: number;
   grip: number;

@@ -70,6 +70,17 @@ describe('R-290: the Corp draws during a run (Piranhas, issue #96)', () => {
     expect(holdAt(made([[C.PIRANHAS, true]], { grip: 5, clicks: 1, hq: 3 })).holds).toBe(false);
   });
 
+  // The Corp still owes its turn-start draw (5.6.1e): taking R&D's last card decks it there (1.7.2c; valueModel.ts
+  // corpDrawRoom), so at R&D 1 the walk draws nothing and the Corp's own answer declines
+  it("the Corp hold: at R&D 1 the draw would deck the Corp, so Piranhas does not hold at HQ 4, grip 5, and the Corp AI declines Piranhas' draw", { timeout: T }, () => {
+    const s = made([[C.PIRANHAS, true]], { grip: 5, clicks: 1, hq: 4 });
+    s.corp.rd = s.corp.rd.slice(0, 1);
+    expect(holdAt(s).holds).toBe(false);
+    const p = replayTo(195);
+    p.corp.rd = p.corp.rd.slice(0, 1);
+    expect(createAgent('corp', 'normal').chooseAction(p)).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'no' } });
+  });
+
   it('the Corp hold: no draw from an empty R&D (1.7.2c), so Piranhas does not hold at HQ 4, grip 5', { timeout: T }, () => {
     const s = made([[C.PIRANHAS, true]], { grip: 5, clicks: 1, hq: 4 });
     s.corp.rd = [];

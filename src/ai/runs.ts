@@ -14,7 +14,7 @@ import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes }
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
-import { cardRate, clickRate, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
+import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
 import { actingSide } from './synergy';
 import { CARDS, breachAccessOf, stolenPointsOf } from './cards';
@@ -192,12 +192,12 @@ const INSTALLS = new Set(['you may install 1 card from hq or archives', 'you may
 const DRAWS = new Set(['draw 1 card', 'you may draw 1 card', 'you may add 1 card from archives to hq']);
 /**
  * HQ and the grip as `facts` resolves on `host` (endRunIfHqBigger's row): its subroutines before it all fire, so the Corp's
- * draws (no more than R&D holds) add to HQ and their net damage takes from the grip (6.9.3c, 9.8.2: in order).
+ * draws (no more than it may draw before its next turn's draw, corpDrawRoom) add to HQ and their net damage takes from the grip (6.9.3c, 9.8.2: in order).
  */
 function hqAndGripAt(state: GameState, facts: SubFacts, host?: CardInstance): { hq: number; grip: number } {
   let hq = state.corp.hq.length;
   let grip = state.runner.grip.length;
-  let rd = state.corp.rd.length;
+  let rd = corpDrawRoom(state);
   for (const sub of host ? iceSubroutines(state, host) : []) {
     const f = subroutineFacts(sub.label);
     if (f === facts || f.does.some(e => e.kind === 'endRun' && e.if?.kind === 'hqMoreThanGrip')) break;

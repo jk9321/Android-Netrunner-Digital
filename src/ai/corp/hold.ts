@@ -8,7 +8,7 @@ import type { HoldFacts, TollFacts } from '../cards/types';
 import type { SubFacts } from '../runs';
 import { counters } from '../../core/engine/cardEffects';
 import { pricing, withPricing } from '../pricing';
-import { memo } from '../valueModel';
+import { corpDrawRoom, memo } from '../valueModel';
 import { TurnFrom, counterCredits, hosted, nextTurn, runnerEarnings } from '../nextTurnMoney';
 import { FAIL, Traversal, chargeWork, hqScan, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkDraws, type WalkWork } from '../walk/traversal';
 import { registerGathering } from '../walk/gathering';
@@ -440,7 +440,7 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     badPublicity: state.corp.badPublicity,
     threat: threatLevel(state),
     hq: state.corp.hq.length,
-    rd: state.corp.rd.length,
+    rd: corpDrawRoom(state),
     tags: state.runner.tags,
     grip: state.runner.grip.length,
     rig: start.rig.map(c => {
