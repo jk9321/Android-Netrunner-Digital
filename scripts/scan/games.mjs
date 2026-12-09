@@ -33,7 +33,8 @@ export function readGames({ learn = [], deals = [], ref = 'origin/ai-batch-resul
       for (const pair of file.pairs) {
         for (const arm of ['plus', 'minus']) {
           const a = pair[arm];
-          if (!a) continue;
+          // a step file in flight lists every pair; the ones its parts haven't played yet hold result null
+          if (!a || (a.result === null && !a.end && !a.capped && !a.crashed)) continue;
           const end = a.end;
           const signals = [];
           // 'cap' is the in-process time cap (stepfile.ts ArmResult.end), the same game as `capped`
