@@ -655,7 +655,7 @@ describe('Wired TableHooks animations', () => {
     }
   });
 
-  it('15. Effect click losses, hand damage, core damage, tags, and bad publicity trigger unified hit-shake while standard click spends stay quiet', () => {
+  it('15. Effect click losses, hand damage, and core damage trigger unified hit-shake while standard click spends stay quiet', () => {
     vi.useFakeTimers();
     vi.stubGlobal('window', {
       matchMedia: () => ({ matches: false }),

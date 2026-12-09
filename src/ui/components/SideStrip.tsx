@@ -295,7 +295,7 @@ export function SideStrip({
             <div
               className={`relative ${pillBase} ${
                 corp.badPublicity > 0 ? 'bg-amber-950/80 border-amber-700 text-amber-300' : style.idle
-              } ${badPubPulse > 0 && !reduced ? 'fx-badpub-ring fx-hit-shake' : ''}`}
+              } ${badPubPulse > 0 && !reduced ? 'fx-badpub-ring' : ''}`}
               data-testid="corp-bad-publicity"
             >
               <BadPublicityIcon className="w-[18px] h-[18px] text-amber-400 shrink-0" />
@@ -359,7 +359,7 @@ export function SideStrip({
             <div
               className={`relative ${pillBase} ${
                 runner.tags > 0 ? 'bg-red-950 border-red-700 text-red-300' : 'bg-slate-900 border-slate-800 text-slate-400'
-              } ${tagFx && !reduced && tagFx.kind === 'lock' ? 'fx-hit-shake' : ''}`}
+              }`}
               data-testid="runner-tags"
             >
               {tagFx && !reduced && tagFx.kind === 'lock' && (
