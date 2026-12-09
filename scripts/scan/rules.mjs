@@ -20,6 +20,9 @@ export const READING = {
 export const KNOWN = [
   { kind: 'Corp decked', id: 'F236/F237' },
   { kind: 'Corp trashed own card from HQ', detail: 'ice', id: 'F229' },
+  // sabotagePick took agendas from HQ ahead of non-agendas; fixed on beta bd982178 (Corp coordinator 2026-12-09): games
+  // played before it still show this, later ones should not
+  { kind: 'Corp agenda thrown away', detail: 'Esâ Afontov', id: 'sabotagePick fix bd982178' },
   { kind: 'tag kept', detail: 'Trickster Taka', id: 'R-285' },
   { kind: 'tag churn', detail: 'Trickster Taka', id: 'R-285' },
 ];
