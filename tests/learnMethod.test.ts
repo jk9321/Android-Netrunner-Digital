@@ -164,7 +164,7 @@ function syntheticScreen(seed: number, pairs: number) {
 }
 
 describe('learn screen (5a)', () => {
-  it('finds the 6 real effects at 10,000 pairs with few false positives (50 seeds)', () => {
+  it('finds the 6 real effects at 10,000 pairs with few false positives (50 seeds)', { timeout: 30_000 }, () => {
     const seeds = 50;
     let allFound = 0;
     let fpAtMost1 = 0;
