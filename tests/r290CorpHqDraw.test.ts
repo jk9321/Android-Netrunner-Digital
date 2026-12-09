@@ -54,7 +54,8 @@ describe('R-290: the Corp draws during a run (Piranhas, issue #96)', () => {
 
   it("#96 T12: the Corp AI answers Piranhas' draw with the draw (what the hold's reading assumes)", { timeout: T }, () => {
     const s = replayTo(195);
-    expect(s.pendingPrompts[0]?.source?.cardCode).toBe(C.PIRANHAS);
+    const p = s.pendingPrompts[0];
+    expect(p && 'source' in p ? p.source?.cardCode : undefined).toBe(C.PIRANHAS);
     const a = createAgent('corp', 'normal').chooseAction(s);
     expect(a).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'yes' } });
   });
