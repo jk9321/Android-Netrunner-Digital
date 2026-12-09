@@ -11,7 +11,7 @@
  * Runner's turn; 6.5.8a-c a bypass aborts the Encounter Ice Phase, most at the encounter's beginning; 6.8.5 and 6.9.6d
  * run durations end with the run; 6.9.3a-c the encounter begins, its paid ability window, its subroutines resolve.
  */
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { GameState, activePrompt, createCardInstance, executeAction, getLegalActions } from '../src/core';
 import { RunQuestion, runStands, serverHold } from '../src/ai/corp/hold';
 import { rezMoney } from '../src/ai/corp/rezMoney';
@@ -21,6 +21,10 @@ import { inDecision } from '../src/ai/handValues';
 import { oracleGetsIn } from '../scripts/stage-d/hold-oracle';
 import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import '../src/ai'; // the keep port (corpPorts.keep) is filled by corpAI: the tag clock's trash cost reads it (F110 part C)
+import { installCorpFloorCheck } from './helpers/corpFloor';
+
+// F241: every Corp walk value on this file's boards is checked against the Corp reading's floor (tests/helpers/corpFloor.ts)
+beforeAll(() => installCorpFloorCheck());
 
 const C = {
   PALISADE: '30072', MALANDRAGEM: '34081', FLYSWATTER: '35079', PHYSARUM: '34082', PHAROS: '30063', CLEAVER: '30006',

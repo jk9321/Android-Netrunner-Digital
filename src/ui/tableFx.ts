@@ -358,6 +358,8 @@ const DEREZ_FX_MS = 420;
 const REVEAL_FX_MS = 1480;
 const CARD_MOVE_MS = 560;
 const COUNTER_DELTA_MS = 780;
+const CHARGE_FX_MS = 780;
+const CHARGE_LAND_DELAY_MS = 320;
 const HOST_TETHER_MS = 820;
 const SUB_DELTA_MS = 760;
 const MU_PULSE_MS = 560;
@@ -2029,6 +2031,7 @@ const derezzedCards = fxKeyed<string, number>();
 const cardReveals = fxList<RevealFxEvent>(3);
 const cardMoves = fxList<CardMoveEvent>(6);
 const counterDeltas = fxKeyed<string, readonly CounterDeltaEvent[]>();
+const cardCharges = fxKeyed<string, number>();
 const hostTethers = fxList<HostTetherEvent>(4);
 const subroutineDeltas = fxKeyed<string, SubroutineDeltaEvent>();
 const muPulse = fxSlot(0);
@@ -2297,15 +2300,30 @@ export function emitTableFx(
   }
 
   if (fx.hooks.counters.length > 0) {
-    const byCard = new Map<string, CounterDeltaEvent[]>();
+    const immediateByCard = new Map<string, CounterDeltaEvent[]>();
+    const chargedPowerByCard = new Map<string, CounterDeltaEvent[]>();
     for (const c of fx.hooks.counters) {
       if (fx.virusPurged && c.counter === 'virus' && c.delta < 0) continue;
-      const list = byCard.get(c.cardId) ?? [];
-      list.push({ id: nextId++, ...c });
-      byCard.set(c.cardId, list);
+      const item: CounterDeltaEvent = { id: nextId++, ...c };
+      if (c.counter === 'power' && c.delta > 0) {
+        cardCharges.show(c.cardId, nextId++, CHARGE_FX_MS);
+        const list = chargedPowerByCard.get(c.cardId) ?? [];
+        list.push(item);
+        chargedPowerByCard.set(c.cardId, list);
+      } else {
+        const list = immediateByCard.get(c.cardId) ?? [];
+        list.push(item);
+        immediateByCard.set(c.cardId, list);
+      }
     }
-    for (const [cardId, items] of byCard) {
+    for (const [cardId, items] of immediateByCard) {
       counterDeltas.show(cardId, items, COUNTER_DELTA_MS);
+    }
+    for (const [cardId, items] of chargedPowerByCard) {
+      const fireDelta = () => counterDeltas.show(cardId, items, COUNTER_DELTA_MS);
+      cancelLater(`charge-delta:${cardId}`);
+      if (canAnimate) later(`charge-delta:${cardId}`, CHARGE_LAND_DELAY_MS, fireDelta);
+      else fireDelta();
     }
   }
 
@@ -2407,6 +2425,7 @@ export function clearTableFx(): void {
     cardReveals,
     cardMoves,
     counterDeltas,
+    cardCharges,
     hostTethers,
     subroutineDeltas,
     muPulse,
@@ -2457,6 +2476,7 @@ export const useCardDerezzed = (cardId: string | null): number => useFxKey(derez
 export const useCardReveals = (): readonly RevealFxEvent[] => useFx(cardReveals);
 export const useCardMoves = (): readonly CardMoveEvent[] => useFx(cardMoves);
 export const useCounterDeltas = (cardId: string | null): readonly CounterDeltaEvent[] | null => useFxKey(counterDeltas, cardId) ?? null;
+export const useCardCharged = (cardId: string | null): number => useFxKey(cardCharges, cardId) ?? 0;
 export const useHostTethers = (): readonly HostTetherEvent[] => useFx(hostTethers);
 export const useSubroutineDelta = (iceId: string | null): SubroutineDeltaEvent | null => useFxKey(subroutineDeltas, iceId) ?? null;
 export const useMuPulse = (): number => useFx(muPulse);

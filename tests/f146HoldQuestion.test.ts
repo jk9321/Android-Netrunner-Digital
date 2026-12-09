@@ -13,7 +13,7 @@
  * where the fits differ from set to set, so the "has modes" branch is read too.
  */
 import { readFileSync, readdirSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { GameAction, GameState, createCardInstance, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { TurnQuestion, nextTurnBoard, questionKey, runTarget, turnEndDerezPicks, turnQuestion, walkIce, walkStart } from '../src/ai/corp/hold';
@@ -22,6 +22,10 @@ import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { installIceForTest, newGame } from './helpers';
 import '../src/ai';
+import { installCorpFloorCheck } from './helpers/corpFloor';
+
+// F241: every Corp walk value on this file's boards is checked against the Corp reading's floor (tests/helpers/corpFloor.ts)
+beforeAll(() => installCorpFloorCheck());
 
 const inCorp = <X>(s: GameState, f: () => X): X => asSide('corp', () => inDecision(s, 'corp', () => f()));
 

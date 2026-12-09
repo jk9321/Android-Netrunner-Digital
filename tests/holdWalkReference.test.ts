@@ -12,7 +12,7 @@
  * oracle tests those (tests/holdWalk.test.ts); this tests the search and its arithmetic.
  */
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, executeAction, getLegalActions } from '../src/core';
 import { getCardDefinition } from '../src/core/cards';
 import { turnKey } from '../src/core/engine/helpers';
@@ -26,6 +26,10 @@ import { inDecision } from '../src/ai/handValues';
 import { breakerCodes, iceCodes } from '../scripts/stage-d/golden-prices';
 import { oracleGetsIn } from '../scripts/stage-d/hold-oracle';
 import { bruteWith, type WalkFacts } from './helpers/bruteWalk';
+import { installCorpFloorCheck } from './helpers/corpFloor';
+
+// F241: every Corp walk value on this file's boards is checked against the Corp reading's floor (tests/helpers/corpFloor.ts)
+beforeAll(() => installCorpFloorCheck());
 
 const Brute = bruteWith((s, start, targets) => new Walk(walkBoard(s, start, targets), targets.map(searchTarget)) as unknown as WalkFacts);
 
