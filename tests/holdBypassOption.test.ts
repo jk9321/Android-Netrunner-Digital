@@ -19,7 +19,7 @@
  * may spend [click] to bypass it."; Alarm Clock 34078 "When your turn begins, you may run HQ. The first time you encounter
  * a piece of ice during that run, you may spend [click][click] to bypass it."
  */
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { GameState, activePrompt, createCardInstance, executeAction, getLegalActions } from '../src/core';
 import { BypassCard, SearchIce, Walk, WalkBoard, WalkState, runStands, serverHold } from '../src/ai/corp/hold';
 import { subroutineFacts } from '../src/ai/runs';
@@ -29,6 +29,10 @@ import { inDecision } from '../src/ai/handValues';
 import { oracleGetsIn } from '../scripts/stage-d/hold-oracle';
 import { giveCard, installIceForTest, installProgramForTest, newGame, passTurn, startRunnerTurn } from './helpers';
 import '../src/ai';
+import { installCorpFloorCheck } from './helpers/corpFloor';
+
+// F241: every Corp walk value on this file's boards is checked against the Corp reading's floor (tests/helpers/corpFloor.ts)
+beforeAll(() => installCorpFloorCheck());
 
 const C = { PALISADE: '30072', PHAROS: '30063', LAMP: '35080', FRANSOFIA: '35021', LASER: '34016', CURUPIRA: '34015', MALANDRAGEM: '34081', SDOBRADO: '34012', ALARM: '34078' };
 const T = 120_000;

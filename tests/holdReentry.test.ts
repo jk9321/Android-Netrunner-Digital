@@ -13,9 +13,13 @@
  * (rezMoney, candidates, placement, lines) and every runBypasses call made while one is open.
  */
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { GameState } from '../src/core';
 import type { HoldOptions } from '../src/ai/corp/hold';
+import { installCorpFloorCheck } from './helpers/corpFloor';
+
+// F241: every Corp walk value on this file's boards is checked against the Corp reading's floor (tests/helpers/corpFloor.ts)
+beforeAll(() => installCorpFloorCheck());
 
 const probe = { depth: 0, maxDepth: 0, counts: 0, sets: 0 };
 vi.mock('../src/ai/corp/hold', async importOriginal => {
