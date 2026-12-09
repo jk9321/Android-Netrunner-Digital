@@ -310,7 +310,7 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
     const rest = c.unbreakable ? installed.filter(x => x.instanceId !== w.id).map(loss) : [];
     return { ...(c.resolve && self ? { trashLoss: loss(self) } : {}), ...(rest.length ? { anvilLoss: Math.min(...rest) } : {}) };
   };
-  const asMet = (w: WalkIce, i: number): SearchIce => searchIce({ ...w, ...choiceLoss(w), ...(fits ? { fits: fits[i] } : {}), ...(w.rezzed ? {} : { corpMay: true, rezCost: w.rezCost + tax }) });
+  const asMet = (w: WalkIce, i: number): SearchIce => searchIce({ ...w, ...choiceLoss(w), ...(fits ? { fits: fits[i] } : {}), ...(w.rezzed || w.unrezzable ? {} : { corpMay: true, rezCost: w.rezCost + tax }) });
   const redirect = redirectOf(state, server, options, entry);
   // The run's rez tax (Tread Lightly), in each known ice's rezCost (added above, or the engine's in a run under
   // way), which the rerun after a stopper's end, a new run (5.2.7f), does not pay
