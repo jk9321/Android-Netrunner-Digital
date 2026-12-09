@@ -95,10 +95,28 @@ describe('Corp draw and HQ alarms', () => {
       n.pendingPrompts = [];
     });
     w.step(s, after, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: s.pendingPrompts[0].id, choice: { kind: 'effect_cards', cardInstanceIds: [agenda.instanceId] } });
-    expect(fired.map(a => [a.kind, a.detail])).toEqual([
-      ['Corp agenda thrown away', 'Hansei Review (answer)'],
-      ['Corp trashed own card from HQ', 'agenda'],
+    // thrown away is read as the Runner's turn begins, the agenda still in Archives
+    roundTrip(w, after);
+    expect(fired.map(a => [a.kind, a.turn, a.detail])).toEqual([
+      ['Corp trashed own card from HQ', 5, 'agenda'],
+      ['Corp agenda thrown away', 5, 'Hansei Review (answer)'],
     ]);
+  });
+
+  it('an agenda that leaves Archives again before the Runner\'s turn (shuffled into R&D) is not thrown away', () => {
+    const { w, of } = watch();
+    const s = corpBoard(5, [LUMINAL, HEDGE]);
+    s.pendingPrompts = [effectPrompt(s, 'corp', HANSEI)];
+    const agenda = s.corp.hq[0];
+    const after = next(s, n => {
+      n.corp.archives.faceUp.push(n.corp.hq.shift()!);
+      n.pendingPrompts = [];
+    });
+    w.step(s, after, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: s.pendingPrompts[0].id, choice: { kind: 'effect_cards', cardInstanceIds: [agenda.instanceId] } });
+    const shuffled = next(after, n => n.corp.rd.push(n.corp.archives.faceUp.pop()!));
+    w.step(after, shuffled, { type: 'USE_ABILITY', player: 'corp', cardInstanceId: 'none', abilityIndex: 0 });
+    roundTrip(w, shuffled);
+    expect(of('Corp agenda thrown away')).toEqual([]);
   });
 
   it("ice trashed from HQ with no iced remote is 'ice, no iced remote'; with one it is 'ice'", () => {
@@ -140,7 +158,9 @@ describe('Corp draw and HQ alarms', () => {
     const { w, of } = watch();
     const s = corpBoard(7, [LUMINAL, HEDGE]);
     s.pendingPrompts = [{ id: 'd1', side: 'corp', message: '', kind: 'discard', count: 1 } as Prompt];
-    w.step(s, next(s, n => n.corp.archives.faceDown.push(n.corp.hq.shift()!)), { type: 'RESOLVE_PROMPT', player: 'corp', promptId: 'd1', choice: { kind: 'discard', cardInstanceIds: [] } });
+    const after = next(s, n => n.corp.archives.faceDown.push(n.corp.hq.shift()!));
+    w.step(s, after, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: 'd1', choice: { kind: 'discard', cardInstanceIds: [] } });
+    w.done(after);
     expect(of('Corp agenda thrown away').map(a => a.detail)).toEqual(['hand-size discard']);
     expect(of('Corp trashed own card from HQ')).toEqual([]);
   });
@@ -157,6 +177,7 @@ describe('Corp draw and HQ alarms', () => {
         n.pendingPrompts = [];
       });
       w.step(s, after, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: 'd1', choice: { kind: 'discard', cardInstanceIds: ids } });
+      w.done(after);
       return of('Corp agenda thrown away');
     };
     // 3 agendas, 1 Hedge Fund, discard 2: Hedge Fund and one agenda is the best; 1 agenda forced
