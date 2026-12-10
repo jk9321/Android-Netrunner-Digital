@@ -63,6 +63,8 @@ function botulusSubroutines(state: GameState, host: CardInstance): number[] {
 function botulusCounters(state: GameState, card: CardInstance, n: number, fresh = 0): number {
   const at = card.hostedOnId ? findInstalledCorpCard(state, card.hostedOnId)?.server : undefined;
   const target = !at || runTargetNow(at);
+  // Off a run target only the first counter counts, and the fresh one is it: the rest break nothing
+  if (!target && fresh > 0) return 0;
   return trojanHostWorth(state, card, host => {
     const subs = botulusSubroutines(state, host);
     let sum = 0;
