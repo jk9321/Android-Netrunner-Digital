@@ -7,6 +7,7 @@
  *
  *   SHARD=k/n OUT_DIR=<dir> npx vite-node scripts/scan/replay.ts -- --learn <block dir> [--learn ...] [--kinds decked,fast]
  *     [--per-kind 150] [--ref origin/ai-batch-results] [--no-dump] [--done <earlier run id> ...]
+ *     or [--sample <pairs> [--step <k>]]: both arms of that many pairs spread over the step (rates per arm)
  *   then: node scripts/scan/replay-sum.mjs <dir with the pieces' files> <out dir>
  *
  * How a game at an older SHA is played: a git worktree of that SHA (node_modules linked when its package-lock.json is
@@ -161,7 +162,21 @@ function play(g: Game, dumpAt?: { turn: number; side: string; file: string }): {
       });
     });
   const games = markBothArms(readGames({ learn: opt('learn'), ref })) as Game[];
-  const suspects = pickSuspects(games, kinds, perKind) as (Game & { why: string })[];
+  // --sample N [--step k]: both arms of N pairs spread evenly over the step's pairs (a rate per arm, e.g. a keep test's
+  // candidate against its base on the same deals), in place of the suspect pick
+  const sample = Number(opt('sample')[0] ?? 0);
+  const onlyStep = opt('step')[0];
+  const suspects = (
+    sample
+      ? (() => {
+          const pool = games.filter(g => (onlyStep ? g.step === Number(onlyStep) : true));
+          const pairs = [...new Set(pool.map(g => `${g.file}#${g.pair}`))];
+          const stride = Math.max(1, pairs.length / sample);
+          const picked = new Set(Array.from({ length: Math.min(sample, pairs.length) }, (_, i) => pairs[Math.floor(i * stride)]));
+          return pool.filter(g => picked.has(`${g.file}#${g.pair}`)).map(g => ({ ...g, why: `sample ${g.arm}` }));
+        })()
+      : pickSuspects(games, kinds, perKind)
+  ) as (Game & { why: string })[];
   // --done <run id> ...: skip the suspects an earlier ai-script run of the same picks already replayed (its
   // scripts/<run>.tar.gz on the results branch), so a run that lost pieces is finished without replaying the rest
   const done = new Set<number>();
