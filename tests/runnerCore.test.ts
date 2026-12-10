@@ -525,7 +525,8 @@ const RECORDED: Record<string, unknown> = {
   // Under the shipped Corp table the deciding Corp's answer moves (a new remote for inst-27 to inst-13 on R&D): frozen
   // 217 to 234, remember 123 to 136, rank, start and played 49 to 50
   // F229: the same answer; the reply Runners remember fewer boards (136 -> 103, frozen 234 -> 193)
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":215,"byRole":{"reply.plannerOff":{"instances":10,"remember":122,"rank":49,"start":49,"played":49}}},
+  // Slow boards part 3 (the Runner's stack priced at the Corp decision's root): the same answer; frozen 215 -> 213, remember 122 -> 120
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":213,"byRole":{"reply.plannerOff":{"instances":10,"remember":120,"rank":49,"start":49,"played":49}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too

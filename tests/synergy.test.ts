@@ -299,7 +299,7 @@ describe('identity plans', () => {
     expect(untaianPick(s, [agenda.instanceId])).toEqual([]);
   });
 
-  it.fails('BANGUN installs an agenda faceup with tag punishers in hand (the order: the facedown install first)', () => {
+  it('BANGUN installs an agenda faceup with tag punishers in hand (the order: the facedown install first)', () => {
     const s = structuredClone(newGame());
     s.corp.identity = createCardInstance(s, '35068'); // BANGUN
     const agenda = createCardInstance(s, '30067');
@@ -318,8 +318,7 @@ describe('identity plans', () => {
     remote(s, 'remote-8', [], [createCardInstance(s, '30072')]);
     s.corp.clicks = 1;
     s.corp.credits = 6;
-    // The Corp half read the ranking's install scores (BANGUN's bait); under the order the facedown install comes first, so
-    // that half is pinned known-failing above (Step 4 Stage C7)
+    // The Corp half is the test above
     // The Runner: a faceup agenda is a sure steal, but not with a hand that 2 meat damage would empty
     let t = structuredClone(s);
     agenda.faceUp = true;
