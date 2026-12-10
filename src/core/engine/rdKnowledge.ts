@@ -28,9 +28,23 @@ const notes = (state: GameState): RdNotes => (state.corp.rdNotes ??= {});
  * the Corp has looked at since the last shuffle. Read by nothing in the game. Only real actions count: a trial run
  * on a copy (isLegalAction, also reached from the engine's own auto-pass probe, and the check of a declared action
  * that waits for the opponent's priority) raises `trial` and is not recorded, or a shuffle the game never made
- * would make the check flag a memory the Corp rightly kept.
+ * would make the check flag a memory the Corp rightly kept. A legality check's board that executeAction takes as the real
+ * move counts when taken (`held`, holdProbeWrite).
  */
-export const rdShuffleProbe = { shuffles: 0, corpSeenSince: new Set<string>(), trial: 0 };
+export const rdShuffleProbe = { shuffles: 0, corpSeenSince: new Set<string>(), trial: 0, held: null as (() => void)[] | null };
+
+/**
+ * A fuzzer probe write a real move makes, inside the legality check whose board is kept (gameEngine.ts keep, the trial
+ * run at depth 1, `held` set): held, and done when that board is taken as the real move. Elsewhere nothing.
+ */
+export function holdProbeWrite(write: () => void): void {
+  if (rdShuffleProbe.trial === 1 && rdShuffleProbe.held) rdShuffleProbe.held.push(write);
+}
+
+function countShuffle(): void {
+  rdShuffleProbe.shuffles++;
+  rdShuffleProbe.corpSeenSince.clear();
+}
 
 /**
  * Shuffles R&D. Neither player knows where any card in it is any more (rules 4.2.2, 8.7.3), but the Runner still knows
@@ -55,10 +69,8 @@ export function shuffleRD(state: GameState): void {
   }
   state.corp.rdKnownToRunner = marks;
   state.corp.rdKnownToCorp = [];
-  if (rdShuffleProbe.trial === 0) {
-    rdShuffleProbe.shuffles++;
-    rdShuffleProbe.corpSeenSince.clear();
-  }
+  if (rdShuffleProbe.trial === 0) countShuffle();
+  else holdProbeWrite(countShuffle);
 }
 
 /**
@@ -69,8 +81,10 @@ export function shuffleRD(state: GameState): void {
 export function corpSeesRd(state: GameState, cards: CardInstance[]): void {
   const seen = (notes(state).corpSeen ??= []);
   for (const card of cards) {
-    seen.push(card.instanceId);
-    if (rdShuffleProbe.trial === 0) rdShuffleProbe.corpSeenSince.add(card.instanceId);
+    const id = card.instanceId;
+    seen.push(id);
+    if (rdShuffleProbe.trial === 0) rdShuffleProbe.corpSeenSince.add(id);
+    else holdProbeWrite(() => rdShuffleProbe.corpSeenSince.add(id));
   }
   // Also written at once: a look made while the action settles (a trigger after the action, Nuvem SA) comes after
   // updateRdKnowledge, and the decision that follows must already know it. The next update follows it from here.

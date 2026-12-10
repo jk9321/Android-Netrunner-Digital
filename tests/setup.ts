@@ -3,6 +3,7 @@ import { askedFreeze } from '../src/ai/valueModel';
 import { frameChecks } from '../src/ai/pricing';
 import { chainStats, runTermStats, swallowed } from '../src/ai/stepCounts';
 import { dealTripwire, handUpkeepCheck } from '../src/core/engine/helpers';
+import { keptCounts } from '../src/core/engine/gameEngine';
 import { appendFileSync } from 'node:fs';
 
 /**
@@ -51,3 +52,6 @@ afterEach(() => {
   expect(failures).toEqual([]);
   expect(swallowed.failures.splice(0), 'a throw an AI catch swallowed (src/ai/stepCounts.ts swallowed)').toEqual([]);
 });
+
+/** L-37: a legality check's board handed to the move is checked against a fresh build (gameEngine.ts keptCounts). */
+keptCounts.audit = process.env.KEPT_AUDIT !== '0';

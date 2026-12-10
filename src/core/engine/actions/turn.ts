@@ -10,6 +10,7 @@ import { getCardScript } from '../../scripts';
 import { maxHandSize, refillRecurringCredits, turnFlag, TurnFlag } from '../cardEffects';
 import { flatline } from '../damage';
 import { onWindowClose, openWindow, passPriority } from '../priority';
+import { holdProbeWrite } from '../rdKnowledge';
 
 export function handSize(state: GameState, side: SideCode): number {
   return side === 'corp' ? state.corp.hq.length : state.runner.grip.length;
@@ -41,7 +42,8 @@ export function endTurn(state: GameState, action: EndTurnAction): void {
 /**
  * The engine fuzzer's record of the last discard step as it finished (rules 5.5.4): the hand and the limit then, before
  * the paid ability window and the turn's formal end (5.6.3b-d, 5.7.2b-d), where abilities may still draw ("When a
- * discard phase ends": The Class Act). Off in play; play never reads it.
+ * discard phase ends": The Class Act). Off in play; play never reads it. Trial runs write it too; a legality check's
+ * board taken as the real move writes it again when taken (holdProbeWrite).
  */
 export const discardStepCheck: { on: boolean; last: { side: SideCode; hand: number; limit: number; skipped: boolean } | null } = { on: false, last: null };
 
@@ -83,7 +85,11 @@ export function resumeTurn(state: GameState): void {
       case 'discarding':
         return; // waiting on the discard prompt
       case 'discarded':
-        if (discardStepCheck.on) discardStepCheck.last = { side, hand: handSize(state, side), limit: maxHandSize(state, side), skipped: turnFlag(state, TurnFlag.skipDiscard) > 0 };
+        if (discardStepCheck.on) {
+          const last = { side, hand: handSize(state, side), limit: maxHandSize(state, side), skipped: turnFlag(state, TurnFlag.skipDiscard) > 0 };
+          discardStepCheck.last = last;
+          holdProbeWrite(() => (discardStepCheck.last = last));
+        }
         // The paid ability window after discarding (rules 5.6.3b, 5.7.2b); the turn ends when it closes
         step.stage = 'discard_window';
         openWindow(state, side === 'corp' ? 'corp_discard' : 'runner_discard');

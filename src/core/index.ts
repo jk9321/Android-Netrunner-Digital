@@ -9,6 +9,7 @@ export * from './engine/errors';
 export { createInitialGameState, createCardInstance } from './engine/gameState';
 export type { GameSetup } from './engine/gameState';
 export { executeAction, isLegalAction, paymentQuote, addLog } from './engine/gameEngine';
+export { copyBoard } from './engine/boardCopy';
 export type { PaymentQuote, PaymentSource } from './engine/cardEffects';
 export { getLegalActions } from './engine/legalActions';
 export { newSignals } from './engine/signals';
