@@ -50,7 +50,7 @@ describe('F117: the prompt face rule, one copy', () => {
     let shown = 0;
     for (let k = 0; k < 3; k++) {
       const g = new GameRunner(deal(3001 + k, corps[(5 * k) % corps.length].name, runners[(7 * k + 3) % runners.length].name), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
-      for (let i = 0; i < 60 && g.step(); i++) {
+      for (let i = 0; i < 80 && g.step(); i++) {
         const s = g.state;
         if (!s.pendingPrompts.length) continue;
         for (const side of ['corp', 'runner'] as const) {
