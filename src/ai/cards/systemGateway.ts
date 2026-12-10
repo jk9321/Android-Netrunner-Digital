@@ -5,7 +5,7 @@ import { boostCostOf, breakerScript, isIcebreaker } from '../../core/engine/ice'
 import { assetRisk, inIcedServer, turnsLeft } from '../cardProfiles';
 
 import { counterWorth, paidOutRate, paidOneATurn, paidOut, trojanHostWorth } from '../counterValues';
-import { cardRate, payoutClick, payoutSlide } from '../valueModel';
+import { cardRate, memo, payoutClick, payoutSlide } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
 import { bestBreakPlan, planCost, RunnerMemory, runFire, runnerTurnToBegin, runTargetNow, subroutinesDearestFirst } from '../runs';
 import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
@@ -51,13 +51,20 @@ const BOTULUS_TURN_START = 1;
  * So on Sleipnir the first counter is its end-the-run, the next two its optional draw and shuffle. A standing price, so the
  * subroutines are priced on the Runner's next turn (iceValues.ts laterTurns): the same at every click count.
  */
+/** One Botulus counter's worth on each of `host`'s subroutines, dearest first: once per board and host, for every count. */
+function botulusSubroutines(state: GameState, host: CardInstance): number[] {
+  return memo(state, `botulusSubroutines:${host.instanceId}:${host.cardCode}`, () => {
+    const plan = bestBreakPlan(state, host, 1);
+    const broken = Math.min(3, plan ? planCost(plan) : 3);
+    return subroutinesDearestFirst(laterTurns(state), host).map(s => Math.max(0, Math.min(broken, s.cost)));
+  });
+}
+
 function botulusCounters(state: GameState, card: CardInstance, n: number, fresh = 0): number {
   const at = card.hostedOnId ? findInstalledCorpCard(state, card.hostedOnId)?.server : undefined;
   const target = !at || runTargetNow(at);
   return trojanHostWorth(state, card, host => {
-    const plan = bestBreakPlan(state, host, 1);
-    const broken = Math.min(3, plan ? planCost(plan) : 3);
-    const subs = subroutinesDearestFirst(laterTurns(state), host).map(s => Math.max(0, Math.min(broken, s.cost)));
+    const subs = botulusSubroutines(state, host);
     let sum = 0;
     for (let k = fresh; k < fresh + n && subs.length; k++) if (target || k === 0) sum += subs[k % subs.length];
     return sum / n;
