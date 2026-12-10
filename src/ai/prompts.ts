@@ -742,15 +742,16 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
 
 /**
  * Jeff's Archives rule ("never discard an agenda while a non-agenda is available", rez rules memo): the Corp's answers to
- * a pick of cards that lists an agenda in HQ (Hansei Review's, Plutus's) that send no more agendas to Archives than the
+ * a pick of cards that lists an agenda in HQ (Hansei Review's, Plutus's, the discard to hand size, 5.6.3a) that send no more agendas to Archives than the
  * fewest any answer sends, as answer keys (JSON); undefined for any other prompt. A stopgap until the board value prices
  * an archived agenda as the Runner reads it (archivedAgendasValue); read by the generic answer and by the score-now pick
  * (corp/core.ts). Cohort Guidance's and the sabotage picks keep their own filters.
  */
 export function archivesRuleAnswers(state: GameState): Set<string> | undefined {
   const prompt = activePrompt(state);
-  if (prompt?.side !== 'corp' || prompt.kind !== 'effect_cards') return undefined;
-  if (!prompt.candidateIds.some(id => state.corp.hq.some(c => c.instanceId === id && cardDef(c).type_code === 'agenda'))) return undefined;
+  if (prompt?.side !== 'corp' || (prompt.kind !== 'effect_cards' && prompt.kind !== 'discard')) return undefined;
+  const listed = prompt.kind === 'discard' ? state.corp.hq.map(c => c.instanceId) : prompt.candidateIds;
+  if (!listed.some(id => state.corp.hq.some(c => c.instanceId === id && cardDef(c).type_code === 'agenda'))) return undefined;
   const archived = promptAnswers(state, 'corp').map(a => {
     const after = simulate(state, a);
     return { key: JSON.stringify(a), n: after ? [...after.corp.archives.faceUp, ...after.corp.archives.faceDown].filter(c => cardDef(c).type_code === 'agenda').length : Infinity };
@@ -1308,10 +1309,13 @@ function greedyDiscard(
     const board = structuredClone(state);
     const step = board.pendingPrompts.find(p => p.id === prompt.id) as Extract<Prompt, { kind: 'discard' }>;
     step.count = chosen.length + 1;
-    let bestId = ids.find(id => !chosen.includes(id))!;
+    // Jeff's Archives rule (archivesRuleAnswers): the Corp discards an agenda only once no other card is left to discard
+    const agenda = (id: string) => cardDef(findCardAnywhere(state, id)!).type_code === 'agenda';
+    const spare = side === 'corp' && ids.some(id => !chosen.includes(id) && !agenda(id));
+    let bestId = ids.find(id => !chosen.includes(id) && !(spare && agenda(id)))!;
     let bestScore = -Infinity;
     for (const id of ids) {
-      if (chosen.includes(id)) continue;
+      if (chosen.includes(id) || (spare && agenda(id))) continue;
       const a = answer([...chosen, id]);
       const after = simulate(board, a);
       const score = after ? scoreAnswer(board, step, a, after, side, memory, at) : -Infinity;

@@ -882,6 +882,7 @@ export const TabletopFxStage: React.FC<{
       const isPlay = flight.kind === 'play';
       const isScore = flight.kind === 'score';
       const isStagedTrash = flight.kind === 'trash' && Boolean(flight.staged);
+      const isSpotlight = isPlay || isScore || isStagedTrash;
       const isSlotMatched =
         (flight.kind === 'draw' && flight.to.startsWith('hand-card:')) ||
         (flight.kind === 'install' && flight.to.startsWith('card:'));
@@ -905,8 +906,15 @@ export const TabletopFxStage: React.FC<{
       const fy = f.top + f.height * 0.5 - h * 0.5;
       const tx = isSlotMatched ? t.left + (t.width - w) * 0.5 : t.left + t.width * 0.5 - w * 0.5;
       const ty = isSlotMatched ? t.top + (t.height - h) * 0.5 : t.top + t.height * 0.5 - h * 0.5;
-      const mx = isPlay || isScore || isStagedTrash ? box.width * 0.5 - w * 0.5 : (fx + tx) * 0.5;
-      const my = isPlay || isScore || isStagedTrash ? centerY - h * 0.5 : Math.min(fy, ty) - 18;
+      let mx = (fx + tx) * 0.5;
+      if (isSpotlight) {
+        const lane = flight.stageLane ?? 0;
+        const centerLeft = box.width * 0.5 - w * 0.5;
+        const maxHalfSpan = Math.max(0, centerLeft - 12);
+        const step = Math.min(w + 18, Math.abs(lane) > 0 && maxHalfSpan > 0 ? maxHalfSpan / Math.abs(lane) : w + 18);
+        mx = centerLeft + lane * step;
+      }
+      const my = isSpotlight ? centerY - h * 0.5 : Math.min(fy, ty) - 18;
 
       nextMeasured.push({
         flight,
@@ -1860,10 +1868,11 @@ export const TabletopFxStage: React.FC<{
               key={flight.id}
               type="button"
               data-testid="card-flight-play"
+              data-stage-lane={flight.stageLane ?? 0}
               onClick={() => flight.cardCode && inspectByCode(`flight-${flight.id}`, flight.cardCode)}
               title={`Inspect ${def.title}`}
               style={style}
-              className={`${animClass} pointer-events-auto cursor-pointer absolute top-0 left-0 overflow-hidden border-2 shadow-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+              className={`${animClass} z-[35] pointer-events-auto cursor-pointer absolute top-0 left-0 overflow-hidden border-2 shadow-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                 isCorp
                   ? 'rounded-[8px] border-sky-400/90 bg-[#0b1526]'
                   : 'rounded-[4px] border-pink-400/90 bg-[#180812]'
@@ -1896,9 +1905,10 @@ export const TabletopFxStage: React.FC<{
             <div
               key={flight.id}
               data-testid="card-flight-score"
+              data-stage-lane={flight.stageLane ?? 0}
               aria-hidden="true"
               style={style}
-              className={`${animClass} pointer-events-none absolute top-0 left-0 overflow-hidden border-2 shadow-2xl ${
+              className={`${animClass} z-[36] pointer-events-none absolute top-0 left-0 overflow-hidden border-2 shadow-2xl ${
                 isCorp
                   ? 'rounded-[8px] border-cyan-400 bg-[#0b1829]'
                   : 'rounded-[4px] border-pink-400 bg-[#1f0816]'
@@ -1940,9 +1950,10 @@ export const TabletopFxStage: React.FC<{
             <div
               key={flight.id}
               data-testid="card-flight-trash-staged"
+              data-stage-lane={flight.stageLane ?? 0}
               aria-hidden="true"
               style={style}
-              className={`${animClass} pointer-events-none absolute top-0 left-0 overflow-hidden border-2 shadow-2xl ${
+              className={`${animClass} z-[34] pointer-events-none absolute top-0 left-0 overflow-hidden border-2 shadow-2xl ${
                 isCorp
                   ? 'rounded-[7px] border-rose-400/85 bg-[#120b12]'
                   : 'rounded-[4px] border-rose-400/85 bg-[#160910]'

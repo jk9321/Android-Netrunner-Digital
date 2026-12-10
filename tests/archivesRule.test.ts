@@ -39,4 +39,15 @@ describe("Jeff's Archives rule on the Corp's picks of cards from HQ", () => {
     expect(trashed).toHaveLength(3);
     expect(trashed.filter(c => c.type_code === 'agenda')).toHaveLength(1);
   });
+
+  it('the discard to hand size (5.6.3a) keeps the agendas while Seamless Launch or Event Horizon can go (Thule, round 2 corp-1 step 1 pair 24)', () => {
+    // 7 cards, 4 of them agendas: discarding 2 leaves 2 non-agendas to send first. Discarded cards go to Archives (5.5.2a)
+    const s = board('discard-thule-corp1-p24');
+    const p = activePrompt(s);
+    expect(p?.kind).toBe('discard');
+    const a = new HeuristicCorpAI().chooseAction(structuredClone(s)) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>;
+    const ids = a.choice.kind === 'discard' ? a.choice.cardInstanceIds : [];
+    expect(ids).toHaveLength(2);
+    expect(titles(s, ids).filter(c => c.type_code === 'agenda')).toHaveLength(0);
+  });
 });

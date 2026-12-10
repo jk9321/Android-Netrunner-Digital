@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cardDef } from '../src/core/cards';
 import { createCardInstance, executeAction, findCardAnywhere, GameState, isLegalAction } from '../src/core';
-import { counters, turnFlag, TurnFlag } from '../src/core/engine/cardEffects';
+import { counters, trashInstalledCard, turnFlag, TurnFlag } from '../src/core/engine/cardEffects';
 import { dealDamage } from '../src/core/engine/damage';
 import { breakerStrength, iceStrength } from '../src/core/engine/ice';
 import { linkValue } from '../src/core/scripts/effects';
@@ -174,6 +174,31 @@ describe('Uprising: Runner hardware', () => {
     expect(source(s)).toMatchObject({ cardCode: U.boomerang, step: 'again' });
     s = pick(s, [id]);
     expect(s.runner.stack.some(c => c.instanceId === id)).toBe(true);
+  });
+
+  it('26075 Boomerang is dead once its chosen ice leaves play, even if that card is installed again (rules 1.12.1, 1.12.2)', () => {
+    let s = newGame();
+    emptyHQ(s);
+    const ice = installIceForTest(s, SG.tithe, 'hq');
+    installIceForTest(s, SG.tithe, 'rd');
+    let id: string;
+    [s, id] = runnerInstall(s, U.boomerang);
+    s = pick(s, [ice]);
+    trashInstalledCard(s, card(s, ice));
+    expect(card(s, id).chosenCardId).toBeUndefined();
+    const use = { type: 'USE_ABILITY' as const, player: 'runner' as const, cardInstanceId: id, abilityIndex: 0 };
+    let r = cont(run(s, 'rd'));
+    expect(r.activeRun?.phase).toBe('encounter_ice');
+    expect(isLegalAction(r, use)).toBe(false);
+    // NISEI Uprising ruling: an uninstalled and reinstalled piece of ice is a new card to Boomerang
+    const back = card(s, ice);
+    s.corp.archives.faceUp = s.corp.archives.faceUp.filter(c => c !== back);
+    s.corp.archives.faceDown = s.corp.archives.faceDown.filter(c => c !== back);
+    back.isRezzed = true;
+    s.corp.servers.hq.ice = [back];
+    r = cont(run(s, 'hq'));
+    expect(r.activeRun?.encounter).toBeTruthy();
+    expect(isLegalAction(r, use)).toBe(false);
   });
 
   it('26076 Mu Safecracker pays from stealth cards for 1 more access on HQ', () => {

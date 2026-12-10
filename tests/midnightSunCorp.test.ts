@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCardInstance, executeAction, findCardAnywhere, GameState, isLegalAction, newViewIds, viewFor } from '../src/core';
 import { stateFromView } from '../src/core/view/reconstruct';
-import { advancementRequirement, counters, rezCost, turnFlag, TurnFlag } from '../src/core/engine/cardEffects';
+import { advancementRequirement, counters, rezCost, trashInstalledCard, turnFlag, TurnFlag } from '../src/core/engine/cardEffects';
 import { noteArchived } from '../src/core/engine/helpers';
 import { breakBlocker, iceStrength, iceSubroutines } from '../src/core/engine/ice';
 import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoing, newGame, passTurn, play, rezForTest, run, scoreForTest, setIdentity, startRunnerTurn, useAbility } from './helpers';
@@ -160,6 +160,23 @@ describe('Midnight Sun: Corp assets', () => {
     const breaker = createCardInstance(s, SG.cleaver);
     expect(breakBlocker(s, card(s, ansel), breaker)).toMatch(/cannot break/);
     expect(breakBlocker(s, card(s, ansel), null)).toBeNull(); // the bioroid's own click break is the ice's ability
+  });
+
+  it('33034 Trieste Model Bioroids forgets its ice once that ice leaves play, even if it is installed again (rules 1.12.1, 1.12.2)', () => {
+    let s = newGame();
+    const ansel = installIceForTest(s, VP_ANSEL, 'hq');
+    const trieste = installCorpForTest(s, M.trieste, 'remote-1');
+    corpTurn(s);
+    s = rezForTest(s, trieste);
+    s = pick(s, [ansel]);
+    const ice = card(s, ansel);
+    trashInstalledCard(s, ice);
+    expect(card(s, trieste).chosenCardId).toBeUndefined();
+    s.corp.archives.faceUp = s.corp.archives.faceUp.filter(c => c !== ice);
+    s.corp.archives.faceDown = s.corp.archives.faceDown.filter(c => c !== ice);
+    ice.isRezzed = true;
+    s.corp.servers.rd.ice.push(ice);
+    expect(breakBlocker(s, ice, createCardInstance(s, SG.cleaver))).toBeNull();
   });
 
   it('33034 Trieste Model Bioroids: both seats see the chosen ice, and a Runner rebuilt from its view cannot break it with a card', () => {
