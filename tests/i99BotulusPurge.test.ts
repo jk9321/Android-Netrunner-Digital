@@ -19,7 +19,8 @@ import { corpDecisionView } from '../src/ai/turnPlanner';
  * the Runner always meets Sleipnir with one more counter than Botulus holds now, and after a purge with 1.
  *
  * F243: runs.ts botulusBreaks counts that counter on a Corp-turn board (the hold walk's own read). F244: a purge of
- * counters alone goes back to the order's credit test (a purge a card reacts to keeps F225's exemption).
+ * counters alone goes back to the order's credit test (a purge a card reacts to keeps F225's exemption). F245: a
+ * Botulus counter is worth the subroutine it breaks, not a flat 3.
  * Move numbers index the fixture's moves (the board before that move): 122 T9 (5 counters), 135 T10 (1), 159 T12 (2).
  */
 
@@ -92,10 +93,13 @@ describe('#99: the Corp purges Botulus on an empty remote', () => {
     expect(pick.type).not.toBe('PURGE_VIRUS');
   }, 120000);
 
-  // Known failures until F245 (every Botulus counter priced at the 3 cap: 5 counters read 15 credits though the first
-  // breaks Sleipnir's only end-the-run): the purge still wins the look-ahead by 1-3 points
+  // F245: each Botulus counter is worth the subroutine it breaks, dearest first, after the one the Runner's next turn
+  // places; on an empty remote's ice only the first counter counts (systemGateway.ts botulusCounters). Before, every
+  // counter read the 3 cap (T9: 5 counters, 15 credits, on the ice of a remote with nothing in it)
   for (const [at, turn] of [[122, 'T9 (5 counters)'], [159, 'T12 (2 counters)']] as const)
-    it.fails(`${turn}: the Normal Corp does not purge (F245)`, () => {
-      expect(decide(replayTo(at)).pick.type).not.toBe('PURGE_VIRUS');
+    it(`${turn}: the Normal Corp does not purge (F245)`, () => {
+      const { pick, cands } = decide(replayTo(at));
+      expect(cands.some(a => a.type === 'PURGE_VIRUS')).toBe(false);
+      expect(pick.type).not.toBe('PURGE_VIRUS');
     }, 120000);
 });

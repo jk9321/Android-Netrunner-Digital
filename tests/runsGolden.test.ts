@@ -12,6 +12,10 @@
  * plan, so all 55 rows but the faults' move; re-recorded on the branch (the fault rows kept as they were).
  * Learned round 1 part 7: play reads the Runner's kept round 1 table (params/round-1.json); rows move with its
  * values (pin-gate triage V #73: 50 of 58 rows); re-recorded under the shipped tables (the fault rows kept as they were).
+ * Botulus counters priced by the subroutines they break (a Botulus not installed: the dearest subroutine of the best rezzed
+ * ice, at most what breaking it costs, where it was a flat 3): the Runner's card worths move, so the damage and break prices
+ * that read them move (27 of 58 rows, 1,256 of 2,852 lines; all but 2 lines by under 0.3, those 2 a break-or-let-through flip
+ * at the margin with 30032 on 30073 and 35063); re-recorded on the branch (the fault rows kept as they were).
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
