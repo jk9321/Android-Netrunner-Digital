@@ -4,13 +4,14 @@
  * where a fresh build would be the same (no payment quote watching).
  */
 import { describe, expect, it } from 'vitest';
-import { executeAction, findCardAnywhere, isLegalAction, paymentQuote } from '../src/core';
+import { executeAction, findCardAnywhere, getLegalActions, isLegalAction, paymentQuote, uncommittedChoice } from '../src/core';
 import type { GameAction } from '../src/core';
 import { keptCounts } from '../src/core/engine/gameEngine';
 import { giveCard, newGame, runnerInstall } from './helpers';
 
 const URBAN_ART = '34029'; // hosted credits pay only for installs (rules 1.10.4b)
 const CLEAVER = '30006'; // program, install cost 3
+const RED_TEAM = '30018'; // click: run a central; its server choice comes before anything resolves (uncommitted.ts)
 
 function setup() {
   const [state, urban] = runnerInstall(newGame(), URBAN_ART);
@@ -60,6 +61,27 @@ describe('Legality board kept for the move', () => {
     });
     expect(taken).toBe(0);
     expect(out).toMatchObject({ side: 'runner', amount: 3 });
+  });
+
+  it("a watched build is never served a kept board: Red Team's choice can still be cancelled after the buttons were listed", () => {
+    // The board audit off: its rebuild would hide a build whose side effects went missing
+    const audit = keptCounts.audit;
+    keptCounts.audit = false;
+    try {
+      const [s, id] = runnerInstall(newGame(), RED_TEAM);
+      s.runner.clicks = 3;
+      const action: GameAction = { type: 'USE_ABILITY', player: 'runner', cardInstanceId: id, abilityIndex: 0 };
+      const { out, taken } = counted(() => {
+        expect(getLegalActions(s, 'runner')).toContainEqual(action);
+        return uncommittedChoice(s, action);
+      });
+      expect(taken).toBe(0);
+      expect(out?.prompt).toMatchObject({ kind: 'effect_choice', side: 'runner' });
+      // The move itself still takes the checked board
+      expect(counted(() => executeAction(s, action)).taken).toBe(1);
+    } finally {
+      keptCounts.audit = audit;
+    }
   });
 
   it('keeps nothing for an illegal action', () => {

@@ -325,15 +325,36 @@ let keptNext = 0;
 /**
  * Counted only with `on` (tests and speed scripts): boards kept, taken, and dropped untaken by the cap. With `audit`
  * (tests, the engine fuzzer), every board taken is built again on a trial run and the two compared; a difference throws.
+ * The audit checks the board only: its rebuild runs no observer (none is set when a board is taken, atTop), so a build
+ * side effect a caller reads is guarded by atTop, not by the audit (tests/keptBoard.test.ts runs with it off).
  */
 export const keptCounts = { on: false, audit: false, kept: 0, taken: 0, dropped: 0 };
 
+/** Builds in progress that a caller watches (observedBuild). */
+let observers = 0;
+
 /**
- * Whether a board built now is the board the move itself would build, so it may be kept or handed over: outside every
- * executeAction and trial run (the move's own context: no payment plan, card source or nested window open), and no
- * payment quote watching (paymentQuote reads the payment the build makes).
+ * Runs `run`, whose executeAction calls are watched while they build: the build's own side effects are read (Cancel on
+ * a choice, uncommitted.ts), so no kept board is handed over or kept inside it.
  */
-const atTop = () => engineDepth === 0 && rdShuffleProbe.trial === 0 && !quoteRecording();
+export function observedBuild<T>(run: () => T): T {
+  observers++;
+  try {
+    return run();
+  } finally {
+    observers--;
+  }
+}
+
+/**
+ * Whether a board built now is the board the move itself would build with nothing reading the build, so it may be
+ * kept or handed over: outside every executeAction and trial run (the move's own context: no payment plan, card source
+ * or nested window open), no payment quote watching (paymentQuote reads the payment the build makes) and no other
+ * caller watching (observedBuild: uncommittedChoice reads effectResolving/effectResolved). Checkers that only collect
+ * failures (handUpkeepCheck, abilityOrderHook.audit) saw the same build during the check; the fuzzer's probe writes are
+ * replayed (holdProbeWrite).
+ */
+const atTop = () => engineDepth === 0 && rdShuffleProbe.trial === 0 && observers === 0 && !quoteRecording();
 
 function keep(state: GameState, key: string, kept: Kept): void {
   let boards = keptBoards.get(state);
