@@ -8,6 +8,7 @@
  *   SHARD=k/n OUT_DIR=<dir> npx vite-node scripts/scan/replay.ts -- --learn <block dir> [--learn ...] [--kinds decked,fast]
  *     [--per-kind 150] [--ref origin/ai-batch-results] [--no-dump] [--done <earlier run id> ...]
  *     or [--sample <pairs> [--step <k>]]: both arms of that many pairs spread over the step (rates per arm)
+ *     [--at <full sha>]: play the picked games at that SHA (lockstep of a fix on the same learn deals and tables)
  *     [--judge]: every Runner main-phase run judged by the engine (scripts/scan/judgeHook.ts), as 'plan vs engine' alarms
  *   then: node scripts/scan/replay-sum.mjs <dir with the pieces' files> <out dir>
  *
@@ -27,6 +28,7 @@ const KIND_KEYS: Record<string, string> = {
   decked: 'Corp decked',
   fast: 'fast Corp loss',
   unfinished: 'unfinished at the step limit',
+  thrown: 'Corp agenda thrown away',
 };
 /** The line of corp-losses.ts the overlay switches, and what it becomes (this tree's LEARN_FULL record). */
 const LEAN_LINE = 'const rec = { ...lean, ...(g.capped ? { capped: true } : {}), ...(g.crashed ? { crashed: g.crashed } : {}) };';
@@ -44,6 +46,9 @@ const kinds = (opt('kinds')[0] ?? 'decked,fast,unfinished').split(',').map(k => 
 const perKind = Number(opt('per-kind')[0] ?? 150);
 const dump = !args.includes('--no-dump');
 const judgeRuns = args.includes('--judge');
+// --at <full sha>: play each picked game at this SHA instead of its step's (same learn deal, tables, pair and arm): a
+// lockstep of a fix on exactly the games that showed a pattern; `same` then reads against the recorded end at the old SHA
+const at = opt('at')[0];
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const outDir = resolve(process.env.OUT_DIR ?? 'scan-replay');
 const here = process.cwd();
@@ -145,7 +150,7 @@ function tree(sha: string): string {
 function play(g: Game, dumpAt?: { turn: number; side: string; file: string }): { record?: Record<string, unknown>; error?: string } {
   const env = { ...process.env, LEARN_FULL: '1', LEARN_STEP: stepFile(g.file), LEARN_PAIRS: `${g.pair}-${g.pair + 1}`, SHARD: `${g.arm === 'plus' ? 0 : 1}/2`, TRACE: '' };
   if (dumpAt) Object.assign(env, { DUMP_TURN: String(dumpAt.turn), DUMP_SIDE: dumpAt.side, DUMP_FILE: dumpAt.file });
-  const r = spawnSync('npx', ['vite-node', 'scripts/corp-losses.ts', '--', '1', 'normal'], { cwd: tree(g.sha), env, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const r = spawnSync('npx', ['vite-node', 'scripts/corp-losses.ts', '--', '1', 'normal'], { cwd: tree(at ?? g.sha), env, encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.status !== 0) return { error: (r.stderr || `exit ${r.status}`).trim().split('\n').slice(-3).join(' | ').slice(0, 400) };
   try {
     const recs = JSON.parse(r.stdout.trim().split('\n').pop() ?? '[]') as Record<string, unknown>[];
@@ -211,7 +216,7 @@ function play(g: Game, dumpAt?: { turn: number; side: string; file: string }): {
     delete rest.alarms;
     writeFileSync(
       join(outDir, `game-${i}.json`),
-      JSON.stringify({ index: i, why: g.why, file: g.file, sha: g.sha, step: g.step, pair: g.pair, arm: g.arm, corp: g.corp, runner: g.runner, recorded: end, same, error, alarms, lead, board, secs: Math.round((Date.now() - t0) / 1000), record: record ? rest : undefined })
+      JSON.stringify({ index: i, why: g.why, file: g.file, sha: g.sha, ...(at ? { playedAt: at } : {}), step: g.step, pair: g.pair, arm: g.arm, corp: g.corp, runner: g.runner, recorded: end, same, error, alarms, lead, board, secs: Math.round((Date.now() - t0) / 1000), record: record ? rest : undefined })
     );
     console.log(`${i} ${g.why} ${g.corp} vs ${g.runner}: ${error ? `error ${error}` : `${same ? 'same' : 'DIFFERENT'} end, ${alarms.length} alarms${board ? ', board dumped' : ''}`}`);
   });
