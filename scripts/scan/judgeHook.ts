@@ -7,6 +7,8 @@
  * the walk's), so the replayed game itself is untouched; the replay's `same` check says if it ended as recorded.
  * Each judged run comes back as one hit: 'equal', or filed by the judge test's classes (FACT_GAPS) where one fits, else 'unfiled'.
  */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { type GameState, activePrompt, cardDef } from '../../src/core';
 import { asSide } from '../../src/ai/pricing';
 import { FACT_GAPS, judgeRun } from '../../tests/helpers/walkJudge';
@@ -44,7 +46,23 @@ const NOISE: { name: string; on: (s: GameState, server: string, diffs: string[],
   { name: 'translator gap', on: (s, server, _diffs, gaps) => gaps.length > 0 && (s.corp.servers[server]?.ice ?? []).some(c => ['Ansel 2.0', 'Winchester', 'Logjam'].includes(cardDef(c).title)) },
 ];
 
+/**
+ * Boards for triage: SCAN_JUDGE_SAVE=<dir> SCAN_JUDGE_AT=<turn>:<server>[,...] writes, for each named run, the board
+ * before it with the judge's result (T<turn>-<server>.json), and then what the game itself did with that run (how it
+ * ended and the engine's log lines of it).
+ */
+const saveDir = process.env.SCAN_JUDGE_SAVE;
+const saveAt = new Set((process.env.SCAN_JUDGE_AT ?? '').split(',').filter(Boolean));
+let watching: { file: string; logFrom: number } | null = null;
+const writeJson = (file: string, data: object) => writeFileSync(file, JSON.stringify(data));
+
 const judge = (before: GameState, after: GameState): JudgeHit[] => {
+  if (watching && before.activeRun && !after.activeRun) {
+    const saved = JSON.parse(readFileSync(watching.file, 'utf8')) as object;
+    const last = after.runsThisTurn[after.runsThisTurn.length - 1];
+    writeJson(watching.file, { ...saved, game: { successful: last?.successful ?? null, log: after.log.slice(watching.logFrom).map(l => l.message) } });
+    watching = null;
+  }
   // a plain run action from the Runner's main phase (a run event's own prompt is not one the judge replays)
   const started = after.activeRun && !before.activeRun && after.activePlayer === 'runner' && after.runsThisTurn.length > before.runsThisTurn.length;
   if (!started || activePrompt(before)) return [];
@@ -53,6 +71,11 @@ const judge = (before: GameState, after: GameState): JudgeHit[] => {
   try {
     const j = asSide('runner', () => judgeRun(structuredClone(before), server));
     if (!j.diffs.length && !j.gaps.length) return [{ turn: before.turnNumber, server, kind: j.actual.kind, diffs: [], gaps: [], filed: 'equal', ice }];
+    if (saveDir && saveAt.has(`${before.turnNumber}:${server}`)) {
+      const file = join(saveDir, `T${before.turnNumber}-${server}.json`);
+      writeJson(file, { board: before, judged: { kind: j.actual.kind, diffs: j.diffs, gaps: j.gaps, line: j.asked.line, end: j.asked.end, trace: j.trace, log: j.log } });
+      watching = { file, logFrom: before.log.length };
+    }
     const noise = NOISE.find(n => n.on(before, server, j.diffs, j.gaps))?.name;
     const filed = noise ? `noise: ${noise}` : (FACT_GAPS.find(f => f.on(before, server, j.asked.end?.labels ?? [], [...j.diffs, ...j.gaps]))?.name ?? 'unfiled');
     return [{ turn: before.turnNumber, server, kind: j.actual.kind, diffs: j.diffs, gaps: j.gaps, filed, ice }];
