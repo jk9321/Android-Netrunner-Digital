@@ -71,9 +71,15 @@ export function playedWorth(state: GameState, card: CardInstance): number {
   if (isIcebreaker(card) && !pricing().pricingBreaker && !pricing().averaging) {
     // What it adds to the rig's coverage once installed (Mayfly's one use included), as the board will see it.
     // A breaker hosted on Bling or Madani is priced inside the rig too: while it is, the rule-based worth below
-    const rig = state.runner.rig;
-    const after = { ...state, runner: { ...state.runner, rig: { ...rig, programs: [...rig.programs, card] } } } as GameState;
-    return withPricing({ pricingBreaker: true }, () => runnerRigValue(after) - runnerRigValue(state)) - cost - P(K.click);
+    // Once per board, card and frame (valueModel memo; the frame's context holds the known hands the stack average
+    // reads): a hand's breaker is asked for by evaluate's hand and again by each prompt answer's keep on the same board,
+    // and each ask prices the scratch rig, the stack average its cards read included, afresh
+    const adds = memo(state, `breakerAdds:${card.instanceId}:${frameKeys().context}`, () => {
+      const rig = state.runner.rig;
+      const after = { ...state, runner: { ...state.runner, rig: { ...rig, programs: [...rig.programs, card] } } } as GameState;
+      return withPricing({ pricingBreaker: true }, () => runnerRigValue(after) - runnerRigValue(state));
+    });
+    return adds - cost - P(K.click);
   }
   if (isIcebreaker(card)) {
     const breaks = breakerScript(card)?.breaks;

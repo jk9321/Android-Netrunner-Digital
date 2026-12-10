@@ -41,6 +41,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'corp/core:honestCorpCounts': STATS,
   'corp/hold:CHECK': 'NONE: a test-only budget shift (0 in play and training)',
   'corp/hold:corpReading': STATIC,
+  'corp/hold:bounded': 'KEY: on the Hold a turnAnswers answer makes (its bounded read walks that answer, so it carries the answer\'s key)',
   'corp/hold:turnAnswers': 'KEY: on the decision\'s anchor by the whole question (questionKey); every priced input is inside the question and the walk reads no table (tests/learnParams.test.ts solves one question under two tables)',
   'corp/hold:holdCacheStats': STATS,
   'corp/hold:reachAnswers': 'KEY: as turnAnswers; its common key drops the board\'s plans, types and lenders, which are facts (break plans from printed costs, ice types, credit lenders) and stay in each target\'s part',
