@@ -232,9 +232,10 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
         play(a, 4);
         break;
       case 'PURGE_VIRUS':
-        // A live purge (purgeLive) pays off past this step: the Entangler's trash, counters a virus would spend later
-        // (rule 10.1.2), so it is ordered by its play value without the credit test; a dead purge keeps it
-        play(a, 5, !purgeLive(state));
+        // A purge a card reacts to (purgeTriggered: the Entangler's trash) pays off past this step, so it is ordered by its
+        // play value without the credit test; a purge of counters alone (rule 10.1.2) or a dead purge keeps it: the
+        // counters' worth is on the board the step leaves, the Runner's next turn's counters counted (runs.ts botulusBreaks)
+        play(a, 5, !purgeTriggered(state));
         break;
       case 'REZ_CARD': {
         if (state.activeRun) break;
@@ -367,7 +368,12 @@ export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: Ra
 /** F136: a purge does something: an installed card holds a virus counter (rule 10.1.2, the cards cardEffects.ts
  * purgeVirusCounters clears) or reacts to it (a `virus_purged` trigger: Physarum Entangler, Heliamphora). */
 export function purgeLive(state: GameState): boolean {
-  return allInstalledCards(state).some(c => counters(c, 'virus') > 0 || !!getCardScript(c.cardCode)?.triggers?.virus_purged);
+  return allInstalledCards(state).some(c => counters(c, 'virus') > 0) || purgeTriggered(state);
+}
+
+/** An installed card reacts to a purge (a `virus_purged` trigger: Physarum Entangler, Heliamphora). */
+export function purgeTriggered(state: GameState): boolean {
+  return allInstalledCards(state).some(c => !!getCardScript(c.cardCode)?.triggers?.virus_purged);
 }
 
 /**
