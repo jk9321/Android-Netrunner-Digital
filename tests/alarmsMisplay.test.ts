@@ -359,4 +359,20 @@ describe('AlarmTracker carries the misplay alarms', () => {
     t.done(next(s, n => ((n.winner = 'runner'), (n.winReason = 'Corp decked out (R&D is empty)'))));
     expect(t.alarms.map(a => a.kind)).toEqual(['Corp decked']);
   });
+
+  it("'plan vs engine' only while the replay's judge hook is set (scripts/scan/judgeHook.ts); unset, nothing is judged", () => {
+    const g = globalThis as { __scanJudge?: unknown };
+    const s = corpBoard(3);
+    const without = new AlarmTracker(() => 0, false);
+    without.step(s, s, undefined);
+    expect(without.alarms).toEqual([]);
+    g.__scanJudge = () => [{ turn: 3, server: 'hq', kind: 'breach', diffs: ['pool: 3 -> 2'], gaps: [], filed: 'unfiled', ice: ['Palisade'] }];
+    try {
+      const t = new AlarmTracker(() => 0, false);
+      t.step(s, s, undefined);
+      expect(t.alarms.map(a => [a.kind, a.detail, a.note])).toEqual([['plan vs engine', 'unfiled', 'run on hq [Palisade] ended breach: pool: 3 -> 2']]);
+    } finally {
+      delete g.__scanJudge;
+    }
+  });
 });

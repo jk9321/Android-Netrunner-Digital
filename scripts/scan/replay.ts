@@ -8,6 +8,7 @@
  *   SHARD=k/n OUT_DIR=<dir> npx vite-node scripts/scan/replay.ts -- --learn <block dir> [--learn ...] [--kinds decked,fast]
  *     [--per-kind 150] [--ref origin/ai-batch-results] [--no-dump] [--done <earlier run id> ...]
  *     or [--sample <pairs> [--step <k>]]: both arms of that many pairs spread over the step (rates per arm)
+ *     [--judge]: every Runner main-phase run judged by the engine (scripts/scan/judgeHook.ts), as 'plan vs engine' alarms
  *   then: node scripts/scan/replay-sum.mjs <dir with the pieces' files> <out dir>
  *
  * How a game at an older SHA is played: a git worktree of that SHA (node_modules linked when its package-lock.json is
@@ -18,7 +19,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmdirSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { markBothArms, pickSuspects, readGames } from './games.mjs';
 
 /** Signal keys for --kinds (ARGS are plain words): the games.mjs signal each picks. */
@@ -30,7 +31,9 @@ const KIND_KEYS: Record<string, string> = {
 /** The line of corp-losses.ts the overlay switches, and what it becomes (this tree's LEARN_FULL record). */
 const LEAN_LINE = 'const rec = { ...lean, ...(g.capped ? { capped: true } : {}), ...(g.crashed ? { crashed: g.crashed } : {}) };';
 const FULL_LINE = "const rec = process.env.LEARN_FULL === '1' ? { ...g, pair: job.pair, arm: job.arm } : { ...lean, ...(g.capped ? { capped: true } : {}), ...(g.crashed ? { crashed: g.crashed } : {}) };";
-const OVERLAY = ['scripts/alarms.ts', 'scripts/alarmsMisplay.ts', 'scripts/deckLedger.ts'];
+const OVERLAY = ['scripts/alarms.ts', 'scripts/alarmsMisplay.ts', 'scripts/deckLedger.ts', 'scripts/scan/judgeHook.ts'];
+/** --judge: corp-losses.ts imports the plan-vs-engine hook first (scripts/scan/judgeHook.ts), so each Runner run is judged */
+const JUDGE_LINE = "import './scan/judgeHook';";
 
 type Game = { file: string; sha: string; step: number; pair: number; arm: 'plus' | 'minus'; corp: string; runner: string; seconds: number; end?: { corp: number; runner: number; reason: string; turns: number }; signals: { kind: string }[]; bothArms?: string[] };
 
@@ -40,6 +43,7 @@ const ref = opt('ref')[0] ?? 'origin/ai-batch-results';
 const kinds = (opt('kinds')[0] ?? 'decked,fast,unfinished').split(',').map(k => KIND_KEYS[k] ?? (() => { throw new Error(`replay: unknown kind ${k} (${Object.keys(KIND_KEYS).join(', ')})`); })());
 const perKind = Number(opt('per-kind')[0] ?? 150);
 const dump = !args.includes('--no-dump');
+const judgeRuns = args.includes('--judge');
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const outDir = resolve(process.env.OUT_DIR ?? 'scan-replay');
 const here = process.cwd();
@@ -124,13 +128,15 @@ function tree(sha: string): string {
       // linked or installed by an earlier run
     } else if (sameLock) symlinkSync(join(here, 'node_modules'), join(wt, 'node_modules'));
     else execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: wt, stdio: 'ignore' });
-    for (const f of OVERLAY) copyFileSync(join(here, f), join(wt, f));
-    const cl = readFileSync(join(wt, 'scripts/corp-losses.ts'), 'utf8');
-    if (!cl.includes(LEAN_LINE)) {
-      if (cl.includes("process.env.LEARN_FULL === '1'")) return;
-      throw new Error(`${sha}: corp-losses.ts has no lean-record line to switch`);
+    for (const f of OVERLAY) {
+      mkdirSync(dirname(join(wt, f)), { recursive: true });
+      copyFileSync(join(here, f), join(wt, f));
     }
-    writeFileSync(join(wt, 'scripts/corp-losses.ts'), cl.replace(LEAN_LINE, FULL_LINE));
+    let cl = readFileSync(join(wt, 'scripts/corp-losses.ts'), 'utf8');
+    if (cl.includes(LEAN_LINE)) cl = cl.replace(LEAN_LINE, FULL_LINE);
+    else if (!cl.includes("process.env.LEARN_FULL === '1'")) throw new Error(`${sha}: corp-losses.ts has no lean-record line to switch`);
+    if (judgeRuns && !cl.startsWith(JUDGE_LINE)) cl = `${JUDGE_LINE}\n${cl}`;
+    writeFileSync(join(wt, 'scripts/corp-losses.ts'), cl);
   });
   return wt;
 }

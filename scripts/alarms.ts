@@ -10,6 +10,7 @@
  * DUMP_FILE=x.json npx vite-node scripts/corp-losses.ts -- 1 normal
  * (with the batch's DECKS / NRDB settings), see lossLog.ts.
  */
+import type { JudgeHit } from './scan/judgeHook';
 import { CardInstance, GameState } from '../src/core';
 import { cardDef } from '../src/core/cards';
 import { iceCost, isTrap } from '../src/ai/runs';
@@ -80,6 +81,8 @@ export type AlarmKind =
   | 'Corp idle'
   | 'no iced remote'
   | 'Corp held agendas'
+  /** Runner (misplay replay pass only, scripts/scan/judgeHook.ts): each main-phase run's walk line played in the engine; detail 'equal', the FACT_GAPS class of the difference, or 'unfiled' */
+  | 'plan vs engine'
   | 'Runner idle'
   | 'tag kept'
   | 'tag churn'
@@ -191,6 +194,11 @@ export class AlarmTracker {
     if (this.checkValue && action && side && action.player === side && !before.activeRun && !before.pendingPrompts.length) {
       this.toValue.push({ state: before, side, note: action.type, at: this.alarms.length });
     }
+    // 'plan vs engine': only in the misplay replay pass, which loads scripts/scan/judgeHook.ts (unset in play and batches)
+    const judge = (globalThis as { __scanJudge?: (b: GameState, a: GameState) => JudgeHit[] }).__scanJudge;
+    if (judge)
+      for (const h of judge(before, after))
+        this.fire('plan vs engine', h.turn, 'runner', `run on ${h.server} [${h.ice.join(', ')}] ended ${h.kind}: ${[...h.diffs, ...h.gaps].join('; ')}`, h.filed, h);
     const delta = after.corp.credits - before.corp.credits;
     if (delta !== 0) {
       const book = delta < 0 ? this.spent : this.gained;
