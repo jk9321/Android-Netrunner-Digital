@@ -265,7 +265,7 @@ function mustMakeRoom(
 ): void {
   const title = cardDef(card).title;
   if (!makeRoomSets(state, card, hostInstanceId, discount, effectTrashableFirst(state, card, data)).next().done) {
-    illegal(`Trash installed programs first to make room for ${title} (rules 8.5.6c)`);
+    illegal(`Trash installed programs first to make room for ${title}`);
   }
   if (chosen.length > 0) illegal(`Trashing those programs doesn't let you install ${title}`);
 }

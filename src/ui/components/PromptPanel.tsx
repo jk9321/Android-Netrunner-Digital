@@ -297,10 +297,15 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
       });
     const autoTrash = !canNormal && canWithTrash;
     const canTrashSplit = canNormal && hasTrashable;
+    // A pick the engine won't take (even trashing first) says why, instead of a Confirm that fails
+    const blocked =
+      inRange && selected.length > 0 && !canNormal && !autoTrash
+        ? seat.reason({ type: 'RESOLVE_PROMPT', player: prompt.side, promptId: prompt.id, choice: { kind: 'effect_cards', cardInstanceIds: selected } })
+        : null;
     const confirmBtn = (
       <button
         className={`${button} bg-emerald-700 hover:bg-emerald-600 border-emerald-500 text-white ${canTrashSplit ? 'rounded-r-none' : ''}`}
-        disabled={!inRange && !autoTrash}
+        disabled={!canNormal && !autoTrash}
         onClick={() => {
           if (autoTrash) {
             setTrashingFor({ promptId: prompt.id, optionId: selected[0] });
@@ -317,6 +322,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
         <span className="text-xs text-slate-400">
           Selected {selected.length} ({prompt.min === prompt.max ? prompt.min : `${prompt.min}-${prompt.max}`})
           {isFull && <span className="text-amber-300"> · limit reached, deselect a card to change</span>}
+          {blocked && <span className="text-amber-300" data-testid="prompt-cards-blocked"> · {blocked}{prompt.min === 0 ? ', deselect it to choose none' : ''}</span>}
         </span>
       ),
       confirm: !canTrashSplit ? confirmBtn : (
