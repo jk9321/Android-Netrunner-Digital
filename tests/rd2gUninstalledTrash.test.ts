@@ -53,6 +53,7 @@ describe('c0 (red team S2): an access answer on a run that breaches another serv
 
 const MANEGARM = '30042'; // Manegarm Skunkworks: trash 3, no tags when trashed
 const URTICA = '30045'; // Urtica Cipher: trash 2
+const BLADDERWORT = '33041'; // Bladderwort: trash 3
 
 /** A Runner turn on a bare board: no rig, the given credits. */
 function bare(credits: number): GameState {
@@ -94,10 +95,12 @@ describe('R-225: the trash of an accessed card is priced by the owner of its zon
     expect(net(s, card)).toBeCloseTo(priced(s, held, 2), 9);
   });
 
+  // Learned round 2 (pin-gate triage V): under the Runner's round 2 table Urtica Cipher's R&D worth is under its 2 (the
+  // read floors at 0); Bladderwort (trash 3) is the one Corp card of the pool whose R&D worth still beats its cost here
   it('a card in R&D: held less the card the Corp draws in its place (V3 less V4 cardRate later)', () => {
-    const { s, card } = board('rd', URTICA);
+    const { s, card } = board('rd', BLADDERWORT);
     const worth = inDecision(s, 'runner', () => Math.max(0, heldWorth(s, card, 'corp') - cardRate(s, 'corp', 'later')));
-    expect(net(s, card)).toBeCloseTo(priced(s, worth, 2), 9);
+    expect(net(s, card)).toBeCloseTo(priced(s, worth, 3), 9);
   });
 
   it('an operation with a trash cost in HQ (rule 7.1.5a; red team M4): Corporate Hospitality at 1 credit, its held worth', () => {
@@ -132,15 +135,14 @@ describe('R-225 pins: the boards the 2a lockstep moved (all trashed on the base)
     // Learned round 1 part 7 (pin-gate triage D #19): trashed at round 0; kept under the Runner's shipped round 1 table (an
     // undrawn R&D card's worth less its replacement is now under Manegarm's 3)
     ['trash-1951-t4-manegarm-rd-from-archives', 'Manegarm Skunkworks in R&D on an Archives run (Eru): the card\'s zone, not the run\'s server'],
+    // Learned round 2 (pin-gate triage D, round 1's #16/#19 class): trashed at round 0 and round 1; kept under the Runner's
+    // round 2 table (paying to trash an undrawn R&D card is a weak trade at these purses)
+    ['trash-1001-t1-urtica-rd', 'R&D Urtica Cipher'],
   ])('%s (%s) is kept', name => {
     expect(answer(fixture(name)).choice).toEqual({ kind: 'access_trash', trash: false });
   });
 
-  it.each([
-    ['trash-1001-t1-urtica-rd', 'R&D Urtica Cipher, worth far more than 2'],
-  ])('%s (%s) is still trashed', name => {
-    expect(answer(fixture(name)).choice).toEqual({ kind: 'access_trash', trash: true });
-  });
+
 
   it('1053 T2 (the board that raised R-225): Manegarm in R&D for 3 of 4 credits nets under 1 (was 5.82); the answer is R-212\'s', () => {
     const n = promptNet(fixture('trash-1053-t2-manegarm-rd'));

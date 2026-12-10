@@ -134,15 +134,13 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
     const { runs, end } = playTurn(s);
     return runs.includes(server) && spinDoctorLeft(end, server);
   };
-  // Learned round 1 part 7 (pin-gate triage D #1): under the Runner's shipped round 1 table the turn clicks for a credit,
-  // then runs remote-1 and trashes Spin Doctor (round 0: no run). The run at 2 credits is still not offered; the pin is
-  // that no run is fruitless (one that cannot pay the trash)
+  // The run at 2 credits is not offered, and no run is fruitless (one that cannot pay the trash). Under the Runner's shipped
+  // round 2 table the turn makes no run on remote-1 (round 0's answer; it runs R&D). Under round 1 it clicked for a credit,
+  // then ran remote-1 and trashed Spin Doctor
   it('seed 110 [Flyswatter | Spin Doctor], 2 credits 2 clicks: no run on remote-1 at 2 credits, and no fruitless run (was a run that cannot trash)', () => {
     const s = seed110(2);
     expect(priced(s, 'remote-1') ?? -Infinity).toBeLessThanOrEqual(0);
-    const { runs, end } = playTurn(s);
-    expect(runs).toContain('remote-1');
-    expect(spinDoctorLeft(end, 'remote-1')).toBe(false);
+    expect(playTurn(s).runs).not.toContain('remote-1');
   });
   it('seed 110 counter-pin (RT7): at 3 credits the Runner runs remote-1 and trashes Spin Doctor', () => {
     const { runs, end } = playTurn(seed110(3));

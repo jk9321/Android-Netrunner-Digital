@@ -101,16 +101,20 @@ describe('plan.corpDebts.moneyStep off plays as the money step deleted (ad3768f)
   // Runner's steals that win the game from 5 (after the Offworld Office). Traced: every reply breach with a win chance was
   // one access (HQ 395, R&D 90, Archives 90 at Runner 5), none worth more than 0.16 of a game, one run a line (no R-214
   // overcount), so the picks below are the win pricing's, re-pinned: on, Government Subsidy; off, Karunā on R&D
-  it('on, the money step plays Government Subsidy (E1; was Brân 1.0 on remote-4 before R-D 2b)', { timeout: 120_000 }, () => {
-    expect(pick()).toBe('PLAY_OPERATION_OR_EVENT:Government Subsidy:');
+  // Learned round 2 (pin-gate triage V, Corp coordinator): with the Runner's round 2 table published, the Corp's model of
+  // the Runner moves and both arms pick Brân 1.0 on remote-4 again, in front of the bare Offworld Office (the look-ahead
+  // protects the remote and the money step yields to it, E1 protectsAgenda): this board's pick before R-D 2b. The two
+  // arms agree here; the on/off difference is pinned by the Hedge Fund tests above
+  it('on, the look-ahead protects the remote: Brân 1.0 on remote-4 (E1; Government Subsidy from R-D 2b to round 1)', { timeout: 120_000 }, () => {
+    expect(pick()).toBe('INSTALL_CARD:Brân 1.0:remote-4');
   });
   // Untangle U-M commit 2 (placement proposals kept) made this Government Subsidy too; with plan.corpDebts.placementRules on
   // (an L-48 debt since U-M's fail split) it is ad3768f's answer again
-  it("off, the Corp installs Karunā on R&D (ad3768f's tree installed Brân 1.0 on remote-4 before R-D 2b)", { timeout: 120_000 }, () => {
+  it("off, the Corp installs Brân 1.0 on remote-4 (ad3768f's tree's pick; Karunā on R&D from R-D 2b to round 1)", { timeout: 120_000 }, () => {
     const was = tuning.plan;
     try {
       applyPlanOff('corpDebts.moneyStep');
-      expect(pick()).toBe('INSTALL_CARD:Karunā:rd');
+      expect(pick()).toBe('INSTALL_CARD:Brân 1.0:remote-4');
     } finally {
       tuning.plan = was;
     }

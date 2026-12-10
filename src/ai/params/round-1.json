@@ -31,10 +31,23 @@
     "payoutCorpBare": 0.12999999999999995,
     "payoutRunnerUntagged": 0.08999999999999996,
     "barePriorTurns": 4.080517136373286,
+    "soonNow": 0.5154648767857286,
+    "soonLater": 0.2654648767857287,
     "handFloor": 0.7043632651149075,
     "iceStop": 10.619039593668049,
     "breakerClockTurns": 5.309519796834024,
     "deckPrior": 3.9821398476255183,
+    "tagClockShare": 1.245202450106299,
+    "tagClockExtra": 0.08301349667375328,
+    "subDiviner": 6,
+    "unknownIceCreditsRich": 1.1020137939036747,
+    "unknownIceCreditsBroke": 0.3673379313012249,
+    "denyRemote": 0.5763344816897823,
+    "denyCentral": 0.2763344816897823,
+    "flatlineLands": 0.46862730534365576,
+    "flatlinePresence": 3.7335573987851896,
+    "flatlineSpread": 1.1200672196355568,
+    "coreSlotUse": 0.46862730534365576,
     "synergyIdentity": 2.9999999999999996
   }
 }
