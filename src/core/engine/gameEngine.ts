@@ -351,7 +351,7 @@ export function observedBuild<T>(run: () => T): T {
  * kept or handed over: outside every executeAction and trial run (the move's own context: no payment plan, card source
  * or nested window open), no payment quote watching (paymentQuote reads the payment the build makes) and no other
  * caller watching (observedBuild: uncommittedChoice reads effectResolving/effectResolved). Checkers that only collect
- * failures (handUpkeepCheck, abilityOrderHook.audit) saw the same build during the check; the fuzzer's probe writes are
+ * failures (the hand upkeep check, abilityOrderHook.audit) saw the same build during the check; the fuzzer's probe writes are
  * replayed (holdProbeWrite).
  */
 const atTop = () => engineDepth === 0 && rdShuffleProbe.trial === 0 && observers === 0 && !quoteRecording();
