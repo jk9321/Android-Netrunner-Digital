@@ -1,4 +1,4 @@
-import { CardInstance } from '../types/card';
+import { CardInstance, SideCode } from '../types/card';
 import { GameState } from '../types/state';
 import type { ChoiceOption } from '../types/prompts';
 import { cardDef } from '../cards';
@@ -60,26 +60,54 @@ export function canBreakSubroutinesWith(ice: CardInstance, breaker: CardInstance
  * breaker's abilities were stopped for the run (Hafrún, RunFlag.cannotBreakPrefix), or an active Corp card lets only
  * icebreakers break (NEXT Activation Command).
  */
-export function breakBlocker(state: GameState, ice: CardInstance, breaker: CardInstance | null): string | null {
+export function breakBlocker(state: GameState, ice: CardInstance, breaker: CardInstance | null, sources?: StrengthSources): string | null {
   if (activeIceScript(state, ice)?.fracterOnly && !(breaker && isFracter(breaker))) return `Only a fracter can break ${cardDef(ice).title}`;
   if (breaker && runFlagOf(state.activeRun, cannotBreakKey(breaker.instanceId))) return `${cardDef(breaker).title} cannot break subroutines for the rest of this run`;
   if (breaker) {
     let locked: string | null = null;
-    eachActiveCard(state, 'corp', c => {
+    eachSource(state, 'corp', sources?.unbreakable, c => {
       if (!locked && getCardScript(c.cardCode)?.modifiers?.unbreakableByRunnerCards?.(state, c, ice)) locked = cardDef(c).title;
     });
     if (locked) return `Runner card abilities cannot break subroutines on ${cardDef(ice).title} (${locked})`;
   }
-  return !breaker || !isIcebreaker(breaker) ? onlyIcebreakersBlocker(state) : null;
+  return !breaker || !isIcebreaker(breaker) ? onlyIcebreakersBlocker(state, sources) : null;
 }
 
 /** Why a non-icebreaker (a card ability, or the ice's own break ability) cannot break subroutines now (NEXT Activation Command), or null. */
-export function onlyIcebreakersBlocker(state: GameState): string | null {
+export function onlyIcebreakersBlocker(state: GameState, sources?: StrengthSources): string | null {
   let only: string | null = null;
-  eachActiveCard(state, 'corp', c => {
+  eachSource(state, 'corp', sources?.onlyIcebreakers, c => {
     if (!only && getCardScript(c.cardCode)?.modifiers?.onlyIcebreakersBreak) only = cardDef(c).title;
   });
   return only ? `Only icebreakers can break subroutines (${only})` : null;
+}
+
+/**
+ * The active cards (eachActiveCard, in its order) whose modifiers the strength and break-limit reads below ask: those
+ * with an ice strength or breaker strength modifier (either side), and the Corp's with a break lock. A board's list, the
+ * same for every ice and breaker on it: a reader that asks one board many times (the AI's break plans) builds it once
+ * and passes it, and each read then visits these cards in place of every active card. Built from the board as it
+ * stands, so it is stale once the board is written.
+ */
+export type StrengthSources = { ice: CardInstance[]; breaker: CardInstance[]; unbreakable: CardInstance[]; onlyIcebreakers: CardInstance[] };
+export function strengthSources(state: GameState): StrengthSources {
+  const out: StrengthSources = { ice: [], breaker: [], unbreakable: [], onlyIcebreakers: [] };
+  eachActiveCard(state, undefined, c => {
+    const m = getCardScript(c.cardCode)?.modifiers;
+    if (m?.iceStrength) out.ice.push(c);
+    if (m?.breakerStrength) out.breaker.push(c);
+  });
+  eachActiveCard(state, 'corp', c => {
+    const m = getCardScript(c.cardCode)?.modifiers;
+    if (m?.unbreakableByRunnerCards) out.unbreakable.push(c);
+    if (m?.onlyIcebreakersBreak) out.onlyIcebreakers.push(c);
+  });
+  return out;
+}
+/** `see` each card of `list` (a StrengthSources list of this board), or with none given each active card of `side`. */
+function eachSource(state: GameState, side: SideCode | undefined, list: CardInstance[] | undefined, see: (card: CardInstance) => void): void {
+  if (list) for (const c of list) see(c);
+  else eachActiveCard(state, side, see);
 }
 
 /**
@@ -125,11 +153,11 @@ export function installedIcebreakers(state: GameState): CardInstance[] {
  * The ice's current strength. It can be negative (rules 1.1.3: The Tungsten
  * Tailor cares about ice "with 0 or less strength").
  */
-export function iceStrength(state: GameState, ice: CardInstance): number {
+export function iceStrength(state: GameState, ice: CardInstance, sources?: StrengthSources): number {
   const run = state.activeRun;
   const encounterMod = run?.encounter?.iceId === ice.instanceId ? run.encounter.iceStrengthModifier : 0;
   let fromCards = 0;
-  eachActiveCard(state, undefined, c => {
+  eachSource(state, undefined, sources?.ice, c => {
     fromCards += getCardScript(c.cardCode)?.modifiers?.iceStrength?.(state, c, ice) ?? 0;
   });
   const forRun = run?.iceRunStrength?.[ice.instanceId] ?? 0;
@@ -218,9 +246,9 @@ export function markSubroutinesBroken(state: GameState, indices: number[], break
 }
 
 /** Current breaker strength, including boosts for the encounter in progress. */
-export function breakerStrength(state: GameState, breaker: CardInstance): number {
+export function breakerStrength(state: GameState, breaker: CardInstance, sources?: StrengthSources): number {
   let fromCards = 0;
-  eachActiveCard(state, undefined, c => {
+  eachSource(state, undefined, sources?.breaker, c => {
     fromCards += getCardScript(c.cardCode)?.modifiers?.breakerStrength?.(state, c, breaker) ?? 0;
   });
   const base = (cardDef(breaker).strength ?? 0) + (breakerScript(breaker)?.strengthModifier?.(state, breaker) ?? 0) + fromCards;

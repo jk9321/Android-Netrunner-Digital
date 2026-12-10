@@ -1,7 +1,7 @@
 import { CardInstance, GameState, ServerState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript, locateCorpCard } from '../core';
 import { runDestination } from '../core/engine/priority';
 import type { PromptChoice } from '../core/types/prompts';
-import { boostCostOf, breakableTogether, breakBlocker, breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, isIcebreaker, encounteredIce, onlyIcebreakersBlocker } from '../core/engine/ice';
+import { boostCostOf, breakableTogether, breakBlocker, breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, isIcebreaker, encounteredIce, onlyIcebreakersBlocker, strengthSources, StrengthSources } from '../core/engine/ice';
 import { activeIceScript, iceHushed } from '../core/engine/lostAbilities';
 import { BIOROID_PAID_LOCKED, encounterFlag, EncounterFlag, RunFlag, runFlagOf } from '../core/engine/flags';
 import { availableCredits, counters, currentMark, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
@@ -852,21 +852,25 @@ export interface PlanView {
 }
 
 /**
- * The engine's strength and break-limit reads the break plans ask, once per board and card object (each scans every
- * active card for modifiers: ice.ts iceStrength, breakerStrength, breakBlocker): the walk asks the same board for every
- * breaker at every ice many times over. Keyed by the state and the card object, as the value is the engine's answer for
- * exactly those; exact only while nothing writes to a state or card after it was asked. In the tests (frameChecks on)
- * the state is frozen once asked (askedFreeze) and every value served is read again from the engine and must match.
+ * The engine's strength and break-limit reads the break plans ask (ice.ts iceStrength, breakerStrength, breakBlocker),
+ * once per board and card object: the walk asks the same board for every breaker at every ice many times over. A board's
+ * first read also lists its strength sources (ice.ts strengthSources: the few active cards with such a modifier), so
+ * each read the board has not served yet visits those in place of every active card. Keyed by the state and the card
+ * object, as the value is the engine's answer for exactly those; exact only while nothing writes to a state or card
+ * after it was asked. In the tests (frameChecks on) the state is frozen once asked (askedFreeze) and every value served
+ * is read again from the engine, without the sources, and must match.
  */
-const boardReads = new WeakMap<GameState, WeakMap<CardInstance, Map<string, number>>>();
-function boardRead(state: GameState, card: CardInstance, key: string, read: () => number): number {
-  let byCard = boardReads.get(state);
-  if (!byCard) boardReads.set(freezeAsked(state), (byCard = new WeakMap()));
-  let reads = byCard.get(card);
-  if (!reads) byCard.set(card, (reads = new Map()));
+type BoardReads = { sources: StrengthSources; byCard: WeakMap<CardInstance, Map<string, number>> };
+const boardReads = new WeakMap<GameState, BoardReads>();
+function boardRead(state: GameState, card: CardInstance, key: string, read: (sources?: StrengthSources) => number): number {
+  let board = boardReads.get(state);
+  if (!board) boardReads.set(freezeAsked(state), (board = { sources: strengthSources(state), byCard: new WeakMap() }));
+  let reads = board.byCard.get(card);
+  if (!reads) board.byCard.set(card, (reads = new Map()));
   const known = reads.get(key);
   if (known === undefined) {
-    const value = read();
+    const value = read(board.sources);
+    if (frameChecks.on && !Object.is(read(), value)) throw new Error(`boardRead ${key} of ${card.instanceId}: ${value} from the board's sources, ${read()} from every active card`);
     reads.set(key, value);
     return value;
   }
@@ -877,15 +881,16 @@ function boardRead(state: GameState, card: CardInstance, key: string, read: () =
   return known;
 }
 /** iceStrength on this board, read once per board and ice. */
-export const iceStrengthOn = (state: GameState, ice: CardInstance): number => boardRead(state, ice, 'ice', () => iceStrength(state, ice));
+export const iceStrengthOn = (state: GameState, ice: CardInstance): number => boardRead(state, ice, 'ice', sources => iceStrength(state, ice, sources));
 /** breakerStrength on this board, read once per board and breaker. */
-export const breakerStrengthOn = (state: GameState, breaker: CardInstance): number => boardRead(state, breaker, 'breaker', () => breakerStrength(state, breaker));
+export const breakerStrengthOn = (state: GameState, breaker: CardInstance): number => boardRead(state, breaker, 'breaker', sources => breakerStrength(state, breaker, sources));
 
 /**
  * R-261a: how many of the ice's open subroutines `breaker` may break in an encounter with it in this run (the engine's
- * breakableTogether: a blocker's 0, a limit's count), or Infinity where nothing stops it breaking them all.
+ * breakableTogether: a blocker's 0, a limit's count), or Infinity where nothing stops it breaking them all. `sources`:
+ * this board's strengthSources, when the caller has them.
  */
-export function breakRoom(state: GameState, ice: CardInstance, breaker: CardInstance | null): number {
+export function breakRoom(state: GameState, ice: CardInstance, breaker: CardInstance | null, sources?: StrengthSources): number {
   // An ice with no break limit of its own: all of them, or none while the card is stopped (breakableTogether's own
   // answer, read without listing the subroutines: this is on breakPlans' hot path). Hush only takes abilities away, so
   // the printed script answers first; breakBlocker is asked only where it can stop the card (a printed fracters-only
@@ -895,7 +900,7 @@ export function breakRoom(state: GameState, ice: CardInstance, breaker: CardInst
   const printed = iceScript(ice);
   if (!printed?.breakRestriction || !activeIceScript(state, ice)?.breakRestriction) {
     const asked = printed?.fracterOnly || (breaker && (state.activeRun || isBioroid(ice))) || (state.corp.lockdown && !(breaker && isIcebreaker(breaker)));
-    return asked && breakBlocker(state, ice, breaker) ? 0 : Infinity;
+    return asked && breakBlocker(state, ice, breaker, sources) ? 0 : Infinity;
   }
   const room = breakableTogether(state, ice, breaker).length;
   const enc = state.activeRun?.encounter?.iceId === ice.instanceId ? state.activeRun.encounter : null;
@@ -903,9 +908,12 @@ export function breakRoom(state: GameState, ice: CardInstance, breaker: CardInst
   return room < open ? room : Infinity;
 }
 
-/** breakRoom on this board, read once per board, ice and breaker; `nextRun`: for a run not yet begun, so without the run in progress's limits. */
+/**
+ * breakRoom on this board, read once per board, ice and breaker; `nextRun`: for a run not yet begun, so without the run
+ * in progress's limits (a board without its run: its active cards can differ, Direct Access, so the sources are not passed).
+ */
 function breakRoomOn(state: GameState, ice: CardInstance, breaker: CardInstance, nextRun: boolean): number {
-  return boardRead(state, ice, `room:${breaker.instanceId}:${nextRun ? 'next' : 'now'}`, () => breakRoom(nextRun ? { ...state, activeRun: null } : state, ice, breaker));
+  return boardRead(state, ice, `room:${breaker.instanceId}:${nextRun ? 'next' : 'now'}`, sources => (nextRun ? breakRoom({ ...state, activeRun: null }, ice, breaker) : breakRoom(state, ice, breaker, sources)));
 }
 
 /** A copy-breaker's faceup hosted copies on the board (the engine turns a used one facedown, its `facedown` token). */
