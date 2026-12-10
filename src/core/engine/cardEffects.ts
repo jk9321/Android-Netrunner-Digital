@@ -921,6 +921,7 @@ export function charge(state: GameState, card: CardInstance, sourceTitle: string
   if (counters(card, 'power') === 0) return false;
   addCounters(card, 'power', 1);
   addLog(state, 'runner', `${sourceTitle}: Runner charged ${cardDef(card).title}.`);
+  getCardScript(card.cardCode)?.onCharged?.({ state, card, side: 'runner' });
   return true;
 }
 
