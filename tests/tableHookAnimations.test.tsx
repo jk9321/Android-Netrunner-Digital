@@ -42,7 +42,7 @@ import { Pile } from '../src/ui/components/Pile';
 import { RunnerBoard } from '../src/ui/components/RunnerBoard';
 import { ServerColumn } from '../src/ui/components/ServerColumn';
 import { SideStrip } from '../src/ui/components/SideStrip';
-import { IdentityPulseRing } from '../src/ui/components/TableFxOverlay';
+import { IdentityPulseRing, resolveTracePlugPoint } from '../src/ui/components/TableFxOverlay';
 import { GameStateContext } from '../src/ui/liveValues';
 import { TabletopHoverContext } from '../src/ui/tabletopHover';
 import { renderAs } from './seatHelpers';
@@ -814,5 +814,30 @@ describe('Wired TableHooks animations', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('17. Run circuit conduit plug point tracks the bottom of RunnerTraceIndicator up the server stack (and top when mirrored)', () => {
+    const box = { left: 100, top: 50 };
+    const serverRect = { left: 300, right: 440, top: 80, bottom: 380, width: 140 };
+    const outerIceSlot = { left: 309, top: 280, bottom: 368, width: 122, height: 88 };
+    const innerIceSlot = { left: 309, top: 184, bottom: 272, width: 122, height: 88 };
+    const rootSlot = { left: 309, top: 104, bottom: 176, width: 122, height: 72 };
+
+    // Runner on bottom: plug point stays attached to bottom of the active RunnerTraceIndicator bar (-6px inset) and rises as Runner progresses
+    const pOuter = resolveTracePlugPoint(serverRect, outerIceSlot, box, true);
+    const pInner = resolveTracePlugPoint(serverRect, innerIceSlot, box, true);
+    const pRoot = resolveTracePlugPoint(serverRect, rootSlot, box, true);
+    expect(pOuter).toEqual({ x: 203.5, y: 312 });
+    expect(pInner).toEqual({ x: 203.5, y: 216 });
+    expect(pRoot).toEqual({ x: 203.5, y: 120 });
+    expect(pRoot.y).toBeLessThan(pInner.y);
+    expect(pInner.y).toBeLessThan(pOuter.y);
+
+    // Mirrored board (Corp on bottom, Runner on top): attaches to top edge (+6px inset) of active indicator
+    const pMirrored = resolveTracePlugPoint(serverRect, innerIceSlot, box, false);
+    expect(pMirrored).toEqual({ x: 203.5, y: 140 });
+
+    // Fallback when no indicator slot is mounted
+    expect(resolveTracePlugPoint(serverRect, null, box, true)).toEqual({ x: 204, y: 308 });
   });
 });
