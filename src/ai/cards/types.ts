@@ -388,6 +388,12 @@ export interface CardAI {
   placesCounters?: (state: GameState) => number;
   /** A trap's worth of one counter placed on it by an effect, `bluff` the generic trap's run drawn (placedCounterWorth; V-B B6). */
   placedCounter?: (state: GameState, card: CardInstance, bluff: number) => number;
+  /**
+   * The card can take a card back out of Archives before the Runner's next turn (Spin Doctor and Moon Pool rezzed, Project
+   * Ingatan scored with a counter): read by Jeff's Archives rule (prompts.ts archivesRuleAnswers), which then leaves the
+   * Corp's pick to the chain, which sees the return.
+   */
+  archivesReturn?: (state: GameState, card: CardInstance) => boolean;
   /** A rezzed card whose rez effect is done: its worth on the board as `viewer` knows it (Spin Doctor; corpCardValue; V-B B6). */
   spent?: (state: GameState, viewer: SideCode, card: CardInstance) => number;
   /** Advanceable ice: one more counter's worth, `left` still needed, in place of the Runner's cost step (iceAdvanceWorth; V-B B6). */

@@ -741,6 +741,14 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
 }
 
 /**
+ * A card that takes a card back out of Archives before the Runner's next turn (CardAI archivesReturn): the chain prices
+ * the return, so an agenda sent there and brought back is the Corp's own play, and Jeff's Archives rule stands aside.
+ */
+function archivesReturns(state: GameState): boolean {
+  return [...Object.values(state.corp.servers).flatMap(v => v.root), ...state.corp.scoreArea].some(c => CARDS[c.cardCode]?.archivesReturn?.(state, c));
+}
+
+/**
  * Jeff's Archives rule ("never discard an agenda while a non-agenda is available", rez rules memo): the Corp's answers to
  * a pick of cards that lists an agenda in HQ (Hansei Review's, Plutus's, the discard to hand size, 5.6.3a) that send no more agendas to Archives than the
  * fewest any answer sends, as answer keys (JSON); undefined for any other prompt. A stopgap until the board value prices
@@ -752,6 +760,7 @@ export function archivesRuleAnswers(state: GameState): Set<string> | undefined {
   if (prompt?.side !== 'corp' || (prompt.kind !== 'effect_cards' && prompt.kind !== 'discard')) return undefined;
   const listed = prompt.kind === 'discard' ? state.corp.hq.map(c => c.instanceId) : prompt.candidateIds;
   if (!listed.some(id => state.corp.hq.some(c => c.instanceId === id && cardDef(c).type_code === 'agenda'))) return undefined;
+  if (archivesReturns(state)) return undefined;
   const archived = promptAnswers(state, 'corp').map(a => {
     const after = simulate(state, a);
     return { key: JSON.stringify(a), n: after ? [...after.corp.archives.faceUp, ...after.corp.archives.faceDown].filter(c => cardDef(c).type_code === 'agenda').length : Infinity };
@@ -1295,7 +1304,7 @@ function greedyDiscard(
     step.count = chosen.length + 1;
     // Jeff's Archives rule (archivesRuleAnswers): the Corp discards an agenda only once no other card is left to discard
     const agenda = (id: string) => cardDef(findCardAnywhere(state, id)!).type_code === 'agenda';
-    const spare = side === 'corp' && ids.some(id => !chosen.includes(id) && !agenda(id));
+    const spare = side === 'corp' && !archivesReturns(state) && ids.some(id => !chosen.includes(id) && !agenda(id));
     let bestId = ids.find(id => !chosen.includes(id) && !(spare && agenda(id)))!;
     let bestScore = -Infinity;
     for (const id of ids) {

@@ -273,6 +273,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Moon Pool: removed from the game to trash 2 from HQ, shuffle 2 from Archives into R&D, an advancement counter per agenda
   '33042': {
     synergy: { gives: { advance: 0.5, discard: 1 } },
+    archivesReturn: (_state, card) => card.isRezzed,
     value: { keep: 1 },
     corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, cardRate(state, 'corp', 'now') - cost) }),
   },
