@@ -1,0 +1,40 @@
+Learn corp-1 step 1 (screen) at 80f7ae4dff4868454c75f138f54f270a93608abe, side corp
+pairs 10000, read 9983, dropped 17; capped games plus 84, minus 84, both 17; mean game 94.4 s
+screen: residual SD 0.567, mean diff -0.02 points, BH 0.1: 0 pass
+    group:creditSlide               1.28 +/- 0.57  swing x1.5  z 2.26  p 0.0238
+    group:click                    -1.18 +/- 0.57  swing x1.250 (bound)  z -2.08  p 0.0371
+    group:POINT_STEPS              -1.18 +/- 0.57  swing x1.5  z -2.08  p 0.0371
+    group:tagReady                 -1.06 +/- 0.57  swing x1.5  z -1.87  p 0.0612
+    subOrEndRun                     1.04 +/- 0.57  swing x1.5  z 1.84  p 0.0662
+    group:SOON                     -1.02 +/- 0.57  swing x1.5  z -1.80  p 0.0716
+    group:econ                      0.90 +/- 0.57  swing x1.5  z 1.59  p 0.1119
+    group:hand                     -0.86 +/- 0.57  swing x1.5  z -1.52  p 0.1288
+    group:tagClock                  0.80 +/- 0.57  swing x1.5  z 1.41  p 0.1576
+    group:ice                      -0.68 +/- 0.57  swing x1.5  z -1.20  p 0.2297
+    group:prompt                    0.64 +/- 0.57  swing x1.5  z 1.13  p 0.2583
+    group:money                    -0.54 +/- 0.57  swing x1.246 (bound)  z -0.95  p 0.3402
+    group:sub.install               0.52 +/- 0.57  swing x1.5  z 0.92  p 0.3584
+    group:trashedCardCost           0.46 +/- 0.57  swing x1.5  z 0.81  p 0.4165
+    weakIce                        -0.46 +/- 0.57  swing x1.5  z -0.81  p 0.4165
+    corpPoints                      0.44 +/- 0.57  swing x1.5  z 0.78  p 0.4371
+    group:bluff                     0.44 +/- 0.57  swing x1.5  z 0.78  p 0.4371
+    group:stop                     -0.38 +/- 0.57  swing x1.5  z -0.67  p 0.5021
+    subDiviner                     -0.36 +/- 0.57  swing x1.5  z -0.64  p 0.5249
+    group:runOdds                  -0.36 +/- 0.57  swing x1.116 (bound)  z -0.64  p 0.5249
+    group:agenda                    0.32 +/- 0.57  swing x1.5  z 0.57  p 0.5719
+    group:damage                    0.32 +/- 0.57  swing x1.5  z 0.57  p 0.5719
+    group:buildTarget              -0.22 +/- 0.57  swing x1.5  z -0.39  p 0.6976
+    group:payoutRisk                0.14 +/- 0.57  swing x1.092 (bound)  z 0.25  p 0.8047
+    group:digValue                  0.14 +/- 0.57  swing x1.5  z 0.25  p 0.8047
+    payoutClickWait                 0.10 +/- 0.57  swing x1.360 (bound)  z 0.18  p 0.8598
+    group:sub.corpGain              0.10 +/- 0.57  swing x1.5  z 0.18  p 0.8598
+    group:rezShare                 -0.06 +/- 0.57  swing x1.5  z -0.11  p 0.9156
+    group:tags                      0.04 +/- 0.57  swing x1.5  z 0.07  p 0.9437
+    group:iceGuard                 -0.04 +/- 0.57  swing x1.5  z -0.07  p 0.9437
+screen margin read (9979 pairs with end states): correlation of win and margin differences 0.916
+margin read, BH 0.1 with the win read's sign: 2 pass: group:creditSlide group:tagReady
+  * group:creditSlide            margin    2.62 +/- 0.87  z 3.00  p 0.0027
+  * group:tagReady               margin   -2.44 +/- 0.87  z -2.80  p 0.0051
+    group:SOON                   margin   -2.18 +/- 0.87  z -2.49  p 0.0126
+    group:POINT_STEPS            margin   -1.81 +/- 0.87  z -2.07  p 0.0380
+next: step 2 (spsa)
