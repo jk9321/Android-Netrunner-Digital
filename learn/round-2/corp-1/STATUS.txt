@@ -1,1 +1,1 @@
-2026-12-10T17:00:19Z run 48586284419 step 9 (spsa) pairs 0-1800: step done, next step 10 (spsa)
+2026-12-10T18:42:45Z run 48599819733 step 10 (spsa) pairs 0-1600: part done, next part of step 10
