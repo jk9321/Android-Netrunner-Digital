@@ -277,7 +277,7 @@ export function useGameController(config: GameConfig, saved: SavedGame | null) {
         // Beta builds: the timing readout records every answer, a cancelled ask's too (the computer still did the work)
         if (__BETA_TOOLS__ && ask.question) {
           const decks = { seed: config.seed, aiSide, corp: config.corpDeck.name, runner: config.runnerDeck.name, difficulty: config.difficulty };
-          recordAiTiming(decks, askedState, aiSide, ask.question, performance.now() - asked);
+          recordAiTiming(decks, askedState, aiSide, ask.question, performance.now() - asked, ai.timingOf(ask.request));
         }
         if (cancelled) return;
         const targetDelay = AI_SPEED_MS[savedAiSpeed()];

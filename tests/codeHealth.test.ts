@@ -209,9 +209,11 @@ describe('AI code health (audit guards)', () => {
     // The context field is touched in diagnostics.ts only, once in each helper (tally, note, inReply; clockOn went with the threat model, ai-threat-delete)
     expect(files.filter(f => f !== 'diagnostics.ts' && /\.diagnostics\b/.test(text(f))), 'write through tally / note').toEqual([]);
     expect([...text('diagnostics.ts').matchAll(/pricing\(\)\.diagnostics/g)].length).toBe(3);
-    // The setup functions that hand out the sink are for scripts and tests, never imported by the AI itself
+    // The setup functions that hand out the sink are for scripts and tests, never imported by the AI itself; askTiming.ts
+    // is the app's boundary (the beta timing readout's sink around one ask, worker.ts and client.ts), not AI logic
     const setup = files.filter(f => /import \{[^}]*\b(installDiagnostics|withDiagnostics|newDiagnostics)\b[^}]*\} from '\.\/diagnostics'/.test(text(f)));
-    expect(setup).toEqual([]);
+    expect(setup).toEqual(['askTiming.ts']);
+    expect(files.filter(f => /from '\.\.?\/askTiming'/.test(text(f))).map(f => f.replace(/\\/g, '/')).sort(), 'askTiming is for the app boundary only').toEqual(['client.ts', 'worker.ts']);
     const exported = [...text('diagnostics.ts').matchAll(/^export (?:const|function|interface|type) (\w+)/gm)].map(m => m[1]).sort();
     expect(exported).toEqual(['Diagnostics', 'inReply', 'installDiagnostics', 'newDiagnostics', 'note', 'tally', 'unsunk', 'withDiagnostics']);
   });
