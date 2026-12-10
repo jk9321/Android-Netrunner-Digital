@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { answerPrompt, psiBid } from '../src/ai/prompts';
 import { bestBreakPlan, knownSubroutineCost } from '../src/ai/runs';
-import { giveCard, installIceForTest, installProgramForTest, newGame, scoreForTest, startRunnerTurn } from './helpers';
+import { giveCard, installIceForTest, installProgramForTest, newGame, onCopy, scoreForTest, startRunnerTurn } from './helpers';
 import { createCardInstance, findCardAnywhere, GameState } from '../src/core';
 
 const L = { airblade: '34022', audrey: '34004', banner: '34005', lobisomem: '34090', spike: '34092', slap: '34026', ablative: '34034', valentao: '34060', piranhas: '34117', capacitor: '34116' };
@@ -33,10 +33,10 @@ describe('Liberation AI', () => {
     startRunnerTurn(s);
     const audrey = program(s, L.audrey);
     const ice = iceOn(s, L.ablative); // barrier, strength 1, End the run
-    expect(bestBreakPlan(s, ice, 1)).toBeNull();
+    expect(onCopy(s, ice, (t, c) => bestBreakPlan(t, c, 1))).toBeNull();
     audrey.tokens.virus = 1;
     giveCard(s, 'runner', '30001');
-    const plan = bestBreakPlan(s, ice, 1)!;
+    const plan = onCopy(s, ice, (t, c) => bestBreakPlan(t, c, 1))!;
     expect(plan.breaker.instanceId).toBe(audrey.instanceId);
     expect(plan.boostsNeeded).toBe(1);
     // A copy: the asked state is read only (its discard is priced by damageWorth since R-253, which freezes it in tests)
@@ -50,17 +50,17 @@ describe('Liberation AI', () => {
     startRunnerTurn(s);
     const lobisomem = program(s, L.lobisomem);
     const ice = iceOn(s, L.ablative);
-    expect(bestBreakPlan(s, ice, 1)).toBeNull();
+    expect(onCopy(s, ice, (t, c) => bestBreakPlan(t, c, 1))).toBeNull();
     lobisomem.tokens.power = 1;
-    expect(bestBreakPlan(s, ice, 1)).toMatchObject({ breakByAbility: true, boostsNeeded: 0 });
+    expect(onCopy(s, ice, (t, c) => bestBreakPlan(t, c, 1))).toMatchObject({ breakByAbility: true, boostsNeeded: 0 });
   });
 
   it('Banner: 2 credits get it through a barrier that only ends the run', () => {
     const s = newGame();
     startRunnerTurn(s);
     program(s, L.banner);
-    expect(bestBreakPlan(s, iceOn(s, L.ablative), 1)).toMatchObject({ credits: 2, breakByAbility: true });
-    expect(bestBreakPlan(s, iceOn(s, GRUBBER, 'rd'), 2)).toBeNull(); // Grubber's subroutines do more than end the run
+    expect(onCopy(s, iceOn(s, L.ablative), (t, c) => bestBreakPlan(t, c, 1))).toMatchObject({ credits: 2, breakByAbility: true });
+    expect(onCopy(s, iceOn(s, GRUBBER, 'rd'), (t, c) => bestBreakPlan(t, c, 2))).toBeNull(); // Grubber's subroutines do more than end the run
   });
 
   it('Pressure Spike: plans on +9 for 2 credits at threat 4', () => {
@@ -68,10 +68,10 @@ describe('Liberation AI', () => {
     startRunnerTurn(s);
     program(s, L.spike);
     const ice = iceOn(s, GRUBBER);
-    const normal = bestBreakPlan(s, ice, 2)!;
+    const normal = onCopy(s, ice, (t, c) => bestBreakPlan(t, c, 2))!;
     expect(normal.boostByAbility).toBeFalsy();
     s.corp.score = 4;
-    const spike = bestBreakPlan(s, ice, 2)!;
+    const spike = onCopy(s, ice, (t, c) => bestBreakPlan(t, c, 2))!;
     expect(spike).toMatchObject({ boostByAbility: true, boostsNeeded: 1 });
     expect(spike.credits).toBeLessThan(normal.credits);
   });

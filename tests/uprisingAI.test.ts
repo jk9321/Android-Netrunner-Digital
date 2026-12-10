@@ -14,7 +14,7 @@ import { CARDS } from '../src/ai/cards';
 import { abilityUsedKey } from '../src/core/engine/actions/ability';
 import { clearBuildTargets } from '../src/ai/valueModel';
 import { inDecision } from './helpers/pricing';
-import { cont, giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, run, scoreForTest, startRunnerTurn } from './helpers';
+import { cont, giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, onCopy, run, scoreForTest, startRunnerTurn } from './helpers';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 
@@ -119,10 +119,10 @@ describe('Uprising shared facts: break limits and prices', () => {
     const gate = installIceForTest(s, SG.whitespace, 'hq');
     const euler = rig(s, U.euler, 'programs', true);
     s.runner.credits = 10;
-    const now = breakPlans(s, card(s, gate), 1).find(p => p.plan.breaker.instanceId === euler)!;
+    const now = onCopy(s, card(s, gate), (t, c) => breakPlans(t, c, 1)).find(p => p.plan.breaker.instanceId === euler)!;
     expect(now.plan.credits).toBe(0);
     card(s, euler).installedTurn = 'earlier';
-    expect(breakPlans(s, card(s, gate), 1).find(p => p.plan.breaker.instanceId === euler)!.plan.credits).toBe(2);
+    expect(onCopy(s, card(s, gate), (t, c) => breakPlans(t, c, 1)).find(p => p.plan.breaker.instanceId === euler)!.plan.credits).toBe(2);
   });
 
   it('Penrose: breaks a barrier only the turn it is installed; its boost needs stealth credits', () => {
@@ -131,7 +131,7 @@ describe('Uprising shared facts: break limits and prices', () => {
     const pharos = installIceForTest(s, SG.pharos, 'rd');
     const penrose = rig(s, U.penrose, 'programs', true);
     s.runner.credits = 20;
-    const of = (ice: string) => breakPlans(s, card(s, ice), 1).find(p => p.plan.breaker.instanceId === penrose);
+    const of = (ice: string) => onCopy(s, card(s, ice), (t, c) => breakPlans(t, c, 1)).find(p => p.plan.breaker.instanceId === penrose);
     // Palisade at its strength 2: no boost, so no stealth credit needed
     expect(of(palisade)?.plan.credits).toBe(1);
     // Pharos (strength 5): +3 for 1 stealth credit, none in the rig
@@ -150,7 +150,7 @@ describe('Uprising shared facts: break limits and prices', () => {
     const tithe = installIceForTest(s, SG.tithe, 'hq');
     const odore = rig(s, U.odore);
     s.runner.credits = 20;
-    const of = () => breakPlans(s, card(s, tithe), 1).find(p => p.plan.breaker.instanceId === odore)!.plan;
+    const of = () => onCopy(s, card(s, tithe), (t, c) => breakPlans(t, c, 1)).find(p => p.plan.breaker.instanceId === odore)!.plan;
     // Tithe strength 1 vs Odore 0: one boost for 3, and the break for 2
     expect(of().credits).toBe(5);
     for (const code of ['26072', '26073', '26095']) rig(s, code, 'resources'); // Mystic Maemi, Paladin Poemu, DreamNet

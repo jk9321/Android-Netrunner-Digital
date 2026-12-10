@@ -14,8 +14,8 @@ import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes }
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
-import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
-import { modelling, P, plan, pricing, withPricing } from './pricing';
+import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, freezeAsked, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
+import { frameChecks, modelling, P, plan, pricing, withPricing } from './pricing';
 import { actingSide } from './synergy';
 import { CARDS, breachAccessOf, runnerTurnStartCountersOf, stolenPointsOf } from './cards';
 import { counterWorth, countersWorth } from './counterValues';
@@ -88,7 +88,7 @@ const keywordRes = new WeakMap<string[], RegExp>();
 function fitsIce(state: GameState, ice: CardInstance, fits: IceFits | undefined, types?: string[]): boolean {
   if (!fits) return true;
   if (fits.subtype && !(types ?? iceSubtypes(ice, state)).includes(fits.subtype)) return false;
-  if (fits.strengthAtMost !== undefined && iceStrength(state, ice) > fits.strengthAtMost) return false;
+  if (fits.strengthAtMost !== undefined && iceStrengthOn(state, ice) > fits.strengthAtMost) return false;
   if (fits.keywordAny) {
     let re = keywordRes.get(fits.keywordAny);
     if (!re) keywordRes.set(fits.keywordAny, (re = new RegExp(`\\b(${fits.keywordAny.join('|')})\\b`, 'i')));
@@ -852,6 +852,36 @@ export interface PlanView {
 }
 
 /**
+ * The engine's strength and break-limit reads the break plans ask, once per board and card object (each scans every
+ * active card for modifiers: ice.ts iceStrength, breakerStrength, breakBlocker): the walk asks the same board for every
+ * breaker at every ice many times over. Keyed by the state and the card object, as the value is the engine's answer for
+ * exactly those; exact only while nothing writes to a state or card after it was asked. In the tests (frameChecks on)
+ * the state is frozen once asked (askedFreeze) and every value served is read again from the engine and must match.
+ */
+const boardReads = new WeakMap<GameState, WeakMap<CardInstance, Map<string, number>>>();
+function boardRead(state: GameState, card: CardInstance, key: string, read: () => number): number {
+  let byCard = boardReads.get(state);
+  if (!byCard) boardReads.set(freezeAsked(state), (byCard = new WeakMap()));
+  let reads = byCard.get(card);
+  if (!reads) byCard.set(card, (reads = new Map()));
+  const known = reads.get(key);
+  if (known === undefined) {
+    const value = read();
+    reads.set(key, value);
+    return value;
+  }
+  if (frameChecks.on) {
+    const fresh = read();
+    if (!Object.is(fresh, known)) throw new Error(`boardRead ${key} of ${card.instanceId}: served ${known}, the board now reads ${fresh}`);
+  }
+  return known;
+}
+/** iceStrength on this board, read once per board and ice. */
+export const iceStrengthOn = (state: GameState, ice: CardInstance): number => boardRead(state, ice, 'ice', () => iceStrength(state, ice));
+/** breakerStrength on this board, read once per board and breaker. */
+export const breakerStrengthOn = (state: GameState, breaker: CardInstance): number => boardRead(state, breaker, 'breaker', () => breakerStrength(state, breaker));
+
+/**
  * R-261a: how many of the ice's open subroutines `breaker` may break in an encounter with it in this run (the engine's
  * breakableTogether: a blocker's 0, a limit's count), or Infinity where nothing stops it breaking them all.
  */
@@ -871,6 +901,11 @@ export function breakRoom(state: GameState, ice: CardInstance, breaker: CardInst
   const enc = state.activeRun?.encounter?.iceId === ice.instanceId ? state.activeRun.encounter : null;
   const open = enc ? enc.broken.filter(b => !b).length : iceSubroutines(state, ice).length;
   return room < open ? room : Infinity;
+}
+
+/** breakRoom on this board, read once per board, ice and breaker; `nextRun`: for a run not yet begun, so without the run in progress's limits. */
+function breakRoomOn(state: GameState, ice: CardInstance, breaker: CardInstance, nextRun: boolean): number {
+  return boardRead(state, ice, `room:${breaker.instanceId}:${nextRun ? 'next' : 'now'}`, () => breakRoom(nextRun ? { ...state, activeRun: null } : state, ice, breaker));
 }
 
 /** A copy-breaker's faceup hosted copies on the board (the engine turns a used one facedown, its `facedown` token). */
@@ -901,18 +936,18 @@ export function lowerView(rig: CardInstance[], virus: (c: CardInstance, i: numbe
 export function breakPlans(state: GameState, ice: CardInstance, subCount: number, view: PlanView = {}): { plan: BreakPlan; spends: PlanSpends }[] {
   if (subCount === 0) return [];
   const types = iceSubtypes(ice, state);
-  const iceStr = iceStrength(state, ice);
+  const iceStr = iceStrengthOn(state, ice);
   const plans: { plan: BreakPlan; spends: PlanSpends }[] = [];
   const low = view.lowers;
   // R-261a: the engine's break limits for an encounter with this ice in this run (breakableTogether: Hafrún's, Unsmiling
   // Tsarevna's, Hammer's), read ahead of the encounter; a run not yet begun has none of this run's
-  const limits = view.nextRun && state.activeRun ? { ...state, activeRun: null } : state;
+  const nextRun = !!(view.nextRun && state.activeRun);
   for (const breaker of installedIcebreakers(state)) {
     // Banner's use breaks nothing (its subroutines cannot end the run), so no break limit applies to it
-    if (subCount > breakRoom(limits, ice, breaker) && !runFactsOf(breaker.cardCode)?.breaker?.noEndRun) continue;
+    if (subCount > breakRoomOn(state, ice, breaker, nextRun) && !runFactsOf(breaker.cardCode)?.breaker?.noEndRun) continue;
     const base = plansAt(state, ice, breaker, types, iceStr, subCount, view);
     const per = low && low.counters > 0 && low.strength > 0 ? low.strength : 0;
-    const most = per ? Math.min(low!.counters, Math.ceil((iceStr - breakerStrength(state, breaker)) / per)) : 0;
+    const most = per ? Math.min(low!.counters, Math.ceil((iceStr - breakerStrengthOn(state, breaker)) / per)) : 0;
     if (most <= 0) {
       plans.push(...base);
       continue;
@@ -951,7 +986,7 @@ function dominates(u: { plan: BreakPlan; spends: PlanSpends; k: number }, v: { p
 function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, types: string[], iceStr: number, subCount: number, view: PlanView): { plan: BreakPlan; spends: PlanSpends }[] {
   const plans: { plan: BreakPlan; spends: PlanSpends }[] = [];
   const script = breakerScript(breaker);
-  const strength = breakerStrength(state, breaker);
+  const strength = breakerStrengthOn(state, breaker);
   // The breaker's own ways (its entry's runFacts.breaker): the branch order is part of the plan
   const facts = runFactsOf(breaker.cardCode)?.breaker;
   // Banner (no break ability): 2 credits and a barrier's subroutines can't end the run; only for barriers whose every subroutine just ends the run

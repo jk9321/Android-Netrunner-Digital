@@ -5,7 +5,7 @@ import { iceCost } from '../src/ai/runs';
 import { counterWorth } from '../src/ai/counterValues';
 import { GameState, activePrompt, executeAction, getLegalActions } from '../src/core';
 import { addCounters } from '../src/core/engine/cardEffects';
-import { answer, giveCard, installIceForTest, installProgramForTest, keepGoing, newGame, run, runIntoFirstIce, runnerInstall, setIdentity, useAbility } from './helpers';
+import { answer, giveCard, installIceForTest, installProgramForTest, keepGoing, newGame, onCopy, run, runIntoFirstIce, runnerInstall, setIdentity, useAbility } from './helpers';
 
 const BOTULUS = '30004';
 const TRANQUILIZER = '30017';
@@ -45,13 +45,13 @@ describe('Runner AI trojans', () => {
     let s = newGame();
     const ansel = installIceForTest(s, ANSEL, 'remote-9');
     const ice = s.corp.servers['remote-9'].ice[0];
-    const bare = iceCost(s, ice);
+    const bare = onCopy(s, ice, (t, c) => iceCost(t, c));
     let botulus: string;
     [s, botulus] = runnerInstall(s, BOTULUS, ansel);
-    const one = iceCost(s, s.corp.servers['remote-9'].ice[0]);
+    const one = onCopy(s, s.corp.servers['remote-9'].ice[0], (t, c) => iceCost(t, c));
     expect(one).toBeLessThan(bare);
     addCounters(find(s, botulus), 'virus', 2);
-    expect(iceCost(s, s.corp.servers['remote-9'].ice[0])).toBe(0);
+    expect(onCopy(s, s.corp.servers['remote-9'].ice[0], (t, c) => iceCost(t, c))).toBe(0);
   });
 
   // B3b (issue #68): the host's worth has one owner, counterValues.ts trojanHostWorth (input 2: a host's subroutines take

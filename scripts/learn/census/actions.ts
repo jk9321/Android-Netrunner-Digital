@@ -116,6 +116,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'runs:TRASH_WHAT': STATIC,
   'runs:LOOT_BOX': STATIC,
   'runs:GRIP_TYPES': STATIC,
+  'runs:boardReads': 'NONE: the engine\'s strength and break-limit reads per board and card (facts of the board, not a price)',
   'runs:factsCache': 'NONE: a subroutine text\'s parsed facts',
   'runs:BLOCKED': STATIC,
   'runs:SWAPPED_SUB': STATIC,

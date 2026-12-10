@@ -70,7 +70,7 @@ describe('run pricing', () => {
     const s = openHq();
     installIceForTest(s, PALISADE, 'hq'); // no breaker: it ends the run
     s.activeRun = { server: 'hq', phase: 'movement', icePosition: 1, isSuccessful: false, isJackedOut: false, cannotJackOut: false, accessQueue: [], encounter: null } as unknown as GameState['activeRun'];
-    expect(runRestWorth(s)).toBe(0); // the Palisade at position 0 is still ahead
+    expect(runRestWorth(structuredClone(s))).toBe(0); // the Palisade at position 0 is still ahead (a copy: an asked board is read only)
     s.activeRun!.icePosition = 0;
     s.activeRun!.phase = 'movement'; // past it now
     expect(runRestWorth(s)).toBeGreaterThan(0);

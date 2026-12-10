@@ -121,6 +121,7 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'prompts:facesShown': "not tripwired: the cards a prompt board's active prompt shows by face (F117 D1 (i); core/view.ts's face rule, read once per prompt state)",
   'cards/systemGateway:rootRd': "not tripwired: the decision root's R&D, carried to its look-aheads (not a value)",
   'runner/prompt:shownByState': "freezeAsked: the cards the engine's view shows the Runner in its prompt, per board (B3; tripwired since B4a, brief rev 1d)",
+  'runs:boardReads': "freezeAsked: the engine's strength and break-limit reads the break plans ask, per board and card object (not stateEntries: keyed by the card object too; re-read on every hit with frameChecks on)",
   'boards:built': "freezeAsked on the boards it serves: lever G's board after (board, action), the engine's output only (speed pass, addendum-g.md; frozen and seed in the key)",
 };
 

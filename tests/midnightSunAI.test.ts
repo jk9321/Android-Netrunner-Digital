@@ -10,7 +10,7 @@ import { evaluate } from '../src/ai/evaluate';
 import { playedWorth } from '../src/ai/handValues';
 import { inDecision } from './helpers/pricing';
 import { BIOROID_PAID_LOCKED } from '../src/core/engine/flags';
-import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoing, newGame, play, rezForTest, run, scoreForTest, setIdentity, startRunnerTurn } from './helpers';
+import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoing, newGame, onCopy, play, rezForTest, run, scoreForTest, setIdentity, startRunnerTurn } from './helpers';
 
 /**
  * Midnight Sun pinned boards (docs/new-card-set.md RULE-SET-STEP-4): one board per card that gives the AI a choice (an
@@ -248,11 +248,11 @@ describe('Midnight Sun shared facts: the readers', () => {
     const sentry = card(s, installIceForTest(s, M.anemone, 'hq'));
     const revolver = rig(s, M.revolver, 'programs');
     card(s, revolver).tokens.power = 6;
-    const plan = breakPlans(s, sentry, 1).find(p => p.plan.breaker.instanceId === revolver);
+    const plan = onCopy(s, sentry, (t, c) => breakPlans(t, c, 1)).find(p => p.plan.breaker.instanceId === revolver);
     expect(plan?.spends.counters).toEqual({ cardId: revolver, kind: 'power', n: 1 });
     expect(plan?.plan.credits).toBe(2); // one 2-credit boost: strength 1 to 4 against Anemone's 2
     card(s, revolver).tokens.power = 0;
-    expect(breakPlans(s, sentry, 1).find(p => p.plan.breaker.instanceId === revolver)).toBeUndefined();
+    expect(onCopy(s, sentry, (t, c) => breakPlans(t, c, 1)).find(p => p.plan.breaker.instanceId === revolver)).toBeUndefined();
   });
 
   it('Propeller boosts with its counters (+2 each), not for free', () => {
@@ -261,10 +261,10 @@ describe('Midnight Sun shared facts: the readers', () => {
     const prop = rig(s, M.propeller, 'programs');
     card(s, prop).tokens.power = 1;
     // Palisade is strength 2: one counter is enough
-    const plan = breakPlans(s, palisade, 1).find(p => p.plan.breaker.instanceId === prop);
+    const plan = onCopy(s, palisade, (t, c) => breakPlans(t, c, 1)).find(p => p.plan.breaker.instanceId === prop);
     expect(plan?.spends.counters).toEqual({ cardId: prop, kind: 'power', n: 1 });
     card(s, prop).tokens.power = 0;
-    expect(breakPlans(s, palisade, 1).find(p => p.plan.breaker.instanceId === prop)).toBeUndefined();
+    expect(onCopy(s, palisade, (t, c) => breakPlans(t, c, 1)).find(p => p.plan.breaker.instanceId === prop)).toBeUndefined();
   });
 
   it("Hyperbaric buys its strength with its own ability (2 credits a counter), the plan's boost", () => {

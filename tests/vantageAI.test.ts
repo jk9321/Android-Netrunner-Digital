@@ -7,7 +7,7 @@ import { runRank } from './helpers/pricing';
 import { perfectRecallTarget } from '../src/ai/corp/rez';
 import { bakerWantsFuel, boardPlansWorth } from '../src/ai/cardPlans';
 import { createAgent } from '../src/ai';
-import { giveCard, installIceForTest, installProgramForTest, newGame, run, runIntoFirstIce, runnerInstall, setIdentity, startRunnerTurn } from './helpers';
+import { giveCard, installIceForTest, installProgramForTest, newGame, onCopy, run, runIntoFirstIce, runnerInstall, setIdentity, startRunnerTurn } from './helpers';
 
 const V = { caveat: '36032', corsair: '36004', methuselah: '36020', baker: '36015', ansel2: '36028', paywall: '36052', grubber: '36050' };
 const agendaWorth = (points: number) => ALL_CARDS.find(d => d.type_code === 'agenda' && d.agenda_points === points && d.pack_code === 'sg')!.code;
@@ -46,9 +46,9 @@ describe('AI with Vantage Point cards', () => {
     installProgramForTest(s, V.corsair);
     const id = installIceForTest(s, V.grubber, 'hq'); // barrier, strength 5
     const grubber = s.corp.servers.hq.ice.find(c => c.instanceId === id)!;
-    expect(bestBreakPlan(s, grubber, 2)).toBeNull();
+    expect(onCopy(s, grubber, (t, c) => bestBreakPlan(t, c, 2))).toBeNull();
     methuselah(s, 2);
-    const plan = bestBreakPlan(s, grubber, 2);
+    const plan = onCopy(s, grubber, (t, c) => bestBreakPlan(t, c, 2));
     expect(plan?.breaker.cardCode).toBe(V.corsair);
     expect(plan?.boostsNeeded).toBe(2); // 5 strength: two -3s
     expect(plan?.credits).toBe(4); // 2 lowers and 2 breaks

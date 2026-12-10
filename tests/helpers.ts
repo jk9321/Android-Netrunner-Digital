@@ -1,4 +1,4 @@
-import { actingSide, createInitialGameState, createCardInstance, cardDef, currentStep, executeAction, getLegalActions, priorityHolder, GameAction, GameState, CardTypeCode, SideCode } from '../src/core';
+import { actingSide, createInitialGameState, createCardInstance, cardDef, currentStep, executeAction, findCardAnywhere, getLegalActions, priorityHolder, CardInstance, GameAction, GameState, CardTypeCode, SideCode } from '../src/core';
 import { GameSetup } from '../src/core/engine/gameState';
 import { sampleGameSetup } from './sampleDecks';
 
@@ -250,3 +250,12 @@ export function playout(seed: number, maxSteps: number, setup: GameSetup = sampl
   return state;
 }
 
+
+/**
+ * `ask` on a copy of `s`, with `card` as the copy holds it: a board the AI was asked about is read only (askedFreeze;
+ * its by-board reads hang on the state and card objects), so a test that edits its board between asks asks on copies.
+ */
+export function onCopy<T>(s: GameState, card: CardInstance, ask: (t: GameState, c: CardInstance) => T): T {
+  const t = structuredClone(s);
+  return ask(t, findCardAnywhere(t, card.instanceId)!);
+}
