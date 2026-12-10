@@ -32,7 +32,7 @@ import {
 import { deckGameSetup } from '../src/data/decks';
 import { getCardScript } from '../src/core/scripts';
 import { NOTHING_QUALIFIES_STEP } from '../src/core/scripts/types';
-import { STEAL_COST_STEP } from '../src/core/engine/actions/run';
+import { STEAL_COST_STEP, STEAL_PROGRAMS_STEP } from '../src/core/engine/actions/run';
 import { RESOURCE_TRASH_STEP } from '../src/core/engine/actions/basic';
 import { MEMORY_LIMIT_STEP } from '../src/core/engine/checkpoint';
 import { ABILITY_ORDER_STEP, abilityOrderHook } from '../src/core/engine/triggers';
@@ -415,7 +415,7 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
 }
 
 /** Steps the engine answers itself before any card script sees them (actions/prompt.ts). */
-const ENGINE_STEPS = new Set([NOTHING_QUALIFIES_STEP, STEAL_COST_STEP, RESOURCE_TRASH_STEP, MEMORY_LIMIT_STEP, ABILITY_ORDER_STEP]);
+const ENGINE_STEPS = new Set([NOTHING_QUALIFIES_STEP, STEAL_COST_STEP, STEAL_PROGRAMS_STEP, RESOURCE_TRASH_STEP, MEMORY_LIMIT_STEP, ABILITY_ORDER_STEP]);
 
 const title = (c: CardInstance) => {
   try {
