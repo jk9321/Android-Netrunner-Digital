@@ -1,0 +1,5 @@
+Learn corp-1 step 11 (spsa) at 80f7ae4dff4868454c75f138f54f270a93608abe, side corp
+pairs 1800, read 1795, dropped 5; capped games plus 10, minus 15, both 5; mean game 95.2 s
+spsa objective: result + 0.25 * margin, 1795 pairs scored
+spsa: a_k 2.7368, c_k 0.1027, held none; gradient 0.007 -0.002
+next: step 12 (spsa)
