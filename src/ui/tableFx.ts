@@ -138,6 +138,8 @@ export interface CardFlightEvent {
   targetCardId?: string;
   /** Agenda point value shown on scored / stolen agenda flights. */
   points?: number;
+  /** Horizontal centerline lane offset for center-staged spotlights (0 = center, ±0.5 / ±1 = side by side). */
+  stageLane?: number;
   /** Optional small stagger delay (ms) when multiple cards fly on the same action. */
   delayMs?: number;
 }
@@ -2105,6 +2107,49 @@ function commitStatCallout(c: Omit<StatCallout, 'id'>) {
   statCallouts.show(c.slot, { id: nextId++, ...c }, c.tone === 'score' ? SCORE_CALLOUT_MS : STAT_CALLOUT_MS);
 }
 
+const SPOTLIGHT_LANE_CANDIDATES = [0, 1, -1, 1.5, -1.5, 2, -2, 0.5, -0.5, 2.5, -2.5] as const;
+const SPOTLIGHT_STAGGER_MS = 110;
+
+function isSpotlightFlight(f: Pick<CardFlightEvent, 'kind' | 'staged'>): boolean {
+  return f.kind === 'play' || f.kind === 'score' || (f.kind === 'trash' && Boolean(f.staged));
+}
+
+function spotlightPriority(f: Pick<CardFlightEvent, 'kind'>): number {
+  return f.kind === 'score' ? 0 : f.kind === 'play' ? 1 : 2;
+}
+
+/**
+ * Assigns non-overlapping horizontal centerline lanes (`stageLane`) to center-staged spotlight flights
+ * (Play, Scored/Stolen, staged Trashed) so simultaneous or back-to-back spotlights appear side by side
+ * without shifting any already-flying card.
+ */
+function assignSpotlightLanes(existing: readonly CardFlightEvent[], incoming: CardFlightEvent[]): void {
+  const incomingSpotlights = incoming.filter(isSpotlightFlight);
+  if (incomingSpotlights.length === 0) return;
+
+  // Score flights stay first so their 0ms launch stays locked to SCORE_DOCK_DELAY_MS
+  const ordered = [...incomingSpotlights].sort((a, b) => spotlightPriority(a) - spotlightPriority(b));
+  const occupied = existing.filter(isSpotlightFlight).map(f => f.stageLane ?? 0);
+
+  if (occupied.length === 0) {
+    const count = ordered.length;
+    for (let i = 0; i < count; i++) {
+      ordered[i].stageLane = i - (count - 1) / 2;
+      if (i > 0) ordered[i].delayMs = (ordered[i].delayMs ?? 0) + i * SPOTLIGHT_STAGGER_MS;
+    }
+    return;
+  }
+
+  for (let i = 0; i < ordered.length; i++) {
+    const lane =
+      SPOTLIGHT_LANE_CANDIDATES.find(cand => occupied.every(o => Math.abs(o - cand) >= 0.95)) ??
+      occupied.length;
+    ordered[i].stageLane = lane;
+    occupied.push(lane);
+    if (i > 0) ordered[i].delayMs = (ordered[i].delayMs ?? 0) + i * SPOTLIGHT_STAGGER_MS;
+  }
+}
+
 /** Commit detected table FX into the UI store; each channel manages its own expiry timers. */
 export function emitTableFx(
   prev: GameState,
@@ -2216,6 +2261,7 @@ export function emitTableFx(
         incomingCards.show(flight.targetCardId, id, handoffMs);
       }
     }
+    assignSpotlightLanes(cardFlights.get(), added);
     cardFlights.add(added, f => (f.kind === 'trash' && f.staged ? STAGED_TRASH_MS : CARD_FLIGHT_MS[f.kind]) + (f.delayMs ?? 0));
   }
 

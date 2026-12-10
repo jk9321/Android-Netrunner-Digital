@@ -17,6 +17,7 @@ import {
   markedServerOf,
   useCardCharged,
   useCardDerezzed,
+  useCardFlights,
   useCardMoves,
   useCardReveals,
   useClickPulse,
@@ -744,6 +745,74 @@ describe('Wired TableHooks animations', () => {
       expect(coreStrip).toContain('fx-click-loss-fill');
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('16. Overlapping center-staged spotlights (multi-access trash + steal, or simultaneous multi-trash) take side-by-side centerline lanes', () => {
+    vi.useFakeTimers();
+    try {
+      // Case A: Multi-access back-to-back — Card 1 trashed staged (lane 0), then 250ms later Card 2 stolen (lane +1)
+      const s = newGame();
+      s.turnNumber = 2;
+      s.activePlayer = 'runner';
+      const trashId = installCorpForTest(s, NICO, 'remote-1', true);
+      const agendaId = installCorpForTest(s, OFFWORLD, 'remote-1', false);
+
+      const prev1 = structuredClone(s);
+      const [trashed] = s.corp.servers['remote-1'].root.splice(
+        s.corp.servers['remote-1'].root.findIndex(c => c.instanceId === trashId),
+        1,
+      );
+      s.corp.archives.faceUp.push(trashed);
+      emitTableFx(prev1, s, null);
+
+      let flights = readHook(() => useCardFlights());
+      expect(flights).toHaveLength(1);
+      expect(flights[0]).toMatchObject({ kind: 'trash', staged: true, stageLane: 0 });
+
+      // 250ms later (while Trashed spotlight is still active), Runner steals the agenda -> takes lane +1 side-by-side
+      vi.advanceTimersByTime(250);
+      const prev2 = structuredClone(s);
+      const [agenda] = s.corp.servers['remote-1'].root.splice(
+        s.corp.servers['remote-1'].root.findIndex(c => c.instanceId === agendaId),
+        1,
+      );
+      s.runner.scoreArea.push(agenda);
+      s.runner.score += 2;
+      emitTableFx(prev2, s, null);
+
+      flights = readHook(() => useCardFlights());
+      expect(flights).toHaveLength(2);
+      expect(flights.find(f => f.kind === 'trash' && f.staged)?.stageLane).toBe(0);
+      expect(flights.find(f => f.kind === 'score')?.stageLane).toBe(1);
+
+      // After both expire, next single spotlight returns cleanly to center (lane 0)
+      vi.advanceTimersByTime(2000);
+      expect(readHook(() => useCardFlights())).toHaveLength(0);
+
+      // Case B: Simultaneous trash + score in the same step -> symmetrical side-by-side pair (-0.5 and +0.5)
+      const sBoth = newGame();
+      sBoth.turnNumber = 2;
+      const b1 = installCorpForTest(sBoth, NICO, 'remote-1', true);
+      const b2 = installCorpForTest(sBoth, OFFWORLD, 'remote-1', true);
+      const prevBoth = structuredClone(sBoth);
+      const root = sBoth.corp.servers['remote-1'].root;
+      const [c1] = root.splice(root.findIndex(c => c.instanceId === b1), 1);
+      const [c2] = root.splice(root.findIndex(c => c.instanceId === b2), 1);
+      sBoth.corp.archives.faceUp.push(c1);
+      sBoth.runner.scoreArea.push(c2);
+      sBoth.runner.score += 2;
+      emitTableFx(prevBoth, sBoth, null);
+
+      const bothFlights = readHook(() => useCardFlights());
+      const scoreFlight = bothFlights.find(f => f.kind === 'score');
+      const trashFlight = bothFlights.find(f => f.kind === 'trash' && f.staged);
+      expect(scoreFlight?.stageLane).toBe(-0.5);
+      expect(scoreFlight?.delayMs ?? 0).toBe(0);
+      expect(trashFlight?.stageLane).toBe(0.5);
+      expect(trashFlight?.delayMs).toBe(110);
+    } finally {
+      vi.useRealTimers();
     }
   });
 });
