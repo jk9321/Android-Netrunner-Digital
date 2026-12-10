@@ -224,6 +224,19 @@ export function noteTrashedFromHand(state: GameState, cards: CardInstance[]): vo
 export function beforeCorpCardUninstalled(state: GameState, card: CardInstance): void {
   if (card.isRezzed) getCardScript(card.cardCode)?.onUninstall?.({ state, card, side: 'corp' });
   iceLeavingPosition(state, card);
+  forgetChosenCard(state, card);
+}
+
+/**
+ * A card that leaves play becomes a new object, and effects tied to the old one end (rules 1.12.1, 1.12.2): installed
+ * cards that chose it (Boomerang, Trieste Model Bioroids) no longer point at it, even if it is installed again.
+ */
+function forgetChosenCard(state: GameState, card: CardInstance): void {
+  const { programs, hardware, resources } = state.runner.rig;
+  const corp = Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]);
+  for (const c of [...corp, ...programs, ...hardware, ...resources]) {
+    if (c.chosenCardId === card.instanceId) delete c.chosenCardId;
+  }
 }
 
 /**

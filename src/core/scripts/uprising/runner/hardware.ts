@@ -157,6 +157,8 @@ const boomerangFlow = prompts({
 const boomerang: CardScript = {
   triggers: {
     installed: onInstall(ctx => {
+      // A reinstalled Boomerang is a new object: it never keeps an earlier copy's choice (rules 1.12.1)
+      delete ctx.card.chosenCardId;
       const ice = allIce(ctx.state);
       if (ice.length > 0) boomerangFlow.cards(ctx, 'target', cardsQuestion('runner', 'Boomerang: choose 1 installed piece of ice. Use Boomerang only during encounters with it.', ids(ice), 1, 1));
     }),
