@@ -1,6 +1,5 @@
 import { shuffleRunnerStack } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
-import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
 import { findInstalledCorpCard, removeCard } from '../../../engine/helpers';
@@ -22,12 +21,7 @@ import { gainCredits, iceLabel } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
 import { ids, isInstalled, isSelf } from './helpers';
 import { firstThisTurn } from '../../../engine/triggers';
-
-/** True while the Runner is encountering ice and can still break (before subroutines fire). */
-function inBreakWindow(state: GameState): boolean {
-  const encounter = state.activeRun?.encounter;
-  return Boolean(encounter && encounter.resolvingIndex === null && state.activeRun?.phase === 'encounter_ice' && !encounter.onEncounterPending);
-}
+import { inBreakWindow } from '../../cardHelpers';
 
 // Corsair (Icebreaker - Fracter): Interface -> 1 credit: Break 1 barrier subroutine.
 // 1 credit: The barrier you are encountering gets -3 strength for the remainder of this

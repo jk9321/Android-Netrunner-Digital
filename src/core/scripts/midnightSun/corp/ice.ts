@@ -1,21 +1,16 @@
-import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { addLog } from '../../../engine/log';
 import { dealDamage, giveTags, trashInstalledRunnerCard } from '../../../engine/damage';
-import { endTheRun } from '../../../engine/runEnd';
 import { iceSubtypes } from '../../../engine/ice';
 import { addCounters, availableCredits, corpTrashFromHQ, counters, derez, installedIce, loseCredits, spendCredits, trashInstalledCard } from '../../../engine/cardEffects';
 import { CardScript, Subroutine } from '../../types';
 import { gainCredits, takeFromRD } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
-import { hasKeyword, ids, installedCorpCards, isSelf, placeAdvancement, placeAdvancementQuestion, title, type, yesNo } from '../../liberation/corp/helpers';
+import { ids, installedCorpCards, isSelf, placeAdvancement, placeAdvancementQuestion, title, type, yesNo } from '../../liberation/corp/helpers';
 import { shuffleRD } from '../../../engine/rdKnowledge';
 import { BIOROID_PAID_LOCKED } from '../../../engine/flags';
-
-const endTheRunSub: Subroutine = { label: 'End the run.', resolve: ({ state }) => endTheRun(state) };
-
-const isHarmonic = (card: CardInstance) => hasKeyword(card, 'harmonic');
-const rezzedHarmonicIce = (state: GameState) => installedIce(state).filter(c => c.isRezzed && isHarmonic(c));
+import { isHarmonic, rezzedHarmonicIce } from '../../cardHelpers';
+import { endTheRunSub } from '../../cardHelpers';
 
 // Echo (Barrier - Harmonic): Whenever you rez a piece of harmonic ice, place 1 power counter on
 // this ice. This ice gains "[subroutine] End the run." for each hosted power counter.

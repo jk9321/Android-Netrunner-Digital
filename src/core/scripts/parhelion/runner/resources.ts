@@ -9,11 +9,7 @@ import { CardScript, EffectContext } from '../../types';
 import { gainCredits } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
 import { hasKeyword, ids, isInstalled, isSelf, place, spendLoad, title } from '../../liberation/runner/helpers';
-
-/** "When your turn begins" for an installed Runner card. */
-const runnerTurnBegins = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext, e: { side: string }) => {
-  if (e.side === 'runner' && isInstalled(ctx.state, ctx.card)) fn(ctx);
-};
+import { runnerTurnBegins } from '../../cardHelpers';
 
 // Tsakhia "Bankhar" Gantulga (Connection): When your turn begins, you may choose a server. During
 // the first encounter each turn with a piece of ice protecting the chosen server, whenever the Corp

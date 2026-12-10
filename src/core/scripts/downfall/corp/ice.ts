@@ -13,8 +13,7 @@ import { answerUnlessPays, gainCredits, unlessPaysQuestion } from '../../effects
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, trace } from '../../steps';
 import { hasKeyword, ids, isSelf, serverOf, title, type } from '../../liberation/corp/helpers';
 import { printedIndex } from '../../parhelion/corp/ice';
-
-const endTheRunSub: Subroutine = { label: 'End the run.', resolve: ({ state }) => endTheRun(state) };
+import { endTheRunSub } from '../../cardHelpers';
 
 // Hagen (Barrier - Destroyer): This ice gets −1 strength for each installed icebreaker.
 // [subroutine] Trash 1 installed program that is not a decoder, fracter, or killer. [subroutine]

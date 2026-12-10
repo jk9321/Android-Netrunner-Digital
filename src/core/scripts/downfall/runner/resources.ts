@@ -1,4 +1,3 @@
-import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { addLog } from '../../../engine/log';
 import { stealIgnoringCosts } from '../../../engine/actions/run';
@@ -24,11 +23,10 @@ import { trashTopOfRD } from '../../liberation/corp/helpers';
 import { CardScript, EffectContext } from '../../types';
 import { cardNameOptions, gainCredits, installableRunnerCards, installRunnerHostChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
-import { hasKeyword, ids, isInstalled, title, type, yesNo } from '../../liberation/runner/helpers';
+import { ids, isInstalled, title, type, yesNo } from '../../liberation/runner/helpers';
+import { runnerTurnBegins, isVirusProgram } from '../../cardHelpers';
 
-export const runnerTurnBegins = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext, e: { side: string }) => {
-  if (e.side === 'runner' && isInstalled(ctx.state, ctx.card)) fn(ctx);
-};
+export { runnerTurnBegins };
 export const onSteal = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext) => {
   if (isInstalled(ctx.state, ctx.card)) fn(ctx);
 };
@@ -127,11 +125,9 @@ const tricksterTaka: CardScript = {
   },
   ...takaUpkeep.script,
 };
-
 // The Nihilist (Connection - Seedy): The first time each turn you install a virus program, place 2
 // virus counters on this resource. When your turn begins, you may remove any 2 virus counters from
 // your installed cards. If you do, draw 2 cards unless the Corp trashes the top card of R&D.
-const isVirusProgram = (card: CardInstance) => type(card) === 'program' && hasKeyword(card, 'virus');
 const virusHosts = (state: GameState) => installedRunnerCards(state).filter(c => counters(c, 'virus') > 0);
 const virusTotal = (state: GameState) => installedRunnerCards(state).reduce((n, c) => n + counters(c, 'virus'), 0);
 

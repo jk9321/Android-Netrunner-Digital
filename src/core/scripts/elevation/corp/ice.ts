@@ -24,8 +24,7 @@ import { getCardScript } from '../../index';
 import { advanceableInstalled, installCorpChoice } from '../../effects';
 import { cards, CardsStep, cardsQuestion, choice, choiceQuestion, Flow, InstallData, NoData, prompts } from '../../steps';
 import { archivesCards, ids, installable, keywords, serverOf, type } from './helpers';
-
-const endTheRunSub: Subroutine = { label: 'End the run.', resolve: ({ state }) => endTheRun(state) };
+import { endTheRunSub } from '../../cardHelpers';
 
 const netDamageSub = (amount: number): Subroutine => ({ label: `Do ${amount} net damage.`, resolve: ({ state }) => void dealNetDamage(state, amount) });
 

@@ -10,8 +10,7 @@ import { addCounters, gainFromCard, moveUpgrade, noteRevealed, removeTags, takeB
 import { CardScript, EffectContext } from '../../types';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
 import { archivesCards, ids, isSelf, onceKey, serverOf, takeFromCorpZone, title, type } from './helpers';
-
-const installedCorpCards = (state: GameState) => Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]);
+import { installedCorpCards } from '../../cardHelpers';
 
 /** "When you score this agenda": the handler runs only for this agenda. */
 const onScore = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext, e: { card: CardInstance }) => isSelf(ctx, e.card) && fn(ctx);

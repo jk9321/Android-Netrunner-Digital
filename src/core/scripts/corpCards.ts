@@ -12,11 +12,9 @@ import { availableCredits, corpTrashFromHQ, drawForEffect, installedIce, loadCre
 import { CardScript, EffectContext } from './types';
 import { gainCredits } from './effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from './steps';
+import { isSelf, archivesCards } from './cardHelpers';
 
 /** Corp identities, agendas, assets and upgrades from System Gateway. */
-
-const isSelf = (ctx: EffectContext, card: CardInstance) => card.instanceId === ctx.card.instanceId;
-const archivesCards = (state: GameState) => [...state.corp.archives.faceUp, ...state.corp.archives.faceDown];
 
 /** Moves cards from Archives (either pile) into R&D and shuffles. */
 function shuffleArchivesIntoRD(state: GameState, ids: string[]): void {

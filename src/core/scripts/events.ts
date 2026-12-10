@@ -8,6 +8,7 @@ import { runnerInstallCost } from '../engine/actions/install';
 import { drawCardsAndNotify, drawForEffect } from '../engine/cardEffects';
 import { gainCredits, installRunnerTrashing, installableRunnerCards, loseClickIfAny } from './effects';
 import { cards, cardsQuestion, choice, choiceQuestion, ChoiceQuestion, InstallData, prompts } from './steps';
+import { runSource } from './cardHelpers';
 
 /** Runner events from System Gateway. */
 
@@ -143,8 +144,6 @@ function runTargetQuestion(ctx: EffectContext, serverIds: string[], cardTitle: s
   const options = serverIds.filter(id => !runBlocked(ctx.state, id)).map(id => ({ id, label: ctx.state.corp.servers[id].name }));
   return choiceQuestion('runner', `${cardTitle}: run which server?`, options);
 }
-
-const runSource = (ctx: EffectContext) => ({ cardCode: ctx.card.cardCode, instanceId: ctx.card.instanceId });
 
 // Tread Lightly: Run any server. During that run, the rez cost of each piece of
 // ice is increased by 3 credits.

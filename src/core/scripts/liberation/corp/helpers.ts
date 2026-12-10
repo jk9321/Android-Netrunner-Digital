@@ -1,6 +1,5 @@
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
-import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
 import { beforeCorpCardUninstalled, findInstalledCorpCard, iceInsertedAt, noteArchived, removeCard, revealInHand, turnKey } from '../../../engine/helpers';
 import { rezForFree } from '../../../engine/actions/corp';
@@ -11,47 +10,11 @@ import { gainFromCard, rezCost, useOncePerTurn } from '../../../engine/cardEffec
 import { EffectContext } from '../../types';
 import { advanceableInstalled, corpInstallOptions, corpZoneOf } from '../../effects';
 import { CardsQuestion, ChoiceQuestion } from '../../steps';
+import { isSelf, type, keywords, hasKeyword, title, ids, archivesCards, serverOf, installedCorpCards, yesNo, runOnServerOf, installable, takeFromCorpZone } from '../../cardHelpers';
 
-export const isSelf = (ctx: EffectContext, card: CardInstance) => card.instanceId === ctx.card.instanceId;
-
-export const type = (card: CardInstance) => cardDef(card).type_code;
-
-export const keywords = (card: CardInstance) => cardDef(card).keywords ?? '';
-
-export const hasKeyword = (card: CardInstance, word: string) => new RegExp(`\\b${word}\\b`, 'i').test(keywords(card));
-
-export const title = (card: CardInstance) => cardDef(card).title;
-
-export const ids = (cards: CardInstance[]) => cards.map(c => c.instanceId);
+export { isSelf, type, keywords, hasKeyword, title, ids, archivesCards, serverOf, installedCorpCards, yesNo, runOnServerOf, installable, takeFromCorpZone };
 
 export const onceKey = (card: CardInstance, n = 0) => `once:${card.instanceId}:${n}`;
-
-export const archivesCards = (state: GameState) => [...state.corp.archives.faceUp, ...state.corp.archives.faceDown];
-
-export const serverOf = (state: GameState, card: CardInstance) => findInstalledCorpCard(state, card.instanceId)?.server;
-
-export const installedCorpCards = (state: GameState) => Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]);
-
-export const yesNo = (yes: string, no = 'No') => [
-  { id: 'yes', label: yes },
-  { id: 'no', label: no },
-];
-
-/** A run is in progress against this card's server. */
-export const runOnServerOf = (state: GameState, card: CardInstance) => {
-  const run = state.activeRun;
-  return !!run && !run.accessOnly && serverOf(state, card)?.id === run.server;
-};
-
-/** Cards from these that could be installed now (with these options). */
-export const installable = (state: GameState, cards: CardInstance[], opts: Parameters<typeof corpInstallOptions>[2] = {}) =>
-  cards.filter(c => type(c) !== 'operation' && corpInstallOptions(state, c, opts).length > 0);
-
-/** Removes a card from whichever of R&D, HQ or Archives holds it. */
-export function takeFromCorpZone(state: GameState, card: CardInstance): void {
-  const { rd, hq, archives } = state.corp;
-  removeCard(rd, card) || removeCard(hq, card) || removeCard(archives.faceUp, card) || removeCard(archives.faceDown, card);
-}
 
 /** Adds a card from Archives to HQ, revealing it if it was faceup. */
 export function archivesToHQ(state: GameState, id: string, source: string): void {

@@ -1,34 +1,17 @@
-import { CardInstance } from '../../../types/card';
-import { GameState } from '../../../types/state';
 import { addLog } from '../../../engine/log';
 import { dealDamage, trashInstalledRunnerCard } from '../../../engine/damage';
 import { runnerTrashInstalledCorpCard, startRun } from '../../../engine/actions/run';
 import { firstThisTurn } from '../../../engine/triggers';
-import { addCounters, charge, chargeableCards, counters, currentMark, drawForEffect, identifyMark, removeCounters, removeTags } from '../../../engine/cardEffects';
+import { addCounters, chargeableCards, counters, currentMark, drawForEffect, identifyMark, removeCounters, removeTags } from '../../../engine/cardEffects';
 import { RunFlag, setRunFlag } from '../../../engine/flags';
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits, resolveSabotage, sabotageQuestion, SabotageData } from '../../effects';
-import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
-import { bypassIfStill, hasKeyword, ids, isInstalled, isSelf, remoteServers, runQuestion, runSource, title, type, yesNo } from '../../liberation/runner/helpers';
-
-const runnerTurnBegins = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext, e: { side: string }) => {
-  if (e.side === 'runner' && isInstalled(ctx.state, ctx.card)) fn(ctx);
-};
-
-/** "Charge 1 of your installed cards": the Runner chooses among those with a power counter (rules 10.10.2). */
-const chargeQuestion = (state: GameState, label: string, optional: boolean) => {
-  const targets = chargeableCards(state);
-  return targets.length > 0 ? cardsQuestion('runner', `${label}: ${optional ? 'you may ' : ''}charge 1 of your installed cards.`, ids(targets), optional ? 0 : 1, 1) : null;
-};
-const chargeChosen = (state: GameState, chosen: string[], label: string) => {
-  const card = chargeableCards(state).find(c => c.instanceId === chosen[0]);
-  if (card) charge(state, card, label);
-};
+import { cards, choice, choiceQuestion, prompts } from '../../steps';
+import { bypassIfStill, isInstalled, isSelf, remoteServers, runQuestion, runSource, title, type, yesNo } from '../../liberation/runner/helpers';
+import { runnerTurnBegins, chargeQuestion, chargeChosen, isVirusProgram } from '../../cardHelpers';
 
 // Avgustina Ivanovskaya (Connection): The first time each turn you install a virus program,
 // sabotage 1. (The Corp trashes 1 card of their choice from HQ or the top of R&D.)
-const isVirusProgram = (card: CardInstance) => type(card) === 'program' && hasKeyword(card, 'virus');
-
 const avgustinaFlow = prompts({
   sabotage: cards<SabotageData>(({ state }, a, data) => resolveSabotage(state, Number(data.x ?? 1), a.ids)),
 });

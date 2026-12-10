@@ -35,8 +35,7 @@ import {
 } from './helpers';
 import { firstThisTurn } from '../../../engine/triggers';
 import { RunFlag, runFlagOf, setRunFlag } from '../../../engine/flags';
-
-const endTheRunSub: Subroutine = { label: 'End the run.', resolve: ({ state }) => endTheRun(state) };
+import { endTheRunSub } from '../../cardHelpers';
 
 const netDamageSub = (n: number): Subroutine => ({ label: `Do ${n} net damage.`, resolve: ({ state }) => void dealNetDamage(state, n) });
 

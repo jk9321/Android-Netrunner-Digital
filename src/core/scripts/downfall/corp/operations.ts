@@ -12,8 +12,7 @@ import { CardScript, EffectContext } from '../../types';
 import { cardNameOptions, corpInstallOptions, gainCredits, installCorpChoice, takeFromRD } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
 import { ids, installable, installAmongQuestion, installedCorpCards, placeAdvancement, title, type } from '../../liberation/corp/helpers';
-
-const ranSuccessfullyLastTurn = (state: GameState) => state.runnerLastTurnRuns.some(r => r.successful);
+import { ranSuccessfullyLastTurn } from '../../cardHelpers';
 
 // Fully Operational: Gain 2[credit] or draw 2 cards. Repeat this process for each remote server
 // that has a card in its root and is protected by ice.

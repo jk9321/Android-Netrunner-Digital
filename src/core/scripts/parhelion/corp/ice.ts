@@ -5,17 +5,14 @@ import { dealDamage, giveTags, installedRunnerCards, trashInstalledRunnerCard } 
 import { endTheRun } from '../../../engine/runEnd';
 import { grantedBefore } from '../../../engine/ice';
 import { completeRez } from '../../../engine/actions/corp';
-import { availableCredits, corpTrashFromHQ, derez, drawForEffect, installedIce, loseCredits, spendCredits, trashInstalledCard } from '../../../engine/cardEffects';
+import { availableCredits, corpTrashFromHQ, derez, drawForEffect, loseCredits, spendCredits, trashInstalledCard } from '../../../engine/cardEffects';
 import { cannotBreakKey, encounterFlag, EncounterFlag, RunFlag, runFlagOf, setEncounterFlag, setRunFlag } from '../../../engine/flags';
 import { CardScript, Subroutine } from '../../types';
 import { gainCredits } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
-import { hasKeyword, ids, installedCorpCards, title, yesNo } from '../../liberation/corp/helpers';
-
-const endTheRunSub: Subroutine = { label: 'End the run.', resolve: ({ state }) => endTheRun(state) };
-
-const isHarmonic = (card: CardInstance) => hasKeyword(card, 'harmonic');
-const rezzedHarmonicIce = (state: GameState) => installedIce(state).filter(c => c.isRezzed && isHarmonic(c));
+import { ids, installedCorpCards, title, yesNo } from '../../liberation/corp/helpers';
+import { rezzedHarmonicIce } from '../../cardHelpers';
+import { endTheRunSub } from '../../cardHelpers';
 
 /** Printed subroutine indices of `ice` in the current encounter (after any it gained before them, rules 9.8.3a). */
 export function printedIndex(state: GameState, ice: CardInstance, printedCount: number): (i: number) => boolean {

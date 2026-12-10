@@ -12,10 +12,9 @@ import { cards, cardsQuestion, choice, choiceQuestion, ChoiceQuestion, prompts, 
 import { ids, keywords } from './helpers';
 import { RunFlag, runFlag } from '../../../engine/flags';
 import { pushRemovedFromGame, shuffleRunnerStack } from '../../../engine/signals';
+import { installedCorpCards } from '../../cardHelpers';
 
 const runSource = (ctx: EffectContext) => ({ cardCode: ctx.card.cardCode, instanceId: ctx.card.instanceId });
-
-const installedCorpCards = (state: GameState) => Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]);
 
 /** "Remove this event from the game" once its run is over. */
 function removeEventFromGame(state: GameState, card: CardInstance): void {

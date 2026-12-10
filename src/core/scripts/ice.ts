@@ -9,10 +9,9 @@ import { CardScript, Subroutine } from './types';
 import { installCorpChoice } from './effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from './steps';
 import { RunFlag, setRunFlag } from '../engine/flags';
+import { endTheRunSub } from './cardHelpers';
 
 /** Ice from System Gateway. */
-
-const endTheRunSub: Subroutine = { label: 'End the run.', resolve: ({ state }) => endTheRun(state) };
 
 const giveTagSub: Subroutine = { label: 'Give the Runner 1 tag.', resolve: ({ state }) => giveTags(state, 1) };
 

@@ -32,12 +32,7 @@ import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData }
 import { returnInstalledToHQ } from '../corp/helpers';
 import { bypassIfStill, hasKeyword, ids, isInstalled, isSelf, onceKey, place, runnerTurn, spendLoad, spikeKey, title, type, yesNo } from './helpers';
 import { EncounterFlag, encounterFlag, setEncounterFlag } from '../../../engine/flags';
-
-/** True while the Runner is encountering ice and can still break (before subroutines fire). */
-function inBreakWindow(state: GameState): boolean {
-  const encounter = state.activeRun?.encounter;
-  return Boolean(encounter && encounter.resolvingIndex === null && state.activeRun?.phase === 'encounter_ice' && !encounter.onEncounterPending);
-}
+import { inBreakWindow, unbrokenIndices, brokeAllWith } from '../../cardHelpers';
 
 /** The ice a trojan program is hosted on. */
 const hostIce = (state: GameState, program: CardInstance) => (program.hostedOnId ? installedIce(state).find(i => i.instanceId === program.hostedOnId) : undefined);
@@ -103,11 +98,6 @@ export const monkeywrench: CardScript = {
 // Curupira (Fracter): Whenever you encounter a barrier, you may spend 3 hosted power counters to
 // bypass it. Whenever this program fully breaks a piece of ice, place 1 power counter on it.
 // Interface -> 1 credit: Break 1 barrier subroutine. 1 credit: +1 strength.
-const brokeAllWith = (state: GameState, breaker: CardInstance) => {
-  const encounter = state.activeRun?.encounter;
-  return !!encounter && Object.values(encounter.brokenBy ?? {}).every(id => id === breaker.instanceId) && encounter.broken.every(Boolean);
-};
-
 const curupiraFlow = prompts({
   bypass: choice<{ iceId: string }>(({ state, card }, a, data) => {
     if (a.optionId !== 'yes' || counters(card, 'power') < 3) return;
@@ -459,8 +449,6 @@ export const coalescence: CardScript = {
 // Lobisomem (Decoder - Fracter): When you install this program and whenever it fully breaks a code
 // gate, place 1 power counter on it. Interface -> 1 credit: Break 1 code gate subroutine. Interface ->
 // X credits, hosted power counter: Break X barrier subroutines. 1 credit: +2 strength.
-const unbrokenIndices = (state: GameState) => (state.activeRun?.encounter?.broken ?? []).flatMap((b, i) => (b ? [] : [i]));
-
 /** The sets of X unbroken subroutines Lobisomem may break together (the ice's own limits on the whole set, rules 1.2.2). */
 function lobisomemSets(state: GameState, self: CardInstance, x: number): number[][] {
   const ice = encounteredIce(state);

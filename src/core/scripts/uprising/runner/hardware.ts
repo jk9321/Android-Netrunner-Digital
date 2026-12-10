@@ -13,12 +13,12 @@ import { CardScript, EffectContext } from '../../types';
 import { gainCredits, installableRunnerCards, installRunnerHostChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
 import { hasKeyword, ids, isInstalled, title, type, yesNo } from '../../liberation/runner/helpers';
+import { isRunEvent } from '../../cardHelpers';
 
 const onInstall = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext, e: { card: { instanceId: string } }) => {
   if (e.card.instanceId === ctx.card.instanceId) fn(ctx);
 };
 const ownKey = (name: string, card: CardInstance) => `${name}:${card.instanceId}`;
-const isRunEvent = (card: CardInstance) => type(card) === 'event' && hasKeyword(card, 'run');
 
 // Devil Charm (Chip): Whenever you encounter a piece of ice, you may remove this hardware from the
 // game. If you do, that ice gets −6 strength for the remainder of this run.

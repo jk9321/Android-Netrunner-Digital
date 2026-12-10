@@ -9,8 +9,6 @@ import { firstThisTurn } from '../../../engine/triggers';
 import {
   abilityPurpose,
   availableCredits,
-  charge,
-  chargeableCards,
   counters,
   currentMark,
   drawForEffect,
@@ -26,37 +24,15 @@ import { CardScript, EffectContext } from '../../types';
 import { installRunnerHostChoice, iceLabel, resolveSabotage, sabotageQuestion, SabotageData } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
 import { hasKeyword, ids, isInstalled, isSelf, place, spendLoad, title, yesNo } from '../../liberation/runner/helpers';
+import { inBreakWindow, unbrokenIndices, brokeAllWith, chargeQuestion, chargeChosen } from '../../cardHelpers';
 
-/** True while the Runner is encountering ice and can still break (before subroutines fire). */
-function inBreakWindow(state: GameState): boolean {
-  const encounter = state.activeRun?.encounter;
-  return Boolean(encounter && encounter.resolvingIndex === null && state.activeRun?.phase === 'encounter_ice' && !encounter.onEncounterPending);
-}
-
-/** The ice's subroutines this encounter that are not broken. */
-const unbrokenIndices = (state: GameState) => (state.activeRun?.encounter?.broken ?? []).flatMap((b, i) => (b ? [] : [i]));
-
-/** All of the encountered ice's subroutines were broken with this one card's abilities (rules 6.5.7b). */
-export function brokeAllWith(state: GameState, breaker: CardInstance): boolean {
-  const encounter = state.activeRun?.encounter;
-  return !!encounter && encounter.broken.every(Boolean) && Object.values(encounter.brokenBy ?? {}).every(id => id === breaker.instanceId);
-}
+export { brokeAllWith };
 
 /** "The first time each turn this program fully breaks a piece of ice" (rules 6.5.7b, 9.3.2b): counted by card name. */
 export const fullyBrokeByCode = (code: string) => (state: GameState) => {
   const encounter = state.activeRun?.encounter;
   const by = Object.values(encounter?.brokenBy ?? {});
   return !!encounter && by.length > 0 && by.every(id => id === by[0] && findCardAnywhere(state, id)?.cardCode === code);
-};
-
-/** "Charge 1 of your installed cards" (rules 10.10.2): the Runner chooses among those with a power counter. */
-const chargeQuestion = (state: GameState, label: string) => {
-  const targets = chargeableCards(state);
-  return targets.length > 0 ? cardsQuestion('runner', `${label}: you may charge 1 of your installed cards.`, ids(targets), 0, 1) : null;
-};
-const chargeChosen = (state: GameState, ids: string[], label: string) => {
-  const card = chargeableCards(state).find(c => c.instanceId === ids[0]);
-  if (card) charge(state, card, label);
 };
 
 const cyberneticHardware = (state: GameState) => state.runner.rig.hardware.filter(c => hasKeyword(c, 'cybernetic')).length;
@@ -203,7 +179,7 @@ const fluxCapacitor: CardScript = {
       const encounter = state.activeRun?.encounter;
       if (!encounter || e.ice.instanceId !== card.hostedOnId || encounterFlag(encounter, fluxKey(card))) return;
       setEncounterFlag(encounter, fluxKey(card));
-      fluxFlow.askIf(ctx, 'charge', chargeQuestion(state, 'Flux Capacitor'));
+      fluxFlow.askIf(ctx, 'charge', chargeQuestion(state, 'Flux Capacitor', true));
     },
   },
   ...fluxFlow.script,
@@ -237,7 +213,7 @@ const orca: CardScript = {
   triggers: {
     ice_fully_broken: ctx => {
       if (!brokeAllWith(ctx.state, ctx.card) || !firstThisTurn(ctx.state, ctx.card)) return;
-      orcaFlow.askIf(ctx, 'charge', chargeQuestion(ctx.state, 'Orca'));
+      orcaFlow.askIf(ctx, 'charge', chargeQuestion(ctx.state, 'Orca', true));
     },
   },
   ...orcaFlow.script,

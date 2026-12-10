@@ -21,12 +21,12 @@ import { activeIceScript } from '../engine/lostAbilities';
 import { CardScript, EffectContext } from './types';
 import { gainCredits, installRunnerHostChoice, installableRunnerCards } from './effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from './steps';
+import { isSelf, inBreakWindow } from './cardHelpers';
 
 /** Runner identities, hardware, resources and non-icebreaker programs from System Gateway. */
 
 const CENTRALS = ['hq', 'rd', 'archives'];
 const isVirus = (card: CardInstance) => /\bvirus\b/i.test(cardDef(card).keywords ?? '');
-const isSelf = (ctx: EffectContext, card: CardInstance) => card.instanceId === ctx.card.instanceId;
 
 /** "When you install this program and when your turn begins, place 1 virus counter on this program." */
 function virusGrowth(after?: (ctx: EffectContext) => void): CardScript['triggers'] {
@@ -39,12 +39,6 @@ function virusGrowth(after?: (ctx: EffectContext) => void): CardScript['triggers
     installed: (ctx, e) => isSelf(ctx, e.card) && grow(ctx),
     turn_begins: (ctx, e) => e.side === 'runner' && grow(ctx),
   };
-}
-
-/** True while the Runner is encountering ice and can still break (before subroutines fire). */
-function inBreakWindow(state: GameState): boolean {
-  const encounter = state.activeRun?.encounter;
-  return Boolean(encounter && encounter.resolvingIndex === null && state.activeRun?.phase === 'encounter_ice');
 }
 
 // René "Loup" Arcemont: The first time each turn you trash a card you are

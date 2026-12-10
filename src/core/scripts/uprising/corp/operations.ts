@@ -11,8 +11,7 @@ import { CardScript, EffectContext } from '../../types';
 import { answerUnlessPays, installCorpChoice, takeFromRD, unlessPaysQuestion } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts, psi, trace } from '../../steps';
 import { archivesCards, hasKeyword, ids, installable, title, type } from '../../liberation/corp/helpers';
-
-const ranSuccessfullyLastTurn = (state: GameState) => state.runnerLastTurnRuns.some(r => r.successful);
+import { ranSuccessfullyLastTurn } from '../../cardHelpers';
 /** A lockdown's effect lasts while it is active (state.corp.lockdown); playing it does nothing else. */
 const lockdownPlayed = ({ state, card }: EffectContext) => addLog(state, 'corp', `${title(card)} is the active lockdown until the Corp's next turn begins.`);
 /** Root of a remote server: never ice (Kakurenbo, Digital Rights Management). */

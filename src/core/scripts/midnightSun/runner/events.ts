@@ -10,21 +10,12 @@ import { CardScript, EffectContext } from '../../types';
 import { gainCredits, installableRunnerCards, installRunnerHostChoice, resolveSabotage, sabotageQuestion, SabotageData } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
 import { allServers, ids, runQuestion, runSource, title, type, yesNo } from '../../liberation/runner/helpers';
+import { chargeQuestion, chargeChosen } from '../../cardHelpers';
 
 /** "Run any server": the run question's answer starts that run, with this event's "if successful" and run-end effects. */
 const runAnswer = (ctx: EffectContext, serverId: string) => {
   if (serverId === 'no' || ctx.state.activeRun) return;
   startRun(ctx.state, serverId, { source: runSource(ctx), eventCode: ctx.card.cardCode });
-};
-
-/** "Charge 1 of your installed cards" (rules 10.10.2): the Runner chooses among those with a power counter. */
-const chargeQuestion = (state: GameState, label: string) => {
-  const targets = chargeableCards(state);
-  return targets.length > 0 ? cardsQuestion('runner', `${label}: charge 1 of your installed cards.`, ids(targets), 1, 1) : null;
-};
-const chargeChosen = (state: GameState, chosen: string[], label: string) => {
-  const card = chargeableCards(state).find(c => c.instanceId === chosen[0]);
-  if (card) charge(state, card, label);
 };
 
 // Chastushka (Run - Sabotage): Run HQ. If successful, instead of breaching HQ, sabotage 4. (The
@@ -190,7 +181,7 @@ const depthsFlow = prompts({
       if (programs.length > 0) return depthsFlow.runnerInstall(ctx, 'search', { message: 'Into the Depths: search your stack for a program to install.', candidateIds: ids(programs), min: 0, max: 1 }, next);
       shuffleRunnerStack(state);
     } else if (a.optionId === 'charge') {
-      if (depthsFlow.askIf(ctx, 'charge', chargeQuestion(state, 'Into the Depths'), next)) return;
+      if (depthsFlow.askIf(ctx, 'charge', chargeQuestion(state, 'Into the Depths', false), next)) return;
     }
     askDepths(ctx, next);
   }),

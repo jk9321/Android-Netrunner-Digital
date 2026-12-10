@@ -14,8 +14,7 @@ import { answerUnlessPays, gainCredits, installCorpChoice, unlessPaysQuestion } 
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts, psi, trace } from '../../steps';
 import { archivesCards, archivesToHQ, ids, installable, installedCorpCards, placeAdvancement, serverOf, title, type } from '../../liberation/corp/helpers';
 import { printedIndex } from '../../parhelion/corp/ice';
-
-const endTheRunSub: Subroutine = { label: 'End the run.', resolve: ({ state }) => endTheRun(state) };
+import { endTheRunSub } from '../../cardHelpers';
 
 /** At least 3 hosted advancement counters (Akhet, Colossus). */
 const charged = (ice: CardInstance) => ice.advancementCounters >= 3;

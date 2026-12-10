@@ -12,8 +12,7 @@ import { ArrangeData, cards, cardsQuestion, choice, choiceQuestion, CardsQuestio
 import { archivesCards, ids, isCentral, isSelf, keywords, runOnServerOf, serverOf, takeFromCorpZone, title, type } from './helpers';
 import { RunFlag, runFlagOf, setRunFlag } from '../../../engine/flags';
 import { pushRemovedFromGame, signalReveal } from '../../../engine/signals';
-
-const endTheRunSub: Subroutine = { label: 'End the run.', resolve: ({ state }) => endTheRun(state) };
+import { endTheRunSub } from '../../cardHelpers';
 
 // --- Identities -------------------------------------------------------------
 
@@ -437,7 +436,6 @@ export const eventHorizon: CardScript = {
   },
   ...horizonFlow.script,
 };
-
 
 // Flywheel (Sentry): Subroutines (twice): Gain 1 credit. You may draw 1 card.
 const flywheelSub: Subroutine = {
