@@ -36,8 +36,9 @@ export interface CorpEffectContext {
 /**
  * What a card does at the points of a Runner's turn the hold count walks, as its text says:
  * facts the walk applies to the state it carries (counters, rez flags, tags, credits), never a worth. Read by the hold
- * count (corp/hold.ts). The Runner's run prices (runs.ts) read three of them too, so both
- * sides read one place: `breaksHostSubroutine` (botulusBreaks), `hostBypass` (physarumCost)
+ * count (corp/hold.ts). The Runner's run prices (runs.ts) read four of them too, so both
+ * sides read one place: `breaksHostSubroutine` (botulusBreaks), `runnerTurnStart.counters` (runnerTurnStartCountersOf:
+ * botulusBreaks on a Corp-turn board), `hostBypass` (physarumCost)
  * and `encounter` in Funhouse's shape only (a toll that ends the run unless N tags, no threat line: plainIcePrice). The
  * rest stay Corp-only: the Runner's price holds no copy of them (Tranquilizer's `runnerTurnStart.derezHostAt`,
  * Jaguarundi's, Seraph's and Paywall's `encounter`), so reading them would be a new reading.

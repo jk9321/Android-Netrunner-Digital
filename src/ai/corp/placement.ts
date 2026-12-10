@@ -154,6 +154,20 @@ export function icePaidAt(state: GameState, card: CardInstance, install: number,
 }
 
 /**
+ * HQ and R&D (`ids`) in the ice fallback's order: the thinnest first by the ice that can stop a Runner (coverOf), then the
+ * larger central stake (centralStake), then HQ before R&D (a fixed order; servers carry no instance id). Read by the
+ * fallback below and, through corpPorts.centralOrder, by prompts.ts's tie between an ice install prompt's servers.
+ */
+export function thinnestCentrals(
+  state: GameState,
+  card: CardInstance,
+  ids: readonly ('hq' | 'rd')[] = ['hq', 'rd'],
+  stakes: { hq: number; rd: number } = centralStake(state, card.instanceId),
+): ('hq' | 'rd')[] {
+  return [...ids].sort((x, y) => coverOf(state, x) - coverOf(state, y) || stakes[y] - stakes[x]);
+}
+
+/**
  * The ice fallback: ice that changes no count where it was
  * proposed goes to the bare or thinnest of HQ and R&D (by the ice that can stop a Runner, coverOf; ties: the larger central stake, as centralIce), when the Corp can
  * pay its install there (1 credit per ice already in front, rule 8.5.11a) and its rez within keep; else to the scoring
@@ -175,8 +189,7 @@ function iceFallback(state: GameState, card: CardInstance, from: Install): Insta
   const keep = rezMoney(state).keep;
   const centralStakes = centralStake(state, card.instanceId);
   const paid = (id: string) => icePaidAt(state, card, state.corp.servers[id].ice.length, keep);
-  const thinnest = (ids: readonly ('hq' | 'rd')[]) =>
-    [...ids].sort((x, y) => coverOf(state, x) - coverOf(state, y) || centralStakes[y] - centralStakes[x])[0];
+  const thinnest = (ids: readonly ('hq' | 'rd')[]) => thinnestCentrals(state, card, ids, centralStakes)[0];
   const near = thinnest((['hq', 'rd'] as const).filter(paid)) ?? scoringRemote(state)?.id;
   const to = near ?? thinnest(['hq', 'rd']);
   if (!to || to === from.targetServerId) return null;

@@ -26,6 +26,7 @@ const SLOW_TESTS = [
   'tests/tagLossTimeSaved.test.ts', // beta, about 45 s: the seed-104 turn-18 decision's counts inside the tag clock (ai-tag-loss-time)
   'tests/abilityOrderGames.test.ts', // about 30 s: one self-play game twice, with and without the order question (X-05)
   'tests/corpDividends.test.ts', // beta, about 14 s: Corp turns played by the planner on Dividends boards (ai-corp-dividends)
+  'tests/f117View.test.ts', // about 40 s: three self-play games checking the prompt face rule (F117); in ci.yml's SLOW_TESTS too
 ];
 
 const bin = (name) => `node_modules/.bin/${name}`;

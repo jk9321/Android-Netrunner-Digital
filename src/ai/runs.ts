@@ -1,4 +1,4 @@
-import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript, locateCorpCard } from '../core';
+import { CardInstance, GameState, ServerState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript, locateCorpCard } from '../core';
 import { runDestination } from '../core/engine/priority';
 import type { PromptChoice } from '../core/types/prompts';
 import { boostCostOf, breakableTogether, breakBlocker, breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, isIcebreaker, encounteredIce, onlyIcebreakersBlocker } from '../core/engine/ice';
@@ -17,7 +17,7 @@ import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
 import { actingSide } from './synergy';
-import { CARDS, breachAccessOf, stolenPointsOf } from './cards';
+import { CARDS, breachAccessOf, runnerTurnStartCountersOf, stolenPointsOf } from './cards';
 import { counterWorth, countersWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
 import type { AccessToll, BoardWhen, FirstIceBypass, HoldFacts, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
@@ -119,14 +119,25 @@ export function hostedTrojans(state: GameState, ice: CardInstance, code: string)
   return state.runner.rig.programs.filter(c => c.cardCode === code && c.hostedOnId === ice.instanceId);
 }
 
+/** A server the Runner has a reason to run now: a central, or a remote with a card in its root (where a trojan meets its host again). */
+export const runTargetNow = (server: ServerState): boolean => !server.isRemote || server.root.length > 0;
+
+/** The Runner's next turn has not formally begun (5.7.1d): the Corp's turn, or the window before the Runner's (5.7.1b). */
+export const runnerTurnToBegin = (state: GameState): boolean => state.activePlayer === 'corp' || state.turnStep?.kind === 'runner_turn_start';
+
 /**
  * Subroutines hosted counters break on this ice for free (Botulus): the counters its entry's holdFacts.breaksHostSubroutine
- * names (the walk reads it too), none on ice only a fracter may break (Semak-samun; rules 1.2.2, 9.8.5; R-11).
+ * names (the walk reads it too), none on ice only a fracter may break (Semak-samun; rules 1.2.2, 9.8.5; R-11). On the
+ * Corp's turn the Runner meets the ice only after its own turn has begun (5.7.1d, before any action 5.7.1f), so the counter
+ * the trojan places then is counted too (also in the window before the turn formally begins, 5.7.1b), as the Corp's hold
+ * walk counts it (runnerTurnStartCountersOf).
  */
 export function botulusBreaks(state: GameState, ice: CardInstance): number {
+  const startToCome = runnerTurnToBegin(state);
   return state.runner.rig.programs.reduce((n, c) => {
     const breaks = c.hostedOnId === ice.instanceId && !breakBlocker(state, ice, c) ? CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine : undefined;
-    return breaks ? n + counters(c, breaks.counter) : n;
+    if (!breaks) return n;
+    return n + counters(c, breaks.counter) + (startToCome ? runnerTurnStartCountersOf(c.cardCode, breaks.counter) : 0);
   }, 0);
 }
 
@@ -1199,9 +1210,14 @@ export function tankDamage(state: GameState, subs: readonly { label: string; i: 
   return { damage, lethal, flatline };
 }
 
+/** The ice's subroutines with what letting each resolve costs (subroutineCost), dearest first: the order hosted counters break them in. */
+export function subroutinesDearestFirst(state: GameState, ice: CardInstance): { cost: number; label: string; i: number }[] {
+  return plannedSubroutines(state, ice).map((s, i) => ({ cost: subroutineCost(state, s.label, ice), label: s.label, i })).sort((a, b) => b.cost - a.cost);
+}
+
 function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
   // Botulus breaks the worst subroutines for free; the rest are tanked or broken
-  const priced = plannedSubroutines(state, ice).map((s, i) => ({ cost: subroutineCost(state, s.label, ice), label: s.label, i })).sort((a, b) => b.cost - a.cost);
+  const priced = subroutinesDearestFirst(state, ice);
   const kept = priced.slice(botulusBreaks(state, ice));
   const subs = kept.map(p => p.cost);
   // Funhouse: take a tag or the run ends. Its entry's holdFacts.encounter (the walk reads it too), in this shape only: the run ends unless N tags, no threat line
