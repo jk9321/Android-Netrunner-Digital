@@ -17,7 +17,7 @@ import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
 import { actingSide } from './synergy';
-import { CARDS, breachAccessOf, stolenPointsOf } from './cards';
+import { CARDS, breachAccessOf, runnerTurnStartCountersOf, stolenPointsOf } from './cards';
 import { counterWorth, countersWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
 import type { AccessToll, BoardWhen, FirstIceBypass, HoldFacts, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
@@ -121,12 +121,18 @@ export function hostedTrojans(state: GameState, ice: CardInstance, code: string)
 
 /**
  * Subroutines hosted counters break on this ice for free (Botulus): the counters its entry's holdFacts.breaksHostSubroutine
- * names (the walk reads it too), none on ice only a fracter may break (Semak-samun; rules 1.2.2, 9.8.5; R-11).
+ * names (the walk reads it too), none on ice only a fracter may break (Semak-samun; rules 1.2.2, 9.8.5; R-11). On the
+ * Corp's turn the Runner meets the ice only after its own turn has begun (5.7.1d, before any action 5.7.1f), so the counter
+ * the trojan places then is counted too (also in the window before the turn formally begins, 5.7.1b), as the Corp's hold
+ * walk counts it (runnerTurnStartCountersOf).
  */
 export function botulusBreaks(state: GameState, ice: CardInstance): number {
+  // The Runner's turn has not formally begun: the Corp's turn, or the window before it (5.7.1b)
+  const startToCome = state.activePlayer === 'corp' || state.turnStep?.kind === 'runner_turn_start';
   return state.runner.rig.programs.reduce((n, c) => {
     const breaks = c.hostedOnId === ice.instanceId && !breakBlocker(state, ice, c) ? CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine : undefined;
-    return breaks ? n + counters(c, breaks.counter) : n;
+    if (!breaks) return n;
+    return n + counters(c, breaks.counter) + (startToCome ? runnerTurnStartCountersOf(c.cardCode, breaks.counter) : 0);
   }, 0);
 }
 

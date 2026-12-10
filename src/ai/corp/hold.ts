@@ -3,7 +3,7 @@ import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, Turn
 import { breakBlocker, iceScript, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
 import { iceHushed } from '../../core/engine/lostAbilities';
 import { approachFacts, bioroidBreakClicks, breakPlans, selfBreakCredits, breakRoom, clickBreaks, iceFacts, bypassModes, lowerView, plannedSubroutines, rezzableAside, runFirstIceUses, subroutineFacts, SWAP_LABEL } from '../runs';
-import { CARDS, programRunCreditsOf } from '../cards';
+import { CARDS, programRunCreditsOf, runnerTurnStartCountersOf } from '../cards';
 import type { HoldFacts, TollFacts } from '../cards/types';
 import type { SubFacts } from '../runs';
 import { counters } from '../../core/engine/cardEffects';
@@ -275,8 +275,8 @@ export function walkStart(state: GameState, runnerTurn: boolean, fresh = runnerT
     rig.forEach((c, i) => {
       const t = CARDS[c.cardCode]?.holdFacts?.runnerTurnStart;
       if (!t) return;
-      if (t.counters.kind === 'virus') virus[i] += t.counters.n;
-      if (t.counters.kind === 'power') power[i] += t.counters.n;
+      virus[i] += runnerTurnStartCountersOf(c.cardCode, 'virus');
+      power[i] += runnerTurnStartCountersOf(c.cardCode, 'power');
       if (t.derezHostAt !== undefined && c.hostedOnId && virus[i] >= t.derezHostAt) derezzed.add(c.hostedOnId);
     });
   }

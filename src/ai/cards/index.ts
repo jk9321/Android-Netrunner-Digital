@@ -57,6 +57,11 @@ export const corpFormula = (state: GameState, code: string, ctx: CorpEffectConte
 /** A Runner card's formula, if it has one. */
 /** A faceup Corp card's worth in Archives (Petty Cash, played again from there). */
 export const archivedWorth = (state: GameState, code: string): number => CARDS[code]?.archived?.(state) ?? 0;
+/** Counters of `kind` a rig card places on itself as the Runner's turn begins (holdFacts.runnerTurnStart, rule 5.7.1d), 0 when none. */
+export const runnerTurnStartCountersOf = (code: string, kind: CounterType): number => {
+  const t = CARDS[code]?.holdFacts?.runnerTurnStart?.counters;
+  return t?.kind === kind ? t.n : 0;
+};
 /** Clicks one use of the card gives beyond its own click (CardAI clicksGiven), 0 when none. */
 export const clicksGivenOf = (code: string): number => CARDS[code]?.clicksGiven ?? 0;
 /** The most advancement counters one use of a card can place on this board (CardAI placesCounters), or undefined. */

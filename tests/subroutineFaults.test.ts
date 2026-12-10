@@ -77,11 +77,14 @@ describe('R-11: Botulus on ice only a fracter may break (rules 1.2.2, 9.8.5)', (
     s.runner.rig.programs.push(botulus);
     return { s, ice };
   };
-  it('Semak-samun: none; Karunā: its 2 counters', () => {
+  // F243 (#99): on the Corp's turn the Runner meets the ice after its turn has begun (5.7.1d), Botulus's counter placed
+  it('Semak-samun: none; Karunā: its 2 counters on the Runner\'s turn, 3 on the Corp\'s', () => {
     const semak = hosted('35054');
     expect(botulusBreaks(semak.s, semak.ice)).toBe(0);
     const karuna = hosted('30047');
-    expect(botulusBreaks(karuna.s, karuna.ice)).toBe(2);
+    expect(karuna.s.activePlayer).toBe('corp');
+    expect(botulusBreaks(karuna.s, karuna.ice)).toBe(3);
+    expect(botulusBreaks({ ...karuna.s, activePlayer: 'runner', turnStep: null }, karuna.ice)).toBe(2);
   });
 });
 
