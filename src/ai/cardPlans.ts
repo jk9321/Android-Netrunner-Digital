@@ -171,7 +171,7 @@ export const CARD_PLANS: Record<string, CardPlan> = {
   // Principia is fuel (a credit-and-card payout waiting for the next run) on top of the barriers it covers
   [KNICKKNACK]: { side: 'runner', board: state => state.runner.rig.programs.filter(c => c.cardCode === PRINCIPIA).reduce((n, c) => n + principiaFuel(state, c), 0) },
   // Baker: the first stealth credit each turn is a Baker run past HQ's or R&D's ice instead of run money
-  [BAKER]: { side: 'runner', board: state => (runStealthCredits(state) >= 1 ? 1.6 : 0) },
+  [BAKER]: { side: 'runner', board: (state, card) => (runStealthCredits(state, card) >= 1 ? 1.6 : 0) },
 };
 
 /** Grip cards Illumination could install (not events, not itself). */
@@ -213,7 +213,10 @@ export function boardPlansWorth(state: GameState, side: SideCode): number {
 export const hasBoardPlan = (state: GameState, side: SideCode): boolean => boardPlanCards(state, side).length > 0;
 
 /** Baker installed and no stealth credit to run it on: worth feeding Methuselah for. */
-export const bakerWantsFuel = (state: GameState): boolean => state.runner.rig.programs.some(c => c.cardCode === BAKER) && runStealthCredits(state) < 1;
+export const bakerWantsFuel = (state: GameState): boolean => {
+  const baker = state.runner.rig.programs.find(c => c.cardCode === BAKER);
+  return !!baker && runStealthCredits(state, baker) < 1;
+};
 
 /** The Archives cards an "install from Archives" can put on the board: everything but operations and agendas (the Corp sees all of Archives). */
 function archivedInstallables(state: GameState): CardInstance[] {
