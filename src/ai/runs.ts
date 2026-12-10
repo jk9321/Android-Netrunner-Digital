@@ -767,9 +767,13 @@ export function runBudget(state: GameState, server?: string): number {
   }).reduce((n, c) => n + counters(c, 'credit'), 0);
 }
 
-/** Credits from stealth cards the Runner can spend on a run: now, during one, or what its stealth cards hold before it starts. */
-export function runStealthCredits(state: GameState): number {
-  if (state.activeRun) return stealthCredits(state);
+/**
+ * Credits from stealth cards the Runner can spend on a run: during one, those that pay `card`'s stealth-only ability (the
+ * engine's abilityPurpose for it, so a program's take the program-only stealth payers too: Trickster Taka, Mantle, rules
+ * 1.10.4b), or with no card those that pay any stealth cost; before it starts, what its stealth cards hold.
+ */
+export function runStealthCredits(state: GameState, card?: CardInstance): number {
+  if (state.activeRun) return stealthCredits(state, card);
   const rig = [...state.runner.rig.hardware, ...state.runner.rig.programs, ...state.runner.rig.resources];
   return rig.filter(isStealthCard).reduce((n, c) => n + counters(c, 'credit'), 0);
 }
@@ -1026,7 +1030,7 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
   if (facts?.lowerPerStealthCredit) {
     // Corsair: -3 strength on the barrier per stealth credit (its own ability), then 1 credit a subroutine
     const lowers = Math.max(0, Math.ceil((iceStr - strength) / facts.lowerPerStealthCredit.strength));
-    if (lowers > runStealthCredits(state)) return plans;
+    if (lowers > runStealthCredits(state, breaker)) return plans;
     const credits = lowers + Math.ceil(subCount / script.breakMax) * script.breakCost(state, breaker);
     plans.push({ plan: { breaker, credits, value: 0, boostsNeeded: lowers, boostByAbility: true }, spends: { stealthCredits: lowers } });
     return plans;
@@ -1036,7 +1040,7 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
   const boostsNeeded = Math.max(0, Math.ceil((iceStr - strength) / Math.max(amount, 1)));
   const boost = boostCredits(state, breaker, boostsNeeded);
   // Afterimage, Penrose: strength bought only with stealth credits (boostStealthOnly), a spend the walk shares
-  if (script.boostStealthOnly && boost > runStealthCredits(state)) return plans;
+  if (script.boostStealthOnly && boost > runStealthCredits(state, breaker)) return plans;
   const credits = boost + breakCredits(state, script, breaker, subCount);
   const value = facts?.trashedWhenRunEnds ? 2 : 0; // Mayfly is trashed after the run (2: a price; a named split until R-257 prices the known card, R-253 item 4)
   const spends: PlanSpends = { ...(facts?.trashedWhenRunEnds && { trashesBreaker: true as const }), ...(script.boostStealthOnly && boost > 0 && { stealthCredits: boost }) };
