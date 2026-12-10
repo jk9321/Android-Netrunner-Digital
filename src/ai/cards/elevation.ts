@@ -389,8 +389,6 @@ export const ELEVATION: Record<string, CardAI> = {
   // Project Ingatan
   '35038': {
     dividends: 1,
-    // "When your discard phase ends, you may remove 1 hosted agenda counter to install 1 card from Archives"
-    archivesReturn: (_state, card) => (card.tokens?.agenda ?? 0) > 0,
     synergy: { wants: { advance: 1, discard: 0.5 }, when: ['onScore'] },
     // Agenda counters in the score area, by what spending one does
     counters: { agenda: () => 3 }, // Install a card from Archives for free

@@ -428,7 +428,6 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Spin Doctor
   '30053': {
     synergy: { gives: { draw: 1 } },
-    archivesReturn: (_state, card) => card.isRezzed,
     value: { keep: 2, econ: 1.5, draws: 2 },
     // Draw 2 when rezzed; later 2 cards back from Archives
     corp: (_state, _code, { cost, card }) => {
