@@ -1,0 +1,23 @@
+Batch: discard guard tip 56ba402, discard decks (Corp coord) | ref 56ba4028d68d5ba09ecfe661ada3a407b333c895 | games 0-3 | PLAN_OFF= | decks corp=std-nobody-has-to-drown,corp=std-reapality,corp=std-the-man-who-seeks,corp=std-twink-by-the-pool,corp=std-ca-phe-trung | corp-losses corp | added run  | paired with run 48466389029
+PAIRED vs base batch (same deals): 0 games counted (this batch 0, base 0)
+  no deals in common: this batch's files go first, then --base and its files; both batches need the same decks and games per pairing
+
+0 games: Corp 0.0%, Runner 0.0%
+How games end:
+Runner points in Corp losses, by server:
+Remote steals (0):
+  by ice on the server (rezzed/total):
+  already scoreable when stolen: 0
+  advanced at least once: 0
+  Corp credits when stolen: avg 0.0
+HQ steals (0): avg 0.0 agendas in a 0.0-card HQ, ice avg 0.0 (0.0 rezzed)
+R&D steals (0): ice avg 0.0 (0.0 rezzed)
+Corp losses:
+  Corp score at loss: avg 0.0; at 5+: 0
+  game length: avg 0.0 turns (Corp wins 0.0)
+  turns with an agenda in HQ and none in a remote: avg 0.0 (Corp wins 0.0)
+  agendas still in HQ at the end: avg 0.0
+  most stolen agendas:
+DEAL FALLBACKS (Runner deals redone without its knowledge): 0 in 0 games
+Corp decks (win %):
+Runner decks (win %):
