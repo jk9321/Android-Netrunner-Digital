@@ -1,0 +1,166 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+import type { SideCode } from '../core';
+import { useFocusTrap } from '../ui/useFocusTrap';
+import { showConfirm } from '../ui/components/Dialog';
+import { AiQuestion, AiTimingRow, clearAiTiming, exportAiTiming, timingStats, useAiTiming } from './aiTiming';
+
+/** Beta-only readout of the computer's decision times (aiTiming.ts), with copy and download for pasting the numbers back. */
+export function AiTimingPanel({ onClose }: { onClose: () => void }) {
+  const session = useAiTiming();
+  const [copied, setCopied] = useState<'copied' | 'failed' | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, true);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(null), 2500);
+    return () => clearTimeout(t);
+  }, [copied]);
+
+  const groups: { side: SideCode; q: AiQuestion | 'all' }[] = (['corp', 'runner'] as const).flatMap(side => [
+    { side, q: 'all' as const },
+    ...(['main', 'prompt', 'rez', 'offturn'] as const).map(q => ({ side, q })),
+  ]);
+  const of = (side: SideCode, q: AiQuestion | 'all'): AiTimingRow[] => session.rows.filter(r => r.side === side && (q === 'all' || r.q === q));
+  const shown = groups.map(g => ({ ...g, stats: timingStats(of(g.side, g.q).map(r => r.ms)) })).filter(g => g.stats.n > 0);
+  const slowest = [...session.rows].sort((a, b) => b.ms - a.ms).slice(0, 10);
+  const recent = session.rows.slice(-10).reverse();
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(exportAiTiming());
+      setCopied('copied');
+    } catch {
+      setCopied('failed');
+    }
+  };
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([exportAiTiming()], { type: 'text/plain' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ai-timing-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const s = (ms: number) => (ms >= 10000 ? `${(ms / 1000).toFixed(0)} s` : ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`);
+  const gameName = (i: number) => {
+    const g = session.games[i];
+    return g ? `${g.corp} v ${g.runner}` : '';
+  };
+  const btn = 'px-3 py-1.5 text-xs font-bold rounded-[2px] border-b-2 active:translate-y-[1px] active:border-b-[1px]';
+
+  return createPortal(
+    <div
+      onMouseDown={e => e.target === e.currentTarget && onClose()}
+      onKeyDown={e => e.key === 'Escape' && onClose()}
+      className="fixed inset-0 z-[10000] bg-black/80 backdrop-blur-md flex items-center justify-center p-3"
+      data-testid="ai-timing-panel"
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ai-timing-title"
+        className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-[#090d15] border border-fuchsia-500/80 rounded-[2px] p-4 sm:p-6 shadow-2xl font-mono text-slate-100"
+      >
+        <button
+          onClick={onClose}
+          className="absolute top-3 right-3 p-1.5 bg-[#0e1422] hover:bg-slate-800 rounded-[2px] text-slate-400 hover:text-white border border-slate-700"
+          aria-label="Close"
+        >
+          <X className="w-4 h-4" />
+        </button>
+        <h2 id="ai-timing-title" className="font-cyber font-bold tracking-wider text-fuchsia-300 mb-1">
+          AI TIMING (BETA ONLY)
+        </h2>
+        <p className="text-xs text-slate-400 mb-3 pr-10">
+          How long the board waited for each computer decision on this device, across your games here. It only measures; the AI plays exactly
+          as it would without it. Copy or download to send the numbers back.
+        </p>
+
+        <div className="flex flex-wrap gap-2 mb-4">
+          <button type="button" onClick={copy} disabled={!session.rows.length} data-testid="ai-timing-copy" className={`${btn} border-fuchsia-700 bg-fuchsia-500 hover:bg-fuchsia-400 text-black disabled:opacity-40`}>
+            {copied === 'copied' ? 'Copied' : copied === 'failed' ? 'Copy failed: use Download' : 'Copy numbers'}
+          </button>
+          <button type="button" onClick={download} disabled={!session.rows.length} className={`${btn} border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 disabled:opacity-40`}>
+            Download .txt
+          </button>
+          <button
+            type="button"
+            onClick={async () => (await showConfirm('Clear all recorded AI timings on this device?', { title: 'Clear AI timing', confirmLabel: 'Clear' })) && clearAiTiming()}
+            disabled={!session.rows.length}
+            className={`${btn} ml-auto border-pink-800 bg-pink-950 hover:bg-pink-900 text-pink-200 disabled:opacity-40`}
+          >
+            Clear
+          </button>
+        </div>
+
+        {!session.rows.length ? (
+          <p className="text-sm text-slate-300">No decisions yet. Play a game against the computer and open this again.</p>
+        ) : (
+          <>
+            <div className="text-xs text-slate-400 mb-1">
+              {session.rows.length} decisions in {session.games.length} game{session.games.length === 1 ? '' : 's'}
+            </div>
+            <div className="overflow-x-auto mb-4">
+              <table className="w-full text-xs tabular-nums">
+                <thead className="text-slate-400">
+                  <tr className="text-right">
+                    <th className="text-left font-normal pr-2">Side / asked</th>
+                    <th className="font-normal px-1">n</th>
+                    <th className="font-normal px-1">mean</th>
+                    <th className="font-normal px-1">median</th>
+                    <th className="font-normal px-1">p90</th>
+                    <th className="font-normal px-1">max</th>
+                    <th className="font-normal px-1">&gt;5 s</th>
+                    <th className="font-normal pl-1">total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map(({ side, q, stats }) => (
+                    <tr key={`${side}-${q}`} className={`text-right ${q === 'all' ? 'text-slate-100 font-bold border-t border-slate-800' : 'text-slate-300'}`}>
+                      <td className="text-left pr-2 py-0.5">{q === 'all' ? (side === 'corp' ? 'Corp' : 'Runner') : `  ${q}`}</td>
+                      <td className="px-1">{stats.n}</td>
+                      <td className="px-1">{s(stats.mean)}</td>
+                      <td className="px-1">{s(stats.median)}</td>
+                      <td className="px-1">{s(stats.p90)}</td>
+                      <td className="px-1">{s(stats.max)}</td>
+                      <td className="px-1">{stats.over5s}</td>
+                      <td className="pl-1">{s(stats.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <RowList title="Slowest" rows={slowest} fmt={s} gameName={gameName} />
+            <RowList title="Latest" rows={recent} fmt={s} gameName={gameName} />
+          </>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function RowList({ title, rows, fmt, gameName }: { title: string; rows: AiTimingRow[]; fmt: (ms: number) => string; gameName: (i: number) => string }) {
+  return (
+    <div className="mb-3">
+      <div className="text-[11px] font-cyber font-bold text-slate-400 tracking-wider mb-1">{title.toUpperCase()}</div>
+      <ul className="text-xs space-y-0.5">
+        {rows.map((r, i) => (
+          <li key={i} className="flex gap-2 tabular-nums">
+            <span className="w-14 shrink-0 text-right text-fuchsia-200">{fmt(r.ms)}</span>
+            <span className="w-28 shrink-0 whitespace-nowrap text-slate-300">
+              {r.side} {r.q}
+            </span>
+            <span className="w-32 shrink-0 whitespace-nowrap text-slate-400">
+              turn {r.turn}, {r.clicks} clk
+            </span>
+            <span className="truncate text-slate-500">{gameName(r.game)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
