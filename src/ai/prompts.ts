@@ -778,7 +778,7 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
       if (side === 'corp') s += freeRezSaving(state, after);
       return s;
     });
-    if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action) || keepsFacedown(prompt, action, best)))) {
+    if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action) || keepsFacedown(prompt, action, best) || iceServerTie(state, prompt, action, best)))) {
       bestScore = score;
       best = action;
     }
@@ -799,6 +799,22 @@ const keepsDividend = (prompt: Prompt, action: GameAction): boolean =>
  */
 const keepsFacedown = (prompt: Prompt, action: GameAction, best: GameAction | undefined): boolean =>
   'source' in prompt && prompt.source.cardCode === COHORT && prompt.source.step === 'mode' && optionOf(action) === 'no' && !!best && optionOf(best) === 'flip';
+
+/**
+ * A tie rule: on an exact tie between the servers of an ice install prompt (source.data.install), a central wins over a
+ * new remote (ice alone in a new remote protects nothing), and HQ and R&D go in the ice fallback's order
+ * (corpPorts.centralOrder, corp/placement.ts thinnestCentrals). Every other server keeps the list's order.
+ */
+function iceServerTie(state: GameState, prompt: Prompt, action: GameAction, best: GameAction | undefined): boolean {
+  if (!best || prompt.side !== 'corp' || prompt.kind !== 'effect_choice' || !prompt.source.data?.install) return false;
+  const id = prompt.source.data.cardId;
+  const card = typeof id === 'string' ? findCardAnywhere(state, id) : undefined;
+  if (!card || cardDef(card).type_code !== 'ice') return false;
+  const centrals = corpPorts.centralOrder(state, card);
+  const rank = (o: string | undefined) => (o === 'new' ? centrals.length : o ? centrals.indexOf(o) : -1);
+  const [mine, theirs] = [rank(optionOf(action)), rank(optionOf(best))];
+  return mine >= 0 && theirs >= 0 && mine < theirs;
+}
 
 const optionOf = (a: GameAction): string | undefined => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : undefined;
 

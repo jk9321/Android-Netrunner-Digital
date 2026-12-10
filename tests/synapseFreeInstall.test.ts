@@ -26,7 +26,8 @@ describe('Synapse Global free install (bug report #13; untangle U-M commit 5, D7
   // Doomscroll goes on a central the Runner can reach for agendas, HQ or R&D, not Archives or the asset remote. Which of
   // HQ and R&D is the look-ahead's call (the old pin's "bare R&D" alone was not a rule the model holds). Under round 0
   // the hand copy went to a remote (remote-2, protects' clamp ties the servers); under the shipped Corp table it goes on a
-  // central
+  // central. The score still ties new, HQ and R&D exactly; the tie rule for an ice install prompt's servers (prompts.ts
+  // iceServerTie: a central over a new remote, HQ and R&D in the ice fallback's order) picks R&D, the bare central
   it('installs Doomscroll on HQ or R&D, not Archives or the asset remote (Normal and Hard)', () => {
     for (const agent of [createAgent('corp', 'normal'), createAgent('corp', 'hard', { samples: 6, seed: 1 })]) {
       const s0 = fixture();
