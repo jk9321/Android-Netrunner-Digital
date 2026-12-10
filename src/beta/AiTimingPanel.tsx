@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import type { SideCode } from '../core';
 import { useFocusTrap } from '../ui/useFocusTrap';
 import { showConfirm } from '../ui/components/Dialog';
-import { AiQuestion, AiTimingRow, clearAiTiming, exportAiTiming, timingStats, useAiTiming } from './aiTiming';
+import { AiQuestion, AiTimingRow, clearAiTiming, exportAiTiming, lookAheadStats, timingStats, useAiTiming } from './aiTiming';
 
 /** Beta-only readout of the computer's decision times (aiTiming.ts), with copy and download for pasting the numbers back. */
 export function AiTimingPanel({ onClose }: { onClose: () => void }) {
@@ -23,7 +23,7 @@ export function AiTimingPanel({ onClose }: { onClose: () => void }) {
     ...(['main', 'prompt', 'rez', 'offturn'] as const).map(q => ({ side, q })),
   ]);
   const of = (side: SideCode, q: AiQuestion | 'all'): AiTimingRow[] => session.rows.filter(r => r.side === side && (q === 'all' || r.q === q));
-  const shown = groups.map(g => ({ ...g, stats: timingStats(of(g.side, g.q).map(r => r.ms)) })).filter(g => g.stats.n > 0);
+  const shown = groups.map(g => ({ ...g, stats: timingStats(of(g.side, g.q).map(r => r.ms)), look: lookAheadStats(of(g.side, g.q)) })).filter(g => g.stats.n > 0);
   const slowest = [...session.rows].sort((a, b) => b.ms - a.ms).slice(0, 10);
   const recent = session.rows.slice(-10).reverse();
 
@@ -114,11 +114,17 @@ export function AiTimingPanel({ onClose }: { onClose: () => void }) {
                     <th className="font-normal px-1">p90</th>
                     <th className="font-normal px-1">max</th>
                     <th className="font-normal px-1">&gt;5 s</th>
-                    <th className="font-normal pl-1">total</th>
+                    <th className="font-normal px-1">total</th>
+                    <th className="font-normal px-1" title="Mean ms per decision spent outside the look-ahead (AI call minus look-ahead)">
+                      outside
+                    </th>
+                    <th className="font-normal pl-1" title="Look-ahead ms per 1000 work units">
+                      ms/1k work
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map(({ side, q, stats }) => (
+                  {shown.map(({ side, q, stats, look }) => (
                     <tr key={`${side}-${q}`} className={`text-right ${q === 'all' ? 'text-slate-100 font-bold border-t border-slate-800' : 'text-slate-300'}`}>
                       <td className="text-left pr-2 py-0.5">{q === 'all' ? (side === 'corp' ? 'Corp' : 'Runner') : `  ${q}`}</td>
                       <td className="px-1">{stats.n}</td>
@@ -127,7 +133,9 @@ export function AiTimingPanel({ onClose }: { onClose: () => void }) {
                       <td className="px-1">{s(stats.p90)}</td>
                       <td className="px-1">{s(stats.max)}</td>
                       <td className="px-1">{stats.over5s}</td>
-                      <td className="pl-1">{s(stats.total)}</td>
+                      <td className="px-1">{s(stats.total)}</td>
+                      <td className="px-1">{look.outsideMean === null ? '-' : s(look.outsideMean)}</td>
+                      <td className="pl-1">{look.msPer1kWork === null ? '-' : Math.round(look.msPer1kWork)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -157,6 +165,11 @@ function RowList({ title, rows, fmt, gameName }: { title: string; rows: AiTiming
             <span className="w-32 shrink-0 whitespace-nowrap text-slate-400">
               turn {r.turn}, {r.clicks} clk
             </span>
+            {r.work !== undefined && (
+              <span className="shrink-0 whitespace-nowrap text-slate-400">
+                {r.work} work, {r.lines} lines, {r.samples} samples{r.capped ? ', capped' : ''}
+              </span>
+            )}
             <span className="truncate text-slate-500">{gameName(r.game)}</span>
           </li>
         ))}

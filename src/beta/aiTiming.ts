@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { GameState, SideCode } from '../core';
+import type { AskTiming } from '../ai/askTiming';
 
 /**
  * Beta-only AI timing readout (level-up step 1, M0's owed item: ms per decision on a real PC and a phone; red team F6).
@@ -21,6 +22,16 @@ export interface AiTimingRow {
   clicks: number;
   /** ms from the ask to the answer, worker round trip included: the time the board waited. */
   ms: number;
+  /**
+   * What the AI measured inside the ask (src/ai/askTiming.ts; absent on rows recorded before it): the agent call's ms, the ms
+   * inside its look-ahead, the look-ahead's work units, the lines compared at its root, reply samples, and whether the work cap stopped it.
+   */
+  thinkMs?: number;
+  lookMs?: number;
+  work?: number;
+  lines?: number;
+  samples?: number;
+  capped?: boolean;
 }
 
 export interface AiTimingGame {
@@ -79,10 +90,13 @@ function gameIndex(game: Omit<AiTimingGame, 'started'>): { games: AiTimingGame[]
 }
 
 /** Records one answered decision (useGameController, local games against the computer, beta builds). */
-export function recordAiTiming(game: Omit<AiTimingGame, 'started'>, state: GameState, side: SideCode, q: Exclude<AiQuestion, 'prompt'>, ms: number): void {
+export function recordAiTiming(game: Omit<AiTimingGame, 'started'>, state: GameState, side: SideCode, q: Exclude<AiQuestion, 'prompt'>, ms: number, timing?: AskTiming): void {
   const { games, index } = gameIndex(game);
   const question: AiQuestion = q === 'main' && state.pendingPrompts.length > 0 ? 'prompt' : q;
   const row: AiTimingRow = { game: index, side, q: question, turn: state.turnNumber, clicks: state[side].clicks, ms: Math.round(ms) };
+  if (timing) {
+    Object.assign(row, { thinkMs: Math.round(timing.thinkMs), lookMs: Math.round(timing.lookMs), work: Math.round(timing.work), lines: timing.lines, samples: timing.samples, capped: timing.capped });
+  }
   const rows = session.rows.length >= MAX_ROWS ? session.rows.slice(session.rows.length - MAX_ROWS + 1) : session.rows;
   changed({ games, rows: [...rows, row] });
 }
@@ -120,6 +134,15 @@ export function timingStats(ms: number[]): AiTimingStats {
   return { n, total, mean: n ? total / n : 0, median: at(0.5), p90: at(0.9), max: n ? s[n - 1] : 0, over5s: s.filter(v => v > 5000).length };
 }
 
+/** Look-ahead speed over rows that carry the AI's own numbers: ms per 1000 work units, and the mean ms spent outside the look-ahead (thinkMs - lookMs). */
+export function lookAheadStats(rows: AiTimingRow[]): { measured: number; msPer1kWork: number | null; outsideMean: number | null } {
+  const m = rows.filter(r => r.thinkMs !== undefined && r.lookMs !== undefined);
+  const work = m.reduce((a, r) => a + (r.work ?? 0), 0);
+  const look = m.reduce((a, r) => a + (r.lookMs ?? 0), 0);
+  const outside = m.reduce((a, r) => a + (r.thinkMs! - r.lookMs!), 0);
+  return { measured: m.length, msPer1kWork: work > 0 ? (1000 * look) / work : null, outsideMean: m.length ? outside / m.length : null };
+}
+
 /** The device the numbers came from, for the export header. */
 function device(): Record<string, unknown> {
   const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
@@ -137,7 +160,9 @@ function device(): Record<string, unknown> {
  * decision under a column line, so a reader or a script can split it without a JSON parser.
  */
 export function exportAiTiming(s: AiTimingSession = session): string {
-  const header = { kind: 'ai-timing', version: 1, build: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev', exported: new Date().toISOString(), device: device(), games: s.games };
-  const cols = ['game', 'side', 'q', 'turn', 'clicks', 'ms'] as const;
-  return [JSON.stringify(header), cols.join('\t'), ...s.rows.map(r => cols.map(c => r[c]).join('\t'))].join('\n');
+  const header = { kind: 'ai-timing', version: 2, build: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev', exported: new Date().toISOString(), device: device(), games: s.games };
+  // Version 2 adds the AI's own numbers (blank on a row recorded without them); capped is 1 or 0
+  const cols = ['game', 'side', 'q', 'turn', 'clicks', 'ms', 'thinkMs', 'lookMs', 'work', 'lines', 'samples', 'capped'] as const;
+  const cell = (v: AiTimingRow[(typeof cols)[number]]) => (v === undefined ? '' : typeof v === 'boolean' ? Number(v) : v);
+  return [JSON.stringify(header), cols.join('\t'), ...s.rows.map(r => cols.map(c => cell(r[c])).join('\t'))].join('\n');
 }
