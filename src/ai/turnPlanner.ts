@@ -706,7 +706,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     const work = meter ? meter() : 0;
     if (capped) tally('planner', side === 'corp' ? 'capped' : 'runnerCapped');
     note(d => {
-      if (meter) d.onWork?.(work, capped, side);
+      if (meter) d.onWork?.(work, capped, side, performance.now() - started);
     });
     note(d => {
       if (side === 'corp' && d.onSearch) auditSearch(d.onSearch, state, side, candidates, scored, best, ai, performance.now() - started, searchClock.replyMs - replyBefore);
