@@ -39,7 +39,11 @@ const noWorse = (d: string) => {
  * walk's expected price of unrezzed ice (the replay's judge Corp never rezzes, so the engine keeps the money), hosted
  * reloads after success (Trickster Taka, Fencer Fueno), counters gained on access, and the translator's known gaps.
  */
-const NOISE: { name: string; on: (s: GameState, server: string, diffs: string[], gaps: string[]) => boolean }[] = [
+const NOISE: { name: string; on: (s: GameState, server: string, diffs: string[], gaps: string[], trace: string[]) => boolean }[] = [
+  // the judge's own translation (walkTranslate breakAction asks planOf again after each break, and a per-counter breaker
+  // such as Revolver or Audrey v2 has no plan of the same spends left mid-encounter): a break already played on the ice,
+  // then no action for the next one. Play breaks on (R-D 2026-12-10: 5 of 5 boards); a line that never broke stays unfiled
+  { name: 'repeat break', on: (_s, _sv, _d, gaps, trace) => gaps.length > 0 && gaps.every(g => g.startsWith('no action for break on')) && trace.some(t => t.startsWith('{"type":"BREAK_SUBROUTINE"')) },
   { name: 'unrezzed ice price', on: (s, server, diffs, gaps) => !gaps.length && (s.corp.servers[server]?.ice ?? []).some(c => !c.isRezzed) && diffs.every(d => /^(pool|hosted|stealth): /.test(d) && noWorse(d)) },
   { name: 'hosted reload', on: (s, _sv, diffs, gaps) => !gaps.length && rig(s).some(t => t === 'Trickster Taka' || t === 'Fencer Fueno') && diffs.every(d => /^(pool|hosted): /.test(d) && noWorse(d)) },
   { name: 'access counters', on: (_s, _sv, diffs, gaps) => !gaps.length && diffs.every(d => /^(virus|power): /.test(d) && noWorse(d)) },
@@ -76,7 +80,7 @@ const judge = (before: GameState, after: GameState): JudgeHit[] => {
       writeJson(file, { board: before, judged: { kind: j.actual.kind, diffs: j.diffs, gaps: j.gaps, line: j.asked.line, end: j.asked.end, trace: j.trace, log: j.log } });
       watching = { file, logFrom: before.log.length };
     }
-    const noise = NOISE.find(n => n.on(before, server, j.diffs, j.gaps))?.name;
+    const noise = NOISE.find(n => n.on(before, server, j.diffs, j.gaps, j.trace))?.name;
     const filed = noise ? `noise: ${noise}` : (FACT_GAPS.find(f => f.on(before, server, j.asked.end?.labels ?? [], [...j.diffs, ...j.gaps]))?.name ?? 'unfiled');
     return [{ turn: before.turnNumber, server, kind: j.actual.kind, diffs: j.diffs, gaps: j.gaps, filed, ice }];
   } catch (e) {
