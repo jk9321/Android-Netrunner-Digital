@@ -1,0 +1,4 @@
+Learn corp-1 step 14 (check) at 80f7ae4dff4868454c75f138f54f270a93608abe, side corp
+pairs 1500, read 1497, dropped 3; capped games plus 9, minus 4, both 3; mean game 91.5 s
+check: -2.40 +/- 1.14 points (n 1497), stop false
+next: step 15 (keep)
