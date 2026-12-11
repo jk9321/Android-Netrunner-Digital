@@ -19,7 +19,10 @@ import { createAgent } from '../src/ai';
 import type { GameRecord } from './lossLog';
 import { applyPlanOff } from '../src/ai/synergy';
 import { installDiagnostics } from '../src/ai/diagnostics';
+import { agentClock } from './agent-time';
 const diag = installDiagnostics();
+// Decision seconds per side and the tested Corp's look-ahead work per game (agent-time.ts), on each record as `time`
+const clock = agentClock(diag);
 
 const [gamesArg, levelArg] = process.argv.slice(2).filter(a => a !== '--');
 const games = Number(gamesArg ?? 1);
@@ -73,13 +76,14 @@ for (const c of DECKS.filter(d => d.side === 'corp')) {
     for (let g = from; g < games; g++) {
       const seed = 1000 + (pairing - 1) * stride + g + 1;
       if (deal++ % shards !== shard) continue;
+      const timing = clock.game();
       const agent = (side: 'corp' | 'runner') =>
-        (side === newSide ? createAgent : old.createAgent)(side, level, level === 'hard' ? { samples: 6, candidates: 3, seed } : {});
+        timing.timed(side, (side === newSide ? createAgent : old.createAgent)(side, level, level === 'hard' ? { samples: 6, candidates: 3, seed } : {}));
       const before = fallbacksNow();
       try {
         const rec = playLogged(createInitialGameState(deckGameSetup(seed, c, r)), { corp: agent('corp'), runner: agent('runner') }, { corp: c.name, runner: r.name });
         const fellBack = fallbacksNow() - before;
-        records.push({ ...rec, seed, ...(fellBack > 0 ? { dealFallbacks: fellBack } : {}) });
+        records.push({ ...rec, seed, time: timing.read(), ...(fellBack > 0 ? { dealFallbacks: fellBack } : {}) });
       } catch (err) {
         console.error(`deal ${seed} ${c.name} vs ${r.name}: ${err}`);
       }

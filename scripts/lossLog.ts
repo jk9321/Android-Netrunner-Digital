@@ -18,6 +18,7 @@ import { Alarm, AlarmTracker, moneyKind } from './alarms';
 import { SpendRecord, SpendTracker } from './spend-audit';
 import { OpeningRecord, OpeningTracker } from './opening-audit';
 import { installDiagnostics } from '../src/ai/diagnostics';
+import type { GameTime } from './agent-time';
 import { inTraining, roundZeroRead } from '../src/ai/pricing';
 import { SearchTuple, searchTuple } from './search-audit';
 
@@ -155,6 +156,8 @@ export interface GameRecord {
   search?: SearchTuple[];
   /** The deal's seed (corp-losses.ts adds it) */
   seed?: number;
+  /** Decision seconds per side and the tested Corp's look-ahead work (head-to-head.ts adds it; agent-time.ts) */
+  time?: GameTime;
 }
 
 export interface IdentityUse {

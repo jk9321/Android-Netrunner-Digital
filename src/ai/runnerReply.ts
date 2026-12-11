@@ -13,7 +13,7 @@ import { noteSwallowed } from './stepCounts';
 import { PLANNER, currentDecisionSeed, overWorkCap } from './turnPlanner';
 import { frameChecks, plan } from './pricing';
 import { promptInPlaceIds, promptShownIds } from './runner/prompt';
-import { corpKnowsRd, replySamples, setOraclePlayout } from './oracle';
+import { corpKnowsRd, replySamples, setOraclePlayout, thinking } from './oracle';
 
 // plan.oracle.safestRemote's play-out: the batch Runner (HeuristicRunnerAI, its planner on) against the rule-based Corp
 setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({}) }, true));
@@ -35,7 +35,16 @@ export const REPLY = {
   samples: 2,
   /** Steps in one Runner turn (a safety net). */
   maxSteps: 300,
+  /**
+   * Batch-only switch (level-up step 1 milestone 4a, measurement): the top(k, extra) allocation (topBudget) instead of
+   * `samples` on every line. Set by scripts/reply-env.ts from REPLY_POLICY; null in play (Jeff's rule: reply samples
+   * stay 2). Removed when Jeff picks a policy from the keep pairs: it becomes the default budget, or is dropped.
+   */
+  policy: null as ReplyPolicy | null,
 };
+
+/** topBudget's shape: 1 sample on every replied line, then `extra` more on the `k` best by that sample. */
+export interface ReplyPolicy { k: number; extra: number }
 
 /** Which samples a reply plays: guessHidden deals `from` .. `from + count - 1`. */
 export interface ReplyRange { from: number; count: number }
@@ -102,6 +111,48 @@ export function replyBudget(perLine = replySamples(REPLY.samples), cap = PLANNER
     },
     over: meter => overWorkCap('corp', meter, cap),
   };
+}
+
+/**
+ * The `k` lines ranked best by their first sample plus their bonus (the value planTurn picks on), ties by line order;
+ * every line when there are k or fewer. Each line's sample 0 is the same deal (guessHidden 0), so the values compare.
+ */
+export function topLines(lines: readonly ReplyLine[], k: number): number[] {
+  const first = (i: number) => lines[i].values[0] + lines[i].bonus;
+  return lines
+    .map((_, i) => i)
+    .sort((a, b) => first(b) - first(a) || a - b)
+    .slice(0, k);
+}
+
+/**
+ * The top(k, extra) budget (4a; paper check corp-value-net/overnight-results.md "Run 3 follow-up": top 3 +1 matched
+ * today's picks at 82% of the samples, top 3 +3 came near 4 a line at 147%). Every line plays sample 0 as it comes;
+ * once all are in, the k best by that sample (topLines) play samples 1 .. extra, sample-major so a cap starves none of
+ * them, and the pick is among those k only (`pickable`): a line left on 1 sample would otherwise win on a lucky draw.
+ * With k or fewer lines every line gets 1 + extra and all are pickable (uniform). Under plan.oracle.think the
+ * decision keeps THINK.samples a line (decisionBudget). The work cap `cap` is its `over`, as replyBudget's.
+ */
+export function topBudget(k: number, extra: number, cap = PLANNER.workCap.corp): ReplyBudget {
+  return {
+    next: (lines, _spent, open) => {
+      const fresh = lines.flatMap((l, line) => (l.n ? [] : [{ line, from: 0, count: 1 }]));
+      if (fresh.length || open) return fresh.length ? fresh : null;
+      const top = topLines(lines, k);
+      const low = Math.min(...top.map(i => lines[i].n));
+      if (low >= 1 + extra) return null;
+      return top.filter(i => lines[i].n === low).map(line => ({ line, from: low, count: 1 }));
+    },
+    // Not decided while a line has no sample (a cap in the first pass): every line, as today's capped rule
+    pickable: lines => (lines.length <= k || lines.some(l => !l.n) ? null : topLines(lines, k)),
+    over: meter => overWorkCap('corp', meter, cap),
+  };
+}
+
+/** The budget a Corp planner decision builds (in its frame): topBudget under the batch switch REPLY.policy (not under plan.oracle.think), else today's. */
+export function decisionBudget(): ReplyBudget {
+  const p = REPLY.policy;
+  return p && !thinking() ? topBudget(p.k, p.extra) : replyBudget();
 }
 
 /** Whether the Corp planner's reply is this sampled Runner turn (corpAI.ts plan: plan.runnerReply). auditSearch's noise probe re-samples only then. */

@@ -122,9 +122,10 @@ jobs:
           NRDB: ${{ (contains(inputs.decks, 'vp-') || contains(inputs.decks, 'lib-')) && '1' || '' }}
           # batch-only reply switches (scripts/reply-env.ts), read by corp-losses and head-to-head only
           REPLY_SAMPLES: ${{ contains(inputs.label, 'samples=4') && '4' || contains(inputs.label, 'samples=1') && '1' || '' }}
+          REPLY_POLICY: ${{ contains(inputs.label, 'policy=top3+1') && 'top3+1' || contains(inputs.label, 'policy=top3+3') && 'top3+3' || '' }}
           SCRIPT: ${{ inputs.script }}
         run: |
-          if [ -n "$REPLY_SAMPLES" ] && [ "$SCRIPT" != corp-losses ] && [ "$SCRIPT" != head-to-head ]; then
+          if [ -n "$REPLY_SAMPLES$REPLY_POLICY" ] && [ "$SCRIPT" != corp-losses ] && [ "$SCRIPT" != head-to-head ]; then
             echo "::error::the label sets a reply switch but $SCRIPT does not read it (corp-losses or head-to-head only)"; exit 1
           fi
           mkdir -p out

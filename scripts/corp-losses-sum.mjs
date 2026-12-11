@@ -12,10 +12,32 @@ import { agendaInstalls, printPaired, printUnread, readGames, remoteSteals, spli
 import { printStage0b } from './stage0b-sum.mjs';
 import { printBrokeAfterScoring } from './counted-broke-sum.mjs';
 
+/**
+ * Decision time per game (head-to-head records' `time`, agent-time.ts): this batch's means per game, and against the base
+ * on the deals both recorded with time, the ratio of sums and the paired per-deal difference of Corp seconds ± SE.
+ * Wall seconds vary with the runner machine; the Corp's look-ahead work and reply samples do not.
+ */
+function printDecisionTime(games, baseGames) {
+  const timed = games.filter(g => g.time && !g.crashed);
+  if (!timed.length) return;
+  const keys = ['corpS', 'runnerS', 'corpSamples', 'corpWork', 'corpLookaheads', 'corpCapped'];
+  const mean = (gs, k) => gs.reduce((a, g) => a + g.time[k], 0) / gs.length;
+  console.log(`Decision time per game (${timed.length} games): ${keys.map(k => `${k} ${mean(timed, k).toFixed(k.endsWith('S') ? 1 : 0)}`).join(', ')}`);
+  const deal = g => `${g.seed}|${g.corpDeck}|${g.runnerDeck}`;
+  const base = new Map(baseGames.filter(g => g.time && !g.crashed).map(g => [deal(g), g]));
+  const pairs = timed.filter(g => base.has(deal(g))).map(g => [g.time, base.get(deal(g)).time]);
+  if (!pairs.length) return;
+  const ratio = k => pairs.reduce((a, [t]) => a + t[k], 0) / pairs.reduce((a, [, b]) => a + b[k], 0);
+  const d = pairs.map(([t, b]) => t.corpS - b.corpS);
+  const m = d.reduce((a, x) => a + x, 0) / d.length;
+  const se = Math.sqrt(d.reduce((a, x) => a + (x - m) ** 2, 0) / Math.max(1, d.length - 1) / d.length);
+  console.log(`  vs base on ${pairs.length} deals (this / base, sums): ${keys.map(k => `${k} ${(100 * ratio(k)).toFixed(1)}%`).join(', ')}; Corp s/game paired ${m >= 0 ? '+' : ''}${m.toFixed(1)} ± ${se.toFixed(1)}`);
+}
+
 const { files, base } = splitArgs(process.argv.slice(2));
 const games = readGames(files);
 if (process.env.DEALS_OUT) {
-  const deals = games.map(g => ({ seed: g.seed, corpDeck: g.corpDeck, runnerDeck: g.runnerDeck, winner: g.winner, ...(g.flatCause ? { flatCause: g.flatCause, flatGrip: g.flatGrip } : {}), ...(g.crashed ? { crashed: true } : {}), ...(g.oracleIceSkipped ? { oracleIceSkipped: true } : {}), ...(g.alarms?.length ? { alarms: g.alarms.map(a => ({ kind: a.kind })) } : {}), ...(g.tagTurns ? { tagTurns: g.tagTurns } : {}), ...(g.money?.scoreAtTurnStart ? { cr: g.money.creditsAtTurnStart, sc: g.money.scoreAtTurnStart } : {}), ...(remoteSteals(g) ? { rs: remoteSteals(g), ...(agendaInstalls(g) ? { ai: agendaInstalls(g) } : {}) } : {}) }));
+  const deals = games.map(g => ({ seed: g.seed, corpDeck: g.corpDeck, runnerDeck: g.runnerDeck, winner: g.winner, ...(g.flatCause ? { flatCause: g.flatCause, flatGrip: g.flatGrip } : {}), ...(g.crashed ? { crashed: true } : {}), ...(g.oracleIceSkipped ? { oracleIceSkipped: true } : {}), ...(g.alarms?.length ? { alarms: g.alarms.map(a => ({ kind: a.kind })) } : {}), ...(g.tagTurns ? { tagTurns: g.tagTurns } : {}), ...(g.money?.scoreAtTurnStart ? { cr: g.money.creditsAtTurnStart, sc: g.money.scoreAtTurnStart } : {}), ...(remoteSteals(g) ? { rs: remoteSteals(g), ...(agendaInstalls(g) ? { ai: agendaInstalls(g) } : {}) } : {}), ...(g.time ? { time: g.time } : {}) }));
   writeFileSync(process.env.DEALS_OUT, JSON.stringify(deals) + '\n');
 }
 const baseGames = base.length ? readGames(base) : [];
@@ -24,6 +46,7 @@ if (base.length) {
   printPaired(games, baseGames);
   console.log('');
 }
+printDecisionTime(games, baseGames);
 printBrokeAfterScoring(games, baseGames);
 printLossSummary(games);
 // R-109's safety net (runnerReply.ts dealFallbacks): always printed, so a batch shows it ran with the count; quiet.mjs
