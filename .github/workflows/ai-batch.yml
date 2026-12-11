@@ -120,7 +120,7 @@ jobs:
           DECKS: ${{ inputs.decks }}
           # the test-only NetrunnerDB decks (scripts/nrdb-test-decks.ts) join when asked for by prefix
           NRDB: ${{ (contains(inputs.decks, 'vp-') || contains(inputs.decks, 'lib-')) && '1' || '' }}
-          REPLY_SAMPLES: ${{ contains(inputs.label, 'samples=4') && '4' || '' }}
+          REPLY_SAMPLES: ${{ contains(inputs.label, 'samples=4') && '4' || contains(inputs.label, 'samples=1') && '1' || '' }}
         run: |
           mkdir -p out
           for i in 0 1 2 3; do
