@@ -560,7 +560,7 @@ describe('hold walk: a run that fails, then another (brief rev 2)', () => {
     const s = pingBoard(4);
     expect(agrees(s).holds).toBe(true);
     expect(oracleOn(s, [s.corp.servers.remote1.ice[1].instanceId])).toBe('holds');
-  });
+  }, 30_000); // the oracle walk takes about 3 s alone and passed 5 s on a loaded CI shard
 
   it('Vicsek mirror: 2 clicks (no click to clear the tag and run again), $7: holds', () => {
     const s = board(st => { ice(st, C.LAMP); ice(st, VICSEK); st.runner.credits = 7; st.runner.maxClicks = 2; });
