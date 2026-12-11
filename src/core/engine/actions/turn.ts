@@ -39,11 +39,16 @@ export function endTurn(state: GameState, action: EndTurnAction): void {
 }
 
 /**
- * The engine fuzzer's record of the last discard step as it finished (rules 5.5.4): the hand and the limit then, before
- * the paid ability window and the turn's formal end (5.6.3b-d, 5.7.2b-d), where abilities may still draw ("When a
- * discard phase ends": The Class Act). Off in play; play never reads it.
+ * The engine fuzzer's record of the last discard step as it finished (rules 5.5.4): the hand and the limit the moment
+ * the step's discards were made, before the abilities they trigger resolve (Steelskin Scarring "when trashed from your
+ * grip... draw 2"), the paid ability window and the turn's formal end (5.6.3b-d, 5.7.2b-d), where abilities may still
+ * draw ("When a discard phase ends": The Class Act). Off in play; play never reads it.
  */
 export const discardStepCheck: { on: boolean; last: { side: SideCode; hand: number; limit: number; skipped: boolean } | null } = { on: false, last: null };
+
+function noteDiscardStep(state: GameState, side: SideCode): void {
+  if (discardStepCheck.on) discardStepCheck.last = { side, hand: handSize(state, side), limit: maxHandSize(state, side), skipped: turnFlag(state, TurnFlag.skipDiscard) > 0 };
+}
 
 /** Carries the end of a turn or the Corp's draw forward until a prompt needs an answer. */
 export function resumeTurn(state: GameState): void {
@@ -77,13 +82,13 @@ export function resumeTurn(state: GameState): void {
           });
           return;
         }
+        noteDiscardStep(state, side);
         step.stage = 'discarded';
         break;
       }
       case 'discarding':
         return; // waiting on the discard prompt
       case 'discarded':
-        if (discardStepCheck.on) discardStepCheck.last = { side, hand: handSize(state, side), limit: maxHandSize(state, side), skipped: turnFlag(state, TurnFlag.skipDiscard) > 0 };
         // The paid ability window after discarding (rules 5.6.3b, 5.7.2b); the turn ends when it closes
         step.stage = 'discard_window';
         openWindow(state, side === 'corp' ? 'corp_discard' : 'runner_discard');
@@ -101,7 +106,10 @@ export function resumeTurn(state: GameState): void {
 /** After the discard prompt is answered: the discard phase continues. */
 export function finishDiscard(state: GameState): void {
   const step = state.turnStep;
-  if (step?.kind === 'end_turn' && step.stage === 'discarding') step.stage = 'discarded';
+  if (step?.kind === 'end_turn' && step.stage === 'discarding') {
+    noteDiscardStep(state, step.side);
+    step.stage = 'discarded';
+  }
 }
 
 /** Allotted clicks active cards add for each of a side's turns (Basilar Synthgland 2KVJ; rules 1.11.2). */
