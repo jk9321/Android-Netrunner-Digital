@@ -1,1 +1,1 @@
-2026-12-11T05:43:32Z run 48711148086 step 15 (keep) pairs 2880-5760: part done, next part of step 15
+2026-12-11T06:59:30Z run 48722828804 step 15 (keep) pairs 5760-6500: STOPPED - keep test: FAIL (old numbers stay); the pin gate is a local test

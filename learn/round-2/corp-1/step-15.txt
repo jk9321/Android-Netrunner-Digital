@@ -1,0 +1,8 @@
+Learn corp-1 step 15 (keep) at 80f7ae4dff4868454c75f138f54f270a93608abe, side corp
+pairs 6500, read 6482, dropped 18; capped games plus 40, minus 49, both 18; mean game 86.6 s
+keep combined: -0.43 +/- 0.59 points (n 6482), mean - 2 SE -1.61
+keep published: -0.09 +/- 0.81 points (n 3241), mean - 2 SE -1.71
+keep family: -0.77 +/- 0.85 points (n 3241), mean - 2 SE -2.47
+keep heldOut: -0.57 +/- 0.88 points (n 2991), mean - 2 SE -2.32
+keep verdict: FAIL combined mean - 2 SE = -1.61 points, not above 0; published: mean - 2 SE = -1.71 below -1 points; family: mean - 2 SE = -2.47 below -1 points; held-out: mean - 2 SE = -2.32 below -1 points
+chain stops: keep test: FAIL (old numbers stay); the pin gate is a local test
