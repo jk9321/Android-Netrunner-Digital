@@ -37,6 +37,7 @@ import { RESOURCE_TRASH_STEP } from '../src/core/engine/actions/basic';
 import { MEMORY_LIMIT_STEP } from '../src/core/engine/checkpoint';
 import { ABILITY_ORDER_STEP, abilityOrderHook } from '../src/core/engine/triggers';
 import { discardStepCheck } from '../src/core/engine/actions/turn';
+import { keptCounts } from '../src/core/engine/gameEngine';
 import type { DeckList } from '../src/data/decks';
 import { ALL_DECKS } from './nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
@@ -538,10 +539,13 @@ export function auditOrderQuestion(before: GameState, after: GameState, card: st
 /**
  * Plays one game with every invariant checked after every action. The upkeep skip's checked walk (R-105,
  * handUpkeepCheck) is on for the game, the AI's look-ahead included: a skip the walk disagrees with is a failure
- * (`hand-upkeep-skip`), read from the seam's record, since the look-ahead swallows the throw.
+ * (`hand-upkeep-skip`), read from the seam's record, since the look-ahead swallows the throw. Every legality board
+ * handed to a move is checked against a fresh build (keptCounts.audit): a difference throws (an engine crash).
  */
 export function fuzzEngineGame(seed: number, corp: DeckList, runner: DeckList, opts: FuzzOptions = {}): EngineFuzzResult {
   const was = handUpkeepCheck.on;
+  const keptAudit = keptCounts.audit;
+  keptCounts.audit = true;
   const audit = abilityOrderHook.audit;
   const discard = discardStepCheck.on;
   handUpkeepCheck.on = true;
@@ -554,6 +558,7 @@ export function fuzzEngineGame(seed: number, corp: DeckList, runner: DeckList, o
     abilityOrderHook.audit = audit;
     discardStepCheck.on = discard;
     discardStepCheck.last = null;
+    keptCounts.audit = keptAudit;
   }
 }
 

@@ -455,6 +455,11 @@ export function unrecorded<T>(run: () => T): T {
   }
 }
 
+/** Whether a payment quote is watching (recordPayment): a board built now is read for its payment. */
+export function quoteRecording(): boolean {
+  return quoteRecorder !== null;
+}
+
 /** Watches `run` (a trial of an action on a copy) and returns the first payment `side` makes in it. */
 export function recordPayment(side: SideCode, run: () => void): PaymentQuote | null {
   const prev = quoteRecorder;

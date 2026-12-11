@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef, findCardAnywhere, getCardScript, getLegalActions, isLegalAction } from '../../core';
+import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef, copyBoard, findCardAnywhere, getCardScript, getLegalActions, isLegalAction } from '../../core';
 import { accessTrap, iceCreditNeed, isTrap } from '../runs';
 import { rezCost } from '../../core/engine/cardEffects';
 import { RunFlag, runFlagOf } from '../../core/engine/flags';
@@ -398,14 +398,14 @@ export function letInValue(state: GameState): number | undefined {
   if (agendas.length > 0 && stealWins(state, rootPoints) && !certainWin(state, server.id, 1)) {
     // F173 (S2): a winning root set the Runner may not be able to steal: its price on the clock (stealPrice), off the
     // board with the agendas gone and the score unchanged
-    const gone = structuredClone(state);
+    const gone = copyBoard(state);
     const root = gone.corp.servers[server.id].root;
     for (const a of agendas) root.splice(root.findIndex(c => c.instanceId === a.instanceId), 1);
     gone.activeRun = null;
     return evaluate(next(gone), 'corp') - stealPrice(state, rootPoints);
   }
   if (agendas.length > 0) {
-    const stolen = structuredClone(state);
+    const stolen = copyBoard(state);
     const root = stolen.corp.servers[server.id].root;
     for (const a of agendas) {
       const i = root.findIndex(c => c.instanceId === a.instanceId);
@@ -433,7 +433,7 @@ const NOT_AN_AGENDA = '30075';
  */
 function shielded(state: GameState, titles: Set<string>): GameState {
   if (!titles.size) return state;
-  const board = structuredClone(state);
+  const board = copyBoard(state);
   const swap = (cards: CardInstance[]) => {
     for (const c of cards) if (type(c) === 'agenda' && titles.has(cardDef(c).title)) c.cardCode = NOT_AN_AGENDA;
   };

@@ -2,7 +2,7 @@ import { GameAction } from '../types/actions';
 import { SideCode } from '../types/card';
 import { Prompt } from '../types/prompts';
 import { GameState } from '../types/state';
-import { executeAction } from './gameEngine';
+import { executeAction, observedBuild } from './gameEngine';
 
 /**
  * Taking back a choice made before an action does anything.
@@ -64,7 +64,8 @@ export function uncommittedChoice(state: GameState, action: GameAction): { next:
   watch = seen;
   let next: GameState;
   try {
-    next = executeAction(state, action);
+    // Watched: a legality check's kept board would come back without running the effect hooks
+    next = observedBuild(() => executeAction(state, action));
   } catch {
     return null;
   } finally {
