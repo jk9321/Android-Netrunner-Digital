@@ -545,11 +545,9 @@ describe('R4 breach-time extra accesses (RUNNER-BREACH-EXTRA-ACCESS; rules 7.3.5
 
 describe('the rest of the run once the breach has begun (rules 7.3.4, 7.3.5)', () => {
   const anoetic = () => JSON.parse(readFileSync(new URL('./fixtures/report-26-anoetic.json', import.meta.url), 'utf8')) as GameState;
-  // Learned round 1 part 7 (pin-gate triage X #63, tracker R-269; R-268 the formula fix): under the Runner's shipped round 1
-  // table Anoetic Void's own keep formula (systemGateway.ts: half a point gain less flat credit-and-card costs) collapses
-  // with the point steps x0.667, its worth falls under the credit, and the trash is declined. A misplay Jeff reported:
-  // known-failing until R-268 lands
-  it.fails("Jeff's game #26 (move 65): Anoetic Void for 1 credit is trashed", () => {
+  // A misplay Jeff reported, known-failing under the Runner's round 1 table; under the round 2 table Anoetic Void's keep
+  // worth is above the credit again and the trash is made
+  it("Jeff's game #26 (move 65): Anoetic Void for 1 credit is trashed", () => {
     const s = anoetic();
     const prompt = activePrompt(s)!;
     expect(prompt.kind).toBe('access_trash');

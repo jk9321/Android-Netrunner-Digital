@@ -136,10 +136,12 @@ describe('Runner AI and Manegarm Skunkworks (rules 6.9.4g, 1.16.11b)', () => {
     expect(action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId).toBe('pay');
   });
 
-  it("keeps 2 clicks for Manegarm instead of breaking every bioroid subroutine when credits can't cover it", () => {
+  // Learned round 2 (pin-gate triage D): under the Runner's round 2 table the walk breaks fewer bioroid subroutines with
+  // clicks and reaches Manegarm with 3 (round 0 and round 1: 2); the toll is still reached with clicks to pay it
+  it("keeps clicks for Manegarm instead of breaking every bioroid subroutine when credits can't cover it (3 under round 2)", () => {
     const s = runToManegarm(manegarmGame(4, 3));
     const prompt = activePrompt(s);
     expect(prompt?.kind === 'effect_choice' && prompt.source.cardCode).toBe(MANEGARM);
-    expect(s.runner.clicks).toBe(2);
+    expect(s.runner.clicks).toBe(3);
   });
 });
