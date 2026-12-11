@@ -16,9 +16,30 @@
  * The cap comes from the step file (LEARN_STEP's settings.gameCapSeconds); GAME_CAP_GRACE (seconds, default 60) is the margin.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 
-const readLines = file => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : []);
+/**
+ * The records in a LEARN_OUT file: its complete lines only. The child may be writing the last line as this reads (no
+ * newline yet), so text after the final newline is left out, and a line that does not parse is skipped.
+ */
+export const readLines = file => {
+  if (!existsSync(file)) return [];
+  const text = readFileSync(file, 'utf8');
+  const lines = text.slice(0, text.lastIndexOf('\n') + 1).split('\n').filter(Boolean);
+  return lines.flatMap(l => {
+    try {
+      return [JSON.parse(l)];
+    } catch {
+      return [];
+    }
+  });
+};
+/** A child that died mid-write leaves a partial last line: cut it before anything is appended after it. */
+export const dropPartialTail = file => {
+  if (!existsSync(file)) return;
+  const text = readFileSync(file, 'utf8');
+  if (text && !text.endsWith('\n')) truncateSync(file, Buffer.byteLength(text.slice(0, text.lastIndexOf('\n') + 1)));
+};
 const readJson = file => {
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
@@ -47,17 +68,22 @@ export async function supervise({ command, env = process.env, out, progress, cap
     let killedFor = null;
     const timer = capSeconds > 0
       ? setInterval(() => {
-          const p = readJson(progress);
-          if (!p || p.started === undefined || killedFor) return;
-          if (readLines(out).some(r => key(r) === key(p))) return;
-          const secs = (Date.now() - p.started) / 1000;
-          if (secs > capSeconds + graceSeconds) {
-            killedFor = { ...p, secs };
-            try {
-              process.kill(-child.pid, 'SIGKILL');
-            } catch {
-              child.kill('SIGKILL');
+          // a read that fails is retried at the next tick: the clock never takes the supervisor down
+          try {
+            const p = readJson(progress);
+            if (!p || p.started === undefined || killedFor) return;
+            if (readLines(out).some(r => key(r) === key(p))) return;
+            const secs = (Date.now() - p.started) / 1000;
+            if (secs > capSeconds + graceSeconds) {
+              killedFor = { ...p, secs };
+              try {
+                process.kill(-child.pid, 'SIGKILL');
+              } catch {
+                child.kill('SIGKILL');
+              }
             }
+          } catch (err) {
+            log(`learn shard: clock check skipped (${String(err?.message ?? err).slice(0, 120)})`);
           }
         }, pollMs)
       : null;
@@ -69,6 +95,7 @@ export async function supervise({ command, env = process.env, out, progress, cap
     } catch {
       /* already gone */
     }
+    dropPartialTail(out);
     const p = readJson(progress);
     const inGame = p && p.started !== undefined && !readLines(out).some(r => key(r) === key(p));
     if (killedFor && readLines(out).some(r => key(r) === key(killedFor))) {

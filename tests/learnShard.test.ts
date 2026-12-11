@@ -1,9 +1,9 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain ESM script without types
-import { supervise } from '../scripts/learn/shard.mjs';
+import { dropPartialTail, readLines, supervise } from '../scripts/learn/shard.mjs';
 
 // A stand-in for corp-losses.ts in learn mode: FAKE_GAMES lists pair/arm:what, played in order, skipping games already
 // in LEARN_OUT; what is a number of ms (the game ends, the tuned side wins), "hang" (a stuck game) or "oom" (the process dies)
@@ -18,6 +18,14 @@ const games = process.env.FAKE_GAMES.split(',').map(g => g.split(':'));
     const [pair, arm] = id.split('/');
     fs.writeFileSync(progress, JSON.stringify({ pair: Number(pair), arm, seed: 7, started: Date.now() }));
     if (what === 'hang') for (;;) {}
+    if (what === 'halfhang') { fs.appendFileSync(out, '{"pair":' + pair + ',"arm":"' + arm + '","winner":"run'); for (;;) {} }
+    if (what === 'slowline') {
+      const line = JSON.stringify({ pair: Number(pair), arm, winner: 'runner', secs: 0.1 });
+      fs.appendFileSync(out, line.slice(0, 20));
+      await new Promise(r => setTimeout(r, 150));
+      fs.appendFileSync(out, line.slice(20) + '\\n');
+      continue;
+    }
     if (what === 'oom') process.exit(134);
     await new Promise(r => setTimeout(r, Number(what)));
     fs.appendFileSync(out, JSON.stringify({ pair: Number(pair), arm, winner: 'runner', secs: 0.1 }) + '\\n');
@@ -62,5 +70,23 @@ describe('learn shard supervisor (wall-clock cap, memory guard)', () => {
     const { execFileSync } = await import('node:child_process');
     execFileSync(process.execPath, ['scripts/learn/shard.mjs', join(dir, 'out.json'), '--', process.execPath, '-e', FAKE], { env: { ...process.env, FAKE_GAMES: '0/plus:10,0/minus:10', GAME_CAP: '5' }, stdio: 'ignore' });
     expect(JSON.parse(readFileSync(join(dir, 'out.json'), 'utf8')).length).toBe(2);
+  }, 20000);
+  it('a half-written last line is not a record, and never stops the clock', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'learn-shard-lines-'));
+    const f = join(dir, 'lines');
+    writeFileSync(f, '{"pair":0,"arm":"plus"}\nnot json\n{"pair":1,"arm":"min');
+    expect(readLines(f)).toEqual([{ pair: 0, arm: 'plus' }]);
+    dropPartialTail(f);
+    expect(readFileSync(f, 'utf8')).toBe('{"pair":0,"arm":"plus"}\nnot json\n');
+    dropPartialTail(f);
+    expect(readFileSync(f, 'utf8')).toBe('{"pair":0,"arm":"plus"}\nnot json\n');
+    // the clock polls every 10 ms while each record is written in two parts 150 ms apart
+    const { records } = await run('0/plus:slowline,0/minus:slowline,1/plus:slowline', { pollMs: 10, capSeconds: 5 });
+    expect(records.map(r => `${r.pair}/${r.arm}`)).toEqual(['0/plus', '0/minus', '1/plus']);
+  }, 20000);
+  it('a game killed mid-write: the partial line is cut and the game recorded capped once', async () => {
+    const { records } = await run('0/plus:10,0/minus:halfhang,1/plus:10');
+    expect(records.map(r => `${r.pair}/${r.arm}`)).toEqual(['0/plus', '0/minus', '1/plus']);
+    expect(records[1]).toMatchObject({ capped: true, killed: 'wall clock' });
   }, 20000);
 });

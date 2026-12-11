@@ -200,7 +200,13 @@ if (learnFile) {
   const done = new Set<string>();
   if (outFile && existsSync(outFile))
     for (const line of readFileSync(outFile, 'utf8').split('\n').filter(Boolean)) {
-      const r = JSON.parse(line) as { pair: number; arm: string };
+      // a line cut short by a kill is not a record: that game plays again
+      let r: { pair: number; arm: string };
+      try {
+        r = JSON.parse(line) as { pair: number; arm: string };
+      } catch {
+        continue;
+      }
       done.add(`${r.pair}/${r.arm}`);
       records.push(r as unknown as GameRecord);
     }
