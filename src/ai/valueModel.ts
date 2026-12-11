@@ -297,8 +297,8 @@ export const stealWins = (state: GameState, points: number): boolean => {
  * The Corp's R&D floor: R&D can't cover the Corp's next mandatory draw (rule 5.6.1e; drawing from an empty R&D loses the
  * game, 1.7.2c). `rd` is R&D's size on the board asked about (default now). Named approximation: on the Corp's own turn
  * after its draw an empty R&D is read as lost too, though a card that shuffles Archives back could still save it. Read by
- * evaluate (the board is the lost game) and the Corp's mill answers (prompts.ts sabotagePick), so a later card that
- * mills R&D is priced the same way.
+ * evaluate (the board is the lost game), the Corp's mill answers (prompts.ts sabotagePick), so a later card that
+ * mills R&D is priced the same way, and runnerReply (a sampled reply that decks the Corp is a game end, sampledEndWorth).
  */
 export const corpDecksOut = (state: GameState, rd = state.corp.rd.length): boolean => rd < RD_FLOOR;
 const RD_FLOOR = 1;
@@ -331,6 +331,16 @@ export function stealWinWorth(state: GameState, viewer: SideCode): number {
  */
 export function pointsTerm(state: GameState): number {
   return pointValue(progress(state, 'corp'), P(K.corpPoints)) - pointValue(progress(state, 'runner'));
+}
+
+/**
+ * Who won a SAMPLED Runner reply that ended on `last` from the line's end `end` (sampledEndWorth prices it): the game's
+ * winner, or the Runner where the sample left R&D below the Corp's floor (corpDecksOut: the Corp loses at its next draw,
+ * 1.7.2c) and the line's own end did not. A line whose end is already decked is the Corp's certain loss, not a chance:
+ * every sample of it keeps the leaf's price. Null: no game end. Read by runnerReply only.
+ */
+export function sampleWinner(last: GameState, end: GameState): SideCode | null {
+  return last.winner ?? (corpDecksOut(last) && !corpDecksOut(end) ? 'runner' : null);
 }
 
 /**
