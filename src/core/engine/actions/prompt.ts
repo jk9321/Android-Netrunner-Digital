@@ -94,7 +94,7 @@ function answerPrompt(state: GameState, action: ResolvePromptAction): void {
       if (choice.kind !== 'effect_choice') return;
       const option = prompt.options.find(o => o.id === choice.optionId);
       if (!option) illegal('Not one of the options');
-      if (!optionPayable(state, prompt.side, option)) illegal('That cost cannot be paid in full now (rules 1.16.1)');
+      if (!optionPayable(state, prompt.side, option)) illegal('That cost cannot be paid in full now');
       if (choice.trashFirst?.length && !prompt.source.data?.install) illegal('This choice does not install a card');
       if (prompt.source.step === STEAL_COST_STEP) {
         const data = prompt.source.data ?? {};

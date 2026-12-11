@@ -157,6 +157,15 @@ const daegFirstNetCat: CardScript = {
 // Environmental Testing: Whenever you install a program or piece of hardware, place 1 power counter
 // on this resource. When there are 4 or more hosted power counters, trash this resource and gain
 // 9[credit].
+// The payout is a static condition (rules 9.6.7), so it is checked after every way counters arrive: its own
+// placement and a charge (Padma Isbister, Rigging Up, Stoneship Chart Room; rules 10.10).
+const environmentalTestingPayout = ({ state, card }: EffectContext): void => {
+  if (counters(card, 'power') < 4 || !isInstalled(state, card)) return;
+  trashInstalledRunnerCard(state, card);
+  gainCredits(state, 'runner', 9);
+  addLog(state, 'runner', 'Environmental Testing has 4 power counters: it was trashed and the Runner gained 9 [credit].');
+};
+
 const environmentalTesting: CardScript = {
   triggers: {
     installed: (ctx, e) => {
@@ -164,12 +173,10 @@ const environmentalTesting: CardScript = {
       if (isSelf(ctx, e.card) || (type(e.card) !== 'program' && type(e.card) !== 'hardware') || !isInstalled(state, card)) return;
       addCounters(card, 'power', 1);
       addLog(state, 'runner', `Environmental Testing: 1 power counter placed on it (${counters(card, 'power')}).`);
-      if (counters(card, 'power') < 4) return;
-      trashInstalledRunnerCard(state, card);
-      gainCredits(state, 'runner', 9);
-      addLog(state, 'runner', 'Environmental Testing was trashed and the Runner gained 9 [credit].');
+      environmentalTestingPayout(ctx);
     },
   },
+  onCharged: environmentalTestingPayout,
   liveValue: (_state, self) => `${counters(self, 'power')} power counters`,
 };
 

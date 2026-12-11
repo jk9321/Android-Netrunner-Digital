@@ -136,9 +136,11 @@ describe('F108 (c): mid-run, one more tag moves evaluate by tagCost (a unit iden
 describe('F108 (d): inside the Runner view’s clock, a resource is priced at its rig term on the untagged board', () => {
   // One resource on the board, the Corp with 2 credits or more and nothing in HQ (no punisher can be held), so the clock's
   // per-turn loss is that resource's term less the trash action's click and 2 credits, at their owners' price in the
-  // Runner's view inside the clock (F110 part C; CLICK + 2 before)
+  // Runner's view inside the clock (F110 part C; CLICK + 2 before). Learned round 2 (pin-gate triage V): under the Runner's
+  // round 2 table Lago Paranoá Shelter's rig term (3.17) is under the trash action's price (4.10), so the board's condition
+  // fails; Smartware Distributor (a per-turn credit resource) is the board's resource in its place
   for (const [code, title] of [
-    ['34009', 'Lago Paranoá Shelter'],
+    ['30033', 'Smartware Distributor'],
     ['35034', 'Side Hustle'],
   ] as const) {
     it(title, () => {

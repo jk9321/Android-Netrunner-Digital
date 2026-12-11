@@ -425,6 +425,20 @@ describe('Midnight Sun: Runner resources', () => {
     expect(s.runner.credits).toBe(credits - 2 + 9);
   });
 
+  it('33029 Environmental Testing pays out when a charge brings it to 4 (rules 9.6.7, 10.10)', () => {
+    let s = newGame();
+    setIdentity(s, 'runner', M.padma);
+    const id = rig(s, M.envTesting, 'resources');
+    card(s, id).tokens.power = 3;
+    const credits = s.runner.credits;
+    s = run(s, 'rd');
+    expect(source(s)).toMatchObject({ cardCode: M.padma, step: 'charge' });
+    s = pick(s, [id]);
+    expect(s.runner.heap.some(c => c.instanceId === id)).toBe(true);
+    expect(s.runner.credits).toBe(credits + 9);
+    expect(s.log.some(l => l.message.includes('Environmental Testing has 4 power counters'))).toBe(true);
+  });
+
   it('33030 Stoneship Chart Room: trash to draw 2 or to charge a card', () => {
     let s = newGame();
     const id = rig(s, M.stoneship, 'resources');

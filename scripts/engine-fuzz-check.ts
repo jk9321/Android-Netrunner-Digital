@@ -32,7 +32,7 @@ import {
 import { deckGameSetup } from '../src/data/decks';
 import { getCardScript } from '../src/core/scripts';
 import { NOTHING_QUALIFIES_STEP } from '../src/core/scripts/types';
-import { STEAL_COST_STEP } from '../src/core/engine/actions/run';
+import { STEAL_COST_STEP, STEAL_PROGRAMS_STEP } from '../src/core/engine/actions/run';
 import { RESOURCE_TRASH_STEP } from '../src/core/engine/actions/basic';
 import { MEMORY_LIMIT_STEP } from '../src/core/engine/checkpoint';
 import { ABILITY_ORDER_STEP, abilityOrderHook } from '../src/core/engine/triggers';
@@ -298,7 +298,10 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
     // The engine's record of the discard step as it finished (fuzzEngineGame turns it on): when the turn passes in the
     // same action, abilities as the discard phase ends (5.7.2d: The Class Act draws 4) and as the next turn begins
     // (5.6.1d: Dr. Vientiane Keeling, -1 Runner hand size) have already changed the hand and the limit since the step
+    // The record is kept from the action that made the discards (a discard prompt's answer) to the one that leaves the
+    // step (answering the prompt of an ability those discards triggered: Steelskin Scarring), and used once
     const seen = discardStepCheck.last?.side === ended ? discardStepCheck.last : null;
+    discardStepCheck.last = null;
     // Without a record (a hand-made state): the hand now, the limit on the state the action started from (5.5.4, 5.6.1d)
     const hand = seen ? seen.hand : (ended === 'corp' ? state.corp.hq : state.runner.grip).length;
     const limit = seen ? seen.limit : maxHandSize(turnPassed ? prev : state, ended);
@@ -415,7 +418,7 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
 }
 
 /** Steps the engine answers itself before any card script sees them (actions/prompt.ts). */
-const ENGINE_STEPS = new Set([NOTHING_QUALIFIES_STEP, STEAL_COST_STEP, RESOURCE_TRASH_STEP, MEMORY_LIMIT_STEP, ABILITY_ORDER_STEP]);
+const ENGINE_STEPS = new Set([NOTHING_QUALIFIES_STEP, STEAL_COST_STEP, STEAL_PROGRAMS_STEP, RESOURCE_TRASH_STEP, MEMORY_LIMIT_STEP, ABILITY_ORDER_STEP]);
 
 const title = (c: CardInstance) => {
   try {
@@ -654,7 +657,7 @@ function fuzzOneGame(seed: number, corp: DeckList, runner: DeckList, opts: FuzzO
     const before = (step + 1) % PURITY_EVERY === 0 ? JSON.stringify(state) : null;
     // The AI's look-ahead plays moves on copies with executeAction, shuffles included: the R&D shuffle probe is put
     // back after it and the AI's real move is run once more below, so only that move counts (the engine is deterministic)
-    const probeBefore = game ? { shuffles: rdShuffleProbe.shuffles, seen: [...rdShuffleProbe.corpSeenSince] } : null;
+    const probeBefore = game ? { shuffles: rdShuffleProbe.shuffles, seen: [...rdShuffleProbe.corpSeenSince], discard: discardStepCheck.last } : null;
     if (game) {
       const lastBefore = game.last;
       try {
@@ -671,15 +674,14 @@ function fuzzOneGame(seed: number, corp: DeckList, runner: DeckList, opts: FuzzO
       action = game.last;
       rdShuffleProbe.shuffles = probeBefore!.shuffles;
       rdShuffleProbe.corpSeenSince = new Set(probeBefore!.seen);
-      // same move, same shuffles; the copy is not kept. It also leaves the real move's discard step record, not the
-      // look-ahead's (discardStepCheck)
-      discardStepCheck.last = null;
+      // same move, same shuffles; the copy is not kept. The discard step record is put back too: the real move below
+      // leaves its own, not the look-ahead's (discardStepCheck)
+      discardStepCheck.last = probeBefore!.discard;
       if (next && action) executeAction(state, action);
     } else action = opts.actions ? opts.actions[step] : pickAction(getLegalActions(state, side), rng);
     if (!action) break; // no legal action: already reported by the invariants
     step++;
     actions.push(action);
-    if (!next) discardStepCheck.last = null;
     try {
       next ??= executeAction(state, action);
     } catch (e) {

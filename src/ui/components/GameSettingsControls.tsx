@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { Suspense, lazy, useState, useSyncExternalStore } from 'react';
 import { SkipForward, Wifi, WifiOff, ZoomIn } from 'lucide-react';
 import { SideCode } from '../../core';
 import { displayRoomCode } from '../../net/protocol';
@@ -395,6 +395,9 @@ export function AutoPayCheckbox() {
 }
 
 /** AI pacing selector (Fast 650ms default, Normal 1100ms, Slow 1600ms) shown in local vs-AI games. */
+// Beta builds only: __BETA_TOOLS__ is false elsewhere, so the bundler drops this chunk from main builds
+const AiTimingPanel = __BETA_TOOLS__ ? lazy(() => import('../../beta/AiTimingPanel').then(m => ({ default: m.AiTimingPanel }))) : null;
+
 export function AiSpeedControl({ variant, themeSide = 'runner' }: { variant: 'desktop' | 'mobile'; themeSide?: SideCode }) {
   const speed = useAiSpeed();
   const desktop = variant === 'desktop';
@@ -433,6 +436,30 @@ export function AiSpeedControl({ variant, themeSide = 'runner' }: { variant: 'de
           </button>
         ))}
       </div>
+      {AiTimingPanel && <AiTimingButton desktop={desktop} />}
     </div>
+  );
+}
+
+/** Beta builds: opens the AI timing readout (src/beta/AiTimingPanel.tsx). */
+function AiTimingButton({ desktop }: { desktop: boolean }) {
+  const [open, setOpen] = useState(false);
+  if (!AiTimingPanel) return null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        data-testid="ai-timing-open"
+        className={`w-full ${desktop ? 'px-2 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'} font-bold rounded-[2px] border border-fuchsia-700/70 text-fuchsia-300 hover:text-white hover:bg-fuchsia-900/40`}
+      >
+        AI timing (beta)
+      </button>
+      {open && (
+        <Suspense fallback={null}>
+          <AiTimingPanel onClose={() => setOpen(false)} />
+        </Suspense>
+      )}
+    </>
   );
 }

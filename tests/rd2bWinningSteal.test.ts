@@ -69,7 +69,9 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     // ("it stopped us once already"), 2e deleted that zero (a failed run accessed nothing, so it is no repeat either)
     // Learned round 1 part 7 (triage V #7): re-recorded under the Runner's shipped round 1 table (beta's round-0 values: hq
     // 7.055695275787623, rd 5.2, archives 1.6, remote-1 1.0757522123893812, remote-2 13.177)
-    const beta: Record<string, number> = { hq: 3.46684, rd: 3.46684, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 8.913426399999999 };
+    // Learned round 2 (triage V): re-recorded under the Runner's round 2 table (round 1: hq and rd 3.46684, remote-2
+    // 8.913426399999999; archives and remote-1 unchanged)
+    const beta: Record<string, number> = { hq: 3.403728795770311, rd: 3.403728795770311, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 8.758172837594964 };
     for (const [id, v] of Object.entries(beta)) expect(value(structuredClone(s), id), id).toBe(v);
   });
 

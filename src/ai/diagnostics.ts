@@ -40,8 +40,8 @@ export interface Diagnostics {
   /** Hooks, called with what the site saw. */
   onReplySamples?: (values: number[]) => void;
   onCandidates?: (side: SideCode, values: number[], actions: GameAction[]) => void;
-  /** A look-ahead decision's work (turnPlanner.ts decisionWork's unit), whether the work cap stopped it, and its side (the Runner's since R-270). */
-  onWork?: (work: number, capped: boolean, side: SideCode) => void;
+  /** A look-ahead decision's work (turnPlanner.ts decisionWork's unit), whether the work cap stopped it, its side (the Runner's since R-270), and its own ms. */
+  onWork?: (work: number, capped: boolean, side: SideCode, ms: number) => void;
   /** corp/core.ts playoutLine (A1, measurement): a playout step where the line played `played` instead of the order's `pick`. */
   onPlayoutLine?: (pick: GameAction | null, played: GameAction, why: string) => void;
   /** Spec-search S1 (measurement only): every Corp decision's continuations (scripts/search-audit.ts, lossLog.ts). */

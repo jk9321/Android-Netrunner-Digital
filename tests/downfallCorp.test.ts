@@ -330,6 +330,15 @@ describe('Downfall: Corp assets', () => {
     expect(t.corp.credits).toBe(corp + 3);
   });
 
+  it('26048 Daily Quest: its action-phase rez still needs the 1 [credit] rez cost (rules 1.16.1; nightly fuzz 2026-12-11, seed 2079801108)', () => {
+    const s = newGame();
+    const dq = installCorpForTest(s, D.dailyQuest, 'remote-1');
+    s.corp.credits = 0;
+    expect(isLegalAction(structuredClone(s), { type: 'REZ_CARD', player: 'corp', cardInstanceId: dq })).toBe(false);
+    s.corp.credits = 1;
+    expect(isLegalAction(structuredClone(s), { type: 'REZ_CARD', player: 'corp', cardInstanceId: dq })).toBe(true);
+  });
+
   it('26049 Tiered Subscription gains 1 [credit] the first time each turn a run begins', () => {
     let s = newGame();
     installCorpForTest(s, D.tiered, 'remote-1', true);

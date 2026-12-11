@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { Agent, Difficulty, createAgent } from './index';
 import { CardInstance, GameAction, GameState, SideCode } from '../core';
+import { AskTiming, timedAsk } from './askTiming';
 
 /**
  * Runs the computer player off the main thread, so the board stays
@@ -12,7 +13,8 @@ export type AIRequest =
   | { type: 'rez'; id: number; state: GameState; cards: CardInstance[] }
   | { type: 'offturn'; id: number; state: GameState };
 
-export type AIResponse = { id: number; action: GameAction | null; error?: string };
+/** `timing`: beta builds only, what the ask cost (askTiming.ts), for the timing readout. */
+export type AIResponse = { id: number; action: GameAction | null; error?: string; timing?: AskTiming };
 
 let agent: Agent | null = null;
 
@@ -30,9 +32,15 @@ self.onmessage = (event: MessageEvent<AIRequest>) => {
     return;
   }
   try {
-    if (!agent) throw new Error('AI worker not initialised');
-    const action = answer(agent, msg);
-    (self as unknown as Worker).postMessage({ id: msg.id, action } satisfies AIResponse);
+    const a = agent;
+    if (!a) throw new Error('AI worker not initialised');
+    // Beta builds measure the ask (askTiming.ts); __BETA_TOOLS__ is false elsewhere, so main builds drop it
+    let response: AIResponse;
+    if (__BETA_TOOLS__) {
+      const { result, timing } = timedAsk(a.side, () => answer(a, msg));
+      response = { id: msg.id, action: result, timing };
+    } else response = { id: msg.id, action: answer(a, msg) };
+    (self as unknown as Worker).postMessage(response);
   } catch (err) {
     (self as unknown as Worker).postMessage({ id: msg.id, action: null, error: String(err) } satisfies AIResponse);
   }
