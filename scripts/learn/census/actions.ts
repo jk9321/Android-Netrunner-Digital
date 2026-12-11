@@ -128,6 +128,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'search:SearchAI.corpMemory': 'NONE: Hard AI only (off)',
   'stepCounts:chainStats': STATS,
   'stepCounts:runTermStats': STATS,
+  'stepCounts:installChainAudit': STATS,
   'stepCounts:runnerOtherKinds': STATS,
   'stepCounts:swallowed': STATS,
   'synergy:tuning': 'NONE: the plan switches (tests and scripts flip them; no value)',
