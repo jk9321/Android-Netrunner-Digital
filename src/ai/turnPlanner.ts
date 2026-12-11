@@ -33,8 +33,12 @@ import { withKnownCards } from './handValues';
  */
 
 export const PLANNER = {
-  /** Candidates played out to the end of the turn. */
-  candidates: 4,
+  /**
+   * Candidates played out to the end of the turn, per side (the Corp's is its intake's K, corp/candidates.ts
+   * plannerIntake, before the agenda and build slots; the Runner's is its ranking's first K). A planner setting
+   * (RULE-TUNING-LADDER lever 3). Batches may set the Corp's from PLANNER_K (scripts/reply-env.ts), measurement only.
+   */
+  candidates: { corp: 4, runner: 4 } as Record<SideCode, number>,
   /** Steps in one playout (a safety net: a turn has at most 4 clicks and a few free actions). */
   maxSteps: 12,
   /**
@@ -652,8 +656,8 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && !(side === 'runner' && plan().runnerDebts.dominated && dominated(state, r.action, ranked)));
   // The Corp: the first K of the order under the two caps, with the two candidates always in
   // K (best agenda, best build pair) in its last places (corp/candidates.ts plannerIntake); the Runner: its first K
-  const intake = side === 'corp' && ai.intake ? ai.intake(open, plannerCandidates(side, PLANNER.candidates)) : null;
-  const candidates = intake ? intake.picked : open.slice(0, plannerCandidates(side, PLANNER.candidates));
+  const intake = side === 'corp' && ai.intake ? ai.intake(open, plannerCandidates(side, PLANNER.candidates[side])) : null;
+  const candidates = intake ? intake.picked : open.slice(0, plannerCandidates(side, PLANNER.candidates[side]));
   if (candidates.length <= 1 || clicksOf(state, side) <= 0) return null;
   tally('planner', 'decisions');
   for (const slot of intake?.slots.values() ?? []) tally('planner', slot === 'agenda' ? 'agendaSlot' : 'buildSlot');

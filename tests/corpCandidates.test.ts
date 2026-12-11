@@ -48,7 +48,7 @@ describe('the Corp candidate order (Stage C)', () => {
       const s = read(name);
       const list = candidates(s);
       const open = asRanked(s, list).filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN');
-      const { picked, slots } = plannerIntake(open, PLANNER.candidates);
+      const { picked, slots } = plannerIntake(open, PLANNER.candidates.corp);
       const inK = picked.filter(r => !slots.has(r)) as RankedCandidate[];
       const byLine = new Map<number, number>();
       const byCard = new Map<string, number>();

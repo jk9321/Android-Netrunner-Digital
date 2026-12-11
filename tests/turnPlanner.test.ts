@@ -28,11 +28,11 @@ describe('the whole-turn planner (Jeff, 2026-10-28; plan.turnPlanner)', () => {
       d.onCandidates = (_side, _values, actions) => { played = actions.map(a => JSON.stringify(a)); };
       return planTurn(s, 'corp', ranked, { rank: x => ai.rankMainActions(x), answer: x => ai.chooseAction(x) });
     });
-    const top = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN').slice(0, PLANNER.candidates).map(r => JSON.stringify(r.action));
+    const top = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN').slice(0, PLANNER.candidates.corp).map(r => JSON.stringify(r.action));
     // The top few are always played; without an intake (passed by the Corp agent, corp/candidates.ts plannerIntake) nothing
     // is added: the planner's own builders went with the ranking (Step 4 Stage C7)
     for (const t of top) expect(played).toContain(t);
-    expect(played.length).toBeLessThanOrEqual(PLANNER.candidates);
+    expect(played.length).toBeLessThanOrEqual(PLANNER.candidates.corp);
     expect(played).toContain(JSON.stringify(choice));
     expect(planTurn(s, 'corp', ranked.slice(0, 1), { rank: x => ai.rankMainActions(x), answer: x => ai.chooseAction(x) })).toBeNull();
   });

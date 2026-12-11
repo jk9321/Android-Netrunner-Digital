@@ -60,7 +60,7 @@ describe("the order's build slot: the ice install a remote build starts is tried
   const intake = (s: GameState) =>
     inDecision(s, 'corp', () => {
       const open = new HeuristicCorpAI({ planner: false }).rankMainActions(s).filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN');
-      return plannerIntake(open, PLANNER.candidates).picked;
+      return plannerIntake(open, PLANNER.candidates.corp).picked;
     });
   const remoteIce = (s: GameState, picked: { action: GameAction }[]) =>
     picked.filter(r => r.action.type === 'INSTALL_CARD' && r.action.asNewRemote && cardDef(s.corp.hq.find(c => c.instanceId === (r.action as { cardInstanceId: string }).cardInstanceId)!).type_code === 'ice').map(r => JSON.stringify(r.action));

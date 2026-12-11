@@ -28,7 +28,7 @@ withPricing({ plan: core }, () =>
     const list = corpCandidates(s, getLegalActions(s, 'corp'), { held: null, freeExhausted: false });
     for (const c of list) console.log(`   L${c.line}${c.behind ? ' behind' : ''} [${c.keys.map(k => +k.toFixed(2)).join(' ')}] ${name(c.action)}`);
     const open = asRanked(s, list).filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN');
-    const { picked, slots } = plannerIntake(open, PLANNER.candidates);
+    const { picked, slots } = plannerIntake(open, PLANNER.candidates.corp);
     console.log('K:', picked.map(r => name(r.action) + (slots.has(r) ? ` (${slots.get(r)} slot)` : '')).join('; '));
   }),
 );

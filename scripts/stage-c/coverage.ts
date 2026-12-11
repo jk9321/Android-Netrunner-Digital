@@ -72,7 +72,7 @@ forEachRecorded({
         if (list[i].behind) out.behind++;
         if (i === 0) out.first++;
         const open = asRanked(s, list).filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN');
-        const picked = plannerIntake(open, PLANNER.candidates).picked;
+        const picked = plannerIntake(open, PLANNER.candidates.corp).picked;
         if (picked.some(r => key(r.action) === key(played))) out.inK++;
       }),
     );
