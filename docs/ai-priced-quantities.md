@@ -233,7 +233,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Caches, context:** `buildTargets` and `iceMeans` (`src/ai/valueModel.ts:374`), keyed by game id and identities (a decklist number, once per game). `boardNeed` reads `actingSide` (the deciding Corp reads rez money's `keep` through `corpPorts`; the Runner's view reads `remoteAgendaOdds` through its port).
 
 ### V2. A click
-- **Owner:** `clickPrice` (`src/ai/handValues.ts:468`): a side's own click by the best plays in its hand (`clickWorth` (`src/ai/handValues.ts:459`), 1 to 3) for the Runner (`plan.clickByPlay`, folded 2026-12-03 to its play setting: Runner on, Corp off), else the flat `K.click` (`src/ai/valueModel.ts:55`) 1.25.
+- **Owner:** `clickPrice` (`src/ai/handValues.ts:474`): a side's own click by the best plays in its hand (`clickWorth` (`src/ai/handValues.ts:459`), 1 to 3) for the Runner (`plan.clickByPlay`, folded 2026-12-03 to its play setting: Runner on, Corp off), else the flat `K.click` (`src/ai/valueModel.ts:55`) 1.25.
 - **Copies (all the flat `CLICK`):**
   - `playedWorth` (`src/ai/handValues.ts:35`) charges `CLICK` once per card it prices (every branch but an event's or operation's), and `keepValue` (`src/ai/evaluate.ts:543`) adds it back. Asks counted (the `playedWorth` hook). Comparable: `CLICK` against `clickPrice(state, card's side, deciding side)` on the same board.
   - `payoutClick` (`src/ai/valueModel.ts:56`): the click a payout takes, inside `payoutWorth`. Asks counted. Comparable only through the constant: `payoutWorth` has no board, so the log compares `CLICK` with the owner's distribution on the boards where the payout's card is priced.
