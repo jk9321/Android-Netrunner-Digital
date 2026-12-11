@@ -820,7 +820,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     this.floor = r.floor;
     if ((!r.leavesOut && !r.trashable) || ((!r.leavesOut || !r.noStealEnds) && !r.mark)) throw new Error('walk: a reading that walks row 2 or 19 keeps an end board (trashable, mark)');
     // Keys name the server and the runs still to make, not the run's index: the last run of a sequence and a single run
-    // on the same server share their nodes (sequenceEntries, turnReach)
+    // on the same server share their nodes (hold.ts sequenceTo, turnReach)
     const flags = (i: SearchIce) => `${i.inS ? 1 : 0}${i.corpMay ? 'm' : ''}${i.fits ? `<${i.fits}>` : ''}`;
     // An approach reads the flags of the ice inward of it; with retries, a run that ends there is run again from the
     // outermost ice, so it reads them all

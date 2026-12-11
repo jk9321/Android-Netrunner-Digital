@@ -1,7 +1,7 @@
 import { afterEach, expect } from 'vitest';
 import { askedFreeze } from '../src/ai/valueModel';
 import { frameChecks } from '../src/ai/pricing';
-import { chainStats, runTermStats, swallowed } from '../src/ai/stepCounts';
+import { chainStats, installChainAudit, runTermStats, swallowed } from '../src/ai/stepCounts';
 import { dealTripwire, handUpkeepCheck } from '../src/core/engine/helpers';
 import { keptCounts } from '../src/core/engine/gameEngine';
 import { appendFileSync } from 'node:fs';
@@ -40,6 +40,9 @@ runTermStats.on = true;
 /** Lever G red team ruling 1: no AI catch may swallow a throw other than the engine's IllegalActionError (asserted below). */
 swallowed.on = true;
 
+/** The install chain settle's gate: every run term ask whose settle stood an install chain is answered with the full settle too; they must agree (asserted below). */
+installChainAudit.on = true;
+
 /** R-105 (brief rev 1 rulings 1, 2 and 4): every upkeep skip is checked against the walk in the tests; a difference is recorded and throws. */
 handUpkeepCheck.on = true;
 
@@ -51,6 +54,7 @@ afterEach(() => {
   const failures = dealTripwire.failures.splice(0);
   expect(failures).toEqual([]);
   expect(swallowed.failures.splice(0), 'a throw an AI catch swallowed (src/ai/stepCounts.ts swallowed)').toEqual([]);
+  expect(installChainAudit.diffs.splice(0), 'a run term ask the install chain settle answered otherwise than the full settle (src/ai/stepCounts.ts installChainAudit)').toEqual([]);
 });
 
 /** L-37: a legality check's board handed to the move is checked against a fresh build (gameEngine.ts keptCounts). */

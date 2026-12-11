@@ -84,12 +84,22 @@ export interface Hold {
   /** need - budget: above 0 when it holds; above 0 with `holds` false where only a run after a failed one gets in. */
   margin: number;
   /**
-   * How many runs on the server one Runner turn gets in on ('runnerTurn': the run sequence of sequenceEntries against
+   * How many runs on the server one Runner turn gets in on ('runnerTurn': the run sequence of sequenceTo against
    * the set that asks the most, each run walked with the board the runs before it left, failed runs between them
    * allowed; at least 1 when it does not hold; 'thisRun': 1 or 0). 0 when it holds.
    */
   entries: number;
 }
+
+/** A lazy Hold's `entries` walked no further than a limit (entriesUpTo reads it); none where `entries` is not walked lazily. */
+const bounded = new WeakMap<Hold, (limit: number) => number>();
+/**
+ * min(h.entries, limit), with the run sequence walked no further than `limit` runs: a value below `limit` is the exact
+ * `entries`, `limit` means at least that many. For a reader that only compares (iceCount: `now.entries < was.entries`),
+ * so the proof that one run more fails is not walked where the comparison does not need it (the slow-boards trace:
+ * a third run's proof was 77% of a 137-229 s Corp decision).
+ */
+export const entriesUpTo = (h: Hold, limit: number): number => bounded.get(h)?.(limit) ?? Math.min(h.entries, limit);
 
 /** Sensitivity knob for the stage 0 report: extra credits granted to the Runner's run (an economy event from the grip it may hold). */
 export const CHECK = { runnerExtra: 0 };
@@ -897,12 +907,18 @@ interface TurnAnswer {
   holds: boolean;
   set: number;
   need: number;
-  /** The further runs (sequenceEntries), worked out when first read; the memos are kept for it until then. */
-  entries?: number;
+  /** The memos of the answer's walks, kept for the run sequence (sequenceTo) until it is walked to its end. */
   memos?: WalkMemos;
-  /** The walk work the answer cost, and its entries' (charged back when read again: walk/traversal.ts walkWork). */
+  /** The walk work the answer cost (charged back when asked again: walk/traversal.ts walkWork). */
   work: WalkWork;
-  entriesWork?: WalkWork;
+  /** The run sequence as far as it has been walked (sequenceTo), each step's verdict and walk work kept. */
+  steps?: SequenceStep[];
+}
+
+/** One step of the run sequence: whether one more run gets in, and the walk work it cost (charged back when read again). */
+interface SequenceStep {
+  passed: boolean;
+  work: WalkWork;
 }
 
 /** Answers per decision (ruling 4.3: never across decisions): keyed by the decision's anchor, so they die with it. */
@@ -987,14 +1003,27 @@ function searchTurn(q: TurnQuestion): Omit<TurnAnswer, 'work'> {
 
 /**
  * `entries` from the run sequence: the most runs on the server one turn gets in on, against the set that asks the most,
- * failed runs between them allowed (the turn decides `entries`; each check through the gate).
+ * failed runs between them allowed (the turn decides `entries`; each check through the gate). Walked no further than
+ * `limit` runs (entriesUpTo), and resumed from there by a later read: the steps walked are kept on the answer.
  */
-function sequenceEntries(q: TurnQuestion, a: TurnAnswer): number {
+function sequenceTo(q: TurnQuestion, a: TurnAnswer, limit: number): number {
   const target = setTarget(q, a.set);
-  const memos = a.memos ?? walkMemos();
+  const steps = (a.steps ??= []);
   // One run gets in (the set that asks the most does not hold); each further run is walked with the nodes shared
   let k = q.maxClicks > 0 ? 1 : 0;
-  while (k < q.maxClicks && passes(q, Array(k + 1).fill(target), q.budget, memos)) k++;
+  for (let i = 0; k < q.maxClicks && k < limit; i++, k++) {
+    let step = steps[i];
+    // A step an earlier read walked is charged back (a cross-question memo's hit), a new one is walked now
+    if (step) chargeWork(step.work);
+    else {
+      const from = workMark();
+      const passed = passes(q, Array(k + 1).fill(target), q.budget, (a.memos ??= walkMemos()));
+      steps.push((step = { passed, work: workSince(from) }));
+    }
+    if (!step.passed) break;
+  }
+  // Walked to its end: the memos are not asked again
+  if (k >= q.maxClicks || (steps.length > 0 && !steps[steps.length - 1].passed)) a.memos = undefined;
   return k;
 }
 
@@ -1049,7 +1078,7 @@ function questionHold(q: TurnQuestion, a: TurnAnswer): Hold {
   // Worked out when read: two readers of the count's many (the ice move, iceCount) read `entries`, and the further runs
   // are most of a count's work (rez money asks every staked server of every board the planner looks at)
   const answer = a;
-  return {
+  const hold: Hold = {
     holds: false,
     rez: null,
     rezCost: Infinity,
@@ -1057,15 +1086,11 @@ function questionHold(q: TurnQuestion, a: TurnAnswer): Hold {
     budget,
     margin: need - budget,
     get entries() {
-      if (answer.entries === undefined) {
-        const from = workMark();
-        answer.entries = sequenceEntries(q, answer);
-        answer.memos = undefined;
-        answer.entriesWork = workSince(from);
-      } else chargeWork(answer.entriesWork!);
-      return answer.entries;
+      return sequenceTo(q, answer, Infinity);
     },
   };
+  bounded.set(hold, limit => Math.min(sequenceTo(q, answer, limit), limit));
+  return hold;
 }
 
 /**

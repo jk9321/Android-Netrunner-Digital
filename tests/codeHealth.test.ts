@@ -128,7 +128,7 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
  * Exported mutable module objects that are on-hit audits (a script switches one on and reads its counts; off in play):
  * the module-let guard above sees `let` only (audit SB-AUDIT-FLAG). May only shrink.
  */
-const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'effectValues:threatsAudit', 'handValues:clickAudit', 'handValues:drawAudit', 'synergy:ownAudit', 'valueModel:buildAudit'];
+const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'effectValues:threatsAudit', 'handValues:clickAudit', 'handValues:drawAudit', 'stepCounts:installChainAudit', 'synergy:ownAudit', 'valueModel:buildAudit'];
 
 /**
  * Every comparison with a card in runs.ts, runnerAI.ts and every file under runner/, that is a

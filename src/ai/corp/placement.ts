@@ -7,7 +7,7 @@ import { plan } from '../pricing';
 import { note, tally } from '../diagnostics';
 import { withIceInstalled } from '../board';
 import { profileOf } from '../cardProfiles';
-import { serverHold } from './hold';
+import { entriesUpTo, serverHold } from './hold';
 import { lineKeep, rezMoney } from './rezMoney';
 import { centralStake, stake } from './pools';
 import { stealWins } from '../valueModel';
@@ -139,7 +139,8 @@ export function iceCount(state: GameState, a: Install, card: CardInstance, after
   const scoring = !(loss > 0) && scoringShort(state)?.id === server;
   const was = serverHold(state, server, { when: 'runnerTurn' });
   const now = serverHold(after, server, { when: 'runnerTurn', corpCredits: after.corp.credits });
-  const improves = (now.holds && !was.holds) || (!now.holds && now.entries < was.entries);
+  // `now` walked no further than was.entries runs: the comparison needs no proof that one run more fails
+  const improves = (now.holds && !was.holds) || (!now.holds && entriesUpTo(now, was.entries) < was.entries);
   return { server, loss, scoring, was, now, improves, staked: improves && (loss > 0 || scoring) };
 }
 

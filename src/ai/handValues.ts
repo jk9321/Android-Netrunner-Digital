@@ -6,7 +6,7 @@ import { breakerTypeWorth, iceWorth, placedIceWorth } from './iceValues';
 import { agendaWorth, isOneUse, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
-import { DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial } from './valueModel';
+import { DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial, freezeAsked } from './valueModel';
 import { Anchor, actingSide, frameKeys, leafHandByCard, pricing, valueSet, withPricing } from './pricing';
 import { corpDrawPool, corpKnowsRd } from './oracle';
 import { nextTurn, runnerEarnings } from './nextTurnMoney';
@@ -71,9 +71,15 @@ export function playedWorth(state: GameState, card: CardInstance): number {
   if (isIcebreaker(card) && !pricing().pricingBreaker && !pricing().averaging) {
     // What it adds to the rig's coverage once installed (Mayfly's one use included), as the board will see it.
     // A breaker hosted on Bling or Madani is priced inside the rig too: while it is, the rule-based worth below
-    const rig = state.runner.rig;
-    const after = { ...state, runner: { ...state.runner, rig: { ...rig, programs: [...rig.programs, card] } } } as GameState;
-    return withPricing({ pricingBreaker: true }, () => runnerRigValue(after) - runnerRigValue(state)) - cost - P(K.click);
+    // Once per board, card and frame (valueModel memo; the frame's context holds the known hands the stack average
+    // reads): a hand's breaker is asked for by evaluate's hand and again by each prompt answer's keep on the same board,
+    // and each ask prices the scratch rig, the stack average its cards read included, afresh
+    const adds = memo(state, `breakerAdds:${card.instanceId}:${frameKeys().context}`, () => {
+      const rig = state.runner.rig;
+      const after = { ...state, runner: { ...state.runner, rig: { ...rig, programs: [...rig.programs, card] } } } as GameState;
+      return withPricing({ pricingBreaker: true }, () => runnerRigValue(after) - runnerRigValue(state));
+    });
+    return adds - cost - P(K.click);
   }
   if (isIcebreaker(card)) {
     const breaks = breakerScript(card)?.breaks;
@@ -247,6 +253,7 @@ export function clearHandCaches(): void {
   // A WeakMap can't be cleared: a new generation of each (valueModel clearStateEntries)
   clearStateEntries(deckAverage);
   clearStateEntries(clickCache);
+  boardSums.maps = new WeakMap();
 }
 
 /**
@@ -313,10 +320,11 @@ function drawWorth(state: GameState, side: SideCode, when: DrawWhen): number {
 }
 
 /**
- * Counts for scripts: averages served from the root prices, and deck cards priced at a root. With `audit` on
+ * Counts for scripts: averages served from the root prices, deck cards priced at a root, and averages a board had
+ * already summed for that money (`sumHits`). With `audit` on
  * (tests/rootDeckAverage.test.ts), every price served from the decision's cache is priced again and compared.
  */
-export const deckAvgStats = { served: 0, priced: 0, audit: false, checked: 0, mismatches: 0 };
+export const deckAvgStats = { served: 0, priced: 0, sumHits: 0, audit: false, checked: 0, mismatches: 0 };
 /**
  * Planner speed tier 2 (bars/planner-fast-deckavg.md): in the Corp's decisions, the deck's average card prices each
  * deck card's played worth once, on the decision's own board (its root, the anchor inDecision made), and averages
@@ -337,6 +345,17 @@ function rootDeckAverage(state: GameState, side: SideCode, deck: CardInstance[],
   if (!values) all.set(key, (values = new Map()));
   const root = anchor.root!;
   deckAvgStats.served++;
+  // Once per board and money for this decision's prices (`values`, which also fixes the side, the frame's deck key and
+  // its table): a board's average is asked by its hand, its clicks and every card formula that reads the average card,
+  // about 4 times a board. `values` only grows and a priced card keeps its price, and an asked board is read only
+  // (freezeAsked), so the sum is the same number every time. The audit (deckAvgStats.audit) works every hit out again
+  let byBoard = boardSums.maps.get(values);
+  if (!byBoard) boardSums.maps.set(values, (byBoard = new WeakMap()));
+  let sums = byBoard.get(state);
+  if (!sums) byBoard.set(freezeAsked(state), (sums = new Map()));
+  const kept = sums.get(money);
+  if (kept !== undefined) deckAvgStats.sumHits++;
+  if (kept !== undefined && !deckAvgStats.audit) return kept;
   // The asking board's money (drawMoney) decides which cards could be played soon (heldFromPlayed), as in the per-board
   // average: a line that spends its money down sees its draws worth less. Only the
   // card's played worth is kept from the root.
@@ -356,8 +375,17 @@ function rootDeckAverage(state: GameState, side: SideCode, deck: CardInstance[],
     }
     sum += heldFromPlayed(c, played, money, values.get(`${c.instanceId}:install`) ?? 0);
   }
-  return sum / deck.length;
+  const average = sum / deck.length;
+  if (kept !== undefined) {
+    deckAvgStats.checked++;
+    if (kept !== average) deckAvgStats.mismatches++;
+    return kept;
+  }
+  sums.set(money, average);
+  return average;
 }
+/** rootDeckAverage's sums by the decision's prices, then the board, then the money (a new map on clearHandCaches). */
+const boardSums = { maps: new WeakMap<Map<string, number>, WeakMap<GameState, Map<number, number>>>() };
 
 /**
  * A deck card's played worth on the decision's root. As the per-board average does: inside it, a card's worth that
